@@ -32,7 +32,7 @@ describe("backup codes of an authenticator app setup that was never finished", a
 			withSession,
 		);
 		const abandoned =
-			started.data?.method === "totp" ? started.data.backupCodes : [];
+			started.data?.method === "totp" ? (started.data.backupCodes ?? []) : [];
 		expect(abandoned).not.toHaveLength(0);
 
 		// Later, two-factor is turned on with sent codes.
@@ -92,7 +92,7 @@ describe("backup codes of an authenticator app setup that was never finished", a
 		});
 		const pending = convertSetCookieToCookie(signIn.headers);
 		const used = await auth.api.verifyBackupCode({
-			body: { code: started.backupCodes[0]! },
+			body: { code: started.backupCodes?.[0] ?? "" },
 			headers: pending,
 			asResponse: true,
 		});
@@ -131,7 +131,7 @@ describe("backup codes of an authenticator app setup that was never finished", a
 			asResponse: true,
 		});
 		const used = await auth.api.verifyBackupCode({
-			body: { code: started.backupCodes[0]! },
+			body: { code: started.backupCodes?.[0] ?? "" },
 			headers: convertSetCookieToCookie(signIn.headers),
 			asResponse: true,
 		});

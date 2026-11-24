@@ -230,7 +230,7 @@ export default function SecurityPage() {
 | `sessions`    | none                                  | none                                      |
 | `connections` | `socialProviders`                     | none; pass the block the same `providers` |
 
-Two-factor is turned on by the first code from the authenticator app. The block shows the setup address as a QR code, the same key to type in, and the backup codes.
+Two-factor is turned on by the first code from the authenticator app. The block shows the setup address as a QR code, the same key to type in, and the backup codes. An account that already has two-factor on keeps the codes it saved: `enable` answers none, and the block says the saved codes still work.
 
 To offer a passkey as the second step as well, name the methods. It needs `passkey({ secondFactor: true })` on the server and `passkeyClient`:
 
