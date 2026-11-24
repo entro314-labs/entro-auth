@@ -1,0 +1,136 @@
+---
+sidebarTitle: "Iris UI"
+title: Iris UI Integration
+description: Run the Iris UI sign-in, sign-up and reset-password blocks on an Entro Auth client.
+---
+
+[Iris UI](https://irisui.dev) is a component registry: you copy its blocks into your app. Its auth blocks take async handlers and know nothing about the backend. `@entro-auth/iris` is the other half, the handlers that call an Entro Auth client.
+
+| Block           | Handlers                | What it covers                                                                                            |
+| --------------- | ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `SignIn`        | `signInHandlers`        | Emailed code, password (by email or username), sign-in link, passkey, single sign-on, the two-factor step |
+| `SignupForm`    | `signUpHandlers`        | Create an account, confirm its address by link or code, single sign-on                                    |
+| `ResetPassword` | `resetPasswordHandlers` | The page a reset email opens                                                                              |
+
+## Installation
+
+Add the blocks with the shadcn CLI, and the handlers from npm:
+
+```bash
+npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json
+```
+
+```package-install
+@entro-auth/iris
+```
+
+## Sign in
+
+Name the methods your server has set up. The block offers those and no others.
+
+```tsx title="app/sign-in/page.tsx"
+"use client";
+
+import { signInHandlers } from "@entro-auth/iris";
+import { SignIn } from "@/components/iris/blocks/sign-in/sign-in";
+import { authClient } from "@/lib/auth-client";
+
+const handlers = signInHandlers(authClient, {
+	methods: ["password", "email-code", "social"], // [!code highlight]
+	resetPasswordURL: "/reset-password",
+	callbackURL: "/dashboard",
+});
+
+export default function SignInPage() {
+	return (
+		<SignIn
+			{...handlers}
+			providers={["Google", "Facebook"]}
+			labels={{ title: "Sign in to Acme", member: "Acme member" }}
+			onSignIn={() => location.assign("/dashboard")}
+		/>
+	);
+}
+```
+
+Each method needs its server plugin and its client plugin:
+
+| Method                  | Server                                  | Client                                        |
+| ----------------------- | --------------------------------------- | --------------------------------------------- |
+| `email-code`            | [`emailOTP`](/docs/plugins/email-otp)   | `emailOTPClient`                              |
+| `password`              | `emailAndPassword: { enabled: true }`   | none                                          |
+| `password`, by username | [`username`](/docs/plugins/username)    | `usernameClient`, and `username` on the block |
+| `magic-link`            | [`magicLink`](/docs/plugins/magic-link) | `magicLinkClient`                             |
+| `passkey`               | [`passkey`](/docs/plugins/passkey)      | `passkeyClient`                               |
+| `social`                | `socialProviders`                       | none; pass the block the same `providers`     |
+
+<Callout type="info">
+  The methods have to be named. An auth client answers for any plugin, installed or not, so the handlers cannot ask it which ones you use.
+</Callout>
+
+### Two-factor
+
+With the [`twoFactor`](/docs/plugins/2fa) plugin and `twoFactorClient`, a password sign in to an account with two-factor on is answered with a second step. The block opens it and offers the authenticator app, a sent code (when `otpOptions.sendOTP` is set) and a backup code. Sign in by emailed code, link, passkey or single sign-on is not asked for a second step: the server asks only after a password.
+
+### Forgot password
+
+`resetPasswordURL` adds "Forgot password?" to the password step. Set `emailAndPassword.sendResetPassword` on the server; the link it sends lands on your reset page with a `token`:
+
+```tsx title="app/reset-password/page.tsx"
+"use client";
+
+import { resetPasswordHandlers } from "@entro-auth/iris";
+import { ResetPassword } from "@/components/iris/blocks/reset-password/reset-password";
+import { authClient } from "@/lib/auth-client";
+
+export default function ResetPasswordPage() {
+	const token = new URLSearchParams(location.search).get("token");
+	return (
+		<ResetPassword
+			{...resetPasswordHandlers(authClient, token)}
+			onSignIn={() => location.assign("/sign-in")}
+		/>
+	);
+}
+```
+
+A link that was used or ran out arrives without a token, and the block says so.
+
+## Sign up
+
+```tsx title="app/sign-up/page.tsx"
+"use client";
+
+import { signUpHandlers } from "@entro-auth/iris";
+import { SignupForm } from "@/components/iris/blocks/signup-form/signup-form";
+import { authClient } from "@/lib/auth-client";
+
+const handlers = signUpHandlers(authClient, {
+	confirmEmail: "code", // [!code highlight]
+	social: true,
+	callbackURL: "/welcome",
+});
+
+export default function SignUpPage() {
+	return <SignupForm {...handlers} providers={["Google", "Facebook"]} />;
+}
+```
+
+`confirmEmail` says how a new address is confirmed when the server has `requireEmailVerification` on. Leave it out when accounts are ready at once.
+
+* `"code"`: the [`emailOTP`](/docs/plugins/email-otp) plugin with `sendVerificationOnSignUp` and `overrideDefaultEmailVerification`. The block asks for the code.
+* `"link"`: `emailVerification.sendVerificationEmail` with `sendOnSignUp`. The block says where the link went.
+
+The form also collects a product updates choice. It is stored only when you map it to a user field:
+
+```ts
+signUpHandlers(authClient, {
+	fields: ({ productUpdates }) => ({ productUpdates }),
+});
+```
+
+with a matching `user.additionalFields.productUpdates` on the server.
+
+## Errors
+
+A handler throws the server's message as an `Error`, and the block shows it beside the field it belongs to. To reword or translate the messages, use the [i18n plugin](/docs/plugins/i18n) on the server, and the blocks' `labels` for their own words.
