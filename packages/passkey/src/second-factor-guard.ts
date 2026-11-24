@@ -88,7 +88,7 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 		return !(row && row.verified !== false && row.secret !== BACKUP_CODES_ONLY);
 	};
 
-	await withTwoFactorClaim(ctx, userId, async () => {
+	await withTwoFactorClaim(ctx, userId, async (held) => {
 		if (
 			(await needsPasskey()) &&
 			(await adapter.count({ model: "passkey", where: byUser })) <= 1
@@ -98,6 +98,7 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 				PASSKEY_ERROR_CODES.ONLY_SECOND_FACTOR,
 			);
 		}
+		held();
 		await adapter.delete({ model: "passkey", where: byId });
 	});
 }

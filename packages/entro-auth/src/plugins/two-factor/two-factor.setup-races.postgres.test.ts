@@ -54,13 +54,14 @@ describe.runIf(postgresIsUp || Boolean(process.env.CI))(
 				});
 				expect(rows.length).toBeLessThanOrEqual(1);
 				const won = answers.filter((answer) => answer.status === 200);
-				// The one that lost is told so, not answered with a server error.
+				// The one that lost is told so, not answered with a server error:
+				// by the claim on the account, which the other held.
 				for (const answer of answers) {
 					if (answer.status === 200) continue;
 					lost++;
 					expect(answer).toMatchObject({
 						status: 409,
-						body: { code: "SETUP_ALREADY_STARTED" },
+						body: { code: "SECOND_FACTOR_CHANGE_IN_PROGRESS" },
 					});
 				}
 				// A row is always one whose codes somebody was shown.

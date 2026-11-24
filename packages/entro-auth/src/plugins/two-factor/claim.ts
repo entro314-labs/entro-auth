@@ -4,6 +4,11 @@ import { TWO_FACTOR_ERROR_CODES } from "./error-code";
 
 /** Longer than a request takes: the claim of one that died is gone by then. */
 const CLAIM_SECONDS = 30;
+/**
+ * A change stops writing this long before its claim runs out, so that a write
+ * it has begun is done before another request can take the account over.
+ */
+const WRITE_MARGIN_SECONDS = 10;
 
 /**
  * Makes one change at a time to what an account's second step rests on.
@@ -24,27 +29,45 @@ const CLAIM_SECONDS = 30;
  * development.
  *
  * The claim is released when the change is done. One whose holder never got
- * that far expires, and is then taken over.
+ * that far expires, and is then taken over. A claim is therefore held for a
+ * time, not for as long as its request lives, and a slow request has to stop
+ * of its own accord: the change is handed `held`, which it calls before each
+ * write and which refuses once the time to write is up. A claim that has run
+ * out is not released either, since by then it may be another request's.
+ * What is left is a single write that stalls for longer than the margin
+ * after it was begun.
  *
+ * It is not re-entrant: a change must not call another that claims.
+ *
+ * @param change - Reads what it decides on after the claim is taken, and
+ * calls `held()` before each write.
  * @throws `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409) for a call that finds the
  * account claimed. Nothing was changed: it can be sent again.
  */
 export async function withTwoFactorClaim<T>(
 	ctx: GenericEndpointContext,
 	userId: string,
-	change: () => Promise<T>,
+	change: (held: () => void) => Promise<T>,
 ): Promise<T> {
 	const { adapter, internalAdapter, logger } = ctx.context;
 	const identifier = `two-factor-change-${userId}`;
 	// A secondary storage is used wherever there is one: its counter is one
 	// request's alone whatever ids the database uses.
 	const storage = ctx.context.secondaryStorage;
+	// Counted from before the claim is asked for: never later than the store
+	// counts it.
+	let expires = 0;
+	const inProgress = () =>
+		APIError.from(
+			"CONFLICT",
+			TWO_FACTOR_ERROR_CODES.SECOND_FACTOR_CHANGE_IN_PROGRESS,
+		);
 	const reserve = async (triesLeft = 2): Promise<boolean> => {
 		try {
 			return await internalAdapter.reserveVerificationValue({
 				identifier,
 				value: userId,
-				expiresAt: new Date(Date.now() + CLAIM_SECONDS * 1000),
+				expiresAt: new Date(expires),
 			});
 		} catch (error) {
 			// A row that was refused because the claim was there, and released
@@ -54,10 +77,12 @@ export async function withTwoFactorClaim<T>(
 			return reserve(triesLeft - 1);
 		}
 	};
-	const claim = async () =>
-		storage
+	const claim = async () => {
+		expires = Date.now() + CLAIM_SECONDS * 1000;
+		return storage
 			? (await storage.increment(identifier, CLAIM_SECONDS)) === 1
 			: reserve();
+	};
 
 	let claimed = await claim();
 	if (!claimed && !storage) {
@@ -75,26 +100,27 @@ export async function withTwoFactorClaim<T>(
 			claimed = await claim();
 		}
 	}
-	if (!claimed) {
-		throw APIError.from(
-			"CONFLICT",
-			TWO_FACTOR_ERROR_CODES.SECOND_FACTOR_CHANGE_IN_PROGRESS,
-		);
-	}
+	if (!claimed) throw inProgress();
+	const held = () => {
+		if (Date.now() > expires - WRITE_MARGIN_SECONDS * 1000) throw inProgress();
+	};
 	try {
-		return await change();
+		return await change(held);
 	} finally {
 		// The change is done or refused by now, and its answer stands. A claim
-		// that cannot be released holds the account until it expires.
-		try {
-			await (storage
-				? storage.delete(identifier)
-				: internalAdapter.deleteVerificationByIdentifier(identifier));
-		} catch (error) {
-			logger.error(
-				`The claim on the second factor of user ${userId} could not be released. It expires in ${CLAIM_SECONDS} seconds.`,
-				error,
-			);
+		// that has run out is left alone: it may be another request's by now.
+		// One that cannot be released holds the account until it expires.
+		if (Date.now() < expires) {
+			try {
+				await (storage
+					? storage.delete(identifier)
+					: internalAdapter.deleteVerificationByIdentifier(identifier));
+			} catch (error) {
+				logger.error(
+					`The claim on the second factor of user ${userId} could not be released. It expires in ${CLAIM_SECONDS} seconds.`,
+					error,
+				);
+			}
 		}
 	}
 }

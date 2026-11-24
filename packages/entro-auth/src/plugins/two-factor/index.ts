@@ -19,6 +19,7 @@ import { shouldRequirePassword, validatePassword } from "../../utils/password";
 import { PACKAGE_VERSION } from "../../version";
 import type { BackupCodeOptions } from "./backup-codes";
 import { backupCode2fa, generateBackupCodes } from "./backup-codes";
+import { withTwoFactorClaim } from "./claim";
 import {
 	BACKUP_CODES_ONLY,
 	TRUST_DEVICE_COOKIE_MAX_AGE,
@@ -363,187 +364,203 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						);
 					}
 
-					if (method === "passkey") {
-						if (!passkeySecondFactorEnabled(ctx)) {
-							throw APIError.from(
-								"BAD_REQUEST",
-								TWO_FACTOR_ERROR_CODES.PASSKEY_NOT_CONFIGURED,
-							);
-						}
-						// Without a passkey the account would ask for a step nobody can take.
-						if (!(await hasPasskey(ctx, user.id))) {
-							throw APIError.from(
-								"BAD_REQUEST",
-								TWO_FACTOR_ERROR_CODES.PASSKEY_NOT_REGISTERED,
-							);
-						}
-						/**
-						 * Nothing is turned on yet. The passkey plugin does that once
-						 * the person has used the passkey (a signed-in
-						 * `/two-factor/verify-passkey`), so two-factor cannot be
-						 * enabled with a key nobody holds any more. What is issued
-						 * here are the backup codes for the day the key is lost, in a
-						 * row that has no authenticator app secret.
-						 */
-						const existing = await ctx.context.adapter.findOne<TwoFactorTable>({
-							model: opts.twoFactorTable,
-							where: [{ field: "userId", value: user.id }],
-						});
-						if (existing && (await twoFactorIsOn(ctx, user.id))) {
-							// With two-factor on, the row's codes are the account's:
-							// they stay, and are not shown again. Only an app setup
-							// that was started and left gives way to this one.
-							if (
-								existing.secret !== BACKUP_CODES_ONLY &&
-								existing.verified === false
-							) {
-								await changeSecret(ctx, opts.twoFactorTable, existing, {
-									secret: BACKUP_CODES_ONLY,
-									verified: false,
-								});
+					// One change at a time to an account's two-factor: what is
+					// decided below is read after the claim is taken.
+					return withTwoFactorClaim(ctx, user.id, async (held) => {
+						if (method === "passkey") {
+							if (!passkeySecondFactorEnabled(ctx)) {
+								throw APIError.from(
+									"BAD_REQUEST",
+									TWO_FACTOR_ERROR_CODES.PASSKEY_NOT_CONFIGURED,
+								);
 							}
-							const unchanged: PasskeySetup = { method: "passkey" };
-							return ctx.json(unchanged);
+							// Without a passkey the account would ask for a step nobody can take.
+							if (!(await hasPasskey(ctx, user.id))) {
+								throw APIError.from(
+									"BAD_REQUEST",
+									TWO_FACTOR_ERROR_CODES.PASSKEY_NOT_REGISTERED,
+								);
+							}
+							/**
+							 * Nothing is turned on yet. The passkey plugin does that once
+							 * the person has used the passkey (a signed-in
+							 * `/two-factor/verify-passkey`), so two-factor cannot be
+							 * enabled with a key nobody holds any more. What is issued
+							 * here are the backup codes for the day the key is lost, in a
+							 * row that has no authenticator app secret.
+							 */
+							const existing =
+								await ctx.context.adapter.findOne<TwoFactorTable>({
+									model: opts.twoFactorTable,
+									where: [{ field: "userId", value: user.id }],
+								});
+							if (existing && (await twoFactorIsOn(ctx, user.id))) {
+								// With two-factor on, the row's codes are the account's:
+								// they stay, and are not shown again. Only an app setup
+								// that was started and left gives way to this one.
+								if (
+									existing.secret !== BACKUP_CODES_ONLY &&
+									existing.verified === false
+								) {
+									held();
+									await changeSecret(ctx, opts.twoFactorTable, existing, {
+										secret: BACKUP_CODES_ONLY,
+										verified: false,
+									});
+								}
+								const unchanged: PasskeySetup = { method: "passkey" };
+								return ctx.json(unchanged);
+							}
+							const backupCodes = await generateBackupCodes(
+								ctx.context.secretConfig,
+								backupCodeOptions,
+							);
+							// Two-factor is off, so a row is a setup that was left:
+							// this replaces it.
+							held();
+							const stored = await writeSetup(
+								ctx,
+								opts.twoFactorTable,
+								user.id,
+								existing,
+								{
+									secret: BACKUP_CODES_ONLY,
+									backupCodes: backupCodes.encryptedBackupCodes,
+									verified: false,
+								},
+							);
+							// With other codes stored, whoever asked for those was
+							// shown them, and the setup is there all the same.
+							const started: PasskeySetup = {
+								method: "passkey",
+								...(stored && { backupCodes: backupCodes.backupCodes }),
+							};
+							return ctx.json(started);
 						}
-						const backupCodes = await generateBackupCodes(
-							ctx.context.secretConfig,
-							backupCodeOptions,
+
+						if (method === "otp") {
+							// Reads whether two-factor is on from the database itself.
+							held();
+							await discardUnfinishedEnrollment(
+								ctx,
+								opts.twoFactorTable,
+								user.id,
+							);
+							held();
+							const updatedUser = await ctx.context.internalAdapter.updateUser(
+								user.id,
+								{
+									twoFactorEnabled: true,
+								},
+							);
+							const newSession =
+								await ctx.context.internalAdapter.createSession(
+									updatedUser.id,
+									false,
+									ctx.context.session.session,
+								);
+							await setSessionCookie(ctx, {
+								session: newSession,
+								user: updatedUser,
+							});
+							await ctx.context.internalAdapter.deleteSession(
+								ctx.context.session.session.token,
+							);
+							return ctx.json({ method: "otp" as const });
+						}
+
+						const existingTwoFactor =
+							await ctx.context.adapter.findOne<TwoFactorTable>({
+								model: opts.twoFactorTable,
+								where: [{ field: "userId", value: user.id }],
+							});
+						const isOn = await twoFactorIsOn(ctx, user.id);
+						// A verified row without a secret holds backup codes only: an
+						// authenticator app can still be added to it. And while
+						// two-factor is off a row is a setup that was not finished,
+						// such as one whose last write failed: it is started over.
+						if (
+							isOn &&
+							existingTwoFactor &&
+							existingTwoFactor.verified !== false &&
+							existingTwoFactor.secret !== BACKUP_CODES_ONLY
+						) {
+							throw APIError.from(
+								"BAD_REQUEST",
+								TWO_FACTOR_ERROR_CODES.TOTP_ALREADY_ENABLED,
+							);
+						}
+						const secret = generateRandomString(32);
+						const encryptedSecret = await symmetricEncrypt({
+							key: ctx.context.secretConfig,
+							data: secret,
+						});
+						const verified = !!options?.skipVerificationOnEnable;
+						// Either write comes before two-factor is turned on below: a
+						// setup that loses to another call must leave nothing on.
+						let backupCodes: string[] | undefined;
+						held();
+						if (isOn && existingTwoFactor) {
+							// With two-factor on, the codes in the row are the ones
+							// the person saved: they stay, and are not shown again.
+							await changeSecret(ctx, opts.twoFactorTable, existingTwoFactor, {
+								secret: encryptedSecret,
+								verified,
+							});
+						} else {
+							const issued = await generateBackupCodes(
+								ctx.context.secretConfig,
+								backupCodeOptions,
+							);
+							const stored = await writeSetup(
+								ctx,
+								opts.twoFactorTable,
+								user.id,
+								existingTwoFactor,
+								{
+									secret: encryptedSecret,
+									backupCodes: issued.encryptedBackupCodes,
+									verified,
+								},
+							);
+							if (stored) backupCodes = issued.backupCodes;
+						}
+						if (options?.skipVerificationOnEnable) {
+							held();
+							const updatedUser = await ctx.context.internalAdapter.updateUser(
+								user.id,
+								{
+									twoFactorEnabled: true,
+								},
+							);
+							const newSession =
+								await ctx.context.internalAdapter.createSession(
+									updatedUser.id,
+									false,
+									ctx.context.session.session,
+								);
+							await setSessionCookie(ctx, {
+								session: newSession,
+								user: updatedUser,
+							});
+							await ctx.context.internalAdapter.deleteSession(
+								ctx.context.session.session.token,
+							);
+						}
+						const totpURI = createOTP(secret, {
+							digits: options?.totpOptions?.digits || 6,
+							period: options?.totpOptions?.period,
+						}).url(
+							issuer || options?.issuer || ctx.context.appName,
+							user.email,
 						);
-						// Two-factor is off, so a row is a setup that was left:
-						// this replaces it.
-						const stored = await writeSetup(
-							ctx,
-							opts.twoFactorTable,
-							user.id,
-							existing,
-							{
-								secret: BACKUP_CODES_ONLY,
-								backupCodes: backupCodes.encryptedBackupCodes,
-								verified: false,
-							},
-						);
-						// With other codes stored, whoever asked for those was
-						// shown them, and the setup is there all the same.
-						const started: PasskeySetup = {
-							method: "passkey",
-							...(stored && { backupCodes: backupCodes.backupCodes }),
+						const started: AppSetup = {
+							method: "totp",
+							totpURI,
+							...(backupCodes && { backupCodes }),
 						};
 						return ctx.json(started);
-					}
-
-					if (method === "otp") {
-						// Reads whether two-factor is on from the database itself.
-						await discardUnfinishedEnrollment(
-							ctx,
-							opts.twoFactorTable,
-							user.id,
-						);
-						const updatedUser = await ctx.context.internalAdapter.updateUser(
-							user.id,
-							{
-								twoFactorEnabled: true,
-							},
-						);
-						const newSession = await ctx.context.internalAdapter.createSession(
-							updatedUser.id,
-							false,
-							ctx.context.session.session,
-						);
-						await setSessionCookie(ctx, {
-							session: newSession,
-							user: updatedUser,
-						});
-						await ctx.context.internalAdapter.deleteSession(
-							ctx.context.session.session.token,
-						);
-						return ctx.json({ method: "otp" as const });
-					}
-
-					const existingTwoFactor =
-						await ctx.context.adapter.findOne<TwoFactorTable>({
-							model: opts.twoFactorTable,
-							where: [{ field: "userId", value: user.id }],
-						});
-					const isOn = await twoFactorIsOn(ctx, user.id);
-					// A verified row without a secret holds backup codes only: an
-					// authenticator app can still be added to it. And while
-					// two-factor is off a row is a setup that was not finished,
-					// such as one whose last write failed: it is started over.
-					if (
-						isOn &&
-						existingTwoFactor &&
-						existingTwoFactor.verified !== false &&
-						existingTwoFactor.secret !== BACKUP_CODES_ONLY
-					) {
-						throw APIError.from(
-							"BAD_REQUEST",
-							TWO_FACTOR_ERROR_CODES.TOTP_ALREADY_ENABLED,
-						);
-					}
-					const secret = generateRandomString(32);
-					const encryptedSecret = await symmetricEncrypt({
-						key: ctx.context.secretConfig,
-						data: secret,
 					});
-					const verified = !!options?.skipVerificationOnEnable;
-					// Either write comes before two-factor is turned on below: a
-					// setup that loses to another call must leave nothing on.
-					let backupCodes: string[] | undefined;
-					if (isOn && existingTwoFactor) {
-						// With two-factor on, the codes in the row are the ones
-						// the person saved: they stay, and are not shown again.
-						await changeSecret(ctx, opts.twoFactorTable, existingTwoFactor, {
-							secret: encryptedSecret,
-							verified,
-						});
-					} else {
-						const issued = await generateBackupCodes(
-							ctx.context.secretConfig,
-							backupCodeOptions,
-						);
-						const stored = await writeSetup(
-							ctx,
-							opts.twoFactorTable,
-							user.id,
-							existingTwoFactor,
-							{
-								secret: encryptedSecret,
-								backupCodes: issued.encryptedBackupCodes,
-								verified,
-							},
-						);
-						if (stored) backupCodes = issued.backupCodes;
-					}
-					if (options?.skipVerificationOnEnable) {
-						const updatedUser = await ctx.context.internalAdapter.updateUser(
-							user.id,
-							{
-								twoFactorEnabled: true,
-							},
-						);
-						const newSession = await ctx.context.internalAdapter.createSession(
-							updatedUser.id,
-							false,
-							ctx.context.session.session,
-						);
-						await setSessionCookie(ctx, {
-							session: newSession,
-							user: updatedUser,
-						});
-						await ctx.context.internalAdapter.deleteSession(
-							ctx.context.session.session.token,
-						);
-					}
-					const totpURI = createOTP(secret, {
-						digits: options?.totpOptions?.digits || 6,
-						period: options?.totpOptions?.period,
-					}).url(issuer || options?.issuer || ctx.context.appName, user.email);
-					const started: AppSetup = {
-						method: "totp",
-						totpURI,
-						...(backupCodes && { backupCodes }),
-					};
-					return ctx.json(started);
 				},
 			),
 			/**
@@ -622,21 +639,27 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							);
 						}
 					}
-					const updatedUser = await ctx.context.internalAdapter.updateUser(
+					// Under the account's claim: a setup must not be finished
+					// between these two writes, which would leave two-factor on
+					// with its row deleted.
+					const updatedUser = await withTwoFactorClaim(
+						ctx,
 						user.id,
-						{
-							twoFactorEnabled: false,
+						async (held) => {
+							const updated = await ctx.context.internalAdapter.updateUser(
+								user.id,
+								{
+									twoFactorEnabled: false,
+								},
+							);
+							held();
+							await ctx.context.adapter.delete({
+								model: opts.twoFactorTable,
+								where: [{ field: "userId", value: updated.id }],
+							});
+							return updated;
 						},
 					);
-					await ctx.context.adapter.delete({
-						model: opts.twoFactorTable,
-						where: [
-							{
-								field: "userId",
-								value: updatedUser.id,
-							},
-						],
-					});
 					const newSession = await ctx.context.internalAdapter.createSession(
 						updatedUser.id,
 						false,

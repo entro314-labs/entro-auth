@@ -11,6 +11,7 @@ import {
 } from "../../../crypto";
 import { parseUserOutput } from "../../../db/schema";
 import { PACKAGE_VERSION } from "../../../version";
+import { withTwoFactorClaim } from "../claim";
 import { TWO_FACTOR_ERROR_CODES } from "../error-code";
 import type {
 	TwoFactorProvider,
@@ -319,113 +320,124 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 			const { session, key, valid, invalid } = await verifyTwoFactor(ctx);
 			const isSignIn = !session.session;
 			const twoFactorTable = "twoFactor";
-			// Account-level lockout shares one counter across all factors, so OTP
-			// failures count toward and are blocked by the same lock as TOTP and
-			// backup codes whenever the account has a twoFactor row. OTP-only
-			// accounts can be enabled without a TOTP/backup-code row; those accounts
-			// still use the per-challenge OTP attempt cap below.
-			let twoFactor: TwoFactorTable | null = null;
-			if (isSignIn) {
-				twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
-					model: twoFactorTable,
-					where: [{ field: "userId", value: session.user.id }],
+			const verify = async (held?: () => void) => {
+				// Account-level lockout shares one counter across all factors, so OTP
+				// failures count toward and are blocked by the same lock as TOTP and
+				// backup codes whenever the account has a twoFactor row. OTP-only
+				// accounts can be enabled without a TOTP/backup-code row; those accounts
+				// still use the per-challenge OTP attempt cap below.
+				let twoFactor: TwoFactorTable | null = null;
+				if (isSignIn) {
+					twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
+						model: twoFactorTable,
+						where: [{ field: "userId", value: session.user.id }],
+					});
+					if (twoFactor) {
+						await assertTwoFactorNotLocked(ctx, twoFactorTable, twoFactor);
+					}
+				}
+				// Consume the OTP row atomically as the race gate. The first concurrent
+				// submission wins the row; every other racer receives null and is
+				// rejected, so a burst of guesses cannot all read the same attempt
+				// counter before any write lands. Expiry is gated inside the consume,
+				// so a stale row returns null without minting a session.
+				const consumed =
+					await ctx.context.internalAdapter.consumeVerificationValue(
+						`2fa-otp-${key}`,
+					);
+				if (!consumed) {
+					throw APIError.from(
+						"BAD_REQUEST",
+						TWO_FACTOR_ERROR_CODES.OTP_HAS_EXPIRED,
+					);
+				}
+				const [otp, counter] = consumed.value?.split(":") ?? [];
+				const allowedAttempts = options?.allowedAttempts || 5;
+				const attempts = parseInt(counter!, 10) || 0;
+				if (attempts >= allowedAttempts) {
+					// The budget is spent. The row stays consumed, so the next
+					// submission is rejected as expired/already-consumed.
+					throw APIError.from(
+						"BAD_REQUEST",
+						TWO_FACTOR_ERROR_CODES.TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE,
+					);
+				}
+				const [storedValue, inputValue] = await decryptOrHashForComparison(
+					ctx,
+					otp!,
+					ctx.body.code,
+				);
+				const isCodeValid = constantTimeEqual(
+					new TextEncoder().encode(storedValue),
+					new TextEncoder().encode(inputValue),
+				);
+				if (isCodeValid) {
+					if (twoFactor) {
+						await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
+					}
+					// Leave the row consumed: a valid OTP is single-use.
+					// Whether two-factor is on comes from the database: a session can
+					// lag behind it.
+					if (!(await twoFactorIsOn(ctx, session.user.id))) {
+						if (!session.session) {
+							throw APIError.from(
+								"BAD_REQUEST",
+								BASE_ERROR_CODES.FAILED_TO_CREATE_SESSION,
+							);
+						}
+						held?.();
+						await discardUnfinishedEnrollment(
+							ctx,
+							twoFactorTable,
+							session.user.id,
+						);
+						held?.();
+						const updatedUser = await ctx.context.internalAdapter.updateUser(
+							session.user.id,
+							{
+								twoFactorEnabled: true,
+							},
+						);
+						const newSession = await ctx.context.internalAdapter.createSession(
+							session.user.id,
+							false,
+							session.session,
+						);
+						await setSessionCookie(ctx, {
+							session: newSession,
+							user: updatedUser,
+						});
+						await ctx.context.internalAdapter.deleteSession(
+							session.session.token,
+						);
+						return ctx.json({
+							token: newSession.token,
+							user: parseUserOutput(ctx.context.options, updatedUser),
+						});
+					}
+					return valid(ctx);
+				}
+				// Wrong code within budget: re-arm the row with the incremented counter
+				// and the original expiry. The recreated counter is the durable record
+				// of the attempt, so the next submission either keeps guessing or hits
+				// the lock-out guard above. The original expiry caps the whole burst.
+				await ctx.context.internalAdapter.createVerificationValue({
+					value: `${otp}:${attempts + 1}`,
+					identifier: `2fa-otp-${key}`,
+					expiresAt: consumed.expiresAt,
 				});
 				if (twoFactor) {
-					await assertTwoFactorNotLocked(ctx, twoFactorTable, twoFactor);
+					await recordTwoFactorFailure(ctx, twoFactorTable, twoFactor);
 				}
-			}
-			// Consume the OTP row atomically as the race gate. The first concurrent
-			// submission wins the row; every other racer receives null and is
-			// rejected, so a burst of guesses cannot all read the same attempt
-			// counter before any write lands. Expiry is gated inside the consume,
-			// so a stale row returns null without minting a session.
-			const consumed =
-				await ctx.context.internalAdapter.consumeVerificationValue(
-					`2fa-otp-${key}`,
-				);
-			if (!consumed) {
-				throw APIError.from(
-					"BAD_REQUEST",
-					TWO_FACTOR_ERROR_CODES.OTP_HAS_EXPIRED,
-				);
-			}
-			const [otp, counter] = consumed.value?.split(":") ?? [];
-			const allowedAttempts = options?.allowedAttempts || 5;
-			const attempts = parseInt(counter!, 10) || 0;
-			if (attempts >= allowedAttempts) {
-				// The budget is spent. The row stays consumed, so the next
-				// submission is rejected as expired/already-consumed.
-				throw APIError.from(
-					"BAD_REQUEST",
-					TWO_FACTOR_ERROR_CODES.TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE,
-				);
-			}
-			const [storedValue, inputValue] = await decryptOrHashForComparison(
-				ctx,
-				otp!,
-				ctx.body.code,
-			);
-			const isCodeValid = constantTimeEqual(
-				new TextEncoder().encode(storedValue),
-				new TextEncoder().encode(inputValue),
-			);
-			if (isCodeValid) {
-				if (twoFactor) {
-					await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
-				}
-				// Leave the row consumed: a valid OTP is single-use.
-				// Whether two-factor is on comes from the database: a session can
-				// lag behind it.
-				if (!(await twoFactorIsOn(ctx, session.user.id))) {
-					if (!session.session) {
-						throw APIError.from(
-							"BAD_REQUEST",
-							BASE_ERROR_CODES.FAILED_TO_CREATE_SESSION,
-						);
-					}
-					await discardUnfinishedEnrollment(
-						ctx,
-						twoFactorTable,
-						session.user.id,
-					);
-					const updatedUser = await ctx.context.internalAdapter.updateUser(
-						session.user.id,
-						{
-							twoFactorEnabled: true,
-						},
-					);
-					const newSession = await ctx.context.internalAdapter.createSession(
-						session.user.id,
-						false,
-						session.session,
-					);
-					await setSessionCookie(ctx, {
-						session: newSession,
-						user: updatedUser,
-					});
-					await ctx.context.internalAdapter.deleteSession(
-						session.session.token,
-					);
-					return ctx.json({
-						token: newSession.token,
-						user: parseUserOutput(ctx.context.options, updatedUser),
-					});
-				}
-				return valid(ctx);
-			}
-			// Wrong code within budget: re-arm the row with the incremented counter
-			// and the original expiry. The recreated counter is the durable record
-			// of the attempt, so the next submission either keeps guessing or hits
-			// the lock-out guard above. The original expiry caps the whole burst.
-			await ctx.context.internalAdapter.createVerificationValue({
-				value: `${otp}:${attempts + 1}`,
-				identifier: `2fa-otp-${key}`,
-				expiresAt: consumed.expiresAt,
-			});
-			if (twoFactor) {
-				await recordTwoFactorFailure(ctx, twoFactorTable, twoFactor);
-			}
-			return invalid("INVALID_CODE");
+				return invalid("INVALID_CODE");
+			};
+			// Signed in, a right code can turn two-factor on, which is a change
+			// to the account's two-factor: made under its claim. The claim is
+			// taken before the code is spent, so a call that has to try again
+			// still holds a code that works.
+			return isSignIn
+				? verify()
+				: withTwoFactorClaim(ctx, session.user.id, verify);
 		},
 	);
 
