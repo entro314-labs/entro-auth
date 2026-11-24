@@ -421,11 +421,13 @@ function renameChangeset(text) {
 
 // cspell:ignore unmatch
 for (const path of STRIPPED_PATHS) {
-	git("rm", "-r", "-q", "--ignore-unmatch", "--", path);
+	// Forced: the sync recipe stages upstream's tree first, and git will not
+	// otherwise remove a file whose staged content differs from HEAD.
+	git("rm", "-r", "-q", "-f", "--ignore-unmatch", "--", path);
 }
 for (const [from, to] of MOVED_FILES) {
 	if (!trackedFiles().includes(from)) continue;
-	git("rm", "-q", "--ignore-unmatch", "--", to);
+	git("rm", "-q", "-f", "--ignore-unmatch", "--", to);
 	git("mv", from, to);
 }
 const mainPackageFiles = trackedFiles().filter((file) =>
@@ -453,7 +455,7 @@ for (const file of trackedFiles()) {
 	if (/^\.changeset\/.+\.md$/.test(file)) {
 		after = renameChangeset(after);
 		if (after === null) {
-			git("rm", "-q", "--", file);
+			git("rm", "-q", "-f", "--", file);
 			changed++;
 			continue;
 		}
