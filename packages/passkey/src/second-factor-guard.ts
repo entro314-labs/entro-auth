@@ -5,6 +5,7 @@ import type {
 	TwoFactorTable,
 } from "entro-auth/plugins/two-factor";
 import { BACKUP_CODES_ONLY } from "entro-auth/plugins/two-factor";
+import type { User } from "entro-auth/types";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { Passkey, PasskeyOptions } from "./types";
 
@@ -87,4 +88,38 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 		}
 		throw refuse();
 	}
+}
+
+/**
+ * Refuses a passkey sign in that would leave an account with two-factor on
+ * signed in on one factor.
+ *
+ * Signing in with a passkey skips the second step. That is right when the
+ * passkey checked who was holding it, with a PIN, a fingerprint or a face:
+ * the key and one thing more. A key that was only touched is the key alone,
+ * and with `secondFactor` on it is the very thing the second step asks for.
+ *
+ * An account without a password is let through. The second step is only ever
+ * asked after a password, so it has no other way in to fall back on.
+ */
+export async function assertPasskeyAloneIsEnough(
+	ctx: GenericEndpointContext,
+	options: PasskeyOptions,
+	userId: string,
+	userVerified: boolean | undefined,
+) {
+	if (!options.secondFactor || userVerified === true) return;
+	const { internalAdapter } = ctx.context;
+	const user: (User & { twoFactorEnabled?: boolean | null }) | null =
+		await internalAdapter.findUserById(userId);
+	if (!user?.twoFactorEnabled) return;
+	const accounts = await internalAdapter.findAccounts(userId);
+	const hasPassword = accounts.some(
+		(account) => account.providerId === "credential" && account.password,
+	);
+	if (!hasPassword) return;
+	throw APIError.from(
+		"UNAUTHORIZED",
+		PASSKEY_ERROR_CODES.USER_VERIFICATION_REQUIRED,
+	);
 }

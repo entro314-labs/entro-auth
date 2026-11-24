@@ -33,7 +33,10 @@ import { setSessionCookie } from "entro-auth/cookies";
 import { generateRandomString } from "entro-auth/crypto";
 import * as z from "zod";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
-import { deletePasskeyUnlessOnlySecondFactor } from "./second-factor-guard";
+import {
+	assertPasskeyAloneIsEnough,
+	deletePasskeyUnlessOnlySecondFactor,
+} from "./second-factor-guard";
 import type {
 	Passkey,
 	PasskeyExtensionsResolver,
@@ -1028,6 +1031,12 @@ export const verifyPasskeyAuthentication = (options: RequiredPassKeyOptions) =>
 						"UNAUTHORIZED",
 						PASSKEY_ERROR_CODES.AUTHENTICATION_FAILED,
 					);
+				await assertPasskeyAloneIsEnough(
+					ctx,
+					options,
+					passkey.userId,
+					verification.authenticationInfo.userVerified,
+				);
 
 				if (options.authentication?.afterVerification) {
 					await options.authentication.afterVerification({
@@ -1179,7 +1188,8 @@ export const deletePasskey = createAuthEndpoint(
 		method: "POST",
 		body: deletePasskeyBodySchema,
 		use: [
-			sessionMiddleware,
+			// From the database: a cached cookie outlives a revoked session.
+			sensitiveSessionMiddleware,
 			requireResourceOwnership({
 				model: "passkey",
 				idParam: "id",
@@ -1252,7 +1262,8 @@ export const updatePasskey = createAuthEndpoint(
 		method: "POST",
 		body: updatePassKeyBodySchema,
 		use: [
-			sessionMiddleware,
+			// From the database: a cached cookie outlives a revoked session.
+			sensitiveSessionMiddleware,
 			requireResourceOwnership({
 				model: "passkey",
 				idParam: "id",
