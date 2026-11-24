@@ -19,11 +19,6 @@ import { getBaseURL, isDynamicBaseURLConfig } from "../utils/url";
 
 const cleanupSet = new Set<Function>();
 
-// One MongoDB database per test file: Vitest loads this module once per file,
-// so files running in parallel cannot drop each other's data. Instances in one
-// file share it, as they share the file's `afterAll` cleanup.
-const mongodbDatabase = `ba_test_${randomUUID().replaceAll("-", "_")}`;
-
 type CurrentUserContext = {
 	headers: Headers;
 };
@@ -86,7 +81,7 @@ export async function getTestInstance<
 				port?: number;
 				disableTestUser?: boolean;
 				testUser?: Partial<User>;
-				testWith?: "sqlite" | "postgres" | "mongodb" | "mysql";
+				testWith?: "sqlite" | "postgres" | "mysql";
 				transaction?: boolean;
 		  }
 		| undefined,
@@ -152,19 +147,6 @@ export async function getTestInstance<
 		});
 	}
 
-	async function getMongodb() {
-		const { MongoClient } = await import("mongodb");
-		// Fail fast in CI/local when Mongo is unreachable instead of hanging
-		// until Vitest's default 10s testTimeout (driver default is 30s).
-		const client = new MongoClient("mongodb://127.0.0.1:27017", {
-			serverSelectionTimeoutMS: 2000,
-			connectTimeoutMS: 2000,
-		});
-		await client.connect();
-		return { client, db: client.db(mongodbDatabase) };
-	}
-
-	const mongodb = testWith === "mongodb" ? await getMongodb() : undefined;
 	const postgres = testWith === "postgres" ? await getPostgres() : undefined;
 	const mysql = testWith === "mysql" ? await getMysql() : undefined;
 	const sqlite = testWith === "sqlite" ? await getSqlite() : undefined;
@@ -187,17 +169,13 @@ export async function getTestInstance<
 					type: "postgres",
 					transaction: config?.transaction,
 				}
-			: mongodb
-				? await import("../adapters/mongodb-adapter").then(
-						({ mongodbAdapter }) => mongodbAdapter(mongodb.db),
-					)
-				: mysql
-					? {
-							db: mysql,
-							type: "mysql",
-							transaction: config?.transaction,
-						}
-					: sqlite,
+			: mysql
+				? {
+						db: mysql,
+						type: "mysql",
+						transaction: config?.transaction,
+					}
+				: sqlite,
 		emailAndPassword: {
 			enabled: true,
 		},
@@ -215,14 +193,6 @@ export async function getTestInstance<
 	// Register before migrations and test-user setup so a failed setup still
 	// drops the database it created.
 	const cleanup = async () => {
-		if (mongodb) {
-			try {
-				await mongodb.db.dropDatabase();
-			} finally {
-				await mongodb.client.close();
-			}
-			return;
-		}
 		if (postgres) {
 			try {
 				if (postgresSchema) {
@@ -272,13 +242,11 @@ export async function getTestInstance<
 		plugins: [bearer(), ...(options?.plugins || [])],
 	} as unknown as O;
 
-	if (testWith !== "mongodb") {
-		const { runMigrations } = await getMigrations({
-			...authOptions,
-			database: opts.database,
-		});
-		await runMigrations();
-	}
+	const { runMigrations } = await getMigrations({
+		...authOptions,
+		database: opts.database,
+	});
+	await runMigrations();
 
 	const auth = entroAuth(authOptions);
 

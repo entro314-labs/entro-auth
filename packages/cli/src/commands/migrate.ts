@@ -1,6 +1,5 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { createTelemetry, getTelemetryAuthConfig } from "@entro-auth/telemetry";
 import chalk from "chalk";
 import { Command } from "commander";
 import { getAdapter } from "entro-auth/db/adapter";
@@ -48,52 +47,13 @@ export async function migrateAction(opts: any) {
 	}
 
 	if (db.id !== "kysely") {
-		if (db.id === "prisma") {
-			console.error(
-				"The migrate command only works with the built-in Kysely adapter. For Prisma, run `npx @entro-auth/cli generate` to create the schema, then use Prisma's migrate or push to apply it.",
-			);
-			try {
-				const telemetry = await createTelemetry(config);
-				await telemetry.publish({
-					type: "cli_migrate",
-					payload: {
-						outcome: "unsupported_adapter",
-						adapter: "prisma",
-						config: await getTelemetryAuthConfig(config),
-					},
-				});
-			} catch {}
-			process.exit(0);
-		}
 		if (db.id === "drizzle") {
 			console.error(
 				"The migrate command only works with the built-in Kysely adapter. For Drizzle, run `npx @entro-auth/cli generate` to create the schema, then use Drizzle's migrate or push to apply it.",
 			);
-			try {
-				const telemetry = await createTelemetry(config);
-				await telemetry.publish({
-					type: "cli_migrate",
-					payload: {
-						outcome: "unsupported_adapter",
-						adapter: "drizzle",
-						config: await getTelemetryAuthConfig(config),
-					},
-				});
-			} catch {}
 			process.exit(0);
 		}
 		console.error("Migrate command isn't supported for this adapter.");
-		try {
-			const telemetry = await createTelemetry(config);
-			await telemetry.publish({
-				type: "cli_migrate",
-				payload: {
-					outcome: "unsupported_adapter",
-					adapter: db.id,
-					config: await getTelemetryAuthConfig(config),
-				},
-			});
-		} catch {}
 		process.exit(1);
 	}
 
@@ -110,16 +70,6 @@ export async function migrateAction(opts: any) {
 		console.error(
 			`Run ${chalk.yellow("npx @entro-auth/cli@latest generate")} to read the statements without executing them.`,
 		);
-		try {
-			const telemetry = await createTelemetry(config);
-			await telemetry.publish({
-				type: "cli_migrate",
-				payload: {
-					outcome: "unsafe_change",
-					config: await getTelemetryAuthConfig(config),
-				},
-			});
-		} catch {}
 		process.exit(1);
 	}
 	if (plan.schemaProblems.length) {
@@ -132,16 +82,6 @@ export async function migrateAction(opts: any) {
 		for (const problem of plan.schemaProblems) {
 			console.error(chalk.red(`-> ${problem}`));
 		}
-		try {
-			const telemetry = await createTelemetry(config);
-			await telemetry.publish({
-				type: "cli_migrate",
-				payload: {
-					outcome: "schema_problem",
-					config: await getTelemetryAuthConfig(config),
-				},
-			});
-		} catch {}
 		process.exit(1);
 	}
 	const { toBeAdded, toBeAddedIndexes, toBeCreated, runMigrations } = plan;
@@ -149,16 +89,6 @@ export async function migrateAction(opts: any) {
 	if (!toBeAdded.length && !toBeAddedIndexes.length && !toBeCreated.length) {
 		spinner.stop();
 		console.log("🚀 No migrations needed.");
-		try {
-			const telemetry = await createTelemetry(config);
-			await telemetry.publish({
-				type: "cli_migrate",
-				payload: {
-					outcome: "no_changes",
-					config: await getTelemetryAuthConfig(config),
-				},
-			});
-		} catch {}
 		process.exit(0);
 	}
 
@@ -210,16 +140,6 @@ export async function migrateAction(opts: any) {
 
 	if (!migrate) {
 		console.log("Migration cancelled.");
-		try {
-			const telemetry = await createTelemetry(config);
-			await telemetry.publish({
-				type: "cli_migrate",
-				payload: {
-					outcome: "aborted",
-					config: await getTelemetryAuthConfig(config),
-				},
-			});
-		} catch {}
 		process.exit(130);
 	}
 
@@ -227,16 +147,6 @@ export async function migrateAction(opts: any) {
 	await runMigrations();
 	spinner.stop();
 	console.log("🚀 migration was completed successfully!");
-	try {
-		const telemetry = await createTelemetry(config);
-		await telemetry.publish({
-			type: "cli_migrate",
-			payload: {
-				outcome: "migrated",
-				config: await getTelemetryAuthConfig(config),
-			},
-		});
-	} catch {}
 	process.exit(0);
 }
 

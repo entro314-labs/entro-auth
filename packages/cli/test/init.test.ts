@@ -5,7 +5,6 @@ import prompts from "prompts";
 import { afterEach, beforeEach, describe, expect, vi } from "vitest";
 import { initAction } from "../src/commands/init";
 import { generateDrizzleSchema } from "../src/generators/drizzle";
-import { generatePrismaSchema } from "../src/generators/prisma";
 import { detectPackageManager } from "../src/utils/check-package-managers";
 import { getPackageInfo, hasDependency } from "../src/utils/get-package-info";
 import { installDependencies } from "../src/utils/install-dependencies";
@@ -60,9 +59,6 @@ vi.mock("../src/utils/check-package-managers", async () => {
 vi.mock("../src/utils/install-dependencies", () => ({
 	installDependencies: vi.fn(),
 }));
-vi.mock("../src/generators/prisma", () => ({
-	generatePrismaSchema: vi.fn(),
-}));
 vi.mock("../src/generators/drizzle", () => ({
 	generateDrizzleSchema: vi.fn(),
 }));
@@ -74,7 +70,6 @@ const mockGetPackageInfo = vi.mocked(getPackageInfo);
 const mockHasDependency = vi.mocked(hasDependency);
 const mockDetectPackageManager = vi.mocked(detectPackageManager);
 const mockInstallDependencies = vi.mocked(installDependencies);
-const mockGeneratePrismaSchema = vi.mocked(generatePrismaSchema);
 const mockGenerateDrizzleSchema = vi.mocked(generateDrizzleSchema);
 
 describe("initAction", () => {
@@ -426,7 +421,6 @@ describe("initAction", () => {
 
 			// Should not call database-related functions
 			expect(mockGenerateDrizzleSchema).not.toHaveBeenCalled();
-			expect(mockGeneratePrismaSchema).not.toHaveBeenCalled();
 		},
 	);
 
@@ -646,136 +640,6 @@ describe("initAction", () => {
 
 		expect(exitSpy).toHaveBeenCalledWith(1);
 		expect(mockGetPackageInfo).toHaveBeenCalledWith(path.resolve(tmp));
-	});
-
-	testWithTmpDir("should setup Prisma database", async ({ tmp }) => {
-		await fs.writeFile(
-			path.join(tmp, "package.json"),
-			JSON.stringify({ name: "test-project", version: "1.0.0" }),
-		);
-
-		mockPrompts.mockImplementation(async (questions: any) => {
-			const question = Array.isArray(questions) ? questions[0] : questions;
-
-			if (question.message?.includes("install entro-auth")) {
-				return { value: true };
-			}
-			if (
-				question.type === "confirm" &&
-				question.message?.includes(".env file")
-			) {
-				return { value: false };
-			}
-			if (
-				question.name === "filePath" &&
-				question.message?.includes("auth instance")
-			) {
-				return { filePath: "src/auth.ts" };
-			}
-			if (
-				question.name === "filePath" &&
-				question.message?.includes("route handler")
-			) {
-				return { filePath: "src/app/api/auth/[...all]/route.ts" };
-			}
-			if (question.message?.includes("configure a database")) {
-				return { value: "yes" };
-			}
-			if (question.message?.includes("Select the database")) {
-				return { value: "prisma-postgresql" };
-			}
-			if (question.message?.includes("Select the database dialect")) {
-				return { value: "prisma-postgresql" };
-			}
-			if (question.name === "shouldInstallDeps") {
-				return { shouldInstallDeps: true };
-			}
-			if (question.name === "shouldGenerate") {
-				return { shouldGenerate: true };
-			}
-			if (question.message?.includes("email & password")) {
-				return { value: true };
-			}
-			if (question.message?.includes("setup social providers")) {
-				return { value: false };
-			}
-			if (question.message?.includes("auth client configuration")) {
-				return { value: false };
-			}
-
-			return {};
-		});
-
-		mockGeneratePrismaSchema.mockResolvedValue({
-			code: "model User { id String @id }",
-			fileName: "schema.prisma",
-			overwrite: false,
-		});
-
-		await initAction({ cwd: tmp });
-
-		expect(mockGeneratePrismaSchema).toHaveBeenCalled();
-		expect(mockGenerateDrizzleSchema).not.toHaveBeenCalled();
-	});
-
-	testWithTmpDir("should setup MongoDB database", async ({ tmp }) => {
-		await fs.writeFile(
-			path.join(tmp, "package.json"),
-			JSON.stringify({ name: "test-project", version: "1.0.0" }),
-		);
-
-		mockPrompts.mockImplementation(async (questions: any) => {
-			const question = Array.isArray(questions) ? questions[0] : questions;
-
-			if (question.message?.includes("install entro-auth")) {
-				return { value: true };
-			}
-			if (
-				question.type === "confirm" &&
-				question.message?.includes(".env file")
-			) {
-				return { value: false };
-			}
-			if (
-				question.name === "filePath" &&
-				question.message?.includes("auth instance")
-			) {
-				return { filePath: "auth.ts" };
-			}
-			if (
-				question.name === "filePath" &&
-				question.message?.includes("route handler")
-			) {
-				return { filePath: "src/app/api/auth/[...all]/route.ts" };
-			}
-			if (question.message?.includes("configure a database")) {
-				return { value: "yes" };
-			}
-			if (question.message?.includes("Select the database")) {
-				return { value: "mongodb" };
-			}
-			if (question.name === "shouldInstallDeps") {
-				return { shouldInstallDeps: true };
-			}
-			if (question.message?.includes("email & password")) {
-				return { value: true };
-			}
-			if (question.message?.includes("setup social providers")) {
-				return { value: false };
-			}
-			if (question.message?.includes("auth client configuration")) {
-				return { value: false };
-			}
-
-			return {};
-		});
-
-		await initAction({ cwd: tmp });
-
-		// MongoDB doesn't generate schema or run migrations
-		expect(mockGenerateDrizzleSchema).not.toHaveBeenCalled();
-		expect(mockGeneratePrismaSchema).not.toHaveBeenCalled();
-		expect(mockExec).not.toHaveBeenCalled();
 	});
 
 	for (const db of [
@@ -1514,7 +1378,6 @@ describe("initAction", () => {
 			await initAction({ cwd: tmp });
 
 			expect(mockGenerateDrizzleSchema).not.toHaveBeenCalled();
-			expect(mockGeneratePrismaSchema).not.toHaveBeenCalled();
 			expect(mockExec).not.toHaveBeenCalled();
 		},
 	);

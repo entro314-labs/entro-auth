@@ -474,11 +474,6 @@ export type AuthContext<Options extends EntroAuthOptions = EntroAuthOptions> =
 			};
 			tables: EntroAuthDBSchema;
 			runMigrations: () => Promise<void>;
-			publishTelemetry: (event: {
-				type: string;
-				anonymousId?: string | undefined;
-				payload: Record<string, any>;
-			}) => Promise<void>;
 			/**
 			 * Skip origin check for requests.
 			 *

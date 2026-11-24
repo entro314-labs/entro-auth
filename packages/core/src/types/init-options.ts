@@ -1811,25 +1811,6 @@ export type EntroAuthOptions = {
 	 */
 	disabledPaths?: string[] | undefined;
 	/**
-	 * Telemetry configuration
-	 */
-	telemetry?:
-		| {
-				/**
-				 * Enable telemetry collection
-				 *
-				 * @default false
-				 */
-				enabled?: boolean;
-				/**
-				 * Enable debug mode
-				 *
-				 * @default false
-				 */
-				debug?: boolean;
-		  }
-		| undefined;
-	/**
 	 * Experimental features.
 	 */
 	experimental?:

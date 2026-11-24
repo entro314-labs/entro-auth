@@ -1,7 +1,6 @@
 packages:
   - packages/**
   - docs
-  - e2e/**
   - test
 
 overrides:
@@ -76,7 +75,6 @@ allowBuilds:
   protobufjs: true
   sharp: true
   workerd: true
-  electron: false
 
 linkWorkspacePackages: true
 

@@ -16,24 +16,24 @@ const mockInstallDependency = async () => {};
 describe("Init CLI - auth config generation", () => {
 	it("should just generate the database code", async () => {
 		const authConfig = await generateInnerAuthConfigCode({
-			database: getDatabaseCode("prisma-sqlite"),
+			database: getDatabaseCode("drizzle-postgresql"),
 			installDependency: mockInstallDependency,
 		});
 		const formattedAuthConfig = await formatConfigCode(authConfig);
-		const expectedCode = `database: prismaAdapter(client, { provider: "sqlite" })`;
+		const expectedCode = `database: drizzleAdapter(db, { provider: "pg", schema })`;
 		expect(formattedAuthConfig).toEqual(expectedCode);
 	});
 
 	it("should generate the database + app-name code", async () => {
 		const authConfig = await generateInnerAuthConfigCode({
-			database: getDatabaseCode("prisma-sqlite"),
+			database: getDatabaseCode("drizzle-postgresql"),
 			appName: "My App \test",
 			installDependency: mockInstallDependency,
 		});
 		const formattedAuthConfig = await formatConfigCode(authConfig);
 		const expectedCode = await formatConfigCode(
 			[
-				`database: prismaAdapter(client, { provider: "sqlite" }),`,
+				`database: drizzleAdapter(db, { provider: "pg", schema }),`,
 				`appName: "My App \\test",`,
 			].join("\n"),
 		);
@@ -42,7 +42,7 @@ describe("Init CLI - auth config generation", () => {
 
 	it("should generate the database + app-name + base-url code", async () => {
 		const authConfig = await generateInnerAuthConfigCode({
-			database: getDatabaseCode("prisma-sqlite"),
+			database: getDatabaseCode("drizzle-postgresql"),
 			appName: "My App \test",
 			baseURL: "https://my-app.com",
 			installDependency: mockInstallDependency,
@@ -50,7 +50,7 @@ describe("Init CLI - auth config generation", () => {
 		const formattedAuthConfig = await formatConfigCode(authConfig);
 		const expectedCode = await formatConfigCode(
 			[
-				`database: prismaAdapter(client, { provider: "sqlite" }),`,
+				`database: drizzleAdapter(db, { provider: "pg", schema }),`,
 				`appName: "My App \\test",`,
 				`baseURL: "https://my-app.com/",`,
 			].join("\n"),
@@ -60,7 +60,7 @@ describe("Init CLI - auth config generation", () => {
 
 	it("should generate the database + app-name + base-url + plugins code", async () => {
 		const authConfig = await generateInnerAuthConfigCode({
-			database: getDatabaseCode("prisma-sqlite"),
+			database: getDatabaseCode("drizzle-postgresql"),
 			appName: "My App \test",
 			baseURL: "https://my-app.com",
 			plugins: [tempPluginsConfig["username"], tempPluginsConfig["twoFactor"]],
@@ -69,7 +69,7 @@ describe("Init CLI - auth config generation", () => {
 		const formattedAuthConfig = await formatConfigCode(authConfig);
 		const expectedCode = await formatConfigCode(
 			[
-				`database: prismaAdapter(client, { provider: "sqlite" }),`,
+				`database: drizzleAdapter(db, { provider: "pg", schema }),`,
 				`appName: "My App \\test",`,
 				`baseURL: "https://my-app.com/",`,
 				`plugins: [username(), twoFactor()],`,
