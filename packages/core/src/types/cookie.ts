@@ -18,4 +18,6 @@ export type CookieCachePayload = {
 	user: User & Record<string, unknown>;
 	updatedAt: number;
 	version?: string | undefined;
+	/** What `session.cookieCache.claims` answered when the cache was written. */
+	claims?: Record<string, unknown> | undefined;
 };

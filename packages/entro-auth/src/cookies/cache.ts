@@ -9,6 +9,7 @@ const cookieCachePayloadSchema: z.ZodType<CookieCachePayload> = z.looseObject({
 	user: userSchema.loose(),
 	updatedAt: z.number(),
 	version: z.string().optional(),
+	claims: z.record(z.string(), z.unknown()).optional(),
 });
 
 const compactCookieCacheSchema = z.object({

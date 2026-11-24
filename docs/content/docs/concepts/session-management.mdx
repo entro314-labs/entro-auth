@@ -449,6 +449,59 @@ export const auth = entroAuth({
 });
 ```
 
+### Claims in the cookie cache
+
+The cookie cache carries the session and the user. `claims` adds what you derive from them, such as the person's role in their active organization, so code that runs before your routes can decide without a database:
+
+```ts title="auth.ts"
+import { entroAuth } from "entro-auth";
+import { jwt, organization } from "entro-auth/plugins";
+
+export const auth = entroAuth({
+    session: {
+        cookieCache: {
+            enabled: true,
+            strategy: "jwt",
+            maxAge: 60,
+            async claims(session, user, ctx) { // [!code highlight]
+                const organizationId = session.activeOrganizationId;
+                if (typeof organizationId !== "string") return {};
+                const member = await ctx.context.adapter.findOne<{ role: string }>({
+                    model: "member",
+                    where: [
+                        { field: "organizationId", value: organizationId },
+                        { field: "userId", value: user.id },
+                    ],
+                });
+                return { org: { id: organizationId, role: member?.role } };
+            },
+        },
+    },
+    plugins: [organization(), jwt({ sessionCookieCache: true })],
+});
+```
+
+Read them with `getCookieCache`, which makes no request and no query. With the `jwt` strategy and `jwt({ sessionCookieCache: true })` it needs only your public keys; with `compact` or `jwe` it needs the secret.
+
+```ts title="proxy.ts"
+import { getCookieCache } from "entro-auth/cookies";
+
+const cached = await getCookieCache(request, {
+    strategy: "jwt",
+    jwt: { jwks, issuer: "https://app.example.com" }, // the keys served at /api/auth/jwks
+});
+
+if (cached?.claims?.org) {
+    // signed in, in an organization, with a role
+}
+```
+
+The claims are computed each time the cache is written: at sign in, when the session changes (switching organization, for example), and when a cache that ran out is filled from the database again. Between two writes the cookie says what was true at the first one.
+
+<Callout type="warn">
+  `maxAge` is how stale a claim can get, and how long a revoked session or a changed role still passes a check that reads only the cookie. Keep it short, and have anything that must be current call `auth.api.getSession` instead. When `getCookieCache` answers `null` the cache has run out: fall back to `getSession`, which reads the database and writes the cache again.
+</Callout>
+
 ### Versioning Stateless Sessions
 
 One of the biggest drawbacks of stateless sessions is that you can't invalidate session easily. To solve this with entro auth, if you would like to invalidate all sessions, you can change the version of the cookie cache and re-deploy your application.

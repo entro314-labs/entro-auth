@@ -184,11 +184,18 @@ export async function setCookieCache(
 		}
 	}
 
+	const claims = await ctx.context.options.session?.cookieCache?.claims?.(
+		session.session,
+		session.user,
+		ctx,
+	);
+
 	const sessionData = {
 		session: filteredSession,
 		user: filteredUser,
 		updatedAt: Date.now(),
 		version,
+		...(claims ? { claims } : {}),
 	} satisfies CookieCachePayload;
 
 	const options = {
