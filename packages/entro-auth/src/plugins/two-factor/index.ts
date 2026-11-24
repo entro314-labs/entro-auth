@@ -69,11 +69,16 @@ declare module "@entro-auth/core" {
  * Writes the row of a setup that is being started, in place of the one that
  * was read, if there was one.
  *
- * Two calls at once can each write a setup: adapters run without transactions
- * unless they are asked to, and nothing makes an account's row unique. Nobody
- * must keep a secret or codes that are not the stored ones. So a row that was
- * read is replaced only if it is still what was read, and a call that then
- * does not find its own setup, and only that, withdraws it.
+ * Two calls can start a setup at the same moment, and adapters run without
+ * transactions unless they are asked to. Nobody must keep a secret or codes
+ * that are not the stored ones, so only one of the calls may answer:
+ * - An account has one row: `userId` is unique. Of two calls that found no
+ *   row, the database refuses the second.
+ * - A row that was read is replaced only if it is still what was read.
+ * - Last, the row is read again and has to hold what this call wrote.
+ *
+ * A database that has not been migrated to the unique `userId` yet can hold
+ * two rows for an account after such a race, as it could before.
  *
  * @throws `SETUP_ALREADY_STARTED` (409) for the call that lost.
  */
@@ -87,8 +92,7 @@ async function writeSetup(
 	const { adapter } = ctx.context;
 	const conflict = () =>
 		APIError.from("CONFLICT", TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED);
-	const ofUser = [{ field: "userId", value: userId }];
-	let created: TwoFactorTable | null = null;
+	let id = existing?.id;
 	if (existing) {
 		const replaced = await adapter.incrementOne<TwoFactorTable>({
 			model: twoFactorTable,
@@ -106,49 +110,33 @@ async function writeSetup(
 			set: setup,
 		});
 		if (!replaced) throw conflict();
-		// Only now that this call holds the row that was read: rows beside
-		// it are from a call that lost and could not withdraw, or from an
-		// older version. They would fail the check below for ever. A call
-		// that is writing one at this moment finds it gone, and withdraws.
-		const beside = await adapter.findMany<TwoFactorTable>({
-			model: twoFactorTable,
-			where: ofUser,
-		});
-		for (const row of beside) {
-			if (row.id === existing.id) continue;
-			await adapter.delete({
-				model: twoFactorTable,
-				where: [{ field: "id", value: row.id }],
-			});
-		}
 	} else {
-		created = await adapter.create<Omit<TwoFactorTable, "id">, TwoFactorTable>({
-			model: twoFactorTable,
-			data: { ...setup, userId },
-		});
+		const created = await adapter
+			.create<Omit<TwoFactorTable, "id">, TwoFactorTable>({
+				model: twoFactorTable,
+				data: { ...setup, userId },
+			})
+			.catch(async (error: unknown) => {
+				// Refused because another call's row is there now, or for a
+				// reason of its own: only looking tells, whatever the adapter.
+				const taken = await adapter.findOne<TwoFactorTable>({
+					model: twoFactorTable,
+					where: [{ field: "userId", value: userId }],
+				});
+				throw taken ? conflict() : error;
+			});
+		id = created.id;
 	}
-	const rows = await adapter.findMany<TwoFactorTable>({
-		model: twoFactorTable,
-		where: ofUser,
-	});
-	const [stored] = rows;
+	const stored = id
+		? await adapter.findOne<TwoFactorTable>({
+				model: twoFactorTable,
+				where: [{ field: "id", value: id }],
+			})
+		: null;
 	if (
-		rows.length !== 1 ||
 		stored?.secret !== setup.secret ||
 		stored.backupCodes !== setup.backupCodes
 	) {
-		if (created) {
-			// Guarded on what this call wrote: a call that has replaced the
-			// row in place owns it now.
-			await adapter.consumeOne({
-				model: twoFactorTable,
-				where: [
-					{ field: "id", value: created.id },
-					{ field: "secret", value: setup.secret },
-					{ field: "backupCodes", value: setup.backupCodes },
-				],
-			});
-		}
 		throw conflict();
 	}
 }
