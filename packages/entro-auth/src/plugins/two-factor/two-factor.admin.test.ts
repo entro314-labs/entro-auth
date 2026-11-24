@@ -79,6 +79,7 @@ describe("an admin changing an account's two-factor", () => {
 			).twoFactorEnabled;
 		return {
 			auth,
+			signedIn,
 			adapter,
 			internalAdapter,
 			adaId,
@@ -165,5 +166,33 @@ describe("an admin changing an account's two-factor", () => {
 			where: [{ field: "id", value: adaId }],
 		});
 		expect(row?.twoFactorClaim).toContain("another request");
+	});
+
+	it("cannot set the claim when it creates an account", async () => {
+		const { auth, signedIn } = await setup();
+
+		const created = await auth.api.createUser({
+			body: {
+				email: "grace@example.com",
+				name: "Grace",
+				password: "correct horse battery",
+				data: { twoFactorClaim: "9999999999999:planted" },
+			},
+			headers: signedIn.headers,
+			asResponse: true,
+		});
+
+		expect(created.status).toBe(400);
+	});
+
+	it("takes whether two-factor is on as true or false, and nothing that reads like one", async () => {
+		const { onWithAnAppWaiting, update, rows, isOn } = await setup();
+		await onWithAnAppWaiting();
+
+		// A string is truthy: it must not pass for "on" and skip the row.
+		expect((await update({ twoFactorEnabled: "false" })).status).toBe(400);
+
+		expect(await isOn()).toBe(true);
+		expect(await rows()).toBe(1);
 	});
 });

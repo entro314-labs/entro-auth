@@ -416,6 +416,68 @@ describe("the claim on an account, whatever the database", () => {
 		expect(stored.twoFactorEnabled).toBe(true);
 	});
 
+	it.for([
+		{ what: "a value that is no claim", value: () => "planted" },
+		{
+			what: "a claim dated further ahead than any claim lasts",
+			value: () => `${Date.now() + 365 * 24 * 60 * 60 * 1000}:planted`,
+		},
+	])("is not held for good by $what", async ({ value }) => {
+		const { auth, testUser, signInWithTestUser } = await getTestInstance({
+			plugins: [twoFactor()],
+		});
+		const { user, headers } = await signInWithTestUser();
+		const { adapter } = await auth.$context;
+		await adapter.update({
+			model: "user",
+			where: [{ field: "id", value: user.id }],
+			update: { twoFactorClaim: value() },
+		});
+
+		const started = await auth.api.enableTwoFactor({
+			body: { password: testUser.password },
+			headers,
+			asResponse: true,
+		});
+
+		expect(started.status).toBe(200);
+	});
+
+	it("leaves the row where it is when turning two-factor off was refused", async () => {
+		const { auth, testUser, signInWithTestUser } = await getTestInstance({
+			plugins: [twoFactor({ otpOptions: { sendOTP: async () => {} } })],
+		});
+		const signedInUser = await signInWithTestUser();
+		const password = testUser.password;
+		const turnedOn = await auth.api.enableTwoFactor({
+			body: { password, method: "otp" },
+			headers: signedInUser.headers,
+			asResponse: true,
+		});
+		const headers = convertSetCookieToCookie(turnedOn.headers);
+		await auth.api.enableTwoFactor({ body: { password }, headers });
+		const { adapter, internalAdapter } = await auth.$context;
+		// As a database hook that vetoes the update does.
+		vi.spyOn(internalAdapter, "updateUser").mockResolvedValueOnce(
+			null as never,
+		);
+
+		const off = await auth.api.disableTwoFactor({
+			body: { password },
+			headers,
+			asResponse: true,
+		});
+
+		expect(await off.json()).toMatchObject({ code: "FAILED_TO_UPDATE_USER" });
+		// Still on, so still with its row and the backup codes in it.
+		expect(
+			await adapter.count({
+				model: "twoFactor",
+				where: [{ field: "userId", value: signedInUser.user.id }],
+			}),
+		).toBe(1);
+	});
+
 	it("is not shown with the account, and is given back when the change is done", async () => {
 		const { auth, testUser, signInWithTestUser } = await getTestInstance({
 			plugins: [twoFactor()],

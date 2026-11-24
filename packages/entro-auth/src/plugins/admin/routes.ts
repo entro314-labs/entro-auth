@@ -364,6 +364,14 @@ export const createUser = <O extends AdminOptions>(opts: O) =>
 			// the top-level `role` field, otherwise spreading it into the create
 			// payload would let `user:create` callers assign arbitrary roles.
 			const { role: dataRole, ...userData } = ctx.body.data ?? {};
+			// The claim on an account's two-factor is the two-factor plugin's own:
+			// an account created with one could never change its two-factor.
+			if (Object.hasOwn(userData, "twoFactorClaim")) {
+				throw APIError.from(
+					"BAD_REQUEST",
+					ADMIN_ERROR_CODES.TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED,
+				);
+			}
 			const requestedRole = ctx.body.role ?? dataRole;
 
 			if (requestedRole !== undefined) {
@@ -574,7 +582,7 @@ export const adminUpdateUser = (opts: AdminOptions) =>
 
 			// The claim on an account's two-factor is the two-factor plugin's own:
 			// whoever could write it could let two changes run at once.
-			if (hasDataKey("twoFactorClaim")) {
+			if (hasDataKey("twoFactorClaim") && ctx.context.getPlugin("two-factor")) {
 				throw APIError.from(
 					"BAD_REQUEST",
 					ADMIN_ERROR_CODES.TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED,
@@ -716,10 +724,21 @@ export const adminUpdateUser = (opts: AdminOptions) =>
 			// Whether two-factor is on is a change to the account's two-factor
 			// like any other: made under the account's claim, and turning it off
 			// removes the row, as the account's own `disable` does.
-			const twoFactorEnabled =
+			const twoFactorEnabled: unknown =
 				hasDataKey("twoFactorEnabled") && ctx.context.getPlugin("two-factor")
 					? updateData.twoFactorEnabled
 					: undefined;
+			// Only the two values it has: anything else would be read as one of
+			// them here and as the other by the database.
+			if (
+				twoFactorEnabled !== undefined &&
+				typeof twoFactorEnabled !== "boolean"
+			) {
+				throw APIError.from(
+					"BAD_REQUEST",
+					ADMIN_ERROR_CODES.TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN,
+				);
+			}
 			const updatedUser =
 				twoFactorEnabled === undefined
 					? await ctx.context.internalAdapter.updateUser(

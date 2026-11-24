@@ -1,6 +1,6 @@
 import { createHMAC } from "@better-auth/utils/hmac";
 import type { GenericEndpointContext } from "@entro-auth/core";
-import { APIError } from "@entro-auth/core/error";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { getAuthoritativeSessionFromCtx } from "../../api";
 import { expireCookie, setSessionCookie } from "../../cookies";
 import { generateRandomString } from "../../crypto/random";
@@ -369,6 +369,11 @@ export async function turnTwoFactorOff(
 		...data,
 		twoFactorEnabled: false,
 	});
+	// A database hook can refuse the update. Two-factor is then still on,
+	// and must keep its row.
+	if (!updated) {
+		throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.FAILED_TO_UPDATE_USER);
+	}
 	held();
 	await ctx.context.adapter.delete({
 		model: twoFactorTable,
