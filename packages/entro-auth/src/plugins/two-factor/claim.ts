@@ -1,5 +1,5 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
-import { APIError } from "@entro-auth/core/error";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { generateRandomString } from "../../crypto/random";
 import { TWO_FACTOR_ERROR_CODES } from "./error-code";
 
@@ -11,32 +11,33 @@ const CLAIM_SECONDS = 30;
  */
 const WRITE_MARGIN_SECONDS = 10;
 
+type Claimed = { twoFactorClaim?: string | null };
+
 /**
  * Makes one change at a time to what an account's second step rests on.
  *
  * A change looks before it writes: is this the last passkey, is there a
- * passkey at all. Adapters run without transactions unless they are asked
- * to, so two such calls at the same moment would each look before the other
- * wrote, and nothing done afterwards can be relied on to put that right. So
- * a call first claims the
- * account, and the store decides who has it in one step: a counter only one
- * call takes from nothing to one, in the secondary storage when there is
- * one, or else a row only one call can create.
+ * passkey at all, is two-factor on. Adapters run without transactions unless
+ * they are asked to, so two such calls at the same moment would each look
+ * before the other wrote, and nothing done afterwards can be relied on to put
+ * that right. So a call first claims the account.
  *
- * That row is one call's alone because its id is derived from the account.
- * A database that numbers its own rows (`generateId: "serial"`) gives it
- * another id, and would take a second: without a secondary storage the claim
- * keeps nobody out there. Nor does it on the in-memory adapter, which is for
- * development.
+ * The claim is a member of the account's own row, `twoFactorClaim`: when the
+ * claim runs out, and a token no other call has. It is taken by one write
+ * guarded on what the member held before, empty or a claim that has run out,
+ * so the database decides who has it, in one statement. That holds whatever
+ * ids the database uses and whatever else is configured beside it. It needs
+ * an adapter with `incrementOne`; one without it gets a look followed by a
+ * write, which keeps nobody out.
  *
- * The claim is released when the change is done. One whose holder never got
- * that far expires, and is then taken over. A claim is therefore held for a
- * time, not for as long as its request lives, and a slow request has to stop
- * of its own accord: the change is handed `held`, which it calls before each
- * write and which refuses once the time to write is up. A claim that has run
- * out is not released either, since by then it may be another request's.
- * What is left is a single write that stalls for longer than the margin
- * after it was begun.
+ * The claim is released when the change is done, by a write guarded on its
+ * token, so a call never releases a claim that is no longer its own. One whose
+ * holder never got that far runs out, and is then taken over. A claim is
+ * therefore held for a time, not for as long as its request lives, and a slow
+ * request has to stop of its own accord: the change is handed `held`, which
+ * it calls before each write and which refuses once the time to write is up.
+ * What is left is a single write that stalls for longer than the margin after
+ * it was begun.
  *
  * It is not re-entrant: a change must not call another that claims.
  *
@@ -53,63 +54,54 @@ export async function withTwoFactorClaim<T>(
 	userId: string,
 	change: (held: () => void) => Promise<T>,
 ): Promise<T> {
-	const { adapter, internalAdapter, logger } = ctx.context;
-	const identifier = `two-factor-change-${userId}`;
-	// A secondary storage is used wherever there is one: its counter is one
-	// request's alone whatever ids the database uses.
-	const storage = ctx.context.secondaryStorage;
-	// Counted from before the claim is asked for: never later than the store
-	// counts it.
-	let expires = 0;
-	const inProgress = () =>
-		APIError.from(
+	const { adapter, logger } = ctx.context;
+	const byId = { field: "id", value: userId };
+	const current = async () => {
+		const user = await adapter.findOne<Claimed>({
+			model: "user",
+			where: [byId],
+		});
+		if (!user) {
+			throw APIError.from("NOT_FOUND", BASE_ERROR_CODES.USER_NOT_FOUND);
+		}
+		return user.twoFactorClaim ?? null;
+	};
+	// Counted from before the claim is asked for: never later than it is
+	// written.
+	const expires = Date.now() + CLAIM_SECONDS * 1000;
+	const mine = `${expires}:${generateRandomString(24)}`;
+	/** Whether the claim is this call's, after trying to take it from `from`. */
+	const take = async (from: string | null) => {
+		try {
+			const taken = await adapter.incrementOne<Claimed>({
+				model: "user",
+				where: [byId, { field: "twoFactorClaim", value: from }],
+				increment: {},
+				set: { twoFactorClaim: mine },
+			});
+			if (taken) return true;
+		} catch (error) {
+			// A write can land and still report a failure: only looking tells.
+			if ((await current()) !== mine) throw error;
+			return true;
+		}
+		return false;
+	};
+
+	let claimed = await take(null);
+	if (!claimed) {
+		const held = await current();
+		// Released since, or run out: taken from exactly what was seen.
+		if (held === null || Number.parseInt(held, 10) < Date.now()) {
+			claimed = await take(held);
+		}
+	}
+	if (!claimed) {
+		throw APIError.from(
 			"CONFLICT",
 			TWO_FACTOR_ERROR_CODES.SECOND_FACTOR_CHANGE_IN_PROGRESS,
 		);
-	// What this call's own claim row holds, to know it by.
-	const mine = generateRandomString(32);
-	const reserve = async (triesLeft = 2): Promise<boolean> => {
-		try {
-			return await internalAdapter.reserveVerificationValue({
-				identifier,
-				value: mine,
-				expiresAt: new Date(expires),
-			});
-		} catch (error) {
-			// A row that was refused because the claim was there, and released
-			// before it could be looked at again, cannot be told from a write
-			// that failed. The first is settled by trying again.
-			if (triesLeft === 0) throw error;
-			return reserve(triesLeft - 1);
-		}
-	};
-	const claim = async () => {
-		expires = Date.now() + CLAIM_SECONDS * 1000;
-		return storage
-			? (await storage.increment(identifier, CLAIM_SECONDS)) === 1
-			: reserve();
-	};
-
-	let claimed = await claim();
-	if (!claimed && !storage) {
-		// A row stays where a storage drops its key: one that has expired is
-		// removed, if it is still that one, and the claim is tried once more.
-		const held = await internalAdapter.findVerificationValue(identifier);
-		if (held?.value === mine) {
-			// This call's own row: its write landed, and reported a failure.
-			claimed = true;
-		} else if (held && new Date(held.expiresAt).getTime() < Date.now()) {
-			await adapter.deleteMany({
-				model: "verification",
-				where: [
-					{ field: "id", value: held.id },
-					{ field: "expiresAt", operator: "lt", value: new Date() },
-				],
-			});
-			claimed = await claim();
-		}
 	}
-	if (!claimed) throw inProgress();
 	const held = () => {
 		if (Date.now() > expires - WRITE_MARGIN_SECONDS * 1000) {
 			// Not the answer of a call that found the account claimed: this
@@ -124,19 +116,19 @@ export async function withTwoFactorClaim<T>(
 		return await change(held);
 	} finally {
 		// The change is done or refused by now, and its answer stands. A claim
-		// that has run out is left alone: it may be another request's by now.
-		// One that cannot be released holds the account until it expires.
-		if (Date.now() < expires) {
-			try {
-				await (storage
-					? storage.delete(identifier)
-					: internalAdapter.deleteVerificationByIdentifier(identifier));
-			} catch (error) {
-				logger.error(
-					`The claim on the second factor of user ${userId} could not be released. It expires in ${CLAIM_SECONDS} seconds.`,
-					error,
-				);
-			}
+		// that cannot be released holds the account until it runs out.
+		try {
+			await adapter.incrementOne<Claimed>({
+				model: "user",
+				where: [byId, { field: "twoFactorClaim", value: mine }],
+				increment: {},
+				set: { twoFactorClaim: null },
+			});
+		} catch (error) {
+			logger.error(
+				`The claim on the two-factor of user ${userId} could not be released. It runs out in ${CLAIM_SECONDS} seconds.`,
+				error,
+			);
 		}
 	}
 }

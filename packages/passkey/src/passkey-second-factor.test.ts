@@ -41,6 +41,18 @@ const assertion = (credentialID: string) => ({
 	clientExtensionResults: {},
 });
 
+/** Another request holding the claim on an account's two-factor. */
+const claimedElsewhere = (
+	ctx: { adapter: { update: (query: never) => Promise<unknown> } },
+	userId: string,
+	forMs: number,
+) =>
+	ctx.adapter.update({
+		model: "user",
+		where: [{ field: "id", value: userId }],
+		update: { twoFactorClaim: `${Date.now() + forMs}:another request` },
+	} as never);
+
 /**
  * A server with two-factor and passkeys, the test user with two-factor on,
  * and the calls a browser would make, keeping cookies in `headers`.
@@ -52,8 +64,6 @@ async function setup(
 		cookieCache?: boolean;
 		/** Sessions are then served from this store, not from the database. */
 		secondaryStorage?: boolean;
-		/** Verification values are then written to the database as well. */
-		verificationInDatabase?: boolean;
 		/** The database numbers its own rows. */
 		serialIds?: boolean;
 	} = {},
@@ -85,9 +95,6 @@ async function setup(
 			: {}),
 		...(options.cookieCache
 			? { session: { cookieCache: { enabled: true, maxAge: 300 } } }
-			: {}),
-		...(options.verificationInDatabase
-			? { verification: { storeInDatabase: true } }
 			: {}),
 		...(options.serialIds
 			? { advanced: { database: { generateId: "serial" as const } } }
@@ -751,12 +758,7 @@ describe("turning two-factor on with a passkey", () => {
 
 	it("keeps its challenge when it has to try again: the same assertion then finishes it", async () => {
 		const { user, session, call, isOn, ctx } = await started();
-		const claim = `two-factor-change-${user.id}`;
-		await ctx.internalAdapter.reserveVerificationValue({
-			identifier: claim,
-			value: "another request",
-			expiresAt: new Date(Date.now() + 30_000),
-		});
+		await claimedElsewhere(ctx, user.id, 30_000);
 		await call(session.headers, "/two-factor/passkey-options");
 		const use = () => {
 			serverMocks.verifyAuthenticationResponse.mockResolvedValueOnce({
@@ -769,7 +771,11 @@ describe("turning two-factor on with a passkey", () => {
 		};
 		expect((await use()).body.code).toBe("SECOND_FACTOR_CHANGE_IN_PROGRESS");
 		// The other request is done.
-		await ctx.internalAdapter.deleteVerificationByIdentifier(claim);
+		await ctx.adapter.update({
+			model: "user",
+			where: [{ field: "id", value: user.id }],
+			update: { twoFactorClaim: null },
+		});
 
 		expect((await use()).status).toBe(200);
 
@@ -792,11 +798,7 @@ describe("turning two-factor on with a passkey", () => {
 	it("is refused while another change to the account holds the claim", async () => {
 		const { user, session, answer, isOn, row, ctx } = await started();
 		// A request removing the passkey is not done yet.
-		await ctx.internalAdapter.reserveVerificationValue({
-			identifier: `two-factor-change-${user.id}`,
-			value: user.id,
-			expiresAt: new Date(Date.now() + 30_000),
-		});
+		await claimedElsewhere(ctx, user.id, 30_000);
 
 		const proved = await answer(session.headers, "ada-key");
 
@@ -1268,11 +1270,7 @@ describe("an account whose second step is a passkey", () => {
 			await withTwoFactorByPasskey();
 		await addPasskey(user.id, "ada-second-key");
 		// Another request, removing the other passkey, is not done yet.
-		await ctx.internalAdapter.reserveVerificationValue({
-			identifier: `two-factor-change-${user.id}`,
-			value: user.id,
-			expiresAt: new Date(Date.now() + 30_000),
-		});
+		await claimedElsewhere(ctx, user.id, 30_000);
 
 		const removed = await remove(first.id);
 
@@ -1290,27 +1288,9 @@ describe("an account whose second step is a passkey", () => {
 		const { user, first, addPasskey, remove, ctx } =
 			await withTwoFactorByPasskey();
 		await addPasskey(user.id, "ada-second-key");
-		await ctx.internalAdapter.reserveVerificationValue({
-			identifier: `two-factor-change-${user.id}`,
-			value: user.id,
-			expiresAt: new Date(Date.now() - 1000),
-		});
+		await claimedElsewhere(ctx, user.id, -1000);
 
 		expect((await remove(first.id)).body).toEqual({ status: true });
-	});
-
-	it("tries the claim again when its row was refused, and gone at the second look", async () => {
-		const { user, first, addPasskey, remove, ctx } =
-			await withTwoFactorByPasskey();
-		await addPasskey(user.id, "ada-second-key");
-		// What a claim that was released at that moment looks like.
-		const reserve = vi
-			.spyOn(ctx.internalAdapter, "reserveVerificationValue")
-			.mockRejectedValueOnce(new Error("duplicate key"));
-
-		expect((await remove(first.id)).body).toEqual({ status: true });
-
-		expect(reserve).toHaveBeenCalledTimes(2);
 	});
 
 	it("releases the claim, whether the removal went through or was refused", async () => {
@@ -1323,20 +1303,14 @@ describe("an account whose second step is a passkey", () => {
 		expect((await remove(third.id)).body).toEqual({ status: true });
 	});
 
-	it("claims in the secondary storage where the database numbers its own rows", async () => {
-		// A row cannot be the claim there: its id is the database's to choose,
-		// so nothing would refuse a second one.
+	it("is claimed on a database that numbers its own rows, with nothing beside it", async () => {
 		const { user, addPasskey, requireSecondStep, password, call, ctx } =
-			await setup({
-				secondaryStorage: true,
-				verificationInDatabase: true,
-				serialIds: true,
-			});
+			await setup({ serialIds: true });
 		const first = await addPasskey(user.id, "ada-key");
 		await addPasskey(user.id, "ada-second-key");
 		const session = await password();
 		await requireSecondStep();
-		await ctx.secondaryStorage?.increment(`two-factor-change-${user.id}`, 30);
+		await claimedElsewhere(ctx, user.id, 30_000);
 
 		const removed = await call(session.headers, "/passkey/delete-passkey", {
 			id: String(first.id),
@@ -1345,25 +1319,47 @@ describe("an account whose second step is a passkey", () => {
 		expect(removed.body.code).toBe("SECOND_FACTOR_CHANGE_IN_PROGRESS");
 	});
 
-	it("does not start where nothing can make the claim one request's alone", async () => {
-		await expect(setup({ serialIds: true })).rejects.toThrow(
-			/secondFactor.*generateId/s,
-		);
-	});
+	it("is removed without a claim where there is no two-factor plugin to hold one", async () => {
+		const { auth, customFetchImpl, cookieSetter, testUser } =
+			await getTestInstance({ plugins: [passkey({ secondFactor: true })] });
+		const context = await auth.$context;
+		const found = await context.internalAdapter.findUserByEmail(testUser.email);
+		const created = await context.adapter.create<Passkey>({
+			model: "passkey",
+			data: {
+				userId: found!.user.id,
+				name: "ada-key",
+				publicKey: "mockPublicKey",
+				credentialID: "ada-key",
+				counter: 0,
+				deviceType: "singleDevice",
+				createdAt: new Date(),
+				backedUp: false,
+				transports: "usb",
+				aaguid: "mockAAGUID",
+			} satisfies Omit<Passkey, "id">,
+		});
+		const headers = new Headers({
+			origin: ORIGIN,
+			"content-type": "application/json",
+		});
+		const signIn = await customFetchImpl(api("/sign-in/email"), {
+			method: "POST",
+			headers,
+			body: JSON.stringify({
+				email: testUser.email,
+				password: testUser.password,
+			}),
+		});
+		cookieSetter(headers)({ response: signIn });
 
-	it("claims in the secondary storage when verification values are kept only there", async () => {
-		const { user, first, addPasskey, remove, ctx } =
-			await withTwoFactorByPasskey({ secondaryStorage: true });
-		const second = await addPasskey(user.id, "ada-second-key");
-		await ctx.secondaryStorage?.increment(`two-factor-change-${user.id}`, 30);
-		expect((await remove(first.id)).body.code).toBe(
-			"SECOND_FACTOR_CHANGE_IN_PROGRESS",
-		);
-		await ctx.secondaryStorage?.delete(`two-factor-change-${user.id}`);
+		const removed = await customFetchImpl(api("/passkey/delete-passkey"), {
+			method: "POST",
+			headers,
+			body: JSON.stringify({ id: created.id }),
+		});
 
-		expect((await remove(first.id)).body).toEqual({ status: true });
-		// Released: the next change gets its turn, and the rule still holds.
-		expect((await remove(second.id)).body.code).toBe("ONLY_SECOND_FACTOR");
+		expect(removed.status).toBe(200);
 	});
 
 	it("cannot remove its last passkey, which nobody could sign in without", async () => {

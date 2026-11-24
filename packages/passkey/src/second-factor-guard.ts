@@ -1,8 +1,5 @@
-import type {
-	EntroAuthOptions,
-	GenericEndpointContext,
-} from "@entro-auth/core";
-import { APIError, EntroAuthError } from "@entro-auth/core/error";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { APIError } from "@entro-auth/core/error";
 import type {
 	TwoFactorOptions,
 	TwoFactorTable,
@@ -14,27 +11,6 @@ import {
 import type { User } from "entro-auth/types";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { PasskeyOptions } from "./types";
-
-/**
- * Refuses to start `secondFactor` where no claim on an account can be one
- * request's alone: a database that numbers its own rows, and no secondary
- * storage. Without the claim, two requests could remove an account's last two
- * passkeys at the same moment.
- */
-export function assertSecondFactorClaimable(
-	options: PasskeyOptions,
-	auth: Pick<EntroAuthOptions, "advanced" | "secondaryStorage">,
-) {
-	if (
-		options.secondFactor &&
-		auth.advanced?.database?.generateId === "serial" &&
-		!auth.secondaryStorage
-	) {
-		throw new EntroAuthError(
-			'passkey({ secondFactor: true }) cannot be used with `advanced.database.generateId: "serial"` unless a secondary storage is configured. It needs one of them to make sure an account is not left without its last passkey.',
-		);
-	}
-}
 
 /**
  * Deletes a passkey of the signed-in account, unless that would leave the
@@ -63,7 +39,12 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 		ctx.context.getPlugin("passkey")?.options;
 	const userId = ctx.context.session?.user.id;
 	const byId = [{ field: "id", value: passkeyId }];
-	if (!options?.secondFactor || !userId) {
+	// Without the two-factor plugin no account is asked for a second step.
+	if (
+		!options?.secondFactor ||
+		!userId ||
+		!ctx.context.getPlugin("two-factor")
+	) {
 		await adapter.delete({ model: "passkey", where: byId });
 		return;
 	}
