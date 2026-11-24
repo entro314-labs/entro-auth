@@ -64,7 +64,9 @@ export async function submit(input: HTMLInputElement) {
 
 export async function press(container: HTMLElement, name: string) {
 	const button = [...container.querySelectorAll("button")].find(
-		(candidate) => candidate.textContent === name,
+		(candidate) =>
+			candidate.getAttribute("aria-label") === name ||
+			candidate.textContent === name,
 	);
 	if (!button) throw new Error(`No button reads ${name}`);
 	await act(async () => {
