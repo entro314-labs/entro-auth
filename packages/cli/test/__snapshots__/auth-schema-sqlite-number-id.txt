@@ -25,6 +25,7 @@ export const custom_user = sqliteTable("custom_user", {
   twoFactorEnabled: integer("two_factor_enabled", { mode: "boolean" }).default(
     false,
   ),
+  twoFactorClaim: text("two_factor_claim"),
   username: text("username").unique(),
   displayUsername: text("display_username"),
 });

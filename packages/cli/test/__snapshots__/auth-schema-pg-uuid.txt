@@ -24,6 +24,7 @@ export const custom_user = pgTable("custom_user", {
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
   twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  twoFactorClaim: text("two_factor_claim"),
   username: text("username").unique(),
   displayUsername: text("display_username"),
 });

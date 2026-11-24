@@ -1,6 +1,7 @@
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { memoryAdapter } from "../../adapters/memory-adapter";
 import { convertSetCookieToCookie } from "../../test-utils/headers";
 import { getTestInstance } from "../../test-utils/test-instance";
 import { twoFactor } from ".";
@@ -236,8 +237,7 @@ describe("two changes to one account's two-factor at the same moment", () => {
 	});
 
 	it("lets a sign in through with a row from before rows recorded it, whoever holds the claim", async () => {
-		const { auth, adapter, internalAdapter, user, headers, rows, startApp } =
-			await signedIn();
+		const { auth, adapter, user, headers, rows, startApp } = await signedIn();
 		const started = await startApp();
 		const on = await auth.api.verifyTOTP({
 			body: { code: await codeFor(started.totpURI) },
@@ -251,10 +251,10 @@ describe("two changes to one account's two-factor at the same moment", () => {
 			update: { verified: null },
 		});
 		// Another request of the account is changing its two-factor.
-		await internalAdapter.reserveVerificationValue({
-			identifier: `two-factor-change-${user.id}`,
-			value: "another request",
-			expiresAt: new Date(Date.now() + 30_000),
+		await adapter.update({
+			model: "user",
+			where: [{ field: "id", value: user.id }],
+			update: { twoFactorClaim: `${Date.now() + 30_000}:another request` },
 		});
 		const signIn = await auth.api.signInEmail({
 			body: { email: "test@test.com", password: "test123456" },
@@ -291,17 +291,20 @@ describe("two changes to one account's two-factor at the same moment", () => {
 	});
 
 	it("knows its own claim when the write of it reported a failure after it landed", async () => {
-		const { auth, internalAdapter, headers, password } = await signedIn();
-		const reserve =
-			internalAdapter.reserveVerificationValue.bind(internalAdapter);
-		vi.spyOn(
-			internalAdapter,
-			"reserveVerificationValue",
-		).mockImplementationOnce(async (data) => {
-			// The row is there, and the call that wrote it is told it lost.
-			await reserve(data);
-			return false;
-		});
+		const { auth, adapter, user, headers, password } = await signedIn();
+		const write = adapter.incrementOne.bind(adapter);
+		let lost = false;
+		vi.spyOn(adapter, "incrementOne").mockImplementation((async (
+			query: Parameters<typeof write>[0],
+		) => {
+			const written = await write(query);
+			// The claim is written, and the call that wrote it is told it failed.
+			if (query.model === "user" && query.set?.twoFactorClaim && !lost) {
+				lost = true;
+				throw new Error("the answer was lost");
+			}
+			return written;
+		}) as typeof adapter.incrementOne);
 
 		const started = await auth.api.enableTwoFactor({
 			body: { password },
@@ -310,6 +313,13 @@ describe("two changes to one account's two-factor at the same moment", () => {
 		});
 
 		expect(started.status).toBe(200);
+		expect(lost).toBe(true);
+		// And released, as a claim that was taken the plain way is.
+		const row = await adapter.findOne<{ twoFactorClaim?: string | null }>({
+			model: "user",
+			where: [{ field: "id", value: user.id }],
+		});
+		expect(row?.twoFactorClaim ?? null).toBeNull();
 	});
 
 	it("does not hand out new backup codes while a setup is being written", async () => {
@@ -342,6 +352,96 @@ describe("two changes to one account's two-factor at the same moment", () => {
 });
 
 /**
+ * The claim is a member of the account's own row, taken by a write guarded on
+ * what it held before. That is one statement on every database, whatever ids
+ * it uses and whether or not there is a secondary storage beside it.
+ */
+describe("the claim on an account, whatever the database", () => {
+	it.for([
+		{
+			database: "a database that numbers its own rows",
+			config: { advanced: { database: { generateId: "serial" as const } } },
+		},
+		{
+			database: "the in-memory adapter",
+			config: {
+				database: memoryAdapter({
+					user: [],
+					session: [],
+					account: [],
+					verification: [],
+					twoFactor: [],
+				}),
+			},
+		},
+	])("keeps a second request out on $database", async ({ config }) => {
+		const { auth, testUser, signInWithTestUser } = await getTestInstance({
+			...config,
+			plugins: [twoFactor()],
+		});
+		const { user, headers } = await signInWithTestUser();
+		const { internalAdapter } = await auth.$context;
+		const password = testUser.password;
+		const started = await auth.api.enableTwoFactor({
+			body: { password },
+			headers,
+		});
+		if (started.method !== "totp") throw new Error("expected totp");
+		const update = internalAdapter.updateUser.bind(internalAdapter);
+		let other: Response | undefined;
+		vi.spyOn(internalAdapter, "updateUser").mockImplementationOnce(
+			async (...args) => {
+				// The row is marked as proved, and two-factor is not on yet.
+				other = await auth.api.enableTwoFactor({
+					body: { password },
+					headers,
+					asResponse: true,
+				});
+				return update(...args);
+			},
+		);
+
+		await auth.api.verifyTOTP({
+			body: { code: await codeFor(started.totpURI) },
+			headers,
+		});
+
+		expect(other?.status).toBe(409);
+		expect(await other?.json()).toMatchObject({
+			code: "SECOND_FACTOR_CHANGE_IN_PROGRESS",
+		});
+		const stored = (await internalAdapter.findUserById(String(user.id))) as {
+			twoFactorEnabled?: boolean;
+		};
+		expect(stored.twoFactorEnabled).toBe(true);
+	});
+
+	it("is not shown with the account, and is given back when the change is done", async () => {
+		const { auth, testUser, signInWithTestUser } = await getTestInstance({
+			plugins: [twoFactor()],
+		});
+		const { user, headers } = await signInWithTestUser();
+		const { adapter } = await auth.$context;
+		await auth.api.enableTwoFactor({
+			body: { password: testUser.password },
+			headers,
+		});
+
+		const session = await auth.api.getSession({ headers });
+		expect(session?.user).not.toHaveProperty("twoFactorClaim");
+		// Nor can the account's owner write it.
+		await auth.api
+			.updateUser({ body: { twoFactorClaim: "mine" } as never, headers })
+			.catch(() => {});
+		const row = await adapter.findOne<{ twoFactorClaim?: string | null }>({
+			model: "user",
+			where: [{ field: "id", value: user.id }],
+		});
+		expect(row?.twoFactorClaim ?? null).toBeNull();
+	});
+});
+
+/**
  * A claim is held for a time, not for as long as its request lives: one whose
  * request died must not hold the account for good. A request that is slower
  * than that must therefore stop of its own accord.
@@ -360,8 +460,20 @@ describe("a change that takes longer than its claim on the account lasts", () =>
 		});
 		const headers = convertSetCookieToCookie(turnedOn.headers);
 		await auth.api.enableTwoFactor({ body: { password }, headers });
-		const { adapter, internalAdapter } = await auth.$context;
-		const claim = `two-factor-change-${signedIn.user.id}`;
+		const { adapter } = await auth.$context;
+		const claim = async () =>
+			(
+				await adapter.findOne<{ twoFactorClaim?: string | null }>({
+					model: "user",
+					where: [{ field: "id", value: signedIn.user.id }],
+				})
+			)?.twoFactorClaim ?? null;
+		const claimFor = (holder: string) =>
+			adapter.update({
+				model: "user",
+				where: [{ field: "id", value: signedIn.user.id }],
+				update: { twoFactorClaim: `${Date.now() + 30_000}:${holder}` },
+			});
 		const codes = async () =>
 			(
 				await adapter.findOne<{ backupCodes: string }>({
@@ -390,14 +502,7 @@ describe("a change that takes longer than its claim on the account lasts", () =>
 				headers,
 				asResponse: true,
 			});
-		return {
-			internalAdapter,
-			user: signedIn.user,
-			claim,
-			codes,
-			stall,
-			askForCodes,
-		};
+		return { claim, claimFor, codes, stall, askForCodes };
 	}
 
 	it("writes nothing once its time is up", async () => {
@@ -427,14 +532,13 @@ describe("a change that takes longer than its claim on the account lasts", () =>
 		// Stalls the look that comes before the discard, once the claim is held.
 		vi.useFakeTimers({ toFake: ["Date"] });
 		let claimed = false;
-		const reserve =
-			internalAdapter.reserveVerificationValue.bind(internalAdapter);
-		vi.spyOn(internalAdapter, "reserveVerificationValue").mockImplementation(
-			async (data) => {
-				claimed = true;
-				return reserve(data);
-			},
-		);
+		const write = adapter.incrementOne.bind(adapter);
+		vi.spyOn(adapter, "incrementOne").mockImplementation((async (
+			query: Parameters<typeof write>[0],
+		) => {
+			if (query.model === "user" && query.set?.twoFactorClaim) claimed = true;
+			return write(query);
+		}) as typeof adapter.incrementOne);
 		const find = internalAdapter.findUserById.bind(internalAdapter);
 		vi.spyOn(internalAdapter, "findUserById").mockImplementation(async (id) => {
 			const found = await find(id);
@@ -460,20 +564,15 @@ describe("a change that takes longer than its claim on the account lasts", () =>
 	});
 
 	it("does not release the claim of the request that took over from it", async () => {
-		const { internalAdapter, user, claim, stall, askForCodes } =
+		const { claim, claimFor, stall, askForCodes } =
 			await onBySentCodesWithAnApp();
+		// Its claim has run out, and another request holds the account now.
 		stall(31, async () => {
-			// Its claim has run out, and another request holds the account now.
-			await internalAdapter.deleteVerificationByIdentifier(claim);
-			await internalAdapter.reserveVerificationValue({
-				identifier: claim,
-				value: user.id,
-				expiresAt: new Date(Date.now() + 30_000),
-			});
+			await claimFor("the request that took over");
 		});
 
 		expect((await askForCodes()).status).toBe(409);
 
-		expect(await internalAdapter.findVerificationValue(claim)).not.toBeNull();
+		expect(await claim()).toContain("the request that took over");
 	});
 });

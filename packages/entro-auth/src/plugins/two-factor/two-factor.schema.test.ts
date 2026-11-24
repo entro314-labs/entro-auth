@@ -49,3 +49,31 @@ describe("the unique userId of the two-factor table", () => {
 		await expect(runMigrations()).rejects.toThrow(/UNIQUE/);
 	});
 });
+
+/**
+ * The claim on an account's two-factor is a member of the user row, added
+ * after accounts existed in the field. Every change to two-factor writes it,
+ * so a database created before it has to be migrated first.
+ */
+describe("the claim member of the user table", () => {
+	it("is added by the migration to a table created before it", async () => {
+		const database = new DatabaseSync(":memory:");
+		database.exec(
+			'CREATE TABLE "user" ("id" text primary key, "name" text not null, "email" text not null unique, "emailVerified" integer not null, "image" text, "createdAt" date not null, "updatedAt" date not null, "twoFactorEnabled" integer);',
+		);
+		const columns = () =>
+			database
+				.prepare('PRAGMA table_info("user")')
+				.all()
+				.map((column) => column.name);
+		expect(columns()).not.toContain("twoFactorClaim");
+		const { runMigrations } = await getMigrations({
+			database,
+			plugins: [twoFactor()],
+		});
+
+		await runMigrations();
+
+		expect(columns()).toContain("twoFactorClaim");
+	});
+});

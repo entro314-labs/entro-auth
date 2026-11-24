@@ -9,6 +9,14 @@ export const schema = {
 				defaultValue: false,
 				input: false,
 			},
+			// Held by the request that is changing the account's two-factor,
+			// and empty otherwise: see `withTwoFactorClaim`.
+			twoFactorClaim: {
+				type: "string",
+				required: false,
+				input: false,
+				returned: false,
+			},
 		},
 	},
 	twoFactor: {
