@@ -11,6 +11,25 @@ export function passkeySecondFactorEnabled(ctx: GenericEndpointContext) {
 	return options?.secondFactor === true;
 }
 
+/**
+ * Deletes a passkey of an account, where the passkey plugin is installed. For
+ * a removal that was announced in the account's claim and not seen through.
+ */
+export async function removePasskey(
+	ctx: GenericEndpointContext,
+	userId: string,
+	passkeyId: string,
+) {
+	if (!ctx.context.getPlugin("passkey")) return;
+	await ctx.context.adapter.deleteMany({
+		model: "passkey",
+		where: [
+			{ field: "id", value: passkeyId },
+			{ field: "userId", value: userId },
+		],
+	});
+}
+
 /** Whether the user has a passkey to take the second step with. */
 export async function hasPasskey(ctx: GenericEndpointContext, userId: string) {
 	const passkeys = await ctx.context.adapter.count({

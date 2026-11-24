@@ -27,6 +27,8 @@ export const ADMIN_ERROR_CODES = defineErrorCodes({
 		"The claim on an account's two-factor cannot be set",
 	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
 		"twoFactorEnabled must be true or false",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"This account has nothing to take a second step with. Two-factor is turned on by the account itself, or needs sent codes or a passkey.",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: "You are not allowed to update users",
 	YOU_CANNOT_REMOVE_YOURSELF: "You cannot remove yourself",
 	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:

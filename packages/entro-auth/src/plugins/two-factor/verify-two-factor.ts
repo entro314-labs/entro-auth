@@ -1,11 +1,13 @@
 import { createHMAC } from "@better-auth/utils/hmac";
 import type { GenericEndpointContext } from "@entro-auth/core";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { APIError } from "@entro-auth/core/error";
 import { getAuthoritativeSessionFromCtx } from "../../api";
 import { expireCookie, setSessionCookie } from "../../cookies";
 import { generateRandomString } from "../../crypto/random";
 import { parseUserOutput } from "../../db/schema";
+import type { TwoFactorClaim } from "./claim";
 import {
+	BACKUP_CODES_ONLY,
 	DEFAULT_ACCOUNT_LOCKOUT_DURATION_SECONDS,
 	DEFAULT_ACCOUNT_LOCKOUT_MAX_FAILED_ATTEMPTS,
 	TRUST_DEVICE_COOKIE_MAX_AGE,
@@ -13,6 +15,7 @@ import {
 	TWO_FACTOR_COOKIE_NAME,
 } from "./constant";
 import { TWO_FACTOR_ERROR_CODES } from "./error-code";
+import { hasPasskey, passkeySecondFactorEnabled } from "./passkey";
 import type {
 	TwoFactorOptions,
 	TwoFactorTable,
@@ -343,19 +346,32 @@ export async function discardUnfinishedEnrollment(
 	held?: () => void,
 ): Promise<void> {
 	if (await twoFactorIsOn(ctx, userId)) return;
-	held?.();
 	// Every row: a lost race or an older version may have left more than one.
-	await ctx.context.adapter.deleteMany({
+	const rows = await ctx.context.adapter.findMany<TwoFactorTable>({
 		model: twoFactorTable,
 		where: [{ field: "userId", value: userId }],
 	});
+	held?.();
+	for (const row of rows) {
+		// Each as it was seen: a delete that lands late must not take a setup
+		// that was finished, or started over, since.
+		await ctx.context.adapter.consumeOne({
+			model: twoFactorTable,
+			where: [
+				{ field: "id", value: row.id },
+				{ field: "secret", value: row.secret },
+				{ field: "verified", value: row.verified ?? null },
+			],
+		});
+	}
 }
 
 /**
  * Turns two-factor off for an account and deletes its row, so that none is
  * left behind for a later setup to trip over.
  *
- * @param held - The check of the account's claim this runs under.
+ * @param held - The early stop of the account's claim this runs under.
+ * @param claim - That claim: whether two-factor is on is written through it.
  * @param data - What else to write to the account in the same update.
  */
 export async function turnTwoFactorOff(
@@ -363,23 +379,60 @@ export async function turnTwoFactorOff(
 	twoFactorTable: string,
 	userId: string,
 	held: () => void,
+	claim: TwoFactorClaim,
 	data: Record<string, unknown> = {},
 ) {
-	const updated = await ctx.context.internalAdapter.updateUser(userId, {
-		...data,
-		twoFactorEnabled: false,
-	});
-	// A database hook can refuse the update. Two-factor is then still on,
-	// and must keep its row.
-	if (!updated) {
-		throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.FAILED_TO_UPDATE_USER);
-	}
-	held();
-	await ctx.context.adapter.delete({
+	const row = await ctx.context.adapter.findOne<TwoFactorTable>({
 		model: twoFactorTable,
 		where: [{ field: "userId", value: userId }],
 	});
+	const updated = await claim.updateUser({ ...data, twoFactorEnabled: false });
+	if (row) {
+		held();
+		// As it was seen: a delete that lands late must not take a setup that
+		// was started over since.
+		await ctx.context.adapter.consumeOne({
+			model: twoFactorTable,
+			where: [
+				{ field: "id", value: row.id },
+				{ field: "secret", value: row.secret },
+				{ field: "backupCodes", value: row.backupCodes },
+			],
+		});
+	}
 	return updated;
+}
+
+/**
+ * The second steps an account can take after its password: the ones a sign in
+ * is answered with.
+ *
+ * @param row - The account's two-factor row, or none.
+ */
+export async function secondSteps(
+	ctx: GenericEndpointContext,
+	userId: string,
+	row: TwoFactorTable | null,
+) {
+	const options: TwoFactorOptions | undefined =
+		ctx.context.getPlugin("two-factor")?.options;
+	const steps: ("totp" | "otp" | "passkey")[] = [];
+	// An app is set up per account: only one with a proved secret counts.
+	if (
+		!options?.totpOptions?.disable &&
+		row &&
+		row.verified !== false &&
+		row.secret !== BACKUP_CODES_ONLY
+	) {
+		steps.push("totp");
+	}
+	// Sent codes are the server's: any account with two-factor on gets them.
+	if (options?.otpOptions?.sendOTP) steps.push("otp");
+	// A passkey is per account too, where the passkey plugin offers it.
+	if (passkeySecondFactorEnabled(ctx) && (await hasPasskey(ctx, userId))) {
+		steps.push("passkey");
+	}
+	return steps;
 }
 
 /**

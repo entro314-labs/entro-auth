@@ -512,11 +512,23 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 							opts,
 						);
 						held();
-						await ctx.context.adapter.update({
+						// Guarded on the codes that were seen: a write that lands
+						// late must not replace codes handed out since.
+						const replaced = await ctx.context.adapter.incrementOne({
 							model: twoFactorTable,
-							update: { backupCodes: backupCodes.encryptedBackupCodes },
-							where: [{ field: "id", value: twoFactor.id }],
+							where: [
+								{ field: "id", value: twoFactor.id },
+								{ field: "backupCodes", value: twoFactor.backupCodes },
+							],
+							increment: {},
+							set: { backupCodes: backupCodes.encryptedBackupCodes },
 						});
+						if (!replaced) {
+							throw APIError.from(
+								"CONFLICT",
+								TWO_FACTOR_ERROR_CODES.SECOND_FACTOR_CHANGE_TIMED_OUT,
+							);
+						}
 						return ctx.json({
 							status: true,
 							backupCodes: backupCodes.backupCodes,

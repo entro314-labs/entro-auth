@@ -380,78 +380,74 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 			// the row and whether two-factor is on are two writes, and another
 			// request must not start the setup over, turn two-factor off or
 			// finish the setup a second time between them.
-			const turnedOn = await withTwoFactorClaim(ctx, user.id, async (held) => {
-				// Read again, now that nothing else changes them.
-				const current = await ctx.context.adapter.findOne<TwoFactorTable>({
-					model: twoFactorTable,
-					where: [{ field: "id", value: twoFactor.id }],
-				});
-				// A setup that another call replaced meanwhile is not the one
-				// the code was checked against.
-				if (!current || current.secret !== twoFactor.secret) {
-					throw APIError.from(
-						"CONFLICT",
-						TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
-					);
-				}
-				const isOn = await twoFactorIsOn(ctx, user.id);
-				if (current.verified === true) {
-					// Finished by another call meanwhile: with two-factor on
-					// there is nothing left to do, and the code was right.
-					//
-					// With two-factor off, a row that was proved once is not a
-					// setup that is waiting. It was left behind, by turning
-					// two-factor off or by a write that failed, and whoever
-					// holds its app and a session must not turn two-factor on
-					// without the password. `enable` asks for it, and starts
-					// over.
-					if (!isOn) {
+			const turnedOn = await withTwoFactorClaim(
+				ctx,
+				user.id,
+				async (held, claim) => {
+					// Read again, now that nothing else changes them.
+					const current = await ctx.context.adapter.findOne<TwoFactorTable>({
+						model: twoFactorTable,
+						where: [{ field: "id", value: twoFactor.id }],
+					});
+					// A setup that another call replaced meanwhile is not the one
+					// the code was checked against.
+					if (!current || current.secret !== twoFactor.secret) {
 						throw APIError.from(
-							"BAD_REQUEST",
-							TWO_FACTOR_ERROR_CODES.TOTP_NOT_ENABLED,
+							"CONFLICT",
+							TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
 						);
 					}
-					return "unchanged";
-				}
-				held();
-				// A step taken once, guarded on what was read all the same:
-				// where the claim keeps nobody out, of two calls one marks it.
-				const proved = await ctx.context.adapter.incrementOne<TwoFactorTable>({
-					model: twoFactorTable,
-					where: [
-						{ field: "id", value: current.id },
-						{ field: "secret", value: current.secret },
-						...(current.verified === false
-							? [{ field: "verified", value: false }]
-							: []),
-					],
-					increment: {},
-					set: { verified: true },
-				});
-				if (!proved) {
-					throw APIError.from(
-						"CONFLICT",
-						TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
+					const isOn = await twoFactorIsOn(ctx, user.id);
+					if (current.verified === true) {
+						// Finished by another call meanwhile: with two-factor on
+						// there is nothing left to do, and the code was right.
+						//
+						// With two-factor off, a row that was proved once is not a
+						// setup that is waiting. It was left behind, by turning
+						// two-factor off or by a write that failed, and whoever
+						// holds its app and a session must not turn two-factor on
+						// without the password. `enable` asks for it, and starts
+						// over.
+						if (!isOn) {
+							throw APIError.from(
+								"BAD_REQUEST",
+								TWO_FACTOR_ERROR_CODES.TOTP_NOT_ENABLED,
+							);
+						}
+						return "unchanged";
+					}
+					held();
+					// A step taken once, guarded on what was read all the same:
+					// where the claim keeps nobody out, of two calls one marks it.
+					const proved = await ctx.context.adapter.incrementOne<TwoFactorTable>(
+						{
+							model: twoFactorTable,
+							where: [
+								{ field: "id", value: current.id },
+								{ field: "secret", value: current.secret },
+								...(current.verified === false
+									? [{ field: "verified", value: false }]
+									: []),
+							],
+							increment: {},
+							set: { verified: true },
+						},
 					);
-				}
-				if (isOn) return "unchanged";
-				// If this fails, the row is proved with two-factor off: not
-				// turned back, since a write that reported a failure may have
-				// landed, and sign in refuses an app that is not proved. The
-				// setup is started over with `enable`.
-				held();
-				const updated = await ctx.context.internalAdapter.updateUser(user.id, {
-					twoFactorEnabled: true,
-				});
-				// A database hook can refuse the update: that is not success.
-				if (!updated) {
-					throw APIError.from(
-						"BAD_REQUEST",
-						BASE_ERROR_CODES.FAILED_TO_UPDATE_USER,
-					);
-				}
-				return updated;
-			});
+					if (!proved) {
+						throw APIError.from(
+							"CONFLICT",
+							TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
+						);
+					}
+					if (isOn) return "unchanged";
+					// If this fails, the row is proved with two-factor off: not
+					// turned back, since a write that reported a failure may have
+					// landed, and sign in refuses an app that is not proved. The
+					// setup is started over with `enable`.
+					held();
+					return claim.updateUser({ twoFactorEnabled: true });
+				},
+			);
 			if (turnedOn !== "unchanged") {
 				const newSession = await ctx.context.internalAdapter.createSession(
 					user.id,

@@ -1,7 +1,7 @@
 import { base64 } from "@better-auth/utils/base64";
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { APIError } from "@entro-auth/core/error";
 import type {
 	AuthenticationResponseJSON,
 	AuthenticatorTransportFuture,
@@ -13,7 +13,10 @@ import {
 import { setSessionCookie } from "entro-auth/cookies";
 import { generateRandomString } from "entro-auth/crypto";
 import { parseUserOutput } from "entro-auth/db";
-import type { TwoFactorTable } from "entro-auth/plugins/two-factor";
+import type {
+	TwoFactorClaim,
+	TwoFactorTable,
+} from "entro-auth/plugins/two-factor";
 import {
 	assertTwoFactorNotLocked,
 	BACKUP_CODES_ONLY,
@@ -236,7 +239,8 @@ async function checkAssertion(
  *   `enable`, which asks for the password, starts over.
  *
  * @param twoFactor - The account's row, read after the claim was taken.
- * @param held - The check of that claim, called before each write.
+ * @param held - The early stop of that claim, called before each write.
+ * @param claim - That claim: whether two-factor is on is written through it.
  * @returns The rotated session when this turned two-factor on, as the other
  * methods rotate it; `"finished"` when two-factor was on already and the setup
  * is in place; nothing when there is no passkey setup to finish.
@@ -246,6 +250,7 @@ async function finishPasskeySetup(
 	session: Session,
 	twoFactor: TwoFactorTable | null,
 	held: () => void,
+	claim: TwoFactorClaim,
 ) {
 	if (!twoFactor || twoFactor.secret !== BACKUP_CODES_ONLY) return null;
 	const { adapter, internalAdapter } = ctx.context;
@@ -278,13 +283,9 @@ async function finishPasskeySetup(
 	// If this fails, the row is finished with two-factor off: not turned back,
 	// since a write that reported a failure may have landed.
 	held();
-	const user = await internalAdapter.updateUser(session.userId, {
-		twoFactorEnabled: true,
-	});
-	// A database hook can refuse the update: that is not "nothing to finish".
-	if (!user) {
-		throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.FAILED_TO_UPDATE_USER);
-	}
+	// Written through the claim: if a removal of the passkey that was counted
+	// took the account over meanwhile, this changes nothing.
+	const user = await claim.updateUser({ twoFactorEnabled: true });
 	const rotated = await internalAdapter.createSession(
 		session.userId,
 		false,
@@ -343,7 +344,9 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 			const activeSession = session.session;
 			const isSignIn = !activeSession;
 			const answer = async (
-				signedIn?: { session: Session; held: () => void } | undefined,
+				signedIn?:
+					| { session: Session; held: () => void; claim: TwoFactorClaim }
+					| undefined,
 			) => {
 				// The lockout lives on the authenticator app's row, when there is one.
 				const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
@@ -400,6 +403,7 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 						signedIn.session,
 						twoFactor,
 						signedIn.held,
+						signedIn.claim,
 					);
 					if (!finished) {
 						throw APIError.from(
@@ -416,8 +420,8 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 			// Signed in, this is a change to the account's two-factor: made
 			// under its claim, which is taken before the WebAuthn challenge is
 			// spent, so a call that has to try again can send the same answer.
-			return withTwoFactorClaim(ctx, userId, (held) =>
-				answer({ session: activeSession, held }),
+			return withTwoFactorClaim(ctx, userId, (held, claim) =>
+				answer({ session: activeSession, held, claim }),
 			);
 		},
 	);

@@ -215,6 +215,7 @@ async function setup(
 
 afterEach(() => {
 	serverMocks.verifyAuthenticationResponse.mockReset();
+	vi.useRealTimers();
 });
 
 describe("passkey as a second factor", () => {
@@ -795,6 +796,60 @@ describe("turning two-factor on with a passkey", () => {
 		expect(await isOn()).toBe(false);
 	});
 
+	it("stays off when the removal of its passkey lands after the claim on the account ran out", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const { user, key, session, call, answer, isOn, ctx } = await started();
+		const drop = ctx.adapter.delete.bind(ctx.adapter);
+		let finished: Awaited<ReturnType<typeof answer>> | undefined;
+		let held = false;
+		vi.spyOn(ctx.adapter, "delete").mockImplementation(async (query) => {
+			// The removal is on its way. Its claim runs out, and the setup is
+			// finished with the passkey that is still there.
+			if (query.model === "passkey" && !held) {
+				held = true;
+				vi.setSystemTime(Date.now() + 31_000);
+				finished = await answer(session.headers, "ada-key");
+			}
+			return drop(query);
+		});
+
+		await call(session.headers, "/passkey/delete-passkey", { id: key.id });
+
+		// Whoever took the account over removed the passkey first, so it
+		// counted none and turned nothing on.
+		expect(finished?.status).not.toBe(200);
+		expect(await isOn()).toBe(false);
+		expect(
+			await ctx.adapter.count({
+				model: "passkey",
+				where: [{ field: "userId", value: user.id }],
+			}),
+		).toBe(0);
+	});
+
+	it("removes a passkey whose removal was announced by a request that was not heard of again", async () => {
+		const { user, key, session, answer, isOn, ctx } = await started();
+		// As that request left the claim: run out, with the removal in it.
+		await ctx.adapter.update({
+			model: "user",
+			where: [{ field: "id", value: user.id }],
+			update: {
+				twoFactorClaim: `${Date.now() - 1000}:gone:passkey:${key.id}`,
+			},
+		});
+
+		const proved = await answer(session.headers, "ada-key");
+
+		expect(proved.status).not.toBe(200);
+		expect(await isOn()).toBe(false);
+		expect(
+			await ctx.adapter.count({
+				model: "passkey",
+				where: [{ field: "userId", value: user.id }],
+			}),
+		).toBe(0);
+	});
+
 	it("is refused while another change to the account holds the claim", async () => {
 		const { user, session, answer, isOn, row, ctx } = await started();
 		// A request removing the passkey is not done yet.
@@ -864,13 +919,15 @@ describe("turning two-factor on with a passkey", () => {
 		const { testUser, session, call, answer, isOn, row, ctx } = await started();
 		expect((await answer(session.headers, "ada-key")).status).toBe(200);
 		// Two-factor is turned off, and the row is not deleted.
-		const drop = ctx.adapter.delete.bind(ctx.adapter);
-		vi.spyOn(ctx.adapter, "delete").mockImplementation(async (query) => {
+		const drop = ctx.adapter.consumeOne.bind(ctx.adapter);
+		vi.spyOn(ctx.adapter, "consumeOne").mockImplementation((async (
+			query: Parameters<typeof drop>[0],
+		) => {
 			if (query.model === "twoFactor") {
 				throw new Error("the database went away");
 			}
 			return drop(query);
-		});
+		}) as typeof ctx.adapter.consumeOne);
 		const off = await call(session.headers, "/two-factor/disable", {
 			password: testUser.password,
 		});

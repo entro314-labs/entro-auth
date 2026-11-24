@@ -1,17 +1,49 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
+import type { Where } from "@entro-auth/core/db/adapter";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { generateRandomString } from "../../crypto/random";
+import type { User } from "../../types";
 import { TWO_FACTOR_ERROR_CODES } from "./error-code";
+import { removePasskey } from "./passkey";
 
 /** Longer than a request takes: the claim of one that died is gone by then. */
 const CLAIM_SECONDS = 30;
-/**
- * A change stops writing this long before its claim runs out, so that a write
- * it has begun is done before another request can take the account over.
- */
+/** A change is stopped this long before its claim runs out. */
 const WRITE_MARGIN_SECONDS = 10;
+/** What a removal of a passkey is announced as, before the passkey's id. */
+const PASSKEY = "passkey:";
 
 type Claimed = { twoFactorClaim?: string | null };
+
+/** What a change does through the claim it holds. */
+export type TwoFactorClaim = {
+	/**
+	 * Updates the account, if the claim is still this call's: the check is
+	 * part of the write, on the same row. So an update that lands after the
+	 * claim has run out, and after another request has made its own change,
+	 * changes nothing. Whether two-factor is on is written this way.
+	 *
+	 * @throws `SECOND_FACTOR_CHANGE_TIMED_OUT` (409) when the claim is no
+	 * longer this call's; `FAILED_TO_UPDATE_USER` when a database hook refused
+	 * the update.
+	 */
+	updateUser(
+		data: Record<string, unknown>,
+	): Promise<User & Record<string, unknown>>;
+	/**
+	 * Announces that a passkey of the account is about to be deleted, in the
+	 * claim itself. A delete is a write to another table, which nothing can
+	 * make conditional on the claim: if it is still on its way when the claim
+	 * runs out, the request that takes the account over finds the announcement
+	 * and deletes the passkey first, so that whatever it counts is true.
+	 *
+	 * @throws `SECOND_FACTOR_CHANGE_TIMED_OUT` (409) when the claim is no
+	 * longer this call's. Nothing is deleted then.
+	 */
+	removingPasskey(passkeyId: string): Promise<void>;
+	/** Withdraws the announcement, once the delete has come back. */
+	removedPasskey(): Promise<void>;
+};
 
 /**
  * Makes one change at a time to what an account's second step rests on.
@@ -26,36 +58,48 @@ type Claimed = { twoFactorClaim?: string | null };
  * claim runs out, and a token no other call has. It is taken by one write
  * guarded on what the member held before, empty or a claim that has run out,
  * so the database decides who has it, in one statement. That holds whatever
- * ids the database uses and whatever else is configured beside it. It needs
- * an adapter with `incrementOne`; one without it gets a look followed by a
- * write, which keeps nobody out.
+ * ids the database uses and whatever else is configured beside it. An adapter
+ * without `incrementOne` gets a look followed by an `updateMany` guarded on
+ * what was seen, which decides the same way as long as that is one
+ * conditional write.
  *
  * The claim is released when the change is done, by a write guarded on its
  * token, so a call never releases a claim that is no longer its own. One whose
- * holder never got that far runs out, and is then taken over. A claim is
- * therefore held for a time, not for as long as its request lives, and a slow
- * request has to stop of its own accord: the change is handed `held`, which
- * it calls before each write and which refuses once the time to write is up.
- * What is left is a single write that stalls for longer than the margin after
- * it was begun.
+ * holder never got that far runs out, and is then taken over.
+ *
+ * A claim is therefore held for a time, not for as long as its request lives,
+ * and a write that was begun under it may land after it has run out. No write
+ * relies on the time for that. Each is made to change nothing when it lands
+ * late:
+ * - whether two-factor is on is written through {@link TwoFactorClaim}, with
+ *   the claim checked by the write itself;
+ * - a write to another row is guarded on the values it was decided on;
+ * - a passkey's removal is announced in the claim before it is made.
+ *
+ * `held` only stops a slow change early, before it writes more.
  *
  * It is not re-entrant: a change must not call another that claims.
  *
  * @param change - Reads what it decides on after the claim is taken, and
  * calls `held()` before each write.
- * @throws `SECOND_FACTOR_CHANGE_TIMED_OUT` (409) from `held()`, for a change
- * that ran out of time. What it wrote before stays: each point where a change
- * can stop leaves a state the next request handles.
+ * @throws `SECOND_FACTOR_CHANGE_TIMED_OUT` (409) for a change that ran out of
+ * time. What it wrote before stays: each point where a change can stop leaves
+ * a state the next request handles.
  * @throws `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409) for a call that finds the
  * account claimed. Nothing was changed: it can be sent again.
  */
 export async function withTwoFactorClaim<T>(
 	ctx: GenericEndpointContext,
 	userId: string,
-	change: (held: () => void) => Promise<T>,
+	change: (held: () => void, claim: TwoFactorClaim) => Promise<T>,
 ): Promise<T> {
-	const { adapter, logger } = ctx.context;
+	const { adapter, internalAdapter, logger } = ctx.context;
 	const byId = { field: "id", value: userId };
+	const timedOut = () =>
+		APIError.from(
+			"CONFLICT",
+			TWO_FACTOR_ERROR_CODES.SECOND_FACTOR_CHANGE_TIMED_OUT,
+		);
 	const current = async () => {
 		const user = await adapter.findOne<Claimed>({
 			model: "user",
@@ -66,26 +110,42 @@ export async function withTwoFactorClaim<T>(
 		}
 		return user.twoFactorClaim ?? null;
 	};
+	const write = (from: string | null, to: string | null) =>
+		adapter.incrementOne<Claimed>({
+			model: "user",
+			where: [byId, { field: "twoFactorClaim", value: from }],
+			increment: {},
+			set: { twoFactorClaim: to },
+		});
 	// Counted from before the claim is asked for: never later than it is
 	// written.
 	const expires = Date.now() + CLAIM_SECONDS * 1000;
-	const mine = `${expires}:${generateRandomString(24)}`;
+	const token = generateRandomString(24);
+	// What the member holds while the claim is this call's: when it runs out,
+	// the token, and a removal that was announced and is not known to be done.
+	let announced = null as string | null;
+	const mine = () =>
+		announced === null
+			? `${expires}:${token}`
+			: `${expires}:${token}:${announced}`;
 	/** Whether the claim is this call's, after trying to take it from `from`. */
 	const take = async (from: string | null) => {
+		// A removal the last holder announced is carried, until it is done.
+		announced = from?.split(":").slice(2).join(":") || null;
 		try {
-			const taken = await adapter.incrementOne<Claimed>({
-				model: "user",
-				where: [byId, { field: "twoFactorClaim", value: from }],
-				increment: {},
-				set: { twoFactorClaim: mine },
-			});
-			if (taken) return true;
+			if (await write(from, mine())) return true;
 		} catch (error) {
 			// A write can land and still report a failure: only looking tells.
-			if ((await current()) !== mine) throw error;
+			if ((await current()) !== mine()) throw error;
 			return true;
 		}
 		return false;
+	};
+	/** Replaces what is announced, if the claim is still this call's. */
+	const announce = async (next: string | null) => {
+		const from = mine();
+		announced = next;
+		return !!(await write(from, mine()));
 	};
 
 	let claimed = await take(null);
@@ -108,27 +168,51 @@ export async function withTwoFactorClaim<T>(
 		);
 	}
 	const held = () => {
-		if (Date.now() > expires - WRITE_MARGIN_SECONDS * 1000) {
-			// Not the answer of a call that found the account claimed: this
-			// one may have written part of its change before it was stopped.
-			throw APIError.from(
-				"CONFLICT",
-				TWO_FACTOR_ERROR_CODES.SECOND_FACTOR_CHANGE_TIMED_OUT,
-			);
-		}
+		if (Date.now() > expires - WRITE_MARGIN_SECONDS * 1000) throw timedOut();
+	};
+	const claim: TwoFactorClaim = {
+		async updateUser(data) {
+			const updated = await internalAdapter.updateUser(userId, data, {
+				where: [{ field: "twoFactorClaim", value: mine() } satisfies Where],
+				missed: timedOut,
+			});
+			// A database hook can refuse the update: that is not a success.
+			if (!updated) {
+				throw APIError.from(
+					"BAD_REQUEST",
+					BASE_ERROR_CODES.FAILED_TO_UPDATE_USER,
+				);
+			}
+			return updated;
+		},
+		async removingPasskey(passkeyId) {
+			if (!(await announce(PASSKEY + passkeyId))) throw timedOut();
+		},
+		async removedPasskey() {
+			// Not this call's any more: whoever took the account over has seen
+			// the announcement, and done with it what it says.
+			await announce(null);
+		},
 	};
 	try {
-		return await change(held);
+		if (announced?.startsWith(PASSKEY)) {
+			// The last holder announced a removal and was not heard of again.
+			// Its delete may be on its way, or may never have been sent: made
+			// here, what this change counts is true either way.
+			await removePasskey(ctx, userId, announced.slice(PASSKEY.length));
+			if (!(await announce(null))) throw timedOut();
+		}
+		return await change(held, claim);
 	} finally {
 		// The change is done or refused by now, and its answer stands. A claim
-		// that cannot be released holds the account until it runs out.
+		// that cannot be released holds the account until it runs out. A
+		// removal that is not known to be done stays announced, in a claim
+		// that has run out, for whoever comes next.
 		try {
-			await adapter.incrementOne<Claimed>({
-				model: "user",
-				where: [byId, { field: "twoFactorClaim", value: mine }],
-				increment: {},
-				set: { twoFactorClaim: null },
-			});
+			await write(
+				mine(),
+				announced === null ? null : `0:${token}:${announced}`,
+			);
 		} catch (error) {
 			logger.error(
 				`The claim on the two-factor of user ${userId} could not be released. It runs out in ${CLAIM_SECONDS} seconds.`,
