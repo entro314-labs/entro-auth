@@ -23,6 +23,7 @@ import {
 	discardUnfinishedEnrollment,
 	recordTwoFactorFailure,
 	resetTwoFactorFailures,
+	twoFactorIsOn,
 	verifyTwoFactor,
 } from "../verify-two-factor";
 
@@ -375,10 +376,7 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 				// Leave the row consumed: a valid OTP is single-use.
 				// Whether two-factor is on comes from the database: a session can
 				// lag behind it.
-				const stored = (await ctx.context.internalAdapter.findUserById(
-					session.user.id,
-				)) as UserWithTwoFactor | null;
-				if (!stored?.twoFactorEnabled) {
+				if (!(await twoFactorIsOn(ctx, session.user.id))) {
 					if (!session.session) {
 						throw APIError.from(
 							"BAD_REQUEST",
