@@ -1,5 +1,5 @@
 import type { BetterFetchOption } from "@better-fetch/fetch";
-import { BetterAuthError } from "../error";
+import { EntroAuthError } from "../error";
 import type { AwaitableFunction } from "../types";
 import { appendQueryParams } from "../utils/url";
 import type { ProviderOptions } from "./oauth-provider";
@@ -78,7 +78,7 @@ export async function pushAuthorizationRequest({
 	const body = new URLSearchParams(authorizationURL.searchParams);
 	// RFC 9126 §2.1: the server rejects a pushed request that carries request_uri.
 	if (body.has("request_uri")) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"A pushed authorization request cannot include request_uri",
 		);
 	}
@@ -110,13 +110,13 @@ export async function pushAuthorizationRequest({
 	});
 	if (error) {
 		const code = "error" in error ? ` (${String(error.error)})` : "";
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			`The pushed authorization request was rejected with status ${error.status}${code}`,
 		);
 	}
 	const requestUri = data?.request_uri;
 	if (typeof requestUri !== "string" || !requestUri) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"The pushed authorization request response has no request_uri",
 		);
 	}

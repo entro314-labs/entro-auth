@@ -1,7 +1,7 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { APIError } from "better-auth/api";
-import { parseAccessTokenAuthorization } from "better-auth/oauth2";
-import type { User } from "better-auth/types";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { APIError } from "entro-auth/api";
+import { parseAccessTokenAuthorization } from "entro-auth/oauth2";
+import type { User } from "entro-auth/types";
 import { pickClaims } from "./claims";
 import {
 	collectExtensionUserInfoClaims,

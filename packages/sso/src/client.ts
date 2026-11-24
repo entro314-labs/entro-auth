@@ -1,5 +1,5 @@
-import type { BetterAuthClientPlugin } from "better-auth/client";
-import type { DBFieldAttribute } from "better-auth/db";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
+import type { DBFieldAttribute } from "entro-auth/db";
 import type { SSOPlugin } from "./index";
 import { PACKAGE_VERSION } from "./version";
 
@@ -38,5 +38,5 @@ export const ssoClient = <CO extends SSOClientOptions>(
 			"/sso/providers": "GET",
 			"/sso/get-provider": "GET",
 		},
-	} satisfies BetterAuthClientPlugin;
+	} satisfies EntroAuthClientPlugin;
 };

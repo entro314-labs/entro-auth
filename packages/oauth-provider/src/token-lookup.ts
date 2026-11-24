@@ -1,7 +1,7 @@
-import type { GenericEndpointContext } from "@better-auth/core";
 import { createHash } from "@better-auth/utils/hash";
-import { isAPIError } from "better-auth/api";
-import { getJwks } from "better-auth/oauth2";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { isAPIError } from "entro-auth/api";
+import { getJwks } from "entro-auth/oauth2";
 import type { JWTPayload } from "jose";
 import {
 	createLocalJWKSet,

@@ -59,7 +59,7 @@ export async function generateDpopKeyPair(): Promise<DpopKeyPair> {
 	);
 }
 
-// Only the algorithms in `DPOP_SIGNING_ALGORITHMS`, which Better Auth servers
+// Only the algorithms in `DPOP_SIGNING_ALGORITHMS`, which Entro Auth servers
 // accept by default.
 function resolveDpopSigner(privateKey: CryptoKey): DpopSigner {
 	if (privateKey.type !== "private" || !privateKey.usages.includes("sign")) {

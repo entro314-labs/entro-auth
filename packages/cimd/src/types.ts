@@ -1,10 +1,10 @@
-import type { GenericEndpointContext } from "@better-auth/core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import type {
 	ClientMetadataResourceFetch,
 	OAuthClientMetadata,
 	SchemaClient,
 	Scope,
-} from "@better-auth/oauth-provider";
+} from "@entro-auth/oauth-provider";
 
 export type CimdMetadataProfile = "mcp-2026-07-28";
 
@@ -49,7 +49,7 @@ export interface CimdClientCreatedEvent {
 	client: SchemaClient<Scope[]>;
 	/** Validated Client ID Metadata Document that produced the client. */
 	clientMetadataDocument: OAuthClientMetadata;
-	/** Better Auth endpoint context for the discovery request. */
+	/** Entro Auth endpoint context for the discovery request. */
 	context: GenericEndpointContext;
 }
 
@@ -60,7 +60,7 @@ export interface CimdClientRefreshedEvent {
 	previousClient: SchemaClient<Scope[]>;
 	/** Validated Client ID Metadata Document used for reconciliation. */
 	clientMetadataDocument: OAuthClientMetadata;
-	/** Better Auth endpoint context for the discovery request. */
+	/** Entro Auth endpoint context for the discovery request. */
 	context: GenericEndpointContext;
 }
 
@@ -237,7 +237,7 @@ interface CimdDiscoveryOptions {
 	/**
 	 * Called after a client is created from a metadata document for the
 	 * first time. Use this to assign local trust, emit an audit event, or
-	 * perform other post-creation processing. Better Auth does not fetch or
+	 * perform other post-creation processing. Entro Auth does not fetch or
 	 * render metadata-owned remote assets such as `logo_uri`.
 	 *
 	 * This is a best-effort notification. A rejected callback is logged and

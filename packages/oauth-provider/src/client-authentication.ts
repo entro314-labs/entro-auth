@@ -1,5 +1,5 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { decodeBasicCredentials } from "@better-auth/core/oauth2";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { decodeBasicCredentials } from "@entro-auth/core/oauth2";
 import { APIError } from "better-call";
 import {
 	getExtensionClientAuthenticationStrategy,

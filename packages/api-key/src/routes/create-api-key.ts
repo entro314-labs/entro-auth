@@ -1,9 +1,9 @@
-import type { AuthContext, Awaitable } from "@better-auth/core";
-import { createAuthEndpoint } from "@better-auth/core/api";
-import { APIError } from "@better-auth/core/error";
-import { generateId } from "@better-auth/core/utils/id";
-import { safeJSONParse } from "@better-auth/core/utils/json";
-import { getSessionFromCtx } from "better-auth/api";
+import type { AuthContext, Awaitable } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { APIError } from "@entro-auth/core/error";
+import { generateId } from "@entro-auth/core/utils/id";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
+import { getSessionFromCtx } from "entro-auth/api";
 import * as z from "zod";
 import { API_KEY_TABLE_NAME, API_KEY_ERROR_CODES as ERROR_CODES } from "..";
 import { defaultKeyHasher } from "../";

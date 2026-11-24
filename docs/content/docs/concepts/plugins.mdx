@@ -1,12 +1,12 @@
 ---
 icon: conceptsPlugins
 title: Plugins
-description: Learn how to use and create Better Auth plugins, including defining endpoints, schemas, hooks, middleware, rate limits, trusted origins, and building client plugins with custom actions and atoms.
+description: Learn how to use and create Entro Auth plugins, including defining endpoints, schemas, hooks, middleware, rate limits, trusted origins, and building client plugins with custom actions and atoms.
 ---
 
-Plugins are a key part of Better Auth, they let you extend the base functionalities. You can use them to add new authentication methods, features, or customize behaviors.
+Plugins are a key part of Entro Auth, they let you extend the base functionalities. You can use them to add new authentication methods, features, or customize behaviors.
 
-Better Auth comes with many built-in plugins ready to use. Check the plugins section for details. You can also create your own plugins.
+Entro Auth comes with many built-in plugins ready to use. Check the plugins section for details. You can also create your own plugins.
 
 ## Using a Plugin
 
@@ -15,9 +15,9 @@ Plugins can be a server-side plugin, a client-side plugin, or both.
 To add a plugin on the server, include it in the `plugins` array in your auth configuration. The plugin will initialize with the provided options.
 
 ```ts title="server.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         // Add your plugins here
     ]
@@ -25,10 +25,10 @@ export const auth = betterAuth({
 ```
 
 Client plugins are added when creating the client. Most plugins require both server and client plugins to work correctly.
-The Better Auth auth client on the frontend uses the `createAuthClient` function provided by `better-auth/client`.
+The Entro Auth auth client on the frontend uses the `createAuthClient` function provided by `entro-auth/client`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "better-auth/client";
+import { createAuthClient } from "entro-auth/client";
 
 const authClient = createAuthClient({
     plugins: [
@@ -68,18 +68,18 @@ Server plugins are the backbone of all plugins, and client plugins are there to 
 
 ## Create a Server plugin
 
-To create a server plugin, you need to pass an object that satisfies the `BetterAuthPlugin` interface.
+To create a server plugin, you need to pass an object that satisfies the `EntroAuthPlugin` interface.
 
 The only required property is `id`, which is a unique identifier for the plugin.
 Both server and client plugins can use the same `id`.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 export const myPlugin = () => {
     return {
         id: "my-plugin",
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
@@ -89,11 +89,11 @@ export const myPlugin = () => {
 
 ### Register a plugin type
 
-Reusable plugins can augment `BetterAuthPluginRegistry` so `getPlugin()` returns their exact type. The registry key must match the plugin's `id`:
+Reusable plugins can augment `EntroAuthPluginRegistry` so `getPlugin()` returns their exact type. The registry key must match the plugin's `id`:
 
 ```ts title="plugin.ts"
-declare module "@better-auth/core" {
-  interface BetterAuthPluginRegistry<AuthOptions, Options> {
+declare module "@entro-auth/core" {
+  interface EntroAuthPluginRegistry<AuthOptions, Options> {
     "my-plugin": {
       creator: typeof myPlugin;
     };
@@ -104,20 +104,20 @@ declare module "@better-auth/core" {
 This only affects TypeScript. Users must still add the plugin to their `plugins` array at runtime.
 
 <Callout type="info">
-  If you publish the plugin as a separate package, declare `@better-auth/core` as a peer dependency with the same supported version range as `better-auth`.
+  If you publish the plugin as a separate package, declare `@entro-auth/core` as a peer dependency with the same supported version range as `entro-auth`.
 </Callout>
 
 ### Endpoints
 
 To add endpoints to the server, you can pass `endpoints` which requires an object with the key being any `string` and the value being an `AuthEndpoint`.
 
-To create an Auth Endpoint you'll need to import `createAuthEndpoint` from `better-auth`.
+To create an Auth Endpoint you'll need to import `createAuthEndpoint` from `entro-auth`.
 
-Better Auth wraps around another library called <Link href="https://github.com/bekacru/better-call"> Better Call </Link> to create endpoints. Better call is a simple ts web framework made by the same team behind Better Auth.
+Entro Auth wraps around another library called <Link href="https://github.com/bekacru/better-call"> Better Call </Link> to create endpoints. Better call is a simple ts web framework made by the same team behind Entro Auth.
 
 ```ts title="plugin.ts"
-import { createAuthEndpoint } from "better-auth/api";
-import type { BetterAuthPlugin } from "better-auth";
+import { createAuthEndpoint } from "entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -131,30 +131,30 @@ const myPlugin = () => {
                 })
             })
         }
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
-Create Auth endpoints wraps around `createEndpoint` from Better Call. Inside the `ctx` object, it'll provide another object called `context` that give you access better-auth specific contexts including `options`, `db`, `baseURL` and more.
+Create Auth endpoints wraps around `createEndpoint` from Better Call. Inside the `ctx` object, it'll provide another object called `context` that give you access entro-auth specific contexts including `options`, `db`, `baseURL` and more.
 
 **Context Object**
 
-* `appName`: The name of the application. Defaults to "Better Auth".
-* `options`: The options passed to the Better Auth instance.
+* `appName`: The name of the application. Defaults to "Entro Auth".
+* `options`: The options passed to the Entro Auth instance.
 * `tables`:  Core tables definition. It is an object which has the table name as the key and the schema definition as the value.
 * `baseURL`: the baseURL of the auth server. This includes the path. For example, if the server is running on `http://localhost:3000`, the baseURL will be `http://localhost:3000/api/auth` by default unless changed by the user.
 * `session`: The session configuration. Includes `updateAge` and `expiresIn` values.
 * `secret`: The secret key used for various purposes. This is defined by the user.
 * `authCookie`: The default cookie configuration for core auth cookies.
-* `logger`: The logger instance used by Better Auth.
-* `db`: The Kysely instance used by Better Auth to interact with the database.
+* `logger`: The logger instance used by Entro Auth.
+* `db`: The Kysely instance used by Entro Auth to interact with the database.
 * `adapter`: This is the same as db but it give you `orm` like functions to interact with the database. (we recommend using this over `db` unless you need raw sql queries or for performance reasons)
-* `internalAdapter`: These are internal db calls that are used by Better Auth. For example, you can use these calls to create a session instead of using `adapter` directly. `internalAdapter.createSession(userId)`
+* `internalAdapter`: These are internal db calls that are used by Entro Auth. For example, you can use these calls to create a session instead of using `adapter` directly. `internalAdapter.createSession(userId)`
 * `createAuthCookie`: This is a helper function that lets you get a cookie `name` and `options` for either to `set` or `get` cookies. It implements things like `__Secure-` prefix for cookies based on whether the connection is secure (HTTPS) or the application is running in production mode.
 * `trustedOrigins`: This is the list of trusted origins that you specified via `options.trustedOrigins`.
 * `isTrustedOrigin`: This is a helper function that allows you to quickly check whether a given url or path is trusted based on the trusted origins configuration.
 
-For other properties, you can check the <Link href="https://github.com/bekacru/better-call">Better Call</Link> documentation and the <Link href="https://github.com/better-auth/better-auth/blob/main/packages/better-auth/src/context/create-context.ts">source code </Link>.
+For other properties, you can check the <Link href="https://github.com/bekacru/better-call">Better Call</Link> documentation and the <Link href="https://github.com/better-auth/better-auth/blob/main/packages/entro-auth/src/context/create-context.ts">source code </Link>.
 
 **Rules for Endpoints**
 
@@ -170,7 +170,7 @@ For other properties, you can check the <Link href="https://github.com/bekacru/b
 You can define a database schema for your plugin by passing a `schema` object. The schema object should have the table name as the key and the schema definition as the value.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -185,13 +185,13 @@ const myPlugin = () => {
                 modelName: "myTable" // optional if you want to use a different name than the key
             }
         }
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
 **Fields**
 
-By default better-auth will create an `id` field for each table. You can add additional fields to the table by adding them to the `fields` object.
+By default entro-auth will create an `id` field for each table. You can add additional fields to the table by adding them to the `fields` object.
 
 The key is the column name and the value is the column definition. The column definition can have the following properties:
 
@@ -204,7 +204,7 @@ The key is the column name and the value is the column definition. The column de
 For indexes that span multiple fields, add an `indexes` array to the table. Index fields use the logical field keys from `fields`, even when a field has a custom database column name.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const directoryPlugin = {
   id: "directory",
@@ -228,7 +228,7 @@ const directoryPlugin = {
       ],
     },
   },
-} satisfies BetterAuthPlugin;
+} satisfies EntroAuthPlugin;
 ```
 
 Each index can include up to 16 fields. Set `unique: true` when each field tuple must identify at most one row. Every field in a unique table-level index must be required so that null handling remains consistent across databases. You can also provide a schema-wide `name` of up to 63 UTF-8 bytes to control the database index name. Names must start with a letter or underscore and contain only letters, numbers, and underscores. Names are compared case-insensitively and cannot conflict with a table or another index. The CLI includes table-level indexes in SQL migrations and generated Drizzle or Prisma schemas. The MongoDB adapter creates them before the first indexed write to the collection.
@@ -244,7 +244,7 @@ Each index can include up to 16 fields. Set `unique: true` when each field tuple
 `disableMigration`: if the table should not be migrated. (default: `false`)
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = (opts: PluginOptions) => {
     return {
@@ -259,14 +259,14 @@ const myPlugin = (opts: PluginOptions) => {
                 disableMigration: opts.storage.provider !== "database", // [!code highlight]
             },
         },
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
 if you add additional fields to a `user` or `session` table, the types will be inferred automatically on `getSession` and `signUpEmail` calls.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -280,7 +280,7 @@ const myPlugin = () => {
                 },
             },
         },
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
@@ -295,7 +295,7 @@ This will add an `age` field to the `user` table and all `user` returning endpoi
 Hooks are used to run code before or after an action is performed, either from a client or directly on the server. You can add hooks to the server by passing a `hooks` object, which should contain `before` and `after` properties.
 
 ```ts title="plugin.ts"
-import { createAuthMiddleware } from "better-auth/api";
+import { createAuthMiddleware } from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -323,7 +323,7 @@ const myPlugin = () => {
                 })
             }]
         }
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
@@ -336,8 +336,8 @@ The `path` can be either a string or a path matcher, using the same path-matchin
 If you throw an `APIError` from the middleware or return a `Response` object, the request will be stopped, and the response will be sent to the client.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
+import { createAuthMiddleware } from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -350,7 +350,7 @@ const myPlugin = () => {
                 })
             }
         ]
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
@@ -369,7 +369,7 @@ Here’s how it works:
 * **Modify the Request**: You can also return a modified `request` object to change the request before it's sent.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return  {
@@ -377,7 +377,7 @@ const myPlugin = () => {
         onRequest: async (request, context) => {
             // do something
         },
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
@@ -391,7 +391,7 @@ Here’s how to use it:
 * **Continue Normally**: If you don't return anything, the response will be sent as is.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -399,7 +399,7 @@ const myPlugin = () => {
         onResponse: async (response, context) => {
             // do something
         },
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
@@ -410,7 +410,7 @@ The `onPasswordReset` function runs after a user's credential password is reset 
 If it throws, the hooks of the other plugins still run, and the request then returns the first error. The reset has already taken effect. A reset that fails before the password is saved does not call it.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -418,7 +418,7 @@ const myPlugin = () => {
         onPasswordReset: async ({ userId }, context) => {
             // revoke the credentials your plugin issued to this user
         },
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
@@ -427,7 +427,7 @@ const myPlugin = () => {
 You can define custom rate limit rules for your plugin by passing a `rateLimit` array. The rate limit array should contain an array of rate limit objects.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 
 const myPlugin = () => {
     return {
@@ -441,18 +441,18 @@ const myPlugin = () => {
                 window: 60,
             }
         ]
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
 ### Trusted origins
 
 If you're building custom plugins or endpoints, you can use the `isTrustedOrigin()` method available on the auth context to validate URLs against your trusted origins configuration.
-This ensures your custom endpoints respect the same security settings as Better Auth's built-in endpoints.
+This ensures your custom endpoints respect the same security settings as Entro Auth's built-in endpoints.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
-import { createAuthEndpoint, APIError } from "better-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
+import { createAuthEndpoint, APIError } from "entro-auth/api";
 import * as z from "zod"
 
 const myPlugin = () => {
@@ -480,7 +480,7 @@ const myPlugin = () => {
                 })
             })
         }
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
@@ -495,8 +495,8 @@ Some additional helper functions for creating server plugins.
 Allows you to get the client's session data by passing the auth middleware's `context`.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
-import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
+import { createAuthMiddleware, getSessionFromCtx } from "entro-auth/api";
 
 const myPlugin = {
     id: "my-plugin",
@@ -515,7 +515,7 @@ const myPlugin = {
                 })
             }],
     }
-} satisfies BetterAuthPlugin
+} satisfies EntroAuthPlugin
 ```
 
 #### `sessionMiddleware`
@@ -523,8 +523,8 @@ const myPlugin = {
 A middleware that checks if the client has a valid session. If the client has a valid session, it'll add the session data to the context object.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
-import { createAuthEndpoint, sessionMiddleware } from "better-auth/api";
+import type { EntroAuthPlugin } from "entro-auth";
+import { createAuthEndpoint, sessionMiddleware } from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -540,7 +540,7 @@ const myPlugin = () => {
                 })
             })
         }
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
@@ -549,13 +549,13 @@ const myPlugin = () => {
 A middleware that loads a resource by ID and verifies that it belongs to the authenticated user. Use it after `sessionMiddleware` for endpoints that operate on user-owned models.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 import * as z from "zod";
 import {
     createAuthEndpoint,
     requireResourceOwnership,
     sessionMiddleware,
-} from "better-auth/api";
+} from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -578,7 +578,7 @@ const myPlugin = () => {
                 return ctx.json({ success: true });
             })
         }
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
@@ -589,13 +589,13 @@ Use `ownerField` if your model stores the owner under a different field name, an
 A middleware that verifies the authenticated user is a member of a specific organization and, optionally, has one of a set of allowed roles. Use it after `sessionMiddleware` for organization-scoped endpoints.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 import * as z from "zod";
 import {
     createAuthEndpoint,
     requireOrgRole,
     sessionMiddleware,
-} from "better-auth/api";
+} from "entro-auth/api";
 
 const myPlugin = () => {
     return {
@@ -618,7 +618,7 @@ const myPlugin = () => {
                 return ctx.json({ success: true });
             })
         }
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
@@ -626,17 +626,17 @@ If `allowedRoles` is omitted, any organization member is accepted. Members with 
 
 #### `deriveEncryptionKey`
 
-Derives an encryption key for one purpose from the Better Auth secret. Use it when your plugin encrypts a value that leaves the server, such as a cookie or a token claim, so that a ciphertext made for one purpose cannot be decrypted as another. Pass a label unique to your plugin and the value it encrypts.
+Derives an encryption key for one purpose from the Entro Auth secret. Use it when your plugin encrypts a value that leaves the server, such as a cookie or a token claim, so that a ciphertext made for one purpose cannot be decrypted as another. Pass a label unique to your plugin and the value it encrypts.
 
 ```ts title="plugin.ts"
-import type { BetterAuthPlugin } from "better-auth";
+import type { EntroAuthPlugin } from "entro-auth";
 import * as z from "zod";
-import { createAuthEndpoint } from "better-auth/api";
+import { createAuthEndpoint } from "entro-auth/api";
 import {
     deriveEncryptionKey,
     symmetricDecrypt,
     symmetricEncrypt,
-} from "better-auth/crypto";
+} from "entro-auth/crypto";
 
 const PURPOSE = "my-plugin:session-hint";
 
@@ -676,23 +676,23 @@ const myPlugin = () => {
                 }
             }),
         }
-    } satisfies BetterAuthPlugin
+    } satisfies EntroAuthPlugin
 }
 ```
 
-Decrypt with `symmetricDecrypt` and a key derived with the same label. When you rotate the Better Auth secret and keep the old version, values encrypted before the rotation still decrypt.
+Decrypt with `symmetricDecrypt` and a key derived with the same label. When you rotate the Entro Auth secret and keep the old version, values encrypted before the rotation still decrypt.
 
 ## Creating a client plugin
 
-If your endpoints need to be called from the client, you'll also need to create a client plugin. Better Auth clients can infer the endpoints from the server plugins. You can also add additional client-side logic.
+If your endpoints need to be called from the client, you'll also need to create a client plugin. Entro Auth clients can infer the endpoints from the server plugins. You can also add additional client-side logic.
 
 ```ts title="client-plugin.ts"
-import type { BetterAuthClientPlugin } from "better-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 
 export const myPluginClient = () => {
     return {
         id: "my-plugin",
-    } satisfies BetterAuthClientPlugin
+    } satisfies EntroAuthClientPlugin
 }
 ```
 
@@ -703,14 +703,14 @@ Endpoints are inferred from the server plugin by adding a `$InferServerPlugin` k
 The client infers the `path` as an object and converts kebab-case to camelCase. For example, `/my-plugin/hello-world` becomes `myPlugin.helloWorld`.
 
 ```ts title="client-plugin.ts"
-import type { BetterAuthClientPlugin } from "better-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 import type { myPlugin } from "./plugin";
 
 const myPluginClient = () => {
     return  {
         id: "my-plugin",
         $InferServerPlugin: {} as ReturnType<typeof myPlugin>,
-    } satisfies BetterAuthClientPlugin
+    } satisfies EntroAuthClientPlugin
 }
 ```
 
@@ -718,10 +718,10 @@ const myPluginClient = () => {
 
 If you need to add additional methods or whatnot to the client, you can use the `getActions` function. This function is called with the `fetch` function from the client.
 
-Better Auth uses <Link href="https://better-fetch.vercel.app"> Better fetch </Link> to make requests. Better Fetch is a simple fetch wrapper made by the same author of Better Auth.
+Entro Auth uses <Link href="https://better-fetch.vercel.app"> Better fetch </Link> to make requests. Better Fetch is a simple fetch wrapper made by the same author of Entro Auth.
 
 ```ts title="client-plugin.ts"
-import type { BetterAuthClientPlugin } from "better-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 import type { myPlugin } from "./plugin";
 import type { BetterFetchOption } from "@better-fetch/fetch";
 
@@ -744,7 +744,7 @@ const myPluginClient = {
             }
         }
     }
-} satisfies BetterAuthClientPlugin
+} satisfies EntroAuthClientPlugin
 ```
 
 <Callout>
@@ -761,7 +761,7 @@ Get atoms is called with the `fetch` function from better fetch, and it should r
 
 ```ts title="client-plugin.ts"
 import { atom } from "nanostores";
-import type { BetterAuthClientPlugin } from "better-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 
 const myPluginClient = {
     id: "my-plugin",
@@ -772,7 +772,7 @@ const myPluginClient = {
             myAtom
         }
     }
-} satisfies BetterAuthClientPlugin
+} satisfies EntroAuthClientPlugin
 ```
 
 See built-in plugins for examples of how to use atoms properly.
@@ -782,7 +782,7 @@ See built-in plugins for examples of how to use atoms properly.
 By default, inferred paths use the `GET` method if they don't require a body and `POST` if they do. You can override this by passing a `pathMethods` object. The key should be the path, and the value should be the method ("POST" | "GET").
 
 ```ts title="client-plugin.ts"
-import type { BetterAuthClientPlugin } from "better-auth/client";
+import type { EntroAuthClientPlugin } from "entro-auth/client";
 import type { myPlugin } from "./plugin";
 
 const myPluginClient = {
@@ -791,7 +791,7 @@ const myPluginClient = {
     pathMethods: {
         "/my-plugin/hello-world": "POST"
     }
-} satisfies BetterAuthClientPlugin
+} satisfies EntroAuthClientPlugin
 ```
 
 ### Fetch plugins

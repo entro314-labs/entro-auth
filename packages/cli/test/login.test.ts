@@ -49,7 +49,7 @@ async function setupCli() {
 		return content.split("\n").filter(Boolean);
 	};
 	return {
-		tokenFile: path.join(home, ".better-auth", "token.json"),
+		tokenFile: path.join(home, ".entro-auth", "token.json"),
 		run,
 		npxCalls,
 	};

@@ -48,9 +48,9 @@ description: Zoom provider setup and usage.
     To configure the provider, you need to import the provider and pass it to the `socialProviders` option of the auth instance.
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
+    import { entroAuth } from "entro-auth"
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       socialProviders: {
         zoom: { // [!code highlight]
           clientId: process.env.ZOOM_CLIENT_ID as string, // [!code highlight]
@@ -68,7 +68,7 @@ description: Zoom provider setup and usage.
     You will need to specify `zoom` as the provider.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "better-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     const authClient =  createAuthClient()
 
     const signIn = async () => {

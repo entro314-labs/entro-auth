@@ -1,15 +1,15 @@
-import { createAuthMiddleware } from "better-auth/api";
-import { createAuthClient } from "better-auth/client";
-import { toNodeHandler } from "better-auth/node";
-import type { GenericOAuthConfig } from "better-auth/plugins/generic-oauth";
-import { genericOAuth } from "better-auth/plugins/generic-oauth";
-import { jwt } from "better-auth/plugins/jwt";
-import { multiSession } from "better-auth/plugins/multi-session";
-import { openAPI } from "better-auth/plugins/open-api";
-import type { Organization } from "better-auth/plugins/organization";
-import { organization } from "better-auth/plugins/organization";
-import { getTestInstance } from "better-auth/test";
 import { APIError } from "better-call";
+import { createAuthMiddleware } from "entro-auth/api";
+import { createAuthClient } from "entro-auth/client";
+import { toNodeHandler } from "entro-auth/node";
+import type { GenericOAuthConfig } from "entro-auth/plugins/generic-oauth";
+import { genericOAuth } from "entro-auth/plugins/generic-oauth";
+import { jwt } from "entro-auth/plugins/jwt";
+import { multiSession } from "entro-auth/plugins/multi-session";
+import { openAPI } from "entro-auth/plugins/open-api";
+import type { Organization } from "entro-auth/plugins/organization";
+import { organization } from "entro-auth/plugins/organization";
+import { getTestInstance } from "entro-auth/test";
 import { createLocalJWKSet, jwtVerify } from "jose";
 import type { Listener } from "listhen";
 import { listen } from "listhen";
@@ -1585,7 +1585,7 @@ describe("oauth - prompt", async () => {
 			},
 		});
 		expect(callbackURL).toContain("/success");
-		expect(headers.get("cookie")).toContain("better-auth.session_token=");
+		expect(headers.get("cookie")).toContain("entro-auth.session_token=");
 	});
 
 	it("consent - should sign in given previous consent (see previous test)", async ({
@@ -3738,5 +3738,5 @@ describe("oauth - rate limiting", () => {
 	});
 
 	// Note: Window expiry/reset behavior is tested in the core rate-limiter tests.
-	// See packages/better-auth/src/api/rate-limiter/rate-limiter.test.ts
+	// See packages/entro-auth/src/api/rate-limiter/rate-limiter.test.ts
 });

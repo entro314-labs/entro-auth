@@ -1,7 +1,7 @@
-import type { AuthContext, GenericEndpointContext } from "@better-auth/core";
-import { logger } from "@better-auth/core/env";
-import { APIError } from "better-auth/api";
-import type { JWSAlgorithms } from "better-auth/plugins";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import { logger } from "@entro-auth/core/env";
+import { APIError } from "entro-auth/api";
+import type { JWSAlgorithms } from "entro-auth/plugins";
 import type {
 	AccessTokenFormat,
 	OAuthClientResource,
@@ -15,7 +15,7 @@ import { ResourceUriSchema } from "./types/zod";
 /**
  * Source-of-truth list of asymmetric JWS algorithms supported by the JWT
  * plugin. Mirrors the {@link JWSAlgorithms} literal-union type from
- * `packages/better-auth/src/plugins/jwt/types.ts`. Kept as a runtime const
+ * `packages/entro-auth/src/plugins/jwt/types.ts`. Kept as a runtime const
  * so the admin-CRUD zod schema AND the seed-config validator can reject
  * bad values up-front rather than surfacing opaque jose errors at issuance.
  *
@@ -888,7 +888,7 @@ export function logStartupSeedFailure(ctx: AuthContext, error: unknown): void {
 
 /**
  * Plugin options whose seed completed, per adapter. A module-level boolean would
- * let one Better Auth instance suppress seeding for every later instance in the
+ * let one Entro Auth instance suppress seeding for every later instance in the
  * same process. Endpoint `AuthContext` objects are not guaranteed to be stable
  * across requests, so the adapter identifies the backing store, and the options
  * object separates instances that share an adapter but configure different

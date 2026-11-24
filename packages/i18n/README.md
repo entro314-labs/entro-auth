@@ -1,11 +1,11 @@
-# Better Auth i18n Plugin
+# Entro Auth i18n Plugin
 
-Internationalization plugin for [Better Auth](https://www.better-auth.com) — translate error messages based on the detected locale.
+Internationalization plugin for [Entro Auth](https://www.better-auth.com) — translate error messages based on the detected locale.
 
 ## Installation
 
 ```bash
-npm install @better-auth/i18n
+npm install @entro-auth/i18n
 ```
 
 ## Built-in translations
@@ -40,10 +40,10 @@ The package ships with ready-to-use translations for 22 languages:
 ### Use all built-in locales
 
 ```ts
-import { betterAuth } from "better-auth";
-import { i18n, locales } from "@better-auth/i18n";
+import { entroAuth } from "entro-auth";
+import { i18n, locales } from "@entro-auth/i18n";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     i18n({ translations: locales }),
   ],
@@ -53,9 +53,9 @@ export const auth = betterAuth({
 ### Use a subset of locales
 
 ```ts
-import { i18n, locales } from "@better-auth/i18n";
+import { i18n, locales } from "@entro-auth/i18n";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     i18n({
       translations: {
@@ -70,9 +70,9 @@ export const auth = betterAuth({
 ### Override specific messages
 
 ```ts
-import { i18n, locales } from "@better-auth/i18n";
+import { i18n, locales } from "@entro-auth/i18n";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     i18n({
       translations: {
@@ -90,8 +90,8 @@ export const auth = betterAuth({
 ### Add a custom locale
 
 ```ts
-import { i18n, locales } from "@better-auth/i18n";
-import type { TranslationDictionary } from "@better-auth/i18n";
+import { i18n, locales } from "@entro-auth/i18n";
+import type { TranslationDictionary } from "@entro-auth/i18n";
 
 const myLocale: TranslationDictionary = {
   USER_NOT_FOUND: "...",
@@ -99,7 +99,7 @@ const myLocale: TranslationDictionary = {
   // ... other error codes
 };
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     i18n({
       translations: {

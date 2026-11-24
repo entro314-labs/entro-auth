@@ -1,5 +1,5 @@
 /**
- * Runtimes Better Auth supports, named by their WinterTC runtime keys.
+ * Runtimes Entro Auth supports, named by their WinterTC runtime keys.
  * Add a key together with its detection.
  *
  * @see https://runtime-keys.proposal.wintertc.org/
@@ -23,7 +23,7 @@ export const isBun = () => "Bun" in globalThis;
 export const isNode = () => Boolean(globalThis.process?.versions?.node);
 
 /**
- * The current runtime, or `undefined` for a runtime Better Auth does not
+ * The current runtime, or `undefined` for a runtime Entro Auth does not
  * detect.
  */
 export function getRuntimeName(): RuntimeName | undefined {

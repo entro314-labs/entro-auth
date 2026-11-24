@@ -13,7 +13,7 @@ description: Vercel provider setup and usage.
     Make sure to set the redirect URL to `http://localhost:3000/api/auth/callback/vercel` for local development. For production, you should set it to the URL of your application. If you change the base path of the auth routes, you should update the redirect URL accordingly.
 
     <Callout type="info">
-      Vercel requires PKCE (Proof Key for Code Exchange) for enhanced security. This is automatically handled by Better Auth.
+      Vercel requires PKCE (Proof Key for Code Exchange) for enhanced security. This is automatically handled by Entro Auth.
     </Callout>
   </Step>
 
@@ -23,9 +23,9 @@ description: Vercel provider setup and usage.
     To configure the provider, you need to import the provider and pass it to the `socialProviders` option of the auth instance.
 
     ```ts title="auth.ts" 
-    import { betterAuth } from "better-auth"
+    import { entroAuth } from "entro-auth"
 
-    export const auth = betterAuth({ 
+    export const auth = entroAuth({ 
         socialProviders: {
             vercel: { // [!code highlight]
                 clientId: process.env.VERCEL_CLIENT_ID as string, // [!code highlight]
@@ -46,7 +46,7 @@ To sign in with Vercel, you can use the `signIn.social` function provided by the
 * `provider`: The provider to use. It should be set to `vercel`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "better-auth/client"
+import { createAuthClient } from "entro-auth/client"
 const authClient = createAuthClient()
 
 const signIn = async () => {
@@ -64,9 +64,9 @@ For the full list of options supported by all social providers, check the [Provi
 
 ### Token endpoint authentication
 
-Set `tokenEndpointAuth` to choose how the application authenticates when exchanging an authorization code. It accepts the shared OAuth authentication strategies: `client_secret_basic`, `client_secret_post`, `none`, `private_key_jwt`, and `custom`. Enable the corresponding method on your Vercel App. When omitted, Better Auth sends `clientSecret` in the request body if it is configured.
+Set `tokenEndpointAuth` to choose how the application authenticates when exchanging an authorization code. It accepts the shared OAuth authentication strategies: `client_secret_basic`, `client_secret_post`, `none`, `private_key_jwt`, and `custom`. Enable the corresponding method on your Vercel App. When omitted, Entro Auth sends `clientSecret` in the request body if it is configured.
 
-The `custom` strategy owns client authentication: it must set `client_id` and the required credential parameters or headers. Better Auth continues to handle the authorization code, redirect URI, PKCE, token response, and user profile. The hook runs on the server for each exchange; it does not change the browser callback URL.
+The `custom` strategy owns client authentication: it must set `client_id` and the required credential parameters or headers. Entro Auth continues to handle the authorization code, redirect URI, PKCE, token response, and user profile. The hook runs on the server for each exchange; it does not change the browser callback URL.
 
 #### OIDC client authentication
 
@@ -78,11 +78,11 @@ For an application deployed on Vercel, use its workload OIDC token instead of a 
 
 ```ts title="auth.ts"
 import { getVercelOidcToken } from "@vercel/oidc"
-import { betterAuth } from "better-auth"
+import { entroAuth } from "entro-auth"
 
 const clientId = process.env.VERCEL_CLIENT_ID as string
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     socialProviders: {
         vercel: {
             clientId,
@@ -103,17 +103,17 @@ export const auth = betterAuth({
 })
 ```
 
-Retrieve the OIDC token inside the hook so each exchange uses the current token. Do not store a token at module initialization or pass it as `clientSecret`. If the hook throws, Better Auth stops the exchange. Local development also needs a valid workload token and matching trust configuration to use this method.
+Retrieve the OIDC token inside the hook so each exchange uses the current token. Do not store a token at module initialization or pass it as `clientSecret`. If the hook throws, Entro Auth stops the exchange. Local development also needs a valid workload token and matching trust configuration to use this method.
 
 <Callout type="info">
   When using [OAuth Proxy](/docs/plugins/oauth-proxy) with `productionURL`, preview sign-ins exchange their authorization code on the production deployment. The OIDC token therefore identifies that production deployment. Configure trust for its team, project, and `production` environment; trusting only `preview` will reject these exchanges.
 </Callout>
 
-This authenticates your application's workload. The person signing in still uses the normal Sign in with Vercel flow, and Better Auth still needs its session secret.
+This authenticates your application's workload. The person signing in still uses the normal Sign in with Vercel flow, and Entro Auth still needs its session secret.
 
 #### Private key JWT client authentication
 
-Enable `private_key_jwt` on your Vercel App and configure its **JWKS URL**. Better Auth calls `getClientAssertion` for each token exchange with the client ID, token endpoint, and grant type. Omit `clientSecret` when using this strategy. See [Vercel's private key JWT guide](https://vercel.com/docs/sign-in-with-vercel/authorization-server-api#authenticate-with-a-jwt-assertion).
+Enable `private_key_jwt` on your Vercel App and configure its **JWKS URL**. Entro Auth calls `getClientAssertion` for each token exchange with the client ID, token endpoint, and grant type. Omit `clientSecret` when using this strategy. See [Vercel's private key JWT guide](https://vercel.com/docs/sign-in-with-vercel/authorization-server-api#authenticate-with-a-jwt-assertion).
 
 For an application running on Vercel, [Vercel KMS](https://vercel.com/docs/kms) can sign assertions without storing a private key in the deployment:
 
@@ -124,9 +124,9 @@ For an application running on Vercel, [Vercel KMS](https://vercel.com/docs/kms) 
 
 ```ts title="auth.ts"
 import { signJWT } from "@vercel/kms"
-import { betterAuth } from "better-auth"
+import { entroAuth } from "entro-auth"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     socialProviders: {
         vercel: {
             clientId: process.env.VERCEL_CLIENT_ID as string,
@@ -153,11 +153,11 @@ export const auth = betterAuth({
 
 [KMS](https://vercel.com/docs/kms/ts-sdk-reference#signjwt) uses the deployment's current OIDC token to authorize signing and sets the JWT's `kid`, `iat`, `nbf`, and `exp`. Call it inside the callback, where a request context is available. The `iss` and `sub` claims must be the OAuth client ID, rather than the KMS issuer URL. Use a lifetime of at most 60 seconds. See [Vercel's KMS assertion example](https://vercel.com/docs/sign-in-with-vercel/authorization-server-api#sign-the-assertion-with-vercel-kms).
 
-If you manage your own signing key, use Better Auth's `createPrivateKeyJwtClientAssertionGetter` instead. This helper accepts local key material; it does not call KMS. Set `expiresIn: 60` to override its 120-second default, and set `kid` to the matching public key's ID in your JWKS:
+If you manage your own signing key, use Entro Auth's `createPrivateKeyJwtClientAssertionGetter` instead. This helper accepts local key material; it does not call KMS. Set `expiresIn: 60` to override its 120-second default, and set `kid` to the matching public key's ID in your JWKS:
 
 ```ts
-import { betterAuth } from "better-auth"
-import { createPrivateKeyJwtClientAssertionGetter } from "better-auth/oauth2"
+import { entroAuth } from "entro-auth"
+import { createPrivateKeyJwtClientAssertionGetter } from "entro-auth/oauth2"
 
 const getClientAssertion = createPrivateKeyJwtClientAssertionGetter({
     privateKeyPem: process.env.VERCEL_APP_PRIVATE_KEY as string,
@@ -166,7 +166,7 @@ const getClientAssertion = createPrivateKeyJwtClientAssertionGetter({
     expiresIn: 60,
 })
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     socialProviders: {
         vercel: {
             clientId: process.env.VERCEL_CLIENT_ID as string,
@@ -195,9 +195,9 @@ Scopes are configured on the Vercel App, and so it is not necessary to pass a `s
 If you do pass a `scope` parameter, it has the effect of requesting a subset of the configured scopes:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
+import { entroAuth } from "entro-auth"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     socialProviders: {
         vercel: {
             clientId: process.env.VERCEL_CLIENT_ID as string,

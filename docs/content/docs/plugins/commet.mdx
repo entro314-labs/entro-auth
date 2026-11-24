@@ -1,10 +1,10 @@
 ---
 icon: pluginsCommet
 title: Commet
-description: Better Auth Plugin for Billing and Subscriptions using Commet
+description: Entro Auth Plugin for Billing and Subscriptions using Commet
 ---
 
-[Commet](https://commet.co) is a Merchant of Record that handles subscriptions, usage-based billing, feature gating, taxes and global payments. This plugin integrates Commet with Better Auth, connecting your authentication layer to billing and feature access through a composable set of sub-plugins.
+[Commet](https://commet.co) is a Merchant of Record that handles subscriptions, usage-based billing, feature gating, taxes and global payments. This plugin integrates Commet with Entro Auth, connecting your authentication layer to billing and feature access through a composable set of sub-plugins.
 
 <Callout>
   This plugin is maintained by the Commet team. For bugs, issues or feature
@@ -25,7 +25,7 @@ description: Better Auth Plugin for Billing and Subscriptions using Commet
 ## Installation
 
 ```package-install
-better-auth @commet/better-auth @commet/node
+entro-auth @commet/better-auth @commet/node
 ```
 
 ## Preparation
@@ -42,7 +42,7 @@ COMMET_API_KEY=ck_...
   option to configure.
 </Callout>
 
-### Configuring BetterAuth Server
+### Configuring EntroAuth Server
 
 The Commet plugin comes with a set of sub-plugins that add functionality to your stack. Add only the ones you need.
 
@@ -54,7 +54,7 @@ The Commet plugin comes with a set of sub-plugins that add functionality to your
 * Webhooks — Handle Commet webhooks with signature verification
 
 ```typescript title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import {
   commet,
   portal,
@@ -69,8 +69,8 @@ const commetClient = new Commet({
   apiKey: process.env.COMMET_API_KEY!,
 });
 
-export const auth = betterAuth({
-  // ... Better Auth config
+export const auth = entroAuth({
+  // ... Entro Auth config
   plugins: [
     commet({
       client: commetClient,
@@ -87,12 +87,12 @@ export const auth = betterAuth({
 });
 ```
 
-### Configuring BetterAuth Client
+### Configuring EntroAuth Client
 
-You will use the Better Auth client to interact with the Commet functionalities.
+You will use the Entro Auth client to interact with the Commet functionalities.
 
 ```typescript title="auth-client.ts"
-import { createAuthClient } from "better-auth/react";
+import { createAuthClient } from "entro-auth/react";
 import { commetClient } from "@commet/better-auth/client";
 
 export const authClient = createAuthClient({
@@ -128,7 +128,7 @@ commet({
 
 ### Customers
 
-When `createCustomerOnSignUp` is enabled, a Commet customer is automatically created when a new user signs up. The customer is created with its `id` set to the Better Auth user ID, so you don't need any mapping between your users and Commet customers.
+When `createCustomerOnSignUp` is enabled, a Commet customer is automatically created when a new user signs up. The customer is created with its `id` set to the Entro Auth user ID, so you don't need any mapping between your users and Commet customers.
 
 ## Portal Plugin
 

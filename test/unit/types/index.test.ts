@@ -1,6 +1,6 @@
-import type { BetterAuthOptions } from "@better-auth/core";
-import type { Auth, User } from "better-auth";
-import type { AuthClient } from "better-auth/client";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { Auth, User } from "entro-auth";
+import type { AuthClient } from "entro-auth/client";
 import { expectTypeOf, test } from "vitest";
 
 test("expect imports", async () => {
@@ -20,7 +20,7 @@ test("infer user type correctly", async () => {
 				},
 			},
 		},
-	} satisfies BetterAuthOptions;
+	} satisfies EntroAuthOptions;
 	type Config = typeof config;
 	type MyAuth = Auth<typeof config>;
 	type MyUser = User<Config["user"], []>;

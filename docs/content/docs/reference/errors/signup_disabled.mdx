@@ -10,10 +10,10 @@ This error occurs when you disable sign up in your oauth provider config and a u
 If you're using the `disableSignUp` option with stateless mode, you will see this error. Please consider using database hooks instead to handle this case.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   databaseHooks: {
     user: {
       create: {

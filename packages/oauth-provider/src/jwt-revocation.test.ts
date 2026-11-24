@@ -1,14 +1,14 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { createAuthEndpoint } from "@better-auth/core/api";
-import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
-import { generateRandomString } from "better-auth/crypto";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import type { EntroAuthOptions, EntroAuthPlugin } from "entro-auth";
+import { generateRandomString } from "entro-auth/crypto";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	refreshAccessTokenRequest,
-} from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { decodeJwt } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
@@ -45,7 +45,7 @@ const validateProbe = {
 			},
 		),
 	},
-} satisfies BetterAuthPlugin;
+} satisfies EntroAuthPlugin;
 
 function createSecondaryStorage() {
 	const store = new Map<string, string>();
@@ -80,7 +80,7 @@ function createSecondaryStorage() {
 
 async function setup(
 	providerOptions?: Partial<OAuthOptions<Scope[]>>,
-	authOptions?: Partial<BetterAuthOptions>,
+	authOptions?: Partial<EntroAuthOptions>,
 	testWith?: "sqlite" | "postgres" | "mysql",
 ) {
 	const { auth, client, signInWithTestUser } = await getTestInstance(

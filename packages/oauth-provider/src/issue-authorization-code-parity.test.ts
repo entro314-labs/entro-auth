@@ -1,9 +1,9 @@
-import { createAuthEndpoint, sessionMiddleware } from "better-auth/api";
-import { generateRandomString } from "better-auth/crypto";
-import { generateCodeChallenge } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthPlugin } from "better-auth/types";
+import { createAuthEndpoint, sessionMiddleware } from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
+import { generateCodeChallenge } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import { beforeAll, describe, expect, it } from "vitest";
 import { oauthProvider } from "./oauth";
 import { getOAuthProviderApi } from "./token";
@@ -41,7 +41,7 @@ describe("issueAuthorizationCode matches /oauth2/authorize with prompt=none", as
 				},
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	// The hooks key off a client-added parameter, so each case picks the step
 	// that asks for interaction.

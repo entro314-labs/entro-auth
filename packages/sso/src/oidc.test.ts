@@ -1,9 +1,9 @@
-import { APIError } from "@better-auth/core/error";
-import { createPlaceholderEmail } from "@better-auth/core/utils/email";
 import { betterFetch } from "@better-fetch/fetch";
-import { createAuthClient } from "better-auth/client";
-import { organization } from "better-auth/plugins";
-import { getTestInstance } from "better-auth/test";
+import { APIError } from "@entro-auth/core/error";
+import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
+import { createAuthClient } from "entro-auth/client";
+import { organization } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import {
 	createLocalJWKSet,
 	decodeJwt,
@@ -22,7 +22,7 @@ import {
 	it,
 	vi,
 } from "vitest";
-import { getAuthStateVerificationIdentifier } from "../../better-auth/src/state";
+import { getAuthStateVerificationIdentifier } from "../../entro-auth/src/state";
 import { sso } from ".";
 import { ssoClient } from "./client";
 import type {

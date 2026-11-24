@@ -1,5 +1,5 @@
 ---
-"@better-auth/oauth-provider": minor
+"@entro-auth/oauth-provider": minor
 ---
 
 The new `onTokenRevoked` option reports a grant or an access token the provider revokes, one event per revocation request, so you can tell resource servers that verify JWT access tokens locally, or keep an audit log, without matching verification-store identifiers.

@@ -1,5 +1,5 @@
 import * as z from "zod";
-import type { BetterAuthOptions, Prettify } from "../../types";
+import type { EntroAuthOptions, Prettify } from "../../types";
 import type {
 	InferDBFieldsFromOptions,
 	InferDBFieldsFromPlugins,
@@ -17,11 +17,11 @@ export const sessionSchema = coreSchema.extend({
 export type BaseSession = z.infer<typeof sessionSchema>;
 
 /**
- * Session schema type used by better-auth, note that it's possible that session could have additional fields
+ * Session schema type used by entro-auth, note that it's possible that session could have additional fields
  */
 export type Session<
-	DBOptions extends BetterAuthOptions["session"] = BetterAuthOptions["session"],
-	Plugins extends BetterAuthOptions["plugins"] = BetterAuthOptions["plugins"],
+	DBOptions extends EntroAuthOptions["session"] = EntroAuthOptions["session"],
+	Plugins extends EntroAuthOptions["plugins"] = EntroAuthOptions["plugins"],
 > = Prettify<
 	z.infer<typeof sessionSchema> &
 		InferDBFieldsFromOptions<DBOptions> &

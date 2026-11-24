@@ -1,10 +1,10 @@
-import type { BetterAuthOptions } from "@better-auth/core";
-import { APIError, BetterAuthError } from "@better-auth/core/error";
-import { createAuthClient } from "better-auth/client";
-import { DPOP_SIGNING_ALGORITHMS } from "better-auth/oauth2";
-import type { JwtOptions } from "better-auth/plugins/jwt";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import { APIError, EntroAuthError } from "@entro-auth/core/error";
+import { createAuthClient } from "entro-auth/client";
+import { DPOP_SIGNING_ALGORITHMS } from "entro-auth/oauth2";
+import type { JwtOptions } from "entro-auth/plugins/jwt";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProviderResourceClient } from "./client-resource";
@@ -42,7 +42,7 @@ describe("oauth metadata", async () => {
 			"loginPage" | "consentPage"
 		>;
 		jwtConfig?: JwtOptions;
-		advanced?: BetterAuthOptions["advanced"];
+		advanced?: EntroAuthOptions["advanced"];
 	}) {
 		const { auth, customFetchImpl } = await getTestInstance({
 			baseURL: authServerBaseUrl,
@@ -834,7 +834,7 @@ describe("oauth resource metadata", async () => {
 				resource: validResource,
 				scopes_supported: ["openid"],
 			}),
-		).rejects.toThrowError(BetterAuthError);
+		).rejects.toThrowError(EntroAuthError);
 	});
 
 	it("should pass with supported scopes", async () => {
@@ -855,7 +855,7 @@ describe("oauth resource metadata", async () => {
 				resource: validResource,
 				scopes_supported: ["write:posts"],
 			}),
-		).rejects.toThrowError(BetterAuthError);
+		).rejects.toThrowError(EntroAuthError);
 	});
 
 	it("should pass with externally available scopes", async () => {

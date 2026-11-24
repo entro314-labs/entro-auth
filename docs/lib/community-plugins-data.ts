@@ -23,7 +23,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-harmony",
-		url: "https://github.com/gekorm/better-auth-harmony/",
+		url: "https://github.com/gekorm/entro-auth-harmony/",
 		description:
 			"Email & phone normalization and additional validation, blocking over 55,000 temporary email domains.",
 		author: {
@@ -45,9 +45,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-localization",
-		url: "https://github.com/marcellosso/better-auth-localization",
+		url: "https://github.com/marcellosso/entro-auth-localization",
 		description:
-			"Localize and customize better-auth messages with easy translation and message override support.",
+			"Localize and customize entro-auth messages with easy translation and message override support.",
 		author: {
 			name: "marcellosso",
 			github: "marcellosso",
@@ -56,8 +56,8 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-attio-plugin",
-		url: "https://github.com/tobimori/better-auth-attio-plugin",
-		description: "Sync your products Better Auth users & workspaces with Attio",
+		url: "https://github.com/tobimori/entro-auth-attio-plugin",
+		description: "Sync your products Entro Auth users & workspaces with Attio",
 		author: {
 			name: "tobimori",
 			github: "tobimori",
@@ -66,7 +66,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-cloudflare",
-		url: "https://github.com/zpg6/better-auth-cloudflare",
+		url: "https://github.com/zpg6/entro-auth-cloudflare",
 		description:
 			"Seamlessly integrate with Cloudflare Workers, D1, Hyperdrive, KV, R2, and geolocation services. Includes CLI for project generation, automated resource provisioning on Cloudflare, and database migrations. Supports Next.js, Hono, and more!",
 		author: {
@@ -79,7 +79,7 @@ export const communityPlugins: CommunityPlugin[] = [
 		name: "expo-better-auth-passkey",
 		url: "https://github.com/kevcube/expo-better-auth-passkey",
 		description:
-			"Better-auth client plugin for using passkeys on mobile platforms in expo apps. Supports iOS, macOS, Android (and web!) by wrapping the existing better-auth passkey client plugin.",
+			"Entro-auth client plugin for using passkeys on mobile platforms in expo apps. Supports iOS, macOS, Android (and web!) by wrapping the existing entro-auth passkey client plugin.",
 		author: {
 			name: "kevcube",
 			github: "kevcube",
@@ -88,8 +88,8 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-credentials-plugin",
-		url: "https://github.com/erickweil/better-auth-credentials-plugin",
-		description: "LDAP authentication plugin for Better Auth.",
+		url: "https://github.com/erickweil/entro-auth-credentials-plugin",
+		description: "LDAP authentication plugin for Entro Auth.",
 		author: {
 			name: "erickweil",
 			github: "erickweil",
@@ -98,7 +98,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-opaque",
-		url: "https://github.com/TheUntraceable/better-auth-opaque",
+		url: "https://github.com/TheUntraceable/entro-auth-opaque",
 		description:
 			"Provides database-breach resistant authentication using the zero-knowledge OPAQUE protocol.",
 		author: {
@@ -109,9 +109,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-firebase-auth",
-		url: "https://github.com/yultyyev/better-auth-firebase-auth",
+		url: "https://github.com/yultyyev/entro-auth-firebase-auth",
 		description:
-			"Firebase Authentication plugin for Better Auth with built-in email service, Google Sign-In, and password reset functionality.",
+			"Firebase Authentication plugin for Entro Auth with built-in email service, Google Sign-In, and password reset functionality.",
 		author: {
 			name: "yultyyev",
 			github: "yultyyev",
@@ -120,7 +120,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-university",
-		url: "https://github.com/LuyxLLC/better-auth-university",
+		url: "https://github.com/LuyxLLC/entro-auth-university",
 		description:
 			"University plugin for allowing only specific email domains to be passed through. Includes a University model with name and domain.",
 		author: {
@@ -131,9 +131,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-paystack",
-		url: "https://github.com/alexasomba/better-auth-paystack",
+		url: "https://github.com/alexasomba/entro-auth-paystack",
 		description:
-			"Production-ready Paystack billing plugin for Better Auth with native and locally managed subscriptions, one-time payments, organization billing, trials, secure webhooks, automated limits, and more.",
+			"Production-ready Paystack billing plugin for Entro Auth with native and locally managed subscriptions, one-time payments, organization billing, trials, secure webhooks, automated limits, and more.",
 		author: {
 			name: "alexasomba",
 			github: "alexasomba",
@@ -142,9 +142,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-bachs",
-		url: "https://github.com/grtsnx/better-auth-bachs",
+		url: "https://github.com/grtsnx/entro-auth-bachs",
 		description:
-			"Bachs billing plugin for Better Auth — hosted checkout, subscriptions, organization billing, payments, customer portal, and secure webhooks via the official @bachs/sdk.",
+			"Bachs billing plugin for Entro Auth — hosted checkout, subscriptions, organization billing, payments, customer portal, and secure webhooks via the official @bachs/sdk.",
 		author: {
 			name: "Greatness Abolade",
 			github: "grtsnx",
@@ -153,9 +153,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-flutterwave",
-		url: "https://github.com/alexasomba/better-auth-flutterwave",
+		url: "https://github.com/alexasomba/entro-auth-flutterwave",
 		description:
-			"Flutterwave plugin for Better Auth — integrates Flutterwave payments, subscriptions, organization billing, marketplace split payments, webhooks, refunds, reconciliation, and more.",
+			"Flutterwave plugin for Entro Auth — integrates Flutterwave payments, subscriptions, organization billing, marketplace split payments, webhooks, refunds, reconciliation, and more.",
 		author: {
 			name: "alexasomba",
 			github: "alexasomba",
@@ -164,9 +164,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-solana-payments",
-		url: "https://github.com/alexasomba/better-auth-solana-payments",
+		url: "https://github.com/alexasomba/entro-auth-solana-payments",
 		description:
-			"One-time Solana payment integration for Better Auth with Solana Pay checkout, server-side transfer verification, payment tracking, organization payments, and more.",
+			"One-time Solana payment integration for Entro Auth with Solana Pay checkout, server-side transfer verification, payment tracking, organization payments, and more.",
 		author: {
 			name: "alexasomba",
 			github: "alexasomba",
@@ -175,7 +175,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-lark",
-		url: "https://github.com/uselark/better-auth-lark",
+		url: "https://github.com/uselark/entro-auth-lark",
 		description:
 			"Lark billing plugin that automatically creates customers and subscribes them to free plans on signup.",
 		author: {
@@ -208,8 +208,8 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-nostr",
-		url: "https://github.com/leon-wbr/better-auth-nostr",
-		description: "Nostr authentication plugin for Better Auth (NIP-98).",
+		url: "https://github.com/leon-wbr/entro-auth-nostr",
+		description: "Nostr authentication plugin for Entro Auth (NIP-98).",
 		author: {
 			name: "leon-wbr",
 			github: "leon-wbr",
@@ -218,7 +218,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "@ramiras123/better-auth-strapi",
-		url: "https://github.com/Ramiras123/better-auth-strapi",
+		url: "https://github.com/Ramiras123/entro-auth-strapi",
 		description: "Plugin for authorization via strapi",
 		author: {
 			name: "Ramiras123",
@@ -228,9 +228,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-razorpay",
-		url: "https://github.com/iamjasonkendrick/better-auth-razorpay",
+		url: "https://github.com/iamjasonkendrick/entro-auth-razorpay",
 		description:
-			"Razorpay payment plugin for Better Auth — integrates Razorpay payments, webhooks, and subscription flows.",
+			"Razorpay payment plugin for Entro Auth — integrates Razorpay payments, webhooks, and subscription flows.",
 		author: {
 			name: "iamjasonkendrick",
 			github: "iamjasonkendrick",
@@ -239,9 +239,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-payu",
-		url: "https://github.com/iamjasonkendrick/better-auth-payu",
+		url: "https://github.com/iamjasonkendrick/entro-auth-payu",
 		description:
-			"PayU payment plugin for Better Auth — integrates PayU payments, webhooks, and subscription flows.",
+			"PayU payment plugin for Entro Auth — integrates PayU payments, webhooks, and subscription flows.",
 		author: {
 			name: "iamjasonkendrick",
 			github: "iamjasonkendrick",
@@ -250,9 +250,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "@agentaos/better-auth",
-		url: "https://github.com/AgentaOS/agentaos/tree/main/packages/better-auth",
+		url: "https://github.com/AgentaOS/agentaos/tree/main/packages/entro-auth",
 		description:
-			"Better Auth plugin for AgentaOS merchant-of-record checkouts, subscriptions, and verified webhooks.",
+			"Entro Auth plugin for AgentaOS merchant-of-record checkouts, subscriptions, and verified webhooks.",
 		author: {
 			name: "AgentaOS",
 			github: "AgentaOS",
@@ -272,9 +272,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-usos",
-		url: "https://github.com/qamarq/better-auth-usos",
+		url: "https://github.com/qamarq/entro-auth-usos",
 		description:
-			"USOS plugin for Better Auth - allows students to authenticate using their university credentials via the USOS API. Using oauth 1a.",
+			"USOS plugin for Entro Auth - allows students to authenticate using their university credentials via the USOS API. Using oauth 1a.",
 		author: {
 			name: "qamarq",
 			github: "qamarq",
@@ -283,9 +283,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-devtools",
-		url: "https://github.com/C-W-D-Harshit/better-auth-devtools",
+		url: "https://github.com/C-W-D-Harshit/entro-auth-devtools",
 		description:
-			"A devtools panel for Better Auth that lets you create managed test users from templates, switch between sessions instantly, inspect live session data, and edit fields like roles on the fly. All from a floating React UI that only runs in development.",
+			"A devtools panel for Entro Auth that lets you create managed test users from templates, switch between sessions instantly, inspect live session data, and edit fields like roles on the fly. All from a floating React UI that only runs in development.",
 		author: {
 			name: "C-W-D-Harshit",
 			github: "C-W-D-Harshit",
@@ -294,9 +294,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-audit-logs",
-		url: "https://github.com/ejirocodes/better-auth-audit-logs",
+		url: "https://github.com/ejirocodes/entro-auth-audit-logs",
 		description:
-			"Audit log plugin for Better Auth. Auto-captures auth events with severity inference, PII redaction, custom storage backends, and retention policies.",
+			"Audit log plugin for Entro Auth. Auto-captures auth events with severity inference, PII redaction, custom storage backends, and retention policies.",
 		author: {
 			name: "ejirocodes",
 			github: "ejirocodes",
@@ -337,8 +337,8 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "@marinedotsh/better-auth-referral",
-		url: "https://github.com/marinedotsh/better-auth-referral",
-		description: "A Better Auth plugin for adding user referrals to your app.",
+		url: "https://github.com/marinedotsh/entro-auth-referral",
+		description: "A Entro Auth plugin for adding user referrals to your app.",
 		author: {
 			name: "Shivam Gupta",
 			github: "shivamrun",
@@ -347,9 +347,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "@amank-root/better-auth-razorpay",
-		url: "https://github.com/Amank-root/better-auth-razorpay",
+		url: "https://github.com/Amank-root/entro-auth-razorpay",
 		description:
-			"Full Razorpay integration plugin for Better Auth — subscriptions, one-time payments, invoices, refunds, customers, add-ons, items, and webhook handling.",
+			"Full Razorpay integration plugin for Entro Auth — subscriptions, one-time payments, invoices, refunds, customers, add-ons, items, and webhook handling.",
 		author: {
 			name: "Aman Kushwaha",
 			github: "Amank-root",
@@ -358,8 +358,8 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-instagram",
-		url: "https://github.com/rajatsandeepsen/better-auth-instagram",
-		description: "Instagram Provider for Better Auth",
+		url: "https://github.com/rajatsandeepsen/entro-auth-instagram",
+		description: "Instagram Provider for Entro Auth",
 		author: {
 			name: "Rajat Sandeep",
 			github: "rajatsandeepsen",
@@ -368,8 +368,8 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-zoho",
-		url: "https://github.com/rajatsandeepsen/better-auth-zoho",
-		description: "Zoho Provider for Better Auth",
+		url: "https://github.com/rajatsandeepsen/entro-auth-zoho",
+		description: "Zoho Provider for Entro Auth",
 		author: {
 			name: "Rajat Sandeep",
 			github: "rajatsandeepsen",
@@ -378,8 +378,8 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-snapchat",
-		url: "https://github.com/rajatsandeepsen/better-auth-snapchat",
-		description: "Snapchat Provider for Better Auth",
+		url: "https://github.com/rajatsandeepsen/entro-auth-snapchat",
+		description: "Snapchat Provider for Entro Auth",
 		author: {
 			name: "Rajat Sandeep",
 			github: "rajatsandeepsen",
@@ -389,7 +389,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	{
 		name: "BYO (byo-oss)",
 		url: "https://byo.dev",
-		description: "Open-source packages for better-auth apps.",
+		description: "Open-source packages for entro-auth apps.",
 		author: {
 			name: "byo-oss",
 			github: "byo-oss",
@@ -398,7 +398,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-email-challenge",
-		url: "https://github.com/lapluviosilla/better-auth-email-challenge",
+		url: "https://github.com/lapluviosilla/entro-auth-email-challenge",
 		description:
 			"Passwordless, multi-device email challenge — one challenge completable by an approval link or OTP, with browser-bound session issuance for safe cross-device sign-in.",
 		author: {
@@ -409,7 +409,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "@better-geetest/better-auth-plugin-gt4",
-		url: "https://github.com/typed-sigterm/better-geetest/tree/main/packages/better-auth-plugin-gt4",
+		url: "https://github.com/typed-sigterm/better-geetest/tree/main/packages/entro-auth-plugin-gt4",
 		description:
 			"Integrate GeeTest gt4 bot protection by adding captcha verification for key endpoints.",
 		author: {
@@ -420,7 +420,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-evp",
-		url: "https://github.com/qamarq/better-auth-evp",
+		url: "https://github.com/qamarq/entro-auth-evp",
 		description:
 			"Email Verification Protocol (Chrome origin trial) plugin - lets a supporting browser verify mailbox ownership in the background and sign the user in, with automatic fallback to any other sign-in method when unsupported.",
 		author: {
@@ -430,7 +430,7 @@ export const communityPlugins: CommunityPlugin[] = [
 		},
 	},
 	{
-		name: "@eusend_dev/better-auth",
+		name: "@eusend_dev/entro-auth",
 		url: "https://github.com/eusend-dev/eusend-better-auth",
 		description:
 			"Auth emails (verification, password reset, OTP, magic link, organization invitations) through eusend, an EU-hosted email API, with brandable templates, non-blocking sends, and optional contact sync for verified users.",
@@ -444,7 +444,7 @@ export const communityPlugins: CommunityPlugin[] = [
 		name: "@stellartools/betterauth-adapter",
 		url: "https://github.com/payrouteshq/stellartools",
 		description:
-			"Integrate Stellar blockchain payments to your Better Auth setup.",
+			"Integrate Stellar blockchain payments to your Entro Auth setup.",
 		author: {
 			name: "Emmanuel Odii",
 			github: "devodii",
@@ -475,9 +475,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-saml-idp",
-		url: "https://github.com/mmcintosh/better-auth-saml-idp",
+		url: "https://github.com/mmcintosh/entro-auth-saml-idp",
 		description:
-			"Turn Better Auth into a SAML 2.0 identity provider for Microsoft 365, Google Workspace, Okta, Salesforce, AWS and other service providers. SP registry with metadata import, signed and encrypted assertions, Single Logout, and step-up MFA.",
+			"Turn Entro Auth into a SAML 2.0 identity provider for Microsoft 365, Google Workspace, Okta, Salesforce, AWS and other service providers. SP registry with metadata import, signed and encrypted assertions, Single Logout, and step-up MFA.",
 		author: {
 			name: "Mark McIntosh",
 			github: "mmcintosh",
@@ -486,7 +486,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-multi-tenant",
-		url: "https://github.com/Weesofficial/better-auth-multi-tenant",
+		url: "https://github.com/Weesofficial/entro-auth-multi-tenant",
 		description:
 			"Multi-tenancy by subdomain, custom domain or path: resolves the tenant from the request, binds each session to its tenant, rejects cross-tenant requests and unbound sessions, and scopes the organization, admin, SSO and API key plugins to the tenant.",
 		author: {
@@ -497,9 +497,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-captcha",
-		url: "https://github.com/klynglabs/better-auth-captcha",
+		url: "https://github.com/klynglabs/entro-auth-captcha",
 		description:
-			"Client half of the captcha plugin. Solves Cloudflare Turnstile, reCAPTCHA v3, hCaptcha, or CaptchaFox challenges in the background and attaches the token to protected requests automatically. Requires better-auth 1.7+.",
+			"Client half of the captcha plugin. Solves Cloudflare Turnstile, reCAPTCHA v3, hCaptcha, or CaptchaFox challenges in the background and attaches the token to protected requests automatically. Requires entro-auth 1.7+.",
 		author: {
 			name: "aarmful",
 			github: "aarmful",
@@ -510,7 +510,7 @@ export const communityPlugins: CommunityPlugin[] = [
 		name: "tauri-plugin-better-auth",
 		url: "https://github.com/laakal/tauri-plugin-better-auth",
 		description:
-			"Better Auth for Tauri desktop apps: browser sign-in with PKCE handed back by deep link or loopback, a session held in Rust (OS keychain), and a webview that never sees a token. Tauri 2 (0.1) and Tauri 3 alpha (0.2).",
+			"Entro Auth for Tauri desktop apps: browser sign-in with PKCE handed back by deep link or loopback, a session held in Rust (OS keychain), and a webview that never sees a token. Tauri 2 (0.1) and Tauri 3 alpha (0.2).",
 		author: {
 			name: "Enes Koç",
 			github: "laakal",
@@ -519,7 +519,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-loginllama",
-		url: "https://github.com/joshghent/better-auth-loginllama",
+		url: "https://github.com/joshghent/entro-auth-loginllama",
 		description:
 			"Scores each email/password sign-in for account takeover risk (Tor, VPN, impossible travel, bots) with LoginLlama and blocks risky ones before the session is created. Fails open if the API is slow or down.",
 		author: {
@@ -530,7 +530,7 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-waitlist",
-		url: "https://github.com/slargat/better-auth-waitlist",
+		url: "https://github.com/slargat/entro-auth-waitlist",
 		description:
 			"A complete waitlist: a live queue with positions, status links, referrals, single-use invites, manager tools, and invite-only sign-up across every sign-up method.",
 		author: {
@@ -541,9 +541,9 @@ export const communityPlugins: CommunityPlugin[] = [
 	},
 	{
 		name: "better-auth-trustware",
-		url: "https://github.com/danielmerja/better-auth-trustware",
+		url: "https://github.com/danielmerja/entro-auth-trustware",
 		description:
-			"Crypto billing for Better Auth, settled through Trustware: subscriptions with renewal invoices and grace periods, one-time purchases, prorated plan changes, trials, organization billing, and feature and limit access control.",
+			"Crypto billing for Entro Auth, settled through Trustware: subscriptions with renewal invoices and grace periods, one-time purchases, prorated plan changes, trials, organization billing, and feature and limit access control.",
 		author: {
 			name: "Daniel Merja",
 			github: "danielmerja",

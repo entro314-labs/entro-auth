@@ -1,9 +1,9 @@
-import { createAuthEndpoint } from "better-auth/api";
-import { DPOP_SIGNING_ALGORITHMS } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthPlugin } from "better-auth/types";
 import type { APIError } from "better-call";
+import { createAuthEndpoint } from "entro-auth/api";
+import { DPOP_SIGNING_ALGORITHMS } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import * as z from "zod";
 import { oauthProviderClient } from "./client";
@@ -66,7 +66,7 @@ const resourcePlugin = {
 			},
 		),
 	},
-} satisfies BetterAuthPlugin;
+} satisfies EntroAuthPlugin;
 
 async function setup(params: { nonceRequired?: boolean } = {}) {
 	const { auth, customFetchImpl, signInWithTestUser } = await getTestInstance(

@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import type { BetterAuthOptions } from "@better-auth/core";
+import type { EntroAuthOptions } from "@entro-auth/core";
 import { Kysely } from "kysely";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { kyselyAdapter } from "./kysely-adapter";
@@ -20,7 +20,7 @@ interface TestDatabase {
 // SQLite, but the adapter is configured with `type: "mysql"` so the
 // `withReturning` MySQL branch executes against a real database without
 // requiring a MySQL container for the regression.
-const options: BetterAuthOptions = {
+const options: EntroAuthOptions = {
 	plugins: [
 		{
 			id: "tokens-test",

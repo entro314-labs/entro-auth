@@ -1,4 +1,4 @@
-import type { User } from "better-auth/types";
+import type { User } from "entro-auth/types";
 import { describe, expect, it } from "vitest";
 import { STANDARD_CLAIMS } from "./standard-claims";
 

@@ -1,14 +1,14 @@
 ---
 icon: infrastructurePluginsDashboard
 title: Dashboard
-description: The `dash()` plugin connects your Better Auth instance to Better Auth Infrastructure, enabling analytics tracking, activity monitoring, event logging, and admin dashboard APIs.
+description: The `dash()` plugin connects your Entro Auth instance to Entro Auth Infrastructure, enabling analytics tracking, activity monitoring, event logging, and admin dashboard APIs.
 ---
 
-The Dashboard plugin is the core connection between your Better Auth instance and Better Auth Infrastructure. It powers the web dashboard with real-time data, tracks user activity, and enables admin APIs.
+The Dashboard plugin is the core connection between your Entro Auth instance and Entro Auth Infrastructure. It powers the web dashboard with real-time data, tracks user activity, and enables admin APIs.
 
 ## What the Dashboard Plugin Enables
 
-Once `dash()` is active, the Better Auth Infrastructure dashboard gives you:
+Once `dash()` is active, the Entro Auth Infrastructure dashboard gives you:
 
 * **User management** — view, search, ban, and delete users
 * **Session monitoring** — see active sessions and revoke them
@@ -19,10 +19,10 @@ Once `dash()` is active, the Better Auth Infrastructure dashboard gives you:
 ## Installation
 
 ```ts
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { dash } from "@better-auth/infra";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     dash(),
   ],
@@ -31,17 +31,17 @@ export const auth = betterAuth({
 
 ## Compatibility
 
-`@better-auth/infra` requires [Better Auth](/docs/installation) **1.4 or later**. Actively supported `@better-auth/infra` releases start at **0.3**.
+`@better-auth/infra` requires [Entro Auth](/docs/installation) **1.4 or later**. Actively supported `@better-auth/infra` releases start at **0.3**.
 
-| `@better-auth/infra` | Better Auth 1.4 | 1.5 | 1.6 | 1.7 |
-| -------------------- | --------------- | --- | --- | --- |
-| **0.3.x**            | ✓               | ✓   | ✓   | ✓   |
-| **0.4.x**            | ✓               | ✓   | ✓   | ✓   |
+| `@better-auth/infra` | Entro Auth 1.4 | 1.5 | 1.6 | 1.7 |
+| -------------------- | -------------- | --- | --- | --- |
+| **0.3.x**            | ✓              | ✓   | ✓   | ✓   |
+| **0.4.x**            | ✓              | ✓   | ✓   | ✓   |
 
-Use the latest **0.4.x** release with the latest stable Better Auth **1.7.x**.
+Use the latest **0.4.x** release with the latest stable Entro Auth **1.7.x**.
 
 <Callout>
-  Managed directory sync (Better Auth 1.7+) requires `@better-auth/infra`
+  Managed directory sync (Entro Auth 1.7+) requires `@better-auth/infra`
   **0.4.x**.
 </Callout>
 
@@ -51,9 +51,9 @@ Use the latest **0.4.x** release with the latest stable Better Auth **1.7.x**.
 
 | Option                 | Type     | Description                                                                                                                                                                                                             |
 | ---------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apiUrl`               | `string` | Better Auth Infrastructure API URL. Default: `https://dash.better-auth.com`                                                                                                                                             |
+| `apiUrl`               | `string` | Entro Auth Infrastructure API URL. Default: `https://dash.better-auth.com`                                                                                                                                              |
 | `kvUrl`                | `string` | KV store URL. Default: `https://kv.better-auth.com`                                                                                                                                                                     |
-| `apiKey`               | `string` | Your API key for authentication. Falls back to `BETTER_AUTH_API_KEY` in env.                                                                                                                                            |
+| `apiKey`               | `string` | Your API key for authentication. Falls back to `ENTRO_AUTH_API_KEY` in env.                                                                                                                                             |
 | `apiOptions`           | `object` | Dash API HTTP client options. Accepts `timeout?: number` (ms, default `3000`) and `headers?: Record<string, string>`.                                                                                                   |
 | `kvOptions`            | `object` | KV HTTP client options. Accepts `timeout?: number` (ms, default `1000`), `retry?: { attempts?: number; baseDelay?: number; maxDelay?: number }` (defaults `2` / `400` / `600`), and `headers?: Record<string, string>`. |
 | `apiTimeout`           | `number` | Deprecated alias for `apiOptions.timeout`.                                                                                                                                                                              |
@@ -67,7 +67,7 @@ Track when users were last active in your application. When enabled, a `lastActi
 
 ```ts
 dash({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   activityTracking: {
     enabled: true,
     updateInterval: 300000,  // Update interval in ms (default: 5 minutes)
@@ -94,16 +94,16 @@ user: {
 </Callout>
 
 ```package-install
-npx auth@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
-If your app manages schema generation separately, run `npx auth@latest generate` and apply the generated migration with your preferred tool.
+If your app manages schema generation separately, run `npx @entro-auth/cli@latest generate` and apply the generated migration with your preferred tool.
 
 ## Managed Directory Sync
 
 Managed directory sync is the dashboard-side companion to the [SCIM plugin-managed connections](/docs/plugins/scim/reference#managed-connection-catalog). Use it when each organization (tenant) should get a directory connection from the dashboard — without hard-coding every tenant in application config.
 
-In Better Auth 1.7, SCIM supports three connection modes:
+In Entro Auth 1.7, SCIM supports three connection modes:
 
 * static code-defined connections
 * application-owned runtime verification
@@ -123,13 +123,13 @@ Once the control plane is on, you can layer optional behaviors: project users in
 You need the [organization](/docs/plugins/organization), [SCIM](/docs/plugins/scim), and `dash` plugins. SCIM must use `managedConnections` so Infrastructure can reserve and issue per-tenant credentials.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { organization } from "better-auth/plugins";
-import { sso } from "@better-auth/sso";
-import { scim } from "@better-auth/scim";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { sso } from "@entro-auth/sso";
+import { scim } from "@entro-auth/scim";
 import { dash } from "@better-auth/infra";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     organization(),
     sso({}),
@@ -140,7 +140,7 @@ export const auth = betterAuth({
       },
     }),
     dash({
-      apiKey: process.env.BETTER_AUTH_API_KEY,
+      apiKey: process.env.ENTRO_AUTH_API_KEY,
       managedDirectorySync: {
         enabled: true,
       },
@@ -154,10 +154,10 @@ export const auth = betterAuth({
 </Callout>
 
 ```package-install
-npx auth@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
-If your app manages schema generation separately, run `npx auth@latest generate` and apply the generated migration with your preferred tool.
+If your app manages schema generation separately, run `npx @entro-auth/cli@latest generate` and apply the generated migration with your preferred tool.
 
 After setup, create and manage directories in the Infrastructure dashboard (or via the [directory sync endpoints](#directory-sync)).
 
@@ -169,7 +169,7 @@ It is **enabled by default** whenever managed directory sync is on.
 
 ```ts
 dash({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   managedDirectorySync: {
     enabled: true,
     membershipProjection: {
@@ -209,7 +209,7 @@ It is **enabled by default**. You only need it when directories are created as *
 plugins: [
   sso({}),
   dash({
-    apiKey: process.env.BETTER_AUTH_API_KEY,
+    apiKey: process.env.ENTRO_AUTH_API_KEY,
     managedDirectorySync: {
       enabled: true,
       ssoPairing: true,
@@ -224,22 +224,22 @@ plugins: [
 
 Notes:
 
-* Paired sign-in resolves the Better Auth user from the SCIM external id configured on the directory.
+* Paired sign-in resolves the Entro Auth user from the SCIM external id configured on the directory.
 * Set `ssoPairing: false` when you only need provisioning and never create paired directories.
 
 ### Field projection
 
-Field projection maps SCIM User attributes onto Better Auth fields during directory-sync reconcile. Mappings are configured **per directory connection** in the Infrastructure dashboard (or via the field-mapping endpoints).
+Field projection maps SCIM User attributes onto Entro Auth fields during directory-sync reconcile. Mappings are configured **per directory connection** in the Infrastructure dashboard (or via the field-mapping endpoints).
 
 It is **opt-in** and adds its own tables — enable it, migrate, then configure mappings.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { organization } from "better-auth/plugins";
-import { scim } from "@better-auth/scim";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { scim } from "@entro-auth/scim";
 import { dash } from "@better-auth/infra";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   user: {
     additionalFields: {
       employeeId: { type: "string", required: false },
@@ -264,7 +264,7 @@ export const auth = betterAuth({
       },
     }),
     dash({
-      apiKey: process.env.BETTER_AUTH_API_KEY,
+      apiKey: process.env.ENTRO_AUTH_API_KEY,
       managedDirectorySync: {
         enabled: true,
         fieldProjection: {
@@ -311,7 +311,7 @@ Mappings read from a curated SCIM **User** attribute catalog:
 | `enterprise.employeeNumber`                                                                           | Employee id                               |
 | `enterprise.costCenter` / `enterprise.organization` / `enterprise.division` / `enterprise.department` | Enterprise extension attributes           |
 
-Values are resolved as strings from the persisted SCIM user row, then coerced to the Better Auth field type (`string`, `number`, `boolean`, or `date`).
+Values are resolved as strings from the persisted SCIM user row, then coerced to the Entro Auth field type (`string`, `number`, `boolean`, or `date`).
 
 #### Projection modes
 
@@ -338,7 +338,7 @@ Full `managedDirectorySync` shape:
 
 ### Database schema
 
-When `managedDirectorySync.enabled` is `true`, the dash plugin adds the models below. Better Auth supplies the primary `id` field for each model. Some tables are only installed when an opt-in feature is enabled.
+When `managedDirectorySync.enabled` is `true`, the dash plugin adds the models below. Entro Auth supplies the primary `id` field for each model. Some tables are only installed when an opt-in feature is enabled.
 
 #### `directorySyncConnection`
 
@@ -378,7 +378,7 @@ Always present when managed directory sync is enabled. Tracks organization membe
 | ---------------------- | -------- | ------------------------ | ------------------------------------------ |
 | `membershipKey`        | `string` | Required, unique, hidden | Stable key for the projected membership.   |
 | `organizationId`       | `string` | Required, indexed        | Organization containing the membership.    |
-| `userId`               | `string` | Required, indexed        | Better Auth user receiving the membership. |
+| `userId`               | `string` | Required, indexed        | Entro Auth user receiving the membership.  |
 | `memberId`             | `string` | Required, unique         | Organization `member` record identifier.   |
 | `ownership`            | `string` | Required, hidden         | `created` or `observed`.                   |
 | `provisioningDomainId` | `string` | Required, indexed        | SCIM provisioning domain that produced it. |
@@ -387,7 +387,7 @@ Always present when managed directory sync is enabled. Tracks organization membe
 
 #### `directorySyncFieldMapping`
 
-Only when `fieldProjection.enabled` is `true`. Per-connection mapping from SCIM attributes (and/or static defaults) onto Better Auth fields.
+Only when `fieldProjection.enabled` is `true`. Per-connection mapping from SCIM attributes (and/or static defaults) onto Entro Auth fields.
 
 | Column                 | Type      | Constraints              | Description                                          |
 | ---------------------- | --------- | ------------------------ | ---------------------------------------------------- |
@@ -395,7 +395,7 @@ Only when `fieldProjection.enabled` is `true`. Per-connection mapping from SCIM 
 | `provisioningDomainId` | `string`  | Required, indexed        | SCIM provisioning domain.                            |
 | `organizationId`       | `string`  | Required, indexed        | Organization that owns the directory.                |
 | `entity`               | `string`  | Required                 | Target entity (`user` or `member`).                  |
-| `targetField`          | `string`  | Required                 | Better Auth field name on that entity.               |
+| `targetField`          | `string`  | Required                 | Entro Auth field name on that entity.                |
 | `scimSource`           | `string`  | Optional                 | SCIM resource for `scimPath` (defaults from entity). |
 | `scimPath`             | `string`  | Optional                 | Allowlisted SCIM attribute path.                     |
 | `defaultValue`         | `string`  | Optional                 | Fallback when SCIM value is empty.                   |
@@ -664,7 +664,7 @@ The dash plugin registers numerous admin endpoints for the dashboard:
 The client plugin provides access to audit log queries:
 
 ```ts
-import { createAuthClient } from "better-auth/client";
+import { createAuthClient } from "entro-auth/client";
 import { dashClient } from "@better-auth/infra/client";
 
 export const authClient = createAuthClient({

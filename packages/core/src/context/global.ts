@@ -1,12 +1,12 @@
-import type { AsyncLocalStorage } from "@better-auth/core/async_hooks";
+import type { AsyncLocalStorage } from "@entro-auth/core/async_hooks";
 
-interface BetterAuthGlobal {
+interface EntroAuthGlobal {
 	/**
-	 * The version of BetterAuth.
+	 * The version of EntroAuth.
 	 */
 	version: string;
 	/**
-	 * Used to track the number of BetterAuth instances in the same process.
+	 * Used to track the number of EntroAuth instances in the same process.
 	 *
 	 * Debugging purposes only.
 	 */
@@ -17,7 +17,7 @@ interface BetterAuthGlobal {
 	context: Record<string, AsyncLocalStorage<unknown>>;
 	/**
 	 * Schema checks keyed by adapter and schema revisions keyed by database,
-	 * shared across copies of `@better-auth/core`. Absent when an older copy
+	 * shared across copies of `@entro-auth/core`. Absent when an older copy
 	 * created this object.
 	 */
 	schemaRegistry?: SchemaRegistry;
@@ -31,48 +31,47 @@ export interface SchemaRegistry {
 	revisions: WeakMap<object, { value: number }>;
 }
 
-const symbol = Symbol.for("better-auth:global");
-let bind: BetterAuthGlobal | null = null;
+const symbol = Symbol.for("entro-auth:global");
+let bind: EntroAuthGlobal | null = null;
 
 const __context: Record<string, AsyncLocalStorage<unknown>> = {};
-const __betterAuthVersion: string = import.meta.env
-	.BETTER_AUTH_VERSION as string;
+const __entroAuthVersion: string = import.meta.env.ENTRO_AUTH_VERSION as string;
 
 /**
  * We store context instance in the globalThis.
  *
  * The reason we do this is that some bundlers, web framework, or package managers might
- * create multiple copies of BetterAuth in the same process intentionally or unintentionally.
+ * create multiple copies of EntroAuth in the same process intentionally or unintentionally.
  *
  * For example, yarn v1, Next.js, SSR, Vite...
  *
  * @internal
  */
-export function __getBetterAuthGlobal(): BetterAuthGlobal {
+export function __getEntroAuthGlobal(): EntroAuthGlobal {
 	if (!(globalThis as any)[symbol]) {
 		(globalThis as any)[symbol] = {
-			version: __betterAuthVersion,
+			version: __entroAuthVersion,
 			epoch: 1,
 			context: __context,
 		};
-		bind = (globalThis as any)[symbol] as BetterAuthGlobal;
+		bind = (globalThis as any)[symbol] as EntroAuthGlobal;
 	}
-	bind = (globalThis as any)[symbol] as BetterAuthGlobal;
-	if (bind.version !== __betterAuthVersion) {
-		bind.version = __betterAuthVersion;
-		// Different versions of BetterAuth are loaded in the same process.
+	bind = (globalThis as any)[symbol] as EntroAuthGlobal;
+	if (bind.version !== __entroAuthVersion) {
+		bind.version = __entroAuthVersion;
+		// Different versions of EntroAuth are loaded in the same process.
 		bind.epoch++;
 	}
-	return (globalThis as any)[symbol] as BetterAuthGlobal;
+	return (globalThis as any)[symbol] as EntroAuthGlobal;
 }
 
 export function __getCurrentEndpointContext<T>(): T | undefined {
-	const storage = __getBetterAuthGlobal().context.endpointContextAsyncStorage as
+	const storage = __getEntroAuthGlobal().context.endpointContextAsyncStorage as
 		| AsyncLocalStorage<T>
 		| undefined;
 	return storage?.getStore();
 }
 
-export function getBetterAuthVersion(): string {
-	return __getBetterAuthGlobal().version;
+export function getEntroAuthVersion(): string {
+	return __getEntroAuthGlobal().version;
 }

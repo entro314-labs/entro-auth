@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { getTestInstance } from "better-auth/test";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 import { sso } from ".";
 import { SignatureAlgorithm } from "./saml";
@@ -120,7 +120,7 @@ function buildSAMLResponse(spec: ResponseSpec): string {
 /**
  * @see https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf
  * SAML Profiles §4.1.4.3: validity times are checked "subject to allowable
- * clock skew between the providers". The spec sets no value. Better Auth's
+ * clock skew between the providers". The spec sets no value. Entro Auth's
  * documented default is 5 minutes and must apply to every layer that checks
  * the assertion window.
  */
@@ -179,7 +179,7 @@ describe("SAML assertion clock skew", () => {
 			return {
 				error: location.searchParams.get("error"),
 				signedIn: (response.headers.get("set-cookie") ?? "").includes(
-					"better-auth.session_token=",
+					"entro-auth.session_token=",
 				),
 			};
 		};

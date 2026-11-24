@@ -1,7 +1,7 @@
 ---
 icon: pluginsAPIKey
 title: API Key
-description: API Key plugin for Better Auth.
+description: API Key plugin for Entro Auth.
 ---
 
 The API Key plugin allows you to create and manage API keys for your application. It provides a way to authenticate and authorize API requests by verifying API keys.
@@ -25,7 +25,7 @@ The API Key plugin allows you to create and manage API keys for your application
     ### Install the plugin
 
     ```package-install
-    @better-auth/api-key
+    @entro-auth/api-key
     ```
   </Step>
 
@@ -33,10 +33,10 @@ The API Key plugin allows you to create and manage API keys for your application
     ### Add Plugin to the server
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
-    import { apiKey } from "@better-auth/api-key" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { apiKey } from "@entro-auth/api-key" // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         plugins: [
             apiKey() // [!code highlight]
         ]
@@ -52,13 +52,13 @@ The API Key plugin allows you to create and manage API keys for your application
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx auth migrate
+        npx @entro-auth/cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx auth generate
+        npx @entro-auth/cli generate
         ```
       </Tab>
     </Tabs>
@@ -70,8 +70,8 @@ The API Key plugin allows you to create and manage API keys for your application
     ### Add the client plugin
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "better-auth/client"
-    import { apiKeyClient } from "@better-auth/api-key/client"  // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { apiKeyClient } from "@entro-auth/api-key/client"  // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [

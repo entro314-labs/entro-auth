@@ -1,13 +1,13 @@
-import { generateRandomString } from "better-auth/crypto";
+import { APIError } from "better-call";
+import { generateRandomString } from "entro-auth/crypto";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	refreshAccessTokenRequest,
-} from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { User } from "better-auth/types";
-import { APIError } from "better-call";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { User } from "entro-auth/types";
 import { decodeJwt } from "jose";
 import { beforeEach, describe, expect, it } from "vitest";
 import { oauthProviderClient } from "./client";
@@ -18,7 +18,7 @@ import type { OAuthBeforeTokenIssuanceInput } from "./types";
 const authServerBaseUrl = "http://localhost:3000";
 const tokenEndpoint = `${authServerBaseUrl}/api/auth/oauth2/token`;
 const redirectUri = "http://localhost:5000/api/auth/oauth2/callback/test";
-const extensionGrant = "urn:better-auth:test:policy-grant";
+const extensionGrant = "urn:entro-auth:test:policy-grant";
 const formHeaders = {
 	accept: "application/json",
 	"content-type": "application/x-www-form-urlencoded",

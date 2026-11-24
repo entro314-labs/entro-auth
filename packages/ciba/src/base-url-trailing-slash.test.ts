@@ -1,6 +1,6 @@
-import { oauthProvider } from "@better-auth/oauth-provider";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import type { CibaNotification } from "./index";
 import { CIBA_GRANT_TYPE, ciba } from "./index";

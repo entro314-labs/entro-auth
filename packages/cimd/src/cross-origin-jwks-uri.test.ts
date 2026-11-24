@@ -1,10 +1,10 @@
 import {
 	CLIENT_ASSERTION_TYPE,
 	signPrivateKeyJwtClientAssertion,
-} from "@better-auth/core/oauth2";
-import { oauthProvider } from "@better-auth/oauth-provider";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+} from "@entro-auth/core/oauth2";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cimd } from "./index";
 import type { CimdOptions } from "./types";

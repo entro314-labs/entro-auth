@@ -1,17 +1,17 @@
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
-} from "@better-auth/core/oauth2";
-import { createAuthClient } from "better-auth/client";
+} from "@entro-auth/core/oauth2";
+import { createAuthClient } from "entro-auth/client";
 import {
 	applySetCookies,
 	parseCookies,
 	parseSetCookieHeader,
-} from "better-auth/cookies";
-import { generateRandomString } from "better-auth/crypto";
-import { toNodeHandler } from "better-auth/node";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+} from "entro-auth/cookies";
+import { generateRandomString } from "entro-auth/crypto";
+import { toNodeHandler } from "entro-auth/node";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { decodeJwt, UnsecuredJWT } from "jose";
 import type { Listener } from "listhen";
 import { listen } from "listhen";

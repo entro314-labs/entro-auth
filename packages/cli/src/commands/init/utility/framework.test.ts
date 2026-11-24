@@ -365,7 +365,7 @@ describe("Init CLI - framework utility", () => {
 				expect(routeHandler?.code).toContain(
 					`export async function action({ request }: ${actionArgs}) {\n\treturn auth.handler(request);\n}`,
 				);
-				expect(routeHandler?.code).not.toContain("betterAuth(");
+				expect(routeHandler?.code).not.toContain("entroAuth(");
 			},
 		);
 
@@ -534,7 +534,7 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe("better-auth/react");
+				expect(result?.authClient?.importPath).toBe("entro-auth/react");
 			},
 		);
 
@@ -548,7 +548,7 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe("better-auth/react");
+				expect(result?.authClient?.importPath).toBe("entro-auth/react");
 			},
 		);
 
@@ -562,7 +562,7 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe("better-auth/vue");
+				expect(result?.authClient?.importPath).toBe("entro-auth/vue");
 			},
 		);
 
@@ -576,7 +576,7 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe("better-auth/svelte");
+				expect(result?.authClient?.importPath).toBe("entro-auth/svelte");
 			},
 		);
 
@@ -590,7 +590,7 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe("better-auth/solid");
+				expect(result?.authClient?.importPath).toBe("entro-auth/solid");
 			},
 		);
 

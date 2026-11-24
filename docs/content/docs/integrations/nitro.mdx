@@ -2,12 +2,12 @@
 icon: integrationsNitro
 sidebarTitle: "Nitro"
 title: Nitro Integration
-description: Integrate Better Auth with Nitro.
+description: Integrate Entro Auth with Nitro.
 ---
 
-Better Auth can be integrated with your [Nitro Application](https://nitro.build/) (an open source framework to build web servers).
+Entro Auth can be integrated with your [Nitro Application](https://nitro.build/) (an open source framework to build web servers).
 
-This guide aims to help you integrate Better Auth with your Nitro application in a few simple steps.
+This guide aims to help you integrate Entro Auth with your Nitro application in a few simple steps.
 
 ## Create a new Nitro Application
 
@@ -76,20 +76,20 @@ Run the following command to generate the Prisma client & sync the database:
 npx prisma db push
 ```
 
-### Install & Configure Better Auth
+### Install & Configure Entro Auth
 
-Follow steps 1 & 2 from the [installation guide](/docs/installation) to install Better Auth in your Nitro application & set up the environment variables.
+Follow steps 1 & 2 from the [installation guide](/docs/installation) to install Entro Auth in your Nitro application & set up the environment variables.
 
-Once that is done, create your Better Auth instance within the `server/utils/auth.ts` file.
+Once that is done, create your Entro Auth instance within the `server/utils/auth.ts` file.
 
 ```ts title="server/utils/auth.ts"
-import { betterAuth } from "better-auth";
-import { prismaAdapter } from "better-auth/adapters/prisma";
+import { entroAuth } from "entro-auth";
+import { prismaAdapter } from "entro-auth/adapters/prisma";
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
-export default betterAuth({
+export default entroAuth({
   database: prismaAdapter(prisma, { provider: "sqlite" }),
   emailAndPassword: { enabled: true },
 });
@@ -97,14 +97,14 @@ export default betterAuth({
 
 ### Update Prisma Schema
 
-Use the Better Auth CLI to update your Prisma schema with the required models by running the following command:
+Use the Entro Auth CLI to update your Prisma schema with the required models by running the following command:
 
 ```bash title="Terminal"
-npx auth generate --config server/utils/auth.ts
+npx @entro-auth/cli generate --config server/utils/auth.ts
 ```
 
 <Callout>
-  The `--config` flag is used to specify the path to the file where you have created your Better Auth instance.
+  The `--config` flag is used to specify the path to the file where you have created your Entro Auth instance.
 </Callout>
 
 Head over to the `prisma/schema.prisma` file & save the file to trigger the format on save.
@@ -113,7 +113,7 @@ After saving the file, you can run the `npx prisma db push` command to update th
 
 ## Mount The Handler
 
-You can now mount the Better Auth handler in your Nitro application. You can do this by adding the following code to your `server/api/auth/[...all].ts` file:
+You can now mount the Entro Auth handler in your Nitro application. You can do this by adding the following code to your `server/api/auth/[...all].ts` file:
 
 ```ts title="server/api/auth/[...all].ts"
 import auth from "~/server/utils/auth";
@@ -196,4 +196,4 @@ export default defineHandler({
 
 ### Example
 
-See an [example Nitro application integrated with Better Auth & Prisma](https://github.com/BayBreezy/nitrojs-better-auth-prisma).
+See an [example Nitro application integrated with Entro Auth & Prisma](https://github.com/BayBreezy/nitrojs-better-auth-prisma).

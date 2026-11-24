@@ -1,16 +1,16 @@
 import type {
-	BetterAuthPluginRegistry,
-	BetterAuthPluginRegistryIdentifier,
+	EntroAuthPluginRegistry,
+	EntroAuthPluginRegistryIdentifier,
 	GenericEndpointContext,
 	UnionToIntersection,
-} from "@better-auth/core";
+} from "@entro-auth/core";
 
 type ALL_PLUGIN_ERROR_CODE_KEYS = keyof UnionToIntersection<
 	{
 		[Key in Exclude<
-			BetterAuthPluginRegistryIdentifier,
+			EntroAuthPluginRegistryIdentifier,
 			"i18n"
-		>]: BetterAuthPluginRegistry<unknown, unknown>[Key] extends {
+		>]: EntroAuthPluginRegistry<unknown, unknown>[Key] extends {
 			creator: infer C;
 		}
 			? C extends (...args: any[]) => infer P
@@ -21,7 +21,7 @@ type ALL_PLUGIN_ERROR_CODE_KEYS = keyof UnionToIntersection<
 					: {}
 				: {}
 			: {};
-	}[Exclude<BetterAuthPluginRegistryIdentifier, "i18n">]
+	}[Exclude<EntroAuthPluginRegistryIdentifier, "i18n">]
 >;
 
 type InternalTranslationDictionary = Partial<{

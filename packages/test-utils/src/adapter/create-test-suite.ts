@@ -1,21 +1,16 @@
-import type { BetterAuthOptions } from "@better-auth/core";
-import type {
-	Account,
-	Session,
-	User,
-	Verification,
-} from "@better-auth/core/db";
-import { getAuthTables } from "@better-auth/core/db";
-import type { DBAdapter, Where } from "@better-auth/core/db/adapter";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { Account, Session, User, Verification } from "@entro-auth/core/db";
+import { getAuthTables } from "@entro-auth/core/db";
+import type { DBAdapter, Where } from "@entro-auth/core/db/adapter";
 import {
 	createAdapterFactory,
 	deepmerge,
 	initGetDefaultModelName,
-} from "@better-auth/core/db/adapter";
-import { TTY_COLORS } from "@better-auth/core/env";
-import { generateId } from "@better-auth/core/utils/id";
-import type { Auth } from "better-auth";
-import { betterAuth } from "better-auth";
+} from "@entro-auth/core/db/adapter";
+import { TTY_COLORS } from "@entro-auth/core/env";
+import { generateId } from "@entro-auth/core/utils/id";
+import type { Auth } from "entro-auth";
+import { entroAuth } from "entro-auth";
 import { test } from "vitest";
 import type { RowsByModel } from "./cleanup";
 import { cleanupRows } from "./cleanup";
@@ -33,7 +28,7 @@ export type TestEntry =
 			};
 	  }) => Promise<void>)
 	| {
-			migrateBetterAuth?: BetterAuthOptions;
+			migrateEntroAuth?: EntroAuthOptions;
 			test: (context: {
 				readonly skip: {
 					(note?: string | undefined): never;
@@ -43,7 +38,7 @@ export type TestEntry =
 	  };
 
 /**
- * Deep equality comparison for BetterAuthOptions.
+ * Deep equality comparison for EntroAuthOptions.
  * Handles nested objects, arrays, and primitive values.
  */
 function deepEqual(a: any, b: any): boolean {
@@ -175,9 +170,9 @@ export const createTestSuite = <
 >(
 	suiteName: string,
 	config: {
-		defaultBetterAuthOptions?: BetterAuthOptions | undefined;
+		defaultEntroAuthOptions?: EntroAuthOptions | undefined;
 		/**
-		 * Helpful if the default better auth options require migrations to be run.
+		 * Helpful if the default entro auth options require migrations to be run.
 		 */
 		alwaysMigrate?: boolean | undefined;
 		prefixTests?: string | undefined;
@@ -197,11 +192,11 @@ export const createTestSuite = <
 			 * A hard cleanup function that will delete all rows from the database.
 			 */
 			hardCleanup: () => Promise<void>;
-			modifyBetterAuthOptions: (
-				options: BetterAuthOptions,
+			modifyEntroAuthOptions: (
+				options: EntroAuthOptions,
 				shouldRunMigrations: boolean,
-			) => Promise<BetterAuthOptions>;
-			getBetterAuthOptions: () => BetterAuthOptions;
+			) => Promise<EntroAuthOptions>;
+			getEntroAuthOptions: () => EntroAuthOptions;
 			sortModels: (
 				models: Array<
 					Record<string, any> & {
@@ -218,7 +213,7 @@ export const createTestSuite = <
 			transformIdOutput?: (id: any) => string | undefined;
 			/**
 			 * Some adapters may change the ID type, this function allows you to pass the entire model
-			 * data and it will return the correct better-auth-expected transformed data.
+			 * data and it will return the correct entro-auth-expected transformed data.
 			 *
 			 * Eg:
 			 * MongoDB uses ObjectId for IDs, but it's possible the user can disable that option in the adapter config.
@@ -243,13 +238,13 @@ export const createTestSuite = <
 			| undefined,
 	) => {
 		return async (helpers: {
-			adapter: () => Promise<DBAdapter<BetterAuthOptions>>;
+			adapter: () => Promise<DBAdapter<EntroAuthOptions>>;
 			log: Logger;
 			adapterDisplayName: string;
-			getBetterAuthOptions: () => BetterAuthOptions;
-			modifyBetterAuthOptions: (
-				options: BetterAuthOptions,
-			) => Promise<BetterAuthOptions>;
+			getEntroAuthOptions: () => EntroAuthOptions;
+			modifyEntroAuthOptions: (
+				options: EntroAuthOptions,
+			) => Promise<EntroAuthOptions>;
 			cleanup: () => Promise<void>;
 			runMigrations: () => Promise<void>;
 			prefixTests?: string | undefined;
@@ -261,13 +256,13 @@ export const createTestSuite = <
 
 			let adapter = await helpers.adapter();
 			const wrapperAdapter = (
-				resolvedOptions?: BetterAuthOptions | undefined,
+				resolvedOptions?: EntroAuthOptions | undefined,
 			) => {
 				const options =
 					resolvedOptions ??
 					deepmerge(
-						config?.defaultBetterAuthOptions || {},
-						helpers.getBetterAuthOptions(),
+						config?.defaultEntroAuthOptions || {},
+						helpers.getEntroAuthOptions(),
 					);
 				const adapterConfig = {
 					adapterId: helpers.adapterDisplayName,
@@ -288,8 +283,8 @@ export const createTestSuite = <
 				// for adapters that opt into `transaction: true`.
 				const adapterTransaction = adapter.transaction;
 				const adapterCreator = (
-					options: BetterAuthOptions,
-				): DBAdapter<BetterAuthOptions> =>
+					options: EntroAuthOptions,
+				): DBAdapter<EntroAuthOptions> =>
 					createAdapterFactory({
 						config: {
 							...adapterConfig,
@@ -334,7 +329,7 @@ export const createTestSuite = <
 								},
 								consumeOne: async <T>(
 									args: Parameters<
-										DBAdapter<BetterAuthOptions>["consumeOne"]
+										DBAdapter<EntroAuthOptions>["consumeOne"]
 									>[0],
 								) => {
 									adapter = await helpers.adapter();
@@ -342,7 +337,7 @@ export const createTestSuite = <
 								},
 								incrementOne: async <T>(
 									args: Parameters<
-										DBAdapter<BetterAuthOptions>["incrementOne"]
+										DBAdapter<EntroAuthOptions>["incrementOne"]
 									>[0],
 								) => {
 									adapter = await helpers.adapter();
@@ -383,7 +378,7 @@ export const createTestSuite = <
 				if (Object.keys(createdRows).length === 0) return;
 
 				adapter = await helpers.adapter();
-				const schema = getAuthTables(helpers.getBetterAuthOptions());
+				const schema = getAuthTables(helpers.getEntroAuthOptions());
 				const getDefaultModelName = initGetDefaultModelName({
 					schema,
 					usePlural: adapter.options?.adapterConfig.usePlural,
@@ -404,8 +399,8 @@ export const createTestSuite = <
 				});
 			};
 
-			// Track current applied BetterAuth options state
-			let currentAppliedOptions: BetterAuthOptions | null = null;
+			// Track current applied EntroAuth options state
+			let currentAppliedOptions: EntroAuthOptions | null = null;
 
 			// Statistics tracking
 			const stats: TestSuiteStats = {
@@ -418,15 +413,15 @@ export const createTestSuite = <
 			};
 
 			/**
-			 * Apply BetterAuth options and run migrations if needed.
+			 * Apply EntroAuth options and run migrations if needed.
 			 * Tracks migration statistics.
 			 */
 			const applyOptionsAndMigrate = async (
-				options: BetterAuthOptions | Partial<BetterAuthOptions>,
+				options: EntroAuthOptions | Partial<EntroAuthOptions>,
 				forceMigrate: boolean = false,
-			): Promise<BetterAuthOptions> => {
+			): Promise<EntroAuthOptions> => {
 				const finalOptions = deepmerge(
-					config?.defaultBetterAuthOptions || {},
+					config?.defaultEntroAuthOptions || {},
 					options || {},
 				);
 
@@ -435,7 +430,7 @@ export const createTestSuite = <
 
 				if (optionsChanged || forceMigrate) {
 					adapter = await helpers.adapter();
-					await helpers.modifyBetterAuthOptions(finalOptions);
+					await helpers.modifyEntroAuthOptions(finalOptions);
 
 					if (config.alwaysMigrate || forceMigrate) {
 						const migrationStart = performance.now();
@@ -622,8 +617,8 @@ export const createTestSuite = <
 				});
 			};
 
-			const modifyBetterAuthOptions = async (
-				opts: BetterAuthOptions,
+			const modifyEntroAuthOptions = async (
+				opts: EntroAuthOptions,
 				shouldRunMigrations: boolean,
 			) => {
 				return await applyOptionsAndMigrate(opts, shouldRunMigrations);
@@ -650,16 +645,16 @@ export const createTestSuite = <
 					getAuth: async () => {
 						adapter = await helpers.adapter();
 						const options = deepmerge(
-							config?.defaultBetterAuthOptions || {},
-							helpers.getBetterAuthOptions(),
+							config?.defaultEntroAuthOptions || {},
+							helpers.getEntroAuthOptions(),
 						);
-						const auth = betterAuth({
+						const auth = entroAuth({
 							...options,
-							database: (options: BetterAuthOptions) => {
+							database: (options: EntroAuthOptions) => {
 								const adapter = wrapperAdapter(options);
 								return adapter;
 							},
-						} as BetterAuthOptions);
+						} as EntroAuthOptions);
 						return auth;
 					},
 					log: helpers.log,
@@ -667,8 +662,8 @@ export const createTestSuite = <
 					cleanup: cleanupCreatedRows,
 					hardCleanup: helpers.cleanup,
 					insertRandom,
-					modifyBetterAuthOptions,
-					getBetterAuthOptions: helpers.getBetterAuthOptions,
+					modifyEntroAuthOptions,
+					getEntroAuthOptions: helpers.getEntroAuthOptions,
 					sortModels,
 					tryCatch,
 					customIdGenerator: helpers.customIdGenerator,
@@ -686,9 +681,9 @@ export const createTestSuite = <
 				try {
 					await helpers.cleanup();
 				} catch {}
-				if (config.defaultBetterAuthOptions && !allDisabled) {
+				if (config.defaultEntroAuthOptions && !allDisabled) {
 					await applyOptionsAndMigrate(
-						config.defaultBetterAuthOptions,
+						config.defaultEntroAuthOptions,
 						config.alwaysMigrate,
 					);
 				}
@@ -706,31 +701,31 @@ export const createTestSuite = <
 						(condition: boolean, note?: string | undefined): void;
 					};
 				}) => Promise<void>;
-				migrateBetterAuth?: BetterAuthOptions;
+				migrateEntroAuth?: EntroAuthOptions;
 			} => {
 				if (typeof entry === "function") {
 					return { testFn: entry };
 				}
 				return {
 					testFn: entry.test,
-					migrateBetterAuth: entry.migrateBetterAuth,
+					migrateEntroAuth: entry.migrateEntroAuth,
 				};
 			};
 
 			// Convert test entries to array with migration info (moved before onFinish for access)
 			const testEntries = Object.entries(fullTests).map(([name, entry]) => {
-				const { testFn, migrateBetterAuth } = extractTestEntry(
+				const { testFn, migrateEntroAuth } = extractTestEntry(
 					entry as TestEntry,
 				);
-				return { name, testFn, migrateBetterAuth };
+				return { name, testFn, migrateEntroAuth };
 			});
 
 			/**
-			 * Group tests by their migrateBetterAuth options.
+			 * Group tests by their migrateEntroAuth options.
 			 * Tests with equal migration options are grouped together.
 			 */
 			type TestGroup = {
-				migrationOptions: BetterAuthOptions | null | undefined;
+				migrationOptions: EntroAuthOptions | null | undefined;
 				testIndices: number[];
 			};
 
@@ -739,7 +734,7 @@ export const createTestSuite = <
 				let currentGroup: TestGroup | null = null;
 
 				for (let i = 0; i < testEntries.length; i++) {
-					const { migrateBetterAuth } = testEntries[i]!;
+					const { migrateEntroAuth } = testEntries[i]!;
 					const isSkipped =
 						(allDisabled &&
 							options?.disableTests?.[testEntries[i]!.name] !== false) ||
@@ -752,7 +747,7 @@ export const createTestSuite = <
 							currentGroup = null;
 						}
 						groups.push({
-							migrationOptions: migrateBetterAuth,
+							migrationOptions: migrateEntroAuth,
 							testIndices: [i],
 						});
 						continue;
@@ -761,7 +756,7 @@ export const createTestSuite = <
 					// Check if this test belongs to the current group
 					if (
 						currentGroup &&
-						deepEqual(currentGroup.migrationOptions, migrateBetterAuth)
+						deepEqual(currentGroup.migrationOptions, migrateEntroAuth)
 					) {
 						currentGroup.testIndices.push(i);
 					} else {
@@ -770,7 +765,7 @@ export const createTestSuite = <
 							groups.push(currentGroup);
 						}
 						currentGroup = {
-							migrationOptions: migrateBetterAuth,
+							migrationOptions: migrateEntroAuth,
 							testIndices: [i],
 						};
 					}
@@ -840,11 +835,11 @@ export const createTestSuite = <
 			};
 
 			// Track the current group's migration options
-			let currentGroupMigrationOptions: BetterAuthOptions | null | undefined =
+			let currentGroupMigrationOptions: EntroAuthOptions | null | undefined =
 				null;
 
 			for (let i = 0; i < testEntries.length; i++) {
-				const { name: testName, testFn, migrateBetterAuth } = testEntries[i]!;
+				const { name: testName, testFn, migrateEntroAuth } = testEntries[i]!;
 
 				// Find which group this test belongs to
 				const testGroup = testGroups.find((group) =>
@@ -878,15 +873,15 @@ export const createTestSuite = <
 							if (shouldSkip) return;
 
 							const thisMigration = deepmerge(
-								config.defaultBetterAuthOptions || {},
-								migrateBetterAuth || {},
+								config.defaultEntroAuthOptions || {},
+								migrateEntroAuth || {},
 							);
 
 							// If this is the first test in a group, migrate to the group's options
 							if (isFirstInGroup && testGroup) {
 								const groupMigrationOptions = testGroup.migrationOptions;
 								const groupFinalOptions = deepmerge(
-									config.defaultBetterAuthOptions || {},
+									config.defaultEntroAuthOptions || {},
 									groupMigrationOptions || {},
 								);
 
@@ -903,10 +898,10 @@ export const createTestSuite = <
 							}
 							// If this test is not in a group or not first in group, check if migration is needed
 							else if (
-								!deepEqual(currentGroupMigrationOptions, migrateBetterAuth)
+								!deepEqual(currentGroupMigrationOptions, migrateEntroAuth)
 							) {
 								await applyOptionsAndMigrate(thisMigration, true);
-								currentGroupMigrationOptions = migrateBetterAuth;
+								currentGroupMigrationOptions = migrateEntroAuth;
 							}
 						})();
 

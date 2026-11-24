@@ -10,7 +10,7 @@ The SSO plugin lets your users sign in through identity providers that you or yo
 For a fixed set of providers configured in code, use [Generic OAuth](/docs/plugins/generic-oauth) or [social providers](/docs/concepts/oauth). To let other apps sign in with yours, use [OAuth Provider](/docs/plugins/oauth-provider).
 
 <Callout>
-  Self-service SSO, where customers configure their own connection through an onboarding link, is available with [Better Auth Infrastructure](https://dash.better-auth.com/sign-in). For other enterprise needs, [contact us for enterprise](/enterprise).
+  Self-service SSO, where customers configure their own connection through an onboarding link, is available with [Entro Auth Infrastructure](https://dash.better-auth.com/sign-in). For other enterprise needs, [contact us for enterprise](/enterprise).
 </Callout>
 
 ## Features
@@ -31,7 +31,7 @@ For a fixed set of providers configured in code, use [Generic OAuth](/docs/plugi
     ### Install the plugin
 
     ```package-install
-    @better-auth/sso
+    @entro-auth/sso
     ```
   </Step>
 
@@ -39,10 +39,10 @@ For a fixed set of providers configured in code, use [Generic OAuth](/docs/plugi
     ### Add the plugin to the server
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
-    import { sso } from "@better-auth/sso"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { sso } from "@entro-auth/sso"; // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       plugins: [
         sso(), // [!code highlight]
       ],
@@ -58,13 +58,13 @@ For a fixed set of providers configured in code, use [Generic OAuth](/docs/plugi
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx auth migrate
+        npx @entro-auth/cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx auth generate
+        npx @entro-auth/cli generate
         ```
       </Tab>
     </Tabs>
@@ -78,8 +78,8 @@ For a fixed set of providers configured in code, use [Generic OAuth](/docs/plugi
     `ssoClient()` takes the same `domainVerification` and `schema.ssoProvider.additionalFields` options as the server plugin, so the client types match.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "better-auth/client";
-    import { ssoClient } from "@better-auth/sso/client"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { ssoClient } from "@entro-auth/sso/client"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [
@@ -147,12 +147,12 @@ For every field, see [Register an OIDC provider](/docs/plugins/sso/oidc#register
 
 ### Configure providers in code
 
-To keep providers in your config instead of the database, pass `defaultSSO`, an array of `{ providerId, domain, oidcConfig?, samlConfig?, privateKey? }` entries. Better Auth checks them before database providers. List only domains the IdP is authoritative for.
+To keep providers in your config instead of the database, pass `defaultSSO`, an array of `{ providerId, domain, oidcConfig?, samlConfig?, privateKey? }` entries. Entro Auth checks them before database providers. List only domains the IdP is authoritative for.
 
 Whether a sign-in through these providers links to an existing user depends on domain verification:
 
 * With `domainVerification.enabled: true`, they count as verified without a DNS check. A sign-in can link to an existing user at a listed domain when the other [linking conditions](/docs/plugins/sso/provisioning#how-sso-users-are-matched) hold.
-* Without it, Better Auth does not link them by email. An existing user's first SSO sign-in then fails unless [`resolveUser`](/docs/plugins/sso/provisioning#resolve-sso-users) links it.
+* Without it, Entro Auth does not link them by email. An existing user's first SSO sign-in then fails unless [`resolveUser`](/docs/plugins/sso/provisioning#resolve-sso-users) links it.
 
 ```ts title="auth.ts"
 sso({
@@ -200,7 +200,7 @@ Pass the identifier you have:
 * The organization's slug, as `organizationSlug`.
 * The provider's ID, as `providerId`.
 
-To choose the provider, Better Auth tries these in order:
+To choose the provider, Entro Auth tries these in order:
 
 1. If you pass `providerId`, it uses the provider with that ID. No other field is used.
 2. If a `defaultSSO` entry's domains include `domain`, or the domain part of `email`, it uses that entry.

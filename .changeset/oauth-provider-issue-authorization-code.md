@@ -1,5 +1,5 @@
 ---
-"@better-auth/oauth-provider": minor
+"@entro-auth/oauth-provider": minor
 ---
 
 Plugin endpoints can now issue authorization codes without a redirect: `issueAuthorizationCode({ query, session })` on the provider API (`getOAuthProviderApi`) returns a code for a signed-in user. Your endpoint authenticates the user; the code is issued for the session you pass, without account selection.

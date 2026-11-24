@@ -1,9 +1,9 @@
-import { createAuthEndpoint } from "better-auth/api";
-import { generateRandomString } from "better-auth/crypto";
-import { generateCodeChallenge } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthPlugin } from "better-auth/types";
+import { createAuthEndpoint } from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
+import { generateCodeChallenge } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import { decodeJwt } from "jose";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
@@ -40,7 +40,7 @@ const resourcePlugin = {
 			},
 		),
 	},
-} satisfies BetterAuthPlugin;
+} satisfies EntroAuthPlugin;
 
 async function setup(
 	options: Partial<OAuthOptions<Scope[]>> = {},

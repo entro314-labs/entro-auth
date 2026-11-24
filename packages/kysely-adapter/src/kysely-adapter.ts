@@ -1,4 +1,4 @@
-import type { BetterAuthOptions } from "@better-auth/core";
+import type { EntroAuthOptions } from "@entro-auth/core";
 import type {
 	AdapterFactoryCustomizeAdapterCreator,
 	AdapterFactoryOptions,
@@ -6,17 +6,17 @@ import type {
 	DBAdapterDebugLogOption,
 	JoinConfig,
 	Where,
-} from "@better-auth/core/db/adapter";
-import { createAdapterFactory } from "@better-auth/core/db/adapter";
+} from "@entro-auth/core/db/adapter";
+import { createAdapterFactory } from "@entro-auth/core/db/adapter";
 import {
 	checksSchema,
 	createSchemaCheck,
 	getExpectedSchema,
 	registerSchemaCheck,
-} from "@better-auth/core/db/internal";
-import { logger } from "@better-auth/core/env";
-import { BetterAuthError } from "@better-auth/core/error";
-import { capitalizeFirstLetter } from "@better-auth/core/utils/string";
+} from "@entro-auth/core/db/internal";
+import { logger } from "@entro-auth/core/env";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { capitalizeFirstLetter } from "@entro-auth/core/utils/string";
 import type {
 	InsertQueryBuilder,
 	Kysely,
@@ -78,7 +78,7 @@ export const kyselyAdapter = (
 	db: Kysely<any>,
 	config?: KyselyAdapterConfig | undefined,
 ) => {
-	let lazyOptions: BetterAuthOptions | null = null;
+	let lazyOptions: EntroAuthOptions | null = null;
 	let mysqlNoIdWarned = false;
 	const createCustomAdapter = (
 		db: Kysely<any>,
@@ -103,7 +103,7 @@ export const kyselyAdapter = (
 					"[Kysely Adapter] MySQL does not support INSERT...RETURNING. " +
 						"With generateId set to false, the adapter uses best-effort fallback " +
 						"strategies (unique columns, full-field match) to retrieve inserted rows. " +
-						'For reliable behavior, use Better Auth\'s default ID generation, a custom generateId function, or generateId: "serial" for auto-increment.',
+						'For reliable behavior, use Entro Auth\'s default ID generation, a custom generateId function, or generateId: "serial" for auto-increment.',
 				);
 			}
 			const selectAllJoins = (join: JoinConfig | undefined) => {
@@ -259,7 +259,7 @@ export const kyselyAdapter = (
 						// Serial inserts cannot be identified safely by field matching.
 						if (options.advanced?.database?.generateId === "serial") {
 							if (insertId === undefined) {
-								throw new BetterAuthError(
+								throw new EntroAuthError(
 									`[Kysely Adapter] MySQL did not report an auto-increment id for the inserted "${model}" row. ` +
 										'With generateId: "serial" the "id" column must be AUTO_INCREMENT.',
 								);
@@ -278,7 +278,7 @@ export const kyselyAdapter = (
 								.executeTakeFirst();
 						}
 
-						// 3. Unique column lookup via Better Auth schema
+						// 3. Unique column lookup via Entro Auth schema
 						const modelSchema = schema[modelKey]?.fields;
 						if (modelSchema) {
 							for (const [fieldKey, fieldAttr] of Object.entries(modelSchema)) {
@@ -314,7 +314,7 @@ export const kyselyAdapter = (
 
 						logger.warn(
 							`[Kysely Adapter] Unable to safely identify the inserted "${model}" row on MySQL. ` +
-								'Enable Better Auth ID generation or use generateId: "serial" for reliable behavior.',
+								'Enable Entro Auth ID generation or use generateId: "serial" for reliable behavior.',
 						);
 						return null;
 					};
@@ -1096,7 +1096,7 @@ export const kyselyAdapter = (
 
 	const adapter = createAdapterFactory(adapterOptions);
 
-	return (options: BetterAuthOptions): DBAdapter<BetterAuthOptions> => {
+	return (options: EntroAuthOptions): DBAdapter<EntroAuthOptions> => {
 		lazyOptions = options;
 		const instance = adapter(options);
 		const schemaCheck = createSchemaCheck(

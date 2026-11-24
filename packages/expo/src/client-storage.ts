@@ -1,4 +1,4 @@
-import { logger } from "@better-auth/core/env";
+import { logger } from "@entro-auth/core/env";
 import type * as SecureStore from "expo-secure-store";
 
 /**
@@ -364,13 +364,13 @@ interface StoredUpdate {
 export function createManagedStorage(storage: ExpoClientStorage) {
 	const logWriteError = (key: string, error: unknown) => {
 		logger.error(
-			`[better-auth/expo] failed to persist "${key}" to storage`,
+			`[entro-auth/expo] failed to persist "${key}" to storage`,
 			error,
 		);
 	};
 	const logCleanupError = (key: string, error: unknown) => {
 		logger.error(
-			`[better-auth/expo] failed to clear unused chunks for "${key}"`,
+			`[entro-auth/expo] failed to clear unused chunks for "${key}"`,
 			error,
 		);
 	};

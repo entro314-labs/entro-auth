@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { BetterAuthError } from "@better-auth/core/error";
+import { EntroAuthError } from "@entro-auth/core/error";
 import { Command } from "commander";
 import { ai } from "./commands/ai";
 import { check } from "./commands/check";
@@ -23,7 +23,7 @@ process.on("SIGINT", () => process.exit(130));
 process.on("SIGTERM", () => process.exit(143));
 
 async function main() {
-	const program = new Command("better-auth");
+	const program = new Command("entro-auth");
 	program
 		.addCommand(ai)
 		.addCommand(createAdmin)
@@ -38,7 +38,7 @@ async function main() {
 		.addCommand(mcp)
 		.addCommand(upgrade)
 		.version(cliVersion)
-		.description("Better Auth CLI")
+		.description("Entro Auth CLI")
 		.action(() => program.help());
 
 	await program.parseAsync();
@@ -51,11 +51,11 @@ main().catch((error) => {
 		error instanceof Error && "code" in error && typeof error.code === "string"
 			? error.code
 			: undefined;
-	if (error instanceof BetterAuthError || code) {
+	if (error instanceof EntroAuthError || code) {
 		// A dual-stack ECONNREFUSED is an AggregateError with an empty message.
 		console.error(error.message || code);
 	} else {
-		console.error("Error running Better Auth CLI:", error);
+		console.error("Error running Entro Auth CLI:", error);
 	}
 	process.exit(1);
 });

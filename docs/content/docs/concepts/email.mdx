@@ -4,19 +4,19 @@ title: Email
 description: Learn how to set up email verification, require verified emails for sign-in, auto sign-in after verification, handle post-verification callbacks, and implement password reset emails.
 ---
 
-Email is a key part of Better Auth, required for all users regardless of their authentication method. Better Auth provides email and password authentication out of the box, and a lot of utilities to help you manage email verification, password reset, and more.
+Email is a key part of Entro Auth, required for all users regardless of their authentication method. Entro Auth provides email and password authentication out of the box, and a lot of utilities to help you manage email verification, password reset, and more.
 
 ## Bring Your Own Email Provider
 
-Better Auth works with any transactional email provider, giving you full control over how your authentication emails are delivered. To send emails, start by setting up your preferred provider.
+Entro Auth works with any transactional email provider, giving you full control over how your authentication emails are delivered. To send emails, start by setting up your preferred provider.
 
 For example, you might consider the following email provider:
 
-* [Resend](https://resend.com/better-auth)
-* [Groundmail](https://docs.groundmail.dev/guides/better-auth)
-* [Mailtrap](https://docs.mailtrap.io/guides/integrations/better-auth)
-* [Wraps](https://wraps.dev/docs/guides/better-auth)
-* [eusend](https://eusend.dev/docs/integrations/better-auth)
+* [Resend](https://resend.com/entro-auth)
+* [Groundmail](https://docs.groundmail.dev/guides/entro-auth)
+* [Mailtrap](https://docs.mailtrap.io/guides/integrations/entro-auth)
+* [Wraps](https://wraps.dev/docs/guides/entro-auth)
+* [eusend](https://eusend.dev/docs/integrations/entro-auth)
 * [Sendora](https://sendora.se/docs/sending#send-from-better-auth)
 
 ## Email Verification
@@ -35,13 +35,13 @@ To enable email verification, you need to pass a function that sends a verificat
 
 and a `request` object as the second parameter.
 
-During a sign-up, Better Auth calls `sendVerificationEmail` after the new account is saved, so a sign-up that rolls back sends no email. A request can still fail after the email is sent if the account stays saved, for example on an adapter without transactions or when a `session` `after` hook throws. If the function throws, the sign-up still succeeds and the error is logged. To reject a sign-up, use a `user.create.before` [database hook](/docs/concepts/database#database-hooks).
+During a sign-up, Entro Auth calls `sendVerificationEmail` after the new account is saved, so a sign-up that rolls back sends no email. A request can still fail after the email is sent if the account stays saved, for example on an adapter without transactions or when a `session` `after` hook throws. If the function throws, the sign-up still succeeds and the error is logged. To reject a sign-up, use a `user.create.before` [database hook](/docs/concepts/database#database-hooks).
 
 ```ts title="auth.ts"
-import { betterAuth } from 'better-auth';
+import { entroAuth } from 'entro-auth';
 import { sendEmail } from './email'; // your email sending function
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     emailVerification: {
         sendVerificationEmail: async ({ user, url, token }, request) => {
             void sendEmail({
@@ -68,9 +68,9 @@ You can initiate email verification in several ways:
 To automatically send a verification email at signup, set `emailVerification.sendOnSignUp` to `true`.
 
 ```ts title="auth.ts"
-import { betterAuth } from 'better-auth';
+import { entroAuth } from 'entro-auth';
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     emailVerification: {
         sendOnSignUp: true
     }
@@ -80,7 +80,7 @@ export const auth = betterAuth({
 This sends a verification email when a user signs up. For social logins, email verification status is read from the SSO.
 
 <Callout>
-  With `sendOnSignUp` enabled, when the user logs in with an SSO that does not claim the email as verified, Better Auth will dispatch a verification email, but the verification is not required to login even when `requireEmailVerification` is enabled.
+  With `sendOnSignUp` enabled, when the user logs in with an SSO that does not claim the email as verified, Entro Auth will dispatch a verification email, but the verification is not required to login even when `requireEmailVerification` is enabled.
 </Callout>
 
 #### 2. Require Email Verification
@@ -92,10 +92,10 @@ If you enable require email verification, users must verify their email before t
 </Callout>
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { sendEmail } from './email'; // your email sending function
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   emailVerification: {
     sendVerificationEmail: async ({ user, url }) => {
       void sendEmail({
@@ -160,9 +160,9 @@ await authClient.verifyEmail({
 To sign in the user automatically after they successfully verify their email, set the `autoSignInAfterVerification` option to `true`:
 
 ```ts
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-const auth = betterAuth({
+const auth = entroAuth({
     //...your other options
     emailVerification: {
         autoSignInAfterVerification: true
@@ -175,9 +175,9 @@ const auth = betterAuth({
 You can run custom code just before a user's email is marked as verified using the `beforeEmailVerification` callback. This is useful for validation, pre-checks, or preparing data before the verification is finalized.
 
 ```ts title="auth.ts"
-import { betterAuth } from 'better-auth';
+import { entroAuth } from 'entro-auth';
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     emailVerification: {
         async beforeEmailVerification(user, request) {
             // Run pre-verification logic
@@ -196,9 +196,9 @@ The `afterEmailVerification` function runs automatically when a user's email is 
 Here's how you can set it up:
 
 ```ts title="auth.ts"
-import { betterAuth } from 'better-auth';
+import { entroAuth } from 'entro-auth';
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     emailVerification: {
         async afterEmailVerification(user, request) {
             // Your custom logic here, e.g., grant access to premium features
@@ -219,9 +219,9 @@ It runs after the sign-up request's database work completes. If it throws, the e
 </Callout>
 
 ```ts title="auth.ts"
-import { betterAuth } from 'better-auth';
+import { entroAuth } from 'entro-auth';
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     emailAndPassword: {
         enabled: true,
         onExistingUserSignUp: async ({ user }, request) => {
@@ -234,15 +234,15 @@ export const auth = betterAuth({
 
 ## Password Reset Email
 
-Password reset allows users to reset their password if they forget it. Better Auth provides a simple way to implement password reset functionality.
+Password reset allows users to reset their password if they forget it. Entro Auth provides a simple way to implement password reset functionality.
 
 You can enable password reset by passing a function that sends a password reset email with a link.
 
 ```ts title="auth.ts"
-import { betterAuth } from 'better-auth';
+import { entroAuth } from 'entro-auth';
 import { sendEmail } from './email'; // your email sending function
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     emailAndPassword: {
         enabled: true,
         sendResetPassword: async ({ user, url, token }, request) => {

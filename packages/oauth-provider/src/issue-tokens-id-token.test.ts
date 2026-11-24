@@ -1,16 +1,16 @@
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { User } from "better-auth/types";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { User } from "entro-auth/types";
 import { describe, expect, it } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProvider } from "./oauth";
 import type { OAuthTokenIssueParams } from "./types";
 
 const authServerBaseUrl = "http://localhost:3000";
-const withIdTokenGrant = "urn:better-auth:test:with-id-token";
-const withoutIdTokenGrant = "urn:better-auth:test:without-id-token";
-const misusedGrant = "urn:better-auth:test:id-token-claims-without-id-token";
-const refreshingGrant = "urn:better-auth:test:refresh-token-without-id-token";
+const withIdTokenGrant = "urn:entro-auth:test:with-id-token";
+const withoutIdTokenGrant = "urn:entro-auth:test:without-id-token";
+const misusedGrant = "urn:entro-auth:test:id-token-claims-without-id-token";
+const refreshingGrant = "urn:entro-auth:test:refresh-token-without-id-token";
 type IssueParams = Pick<
 	OAuthTokenIssueParams,
 	"idToken" | "idTokenClaims" | "refreshToken"

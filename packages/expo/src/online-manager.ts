@@ -1,5 +1,5 @@
-import type { OnlineListener, OnlineManager } from "better-auth/client";
-import { kOnlineManager } from "better-auth/client";
+import type { OnlineListener, OnlineManager } from "entro-auth/client";
+import { kOnlineManager } from "entro-auth/client";
 
 class ExpoOnlineManager implements OnlineManager {
 	listeners = new Set<OnlineListener>();

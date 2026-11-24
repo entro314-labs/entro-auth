@@ -14,7 +14,7 @@ import type {
 	Scope,
 	TokenEndpointAuthMethod,
 	VerificationValue,
-} from "@better-auth/oauth-provider";
+} from "@entro-auth/oauth-provider";
 import { describe, expectTypeOf, it } from "vitest";
 
 type ClientPrivilegeAction = Parameters<
@@ -50,7 +50,7 @@ describe("public oauth-provider types", () => {
 
 	it("exports the signed-query verifier with a server-side secret", () => {
 		expectTypeOf<
-			typeof import("@better-auth/oauth-provider").verifyOAuthQueryParams
+			typeof import("@entro-auth/oauth-provider").verifyOAuthQueryParams
 		>().toEqualTypeOf<
 			(oauth_query: string, secret: string) => Promise<boolean>
 		>();

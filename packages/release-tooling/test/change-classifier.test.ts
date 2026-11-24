@@ -27,17 +27,17 @@ describe("change classification", () => {
 	it.each([
 		["packages/expo/src/index.ts", "platform"],
 		["packages/sso/src/index.ts", "enterprise"],
-		["packages/better-auth/src/db/index.ts", "database"],
+		["packages/entro-auth/src/db/index.ts", "database"],
 		["docs/content/docs/index.mdx", "docs"],
 	])("maps %s to the %s domain", (path, domain) => {
 		expect(resolveDomain(undefined, [path])).toBe(domain);
 	});
 
 	it.each([
-		["expo", "@better-auth/expo"],
-		["sso", "@better-auth/sso"],
+		["expo", "@entro-auth/expo"],
+		["sso", "@entro-auth/sso"],
 		["cli", "auth"],
-		["session", "better-auth"],
+		["session", "entro-auth"],
 	])("maps the %s scope to the %s package", (scope, packageName) => {
 		expect(resolvePackage(scope, [])).toBe(packageName);
 	});
@@ -45,10 +45,10 @@ describe("change classification", () => {
 	it("prefers a specific package over the core catch-all", () => {
 		expect(
 			resolvePackage(undefined, [
-				"packages/better-auth/src/index.ts",
+				"packages/entro-auth/src/index.ts",
 				"packages/expo/src/index.ts",
 			]),
-		).toBe("@better-auth/expo");
+		).toBe("@entro-auth/expo");
 	});
 
 	it("classifies semver and release-note change types", () => {

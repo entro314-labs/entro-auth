@@ -2,10 +2,10 @@
 icon: integrationsWaku
 sidebarTitle: "Waku"
 title: Waku Integration
-description: Integrate Better Auth with Waku.
+description: Integrate Entro Auth with Waku.
 ---
 
-Before you start, make sure you have a Better Auth instance configured. If you haven't done that yet, check out the [installation](/docs/installation). The examples on this page use the APIs of Waku `1.0.0-rc.4`.
+Before you start, make sure you have a Entro Auth instance configured. If you haven't done that yet, check out the [installation](/docs/installation). The examples on this page use the APIs of Waku `1.0.0-rc.4`.
 
 ## Installation
 
@@ -31,10 +31,10 @@ Before you start, make sure you have a Better Auth instance configured. If you h
   <Step>
     ## Create a client
 
-    Create a client with `better-auth/react`:
+    Create a client with `entro-auth/react`:
 
     ```ts title="src/lib/auth-client.ts"
-    import { createAuthClient } from "better-auth/react"
+    import { createAuthClient } from "entro-auth/react"
 
     export const authClient = createAuthClient()
     ```
@@ -43,15 +43,15 @@ Before you start, make sure you have a Better Auth instance configured. If you h
   <Step>
     ## Collect cookies from server code
 
-    Server actions and server components can't set cookies on Waku's response. Add a plugin that collects the cookies Better Auth sets, and a `getSession()` helper that reads them, so pages rendered later in the same request see the change:
+    Server actions and server components can't set cookies on Waku's response. Add a plugin that collects the cookies Entro Auth sets, and a `getSession()` helper that reads them, so pages rendered later in the same request see the change:
 
     ```ts title="src/auth.ts"
-    import { betterAuth, type BetterAuthPlugin } from "better-auth"
-    import { createAuthMiddleware } from "better-auth/api"
-    import { applySetCookies } from "better-auth/cookies"
+    import { entroAuth, type EntroAuthPlugin } from "entro-auth"
+    import { createAuthMiddleware } from "entro-auth/api"
+    import { applySetCookies } from "entro-auth/cookies"
     import { getContext } from "hono/context-storage"
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       //...your config
       plugins: [wakuCookies()] // make sure this is the last plugin in the array // [!code highlight]
     })
@@ -60,7 +60,7 @@ Before you start, make sure you have a Better Auth instance configured. If you h
 
     export type AuthEnv = {
       Variables: {
-        betterAuthSetCookie: string[]
+        entroAuthSetCookie: string[]
         sessionPromise?: Promise<Session | null>
       }
     }
@@ -79,14 +79,14 @@ Before you start, make sure you have a Better Auth instance configured. If you h
                 if (!setCookies.length) return
                 const c = getContext<AuthEnv>()
                 // A single request can make several auth calls
-                c.set("betterAuthSetCookie", [...c.var.betterAuthSetCookie, ...setCookies])
+                c.set("entroAuthSetCookie", [...c.var.entroAuthSetCookie, ...setCookies])
                 // The cookies changed, so the next read fetches the session again
                 c.set("sessionPromise", undefined)
               }),
             },
           ],
         },
-      } satisfies BetterAuthPlugin
+      } satisfies EntroAuthPlugin
     }
 
     /**
@@ -97,7 +97,7 @@ Before you start, make sure you have a Better Auth instance configured. If you h
       const c = getContext<AuthEnv>()
       if (c.var.sessionPromise) return c.var.sessionPromise
       const headers = new Headers(c.req.raw.headers)
-      applySetCookies(headers, c.var.betterAuthSetCookie)
+      applySetCookies(headers, c.var.entroAuthSetCookie)
       const sessionPromise = auth.api.getSession({ headers })
       c.set("sessionPromise", sessionPromise)
       return sessionPromise
@@ -120,9 +120,9 @@ Before you start, make sure you have a Better Auth instance configured. If you h
       every(
         contextStorage(),
         createMiddleware<AuthEnv>(async (c, next) => {
-          c.set("betterAuthSetCookie", [])
+          c.set("entroAuthSetCookie", [])
           await next()
-          for (const cookie of c.var.betterAuthSetCookie) {
+          for (const cookie of c.var.entroAuthSetCookie) {
             c.header("set-cookie", cookie, { append: true })
           }
         }),
@@ -253,7 +253,7 @@ To redirect before rendering, check for the session cookie in middleware. A clie
 
 ```ts title="src/middleware/redirect.ts"
 import type { MiddlewareHandler } from "hono"
-import { getSessionCookie } from "better-auth/cookies"
+import { getSessionCookie } from "entro-auth/cookies"
 import {
   unstable_formatRouterRequest as formatRouterRequest,
   unstable_parseRouterRequest as parseRouterRequest,

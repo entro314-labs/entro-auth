@@ -42,7 +42,7 @@ const DPOP_NONCE_CLOCK_TOLERANCE_SECONDS = 60;
 const MAX_DPOP_NONCE_LENGTH = 128;
 const DPOP_NONCE_TIMESTAMP_BYTES = 8;
 const DPOP_NONCE_MAC_BYTES = 32;
-const DPOP_NONCE_KEY_SALT = new TextEncoder().encode("better-auth:dpop-nonce");
+const DPOP_NONCE_KEY_SALT = new TextEncoder().encode("entro-auth:dpop-nonce");
 const DPOP_NONCE_KEY_INFO = new TextEncoder().encode("v1");
 
 const JWK_PRIVATE_FIELDS = new Set([

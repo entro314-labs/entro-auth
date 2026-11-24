@@ -1,15 +1,15 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { safeJSONParse } from "@better-auth/core/utils/json";
-import { APIError } from "better-auth/api";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
+import { APIError } from "entro-auth/api";
 import {
 	generateRandomString,
 	symmetricDecrypt,
 	symmetricEncrypt,
-} from "better-auth/crypto";
-import type { DpopReplayStore } from "better-auth/oauth2";
-import { generateCodeChallenge, getConfirmationJkt } from "better-auth/oauth2";
-import { resolveSigningKey, signJWT, toExpJWT } from "better-auth/plugins";
-import type { Session, User } from "better-auth/types";
+} from "entro-auth/crypto";
+import type { DpopReplayStore } from "entro-auth/oauth2";
+import { generateCodeChallenge, getConfirmationJkt } from "entro-auth/oauth2";
+import { resolveSigningKey, signJWT, toExpJWT } from "entro-auth/plugins";
+import type { Session, User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import { base64url, decodeProtectedHeader, SignJWT } from "jose";
 import type * as z from "zod";

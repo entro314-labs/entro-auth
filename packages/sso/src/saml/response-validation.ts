@@ -1,4 +1,4 @@
-import type { GenericEndpointContext } from "@better-auth/core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import { AUTHN_REQUEST_KEY_PREFIX } from "../constants";
 import { parseSSOProviderReference } from "../provider-reference";
 import type { AuthnRequestRecord, SAMLAssertionExtract } from "../types";

@@ -772,14 +772,14 @@ const ormAdapters = [
 ];
 
 const dbSnippets: Record<string, string> = {
-	PostgreSQL: `import { betterAuth } from "better-auth"
+	PostgreSQL: `import { entroAuth } from "entro-auth"
 import { Pool } from "pg"
 
 const pool = new Pool({
 	connectionString: process.env.DATABASE_URL,
 })
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 	database: pool,
 	emailAndPassword: {
 		enabled: true,
@@ -807,9 +807,9 @@ export const auth = betterAuth({
 })`,
 };
 
-export const serverCode = `import { betterAuth } from "better-auth"
+export const serverCode = `import { entroAuth } from "entro-auth"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   emailAndPassword: {
     enabled: true,
   },
@@ -830,7 +830,7 @@ export const auth = betterAuth({
   ],
 })`;
 
-export const clientCode = `import { createAuthClient } from "better-auth/react"
+export const clientCode = `import { createAuthClient } from "entro-auth/react"
 
 export const authClient = createAuthClient({
   plugins: [
@@ -1246,17 +1246,17 @@ export function PluginEcosystem() {
 
 export function AiNativeSection() {
 	const steps = [
-		{ label: "mcp", text: "Connected to better-auth docs" },
-		{ label: "skill", text: "better-auth/add-provider → google" },
-		{ label: "skill", text: "better-auth/add-plugin → two-factor" },
+		{ label: "mcp", text: "Connected to entro-auth docs" },
+		{ label: "skill", text: "entro-auth/add-provider → google" },
+		{ label: "skill", text: "entro-auth/add-plugin → two-factor" },
 		{ label: "write", text: "lib/auth.ts", lines: 14 },
 		{ label: "done", text: "Google OAuth + 2FA configured" },
 	];
 
 	const mcpClients = [
-		{ name: "Claude Code", cmd: "claude mcp add better-auth" },
-		{ name: "Cursor", cmd: "cursor mcp add better-auth" },
-		{ name: "VS Code", cmd: "code --add-mcp better-auth" },
+		{ name: "Claude Code", cmd: "claude mcp add entro-auth" },
+		{ name: "Cursor", cmd: "cursor mcp add entro-auth" },
+		{ name: "VS Code", cmd: "code --add-mcp entro-auth" },
 	];
 
 	return (

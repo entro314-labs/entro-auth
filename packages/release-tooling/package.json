@@ -1,5 +1,5 @@
 {
-  "name": "@better-auth/release-tooling",
+  "name": "@entro-auth/release-tooling",
   "version": "0.0.0",
   "private": true,
   "type": "module",

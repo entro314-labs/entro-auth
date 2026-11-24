@@ -1,5 +1,5 @@
 ---
-"@better-auth/oauth-provider": minor
+"@entro-auth/oauth-provider": minor
 ---
 
 Extension grants can now pass RFC 9396 `authorizationDetails` to `issueTokens`, and the provider issues them as `authorization_details` in the token response, in a JWT access token, and at introspection of an opaque access token.

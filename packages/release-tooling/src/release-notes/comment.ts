@@ -4,11 +4,11 @@ import { formatUntrustedInlineMarkdown } from "../ai/generated-copy.ts";
 import type { ReleaseRewriteFallback } from "./schema.ts";
 import { parseSchema, releaseVersionSchema } from "./schema.ts";
 
-const protocolMarker = "<!-- better-auth-release-notes:v1 -->";
+const protocolMarker = "<!-- entro-auth-release-notes:v1 -->";
 const bodyStartMarker = "<!-- release-body:start -->";
 const bodyEndMarker = "<!-- release-body:end -->";
 const reservedMarkerPrefixes = [
-	"<!-- better-auth-release-notes:",
+	"<!-- entro-auth-release-notes:",
 	"<!-- release-version:",
 	"<!-- release-head:",
 	"<!-- release-body:",

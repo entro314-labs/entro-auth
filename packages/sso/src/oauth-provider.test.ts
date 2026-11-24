@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { oauthProvider } from "@better-auth/oauth-provider";
-import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { betterFetch } from "@better-fetch/fetch";
-import { jwt } from "better-auth/plugins";
-import { getTestInstance } from "better-auth/test";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
+import { jwt } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { OAuth2Server } from "oauth2-mock-server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sso } from ".";

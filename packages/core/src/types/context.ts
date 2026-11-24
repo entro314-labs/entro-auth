@@ -1,7 +1,7 @@
 import type { CookieOptions, EndpointContext } from "better-call";
 import type {
 	Account,
-	BetterAuthDBSchema,
+	EntroAuthDBSchema,
 	ModelNames,
 	SecondaryStorage,
 	Session,
@@ -14,25 +14,25 @@ import type { SchemaCheck } from "../db/schema-check";
 import type { createLogger } from "../env";
 import type { OAuthProvider } from "../oauth2";
 import type {
-	BetterAuthCookie,
-	BetterAuthCookies,
 	CookieCachePayload,
+	EntroAuthCookie,
+	EntroAuthCookies,
 } from "./cookie";
 import type { Awaitable, LiteralString } from "./helper";
 import type {
-	BetterAuthOptions,
-	BetterAuthRateLimitOptions,
+	EntroAuthOptions,
+	EntroAuthRateLimitOptions,
 	UserProvisioningSource,
 } from "./init-options";
-import type { BetterAuthPlugin } from "./plugin";
+import type { EntroAuthPlugin } from "./plugin";
 import type { SecretConfig } from "./secret";
 
 /**
  * @internal
  */
-type InferPluginID<O extends BetterAuthOptions> =
+type InferPluginID<O extends EntroAuthOptions> =
 	O["plugins"] extends Array<infer P>
-		? P extends BetterAuthPlugin
+		? P extends EntroAuthPlugin
 			? P["id"]
 			: never
 		: never;
@@ -41,11 +41,11 @@ type InferPluginID<O extends BetterAuthOptions> =
  * @internal
  */
 type InferPluginOptions<
-	O extends BetterAuthOptions,
-	ID extends BetterAuthPluginRegistryIdentifier | LiteralString,
+	O extends EntroAuthOptions,
+	ID extends EntroAuthPluginRegistryIdentifier | LiteralString,
 > =
 	O["plugins"] extends Array<infer P>
-		? P extends BetterAuthPlugin
+		? P extends EntroAuthPlugin
 			? P["id"] extends ID
 				? P extends { options: infer O }
 					? O
@@ -67,10 +67,10 @@ type InferPluginOptions<
  *   id: 'my-plugin',
  *   version: '1.0.0',
  *   options,
- * } satisfies BetterAuthPlugin);
+ * } satisfies EntroAuthPlugin);
  *
- * declare module "@better-auth/core" {
- *  interface BetterAuthPluginRegistry<AuthOptions, Options> {
+ * declare module "@entro-auth/core" {
+ *  interface EntroAuthPluginRegistry<AuthOptions, Options> {
  *    'my-plugin': {
  *      creator: Options extends MyPluginOptions ? typeof createMyPlugin<Options>: typeof createMyPlugin
  *    }
@@ -79,14 +79,14 @@ type InferPluginOptions<
  * ```
  */
 // biome-ignore lint/correctness/noUnusedVariables: Auth and Context is used in the declaration merging
-export interface BetterAuthPluginRegistry<AuthOptions, Options> {}
-export type BetterAuthPluginRegistryIdentifier = keyof BetterAuthPluginRegistry<
+export interface EntroAuthPluginRegistry<AuthOptions, Options> {}
+export type EntroAuthPluginRegistryIdentifier = keyof EntroAuthPluginRegistry<
 	unknown,
 	unknown
 >;
 
 export type GenericEndpointContext<
-	Options extends BetterAuthOptions = BetterAuthOptions,
+	Options extends EntroAuthOptions = EntroAuthOptions,
 > = EndpointContext<string, any> & {
 	context: AuthContext<Options>;
 };
@@ -110,7 +110,7 @@ export type CookieCacheSigner = {
 };
 
 export interface InternalAdapter<
-	_Options extends BetterAuthOptions = BetterAuthOptions,
+	_Options extends EntroAuthOptions = EntroAuthOptions,
 > {
 	createOAuthUser(
 		user: Omit<User, "id" | "createdAt" | "updatedAt">,
@@ -312,29 +312,29 @@ export interface InternalAdapter<
 type CreateCookieGetterFn = (
 	cookieName: string,
 	overrideAttributes?: Partial<CookieOptions> | undefined,
-) => BetterAuthCookie;
+) => EntroAuthCookie;
 
-type CheckPasswordFn<Options extends BetterAuthOptions = BetterAuthOptions> = (
+type CheckPasswordFn<Options extends EntroAuthOptions = EntroAuthOptions> = (
 	userId: string,
 	ctx: GenericEndpointContext<Options>,
 ) => Promise<boolean>;
 
-export type PluginContext<Options extends BetterAuthOptions> = {
+export type PluginContext<Options extends EntroAuthOptions> = {
 	getPlugin: <
-		ID extends BetterAuthPluginRegistryIdentifier | LiteralString,
+		ID extends EntroAuthPluginRegistryIdentifier | LiteralString,
 		PluginOptions extends InferPluginOptions<Options, ID>,
 	>(
 		pluginId: ID,
 	) =>
-		| (ID extends BetterAuthPluginRegistryIdentifier
-				? BetterAuthPluginRegistry<Options, PluginOptions>[ID] extends {
+		| (ID extends EntroAuthPluginRegistryIdentifier
+				? EntroAuthPluginRegistry<Options, PluginOptions>[ID] extends {
 						creator: infer C;
 					}
 					? C extends (...args: any[]) => infer R
 						? R
 						: never
 					: never
-				: BetterAuthPlugin)
+				: EntroAuthPlugin)
 		| null;
 	/**
 	 * Checks if a plugin is enabled by its ID.
@@ -349,7 +349,7 @@ export type PluginContext<Options extends BetterAuthOptions> = {
 	 * }
 	 * ```
 	 */
-	hasPlugin: <ID extends BetterAuthPluginRegistryIdentifier | LiteralString>(
+	hasPlugin: <ID extends EntroAuthPluginRegistryIdentifier | LiteralString>(
 		pluginId: ID,
 	) => ID extends InferPluginID<Options> ? true : boolean;
 };
@@ -360,7 +360,7 @@ export type InfoContext = {
 	version: string;
 };
 
-export type AuthContext<Options extends BetterAuthOptions = BetterAuthOptions> =
+export type AuthContext<Options extends EntroAuthOptions = EntroAuthOptions> =
 	PluginContext<Options> &
 		InfoContext & {
 			options: Options;
@@ -416,7 +416,7 @@ export type AuthContext<Options extends BetterAuthOptions = BetterAuthOptions> =
 				} | null,
 			) => void;
 			socialProviders: OAuthProvider[];
-			authCookies: BetterAuthCookies;
+			authCookies: EntroAuthCookies;
 			logger: ReturnType<typeof createLogger>;
 			rateLimit: {
 				enabled: boolean;
@@ -424,7 +424,7 @@ export type AuthContext<Options extends BetterAuthOptions = BetterAuthOptions> =
 				max: number;
 				storage: "memory" | "database" | "secondary-storage";
 			} & Omit<
-				BetterAuthRateLimitOptions,
+				EntroAuthRateLimitOptions,
 				"enabled" | "window" | "max" | "storage"
 			>;
 			adapter: DBAdapter<Options>;
@@ -472,7 +472,7 @@ export type AuthContext<Options extends BetterAuthOptions = BetterAuthOptions> =
 				};
 				checkPassword: CheckPasswordFn<Options>;
 			};
-			tables: BetterAuthDBSchema;
+			tables: EntroAuthDBSchema;
 			runMigrations: () => Promise<void>;
 			publishTelemetry: (event: {
 				type: string;

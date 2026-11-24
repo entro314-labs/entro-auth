@@ -1,5 +1,5 @@
 ---
-"@better-auth/oauth-provider": minor
+"@entro-auth/oauth-provider": minor
 ---
 
 The new `beforeTokenIssuance` option lets you refuse tokens for any grant after the grant is validated and before any token is stored.

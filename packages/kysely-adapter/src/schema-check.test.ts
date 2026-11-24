@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import type { ExpectedSchema } from "@better-auth/core/db/internal";
-import { diffSchema } from "@better-auth/core/db/internal";
+import type { ExpectedSchema } from "@entro-auth/core/db/internal";
+import { diffSchema } from "@entro-auth/core/db/internal";
 import type { KyselyPlugin } from "kysely";
 import {
 	CamelCasePlugin,
@@ -191,7 +191,7 @@ it("distinguishes generated and required SQLite primary keys", async ({
  */
 describe("PostgreSQL schema validation", () => {
 	const CONNECTION_STRING =
-		"postgres://user:password@localhost:5433/better_auth";
+		"postgres://user:password@localhost:5433/entro_auth";
 	let postgresAvailable = false;
 
 	beforeAll(async () => {

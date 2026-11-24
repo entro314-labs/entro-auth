@@ -43,7 +43,7 @@ describe("diffSchema", () => {
 		]);
 	});
 
-	it("reports a required column Better Auth never writes", () => {
+	it("reports a required column Entro Auth never writes", () => {
 		const actual = [
 			{
 				name: "account",
@@ -119,7 +119,7 @@ describe("SchemaMismatchError", () => {
 				"database",
 			);
 			expect(message).toContain(
-				"If this column came from Better Auth 1.7.0 through 1.7.2",
+				"If this column came from Entro Auth 1.7.0 through 1.7.2",
 			);
 			expect(message).not.toContain(`${table}_issuer_accountId_uidx`);
 		},
@@ -197,7 +197,7 @@ describe("schema diagnostic output", () => {
   Missing tables
     user, session, account, verification
 
-  help: Run \`npx auth migrate\` to add the missing tables and columns."
+  help: Run \`npx @entro-auth/cli migrate\` to add the missing tables and columns."
 `);
 	});
 
@@ -220,15 +220,15 @@ describe("schema diagnostic output", () => {
   Missing columns
     user.email
 
-  Required columns Better Auth never writes
+  Required columns Entro Auth never writes
     account.issuer
 
   Inserts into account will fail.
 
   help: Make the listed columns nullable, give them defaults, or remove them.
-        Run \`npx auth migrate\` to add the missing tables and columns.
+        Run \`npx @entro-auth/cli migrate\` to add the missing tables and columns.
 
-  note: If this column came from Better Auth 1.7.0 through 1.7.2,
+  note: If this column came from Entro Auth 1.7.0 through 1.7.2,
         follow the upgrade guide before removing it:
         https://www.better-auth.com/docs/guides/1-7-upgrade-guide"
 `);
@@ -263,7 +263,7 @@ describe("schema diagnostic output", () => {
 		).message;
 		expect(message).toContain(repair);
 		expect(message).toContain(apply);
-		expect(message.match(/npx auth generate/g)).toHaveLength(1);
-		expect(message).not.toContain("npx auth migrate");
+		expect(message.match(/npx @entro-auth\/cli generate/g)).toHaveLength(1);
+		expect(message).not.toContain("npx @entro-auth/cli migrate");
 	});
 });

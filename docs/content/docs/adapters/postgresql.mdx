@@ -1,7 +1,7 @@
 ---
 icon: adaptersPostgreSQL
 title: PostgreSQL
-description: Integrate Better Auth with PostgreSQL.
+description: Integrate Entro Auth with PostgreSQL.
 ---
 
 PostgreSQL is a powerful, open-source relational database management system known for its advanced features, extensibility, and support for complex queries and large datasets.
@@ -10,13 +10,13 @@ Read more about [PostgreSQL](https://www.postgresql.org/).
 ## Example Usage
 
 Make sure you have PostgreSQL installed and configured.
-Then, you can connect it straight into Better Auth.
+Then, you can connect it straight into Entro Auth.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { Pool } from "pg";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   database: new Pool({
     connectionString: "postgres://user:password@localhost:5432/database",
   }),
@@ -30,8 +30,8 @@ export const auth = betterAuth({
 
 ## Schema generation & migration
 
-The [Better Auth CLI](/docs/concepts/cli) allows you to generate or migrate
-your database schema based on your Better Auth configuration and plugins.
+The [Entro Auth CLI](/docs/concepts/cli) allows you to generate or migrate
+your database schema based on your Entro Auth configuration and plugins.
 
 <table>
   <thead>
@@ -57,20 +57,20 @@ your database schema based on your Better Auth configuration and plugins.
 <Tabs items={["migrate", "generate"]}>
   <Tab value="migrate">
     ```package-install
-    npx auth@latest migrate
+    npx @entro-auth/cli@latest migrate
     ```
   </Tab>
 
   <Tab value="generate">
     ```package-install
-    npx auth@latest generate
+    npx @entro-auth/cli@latest generate
     ```
   </Tab>
 </Tabs>
 
 ## Joins
 
-Database joins are useful when Better-Auth needs to fetch related data from multiple tables in a single query.
+Database joins are useful when Entro-Auth needs to fetch related data from multiple tables in a single query.
 Endpoints like `/get-session`, `/get-full-organization` and many others benefit greatly from this feature,
 seeing upwards of 2x to 3x performance improvements depending on database latency.
 
@@ -78,9 +78,9 @@ The Kysely PostgreSQL dialect supports joins out of the box since version `1.4.0
 To enable this feature, set `advanced.database.joins` to `true` in your auth configuration.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   advanced: {
     database: {
       joins: true,
@@ -93,18 +93,18 @@ export const auth = betterAuth({
 
 PostgreSQL uses the `public` schema by default. You can select another schema explicitly with `database.schemaName` or configure PostgreSQL's `search_path`.
 
-When both are configured, Better Auth uses `database.schemaName`. Other unqualified queries continue to use the connection's `search_path`.
+When both are configured, Entro Auth uses `database.schemaName`. Other unqualified queries continue to use the connection's `search_path`.
 
 ### Set `database.schemaName`
 
 <Tabs items={["Kysely dialect", "Kysely instance"]}>
   <Tab value="Kysely dialect">
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
+    import { entroAuth } from "entro-auth";
     import { PostgresDialect } from "kysely";
     import { Pool } from "pg";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       database: {
         dialect: new PostgresDialect({
           pool: new Pool({
@@ -120,10 +120,10 @@ When both are configured, Better Auth uses `database.schemaName`. Other unqualif
 
   <Tab value="Kysely instance">
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
+    import { entroAuth } from "entro-auth";
     import { db } from "./database";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       database: {
         db,
         type: "postgres",
@@ -134,9 +134,9 @@ When both are configured, Better Auth uses `database.schemaName`. Other unqualif
   </Tab>
 </Tabs>
 
-The schema applies to runtime queries and CLI migrations. `npx auth@latest migrate` creates it when needed and ignores same-named tables in other schemas.
+The schema applies to runtime queries and CLI migrations. `npx @entro-auth/cli@latest migrate` creates it when needed and ignores same-named tables in other schemas.
 
-`npx auth@latest generate` starts the generated migration by creating the schema:
+`npx @entro-auth/cli@latest generate` starts the generated migration by creating the schema:
 
 ```sql
 create schema if not exists "auth";
@@ -144,21 +144,21 @@ create schema if not exists "auth";
 
 All subsequent statements use schema-qualified table names, such as `"auth"."user"`.
 
-The PostgreSQL role used by Better Auth must be able to create the schema and its tables. Otherwise, create the schema and grant access to that role before running `npx auth@latest migrate`.
+The PostgreSQL role used by Entro Auth must be able to create the schema and its tables. Otherwise, create the schema and grant access to that role before running `npx @entro-auth/cli@latest migrate`.
 
 ### Set `search_path`
 
 Use PostgreSQL's `search_path` instead when passing a `pg.Pool` directly, or when every unqualified query on the connection should use the same schema.
 
-When using `search_path`, the Better Auth CLI expects the schema to already exist. Create it and grant access to the connection role before running `npx auth@latest migrate`.
+When using `search_path`, the Entro Auth CLI expects the schema to already exist. Create it and grant access to the connection role before running `npx @entro-auth/cli@latest migrate`.
 
 <Tabs items={["Pool options", "Connection string"]}>
   <Tab value="Pool options">
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
+    import { entroAuth } from "entro-auth";
     import { Pool } from "pg";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       database: new Pool({
         connectionString: "postgres://user:password@localhost:5432/database",
         options: "-c search_path=auth",
@@ -169,10 +169,10 @@ When using `search_path`, the Better Auth CLI expects the schema to already exis
 
   <Tab value="Connection string">
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
+    import { entroAuth } from "entro-auth";
     import { Pool } from "pg";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       database: new Pool({
         connectionString: "postgres://user:password@localhost:5432/database?options=-c%20search_path%3Dauth",
       }),

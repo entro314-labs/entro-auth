@@ -3,18 +3,18 @@
  * (`resolveAccessTokenClaims`) and the introspection authorization model
  * (RFC 7662 §2.1/§4, issue #8267).
  *
- * Each `describe` boots its own in-memory better-auth instance and runs a real
+ * Each `describe` boots its own in-memory entro-auth instance and runs a real
  * authorization-code grant, then introspects the issued token. The opaque path
  * (`disableJwtPlugin: true`) exercises the introspection re-derive branch; the
  * JWT path covers the same `isIntrospectionAuthorized` gate at mint-aware
  * verification.
  */
-import type { AuthContext } from "@better-auth/core";
-import { createAuthClient } from "better-auth/client";
-import { generateRandomString } from "better-auth/crypto";
-import { createAuthorizationURL } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import type { AuthContext } from "@entro-auth/core";
+import { createAuthClient } from "entro-auth/client";
+import { generateRandomString } from "entro-auth/crypto";
+import { createAuthorizationURL } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProvider } from "./oauth";

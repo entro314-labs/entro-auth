@@ -1,5 +1,5 @@
-import type { BetterAuthPluginDBSchema } from "@better-auth/core/db";
-import { parseJSON } from "better-auth/client";
+import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
+import { parseJSON } from "entro-auth/client";
 
 export const apiKeySchema = ({
 	defaultRateLimitMax,
@@ -201,4 +201,4 @@ export const apiKeySchema = ({
 				},
 			},
 		},
-	}) satisfies BetterAuthPluginDBSchema;
+	}) satisfies EntroAuthPluginDBSchema;

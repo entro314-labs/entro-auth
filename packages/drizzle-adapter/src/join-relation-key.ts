@@ -1,4 +1,4 @@
-import type { BetterAuthDBSchema } from "@better-auth/core/db";
+import type { EntroAuthDBSchema } from "@entro-auth/core/db";
 
 export type RelationKeysByModel = ReadonlyMap<string, ReadonlySet<string>>;
 
@@ -45,7 +45,7 @@ export function getOneToOneRelationKey({
 	baseModelKey?: string | undefined;
 	joinModelKey?: string | undefined;
 	relationKeys: ReadonlySet<string> | undefined;
-	schema: BetterAuthDBSchema;
+	schema: EntroAuthDBSchema;
 	getDefaultModelName: (model: string) => string;
 }) {
 	const defaultBaseModelName = baseModelKey ?? getDefaultModelName(baseModel);

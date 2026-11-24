@@ -28,5 +28,5 @@ publicly.
 
 ## Supported Versions
 
-We only support the latest version of Better Auth.
+We only support the latest version of Entro Auth.
 Older versions are not supported.

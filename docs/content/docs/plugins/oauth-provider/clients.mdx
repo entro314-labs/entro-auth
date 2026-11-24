@@ -66,7 +66,7 @@ Most of the other client endpoints take a `client_id`. Each requires a session, 
 
 You cannot change `token_endpoint_auth_method` after creation, and an update cannot set the secret. To retire a secret, rotate it with `rotateClientSecret`. The new secret keeps the client's `client_secret_expires_at`.
 
-An update takes the fields from the create request, except `jwks`, `jwks_uri`, and `subject_type`. It ignores those fields, and any other field it does not accept, without returning an error. Only `adminUpdateOAuthClient` can change `dpop_bound_access_tokens` and `require_pushed_authorization_requests`. To let a client replace its own inline `jwks`, see [Rotating client keys](#rotating-client-keys). Omitted fields keep their current values, with one exception: an update that removes `client_credentials` from `grant_types` also clears `client_credentials_scopes`. Adding the grant back does not restore them, so set them again with `adminUpdateOAuthClient`. To remove a logout URI, send `null` for `backchannel_logout_uri` or `frontchannel_logout_uri`. Better Auth also clears the matching `backchannel_logout_session_required` or `frontchannel_logout_session_required` flag, and the client stops receiving [back-channel](/docs/plugins/oauth-provider/openid-connect#back-channel-logout) or [front-channel](/docs/plugins/oauth-provider/openid-connect#front-channel-logout) logout notifications.
+An update takes the fields from the create request, except `jwks`, `jwks_uri`, and `subject_type`. It ignores those fields, and any other field it does not accept, without returning an error. Only `adminUpdateOAuthClient` can change `dpop_bound_access_tokens` and `require_pushed_authorization_requests`. To let a client replace its own inline `jwks`, see [Rotating client keys](#rotating-client-keys). Omitted fields keep their current values, with one exception: an update that removes `client_credentials` from `grant_types` also clears `client_credentials_scopes`. Adding the grant back does not restore them, so set them again with `adminUpdateOAuthClient`. To remove a logout URI, send `null` for `backchannel_logout_uri` or `frontchannel_logout_uri`. Entro Auth also clears the matching `backchannel_logout_session_required` or `frontchannel_logout_session_required` flag, and the client stops receiving [back-channel](/docs/plugins/oauth-provider/openid-connect#back-channel-logout) or [front-channel](/docs/plugins/oauth-provider/openid-connect#front-channel-logout) logout notifications.
 
 To read a client's public fields on the login page, set `allowPublicClientPrelogin: true`, which turns on `getOAuthClientPublicPrelogin`. The method needs a valid signed `oauth_query`, and `client_id` must match the client in that query; a request for any other client gets a `401`. Anyone can get a signed query by starting an authorization request, so a client's public fields, including `contacts`, are readable without an account by anyone who knows its `client_id` and a registered redirect URI.
 
@@ -121,7 +121,7 @@ Besides the admin methods, the only way to set this list is protected dynamic re
 
 ## Dynamic client registration
 
-To let clients register themselves, set `allowDynamicClientRegistration`. Better Auth then accepts registrations at `POST /oauth2/register` ([RFC 7591 §3](https://datatracker.ietf.org/doc/html/rfc7591#section-3)). By default, the caller needs a session and the `create` privilege.
+To let clients register themselves, set `allowDynamicClientRegistration`. Entro Auth then accepts registrations at `POST /oauth2/register` ([RFC 7591 §3](https://datatracker.ietf.org/doc/html/rfc7591#section-3)). By default, the caller needs a session and the `create` privilege.
 
 ```ts title="auth.ts"
 oauthProvider({
@@ -280,10 +280,10 @@ Keep these protections:
 | Reverse-domain private-use scheme ([RFC 8252 §7.1](https://datatracker.ietf.org/doc/html/rfc8252#section-7.1)) | `com.example.app:/callback`        | No    | Yes      |
 | Custom scheme with a host and a path                                                                           | `myapp://example.app/callback`     | No    | Yes      |
 
-An HTTP loopback URI must use exactly `localhost`, `127.0.0.1`, or `[::1]`, so spellings such as `127.1` are rejected. HTTPS on a loopback address and HTTP on any other host are also rejected. To accept HTTP on other hosts, or HTTP loopback for `web` clients, see [HTTP redirect URIs](#http-redirect-uris). Better Auth also rejects fragments, credentials, malformed URIs, and reserved schemes such as `javascript:` and `file:`.
+An HTTP loopback URI must use exactly `localhost`, `127.0.0.1`, or `[::1]`, so spellings such as `127.1` are rejected. HTTPS on a loopback address and HTTP on any other host are also rejected. To accept HTTP on other hosts, or HTTP loopback for `web` clients, see [HTTP redirect URIs](#http-redirect-uris). Entro Auth also rejects fragments, credentials, malformed URIs, and reserved schemes such as `javascript:` and `file:`.
 
 <Callout type="warn">
-  [RFC 8252 §8.4](https://datatracker.ietf.org/doc/html/rfc8252#section-8.4) says to reject private-use schemes without a period, but Better Auth accepts them for native app compatibility. Another app can claim such a scheme and receive the code, so keep PKCE on for these clients.
+  [RFC 8252 §8.4](https://datatracker.ietf.org/doc/html/rfc8252#section-8.4) says to reject private-use schemes without a period, but Entro Auth accepts them for native app compatibility. Another app can claim such a scheme and receive the code, so keep PKCE on for these clients.
 </Callout>
 
 ## Custom redirect URI validation
@@ -309,7 +309,7 @@ oauthProvider({
 })
 ```
 
-Before the callback runs, Better Auth rejects only malformed URIs, credentials, fragments, dangerous schemes such as `javascript:`, and HTTP on hosts other than loopback unless [`allowInsecureRedirectUri`](#http-redirect-uris) accepts it. The [redirect URI form](#redirect-uri-forms) rules do not apply to URIs the callback accepts. The callback applies to every client. Returning `false` or throwing rejects the URI and sends early authorization errors to the server error page instead of the client.
+Before the callback runs, Entro Auth rejects only malformed URIs, credentials, fragments, dangerous schemes such as `javascript:`, and HTTP on hosts other than loopback unless [`allowInsecureRedirectUri`](#http-redirect-uris) accepts it. The [redirect URI form](#redirect-uri-forms) rules do not apply to URIs the callback accepts. The callback applies to every client. Returning `false` or throwing rejects the URI and sends early authorization errors to the server error page instead of the client.
 
 <Callout type="warn">
   Accepting extra URIs relaxes the exact matching of [RFC 9700 §2.1](https://datatracker.ietf.org/doc/html/rfc9700#section-2.1). Accept only hosts you control that untrusted people cannot deploy to, and pin the scheme, host suffix, port, path, and query. If untrusted clients can register arbitrary URIs, a match in `registeredUris` does not prove which client it is.
@@ -365,7 +365,7 @@ Prefer inline `jwks` for clients whose host you do not control.
 
 * `jwks` must be a JWK Set object with a non-empty `keys` array of public signing keys. EC keys use P-256, P-384, or P-521, and OKP keys use Ed25519.
 * `jwks_uri` must be an HTTPS URL on a public host. Its origin must be in [`trustedOrigins`](/docs/reference/options#trustedorigins), unless it matches the origin of a CIMD `client_id`. `trustedOrigins` applies to the whole app. That origin is then also trusted for redirects and requests.
-* A CIMD client whose keys are on another origin can be allowed with the CIMD plugin's [`isCrossOriginJwksUriAllowed`](/docs/plugins/cimd#key-set-origin) instead. Better Auth calls it only for a `jwks_uri` that the rule above rejects, and only a resolved `true` allows it. Keep it narrow: match the client origin and the key origin together. A CIMD document is written by the client, and Better Auth fetches its `jwks_uri` without the metadata document's fetch limits. Every other client, including one created through Dynamic Client Registration, still needs `trustedOrigins`.
+* A CIMD client whose keys are on another origin can be allowed with the CIMD plugin's [`isCrossOriginJwksUriAllowed`](/docs/plugins/cimd#key-set-origin) instead. Entro Auth calls it only for a `jwks_uri` that the rule above rejects, and only a resolved `true` allows it. Keep it narrow: match the client origin and the key origin together. A CIMD document is written by the client, and Entro Auth fetches its `jwks_uri` without the metadata document's fetch limits. Every other client, including one created through Dynamic Client Registration, still needs `trustedOrigins`.
 
 Each provider instance caches a `jwks_uri` key set for 5 minutes. If a refresh fails, the default fallback can use a set less than 10 minutes old at lookup. A response containing an invalid key set fails verification. An assertion without a `kid` can still verify if exactly one cached key is eligible for its signing algorithm.
 
@@ -403,7 +403,7 @@ Any key left out of the new set stops working at once. To roll a key without dow
 
 ### Rotating `jwks_uri` keys
 
-Better Auth caches a client's `jwks_uri` key set for 5 minutes. When an assertion names a key the cached set lacks, such as a `kid` the client published after the set was cached, Better Auth fetches the `jwks_uri` again and verifies against the new set ([OIDC Core §10.1.1](https://openid.net/specs/openid-connect-core-1_0.html#RotateSigKeys)). It does this at most once every 60 seconds per cache entry, whether or not the fetch succeeds, so assertions that name keys the client never published add at most one fetch a minute on top of the regular cache refresh. Each provider instance has a cache of up to 500 key sets. Its entries are separate for managed clients and for each discovery. Evicting an entry also drops its cooldown.
+Entro Auth caches a client's `jwks_uri` key set for 5 minutes. When an assertion names a key the cached set lacks, such as a `kid` the client published after the set was cached, Entro Auth fetches the `jwks_uri` again and verifies against the new set ([OIDC Core §10.1.1](https://openid.net/specs/openid-connect-core-1_0.html#RotateSigKeys)). It does this at most once every 60 seconds per cache entry, whether or not the fetch succeeds, so assertions that name keys the client never published add at most one fetch a minute on top of the regular cache refresh. Each provider instance has a cache of up to 500 key sets. Its entries are separate for managed clients and for each discovery. Evicting an entry also drops its cooldown.
 
 An assertion signed with a key missing from the cached key set, such as a newly published key, fails with `401 invalid_client` when another unknown-key fetch of the same `jwks_uri` started in the last 60 seconds, even if that fetch failed, unless a request has already cached a set that holds the key. The client can retry after the 60 seconds.
 

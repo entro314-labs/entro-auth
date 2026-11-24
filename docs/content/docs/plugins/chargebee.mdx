@@ -1,10 +1,10 @@
 ---
 icon: pluginsChargebee
 title: Chargebee
-description: Chargebee plugin for Better Auth to manage subscriptions and payments.
+description: Chargebee plugin for Entro Auth to manage subscriptions and payments.
 ---
 
-The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscription management and billing functionality with Better Auth. Since payment and authentication are often tightly coupled, this plugin simplifies the integration of Chargebee into your application, handling customer creation, subscription management, and webhook processing.
+The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscription management and billing functionality with Entro Auth. Since payment and authentication are often tightly coupled, this plugin simplifies the integration of Chargebee into your application, handling customer creation, subscription management, and webhook processing.
 
 <Callout>
   This plugin is maintained by the Chargebee team. For bugs, issues or feature requests,
@@ -60,7 +60,7 @@ The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscri
     ### Add the plugin to your auth config
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
+    import { entroAuth } from "entro-auth"
     import { chargebee } from "@chargebee/better-auth"
     import Chargebee from "chargebee"
 
@@ -69,7 +69,7 @@ The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscri
         site: process.env.CHARGEBEE_SITE!,
     })
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         // ... your existing config
         plugins: [
             chargebee({
@@ -87,7 +87,7 @@ The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscri
     ### Add the client plugin
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "better-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     import { chargebeeClient } from "@chargebee/better-auth/client"
 
     export const authClient = createAuthClient({
@@ -109,13 +109,13 @@ The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscri
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```bash
-        npx auth migrate
+        npx @entro-auth/cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```bash
-        npx auth generate
+        npx @entro-auth/cli generate
         ```
       </Tab>
     </Tabs>
@@ -171,7 +171,7 @@ chargebee({
 
 #### Passing Additional Customer Params
 
-Better Auth stores names in a single `user.name` field. If you want to pass `first_name`, `last_name`, or any other Chargebee customer field at creation time, use `getCustomerCreateParams`:
+Entro Auth stores names in a single `user.name` field. If you want to pass `first_name`, `last_name`, or any other Chargebee customer field at creation time, use `getCustomerCreateParams`:
 
 ```ts title="auth.ts"
 chargebee({
@@ -1089,8 +1089,8 @@ If you see errors like `no such column: "chargebee_customer_id"` or `no such col
 
 **Solution:**
 
-1. Run `npx auth generate` to regenerate your schema with the Chargebee plugin fields.
-2. Run `npx auth migrate` to apply the migration to your database, or use your ORM's migration tool.
+1. Run `npx @entro-auth/cli generate` to regenerate your schema with the Chargebee plugin fields.
+2. Run `npx @entro-auth/cli migrate` to apply the migration to your database, or use your ORM's migration tool.
 3. If manually migrating from another adapter, ensure your column names match your database adapter's conventions.
 4. Refer to the [Database documentation](/docs/concepts/database) for field name mapping specific to your adapter (Prisma, Drizzle, Kysely, etc.).
 
@@ -1130,4 +1130,4 @@ Make sure to use the same Basic Auth credentials in Chargebee and in your local 
 ## Resources
 
 * [Chargebee Documentation](https://www.chargebee.com/docs/)
-* [Better Auth Documentation](https://www.better-auth.com/)
+* [Entro Auth Documentation](https://www.better-auth.com/)

@@ -1,5 +1,5 @@
 ---
-"@better-auth/oauth-provider": minor
+"@entro-auth/oauth-provider": minor
 ---
 
 Extension grants can now pass `idToken: false` to `issueTokens` to skip the ID token while keeping the `openid` scope.

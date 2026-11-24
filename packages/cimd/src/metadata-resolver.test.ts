@@ -1,9 +1,9 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { BetterAuthError } from "@better-auth/core/error";
-import type { SchemaClient, Scope } from "@better-auth/oauth-provider";
-import { oauthProvider } from "@better-auth/oauth-provider";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
+import type { SchemaClient, Scope } from "@entro-auth/oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import { createCimdClientDiscovery, createCimdMetadataResolver } from "./index";
 import type { CimdMetadataResolver, CimdOptions } from "./types";
@@ -441,7 +441,7 @@ describe("CIMD metadata resolver", () => {
 				[option]: value,
 			} as unknown as CimdOptions;
 
-			expect(() => createCimdClientDiscovery(options)).toThrow(BetterAuthError);
+			expect(() => createCimdClientDiscovery(options)).toThrow(EntroAuthError);
 			expect(() => createCimdClientDiscovery(options)).toThrow(option);
 		});
 

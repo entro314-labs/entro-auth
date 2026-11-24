@@ -16,10 +16,10 @@ Magic link or email link is a way to authenticate users without a password. When
     Add the magic link plugin to your server:
 
     ```ts title="server.ts"
-    import { betterAuth } from "better-auth";
-    import { magicLink } from "better-auth/plugins";  // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { magicLink } from "entro-auth/plugins";  // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         plugins: [
             magicLink({ // [!code highlight]
                 sendMagicLink: async ({ email, token, url, metadata }, ctx) => { // [!code highlight]
@@ -37,8 +37,8 @@ Magic link or email link is a way to authenticate users without a password. When
     Add the magic link plugin to your client:
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "better-auth/client";
-    import { magicLinkClient } from "better-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { magicLinkClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -160,20 +160,20 @@ and a `ctx` context object as the second parameter.
   default, we return a long and cryptographically secure string.
 </Callout>
 
-**storeToken**: Controls how Better Auth transforms the Magic Link token before creating its verification identifier. The default value is `"plain"`.
+**storeToken**: Controls how Entro Auth transforms the Magic Link token before creating its verification identifier. The default value is `"plain"`.
 
 The `storeToken` option can be one of the following:
 
-* `"plain"`: The token is not transformed before Better Auth creates its verification identifier.
+* `"plain"`: The token is not transformed before Entro Auth creates its verification identifier.
 * `"hashed"`: The token is hashed using the default hasher before the identifier is created.
 * `{ type: "custom-hasher", hash: (token: string) => Promise<string> }`: Your hasher transforms the token before the identifier is created.
 
-Better Auth adds `magic-link:` to the transformed token before applying the global [`verification.storeIdentifier`](/docs/reference/options#verification) setting. The token value sent in the link and to `sendMagicLink` is unchanged. Custom `storeToken` hashers receive the original token; they do not need to add the prefix.
+Entro Auth adds `magic-link:` to the transformed token before applying the global [`verification.storeIdentifier`](/docs/reference/options#verification) setting. The token value sent in the link and to `sendMagicLink` is unchanged. Custom `storeToken` hashers receive the original token; they do not need to add the prefix.
 
 The storage backend itself is controlled by the global [`verification`](/docs/reference/options#verification) config. If you configure `secondaryStorage`, magic link verification records can be stored there instead of the database.
 
 When upgrading to purpose-prefixed verification identifiers, request new Magic Links for any links issued before the upgrade. Previously issued links cannot be redeemed by the new version and fail with `INVALID_TOKEN`. Existing users and accounts do not need a data migration. Upgrade all servers that share verification storage together so they agree on which links can be redeemed.
 
 <Callout type="warn">
-  When `secondaryStorage` backs verification (`verification.storeInDatabase: false`), the atomic single-use guarantee requires your secondary storage to expose `getAndDelete` (Redis `GETDEL`, KV `getAndDelete`). Better Auth does not fall back to separate `get` and `delete` operations for verification consumes. Multi-instance deployments using secondary-storage verification must configure a backend that implements `getAndDelete`.
+  When `secondaryStorage` backs verification (`verification.storeInDatabase: false`), the atomic single-use guarantee requires your secondary storage to expose `getAndDelete` (Redis `GETDEL`, KV `getAndDelete`). Entro Auth does not fall back to separate `get` and `delete` operations for verification consumes. Multi-instance deployments using secondary-storage verification must configure a backend that implements `getAndDelete`.
 </Callout>

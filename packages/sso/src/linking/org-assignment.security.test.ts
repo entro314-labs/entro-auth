@@ -1,6 +1,6 @@
-import type { User } from "better-auth";
-import { organization } from "better-auth/plugins";
-import { getTestInstance } from "better-auth/test";
+import type { User } from "entro-auth";
+import { organization } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { sso } from "..";

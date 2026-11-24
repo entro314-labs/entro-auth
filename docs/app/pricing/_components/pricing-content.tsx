@@ -531,7 +531,7 @@ export function PricingContent() {
 				className="flex items-center gap-4 px-5 py-3.5 border border-foreground/10 rounded-sm bg-foreground/2"
 			>
 				<p className="flex-1 text-[13px] text-foreground/75 leading-relaxed">
-					The Better Auth framework is{" "}
+					The Entro Auth framework is{" "}
 					<span className="text-foreground">free and open source</span>. Pricing
 					below is for our managed infrastructure.
 				</p>

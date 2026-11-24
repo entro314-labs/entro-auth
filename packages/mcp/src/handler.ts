@@ -1,12 +1,12 @@
-import type { Awaitable } from "@better-auth/core";
-import { isLoopbackHost } from "@better-auth/core/utils/host";
-import { createResourceServerChallenge } from "@better-auth/oauth-provider";
-import { withExposedHeaders } from "@better-auth/oauth-provider/internal";
+import type { Awaitable } from "@entro-auth/core";
+import { isLoopbackHost } from "@entro-auth/core/utils/host";
+import { createResourceServerChallenge } from "@entro-auth/oauth-provider";
+import { withExposedHeaders } from "@entro-auth/oauth-provider/internal";
 import type {
 	DpopReplayStore,
 	VerifyAccessTokenOptions,
 	VerifyAccessTokenRequestOptions,
-} from "better-auth/oauth2";
+} from "entro-auth/oauth2";
 import {
 	createDpopNonce,
 	DPOP_NONCE_HEADER,
@@ -14,7 +14,7 @@ import {
 	isInsufficientScopeError,
 	requestToResourceInput,
 	verifyAccessTokenRequest,
-} from "better-auth/oauth2";
+} from "entro-auth/oauth2";
 import type { JWTPayload, JWTVerifyOptions } from "jose";
 
 export interface McpProtectedRequestHandlerOptions {
@@ -60,7 +60,7 @@ export interface McpProtectedRequestHandlerOptions {
 		 * proofs in, so it defaults to a process-local in-memory store. That is
 		 * safe only for a single long-lived instance. For multiple instances or
 		 * serverless, pass a shared store, such as
-		 * `createDpopReplayStore(await auth.$context)` from `better-auth/oauth2`.
+		 * `createDpopReplayStore(await auth.$context)` from `entro-auth/oauth2`.
 		 */
 		replayStore?: DpopReplayStore;
 		/**

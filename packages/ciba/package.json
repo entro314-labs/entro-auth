@@ -1,7 +1,7 @@
 {
-  "name": "@better-auth/ciba",
+  "name": "@entro-auth/ciba",
   "version": "1.8.0-beta.11",
-  "description": "Client-Initiated Backchannel Authentication (CIBA) plugin for Better Auth",
+  "description": "Client-Initiated Backchannel Authentication (CIBA) plugin for Entro Auth",
   "type": "module",
   "license": "MIT",
   "homepage": "https://www.better-auth.com/docs/plugins/ciba",
@@ -20,7 +20,7 @@
     "oauth2",
     "oidc",
     "typescript",
-    "better-auth"
+    "entro-auth"
   ],
   "publishConfig": {
     "access": "public"
@@ -59,17 +59,17 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/core": "workspace:*",
-    "@better-auth/oauth-provider": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "@entro-auth/oauth-provider": "workspace:*",
     "@better-auth/utils": "catalog:",
-    "better-auth": "workspace:*",
+    "entro-auth": "workspace:*",
     "jose": "^6.2.3",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@better-auth/core": "workspace:^",
-    "@better-auth/oauth-provider": "workspace:^",
-    "better-auth": "workspace:^",
+    "@entro-auth/core": "workspace:^",
+    "@entro-auth/oauth-provider": "workspace:^",
+    "entro-auth": "workspace:^",
     "better-call": "catalog:peer"
   }
 }

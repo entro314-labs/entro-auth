@@ -1,8 +1,8 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { HIDE_METADATA } from "@better-auth/core/api";
-import type { OAuthProvider } from "@better-auth/core/oauth2";
-import { getAuthStateVerificationIdentifier } from "@better-auth/core/utils/state";
-import { APIError, createAuthEndpoint } from "better-auth/api";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { HIDE_METADATA } from "@entro-auth/core/api";
+import type { OAuthProvider } from "@entro-auth/core/oauth2";
+import { getAuthStateVerificationIdentifier } from "@entro-auth/core/utils/state";
+import { APIError, createAuthEndpoint } from "entro-auth/api";
 import * as z from "zod";
 
 /**
@@ -73,7 +73,7 @@ export const expoAuthorizationProxy = createAuthEndpoint(
 
 		// This endpoint sets an OAuth state cookie and redirects, so the target
 		// must be an external provider authorization endpoint. Reject malformed
-		// or non-https targets and any same-origin Better Auth URL: a same-origin
+		// or non-https targets and any same-origin Entro Auth URL: a same-origin
 		// target would allow a state cookie to be planted and a
 		// login-CSRF / session-fixation flow through the auth domain.
 		// FIXME(next): bind the redirect to a server-generated, signed proxy

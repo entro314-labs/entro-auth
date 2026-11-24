@@ -1,14 +1,11 @@
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { DBAdapter } from "@better-auth/core/db/adapter";
-import {
-	createTelemetry,
-	getTelemetryAuthConfig,
-} from "@better-auth/telemetry";
-import { getAdapter } from "better-auth/db/adapter";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import { createTelemetry, getTelemetryAuthConfig } from "@entro-auth/telemetry";
 import chalk from "chalk";
 import { Command } from "commander";
+import { getAdapter } from "entro-auth/db/adapter";
 import yoctoSpinner from "yocto-spinner";
 import * as z from "zod";
 import { generateSchema } from "../generators";
@@ -203,7 +200,7 @@ async function generateAction(opts: any) {
 	if (schema.schemaProblems?.length) {
 		console.warn(
 			chalk.red.bold(
-				`⚠ ${schema.schemaProblems.length} ${schema.schemaProblems.length === 1 ? "column rejects" : "columns reject"} every insert Better Auth makes. No migration fixes this.`,
+				`⚠ ${schema.schemaProblems.length} ${schema.schemaProblems.length === 1 ? "column rejects" : "columns reject"} every insert Entro Auth makes. No migration fixes this.`,
 			),
 		);
 		for (const problem of schema.schemaProblems) {

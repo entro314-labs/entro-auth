@@ -2,7 +2,7 @@
 icon: infrastructureServicesEmail
 sidebarTitle: "Email"
 title: Email Service
-description: Better Auth Infrastructure provides a managed transactional email service with pre-built templates for common authentication flows. Send verification emails, password resets, invitations, and more without managing email infrastructure.
+description: Entro Auth Infrastructure provides a managed transactional email service with pre-built templates for common authentication flows. Send verification emails, password resets, invitations, and more without managing email infrastructure.
 ---
 
 ## Overview
@@ -19,7 +19,7 @@ The email service offers:
 
 ## Installation
 
-The email service is included in `@better-auth/infra`. Install the package and set `BETTER_AUTH_API_KEY` as described in [Getting Started](/docs/infrastructure/getting-started).
+The email service is included in `@better-auth/infra`. Install the package and set `ENTRO_AUTH_API_KEY` as described in [Getting Started](/docs/infrastructure/getting-started).
 
 ```ts
 import { sendEmail } from "@better-auth/infra";
@@ -54,7 +54,7 @@ To reuse credentials across calls:
 import { createEmailSender } from "@better-auth/infra";
 
 const emailSender = createEmailSender({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
 });
 
 await emailSender.send({
@@ -67,16 +67,16 @@ await emailSender.send({
 });
 ```
 
-## Use with Better Auth
+## Use with Entro Auth
 
-`dash()` does not send these emails for you. Pass `sendEmail` into Better Auth's email callbacks. Keep the callbacks `async` and `await` the send:
+`dash()` does not send these emails for you. Pass `sendEmail` into Entro Auth's email callbacks. Keep the callbacks `async` and `await` the send:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { organization } from "better-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { organization } from "entro-auth/plugins";
 import { sendEmail } from "@better-auth/infra";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   emailAndPassword: {
     enabled: true,
     async sendResetPassword({ user, url }) {
@@ -139,11 +139,11 @@ export const auth = betterAuth({
 ```
 
 <Callout type="info">
-  On serverless, set [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks) to your platform's `waitUntil`. Better Auth then passes this callback promise to the handler on password reset, sign-up verification, and invitations, so the HTTP response does not wait for delivery.
+  On serverless, set [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks) to your platform's `waitUntil`. Entro Auth then passes this callback promise to the handler on password reset, sign-up verification, and invitations, so the HTTP response does not wait for delivery.
 </Callout>
 
 <Callout type="warn">
-  `/send-verification-email` awaits `sendVerificationEmail` and does not use `backgroundTasks`. That request waits for delivery. Do not `void` the send in any of these callbacks: Better Auth can only track a promise the callback returns.
+  `/send-verification-email` awaits `sendVerificationEmail` and does not use `backgroundTasks`. That request waits for delivery. Do not `void` the send in any of these callbacks: Entro Auth can only track a promise the callback returns.
 </Callout>
 
 ## Available Templates
@@ -395,12 +395,12 @@ await sendEmail({
 
 | Option       | Type     | Description                                                                                                  |
 | ------------ | -------- | ------------------------------------------------------------------------------------------------------------ |
-| `apiKey`     | `string` | Your API key. Falls back to `BETTER_AUTH_API_KEY`.                                                           |
-| `apiUrl`     | `string` | Better Auth Infrastructure API URL. Default: `https://dash.better-auth.com`                                  |
+| `apiKey`     | `string` | Your API key. Falls back to `ENTRO_AUTH_API_KEY`.                                                            |
+| `apiUrl`     | `string` | Entro Auth Infrastructure API URL. Default: `https://dash.better-auth.com`                                   |
 | `apiOptions` | `object` | HTTP client options. Accepts `timeout?: number` (ms, default `3000`) and `headers?: Record<string, string>`. |
 | `apiTimeout` | `number` | Deprecated alias for `apiOptions.timeout`.                                                                   |
 
-Pass this object to `createEmailSender`, or as the second argument to `sendEmail` / `sendBulkEmails`. If you omit `apiKey` or `apiUrl`, the client reads `BETTER_AUTH_API_KEY` and `BETTER_AUTH_API_URL`.
+Pass this object to `createEmailSender`, or as the second argument to `sendEmail` / `sendBulkEmails`. If you omit `apiKey` or `apiUrl`, the client reads `ENTRO_AUTH_API_KEY` and `ENTRO_AUTH_API_URL`.
 
 ## API Reference
 
@@ -413,13 +413,13 @@ async function sendEmail<T extends EmailTemplateId>(
 ): Promise<SendEmailResult>
 ```
 
-| Property    | Type                        | Required | Description                                                                                                                                                         |
-| ----------- | --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `template`  | `EmailTemplateId`           | Yes      | Template to send. Variables are typed from this ID.                                                                                                                 |
-| `to`        | `string`                    | Yes      | Recipient email address.                                                                                                                                            |
-| `variables` | `EmailTemplateVariables<T>` | Yes      | Template variables. Required and optional fields depend on `template`.                                                                                              |
-| `subject`   | `string`                    | No       | Subject override. Uses the template default when omitted.                                                                                                           |
-| `clientIp`  | `string`                    | No       | End-user IP for abuse limits. Omit in Better Auth callbacks. If you send outside a request, pass only an IP your server determined — never a client-supplied value. |
+| Property    | Type                        | Required | Description                                                                                                                                                        |
+| ----------- | --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `template`  | `EmailTemplateId`           | Yes      | Template to send. Variables are typed from this ID.                                                                                                                |
+| `to`        | `string`                    | Yes      | Recipient email address.                                                                                                                                           |
+| `variables` | `EmailTemplateVariables<T>` | Yes      | Template variables. Required and optional fields depend on `template`.                                                                                             |
+| `subject`   | `string`                    | No       | Subject override. Uses the template default when omitted.                                                                                                          |
+| `clientIp`  | `string`                    | No       | End-user IP for abuse limits. Omit in Entro Auth callbacks. If you send outside a request, pass only an IP your server determined — never a client-supplied value. |
 
 ### createEmailSender
 

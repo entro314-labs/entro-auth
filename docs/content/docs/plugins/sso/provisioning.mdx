@@ -5,15 +5,15 @@ title: SSO users and organizations
 description: Control how SSO identities map to users, run provisioning code, and add users to organizations.
 ---
 
-Every SSO sign-in ends with a Better Auth user.
+Every SSO sign-in ends with a Entro Auth user.
 
 ## How SSO users are matched
 
-Better Auth stores each SSO identity as an `account` keyed by the provider ID and the OIDC `sub` claim or the SAML `NameID`. Only that pair identifies the person, not the email ([OIDC Core §5.7](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability), [SAML Core §2.2.3](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)). A provider can assert any email address. Better Auth links by email only when the checks below pass.
+Entro Auth stores each SSO identity as an `account` keyed by the provider ID and the OIDC `sub` claim or the SAML `NameID`. Only that pair identifies the person, not the email ([OIDC Core §5.7](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability), [SAML Core §2.2.3](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)). A provider can assert any email address. Entro Auth links by email only when the checks below pass.
 
 * **Returning account.** The user who owns the account signs in.
 * **New account, no user with that email.** A new user is created with `emailVerified: false`. To refuse users you have not provisioned, use [`resolveUser`](#resolve-sso-users) with `{ action: "reject" }`.
-* **New account, a user with that email exists.** Better Auth links the account in these cases:
+* **New account, a user with that email exists.** Entro Auth links the account in these cases:
 
   * [`resolveUser`](#resolve-sso-users) returns `link`. The account is linked to the `userId` it names.
   * All of these hold. The account is linked to the user with that email.
@@ -45,7 +45,7 @@ sso({
 
 ### Update profiles on sign-in
 
-Better Auth sets the user's profile only when it creates the user. To refresh the profile on every sign-in, set `overrideUserInfo: true` on an OIDC provider. Each sign-in then overwrites the user's `name`, `email`, `image`, and mapped additional fields with the IdP's values, after `mapProfileToUser` when it is set. Enable it only for IdPs that control their users' email addresses.
+Entro Auth sets the user's profile only when it creates the user. To refresh the profile on every sign-in, set `overrideUserInfo: true` on an OIDC provider. Each sign-in then overwrites the user's `name`, `email`, `image`, and mapped additional fields with the IdP's values, after `mapProfileToUser` when it is set. Enable it only for IdPs that control their users' email addresses.
 
 * A changed email is stored unverified, unless the deprecated `trustEmailVerified` option is on and the IdP reports that same address verified. An email from `mapProfileToUser` that differs from the IdP's is always unverified.
 * Set it per provider in the registration body. To apply it to every provider registered afterwards, set `defaultOverrideUserInfo: true` on the plugin.
@@ -53,7 +53,7 @@ Better Auth sets the user's profile only when it creates the user. To refresh th
 
 ## Providers without an email
 
-Better Auth needs an email to find, link, and create the user. It reads the email from the provider's `mapping`. For OIDC, the default is the `email` claim. For SAML, Better Auth takes the first of these that is present:
+Entro Auth needs an email to find, link, and create the user. It reads the email from the provider's `mapping`. For OIDC, the default is the `email` claim. For SAML, Entro Auth takes the first of these that is present:
 
 1. The `samlConfig.mapping.email` attribute, which defaults to `email`.
 2. The `NameID`, only when its `Format` is `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress`.
@@ -66,11 +66,11 @@ When no email is found, sign-in fails. OIDC redirects with `error=invalid_provid
 To sign in users from a provider that sends no email, return one from `mapProfileToUser`. It runs on every OIDC and SAML sign-in, after `mapping` is applied and before the user is looked up:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { createPlaceholderEmail } from "@better-auth/core/utils/email";
-import { sso } from "@better-auth/sso";
+import { entroAuth } from "entro-auth";
+import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
+import { sso } from "@entro-auth/sso";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         sso({
             mapProfileToUser: ({ providerId, accountKey, providerUser }) => ({
@@ -143,18 +143,18 @@ The email from the `NameID` is stored unverified. A `NameID` without `@` is skip
 
 ## Resolve SSO users
 
-To map an OIDC or SAML identity to an existing Better Auth user instead of relying on email matching, use `resolveUser`. The resolver runs on every SSO sign-in, after Better Auth has verified the protocol identity.
+To map an OIDC or SAML identity to an existing Entro Auth user instead of relying on email matching, use `resolveUser`. The resolver runs on every SSO sign-in, after Entro Auth has verified the protocol identity.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { sso } from "@better-auth/sso";
+import { entroAuth } from "entro-auth";
+import { sso } from "@entro-auth/sso";
 import {
     findProvisionedUserByAccountKey,
     validateOIDCClaims,
     validateSAMLAttributes,
 } from "@/lib/provisioning";
 
-const auth = betterAuth({
+const auth = entroAuth({
     plugins: [
         sso({
             resolveUser: async (input, context) => {

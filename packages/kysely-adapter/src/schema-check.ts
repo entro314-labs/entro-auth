@@ -2,8 +2,8 @@ import type {
 	ExpectedSchema,
 	IntrospectedTable,
 	SchemaFinding,
-} from "@better-auth/core/db/internal";
-import { diffSchema } from "@better-auth/core/db/internal";
+} from "@entro-auth/core/db/internal";
+import { diffSchema } from "@entro-auth/core/db/internal";
 import type { Kysely, TableMetadata } from "kysely";
 import {
 	ColumnNode,

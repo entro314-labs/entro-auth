@@ -7,7 +7,7 @@ import {
 	it,
 	vi,
 } from "vitest";
-import type { BetterAuthOptions } from "../types";
+import type { EntroAuthOptions } from "../types";
 import {
 	createSchemaCheck,
 	invalidateSchemaChecks,
@@ -236,7 +236,7 @@ describe("createSchemaCheck", () => {
 describe("checksSchema", () => {
 	it("accepts only a boolean validation option", () => {
 		type DatabaseOptions = NonNullable<
-			NonNullable<BetterAuthOptions["advanced"]>["database"]
+			NonNullable<EntroAuthOptions["advanced"]>["database"]
 		>;
 		expectTypeOf<DatabaseOptions["validateSchema"]>().toEqualTypeOf<
 			boolean | undefined

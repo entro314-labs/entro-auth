@@ -4,7 +4,7 @@ import * as z from "zod";
 export const runtime = "edge";
 
 const ogSchema = z.object({
-	heading: z.string().trim().min(1).max(200).default("Better Auth"),
+	heading: z.string().trim().min(1).max(200).default("Entro Auth"),
 	section: z.string().trim().max(40).optional(),
 	version: z.string().trim().max(20).optional(),
 });
@@ -59,7 +59,7 @@ export async function GET(req: Request) {
 			),
 			fetch(
 				new URL(
-					"../../../public/branding/svg/better-auth-mark-light.svg",
+					"../../../public/branding/svg/entro-auth-mark-light.svg",
 					import.meta.url,
 				),
 			).then((res) => res.text()),
@@ -109,7 +109,7 @@ export async function GET(req: Request) {
 					style={{ padding: "84px 240px 84px 96px" }}
 				>
 					<div tw="flex items-center">
-						<img src={markUri} width={56} height={42} alt="Better Auth" />
+						<img src={markUri} width={56} height={42} alt="Entro Auth" />
 						<div
 							tw="flex"
 							style={{

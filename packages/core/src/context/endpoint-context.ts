@@ -1,8 +1,8 @@
-import type { AsyncLocalStorage } from "@better-auth/core/async_hooks";
-import { getAsyncLocalStorage } from "@better-auth/core/async_hooks";
+import type { AsyncLocalStorage } from "@entro-auth/core/async_hooks";
+import { getAsyncLocalStorage } from "@entro-auth/core/async_hooks";
 import type { EndpointContext, InputContext } from "better-call";
 import type { AuthContext } from "../types";
-import { __getBetterAuthGlobal, __getCurrentEndpointContext } from "./global";
+import { __getCurrentEndpointContext, __getEntroAuthGlobal } from "./global";
 
 export type AuthEndpointContext = Partial<
 	InputContext<string, any> & EndpointContext<string, any>
@@ -13,7 +13,7 @@ export type AuthEndpointContext = Partial<
 type AuthEndpointContextStorage = AsyncLocalStorage<AuthEndpointContext>;
 
 const getExistingEndpointContextStorage = () => {
-	return __getBetterAuthGlobal().context.endpointContextAsyncStorage as
+	return __getEntroAuthGlobal().context.endpointContextAsyncStorage as
 		| AuthEndpointContextStorage
 		| undefined;
 };
@@ -24,7 +24,7 @@ const getOrCreateEndpointContextStorage = async () => {
 		return existing;
 	}
 	const AsyncLocalStorage = await getAsyncLocalStorage();
-	const globalContext = __getBetterAuthGlobal().context;
+	const globalContext = __getEntroAuthGlobal().context;
 	const storage = (globalContext.endpointContextAsyncStorage ??=
 		new AsyncLocalStorage<AuthEndpointContext>()) as AuthEndpointContextStorage;
 	return storage;
