@@ -52,7 +52,7 @@
     }
   },
   "bin": {
-    "@entro314labs/entro-auth": "./dist/index.mjs",
+    "entro-auth": "./dist/index.mjs",
     "auth": "./dist/index.mjs"
   },
   "dependencies": {
