@@ -98,6 +98,20 @@ export interface PasskeyAuthenticationOptions {
 
 export interface PasskeyOptions {
 	/**
+	 * Let a passkey answer the two-factor plugin's second step, after a password.
+	 *
+	 * An account with two-factor on and a passkey registered is then offered the
+	 * passkey beside its other methods, and `twoFactor.enable({ method: "passkey" })`
+	 * turns two-factor on for an account whose only second step is a passkey.
+	 * Needs the two-factor plugin.
+	 *
+	 * This is separate from signing in with a passkey alone, which never asks
+	 * for a second step.
+	 *
+	 * @default false
+	 */
+	secondFactor?: boolean | undefined;
+	/**
 	 * A unique identifier for your website. 'localhost' is okay for
 	 * local dev
 	 *

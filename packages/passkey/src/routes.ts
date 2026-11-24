@@ -33,6 +33,7 @@ import { setSessionCookie } from "entro-auth/cookies";
 import { generateRandomString } from "entro-auth/crypto";
 import * as z from "zod";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
+import { assertNotOnlySecondFactor } from "./second-factor-guard";
 import type {
 	Passkey,
 	PasskeyExtensionsResolver,
@@ -42,14 +43,14 @@ import type {
 } from "./types";
 import { getExpectedOrigins, getRpID } from "./utils";
 
-type PasskeyCeremony = "registration" | "authentication";
+type PasskeyCeremony = "registration" | "authentication" | "second-factor";
 
 /**
  * The stored challenge value tagged with the ceremony that minted it.
  * Registration and authentication share one cookie and one challenge row, so
  * the verifiers must reject a challenge minted by the other ceremony.
  */
-type StoredChallengeValue = WebAuthnChallengeValue & {
+export type StoredChallengeValue = WebAuthnChallengeValue & {
 	type?: PasskeyCeremony;
 	registrationSource?:
 		| { type: "session"; tokenHash: string }
@@ -91,11 +92,14 @@ async function getRegistrationSource(
 
 type WithRequired<T, K extends keyof T> = T & { [P in K]-?: T[P] };
 
-type RequiredPassKeyOptions = WithRequired<PasskeyOptions, "advanced"> & {
+export type RequiredPassKeyOptions = WithRequired<
+	PasskeyOptions,
+	"advanced"
+> & {
 	advanced: Required<PasskeyOptions["advanced"]>;
 };
 
-const expectedOriginUnavailable = (ctx: GenericEndpointContext) => {
+export const expectedOriginUnavailable = (ctx: GenericEndpointContext) => {
 	ctx.context.logger.error(PASSKEY_ERROR_CODES.ORIGIN_NOT_CONFIGURED.message);
 	return APIError.from(
 		"INTERNAL_SERVER_ERROR",
@@ -103,7 +107,7 @@ const expectedOriginUnavailable = (ctx: GenericEndpointContext) => {
 	);
 };
 
-const resolveExtensions = async (
+export const resolveExtensions = async (
 	extensions: PasskeyExtensionsResolver | undefined,
 	ctx: GenericEndpointContext,
 ): Promise<AuthenticationExtensionsClientInputs | undefined> => {
@@ -1196,6 +1200,7 @@ export const deletePasskey = createAuthEndpoint(
 		},
 	},
 	async (ctx) => {
+		await assertNotOnlySecondFactor(ctx);
 		await ctx.context.adapter.delete({
 			model: "passkey",
 			where: [{ field: "id", value: ctx.body.id }],
