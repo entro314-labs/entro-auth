@@ -70,6 +70,12 @@ Each method needs its server plugin and its client plugin:
 | `social`                | `socialProviders`                       | none; pass the block the same `providers`     |
 
 <Callout type="info">
+  The blocks show the server's own message for a refused sign in, such as a wrong password, not one of their `labels`. To translate what people read, translate both: the `labels`, and the server's messages with the [i18n plugin](/docs/plugins/i18n).
+</Callout>
+
+`SignIn` and `SignupForm` are cards with a title of their own. Put them on a page; inside Iris `DialogContent`, which has a title and a frame as well, they read as a card in a card.
+
+<Callout type="info">
   The methods have to be named. An auth client answers for any plugin, installed or not, so the handlers cannot ask it which ones you use.
 </Callout>
 
