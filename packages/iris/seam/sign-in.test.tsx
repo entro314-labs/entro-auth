@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SignIn } from "@/registry/blocks/sign-in/sign-in";
 import { signInHandlers } from "../src";
+import { cookieJar } from "../src/cookie-jar";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 MotionGlobalConfig.skipAnimations = true;
@@ -34,7 +35,7 @@ describe("Iris UI SignIn on an Entro Auth client", () => {
 
 	it("signs in with the code the server sent", async () => {
 		const sent: { email: string; otp: string; type: string }[] = [];
-		const { client, auth } = await getTestInstance(
+		const { client } = await getTestInstance(
 			{
 				plugins: [
 					emailOTP({
@@ -44,7 +45,7 @@ describe("Iris UI SignIn on an Entro Auth client", () => {
 					}),
 				],
 			},
-			{ clientOptions: { plugins: [emailOTPClient()] } },
+			{ clientOptions: { plugins: [emailOTPClient(), cookieJar()] } },
 		);
 		const onSignIn = vi.fn();
 		const container = document.body.appendChild(document.createElement("div"));
@@ -93,11 +94,7 @@ describe("Iris UI SignIn on an Entro Auth client", () => {
 			expect.objectContaining({ email }),
 			"Email code",
 		);
-		// The session the server opened; happy-dom keeps no cookies to ask with.
-		const { internalAdapter } = await auth.$context;
-		const stored = await internalAdapter.findUserByEmail(email);
-		if (!stored) throw new Error("The server has no such user");
-		expect(await internalAdapter.listSessions(stored.user.id)).toHaveLength(1);
+		expect((await client.getSession()).data?.user.email).toBe(email);
 
 		await act(async () => {
 			root.unmount();

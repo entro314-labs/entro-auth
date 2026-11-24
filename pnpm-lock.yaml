@@ -1165,6 +1165,9 @@ importers:
       '@entro-auth/core':
         specifier: workspace:*
         version: link:../core
+      '@entro-auth/passkey':
+        specifier: workspace:*
+        version: link:../passkey
       entro-auth:
         specifier: workspace:*
         version: link:../entro-auth

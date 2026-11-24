@@ -46,6 +46,7 @@
   },
   "devDependencies": {
     "@entro-auth/core": "workspace:*",
+    "@entro-auth/passkey": "workspace:*",
     "entro-auth": "workspace:*",
     "happy-dom": "^21.0.4",
     "tsdown": "catalog:",
