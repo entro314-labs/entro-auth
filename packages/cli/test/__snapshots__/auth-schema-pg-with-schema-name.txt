@@ -6,6 +6,7 @@ import {
   boolean,
   integer,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const authSchema = pgSchema("auth");
@@ -93,13 +94,15 @@ export const twoFactor = authSchema.table(
     backupCodes: text("backup_codes").notNull(),
     userId: text("user_id")
       .notNull()
-      .unique()
       .references(() => user.id, { onDelete: "cascade" }),
     verified: boolean("verified").default(true),
     failedVerificationCount: integer("failed_verification_count").default(0),
     lockedUntil: timestamp("locked_until"),
   },
-  (table) => [index("twoFactor_secret_idx").on(table.secret)],
+  (table) => [
+    uniqueIndex("twoFactor_userId_unique").on(table.userId),
+    index("twoFactor_secret_idx").on(table.secret),
+  ],
 );
 
 export const authRelations = defineRelationsPart(
@@ -114,7 +117,7 @@ export const authRelations = defineRelationsPart(
         from: r.user.id,
         to: r.account.userId,
       }),
-      twoFactor: r.one.twoFactor({
+      twoFactors: r.many.twoFactor({
         from: r.user.id,
         to: r.twoFactor.userId,
       }),

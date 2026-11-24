@@ -1,5 +1,11 @@
 import { defineRelationsPart, sql } from "drizzle-orm";
-import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
+import {
+  sqliteTable,
+  text,
+  integer,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 export const custom_user = sqliteTable("custom_user", {
   id: integer("id", { mode: "number" }).primaryKey({ autoIncrement: true }),
@@ -106,8 +112,8 @@ export const twoFactor = sqliteTable(
     lockedUntil: integer("locked_until", { mode: "timestamp_ms" }),
   },
   (table) => [
+    uniqueIndex("twoFactor_userId_unique").on(table.userId),
     index("twoFactor_secret_idx").on(table.secret),
-    index("twoFactor_userId_idx").on(table.userId),
   ],
 );
 
