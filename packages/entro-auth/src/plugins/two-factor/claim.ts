@@ -124,10 +124,11 @@ export async function withTwoFactorClaim<T>(
 	// What the member holds while the claim is this call's: when it runs out,
 	// the token, and a removal that was announced and is not known to be done.
 	let announced = null as string | null;
-	const mine = () =>
-		announced === null
+	const holding = (announcement: string | null) =>
+		announcement === null
 			? `${expires}:${token}`
-			: `${expires}:${token}:${announced}`;
+			: `${expires}:${token}:${announcement}`;
+	const mine = () => holding(announced);
 	/** Whether the claim is this call's, after trying to take it from `from`. */
 	const take = async (from: string | null) => {
 		// A removal the last holder announced is carried, until it is done.
@@ -143,9 +144,18 @@ export async function withTwoFactorClaim<T>(
 	};
 	/** Replaces what is announced, if the claim is still this call's. */
 	const announce = async (next: string | null) => {
-		const from = mine();
-		announced = next;
-		return !!(await write(from, mine()));
+		const to = holding(next);
+		let written: boolean;
+		try {
+			written = !!(await write(mine(), to));
+		} catch (error) {
+			// Landed or not: only looking tells.
+			if ((await current()) !== to) throw error;
+			written = true;
+		}
+		// What this call takes the member to hold follows what it does hold.
+		if (written) announced = next;
+		return written;
 	};
 
 	let claimed = await take(null);
@@ -189,9 +199,18 @@ export async function withTwoFactorClaim<T>(
 			if (!(await announce(PASSKEY + passkeyId))) throw timedOut();
 		},
 		async removedPasskey() {
-			// Not this call's any more: whoever took the account over has seen
-			// the announcement, and done with it what it says.
-			await announce(null);
+			// A miss means the claim is not this call's any more: whoever took
+			// the account over has seen the announcement, and done what it
+			// says. A failure leaves it for whoever comes next, to the same
+			// end. Either way the passkey is removed, which is the answer.
+			try {
+				await announce(null);
+			} catch (error) {
+				logger.error(
+					`The removal of a passkey of user ${userId} is done, and could not be withdrawn from the account's claim. The next change to the account withdraws it.`,
+					error,
+				);
+			}
 		},
 	};
 	try {

@@ -827,6 +827,113 @@ describe("turning two-factor on with a passkey", () => {
 		).toBe(0);
 	});
 
+	it("is not discarded by sent codes being turned on, when it was started over meanwhile", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const { testUser, session, call, row, ctx } = await started({
+			sendOTP: true,
+		});
+		const enable = (method: string) =>
+			call(session.headers, "/two-factor/enable", {
+				password: testUser.password,
+				method,
+			});
+		const drop = ctx.adapter.consumeOne.bind(ctx.adapter);
+		let restarted: Awaited<ReturnType<typeof call>> | undefined;
+		let held = false;
+		vi.spyOn(ctx.adapter, "consumeOne").mockImplementation((async (
+			query: Parameters<typeof drop>[0],
+		) => {
+			// The discard is on its way. Its claim runs out, and the passkey
+			// setup is started over: the same row, with new codes.
+			if (query.model === "twoFactor" && !held) {
+				held = true;
+				vi.setSystemTime(Date.now() + 31_000);
+				restarted = await enable("passkey");
+			}
+			return drop(query);
+		}) as typeof ctx.adapter.consumeOne);
+
+		await enable("otp");
+
+		// The codes that were just shown are still stored.
+		expect(restarted?.body.backupCodes).toHaveLength(10);
+		expect(await row()).toMatchObject({ verified: false });
+	});
+
+	it("is not marked finished by a passkey step that was sent for the setup before it", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		const { testUser, session, call, answer, isOn, row, ctx } = await started();
+		const write = ctx.adapter.incrementOne.bind(ctx.adapter);
+		let held = false;
+		vi.spyOn(ctx.adapter, "incrementOne").mockImplementation((async (
+			query: Parameters<typeof write>[0],
+		) => {
+			// The mark is on its way. Its claim runs out, and the setup is
+			// started over, with new codes.
+			if (
+				query.model === "twoFactor" &&
+				query.set?.verified === true &&
+				!held
+			) {
+				held = true;
+				vi.setSystemTime(Date.now() + 31_000);
+				await call(session.headers, "/two-factor/enable", {
+					password: testUser.password,
+					method: "passkey",
+				});
+			}
+			return write(query);
+		}) as typeof ctx.adapter.incrementOne);
+
+		const stale = await answer(session.headers, "ada-key");
+
+		expect(stale.status).not.toBe(200);
+		expect(await isOn()).toBe(false);
+		// The setup that was started over is still waiting for its passkey.
+		expect((await row())?.verified).toBe(false);
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+		expect(await isOn()).toBe(true);
+	});
+
+	it("answers that the passkey is removed when only withdrawing the announcement failed", async () => {
+		const { user, key, session, call, ctx } = await started();
+		const write = ctx.adapter.incrementOne.bind(ctx.adapter);
+		let announcements = 0;
+		vi.spyOn(ctx.adapter, "incrementOne").mockImplementation((async (
+			query: Parameters<typeof write>[0],
+		) => {
+			// The second write of the claim after it is taken: the withdrawal.
+			if (
+				query.model === "user" &&
+				typeof query.where?.[1]?.value === "string" &&
+				String(query.where[1].value).includes(":passkey:") &&
+				announcements++ === 0
+			) {
+				throw new Error("the database went away");
+			}
+			return write(query);
+		}) as typeof ctx.adapter.incrementOne);
+
+		const removed = await call(session.headers, "/passkey/delete-passkey", {
+			id: key.id,
+		});
+
+		expect(removed.body).toEqual({ status: true });
+		expect(
+			await ctx.adapter.count({
+				model: "passkey",
+				where: [{ field: "userId", value: user.id }],
+			}),
+		).toBe(0);
+		// And the account is not left claimed: the next change gets through.
+		vi.restoreAllMocks();
+		const next = await call(session.headers, "/two-factor/enable", {
+			password: "test123456",
+			method: "totp",
+		});
+		expect(next.status).toBe(200);
+	});
+
 	it("removes a passkey whose removal was announced by a request that was not heard of again", async () => {
 		const { user, key, session, answer, isOn, ctx } = await started();
 		// As that request left the claim: run out, with the removal in it.

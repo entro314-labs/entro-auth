@@ -90,11 +90,9 @@ async function replaceRow(
 			...(set.backupCodes === undefined
 				? []
 				: [{ field: "backupCodes", value: existing.backupCodes }]),
-			// A setup that was read unfinished must not have been
+			// As it was read, finished or not: a setup must not have been
 			// finished since.
-			...(existing.verified === false
-				? [{ field: "verified", value: false }]
-				: []),
+			{ field: "verified", value: existing.verified ?? null },
 		],
 		increment: {},
 		set,
