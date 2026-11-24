@@ -130,12 +130,17 @@ async function changeSecret(
  * - An account has one row: `userId` is unique. Of two calls that found no
  *   row, the database refuses the second.
  * - A row that was read is replaced only if it is still what was read.
- * - Last, the row is read again and has to hold what this call wrote.
+ * - Last, the row is read again and has to hold the secret this call wrote.
  *
  * A database that has not been migrated to the unique `userId` yet can hold
  * two rows for an account after such a race, as it could before.
  *
- * @throws `SETUP_ALREADY_STARTED` (409) for the call that lost.
+ * @returns Whether the backup codes this call wrote are the stored ones. They
+ * are not when new codes were asked for at the same moment: whoever asked was
+ * shown those, and this call must show none. Its secret is the stored one all
+ * the same, so that is no conflict.
+ * @throws `SETUP_ALREADY_STARTED` (409) for the call whose secret is not the
+ * stored one.
  */
 async function writeSetup(
 	ctx: GenericEndpointContext,
@@ -171,12 +176,8 @@ async function writeSetup(
 				where: [{ field: "id", value: id }],
 			})
 		: null;
-	if (
-		stored?.secret !== setup.secret ||
-		stored.backupCodes !== setup.backupCodes
-	) {
-		throw conflict();
-	}
+	if (stored?.secret !== setup.secret) throw conflict();
+	return stored.backupCodes === setup.backupCodes;
 }
 
 /**
@@ -400,11 +401,20 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						);
 						// Two-factor is off, so a row is a setup that was left:
 						// this replaces it.
-						await writeSetup(ctx, opts.twoFactorTable, user.id, existing, {
-							secret: BACKUP_CODES_ONLY,
-							backupCodes: backupCodes.encryptedBackupCodes,
-							verified: false,
-						});
+						const stored = await writeSetup(
+							ctx,
+							opts.twoFactorTable,
+							user.id,
+							existing,
+							{
+								secret: BACKUP_CODES_ONLY,
+								backupCodes: backupCodes.encryptedBackupCodes,
+								verified: false,
+							},
+						);
+						// A passkey setup has no secret of its own: with other
+						// codes stored, nothing of this call's is.
+						if (!stored) throw conflict();
 						const started: PasskeySetup = {
 							method: "passkey",
 							backupCodes: backupCodes.backupCodes,
@@ -482,7 +492,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							ctx.context.secretConfig,
 							backupCodeOptions,
 						);
-						await writeSetup(
+						const stored = await writeSetup(
 							ctx,
 							opts.twoFactorTable,
 							user.id,
@@ -493,7 +503,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 								verified,
 							},
 						);
-						backupCodes = issued.backupCodes;
+						if (stored) backupCodes = issued.backupCodes;
 					}
 					if (options?.skipVerificationOnEnable) {
 						const updatedUser = await ctx.context.internalAdapter.updateUser(

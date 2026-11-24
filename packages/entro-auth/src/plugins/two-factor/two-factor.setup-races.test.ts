@@ -473,6 +473,48 @@ describe("a stored session that says two-factor is on when the database says off
 		expect(await isOn()).toBe(true);
 	});
 
+	it("does not hand out new backup codes while the database says two-factor is off", async () => {
+		const { auth, testUser, user, headers, lag } = await lagging();
+		const started = await auth.api.enableTwoFactor({
+			body: { password: testUser.password },
+			headers,
+		});
+		await lag();
+
+		const asked = await auth.api.generateBackupCodes({
+			body: { password: testUser.password },
+			headers,
+			asResponse: true,
+		});
+
+		expect(await asked.json()).toMatchObject({
+			code: "TWO_FACTOR_NOT_ENABLED",
+		});
+		// The setup that is waiting keeps the codes it was started with.
+		const stored = await auth.api.viewBackupCodes({
+			body: { userId: user.id },
+		});
+		expect(stored.backupCodes).toEqual(
+			started.method === "totp" ? started.backupCodes : null,
+		);
+	});
+
+	it("hands out new backup codes when the database says on, the other way round", async () => {
+		const { auth, testUser, headers, lagBehindOn } = await lagging();
+		await auth.api.enableTwoFactor({
+			body: { password: testUser.password },
+			headers,
+		});
+		await lagBehindOn();
+
+		const asked = await auth.api.generateBackupCodes({
+			body: { password: testUser.password },
+			headers,
+		});
+
+		expect(asked.backupCodes).toHaveLength(10);
+	});
+
 	it("keeps the backup codes of an account that has two-factor on, the other way round", async () => {
 		const { auth, testUser, user, headers, lagBehindOn } = await lagging();
 		const start = async () => {
@@ -534,6 +576,70 @@ describe("an authenticator app setup on an account that has two-factor on alread
 
 		expect(started.backupCodes).toHaveLength(10);
 		expect(await storedCodes()).toEqual(started.backupCodes);
+	});
+
+	it("stands when new backup codes are asked for while it is being written", async () => {
+		const { auth, headers, startApp } = await onBySentCodes();
+		const { adapter } = await auth.$context;
+		const create = adapter.create.bind(adapter);
+		vi.spyOn(adapter, "create").mockImplementation((async (
+			query: Parameters<typeof create>[0],
+		) => {
+			const created = await create(query);
+			// `generateBackupCodes`, between this call's write and its
+			// second look: whoever asked was shown the new codes.
+			if (query.model === "twoFactor") {
+				await adapter.update({
+					model: "twoFactor",
+					where: [{ field: "id", value: created.id }],
+					update: { backupCodes: "the codes asked for meanwhile" },
+				});
+			}
+			return created;
+		}) as typeof adapter.create);
+
+		// Not a conflict: the secret that is stored is this call's.
+		const started = await startApp();
+
+		// Its own codes are not the stored ones, so it shows none.
+		expect("backupCodes" in started).toBe(false);
+		const proved = await auth.api.verifyTOTP({
+			body: { code: await codeFor(started.totpURI) },
+			headers,
+			asResponse: true,
+		});
+		expect(proved.status).toBe(200);
+	});
+
+	it("stands when a backup code is used while it is being written", async () => {
+		const { auth, headers, startApp } = await onBySentCodes();
+		await startApp();
+		const { adapter } = await auth.$context;
+		const write = adapter.incrementOne.bind(adapter);
+		vi.spyOn(adapter, "incrementOne").mockImplementation((async (
+			query: Parameters<typeof write>[0],
+		) => {
+			const written = await write(query);
+			// A sign in spends one of the account's codes meanwhile.
+			if (query.model === "twoFactor" && written) {
+				await adapter.update({
+					model: "twoFactor",
+					where: [{ field: "id", value: (written as { id: string }).id }],
+					update: { backupCodes: "one code fewer" },
+				});
+			}
+			return written;
+		}) as typeof adapter.incrementOne);
+
+		const started = await startApp();
+
+		vi.restoreAllMocks();
+		const proved = await auth.api.verifyTOTP({
+			body: { code: await codeFor(started.totpURI) },
+			headers,
+			asResponse: true,
+		});
+		expect(proved.status).toBe(200);
 	});
 
 	it("keeps the codes the account holds, and does not show them again", async () => {

@@ -20,6 +20,7 @@ import {
 	assertTwoFactorNotLocked,
 	recordTwoFactorFailure,
 	resetTwoFactorFailures,
+	twoFactorIsOn,
 	verifyTwoFactor,
 } from "../verify-two-factor";
 
@@ -473,7 +474,10 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 				},
 				async (ctx) => {
 					const user = ctx.context.session.user as UserWithTwoFactor;
-					if (!user.twoFactorEnabled) {
+					// From the database: a session can lag behind it, and while
+					// two-factor is off the row is a setup whose codes were
+					// shown to whoever started it.
+					if (!(await twoFactorIsOn(ctx, user.id))) {
 						throw APIError.from(
 							"BAD_REQUEST",
 							TWO_FACTOR_ERROR_CODES.TWO_FACTOR_NOT_ENABLED,
