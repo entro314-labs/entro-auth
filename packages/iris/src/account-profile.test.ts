@@ -70,4 +70,45 @@ describe("account profile", () => {
 		// Still the old address: the change waits for the confirmation.
 		expect((await loadAccountProfile(client)).email).toBe(ada.email);
 	});
+
+	it("stores the URL of an uploaded photo, and removes it", async () => {
+		const { client } = await setup();
+		await client.signIn.email({ email: ada.email, password: ada.password });
+		const uploaded: string[] = [];
+		const handlers = accountProfileHandlers(client, {
+			async uploadPhoto(file) {
+				uploaded.push(file.name);
+				return `https://cdn.example.com/${file.name}`;
+			},
+		});
+
+		await handlers.onChangePhoto?.(new File(["pixels"], "ada.png"));
+		expect(uploaded).toEqual(["ada.png"]);
+		expect((await loadAccountProfile(client)).photo).toBe(
+			"https://cdn.example.com/ada.png",
+		);
+
+		await handlers.onRemovePhoto?.();
+		expect((await loadAccountProfile(client)).photo).toBeUndefined();
+	});
+
+	it("refuses a photo answered as a data URL, which the session cookie cannot hold", async () => {
+		const { client } = await setup();
+		await client.signIn.email({ email: ada.email, password: ada.password });
+		const handlers = accountProfileHandlers(client, {
+			uploadPhoto: async () => "data:image/png;base64,AAAA",
+		});
+
+		await expect(
+			handlers.onChangePhoto?.(new File(["pixels"], "ada.png")),
+		).rejects.toThrow("uploadPhoto has to answer the URL of the stored photo.");
+		expect((await loadAccountProfile(client)).photo).toBeUndefined();
+	});
+
+	it("offers no photo handlers without a place to store one", async () => {
+		const { client } = await setup();
+		const handlers = accountProfileHandlers(client);
+		expect(handlers.onChangePhoto).toBeUndefined();
+		expect(handlers.onRemovePhoto).toBeUndefined();
+	});
 });

@@ -12,6 +12,8 @@ export interface AccountProfileData {
 /** The handler props of the block. */
 export interface AccountProfileHandlers {
 	onSave: (name: string) => Promise<void>;
+	onChangePhoto?: (file: File) => Promise<void>;
+	onRemovePhoto?: () => Promise<void>;
 	onChangeEmail?: (email: string) => Promise<void>;
 }
 
@@ -27,7 +29,9 @@ export interface AccountProfileClient {
 			};
 		}>
 	>;
-	updateUser(input: { name: string }): Promise<ClientResponse<unknown>>;
+	updateUser(
+		input: { name: string } | { image: string | null },
+	): Promise<ClientResponse<unknown>>;
 	changeEmail(input: {
 		newEmail: string;
 		callbackURL?: string;
@@ -40,6 +44,12 @@ export interface AccountProfileOptions {
 	 * client cannot tell, so this is yours to say.
 	 */
 	changeEmail?: boolean;
+	/**
+	 * Store a photo and answer the URL it is served from. The auth server keeps
+	 * only that URL, and carries it in the session cookie, so a `data:` URL is
+	 * refused: it would not fit. Adds "Change photo" and "Remove photo".
+	 */
+	uploadPhoto?: (file: File) => Promise<string>;
 	/** Where the confirmation link of a new address lands. */
 	callbackURL?: string;
 	/** Called after a change, to load the data again. */
@@ -81,13 +91,29 @@ export function accountProfileHandlers(
 	client: AccountProfileClient,
 	options: AccountProfileOptions = {},
 ): AccountProfileHandlers {
-	const { callbackURL, onChange } = options;
+	const { callbackURL, onChange, uploadPhoto } = options;
 	const handlers: AccountProfileHandlers = {
 		async onSave(name) {
 			unwrap(await client.updateUser({ name }));
 			onChange?.();
 		},
 	};
+	if (uploadPhoto) {
+		handlers.onChangePhoto = async (file) => {
+			const url = await uploadPhoto(file);
+			if (url.startsWith("data:")) {
+				throw new Error(
+					"uploadPhoto has to answer the URL of the stored photo.",
+				);
+			}
+			unwrap(await client.updateUser({ image: url }));
+			onChange?.();
+		};
+		handlers.onRemovePhoto = async () => {
+			unwrap(await client.updateUser({ image: null }));
+			onChange?.();
+		};
+	}
 	if (options.changeEmail) {
 		handlers.onChangeEmail = async (email) => {
 			unwrap(
