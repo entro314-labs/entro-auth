@@ -17,7 +17,7 @@ description: Run the Iris UI sign-in, sign-up and reset-password blocks on an En
 Add the blocks with the shadcn CLI, and the handlers from npm:
 
 ```bash
-npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json
+npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-profile.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json
 ```
 
 ```package-install
@@ -130,6 +130,10 @@ signUpHandlers(authClient, {
 ```
 
 with a matching `user.additionalFields.productUpdates` on the server.
+
+## Account profile
+
+`loadAccountProfile(authClient)` answers the name, the address, the photo and whether the address is verified; `accountProfileHandlers(authClient, { changeEmail: true, callbackURL, onChange })` stores a new name and asks for a new address. Use them as the security page below does. `changeEmail` needs `user.changeEmail.enabled` on the server; the address changes once its confirmation link is opened, so the block keeps showing the old one until then.
 
 ## Account security
 
