@@ -143,22 +143,25 @@ async function syncVersion({
 try {
 	await rm(tempRoot, { recursive: true, force: true });
 	await mkdir(join(tempRoot, "worktrees"), { recursive: true });
-	await git(["init", "--quiet", repositoryDirectory]);
-	await git(["-C", repositoryDirectory, "remote", "add", "origin", repo]);
+	// Only the other release lines are cloned; with none there is nothing to fetch.
+	if (versionsToSync.length > 0) {
+		await git(["init", "--quiet", repositoryDirectory]);
+		await git(["-C", repositoryDirectory, "remote", "add", "origin", repo]);
 
-	await git([
-		"-C",
-		repositoryDirectory,
-		"fetch",
-		"--quiet",
-		"--depth=1",
-		"--filter=blob:none",
-		"origin",
-		...versionsToSync.map(
-			(version) =>
-				`+${version.commitSha ?? version.editBranch}:refs/docs-versions/${version.id.replaceAll(".", "-")}`,
-		),
-	]);
+		await git([
+			"-C",
+			repositoryDirectory,
+			"fetch",
+			"--quiet",
+			"--depth=1",
+			"--filter=blob:none",
+			"origin",
+			...versionsToSync.map(
+				(version) =>
+					`+${version.commitSha ?? version.editBranch}:refs/docs-versions/${version.id.replaceAll(".", "-")}`,
+			),
+		]);
+	}
 
 	const worktrees = [
 		{

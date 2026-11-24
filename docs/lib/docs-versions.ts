@@ -17,23 +17,16 @@ export interface DocsVersionConfig {
 	badge: string | null;
 }
 
+/**
+ * This fork documents one release line. Upstream also serves its older lines
+ * here, copied from its release branches at build time; those are Better Auth
+ * versions, not versions of this fork, so they are not listed.
+ */
 export const docsVersions = [
 	{
-		label: "v1.8 (Beta)",
+		label: "v1.8",
 		releaseLine: "1.8",
-		id: "beta",
-		badge: null,
-	},
-	{
-		label: "v1.7 (Latest)",
-		releaseLine: "1.7",
 		id: "latest",
-		badge: null,
-	},
-	{
-		label: "v1.6",
-		releaseLine: "1.6",
-		id: "1.6",
 		badge: null,
 	},
 ] as const satisfies readonly DocsVersionConfig[];
@@ -50,7 +43,7 @@ const docsRootPathPattern = /^\/docs\/?([?#].*)?$/;
 /**
  * The default (latest) version entry.
  */
-export const latestVersion = docsVersions[1];
+export const latestVersion = docsVersions[0];
 
 /**
  * Find a version config by its URL slug.

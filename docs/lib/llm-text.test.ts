@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { docsVersions } from "./docs-versions";
 import {
-	getDocsLLMsIndexUrl,
 	getLegacyMarkdownTarget,
 	getLLMNotFound,
 	getLLMsIndexTitle,
@@ -15,21 +14,12 @@ describe("LLM routes", () => {
 		expect(getLLMsIndexTitle()).toBe("Entro Auth Documentation");
 	});
 
-	it("identifies archived documentation indexes", () => {
-		const version = docsVersions.find((candidate) => candidate.id === "1.6");
-		expect(version).toBeDefined();
-		if (!version) return;
-
-		expect(getLLMsIndexTitle(version)).toBe("Entro Auth Documentation — v1.6");
-		expect(getDocsLLMsIndexUrl(version)).toBe("/docs/1.6/llms.txt");
-	});
-
 	it("keeps the root index focused on discovery", () => {
 		const content = getRootLLMsIndex(docsVersions);
 
 		expect(content).toContain("https://better-auth.com/docs/llms.txt");
-		expect(content).toContain("https://better-auth.com/docs/1.6/llms.txt");
-		expect(content).toContain("https://better-auth.com/docs/beta/llms.txt");
+		// One version: no index of an older or a beta line is advertised.
+		expect(content).not.toMatch(/\/docs\/[^/]+\/llms\.txt/);
 		expect(content).toContain("https://mcp.better-auth.com/mcp");
 		expect(content).not.toContain("/llms.txt/docs/");
 	});
@@ -61,7 +51,8 @@ describe("LLM routes", () => {
 		expect(getLegacyMarkdownTarget(["1.6", "plugins", "scim"])).toBe(
 			"/docs/1.6/plugins/scim.md",
 		);
-		expect(getLegacyMarkdownTarget(["1.6"])).toBe("/docs/1.6/llms.txt");
+		// Not a version of this fork, so not the index of one.
+		expect(getLegacyMarkdownTarget(["1.6"])).toBeNull();
 		expect(getLegacyMarkdownTarget(["beta", "plugins", "scim"])).toBe(
 			"/docs/beta/plugins/scim.md",
 		);

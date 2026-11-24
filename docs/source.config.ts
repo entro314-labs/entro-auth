@@ -34,32 +34,10 @@ function getContentDirectory(version: DocsVersion) {
 		: `./content/${docsVersionSources[version.id].contentDirectory}`;
 }
 
-const [betaVersion, latestVersion, version16] = docsVersions;
+const [latestVersion] = docsVersions;
 
 export const docs = defineDocs({
 	dir: getContentDirectory(latestVersion),
-	docs: {
-		schema: docsPageSchema,
-		postprocess: {
-			includeProcessedMarkdown: processedMarkdownOptions,
-		},
-		async: true,
-	},
-});
-
-export const docsV16 = defineDocs({
-	dir: getContentDirectory(version16),
-	docs: {
-		schema: docsPageSchema,
-		postprocess: {
-			includeProcessedMarkdown: processedMarkdownOptions,
-		},
-		async: true,
-	},
-});
-
-export const docsBeta = defineDocs({
-	dir: getContentDirectory(betaVersion),
 	docs: {
 		schema: docsPageSchema,
 		postprocess: {

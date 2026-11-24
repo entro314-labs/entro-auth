@@ -12,7 +12,6 @@ import { pageIcons as pageIconRegistry } from "../components/icons/pages.tsx";
 import { pluginIcons } from "../components/icons/plugins.tsx";
 import { sectionIcons as sectionIconRegistry } from "../components/icons/sections.tsx";
 import { docsVersionSources } from "../lib/docs-version-sources.ts";
-import { docsVersions } from "../lib/docs-versions.ts";
 
 const sectionMetaSchema = z.object({
 	title: z.string(),
@@ -122,12 +121,9 @@ for (const file of getFiles(contentDirectory, "meta.json")) {
 	if (meta.icon) renderIcon(meta.icon, file);
 }
 
-for (const version of docsVersions) {
-	if (version.id === "latest") continue;
-	const versionContentDirectory = join(
-		"content",
-		docsVersionSources[version.id].contentDirectory,
-	);
+for (const [versionId, source] of Object.entries(docsVersionSources)) {
+	if (versionId === "latest") continue;
+	const versionContentDirectory = join("content", source.contentDirectory);
 	if (!existsSync(versionContentDirectory)) {
 		errors.push(
 			`${versionContentDirectory}: no MDX files found. Run sync-versions first.`,
