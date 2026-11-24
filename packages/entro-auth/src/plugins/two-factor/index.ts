@@ -291,11 +291,24 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 									data: { ...pending, userId: user.id },
 								});
 						if (existing) {
-							await ctx.context.adapter.update({
-								model: opts.twoFactorTable,
-								update: pending,
-								where: [{ field: "id", value: existing.id }],
-							});
+							// Guarded on the codes that were read: a call that started
+							// beside this one and wrote first is not overwritten.
+							const replaced =
+								await ctx.context.adapter.incrementOne<TwoFactorTable>({
+									model: opts.twoFactorTable,
+									where: [
+										{ field: "id", value: existing.id },
+										{ field: "backupCodes", value: existing.backupCodes },
+									],
+									increment: {},
+									set: pending,
+								});
+							if (!replaced) {
+								throw APIError.from(
+									"CONFLICT",
+									TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
+								);
+							}
 						}
 						// Two calls at once can each write a setup: adapters run without
 						// transactions and nothing makes an account's row unique. Nobody
@@ -381,10 +394,12 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 									existingTwoFactor.backupCodes,
 									ctx.context.secretConfig,
 									backupCodeOptions,
-								)
+								).catch(() => null)
 							: null;
 					const backupCodes =
-						kept && existingTwoFactor
+						// Codes that were all spent, or that can no longer be read, are
+						// nothing to keep.
+						kept?.length && existingTwoFactor
 							? {
 									backupCodes: kept,
 									encryptedBackupCodes: existingTwoFactor.backupCodes,
