@@ -765,7 +765,10 @@ export const adminUpdateUser = (opts: AdminOptions) =>
 								// codes are turned on, so what is left to take the
 								// second step is a sent code or a passkey. With
 								// neither, the account could not sign in again.
-								if ((await secondSteps(ctx, userId, null)).length === 0) {
+								if (
+									(await secondSteps(ctx, userId, null, claim.removing))
+										.length === 0
+								) {
 									throw APIError.from(
 										"BAD_REQUEST",
 										ADMIN_ERROR_CODES.TWO_FACTOR_NEEDS_A_SECOND_STEP,

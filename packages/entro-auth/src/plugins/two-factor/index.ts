@@ -376,7 +376,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 								);
 							}
 							// Without a passkey the account would ask for a step nobody can take.
-							if (!(await hasPasskey(ctx, user.id))) {
+							if (!(await hasPasskey(ctx, user.id, claim.removing))) {
 								throw APIError.from(
 									"BAD_REQUEST",
 									TWO_FACTOR_ERROR_CODES.PASSKEY_NOT_REGISTERED,

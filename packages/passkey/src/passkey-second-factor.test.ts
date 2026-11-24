@@ -1529,6 +1529,141 @@ describe("an account whose second step is a passkey", () => {
 		expect(removed.status).toBe(200);
 	});
 
+	it("is removed at the second try when the first delete failed", async () => {
+		const { user, first, addPasskey, remove, ctx } =
+			await withTwoFactorByPasskey();
+		await addPasskey(user.id, "ada-second-key");
+		const drop = ctx.adapter.delete.bind(ctx.adapter);
+		let failed = false;
+		vi.spyOn(ctx.adapter, "delete").mockImplementation(async (query) => {
+			if (query.model === "passkey" && !failed) {
+				failed = true;
+				throw new Error("the database went away");
+			}
+			return drop(query);
+		});
+
+		expect((await remove(first.id)).body).toEqual({ status: true });
+
+		expect(failed).toBe(true);
+		expect(
+			await ctx.adapter.findMany<Passkey>({
+				model: "passkey",
+				where: [{ field: "userId", value: user.id }],
+			}),
+		).toMatchObject([{ credentialID: "ada-second-key" }]);
+	});
+
+	describe("when the database will not delete it", () => {
+		/** A passkey whose removal was asked for, and that the database keeps. */
+		async function kept() {
+			const instance = await withTwoFactorByPasskey({ sendOTP: true });
+			const { user, first, addPasskey, remove, ctx } = instance;
+			const second = await addPasskey(user.id, "ada-second-key");
+			for (const method of ["delete", "deleteMany"] as const) {
+				const real = ctx.adapter[method].bind(ctx.adapter) as (
+					query: unknown,
+				) => Promise<never>;
+				vi.spyOn(ctx.adapter, method).mockImplementation((async (query: {
+					model: string;
+				}) => {
+					if (query.model === "passkey") {
+						throw new Error("a row elsewhere still points at it");
+					}
+					return real(query);
+				}) as never);
+			}
+			const refused = await remove(first.id);
+			return { ...instance, second, refused };
+		}
+
+		it("says so, and does not answer that it is removed", async () => {
+			const { refused } = await kept();
+
+			expect(refused.status).toBe(503);
+			expect(refused.body.code).toBe("PASSKEY_REMOVAL_PENDING");
+		});
+
+		it("does not hold up the account's other changes", async () => {
+			const { testUser, session, call } = await kept();
+
+			const app = await call(session.headers, "/two-factor/enable", {
+				password: testUser.password,
+			});
+
+			expect(app.status).toBe(200);
+			expect(app.body.totpURI).toContain("otpauth://");
+		});
+
+		it("no longer counts as a passkey of the account", async () => {
+			const { second, remove, ctx } = await kept();
+			// The only other passkey goes: allowed, since sent codes can take
+			// the second step.
+			vi.restoreAllMocks();
+			const drop = ctx.adapter.delete.bind(ctx.adapter);
+			vi.spyOn(ctx.adapter, "delete").mockImplementation(async (query) => {
+				if (query.model === "passkey") {
+					throw new Error("a row elsewhere still points at it");
+				}
+				return drop(query);
+			});
+			vi.spyOn(ctx.adapter, "deleteMany").mockRejectedValue(
+				new Error("a row elsewhere still points at it"),
+			);
+
+			// Another removal waits until this one is through.
+			const other = await remove(second.id);
+
+			expect(other.body.code).toBe("PASSKEY_REMOVAL_PENDING");
+		});
+
+		it("does not count toward a passkey setup", async () => {
+			const { testUser, user, first, session, call, ctx } = await kept();
+			// The other passkey is gone, the plain way.
+			vi.restoreAllMocks();
+			await ctx.adapter.deleteMany({
+				model: "passkey",
+				where: [
+					{ field: "userId", value: user.id },
+					{ field: "id", operator: "ne", value: first.id },
+				],
+			});
+			vi.spyOn(ctx.adapter, "deleteMany").mockImplementation((async (query: {
+				model: string;
+			}) => {
+				if (query.model === "passkey") {
+					throw new Error("a row elsewhere still points at it");
+				}
+				return 0;
+			}) as never);
+			await call(session.headers, "/two-factor/disable", {
+				password: testUser.password,
+			});
+
+			const begun = await call(session.headers, "/two-factor/enable", {
+				password: testUser.password,
+				method: "passkey",
+			});
+
+			// The one passkey left is the one being removed.
+			expect(begun.body.code).toBe("PASSKEY_NOT_REGISTERED");
+		});
+
+		it("is removed when it is asked for again and the database lets it go", async () => {
+			const { user, first, remove, ctx } = await kept();
+			vi.restoreAllMocks();
+
+			expect((await remove(first.id)).status).not.toBe(503);
+
+			expect(
+				await ctx.adapter.findMany<Passkey>({
+					model: "passkey",
+					where: [{ field: "userId", value: user.id }],
+				}),
+			).toMatchObject([{ credentialID: "ada-second-key" }]);
+		});
+	});
+
 	it("cannot remove its last passkey, which nobody could sign in without", async () => {
 		const { ctx, user, first, remove } = await withTwoFactorByPasskey();
 		const refused = await remove(first.id);

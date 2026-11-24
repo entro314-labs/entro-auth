@@ -31,17 +31,29 @@ export type TwoFactorClaim = {
 		data: Record<string, unknown>,
 	): Promise<User & Record<string, unknown>>;
 	/**
+	 * A passkey whose removal an earlier request announced and that is not
+	 * known to be gone: the delete failed, or never answered. It does not
+	 * count as a passkey of the account in anything this change decides, and
+	 * only its own removal may be announced beside it.
+	 */
+	readonly removing: string | null;
+	/**
 	 * Announces that a passkey of the account is about to be deleted, in the
 	 * claim itself. A delete is a write to another table, which nothing can
-	 * make conditional on the claim: if it is still on its way when the claim
-	 * runs out, the request that takes the account over finds the announcement
-	 * and deletes the passkey first, so that whatever it counts is true.
+	 * make conditional on the claim. From here on the passkey does not count:
+	 * if its delete is still on its way when the claim runs out, the request
+	 * that takes the account over tries the delete itself and, whatever comes
+	 * of that, counts the passkey out.
 	 *
 	 * @throws `SECOND_FACTOR_CHANGE_TIMED_OUT` (409) when the claim is no
 	 * longer this call's. Nothing is deleted then.
 	 */
 	removingPasskey(passkeyId: string): Promise<void>;
-	/** Withdraws the announcement, once the delete has come back. */
+	/**
+	 * Withdraws the announcement, once the delete has come back. Not after an
+	 * error: an error does not tell a delete that was refused from one that
+	 * is still on its way.
+	 */
 	removedPasskey(): Promise<void>;
 };
 
@@ -180,7 +192,11 @@ export async function withTwoFactorClaim<T>(
 	const held = () => {
 		if (Date.now() > expires - WRITE_MARGIN_SECONDS * 1000) throw timedOut();
 	};
+	let removing: string | null = null;
 	const claim: TwoFactorClaim = {
+		get removing() {
+			return removing;
+		},
 		async updateUser(data) {
 			const updated = await internalAdapter.updateUser(userId, data, {
 				where: [{ field: "twoFactorClaim", value: mine() } satisfies Where],
@@ -196,6 +212,8 @@ export async function withTwoFactorClaim<T>(
 			return updated;
 		},
 		async removingPasskey(passkeyId) {
+			// Announced already, by the request this one repeats.
+			if (announced === PASSKEY + passkeyId) return;
 			if (!(await announce(PASSKEY + passkeyId))) throw timedOut();
 		},
 		async removedPasskey() {
@@ -203,6 +221,7 @@ export async function withTwoFactorClaim<T>(
 			// the account over has seen the announcement, and done what it
 			// says. A failure leaves it for whoever comes next, to the same
 			// end. Either way the passkey is removed, which is the answer.
+			removing = null;
 			try {
 				await announce(null);
 			} catch (error) {
@@ -214,12 +233,27 @@ export async function withTwoFactorClaim<T>(
 		},
 	};
 	try {
+		// The last holder announced a removal and was not heard of again, or
+		// its delete failed. The delete is tried here. If it does not go
+		// through either, the announcement is carried on and the passkey
+		// counts for nothing: no change waits on a database that will not
+		// delete it.
 		if (announced?.startsWith(PASSKEY)) {
-			// The last holder announced a removal and was not heard of again.
-			// Its delete may be on its way, or may never have been sent: made
-			// here, what this change counts is true either way.
-			await removePasskey(ctx, userId, announced.slice(PASSKEY.length));
-			if (!(await announce(null))) throw timedOut();
+			removing = announced.slice(PASSKEY.length);
+			let removed = false;
+			try {
+				await removePasskey(ctx, userId, removing);
+				removed = true;
+			} catch (error) {
+				logger.error(
+					`Passkey ${removing} of user ${userId} is announced as being removed and could not be deleted. It counts for nothing until it is.`,
+					error,
+				);
+			}
+			if (removed) {
+				removing = null;
+				if (!(await announce(null))) throw timedOut();
+			}
 		}
 		return await change(held, claim);
 	} finally {

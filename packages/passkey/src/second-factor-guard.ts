@@ -71,7 +71,20 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 	};
 
 	await withTwoFactorClaim(ctx, userId, async (held, claim) => {
+		const pending = () =>
+			APIError.from(
+				"SERVICE_UNAVAILABLE",
+				PASSKEY_ERROR_CODES.PASSKEY_REMOVAL_PENDING,
+			);
+		// The claim announces one removal. While one that did not go through
+		// is in it, only that one can be asked for again.
+		if (claim.removing !== null && claim.removing !== passkeyId) {
+			throw pending();
+		}
+		// A removal that is asked for again was let through when it was
+		// announced, and its passkey has not counted since.
 		if (
+			claim.removing === null &&
 			(await needsPasskey()) &&
 			(await adapter.count({ model: "passkey", where: byUser })) <= 1
 		) {
@@ -82,11 +95,24 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 		}
 		held();
 		// A delete cannot be made conditional on the claim, so it is announced
-		// in it first: if the delete is still on its way when the claim runs
-		// out, whoever takes the account over deletes the passkey before it
-		// counts any. Nothing that can fail stands between the two.
+		// in it first, and from then on the passkey counts for nothing: if the
+		// delete is still on its way when the claim runs out, whoever takes
+		// the account over decides without it. Nothing that can fail stands
+		// between the two.
 		await claim.removingPasskey(passkeyId);
-		await adapter.delete({ model: "passkey", where: byId });
+		const remove = () => adapter.delete({ model: "passkey", where: byId });
+		try {
+			// Once more when it fails: most failures pass.
+			await remove().catch(remove);
+		} catch (error) {
+			// Refused, or still on its way: an error does not say which, so the
+			// announcement stays, and the answer says what is known.
+			ctx.context.logger.error(
+				`Passkey ${passkeyId} of user ${userId} could not be deleted. Its removal stays announced in the account's claim.`,
+				error,
+			);
+			throw pending();
+		}
 		await claim.removedPasskey();
 	});
 }

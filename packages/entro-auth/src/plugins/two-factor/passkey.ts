@@ -1,4 +1,5 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
+import type { TwoFactorClaim } from "./claim";
 
 /**
  * Whether the passkey plugin offers its passkeys as a second factor
@@ -30,11 +31,26 @@ export async function removePasskey(
 	});
 }
 
-/** Whether the user has a passkey to take the second step with. */
-export async function hasPasskey(ctx: GenericEndpointContext, userId: string) {
+/**
+ * Whether the user has a passkey to take the second step with.
+ *
+ * @param removing - A passkey whose removal the account's claim announces
+ * ({@link TwoFactorClaim.removing}). It may be gone at any moment, so it does
+ * not count.
+ */
+export async function hasPasskey(
+	ctx: GenericEndpointContext,
+	userId: string,
+	removing?: string | null,
+) {
 	const passkeys = await ctx.context.adapter.count({
 		model: "passkey",
-		where: [{ field: "userId", value: userId }],
+		where: [
+			{ field: "userId", value: userId },
+			...(removing
+				? [{ field: "id", operator: "ne" as const, value: removing }]
+				: []),
+		],
 	});
 	return passkeys > 0;
 }

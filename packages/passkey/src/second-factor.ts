@@ -266,9 +266,16 @@ async function finishPasskeySetup(
 	}
 	if (twoFactor.verified !== false) return isOn ? "finished" : null;
 	if (!isOn) {
+		// One whose removal the claim announces may be gone at any moment:
+		// it does not count.
 		const passkeys = await adapter.count({
 			model: "passkey",
-			where: [{ field: "userId", value: session.userId }],
+			where: [
+				{ field: "userId", value: session.userId },
+				...(claim.removing
+					? [{ field: "id", operator: "ne" as const, value: claim.removing }]
+					: []),
+			],
 		});
 		if (passkeys === 0) {
 			throw APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND);
