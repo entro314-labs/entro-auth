@@ -10,6 +10,7 @@ import { sessionMiddleware } from "../../../api";
 import { setSessionCookie } from "../../../cookies";
 import type { SymmetricDecryptOptions } from "../../../crypto";
 import { symmetricDecrypt } from "../../../crypto";
+import { parseUserOutput } from "../../../db/schema";
 import { shouldRequirePassword } from "../../../utils/password";
 import { PACKAGE_VERSION } from "../../../version";
 import type { BackupCodeOptions } from "../backup-codes";
@@ -459,6 +460,12 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				);
 				await setSessionCookie(ctx, { session: newSession, user: turnedOn });
 				await ctx.context.internalAdapter.deleteSession(activeSession.token);
+				// The session was replaced and the user changed. `valid` would answer
+				// with both as they were when the call came in.
+				return ctx.json({
+					token: newSession.token,
+					user: parseUserOutput(ctx.context.options, turnedOn),
+				});
 			}
 			return valid(ctx);
 		},
