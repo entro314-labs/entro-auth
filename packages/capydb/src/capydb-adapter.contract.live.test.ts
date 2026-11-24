@@ -98,6 +98,10 @@ const { execute } = await testAdapter({
 				`--schema=${file}`,
 				`--url=${adminUrl}`,
 				"--force",
+				// Other test runs leave schemas of their own in this database, with
+				// tables of the same names. Seeing those, drizzle-kit stops to ask
+				// whether a table was renamed.
+				"--schemaFilter=public",
 			],
 			{ stdio: "pipe" },
 		);
