@@ -40,7 +40,7 @@ required fields.
 * Multiple redirects (including HTTP → HTTPS) can lose parameters if not configured correctly.
 
 <Callout type="info">
-  Callback parameters are normally handled automatically by Better Auth. If this error appears, it often
+  Callback parameters are normally handled automatically by Entro Auth. If this error appears, it often
   indicates manual access to the `/api/auth/callback` route, a proxy/redirect that stripped parameters,
   or an integration mismatch. Double-check provider settings and infrastructure rewrites to ensure the
   full request reaches the callback unchanged.

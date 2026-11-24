@@ -1,9 +1,9 @@
-import { betterAuth } from "better-auth";
-import { memoryAdapter } from "better-auth/adapters/memory";
-import { createAuthClient } from "better-auth/client";
-import { setCookieToHeader } from "better-auth/cookies";
-import type { SecondaryStorage } from "better-auth/db";
-import { bearer, organization } from "better-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { memoryAdapter } from "entro-auth/adapters/memory";
+import { createAuthClient } from "entro-auth/client";
+import { setCookieToHeader } from "entro-auth/cookies";
+import type { SecondaryStorage } from "entro-auth/db";
+import { bearer, organization } from "entro-auth/plugins";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sso } from ".";
 import { ssoClient } from "./client";
@@ -40,7 +40,7 @@ describe("Domain verification", async () => {
 
 	const createTestAuth = (
 		options?: SSOOptions,
-		betterAuthOptions?: {
+		entroAuthOptions?: {
 			secondaryStorage?: SecondaryStorage;
 		},
 	) => {
@@ -53,7 +53,7 @@ describe("Domain verification", async () => {
 			organization: [],
 		};
 
-		if (!betterAuthOptions?.secondaryStorage) {
+		if (!entroAuthOptions?.secondaryStorage) {
 			data.verification = [];
 		}
 
@@ -67,13 +67,13 @@ describe("Domain verification", async () => {
 			},
 		} satisfies SSOOptions;
 
-		const auth = betterAuth({
+		const auth = entroAuth({
 			database: memory,
 			baseURL: "http://localhost:3000",
 			emailAndPassword: {
 				enabled: true,
 			},
-			secondaryStorage: betterAuthOptions?.secondaryStorage,
+			secondaryStorage: entroAuthOptions?.secondaryStorage,
 			plugins: [sso(ssoOptions), organization()],
 		});
 
@@ -336,7 +336,7 @@ describe("Domain verification", async () => {
 
 			dnsMock.resolveTxt.mockResolvedValue([
 				[
-					`_better-auth-token-saml-provider-1=${provider.domainVerificationToken}`,
+					`_entro-auth-token-saml-provider-1=${provider.domainVerificationToken}`,
 				],
 			]);
 
@@ -455,7 +455,7 @@ describe("Domain verification", async () => {
 			dnsMock.resolveTxt.mockResolvedValue([
 				[`prefix-${provider.domainVerificationToken}-suffix`],
 				[
-					`_better-auth-token-saml-provider-1=${provider.domainVerificationToken}-suffix`,
+					`_entro-auth-token-saml-provider-1=${provider.domainVerificationToken}-suffix`,
 				],
 			]);
 
@@ -545,7 +545,7 @@ describe("Domain verification", async () => {
 					"v=spf1 ip4:50.242.118.232/29 include:_spf.google.com include:mail.zendesk.com ~all",
 				],
 				[
-					"_better-auth-token-saml-provider-1=",
+					"_entro-auth-token-saml-provider-1=",
 					provider.domainVerificationToken,
 				],
 			]);
@@ -560,7 +560,7 @@ describe("Domain verification", async () => {
 
 			expect(response.status).toBe(204);
 			expect(dnsMock.resolveTxt).toHaveBeenCalledWith(
-				"_better-auth-token-saml-provider-1.hello.com",
+				"_entro-auth-token-saml-provider-1.hello.com",
 			);
 		});
 
@@ -633,7 +633,7 @@ describe("Domain verification", async () => {
 				ssoProvider: [] as Record<string, unknown>[],
 			};
 			const buildAuth = (domainVerificationEnabled: boolean) =>
-				betterAuth({
+				entroAuth({
 					database: memoryAdapter(db),
 					baseURL: "http://localhost:3000",
 					emailAndPassword: { enabled: true },
@@ -771,7 +771,7 @@ describe("Domain verification", async () => {
 			const { domainVerificationToken } = await requestResponse.json();
 
 			dnsMock.resolveTxt.mockResolvedValue([
-				[`_better-auth-token-bare-domain-provider=${domainVerificationToken}`],
+				[`_entro-auth-token-bare-domain-provider=${domainVerificationToken}`],
 			]);
 
 			const verifyResponse = await auth.api.verifyDomain({
@@ -782,7 +782,7 @@ describe("Domain verification", async () => {
 
 			expect(verifyResponse.status).toBe(204);
 			expect(dnsMock.resolveTxt).toHaveBeenCalledWith(
-				"_better-auth-token-bare-domain-provider.hello.com",
+				"_entro-auth-token-bare-domain-provider.hello.com",
 			);
 		});
 
@@ -829,7 +829,7 @@ describe("Domain verification", async () => {
 
 			dnsMock.resolveTxt.mockResolvedValue([
 				[
-					`_better-auth-token-saml-provider-1=${provider.domainVerificationToken}`,
+					`_entro-auth-token-saml-provider-1=${provider.domainVerificationToken}`,
 				],
 			]);
 
@@ -889,10 +889,10 @@ describe("Domain verification", async () => {
 
 			// Only attacker.com publishes the verifying record; victim.com does not.
 			dnsMock.resolveTxt.mockImplementation(async (name: string) => {
-				if (name === "_better-auth-token-multi-domain-provider.attacker.com") {
+				if (name === "_entro-auth-token-multi-domain-provider.attacker.com") {
 					return [
 						[
-							`_better-auth-token-multi-domain-provider=${domainVerificationToken}`,
+							`_entro-auth-token-multi-domain-provider=${domainVerificationToken}`,
 						],
 					];
 				}
@@ -913,7 +913,7 @@ describe("Domain verification", async () => {
 				code: "DOMAIN_VERIFICATION_FAILED",
 			});
 			expect(dnsMock.resolveTxt).toHaveBeenCalledWith(
-				"_better-auth-token-multi-domain-provider.victim.com",
+				"_entro-auth-token-multi-domain-provider.victim.com",
 			);
 		});
 
@@ -955,10 +955,10 @@ describe("Domain verification", async () => {
 
 			expect(verifyResponse.status).toBe(204);
 			expect(dnsMock.resolveTxt).toHaveBeenCalledWith(
-				"_better-auth-token-owned-multi-domain.company.com",
+				"_entro-auth-token-owned-multi-domain.company.com",
 			);
 			expect(dnsMock.resolveTxt).toHaveBeenCalledWith(
-				"_better-auth-token-owned-multi-domain.subsidiary.com",
+				"_entro-auth-token-owned-multi-domain.subsidiary.com",
 			);
 		});
 	});
@@ -1016,7 +1016,7 @@ describe("Domain verification", async () => {
 			// Verify domain via DNS
 			dnsMock.resolveTxt.mockResolvedValue([
 				[
-					`_better-auth-token-saml-provider-1=${provider.domainVerificationToken}`,
+					`_entro-auth-token-saml-provider-1=${provider.domainVerificationToken}`,
 				],
 			]);
 

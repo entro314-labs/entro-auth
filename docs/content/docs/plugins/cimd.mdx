@@ -7,7 +7,7 @@ description: Discover OAuth clients from HTTPS metadata documents.
 
 `OAuth2` `MCP`
 
-The [Client ID Metadata Document draft-02](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-02) lets an OAuth client identify itself without registering first. The client's `client_id` is the exact HTTPS URL of a metadata document it hosts. Better Auth validates the document and persists the client through the OAuth Provider's canonical registration path. Validation follows draft-02; where [draft-03](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03) changed a rule, this page cites the draft-03 section it follows.
+The [Client ID Metadata Document draft-02](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-02) lets an OAuth client identify itself without registering first. The client's `client_id` is the exact HTTPS URL of a metadata document it hosts. Entro Auth validates the document and persists the client through the OAuth Provider's canonical registration path. Validation follows draft-02; where [draft-03](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03) changed a rule, this page cites the draft-03 section it follows.
 
 MCP 2026-07-28 normatively references CIMD draft-00. Use `metadataProfile: "mcp-2026-07-28"` when composing `cimd()` with `mcp()`. This explicit profile adds MCP's required `client_name` and `redirect_uris` fields without imposing those draft-00 restrictions on generic draft-02 clients.
 
@@ -18,7 +18,7 @@ MCP 2026-07-28 normatively references CIMD draft-00. Use `metadataProfile: "mcp-
     ### Install the plugin
 
     ```package-install
-    @better-auth/cimd
+    @entro-auth/cimd
     ```
   </Step>
 
@@ -26,13 +26,13 @@ MCP 2026-07-28 normatively references CIMD draft-00. Use `metadataProfile: "mcp-
     ### Add the plugin to the server
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
-    import { jwt } from "better-auth/plugins";
-    import { oauthProvider } from "@better-auth/oauth-provider";
-    import { cimd } from "@better-auth/cimd";
-    import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins";
+    import { oauthProvider } from "@entro-auth/oauth-provider";
+    import { cimd } from "@entro-auth/cimd";
+    import { fetchClientMetadataResource } from "@entro-auth/cimd/node";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       plugins: [
         jwt(),
         oauthProvider({
@@ -49,7 +49,7 @@ MCP 2026-07-28 normatively references CIMD draft-00. Use `metadataProfile: "mcp-
   </Step>
 </Steps>
 
-`fetchClientMetadataResource` is required. Node.js deployments can use the `@better-auth/cimd/node` implementation shown above. It resolves the original hostname once, rejects the request if any DNS result is not public-routable, connects only to the validated addresses on an isolated connection and tries the next one when an address is unreachable, preserves the original Host and TLS certificate identity, and never follows redirects. A metadata URL whose host is a public IP literal, such as `https://[2606:2800:220:1:248:1893:25c8:1946]/client.json`, skips DNS and connects to that address directly. The certificate must then name the IP address, and a non-public literal is rejected. The transport also stops waiting for DNS when the abort signal fires. The system resolver cannot cancel a lookup it has started, so the lookup keeps running until the resolver answers or times out. To bound that work, at most 16 lookups can be outstanding in the process, abandoned ones included. While 16 are outstanding, a fetch to any hostname fails at once. The plugin answers that refusal like a limit of the [metadata fetch governor](#persistence-and-refresh), with HTTP 429 `temporarily_unavailable`, and starts no `minimumFetchInterval` backoff for the client. The refused fetch still counts against the rolling fetch budgets. This transport intentionally supports only `GET` and `HEAD`, which are the methods CIMD uses to retrieve metadata resources.
+`fetchClientMetadataResource` is required. Node.js deployments can use the `@entro-auth/cimd/node` implementation shown above. It resolves the original hostname once, rejects the request if any DNS result is not public-routable, connects only to the validated addresses on an isolated connection and tries the next one when an address is unreachable, preserves the original Host and TLS certificate identity, and never follows redirects. A metadata URL whose host is a public IP literal, such as `https://[2606:2800:220:1:248:1893:25c8:1946]/client.json`, skips DNS and connects to that address directly. The certificate must then name the IP address, and a non-public literal is rejected. The transport also stops waiting for DNS when the abort signal fires. The system resolver cannot cancel a lookup it has started, so the lookup keeps running until the resolver answers or times out. To bound that work, at most 16 lookups can be outstanding in the process, abandoned ones included. While 16 are outstanding, a fetch to any hostname fails at once. The plugin answers that refusal like a limit of the [metadata fetch governor](#persistence-and-refresh), with HTTP 429 `temporarily_unavailable`, and starts no `minimumFetchInterval` backoff for the client. The refused fetch still counts against the rolling fetch budgets. This transport intentionally supports only `GET` and `HEAD`, which are the methods CIMD uses to retrieve metadata resources.
 
 Bun, Deno, Workers, and other runtimes must provide the equivalent secure transport at their network boundary. The same transport is used for the metadata document and discovery-owned resources such as `jwks_uri`.
 
@@ -65,9 +65,9 @@ Do not perform a DNS check and then call `globalThis.fetch`. Standard Fetch expo
 ## MCP configuration
 
 ```ts title="auth.ts"
-import { cimd } from "@better-auth/cimd";
-import { mcp } from "@better-auth/mcp";
-import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { cimd } from "@entro-auth/cimd";
+import { mcp } from "@entro-auth/mcp";
+import { fetchClientMetadataResource } from "@entro-auth/cimd/node";
 
 plugins: [
   mcp({
@@ -198,8 +198,8 @@ Generic CIMD validation follows draft-02:
 * `client_name` and `redirect_uris` are optional for generic clients. Non-redirect grants such as `client_credentials` are valid when enabled by the OAuth Provider.
 * The OAuth Provider remains authoritative for supported grants, response types, redirect policy, and authentication capability.
 * Declaring `client_credentials` does not grant machine scopes. New discovered clients persist an empty server-owned `clientCredentialsScopes` ceiling and cannot use the grant until an administrator assigns approved scopes. Metadata refresh preserves that ceiling and cannot create, widen, or clear it.
-* Better Auth supports `none` and `private_key_jwt` for discovered clients. Inline `jwks` must use the RFC 7517 `{ "keys": [...] }` object shape. EC keys must use P-256, P-384, or P-521; OKP keys must use Ed25519. Bare arrays, symmetric secret methods, secret fields, private JWK material, other curves, and declared algorithms that do not match the key type and curve are rejected.
-* `client_uri`, `logo_uri`, `tos_uri`, and `policy_uri` must be credential-free public HTTP(S) URLs. Better Auth does not fetch or render remote logos. `client_name` and these URLs are claims by the client, not proof of its identity. On your consent page, show the `client_id` host, and serve a logo only from a copy you fetched and trust. See [Sign-in and consent screens](/docs/plugins/oauth-provider/sign-in-flow#consent-page).
+* Entro Auth supports `none` and `private_key_jwt` for discovered clients. Inline `jwks` must use the RFC 7517 `{ "keys": [...] }` object shape. EC keys must use P-256, P-384, or P-521; OKP keys must use Ed25519. Bare arrays, symmetric secret methods, secret fields, private JWK material, other curves, and declared algorithms that do not match the key type and curve are rejected.
+* `client_uri`, `logo_uri`, `tos_uri`, and `policy_uri` must be credential-free public HTTP(S) URLs. Entro Auth does not fetch or render remote logos. `client_name` and these URLs are claims by the client, not proof of its identity. On your consent page, show the `client_id` host, and serve a logo only from a copy you fetched and trust. See [Sign-in and consent screens](/docs/plugins/oauth-provider/sign-in-flow#consent-page).
 * `backchannel_logout_uri` and `backchannel_logout_session_required` are rejected because they would authorize an OP-side POST outside the injected GET transport.
 * Server-owned fields, including resource links and administrative controls, cannot be supplied by the document.
 * Unknown members are ignored and never persisted. Nonstandard camel-case storage aliases and both spellings of client-credentials scope authority are stripped; recognized credential, privilege, and server-control fields remain fatal.
@@ -215,9 +215,9 @@ Generic CIMD validation follows draft-02:
 
 ## Key set origin
 
-By default, a discovered client's `jwks_uri` must be on the origin of its `client_id` URL or on one of your [`trustedOrigins`](/docs/reference/options#trustedorigins). Otherwise Better Auth rejects the client with `jwks_uri must belong to a trusted origin or the Client ID Metadata Document origin`.
+By default, a discovered client's `jwks_uri` must be on the origin of its `client_id` URL or on one of your [`trustedOrigins`](/docs/reference/options#trustedorigins). Otherwise Entro Auth rejects the client with `jwks_uri must belong to a trusted origin or the Client ID Metadata Document origin`.
 
-Anyone can publish a metadata document, and Better Auth fetches the `jwks_uri` that the document names. That fetch does not go through `isMetadataDocumentUrlAllowed` or `metadataFetchPolicy`. The origin rule is what limits where a document can make your server send requests ([CIMD draft-03 §4.4](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-4.4), [§10.7](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-10.7)).
+Anyone can publish a metadata document, and Entro Auth fetches the `jwks_uri` that the document names. That fetch does not go through `isMetadataDocumentUrlAllowed` or `metadataFetchPolicy`. The origin rule is what limits where a document can make your server send requests ([CIMD draft-03 §4.4](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-4.4), [§10.7](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-10.7)).
 
 Some clients publish their document on one host and their keys on another. To accept such a client, return `true` from `isCrossOriginJwksUriAllowed` for that client origin and key origin:
 
@@ -234,7 +234,7 @@ Match the client origin and the key origin together. A function that allows a ke
 
 Do not add the key origin to `trustedOrigins` instead. `trustedOrigins` applies to the whole app, so that origin would also be trusted for redirects and request-origin checks.
 
-Better Auth calls `isCrossOriginJwksUriAllowed` only for a `jwks_uri` that the default rule rejects. It calls it at these points:
+Entro Auth calls `isCrossOriginJwksUriAllowed` only for a `jwks_uri` that the default rule rejects. It calls it at these points:
 
 * when the document is first registered
 * each time the document is refreshed
@@ -278,7 +278,7 @@ A failed refresh then returns the stored client unchanged and logs a warning whe
 * HTTP 500, 502, 503, or 504.
 * A connection failure whose error, or an error in its `cause` chain, has the code `EAI_AGAIN`, `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH`, `EPIPE`, `UND_ERR_CONNECT_TIMEOUT`, `UND_ERR_HEADERS_TIMEOUT`, `UND_ERR_BODY_TIMEOUT`, or `UND_ERR_SOCKET`. On runtimes whose `fetch` errors carry no code, only the timeout and the four statuses count.
 
-Only a successful refresh advances `updatedAt`. An administrator's edit of the client, such as setting its `client_credentials_scopes`, does not, so it cannot extend the bound. While it serves a stored client, Better Auth fetches the document at most once a minute. The document's cache directives, including `no-store`, do not apply, because the stored client is a registration rather than a cached response.
+Only a successful refresh advances `updatedAt`. An administrator's edit of the client, such as setting its `client_credentials_scopes`, does not, so it cannot extend the bound. While it serves a stored client, Entro Auth fetches the document at most once a minute. The document's cache directives, including `no-store`, do not apply, because the stored client is a registration rather than a cached response.
 
 A `metadataFetchPolicy` limit or the Node transport's DNS lookup limit can also serve the stored client within the configured age limit, provided the last transient failure for that client occurred within five minutes. Otherwise the refusal returns `temporarily_unavailable`.
 

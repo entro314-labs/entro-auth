@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "../../env";
-import type { BetterAuthOptions } from "../../types";
-import type { BetterAuthDBSchema } from "../type";
+import type { EntroAuthOptions } from "../../types";
+import type { EntroAuthDBSchema } from "../type";
 import { encodeDeterministicId, initGetIdField } from "./get-id-field";
 
-const minimalSchema: BetterAuthDBSchema = {
+const minimalSchema: EntroAuthDBSchema = {
 	user: {
 		modelName: "user",
 		fields: {
@@ -18,7 +18,7 @@ const uuidRegex =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function getField(
-	options: BetterAuthOptions,
+	options: EntroAuthOptions,
 	initExtra?: Partial<Parameters<typeof initGetIdField>[0]>,
 	fieldExtra?: { customModelName?: string; forceAllowId?: boolean },
 ) {
@@ -231,7 +231,7 @@ describe("encodeDeterministicId", () => {
 			const options = {
 				database: {} as any,
 				advanced: { database },
-			} as BetterAuthOptions;
+			} as EntroAuthOptions;
 			const id = encodeDeterministicId(digest(1), options);
 			const field = getField(options, initExtra, { forceAllowId: true });
 

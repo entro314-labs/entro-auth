@@ -1,4 +1,4 @@
-import type { BetterAuthOptions, DBTransactionAdapter } from "better-auth";
+import type { DBTransactionAdapter, EntroAuthOptions } from "entro-auth";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { SSOProviderUserProfile, SSOUserResolutionInput } from "./types";
 import {
@@ -117,13 +117,13 @@ describe("SSO user resolution", () => {
 		expect(() =>
 			assertSSOUserResolutionSessionStorage({
 				secondaryStorage,
-			} satisfies BetterAuthOptions),
+			} satisfies EntroAuthOptions),
 		).toThrow("SSO user resolution requires database-backed sessions");
 		expect(() =>
 			assertSSOUserResolutionSessionStorage({
 				secondaryStorage,
 				session: { storeSessionInDatabase: true },
-			} satisfies BetterAuthOptions),
+			} satisfies EntroAuthOptions),
 		).not.toThrow();
 		expect(() =>
 			assertSSOUserResolutionSessionStorage({
@@ -132,7 +132,7 @@ describe("SSO user resolution", () => {
 					storeSessionInDatabase: true,
 					preserveSessionInDatabase: true,
 				},
-			} satisfies BetterAuthOptions),
+			} satisfies EntroAuthOptions),
 		).toThrow("SSO user resolution requires database-backed sessions");
 	});
 });

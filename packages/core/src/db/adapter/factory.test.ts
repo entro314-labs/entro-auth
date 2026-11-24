@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
-import type { BetterAuthOptions } from "../../types";
+import type { EntroAuthOptions } from "../../types";
 import { createAdapterFactory } from "./factory";
 import type { CleanedWhere, CustomAdapter, Where } from "./index";
 
@@ -27,9 +27,9 @@ function createTestAdapter({
 	options = {},
 }: {
 	adapter: CustomAdapter;
-	options?: BetterAuthOptions;
+	options?: EntroAuthOptions;
 }) {
-	return createAdapterFactory<BetterAuthOptions>({
+	return createAdapterFactory<EntroAuthOptions>({
 		config: {
 			adapterId: "test-adapter",
 			adapterName: "Test Adapter",
@@ -70,7 +70,7 @@ function createTestAdapter({
 describe("createAdapterFactory model identity", () => {
 	it("keeps the schema model when its custom name matches another schema key", async () => {
 		const findOne = vi.fn(async () => null);
-		const adapter = createAdapterFactory<BetterAuthOptions>({
+		const adapter = createAdapterFactory<EntroAuthOptions>({
 			config: { adapterId: "test-adapter" },
 			adapter: () => createCustomAdapter({ findOne }),
 		})({
@@ -110,7 +110,7 @@ describe("createAdapterFactory fallback join", () => {
 			.spyOn(console, "error")
 			.mockImplementation(() => {});
 		onTestFinished(() => consoleError.mockRestore());
-		const adapter = createAdapterFactory<BetterAuthOptions>({
+		const adapter = createAdapterFactory<EntroAuthOptions>({
 			config: { adapterId: "test-adapter" },
 			adapter: () =>
 				createCustomAdapter({
@@ -243,7 +243,7 @@ describe("createAdapterFactory atomic primitives", () => {
 	});
 
 	it("throws before native incrementOne when every update field is transformed away", async () => {
-		const adapter = createAdapterFactory<BetterAuthOptions>({
+		const adapter = createAdapterFactory<EntroAuthOptions>({
 			config: {
 				adapterId: "test-adapter",
 				adapterName: "Test Adapter",

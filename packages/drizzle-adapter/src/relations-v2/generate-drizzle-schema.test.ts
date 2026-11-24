@@ -1,4 +1,4 @@
-import type { BetterAuthOptions } from "@better-auth/core";
+import type { EntroAuthOptions } from "@entro-auth/core";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateDrizzleSchema } from "./generate-drizzle-schema";
@@ -14,7 +14,7 @@ function test(name: string, callback: () => Promise<void>): void {
 	it(name, callback, TYPE_CHECK_TIMEOUT_MS);
 }
 
-const generate = (options: BetterAuthOptions) =>
+const generate = (options: EntroAuthOptions) =>
 	generateDrizzleSchema({
 		options,
 		provider: "pg",
@@ -23,7 +23,7 @@ const generate = (options: BetterAuthOptions) =>
 
 const generateFor = (
 	provider: "sqlite" | "mysql" | "pg",
-	options: BetterAuthOptions,
+	options: EntroAuthOptions,
 ) =>
 	generateDrizzleSchema({
 		options,

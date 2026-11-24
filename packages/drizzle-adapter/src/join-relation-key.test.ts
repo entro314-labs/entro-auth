@@ -1,5 +1,5 @@
-import type { BetterAuthDBSchema } from "@better-auth/core/db";
-import { initGetDefaultModelName } from "@better-auth/core/db/adapter";
+import type { EntroAuthDBSchema } from "@entro-auth/core/db";
+import { initGetDefaultModelName } from "@entro-auth/core/db/adapter";
 import { describe, expect, it } from "vitest";
 import {
 	buildRelationKeysByModel,
@@ -22,7 +22,7 @@ const schema = {
 			},
 		},
 	},
-} satisfies BetterAuthDBSchema;
+} satisfies EntroAuthDBSchema;
 
 function resolveRelationKey({
 	baseModel,
@@ -35,7 +35,7 @@ function resolveRelationKey({
 	joinModel: string;
 	relationKeys: readonly string[] | undefined;
 	usePlural: boolean;
-	databaseSchema?: BetterAuthDBSchema | undefined;
+	databaseSchema?: EntroAuthDBSchema | undefined;
 }) {
 	return getOneToOneRelationKey({
 		baseModel,
@@ -141,7 +141,7 @@ describe("getOneToOneRelationKey", () => {
 					},
 				},
 			},
-		} satisfies BetterAuthDBSchema;
+		} satisfies EntroAuthDBSchema;
 
 		expect(
 			resolveRelationKey({
@@ -181,7 +181,7 @@ describe("getOneToOneRelationKey", () => {
 					},
 				},
 			},
-		} satisfies BetterAuthDBSchema;
+		} satisfies EntroAuthDBSchema;
 
 		expect(
 			resolveRelationKey({

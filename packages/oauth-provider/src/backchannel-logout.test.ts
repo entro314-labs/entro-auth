@@ -1,22 +1,22 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createAuthEndpoint } from "@better-auth/core/api";
+import { createAuthEndpoint } from "@entro-auth/core/api";
 import {
 	getCurrentAdapter,
 	runWithAdapter,
 	runWithTransaction,
-} from "@better-auth/core/context";
+} from "@entro-auth/core/context";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	refreshAccessTokenRequest,
-} from "@better-auth/core/oauth2";
-import { memoryAdapter } from "@better-auth/memory-adapter";
-import { createAuthClient } from "better-auth/client";
-import { generateRandomString } from "better-auth/crypto";
-import { toNodeHandler } from "better-auth/node";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+} from "@entro-auth/core/oauth2";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
+import { createAuthClient } from "entro-auth/client";
+import { generateRandomString } from "entro-auth/crypto";
+import { toNodeHandler } from "entro-auth/node";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { createLocalJWKSet, jwtVerify } from "jose";
 import type { Listener } from "listhen";
 import { listen } from "listhen";

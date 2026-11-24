@@ -1,6 +1,6 @@
-import type { BetterAuthPlugin } from "@better-auth/core";
-import { betterAuth } from "better-auth";
+import type { EntroAuthPlugin } from "@entro-auth/core";
 import Database from "better-sqlite3";
+import { entroAuth } from "entro-auth";
 import prompts from "prompts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { migrateAction } from "../src/commands/migrate";
@@ -12,7 +12,7 @@ vi.mock(import("../src/utils/interactive"));
 describe("migrate base auth instance", () => {
 	const db = new Database(":memory:");
 
-	const auth = betterAuth({
+	const auth = entroAuth({
 		baseURL: "http://localhost:3000",
 		database: db,
 		emailAndPassword: {
@@ -33,7 +33,7 @@ describe("migrate base auth instance", () => {
 			config: "test/auth.ts",
 			yes: true,
 		});
-		const servingAuth = betterAuth(auth.options);
+		const servingAuth = entroAuth(auth.options);
 		const signUpRes = await servingAuth.api.signUpEmail({
 			body: {
 				name: "test",
@@ -59,9 +59,9 @@ describe("migrate auth instance with plugins", () => {
 				},
 			},
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
-	const auth = betterAuth({
+	const auth = entroAuth({
 		baseURL: "http://localhost:3000",
 		database: db,
 		emailAndPassword: {
@@ -102,7 +102,7 @@ describe("migrate an index-only schema change", () => {
 				},
 			},
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 	const indexedPlugin = {
 		...basePlugin,
 		schema: {
@@ -116,8 +116,8 @@ describe("migrate an index-only schema change", () => {
 				],
 			},
 		},
-	} satisfies BetterAuthPlugin;
-	let options = betterAuth({ database: db, plugins: [basePlugin] }).options;
+	} satisfies EntroAuthPlugin;
+	let options = entroAuth({ database: db, plugins: [basePlugin] }).options;
 
 	beforeEach(() => {
 		vi.spyOn(process, "exit").mockImplementation((code) => code as never);
@@ -126,7 +126,7 @@ describe("migrate an index-only schema change", () => {
 
 	it("runs when only a compound index is missing", async () => {
 		await migrateAction({ cwd: process.cwd(), yes: true });
-		options = betterAuth({ database: db, plugins: [indexedPlugin] }).options;
+		options = entroAuth({ database: db, plugins: [indexedPlugin] }).options;
 		const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
 
 		await migrateAction({ cwd: process.cwd(), yes: true });
@@ -147,7 +147,7 @@ describe("migrate an index-only schema change", () => {
 
 describe("migrate: declined confirmation", () => {
 	const db = new Database(":memory:");
-	const auth = betterAuth({
+	const auth = entroAuth({
 		baseURL: "http://localhost:3000",
 		database: db,
 	});

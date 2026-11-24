@@ -3,13 +3,13 @@ import type {
 	DBTransactionAdapter,
 	OAuth2Tokens,
 	User,
-} from "better-auth";
+} from "entro-auth";
 import type {
 	DBFieldAttribute,
 	FieldAttributeToObject,
 	InferAdditionalFieldsFromPluginOptions,
 	RemoveFieldsWithReturnedFalse,
-} from "better-auth/db";
+} from "entro-auth/db";
 import type { AlgorithmValidationOptions } from "./saml/algorithms";
 
 export interface OIDCMapping {
@@ -396,7 +396,7 @@ export interface SSOProviderMutationGuardContext {
 
 export interface SSOOptions {
 	/**
-	 * Resolve a verified provider identity to a Better Auth user.
+	 * Resolve a verified provider identity to a Entro Auth user.
 	 *
 	 * For OIDC, `accountKey` is derived from the validated ID Token. For SAML,
 	 * it contains the verified IdP entity ID and signed NameID. Profile fields,
@@ -419,7 +419,7 @@ export interface SSOOptions {
 	 * or linked Account mutation. Update inputs disclose only whether the
 	 * validated proposal changes the authentication boundary; proposed secrets
 	 * and configuration values are never exposed. Throw to reject the mutation.
-	 * Better Auth converts callback failures into a stable conflict response.
+	 * Entro Auth converts callback failures into a stable conflict response.
 	 */
 	guardProviderMutation?:
 		| ((
@@ -625,7 +625,7 @@ export interface SSOOptions {
 		 * infrastructure subdomain conventions (RFC 8552), so do
 		 * not include a leading underscore.
 		 *
-		 * @default "better-auth-token"
+		 * @default "entro-auth-token"
 		 */
 		tokenPrefix?: string;
 	};

@@ -355,8 +355,8 @@ export async function generateMetadata({
 	const { slug } = await params;
 	if (!slug) {
 		return createMetadata({
-			title: "Blog - Better Auth",
-			description: "Latest updates, articles, and insights about Better Auth",
+			title: "Blog - Entro Auth",
+			description: "Latest updates, articles, and insights about Entro Auth",
 		});
 	}
 	const page = blogs.getPage(slug);

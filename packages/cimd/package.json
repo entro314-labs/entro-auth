@@ -1,7 +1,7 @@
 {
-  "name": "@better-auth/cimd",
+  "name": "@entro-auth/cimd",
   "version": "1.7.27",
-  "description": "Client ID Metadata Document plugin for Better Auth",
+  "description": "Client ID Metadata Document plugin for Entro Auth",
   "type": "module",
   "license": "MIT",
   "homepage": "https://www.better-auth.com/docs/plugins/cimd",
@@ -19,7 +19,7 @@
     "oauth2",
     "oidc",
     "typescript",
-    "better-auth"
+    "entro-auth"
   ],
   "publishConfig": {
     "access": "public"
@@ -63,19 +63,19 @@
     }
   },
   "devDependencies": {
-    "@better-auth/core": "workspace:*",
-    "@better-auth/mcp": "workspace:*",
-    "@better-auth/oauth-provider": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "@entro-auth/mcp": "workspace:*",
+    "@entro-auth/oauth-provider": "workspace:*",
     "@modelcontextprotocol/client": "2.3.1",
     "@modelcontextprotocol/server": "2.3.1",
-    "better-auth": "workspace:*",
+    "entro-auth": "workspace:*",
     "listhen": "^1.9.0",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@better-auth/core": "workspace:^",
-    "@better-auth/oauth-provider": "workspace:^",
-    "better-auth": "workspace:^",
+    "@entro-auth/core": "workspace:^",
+    "@entro-auth/oauth-provider": "workspace:^",
+    "entro-auth": "workspace:^",
     "better-call": "catalog:peer"
   }
 }

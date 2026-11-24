@@ -1,14 +1,14 @@
-import type { AuthContext } from "@better-auth/core";
-import { BetterAuthError } from "@better-auth/core/error";
-import { APIError } from "better-auth/api";
+import type { AuthContext } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { APIError } from "entro-auth/api";
 import type {
 	DeviceAuthorizationGrant,
 	DeviceAuthorizationPluginOptions,
-} from "better-auth/plugins/device-authorization";
+} from "entro-auth/plugins/device-authorization";
 import {
 	deviceAuthorization,
 	redeemDeviceCode,
-} from "better-auth/plugins/device-authorization";
+} from "entro-auth/plugins/device-authorization";
 import * as z from "zod";
 import { extendOAuthProvider } from "./extensions";
 import {
@@ -399,7 +399,7 @@ export type OAuthDeviceAuthorizationOptions = Omit<
  *
  * @example
  * ```ts
- * const auth = betterAuth({
+ * const auth = entroAuth({
  *   plugins: [
  *     oauthProvider({ ... }),
  *     oauthDeviceAuthorization(),
@@ -421,12 +421,12 @@ export function oauthDeviceAuthorization(
 					(configuredPlugin) => configuredPlugin.id === "device-authorization",
 				).length ?? 0;
 			if (deviceAuthorizationPluginCount > 1) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					"oauthDeviceAuthorization() cannot be combined with another Device Authorization plugin.",
 				);
 			}
 			if (!ctx.getPlugin("oauth-provider")) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					"oauthDeviceAuthorization() requires oauthProvider() or mcp().",
 				);
 			}

@@ -1,14 +1,14 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { BetterAuthError } from "@better-auth/core/error";
-import { isAPIError } from "@better-auth/core/utils/is-api-error";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import type {
 	OAuthClientMetadata,
 	OAuthOptions,
 	SchemaClient,
 	Scope,
-} from "@better-auth/oauth-provider";
-import { toExpJWT } from "better-auth/plugins";
+} from "@entro-auth/oauth-provider";
 import { APIError } from "better-call";
+import { toExpJWT } from "entro-auth/plugins";
 import type { MetadataDocumentResponseCacheHeaders } from "./client-store";
 import {
 	FETCH_TIMEOUT_MS,
@@ -159,7 +159,7 @@ export function resolveMetadataStaleIfErrorMs(
 		durationMs < 0 ||
 		durationMs > MAX_METADATA_STALE_IF_ERROR_MS
 	) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"cimd metadataStaleIfError must be a non-negative number of seconds or duration string of at most 24 hours",
 		);
 	}
@@ -169,7 +169,7 @@ export function resolveMetadataStaleIfErrorMs(
 function parseDurationMs(value: number | string, optionName: string): number {
 	if (typeof value === "number") {
 		if (!Number.isFinite(value) || value < 0) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`cimd metadataFetchPolicy.${optionName} must be a non-negative number of seconds or duration string`,
 			);
 		}
@@ -183,7 +183,7 @@ function parseDurationMs(value: number | string, optionName: string): number {
 		}
 		return durationMs;
 	} catch {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			`cimd metadataFetchPolicy.${optionName} must be a non-negative number of seconds or duration string`,
 		);
 	}
@@ -191,7 +191,7 @@ function parseDurationMs(value: number | string, optionName: string): number {
 
 function requirePositiveInteger(value: number, optionName: string): number {
 	if (!Number.isInteger(value) || value < 1) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			`cimd metadataFetchPolicy.${optionName} must be a positive integer`,
 		);
 	}
@@ -404,9 +404,7 @@ export function createCimdResolver(cimdOptions: CimdOptions): CimdResolver {
 		cimdOptions.metadataRevalidationInterval ?? "60m";
 	const maxCacheEntries = cimdOptions.maxCacheEntries ?? 1_000;
 	if (!Number.isInteger(maxCacheEntries) || maxCacheEntries < 1) {
-		throw new BetterAuthError(
-			"cimd maxCacheEntries must be a positive integer",
-		);
+		throw new EntroAuthError("cimd maxCacheEntries must be a positive integer");
 	}
 	const fetchPolicy = resolveMetadataFetchPolicy(cimdOptions);
 	const staleIfErrorMs = resolveMetadataStaleIfErrorMs(
@@ -880,7 +878,7 @@ export function createCimdResolver(cimdOptions: CimdOptions): CimdResolver {
 
 		const provider = ctx.context.getPlugin("oauth-provider");
 		if (!provider) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				"cimd discovery invoked without the oauth-provider plugin installed",
 			);
 		}

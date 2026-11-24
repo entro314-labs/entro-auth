@@ -1,7 +1,7 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type {
 	Awaitable,
-	BetterAuthOptions,
+	EntroAuthOptions,
 	LiteralString,
 	UnionToIntersection,
 } from "../types";
@@ -93,11 +93,11 @@ export type InferDBFieldsOutput<
 
 export type InferDBFieldsFromOptionsInput<
 	DBOptions extends
-		| BetterAuthOptions["session"]
-		| BetterAuthOptions["user"]
-		| BetterAuthOptions["verification"]
-		| BetterAuthOptions["account"]
-		| BetterAuthOptions["rateLimit"],
+		| EntroAuthOptions["session"]
+		| EntroAuthOptions["user"]
+		| EntroAuthOptions["verification"]
+		| EntroAuthOptions["account"]
+		| EntroAuthOptions["rateLimit"],
 > = DBOptions extends {
 	additionalFields: Record<string, DBFieldAttribute>;
 }
@@ -106,11 +106,11 @@ export type InferDBFieldsFromOptionsInput<
 
 export type InferDBFieldsFromOptions<
 	DBOptions extends
-		| BetterAuthOptions["session"]
-		| BetterAuthOptions["user"]
-		| BetterAuthOptions["verification"]
-		| BetterAuthOptions["account"]
-		| BetterAuthOptions["rateLimit"],
+		| EntroAuthOptions["session"]
+		| EntroAuthOptions["user"]
+		| EntroAuthOptions["verification"]
+		| EntroAuthOptions["account"]
+		| EntroAuthOptions["rateLimit"],
 > = DBOptions extends {
 	additionalFields: Record<string, DBFieldAttribute>;
 }
@@ -292,7 +292,7 @@ export interface DBTableIndex {
 	unique?: boolean | undefined;
 }
 
-export type BetterAuthDBSchema = Record<
+export type EntroAuthDBSchema = Record<
 	string,
 	{
 		/**

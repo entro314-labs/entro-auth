@@ -140,8 +140,8 @@ describe("initAction", () => {
 			mockPrompts.mockImplementation(async (questions: any) => {
 				const question = Array.isArray(questions) ? questions[0] : questions;
 
-				// Install Better Auth
-				if (question.message?.includes("install better-auth")) {
+				// Install Entro Auth
+				if (question.message?.includes("install entro-auth")) {
 					return { value: true };
 				}
 
@@ -232,14 +232,11 @@ describe("initAction", () => {
 			});
 
 			// Assertions
-			expect(mockHasDependency).toHaveBeenCalledWith(
-				packageJson,
-				"better-auth",
-			);
+			expect(mockHasDependency).toHaveBeenCalledWith(packageJson, "entro-auth");
 			expect(mockInstallDependencies).toHaveBeenCalledWith(
 				expect.objectContaining({
 					cwd: path.resolve(tmp),
-					dependencies: expect.arrayContaining(["better-auth"]),
+					dependencies: expect.arrayContaining(["entro-auth"]),
 				}),
 			);
 
@@ -264,7 +261,7 @@ describe("initAction", () => {
 			const line = envContent
 				.toString()
 				.split("\n")
-				.find((l) => l.startsWith("BETTER_AUTH_SECRET="));
+				.find((l) => l.startsWith("ENTRO_AUTH_SECRET="));
 
 			expect(line).toBeDefined();
 
@@ -302,7 +299,7 @@ describe("initAction", () => {
 			mockPrompts.mockImplementation(async (questions: any) => {
 				const question = Array.isArray(questions) ? questions[0] : questions;
 
-				if (question.message?.includes("install better-auth")) {
+				if (question.message?.includes("install entro-auth")) {
 					return { value: true };
 				}
 				if (question.message?.includes("set environment variables")) {
@@ -394,7 +391,7 @@ describe("initAction", () => {
 			mockPrompts.mockImplementation(async (questions: any) => {
 				const question = Array.isArray(questions) ? questions[0] : questions;
 
-				if (question.message?.includes("install better-auth")) {
+				if (question.message?.includes("install entro-auth")) {
 					return { value: true };
 				}
 				if (question.name === "providedSecret") {
@@ -451,7 +448,7 @@ describe("initAction", () => {
 			mockPrompts.mockImplementation(async (questions: any) => {
 				const question = Array.isArray(questions) ? questions[0] : questions;
 
-				if (question.message?.includes("install better-auth")) {
+				if (question.message?.includes("install entro-auth")) {
 					return { value: true };
 				}
 				if (question.name === "providedSecret") {
@@ -511,7 +508,7 @@ describe("initAction", () => {
 		// The init command checks possibleAuthConfigPaths, which includes "src/lib/auth.ts"
 		await fs.mkdir(path.join(tmp, "src/lib"), { recursive: true });
 		const existingAuthPath = path.join(tmp, "src/lib/auth.ts");
-		const originalContent = "export const auth = betterAuth({});";
+		const originalContent = "export const auth = entroAuth({});";
 		await fs.writeFile(existingAuthPath, originalContent);
 
 		// Mock prompts - should not be called for auth config since it exists
@@ -519,7 +516,7 @@ describe("initAction", () => {
 			const question = Array.isArray(questions) ? questions[0] : questions;
 
 			// Handle other prompts that might be called
-			if (question.message?.includes("install better-auth")) {
+			if (question.message?.includes("install entro-auth")) {
 				return { value: true };
 			}
 			if (
@@ -548,7 +545,7 @@ describe("initAction", () => {
 		// detect the existing file and skip the generation step
 		const authConfigContent = await fs.readFile(existingAuthPath, "utf-8");
 		// The file might be updated, but let's check it at least exists
-		expect(authConfigContent).toContain("betterAuth");
+		expect(authConfigContent).toContain("entroAuth");
 	});
 
 	testWithTmpDir("should handle cancellation gracefully", async ({ tmp }) => {
@@ -586,7 +583,7 @@ describe("initAction", () => {
 		mockPrompts.mockImplementation(async (questions: any) => {
 			const question = Array.isArray(questions) ? questions[0] : questions;
 
-			if (question.message?.includes("install better-auth")) {
+			if (question.message?.includes("install entro-auth")) {
 				return { value: true };
 			}
 			if (
@@ -660,7 +657,7 @@ describe("initAction", () => {
 		mockPrompts.mockImplementation(async (questions: any) => {
 			const question = Array.isArray(questions) ? questions[0] : questions;
 
-			if (question.message?.includes("install better-auth")) {
+			if (question.message?.includes("install entro-auth")) {
 				return { value: true };
 			}
 			if (
@@ -730,7 +727,7 @@ describe("initAction", () => {
 		mockPrompts.mockImplementation(async (questions: any) => {
 			const question = Array.isArray(questions) ? questions[0] : questions;
 
-			if (question.message?.includes("install better-auth")) {
+			if (question.message?.includes("install entro-auth")) {
 				return { value: true };
 			}
 			if (
@@ -807,7 +804,7 @@ describe("initAction", () => {
 				mockPrompts.mockImplementation(async (questions: any) => {
 					const question = Array.isArray(questions) ? questions[0] : questions;
 
-					if (question.message?.includes("install better-auth")) {
+					if (question.message?.includes("install entro-auth")) {
 						return { value: false };
 					}
 					if (question.message?.includes("set environment variables")) {
@@ -878,13 +875,13 @@ describe("initAction", () => {
 			);
 			await fs.writeFile(
 				path.join(tmp, ".env"),
-				"BETTER_AUTH_SECRET=test\nBETTER_AUTH_URL=http://localhost:3000",
+				"ENTRO_AUTH_SECRET=test\nENTRO_AUTH_URL=http://localhost:3000",
 			);
 
 			mockPrompts.mockImplementation(async (questions: any) => {
 				const question = Array.isArray(questions) ? questions[0] : questions;
 
-				if (question.message?.includes("install better-auth")) {
+				if (question.message?.includes("install entro-auth")) {
 					return { value: true };
 				}
 				if (
@@ -953,7 +950,7 @@ describe("initAction", () => {
 			mockPrompts.mockImplementation(async (questions: any) => {
 				const question = Array.isArray(questions) ? questions[0] : questions;
 
-				if (question.message?.includes("install better-auth")) {
+				if (question.message?.includes("install entro-auth")) {
 					return { value: true };
 				}
 				if (
@@ -1024,7 +1021,7 @@ describe("initAction", () => {
 			mockPrompts.mockImplementation(async (questions: any) => {
 				const question = Array.isArray(questions) ? questions[0] : questions;
 
-				if (question.message?.includes("install better-auth")) {
+				if (question.message?.includes("install entro-auth")) {
 					return { value: true };
 				}
 				if (
@@ -1094,7 +1091,7 @@ describe("initAction", () => {
 			mockPrompts.mockImplementation(async (questions: any) => {
 				const question = Array.isArray(questions) ? questions[0] : questions;
 
-				if (question.message?.includes("install better-auth")) {
+				if (question.message?.includes("install entro-auth")) {
 					return { value: true };
 				}
 				if (
@@ -1183,7 +1180,7 @@ describe("initAction", () => {
 			mockPrompts.mockImplementation(async (questions: any) => {
 				const question = Array.isArray(questions) ? questions[0] : questions;
 
-				if (question.message?.includes("install better-auth")) {
+				if (question.message?.includes("install entro-auth")) {
 					return { value: true };
 				}
 				if (
@@ -1249,7 +1246,7 @@ describe("initAction", () => {
 			mockPrompts.mockImplementation(async (questions: any) => {
 				const question = Array.isArray(questions) ? questions[0] : questions;
 
-				if (question.message?.includes("install better-auth")) {
+				if (question.message?.includes("install entro-auth")) {
 					return { value: true };
 				}
 				if (
@@ -1312,7 +1309,7 @@ describe("initAction", () => {
 			mockPrompts.mockImplementation(async (questions: any) => {
 				const question = Array.isArray(questions) ? questions[0] : questions;
 
-				if (question.message?.includes("install better-auth")) {
+				if (question.message?.includes("install entro-auth")) {
 					return { value: true };
 				}
 				if (
@@ -1361,7 +1358,7 @@ describe("initAction", () => {
 			await initAction({ cwd: tmp });
 
 			expect(mockExec).toHaveBeenCalledWith(
-				"npx auth migrate --yes",
+				"npx @entro-auth/cli migrate --yes",
 				{ cwd: tmp },
 				expect.any(Function),
 			);
@@ -1379,7 +1376,7 @@ describe("initAction", () => {
 		mockPrompts.mockImplementation(async (questions: any) => {
 			const question = Array.isArray(questions) ? questions[0] : questions;
 
-			if (question.message?.includes("install better-auth")) {
+			if (question.message?.includes("install entro-auth")) {
 				return { value: true };
 			}
 			if (
@@ -1434,7 +1431,7 @@ describe("initAction", () => {
 		mockPrompts.mockImplementation(async (questions: any) => {
 			const question = Array.isArray(questions) ? questions[0] : questions;
 
-			if (question.message?.includes("install better-auth")) {
+			if (question.message?.includes("install entro-auth")) {
 				return { value: true };
 			}
 			if (
@@ -1483,7 +1480,7 @@ describe("initAction", () => {
 			mockPrompts.mockImplementation(async (questions: any) => {
 				const question = Array.isArray(questions) ? questions[0] : questions;
 
-				if (question.message?.includes("install better-auth")) {
+				if (question.message?.includes("install entro-auth")) {
 					return { value: true };
 				}
 				if (
@@ -1535,7 +1532,7 @@ describe("initAction", () => {
 			const question = Array.isArray(questions) ? questions[0] : questions;
 			lastQuestion = question;
 			if (cancelWhen(question)) return {};
-			if (question.message?.includes("install better-auth")) {
+			if (question.message?.includes("install entro-auth")) {
 				return { value: false };
 			}
 			if (question.message?.includes("environment variables")) {

@@ -1,11 +1,11 @@
-import type { AuthContext } from "@better-auth/core";
-import { createAuthEndpoint } from "better-auth/api";
+import type { AuthContext } from "@entro-auth/core";
 import type {
 	EndpointContext,
 	EndpointOptions,
 	StrictEndpoint,
 } from "better-call";
 import { APIError } from "better-call";
+import { createAuthEndpoint } from "entro-auth/api";
 import * as z from "zod";
 
 /**

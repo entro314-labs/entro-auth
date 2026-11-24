@@ -11,9 +11,9 @@ The JWT plugin provides endpoints to retrieve a JWT token and a JWKS endpoint to
 </Callout>
 
 <Callout type="info">
-  The JWT plugin's `/token` endpoint and `set-auth-jwt` header produce JWKS-verifiable JWTs for external services. They are separate from Better Auth's primary `session_token` cookie.
+  The JWT plugin's `/token` endpoint and `set-auth-jwt` header produce JWKS-verifiable JWTs for external services. They are separate from Entro Auth's primary `session_token` cookie.
 
-  If you enable `session.cookieCache.strategy = "jwt"`, the `session_data` cookie still uses HS256 with your Better Auth secret by default. To make that cookie-cache JWT verifiable with the JWT plugin's JWKS too, set `sessionCookieCache: true` on `jwt()`.
+  If you enable `session.cookieCache.strategy = "jwt"`, the `session_data` cookie still uses HS256 with your Entro Auth secret by default. To make that cookie-cache JWT verifiable with the JWT plugin's JWKS too, set `sessionCookieCache: true` on `jwt()`.
 </Callout>
 
 ## Installation
@@ -23,10 +23,10 @@ The JWT plugin provides endpoints to retrieve a JWT token and a JWKS endpoint to
     ### Add the plugin to your **auth** config
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
-    import { jwt } from "better-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { jwt } from "entro-auth/plugins" // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         plugins: [
             jwt(), // [!code highlight]
         ]
@@ -42,13 +42,13 @@ The JWT plugin provides endpoints to retrieve a JWT token and a JWKS endpoint to
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx auth migrate
+        npx @entro-auth/cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx auth generate
+        npx @entro-auth/cli generate
         ```
       </Tab>
     </Tabs>
@@ -60,8 +60,8 @@ The JWT plugin provides endpoints to retrieve a JWT token and a JWKS endpoint to
     ### Add the client plugin to your auth client
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "better-auth/client"
-    import { jwtClient } from "better-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { jwtClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [
@@ -230,10 +230,10 @@ When you use the [OAuth Provider](/docs/plugins/oauth-provider) or [MCP](/docs/p
 Session JWTs are signed with the same keys as OAuth access tokens, and by default they carry the auth server's URL as both `iss` and `aud`. A resource server that checks only signature, issuer, and audience can therefore accept a signed-in user's session JWT as an access token, without any client, consent, or scope. Disabling both paths removes that token from the browser. Resource servers should also reject tokens that are not OAuth access tokens; see [Protect your API](/docs/plugins/oauth-provider/resource-server#verify-access-tokens).
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { jwt } from "better-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 
-betterAuth({
+entroAuth({
   disabledPaths: [
     "/token",
   ],
@@ -289,8 +289,8 @@ jwt({
 When using a custom `jwksPath` on the server, you **MUST** configure the client with the same path:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "better-auth/client"
-import { jwtClient } from "better-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { jwtClient } from "entro-auth/client/plugins"
 
 export const authClient = createAuthClient({
   plugins: [

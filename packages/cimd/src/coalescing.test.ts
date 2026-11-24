@@ -1,9 +1,9 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import type { SchemaClient, Scope } from "@better-auth/oauth-provider";
-import { oauthProvider } from "@better-auth/oauth-provider";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import type { SchemaClient, Scope } from "@entro-auth/oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
 import { APIError } from "better-call";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCimdClientDiscovery } from "./index";
 import type { CimdOptions } from "./types";

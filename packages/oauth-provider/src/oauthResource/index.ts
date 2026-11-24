@@ -1,4 +1,4 @@
-import { createAuthEndpoint } from "better-auth/api";
+import { createAuthEndpoint } from "entro-auth/api";
 import * as z from "zod";
 import { JWS_ALGORITHMS } from "../resources";
 import type { OAuthOptions, Scope } from "../types";

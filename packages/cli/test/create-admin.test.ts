@@ -1,6 +1,6 @@
-import { betterAuth } from "better-auth";
-import { admin } from "better-auth/plugins";
 import Database from "better-sqlite3";
+import { entroAuth } from "entro-auth";
+import { admin } from "entro-auth/plugins";
 import prompts from "prompts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAdminAction } from "../src/commands/create-admin";
@@ -39,7 +39,7 @@ describe("create-admin", () => {
 
 	async function setupAuth(withAdmin = true, requireEmailVerification = false) {
 		db = new Database(":memory:");
-		const auth = betterAuth({
+		const auth = entroAuth({
 			baseURL: "http://localhost:3000",
 			database: db,
 			emailAndPassword: {
@@ -183,7 +183,7 @@ describe("create-admin", () => {
 				callback(adapter),
 			),
 		} as any;
-		const auth = betterAuth({
+		const auth = entroAuth({
 			baseURL: "http://localhost:3000",
 			database: () => adapter,
 			emailAndPassword: {

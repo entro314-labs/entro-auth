@@ -6,13 +6,13 @@ import {
 
 const version = "1.7.2";
 const head = "5165d1b6d40a305ff36bfbee271063027c9cfd05";
-const notes = "## `better-auth`\n\n- Fixed the original behavior.";
+const notes = "## `entro-auth`\n\n- Fixed the original behavior.";
 
 describe("wrapReleaseNotesComment", () => {
 	it("wraps editable notes with release identity markers", () => {
 		const comment = wrapReleaseNotesComment(version, head, notes);
 
-		expect(comment).toContain("<!-- better-auth-release-notes:v1 -->");
+		expect(comment).toContain("<!-- entro-auth-release-notes:v1 -->");
 		expect(comment).toContain(`<!-- release-version:${version} -->`);
 		expect(comment).toContain(`<!-- release-head:${head} -->`);
 		expect(comment).toContain(`# Release preview: v${version}`);
@@ -33,7 +33,7 @@ describe("wrapReleaseNotesComment", () => {
 	});
 
 	it.each([
-		"<!-- better-auth-release-notes:v1 -->",
+		"<!-- entro-auth-release-notes:v1 -->",
 		"<!-- release-version:1.7.2 -->",
 		`<!-- release-head:${head} -->`,
 		"<!-- release-body:start -->",
@@ -160,7 +160,7 @@ describe("extractReleaseNotesComment", () => {
 		);
 
 		expect(extractReleaseNotesComment(comment, version, head)).toBe(
-			"## `better-auth`\n\n- Fixed the maintainer-approved behavior.",
+			"## `entro-auth`\n\n- Fixed the maintainer-approved behavior.",
 		);
 	});
 

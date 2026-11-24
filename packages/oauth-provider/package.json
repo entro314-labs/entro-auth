@@ -1,7 +1,7 @@
 {
-  "name": "@better-auth/oauth-provider",
+  "name": "@entro-auth/oauth-provider",
   "version": "1.7.27",
-  "description": "An oauth provider plugin for Better Auth",
+  "description": "An oauth provider plugin for Entro Auth",
   "type": "module",
   "license": "MIT",
   "homepage": "https://www.better-auth.com/docs/plugins/oauth-provider",
@@ -14,7 +14,7 @@
     "auth",
     "oauth",
     "typescript",
-    "better-auth"
+    "entro-auth"
   ],
   "publishConfig": {
     "access": "public"
@@ -78,17 +78,17 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/core": "workspace:*",
-    "@better-auth/memory-adapter": "workspace:*",
-    "better-auth": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "@entro-auth/memory-adapter": "workspace:*",
+    "entro-auth": "workspace:*",
     "listhen": "^1.9.0",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@better-auth/core": "workspace:^",
+    "@entro-auth/core": "workspace:^",
     "@better-auth/utils": "catalog:peer",
     "@better-fetch/fetch": "catalog:",
-    "better-auth": "workspace:^",
+    "entro-auth": "workspace:^",
     "better-call": "catalog:peer"
   }
 }

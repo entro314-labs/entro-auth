@@ -170,7 +170,7 @@ function createChangesetStateFixture(
 		writeFixtureFile(
 			workspace,
 			`.changeset/${changeset}.md`,
-			["---", '"better-auth": patch', "---", "", changeset].join("\n"),
+			["---", '"entro-auth": patch', "---", "", changeset].join("\n"),
 		);
 	}
 	if (consumed) {
@@ -210,14 +210,10 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 
 	writeFixtureFile(
 		workspace,
-		"packages/better-auth/package.json",
-		JSON.stringify({ name: "better-auth", version: "1.0.0" }),
+		"packages/entro-auth/package.json",
+		JSON.stringify({ name: "entro-auth", version: "1.0.0" }),
 	);
-	writeFixtureFile(
-		workspace,
-		"packages/better-auth/README.md",
-		"# Better Auth",
-	);
+	writeFixtureFile(workspace, "packages/entro-auth/README.md", "# Entro Auth");
 	git(workspace, ["add", "."]);
 	git(workspace, ["commit", "-m", "chore: initialize release fixture"]);
 	git(workspace, ["tag", "v1.0.0"]);
@@ -236,7 +232,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 	writeFixtureFile(
 		workspace,
 		changesetPath,
-		["---", '"better-auth": major', "---", "", changesetDescription].join("\n"),
+		["---", '"entro-auth": major', "---", "", changesetDescription].join("\n"),
 	);
 	if (options.separateChangesetCommit) {
 		git(workspace, ["add", "."]);
@@ -248,7 +244,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 			".changeset/second-intent.md",
 			[
 				"---",
-				'"better-auth": patch',
+				'"entro-auth": patch',
 				"---",
 				"",
 				options.secondChangesetInPR,
@@ -257,7 +253,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 	}
 	writeFixtureFile(
 		workspace,
-		"packages/better-auth/src/session.ts",
+		"packages/entro-auth/src/session.ts",
 		"export const session = true;",
 	);
 	git(workspace, ["add", "."]);
@@ -270,7 +266,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 	if (options.includePRWithoutChangeset) {
 		writeFixtureFile(
 			workspace,
-			"packages/better-auth/vitest.config.ts",
+			"packages/entro-auth/vitest.config.ts",
 			"export default {};",
 		);
 		git(workspace, ["add", "."]);
@@ -285,7 +281,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 			changesetPath,
 			[
 				"---",
-				'"better-auth": patch',
+				'"entro-auth": patch',
 				"---",
 				"",
 				"Replace the superseded release intent.",
@@ -305,7 +301,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 			".changeset/long-orphan.md",
 			[
 				"---",
-				'"better-auth": patch',
+				'"entro-auth": patch',
 				"---",
 				"",
 				options.longOrphanChangeset,
@@ -326,8 +322,8 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 	}
 	writeFixtureFile(
 		workspace,
-		"packages/better-auth/package.json",
-		JSON.stringify({ name: "better-auth", version: "2.0.0" }),
+		"packages/entro-auth/package.json",
+		JSON.stringify({ name: "entro-auth", version: "2.0.0" }),
 	);
 	git(workspace, ["add", "."]);
 	git(workspace, ["commit", "-m", "chore: release v2.0.0"]);
@@ -338,7 +334,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 			".changeset/pr-99.md",
 			[
 				"---",
-				'"better-auth": patch',
+				'"entro-auth": patch',
 				"---",
 				"",
 				"Unrelated follow-up changeset.",
@@ -471,10 +467,10 @@ describe("release changeset collection", () => {
 		const result = collectReleaseNotes("1.6.28");
 
 		expect(result.status, result.stderr).toBe(0);
-		expect(result.stdout).toContain("## `better-auth`");
-		expect(result.stdout).toContain("## `@better-auth/electron`");
-		expect(result.stdout).toContain("## `@better-auth/expo`");
-		expect(result.stdout).not.toContain("## `@better-auth/sso`");
+		expect(result.stdout).toContain("## `entro-auth`");
+		expect(result.stdout).toContain("## `@entro-auth/electron`");
+		expect(result.stdout).toContain("## `@entro-auth/expo`");
+		expect(result.stdout).not.toContain("## `@entro-auth/sso`");
 	});
 
 	/**
@@ -485,7 +481,7 @@ describe("release changeset collection", () => {
 		const packageHeadings = result.stdout.match(/^## `[^`]+`(?: ✨)?$/gm);
 
 		expect(result.status, result.stderr).toBe(0);
-		expect(packageHeadings).toEqual(["## `better-auth`", "## `auth`"]);
+		expect(packageHeadings).toEqual(["## `entro-auth`", "## `auth`"]);
 	});
 
 	it("finds consumed changesets before release follow-up commits", () => {

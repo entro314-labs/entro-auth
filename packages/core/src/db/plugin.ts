@@ -1,6 +1,6 @@
 import type { DBFieldAttribute, DBTableIndex } from "./type";
 
-export type BetterAuthPluginDBSchema = {
+export type EntroAuthPluginDBSchema = {
 	[table in string]: {
 		fields: {
 			[field: string]: DBFieldAttribute;

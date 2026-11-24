@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
-import { NodeSqliteDialect } from "@better-auth/kysely-adapter/node-sqlite-dialect";
-import type { Account, DBTransactionAdapter, User } from "better-auth";
-import { getHttpTestInstance } from "better-auth/test";
+import { NodeSqliteDialect } from "@entro-auth/kysely-adapter/node-sqlite-dialect";
+import type { Account, DBTransactionAdapter, User } from "entro-auth";
+import { getHttpTestInstance } from "entro-auth/test";
 import { Kysely } from "kysely";
 import { OAuth2Server } from "oauth2-mock-server";
 import {
@@ -13,7 +13,7 @@ import {
 	it,
 	vi,
 } from "vitest";
-import { getMigrations } from "../../better-auth/src/db/get-migration";
+import { getMigrations } from "../../entro-auth/src/db/get-migration";
 import { sso } from ".";
 import type { SSOOptions, SSOUserResolutionInput } from "./types";
 

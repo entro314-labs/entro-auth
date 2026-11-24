@@ -1,14 +1,14 @@
 import {
 	CLIENT_ASSERTION_TYPE,
 	signPrivateKeyJwtClientAssertion,
-} from "@better-auth/core/oauth2";
-import type { SchemaClient, Scope } from "@better-auth/oauth-provider";
-import { oauthProvider } from "@better-auth/oauth-provider";
-import { oauthProviderClient } from "@better-auth/oauth-provider/client";
-import { createAuthClient } from "better-auth/client";
-import { toNodeHandler } from "better-auth/node";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+} from "@entro-auth/core/oauth2";
+import type { SchemaClient, Scope } from "@entro-auth/oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
+import { createAuthClient } from "entro-auth/client";
+import { toNodeHandler } from "entro-auth/node";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import type { Listener } from "listhen";
 import { listen } from "listhen";
 import {

@@ -1,13 +1,13 @@
 import type { CookieOptions } from "better-call";
 import type { Session, User } from "../db";
 
-export type BetterAuthCookie = { name: string; attributes: CookieOptions };
+export type EntroAuthCookie = { name: string; attributes: CookieOptions };
 
-export type BetterAuthCookies = {
-	sessionToken: BetterAuthCookie;
-	sessionData: BetterAuthCookie;
-	accountData: BetterAuthCookie;
-	dontRememberToken: BetterAuthCookie;
+export type EntroAuthCookies = {
+	sessionToken: EntroAuthCookie;
+	sessionData: EntroAuthCookie;
+	accountData: EntroAuthCookie;
+	dontRememberToken: EntroAuthCookie;
 };
 
 /**

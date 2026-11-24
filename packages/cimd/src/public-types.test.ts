@@ -4,13 +4,13 @@ import type {
 	CimdMetadataValidationOptions,
 	CimdMetadataValidationResult,
 	CimdOptions,
-} from "@better-auth/cimd";
+} from "@entro-auth/cimd";
 import type {
 	ClientDiscovery,
 	OAuthClientMetadata,
 	SchemaClient,
 	Scope,
-} from "@better-auth/oauth-provider";
+} from "@entro-auth/oauth-provider";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import * as cimdExports from "./index";
 

@@ -1,12 +1,12 @@
-import type { BetterAuthPlugin, HookEndpointContext } from "@better-auth/core";
-import { createAuthMiddleware } from "@better-auth/core/api";
-import { BetterAuthError } from "@better-auth/core/error";
-import { getIP } from "@better-auth/core/utils/ip";
 import { base64Url } from "@better-auth/utils/base64";
 import { createHash } from "@better-auth/utils/hash";
-import { APIError, markSessionOutsideStore } from "better-auth/api";
-import { generateRandomString } from "better-auth/crypto";
-import { mergeSchema } from "better-auth/db";
+import type { EntroAuthPlugin, HookEndpointContext } from "@entro-auth/core";
+import { createAuthMiddleware } from "@entro-auth/core/api";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { getIP } from "@entro-auth/core/utils/ip";
+import { APIError, markSessionOutsideStore } from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
+import { mergeSchema } from "entro-auth/db";
 import { API_KEY_ERROR_CODES } from "./error-codes";
 import type { PredefinedApiKeyOptions } from "./routes";
 import { createApiKeyRoutes, deleteAllExpiredApiKeys } from "./routes";
@@ -16,8 +16,8 @@ import type { ApiKeyConfigurationOptions, ApiKeyOptions } from "./types";
 import { getDate } from "./utils";
 import { PACKAGE_VERSION } from "./version";
 
-declare module "@better-auth/core" {
-	interface BetterAuthPluginRegistry<AuthOptions, Options> {
+declare module "@entro-auth/core" {
+	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"api-key": {
 			creator: typeof apiKey;
 		};
@@ -47,13 +47,13 @@ export function apiKey(
 ) {
 	if (Array.isArray(_configurations) && _configurations.length > 0) {
 		if (!_configurations.every((option) => option.configId)) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				"configId is required for each API key configuration in the api-key plugin.",
 			);
 		}
 		const configIds = _configurations.map((option) => option.configId);
 		if (new Set(configIds).size !== configIds.length) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				"configId must be unique for each API key configuration in the api-key plugin.",
 			);
 		}
@@ -382,7 +382,7 @@ export function apiKey(
 			deleteAllExpiredApiKeys: routes.deleteAllExpiredApiKeys,
 		},
 		schema,
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 }
 
 export type * from "./types";

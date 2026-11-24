@@ -41,10 +41,10 @@ Every aspect of the OAuth flow can be overridden:
 Add the plugin to your auth config.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
-import { genericOAuth } from "better-auth/plugins" // [!code highlight]
+import { entroAuth } from "entro-auth"
+import { genericOAuth } from "entro-auth/plugins" // [!code highlight]
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     // ... other config options
     plugins: [
         genericOAuth({ // [!code highlight]
@@ -112,13 +112,13 @@ Unlike built-in providers, the `:providerId` parameter is required and must matc
 
 ## Validate OAuth User Info
 
-Use [`user.validateUserInfo`](/docs/concepts/users-accounts#callbacks) to reject Generic OAuth users before Better Auth creates a user (`create-user`), links a new account (`link-account`), or signs an existing user back in (`sign-in`). On the `sign-in` action it receives the fresh provider email and profile, so a domain or org check can reject a user whose provider identity later moved out of bounds. Check `source.oauth?.providerId` to scope validation to a specific Generic OAuth provider, and use `source.oauth?.profile` for provider-specific profile fields.
+Use [`user.validateUserInfo`](/docs/concepts/users-accounts#callbacks) to reject Generic OAuth users before Entro Auth creates a user (`create-user`), links a new account (`link-account`), or signs an existing user back in (`sign-in`). On the `sign-in` action it receives the fresh provider email and profile, so a domain or org check can reject a user whose provider identity later moved out of bounds. Check `source.oauth?.providerId` to scope validation to a specific Generic OAuth provider, and use `source.oauth?.profile` for provider-specific profile fields.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { genericOAuth } from "better-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   user: {
     validateUserInfo: ({ user, source }) => {
       if (source.oauth?.providerId !== "company-oauth") {
@@ -152,7 +152,7 @@ Return nothing to allow the OAuth flow. Return an object with `error` to reject 
 
 ### RP-Initiated Logout
 
-For OIDC providers that expose an `end_session_endpoint`, `authClient.signOut()` will clear the Better Auth session and then redirect the browser to the provider logout endpoint. When you use `discoveryUrl`, the endpoint is read from the provider discovery document. You can also configure it manually with `endSessionEndpoint`.
+For OIDC providers that expose an `end_session_endpoint`, `authClient.signOut()` will clear the Entro Auth session and then redirect the browser to the provider logout endpoint. When you use `discoveryUrl`, the endpoint is read from the provider discovery document. You can also configure it manually with `endSessionEndpoint`.
 
 ```ts
 await authClient.signOut()
@@ -166,7 +166,7 @@ await authClient.signOut({
 })
 ```
 
-If multiple linked providers support RP-Initiated Logout, Better Auth redirects to the provider for the most recently updated account. A browser navigation can complete logout with only one provider at a time.
+If multiple linked providers support RP-Initiated Logout, Entro Auth redirects to the provider for the most recently updated account. A browser navigation can complete logout with only one provider at a time.
 
 To handle the provider navigation yourself, set `disableRedirect` and use the returned `url`.
 
@@ -180,7 +180,7 @@ if (data?.url) {
 }
 ```
 
-To keep sign-out local to Better Auth, disable provider logout for that config.
+To keep sign-out local to Entro Auth, disable provider logout for that config.
 
 ```ts
 genericOAuth({
@@ -211,8 +211,8 @@ import type {
   OAuthAccountKeyContext,
   OAuth2Tokens,
   TokenEndpointAuth,
-} from "better-auth/oauth2";
-import type { GenericOAuthUserInfo } from "better-auth/plugins/generic-oauth";
+} from "entro-auth/oauth2";
+import type { GenericOAuthUserInfo } from "entro-auth/plugins/generic-oauth";
 
 interface GenericOAuthConfig {
   providerId: string;
@@ -245,13 +245,13 @@ interface GenericOAuthConfig {
 
 **providerId**: A unique string to identify the OAuth provider configuration.
 
-**accountSubject**: (Optional) Resolves the immutable user identifier assigned by the provider. OpenID Connect discovery providers use the verified `sub` field by default. Plain OAuth providers use `id`. Better Auth does not switch between those fields at runtime. Set this resolver when a provider uses another field, such as `account_id`. The resolver receives the OAuth tokens and raw provider profile, and can return a string or number.
+**accountSubject**: (Optional) Resolves the immutable user identifier assigned by the provider. OpenID Connect discovery providers use the verified `sub` field by default. Plain OAuth providers use `id`. Entro Auth does not switch between those fields at runtime. Set this resolver when a provider uses another field, such as `account_id`. The resolver receives the OAuth tokens and raw provider profile, and can return a string or number.
 
 `mapProfileToUser` cannot set the account subject. This keeps local profile mapping separate from account recognition.
 
-**discoveryUrl**: (Optional) URL to fetch the provider's OAuth 2.0/OIDC configuration. If provided, endpoints like `authorizationUrl`, `tokenUrl`, and `userInfoUrl` will be auto-discovered at server startup. When the discovery document publishes a `jwks_uri`, `id_token`s returned by the provider are verified against it (signature, issuer, audience, and advertised signing algorithms) before their claims are used; a token that fails verification rejects the sign-in. Discovery providers also bind the `id_token` to the authorization request with a server-generated OIDC `nonce` and reject a callback whose `id_token` does not echo it. Better Auth skips a provider when discovery returns invalid verification metadata, or when discovery leaves no usable authorization endpoint or token exchange after applying explicit endpoints and `getToken`, while keeping other authentication features available. A skipped provider is retried on the next sign-in, callback, or account-linking request that names it, and works again once discovery succeeds. Until then, sign-in and account linking return `PROVIDER_NOT_FOUND`, and callbacks redirect with `error=oauth_provider_not_found`. Explicit endpoints act as a fallback while discovery is temporarily unavailable.
+**discoveryUrl**: (Optional) URL to fetch the provider's OAuth 2.0/OIDC configuration. If provided, endpoints like `authorizationUrl`, `tokenUrl`, and `userInfoUrl` will be auto-discovered at server startup. When the discovery document publishes a `jwks_uri`, `id_token`s returned by the provider are verified against it (signature, issuer, audience, and advertised signing algorithms) before their claims are used; a token that fails verification rejects the sign-in. Discovery providers also bind the `id_token` to the authorization request with a server-generated OIDC `nonce` and reject a callback whose `id_token` does not echo it. Entro Auth skips a provider when discovery returns invalid verification metadata, or when discovery leaves no usable authorization endpoint or token exchange after applying explicit endpoints and `getToken`, while keeping other authentication features available. A skipped provider is retried on the next sign-in, callback, or account-linking request that names it, and works again once discovery succeeds. Until then, sign-in and account linking return `PROVIDER_NOT_FOUND`, and callbacks redirect with `error=oauth_provider_not_found`. Explicit endpoints act as a fallback while discovery is temporarily unavailable.
 
-**requireIdTokenVerification**: (Optional) Require discovery to provide a usable issuer and `jwks_uri` before registering the provider. Enable this when `accountSubject` or `getUserInfo` derives identity from ID-token claims. If configured discovery is unavailable or incomplete, Better Auth skips the provider instead of falling back to unverified token decoding. Without `discoveryUrl`, missing verification metadata remains an invalid static configuration and initialization fails. The `microsoftEntraId` helper enables this automatically.
+**requireIdTokenVerification**: (Optional) Require discovery to provide a usable issuer and `jwks_uri` before registering the provider. Enable this when `accountSubject` or `getUserInfo` derives identity from ID-token claims. If configured discovery is unavailable or incomplete, Entro Auth skips the provider instead of falling back to unverified token decoding. Without `discoveryUrl`, missing verification metadata remains an invalid static configuration and initialization fails. The `microsoftEntraId` helper enables this automatically.
 
 **disableIdTokenNonceBinding**: (Optional) Turn off OIDC `nonce` binding for a discovery provider's `id_token`. Binding is on by default and rejects an `id_token` that does not echo the server-generated `nonce` (OIDC Core 1.0 §3.1.3.7). Set this to `true` only for providers that do not return the `nonce` claim in the authorization-code flow; it removes `id_token` replay protection for the provider.
 
@@ -265,15 +265,15 @@ interface GenericOAuthConfig {
 
 **postLogoutRedirectURI**: (Optional) Default URI to send as `post_logout_redirect_uri` when `authClient.signOut()` redirects to the provider. This URI must be registered with the provider.
 
-**disableProviderLogout**: (Optional) If true, `authClient.signOut()` only clears the Better Auth session and does not redirect to the provider logout endpoint.
+**disableProviderLogout**: (Optional) If true, `authClient.signOut()` only clears the Entro Auth session and does not redirect to the provider logout endpoint.
 
 **clientId**: The OAuth client ID issued by your provider.
 
 **clientSecret**: The OAuth client secret issued by your provider.
 
-**tokenEndpointAuth**: (Optional) Client authentication configuration for token endpoint requests. Use `{ method: "private_key_jwt", getClientAssertion }` for RFC 7523 client assertions, `{ method: "client_secret_basic" }` or `{ method: "client_secret_post" }` for secret-based clients, and `{ method: "none" }` for public clients. Secret-based methods require `clientSecret`; do not combine `clientSecret` with `private_key_jwt` or `none`. If omitted, Better Auth sends secret-based token requests when `clientSecret` is configured and public-client token requests when it is not.
+**tokenEndpointAuth**: (Optional) Client authentication configuration for token endpoint requests. Use `{ method: "private_key_jwt", getClientAssertion }` for RFC 7523 client assertions, `{ method: "client_secret_basic" }` or `{ method: "client_secret_post" }` for secret-based clients, and `{ method: "none" }` for public clients. Secret-based methods require `clientSecret`; do not combine `clientSecret` with `private_key_jwt` or `none`. If omitted, Entro Auth sends secret-based token requests when `clientSecret` is configured and public-client token requests when it is not.
 
-For providers with non-standard token authentication, use `method: "custom"` to update the request after Better Auth sets the standard grant parameters:
+For providers with non-standard token authentication, use `method: "custom"` to update the request after Entro Auth sets the standard grant parameters:
 
 ```ts
 tokenEndpointAuth: {
@@ -285,7 +285,7 @@ tokenEndpointAuth: {
 },
 ```
 
-Better Auth builds the standard grant parameters, while `customizeRequest` adds the client authentication required by the provider.
+Entro Auth builds the standard grant parameters, while `customizeRequest` adds the client authentication required by the provider.
 
 **scopes**: (Optional) An array of scopes to request from the provider (e.g., `["openid", "email", "profile"]`).
 
@@ -309,9 +309,9 @@ Better Auth builds the standard grant parameters, while `customizeRequest` adds 
 
 **mapProfileToUser**: (Optional) A function to map the provider profile to mutable fields on your app's user. It cannot set provider identity; use `accountSubject` for a non-standard immutable identifier.
 
-**authorizationUrlParams**: (Optional) Additional query parameters to add to the authorization URL. Reserved OAuth keys (`state`, `client_id`, `redirect_uri`, `response_type`, `code_challenge`, `code_challenge_method`, `nonce`, `scope`) are ignored so they cannot replace the values Better Auth manages for the flow; any other key overrides the default.
+**authorizationUrlParams**: (Optional) Additional query parameters to add to the authorization URL. Reserved OAuth keys (`state`, `client_id`, `redirect_uri`, `response_type`, `code_challenge`, `code_challenge_method`, `nonce`, `scope`) are ignored so they cannot replace the values Entro Auth manages for the flow; any other key overrides the default.
 
-**tokenUrlParams**: (Optional) Additional query parameters to add to the token URL. Parameters already set by Better Auth are preserved. Configure token endpoint client authentication with `clientId`, `clientSecret`, and `tokenEndpointAuth`.
+**tokenUrlParams**: (Optional) Additional query parameters to add to the token URL. Parameters already set by Entro Auth are preserved. Configure token endpoint client authentication with `clientId`, `clientSecret`, and `tokenEndpointAuth`.
 
 **refreshTokenParams**: (Optional) Additional body parameters merged into the token endpoint request when refreshing an access token. Accepts a plain object or a (sync or async) function that runs at refresh time, which makes it possible to inject dynamic values such as a `scope`, `audience`, `resource`, or tenant identifier without forcing a new authorization redirect. Examples: Zitadel's `urn:zitadel:iam:org:id:{orgId}` scope on workspace switch or Auth0 `audience` rotation. The function form receives request metadata (headers and cookies) from the triggering request, so request-scoped data can be read directly — callers MUST validate any header- or cookie-derived value against the authenticated user's entitlements before using it as a scope, audience, or tenant claim. `grant_type` and `refresh_token` cannot be overridden, and `client_id` is set by the configured token-endpoint authentication after the merge so it cannot be overridden here either.
 
@@ -341,7 +341,7 @@ genericOAuth({
 For `private_key_jwt`, set `tokenEndpointAuth.method` to `"private_key_jwt"`. You can provide your own `getClientAssertion` function, or use `createPrivateKeyJwtClientAssertionGetter` to sign an RFC 7523 JWT assertion from a private key:
 
 ```ts
-import { createPrivateKeyJwtClientAssertionGetter } from "better-auth/oauth2";
+import { createPrivateKeyJwtClientAssertionGetter } from "entro-auth/oauth2";
 
 genericOAuth({
     config: [
@@ -389,9 +389,9 @@ genericOAuth({
 });
 ```
 
-**discoveryHeaders**: (Optional) Custom headers to include in the discovery request. Useful for providers that require special headers. Better Auth sends these headers only to the origin (scheme, host, and port) of `discoveryUrl`:
+**discoveryHeaders**: (Optional) Custom headers to include in the discovery request. Useful for providers that require special headers. Entro Auth sends these headers only to the origin (scheme, host, and port) of `discoveryUrl`:
 
-* The discovery request follows a redirect only within that origin. If `discoveryUrl` redirects to another origin, discovery fails and Better Auth logs an error. Set `discoveryUrl` to the final URL.
+* The discovery request follows a redirect only within that origin. If `discoveryUrl` redirects to another origin, discovery fails and Entro Auth logs an error. Set `discoveryUrl` to the final URL.
 * The request for the provider's signing keys (`jwks_uri`) gets the headers when `jwks_uri` is on that origin. A `jwks_uri` on another origin gets no headers.
 
 **authorizationHeaders**: (Optional) Custom headers to include in requests to the token endpoint, both the authorization code exchange and token refresh. A custom `getToken` replaces the default code exchange, so it must add these headers itself. Useful for providers that require special headers.
@@ -532,10 +532,10 @@ Some OAuth providers (e.g., [Clever](https://dev.clever.com/docs/oauth-implement
 Set `allowIdpInitiated: true` on the provider to accept these flows safely:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { genericOAuth } from "better-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { genericOAuth } from "entro-auth/plugins";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         genericOAuth({
             config: [
@@ -552,7 +552,7 @@ export const auth = betterAuth({
 });
 ```
 
-When a stateless callback hits `/callback/:providerId`, Better Auth discards the provider-issued code and restarts the flow server-side: a fresh `state` and PKCE verifier are generated, and the user is redirected to the provider's authorize endpoint. The provider recognizes the user's live session and completes the flow automatically. CSRF protection and PKCE are preserved throughout.
+When a stateless callback hits `/callback/:providerId`, Entro Auth discards the provider-issued code and restarts the flow server-side: a fresh `state` and PKCE verifier are generated, and the user is redirected to the provider's authorize endpoint. The provider recognizes the user's live session and completes the flow automatically. CSRF protection and PKCE are preserved throughout.
 
 Leave `allowIdpInitiated` off (the default) for any provider that always initiates the flow from your side — stateless callbacks to those providers indicate malformed or malicious requests and should be rejected.
 
@@ -562,4 +562,4 @@ Leave `allowIdpInitiated` off (the default) for any provider that always initiat
 
 ### Error Handling
 
-The plugin includes built-in error handling for common OAuth issues. Errors are typically redirected to your application's error page with an appropriate error message in the URL parameters. If the callback URL is not provided, the user will be redirected to Better Auth's default error page.
+The plugin includes built-in error handling for common OAuth issues. Errors are typically redirected to your application's error page with an appropriate error message in the URL parameters. If the callback URL is not provided, the user will be redirected to Entro Auth's default error page.

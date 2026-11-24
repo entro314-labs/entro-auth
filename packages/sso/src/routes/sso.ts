@@ -1,8 +1,8 @@
-import { HIDE_METADATA } from "@better-auth/core/api";
+import { HIDE_METADATA } from "@entro-auth/core/api";
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@better-auth/core/context";
+} from "@entro-auth/core/context";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
@@ -10,32 +10,32 @@ import {
 	getOAuth2Tokens,
 	PRIVATE_KEY_JWT_SIGNING_ALGORITHMS,
 	parseStringBoolean,
-} from "@better-auth/core/oauth2";
-import { isAPIError } from "@better-auth/core/utils/is-api-error";
-import { appendQueryParams } from "@better-auth/core/utils/url";
+} from "@entro-auth/core/oauth2";
+import { isAPIError } from "@entro-auth/core/utils/is-api-error";
+import { appendQueryParams } from "@entro-auth/core/utils/url";
 import type {
 	PrivateKeyJwtSigningAlgorithm,
 	TokenEndpointAuth,
-} from "better-auth";
+} from "entro-auth";
 import {
 	APIError,
 	addOAuthServerContext,
 	createAuthEndpoint,
 	getSessionFromCtx,
 	sessionMiddleware,
-} from "better-auth/api";
+} from "entro-auth/api";
 import {
 	deleteSessionCookie,
 	setAccountCookie,
 	setSessionCookie,
-} from "better-auth/cookies";
-import { generateRandomString } from "better-auth/crypto";
+} from "entro-auth/cookies";
+import { generateRandomString } from "entro-auth/crypto";
 import {
 	additionalAuthorizationParamsSchema,
 	generateState,
 	handleOAuthUserInfo,
 	parseState,
-} from "better-auth/oauth2";
+} from "entro-auth/oauth2";
 import type { BindingContext } from "samlify/types/src/entity";
 import type { RequestInfo } from "samlify/types/src/types";
 import * as z from "zod";

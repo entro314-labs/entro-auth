@@ -1,19 +1,16 @@
-import { BetterAuthError } from "@better-auth/core/error";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { APIError } from "better-call";
 import type {
 	ResourceRequestInput,
 	VerifyAccessTokenRequestOptions,
-} from "better-auth/oauth2";
+} from "entro-auth/oauth2";
 import {
 	DPOP_SIGNING_ALGORITHMS,
 	requestToResourceInput,
 	verifyAccessTokenRequest,
 	verifyBearerToken,
-} from "better-auth/oauth2";
-import type {
-	BetterAuthClientPlugin,
-	BetterAuthOptions,
-} from "better-auth/types";
-import { APIError } from "better-call";
+} from "entro-auth/oauth2";
+import type { EntroAuthClientPlugin, EntroAuthOptions } from "entro-auth/types";
 import type { JWTPayload, JWTVerifyOptions } from "jose";
 import { createResourceServerChallenge } from "./resource-challenge";
 import type { ResourceServerMetadata } from "./types/oauth";
@@ -25,7 +22,7 @@ import {
 import { PACKAGE_VERSION } from "./version";
 
 type ResourceClientAuth = {
-	options: BetterAuthOptions;
+	options: EntroAuthOptions;
 	$context: Promise<{ baseURL: string }>;
 };
 
@@ -256,7 +253,7 @@ export const oauthProviderResourceClient = <
 						opts?.externalScopes &&
 						(overrides?.authorization_servers?.length ?? 0) <= 1
 					) {
-						throw new BetterAuthError(
+						throw new EntroAuthError(
 							"external scopes should not be provided with one authorization server",
 						);
 					}
@@ -268,12 +265,12 @@ export const oauthProviderResourceClient = <
 						]);
 						for (const sc of overrides.scopes_supported) {
 							if (sc === "openid") {
-								throw new BetterAuthError(
+								throw new EntroAuthError(
 									"Only the Auth Server should utilize the openid scope",
 								);
 							}
 							if (!allValidScopes.has(sc)) {
-								throw new BetterAuthError(
+								throw new EntroAuthError(
 									`Unsupported scope ${sc}. If external, please add to "externalScopes"`,
 								);
 							}
@@ -296,7 +293,7 @@ export const oauthProviderResourceClient = <
 				}) as ProtectedResourceMetadataOutput<T>,
 			};
 		},
-	} satisfies BetterAuthClientPlugin;
+	} satisfies EntroAuthClientPlugin;
 };
 
 export interface VerifyAccessTokenRemote {

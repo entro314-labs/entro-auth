@@ -1,7 +1,7 @@
 ---
 icon: infrastructureGettingStarted
 title: Getting Started
-description: This guide will help you integrate Better Auth Infrastructure into your application.
+description: This guide will help you integrate Entro Auth Infrastructure into your application.
 ---
 
 <Steps>
@@ -10,8 +10,8 @@ description: This guide will help you integrate Better Auth Infrastructure into 
 
     Before you begin, make sure you have:
 
-    1. A working [Better Auth](/docs/installation) installation
-    2. An account & API Key from the [Better Auth Infrastructure](/dashboard) dashboard
+    1. A working [Entro Auth](/docs/installation) installation
+    2. An account & API Key from the [Entro Auth Infrastructure](/dashboard) dashboard
   </Step>
 
   <Step>
@@ -28,16 +28,16 @@ description: This guide will help you integrate Better Auth Infrastructure into 
     ## Environment Variables
 
     Once you've gotten the API Key from the infrastructure dashboard,
-    go ahead and add the `BETTER_AUTH_API_KEY` environment variable in your production environment variables.
+    go ahead and add the `ENTRO_AUTH_API_KEY` environment variable in your production environment variables.
 
     ```dotenv
-    # Required: Your Better Auth Infrastructure API key
-    BETTER_AUTH_API_KEY=your_api_key_here
+    # Required: Your Entro Auth Infrastructure API key
+    ENTRO_AUTH_API_KEY=your_api_key_here
     ```
 
     <Callout>
       You can get your API key by signing-up and creating a new project in the
-      [Better Auth Infrastructure dashboard](/dashboard).
+      [Entro Auth Infrastructure dashboard](/dashboard).
     </Callout>
   </Step>
 </Steps>
@@ -46,17 +46,17 @@ description: This guide will help you integrate Better Auth Infrastructure into 
 
 ### Basic Configuration
 
-Add the `dash()` plugin to your Better Auth configuration:
+Add the `dash()` plugin to your Entro Auth configuration:
 
 ```ts
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { dash } from "@better-auth/infra"; // [!code highlight]
 
-export const auth = betterAuth({
-  // ... your existing Better Auth config
+export const auth = entroAuth({
+  // ... your existing Entro Auth config
   plugins: [
     dash({ // [!code highlight]
-      apiKey: process.env.BETTER_AUTH_API_KEY, // [!code highlight]
+      apiKey: process.env.ENTRO_AUTH_API_KEY, // [!code highlight]
     }), // [!code highlight]
   ],
 });
@@ -65,14 +65,14 @@ export const auth = betterAuth({
 If you're on **pro** plan or above, you can use the `sentinel()` plugin to enable security checks, abuse protection, and more:
 
 ```ts
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { dash, sentinel } from "@better-auth/infra";  // [!code highlight]
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     dash({ /* ... */ }),
     sentinel({ // [!code highlight]
-      apiKey: process.env.BETTER_AUTH_API_KEY, // [!code highlight]
+      apiKey: process.env.ENTRO_AUTH_API_KEY, // [!code highlight]
     }) // [!code highlight]
   ],
 });
@@ -85,7 +85,7 @@ export const auth = betterAuth({
 Add the client plugins to your auth client:
 
 ```ts
-import { createAuthClient } from "better-auth/client";
+import { createAuthClient } from "entro-auth/client";
 import { dashClient, sentinelClient } from "@better-auth/infra/client";
 
 export const authClient = createAuthClient({
@@ -103,7 +103,7 @@ export const authClient = createAuthClient({
 For **Expo** or **React Native** clients, import from `@better-auth/infra/native` instead of `@better-auth/infra/client`. The native entry provides `dashClient` (same audit log APIs as the web client) and `sentinelNativeClient`.
 
 ```ts
-import { createAuthClient } from "better-auth/client";
+import { createAuthClient } from "entro-auth/client";
 import { dashClient, sentinelNativeClient } from "@better-auth/infra/native";
 
 export const authClient = createAuthClient({
@@ -124,7 +124,7 @@ See [Sentinel — Expo and React Native](/docs/infrastructure/plugins/sentinel#e
 * **`dash()`** - Enables analytics tracking, audit logging, dashboard admin APIs, and more
 * **`sentinel()`** - Enables security checks and abuse protection
 
-You can use either plugin independently, but using both together provides the full Better Auth Infrastructure experience.
+You can use either plugin independently, but using both together provides the full Entro Auth Infrastructure experience.
 
 ## Next Steps
 

@@ -1,11 +1,11 @@
-import { isAPIError } from "better-auth/api";
-import type { ResourceRequestInput } from "better-auth/oauth2";
+import { APIError } from "better-call";
+import { isAPIError } from "entro-auth/api";
+import type { ResourceRequestInput } from "entro-auth/oauth2";
 import {
 	DPOP_SIGNING_ALGORITHMS,
 	isInsufficientScopeError,
 	parseAccessTokenAuthorization,
-} from "better-auth/oauth2";
-import { APIError } from "better-call";
+} from "entro-auth/oauth2";
 
 const DPOP_CHALLENGE_ERRORS = new Set(["invalid_dpop_proof"]);
 const OAUTH_SCOPE_TOKEN_PATTERN = /^[\x21\x23-\x5b\x5d-\x7e]+$/;

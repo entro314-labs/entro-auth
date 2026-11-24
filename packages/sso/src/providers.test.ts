@@ -2,17 +2,17 @@ import { DatabaseSync } from "node:sqlite";
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@better-auth/core/context";
-import type { DBAdapter } from "@better-auth/core/db/adapter";
-import { NodeSqliteDialect } from "@better-auth/kysely-adapter/node-sqlite-dialect";
-import type { AuthContext, BetterAuthOptions } from "better-auth";
-import { betterAuth } from "better-auth";
-import { memoryAdapter } from "better-auth/adapters/memory";
-import { createAuthClient } from "better-auth/client";
-import { setCookieToHeader } from "better-auth/cookies";
-import { getMigrations } from "better-auth/db/migration";
-import { organization } from "better-auth/plugins";
-import { getHttpTestInstance } from "better-auth/test";
+} from "@entro-auth/core/context";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import { NodeSqliteDialect } from "@entro-auth/kysely-adapter/node-sqlite-dialect";
+import type { AuthContext, EntroAuthOptions } from "entro-auth";
+import { entroAuth } from "entro-auth";
+import { memoryAdapter } from "entro-auth/adapters/memory";
+import { createAuthClient } from "entro-auth/client";
+import { setCookieToHeader } from "entro-auth/cookies";
+import { getMigrations } from "entro-auth/db/migration";
+import { organization } from "entro-auth/plugins";
+import { getHttpTestInstance } from "entro-auth/test";
 import { OAuth2Server } from "oauth2-mock-server";
 import { describe, expect, expectTypeOf, it, onTestFinished } from "vitest";
 import { sso } from ".";
@@ -187,7 +187,7 @@ function createProviderLockAttemptObserver() {
  * bypasses databaseHooks, so tests that need to observe or interpose on a
  * lock attempt wrap the adapter's own transaction instead of a hook.
  */
-function interceptSSOProviderLockUpdate<Options extends BetterAuthOptions>(
+function interceptSSOProviderLockUpdate<Options extends EntroAuthOptions>(
 	adapter: DBAdapter<Options>,
 	onLockUpdate: () => void | Promise<void>,
 ): void {
@@ -353,7 +353,7 @@ describe("SSO provider read endpoints", () => {
 		includeOrgPlugin = true,
 		enableDomainVerification = false,
 		ssoOptions: SSOOptions = {},
-		betterAuthOptions: Pick<BetterAuthOptions, "databaseHooks"> = {},
+		entroAuthOptions: Pick<EntroAuthOptions, "databaseHooks"> = {},
 	) => {
 		const data: {
 			user: { id: string; email: string }[];
@@ -382,8 +382,8 @@ describe("SSO provider read endpoints", () => {
 			? [ssoPlugin, organization()]
 			: [ssoPlugin];
 
-		const auth = betterAuth({
-			...betterAuthOptions,
+		const auth = entroAuth({
+			...entroAuthOptions,
 			database: memory,
 			baseURL: "http://localhost:3000",
 			emailAndPassword: {
@@ -2990,7 +2990,7 @@ kBGIJYs=
 		});
 
 		it("should infer sso provider additional fields", () => {
-			const auth = betterAuth({
+			const auth = entroAuth({
 				plugins: [sso(ssoOptions)],
 			});
 			ssoClient({ schema: ssoOptions.schema });
@@ -3125,7 +3125,7 @@ kBGIJYs=
 		}) => {
 			const sqlite = new DatabaseSync(":memory:");
 			onTestFinished(() => sqlite.close());
-			const auth = betterAuth({
+			const auth = entroAuth({
 				baseURL: "http://localhost:3000",
 				secret: "native-sso-provider-race-secret-at-least-32-characters",
 				database: {
@@ -4000,7 +4000,7 @@ describe("SSO providerId namespace collisions", () => {
 			account: [],
 			ssoProvider: [],
 		};
-		const auth = betterAuth({
+		const auth = entroAuth({
 			database: memoryAdapter(data),
 			baseURL: "http://localhost:3000",
 			emailAndPassword: { enabled: true },

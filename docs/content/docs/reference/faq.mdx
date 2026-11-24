@@ -1,10 +1,10 @@
 ---
 icon: referenceFAQ
 title: FAQ
-description: Frequently asked questions about Better Auth.
+description: Frequently asked questions about Entro Auth.
 ---
 
-This page contains frequently asked questions, common issues, and other helpful information about Better Auth.
+This page contains frequently asked questions, common issues, and other helpful information about Entro Auth.
 
 <Accordions>
   <Accordion id="auth-client-not-working" title="Auth client not working">
@@ -13,13 +13,13 @@ This page contains frequently asked questions, common issues, and other helpful 
     If you're using the auth client on react front-end, you'll need to import it from `/react`:
 
     ```ts title="component.ts"
-    import { createAuthClient } from "better-auth/react";
+    import { createAuthClient } from "entro-auth/react";
     ```
 
     Where as if you're using the auth client in Next.js middleware, server-actions, server-components or anything server-related, you'll likely need to import it from `/client`:
 
     ```ts title="server.ts"
-    import { createAuthClient } from "better-auth/client";
+    import { createAuthClient } from "entro-auth/client";
     ```
   </Accordion>
 
@@ -50,21 +50,21 @@ This page contains frequently asked questions, common issues, and other helpful 
   </Accordion>
 
   <Accordion id="corporate-proxy-configuration" title="How to configure a corporate proxy for server-side requests">
-    If you need to configure a corporate proxy for Better Auth's outbound requests (e.g., OAuth provider requests), you can use undici's ProxyAgent to set up a global fetch proxy.
+    If you need to configure a corporate proxy for Entro Auth's outbound requests (e.g., OAuth provider requests), you can use undici's ProxyAgent to set up a global fetch proxy.
 
     ```typescript title="auth.ts"
-    import { betterAuth } from "better-auth";
+    import { entroAuth } from "entro-auth";
     import { ProxyAgent, setGlobalDispatcher } from "undici";
 
     const proxyAgent = new ProxyAgent("http://your-proxy.example.com:8080");
     setGlobalDispatcher(proxyAgent);
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       // your configuration
     });
     ```
 
-    Since Better Auth runs on the server side, you have full control over Node.js's fetch behavior through undici's global dispatcher. This approach allows all outbound requests from Better Auth to go through your corporate proxy.
+    Since Entro Auth runs on the server side, you have full control over Node.js's fetch behavior through undici's global dispatcher. This approach allows all outbound requests from Entro Auth to go through your corporate proxy.
 
     <Callout type="info">
       Learn more about undici ProxyAgent in the [undici documentation](https://github.com/nodejs/undici/blob/main/docs/docs/api/ProxyAgent.md).
@@ -72,7 +72,7 @@ This page contains frequently asked questions, common issues, and other helpful 
   </Accordion>
 
   <Accordion id="adding-custom-fields-to-the-users-table" title="Adding custom fields to the users table">
-    Better Auth provides a type-safe way to extend the user and session schemas, take a look at our docs on <Link href="/docs/concepts/database#extending-core-schema">extending core schema</Link>.
+    Entro Auth provides a type-safe way to extend the user and session schemas, take a look at our docs on <Link href="/docs/concepts/database#extending-core-schema">extending core schema</Link>.
   </Accordion>
 
   <Accordion id="difference-between-getsession-and-usesession" title="Difference between getSession and useSession">
@@ -135,24 +135,24 @@ This page contains frequently asked questions, common issues, and other helpful 
     No request state found. Please make sure you are calling this function within a `runWithRequestState` callback.
     ```
 
-    This is typically caused by a **dual module hazard** - when multiple versions of `better-auth` or `@better-auth/core` exist in your dependency tree. This commonly occurs after upgrading to v1.4+, especially in Cloudflare Workers, Nuxt, or when using plugins like `oauthProvider`.
+    This is typically caused by a **dual module hazard** - when multiple versions of `entro-auth` or `@entro-auth/core` exist in your dependency tree. This commonly occurs after upgrading to v1.4+, especially in Cloudflare Workers, Nuxt, or when using plugins like `oauthProvider`.
 
     ### How to Diagnose
 
-    Check if you have duplicate versions of Better Auth packages:
+    Check if you have duplicate versions of Entro Auth packages:
 
     ```bash
     # For pnpm users
-    pnpm why @better-auth/core
-    pnpm why better-auth
+    pnpm why @entro-auth/core
+    pnpm why entro-auth
 
     # For npm users
-    npm ls @better-auth/core
-    npm ls better-auth
+    npm ls @entro-auth/core
+    npm ls entro-auth
 
     # For yarn users
-    yarn why @better-auth/core
-    yarn why better-auth
+    yarn why @entro-auth/core
+    yarn why entro-auth
     ```
 
     If you see multiple versions listed, you have a dual module hazard.
@@ -161,7 +161,7 @@ This page contains frequently asked questions, common issues, and other helpful 
 
     #### Basic Steps
 
-    Start by ensuring your dependencies are clean and all Better Auth packages use compatible versions.
+    Start by ensuring your dependencies are clean and all Entro Auth packages use compatible versions.
 
     <Callout type="tip">
       **Clean reinstall:**
@@ -175,7 +175,7 @@ This page contains frequently asked questions, common issues, and other helpful 
       pnpm install # or npm install or yarn install
       ```
 
-      Check your `package.json` and make sure all Better Auth related packages (`better-auth`, `@better-auth/core`, `@better-auth/oauth-provider`, etc.) are using compatible versions.
+      Check your `package.json` and make sure all Entro Auth related packages (`entro-auth`, `@entro-auth/core`, `@entro-auth/oauth-provider`, etc.) are using compatible versions.
     </Callout>
 
     #### Package Manager Resolution Issues
@@ -187,9 +187,9 @@ This page contains frequently asked questions, common issues, and other helpful 
 
       Manually install `better-call` and add it to both `dependencies` and `resolutions` to force it to be hoisted to the top level.
 
-      Use the exact `better-call` version that your `better-auth` version depends on. To find it, open `node_modules/better-auth/package.json` and look for `better-call` under `dependencies`. Better Auth plugins declare a `better-call` peer dependency that matches that version. A range such as `^1.4.5` can resolve a newer minor version that they don't support.
+      Use the exact `better-call` version that your `entro-auth` version depends on. To find it, open `node_modules/entro-auth/package.json` and look for `better-call` under `dependencies`. Entro Auth plugins declare a `better-call` peer dependency that matches that version. A range such as `^1.4.5` can resolve a newer minor version that they don't support.
 
-      For example, `better-auth` 1.7.23 depends on `better-call` 1.4.5:
+      For example, `entro-auth` 1.7.23 depends on `better-call` 1.4.5:
 
       ```json title="package.json"
       {
@@ -213,7 +213,7 @@ This page contains frequently asked questions, common issues, and other helpful 
     </Callout>
 
     <Callout type="error">
-      **Important:** Make sure to install `better-auth` and related packages in `dependencies`, not `devDependencies`.
+      **Important:** Make sure to install `entro-auth` and related packages in `dependencies`, not `devDependencies`.
     </Callout>
 
     #### Bundler Resolution Issues
@@ -223,11 +223,11 @@ This page contains frequently asked questions, common issues, and other helpful 
     <Callout type="info">
       **For Next.js users:**
 
-      Add `better-auth` to `serverExternalPackages` in your `next.config.js`:
+      Add `entro-auth` to `serverExternalPackages` in your `next.config.js`:
 
       ```ts title="next.config.js"
       const config = {
-        serverExternalPackages: ['better-auth']
+        serverExternalPackages: ['entro-auth']
       };
       ```
     </Callout>
@@ -243,8 +243,8 @@ This page contains frequently asked questions, common issues, and other helpful 
     Run the diagnostic commands again to confirm only one version of each package exists:
 
     ```bash
-    pnpm why @better-auth/core
-    pnpm why better-auth
+    pnpm why @entro-auth/core
+    pnpm why entro-auth
     pnpm why better-call
     ```
 

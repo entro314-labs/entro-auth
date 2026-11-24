@@ -5,7 +5,7 @@ import { getNormalTestSuiteTests } from "./basic";
 export const joinsTestSuite = createTestSuite(
 	"joins",
 	{
-		defaultBetterAuthOptions: {
+		defaultEntroAuthOptions: {
 			advanced: {
 				database: {
 					joins: true,
@@ -21,7 +21,7 @@ export const joinsTestSuite = createTestSuite(
 
 		return {
 			"init - tests": async () => {
-				const opts = helpers.getBetterAuthOptions();
+				const opts = helpers.getEntroAuthOptions();
 				expect(opts.advanced?.database?.joins).toBe(true);
 			},
 			...normalTests,

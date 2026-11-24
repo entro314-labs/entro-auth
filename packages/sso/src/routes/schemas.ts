@@ -1,6 +1,6 @@
-import type { DBFieldAttribute } from "@better-auth/core/db";
-import { APIError } from "better-auth/api";
-import { parseInputData, toZodSchema } from "better-auth/db";
+import type { DBFieldAttribute } from "@entro-auth/core/db";
+import { APIError } from "entro-auth/api";
+import { parseInputData, toZodSchema } from "entro-auth/db";
 import * as z from "zod";
 import type { SSOOptions } from "../types";
 import { isSafeSAMLRedirectPath } from "../utils";

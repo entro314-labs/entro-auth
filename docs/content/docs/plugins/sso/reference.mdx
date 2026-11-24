@@ -83,7 +83,7 @@ Runs before a stored provider is updated or deleted. Throw to reject the change,
 
 `domainVerification` <span className="opacity-70">`{ enabled?: boolean; tokenPrefix?: string }`</span>
 
-Requires DNS proof of domain ownership before a provider can sign users in. `tokenPrefix` defaults to `"better-auth-token"`. See [Domain verification](/docs/plugins/sso/domain-verification#enable-domain-verification).
+Requires DNS proof of domain ownership before a provider can sign users in. `tokenPrefix` defaults to `"entro-auth-token"`. See [Domain verification](/docs/plugins/sso/domain-verification#enable-domain-verification).
 
 <Accordions>
   <Accordion title="defaultSSO entry">
@@ -532,7 +532,7 @@ Pass the field when you register or update a provider, for example `displayName:
 
 ## Schema
 
-The plugin adds the `ssoProvider` table. Run `npx auth@latest generate` for the exact schema of your adapter.
+The plugin adds the `ssoProvider` table. Run `npx @entro-auth/cli@latest generate` for the exact schema of your adapter.
 
 export const ssoProviderTableFields = [
   { name: "id", type: "string", description: "Database ID of the provider", isPrimaryKey: true },

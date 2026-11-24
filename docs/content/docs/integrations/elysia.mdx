@@ -2,12 +2,12 @@
 icon: integrationsElysia
 sidebarTitle: "Elysia"
 title: Elysia Integration
-description: Integrate Better Auth with Elysia.
+description: Integrate Entro Auth with Elysia.
 ---
 
 This integration guide is assuming you are using Elysia with bun server.
 
-Before you start, make sure you have a Better Auth instance configured. If you haven't done that yet, check out the [installation](/docs/installation).
+Before you start, make sure you have a Entro Auth instance configured. If you haven't done that yet, check out the [installation](/docs/installation).
 
 ### Mount the handler
 
@@ -60,7 +60,7 @@ import { Elysia } from "elysia";
 import { auth } from "./auth";
 
 // user middleware (compute user and session and pass to routes)
-const betterAuth = new Elysia({ name: "better-auth" })
+const entroAuth = new Elysia({ name: "entro-auth" })
   .mount(auth.handler)
   .macro({
     auth: {
@@ -80,7 +80,7 @@ const betterAuth = new Elysia({ name: "better-auth" })
   });
 
 const app = new Elysia()
-  .use(betterAuth)
+  .use(entroAuth)
   .get("/user", ({ user }) => user, {
     auth: true,
   })

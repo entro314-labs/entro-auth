@@ -9,7 +9,7 @@
  *
  * Public surface must stay identical to `./index` (enforced by `pure.test.ts`).
  */
-import type { BetterAuthOptions } from "../types";
+import type { EntroAuthOptions } from "../types";
 import { noopWithSpan as withSpan } from "./noop";
 
 export * from "./attributes";
@@ -18,6 +18,6 @@ export { withSpan };
 /**
  * Selects the span runner for an auth instance.
  */
-export function createWithSpan(_options: BetterAuthOptions): typeof withSpan {
+export function createWithSpan(_options: EntroAuthOptions): typeof withSpan {
 	return withSpan;
 }

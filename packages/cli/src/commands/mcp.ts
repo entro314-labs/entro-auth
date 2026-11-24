@@ -33,7 +33,7 @@ async function mcpAction(options: MCPOptions) {
 }
 
 async function handleCursorAction() {
-	console.log(chalk.bold.blue("🚀 Adding Better Auth MCP to Cursor..."));
+	console.log(chalk.bold.blue("🚀 Adding Entro Auth MCP to Cursor..."));
 
 	const platform = os.platform();
 	let openCommand: string;
@@ -56,7 +56,7 @@ async function handleCursorAction() {
 	const encodedRemote = base64.encode(
 		new TextEncoder().encode(JSON.stringify(remoteConfig)),
 	);
-	const remoteDeeplink = `cursor://anysphere.cursor-deeplink/mcp/install?name=${encodeURIComponent("better-auth")}&config=${encodedRemote}`;
+	const remoteDeeplink = `cursor://anysphere.cursor-deeplink/mcp/install?name=${encodeURIComponent("entro-auth")}&config=${encodedRemote}`;
 
 	try {
 		const cmd =
@@ -78,18 +78,18 @@ async function handleCursorAction() {
 
 	console.log(chalk.bold.white("\n✨ Next Steps:"));
 	console.log(chalk.gray("• Confirm the installation in Cursor"));
-	console.log(chalk.gray("• Then use Better Auth features directly in Cursor"));
+	console.log(chalk.gray("• Then use Entro Auth features directly in Cursor"));
 	console.log(
 		chalk.gray(
-			'• Try: "Set up Better Auth with Google login" or "Help me debug my auth"',
+			'• Try: "Set up Entro Auth with Google login" or "Help me debug my auth"',
 		),
 	);
 }
 
 function handleCodexAction() {
-	console.log(chalk.bold.blue("🤖 Adding Better Auth MCP to Codex..."));
+	console.log(chalk.bold.blue("🤖 Adding Entro Auth MCP to Codex..."));
 
-	const command = `codex mcp add better-auth --url ${REMOTE_MCP_URL}`;
+	const command = `codex mcp add entro-auth --url ${REMOTE_MCP_URL}`;
 
 	try {
 		execSync(command, { stdio: "inherit" });
@@ -115,9 +115,9 @@ function handleCodexAction() {
 }
 
 function handleClaudeCodeAction() {
-	console.log(chalk.bold.blue("🤖 Adding Better Auth MCP to Claude Code..."));
+	console.log(chalk.bold.blue("🤖 Adding Entro Auth MCP to Claude Code..."));
 
-	const command = `claude mcp add --transport http better-auth ${REMOTE_MCP_URL}`;
+	const command = `claude mcp add --transport http entro-auth ${REMOTE_MCP_URL}`;
 
 	try {
 		execSync(command, { stdio: "inherit" });
@@ -135,19 +135,17 @@ function handleClaudeCodeAction() {
 
 	console.log(chalk.bold.white("\n✨ Next Steps:"));
 	console.log(
-		chalk.gray(
-			"• You can now use Better Auth features directly in Claude Code",
-		),
+		chalk.gray("• You can now use Entro Auth features directly in Claude Code"),
 	);
 }
 
 function handleOpenCodeAction() {
-	console.log(chalk.bold.blue("🔧 Adding Better Auth MCP to Open Code..."));
+	console.log(chalk.bold.blue("🔧 Adding Entro Auth MCP to Open Code..."));
 
 	const openCodeConfig = {
 		$schema: "https://opencode.ai/config.json",
 		mcp: {
-			"better-auth": {
+			"entro-auth": {
 				type: "remote",
 				url: REMOTE_MCP_URL,
 				enabled: true,
@@ -180,7 +178,7 @@ function handleOpenCodeAction() {
 		console.log(
 			chalk.green(`\n✓ Open Code configuration written to ${configPath}`),
 		);
-		console.log(chalk.green("✓ Better Auth MCP server added successfully!"));
+		console.log(chalk.green("✓ Entro Auth MCP server added successfully!"));
 	} catch {
 		process.exitCode = 1;
 		console.log(
@@ -195,15 +193,15 @@ function handleOpenCodeAction() {
 	console.log(chalk.bold.white("\n✨ Next Steps:"));
 	console.log(chalk.gray("• Restart Open Code to load the new MCP server"));
 	console.log(
-		chalk.gray("• You can now use Better Auth features directly in Open Code"),
+		chalk.gray("• You can now use Entro Auth features directly in Open Code"),
 	);
 }
 
 function handleManualAction() {
-	console.log(chalk.bold.blue("📝 Better Auth MCP Configuration..."));
+	console.log(chalk.bold.blue("📝 Entro Auth MCP Configuration..."));
 
 	const manualConfig = {
-		"better-auth": {
+		"entro-auth": {
 			url: REMOTE_MCP_URL,
 		},
 	};
@@ -224,7 +222,7 @@ function handleManualAction() {
 
 		fs.writeFileSync(configPath, JSON.stringify(mergedConfig, null, 2));
 		console.log(chalk.green(`\n✓ MCP configuration written to ${configPath}`));
-		console.log(chalk.green("✓ Better Auth MCP server added successfully!"));
+		console.log(chalk.green("✓ Entro Auth MCP server added successfully!"));
 	} catch {
 		process.exitCode = 1;
 		console.log(
@@ -240,13 +238,13 @@ function handleManualAction() {
 	console.log(chalk.gray("• Restart your MCP client to load the new server"));
 	console.log(
 		chalk.gray(
-			"• You can now use Better Auth features directly in your MCP client",
+			"• You can now use Entro Auth features directly in your MCP client",
 		),
 	);
 }
 
 function showAllOptions() {
-	console.log(chalk.bold.blue("🔌 Better Auth MCP Server"));
+	console.log(chalk.bold.blue("🔌 Entro Auth MCP Server"));
 	console.log(chalk.gray("Choose your MCP client to get started:"));
 	console.log();
 
@@ -265,14 +263,14 @@ function showAllOptions() {
 	console.log(chalk.bold.white("Server:"));
 	console.log(
 		chalk.gray("  • ") +
-			chalk.white("better-auth") +
+			chalk.white("entro-auth") +
 			chalk.gray(" - Search documentation, code examples, setup assistance"),
 	);
 	console.log();
 }
 
 export const mcp = new Command("mcp")
-	.description("Add Better Auth MCP server to MCP Clients")
+	.description("Add Entro Auth MCP server to MCP Clients")
 	.option("--cursor", "Add the MCP server to Cursor")
 	.option("--codex", "Add the MCP server to Codex")
 	.option("--claude-code", "Add the MCP server to Claude Code")

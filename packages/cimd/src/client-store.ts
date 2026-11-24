@@ -1,18 +1,18 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { isAPIError } from "@better-auth/core/utils/is-api-error";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import type {
 	OAuthClientMetadata,
 	OAuthOptions,
 	SchemaClient,
 	Scope,
-} from "@better-auth/oauth-provider";
+} from "@entro-auth/oauth-provider";
 import {
 	isLocalCapacityRefusal,
 	isTransientAbort,
 	isTransientHttpStatus,
 	isTransientNetworkError,
 	registerClientMetadataDocument,
-} from "@better-auth/oauth-provider/internal";
+} from "@entro-auth/oauth-provider/internal";
 import { APIError } from "better-call";
 import type { CimdOptions } from "./types";
 import {

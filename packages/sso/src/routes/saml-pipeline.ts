@@ -1,15 +1,15 @@
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@better-auth/core/context";
-import { parseStringBoolean } from "@better-auth/core/oauth2";
-import { isAPIError } from "@better-auth/core/utils/is-api-error";
+} from "@entro-auth/core/context";
+import { parseStringBoolean } from "@entro-auth/core/oauth2";
+import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import type { Element as XMLElement } from "@xmldom/xmldom";
 import { DOMParser } from "@xmldom/xmldom";
-import type { User } from "better-auth";
-import { APIError } from "better-auth/api";
-import { setAccountCookie, setSessionCookie } from "better-auth/cookies";
-import { handleOAuthUserInfo } from "better-auth/oauth2";
+import type { User } from "entro-auth";
+import { APIError } from "entro-auth/api";
+import { setAccountCookie, setSessionCookie } from "entro-auth/cookies";
+import { handleOAuthUserInfo } from "entro-auth/oauth2";
 import type { FlowResult } from "samlify/types/src/flow";
 
 import * as constants from "../constants";
@@ -172,7 +172,7 @@ export function buildSAMLRedirectUrl(
 	const searchParams = new URLSearchParams(params);
 	try {
 		const isRelativePath = url.startsWith("/") && !url.startsWith("//");
-		const parsedUrl = new URL(url, "http://better-auth.local");
+		const parsedUrl = new URL(url, "http://entro-auth.local");
 		for (const [key, value] of searchParams) {
 			parsedUrl.searchParams.set(key, value);
 		}

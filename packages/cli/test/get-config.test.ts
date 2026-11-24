@@ -50,7 +50,7 @@ describe("getConfig", async () => {
 	it("resolves a --config path without an extension", async () => {
 		await fs.writeFile(
 			path.join(tmpDir, "auth.ts"),
-			`import { betterAuth } from "better-auth";\nexport const auth = betterAuth({});\n`,
+			`import { entroAuth } from "entro-auth";\nexport const auth = entroAuth({});\n`,
 		);
 
 		const config = await getConfig({
@@ -101,12 +101,12 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
-			 import {prismaAdapter} from "better-auth/adapters/prisma";			
+			`import {entroAuth} from "entro-auth";
+			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
 			 import {db} from "@server/db/db";
 
-			 export const auth = betterAuth({
-					database: prismaAdapter(db, {
+			 export const auth = entroAuth({
+					database: drizzleAdapter(db, {
 							provider: 'sqlite'
 					}),
 					emailAndPassword: {
@@ -118,11 +118,11 @@ describe("getConfig", async () => {
 		//create dummy db.ts
 		await fs.writeFile(
 			path.join(dbPath, "db.ts"),
-			`class PrismaClient {
+			`class DbClient {
 				constructor() {}
 			}
 			
-			export const db = new PrismaClient()`,
+			export const db = new DbClient()`,
 		);
 
 		const config = await getConfig({
@@ -146,7 +146,7 @@ describe("getConfig", async () => {
               "compilerOptions": {
                 /* Path Aliases */
                 "paths": {
-                  "prismaDbClient": ["./server/db/db"]
+                  "dbClient": ["./server/db/db"]
                 }
               }
 					}`,
@@ -155,12 +155,12 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
-			 import {prismaAdapter} from "better-auth/adapters/prisma";			
-			 import {db} from "prismaDbClient";
+			`import {entroAuth} from "entro-auth";
+			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
+			 import {db} from "dbClient";
 
-			 export const auth = betterAuth({
-					database: prismaAdapter(db, {
+			 export const auth = entroAuth({
+					database: drizzleAdapter(db, {
 							provider: 'sqlite'
 					}),
 					emailAndPassword: {
@@ -172,11 +172,11 @@ describe("getConfig", async () => {
 		//create dummy db.ts
 		await fs.writeFile(
 			path.join(dbPath, "db.ts"),
-			`class PrismaClient {
+			`class DbClient {
 				constructor() {}
 			}
 			
-			export const db = new PrismaClient()`,
+			export const db = new DbClient()`,
 		);
 
 		const config = await getConfig({
@@ -210,12 +210,12 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
-			 import {prismaAdapter} from "better-auth/adapters/prisma";			
+			`import {entroAuth} from "entro-auth";
+			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
 			 import {db} from "@server/db/db";
 
-			 export const auth = betterAuth({
-					database: prismaAdapter(db, {
+			 export const auth = entroAuth({
+					database: drizzleAdapter(db, {
 							provider: 'sqlite'
 					}),
 					emailAndPassword: {
@@ -227,11 +227,11 @@ describe("getConfig", async () => {
 		//create dummy db.ts
 		await fs.writeFile(
 			path.join(dbPath, "db.ts"),
-			`class PrismaClient {
+			`class DbClient {
 				constructor() {}
 			}
 			
-			export const db = new PrismaClient()`,
+			export const db = new DbClient()`,
 		);
 
 		const config = await getConfig({
@@ -256,7 +256,7 @@ describe("getConfig", async () => {
                 /* Path Aliases */
                 "baseUrl": "./test",
                 "paths": {
-                  "prismaDbClient": ["./server/db/db"]
+                  "dbClient": ["./server/db/db"]
                 }
               }
 					}`,
@@ -265,12 +265,12 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
-			 import {prismaAdapter} from "better-auth/adapters/prisma";			
-			 import {db} from "prismaDbClient";
+			`import {entroAuth} from "entro-auth";
+			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
+			 import {db} from "dbClient";
 
-			 export const auth = betterAuth({
-					database: prismaAdapter(db, {
+			 export const auth = entroAuth({
+					database: drizzleAdapter(db, {
 							provider: 'sqlite'
 					}),
 					emailAndPassword: {
@@ -282,11 +282,11 @@ describe("getConfig", async () => {
 		//create dummy db.ts
 		await fs.writeFile(
 			path.join(dbPath, "db.ts"),
-			`class PrismaClient {
+			`class DbClient {
 				constructor() {}
 			}
 			
-			export const db = new PrismaClient()`,
+			export const db = new DbClient()`,
 		);
 
 		const config = await getConfig({
@@ -311,7 +311,7 @@ describe("getConfig", async () => {
                 /* Path Aliases */
                 "baseUrl": "./test",
                 "paths": {
-                  "prismaDbClient": ["./server/db/db"]
+                  "dbClient": ["./server/db/db"]
                 }
               }
 					}`,
@@ -320,12 +320,12 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
-			 import {prismaAdapter} from "better-auth/adapters/prisma";			
+			`import {entroAuth} from "entro-auth";
+			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
 			 import {db} from "../db/db";
 
-			 export const auth = betterAuth({
-					database: prismaAdapter(db, {
+			 export const auth = entroAuth({
+					database: drizzleAdapter(db, {
 							provider: 'sqlite'
 					}),
 					emailAndPassword: {
@@ -337,11 +337,11 @@ describe("getConfig", async () => {
 		//create dummy db.ts
 		await fs.writeFile(
 			path.join(dbPath, "db.ts"),
-			`class PrismaClient {
+			`class DbClient {
 				constructor() {}
 			}
 			
-			export const db = new PrismaClient()`,
+			export const db = new DbClient()`,
 		);
 
 		const config = await getConfig({
@@ -374,12 +374,12 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
-			 import {prismaAdapter} from "better-auth/adapters/prisma";			
+			`import {entroAuth} from "entro-auth";
+			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
 			 import {db} from "@server/db/db";
 
-			 export const auth = betterAuth({
-					database: prismaAdapter(db, {
+			 export const auth = entroAuth({
+					database: drizzleAdapter(db, {
 							provider: 'sqlite'
 					}),
 					emailAndPassword: {
@@ -391,11 +391,11 @@ describe("getConfig", async () => {
 		//create dummy db.ts
 		await fs.writeFile(
 			path.join(dbPath, "db.ts"),
-			`class PrismaClient {
+			`class DbClient {
 				constructor() {}
 			}
 			
-			export const db = new PrismaClient()`,
+			export const db = new DbClient()`,
 		);
 
 		const consoleErrorSpy = vi
@@ -422,9 +422,9 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.js"),
-			`import  { betterAuth } from "better-auth";
+			`import  { entroAuth } from "entro-auth";
 
-			 export const auth = betterAuth({
+			 export const auth = entroAuth({
 					emailAndPassword: {
 						enabled: true,
 					}
@@ -483,12 +483,12 @@ describe("getConfig", async () => {
 		// Create dummy auth.ts using both aliases
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
-			 import {prismaAdapter} from "better-auth/adapters/prisma";			
+			`import {entroAuth} from "entro-auth";
+			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
 			 import {db} from "@shared/db";
 
-			 export const auth = betterAuth({
-					database: prismaAdapter(db, {
+			 export const auth = entroAuth({
+					database: drizzleAdapter(db, {
 							provider: 'sqlite'
 					}),
 					emailAndPassword: {
@@ -500,11 +500,11 @@ describe("getConfig", async () => {
 		// Create dummy db.ts
 		await fs.writeFile(
 			path.join(dbPath, "db.ts"),
-			`class PrismaClient {
+			`class DbClient {
 				constructor() {}
 			}
 			
-			export const db = new PrismaClient()`,
+			export const db = new DbClient()`,
 		);
 
 		const config = await getConfig({
@@ -542,9 +542,9 @@ describe("getConfig", async () => {
 		// Create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
+			`import {entroAuth} from "entro-auth";
 
-			 export const auth = betterAuth({
+			 export const auth = entroAuth({
 					emailAndPassword: {
 						enabled: true,
 					}
@@ -598,9 +598,9 @@ describe("getConfig", async () => {
 		// Create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
+			`import {entroAuth} from "entro-auth";
 
-			 export const auth = betterAuth({
+			 export const auth = entroAuth({
 					emailAndPassword: {
 						enabled: true,
 					}
@@ -659,12 +659,12 @@ describe("getConfig", async () => {
 		// Create dummy auth.ts using both aliases
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
-			 import {prismaAdapter} from "better-auth/adapters/prisma";			
+			`import {entroAuth} from "entro-auth";
+			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
 			 import {db} from "@shared/db/db";
 
-			 export const auth = betterAuth({
-					database: prismaAdapter(db, {
+			 export const auth = entroAuth({
+					database: drizzleAdapter(db, {
 							provider: 'sqlite'
 					}),
 					emailAndPassword: {
@@ -676,11 +676,11 @@ describe("getConfig", async () => {
 		// Create dummy db.ts
 		await fs.writeFile(
 			path.join(sharedPath, "db.ts"),
-			`class PrismaClient {
+			`class DbClient {
 				constructor() {}
 			}
 			
-			export const db = new PrismaClient()`,
+			export const db = new DbClient()`,
 		);
 
 		const config = await getConfig({
@@ -735,9 +735,9 @@ describe("getConfig", async () => {
 		// Create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
+			`import {entroAuth} from "entro-auth";
 
-			 export const auth = betterAuth({
+			 export const auth = entroAuth({
 					emailAndPassword: {
 						enabled: true,
 					}
@@ -803,10 +803,10 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 			 import { db } from "$lib/server/database";
 
-			 export const auth = betterAuth({
+			 export const auth = entroAuth({
 					emailAndPassword: {
 						enabled: true,
 					}
@@ -830,9 +830,9 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 
-			 const auth = betterAuth({
+			 const auth = entroAuth({
 					emailAndPassword: {
 						enabled: true,
 					},
@@ -870,9 +870,9 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 
-			 const auth = betterAuth({
+			 const auth = entroAuth({
 					emailAndPassword: {
 						enabled: true,
 					},
@@ -906,15 +906,15 @@ describe("getConfig", async () => {
 		});
 	});
 
-	it("should resolve export default with inline betterAuth call", async () => {
+	it("should resolve export default with inline entroAuth call", async () => {
 		const authPath = path.join(tmpDir, "server", "auth");
 		await fs.mkdir(authPath, { recursive: true });
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 
-			 export default betterAuth({
+			 export default entroAuth({
 					emailAndPassword: {
 						enabled: true,
 					},
@@ -940,9 +940,9 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 
-			 const auth = betterAuth({
+			 const auth = entroAuth({
 					emailAndPassword: {
 						enabled: true,
 					},
@@ -970,9 +970,9 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 
-			 export const auth = betterAuth({
+			 export const auth = entroAuth({
 					emailAndPassword: { enabled: true },
 					trustedOrigins: ["http://localhost:3000"]
 			 });
@@ -999,10 +999,10 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(tmpDir, "auth.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 			 import { env } from "cloudflare:workers";
 
-			 export const auth = betterAuth({
+			 export const auth = entroAuth({
 					emailAndPassword: {
 						enabled: !!env.FLAG,
 					},
@@ -1028,7 +1028,7 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(tmpDir, "auth.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 			 import {
 				 WorkerEntrypoint,
 				 WorkflowEntrypoint,
@@ -1038,7 +1038,7 @@ describe("getConfig", async () => {
 			 class AuthService extends WorkerEntrypoint {}
 			 class AuthWorkflow extends WorkflowEntrypoint {}
 
-			 export const auth = betterAuth({
+			 export const auth = entroAuth({
 					appName:
 						new AuthService({}, {}) instanceof WorkerEntrypoint &&
 						new AuthWorkflow({}, {}) instanceof WorkflowEntrypoint
@@ -1093,21 +1093,21 @@ describe("getConfig", async () => {
 		// Create dummy db.ts
 		await fs.writeFile(
 			path.join(dbPath, "db.ts"),
-			`class PrismaClient {
+			`class DbClient {
 				constructor() {}
 			}
-			export const db = new PrismaClient()`,
+			export const db = new DbClient()`,
 		);
 
 		// Create auth.ts using the alias from extended config
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
-			 import {prismaAdapter} from "better-auth/adapters/prisma";
+			`import {entroAuth} from "entro-auth";
+			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";
 			 import {db} from "@src/db/db";
 
-			 export const auth = betterAuth({
-					database: prismaAdapter(db, {
+			 export const auth = entroAuth({
+					database: drizzleAdapter(db, {
 							provider: 'sqlite'
 					}),
 					emailAndPassword: {
@@ -1167,21 +1167,21 @@ describe("getConfig", async () => {
 		// Create dummy db.ts
 		await fs.writeFile(
 			path.join(dbPath, "db.ts"),
-			`class PrismaClient {
+			`class DbClient {
 				constructor() {}
 			}
-			export const db = new PrismaClient()`,
+			export const db = new DbClient()`,
 		);
 
 		// Create auth.ts using the alias from grandparent
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
-			 import {prismaAdapter} from "better-auth/adapters/prisma";
+			`import {entroAuth} from "entro-auth";
+			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";
 			 import {db} from "@server/db/db";
 
-			 export const auth = betterAuth({
-					database: prismaAdapter(db, {
+			 export const auth = entroAuth({
+					database: drizzleAdapter(db, {
 							provider: 'sqlite'
 					}),
 					emailAndPassword: {
@@ -1256,10 +1256,10 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 			 import { db } from "$lib/server/database";
 
-			 export const auth = betterAuth({
+			 export const auth = entroAuth({
 					emailAndPassword: {
 						enabled: true,
 					},
@@ -1319,21 +1319,21 @@ describe("getConfig", async () => {
 		// Create dummy db.ts in the correct (overridden) location
 		await fs.writeFile(
 			path.join(dbPath, "db.ts"),
-			`class PrismaClient {
+			`class DbClient {
 				constructor() {}
 			}
-			export const db = new PrismaClient()`,
+			export const db = new DbClient()`,
 		);
 
 		// Create auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {betterAuth} from "better-auth";
-			 import {prismaAdapter} from "better-auth/adapters/prisma";
+			`import {entroAuth} from "entro-auth";
+			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";
 			 import {db} from "@server/db/db";
 
-			 export const auth = betterAuth({
-					database: prismaAdapter(db, {
+			 export const auth = entroAuth({
+					database: drizzleAdapter(db, {
 							provider: 'sqlite'
 					}),
 					emailAndPassword: {
@@ -1363,7 +1363,7 @@ describe("getConfig", async () => {
 	 * @see https://github.com/better-auth/better-auth/issues/10136
 	 */
 	it("should recover when the config imports its own not-yet-generated --output file", async () => {
-		const authDir = path.join(tmpDir, "convex", "betterAuth");
+		const authDir = path.join(tmpDir, "convex", "entroAuth");
 		await fs.mkdir(authDir, { recursive: true });
 
 		await fs.writeFile(
@@ -1384,7 +1384,7 @@ describe("getConfig", async () => {
 
 		const config = await getConfig({
 			cwd: tmpDir,
-			configPath: "convex/betterAuth/auth.ts",
+			configPath: "convex/entroAuth/auth.ts",
 			outputPath,
 			shouldThrowOnError: true,
 		});
@@ -1402,7 +1402,7 @@ describe("getConfig", async () => {
 	});
 
 	it("should not silently stub an unrelated missing relative import", async () => {
-		const authDir = path.join(tmpDir, "convex", "betterAuth");
+		const authDir = path.join(tmpDir, "convex", "entroAuth");
 		await fs.mkdir(authDir, { recursive: true });
 
 		await fs.writeFile(
@@ -1422,7 +1422,7 @@ describe("getConfig", async () => {
 		await expect(
 			getConfig({
 				cwd: tmpDir,
-				configPath: "convex/betterAuth/auth.ts",
+				configPath: "convex/entroAuth/auth.ts",
 				outputPath,
 				shouldThrowOnError: true,
 			}),
@@ -1434,7 +1434,7 @@ describe("getConfig", async () => {
 	});
 
 	it("should not stub a missing bare package import even if its specifier matches the output basename", async () => {
-		const authDir = path.join(tmpDir, "convex", "betterAuth");
+		const authDir = path.join(tmpDir, "convex", "entroAuth");
 		await fs.mkdir(authDir, { recursive: true });
 
 		await fs.writeFile(
@@ -1454,7 +1454,7 @@ describe("getConfig", async () => {
 		await expect(
 			getConfig({
 				cwd: tmpDir,
-				configPath: "convex/betterAuth/auth.ts",
+				configPath: "convex/entroAuth/auth.ts",
 				outputPath,
 				shouldThrowOnError: true,
 			}),
@@ -1474,7 +1474,7 @@ describe("getConfig", async () => {
 	 * @see https://github.com/better-auth/better-auth/pull/10302
 	 */
 	it("should resolve a relative outputPath against the getConfig cwd, not process.cwd()", async () => {
-		const authDir = path.join(tmpDir, "convex", "betterAuth");
+		const authDir = path.join(tmpDir, "convex", "entroAuth");
 		await fs.mkdir(authDir, { recursive: true });
 
 		await fs.writeFile(
@@ -1490,7 +1490,7 @@ describe("getConfig", async () => {
 			 export const __schema = schema;`,
 		);
 
-		const relativeOutputPath = path.join("convex", "betterAuth", "schema.ts");
+		const relativeOutputPath = path.join("convex", "entroAuth", "schema.ts");
 		const expectedOutputPath = path.join(tmpDir, relativeOutputPath);
 
 		// Simulates the process actually being launched from a directory other
@@ -1509,7 +1509,7 @@ describe("getConfig", async () => {
 			await expect(
 				getConfig({
 					cwd: tmpDir,
-					configPath: "convex/betterAuth/auth.ts",
+					configPath: "convex/entroAuth/auth.ts",
 					outputPath: relativeOutputPath,
 					shouldThrowOnError: true,
 				}),
@@ -1537,7 +1537,7 @@ describe("getConfig", async () => {
 	 * @see https://github.com/better-auth/better-auth/pull/10302
 	 */
 	it("should remove the placeholder file it created if the retry fails for an unrelated reason", async () => {
-		const authDir = path.join(tmpDir, "convex", "betterAuth");
+		const authDir = path.join(tmpDir, "convex", "entroAuth");
 		await fs.mkdir(authDir, { recursive: true });
 
 		await fs.writeFile(
@@ -1560,7 +1560,7 @@ describe("getConfig", async () => {
 		await expect(
 			getConfig({
 				cwd: tmpDir,
-				configPath: "convex/betterAuth/auth.ts",
+				configPath: "convex/entroAuth/auth.ts",
 				outputPath,
 				shouldThrowOnError: true,
 			}),
@@ -1619,11 +1619,11 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				"my-app/src/lib/server/db.ts": `export const db = "my-app-db";`,
 				"my-app/src/lib/server/db/schema.ts": `export const usersTable = "my-app-users";`,
 				"my-app/src/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { db } from "$lib/server/db";
 					import * as schema from "$lib/server/db/schema";
 					const [version] = Object.values(schema);
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: db + ":" + version,
 						emailAndPassword: { enabled: true },
 					});
@@ -1668,9 +1668,9 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				}`,
 				"mc-id/website/src/lib/server/email-service.ts": `export const service = "website-email-service";`,
 				"mc-id/website/src/lib/server/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { service } from "$lib/server/email-service";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: service,
 						emailAndPassword: { enabled: true },
 					});
@@ -1712,11 +1712,11 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				// Sibling without src/index.ts — must not resolve to a candidate.
 				"libs/web/legacy/README.md": `not a package`,
 				"apps/web/src/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { name as uiKit } from "@web/ui-kit";
 					import { name as dataSdk } from "@web/data-sdk";
 					import { name as authSdk } from "@web/auth-sdk";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: [uiKit, dataSdk, authSdk].join(","),
 						emailAndPassword: { enabled: true },
 					});
@@ -1753,9 +1753,9 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				}`,
 				"packages/feature/nested/src/index.ts": `export const name = "nested-feature";`,
 				"src/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { name } from "@scope/feature/nested";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: name,
 						emailAndPassword: { enabled: true },
 					});
@@ -1796,9 +1796,9 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				"primary/db.ts": `export const db = "primary";`,
 				"secondary/db.ts": `export const db = "secondary";`,
 				"src/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { db } from "@db";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: db,
 						emailAndPassword: { enabled: true },
 					});
@@ -1835,9 +1835,9 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				}`,
 				"fallback/secondary/db.ts": `export const db = "secondary-fallback";`,
 				"src/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { db } from "@db";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: db,
 						emailAndPassword: { enabled: true },
 					});
@@ -1876,10 +1876,10 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				"packages/secondary/src/index.ts": `export const secondary = "secondary-value";`,
 				"packages/barrel/src/index.ts": `export * from "@pkg/primary";`,
 				"src/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { primary } from "@pkg/barrel";
 					const mod = await import("@pkg/secondary");
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: primary + "/" + mod.secondary,
 						emailAndPassword: { enabled: true },
 					});
@@ -1922,9 +1922,9 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				}`,
 				[`src/lib${ext}`]: body,
 				"src/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { value } from "@lib";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: value,
 						emailAndPassword: { enabled: true },
 					});
@@ -1977,10 +1977,10 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 			await writeTree(tmpdir, {
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { building, dev } from "$app/environment";
 					import { getRequestEvent } from "$app/server";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: building || dev ? "build-or-dev" : "runtime",
 						emailAndPassword: { enabled: true },
 					});
@@ -2011,9 +2011,9 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 			await writeTree(tmpdir, {
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { browser, building, dev, version } from "$app/env";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName:
 							browser === false &&
 							building === false &&
@@ -2049,10 +2049,10 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 			await writeTree(tmpdir, {
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { resolve, asset, match } from "$app/paths";
 					import { read, getRequestEvent } from "$app/server";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: [resolve, asset, match, read, getRequestEvent].every(
 							(value) => typeof value === "function",
 						)
@@ -2086,9 +2086,9 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 			await writeTree(tmpdir, {
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { getStores, page, updated } from "$app/stores";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName:
 							typeof page.subscribe === "function" &&
 							typeof updated.check === "function" &&
@@ -2127,9 +2127,9 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 				"svelte.config.js": `export default { kit: { alias: { $src: "src" } } };`,
 				"src/app.css": `body { color: red; }`,
 				"src/lib/server/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import styles from "$src/app.css?inline";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: typeof styles,
 						emailAndPassword: { enabled: true },
 					});
@@ -2160,9 +2160,9 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/email.html": `<p>hello</p>`,
 				"src/lib/server/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import template from "./email.html?raw";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: typeof template,
 						emailAndPassword: { enabled: true },
 					});
@@ -2195,10 +2195,10 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 				"src/logo.svg": `<svg></svg>`,
 				"src/app.css": `body { color: red; }`,
 				"src/lib/server/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import logoUrl from "../../logo.svg";
 					import "../../app.css";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName: typeof logoUrl,
 						emailAndPassword: { enabled: true },
 					});
@@ -2232,10 +2232,10 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 			await writeTree(tmpdir, {
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { env as pub } from "$env/dynamic/public";
 					import { env as priv } from "$env/dynamic/private";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName:
 							pub.PUBLIC_BA_ENV_TEST === "pub" &&
 							pub.BA_ENV_TEST_SECRET === undefined &&
@@ -2277,10 +2277,10 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 			await writeTree(tmpdir, {
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import { MY_SECRET_KEY } from "$app/env/private";
 					import { MY_PUBLIC_KEY } from "$app/env/public";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName:
 							MY_SECRET_KEY === "secret" && MY_PUBLIC_KEY === "public"
 								? "ok"
@@ -2314,10 +2314,10 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/worker.ts": `export {};`,
 				"src/lib/server/auth.ts": `
-					import { betterAuth } from "better-auth";
+					import { entroAuth } from "entro-auth";
 					import MyWorker from "./worker.ts?worker";
 					import initWasm from "./module.wasm?init";
-					export const auth = betterAuth({
+					export const auth = entroAuth({
 						appName:
 							typeof MyWorker === "function" && typeof initWasm === "function"
 								? "ok"

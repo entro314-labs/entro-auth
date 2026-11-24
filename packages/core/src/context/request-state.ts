@@ -1,19 +1,19 @@
-import type { AsyncLocalStorage } from "@better-auth/core/async_hooks";
-import { getAsyncLocalStorage } from "@better-auth/core/async_hooks";
-import { __getBetterAuthGlobal } from "./global";
+import type { AsyncLocalStorage } from "@entro-auth/core/async_hooks";
+import { getAsyncLocalStorage } from "@entro-auth/core/async_hooks";
+import { __getEntroAuthGlobal } from "./global";
 
 export type RequestStateWeakMap = WeakMap<object, any>;
 
 const ensureAsyncStorage = async () => {
-	const betterAuthGlobal = __getBetterAuthGlobal();
-	const existing = betterAuthGlobal.context.requestStateAsyncStorage;
+	const entroAuthGlobal = __getEntroAuthGlobal();
+	const existing = entroAuthGlobal.context.requestStateAsyncStorage;
 	if (existing) {
 		return existing as AsyncLocalStorage<RequestStateWeakMap>;
 	}
 	const AsyncLocalStorage = await getAsyncLocalStorage();
-	betterAuthGlobal.context.requestStateAsyncStorage ??=
+	entroAuthGlobal.context.requestStateAsyncStorage ??=
 		new AsyncLocalStorage<RequestStateWeakMap>();
-	return betterAuthGlobal.context
+	return entroAuthGlobal.context
 		.requestStateAsyncStorage as AsyncLocalStorage<RequestStateWeakMap>;
 };
 

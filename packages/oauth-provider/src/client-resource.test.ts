@@ -1,14 +1,14 @@
-import { DPOP_SIGNING_ALGORITHMS, deriveDpopAth } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { Auth, BetterAuthOptions } from "better-auth/types";
+import { DPOP_SIGNING_ALGORITHMS, deriveDpopAth } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { Auth, EntroAuthOptions } from "entro-auth/types";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { oauthProviderResourceClient } from "./client-resource";
 import { oauthProvider } from "./oauth";
 
 it("accepts auth options that omit base URL configuration", () => {
-	const options = { plugins: [] } satisfies BetterAuthOptions;
+	const options = { plugins: [] } satisfies EntroAuthOptions;
 	type AuthWithoutBaseURL = Auth<typeof options>;
 	const createResourceClient = oauthProviderResourceClient<AuthWithoutBaseURL>;
 

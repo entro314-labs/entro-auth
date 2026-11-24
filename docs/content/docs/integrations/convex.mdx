@@ -2,10 +2,10 @@
 icon: integrationsConvex
 sidebarTitle: "Convex"
 title: Convex Integration
-description: Integrate Better Auth with Convex.
+description: Integrate Entro Auth with Convex.
 ---
 
-In this guide, we'll walk through the steps to integrate Better Auth with [Convex](https://www.convex.dev).
+In this guide, we'll walk through the steps to integrate Entro Auth with [Convex](https://www.convex.dev).
 
 <Steps>
   <Step>
@@ -13,7 +13,7 @@ In this guide, we'll walk through the steps to integrate Better Auth with [Conve
 
     ### Create a Convex project
 
-    To use Better Auth with Convex, you need a Convex project. If you don’t have one, run the following command to create a new project. For more details, see the [Convex documentation](https://docs.convex.dev/home).
+    To use Entro Auth with Convex, you need a Convex project. If you don’t have one, run the following command to create a new project. For more details, see the [Convex documentation](https://docs.convex.dev/home).
 
     ```package-install
     npm create convex@latest
@@ -35,24 +35,24 @@ In this guide, we'll walk through the steps to integrate Better Auth with [Conve
   <Step>
     ## Install packages
 
-    Install Better Auth and the Convex component for Better Auth, and make sure you are using the latest version of Convex.
+    Install Entro Auth and the Convex component for Entro Auth, and make sure you are using the latest version of Convex.
 
     ```package-install
-    npm install better-auth @convex-dev/better-auth
+    npm install entro-auth @convex-dev/better-auth
     ```
 
     <Callout type="info">
-      [`@convex-dev/better-auth`](https://github.com/get-convex/better-auth) is maintained by Convex.
+      [`@convex-dev/better-auth`](https://github.com/get-convex/entro-auth) is maintained by Convex.
     </Callout>
   </Step>
 
   <Step>
     ## Set environment variables
 
-    Generate a secret for encryption and generating hashes. Use the command below if you have openssl installed, or use `npx auth secret` to generate one.
+    Generate a secret for encryption and generating hashes. Use the command below if you have openssl installed, or use `npx @entro-auth/cli secret` to generate one.
 
     ```package-install
-    npx convex env set BETTER_AUTH_SECRET=$(openssl rand -base64 32)
+    npx convex env set ENTRO_AUTH_SECRET=$(openssl rand -base64 32)
     ```
 
     Add your site URL to your Convex deployment.
@@ -92,16 +92,16 @@ In this guide, we'll walk through the steps to integrate Better Auth with [Conve
     ```
 
     <Callout type="info">
-      Since the Better Auth instance runs on Convex, environment variables used by the auth instance should be configured through the Convex CLI or dashboard, not in `.env.local`.
+      Since the Entro Auth instance runs on Convex, environment variables used by the auth instance should be configured through the Convex CLI or dashboard, not in `.env.local`.
 
-      e.g. `BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` ...
+      e.g. `ENTRO_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` ...
     </Callout>
   </Step>
 
   <Step>
     ## Add Convex auth config
 
-    Add a `convex/auth.config.ts` file to configure Better Auth as an authentication provider.
+    Add a `convex/auth.config.ts` file to configure Entro Auth as an authentication provider.
 
     ```ts title="convex/auth.config.ts"
     import { getAuthConfigProvider } from "@convex-dev/better-auth/auth-config";
@@ -114,106 +114,106 @@ In this guide, we'll walk through the steps to integrate Better Auth with [Conve
   </Step>
 
   <Step>
-    ## Create the Better Auth Convex Component
+    ## Create the Entro Auth Convex Component
 
-    Convex components can be installed from NPM or a local folder. While the [NPM version](https://labs.convex.dev/better-auth) is available, this guide uses a local folder setup to unlock the full potential of Better Auth.
+    Convex components can be installed from NPM or a local folder. While the [NPM version](https://labs.convex.dev/entro-auth) is available, this guide uses a local folder setup to unlock the full potential of Entro Auth.
 
     ### Create the component definition
 
-    Create a `convex/betterAuth/convex.config.ts` file to define the component. This will signal to Convex that the `convex/betterAuth` directory is a locally installed component.
+    Create a `convex/entroAuth/convex.config.ts` file to define the component. This will signal to Convex that the `convex/entroAuth` directory is a locally installed component.
 
-    ```ts title="convex/betterAuth/convex.config.ts"
+    ```ts title="convex/entroAuth/convex.config.ts"
     import { defineComponent } from "convex/server";
 
-    const component = defineComponent("betterAuth");
+    const component = defineComponent("entroAuth");
 
     export default component;
     ```
 
     ### Register the component
 
-    Register the Better Auth component in your Convex project.
+    Register the Entro Auth component in your Convex project.
 
     ```ts title="convex/convex.config.ts"
     import { defineApp } from "convex/server";
-    import betterAuth from "./betterAuth/convex.config";
+    import entroAuth from "./entroAuth/convex.config";
 
     const app = defineApp();
 
-    app.use(betterAuth);
+    app.use(entroAuth);
 
     export default app;
     ```
 
-    ### Create a Better Auth instance
+    ### Create a Entro Auth instance
 
-    Create a Better Auth instance and initialize the component.
+    Create a Entro Auth instance and initialize the component.
 
     <Callout type="info">
       * This file is not yet complete before the next step.
       * Some TypeScript errors will show until you save the file.
     </Callout>
 
-    ```ts title="convex/betterAuth/auth.ts"
+    ```ts title="convex/entroAuth/auth.ts"
     import { createClient } from "@convex-dev/better-auth";
     import { convex } from "@convex-dev/better-auth/plugins";
     import type { GenericCtx } from "@convex-dev/better-auth/utils";
-    import type { BetterAuthOptions } from "better-auth";
-    import { betterAuth } from "better-auth";
+    import type { EntroAuthOptions } from "entro-auth";
+    import { entroAuth } from "entro-auth";
     import { components } from "../_generated/api";
     import type { DataModel } from "../_generated/dataModel";
     import authConfig from "../auth.config";
     import schema from "./schema";
 
-    // Better Auth Component
+    // Entro Auth Component
     export const authComponent = createClient<DataModel, typeof schema>(
-      components.betterAuth,
+      components.entroAuth,
       {
         local: { schema },
         verbose: false,
       },
     );
 
-    // Better Auth Options
+    // Entro Auth Options
     export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
       return {
         appName: "My App",
         baseURL: process.env.SITE_URL,
-        secret: process.env.BETTER_AUTH_SECRET,
+        secret: process.env.ENTRO_AUTH_SECRET,
         database: authComponent.adapter(ctx),
         emailAndPassword: {
           enabled: true,
         },
         plugins: [convex({ authConfig })],
-      } satisfies BetterAuthOptions;
+      } satisfies EntroAuthOptions;
     };
 
     // For `auth` CLI
     export const options = createAuthOptions({} as GenericCtx<DataModel>);
 
-    // Better Auth Instance
+    // Entro Auth Instance
     export const createAuth = (ctx: GenericCtx<DataModel>) => {
-      return betterAuth(createAuthOptions(ctx));
+      return entroAuth(createAuthOptions(ctx));
     };
     ```
 
     ### Generate the schema
 
-    After configuring your Better Auth instance, run the command below to generate `convex/betterAuth/schema.ts`.
+    After configuring your Entro Auth instance, run the command below to generate `convex/entroAuth/schema.ts`.
 
     ```package-install
-    npx auth generate --config ./convex/betterAuth/auth.ts --output ./convex/betterAuth/schema.ts
+    npx @entro-auth/cli generate --config ./convex/entroAuth/auth.ts --output ./convex/entroAuth/schema.ts
     ```
 
     <Callout type="info">
-      If you need to modify your Better Auth instance, use this command to update the schema.
+      If you need to modify your Entro Auth instance, use this command to update the schema.
     </Callout>
 
     ### Export adapter functions
 
-    Export adapter functions for the Better Auth component.
+    Export adapter functions for the Entro Auth component.
 
-    ```ts title="convex/betterAuth/adapter.ts"
+    ```ts title="convex/entroAuth/adapter.ts"
     import { createApi } from "@convex-dev/better-auth";
     import { createAuthOptions } from "./auth";
     import schema from "./schema";
@@ -231,13 +231,13 @@ In this guide, we'll walk through the steps to integrate Better Auth with [Conve
   </Step>
 
   <Step>
-    ## Create the Better Auth client instance
+    ## Create the Entro Auth client instance
 
-    Create the Better Auth client instance for interacting with the Better Auth server from your client.
+    Create the Entro Auth client instance for interacting with the Entro Auth server from your client.
 
     ```ts title="lib/auth-client.ts"
     import { convexClient } from "@convex-dev/better-auth/client/plugins";
-    import { createAuthClient } from "better-auth/react";
+    import { createAuthClient } from "entro-auth/react";
 
     export const authClient = createAuthClient({
       plugins: [convexClient()],
@@ -251,7 +251,7 @@ In this guide, we'll walk through the steps to integrate Better Auth with [Conve
     Configure a set of helper functions for authenticated SSR, server functions, and route handlers.
 
     ```ts title="lib/auth-server.ts"
-    import { convexBetterAuthNextJs } from "@convex-dev/better-auth/nextjs";
+    import { convexEntroAuthNextJs } from "@convex-dev/better-auth/nextjs";
 
     export const {
       handler,
@@ -261,7 +261,7 @@ In this guide, we'll walk through the steps to integrate Better Auth with [Conve
       fetchAuthQuery,
       fetchAuthMutation,
       fetchAuthAction,
-    } = convexBetterAuthNextJs({
+    } = convexEntroAuthNextJs({
       convexUrl: process.env.NEXT_PUBLIC_CONVEX_URL!,
       convexSiteUrl: process.env.NEXT_PUBLIC_CONVEX_SITE_URL!,
     });
@@ -271,11 +271,11 @@ In this guide, we'll walk through the steps to integrate Better Auth with [Conve
   <Step>
     ## Mount handlers
 
-    Register Better Auth route handlers on your Convex deployment.
+    Register Entro Auth route handlers on your Convex deployment.
 
     ```ts title="convex/http.ts"
     import { httpRouter } from "convex/server";
-    import { authComponent, createAuth } from "./betterAuth/auth";
+    import { authComponent, createAuth } from "./entroAuth/auth";
 
     const http = httpRouter();
 
@@ -301,7 +301,7 @@ In this guide, we'll walk through the steps to integrate Better Auth with [Conve
     ```tsx title="components/ConvexClientProvider.tsx"
     "use client";
 
-    import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
+    import { ConvexEntroAuthProvider } from "@convex-dev/better-auth/react";
     import { ConvexReactClient } from "convex/react";
     import { authClient } from "@/lib/auth-client";
 
@@ -315,13 +315,13 @@ In this guide, we'll walk through the steps to integrate Better Auth with [Conve
       initialToken?: string | null;
     }) {
       return (
-        <ConvexBetterAuthProvider
+        <ConvexEntroAuthProvider
           client={convex}
           authClient={authClient}
           initialToken={initialToken}
         >
           {children}
-        </ConvexBetterAuthProvider>
+        </ConvexEntroAuthProvider>
       );
     }
     ```
@@ -354,7 +354,7 @@ In this guide, we'll walk through the steps to integrate Better Auth with [Conve
 
 ## Done 🎉
 
-You're now ready to start using Better Auth with Convex.
+You're now ready to start using Entro Auth with Convex.
 
 ***
 
@@ -362,7 +362,7 @@ You're now ready to start using Better Auth with Convex.
 
 ### Create your functions
 
-Better Auth's `auth.api` methods would normally run in your server, but with Convex being your backend, these methods need to run in a Convex function. The Convex function can then be called from the client via hooks like `useMutation` or in server functions and other server code using one of the auth-server utilities like `fetchAuthMutation`.
+Entro Auth's `auth.api` methods would normally run in your server, but with Convex being your backend, these methods need to run in a Convex function. The Convex function can then be called from the client via hooks like `useMutation` or in server functions and other server code using one of the auth-server utilities like `fetchAuthMutation`.
 
 Convex has a convention of creating functions in the `convex/` directory. For example, you can create auth-related functions in the `convex/auth.ts` file like this:
 
@@ -380,9 +380,9 @@ export const getCurrentUser = query({
 // ... other functions
 ```
 
-### Using the Better Auth client
+### Using the Entro Auth client
 
-You can use the `authClient` like the Better Auth client normally.
+You can use the `authClient` like the Entro Auth client normally.
 
 ```tsx title="app/sign-in/page.tsx"
 "use client";
@@ -530,5 +530,5 @@ export default Header;
 ## Additional Resources
 
 * [Convex Documentation](https://docs.convex.dev/home)
-* [`@convex-dev/better-auth` Documentation](https://labs.convex.dev/better-auth)
-* [`@convex-dev/better-auth` GitHub Repository](https://github.com/get-convex/better-auth)
+* [`@convex-dev/better-auth` Documentation](https://labs.convex.dev/entro-auth)
+* [`@convex-dev/better-auth` GitHub Repository](https://github.com/get-convex/entro-auth)

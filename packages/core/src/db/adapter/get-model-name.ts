@@ -1,4 +1,4 @@
-import type { BetterAuthDBSchema } from "../type";
+import type { EntroAuthDBSchema } from "../type";
 import { initGetDefaultModelName } from "./get-default-model-name";
 
 export const initGetModelName = ({
@@ -6,7 +6,7 @@ export const initGetModelName = ({
 	schema,
 }: {
 	usePlural: boolean | undefined;
-	schema: BetterAuthDBSchema;
+	schema: EntroAuthDBSchema;
 }) => {
 	const getDefaultModelName = initGetDefaultModelName({
 		schema,

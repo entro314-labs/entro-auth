@@ -1,10 +1,10 @@
 {
-  "name": "@better-auth/drizzle-adapter",
+  "name": "@entro-auth/drizzle-adapter",
   "version": "1.7.27",
   "bugs": {
     "url": "https://github.com/better-auth/better-auth/issues"
   },
-  "description": "Drizzle adapter for Better Auth",
+  "description": "Drizzle adapter for Entro Auth",
   "type": "module",
   "license": "MIT",
   "homepage": "https://www.better-auth.com/docs/adapters/drizzle",
@@ -18,7 +18,7 @@
     "drizzle",
     "adapter",
     "typescript",
-    "better-auth"
+    "entro-auth"
   ],
   "publishConfig": {
     "access": "public"
@@ -52,7 +52,7 @@
     }
   },
   "peerDependencies": {
-    "@better-auth/core": "workspace:^",
+    "@entro-auth/core": "workspace:^",
     "@better-auth/utils": "catalog:peer",
     "drizzle-orm": "^0.45.2 || >=1.0.0-rc.1 <2.0.0"
   },
@@ -62,7 +62,7 @@
     }
   },
   "devDependencies": {
-    "@better-auth/core": "workspace:*",
+    "@entro-auth/core": "workspace:*",
     "@better-auth/utils": "catalog:",
     "drizzle-orm": "^0.45.2",
     "tsdown": "catalog:",

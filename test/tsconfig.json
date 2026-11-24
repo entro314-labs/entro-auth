@@ -7,7 +7,7 @@
   "include": ["./unit"],
   "references": [
     {
-      "path": "../packages/better-auth/tsconfig.json"
+      "path": "../packages/entro-auth/tsconfig.json"
     }
   ]
 }

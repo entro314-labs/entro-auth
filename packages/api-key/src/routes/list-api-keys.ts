@@ -1,7 +1,7 @@
-import type { AuthContext } from "@better-auth/core";
-import { createAuthEndpoint } from "@better-auth/core/api";
-import { safeJSONParse } from "@better-auth/core/utils/json";
-import { sessionMiddleware } from "better-auth/api";
+import type { AuthContext } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
+import { sessionMiddleware } from "entro-auth/api";
 import * as z from "zod";
 import {
 	batchMigrateLegacyMetadata,

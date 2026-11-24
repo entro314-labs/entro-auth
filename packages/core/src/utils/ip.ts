@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { isDevelopment, isTest } from "../env";
-import type { BetterAuthOptions } from "../types";
+import type { EntroAuthOptions } from "../types";
 
 const ipv4Schema = z.ipv4();
 const ipv6Schema = z.ipv6();
@@ -370,7 +370,7 @@ const DEFAULT_IP_HEADERS = ["x-forwarded-for"];
  */
 export function getIP(
 	req: Request | Headers,
-	options: BetterAuthOptions,
+	options: EntroAuthOptions,
 ): string | null {
 	if (options.advanced?.ipAddress?.disableIpTracking) {
 		return null;

@@ -161,7 +161,7 @@ Whether dynamically registered confidential clients require PKCE. Defaults to `t
 
 `clientRegistrationClientSecretExpiration` <span className="opacity-70">`number | string | Date`</span>
 
-The `client_secret_expires_at` value returned to dynamically registered clients that receive a secret. A string such as `"30d"` is a duration from registration. A number (Unix seconds) or a `Date` is a fixed time. Better Auth does not reject the secret after that time. Defaults to no expiry.
+The `client_secret_expires_at` value returned to dynamically registered clients that receive a secret. A string such as `"30d"` is a duration from registration. A number (Unix seconds) or a `Date` is a fixed time. Entro Auth does not reject the secret after that time. Defaults to no expiry.
 
 `clientRegistrationDefaultResources` <span className="opacity-70">`string[]`</span>
 
@@ -195,7 +195,7 @@ How seeding treats existing rows: skip them, update only the configured fields, 
 
 `resourceSeedScope` <span className="opacity-70">`"adapter" | "process"`</span>
 
-How long a finished seed is remembered. `"adapter"` (default) remembers it per database adapter. `"process"` remembers each seeded entry for the life of the process, for apps that build Better Auth per request, such as on Cloudflare Workers. Use `"process"` only when every instance in the process uses the same database.
+How long a finished seed is remembered. `"adapter"` (default) remembers it per database adapter. `"process"` remembers each seeded entry for the life of the process, for apps that build Entro Auth per request, such as on Cloudflare Workers. Use `"process"` only when every instance in the process uses the same database.
 
 `enforcePerClientResources` <span className="opacity-70">`boolean`</span>
 
@@ -370,18 +370,18 @@ The token endpoint answers a request with missing client credentials by grant:
 
 [RFC 6749 §5.2](https://datatracker.ietf.org/doc/html/rfc6749#section-5.2) lists "no client authentication included" under `invalid_client`. The `invalid_request` answers depart from that text.
 
-| Error                    | Status | Returned when                                                                                                                                           |
-| ------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `invalid_request`        | 400    | A required request field is missing or malformed.                                                                                                       |
-| `invalid_client`         | 400    | Client authentication failed, or the client used a method other than its registered `token_endpoint_auth_method`.                                       |
+| Error                    | Status | Returned when                                                                                                                                                    |
+| ------------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_request`        | 400    | A required request field is missing or malformed.                                                                                                                |
+| `invalid_client`         | 400    | Client authentication failed, or the client used a method other than its registered `token_endpoint_auth_method`.                                                |
 | `invalid_client`         | 401    | `client_secret_basic` authentication failed, or a `private_key_jwt` assertion failed verification. The response carries `WWW-Authenticate: Basic realm="oauth"`. |
-| `invalid_grant`          | 400    | The code, refresh token, or PKCE verifier is invalid, expired, or issued to another client.                                                             |
-| `invalid_user`           | 400    | The user who approved an authorization code was deleted before the code was exchanged.                                                                  |
-| `unauthorized_client`    | 400    | The client is not registered for the grant, a public client used `client_credentials`, or the client has no `client_credentials` scopes.                |
-| `unsupported_grant_type` | 400    | The grant is not in `grantTypes` and no extension handles it.                                                                                           |
-| `invalid_scope`          | 400    | A requested scope is not allowed for the client, or none are allowed for a requested resource.                                                          |
-| `invalid_target`         | 400    | A `resource` is unknown, disabled, or not linked to the client while `enforcePerClientResources` is on.                                                 |
-| `invalid_dpop_proof`     | 400    | The DPoP proof is missing or invalid for a DPoP-bound client or resource.                                                                               |
+| `invalid_grant`          | 400    | The code, refresh token, or PKCE verifier is invalid, expired, or issued to another client.                                                                      |
+| `invalid_user`           | 400    | The user who approved an authorization code was deleted before the code was exchanged.                                                                           |
+| `unauthorized_client`    | 400    | The client is not registered for the grant, a public client used `client_credentials`, or the client has no `client_credentials` scopes.                         |
+| `unsupported_grant_type` | 400    | The grant is not in `grantTypes` and no extension handles it.                                                                                                    |
+| `invalid_scope`          | 400    | A requested scope is not allowed for the client, or none are allowed for a requested resource.                                                                   |
+| `invalid_target`         | 400    | A `resource` is unknown, disabled, or not linked to the client while `enforcePerClientResources` is on.                                                          |
+| `invalid_dpop_proof`     | 400    | The DPoP proof is missing or invalid for a DPoP-bound client or resource.                                                                                        |
 
 Authorization codes and device codes are single-use, and the token endpoint consumes one only after the request passes validation. A request rejected for its `code_verifier`, `redirect_uri`, `resource`, client, or an invalid DPoP proof leaves the code redeemable until it expires, so the client can retry with a corrected request. The one exception is a DPoP proof whose `jti` was already used: the server records proof `jti` values after it consumes the code, so that request uses up the code and returns `invalid_dpop_proof`.
 
@@ -391,7 +391,7 @@ When `adminCreateOAuthClient` links resources, an invalid identifier fails valid
 
 ## Rate limits
 
-Limits apply per IP and per endpoint, and only when Better Auth [rate limiting](/docs/concepts/rate-limit) is enabled, which by default is production only.
+Limits apply per IP and per endpoint, and only when Entro Auth [rate limiting](/docs/concepts/rate-limit) is enabled, which by default is production only.
 
 | Option key         | Endpoint                     | Window | Max |
 | ------------------ | ---------------------------- | ------ | --- |
@@ -419,8 +419,8 @@ oauthProvider({
 Companion plugins call `extendOAuthProvider()` from their `init()` hook to add token grants, assertion-based client authentication, discovery metadata, claims, and client-id discovery. The [CIMD plugin](/docs/plugins/cimd) uses this to add URL-based client discovery.
 
 ```ts title="custom-oauth-extension.ts"
-import type { BetterAuthPlugin } from "better-auth";
-import { extendOAuthProvider } from "@better-auth/oauth-provider";
+import type { EntroAuthPlugin } from "entro-auth";
+import { extendOAuthProvider } from "@entro-auth/oauth-provider";
 
 export const customOAuthExtension = () =>
   ({
@@ -436,7 +436,7 @@ export const customOAuthExtension = () =>
         metadata: () => ({ custom_grant_supported: true }),
       });
     },
-  }) satisfies BetterAuthPlugin;
+  }) satisfies EntroAuthPlugin;
 ```
 
 * `grants` and `clientAuthentication` must not overlap across extensions. A duplicate grant type, auth method, or assertion type fails at startup. Both are advertised in discovery.
@@ -445,7 +445,7 @@ export const customOAuthExtension = () =>
 
 A grant handler receives `provider` (`getClient`, `authenticateClient`, `issueTokens`, `hashToken`, `validateAccessToken`, `requireActiveAccessToken`). Other endpoints get the same object from `getOAuthProviderApi(ctx, opts, grantType?)`. Without `grantType`, `issueTokens` throws. `validateAccessToken` can return an inactive payload; protected endpoints should use `requireActiveAccessToken`, which rejects inactive tokens with a bearer challenge.
 
-`requireActiveAccessToken` checks the token, not the request. For a DPoP-bound token, it returns the payload with the key thumbprint in `cnf.jkt` and does not check a DPoP proof ([RFC 9449 §6.2](https://datatracker.ietf.org/doc/html/rfc9449#section-6.2)). An endpoint that stops there accepts the token from anyone who holds it, without the client's key. After `requireActiveAccessToken` returns, call `enforceDpopBinding` from `better-auth/oauth2` on every request, as the UserInfo endpoint does. For a DPoP-bound token, it requires the `DPoP` scheme and a valid proof signed by the bound key ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1)).
+`requireActiveAccessToken` checks the token, not the request. For a DPoP-bound token, it returns the payload with the key thumbprint in `cnf.jkt` and does not check a DPoP proof ([RFC 9449 §6.2](https://datatracker.ietf.org/doc/html/rfc9449#section-6.2)). An endpoint that stops there accepts the token from anyone who holds it, without the client's key. After `requireActiveAccessToken` returns, call `enforceDpopBinding` from `entro-auth/oauth2` on every request, as the UserInfo endpoint does. For a DPoP-bound token, it requires the `DPoP` scheme and a valid proof signed by the bound key ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1)).
 
 Pass it the payload, the request's method and `DPoP` header, and:
 
@@ -469,8 +469,8 @@ To bind a token with `cnf` ([RFC 7800 §3](https://datatracker.ietf.org/doc/html
 A `clientAuthentication` strategy proves which client sent the assertion and returns its `clientId`. The provider loads and authorizes the client record itself. After verifying the signature, the strategy must bind the audience, bound the lifetime, and reject replayed `jti` values ([RFC 7523 §3](https://datatracker.ietf.org/doc/html/rfc7523#section-3)). `consumeClientAssertion` performs all three:
 
 ```ts
-import { consumeClientAssertion } from "@better-auth/oauth-provider";
-import { APIError } from "better-auth/api";
+import { consumeClientAssertion } from "@entro-auth/oauth-provider";
+import { APIError } from "entro-auth/api";
 
 authenticate: async ({ ctx, opts, assertion, expectedAudience }) => {
   if (!expectedAudience) throw new APIError("BAD_REQUEST", { error: "invalid_client" });
@@ -498,7 +498,7 @@ Per-issuance `accessTokenClaims` exist only in JWT access tokens. A claim that i
 
 ## Schema
 
-The plugin adds the following tables. Run `npx auth generate` for the exact schema of your adapter.
+The plugin adds the following tables. Run `npx @entro-auth/cli generate` for the exact schema of your adapter.
 
 ### OAuth Client
 
@@ -662,7 +662,7 @@ export const oauthConsentTableFields = [
 
 Table Name: `oauthClientAssertion`
 
-Records each `private_key_jwt` assertion `jti` so it can be used once. The check needs string IDs, so with `advanced.database.generateId: "serial"` Better Auth logs a warning. Rows are never pruned; delete expired rows.
+Records each `private_key_jwt` assertion `jti` so it can be used once. The check needs string IDs, so with `advanced.database.generateId: "serial"` Entro Auth logs a warning. Rows are never pruned; delete expired rows.
 
 export const oauthClientAssertionTableFields = [
   { name: "id", type: "string", description: "Digest of the client ID and assertion `jti`", isPrimaryKey: true },

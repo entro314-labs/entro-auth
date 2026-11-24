@@ -1,6 +1,6 @@
-import type { GenericEndpointContext, LiteralString } from "@better-auth/core";
-import type { JWSAlgorithms } from "better-auth/plugins";
-import type { InferOptionSchema, Session, User } from "better-auth/types";
+import type { GenericEndpointContext, LiteralString } from "@entro-auth/core";
+import type { JWSAlgorithms } from "entro-auth/plugins";
+import type { InferOptionSchema, Session, User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import type { schema } from "../schema";
 import type { Awaitable } from "./helpers";
@@ -307,7 +307,7 @@ export interface OAuthProviderApi {
 	 * bearer challenge when the token is inactive or unknown.
 	 *
 	 * Checks the token, not the request: a DPoP-bound token returns `cnf.jkt`
-	 * without a proof check. Call `enforceDpopBinding` from `better-auth/oauth2`
+	 * without a proof check. Call `enforceDpopBinding` from `entro-auth/oauth2`
 	 * with a shared replay store, as the UserInfo endpoint does, and reject a
 	 * DPoP-bound token when there is no HTTP request (RFC 9449 §6.2, §7.1).
 	 */
@@ -444,7 +444,7 @@ export interface OAuthUserInfoExtensionInput {
  * RFC 8693 token exchange, which adds a grant, advertises metadata, and emits
  * claims) registers atomically and the host validates the combined surface in
  * one place. Every field is independently optional, so a single-concern plugin
- * (such as `@better-auth/cimd`, which contributes only `clientDiscovery`) sets
+ * (such as `@entro-auth/cimd`, which contributes only `clientDiscovery`) sets
  * just the one it needs. This is the shape every future OAuth RFC plugin copies.
  *
  * Two contribution disciplines:
@@ -696,7 +696,7 @@ export interface OAuthOptions<
 	 * - `"adapter"` (default): per database adapter object. An instance built
 	 *   once and reused seeds once.
 	 * - `"process"`: for the life of the process, per seeded entry. Use it
-	 *   when Better Auth is built per request with a new database client each
+	 *   when Entro Auth is built per request with a new database client each
 	 *   time (for example on Cloudflare Workers), where `"adapter"` reads the
 	 *   table on every request. Only safe when every instance in the process
 	 *   uses the same database: an instance on another database with the same
@@ -896,7 +896,7 @@ export interface OAuthOptions<
 	 * one-time `client_secret` in the registration response.
 	 *
 	 * For verified client discovery (MCP), consider installing the
-	 * `@better-auth/cimd` plugin, which verifies client identity through
+	 * `@entro-auth/cimd` plugin, which verifies client identity through
 	 * domain ownership via Client ID Metadata Documents.
 	 *
 	 * @default false
@@ -954,7 +954,7 @@ export interface OAuthOptions<
 	 *
 	 * Extension plugins should prefer `extendOAuthProvider(ctx, extension)` in
 	 * their `init()` hook so users can compose plugins declaratively. Plugins
-	 * such as `@better-auth/cimd` contribute their client discovery this way.
+	 * such as `@entro-auth/cimd` contribute their client discovery this way.
 	 */
 	extensions?: OAuthProviderExtension[];
 	/**
@@ -962,7 +962,7 @@ export interface OAuthOptions<
 	 * dynamically registered clients.
 	 *
 	 * A client's registration request may ask for a subset, but that request is
-	 * not an authorization grant. Better Auth validates the requested subset,
+	 * not an authorization grant. Entro Auth validates the requested subset,
 	 * then persists the deduplicated union of this list and
 	 * {@link OAuthOptions.clientRegistrationAllowedScopes} so a later user
 	 * authorization can step up within the operator-approved capability set.
@@ -1669,7 +1669,7 @@ export interface OAuthAuthorizationQuery {
 	 * OpenID Connect Request Object by value.
 	 *
 	 * The parameter is parsed so unsupported use can be rejected with
-	 * `request_not_supported`; Better Auth does not process Request Objects yet.
+	 * `request_not_supported`; Entro Auth does not process Request Objects yet.
 	 */
 	request?: string;
 	/**
@@ -1696,7 +1696,7 @@ export interface OAuthAuthorizationQuery {
 	 *
 	 * Recommended for clients, but optional for the authorization server.
 	 *
-	 * Note: Better Auth stores the state in a database instead of a cookie. - This is to minimize
+	 * Note: Entro Auth stores the state in a database instead of a cookie. - This is to minimize
 	 * the complication with native apps and other clients that may not have access to cookies.
 	 */
 	state?: string;
@@ -1720,7 +1720,7 @@ export interface OAuthAuthorizationQuery {
 	 * then French (without a region designation), followed by English (without a region
 	 * designation).
 	 *
-	 * Better Auth does not support this parameter yet. It'll not throw an error if it's provided,
+	 * Entro Auth does not support this parameter yet. It'll not throw an error if it's provided,
 	 *
 	 * 🏗️ currently not implemented
 	 */

@@ -1,17 +1,17 @@
-import type {
-	BetterAuthOptions,
-	GenericEndpointContext,
-} from "@better-auth/core";
-import type { DBTransactionAdapter } from "@better-auth/core/db/adapter";
-import { CLIENT_ASSERTION_TYPE } from "@better-auth/core/oauth2";
-import type { MemoryDB } from "@better-auth/memory-adapter";
-import { memoryAdapter } from "@better-auth/memory-adapter";
 import { hex } from "@better-auth/utils/hex";
-import { createAuthClient } from "better-auth/client";
-import { generateRandomString } from "better-auth/crypto";
-import { createAuthorizationURL } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import type {
+	EntroAuthOptions,
+	GenericEndpointContext,
+} from "@entro-auth/core";
+import type { DBTransactionAdapter } from "@entro-auth/core/db/adapter";
+import { CLIENT_ASSERTION_TYPE } from "@entro-auth/core/oauth2";
+import type { MemoryDB } from "@entro-auth/memory-adapter";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
+import { createAuthClient } from "entro-auth/client";
+import { generateRandomString } from "entro-auth/crypto";
+import { createAuthorizationURL } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import type { JWK } from "jose";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -1840,7 +1840,7 @@ describe("private_key_jwt authentication", async () => {
 			generateId: "uuid" | "serial" | false,
 			jti: string,
 			attempts: number,
-			database?: BetterAuthOptions["database"],
+			database?: EntroAuthOptions["database"],
 		) => {
 			const instance = await getTestInstance({
 				baseURL: authServerBaseUrl,

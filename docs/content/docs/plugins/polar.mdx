@@ -1,10 +1,10 @@
 ---
 icon: pluginsPolar
 title: Polar
-description: Better Auth Plugin for Payment and Checkouts using Polar
+description: Entro Auth Plugin for Payment and Checkouts using Polar
 ---
 
-[Polar](https://polar.sh) is a developer first payment infrastructure. Out of the box it provides a lot of developer first integrations for payments, checkouts and more. This plugin helps you integrate Polar with Better Auth to make your auth + payments flow seamless.
+[Polar](https://polar.sh) is a developer first payment infrastructure. Out of the box it provides a lot of developer first integrations for payments, checkouts and more. This plugin helps you integrate Polar with Entro Auth to make your auth + payments flow seamless.
 
 <Callout>
   This plugin is maintained by Polar team. For bugs, issues or feature requests,
@@ -24,7 +24,7 @@ description: Better Auth Plugin for Payment and Checkouts using Polar
 ## Installation
 
 ```bash
-pnpm add better-auth @polar-sh/better-auth @polar-sh/sdk
+pnpm add entro-auth @polar-sh/better-auth @polar-sh/sdk
 ```
 
 ## Preparation
@@ -36,7 +36,7 @@ Go to your Polar Organization Settings, and create an Organization Access Token.
 POLAR_ACCESS_TOKEN=...
 ```
 
-### Configuring BetterAuth Server
+### Configuring EntroAuth Server
 
 The Polar plugin comes with a handful additional plugins which adds functionality to your stack.
 
@@ -46,7 +46,7 @@ The Polar plugin comes with a handful additional plugins which adds functionalit
 * Webhooks - Listen for relevant Polar webhooks
 
 ```typescript
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { polar, checkout, portal, usage, webhooks } from "@polar-sh/better-auth";
 import { Polar } from "@polar-sh/sdk";
 
@@ -58,8 +58,8 @@ const polarClient = new Polar({
     server: 'sandbox'
 });
 
-const auth = betterAuth({
-    // ... Better Auth config
+const auth = entroAuth({
+    // ... Entro Auth config
     plugins: [
         polar({
             client: polarClient,
@@ -90,16 +90,16 @@ const auth = betterAuth({
 });
 ```
 
-### Configuring BetterAuth Client
+### Configuring EntroAuth Client
 
-You will be using the BetterAuth Client to interact with the Polar functionalities.
+You will be using the EntroAuth Client to interact with the Polar functionalities.
 
 ```typescript
-import { createAuthClient } from "better-auth/react";
+import { createAuthClient } from "entro-auth/react";
 import { polarClient } from "@polar-sh/better-auth/client";
 
 // This is all that is needed
-// All Polar plugins, etc. should be attached to the server-side BetterAuth config
+// All Polar plugins, etc. should be attached to the server-side EntroAuth config
 export const authClient = createAuthClient({
   plugins: [polarClient()],
 });
@@ -108,7 +108,7 @@ export const authClient = createAuthClient({
 ## Configuration Options
 
 ```typescript
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import {
   polar,
   checkout,
@@ -126,8 +126,8 @@ const polarClient = new Polar({
   server: "sandbox",
 });
 
-const auth = betterAuth({
-  // ... Better Auth config
+const auth = entroAuth({
+  // ... Entro Auth config
   plugins: [
     polar({
       client: polarClient,
@@ -156,7 +156,7 @@ const auth = betterAuth({
 
 ### Customers
 
-When `createCustomerOnSignUp` is enabled, a new Polar Customer is automatically created when a new User is added in the Better-Auth Database.
+When `createCustomerOnSignUp` is enabled, a new Polar Customer is automatically created when a new User is added in the Entro-Auth Database.
 
 All new customers are created with an associated `externalId`, which is the ID of your User in the Database. This allows us to skip any Polar to User mapping in your Database.
 
@@ -167,8 +167,8 @@ To support checkouts in your app, simply pass the Checkout plugin to the use-pro
 ```typescript
 import { polar, checkout } from "@polar-sh/better-auth";
 
-const auth = betterAuth({
-    // ... Better Auth config
+const auth = entroAuth({
+    // ... Entro Auth config
     plugins: [
         polar({
             ...
@@ -187,7 +187,7 @@ const auth = betterAuth({
 });
 ```
 
-When checkouts are enabled, you're able to initialize Checkout Sessions using the checkout-method on the BetterAuth Client. This will redirect the user to the Product Checkout.
+When checkouts are enabled, you're able to initialize Checkout Sessions using the checkout-method on the EntroAuth Client. This will redirect the user to the Product Checkout.
 
 ```typescript
 await authClient.checkout({
@@ -226,8 +226,8 @@ A plugin which enables customer management of their purchases, orders and subscr
 ```typescript
 import { polar, checkout, portal } from "@polar-sh/better-auth";
 
-const auth = betterAuth({
-    // ... Better Auth config
+const auth = entroAuth({
+    // ... Entro Auth config
     plugins: [
         polar({
             ...
@@ -240,7 +240,7 @@ const auth = betterAuth({
 });
 ```
 
-The portal-plugin gives the BetterAuth Client a set of customer management methods, scoped under `authClient.customer`.
+The portal-plugin gives the EntroAuth Client a set of customer management methods, scoped under `authClient.customer`.
 
 ### Customer Portal Management
 
@@ -349,8 +349,8 @@ A simple plugin for Usage Based Billing.
 ```typescript
 import { polar, checkout, portal, usage } from "@polar-sh/better-auth";
 
-const auth = betterAuth({
-    // ... Better Auth config
+const auth = entroAuth({
+    // ... Entro Auth config
     plugins: [
         polar({
             ...
@@ -410,8 +410,8 @@ The Webhooks plugin can be used to capture incoming events from your Polar organ
 ```typescript
 import { polar, webhooks } from "@polar-sh/better-auth";
 
-const auth = betterAuth({
-    // ... Better Auth config
+const auth = entroAuth({
+    // ... Entro Auth config
     plugins: [
         polar({
             ...

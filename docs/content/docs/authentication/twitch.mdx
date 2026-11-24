@@ -19,9 +19,9 @@ description: Twitch provider setup and usage.
     To configure the provider, you need to import the provider and pass it to the `socialProviders` option of the auth instance.
 
     ```ts title="auth.ts"  
-    import { betterAuth } from "better-auth"
+    import { entroAuth } from "entro-auth"
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         socialProviders: {
             twitch: { // [!code highlight]
                 clientId: process.env.TWITCH_CLIENT_ID as string, // [!code highlight]
@@ -41,7 +41,7 @@ description: Twitch provider setup and usage.
     * `provider`: The provider to use. It should be set to `twitch`.
 
     ```ts title="auth-client.ts"  
-    import { createAuthClient } from "better-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     const authClient =  createAuthClient()
 
     const signIn = async () => {

@@ -1,6 +1,6 @@
 import { betterFetch } from "@better-fetch/fetch";
 import { logger } from "../env";
-import { BetterAuthError } from "../error";
+import { EntroAuthError } from "../error";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -36,10 +36,10 @@ export const figma = (options: FigmaOptions) => {
 				logger.error(
 					"Client Id and Client Secret are required for Figma. Make sure to provide them in the options.",
 				);
-				throw new BetterAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
+				throw new EntroAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
 			}
 			if (!codeVerifier) {
-				throw new BetterAuthError("codeVerifier is required for Figma");
+				throw new EntroAuthError("codeVerifier is required for Figma");
 			}
 
 			const _scopes = options.disableDefaultScope ? [] : ["current_user:read"];

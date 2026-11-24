@@ -1,18 +1,18 @@
-import type { AuthContext, GenericEndpointContext } from "@better-auth/core";
-import { BetterAuthError } from "@better-auth/core/error";
-import { decodeBasicCredentials } from "@better-auth/core/oauth2";
-import { isLoopbackHost } from "@better-auth/core/utils/host";
 import { base64Url } from "@better-auth/utils/base64";
 import { createHash } from "@better-auth/utils/hash";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { decodeBasicCredentials } from "@entro-auth/core/oauth2";
+import { isLoopbackHost } from "@entro-auth/core/utils/host";
+import { APIError } from "better-call";
 import {
 	constantTimeEqual,
 	makeSignature,
 	symmetricDecrypt,
 	symmetricEncrypt,
-} from "better-auth/crypto";
-import type { jwt } from "better-auth/plugins";
-import type { Session } from "better-auth/types";
-import { APIError } from "better-call";
+} from "entro-auth/crypto";
+import type { jwt } from "entro-auth/plugins";
+import type { Session } from "entro-auth/types";
 import type { JSONWebKeySet } from "jose";
 import { errors as joseErrors } from "jose";
 import {
@@ -114,7 +114,7 @@ const findJwtPlugin = (ctx: AuthContext) =>
 export const getJwtPlugin = (ctx: AuthContext) => {
 	const plugin = findJwtPlugin(ctx);
 	if (!plugin) {
-		throw new BetterAuthError("jwt_config");
+		throw new EntroAuthError("jwt_config");
 	}
 	return plugin;
 };
@@ -521,7 +521,7 @@ export async function decryptStoredClientSecret(
 		return await storageMethod.decrypt(storedClientSecret);
 	}
 
-	throw new BetterAuthError(
+	throw new EntroAuthError(
 		`Unsupported decryption storageMethod type '${storageMethod}'`,
 	);
 }
@@ -594,7 +594,7 @@ async function verifyStoredClientSecret(
 		);
 	}
 
-	throw new BetterAuthError(
+	throw new EntroAuthError(
 		`Unsupported verify storageMethod type '${storageMethod}'`,
 	);
 }
@@ -625,7 +625,7 @@ export async function storeClientSecret(
 		return await storageMethod.encrypt(clientSecret);
 	}
 
-	throw new BetterAuthError(
+	throw new EntroAuthError(
 		`Unsupported storeClientSecret type '${storageMethod}'`,
 	);
 }
@@ -647,7 +647,7 @@ export async function storeToken(
 		return await storageMethod.hash(token, type);
 	}
 
-	throw new BetterAuthError(
+	throw new EntroAuthError(
 		`storeToken: unsupported storageMethod type '${storageMethod}'`,
 	);
 }
@@ -670,7 +670,7 @@ export async function getStoredToken(
 		return hashedToken;
 	}
 
-	throw new BetterAuthError(
+	throw new EntroAuthError(
 		`getStoredToken: unsupported storageMethod type '${storageMethod}'`,
 	);
 }
@@ -1196,7 +1196,7 @@ export function parsePrompt(prompt: string) {
 function getSectorIdentifier(client: SchemaClient<Scope[]>): string {
 	const uri = client.redirectUris?.[0];
 	if (!uri) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"Client has no redirect URIs for sector identifier",
 		);
 	}

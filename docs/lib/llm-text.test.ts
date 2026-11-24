@@ -11,8 +11,8 @@ import {
 } from "./llm-text";
 
 describe("LLM routes", () => {
-	it("uses the Better Auth product identity for latest docs", () => {
-		expect(getLLMsIndexTitle()).toBe("Better Auth Documentation");
+	it("uses the Entro Auth product identity for latest docs", () => {
+		expect(getLLMsIndexTitle()).toBe("Entro Auth Documentation");
 	});
 
 	it("identifies archived documentation indexes", () => {
@@ -20,7 +20,7 @@ describe("LLM routes", () => {
 		expect(version).toBeDefined();
 		if (!version) return;
 
-		expect(getLLMsIndexTitle(version)).toBe("Better Auth Documentation — v1.6");
+		expect(getLLMsIndexTitle(version)).toBe("Entro Auth Documentation — v1.6");
 		expect(getDocsLLMsIndexUrl(version)).toBe("/docs/1.6/llms.txt");
 	});
 

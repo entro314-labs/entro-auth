@@ -1,8 +1,8 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import type { SecondaryStorage } from "@better-auth/core/db";
-import { isWorkerd } from "@better-auth/core/env";
-import { mapConcurrent } from "@better-auth/core/utils/async";
-import { safeJSONParse } from "@better-auth/core/utils/json";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import type { SecondaryStorage } from "@entro-auth/core/db";
+import { isWorkerd } from "@entro-auth/core/env";
+import { mapConcurrent } from "@entro-auth/core/utils/async";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
 import type { PredefinedApiKeyOptions } from "./routes";
 import type { ApiKey } from "./types";
 

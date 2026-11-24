@@ -34,7 +34,7 @@ function createProject(files: Record<string, string> = {}) {
 function startCli(args: string[], cwd: string) {
 	const child = spawn(process.execPath, [cliPath, ...args], {
 		cwd,
-		env: { ...process.env, BETTER_AUTH_TELEMETRY_DISABLED: "true" },
+		env: { ...process.env, ENTRO_AUTH_TELEMETRY_DISABLED: "true" },
 	});
 	// A failed or timed-out test would otherwise leave the CLI running.
 	onTestFinished(() => {
@@ -97,14 +97,14 @@ describe("exit codes", () => {
 	 */
 	it("migrate prints the cause of a refused connection without a stack", async () => {
 		const cwd = createProject({
-			"auth.ts": `import { betterAuth } from "better-auth";
+			"auth.ts": `import { entroAuth } from "entro-auth";
 
 // What a pool rejects with when localhost refuses on both IPv4 and IPv6.
 const refused = Object.assign(new AggregateError([], ""), {
 	code: "ECONNREFUSED",
 });
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 	database: { connect: async () => Promise.reject(refused) },
 });
 `,
@@ -112,7 +112,7 @@ export const auth = betterAuth({
 		const { exitCode, output } = await runCli(["migrate", "--yes"], cwd);
 
 		expect(output).toMatch(/^ECONNREFUSED$/m);
-		expect(output).not.toContain("Error running Better Auth CLI");
+		expect(output).not.toContain("Error running Entro Auth CLI");
 		expect(exitCode).toBe(1);
 	});
 
@@ -122,12 +122,12 @@ export const auth = betterAuth({
 		["SIGTERM", 143],
 	] as const)("exits %s with %i", async (signal, expected) => {
 		const cwd = createProject({
-			"auth.ts": `import { betterAuth } from "better-auth";
+			"auth.ts": `import { entroAuth } from "entro-auth";
 
 console.log("loading config");
 await new Promise((resolve) => setTimeout(resolve, 60_000));
 
-export const auth = betterAuth({ baseURL: "http://localhost:3000" });
+export const auth = entroAuth({ baseURL: "http://localhost:3000" });
 `,
 		});
 		const run = startCli(["migrate"], cwd);
@@ -147,10 +147,10 @@ describe("non-interactive runs", () => {
 		const database = path.join(cwd, "app.db");
 		fs.writeFileSync(
 			path.join(cwd, "auth.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 import Database from "better-sqlite3";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 	database: new Database(${JSON.stringify(database)}),
 	baseURL: "http://localhost:3000",
 	emailAndPassword: { enabled: true },

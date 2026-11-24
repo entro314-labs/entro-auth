@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { betterAuth } from "better-auth";
 import chalk from "chalk";
 import { Command } from "commander";
+import { entroAuth } from "entro-auth";
 import * as z from "zod";
 import { getConfig } from "../utils/get-config";
 import { prompt } from "../utils/prompt";
@@ -140,14 +140,14 @@ export async function createAdminAction(opts: unknown) {
 		);
 	}
 
-	const auth = betterAuth(config);
+	const auth = entroAuth(config);
 	const createUser = (auth.api as Record<string, unknown>).createUser as
 		| CreateUserApi
 		| undefined;
 
 	if (typeof createUser !== "function") {
 		exitWithError(
-			"The admin plugin is required. Add `admin()` to your Better Auth plugins before running this command.",
+			"The admin plugin is required. Add `admin()` to your Entro Auth plugins before running this command.",
 		);
 	}
 
@@ -165,7 +165,7 @@ export async function createAdminAction(opts: unknown) {
 		.then((context) => context.internalAdapter.countTotalUsers())
 		.catch((error: unknown) =>
 			exitWithError(
-				`Failed to inspect existing users. Make sure your database is reachable and your Better Auth schema is migrated before running this command.${
+				`Failed to inspect existing users. Make sure your database is reachable and your Entro Auth schema is migrated before running this command.${
 					error instanceof Error ? `\n${error.message}` : ""
 				}`,
 			),

@@ -22,7 +22,7 @@
       "dependsOn": ["^build"],
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/packages/better-auth/package.json",
+        "$TURBO_ROOT$/packages/entro-auth/package.json",
         ".env*"
       ],
       "outputs": [".next/**", "!.next/cache/**", "content/_generated/docs/**"],

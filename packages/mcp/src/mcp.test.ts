@@ -1,6 +1,6 @@
-import { createResourceServerChallenge } from "@better-auth/oauth-provider";
-import { oauthProviderClient } from "@better-auth/oauth-provider/client";
-import { oauthProviderResourceClient } from "@better-auth/oauth-provider/resource-client";
+import { createResourceServerChallenge } from "@entro-auth/oauth-provider";
+import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
+import { oauthProviderResourceClient } from "@entro-auth/oauth-provider/resource-client";
 import type {
 	OAuthClientInformationContext,
 	OAuthClientProvider,
@@ -17,10 +17,10 @@ import {
 } from "@modelcontextprotocol/client";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { createAuthClient } from "better-auth/client";
-import type { Jwk } from "better-auth/plugins/jwt";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import { createAuthClient } from "entro-auth/client";
+import type { Jwk } from "entro-auth/plugins/jwt";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { decodeJwt } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMcpProtectedRequestHandler, mcp, requireMcpAuth } from "./index";
@@ -106,7 +106,7 @@ function createOAuthClientProvider(options?: { clientMetadataUrl?: string }) {
 		redirectUrl: REDIRECT_URI,
 		clientMetadataUrl: options?.clientMetadataUrl,
 		clientMetadata: {
-			client_name: "Better Auth MCP SDK v2 client",
+			client_name: "Entro Auth MCP SDK v2 client",
 			redirect_uris: [REDIRECT_URI],
 			application_type: "native",
 			token_endpoint_auth_method: "none",
@@ -338,7 +338,7 @@ describe("MCP SDK v2 explicit DCR flow", async () => {
 	const serverHandler = createMcpHandler(
 		() => {
 			const server = new McpServer({
-				name: "better-auth-mcp-acceptance",
+				name: "entro-auth-mcp-acceptance",
 				version: "1.0.0",
 			});
 			server.registerTool("greet", {}, async () => ({
@@ -444,7 +444,7 @@ describe("MCP SDK v2 explicit DCR flow", async () => {
 
 	function createSdkClientAndTransport() {
 		const client = new Client(
-			{ name: "better-auth-acceptance-client", version: "1.0.0" },
+			{ name: "entro-auth-acceptance-client", version: "1.0.0" },
 			{
 				versionNegotiation: {
 					mode: { pin: PROTOCOL_VERSION },

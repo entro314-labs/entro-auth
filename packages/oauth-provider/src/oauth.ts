@@ -1,7 +1,7 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { defineRequestState } from "@better-auth/core/context";
-import { BetterAuthError } from "@better-auth/core/error";
-import type { DispatchContext } from "better-auth/api";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { defineRequestState } from "@entro-auth/core/context";
+import { EntroAuthError } from "@entro-auth/core/error";
+import type { DispatchContext } from "entro-auth/api";
 import {
 	APIError,
 	addOAuthServerContext,
@@ -10,10 +10,10 @@ import {
 	dispatchAuthEndpoint,
 	getOAuthState,
 	sessionMiddleware,
-} from "better-auth/api";
-import { parseSetCookieHeader } from "better-auth/cookies";
-import { mergeSchema } from "better-auth/db";
-import type { BetterAuthPlugin } from "better-auth/types";
+} from "entro-auth/api";
+import { parseSetCookieHeader } from "entro-auth/cookies";
+import { mergeSchema } from "entro-auth/db";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import * as z from "zod";
 import type { AuthorizeEndpointSettings } from "./authorize";
 import { authorizeEndpoint, authorizeRedirectOnError } from "./authorize";
@@ -102,8 +102,8 @@ type RPInitiatedLogoutClientInput =
 	| RPInitiatedLogoutFields
 	| { query: RPInitiatedLogoutFields };
 
-declare module "@better-auth/core" {
-	interface BetterAuthPluginRegistry<AuthOptions, Options> {
+declare module "@entro-auth/core" {
+	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"oauth-provider": {
 			creator: typeof oauthProvider;
 		};
@@ -136,11 +136,11 @@ function getServerContextSignedQueryIssuedAt(value: unknown) {
 }
 
 /**
- * oAuth 2.1 provider plugin for Better Auth.
+ * oAuth 2.1 provider plugin for Entro Auth.
  *
  * @see https://better-auth.com/docs/plugins/oauth-provider
  * @param options - The options for the oAuth Provider plugin.
- * @returns A Better Auth plugin.
+ * @returns A Entro Auth plugin.
  */
 export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 	let clientRegistrationAllowedScopes = options.clientRegistrationAllowedScopes;
@@ -161,7 +161,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 	if (clientRegistrationAllowedScopes) {
 		for (const sc of clientRegistrationAllowedScopes) {
 			if (!scopes.has(sc)) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					`clientRegistrationAllowedScope ${sc} not found in scopes`,
 				);
 			}
@@ -169,13 +169,13 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 	}
 	for (const sc of options.advertisedMetadata?.scopes_supported ?? []) {
 		if (!scopes?.has(sc)) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`advertisedMetadata.scopes_supported ${sc} not found in scopes`,
 			);
 		}
 	}
 	if (options.requireOpenId && !scopes.has("openid")) {
-		throw new BetterAuthError("requireOpenId requires openid in scopes");
+		throw new EntroAuthError("requireOpenId requires openid in scopes");
 	}
 
 	const configuredResourceIdentifiers = new Set(
@@ -195,7 +195,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 	] as const) {
 		for (const identifier of identifiers ?? []) {
 			if (!configuredResourceIdentifiers.has(identifier)) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					`${optionName} resource ${identifier} not found in resources`,
 				);
 			}
@@ -245,7 +245,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 
 	// Validate pairwiseSecret minimum length
 	if (opts.pairwiseSecret && opts.pairwiseSecret.length < 32) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"pairwiseSecret must be at least 32 characters long for adequate HMAC-SHA256 security",
 		);
 	}
@@ -256,7 +256,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 		opts.grantTypes.includes("refresh_token") &&
 		!opts.grantTypes.includes("authorization_code")
 	) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"refresh_token grant requires authorization_code grant",
 		);
 	}
@@ -267,7 +267,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 			(typeof opts.storeClientSecret === "object" &&
 				"hash" in opts.storeClientSecret))
 	) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"unable to store hashed secrets because id tokens will be signed with secret",
 		);
 	}
@@ -279,13 +279,13 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 				("encrypt" in opts.storeClientSecret ||
 					"decrypt" in opts.storeClientSecret)))
 	) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"encryption method not recommended, please use 'hashed' or the 'hash' function",
 		);
 	}
 
 	const handleIssuerMetadataRequest: NonNullable<
-		BetterAuthPlugin["onRequest"]
+		EntroAuthPlugin["onRequest"]
 	> = async (request, ctx) => {
 		const requestPathname = new URL(request.url).pathname;
 		const requestPath = ctx.options.advanced?.skipTrailingSlashes
@@ -525,7 +525,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 				ctx.options.secondaryStorage &&
 				ctx.options.session?.storeSessionInDatabase !== true
 			) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					"OAuth Provider requires `session.storeSessionInDatabase: true` when using secondaryStorage",
 				);
 			}
@@ -543,7 +543,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 							? '`advanced.database.generateId: "serial"`'
 							: undefined;
 				if (gap) {
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						`\`allowClientKeyRotation\` requires single-use client assertions, which ${gap} does not enforce`,
 					);
 				}
@@ -1485,7 +1485,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 						noStore: true,
 						allowedMediaTypes: [
 							"application/x-www-form-urlencoded",
-							// Better Auth's generated client sends endpoint bodies as JSON.
+							// Entro Auth's generated client sends endpoint bodies as JSON.
 							"application/json",
 						],
 						$Infer: {
@@ -1494,7 +1494,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 						},
 						openapi: {
 							description:
-								"RP-Initiated Logout endpoint. Accepts standard logout parameters through GET or an application/x-www-form-urlencoded POST body, plus JSON for Better Auth generated-client calls. Requests without a usable id_token_hint may require explicit OP confirmation.",
+								"RP-Initiated Logout endpoint. Accepts standard logout parameters through GET or an application/x-www-form-urlencoded POST body, plus JSON for Entro Auth generated-client calls. Requests without a usable id_token_hint may require explicit OP confirmation.",
 							responses: {
 								"200": {
 									description:
@@ -1833,5 +1833,5 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 					]
 				: []),
 		],
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 };

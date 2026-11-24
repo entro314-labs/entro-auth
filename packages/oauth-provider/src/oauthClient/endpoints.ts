@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { APIError, getSessionFromCtx } from "better-auth/api";
-import { generateRandomString } from "better-auth/crypto";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { APIError, getSessionFromCtx } from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
 import type { ClientJwks } from "../client-jwks";
 import { assertValidClientJwks } from "../client-jwks";
 import { getEndpointUrl } from "../dpop";

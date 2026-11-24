@@ -1,5 +1,5 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { APIError, isAPIError } from "better-auth/api";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { APIError, isAPIError } from "entro-auth/api";
 import {
 	createDpopReplayStore,
 	DPOP_SIGNING_ALGORITHMS,
@@ -7,8 +7,8 @@ import {
 	getDpopJktFromPayload,
 	isDpopBindingError,
 	parseAccessTokenAuthorization,
-} from "better-auth/oauth2";
-import type { User } from "better-auth/types";
+} from "entro-auth/oauth2";
+import type { User } from "entro-auth/types";
 import { getDpopProofJwt, getEndpointUrl, withExposedHeaders } from "./dpop";
 import {
 	collectExtensionUserInfoClaims,

@@ -18,7 +18,7 @@ description: Control which tokens the provider issues, for which APIs, and for h
 
 To get a JWT access token, include a `resource` in the request and enable the JWT plugin. The token's `aud` is that resource. When the scopes also include `openid`, `aud` is an array that also holds the UserInfo endpoint URL. If either is missing, the access token is opaque. Error codes are listed in [Token errors](/docs/plugins/oauth-provider/reference#token-errors).
 
-An `authorization_code` request that omits `resource` uses the resources bound to the authorization code, and a refresh request uses the resources stored on the refresh token. When no resource is named or bound, including on `client_credentials` requests that omit `resource`, the access token is opaque with no `aud` claim, and the provider applies no default resource. [RFC 8707 §2.1](https://datatracker.ietf.org/doc/html/rfc8707#section-2.1) says a provider can process an authorization request that omits `resource` without a specific resource, use a default resource, or fail the request with `invalid_target`. Better Auth processes it without a resource. A resource server that sets `audience` rejects the resulting token.
+An `authorization_code` request that omits `resource` uses the resources bound to the authorization code, and a refresh request uses the resources stored on the refresh token. When no resource is named or bound, including on `client_credentials` requests that omit `resource`, the access token is opaque with no `aud` claim, and the provider applies no default resource. [RFC 8707 §2.1](https://datatracker.ietf.org/doc/html/rfc8707#section-2.1) says a provider can process an authorization request that omits `resource` without a specific resource, use a default resource, or fail the request with `invalid_target`. Entro Auth processes it without a resource. A resource server that sets `audience` rejects the resulting token.
 
 ## Scopes
 
@@ -78,7 +78,7 @@ In a request for several resources, a `signingAlgorithm` or `signingKeyId` set o
 
 In a request for several resources, the granted scopes are narrowed to the intersection of the `allowedScopes` of the requested resources. A resource without `allowedScopes` does not restrict, and accepts any requested scope.
 
-[RFC 8707 §2.2](https://datatracker.ietf.org/doc/html/rfc8707#section-2.2) says a request for several resources asks for a token that is usable at all of them, and that the provider should downscope the token to what each resource needs. Better Auth issues one scope set for every requested resource instead. A scope that one resource disallows is dropped for all of them, including resources that allow it. The token's `scope` does not record which resource each scope was meant for, so use scope names that mean the same thing at every resource a client can request together.
+[RFC 8707 §2.2](https://datatracker.ietf.org/doc/html/rfc8707#section-2.2) says a request for several resources asks for a token that is usable at all of them, and that the provider should downscope the token to what each resource needs. Entro Auth issues one scope set for every requested resource instead. A scope that one resource disallows is dropped for all of them, including resources that allow it. The token's `scope` does not record which resource each scope was meant for, so use scope names that mean the same thing at every resource a client can request together.
 
 The resources you configure are written to the `oauthResource` table at startup. Set `resourceSeedMode` to choose what happens to a row that already exists:
 
@@ -86,7 +86,7 @@ The resources you configure are written to the `oauthResource` table at startup.
 * `merge`: adds missing rows and updates the fields present in the config.
 * `overwrite`: replaces existing rows with the config values.
 
-Each instance reads the table once per configured resource to seed it. If you build Better Auth per request, for example on Cloudflare Workers with a database client per request, those reads run on every request. Set `resourceSeedScope: "process"` to remember each seeded entry for the life of the process instead, as long as every instance in the process uses the same database.
+Each instance reads the table once per configured resource to seed it. If you build Entro Auth per request, for example on Cloudflare Workers with a database client per request, those reads run on every request. Set `resourceSeedScope: "process"` to remember each seeded entry for the life of the process instead, as long as every instance in the process uses the same database.
 
 ### Manage resources at runtime
 

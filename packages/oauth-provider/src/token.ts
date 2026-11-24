@@ -1,23 +1,20 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { APIError } from "better-auth/api";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { APIError } from "entro-auth/api";
 import {
 	generateRandomString,
 	symmetricDecrypt,
 	symmetricEncrypt,
-} from "better-auth/crypto";
-import type {
-	DpopReplayReservation,
-	DpopReplayStore,
-} from "better-auth/oauth2";
+} from "entro-auth/crypto";
+import type { DpopReplayReservation, DpopReplayStore } from "entro-auth/oauth2";
 import {
 	createDpopReplayStore,
 	generateCodeChallenge,
 	getConfirmationJkt,
 	isDpopProofError,
 	verifyDpopProof,
-} from "better-auth/oauth2";
-import { resolveSigningKey, signJWT, toExpJWT } from "better-auth/plugins";
-import type { Session, User } from "better-auth/types";
+} from "entro-auth/oauth2";
+import { resolveSigningKey, signJWT, toExpJWT } from "entro-auth/plugins";
+import type { Session, User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import { base64url, decodeProtectedHeader, SignJWT } from "jose";
 import {

@@ -16,7 +16,7 @@ permissions: {}
 env:
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_TEAM: ${{ vars.TURBO_TEAM || github.repository_owner }}
-  BETTER_AUTH_TELEMETRY_ENDPOINT: ${{ vars.BETTER_AUTH_TELEMETRY_ENDPOINT }}
+  ENTRO_AUTH_TELEMETRY_ENDPOINT: ${{ vars.ENTRO_AUTH_TELEMETRY_ENDPOINT }}
 
 jobs:
   lint:
@@ -40,17 +40,17 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - uses: better-auth/shared-workflows/.github/actions/setup-pnpm@3181777f24e51b1ac88fd7cfe6dfcebccd9212d1
+      - uses: entro-auth/shared-workflows/.github/actions/setup-pnpm@3181777f24e51b1ac88fd7cfe6dfcebccd9212d1
 
       - name: Reject stale release merge groups
         if: github.event_name == 'merge_group'
         env:
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: |
-          BASE_VERSION=$(git show "${BASE_SHA}:packages/better-auth/package.json" | jq -r '.version')
-          HEAD_VERSION=$(jq -r '.version' packages/better-auth/package.json)
+          BASE_VERSION=$(git show "${BASE_SHA}:packages/entro-auth/package.json" | jq -r '.version')
+          HEAD_VERSION=$(jq -r '.version' packages/entro-auth/package.json)
           if [ "$BASE_VERSION" != "$HEAD_VERSION" ]; then
-            pnpm --filter @better-auth/release-tooling release-notes \
+            pnpm --filter @entro-auth/release-tooling release-notes \
               check-changesets --branch "$GITHUB_SHA"
           fi
 
@@ -118,7 +118,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-turbo-
 
-      - uses: better-auth/shared-workflows/.github/actions/setup-pnpm@3181777f24e51b1ac88fd7cfe6dfcebccd9212d1
+      - uses: entro-auth/shared-workflows/.github/actions/setup-pnpm@3181777f24e51b1ac88fd7cfe6dfcebccd9212d1
 
       - name: Typecheck
         run: pnpm typecheck
@@ -171,7 +171,7 @@ jobs:
           docker compose up -d --wait --wait-timeout 60 "${compose_services[@]}"
         background: true
 
-      - uses: better-auth/shared-workflows/.github/actions/setup-pnpm@3181777f24e51b1ac88fd7cfe6dfcebccd9212d1
+      - uses: entro-auth/shared-workflows/.github/actions/setup-pnpm@3181777f24e51b1ac88fd7cfe6dfcebccd9212d1
         with:
           node-version: ${{ matrix.node-version }}
 
@@ -180,7 +180,7 @@ jobs:
 
       - name: Test release tooling
         if: matrix.node-version == '24.x'
-        run: pnpm --filter @better-auth/release-tooling test
+        run: pnpm --filter @entro-auth/release-tooling test
 
       - name: Rebuild native bindings for matrix node
         run: pnpm -r rebuild better-sqlite3

@@ -1,30 +1,30 @@
 export type { StandardSchemaV1 } from "@standard-schema/spec";
 export type {
 	AuthContext,
-	BetterAuthPluginRegistry,
-	BetterAuthPluginRegistryIdentifier,
 	CookieCacheSigner,
+	EntroAuthPluginRegistry,
+	EntroAuthPluginRegistryIdentifier,
 	GenericEndpointContext,
 	InfoContext,
 	InternalAdapter,
 	PluginContext,
 } from "./context";
 export type {
-	BetterAuthCookie,
-	BetterAuthCookies,
 	CookieCachePayload,
+	EntroAuthCookie,
+	EntroAuthCookies,
 } from "./cookie";
 export type { D1Database } from "./database";
 export type * from "./helper";
 export type {
 	BaseURLConfig,
-	BetterAuthAdvancedOptions,
-	BetterAuthDBOptions,
-	BetterAuthOptions,
-	BetterAuthRateLimitOptions,
-	BetterAuthRateLimitRule,
-	BetterAuthRateLimitStorage,
 	DynamicBaseURLConfig,
+	EntroAuthAdvancedOptions,
+	EntroAuthDBOptions,
+	EntroAuthOptions,
+	EntroAuthRateLimitOptions,
+	EntroAuthRateLimitRule,
+	EntroAuthRateLimitStorage,
 	GenerateIdFn,
 	StoreIdentifierOption,
 	UserProvisioningSource,
@@ -36,15 +36,15 @@ export type {
 	ValidateUserInfoSSOInfo,
 } from "./init-options";
 export type {
-	BetterAuthPlugin,
-	BetterAuthPluginErrorCodePart,
+	EntroAuthPlugin,
+	EntroAuthPluginErrorCodePart,
 	HookEndpointContext,
 } from "./plugin";
 export type {
-	BetterAuthClientOptions,
-	BetterAuthClientPlugin,
 	ClientAtomListener,
 	ClientFetchOption,
 	ClientStore,
+	EntroAuthClientOptions,
+	EntroAuthClientPlugin,
 } from "./plugin-client";
 export type { SecretConfig } from "./secret";

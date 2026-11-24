@@ -1,22 +1,22 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { getAuthTables } from "@better-auth/core/db";
-import type { DBAdapter, Where } from "@better-auth/core/db/adapter";
-import { clientCredentialsTokenRequest } from "@better-auth/core/oauth2";
-import { memoryAdapter } from "@better-auth/memory-adapter";
-import { createAuthEndpoint } from "better-auth/api";
-import { createAuthClient } from "better-auth/client";
-import { generateRandomString } from "better-auth/crypto";
-import type { ProviderOptions } from "better-auth/oauth2";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { getAuthTables } from "@entro-auth/core/db";
+import type { DBAdapter, Where } from "@entro-auth/core/db/adapter";
+import { clientCredentialsTokenRequest } from "@entro-auth/core/oauth2";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
+import { createAuthEndpoint } from "entro-auth/api";
+import { createAuthClient } from "entro-auth/client";
+import { generateRandomString } from "entro-auth/crypto";
+import type { ProviderOptions } from "entro-auth/oauth2";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	deriveDpopAth,
 	deriveDpopJkt,
 	refreshAccessTokenRequest,
-} from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthPlugin } from "better-auth/types";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import type { JWK } from "jose";
 import {
 	base64url,
@@ -5429,7 +5429,7 @@ describe("oauth token - DPoP", async () => {
 				issueFromPlugin,
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	const { auth, signInWithTestUser, customFetchImpl } = await getTestInstance({
 		baseURL: `${authServerBaseUrl}/api/auth/`,

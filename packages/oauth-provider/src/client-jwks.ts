@@ -1,5 +1,5 @@
-import { PRIVATE_KEY_JWT_SIGNING_ALGORITHMS } from "@better-auth/core/oauth2";
-import { APIError } from "better-auth/api";
+import { PRIVATE_KEY_JWT_SIGNING_ALGORITHMS } from "@entro-auth/core/oauth2";
+import { APIError } from "entro-auth/api";
 import type { JSONWebKeySet } from "jose";
 import type { OAuthClient } from "./types/oauth";
 

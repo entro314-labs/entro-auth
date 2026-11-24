@@ -2,10 +2,10 @@ import {
 	authorizationCodeRequest,
 	CLIENT_ASSERTION_TYPE,
 	createAuthorizationURL,
-} from "@better-auth/core/oauth2";
-import { generateRandomString } from "better-auth/crypto";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+} from "@entro-auth/core/oauth2";
+import { generateRandomString } from "entro-auth/crypto";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it } from "vitest";
 import { oauthProvider } from "./oauth";

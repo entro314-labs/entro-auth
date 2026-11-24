@@ -1,4 +1,4 @@
-import type { GenericEndpointContext } from "@better-auth/core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import { getAuthEndpointUrl } from "./utils";
 
 export function getDpopProofJwt(

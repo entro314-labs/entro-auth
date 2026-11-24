@@ -1,5 +1,5 @@
-import type { User, Verification } from "@better-auth/core/db";
-import { encodeDeterministicId } from "@better-auth/core/db/internal";
+import type { User, Verification } from "@entro-auth/core/db";
+import { encodeDeterministicId } from "@entro-auth/core/db/internal";
 import { expect } from "vitest";
 import { createTestSuite } from "../create-test-suite";
 import { getNormalTestSuiteTests } from "./basic";
@@ -7,7 +7,7 @@ import { getNormalTestSuiteTests } from "./basic";
 export const uuidTestSuite = createTestSuite(
 	"uuid",
 	{
-		defaultBetterAuthOptions: {
+		defaultEntroAuthOptions: {
 			advanced: {
 				database: {
 					generateId: "uuid",
@@ -27,7 +27,7 @@ export const uuidTestSuite = createTestSuite(
 			getNormalTestSuiteTests(helpers);
 		return {
 			"init - tests": async () => {
-				const opts = helpers.getBetterAuthOptions();
+				const opts = helpers.getEntroAuthOptions();
 				expect(opts.advanced?.database?.generateId === "uuid").toBe(true);
 			},
 			"create - should return a uuid": async () => {
@@ -69,7 +69,7 @@ export const uuidTestSuite = createTestSuite(
 			"create - should keep a deterministic id": async () => {
 				const id = encodeDeterministicId(
 					crypto.getRandomValues(new Uint8Array(32)),
-					helpers.getBetterAuthOptions(),
+					helpers.getEntroAuthOptions(),
 				);
 				const marker: Verification = {
 					id,

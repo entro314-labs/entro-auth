@@ -156,8 +156,8 @@ export async function recommendChangeset(
 	}
 
 	// All packages are in one changesets fixed group — listing any one
-	// bumps them all together. "better-auth" is the representative.
-	const frontmatter = `"better-auth": ${resolvedBump}`;
+	// bumps them all together. "entro-auth" is the representative.
+	const frontmatter = `"entro-auth": ${resolvedBump}`;
 
 	console.log("Analysis complete:");
 	output("skip", "false");

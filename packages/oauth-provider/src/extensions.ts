@@ -1,7 +1,7 @@
-import type { AuthContext, GenericEndpointContext } from "@better-auth/core";
-import { logger } from "@better-auth/core/env";
-import { BetterAuthError } from "@better-auth/core/error";
-import { CLIENT_ASSERTION_TYPE } from "@better-auth/core/oauth2";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import { logger } from "@entro-auth/core/env";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { CLIENT_ASSERTION_TYPE } from "@entro-auth/core/oauth2";
 import type {
 	ClientDiscovery,
 	OAuthClaimExtensionInput,
@@ -45,7 +45,7 @@ const RESERVED_TOKEN_ENDPOINT_AUTH_METHOD_SET = new Set<string>(
 
 function assertNonEmptyExtensionValue(name: string, value: string) {
 	if (value.trim().length > 0) return;
-	throw new BetterAuthError(`OAuth Provider extension ${name} cannot be empty`);
+	throw new EntroAuthError(`OAuth Provider extension ${name} cannot be empty`);
 }
 
 function assertAbsoluteUri(name: string, value: string) {
@@ -57,7 +57,7 @@ function assertAbsoluteUri(name: string, value: string) {
 		url = undefined;
 	}
 	if (url?.protocol) return;
-	throw new BetterAuthError(
+	throw new EntroAuthError(
 		`OAuth Provider extension ${name} must be an absolute URI: ${value}`,
 	);
 }
@@ -69,7 +69,7 @@ function assertExtensionGrantType(grantType: string) {
 function assertExtensionTokenEndpointAuthMethod(method: string) {
 	assertNonEmptyExtensionValue("token_endpoint_auth_method", method);
 	if (!RESERVED_TOKEN_ENDPOINT_AUTH_METHOD_SET.has(method)) return;
-	throw new BetterAuthError(
+	throw new EntroAuthError(
 		`OAuth Provider extension token_endpoint_auth_method is reserved: ${method}`,
 	);
 }
@@ -77,7 +77,7 @@ function assertExtensionTokenEndpointAuthMethod(method: string) {
 function assertExtensionClientAssertionType(assertionType: string) {
 	assertAbsoluteUri("client_assertion_type", assertionType);
 	if (assertionType !== CLIENT_ASSERTION_TYPE) return;
-	throw new BetterAuthError(
+	throw new EntroAuthError(
 		`OAuth Provider extension client_assertion_type is reserved: ${assertionType}`,
 	);
 }
@@ -111,7 +111,7 @@ function collectExtensionKeys(
 		authMethods.push(method);
 		const methodAssertionTypes = strategy.assertionTypes ?? [method];
 		if (methodAssertionTypes.length === 0) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`OAuth Provider extension client_assertion_type list cannot be empty for ${method}`,
 			);
 		}
@@ -136,7 +136,7 @@ function assertNoDuplicateAcrossExtensions(label: string, values: string[]) {
 	const seen = new Set<string>();
 	for (const value of values) {
 		if (seen.has(value)) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`OAuth Provider extensions register ${label} "${value}" more than once. Extension contributions must be disjoint.`,
 			);
 		}
@@ -183,14 +183,14 @@ export function validateAdvertisedAuthMethodsShape(
 	if (!methods) return;
 	const name = "advertisedMetadata.token_endpoint_auth_methods_supported";
 	if (methods.length === 0) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			`${name} cannot be empty. Omit it to use the derived list.`,
 		);
 	}
 	const seen = new Set<string>();
 	for (const method of methods) {
 		if (seen.has(method)) {
-			throw new BetterAuthError(`${name} lists ${method} more than once`);
+			throw new EntroAuthError(`${name} lists ${method} more than once`);
 		}
 		seen.add(method);
 	}
@@ -213,7 +213,7 @@ export function assertAdvertisedAuthMethodsSupported(
 	);
 	for (const method of methods) {
 		if (!supported.has(method)) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`advertisedMetadata.token_endpoint_auth_methods_supported ${method} is not a supported token endpoint auth method`,
 			);
 		}
@@ -250,7 +250,7 @@ export function getClientDiscoveries(
  *
  * Call this once, at `init()` time. It is idempotent in the same `extension`
  * object, so re-running a plugin's `init()` (for example when one plugin factory
- * result is shared across two `betterAuth()` instances) does not register it
+ * result is shared across two `entroAuth()` instances) does not register it
  * twice. It throws if the oauth-provider plugin is not installed, if a grant
  * type or assertion type is not an absolute URI, if a client authentication
  * method reuses a built-in name, or if the extension registers a grant type,
@@ -272,7 +272,7 @@ export function extendOAuthProvider(
 ) {
 	const provider = ctx.getPlugin("oauth-provider");
 	if (!provider) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"extendOAuthProvider requires the oauth-provider plugin.",
 		);
 	}

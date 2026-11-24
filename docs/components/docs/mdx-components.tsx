@@ -41,12 +41,12 @@ export function GenerateSecret() {
 				onClick={() => {
 					const elements = document.querySelectorAll("pre code span.line span");
 					for (let i = 0; i < elements.length; i++) {
-						if (elements[i].textContent === "BETTER_AUTH_SECRET=") {
+						if (elements[i].textContent === "ENTRO_AUTH_SECRET=") {
 							elements[i].textContent =
-								`BETTER_AUTH_SECRET=${generateRandomString(32)}`;
+								`ENTRO_AUTH_SECRET=${generateRandomString(32)}`;
 							setGenerated(true);
 							setTimeout(() => {
-								elements[i].textContent = "BETTER_AUTH_SECRET=";
+								elements[i].textContent = "ENTRO_AUTH_SECRET=";
 								setGenerated(false);
 							}, 5000);
 						}
@@ -588,23 +588,23 @@ export function AddToCursor() {
 	return (
 		<div className="w-max">
 			<Link
-				href="cursor://anysphere.cursor-deeplink/mcp/install?name=Better%20Auth&config=eyJ1cmwiOiJodHRwczovL21jcC5iZXR0ZXItYXV0aC5jb20vbWNwIn0="
+				href="cursor://anysphere.cursor-deeplink/mcp/install?name=Entro%20Auth&config=eyJ1cmwiOiJodHRwczovL21jcC5iZXR0ZXItYXV0aC5jb20vbWNwIn0="
 				className="dark:hidden"
 			>
 				<img
 					src="https://cursor.com/deeplink/mcp-install-dark.svg"
-					alt="Add Better Auth MCP to Cursor"
+					alt="Add Entro Auth MCP to Cursor"
 					height="32"
 				/>
 			</Link>
 
 			<Link
-				href="cursor://anysphere.cursor-deeplink/mcp/install?name=Better%20Auth&config=eyJ1cmwiOiJodHRwczovL21jcC5iZXR0ZXItYXV0aC5jb20vbWNwIn0="
+				href="cursor://anysphere.cursor-deeplink/mcp/install?name=Entro%20Auth&config=eyJ1cmwiOiJodHRwczovL21jcC5iZXR0ZXItYXV0aC5jb20vbWNwIn0="
 				className="dark:block hidden"
 			>
 				<img
 					src="https://cursor.com/deeplink/mcp-install-light.svg"
-					alt="Add Better Auth MCP to Cursor"
+					alt="Add Entro Auth MCP to Cursor"
 					height="32"
 				/>
 			</Link>

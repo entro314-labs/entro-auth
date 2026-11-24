@@ -32,7 +32,7 @@ for another:
    requests. On Next.js 16 it is not.
 4. **#9851** (external contributor) assumed the header is only stripped
    when a proxy/middleware is present, and tried to forward it into a
-   custom `x-better-auth-is-rsc` header. The proxy never sees it either.
+   custom `x-entro-auth-is-rsc` header. The proxy never sees it either.
 
 ## Root Cause
 
@@ -55,7 +55,7 @@ differently from its HTML counterpart. The behavior is documented under
 const isRSC = (await headers()).get("RSC") === "1"
 
 // ALSO WRONG - the proxy strips it too, nothing to forward
-requestHeaders.set("x-better-auth-is-rsc", request.headers.get("RSC"))
+requestHeaders.set("x-entro-auth-is-rsc", request.headers.get("RSC"))
 ```
 
 ### Why both fixes fail differently

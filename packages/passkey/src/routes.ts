@@ -1,13 +1,13 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { createAuthEndpoint } from "@better-auth/core/api";
+import { base64 } from "@better-auth/utils/base64";
+import { createHash } from "@better-auth/utils/hash";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@better-auth/core/context";
-import { APIError } from "@better-auth/core/error";
-import { isAPIError } from "@better-auth/core/utils/is-api-error";
-import { base64 } from "@better-auth/utils/base64";
-import { createHash } from "@better-auth/utils/hash";
+} from "@entro-auth/core/context";
+import { APIError } from "@entro-auth/core/error";
+import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import type {
 	AuthenticationExtensionsClientInputs,
 	AuthenticationResponseJSON,
@@ -19,6 +19,7 @@ import {
 	verifyAuthenticationResponse,
 	verifyRegistrationResponse,
 } from "@simplewebauthn/server";
+import type { OpenAPIParameter } from "better-call";
 import {
 	freshSessionMiddleware,
 	getAuthoritativeSessionFromCtx,
@@ -27,10 +28,9 @@ import {
 	requireResourceOwnership,
 	sensitiveSessionMiddleware,
 	sessionMiddleware,
-} from "better-auth/api";
-import { setSessionCookie } from "better-auth/cookies";
-import { generateRandomString } from "better-auth/crypto";
-import type { OpenAPIParameter } from "better-call";
+} from "entro-auth/api";
+import { setSessionCookie } from "entro-auth/cookies";
+import { generateRandomString } from "entro-auth/crypto";
 import * as z from "zod";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type {

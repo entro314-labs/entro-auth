@@ -1,7 +1,7 @@
 {
-  "name": "@better-auth/memory-adapter",
+  "name": "@entro-auth/memory-adapter",
   "version": "1.7.27",
-  "description": "Memory adapter for Better Auth",
+  "description": "Memory adapter for Entro Auth",
   "type": "module",
   "license": "MIT",
   "homepage": "https://www.better-auth.com",
@@ -15,7 +15,7 @@
     "memory",
     "adapter",
     "typescript",
-    "better-auth"
+    "entro-auth"
   ],
   "publishConfig": {
     "access": "public"
@@ -44,11 +44,11 @@
     }
   },
   "peerDependencies": {
-    "@better-auth/core": "workspace:^",
+    "@entro-auth/core": "workspace:^",
     "@better-auth/utils": "catalog:peer"
   },
   "devDependencies": {
-    "@better-auth/core": "workspace:*",
+    "@entro-auth/core": "workspace:*",
     "@better-auth/utils": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:"

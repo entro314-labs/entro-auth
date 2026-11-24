@@ -1,7 +1,7 @@
 import { betterFetch } from "@better-fetch/fetch";
 import { decodeJwt, importJWK } from "jose";
 import { logger } from "../env";
-import { APIError, BetterAuthError } from "../error";
+import { APIError, EntroAuthError } from "../error";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -64,7 +64,7 @@ export const cognito = (options: CognitoOptions) => {
 		logger.error(
 			"Domain, region and userPoolId are required for Amazon Cognito. Make sure to provide them in the options.",
 		);
-		throw new BetterAuthError("DOMAIN_AND_REGION_REQUIRED");
+		throw new EntroAuthError("DOMAIN_AND_REGION_REQUIRED");
 	}
 
 	const cleanDomain = options.domain.replace(/^https?:\/\//, "");
@@ -87,14 +87,14 @@ export const cognito = (options: CognitoOptions) => {
 				logger.error(
 					"ClientId is required for Amazon Cognito. Make sure to provide them in the options.",
 				);
-				throw new BetterAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
+				throw new EntroAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
 			}
 
 			if (options.requireClientSecret && !options.clientSecret) {
 				logger.error(
 					"Client Secret is required when requireClientSecret is true. Make sure to provide it in the options.",
 				);
-				throw new BetterAuthError("CLIENT_SECRET_REQUIRED");
+				throw new EntroAuthError("CLIENT_SECRET_REQUIRED");
 			}
 			const _scopes = options.disableDefaultScope
 				? []

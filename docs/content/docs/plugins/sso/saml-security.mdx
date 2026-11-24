@@ -2,7 +2,7 @@
 icon: pluginsSSOSAMLSecurity
 sidebarTitle: "SAML security"
 title: SAML response validation
-description: How Better Auth validates SAML responses and which checks you can tune.
+description: How Entro Auth validates SAML responses and which checks you can tune.
 ---
 
 The ACS endpoint, `{baseURL}/sso/saml2/sp/acs/{providerId}`, runs these checks on every SAML response before it signs anyone in:
@@ -20,9 +20,9 @@ A failed check redirects to the [error URL](/docs/plugins/sso/saml#acs-and-callb
 
 ## InResponseTo validation
 
-InResponseTo validation stops injected unsolicited responses, replayed responses, and responses swapped in from another provider. It is on by default. With `allowIdpInitiated: true`, it still checks every response that carries `InResponseTo`, but it accepts responses without one. Better Auth stores each AuthnRequest ID as a verification value for `requestTTL` (default 5 minutes), and the matching response consumes it once ([SAML Core §3.2.2](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)). Verification values live in secondary storage if you configure it, and in the database if you don't, so validation works across multiple instances. Replay protection always needs the database. See [Assertion replay protection](#assertion-replay-protection).
+InResponseTo validation stops injected unsolicited responses, replayed responses, and responses swapped in from another provider. It is on by default. With `allowIdpInitiated: true`, it still checks every response that carries `InResponseTo`, but it accepts responses without one. Entro Auth stores each AuthnRequest ID as a verification value for `requestTTL` (default 5 minutes), and the matching response consumes it once ([SAML Core §3.2.2](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)). Verification values live in secondary storage if you configure it, and in the database if you don't, so validation works across multiple instances. Replay protection always needs the database. See [Assertion replay protection](#assertion-replay-protection).
 
-A response without `InResponseTo` is IdP-initiated, and Better Auth rejects it until you enable [IdP-initiated SSO](/docs/plugins/sso/saml#idp-initiated-sso). To accept IdP-initiated sign-in, keep validation on and set `allowIdpInitiated: true`.
+A response without `InResponseTo` is IdP-initiated, and Entro Auth rejects it until you enable [IdP-initiated SSO](/docs/plugins/sso/saml#idp-initiated-sso). To accept IdP-initiated sign-in, keep validation on and set `allowIdpInitiated: true`.
 
 Do not set `enableInResponseToValidation: false` to get there. It turns correlation off for every SAML provider:
 
@@ -65,7 +65,7 @@ Timestamp validation stops expired and future-dated assertions. It rejects a res
 
 Set `requireTimestamps: true` unless an IdP you rely on sends neither `NotBefore` nor `NotOnOrAfter`. [SAML2Int](https://kantarainitiative.github.io/SAMLprofiles/saml2int.html) requires them, although [SAML Core §2.5.1](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf) makes them optional.
 
-With the default, `false`, Better Auth accepts an assertion with neither condition and logs a warning.
+With the default, `false`, Entro Auth accepts an assertion with neither condition and logs a warning.
 
 ```ts title="auth.ts"
 sso({
@@ -103,10 +103,10 @@ To control what happens when a deprecated algorithm appears, set `algorithms.onD
 
 In production, set `onDeprecated: "reject"` once your IdPs use only the accepted algorithms above.
 
-To accept only specific algorithms, set `allowedSignatureAlgorithms`, `allowedDigestAlgorithms`, `allowedKeyEncryptionAlgorithms`, or `allowedDataEncryptionAlgorithms` to a list of algorithm URIs. The `SignatureAlgorithm`, `DigestAlgorithm`, `KeyEncryptionAlgorithm`, and `DataEncryptionAlgorithm` constants exported from `@better-auth/sso` hold these URIs.
+To accept only specific algorithms, set `allowedSignatureAlgorithms`, `allowedDigestAlgorithms`, `allowedKeyEncryptionAlgorithms`, or `allowedDataEncryptionAlgorithms` to a list of algorithm URIs. The `SignatureAlgorithm`, `DigestAlgorithm`, `KeyEncryptionAlgorithm`, and `DataEncryptionAlgorithm` constants exported from `@entro-auth/sso` hold these URIs.
 
 ```ts title="auth.ts"
-import { sso, SignatureAlgorithm } from "@better-auth/sso";
+import { sso, SignatureAlgorithm } from "@entro-auth/sso";
 
 sso({
   saml: {

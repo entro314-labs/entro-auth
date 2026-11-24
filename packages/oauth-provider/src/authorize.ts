@@ -1,12 +1,12 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { isBrowserFetchRequest } from "@better-auth/core/utils/fetch-metadata";
-import { isLoopbackIP } from "@better-auth/core/utils/host";
-import { INSECURE_REDIRECT_URI_MESSAGE } from "@better-auth/core/utils/redirect-uri";
-import { appendQueryParams } from "@better-auth/core/utils/url";
-import { getSessionFromCtx, isAPIError } from "better-auth/api";
-import { generateRandomString, makeSignature } from "better-auth/crypto";
-import type { Verification } from "better-auth/db";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { isBrowserFetchRequest } from "@entro-auth/core/utils/fetch-metadata";
+import { isLoopbackIP } from "@entro-auth/core/utils/host";
+import { INSECURE_REDIRECT_URI_MESSAGE } from "@entro-auth/core/utils/redirect-uri";
+import { appendQueryParams } from "@entro-auth/core/utils/url";
 import { APIError } from "better-call";
+import { getSessionFromCtx, isAPIError } from "entro-auth/api";
+import { generateRandomString, makeSignature } from "entro-auth/crypto";
+import type { Verification } from "entro-auth/db";
 import { LEVEL_0_ACR } from "./authentication-context";
 import {
 	canSatisfyEssentialAcrRequest,

@@ -63,7 +63,7 @@ export const reddit = (options: RedditOptions) => {
 				tokenEndpointAuth,
 				headers: {
 					accept: "text/plain",
-					"user-agent": "better-auth",
+					"user-agent": "entro-auth",
 				},
 			});
 		},
@@ -88,7 +88,7 @@ export const reddit = (options: RedditOptions) => {
 				{
 					headers: {
 						Authorization: `Bearer ${token.accessToken}`,
-						"User-Agent": "better-auth",
+						"User-Agent": "entro-auth",
 					},
 				},
 			);

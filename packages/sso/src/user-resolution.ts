@@ -1,11 +1,11 @@
-import { getCurrentDBAdapterAsyncLocalStorage } from "@better-auth/core/context";
+import { getCurrentDBAdapterAsyncLocalStorage } from "@entro-auth/core/context";
 import type {
 	DBAdapter,
 	DBTransactionAdapter,
 	GenericEndpointContext,
-} from "better-auth";
-import { APIError } from "better-auth/api";
-import type { handleOAuthUserInfo } from "better-auth/oauth2";
+} from "entro-auth";
+import { APIError } from "entro-auth/api";
+import type { handleOAuthUserInfo } from "entro-auth/oauth2";
 import type {
 	SSOOptions,
 	SSOUserResolution,

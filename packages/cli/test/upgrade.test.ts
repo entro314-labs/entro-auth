@@ -45,29 +45,29 @@ describe("upgradeAction", () => {
 		vi.spyOn(console, "log").mockImplementation(() => {});
 		mockGetPackageInfo.mockReturnValue({
 			dependencies: {
-				"better-auth": "^1.6.26",
-				"@better-auth/core": "1.7.0-beta.10",
+				"entro-auth": "^1.6.26",
+				"@entro-auth/core": "1.7.0-beta.10",
 			},
 			devDependencies: {
-				"@better-auth/passkey": "~1.6.26",
+				"@entro-auth/passkey": "~1.6.26",
 			},
 		});
 		mockDetectPackageManager.mockResolvedValue({ packageManager: "pnpm" });
 		mockInstallDependencies.mockResolvedValue(true);
 	});
 
-	it("upgrades Better Auth packages to the running CLI version", async () => {
+	it("upgrades Entro Auth packages to the running CLI version", async () => {
 		await upgradeAction({ cwd: process.cwd(), yes: true });
 
 		expect(mockInstallDependencies).toHaveBeenCalledTimes(2);
 		expect(mockInstallDependencies).toHaveBeenCalledWith({
-			dependencies: ["better-auth@1.7.0-rc.4", "@better-auth/core@1.7.0-rc.4"],
+			dependencies: ["entro-auth@1.7.0-rc.4", "@entro-auth/core@1.7.0-rc.4"],
 			packageManager: "pnpm",
 			cwd: process.cwd(),
 			type: "prod",
 		});
 		expect(mockInstallDependencies).toHaveBeenCalledWith({
-			dependencies: ["@better-auth/passkey@1.7.0-rc.4"],
+			dependencies: ["@entro-auth/passkey@1.7.0-rc.4"],
 			packageManager: "pnpm",
 			cwd: process.cwd(),
 			type: "dev",
@@ -80,7 +80,7 @@ describe("upgradeAction", () => {
 	it("keeps valid dependencies when another entry is malformed", async () => {
 		mockGetPackageInfo.mockReturnValue({
 			dependencies: {
-				"better-auth": "^1.6.26",
+				"entro-auth": "^1.6.26",
 				invalid: 123,
 			},
 		});
@@ -88,7 +88,7 @@ describe("upgradeAction", () => {
 		await upgradeAction({ cwd: process.cwd(), yes: true });
 
 		expect(mockInstallDependencies).toHaveBeenCalledWith({
-			dependencies: ["better-auth@1.7.0-rc.4"],
+			dependencies: ["entro-auth@1.7.0-rc.4"],
 			packageManager: "pnpm",
 			cwd: process.cwd(),
 			type: "prod",
@@ -106,7 +106,7 @@ describe("upgradeAction", () => {
 			),
 		) as { fixed: string[][] };
 		const releaseTrainPackages = changesetConfig.fixed
-			.find((group) => group.includes("better-auth"))
+			.find((group) => group.includes("entro-auth"))
 			?.filter((name) => name !== "auth");
 
 		expect(releaseTrainPackages).toBeDefined();
@@ -141,8 +141,8 @@ describe("upgradeAction", () => {
 	it("does not downgrade packages newer than the running CLI", async () => {
 		mockGetPackageInfo.mockReturnValue({
 			dependencies: {
-				"better-auth": "^1.7.0",
-				"@better-auth/core": "^1.7.0-rc.4",
+				"entro-auth": "^1.7.0",
+				"@entro-auth/core": "^1.7.0-rc.4",
 			},
 		});
 
@@ -155,13 +155,13 @@ describe("upgradeAction", () => {
 	/**
 	 * @see https://github.com/better-auth/better-auth/issues/11072
 	 */
-	it.each(["catalog:", "file:../better-auth"])(
+	it.each(["catalog:", "file:../entro-auth"])(
 		"skips unsupported dependency specifier %s",
 		async (specifier) => {
 			const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
 			mockGetPackageInfo.mockReturnValue({
 				dependencies: {
-					"better-auth": specifier,
+					"entro-auth": specifier,
 				},
 			});
 
@@ -178,7 +178,7 @@ describe("upgradeAction", () => {
 	/**
 	 * @see https://github.com/better-auth/better-auth/pull/10760
 	 */
-	it("does not align independently versioned Better Auth packages", async () => {
+	it("does not align independently versioned Entro Auth packages", async () => {
 		mockGetPackageInfo.mockReturnValue({
 			dependencies: {
 				"@better-auth/utils": "^0.4.0",

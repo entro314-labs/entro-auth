@@ -1,8 +1,8 @@
-import type {} from "@better-auth/core";
+import type {} from "@entro-auth/core";
 import { defineErrorCodes } from "../utils/error-codes";
 
-declare module "@better-auth/core" {
-	interface BetterAuthPluginRegistry<AuthOptions, Options> {
+declare module "@entro-auth/core" {
+	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		/**
 		 * This plugin does not exist, do not use it in runtime.
 		 */

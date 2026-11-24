@@ -1,4 +1,4 @@
-import { getTestInstance } from "better-auth/test";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sso } from ".";
 import { ssoClient } from "./client";
@@ -171,7 +171,7 @@ describe("domain verification concurrency", () => {
 		// The proof was collected for the domain held at request start, not the one
 		// swapped in.
 		expect(dnsMock.resolveTxt).toHaveBeenCalledWith(
-			`_better-auth-token-${providerId}.${attackerDomain}`,
+			`_entro-auth-token-${providerId}.${attackerDomain}`,
 		);
 		const { provider: persistedProvider } = await getProvider(providerId);
 		expect(persistedProvider).toMatchObject({

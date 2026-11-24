@@ -29,7 +29,7 @@ import type { SocialProviderList, SocialProviders } from "../social-providers";
 import type { AuthContext, GenericEndpointContext } from "./context";
 import type { D1Database } from "./database";
 import type { Awaitable, LiteralString, LiteralUnion } from "./helper";
-import type { BetterAuthPlugin } from "./plugin";
+import type { EntroAuthPlugin } from "./plugin";
 
 type KyselyDatabaseType = "postgres" | "mysql" | "sqlite" | "mssql";
 
@@ -48,8 +48,8 @@ export type GenerateIdFn = (options: {
 }) => string | false;
 
 /**
- * What Better Auth is about to do with an incoming identity when
- * {@link BetterAuthOptions.user}'s `validateUserInfo` runs.
+ * What Entro Auth is about to do with an incoming identity when
+ * {@link EntroAuthOptions.user}'s `validateUserInfo` runs.
  *
  * - `create-user`: a brand-new user record is about to be created.
  * - `link-account`: a new provider account is about to be linked to an
@@ -68,7 +68,7 @@ export type ValidateUserInfoAction = "create-user" | "link-account" | "sign-in";
 
 /**
  * The authentication method that produced the incoming user info. The named
- * methods cover Better Auth's built-ins; the open `string` keeps it extensible
+ * methods cover Entro Auth's built-ins; the open `string` keeps it extensible
  * for plugins (for example `"scim"`).
  */
 export type ValidateUserInfoMethod =
@@ -141,7 +141,7 @@ export type ValidateUserInfoResult = {
 
 /**
  * Configuration for dynamic base URL resolution.
- * Allows Better Auth to work with multiple domains (e.g., Vercel preview deployments).
+ * Allows Entro Auth to work with multiple domains (e.g., Vercel preview deployments).
  */
 export type DynamicBaseURLConfig = {
 	/**
@@ -164,7 +164,7 @@ export type DynamicBaseURLConfig = {
 
 	/**
 	 * Fallback URL used when no allowed request host can be resolved.
-	 * If omitted, Better Auth throws when the request host is unavailable or not
+	 * If omitted, Entro Auth throws when the request host is unavailable or not
 	 * allowed.
 	 *
 	 * @example "https://myapp.com"
@@ -188,7 +188,7 @@ export type DynamicBaseURLConfig = {
  */
 export type BaseURLConfig = string | DynamicBaseURLConfig;
 
-export interface BetterAuthRateLimitStorage {
+export interface EntroAuthRateLimitStorage {
 	/**
 	 * Atomically records one request against `key` within the rolling `window`
 	 * (in seconds) and reports whether it is allowed.
@@ -202,7 +202,7 @@ export interface BetterAuthRateLimitStorage {
 	 * concurrent-bypass gap of the separate `get`/`set` path: N simultaneous
 	 * requests can no longer all pass a stale read before any increment lands.
 	 *
-	 * Custom storages must implement this operation directly. Better Auth no
+	 * Custom storages must implement this operation directly. Entro Auth no
 	 * longer accepts separate `get`/`set` rate-limit storage because that shape
 	 * cannot enforce a distributed limit under concurrent requests.
 	 */
@@ -212,7 +212,7 @@ export interface BetterAuthRateLimitStorage {
 	) => Promise<{ allowed: boolean; retryAfter: number | null }>;
 }
 
-export type BetterAuthRateLimitRule = {
+export type EntroAuthRateLimitRule = {
 	/**
 	 * Default window to use for rate limiting. The value
 	 * should be in seconds.
@@ -228,7 +228,7 @@ export type BetterAuthRateLimitRule = {
 	max: number;
 };
 
-export type BetterAuthDBOptions<
+export type EntroAuthDBOptions<
 	ModelName extends string,
 	Keys extends string = string,
 > = {
@@ -248,9 +248,9 @@ export type BetterAuthDBOptions<
 	};
 };
 
-export type BetterAuthRateLimitOptions = Optional<BetterAuthRateLimitRule> &
+export type EntroAuthRateLimitOptions = Optional<EntroAuthRateLimitRule> &
 	Omit<
-		BetterAuthDBOptions<"rateLimit", keyof BaseRateLimit>,
+		EntroAuthDBOptions<"rateLimit", keyof BaseRateLimit>,
 		"additionalFields"
 	> & {
 		/**
@@ -265,12 +265,12 @@ export type BetterAuthRateLimitOptions = Optional<BetterAuthRateLimitRule> &
 		customRules?:
 			| {
 					[key: string]:
-						| BetterAuthRateLimitRule
+						| EntroAuthRateLimitRule
 						| false
 						| ((
 								request: Request,
-								currentRule: BetterAuthRateLimitRule,
-						  ) => Awaitable<false | BetterAuthRateLimitRule>);
+								currentRule: EntroAuthRateLimitRule,
+						  ) => Awaitable<false | EntroAuthRateLimitRule>);
 			  }
 			| undefined;
 		/**
@@ -289,10 +289,10 @@ export type BetterAuthRateLimitOptions = Optional<BetterAuthRateLimitRule> &
 		 * NOTE: If custom storage is used storage
 		 * is ignored
 		 */
-		customStorage?: BetterAuthRateLimitStorage;
+		customStorage?: EntroAuthRateLimitStorage;
 	};
 
-export type BetterAuthAdvancedOptions = {
+export type EntroAuthAdvancedOptions = {
 	/**
 	 * Ip address configuration
 	 */
@@ -428,7 +428,7 @@ export type BetterAuthAdvancedOptions = {
 	 *
 	 * @default
 	 * ```txt
-	 * "appName" -> which defaults to "better-auth"
+	 * "appName" -> which defaults to "entro-auth"
 	 * ```
 	 */
 	cookiePrefix?: string | undefined;
@@ -465,7 +465,7 @@ export type BetterAuthAdvancedOptions = {
 				 *
 				 * When disabled (default), related data is fetched via
 				 * separate queries. When enabled, adapters that support
-				 * native joins use them; otherwise Better Auth falls back
+				 * native joins use them; otherwise Entro Auth falls back
 				 * to separate queries.
 				 *
 				 * Please read the adapter documentation for more
@@ -536,7 +536,7 @@ export type BetterAuthAdvancedOptions = {
 	skipTrailingSlashes?: boolean;
 };
 
-export type BetterAuthOptions = {
+export type EntroAuthOptions = {
 	/**
 	 * The name of your application. Used as a display name in contexts
 	 * where your app needs to be identified — for example, as the default
@@ -544,11 +544,11 @@ export type BetterAuthOptions = {
 	 *
 	 * Can also be set via the `APP_NAME` environment variable.
 	 *
-	 * @default "Better Auth"
+	 * @default "Entro Auth"
 	 */
 	appName?: string | undefined;
 	/**
-	 * Base URL for the Better Auth. This is typically the
+	 * Base URL for the Entro Auth. This is typically the
 	 * root URL where your application server is hosted.
 	 *
 	 * Can be configured as:
@@ -556,7 +556,7 @@ export type BetterAuthOptions = {
 	 * - A dynamic config with allowed hosts for multi-domain deployments
 	 *
 	 * If not explicitly set, the system will check environment variables:
-	 * `BETTER_AUTH_URL`, `NEXT_PUBLIC_BETTER_AUTH_URL`, etc.
+	 * `ENTRO_AUTH_URL`, `NEXT_PUBLIC_ENTRO_AUTH_URL`, etc.
 	 *
 	 * @example
 	 * ```ts
@@ -572,9 +572,9 @@ export type BetterAuthOptions = {
 	 */
 	baseURL?: BaseURLConfig | undefined;
 	/**
-	 * Base path for the Better Auth. This is typically
+	 * Base path for the Entro Auth. This is typically
 	 * the path where the
-	 * Better Auth routes are mounted.
+	 * Entro Auth routes are mounted.
 	 *
 	 * @default "/api/auth"
 	 */
@@ -583,14 +583,14 @@ export type BetterAuthOptions = {
 	 * The secret to use for encryption,
 	 * signing and hashing.
 	 *
-	 * By default Better Auth will look for
+	 * By default Entro Auth will look for
 	 * the following environment variables:
-	 * process.env.BETTER_AUTH_SECRET,
+	 * process.env.ENTRO_AUTH_SECRET,
 	 * process.env.AUTH_SECRET
 	 * If none of these environment
 	 * variables are set,
 	 * it will default to
-	 * "better-auth-secret-123456789".
+	 * "entro-auth-secret-123456789".
 	 *
 	 * on production if it's not set
 	 * it will throw an error.
@@ -609,8 +609,8 @@ export type BetterAuthOptions = {
 	 * First entry is the current key used for new encryption.
 	 * Remaining entries are decryption-only (previous rotations).
 	 *
-	 * Can also be set via BETTER_AUTH_SECRETS env var:
-	 * `BETTER_AUTH_SECRETS=2:base64secret,1:base64secret`
+	 * Can also be set via ENTRO_AUTH_SECRETS env var:
+	 * `ENTRO_AUTH_SECRETS=2:base64secret,1:base64secret`
 	 *
 	 * When set, `secret` is only used as legacy fallback
 	 * for decrypting bare-hex payloads that predate the envelope format.
@@ -653,9 +653,9 @@ export type BetterAuthOptions = {
 						 */
 						transaction?: boolean;
 						/**
-						 * The database schema (namespace) for Better Auth's tables.
+						 * The database schema (namespace) for Entro Auth's tables.
 						 * PostgreSQL only. Qualifies every adapter and CLI statement,
-						 * so Better Auth stops depending on the connection's
+						 * so Entro Auth stops depending on the connection's
 						 * `search_path`. `auth migrate` creates the schema first.
 						 *
 						 * @example "auth"
@@ -693,9 +693,9 @@ export type BetterAuthOptions = {
 						 */
 						transaction?: boolean;
 						/**
-						 * The database schema (namespace) for Better Auth's tables.
+						 * The database schema (namespace) for Entro Auth's tables.
 						 * PostgreSQL only. Qualifies every adapter and CLI statement,
-						 * so Better Auth stops depending on the connection's
+						 * so Entro Auth stops depending on the connection's
 						 * `search_path`. `auth migrate` creates the schema first.
 						 *
 						 * @example "auth"
@@ -947,16 +947,16 @@ export type BetterAuthOptions = {
 	 */
 	socialProviders?: SocialProviders | undefined;
 	/**
-	 * List of Better Auth plugins
+	 * List of Entro Auth plugins
 	 */
-	plugins?: ([] | BetterAuthPlugin[]) | undefined;
+	plugins?: ([] | EntroAuthPlugin[]) | undefined;
 	/**
 	 * User configuration
 	 */
 	user?:
-		| (BetterAuthDBOptions<"user", keyof BaseUser> & {
+		| (EntroAuthDBOptions<"user", keyof BaseUser> & {
 				/**
-				 * Gate which identities Better Auth admits. Called just before
+				 * Gate which identities Entro Auth admits. Called just before
 				 * `create-user`, `link-account`, and (for OAuth) `sign-in`, across
 				 * every authentication method, including stateless setups with no
 				 * persistent database. On `sign-in` the hook receives the *fresh*
@@ -1056,7 +1056,7 @@ export type BetterAuthOptions = {
 		  })
 		| undefined;
 	session?:
-		| (BetterAuthDBOptions<"session", keyof BaseSession> & {
+		| (EntroAuthDBOptions<"session", keyof BaseSession> & {
 				/**
 				 * Expiration time for the session token. The value
 				 * should be in seconds.
@@ -1199,7 +1199,7 @@ export type BetterAuthOptions = {
 		  })
 		| undefined;
 	account?:
-		| (BetterAuthDBOptions<"account", keyof BaseAccount> & {
+		| (EntroAuthDBOptions<"account", keyof BaseAccount> & {
 				/**
 				 * When enabled (true), the user account data (accessToken, idToken, refreshToken, etc.)
 				 * will be updated on sign in with the latest data from the provider.
@@ -1346,7 +1346,7 @@ export type BetterAuthOptions = {
 				 * refresh tokens, ID tokens, scopes, and token expiry.
 				 *
 				 * This is useful for database-less flows, but large provider tokens can
-				 * still hit browser or proxy cookie/header limits even though Better Auth
+				 * still hit browser or proxy cookie/header limits even though Entro Auth
 				 * chunks oversized account cookies.
 				 *
 				 * @default false
@@ -1357,7 +1357,7 @@ export type BetterAuthOptions = {
 		  })
 		| undefined;
 	verification?:
-		| (BetterAuthDBOptions<"verification", keyof BaseVerification> & {
+		| (EntroAuthDBOptions<"verification", keyof BaseVerification> & {
 				/**
 				 * disable cleaning up expired values when a verification value is
 				 * fetched
@@ -1384,7 +1384,7 @@ export type BetterAuthOptions = {
 		  })
 		| undefined;
 	/**
-	 * Additional trusted origins. By default, Better Auth trusts your
+	 * Additional trusted origins. By default, Entro Auth trusts your
 	 * app's {@link baseURL}. Use this option to allow additional origins
 	 * (e.g. a separate frontend domain).
 	 *
@@ -1422,11 +1422,11 @@ export type BetterAuthOptions = {
 	/**
 	 * Rate limiting configuration
 	 */
-	rateLimit?: BetterAuthRateLimitOptions | undefined;
+	rateLimit?: EntroAuthRateLimitOptions | undefined;
 	/**
 	 * Advanced options
 	 */
-	advanced?: BetterAuthAdvancedOptions | undefined;
+	advanced?: EntroAuthAdvancedOptions | undefined;
 	logger?: Logger | undefined;
 	/**
 	 * allows you to define custom hooks that can be
@@ -1751,7 +1751,7 @@ export type BetterAuthOptions = {
 				 */
 				errorURL?: string;
 				/**
-				 * Configure the default error page provided by Better-Auth
+				 * Configure the default error page provided by Entro-Auth
 				 * Start your dev server and go to /api/auth/error to see the error page.
 				 */
 				customizeDefaultErrorPage?: {
@@ -1839,7 +1839,7 @@ export type BetterAuthOptions = {
 				instrumentation?:
 					| {
 							/**
-							 * Enable Better Auth spans. Does not affect usage reporting or application spans.
+							 * Enable Entro Auth spans. Does not affect usage reporting or application spans.
 							 *
 							 * @default true
 							 */

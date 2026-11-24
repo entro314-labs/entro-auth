@@ -1,17 +1,17 @@
-import type { AuthContext } from "better-auth";
+import type { AuthContext } from "entro-auth";
 import {
 	APIError,
 	createAuthEndpoint,
 	sessionMiddleware,
-} from "better-auth/api";
-import { generateRandomString } from "better-auth/crypto";
+} from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
 import * as z from "zod";
 import type { SSOOptions, SSOProvider } from "../types";
 import { parseProviderDomains } from "../utils";
 import { checkProviderAccess } from "./providers";
 
 const DNS_LABEL_MAX_LENGTH = 63;
-const DEFAULT_TOKEN_PREFIX = "better-auth-token";
+const DEFAULT_TOKEN_PREFIX = "entro-auth-token";
 
 const domainVerificationBodySchema = z.object({
 	providerId: z.string(),

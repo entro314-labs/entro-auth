@@ -1,14 +1,9 @@
 import type {
-	BetterAuthDBOptions,
-	BetterAuthOptions,
-	BetterAuthPlugin,
-} from "@better-auth/core";
-import type {
-	Account,
-	Session,
-	User,
-	Verification,
-} from "@better-auth/core/db";
+	EntroAuthDBOptions,
+	EntroAuthOptions,
+	EntroAuthPlugin,
+} from "@entro-auth/core";
+import type { Account, Session, User, Verification } from "@entro-auth/core/db";
 import { expectTypeOf, test } from "vitest";
 
 const testPlugin = () => {
@@ -24,7 +19,7 @@ const testPlugin = () => {
 				},
 			},
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 };
 
 test("User with additionalFields", () => {
@@ -42,7 +37,7 @@ test("User with additionalFields", () => {
 			},
 		},
 		plugins: [testPlugin()],
-	} satisfies BetterAuthOptions;
+	} satisfies EntroAuthOptions;
 
 	type Options = typeof options;
 
@@ -79,7 +74,7 @@ test("User with different field types", () => {
 				},
 			},
 		},
-	} satisfies BetterAuthOptions;
+	} satisfies EntroAuthOptions;
 
 	type FinalUser = User<(typeof options)["user"]>;
 
@@ -107,7 +102,7 @@ test("Session with additionalFields", () => {
 				},
 			},
 		},
-	} satisfies BetterAuthOptions;
+	} satisfies EntroAuthOptions;
 
 	type FinalSession = Session<(typeof options)["session"]>;
 
@@ -133,7 +128,7 @@ test("Account with additionalFields", () => {
 				},
 			},
 		},
-	} satisfies BetterAuthOptions;
+	} satisfies EntroAuthOptions;
 
 	type FinalAccount = Account<(typeof options)["account"]>;
 
@@ -161,7 +156,7 @@ test("Verification with additionalFields", () => {
 				},
 			},
 		},
-	} satisfies BetterAuthOptions;
+	} satisfies EntroAuthOptions;
 
 	type FinalVerification = Verification<(typeof options)["verification"]>;
 
@@ -206,10 +201,10 @@ test("User with plugin fields", () => {
 				},
 			},
 		],
-	} satisfies BetterAuthOptions;
+	} satisfies EntroAuthOptions;
 
 	type FinalUser = User<
-		BetterAuthDBOptions<"user">,
+		EntroAuthDBOptions<"user">,
 		(typeof options)["plugins"]
 	>;
 
@@ -241,10 +236,10 @@ test("Session with plugin fields", () => {
 				},
 			},
 		],
-	} satisfies BetterAuthOptions;
+	} satisfies EntroAuthOptions;
 
 	type FinalSession = Session<
-		BetterAuthDBOptions<"session">,
+		EntroAuthDBOptions<"session">,
 		(typeof options)["plugins"]
 	>;
 
@@ -272,10 +267,10 @@ test("Account with plugin fields", () => {
 				},
 			},
 		],
-	} satisfies BetterAuthOptions;
+	} satisfies EntroAuthOptions;
 
 	type FinalAccount = Account<
-		BetterAuthDBOptions<"account">,
+		EntroAuthDBOptions<"account">,
 		(typeof options)["plugins"]
 	>;
 
@@ -308,7 +303,7 @@ test("User with both additionalFields and plugin fields", () => {
 				},
 			},
 		],
-	} satisfies BetterAuthOptions;
+	} satisfies EntroAuthOptions;
 
 	type FinalUser = User<(typeof options)["user"], (typeof options)["plugins"]>;
 

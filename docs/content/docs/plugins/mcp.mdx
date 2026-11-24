@@ -1,17 +1,17 @@
 ---
 icon: pluginsMCP
 title: MCP
-description: Turn your Better Auth server into an OAuth provider for MCP clients
+description: Turn your Entro Auth server into an OAuth provider for MCP clients
 ---
 
 `OAuth` `MCP`
 
 The **MCP** plugin lets your app act as an OAuth authorization server and protected resource for [Model Context Protocol](https://modelcontextprotocol.io) clients. It is built on the [OAuth 2.1 Provider](/docs/plugins/oauth-provider), so MCP clients discover your endpoints and obtain resource-bound access tokens through standard OAuth flows.
 
-`mcp()` configures the OAuth provider with MCP resource binding and serves the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) protected resource metadata. For the MCP 2026-07-28 profile, compose it with [Client ID Metadata Documents](/docs/plugins/cimd) and select the profile that pins CIMD draft-00. MCP deprecates Dynamic Client Registration (DCR), so Better Auth never enables DCR implicitly.
+`mcp()` configures the OAuth provider with MCP resource binding and serves the [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) protected resource metadata. For the MCP 2026-07-28 profile, compose it with [Client ID Metadata Documents](/docs/plugins/cimd) and select the profile that pins CIMD draft-00. MCP deprecates Dynamic Client Registration (DCR), so Entro Auth never enables DCR implicitly.
 
 <Callout>
-  Install `@better-auth/mcp`, the recommended `@better-auth/cimd` companion package, and version 2 of the official MCP TypeScript SDK.
+  Install `@entro-auth/mcp`, the recommended `@entro-auth/cimd` companion package, and version 2 of the official MCP TypeScript SDK.
 </Callout>
 
 ## Installation
@@ -21,7 +21,7 @@ The **MCP** plugin lets your app act as an OAuth authorization server and protec
     ### Install the packages
 
     ```package-install
-    @better-auth/mcp @better-auth/cimd @modelcontextprotocol/server zod
+    @entro-auth/mcp @entro-auth/cimd @modelcontextprotocol/server zod
     ```
   </Step>
 
@@ -31,13 +31,13 @@ The **MCP** plugin lets your app act as an OAuth authorization server and protec
     Add the MCP plugin to your auth configuration alongside the [JWT plugin](/docs/plugins/jwt). The JWT plugin is required: it provides the stable signing key used for ID tokens and access tokens, and exposes the `/jwks` endpoint that resource servers use to verify them. Disable the JWT plugin's `/token` route and its `set-auth-jwt` header. Session JWTs share the access tokens' signing key, so a resource server that checks only issuer and audience could accept one; see [OAuth Provider Mode](/docs/plugins/jwt#oauth-provider-mode).
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
-    import { jwt } from "better-auth/plugins"; // [!code highlight]
-    import { cimd } from "@better-auth/cimd"; // [!code highlight]
-    import { mcp } from "@better-auth/mcp"; // [!code highlight]
-    import { fetchClientMetadataResource } from "@better-auth/cimd/node"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins"; // [!code highlight]
+    import { cimd } from "@entro-auth/cimd"; // [!code highlight]
+    import { mcp } from "@entro-auth/mcp"; // [!code highlight]
+    import { fetchClientMetadataResource } from "@entro-auth/cimd/node"; // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         disabledPaths: ["/token"], // [!code highlight]
         plugins: [
             jwt({ disableSettingJwtHeader: true }), // [!code highlight]
@@ -69,13 +69,13 @@ The **MCP** plugin lets your app act as an OAuth authorization server and protec
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx auth migrate
+        npx @entro-auth/cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx auth generate
+        npx @entro-auth/cli generate
         ```
       </Tab>
     </Tabs>
@@ -98,7 +98,7 @@ The **MCP** plugin lets your app act as an OAuth authorization server and protec
 Discovery follows OAuth 2.0 Authorization Server Metadata ([RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414)) and Protected Resource Metadata ([RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728)). The well-known URLs are derived from the issuer, so a server with a base path serves them at the issuer-inserted location rather than the bare root. Discovery advertises `client_id_metadata_document_supported` only when `cimd()` is installed, and `registration_endpoint` only when DCR is enabled.
 
 <Callout type="info">
-  Better Auth owns OAuth discovery, client registration and discovery, PKCE authorization, resource binding, token issuance and refresh, and protected-resource challenges. The official MCP TypeScript SDK v2 owns the stateless MCP protocol and transport. Configure servers with `legacy: "reject"`, and pin SDK client version negotiation to `2026-07-28` when adopting this profile.
+  Entro Auth owns OAuth discovery, client registration and discovery, PKCE authorization, resource binding, token issuance and refresh, and protected-resource challenges. The official MCP TypeScript SDK v2 owns the stateless MCP protocol and transport. Configure servers with `legacy: "reject"`, and pin SDK client version negotiation to `2026-07-28` when adopting this profile.
 </Callout>
 
 ## Usage
@@ -110,12 +110,12 @@ MCP clients normally discover the authorization server from protected resource m
 If your product also ships a command-line application, the same authorization server can let the CLI authorize through a browser without opening a local callback listener. Add the OAuth Device Authorization integration:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { jwt } from "better-auth/plugins";
-import { oauthDeviceAuthorization } from "@better-auth/oauth-provider";
-import { mcp } from "@better-auth/mcp";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
+import { oauthDeviceAuthorization } from "@entro-auth/oauth-provider";
+import { mcp } from "@entro-auth/mcp";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     jwt(),
     mcp({
@@ -147,7 +147,7 @@ mcp({
 })
 ```
 
-`resource` must be an HTTPS URL with no query, fragment, or credentials; HTTP is accepted only on loopback hosts for local development. A resource whose URL requires a query component cannot use `mcp()`, `requireMcpAuth`, or `createMcpProtectedRequestHandler`. Verify its tokens with `verifyAccessTokenRequest` from `better-auth/oauth2`, and build challenges with `createResourceServerChallenge` from `@better-auth/oauth-provider`.
+`resource` must be an HTTPS URL with no query, fragment, or credentials; HTTP is accepted only on loopback hosts for local development. A resource whose URL requires a query component cannot use `mcp()`, `requireMcpAuth`, or `createMcpProtectedRequestHandler`. Verify its tokens with `verifyAccessTokenRequest` from `entro-auth/oauth2`, and build challenges with `createResourceServerChallenge` from `@entro-auth/oauth-provider`.
 
 With Prisma on PostgreSQL, CockroachDB, or MongoDB, also declare this resource in `resources` with explicit `allowedScopes`; see [Resources](/docs/plugins/oauth-provider/tokens#resources).
 
@@ -174,7 +174,7 @@ mcp({
 
 Some MCP clients omit `application_type` and register custom-scheme callbacks or `http` callbacks on `localhost`, `127.0.0.1`, or `[::1]`, which the `web` default rejects. `clientRegistrationDefaultApplicationType: "infer"` registers those clients as `native`; see [dynamic client registration](/docs/plugins/oauth-provider/clients#dynamic-client-registration).
 
-The registration endpoint is absent from discovery unless DCR is enabled. A DCR request does not need Better Auth's `resources` extension: `mcp()` adds its canonical resource as a server-owned default.
+The registration endpoint is absent from discovery unless DCR is enabled. A DCR request does not need Entro Auth's `resources` extension: `mcp()` adds its canonical resource as a server-owned default.
 
 ### Protecting an MCP Route
 
@@ -184,7 +184,7 @@ The following Next.js route creates a fresh MCP server for each request and reje
 
 ```ts title="app/api/mcp/route.ts"
 import { auth } from "@/lib/auth";
-import { requireMcpAuth } from "@better-auth/mcp"; // [!code highlight]
+import { requireMcpAuth } from "@entro-auth/mcp"; // [!code highlight]
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server"; // [!code highlight]
 import * as z from "zod";
 
@@ -234,7 +234,7 @@ export { POST };
 
 The wrapper passes the verified access-token claims as a second callback argument, not as a database record. The example keeps authentication at the route boundary; if a tool needs token context, convert those claims to the SDK's `AuthInfo` and pass it through `mcpServerHandler.fetch(request, { authInfo })`. `requireMcpAuth` never exposes a refresh token, and it checks the access token locally against the JWKS. It reads the signing keys from your auth instance instead of requesting its own `/jwks` endpoint, so it also works on runtimes that cannot send a request to their own hostname. The keys are cached for five minutes and refetched sooner when a token names an unknown key. If a refetch fails or times out, a key set fetched less than ten minutes ago still verifies tokens that name one of its keys or none, unless a custom `jwt.adapter.getJwks` supplies the keys, because those are not cached; see [Verify access tokens](/docs/plugins/oauth-provider/resource-server#verify-access-tokens). DPoP replay protection uses your auth instance's database adapter by default so it works across server instances; pass `dpop.replayStore` only when you need a different shared store.
 
-By default, `requireMcpAuth` reads the server's resolved Better Auth URL from the auth context and uses it as the expected issuer and resource. If `mcp({ resource })` uses a different identifier, pass that same value to `requireMcpAuth`, as shown above. Override the issuer when `jwt.issuer` is custom. Set `jwksUrl` to fetch the keys over HTTP instead, for example when the authorization server runs separately:
+By default, `requireMcpAuth` reads the server's resolved Entro Auth URL from the auth context and uses it as the expected issuer and resource. If `mcp({ resource })` uses a different identifier, pass that same value to `requireMcpAuth`, as shown above. Override the issuer when `jwt.issuer` is custom. Set `jwksUrl` to fetch the keys over HTTP instead, for example when the authorization server runs separately:
 
 ```ts
 requireMcpAuth(auth, handler, {
@@ -245,7 +245,7 @@ requireMcpAuth(auth, handler, {
 })
 ```
 
-Without the `resource` option, the audience check expects the URL of your Better Auth server, and a token issued for your MCP resource fails with `invalid_token`. The [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-handling) says an MCP server must validate that a token was issued for it as the intended audience. It also [requires an MCP client to send the server's own URI as the `resource` parameter](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#resource-parameter-implementation). The default audience is not that URI.
+Without the `resource` option, the audience check expects the URL of your Entro Auth server, and a token issued for your MCP resource fails with `invalid_token`. The [MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-handling) says an MCP server must validate that a token was issued for it as the intended audience. It also [requires an MCP client to send the server's own URI as the `resource` parameter](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#resource-parameter-implementation). The default audience is not that URI.
 
 `requireMcpAuth` rejects opaque access tokens, which have no `aud` claim. A token request that omits the `resource` parameter uses the resources bound to the authorization code, and a refresh request uses the resources stored on the refresh token. When no resource is named or bound, the access token is opaque. The specification [requires MCP clients to send the `resource` parameter in authorization and token requests](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#resource-parameter-implementation), so a conforming client is not affected.
 
@@ -261,7 +261,7 @@ requireMcpAuth(auth, handler, {
 When the required scopes depend on the request (one tool needs more than another), throw `createInsufficientScopeError` from the handler to challenge for exactly those scopes:
 
 ```ts
-import { createInsufficientScopeError } from "better-auth/oauth2";
+import { createInsufficientScopeError } from "entro-auth/oauth2";
 
 requireMcpAuth(auth, async (request, accessTokenClaims) => {
     if (isAdminTool(request) && !hasScope(accessTokenClaims, "mcp:admin")) {
@@ -351,7 +351,7 @@ export const mcpOauthOptionsType = {
 `requireMcpAuth` verifies tokens with the signing keys of the auth instance you pass it. It fetches the keys over HTTP instead when you set `jwksUrl`, or when the JWT plugin publishes them at `jwks.remoteUrl`. When the resource server runs separately from the authorization server, or uses a dynamic `baseURL`, use `createMcpProtectedRequestHandler` with explicit verification options instead of `requireMcpAuth`.
 
 ```ts title="mcp-server.ts"
-import { createMcpProtectedRequestHandler } from "@better-auth/mcp"; // [!code highlight]
+import { createMcpProtectedRequestHandler } from "@entro-auth/mcp"; // [!code highlight]
 
 const handler = createMcpProtectedRequestHandler( // [!code highlight]
     {
@@ -380,6 +380,6 @@ Both helpers expose `WWW-Authenticate` to browser clients on other origins. If y
 
   If the handler runs on several instances or on serverless, pass a shared store as `dpop.replayStore`:
 
-  * If the handler runs in the same app as your Better Auth server, use `createDpopReplayStore(await auth.$context)`, as shown in [Protect your API](/docs/plugins/oauth-provider/resource-server#verify-access-tokens). It records proofs in secondary storage or the database, wherever your auth instance keeps verification values.
+  * If the handler runs in the same app as your Entro Auth server, use `createDpopReplayStore(await auth.$context)`, as shown in [Protect your API](/docs/plugins/oauth-provider/resource-server#verify-access-tokens). It records proofs in secondary storage or the database, wherever your auth instance keeps verification values.
   * Otherwise, implement `DpopReplayStore` on storage that every instance shares. Its `reserve` method must record the proof's `key` until at least `expiresAt` in one atomic step, and return `false` if the key is already recorded. If `reserve` throws, the request fails.
 </Callout>

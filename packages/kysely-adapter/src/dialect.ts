@@ -1,5 +1,5 @@
-import type { BetterAuthOptions } from "@better-auth/core";
-import { BetterAuthError } from "@better-auth/core/error";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
 import type { Dialect } from "kysely";
 import {
 	Kysely,
@@ -11,7 +11,7 @@ import {
 import type { DatabaseIndexIntrospector, KyselyDatabaseType } from "./types";
 
 export function getKyselyDatabaseType(
-	db: BetterAuthOptions["database"],
+	db: EntroAuthOptions["database"],
 ): KyselyDatabaseType | null {
 	if (!db) {
 		return null;
@@ -62,18 +62,18 @@ function checkSchemaName(
 ): void {
 	if (schemaName === undefined) return;
 	if (typeof schemaName !== "string" || schemaName.length === 0) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"`database.schemaName` must be a non-empty schema name.",
 		);
 	}
 	if (databaseType !== "postgres") {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			`\`database.schemaName\` is only supported on PostgreSQL, but the configured database type is "${databaseType ?? "unknown"}".`,
 		);
 	}
 }
 
-export const createKyselyAdapter = async (config: BetterAuthOptions) => {
+export const createKyselyAdapter = async (config: EntroAuthOptions) => {
 	const db = config.database;
 
 	if (!db) {

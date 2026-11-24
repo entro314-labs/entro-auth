@@ -1,4 +1,4 @@
-import { APIError } from "better-auth/api";
+import { APIError } from "entro-auth/api";
 import { describe, expect, it } from "vitest";
 import type { SAMLConfig } from "../types";
 import {

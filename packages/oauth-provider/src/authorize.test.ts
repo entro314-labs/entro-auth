@@ -1,11 +1,11 @@
-import type { BetterAuthPlugin } from "@better-auth/core";
-import { createAuthEndpoint } from "@better-auth/core/api";
-import { sessionMiddleware } from "better-auth/api";
-import { createAuthClient } from "better-auth/client";
-import { generateRandomString, makeSignature } from "better-auth/crypto";
-import { createAuthorizationURL } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { sessionMiddleware } from "entro-auth/api";
+import { createAuthClient } from "entro-auth/client";
+import { generateRandomString, makeSignature } from "entro-auth/crypto";
+import { createAuthorizationURL } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 import { formatErrorURL, validateIssuerUrl } from "./authorize";
@@ -810,10 +810,10 @@ describe("oauth authorize - request_uri resolution", async () => {
 	const rpBaseUrl = "http://localhost:5000";
 	const providerId = "test";
 	const redirectUri = `${rpBaseUrl}/api/auth/callback/${providerId}`;
-	const requestUri = "urn:better-auth:par:test";
-	const requestUriWithPostLoginMarker = "urn:better-auth:par:post-login";
-	const requestUriWithInvalidMaxAge = "urn:better-auth:par:invalid-max-age";
-	const requestUriWithReorderedPrompt = "urn:better-auth:par:reordered-prompt";
+	const requestUri = "urn:entro-auth:par:test";
+	const requestUriWithPostLoginMarker = "urn:entro-auth:par:post-login";
+	const requestUriWithInvalidMaxAge = "urn:entro-auth:par:invalid-max-age";
+	const requestUriWithReorderedPrompt = "urn:entro-auth:par:reordered-prompt";
 	type RequestUriResolver = NonNullable<
 		OAuthOptions<Scope[]>["requestUriResolver"]
 	>;
@@ -1346,7 +1346,7 @@ describe("oauth authorize - consented resources", async () => {
 						},
 					),
 				},
-			} satisfies BetterAuthPlugin,
+			} satisfies EntroAuthPlugin,
 		],
 	});
 

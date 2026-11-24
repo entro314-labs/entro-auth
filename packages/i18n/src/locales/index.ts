@@ -2,14 +2,14 @@
  * Built-in default translations for the i18n plugin.
  *
  * Each locale exports a {@link TranslationDictionary} covering the core
- * Better Auth error codes. Additional locales can be added by following the
+ * Entro Auth error codes. Additional locales can be added by following the
  * same pattern.
  *
  * @example Basic usage — enable all built-in locales
  * ```ts
- * import { i18n, locales } from "@better-auth/i18n";
+ * import { i18n, locales } from "@entro-auth/i18n";
  *
- * export const auth = betterAuth({
+ * export const auth = entroAuth({
  *   plugins: [
  *     i18n({ translations: locales }),
  *   ],
@@ -18,9 +18,9 @@
  *
  * @example Selective usage — only a subset of locales
  * ```ts
- * import { i18n, locales } from "@better-auth/i18n";
+ * import { i18n, locales } from "@entro-auth/i18n";
  *
- * export const auth = betterAuth({
+ * export const auth = entroAuth({
  *   plugins: [
  *     i18n({
  *       translations: {
@@ -34,9 +34,9 @@
  *
  * @example Override specific messages for a locale
  * ```ts
- * import { i18n, locales } from "@better-auth/i18n";
+ * import { i18n, locales } from "@entro-auth/i18n";
  *
- * export const auth = betterAuth({
+ * export const auth = entroAuth({
  *   plugins: [
  *     i18n({
  *       translations: {

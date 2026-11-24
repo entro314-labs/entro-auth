@@ -1,11 +1,11 @@
-# Better Auth Kysely Adapter
+# Entro Auth Kysely Adapter
 
-Kysely adapter for [Better Auth](https://www.better-auth.com).
+Kysely adapter for [Entro Auth](https://www.better-auth.com).
 
 ## Installation
 
 ```bash
-npm install @better-auth/kysely-adapter
+npm install @entro-auth/kysely-adapter
 ```
 
 ## Documentation

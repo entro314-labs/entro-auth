@@ -1,7 +1,7 @@
 /**
  * Deliberate first-party integration surface.
  *
- * This subpath is for Better Auth packages that extend the OAuth provider's
+ * This subpath is for Entro Auth packages that extend the OAuth provider's
  * verified registration lifecycle. Application integrations should use the
  * public endpoints and plugin APIs instead.
  */

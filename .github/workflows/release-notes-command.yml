@@ -171,7 +171,7 @@ jobs:
           cache: pnpm
 
       - name: Install release tooling
-        run: pnpm install --frozen-lockfile --filter @better-auth/release-tooling
+        run: pnpm install --frozen-lockfile --filter @entro-auth/release-tooling
 
       - name: Verify release PR head
         env:
@@ -214,8 +214,8 @@ jobs:
             git fetch --no-tags --no-write-fetch-head origin "$HEAD_SHA"
           fi
           git cat-file -e "${HEAD_SHA}^{commit}"
-          VERSION=$(git show "${HEAD_SHA}:packages/better-auth/package.json" | jq -r '.version')
-          if ! pnpm --filter @better-auth/release-tooling release-notes \
+          VERSION=$(git show "${HEAD_SHA}:packages/entro-auth/package.json" | jq -r '.version')
+          if ! pnpm --filter @entro-auth/release-tooling release-notes \
             validate --version "$VERSION"; then
             echo "::error::Could not determine a valid release candidate version"
             exit 1
@@ -235,7 +235,7 @@ jobs:
           VERSION: ${{ steps.candidate.outputs.version }}
           HEAD_SHA: ${{ steps.command.outputs.head_sha }}
         run: |
-          pnpm --filter @better-auth/release-tooling release-notes collect \
+          pnpm --filter @entro-auth/release-tooling release-notes collect \
             --version "$VERSION" \
             --branch "$HEAD_SHA" \
             --commit-ref "$HEAD_SHA"
@@ -248,7 +248,7 @@ jobs:
           CONTEXT_PATH: ${{ steps.raw-notes.outputs.context_path }}
         run: |
           REWRITES_PATH="${CONTEXT_PATH}.rewrites.json"
-          pnpm --filter @better-auth/release-tooling release-notes rewrite \
+          pnpm --filter @entro-auth/release-tooling release-notes rewrite \
             --context "$CONTEXT_PATH" \
             --output "$REWRITES_PATH"
           echo "path=$REWRITES_PATH" >> "$GITHUB_OUTPUT"
@@ -276,7 +276,7 @@ jobs:
             MERGED_ARGS+=(--merged)
           fi
           if [ "$REWRITE_OUTCOME" = "success" ] && \
-             pnpm --filter @better-auth/release-tooling release-notes render \
+             pnpm --filter @entro-auth/release-tooling release-notes render \
                --manifest "$MANIFEST_PATH" \
                --rewrites "$REWRITES_PATH" \
                --output "$NOTES_PATH"; then
@@ -295,7 +295,7 @@ jobs:
             FALLBACK_ARGS+=(--fallbacks "$FALLBACKS")
           fi
 
-          pnpm --filter @better-auth/release-tooling release-notes:comment wrap \
+          pnpm --filter @entro-auth/release-tooling release-notes:comment wrap \
             --version "$VERSION" \
             --head "$HEAD_SHA" \
             --source "$SOURCE" \
@@ -395,10 +395,10 @@ jobs:
           COMMENTS=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments?per_page=100" | jq -s 'add')
           if [ -n "$RELEASE_APP_ID" ]; then
             COMMENT_ID=$(echo "$COMMENTS" | jq -r --arg app "$RELEASE_APP_ID" \
-              '[.[] | select((.performed_via_github_app.id | tostring) == $app) | select(.body | startswith("<!-- better-auth-release-notes:v1 -->"))] | sort_by(.updated_at) | last | .id // empty')
+              '[.[] | select((.performed_via_github_app.id | tostring) == $app) | select(.body | startswith("<!-- entro-auth-release-notes:v1 -->"))] | sort_by(.updated_at) | last | .id // empty')
           else
             COMMENT_ID=$(echo "$COMMENTS" | jq -r \
-              '[.[] | select(.user.login == "github-actions[bot]") | select(.body | startswith("<!-- better-auth-release-notes:v1 -->"))] | sort_by(.updated_at) | last | .id // empty')
+              '[.[] | select(.user.login == "github-actions[bot]") | select(.body | startswith("<!-- entro-auth-release-notes:v1 -->"))] | sort_by(.updated_at) | last | .id // empty')
           fi
 
           if [ -n "$COMMENT_ID" ]; then

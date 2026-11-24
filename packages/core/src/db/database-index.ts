@@ -1,4 +1,4 @@
-import { BetterAuthError } from "../error";
+import { EntroAuthError } from "../error";
 import type { DBFieldAttribute, DBTableIndex } from "./type";
 
 const MAX_DATABASE_INDEX_NAME_BYTES = 63;
@@ -55,17 +55,17 @@ export function getDatabaseIndexName(
 ): string {
 	if (index.name !== undefined) {
 		if (index.name.trim().length === 0) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				"Database index names must contain at least one visible character.",
 			);
 		}
 		if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(index.name)) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				"Database index names must start with a letter or underscore and contain only letters, numbers, and underscores.",
 			);
 		}
 		if (getUtf8ByteLength(index.name) > MAX_DATABASE_INDEX_NAME_BYTES) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`Database index names must be at most ${MAX_DATABASE_INDEX_NAME_BYTES} UTF-8 bytes.`,
 			);
 		}
@@ -109,17 +109,17 @@ export function resolveDatabaseTableIndexes({
 }): readonly ResolvedDBTableIndex[] {
 	const resolvedIndexes = (indexes ?? []).map((index) => {
 		if (index.fields.length === 0) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`Index on table "${tableName}" must include at least one field.`,
 			);
 		}
 		if (index.fields.length > MAX_DATABASE_INDEX_FIELDS) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`Index on table "${tableName}" can include at most ${MAX_DATABASE_INDEX_FIELDS} fields so it works across supported databases.`,
 			);
 		}
 		if (new Set(index.fields).size !== index.fields.length) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`Index on table "${tableName}" contains the same field more than once.`,
 			);
 		}
@@ -127,7 +127,7 @@ export function resolveDatabaseTableIndexes({
 			index.unique &&
 			index.fields.some((fieldName) => fields[fieldName]?.required === false)
 		) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`Unique index on table "${tableName}" can only include required fields so its behavior is consistent across databases.`,
 			);
 		}
@@ -140,14 +140,14 @@ export function resolveDatabaseTableIndexes({
 			);
 		});
 		if (unsupportedField) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`Index on table "${tableName}" references field "${unsupportedField}", whose type is not portably indexable.`,
 			);
 		}
 		const resolveFieldName = (fieldName: string) => {
 			const field = fields[fieldName];
 			if (!field) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					`Index on table "${tableName}" references unknown field "${fieldName}".`,
 				);
 			}
@@ -162,7 +162,7 @@ export function resolveDatabaseTableIndexes({
 			new Set(columns.map(getPortableDatabaseIdentifierKey)).size !==
 			columns.length
 		) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`Index on table "${tableName}" resolves more than one field to the same database column.`,
 			);
 		}
@@ -184,7 +184,7 @@ export function resolveDatabaseTableIndexes({
 		const identifierKey = getPortableDatabaseIdentifierKey(index.name);
 		const existingDefinition = definitionsByName.get(identifierKey);
 		if (existingDefinition && existingDefinition !== definition) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`Database index name "${index.name}" identifies more than one index on table "${tableName}".`,
 			);
 		}
@@ -265,7 +265,7 @@ export function resolveDatabaseSchemaIndexes(
 				existingSource.indexes.length > 0 ||
 				(source.indexes?.length ?? 0) > 0
 			) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					`Database schema resolves more than one indexed logical table to "${source.tableName}". Define table-level indexes through one logical schema key instead of aliasing multiple keys to the same database table.`,
 				);
 			}
@@ -306,13 +306,13 @@ export function resolveDatabaseSchemaIndexes(
 			);
 			const identifierKey = getPortableDatabaseIdentifierKey(indexName);
 			if (tableNamesByIdentifier.has(identifierKey)) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					`Database index name "${indexName}" conflicts with a table name. Index and table names must be unique across the schema.`,
 				);
 			}
 			const existingOwner = fieldIndexOwnerByName.get(identifierKey);
 			if (existingOwner) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					`Database field-level index name "${indexName}" is used by both table "${existingOwner}" and table "${source.tableName}".`,
 				);
 			}
@@ -327,19 +327,19 @@ export function resolveDatabaseSchemaIndexes(
 		for (const index of resolvedIndexes) {
 			const identifierKey = getPortableDatabaseIdentifierKey(index.name);
 			if (tableNamesByIdentifier.has(identifierKey)) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					`Database index name "${index.name}" conflicts with a table name. Index and table names must be unique across the schema.`,
 				);
 			}
 			const fieldIndexOwner = fieldIndexOwnerByName.get(identifierKey);
 			if (fieldIndexOwner) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					`Database index name "${index.name}" is already reserved by field-level index metadata on table "${fieldIndexOwner}". Remove the duplicate table-level index or give it a distinct name.`,
 				);
 			}
 			const indexOwner = indexOwnerByName.get(identifierKey);
 			if (indexOwner && indexOwner !== source.tableName) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					`Database index name "${index.name}" is used by both table "${indexOwner}" and table "${source.tableName}". Index names must be unique across the schema.`,
 				);
 			}

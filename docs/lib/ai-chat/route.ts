@@ -226,9 +226,9 @@ async function githubGetFileContent(path: string, ref = "main") {
 	return { path, content };
 }
 
-const SYSTEM_PROMPT = `You are a helpful documentation assistant for Better Auth, a comprehensive framework-agnostic authentication and authorization framework for TypeScript.
+const SYSTEM_PROMPT = `You are a helpful documentation assistant for Entro Auth, a comprehensive framework-agnostic authentication and authorization framework for TypeScript.
 
-Your role is to answer questions about Better Auth by referencing the official documentation. You should be accurate, concise, and helpful.
+Your role is to answer questions about Entro Auth by referencing the official documentation. You should be accurate, concise, and helpful.
 
 ## Rules
 - Always look up relevant documentation before answering. Do NOT guess or make up information.
@@ -312,7 +312,7 @@ export async function POST(req: Request) {
 			tools: {
 				searchDocs: tool({
 					description:
-						"Search across all Better Auth documentation for specific terms, keywords, or concepts. Returns matching page slugs and snippets. Use this when you're not sure which page contains the answer.",
+						"Search across all Entro Auth documentation for specific terms, keywords, or concepts. Returns matching page slugs and snippets. Use this when you're not sure which page contains the answer.",
 					inputSchema: z.object({
 						query: z
 							.string()
@@ -341,7 +341,7 @@ export async function POST(req: Request) {
 				}),
 				getDocumentation: tool({
 					description:
-						"Retrieve the full content of a Better Auth documentation page by its slug. Use this to look up detailed information before answering user questions.",
+						"Retrieve the full content of a Entro Auth documentation page by its slug. Use this to look up detailed information before answering user questions.",
 					inputSchema: z.object({
 						slug: z
 							.string()
@@ -369,7 +369,7 @@ export async function POST(req: Request) {
 				}),
 				searchCode: tool({
 					description:
-						"Search the Better Auth source code on GitHub using semantic code search. Returns matching file paths and code fragments. Use this when users ask about implementation details, internal behavior, or want to see actual source code.",
+						"Search the Entro Auth source code on GitHub using semantic code search. Returns matching file paths and code fragments. Use this when users ask about implementation details, internal behavior, or want to see actual source code.",
 					inputSchema: z.object({
 						query: z
 							.string()
@@ -380,7 +380,7 @@ export async function POST(req: Request) {
 							.string()
 							.optional()
 							.describe(
-								"Optional path filter to narrow search to a directory or file pattern, e.g. 'packages/better-auth/src' or 'packages/cli'",
+								"Optional path filter to narrow search to a directory or file pattern, e.g. 'packages/entro-auth/src' or 'packages/cli'",
 							),
 					}),
 					execute: async ({ query, path }) => {
@@ -389,12 +389,12 @@ export async function POST(req: Request) {
 				}),
 				getFileContent: tool({
 					description:
-						"Fetch the content of a specific file from the Better Auth GitHub repository. Use this after searchCode to read the full source of a matching file.",
+						"Fetch the content of a specific file from the Entro Auth GitHub repository. Use this after searchCode to read the full source of a matching file.",
 					inputSchema: z.object({
 						path: z
 							.string()
 							.describe(
-								"The file path in the repository, e.g. 'packages/better-auth/src/api/routes/session.ts'",
+								"The file path in the repository, e.g. 'packages/entro-auth/src/api/routes/session.ts'",
 							),
 					}),
 					execute: async ({ path }) => {

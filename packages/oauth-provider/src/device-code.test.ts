@@ -1,12 +1,12 @@
-import { getAuthTables } from "@better-auth/core/db";
-import type { DBAdapter } from "@better-auth/core/db/adapter";
-import { memoryAdapter } from "@better-auth/memory-adapter";
-import { createAuthClient } from "better-auth/client";
-import { deviceAuthorizationClient } from "better-auth/client/plugins";
-import { openAPI } from "better-auth/plugins";
-import { deviceAuthorization } from "better-auth/plugins/device-authorization";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import { getAuthTables } from "@entro-auth/core/db";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
+import { createAuthClient } from "entro-auth/client";
+import { deviceAuthorizationClient } from "entro-auth/client/plugins";
+import { openAPI } from "entro-auth/plugins";
+import { deviceAuthorization } from "entro-auth/plugins/device-authorization";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { oauthDeviceAuthorizationClient, oauthProviderClient } from "./client";
@@ -1055,7 +1055,7 @@ describe("oauth-provider device-code grant", async () => {
 		expect(res.data?.scope).toBe("openid profile email");
 
 		// A resource was requested, so the access token is a signed JWT bound to it
-		// (RFC 9068): a real OAuth token, not a Better Auth session token.
+		// (RFC 9068): a real OAuth token, not a Entro Auth session token.
 		const accessToken = decodeJwt(res.data!.access_token as string);
 		expect(accessToken.sub).toBe(user.id);
 		expect(accessToken.client_id).toBe(clientId);

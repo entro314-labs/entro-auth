@@ -1,15 +1,15 @@
-import { APIError } from "better-auth/api";
-import { createAuthClient } from "better-auth/client";
-import { generateRandomString } from "better-auth/crypto";
+import { APIError } from "entro-auth/api";
+import { createAuthClient } from "entro-auth/client";
+import { generateRandomString } from "entro-auth/crypto";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
-} from "better-auth/oauth2";
-import { bearer } from "better-auth/plugins";
-import { jwt } from "better-auth/plugins/jwt";
-import type { Organization } from "better-auth/plugins/organization";
-import { organization } from "better-auth/plugins/organization";
-import { getTestInstance } from "better-auth/test";
+} from "entro-auth/oauth2";
+import { bearer } from "entro-auth/plugins";
+import { jwt } from "entro-auth/plugins/jwt";
+import type { Organization } from "entro-auth/plugins/organization";
+import { organization } from "entro-auth/plugins/organization";
+import { getTestInstance } from "entro-auth/test";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProvider } from "./oauth";

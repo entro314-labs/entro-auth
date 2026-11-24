@@ -1,9 +1,9 @@
-import { BetterAuthError } from "@better-auth/core/error";
-import { oauthProvider } from "@better-auth/oauth-provider";
-import { oauthProviderClient } from "@better-auth/oauth-provider/client";
-import { createAuthClient } from "better-auth/client";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
+import { createAuthClient } from "entro-auth/client";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cimd, createCimdClientDiscovery } from "./index";
 import type { CimdMetadataFetchPolicy } from "./types";
@@ -127,7 +127,7 @@ describe("CIMD metadata fetch governor", () => {
 				fetchClientMetadataResource: async () => new Response(),
 				metadataFetchPolicy: { [field]: value },
 			}),
-		).toThrow(BetterAuthError);
+		).toThrow(EntroAuthError);
 	});
 
 	it("rejects an invalid minimum fetch interval as a configuration error", () => {
@@ -136,7 +136,7 @@ describe("CIMD metadata fetch governor", () => {
 				fetchClientMetadataResource: async () => new Response(),
 				metadataFetchPolicy: { minimumFetchInterval: -1 },
 			}),
-		).toThrow(BetterAuthError);
+		).toThrow(EntroAuthError);
 	});
 
 	it("defaults failed-fetch pacing to one second", async () => {

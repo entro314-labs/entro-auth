@@ -4,8 +4,8 @@ import path from "node:path";
 import babelPresetReact from "@babel/preset-react";
 // @ts-expect-error
 import babelPresetTypeScript from "@babel/preset-typescript";
-import type { AuthContext, BetterAuthOptions } from "@better-auth/core";
-import { BetterAuthError } from "@better-auth/core/error";
+import type { AuthContext, EntroAuthOptions } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
 import { loadConfig } from "c12";
 import type { TsConfigResult } from "get-tsconfig";
 import { createPathsMatcher, getTsconfig, parseTsconfig } from "get-tsconfig";
@@ -117,7 +117,7 @@ function collectPathsMatchers(cwd: string): PathsMatcher[] {
 		}
 	} catch (error) {
 		console.error(error);
-		throw new BetterAuthError("Error parsing tsconfig.json");
+		throw new EntroAuthError("Error parsing tsconfig.json");
 	}
 	return matchers;
 }
@@ -386,7 +386,7 @@ type ConfigInput = {
 };
 
 type LoadedAuth = {
-	options?: BetterAuthOptions;
+	options?: EntroAuthOptions;
 	$context?: Promise<AuthContext>;
 };
 
@@ -514,7 +514,7 @@ export async function getAuth(input: ConfigInput) {
 	const auth = await getLoadedConfig(input);
 	if (!auth) return null;
 	if (!auth.$context) {
-		throw new Error("The auth config must export a Better Auth instance.");
+		throw new Error("The auth config must export a Entro Auth instance.");
 	}
 	return { options: auth.options, $context: auth.$context };
 }

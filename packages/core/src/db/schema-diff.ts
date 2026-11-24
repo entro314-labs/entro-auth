@@ -1,5 +1,5 @@
-import { BetterAuthError } from "../error";
-import type { BetterAuthOptions } from "../types";
+import { EntroAuthError } from "../error";
+import type { EntroAuthOptions } from "../types";
 import { getAuthTables } from "./get-tables";
 import type { DBFieldAttribute } from "./type";
 
@@ -28,7 +28,7 @@ export interface IntrospectedTable {
 }
 
 /**
- * The tables Better Auth writes, keyed the way the store addresses them:
+ * The tables Entro Auth writes, keyed the way the store addresses them:
  * physical table name, then physical column name. A table that manages its
  * own storage is excluded from migrations and from this comparison.
  */
@@ -51,7 +51,7 @@ export type ExpectedSchema = Record<
  * them. Tables that share a physical name are merged into one entry.
  */
 export function getExpectedSchema(
-	options: BetterAuthOptions,
+	options: EntroAuthOptions,
 	{ usePlural = false }: { usePlural?: boolean | undefined } = {},
 ): ExpectedSchema {
 	const expected: ExpectedSchema = {};
@@ -78,9 +78,9 @@ export type SchemaFinding =
 export type SchemaSource = "database" | "drizzle" | "prisma";
 
 /**
- * Compares the tables Better Auth writes with what the store holds.
+ * Compares the tables Entro Auth writes with what the store holds.
  *
- * A table or column Better Auth writes must exist. A column Better Auth does
+ * A table or column Entro Auth writes must exist. A column Entro Auth does
  * not write must accept an insert that omits it, so it is nullable or carries
  * a default. Otherwise every insert into that table fails with a constraint
  * error that says nothing about why the schema drifted.
@@ -125,11 +125,11 @@ export function diffSchema(
 }
 
 const applyHint: Record<SchemaSource, string> = {
-	database: "Run `npx auth migrate` to add it.",
+	database: "Run `npx @entro-auth/cli migrate` to add it.",
 	drizzle:
-		"Run `npx auth generate` to refresh the Drizzle schema, then apply it with your migration tool.",
+		"Run `npx @entro-auth/cli generate` to refresh the Drizzle schema, then apply it with your migration tool.",
 	prisma:
-		"Run `npx auth generate` to refresh the Prisma schema, then run `prisma migrate`.",
+		"Run `npx @entro-auth/cli generate` to refresh the Prisma schema, then run `prisma migrate`.",
 };
 
 const relaxHint: Record<SchemaSource, string> = {
@@ -161,9 +161,9 @@ export function formatSchemaFinding(
 		case "unexpected-required-column": {
 			const issuer =
 				finding.column === "issuer"
-					? " If this column came from Better Auth 1.7.0 through 1.7.2, follow the upgrade guide before removing it: https://www.better-auth.com/docs/guides/1-7-upgrade-guide"
+					? " If this column came from Entro Auth 1.7.0 through 1.7.2, follow the upgrade guide before removing it: https://www.better-auth.com/docs/guides/1-7-upgrade-guide"
 					: "";
-			return `Column "${finding.column}" on table "${finding.table}" is required but Better Auth never writes it, so every insert into "${finding.table}" fails. ${relaxHint[source]}${issuer}`;
+			return `Column "${finding.column}" on table "${finding.table}" is required but Entro Auth never writes it, so every insert into "${finding.table}" fails. ${relaxHint[source]}${issuer}`;
 		}
 	}
 }
@@ -179,7 +179,8 @@ const repairHint: Record<SchemaSource, string> = {
 
 const migrationHint: Record<SchemaSource, string> = {
 	...applyHint,
-	database: "Run `npx auth migrate` to add the missing tables and columns.",
+	database:
+		"Run `npx @entro-auth/cli migrate` to add the missing tables and columns.",
 };
 
 function formatSchemaMismatch(
@@ -214,7 +215,7 @@ function formatSchemaMismatch(
 		sections.push(`  Missing columns\n    ${columns.join("\n    ")}`);
 	if (required.length) {
 		sections.push(
-			`  Required columns Better Auth never writes\n    ${required.join("\n    ")}`,
+			`  Required columns Entro Auth never writes\n    ${required.join("\n    ")}`,
 		);
 		sections.push(
 			`  Inserts into ${[...affectedTables].join(", ")} will fail.`,
@@ -233,7 +234,7 @@ function formatSchemaMismatch(
 	if (help.length) sections.push(`  help: ${help.join("\n        ")}`);
 	if (hasIssuer) {
 		sections.push(
-			"  note: If this column came from Better Auth 1.7.0 through 1.7.2,\n" +
+			"  note: If this column came from Entro Auth 1.7.0 through 1.7.2,\n" +
 				"        follow the upgrade guide before removing it:\n" +
 				"        https://www.better-auth.com/docs/guides/1-7-upgrade-guide",
 		);
@@ -258,7 +259,7 @@ function formatSchemaMismatch(
  * }
  * ```
  */
-export class SchemaMismatchError extends BetterAuthError {
+export class SchemaMismatchError extends EntroAuthError {
 	readonly code = "SCHEMA_MISMATCH";
 
 	constructor(

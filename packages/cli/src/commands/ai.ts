@@ -14,7 +14,7 @@ const PROTOCOL_URL = "https://agent-auth-protocol.com";
 const AGENT_CLI_PKG = "@auth/agent-cli";
 const AGENT_PLUGIN_PKG = "@better-auth/agent-auth";
 const DEFAULT_REGISTRY = "https://agent-auth.directory";
-const SKILLS_REPO = "better-auth/agent-auth";
+const SKILLS_REPO = "entro-auth/agent-auth";
 
 const jsonObjectSchema = z.record(z.string(), z.unknown());
 
@@ -118,8 +118,8 @@ async function setupServerSelection() {
 		message: "Choose an implementation",
 		choices: [
 			{
-				title: "Better Auth + Agent Auth",
-				value: "better-auth",
+				title: "Entro Auth + Agent Auth",
+				value: "entro-auth",
 				description: "TypeScript",
 			},
 		],
@@ -547,7 +547,7 @@ function generateServerCode(
 		: "";
 
 	if (source === "openapi" && sourceUrl) {
-		return `import { betterAuth } from "better-auth";
+		return `import { entroAuth } from "entro-auth";
 import { agentAuth } from "${AGENT_PLUGIN_PKG}";
 import { createFromOpenAPI } from "${AGENT_PLUGIN_PKG}/openapi";
 
@@ -557,7 +557,7 @@ const openapi = createFromOpenAPI(spec, {
 \tbaseUrl: ${JSON.stringify(sourceUrl.replace(/\/openapi\.json$|\/openapi\.yaml$|\/swagger\.json$|\/docs\/openapi$/, ""))},
 });
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 \tplugins: [
 \t\tagentAuth({
 \t\t\tproviderName: ${JSON.stringify(name)},${descLine}
@@ -569,10 +569,10 @@ export const auth = betterAuth({
 	}
 
 	if (source === "mcp" && sourceUrl) {
-		return `import { betterAuth } from "better-auth";
+		return `import { entroAuth } from "entro-auth";
 import { agentAuth } from "${AGENT_PLUGIN_PKG}";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 \tplugins: [
 \t\tagentAuth({
 \t\t\tproviderName: ${JSON.stringify(name)},${descLine}
@@ -583,10 +583,10 @@ export const auth = betterAuth({
 `;
 	}
 
-	return `import { betterAuth } from "better-auth";
+	return `import { entroAuth } from "entro-auth";
 import { agentAuth } from "${AGENT_PLUGIN_PKG}";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 \tplugins: [
 \t\tagentAuth({
 \t\t\tproviderName: ${JSON.stringify(name)},${descLine}
@@ -619,18 +619,18 @@ export const auth = betterAuth({
 function showServerOutro() {
 	console.log(chalk.bold.white("\nNext steps:\n"));
 	console.log(chalk.white("  1. Install dependencies:"));
-	console.log(chalk.cyan(`     npm install better-auth ${AGENT_PLUGIN_PKG}\n`));
+	console.log(chalk.cyan(`     npm install entro-auth ${AGENT_PLUGIN_PKG}\n`));
 	console.log(chalk.white("  2. Configure your database:"));
 	console.log(
 		chalk.gray(
-			"     Better Auth needs a database to store agents, hosts, and grants.",
+			"     Entro Auth needs a database to store agents, hosts, and grants.",
 		),
 	);
 	console.log(
 		chalk.cyan("     https://www.better-auth.com/docs/concepts/database\n"),
 	);
 	console.log(chalk.white("  3. Run database migrations:"));
-	console.log(chalk.cyan("     npx auth migrate\n"));
+	console.log(chalk.cyan("     npx @entro-auth/cli migrate\n"));
 	console.log(
 		chalk.white("  4. Expose the discovery endpoint at your app root:"),
 	);

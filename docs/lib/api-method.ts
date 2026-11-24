@@ -350,7 +350,7 @@ function createServerBody(
 	} else if (options.requireHeaders) {
 		headers += `\n    // ${
 			options.headersComment ??
-			"Pass the current request headers so Better Auth can read and set cookies."
+			"Pass the current request headers so Entro Auth can read and set cookies."
 		}`;
 	}
 	if (options.requireBearerToken) {

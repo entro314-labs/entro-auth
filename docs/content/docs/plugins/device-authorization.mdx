@@ -6,25 +6,25 @@ description: OAuth 2.0 Device Authorization Grant for limited-input devices
 
 `RFC 8628` `CLI` `Smart TV` `IoT`
 
-The Device Authorization plugin implements the code issuance and approval flow from the OAuth 2.0 Device Authorization Grant ([RFC 8628](https://datatracker.ietf.org/doc/html/rfc8628)) for limited-input devices such as smart TVs, CLI applications, IoT devices, and gaming consoles. Use it on its own for Better Auth session tokens, or compose it with the OAuth Provider to issue OAuth access tokens.
+The Device Authorization plugin implements the code issuance and approval flow from the OAuth 2.0 Device Authorization Grant ([RFC 8628](https://datatracker.ietf.org/doc/html/rfc8628)) for limited-input devices such as smart TVs, CLI applications, IoT devices, and gaming consoles. Use it on its own for Entro Auth session tokens, or compose it with the OAuth Provider to issue OAuth access tokens.
 
 ## Try It Out
 
-You can test the device authorization flow right now using the Better Auth CLI:
+You can test the device authorization flow right now using the Entro Auth CLI:
 
 ```package-install
-npx auth login
+npx @entro-auth/cli login
 ```
 
 This will demonstrate the complete device authorization flow by:
 
-1. Requesting a device code from the Better Auth demo server
+1. Requesting a device code from the Entro Auth demo server
 2. Displaying a user code for you to enter
 3. Opening your browser to the verification page
 4. Polling for authorization completion
 
 <Callout type="info">
-  The CLI login command is a demo feature that connects to the Better Auth demo server to showcase the device authorization flow in action.
+  The CLI login command is a demo feature that connects to the Entro Auth demo server to showcase the device authorization flow in action.
 </Callout>
 
 ## Installation
@@ -36,10 +36,10 @@ This will demonstrate the complete device authorization flow by:
     Add the device authorization plugin to your server configuration.
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
-    import { deviceAuthorization } from "better-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { deviceAuthorization } from "entro-auth/plugins"; // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       // ... other config
       plugins: [
         deviceAuthorization({ // [!code highlight]
@@ -58,13 +58,13 @@ This will demonstrate the complete device authorization flow by:
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx auth migrate
+        npx @entro-auth/cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx auth generate
+        npx @entro-auth/cli generate
         ```
       </Tab>
     </Tabs>
@@ -78,8 +78,8 @@ This will demonstrate the complete device authorization flow by:
     Add the device authorization plugin to your client.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "better-auth/client";
-    import { deviceAuthorizationClient } from "better-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { deviceAuthorizationClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [
@@ -118,7 +118,7 @@ Device authorization can finish with two different token types. Choose the token
 
 | Use case                                                                         | Token                     | Plugins                                                      | Token endpoint  |
 | -------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------ | --------------- |
-| Sign your own device into the same Better Auth application                       | Better Auth session token | `deviceAuthorization()`                                      | `/device/token` |
+| Sign your own device into the same Entro Auth application                        | Entro Auth session token  | `deviceAuthorization()`                                      | `/device/token` |
 | Let a registered CLI, TV app, or other public client call an OAuth-protected API | Scoped OAuth access token | `jwt()`, `oauthProvider()`, and `oauthDeviceAuthorization()` | `/oauth2/token` |
 
 A command-line application commonly needs the second path. The CLI cannot safely keep a client secret, and it may not have a reliable redirect listener, but it still needs a user-authorized token for your API. The device grant lets the user approve the request in a browser while the CLI receives an audience-bound OAuth access token.
@@ -128,14 +128,14 @@ A command-line application commonly needs the second path. The CLI cannot safely
 Add [JWT](/docs/plugins/jwt), [OAuth Provider](/docs/plugins/oauth-provider), and the OAuth Device Authorization integration:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { jwt } from "better-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { jwt } from "entro-auth/plugins";
 import {
   oauthDeviceAuthorization,
   oauthProvider,
-} from "@better-auth/oauth-provider"; // [!code highlight]
+} from "@entro-auth/oauth-provider"; // [!code highlight]
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     jwt(),
     oauthProvider({
@@ -154,7 +154,7 @@ export const auth = betterAuth({
 Register the CLI as a public native client and link it to the API resource. Public clients use `token_endpoint_auth_method: "none"` because an installed CLI cannot keep a shared secret confidential:
 
 ```ts title="register-cli.ts"
-import { DEVICE_CODE_GRANT_TYPE } from "@better-auth/oauth-provider";
+import { DEVICE_CODE_GRANT_TYPE } from "@entro-auth/oauth-provider";
 
 await auth.api.adminCreateOAuthClient({
   headers,
@@ -173,8 +173,8 @@ Public clients use `token_endpoint_auth_method: "none"` and must send `client_id
 The CLI then requests a device code for the API it intends to call:
 
 ```ts title="cli.ts"
-import { createAuthClient } from "better-auth/client";
-import { oauthDeviceAuthorizationClient } from "@better-auth/oauth-provider/client";
+import { createAuthClient } from "entro-auth/client";
+import { oauthDeviceAuthorizationClient } from "@entro-auth/oauth-provider/client";
 
 const authBaseURL = "https://auth.example.com/api/auth";
 const clientId = "YOUR_CLIENT_ID";
@@ -218,20 +218,20 @@ const tokens = await response.json();
 The access token is a signed JWT whose `aud` identifies `https://api.example.com`. Send it to that API as `Authorization: Bearer <access_token>`, then verify its signature, issuer, audience, expiry, and required scopes at the API. See [Protect your API](/docs/plugins/oauth-provider/resource-server#verify-access-tokens). If the CLI requests `offline_access`, store the returned refresh token in the operating system's secure credential store and use it to renew short-lived access tokens.
 
 <Callout type="warn">
-  Do not call `authClient.device.token` for this OAuth flow. That client method polls `/device/token` and returns a Better Auth session token. Registered OAuth clients must poll `/oauth2/token`.
+  Do not call `authClient.device.token` for this OAuth flow. That client method polls `/device/token` and returns a Entro Auth session token. Registered OAuth clients must poll `/oauth2/token`.
 </Callout>
 
 `oauthDeviceAuthorization()` owns the Device Authorization endpoints and registers the `urn:ietf:params:oauth:grant-type:device_code` grant with OAuth Provider. The provider validates the registered client, scopes, and [RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707) resource before creating the request. The approval page can show the client, scopes, and resource to the signed-in user.
 
 <Callout type="info">
-  Both token paths can coexist. First-party device login keeps using `/device/token`. Registered OAuth clients use `/oauth2/token`; `oauthDeviceAuthorization()` prevents their device codes from being redeemed for a Better Auth session token.
+  Both token paths can coexist. First-party device login keeps using `/device/token`. Registered OAuth clients use `/oauth2/token`; `oauthDeviceAuthorization()` prevents their device codes from being redeemed for a Entro Auth session token.
 
   Client IDs not registered with OAuth Provider can use the first-party flow without OAuth client credentials only when `validateClient` explicitly accepts them.
 </Callout>
 
 ## First-party session flow
 
-The rest of this page describes the first-party path, where `/device/token` returns a Better Auth session token.
+The rest of this page describes the first-party path, where `/device/token` returns a Entro Auth session token.
 
 ### Requesting Device Authorization
 
@@ -295,9 +295,9 @@ const data = await auth.api.deviceCode({
   Pass `user_id` from trusted server-side code. The parameter only restricts who can approve the code, so an untrusted device cannot use it to access another user's account. The protection is only meaningful when your server controls how codes are issued.
 </Callout>
 
-### Polling for a Better Auth session token
+### Polling for a Entro Auth session token
 
-After displaying the user code, poll for the Better Auth session token. The response's `access_token` field contains a Better Auth session token, not an RFC 8628 OAuth access token:
+After displaying the user code, poll for the Entro Auth session token. The response's `access_token` field contains a Entro Auth session token, not an RFC 8628 OAuth access token:
 
 <APIMethod path="/device/token" method="POST">
   ```ts
@@ -547,7 +547,7 @@ export default function DeviceApprovalPage() {
 Use `validateClient` to apply your own validation rules to client IDs in the standalone session flow. For example, check the ID against a list of known clients:
 
 ```ts title="auth.ts"
-import { deviceAuthorization } from "better-auth/plugins";
+import { deviceAuthorization } from "entro-auth/plugins";
 
 const knownClientIds = new Set(["my-cli", "my-tv-app"]);
 
@@ -611,8 +611,8 @@ Here's a complete example for a CLI application based on the actual demo:
 </Callout>
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "better-auth/client";
-import { deviceAuthorizationClient } from "better-auth/client/plugins";
+import { createAuthClient } from "entro-auth/client";
+import { deviceAuthorizationClient } from "entro-auth/client/plugins";
 import open from "open";
 
 const authClient = createAuthClient({
@@ -621,7 +621,7 @@ const authClient = createAuthClient({
 });
 
 async function authenticateCLI() {
-  console.log("🔐 Better Auth Device Authorization Demo");
+  console.log("🔐 Entro Auth Device Authorization Demo");
   console.log("⏳ Requesting device authorization...");
   
   try {

@@ -1,5 +1,5 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { APIError, getSessionFromCtx } from "better-auth/api";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { APIError, getSessionFromCtx } from "entro-auth/api";
 import { assertIdentifierValid, invalidateResourceCache } from "../resources";
 import type {
 	OAuthOptions,

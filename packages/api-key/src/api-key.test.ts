@@ -1,6 +1,6 @@
-import type { SecondaryStorage } from "@better-auth/core/db";
-import type { APIError } from "@better-auth/core/error";
-import { getTestInstance } from "better-auth/test";
+import type { SecondaryStorage } from "@entro-auth/core/db";
+import type { APIError } from "@entro-auth/core/error";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiKey, API_KEY_ERROR_CODES as ERROR_CODES } from ".";
 import { apiKeyClient } from "./client";
@@ -4443,10 +4443,10 @@ describe("api-key", async () => {
 
 	describe("organization-owned API keys", async () => {
 		const { organization } = await import(
-			"../../better-auth/src/plugins/organization"
+			"../../entro-auth/src/plugins/organization"
 		);
 		const { organizationClient } = await import(
-			"../../better-auth/src/plugins/organization/client"
+			"../../entro-auth/src/plugins/organization/client"
 		);
 
 		const { auth, signInWithTestUser, client } = await getTestInstance(
@@ -4741,7 +4741,7 @@ describe("api-key", async () => {
 				body: { email: nonMemberEmail, password: "password123" },
 			});
 			const nonMemberHeaders = {
-				cookie: `better-auth.session_token=${nonMemberSession.token}`,
+				cookie: `entro-auth.session_token=${nonMemberSession.token}`,
 			};
 
 			// Non-member should not be able to list org API keys
@@ -5496,7 +5496,7 @@ describe("api key creation uses a fresh session", async () => {
 		expect(userId).toBeDefined();
 		// The cookie cache must actually be present, otherwise this test would
 		// pass for the wrong reason.
-		expect(headers.get("cookie")).toContain("better-auth.session_data");
+		expect(headers.get("cookie")).toContain("entro-auth.session_data");
 
 		// With a live session, creation succeeds.
 		const first = await client.apiKey.create({}, { headers });

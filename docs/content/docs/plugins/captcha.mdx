@@ -4,7 +4,7 @@ title: Captcha
 description: Captcha plugin
 ---
 
-The **Captcha Plugin** integrates bot protection into your Better Auth system by adding captcha verification for key endpoints. This plugin ensures that only human users can perform actions like signing up, signing in, or resetting passwords. The following providers are currently supported:
+The **Captcha Plugin** integrates bot protection into your Entro Auth system by adding captcha verification for key endpoints. This plugin ensures that only human users can perform actions like signing up, signing in, or resetting passwords. The following providers are currently supported:
 
 * [Google reCAPTCHA](https://developers.google.com/recaptcha)
 * [Cloudflare Turnstile](https://www.cloudflare.com/application-services/products/turnstile/)
@@ -33,10 +33,10 @@ The **Captcha Plugin** integrates bot protection into your Better Auth system by
     ### Add the plugin to your **auth** config
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
-    import { captcha } from "better-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { captcha } from "entro-auth/plugins"; // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         plugins: [
             captcha({ // [!code highlight]
                 provider: "cloudflare-turnstile", // or google-recaptcha, hcaptcha, captchafox // [!code highlight]
@@ -81,14 +81,14 @@ The **Captcha Plugin** integrates bot protection into your Better Auth system by
 
 ### Vercel BotID
 
-BotID requires a Vercel deployment and client-side setup. Follow [Vercel's setup guide](https://vercel.com/docs/botid/get-started) for the rewrites and client integration appropriate to your framework. The Better Auth plugin does not use a `secretKey` or an `x-captcha-response` header:
+BotID requires a Vercel deployment and client-side setup. Follow [Vercel's setup guide](https://vercel.com/docs/botid/get-started) for the rewrites and client integration appropriate to your framework. The Entro Auth plugin does not use a `secretKey` or an `x-captcha-response` header:
 
 ```ts title="auth.ts"
 import { checkBotId } from "botid/server";
-import { betterAuth } from "better-auth";
-import { captcha } from "better-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { captcha } from "entro-auth/plugins";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         captcha({
             provider: "vercel-botid",
@@ -98,7 +98,7 @@ export const auth = betterAuth({
 });
 ```
 
-When using `initBotId`, protect Better Auth's default auth routes at their actual request paths:
+When using `initBotId`, protect Entro Auth's default auth routes at their actual request paths:
 
 ```ts
 import { initBotId } from "botid/client/core";
@@ -112,7 +112,7 @@ initBotId({
 });
 ```
 
-BotID uses the browser's full request path. The plugin's `endpoints` option omits the Better Auth base path, as in `/sign-in/email`. Keep both in sync if you change `basePath` or `endpoints`.
+BotID uses the browser's full request path. The plugin's `endpoints` option omits the Entro Auth base path, as in `/sign-in/email`. Keep both in sync if you change `basePath` or `endpoints`.
 
 With BotID initialized in the browser, sign in normally without a captcha token header:
 

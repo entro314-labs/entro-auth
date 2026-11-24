@@ -1,6 +1,6 @@
 import type { Element as XMLElement } from "@xmldom/xmldom";
 import { DOMParser } from "@xmldom/xmldom";
-import { APIError } from "better-auth/api";
+import { APIError } from "entro-auth/api";
 import { countAllNodes, xmlParser } from "./parser";
 
 const SAML_HTTP_POST_BINDING = "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST";

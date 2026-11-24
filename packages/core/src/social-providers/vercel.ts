@@ -1,5 +1,5 @@
 import { betterFetch } from "@better-fetch/fetch";
-import { BetterAuthError } from "../error";
+import { EntroAuthError } from "../error";
 import type {
 	OAuthProvider,
 	ProviderOptions,
@@ -33,7 +33,7 @@ export const vercel = (options: VercelOptions) => {
 		options.clientSecret &&
 		(authMethod === "private_key_jwt" || authMethod === "none")
 	) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			`Vercel ${authMethod} token endpoint authentication cannot be combined with clientSecret`,
 		);
 	}
@@ -42,7 +42,7 @@ export const vercel = (options: VercelOptions) => {
 		(authMethod === "client_secret_basic" ||
 			authMethod === "client_secret_post")
 	) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			`Vercel ${authMethod} token endpoint authentication requires clientSecret`,
 		);
 	}
@@ -59,7 +59,7 @@ export const vercel = (options: VercelOptions) => {
 			additionalParams,
 		}) {
 			if (!codeVerifier) {
-				throw new BetterAuthError("codeVerifier is required for Vercel");
+				throw new EntroAuthError("codeVerifier is required for Vercel");
 			}
 
 			let _scopes: string[] | undefined = undefined;

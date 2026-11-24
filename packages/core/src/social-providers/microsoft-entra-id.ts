@@ -2,7 +2,7 @@ import { base64 } from "@better-auth/utils/base64";
 import { betterFetch } from "@better-fetch/fetch";
 import { decodeJwt, importJWK } from "jose";
 import { logger } from "../env";
-import { APIError, BetterAuthError } from "../error";
+import { APIError, EntroAuthError } from "../error";
 import type {
 	ClientAssertionGetter,
 	OAuthProvider,
@@ -175,7 +175,7 @@ export const microsoft = (options: MicrosoftOptions) => {
 	const authorizationEndpoint = `${authority}/${tenant}/oauth2/v2.0/authorize`;
 	const tokenEndpoint = `${authority}/${tenant}/oauth2/v2.0/token`;
 	if (options.clientSecret && options.clientAssertion) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"Microsoft Entra ID clientAssertion cannot be combined with clientSecret",
 		);
 	}
@@ -198,7 +198,7 @@ export const microsoft = (options: MicrosoftOptions) => {
 				logger.error(
 					"Client Id is required for Microsoft Entra ID. Make sure to provide it in the options.",
 				);
-				throw new BetterAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
+				throw new EntroAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
 			}
 			const scopes = options.disableDefaultScope
 				? []

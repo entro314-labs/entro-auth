@@ -1,12 +1,12 @@
-import type { AsyncLocalStorage } from "@better-auth/core/async_hooks";
-import { getAsyncLocalStorage } from "@better-auth/core/async_hooks";
+import type { AsyncLocalStorage } from "@entro-auth/core/async_hooks";
+import { getAsyncLocalStorage } from "@entro-auth/core/async_hooks";
 import type { DBAdapter, DBTransactionAdapter } from "../db/adapter";
 import { runtimeSchemaCheckFor } from "../db/schema-check";
 import { logger } from "../env";
-import type { BetterAuthOptions } from "../types";
-import { __getBetterAuthGlobal } from "./global";
+import type { EntroAuthOptions } from "../types";
+import { __getEntroAuthGlobal } from "./global";
 
-type StoredAdapter = DBTransactionAdapter<BetterAuthOptions>;
+type StoredAdapter = DBTransactionAdapter<EntroAuthOptions>;
 
 type HookContext = {
 	adapter: StoredAdapter;
@@ -21,14 +21,14 @@ type HookContext = {
 };
 
 const ensureAsyncStorage = async () => {
-	const betterAuthGlobal = __getBetterAuthGlobal();
-	const existing = betterAuthGlobal.context.adapterAsyncStorage;
+	const entroAuthGlobal = __getEntroAuthGlobal();
+	const existing = entroAuthGlobal.context.adapterAsyncStorage;
 	if (existing) {
 		return existing as AsyncLocalStorage<HookContext>;
 	}
 	const AsyncLocalStorage = await getAsyncLocalStorage();
-	betterAuthGlobal.context.adapterAsyncStorage ??= new AsyncLocalStorage();
-	return betterAuthGlobal.context
+	entroAuthGlobal.context.adapterAsyncStorage ??= new AsyncLocalStorage();
+	return entroAuthGlobal.context
 		.adapterAsyncStorage as AsyncLocalStorage<HookContext>;
 };
 
@@ -42,7 +42,7 @@ export const getCurrentDBAdapterAsyncLocalStorage = async () => {
 };
 
 export const getCurrentAdapter = async <
-	Options extends BetterAuthOptions = BetterAuthOptions,
+	Options extends EntroAuthOptions = EntroAuthOptions,
 >(
 	fallback: DBTransactionAdapter<Options>,
 ): Promise<DBTransactionAdapter<Options>> => {
@@ -61,7 +61,7 @@ export const getCurrentAdapter = async <
 
 export const runWithAdapter = async <
 	R,
-	Options extends BetterAuthOptions = BetterAuthOptions,
+	Options extends EntroAuthOptions = EntroAuthOptions,
 >(
 	adapter: DBAdapter<Options>,
 	fn: () => R,
@@ -120,7 +120,7 @@ export const runWithAdapter = async <
  */
 export const runWithTransaction = async <
 	R,
-	Options extends BetterAuthOptions = BetterAuthOptions,
+	Options extends EntroAuthOptions = EntroAuthOptions,
 >(
 	adapter: DBAdapter<Options>,
 	fn: () => R,

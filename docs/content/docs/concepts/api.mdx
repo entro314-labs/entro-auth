@@ -1,22 +1,22 @@
 ---
 icon: conceptsAPI
 title: API
-description: Learn how to call Better Auth API endpoints on the server, pass body, headers, and query parameters, retrieve response headers, and handle errors.
+description: Learn how to call Entro Auth API endpoints on the server, pass body, headers, and query parameters, retrieve response headers, and handle errors.
 ---
 
-When you create a new Better Auth instance, it provides you with an `api` object. This object exposes every endpoint that exists in your Better Auth instance. And you can use this to interact with Better Auth server side.
+When you create a new Entro Auth instance, it provides you with an `api` object. This object exposes every endpoint that exists in your Entro Auth instance. And you can use this to interact with Entro Auth server side.
 
-Any endpoint added to Better Auth, whether from plugins or the core, will be accessible through the `api` object.
+Any endpoint added to Entro Auth, whether from plugins or the core, will be accessible through the `api` object.
 
 ## Calling API Endpoints on the Server
 
 To call an API endpoint on the server, import your `auth` instance and call the endpoint using the `api` object.
 
 ```ts title="server.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { headers } from "next/headers";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     //...
 })
 
@@ -53,7 +53,7 @@ await auth.api.verifyEmail({
 ```
 
 <Callout>
-  Better Auth API endpoints are built on top of [better-call](https://github.com/bekacru/better-call), a tiny web framework that lets you call REST API endpoints as if they were regular functions and allows us to easily infer client types from the server.
+  Entro Auth API endpoints are built on top of [better-call](https://github.com/bekacru/better-call), a tiny web framework that lets you call REST API endpoints as if they were regular functions and allows us to easily infer client types from the server.
 </Callout>
 
 ### Getting `headers` and `Response` Object
@@ -108,7 +108,7 @@ When you call an API endpoint on the server, it throws an `APIError` if the requ
 
 ```ts title="server.ts"
 import { auth } from "@/lib/auth"
-import { isAPIError } from "better-auth/api";
+import { isAPIError } from "entro-auth/api";
 
 try {
     await auth.api.signInEmail({

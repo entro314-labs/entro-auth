@@ -1,14 +1,14 @@
-import type { ClientDiscovery } from "@better-auth/oauth-provider";
-import { extendOAuthProvider } from "@better-auth/oauth-provider";
-import type { BetterAuthPlugin } from "better-auth";
+import type { ClientDiscovery } from "@entro-auth/oauth-provider";
+import { extendOAuthProvider } from "@entro-auth/oauth-provider";
+import type { EntroAuthPlugin } from "entro-auth";
 import { CIMD_CLIENT_DISCOVERY_ID } from "./client-store";
 import { createCimdResolver, resolveMetadataStaleIfErrorMs } from "./resolver";
 import type { CimdOptions } from "./types";
 import { isCimdClientIdUrlCandidate } from "./validate-metadata-document";
 import { PACKAGE_VERSION } from "./version";
 
-declare module "@better-auth/core" {
-	interface BetterAuthPluginRegistry<AuthOptions, Options> {
+declare module "@entro-auth/core" {
+	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		cimd: {
 			creator: typeof cimd;
 		};
@@ -63,7 +63,7 @@ export const cimd = (options: CimdOptions) => {
 		init(ctx) {
 			extendOAuthProvider(ctx, { clientDiscovery: discovery });
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 };
 
 export type {

@@ -1,9 +1,9 @@
-import { APIError } from "better-auth/api";
-import { createAuthClient } from "better-auth/client";
-import { CLIENT_ASSERTION_TYPE } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthPlugin, User } from "better-auth/types";
+import { APIError } from "entro-auth/api";
+import { createAuthClient } from "entro-auth/client";
+import { CLIENT_ASSERTION_TYPE } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin, User } from "entro-auth/types";
 import { decodeJwt } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";
@@ -22,13 +22,13 @@ describe("oauth-provider extensions", async () => {
 	const authServerBaseUrl = "http://localhost:3000";
 	const resource = "https://vc.example.com/credential";
 	const redirectUri = "https://client.example.com/callback";
-	const extensionGrant = "urn:better-auth:test:grant";
-	const extensionOpaqueGrant = "urn:better-auth:test:opaque-grant";
-	const extensionOpaqueBoundGrant = "urn:better-auth:test:opaque-bound-grant";
-	const extensionDriftGrant = "urn:better-auth:test:drift-grant";
+	const extensionGrant = "urn:entro-auth:test:grant";
+	const extensionOpaqueGrant = "urn:entro-auth:test:opaque-grant";
+	const extensionOpaqueBoundGrant = "urn:entro-auth:test:opaque-bound-grant";
+	const extensionDriftGrant = "urn:entro-auth:test:drift-grant";
 	const extensionAuthMethod = "test_attestation_jwt";
 	const extensionAssertionType =
-		"urn:better-auth:test:client-assertion-type:test-attestation";
+		"urn:entro-auth:test:client-assertion-type:test-attestation";
 	let grantUser: User | undefined;
 	let observedCustomParam: string | undefined;
 	const clientDiscovery = {
@@ -85,7 +85,7 @@ describe("oauth-provider extensions", async () => {
 								order_probe: "grant",
 							},
 							tokenResponse: {
-								issued_token_type: "urn:better-auth:test:access_token",
+								issued_token_type: "urn:entro-auth:test:access_token",
 							},
 						});
 					},
@@ -203,7 +203,7 @@ describe("oauth-provider extensions", async () => {
 				clientDiscovery,
 			});
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	const { auth, signInWithTestUser, customFetchImpl } = await getTestInstance({
 		baseURL: authServerBaseUrl,
@@ -582,7 +582,7 @@ describe("oauth-provider extensions", async () => {
 		});
 		expect(tokenResponse.error).toBeNull();
 		expect(tokenResponse.data?.issued_token_type).toBe(
-			"urn:better-auth:test:access_token",
+			"urn:entro-auth:test:access_token",
 		);
 		expect(tokenResponse.data?.scope).toBe("openid email vc");
 		expect(observedCustomParam).toBe("preserved");
@@ -692,7 +692,7 @@ describe("oauth-provider extensions", async () => {
 		const response = await client.$fetch("/oauth2/token", {
 			method: "POST",
 			body: new URLSearchParams({
-				grant_type: "urn:better-auth:test:missing-grant",
+				grant_type: "urn:entro-auth:test:missing-grant",
 			}),
 			headers: {
 				"content-type": "application/x-www-form-urlencoded",
@@ -719,7 +719,7 @@ describe("oauth-provider extensions", async () => {
 					},
 				});
 			},
-		} satisfies BetterAuthPlugin;
+		} satisfies EntroAuthPlugin;
 		await expect(
 			getTestInstance({
 				baseURL: authServerBaseUrl,
@@ -757,7 +757,7 @@ describe("oauth-provider extensions", async () => {
 					},
 				});
 			},
-		} satisfies BetterAuthPlugin;
+		} satisfies EntroAuthPlugin;
 		await expect(
 			getTestInstance({
 				baseURL: authServerBaseUrl,
@@ -797,7 +797,7 @@ describe("oauth-provider extensions", async () => {
 					},
 				});
 			},
-		} satisfies BetterAuthPlugin;
+		} satisfies EntroAuthPlugin;
 		await expect(
 			getTestInstance({
 				baseURL: authServerBaseUrl,
@@ -837,7 +837,7 @@ describe("oauth-provider extensions", async () => {
 					},
 				});
 			},
-		} satisfies BetterAuthPlugin;
+		} satisfies EntroAuthPlugin;
 		await expect(
 			getTestInstance({
 				baseURL: authServerBaseUrl,
@@ -858,7 +858,7 @@ describe("oauth-provider extensions", async () => {
 	});
 
 	it("rejects two extensions registering the same grant type", async () => {
-		const sharedGrant = "urn:better-auth:test:shared-grant";
+		const sharedGrant = "urn:entro-auth:test:shared-grant";
 		const makeExtensionPlugin = (id: string) =>
 			({
 				id,
@@ -874,7 +874,7 @@ describe("oauth-provider extensions", async () => {
 						},
 					});
 				},
-			}) satisfies BetterAuthPlugin;
+			}) satisfies EntroAuthPlugin;
 		await expect(
 			getTestInstance({
 				baseURL: authServerBaseUrl,
@@ -911,7 +911,7 @@ describe("oauth-provider extensions", async () => {
 						},
 					});
 				},
-			}) satisfies BetterAuthPlugin;
+			}) satisfies EntroAuthPlugin;
 		await expect(
 			getTestInstance({
 				baseURL: authServerBaseUrl,
@@ -921,15 +921,15 @@ describe("oauth-provider extensions", async () => {
 						loginPage: "/login",
 						consentPage: "/consent",
 					}),
-					makeAuthExtensionPlugin("auth-ext-a", "urn:better-auth:test:a"),
-					makeAuthExtensionPlugin("auth-ext-b", "urn:better-auth:test:b"),
+					makeAuthExtensionPlugin("auth-ext-a", "urn:entro-auth:test:a"),
+					makeAuthExtensionPlugin("auth-ext-b", "urn:entro-auth:test:b"),
 				],
 			}),
 		).rejects.toThrow("register token_endpoint_auth_method");
 	});
 
 	it("rejects two extensions registering the same assertion type", async () => {
-		const sharedAssertion = "urn:better-auth:test:shared-assertion";
+		const sharedAssertion = "urn:entro-auth:test:shared-assertion";
 		const makeAssertionExtensionPlugin = (id: string, method: string) =>
 			({
 				id,
@@ -948,7 +948,7 @@ describe("oauth-provider extensions", async () => {
 						},
 					});
 				},
-			}) satisfies BetterAuthPlugin;
+			}) satisfies EntroAuthPlugin;
 		await expect(
 			getTestInstance({
 				baseURL: authServerBaseUrl,
@@ -978,7 +978,7 @@ describe("oauth-provider extensions", async () => {
 						},
 					});
 				},
-			}) satisfies BetterAuthPlugin;
+			}) satisfies EntroAuthPlugin;
 
 		await expect(
 			getTestInstance({
@@ -1005,7 +1005,7 @@ describe("oauth-provider extensions", async () => {
 						metadata: () => ({ shared_metadata_field: value }),
 					});
 				},
-			}) satisfies BetterAuthPlugin;
+			}) satisfies EntroAuthPlugin;
 		const instance = await getTestInstance({
 			baseURL: authServerBaseUrl,
 			plugins: [
@@ -1039,7 +1039,7 @@ describe("oauth-provider extensions", async () => {
 				init(ctx) {
 					extendOAuthProvider(ctx, { metadata: () => metadata });
 				},
-			}) satisfies BetterAuthPlugin;
+			}) satisfies EntroAuthPlugin;
 		const instance = await getTestInstance({
 			baseURL: authServerBaseUrl,
 			plugins: [
@@ -1289,7 +1289,7 @@ describe("oauth-provider extensions", async () => {
 				{
 					clientAuthentication: {
 						audience_probe_method: {
-							assertionTypes: ["urn:better-auth:test:audience-probe"],
+							assertionTypes: ["urn:entro-auth:test:audience-probe"],
 							authenticate: async ({
 								expectedAudience,
 							}: {
@@ -1313,7 +1313,7 @@ describe("oauth-provider extensions", async () => {
 			body: {
 				client_id: "probe-client",
 				client_assertion: "probe-assertion",
-				client_assertion_type: "urn:better-auth:test:audience-probe",
+				client_assertion_type: "urn:entro-auth:test:audience-probe",
 			},
 			request: { headers: new Headers() },
 		} as unknown as Parameters<typeof getOAuthProviderApi>[0];
@@ -1321,7 +1321,7 @@ describe("oauth-provider extensions", async () => {
 			getOAuthProviderApi(
 				ctx,
 				opts,
-				"urn:better-auth:test:grant",
+				"urn:entro-auth:test:grant",
 			).authenticateClient(),
 		).rejects.toBeDefined();
 		// The audience is the endpoint serving the request, not a hardcoded token

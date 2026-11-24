@@ -20,18 +20,18 @@ const dependencyMapSchema = z
 	.catch({});
 
 const fixedReleaseGroup = changesetConfig.fixed.find((group) =>
-	group.includes("better-auth"),
+	group.includes("entro-auth"),
 );
 if (!fixedReleaseGroup) {
-	throw new Error("The Better Auth fixed release group is not configured.");
+	throw new Error("The Entro Auth fixed release group is not configured.");
 }
 
-const SYNCHRONIZED_BETTER_AUTH_PACKAGES = new Set(
+const SYNCHRONIZED_ENTRO_AUTH_PACKAGES = new Set(
 	fixedReleaseGroup.filter((name) => name !== "auth"),
 );
 
-function isSynchronizedBetterAuthPackage(name: string): boolean {
-	return SYNCHRONIZED_BETTER_AUTH_PACKAGES.has(name);
+function isSynchronizedEntroAuthPackage(name: string): boolean {
+	return SYNCHRONIZED_ENTRO_AUTH_PACKAGES.has(name);
 }
 
 interface UpgradeEntry {
@@ -77,7 +77,7 @@ export async function upgradeAction(opts: unknown) {
 
 	for (const [name, version] of Object.entries(deps)) {
 		if (
-			isSynchronizedBetterAuthPackage(name) &&
+			isSynchronizedEntroAuthPackage(name) &&
 			!version.startsWith("workspace:")
 		) {
 			candidates.push({ name, current: version, depType: "prod" });
@@ -85,7 +85,7 @@ export async function upgradeAction(opts: unknown) {
 	}
 	for (const [name, version] of Object.entries(devDeps)) {
 		if (
-			isSynchronizedBetterAuthPackage(name) &&
+			isSynchronizedEntroAuthPackage(name) &&
 			!version.startsWith("workspace:")
 		) {
 			candidates.push({ name, current: version, depType: "dev" });
@@ -93,7 +93,7 @@ export async function upgradeAction(opts: unknown) {
 	}
 
 	if (candidates.length === 0) {
-		console.log("No better-auth packages found in this project.");
+		console.log("No entro-auth packages found in this project.");
 		return;
 	}
 
@@ -128,8 +128,8 @@ export async function upgradeAction(opts: unknown) {
 	if (upgrades.length === 0) {
 		console.log(
 			warnings.length > 0
-				? "No supported Better Auth package upgrades were found."
-				: "All better-auth packages are up to date.",
+				? "No supported Entro Auth package upgrades were found."
+				: "All entro-auth packages are up to date.",
 		);
 		return;
 	}
@@ -194,7 +194,7 @@ export async function upgradeAction(opts: unknown) {
 			});
 		}
 		installSpinner.stop();
-		console.log(chalk.green("Successfully upgraded better-auth packages."));
+		console.log(chalk.green("Successfully upgraded entro-auth packages."));
 	} catch (error) {
 		installSpinner.stop();
 		console.error("Failed to install updates:", error);
@@ -203,7 +203,7 @@ export async function upgradeAction(opts: unknown) {
 }
 
 export const upgrade = new Command("upgrade")
-	.description("Upgrade better-auth packages to the running CLI version")
+	.description("Upgrade entro-auth packages to the running CLI version")
 	.option(
 		"-c, --cwd <cwd>",
 		"the working directory. defaults to the current directory.",

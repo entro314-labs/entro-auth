@@ -1,6 +1,6 @@
 import { betterFetch } from "@better-fetch/fetch";
 import { logger } from "../env";
-import { BetterAuthError } from "../error";
+import { EntroAuthError } from "../error";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -45,10 +45,10 @@ export const atlassian = (options: AtlassianOptions) => {
 		}) {
 			if (!options.clientId || !options.clientSecret) {
 				logger.error("Client Id and Secret are required for Atlassian");
-				throw new BetterAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
+				throw new EntroAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
 			}
 			if (!codeVerifier) {
-				throw new BetterAuthError("codeVerifier is required for Atlassian");
+				throw new EntroAuthError("codeVerifier is required for Atlassian");
 			}
 
 			const _scopes = options.disableDefaultScope

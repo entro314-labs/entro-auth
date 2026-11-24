@@ -1,9 +1,9 @@
-import type { BetterAuthPlugin } from "@better-auth/core";
-import { createAuthEndpoint } from "@better-auth/core/api";
-import { sessionMiddleware } from "better-auth/api";
-import { createAuthClient } from "better-auth/client";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { sessionMiddleware } from "entro-auth/api";
+import { createAuthClient } from "entro-auth/client";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as z from "zod";
 import { oauthProviderClient } from "../client";
@@ -55,7 +55,7 @@ describe("oauthConsent", async () => {
 						},
 					),
 				},
-			} satisfies BetterAuthPlugin,
+			} satisfies EntroAuthPlugin,
 		],
 	});
 	const { headers, user } = await signInWithTestUser();

@@ -7,7 +7,7 @@ import {
 describe("generated Markdown policy", () => {
 	it.each([
 		"Fixed session handling",
-		"Fixed `@better-auth/sso` configuration",
+		"Fixed `@entro-auth/sso` configuration",
 		"Fixed ``Config<`value`>`` parsing",
 		"Fixed comparisons where a < b",
 		"Fixed issue #123 in version 1.7",
@@ -46,7 +46,7 @@ describe("generated Markdown policy", () => {
 
 	it("allows paragraphs, emphasis, and lists in changeset descriptions", () => {
 		const value = [
-			"Fix **session refreshes** for `@better-auth/sso`.",
+			"Fix **session refreshes** for `@entro-auth/sso`.",
 			"",
 			"- Preserve *existing* sessions.",
 			"- Revalidate expired sessions.",

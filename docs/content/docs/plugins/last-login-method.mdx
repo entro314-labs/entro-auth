@@ -13,10 +13,10 @@ The last login method plugin tracks the most recent authentication method used b
     ### Add the plugin to your auth config
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
-    import { lastLoginMethod } from "better-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { lastLoginMethod } from "entro-auth/plugins" // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         // ... other config options
         plugins: [
             lastLoginMethod() // [!code highlight]
@@ -29,8 +29,8 @@ The last login method plugin tracks the most recent authentication method used b
     ### Add the client plugin to your auth client
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "better-auth/client"
-    import { lastLoginMethodClient } from "better-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { lastLoginMethodClient } from "entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -135,10 +135,10 @@ By default, the last login method is stored only in cookies. For more persistent
     Set `storeInDatabase` to `true` in your plugin configuration:
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
-    import { lastLoginMethod } from "better-auth/plugins"
+    import { entroAuth } from "entro-auth"
+    import { lastLoginMethod } from "entro-auth/plugins"
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         plugins: [
             lastLoginMethod({
                 storeInDatabase: true // [!code highlight]
@@ -156,13 +156,13 @@ By default, the last login method is stored only in cookies. For more persistent
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx auth@latest migrate
+        npx @entro-auth/cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx auth@latest generate
+        npx @entro-auth/cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -209,10 +209,10 @@ export const lastLoginMethodUserTableFields = [
 You can customize the database field name:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
-import { lastLoginMethod } from "better-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { lastLoginMethod } from "entro-auth/plugins"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         lastLoginMethod({
             storeInDatabase: true,
@@ -233,14 +233,14 @@ The last login method plugin accepts the following options:
 ### Server Options
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
-import { lastLoginMethod } from "better-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { lastLoginMethod } from "entro-auth/plugins"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         lastLoginMethod({
             // Cookie configuration
-            cookieName: "better-auth.last_used_login_method", // Default: "better-auth.last_used_login_method"
+            cookieName: "entro-auth.last_used_login_method", // Default: "entro-auth.last_used_login_method"
             maxAge: 60 * 60 * 24 * 30, // Default: 30 days in seconds
             
             // Database persistence
@@ -278,7 +278,7 @@ export const auth = betterAuth({
 **cookieName**: `string`
 
 * The name of the cookie used to store the last login method
-* Default: `"better-auth.last_used_login_method"`
+* Default: `"entro-auth.last_used_login_method"`
 * **Note**: This cookie is `httpOnly: false` to allow client-side JavaScript access for UI features
 
 **maxAge**: `number`
@@ -315,10 +315,10 @@ lastLoginMethod({
 * **Example**: Check user consent before storing the cookie
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
-import { lastLoginMethod } from "better-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { lastLoginMethod } from "entro-auth/plugins"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         lastLoginMethod({
             beforeStoreCookie: async (ctx, lastUsedLoginMethod) => {
@@ -340,13 +340,13 @@ export const auth = betterAuth({
 ### Client Options
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "better-auth/client"
-import { lastLoginMethodClient } from "better-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { lastLoginMethodClient } from "entro-auth/client/plugins"
 
 export const authClient = createAuthClient({
     plugins: [
         lastLoginMethodClient({
-            cookieName: "better-auth.last_used_login_method", // Default: "better-auth.last_used_login_method"
+            cookieName: "entro-auth.last_used_login_method", // Default: "entro-auth.last_used_login_method"
             domain: ".example.com" // Required for cross-subdomain cookie clearing
         })
     ]
@@ -357,7 +357,7 @@ export const authClient = createAuthClient({
 
 * The name of the cookie to read the last login method from
 * Must match the server-side `cookieName` configuration
-* Default: `"better-auth.last_used_login_method"`
+* Default: `"entro-auth.last_used_login_method"`
 
 **domain**: `string`
 
@@ -387,20 +387,20 @@ The plugin automatically detects the method from these endpoints:
 
 ## Cross-Domain Support
 
-The plugin automatically inherits cookie settings from Better Auth's centralized cookie system. This solves the problem where the last login method wouldn't persist across:
+The plugin automatically inherits cookie settings from Entro Auth's centralized cookie system. This solves the problem where the last login method wouldn't persist across:
 
 * **Cross-subdomain setups**: `auth.example.com` → `app.example.com`
 * **Cross-origin setups**: `api.company.com` → `app.different.com`
 
-When you enable `crossSubDomainCookies` or `crossOriginCookies` in your Better Auth config, the plugin will automatically use the same domain, secure, and sameSite settings as your session cookies, ensuring consistent behavior across your application.
+When you enable `crossSubDomainCookies` or `crossOriginCookies` in your Entro Auth config, the plugin will automatically use the same domain, secure, and sameSite settings as your session cookies, ensuring consistent behavior across your application.
 
 <Callout type="warn">
   When using `crossSubDomainCookies`, you must pass the `domain` option to `lastLoginMethodClient()` so that `clearLastUsedLoginMethod()` can properly expire the cookie. Without it, browsers will silently ignore the clear request because the domain doesn't match.
 </Callout>
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "better-auth/client"
-import { lastLoginMethodClient } from "better-auth/client/plugins"
+import { createAuthClient } from "entro-auth/client"
+import { lastLoginMethodClient } from "entro-auth/client/plugins"
 
 export const authClient = createAuthClient({
     plugins: [
@@ -419,10 +419,10 @@ To comply with GDPR and similar privacy laws, you should only store this cookie 
 The `beforeStoreCookie` hook allows you to implement consent checks before storing the cookie:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
-import { lastLoginMethod } from "better-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { lastLoginMethod } from "entro-auth/plugins"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         lastLoginMethod({
             beforeStoreCookie: async (ctx, lastUsedLoginMethod) => {
@@ -456,10 +456,10 @@ export const auth = betterAuth({
 If you have custom OAuth providers or authentication methods, you can use the `customResolveMethod` option:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
-import { lastLoginMethod } from "better-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { lastLoginMethod } from "entro-auth/plugins"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         lastLoginMethod({
             customResolveMethod: (ctx) => {
@@ -488,12 +488,12 @@ export const auth = betterAuth({
 
 ### Usage with Expo
 
-When using Better Auth with Expo, make sure to import the client plugin from `@better-auth/expo/plugins` rather than from `better-auth/plugins/client`. This ensures the last login method is stored correctly using the configured storage.
+When using Entro Auth with Expo, make sure to import the client plugin from `@entro-auth/expo/plugins` rather than from `entro-auth/plugins/client`. This ensures the last login method is stored correctly using the configured storage.
 
 ```ts
-import { createAuthClient } from "better-auth/react"
-import { expoClient } from "@better-auth/expo"
-import { lastLoginMethodClient } from "@better-auth/expo/plugins" // [!code highlight]
+import { createAuthClient } from "entro-auth/react"
+import { expoClient } from "@entro-auth/expo"
+import { lastLoginMethodClient } from "@entro-auth/expo/plugins" // [!code highlight]
 import * as SecureStore from "expo-secure-store"
 
 export const authClient = createAuthClient({

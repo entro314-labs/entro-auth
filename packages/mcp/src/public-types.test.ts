@@ -1,7 +1,7 @@
 import type {
 	McpProtectedRequestHandlerOptions,
 	RequireMcpAuthOptions,
-} from "@better-auth/mcp";
+} from "@entro-auth/mcp";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import mcpPackage from "../package.json";
 import * as mcpExports from "./index";
@@ -29,7 +29,7 @@ describe("public MCP surface", () => {
 		expectTypeOf<RequireMcpAuthOptions>().toHaveProperty("requiredScopes");
 	});
 
-	it("publishes no Better Auth MCP client or adapter subpath", () => {
+	it("publishes no Entro Auth MCP client or adapter subpath", () => {
 		expect(mcpPackage.exports).not.toHaveProperty("./client");
 		expect(mcpPackage.exports).not.toHaveProperty("./client/adapters");
 		expect(mcpPackage.typesVersions["*"]).not.toHaveProperty("client");

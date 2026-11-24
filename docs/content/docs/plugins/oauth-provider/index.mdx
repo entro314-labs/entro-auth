@@ -5,7 +5,7 @@ title: OAuth 2.1 Provider
 description: Make your app an OAuth 2.1 and OpenID Connect provider that other apps sign in with.
 ---
 
-The OAuth Provider plugin turns your Better Auth server into an authorization server that implements [OAuth 2.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1), [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html), and [RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414) metadata. Other applications send users to your app to sign in and receive access tokens for your APIs.
+The OAuth Provider plugin turns your Entro Auth server into an authorization server that implements [OAuth 2.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1), [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html), and [RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414) metadata. Other applications send users to your app to sign in and receive access tokens for your APIs.
 
 <Callout type="info">
   To sign users in to your app with another provider, use [social providers](/docs/concepts/oauth), [Generic OAuth](/docs/plugins/generic-oauth), or [SSO](/docs/plugins/sso) instead.
@@ -48,7 +48,7 @@ Not built in:
     ### Install the plugin
 
     ```package-install
-    @better-auth/oauth-provider
+    @entro-auth/oauth-provider
     ```
   </Step>
 
@@ -58,11 +58,11 @@ Not built in:
     Your provider signs tokens with the [JWT plugin](/docs/plugins/jwt). Disable the JWT plugin's `/token` route and its `set-auth-jwt` header. Both give the browser session JWTs signed with the same key as access tokens. Clients get tokens from `/oauth2/token` instead. See [OAuth Provider Mode](/docs/plugins/jwt#oauth-provider-mode).
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
-    import { jwt } from "better-auth/plugins";
-    import { oauthProvider } from "@better-auth/oauth-provider"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins";
+    import { oauthProvider } from "@entro-auth/oauth-provider"; // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       disabledPaths: ["/token"], // [!code highlight]
       plugins: [
         jwt({ disableSettingJwtHeader: true }), // [!code highlight]
@@ -87,13 +87,13 @@ Not built in:
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx auth migrate
+        npx @entro-auth/cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx auth generate
+        npx @entro-auth/cli generate
         ```
       </Tab>
     </Tabs>
@@ -114,7 +114,7 @@ Not built in:
     The OpenID configuration is served only when `scopes` includes `openid`, which it does by default. Without a custom issuer, the issuer path is your `basePath`, such as `/api/auth`.
 
     ```ts title="app/.well-known/oauth-authorization-server/api/auth/route.ts"
-    import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
+    import { oauthProviderAuthServerMetadata } from "@entro-auth/oauth-provider";
     import { auth } from "@/lib/auth";
 
     export const GET = oauthProviderAuthServerMetadata(auth);
@@ -131,8 +131,8 @@ Not built in:
     To resume the flow after each step, add `oauthProviderClient` to the app that renders your login and consent pages. It carries the authorization request through sign-in and consent.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "better-auth/client";
-    import { oauthProviderClient } from "@better-auth/oauth-provider/client"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { oauthProviderClient } from "@entro-auth/oauth-provider/client"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [oauthProviderClient()], // [!code highlight]

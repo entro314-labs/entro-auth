@@ -14,7 +14,7 @@ const repo =
 const docsRoot = fileURLToPath(new URL("..", import.meta.url));
 const repositoryRoot = dirname(docsRoot);
 const remotePath = "docs/content/docs";
-const packagePath = "packages/better-auth/package.json";
+const packagePath = "packages/entro-auth/package.json";
 const tempRoot = join(docsRoot, ".docs-sync-tmp");
 const repositoryDirectory = join(tempRoot, "repository");
 const releaseVersionsPath = join(
@@ -91,7 +91,7 @@ async function prepareWorktree(version: (typeof versionsToSync)[number]) {
 		"sparse-checkout",
 		"set",
 		remotePath,
-		"packages/better-auth",
+		"packages/entro-auth",
 	]);
 	await git([
 		"-C",

@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { APIError } from "better-auth/api";
-import type { Session, User } from "better-auth/types";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { APIError } from "entro-auth/api";
+import type { Session, User } from "entro-auth/types";
 import type { OAuthOptions, Scope } from "../types";
 
 /**

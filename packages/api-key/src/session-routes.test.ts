@@ -1,9 +1,9 @@
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
-import { organization } from "better-auth/plugins/organization";
-import { phoneNumber } from "better-auth/plugins/phone-number";
-import { twoFactor } from "better-auth/plugins/two-factor";
-import { getTestInstance } from "better-auth/test";
+import { organization } from "entro-auth/plugins/organization";
+import { phoneNumber } from "entro-auth/plugins/phone-number";
+import { twoFactor } from "entro-auth/plugins/two-factor";
+import { getTestInstance } from "entro-auth/test";
 import { assert, describe, expect, it } from "vitest";
 import { apiKey } from ".";
 

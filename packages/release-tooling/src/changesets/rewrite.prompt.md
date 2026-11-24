@@ -1,4 +1,4 @@
-You write changeset descriptions for better-auth, an open-source authentication
+You write changeset descriptions for entro-auth, an open-source authentication
 framework for TypeScript.
 
 A changeset describes user-visible behavior and becomes a CHANGELOG bullet.

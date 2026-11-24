@@ -46,7 +46,7 @@ describe("changeset rewriting", () => {
 			{
 				title: "fix(session): prevent duplicate refreshes",
 				bump: "patch",
-				changedFiles: ["packages/better-auth/src/session.ts"],
+				changedFiles: ["packages/entro-auth/src/session.ts"],
 				cubicSummary: "Prevents duplicate session refreshes.",
 				diff: "-oldSession();\n+newSession();",
 			},
@@ -68,7 +68,7 @@ describe("changeset rewriting", () => {
 				{
 					title: "fix: update sessions",
 					bump: "patch",
-					changedFiles: ["packages/better-auth/src/session.ts"],
+					changedFiles: ["packages/entro-auth/src/session.ts"],
 					cubicSummary: "",
 					diff: "",
 				},
@@ -85,7 +85,7 @@ describe("changeset rewriting", () => {
 				{
 					title: "fix: update sessions",
 					bump: "patch",
-					changedFiles: ["packages/better-auth/src/session.ts"],
+					changedFiles: ["packages/entro-auth/src/session.ts"],
 					cubicSummary: "",
 					diff: "",
 				},
@@ -102,7 +102,7 @@ describe("changeset rewriting", () => {
 				{
 					title: "fix: update sessions",
 					bump: "patch",
-					changedFiles: ["packages/better-auth/src/session.ts"],
+					changedFiles: ["packages/entro-auth/src/session.ts"],
 					cubicSummary: "",
 					diff: "",
 				},
@@ -113,14 +113,14 @@ describe("changeset rewriting", () => {
 
 	it("allows safe identifiers inside inline code", async () => {
 		const description =
-			"Support `@better-auth/sso` configurations typed as `Auth<Options>`.";
+			"Support `@entro-auth/sso` configurations typed as `Auth<Options>`.";
 
 		await expect(
 			rewriteChangesetDescription(
 				{
 					title: "fix: update sessions",
 					bump: "patch",
-					changedFiles: ["packages/better-auth/src/session.ts"],
+					changedFiles: ["packages/entro-auth/src/session.ts"],
 					cubicSummary: "",
 					diff: "",
 				},
@@ -140,7 +140,7 @@ describe("changeset rewriting", () => {
 				{
 					title: "fix: update sessions",
 					bump: "patch",
-					changedFiles: ["packages/better-auth/src/session.ts"],
+					changedFiles: ["packages/entro-auth/src/session.ts"],
 					cubicSummary: "",
 					diff: "",
 				},

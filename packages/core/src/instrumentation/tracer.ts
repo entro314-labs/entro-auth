@@ -1,14 +1,14 @@
 import type { Span } from "@opentelemetry/api";
-import type { BetterAuthOptions } from "../types";
+import type { EntroAuthOptions } from "../types";
 import { getOpenTelemetryAPI } from "./api";
 import { ATTR_HTTP_RESPONSE_STATUS_CODE } from "./attributes";
 import { noopWithSpan } from "./noop";
 
-const INSTRUMENTATION_SCOPE = "better-auth";
-const INSTRUMENTATION_VERSION = import.meta.env?.BETTER_AUTH_VERSION ?? "1.0.0";
+const INSTRUMENTATION_SCOPE = "entro-auth";
+const INSTRUMENTATION_VERSION = import.meta.env?.ENTRO_AUTH_VERSION ?? "1.0.0";
 
 /**
- * Better-auth uses `throw ctx.redirect(url)` for flow control (e.g. OAuth
+ * Entro-auth uses `throw ctx.redirect(url)` for flow control (e.g. OAuth
  * callbacks). These are APIErrors with 3xx status codes and should not be
  * recorded as span errors.
  */
@@ -99,7 +99,7 @@ export function withSpan<T>(
 /**
  * Selects the span runner for an auth instance.
  */
-export function createWithSpan(options: BetterAuthOptions): typeof withSpan {
+export function createWithSpan(options: EntroAuthOptions): typeof withSpan {
 	return options.experimental?.instrumentation?.enabled === false
 		? noopWithSpan
 		: withSpan;

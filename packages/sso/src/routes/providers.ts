@@ -1,15 +1,15 @@
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@better-auth/core/context";
-import type { DBFieldAttribute } from "@better-auth/core/db";
-import { filterOutputFields } from "@better-auth/core/utils/db";
-import type { AuthContext } from "better-auth";
+} from "@entro-auth/core/context";
+import type { DBFieldAttribute } from "@entro-auth/core/db";
+import { filterOutputFields } from "@entro-auth/core/utils/db";
+import type { AuthContext } from "entro-auth";
 import {
 	APIError,
 	createAuthEndpoint,
 	sessionMiddleware,
-} from "better-auth/api";
+} from "entro-auth/api";
 import * as z from "zod";
 import { DEFAULT_MAX_SAML_METADATA_SIZE } from "../constants";
 import {
