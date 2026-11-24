@@ -9,6 +9,8 @@ Two things a [TanStack Start](https://tanstack.com/start) app needs beyond the c
 pnpm add @entro314labs/entro-auth-tanstack-start
 ```
 
+Needs `@tanstack/react-start` 1.132 or later, the first version with `getRequest`.
+
 ```ts
 // src/routes/api/auth/$.ts
 import { authHandlers } from "@entro314labs/entro-auth-tanstack-start/server";

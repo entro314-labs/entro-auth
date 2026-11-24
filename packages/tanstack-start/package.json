@@ -57,7 +57,7 @@
   },
   "peerDependencies": {
     "@entro314labs/entro-auth": "workspace:^",
-    "@tanstack/react-start": "^1.0.0"
+    "@tanstack/react-start": ">=1.132.0 <2"
   },
   "devDependencies": {
     "@entro314labs/entro-auth": "workspace:*",
