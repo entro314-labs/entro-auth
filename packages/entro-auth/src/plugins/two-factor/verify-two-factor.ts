@@ -332,13 +332,18 @@ export async function resetTwoFactorFailures(
  * While two-factor is off no row is in use, whatever it says of itself: rows
  * from before the `verified` column read as verified. Whether it is off is
  * read from the database, since a session can lag behind it.
+ *
+ * @param held - The check of the account's claim this runs under, called
+ * after the look and before the delete.
  */
 export async function discardUnfinishedEnrollment(
 	ctx: GenericEndpointContext,
 	twoFactorTable: string,
 	userId: string,
+	held?: () => void,
 ): Promise<void> {
 	if (await twoFactorIsOn(ctx, userId)) return;
+	held?.();
 	// Every row: a lost race or an older version may have left more than one.
 	await ctx.context.adapter.deleteMany({
 		model: twoFactorTable,

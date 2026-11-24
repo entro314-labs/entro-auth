@@ -749,6 +749,46 @@ describe("turning two-factor on with a passkey", () => {
 		expect((await row())?.verified).toBe(true);
 	});
 
+	it("keeps its challenge when it has to try again: the same assertion then finishes it", async () => {
+		const { user, session, call, isOn, ctx } = await started();
+		const claim = `two-factor-change-${user.id}`;
+		await ctx.internalAdapter.reserveVerificationValue({
+			identifier: claim,
+			value: "another request",
+			expiresAt: new Date(Date.now() + 30_000),
+		});
+		await call(session.headers, "/two-factor/passkey-options");
+		const use = () => {
+			serverMocks.verifyAuthenticationResponse.mockResolvedValueOnce({
+				verified: true,
+				authenticationInfo: { newCounter: 1 },
+			});
+			return call(session.headers, "/two-factor/verify-passkey", {
+				response: assertion("ada-key"),
+			});
+		};
+		expect((await use()).body.code).toBe("SECOND_FACTOR_CHANGE_IN_PROGRESS");
+		// The other request is done.
+		await ctx.internalAdapter.deleteVerificationByIdentifier(claim);
+
+		expect((await use()).status).toBe(200);
+
+		expect(await isOn()).toBe(true);
+	});
+
+	it("does not read a refused turn-on as nothing to finish", async () => {
+		const { session, answer, isOn, ctx } = await started();
+		// As a database hook that vetoes the update does.
+		vi.spyOn(ctx.internalAdapter, "updateUser").mockResolvedValueOnce(
+			null as never,
+		);
+
+		const proved = await answer(session.headers, "ada-key");
+
+		expect(proved.body.code).toBe("FAILED_TO_UPDATE_USER");
+		expect(await isOn()).toBe(false);
+	});
+
 	it("is refused while another change to the account holds the claim", async () => {
 		const { user, session, answer, isOn, row, ctx } = await started();
 		// A request removing the passkey is not done yet.

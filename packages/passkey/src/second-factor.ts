@@ -1,7 +1,7 @@
 import { base64 } from "@better-auth/utils/base64";
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { createAuthEndpoint } from "@entro-auth/core/api";
-import { APIError } from "@entro-auth/core/error";
+import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import type {
 	AuthenticationResponseJSON,
 	AuthenticatorTransportFuture,
@@ -225,16 +225,18 @@ async function checkAssertion(
  * secret. A pending authenticator app is proved by its own code, and a passkey
  * must not vouch for it.
  *
- * It is a change to the account's two-factor, made under its claim, which
- * starting a setup, turning two-factor off and removing a passkey take too.
- * So what is read here still holds when it is written: the row is the setup
- * that was started, and the passkey that is counted is still there when
- * two-factor is on. Nothing has to be undone.
+ * It is a change to the account's two-factor, made under the claim its caller
+ * holds, which starting a setup, turning two-factor off and removing a passkey
+ * take too. So what is read here still holds when it is written: the row is
+ * the setup that was started, and the passkey that is counted is still there
+ * when two-factor is on. Nothing has to be undone.
  * - Whether two-factor is on is read from the database, not from the session.
  * - The mark is a step taken once, from unfinished to finished. A row that
  *   was finished and left behind with two-factor off is not finished again:
  *   `enable`, which asks for the password, starts over.
  *
+ * @param twoFactor - The account's row, read after the claim was taken.
+ * @param held - The check of that claim, called before each write.
  * @returns The rotated session when this turned two-factor on, as the other
  * methods rotate it; `"finished"` when two-factor was on already and the setup
  * is in place; nothing when there is no passkey setup to finish.
@@ -243,67 +245,56 @@ async function finishPasskeySetup(
 	ctx: GenericEndpointContext,
 	session: Session,
 	twoFactor: TwoFactorTable | null,
+	held: () => void,
 ) {
 	if (!twoFactor || twoFactor.secret !== BACKUP_CODES_ONLY) return null;
 	const { adapter, internalAdapter } = ctx.context;
-	const outcome = await withTwoFactorClaim(
-		ctx,
-		session.userId,
-		async (held) => {
-			// Read again, now that nothing else changes them.
-			const row = await adapter.findOne<TwoFactorTable>({
-				model: twoFactorTable,
-				where: [{ field: "id", value: twoFactor.id }],
-			});
-			if (!row || row.secret !== BACKUP_CODES_ONLY) return null;
-			const isOn = await twoFactorIsOn(ctx, session.userId);
-			if (row.verified !== false) return isOn ? "finished" : null;
-			if (!isOn) {
-				const passkeys = await adapter.count({
-					model: "passkey",
-					where: [{ field: "userId", value: session.userId }],
-				});
-				if (passkeys === 0) {
-					throw APIError.from(
-						"BAD_REQUEST",
-						PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND,
-					);
-				}
-			}
-			held();
-			// Guarded on what was read all the same: where the claim keeps
-			// nobody out, of two calls one marks it.
-			const marked = await adapter.incrementOne<TwoFactorTable>({
-				model: twoFactorTable,
-				where: [
-					{ field: "id", value: row.id },
-					{ field: "secret", value: BACKUP_CODES_ONLY },
-					{ field: "verified", value: false },
-				],
-				increment: {},
-				set: { verified: true },
-			});
-			if (!marked) return null;
-			if (isOn) return "finished";
-			// If this fails, the row is finished with two-factor off: not turned
-			// back, since a write that reported a failure may have landed.
-			held();
-			return internalAdapter.updateUser(session.userId, {
-				twoFactorEnabled: true,
-			});
-		},
-	);
-	if (!outcome || outcome === "finished") return outcome;
+	const isOn = await twoFactorIsOn(ctx, session.userId);
+	if (twoFactor.verified !== false) return isOn ? "finished" : null;
+	if (!isOn) {
+		const passkeys = await adapter.count({
+			model: "passkey",
+			where: [{ field: "userId", value: session.userId }],
+		});
+		if (passkeys === 0) {
+			throw APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND);
+		}
+	}
+	held();
+	// Guarded on what was read all the same: where the claim keeps nobody
+	// out, of two calls one marks it.
+	const marked = await adapter.incrementOne<TwoFactorTable>({
+		model: twoFactorTable,
+		where: [
+			{ field: "id", value: twoFactor.id },
+			{ field: "secret", value: BACKUP_CODES_ONLY },
+			{ field: "verified", value: false },
+		],
+		increment: {},
+		set: { verified: true },
+	});
+	if (!marked) return null;
+	if (isOn) return "finished";
+	// If this fails, the row is finished with two-factor off: not turned back,
+	// since a write that reported a failure may have landed.
+	held();
+	const user = await internalAdapter.updateUser(session.userId, {
+		twoFactorEnabled: true,
+	});
+	// A database hook can refuse the update: that is not "nothing to finish".
+	if (!user) {
+		throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.FAILED_TO_UPDATE_USER);
+	}
 	const rotated = await internalAdapter.createSession(
 		session.userId,
 		false,
 		session,
 	);
-	await setSessionCookie(ctx, { session: rotated, user: outcome });
+	await setSessionCookie(ctx, { session: rotated, user });
 	await internalAdapter.deleteSession(session.token);
 	return {
 		token: rotated.token,
-		user: parseUserOutput(ctx.context.options, outcome),
+		user: parseUserOutput(ctx.context.options, user),
 	};
 }
 
@@ -349,71 +340,84 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 			assertSecondFactorOffered(ctx, opts);
 			const { session, valid, beginAttempt } = await verifyTwoFactor(ctx);
 			const userId = session.user.id;
-			const isSignIn = !session.session;
-			// The lockout lives on the authenticator app's row, when there is one.
-			const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
-				model: twoFactorTable,
-				where: [{ field: "userId", value: userId }],
-			});
-			if (isSignIn && twoFactor) {
-				await assertTwoFactorNotLocked(ctx, twoFactorTable, twoFactor);
-			}
-			const attempt = isSignIn
-				? await beginAttempt(DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS)
-				: null;
-			let checked: Awaited<ReturnType<typeof checkAssertion>>;
-			try {
-				checked = await checkAssertion(ctx, opts, userId, ctx.body.response);
-				if (checked && opts.authentication?.afterVerification) {
-					await opts.authentication.afterVerification({
-						ctx,
-						verification: checked.verification,
-						clientData: ctx.body.response,
-					});
-				}
-			} catch (error) {
-				// A server error before the key is checked must not spend the slot.
-				await attempt?.restore();
-				throw error;
-			}
-			if (!checked) {
-				await attempt?.recordFailure();
+			const activeSession = session.session;
+			const isSignIn = !activeSession;
+			const answer = async (
+				signedIn?: { session: Session; held: () => void } | undefined,
+			) => {
+				// The lockout lives on the authenticator app's row, when there is one.
+				const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
+					model: twoFactorTable,
+					where: [{ field: "userId", value: userId }],
+				});
 				if (isSignIn && twoFactor) {
-					await recordTwoFactorFailure(ctx, twoFactorTable, twoFactor);
+					await assertTwoFactorNotLocked(ctx, twoFactorTable, twoFactor);
 				}
-				throw APIError.from(
-					"UNAUTHORIZED",
-					PASSKEY_ERROR_CODES.AUTHENTICATION_FAILED,
-				);
-			}
-			await ctx.context.adapter.update<Passkey>({
-				model: "passkey",
-				where: [{ field: "id", value: checked.passkey.id }],
-				update: {
-					counter: checked.verification.authenticationInfo.newCounter,
-				},
-			});
-			if (isSignIn && twoFactor) {
-				await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
-			}
-			if (session.session) {
-				// Signed in, this call has one purpose: finishing a setup. Answering
-				// success with nothing finished would leave the person believing
-				// two-factor is on, or that the codes they were shown are stored.
-				const finished = await finishPasskeySetup(
-					ctx,
-					session.session,
-					twoFactor,
-				);
-				if (!finished) {
+				const attempt = isSignIn
+					? await beginAttempt(DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS)
+					: null;
+				let checked: Awaited<ReturnType<typeof checkAssertion>>;
+				try {
+					checked = await checkAssertion(ctx, opts, userId, ctx.body.response);
+					if (checked && opts.authentication?.afterVerification) {
+						await opts.authentication.afterVerification({
+							ctx,
+							verification: checked.verification,
+							clientData: ctx.body.response,
+						});
+					}
+				} catch (error) {
+					// A server error before the key is checked must not spend the slot.
+					await attempt?.restore();
+					throw error;
+				}
+				if (!checked) {
+					await attempt?.recordFailure();
+					if (isSignIn && twoFactor) {
+						await recordTwoFactorFailure(ctx, twoFactorTable, twoFactor);
+					}
 					throw APIError.from(
-						"BAD_REQUEST",
-						PASSKEY_ERROR_CODES.SETUP_NOT_STARTED,
+						"UNAUTHORIZED",
+						PASSKEY_ERROR_CODES.AUTHENTICATION_FAILED,
 					);
 				}
-				if (finished !== "finished") return ctx.json(finished);
-			}
-			// At sign in, burns the pending challenge and opens the session.
-			return valid(ctx);
+				await ctx.context.adapter.update<Passkey>({
+					model: "passkey",
+					where: [{ field: "id", value: checked.passkey.id }],
+					update: {
+						counter: checked.verification.authenticationInfo.newCounter,
+					},
+				});
+				if (isSignIn && twoFactor) {
+					await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
+				}
+				if (signedIn) {
+					// Signed in, this call has one purpose: finishing a setup. Answering
+					// success with nothing finished would leave the person believing
+					// two-factor is on, or that the codes they were shown are stored.
+					const finished = await finishPasskeySetup(
+						ctx,
+						signedIn.session,
+						twoFactor,
+						signedIn.held,
+					);
+					if (!finished) {
+						throw APIError.from(
+							"BAD_REQUEST",
+							PASSKEY_ERROR_CODES.SETUP_NOT_STARTED,
+						);
+					}
+					if (finished !== "finished") return ctx.json(finished);
+				}
+				// At sign in, burns the pending challenge and opens the session.
+				return valid(ctx);
+			};
+			if (!activeSession) return answer();
+			// Signed in, this is a change to the account's two-factor: made
+			// under its claim, which is taken before the WebAuthn challenge is
+			// spent, so a call that has to try again can send the same answer.
+			return withTwoFactorClaim(ctx, userId, (held) =>
+				answer({ session: activeSession, held }),
+			);
 		},
 	);

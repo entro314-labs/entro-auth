@@ -385,11 +385,11 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 								BASE_ERROR_CODES.FAILED_TO_CREATE_SESSION,
 							);
 						}
-						held?.();
 						await discardUnfinishedEnrollment(
 							ctx,
 							twoFactorTable,
 							session.user.id,
+							held,
 						);
 						held?.();
 						const updatedUser = await ctx.context.internalAdapter.updateUser(

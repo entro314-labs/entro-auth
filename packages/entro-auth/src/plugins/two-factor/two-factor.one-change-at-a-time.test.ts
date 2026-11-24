@@ -235,6 +235,83 @@ describe("two changes to one account's two-factor at the same moment", () => {
 		expect(again.headers.get("set-cookie")).toBeNull();
 	});
 
+	it("lets a sign in through with a row from before rows recorded it, whoever holds the claim", async () => {
+		const { auth, adapter, internalAdapter, user, headers, rows, startApp } =
+			await signedIn();
+		const started = await startApp();
+		const on = await auth.api.verifyTOTP({
+			body: { code: await codeFor(started.totpURI) },
+			headers,
+			asResponse: true,
+		});
+		expect(on.status).toBe(200);
+		await adapter.update({
+			model: "twoFactor",
+			where: [{ field: "userId", value: user.id }],
+			update: { verified: null },
+		});
+		// Another request of the account is changing its two-factor.
+		await internalAdapter.reserveVerificationValue({
+			identifier: `two-factor-change-${user.id}`,
+			value: "another request",
+			expiresAt: new Date(Date.now() + 30_000),
+		});
+		const signIn = await auth.api.signInEmail({
+			body: { email: "test@test.com", password: "test123456" },
+			asResponse: true,
+		});
+
+		// The second step of a sign in changes nothing that needs the claim.
+		const second = await auth.api.verifyTOTP({
+			body: { code: await codeFor(started.totpURI) },
+			headers: convertSetCookieToCookie(signIn.headers),
+			asResponse: true,
+		});
+
+		expect(second.status).toBe(200);
+		expect(await rows()).toMatchObject([{ verified: true }]);
+	});
+
+	it("does not answer success when turning two-factor on was refused", async () => {
+		const { auth, internalAdapter, headers, isOn, startApp } = await signedIn();
+		const started = await startApp();
+		// As a database hook that vetoes the update does.
+		vi.spyOn(internalAdapter, "updateUser").mockResolvedValueOnce(
+			null as never,
+		);
+
+		const verified = await auth.api.verifyTOTP({
+			body: { code: await codeFor(started.totpURI) },
+			headers,
+			asResponse: true,
+		});
+
+		expect(verified.status).not.toBe(200);
+		expect(await isOn()).toBe(false);
+	});
+
+	it("knows its own claim when the write of it reported a failure after it landed", async () => {
+		const { auth, internalAdapter, headers, password } = await signedIn();
+		const reserve =
+			internalAdapter.reserveVerificationValue.bind(internalAdapter);
+		vi.spyOn(
+			internalAdapter,
+			"reserveVerificationValue",
+		).mockImplementationOnce(async (data) => {
+			// The row is there, and the call that wrote it is told it lost.
+			await reserve(data);
+			return false;
+		});
+
+		const started = await auth.api.enableTwoFactor({
+			body: { password },
+			headers,
+			asResponse: true,
+		});
+
+		expect(started.status).toBe(200);
+	});
+
 	it("does not hand out new backup codes while a setup is being written", async () => {
 		const { auth, adapter, password, startApp, turnOnBySentCodes, told } =
 			await signedIn();
@@ -330,8 +407,56 @@ describe("a change that takes longer than its claim on the account lasts", () =>
 
 		const asked = await askForCodes();
 
+		// Not the answer of a call that found the account claimed: this one
+		// was stopped, and says so.
 		expect(asked.status).toBe(409);
+		expect(await asked.json()).toMatchObject({
+			code: "SECOND_FACTOR_CHANGE_TIMED_OUT",
+		});
 		expect(await codes()).toBe(before);
+	});
+
+	it("does not discard a setup once its time is up", async () => {
+		const { auth, testUser, signInWithTestUser } = await getTestInstance({
+			plugins: [twoFactor({ otpOptions: { sendOTP: async () => {} } })],
+		});
+		const { user, headers } = await signInWithTestUser();
+		const password = testUser.password;
+		await auth.api.enableTwoFactor({ body: { password }, headers });
+		const { adapter, internalAdapter } = await auth.$context;
+		// Stalls the look that comes before the discard, once the claim is held.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		let claimed = false;
+		const reserve =
+			internalAdapter.reserveVerificationValue.bind(internalAdapter);
+		vi.spyOn(internalAdapter, "reserveVerificationValue").mockImplementation(
+			async (data) => {
+				claimed = true;
+				return reserve(data);
+			},
+		);
+		const find = internalAdapter.findUserById.bind(internalAdapter);
+		vi.spyOn(internalAdapter, "findUserById").mockImplementation(async (id) => {
+			const found = await find(id);
+			if (claimed) vi.setSystemTime(Date.now() + 25_000);
+			return found;
+		});
+
+		const turnedOn = await auth.api.enableTwoFactor({
+			body: { password, method: "otp" },
+			headers,
+			asResponse: true,
+		});
+
+		expect(await turnedOn.json()).toMatchObject({
+			code: "SECOND_FACTOR_CHANGE_TIMED_OUT",
+		});
+		expect(
+			await adapter.count({
+				model: "twoFactor",
+				where: [{ field: "userId", value: user.id }],
+			}),
+		).toBe(1);
 	});
 
 	it("does not release the claim of the request that took over from it", async () => {

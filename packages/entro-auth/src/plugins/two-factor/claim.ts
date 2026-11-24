@@ -1,5 +1,6 @@
 import type { GenericEndpointContext } from "@entro-auth/core";
 import { APIError } from "@entro-auth/core/error";
+import { generateRandomString } from "../../crypto/random";
 import { TWO_FACTOR_ERROR_CODES } from "./error-code";
 
 /** Longer than a request takes: the claim of one that died is gone by then. */
@@ -41,6 +42,9 @@ const WRITE_MARGIN_SECONDS = 10;
  *
  * @param change - Reads what it decides on after the claim is taken, and
  * calls `held()` before each write.
+ * @throws `SECOND_FACTOR_CHANGE_TIMED_OUT` (409) from `held()`, for a change
+ * that ran out of time. What it wrote before stays: each point where a change
+ * can stop leaves a state the next request handles.
  * @throws `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409) for a call that finds the
  * account claimed. Nothing was changed: it can be sent again.
  */
@@ -62,11 +66,13 @@ export async function withTwoFactorClaim<T>(
 			"CONFLICT",
 			TWO_FACTOR_ERROR_CODES.SECOND_FACTOR_CHANGE_IN_PROGRESS,
 		);
+	// What this call's own claim row holds, to know it by.
+	const mine = generateRandomString(32);
 	const reserve = async (triesLeft = 2): Promise<boolean> => {
 		try {
 			return await internalAdapter.reserveVerificationValue({
 				identifier,
-				value: userId,
+				value: mine,
 				expiresAt: new Date(expires),
 			});
 		} catch (error) {
@@ -89,7 +95,10 @@ export async function withTwoFactorClaim<T>(
 		// A row stays where a storage drops its key: one that has expired is
 		// removed, if it is still that one, and the claim is tried once more.
 		const held = await internalAdapter.findVerificationValue(identifier);
-		if (held && new Date(held.expiresAt).getTime() < Date.now()) {
+		if (held?.value === mine) {
+			// This call's own row: its write landed, and reported a failure.
+			claimed = true;
+		} else if (held && new Date(held.expiresAt).getTime() < Date.now()) {
 			await adapter.deleteMany({
 				model: "verification",
 				where: [
@@ -102,7 +111,14 @@ export async function withTwoFactorClaim<T>(
 	}
 	if (!claimed) throw inProgress();
 	const held = () => {
-		if (Date.now() > expires - WRITE_MARGIN_SECONDS * 1000) throw inProgress();
+		if (Date.now() > expires - WRITE_MARGIN_SECONDS * 1000) {
+			// Not the answer of a call that found the account claimed: this
+			// one may have written part of its change before it was stopped.
+			throw APIError.from(
+				"CONFLICT",
+				TWO_FACTOR_ERROR_CODES.SECOND_FACTOR_CHANGE_TIMED_OUT,
+			);
+		}
 	};
 	try {
 		return await change(held);
