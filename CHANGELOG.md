@@ -11,6 +11,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 
 ### Added
 
+- `@entro-auth/agent-auth`: the Agent Auth Protocol server plugin, vendored from better-auth/agent-auth 0.6.2 (`e89bd03`) and ported to this version. Agents register, request capabilities, get approved through device authorization or CIBA, and call capabilities with short-lived signed JWTs.
 - `@entro-auth/capydb`: a database adapter for CapyDB built on `@capydb/drizzle`. With the `rls` option every auth query runs in a transaction that carries a row-level-security context; reads are retried after a scale-to-zero pause. `@entro-auth/capydb/kv` adds `capydbKvStorage`, a secondary storage on CapyDB K/V.
 
 ### Changed
