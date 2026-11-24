@@ -94,6 +94,24 @@ describe("account security", () => {
 		expect((await load()).sessions).toEqual([sessions[0], sessions[2]]);
 	});
 
+	it("names a session with the app's own words when it is told how", async () => {
+		const { client } = await setup(["sessions"]);
+
+		const { sessions = [] } = await loadAccountSecurity(client, {
+			sections: ["sessions"],
+			formatDevice: ({ browser, system }) =>
+				browser && system
+					? `${browser} σε ${system}`
+					: (browser ?? system ?? "Άγνωστη συσκευή"),
+		});
+
+		expect(sessions.map((session) => session.device)).toEqual([
+			"Άγνωστη συσκευή",
+			"Safari σε iPhone",
+			"Chrome σε macOS",
+		]);
+	});
+
 	it("signs every other device out at once", async () => {
 		const { handlers, load } = await setup(["sessions"]);
 		await handlers.onRevokeOtherSessions?.();

@@ -10,13 +10,14 @@ npm install @entro314labs/entro-auth-i18n
 
 ## Built-in translations
 
-The package ships with ready-to-use translations for 22 languages:
+The package ships with ready-to-use translations for 23 languages:
 
 | Code | Language  |
 |------|-----------|
 | `ar` | Arabic |
 | `bn` | Bengali |
 | `de` | German |
+| `el` | Greek |
 | `en` | English |
 | `es` | Spanish |
 | `fa` | Persian (Farsi) |

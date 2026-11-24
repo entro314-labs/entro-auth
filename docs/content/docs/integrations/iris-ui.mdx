@@ -247,7 +247,7 @@ const options: AccountSecurityOptions = {
 };
 ```
 
-Pass the same options to `loadAccountSecurity` and `accountSecurityHandlers`. The block then asks which second step to turn on. A passkey is offered only to an account that has one; its setup shows the backup codes and a button that runs the passkey ceremony, and two-factor is on once the passkey has been used. Sessions are named from their user agent ("Chrome on macOS"), with the address and the date of their last use; `formatDate` changes how the date reads.
+Pass the same options to `loadAccountSecurity` and `accountSecurityHandlers`. The block then asks which second step to turn on. A passkey is offered only to an account that has one; its setup shows the backup codes and a button that runs the passkey ceremony, and two-factor is on once the passkey has been used. Sessions are named from their user agent ("Chrome on macOS"), with the address and the date of their last use; `formatDate` changes how the date reads, and `formatDevice` how the name does: it is given the `browser` and the `system`, either of them missing when it could not be told, and answers the words to show.
 
 ## Organization members
 

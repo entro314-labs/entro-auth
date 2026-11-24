@@ -383,6 +383,7 @@ describe("i18n plugin", async () => {
 				"ar",
 				"bn",
 				"de",
+				"el",
 				"en",
 				"es",
 				"fa",

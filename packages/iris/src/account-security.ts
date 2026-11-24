@@ -122,6 +122,17 @@ export interface AccountSecurityOptions {
 	revokeOtherSessions?: boolean;
 	/** How a date reads beside a session or a passkey. */
 	formatDate?: (date: Date) => string;
+	/**
+	 * How a session is named from what its user agent tells: "Chrome on macOS"
+	 * when left out. Either part is missing when it could not be told.
+	 */
+	formatDevice?: (device: SessionDevice) => string;
+}
+
+/** The browser and the system of a session, as far as its user agent tells them. */
+export interface SessionDevice {
+	browser?: string;
+	system?: string;
 }
 
 const browsers: [RegExp, string][] = [
@@ -140,12 +151,15 @@ const systems: [RegExp, string][] = [
 	[/Linux/, "Linux"],
 ];
 
-/** "Chrome on macOS" from a user agent, as far as it can be told. */
-function deviceName(userAgent: string | null | undefined) {
+/** The browser and the system in a user agent, as far as they can be told. */
+function deviceOf(userAgent: string | null | undefined): SessionDevice {
 	const find = (table: [RegExp, string][]) =>
 		table.find(([pattern]) => pattern.test(userAgent ?? ""))?.[1];
-	const browser = find(browsers);
-	const system = find(systems);
+	return { browser: find(browsers), system: find(systems) };
+}
+
+/** "Chrome on macOS". */
+function deviceName({ browser, system }: SessionDevice) {
 	if (browser && system) return `${browser} on ${system}`;
 	return browser ?? system ?? "Unknown device";
 }
@@ -166,6 +180,7 @@ export async function loadAccountSecurity(
 		options.sections.includes(section);
 	const formatDate =
 		options.formatDate ?? ((date: Date) => date.toLocaleDateString());
+	const formatDevice = options.formatDevice ?? deviceName;
 	const data: AccountSecurityData = {};
 	const current = unwrap(await client.getSession());
 	const listPasskeys = async () =>
@@ -195,7 +210,7 @@ export async function loadAccountSecurity(
 		data.sessions = (unwrap(await client.listSessions()) ?? []).map(
 			(session) => ({
 				id: session.token,
-				device: deviceName(session.userAgent),
+				device: formatDevice(deviceOf(session.userAgent)),
 				detail: [session.ipAddress, formatDate(new Date(session.updatedAt))]
 					.filter(Boolean)
 					.join(" · "),
