@@ -296,7 +296,7 @@ function InstallBlock() {
 													npx
 												</span>{" "}
 												<span className="text-neutral-700 dark:text-neutral-300">
-													skills add entro-auth/skills
+													skills add better-auth/skills
 												</span>
 											</>
 										) : (
@@ -313,7 +313,9 @@ function InstallBlock() {
 									<div className="relative">
 										{mode === "skills" ? (
 											<button
-												onClick={() => copy("npx skills add entro-auth/skills")}
+												onClick={() =>
+													copy("npx skills add better-auth/skills")
+												}
 												className="text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors p-1"
 												aria-label="Copy command"
 											>

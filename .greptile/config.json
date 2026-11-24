@@ -16,9 +16,9 @@
   "ignorePatterns": "**/pnpm-lock.yaml\n**/__snapshots__/**\n.changeset/*.md\n**/drizzle/meta/**",
   "context": {
     "repos": [
-      "entro-auth/better-call",
-      "entro-auth/better-fetch",
-      "entro-auth/utils"
+      "better-auth/better-call",
+      "better-auth/better-fetch",
+      "better-auth/utils"
     ]
   }
 }

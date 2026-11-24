@@ -74,7 +74,7 @@ export default async function Page({
 			}}
 			breadcrumb={{ enabled: false }}
 			editOnGithub={{
-				owner: "entro-auth",
+				owner: "entro314-labs",
 				repo: "entro-auth",
 				sha: versionSource.editBranch,
 				path: `docs/content/docs/${page.path}`,
