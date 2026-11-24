@@ -1,45 +1,98 @@
-import type { AuthProvider, AuthResult } from "./contract";
+import type { AuthProvider, AuthResult, SecondFactorMethod } from "./contract";
 import type { ClientResponse, SignInData } from "./response";
 import { toResult, unwrap } from "./response";
 
+type Credentials<Key extends string> = Record<Key | "password", string>;
+
 /**
- * The part of an Entro Auth client the handlers call. A client created with the
- * `emailOTPClient` plugin has the required members; `passkeyClient` adds
- * `signIn.passkey`.
+ * The part of an Entro Auth client the handlers call. Every client has the
+ * required members. Client plugins add the optional ones: `emailOTPClient` the
+ * emailed code, `usernameClient` usernames, `magicLinkClient` the sign-in
+ * link, `passkeyClient` passkeys and `twoFactorClient` the second step.
  */
 export interface SignInClient {
-	emailOtp: {
+	emailOtp?: {
 		sendVerificationOtp(input: {
 			email: string;
 			type: "sign-in";
 		}): Promise<ClientResponse<unknown>>;
 	};
 	signIn: {
-		emailOtp(input: {
+		emailOtp?(input: {
 			email: string;
 			otp: string;
 		}): Promise<ClientResponse<SignInData>>;
+		email(input: Credentials<"email">): Promise<ClientResponse<SignInData>>;
+		username?(
+			input: Credentials<"username">,
+		): Promise<ClientResponse<SignInData>>;
+		magicLink?(input: {
+			email: string;
+			callbackURL?: string;
+		}): Promise<ClientResponse<unknown>>;
 		social(input: {
 			provider: string;
 			callbackURL?: string;
 		}): Promise<ClientResponse<unknown>>;
 		passkey?(): Promise<ClientResponse<SignInData>>;
 	};
+	requestPasswordReset(input: {
+		email: string;
+		redirectTo?: string;
+	}): Promise<ClientResponse<unknown>>;
+	twoFactor?: {
+		verifyTotp(input: { code: string }): Promise<ClientResponse<SignInData>>;
+		verifyOtp(input: { code: string }): Promise<ClientResponse<SignInData>>;
+		verifyBackupCode(input: {
+			code: string;
+		}): Promise<ClientResponse<SignInData>>;
+		sendOtp(): Promise<ClientResponse<unknown>>;
+	};
 	signOut(): Promise<ClientResponse<unknown>>;
 }
 
+/** A way in the `SignIn` block can offer. */
+export type SignInMethod =
+	| "email-code"
+	| "password"
+	| "magic-link"
+	| "passkey"
+	| "social";
+
 export interface SignInHandlerOptions {
-	/** Where the browser lands after single sign-on. */
+	/**
+	 * The ways in your server has set up. The block offers these and no others.
+	 * They have to be named: a client answers for any plugin, installed or not,
+	 * so it cannot be asked.
+	 */
+	methods: SignInMethod[];
+	/** Where the browser lands after single sign-on or a sign-in link. */
 	callbackURL?: string;
+	/**
+	 * Your page that takes the reset token and the new password. With the
+	 * `password` method, adds "Forgot password?".
+	 */
+	resetPasswordURL?: string;
 }
 
-/** The handler props of the Iris UI `SignIn` block. */
+/**
+ * The handler props of the Iris UI `SignIn` block. The block offers only the
+ * ways in that have a handler here.
+ */
 export interface SignInHandlers {
-	onSendCode: (email: string) => Promise<void>;
-	onVerifyCode: (email: string, code: string) => Promise<AuthResult>;
-	onProvider: (provider: AuthProvider) => Promise<AuthResult>;
 	onSignOut: () => Promise<void>;
+	onSendCode?: (email: string) => Promise<void>;
+	onVerifyCode?: (email: string, code: string) => Promise<AuthResult>;
+	onPassword?: (identifier: string, password: string) => Promise<AuthResult>;
+	onForgotPassword?: (email: string) => Promise<void>;
+	onSendLink?: (email: string) => Promise<void>;
 	onPasskey?: () => Promise<AuthResult>;
+	onProvider?: (provider: AuthProvider) => Promise<AuthResult>;
+	onSecondFactor?: (
+		code: string,
+		method: SecondFactorMethod,
+	) => Promise<AuthResult>;
+	onSendSecondFactor?: () => Promise<void>;
 }
 
 const providerIds: Record<AuthProvider, string> = {
@@ -49,49 +102,113 @@ const providerIds: Record<AuthProvider, string> = {
 	Facebook: "facebook",
 };
 
+/** A client member a method needs, or the plugin to add when it is missing. */
+function need<Member>(member: Member | undefined, plugin: string): Member {
+	if (!member) {
+		throw new Error(`Add ${plugin}() to the auth client's plugins.`);
+	}
+	return member;
+}
+
 /**
  * The handler props that connect an Iris UI `SignIn` block to an Entro Auth
- * client.
+ * client, one set per method you name. Pass the block the `providers` your
+ * server has configured as well.
  *
  * @example
  * ```tsx
- * const handlers = signInHandlers(authClient, { callbackURL: "/dashboard" });
+ * const handlers = signInHandlers(authClient, {
+ * 	methods: ["password", "email-code", "social"],
+ * 	resetPasswordURL: "/reset-password",
+ * 	callbackURL: "/dashboard",
+ * });
  *
- * <SignIn {...handlers} onSignIn={() => router.push("/dashboard")} />
+ * <SignIn
+ * 	{...handlers}
+ * 	providers={["Google", "Facebook"]}
+ * 	onSignIn={() => router.push("/dashboard")}
+ * />
  * ```
  */
 export function signInHandlers(
 	client: SignInClient,
-	options: SignInHandlerOptions = {},
+	options: SignInHandlerOptions,
 ): SignInHandlers {
-	const signInWithPasskey = client.signIn.passkey?.bind(client.signIn);
-	return {
-		async onSendCode(email) {
-			unwrap(
-				await client.emailOtp.sendVerificationOtp({ email, type: "sign-in" }),
-			);
-		},
-		async onVerifyCode(email, code) {
-			return toResult(
-				unwrap(await client.signIn.emailOtp({ email, otp: code })),
-			);
-		},
-		async onProvider(provider) {
-			unwrap(
-				await client.signIn.social({
-					provider: providerIds[provider],
-					...(options.callbackURL ? { callbackURL: options.callbackURL } : {}),
-				}),
-			);
-			// Nothing to return: the client has sent the browser to the provider.
-		},
+	const { signIn } = client;
+	const { callbackURL, resetPasswordURL } = options;
+	const offers = (method: SignInMethod) => options.methods.includes(method);
+	const withCallback = callbackURL ? { callbackURL } : {};
+	const handlers: SignInHandlers = {
 		async onSignOut() {
 			unwrap(await client.signOut());
 		},
-		...(signInWithPasskey && {
-			async onPasskey() {
-				return toResult(unwrap(await signInWithPasskey()));
-			},
-		}),
 	};
+	if (offers("email-code")) {
+		const emailOtp = need(client.emailOtp, "emailOTPClient");
+		const verifyCode = need(signIn.emailOtp, "emailOTPClient");
+		handlers.onSendCode = async (email) => {
+			unwrap(await emailOtp.sendVerificationOtp({ email, type: "sign-in" }));
+		};
+		handlers.onVerifyCode = async (email, code) =>
+			toResult(unwrap(await verifyCode({ email, otp: code })));
+	}
+	if (offers("password")) {
+		handlers.onPassword = async (identifier, password) => {
+			if (identifier.includes("@")) {
+				return toResult(
+					unwrap(await signIn.email({ email: identifier, password })),
+				);
+			}
+			const withUsername = need(signIn.username, "usernameClient");
+			return toResult(
+				unwrap(await withUsername({ username: identifier, password })),
+			);
+		};
+		// Only a password sign in is answered with a second step.
+		handlers.onSecondFactor = async (code, method) => {
+			const twoFactor = need(client.twoFactor, "twoFactorClient");
+			const verified =
+				method === "totp"
+					? await twoFactor.verifyTotp({ code })
+					: method === "otp"
+						? await twoFactor.verifyOtp({ code })
+						: await twoFactor.verifyBackupCode({ code });
+			return toResult(unwrap(verified));
+		};
+		handlers.onSendSecondFactor = async () => {
+			unwrap(await need(client.twoFactor, "twoFactorClient").sendOtp());
+		};
+		if (resetPasswordURL) {
+			handlers.onForgotPassword = async (email) => {
+				unwrap(
+					await client.requestPasswordReset({
+						email,
+						redirectTo: resetPasswordURL,
+					}),
+				);
+			};
+		}
+	}
+	if (offers("magic-link")) {
+		const sendLink = need(signIn.magicLink, "magicLinkClient");
+		handlers.onSendLink = async (email) => {
+			unwrap(await sendLink({ email, ...withCallback }));
+		};
+	}
+	if (offers("passkey")) {
+		const withPasskey = need(signIn.passkey, "passkeyClient");
+		handlers.onPasskey = async () => toResult(unwrap(await withPasskey()));
+	}
+	if (offers("social")) {
+		handlers.onProvider = async (provider) => {
+			unwrap(
+				await signIn.social({
+					provider: providerIds[provider],
+					...withCallback,
+				}),
+			);
+			// Nothing to return: the client has sent the browser to the provider.
+		};
+	}
+	return handlers;
 }
