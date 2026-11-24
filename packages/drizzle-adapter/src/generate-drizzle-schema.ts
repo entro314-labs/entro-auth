@@ -121,9 +121,24 @@ export const generateDrizzleSchema: SchemaGenerator = async ({
 		schema: tables,
 		usePlural: adapterConfig?.usePlural,
 	});
+	/**
+	 * Whether a model, named by its key, its custom name or either in plural
+	 * form, belongs to a table whose migrations are disabled.
+	 */
+	const isMigrationDisabled = (model: string) =>
+		Object.entries(tables).some(([tableKey, table]) => {
+			if (table.disableMigrations !== true) return false;
+			const customModelName = table.modelName || tableKey;
+			return (
+				model === tableKey ||
+				model === customModelName ||
+				model === getModelName(tableKey) ||
+				model === getModelName(customModelName)
+			);
+		});
 	const resolvedIndexesByTable = resolveDatabaseSchemaIndexes(
 		Object.keys(tables)
-			.filter((tableKey) => !tables[tableKey]!.disableMigrations)
+			.filter((tableKey) => !isMigrationDisabled(tableKey))
 			.map((tableKey) => ({
 				fields: tables[tableKey]!.fields,
 				indexes: tables[tableKey]!.indexes,
@@ -339,12 +354,6 @@ export const generateDrizzleSchema: SchemaGenerator = async ({
 									name: getDatabaseFieldIndexName(modelName, fieldName, false),
 									on: [fieldName],
 								});
-							} else if (attr.index && attr.unique) {
-								indexes.push({
-									type: "uniqueIndex",
-									name: getDatabaseFieldIndexName(modelName, fieldName, true),
-									on: [fieldName],
-								});
 							}
 
 							if (
@@ -397,10 +406,13 @@ export const generateDrizzleSchema: SchemaGenerator = async ({
 								}
 							}
 
-							return `${fieldName}: ${type}${attr.required ? ".notNull()" : ""}${
+							const referencesDisabledModel =
+								attr.references && isMigrationDisabled(attr.references.model);
+
+							return `${fieldName}: ${type}${attr.required !== false ? ".notNull()" : ""}${
 								attr.unique ? ".unique()" : ""
 							}${
-								attr.references
+								attr.references && !referencesDisabledModel
 									? `.references(()=> ${getModelName(
 											attr.references.model,
 										)}.${getFieldName({ model: attr.references.model, field: attr.references.field })}, { onDelete: '${
@@ -449,7 +461,7 @@ export const generateDrizzleSchema: SchemaGenerator = async ({
 
 		for (const [fieldName, field] of foreignFields) {
 			const referencedModel = field.references!.model;
-			if (tables[referencedModel]?.disableMigrations) continue;
+			if (isMigrationDisabled(referencedModel)) continue;
 			const targetModelName = getModelName(referencedModel);
 			const fromField = getFieldName({ model: tableKey, field: fieldName });
 			const toField = getFieldName({

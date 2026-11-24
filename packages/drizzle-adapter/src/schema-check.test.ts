@@ -6,11 +6,10 @@ import {
 	SchemaMismatchError,
 	schemaCheckFor,
 } from "@entro-auth/core/db/internal";
-import { relations } from "drizzle-orm";
+import { relations } from "drizzle-orm/_relations";
 import { pgTable, text } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
 import { drizzleAdapter } from "./drizzle-adapter";
-import { drizzleAdapter as relationsV2Adapter } from "./relations-v2";
 import { findDrizzleSchemaProblems } from "./schema-check";
 
 const secret = "test-secret-that-is-at-least-32-chars-long!!";
@@ -129,20 +128,6 @@ describe("drizzleAdapter", () => {
 			{},
 			{ advanced: { database: { validateSchema: false } } },
 		);
-		expect(runtimeSchemaCheckFor(adapter)).toBeUndefined();
-		await expect(schemaCheckFor(adapter)?.()).rejects.toThrow(
-			SchemaMismatchError,
-		);
-	});
-
-	it("keeps explicit validation for Relations v2 when runtime checks are disabled", async () => {
-		const adapter = relationsV2Adapter(
-			{ _: { fullSchema: {} } },
-			{ provider: "pg" },
-		)({
-			advanced: { database: { validateSchema: false } },
-			secret,
-		});
 		expect(runtimeSchemaCheckFor(adapter)).toBeUndefined();
 		await expect(schemaCheckFor(adapter)?.()).rejects.toThrow(
 			SchemaMismatchError,

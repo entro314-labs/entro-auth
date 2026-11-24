@@ -9,6 +9,9 @@
     },
     {
       "path": "../core/tsconfig.json"
+    },
+    {
+      "path": "../drizzle-adapter/tsconfig.json"
     }
   ],
   "include": ["**/*.ts", "package.json"]
