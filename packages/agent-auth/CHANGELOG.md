@@ -1,5 +1,11 @@
 # @entro-auth/agent-auth
 
+## 1.8.0-beta.12
+
+### Minor Changes
+
+- 4723bd1: Add `@entro314labs/entro-auth-agent-auth`, the Agent Auth Protocol server plugin (agent identity, registration, and capability-based authorization), vendored from better-auth/agent-auth 0.6.2 and ported to this version.
+
 ## Unreleased
 
 Vendored from better-auth/agent-auth at `e89bd03` (`@better-auth/agent-auth` 0.6.2). For the history before that, see the upstream repository.

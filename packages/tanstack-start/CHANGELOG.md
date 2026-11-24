@@ -1,0 +1,7 @@
+# @entro314labs/entro-auth-tanstack-start
+
+## 1.8.0-beta.12
+
+### Minor Changes
+
+- 283b9ef: New package for TanStack Start. `authHandlers` are the handlers of the auth route, also for a server that builds its auth instance per request. `sessionToken` and `tokenStore` keep one session token (the `jwt` plugin) between the browser and the server for calling another API: the browser asks `/token` once and keeps the answer in a cookie, and a page rendered on the server sends that token instead of signing a new one.

@@ -1,5 +1,13 @@
 # @better-auth/oauth-provider
 
+## 1.8.0-beta.12
+
+### Patch Changes
+
+- 3cbe44f: Fix Client ID Metadata Document registration treating a failed insert as a registration race when the query parameters in the wrapped error message contain words such as "duplicate". The original database error is now returned.
+- 3653bd6: Fix `oauthProviderClient` requests without a body failing with a 415 error on pages with a signed OAuth query. The `oauth_query` body it adds is now sent as `application/json`.
+- 19e30f1: A token request that races with grant revocation now returns `invalid_grant` when a retry clears a database deadlock during token cleanup. Previously, the first failed delete returned HTTP 500.
+
 ## 1.8.0-beta.11
 
 ### Minor Changes

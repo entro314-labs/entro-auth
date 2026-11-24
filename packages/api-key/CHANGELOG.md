@@ -1,5 +1,12 @@
 # @better-auth/api-key
 
+## 1.8.0-beta.12
+
+### Patch Changes
+
+- 84ec73f: Listing API keys with a single database storage backend now pages in the database, so `total` is the matching count instead of being capped by the adapter's default `findMany` limit of 100.
+- 54a38b5: On Cloudflare Workers, a write to an API key reference list in secondary storage no longer hangs when an earlier request for the same reference ID ended without releasing its lock. A writer now stops waiting five seconds after it reaches the front of the queue and proceeds. If the earlier writer was only slow, the two writes can overlap and one update to the list can be lost.
+
 ## 1.8.0-beta.11
 
 ## 1.8.0-beta.10

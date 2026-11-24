@@ -1,5 +1,40 @@
 # auth
 
+## 1.8.0-beta.12
+
+### Patch Changes
+
+- 002a3e1: The CLI can be run with `pnpm dlx`. Its commands were `@entro314labs/entro-auth` (a package name, not a command name) and `auth`, so `pnpm dlx @entro314labs/entro-auth-cli generate` stopped with `ERR_PNPM_DLX_MULTIPLE_BINS`. They are now `entro-auth`, `entro-auth-cli` and `auth`.
+- 6a4d3bd: `auth info` now redacts secrets written in snake_case, kebab-case or uppercase (such as `api_key`), plural names like `authTokens`, private key passphrases, and values nested under a secret such as a private key JWK.
+- Updated dependencies [42bf00b]
+- Updated dependencies [c92ca95]
+- Updated dependencies [f165c71]
+- Updated dependencies [f165c71]
+- Updated dependencies [8377545]
+- Updated dependencies [3a4898a]
+- Updated dependencies [42c936c]
+- Updated dependencies [3cbe44f]
+- Updated dependencies [5c98756]
+- Updated dependencies [0ed0d40]
+- Updated dependencies [ca0f049]
+- Updated dependencies [6a63dd7]
+- Updated dependencies [9ba968e]
+- Updated dependencies [42c936c]
+- Updated dependencies [42c936c]
+- Updated dependencies [42c936c]
+- Updated dependencies [307a0d7]
+- Updated dependencies [63ccba5]
+- Updated dependencies [9f75618]
+- Updated dependencies [2a01305]
+- Updated dependencies [ce07e6b]
+- Updated dependencies [69ee3c9]
+- Updated dependencies [163ef46]
+- Updated dependencies [7c0c022]
+- Updated dependencies [abaab55]
+  - @entro314labs/entro-auth@1.8.0-beta.12
+  - @entro314labs/entro-auth-core@1.8.0-beta.12
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-beta.12
+
 ## 1.8.0-beta.11
 
 ### Patch Changes
