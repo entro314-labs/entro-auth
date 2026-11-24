@@ -19,7 +19,12 @@ import {
 } from "../../utils/password";
 import type { AccessControl, ArrayElement } from "../access";
 import { withTwoFactorClaim } from "../two-factor/claim";
-import { turnTwoFactorOff } from "../two-factor/verify-two-factor";
+import {
+	discardUnfinishedEnrollment,
+	secondSteps,
+	turnTwoFactorOff,
+	twoFactorIsOn,
+} from "../two-factor/verify-two-factor";
 import type { defaultStatements } from "./access";
 import { ADMIN_ERROR_CODES } from "./error-codes";
 import { hasPermission } from "./has-permission";
@@ -739,26 +744,43 @@ export const adminUpdateUser = (opts: AdminOptions) =>
 					ADMIN_ERROR_CODES.TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN,
 				);
 			}
+			const userId = ctx.body.userId;
 			const updatedUser =
 				twoFactorEnabled === undefined
-					? await ctx.context.internalAdapter.updateUser(
-							ctx.body.userId,
-							ctx.body.data,
-						)
-					: await withTwoFactorClaim(ctx, ctx.body.userId, (held) =>
-							twoFactorEnabled
-								? ctx.context.internalAdapter.updateUser(
-										ctx.body.userId,
-										ctx.body.data,
-									)
-								: turnTwoFactorOff(
-										ctx,
-										"twoFactor",
-										ctx.body.userId,
-										held,
-										ctx.body.data,
-									),
-						);
+					? await ctx.context.internalAdapter.updateUser(userId, ctx.body.data)
+					: await withTwoFactorClaim(ctx, userId, async (held, claim) => {
+							if (!twoFactorEnabled) {
+								return turnTwoFactorOff(
+									ctx,
+									"twoFactor",
+									userId,
+									held,
+									claim,
+									ctx.body.data,
+								);
+							}
+							if (!(await twoFactorIsOn(ctx, userId))) {
+								// Turned on from outside the account: a setup the
+								// account left unfinished goes, as it does when sent
+								// codes are turned on, so what is left to take the
+								// second step is a sent code or a passkey. With
+								// neither, the account could not sign in again.
+								if ((await secondSteps(ctx, userId, null)).length === 0) {
+									throw APIError.from(
+										"BAD_REQUEST",
+										ADMIN_ERROR_CODES.TWO_FACTOR_NEEDS_A_SECOND_STEP,
+									);
+								}
+								await discardUnfinishedEnrollment(
+									ctx,
+									"twoFactor",
+									userId,
+									held,
+								);
+							}
+							held();
+							return claim.updateUser(ctx.body.data);
+						});
 
 			// Match the ban-user endpoint: banning a user must revoke their sessions.
 			if (updateData.banned === true) {

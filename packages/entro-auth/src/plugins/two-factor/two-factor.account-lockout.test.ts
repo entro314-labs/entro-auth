@@ -4,11 +4,10 @@ import type {
 	GenericEndpointContext,
 } from "@entro-auth/core";
 import type { DBAdapter } from "@entro-auth/core/db/adapter";
-import { createAdapterFactory } from "@entro-auth/core/db/adapter";
 import { describe, expect, it } from "vitest";
-import { memoryAdapter } from "../../adapters/memory-adapter";
 import { symmetricDecrypt } from "../../crypto";
 import { convertSetCookieToCookie } from "../../test-utils/headers";
+import { adapterWithoutAtomicMethods } from "../../test-utils/legacy-adapter";
 import { getTestInstance } from "../../test-utils/test-instance";
 import type { User } from "../../types";
 import { DEFAULT_SECRET } from "../../utils/constants";
@@ -22,54 +21,6 @@ import { recordTwoFactorFailure } from "./verify-two-factor";
  * and across factors (TOTP, email-OTP, backup codes), and resets on a
  * successful verification.
  */
-
-function createDbWithoutAtomicMethods() {
-	const database = memoryAdapter({
-		user: [],
-		session: [],
-		account: [],
-		verification: [],
-		twoFactor: [],
-	});
-	return (options: EntroAuthOptions) => {
-		const native = database(options);
-		return createAdapterFactory({
-			config: { adapterId: "legacy-memory" },
-			adapter: () => ({
-				create: ({ model, data }) =>
-					native.create({ model, data, forceAllowId: true }),
-				findOne: ({ model, where, select }) =>
-					native.findOne({ model, where, select }),
-				findMany: async <T>({
-					model,
-					where,
-					limit,
-					offset,
-					sortBy,
-					select,
-				}: Parameters<DBAdapter["findMany"]>[0]) =>
-					(await native.findMany({
-						model,
-						where,
-						limit,
-						offset,
-						sortBy,
-						select,
-					})) as T[],
-				update: ({ model, where, update }) =>
-					native.update({
-						model,
-						where,
-						update: update as Record<string, unknown>,
-					}),
-				updateMany: native.updateMany,
-				delete: native.delete,
-				deleteMany: native.deleteMany,
-				count: native.count,
-			}),
-		})(options);
-	};
-}
 
 async function setup(
 	accountLockout?: TwoFactorOptions["accountLockout"],
@@ -170,7 +121,7 @@ describe("two-factor: account-level lockout across challenges", () => {
 	it("enforces account lockout through legacy adapter fallbacks", async () => {
 		const { startChallenge, verifyBackup, backupCodes } = await setup(
 			{ maxFailedAttempts: 3 },
-			createDbWithoutAtomicMethods(),
+			adapterWithoutAtomicMethods(),
 		);
 		const challenges = await Promise.all(
 			Array.from({ length: 3 }, () => startChallenge()),
@@ -189,7 +140,7 @@ describe("two-factor: account-level lockout across challenges", () => {
 	it("consumes an email OTP once through legacy adapter fallbacks", async () => {
 		const { auth, startChallenge, getOtp } = await setup(
 			undefined,
-			createDbWithoutAtomicMethods(),
+			adapterWithoutAtomicMethods(),
 		);
 		const headers = await startChallenge();
 		await auth.api.sendTwoFactorOTP({ body: {}, headers });
@@ -217,7 +168,7 @@ describe("two-factor: account-level lockout across challenges", () => {
 	it("allows a backup code to be consumed once through legacy adapter fallbacks", async () => {
 		const { startChallenge, verifyBackup, backupCodes } = await setup(
 			undefined,
-			createDbWithoutAtomicMethods(),
+			adapterWithoutAtomicMethods(),
 		);
 		const challenges = await Promise.all([startChallenge(), startChallenge()]);
 		const responses = await Promise.all(

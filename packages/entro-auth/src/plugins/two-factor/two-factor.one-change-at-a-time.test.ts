@@ -3,6 +3,7 @@ import { createOTP } from "@better-auth/utils/otp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { memoryAdapter } from "../../adapters/memory-adapter";
 import { convertSetCookieToCookie } from "../../test-utils/headers";
+import { adapterWithoutAtomicMethods } from "../../test-utils/legacy-adapter";
 import { getTestInstance } from "../../test-utils/test-instance";
 import { twoFactor } from ".";
 
@@ -136,9 +137,11 @@ describe("two changes to one account's two-factor at the same moment", () => {
 		} = await signedIn();
 		const session = await turnOnBySentCodes();
 		const started = await startApp(session);
-		const drop = adapter.delete.bind(adapter);
+		const drop = adapter.consumeOne.bind(adapter);
 		let other: Response | undefined;
-		vi.spyOn(adapter, "delete").mockImplementation(async (query) => {
+		vi.spyOn(adapter, "consumeOne").mockImplementation((async (
+			query: Parameters<typeof drop>[0],
+		) => {
 			// Two-factor is off by now, and its row is not deleted yet.
 			if (query.model === "twoFactor") {
 				other = await auth.api.verifyTOTP({
@@ -148,7 +151,7 @@ describe("two changes to one account's two-factor at the same moment", () => {
 				});
 			}
 			return drop(query);
-		});
+		}) as typeof adapter.consumeOne);
 
 		await auth.api.disableTwoFactor({ body: { password }, headers: session });
 
@@ -161,9 +164,11 @@ describe("two changes to one account's two-factor at the same moment", () => {
 		const { auth, adapter, headers, password, rows, isOn, startApp, told } =
 			await signedIn();
 		const started = await startApp();
-		const dropAll = adapter.deleteMany.bind(adapter);
+		const dropAll = adapter.consumeOne.bind(adapter);
 		let other: Response | undefined;
-		vi.spyOn(adapter, "deleteMany").mockImplementation(async (query) => {
+		vi.spyOn(adapter, "consumeOne").mockImplementation((async (
+			query: Parameters<typeof dropAll>[0],
+		) => {
 			// Two-factor was found off, and the setup is not discarded yet.
 			if (query.model === "twoFactor") {
 				other = await auth.api.verifyTOTP({
@@ -173,7 +178,7 @@ describe("two changes to one account's two-factor at the same moment", () => {
 				});
 			}
 			return dropAll(query);
-		});
+		}) as typeof adapter.consumeOne);
 
 		await auth.api.enableTwoFactor({
 			body: { password, method: "otp" },
@@ -361,6 +366,10 @@ describe("the claim on an account, whatever the database", () => {
 		{
 			database: "a database that numbers its own rows",
 			config: { advanced: { database: { generateId: "serial" as const } } },
+		},
+		{
+			database: "an adapter without the atomic methods",
+			config: { database: adapterWithoutAtomicMethods() },
 		},
 		{
 			database: "the in-memory adapter",

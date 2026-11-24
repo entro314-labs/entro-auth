@@ -38,10 +38,12 @@ import type {
 } from "./types";
 import {
 	discardUnfinishedEnrollment,
+	secondSteps,
 	turnTwoFactorOff,
 	twoFactorIsOn,
 } from "./verify-two-factor";
 
+export type { TwoFactorClaim } from "./claim";
 export { withTwoFactorClaim } from "./claim";
 export {
 	BACKUP_CODES_ONLY,
@@ -367,7 +369,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 
 					// One change at a time to an account's two-factor: what is
 					// decided below is read after the claim is taken.
-					return withTwoFactorClaim(ctx, user.id, async (held) => {
+					return withTwoFactorClaim(ctx, user.id, async (held, claim) => {
 						if (method === "passkey") {
 							if (!passkeySecondFactorEnabled(ctx)) {
 								throw APIError.from(
@@ -448,12 +450,9 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 								held,
 							);
 							held();
-							const updatedUser = await ctx.context.internalAdapter.updateUser(
-								user.id,
-								{
-									twoFactorEnabled: true,
-								},
-							);
+							const updatedUser = await claim.updateUser({
+								twoFactorEnabled: true,
+							});
 							const newSession =
 								await ctx.context.internalAdapter.createSession(
 									updatedUser.id,
@@ -528,12 +527,9 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						}
 						if (options?.skipVerificationOnEnable) {
 							held();
-							const updatedUser = await ctx.context.internalAdapter.updateUser(
-								user.id,
-								{
-									twoFactorEnabled: true,
-								},
-							);
+							const updatedUser = await claim.updateUser({
+								twoFactorEnabled: true,
+							});
 							const newSession =
 								await ctx.context.internalAdapter.createSession(
 									updatedUser.id,
@@ -643,8 +639,11 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 					// Under the account's claim: a setup must not be finished
 					// between these two writes, which would leave two-factor on
 					// with its row deleted.
-					const updatedUser = await withTwoFactorClaim(ctx, user.id, (held) =>
-						turnTwoFactorOff(ctx, opts.twoFactorTable, user.id, held),
+					const updatedUser = await withTwoFactorClaim(
+						ctx,
+						user.id,
+						(held, claim) =>
+							turnTwoFactorOff(ctx, opts.twoFactorTable, user.id, held, claim),
 					);
 					const newSession = await ctx.context.internalAdapter.createSession(
 						updatedUser.id,
@@ -820,49 +819,16 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							ctx.context.secret,
 							twoFactorCookie.attributes,
 						);
-						const twoFactorMethods: string[] = [];
-
-						/**
-						 * totp requires per-user setup, so we check
-						 * that the user actually has a secret stored.
-						 */
 						const userTwoFactor =
 							await ctx.context.adapter.findOne<TwoFactorTable>({
 								model: opts.twoFactorTable,
-								where: [
-									{
-										field: "userId",
-										value: data.user.id,
-									},
-								],
+								where: [{ field: "userId", value: data.user.id }],
 							});
-						if (
-							!options?.totpOptions?.disable &&
-							userTwoFactor &&
-							userTwoFactor.verified !== false &&
-							userTwoFactor.secret !== BACKUP_CODES_ONLY
-						) {
-							twoFactorMethods.push("totp");
-						}
-
-						/**
-						 * otp is server-level — if sendOTP is configured,
-						 * any user with 2fa enabled can receive a code.
-						 */
-						if (options?.otpOptions?.sendOTP) {
-							twoFactorMethods.push("otp");
-						}
-
-						/**
-						 * passkey is per-user too: offered when the passkey plugin
-						 * allows it and the user has one registered.
-						 */
-						if (
-							passkeySecondFactorEnabled(ctx) &&
-							(await hasPasskey(ctx, data.user.id))
-						) {
-							twoFactorMethods.push("passkey");
-						}
+						const twoFactorMethods = await secondSteps(
+							ctx,
+							data.user.id,
+							userTwoFactor,
+						);
 
 						return ctx.json({
 							twoFactorRedirect: true,

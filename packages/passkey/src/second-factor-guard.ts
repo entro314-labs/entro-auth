@@ -28,7 +28,8 @@ import type { PasskeyOptions } from "./types";
  * moment, each seeing the other's still there, and one could remove the last
  * while a setup that needs it is being finished. The look and the delete are
  * therefore made under the account's claim, as that finish is: one at a time
- * (see `withTwoFactorClaim` in the two-factor plugin).
+ * (see `withTwoFactorClaim` in the two-factor plugin). The delete itself is
+ * announced in the claim, so that it holds even when it lands late.
  */
 export async function deletePasskeyUnlessOnlySecondFactor(
 	ctx: GenericEndpointContext,
@@ -69,7 +70,7 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 		return !(row && row.verified !== false && row.secret !== BACKUP_CODES_ONLY);
 	};
 
-	await withTwoFactorClaim(ctx, userId, async (held) => {
+	await withTwoFactorClaim(ctx, userId, async (held, claim) => {
 		if (
 			(await needsPasskey()) &&
 			(await adapter.count({ model: "passkey", where: byUser })) <= 1
@@ -80,7 +81,13 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 			);
 		}
 		held();
+		// A delete cannot be made conditional on the claim, so it is announced
+		// in it first: if the delete is still on its way when the claim runs
+		// out, whoever takes the account over deletes the passkey before it
+		// counts any. Nothing that can fail stands between the two.
+		await claim.removingPasskey(passkeyId);
 		await adapter.delete({ model: "passkey", where: byId });
+		await claim.removedPasskey();
 	});
 }
 

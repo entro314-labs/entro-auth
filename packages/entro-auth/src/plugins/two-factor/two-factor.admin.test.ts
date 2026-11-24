@@ -22,11 +22,11 @@ const codeFor = (totpURI: string) => {
  * and turning it off removes the row as `disable` does.
  */
 describe("an admin changing an account's two-factor", () => {
-	async function setup() {
+	async function setup({ sentCodes = true } = {}) {
 		const { auth, signInWithTestUser } = await getTestInstance({
 			plugins: [
 				admin(),
-				twoFactor({ otpOptions: { sendOTP: async () => {} } }),
+				twoFactor(sentCodes ? { otpOptions: { sendOTP: async () => {} } } : {}),
 			],
 		});
 		const { adapter, internalAdapter } = await auth.$context;
@@ -194,5 +194,34 @@ describe("an admin changing an account's two-factor", () => {
 
 		expect(await isOn()).toBe(true);
 		expect(await rows()).toBe(1);
+	});
+
+	it("does not turn it on for an account that has nothing to take the second step with", async () => {
+		const { update, isOn } = await setup({ sentCodes: false });
+
+		const refused = await update({ twoFactorEnabled: true });
+
+		expect(refused.status).toBe(400);
+		expect(await refused.json()).toMatchObject({
+			code: "TWO_FACTOR_NEEDS_A_SECOND_STEP",
+		});
+		// The account would have been asked for a step nobody can take.
+		expect(await isOn()).toBe(false);
+	});
+
+	it("turns it on where a sent code can take the step, without the setup the account left", async () => {
+		const { auth, headersOfAda, update, rows, isOn } = await setup();
+		// Ada started an app setup and left it: its backup codes must not
+		// start working because somebody else turned two-factor on.
+		await auth.api.enableTwoFactor({
+			body: { password: "correct horse battery" },
+			headers: headersOfAda(),
+		});
+		expect(await rows()).toBe(1);
+
+		expect((await update({ twoFactorEnabled: true })).status).toBe(200);
+
+		expect(await isOn()).toBe(true);
+		expect(await rows()).toBe(0);
 	});
 });

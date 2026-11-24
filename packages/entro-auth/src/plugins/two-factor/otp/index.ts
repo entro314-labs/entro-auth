@@ -11,6 +11,7 @@ import {
 } from "../../../crypto";
 import { parseUserOutput } from "../../../db/schema";
 import { PACKAGE_VERSION } from "../../../version";
+import type { TwoFactorClaim } from "../claim";
 import { withTwoFactorClaim } from "../claim";
 import { TWO_FACTOR_ERROR_CODES } from "../error-code";
 import type {
@@ -320,7 +321,7 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 			const { session, key, valid, invalid } = await verifyTwoFactor(ctx);
 			const isSignIn = !session.session;
 			const twoFactorTable = "twoFactor";
-			const verify = async (held?: () => void) => {
+			const verify = async (held?: () => void, claim?: TwoFactorClaim) => {
 				// Account-level lockout shares one counter across all factors, so OTP
 				// failures count toward and are blocked by the same lock as TOTP and
 				// backup codes whenever the account has a twoFactor row. OTP-only
@@ -379,7 +380,7 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 					// Whether two-factor is on comes from the database: a session can
 					// lag behind it.
 					if (!(await twoFactorIsOn(ctx, session.user.id))) {
-						if (!session.session) {
+						if (!session.session || !claim) {
 							throw APIError.from(
 								"BAD_REQUEST",
 								BASE_ERROR_CODES.FAILED_TO_CREATE_SESSION,
@@ -392,12 +393,9 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 							held,
 						);
 						held?.();
-						const updatedUser = await ctx.context.internalAdapter.updateUser(
-							session.user.id,
-							{
-								twoFactorEnabled: true,
-							},
-						);
+						const updatedUser = await claim.updateUser({
+							twoFactorEnabled: true,
+						});
 						const newSession = await ctx.context.internalAdapter.createSession(
 							session.user.id,
 							false,

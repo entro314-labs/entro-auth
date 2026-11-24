@@ -335,7 +335,7 @@ describe("authenticator app setups started at the same moment", () => {
 		});
 		const session = convertSetCookieToCookie(on.headers);
 		// Two-factor is turned off, and the row is not deleted.
-		vi.spyOn(adapter, "delete").mockRejectedValueOnce(
+		vi.spyOn(adapter, "consumeOne").mockRejectedValueOnce(
 			new Error("the database went away"),
 		);
 		await expect(
