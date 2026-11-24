@@ -24,7 +24,9 @@ export const ADMIN_ERROR_CODES = defineErrorCodes({
 	YOU_ARE_NOT_ALLOWED_TO_GET_USER: "You are not allowed to get user",
 	NO_DATA_TO_UPDATE: "No data to update",
 	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
-		"The claim on an account's two-factor cannot be updated",
+		"The claim on an account's two-factor cannot be set",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled must be true or false",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: "You are not allowed to update users",
 	YOU_CANNOT_REMOVE_YOURSELF: "You cannot remove yourself",
 	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:

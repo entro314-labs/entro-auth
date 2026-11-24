@@ -91,8 +91,13 @@ export async function withTwoFactorClaim<T>(
 	let claimed = await take(null);
 	if (!claimed) {
 		const held = await current();
-		// Released since, or run out: taken from exactly what was seen.
-		if (held === null || Number.parseInt(held, 10) < Date.now()) {
+		// Released since, or not a claim that is running: taken from exactly
+		// what was seen. Only a time that lies ahead is one, and no further
+		// ahead than twice what a claim lasts, which leaves room for another
+		// server's clock: whatever else the member holds, however it came to
+		// hold it, must not keep the account for good.
+		const left = held === null ? 0 : Number.parseInt(held, 10) - Date.now();
+		if (!(left > 0 && left <= 2 * CLAIM_SECONDS * 1000)) {
 			claimed = await take(held);
 		}
 	}
