@@ -29,7 +29,7 @@
  *   `better-auth/better-auth` repository guards, so they do not run here
  */
 import { execFileSync } from "node:child_process";
-import { lstatSync, readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 /** Paths this fork does not ship. */
 const STRIPPED_PATHS = [
@@ -210,8 +210,18 @@ function renameChangeset(text) {
 for (const path of STRIPPED_PATHS) {
 	git("rm", "-r", "-q", "--ignore-unmatch", "--", path);
 }
-if (trackedFiles().some((file) => file.startsWith("packages/better-auth/"))) {
-	git("mv", "packages/better-auth", "packages/entro-auth");
+const mainPackageFiles = trackedFiles().filter((file) =>
+	file.startsWith("packages/better-auth/"),
+);
+if (mainPackageFiles.length > 0) {
+	// The target can already hold untracked build output, where moving the
+	// whole directory would nest it. Move its entries one by one instead.
+	mkdirSync("packages/entro-auth", { recursive: true });
+	for (const entry of new Set(
+		mainPackageFiles.map((file) => file.split("/")[2]),
+	)) {
+		git("mv", "packages/better-auth/" + entry, "packages/entro-auth/" + entry);
+	}
 }
 
 let changed = 0;
@@ -238,6 +248,13 @@ for (const file of trackedFiles()) {
 	}
 	if (file === ".cspell/custom-words.txt" && !/^entro$/m.test(after)) {
 		after = after.replace(/\n*$/, "\nentro\n");
+	}
+	if (file === ".changeset/pre.json") {
+		// Prerelease mode lists every package's starting version.
+		after = dropStrippedDependencies(after).replace(
+			/^(\s*)"auth":/m,
+			'$1"@entro-auth/cli":',
+		);
 	}
 	if (file === "packages/cli/test/get-config.test.ts") {
 		// These fixtures only need some adapter to load a config through.

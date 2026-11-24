@@ -69,7 +69,7 @@ async function bootScenario(
 	}: {
 		disableJwtPlugin?: boolean;
 		jwtIssuer?: string;
-		testWith?: "sqlite" | "postgres" | "mongodb" | "mysql";
+		testWith?: "sqlite" | "postgres" | "mysql";
 		plugins?: EntroAuthPlugin[];
 		advanced?: EntroAuthOptions["advanced"];
 	} = {},
@@ -1517,138 +1517,135 @@ describe("oauthTokenExchange consent reference", () => {
  *
  * @see https://github.com/better-auth/better-auth/issues/8023
  */
-describe.each(["postgres", "mongodb"] as const)(
-	"oauthTokenExchange on %s",
-	(testWith) => {
-		const orgClaim = "https://example.com/org";
-		const withReference = {
-			postLogin: {
-				page: "/select-organization",
-				shouldRedirect: () => false,
-				consentReferenceId: () => "org_1",
+describe.each(["postgres"] as const)("oauthTokenExchange on %s", (testWith) => {
+	const orgClaim = "https://example.com/org";
+	const withReference = {
+		postLogin: {
+			page: "/select-organization",
+			shouldRedirect: () => false,
+			consentReferenceId: () => "org_1",
+		},
+		customAccessTokenClaims: ({ referenceId }) =>
+			referenceId ? { [orgClaim]: referenceId } : {},
+	} satisfies Partial<OAuthOptions<Scope[]>>;
+
+	const createConsent = async (
+		auth: Awaited<ReturnType<typeof bootScenario>>["auth"],
+		data: Record<string, unknown>,
+	) =>
+		(await auth.$context).adapter.create({
+			model: "oauthConsent",
+			data: {
+				scopes: ["read"],
+				resources: [mcp, api],
+				createdAt: new Date(),
+				updatedAt: new Date(),
+				...data,
 			},
-			customAccessTokenClaims: ({ referenceId }) =>
-				referenceId ? { [orgClaim]: referenceId } : {},
-		} satisfies Partial<OAuthOptions<Scope[]>>;
-
-		const createConsent = async (
-			auth: Awaited<ReturnType<typeof bootScenario>>["auth"],
-			data: Record<string, unknown>,
-		) =>
-			(await auth.$context).adapter.create({
-				model: "oauthConsent",
-				data: {
-					scopes: ["read"],
-					resources: [mcp, api],
-					createdAt: new Date(),
-					updatedAt: new Date(),
-					...data,
-				},
-			});
-
-		it("keeps the reference and checks consent under it", async () => {
-			const { auth, exchanger, userTokenForMcp, exchangeAs } =
-				await bootScenario({}, { testWith }, withReference);
-			const untrusted = await exchanger({
-				resources: [mcp, api],
-				skip_consent: false,
-			});
-			const subject = await userTokenForMcp();
-			const userId = decodeJwt(subject.access_token).sub;
-			await createConsent(auth, {
-				clientId: untrusted.client_id,
-				userId,
-				referenceId: "org_2",
-			});
-			const denied = await exchangeAs(untrusted, subject.access_token);
-			expect(denied.error?.error_description).toMatch(/consented/);
-
-			await createConsent(auth, {
-				clientId: untrusted.client_id,
-				userId,
-				referenceId: "org_1",
-			});
-			const { data, error } = await exchangeAs(untrusted, subject.access_token);
-			expect(error).toBeNull();
-			expect(decodeJwt(data!.access_token)).toMatchObject({
-				reference_id: "org_1",
-				[orgClaim]: "org_1",
-			});
 		});
 
-		it("matches only consent stored without a reference for a subject without one", async () => {
-			const { auth, exchanger, userTokenForMcp, exchangeAs } =
-				await bootScenario({}, { testWith });
-			const untrusted = await exchanger({
-				resources: [mcp, api],
-				skip_consent: false,
-			});
-			const subject = await userTokenForMcp();
-			const userId = decodeJwt(subject.access_token).sub;
-			await createConsent(auth, {
-				clientId: untrusted.client_id,
-				userId,
-				referenceId: "org_1",
-			});
-			const denied = await exchangeAs(untrusted, subject.access_token);
-			expect(denied.error?.error_description).toMatch(/consented/);
-
-			await createConsent(auth, { clientId: untrusted.client_id, userId });
-			const { error } = await exchangeAs(untrusted, subject.access_token);
-			expect(error).toBeNull();
-
-			// An empty reference is no reference too.
-			const blank = await exchanger({
-				resources: [mcp, api],
-				skip_consent: false,
-			});
-			await createConsent(auth, {
-				clientId: blank.client_id,
-				userId,
-				referenceId: "",
-			});
-			const blankExchange = await exchangeAs(blank, subject.access_token);
-			expect(blankExchange.error).toBeNull();
+	it("keeps the reference and checks consent under it", async () => {
+		const { auth, exchanger, userTokenForMcp, exchangeAs } = await bootScenario(
+			{},
+			{ testWith },
+			withReference,
+		);
+		const untrusted = await exchanger({
+			resources: [mcp, api],
+			skip_consent: false,
 		});
-
-		it("exchanges an opaque subject token and rejects it once revoked", async () => {
-			const {
-				createClient,
-				introspect,
-				postForm,
-				userTokenForMcp,
-				exchangeAs,
-			} = await bootScenario({}, { testWith }, withReference);
-			const bff = await createClient({
-				grant_types: ["authorization_code", TOKEN_EXCHANGE_GRANT_TYPE],
-				redirect_uris: [redirectUri],
-				scope: "openid read",
-				skip_consent: true,
-				resources: [api],
-			});
-			const subject = await userTokenForMcp({
-				scope: "openid read",
-				requester: bff,
-				resource: null,
-			});
-			expect((await introspect(subject.access_token, bff))?.reference_id).toBe(
-				"org_1",
-			);
-			const { data, error } = await exchangeAs(bff, subject.access_token);
-			expect(error).toBeNull();
-			expect(decodeJwt(data!.access_token).reference_id).toBe("org_1");
-
-			await postForm("/oauth2/revoke", {
-				token: subject.access_token,
-				token_type_hint: "access_token",
-				client_id: bff.client_id,
-				client_secret: bff.client_secret!,
-			});
-			const revoked = await exchangeAs(bff, subject.access_token);
-			expect(revoked.error?.error_description).toBe("subject_token is invalid");
+		const subject = await userTokenForMcp();
+		const userId = decodeJwt(subject.access_token).sub;
+		await createConsent(auth, {
+			clientId: untrusted.client_id,
+			userId,
+			referenceId: "org_2",
 		});
-	},
-);
+		const denied = await exchangeAs(untrusted, subject.access_token);
+		expect(denied.error?.error_description).toMatch(/consented/);
+
+		await createConsent(auth, {
+			clientId: untrusted.client_id,
+			userId,
+			referenceId: "org_1",
+		});
+		const { data, error } = await exchangeAs(untrusted, subject.access_token);
+		expect(error).toBeNull();
+		expect(decodeJwt(data!.access_token)).toMatchObject({
+			reference_id: "org_1",
+			[orgClaim]: "org_1",
+		});
+	});
+
+	it("matches only consent stored without a reference for a subject without one", async () => {
+		const { auth, exchanger, userTokenForMcp, exchangeAs } = await bootScenario(
+			{},
+			{ testWith },
+		);
+		const untrusted = await exchanger({
+			resources: [mcp, api],
+			skip_consent: false,
+		});
+		const subject = await userTokenForMcp();
+		const userId = decodeJwt(subject.access_token).sub;
+		await createConsent(auth, {
+			clientId: untrusted.client_id,
+			userId,
+			referenceId: "org_1",
+		});
+		const denied = await exchangeAs(untrusted, subject.access_token);
+		expect(denied.error?.error_description).toMatch(/consented/);
+
+		await createConsent(auth, { clientId: untrusted.client_id, userId });
+		const { error } = await exchangeAs(untrusted, subject.access_token);
+		expect(error).toBeNull();
+
+		// An empty reference is no reference too.
+		const blank = await exchanger({
+			resources: [mcp, api],
+			skip_consent: false,
+		});
+		await createConsent(auth, {
+			clientId: blank.client_id,
+			userId,
+			referenceId: "",
+		});
+		const blankExchange = await exchangeAs(blank, subject.access_token);
+		expect(blankExchange.error).toBeNull();
+	});
+
+	it("exchanges an opaque subject token and rejects it once revoked", async () => {
+		const { createClient, introspect, postForm, userTokenForMcp, exchangeAs } =
+			await bootScenario({}, { testWith }, withReference);
+		const bff = await createClient({
+			grant_types: ["authorization_code", TOKEN_EXCHANGE_GRANT_TYPE],
+			redirect_uris: [redirectUri],
+			scope: "openid read",
+			skip_consent: true,
+			resources: [api],
+		});
+		const subject = await userTokenForMcp({
+			scope: "openid read",
+			requester: bff,
+			resource: null,
+		});
+		expect((await introspect(subject.access_token, bff))?.reference_id).toBe(
+			"org_1",
+		);
+		const { data, error } = await exchangeAs(bff, subject.access_token);
+		expect(error).toBeNull();
+		expect(decodeJwt(data!.access_token).reference_id).toBe("org_1");
+
+		await postForm("/oauth2/revoke", {
+			token: subject.access_token,
+			token_type_hint: "access_token",
+			client_id: bff.client_id,
+			client_secret: bff.client_secret!,
+		});
+		const revoked = await exchangeAs(bff, subject.access_token);
+		expect(revoked.error?.error_description).toBe("subject_token is invalid");
+	});
+});
 
 /**
  * A service that exchanges with an actor token. `delegator` can get its own
