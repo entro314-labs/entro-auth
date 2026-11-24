@@ -1,9 +1,9 @@
 import type { AuthMiddleware } from "../api";
-import type { BetterAuthPlugin, HookEndpointContext } from "../types/plugin";
+import type { EntroAuthPlugin, HookEndpointContext } from "../types/plugin";
 
-const completionKey = Symbol.for("better-auth.internal.auth-completion");
+const completionKey = Symbol.for("entro-auth.internal.auth-completion");
 const pendingSecondFactorUserKey = Symbol.for(
-	"better-auth.internal.pending-second-factor-user",
+	"entro-auth.internal.pending-second-factor-user",
 );
 
 /**
@@ -17,7 +17,7 @@ export type InternalAuthCompletion = {
 /**
  * @internal Register a first-party completion consumer without a public plugin hook.
  */
-export function registerInternalAuthCompletion<T extends BetterAuthPlugin>(
+export function registerInternalAuthCompletion<T extends EntroAuthPlugin>(
 	plugin: T,
 	completion: InternalAuthCompletion,
 ): T {
@@ -31,7 +31,7 @@ export function registerInternalAuthCompletion<T extends BetterAuthPlugin>(
  * @internal Read the private completion registration during dispatch.
  */
 export function getInternalAuthCompletion(
-	plugin: BetterAuthPlugin,
+	plugin: EntroAuthPlugin,
 ): InternalAuthCompletion | null {
 	const candidate: unknown = Reflect.get(plugin, completionKey);
 	if (

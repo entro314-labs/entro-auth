@@ -1,6 +1,6 @@
-import { createMcpProtectedRequestHandler, mcp } from "@better-auth/mcp";
-import type { OAuthClientResource } from "@better-auth/oauth-provider";
-import { oauthProviderClient } from "@better-auth/oauth-provider/client";
+import { createMcpProtectedRequestHandler, mcp } from "@entro-auth/mcp";
+import type { OAuthClientResource } from "@entro-auth/oauth-provider";
+import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
 import type {
 	OAuthClientInformationContext,
 	OAuthClientProvider,
@@ -16,9 +16,9 @@ import {
 } from "@modelcontextprotocol/client";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { createAuthClient } from "better-auth/client";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import { createAuthClient } from "entro-auth/client";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cimd } from "./index";
 
@@ -305,7 +305,7 @@ describe("CIMD-first MCP authorization with the official SDK v2", async () => {
 	const sdkHandler = createMcpHandler(
 		() => {
 			const server = new McpServer({
-				name: "better-auth-cimd-acceptance",
+				name: "entro-auth-cimd-acceptance",
 				version: "1.0.0",
 			});
 			server.registerTool("greet", {}, async () => ({

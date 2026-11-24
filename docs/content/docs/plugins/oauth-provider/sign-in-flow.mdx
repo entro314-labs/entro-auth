@@ -5,11 +5,11 @@ title: Sign-in and consent screens
 description: Build the login, consent, and account screens that the authorize endpoint redirects to.
 ---
 
-When a client sends a user to `/oauth2/authorize`, Better Auth redirects the user through pages you host: login, optional account steps, and consent.
+When a client sends a user to `/oauth2/authorize`, Entro Auth redirects the user through pages you host: login, optional account steps, and consent.
 
 ## How the redirect works
 
-To stop anyone from changing the authorize parameters while the user moves through your pages, each redirect carries the original parameters as a signed query. Your pages pass it back as `oauth_query`, and Better Auth verifies it before resuming. A query that was changed or has expired fails with an `invalid_signature` error. For example, a query with a different `redirect_uri` fails. The signature covers every authorize parameter, including custom ones, and expires after `codeExpiresIn` (10 minutes by default).
+To stop anyone from changing the authorize parameters while the user moves through your pages, each redirect carries the original parameters as a signed query. Your pages pass it back as `oauth_query`, and Entro Auth verifies it before resuming. A query that was changed or has expired fails with an `invalid_signature` error. For example, a query with a different `redirect_uri` fails. The signature covers every authorize parameter, including custom ones, and expires after `codeExpiresIn` (10 minutes by default).
 
 The `oauthProviderClient` plugin adds `oauth_query` to a request, other than GET and DELETE, only when the page URL carries a signed OAuth query. It handles JSON object and form-encoded bodies and leaves every other body, such as `FormData`, as written. If you call the endpoints another way, or send another kind of body, send the signed query yourself. Your own page parameters can sit in the same URL, but keep them out of `oauth_query`.
 
@@ -25,9 +25,9 @@ The authorize endpoint runs these steps in order and stops at the first one that
 
 With `prompt=none`, any step that needs the user returns an error such as `login_required` or `consent_required` to the client instead of redirecting.
 
-Once Better Auth has validated the request, the `shouldRedirect` callbacks of `signup`, `selectAccount`, and `postLogin`, and `postLogin.consentReferenceId`, receive a `URLSearchParams` copy of it as `query`. Read a parameter the client added with `query.get`, and a repeatable one with `query.getAll`, such as `query.getAll("resource")` for the [resources](/docs/plugins/oauth-provider/tokens#resources) a request targets.
+Once Entro Auth has validated the request, the `shouldRedirect` callbacks of `signup`, `selectAccount`, and `postLogin`, and `postLogin.consentReferenceId`, receive a `URLSearchParams` copy of it as `query`. Read a parameter the client added with `query.get`, and a repeatable one with `query.getAll`, such as `query.getAll("resource")` for the [resources](/docs/plugins/oauth-provider/tokens#resources) a request targets.
 
-Better Auth also applies these rules to the authorize request ([OAuth 2.1 §4.1.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-13#section-4.1.1)):
+Entro Auth also applies these rules to the authorize request ([OAuth 2.1 §4.1.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-13#section-4.1.1)):
 
 * `response_type` must be `code`, and PKCE accepts only `S256` ([RFC 7636 §4.2](https://datatracker.ietf.org/doc/html/rfc7636#section-4.2)).
 * `state` is optional and echoed back when sent. Clients should still send it ([RFC 6749 §10.12](https://datatracker.ietf.org/doc/html/rfc6749#section-10.12)).
@@ -39,7 +39,7 @@ Better Auth also applies these rules to the authorize request ([OAuth 2.1 §4.1.
 Some requests need more than a signed-in user before the provider may continue. For example, a client may ask for a stronger sign-in with `acr_values`, which OIDC Core treats as a preference, not a requirement. To enforce your own rules on each authorization request, set `beforeAuthorization`. The provider calls it after it validates the request, on the first visit and on each later visit, such as the one after sign-in:
 
 ```ts title="auth.ts"
-import { oauthProvider } from "@better-auth/oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
 
 const MFA = "urn:example:acr:mfa";
 
@@ -75,7 +75,7 @@ The hook runs again after the user signs in. Return `{ prompt: "login" }` only w
 To refuse, throw an `APIError` with an `error` and an `error_description`:
 
 ```ts
-import { APIError } from "better-auth/api";
+import { APIError } from "entro-auth/api";
 
 throw new APIError("BAD_REQUEST", {
   error: "interaction_required",
@@ -158,9 +158,9 @@ Your resolver must enforce what the built-in endpoint does: each value expires q
 A plugin endpoint can complete authorization for a signed-in user and return the authorization code itself, instead of sending the user through `/oauth2/authorize`. A native app that signs the user in with its own UI is one example. Call `issueAuthorizationCode` on the provider API with the client's request parameters and the user's session:
 
 ```ts title="code-issuer-plugin.ts"
-import { getOAuthProviderApi } from "@better-auth/oauth-provider";
-import { createAuthEndpoint, sessionMiddleware } from "better-auth/api";
-import type { BetterAuthPlugin } from "better-auth/types";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
+import { createAuthEndpoint, sessionMiddleware } from "entro-auth/api";
+import type { EntroAuthPlugin } from "entro-auth/types";
 
 export const codeIssuer = () =>
   ({
@@ -182,7 +182,7 @@ export const codeIssuer = () =>
         },
       ),
     },
-  }) satisfies BetterAuthPlugin;
+  }) satisfies EntroAuthPlugin;
 ```
 
 The client sends this request directly, so the provider handles it as `/oauth2/par` handles a pushed request:
@@ -227,7 +227,7 @@ A [required PAR policy](#require-pushed-requests) does not apply here, whether y
 
 Your endpoint must authenticate the user before it calls `issueAuthorizationCode`. The method trusts the session you pass.
 
-A client sends `prompt=login` or `max_age=0` to require a new sign-in, even when the user is already signed in ([OIDC Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). To accept these requests, your endpoint checks the user's credentials and creates the session in the same request that calls `issueAuthorizationCode`, for example with `ctx.context.internalAdapter.createSession(user.id)` and then `setSessionCookie(ctx, { session, user })`, imported from `better-auth/cookies`. Then it passes `{ session, user }` to `issueAuthorizationCode`, with only the authorization request parameters as `query`. Without such a session, the error description is `the request requires a new sign-in`. The provider records each session created during a request, and accepts the request only for one of those. A session from an earlier request does not count, even when this request refreshes it. A session created inside a database transaction counts once the transaction commits. The code's `auth_time` is the new session's creation time.
+A client sends `prompt=login` or `max_age=0` to require a new sign-in, even when the user is already signed in ([OIDC Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). To accept these requests, your endpoint checks the user's credentials and creates the session in the same request that calls `issueAuthorizationCode`, for example with `ctx.context.internalAdapter.createSession(user.id)` and then `setSessionCookie(ctx, { session, user })`, imported from `entro-auth/cookies`. Then it passes `{ session, user }` to `issueAuthorizationCode`, with only the authorization request parameters as `query`. Without such a session, the error description is `the request requires a new sign-in`. The provider records each session created during a request, and accepts the request only for one of those. A session from an earlier request does not count, even when this request refreshes it. A session created inside a database transaction counts once the transaction commits. The code's `auth_time` is the new session's creation time.
 
 Creating a session is what the provider treats as the new sign-in. Create one only after your endpoint has verified the user's credentials in that request.
 
@@ -326,7 +326,7 @@ oauthProvider({
 })
 ```
 
-Only your server sets `serverContext`, with the same guarantee as the `serverContext` on [Better Auth's OAuth state](/docs/concepts/oauth#passing-server-trusted-data): a request cannot set it. A code from `/oauth2/authorize` has none, and the provider never copies the client's request parameters into it. Set it only from values your server determined, so the callback can trust what it reads. The provider keeps the values apart from the fields it stores with the code. A key such as `userId` or `query` changes nothing about the code or the tokens it issues.
+Only your server sets `serverContext`, with the same guarantee as the `serverContext` on [Entro Auth's OAuth state](/docs/concepts/oauth#passing-server-trusted-data): a request cannot set it. A code from `/oauth2/authorize` has none, and the provider never copies the client's request parameters into it. Set it only from values your server determined, so the callback can trust what it reads. The provider keeps the values apart from the fields it stores with the code. A key such as `userId` or `query` changes nothing about the code or the tokens it issues.
 
 The callback runs for every code a client redeems, whichever endpoint issued it. When more than one endpoint sets `serverContext`, nest each endpoint's values under its own key, so the callback reads only the values that endpoint stored. A plugin that other apps install should use its plugin ID as the key, as in `serverContext: { "my-plugin": { signInId } }`.
 
@@ -357,7 +357,7 @@ oauthProvider({
 To trust the consent query, verify it on the server before you render the page. The query holds `client_id`, `scope`, and, when requested, `claims`. The helper below keeps only the signed parameters, so your page's own parameters do not break the signature. It reads the provider's secret from `auth.$context`, so run it only on the server.
 
 ```ts title="consent-query.ts"
-import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
+import { verifyOAuthQueryParams } from "@entro-auth/oauth-provider";
 import { auth } from "@/lib/auth";
 
 export async function getVerifiedConsentQuery(request: Request) {
@@ -391,7 +391,7 @@ On the consent page:
 * When `client_id` is an HTTPS URL, as it is for a CIMD client, also show its host. The user can then check that the request comes from the application they expect ([CIMD draft-03 §10.6](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-10.6)).
 * Show `client_name` and `client_uri` as text the client supplied, for example "Acme Notes says it is acme.example", and do not use them to mark a client as verified. For a CIMD client, `client_uri` must share the `client_id` origin only while `originBoundFields` includes it. Even then, the shared origin ties the link to the `client_id` host but does not vouch for who runs it. Show a verified mark only for clients you reviewed yourself, such as those on your own allow list.
 * Render `client_uri`, `tos_uri`, and `policy_uri` as links only when they start with `https:`. Otherwise show the value as plain text or omit it.
-* Do not put `logo_uri` in an `<img>` tag. Better Auth never fetches or proxies the logo, and a hotlinked image lets the client change it after review, serve it differently to the user than to you, and learn when the user opens the page. Either omit the logo or fetch it yourself, and serve it from a server you trust. The fetch uses a URL the client chose, so refuse private and internal addresses when the connection is made, do not follow redirects, and cap the response size. Check that the result is a valid image that your content security policy allows. [CIMD draft-03 §10.9](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-10.9) requires this of a server that shows a CIMD client's logo.
+* Do not put `logo_uri` in an `<img>` tag. Entro Auth never fetches or proxies the logo, and a hotlinked image lets the client change it after review, serve it differently to the user than to you, and learn when the user opens the page. Either omit the logo or fetch it yourself, and serve it from a server you trust. The fetch uses a URL the client chose, so refuse private and internal addresses when the connection is made, do not follow redirects, and cap the response size. Check that the result is a valid image that your content security policy allows. [CIMD draft-03 §10.9](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-10.9) requires this of a server that shows a CIMD client's logo.
 
 Then show the requested `scope` and `claims.userinfo` names, and call `oauth2.consent` with the user's choice.
 
@@ -434,7 +434,7 @@ With `accept: false`, the user returns to the client with `access_denied`, and a
 
 ### Stored consent
 
-When the user accepts, Better Auth stores a consent for that user, client, and [consent reference](#post-login-screen). A stored consent holds the scopes, resources, and UserInfo claims that the user approved for the client and did not take back. Each acceptance updates it:
+When the user accepts, Entro Auth stores a consent for that user, client, and [consent reference](#post-login-screen). A stored consent holds the scopes, resources, and UserInfo claims that the user approved for the client and did not take back. Each acceptance updates it:
 
 * The scopes and UserInfo claims the user accepts are added.
 * The scopes and UserInfo claims the page offered and the user left out are removed.
@@ -447,7 +447,7 @@ For an authorization request, the consent page shows again only when the stored 
 
 ## Sign-up account screen
 
-To send `prompt=create` requests ([OpenID Connect Prompt Create](https://openid.net/specs/openid-connect-prompt-create-1_0.html)) to a separate sign-up page, set `signup.page`. Without it, Better Auth redirects to `loginPage`.
+To send `prompt=create` requests ([OpenID Connect Prompt Create](https://openid.net/specs/openid-connect-prompt-create-1_0.html)) to a separate sign-up page, set `signup.page`. Without it, Entro Auth redirects to `loginPage`.
 
 ```ts title="auth.ts"
 oauthProvider({
@@ -500,7 +500,7 @@ await authClient.oauth2.continue({ selected: true });
 To add a step after sign-in and before consent, such as picking an organization, set `postLogin` with a `page` and these callbacks:
 
 * `shouldRedirect` receives `headers`, `user`, `session`, `scopes`, `query`, and `isContinuation`. It returns `true` to redirect to `page`.
-* `consentReferenceId` receives `user`, `session`, `scopes`, `query`, and, once the user accepts, `consent`. Until then, `scopes` holds the requested scopes. Once the user accepts, it holds the scopes they accepted. The callback returns the user's choice, such as an organization ID. Better Auth stores consent separately for each reference. When `consentReferenceId` returns `undefined` or an empty string, the consent given without a reference applies.
+* `consentReferenceId` receives `user`, `session`, `scopes`, `query`, and, once the user accepts, `consent`. Until then, `scopes` holds the requested scopes. Once the user accepts, it holds the scopes they accepted. The callback returns the user's choice, such as an organization ID. Entro Auth stores consent separately for each reference. When `consentReferenceId` returns `undefined` or an empty string, the consent given without a reference applies.
 
 ```ts title="auth.ts"
 oauthProvider({
@@ -528,7 +528,7 @@ await authClient.oauth2.continue({ postLogin: true });
 
 Device approvals from `oauthDeviceAuthorization()` and CIBA requests approved on the provider's pages run this step too. Tokens for these requests carry the `referenceId` that this step selects. [`completeCibaRequest`](/docs/plugins/ciba#decide-from-your-own-app) skips this step. Tokens for requests it approves carry no `referenceId`.
 
-If some scopes need a reference, throw an `APIError` from `consentReferenceId` when none is set. Better Auth does not check this for you. For how references reach token claims, see [Organizations](/docs/plugins/oauth-provider/clients#organizations) and [Consent reference claim](/docs/plugins/oauth-provider/tokens#consent-reference-claim).
+If some scopes need a reference, throw an `APIError` from `consentReferenceId` when none is set. Entro Auth does not check this for you. For how references reach token claims, see [Organizations](/docs/plugins/oauth-provider/clients#organizations) and [Consent reference claim](/docs/plugins/oauth-provider/tokens#consent-reference-claim).
 
 ### Organization from the request or the consent page
 
@@ -589,9 +589,9 @@ await authClient.oauth2.consent({
 
 ## Continue endpoint
 
-To resume authorization from an account page, call this endpoint with the flag that matches the page. Better Auth runs the authorize steps again and responds with `{ redirect: true, url }`. The `url` can be another account page, the consent page, or the client's `redirect_uri`. By default, the auth client sends the browser there. Account selection does not run again: it runs only on the request to `/oauth2/authorize` itself.
+To resume authorization from an account page, call this endpoint with the flag that matches the page. Entro Auth runs the authorize steps again and responds with `{ redirect: true, url }`. The `url` can be another account page, the consent page, or the client's `redirect_uri`. By default, the auth client sends the browser there. Account selection does not run again: it runs only on the request to `/oauth2/authorize` itself.
 
-Without a flag or the signed query, the call returns a 400 `invalid_request` error. Call it from the page that Better Auth redirected to, where the URL still carries the signed query. Without `oauthProviderClient`, send that query as `oauth_query`.
+Without a flag or the signed query, the call returns a 400 `invalid_request` error. Call it from the page that Entro Auth redirected to, where the URL still carries the signed query. Without `oauthProviderClient`, send that query as `oauth_query`.
 
 <APIMethod path="/oauth2/continue" method="POST" requireSession>
   ```ts

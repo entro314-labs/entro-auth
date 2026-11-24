@@ -1,5 +1,5 @@
 ---
-"@better-auth/oauth-provider": minor
+"@entro-auth/oauth-provider": minor
 ---
 
 A `client_credentials` token is now bound to the `confirmation` a `clientAuthentication` strategy returns, such as an mTLS certificate thumbprint. Before, the grant ignored it and issued an unbound token, unless the request also carried a DPoP proof. The token's `cnf` now holds that confirmation, and introspection returns it.

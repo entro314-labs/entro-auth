@@ -1,10 +1,10 @@
-import { runWithRequestState } from "@better-auth/core/context";
-import { createAuthEndpoint, sessionMiddleware } from "better-auth/api";
-import { generateRandomString } from "better-auth/crypto";
-import { generateCodeChallenge } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthPlugin } from "better-auth/types";
+import { runWithRequestState } from "@entro-auth/core/context";
+import { createAuthEndpoint, sessionMiddleware } from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
+import { generateCodeChallenge } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
 import { oauthProvider } from "./oauth";
@@ -80,7 +80,7 @@ describe("provider.issueAuthorizationCode after authenticateClient and verifyDpo
 					}),
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	const createInstance = () =>
 		getTestInstance({
@@ -357,7 +357,7 @@ describe("request authentication across nested auth instances", async () => {
 				},
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	const { auth, client, signInWithTestUser } = await getTestInstance({
 		baseURL: `${baseURL}/api/auth`,

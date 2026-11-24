@@ -41,7 +41,7 @@ describe("getInstalledPackageVersion", () => {
 		"resolves $packageName through $resolution",
 		async ({ exports, packageName, version }) => {
 			const workspaceRoot = await fs.mkdtemp(
-				path.join(os.tmpdir(), "better-auth-installed-version-"),
+				path.join(os.tmpdir(), "entro-auth-installed-version-"),
 			);
 			temporaryDirectories.push(workspaceRoot);
 			const projectDirectory = path.join(workspaceRoot, "apps", "web");
@@ -70,7 +70,7 @@ describe("getInstalledPackageVersion", () => {
 
 	test("returns null when the package is not installed", async () => {
 		const projectDirectory = await fs.mkdtemp(
-			path.join(os.tmpdir(), "better-auth-missing-version-"),
+			path.join(os.tmpdir(), "entro-auth-missing-version-"),
 		);
 		temporaryDirectories.push(projectDirectory);
 

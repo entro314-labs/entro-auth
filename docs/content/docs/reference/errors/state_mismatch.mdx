@@ -5,11 +5,11 @@ description: State verification failed during the OAuth callback. Covers all sta
 
 ## What is it?
 
-When an OAuth or SSO flow begins, Better Auth generates a unique `state` value and stores it so it can be
+When an OAuth or SSO flow begins, Entro Auth generates a unique `state` value and stores it so it can be
 verified when the provider redirects back. This prevents CSRF and replay attacks by ensuring the callback
 truly belongs to the same browser session that started it.
 
-Better Auth supports two state storage strategies - **database** (the default) and **cookie** - and each
+Entro Auth supports two state storage strategies - **database** (the default) and **cookie** - and each
 has its own failure modes. This page covers every state-related error code, why it fires, and how to fix it.
 
 ***
@@ -53,7 +53,7 @@ provider was used to look up a verification record in the database, but no match
 
 5. **Identifier storage settings changed mid-flow.** Changing `verification.storeIdentifier` or a
    custom identifier hasher between creation and callback can make the stored record unreachable.
-   The built-in `"hashed"` strategy uses SHA-256 without a secret, so changing `BETTER_AUTH_SECRET`
+   The built-in `"hashed"` strategy uses SHA-256 without a secret, so changing `ENTRO_AUTH_SECRET`
    does not change the identifier hash.
 
 6. **The OAuth provider altered the state parameter.** Some providers URL-encode, truncate, or otherwise
@@ -118,7 +118,7 @@ The encrypted state cookie exists but cannot be decrypted or the decrypted JSON 
 
 ### Common causes
 
-* `BETTER_AUTH_SECRET` was rotated between the start and callback of the flow, so the decryption key
+* `ENTRO_AUTH_SECRET` was rotated between the start and callback of the flow, so the decryption key
   no longer matches.
 * The cookie value was corrupted in transit (proxy rewriting, URL encoding issues).
 
@@ -131,7 +131,7 @@ The encrypted state cookie exists but cannot be decrypted or the decrypted JSON 
 
 ## `state_security_mismatch` - state not persisted correctly (database strategy)
 
-After the verification record is found in the database, Better Auth also checks that a **signed state
+After the verification record is found in the database, Entro Auth also checks that a **signed state
 cookie** was sent back and its value matches the state from the callback URL. This is a second layer of
 CSRF protection. This error means the cookie is missing or its value does not match.
 
@@ -142,16 +142,16 @@ CSRF protection. This error means the cookie is missing or its value does not ma
 * Cross-origin POST callbacks (common with SAML IdPs) do not send `SameSite=Lax` cookies.
 * Preview vs. production domain mismatch.
 * The user opened multiple sign-in tabs - each overwrites the state cookie, so only the last one is valid.
-* **OAuth Proxy with mismatched secrets:** When using the [OAuth Proxy plugin](/docs/plugins/oauth-proxy) for development or preview sign-ins, different `BETTER_AUTH_SECRET` values on the production callback server and the development or preview deployment require a shared proxy `secret`. Without it, the proxy's before hook fails to decrypt the state package, causing the regular callback handler to run and fail. Share the proxy secret only with code and environments trusted to authenticate users in every participating deployment, including production.
+* **OAuth Proxy with mismatched secrets:** When using the [OAuth Proxy plugin](/docs/plugins/oauth-proxy) for development or preview sign-ins, different `ENTRO_AUTH_SECRET` values on the production callback server and the development or preview deployment require a shared proxy `secret`. Without it, the proxy's before hook fails to decrypt the state package, causing the regular callback handler to run and fail. Share the proxy secret only with code and environments trusted to authenticate users in every participating deployment, including production.
 
 ### How to fix
 
 * Use a **stable, custom domain** and verify cookie attributes.
-* For SAML flows, Better Auth already sets `skipStateCookieCheck` internally.
+* For SAML flows, Entro Auth already sets `skipStateCookieCheck` internally.
 * If your deployment requires it, you can skip this check:
 
 ```ts title="auth.ts"
-export const auth = betterAuth({
+export const auth = entroAuth({
 	account: {
 		skipStateCookieCheck: true,
 	},
@@ -179,7 +179,7 @@ verification record could not be written to the database.
 
 ### How to fix
 
-* Run `npx auth migrate` to ensure all tables exist.
+* Run `npx @entro-auth/cli migrate` to ensure all tables exist.
 * Check your database connection and credentials.
 * Review any `databaseHooks` on the `verification` model that might prevent writes.
 
@@ -202,7 +202,7 @@ triggers, and what to do about it.
 | **Medium**    | Signed cookie expired (5 min) while DB record is still valid (10 min) | `state_security_mismatch`                                        | The cookie has a shorter TTL than the DB record; users between 5–10 min will hit this                                     |
 | **Low**       | Cookie signing or encryption secret changed mid-flow                  | `state_invalid` (cookie) or `state_security_mismatch` (database) | Keep cookie keys consistent during active flows; restart interrupted sign-ins                                             |
 | **Low**       | OAuth provider altered the state parameter                            | `state_mismatch` (DB)                                            | Verify the provider preserves `state` exactly; check for URL encoding issues                                              |
-| **Low**       | Missing verification table / migration not run                        | `state_generation_error`                                         | Run `npx auth migrate`                                                                                                    |
+| **Low**       | Missing verification table / migration not run                        | `state_generation_error`                                         | Run `npx @entro-auth/cli migrate`                                                                                         |
 | **Very low**  | Clock skew between server instances                                   | request expired                                                  | Enable NTP on all servers                                                                                                 |
 
 ***
@@ -211,8 +211,8 @@ triggers, and what to do about it.
 
 1. **Check the error code.** The `error` query parameter on your error page tells you the exact code
    (`state_mismatch`, `state_security_mismatch`, `state_invalid`, or `state_generation_error`).
-2. **Open DevTools → Application → Cookies.** Confirm the state cookie (`better-auth.state` or
-   `better-auth.oauth_state`) is set before the redirect and still present when the callback arrives.
+2. **Open DevTools → Application → Cookies.** Confirm the state cookie (`entro-auth.state` or
+   `entro-auth.oauth_state`) is set before the redirect and still present when the callback arrives.
 3. **Inspect the callback URL.** Confirm the `state` query parameter is present and unmodified.
 4. **Check your server logs.** The `details` object in the error includes the `state` value. For
    database-backed state, the verification identifier is `auth-state:${state}` before applying

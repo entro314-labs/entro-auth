@@ -3,15 +3,15 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { intro, log, outro } from "@clack/prompts";
-import { createAuthClient } from "better-auth/client";
-import { deviceAuthorizationClient } from "better-auth/client/plugins";
 import chalk from "chalk";
 import { Command } from "commander";
+import { createAuthClient } from "entro-auth/client";
+import { deviceAuthorizationClient } from "entro-auth/client/plugins";
 import open from "open";
 import yoctoSpinner from "yocto-spinner";
 
 const DEMO_URL = "https://demo.better-auth.com";
-const TOKEN_FILE = path.join(os.homedir(), ".better-auth", "token.json");
+const TOKEN_FILE = path.join(os.homedir(), ".entro-auth", "token.json");
 // Login reports progress, not a result, so all of its output stays off stdout.
 const stderr = {
 	output: process.stderr,
@@ -23,7 +23,7 @@ async function loginAction(options: { serverUrl: string; clientId: string }) {
 		plugins: [deviceAuthorizationClient()],
 	});
 
-	intro(chalk.bold("Better Auth CLI Login (Demo)"), stderr);
+	intro(chalk.bold("Entro Auth CLI Login (Demo)"), stderr);
 	const { data: code, error } = await authClient.device.code({
 		client_id: options.clientId,
 		scope: "openid profile email",
@@ -91,10 +91,10 @@ async function loginAction(options: { serverUrl: string; clientId: string }) {
 
 export const login = new Command("login")
 	.description(
-		"Demo: Test device authorization flow with Better Auth demo server",
+		"Demo: Test device authorization flow with Entro Auth demo server",
 	)
-	.option("--server-url <url>", "The Better Auth server URL", DEMO_URL)
-	.option("--client-id <id>", "The OAuth client ID", "better-auth-cli")
+	.option("--server-url <url>", "The Entro Auth server URL", DEMO_URL)
+	.option("--client-id <id>", "The OAuth client ID", "entro-auth-cli")
 	.action(loginAction);
 
 async function logoutAction() {

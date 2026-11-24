@@ -1,5 +1,5 @@
-import type { BetterAuthOptions } from "@better-auth/core";
-import type { DBAdapter } from "@better-auth/core/db/adapter";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
 import { generateDrizzleSchema } from "./drizzle";
 import { generateKyselySchema } from "./kysely";
 import { generatePrismaSchema } from "./prisma";
@@ -14,7 +14,7 @@ export const adapters = {
 export const generateSchema = async (opts: {
 	adapter: DBAdapter;
 	file?: string;
-	options: BetterAuthOptions;
+	options: EntroAuthOptions;
 }): Promise<SchemaGeneratorResult> => {
 	const adapter = opts.adapter;
 

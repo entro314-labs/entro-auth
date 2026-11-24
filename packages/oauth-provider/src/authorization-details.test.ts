@@ -1,8 +1,8 @@
-import { generateRandomString } from "better-auth/crypto";
-import { generateCodeChallenge } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthPlugin } from "better-auth/types";
+import { generateRandomString } from "entro-auth/crypto";
+import { generateCodeChallenge } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import { decodeJwt } from "jose";
 import { describe, expect, it } from "vitest";
 import { extendOAuthProvider } from "./extensions";
@@ -22,9 +22,9 @@ const advertiseTypes = {
 			}),
 		});
 	},
-} satisfies BetterAuthPlugin;
+} satisfies EntroAuthPlugin;
 
-async function setup(plugins: BetterAuthPlugin[]) {
+async function setup(plugins: EntroAuthPlugin[]) {
 	const { auth, signInWithTestUser, customFetchImpl } = await getTestInstance({
 		baseURL,
 		plugins: [
@@ -150,7 +150,7 @@ const issueDetails = {
 			},
 		});
 	},
-} satisfies BetterAuthPlugin;
+} satisfies EntroAuthPlugin;
 
 /**
  * @see https://www.rfc-editor.org/rfc/rfc9396.html#section-9

@@ -1,6 +1,6 @@
 ---
-"@better-auth/oauth-provider": minor
-"@better-auth/ciba": patch
+"@entro-auth/oauth-provider": minor
+"@entro-auth/ciba": patch
 ---
 
 Device authorization and CIBA clients that poll the token endpoint with a missing or invalid DPoP proof now receive `invalid_dpop_proof` and can poll again with a valid proof. Previously the rejected poll used up the approved device code or CIBA request, so the user had to approve again. Clients that send valid proofs, or no proof when none is required, are unaffected.

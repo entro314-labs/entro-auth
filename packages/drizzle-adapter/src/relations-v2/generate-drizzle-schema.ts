@@ -1,31 +1,28 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import type { BetterAuthOptions } from "@better-auth/core";
-import type {
-	BetterAuthDBSchema,
-	DBFieldAttribute,
-} from "@better-auth/core/db";
-import { getAuthTables } from "@better-auth/core/db";
-import type { DBAdapterSchemaCreation } from "@better-auth/core/db/adapter";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { DBFieldAttribute, EntroAuthDBSchema } from "@entro-auth/core/db";
+import { getAuthTables } from "@entro-auth/core/db";
+import type { DBAdapterSchemaCreation } from "@entro-auth/core/db/adapter";
 import {
 	initGetFieldName,
 	initGetModelName,
-} from "@better-auth/core/db/adapter";
+} from "@entro-auth/core/db/adapter";
 import {
 	getDatabaseFieldIndexName,
 	getDatabaseIndexStringLength,
 	resolveDatabaseSchemaIndexes,
-} from "@better-auth/core/db/internal";
+} from "@entro-auth/core/db/internal";
 import type { DrizzleAdapterConfig } from ".";
 
 interface SchemaGenerator {
-	<Options extends BetterAuthOptions>(opts: {
+	<Options extends EntroAuthOptions>(opts: {
 		file?: string;
 		options: Options;
 		provider: "sqlite" | "mysql" | "pg";
 		adapterConfig: DrizzleAdapterConfig;
 		camelCase?: boolean;
-		tables?: BetterAuthDBSchema;
+		tables?: EntroAuthDBSchema;
 	}): Promise<DBAdapterSchemaCreation>;
 }
 
@@ -649,8 +646,8 @@ function generateImport({
 	schemaName,
 }: {
 	databaseType: "sqlite" | "mysql" | "pg";
-	tables: BetterAuthDBSchema;
-	options: BetterAuthOptions;
+	tables: EntroAuthDBSchema;
+	options: EntroAuthOptions;
 	schemaName?: string;
 }) {
 	const rootImports: string[] = ["defineRelationsPart"];

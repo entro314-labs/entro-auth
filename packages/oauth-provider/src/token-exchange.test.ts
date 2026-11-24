@@ -1,9 +1,9 @@
-import type { AuthContext } from "@better-auth/core";
-import { generateRandomString } from "better-auth/crypto";
-import { createAuthorizationURL, deriveDpopJkt } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth/types";
+import type { AuthContext } from "@entro-auth/core";
+import { generateRandomString } from "entro-auth/crypto";
+import { createAuthorizationURL, deriveDpopJkt } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthOptions, EntroAuthPlugin } from "entro-auth/types";
 import { decodeJwt, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { extendOAuthProvider } from "./extensions";
@@ -70,8 +70,8 @@ async function bootScenario(
 		disableJwtPlugin?: boolean;
 		jwtIssuer?: string;
 		testWith?: "sqlite" | "postgres" | "mongodb" | "mysql";
-		plugins?: BetterAuthPlugin[];
-		advanced?: BetterAuthOptions["advanced"];
+		plugins?: EntroAuthPlugin[];
+		advanced?: EntroAuthOptions["advanced"];
 	} = {},
 	providerOptions: Partial<OAuthOptions<Scope[]>> = {},
 ) {
@@ -906,7 +906,7 @@ describe("oauthTokenExchange", () => {
 	) {
 		const authMethod = "test_confirming_auth";
 		const assertionType =
-			"urn:better-auth:test:client-assertion-type:test-confirming";
+			"urn:entro-auth:test:client-assertion-type:test-confirming";
 		const state: { confirmation?: Confirmation } = {};
 		const confirming = {
 			id: "test-confirming",
@@ -923,7 +923,7 @@ describe("oauthTokenExchange", () => {
 					},
 				});
 			},
-		} satisfies BetterAuthPlugin;
+		} satisfies EntroAuthPlugin;
 		const allowExchange = vi.fn(() => true);
 		const { createClient, userTokenForMcp, postToken } = await bootScenario(
 			{ allowExchange },
@@ -1214,7 +1214,7 @@ describe("oauthTokenExchange without the JWT plugin", () => {
  */
 describe("OAuthTokenIssueParams.maxExpiresAt", () => {
 	it("never issues or rotates a refresh token with act", async () => {
-		const delegatingGrant = "urn:better-auth:test:delegating-grant";
+		const delegatingGrant = "urn:entro-auth:test:delegating-grant";
 		// A parent refresh token the grant asks to rotate, when set.
 		let parent: OAuthTokenIssueParams["refreshToken"];
 		const delegatingPlugin = {
@@ -1239,7 +1239,7 @@ describe("OAuthTokenIssueParams.maxExpiresAt", () => {
 					},
 				});
 			},
-		} satisfies BetterAuthPlugin;
+		} satisfies EntroAuthPlugin;
 		const { auth, client, signInWithTestUser } = await getTestInstance({
 			baseURL: issuer,
 			plugins: [
@@ -1297,7 +1297,7 @@ describe("OAuthTokenIssueParams.maxExpiresAt", () => {
 	});
 
 	it("caps the expiry of an extension grant's access token", async () => {
-		const cappedGrant = "urn:better-auth:test:capped-grant";
+		const cappedGrant = "urn:entro-auth:test:capped-grant";
 		let cap: Date | undefined;
 		const cappedPlugin = {
 			id: "test-capped-grant",
@@ -1317,7 +1317,7 @@ describe("OAuthTokenIssueParams.maxExpiresAt", () => {
 					},
 				});
 			},
-		} satisfies BetterAuthPlugin;
+		} satisfies EntroAuthPlugin;
 		const { auth, client, signInWithTestUser } = await getTestInstance({
 			baseURL: issuer,
 			plugins: [
@@ -2278,8 +2278,8 @@ describe("oauthTokenExchange delegation", () => {
 	describe("an actor bound by client authentication", () => {
 		const authMethod = "test_attestation_jwt";
 		const assertionType =
-			"urn:better-auth:test:client-assertion-type:test-attestation";
-		const boundGrant = "urn:better-auth:test:bound-actor";
+			"urn:entro-auth:test:client-assertion-type:test-attestation";
+		const boundGrant = "urn:entro-auth:test:bound-actor";
 
 		async function bootBoundActor() {
 			const state: { confirmation?: Confirmation } = {};
@@ -2311,7 +2311,7 @@ describe("oauthTokenExchange delegation", () => {
 						},
 					});
 				},
-			} satisfies BetterAuthPlugin;
+			} satisfies EntroAuthPlugin;
 			const allowExchange = vi.fn(() => true);
 			const scenario = await bootDelegation(
 				{ allowExchange },

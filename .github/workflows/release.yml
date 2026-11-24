@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BETTER_AUTH_TELEMETRY_ENDPOINT: ${{ vars.BETTER_AUTH_TELEMETRY_ENDPOINT }}
+  ENTRO_AUTH_TELEMETRY_ENDPOINT: ${{ vars.ENTRO_AUTH_TELEMETRY_ENDPOINT }}
 
 jobs:
   release:
@@ -85,7 +85,7 @@ jobs:
 
       - name: Install shared release tooling
         if: inputs.use_shared_tooling
-        run: pnpm --dir .release-tooling install --frozen-lockfile --filter @better-auth/release-tooling
+        run: pnpm --dir .release-tooling install --frozen-lockfile --filter @entro-auth/release-tooling
 
       - name: Resolve release tooling
         env:
@@ -141,7 +141,7 @@ jobs:
       - name: Detect release commit
         id: release-candidate
         run: |
-          CURRENT_VERSION=$(jq -r '.version' packages/better-auth/package.json)
+          CURRENT_VERSION=$(jq -r '.version' packages/entro-auth/package.json)
           node "$RELEASE_NOTES_COMMAND" candidate \
             --version "$CURRENT_VERSION" \
             --branch "$GITHUB_SHA"
@@ -181,7 +181,7 @@ jobs:
           fi
           COMMENTS=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments?per_page=100" | jq -s 'add')
           COMMENT=$(echo "$COMMENTS" | jq -c --arg app "$RELEASE_APP_ID" \
-            '[.[] | select((.performed_via_github_app.id | tostring) == $app) | select(.body | startswith("<!-- better-auth-release-notes:v1 -->"))] | sort_by(.updated_at) | last // empty')
+            '[.[] | select((.performed_via_github_app.id | tostring) == $app) | select(.body | startswith("<!-- entro-auth-release-notes:v1 -->"))] | sort_by(.updated_at) | last // empty')
           if [ -z "$COMMENT" ]; then
             {
               echo "### Approved release notes are missing"
@@ -262,7 +262,7 @@ jobs:
           HEAD_REF=$(echo "$PR_DATA" | jq -r '.headRefName')
           HEAD_SHA=$(echo "$PR_DATA" | jq -r '.headRefOid')
           git fetch origin "$HEAD_REF"
-          VERSION=$(git show "${HEAD_SHA}:packages/better-auth/package.json" | jq -r '.version')
+          VERSION=$(git show "${HEAD_SHA}:packages/entro-auth/package.json" | jq -r '.version')
           gh pr edit "$PR_NUMBER" --title "chore: release v${VERSION}"
 
           BODY=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq '.body')

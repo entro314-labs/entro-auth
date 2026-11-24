@@ -1,4 +1,4 @@
-import { defineErrorCodes } from "@better-auth/core/utils/error-codes";
+import { defineErrorCodes } from "@entro-auth/core/utils/error-codes";
 
 export const SAML_ERROR_CODES = defineErrorCodes({
 	// SLO errors

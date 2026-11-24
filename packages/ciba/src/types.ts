@@ -1,11 +1,11 @@
-import type { Awaitable, GenericEndpointContext } from "@better-auth/core";
+import type { Awaitable, GenericEndpointContext } from "@entro-auth/core";
 import type {
 	OAuthActorClaim,
 	OAuthAuthorizationDetail,
 	SchemaClient,
 	Scope,
-} from "@better-auth/oauth-provider";
-import type { InferOptionSchema, User } from "better-auth/types";
+} from "@entro-auth/oauth-provider";
+import type { InferOptionSchema, User } from "entro-auth/types";
 import type { schema } from "./schema";
 
 /** CIBA token delivery modes this plugin implements (CIBA §5). */

@@ -27,7 +27,7 @@ description: TikTok provider setup and usage.
     Make sure to set the redirect URL to a valid HTTPS domain for local development. For production, you should set it to the URL of your application. If you change the base path of the auth routes, you should update the redirect URL accordingly.
 
     <Callout type="info">
-      * The TikTok API does not provide email addresses. Better Auth uses the user's stable `open_id` to create a non-routable `{open_id}@tiktok.placeholder.invalid` address.
+      * The TikTok API does not provide email addresses. Entro Auth uses the user's stable `open_id` to create a non-routable `{open_id}@tiktok.placeholder.invalid` address.
       * For production use, you will need to request approval from TikTok for the scopes you intend to use.
     </Callout>
   </Step>
@@ -38,9 +38,9 @@ description: TikTok provider setup and usage.
     To configure the provider, you need to import the provider and pass it to the `socialProviders` option of the auth instance.
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
+    import { entroAuth } from "entro-auth"
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         socialProviders: {
             tiktok: { // [!code highlight]
                 clientSecret: process.env.TIKTOK_CLIENT_SECRET as string, // [!code highlight]
@@ -59,7 +59,7 @@ description: TikTok provider setup and usage.
     * `provider`: The provider to use. It should be set to `tiktok`.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "better-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     const authClient =  createAuthClient()
 
     const signIn = async () => {

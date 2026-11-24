@@ -1,9 +1,9 @@
-import type { GenericEndpointContext } from "@better-auth/core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import type {
 	OAuthAuthorizationDetail,
 	SchemaClient,
 	Scope,
-} from "@better-auth/oauth-provider";
+} from "@entro-auth/oauth-provider";
 import * as z from "zod";
 import { CIBA_ERROR_CODES, oauthError } from "./error-codes";
 import type { ResolvedCibaOptions } from "./types";

@@ -163,7 +163,7 @@ export const github = (options: GithubOptions) => {
 				userInfoEndpoint,
 				{
 					headers: {
-						"User-Agent": "better-auth",
+						"User-Agent": "entro-auth",
 						authorization: `Bearer ${token.accessToken}`,
 					},
 				},
@@ -183,7 +183,7 @@ export const github = (options: GithubOptions) => {
 						>(emailEndpoint, {
 							headers: {
 								Authorization: `Bearer ${token.accessToken}`,
-								"User-Agent": "better-auth",
+								"User-Agent": "entro-auth",
 							},
 						})
 					).data

@@ -1,7 +1,7 @@
 {
-  "name": "auth",
+  "name": "@entro-auth/cli",
   "version": "1.8.0-beta.11",
-  "description": "The CLI for Better Auth",
+  "description": "The CLI for Entro Auth",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -17,7 +17,7 @@
     "auth",
     "cli",
     "typescript",
-    "better-auth"
+    "entro-auth"
   ],
   "publishConfig": {
     "access": "public",
@@ -52,19 +52,18 @@
     }
   },
   "bin": {
-    "better-auth": "./dist/index.mjs",
+    "entro-auth": "./dist/index.mjs",
     "auth": "./dist/index.mjs"
   },
   "dependencies": {
     "@babel/core": "^7.29.7",
     "@babel/preset-react": "^7.28.5",
     "@babel/preset-typescript": "^7.28.5",
-    "@better-auth/core": "workspace:*",
-    "@better-auth/telemetry": "workspace:*",
+    "@entro-auth/core": "workspace:*",
     "@better-auth/utils": "catalog:",
     "@clack/prompts": "^1.6.0",
     "@mrleebo/prisma-ast": "^0.16.0",
-    "better-auth": "workspace:*",
+    "entro-auth": "workspace:*",
     "c12": "^4.0.0-beta.5",
     "chalk": "^5.6.2",
     "commander": "^15.0.0",
@@ -79,7 +78,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/passkey": "workspace:*",
+    "@entro-auth/passkey": "workspace:*",
     "@types/better-sqlite3": "^7.6.13",
     "@types/prompts": "^2.4.9",
     "@types/semver": "^7.7.1",

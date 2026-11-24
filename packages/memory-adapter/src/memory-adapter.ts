@@ -1,11 +1,11 @@
-import type { BetterAuthOptions } from "@better-auth/core";
+import type { EntroAuthOptions } from "@entro-auth/core";
 import type {
 	CleanedWhere,
 	DBAdapterDebugLogOption,
 	JoinConfig,
-} from "@better-auth/core/db/adapter";
-import { createAdapterFactory } from "@better-auth/core/db/adapter";
-import { logger } from "@better-auth/core/env";
+} from "@entro-auth/core/db/adapter";
+import { createAdapterFactory } from "@entro-auth/core/db/adapter";
+import { logger } from "@entro-auth/core/env";
 import {
 	insensitiveCompare,
 	insensitiveContains,
@@ -25,7 +25,7 @@ export interface MemoryAdapterConfig {
 
 /**
  * Index a table's rows by their `id` for row-level reconciliation. Every
- * better-auth row carries an `id` (the adapter's join logic already keys on
+ * entro-auth row carries an `id` (the adapter's join logic already keys on
  * `record.id`), so the id is a stable identity for the three-way merge.
  */
 function indexById(rows: any[]): Map<unknown, any> {
@@ -134,7 +134,7 @@ export const memoryAdapter = (
 	db: MemoryDB,
 	config?: MemoryAdapterConfig | undefined,
 ) => {
-	let lazyOptions: BetterAuthOptions | null = null;
+	let lazyOptions: EntroAuthOptions | null = null;
 	const lastSerialIds = lastSerialIdsByDb.get(db) ?? new Map<string, number>();
 	lastSerialIdsByDb.set(db, lastSerialIds);
 	const reserveSerialId = (
@@ -609,7 +609,7 @@ export const memoryAdapter = (
 		});
 
 	const adapterCreator = buildAdapterFactory(db);
-	return (options: BetterAuthOptions) => {
+	return (options: EntroAuthOptions) => {
 		lazyOptions = options;
 		return adapterCreator(options);
 	};

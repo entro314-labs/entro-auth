@@ -1,9 +1,6 @@
-import type {
-	GenericEndpointContext,
-	InternalAdapter,
-} from "@better-auth/core";
-import { getCurrentRequestState } from "@better-auth/core/context";
-import type { VerifiedDpopProof } from "better-auth/oauth2";
+import type { GenericEndpointContext, InternalAdapter } from "@entro-auth/core";
+import { getCurrentRequestState } from "@entro-auth/core/context";
+import type { VerifiedDpopProof } from "entro-auth/oauth2";
 import type { OAuthAuthenticatedClient } from "./types";
 
 interface RequestChecks {

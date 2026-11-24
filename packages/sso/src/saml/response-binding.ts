@@ -1,6 +1,6 @@
 import type { Element as XMLElement } from "@xmldom/xmldom";
 import { DOMParser } from "@xmldom/xmldom";
-import { APIError } from "better-auth/api";
+import { APIError } from "entro-auth/api";
 import {
 	SAML_EMAIL_NAME_ID_FORMAT,
 	SAML_FALLBACK_EMAIL_ATTRIBUTES,

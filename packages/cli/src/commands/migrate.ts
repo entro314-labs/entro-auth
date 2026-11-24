@@ -1,13 +1,10 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import {
-	createTelemetry,
-	getTelemetryAuthConfig,
-} from "@better-auth/telemetry";
-import { getAdapter } from "better-auth/db/adapter";
-import { getMigrations, UnsafeMigrationError } from "better-auth/db/migration";
+import { createTelemetry, getTelemetryAuthConfig } from "@entro-auth/telemetry";
 import chalk from "chalk";
 import { Command } from "commander";
+import { getAdapter } from "entro-auth/db/adapter";
+import { getMigrations, UnsafeMigrationError } from "entro-auth/db/migration";
 import yoctoSpinner from "yocto-spinner";
 import * as z from "zod";
 import { getConfig } from "../utils/get-config";
@@ -53,7 +50,7 @@ export async function migrateAction(opts: any) {
 	if (db.id !== "kysely") {
 		if (db.id === "prisma") {
 			console.error(
-				"The migrate command only works with the built-in Kysely adapter. For Prisma, run `npx auth generate` to create the schema, then use Prisma's migrate or push to apply it.",
+				"The migrate command only works with the built-in Kysely adapter. For Prisma, run `npx @entro-auth/cli generate` to create the schema, then use Prisma's migrate or push to apply it.",
 			);
 			try {
 				const telemetry = await createTelemetry(config);
@@ -70,7 +67,7 @@ export async function migrateAction(opts: any) {
 		}
 		if (db.id === "drizzle") {
 			console.error(
-				"The migrate command only works with the built-in Kysely adapter. For Drizzle, run `npx auth generate` to create the schema, then use Drizzle's migrate or push to apply it.",
+				"The migrate command only works with the built-in Kysely adapter. For Drizzle, run `npx @entro-auth/cli generate` to create the schema, then use Drizzle's migrate or push to apply it.",
 			);
 			try {
 				const telemetry = await createTelemetry(config);
@@ -111,7 +108,7 @@ export async function migrateAction(opts: any) {
 		console.error(chalk.red("The migration was refused, and nothing ran."));
 		console.error(error.message);
 		console.error(
-			`Run ${chalk.yellow("npx auth@latest generate")} to read the statements without executing them.`,
+			`Run ${chalk.yellow("npx @entro-auth/cli@latest generate")} to read the statements without executing them.`,
 		);
 		try {
 			const telemetry = await createTelemetry(config);
@@ -129,7 +126,7 @@ export async function migrateAction(opts: any) {
 		spinner.stop();
 		console.error(
 			chalk.red.bold(
-				`The database has ${plan.schemaProblems.length} ${plan.schemaProblems.length === 1 ? "column" : "columns"} Better Auth cannot write to. Nothing ran.`,
+				`The database has ${plan.schemaProblems.length} ${plan.schemaProblems.length === 1 ? "column" : "columns"} Entro Auth cannot write to. Nothing ran.`,
 			),
 		);
 		for (const problem of plan.schemaProblems) {

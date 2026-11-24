@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { jwt, signJWT } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { jwt, signJWT } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import type { JWTPayload } from "jose";
 import { decodeProtectedHeader } from "jose";
 import { describe, expect, it, vi } from "vitest";

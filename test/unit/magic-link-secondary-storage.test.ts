@@ -1,8 +1,8 @@
-import type { SecondaryStorage } from "@better-auth/core/db";
-import { safeJSONParse } from "@better-auth/core/utils/json";
-import { magicLinkClient } from "better-auth/client/plugins";
-import { magicLink } from "better-auth/plugins";
-import { getTestInstance } from "better-auth/test";
+import type { SecondaryStorage } from "@entro-auth/core/db";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
+import { magicLinkClient } from "entro-auth/client/plugins";
+import { magicLink } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 
 interface VerificationEmail {
@@ -120,8 +120,8 @@ describe("magic link with secondary storage (string return)", async () => {
 			},
 		});
 		expect(response.data?.token).toBeDefined();
-		const betterAuthCookie = headers.get("set-cookie");
-		expect(betterAuthCookie).toBeDefined();
+		const entroAuthCookie = headers.get("set-cookie");
+		expect(entroAuthCookie).toBeDefined();
 	});
 
 	it("should sign up new user via magic link", async () => {
@@ -299,8 +299,8 @@ describe("magic link with secondary storage (pre-parsed object return)", async (
 			},
 		});
 		expect(response.data?.token).toBeDefined();
-		const betterAuthCookie = headers.get("set-cookie");
-		expect(betterAuthCookie).toBeDefined();
+		const entroAuthCookie = headers.get("set-cookie");
+		expect(entroAuthCookie).toBeDefined();
 	});
 
 	/**

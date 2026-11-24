@@ -17,7 +17,7 @@ Use it when the client already knows who it is acting for but cannot show that p
 
 If the client can show a code or a QR code to a person in front of it, use the [device authorization grant](./device-authorization) instead.
 
-The plugin extends [`@better-auth/oauth-provider`](./oauth-provider) and requires `oauthProvider()` and `jwt()`. It supports the CIBA poll and ping delivery modes.
+The plugin extends [`@entro-auth/oauth-provider`](./oauth-provider) and requires `oauthProvider()` and `jwt()`. It supports the CIBA poll and ping delivery modes.
 
 ## How the flow works
 
@@ -33,7 +33,7 @@ The plugin extends [`@better-auth/oauth-provider`](./oauth-provider) and require
     ### Install the plugin
 
     ```package-install
-    @better-auth/ciba
+    @entro-auth/ciba
     ```
   </Step>
 
@@ -43,12 +43,12 @@ The plugin extends [`@better-auth/oauth-provider`](./oauth-provider) and require
     Add `ciba()` after `oauthProvider()` and `jwt()`. `sendNotification` sends the user the link, and `resultPage` is the page they land on after deciding. Disable the JWT plugin's `/token` route and its `set-auth-jwt` header, as [OAuth Provider Mode](/docs/plugins/jwt#oauth-provider-mode) describes.
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
-    import { jwt } from "better-auth/plugins";
-    import { oauthProvider } from "@better-auth/oauth-provider";
-    import { ciba } from "@better-auth/ciba"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { jwt } from "entro-auth/plugins";
+    import { oauthProvider } from "@entro-auth/oauth-provider";
+    import { ciba } from "@entro-auth/ciba"; // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       disabledPaths: ["/token"],
       plugins: [
         jwt({ disableSettingJwtHeader: true }),
@@ -76,7 +76,7 @@ The plugin extends [`@better-auth/oauth-provider`](./oauth-provider) and require
   <Step>
     ### Migrate the database
 
-    The plugin adds a `cibaRequest` model. Run `npx auth@latest migrate` with the built-in Kysely adapter, or run `npx auth@latest generate` and apply the schema with your ORM.
+    The plugin adds a `cibaRequest` model. Run `npx @entro-auth/cli@latest migrate` with the built-in Kysely adapter, or run `npx @entro-auth/cli@latest generate` and apply the schema with your ORM.
   </Step>
 
   <Step>
@@ -108,7 +108,7 @@ The plugin extends [`@better-auth/oauth-provider`](./oauth-provider) and require
 A CIBA client is registered for the CIBA grant type and declares its `backchannel_token_delivery_mode` (CIBA §4), and in ping mode its `backchannel_client_notification_endpoint`. Dynamic registration and Client ID Metadata Documents accept both as top-level fields, and admin-created clients put them in `metadata`. Registration rejects a mode not in `deliveryModes`, and a ping endpoint that is not absolute `https` on a public host, with `invalid_client_metadata`. Registration checks the host name as written. The server checks the endpoint again, and resolves its host, before each ping. See [Ping mode](#ping-mode).
 
 ```ts title="register-client.ts"
-import { CIBA_GRANT_TYPE } from "@better-auth/ciba";
+import { CIBA_GRANT_TYPE } from "@entro-auth/ciba";
 
 const client = await auth.api.adminCreateOAuthClient({
   headers, // an authenticated admin session
@@ -538,7 +538,7 @@ The token poll returns:
 | `invalid_target`                | The poll's `resource` was not approved for this request. The request stays approved.                                                                                                                                                          |
 | `invalid_scope`                 | The client no longer allows an approved scope, or a requested resource no longer allows `openid`. The request stays approved.                                                                                                                 |
 | `invalid_authorization_details` | The poll sent `authorization_details`. The request stays approved.                                                                                                                                                                            |
-| `server_error`                  | The stored actor no longer has the `act` shape. The request stays approved.                                                   |
+| `server_error`                  | The stored actor no longer has the `act` shape. The request stays approved.                                                                                                                                                                   |
 
 ## Schema
 

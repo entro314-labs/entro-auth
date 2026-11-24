@@ -1,12 +1,12 @@
-import type { GenericEndpointContext } from "@better-auth/core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import type {
 	OAuthActorClaim,
 	OAuthAuthorizationDetail,
-} from "@better-auth/oauth-provider";
+} from "@entro-auth/oauth-provider";
 import {
 	getOAuthProviderApi,
 	ResourceUriSchema,
-} from "@better-auth/oauth-provider";
+} from "@entro-auth/oauth-provider";
 import {
 	createOAuthEndpoint,
 	getAuthEndpointUrl,
@@ -14,9 +14,9 @@ import {
 	parseScopes,
 	resolveResourcePolicy,
 	toResourceList,
-} from "@better-auth/oauth-provider/internal";
-import { APIError, isAPIError } from "better-auth/api";
-import { generateRandomString, symmetricEncrypt } from "better-auth/crypto";
+} from "@entro-auth/oauth-provider/internal";
+import { APIError, isAPIError } from "entro-auth/api";
+import { generateRandomString, symmetricEncrypt } from "entro-auth/crypto";
 import * as z from "zod";
 import { parseActor } from "./actor";
 import { toPendingRequest } from "./approval";

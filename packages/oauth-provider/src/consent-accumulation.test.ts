@@ -1,6 +1,6 @@
-import { generateRandomString } from "better-auth/crypto";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import { generateRandomString } from "entro-auth/crypto";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { base64url } from "jose";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";

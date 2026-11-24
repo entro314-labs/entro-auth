@@ -99,7 +99,7 @@ function rejectOnAbort(signal: AbortSignal): {
  * where the runtime allows it, and restrict outbound traffic at the network
  * layer when the guarantee must be strict.
  *
- * @internal Shared by Better Auth packages; not a supported public API.
+ * @internal Shared by Entro Auth packages; not a supported public API.
  * @param host - A host name or IP literal, without a port.
  *
  * @example

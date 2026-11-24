@@ -1,5 +1,5 @@
 ---
-"@better-auth/sso": minor
+"@entro-auth/sso": minor
 ---
 
 SAML users who sign in without a name attribute now get their email as their name, not the NameID.

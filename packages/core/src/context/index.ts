@@ -6,7 +6,7 @@ export {
 	runWithEndpointContext,
 	tryGetCurrentAuthEndpointContext,
 } from "./endpoint-context";
-export { getBetterAuthVersion } from "./global";
+export { getEntroAuthVersion } from "./global";
 export {
 	defineRequestState,
 	getCurrentRequestState,

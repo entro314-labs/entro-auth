@@ -156,7 +156,7 @@ const getDatabaseProvider = (
 };
 
 /**
- * Create a minimal BetterAuthOptions config for schema generation
+ * Create a minimal EntroAuthOptions config for schema generation
  */
 const createMinimalConfig = (plugins: Plugin[], baseURL: string): any => {
 	// Convert plugin keys to actual plugin instances if needed
@@ -389,8 +389,8 @@ export async function initAction(opts: any) {
 		"\n" +
 			[
 				`   ██  ████`,
-				`   ████  ██  ${chalk.bold(`Better Auth CLI`)} ${chalk.dim(`(${cliVersion})`)}`,
-				`   ██  ████  ${chalk.gray("Welcome to the Better Auth CLI! Let's get you set up.")}`,
+				`   ████  ██  ${chalk.bold(`Entro Auth CLI`)} ${chalk.dim(`(${cliVersion})`)}`,
+				`   ██  ████  ${chalk.gray("Welcome to the Entro Auth CLI! Let's get you set up.")}`,
 			]
 				// .map((x) => x.padStart(10))
 				.join("\n"),
@@ -424,23 +424,23 @@ export async function initAction(opts: any) {
 	>();
 	const filesToWrite: (() => Promise<unknown>)[] = [];
 
-	// Install Better Auth
+	// Install Entro Auth
 	await (async () => {
-		const hasBetterAuth = await hasDependency(packageJson, "better-auth");
-		if (hasBetterAuth) return;
-		await nextStep("Install Better Auth");
+		const hasEntroAuth = await hasDependency(packageJson, "entro-auth");
+		if (hasEntroAuth) return;
+		await nextStep("Install Entro Auth");
 
-		const shouldInstallBetterAuth = await confirm({
-			message: `Would you like to install better-auth using ${chalk.bold(pm)}?`,
+		const shouldInstallEntroAuth = await confirm({
+			message: `Would you like to install entro-auth using ${chalk.bold(pm)}?`,
 			initial: true,
 		});
-		if (isCancel(shouldInstallBetterAuth)) {
+		if (isCancel(shouldInstallEntroAuth)) {
 			cancel("✋ Operation cancelled.");
 			process.exit(0);
 		}
 
-		if (shouldInstallBetterAuth) {
-			depsToInstall.set("better-auth", {
+		if (shouldInstallEntroAuth) {
+			depsToInstall.set("entro-auth", {
 				prod: true,
 			});
 		}
@@ -468,7 +468,7 @@ export async function initAction(opts: any) {
 					{
 						type: "text",
 						name: "providedSecret",
-						message: `Better Auth secret (used for encryption, hashing, and signing). ${chalk.dim("(Press Enter to auto generate)")}`,
+						message: `Entro Auth secret (used for encryption, hashing, and signing). ${chalk.dim("(Press Enter to auto generate)")}`,
 					},
 					initPrompt,
 				);
@@ -480,7 +480,7 @@ export async function initAction(opts: any) {
 					{
 						type: "text",
 						name: "providedURL",
-						message: `Better Auth Base URL (your auth server URL):`,
+						message: `Entro Auth Base URL (your auth server URL):`,
 						initial: "http://localhost:3000",
 					},
 					initPrompt,
@@ -492,8 +492,8 @@ export async function initAction(opts: any) {
 
 				const secret = providedSecret || generateSecretHash();
 				const envs = [
-					`BETTER_AUTH_SECRET="${secret}"`,
-					`BETTER_AUTH_URL="${providedURL}"`,
+					`ENTRO_AUTH_SECRET="${secret}"`,
+					`ENTRO_AUTH_URL="${providedURL}"`,
 				];
 				envFiles.set(".env", envs);
 				filesToWrite.push(() => createEnvFile(cwd, envs));
@@ -503,8 +503,8 @@ export async function initAction(opts: any) {
 
 		// Check for missing ENV variables (basic ones only - social providers handled later)
 		const missingEnvVars = await getMissingEnvVars(envFiles, [
-			"BETTER_AUTH_SECRET",
-			"BETTER_AUTH_URL",
+			"ENTRO_AUTH_SECRET",
+			"ENTRO_AUTH_URL",
 		]);
 
 		if (!missingEnvVars.length) {
@@ -527,12 +527,12 @@ export async function initAction(opts: any) {
 				const envs: string[] = [];
 
 				for (const v of missingVars) {
-					if (v === "BETTER_AUTH_SECRET") {
+					if (v === "ENTRO_AUTH_SECRET") {
 						const { providedSecret } = await prompt(
 							{
 								type: "text",
 								name: "providedSecret",
-								message: `Better Auth secret (used for encryption, hashing, and signing). ${chalk.dim("(Press Enter to auto generate)")}`,
+								message: `Entro Auth secret (used for encryption, hashing, and signing). ${chalk.dim("(Press Enter to auto generate)")}`,
 							},
 							initPrompt,
 						);
@@ -541,14 +541,14 @@ export async function initAction(opts: any) {
 							process.exit(0);
 						}
 						envs.push(
-							`BETTER_AUTH_SECRET="${providedSecret || generateSecretHash()}"`,
+							`ENTRO_AUTH_SECRET="${providedSecret || generateSecretHash()}"`,
 						);
-					} else if (v === "BETTER_AUTH_URL") {
+					} else if (v === "ENTRO_AUTH_URL") {
 						const { providedURL } = await prompt(
 							{
 								type: "text",
 								name: "providedURL",
-								message: `Better Auth base URL (your auth server URL):`,
+								message: `Entro Auth base URL (your auth server URL):`,
 								initial: "http://localhost:3000",
 							},
 							initPrompt,
@@ -557,7 +557,7 @@ export async function initAction(opts: any) {
 							cancel("✋ Operation cancelled.");
 							process.exit(0);
 						}
-						envs.push(`BETTER_AUTH_URL="${providedURL}"`);
+						envs.push(`ENTRO_AUTH_URL="${providedURL}"`);
 					}
 				}
 				envFiles.set(file, envs);
@@ -585,11 +585,11 @@ export async function initAction(opts: any) {
 				const envs = missingEnvVars
 					.find((x) => x.file === file)!
 					.var.map((v) => {
-						if (v === "BETTER_AUTH_SECRET") {
-							return `BETTER_AUTH_SECRET="${secretHash}"`;
+						if (v === "ENTRO_AUTH_SECRET") {
+							return `ENTRO_AUTH_SECRET="${secretHash}"`;
 						}
-						if (v === "BETTER_AUTH_URL") {
-							return 'BETTER_AUTH_URL="http://localhost:3000"';
+						if (v === "ENTRO_AUTH_URL") {
+							return 'ENTRO_AUTH_URL="http://localhost:3000"';
 						}
 						return `${v}=${v}`;
 					});
@@ -658,7 +658,7 @@ export async function initAction(opts: any) {
 	})();
 
 	if (!hasAuthConfigAlready) {
-		await nextStep("Create A Better Auth Instance");
+		await nextStep("Create A Entro Auth Instance");
 
 		const { data: allFiles, error } = await tryCatch(fs.readdir(cwd, "utf-8"));
 		if (error) {
@@ -705,9 +705,9 @@ export async function initAction(opts: any) {
 		authConfigFilePath = absoluteFilePath;
 
 		// Generate minimal boilerplate auth config immediately
-		const boilerplateCode = `import { betterAuth } from "better-auth";
+		const boilerplateCode = `import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 	// Configuration will be added here
 });
 `;
@@ -1127,18 +1127,22 @@ export const auth = betterAuth({
 				s.start();
 
 				await new Promise<void>((resolve, reject) => {
-					exec(`npx auth migrate --yes`, { cwd }, (error, stdout, stderr) => {
-						if (error) {
-							s.stop();
-							log.error(`Failed to run migration: ${error.message}`);
-							if (stderr) log.error(stderr);
-							reject(error);
-							return;
-						}
-						s.success("Database migration completed successfully!");
-						if (stdout) console.log(stdout);
-						resolve();
-					});
+					exec(
+						`npx @entro-auth/cli migrate --yes`,
+						{ cwd },
+						(error, stdout, stderr) => {
+							if (error) {
+								s.stop();
+								log.error(`Failed to run migration: ${error.message}`);
+								if (stderr) log.error(stderr);
+								reject(error);
+								return;
+							}
+							s.success("Database migration completed successfully!");
+							if (stdout) console.log(stdout);
+							resolve();
+						},
+					);
 				});
 			});
 			return;
@@ -1548,7 +1552,7 @@ export const auth = betterAuth({
 			type: "confirm",
 			name: "connect",
 			message:
-				"Would you like to connect your app to Better Auth infrastructure?",
+				"Would you like to connect your app to Entro Auth infrastructure?",
 			initial: true,
 		},
 		initPrompt,
@@ -1558,14 +1562,13 @@ export const auth = betterAuth({
 	if (connectResponse.connect === undefined) {
 		cancel(
 			chalk.yellow("\n✖ ") +
-				"Setup cancelled before connecting to Better Auth infrastructure.\n",
+				"Setup cancelled before connecting to Entro Auth infrastructure.\n",
 		);
 	}
 	if (connectResponse.connect) {
 		await open("https://dash.better-auth.com/onboarding");
 		console.log(
-			chalk.cyan("\n→ ") +
-				"Opening Better Auth onboarding in your browser...\n",
+			chalk.cyan("\n→ ") + "Opening Entro Auth onboarding in your browser...\n",
 		);
 	}
 
@@ -1597,7 +1600,7 @@ export const auth = betterAuth({
 			} else if (isPrisma) {
 				command = "npx prisma migrate dev";
 			} else {
-				command = "npx auth migrate";
+				command = "npx @entro-auth/cli migrate";
 			}
 			logs.push(`  ${nextStepNum}. Run ${chalk.cyan(command)} to apply schema`);
 			nextStepNum++;

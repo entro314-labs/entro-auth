@@ -1,6 +1,6 @@
-import { APIError, createAuthMiddleware } from "better-auth/api";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import { APIError, createAuthMiddleware } from "entro-auth/api";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { beforeAll, describe, expect, it } from "vitest";
 import { oauthProvider } from "./oauth";
 

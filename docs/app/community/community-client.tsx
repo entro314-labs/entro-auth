@@ -224,7 +224,7 @@ function CommunityHero({ stats }: { stats: CommunityStats }) {
 						<span className="text-foreground/50">build together.</span>
 					</h1>
 					<p className="text-sm text-foreground/70 dark:text-foreground/50 leading-relaxed max-w-[260px]">
-						Connect with developers building with Better Auth.
+						Connect with developers building with Entro Auth.
 					</p>
 				</div>
 
@@ -423,7 +423,7 @@ export function CommunityPageClient({ stats }: { stats: CommunityStats }) {
 										<span className="text-foreground/50">build together.</span>
 									</h1>
 									<p className="text-sm text-foreground/70 dark:text-foreground/50 leading-relaxed">
-										Connect with developers building with Better Auth.
+										Connect with developers building with Entro Auth.
 									</p>
 								</div>
 							</div>

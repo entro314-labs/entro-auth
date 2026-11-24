@@ -1,5 +1,5 @@
-import type { BetterAuthPlugin } from "@better-auth/core";
-import { mergeSchema } from "better-auth/db";
+import type { EntroAuthPlugin } from "@entro-auth/core";
+import { mergeSchema } from "entro-auth/db";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import {
 	deletePasskey,
@@ -15,8 +15,8 @@ import type { Passkey, PasskeyOptions } from "./types";
 import { wildcardHostCoversRpID } from "./utils";
 import { PACKAGE_VERSION } from "./version";
 
-declare module "@better-auth/core" {
-	interface BetterAuthPluginRegistry<AuthOptions, Options> {
+declare module "@entro-auth/core" {
+	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		passkey: {
 			creator: typeof passkey;
 		};
@@ -36,7 +36,7 @@ export const passkey = (options?: PasskeyOptions | undefined) => {
 		origin: null,
 		...options,
 		advanced: {
-			webAuthnChallengeCookie: "better-auth-passkey",
+			webAuthnChallengeCookie: "entro-auth-passkey",
 			...options?.advanced,
 		},
 	};
@@ -74,7 +74,7 @@ export const passkey = (options?: PasskeyOptions | undefined) => {
 		schema: mergeSchema(schema, options?.schema),
 		$ERROR_CODES: PASSKEY_ERROR_CODES,
 		options,
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 };
 
 export type { Passkey, PasskeyOptions };

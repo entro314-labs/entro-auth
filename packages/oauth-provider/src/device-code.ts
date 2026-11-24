@@ -1,11 +1,11 @@
-import type { AuthContext, GenericEndpointContext } from "@better-auth/core";
-import { BetterAuthError } from "@better-auth/core/error";
-import { appendQueryParams } from "@better-auth/core/utils/url";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { appendQueryParams } from "@entro-auth/core/utils/url";
 import type {
 	DeviceAuthorizationGrant,
 	DeviceAuthorizationPluginOptions,
 	DeviceCode,
-} from "better-auth/plugins/device-authorization";
+} from "entro-auth/plugins/device-authorization";
 import {
 	assertDeviceCodePending,
 	buildVerificationUris,
@@ -13,7 +13,7 @@ import {
 	deviceAuthorization,
 	findDeviceCodeByUserCode,
 	prepareDeviceCodeRedemption,
-} from "better-auth/plugins/device-authorization";
+} from "entro-auth/plugins/device-authorization";
 import * as z from "zod";
 import { normalizeClientAuthenticationParameters } from "./client-authentication";
 import { extendOAuthProvider } from "./extensions";
@@ -509,7 +509,7 @@ export type OAuthDeviceAuthorizationOptions = Omit<
  *
  * @example
  * ```ts
- * const auth = betterAuth({
+ * const auth = entroAuth({
  *   plugins: [
  *     oauthProvider({ ... }),
  *     oauthDeviceAuthorization(),
@@ -531,12 +531,12 @@ export function oauthDeviceAuthorization(
 					(configuredPlugin) => configuredPlugin.id === "device-authorization",
 				).length ?? 0;
 			if (deviceAuthorizationPluginCount > 1) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					"oauthDeviceAuthorization() cannot be combined with another Device Authorization plugin.",
 				);
 			}
 			if (!ctx.getPlugin("oauth-provider")) {
-				throw new BetterAuthError(
+				throw new EntroAuthError(
 					"oauthDeviceAuthorization() requires oauthProvider() or mcp().",
 				);
 			}

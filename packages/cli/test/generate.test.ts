@@ -3,13 +3,13 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
-import type { BetterAuthOptions, BetterAuthPlugin } from "@better-auth/core";
-import type { DBAdapter } from "@better-auth/core/db/adapter";
-import { betterAuth } from "better-auth";
-import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { prismaAdapter } from "better-auth/adapters/prisma";
-import { organization, twoFactor, username } from "better-auth/plugins";
+import type { EntroAuthOptions, EntroAuthPlugin } from "@entro-auth/core";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
 import Database from "better-sqlite3";
+import { entroAuth } from "entro-auth";
+import { drizzleAdapter } from "entro-auth/adapters/drizzle";
+import { prismaAdapter } from "entro-auth/adapters/prisma";
+import { organization, twoFactor, username } from "entro-auth/plugins";
 import prompts from "prompts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generate } from "../src/commands/generate";
@@ -26,7 +26,7 @@ vi.mock(import("../src/utils/interactive"));
 
 const execFileAsync = promisify(execFile);
 
-const compoundIndexPlugin = (): BetterAuthPlugin => ({
+const compoundIndexPlugin = (): EntroAuthPlugin => ({
 	id: "compound-index-test",
 	schema: {
 		directoryUser: {
@@ -89,10 +89,10 @@ describe("generate", async () => {
 				fs.mkdirSync(outputDir);
 				fs.writeFileSync(
 					path.join(tmpDir, "auth.ts"),
-					`import { betterAuth } from "better-auth";
+					`import { entroAuth } from "entro-auth";
 import Database from "better-sqlite3";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 	database: new Database(":memory:"),
 	secret: "test-secret",
 	baseURL: "http://localhost:3000",
@@ -120,7 +120,7 @@ export const auth = betterAuth({
 						cwd: tmpDir,
 						env: {
 							...process.env,
-							BETTER_AUTH_TELEMETRY_DISABLED: "true",
+							ENTRO_AUTH_TELEMETRY_DISABLED: "true",
 						},
 					});
 					const files = fs.readdirSync(outputDir);
@@ -152,9 +152,9 @@ export const auth = betterAuth({
 			fs.writeFileSync(
 				path.join(tmpDir, "auth.ts"),
 				`import schema from "./schema";
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 	secret: "test-secret",
 	baseURL: "http://localhost:3000",
 });
@@ -185,7 +185,7 @@ export const __schema = schema;
 						cwd: tmpDir,
 						env: {
 							...process.env,
-							BETTER_AUTH_TELEMETRY_DISABLED: "true",
+							ENTRO_AUTH_TELEMETRY_DISABLED: "true",
 						},
 					},
 				);
@@ -227,7 +227,7 @@ model Account {
 					adapter: prismaAdapter(
 						{},
 						{ provider: "postgresql" },
-					)({} as BetterAuthOptions),
+					)({} as EntroAuthOptions),
 					options: { database: prismaAdapter({}, { provider: "postgresql" }) },
 				});
 			} finally {
@@ -235,11 +235,11 @@ model Account {
 			}
 		};
 
-		it("reports a required column Better Auth never writes", async () => {
+		it("reports a required column Entro Auth never writes", async () => {
 			const { schemaProblems } = await generate(existing("issuer    String"));
 			expect(schemaProblems).toHaveLength(1);
 			expect(schemaProblems?.[0]).toContain(
-				'Column "issuer" on table "Account" is required but Better Auth never writes it',
+				'Column "issuer" on table "Account" is required but Entro Auth never writes it',
 			);
 			expect(schemaProblems?.[0]).toContain("Remove it from the Prisma schema");
 		});
@@ -339,7 +339,7 @@ model Verification {
 ${extraModels}`;
 		const generate = async (
 			schemaPrisma: string,
-			options: Partial<BetterAuthOptions> = {},
+			options: Partial<EntroAuthOptions> = {},
 			usePlural = false,
 		) => {
 			const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "ba-prisma-"));
@@ -355,7 +355,7 @@ ${extraModels}`;
 			try {
 				return await generatePrismaSchema({
 					file,
-					adapter: database({} as BetterAuthOptions),
+					adapter: database({} as EntroAuthOptions),
 					options: {
 						database,
 						...options,
@@ -535,7 +535,7 @@ model Profile {
 				{
 					provider: "postgresql",
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: prismaAdapter(
 					{},
@@ -559,7 +559,7 @@ model Profile {
 				{
 					provider: "mysql",
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: prismaAdapter(
 					{},
@@ -621,7 +621,7 @@ model Directory_user {
 					{
 						provider: "mysql",
 					},
-				)({} as BetterAuthOptions),
+				)({} as EntroAuthOptions),
 				options: {
 					database: prismaAdapter(
 						{},
@@ -687,7 +687,7 @@ model Directory_user {
 						{
 							provider: "mysql",
 						},
-					)({} as BetterAuthOptions),
+					)({} as EntroAuthOptions),
 					options: {
 						database: prismaAdapter(
 							{},
@@ -745,7 +745,7 @@ model Directory_user {
 					{
 						provider: "mysql",
 					},
-				)({} as BetterAuthOptions),
+				)({} as EntroAuthOptions),
 				options: {
 					database: prismaAdapter(
 						{},
@@ -801,7 +801,7 @@ model Directory_user {
 						{
 							provider: "postgresql",
 						},
-					)({} as BetterAuthOptions),
+					)({} as EntroAuthOptions),
 					options: {
 						database: prismaAdapter(
 							{},
@@ -854,7 +854,7 @@ model Directory_user {
 						{
 							provider: "postgresql",
 						},
-					)({} as BetterAuthOptions),
+					)({} as EntroAuthOptions),
 					options: {
 						database: prismaAdapter(
 							{},
@@ -897,7 +897,7 @@ model Directory_user {
 				{
 					provider: "postgresql",
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: prismaAdapter(
 					{},
@@ -926,7 +926,7 @@ model Directory_user {
 				{
 					provider: "postgresql",
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: prismaAdapter(
 					{},
@@ -955,7 +955,7 @@ model Directory_user {
 				{
 					provider: "mongodb",
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: prismaAdapter(
 					{},
@@ -979,7 +979,7 @@ model Directory_user {
 				{
 					provider: "mysql",
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: prismaAdapter(
 					{},
@@ -1003,7 +1003,7 @@ model Directory_user {
 				{
 					provider: "mysql",
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: prismaAdapter(
 					{},
@@ -1041,7 +1041,7 @@ model Directory_user {
 					provider: "pg",
 					schema: {},
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: drizzleAdapter(
 					{},
@@ -1079,7 +1079,7 @@ model Directory_user {
 					provider: "mysql",
 					schema: {},
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: drizzleAdapter(
 					{},
@@ -1119,7 +1119,7 @@ model Directory_user {
 						provider: "sqlite",
 						schema: {},
 					},
-				)({} as BetterAuthOptions),
+				)({} as EntroAuthOptions),
 				options: {
 					plugins: [
 						{
@@ -1150,7 +1150,7 @@ model Directory_user {
 					provider: "pg",
 					schema: {},
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: drizzleAdapter(
 					{},
@@ -1185,7 +1185,7 @@ model Directory_user {
 	});
 
 	it("should treat fields with omitted required as notNull (default true)", async () => {
-		const pluginWithOmittedRequired = (): BetterAuthPlugin => ({
+		const pluginWithOmittedRequired = (): EntroAuthPlugin => ({
 			id: "omitted-required-test",
 			schema: {
 				testTable: {
@@ -1219,7 +1219,7 @@ model Directory_user {
 			options: {
 				database: {} as any,
 				plugins: [pluginWithOmittedRequired()],
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 
 		// Fields with omitted `required` should have .notNull()
@@ -1235,7 +1235,7 @@ model Directory_user {
 	});
 
 	it("should escape string default values so the generated schema stays valid TypeScript", async () => {
-		const pluginWithQuotedDefault = (): BetterAuthPlugin => ({
+		const pluginWithQuotedDefault = (): EntroAuthPlugin => ({
 			id: "quoted-default-test",
 			schema: {
 				testTable: {
@@ -1261,7 +1261,7 @@ model Directory_user {
 			options: {
 				database: {} as any,
 				plugins: [pluginWithQuotedDefault()],
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 
 		// Quotes and backslashes must be escaped so the default is a valid
@@ -1274,7 +1274,7 @@ model Directory_user {
 	});
 
 	it("should not emit duplicate unique indexes for unique indexed fields", async () => {
-		const pluginWithUniqueIndexedField = (): BetterAuthPlugin => ({
+		const pluginWithUniqueIndexedField = (): EntroAuthPlugin => ({
 			id: "unique-index-test",
 			schema: {
 				testTable: {
@@ -1301,7 +1301,7 @@ model Directory_user {
 			options: {
 				database: {} as any,
 				plugins: [pluginWithUniqueIndexedField()],
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 
 		expect(schema.code).toContain('slug: text("slug").notNull().unique()');
@@ -1323,7 +1323,7 @@ model Directory_user {
 			);
 			process.chdir(tmpDir);
 
-			const pluginWithOmittedRequired = (): BetterAuthPlugin => ({
+			const pluginWithOmittedRequired = (): EntroAuthPlugin => ({
 				id: "omitted-required-test",
 				schema: {
 					testTable: {
@@ -1350,7 +1350,7 @@ model Directory_user {
 				adapter: prismaAdapter(
 					{},
 					{ provider: "postgresql" },
-				)({} as BetterAuthOptions),
+				)({} as EntroAuthOptions),
 				options: {
 					database: prismaAdapter({}, { provider: "postgresql" }),
 					plugins: [pluginWithOmittedRequired()],
@@ -1370,7 +1370,7 @@ model Directory_user {
 	});
 
 	// Minimal plugin that reproduces the bug: two fields referencing the same model
-	const testPlugin = (): BetterAuthPlugin => {
+	const testPlugin = (): EntroAuthPlugin => {
 		return {
 			id: "test",
 			schema: {
@@ -1409,7 +1409,7 @@ model Directory_user {
 					provider: "sqlite",
 					schema: {},
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: drizzleAdapter(
 					{},
@@ -1440,7 +1440,7 @@ model Directory_user {
 		);
 		const schema = await generateDrizzleSchema({
 			file: "test.drizzle",
-			adapter: database({} as BetterAuthOptions),
+			adapter: database({} as EntroAuthOptions),
 			options: {
 				database,
 				plugins: [testPlugin()],
@@ -1452,7 +1452,7 @@ model Directory_user {
 	});
 
 	it("should emit one() for unique reverse relations", async () => {
-		const uniqueProfilePlugin = (): BetterAuthPlugin => ({
+		const uniqueProfilePlugin = (): EntroAuthPlugin => ({
 			id: "unique-profile",
 			schema: {
 				profile: {
@@ -1479,7 +1479,7 @@ model Directory_user {
 					provider: "sqlite",
 					schema: {},
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: drizzleAdapter(
 					{},
@@ -1498,7 +1498,7 @@ model Directory_user {
 	it("should avoid colliding one-side relation keys after Id stripping", async () => {
 		const collidingFkPlugin = (
 			fieldOrder: "owner-first" | "ownerId-first",
-		): BetterAuthPlugin => ({
+		): EntroAuthPlugin => ({
 			id: "colliding-fk",
 			schema: {
 				project: {
@@ -1557,7 +1557,7 @@ model Directory_user {
 						provider: "sqlite",
 						schema: {},
 					},
-				)({} as BetterAuthOptions),
+				)({} as EntroAuthOptions),
 				options: {
 					database: drizzleAdapter(
 						{},
@@ -1592,7 +1592,7 @@ model Directory_user {
 	});
 
 	// Plugin that tests multiple relations to different models (should be combined)
-	const multiRelationPlugin = (): BetterAuthPlugin => {
+	const multiRelationPlugin = (): EntroAuthPlugin => {
 		return {
 			id: "multi-relation",
 			schema: {
@@ -1631,7 +1631,7 @@ model Directory_user {
 					provider: "sqlite",
 					schema: {},
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: drizzleAdapter(
 					{},
@@ -1661,7 +1661,7 @@ model Directory_user {
 					schema: {},
 					schemaName: "auth",
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: drizzleAdapter(
 					{},
@@ -1695,7 +1695,7 @@ model Directory_user {
 					provider: "pg",
 					schema: {},
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: drizzleAdapter(
 					{},
@@ -1726,7 +1726,7 @@ model Directory_user {
 					schema: {},
 					schemaName: "auth", // Should be ignored
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: drizzleAdapter(
 					{},
@@ -1756,7 +1756,7 @@ model Directory_user {
 					schema: {},
 					schemaName: "auth", // Should be ignored
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: drizzleAdapter(
 					{},
@@ -1786,7 +1786,7 @@ model Directory_user {
 					schema: {},
 					schemaName: "my-auth-schema",
 				},
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: drizzleAdapter(
 					{},
@@ -1857,7 +1857,7 @@ describe("JSON field support in CLI generators", () => {
 						},
 					},
 				},
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 		expect(schema.code).toContain("preferences: jsonb(");
 	});
@@ -1881,7 +1881,7 @@ describe("JSON field support in CLI generators", () => {
 						},
 					},
 				},
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 		expect(schema.code).toContain("preferences: json(");
 	});
@@ -1905,7 +1905,7 @@ describe("JSON field support in CLI generators", () => {
 						},
 					},
 				},
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 		expect(schema.code).toContain("preferences: text(");
 	});
@@ -1926,7 +1926,7 @@ describe("JSON field support in CLI generators", () => {
 						},
 					},
 				},
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 		// required omitted → defaults to true → non-nullable
 		expect(schema.code).toMatch(/preferences\s+Json(?!\?)/);
@@ -1961,7 +1961,7 @@ describe("JSON field support in CLI generators", () => {
 						},
 					},
 				},
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 		// required omitted → defaults to true → non-nullable
 		expect(schema.code).toMatch(/preferences\s+Json(?!\?)/);
@@ -1993,7 +1993,7 @@ describe("Enum field support in Drizzle schemas", () => {
 						},
 					},
 				},
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 		expect(schema.code).toContain(
 			'role: text("role", { enum: ["admin", "user", "guest"] })',
@@ -2023,7 +2023,7 @@ describe("Enum field support in Drizzle schemas", () => {
 						},
 					},
 				},
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 		expect(schema.code).toContain("mysqlEnum");
 		expect(schema.code).toContain(
@@ -2053,7 +2053,7 @@ describe("Enum field support in Drizzle schemas", () => {
 						},
 					},
 				},
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 		expect(schema.code).toContain('text("priority", { enum: [');
 		expect(schema.code).toContain(
@@ -2083,7 +2083,7 @@ describe("Enum field support in Drizzle schemas", () => {
 						},
 					},
 				},
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 		expect(schema.code).toMatch(
 			/import.*mysqlEnum.*from.*drizzle-orm\/mysql-core/s,
@@ -2109,7 +2109,7 @@ describe("Enum field support in Drizzle schemas", () => {
 						},
 					},
 				},
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 		expect(schema.code).not.toContain("enum");
 	});
@@ -2154,7 +2154,7 @@ describe("Drizzle array defaultValue serialization", () => {
 						},
 					},
 				},
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 		expect(schema.code).toContain(
 			'roles: text("roles").array().default(["customer"]).notNull()',
@@ -2180,7 +2180,7 @@ describe("Drizzle array defaultValue serialization", () => {
 						},
 					},
 				},
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 		expect(schema.code).toContain(
 			'scores: integer("scores").array().default([1, 2, 3]).notNull()',
@@ -2320,7 +2320,7 @@ describe("Prisma v7 compatibility", () => {
 					{
 						provider: "postgresql",
 					},
-				)({} as BetterAuthOptions),
+				)({} as EntroAuthOptions),
 				options: {
 					database: prismaAdapter(
 						{},
@@ -2368,7 +2368,7 @@ describe("Prisma v7 compatibility", () => {
 					{
 						provider: "postgresql",
 					},
-				)({} as BetterAuthOptions),
+				)({} as EntroAuthOptions),
 				options: {
 					database: prismaAdapter(
 						{},
@@ -2416,7 +2416,7 @@ describe("Prisma v7 compatibility", () => {
 					{
 						provider: "postgresql",
 					},
-				)({} as BetterAuthOptions),
+				)({} as EntroAuthOptions),
 				options: {
 					database: prismaAdapter(
 						{},
@@ -2889,7 +2889,7 @@ describe("--dialect flag support", () => {
 		expect(schema.fileName).toBe("test.prisma");
 	});
 
-	const pluginWithDisabledMigration = (): BetterAuthPlugin => ({
+	const pluginWithDisabledMigration = (): EntroAuthPlugin => ({
 		id: "disabled-migration-test",
 		schema: {
 			emittedTable: {
@@ -2927,7 +2927,7 @@ describe("--dialect flag support", () => {
 			options: {
 				database: {} as any,
 				plugins: [pluginWithDisabledMigration()],
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 
 		expect(schema.code).toContain("emittedTable");
@@ -2938,7 +2938,7 @@ describe("--dialect flag support", () => {
 	});
 
 	it("should not emit drizzle relations when a rendered model name references disabled migrations", async () => {
-		const plugin: BetterAuthPlugin = {
+		const plugin: EntroAuthPlugin = {
 			id: "disabled-rendered-reference-test",
 			schema: {
 				emittedTable: {
@@ -2974,7 +2974,7 @@ describe("--dialect flag support", () => {
 			options: {
 				database: {} as any,
 				plugins: [plugin],
-			} as BetterAuthOptions,
+			} as EntroAuthOptions,
 		});
 
 		expect(schema.code).toContain("skippedTableId");
@@ -2988,7 +2988,7 @@ describe("--dialect flag support", () => {
 			adapter: prismaAdapter(
 				{},
 				{ provider: "postgresql" },
-			)({} as BetterAuthOptions),
+			)({} as EntroAuthOptions),
 			options: {
 				database: prismaAdapter({}, { provider: "postgresql" }),
 				plugins: [pluginWithDisabledMigration()],
@@ -3011,7 +3011,7 @@ describe("generate: declined confirmation", () => {
 
 	it("exits 130 without writing the schema", async () => {
 		cwd = fs.mkdtempSync(path.join(os.tmpdir(), "ba-generate-"));
-		const auth = betterAuth({
+		const auth = entroAuth({
 			baseURL: "http://localhost:3000",
 			database: new Database(":memory:"),
 		});

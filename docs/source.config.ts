@@ -12,7 +12,7 @@ import {
 	remarkAutoTypeTable,
 } from "fumadocs-typescript";
 import * as z from "zod";
-import packageMetadata from "../packages/better-auth/package.json" with {
+import packageMetadata from "../packages/entro-auth/package.json" with {
 	type: "json",
 };
 import { docsVersionSources } from "./lib/docs-version-sources";

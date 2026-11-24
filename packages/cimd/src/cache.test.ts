@@ -1,8 +1,8 @@
-import { oauthProvider } from "@better-auth/oauth-provider";
-import { oauthProviderClient } from "@better-auth/oauth-provider/client";
-import { createAuthClient } from "better-auth/client";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
+import { createAuthClient } from "entro-auth/client";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cimd } from "./index";
 

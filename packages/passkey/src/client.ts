@@ -1,9 +1,9 @@
+import type { BetterFetch } from "@better-fetch/fetch";
 import type {
-	BetterAuthClientPlugin,
 	ClientFetchOption,
 	ClientStore,
-} from "@better-auth/core";
-import type { BetterFetch } from "@better-fetch/fetch";
+	EntroAuthClientPlugin,
+} from "@entro-auth/core";
 import type {
 	PublicKeyCredentialCreationOptionsJSON,
 	PublicKeyCredentialRequestOptionsJSON,
@@ -19,8 +19,8 @@ import type {
 	AuthenticationResponseJSON,
 	RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import { useAuthQuery } from "better-auth/client";
-import type { Session, User } from "better-auth/types";
+import { useAuthQuery } from "entro-auth/client";
+import type { Session, User } from "entro-auth/types";
 import { atom } from "nanostores";
 import type { passkey } from ".";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
@@ -121,7 +121,7 @@ export const getPasskeyActions = (
 			return verified;
 		} catch (err) {
 			// Error logs ran on the front-end
-			console.error(`[Better Auth] Error verifying passkey`, err);
+			console.error(`[Entro Auth] Error verifying passkey`, err);
 			return {
 				data: null,
 				error: {
@@ -367,7 +367,7 @@ export const passkeyClient = () => {
 			},
 		],
 		$ERROR_CODES: PASSKEY_ERROR_CODES,
-	} satisfies BetterAuthClientPlugin;
+	} satisfies EntroAuthClientPlugin;
 };
 
 export type * from "@simplewebauthn/server";

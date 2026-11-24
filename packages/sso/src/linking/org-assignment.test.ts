@@ -1,7 +1,7 @@
-import type { GenericEndpointContext, User } from "better-auth";
-import { betterAuth } from "better-auth";
-import { memoryAdapter } from "better-auth/adapters/memory";
-import { organization } from "better-auth/plugins";
+import type { GenericEndpointContext, User } from "entro-auth";
+import { entroAuth } from "entro-auth";
+import { memoryAdapter } from "entro-auth/adapters/memory";
+import { organization } from "entro-auth/plugins";
 import { describe, expect, it, vi } from "vitest";
 import { sso } from "..";
 import {
@@ -49,7 +49,7 @@ const createTestContext = (domainVerificationEnabled = true) => {
 
 	const memory = memoryAdapter(data);
 
-	const auth = betterAuth({
+	const auth = entroAuth({
 		database: memory,
 		baseURL: "http://localhost:3000",
 		emailAndPassword: {

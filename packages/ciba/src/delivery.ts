@@ -1,9 +1,9 @@
-import type { GenericEndpointContext } from "@better-auth/core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import {
 	assertPublicRoutableHttpsUri,
 	getDeliveryTargetRejection,
-} from "@better-auth/oauth-provider/internal";
-import { symmetricDecrypt } from "better-auth/crypto";
+} from "@entro-auth/oauth-provider/internal";
+import { symmetricDecrypt } from "entro-auth/crypto";
 import { oauthError } from "./error-codes";
 import type { CibaRequest } from "./schema";
 import type { CibaDeliveryMode } from "./types";

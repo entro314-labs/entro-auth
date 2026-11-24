@@ -1,4 +1,4 @@
-import type { AuthContext } from "better-auth";
+import type { AuthContext } from "entro-auth";
 import { describe, expect, it, vi } from "vitest";
 import { lockSSOProviderForAccountLink } from "./routes/providers";
 

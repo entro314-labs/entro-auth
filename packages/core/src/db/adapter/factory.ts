@@ -2,10 +2,10 @@ import {
 	ATTR_DB_COLLECTION_NAME,
 	ATTR_DB_OPERATION_NAME,
 	createWithSpan,
-} from "@better-auth/core/instrumentation";
+} from "@entro-auth/core/instrumentation";
 import { createLogger, getColorDepth, TTY_COLORS } from "../../env";
-import { BetterAuthError } from "../../error";
-import type { BetterAuthOptions } from "../../types";
+import { EntroAuthError } from "../../error";
+import type { EntroAuthOptions } from "../../types";
 import { safeJSONParse } from "../../utils/json";
 import { getAuthTables } from "../get-tables";
 import { createAtomicFallbacks } from "./atomic-fallback";
@@ -44,16 +44,16 @@ let debugLogs: { instance: string; args: any[] }[] = [];
 let transactionId = -1;
 
 const createAsIsTransaction =
-	<Options extends BetterAuthOptions>(adapter: DBAdapter<Options>) =>
+	<Options extends EntroAuthOptions>(adapter: DBAdapter<Options>) =>
 	<R>(fn: (trx: DBTransactionAdapter<Options>) => Promise<R>) =>
 		fn(adapter);
 
-export type AdapterFactory<Options extends BetterAuthOptions> = (
+export type AdapterFactory<Options extends EntroAuthOptions> = (
 	options: Options,
 ) => DBAdapter<Options>;
 
 export const createAdapterFactory =
-	<Options extends BetterAuthOptions>({
+	<Options extends EntroAuthOptions>({
 		adapter: customAdapter,
 		config: cfg,
 	}: AdapterFactoryOptions): AdapterFactory<Options> =>
@@ -80,12 +80,12 @@ export const createAdapterFactory =
 
 		const useNumberId = options.advanced?.database?.generateId === "serial";
 		if (useNumberId && config.supportsNumericIds === false) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`[${config.adapterName}] Your database or database adapter does not support numeric ids. Please disable "useNumberId" in your config.`,
 			);
 		}
 
-		// End-user's Better-Auth instance's schema
+		// End-user's Entro-Auth instance's schema
 		const schema = getAuthTables(options);
 
 		const debugLog = (...args: any[]) => {
@@ -515,7 +515,7 @@ export const createAdapterFactory =
 				} = w;
 				if (operator === "in") {
 					if (!Array.isArray(value)) {
-						throw new BetterAuthError("Value must be an array");
+						throw new EntroAuthError("Value must be an array");
 					}
 				}
 
@@ -663,11 +663,11 @@ export const createAdapterFactory =
 				}
 
 				if (!foreignKeys.length) {
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						`No foreign key found for model ${model} and base model ${baseModel} while performing join operation.`,
 					);
 				} else if (foreignKeys.length > 1) {
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						`Multiple foreign keys found for model ${model} and base model ${baseModel} while performing join operation. Only one foreign key is supported.`,
 					);
 				}
@@ -676,7 +676,7 @@ export const createAdapterFactory =
 				if (!foreignKeyAttributes.references) {
 					// this should never happen, as we filter for references in the foreign keys.
 					// it's here for typescript to be happy.
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						`No references found for foreign key ${foreignKey} on model ${model} while performing join operation.`,
 					);
 				}
@@ -1092,7 +1092,7 @@ export const createAdapterFactory =
 					typeof updatedCount !== "number" ||
 					!Number.isFinite(updatedCount)
 				) {
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						`Adapter "${config.adapterId}" updateMany must return a finite number affected row count.`,
 					);
 				}
@@ -1458,7 +1458,7 @@ export const createAdapterFactory =
 					// An empty `increment` and empty `set` compiles to `UPDATE ... SET `
 					// with no assignments, which is a syntax error on kysely, drizzle, and
 					// Prisma. Fail fast with an actionable message instead.
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						"incrementOne requires a non-empty `increment` or `set`; both were empty.",
 					);
 				}
@@ -1495,7 +1495,7 @@ export const createAdapterFactory =
 					Object.keys(increment).length === 0 &&
 					(!set || Object.keys(set).length === 0)
 				) {
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						"incrementOne resolved to an empty update: every increment/set field was unknown to the schema or transformed away.",
 					);
 				}

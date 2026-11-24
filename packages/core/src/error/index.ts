@@ -1,10 +1,10 @@
 import { APIError as BaseAPIError } from "better-call/error";
 import type { RawError } from "../utils/error-codes";
 
-export class BetterAuthError extends Error {
+export class EntroAuthError extends Error {
 	constructor(message: string, options?: { cause?: unknown | undefined }) {
 		super(message, options);
-		this.name = "BetterAuthError";
+		this.name = "EntroAuthError";
 		this.message = message;
 		this.stack = "";
 	}

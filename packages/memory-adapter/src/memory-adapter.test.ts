@@ -1,5 +1,5 @@
-import type { BetterAuthOptions } from "@better-auth/core";
-import type { DBAdapter } from "@better-auth/core/db/adapter";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
 import { describe, expect, it } from "vitest";
 import type { MemoryDB } from "./memory-adapter";
 import { memoryAdapter } from "./memory-adapter";
@@ -23,18 +23,18 @@ const widgetPlugin = {
 	},
 };
 
-const options: BetterAuthOptions = {
+const options: EntroAuthOptions = {
 	plugins: [widgetPlugin as any],
 };
 
-function setup(): { db: MemoryDB; adapter: DBAdapter<BetterAuthOptions> } {
+function setup(): { db: MemoryDB; adapter: DBAdapter<EntroAuthOptions> } {
 	const db: MemoryDB = { widget: [] };
 	const adapter = memoryAdapter(db)(options);
 	return { db, adapter };
 }
 
 async function seedWidget(
-	adapter: DBAdapter<BetterAuthOptions>,
+	adapter: DBAdapter<EntroAuthOptions>,
 	id: string,
 	name: string,
 ) {

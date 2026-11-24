@@ -11,10 +11,10 @@ The Have I Been Pwned plugin helps protect user accounts by preventing the use o
 ### Add the plugin to your **auth** config
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
-import { haveIBeenPwned } from "better-auth/plugins" // [!code highlight]
+import { entroAuth } from "entro-auth"
+import { haveIBeenPwned } from "entro-auth/plugins" // [!code highlight]
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         haveIBeenPwned() // [!code highlight]
     ]
@@ -34,10 +34,10 @@ When a user attempts to create an account or update their password with a compro
 
 ### Custom password flows
 
-Use `isPasswordCompromised` to check passwords in server-side flows that do not use Better Auth endpoints.
+Use `isPasswordCompromised` to check passwords in server-side flows that do not use Entro Auth endpoints.
 
 ```ts
-import { isPasswordCompromised } from "better-auth/plugins/haveibeenpwned"
+import { isPasswordCompromised } from "entro-auth/plugins/haveibeenpwned"
 
 const compromised = await isPasswordCompromised(password)
 if (compromised) {
@@ -54,10 +54,10 @@ The function only sends the first five characters of the password's SHA-1 hash t
 Enable or disable password checks against the HIBP database. Useful for skipping checks in development or testing without removing the plugin. Defaults to `true`.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
-import { haveIBeenPwned } from "better-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { haveIBeenPwned } from "entro-auth/plugins"
 
-const auth = betterAuth({
+const auth = entroAuth({
     plugins: [
         haveIBeenPwned({
             enabled: process.env.NODE_ENV === 'production' // [!code highlight]
@@ -71,10 +71,10 @@ const auth = betterAuth({
 Customize the error message shown when a compromised password is detected.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
-import { haveIBeenPwned } from "better-auth/plugins"
+import { entroAuth } from "entro-auth"
+import { haveIBeenPwned } from "entro-auth/plugins"
 
-const auth = betterAuth({
+const auth = entroAuth({
     plugins: [
         haveIBeenPwned({
             customPasswordCompromisedMessage: "Please choose a more secure password." // [!code highlight]

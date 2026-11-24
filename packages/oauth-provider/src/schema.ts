@@ -1,4 +1,4 @@
-import type { BetterAuthPluginDBSchema } from "@better-auth/core/db";
+import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
 
 export const schema = {
 	oauthClient: {
@@ -439,7 +439,7 @@ export const schema = {
 	 * An opaque access token sent when there is no resource audience claim
 	 * to assigned to the JWT.
 	 *
-	 * Access tokens are linked to a session, better-auth
+	 * Access tokens are linked to a session, entro-auth
 	 * authors SHALL always check for valid session!
 	 *
 	 * AccessTokens SHALL only be created at refresh,
@@ -618,4 +618,4 @@ export const schema = {
 			},
 		},
 	},
-} satisfies BetterAuthPluginDBSchema;
+} satisfies EntroAuthPluginDBSchema;

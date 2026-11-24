@@ -32,7 +32,7 @@ const EXCLUDED = [
 	/\/packages\/[^/]*-adapter\//,
 	/\/packages\/test-utils\//,
 	/\/packages\/core\/src\/db\/adapter\/factory\.ts$/,
-	/\/packages\/better-auth\/src\/db\/with-hooks\.ts$/,
+	/\/packages\/entro-auth\/src\/db\/with-hooks\.ts$/,
 	/\.test\.ts$/,
 	/\.d\.ts$/,
 ];

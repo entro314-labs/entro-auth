@@ -1,5 +1,5 @@
-import { deviceAuthorizationClient } from "better-auth/client/plugins";
-import type { BetterAuthClientPlugin } from "better-auth/types";
+import { deviceAuthorizationClient } from "entro-auth/client/plugins";
+import type { EntroAuthClientPlugin } from "entro-auth/types";
 import type { oauthDeviceAuthorization } from "./device-code";
 import type { oauthProvider } from "./oauth";
 import { buildSignedOAuthQuery } from "./signed-query";
@@ -56,7 +56,7 @@ export const oauthProviderClient = () => {
 			},
 		],
 		$InferServerPlugin: {} as ReturnType<typeof oauthProvider>,
-	} satisfies BetterAuthClientPlugin;
+	} satisfies EntroAuthClientPlugin;
 };
 
 /** Client plugin for {@link oauthDeviceAuthorization}. */
@@ -64,5 +64,5 @@ export const oauthDeviceAuthorizationClient = () => {
 	return {
 		...deviceAuthorizationClient(),
 		$InferServerPlugin: {} as ReturnType<typeof oauthDeviceAuthorization>,
-	} satisfies BetterAuthClientPlugin;
+	} satisfies EntroAuthClientPlugin;
 };

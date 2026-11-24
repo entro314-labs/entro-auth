@@ -1,6 +1,6 @@
-import { logger } from "@better-auth/core/env";
-import type { Session, User } from "better-auth/types";
+import { logger } from "@entro-auth/core/env";
 import { APIError } from "better-call";
+import type { Session, User } from "entro-auth/types";
 import { getRequestedAcrValues } from "./claims-request";
 import type {
 	OAuthAuthenticationContext,
@@ -14,7 +14,7 @@ import type {
  * OIDC Core Authentication Context Class Reference for authentication that
  * does not meet ISO/IEC 29115 level 1.
  *
- * Better Auth does not evaluate a stronger ACR policy on its own, so without an
+ * Entro Auth does not evaluate a stronger ACR policy on its own, so without an
  * `authenticationContext` resolver, discovery and ID tokens must not claim an
  * assurance profile such as InCommon bronze.
  */

@@ -1,11 +1,11 @@
 ---
 icon: guidesSupabaseMigrationGuide
 sidebarTitle: "Supabase Migration Guide"
-title: Migrating from Supabase Auth to Better Auth
-description: A step-by-step guide to transitioning from Supabase Auth to Better Auth.
+title: Migrating from Supabase Auth to Entro Auth
+description: A step-by-step guide to transitioning from Supabase Auth to Entro Auth.
 ---
 
-In this guide, we'll walk through the steps to migrate a project from Supabase Auth to Better Auth.
+In this guide, we'll walk through the steps to migrate a project from Supabase Auth to Entro Auth.
 
 <Callout type="warn">
   This migration will invalidate all active sessions. While this guide doesn't currently cover migrating two-factor (2FA) or Row Level Security (RLS) configurations, both should be possible with additional steps.
@@ -17,7 +17,7 @@ In this guide, we'll walk through the steps to migrate a project from Supabase A
 
 ## Before You Begin
 
-Before starting the migration process, set up Better Auth in your project. Follow the [installation guide](/docs/installation) to get started.
+Before starting the migration process, set up Entro Auth in your project. Follow the [installation guide](/docs/installation) to get started.
 
 <Steps>
   <Step>
@@ -32,10 +32,10 @@ Before starting the migration process, set up Better Auth in your project. Follo
     And then you can use the following code to connect to your database.
 
     ```ts title="auth.ts"
-    import { betterAuth } from 'better-auth';
+    import { entroAuth } from 'entro-auth';
     import { Pool } from "pg";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         database: new Pool({ 
             connectionString: process.env.DATABASE_URL 
         }),
@@ -49,10 +49,10 @@ Before starting the migration process, set up Better Auth in your project. Follo
     Enable the email and password in your auth config.
 
     ```ts title="auth.ts"
-    import { betterAuth } from 'better-auth';
+    import { entroAuth } from 'entro-auth';
     import { Pool } from "pg";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         database: new Pool({ 
             connectionString: process.env.DATABASE_URL 
         }),
@@ -73,10 +73,10 @@ Before starting the migration process, set up Better Auth in your project. Follo
     Add all the social providers used in Supabase to the auth config. Missing any may cause user data loss during migration.
 
     ```ts title="auth.ts"
-    import { betterAuth } from 'better-auth';
+    import { entroAuth } from 'entro-auth';
     import { Pool } from "pg";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         database: new Pool({ 
             connectionString: process.env.DATABASE_URL 
         }),
@@ -107,11 +107,11 @@ Before starting the migration process, set up Better Auth in your project. Follo
     </Callout>
 
     ```ts title="auth.ts"
-    import { betterAuth } from 'better-auth';
+    import { entroAuth } from 'entro-auth';
     import { Pool } from "pg";
-    import { admin, anonymous, phoneNumber } from 'better-auth/plugins';
+    import { admin, anonymous, phoneNumber } from 'entro-auth/plugins';
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         database: new Pool({ 
             connectionString: process.env.DATABASE_URL 
         }),
@@ -135,11 +135,11 @@ Before starting the migration process, set up Better Auth in your project. Follo
     To minimize data loss from Supabase Auth, the following additional fields are required. You can adjust them as needed after the migration is complete.
 
     ```ts title="auth.ts"
-    import { betterAuth } from 'better-auth';
+    import { entroAuth } from 'entro-auth';
     import { Pool } from "pg";
-    import { admin, anonymous, phoneNumber } from 'better-auth/plugins';
+    import { admin, anonymous, phoneNumber } from 'entro-auth/plugins';
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         database: new Pool({ 
             connectionString: process.env.DATABASE_URL 
         }),
@@ -187,12 +187,12 @@ Before starting the migration process, set up Better Auth in your project. Follo
     Run the migration to create the necessary tables in your database.
 
     ```bash title="Terminal"
-    npx auth migrate
+    npx @entro-auth/cli migrate
     ```
 
-    This will create the necessary tables in the `public` schema of your Better Auth instance.
+    This will create the necessary tables in the `public` schema of your Entro Auth instance.
 
-    Now that we have the necessary tables in our database, we can run the migration script to migrate the users and accounts from Supabase to Better Auth.
+    Now that we have the necessary tables in our database, we can run the migration script to migrate the users and accounts from Supabase to Entro Auth.
   </Step>
 
   <Step>
@@ -212,10 +212,10 @@ Before starting the migration process, set up Better Auth in your project. Follo
     And then copy and paste the following code into the file.
 
     ```ts title="migration.ts"
-    import { generateId } from 'better-auth';
-    import { DBFieldAttribute } from 'better-auth/db';
+    import { generateId } from 'entro-auth';
+    import { DBFieldAttribute } from 'entro-auth/db';
     import { Pool } from 'pg';
-    import { auth } from './auth'; // <- Your Better Auth Instance
+    import { auth } from './auth'; // <- Your Entro Auth Instance
 
     // ============================================================================
     // CONFIGURATION
@@ -236,7 +236,7 @@ Before starting the migration process, set up Better Auth in your project. Follo
       resumeFromId: null as string | null,
       /**
        * Temporary email domain for phone-only users
-       * Phone-only users need an email for Better Auth
+       * Phone-only users need an email for Entro Auth
        * Format: {phone_number}@{tempEmailDomain}
        */
       tempEmailDomain: 'temp.better-auth.com',
@@ -451,11 +451,11 @@ Before starting the migration process, set up Better Auth in your project. Follo
     });
 
     // ============================================================================
-    // BETTER AUTH VALIDATION
+    // ENTRO AUTH VALIDATION
     // ============================================================================
 
     /**
-     * Validates that the imported Better Auth instance meets migration requirements
+     * Validates that the imported Entro Auth instance meets migration requirements
      */
     async function validateAuthConfig() {
       const ctx = await auth.$context;
@@ -519,9 +519,9 @@ Before starting the migration process, set up Better Auth in your project. Follo
 
       // Show errors (blocking)
       if (errors.length > 0) {
-        console.error('\n🟧 Better Auth Configuration Errors:\n');
+        console.error('\n🟧 Entro Auth Configuration Errors:\n');
         errors.forEach((err) => console.error(`   ${err}`));
-        console.error('\n🟧 Please update your Better Auth configuration to include:\n');
+        console.error('\n🟧 Please update your Entro Auth configuration to include:\n');
         console.error('   1. emailAndPassword: { enabled: true }');
         console.error(
           '   2. user.additionalFields: { userMetadata, appMetadata, invitedAt, lastSignInAt }\n',
@@ -796,7 +796,7 @@ Before starting the migration process, set up Better Auth in your project. Follo
 
       console.log('[MIGRATION] Starting migration with config:', CONFIG);
 
-      // Validate Better Auth configuration
+      // Validate Entro Auth configuration
       const ctx = await validateAuthConfig();
 
       try {
@@ -920,7 +920,7 @@ Before starting the migration process, set up Better Auth in your project. Follo
     // ============================================================================
 
     async function main() {
-      console.log('🚀 Supabase Auth → Better Auth Migration\n');
+      console.log('🚀 Supabase Auth → Entro Auth Migration\n');
 
       if (!process.env.FROM_DATABASE_URL) {
         console.error('Error: FROM_DATABASE_URL environment variable is required');
@@ -956,7 +956,7 @@ Before starting the migration process, set up Better Auth in your project. Follo
       The migration script uses **keyset pagination** (cursor-based) which efficiently handles large datasets without loading everything into memory. For very large migrations (500k+ users), you may need to increase Node's memory limit with `NODE_OPTIONS="--max-old-space-size=8192"`.
     </Callout>
 
-    Run the migration script to migrate the users and accounts from Supabase to Better Auth.
+    Run the migration script to migrate the users and accounts from Supabase to Entro Auth.
 
     ```bash title="Terminal"
     npx tsx migration.ts
@@ -968,7 +968,7 @@ Before starting the migration process, set up Better Auth in your project. Follo
   <Step>
     ### Change password hashing algorithm
 
-    By default, Better Auth uses the `scrypt` algorithm to hash passwords. Since Supabase uses `bcrypt`, you'll need to configure Better Auth to use bcrypt for password verification.
+    By default, Entro Auth uses the `scrypt` algorithm to hash passwords. Since Supabase uses `bcrypt`, you'll need to configure Entro Auth to use bcrypt for password verification.
 
     First, install bcrypt:
 
@@ -983,12 +983,12 @@ Before starting the migration process, set up Better Auth in your project. Follo
     Then add the password configuration to your existing auth config:
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
+    import { entroAuth } from "entro-auth";
     import { Pool } from "pg";
-    import { admin, anonymous, phoneNumber } from 'better-auth/plugins';
+    import { admin, anonymous, phoneNumber } from 'entro-auth/plugins';
     import bcrypt from "bcrypt"; // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
        database: new Pool({ 
            connectionString: process.env.DATABASE_URL 
        }),
@@ -1019,9 +1019,9 @@ Before starting the migration process, set up Better Auth in your project. Follo
   <Step>
     ### Update your code
 
-    Update your codebase from Supabase auth calls to Better Auth API.
+    Update your codebase from Supabase auth calls to Entro Auth API.
 
-    Here's a list of the Supabase auth API calls and their Better Auth counterparts.
+    Here's a list of the Supabase auth API calls and their Entro Auth counterparts.
 
     * `supabase.auth.signUp` -> `authClient.signUp.email`
     * `supabase.auth.signInWithPassword` -> `authClient.signIn.email`
@@ -1058,21 +1058,21 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
   <Step>
     ### Install the SSO plugin
 
-    Install the Better Auth SSO package:
+    Install the Entro Auth SSO package:
 
     ```package-install
-    npm install @better-auth/sso
+    npm install @entro-auth/sso
     ```
 
     Add the SSO plugin to your auth configuration:
 
     ```ts title="auth.ts"
-    import { betterAuth } from 'better-auth';
+    import { entroAuth } from 'entro-auth';
     import { Pool } from "pg";
-    import { admin, anonymous, phoneNumber } from 'better-auth/plugins';
-    import { sso } from '@better-auth/sso'; // [!code highlight]
+    import { admin, anonymous, phoneNumber } from 'entro-auth/plugins';
+    import { sso } from '@entro-auth/sso'; // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         database: new Pool({ 
             connectionString: process.env.DATABASE_URL 
         }),
@@ -1095,7 +1095,7 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
     Run the migration to create the `ssoProvider` table:
 
     ```bash title="Terminal"
-    npx auth migrate
+    npx @entro-auth/cli migrate
     ```
   </Step>
 
@@ -1195,14 +1195,14 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
     // ============================================================================
 
     /**
-     * Migrates Supabase SSO providers to Better Auth format
+     * Migrates Supabase SSO providers to Entro Auth format
      * 
      * @param providers - Array of exported Supabase SSO providers
-     * @param betterAuthUrl - Your Better Auth base URL (e.g., https://app.example.com)
+     * @param entroAuthUrl - Your Entro Auth base URL (e.g., https://app.example.com)
      */
     async function migrateSSOProviders(
       providers: SupabaseSSOProvider[], 
-      betterAuthUrl: string
+      entroAuthUrl: string
     ) {
       console.log(`\n[SSO] Migrating ${providers.length} SSO provider(s)...\n`);
 
@@ -1213,14 +1213,14 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
         // Combine all domains into a comma-separated string
         const domains = provider.domains.map(d => d.domain).join(',');
         
-        // Transform Supabase attribute mapping to Better Auth format.
+        // Transform Supabase attribute mapping to Entro Auth format.
         // Supabase supports both { name: "attr" } and { names: ["attr1", "attr2"] };
-        // Better Auth only uses a single attribute name, so take the first match.
+        // Entro Auth only uses a single attribute name, so take the first match.
         const mapping = provider.saml.attribute_mapping?.keys || {};
         const attrName = (key: string) => mapping[key]?.name || mapping[key]?.names?.[0];
         
         // If Supabase provided a metadata URL, fetch the XML first.
-        // Better Auth requires inline metadata XML, not a URL.
+        // Entro Auth requires inline metadata XML, not a URL.
         let idpMetadataXml = provider.saml.metadata_xml;
         if (!idpMetadataXml && provider.saml.metadata_url) {
           const res = await fetch(provider.saml.metadata_url);
@@ -1247,12 +1247,12 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
             metadata: idpMetadataXml,
           },
           spMetadata: {
-            entityID: `${betterAuthUrl}/api/auth/sso/saml2/sp/metadata?providerId=${providerId}`,
+            entityID: `${entroAuthUrl}/api/auth/sso/saml2/sp/metadata?providerId=${providerId}`,
           },
           // Name ID format from Supabase config
           identifierFormat: provider.saml.name_id_format || 
             'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
-          // Map Supabase attribute names to Better Auth fields
+          // Map Supabase attribute names to Entro Auth fields
           mapping: {
             email: attrName('email') || 'email',
             name: attrName('name') || 'displayName',
@@ -1268,7 +1268,7 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
           domain: domains,
           oidcConfig: null,
           samlConfig: JSON.stringify(samlConfig),
-          organizationId: null, // Set this if linking to a Better Auth organization
+          organizationId: null, // Set this if linking to a Entro Auth organization
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
@@ -1314,7 +1314,7 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
   <Step>
     ### Prepare trusted SSO account identities
 
-    Better Auth identifies SAML accounts by the actual IdP entity ID from the provider metadata and the signed `NameID`. Supabase exports do not contain enough verified data to derive those values safely. Before migrating accounts, create an operator-reviewed mapping from each legacy SSO identity to its IdP entity ID and signed `NameID`. Do not substitute the service-provider `entity_id`, an email address, or a profile `sub` claim.
+    Entro Auth identifies SAML accounts by the actual IdP entity ID from the provider metadata and the signed `NameID`. Supabase exports do not contain enough verified data to derive those values safely. Before migrating accounts, create an operator-reviewed mapping from each legacy SSO identity to its IdP entity ID and signed `NameID`. Do not substitute the service-provider `entity_id`, an email address, or a profile `sub` claim.
 
     Add the reviewed mapping to your migration script. The outer map is keyed by the Supabase SSO provider ID, and the inner map by its legacy identity ID:
 
@@ -1370,7 +1370,7 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
     }
     ```
 
-    This links each migrated account to the protocol identity that Better Auth will verify at sign-in. Stop the migration when a trusted mapping is missing, resolve it with the identity provider, then rerun the batch.
+    This links each migrated account to the protocol identity that Entro Auth will verify at sign-in. Stop the migration when a trusted mapping is missing, resolve it with the identity provider, then rerun the batch.
   </Step>
 
   <Step>
@@ -1387,15 +1387,15 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
       // Add more providers if you have multiple
     ];
 
-    // Your Better Auth application URL
-    const BETTER_AUTH_URL = process.env.BETTER_AUTH_URL || 'https://app.example.com';
+    // Your Entro Auth application URL
+    const ENTRO_AUTH_URL = process.env.ENTRO_AUTH_URL || 'https://app.example.com';
 
     async function main() {
       // First, migrate users (including SSO user accounts)
       await migrateFromSupabase();
       
       // Then, migrate SSO providers
-      await migrateSSOProviders(providers, BETTER_AUTH_URL);
+      await migrateSSOProviders(providers, ENTRO_AUTH_URL);
     }
 
     main();
@@ -1411,11 +1411,11 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
   <Step>
     ### Update your Identity Provider
 
-    After migrating, you need to update your IdP (Okta, Azure AD, Google Workspace, etc.) with the new Better Auth endpoints.
+    After migrating, you need to update your IdP (Okta, Azure AD, Google Workspace, etc.) with the new Entro Auth endpoints.
 
     **Update these settings in your IdP:**
 
-    | Setting              | Old Value (Supabase)                                      | New Value (Better Auth)                                                      |
+    | Setting              | Old Value (Supabase)                                      | New Value (Entro Auth)                                                       |
     | -------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------- |
     | ACS URL / Reply URL  | `https://<project>.supabase.co/auth/v1/sso/saml/acs`      | `https://yourapp.com/api/auth/sso/saml2/sp/acs/<providerId>`                 |
     | Entity ID / Audience | `https://<project>.supabase.co/auth/v1/sso/saml/metadata` | `https://yourapp.com/api/auth/sso/saml2/sp/metadata?providerId=<providerId>` |
@@ -1433,7 +1433,7 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
   <Step>
     ### Update your client code
 
-    Replace Supabase SSO authentication calls with Better Auth:
+    Replace Supabase SSO authentication calls with Entro Auth:
 
     ```ts title="Before (Supabase)"
     import { createClient } from '@supabase/supabase-js';
@@ -1446,9 +1446,9 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
     });
     ```
 
-    ```ts title="After (Better Auth)"
-    import { createAuthClient } from 'better-auth/client';
-    import { ssoClient } from '@better-auth/sso/client'; // [!code highlight]
+    ```ts title="After (Entro Auth)"
+    import { createAuthClient } from 'entro-auth/client';
+    import { ssoClient } from '@entro-auth/sso/client'; // [!code highlight]
 
     const authClient = createAuthClient({
       plugins: [ssoClient()], // [!code highlight]
@@ -1507,10 +1507,10 @@ Use this checklist to ensure a complete SSO migration:
 - [ ] SSO plugin installed and configured
 - [ ] Database migration run (`ssoProvider` table created)
 - [ ] Supabase SSO providers exported
-- [ ] Providers migrated to Better Auth database
+- [ ] Providers migrated to Entro Auth database
 - [ ] User accounts linked to SSO providers
 - [ ] IdP settings updated (ACS URL, Entity ID)
-- [ ] Client code updated to use Better Auth SSO
+- [ ] Client code updated to use Entro Auth SSO
 - [ ] SP-initiated SSO flow tested
 - [ ] Existing SSO users can log in
 - [ ] New SSO users can be created
@@ -1538,6 +1538,6 @@ To protect routes with proxy(middleware), refer to the [Next.js Auth Protection 
 
 ## Wrapping Up
 
-Congratulations! You've successfully migrated from Supabase Auth to Better Auth.
+Congratulations! You've successfully migrated from Supabase Auth to Entro Auth.
 
-Better Auth offers greater flexibility and more features—be sure to explore the [documentation](/docs) to unlock its full potential.
+Entro Auth offers greater flexibility and more features—be sure to explore the [documentation](/docs) to unlock its full potential.

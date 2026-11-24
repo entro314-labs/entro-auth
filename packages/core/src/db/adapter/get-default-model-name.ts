@@ -1,12 +1,12 @@
-import { BetterAuthError } from "../../error";
-import type { BetterAuthDBSchema } from "../type";
+import { EntroAuthError } from "../../error";
+import type { EntroAuthDBSchema } from "../type";
 
 export const initGetDefaultModelName = ({
 	usePlural,
 	schema,
 }: {
 	usePlural: boolean | undefined;
-	schema: BetterAuthDBSchema;
+	schema: EntroAuthDBSchema;
 }) => {
 	/**
 	 * This function helps us get the default model name from the schema defined by devs.
@@ -24,7 +24,7 @@ export const initGetDefaultModelName = ({
 		// `modelName`) back to its canonical schema key.
 		//
 		// An exact schema-key match must win over a `modelName` match.
-		// Better-auth internals (and `references.model`, see get-tables.ts)
+		// Entro-auth internals (and `references.model`, see get-tables.ts)
 		// always pass canonical schema keys, so when a user remaps a
 		// built-in table onto another table's schema key (e.g.
 		// `user.modelName = "account"`), preferring the modelName alias
@@ -51,7 +51,7 @@ export const initGetDefaultModelName = ({
 		const m = resolve(model);
 
 		if (!m) {
-			throw new BetterAuthError(`Model "${model}" not found in schema`);
+			throw new EntroAuthError(`Model "${model}" not found in schema`);
 		}
 		return m;
 	};

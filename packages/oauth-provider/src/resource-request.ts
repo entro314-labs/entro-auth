@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { APIError } from "better-auth/api";
-import type { AccessTokenAuthorization } from "better-auth/oauth2";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { APIError } from "entro-auth/api";
+import type { AccessTokenAuthorization } from "entro-auth/oauth2";
 import {
 	createDpopReplayStore,
 	createInsufficientScopeError,
@@ -9,7 +9,7 @@ import {
 	getDpopJktFromPayload,
 	isDpopBindingError,
 	parseAccessTokenAuthorization,
-} from "better-auth/oauth2";
+} from "entro-auth/oauth2";
 import {
 	exposeChallengeHeader,
 	getDpopNonceOptions,

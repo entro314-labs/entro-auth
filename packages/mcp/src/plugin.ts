@@ -1,16 +1,16 @@
-import type { GenericEndpointContext } from "@better-auth/core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import type {
 	OAuthOptions,
 	OAuthResourceInput,
 	ResourceServerMetadata,
 	Scope,
-} from "@better-auth/oauth-provider";
+} from "@entro-auth/oauth-provider";
 import {
 	getIssuer,
 	metadataResponse,
 	oauthProvider,
-} from "@better-auth/oauth-provider";
-import { DPOP_SIGNING_ALGORITHMS } from "better-auth/oauth2";
+} from "@entro-auth/oauth-provider";
+import { DPOP_SIGNING_ALGORITHMS } from "entro-auth/oauth2";
 import { validateMcpResource } from "./handler";
 
 const PROTECTED_RESOURCE_METADATA_PATH =
@@ -145,13 +145,13 @@ const buildResourceServerMetadata = (
  *
  * @example
  * ```ts
- * import { betterAuth } from "better-auth";
- * import { jwt } from "better-auth/plugins";
- * import { cimd } from "@better-auth/cimd";
- * import { mcp } from "@better-auth/mcp";
+ * import { entroAuth } from "entro-auth";
+ * import { jwt } from "entro-auth/plugins";
+ * import { cimd } from "@entro-auth/cimd";
+ * import { mcp } from "@entro-auth/mcp";
  * import { fetchClientMetadataResource } from "./oauth-network";
  *
- * export const auth = betterAuth({
+ * export const auth = entroAuth({
  *   plugins: [
  *     jwt(),
  *     mcp({

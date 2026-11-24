@@ -1,19 +1,19 @@
-# Better Auth Passkey Plugin
+# Entro Auth Passkey Plugin
 
 ## Installation
 
 ```bash
 # Using npm
-npm install better-auth @better-auth/passkey
+npm install entro-auth @entro-auth/passkey
 
 # Using yarn
-yarn add better-auth @better-auth/passkey
+yarn add entro-auth @entro-auth/passkey
 
 # Using pnpm
-pnpm add better-auth @better-auth/passkey
+pnpm add entro-auth @entro-auth/passkey
 
 # Using bun
-bun add better-auth @better-auth/passkey
+bun add entro-auth @entro-auth/passkey
 ```
 
 ## Usage
@@ -21,10 +21,10 @@ bun add better-auth @better-auth/passkey
 ### Server
 
 ```typescript
-import { betterAuth } from 'better-auth';
-import { passkey } from '@better-auth/passkey';
+import { entroAuth } from 'entro-auth';
+import { passkey } from '@entro-auth/passkey';
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     passkey({
       rpID: 'example.com',
@@ -37,8 +37,8 @@ export const auth = betterAuth({
 ### Client
 
 ```typescript
-import { createAuthClient } from 'better-auth/client';
-import { passkeyClient } from '@better-auth/passkey/client';
+import { createAuthClient } from 'entro-auth/client';
+import { passkeyClient } from '@entro-auth/passkey/client';
 
 export const authClient = createAuthClient({
   plugins: [passkeyClient()],
@@ -47,7 +47,7 @@ export const authClient = createAuthClient({
 
 ## Documentation
 
-For more information, visit the [Better Auth Passkey documentation](https://better-auth.com/docs/plugins/passkey).
+For more information, visit the [Entro Auth Passkey documentation](https://better-auth.com/docs/plugins/passkey).
 
 ## License
 

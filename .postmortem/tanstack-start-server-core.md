@@ -29,7 +29,7 @@ The initial fix in v1.4.14 using `@tanstack/react-start-server` and
 `@tanstack/start-server-core` is an internal TanStack package that has
 its own Vite configuration with external dependencies like
 `#tanstack-router-entry`.
-When better-auth tanstack-start integration imported directly from
+When entro-auth tanstack-start integration imported directly from
 this package:
 
 ```ts
@@ -91,11 +91,11 @@ When integrating with TanStack Start:
 
 ## Files Changed in Fix
 
-* `packages/better-auth/src/integrations/tanstack-start.ts` -
+* `packages/entro-auth/src/integrations/tanstack-start.ts` -
   Changed import to `@tanstack/react-start/server`
-* `packages/better-auth/src/integrations/tanstack-start-solid.ts` -
+* `packages/entro-auth/src/integrations/tanstack-start-solid.ts` -
   Changed import to `@tanstack/solid-start/server`
-* `packages/better-auth/package.json` -
+* `packages/entro-auth/package.json` -
   Updated peer dependencies from `@tanstack/*-start-server` to
   `@tanstack/*-start`
 

@@ -1,5 +1,5 @@
 {
-  "name": "@better-auth-test/test",
+  "name": "@entro-auth-test/test",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,9 +9,9 @@
     "lint:types": "attw --profile esm-only --pack ."
   },
   "devDependencies": {
-    "@better-auth/core": "workspace:*",
+    "@entro-auth/core": "workspace:*",
     "@better-fetch/fetch": "catalog:",
-    "better-auth": "workspace:*",
+    "entro-auth": "workspace:*",
     "undici": "^7.30.0",
     "vitest": "catalog:vitest"
   }

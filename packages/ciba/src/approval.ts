@@ -1,17 +1,17 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { appendQueryParams } from "@better-auth/core/utils/url";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { appendQueryParams } from "@entro-auth/core/utils/url";
 import type {
 	OAuthInteractionRequestHandler,
 	SchemaClient,
 	Scope,
-} from "@better-auth/oauth-provider";
-import { getOAuthProviderApi } from "@better-auth/oauth-provider";
+} from "@entro-auth/oauth-provider";
+import { getOAuthProviderApi } from "@entro-auth/oauth-provider";
 import {
 	getAcrValuesSupported,
 	LEVEL_0_ACR,
 	parseScopes,
-} from "@better-auth/oauth-provider/internal";
-import { createAuthEndpoint, getSessionFromCtx } from "better-auth/api";
+} from "@entro-auth/oauth-provider/internal";
+import { createAuthEndpoint, getSessionFromCtx } from "entro-auth/api";
 import * as z from "zod";
 import {
 	readAuthorizationDetails,

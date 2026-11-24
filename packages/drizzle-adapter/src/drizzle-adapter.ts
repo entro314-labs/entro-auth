@@ -1,19 +1,19 @@
-import type { BetterAuthOptions } from "@better-auth/core";
+import type { EntroAuthOptions } from "@entro-auth/core";
 import type {
 	AdapterFactoryCustomizeAdapterCreator,
 	AdapterFactoryOptions,
 	DBAdapter,
 	DBAdapterDebugLogOption,
 	Where,
-} from "@better-auth/core/db/adapter";
-import { createAdapterFactory } from "@better-auth/core/db/adapter";
+} from "@entro-auth/core/db/adapter";
+import { createAdapterFactory } from "@entro-auth/core/db/adapter";
 import {
 	checksSchema,
 	createSchemaCheck,
 	registerSchemaCheck,
-} from "@better-auth/core/db/internal";
-import { logger } from "@better-auth/core/env";
-import { BetterAuthError } from "@better-auth/core/error";
+} from "@entro-auth/core/db/internal";
+import { logger } from "@entro-auth/core/env";
+import { EntroAuthError } from "@entro-auth/core/error";
 import type { SQL } from "drizzle-orm";
 import {
 	and,
@@ -96,10 +96,10 @@ function getAffectedRowCount(
 	}
 	if (typeof count !== "number" || !Number.isFinite(count)) {
 		logger.error(
-			`[Drizzle Adapter] The result of the ${operation} operation is not a finite number. This is likely a bug in the adapter. Please report this issue to the Better Auth team.`,
+			`[Drizzle Adapter] The result of the ${operation} operation is not a finite number. This is likely a bug in the adapter. Please report this issue to the Entro Auth team.`,
 			{ result, ...context },
 		);
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			`Drizzle adapter ${operation} returned an invalid affected row count`,
 		);
 	}
@@ -166,7 +166,7 @@ export interface DrizzleAdapterConfig {
 	 */
 	transaction?: boolean | undefined;
 	/**
-	 * Database schema namespace, used during the Better Auth CLI to generate the schema.
+	 * Database schema namespace, used during the Entro Auth CLI to generate the schema.
 	 *
 	 * Only applies to PostgreSQL. It will generate something like this:
 	 *
@@ -184,7 +184,7 @@ export interface DrizzleAdapterConfig {
 }
 
 export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
-	let lazyOptions: BetterAuthOptions | null = null;
+	let lazyOptions: EntroAuthOptions | null = null;
 	let mysqlNoIdWarned = false;
 	let relationKeysByModel: RelationKeysByModel | undefined;
 	const getRelationKeysByModel = () =>
@@ -208,20 +208,20 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 					"[Drizzle Adapter] MySQL does not support INSERT...RETURNING. " +
 						"With generateId set to false, the adapter uses best-effort fallback " +
 						"strategies (unique columns, full-field match) to retrieve inserted rows. " +
-						'For reliable behavior, use Better Auth\'s default ID generation, a custom generateId function, or generateId: "serial" for auto-increment.',
+						'For reliable behavior, use Entro Auth\'s default ID generation, a custom generateId function, or generateId: "serial" for auto-increment.',
 				);
 			}
 
 			function getSchema(model: string) {
 				const schema = config.schema || db._.fullSchema;
 				if (!schema) {
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						"Drizzle adapter failed to initialize. Schema not found. Please provide a schema object in the adapter options object.",
 					);
 				}
 				const schemaModel = schema[model];
 				if (!schemaModel) {
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						`[# Drizzle Adapter]: The model "${model}" was not found in the schema object. Please pass the schema directly to the adapter options.`,
 					);
 				}
@@ -300,7 +300,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						return res[0] ?? null;
 					}
 
-					// 4. Unique column lookup via Better Auth schema
+					// 4. Unique column lookup via Entro Auth schema
 					const modelSchema = baSchema[modelKey]?.fields;
 					if (modelSchema) {
 						for (const [fieldKey, fieldAttr] of Object.entries(modelSchema)) {
@@ -345,7 +345,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 
 					logger.warn(
 						`[Drizzle Adapter] Unable to safely identify the inserted "${model}" row on MySQL. ` +
-							'Enable Better Auth ID generation or use generateId: "serial" for reliable behavior.',
+							'Enable Entro Auth ID generation or use generateId: "serial" for reliable behavior.',
 					);
 					return null;
 				};
@@ -366,7 +366,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						field: where.field,
 					});
 					if (!is(schemaModel[field], Column)) {
-						throw new BetterAuthError(
+						throw new EntroAuthError(
 							`The field "${where.field}" does not exist in the schema for the model "${model}". Please update your schema.`,
 						);
 					}
@@ -388,7 +388,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 
 					if (w.operator === "in") {
 						if (!Array.isArray(w.value)) {
-							throw new BetterAuthError(
+							throw new EntroAuthError(
 								`The value for the field "${w.field}" must be an array when using the "in" operator.`,
 							);
 						}
@@ -401,7 +401,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 					}
 					if (w.operator === "not_in") {
 						if (!Array.isArray(w.value)) {
-							throw new BetterAuthError(
+							throw new EntroAuthError(
 								`The value for the field "${w.field}" must be an array when using the "not_in" operator.`,
 							);
 						}
@@ -502,7 +502,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 
 						if (w.operator === "in") {
 							if (!Array.isArray(w.value)) {
-								throw new BetterAuthError(
+								throw new EntroAuthError(
 									`The value for the field "${w.field}" must be an array when using the "in" operator.`,
 								);
 							}
@@ -516,7 +516,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						}
 						if (w.operator === "not_in") {
 							if (!Array.isArray(w.value)) {
-								throw new BetterAuthError(
+								throw new EntroAuthError(
 									`The value for the field "${w.field}" must be an array when using the "not_in" operator.`,
 								);
 							}
@@ -605,7 +605,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 
 						if (w.operator === "in") {
 							if (!Array.isArray(w.value)) {
-								throw new BetterAuthError(
+								throw new EntroAuthError(
 									`The value for the field "${w.field}" must be an array when using the "in" operator.`,
 								);
 							}
@@ -619,7 +619,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						}
 						if (w.operator === "not_in") {
 							if (!Array.isArray(w.value)) {
-								throw new BetterAuthError(
+								throw new EntroAuthError(
 									`The value for the field "${w.field}" must be an array when using the "not_in" operator.`,
 								);
 							}
@@ -709,7 +709,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 				values: Record<string, any>,
 			) {
 				if (!schema) {
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						"Drizzle adapter failed to initialize. Drizzle Schema not found. Please provide a schema object in the adapter options object.",
 					);
 				}
@@ -721,8 +721,8 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						fieldName = key;
 					}
 					if (!schema[fieldName]) {
-						throw new BetterAuthError(
-							`The field "${key}" does not exist in the "${model}" Drizzle schema. Please update your drizzle schema or re-generate using "npx auth@latest generate".`,
+						throw new EntroAuthError(
+							`The field "${key}" does not exist in the "${model}" Drizzle schema. Please update your drizzle schema or re-generate using "npx @entro-auth/cli@latest generate".`,
 						);
 					}
 				}
@@ -731,7 +731,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 			/**
 			 * Resolve the db.query key for a model.
 			 *
-			 * When `usePlural` is false (default), Better Auth uses singular model
+			 * When `usePlural` is false (default), Entro Auth uses singular model
 			 * names like "user", but Drizzle's db.query is keyed by the schema
 			 * export names (often plural like "users"). This function:
 			 *
@@ -810,7 +810,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						const queryModel = getQueryModel(model);
 						if (!db.query || !queryModel) {
 							logger.error(
-								`[# Drizzle Adapter]: The model "${model}" was not found in the query object. Please update your Drizzle schema to include relations or re-generate using "npx auth@latest generate".`,
+								`[# Drizzle Adapter]: The model "${model}" was not found in the query object. Please update your Drizzle schema to include relations or re-generate using "npx @entro-auth/cli@latest generate".`,
 							);
 							logger.info("Falling back to regular query");
 						} else {
@@ -913,7 +913,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						const queryModel = getQueryModel(model);
 						if (!db.query || !queryModel) {
 							logger.error(
-								`[# Drizzle Adapter]: The model "${model}" was not found in the query object. Please update your Drizzle schema to include relations or re-generate using "npx auth@latest generate".`,
+								`[# Drizzle Adapter]: The model "${model}" was not found in the query object. Please update your Drizzle schema to include relations or re-generate using "npx @entro-auth/cli@latest generate".`,
 							);
 							logger.info("Falling back to regular query");
 						} else {
@@ -1142,7 +1142,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						const columnName = getFieldName({ model: modelKey, field });
 						const column = table[columnName];
 						if (!column) {
-							throw new BetterAuthError(
+							throw new EntroAuthError(
 								`The field "${field}" does not exist in the schema for the model "${model}". Please update your schema.`,
 							);
 						}
@@ -1152,7 +1152,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						for (const [field, value] of Object.entries(set)) {
 							const columnName = getFieldName({ model: modelKey, field });
 							if (!table[columnName]) {
-								throw new BetterAuthError(
+								throw new EntroAuthError(
 									`The field "${field}" does not exist in the schema for the model "${model}". Please update your schema.`,
 								);
 							}
@@ -1271,7 +1271,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 		adapter: createCustomAdapter(db),
 	};
 	const adapter = createAdapterFactory(adapterOptions);
-	return (options: BetterAuthOptions): DBAdapter<BetterAuthOptions> => {
+	return (options: EntroAuthOptions): DBAdapter<EntroAuthOptions> => {
 		lazyOptions = options;
 		const instance = adapter(options);
 		const schemaCheck = createSchemaCheck(

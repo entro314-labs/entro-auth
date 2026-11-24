@@ -6,7 +6,7 @@
   "include": ["./src", "./package.json"],
   "references": [
     {
-      "path": "../better-auth/tsconfig.json"
+      "path": "../entro-auth/tsconfig.json"
     },
     {
       "path": "../core/tsconfig.json"

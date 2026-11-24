@@ -1,11 +1,11 @@
-# Better Auth Drizzle Adapter
+# Entro Auth Drizzle Adapter
 
-Drizzle ORM adapter for [Better Auth](https://www.better-auth.com).
+Drizzle ORM adapter for [Entro Auth](https://www.better-auth.com).
 
 ## Installation
 
 ```bash
-npm install @better-auth/drizzle-adapter
+npm install @entro-auth/drizzle-adapter
 ```
 
 ## Documentation

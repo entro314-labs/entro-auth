@@ -1,12 +1,12 @@
-import type { AuthContext, GenericEndpointContext } from "@better-auth/core";
-import { logger } from "@better-auth/core/env";
-import { isAPIError } from "better-auth/api";
+import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import { logger } from "@entro-auth/core/env";
+import { APIError } from "better-call";
+import { isAPIError } from "entro-auth/api";
 import {
 	getDpopJktFromPayload,
 	stripAccessTokenAuthorizationScheme,
-} from "better-auth/oauth2";
-import type { User } from "better-auth/types";
-import { APIError } from "better-call";
+} from "entro-auth/oauth2";
+import type { User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import { resolveAccessTokenClaims } from "./claims";
 import {

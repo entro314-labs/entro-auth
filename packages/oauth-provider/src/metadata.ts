@@ -1,9 +1,9 @@
-import type { GenericEndpointContext } from "@better-auth/core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import {
 	DPOP_SIGNING_ALGORITHMS,
 	PRIVATE_KEY_JWT_SIGNING_ALGORITHMS,
-} from "@better-auth/core/oauth2";
-import type { JWSAlgorithms, JwtOptions } from "better-auth/plugins";
+} from "@entro-auth/core/oauth2";
+import type { JWSAlgorithms, JwtOptions } from "entro-auth/plugins";
 import { getAcrValuesSupported } from "./authentication-context";
 import {
 	applyOAuthProviderMetadataExtensions,

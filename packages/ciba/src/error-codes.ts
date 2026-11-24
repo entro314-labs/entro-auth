@@ -1,5 +1,5 @@
-import { defineErrorCodes } from "@better-auth/core/utils/error-codes";
-import { tokenError } from "@better-auth/oauth-provider/internal";
+import { defineErrorCodes } from "@entro-auth/core/utils/error-codes";
+import { tokenError } from "@entro-auth/oauth-provider/internal";
 
 /**
  * Error descriptions for the backchannel authentication endpoint (CIBA §13),

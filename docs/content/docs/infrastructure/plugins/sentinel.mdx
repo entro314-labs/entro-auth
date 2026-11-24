@@ -8,10 +8,10 @@ description: The `sentinel()` plugin provides comprehensive security and abuse p
 ## Installation
 
 ```tsx
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { sentinel } from "@better-auth/infra";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     sentinel({
       security: {
@@ -28,9 +28,9 @@ export const auth = betterAuth({
 
 | Option            | Type                   | Description                                                                                                                                                                                                          |
 | ----------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apiUrl`          | `string`               | Better Auth infrastructure API URL. Default: `https://dash.better-auth.com`                                                                                                                                          |
-| `kvUrl`           | `string`               | Better Auth identification infrastructure URL. Default: `https://kv.better-auth.com`                                                                                                                                 |
-| `apiKey`          | `string`               | Your API key for authentication. Falls back to `BETTER_AUTH_API_KEY` in env.                                                                                                                                         |
+| `apiUrl`          | `string`               | Entro Auth infrastructure API URL. Default: `https://dash.better-auth.com`                                                                                                                                           |
+| `kvUrl`           | `string`               | Entro Auth identification infrastructure URL. Default: `https://kv.better-auth.com`                                                                                                                                  |
+| `apiKey`          | `string`               | Your API key for authentication. Falls back to `ENTRO_AUTH_API_KEY` in env.                                                                                                                                          |
 | `apiOptions`      | `object`               | Dash API HTTP options. Accepts `timeout?: number` (ms, default `3000`) and `headers?: Record<string, string>`.                                                                                                       |
 | `kvOptions`       | `object`               | KV HTTP options. Accepts `timeout?: number` (ms, default `1000`), `retry?: { attempts?: number; baseDelay?: number; maxDelay?: number }`, and `headers?: Record<string, string>`.                                    |
 | `apiTimeout`      | `number`               | Deprecated alias for `apiOptions.timeout`.                                                                                                                                                                           |
@@ -68,7 +68,7 @@ Detects and blocks credential stuffing attacks by tracking failed login attempts
 
 ```ts
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   security: {
     credentialStuffing: {
       enabled: true,
@@ -97,7 +97,7 @@ Detects logins from geographically distant locations in impossibly short timefra
 
 ```ts
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   security: {
     impossibleTravel: {
       enabled: true,
@@ -116,7 +116,7 @@ Prevents users from creating multiple accounts to abuse free trials using device
 
 ```ts
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   security: {
     freeTrialAbuse: {
       enabled: true,
@@ -146,7 +146,7 @@ Checks passwords against the HaveIBeenPwned database to detect compromised crede
 
 ```ts
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   security: {
     compromisedPassword: {
       enabled: true,
@@ -165,7 +165,7 @@ Detects when dormant accounts suddenly become active, which could indicate accou
 
 ```ts
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   security: {
     staleUsers: {
       enabled: true,
@@ -191,7 +191,7 @@ Block or challenge users from specific countries.
 
 ```ts
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   security: {
     geoBlocking: {
       allowList: ["US", "CA", "GB"],  // Only allow these countries
@@ -211,7 +211,7 @@ Detect and block automated bot traffic.
 
 ```ts
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   security: {
     botBlocking: true,
     // OR with custom action
@@ -228,7 +228,7 @@ Block requests from known malicious IP addresses.
 
 ```ts
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   security: {
     suspiciousIpBlocking: true,
     // OR with custom action
@@ -245,7 +245,7 @@ Limit the rate of various operations.
 
 ```ts
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   security: {
     velocity: {
       enabled: true,
@@ -269,7 +269,7 @@ Block disposable email addresses and validate email domains.
 
 ```ts
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   security: {
     emailValidation: {
       enabled: true,
@@ -297,7 +297,7 @@ Use `security.emailNormalization` when you want to control this separately from 
 
 ```ts
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   security: {
     emailValidation: {
       enabled: false, // skip disposable / MX checks
@@ -352,7 +352,7 @@ sentinelNativeClient({
 
 ```ts title="auth.ts"
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   // Optional. Dual-writes challenge headers. Does not change identify reads.
   sentinelHeaders: "modern",
 })
@@ -419,7 +419,7 @@ When a security check results in a "challenge" action, Sentinel issues a Proof-o
 
 ```ts
 sentinel({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
   security: {
     challengeDifficulty: 18,  // Default difficulty level
   },
@@ -435,7 +435,7 @@ Higher difficulty = more computation required = slower for attackers.
 The client plugin handles device fingerprinting and automatic PoW challenge solving.
 
 ```ts
-import { createAuthClient } from "better-auth/client";
+import { createAuthClient } from "entro-auth/client";
 import { sentinelClient } from "@better-auth/infra/client";
 
 export const authClient = createAuthClient({
@@ -451,7 +451,7 @@ export const authClient = createAuthClient({
 
 | Option                | Type                            | Default                                                                    | Description                                                                                                                                                                                                                     |
 | --------------------- | ------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `identifyUrl`         | `string`                        | `BETTER_AUTH_KV_URL` or `https://kv.better-auth.com`                       | Base URL for the identify endpoint.                                                                                                                                                                                             |
+| `identifyUrl`         | `string`                        | `ENTRO_AUTH_KV_URL` or `https://kv.better-auth.com`                        | Base URL for the identify endpoint.                                                                                                                                                                                             |
 | `identifyOptions`     | `object`                        | `{ timeout: 1000, retry: { attempts: 2, baseDelay: 400, maxDelay: 600 } }` | Identify HTTP timeout and retry policy.                                                                                                                                                                                         |
 | `sentinelHeaders`     | `"legacy" \| "modern"`          | `"legacy"`                                                                 | Header names the client sends. `"modern"` sends only `X-Sentinel-*`. Does not have to match the server. Set this on the client when a proxy rewrites `X-Request-Id`. See [Protocol headers](#protocol-headers-sentinelheaders). |
 | `autoSolveChallenge`  | `boolean`                       | `true`                                                                     | Automatically solve PoW challenges.                                                                                                                                                                                             |
@@ -487,7 +487,7 @@ For **React Native** apps, install the following peer dependencies:
 #### Example
 
 ```ts
-import { createAuthClient } from "better-auth/client";
+import { createAuthClient } from "entro-auth/client";
 import { dashClient, sentinelNativeClient } from "@better-auth/infra/native";
 
 export const authClient = createAuthClient({
@@ -514,8 +514,8 @@ expo-constants expo-device expo-crypto
 #### Example
 
 ```ts
-import { createAuthClient } from "better-auth/react";
-import { expoClient } from "@better-auth/expo/client";
+import { createAuthClient } from "entro-auth/react";
+import { expoClient } from "@entro-auth/expo/client";
 import { dashClient, sentinelNativeClient } from "@better-auth/infra/native";
 import * as SecureStore from "expo-secure-store";
 
@@ -539,7 +539,7 @@ export const authClient = createAuthClient({
 
 | Option                | Type                            | Default                                                                    | Description                                                                                                                                                                                                                     |
 | --------------------- | ------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `identifyUrl`         | `string`                        | `BETTER_AUTH_KV_URL`, then `https://kv.better-auth.com`                    | Identify endpoint base URL.                                                                                                                                                                                                     |
+| `identifyUrl`         | `string`                        | `ENTRO_AUTH_KV_URL`, then `https://kv.better-auth.com`                     | Identify endpoint base URL.                                                                                                                                                                                                     |
 | `identifyOptions`     | `object`                        | `{ timeout: 1000, retry: { attempts: 2, baseDelay: 400, maxDelay: 600 } }` | Identify HTTP timeout and retry policy.                                                                                                                                                                                         |
 | `sentinelHeaders`     | `"legacy" \| "modern"`          | `"legacy"`                                                                 | Header names the client sends. `"modern"` sends only `X-Sentinel-*`. Does not have to match the server. Set this on the client when a proxy rewrites `X-Request-Id`. See [Protocol headers](#protocol-headers-sentinelheaders). |
 | `kvTimeout`           | `number`                        | `1000`                                                                     | Deprecated alias for `identifyOptions.timeout`.                                                                                                                                                                                 |
@@ -563,13 +563,13 @@ These events are visible in the Security dashboard and included in [audit logs](
 ## Complete Example
 
 ```ts
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { sentinel } from "@better-auth/infra";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     sentinel({
-      apiKey: process.env.BETTER_AUTH_API_KEY,
+      apiKey: process.env.ENTRO_AUTH_API_KEY,
       security: {
         // Core protections
         credentialStuffing: {
@@ -645,7 +645,7 @@ export const auth = betterAuth({
 ### Missing API Key Warning
 
 ```
-[Sentinel] Missing BETTER_AUTH_API_KEY. Security checks may fall back to allow mode.
+[Sentinel] Missing ENTRO_AUTH_API_KEY. Security checks may fall back to allow mode.
 ```
 
 Make sure your API key environment variable is set correctly.

@@ -1,7 +1,7 @@
 {
-  "name": "@better-auth/kysely-adapter",
+  "name": "@entro-auth/kysely-adapter",
   "version": "1.8.0-beta.11",
-  "description": "Kysely adapter for Better Auth",
+  "description": "Kysely adapter for Entro Auth",
   "type": "module",
   "license": "MIT",
   "homepage": "https://www.better-auth.com/docs/adapters/kysely",
@@ -15,7 +15,7 @@
     "kysely",
     "adapter",
     "typescript",
-    "better-auth"
+    "entro-auth"
   ],
   "publishConfig": {
     "access": "public"
@@ -49,7 +49,7 @@
     }
   },
   "peerDependencies": {
-    "@better-auth/core": "workspace:^",
+    "@entro-auth/core": "workspace:^",
     "@better-auth/utils": "catalog:peer",
     "kysely": "catalog:"
   },
@@ -59,7 +59,7 @@
     }
   },
   "devDependencies": {
-    "@better-auth/core": "workspace:*",
+    "@entro-auth/core": "workspace:*",
     "@better-auth/utils": "catalog:",
     "@cloudflare/workers-types": "^4.20250121.0",
     "@types/pg": "^8.20.0",

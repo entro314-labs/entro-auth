@@ -1,11 +1,11 @@
-# Better Auth SSO Plugin
+# Entro Auth SSO Plugin
 
-Single Sign-On plugin for [Better Auth](https://www.better-auth.com) — add SAML and OIDC enterprise SSO to your application.
+Single Sign-On plugin for [Entro Auth](https://www.better-auth.com) — add SAML and OIDC enterprise SSO to your application.
 
 ## Installation
 
 ```bash
-npm install @better-auth/sso
+npm install @entro-auth/sso
 ```
 
 ## Documentation

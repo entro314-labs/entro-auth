@@ -1,6 +1,6 @@
-# Contributing to Better Auth
+# Contributing to Entro Auth
 
-Hi, we really appreciate your interest in contributing to Better Auth. This guide will help you get started. Your contributions make Better Auth even better for everyone. Before you begin, please take a moment to review the following guidelines.
+Hi, we really appreciate your interest in contributing to Entro Auth. This guide will help you get started. Your contributions make Entro Auth even better for everyone. Before you begin, please take a moment to review the following guidelines.
 
 By participating in this project, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -10,7 +10,7 @@ By participating in this project, you agree to abide by our [Code of Conduct](CO
 
    ```bash
    git clone https://github.com/your-username/better-auth.git
-   cd better-auth
+   cd entro-auth
    ```
 
 2. Install Node.js (LTS version recommended)
@@ -68,15 +68,15 @@ pnpm test
 Or filter by file or directory:
 
 ```bash
-pnpm vitest packages/better-auth/src/plugins/organization --run
+pnpm vitest packages/entro-auth/src/plugins/organization --run
 ```
 
 ### Unit Tests
 
-Use `getTestInstance()` from `better-auth/test` to set up test instances:
+Use `getTestInstance()` from `entro-auth/test` to set up test instances:
 
 ```typescript
-import { getTestInstance } from "better-auth/test";
+import { getTestInstance } from "entro-auth/test";
 
 const { client, auth } = await getTestInstance({
   plugins: [organization()],
@@ -143,15 +143,15 @@ New features start with discussion. Open a [feature request](https://github.com/
 
 New social providers that can be supported by the
 [Generic OAuth plugin](https://www.better-auth.com/docs/plugins/generic-oauth)
-default to a community-maintained helper. Better Auth prioritizes extensibility
+default to a community-maintained helper. Entro Auth prioritizes extensibility
 over maintaining the details of every provider integration.
 Adding a provider to this repository is an ongoing maintenance commitment and
-requires Better Auth to commit to maintaining it.
+requires Entro Auth to commit to maintaining it.
 
 | Integration | Criteria | Maintainer |
 | --- | --- | --- |
-| Built-in social provider | Broad use or provider-specific behavior beyond Generic OAuth | Better Auth |
-| Built-in provider helper | Broad demand and supported by Generic OAuth | Better Auth |
+| Built-in social provider | Broad use or provider-specific behavior beyond Generic OAuth | Entro Auth |
+| Built-in provider helper | Broad demand and supported by Generic OAuth | Entro Auth |
 | Community provider helper | Supported by Generic OAuth | Provider or community |
 
 When a missing capability is provider-agnostic, prefer improving Generic OAuth
@@ -166,8 +166,8 @@ Community helpers can be developed and published independently. They may be
 submitted for listing in the
 [Other Social Providers](https://www.better-auth.com/docs/authentication/other-social-providers#community-provider-helpers)
 documentation. A listing must identify the package, repository, documentation,
-maintainer, supported Better Auth versions, and relevant tests. Helpers must use
-Better Auth's public APIs and document their callback URL, scopes, and token
+maintainer, supported Entro Auth versions, and relevant tests. Helpers must use
+Entro Auth's public APIs and document their callback URL, scopes, and token
 endpoint authentication.
 
 ### Security Reports
@@ -182,7 +182,7 @@ See [SECURITY.md](/SECURITY.md) for details.
 > Discuss new features and other large changes in an issue before implementation.
 > Pull requests that introduce features before this discussion, or whose scope is
 > too broad for effective review, may be closed without detailed review.
-> In turn, the Better Auth team aims to participate in these community discussions
+> In turn, the Entro Auth team aims to participate in these community discussions
 > promptly and provide clear direction, so contributors can avoid investing in
 > work that may not align with the project.
 

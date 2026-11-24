@@ -1,8 +1,8 @@
-import { APIError } from "@better-auth/core/error";
-import type { Verification } from "better-auth";
-import { memoryAdapter } from "better-auth/adapters/memory";
-import { createAuthClient } from "better-auth/client";
-import { getTestInstance } from "better-auth/test";
+import { APIError } from "@entro-auth/core/error";
+import type { Verification } from "entro-auth";
+import { memoryAdapter } from "entro-auth/adapters/memory";
+import { createAuthClient } from "entro-auth/client";
+import { getTestInstance } from "entro-auth/test";
 import {
 	afterEach,
 	assert,
@@ -297,7 +297,7 @@ describe("passkey", async () => {
 			onResponse(context: { response: Response }) {
 				const setCookie = context.response.headers.get("Set-Cookie");
 				expect(setCookie).toBeDefined();
-				expect(setCookie).toContain("better-auth-passkey");
+				expect(setCookie).toContain("entro-auth-passkey");
 			},
 		});
 	});
@@ -392,7 +392,7 @@ describe("passkey", async () => {
 			user: { id: userId },
 		});
 		expect(result.headers.get("set-cookie")).toContain(
-			"better-auth.session_token=",
+			"entro-auth.session_token=",
 		);
 	});
 

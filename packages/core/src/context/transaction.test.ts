@@ -1,7 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DBAdapter, DBTransactionAdapter } from "../db/adapter";
 import { logger } from "../env";
-import { __getBetterAuthGlobal } from "./global";
+import { __getEntroAuthGlobal } from "./global";
 import {
 	getCurrentAdapter,
 	queueAfterTransactionHook,
@@ -388,7 +388,7 @@ describe("runWithTransaction", () => {
 	 */
 	it("preserves each transaction adapter across concurrent first calls", async () => {
 		vi.resetModules();
-		const globalContext = __getBetterAuthGlobal().context;
+		const globalContext = __getEntroAuthGlobal().context;
 		const previousStorageDescriptor = Object.getOwnPropertyDescriptor(
 			globalContext,
 			"adapterAsyncStorage",

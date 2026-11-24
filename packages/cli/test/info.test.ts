@@ -64,7 +64,7 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"better-auth": "^1.0.0",
+					"entro-auth": "^1.0.0",
 				},
 			}),
 		);
@@ -86,9 +86,9 @@ describe("info command", () => {
 		expect(output.packageManager).toHaveProperty("name");
 		expect(output.packageManager).toHaveProperty("version");
 
-		// Better Auth config should have an error since no auth file exists
-		expect(output.betterAuth).toHaveProperty("version");
-		expect(output.betterAuth.config).toBeNull();
+		// Entro Auth config should have an error since no auth file exists
+		expect(output.entroAuth).toHaveProperty("version");
+		expect(output.entroAuth.config).toBeNull();
 	});
 
 	/**
@@ -101,14 +101,14 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"better-auth": "catalog:auth",
+					"entro-auth": "catalog:auth",
 					next: "catalog:frontend",
 					"drizzle-orm": "workspace:*",
 				},
 			}),
 		);
 		await Promise.all([
-			writeInstalledPackage("better-auth", "1.7.2"),
+			writeInstalledPackage("entro-auth", "1.7.2"),
 			writeInstalledPackage("next", "16.1.0"),
 			writeInstalledPackage("drizzle-orm", "0.45.1"),
 		]);
@@ -116,7 +116,7 @@ describe("info command", () => {
 		const { stdout } = await runInfoCommand();
 		const output = JSON.parse(stdout);
 
-		expect(output.betterAuth.version).toBe("1.7.2");
+		expect(output.entroAuth.version).toBe("1.7.2");
 		expect(output.frameworks).toContainEqual({
 			name: "next",
 			version: "16.1.0",
@@ -158,7 +158,7 @@ describe("info command", () => {
 
 		const { stdout, stderr } = await runInfoTextCommand();
 
-		expect(stdout).toContain("Better Auth System Information");
+		expect(stdout).toContain("Entro Auth System Information");
 		expect(stdout + stderr).not.toContain("Tip:");
 	});
 
@@ -170,10 +170,10 @@ describe("info command", () => {
 			path.join(tmpDir, "package.json"),
 			JSON.stringify({
 				name: "test-project",
-				dependencies: { "better-auth": "catalog:" },
+				dependencies: { "entro-auth": "catalog:" },
 			}),
 		);
-		await writeInstalledPackage("better-auth", "1.7.2");
+		await writeInstalledPackage("entro-auth", "1.7.2");
 
 		const { stdout } = await runInfoTextCommand([
 			"--config",
@@ -192,7 +192,7 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"better-auth": "^1.0.0",
+					"entro-auth": "^1.0.0",
 					next: "^14.0.0",
 					react: "^18.0.0",
 				},
@@ -202,9 +202,9 @@ describe("info command", () => {
 		// Create auth.ts with sensitive data - using in-memory database to avoid adapter errors
 		await fs.writeFile(
 			path.join(tmpDir, "auth.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 
-			export const auth = betterAuth({
+			export const auth = entroAuth({
 				secret: "super-secret-key-123",
 				baseURL: "https://example.com",
 				emailAndPassword: {
@@ -228,29 +228,29 @@ describe("info command", () => {
 		const output = JSON.parse(stdout);
 
 		// Check that sensitive data is redacted
-		expect(output.betterAuth.config).toBeDefined();
-		expect(output.betterAuth.config.secret).toBe("[REDACTED]");
+		expect(output.entroAuth.config).toBeDefined();
+		expect(output.entroAuth.config.secret).toBe("[REDACTED]");
 
 		// Check social providers are sanitized
-		expect(output.betterAuth.config.socialProviders).toBeDefined();
-		expect(output.betterAuth.config.socialProviders.github.clientId).toBe(
+		expect(output.entroAuth.config.socialProviders).toBeDefined();
+		expect(output.entroAuth.config.socialProviders.github.clientId).toBe(
 			"[REDACTED]",
 		);
-		expect(output.betterAuth.config.socialProviders.github.clientSecret).toBe(
+		expect(output.entroAuth.config.socialProviders.github.clientSecret).toBe(
 			"[REDACTED]",
 		);
-		expect(output.betterAuth.config.socialProviders.google.clientId).toBe(
+		expect(output.entroAuth.config.socialProviders.google.clientId).toBe(
 			"[REDACTED]",
 		);
-		expect(output.betterAuth.config.socialProviders.google.clientSecret).toBe(
+		expect(output.entroAuth.config.socialProviders.google.clientSecret).toBe(
 			"[REDACTED]",
 		);
 
 		// Check non-sensitive data is preserved
-		expect(output.betterAuth.config.emailAndPassword).toEqual({
+		expect(output.entroAuth.config.emailAndPassword).toEqual({
 			enabled: true,
 		});
-		expect(output.betterAuth.config.baseURL).toBe("https://example.com");
+		expect(output.entroAuth.config.baseURL).toBe("https://example.com");
 	});
 
 	it("should redact versioned secrets", async () => {
@@ -260,16 +260,16 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"better-auth": "^1.0.0",
+					"entro-auth": "^1.0.0",
 				},
 			}),
 		);
 
 		await fs.writeFile(
 			path.join(tmpDir, "auth.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 
-			export const auth = betterAuth({
+			export const auth = entroAuth({
 				secrets: [
 					{ version: 1, value: "old-rotation-secret-123" },
 					{ version: 2, value: "new-rotation-secret-456" },
@@ -284,9 +284,9 @@ describe("info command", () => {
 
 		const output = JSON.parse(stdout);
 
-		expect(output.betterAuth.config).toBeDefined();
-		expect(output.betterAuth.config.secrets).toBe("[REDACTED]");
-		const configStr = JSON.stringify(output.betterAuth.config);
+		expect(output.entroAuth.config).toBeDefined();
+		expect(output.entroAuth.config.secrets).toBe("[REDACTED]");
+		const configStr = JSON.stringify(output.entroAuth.config);
 		expect(configStr).not.toContain("old-rotation-secret-123");
 		expect(configStr).not.toContain("new-rotation-secret-456");
 	});
@@ -299,7 +299,7 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"better-auth": "^1.0.0",
+					"entro-auth": "^1.0.0",
 					next: "^14.0.0",
 					react: "^18.0.0",
 				},
@@ -347,7 +347,7 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"better-auth": "^1.0.0",
+					"entro-auth": "^1.0.0",
 					"@prisma/client": "^5.0.0",
 					kysely: "^0.26.0",
 				},
@@ -395,7 +395,7 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"better-auth": "^1.0.0",
+					"entro-auth": "^1.0.0",
 				},
 			}),
 		);
@@ -407,9 +407,9 @@ describe("info command", () => {
 		// Create auth config in custom location
 		await fs.writeFile(
 			path.join(customPath, "auth.config.ts"),
-			`import { betterAuth } from "better-auth";
+			`import { entroAuth } from "entro-auth";
 
-			export const auth = betterAuth({
+			export const auth = entroAuth({
 				secret: "my-secret",
 				appName: "Custom Config App",
 				emailAndPassword: {
@@ -426,10 +426,10 @@ describe("info command", () => {
 		const output = JSON.parse(stdout);
 
 		// Check that custom config was loaded
-		expect(output.betterAuth.config).toBeDefined();
-		expect(output.betterAuth.config.appName).toBe("Custom Config App");
-		expect(output.betterAuth.config.secret).toBe("[REDACTED]");
-		expect(output.betterAuth.config.emailAndPassword).toEqual({
+		expect(output.entroAuth.config).toBeDefined();
+		expect(output.entroAuth.config.appName).toBe("Custom Config App");
+		expect(output.entroAuth.config.secret).toBe("[REDACTED]");
+		expect(output.entroAuth.config.emailAndPassword).toEqual({
 			enabled: true,
 		});
 	});
@@ -442,7 +442,7 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"better-auth": "^1.0.0",
+					"entro-auth": "^1.0.0",
 				},
 			}),
 		);
@@ -450,10 +450,10 @@ describe("info command", () => {
 		// Create auth.ts with plugins
 		await fs.writeFile(
 			path.join(tmpDir, "auth.ts"),
-			`import { betterAuth } from "better-auth";
-			import { twoFactor, organization } from "better-auth/plugins";
+			`import { entroAuth } from "entro-auth";
+			import { twoFactor, organization } from "entro-auth/plugins";
 
-			export const auth = betterAuth({
+			export const auth = entroAuth({
 				plugins: [
 					twoFactor({
 						otpOptions: {
@@ -473,11 +473,11 @@ describe("info command", () => {
 		const output = JSON.parse(stdout);
 
 		// Check that plugin configs are sanitized
-		expect(output.betterAuth.config.plugins).toBeDefined();
-		expect(Array.isArray(output.betterAuth.config.plugins)).toBe(true);
+		expect(output.entroAuth.config.plugins).toBeDefined();
+		expect(Array.isArray(output.entroAuth.config.plugins)).toBe(true);
 
 		// Plugin sensitive data should be redacted
-		const plugins = output.betterAuth.config.plugins;
+		const plugins = output.entroAuth.config.plugins;
 		plugins.forEach((plugin: any) => {
 			if (plugin.config) {
 				// Check that sensitive keys are redacted
@@ -512,13 +512,13 @@ describe("info command", () => {
 		const runWithPluginOptions = async () => {
 			await fs.writeFile(
 				path.join(tmpDir, "package.json"),
-				JSON.stringify({ dependencies: { "better-auth": "^1.0.0" } }),
+				JSON.stringify({ dependencies: { "entro-auth": "^1.0.0" } }),
 			);
 			await fs.writeFile(
 				path.join(tmpDir, "auth.ts"),
-				`import { betterAuth } from "better-auth";
+				`import { entroAuth } from "entro-auth";
 
-				export const auth = betterAuth({
+				export const auth = entroAuth({
 					emailAndPassword: {
 						enabled: true,
 						minPasswordLength: 12,
@@ -545,7 +545,7 @@ describe("info command", () => {
 
 		it("redacts separator, casing, plural and nested variants in --json output", async () => {
 			const { json } = await runWithPluginOptions();
-			const { config } = JSON.parse(json).betterAuth;
+			const { config } = JSON.parse(json).entroAuth;
 			const options = config.plugins[0].config.options;
 
 			for (const key of Object.keys(secrets)) {

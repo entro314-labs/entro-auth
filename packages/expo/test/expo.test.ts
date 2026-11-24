@@ -1,8 +1,8 @@
-import { logger } from "@better-auth/core/env";
-import { createAuthEndpoint, createAuthMiddleware } from "better-auth/api";
-import { magicLinkClient } from "better-auth/client/plugins";
-import { magicLink, oAuthProxy } from "better-auth/plugins";
-import { getTestInstance } from "better-auth/test";
+import { logger } from "@entro-auth/core/env";
+import { createAuthEndpoint, createAuthMiddleware } from "entro-auth/api";
+import { magicLinkClient } from "entro-auth/client/plugins";
+import { magicLink, oAuthProxy } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import {
 	afterAll,
 	beforeAll,
@@ -13,7 +13,7 @@ import {
 	test,
 	vi,
 } from "vitest";
-import { getAuthStateVerificationIdentifier } from "../../better-auth/src/state";
+import { getAuthStateVerificationIdentifier } from "../../entro-auth/src/state";
 import { expo } from "../src";
 import { expoClient, normalizeCookieName, storageAdapter } from "../src/client";
 import * as clientStorage from "../src/client-storage";
@@ -24,7 +24,7 @@ vi.mock("expo-web-browser", async () => {
 			fn(...args);
 			return {
 				type: "success",
-				url: "better-auth://?cookie=better-auth.session_token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjYxMzQwZj",
+				url: "entro-auth://?cookie=entro-auth.session_token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjYxMzQwZj",
 			};
 		}),
 	};
@@ -46,7 +46,7 @@ vi.mock("expo-constants", async () => {
 	return {
 		default: {
 			platform: {
-				scheme: "better-auth",
+				scheme: "entro-auth",
 			},
 		},
 	};
@@ -54,7 +54,7 @@ vi.mock("expo-constants", async () => {
 
 vi.mock("expo-linking", async () => {
 	return {
-		createURL: vi.fn((url) => `better-auth://${url}`),
+		createURL: vi.fn((url) => `entro-auth://${url}`),
 	};
 });
 
@@ -80,7 +80,7 @@ describe("expo", async () => {
 				},
 			},
 			plugins: [expo(), oAuthProxy()],
-			trustedOrigins: ["better-auth://"],
+			trustedOrigins: ["entro-auth://"],
 		},
 		{
 			clientOptions: {
@@ -112,10 +112,10 @@ describe("expo", async () => {
 			email: testUser.email,
 			password: testUser.password,
 		});
-		const storedCookie = storage.get("better-auth_cookie");
+		const storedCookie = storage.get("entro-auth_cookie");
 		expect(storedCookie).toBeDefined();
 		const parsedCookie = JSON.parse(storedCookie || "");
-		expect(parsedCookie["better-auth.session_token"]).toMatchObject({
+		expect(parsedCookie["entro-auth.session_token"]).toMatchObject({
 			value: expect.stringMatching(/.+/),
 			expires: expect.any(String),
 		});
@@ -149,13 +149,13 @@ describe("expo", async () => {
 			getAuthStateVerificationIdentifier(stateId),
 		);
 		const callbackURL = JSON.parse(state?.value || "{}").callbackURL;
-		expect(callbackURL).toBe("better-auth:///dashboard");
+		expect(callbackURL).toBe("entro-auth:///dashboard");
 		expect(res).toMatchObject({
 			url: expect.stringContaining("accounts.google"),
 		});
 		expect(fn).toHaveBeenCalledWith(
 			expect.stringContaining("accounts.google"),
-			"better-auth:///dashboard",
+			"entro-auth:///dashboard",
 			undefined,
 		);
 	});
@@ -164,7 +164,7 @@ describe("expo", async () => {
 		const { client } = await getTestInstance(
 			{
 				plugins: [expo()],
-				trustedOrigins: ["better-auth://"],
+				trustedOrigins: ["entro-auth://"],
 				socialProviders: {
 					google: {
 						clientId: "GOOGLE_CLIENT_ID",
@@ -198,7 +198,7 @@ describe("expo", async () => {
 		});
 		expect(fn).toHaveBeenCalledWith(
 			expect.stringContaining("accounts.google"),
-			"better-auth:///dashboard",
+			"entro-auth:///dashboard",
 			{
 				preferEphemeralSession: true,
 			},
@@ -207,40 +207,40 @@ describe("expo", async () => {
 
 	it("should get cookies", async () => {
 		const c = await client.getCookie();
-		expect(c).includes("better-auth.session_token");
+		expect(c).includes("entro-auth.session_token");
 	});
 
 	it("should remove expired cookies from store when Max-Age=0", async () => {
 		const { getSetCookie } = await import("../src/client");
 		const prevCookie = JSON.stringify({
-			"better-auth.session_token": { value: "abc123", expires: null },
-			"better-auth.session_data": { value: "xyz789", expires: null },
+			"entro-auth.session_token": { value: "abc123", expires: null },
+			"entro-auth.session_data": { value: "xyz789", expires: null },
 		});
 		// Server sends Max-Age=0 to delete the cookies
 		const header =
-			"better-auth.session_token=; Max-Age=0, better-auth.session_data=; Max-Age=0";
+			"entro-auth.session_token=; Max-Age=0, entro-auth.session_data=; Max-Age=0";
 		const result = JSON.parse(getSetCookie(header, prevCookie));
-		expect(result["better-auth.session_token"]).toBeUndefined();
-		expect(result["better-auth.session_data"]).toBeUndefined();
+		expect(result["entro-auth.session_token"]).toBeUndefined();
+		expect(result["entro-auth.session_data"]).toBeUndefined();
 	});
 
 	it("should remove cookies with past Expires from store", async () => {
 		const { getSetCookie } = await import("../src/client");
 		const prevCookie = JSON.stringify({
-			"better-auth.session_token": { value: "abc123", expires: null },
+			"entro-auth.session_token": { value: "abc123", expires: null },
 		});
 		const pastDate = new Date(Date.now() - 1000).toUTCString();
-		const header = `better-auth.session_token=; Expires=${pastDate}`;
+		const header = `entro-auth.session_token=; Expires=${pastDate}`;
 		const result = JSON.parse(getSetCookie(header, prevCookie));
-		expect(result["better-auth.session_token"]).toBeUndefined();
+		expect(result["entro-auth.session_token"]).toBeUndefined();
 	});
 
 	it("should correctly parse multiple Set-Cookie headers with Expires commas", async () => {
 		const header =
-			"better-auth.session_token=abc; Expires=Wed, 21 Oct 2015 07:28:00 GMT; Path=/, better-auth.session_data=xyz; Expires=Thu, 22 Oct 2015 07:28:00 GMT; Path=/";
+			"entro-auth.session_token=abc; Expires=Wed, 21 Oct 2015 07:28:00 GMT; Path=/, entro-auth.session_data=xyz; Expires=Thu, 22 Oct 2015 07:28:00 GMT; Path=/";
 		const map = (await import("../src/client")).parseSetCookieHeader(header);
-		expect(map.get("better-auth.session_token")?.value).toBe("abc");
-		expect(map.get("better-auth.session_data")?.value).toBe("xyz");
+		expect(map.get("entro-auth.session_token")?.value).toBe("abc");
+		expect(map.get("entro-auth.session_data")?.value).toBe("xyz");
 	});
 
 	it("should skip cookies with empty names", async () => {
@@ -272,77 +272,71 @@ describe("expo", async () => {
 		expect(resultParsed["abc.session_token"].value).toBe("valid-token");
 	});
 
-	it("should not trigger infinite refetch with non-better-auth cookies", async () => {
-		const { hasBetterAuthCookies } = await import("../src/client");
+	it("should not trigger infinite refetch with non-entro-auth cookies", async () => {
+		const { hasEntroAuthCookies } = await import("../src/client");
 
-		const betterAuthOnlyHeader = "better-auth.session_token=abc; Path=/";
-		expect(hasBetterAuthCookies(betterAuthOnlyHeader, "better-auth")).toBe(
-			true,
-		);
+		const entroAuthOnlyHeader = "entro-auth.session_token=abc; Path=/";
+		expect(hasEntroAuthCookies(entroAuthOnlyHeader, "entro-auth")).toBe(true);
 
-		const sessionDataHeader = "better-auth.session_data=xyz; Path=/";
-		expect(hasBetterAuthCookies(sessionDataHeader, "better-auth")).toBe(true);
+		const sessionDataHeader = "entro-auth.session_data=xyz; Path=/";
+		expect(hasEntroAuthCookies(sessionDataHeader, "entro-auth")).toBe(true);
 
-		const secureBetterAuthHeader =
-			"__Secure-better-auth.session_token=abc; Path=/";
-		expect(hasBetterAuthCookies(secureBetterAuthHeader, "better-auth")).toBe(
-			true,
-		);
+		const secureEntroAuthHeader =
+			"__Secure-entro-auth.session_token=abc; Path=/";
+		expect(hasEntroAuthCookies(secureEntroAuthHeader, "entro-auth")).toBe(true);
 
 		const secureSessionDataHeader =
-			"__Secure-better-auth.session_data=xyz; Path=/";
-		expect(hasBetterAuthCookies(secureSessionDataHeader, "better-auth")).toBe(
+			"__Secure-entro-auth.session_data=xyz; Path=/";
+		expect(hasEntroAuthCookies(secureSessionDataHeader, "entro-auth")).toBe(
 			true,
 		);
 
-		const nonBetterAuthHeader = "__cf_bm=abc123; Path=/; HttpOnly; Secure";
-		expect(hasBetterAuthCookies(nonBetterAuthHeader, "better-auth")).toBe(
+		const nonEntroAuthHeader = "__cf_bm=abc123; Path=/; HttpOnly; Secure";
+		expect(hasEntroAuthCookies(nonEntroAuthHeader, "entro-auth")).toBe(false);
+
+		const mixedHeader =
+			"__cf_bm=abc123; Path=/; HttpOnly; Secure, entro-auth.session_token=xyz; Path=/";
+		expect(hasEntroAuthCookies(mixedHeader, "entro-auth")).toBe(true);
+
+		const customPrefixHeader = "my-app.session_token=abc; Path=/";
+		expect(hasEntroAuthCookies(customPrefixHeader, "my-app")).toBe(true);
+		expect(hasEntroAuthCookies(customPrefixHeader, "entro-auth")).toBe(false);
+
+		const customPrefixDataHeader = "my-app.session_data=abc; Path=/";
+		expect(hasEntroAuthCookies(customPrefixDataHeader, "my-app")).toBe(true);
+
+		const emptyPrefixHeader = "session_token=abc; Path=/";
+		expect(hasEntroAuthCookies(emptyPrefixHeader, "")).toBe(true);
+
+		const customFullNameHeader = "my_custom_session_token=abc; Path=/";
+		expect(hasEntroAuthCookies(customFullNameHeader, "")).toBe(true);
+
+		const customFullDataHeader = "my_custom_session_data=xyz; Path=/";
+		expect(hasEntroAuthCookies(customFullDataHeader, "")).toBe(true);
+
+		const multipleNonEntroAuthHeader =
+			"__cf_bm=abc123; Path=/, _ga=GA1.2.123456789.1234567890; Path=/";
+		expect(hasEntroAuthCookies(multipleNonEntroAuthHeader, "entro-auth")).toBe(
 			false,
 		);
 
-		const mixedHeader =
-			"__cf_bm=abc123; Path=/; HttpOnly; Secure, better-auth.session_token=xyz; Path=/";
-		expect(hasBetterAuthCookies(mixedHeader, "better-auth")).toBe(true);
-
-		const customPrefixHeader = "my-app.session_token=abc; Path=/";
-		expect(hasBetterAuthCookies(customPrefixHeader, "my-app")).toBe(true);
-		expect(hasBetterAuthCookies(customPrefixHeader, "better-auth")).toBe(false);
-
-		const customPrefixDataHeader = "my-app.session_data=abc; Path=/";
-		expect(hasBetterAuthCookies(customPrefixDataHeader, "my-app")).toBe(true);
-
-		const emptyPrefixHeader = "session_token=abc; Path=/";
-		expect(hasBetterAuthCookies(emptyPrefixHeader, "")).toBe(true);
-
-		const customFullNameHeader = "my_custom_session_token=abc; Path=/";
-		expect(hasBetterAuthCookies(customFullNameHeader, "")).toBe(true);
-
-		const customFullDataHeader = "my_custom_session_data=xyz; Path=/";
-		expect(hasBetterAuthCookies(customFullDataHeader, "")).toBe(true);
-
-		const multipleNonBetterAuthHeader =
-			"__cf_bm=abc123; Path=/, _ga=GA1.2.123456789.1234567890; Path=/";
-		expect(
-			hasBetterAuthCookies(multipleNonBetterAuthHeader, "better-auth"),
-		).toBe(false);
-
-		// Non-session better-auth cookies should still be detected (e.g., passkey cookies)
-		const nonSessionBetterAuthHeader = "better-auth.other_cookie=abc; Path=/";
-		expect(
-			hasBetterAuthCookies(nonSessionBetterAuthHeader, "better-auth"),
-		).toBe(true);
+		// Non-session entro-auth cookies should still be detected (e.g., passkey cookies)
+		const nonSessionEntroAuthHeader = "entro-auth.other_cookie=abc; Path=/";
+		expect(hasEntroAuthCookies(nonSessionEntroAuthHeader, "entro-auth")).toBe(
+			true,
+		);
 
 		// Passkey cookie should be detected
-		const passkeyHeader = "better-auth-passkey=xyz; Path=/";
-		expect(hasBetterAuthCookies(passkeyHeader, "better-auth")).toBe(true);
+		const passkeyHeader = "entro-auth-passkey=xyz; Path=/";
+		expect(hasEntroAuthCookies(passkeyHeader, "entro-auth")).toBe(true);
 
 		// Secure passkey cookie should be detected
-		const securePasskeyHeader = "__Secure-better-auth-passkey=xyz; Path=/";
-		expect(hasBetterAuthCookies(securePasskeyHeader, "better-auth")).toBe(true);
+		const securePasskeyHeader = "__Secure-entro-auth-passkey=xyz; Path=/";
+		expect(hasEntroAuthCookies(securePasskeyHeader, "entro-auth")).toBe(true);
 
 		// Custom passkey cookie name should be detected
-		const customPasskeyHeader = "better-auth-custom-challenge=xyz; Path=/";
-		expect(hasBetterAuthCookies(customPasskeyHeader, "better-auth")).toBe(true);
+		const customPasskeyHeader = "entro-auth-custom-challenge=xyz; Path=/";
+		expect(hasEntroAuthCookies(customPasskeyHeader, "entro-auth")).toBe(true);
 	});
 
 	it("should preserve unchanged client store session properties on signout", async () => {
@@ -402,7 +396,7 @@ describe("expo", async () => {
 			password: testUser.password,
 			callbackURL: "http://localhost:3000/callback",
 		});
-		expect(origin).toBe("better-auth://");
+		expect(origin).toBe("entro-auth://");
 		expect(originalOrigin).toBeNull();
 	});
 
@@ -508,7 +502,7 @@ describe("expo", async () => {
 				password: testUser.password,
 				callbackURL: "http://localhost:3000/callback",
 			});
-			expect(origin).toBe("better-auth://");
+			expect(origin).toBe("entro-auth://");
 			expect(currentRequest).toBeDefined();
 			expect(currentRequest).not.toBe(originalRequest);
 		});
@@ -570,9 +564,9 @@ describe("expo", async () => {
 
 		// Pre-populate storage with a cookie to verify it's NOT sent
 		storage.set(
-			"better-auth_cookie",
+			"entro-auth_cookie",
 			JSON.stringify({
-				"better-auth.session_token": {
+				"entro-auth.session_token": {
 					value: "existing-token",
 					expires: new Date(Date.now() + 1000 * 60 * 60).toISOString(),
 				},
@@ -636,9 +630,9 @@ describe("expo", async () => {
 		const storage = new Map<string, string>();
 
 		storage.set(
-			"better-auth_cookie",
+			"entro-auth_cookie",
 			JSON.stringify({
-				"better-auth.session_token": {
+				"entro-auth.session_token": {
 					value: "existing-token",
 					expires: new Date(Date.now() + 1000 * 60 * 60).toISOString(),
 				},
@@ -686,8 +680,8 @@ describe("expo", async () => {
 			},
 		});
 
-		expect(cookieHeader).toContain("better-auth.session_token=existing-token");
-		expect(expoOriginHeader).toBe("better-auth://");
+		expect(cookieHeader).toContain("entro-auth.session_token=existing-token");
+		expect(expoOriginHeader).toBe("entro-auth://");
 	});
 
 	/**
@@ -696,7 +690,7 @@ describe("expo", async () => {
 	it.each([
 		{
 			trust: "trusted",
-			trustedOrigins: ["better-auth://"],
+			trustedOrigins: ["entro-auth://"],
 			expectedError: null,
 			expectedData: expect.objectContaining({ status: true, redirect: false }),
 			expectedAccounts: [
@@ -810,10 +804,10 @@ describe("expo", async () => {
 			email: testUser.email,
 			password: testUser.password,
 		});
-		const testCookie = "better-auth.test-key";
+		const testCookie = "entro-auth.test-key";
 		const testCookieValue = "abc";
 
-		const storedCookieBefore = storage.get("better-auth_cookie");
+		const storedCookieBefore = storage.get("entro-auth_cookie");
 		expect(storedCookieBefore).toBeDefined();
 		const parsedCookieBefore = JSON.parse(storedCookieBefore || "");
 		expect(parsedCookieBefore[testCookie]).toBeUndefined();
@@ -821,12 +815,12 @@ describe("expo", async () => {
 		const expoWebBrowser = await import("expo-web-browser");
 		vi.mocked(expoWebBrowser.openAuthSessionAsync).mockResolvedValueOnce({
 			type: "success",
-			url: `better-auth://?cookie=${testCookie}=${testCookieValue}`,
+			url: `entro-auth://?cookie=${testCookie}=${testCookieValue}`,
 		});
 
 		await client.linkSocial({ provider: "google" });
 
-		const storedCookieAfter = storage.get("better-auth_cookie");
+		const storedCookieAfter = storage.get("entro-auth_cookie");
 		expect(storedCookieAfter).toBeDefined();
 		const parsedCookieAfter = JSON.parse(storedCookieAfter || "");
 		expect(parsedCookieAfter[testCookie]?.value).toBe(testCookieValue);
@@ -844,16 +838,16 @@ describe("expo", async () => {
 			password: testUser.password,
 		});
 
-		const storedCookieBefore = storage.get("better-auth_cookie");
+		const storedCookieBefore = storage.get("entro-auth_cookie");
 		expect(storedCookieBefore).toBeDefined();
 		const parsedCookieBefore = JSON.parse(storedCookieBefore || "");
-		expect(parsedCookieBefore["better-auth.session_token"]).toBeDefined();
+		expect(parsedCookieBefore["entro-auth.session_token"]).toBeDefined();
 
 		const expoWebBrowser = await import("expo-web-browser");
 
 		vi.mocked(expoWebBrowser.openAuthSessionAsync).mockResolvedValueOnce({
 			type: "success",
-			url: "better-auth:///dashboard", // No cookie param
+			url: "entro-auth:///dashboard", // No cookie param
 		});
 
 		await client.signIn.social({
@@ -862,7 +856,7 @@ describe("expo", async () => {
 		});
 
 		// Cookies should be preserved, not corrupted with "null" key
-		const storedCookieAfter = storage.get("better-auth_cookie");
+		const storedCookieAfter = storage.get("entro-auth_cookie");
 		expect(storedCookieAfter).toBeDefined();
 		const parsedCookieAfter = JSON.parse(storedCookieAfter || "");
 
@@ -870,9 +864,9 @@ describe("expo", async () => {
 		expect(parsedCookieAfter["null"]).toBeUndefined();
 
 		// Original session_token should still exist
-		expect(parsedCookieAfter["better-auth.session_token"]).toBeDefined();
-		expect(parsedCookieAfter["better-auth.session_token"]?.value).toBe(
-			parsedCookieBefore["better-auth.session_token"]?.value,
+		expect(parsedCookieAfter["entro-auth.session_token"]).toBeDefined();
+		expect(parsedCookieAfter["entro-auth.session_token"]?.value).toBe(
+			parsedCookieBefore["entro-auth.session_token"]?.value,
 		);
 	});
 
@@ -934,14 +928,14 @@ describe("expo with cookieCache", async () => {
 			email: testUser.email,
 			password: testUser.password,
 		});
-		const storedCookie = storage.get("better-auth_cookie");
+		const storedCookie = storage.get("entro-auth_cookie");
 		expect(storedCookie).toBeDefined();
 		const parsedCookie = JSON.parse(storedCookie || "");
-		expect(parsedCookie["better-auth.session_token"]).toMatchObject({
+		expect(parsedCookie["entro-auth.session_token"]).toMatchObject({
 			value: expect.stringMatching(/.+/),
 			expires: expect.any(String),
 		});
-		expect(parsedCookie["better-auth.session_data"]).toMatchObject({
+		expect(parsedCookie["entro-auth.session_data"]).toMatchObject({
 			value: expect.stringMatching(/.+/),
 			expires: expect.any(String),
 		});
@@ -953,14 +947,14 @@ describe("expo with cookieCache", async () => {
 			session: expect.any(Object),
 			user: expect.any(Object),
 		});
-		const storedCookie = storage.get("better-auth_cookie");
+		const storedCookie = storage.get("entro-auth_cookie");
 		expect(storedCookie).toBeDefined();
 		const parsedCookie = JSON.parse(storedCookie || "");
-		expect(parsedCookie["better-auth.session_token"]).toMatchObject({
+		expect(parsedCookie["entro-auth.session_token"]).toMatchObject({
 			value: expect.any(String),
 			expires: expect.any(String),
 		});
-		expect(parsedCookie["better-auth.session_data"]).toMatchObject({
+		expect(parsedCookie["entro-auth.session_data"]).toMatchObject({
 			value: expect.any(String),
 			expires: expect.any(String),
 		});
@@ -970,14 +964,14 @@ describe("expo with cookieCache", async () => {
 		vi.advanceTimersByTime(5000);
 		const { data } = await client.getSession();
 		expect(data).toBeNull();
-		const storedCookie = storage.get("better-auth_cookie");
+		const storedCookie = storage.get("entro-auth_cookie");
 		expect(storedCookie).toBeDefined();
 		const parsedCookie = JSON.parse(storedCookie || "");
-		expect(parsedCookie["better-auth.session_token"]).toMatchObject({
+		expect(parsedCookie["entro-auth.session_token"]).toMatchObject({
 			value: expect.any(String),
 			expires: expect.any(String),
 		});
-		expect(parsedCookie["better-auth.session_data"]).toMatchObject({
+		expect(parsedCookie["entro-auth.session_data"]).toMatchObject({
 			value: expect.any(String),
 			expires: expect.any(String),
 		});
@@ -995,55 +989,55 @@ describe("expo with cookieCache", async () => {
 	});
 
 	it("should allow independent cookiePrefix configuration", async () => {
-		const { hasBetterAuthCookies } = await import("../src/client");
+		const { hasEntroAuthCookies } = await import("../src/client");
 
 		const customCookieHeader = "my-app.session_token=abc; Path=/";
 
-		expect(hasBetterAuthCookies(customCookieHeader, "my-app")).toBe(true);
+		expect(hasEntroAuthCookies(customCookieHeader, "my-app")).toBe(true);
 
-		expect(hasBetterAuthCookies(customCookieHeader, "better-auth")).toBe(false);
+		expect(hasEntroAuthCookies(customCookieHeader, "entro-auth")).toBe(false);
 	});
 
 	it("should support array of cookie prefixes", async () => {
-		const { hasBetterAuthCookies } = await import("../src/client");
+		const { hasEntroAuthCookies } = await import("../src/client");
 
 		// Test with multiple prefixes - should match any of them
-		const betterAuthHeader = "better-auth.session_token=abc; Path=/";
-		expect(
-			hasBetterAuthCookies(betterAuthHeader, ["better-auth", "my-app"]),
-		).toBe(true);
+		const entroAuthHeader = "entro-auth.session_token=abc; Path=/";
+		expect(hasEntroAuthCookies(entroAuthHeader, ["entro-auth", "my-app"])).toBe(
+			true,
+		);
 
 		const myAppHeader = "my-app.session_data=xyz; Path=/";
-		expect(hasBetterAuthCookies(myAppHeader, ["better-auth", "my-app"])).toBe(
+		expect(hasEntroAuthCookies(myAppHeader, ["entro-auth", "my-app"])).toBe(
 			true,
 		);
 
 		const otherAppHeader = "other-app.session_token=def; Path=/";
-		expect(
-			hasBetterAuthCookies(otherAppHeader, ["better-auth", "my-app"]),
-		).toBe(false);
+		expect(hasEntroAuthCookies(otherAppHeader, ["entro-auth", "my-app"])).toBe(
+			false,
+		);
 
 		// Test with passkey cookies
-		const passkeyHeader1 = "better-auth-passkey=xyz; Path=/";
-		expect(
-			hasBetterAuthCookies(passkeyHeader1, ["better-auth", "my-app"]),
-		).toBe(true);
+		const passkeyHeader1 = "entro-auth-passkey=xyz; Path=/";
+		expect(hasEntroAuthCookies(passkeyHeader1, ["entro-auth", "my-app"])).toBe(
+			true,
+		);
 
 		const passkeyHeader2 = "my-app-passkey=xyz; Path=/";
-		expect(
-			hasBetterAuthCookies(passkeyHeader2, ["better-auth", "my-app"]),
-		).toBe(true);
+		expect(hasEntroAuthCookies(passkeyHeader2, ["entro-auth", "my-app"])).toBe(
+			true,
+		);
 
 		// Test with __Secure- prefix
 		const secureHeader = "__Secure-my-app.session_token=abc; Path=/";
-		expect(hasBetterAuthCookies(secureHeader, ["better-auth", "my-app"])).toBe(
+		expect(hasEntroAuthCookies(secureHeader, ["entro-auth", "my-app"])).toBe(
 			true,
 		);
 
 		// Test with empty array (should check for suffixes)
 		const sessionTokenHeader = "session_token=abc; Path=/";
-		expect(hasBetterAuthCookies(sessionTokenHeader, [])).toBe(false);
-		expect(hasBetterAuthCookies(sessionTokenHeader, [""])).toBe(true);
+		expect(hasEntroAuthCookies(sessionTokenHeader, [])).toBe(false);
+		expect(hasEntroAuthCookies(sessionTokenHeader, [""])).toBe(true);
 	});
 
 	/**
@@ -1079,21 +1073,21 @@ describe("expo with cookieCache", async () => {
 			const second = expoClient({ scheme: "test", storage: backingStorage });
 
 			await Promise.all([
-				applyCookieResponse(first, "better-auth.first=value; Path=/"),
-				applyCookieResponse(second, "better-auth.second=value; Path=/"),
+				applyCookieResponse(first, "entro-auth.first=value; Path=/"),
+				applyCookieResponse(second, "entro-auth.second=value; Path=/"),
 			]);
 
 			const stored =
-				await storageAdapter(backingStorage).getItemAsync("better-auth_cookie");
+				await storageAdapter(backingStorage).getItemAsync("entro-auth_cookie");
 			expect(JSON.parse(stored ?? "{}")).toMatchObject({
-				"better-auth.first": { value: "value" },
-				"better-auth.second": { value: "value" },
+				"entro-auth.first": { value: "value" },
+				"entro-auth.second": { value: "value" },
 			});
 		});
 
 		it("should not notify when a cookie update cannot be stored", async () => {
 			const previousValue = JSON.stringify({
-				"better-auth.session_token": { value: "previous", expires: null },
+				"entro-auth.session_token": { value: "previous", expires: null },
 			});
 			const plugin = expoClient({
 				scheme: "test",
@@ -1114,7 +1108,7 @@ describe("expo with cookieCache", async () => {
 
 			await applyCookieResponse(
 				plugin,
-				"better-auth.session_token=next; Path=/",
+				"entro-auth.session_token=next; Path=/",
 			);
 
 			expect(error).toHaveBeenCalledTimes(1);
@@ -1138,7 +1132,7 @@ describe("expo with cookie storeStateStrategy", async () => {
 				},
 			},
 			plugins: [expo(), oAuthProxy()],
-			trustedOrigins: ["better-auth://"],
+			trustedOrigins: ["entro-auth://"],
 		},
 		{
 			clientOptions: {
@@ -1213,7 +1207,7 @@ describe("expo with cookie storeStateStrategy", async () => {
 				fn(proxyURL, to, webBrowserOptions);
 				return {
 					type: "success",
-					url: "better-auth://?cookie=better-auth.session_token=dummy",
+					url: "entro-auth://?cookie=entro-auth.session_token=dummy",
 				};
 			},
 		);
@@ -1283,7 +1277,7 @@ describe("expo deep link cookie injection", async () => {
 					const url = new URL(location!);
 					const cookie = url.searchParams.get("cookie");
 					expect(cookie).toBeDefined();
-					expect(cookie).toContain("better-auth.session_token");
+					expect(cookie).toContain("entro-auth.session_token");
 				},
 			},
 		});
@@ -1352,7 +1346,7 @@ describe("expo deep link cookie injection with wildcard trustedOrigins", async (
 					const url = new URL(location!);
 					const cookie = url.searchParams.get("cookie");
 					expect(cookie).toBeDefined();
-					expect(cookie).toContain("better-auth.session_token");
+					expect(cookie).toContain("entro-auth.session_token");
 				},
 			},
 		});
@@ -1425,7 +1419,7 @@ describe("expo deep link cookie injection for verify-email", async () => {
 					const url = new URL(location!);
 					const cookie = url.searchParams.get("cookie");
 					expect(cookie).toBeDefined();
-					expect(cookie).toContain("better-auth.session_token");
+					expect(cookie).toContain("entro-auth.session_token");
 				},
 			},
 		);
@@ -1445,7 +1439,7 @@ describe("expo secure storage availability", () => {
 		});
 		const getItemAsync = vi.fn().mockRejectedValue(storageError);
 		const { client } = await getTestInstance(
-			{ plugins: [expo()], trustedOrigins: ["better-auth://"] },
+			{ plugins: [expo()], trustedOrigins: ["entro-auth://"] },
 			{
 				clientOptions: {
 					plugins: [
@@ -1480,14 +1474,14 @@ describe("expo session cache hydration", async () => {
 			resolveSessionCacheRead = resolve;
 		});
 		const getItemAsync = vi.fn((key: string) => {
-			if (key === "better-auth_session_data") {
+			if (key === "entro-auth_session_data") {
 				return sessionCacheRead;
 			}
 			return Promise.resolve(null);
 		});
 		const setItemAsync = vi.fn(async (_key: string, _value: string) => {});
 		const { client } = await getTestInstance(
-			{ plugins: [expo()], trustedOrigins: ["better-auth://"] },
+			{ plugins: [expo()], trustedOrigins: ["entro-auth://"] },
 			{
 				clientOptions: {
 					plugins: [
@@ -1507,7 +1501,7 @@ describe("expo session cache hydration", async () => {
 		const firstRequest = client.getSession();
 		const secondRequest = client.getSession();
 		await vi.waitFor(() => {
-			expect(getItemAsync).toHaveBeenCalledWith("better-auth_session_data");
+			expect(getItemAsync).toHaveBeenCalledWith("entro-auth_session_data");
 		});
 
 		const sessionAtom = client.$store.atoms.session!;
@@ -1547,10 +1541,10 @@ describe("expo session cache hydration", async () => {
 		await Promise.all([firstRequest, secondRequest]);
 
 		const sessionCacheReads = getItemAsync.mock.calls.filter(
-			([key]) => key === "better-auth_session_data",
+			([key]) => key === "entro-auth_session_data",
 		);
 		const sessionCacheWrites = setItemAsync.mock.calls.filter(
-			([key]) => key === "better-auth_session_data",
+			([key]) => key === "entro-auth_session_data",
 		);
 		expect(sessionAtom.get().data).toEqual(serverSession);
 		expect(sessionCacheReads).toHaveLength(sessionCacheWrites.length + 1);
@@ -1589,7 +1583,7 @@ describe("expo session cache hydration", async () => {
 				},
 			},
 			plugins: [expo()],
-			trustedOrigins: ["better-auth://"],
+			trustedOrigins: ["entro-auth://"],
 		};
 
 		const { client: writer, testUser } = await getTestInstance(serverConfig, {
@@ -1606,7 +1600,7 @@ describe("expo session cache hydration", async () => {
 		});
 		getItemAsync.mockClear();
 		await coldStart.getSession();
-		expect(getItemAsync).toHaveBeenCalledWith("better-auth_session_data");
+		expect(getItemAsync).toHaveBeenCalledWith("entro-auth_session_data");
 		const atom = coldStart.$store.atoms.session!.get();
 		expect(atom.data).toMatchObject({
 			user: { favoriteColor: "blue" },
@@ -1617,10 +1611,10 @@ describe("expo session cache hydration", async () => {
 		setItemAsync.mockClear();
 		await coldStart.getSession();
 		const sessionCacheReads = getItemAsync.mock.calls.filter(
-			([key]) => key === "better-auth_session_data",
+			([key]) => key === "entro-auth_session_data",
 		);
 		const sessionCacheWrites = setItemAsync.mock.calls.filter(
-			([key]) => key === "better-auth_session_data",
+			([key]) => key === "entro-auth_session_data",
 		);
 		expect(sessionCacheReads).toHaveLength(sessionCacheWrites.length);
 	});
@@ -1634,7 +1628,7 @@ describe("expo session cache hydration", async () => {
 		async (_label, expiresAt) => {
 			const storage = new Map<string, string>();
 			storage.set(
-				"better-auth_session_data",
+				"entro-auth_session_data",
 				JSON.stringify({
 					user: { id: "u1" },
 					session: { id: "s1", expiresAt },
@@ -1642,7 +1636,7 @@ describe("expo session cache hydration", async () => {
 			);
 
 			const { client } = await getTestInstance(
-				{ plugins: [expo()], trustedOrigins: ["better-auth://"] },
+				{ plugins: [expo()], trustedOrigins: ["entro-auth://"] },
 				{
 					clientOptions: {
 						plugins: [
@@ -1670,7 +1664,7 @@ describe("expo session cache hydration", async () => {
 		const storage = new Map<string, string>();
 		const getItemAsync = vi.fn(async (key: string) => storage.get(key) || null);
 		storage.set(
-			"better-auth_session_data",
+			"entro-auth_session_data",
 			JSON.stringify({
 				user: { id: "u1" },
 				session: {
@@ -1681,7 +1675,7 @@ describe("expo session cache hydration", async () => {
 		);
 
 		const { client } = await getTestInstance(
-			{ plugins: [expo()], trustedOrigins: ["better-auth://"] },
+			{ plugins: [expo()], trustedOrigins: ["entro-auth://"] },
 			{
 				clientOptions: {
 					plugins: [
@@ -1702,7 +1696,7 @@ describe("expo session cache hydration", async () => {
 		);
 
 		await client.getSession();
-		expect(getItemAsync).not.toHaveBeenCalledWith("better-auth_session_data");
+		expect(getItemAsync).not.toHaveBeenCalledWith("entro-auth_session_data");
 		expect(client.$store.atoms.session!.get().data).toBeNull();
 	});
 });
@@ -2071,7 +2065,7 @@ describe("expo authorization proxy", async () => {
 		expect(res.status).toBe(302);
 		expect(res.headers.get("location")).toBe(url);
 		expect(res.headers.get("set-cookie")).toContain(
-			`better-auth.state=${state}.`,
+			`entro-auth.state=${state}.`,
 		);
 	});
 

@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { BetterAuthError } from "../../error";
+import { EntroAuthError } from "../../error";
 import type { CleanedWhere, CustomAdapter, Where } from "./index";
 
 const MAX_ATTEMPTS = 5;
@@ -66,7 +66,7 @@ export function createAtomicFallbacks(context: FallbackContext) {
 			context.mapKeysTransformInput?.id ||
 			context.getFieldName({ model, field: "id" });
 		if (row[mappedId] === undefined || row[mappedId] === null) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`Adapter "${context.adapterId}" must return the row id for atomic fallbacks.`,
 			);
 		}
@@ -78,7 +78,7 @@ export function createAtomicFallbacks(context: FallbackContext) {
 		);
 		const id = output?.id;
 		if (typeof id !== "string" && typeof id !== "number") {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`Adapter "${context.adapterId}" must expose a logical string or number id through its output transform.`,
 			);
 		}
@@ -88,7 +88,7 @@ export function createAtomicFallbacks(context: FallbackContext) {
 			action,
 		});
 		if (!condition)
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				"The atomic fallback id condition was transformed away.",
 			);
 		return condition;
@@ -106,7 +106,7 @@ export function createAtomicFallbacks(context: FallbackContext) {
 			}),
 		);
 		if (!result.success) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`Adapter "${adapterId}" must return a row snapshot or null.`,
 			);
 		}
@@ -128,7 +128,7 @@ export function createAtomicFallbacks(context: FallbackContext) {
 			const value = scalar.safeParse(row[field] ?? null);
 			if (!value.success) {
 				if (hasOr && request.where.some((clause) => clause.field === field)) {
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						`Adapter "${adapterId}" must implement native atomic methods for OR predicates on structured values.`,
 					);
 				}
@@ -147,7 +147,7 @@ export function createAtomicFallbacks(context: FallbackContext) {
 
 	function changedOne(count: number): boolean {
 		if (count !== 0 && count !== 1) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`Adapter "${adapterId}" must return an affected row count of 0 or 1 from an atomic fallback.`,
 			);
 		}
@@ -184,7 +184,7 @@ export function createAtomicFallbacks(context: FallbackContext) {
 		const { model, where } = request;
 		const mutation = mutationSchema.safeParse(request);
 		if (!mutation.success) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				"incrementOne requires finite increments and a set object for the atomic fallback.",
 			);
 		}
@@ -202,14 +202,14 @@ export function createAtomicFallbacks(context: FallbackContext) {
 			for (const [field, delta] of deltas) {
 				const previous = counterSchema.safeParse(row[field]);
 				if (!previous.success) {
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						`Adapter "${adapterId}" must return finite numeric counter values or null for atomic increments.`,
 					);
 				}
 				const current = previous.data ?? 0;
 				const next = current + delta;
 				if (!Number.isFinite(next) || (delta !== 0 && next === current)) {
-					throw new BetterAuthError(
+					throw new EntroAuthError(
 						`Adapter "${adapterId}" cannot represent the requested counter increment safely.`,
 					);
 				}
@@ -238,7 +238,7 @@ export function createAtomicFallbacks(context: FallbackContext) {
 				return { ...row, ...update };
 			}
 		}
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			`Adapter "${adapterId}" could not complete an atomic increment due to contention. Retry the operation or implement incrementOne natively.`,
 		);
 	}

@@ -1,11 +1,11 @@
-# Better Auth Test Utils
+# Entro Auth Test Utils
 
-Testing utilities for [Better Auth](https://www.better-auth.com) adapter development and integration testing.
+Testing utilities for [Entro Auth](https://www.better-auth.com) adapter development and integration testing.
 
 ## Installation
 
 ```bash
-npm install @better-auth/test-utils
+npm install @entro-auth/test-utils
 ```
 
 ## Documentation

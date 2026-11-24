@@ -6,24 +6,24 @@ description: Learn about database adapters, migrations, secondary storage with R
 
 ## Adapters
 
-Better Auth connects to a database to store data. The database will be used to store data such as users, sessions, and more. Plugins can also define their own database tables to store data.
+Entro Auth connects to a database to store data. The database will be used to store data such as users, sessions, and more. Plugins can also define their own database tables to store data.
 
-You can pass a database connection to Better Auth by passing a supported database instance in the database options. You can learn more about supported database adapters in the [Other relational databases](/docs/adapters/other-relational-databases) documentation.
+You can pass a database connection to Entro Auth by passing a supported database instance in the database options. You can learn more about supported database adapters in the [Other relational databases](/docs/adapters/other-relational-databases) documentation.
 
 <Callout type="info">
-  Better Auth also works without any database. For more details, see [Stateless Session Management](/docs/concepts/session-management#stateless-session-management).
+  Entro Auth also works without any database. For more details, see [Stateless Session Management](/docs/concepts/session-management#stateless-session-management).
 </Callout>
 
 ## CLI
 
-Better Auth comes with a CLI tool to manage database migrations and generate schema.
+Entro Auth comes with a CLI tool to manage database migrations and generate schema.
 
 ### Running Migrations
 
 The cli checks your database and prompts you to add missing tables or update existing ones with new columns. This is only supported for the built-in Kysely adapter. For other adapters, you can use the `generate` command to create the schema and handle the migration through your ORM.
 
 ```package-install
-npx auth@latest migrate
+npx @entro-auth/cli@latest migrate
 ```
 
 <Callout type="info">
@@ -32,26 +32,26 @@ npx auth@latest migrate
 
 ### Generating Schema
 
-Better Auth also provides a `generate` command to generate the schema required by Better Auth. If you're using a database adapter like Prisma or Drizzle, this command will generate the right schema for your ORM. If you're using the built-in Kysely adapter, it will generate an SQL file you can run directly on your database.
+Entro Auth also provides a `generate` command to generate the schema required by Entro Auth. If you're using a database adapter like Prisma or Drizzle, this command will generate the right schema for your ORM. If you're using the built-in Kysely adapter, it will generate an SQL file you can run directly on your database.
 
 ```package-install
-npx auth@latest generate
+npx @entro-auth/cli@latest generate
 ```
 
 See the [CLI](/docs/concepts/cli) documentation for more information on the CLI.
 
 <Callout>
   If you prefer adding tables manually, you can do that as well. The core schema
-  required by Better Auth is described below and you can find additional schema
+  required by Entro Auth is described below and you can find additional schema
   required by plugins in the plugin documentation.
 </Callout>
 
 ### Programmatic Migrations
 
-In environments where the CLI isn't available (e.g. Cloudflare Workers, serverless functions), you can run migrations programmatically using `getMigrations` from `better-auth/db/migration`.
+In environments where the CLI isn't available (e.g. Cloudflare Workers, serverless functions), you can run migrations programmatically using `getMigrations` from `entro-auth/db/migration`.
 
 ```typescript
-import { getMigrations } from "better-auth/db/migration";
+import { getMigrations } from "entro-auth/db/migration";
 import { auth } from "./auth";
 
 const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
@@ -69,9 +69,9 @@ await runMigrations();
 
     ```typescript title="auth.ts"
     import { env } from "cloudflare:workers";
-    import { betterAuth } from "better-auth";
+    import { entroAuth } from "entro-auth";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       database: env.DB,
       // ... rest of config
     });
@@ -80,7 +80,7 @@ await runMigrations();
     ```typescript title="src/index.ts"
     import { Hono } from "hono";
     import { auth } from "./auth";
-    import { getMigrations } from "better-auth/db/migration";
+    import { getMigrations } from "entro-auth/db/migration";
 
     const app = new Hono();
 
@@ -125,16 +125,16 @@ await runMigrations();
 
 ## Schema Validation
 
-When the auth instance is first used, Better Auth checks that your database has the tables and columns it needs. If they don't match, requests fail with an error that explains how to fix it. To check ahead of time, run [`npx auth@latest check schema`](/docs/concepts/cli#schema).
+When the auth instance is first used, Entro Auth checks that your database has the tables and columns it needs. If they don't match, requests fail with an error that explains how to fix it. To check ahead of time, run [`npx @entro-auth/cli@latest check schema`](/docs/concepts/cli#schema).
 
 Drizzle and Prisma are checked against your schema definitions, so the check cannot tell whether migrations were applied.
 
 To disable runtime validation, set `advanced.database.validateSchema` to `false`.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 	advanced: {
 		database: {
 			validateSchema: false, // [!code highlight]
@@ -145,7 +145,7 @@ export const auth = betterAuth({
 
 ## Secondary Storage
 
-Secondary storage in Better Auth allows you to use key-value stores for managing session data, verification records, rate limiting counters, and other short-lived auth data. This can be useful when you want to offload the storage of intensive records to a high performance storage or even RAM.
+Secondary storage in Entro Auth allows you to use key-value stores for managing session data, verification records, rate limiting counters, and other short-lived auth data. This can be useful when you want to offload the storage of intensive records to a high performance storage or even RAM.
 
 ### Implementation
 
@@ -161,12 +161,12 @@ interface SecondaryStorage {
 }
 ```
 
-Then, provide your implementation to the `betterAuth` function:
+Then, provide your implementation to the `entroAuth` function:
 
 ```typescript title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-betterAuth({
+entroAuth({
   // ... other options
   secondaryStorage: {
     // Your implementation here
@@ -182,21 +182,21 @@ which uses [ioredis](https://github.com/redis/ioredis).
 #### Official Redis Storage
 
 ```package-install
-@better-auth/redis-storage ioredis
+@entro-auth/redis-storage ioredis
 ```
 
 ```typescript title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { Redis } from "ioredis";
-import { redisStorage } from "@better-auth/redis-storage";
+import { redisStorage } from "@entro-auth/redis-storage";
 
 const redis = new Redis(process.env.REDIS_URL!);
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 	// ... other options
 	secondaryStorage: redisStorage({
 		client: redis,
-		keyPrefix: "better-auth:", // optional, defaults to "better-auth:"
+		keyPrefix: "entro-auth:", // optional, defaults to "entro-auth:"
 	}),
 });
 ```
@@ -213,7 +213,7 @@ export const auth = betterAuth({
     ```
 
     ```typescript title="auth.ts"
-    import { betterAuth, type SecondaryStorage } from "better-auth";
+    import { entroAuth, type SecondaryStorage } from "entro-auth";
     import { createClient } from "redis";
 
     const redis = createClient();
@@ -252,7 +252,7 @@ export const auth = betterAuth({
       },
     };
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       // ... other options
       secondaryStorage: redisSecondaryStorage,
     });
@@ -272,7 +272,7 @@ export const auth = betterAuth({
 
     ```typescript title="auth.ts"
     import { Redis } from "@upstash/redis";
-    import { betterAuth, type SecondaryStorage } from "better-auth";
+    import { entroAuth, type SecondaryStorage } from "entro-auth";
 
     const redis = Redis.fromEnv();
 
@@ -312,7 +312,7 @@ export const auth = betterAuth({
       },
     };
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       // ... other options
       secondaryStorage: redisSecondaryStorage,
     });
@@ -325,7 +325,7 @@ collisions with other applications sharing the same Redis database.
 
 ## Core Schema
 
-Better Auth requires the following tables to be present in the database. The types are in `typescript` format. You can use corresponding types in your database.
+Entro Auth requires the following tables to be present in the database. The types are in `typescript` format. You can use corresponding types in your database.
 
 ### User
 
@@ -434,7 +434,7 @@ export const sessionTableFields = [
 
 Table Name: `account`
 
-An account represents one authentication method linked to a user. Better Auth recognizes the provider-side identity by the pair of `providerId` and `accountId`, while `id` identifies the local account row. Use `id` when an account API asks for an `accountId`.
+An account represents one authentication method linked to a user. Entro Auth recognizes the provider-side identity by the pair of `providerId` and `accountId`, while `id` identifies the local account row. Use `id` when an account API asks for an `accountId`.
 
 export const accountTableFields = [
 	{
@@ -563,14 +563,14 @@ export const verificationTableFields = [
 
 ## Custom Tables
 
-Better Auth allows you to customize the table names and column names for the core schema. You can also extend the core schema by adding additional fields to the user and session tables.
+Entro Auth allows you to customize the table names and column names for the core schema. You can also extend the core schema by adding additional fields to the user and session tables.
 
 ### Custom Table Names
 
 You can customize the table names and column names for the core schema by using the `modelName` and `fields` properties in your auth config:
 
 ```ts title="auth.ts"
-export const auth = betterAuth({
+export const auth = entroAuth({
   user: {
     modelName: "users",
     fields: {
@@ -595,10 +595,10 @@ export const auth = betterAuth({
 To customize table names and column name for plugins, you can use the `schema` property in the plugin config:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { twoFactor } from "better-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { twoFactor } from "entro-auth/plugins";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     twoFactor({
       schema: {
@@ -616,22 +616,22 @@ export const auth = betterAuth({
 
 ### Extending Core Schema
 
-Better Auth provides a type-safe way to extend the `user` and `session` schemas. You can add custom fields to your auth config, and the CLI will automatically update the database schema. These additional fields will be properly inferred in functions like `useSession`, `signUp.email`, and other endpoints that work with user or session objects.
+Entro Auth provides a type-safe way to extend the `user` and `session` schemas. You can add custom fields to your auth config, and the CLI will automatically update the database schema. These additional fields will be properly inferred in functions like `useSession`, `signUp.email`, and other endpoints that work with user or session objects.
 
 To add custom fields, use the `additionalFields` property in the `user` or `session` object of your auth config. The `additionalFields` object uses field names as keys, with each value being a `FieldAttributes` object containing:
 
 * `type`: The data type of the field (e.g., "string", "number", "boolean").
 * `required`: A boolean indicating if the field is mandatory.
 * `defaultValue`: The default value for the field (note: this only applies in the JavaScript layer; in the database, the field will be optional).
-* `input`: Whether Better Auth accepts the field when creating or updating a record (default: `true`). For user fields, this includes values from API input and `mapProfileToUser`. Set this to `false` for server-owned fields such as `role`.
-* `returned`: Whether Better Auth includes the stored field in response bodies (default: `true`). This does not affect whether input can write the field.
+* `input`: Whether Entro Auth accepts the field when creating or updating a record (default: `true`). For user fields, this includes values from API input and `mapProfileToUser`. Set this to `false` for server-owned fields such as `role`.
+* `returned`: Whether Entro Auth includes the stored field in response bodies (default: `true`). This does not affect whether input can write the field.
 
 Here's an example of how to extend the user schema with additional fields:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   user: {
     additionalFields: {
       role: {
@@ -684,14 +684,14 @@ For `user.additionalFields`, `input` and `returned` are independent:
 | `{ input: false, returned: true }`  | API input and provider profile mapping cannot supply the field. A configured `defaultValue` can initialize it; otherwise use an application-owned database write. | The stored field is included. |
 | `{ input: false, returned: false }` | API input and provider profile mapping cannot supply the field. A configured `defaultValue` can initialize it; otherwise use an application-owned database write. | The stored field is omitted.  |
 
-If you're using a social or OAuth provider, `mapProfileToUser` can populate additional fields from the provider profile when those fields allow input. The mapper runs on your server, but Better Auth still treats its return value as provider input. Fields marked `input: false` stay server-owned, provider values for those fields are ignored, and configured `defaultValue` values still apply when OAuth creates a user. See [server-owned fields and authorization claims](/docs/concepts/oauth#server-owned-fields-and-authorization-claims) for secure handling patterns.
+If you're using a social or OAuth provider, `mapProfileToUser` can populate additional fields from the provider profile when those fields allow input. The mapper runs on your server, but Entro Auth still treats its return value as provider input. Fields marked `input: false` stay server-owned, provider values for those fields are ignored, and configured `defaultValue` values still apply when OAuth creates a user. See [server-owned fields and authorization claims](/docs/concepts/oauth#server-owned-fields-and-authorization-claims) for secure handling patterns.
 
 **Example: Mapping Profile to User For `firstName` and `lastName`**
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   socialProviders: {
     github: {
       clientId: "YOUR_GITHUB_CLIENT_ID",
@@ -719,7 +719,7 @@ export const auth = betterAuth({
 
 ### ID Generation
 
-Better Auth by default will generate unique IDs for users, sessions, and other entities.
+Entro Auth by default will generate unique IDs for users, sessions, and other entities.
 You can customize ID generation behavior using the `advanced.database.generateId` option.
 
 #### Option 1: Let Database Generate IDs
@@ -727,10 +727,10 @@ You can customize ID generation behavior using the `advanced.database.generateId
 Setting `generateId` to `false` allows your database handle all ID generation: (outside of `generateId` being `serial` and some cases of `generateId` being `uuid`)
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   database: db,
   advanced: {
     database: {
@@ -745,10 +745,10 @@ export const auth = betterAuth({
 Use a function to generate IDs. You can return `false` or `undefined` from the function to let the database generate the ID for specific models:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   database: db,
   advanced: {
     database: {
@@ -774,10 +774,10 @@ export const auth = betterAuth({
 Generate the same type of ID for all tables:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   database: db,
   advanced: {
     database: {
@@ -790,17 +790,17 @@ export const auth = betterAuth({
 ### Numeric IDs
 
 If you prefer auto-incrementing numeric IDs, you can set the `advanced.database.generateId` option to `"serial"`.
-Doing this will disable Better-Auth from generating IDs for any table, and will assume your
+Doing this will disable Entro-Auth from generating IDs for any table, and will assume your
 database will generate the numeric ID automatically.
 
-When enabled, the Better-Auth CLI will generate or migrate the schema with the `id` field as a numeric type for your database
+When enabled, the Entro-Auth CLI will generate or migrate the schema with the `id` field as a numeric type for your database
 with auto-incrementing attributes associated with it.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   database: db,
   advanced: {
     database: {
@@ -811,20 +811,20 @@ export const auth = betterAuth({
 ```
 
 <Callout type="info">
-  Better-Auth will continue to infer the type of the `id` field as a `string` for the database, but will
+  Entro-Auth will continue to infer the type of the `id` field as a `string` for the database, but will
   automatically convert it to a numeric type when fetching or inserting data from the database.
 
-  It's likely when grabbing `id` values returned from Better-Auth that you'll receive a string version of a number,
-  this is normal. It's also expected that all id values passed to Better-Auth (eg via an endpoint body) is expected to be a string.
+  It's likely when grabbing `id` values returned from Entro-Auth that you'll receive a string version of a number,
+  this is normal. It's also expected that all id values passed to Entro-Auth (eg via an endpoint body) is expected to be a string.
 </Callout>
 
 ### UUIDs
 
 If you prefer UUIDs for the `id` field, you can set the `advanced.database.generateId` option to `"uuid"`.
-By default, Better-Auth will generate UUIDs for the `id` field for all tables, except adapters that use `PostgreSQL` where we allow the
+By default, Entro-Auth will generate UUIDs for the `id` field for all tables, except adapters that use `PostgreSQL` where we allow the
 database to generate the UUID automatically.
 
-By enabling this option, the Better-Auth CLI will generate or migrate the schema with the `id` field as a UUID type for your database.
+By enabling this option, the Entro-Auth CLI will generate or migrate the schema with the `id` field as a UUID type for your database.
 If the `uuid` type is not supported, we will generate a normal `string` type for the `id` field.
 
 ### Mixed ID Types
@@ -832,10 +832,10 @@ If the `uuid` type is not supported, we will generate a normal `string` type for
 If you need different ID types across tables (e.g., integer IDs for users, UUID strings for sessions/accounts/verification), use a `generateId` callback function.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { db } from "./db";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   database: db,
   user: {
     modelName: "users", // PostgreSQL: id serial primary key
@@ -869,7 +869,7 @@ This configuration allows you to:
 
 ### Database Hooks
 
-Database hooks allow you to define custom logic that can be executed during the lifecycle of core database operations in Better Auth. You can create hooks for the following models: **user**, **session**, and **account**.
+Database hooks allow you to define custom logic that can be executed during the lifecycle of core database operations in Entro Auth. You can create hooks for the following models: **user**, **session**, and **account**.
 
 <Callout type="warn">
   Additional fields are supported, however full type inference for these fields isn't yet supported.
@@ -891,9 +891,9 @@ There are two types of hooks you can define:
 **Example Usage**
 
 ```typescript title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   databaseHooks: {
     user: {
       create: {
@@ -901,7 +901,7 @@ export const auth = betterAuth({
           // Modify the user object before it is created
           return {
             data: {
-              // Ensure to return Better-Auth named fields, not the original field names in your database.
+              // Ensure to return Entro-Auth named fields, not the original field names in your database.
               ...user,
               firstName: user.name.split(" ")[0],
               lastName: user.name.split(" ")[1],
@@ -946,13 +946,13 @@ export const auth = betterAuth({
 
 #### Throwing Errors
 
-If you want to stop the database hook from proceeding, you can throw errors using the `APIError` class imported from `better-auth/api`.
+If you want to stop the database hook from proceeding, you can throw errors using the `APIError` class imported from `entro-auth/api`.
 
 ```typescript title="auth.ts"
-import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { entroAuth } from "entro-auth";
+import { APIError } from "entro-auth/api";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   databaseHooks: {
     user: {
       create: {
@@ -979,9 +979,9 @@ export const auth = betterAuth({
 The context object (`ctx`), passed as the second argument to the hook, contains useful information. For `update` hooks, this includes the current `session`, which you can use to access the logged-in user's details.
 
 ```typescript title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   databaseHooks: {
     user: {
       update: {
@@ -1020,19 +1020,19 @@ Both methods ensure your database schema stays up to date with your plugins' req
 
 ## Joins
 
-Since Better-Auth version `1.4` we've introduced database joins support.
-This allows Better-Auth to perform multiple database queries in a single request, reducing the number of database roundtrips.
+Since Entro-Auth version `1.4` we've introduced database joins support.
+This allows Entro-Auth to perform multiple database queries in a single request, reducing the number of database roundtrips.
 Over 50 endpoints support joins, and we're constantly adding more.
 
 Under the hood, our adapter system supports joins natively. When joins are disabled (the default),
-Better-Auth falls back to making multiple database queries and combining the results.
+Entro-Auth falls back to making multiple database queries and combining the results.
 
 To enable joins, update your auth config with the following:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   advanced: {
     database: {
       joins: true,

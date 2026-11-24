@@ -1,12 +1,12 @@
-import { createAuthClient } from "better-auth/client";
-import { generateRandomString, symmetricEncrypt } from "better-auth/crypto";
+import { APIError } from "better-call";
+import { createAuthClient } from "entro-auth/client";
+import { generateRandomString, symmetricEncrypt } from "entro-auth/crypto";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
-} from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import { APIError } from "better-call";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { decodeJwt } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
 import { oauthProviderClient } from "./client";
@@ -871,7 +871,7 @@ describe("pairwise sub in JWT access tokens", async () => {
 
 	it("treats a token whose ba_sub does not decrypt as inactive", async () => {
 		const tokens = await getTokens(pairwiseClient);
-		// The claim has its own key, so the Better Auth secret cannot open it.
+		// The claim has its own key, so the Entro Auth secret cannot open it.
 		const ba_sub = await symmetricEncrypt({
 			key: (await auth.$context).secretConfig,
 			data: JSON.stringify({ sub: user.id }),

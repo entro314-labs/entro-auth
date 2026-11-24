@@ -1,7 +1,7 @@
 {
-  "name": "@better-auth/i18n",
+  "name": "@entro-auth/i18n",
   "version": "1.8.0-beta.11",
-  "description": "i18n plugin for Better Auth - translate error messages",
+  "description": "i18n plugin for Entro Auth - translate error messages",
   "type": "module",
   "license": "MIT",
   "homepage": "https://www.better-auth.com/docs/plugins/i18n",
@@ -15,7 +15,7 @@
     "i18n",
     "internationalization",
     "typescript",
-    "better-auth"
+    "entro-auth"
   ],
   "publishConfig": {
     "access": "public"
@@ -67,12 +67,12 @@
     }
   },
   "devDependencies": {
-    "@better-auth/core": "workspace:*",
-    "better-auth": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "entro-auth": "workspace:*",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@better-auth/core": "workspace:^",
-    "better-auth": "workspace:^"
+    "@entro-auth/core": "workspace:^",
+    "entro-auth": "workspace:^"
   }
 }

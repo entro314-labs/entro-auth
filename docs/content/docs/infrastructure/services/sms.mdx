@@ -2,7 +2,7 @@
 icon: infrastructureServicesSMS
 sidebarTitle: "SMS"
 title: SMS Service
-description: Better Auth Infrastructure provides a managed SMS service for sending OTP codes for phone verification and two-factor authentication. Send verification codes without managing SMS providers.
+description: Entro Auth Infrastructure provides a managed SMS service for sending OTP codes for phone verification and two-factor authentication. Send verification codes without managing SMS providers.
 ---
 
 ## Overview
@@ -19,7 +19,7 @@ The SMS service offers:
 
 ## Installation
 
-The SMS service is included in `@better-auth/infra`. Install the package and set `BETTER_AUTH_API_KEY` as described in [Getting Started](/docs/infrastructure/getting-started).
+The SMS service is included in `@better-auth/infra`. Install the package and set `ENTRO_AUTH_API_KEY` as described in [Getting Started](/docs/infrastructure/getting-started).
 
 ```ts
 import { sendSMS } from "@better-auth/infra";
@@ -49,7 +49,7 @@ To reuse credentials across calls:
 import { createSMSSender } from "@better-auth/infra";
 
 const smsSender = createSMSSender({
-  apiKey: process.env.BETTER_AUTH_API_KEY,
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
 });
 
 await smsSender.send({
@@ -59,16 +59,16 @@ await smsSender.send({
 });
 ```
 
-## Use with Better Auth
+## Use with Entro Auth
 
 `dash()` does not send SMS for you. Pass `sendSMS` into the plugin callback that already receives the OTP, such as [`phoneNumber.sendOTP`](/docs/plugins/phone-number). Keep `sendOTP` `async` and `await` the send:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { phoneNumber } from "better-auth/plugins";
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins";
 import { sendSMS } from "@better-auth/infra";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   plugins: [
     phoneNumber({
       sendOTP: async ({ phoneNumber, code }) => {
@@ -87,7 +87,7 @@ export const auth = betterAuth({
 ```
 
 <Callout type="info">
-  On serverless, set [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks) to your platform's `waitUntil`. Better Auth then passes the `sendOTP` promise to the handler, so the HTTP response does not wait for delivery.
+  On serverless, set [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks) to your platform's `waitUntil`. Entro Auth then passes the `sendOTP` promise to the handler, so the HTTP response does not wait for delivery.
 </Callout>
 
 ## Available Templates
@@ -181,12 +181,12 @@ Phone numbers must be in E.164 format:
 
 | Option       | Type     | Description                                                                                                  |
 | ------------ | -------- | ------------------------------------------------------------------------------------------------------------ |
-| `apiKey`     | `string` | Your API key. Falls back to `BETTER_AUTH_API_KEY`.                                                           |
-| `apiUrl`     | `string` | Better Auth Infrastructure API URL. Default: `https://dash.better-auth.com`                                  |
+| `apiKey`     | `string` | Your API key. Falls back to `ENTRO_AUTH_API_KEY`.                                                            |
+| `apiUrl`     | `string` | Entro Auth Infrastructure API URL. Default: `https://dash.better-auth.com`                                   |
 | `apiOptions` | `object` | HTTP client options. Accepts `timeout?: number` (ms, default `3000`) and `headers?: Record<string, string>`. |
 | `apiTimeout` | `number` | Deprecated alias for `apiOptions.timeout`.                                                                   |
 
-Pass this object to `createSMSSender`, or as the second argument to `sendSMS`. If you omit `apiKey` or `apiUrl`, the client reads `BETTER_AUTH_API_KEY` and `BETTER_AUTH_API_URL`.
+Pass this object to `createSMSSender`, or as the second argument to `sendSMS`. If you omit `apiKey` or `apiUrl`, the client reads `ENTRO_AUTH_API_KEY` and `ENTRO_AUTH_API_URL`.
 
 ## API Reference
 
@@ -199,12 +199,12 @@ async function sendSMS(
 ): Promise<SendSMSResult>
 ```
 
-| Property   | Type            | Required | Description                                                                                                                                                         |
-| ---------- | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `to`       | `string`        | Yes      | Phone number in E.164 format                                                                                                                                        |
-| `code`     | `string`        | Yes      | The OTP code to send                                                                                                                                                |
-| `template` | `SMSTemplateId` | No       | `phone-verification`, `two-factor`, or `sign-in-otp`. Omit for a generic verification message.                                                                      |
-| `clientIp` | `string`        | No       | End-user IP for abuse limits. Omit in Better Auth callbacks. If you send outside a request, pass only an IP your server determined — never a client-supplied value. |
+| Property   | Type            | Required | Description                                                                                                                                                        |
+| ---------- | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `to`       | `string`        | Yes      | Phone number in E.164 format                                                                                                                                       |
+| `code`     | `string`        | Yes      | The OTP code to send                                                                                                                                               |
+| `template` | `SMSTemplateId` | No       | `phone-verification`, `two-factor`, or `sign-in-otp`. Omit for a generic verification message.                                                                     |
+| `clientIp` | `string`        | No       | End-user IP for abuse limits. Omit in Entro Auth callbacks. If you send outside a request, pass only an IP your server determined — never a client-supplied value. |
 
 ### createSMSSender
 

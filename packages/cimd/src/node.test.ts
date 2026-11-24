@@ -1,8 +1,8 @@
 import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
-import { oauthProvider } from "@better-auth/oauth-provider";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import { cimd } from "./index";
 

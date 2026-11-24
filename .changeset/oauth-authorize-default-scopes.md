@@ -1,5 +1,5 @@
 ---
-"@better-auth/oauth-provider": minor
+"@entro-auth/oauth-provider": minor
 ---
 
 When an authorization request omits `scope`, its default scopes now come from the intersection of the client's registered scopes and `clientRegistrationDefaultScopes`. Scopes listed only in `clientRegistrationAllowedScopes` must be requested explicitly. If you leave the default scopes unset, the client keeps its previous defaults.

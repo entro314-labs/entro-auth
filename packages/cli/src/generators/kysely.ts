@@ -1,4 +1,4 @@
-import { getMigrations } from "better-auth/db/migration";
+import { getMigrations } from "entro-auth/db/migration";
 import type { SchemaGenerator } from "./types";
 
 function commentBanner(unsafeChanges: string[]): string {
@@ -33,7 +33,7 @@ export const generateKyselySchema: SchemaGenerator = async ({
 		schemaProblems,
 		fileName:
 			file ||
-			`./better-auth_migrations/${new Date()
+			`./entro-auth_migrations/${new Date()
 				.toISOString()
 				.replace(/:/g, "-")}.sql`,
 	};

@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import type { getSessionFromCtx } from "better-auth/api";
-import { APIError } from "better-auth/api";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import type { getSessionFromCtx } from "entro-auth/api";
+import { APIError } from "entro-auth/api";
 import type { OAuthOptions, Scope } from "../types";
 
 /**

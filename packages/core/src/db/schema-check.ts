@@ -5,9 +5,9 @@
  * adapter authors once the registration and lifecycle contracts are stabilized.
  */
 
-import { __getBetterAuthGlobal } from "../context/global";
+import { __getEntroAuthGlobal } from "../context/global";
 import { isWorkerd } from "../env";
-import type { Awaitable, BetterAuthOptions } from "../types";
+import type { Awaitable, EntroAuthOptions } from "../types";
 import type { SchemaFinding, SchemaSource } from "./schema-diff";
 import { SchemaMismatchError } from "./schema-diff";
 
@@ -15,12 +15,12 @@ import { SchemaMismatchError } from "./schema-diff";
  * Whether the adapter validates its schema. Enabled in every environment
  * unless explicitly disabled.
  */
-export function checksSchema(options: BetterAuthOptions): boolean {
+export function checksSchema(options: EntroAuthOptions): boolean {
 	return options.advanced?.database?.validateSchema !== false;
 }
 
 /**
- * Resolves when the schema can hold what Better Auth writes. Returns nothing
+ * Resolves when the schema can hold what Entro Auth writes. Returns nothing
  * once that is known and the database schema revision is unchanged.
  */
 export type SchemaCheck = (() => Promise<void> | undefined) & {
@@ -30,12 +30,12 @@ export type SchemaCheck = (() => Promise<void> | undefined) & {
 type SchemaCheckRegistration = { check: SchemaCheck; runtimeEnabled: boolean };
 
 /**
- * Package managers can resolve several copies of `@better-auth/core`, such as
+ * Package managers can resolve several copies of `@entro-auth/core`, such as
  * one per `better-call` peer. The adapter registers in one copy and the
  * runtime reads another, so the registry lives on the shared global.
  */
 function schemaRegistry() {
-	const shared = __getBetterAuthGlobal();
+	const shared = __getEntroAuthGlobal();
 	shared.schemaRegistry ??= {
 		checks: new WeakMap(),
 		revisions: new WeakMap(),
@@ -53,7 +53,7 @@ type SchemaCheckRegistrationOptions = {
 	runtimeEnabled?: boolean;
 };
 
-/** Invalidates cached checks after Better Auth changes this database's schema. */
+/** Invalidates cached checks after Entro Auth changes this database's schema. */
 export function invalidateSchemaChecks(database: object): void {
 	const revision = schemaRegistry().revisions.get(database);
 	if (revision) revision.value++;
@@ -61,7 +61,7 @@ export function invalidateSchemaChecks(database: object): void {
 
 /**
  * Attaches a check to the adapter it verifies. The adapter object itself is
- * left untouched, so this works for adapters Better Auth does not own.
+ * left untouched, so this works for adapters Entro Auth does not own.
  */
 export function registerSchemaCheck(
 	adapter: object,

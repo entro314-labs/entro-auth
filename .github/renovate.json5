@@ -26,12 +26,12 @@
       ],
     },
     {
-      groupName: 'better-auth dependencies',
+      groupName: 'entro-auth dependencies',
       matchManagers: [
         'npm',
       ],
       matchFileNames: [
-        'packages/better-auth/**',
+        'packages/entro-auth/**',
       ],
     },
   ],

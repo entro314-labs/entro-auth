@@ -15,7 +15,7 @@ async function runCli(args: string[], cwd: string) {
 			[cliPath, ...args],
 			{
 				cwd,
-				env: { ...process.env, BETTER_AUTH_TELEMETRY_DISABLED: "true" },
+				env: { ...process.env, ENTRO_AUTH_TELEMETRY_DISABLED: "true" },
 			},
 		);
 		return { exitCode: 0, output: `${stdout}${stderr}` };
@@ -49,10 +49,10 @@ function createProject() {
 	const databasePath = path.join(cwd, "app.db");
 	fs.writeFileSync(
 		path.join(cwd, "auth.ts"),
-		`import { betterAuth } from "better-auth";
+		`import { entroAuth } from "entro-auth";
 import Database from "better-sqlite3";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 	database: new Database(${JSON.stringify(databasePath)}),
 	secret: "a-secret-long-enough-to-keep-the-cli-quiet",
 	baseURL: "http://localhost:3000",

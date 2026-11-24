@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 	baseURL: "https://auth.example.com",
 	database: new DatabaseSync(":memory:"),
 	secret: "check-schema-test-secret-at-least-32-characters",

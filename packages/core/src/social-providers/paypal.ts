@@ -1,7 +1,7 @@
 import { betterFetch } from "@better-fetch/fetch";
 import { decodeJwt } from "jose";
 import { logger } from "../env";
-import { BetterAuthError } from "../error";
+import { EntroAuthError } from "../error";
 import type {
 	OAuthProvider,
 	ProviderOptions,
@@ -105,7 +105,7 @@ export const paypal = (options: PayPalOptions) => {
 				logger.error(
 					"Client Id and Client Secret is required for PayPal. Make sure to provide them in the options.",
 				);
-				throw new BetterAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
+				throw new EntroAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
 			}
 
 			/**
@@ -142,7 +142,7 @@ export const paypal = (options: PayPalOptions) => {
 				});
 			} catch (error) {
 				logger.error("PayPal token exchange failed:", error);
-				throw new BetterAuthError("FAILED_TO_GET_ACCESS_TOKEN");
+				throw new EntroAuthError("FAILED_TO_GET_ACCESS_TOKEN");
 			}
 		},
 
@@ -158,7 +158,7 @@ export const paypal = (options: PayPalOptions) => {
 						});
 					} catch (error) {
 						logger.error("PayPal token refresh failed:", error);
-						throw new BetterAuthError("FAILED_TO_REFRESH_ACCESS_TOKEN");
+						throw new EntroAuthError("FAILED_TO_REFRESH_ACCESS_TOKEN");
 					}
 				},
 

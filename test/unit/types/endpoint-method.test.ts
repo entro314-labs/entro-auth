@@ -1,10 +1,10 @@
-import type { BetterAuthOptions, BetterAuthPlugin } from "@better-auth/core";
-import { createAuthEndpoint } from "@better-auth/core/api";
-import type { Auth } from "better-auth";
-import { createAuthClient, InferPlugin } from "better-auth/client";
-import { customSession } from "better-auth/plugins/custom-session";
-import type { GenericOAuthUserInfo } from "better-auth/plugins/generic-oauth";
-import { genericOAuth } from "better-auth/plugins/generic-oauth";
+import type { EntroAuthOptions, EntroAuthPlugin } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import type { Auth } from "entro-auth";
+import { createAuthClient, InferPlugin } from "entro-auth/client";
+import { customSession } from "entro-auth/plugins/custom-session";
+import type { GenericOAuthUserInfo } from "entro-auth/plugins/generic-oauth";
+import { genericOAuth } from "entro-auth/plugins/generic-oauth";
 import { describe, expectTypeOf, test } from "vitest";
 
 describe("Endpoint method types", () => {
@@ -112,7 +112,7 @@ describe("Plugin endpoint override types", () => {
 					};
 				}),
 			],
-		} satisfies BetterAuthOptions;
+		} satisfies EntroAuthOptions;
 
 		type TestAuth = Auth<typeof options>;
 
@@ -129,7 +129,7 @@ describe("Plugin endpoint override types", () => {
 					};
 				}),
 			],
-		} satisfies BetterAuthOptions;
+		} satisfies EntroAuthOptions;
 
 		type TestAuth = Auth<typeof options>;
 		type Session = TestAuth["$Infer"]["Session"];
@@ -149,7 +149,7 @@ describe("Plugin endpoint override types", () => {
 					async () => ({ result: true }),
 				),
 			},
-		} satisfies BetterAuthPlugin;
+		} satisfies EntroAuthPlugin;
 
 		type TestAuth = Auth<{
 			plugins: [typeof testPlugin];
@@ -172,7 +172,7 @@ describe("Plugin endpoint override types", () => {
 					async () => ({ custom: true }),
 				),
 			},
-		} satisfies BetterAuthPlugin;
+		} satisfies EntroAuthPlugin;
 
 		type TestAuth = Auth<{
 			plugins: [typeof plugin];
@@ -200,7 +200,7 @@ describe("Client getSession return type", () => {
 					};
 				}),
 			],
-		} satisfies BetterAuthOptions;
+		} satisfies EntroAuthOptions;
 
 		// Extract the plugin type to feed into InferPlugin
 		type CustomSessionPlugin = (typeof options)["plugins"][0];
@@ -224,7 +224,7 @@ describe("Client getSession return type", () => {
 					};
 				}),
 			],
-		} satisfies BetterAuthOptions;
+		} satisfies EntroAuthOptions;
 
 		type TestAuth = Auth<typeof options>;
 		type GetSession = TestAuth["api"]["getSession"];
@@ -245,7 +245,7 @@ describe("Client getSession return type", () => {
 					return { extra: true };
 				}),
 			],
-		} satisfies BetterAuthOptions;
+		} satisfies EntroAuthOptions;
 
 		type CustomSessionPlugin = (typeof options)["plugins"][0];
 

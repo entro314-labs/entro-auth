@@ -3,6 +3,6 @@ export interface SecretConfig {
 	keys: Map<number, string>;
 	/** Version to use for new encryption (first entry in secrets array) */
 	currentVersion: number;
-	/** Legacy secret for bare-hex fallback (from BETTER_AUTH_SECRET) */
+	/** Legacy secret for bare-hex fallback (from ENTRO_AUTH_SECRET) */
 	legacySecret?: string;
 }

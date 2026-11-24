@@ -13,7 +13,7 @@ export interface CommunityAdapter {
 export const communityAdapters: CommunityAdapter[] = [
 	{
 		name: "@convex-dev/better-auth",
-		url: "https://github.com/get-convex/better-auth",
+		url: "https://github.com/get-convex/entro-auth",
 		database: "Convex",
 		databaseUrl: "https://www.convex.dev/",
 		author: {
@@ -46,7 +46,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "better-auth-surrealdb",
-		url: "https://github.com/msanchezdev/better-auth-surrealdb",
+		url: "https://github.com/msanchezdev/entro-auth-surrealdb",
 		database: "SurrealDB",
 		databaseUrl: "https://surrealdb.com/",
 		author: {
@@ -79,7 +79,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "@hedystia/better-auth-typeorm",
-		url: "https://github.com/Zastinian/better-auth-typeorm",
+		url: "https://github.com/Zastinian/entro-auth-typeorm",
 		database: "TypeORM",
 		databaseUrl: "https://typeorm.io/",
 		author: {
@@ -90,7 +90,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "better-auth-instantdb",
-		url: "https://github.com/daveyplate/better-auth-instantdb",
+		url: "https://github.com/daveyplate/entro-auth-instantdb",
 		database: "InstantDB",
 		databaseUrl: "https://www.instantdb.com/",
 		author: {
@@ -123,7 +123,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "better-auth-firestore",
-		url: "https://github.com/yultyyev/better-auth-firestore",
+		url: "https://github.com/yultyyev/entro-auth-firestore",
 		database: "Firebase Firestore",
 		databaseUrl: "https://firebase.google.com/docs/firestore",
 		author: {
@@ -134,7 +134,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "@zenstackhq/better-auth",
-		url: "https://github.com/zenstackhq/zenstack/tree/main/packages/auth-adapters/better-auth",
+		url: "https://github.com/zenstackhq/zenstack/tree/main/packages/auth-adapters/entro-auth",
 		database: "ZenStack",
 		databaseUrl: "https://zenstack.dev",
 		author: {
@@ -156,7 +156,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "neo4j-better-auth",
-		url: "https://github.com/florianamette/better-auth-neo4j",
+		url: "https://github.com/florianamette/entro-auth-neo4j",
 		database: "Neo4j",
 		databaseUrl: "https://neo4j.com/",
 		author: {
@@ -167,7 +167,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "@lubiah/better-auth-mikro-orm",
-		url: "https://github.com/lubiah/better-auth-mikro-orm",
+		url: "https://github.com/lubiah/entro-auth-mikro-orm",
 		database: "MikroORM",
 		databaseUrl: "https://mikro-orm.io/",
 		author: {
@@ -178,7 +178,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "better-auth-mikro-orm",
-		url: "https://github.com/octet-stream/better-auth-mikro-orm",
+		url: "https://github.com/octet-stream/entro-auth-mikro-orm",
 		database: "MikroORM",
 		databaseUrl: "https://mikro-orm.io/",
 		author: {
@@ -189,7 +189,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "@proofkit/better-auth",
-		url: "https://github.com/proofsh/proofkit/tree/main/packages/better-auth",
+		url: "https://github.com/proofsh/proofkit/tree/main/packages/entro-auth",
 		database: "FileMaker OData",
 		databaseUrl: "https://www.claris.com/filemaker/",
 		author: {
@@ -200,7 +200,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "@datar-platform/better-auth-dynamodb",
-		url: "https://github.com/datar-platform/better-auth-dynamodb",
+		url: "https://github.com/datar-platform/entro-auth-dynamodb",
 		database: "DynamoDB",
 		databaseUrl: "https://aws.amazon.com/dynamodb/",
 		author: {
@@ -222,7 +222,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "better-auth-azure-cosmos",
-		url: "https://github.com/9hsein5/better-auth-azure-cosmos",
+		url: "https://github.com/9hsein5/entro-auth-azure-cosmos",
 		database: "Azure Cosmos DB",
 		databaseUrl: "https://learn.microsoft.com/azure/cosmos-db/nosql/",
 		author: {
@@ -233,7 +233,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "better-auth-mongoose",
-		url: "https://github.com/AshwinSathian/better-auth-mongoose",
+		url: "https://github.com/AshwinSathian/entro-auth-mongoose",
 		database: "Mongoose",
 		databaseUrl: "https://mongoosejs.com",
 		author: {
@@ -244,7 +244,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "@ilbertt/better-auth-bun-sql",
-		url: "https://github.com/ilbertt/better-auth-bun-sql",
+		url: "https://github.com/ilbertt/entro-auth-bun-sql",
 		database: "Bun SQL",
 		databaseUrl: "https://bun.com/docs/api/sql",
 		author: {
@@ -255,7 +255,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "@a77ay/better-auth-mikro-orm",
-		url: "https://github.com/a77ay/better-auth-mikro-orm",
+		url: "https://github.com/a77ay/entro-auth-mikro-orm",
 		database: "MikroORM",
 		databaseUrl: "https://mikro-orm.io/",
 		author: {
@@ -266,7 +266,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "better-auth-arcadedb",
-		url: "https://github.com/DevSnap/better-auth-arcadedb",
+		url: "https://github.com/DevSnap/entro-auth-arcadedb",
 		database: "ArcadeDB",
 		databaseUrl: "https://arcadedb.com/",
 		author: {
@@ -277,7 +277,7 @@ export const communityAdapters: CommunityAdapter[] = [
 	},
 	{
 		name: "@typesql/better-auth",
-		url: "https://github.com/ismailkarsli/TypeSQL/tree/main/packages/better-auth",
+		url: "https://github.com/ismailkarsli/TypeSQL/tree/main/packages/entro-auth",
 		database: "TypeSQL",
 		databaseUrl: "https://typesql.karsli.net/",
 		author: {

@@ -1,0 +1,15 @@
+import type { EntroAuthOptions } from "@entro-auth/core";
+
+export function hasServerSessionStore(options: EntroAuthOptions): boolean {
+	return !!options.database || !!options.secondaryStorage;
+}
+
+function hasServerAccountStore(options: EntroAuthOptions): boolean {
+	return !!options.database;
+}
+
+export function shouldBindAccountCookieToSessionUser(
+	options: EntroAuthOptions,
+): boolean {
+	return hasServerAccountStore(options);
+}

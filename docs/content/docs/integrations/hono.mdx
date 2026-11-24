@@ -2,12 +2,12 @@
 icon: integrationsHono
 sidebarTitle: "Hono"
 title: Hono Integration
-description: Integrate Better Auth with Hono.
+description: Integrate Entro Auth with Hono.
 ---
 
-Both Hono and Better Auth use the Web Standard `Request` and `Response` APIs, so you can mount Better Auth directly in a Hono application without an adapter.
+Both Hono and Entro Auth use the Web Standard `Request` and `Response` APIs, so you can mount Entro Auth directly in a Hono application without an adapter.
 
-Before you begin, make sure you have a Better Auth instance configured. If not, follow the [installation guide](/docs/installation).
+Before you begin, make sure you have a Entro Auth instance configured. If not, follow the [installation guide](/docs/installation).
 
 ## Setup
 
@@ -36,16 +36,16 @@ app.all("/api/auth/*", (c) => auth.handler(c.req.raw)); // [!code highlight]
 export default app;
 ```
 
-That's all you need to connect Better Auth to Hono!
+That's all you need to connect Entro Auth to Hono!
 
 If you're using another runtime, keep your existing entry point and add the same `app.all()` route.
 
-`app.all()` forwards every HTTP method to Better Auth using the raw Web Standard `Request` from `c.req.raw`. Better Auth validates the method and returns a `Response` that Hono sends directly. Register the auth route before any catch-all route that could handle the request first.
+`app.all()` forwards every HTTP method to Entro Auth using the raw Web Standard `Request` from `c.req.raw`. Entro Auth validates the method and returns a `Response` that Hono sends directly. Register the auth route before any catch-all route that could handle the request first.
 
 <Callout type="info">
-  The resulting Hono route must match your Better Auth `basePath`, which
+  The resulting Hono route must match your Entro Auth `basePath`, which
   defaults to `/api/auth`. If your app already uses
-  `new Hono().basePath("/api")`, mount Better Auth at `/auth/*`:
+  `new Hono().basePath("/api")`, mount Entro Auth at `/auth/*`:
 
   ```ts
   const app = new Hono().basePath("/api");
@@ -58,11 +58,11 @@ If you're using another runtime, keep your existing entry point and add the same
 
 #### Cloudflare Workers
 
-See the [Cloudflare guide](/docs/guides/cloudflare) for the Workers configuration Better Auth needs.
+See the [Cloudflare guide](/docs/guides/cloudflare) for the Workers configuration Entro Auth needs.
 
 ## CORS
 
-To allow cross-origin authentication requests, register Hono's [CORS middleware](https://hono.dev/docs/middleware/builtin/cors) before the Better Auth route:
+To allow cross-origin authentication requests, register Hono's [CORS middleware](https://hono.dev/docs/middleware/builtin/cors) before the Entro Auth route:
 
 ```ts title="src/index.ts"
 import { Hono } from "hono";
@@ -84,17 +84,17 @@ app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
 export default app;
 ```
 
-Add the same origin to Better Auth's `trustedOrigins` configuration:
+Add the same origin to Entro Auth's `trustedOrigins` configuration:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
 	trustedOrigins: ["http://localhost:3001"], // [!code highlight]
 });
 ```
 
-When `credentials` is enabled, configure an explicit CORS origin instead of `*` and add the same origin to Better Auth's `trustedOrigins`. See [Cookies](/docs/concepts/cookies) for cross-domain and cross-subdomain cookie behavior.
+When `credentials` is enabled, configure an explicit CORS origin instead of `*` and add the same origin to Entro Auth's `trustedOrigins`. See [Cookies](/docs/concepts/cookies) for cross-domain and cross-subdomain cookie behavior.
 
 ## Middleware
 
@@ -147,7 +147,7 @@ This example applies the middleware to a single route. For other patterns, see H
 
 ## Hono RPC
 
-The Better Auth client uses `credentials: "include"` by default. If you use Hono RPC to call authenticated Hono routes from another origin, configure the RPC client to include credentials as well:
+The Entro Auth client uses `credentials: "include"` by default. If you use Hono RPC to call authenticated Hono routes from another origin, configure the RPC client to include credentials as well:
 
 <Tabs items={["Client", "Server"]}>
   <Tab value="Client">

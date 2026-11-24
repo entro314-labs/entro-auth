@@ -13,10 +13,10 @@ The phone number plugin extends the authentication system by allowing users to s
     ### Add Plugin to the server
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
-    import { phoneNumber } from "better-auth/plugins" // [!code highlight]
+    import { entroAuth } from "entro-auth"
+    import { phoneNumber } from "entro-auth/plugins" // [!code highlight]
 
-    const auth = betterAuth({
+    const auth = entroAuth({
         plugins: [ 
             phoneNumber({  // [!code highlight]
                 sendOTP: ({ phoneNumber, code }, ctx) => { // [!code highlight]
@@ -36,13 +36,13 @@ The phone number plugin extends the authentication system by allowing users to s
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx auth migrate
+        npx @entro-auth/cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx auth generate
+        npx @entro-auth/cli generate
         ```
       </Tab>
     </Tabs>
@@ -54,8 +54,8 @@ The phone number plugin extends the authentication system by allowing users to s
     ### Add the client plugin
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "better-auth/client"
-    import { phoneNumberClient } from "better-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "entro-auth/client"
+    import { phoneNumberClient } from "entro-auth/client/plugins" // [!code highlight]
 
     const authClient = createAuthClient({
         plugins: [
@@ -145,10 +145,10 @@ appropriate abuse protection there.
 To allow users to sign up using their phone number, you can pass `signUpOnVerification` option to your plugin configuration. It requires you to pass `getTempEmail` function to generate a temporary email for the user.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { phoneNumber } from "better-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         phoneNumber({
             sendOTP: ({ phoneNumber, code }, ctx) => {
@@ -324,10 +324,10 @@ The time in seconds after which the OTP code expires. Default is `300` seconds.
 A function that is called after the phone number is verified. It takes the phone number and the user object as the first argument and a request object as the second argument.
 
 ```ts
-import { betterAuth } from "better-auth";
-import { phoneNumber } from "better-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         phoneNumber({
             sendOTP: ({ phoneNumber, code }, ctx) => {
@@ -353,13 +353,13 @@ A custom function to validate the phone number. It takes the phone number as an 
 
 A custom function to verify the OTP code. When provided, this function will be used instead of the default internal verification logic. This is useful when you want to integrate with external SMS providers that handle OTP verification (e.g., Twilio Verify, AWS SNS). The function takes an object with `phoneNumber` and `code` properties and a request object, and returns a boolean or a promise that resolves to a boolean indicating whether the OTP is valid.
 
-The function checks the codes for phone number verification, [`consumePhoneNumberOTP`](#consume-an-otp-on-the-server), and [password reset](#request-password-reset). If `sendPasswordResetOTP` sends the code Better Auth generates rather than a code from your provider, `verifyOTP` must accept that code too.
+The function checks the codes for phone number verification, [`consumePhoneNumberOTP`](#consume-an-otp-on-the-server), and [password reset](#request-password-reset). If `sendPasswordResetOTP` sends the code Entro Auth generates rather than a code from your provider, `verifyOTP` must accept that code too.
 
 ```ts
-import { betterAuth } from "better-auth";
-import { phoneNumber } from "better-auth/plugins"
+import { entroAuth } from "entro-auth";
+import { phoneNumber } from "entro-auth/plugins"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     plugins: [
         phoneNumber({
             sendOTP: ({ phoneNumber, code }, ctx) => {

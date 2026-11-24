@@ -267,9 +267,9 @@ export function findPendingChangesets(ref: string): string[] {
 }
 
 function readPackageVersion(ref: string): string | null {
-	if (!refHasPath(ref, "packages/better-auth/package.json")) return null;
+	if (!refHasPath(ref, "packages/entro-auth/package.json")) return null;
 	const result = packageVersionSchema.safeParse(
-		JSON.parse(gitShow(ref, "packages/better-auth/package.json")),
+		JSON.parse(gitShow(ref, "packages/entro-auth/package.json")),
 	);
 	return result.success ? result.data.version : null;
 }
@@ -312,7 +312,7 @@ function findVersionCommit(
 ): string | null {
 	for (const commit of listCommits(
 		`${previousTag}..${ref}`,
-		"packages/better-auth/package.json",
+		"packages/entro-auth/package.json",
 	)) {
 		if (readPackageVersion(commit) !== version) continue;
 		const parents = commitParents(commit);
@@ -433,8 +433,8 @@ function buildChangesetIndex(
 
 function packageToDir(name: string): string {
 	if (name === "auth") return "packages/cli";
-	if (name === "better-auth") return "packages/better-auth";
-	return `packages/${name.replace(/^@better-auth\//, "")}`;
+	if (name === "entro-auth") return "packages/entro-auth";
+	return `packages/${name.replace(/^@entro-auth\//, "")}`;
 }
 
 function packageToReadmeUrl(

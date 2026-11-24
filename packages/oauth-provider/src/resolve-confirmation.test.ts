@@ -1,6 +1,6 @@
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthPlugin } from "better-auth/types";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import { describe, expect, it } from "vitest";
 import { extendOAuthProvider } from "./extensions";
 import { oauthProvider } from "./oauth";
@@ -8,7 +8,7 @@ import { createDpopKey, createDpopProof } from "./test-utils/dpop";
 import type { Confirmation } from "./types/oauth";
 
 const tokenEndpoint = "http://localhost:3000/api/auth/oauth2/token";
-const boundGrant = "urn:better-auth:test:bound-grant";
+const boundGrant = "urn:entro-auth:test:bound-grant";
 
 /**
  * A companion grant that keeps an existing binding: the test chooses the
@@ -39,7 +39,7 @@ const boundGrantPlugin = {
 			},
 		});
 	},
-} satisfies BetterAuthPlugin;
+} satisfies EntroAuthPlugin;
 
 describe("resolveConfirmation with expectedJkt", async () => {
 	const { auth, signInWithTestUser, customFetchImpl } = await getTestInstance({

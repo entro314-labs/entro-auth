@@ -1,7 +1,7 @@
 {
-  "name": "@better-auth/test-utils",
+  "name": "@entro-auth/test-utils",
   "version": "1.8.0-beta.11",
-  "description": "Testing utilities for Better Auth adapter development",
+  "description": "Testing utilities for Entro Auth adapter development",
   "type": "module",
   "license": "MIT",
   "homepage": "https://www.better-auth.com",
@@ -14,7 +14,7 @@
     "auth",
     "testing",
     "typescript",
-    "better-auth"
+    "entro-auth"
   ],
   "publishConfig": {
     "access": "public"
@@ -41,14 +41,14 @@
     }
   },
   "devDependencies": {
-    "@better-auth/core": "workspace:*",
-    "better-auth": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "entro-auth": "workspace:*",
     "tsdown": "catalog:",
     "vitest": "catalog:vitest"
   },
   "peerDependencies": {
-    "@better-auth/core": "workspace:^",
-    "better-auth": "workspace:^",
+    "@entro-auth/core": "workspace:^",
+    "entro-auth": "workspace:^",
     "vitest": "^4.0.0 || ^5.0.0"
   }
 }

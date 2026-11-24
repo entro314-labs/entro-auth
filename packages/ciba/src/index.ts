@@ -1,8 +1,8 @@
-import type { OAuthProviderExtension } from "@better-auth/oauth-provider";
-import { extendOAuthProvider } from "@better-auth/oauth-provider";
-import { getAuthEndpointUrl } from "@better-auth/oauth-provider/internal";
-import type { BetterAuthPlugin } from "better-auth";
-import { mergeSchema } from "better-auth/db";
+import type { OAuthProviderExtension } from "@entro-auth/oauth-provider";
+import { extendOAuthProvider } from "@entro-auth/oauth-provider";
+import { getAuthEndpointUrl } from "@entro-auth/oauth-provider/internal";
+import type { EntroAuthPlugin } from "entro-auth";
+import { mergeSchema } from "entro-auth/db";
 import {
 	cibaApprovalRequest,
 	createCompleteCibaRequest,
@@ -30,8 +30,8 @@ import { schema } from "./schema";
 import type { CibaOptions, ResolvedCibaOptions } from "./types";
 import { PACKAGE_VERSION } from "./version";
 
-declare module "@better-auth/core" {
-	interface BetterAuthPluginRegistry<AuthOptions, Options> {
+declare module "@entro-auth/core" {
+	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		ciba: {
 			creator: typeof ciba;
 		};
@@ -142,7 +142,7 @@ export const ciba = (options: CibaOptions) => {
 			},
 		],
 		$ERROR_CODES: CIBA_ERROR_CODES,
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 };
 
 export { CIBA_GRANT_TYPE } from "./constants";

@@ -1,5 +1,5 @@
 ---
-"better-auth": minor
+"entro-auth": minor
 ---
 
 A custom device code issuer can now run its own last check before the code is spent, with the newly exported `prepareDeviceCodeRedemption`.

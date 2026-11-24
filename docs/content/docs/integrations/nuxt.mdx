@@ -2,14 +2,14 @@
 icon: integrationsNuxt
 sidebarTitle: "Nuxt"
 title: Nuxt Integration
-description: Integrate Better Auth with Nuxt.
+description: Integrate Entro Auth with Nuxt.
 ---
 
-Before you start, make sure you have a Better Auth instance configured. If you haven't done that yet, check out the [installation](/docs/installation).
+Before you start, make sure you have a Entro Auth instance configured. If you haven't done that yet, check out the [installation](/docs/installation).
 
 ## Mount the handler
 
-Mount the Better Auth handler to a catch-all Nitro route. Create a file at `server/api/auth/[...all].ts`:
+Mount the Entro Auth handler to a catch-all Nitro route. Create a file at `server/api/auth/[...all].ts`:
 
 ```ts title="server/api/auth/[...all].ts"
 import { auth } from "~~/lib/auth"; // import your auth config
@@ -20,15 +20,15 @@ export default defineEventHandler((event) => {
 ```
 
 <Callout type="info">
-  You can change the mount path in your Better Auth configuration, but keeping it as `/api/auth/[...all]` is recommended.
+  You can change the mount path in your Entro Auth configuration, but keeping it as `/api/auth/[...all]` is recommended.
 </Callout>
 
 ## Create a client
 
-Create an auth client using `better-auth/vue` so `useSession` returns Vue refs:
+Create an auth client using `entro-auth/vue` so `useSession` returns Vue refs:
 
 ```ts title="lib/auth-client.ts"
-import { createAuthClient } from "better-auth/vue";
+import { createAuthClient } from "entro-auth/vue";
 
 export const authClient = createAuthClient();
 export const { signIn, signUp, signOut, useSession } = authClient;
@@ -121,7 +121,7 @@ onMounted(async () => {
 **Approach B: create a request-scoped client that forwards cookies during SSR.** Add a `useAuth` composable and combine it with `useAsyncData`:
 
 ```ts title="app/composables/useAuth.ts"
-import { createAuthClient } from "better-auth/vue";
+import { createAuthClient } from "entro-auth/vue";
 
 export function useAuth() {
 	const url = useRequestURL();
@@ -155,7 +155,7 @@ export default defineNuxtConfig({
 
 {/* cspell:disable */}
 
-* [`nuxt-modules/better-auth`](https://github.com/nuxt-modules/better-auth)
+* [`nuxt-modules/entro-auth`](https://github.com/nuxt-modules/entro-auth)
 * [`atinux/nuxthub-better-auth`](https://github.com/atinux/nuxthub-better-auth)
 * [`leamsigc/nuxt-better-auth-drizzle`](https://github.com/leamsigc/nuxt-better-auth-drizzle)
 * [`nuxtone/nuxt-one`](https://github.com/nuxtone/nuxt-one)

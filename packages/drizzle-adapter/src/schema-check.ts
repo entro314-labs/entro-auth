@@ -1,9 +1,9 @@
-import type { BetterAuthOptions } from "@better-auth/core";
+import type { EntroAuthOptions } from "@entro-auth/core";
 import type {
 	IntrospectedTable,
 	SchemaFinding,
-} from "@better-auth/core/db/internal";
-import { diffSchema, getExpectedSchema } from "@better-auth/core/db/internal";
+} from "@entro-auth/core/db/internal";
+import { diffSchema, getExpectedSchema } from "@entro-auth/core/db/internal";
 import { getTableColumns, is, Table } from "drizzle-orm";
 
 /**
@@ -37,7 +37,7 @@ function introspectDrizzleSchema(
  */
 export function findDrizzleSchemaProblems(
 	schema: Record<string, unknown>,
-	options: BetterAuthOptions,
+	options: EntroAuthOptions,
 	usePlural?: boolean | undefined,
 ): SchemaFinding[] {
 	return diffSchema(

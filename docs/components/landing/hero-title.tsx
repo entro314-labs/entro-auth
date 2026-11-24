@@ -13,7 +13,7 @@ export function HeroTitle() {
 		>
 			<div>
 				<Link
-					href="/blog/better-auth-joins-vercel"
+					href="/blog/entro-auth-joins-vercel"
 					className="relative inline-flex items-center gap-1.5 px-2.5 py-1 pointer-events-auto group/badge rounded-full bg-neutral-200/80 dark:bg-neutral-800/80 hover:bg-neutral-200/70 dark:hover:bg-neutral-700/50 transition-colors"
 				>
 					<svg
@@ -28,7 +28,7 @@ export function HeroTitle() {
 					</svg>
 					<span className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-100 font-light">
 						Announcement{" "}
-						<span className="font-medium">| Better Auth is joining Vercel</span>
+						<span className="font-medium">| Entro Auth is joining Vercel</span>
 					</span>
 					<svg
 						xmlns="http://www.w3.org/2000/svg"

@@ -1,5 +1,5 @@
 ---
-"@better-auth/oauth-provider": minor
+"@entro-auth/oauth-provider": minor
 ---
 
 When two OAuth provider extensions advertise the same list in discovery, such as `authorization_details_types_supported`, discovery now publishes both lists combined, in registration order and without duplicates. Previously only the first-registered extension's list appeared, so clients could not discover the values the other extension supports.
