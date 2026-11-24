@@ -68,6 +68,8 @@ const STRIPPED_PATHS = [
 	// Bots that would open pull requests against this repository.
 	".github/dependabot.yml",
 	".github/renovate.json5",
+	// A sponsor button for an account named after the project, which is not ours.
+	".github/FUNDING.yml",
 ];
 
 /**
@@ -126,6 +128,11 @@ const PROTECTED = [
 	/\[Better Auth\]\(https:\/\/github\.com\/better-auth\/better-auth\)/g,
 	/github\.com\/better-auth(?:\/[A-Za-z0-9._-]+)?/g,
 	/better-auth\/better-auth/g,
+	// Upstream's other repositories, named as owner/repository: for
+	// `npx skills add`, reusable workflows and the docs' example links. There
+	// is no `entro-auth` account on GitHub, so a renamed address would be
+	// anyone's to register, and the CLI fetches agent instructions from one.
+	/(?<![\w@/.-])better-auth\/(?:agent-auth|shared-workflows|better-call|better-fetch|utils|skills|examples)(?![\w-])/g,
 	/(?:[a-z0-9-]+\.)*better-auth\.com/g,
 	/better-auth\.git/g,
 	/npmjs\.com\/package\/better-auth/g,
@@ -228,8 +235,12 @@ const NAME_ONLY_FILES = [
 /** Lines in those files where it is something else. */
 const NOT_A_PACKAGE = /parseGitHubRepository\(|new Command\(/;
 
-/** Documentation where `entro-auth` in backticks names something else. */
-const DOCS_OTHER_MEANING = /^docs\/content\/docs\/ai-resources\//;
+/**
+ * Where `entro-auth` in backticks, or as a key, names something else: the
+ * entry of the documentation's MCP server in an editor's configuration.
+ */
+const OTHER_MEANING =
+	/^docs\/content\/docs\/ai-resources\/|^packages\/cli\/src\/commands\/mcp\.ts$/;
 
 /** Tests that link the main package into a made-up project, and the variable holding that project's directory. */
 const SCOPE_DIRECTORIES = {
@@ -263,9 +274,10 @@ function scope(text, file) {
 			(_, before, quote) => before + quote + MAIN_PACKAGE + quote,
 		)
 		// As a key: a dependency, a path mapping, an alias, a changeset entry.
-		.replace(
-			/(["'])entro-auth(\/\*)?\1:/g,
-			(_, quote, star) => quote + MAIN_PACKAGE + (star ?? "") + quote + ":",
+		.replace(/(["'])entro-auth(\/\*)?\1:/g, (match, quote, star) =>
+			OTHER_MEANING.test(file)
+				? match
+				: quote + MAIN_PACKAGE + (star ?? "") + quote + ":",
 		)
 		.replace(/"name": "entro-auth"/g, '"name": "' + MAIN_PACKAGE + '"')
 		// Lists of packages in a bundler's or a framework's configuration.
@@ -307,7 +319,7 @@ function scope(text, file) {
 			)
 			.join("\n");
 	}
-	if (/^docs\/content\//.test(file) && !DOCS_OTHER_MEANING.test(file)) {
+	if (/^docs\/content\//.test(file) && !OTHER_MEANING.test(file)) {
 		out = out.replace(/`entro-auth`/g, "`" + MAIN_PACKAGE + "`");
 	}
 	// Commands that install or look up packages, and the docs' install blocks.
@@ -324,6 +336,10 @@ function scope(text, file) {
 				: line;
 		})
 		.join("\n");
+	if (file === "docs/app/docs/[[...slug]]/page.tsx") {
+		// The "edit on GitHub" link: the repository is under our organization.
+		out = out.replace('owner: "entro-auth",', 'owner: "entro314-labs",');
+	}
 	// Tests that lay the package out on disk have to create the scope's
 	// directory before they link the package into it.
 	for (const variable of SCOPE_DIRECTORIES[file] ?? []) {
