@@ -20,5 +20,5 @@ RUN pnpm build
 
 # Smoke test against the default in-memory SQLite database.
 # Adapter tests need Docker databases and are not available offline.
-RUN pnpm --filter entro-auth exec vitest run src/api/routes/sign-in.test.ts \
+RUN pnpm --filter @entro314labs/entro-auth exec vitest run src/api/routes/sign-in.test.ts \
     || echo "WARNING: smoke test reported failures"

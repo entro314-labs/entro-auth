@@ -22,7 +22,7 @@ description: LINE provider setup and usage.
     Add your LINE credentials to `socialProviders.line` in your auth configuration.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth";
+    import { entroAuth } from "@entro314labs/entro-auth";
 
     export const auth = entroAuth({
       socialProviders: {
@@ -46,7 +46,7 @@ description: LINE provider setup and usage.
 Use the client `signIn.social` with `provider: "line"`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "entro-auth/client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
 const authClient = createAuthClient();
 
 async function signInWithLINE() {
@@ -83,8 +83,8 @@ LINE requires separate OAuth channels for different countries (Japan, Thailand, 
 To support multiple countries/channels, use the [Generic OAuth plugin](/docs/plugins/generic-oauth) with the `line()` helper function. This allows you to configure multiple LINE providers with different `providerId`s:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
-import { genericOAuth, line } from "entro-auth/plugins";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { genericOAuth, line } from "@entro314labs/entro-auth/plugins";
 
 export const auth = entroAuth({
   plugins: [
@@ -117,7 +117,7 @@ export const auth = entroAuth({
 When signing in, use the appropriate `providerId` (e.g., `"line-jp"`, `"line-th"`, `"line-tw"`) to identify which channel to use:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "entro-auth/client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
 
 const authClient = createAuthClient();
 

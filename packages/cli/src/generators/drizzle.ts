@@ -1,14 +1,20 @@
 import { existsSync } from "node:fs";
 import {
+	initGetFieldName,
+	initGetModelName,
+} from "@entro314labs/entro-auth/adapters";
+import type {
+	DBFieldAttribute,
+	EntroAuthDBSchema,
+} from "@entro314labs/entro-auth/db";
+import { getAuthTables } from "@entro314labs/entro-auth/db";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth/types";
+import {
 	getDatabaseFieldIndexName,
 	getDatabaseIndexStringLength,
 	resolveDatabaseSchemaIndexes,
-} from "@entro-auth/core/db/internal";
-import { toSnakeCase } from "@entro-auth/core/utils/string";
-import { initGetFieldName, initGetModelName } from "entro-auth/adapters";
-import type { DBFieldAttribute, EntroAuthDBSchema } from "entro-auth/db";
-import { getAuthTables } from "entro-auth/db";
-import type { EntroAuthOptions } from "entro-auth/types";
+} from "@entro314labs/entro-auth-core/db/internal";
+import { toSnakeCase } from "@entro314labs/entro-auth-core/utils/string";
 import prettier from "prettier";
 import type { SchemaGenerator } from "./types";
 

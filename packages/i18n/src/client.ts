@@ -1,4 +1,4 @@
-import type { EntroAuthClientPlugin } from "@entro-auth/core";
+import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
 import type { i18n } from ".";
 import { PACKAGE_VERSION } from "./version";
 
@@ -11,8 +11,8 @@ import { PACKAGE_VERSION } from "./version";
  *
  * @example
  * ```ts
- * import { createAuthClient } from "entro-auth/client";
- * import { i18nClient } from "@entro-auth/i18n/client";
+ * import { createAuthClient } from "@entro314labs/entro-auth/client";
+ * import { i18nClient } from "@entro314labs/entro-auth-i18n/client";
  *
  * export const client = createAuthClient({
  *   plugins: [i18nClient()],

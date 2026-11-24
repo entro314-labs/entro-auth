@@ -53,8 +53,8 @@ export const Route = createFileRoute('/api/auth/$')({
 <Tabs items={["React", "Solid"]}>
   <Tab value="React">
     ```ts title="src/lib/auth.ts"
-    import { entroAuth } from "entro-auth";
-    import { tanstackStartCookies } from "entro-auth/tanstack-start";
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { tanstackStartCookies } from "@entro314labs/entro-auth/tanstack-start";
 
     export const auth = entroAuth({
         //...your config
@@ -79,8 +79,8 @@ export const Route = createFileRoute('/api/auth/$')({
 
   <Tab value="Solid">
     ```ts title="src/lib/auth.ts"
-    import { entroAuth } from "entro-auth";
-    import { tanstackStartCookies } from "entro-auth/tanstack-start/solid";
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { tanstackStartCookies } from "@entro314labs/entro-auth/tanstack-start/solid";
 
     export const auth = entroAuth({
         //...your config

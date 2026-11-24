@@ -1,5 +1,5 @@
-import { EntroAuthError } from "@entro-auth/core/error";
-import { getKyselyDatabaseType } from "@entro-auth/kysely-adapter";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { getKyselyDatabaseType } from "@entro314labs/entro-auth-kysely-adapter";
 import { getAdapter } from "../db/adapter-kysely";
 import { getMigrations } from "../db/get-migration";
 import type { EntroAuthOptions } from "../types";

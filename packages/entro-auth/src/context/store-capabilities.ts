@@ -1,4 +1,4 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 
 export function hasServerSessionStore(options: EntroAuthOptions): boolean {
 	return !!options.database || !!options.secondaryStorage;

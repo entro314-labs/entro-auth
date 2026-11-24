@@ -18,7 +18,7 @@ Calling your database every time `useSession` or `getSession` is invoked isn’t
 To turn on cookie caching, just set `session.cookieCache` in your auth config:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   session: {
@@ -124,8 +124,8 @@ Here are examples of how you can do caching in different frameworks and environm
 On serverless platforms (Vercel, Cloudflare Workers), you can improve response times by deferring non-critical work—cleanup, analytics, rate limit updates, email sending—to run after the response is sent. Configure [`advanced.backgroundTasks`](/docs/reference/options#backgroundtasks) and use `ctx.context.runInBackground` or `ctx.context.runInBackgroundOrAwait` in hooks.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
-import { createAuthMiddleware } from "entro-auth/api";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
 import { waitUntil } from "@vercel/functions";
 
 export const auth = entroAuth({
@@ -179,17 +179,17 @@ Optimizing database performance is essential to get the best out of Entro Auth.
 
 ## Bundle Size Optimization
 
-If you're using custom adapters (like Prisma, Drizzle, or MongoDB), you can reduce your bundle size by using `entro-auth/minimal` instead of `entro-auth`. This version excludes Kysely, which is only needed when using direct database connections.
+If you're using custom adapters (like Prisma, Drizzle, or MongoDB), you can reduce your bundle size by using `@entro314labs/entro-auth/minimal` instead of `@entro314labs/entro-auth`. This version excludes Kysely, which is only needed when using direct database connections.
 
 ### Usage
 
-Simply import from `entro-auth/minimal` instead of `entro-auth`:
+Simply import from `@entro314labs/entro-auth/minimal` instead of `@entro314labs/entro-auth`:
 
 <Tabs items={["Prisma", "Drizzle", "MongoDB"]}>
   <Tab value="Prisma">
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth/minimal"; // [!code highlight]
-    import { prismaAdapter } from "entro-auth/adapters/prisma";
+    import { entroAuth } from "@entro314labs/entro-auth/minimal"; // [!code highlight]
+    import { prismaAdapter } from "@entro314labs/entro-auth/adapters/prisma";
     import { PrismaClient } from "@prisma/client";
 
     const prisma = new PrismaClient();
@@ -204,8 +204,8 @@ Simply import from `entro-auth/minimal` instead of `entro-auth`:
 
   <Tab value="Drizzle">
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth/minimal"; // [!code highlight]
-    import { drizzleAdapter } from "entro-auth/adapters/drizzle";
+    import { entroAuth } from "@entro314labs/entro-auth/minimal"; // [!code highlight]
+    import { drizzleAdapter } from "@entro314labs/entro-auth/adapters/drizzle";
     import { db } from "./database";
 
     export const auth = entroAuth({
@@ -218,8 +218,8 @@ Simply import from `entro-auth/minimal` instead of `entro-auth`:
 
   <Tab value="MongoDB">
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth/minimal"; // [!code highlight]
-    import { mongodbAdapter } from "entro-auth/adapters/mongodb";
+    import { entroAuth } from "@entro314labs/entro-auth/minimal"; // [!code highlight]
+    import { mongodbAdapter } from "@entro314labs/entro-auth/adapters/mongodb";
     import { MongoClient } from "mongodb";
 
     const client = new MongoClient(process.env.DATABASE_URL!);
@@ -236,5 +236,5 @@ Simply import from `entro-auth/minimal` instead of `entro-auth`:
   **Limitations:**
 
   * Direct database connections are not supported (you must use an adapter)
-  * Built-in migrations are not supported. Use external migration tools (or use `entro-auth` if you need built-in migration support)
+  * Built-in migrations are not supported. Use external migration tools (or use `@entro314labs/entro-auth` if you need built-in migration support)
 </Callout>

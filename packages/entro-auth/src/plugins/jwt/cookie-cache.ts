@@ -2,8 +2,8 @@ import type {
 	CookieCachePayload,
 	CookieCacheSigner,
 	GenericEndpointContext,
-} from "@entro-auth/core";
-import { EntroAuthError } from "@entro-auth/core/error";
+} from "@entro314labs/entro-auth-core";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { decodeProtectedHeader, importJWK, jwtVerify, SignJWT } from "jose";
 import {
 	getSessionCookieJwtVerifyOptions,

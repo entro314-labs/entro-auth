@@ -1,12 +1,12 @@
-import { APIError } from "better-call";
-import { isAPIError, NO_STORE_HEADERS } from "entro-auth/api";
-import type { ResourceRequestInput } from "entro-auth/oauth2";
+import { isAPIError, NO_STORE_HEADERS } from "@entro314labs/entro-auth/api";
+import type { ResourceRequestInput } from "@entro314labs/entro-auth/oauth2";
 import {
 	DPOP_NONCE_HEADER,
 	DPOP_SIGNING_ALGORITHMS,
 	isInsufficientScopeError,
 	parseAccessTokenAuthorization,
-} from "entro-auth/oauth2";
+} from "@entro314labs/entro-auth/oauth2";
+import { APIError } from "better-call";
 import { withExposedHeaders } from "./dpop";
 import { challengeHeaders } from "./utils";
 

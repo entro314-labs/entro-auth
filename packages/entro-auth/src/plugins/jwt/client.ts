@@ -4,7 +4,7 @@ import type {
 	ClientStore,
 	EntroAuthClientOptions,
 	EntroAuthClientPlugin,
-} from "@entro-auth/core";
+} from "@entro314labs/entro-auth-core";
 import type { JSONWebKeySet } from "jose";
 import { PACKAGE_VERSION } from "../../version";
 import type { jwt } from "./index";

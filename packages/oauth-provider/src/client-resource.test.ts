@@ -1,7 +1,10 @@
-import { DPOP_SIGNING_ALGORITHMS, deriveDpopAth } from "entro-auth/oauth2";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
-import type { Auth, EntroAuthOptions } from "entro-auth/types";
+import {
+	DPOP_SIGNING_ALGORITHMS,
+	deriveDpopAth,
+} from "@entro314labs/entro-auth/oauth2";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { Auth, EntroAuthOptions } from "@entro314labs/entro-auth/types";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { oauthProviderResourceClient } from "./client-resource";

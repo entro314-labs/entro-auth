@@ -2,9 +2,9 @@ import type {
 	EntroAuthPlugin,
 	GenericEndpointContext,
 	StandardSchemaV1,
-} from "@entro-auth/core";
-import type { DBFieldAttribute } from "@entro-auth/core/db";
-import { EntroAuthError } from "@entro-auth/core/error";
+} from "@entro314labs/entro-auth-core";
+import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
 import { mergeSchema } from "../../db";
 import type { InferOptionSchema } from "../../types/plugins";
@@ -20,7 +20,7 @@ import {
 } from "./routes";
 import { DEVICE_AUTHORIZATION_CODE_MAX_LENGTH, schema } from "./schema";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"device-authorization": {
 			creator: typeof deviceAuthorization;

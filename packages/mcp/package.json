@@ -1,13 +1,13 @@
 {
-  "name": "@entro-auth/mcp",
+  "name": "@entro314labs/entro-auth-mcp",
   "version": "1.8.0-beta.11",
   "description": "Model Context Protocol (MCP) plugin for Entro Auth",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://www.better-auth.com/docs/plugins/mcp",
+  "homepage": "https://github.com/entro314-labs/entro-auth#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/better-auth/better-auth.git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/mcp"
   },
   "keywords": [
@@ -55,20 +55,20 @@
     }
   },
   "dependencies": {
-    "@entro-auth/oauth-provider": "workspace:^",
+    "@entro314labs/entro-auth-oauth-provider": "workspace:^",
     "jose": "^6.1.3"
   },
   "devDependencies": {
-    "@entro-auth/core": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
     "@modelcontextprotocol/client": "2.3.1",
     "@modelcontextprotocol/server": "2.3.1",
-    "entro-auth": "workspace:*",
+    "@entro314labs/entro-auth": "workspace:*",
     "better-call": "catalog:",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@entro-auth/core": "workspace:^",
-    "entro-auth": "workspace:^",
+    "@entro314labs/entro-auth-core": "workspace:^",
+    "@entro314labs/entro-auth": "workspace:^",
     "better-call": "catalog:peer"
   }
 }

@@ -1,13 +1,16 @@
 import { betterFetch } from "@better-fetch/fetch";
-import type { AuthContext, EntroAuthPlugin } from "@entro-auth/core";
-import { createAuthMiddleware } from "@entro-auth/core/api";
-import { APIError } from "@entro-auth/core/error";
+import type {
+	AuthContext,
+	EntroAuthPlugin,
+} from "@entro314labs/entro-auth-core";
+import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
+import { APIError } from "@entro314labs/entro-auth-core/error";
 import type {
 	OAuth2Tokens,
 	OAuthIdTokenConfig,
 	OAuthProvider,
 	OAuthRefreshContext,
-} from "@entro-auth/core/oauth2";
+} from "@entro314labs/entro-auth-core/oauth2";
 import {
 	applyDefaultAccessTokenExpiry,
 	createAuthorizationURL,
@@ -16,15 +19,15 @@ import {
 	refreshAccessToken,
 	validateAuthorizationCode,
 	verifyProviderIdToken,
-} from "@entro-auth/core/oauth2";
+} from "@entro314labs/entro-auth-core/oauth2";
 import type {
 	DpopFetch,
 	DpopKeyPair,
-} from "@entro-auth/core/oauth2/dpop-client";
+} from "@entro314labs/entro-auth-core/oauth2/dpop-client";
 import {
 	createDpopFetch,
 	deriveDpopKeyJkt,
-} from "@entro-auth/core/oauth2/dpop-client";
+} from "@entro314labs/entro-auth-core/oauth2/dpop-client";
 import type { JWTPayload } from "jose";
 import { createRemoteJWKSet, decodeJwt } from "jose";
 import { PACKAGE_VERSION } from "../../version";
@@ -42,7 +45,7 @@ export type {
 	GenericOAuthUserInfo,
 } from "./types";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"generic-oauth": {
 			creator: typeof genericOAuth;

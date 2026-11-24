@@ -1,7 +1,7 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import type { Where } from "@entro-auth/core/db/adapter";
-import { APIError } from "@entro-auth/core/error";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import type { Where } from "@entro314labs/entro-auth-core/db/adapter";
+import { APIError } from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
 import type { InferAdditionalFieldsFromPluginOptions } from "../../../db";
 import { toZodSchema } from "../../../db";

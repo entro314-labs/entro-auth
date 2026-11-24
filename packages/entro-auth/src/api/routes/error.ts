@@ -1,7 +1,7 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { isProduction } from "@entro-auth/core/env";
-import { appendQueryParams } from "@entro-auth/core/utils/url";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { isProduction } from "@entro314labs/entro-auth-core/env";
+import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import { HIDE_METADATA } from "../../utils/hide-metadata";
 
 function sanitize(input: string): string {

@@ -5,7 +5,7 @@ import type {
 	Awaitable,
 	EntroAuthClientOptions,
 	EntroAuthOptions,
-} from "@entro-auth/core";
+} from "@entro314labs/entro-auth-core";
 import { sql } from "kysely";
 import { afterAll } from "vitest";
 import { entroAuth } from "../auth/full";

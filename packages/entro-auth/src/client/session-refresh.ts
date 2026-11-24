@@ -1,4 +1,4 @@
-import type { EntroAuthClientOptions } from "@entro-auth/core";
+import type { EntroAuthClientOptions } from "@entro314labs/entro-auth-core";
 import type { WritableAtom } from "nanostores";
 import { getGlobalBroadcastChannel } from "./broadcast-channel";
 import { getGlobalFocusManager } from "./focus-manager";

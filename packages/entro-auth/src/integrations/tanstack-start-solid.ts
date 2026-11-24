@@ -1,5 +1,5 @@
-import type { EntroAuthPlugin } from "@entro-auth/core";
-import { createAuthMiddleware } from "@entro-auth/core/api";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
 import { parseSetCookieHeader, toCookieOptions } from "../cookies";
 import { PACKAGE_VERSION } from "../version";
 import { warnIfCookiePluginNotLast } from "./cookie-plugin-guard";
@@ -10,11 +10,11 @@ import { warnIfCookiePluginNotLast } from "./cookie-plugin-guard";
  * This plugin automatically handles cookie setting for TanStack Start with Solid.js.
  * It uses `@tanstack/solid-start-server` to set cookies.
  *
- * For React, use `entro-auth/tanstack-start` instead.
+ * For React, use `@entro314labs/entro-auth/tanstack-start` instead.
  *
  * @example
  * ```ts
- * import { tanstackStartCookies } from "entro-auth/tanstack-start/solid";
+ * import { tanstackStartCookies } from "@entro314labs/entro-auth/tanstack-start/solid";
  *
  * const auth = entroAuth({
  *   plugins: [tanstackStartCookies()],

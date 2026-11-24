@@ -1,4 +1,4 @@
-import type { AuthContext, LiteralString } from "@entro-auth/core";
+import type { AuthContext, LiteralString } from "@entro314labs/entro-auth-core";
 import { symmetricDecrypt, symmetricEncrypt } from "../crypto";
 
 /**

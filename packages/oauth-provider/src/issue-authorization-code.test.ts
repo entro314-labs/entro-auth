@@ -2,13 +2,16 @@ import {
 	APIError,
 	createAuthEndpoint,
 	sessionMiddleware,
-} from "entro-auth/api";
-import { setSessionCookie } from "entro-auth/cookies";
-import { generateRandomString } from "entro-auth/crypto";
-import { deriveDpopJkt, generateCodeChallenge } from "entro-auth/oauth2";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
-import type { EntroAuthPlugin } from "entro-auth/types";
+} from "@entro314labs/entro-auth/api";
+import { setSessionCookie } from "@entro314labs/entro-auth/cookies";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import {
+	deriveDpopJkt,
+	generateCodeChallenge,
+} from "@entro314labs/entro-auth/oauth2";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
 import type { JWK } from "jose";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";

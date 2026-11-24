@@ -1,5 +1,5 @@
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { appendQueryParams } from "@entro-auth/core/utils/url";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import * as z from "zod";
 import { getAwaitableValue } from "../../context/helpers";
 import { setSessionCookie } from "../../cookies";

@@ -6,53 +6,53 @@
 # Teams must have Write access to the repo.
 
 # ── Global fallback (covers: core, devtools, infra, and anything unlisted) ──
-* @entro-auth/core
+* @entro314labs/entro-auth-core
 
 # ── Database ──
-/packages/entro-auth/src/db/                      @entro-auth/data
-/packages/entro-auth/src/adapters/                @entro-auth/data
-/packages/drizzle-adapter/                         @entro-auth/data
-/packages/prisma-adapter/                          @entro-auth/data
-/packages/mongo-adapter/                           @entro-auth/data
-/packages/kysely-adapter/                          @entro-auth/data
-/packages/memory-adapter/                          @entro-auth/data
+/packages/entro-auth/src/db/                      @entro314labs/entro-auth-data
+/packages/entro-auth/src/adapters/                @entro314labs/entro-auth-data
+/packages/drizzle-adapter/                         @entro314labs/entro-auth-data
+/packages/prisma-adapter/                          @entro314labs/entro-auth-data
+/packages/mongo-adapter/                           @entro314labs/entro-auth-data
+/packages/kysely-adapter/                          @entro314labs/entro-auth-data
+/packages/memory-adapter/                          @entro314labs/entro-auth-data
 
 # ── Identity & Auth ──
-/packages/oauth-provider/                          @entro-auth/identity
-/packages/entro-auth/src/plugins/oidc-provider/   @entro-auth/identity
-/packages/entro-auth/src/plugins/mcp/             @entro-auth/identity
-/packages/entro-auth/src/plugins/device-authorization/ @entro-auth/identity
-/packages/sso/                                     @entro-auth/identity
-/packages/scim/                                    @entro-auth/identity
-/packages/core/src/oauth2/                         @entro-auth/identity
-/packages/entro-auth/src/oauth2/                  @entro-auth/identity
-/packages/passkey/                                 @entro-auth/identity
-/packages/entro-auth/src/plugins/two-factor/      @entro-auth/identity
-/packages/entro-auth/src/plugins/magic-link/      @entro-auth/identity
-/packages/entro-auth/src/plugins/email-otp/       @entro-auth/identity
-/packages/entro-auth/src/plugins/phone-number/    @entro-auth/identity
-/packages/entro-auth/src/plugins/username/        @entro-auth/identity
-/packages/entro-auth/src/plugins/anonymous/       @entro-auth/identity
-/packages/entro-auth/src/plugins/siwe/            @entro-auth/identity
-/packages/entro-auth/src/plugins/captcha/         @entro-auth/identity
-/packages/entro-auth/src/plugins/haveibeenpwned/  @entro-auth/identity
-/packages/entro-auth/src/plugins/generic-oauth/   @entro-auth/identity
-/packages/entro-auth/src/plugins/oauth-proxy/     @entro-auth/identity
-/packages/entro-auth/src/plugins/one-tap/         @entro-auth/identity
-/packages/core/src/social-providers/               @entro-auth/identity
+/packages/oauth-provider/                          @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/oidc-provider/   @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/mcp/             @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/device-authorization/ @entro314labs/entro-auth-identity
+/packages/sso/                                     @entro314labs/entro-auth-identity
+/packages/scim/                                    @entro314labs/entro-auth-identity
+/packages/core/src/oauth2/                         @entro314labs/entro-auth-identity
+/packages/entro-auth/src/oauth2/                  @entro314labs/entro-auth-identity
+/packages/passkey/                                 @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/two-factor/      @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/magic-link/      @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/email-otp/       @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/phone-number/    @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/username/        @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/anonymous/       @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/siwe/            @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/captcha/         @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/haveibeenpwned/  @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/generic-oauth/   @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/oauth-proxy/     @entro314labs/entro-auth-identity
+/packages/entro-auth/src/plugins/one-tap/         @entro314labs/entro-auth-identity
+/packages/core/src/social-providers/               @entro314labs/entro-auth-identity
 
 # ── Plugins (non-auth) ──
-/packages/entro-auth/src/plugins/organization/    @entro-auth/plugins
-/packages/entro-auth/src/plugins/admin/           @entro-auth/plugins
-/packages/entro-auth/src/plugins/access/          @entro-auth/plugins
-/packages/stripe/                                  @entro-auth/plugins
-/packages/api-key/                                 @entro-auth/plugins
+/packages/entro-auth/src/plugins/organization/    @entro314labs/entro-auth-plugins
+/packages/entro-auth/src/plugins/admin/           @entro314labs/entro-auth-plugins
+/packages/entro-auth/src/plugins/access/          @entro314labs/entro-auth-plugins
+/packages/stripe/                                  @entro314labs/entro-auth-plugins
+/packages/api-key/                                 @entro314labs/entro-auth-plugins
 
 # ── Platform ──
-/packages/expo/                                    @entro-auth/platform
-/packages/electron/                                @entro-auth/platform
-/packages/entro-auth/src/integrations/            @entro-auth/platform
+/packages/expo/                                    @entro314labs/entro-auth-platform
+/packages/electron/                                @entro314labs/entro-auth-platform
+/packages/entro-auth/src/integrations/            @entro314labs/entro-auth-platform
 
 # ── Documentation ──
-/docs/                                             @entro-auth/docs
-/demo/                                             @entro-auth/docs
+/docs/                                             @entro314labs/entro-auth-docs
+/demo/                                             @entro314labs/entro-auth-docs

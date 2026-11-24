@@ -1,5 +1,8 @@
-import type { AuthContext, EntroAuthOptions } from "@entro-auth/core";
-import type { BASE_ERROR_CODES } from "@entro-auth/core/error";
+import type {
+	AuthContext,
+	EntroAuthOptions,
+} from "@entro314labs/entro-auth-core";
+import type { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
 import type { router } from "../api";
 import type { InferAPI } from "./api";
 import type { InferPluginTypes, Session, User } from "./models";

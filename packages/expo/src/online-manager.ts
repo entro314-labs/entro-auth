@@ -1,5 +1,8 @@
-import type { OnlineListener, OnlineManager } from "entro-auth/client";
-import { kOnlineManager } from "entro-auth/client";
+import type {
+	OnlineListener,
+	OnlineManager,
+} from "@entro314labs/entro-auth/client";
+import { kOnlineManager } from "@entro314labs/entro-auth/client";
 
 class ExpoOnlineManager implements OnlineManager {
 	listeners = new Set<OnlineListener>();

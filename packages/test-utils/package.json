@@ -1,13 +1,13 @@
 {
-  "name": "@entro-auth/test-utils",
+  "name": "@entro314labs/entro-auth-test-utils",
   "version": "1.8.0-beta.11",
   "description": "Testing utilities for Entro Auth adapter development",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://www.better-auth.com",
+  "homepage": "https://github.com/entro314-labs/entro-auth#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/better-auth/better-auth.git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/test-utils"
   },
   "keywords": [
@@ -41,14 +41,14 @@
     }
   },
   "devDependencies": {
-    "@entro-auth/core": "workspace:*",
-    "entro-auth": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro314labs/entro-auth": "workspace:*",
     "tsdown": "catalog:",
     "vitest": "catalog:vitest"
   },
   "peerDependencies": {
-    "@entro-auth/core": "workspace:^",
-    "entro-auth": "workspace:^",
+    "@entro314labs/entro-auth-core": "workspace:^",
+    "@entro314labs/entro-auth": "workspace:^",
     "vitest": "^4.0.0 || ^5.0.0"
   }
 }

@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import { entroAuth } from 'entro-auth';
+ * import { entroAuth } from '@entro314labs/entro-auth';
  * import {
  *  genericOAuth,
  *  auth0,
@@ -18,7 +18,7 @@
  *  slack,
  *  patreon,
  *  yandex,
- * } from 'entro-auth/plugins';
+ * } from '@entro314labs/entro-auth/plugins';
  *
  * export const auth = entroAuth({
  *   plugins: [

@@ -15,8 +15,8 @@ The Email OTP plugin allows user to sign in, verify their email, or reset their 
     Add the `emailOTP` plugin to your auth config and implement the `sendVerificationOTP()` method.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth"
-    import { emailOTP } from "entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { emailOTP } from "@entro314labs/entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -41,8 +41,8 @@ The Email OTP plugin allows user to sign in, verify their email, or reset their 
     ### Add the client plugin
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "entro-auth/client"
-    import { emailOTPClient } from "entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -253,7 +253,7 @@ If the new password is rejected, for example by the [Have I Been Pwned](/docs/pl
 To allow users to change their email with OTP, first enable the `changeEmail` feature, which is disabled by default. Set `changeEmail.enabled` to `true`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     plugins: [
@@ -311,7 +311,7 @@ For added security, you can require users to confirm the change with an OTP sent
 sending an OTP to the new email address. To enable this, set `changeEmail.verifyCurrentEmail` to `true` in the plugin options.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     plugins: [
@@ -349,8 +349,8 @@ Then, the user can provide the OTP when calling `requestEmailChange()`. The syst
 To override the default email verification, pass `overrideDefaultEmailVerification: true` in the options. This will make the system use an email OTP instead of the default verification link whenever email verification is triggered. In other words, the user will verify their email using an OTP rather than clicking a link.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
-import { emailOTP } from "entro-auth/plugins"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { emailOTP } from "@entro314labs/entro-auth/plugins"
 
 export const auth = entroAuth({
   plugins: [
@@ -381,8 +381,8 @@ export const auth = entroAuth({
 * `expiresIn`: The expiry time of the OTP in seconds. Defaults to `300` seconds.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
-import { emailOTP } from "entro-auth/plugins"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { emailOTP } from "@entro314labs/entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -403,8 +403,8 @@ export const auth = entroAuth({
 * `allowedAttempts`: The maximum number of attempts allowed for verifying an OTP. Defaults to `3`. After exceeding this limit, the OTP becomes invalid and the user needs to request a new one.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
-import { emailOTP } from "entro-auth/plugins"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { emailOTP } from "@entro314labs/entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -423,8 +423,8 @@ When the maximum attempts are exceeded, the `verifyOTP`, `signIn.emailOtp`, `ver
   * `"reuse"`: Resends the same OTP and extends its expiry. This prevents multiple valid codes from existing simultaneously when emails are delayed. Only works when the OTP is recoverable (`plain`, `encrypted`, or custom encrypt/decrypt). Falls back to `"rotate"` when the OTP is hashed. If the allowed attempts have been exhausted, a fresh OTP is generated instead of reusing the exhausted one.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
-import { emailOTP } from "entro-auth/plugins"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { emailOTP } from "@entro314labs/entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [

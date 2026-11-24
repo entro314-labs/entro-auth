@@ -1,10 +1,10 @@
-import { APIError } from "entro-auth/api";
-import { createAuthClient } from "entro-auth/client";
-import { deviceAuthorizationClient } from "entro-auth/client/plugins";
-import { openAPI } from "entro-auth/plugins";
-import { deviceAuthorization } from "entro-auth/plugins/device-authorization";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
+import { APIError } from "@entro314labs/entro-auth/api";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { deviceAuthorizationClient } from "@entro314labs/entro-auth/client/plugins";
+import { openAPI } from "@entro314labs/entro-auth/plugins";
+import { deviceAuthorization } from "@entro314labs/entro-auth/plugins/device-authorization";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { decodeJwt } from "jose";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { oauthDeviceAuthorizationClient, oauthProviderClient } from "./client";

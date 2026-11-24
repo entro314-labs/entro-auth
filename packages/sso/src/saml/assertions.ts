@@ -1,8 +1,8 @@
 import { base64 } from "@better-auth/utils/base64";
-import { isAPIError } from "@entro-auth/core/utils/is-api-error";
+import { APIError } from "@entro314labs/entro-auth/api";
+import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
 import type { Element as XMLElement } from "@xmldom/xmldom";
 import { DOMParser } from "@xmldom/xmldom";
-import { APIError } from "entro-auth/api";
 import { saml } from "../samlify";
 import { countAllNodes, xmlParser } from "./parser";
 

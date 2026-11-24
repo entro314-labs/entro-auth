@@ -1,5 +1,8 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
 import { getOAuthServerContext, setOAuthState } from "../api/state/oauth";
 import { generateRandomString } from "../crypto";
 import type { StateData } from "../state";

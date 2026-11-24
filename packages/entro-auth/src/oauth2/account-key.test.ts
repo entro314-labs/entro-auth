@@ -1,4 +1,4 @@
-import type { OAuthProvider } from "@entro-auth/core/oauth2";
+import type { OAuthProvider } from "@entro314labs/entro-auth-core/oauth2";
 import { describe, expect, it, vi } from "vitest";
 import { resolveOAuthAccountKey } from "./account-key";
 

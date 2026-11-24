@@ -1,5 +1,8 @@
-import type { EntroAuthClientPlugin, EntroAuthPlugin } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
+import type {
+	EntroAuthClientPlugin,
+	EntroAuthPlugin,
+} from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import { atom, computed } from "nanostores";
 import * as z from "zod";
 import { PACKAGE_VERSION } from "../version";

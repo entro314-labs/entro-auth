@@ -1,10 +1,10 @@
-import type { EntroAuthPlugin } from "@entro-auth/core";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
 import {
 	ATTR_CONTEXT,
 	ATTR_DB_COLLECTION_NAME,
 	ATTR_DB_OPERATION_NAME,
 	ATTR_HOOK_TYPE,
-} from "@entro-auth/core/instrumentation";
+} from "@entro314labs/entro-auth-core/instrumentation";
 import { trace } from "@opentelemetry/api";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace-base";
 import {

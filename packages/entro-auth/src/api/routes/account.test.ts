@@ -1,13 +1,13 @@
-import { BASE_ERROR_CODES } from "@entro-auth/core/error";
+import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
 import type {
 	OAuth2Tokens,
 	OAuth2UserInfo,
 	ProviderOptions,
-} from "@entro-auth/core/oauth2";
+} from "@entro314labs/entro-auth-core/oauth2";
 import type {
 	CognitoProfile,
 	GoogleProfile,
-} from "@entro-auth/core/social-providers";
+} from "@entro314labs/entro-auth-core/social-providers";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import type { MockInstance } from "vitest";

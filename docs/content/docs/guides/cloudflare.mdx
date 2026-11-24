@@ -28,7 +28,7 @@ For an earlier date, pass the values from `env` instead:
 
 ```ts title="auth.ts"
 import { env } from "cloudflare:workers";
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   secret: env.ENTRO_AUTH_SECRET,
@@ -40,7 +40,7 @@ export const auth = entroAuth({
 Requests to a Worker don't carry the client address in `X-Forwarded-For`, which Entro Auth reads by default. Without it, [rate limiting](/docs/concepts/rate-limit) falls back to one shared bucket per path. Read the address from `CF-Connecting-IP` instead:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   advanced: {

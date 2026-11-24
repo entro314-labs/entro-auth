@@ -16,7 +16,7 @@ But also can easily be extended using plugins, such as: [username](/docs/plugins
 To enable email and password authentication:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
+import { entroAuth } from "@entro314labs/entro-auth"
 
 export const auth = entroAuth({
     emailAndPassword: {    // [!code highlight]
@@ -55,7 +55,7 @@ const { data, error } = await authClient.signUp.email({
 By default, the users are automatically signed in after they successfully sign up. To disable this behavior you can set `autoSignIn` to `false`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
+import { entroAuth } from "@entro314labs/entro-auth"
 
 export const auth = entroAuth({
     emailAndPassword: {
@@ -122,7 +122,7 @@ const response = await auth.api.signInEmail({
 Entro Auth supports multiple social providers, including Google, GitHub, Apple, Discord, and more. To use a social provider, you need to configure the ones you need in the `socialProviders` option on your `auth` object.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     socialProviders: { // [!code highlight]
@@ -412,8 +412,8 @@ Below is an example of how to add two factor authentication using two factor plu
     To add a plugin, you need to import the plugin and pass it to the `plugins` option of the auth instance. For example, to add two factor authentication, you can use the following code:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth"
-    import { twoFactor } from "entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { twoFactor } from "@entro314labs/entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         //...rest of the options
@@ -434,13 +434,13 @@ Below is an example of how to add two factor authentication using two factor plu
     generating the schema:
 
     ```bash title="terminal"
-    npx @entro-auth/cli generate
+    npx @entro314labs/entro-auth-cli generate
     ```
 
     using the `migrate` command:
 
     ```bash title="terminal"
-    npx @entro-auth/cli migrate
+    npx @entro314labs/entro-auth-cli migrate
     ```
 
     <Callout>
@@ -454,8 +454,8 @@ Below is an example of how to add two factor authentication using two factor plu
     Once we're done with the server, we need to add the plugin to the client. To do this, you need to import the plugin and pass it to the `plugins` option of the auth client. For example, to add two factor authentication, you can use the following code:
 
     ```ts title="auth-client.ts"  
-    import { createAuthClient } from "entro-auth/client";
-    import { twoFactorClient } from "entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
 
     const authClient = createAuthClient({
         plugins: [ // [!code highlight]

@@ -5,7 +5,7 @@ Testing utilities for [Entro Auth](https://www.better-auth.com) adapter developm
 ## Installation
 
 ```bash
-npm install @entro-auth/test-utils
+npm install @entro314labs/entro-auth-test-utils
 ```
 
 ## Documentation

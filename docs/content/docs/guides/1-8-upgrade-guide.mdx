@@ -8,10 +8,10 @@ description: Upgrade Entro Auth from 1.7 to 1.8, including schema changes and br
 Most projects upgrade to Entro Auth 1.8 with one command:
 
 ```package-install
-npx @entro-auth/cli@latest upgrade
+npx @entro314labs/entro-auth-cli@latest upgrade
 ```
 
-Upgrade `entro-auth` and every `@entro-auth/*` package together so they stay on 1.8.
+Upgrade `@entro314labs/entro-auth` and every `@entro314labs/entro-auth-*` package together so they stay on 1.8.
 
 Some areas change behavior or types. Use this table to choose the sections that apply to your project.
 
@@ -37,7 +37,7 @@ Only the OAuth provider plugins add columns in 1.8. Every `oauthProvider()` setu
   * `accessTokenFormat` on `oauthResource`
 * `oauthDeviceAuthorization()` adds `referenceId`, `authTime`, `acr`, and `amr` on `deviceCode`.
 
-Apply the schema, then deploy the 1.8 packages. With the built-in Kysely adapter, run `npx @entro-auth/cli@latest migrate`. With Drizzle, Prisma, or a custom schema workflow, run `npx @entro-auth/cli@latest generate`, review the output, and apply it with your migration tooling. MongoDB needs no migration.
+Apply the schema, then deploy the 1.8 packages. With the built-in Kysely adapter, run `npx @entro314labs/entro-auth-cli@latest migrate`. With Drizzle, Prisma, or a custom schema workflow, run `npx @entro314labs/entro-auth-cli@latest generate`, review the output, and apply it with your migration tooling. MongoDB needs no migration.
 
 <Callout type="warn">
   With the Kysely, Prisma, or Drizzle adapter, the default schema check fails every request until the new columns exist. With Prisma or Drizzle, a regenerated client or schema deployed before the migration fails every request that reads an OAuth client, token, or device code.
@@ -139,7 +139,7 @@ tokenEndpointAuth: {
 },
 ```
 
-Direct calls to `validateAuthorizationCode`, `authorizationCodeRequest`, `refreshAccessToken`, or `refreshAccessTokenRequest` from `@entro-auth/core/oauth2` that pass `authorization` in `headers` now throw.
+Direct calls to `validateAuthorizationCode`, `authorizationCodeRequest`, `refreshAccessToken`, or `refreshAccessTokenRequest` from `@entro314labs/entro-auth-core/oauth2` that pass `authorization` in `headers` now throw.
 
 ### Generic OAuth signs assertions for the issuer
 
@@ -175,7 +175,7 @@ A common case is an issuer with a path, such as `https://auth.example.com/api/au
 These are new and need no action:
 
 * Generic OAuth providers sign in through pushed authorization requests when the provider's discovery document sets `require_pushed_authorization_requests`. The `pushedAuthorizationRequest` option defaults to `"auto"`. Set it to `true` to always push, or to `false` to never push.
-* Client apps can send DPoP-bound requests with `createDpopFetch` from `entro-auth/oauth2/dpop-client`.
+* Client apps can send DPoP-bound requests with `createDpopFetch` from `@entro314labs/entro-auth/oauth2/dpop-client`.
 
 ### Social provider profile types match the provider
 
@@ -226,7 +226,7 @@ The phone number plugin now sets a user's number only after the user verifies it
 
 ## As an identity provider
 
-This section covers `@entro-auth/oauth-provider`. Apply the [schema changes](#schema-changes) first. Every setup should read the first six sections. The rest apply only if you use the feature they name.
+This section covers `@entro314labs/entro-auth-oauth-provider`. Apply the [schema changes](#schema-changes) first. Every setup should read the first six sections. The rest apply only if you use the feature they name.
 
 ### New access token claims are reserved
 
@@ -399,7 +399,7 @@ If you enable `requireOpenId`, an authorization request that omits `scope` still
 
 ### Refused metadata document URLs answer 400
 
-This applies if you use `@entro-auth/cimd`. A `client_id` URL that URL validation or `isMetadataDocumentUrlAllowed` refuses now answers `invalid_client` with status 400 and uses none of the fetch budget. Before, it could answer 429 with `temporarily_unavailable` once the budget was spent. `isMetadataDocumentUrlAllowed` now runs once for each request that needs a fetch, including requests that join a fetch already in flight. Before, those requests skipped it.
+This applies if you use `@entro314labs/entro-auth-cimd`. A `client_id` URL that URL validation or `isMetadataDocumentUrlAllowed` refuses now answers `invalid_client` with status 400 and uses none of the fetch budget. Before, it could answer 429 with `temporarily_unavailable` once the budget was spent. `isMetadataDocumentUrlAllowed` now runs once for each request that needs a fetch, including requests that join a fetch already in flight. Before, those requests skipped it.
 
 **What to do:** if your `isMetadataDocumentUrlAllowed` consults an external service, keep it cheap or cache its decisions. See [Configuration](/docs/plugins/cimd#configuration).
 
@@ -570,7 +570,7 @@ await auth.api.adminUpdateOAuthResource({
 
 This applies if you build on `extendOAuthProvider()`, call the provider API from your own endpoints, or implement it yourself:
 
-* `provider.requireActiveAccessToken` now refuses a DPoP-bound access token with `401 invalid_token` and a `DPoP` challenge, because a token string alone cannot prove that the client holds the token's key. This breaks the 1.7 recipe that calls `requireActiveAccessToken` and then `enforceDpopBinding` from `entro-auth/oauth2`: the first call fails for every DPoP-bound token, so the proof check never runs. Replace both calls with [`provider.verifyResourceRequest()`](/docs/plugins/oauth-provider/resource-server#endpoints-on-the-auth-server), which checks the DPoP proof with your `dpop` settings, including nonces, and then `audience` and `scopes`. When it rejects the token or request, it throws a 401 or 403 that already carries its challenge. It rethrows any other error, such as a database failure, unchanged. Bearer tokens work as before. To read a token's claims whatever its binding, such as a token-exchange subject token, use `provider.validateAccessToken`.
+* `provider.requireActiveAccessToken` now refuses a DPoP-bound access token with `401 invalid_token` and a `DPoP` challenge, because a token string alone cannot prove that the client holds the token's key. This breaks the 1.7 recipe that calls `requireActiveAccessToken` and then `enforceDpopBinding` from `@entro314labs/entro-auth/oauth2`: the first call fails for every DPoP-bound token, so the proof check never runs. Replace both calls with [`provider.verifyResourceRequest()`](/docs/plugins/oauth-provider/resource-server#endpoints-on-the-auth-server), which checks the DPoP proof with your `dpop` settings, including nonces, and then `audience` and `scopes`. When it rejects the token or request, it throws a 401 or 403 that already carries its challenge. It rethrows any other error, such as a database failure, unchanged. Bearer tokens work as before. To read a token's claims whatever its binding, such as a token-exchange subject token, use `provider.validateAccessToken`.
 
   ```ts title="reports-plugin.ts"
   // was:
@@ -590,7 +590,7 @@ This applies if you build on `extendOAuthProvider()`, call the provider API from
 
 * When two extensions advertise the same list in discovery, such as `authorization_details_types_supported`, discovery publishes both lists combined, in registration order and without duplicates. Before, only the first-registered extension's list appeared. Other colliding keys still resolve to the first extension registered, with a warning.
 
-* `DpopBindingErrorCode` and `DpopProofErrorCode` from `@entro-auth/core/oauth2` now include `use_dpop_nonce`. DPoP checks return it only when you pass a `nonce` option, but exhaustive checks over either type must handle it to typecheck:
+* `DpopBindingErrorCode` and `DpopProofErrorCode` from `@entro314labs/entro-auth-core/oauth2` now include `use_dpop_nonce`. DPoP checks return it only when you pass a `nonce` option, but exhaustive checks over either type must handle it to typecheck:
 
   ```ts
   function describe(code: DpopBindingErrorCode): string {
@@ -625,7 +625,7 @@ These provider features are new or opt-in, and need no action when you upgrade:
 
 ## Resource servers
 
-This section applies if you verify access tokens with `verifyAccessTokenRequest` from `entro-auth/oauth2` or the resource client, answer with `createResourceServerChallenge` from `@entro-auth/oauth-provider`, use the MCP handler, or call `getProtectedResourceMetadata`.
+This section applies if you verify access tokens with `verifyAccessTokenRequest` from `@entro314labs/entro-auth/oauth2` or the resource client, answer with `createResourceServerChallenge` from `@entro314labs/entro-auth-oauth-provider`, use the MCP handler, or call `getProtectedResourceMetadata`.
 
 ### `requireMcpAuth` checks tokens against the provider's records
 

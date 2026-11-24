@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { jwt, signJWT } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
+import { jwt, signJWT } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type { JWTPayload } from "jose";
 import { decodeProtectedHeader } from "jose";
 import { describe, expect, it, vi } from "vitest";

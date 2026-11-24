@@ -3,10 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { intro, log, outro } from "@clack/prompts";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { deviceAuthorizationClient } from "@entro314labs/entro-auth/client/plugins";
 import chalk from "chalk";
 import { Command } from "commander";
-import { createAuthClient } from "entro-auth/client";
-import { deviceAuthorizationClient } from "entro-auth/client/plugins";
 import open from "open";
 import yoctoSpinner from "yocto-spinner";
 

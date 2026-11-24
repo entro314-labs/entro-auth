@@ -1,4 +1,4 @@
-import type { Where } from "@entro-auth/core/db/adapter";
+import type { Where } from "@entro314labs/entro-auth-core/db/adapter";
 
 export type {
 	DBAdapter,
@@ -7,6 +7,6 @@ export type {
 	DBTransactionAdapter,
 	JoinConfig,
 	JoinOption,
-} from "@entro-auth/core/db/adapter";
+} from "@entro314labs/entro-auth-core/db/adapter";
 
 export type { Where };

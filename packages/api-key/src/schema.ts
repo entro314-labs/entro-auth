@@ -1,5 +1,5 @@
-import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
-import { parseJSON } from "entro-auth/client";
+import { parseJSON } from "@entro314labs/entro-auth/client";
+import type { EntroAuthPluginDBSchema } from "@entro314labs/entro-auth-core/db";
 
 export const apiKeySchema = ({
 	defaultRateLimitMax,

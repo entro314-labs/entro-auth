@@ -1,5 +1,5 @@
 ---
-"@entro-auth/oauth-provider": minor
+"@entro314labs/entro-auth-oauth-provider": minor
 ---
 
 UserInfo now answers an access token without the `openid` scope with `403 insufficient_scope` and a challenge naming `openid`, as RFC 6750 and OpenID Connect describe. Before, it returned `400 invalid_scope`.

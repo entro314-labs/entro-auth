@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
+import { isAPIError, NO_STORE_HEADERS } from "@entro314labs/entro-auth/api";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { APIError } from "better-call";
-import { isAPIError, NO_STORE_HEADERS } from "entro-auth/api";
 import type {
 	ClientRegistrationRequest,
 	InitialAccessTokenAuthorization,

@@ -1,10 +1,13 @@
-import type { AccountKey } from "@entro-auth/core/db";
+import type { AccountKey } from "@entro314labs/entro-auth-core/db";
 import {
 	APIError,
 	BASE_ERROR_CODES,
 	EntroAuthError,
-} from "@entro-auth/core/error";
-import type { OAuth2Tokens, OAuthProvider } from "@entro-auth/core/oauth2";
+} from "@entro314labs/entro-auth-core/error";
+import type {
+	OAuth2Tokens,
+	OAuthProvider,
+} from "@entro314labs/entro-auth-core/oauth2";
 
 /**
  * Exposes a provider-declared profile as the raw claim record used by

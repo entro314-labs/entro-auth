@@ -1,5 +1,5 @@
-import type { DBFieldAttribute } from "@entro-auth/core/db";
-import { getAuthTables } from "@entro-auth/core/db";
+import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
+import { getAuthTables } from "@entro314labs/entro-auth-core/db";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import type { DeviceAuthorizationGrant } from ".";

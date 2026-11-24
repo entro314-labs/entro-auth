@@ -1,5 +1,11 @@
-import type { EntroAuthOptions, EntroAuthPlugin } from "@entro-auth/core";
-import type { InternalLogger, LogLevel } from "@entro-auth/core/env";
+import type {
+	EntroAuthOptions,
+	EntroAuthPlugin,
+} from "@entro314labs/entro-auth-core";
+import type {
+	InternalLogger,
+	LogLevel,
+} from "@entro314labs/entro-auth-core/env";
 import { createEndpoint } from "better-call";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkEndpointConflicts, createAuthEndpoint } from "./index";

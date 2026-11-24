@@ -1,4 +1,7 @@
-import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import type {
+	AuthContext,
+	GenericEndpointContext,
+} from "@entro314labs/entro-auth-core";
 import type { JWTPayload } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { getTestInstance } from "../../test-utils/test-instance";
@@ -435,7 +438,7 @@ describe("pinned-kid + signingAlgorithm against legacy null-alg rows", () => {
 
 /* -----------------------------------------------------------------------
  * jwks schema persistence (alg, crv) — tripwire for downstream consumers
- * that skipped `npx @entro-auth/cli generate` after the schema bump.
+ * that skipped `npx @entro314labs/entro-auth-cli generate` after the schema bump.
  * --------------------------------------------------------------------- */
 
 describe("jwks.alg / jwks.crv persistence after createJwk", () => {

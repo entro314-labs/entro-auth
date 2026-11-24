@@ -1,4 +1,7 @@
-import { createAuthEndpoint, sessionMiddleware } from "entro-auth/api";
+import {
+	createAuthEndpoint,
+	sessionMiddleware,
+} from "@entro314labs/entro-auth/api";
 import * as z from "zod";
 import type { OAuthOptions, Scope } from "../types";
 import {

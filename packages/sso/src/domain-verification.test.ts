@@ -1,9 +1,9 @@
-import { entroAuth } from "entro-auth";
-import { memoryAdapter } from "entro-auth/adapters/memory";
-import { createAuthClient } from "entro-auth/client";
-import { setCookieToHeader } from "entro-auth/cookies";
-import type { SecondaryStorage } from "entro-auth/db";
-import { bearer, organization } from "entro-auth/plugins";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { memoryAdapter } from "@entro314labs/entro-auth/adapters/memory";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { setCookieToHeader } from "@entro314labs/entro-auth/cookies";
+import type { SecondaryStorage } from "@entro314labs/entro-auth/db";
+import { bearer, organization } from "@entro314labs/entro-auth/plugins";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sso } from ".";
 import { ssoClient } from "./client";

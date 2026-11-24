@@ -1,5 +1,5 @@
-import type { User, Verification } from "@entro-auth/core/db";
-import { encodeDeterministicId } from "@entro-auth/core/db/internal";
+import type { User, Verification } from "@entro314labs/entro-auth-core/db";
+import { encodeDeterministicId } from "@entro314labs/entro-auth-core/db/internal";
 import { expect } from "vitest";
 import { createTestSuite } from "../create-test-suite";
 import { getNormalTestSuiteTests } from "./basic";

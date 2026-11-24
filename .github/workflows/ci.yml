@@ -50,7 +50,7 @@ jobs:
           BASE_VERSION=$(git show "${BASE_SHA}:packages/entro-auth/package.json" | jq -r '.version')
           HEAD_VERSION=$(jq -r '.version' packages/entro-auth/package.json)
           if [ "$BASE_VERSION" != "$HEAD_VERSION" ]; then
-            pnpm --filter @entro-auth/release-tooling release-notes \
+            pnpm --filter @entro314labs/entro-auth-release-tooling release-notes \
               check-changesets --branch "$GITHUB_SHA"
           fi
 
@@ -180,7 +180,7 @@ jobs:
 
       - name: Test release tooling
         if: matrix.node-version == '24.x'
-        run: pnpm --filter @entro-auth/release-tooling test
+        run: pnpm --filter @entro314labs/entro-auth-release-tooling test
 
       - name: Rebuild native bindings for matrix node
         run: pnpm -r rebuild better-sqlite3

@@ -29,8 +29,8 @@ This plugin offers two main methods to do a second factor verification:
     Add the two-factor plugin to your auth configuration and specify your app name as the issuer.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth"
-    import { twoFactor } from "entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { twoFactor } from "@entro314labs/entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -50,13 +50,13 @@ This plugin offers two main methods to do a second factor verification:
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro-auth/cli migrate
+        npx @entro314labs/entro-auth-cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro-auth/cli generate
+        npx @entro314labs/entro-auth-cli generate
         ```
       </Tab>
     </Tabs>
@@ -70,8 +70,8 @@ This plugin offers two main methods to do a second factor verification:
     Add the client plugin and Specify where the user should be redirected if they need to verify 2nd factor
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "entro-auth/client"
-    import { twoFactorClient } from "entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -164,8 +164,8 @@ await authClient.signIn.email({
 Using the `onTwoFactorRedirect` config:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "entro-auth/client";
-import { twoFactorClient } from "entro-auth/client/plugins";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins";
 
 const authClient = createAuthClient({
     plugins: [
@@ -182,8 +182,8 @@ const authClient = createAuthClient({
 Using the `twoFactorPage` config:
 
 ```ts title="sign-in.ts"
-import { createAuthClient } from "entro-auth/client";
-import { twoFactorClient } from "entro-auth/client/plugins";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins";
 
 const authClient = createAuthClient({
     plugins: [
@@ -314,7 +314,7 @@ After the user has entered their 2FA code, you can verify it using `twoFactor.ve
 To import TOTP secrets from another provider, prefix each Base32 secret with `base32:`, encrypt it with your auth secret, and store it in the `twoFactor` table. Then set `twoFactorEnabled: true` on the user.
 
 ```ts
-import { symmetricEncrypt } from "entro-auth/crypto";
+import { symmetricEncrypt } from "@entro314labs/entro-auth/crypto";
 
 const ctx = await auth.$context;
 const secret = await symmetricEncrypt({
@@ -332,8 +332,8 @@ OTP (One-Time Password) is similar to TOTP but a random code is generated and se
 Before using OTP to verify the second factor, you need to configure `sendOTP` in your Entro Auth instance. This function is responsible for sending the OTP to the user's email, phone, or any other method supported by your application.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
-import { twoFactor } from "entro-auth/plugins"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { twoFactor } from "@entro314labs/entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -668,8 +668,8 @@ export const twoFactorAccountLockoutOptionsType = {
 To use the two factor plugin in the client, you need to add it on your plugins list.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "entro-auth/client"
-import { twoFactorClient } from "entro-auth/client/plugins"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins"
 
 const authClient =  createAuthClient({
     plugins: [

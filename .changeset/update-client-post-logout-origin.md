@@ -1,5 +1,5 @@
 ---
-"@entro-auth/oauth-provider": minor
+"@entro314labs/entro-auth-oauth-provider": minor
 ---
 
 `updateOAuthClient` now rejects a new `post_logout_redirect_uris` entry with `invalid_client_metadata` when the client may use RP-initiated logout and none of its `redirect_uris` share the entry's scheme, host, and port. Before, a client's owner could point logout redirects at any origin.

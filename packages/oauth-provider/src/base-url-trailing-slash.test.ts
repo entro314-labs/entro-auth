@@ -1,13 +1,13 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { jwt, signJWT } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import {
 	authorizationCodeRequest,
 	CLIENT_ASSERTION_TYPE,
 	createAuthorizationURL,
 	generateCodeChallenge,
-} from "@entro-auth/core/oauth2";
-import { generateRandomString } from "entro-auth/crypto";
-import { jwt, signJWT } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
+} from "@entro314labs/entro-auth-core/oauth2";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { oauthProviderResourceClient } from "./client-resource";

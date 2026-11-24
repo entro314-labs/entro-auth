@@ -16,10 +16,10 @@
  * decodes to the freshly created account.
  */
 
-import { parseSetCookieHeader } from "entro-auth/cookies";
-import { symmetricDecodeJWT } from "entro-auth/crypto";
-import { genericOAuth } from "entro-auth/plugins";
-import { getTestInstance } from "entro-auth/test";
+import { parseSetCookieHeader } from "@entro314labs/entro-auth/cookies";
+import { symmetricDecodeJWT } from "@entro314labs/entro-auth/crypto";
+import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import type { Dispatcher } from "undici";
 import { getGlobalDispatcher, MockAgent, setGlobalDispatcher } from "undici";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

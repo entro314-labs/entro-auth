@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { APIError } from "better-call";
-import { generateRandomString } from "entro-auth/crypto";
 import { parseAuthorizationRequest } from "./authorize";
 import { throwInvalidClient } from "./client-authentication";
 import {

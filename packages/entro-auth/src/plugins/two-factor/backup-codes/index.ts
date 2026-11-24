@@ -1,6 +1,9 @@
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
-import { safeJSONParse } from "@entro-auth/core/utils/json";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
+import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
 import * as z from "zod";
 import { sessionMiddleware } from "../../../api";
 import type { SecretConfig } from "../../../crypto";

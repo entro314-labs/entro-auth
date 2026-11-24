@@ -650,12 +650,12 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@entro-auth/core':
-        specifier: workspace:*
-        version: link:../core
-      entro-auth:
+      '@entro314labs/entro-auth':
         specifier: workspace:*
         version: link:../entro-auth
+      '@entro314labs/entro-auth-core':
+        specifier: workspace:*
+        version: link:../core
       tsdown:
         specifier: 'catalog:'
         version: 0.23.1(@arethetypeswrong/core@0.18.3)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.11)(oxc-resolver@11.21.3)(publint@0.3.21)(tsx@4.21.0)(typescript@6.0.3)(vue-tsc@3.3.11(typescript@6.0.3))
@@ -672,15 +672,15 @@ importers:
       '@better-auth/utils':
         specifier: 'catalog:'
         version: 0.5.1
-      '@entro-auth/core':
-        specifier: workspace:*
-        version: link:../core
-      '@entro-auth/oauth-provider':
-        specifier: workspace:*
-        version: link:../oauth-provider
-      entro-auth:
+      '@entro314labs/entro-auth':
         specifier: workspace:*
         version: link:../entro-auth
+      '@entro314labs/entro-auth-core':
+        specifier: workspace:*
+        version: link:../core
+      '@entro314labs/entro-auth-oauth-provider':
+        specifier: workspace:*
+        version: link:../oauth-provider
       jose:
         specifier: ^6.2.3
         version: 6.2.3
@@ -694,13 +694,16 @@ importers:
         specifier: catalog:peer
         version: 1.4.6(zod@4.6.7)
     devDependencies:
-      '@entro-auth/core':
+      '@entro314labs/entro-auth':
+        specifier: workspace:*
+        version: link:../entro-auth
+      '@entro314labs/entro-auth-core':
         specifier: workspace:*
         version: link:../core
-      '@entro-auth/mcp':
+      '@entro314labs/entro-auth-mcp':
         specifier: workspace:*
         version: link:../mcp
-      '@entro-auth/oauth-provider':
+      '@entro314labs/entro-auth-oauth-provider':
         specifier: workspace:*
         version: link:../oauth-provider
       '@modelcontextprotocol/client':
@@ -709,9 +712,6 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 2.3.1
         version: 2.3.1
-      entro-auth:
-        specifier: workspace:*
-        version: link:../entro-auth
       listhen:
         specifier: ^1.9.0
         version: 1.10.1(@parcel/watcher@2.5.6)(srvx@1.0.6)
@@ -736,7 +736,10 @@ importers:
       '@clack/prompts':
         specifier: ^1.6.0
         version: 1.8.1
-      '@entro-auth/core':
+      '@entro314labs/entro-auth':
+        specifier: workspace:*
+        version: link:../entro-auth
+      '@entro314labs/entro-auth-core':
         specifier: workspace:*
         version: link:../core
       '@mrleebo/prisma-ast':
@@ -754,9 +757,6 @@ importers:
       dotenv:
         specifier: ^17.3.1
         version: 17.4.2
-      entro-auth:
-        specifier: workspace:*
-        version: link:../entro-auth
       get-tsconfig:
         specifier: ^4.14.0
         version: 4.14.0
@@ -782,7 +782,7 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@entro-auth/passkey':
+      '@entro314labs/entro-auth-passkey':
         specifier: workspace:*
         version: link:../passkey
       '@types/better-sqlite3':
@@ -864,7 +864,7 @@ importers:
       '@better-auth/utils':
         specifier: 'catalog:'
         version: 0.5.1
-      '@entro-auth/core':
+      '@entro314labs/entro-auth-core':
         specifier: workspace:*
         version: link:../core
       drizzle-orm:
@@ -885,16 +885,16 @@ importers:
       '@better-fetch/fetch':
         specifier: 'catalog:'
         version: 1.3.3
-      '@entro-auth/core':
+      '@entro314labs/entro-auth-core':
         specifier: workspace:*
         version: link:../core
-      '@entro-auth/drizzle-adapter':
+      '@entro314labs/entro-auth-drizzle-adapter':
         specifier: workspace:*
         version: link:../drizzle-adapter
-      '@entro-auth/kysely-adapter':
+      '@entro314labs/entro-auth-kysely-adapter':
         specifier: workspace:*
         version: link:../kysely-adapter
-      '@entro-auth/memory-adapter':
+      '@entro314labs/entro-auth-memory-adapter':
         specifier: workspace:*
         version: link:../memory-adapter
       '@noble/ciphers':
@@ -1031,15 +1031,15 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@entro-auth/core':
+      '@entro314labs/entro-auth':
+        specifier: workspace:*
+        version: link:../entro-auth
+      '@entro314labs/entro-auth-core':
         specifier: workspace:*
         version: link:../core
       better-call:
         specifier: 'catalog:'
         version: 1.4.6(zod@4.6.7)
-      entro-auth:
-        specifier: workspace:*
-        version: link:../entro-auth
       expo:
         specifier: ~58.0.26
         version: 58.0.26(@babel/core@7.29.7(supports-color@10.2.2))(react-dom@19.3.1(react@19.3.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@10.2.2))(@types/react@19.2.17)(react@19.3.1)(supports-color@10.2.2))(react-server-dom-webpack@19.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(webpack@5.112.2(cssnano@9.9.0(postcss@8.5.32))(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.32)(sharp@0.35.5(@types/node@25.9.4))))(react@19.3.1)(supports-color@10.2.2)(typescript@6.0.3)
@@ -1067,12 +1067,12 @@ importers:
 
   packages/i18n:
     devDependencies:
-      '@entro-auth/core':
-        specifier: workspace:*
-        version: link:../core
-      entro-auth:
+      '@entro314labs/entro-auth':
         specifier: workspace:*
         version: link:../entro-auth
+      '@entro314labs/entro-auth-core':
+        specifier: workspace:*
+        version: link:../core
       tsdown:
         specifier: 'catalog:'
         version: 0.23.1(@arethetypeswrong/core@0.18.3)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.11)(oxc-resolver@11.21.3)(publint@0.3.21)(tsx@4.21.0)(typescript@6.0.3)(vue-tsc@3.3.11(typescript@6.0.3))
@@ -1085,7 +1085,7 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^4.20250121.0
         version: 4.20260226.1
-      '@entro-auth/core':
+      '@entro314labs/entro-auth-core':
         specifier: workspace:*
         version: link:../core
       '@types/pg':
@@ -1106,14 +1106,17 @@ importers:
 
   packages/mcp:
     dependencies:
-      '@entro-auth/oauth-provider':
+      '@entro314labs/entro-auth-oauth-provider':
         specifier: workspace:^
         version: link:../oauth-provider
       jose:
         specifier: ^6.1.3
         version: 6.2.3
     devDependencies:
-      '@entro-auth/core':
+      '@entro314labs/entro-auth':
+        specifier: workspace:*
+        version: link:../entro-auth
+      '@entro314labs/entro-auth-core':
         specifier: workspace:*
         version: link:../core
       '@modelcontextprotocol/client':
@@ -1125,9 +1128,6 @@ importers:
       better-call:
         specifier: 'catalog:'
         version: 1.4.6(zod@4.6.7)
-      entro-auth:
-        specifier: workspace:*
-        version: link:../entro-auth
       tsdown:
         specifier: 'catalog:'
         version: 0.23.1(@arethetypeswrong/core@0.18.3)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.11)(oxc-resolver@11.21.3)(publint@0.3.21)(tsx@4.21.0)(typescript@6.0.3)(vue-tsc@3.3.11(typescript@6.0.3))
@@ -1137,7 +1137,7 @@ importers:
       '@better-auth/utils':
         specifier: 'catalog:'
         version: 0.5.1
-      '@entro-auth/core':
+      '@entro314labs/entro-auth-core':
         specifier: workspace:*
         version: link:../core
       tsdown:
@@ -1165,15 +1165,15 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@entro-auth/core':
-        specifier: workspace:*
-        version: link:../core
-      '@entro-auth/memory-adapter':
-        specifier: workspace:*
-        version: link:../memory-adapter
-      entro-auth:
+      '@entro314labs/entro-auth':
         specifier: workspace:*
         version: link:../entro-auth
+      '@entro314labs/entro-auth-core':
+        specifier: workspace:*
+        version: link:../core
+      '@entro314labs/entro-auth-memory-adapter':
+        specifier: workspace:*
+        version: link:../memory-adapter
       listhen:
         specifier: ^1.9.0
         version: 1.10.1(@parcel/watcher@2.5.6)(srvx@1.0.6)
@@ -1202,12 +1202,12 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@entro-auth/core':
-        specifier: workspace:*
-        version: link:../core
-      entro-auth:
+      '@entro314labs/entro-auth':
         specifier: workspace:*
         version: link:../entro-auth
+      '@entro314labs/entro-auth-core':
+        specifier: workspace:*
+        version: link:../core
       nanostores:
         specifier: 'catalog:'
         version: 1.3.0
@@ -1300,13 +1300,16 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@entro-auth/core':
+      '@entro314labs/entro-auth':
+        specifier: workspace:*
+        version: link:../entro-auth
+      '@entro314labs/entro-auth-core':
         specifier: workspace:*
         version: link:../core
-      '@entro-auth/kysely-adapter':
+      '@entro314labs/entro-auth-kysely-adapter':
         specifier: workspace:*
         version: link:../kysely-adapter
-      '@entro-auth/oauth-provider':
+      '@entro314labs/entro-auth-oauth-provider':
         specifier: workspace:*
         version: link:../oauth-provider
       '@types/body-parser':
@@ -1321,9 +1324,6 @@ importers:
       body-parser:
         specifier: ^2.3.0
         version: 2.4.0(supports-color@10.2.2)
-      entro-auth:
-        specifier: workspace:*
-        version: link:../entro-auth
       express:
         specifier: ^5.2.1
         version: 5.2.1(supports-color@10.2.2)
@@ -1339,12 +1339,12 @@ importers:
 
   packages/test-utils:
     devDependencies:
-      '@entro-auth/core':
-        specifier: workspace:*
-        version: link:../core
-      entro-auth:
+      '@entro314labs/entro-auth':
         specifier: workspace:*
         version: link:../entro-auth
+      '@entro314labs/entro-auth-core':
+        specifier: workspace:*
+        version: link:../core
       tsdown:
         specifier: 'catalog:'
         version: 0.23.1(@arethetypeswrong/core@0.18.3)(@volar/typescript@2.4.28(typescript@6.0.3))(@vue/language-core@3.3.11)(oxc-resolver@11.21.3)(publint@0.3.21)(tsx@4.21.0)(typescript@6.0.3)(vue-tsc@3.3.11(typescript@6.0.3))
@@ -1357,12 +1357,12 @@ importers:
       '@better-fetch/fetch':
         specifier: 'catalog:'
         version: 1.3.3
-      '@entro-auth/core':
-        specifier: workspace:*
-        version: link:../packages/core
-      entro-auth:
+      '@entro314labs/entro-auth':
         specifier: workspace:*
         version: link:../packages/entro-auth
+      '@entro314labs/entro-auth-core':
+        specifier: workspace:*
+        version: link:../packages/core
       undici:
         specifier: ^7.30.0
         version: 7.30.1

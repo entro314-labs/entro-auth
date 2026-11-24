@@ -66,9 +66,9 @@ When no email is found, sign-in fails. OIDC redirects with `error=invalid_provid
 To sign in users from a provider that sends no email, return one from `mapProfileToUser`. It runs on every OIDC and SAML sign-in, after `mapping` is applied and before the user is looked up:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
-import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
-import { sso } from "@entro-auth/sso";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
+import { sso } from "@entro314labs/entro-auth-sso";
 
 export const auth = entroAuth({
     plugins: [
@@ -146,8 +146,8 @@ The email from the `NameID` is stored unverified. A `NameID` without `@` is skip
 To map an OIDC or SAML identity to an existing Entro Auth user instead of relying on email matching, use `resolveUser`. The resolver runs on every SSO sign-in, after Entro Auth has verified the protocol identity.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
-import { sso } from "@entro-auth/sso";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { sso } from "@entro314labs/entro-auth-sso";
 import {
     findProvisionedUserByAccountKey,
     validateOIDCClaims,

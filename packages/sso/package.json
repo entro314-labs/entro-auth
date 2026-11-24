@@ -1,13 +1,13 @@
 {
-  "name": "@entro-auth/sso",
+  "name": "@entro314labs/entro-auth-sso",
   "version": "1.8.0-beta.11",
   "description": "SSO plugin for Entro Auth",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://www.better-auth.com/docs/plugins/sso",
+  "homepage": "https://github.com/entro314-labs/entro-auth#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/better-auth/better-auth.git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/sso"
   },
   "author": "Bereket Engida",
@@ -73,12 +73,12 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@entro-auth/core": "workspace:*",
-    "@entro-auth/kysely-adapter": "workspace:*",
-    "@entro-auth/oauth-provider": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro314labs/entro-auth-kysely-adapter": "workspace:*",
+    "@entro314labs/entro-auth-oauth-provider": "workspace:*",
     "@types/body-parser": "^1.19.6",
     "@types/express": "^5.0.6",
-    "entro-auth": "workspace:*",
+    "@entro314labs/entro-auth": "workspace:*",
     "better-call": "catalog:",
     "body-parser": "^2.3.0",
     "express": "^5.2.1",
@@ -87,10 +87,10 @@
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@entro-auth/core": "workspace:^",
+    "@entro314labs/entro-auth-core": "workspace:^",
     "@better-auth/utils": "catalog:peer",
     "@better-fetch/fetch": "catalog:",
-    "entro-auth": "workspace:^",
+    "@entro314labs/entro-auth": "workspace:^",
     "better-call": "catalog:peer"
   }
 }

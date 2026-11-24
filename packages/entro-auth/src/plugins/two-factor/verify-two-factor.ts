@@ -1,6 +1,6 @@
 import { createHMAC } from "@better-auth/utils/hmac";
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { APIError } from "@entro-auth/core/error";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { APIError } from "@entro314labs/entro-auth-core/error";
 import { getAuthoritativeSessionFromCtx } from "../../api";
 import { expireCookie, setSessionCookie } from "../../cookies";
 import { generateRandomString } from "../../crypto/random";

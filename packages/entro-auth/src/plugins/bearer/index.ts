@@ -1,12 +1,12 @@
 import { createHMAC } from "@better-auth/utils/hmac";
-import type { EntroAuthPlugin } from "@entro-auth/core";
-import { createAuthMiddleware } from "@entro-auth/core/api";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
 import { serializeSignedCookie } from "better-call";
 import { parseSetCookieHeader } from "../../cookies";
 import { setRequestCookie } from "../../cookies/cookie-utils";
 import { PACKAGE_VERSION } from "../../version";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		bearer: {
 			creator: typeof bearer;

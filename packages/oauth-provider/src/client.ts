@@ -1,5 +1,5 @@
-import { deviceAuthorizationClient } from "entro-auth/client/plugins";
-import type { EntroAuthClientPlugin } from "entro-auth/types";
+import { deviceAuthorizationClient } from "@entro314labs/entro-auth/client/plugins";
+import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/types";
 import type { oauthDeviceAuthorization } from "./device-code";
 import type { oauthProvider } from "./oauth";
 import { buildSignedOAuthQuery } from "./signed-query";

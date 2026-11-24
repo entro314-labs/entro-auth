@@ -1,15 +1,18 @@
+import type { User } from "@entro314labs/entro-auth";
+import { APIError } from "@entro314labs/entro-auth/api";
+import {
+	setAccountCookie,
+	setSessionCookie,
+} from "@entro314labs/entro-auth/cookies";
+import { handleOAuthUserInfo } from "@entro314labs/entro-auth/oauth2";
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@entro-auth/core/context";
-import { parseStringBoolean } from "@entro-auth/core/oauth2";
-import { isAPIError } from "@entro-auth/core/utils/is-api-error";
+} from "@entro314labs/entro-auth-core/context";
+import { parseStringBoolean } from "@entro314labs/entro-auth-core/oauth2";
+import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
 import type { Element as XMLElement } from "@xmldom/xmldom";
 import { DOMParser } from "@xmldom/xmldom";
-import type { User } from "entro-auth";
-import { APIError } from "entro-auth/api";
-import { setAccountCookie, setSessionCookie } from "entro-auth/cookies";
-import { handleOAuthUserInfo } from "entro-auth/oauth2";
 import type { FlowResult } from "samlify/types/src/flow";
 
 import * as constants from "../constants";

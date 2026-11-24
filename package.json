@@ -1,11 +1,11 @@
 {
-  "name": "@entro-auth/root",
+  "name": "@entro314labs/entro-auth-root",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.18.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/better-auth/better-auth.git"
+    "url": "git+https://github.com/entro314-labs/entro-auth.git"
   },
   "scripts": {
     "build": "turbo build --filter=./packages/*",

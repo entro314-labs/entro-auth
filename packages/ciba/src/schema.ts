@@ -1,5 +1,5 @@
-import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
-import type { OAuthActorClaim } from "@entro-auth/oauth-provider";
+import type { EntroAuthPluginDBSchema } from "@entro314labs/entro-auth-core/db";
+import type { OAuthActorClaim } from "@entro314labs/entro-auth-oauth-provider";
 
 /**
  * A backchannel authentication request.

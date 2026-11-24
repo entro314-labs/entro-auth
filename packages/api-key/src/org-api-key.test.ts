@@ -1,5 +1,5 @@
-import { createAccessControl } from "entro-auth/plugins/access";
-import { getTestInstance } from "entro-auth/test";
+import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	adminAc,

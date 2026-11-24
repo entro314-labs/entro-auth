@@ -73,10 +73,10 @@ pnpm vitest packages/entro-auth/src/plugins/organization --run
 
 ### Unit Tests
 
-Use `getTestInstance()` from `entro-auth/test` to set up test instances:
+Use `getTestInstance()` from `@entro314labs/entro-auth/test` to set up test instances:
 
 ```typescript
-import { getTestInstance } from "entro-auth/test";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 
 const { client, auth } = await getTestInstance({
   plugins: [organization()],

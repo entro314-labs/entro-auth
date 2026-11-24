@@ -1,6 +1,6 @@
 ---
-"entro-auth": minor
-"@entro-auth/core": minor
+"@entro314labs/entro-auth": minor
+"@entro314labs/entro-auth-core": minor
 ---
 
 Apps where clients sign in or link accounts with a provider ID token (for example from a native Google or Apple SDK) can now bind each token to one request. Set `requireIssuedIdTokenNonce: true` on a social provider. Clients then fetch a single-use nonce with `authClient.idToken.nonce({ provider })`, pass it to the provider's SDK, and send it with the ID token to `signIn.social` or `linkSocial`. A request without an issued nonce, or reusing one, is rejected with `400 INVALID_ID_TOKEN_NONCE`. The option is off by default, and providers without it behave as before.

@@ -15,8 +15,8 @@ The Anonymous plugin allows users to have an authenticated experience without re
     To enable anonymous authentication, add the anonymous plugin to your authentication configuration.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth"
-    import { anonymous } from "entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { anonymous } from "@entro314labs/entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         // ... other config options
@@ -35,13 +35,13 @@ The Anonymous plugin allows users to have an authenticated experience without re
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro-auth/cli migrate
+        npx @entro314labs/entro-auth-cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro-auth/cli generate
+        npx @entro314labs/entro-auth-cli generate
         ```
       </Tab>
     </Tabs>
@@ -55,8 +55,8 @@ The Anonymous plugin allows users to have an authenticated experience without re
     Next, include the anonymous client plugin in your authentication client instance.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "entro-auth/client"
-    import { anonymousClient } from "entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { anonymousClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [
@@ -95,8 +95,8 @@ their anonymous activities can be linked to the new account.
 To do that you first need to provide `onLinkAccount` callback to the plugin.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
-import { anonymous } from "entro-auth/plugins"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { anonymous } from "@entro314labs/entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -143,8 +143,8 @@ To delete an anonymous user, you can call the `/delete-anonymous-user` endpoint.
 The domain name to use when generating an email address for anonymous users. If not provided, the default format `{id}@anonymous.placeholder.invalid` is used.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
-import { anonymous } from "entro-auth/plugins"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { anonymous } from "@entro314labs/entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [
@@ -160,8 +160,8 @@ export const auth = entroAuth({
 A custom function to generate email addresses for anonymous users. This allows you to define your own email format. The function can be synchronous or asynchronous.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
-import { anonymous } from "entro-auth/plugins"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { anonymous } from "@entro314labs/entro-auth/plugins"
 
 export const auth = entroAuth({
     plugins: [

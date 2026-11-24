@@ -6,26 +6,29 @@ import type {
 	InternalAdapter,
 	UserProvisioningSource,
 	ValidateUserInfoSource,
-} from "@entro-auth/core";
+} from "@entro314labs/entro-auth-core";
 import {
 	getCurrentAdapter,
 	getCurrentAuthEndpointContext,
 	queueAfterTransactionHook,
 	runWithTransaction,
 	tryGetCurrentAuthEndpointContext,
-} from "@entro-auth/core/context";
-import type { DBAdapter, Where } from "@entro-auth/core/db/adapter";
-import { encodeDeterministicId } from "@entro-auth/core/db/internal";
-import type { InternalLogger } from "@entro-auth/core/env";
-import { isWorkerd } from "@entro-auth/core/env";
+} from "@entro314labs/entro-auth-core/context";
+import type {
+	DBAdapter,
+	Where,
+} from "@entro314labs/entro-auth-core/db/adapter";
+import { encodeDeterministicId } from "@entro314labs/entro-auth-core/db/internal";
+import type { InternalLogger } from "@entro314labs/entro-auth-core/env";
+import { isWorkerd } from "@entro314labs/entro-auth-core/env";
 import {
 	APIError,
 	BASE_ERROR_CODES,
 	EntroAuthError,
-} from "@entro-auth/core/error";
-import { generateId } from "@entro-auth/core/utils/id";
-import { getIP } from "@entro-auth/core/utils/ip";
-import { safeJSONParse } from "@entro-auth/core/utils/json";
+} from "@entro314labs/entro-auth-core/error";
+import { generateId } from "@entro314labs/entro-auth-core/utils/id";
+import { getIP } from "@entro314labs/entro-auth-core/utils/ip";
+import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
 import type { Account, Session, User, Verification } from "../types";
 import { getDate } from "../utils/date";
 import {

@@ -1,9 +1,11 @@
 import type { BetterFetch } from "@better-fetch/fetch";
+import { useAuthQuery } from "@entro314labs/entro-auth/client";
+import type { Session, User } from "@entro314labs/entro-auth/types";
 import type {
 	ClientFetchOption,
 	ClientStore,
 	EntroAuthClientPlugin,
-} from "@entro-auth/core";
+} from "@entro314labs/entro-auth-core";
 import type {
 	PublicKeyCredentialCreationOptionsJSON,
 	PublicKeyCredentialRequestOptionsJSON,
@@ -19,8 +21,6 @@ import type {
 	AuthenticationResponseJSON,
 	RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import { useAuthQuery } from "entro-auth/client";
-import type { Session, User } from "entro-auth/types";
 import { atom } from "nanostores";
 import type { passkey } from ".";
 import { PASSKEY_ERROR_CODES } from "./error-codes";

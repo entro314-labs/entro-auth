@@ -1,5 +1,5 @@
-import type { EntroAuthPlugin } from "@entro-auth/core";
-import { getIP } from "@entro-auth/core/utils/ip";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import { getIP } from "@entro314labs/entro-auth-core/utils/ip";
 import { middlewareResponse } from "../../utils/middleware-response";
 import { wildcardMatch } from "../../utils/wildcard";
 import { PACKAGE_VERSION } from "../../version";
@@ -7,7 +7,7 @@ import { defaultEndpoints, Providers, siteVerifyMap } from "./constants";
 import { EXTERNAL_ERROR_CODES, INTERNAL_ERROR_CODES } from "./error-codes";
 import type { CaptchaOptions } from "./types";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		captcha: {
 			creator: typeof captcha;

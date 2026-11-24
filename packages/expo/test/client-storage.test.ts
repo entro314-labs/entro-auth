@@ -1,4 +1,4 @@
-import { logger } from "@entro-auth/core/env";
+import { logger } from "@entro314labs/entro-auth-core/env";
 import {
 	afterAll,
 	afterEach,

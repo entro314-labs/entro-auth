@@ -1,7 +1,4 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { defineRequestState } from "@entro-auth/core/context";
-import { EntroAuthError } from "@entro-auth/core/error";
-import type { DispatchContext } from "entro-auth/api";
+import type { DispatchContext } from "@entro314labs/entro-auth/api";
 import {
 	APIError,
 	addOAuthServerContext,
@@ -10,10 +7,13 @@ import {
 	dispatchAuthEndpoint,
 	getOAuthState,
 	sessionMiddleware,
-} from "entro-auth/api";
-import { parseSetCookieHeader } from "entro-auth/cookies";
-import { mergeSchema } from "entro-auth/db";
-import type { EntroAuthPlugin } from "entro-auth/types";
+} from "@entro314labs/entro-auth/api";
+import { parseSetCookieHeader } from "@entro314labs/entro-auth/cookies";
+import { mergeSchema } from "@entro314labs/entro-auth/db";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { defineRequestState } from "@entro314labs/entro-auth-core/context";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
 import type { AuthorizeEndpointSettings } from "./authorize";
 import {
@@ -113,7 +113,7 @@ type RPInitiatedLogoutClientInput =
 	| RPInitiatedLogoutFields
 	| { query: RPInitiatedLogoutFields };
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"oauth-provider": {
 			creator: typeof oauthProvider;

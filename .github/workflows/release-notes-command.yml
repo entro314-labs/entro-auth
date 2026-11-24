@@ -171,7 +171,7 @@ jobs:
           cache: pnpm
 
       - name: Install release tooling
-        run: pnpm install --frozen-lockfile --filter @entro-auth/release-tooling
+        run: pnpm install --frozen-lockfile --filter @entro314labs/entro-auth-release-tooling
 
       - name: Verify release PR head
         env:
@@ -215,7 +215,7 @@ jobs:
           fi
           git cat-file -e "${HEAD_SHA}^{commit}"
           VERSION=$(git show "${HEAD_SHA}:packages/entro-auth/package.json" | jq -r '.version')
-          if ! pnpm --filter @entro-auth/release-tooling release-notes \
+          if ! pnpm --filter @entro314labs/entro-auth-release-tooling release-notes \
             validate --version "$VERSION"; then
             echo "::error::Could not determine a valid release candidate version"
             exit 1
@@ -235,7 +235,7 @@ jobs:
           VERSION: ${{ steps.candidate.outputs.version }}
           HEAD_SHA: ${{ steps.command.outputs.head_sha }}
         run: |
-          pnpm --filter @entro-auth/release-tooling release-notes collect \
+          pnpm --filter @entro314labs/entro-auth-release-tooling release-notes collect \
             --version "$VERSION" \
             --branch "$HEAD_SHA" \
             --commit-ref "$HEAD_SHA"
@@ -248,7 +248,7 @@ jobs:
           CONTEXT_PATH: ${{ steps.raw-notes.outputs.context_path }}
         run: |
           REWRITES_PATH="${CONTEXT_PATH}.rewrites.json"
-          pnpm --filter @entro-auth/release-tooling release-notes rewrite \
+          pnpm --filter @entro314labs/entro-auth-release-tooling release-notes rewrite \
             --context "$CONTEXT_PATH" \
             --output "$REWRITES_PATH"
           echo "path=$REWRITES_PATH" >> "$GITHUB_OUTPUT"
@@ -276,7 +276,7 @@ jobs:
             MERGED_ARGS+=(--merged)
           fi
           if [ "$REWRITE_OUTCOME" = "success" ] && \
-             pnpm --filter @entro-auth/release-tooling release-notes render \
+             pnpm --filter @entro314labs/entro-auth-release-tooling release-notes render \
                --manifest "$MANIFEST_PATH" \
                --rewrites "$REWRITES_PATH" \
                --output "$NOTES_PATH"; then
@@ -295,7 +295,7 @@ jobs:
             FALLBACK_ARGS+=(--fallbacks "$FALLBACKS")
           fi
 
-          pnpm --filter @entro-auth/release-tooling release-notes:comment wrap \
+          pnpm --filter @entro314labs/entro-auth-release-tooling release-notes:comment wrap \
             --version "$VERSION" \
             --head "$HEAD_SHA" \
             --source "$SOURCE" \

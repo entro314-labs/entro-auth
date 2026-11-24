@@ -1,9 +1,9 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
+import { symmetricDecrypt } from "@entro314labs/entro-auth/crypto";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import {
 	assertPublicRoutableHttpsUri,
 	getDeliveryTargetRejection,
-} from "@entro-auth/oauth-provider/internal";
-import { symmetricDecrypt } from "entro-auth/crypto";
+} from "@entro314labs/entro-auth-oauth-provider/internal";
 import { oauthError } from "./error-codes";
 import type { CibaRequest } from "./schema";
 import type { CibaDeliveryMode } from "./types";

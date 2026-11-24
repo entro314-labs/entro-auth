@@ -1,6 +1,5 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { APIError } from "entro-auth/api";
-import type { AccessTokenAuthorization } from "entro-auth/oauth2";
+import { APIError } from "@entro314labs/entro-auth/api";
+import type { AccessTokenAuthorization } from "@entro314labs/entro-auth/oauth2";
 import {
 	createDpopReplayStore,
 	createInsufficientScopeError,
@@ -9,7 +8,8 @@ import {
 	getDpopJktFromPayload,
 	isDpopBindingError,
 	parseAccessTokenAuthorization,
-} from "entro-auth/oauth2";
+} from "@entro314labs/entro-auth/oauth2";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import {
 	exposeChallengeHeader,
 	getDpopNonceOptions,

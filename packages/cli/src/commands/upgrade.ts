@@ -20,7 +20,7 @@ const dependencyMapSchema = z
 	.catch({});
 
 const fixedReleaseGroup = changesetConfig.fixed.find((group) =>
-	group.includes("entro-auth"),
+	group.includes("@entro314labs/entro-auth"),
 );
 if (!fixedReleaseGroup) {
 	throw new Error("The Entro Auth fixed release group is not configured.");

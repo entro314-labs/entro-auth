@@ -1,7 +1,7 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { APIError } from "entro-auth/api";
-import { parseAccessTokenAuthorization } from "entro-auth/oauth2";
-import type { User } from "entro-auth/types";
+import { APIError } from "@entro314labs/entro-auth/api";
+import { parseAccessTokenAuthorization } from "@entro314labs/entro-auth/oauth2";
+import type { User } from "@entro314labs/entro-auth/types";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { pickClaims } from "./claims";
 import {
 	collectExtensionUserInfoClaims,

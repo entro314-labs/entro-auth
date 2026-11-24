@@ -72,8 +72,8 @@ await emailSender.send({
 `dash()` does not send these emails for you. Pass `sendEmail` into Entro Auth's email callbacks. Keep the callbacks `async` and `await` the send:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
-import { organization } from "entro-auth/plugins";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
 import { sendEmail } from "@better-auth/infra";
 
 export const auth = entroAuth({

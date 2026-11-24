@@ -24,7 +24,7 @@ description: Entro Auth Plugin for Payment and Checkouts using Polar
 ## Installation
 
 ```bash
-pnpm add entro-auth @polar-sh/better-auth @polar-sh/sdk
+pnpm add @entro314labs/entro-auth @polar-sh/better-auth @polar-sh/sdk
 ```
 
 ## Preparation
@@ -46,7 +46,7 @@ The Polar plugin comes with a handful additional plugins which adds functionalit
 * Webhooks - Listen for relevant Polar webhooks
 
 ```typescript
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 import { polar, checkout, portal, usage, webhooks } from "@polar-sh/better-auth";
 import { Polar } from "@polar-sh/sdk";
 
@@ -95,7 +95,7 @@ const auth = entroAuth({
 You will be using the EntroAuth Client to interact with the Polar functionalities.
 
 ```typescript
-import { createAuthClient } from "entro-auth/react";
+import { createAuthClient } from "@entro314labs/entro-auth/react";
 import { polarClient } from "@polar-sh/better-auth/client";
 
 // This is all that is needed
@@ -108,7 +108,7 @@ export const authClient = createAuthClient({
 ## Configuration Options
 
 ```typescript
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 import {
   polar,
   checkout,

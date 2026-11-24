@@ -1,4 +1,7 @@
-import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import type {
+	AuthContext,
+	GenericEndpointContext,
+} from "@entro314labs/entro-auth-core";
 import { decodeProtectedHeader } from "jose";
 import { describe, expect, it } from "vitest";
 import { getTestInstance } from "../../test-utils/test-instance";

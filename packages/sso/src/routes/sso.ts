@@ -1,8 +1,31 @@
-import { HIDE_METADATA } from "@entro-auth/core/api";
+import type {
+	PrivateKeyJwtSigningAlgorithm,
+	TokenEndpointAuth,
+} from "@entro314labs/entro-auth";
+import {
+	APIError,
+	addOAuthServerContext,
+	createAuthEndpoint,
+	getSessionFromCtx,
+	sessionMiddleware,
+} from "@entro314labs/entro-auth/api";
+import {
+	deleteSessionCookie,
+	setAccountCookie,
+	setSessionCookie,
+} from "@entro314labs/entro-auth/cookies";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import {
+	additionalAuthorizationParamsSchema,
+	generateState,
+	handleOAuthUserInfo,
+	parseState,
+} from "@entro314labs/entro-auth/oauth2";
+import { HIDE_METADATA } from "@entro314labs/entro-auth-core/api";
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@entro-auth/core/context";
+} from "@entro314labs/entro-auth-core/context";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
@@ -10,32 +33,9 @@ import {
 	getOAuth2Tokens,
 	PRIVATE_KEY_JWT_SIGNING_ALGORITHMS,
 	parseStringBoolean,
-} from "@entro-auth/core/oauth2";
-import { isAPIError } from "@entro-auth/core/utils/is-api-error";
-import { appendQueryParams } from "@entro-auth/core/utils/url";
-import type {
-	PrivateKeyJwtSigningAlgorithm,
-	TokenEndpointAuth,
-} from "entro-auth";
-import {
-	APIError,
-	addOAuthServerContext,
-	createAuthEndpoint,
-	getSessionFromCtx,
-	sessionMiddleware,
-} from "entro-auth/api";
-import {
-	deleteSessionCookie,
-	setAccountCookie,
-	setSessionCookie,
-} from "entro-auth/cookies";
-import { generateRandomString } from "entro-auth/crypto";
-import {
-	additionalAuthorizationParamsSchema,
-	generateState,
-	handleOAuthUserInfo,
-	parseState,
-} from "entro-auth/oauth2";
+} from "@entro314labs/entro-auth-core/oauth2";
+import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
+import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import type { BindingContext } from "samlify/types/src/entity";
 import type { RequestInfo } from "samlify/types/src/types";
 import * as z from "zod";

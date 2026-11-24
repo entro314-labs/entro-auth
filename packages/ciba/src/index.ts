@@ -1,8 +1,8 @@
-import type { OAuthProviderExtension } from "@entro-auth/oauth-provider";
-import { extendOAuthProvider } from "@entro-auth/oauth-provider";
-import { getAuthEndpointUrl } from "@entro-auth/oauth-provider/internal";
-import type { EntroAuthPlugin } from "entro-auth";
-import { mergeSchema } from "entro-auth/db";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import { mergeSchema } from "@entro314labs/entro-auth/db";
+import type { OAuthProviderExtension } from "@entro314labs/entro-auth-oauth-provider";
+import { extendOAuthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { getAuthEndpointUrl } from "@entro314labs/entro-auth-oauth-provider/internal";
 import {
 	cibaApprovalRequest,
 	createCompleteCibaRequest,
@@ -30,7 +30,7 @@ import { schema } from "./schema";
 import type { CibaOptions, ResolvedCibaOptions } from "./types";
 import { PACKAGE_VERSION } from "./version";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		ciba: {
 			creator: typeof ciba;

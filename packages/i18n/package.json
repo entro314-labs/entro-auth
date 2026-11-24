@@ -1,13 +1,13 @@
 {
-  "name": "@entro-auth/i18n",
+  "name": "@entro314labs/entro-auth-i18n",
   "version": "1.8.0-beta.11",
   "description": "i18n plugin for Entro Auth - translate error messages",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://www.better-auth.com/docs/plugins/i18n",
+  "homepage": "https://github.com/entro314-labs/entro-auth#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/better-auth/better-auth.git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/i18n"
   },
   "keywords": [
@@ -67,12 +67,12 @@
     }
   },
   "devDependencies": {
-    "@entro-auth/core": "workspace:*",
-    "entro-auth": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro314labs/entro-auth": "workspace:*",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@entro-auth/core": "workspace:^",
-    "entro-auth": "workspace:^"
+    "@entro314labs/entro-auth-core": "workspace:^",
+    "@entro314labs/entro-auth": "workspace:^"
   }
 }

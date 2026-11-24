@@ -1,7 +1,10 @@
-import type { LiteralString } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { whereOperators } from "@entro-auth/core/db/adapter";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import type { LiteralString } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { whereOperators } from "@entro314labs/entro-auth-core/db/adapter";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
 import { getSessionFromCtx, sessionMiddleware } from "../../../api";
 import type { InferAdditionalFieldsFromPluginOptions } from "../../../db";

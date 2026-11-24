@@ -13,7 +13,7 @@ The name of your application. Defaults to `"Entro Auth"`.
 It's used as a display name in contexts where your app needs to be identified — for example, when users set up two-factor authentication with an authenticator app (like Google Authenticator), `appName` appears as the issuer name in the TOTP entry. This can be overridden per-plugin (e.g. the [2FA plugin's `issuer` option](/docs/plugins/2fa#issuer)).
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	appName: "My App",
 })
@@ -29,7 +29,7 @@ Base URL for Entro Auth. This is typically the root URL where your application s
 If you include a path in the baseURL string, it will take precedence over the default path.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	baseURL: "https://example.com",
 })
@@ -46,7 +46,7 @@ If not explicitly set, the system will check for the environment variable `ENTRO
 Use the object form when your app can be reached through multiple domains, such as preview deployments, branch environments, or multiple production hosts. Entro Auth derives the host from the `Host` header and then the request URL, validates it against `allowedHosts`, and constructs the request-specific base URL from that match. Forwarded host and protocol headers are ignored unless you explicitly set `advanced.trustedProxyHeaders: true`.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
 	baseURL: {
@@ -78,7 +78,7 @@ For deployment patterns and end-to-end examples, see the [Dynamic Base URL guide
 Base path for Entro Auth. This is typically the path where the Entro Auth routes are mounted. It will be overridden if there is a path component within `baseURL`.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	basePath: "/api/auth",
 })
@@ -95,7 +95,7 @@ By default, Entro Auth trusts the base URL of your app (i.e. [`baseURL`](#baseur
 You can provide a static array of origins:
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	trustedOrigins: ["http://localhost:3000", "https://example.com"],
 })
@@ -177,7 +177,7 @@ export const auth = entroAuth({
 The secret used for encryption, signing, and hashing.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	secret: "your-secret-key",
 })
@@ -201,7 +201,7 @@ openssl rand -base64 32
 Versioned secrets for non-destructive secret rotation within the same encryption format and purpose. When set, encrypted data uses an envelope format that embeds the key version, allowing you to rotate secrets without invalidating data encrypted for that purpose while its key remains configured.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	secrets: [
 		{ version: 2, value: "new-secret-key" },
@@ -227,7 +227,7 @@ When `secrets` is set, `secret` (singular) is only used as a fallback for decryp
 Database configuration for Entro Auth.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	database: {
 		dialect: "postgres",
@@ -246,7 +246,7 @@ Read more about [databases](/docs/concepts/database).
 Secondary storage configuration used to store session data, verification records, and rate limit data.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
 	// ... other options
@@ -263,7 +263,7 @@ Read more about [secondary storage](/docs/concepts/database#secondary-storage).
 Email verification configuration.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	emailVerification: {
 		sendVerificationEmail: async ({ user, url, token }) => {
@@ -287,7 +287,7 @@ export const auth = entroAuth({
 Email and password authentication configuration.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	emailAndPassword: {
 		enabled: true,
@@ -333,7 +333,7 @@ export const auth = entroAuth({
 Configure social login providers.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	socialProviders: {
 		google: {
@@ -379,8 +379,8 @@ export const auth = entroAuth({
 List of Entro Auth plugins.
 
 ```ts
-import { entroAuth } from "entro-auth";
-import { emailOTP } from "entro-auth/plugins";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { emailOTP } from "@entro314labs/entro-auth/plugins";
 
 export const auth = entroAuth({
 	plugins: [
@@ -398,7 +398,7 @@ export const auth = entroAuth({
 User configuration options.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	user: {
 		modelName: "users",
@@ -445,7 +445,7 @@ export const auth = entroAuth({
 Session configuration options.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	session: {
 		modelName: "sessions",
@@ -485,7 +485,7 @@ export const auth = entroAuth({
 Account configuration options.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	account: {
 		modelName: "accounts",
@@ -540,11 +540,11 @@ Pass `useAccountCookie: true` to `getAccessToken`, `refreshToken`, or `accountIn
 
 Entro Auth chunks oversized account cookies, but browsers and proxies can still enforce total cookie or header limits. Prefer database-backed account storage for providers that issue large JWTs or for production flows that need durable token storage.
 
-When this option is enabled, you can read the decrypted account cookie in hooks or middleware using `getAccountCookie` from `entro-auth/cookies`:
+When this option is enabled, you can read the decrypted account cookie in hooks or middleware using `getAccountCookie` from `@entro314labs/entro-auth/cookies`:
 
 ```ts
-import { createAuthMiddleware } from "entro-auth/api";
-import { getAccountCookie } from "entro-auth/cookies";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { getAccountCookie } from "@entro314labs/entro-auth/cookies";
 
 const hook = createAuthMiddleware(async (ctx) => {
 	const account = await getAccountCookie(ctx);
@@ -567,7 +567,7 @@ Configuration for account linking.
 Verification configuration options.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	secondaryStorage: {
 		// your Redis or KV implementation
@@ -599,7 +599,7 @@ If `secondaryStorage` is configured, verification records are stored there by de
 Rate limiting configuration.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	rateLimit: {
 		enabled: true,
@@ -629,7 +629,7 @@ export const auth = entroAuth({
 Advanced configuration options.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	advanced: {
 		ipAddress: {
@@ -708,7 +708,7 @@ Set custom strategies for ID generation, findMany queries, and database joins.
 * `validateSchema`: Compare the schema with the tables Entro Auth writes before the first request and report every difference with its fix. See the [Database documentation](/docs/concepts/database#schema-validation) for more info. (default: `true` outside production)
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
 	advanced: {
@@ -734,7 +734,7 @@ Some examples are: `waitUntil` from `@vercel/functions` on Vercel, or `waitUntil
 <Tabs items={["Vercel", "Cloudflare Workers"]}>
   <Tab value="Vercel">
     ```ts
-    import { entroAuth } from "entro-auth";
+    import { entroAuth } from "@entro314labs/entro-auth";
     import { waitUntil } from "@vercel/functions";
 
     export const auth = entroAuth({
@@ -749,7 +749,7 @@ Some examples are: `waitUntil` from `@vercel/functions` on Vercel, or `waitUntil
 
   <Tab value="Cloudflare Workers">
     ```ts
-    import { entroAuth } from "entro-auth";
+    import { entroAuth } from "@entro314labs/entro-auth";
     import { waitUntil } from "cloudflare:workers";
 
     export const auth = entroAuth({
@@ -768,7 +768,7 @@ Some examples are: `waitUntil` from `@vercel/functions` on Vercel, or `waitUntil
 Logger configuration for Entro Auth.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	logger: {
 		disabled: false,
@@ -799,7 +799,7 @@ The logger configuration allows you to customize how Entro Auth handles logging.
 Example with custom logging:
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	logger: {
 		level: "info",
@@ -821,7 +821,7 @@ export const auth = entroAuth({
 Database lifecycle hooks for core operations.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	databaseHooks: {
 		user: {
@@ -862,7 +862,7 @@ export const auth = entroAuth({
 API error handling configuration.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	onAPIError: {
 		throw: true,
@@ -944,8 +944,8 @@ export const auth = entroAuth({
 Request lifecycle hooks.
 
 ```ts
-import { entroAuth } from "entro-auth";
-import { createAuthMiddleware } from "entro-auth/api";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
 
 export const auth = entroAuth({
 	hooks: {
@@ -968,7 +968,7 @@ For more details and examples, see the [Hooks documentation](/docs/concepts/hook
 Disable specific auth paths.
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
 	disabledPaths: ["/sign-up/email", "/sign-in/email"],
 })
@@ -979,7 +979,7 @@ export const auth = entroAuth({
 Enable or disable Entro Auth's telemetry collection. (default: `false`)
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 export const auth = entroAuth({
   telemetry: {
     enabled: false,
