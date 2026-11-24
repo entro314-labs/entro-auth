@@ -1553,6 +1553,35 @@ describe("an account whose second step is a passkey", () => {
 		expect((await remove(first.id)).body).toEqual({ status: true });
 	});
 
+	it("answers that there is nothing left to do when it also has a finished authenticator app", async () => {
+		const { ctx, user, testUser, session, call, answer } =
+			await withTwoFactorByPasskey();
+		await ctx.adapter.update({
+			model: "twoFactor",
+			where: [{ field: "userId", value: user.id }],
+			update: { secret: "an-encrypted-secret", verified: true },
+		});
+		const row = () =>
+			ctx.adapter.findOne<{ secret: string; verified: boolean }>({
+				model: "twoFactor",
+				where: [{ field: "userId", value: user.id }],
+			});
+		const before = await row();
+
+		// Asking for a passkey as the second step changes nothing: with
+		// `secondFactor`, a passkey of the account takes it already.
+		const begun = await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "passkey",
+		});
+		expect(begun.body).toEqual({ method: "passkey" });
+
+		// So the step that follows has nothing to finish, and says so by
+		// succeeding, not by claiming no setup was started.
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+		expect(await row()).toEqual(before);
+	});
+
 	it("can remove the last one when an authenticator app is set up", async () => {
 		const { ctx, user, first, remove } = await withTwoFactorByPasskey();
 		await ctx.adapter.update({
