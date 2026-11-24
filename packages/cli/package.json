@@ -65,7 +65,7 @@
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-drizzle-adapter": "workspace:*",
     "c12": "^4.0.0-beta.5",
-    "chalk": "^5.6.2",
+    "chalk": "^6.0.1",
     "commander": "^15.0.0",
     "dotenv": "^17.3.1",
     "@entro314labs/entro-auth": "workspace:*",
