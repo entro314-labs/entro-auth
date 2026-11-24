@@ -8,6 +8,7 @@ import {
 	withSupabaseJwtClaims,
 } from "@capydb/drizzle";
 import type { EntroAuthOptions } from "@entro-auth/core";
+import { runWithAdapter, runWithTransaction } from "@entro-auth/core/context";
 import { generateDrizzleSchema } from "@entro-auth/drizzle-adapter/generate-schema";
 import { entroAuth } from "entro-auth";
 import { getMigrations } from "entro-auth/db/migration";
@@ -218,6 +219,31 @@ describe("capydbAdapter on a database with forced row-level security", () => {
 				).toBe(1);
 				throw new Error("roll back");
 			}),
+		).rejects.toThrow("roll back");
+		await expect(
+			adapter.count({
+				model: "user",
+				where: [{ field: "email", value: user.email }],
+			}),
+		).resolves.toBe(0);
+	});
+
+	it("joins core's open transaction when the adapter itself is called inside it", async () => {
+		const adapter = capydbAdapter(db, {
+			schema,
+			rls: { claims: systemClaims },
+		})(options);
+		const user = newUser();
+
+		// Plugins reach for `ctx.context.adapter` inside a transaction. On the
+		// pooler's single connection a second block could never start.
+		await expect(
+			runWithAdapter(adapter, () =>
+				runWithTransaction(adapter, async () => {
+					await adapter.create({ model: "user", data: user });
+					throw new Error("roll back");
+				}),
+			),
 		).rejects.toThrow("roll back");
 		await expect(
 			adapter.count({
