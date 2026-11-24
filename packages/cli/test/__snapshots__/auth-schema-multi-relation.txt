@@ -1,4 +1,4 @@
-import { relations, sql } from "drizzle-orm";
+import { defineRelationsPart, sql } from "drizzle-orm";
 import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
 
 export const user = sqliteTable("user", {
@@ -95,34 +95,48 @@ export const project = sqliteTable("project", {
   }),
 });
 
-export const userRelations = relations(user, ({ many }) => ({
-  sessions: many(session),
-  accounts: many(account),
-  projects: many(project),
-}));
-
-export const sessionRelations = relations(session, ({ one, many }) => ({
-  user: one(user, {
-    fields: [session.userId],
-    references: [user.id],
+export const authRelations = defineRelationsPart(
+  { user, session, account, verification, project },
+  (r) => ({
+    user: {
+      sessions: r.many.session({
+        from: r.user.id,
+        to: r.session.userId,
+      }),
+      accounts: r.many.account({
+        from: r.user.id,
+        to: r.account.userId,
+      }),
+      projects: r.many.project({
+        from: r.user.id,
+        to: r.project.ownerId,
+      }),
+    },
+    session: {
+      user: r.one.user({
+        from: r.session.userId,
+        to: r.user.id,
+      }),
+      projects: r.many.project({
+        from: r.session.id,
+        to: r.project.sessionId,
+      }),
+    },
+    account: {
+      user: r.one.user({
+        from: r.account.userId,
+        to: r.user.id,
+      }),
+    },
+    project: {
+      user: r.one.user({
+        from: r.project.ownerId,
+        to: r.user.id,
+      }),
+      session: r.one.session({
+        from: r.project.sessionId,
+        to: r.session.id,
+      }),
+    },
   }),
-  projects: many(project),
-}));
-
-export const accountRelations = relations(account, ({ one }) => ({
-  user: one(user, {
-    fields: [account.userId],
-    references: [user.id],
-  }),
-}));
-
-export const projectRelations = relations(project, ({ one }) => ({
-  user: one(user, {
-    fields: [project.ownerId],
-    references: [user.id],
-  }),
-  session: one(session, {
-    fields: [project.sessionId],
-    references: [session.id],
-  }),
-}));
+);

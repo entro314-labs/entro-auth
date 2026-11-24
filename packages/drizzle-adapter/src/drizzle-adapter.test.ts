@@ -9,7 +9,6 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import type { DB } from "./drizzle-adapter";
 import { drizzleAdapter } from "./drizzle-adapter";
-import { drizzleAdapter as drizzleRelationsV2Adapter } from "./relations-v2";
 
 describe("drizzle-adapter", () => {
 	it("should create drizzle adapter", () => {
@@ -31,13 +30,8 @@ describe("drizzle-adapter", () => {
 	describe("lazy database initialization", () => {
 		const adapterFactories = [
 			{
-				relations: "Relations v1",
-				createAdapter: drizzleAdapter,
-				relationMetadata: { schema: {} },
-			},
-			{
 				relations: "Relations v2",
-				createAdapter: drizzleRelationsV2Adapter,
+				createAdapter: drizzleAdapter,
 				relationMetadata: { relations: {} },
 			},
 		] as const;
@@ -296,7 +290,7 @@ describe("drizzle-adapter", () => {
 					model: "user",
 					data: { name: "Test", email: "test@example.com" },
 				}),
-			).rejects.toThrow(/Schema not found/);
+			).rejects.toThrow(/was not found in the schema object/);
 		});
 	});
 
@@ -525,13 +519,8 @@ describe("drizzle-adapter", () => {
 		});
 	});
 
-	// Both entry points carry their own copy of incrementOne, so every case
-	// below runs against each; a fix landing in one copy but not the other is
-	// caught here, without a database.
-	describe.each([
-		{ relations: "Relations v1", adapterFactory: drizzleAdapter },
-		{ relations: "Relations v2", adapterFactory: drizzleRelationsV2Adapter },
-	])("incrementOne ($relations)", ({ adapterFactory }) => {
+	describe("incrementOne", () => {
+		const adapterFactory = drizzleAdapter;
 		const defaultSecret = "test-secret-that-is-at-least-32-chars-long!!";
 		const userTable = pgTable("user", {
 			id: text("id"),
@@ -622,7 +611,7 @@ describe("drizzle-adapter", () => {
 			// and a parameterized delta operand, proving the update is
 			// `attempts + 3` without relying on raw primitive SQL chunks.
 			expect(chunks).toContainEqual(userTable.attempts);
-			expect(chunks).toContainEqual({ value: [" + "] });
+			expect(chunks).toContainEqual({ value: " + " });
 			expect(
 				chunks.some((chunk) => is(chunk, Param) && chunk.value === 3),
 			).toBe(true);
@@ -688,8 +677,8 @@ describe("drizzle-adapter", () => {
 			expect(predicate).toContain(calls.selectGuard?.[0]);
 			// ...and they are conjoined: `guard OR id IN (...)` would match by id
 			// alone and reopen the race.
-			expect(predicate).toContainEqual({ value: [" and "] });
-			expect(predicate).not.toContainEqual({ value: [" or "] });
+			expect(predicate).toContainEqual({ value: ") and (" });
+			expect(predicate).not.toContainEqual({ value: ") or (" });
 		});
 
 		it("returns null when the guard matches no row", async () => {
