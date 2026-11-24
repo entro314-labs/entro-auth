@@ -45,4 +45,4 @@ BizAtlas moves onto the two packages once they are published: the change is save
 
 ### Not exercised
 
-Passkeys (registration, sign-in, second step) were not run: the headless browser had no authenticator. Nothing was deployed, so the gate, the Cloudflare address header in production and the round trips from the edge are untested there. Single sign-on, emailed codes and password reset are not configured in BizAtlas (no mail sender).
+Passkeys were run on 2026-11-25 in the BizAtlas Worker, in a headless Chrome with a virtual authenticator: registration, sign-in with the passkey alone, two-factor turned on with it, and the second step after a password. Nothing was deployed, so the gate, the Cloudflare address header in production and the round trips from the edge are untested there. Single sign-on, emailed codes and password reset are not configured in BizAtlas (no mail sender).
