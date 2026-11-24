@@ -351,11 +351,18 @@ const { data, error } = await authClient.passkey.verifySecondFactor({
 });
 ```
 
-An account whose only second step is a passkey turns two-factor on with `method: "passkey"`. It needs a passkey registered first:
+An account whose only second step is a passkey turns two-factor on in two calls. It needs a passkey registered first:
 
 ```ts
-await authClient.twoFactor.enable({ password, method: "passkey" });
+// Starts the setup and answers the backup codes. Two-factor is not on yet.
+const { data } = await authClient.twoFactor.enable({ password, method: "passkey" });
+showBackupCodes(data.backupCodes);
+
+// Using a passkey of the account, while signed in, is what turns it on.
+await authClient.passkey.verifySecondFactor();
 ```
+
+The second call proves the person still holds the key, so two-factor cannot be turned on with a passkey that was lost. The backup codes are the way in on the day the key is not at hand: a password sign in to such an account is answered with `twoFactorBackupCodes: true`, and `authClient.twoFactor.verifyBackupCode` takes the step. A setup that is never finished changes nothing, and starting again replaces its codes. An authenticator app can be added later with `twoFactor.enable({ password })`; that issues new backup codes.
 
 The step is the two-factor plugin's own challenge, so it shares its rules:
 
@@ -364,7 +371,17 @@ The step is the two-factor plugin's own challenge, so it shares its rules:
 * Failures count toward the account lockout when the account also has an authenticator app.
 * Each WebAuthn challenge is answered once.
 
-The last passkey of an account cannot be deleted while it is the account's only second step. Add another passkey, an authenticator app or a sent code, or turn two-factor off first.
+The last passkey of an account cannot be deleted while it is the account's only second step. Add another passkey, an authenticator app or a sent code, or turn two-factor off first. The account is read from the database for this check, not from a cached session, and the check runs again after the delete: of two requests that remove the last two passkeys at the same moment, at least one is refused.
+
+#### A key for the second step only
+
+Any registered passkey can also sign in on its own, which skips the password. To keep passkeys as a second step and nothing else, turn passkey sign in off:
+
+```ts title="auth.ts"
+passkey({ secondFactor: true, disableSignIn: true })
+```
+
+The sign-in routes then answer `SIGN_IN_DISABLED`. Registering a passkey while signed in, and the second step, work as before. This is one setting for the whole server: a single account cannot hold one passkey that signs in and another that does not.
 
 ### Conditional UI
 
@@ -497,6 +514,8 @@ export const passkeyTableFields = [
 ## Options
 
 **secondFactor**: Let a passkey answer the two-factor plugin's second step, after a password. Default is `false`. See [A passkey as the second factor](#a-passkey-as-the-second-factor).
+
+**disableSignIn**: Refuse sign in by passkey alone, so that a passkey is only ever a second step. Default is `false`. See [A key for the second step only](#a-key-for-the-second-step-only).
 
 **rpID**: A unique identifier for your website based on your auth server origin.
 `'localhost'` is okay for local dev. RP ID can be formed by discarding zero or more labels from the left of its effective domain

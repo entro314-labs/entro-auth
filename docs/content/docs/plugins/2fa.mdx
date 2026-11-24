@@ -388,11 +388,15 @@ After the user has entered their OTP code, you can verify it using `authClient.t
 
 ### Passkey
 
-A passkey of the account, such as a security key, can take the second step. Enable it on the passkey plugin with `passkey({ secondFactor: true })`; the methods a sign in is answered with then include `"passkey"` for accounts that have one, and `authClient.passkey.verifySecondFactor()` takes the step. `twoFactor.enable({ method: "passkey" })` turns two-factor on for an account whose only second step is a passkey. See [the passkey plugin](/docs/plugins/passkey#a-passkey-as-the-second-factor).
+A passkey of the account, such as a security key, can take the second step. Enable it on the passkey plugin with `passkey({ secondFactor: true })`; the methods a sign in is answered with then include `"passkey"` for accounts that have one, and `authClient.passkey.verifySecondFactor()` takes the step. For an account whose only second step is a passkey, `twoFactor.enable({ method: "passkey" })` starts the setup and answers backup codes, and using the passkey while signed in turns two-factor on. See [the passkey plugin](/docs/plugins/passkey#a-passkey-as-the-second-factor).
+
+The sign-in answer also carries `twoFactorBackupCodes`: whether the account holds backup codes, which an account with only a sent code does not.
 
 ### Backup Codes
 
 Backup codes are generated and stored in the database. This can be used to recover access to the account if the user loses access to their phone or email.
+
+An authenticator app setup that was started and never finished is discarded, with its backup codes, when two-factor is turned on another way (a sent code). Its codes would otherwise pass the second step of an account whose owner never saw them through.
 
 #### Generating Backup Codes
 
