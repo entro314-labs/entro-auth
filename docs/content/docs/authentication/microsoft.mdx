@@ -23,9 +23,9 @@ Enabling OAuth with Microsoft Azure Entra ID (formerly Active Directory) allows 
     To configure the provider, pass the `clientId` and, for confidential clients, either `clientSecret` or `clientAssertion` to `socialProviders.microsoft` in your auth configuration.
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
+    import { entroAuth } from "entro-auth"
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         socialProviders: {
             microsoft: { // [!code highlight]
                 clientId: process.env.MICROSOFT_CLIENT_ID as string, // [!code highlight]
@@ -45,9 +45,9 @@ Enabling OAuth with Microsoft Azure Entra ID (formerly Active Directory) allows 
 
     ```ts title="auth.ts"
     import { getVercelOidcToken } from "@vercel/oidc"
-    import { betterAuth } from "better-auth"
+    import { entroAuth } from "entro-auth"
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         socialProviders: {
             microsoft: {
                 clientId: process.env.MICROSOFT_CLIENT_ID as string,
@@ -61,10 +61,10 @@ Enabling OAuth with Microsoft Azure Entra ID (formerly Active Directory) allows 
     You can also sign RFC 7523 assertions from a private key with the built-in helper:
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
-    import { createPrivateKeyJwtClientAssertionGetter } from "better-auth/oauth2"
+    import { entroAuth } from "entro-auth"
+    import { createPrivateKeyJwtClientAssertionGetter } from "entro-auth/oauth2"
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         socialProviders: {
             microsoft: {
                 clientId: process.env.MICROSOFT_CLIENT_ID as string,
@@ -87,10 +87,10 @@ Enabling OAuth with Microsoft Azure Entra ID (formerly Active Directory) allows 
 
 ## Account identifiers
 
-Better Auth uses the verified Microsoft Entra `oid` claim as the provider-owned account identifier. `mapProfileToUser` can map local user fields but cannot replace this identifier.
+Entro Auth uses the verified Microsoft Entra `oid` claim as the provider-owned account identifier. `mapProfileToUser` can map local user fields but cannot replace this identifier.
 
 <Callout type="warn">
-  Upgrading from Better Auth 1.6 requires a one-time migration of existing Microsoft account rows from `sub` to `oid`. Follow [Migrate Microsoft account identifiers](/docs/guides/1-7-upgrade-guide#migrate-microsoft-account-identifiers) before accepting production traffic on 1.7.
+  Upgrading from Entro Auth 1.6 requires a one-time migration of existing Microsoft account rows from `sub` to `oid`. Follow [Migrate Microsoft account identifiers](/docs/guides/1-7-upgrade-guide#migrate-microsoft-account-identifiers) before accepting production traffic on 1.7.
 </Callout>
 
 ## Large Profile Images ⚠️
@@ -100,9 +100,9 @@ Microsoft returns profile images as base64-encoded strings, which can exceed HTT
 To work around this, use the `mapProfileToUser` function to either upload the image to your own storage or strip it entirely:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   socialProviders: {
     microsoft: {
       mapProfileToUser: (profile) => {
@@ -124,7 +124,7 @@ To sign in with Microsoft, you can use the `signIn.social` function provided by 
 * `provider`: The provider to use. It should be set to `microsoft`.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "better-auth/client";
+import { createAuthClient } from "entro-auth/client";
 
 const authClient = createAuthClient();
 

@@ -1,16 +1,16 @@
-import { createAuthMiddleware } from "better-auth/api";
-import { createAuthClient } from "better-auth/client";
-import { generateRandomString } from "better-auth/crypto";
+import type { APIError } from "better-call";
+import { createAuthMiddleware } from "entro-auth/api";
+import { createAuthClient } from "entro-auth/client";
+import { generateRandomString } from "entro-auth/crypto";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	DPOP_SIGNING_ALGORITHMS,
 	deriveDpopAth,
 	refreshAccessTokenRequest,
-} from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { APIError } from "better-call";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { SignJWT } from "jose";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";

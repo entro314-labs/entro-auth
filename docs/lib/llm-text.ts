@@ -113,7 +113,7 @@ export async function getLLMText(
 
 	const versionNote =
 		version && version.id !== "latest"
-			? `> You are reading Better Auth documentation for \`${version.label}\`. This is not the current stable release. APIs may differ from the latest stable version.\n\n`
+			? `> You are reading Entro Auth documentation for \`${version.label}\`. This is not the current stable release. APIs may differ from the latest stable version.\n\n`
 			: "";
 
 	return `${versionNote}# ${docPage.data.title} (${docPage.url})
@@ -126,8 +126,8 @@ ${processedContent}
 
 export function getLLMsIndexTitle(version?: DocsVersion): string {
 	return version && version.id !== "latest"
-		? `Better Auth Documentation — ${version.label}`
-		: "Better Auth Documentation";
+		? `Entro Auth Documentation — ${version.label}`
+		: "Entro Auth Documentation";
 }
 
 export function getDocsLLMsIndexUrl(
@@ -147,16 +147,16 @@ export function getRootLLMsIndex(versions: readonly DocsVersion[]): string {
 		)
 		.join("\n");
 
-	return `# Better Auth
+	return `# Entro Auth
 
 > ${llmsDescription}
 
-Use the documentation version that matches the Better Auth version installed in the project. Find a relevant page in an index, then fetch its \`.md\` URL for clean Markdown. Cite the canonical URL without the \`.md\` suffix.
+Use the documentation version that matches the Entro Auth version installed in the project. Find a relevant page in an index, then fetch its \`.md\` URL for clean Markdown. Cite the canonical URL without the \`.md\` suffix.
 
 ## Documentation
 
 - [Current documentation index](https://better-auth.com/docs/llms.txt): All pages for the latest stable release.
-- [Documentation MCP server](https://mcp.better-auth.com/mcp): Search and retrieve Better Auth documentation from MCP-capable clients.
+- [Documentation MCP server](https://mcp.better-auth.com/mcp): Search and retrieve Entro Auth documentation from MCP-capable clients.
 
 ## Versions
 
@@ -226,7 +226,7 @@ export function getLLMsIndex(
 	if (version) {
 		sections.push(
 			"",
-			`This index covers the Better Auth ${version.releaseLine}.x documentation.`,
+			`This index covers the Entro Auth ${version.releaseLine}.x documentation.`,
 		);
 	}
 	sections.push("", "## Documentation", "", body);

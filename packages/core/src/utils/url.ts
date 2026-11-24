@@ -48,7 +48,7 @@ export function normalizePathname(
 	return pathname;
 }
 
-const URL_REFERENCE_ORIGIN = "https://better-auth.invalid";
+const URL_REFERENCE_ORIGIN = "https://entro-auth.invalid";
 
 /**
  * Appends query parameters before the fragment of an absolute or root-relative URL.

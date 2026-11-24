@@ -48,7 +48,7 @@ function createFetch(): typeof fetch {
 			return jsonResponse(
 				[
 					{
-						filename: "packages/better-auth/src/session.ts",
+						filename: "packages/entro-auth/src/session.ts",
 						status: "modified",
 						additions: 1,
 						deletions: 1,
@@ -147,11 +147,11 @@ describe("GitHubReader", () => {
 			labels: ["core"],
 			isFork: false,
 			changedFiles: [
-				"packages/better-auth/src/session.ts",
+				"packages/entro-auth/src/session.ts",
 				"packages/core/src/session.ts",
 			],
 			diff: [
-				"packages/better-auth/src/session.ts (modified, +1/-1)",
+				"packages/entro-auth/src/session.ts (modified, +1/-1)",
 				"-oldSession();",
 				"+newSession();",
 				"",
@@ -208,7 +208,7 @@ describe("GitHubReader", () => {
 	});
 
 	it("rejects ambiguous repository slugs", () => {
-		expect(() => parseGitHubRepository("better-auth")).toThrow(
+		expect(() => parseGitHubRepository("entro-auth")).toThrow(
 			"Invalid GitHub repository",
 		);
 		expect(() =>

@@ -3,12 +3,12 @@ import {
 	getDatabaseFieldIndexName,
 	getDatabaseIndexStringLength,
 	resolveDatabaseSchemaIndexes,
-} from "@better-auth/core/db/internal";
-import { toSnakeCase } from "@better-auth/core/utils/string";
-import { initGetFieldName, initGetModelName } from "better-auth/adapters";
-import type { BetterAuthDBSchema, DBFieldAttribute } from "better-auth/db";
-import { getAuthTables } from "better-auth/db";
-import type { BetterAuthOptions } from "better-auth/types";
+} from "@entro-auth/core/db/internal";
+import { toSnakeCase } from "@entro-auth/core/utils/string";
+import { initGetFieldName, initGetModelName } from "entro-auth/adapters";
+import type { DBFieldAttribute, EntroAuthDBSchema } from "entro-auth/db";
+import { getAuthTables } from "entro-auth/db";
+import type { EntroAuthOptions } from "entro-auth/types";
 import prettier from "prettier";
 import type { SchemaGenerator } from "./types";
 
@@ -595,8 +595,8 @@ function generateImport({
 	schemaName,
 }: {
 	databaseType: "sqlite" | "mysql" | "pg";
-	tables: BetterAuthDBSchema;
-	options: BetterAuthOptions;
+	tables: EntroAuthDBSchema;
+	options: EntroAuthOptions;
 	schemaName?: string;
 }) {
 	const rootImports: string[] = ["relations"];

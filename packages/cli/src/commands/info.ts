@@ -245,7 +245,7 @@ const redactSensitive = (value: unknown, sensitive = false): unknown => {
 	return sensitive && typeof value === "string" ? "[REDACTED]" : value;
 };
 
-function sanitizeBetterAuthConfig(config: any): any {
+function sanitizeEntroAuthConfig(config: any): any {
 	if (!config) return null;
 
 	const sanitized = JSON.parse(JSON.stringify(config));
@@ -292,22 +292,22 @@ function sanitizeBetterAuthConfig(config: any): any {
 	return redactSensitive(sanitized);
 }
 
-async function getBetterAuthInfo(
+async function getEntroAuthInfo(
 	projectRoot: string,
 	configPath?: string,
 	suppressLogs = false,
 ) {
-	let betterAuthVersion = "Unknown";
+	let entroAuthVersion = "Unknown";
 	try {
 		const packageInfo = getPackageInfo(projectRoot);
 		const declaredVersion =
-			packageInfo.dependencies?.["better-auth"] ||
-			packageInfo.devDependencies?.["better-auth"] ||
-			packageInfo.peerDependencies?.["better-auth"] ||
-			packageInfo.optionalDependencies?.["better-auth"];
+			packageInfo.dependencies?.["entro-auth"] ||
+			packageInfo.devDependencies?.["entro-auth"] ||
+			packageInfo.peerDependencies?.["entro-auth"] ||
+			packageInfo.optionalDependencies?.["entro-auth"];
 		if (declaredVersion) {
-			betterAuthVersion =
-				getInstalledPackageVersion("better-auth", projectRoot) ??
+			entroAuthVersion =
+				getInstalledPackageVersion("entro-auth", projectRoot) ??
 				declaredVersion;
 		}
 	} catch {}
@@ -331,8 +331,8 @@ async function getBetterAuthInfo(
 				shouldThrowOnError: true,
 			});
 			return {
-				version: betterAuthVersion,
-				config: sanitizeBetterAuthConfig(config),
+				version: entroAuthVersion,
+				config: sanitizeEntroAuthConfig(config),
 			};
 		} finally {
 			// Restore console methods
@@ -344,12 +344,12 @@ async function getBetterAuthInfo(
 		}
 	} catch (error) {
 		return {
-			version: betterAuthVersion,
+			version: entroAuthVersion,
 			config: null,
 			error:
 				error instanceof Error
 					? error.message
-					: "Failed to load Better Auth config",
+					: "Failed to load Entro Auth config",
 		};
 	}
 }
@@ -418,9 +418,9 @@ function formatOutput(data: any, indent = 0): string {
 }
 
 export const info = new Command("info")
-	.description("Display system and Better Auth configuration information")
+	.description("Display system and Entro Auth configuration information")
 	.option("--cwd <cwd>", "The working directory", process.cwd())
-	.option("--config <config>", "Path to the Better Auth configuration file")
+	.option("--config <config>", "Path to the Entro Auth configuration file")
 	.option("-j, --json", "Output as JSON")
 	.option("-c, --copy", "Copy output to clipboard (requires pbcopy/xclip)")
 	.action(async (options) => {
@@ -432,7 +432,7 @@ export const info = new Command("info")
 		const packageManager = getPackageManager();
 		const frameworks = getFrameworkInfo(projectRoot);
 		const databases = getDatabaseInfo(projectRoot);
-		const betterAuthInfo = await getBetterAuthInfo(
+		const entroAuthInfo = await getEntroAuthInfo(
 			projectRoot,
 			options.config,
 			options.json,
@@ -444,7 +444,7 @@ export const info = new Command("info")
 			packageManager,
 			frameworks,
 			databases,
-			betterAuth: betterAuthInfo,
+			entroAuth: entroAuthInfo,
 		};
 
 		if (options.json) {
@@ -458,7 +458,7 @@ export const info = new Command("info")
 		}
 
 		// Format and display output
-		console.log(chalk.bold("\n📊 Better Auth System Information\n"));
+		console.log(chalk.bold("\n📊 Entro Auth System Information\n"));
 		console.log(chalk.gray("=".repeat(50)));
 
 		console.log(chalk.bold.white("\n🖥️  System Information:"));
@@ -480,13 +480,13 @@ export const info = new Command("info")
 			console.log(formatOutput(databases, 2));
 		}
 
-		console.log(chalk.bold.white("\n🔐 Better Auth:"));
-		console.log(`  ${chalk.cyan("Version")}: ${betterAuthInfo.version}`);
-		if (betterAuthInfo.error) {
-			console.log(`  ${chalk.red("Error:")} ${betterAuthInfo.error}`);
-		} else if (betterAuthInfo.config) {
+		console.log(chalk.bold.white("\n🔐 Entro Auth:"));
+		console.log(`  ${chalk.cyan("Version")}: ${entroAuthInfo.version}`);
+		if (entroAuthInfo.error) {
+			console.log(`  ${chalk.red("Error:")} ${entroAuthInfo.error}`);
+		} else if (entroAuthInfo.config) {
 			console.log(`  ${chalk.cyan("Configuration")}:`);
-			console.log(formatOutput(betterAuthInfo.config, 4));
+			console.log(formatOutput(entroAuthInfo.config, 4));
 		}
 
 		console.log(chalk.gray("\n" + "=".repeat(50)));
@@ -503,7 +503,7 @@ export const info = new Command("info")
 
 		if (options.copy) {
 			const textOutput = `
-Better Auth System Information
+Entro Auth System Information
 ==============================
 
 System Information:
@@ -521,8 +521,8 @@ ${JSON.stringify(frameworks, null, 2)}
 Database Clients:
 ${JSON.stringify(databases, null, 2)}
 
-Better Auth:
-${JSON.stringify(betterAuthInfo, null, 2)}
+Entro Auth:
+${JSON.stringify(entroAuthInfo, null, 2)}
 `;
 
 			copyToClipboard(textOutput);

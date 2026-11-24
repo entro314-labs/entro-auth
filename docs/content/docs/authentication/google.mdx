@@ -35,10 +35,10 @@ description: Google provider setup and usage.
     To configure the provider, you need to pass the `clientId` and `clientSecret` to `socialProviders.google` in your auth configuration.
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
+    import { entroAuth } from "entro-auth"
 
-    export const auth = betterAuth({
-        baseURL: process.env.BETTER_AUTH_URL, // [!code highlight]
+    export const auth = entroAuth({
+        baseURL: process.env.ENTRO_AUTH_URL, // [!code highlight]
         socialProviders: {
             google: { // [!code highlight]
                 clientId: process.env.GOOGLE_CLIENT_ID as string, // [!code highlight]
@@ -51,14 +51,14 @@ description: Google provider setup and usage.
     <Callout type="warn">
       **Important: Set Your Base URL**
 
-      You must configure the `baseURL` to avoid `redirect_uri_mismatch` errors. Better Auth uses this to construct the OAuth callback URL sent to Google.
+      You must configure the `baseURL` to avoid `redirect_uri_mismatch` errors. Entro Auth uses this to construct the OAuth callback URL sent to Google.
 
       **Option 1: Environment Variable (Recommended)**
 
       Add to your `.env` file:
 
       ```dotenv
-      BETTER_AUTH_URL=https://your-domain.com
+      ENTRO_AUTH_URL=https://your-domain.com
       ```
 
       **Option 2: Explicit Configuration**
@@ -78,7 +78,7 @@ To sign in with Google, you can use the `signIn.social` function provided by the
 * `provider`: The provider to use. It should be set to `google`.
 
 ```ts title="auth-client.ts"  /
-import { createAuthClient } from "better-auth/client";
+import { createAuthClient } from "entro-auth/client";
 const authClient = createAuthClient();
 
 const signIn = async () => {
@@ -148,7 +148,7 @@ await authClient.signIn.social({
 
 ### Restrict Sign-In to Google Workspace
 
-Set `hd` on the Google provider to require a verified Google Workspace hosted-domain claim. Google also receives this value as an account-selection hint, but Better Auth enforces the returned ID token/profile claim after Google signs the response.
+Set `hd` on the Google provider to require a verified Google Workspace hosted-domain claim. Google also receives this value as an account-selection hint, but Entro Auth enforces the returned ID token/profile claim after Google signs the response.
 
 ```ts title="auth.ts"
 socialProviders: {
@@ -207,14 +207,14 @@ return (
 This will trigger a new OAuth flow that requests the additional scopes. After completion, your account will have the new scope in the database, and the access token will give you access to the requested Google APIs.
 
 <Callout>
-  Ensure you're using Better Auth version 1.2.7 or later to avoid "Social
+  Ensure you're using Entro Auth version 1.2.7 or later to avoid "Social
   account already linked" errors when requesting additional scopes from the same
   provider.
 </Callout>
 
 ### Disable incremental authorization
 
-By default, Better Auth sends `include_granted_scopes=true` to Google's authorization endpoint so newly issued access tokens cover scopes from prior grants in addition to the ones requested for the current flow. Set `includeGrantedScopes: false` if each OAuth flow should request only its own scopes.
+By default, Entro Auth sends `include_granted_scopes=true` to Google's authorization endpoint so newly issued access tokens cover scopes from prior grants in addition to the ones requested for the current flow. Set `includeGrantedScopes: false` if each OAuth flow should request only its own scopes.
 
 ```ts
 socialProviders: {

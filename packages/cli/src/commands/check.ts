@@ -48,13 +48,13 @@ async function checkSchemaAction(input: unknown): Promise<void> {
 			shouldThrowOnError: true,
 		});
 	} catch {
-		console.error("Could not load the Better Auth configuration.");
+		console.error("Could not load the Entro Auth configuration.");
 		process.exitCode = 2;
 		return;
 	}
 	if (!auth) {
 		console.error(
-			"No Better Auth configuration found. Pass --config to select one.",
+			"No Entro Auth configuration found. Pass --config to select one.",
 		);
 		process.exitCode = 2;
 		return;
@@ -106,22 +106,19 @@ async function runSchemaCheck(options: unknown): Promise<void> {
 }
 
 export const check = new Command("check")
-	.description("Run all available Better Auth checks")
+	.description("Run all available Entro Auth checks")
 	.option(
 		"-c, --cwd <cwd>",
 		"the working directory. defaults to the current directory.",
 		process.cwd(),
 	)
-	.option(
-		"--config <config>",
-		"the path to the Better Auth configuration file.",
-	)
+	.option("--config <config>", "the path to the Entro Auth configuration file.")
 	.action(runSchemaCheck);
 
 check
 	.command("schema")
 	.description(
-		"Check that the configured schema can hold what Better Auth writes",
+		"Check that the configured schema can hold what Entro Auth writes",
 	)
 	.configureHelp({ showGlobalOptions: true })
 	.action((_options, command) => runSchemaCheck(command.optsWithGlobals()));

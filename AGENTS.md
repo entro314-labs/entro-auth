@@ -1,10 +1,10 @@
-# Better Auth Development Guide
+# Entro Auth Development Guide
 
-This is the Better Auth repository - a comprehensive authentication framework for TypeScript, designed to be runtime and framework-agnostic.
+This is the Entro Auth repository - a comprehensive authentication framework for TypeScript, designed to be runtime and framework-agnostic.
 
 ## Project Structure
 
-- `packages/better-auth` - Main authentication library
+- `packages/entro-auth` - Main authentication library
 - `packages/core` - Shared core types and utilities
 - `packages/cli` - CLI tool
 - `packages/*` - Database adapters, plugins, integrations
@@ -31,12 +31,12 @@ This is the Better Auth repository - a comprehensive authentication framework fo
 - Use `import type` for type-only imports
 - Use `node:` protocol for Node.js built-ins (e.g. `node:crypto`)
 - JSDoc comments for public APIs
-- The Better Auth CLI package was renamed from `@better-auth/cli` to `auth`. Use `npx auth@latest` in docs and user-facing messages, while preserving historical references in changelogs and explanations of the rename.
+- The Entro Auth CLI package was renamed from `@better-auth/cli` to `auth`. Use `npx @entro-auth/cli@latest` in docs and user-facing messages, while preserving historical references in changelogs and explanations of the rename.
 - Plugins should be as independent as possible. When working on a plugin, prefer modifying the plugin over changing core.
 
 ### URL Composition
 
-- When appending query parameters to callback or redirect URLs, use `appendQueryParams` from `@better-auth/core/utils/url`. Keep origin and trust validation separate.
+- When appending query parameters to callback or redirect URLs, use `appendQueryParams` from `@entro-auth/core/utils/url`. Keep origin and trust validation separate.
 
 ```ts
 const params = new URLSearchParams({ error });
@@ -53,7 +53,7 @@ When a flow must synthesize an email, use `createPlaceholderEmail` with a stable
 
 ## Issue Triage and Architecture
 
-- A reproducible error is not automatically a bug. First prove the behavior violates Better Auth's documented contract, TypeScript contract, or established runtime semantics.
+- A reproducible error is not automatically a bug. First prove the behavior violates Entro Auth's documented contract, TypeScript contract, or established runtime semantics.
 - Before changing public API behavior, check existing docs, generated/inferred types, endpoint metadata, release history, and git history for the relevant code path. Treat long-standing metadata such as `requireHeaders`, `requireRequest`, endpoint method, schema, and middleware as part of the API contract.
 - For regression claims, compare the exact reported versions or tags. If the behavior existed before the claimed version, classify it as expected behavior, documentation gap, or integration misuse unless another contract proves otherwise.
 - When entry points, defaults, or previously stored records give different results, check the affected cases against the same public contract.
@@ -65,7 +65,7 @@ When a flow must synthesize an email, use `createPlaceholderEmail` with a stable
 ## Testing
 
 - Most tests use Vitest; some under `e2e/` use Playwright
-- Use `getTestInstance()` from `better-auth/test`. It returns `{ client, auth, sessionSetter, ... }`
+- Use `getTestInstance()` from `entro-auth/test`. It returns `{ client, auth, sessionSetter, ... }`
 - Pass client plugins via `clientOptions.plugins`
 - NEVER create separate clients with `createAuthClient()` in tests
 - Default test DB is SQLite in-memory; use `testWith` for other databases

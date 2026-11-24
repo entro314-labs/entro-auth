@@ -1,11 +1,11 @@
 ---
 icon: guidesClerkMigrationGuide
 sidebarTitle: "Clerk Migration Guide"
-title: Migrating from Clerk to Better Auth
-description: A step-by-step guide to transitioning from Clerk to Better Auth.
+title: Migrating from Clerk to Entro Auth
+description: A step-by-step guide to transitioning from Clerk to Entro Auth.
 ---
 
-In this guide, we'll walk through the steps to migrate a project from Clerk to Better Auth — including email/password with proper hashing, social/external accounts, phone number, two-factor data, and more.
+In this guide, we'll walk through the steps to migrate a project from Clerk to Entro Auth — including email/password with proper hashing, social/external accounts, phone number, two-factor data, and more.
 
 <Callout type="warn">
   This migration will invalidate all active sessions. This guide doesn't currently show you how to migrate Organization but it should be possible with additional steps and the [Organization](/docs/plugins/organization) Plugin.
@@ -13,7 +13,7 @@ In this guide, we'll walk through the steps to migrate a project from Clerk to B
 
 ## Before You Begin
 
-Before starting the migration process, set up Better Auth in your project. Follow the [installation guide](/docs/installation) to get started. And go to
+Before starting the migration process, set up Entro Auth in your project. Follow the [installation guide](/docs/installation) to get started. And go to
 
 <Steps>
   <Step>
@@ -30,7 +30,7 @@ Before starting the migration process, set up Better Auth in your project. Follo
     ```ts title="auth.ts"
     import { Pool } from "pg";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         database: new Pool({ 
             connectionString: process.env.DATABASE_URL 
         }),
@@ -44,7 +44,7 @@ Before starting the migration process, set up Better Auth in your project. Follo
     Enable the email and password in your auth config and implement your own logic for sending verification emails, reset password emails, etc.
 
     <Callout type="info">
-      **Important for Clerk Migrations**: Clerk uses bcrypt to hash passwords, while Better Auth uses `scrypt` by default. To ensure migrated users can sign in with their existing passwords, you'll need to configure Better Auth to use bcrypt for password verification.
+      **Important for Clerk Migrations**: Clerk uses bcrypt to hash passwords, while Entro Auth uses `scrypt` by default. To ensure migrated users can sign in with their existing passwords, you'll need to configure Entro Auth to use bcrypt for password verification.
     </Callout>
 
     First, install bcrypt:
@@ -54,13 +54,13 @@ Before starting the migration process, set up Better Auth in your project. Follo
     pnpm add -D @types/bcrypt
     ```
 
-    Then configure Better Auth to use bcrypt:
+    Then configure Entro Auth to use bcrypt:
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
+    import { entroAuth } from "entro-auth";
     import bcrypt from "bcrypt";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         emailAndPassword: { 
             enabled: true,
             password: { // [!code highlight]
@@ -84,9 +84,9 @@ Before starting the migration process, set up Better Auth in your project. Follo
     Add social providers you have enabled in your Clerk project in your auth config.
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
+    import { entroAuth } from "entro-auth";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         database: new Pool({ 
             connectionString: process.env.DATABASE_URL 
         }),
@@ -118,11 +118,11 @@ Before starting the migration process, set up Better Auth in your project. Follo
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
-    import { betterAuth } from "better-auth";
-    import { admin, twoFactor, phoneNumber, username } from "better-auth/plugins";
+    import { entroAuth } from "entro-auth";
+    import { admin, twoFactor, phoneNumber, username } from "entro-auth/plugins";
     import bcrypt from "bcrypt";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         database: new Pool({ 
             connectionString: process.env.DATABASE_URL 
         }),
@@ -154,13 +154,13 @@ Before starting the migration process, set up Better Auth in your project. Follo
     If you're using a custom database adapter, generate the schema:
 
     ```sh
-    npx auth generate
+    npx @entro-auth/cli generate
     ```
 
     or if you're using the default adapter, you can use the following command:
 
     ```sh
-    npx auth migrate
+    npx @entro-auth/cli migrate
     ```
   </Step>
 
@@ -185,8 +185,8 @@ Before starting the migration process, set up Better Auth in your project. Follo
 
     ```ts title="scripts/migrate-clerk.ts"
     import { parse } from "csv-parse/sync";
-    import { generateRandomString, symmetricEncrypt } from "better-auth/crypto";
-    import type { SecretConfig } from "better-auth/crypto";
+    import { generateRandomString, symmetricEncrypt } from "entro-auth/crypto";
+    import type { SecretConfig } from "entro-auth/crypto";
 
     import { auth } from "@/lib/auth"; // import your auth instance
 
@@ -443,7 +443,7 @@ Before starting the migration process, set up Better Auth in your project. Follo
 
       1. Test the migration in a development environment first
       2. Monitor the migration process for any errors
-      3. Verify the migrated data in Better Auth before proceeding
+      3. Verify the migrated data in Entro Auth before proceeding
       4. Keep Clerk installed and configured until the migration is complete
     </Callout>
   </Step>
@@ -457,7 +457,7 @@ Before starting the migration process, set up Better Auth in your project. Follo
   <Step>
     ### Update your components
 
-    Now that the data is migrated, you can start updating your components to use Better Auth. Here's an example for the sign-in component:
+    Now that the data is migrated, you can start updating your components to use Entro Auth. Here's an example for the sign-in component:
 
     ```tsx title="components/auth/sign-in.tsx"
     import { authClient } from "@/lib/auth-client";
@@ -488,12 +488,12 @@ Before starting the migration process, set up Better Auth in your project. Follo
   <Step>
     ### Update the middleware
 
-    Replace your Clerk middleware with Better Auth's middleware:
+    Replace your Clerk middleware with Entro Auth's middleware:
 
     ```ts title="middleware.ts"
 
     import { NextRequest, NextResponse } from "next/server";
-    import { getSessionCookie } from "better-auth/cookies";
+    import { getSessionCookie } from "entro-auth/cookies";
     export async function middleware(request: NextRequest) {
       const sessionCookie = getSessionCookie(request);
       const { pathname } = request.nextUrl;
@@ -515,7 +515,7 @@ Before starting the migration process, set up Better Auth in your project. Follo
   <Step>
     ### Remove Clerk Dependencies
 
-    Once you've verified that everything is working correctly with Better Auth, you can remove Clerk:
+    Once you've verified that everything is working correctly with Entro Auth, you can remove Clerk:
 
     ```bash title="Remove Clerk"
     pnpm remove @clerk/nextjs @clerk/themes @clerk/types
@@ -525,10 +525,10 @@ Before starting the migration process, set up Better Auth in your project. Follo
 
 ## Additional Resources
 
-[Goodbye Clerk, Hello Better Auth – Full Migration Guide!](https://www.youtube.com/watch?v=Za_QihbDSuk)
+[Goodbye Clerk, Hello Entro Auth – Full Migration Guide!](https://www.youtube.com/watch?v=Za_QihbDSuk)
 
 ## Wrapping Up
 
-Congratulations! You've successfully migrated from Clerk to Better Auth.
+Congratulations! You've successfully migrated from Clerk to Entro Auth.
 
-Better Auth offers greater flexibility and more features—be sure to explore the [documentation](/docs) to unlock its full potential.
+Entro Auth offers greater flexibility and more features—be sure to explore the [documentation](/docs) to unlock its full potential.

@@ -1,12 +1,12 @@
-import type { BetterAuthOptions } from "better-auth";
-import { generateRandomString } from "better-auth/crypto";
+import type { EntroAuthOptions } from "entro-auth";
+import { generateRandomString } from "entro-auth/crypto";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	refreshAccessTokenRequest,
-} from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { decodeJwt } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";
@@ -24,7 +24,7 @@ const accessTokenExpiresIn = 3600;
 
 async function setup(
 	providerOptions: Partial<OAuthOptions<Scope[]>> = {},
-	authOptions: Partial<BetterAuthOptions> = {},
+	authOptions: Partial<EntroAuthOptions> = {},
 ) {
 	const onTokenRevoked = vi.fn<(event: OAuthTokenRevokedEvent) => void>();
 	const { auth, client, signInWithTestUser } = await getTestInstance(

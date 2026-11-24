@@ -1,9 +1,9 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AuthEndpointContext } from "./endpoint-context";
-import { __getBetterAuthGlobal } from "./global";
+import { __getEntroAuthGlobal } from "./global";
 
 function removeEndpointContextStorage() {
-	const globalContext = __getBetterAuthGlobal().context;
+	const globalContext = __getEntroAuthGlobal().context;
 	const previousStorageDescriptor = Object.getOwnPropertyDescriptor(
 		globalContext,
 		"endpointContextAsyncStorage",

@@ -1,8 +1,8 @@
-import type { AuthContext } from "@better-auth/core";
-import { BetterAuthError } from "@better-auth/core/error";
-import { isAPIError } from "better-auth/api";
-import { getConfirmationJkt } from "better-auth/oauth2";
-import type { User } from "better-auth/types";
+import type { AuthContext } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { isAPIError } from "entro-auth/api";
+import { getConfirmationJkt } from "entro-auth/oauth2";
+import type { User } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import { getDpopProofJwt } from "./dpop";
 import { extendOAuthProvider } from "./extensions";
@@ -564,7 +564,7 @@ async function exchangeToken(
  *
  * @example
  * ```ts
- * const auth = betterAuth({
+ * const auth = entroAuth({
  *   plugins: [jwt(), oauthProvider({ ... }), oauthTokenExchange()],
  * });
  * ```
@@ -572,7 +572,7 @@ async function exchangeToken(
 export function oauthTokenExchange(options: OAuthTokenExchangeOptions = {}) {
 	const maxDepth = options.delegation?.maxDepth ?? 1;
 	if (!Number.isInteger(maxDepth) || maxDepth < 0) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"oauthTokenExchange: delegation.maxDepth must be a non-negative integer",
 		);
 	}

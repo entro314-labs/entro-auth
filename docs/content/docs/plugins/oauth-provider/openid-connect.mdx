@@ -19,11 +19,11 @@ oauthProvider({
 
 ## Discovery metadata
 
-Better Auth serves [OpenID Provider metadata](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfig) at `{issuer}/.well-known/openid-configuration` and [authorization server metadata](https://datatracker.ietf.org/doc/html/rfc8414#section-3) at `{issuer}/.well-known/oauth-authorization-server`. If your framework does not forward these routes to `auth.handler`, see [Expose the well-known metadata](/docs/plugins/oauth-provider#expose-the-well-known-metadata).
+Entro Auth serves [OpenID Provider metadata](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfig) at `{issuer}/.well-known/openid-configuration` and [authorization server metadata](https://datatracker.ietf.org/doc/html/rfc8414#section-3) at `{issuer}/.well-known/oauth-authorization-server`. If your framework does not forward these routes to `auth.handler`, see [Expose the well-known metadata](/docs/plugins/oauth-provider#expose-the-well-known-metadata).
 
 The OpenID configuration returns 404 when you set `scopes` without `openid`. To serve it, add `openid` to `scopes`.
 
-The issuer comes from `jwt.issuer` when you set it and the provider uses the JWT plugin, and otherwise from your `baseURL`. With `disableJwtPlugin: true`, it always comes from `baseURL`. The provider removes a trailing slash, a query, and a fragment from that URL, lowercases its scheme and host, drops a default port, and resolves dot segments in the path. Discovery, the authorization response `iss` parameter, ID tokens, JWT access tokens, introspection responses, and logout tokens all report this one value. [OpenID Connect Discovery §4.3](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfigurationValidation) requires it to match the `iss` of ID tokens. ID tokens and JWT access tokens issued by versions before 1.8 carry the URL as you configured it, and the provider's own checks, such as the `id_token_hint` check, accept both values. A resource server that checks signatures against keys fetched from a URL, such as a remote `jwksUrl`, expects the discovery issuer only. Opaque access tokens have no `iss` claim. If a proxy terminates TLS in front of Better Auth, set `baseURL` to the public `https` URL.
+The issuer comes from `jwt.issuer` when you set it and the provider uses the JWT plugin, and otherwise from your `baseURL`. With `disableJwtPlugin: true`, it always comes from `baseURL`. The provider removes a trailing slash, a query, and a fragment from that URL, lowercases its scheme and host, drops a default port, and resolves dot segments in the path. Discovery, the authorization response `iss` parameter, ID tokens, JWT access tokens, introspection responses, and logout tokens all report this one value. [OpenID Connect Discovery §4.3](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfigurationValidation) requires it to match the `iss` of ID tokens. ID tokens and JWT access tokens issued by versions before 1.8 carry the URL as you configured it, and the provider's own checks, such as the `id_token_hint` check, accept both values. A resource server that checks signatures against keys fetched from a URL, such as a remote `jwksUrl`, expects the discovery issuer only. Opaque access tokens have no `iss` claim. If a proxy terminates TLS in front of Entro Auth, set `baseURL` to the public `https` URL.
 
 To publish fewer scopes, more claims, or a different list of token endpoint authentication methods than discovery derives, set `advertisedMetadata`:
 
@@ -48,7 +48,7 @@ Every value in `scopes_supported` must also be in `scopes`, or the plugin fails 
 
 `token_endpoint_auth_methods_supported` replaces the derived list in both discovery documents, so list every method you want clients to see. Unset, `none` appears only when `allowUnauthenticatedClientRegistration` is `true` or an extension contributes client discovery. A provider that keeps registration protected but accepts public clients you create yourself would otherwise omit `none`, and clients that follow [RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414#section-2) would conclude that public clients are unsupported. Include `none` to say otherwise. Every listed method must be one the server supports, including methods that a companion plugin adds through `extendOAuthProvider`. The list cannot be empty or repeat a method, or the plugin fails at startup. An unsupported method throws when discovery metadata is built. The option changes only what discovery advertises: it does not change which clients the token endpoint accepts, it does not open `/oauth2/register`, and it leaves the introspection and revocation lists unchanged.
 
-Better Auth advertises `acr_values_supported` from `authenticationContext.acrValuesSupported`, which defaults to `["0"]`. In OIDC Core, `"0"` means the authentication did not meet ISO/IEC 29115 level 1. To assert other classes, see [Authentication context](#authentication-context).
+Entro Auth advertises `acr_values_supported` from `authenticationContext.acrValuesSupported`, which defaults to `["0"]`. In OIDC Core, `"0"` means the authentication did not meet ISO/IEC 29115 level 1. To assert other classes, see [Authentication context](#authentication-context).
 
 ## ID token claims
 
@@ -63,7 +63,7 @@ oauthProvider({
 ```
 
 * In the authorization code flow, `profile` and `email` claims go to UserInfo, not the ID token. Add them in `customIdTokenClaims` if a client needs them in the ID token.
-* Better Auth owns the protocol claims (`iss`, `sub`, `aud`, `exp`, `nbf`, `iat`, `jti`, `nonce`, `sid`, `at_hash`, `c_hash`, `s_hash`, `auth_time`, `acr`, `amr`, `azp`). Custom values for these names are dropped with a warning log.
+* Entro Auth owns the protocol claims (`iss`, `sub`, `aud`, `exp`, `nbf`, `iat`, `jti`, `nonce`, `sid`, `at_hash`, `c_hash`, `s_hash`, `auth_time`, `acr`, `amr`, `azp`). Custom values for these names are dropped with a warning log.
 * Use URI-namespaced names for application claims, as [OIDC Core §5.1.2](https://openid.net/specs/openid-connect-core-1_0.html#AdditionalClaims) recommends.
 * To stop issuance, for example when the user has left the organization, throw from the function.
 
@@ -80,16 +80,16 @@ To assert a stronger authentication class in `acr`, or the methods the user sign
 * `acrValuesSupported` lists the `acr` values the provider may issue. Discovery advertises it as `acr_values_supported`. Include `"0"` if `resolve` can return no `acr`.
 * `resolve` returns the `acr` and `amr` the current session established. For requests with the `openid` scope, it runs once, when the user approves an authorization request, a device code, or a [CIBA (Client-Initiated Backchannel Authentication)](/docs/plugins/ciba) request on the provider's pages. It receives `user`, `session`, `client`, the approved `scopes`, the request `headers`, and `requestedAcrValues` (from `claims.id_token.acr` and `acr_values`). For the `openid` scope, it also runs when a plugin endpoint issues a code with [`issueAuthorizationCode`](/docs/plugins/oauth-provider/sign-in-flow#report-how-the-user-signed-in), and then receives the methods that endpoint reported as `amr`. [`completeCibaRequest`](/docs/plugins/ciba#decide-from-your-own-app) does not call `resolve`, and records the `acr` and `amr` you pass instead.
 
-Return only what the session proved. Better Auth does not record how a session signed in, so track it yourself. The example below marks sessions created by a completed two-factor challenge. Sessions created through a trusted device skip that challenge and stay unmarked.
+Return only what the session proved. Entro Auth does not record how a session signed in, so track it yourself. The example below marks sessions created by a completed two-factor challenge. Sessions created through a trusted device skip that challenge and stay unmarked.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth";
-import { jwt, twoFactor } from "better-auth/plugins";
-import { oauthProvider } from "@better-auth/oauth-provider";
+import { entroAuth } from "entro-auth";
+import { jwt, twoFactor } from "entro-auth/plugins";
+import { oauthProvider } from "@entro-auth/oauth-provider";
 
 const MFA = "urn:example:acr:mfa";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   session: {
     additionalFields: {
       twoFactorVerified: { type: "boolean", defaultValue: false, input: false },
@@ -180,7 +180,7 @@ Claims follow the granted [scopes](https://openid.net/specs/openid-connect-core-
 
 By default, UserInfo omits `name` when the user’s name is empty and `picture` when their image is empty. Your `customUserInfoClaims` callback can supply either claim, including an empty string. The default follows [OpenID Connect Core §5.3.2](https://openid.net/specs/openid-connect-core-1_0.html#UserInfoResponse).
 
-Better Auth returns a claim from the table above even when its scope was not granted, if all of these are true:
+Entro Auth returns a claim from the table above even when its scope was not granted, if all of these are true:
 
 * The client requests the claim through the [`claims.userinfo` parameter](https://openid.net/specs/openid-connect-core-1_0.html#IndividualClaimsRequests).
 * The claim appears in `claims_supported`.
@@ -188,9 +188,9 @@ Better Auth returns a claim from the table above even when its scope was not gra
 * The user has a value for the requested standard claim. The built-in resolvers omit missing values and skip empty names and images.
 * The access token is opaque. With a JWT access token, UserInfo returns only the claims its scopes cover.
 
-Better Auth does not fill in other requested names, such as `locale`. To return one on request, list it in `advertisedMetadata.claims_supported` together with the defaults you still want, as in [Discovery metadata](#discovery-metadata). Then read `requestedClaims` in `customUserInfoClaims`, described below.
+Entro Auth does not fill in other requested names, such as `locale`. To return one on request, list it in `advertisedMetadata.claims_supported` together with the defaults you still want, as in [Discovery metadata](#discovery-metadata). Then read `requestedClaims` in `customUserInfoClaims`, described below.
 
-Better Auth reads only the claim names under `claims.userinfo`. It ignores `essential`, `value`, and `values` there, and it ignores `claims.id_token` requests except `acr`. [OIDC Core §5.5.1](https://openid.net/specs/openid-connect-core-1_0.html#IndividualClaimsRequests) says a claim whose value does not match a requested `value` is left out of the response. It also says a mismatch on `sub` must cause the authentication to fail, and [§3.1.2.2](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequestValidation) says the provider must not reply with a token for a different user. Better Auth ignores a `value` on `sub` too. A client that requests a specific `sub` must check the `sub` it receives.
+Entro Auth reads only the claim names under `claims.userinfo`. It ignores `essential`, `value`, and `values` there, and it ignores `claims.id_token` requests except `acr`. [OIDC Core §5.5.1](https://openid.net/specs/openid-connect-core-1_0.html#IndividualClaimsRequests) says a claim whose value does not match a requested `value` is left out of the response. It also says a mismatch on `sub` must cause the authentication to fail, and [§3.1.2.2](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequestValidation) says the provider must not reply with a token for a different user. Entro Auth ignores a `value` on `sub` too. A client that requests a specific `sub` must check the `sub` it receives.
 
 To add claims to the [UserInfo response](https://openid.net/specs/openid-connect-core-1_0.html#UserInfoResponse), set `customUserInfoClaims`. It receives the `user`, the access token's `scopes`, the access token payload as `jwt`, and `requestedClaims`. `requestedClaims` lists the claim names requested through `claims.userinfo`. It also receives the access token's [`grantId`](/docs/plugins/oauth-provider/tokens#per-authorization-grant-id) when the token has one. An opaque token has one when it was issued with a refresh token or redeemed from an authorization code. A JWT access token carries the provider's `grant_id` claim, and so the callback receives it, only when `revocableJwtAccessTokens` is on. A claim you add with `customAccessTokenClaims` is in `jwt` either way. It returns an object of claims to add:
 
@@ -217,12 +217,12 @@ oauthProvider({
 
 Discovery then lists `"public"` and `"pairwise"` in `subject_types_supported`. A client opts in with `subject_type: "pairwise"` through dynamic registration or `adminCreateOAuthClient`. `createOAuthClient` ignores the field.
 
-Better Auth computes the value with HMAC-SHA256 over the client's **sector identifier** and the user ID, keyed with `pairwiseSecret` ([OIDC Core §8.1](https://openid.net/specs/openid-connect-core-1_0.html#PairwiseAlg)). Clients in different sectors always receive different `sub` values for the same user, and a client always receives the same `sub` for the same user. Better Auth assigns the sector when the client is created:
+Entro Auth computes the value with HMAC-SHA256 over the client's **sector identifier** and the user ID, keyed with `pairwiseSecret` ([OIDC Core §8.1](https://openid.net/specs/openid-connect-core-1_0.html#PairwiseAlg)). Clients in different sectors always receive different `sub` values for the same user, and a client always receives the same `sub` for the same user. Entro Auth assigns the sector when the client is created:
 
 * A client whose redirect URIs all use `https` gets the host of its first redirect URI, including any port. Clients on the same `https` host share a sector, so they receive the **same** pairwise `sub`.
 * Any other client gets a sector of its own. Examples are clients with an authority-free private-use redirect URI (`com.example.app:/callback`) or a loopback one (`http://localhost:8787/callback`). Any app can register a custom scheme, and any local process can listen on a loopback port, so those redirect URIs do not identify the client.
 
-Changing a client's redirect URIs recomputes its sector, so moving to another host changes the `sub` its users receive. Clients created before Better Auth stored sectors keep the sector of their first redirect URI host, so their users' `sub` does not change. Unrelated custom-scheme or loopback clients created before then can share a sector.
+Changing a client's redirect URIs recomputes its sector, so moving to another host changes the `sub` its users receive. Clients created before Entro Auth stored sectors keep the sector of their first redirect URI host, so their users' `sub` does not change. Unrelated custom-scheme or loopback clients created before then can share a sector.
 
 The calculation assumes that user IDs contain no dot. [OIDC Core §8.1](https://openid.net/specs/openid-connect-core-1_0.html#PairwiseAlg) says different sector identifiers must produce different subject values, and a dot in a user ID can break that. The built-in ID generators (the default, `uuid`, and `serial`) never produce a dot. If a custom [`advanced.database.generateId`](/docs/concepts/database#id-generation) function or your database assigns user IDs, make sure they contain no dot when you use pairwise subjects.
 
@@ -244,7 +244,7 @@ Resource servers that read `sub` from those tokens then see a different value fo
 
 The option also covers tokens from [delegation](/docs/plugins/oauth-provider/tokens#delegate-to-an-actor). Each user named in `act`, at every level, carries the `sub` that the token's client sees for that user. That is the same `sub` the client saw in the user's own access token. A service named in `act` keeps its client ID when its entry carries `sub_profile: "service"`, which token exchange sets on every service actor. An entry without `sub_profile`, such as one from a token delegated before the provider added it, is presented as a user. A user named in [`may_act`](/docs/plugins/oauth-provider/tokens#limit-who-may-act-with-may_act) is presented the same way.
 
-The token also carries a `ba_sub` claim: the user ID, and the token's `act` and `may_act` with user IDs, encrypted with a key derived from the Better Auth secret. Each token gets a fresh nonce, so the value does not link users across clients. UserInfo, introspection, and token exchange read the user from it. Resource servers should ignore it. Rotating the Better Auth secret without keeping the old one makes existing tokens inactive.
+The token also carries a `ba_sub` claim: the user ID, and the token's `act` and `may_act` with user IDs, encrypted with a key derived from the Entro Auth secret. Each token gets a fresh nonce, so the value does not link users across clients. UserInfo, introspection, and token exchange read the user from it. Resource servers should ignore it. Rotating the Entro Auth secret without keeping the old one makes existing tokens inactive.
 
 Endpoints you build on the [provider API](/docs/plugins/oauth-provider/reference) still receive the user ID in `sub`, and can call `resolveSubject` to get the value a client sees.
 
@@ -252,7 +252,7 @@ Endpoints you build on the [provider API](/docs/plugins/oauth-provider/reference
   `pairwiseSecret` must be at least 32 characters. Changing it changes every pairwise `sub` and breaks existing client accounts. Treat it as permanent.
 </Callout>
 
-`sector_identifier_uri` is not supported. All `redirect_uris` of a pairwise client must therefore share one host and port. Pairwise clients also cannot use custom-scheme redirect URIs with a host, such as `app://rp.example.com/callback`. Any app can claim a custom scheme. The host in such a URI therefore does not identify the client. Registration fails with `invalid_client_metadata` in either case. [OIDC Core §8.1](https://openid.net/specs/openid-connect-core-1_0.html#PairwiseAlg) and [OIDC Registration §2](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata) say a provider that uses pairwise subjects should use `sector_identifier_uri`. Better Auth does not read it. It rejects a registration that would need it instead of deriving a `sub` from the wrong sector.
+`sector_identifier_uri` is not supported. All `redirect_uris` of a pairwise client must therefore share one host and port. Pairwise clients also cannot use custom-scheme redirect URIs with a host, such as `app://rp.example.com/callback`. Any app can claim a custom scheme. The host in such a URI therefore does not identify the client. Registration fails with `invalid_client_metadata` in either case. [OIDC Core §8.1](https://openid.net/specs/openid-connect-core-1_0.html#PairwiseAlg) and [OIDC Registration §2](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata) say a provider that uses pairwise subjects should use `sector_identifier_uri`. Entro Auth does not read it. It rejects a registration that would need it instead of deriving a `sub` from the wrong sector.
 
 ## RP-initiated logout
 
@@ -270,8 +270,8 @@ await auth.api.adminCreateOAuthClient({
 ```
 
 * It accepts GET query parameters, a form-encoded POST body, or a JSON POST body. `authClient.oauth2.endSession()` sends a JSON body when you pass the fields directly.
-* A valid `id_token_hint` for the current browser session ends it immediately. Without one, or with a hint for a different session, the user must confirm first. In a browser, Better Auth serves the confirmation page.
-* Better Auth [redirects after logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#RedirectionAfterLogout) only when `post_logout_redirect_uri` exactly matches one of the client's registered `post_logout_redirect_uris`, and adds `state` only to that redirect. For example, `https://app.example.com/logout/` does not match a registered `https://app.example.com/logout`. Without a matching URI, a browser shows a logged-out page from Better Auth.
+* A valid `id_token_hint` for the current browser session ends it immediately. Without one, or with a hint for a different session, the user must confirm first. In a browser, Entro Auth serves the confirmation page.
+* Entro Auth [redirects after logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#RedirectionAfterLogout) only when `post_logout_redirect_uri` exactly matches one of the client's registered `post_logout_redirect_uris`, and adds `state` only to that redirect. For example, `https://app.example.com/logout/` does not match a registered `https://app.example.com/logout`. Without a matching URI, a browser shows a logged-out page from Entro Auth.
 * When clients registered for [front-channel logout](#front-channel-logout) must be notified, a browser gets the front-channel logout page instead. That page then redirects or shows the logged-out message.
 * An `id_token_hint` that fails validation gets one of these answers:
 
@@ -281,7 +281,7 @@ await auth.api.adminCreateOAuthClient({
 
   A disabled client gets 400 `invalid_client`, and a client without `enable_end_session` gets 401 `invalid_client`, before the hint is checked.
 
-  [RP-Initiated Logout §4](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#ValidationAndErrorHandling) says the provider must not redirect to the client when it detects an error in the request. Better Auth redirects after the user confirms.
+  [RP-Initiated Logout §4](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#ValidationAndErrorHandling) says the provider must not redirect to the client when it detects an error in the request. Entro Auth redirects after the user confirms.
 
 Enable this only for clients you trust. The client, or anyone holding an ID token it received, can end that token's session without confirmation, for these reasons:
 
@@ -310,7 +310,7 @@ oauthProvider({
 });
 ```
 
-Better Auth decides once, when it creates the client. Refreshing a metadata document never grants or removes the permission, and turning the option on does not change clients that already exist. To change it for one client later, call `adminUpdateOAuthClient` with only `enable_end_session`. That works on any client, including anonymous registrations and metadata document clients, which have no owner:
+Entro Auth decides once, when it creates the client. Refreshing a metadata document never grants or removes the permission, and turning the option on does not change clients that already exist. To change it for one client later, call `adminUpdateOAuthClient` with only `enable_end_session`. That works on any client, including anonymous registrations and metadata document clients, which have no owner:
 
 ```ts title="revoke-logout.ts"
 await auth.api.adminUpdateOAuthClient({
@@ -332,7 +332,7 @@ The [CIMD plugin](/docs/plugins/cimd) holds a metadata document client to a stri
 
 ## Back-channel logout
 
-To notify a client when a user's session ends, register a `backchannel_logout_uri` for it. The session can end in several ways, for example through sign-out, end-session, or admin revocation. Better Auth then sends a signed [Logout Token](https://openid.net/specs/openid-connect-backchannel-1_0.html#LogoutToken) to each client that registered a URI and holds tokens for that session:
+To notify a client when a user's session ends, register a `backchannel_logout_uri` for it. The session can end in several ways, for example through sign-out, end-session, or admin revocation. Entro Auth then sends a signed [Logout Token](https://openid.net/specs/openid-connect-backchannel-1_0.html#LogoutToken) to each client that registered a URI and holds tokens for that session:
 
 ```ts title="auth.ts"
 await auth.api.adminCreateOAuthClient({
@@ -347,10 +347,10 @@ await auth.api.adminCreateOAuthClient({
 
 * Recipients are found through the opaque access tokens and refresh tokens stored for the session. A client that holds only a JWT access token for it, such as after a `resource` request without `offline_access`, is not notified.
 * Logout Tokens carry `typ: logout+jwt`, always include `sid`, and live for 120 seconds. The JWT plugin signs them, so a client verifies them with your JWKS. Each [request](https://openid.net/specs/openid-connect-backchannel-1_0.html#BCRequest) has a 5 second timeout, which includes the DNS lookup, and is not retried.
-* When a session is deleted, Better Auth revokes the session's access tokens and its refresh tokens without `offline_access`, whether or not any client registered a `backchannel_logout_uri`. Introspection and UserInfo then reject those access tokens, but a resource server that verifies JWT access tokens locally keeps accepting them until they expire. An opaque access token issued by a refresh that runs while sign-out is in progress can also stay active until it expires, on databases that enforce the session foreign key. Refresh tokens with `offline_access` survive, as [§2.7](https://openid.net/specs/openid-connect-backchannel-1_0.html#BCActions) allows. A [password reset](#password-reset) can revoke those refresh tokens too. Tokens from the device authorization and [CIBA](/docs/plugins/ciba) grants have no associated session and survive sign-out.
+* When a session is deleted, Entro Auth revokes the session's access tokens and its refresh tokens without `offline_access`, whether or not any client registered a `backchannel_logout_uri`. Introspection and UserInfo then reject those access tokens, but a resource server that verifies JWT access tokens locally keeps accepting them until they expire. An opaque access token issued by a refresh that runs while sign-out is in progress can also stay active until it expires, on databases that enforce the session foreign key. Refresh tokens with `offline_access` survive, as [§2.7](https://openid.net/specs/openid-connect-backchannel-1_0.html#BCActions) allows. A [password reset](#password-reset) can revoke those refresh tokens too. Tokens from the device authorization and [CIBA](/docs/plugins/ciba) grants have no associated session and survive sign-out.
 * A new grant gets a refresh token only when it includes `offline_access`, and that token survives the end of the session. [RFC 10017 §6.3.2.3](https://www.rfc-editor.org/rfc/rfc10017.html#section-6.3.2.3) says authorization servers should link the lifetime of a refresh token to the user's authenticated session when the client is a browser-based app. The provider has no option that binds every refresh token to the session. A browser-based app whose tokens must end with the session has two choices. It can omit `offline_access`, which means it gets no refresh token and must authorize again when its access token expires. Or it can keep its tokens on a server that handles back-channel logout.
 * `backchannel_logout_uri` must be a public `https` URL with no credentials or fragment. Loopback, private, and metadata hosts are rejected with `invalid_client_metadata`. This registration check does not resolve DNS.
-* Before each delivery, Better Auth checks the stored URI again and resolves its host name. It skips that client and logs a warning when the lookup fails or any address is loopback, private, link-local (including cloud metadata), or otherwise not publicly routable. The session's tokens are still revoked. This stops a public-looking name whose DNS record points at an internal address from receiving the request.
+* Before each delivery, Entro Auth checks the stored URI again and resolves its host name. It skips that client and logs a warning when the lookup fails or any address is loopback, private, link-local (including cloud metadata), or otherwise not publicly routable. The session's tokens are still revoked. This stops a public-looking name whose DNS record points at an internal address from receiving the request.
 * The DNS check applies only on runtimes where `node:dns` resolves names. Elsewhere, only the host name check applies. The `fetch` that sends the request resolves the name again, so a DNS answer that changes between the two lookups, known as DNS rebinding, can still reach an internal address. For a strict guarantee, or if untrusted parties can register clients on your server, restrict outbound requests from the auth server to private networks at the network layer.
 * Clients registered through [CIMD](/docs/plugins/cimd) cannot use back-channel logout.
 
@@ -367,7 +367,7 @@ await auth.api.adminCreateOAuthClient({
 If a client runs on an internal network, its public-looking name can resolve to a private address, as in a split-horizon DNS setup. The delivery check then skips it. To deliver to it, add the origin of its `backchannel_logout_uri` to [`trustedOrigins`](/docs/reference/options#trustedorigins):
 
 ```ts title="auth.ts"
-export const auth = betterAuth({
+export const auth = entroAuth({
   trustedOrigins: ["https://app.internal.example.com"], // [!code highlight]
   plugins: [oauthProvider({ /* ... */ }), jwt()],
 });
@@ -379,13 +379,13 @@ An origin in `trustedOrigins` skips only the DNS check, because you vouch for wh
   Clients choose their own `backchannel_logout_uri`. Anyone who can register a client, including through [dynamic client registration](/docs/plugins/oauth-provider/clients#dynamic-client-registration), can point it at any host that a `trustedOrigins` entry matches, and the server then sends a Logout Token there without checking where the name resolves. Wildcard entries follow the [pattern rules](/docs/reference/options#wildcard-support), so a pattern such as `https://*.example.com`, which other features may already use, covers every host under it. The origin of your configured `baseURL` is always trusted. List exact origins, and never list a pattern that covers a name someone else can create.
 </Callout>
 
-Delivery uses the origins configured at initialization, whether you set them with an array, the `BETTER_AUTH_TRUSTED_ORIGINS` variable, or a callback. A callback runs once without a `Request` for this purpose. An origin that only a request supplies does not count, such as one a callback returns for a particular `Request` or the origin of the `Host` header when you set no `baseURL`, because the sign-out request comes from the party this check guards against.
+Delivery uses the origins configured at initialization, whether you set them with an array, the `ENTRO_AUTH_TRUSTED_ORIGINS` variable, or a callback. A callback runs once without a `Request` for this purpose. An origin that only a request supplies does not count, such as one a callback returns for a particular `Request` or the origin of the `Host` header when you set no `baseURL`, because the sign-out request comes from the party this check guards against.
 
 To find clients that stopped receiving tokens, search your logs for `back-channel logout to client <id> skipped`. The warning names the reason.
 
 ## Password reset
 
-A password reset is recovery from a compromised credential, so Better Auth revokes every access and refresh token stored for the user, including `offline_access` grants that no session holds. A grant created during the compromise would otherwise outlive the reset.
+A password reset is recovery from a compromised credential, so Entro Auth revokes every access and refresh token stored for the user, including `offline_access` grants that no session holds. A grant created during the compromise would otherwise outlive the reset.
 
 * It applies when [`emailAndPassword.revokeSessionsOnPasswordReset`](/docs/authentication/email-password#revoking-sessions-on-password-reset) is on and `revokeGrantsOnPasswordReset` is not `false`, for `/reset-password` and the reset endpoints of the [email OTP](/docs/plugins/email-otp) and [phone number](/docs/plugins/phone-number) plugins.
 * It runs from the reset itself, so it covers a user with no live session. A client that refreshes afterwards gets `400 invalid_grant` and must start a new authorization request.
@@ -397,7 +397,7 @@ The revocation also fails a refresh that is still issuing tokens for a revoked g
 
 ## Front-channel logout
 
-[Front-Channel Logout](https://openid.net/specs/openid-connect-frontchannel-1_0.html) notifies clients through the user's browser. When a user logs out at `/oauth2/end-session`, Better Auth renders a page with one hidden iframe per client that holds tokens on the session. Each iframe loads that client's `frontchannel_logout_uri`, so the client can clear its own session cookies. As with back-channel logout, Better Auth finds these clients through the opaque access tokens and refresh tokens stored for the session. A client that holds only a JWT access token gets no iframe.
+[Front-Channel Logout](https://openid.net/specs/openid-connect-frontchannel-1_0.html) notifies clients through the user's browser. When a user logs out at `/oauth2/end-session`, Entro Auth renders a page with one hidden iframe per client that holds tokens on the session. Each iframe loads that client's `frontchannel_logout_uri`, so the client can clear its own session cookies. As with back-channel logout, Entro Auth finds these clients through the opaque access tokens and refresh tokens stored for the session. A client that holds only a JWT access token gets no iframe.
 
 <Callout type="warn">
   The iframes are third-party content. Safari blocks third-party cookies, Firefox partitions them by default, and Chrome blocks them in Incognito and for users who turn them off. A client on a different site therefore often cannot see its session cookie inside the iframe. Front-channel logout is reliable only when your provider and its clients share a registrable domain, such as `auth.example.com` and `app.example.com`. Use [back-channel logout](#back-channel-logout) when clients run on other sites or when logout must not depend on the browser.
@@ -416,9 +416,9 @@ await auth.api.adminCreateOAuthClient({
 });
 ```
 
-Better Auth loads the URI with `iss` and `sid` query parameters added to any query it already has, replacing a registered `iss` or `sid`. `sid` matches the `sid` claim in the ID tokens issued to that client, so the client can ignore requests that don't match its current session. The client's endpoint should clear its session state and respond with `Cache-Control: no-store`. Setting `frontchannel_logout_session_required: true` is accepted and stored, but changes nothing, because Better Auth always sends both parameters.
+Entro Auth loads the URI with `iss` and `sid` query parameters added to any query it already has, replacing a registered `iss` or `sid`. `sid` matches the `sid` claim in the ID tokens issued to that client, so the client can ignore requests that don't match its current session. The client's endpoint should clear its session state and respond with `Cache-Control: no-store`. Setting `frontchannel_logout_session_required: true` is accepted and stored, but changes nothing, because Entro Auth always sends both parameters.
 
-Better Auth validates the `frontchannel_logout_uri` at registration and on every client update:
+Entro Auth validates the `frontchannel_logout_uri` at registration and on every client update:
 
 * It must be an absolute `http` or `https` URL with no fragment and no credentials.
 * An `http` URL must be on a loopback host. [`allowInsecureRedirectUri`](/docs/plugins/oauth-provider/clients#http-redirect-uris) does not apply to it.
@@ -429,7 +429,7 @@ A URI that fails validation is rejected with `invalid_client_metadata`.
 
 ### When the iframes are rendered
 
-Better Auth renders the page only when the session actually ends during a browser navigation to `/oauth2/end-session`, either with a verified `id_token_hint` or after the user confirms logout. If a `session.delete.before` hook vetoes the deletion, no client is notified. When no front-channel client holds tokens on the session, the endpoint redirects or shows the logged-out page as before.
+Entro Auth renders the page only when the session actually ends during a browser navigation to `/oauth2/end-session`, either with a verified `id_token_hint` or after the user confirms logout. If a `session.delete.before` hook vetoes the deletion, no client is notified. When no front-channel client holds tokens on the session, the endpoint redirects or shows the logged-out page as before.
 
 Front-channel logout does not run for:
 
@@ -444,5 +444,5 @@ After the iframes load, or after 3 seconds if a client doesn't respond, the page
 The page keeps the same Content Security Policy as the other logout pages, extended only with `frame-src` for the client origins and its own script. It sends `Referrer-Policy: no-referrer`, so the `id_token_hint` in the URL never reaches a client.
 
 <Callout type="info">
-  Better Auth advertises `frontchannel_logout_supported: true` and `frontchannel_logout_session_supported: true` on both `.well-known/openid-configuration` and `.well-known/oauth-authorization-server`, whether or not the JWT plugin is enabled.
+  Entro Auth advertises `frontchannel_logout_supported: true` and `frontchannel_logout_session_supported: true` on both `.well-known/openid-configuration` and `.well-known/oauth-authorization-server`, whether or not the JWT plugin is enabled.
 </Callout>

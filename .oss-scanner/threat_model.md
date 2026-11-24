@@ -2,7 +2,7 @@
 
 ## About this project
 
-Better Auth is an auth framework for TypeScript that developers own and run on
+Entro Auth is an auth framework for TypeScript that developers own and run on
 their own servers, with users stored in their own database.
 
 ## Trust boundaries
@@ -23,7 +23,7 @@ providers they register are not trusted like the application operator.
 ## How to exercise it
 
 - Run a single test file with `pnpm --filter <package> exec vitest run <path>`.
-- `getTestInstance()` from `packages/better-auth/src/test-utils` creates an
+- `getTestInstance()` from `packages/entro-auth/src/test-utils` creates an
   instance backed by in-memory SQLite.
 - The origin check is skipped in tests. Set
   `advanced: { disableOriginCheck: false }` for origin or CSRF findings.
@@ -32,7 +32,7 @@ providers they register are not trusted like the application operator.
 
 ## How you rate severity
 
-Rate impact on the application that uses Better Auth. In order of priority:
+Rate impact on the application that uses Entro Auth. In order of priority:
 
 1. Authentication bypass or session forgery
 2. Account takeover through password reset, email change, magic link, or OAuth

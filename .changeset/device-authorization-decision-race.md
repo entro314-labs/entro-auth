@@ -1,5 +1,5 @@
 ---
-"better-auth": minor
+"entro-auth": minor
 ---
 
 When the same device code is approved and denied at the same time, for example from two open approval pages, only the first decision now takes effect, and the other request fails with `invalid_request` and "Device code already processed". Previously, both requests reported success and the later one replaced the first, so a denied device could still receive tokens.

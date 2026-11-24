@@ -1,10 +1,6 @@
-import type { BetterAuthOptions } from "../types";
+import type { EntroAuthOptions } from "../types";
 import { resolveDatabaseSchemaIndexes } from "./database-index";
-import type {
-	BetterAuthDBSchema,
-	DBFieldAttribute,
-	DBTableIndex,
-} from "./type";
+import type { DBFieldAttribute, DBTableIndex, EntroAuthDBSchema } from "./type";
 
 function mergeTableIndexes(
 	...indexCollections: ReadonlyArray<readonly DBTableIndex[] | undefined>
@@ -26,7 +22,7 @@ function mergeTableIndexes(
 	return indexes;
 }
 
-const buildAuthTables = (options: BetterAuthOptions): BetterAuthDBSchema => {
+const buildAuthTables = (options: EntroAuthOptions): EntroAuthDBSchema => {
 	const pluginSchema = (options.plugins ?? []).reduce(
 		(acc, plugin) => {
 			const schema = plugin.schema;
@@ -81,7 +77,7 @@ const buildAuthTables = (options: BetterAuthOptions): BetterAuthDBSchema => {
 				},
 			},
 		},
-	} satisfies BetterAuthDBSchema;
+	} satisfies EntroAuthDBSchema;
 
 	const { user, session, account, verification, ...pluginTables } =
 		pluginSchema;
@@ -125,7 +121,7 @@ const buildAuthTables = (options: BetterAuthOptions): BetterAuthDBSchema => {
 			},
 			order: 4,
 		},
-	} satisfies BetterAuthDBSchema;
+	} satisfies EntroAuthDBSchema;
 
 	const sessionTable = {
 		session: {
@@ -192,7 +188,7 @@ const buildAuthTables = (options: BetterAuthOptions): BetterAuthDBSchema => {
 			},
 			order: 2,
 		},
-	} satisfies BetterAuthDBSchema;
+	} satisfies EntroAuthDBSchema;
 
 	const authTables = {
 		user: {
@@ -344,12 +340,12 @@ const buildAuthTables = (options: BetterAuthOptions): BetterAuthDBSchema => {
 			: {}),
 		...pluginTables,
 		...(shouldAddRateLimitTable ? rateLimitTable : {}),
-	} satisfies BetterAuthDBSchema;
+	} satisfies EntroAuthDBSchema;
 
 	return authTables;
 };
 
-export function getAuthTablesWithResolvedIndexes(options: BetterAuthOptions) {
+export function getAuthTablesWithResolvedIndexes(options: EntroAuthOptions) {
 	const tables = buildAuthTables(options);
 	const indexesByTable = resolveDatabaseSchemaIndexes(
 		Object.values(tables)
@@ -366,5 +362,5 @@ export function getAuthTablesWithResolvedIndexes(options: BetterAuthOptions) {
 	return { indexesByTable, tables };
 }
 
-export const getAuthTables = (options: BetterAuthOptions): BetterAuthDBSchema =>
+export const getAuthTables = (options: EntroAuthOptions): EntroAuthDBSchema =>
 	getAuthTablesWithResolvedIndexes(options).tables;

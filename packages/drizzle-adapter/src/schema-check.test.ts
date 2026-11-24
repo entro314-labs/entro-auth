@@ -1,11 +1,11 @@
-import type { BetterAuthOptions } from "@better-auth/core";
-import type { DBFieldAttribute } from "@better-auth/core/db";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import type { DBFieldAttribute } from "@entro-auth/core/db";
 import {
 	getExpectedSchema,
 	runtimeSchemaCheckFor,
 	SchemaMismatchError,
 	schemaCheckFor,
-} from "@better-auth/core/db/internal";
+} from "@entro-auth/core/db/internal";
 import { relations } from "drizzle-orm";
 import { pgTable, text } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
@@ -16,7 +16,7 @@ import { findDrizzleSchemaProblems } from "./schema-check";
 const secret = "test-secret-that-is-at-least-32-chars-long!!";
 
 /**
- * Column builders for the fields Better Auth writes, typed loosely on purpose.
+ * Column builders for the fields Entro Auth writes, typed loosely on purpose.
  */
 function columnsFor(fields: Record<string, DBFieldAttribute>) {
 	const columns: Record<string, ReturnType<typeof text>> = {
@@ -31,7 +31,7 @@ function columnsFor(fields: Record<string, DBFieldAttribute>) {
 /**
  * Every table this configuration writes, declared the way `auth generate` would.
  */
-function tablesFor(options: BetterAuthOptions, usePlural = false) {
+function tablesFor(options: EntroAuthOptions, usePlural = false) {
 	const schema: Record<string, unknown> = {};
 	for (const [name, table] of Object.entries(
 		getExpectedSchema(options, { usePlural }),
@@ -94,7 +94,7 @@ describe("findDrizzleSchemaProblems", () => {
 	});
 
 	it("follows renamed models and fields", () => {
-		const options: BetterAuthOptions = {
+		const options: EntroAuthOptions = {
 			user: { modelName: "member", fields: { emailVerified: "verified" } },
 		};
 		const schema = tablesFor(options);

@@ -1,21 +1,21 @@
 ---
 icon: installation
 title: Installation
-description: Learn how to configure Better Auth in your project.
+description: Learn how to configure Entro Auth in your project.
 ---
 
 <Steps>
   <Step>
     ### Install the Package
 
-    Let's start by adding Better Auth to your project:
+    Let's start by adding Entro Auth to your project:
 
     ```package-install
-    better-auth
+    entro-auth
     ```
 
     <Callout type="info">
-      If you're using a separate client and server setup, make sure to install Better Auth in both parts of your project.
+      If you're using a separate client and server setup, make sure to install Entro Auth in both parts of your project.
     </Callout>
   </Step>
 
@@ -29,24 +29,24 @@ description: Learn how to configure Better Auth in your project.
     A secret value used for encryption and hashing. It must be at least 32 characters and generated with high entropy. Click the button below to generate one. You can also use `openssl rand -base64 32` to generate one.
 
     ```txt title=".env"
-    BETTER_AUTH_SECRET=
+    ENTRO_AUTH_SECRET=
     ```
 
     <GenerateSecret />
 
     <Callout type="info">
-      Need to rotate your secret later? You can use `BETTER_AUTH_SECRETS` (plural) to roll over to a new secret without invalidating existing data. See the [`secrets` option](/docs/reference/options#secrets) for details.
+      Need to rotate your secret later? You can use `ENTRO_AUTH_SECRETS` (plural) to roll over to a new secret without invalidating existing data. See the [`secrets` option](/docs/reference/options#secrets) for details.
     </Callout>
 
     2. **Set Base URL**
 
     ```txt title=".env"
-    BETTER_AUTH_URL=http://localhost:3000 # Base URL of your app
+    ENTRO_AUTH_URL=http://localhost:3000 # Base URL of your app
     ```
   </Step>
 
   <Step>
-    ### Create A Better Auth Instance
+    ### Create A Entro Auth Instance
 
     Create a file named `auth.ts` in one of these locations:
 
@@ -56,12 +56,12 @@ description: Learn how to configure Better Auth in your project.
 
     You can also nest any of these folders under `src/`, `app/` or `server/` folder. (e.g. `src/lib/auth.ts`, `app/lib/auth.ts`).
 
-    And in this file, import Better Auth and create your auth instance. Make sure to export the auth instance with the variable name `auth` or as a `default` export.
+    And in this file, import Entro Auth and create your auth instance. Make sure to export the auth instance with the variable name `auth` or as a `default` export.
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
+    import { entroAuth } from "entro-auth";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       //...
     });
     ```
@@ -70,20 +70,20 @@ description: Learn how to configure Better Auth in your project.
   <Step>
     ### Configure Database
 
-    Better Auth requires a database to store user data.
-    You can easily configure Better Auth to use SQLite, PostgreSQL, or MySQL, and more!
+    Entro Auth requires a database to store user data.
+    You can easily configure Entro Auth to use SQLite, PostgreSQL, or MySQL, and more!
 
     <Callout>
-      You can also configure Better Auth to work in a stateless mode if you don't configure a database. See [Stateless Session Management](/docs/concepts/session-management#stateless-session-management) for more information. Note that most plugins will require a database.
+      You can also configure Entro Auth to work in a stateless mode if you don't configure a database. See [Stateless Session Management](/docs/concepts/session-management#stateless-session-management) for more information. Note that most plugins will require a database.
     </Callout>
 
     <Tabs items={["sqlite", "postgres", "mysql"]}>
       <Tab value="sqlite">
         ```ts title="auth.ts"
-        import { betterAuth } from "better-auth";
+        import { entroAuth } from "entro-auth";
         import Database from "better-sqlite3";
 
-        export const auth = betterAuth({
+        export const auth = entroAuth({
             database: new Database("./sqlite.db"),
         })
         ```
@@ -91,10 +91,10 @@ description: Learn how to configure Better Auth in your project.
 
       <Tab value="postgres">
         ```ts title="auth.ts"
-        import { betterAuth } from "better-auth";
+        import { entroAuth } from "entro-auth";
         import { Pool } from "pg";
 
-        export const auth = betterAuth({
+        export const auth = entroAuth({
             database: new Pool({
                 // connection options
             }),
@@ -104,10 +104,10 @@ description: Learn how to configure Better Auth in your project.
 
       <Tab value="mysql">
         ```ts title="auth.ts"
-        import { betterAuth } from "better-auth";
+        import { entroAuth } from "entro-auth";
         import { createPool } from "mysql2/promise";
 
-        export const auth = betterAuth({
+        export const auth = entroAuth({
             database: createPool({
                 // connection options
             }),
@@ -121,11 +121,11 @@ description: Learn how to configure Better Auth in your project.
     <Tabs items={["drizzle", "prisma", "mongodb"]}>
       <Tab value="drizzle">
         ```ts title="auth.ts"
-        import { betterAuth } from "better-auth";
-        import { drizzleAdapter } from "better-auth/adapters/drizzle";
+        import { entroAuth } from "entro-auth";
+        import { drizzleAdapter } from "entro-auth/adapters/drizzle";
         import { db } from "@/db"; // your drizzle instance
 
-        export const auth = betterAuth({
+        export const auth = entroAuth({
             database: drizzleAdapter(db, {
                 provider: "pg", // or "mysql", "sqlite"
             }),
@@ -135,11 +135,11 @@ description: Learn how to configure Better Auth in your project.
 
       <Tab value="prisma">
         ```ts title="auth.ts"
-        import { betterAuth } from "better-auth";
-        import { prismaAdapter } from "better-auth/adapters/prisma";
+        import { entroAuth } from "entro-auth";
+        import { prismaAdapter } from "entro-auth/adapters/prisma";
         import { prisma } from "@/lib/prisma"; // your prisma client instance
 
-        export const auth = betterAuth({
+        export const auth = entroAuth({
             database: prismaAdapter(prisma, {
                 provider: "postgresql", // or "mysql", "sqlite", ...etc
             }),
@@ -152,11 +152,11 @@ description: Learn how to configure Better Auth in your project.
 
       <Tab value="mongodb">
         ```ts title="auth.ts"
-        import { betterAuth } from "better-auth";
-        import { mongodbAdapter } from "better-auth/adapters/mongodb";
+        import { entroAuth } from "entro-auth";
+        import { mongodbAdapter } from "entro-auth/adapters/mongodb";
         import { client } from "@/db"; // your mongodb client
 
-        export const auth = betterAuth({
+        export const auth = entroAuth({
             database: mongodbAdapter(client.db(), { client }),
         });
         ```
@@ -172,7 +172,7 @@ description: Learn how to configure Better Auth in your project.
 
     <Callout>
       If you’re using a database adapter (Drizzle, Prisma, MongoDB, or a community adapter),
-      consider importing `betterAuth` from `better-auth/minimal` instead of `better-auth` to reduce bundle size.
+      consider importing `entroAuth` from `entro-auth/minimal` instead of `entro-auth` to reduce bundle size.
       See [Bundle Size Optimization](/docs/guides/optimizing-for-performance#bundle-size-optimization) for more information.
     </Callout>
   </Step>
@@ -180,7 +180,7 @@ description: Learn how to configure Better Auth in your project.
   <Step>
     ### Create Database Tables
 
-    Better Auth includes a CLI tool to help manage the schema required by the library.
+    Entro Auth includes a CLI tool to help manage the schema required by the library.
 
     * **Generate**: This command generates an ORM schema or SQL migration file.
 
@@ -189,13 +189,13 @@ description: Learn how to configure Better Auth in your project.
     </Callout>
 
     ```package-install
-    npx auth@latest generate
+    npx @entro-auth/cli@latest generate
     ```
 
     * **Migrate**: This command creates the required tables directly in the database. (Available only for the built-in Kysely adapter)
 
       ```package-install
-      npx auth@latest migrate
+      npx @entro-auth/cli@latest migrate
       ```
 
     see the [CLI documentation](/docs/concepts/cli) for more information.
@@ -208,12 +208,12 @@ description: Learn how to configure Better Auth in your project.
   <Step>
     ### Authentication Methods
 
-    Configure the authentication methods you want to use. Better Auth comes with built-in support for email/password, and social sign-on providers.
+    Configure the authentication methods you want to use. Entro Auth comes with built-in support for email/password, and social sign-on providers.
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
+    import { entroAuth } from "entro-auth";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       //...other options // [!code highlight]
       emailAndPassword: { // [!code highlight]
         enabled: true, // [!code highlight]
@@ -240,7 +240,7 @@ description: Learn how to configure Better Auth in your project.
     Create a new file or route in your framework's designated catch-all route handler. This route should handle requests for the path `/api/auth/*` (unless you've configured a different base path).
 
     <Callout>
-      Better Auth supports any backend framework with standard Request and Response
+      Entro Auth supports any backend framework with standard Request and Response
       objects and offers helper functions for popular frameworks.
     </Callout>
 
@@ -248,7 +248,7 @@ description: Learn how to configure Better Auth in your project.
       <Tab value="next-js-app-router">
         ```ts title="/app/api/auth/[...all]/route.ts"
         import { auth } from "@/lib/auth"; // path to your auth file
-        import { toNextJsHandler } from "better-auth/next-js";
+        import { toNextJsHandler } from "entro-auth/next-js";
 
         export const { POST, GET } = toNextJsHandler(auth);
         ```
@@ -257,7 +257,7 @@ description: Learn how to configure Better Auth in your project.
       <Tab value="next-js-pages-router">
         ```ts title="/pages/api/auth/[...all].ts"
         import { auth } from "@/lib/auth"; // path to your auth file
-        import { toNodeHandler } from "better-auth/node";
+        import { toNodeHandler } from "entro-auth/node";
 
         // Disallow body parsing, we will parse it manually
         export const config = { api: { bodyParser: false } };
@@ -278,7 +278,7 @@ description: Learn how to configure Better Auth in your project.
       <Tab value="svelte-kit">
         ```ts title="hooks.server.ts"
         import { auth } from "#lib/auth.js"; // SvelteKit 2: "$lib/auth"
-        import { svelteKitHandler } from "better-auth/svelte-kit";
+        import { svelteKitHandler } from "entro-auth/svelte-kit";
         import { building } from "$app/env"; // SvelteKit 2: "$app/environment"
 
         export async function handle({ event, resolve }) {
@@ -305,7 +305,7 @@ description: Learn how to configure Better Auth in your project.
       <Tab value="solid-start">
         ```ts title="/routes/api/auth/*all.ts"
         import { auth } from "~/lib/auth"; // path to your auth file
-        import { toSolidStartHandler } from "better-auth/solid-start";
+        import { toSolidStartHandler } from "entro-auth/solid-start";
 
         export const { GET, POST } = toSolidStartHandler(auth);
         ```
@@ -366,7 +366,7 @@ description: Learn how to configure Better Auth in your project.
 
         ```ts title="server.ts"
         import express from "express";
-        import { toNodeHandler } from "better-auth/node";
+        import { toNodeHandler } from "entro-auth/node";
         import { auth } from "./auth";
 
         const app = express();
@@ -374,11 +374,11 @@ description: Learn how to configure Better Auth in your project.
 
         app.all("/api/auth/*", toNodeHandler(auth));
 
-        // Mount body-parsing middleware after the Better Auth handler.
+        // Mount body-parsing middleware after the Entro Auth handler.
         app.use(express.json());
 
         app.listen(port, () => {
-            console.log(`Better Auth app listening on port ${port}`);
+            console.log(`Entro Auth app listening on port ${port}`);
         });
         ```
 
@@ -405,17 +405,17 @@ description: Learn how to configure Better Auth in your project.
         import { Elysia, Context } from "elysia";
         import { auth } from "./auth";
 
-        const betterAuthView = (context: Context) => {
-            const BETTER_AUTH_ACCEPT_METHODS = ["POST", "GET"]
+        const entroAuthView = (context: Context) => {
+            const ENTRO_AUTH_ACCEPT_METHODS = ["POST", "GET"]
             // validate request method
-            if(BETTER_AUTH_ACCEPT_METHODS.includes(context.request.method)) {
+            if(ENTRO_AUTH_ACCEPT_METHODS.includes(context.request.method)) {
                 return auth.handler(context.request);
             } else {
                 context.error(405)
             }
         }
 
-        const app = new Elysia().all("/api/auth/*", betterAuthView).listen(3000);
+        const app = new Elysia().all("/api/auth/*", entroAuthView).listen(3000);
 
         console.log(
         `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`
@@ -443,15 +443,15 @@ description: Learn how to configure Better Auth in your project.
         ```
 
         <Callout type="info">
-          When you call functions that need to set cookies (like `signInEmail` or `signUpEmail`), you'll need to handle cookie setting for TanStack Start. Better Auth provides a `tanstackStartCookies` plugin to automatically handle this for you.
+          When you call functions that need to set cookies (like `signInEmail` or `signUpEmail`), you'll need to handle cookie setting for TanStack Start. Entro Auth provides a `tanstackStartCookies` plugin to automatically handle this for you.
 
           For React (TanStack Start with React):
 
           ```ts title="src/lib/auth.ts"
-          import { betterAuth } from "better-auth";
-          import { tanstackStartCookies } from "better-auth/tanstack-start";
+          import { entroAuth } from "entro-auth";
+          import { tanstackStartCookies } from "entro-auth/tanstack-start";
 
-          export const auth = betterAuth({
+          export const auth = entroAuth({
               //...your config
               plugins: [tanstackStartCookies()] // make sure this is the last plugin in the array
           })
@@ -460,10 +460,10 @@ description: Learn how to configure Better Auth in your project.
           For Solid.js (TanStack Start with Solid):
 
           ```ts title="src/lib/auth.ts"
-          import { betterAuth } from "better-auth";
-          import { tanstackStartCookies } from "better-auth/tanstack-start/solid";
+          import { entroAuth } from "entro-auth";
+          import { tanstackStartCookies } from "entro-auth/tanstack-start/solid";
 
-          export const auth = betterAuth({
+          export const auth = entroAuth({
               //...your config
               plugins: [tanstackStartCookies()] // make sure this is the last plugin in the array
           })
@@ -487,9 +487,9 @@ description: Learn how to configure Better Auth in your project.
   <Step>
     ### Create Client Instance
 
-    The client-side library helps you interact with the auth server. Better Auth comes with a client for all the popular web frameworks, including vanilla JavaScript.
+    The client-side library helps you interact with the auth server. Entro Auth comes with a client for all the popular web frameworks, including vanilla JavaScript.
 
-    1. Import `createAuthClient` from the package for your framework (e.g., "better-auth/react" for React).
+    1. Import `createAuthClient` from the package for your framework (e.g., "entro-auth/react" for React).
     2. Call the function to create your client.
     3. Pass the base URL of your auth server. (If the auth server is running on the same domain as your client, you can skip this step.)
 
@@ -506,7 +506,7 @@ description: Learn how to configure Better Auth in your project.
     >
       <Tab value="vanilla">
         ```ts title="lib/auth-client.ts"
-        import { createAuthClient } from "better-auth/client"
+        import { createAuthClient } from "entro-auth/client"
         export const authClient = createAuthClient({
             /** The base URL of the server (optional if you're using the same domain) */ // [!code highlight]
             baseURL: "http://localhost:3000" // [!code highlight]
@@ -516,7 +516,7 @@ description: Learn how to configure Better Auth in your project.
 
       <Tab value="react" title="lib/auth-client.ts">
         ```ts title="lib/auth-client.ts"
-        import { createAuthClient } from "better-auth/react"
+        import { createAuthClient } from "entro-auth/react"
         export const authClient = createAuthClient({
             /** The base URL of the server (optional if you're using the same domain) */ // [!code highlight]
             baseURL: "http://localhost:3000" // [!code highlight]
@@ -526,7 +526,7 @@ description: Learn how to configure Better Auth in your project.
 
       <Tab value="vue" title="lib/auth-client.ts">
         ```ts title="lib/auth-client.ts"
-        import { createAuthClient } from "better-auth/vue"
+        import { createAuthClient } from "entro-auth/vue"
         export const authClient = createAuthClient({
             /** The base URL of the server (optional if you're using the same domain) */ // [!code highlight]
             baseURL: "http://localhost:3000" // [!code highlight]
@@ -536,7 +536,7 @@ description: Learn how to configure Better Auth in your project.
 
       <Tab value="svelte" title="lib/auth-client.ts">
         ```ts title="lib/auth-client.ts"
-        import { createAuthClient } from "better-auth/svelte"
+        import { createAuthClient } from "entro-auth/svelte"
         export const authClient = createAuthClient({
             /** The base URL of the server (optional if you're using the same domain) */ // [!code highlight]
             baseURL: "http://localhost:3000" // [!code highlight]
@@ -546,7 +546,7 @@ description: Learn how to configure Better Auth in your project.
 
       <Tab value="solid" title="lib/auth-client.ts">
         ```ts title="lib/auth-client.ts"
-        import { createAuthClient } from "better-auth/solid"
+        import { createAuthClient } from "entro-auth/solid"
         export const authClient = createAuthClient({
             /** The base URL of the server (optional if you're using the same domain) */ // [!code highlight]
             baseURL: "http://localhost:3000" // [!code highlight]
@@ -567,6 +567,6 @@ description: Learn how to configure Better Auth in your project.
   <Step>
     ### 🎉 That's it!
 
-    That's it! You're now ready to use better-auth in your application. Continue to [basic usage](/docs/basic-usage) to learn how to use the auth instance to sign in users.
+    That's it! You're now ready to use entro-auth in your application. Continue to [basic usage](/docs/basic-usage) to learn how to use the auth instance to sign in users.
   </Step>
 </Steps>

@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  */
 const trust = vi.hoisted(() => ({ ca: "" }));
 
-vi.mock(import("@better-auth/core/utils/host"), async (importOriginal) => ({
+vi.mock(import("@entro-auth/core/utils/host"), async (importOriginal) => ({
 	...(await importOriginal()),
 	classifyHost: (host: string) => {
 		const canonical = host.replace(/^\[|\]$/g, "");

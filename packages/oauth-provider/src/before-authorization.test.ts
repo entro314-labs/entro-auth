@@ -1,8 +1,8 @@
-import { APIError } from "better-auth/api";
-import { generateRandomString } from "better-auth/crypto";
-import { generateCodeChallenge } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import { APIError } from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
+import { generateCodeChallenge } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProvider } from "./oauth";
@@ -322,7 +322,7 @@ describe("beforeAuthorization", async () => {
  */
 describe("beforeAuthorization with issueAuthorizationCode", async () => {
 	const { createAuthEndpoint, sessionMiddleware } = await import(
-		"better-auth/api"
+		"entro-auth/api"
 	);
 	const { getOAuthProviderApi } = await import("./token");
 	let policy: (

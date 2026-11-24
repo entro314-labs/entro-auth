@@ -8,7 +8,7 @@ description: WeChat provider setup and usage.
   <Step>
     ### Get your WeChat Credentials
 
-    To use WeChat sign in, you need to register a website application on the [WeChat Open Platform](https://open.weixin.qq.com/), set the `Authorization Callback Domain` to the better auth domain and get your App ID and App Secret.
+    To use WeChat sign in, you need to register a website application on the [WeChat Open Platform](https://open.weixin.qq.com/), set the `Authorization Callback Domain` to the entro auth domain and get your App ID and App Secret.
   </Step>
 
   <Step>
@@ -17,9 +17,9 @@ description: WeChat provider setup and usage.
     To configure the provider, you need to import the provider and pass it to the `socialProviders` option of the auth instance.
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
+    import { entroAuth } from "entro-auth"
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         socialProviders: {
             wechat: { // [!code highlight]
                 clientId: process.env.WECHAT_CLIENT_ID, // [!code highlight]
@@ -34,7 +34,7 @@ description: WeChat provider setup and usage.
     You can customize the WeChat provider with additional options:
 
     ```ts title="auth.ts"
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         socialProviders: {
             wechat: {
                 clientId: process.env.WECHAT_CLIENT_ID,
@@ -57,7 +57,7 @@ description: WeChat provider setup and usage.
     * `provider`: The provider to use. It should be set to `wechat`.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "better-auth/client"
+    import { createAuthClient } from "entro-auth/client"
     const authClient = createAuthClient()
 
     const signIn = async () => {

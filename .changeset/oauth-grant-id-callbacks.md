@@ -1,5 +1,5 @@
 ---
-"@better-auth/oauth-provider": minor
+"@entro-auth/oauth-provider": minor
 ---
 
 Claim callbacks and `customTokenResponseFields` now receive `grantId`, which identifies one authorization and stays the same across refresh-token rotation.

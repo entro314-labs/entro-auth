@@ -1,9 +1,9 @@
 import { base64Url } from "@better-auth/utils/base64";
 import { hex } from "@better-auth/utils/hex";
 import { logger } from "../../env";
-import type { BetterAuthOptions } from "../../types";
+import type { EntroAuthOptions } from "../../types";
 import { generateId as defaultGenerateId } from "../../utils/id";
-import type { BetterAuthDBSchema, DBFieldAttribute } from "../type";
+import type { DBFieldAttribute, EntroAuthDBSchema } from "../type";
 import { initGetDefaultModelName } from "./get-default-model-name";
 
 let warnedSerialDeterministicId = false;
@@ -26,14 +26,14 @@ let warnedSerialDeterministicId = false;
  * `@db.ObjectId`), the first 12 bytes become 24 hex characters, the only id
  * that column accepts. Every other column keeps the base64url digest.
  *
- * @internal Shared by Better Auth packages; not a supported public API.
+ * @internal Shared by Entro Auth packages; not a supported public API.
  * @param digest - A hash of the guarded value, at least 16 bytes long.
  * @param target - The adapter the record is written through and its model.
  * Optional so plugins built against an older core keep working.
  */
 export function encodeDeterministicId(
 	digest: Uint8Array,
-	options: Pick<BetterAuthOptions, "advanced">,
+	options: Pick<EntroAuthOptions, "advanced">,
 	target?: {
 		adapter: { options?: Record<string, unknown> | undefined };
 		model: string;
@@ -73,8 +73,8 @@ export const initGetIdField = ({
 	supportsUUIDs,
 }: {
 	usePlural?: boolean;
-	schema: BetterAuthDBSchema;
-	options: BetterAuthOptions;
+	schema: EntroAuthDBSchema;
+	options: EntroAuthOptions;
 	disableIdGeneration?: boolean;
 	customIdGenerator?: ((props: { model: string }) => string) | undefined;
 	supportsUUIDs?: boolean;

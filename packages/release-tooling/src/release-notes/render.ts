@@ -76,7 +76,7 @@ export function formatReleaseBody(
 	if (minorMatch) {
 		const blogSlug = `${minorMatch[1]}-${minorMatch[2]}`;
 		lines.push(
-			`**Blog post:** [Better Auth ${minorMatch[1]}.${minorMatch[2]}](https://better-auth.com/blog/${blogSlug})`,
+			`**Blog post:** [Entro Auth ${minorMatch[1]}.${minorMatch[2]}](https://better-auth.com/blog/${blogSlug})`,
 			"",
 		);
 	}
@@ -117,8 +117,8 @@ export function formatReleaseBody(
 	}
 
 	const packageOrder = [...grouped.keys()].sort((a, b) => {
-		if (a === "better-auth") return -1;
-		if (b === "better-auth") return 1;
+		if (a === "entro-auth") return -1;
+		if (b === "entro-auth") return 1;
 		const aBreaking = grouped
 			.get(a)!
 			.filter((entry) => entry.changeType === "breaking").length;

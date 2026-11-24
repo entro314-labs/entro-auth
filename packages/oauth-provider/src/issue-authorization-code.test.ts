@@ -2,13 +2,13 @@ import {
 	APIError,
 	createAuthEndpoint,
 	sessionMiddleware,
-} from "better-auth/api";
-import { setSessionCookie } from "better-auth/cookies";
-import { generateRandomString } from "better-auth/crypto";
-import { deriveDpopJkt, generateCodeChallenge } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthPlugin } from "better-auth/types";
+} from "entro-auth/api";
+import { setSessionCookie } from "entro-auth/cookies";
+import { generateRandomString } from "entro-auth/crypto";
+import { deriveDpopJkt, generateCodeChallenge } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import type { JWK } from "jose";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -115,7 +115,7 @@ describe("provider.issueAuthorizationCode", async () => {
 				},
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	const { auth, client, signInWithTestUser } = await getTestInstance({
 		baseURL: `${authServerBaseUrl}/api/auth/`,
@@ -651,7 +651,7 @@ describe("provider.issueAuthorizationCode hook isolation", async () => {
 				},
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	const { auth, client, signInWithTestUser } = await getTestInstance({
 		baseURL: "http://localhost:3000/api/auth/",
@@ -756,7 +756,7 @@ describe.each([
 					},
 				),
 			},
-		} satisfies BetterAuthPlugin;
+		} satisfies EntroAuthPlugin;
 
 		const { auth, client, signInWithTestUser } = await getTestInstance({
 			baseURL: "http://localhost:3000/api/auth/",
@@ -892,7 +892,7 @@ describe("provider.issueAuthorizationCode with required DPoP nonces", async () =
 				},
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	const { auth, client, signInWithTestUser } = await getTestInstance({
 		baseURL: "http://localhost:3000/api/auth",
@@ -1065,7 +1065,7 @@ describe("provider.issueAuthorizationCode after a sign-in in the same request", 
 					}),
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	const { auth, client, signInWithTestUser, testUser } = await getTestInstance({
 		baseURL: "http://localhost:3000/api/auth/",
@@ -1212,7 +1212,7 @@ describe("provider.issueAuthorizationCode with caller-supplied amr", async () =>
 				},
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	async function setup(
 		authenticationContext?: Parameters<
@@ -1403,7 +1403,7 @@ describe("provider.issueAuthorizationCode with serverContext", async () => {
 				},
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	// What `customTokenResponseFields` saw on each authorization_code exchange.
 	const seen: (Record<string, unknown> | undefined)[] = [];

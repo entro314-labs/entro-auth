@@ -1,7 +1,7 @@
 import { betterFetch } from "@better-fetch/fetch";
 import { decodeJwt } from "jose";
 import { logger } from "../env";
-import { BetterAuthError } from "../error";
+import { EntroAuthError } from "../error";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -53,10 +53,10 @@ export const paybin = (options: PaybinOptions) => {
 				logger.error(
 					"Client Id and Client Secret is required for Paybin. Make sure to provide them in the options.",
 				);
-				throw new BetterAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
+				throw new EntroAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
 			}
 			if (!codeVerifier) {
-				throw new BetterAuthError("codeVerifier is required for Paybin");
+				throw new EntroAuthError("codeVerifier is required for Paybin");
 			}
 			const _scopes = options.disableDefaultScope
 				? []

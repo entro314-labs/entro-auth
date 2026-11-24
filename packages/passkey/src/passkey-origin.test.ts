@@ -1,5 +1,5 @@
-import type { BetterAuthOptions } from "@better-auth/core";
-import { getTestInstance } from "better-auth/test";
+import type { EntroAuthOptions } from "@entro-auth/core";
+import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Passkey } from ".";
 import { passkey } from ".";
@@ -66,7 +66,7 @@ const mockRegistrationVerification = {
 /**
  * Seeds a credential and challenge so verification reaches the WebAuthn check.
  */
-async function prepareAuthentication<O extends Partial<BetterAuthOptions>>(
+async function prepareAuthentication<O extends Partial<EntroAuthOptions>>(
 	instance: Awaited<ReturnType<typeof getTestInstance<O, {}>>>,
 	headers: Headers,
 	origin = RP_ORIGIN,

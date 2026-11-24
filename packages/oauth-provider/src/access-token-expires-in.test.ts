@@ -1,12 +1,12 @@
-import { generateRandomString } from "better-auth/crypto";
+import { generateRandomString } from "entro-auth/crypto";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	refreshAccessTokenRequest,
-} from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth/types";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthOptions, EntroAuthPlugin } from "entro-auth/types";
 import { decodeJwt } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";
@@ -44,7 +44,7 @@ const issueDirectly = {
 			},
 		});
 	},
-} satisfies BetterAuthPlugin;
+} satisfies EntroAuthPlugin;
 
 function createSecondaryStorage() {
 	const store = new Map<string, string>();
@@ -83,7 +83,7 @@ function createSecondaryStorage() {
 
 async function setup(
 	providerOptions?: Partial<OAuthOptions<Scope[]>>,
-	authOptions?: Partial<BetterAuthOptions>,
+	authOptions?: Partial<EntroAuthOptions>,
 ) {
 	const { auth, client, signInWithTestUser, testUser } = await getTestInstance(
 		{

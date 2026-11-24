@@ -1,8 +1,8 @@
-import type { BetterAuthOptions } from "better-auth";
-import { generateRandomString } from "better-auth/crypto";
-import { generateCodeChallenge } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import type { EntroAuthOptions } from "entro-auth";
+import { generateRandomString } from "entro-auth/crypto";
+import { generateCodeChallenge } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";
@@ -22,7 +22,7 @@ async function setup(
 		pushedAuthorizationRequests: { enabled: true },
 	},
 	authOptions: Pick<
-		BetterAuthOptions,
+		EntroAuthOptions,
 		"secondaryStorage" | "session" | "verification"
 	> = {},
 ) {

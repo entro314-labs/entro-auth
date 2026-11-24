@@ -69,8 +69,8 @@ describe("appendQueryParams", () => {
 	])("should reject ambiguous relative URLs", (params) => {
 		for (const input of [
 			"//evil.example.com",
-			"//better-auth.invalid/path",
-			`/\\better-auth.invalid/path`,
+			"//entro-auth.invalid/path",
+			`/\\entro-auth.invalid/path`,
 		]) {
 			expect(() => appendQueryParams(input, params)).toThrow(
 				"Expected an absolute or root-relative URL",

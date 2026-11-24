@@ -23,32 +23,32 @@ import {
 import { TrustedBy } from "./trusted-by";
 
 const mcpCommands = [
-	{ name: "Cursor", command: "npx auth mcp --cursor" },
-	{ name: "Claude Code", command: "npx auth mcp --claude-code" },
-	{ name: "Open Code", command: "npx auth mcp --open-code" },
-	{ name: "Manual", command: "npx auth mcp --manual" },
+	{ name: "Cursor", command: "npx @entro-auth/cli mcp --cursor" },
+	{ name: "Claude Code", command: "npx @entro-auth/cli mcp --claude-code" },
+	{ name: "Open Code", command: "npx @entro-auth/cli mcp --open-code" },
+	{ name: "Manual", command: "npx @entro-auth/cli mcp --manual" },
 ];
 
-const aiPromptText = `Set up authentication in my project using Better Auth (better-auth npm package).
+const aiPromptText = `Set up authentication in my project using Entro Auth (entro-auth npm package).
 
-1. Install better-auth. If I already have a database configured in this project, use that — don't set up a new one.
+1. Install entro-auth. If I already have a database configured in this project, use that — don't set up a new one.
 
-2. Create lib/auth.ts — call betterAuth() with:
+2. Create lib/auth.ts — call entroAuth() with:
    - My existing database connection (or a new SQLite/Postgres setup if none exists)
    - emailAndPassword enabled
    - Any social providers if I have OAuth credentials in my env
 
 3. Create lib/auth-client.ts — use the correct framework import:
-   - React/Next.js: "better-auth/react"
-   - Vue: "better-auth/vue"
-   - Svelte: "better-auth/svelte"
-   - Vanilla: "better-auth/client"
+   - React/Next.js: "entro-auth/react"
+   - Vue: "entro-auth/vue"
+   - Svelte: "entro-auth/svelte"
+   - Vanilla: "entro-auth/client"
 
 4. Add the API route handler for my framework (e.g. app/api/auth/[...all]/route.ts for Next.js App Router).
 
-5. Add BETTER_AUTH_SECRET to my .env if it doesn't exist (generate a 32+ char secret).
+5. Add ENTRO_AUTH_SECRET to my .env if it doesn't exist (generate a 32+ char secret).
 
-6. Run npx auth migrate to apply database migrations.
+6. Run npx @entro-auth/cli migrate to apply database migrations.
 
 Refer to better-auth.com/docs for exact API and plugin syntax.`;
 
@@ -290,7 +290,7 @@ function InstallBlock() {
 													npx
 												</span>{" "}
 												<span className="text-neutral-700 dark:text-neutral-300">
-													skills add better-auth/skills
+													skills add entro-auth/skills
 												</span>
 											</>
 										) : (
@@ -307,9 +307,7 @@ function InstallBlock() {
 									<div className="relative">
 										{mode === "skills" ? (
 											<button
-												onClick={() =>
-													copy("npx skills add better-auth/skills")
-												}
+												onClick={() => copy("npx skills add entro-auth/skills")}
 												className="text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors p-1"
 												aria-label="Copy command"
 											>
@@ -339,7 +337,7 @@ function InstallBlock() {
 											</button>
 										) : (
 											<button
-												onClick={() => copy("npx auth init")}
+												onClick={() => copy("npx @entro-auth/cli init")}
 												className="text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors p-1"
 												aria-label="Copy command"
 											>
@@ -523,14 +521,14 @@ function InstallBlock() {
 							) : (
 								<div className="bg-neutral-100/50 dark:bg-[#050505] px-5 py-4">
 									<p className="text-[13px] font-medium text-neutral-700 dark:text-neutral-200 leading-relaxed">
-										Set up authentication in my project using Better Auth.
+										Set up authentication in my project using Entro Auth.
 									</p>
 									<div className="relative mt-1.5">
 										<p className="text-[11px] text-neutral-400 dark:text-neutral-500 leading-relaxed line-clamp-2">
-											Install better-auth. If I already have a database
+											Install entro-auth. If I already have a database
 											configured, use that. Create lib/auth.ts with{" "}
 											<code className="text-neutral-500 dark:text-neutral-400">
-												betterAuth()
+												entroAuth()
 											</code>
 											, create auth-client.ts, add the route handler, run
 											migrations...
@@ -1980,8 +1978,8 @@ export function HeroReadMe({
 									<div className="flex-1 border-t border-foreground/10" />
 								</div>
 								<p className="text-[15px] sm:text-base text-foreground/75 dark:text-foreground/65 leading-relaxed">
-									Connect to our infrastructure and power your self-hosted
-									Better Auth with a dashboard, audit logs, security detection,
+									Connect to our infrastructure and power your self-hosted Entro
+									Auth with a dashboard, audit logs, security detection,
 									enterprise features, and more.
 								</p>
 							</div>

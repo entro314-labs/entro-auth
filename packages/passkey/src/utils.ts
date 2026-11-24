@@ -1,8 +1,8 @@
 import type {
-	BetterAuthOptions,
+	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@better-auth/core";
-import { safeJSONParse } from "@better-auth/core/utils/json";
+} from "@entro-auth/core";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import type { PasskeyOptions } from "./types";
 
@@ -90,7 +90,7 @@ function getReportedOrigin(clientDataJSON: unknown): string | null {
  */
 export function wildcardHostCoversRpID(
 	options: PasskeyOptions,
-	baseURL: BetterAuthOptions["baseURL"],
+	baseURL: EntroAuthOptions["baseURL"],
 ) {
 	const rpID = options.rpID;
 	if (!rpID || typeof baseURL !== "object") {

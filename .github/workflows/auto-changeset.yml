@@ -64,7 +64,7 @@ jobs:
           cache: pnpm
 
       - name: Install release tooling
-        run: pnpm install --frozen-lockfile --filter @better-auth/release-tooling
+        run: pnpm install --frozen-lockfile --filter @entro-auth/release-tooling
 
       - name: Analyze PR
         id: analyze
@@ -73,7 +73,7 @@ jobs:
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           PR_NUMBER: ${{ github.event.issue.number }}
           FORCE: 'true'
-        run: pnpm --filter @better-auth/release-tooling auto-changeset
+        run: pnpm --filter @entro-auth/release-tooling auto-changeset
 
       - name: Clean up previous bot comments
         env:

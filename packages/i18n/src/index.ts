@@ -1,9 +1,6 @@
-import type {
-	BetterAuthPlugin,
-	GenericEndpointContext,
-} from "@better-auth/core";
-import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
-import { parseCookies } from "better-auth/cookies";
+import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
+import { APIError, createAuthMiddleware, isAPIError } from "entro-auth/api";
+import { parseCookies } from "entro-auth/cookies";
 import type { I18nOptions, LocaleDetectionStrategy } from "./types";
 import { PACKAGE_VERSION } from "./version";
 
@@ -14,8 +11,8 @@ export type {
 	TranslationDictionary,
 } from "./types";
 
-declare module "@better-auth/core" {
-	interface BetterAuthPluginRegistry<AuthOptions, Options> {
+declare module "@entro-auth/core" {
+	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		i18n: {
 			creator: typeof i18n;
 		};
@@ -42,16 +39,16 @@ function parseAcceptLanguage(header: string | null): string[] {
 }
 
 /**
- * i18n plugin for Better Auth
+ * i18n plugin for Entro Auth
  *
  * Translates error messages based on detected locale.
  *
  * @example
  * ```ts
- * import { betterAuth } from "better-auth";
- * import { i18n } from "@better-auth/i18n";
+ * import { entroAuth } from "entro-auth";
+ * import { i18n } from "@entro-auth/i18n";
  *
- * export const auth = betterAuth({
+ * export const auth = entroAuth({
  *   plugins: [
  *     i18n({
  *       translations: {
@@ -187,7 +184,7 @@ export const i18n = <Locales extends string[]>(
 		},
 
 		options: opts,
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 };
 
 export type * from "./types";

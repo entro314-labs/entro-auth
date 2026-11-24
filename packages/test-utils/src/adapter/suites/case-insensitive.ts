@@ -1,5 +1,5 @@
-import type { User } from "@better-auth/core/db";
-import { createTestSuite } from "@better-auth/test-utils/adapter";
+import type { User } from "@entro-auth/core/db";
+import { createTestSuite } from "@entro-auth/test-utils/adapter";
 import { expect } from "vitest";
 
 /**

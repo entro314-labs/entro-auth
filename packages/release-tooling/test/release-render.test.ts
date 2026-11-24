@@ -29,9 +29,7 @@ function renderReleaseRewrites(
 	breaking = false,
 	changesetDescription = "Avoid duplicate session requests.",
 ): CommandResult {
-	const directory = mkdtempSync(
-		resolve(tmpdir(), "better-auth-release-notes-"),
-	);
+	const directory = mkdtempSync(resolve(tmpdir(), "entro-auth-release-notes-"));
 	const manifestPath = resolve(directory, "manifest.json");
 	const rewritesPath = resolve(directory, "rewrites.json");
 	const outputPath = resolve(directory, "final.md");
@@ -45,16 +43,16 @@ function renderReleaseRewrites(
 				commitRef: "86faaee",
 				previousTag: "v1.6.27",
 				packageMetadata: {
-					"better-auth": {
+					"entro-auth": {
 						newPackage: false,
 						referenceLabel: "CHANGELOG",
 						referenceUrl:
-							"https://github.com/better-auth/better-auth/blob/86faaee/packages/better-auth/CHANGELOG.md",
+							"https://github.com/better-auth/better-auth/blob/86faaee/packages/entro-auth/CHANGELOG.md",
 					},
 				},
 				entries: [
 					{
-						id: "pr-10769:better-auth",
+						id: "pr-10769:entro-auth",
 						rewriteKey: "pr-10769",
 						title: "fix(client): avoid duplicate requests",
 						changesetDescription,
@@ -62,7 +60,7 @@ function renderReleaseRewrites(
 						author: "bytaesu",
 						commitAuthors: [],
 						domain: "core",
-						packageName: "better-auth",
+						packageName: "entro-auth",
 						changeType: breaking ? "breaking" : "fix",
 						breaking,
 					},
@@ -104,16 +102,16 @@ describe("AI release-note rewrites", () => {
 			commitRef: "0123456789abcdef0123456789abcdef01234567",
 			previousTag: "v1.9.0",
 			packageMetadata: {
-				"better-auth": {
+				"entro-auth": {
 					newPackage: false,
 					referenceLabel: "CHANGELOG",
 					referenceUrl:
-						"https://github.com/better-auth/better-auth/blob/0123456789abcdef0123456789abcdef01234567/packages/better-auth/CHANGELOG.md",
+						"https://github.com/better-auth/better-auth/blob/0123456789abcdef0123456789abcdef01234567/packages/entro-auth/CHANGELOG.md",
 				},
 			},
 			entries: [
 				{
-					id: "pr-42:better-auth",
+					id: "pr-42:entro-auth",
 					rewriteKey: "pr-42",
 					title:
 						"Read [the migration guide](https://example.com) and notify @maintainers",
@@ -123,12 +121,12 @@ describe("AI release-note rewrites", () => {
 					author: "octocat",
 					commitAuthors: [],
 					domain: "core",
-					packageName: "better-auth",
+					packageName: "entro-auth",
 					changeType: "breaking",
 					breaking: true,
 				},
 				{
-					id: "pr-43:better-auth",
+					id: "pr-43:entro-auth",
 					rewriteKey: "pr-43",
 					title: "Changed session refresh behavior\n\nInjected paragraph",
 					changesetDescription: "Update custom session refresh integrations.",
@@ -136,7 +134,7 @@ describe("AI release-note rewrites", () => {
 					author: "octocat",
 					commitAuthors: [],
 					domain: "core",
-					packageName: "better-auth",
+					packageName: "entro-auth",
 					changeType: "breaking",
 					breaking: true,
 				},
@@ -176,7 +174,7 @@ describe("AI release-note rewrites", () => {
 		expect(result.output).toContain(
 			"Prevented duplicate session requests during React Suspense retries",
 		);
-		expect(result.output).toContain("## `better-auth`");
+		expect(result.output).toContain("## `entro-auth`");
 		expect(result.output).toContain("@bytaesu");
 	});
 
@@ -401,15 +399,15 @@ describe("AI release-note rewrites", () => {
 				commitRef: "0123456789abcdef0123456789abcdef01234567",
 				previousTag: "v1.9.0",
 				packageMetadata: {
-					"better-auth": metadata,
-					"@better-auth/sso": metadata,
+					"entro-auth": metadata,
+					"@entro-auth/sso": metadata,
 				},
 				entries: [
-					{ ...entry, id: "pr-42:better-auth", packageName: "better-auth" },
+					{ ...entry, id: "pr-42:entro-auth", packageName: "entro-auth" },
 					{
 						...entry,
-						id: "pr-42:@better-auth/sso",
-						packageName: "@better-auth/sso",
+						id: "pr-42:@entro-auth/sso",
+						packageName: "@entro-auth/sso",
 					},
 				],
 			},
@@ -433,7 +431,7 @@ describe("AI release-note rewrites", () => {
 				commitRef: "0123456789abcdef0123456789abcdef01234567",
 				previousTag: "v1.9.0",
 				packageMetadata: {
-					"better-auth": {
+					"entro-auth": {
 						newPackage: false,
 						referenceLabel: "CHANGELOG",
 						referenceUrl:
@@ -442,7 +440,7 @@ describe("AI release-note rewrites", () => {
 				},
 				entries: [
 					{
-						id: "pr-42:better-auth",
+						id: "pr-42:entro-auth",
 						rewriteKey: "pr-42",
 						title: "fix: require explicit migration",
 						changesetDescription: null,
@@ -450,7 +448,7 @@ describe("AI release-note rewrites", () => {
 						author: "octocat",
 						commitAuthors: ["octocat", "jane-doe"],
 						domain: "core",
-						packageName: "better-auth",
+						packageName: "entro-auth",
 						changeType: "fix",
 						breaking: false,
 					},
@@ -466,7 +464,7 @@ describe("AI release-note rewrites", () => {
 
 	it("allows safe identifiers inside inline code", () => {
 		const title =
-			"Fixed `@better-auth/sso` configurations using `Auth<Options>`";
+			"Fixed `@entro-auth/sso` configurations using `Auth<Options>`";
 		const result = renderReleaseRewrites({
 			rewrites: [{ id: "pr-10769", title, migration: null }],
 		});

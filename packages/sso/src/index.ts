@@ -1,5 +1,5 @@
-import type { AuthContext, BetterAuthPlugin, Verification } from "better-auth";
-import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import type { AuthContext, EntroAuthPlugin, Verification } from "entro-auth";
+import { createAuthMiddleware, getSessionFromCtx } from "entro-auth/api";
 import { XMLValidator } from "fast-xml-parser";
 import { SAML_SESSION_BY_ID_PREFIX } from "./constants";
 import { assignOrganizationByDomain } from "./linking";
@@ -96,8 +96,8 @@ export type {
 	SSOUserResolutionInput,
 };
 
-declare module "@better-auth/core" {
-	interface BetterAuthPluginRegistry<AuthOptions, Options> {
+declare module "@entro-auth/core" {
+	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		sso: {
 			creator: typeof sso;
 		};
@@ -348,7 +348,7 @@ export function sso<O extends SSOOptions>(
 
 export function sso<O extends SSOOptions>(
 	options?: O | undefined,
-): BetterAuthPlugin {
+): EntroAuthPlugin {
 	assertNoAdditionalFieldCollisions(options);
 	const optionsWithStore = options as O;
 
@@ -554,5 +554,5 @@ export function sso<O extends SSOOptions>(
 			SSOProvider: {} as InferSSOProvider<O>,
 		},
 		options: options as NoInfer<O>,
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 }

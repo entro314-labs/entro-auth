@@ -1,8 +1,8 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { logger } from "@better-auth/core/env";
-import { isAPIError } from "better-auth/api";
-import { stripAccessTokenAuthorizationScheme } from "better-auth/oauth2";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { logger } from "@entro-auth/core/env";
 import { APIError } from "better-call";
+import { isAPIError } from "entro-auth/api";
+import { stripAccessTokenAuthorizationScheme } from "entro-auth/oauth2";
 import {
 	destructureCredentials,
 	extractClientCredentials,

@@ -422,7 +422,7 @@ export type ProviderOptions<Profile extends object = object> = {
 	 * on the provider account when it is created or updated.
 	 *
 	 * Called only when set, after the provider tokens and profile are verified.
-	 * Better Auth treats the returned values as provider input, like
+	 * Entro Auth treats the returned values as provider input, like
 	 * `mapProfileToUser`. It ignores keys that are not declared account fields,
 	 * fields marked `input: false`, values that are `undefined`, and its own
 	 * account columns (`id`, `userId`, `providerId`, `accountId`, token and

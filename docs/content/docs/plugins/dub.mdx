@@ -1,7 +1,7 @@
 ---
 icon: pluginsDub
 title: Dub
-description: Better Auth Plugin for Lead Tracking using Dub links and OAuth Linking
+description: Entro Auth Plugin for Lead Tracking using Dub links and OAuth Linking
 ---
 
 [Dub](https://dub.co/) is an open source modern link management platform for entrepreneurs, creators, and growth teams.
@@ -37,11 +37,11 @@ This plugins allows you to track leads when a user signs up using a Dub link. It
     Add the plugin to your auth config:
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
+    import { entroAuth } from "entro-auth"
     import { dubAnalytics } from "@dub/better-auth"
     import { dub } from "dub"
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         plugins: [
             dubAnalytics({
                 dubClient: new Dub()
@@ -60,12 +60,12 @@ By default, the plugin will track sign up events as leads. You can disable this 
 
 ```ts
 import { dubAnalytics } from "@dub/better-auth";
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 import { Dub } from "dub";
 
 const dub = new Dub();
 
-const betterAuth = betterAuth({
+const entroAuth = entroAuth({
   plugins: [
     dubAnalytics({
       dubClient: dub,
@@ -96,7 +96,7 @@ dubAnalytics({
 And in the client, you need to use the `dubAnalyticsClient` plugin.
 
 ```ts
-import { createAuthClient } from "better-auth/client";
+import { createAuthClient } from "entro-auth/client";
 import { dubAnalyticsClient } from "@dub/better-auth/client";
 
 const authClient = createAuthClient({

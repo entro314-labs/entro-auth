@@ -1,7 +1,7 @@
 ---
 icon: pluginsOneTap
 title: One Tap
-description: One Tap plugin for Better Auth
+description: One Tap plugin for Entro Auth
 ---
 
 The One Tap plugin allows users to log in with a single tap using Google's One Tap API. The plugin
@@ -16,10 +16,10 @@ provides a simple way to integrate One Tap into your application, handling the c
     Add the One Tap plugin to your auth configuration:
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth";
-    import { oneTap } from "better-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "entro-auth";
+    import { oneTap } from "entro-auth/plugins"; // [!code highlight]
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         plugins: [
             oneTap({
               clientId: process.env.GOOGLE_CLIENT_ID as string, // [!code highlight]
@@ -35,8 +35,8 @@ provides a simple way to integrate One Tap into your application, handling the c
     Add the client plugin and specify where the user should be redirected after sign-in or if additional verification (like 2FA) is needed.
 
     ```ts
-    import { createAuthClient } from "better-auth/client";
-    import { oneTapClient } from "better-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "entro-auth/client";
+    import { oneTapClient } from "entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [

@@ -26,16 +26,16 @@ description: Cloudflare provider setup and usage.
   <Step>
     ### Configure the provider
 
-    To configure the provider, pass the `clientId` and `clientSecret` to `socialProviders.cloudflare` in your auth configuration. The provider requests `user-details.read` by default so Better Auth can read the user's profile details from the Cloudflare API `/user` endpoint (`https://api.cloudflare.com/client/v4/user`).
+    To configure the provider, pass the `clientId` and `clientSecret` to `socialProviders.cloudflare` in your auth configuration. The provider requests `user-details.read` by default so Entro Auth can read the user's profile details from the Cloudflare API `/user` endpoint (`https://api.cloudflare.com/client/v4/user`).
 
     <Callout>
       Cloudflare's OIDC `userinfo` endpoint only returns the `sub` claim, so the provider reads the user's email and name from the Cloudflare API `/user` endpoint instead. This requires the `user-details.read` scope to be granted on your OAuth client.
     </Callout>
 
     ```ts title="auth.ts"
-    import { betterAuth } from "better-auth"
+    import { entroAuth } from "entro-auth"
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         socialProviders: {
             cloudflare: { // [!code highlight]
                 clientId: process.env.CLOUDFLARE_CLIENT_ID as string, // [!code highlight]
@@ -67,18 +67,18 @@ For the full list of options supported by all social providers, check the [Provi
 
 ### Scopes
 
-Cloudflare OAuth scope names correspond to Cloudflare API token permission names. Select the scopes your application needs when creating the OAuth client. Better Auth does not limit which Cloudflare scopes you can request; pass any scope IDs that are configured on your Cloudflare OAuth client.
+Cloudflare OAuth scope names correspond to Cloudflare API token permission names. Select the scopes your application needs when creating the OAuth client. Entro Auth does not limit which Cloudflare scopes you can request; pass any scope IDs that are configured on your Cloudflare OAuth client.
 
-The provider requests `user-details.read` by default. Configure it as a required scope on the Cloudflare OAuth client, because Better Auth needs it to read the user's email from the `/user` endpoint. If it is optional, a user can decline it and sign-in cannot complete.
+The provider requests `user-details.read` by default. Configure it as a required scope on the Cloudflare OAuth client, because Entro Auth needs it to read the user's email from the `/user` endpoint. If it is optional, a user can decline it and sign-in cannot complete.
 
 To request additional Cloudflare API scopes, select them on your Cloudflare OAuth client and add their exact scope IDs with the `scope` option.
 
 For example:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
+import { entroAuth } from "entro-auth"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     socialProviders: {
         cloudflare: {
             clientId: process.env.CLOUDFLARE_CLIENT_ID as string,
@@ -100,9 +100,9 @@ export const auth = betterAuth({
 Use `tokenEndpointAuth` to configure the authentication method, which defaults to `client_secret_basic` when `clientSecret` is set.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
+import { entroAuth } from "entro-auth"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     socialProviders: {
         cloudflare: {
             clientId: process.env.CLOUDFLARE_CLIENT_ID as string,
@@ -116,9 +116,9 @@ export const auth = betterAuth({
 If your Cloudflare OAuth client is configured with `client_secret_post`, set `tokenEndpointAuth` to `{ method: "client_secret_post" }`:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
+import { entroAuth } from "entro-auth"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     socialProviders: {
         cloudflare: {
             clientId: process.env.CLOUDFLARE_CLIENT_ID as string,
@@ -131,12 +131,12 @@ export const auth = betterAuth({
 
 ### Clients without a secret
 
-Cloudflare's [OAuth flow guidance](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/#choose-a-flow) requires clients that cannot securely store a secret, such as browser-based, mobile, desktop, or CLI applications, to use the Authorization Code flow with PKCE (`S256`) and `token_endpoint_auth_method` set to `none`. For one of these clients, omit `clientSecret` and set `tokenEndpointAuth` to `{ method: "none" }`. Better Auth supplies the PKCE challenge and verifier during the authorization flow.
+Cloudflare's [OAuth flow guidance](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/#choose-a-flow) requires clients that cannot securely store a secret, such as browser-based, mobile, desktop, or CLI applications, to use the Authorization Code flow with PKCE (`S256`) and `token_endpoint_auth_method` set to `none`. For one of these clients, omit `clientSecret` and set `tokenEndpointAuth` to `{ method: "none" }`. Entro Auth supplies the PKCE challenge and verifier during the authorization flow.
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
+import { entroAuth } from "entro-auth"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     socialProviders: {
         cloudflare: {
             clientId: process.env.CLOUDFLARE_CLIENT_ID as string,
@@ -161,9 +161,9 @@ Promotion requires a client name, logo, client URL, scopes, and DNS TXT verifica
 The default configuration is sufficient for signing users in. If your application needs long-lived access to the Cloudflare API, configure the OAuth client with both the `authorization_code` and `refresh_token` grant types, then request the `offline_access` scope explicitly:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
+import { entroAuth } from "entro-auth"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     socialProviders: {
         cloudflare: {
             clientId: process.env.CLOUDFLARE_CLIENT_ID as string,
@@ -183,10 +183,10 @@ The provider reads the user's profile from the Cloudflare API `/user` endpoint. 
 Cloudflare's `/user` endpoint does not expose an email-verification status, so the account email is treated as unverified (`emailVerified: false`) by default. If your application verifies the email through another trusted mechanism, return that result from `mapProfileToUser`:
 
 ```ts title="auth.ts"
-import { betterAuth } from "better-auth"
+import { entroAuth } from "entro-auth"
 import { verifyEmailOwnership } from "@/lib/email-verification"
 
-export const auth = betterAuth({
+export const auth = entroAuth({
     socialProviders: {
         cloudflare: {
             clientId: process.env.CLOUDFLARE_CLIENT_ID as string,

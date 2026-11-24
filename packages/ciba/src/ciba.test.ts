@@ -1,16 +1,16 @@
+import { base64Url } from "@better-auth/utils/base64";
+import { createHash } from "@better-auth/utils/hash";
 import type {
 	OAuthActorClaim,
 	OAuthAuthenticationContext,
 	OAuthBeforeTokenIssuanceInput,
 	OAuthClient,
-} from "@better-auth/oauth-provider";
-import { oauthProvider } from "@better-auth/oauth-provider";
-import { base64Url } from "@better-auth/utils/base64";
-import { createHash } from "@better-auth/utils/hash";
-import { APIError } from "better-auth/api";
-import { deriveDpopJkt } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+} from "@entro-auth/oauth-provider";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { APIError } from "entro-auth/api";
+import { deriveDpopJkt } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import type { JWK } from "jose";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

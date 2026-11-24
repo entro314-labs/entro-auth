@@ -2,19 +2,19 @@
 icon: referenceInstrumentation
 sidebarTitle: "Instrumentation"
 title: Instrumentation (Experimental)
-description: Distributed tracing for Better Auth
+description: Distributed tracing for Entro Auth
 ---
 
 <Callout type="warning">
   OpenTelemetry instrumentation is experimental and may change in future releases. The API and span structure are subject to change.
 </Callout>
 
-Better Auth is instrumented through [OpenTelemetry](https://opentelemetry.io/) for distributed tracing. Spans are emitted for endpoints, hooks, database operations and the plugin lifecycle.
-The goal of this instrumentation is to provide better insights into the behavior of your Better Auth instance, helping you debug issues and optimize performance.
+Entro Auth is instrumented through [OpenTelemetry](https://opentelemetry.io/) for distributed tracing. Spans are emitted for endpoints, hooks, database operations and the plugin lifecycle.
+The goal of this instrumentation is to provide better insights into the behavior of your Entro Auth instance, helping you debug issues and optimize performance.
 
 ## Setup
 
-Better Auth uses the OpenTelemetry API to create spans. For traces to be collected and exported, at minimum, you must configure a **TracerProvider** and a **SpanExporter** in your application.
+Entro Auth uses the OpenTelemetry API to create spans. For traces to be collected and exported, at minimum, you must configure a **TracerProvider** and a **SpanExporter** in your application.
 
 For setup instructions, see the official OpenTelemetry documentation:
 
@@ -22,12 +22,12 @@ For setup instructions, see the official OpenTelemetry documentation:
 
 ## Disable Instrumentation
 
-To prevent Better Auth from creating OpenTelemetry spans, set `experimental.instrumentation.enabled` to `false`:
+To prevent Entro Auth from creating OpenTelemetry spans, set `experimental.instrumentation.enabled` to `false`:
 
 ```ts
-import { betterAuth } from "better-auth";
+import { entroAuth } from "entro-auth";
 
-export const auth = betterAuth({
+export const auth = entroAuth({
   experimental: {
     instrumentation: {
       enabled: false,
@@ -40,7 +40,7 @@ Instrumentation is enabled by default. Disabling it affects only this auth insta
 
 ## Supported Spans
 
-The following spans are supported by Better Auth:
+The following spans are supported by Entro Auth:
 
 ### Endpoint Spans
 
@@ -52,7 +52,7 @@ The following spans are supported by Better Auth:
 **Attributes:**
 
 * `http.route` - The **route template** (low cardinality)
-* `better_auth.operation_id` - The operation identifier (e.g `getSession`)
+* `entro_auth.operation_id` - The operation identifier (e.g `getSession`)
 
 The following global hooks are supported:
 
@@ -62,10 +62,10 @@ The following global hooks are supported:
 | `hook after {route} {source}`  | After-hook for an auth endpoint  | When an `after` hook runs for the route |
 
 * **Attributes:**
-  * `better_auth.hook.type` - The hook type (e.g. `before` or `after`)
-  * `better_auth.context` - Execution context: `"user"` for global hooks, `"plugin:{pluginId}"` for plugin-registered hooks
+  * `entro_auth.hook.type` - The hook type (e.g. `before` or `after`)
+  * `entro_auth.context` - Execution context: `"user"` for global hooks, `"plugin:{pluginId}"` for plugin-registered hooks
   * `http.route` - The **route template** (low cardinality)
-  * `better_auth.operation_id` - The operation identifier (e.g `getSession`)
+  * `entro_auth.operation_id` - The operation identifier (e.g `getSession`)
 
 Middlewares are also supported:
 
@@ -77,8 +77,8 @@ Middlewares are also supported:
 
 **Attributes:**
 
-* `better_auth.hook.type` - The hook type: `"onRequest"`, `"onResponse"`, or `"middleware"`
-* `better_auth.context` - Execution context: `"plugin:{pluginId}"` (e.g. `plugin:bearer`, `plugin:test-plugin`)
+* `entro_auth.hook.type` - The hook type: `"onRequest"`, `"onResponse"`, or `"middleware"`
+* `entro_auth.context` - Execution context: `"plugin:{pluginId}"` (e.g. `plugin:bearer`, `plugin:test-plugin`)
 * `http.route` - The **route template** (low cardinality) on middleware spans only
 * `http.response.status_code` - The HTTP response status code (onResponse only)
 
@@ -103,6 +103,6 @@ Additionally, when defined, the following spans are also emitted for database ho
 
 * **Operations:** `create`, `update`, `updateMany`, `delete` (used for both single delete and `deleteMany` calls)
 * **Attributes:**
-  * `better_auth.hook.type` - The hook type (e.g. `create.before`, `create.after`, `update.before`)
-  * `better_auth.context` - Execution context: `"user"` or `"plugin:{pluginId}"`
+  * `entro_auth.hook.type` - The hook type (e.g. `create.before`, `create.after`, `update.before`)
+  * `entro_auth.context` - Execution context: `"user"` or `"plugin:{pluginId}"`
   * `db.collection.name` - The database collection/model name (e.g. `user`)

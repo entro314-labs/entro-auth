@@ -9,7 +9,7 @@ export function createMetadata(override: Metadata): Metadata {
 			description: override.description ?? undefined,
 			url: "https://better-auth.com",
 			images: "/og.png",
-			siteName: "Better Auth",
+			siteName: "Entro Auth",
 			...override.openGraph,
 		},
 		twitter: {

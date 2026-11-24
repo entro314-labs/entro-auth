@@ -1,15 +1,15 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { BetterAuthError } from "@better-auth/core/error";
-import { isAPIError } from "@better-auth/core/utils/is-api-error";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { EntroAuthError } from "@entro-auth/core/error";
+import { isAPIError } from "@entro-auth/core/utils/is-api-error";
 import type {
 	OAuthClientMetadata,
 	OAuthOptions,
 	SchemaClient,
 	Scope,
-} from "@better-auth/oauth-provider";
-import { getExtensionClientMetadataFields } from "@better-auth/oauth-provider/internal";
-import { toExpJWT } from "better-auth/plugins";
+} from "@entro-auth/oauth-provider";
+import { getExtensionClientMetadataFields } from "@entro-auth/oauth-provider/internal";
 import { APIError } from "better-call";
+import { toExpJWT } from "entro-auth/plugins";
 import type { MetadataDocumentResponseCacheHeaders } from "./client-store";
 import {
 	assertClientIdUrlFetchable,
@@ -165,7 +165,7 @@ function resolveMetadataStaleIfErrorMs(
 		durationMs < 0 ||
 		durationMs > MAX_METADATA_STALE_IF_ERROR_MS
 	) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"cimd metadataStaleIfError must be a non-negative number of seconds or duration string of at most 24 hours",
 		);
 	}
@@ -175,7 +175,7 @@ function resolveMetadataStaleIfErrorMs(
 function parseDurationMs(value: number | string, optionName: string): number {
 	if (typeof value === "number") {
 		if (!Number.isFinite(value) || value < 0) {
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`cimd metadataFetchPolicy.${optionName} must be a non-negative number of seconds or duration string`,
 			);
 		}
@@ -189,7 +189,7 @@ function parseDurationMs(value: number | string, optionName: string): number {
 		}
 		return durationMs;
 	} catch {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			`cimd metadataFetchPolicy.${optionName} must be a non-negative number of seconds or duration string`,
 		);
 	}
@@ -197,7 +197,7 @@ function parseDurationMs(value: number | string, optionName: string): number {
 
 function requirePositiveInteger(value: number, optionName: string): number {
 	if (!Number.isInteger(value) || value < 1) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			`cimd metadataFetchPolicy.${optionName} must be a positive integer`,
 		);
 	}
@@ -405,7 +405,7 @@ interface DiscoveryRequest {
 function getProviderOptions(ctx: GenericEndpointContext) {
 	const provider = ctx.context.getPlugin("oauth-provider");
 	if (!provider) {
-		throw new BetterAuthError(
+		throw new EntroAuthError(
 			"cimd discovery invoked without the oauth-provider plugin installed",
 		);
 	}
@@ -420,9 +420,7 @@ function createResolverState(
 		cimdOptions.metadataRevalidationInterval ?? "60m";
 	const maxCacheEntries = cimdOptions.maxCacheEntries ?? 1_000;
 	if (!Number.isInteger(maxCacheEntries) || maxCacheEntries < 1) {
-		throw new BetterAuthError(
-			"cimd maxCacheEntries must be a positive integer",
-		);
+		throw new EntroAuthError("cimd maxCacheEntries must be a positive integer");
 	}
 	const fetchPolicy = resolveMetadataFetchPolicy(cimdOptions);
 	const staleIfErrorMs = resolveMetadataStaleIfErrorMs(
@@ -1080,7 +1078,7 @@ function createResolverState(
 	};
 }
 
-const resolverState = Symbol.for("@better-auth/cimd/metadata-resolver-state");
+const resolverState = Symbol.for("@entro-auth/cimd/metadata-resolver-state");
 type SharedResolver = CimdMetadataResolver & {
 	[resolverState]?: ReturnType<typeof createResolverState>;
 };
@@ -1139,11 +1137,11 @@ export function createCimdResolver(options: CimdOptions): {
 			(name) => options[name] !== undefined,
 		);
 		if (misplaced.length)
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				`cimd ${misplaced.join(", ")} cannot be set together with metadataResolver. Pass them to createCimdMetadataResolver instead.`,
 			);
 		if (typeof shared.fetchClientMetadataResource !== "function")
-			throw new BetterAuthError(
+			throw new EntroAuthError(
 				"cimd metadataResolver has no fetchClientMetadataResource. Create it with createCimdMetadataResolver.",
 			);
 	}

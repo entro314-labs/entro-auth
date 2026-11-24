@@ -1,6 +1,6 @@
-import { BetterAuthError } from "../../error";
-import type { BetterAuthOptions } from "../../types";
-import type { BetterAuthDBSchema } from "../type";
+import { EntroAuthError } from "../../error";
+import type { EntroAuthOptions } from "../../types";
+import type { EntroAuthDBSchema } from "../type";
 import { initGetDefaultFieldName } from "./get-default-field-name";
 import { initGetDefaultModelName } from "./get-default-model-name";
 import { initGetIdField } from "./get-id-field";
@@ -13,8 +13,8 @@ export const initGetFieldAttributes = ({
 	disableIdGeneration,
 }: {
 	usePlural?: boolean;
-	schema: BetterAuthDBSchema;
-	options: BetterAuthOptions;
+	schema: EntroAuthDBSchema;
+	options: EntroAuthOptions;
 	disableIdGeneration?: boolean;
 	customIdGenerator?: ((props: { model: string }) => string) | undefined;
 }) => {
@@ -53,7 +53,7 @@ export const initGetFieldAttributes = ({
 		fields.id = idField({ customModelName: defaultModelName });
 		const fieldAttributes = fields[defaultFieldName];
 		if (!fieldAttributes) {
-			throw new BetterAuthError(`Field ${field} not found in model ${model}`);
+			throw new EntroAuthError(`Field ${field} not found in model ${model}`);
 		}
 		return fieldAttributes;
 	};

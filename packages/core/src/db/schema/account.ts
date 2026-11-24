@@ -1,6 +1,6 @@
 import * as z from "zod";
 import type { Prettify } from "../../types";
-import type { BetterAuthOptions } from "../../types/init-options";
+import type { EntroAuthOptions } from "../../types/init-options";
 import type {
 	InferDBFieldsFromOptions,
 	InferDBFieldsFromPlugins,
@@ -43,11 +43,11 @@ export type AccountKey = Readonly<
 >;
 
 /**
- * Account schema type used by better-auth, note that it's possible that account could have additional fields
+ * Account schema type used by entro-auth, note that it's possible that account could have additional fields
  */
 export type Account<
-	DBOptions extends BetterAuthOptions["account"] = BetterAuthOptions["account"],
-	Plugins extends BetterAuthOptions["plugins"] = BetterAuthOptions["plugins"],
+	DBOptions extends EntroAuthOptions["account"] = EntroAuthOptions["account"],
+	Plugins extends EntroAuthOptions["plugins"] = EntroAuthOptions["plugins"],
 > = Prettify<
 	BaseAccount &
 		InferDBFieldsFromOptions<DBOptions> &

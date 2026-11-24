@@ -1,5 +1,5 @@
-import type { Session, User } from "@better-auth/core/db";
-import { setCookieToHeader } from "better-auth/cookies";
+import type { Session, User } from "@entro-auth/core/db";
+import { setCookieToHeader } from "entro-auth/cookies";
 import { expect } from "vitest";
 import { createTestSuite } from "../create-test-suite";
 
@@ -9,7 +9,7 @@ import { createTestSuite } from "../create-test-suite";
 export const authFlowTestSuite = createTestSuite(
 	"auth-flow",
 	{
-		defaultBetterAuthOptions: {
+		defaultEntroAuthOptions: {
 			emailAndPassword: {
 				enabled: true,
 				password: {
@@ -25,9 +25,9 @@ export const authFlowTestSuite = createTestSuite(
 		{
 			generate,
 			getAuth,
-			modifyBetterAuthOptions,
+			modifyEntroAuthOptions,
 			tryCatch,
-			getBetterAuthOptions,
+			getEntroAuthOptions,
 		},
 		debug?: { showDB?: () => Promise<void> } | undefined,
 	) => ({
@@ -79,7 +79,7 @@ export const authFlowTestSuite = createTestSuite(
 		 */
 		"should reset password with a single-use token": async () => {
 			let resetToken = "";
-			await modifyBetterAuthOptions(
+			await modifyEntroAuthOptions(
 				{
 					emailAndPassword: {
 						enabled: true,
@@ -211,7 +211,7 @@ export const authFlowTestSuite = createTestSuite(
 				}
 			},
 		"should sign up with additional fields": async () => {
-			await modifyBetterAuthOptions(
+			await modifyEntroAuthOptions(
 				{ user: { additionalFields: { dateField: { type: "date" } } } },
 				true,
 			);

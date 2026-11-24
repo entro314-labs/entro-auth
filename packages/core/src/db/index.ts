@@ -1,5 +1,5 @@
 export { getAuthTables } from "./get-tables";
-export type { BetterAuthPluginDBSchema } from "./plugin";
+export type { EntroAuthPluginDBSchema } from "./plugin";
 export {
 	type Account,
 	type AccountKey,
@@ -25,12 +25,12 @@ export {
 } from "./schema/verification";
 export type {
 	BaseModelNames,
-	BetterAuthDBSchema,
 	DBFieldAttribute,
 	DBFieldAttributeConfig,
 	DBFieldType,
 	DBPrimitive,
 	DBTableIndex,
+	EntroAuthDBSchema,
 	InferDBFieldInput,
 	InferDBFieldOutput,
 	InferDBFieldsFromOptions,

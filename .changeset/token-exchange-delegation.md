@@ -1,5 +1,5 @@
 ---
-"@better-auth/oauth-provider": minor
+"@entro-auth/oauth-provider": minor
 ---
 
 `oauthTokenExchange()` now supports RFC 8693 delegation. A service can send an `actor_token` with `actor_token_type=urn:ietf:params:oauth:token-type:access_token`. The exchanged token then names the actor in an `act` claim, nesting earlier actors from the subject token. Introspection returns `act` for JWT and opaque access tokens. Before, any request with `actor_token` failed with `invalid_request`.
@@ -10,4 +10,4 @@ Introspection now reports an opaque access token inactive when its user no longe
 
 **Breaking for claim contributors:** `act` is now owned by the authorization server, like `cnf`. A value set by `customAccessTokenClaims`, an extension `claims.accessToken` contributor, or a resource's `customClaims` is stripped with a warning. Custom grants can pass `act` to `issueTokens` instead.
 
-**Migration required:** opaque delegated tokens store their actor chain in a new optional `act` column on `oauthAccessToken`. Run `npx auth@latest migrate` or `npx auth@latest generate` before upgrading.
+**Migration required:** opaque delegated tokens store their actor chain in a new optional `act` column on `oauthAccessToken`. Run `npx @entro-auth/cli@latest migrate` or `npx @entro-auth/cli@latest generate` before upgrading.

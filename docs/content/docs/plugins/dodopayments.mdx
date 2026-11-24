@@ -1,7 +1,7 @@
 ---
 icon: pluginsDodoPayments
 title: Dodo Payments
-description: Better Auth Plugin for Dodo Payments
+description: Entro Auth Plugin for Dodo Payments
 ---
 
 [Dodo Payments](https://dodopayments.com) is a global Merchant-of-Record platform that lets AI, SaaS and digital businesses sell in 150+ countries without touching tax, fraud, or compliance. A single, developer-friendly API powers checkout, billing, and payouts so you can launch worldwide in minutes.
@@ -33,7 +33,7 @@ description: Better Auth Plugin for Dodo Payments
     Run the following command in your project root:
 
     ```bash
-    npm install @dodopayments/better-auth dodopayments better-auth zod
+    npm install @dodopayments/better-auth dodopayments entro-auth zod
     ```
   </Step>
 
@@ -50,7 +50,7 @@ description: Better Auth Plugin for Dodo Payments
     Create or update `src/lib/auth.ts`:
 
     ```typescript
-    import { betterAuth } from "better-auth";
+    import { entroAuth } from "entro-auth";
     import {
       dodopayments,
       checkout,
@@ -64,7 +64,7 @@ description: Better Auth Plugin for Dodo Payments
       environment: "test_mode"
     });
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
       plugins: [
         dodopayments({
           client: dodoPayments,
@@ -102,11 +102,11 @@ description: Better Auth Plugin for Dodo Payments
     Create or update `src/lib/auth-client.ts`:
 
     ```typescript
-    import { createAuthClient } from "better-auth/react";
+    import { createAuthClient } from "entro-auth/react";
     import { dodopaymentsClient } from "@dodopayments/better-auth";
 
     export const authClient = createAuthClient({
-      baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
+      baseURL: process.env.ENTRO_AUTH_URL || "http://localhost:3000",
       plugins: [dodopaymentsClient()],
     });
     ```

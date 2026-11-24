@@ -1,6 +1,6 @@
-import { oauthProvider } from "@better-auth/oauth-provider";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import { oauthProvider } from "@entro-auth/oauth-provider";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 import type { CibaNotification } from "./index";
 import { CIBA_GRANT_TYPE, ciba } from "./index";
@@ -77,14 +77,14 @@ describe.each([
 				headers,
 				onSuccess(context) {
 					const cookie = context.response.headers.get("set-cookie") ?? "";
-					const cached = /better-auth\.session_data=[^;]+/.exec(cookie)?.[0];
+					const cached = /entro-auth\.session_data=[^;]+/.exec(cookie)?.[0];
 					if (cached) {
 						headers.set("cookie", `${headers.get("cookie")}; ${cached}`);
 					}
 				},
 			},
 		});
-		expect(headers.get("cookie")).toContain("better-auth.session_data=");
+		expect(headers.get("cookie")).toContain("entro-auth.session_data=");
 		return { headers, token: current.data!.session.token };
 	}
 

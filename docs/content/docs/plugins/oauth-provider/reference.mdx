@@ -224,7 +224,7 @@ How seeding treats existing rows: skip them, update only the configured fields, 
 
 `resourceSeedScope` <span className="opacity-70">`"adapter" | "process"`</span>
 
-How long a finished seed is remembered. `"adapter"` (default) remembers it per database adapter. `"process"` remembers each seeded entry for the life of the process, for apps that build Better Auth per request, such as on Cloudflare Workers. Use `"process"` only when every instance in the process uses the same database.
+How long a finished seed is remembered. `"adapter"` (default) remembers it per database adapter. `"process"` remembers each seeded entry for the life of the process, for apps that build Entro Auth per request, such as on Cloudflare Workers. Use `"process"` only when every instance in the process uses the same database.
 
 `resourceDefaults` <span className="opacity-70">`{ accessTokenFormat? }`</span>
 
@@ -608,7 +608,7 @@ When `adminCreateOAuthClient` links resources, an invalid identifier fails valid
 
 ## Rate limits
 
-Limits apply per IP and per endpoint, and only when Better Auth [rate limiting](/docs/concepts/rate-limit) is enabled, which by default is production only.
+Limits apply per IP and per endpoint, and only when Entro Auth [rate limiting](/docs/concepts/rate-limit) is enabled, which by default is production only.
 
 | Option key         | Endpoint                     | Window | Max |
 | ------------------ | ---------------------------- | ------ | --- |
@@ -642,15 +642,15 @@ An interaction request is a request other than an authorization request that the
 
 The provider confirms the session in the session store before it calls the handler's `approve` or `deny`. With `session.cookieCache`, a session revoked in the store can still be served from the cache, and such a session cannot approve or deny. Without a server-side session store, the signed cookie is the session record and is trusted. The handler does not repeat this check. The user is sent to the handler's `errorPage`, or to the provider error page, with `access_denied`.
 
-Add companion plugins such as `oauthDeviceAuthorization()` and `oauthTokenExchange()` to every `betterAuth()` instance that registers OAuth clients, including a separate admin or provisioning instance. An instance without the plugin does not support its extension grant:
+Add companion plugins such as `oauthDeviceAuthorization()` and `oauthTokenExchange()` to every `entroAuth()` instance that registers OAuth clients, including a separate admin or provisioning instance. An instance without the plugin does not support its extension grant:
 
 * `createOAuthClient`, `adminCreateOAuthClient`, and client updates reject the grant with `invalid_client_metadata`.
 * Dynamic registration drops the grant and registers the client with its other supported grants. It fails with `invalid_client_metadata` only when no supported grant remains.
 * A client metadata document keeps the grant, and the token endpoint refuses it with `unsupported_grant_type`. The document fails with `invalid_client_metadata` only when it lists no supported grant.
 
 ```ts title="custom-oauth-extension.ts"
-import type { BetterAuthPlugin } from "better-auth";
-import { extendOAuthProvider } from "@better-auth/oauth-provider";
+import type { EntroAuthPlugin } from "entro-auth";
+import { extendOAuthProvider } from "@entro-auth/oauth-provider";
 
 export const customOAuthExtension = () =>
   ({
@@ -670,7 +670,7 @@ export const customOAuthExtension = () =>
         metadata: () => ({ custom_grant_supported: true }),
       });
     },
-  }) satisfies BetterAuthPlugin;
+  }) satisfies EntroAuthPlugin;
 ```
 
 * Give the extension a `name`, usually your plugin's id. Setup errors and warnings use it to say which extensions conflict. Without a `name`, they describe the extension by its position in registration order and, when it registers a client discovery, grant type, auth method, or interaction request, one of those, such as `unnamed extension #2 (grant type "urn:example:grant")`. An extension that registers none of these shows only its position, such as `unnamed extension #2`. Extensions from `oauthProvider({ extensions })` come first, followed by each plugin's extension in `plugins` order. The `name` is optional, is not stored, and does not have to be unique.
@@ -721,7 +721,7 @@ To issue a delegated token, pass the actor chain as `act` to `issueTokens`:
 * Passing `idTokenClaims` or `refreshToken` with `idToken: false` throws.
 * The response has no refresh token either, even with `offline_access`. A refresh issues an ID token for `openid`, so a refresh token would bring back the ID token you left out. The client requests new tokens through the grant again.
 
-The built-in authorization code and CIBA grants issue an ID token for `openid`, as [OIDC Core §3.1.3.3](https://openid.net/specs/openid-connect-core-1_0.html#TokenResponse) and [CIBA Core §10.1.1](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#rfc.section.10.1.1) require. Better Auth also issues one when a refresh retains `openid`, although [OIDC Core §12.2](https://openid.net/specs/openid-connect-core-1_0.html#RefreshTokenResponse) makes it optional. With `disableJwtPlugin: true`, a public client receives no ID token because it has no secret to sign with.
+The built-in authorization code and CIBA grants issue an ID token for `openid`, as [OIDC Core §3.1.3.3](https://openid.net/specs/openid-connect-core-1_0.html#TokenResponse) and [CIBA Core §10.1.1](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#rfc.section.10.1.1) require. Entro Auth also issues one when a refresh retains `openid`, although [OIDC Core §12.2](https://openid.net/specs/openid-connect-core-1_0.html#RefreshTokenResponse) makes it optional. With `disableJwtPlugin: true`, a public client receives no ID token because it has no secret to sign with.
 
 To bind a token with `cnf` ([RFC 7800 §3](https://datatracker.ietf.org/doc/html/rfc7800#section-3)), pass `confirmation` to `issueTokens`. A `clientAuthentication` strategy can also return the sender constraint it proved as `confirmation`, such as a DPoP key thumbprint (`jkt`) or a certificate thumbprint (`x5t#S256`):
 
@@ -763,7 +763,7 @@ return provider.issueTokens({
 To stop a stolen DPoP-bound token from being reissued under another key, a grant that reissues an existing token can require that token's key. Verify the existing token first. When the caller is the client the token was issued to, pass the token's key thumbprint as `expectedJkt`, as the built-in refresh and token exchange grants do. Another party, such as a resource server, cannot hold that key.
 
 ```ts
-import { getConfirmationJkt } from "better-auth/oauth2";
+import { getConfirmationJkt } from "entro-auth/oauth2";
 
 const confirmation = await provider.resolveConfirmation({
   client,
@@ -809,7 +809,7 @@ An extension cannot declare a core client field such as `redirect_uris`, or a se
 A `clientAuthentication` strategy proves which client sent the assertion and returns its `clientId`. The provider loads and authorizes the client record itself. After verifying the signature, the strategy must bind the audience, bound the lifetime, and reject replayed `jti` values ([RFC 7523 §3](https://datatracker.ietf.org/doc/html/rfc7523#section-3)). `consumeClientAssertion` performs all three:
 
 ```ts
-import { consumeClientAssertion } from "@better-auth/oauth-provider";
+import { consumeClientAssertion } from "@entro-auth/oauth-provider";
 
 authenticate: async ({ ctx, opts, assertion, acceptedAudiences }) => {
   const payload = await verifyAssertionSignature(assertion); // your key source
@@ -861,7 +861,7 @@ When two sources add the same field, `issueTokens({ tokenResponse })` overrides 
 
 ## Schema
 
-The plugin adds the following tables. Run `npx auth generate` for the exact schema of your adapter.
+The plugin adds the following tables. Run `npx @entro-auth/cli generate` for the exact schema of your adapter.
 
 ### OAuth Client
 
@@ -898,7 +898,7 @@ export const oauthClientTableFields = [
   { name: "backchannelLogoutUri", type: "string", description: "URI that receives logout tokens", isOptional: true },
   { name: "backchannelLogoutSessionRequired", type: "boolean", description: "Whether every logout token must carry `sid`", isOptional: true },
   { name: "frontchannelLogoutUri", type: "string", description: "URI loaded in a hidden iframe on the logout page when the user's session ends", isOptional: true },
-  { name: "frontchannelLogoutSessionRequired", type: "boolean", description: "Whether the client requires `iss` and `sid` on its front-channel logout URI. Stored for registration round-trips, because Better Auth always sends both.", isOptional: true },
+  { name: "frontchannelLogoutSessionRequired", type: "boolean", description: "Whether the client requires `iss` and `sid` on its front-channel logout URI. Stored for registration round-trips, because Entro Auth always sends both.", isOptional: true },
   { name: "tokenEndpointAuthMethod", type: "string", description: "`none`, `client_secret_basic`, `client_secret_post`, `private_key_jwt`, or an extension method", isOptional: true },
   { name: "applicationType", type: "string", description: "`web` or `native`", isOptional: true },
   { name: "jwks", type: "string", description: "Inline public JWK Set as JSON. Exclusive with `jwksUri`.", isOptional: true },
@@ -1039,7 +1039,7 @@ export const oauthConsentTableFields = [
 
 Table Name: `oauthClientAssertion`
 
-Records each `private_key_jwt` assertion `jti` so it can be used once. The check needs string IDs, so with `advanced.database.generateId: "serial"` Better Auth logs a warning. Rows are never pruned; delete expired rows.
+Records each `private_key_jwt` assertion `jti` so it can be used once. The check needs string IDs, so with `advanced.database.generateId: "serial"` Entro Auth logs a warning. Rows are never pruned; delete expired rows.
 
 export const oauthClientAssertionTableFields = [
   { name: "id", type: "string", description: "Digest of the client ID and assertion `jti`", isPrimaryKey: true },

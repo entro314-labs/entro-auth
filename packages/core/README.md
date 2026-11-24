@@ -1,11 +1,11 @@
-# Better Auth Core
+# Entro Auth Core
 
-Core utilities and types for [Better Auth](https://www.better-auth.com) — the most comprehensive authentication framework for TypeScript.
+Core utilities and types for [Entro Auth](https://www.better-auth.com) — the most comprehensive authentication framework for TypeScript.
 
 ## Installation
 
 ```bash
-npm install @better-auth/core
+npm install @entro-auth/core
 ```
 
 ## Documentation

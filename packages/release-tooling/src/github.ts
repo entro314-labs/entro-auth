@@ -69,7 +69,7 @@ export function createGitHubReader(options: GitHubReaderOptions): GitHubReader {
 	const octokit = new Octokit({
 		auth: options.token,
 		baseUrl: options.baseUrl ?? "https://api.github.com",
-		userAgent: "better-auth-release-tooling",
+		userAgent: "entro-auth-release-tooling",
 		request: {
 			fetch: ((input, init) => {
 				const timeout = AbortSignal.timeout(requestTimeoutMs);

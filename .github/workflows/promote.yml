@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
 
-      - uses: better-auth/shared-workflows/.github/actions/setup-pnpm@3181777f24e51b1ac88fd7cfe6dfcebccd9212d1
+      - uses: entro-auth/shared-workflows/.github/actions/setup-pnpm@3181777f24e51b1ac88fd7cfe6dfcebccd9212d1
 
       - name: Exit pre-release and version
         env:
@@ -46,7 +46,7 @@ jobs:
       - name: Read version
         id: version
         run: |
-          VERSION=$(node -e "console.log(require('./packages/better-auth/package.json').version.replace(/[^0-9.]/g, ''))")
+          VERSION=$(node -e "console.log(require('./packages/entro-auth/package.json').version.replace(/[^0-9.]/g, ''))")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Promoting to v$VERSION"
 

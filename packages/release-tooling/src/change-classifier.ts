@@ -92,37 +92,37 @@ const SCOPE_TO_DOMAIN = new Map(
 
 const PATH_TO_DOMAIN = [
 	["packages/oauth-provider/", "identity"],
-	["packages/better-auth/src/plugins/oidc-provider/", "identity"],
-	["packages/better-auth/src/plugins/mcp/", "identity"],
-	["packages/better-auth/src/plugins/device-authorization/", "identity"],
+	["packages/entro-auth/src/plugins/oidc-provider/", "identity"],
+	["packages/entro-auth/src/plugins/mcp/", "identity"],
+	["packages/entro-auth/src/plugins/device-authorization/", "identity"],
 	["packages/ciba/", "identity"],
 	["packages/cimd/", "identity"],
-	["packages/better-auth/src/plugins/magic-link/", "credentials"],
-	["packages/better-auth/src/plugins/email-otp/", "credentials"],
-	["packages/better-auth/src/plugins/phone-number/", "credentials"],
-	["packages/better-auth/src/plugins/username/", "credentials"],
-	["packages/better-auth/src/plugins/anonymous/", "credentials"],
-	["packages/better-auth/src/plugins/siwe/", "credentials"],
+	["packages/entro-auth/src/plugins/magic-link/", "credentials"],
+	["packages/entro-auth/src/plugins/email-otp/", "credentials"],
+	["packages/entro-auth/src/plugins/phone-number/", "credentials"],
+	["packages/entro-auth/src/plugins/username/", "credentials"],
+	["packages/entro-auth/src/plugins/anonymous/", "credentials"],
+	["packages/entro-auth/src/plugins/siwe/", "credentials"],
 	["packages/passkey/", "credentials"],
-	["packages/better-auth/src/plugins/two-factor/", "security"],
-	["packages/better-auth/src/api/rate-limiter/", "security"],
-	["packages/better-auth/src/plugins/captcha/", "security"],
-	["packages/better-auth/src/plugins/haveibeenpwned/", "security"],
-	["packages/better-auth/src/plugins/organization/", "organization"],
-	["packages/better-auth/src/plugins/admin/", "organization"],
-	["packages/better-auth/src/plugins/access/", "organization"],
-	["packages/better-auth/src/plugins/generic-oauth/", "oauth"],
-	["packages/better-auth/src/plugins/oauth-proxy/", "oauth"],
-	["packages/better-auth/src/plugins/one-tap/", "oauth"],
-	["packages/better-auth/src/oauth2/", "oauth"],
+	["packages/entro-auth/src/plugins/two-factor/", "security"],
+	["packages/entro-auth/src/api/rate-limiter/", "security"],
+	["packages/entro-auth/src/plugins/captcha/", "security"],
+	["packages/entro-auth/src/plugins/haveibeenpwned/", "security"],
+	["packages/entro-auth/src/plugins/organization/", "organization"],
+	["packages/entro-auth/src/plugins/admin/", "organization"],
+	["packages/entro-auth/src/plugins/access/", "organization"],
+	["packages/entro-auth/src/plugins/generic-oauth/", "oauth"],
+	["packages/entro-auth/src/plugins/oauth-proxy/", "oauth"],
+	["packages/entro-auth/src/plugins/one-tap/", "oauth"],
+	["packages/entro-auth/src/oauth2/", "oauth"],
 	["packages/core/src/social-providers/", "oauth"],
 	["packages/core/src/oauth2/", "oauth"],
 	["packages/sso/", "enterprise"],
 	["packages/scim/", "enterprise"],
 	["packages/stripe/", "payments"],
 	["packages/api-key/", "payments"],
-	["packages/better-auth/src/db/", "database"],
-	["packages/better-auth/src/adapters/", "database"],
+	["packages/entro-auth/src/db/", "database"],
+	["packages/entro-auth/src/adapters/", "database"],
 	["packages/drizzle-adapter/", "database"],
 	["packages/prisma-adapter/", "database"],
 	["packages/mongo-adapter/", "database"],
@@ -130,20 +130,20 @@ const PATH_TO_DOMAIN = [
 	["packages/memory-adapter/", "database"],
 	["packages/expo/", "platform"],
 	["packages/electron/", "platform"],
-	["packages/better-auth/src/integrations/", "platform"],
+	["packages/entro-auth/src/integrations/", "platform"],
 	["packages/cli/", "devtools"],
-	["packages/better-auth/src/plugins/open-api/", "devtools"],
+	["packages/entro-auth/src/plugins/open-api/", "devtools"],
 	["packages/telemetry/", "devtools"],
 	["packages/i18n/", "devtools"],
 	["packages/test-utils/", "devtools"],
 	// Session-related plugins → core
-	["packages/better-auth/src/plugins/jwt/", "core"],
-	["packages/better-auth/src/plugins/bearer/", "core"],
-	["packages/better-auth/src/plugins/multi-session/", "core"],
-	["packages/better-auth/src/plugins/custom-session/", "core"],
+	["packages/entro-auth/src/plugins/jwt/", "core"],
+	["packages/entro-auth/src/plugins/bearer/", "core"],
+	["packages/entro-auth/src/plugins/multi-session/", "core"],
+	["packages/entro-auth/src/plugins/custom-session/", "core"],
 	["packages/redis-storage/", "core"],
-	// Catch-all for better-auth and core packages
-	["packages/better-auth/", "core"],
+	// Catch-all for entro-auth and core packages
+	["packages/entro-auth/", "core"],
 	["packages/core/", "core"],
 	// Non-user-facing
 	["docs/", "docs"],
@@ -229,24 +229,24 @@ export function isMaintenanceBranch(branch: string): boolean {
 
 const SCOPE_TO_PACKAGE = new Map(
 	Object.entries({
-		ciba: "@better-auth/ciba",
-		cimd: "@better-auth/cimd",
-		sso: "@better-auth/sso",
-		scim: "@better-auth/scim",
-		passkey: "@better-auth/passkey",
-		"oauth-provider": "@better-auth/oauth-provider",
-		stripe: "@better-auth/stripe",
-		"api-key": "@better-auth/api-key",
-		expo: "@better-auth/expo",
-		electron: "@better-auth/electron",
-		i18n: "@better-auth/i18n",
-		"test-utils": "@better-auth/test-utils",
-		"drizzle-adapter": "@better-auth/drizzle-adapter",
-		"prisma-adapter": "@better-auth/prisma-adapter",
-		"kysely-adapter": "@better-auth/kysely-adapter",
-		"mongo-adapter": "@better-auth/mongo-adapter",
-		"memory-adapter": "@better-auth/memory-adapter",
-		"redis-storage": "@better-auth/redis-storage",
+		ciba: "@entro-auth/ciba",
+		cimd: "@entro-auth/cimd",
+		sso: "@entro-auth/sso",
+		scim: "@entro-auth/scim",
+		passkey: "@entro-auth/passkey",
+		"oauth-provider": "@entro-auth/oauth-provider",
+		stripe: "@entro-auth/stripe",
+		"api-key": "@entro-auth/api-key",
+		expo: "@entro-auth/expo",
+		electron: "@entro-auth/electron",
+		i18n: "@entro-auth/i18n",
+		"test-utils": "@entro-auth/test-utils",
+		"drizzle-adapter": "@entro-auth/drizzle-adapter",
+		"prisma-adapter": "@entro-auth/prisma-adapter",
+		"kysely-adapter": "@entro-auth/kysely-adapter",
+		"mongo-adapter": "@entro-auth/mongo-adapter",
+		"memory-adapter": "@entro-auth/memory-adapter",
+		"redis-storage": "@entro-auth/redis-storage",
 		cli: "auth",
 	} as const),
 );
@@ -256,28 +256,28 @@ const SCOPE_TO_PACKAGE = new Map(
  * Order matters: more specific paths must come before catch-alls.
  */
 const PATH_TO_PACKAGE = [
-	["packages/ciba/", "@better-auth/ciba"],
-	["packages/cimd/", "@better-auth/cimd"],
-	["packages/sso/", "@better-auth/sso"],
-	["packages/scim/", "@better-auth/scim"],
-	["packages/passkey/", "@better-auth/passkey"],
-	["packages/oauth-provider/", "@better-auth/oauth-provider"],
-	["packages/stripe/", "@better-auth/stripe"],
-	["packages/api-key/", "@better-auth/api-key"],
-	["packages/expo/", "@better-auth/expo"],
-	["packages/electron/", "@better-auth/electron"],
-	["packages/i18n/", "@better-auth/i18n"],
-	["packages/redis-storage/", "@better-auth/redis-storage"],
-	["packages/test-utils/", "@better-auth/test-utils"],
-	["packages/telemetry/", "@better-auth/telemetry"],
-	["packages/drizzle-adapter/", "@better-auth/drizzle-adapter"],
-	["packages/prisma-adapter/", "@better-auth/prisma-adapter"],
-	["packages/kysely-adapter/", "@better-auth/kysely-adapter"],
-	["packages/mongo-adapter/", "@better-auth/mongo-adapter"],
-	["packages/memory-adapter/", "@better-auth/memory-adapter"],
-	// Catch-all: everything in better-auth or core maps to the main package
-	["packages/better-auth/", "better-auth"],
-	["packages/core/", "better-auth"],
+	["packages/ciba/", "@entro-auth/ciba"],
+	["packages/cimd/", "@entro-auth/cimd"],
+	["packages/sso/", "@entro-auth/sso"],
+	["packages/scim/", "@entro-auth/scim"],
+	["packages/passkey/", "@entro-auth/passkey"],
+	["packages/oauth-provider/", "@entro-auth/oauth-provider"],
+	["packages/stripe/", "@entro-auth/stripe"],
+	["packages/api-key/", "@entro-auth/api-key"],
+	["packages/expo/", "@entro-auth/expo"],
+	["packages/electron/", "@entro-auth/electron"],
+	["packages/i18n/", "@entro-auth/i18n"],
+	["packages/redis-storage/", "@entro-auth/redis-storage"],
+	["packages/test-utils/", "@entro-auth/test-utils"],
+	["packages/telemetry/", "@entro-auth/telemetry"],
+	["packages/drizzle-adapter/", "@entro-auth/drizzle-adapter"],
+	["packages/prisma-adapter/", "@entro-auth/prisma-adapter"],
+	["packages/kysely-adapter/", "@entro-auth/kysely-adapter"],
+	["packages/mongo-adapter/", "@entro-auth/mongo-adapter"],
+	["packages/memory-adapter/", "@entro-auth/memory-adapter"],
+	// Catch-all: everything in entro-auth or core maps to the main package
+	["packages/entro-auth/", "entro-auth"],
+	["packages/core/", "entro-auth"],
 	["packages/cli/", "auth"],
 ] as const;
 
@@ -301,14 +301,14 @@ export function resolvePackage(
 	}
 
 	const packages = Object.keys(counts);
-	if (packages.length === 0) return "better-auth";
+	if (packages.length === 0) return "entro-auth";
 
 	// If files span multiple external packages, return the one with the most hits.
-	// If all files are in better-auth, return better-auth.
+	// If all files are in entro-auth, return entro-auth.
 	return packages.sort((a, b) => {
-		// Prefer non-better-auth packages (they're more specific)
-		const aIsCore = a === "better-auth" ? 1 : 0;
-		const bIsCore = b === "better-auth" ? 1 : 0;
+		// Prefer non-entro-auth packages (they're more specific)
+		const aIsCore = a === "entro-auth" ? 1 : 0;
+		const bIsCore = b === "entro-auth" ? 1 : 0;
 		if (aIsCore !== bIsCore) return aIsCore - bIsCore;
 		return (counts[b] ?? 0) - (counts[a] ?? 0);
 	})[0]!;

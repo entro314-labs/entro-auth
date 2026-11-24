@@ -1,7 +1,7 @@
 {
-  "name": "@better-auth/sso",
+  "name": "@entro-auth/sso",
   "version": "1.8.0-beta.11",
-  "description": "SSO plugin for Better Auth",
+  "description": "SSO plugin for Entro Auth",
   "type": "module",
   "license": "MIT",
   "homepage": "https://www.better-auth.com/docs/plugins/sso",
@@ -21,7 +21,7 @@
     "openid connect",
     "single sign on",
     "typescript",
-    "better-auth"
+    "entro-auth"
   ],
   "publishConfig": {
     "access": "public"
@@ -73,12 +73,12 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/core": "workspace:*",
-    "@better-auth/kysely-adapter": "workspace:*",
-    "@better-auth/oauth-provider": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "@entro-auth/kysely-adapter": "workspace:*",
+    "@entro-auth/oauth-provider": "workspace:*",
     "@types/body-parser": "^1.19.6",
     "@types/express": "^5.0.6",
-    "better-auth": "workspace:*",
+    "entro-auth": "workspace:*",
     "better-call": "catalog:",
     "body-parser": "^2.3.0",
     "express": "^5.2.1",
@@ -87,10 +87,10 @@
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@better-auth/core": "workspace:^",
+    "@entro-auth/core": "workspace:^",
     "@better-auth/utils": "catalog:peer",
     "@better-fetch/fetch": "catalog:",
-    "better-auth": "workspace:^",
+    "entro-auth": "workspace:^",
     "better-call": "catalog:peer"
   }
 }

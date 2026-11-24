@@ -2,12 +2,12 @@
 icon: integrationsEncore
 sidebarTitle: "Encore"
 title: Encore Integration
-description: Integrate Better Auth with Encore.
+description: Integrate Entro Auth with Encore.
 ---
 
-Better Auth can be integrated with your [Encore](https://encore.dev) application (an open source TypeScript framework with automated infrastructure and observability).
+Entro Auth can be integrated with your [Encore](https://encore.dev) application (an open source TypeScript framework with automated infrastructure and observability).
 
-Before you start, make sure you have a Better Auth instance configured. If you haven't done that yet, check out the [installation](/docs/installation).
+Before you start, make sure you have a Entro Auth instance configured. If you haven't done that yet, check out the [installation](/docs/installation).
 
 ### Getting Started
 
@@ -17,17 +17,17 @@ Install the Encore CLI and create a new application. This will scaffold a TypeSc
 brew install encoredev/tap/encore # if you don't have Encore installed
 encore app create my-app --example=ts/hello-world
 cd my-app
-npm install better-auth
+npm install entro-auth
 ```
 
 ### Mount the handler
 
-To handle auth requests, mount Better Auth on a catch-all endpoint using Encore's `api.raw()`:
+To handle auth requests, mount Entro Auth on a catch-all endpoint using Encore's `api.raw()`:
 
 ```ts title="auth/handler.ts"
 import { api } from "encore.dev/api";
-import { toNodeHandler } from "better-auth/node";
-import { auth } from "./auth"; // Your Better Auth instance
+import { toNodeHandler } from "entro-auth/node";
+import { auth } from "./auth"; // Your Entro Auth instance
 
 export const authHandler = api.raw(
   { expose: true, path: "/api/auth/*path", method: "*" },
@@ -36,7 +36,7 @@ export const authHandler = api.raw(
 ```
 
 <Callout>
-  Encore's `api.raw()` provides Node.js request/response types. We use `toNodeHandler` from `better-auth/node` to bridge these to Better Auth's Web API handler.
+  Encore's `api.raw()` provides Node.js request/response types. We use `toNodeHandler` from `entro-auth/node` to bridge these to Entro Auth's Web API handler.
 </Callout>
 
 ### CORS
@@ -54,10 +54,10 @@ If your frontend runs on a different origin, configure CORS in your `encore.app`
 
 ### Trusted Origins
 
-When requests come from a different origin, they are blocked by default. Add trusted origins to your Better Auth config:
+When requests come from a different origin, they are blocked by default. Add trusted origins to your Entro Auth config:
 
 ```ts title="auth/auth.ts"
-export const auth = betterAuth({
+export const auth = entroAuth({
   trustedOrigins: ["http://localhost:3000", "https://your-app.com"],
   // ... rest of config
 });
@@ -77,7 +77,7 @@ encore run
 
 ### Protecting Endpoints
 
-Encore has a built-in auth handler pattern for protecting endpoints. Create an auth handler that validates Better Auth sessions:
+Encore has a built-in auth handler pattern for protecting endpoints. Create an auth handler that validates Entro Auth sessions:
 
 ```ts title="auth/gateway.ts"
 import { APIError, Gateway, Header } from "encore.dev/api";
@@ -141,4 +141,4 @@ export const getProfile = api(
 
 ### Learn More
 
-For a complete walkthrough including database setup and deployment, see the [Better Auth with Encore tutorial](https://encore.dev/blog/betterauth-tutorial).
+For a complete walkthrough including database setup and deployment, see the [Entro Auth with Encore tutorial](https://encore.dev/blog/betterauth-tutorial).

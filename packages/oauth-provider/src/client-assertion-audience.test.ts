@@ -1,9 +1,9 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { CLIENT_ASSERTION_TYPE } from "@better-auth/core/oauth2";
-import { generateRandomString } from "better-auth/crypto";
-import { generateCodeChallenge } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { CLIENT_ASSERTION_TYPE } from "@entro-auth/core/oauth2";
+import { generateRandomString } from "entro-auth/crypto";
+import { generateCodeChallenge } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from "jose";
 import { describe, expect, it } from "vitest";
 import { oauthProvider } from "./oauth";
@@ -16,8 +16,7 @@ const tokenEndpoint = `${baseURL}/api/auth/oauth2/token`;
 const parEndpoint = `${baseURL}/api/auth/oauth2/par`;
 const redirectUri = "https://rp.example.com/callback";
 const attestationMethod = "test_attestation_jwt";
-const attestationType =
-	"urn:better-auth:test:client-assertion-type:attestation";
+const attestationType = "urn:entro-auth:test:client-assertion-type:attestation";
 
 async function setup(
 	assertionAudience?: OAuthOptions<Scope[]>["assertionAudience"],

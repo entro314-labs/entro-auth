@@ -1,5 +1,5 @@
 ---
-"@better-auth/oauth-provider": minor
+"@entro-auth/oauth-provider": minor
 ---
 
 Provider extensions can add fields to the token response with `tokenResponseFields`, without the app wiring `customTokenResponseFields`.

@@ -1,5 +1,5 @@
 ---
-"@better-auth/ciba": minor
+"@entro-auth/ciba": minor
 ---
 
 CIBA deployments can now approve requests only on their own page or app, with the new `approvalPage` option, so the provider's consent page can no longer approve a request and skip that path's checks.

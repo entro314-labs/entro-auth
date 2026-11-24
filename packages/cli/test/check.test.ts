@@ -61,7 +61,7 @@ describe("check", () => {
 					cwd: path.dirname(configPath),
 					env: {
 						...process.env,
-						BETTER_AUTH_TELEMETRY_DISABLED: "true",
+						ENTRO_AUTH_TELEMETRY_DISABLED: "true",
 					},
 				},
 			);

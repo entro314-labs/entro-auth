@@ -1,13 +1,13 @@
-import { generateRandomString } from "better-auth/crypto";
+import { APIError } from "better-call";
+import { generateRandomString } from "entro-auth/crypto";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	refreshAccessTokenRequest,
-} from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { Session, User } from "better-auth/types";
-import { APIError } from "better-call";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { Session, User } from "entro-auth/types";
 import { decodeJwt } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveAuthenticationContext } from "./authentication-context";

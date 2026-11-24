@@ -21,7 +21,7 @@ describe("secret", () => {
 			"secret",
 		]);
 
-		expect(stdout).toMatch(/^BETTER_AUTH_SECRET=[0-9a-f]{64}\n$/);
+		expect(stdout).toMatch(/^ENTRO_AUTH_SECRET=[0-9a-f]{64}\n$/);
 		expect(stderr).toContain(".env");
 	});
 });

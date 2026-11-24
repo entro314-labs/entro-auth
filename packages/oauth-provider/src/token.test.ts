@@ -1,18 +1,18 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { clientCredentialsTokenRequest } from "@better-auth/core/oauth2";
-import { memoryAdapter } from "@better-auth/memory-adapter";
-import { APIError, createAuthEndpoint } from "better-auth/api";
-import { createAuthClient } from "better-auth/client";
-import { generateRandomString } from "better-auth/crypto";
-import type { ProviderOptions } from "better-auth/oauth2";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { clientCredentialsTokenRequest } from "@entro-auth/core/oauth2";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
+import { APIError, createAuthEndpoint } from "entro-auth/api";
+import { createAuthClient } from "entro-auth/client";
+import { generateRandomString } from "entro-auth/crypto";
+import type { ProviderOptions } from "entro-auth/oauth2";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	refreshAccessTokenRequest,
-} from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthPlugin } from "better-auth/types";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import { base64url, createLocalJWKSet, decodeJwt, jwtVerify } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";
@@ -7070,7 +7070,7 @@ describe("oauth token - DPoP", async () => {
 				issueFromPlugin,
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	const { auth, signInWithTestUser, customFetchImpl } = await getTestInstance({
 		baseURL: `${authServerBaseUrl}/api/auth/`,

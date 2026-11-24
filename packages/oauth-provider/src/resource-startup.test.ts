@@ -1,7 +1,7 @@
-import type { DBAdapter } from "@better-auth/core/db/adapter";
-import { memoryAdapter } from "@better-auth/memory-adapter";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import { memoryAdapter } from "@entro-auth/memory-adapter";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { oauthProvider } from "./oauth";
 import { resetSeedStateForTests } from "./resources";
@@ -335,7 +335,7 @@ describe("resource seeding at startup", () => {
 				}) as ResourceFault | null,
 			};
 			// A new adapter object per boot, over one database, the way a runtime
-			// that builds Better Auth per request sees it.
+			// that builds Entro Auth per request sees it.
 			const boot = (resources: string[]) => {
 				// The test harness signs up the same user on every boot.
 				for (const model of ["user", "account", "session"] as const) {

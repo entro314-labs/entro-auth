@@ -7,24 +7,24 @@ import {
 import type { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { inflateRawSync } from "node:zlib";
-import type { DBAdapter } from "@better-auth/core/db/adapter";
-import { createPlaceholderEmail } from "@better-auth/core/utils/email";
-import { NodeSqliteDialect } from "@better-auth/kysely-adapter/node-sqlite-dialect";
 import { betterFetch } from "@better-fetch/fetch";
+import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
+import { NodeSqliteDialect } from "@entro-auth/kysely-adapter/node-sqlite-dialect";
+import bodyParser from "body-parser";
 import type {
 	Account,
 	DBTransactionAdapter,
 	User,
 	Verification,
-} from "better-auth";
-import { betterAuth } from "better-auth";
-import { memoryAdapter } from "better-auth/adapters/memory";
-import { APIError } from "better-auth/api";
-import { createAuthClient } from "better-auth/client";
-import { parseSetCookieHeader, setCookieToHeader } from "better-auth/cookies";
-import { bearer } from "better-auth/plugins";
-import { getHttpTestInstance, getTestInstance } from "better-auth/test";
-import bodyParser from "body-parser";
+} from "entro-auth";
+import { entroAuth } from "entro-auth";
+import { memoryAdapter } from "entro-auth/adapters/memory";
+import { APIError } from "entro-auth/api";
+import { createAuthClient } from "entro-auth/client";
+import { parseSetCookieHeader, setCookieToHeader } from "entro-auth/cookies";
+import { bearer } from "entro-auth/plugins";
+import { getHttpTestInstance, getTestInstance } from "entro-auth/test";
 import type {
 	Application as ExpressApp,
 	Request as ExpressRequest,
@@ -43,8 +43,8 @@ import {
 	it,
 	vi,
 } from "vitest";
-import { getMigrations } from "../../better-auth/src/db/get-migration";
-import { getAuthStateVerificationIdentifier } from "../../better-auth/src/state";
+import { getMigrations } from "../../entro-auth/src/db/get-migration";
+import { getAuthStateVerificationIdentifier } from "../../entro-auth/src/state";
 import { sso, validateSAMLTimestamp } from ".";
 import { ssoClient } from "./client";
 import { DEFAULT_CLOCK_SKEW_MS, SAML_EMAIL_NAME_ID_FORMAT } from "./constants";
@@ -768,7 +768,7 @@ describe("SAML SSO with defaultSSO array", async () => {
 			}),
 	};
 
-	const auth = betterAuth({
+	const auth = entroAuth({
 		database: memory,
 		baseURL: "http://localhost:3000",
 		emailAndPassword: {
@@ -876,7 +876,7 @@ describe("SAML SSO with signed AuthnRequests", async () => {
 		],
 	};
 
-	const auth = betterAuth({
+	const auth = entroAuth({
 		database: memory,
 		baseURL: "http://localhost:3000",
 		emailAndPassword: {
@@ -943,7 +943,7 @@ describe("SAML SSO with signed AuthnRequests", async () => {
 	});
 
 	it("should throw when authnRequestsSigned is true but no privateKey is provided", async () => {
-		const noKeyAuth = betterAuth({
+		const noKeyAuth = entroAuth({
 			database: memoryAdapter({
 				user: [],
 				session: [],
@@ -1025,7 +1025,7 @@ describe("SAML SSO without signed AuthnRequests", async () => {
 		],
 	};
 
-	const auth = betterAuth({
+	const auth = entroAuth({
 		database: memory,
 		baseURL: "http://localhost:3000",
 		emailAndPassword: {
@@ -1095,7 +1095,7 @@ describe("SAML SSO with idpMetadata but without metadata XML (fallback to top-le
 		],
 	};
 
-	const auth = betterAuth({
+	const auth = entroAuth({
 		database: memory,
 		baseURL: "http://localhost:3000",
 		emailAndPassword: {
@@ -1170,7 +1170,7 @@ describe("SAML SSO", async () => {
 		},
 	};
 
-	const auth = betterAuth({
+	const auth = entroAuth({
 		database: memory,
 		baseURL: "http://localhost:3000",
 		emailAndPassword: {
@@ -1491,7 +1491,7 @@ describe("SAML SSO", async () => {
 
 		await encryptedMockIdP.start();
 		try {
-			const encryptedAuth = betterAuth({
+			const encryptedAuth = entroAuth({
 				database: memoryAdapter({
 					user: [],
 					session: [],
@@ -3633,7 +3633,7 @@ describe("SAML SSO with custom fields", () => {
 
 	const memory = memoryAdapter(data);
 
-	const auth = betterAuth({
+	const auth = entroAuth({
 		database: memory,
 		baseURL: "http://localhost:3000",
 		emailAndPassword: {
@@ -3800,7 +3800,7 @@ describe("SSO Provider Config Parsing", () => {
 
 		const memory = memoryAdapter(data);
 
-		const auth = betterAuth({
+		const auth = entroAuth({
 			database: memory,
 			baseURL: "http://localhost:3000",
 			emailAndPassword: { enabled: true },
@@ -3876,7 +3876,7 @@ describe("SSO Provider Config Parsing", () => {
 
 			const memory = memoryAdapter(data);
 
-			const auth = betterAuth({
+			const auth = entroAuth({
 				database: memory,
 				trustedOrigins: ["http://localhost:8082"],
 				baseURL: "http://localhost:3000",
@@ -4945,7 +4945,7 @@ describe("SAML ACS Origin Check Bypass", () => {
 					headers: {
 						"Content-Type": "application/json",
 						Origin: "http://attacker.com",
-						Cookie: "better-auth.session_token=fake-session",
+						Cookie: "entro-auth.session_token=fake-session",
 					},
 					body: JSON.stringify({
 						email: "victim@example.com",
@@ -5293,7 +5293,7 @@ describe("SAML SSO - Assertion Replay Protection", () => {
 		expect(first.headers.get("location")).not.toContain("error");
 		expect(
 			parseSetCookieHeader(first.headers.get("set-cookie") ?? "").get(
-				"better-auth.session_token",
+				"entro-auth.session_token",
 			)?.value,
 		).toBeDefined();
 
@@ -6039,14 +6039,14 @@ describe("SAML SSO - Single Assertion Validation", () => {
 			firstCallbackResponse.headers.get("set-cookie") ?? "",
 		);
 		const firstSessionToken = firstCookies.get(
-			"better-auth.session_token",
+			"entro-auth.session_token",
 		)?.value;
 		expect(firstSessionToken).toBeDefined();
 
 		const firstSession = await client.getSession({
 			fetchOptions: {
 				headers: {
-					Cookie: `better-auth.session_token=${firstSessionToken}`,
+					Cookie: `entro-auth.session_token=${firstSessionToken}`,
 				},
 			},
 		});
@@ -6089,14 +6089,14 @@ describe("SAML SSO - Single Assertion Validation", () => {
 			secondCallbackResponse.headers.get("set-cookie") ?? "",
 		);
 		const secondSessionToken = secondCookies.get(
-			"better-auth.session_token",
+			"entro-auth.session_token",
 		)?.value;
 		expect(secondSessionToken).toBeDefined();
 
 		const secondSession = await client.getSession({
 			fetchOptions: {
 				headers: {
-					Cookie: `better-auth.session_token=${secondSessionToken}`,
+					Cookie: `entro-auth.session_token=${secondSessionToken}`,
 				},
 			},
 		});
@@ -6610,7 +6610,7 @@ describe("SAML Single Logout (SLO)", () => {
 			expect(location).toBe(callbackUrl);
 
 			const setCookie = sloRes.headers.get("set-cookie");
-			expect(setCookie).toContain("better-auth.session_token=;");
+			expect(setCookie).toContain("entro-auth.session_token=;");
 		});
 
 		it("should redirect to baseURL when relayState is missing", async () => {
@@ -6955,7 +6955,7 @@ describe("SAML provisionUserOnEveryLogin should call provisionUser on every sign
 /**
  * End-to-end SP-initiated SAML SSO flow.
  *
- * Validates the complete lifecycle through the actual better-auth stack:
+ * Validates the complete lifecycle through the actual entro-auth stack:
  * provider registration, AuthnRequest generation, IdP response, SAML pipeline
  * processing, user creation, session creation, and post-auth redirect.
  */
@@ -8743,7 +8743,7 @@ describe("SAML SSO Hardening", () => {
 	});
 
 	/**
-	 * Better-auth specific: acsEndpoint provider lookup MUST fall back to the
+	 * Entro-auth specific: acsEndpoint provider lookup MUST fall back to the
 	 * database when defaultSSO is configured but no entry matches the providerId.
 	 */
 	describe("Provider lookup fallback", () => {
@@ -8857,7 +8857,7 @@ describe("SAML SSO Hardening", () => {
 	});
 
 	/**
-	 * Better-auth specific: registration-time validation should catch config
+	 * Entro-auth specific: registration-time validation should catch config
 	 * errors early rather than failing silently at sign-in time.
 	 */
 	describe("Registration-time config validation", () => {

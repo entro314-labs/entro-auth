@@ -1,7 +1,7 @@
 // cspell:ignore workerd
 import type { BetterFetchOption } from "@better-fetch/fetch";
 import { betterFetch } from "@better-fetch/fetch";
-import { BetterAuthError } from "../error";
+import { EntroAuthError } from "../error";
 
 const httpRedirectStatuses = new Set([301, 302, 303, 307, 308]);
 
@@ -19,8 +19,8 @@ function isRedirectResponse(response: Response): boolean {
 	);
 }
 
-function redirectRefused(endpoint: string): BetterAuthError {
-	return new BetterAuthError(
+function redirectRefused(endpoint: string): EntroAuthError {
+	return new EntroAuthError(
 		`The OAuth endpoint "${endpoint}" returned an HTTP redirect. Server-side OAuth fetches refuse redirects to prevent SSRF; configure the final endpoint URL.`,
 	);
 }

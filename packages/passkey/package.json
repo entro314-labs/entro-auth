@@ -1,7 +1,7 @@
 {
-  "name": "@better-auth/passkey",
+  "name": "@entro-auth/passkey",
   "version": "1.8.0-beta.11",
-  "description": "Passkey plugin for Better Auth",
+  "description": "Passkey plugin for Entro Auth",
   "type": "module",
   "license": "MIT",
   "homepage": "https://www.better-auth.com/docs/plugins/passkey",
@@ -14,7 +14,7 @@
     "auth",
     "passkey",
     "typescript",
-    "better-auth"
+    "entro-auth"
   ],
   "publishConfig": {
     "access": "public"
@@ -63,16 +63,16 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/core": "workspace:*",
-    "better-auth": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "entro-auth": "workspace:*",
     "nanostores": "catalog:",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@better-auth/core": "workspace:^",
+    "@entro-auth/core": "workspace:^",
     "@better-auth/utils": "catalog:peer",
     "@better-fetch/fetch": "catalog:",
-    "better-auth": "workspace:^",
+    "entro-auth": "workspace:^",
     "better-call": "catalog:peer",
     "nanostores": "catalog:peer"
   }

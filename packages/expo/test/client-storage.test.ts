@@ -1,4 +1,4 @@
-import { logger } from "@better-auth/core/env";
+import { logger } from "@entro-auth/core/env";
 import {
 	afterAll,
 	afterEach,
@@ -37,14 +37,14 @@ it("should normalize colons in secure storage name via storage adapter", async (
 		},
 		setItemAsync,
 	});
-	storage.setItem("better-auth:session_token", "123");
-	expect(map.has("better-auth_session_token")).toBe(true);
-	expect(map.has("better-auth:session_token")).toBe(false);
-	expect(setItem).toHaveBeenCalledWith("better-auth_session_token", "123");
+	storage.setItem("entro-auth:session_token", "123");
+	expect(map.has("entro-auth_session_token")).toBe(true);
+	expect(map.has("entro-auth:session_token")).toBe(false);
+	expect(setItem).toHaveBeenCalledWith("entro-auth_session_token", "123");
 	expect(setItemAsync).not.toHaveBeenCalled();
 
-	await storage.setItemAsync("better-auth:session_token", "456");
-	expect(setItemAsync).toHaveBeenCalledWith("better-auth_session_token", "456");
+	await storage.setItemAsync("entro-auth:session_token", "456");
+	expect(setItemAsync).toHaveBeenCalledWith("entro-auth_session_token", "456");
 });
 
 /**
@@ -75,7 +75,7 @@ it("should round-trip a value larger than the per-write storage limit", async ()
 	});
 
 	const large = "x".repeat(10_000);
-	storage.setItem("better-auth_cookie", large);
+	storage.setItem("entro-auth_cookie", large);
 
 	// No single physical write may exceed the backend limit.
 	for (const value of map.values()) {
@@ -83,10 +83,10 @@ it("should round-trip a value larger than the per-write storage limit", async ()
 	}
 	// The value is split across several keys, not stored under the base key.
 	expect(map.size).toBeGreaterThan(1);
-	expect(storage.getItem("better-auth_cookie")).toBe(large);
+	expect(storage.getItem("entro-auth_cookie")).toBe(large);
 
-	await storage.setItemAsync("better-auth_cookie_async", large);
-	const storedValue = await storage.getItemAsync("better-auth_cookie_async");
+	await storage.setItemAsync("entro-auth_cookie_async", large);
+	const storedValue = await storage.getItemAsync("entro-auth_cookie_async");
 	expect(storedValue).toBe(large);
 });
 
@@ -105,12 +105,12 @@ it("should keep Unicode chunks within the storage byte limit", () => {
 	});
 	const value = `${"x".repeat(1_799)}🔐${"🙂".repeat(1_000)}`;
 
-	storage.setItem("better-auth_cookie", value);
+	storage.setItem("entro-auth_cookie", value);
 
 	for (const chunk of map.values()) {
 		expect(new TextEncoder().encode(chunk).length).toBeLessThanOrEqual(1_800);
 	}
-	expect(storage.getItem("better-auth_cookie")).toBe(value);
+	expect(storage.getItem("entro-auth_cookie")).toBe(value);
 });
 
 it.each(["setItem", "setItemAsync"] as const)(
@@ -130,7 +130,7 @@ it.each(["setItem", "setItemAsync"] as const)(
 		});
 		const error = vi.spyOn(logger, "error").mockImplementation(() => {});
 
-		await storage[method]("better-auth_cookie", "한".repeat(700));
+		await storage[method]("entro-auth_cookie", "한".repeat(700));
 
 		expect(setItem).not.toHaveBeenCalled();
 		expect(setItemAsync).not.toHaveBeenCalled();
@@ -150,17 +150,17 @@ it("should store a value within the limit under the base key unchanged", () => {
 	});
 
 	const small = JSON.stringify({ token: "abc" });
-	storage.setItem("better-auth_cookie", small);
+	storage.setItem("entro-auth_cookie", small);
 
-	expect(map.get("better-auth_cookie")).toBe(small);
+	expect(map.get("entro-auth_cookie")).toBe(small);
 	expect(map.size).toBe(1);
-	expect(storage.getItem("better-auth_cookie")).toBe(small);
+	expect(storage.getItem("entro-auth_cookie")).toBe(small);
 });
 
 it("should read back a value written before chunking existed", () => {
 	// Pre-fix installs stored the whole jar under the base key.
 	const map = new Map<string, string>([
-		["better-auth_cookie", JSON.stringify({ legacy: true })],
+		["entro-auth_cookie", JSON.stringify({ legacy: true })],
 	]);
 	const storage = storageAdapter({
 		getItem: (name) => map.get(name) ?? null,
@@ -171,16 +171,16 @@ it("should read back a value written before chunking existed", () => {
 		},
 	});
 
-	expect(storage.getItem("better-auth_cookie")).toBe(
+	expect(storage.getItem("entro-auth_cookie")).toBe(
 		JSON.stringify({ legacy: true }),
 	);
 });
 
 it("should read values written with the legacy chunk marker", async () => {
 	const map = new Map<string, string>([
-		["better-auth_cookie", "\u0001ba-chunks:2"],
-		["better-auth_cookie.0", "legacy-"],
-		["better-auth_cookie.1", "value"],
+		["entro-auth_cookie", "\u0001ba-chunks:2"],
+		["entro-auth_cookie.0", "legacy-"],
+		["entro-auth_cookie.1", "value"],
 	]);
 	const storage = storageAdapter({
 		getItem: (name) => map.get(name) ?? null,
@@ -191,16 +191,16 @@ it("should read values written with the legacy chunk marker", async () => {
 		},
 	});
 
-	expect(storage.getItem("better-auth_cookie")).toBe("legacy-value");
-	await expect(storage.getItemAsync("better-auth_cookie")).resolves.toBe(
+	expect(storage.getItem("entro-auth_cookie")).toBe("legacy-value");
+	await expect(storage.getItemAsync("entro-auth_cookie")).resolves.toBe(
 		"legacy-value",
 	);
 });
 
 it("should fail closed when a chunk is missing", async () => {
 	const map = new Map<string, string>([
-		["better-auth_cookie", "\u0001ba-chunks:2:0"],
-		["better-auth_cookie.0.0", "first chunk"],
+		["entro-auth_cookie", "\u0001ba-chunks:2:0"],
+		["entro-auth_cookie.0.0", "first chunk"],
 	]);
 	const storage = storageAdapter({
 		getItem: (name) => map.get(name) ?? null,
@@ -210,8 +210,8 @@ it("should fail closed when a chunk is missing", async () => {
 			map.set(name, value);
 		},
 	});
-	expect(storage.getItem("better-auth_cookie")).toBeNull();
-	await expect(storage.getItemAsync("better-auth_cookie")).resolves.toBeNull();
+	expect(storage.getItem("entro-auth_cookie")).toBeNull();
+	await expect(storage.getItemAsync("entro-auth_cookie")).resolves.toBeNull();
 });
 
 /**
@@ -257,18 +257,18 @@ describe("chunked storage consistency", () => {
 			},
 		});
 
-		storage.setItem("better-auth_cookie", "a".repeat(3_000));
+		storage.setItem("entro-auth_cookie", "a".repeat(3_000));
 		const previousValue = "b".repeat(5_000);
-		storage.setItem("better-auth_cookie", previousValue);
-		expect(storage.getItem("better-auth_cookie")).toBe(previousValue);
+		storage.setItem("entro-auth_cookie", previousValue);
+		expect(storage.getItem("entro-auth_cookie")).toBe(previousValue);
 
 		const error = vi.spyOn(logger, "error").mockImplementation(() => {});
 		writes = 0;
 		failAfter = 2;
-		storage.setItem("better-auth_cookie", "c".repeat(5_000));
+		storage.setItem("entro-auth_cookie", "c".repeat(5_000));
 
 		expect(error).toHaveBeenCalledTimes(1);
-		expect(storage.getItem("better-auth_cookie")).toBe(previousValue);
+		expect(storage.getItem("entro-auth_cookie")).toBe(previousValue);
 	});
 
 	it.for([
@@ -294,17 +294,17 @@ describe("chunked storage consistency", () => {
 					map.set(name, value);
 				},
 			});
-			await storage.setItemAsync("better-auth_cookie", "a".repeat(3_000));
+			await storage.setItemAsync("entro-auth_cookie", "a".repeat(3_000));
 			const previousValue = "b".repeat(5_000);
-			await storage.setItemAsync("better-auth_cookie", previousValue);
+			await storage.setItemAsync("entro-auth_cookie", previousValue);
 			writeIndex = 0;
 			failing = true;
 			const error = vi.spyOn(logger, "error").mockImplementation(() => {});
 
-			await storage.setItemAsync("better-auth_cookie", "c".repeat(5_000));
+			await storage.setItemAsync("entro-auth_cookie", "c".repeat(5_000));
 
 			expect(error).toHaveBeenCalledTimes(1);
-			await expect(storage.getItemAsync("better-auth_cookie")).resolves.toBe(
+			await expect(storage.getItemAsync("entro-auth_cookie")).resolves.toBe(
 				previousValue,
 			);
 		},
@@ -325,19 +325,17 @@ describe("chunked storage consistency", () => {
 				map.set(name, value);
 			},
 		});
-		await storage.setItemAsync("better-auth_cookie", "a".repeat(3_000));
-		await storage.setItemAsync("better-auth_cookie", "b".repeat(5_000));
+		await storage.setItemAsync("entro-auth_cookie", "a".repeat(3_000));
+		await storage.setItemAsync("entro-auth_cookie", "b".repeat(5_000));
 		writeIndex = 0;
 		failing = true;
 		vi.spyOn(logger, "error").mockImplementation(() => {});
 
-		await storage.setItemAsync("better-auth_cookie", "c".repeat(5_000));
-		map.delete("better-auth_cookie.1.1");
+		await storage.setItemAsync("entro-auth_cookie", "c".repeat(5_000));
+		map.delete("entro-auth_cookie.1.1");
 
-		expect(storage.getItem("better-auth_cookie")).toBeNull();
-		await expect(
-			storage.getItemAsync("better-auth_cookie"),
-		).resolves.toBeNull();
+		expect(storage.getItem("entro-auth_cookie")).toBeNull();
+		await expect(storage.getItemAsync("entro-auth_cookie")).resolves.toBeNull();
 	});
 
 	it("should fall back when the active slot is incomplete", async () => {
@@ -351,25 +349,25 @@ describe("chunked storage consistency", () => {
 			},
 		});
 		const previousValue = "a".repeat(3_000);
-		await storage.setItemAsync("better-auth_cookie", previousValue);
-		await storage.setItemAsync("better-auth_cookie", "b".repeat(5_000));
-		map.delete("better-auth_cookie.1.1");
+		await storage.setItemAsync("entro-auth_cookie", previousValue);
+		await storage.setItemAsync("entro-auth_cookie", "b".repeat(5_000));
+		map.delete("entro-auth_cookie.1.1");
 
-		expect(storage.getItem("better-auth_cookie")).toBe(previousValue);
-		await expect(storage.getItemAsync("better-auth_cookie")).resolves.toBe(
+		expect(storage.getItem("entro-auth_cookie")).toBe(previousValue);
+		await expect(storage.getItemAsync("entro-auth_cookie")).resolves.toBe(
 			previousValue,
 		);
 	});
 
 	it("should finish an earlier read before a chunked overwrite", async () => {
 		const storage = createAsyncStorage();
-		await storage.setItemAsync("better-auth_cookie", "a".repeat(3_000));
+		await storage.setItemAsync("entro-auth_cookie", "a".repeat(3_000));
 		const previousValue = "b".repeat(5_000);
-		await storage.setItemAsync("better-auth_cookie", previousValue);
+		await storage.setItemAsync("entro-auth_cookie", previousValue);
 		const newValue = "c".repeat(5_000);
 
-		const read = storage.getItemAsync("better-auth_cookie");
-		const write = storage.setItemAsync("better-auth_cookie", newValue);
+		const read = storage.getItemAsync("entro-auth_cookie");
+		const write = storage.setItemAsync("entro-auth_cookie", newValue);
 		const [stored] = await Promise.all([read, write]);
 
 		expect(stored).toBe(previousValue);
@@ -382,12 +380,12 @@ describe("chunked storage consistency", () => {
 		const thirdValue = "c".repeat(5_000);
 
 		await Promise.all([
-			storage.setItemAsync("better-auth_cookie", firstValue),
-			storage.setItemAsync("better-auth_cookie", secondValue),
-			storage.setItemAsync("better-auth_cookie", thirdValue),
+			storage.setItemAsync("entro-auth_cookie", firstValue),
+			storage.setItemAsync("entro-auth_cookie", secondValue),
+			storage.setItemAsync("entro-auth_cookie", thirdValue),
 		]);
 
-		await expect(storage.getItemAsync("better-auth_cookie")).resolves.toBe(
+		await expect(storage.getItemAsync("entro-auth_cookie")).resolves.toBe(
 			thirdValue,
 		);
 	});
@@ -412,8 +410,8 @@ describe("chunked storage consistency", () => {
 		const second = storageAdapter(backingStorage);
 
 		await Promise.all([
-			first.setItemAsync("better-auth_cookie", "a".repeat(5_000)),
-			second.setItemAsync("better-auth_cookie", "b".repeat(5_000)),
+			first.setItemAsync("entro-auth_cookie", "a".repeat(5_000)),
+			second.setItemAsync("entro-auth_cookie", "b".repeat(5_000)),
 		]);
 
 		expect(peakWrites).toBe(1);
@@ -449,14 +447,14 @@ describe("chunked storage consistency", () => {
 		});
 		const error = vi.spyOn(logger, "error").mockImplementation(() => {});
 
-		const write = first.setItemAsync("better-auth_cookie", "a".repeat(5_000));
-		second.setItem("better-auth_cookie", "independent");
+		const write = first.setItemAsync("entro-auth_cookie", "a".repeat(5_000));
+		second.setItem("entro-auth_cookie", "independent");
 		await write;
 		const errorCalls = error.mock.calls.length;
 		error.mockRestore();
 
 		expect(errorCalls).toBe(0);
-		expect(second.getItem("better-auth_cookie")).toBe("independent");
+		expect(second.getItem("entro-auth_cookie")).toBe("independent");
 	});
 
 	it("should not mix a sync write into a pending async write", async () => {
@@ -475,12 +473,12 @@ describe("chunked storage consistency", () => {
 		const asyncValue = "a".repeat(5_000);
 		const error = vi.spyOn(logger, "error").mockImplementation(() => {});
 
-		const write = asyncStorage.setItemAsync("better-auth_cookie", asyncValue);
-		syncStorage.setItem("better-auth_cookie", "b".repeat(5_000));
+		const write = asyncStorage.setItemAsync("entro-auth_cookie", asyncValue);
+		syncStorage.setItem("entro-auth_cookie", "b".repeat(5_000));
 		await write;
 
 		expect(error).toHaveBeenCalledTimes(1);
-		await expect(asyncStorage.getItemAsync("better-auth_cookie")).resolves.toBe(
+		await expect(asyncStorage.getItemAsync("entro-auth_cookie")).resolves.toBe(
 			asyncValue,
 		);
 	});
@@ -497,7 +495,7 @@ describe("chunked storage consistency", () => {
 	});
 
 	it("should reject excessive chunk counts", async () => {
-		const map = new Map<string, string>([["better-auth_cookie", "previous"]]);
+		const map = new Map<string, string>([["entro-auth_cookie", "previous"]]);
 		const getItem = vi.fn((name: string) => map.get(name) ?? null);
 		const getItemAsync = vi.fn(async (name: string) => map.get(name) ?? null);
 		const storage = storageAdapter({
@@ -510,20 +508,18 @@ describe("chunked storage consistency", () => {
 		});
 		const error = vi.spyOn(logger, "error").mockImplementation(() => {});
 
-		await storage.setItemAsync("better-auth_cookie", "x".repeat(180_001));
+		await storage.setItemAsync("entro-auth_cookie", "x".repeat(180_001));
 
 		expect(error).toHaveBeenCalledTimes(1);
-		await expect(storage.getItemAsync("better-auth_cookie")).resolves.toBe(
+		await expect(storage.getItemAsync("entro-auth_cookie")).resolves.toBe(
 			"previous",
 		);
 
-		map.set("better-auth_cookie", "\u0001ba-chunks:101:0");
+		map.set("entro-auth_cookie", "\u0001ba-chunks:101:0");
 		getItem.mockClear();
 		getItemAsync.mockClear();
-		expect(storage.getItem("better-auth_cookie")).toBeNull();
-		await expect(
-			storage.getItemAsync("better-auth_cookie"),
-		).resolves.toBeNull();
+		expect(storage.getItem("entro-auth_cookie")).toBeNull();
+		await expect(storage.getItemAsync("entro-auth_cookie")).resolves.toBeNull();
 		expect(getItem).toHaveBeenCalledTimes(1);
 		expect(getItemAsync).toHaveBeenCalledTimes(1);
 	});
@@ -537,8 +533,8 @@ describe("obsolete storage chunks", () => {
 	afterEach(() => vi.clearAllTimers());
 	const key = "scenecutai_cookie";
 	const previousValue = JSON.stringify({
-		"better-auth.session_token": { value: "old-session-token" },
-		"better-auth.session_data": { value: "x".repeat(2_000) },
+		"entro-auth.session_token": { value: "old-session-token" },
+		"entro-auth.session_data": { value: "x".repeat(2_000) },
 	});
 	function createBackingStorage(map: Map<string, string>) {
 		return {
@@ -989,10 +985,10 @@ it("should shrink from chunked to a single value without bleeding stale chunks",
 		},
 	});
 
-	storage.setItem("better-auth_cookie", "z".repeat(5_000));
-	storage.setItem("better-auth_cookie", "small");
+	storage.setItem("entro-auth_cookie", "z".repeat(5_000));
+	storage.setItem("entro-auth_cookie", "small");
 
-	expect(storage.getItem("better-auth_cookie")).toBe("small");
+	expect(storage.getItem("entro-auth_cookie")).toBe("small");
 });
 
 it("should log instead of throw when the backend rejects a write", async () => {
@@ -1008,9 +1004,9 @@ it("should log instead of throw when the backend rejects a write", async () => {
 		},
 	});
 
-	expect(() => storage.setItem("better-auth_cookie", "value")).not.toThrow();
+	expect(() => storage.setItem("entro-auth_cookie", "value")).not.toThrow();
 	await expect(
-		storage.setItemAsync("better-auth_cookie", "value"),
+		storage.setItemAsync("entro-auth_cookie", "value"),
 	).resolves.toBeUndefined();
 	expect(error).toHaveBeenCalledTimes(2);
 	error.mockRestore();

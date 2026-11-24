@@ -1,5 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { __getBetterAuthGlobal } from "./global";
+import { __getEntroAuthGlobal } from "./global";
 import type { RequestStateWeakMap } from "./request-state";
 import {
 	defineRequestState,
@@ -99,7 +99,7 @@ describe("request-state", () => {
 		 */
 		it("preserves each request state", async () => {
 			vi.resetModules();
-			const globalContext = __getBetterAuthGlobal().context;
+			const globalContext = __getEntroAuthGlobal().context;
 			const previousStorageDescriptor = Object.getOwnPropertyDescriptor(
 				globalContext,
 				"requestStateAsyncStorage",

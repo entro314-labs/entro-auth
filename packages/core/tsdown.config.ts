@@ -29,12 +29,12 @@ export default defineConfig({
 		"./src/instrumentation/pure.index.ts",
 	],
 	deps: {
-		neverBundle: ["@better-auth/core/async_hooks"],
+		neverBundle: ["@entro-auth/core/async_hooks"],
 	},
 	env: {
-		BETTER_AUTH_VERSION: packageJson.version,
-		BETTER_AUTH_TELEMETRY_ENDPOINT:
-			process.env.BETTER_AUTH_TELEMETRY_ENDPOINT ?? "",
+		ENTRO_AUTH_VERSION: packageJson.version,
+		ENTRO_AUTH_TELEMETRY_ENDPOINT:
+			process.env.ENTRO_AUTH_TELEMETRY_ENDPOINT ?? "",
 	},
 	unbundle: true,
 	treeshake: true,

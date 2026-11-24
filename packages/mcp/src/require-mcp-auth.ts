@@ -1,16 +1,13 @@
-import type { AuthContext, Awaitable } from "@better-auth/core";
-import { getIssuer } from "@better-auth/oauth-provider";
+import type { AuthContext, Awaitable } from "@entro-auth/core";
+import { getIssuer } from "@entro-auth/oauth-provider";
 import {
 	getAcceptedIssuers,
 	getLocalIntrospection,
 	getLocalJwksSource,
-} from "@better-auth/oauth-provider/internal";
-import type {
-	DpopReplayAuthContext,
-	DpopReplayStore,
-} from "better-auth/oauth2";
-import { createDpopReplayStore } from "better-auth/oauth2";
-import type { BetterAuthOptions } from "better-auth/types";
+} from "@entro-auth/oauth-provider/internal";
+import type { DpopReplayAuthContext, DpopReplayStore } from "entro-auth/oauth2";
+import { createDpopReplayStore } from "entro-auth/oauth2";
+import type { EntroAuthOptions } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import { createProtectedRequestHandler, validateMcpResource } from "./handler";
 
@@ -94,7 +91,7 @@ export interface RequireMcpAuthOptions {
 
 /** The OAuth provider's `dpop.nonce.expiresIn`, which `mcp()` passes through. */
 function getProviderNonceExpiresIn(
-	options: BetterAuthOptions,
+	options: EntroAuthOptions,
 ): number | undefined {
 	const provider = options.plugins?.find(
 		(plugin) => plugin.id === "oauth-provider",
@@ -126,7 +123,7 @@ function getProviderNonceExpiresIn(
  */
 export const requireMcpAuth = <
 	Auth extends {
-		options: BetterAuthOptions;
+		options: EntroAuthOptions;
 		$context: Promise<
 			Pick<AuthContext, "baseURL" | "getPlugin"> &
 				DpopReplayAuthContext & {

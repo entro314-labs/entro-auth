@@ -1,5 +1,5 @@
 import * as z from "zod";
-import type { BetterAuthOptions, Prettify } from "../../types";
+import type { EntroAuthOptions, Prettify } from "../../types";
 import type {
 	InferDBFieldsFromOptions,
 	InferDBFieldsFromPlugins,
@@ -15,12 +15,12 @@ export const verificationSchema = coreSchema.extend({
 export type BaseVerification = z.infer<typeof verificationSchema>;
 
 /**
- * Verification schema type used by better-auth, note that it's possible that verification could have additional fields
+ * Verification schema type used by entro-auth, note that it's possible that verification could have additional fields
  */
 export type Verification<
 	DBOptions extends
-		BetterAuthOptions["verification"] = BetterAuthOptions["verification"],
-	Plugins extends BetterAuthOptions["plugins"] = BetterAuthOptions["plugins"],
+		EntroAuthOptions["verification"] = EntroAuthOptions["verification"],
+	Plugins extends EntroAuthOptions["plugins"] = EntroAuthOptions["plugins"],
 > = Prettify<
 	BaseVerification &
 		InferDBFieldsFromOptions<DBOptions> &

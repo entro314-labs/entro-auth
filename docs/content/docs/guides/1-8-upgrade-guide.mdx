@@ -1,23 +1,23 @@
 ---
 icon: guidesV18UpgradeGuide
 sidebarTitle: "1.8 Upgrade Guide"
-title: Upgrading to Better Auth 1.8
-description: Upgrade Better Auth from 1.7 to 1.8, including schema changes and breaking changes in sign-up, phone numbers, One Tap, social provider profiles, the OAuth provider, resource servers, device authorization, and SAML.
+title: Upgrading to Entro Auth 1.8
+description: Upgrade Entro Auth from 1.7 to 1.8, including schema changes and breaking changes in sign-up, phone numbers, One Tap, social provider profiles, the OAuth provider, resource servers, device authorization, and SAML.
 ---
 
-Most projects upgrade to Better Auth 1.8 with one command:
+Most projects upgrade to Entro Auth 1.8 with one command:
 
 ```package-install
-npx auth@latest upgrade
+npx @entro-auth/cli@latest upgrade
 ```
 
-Upgrade `better-auth` and every `@better-auth/*` package together so they stay on 1.8.
+Upgrade `entro-auth` and every `@entro-auth/*` package together so they stay on 1.8.
 
 Some areas change behavior or types. Use this table to choose the sections that apply to your project.
 
 | If your project                              | Read                                                                                      |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Uses Better Auth at all                      | [Core](#core)                                                                             |
+| Uses Entro Auth at all                       | [Core](#core)                                                                             |
 | Uses social login, generic OAuth, or One Tap | [Social and generic OAuth sign-in](#social-and-generic-oauth-sign-in)                     |
 | Uses the phone number plugin                 | [Phone number](#phone-number)                                                             |
 | Runs its own OAuth or OpenID provider        | [Schema changes](#schema-changes) and [As an identity provider](#as-an-identity-provider) |
@@ -37,7 +37,7 @@ Only the OAuth provider plugins add columns in 1.8. Every `oauthProvider()` setu
   * `accessTokenFormat` on `oauthResource`
 * `oauthDeviceAuthorization()` adds `referenceId`, `authTime`, `acr`, and `amr` on `deviceCode`.
 
-Apply the schema, then deploy the 1.8 packages. With the built-in Kysely adapter, run `npx auth@latest migrate`. With Drizzle, Prisma, or a custom schema workflow, run `npx auth@latest generate`, review the output, and apply it with your migration tooling. MongoDB needs no migration.
+Apply the schema, then deploy the 1.8 packages. With the built-in Kysely adapter, run `npx @entro-auth/cli@latest migrate`. With Drizzle, Prisma, or a custom schema workflow, run `npx @entro-auth/cli@latest generate`, review the output, and apply it with your migration tooling. MongoDB needs no migration.
 
 <Callout type="warn">
   With the Kysely, Prisma, or Drizzle adapter, the default schema check fails every request until the new columns exist. With Prisma or Drizzle, a regenerated client or schema deployed before the migration fails every request that reads an OAuth client, token, or device code.
@@ -49,7 +49,7 @@ Apply the schema, then deploy the 1.8 packages. With the built-in Kysely adapter
 
 ### Sign-up side effects run after the account is saved
 
-Better Auth now sends the verification email for an email sign-up, or for a new social or SSO account, only after the account is saved. `onExistingUserSignUp` also runs after the sign-up's database work completes. A sign-up that rolls back no longer sends an email for an account that doesn't exist.
+Entro Auth now sends the verification email for an email sign-up, or for a new social or SSO account, only after the account is saved. `onExistingUserSignUp` also runs after the sign-up's database work completes. A sign-up that rolls back no longer sends an email for an account that doesn't exist.
 
 This changes how errors from these callbacks behave:
 
@@ -59,7 +59,7 @@ This changes how errors from these callbacks behave:
 **What to do:** if you threw from `sendVerificationEmail` or `onExistingUserSignUp` to reject a sign-up, move that check out of the callback. To reject only new accounts, return `false` from a `databaseHooks.user.create.before` hook:
 
 ```ts title="auth.ts"
-export const auth = betterAuth({
+export const auth = entroAuth({
   databaseHooks: {
     user: {
       create: {
@@ -125,7 +125,7 @@ When a client signs in or links an account with a provider token through `signIn
 
 ### Generic OAuth rejects an `Authorization` entry in `authorizationHeaders`
 
-A generic OAuth provider whose `authorizationHeaders` contains `Authorization`, in any letter case, now fails at startup with an error that names the provider. Before, Better Auth sent that header to the token endpoint, where it could conflict with the client authentication from `clientSecret` or `tokenEndpointAuth`.
+A generic OAuth provider whose `authorizationHeaders` contains `Authorization`, in any letter case, now fails at startup with an error that names the provider. Before, Entro Auth sent that header to the token endpoint, where it could conflict with the client authentication from `clientSecret` or `tokenEndpointAuth`.
 
 **What to do:** set the header from a custom token endpoint method. The custom method adds no client credentials, so set every credential the provider requires:
 
@@ -139,7 +139,7 @@ tokenEndpointAuth: {
 },
 ```
 
-Direct calls to `validateAuthorizationCode`, `authorizationCodeRequest`, `refreshAccessToken`, or `refreshAccessTokenRequest` from `@better-auth/core/oauth2` that pass `authorization` in `headers` now throw.
+Direct calls to `validateAuthorizationCode`, `authorizationCodeRequest`, `refreshAccessToken`, or `refreshAccessTokenRequest` from `@entro-auth/core/oauth2` that pass `authorization` in `headers` now throw.
 
 ### Generic OAuth signs assertions for the issuer
 
@@ -164,7 +164,7 @@ getClientAssertion: createPrivateKeyJwtClientAssertionGetter({
 
 ### Generic OAuth checks the discovered issuer
 
-Unless `issuer` is set, `discoveryUrl` must now be a well-known URL, and the discovery document's `issuer` must be the issuer the URL is built from. Otherwise Better Auth logs an error that names the provider and both values, and skips the provider. Before, the document was used whatever issuer it named.
+Unless `issuer` is set, `discoveryUrl` must now be a well-known URL, and the discovery document's `issuer` must be the issuer the URL is built from. Otherwise Entro Auth logs an error that names the provider and both values, and skips the provider. Before, the document was used whatever issuer it named.
 
 A common case is an issuer with a path, such as `https://auth.example.com/api/auth`, whose discovery document is read from the root, `https://auth.example.com/.well-known/openid-configuration`. That URL belongs to the issuer `https://auth.example.com`, so the provider is now skipped.
 
@@ -175,7 +175,7 @@ A common case is an issuer with a path, such as `https://auth.example.com/api/au
 These are new and need no action:
 
 * Generic OAuth providers sign in through pushed authorization requests when the provider's discovery document sets `require_pushed_authorization_requests`. The `pushedAuthorizationRequest` option defaults to `"auto"`. Set it to `true` to always push, or to `false` to never push.
-* Client apps can send DPoP-bound requests with `createDpopFetch` from `better-auth/oauth2/dpop-client`.
+* Client apps can send DPoP-bound requests with `createDpopFetch` from `entro-auth/oauth2/dpop-client`.
 
 ### Social provider profile types match the provider
 
@@ -226,7 +226,7 @@ The phone number plugin now sets a user's number only after the user verifies it
 
 ## As an identity provider
 
-This section covers `@better-auth/oauth-provider`. Apply the [schema changes](#schema-changes) first. Every setup should read the first six sections. The rest apply only if you use the feature they name.
+This section covers `@entro-auth/oauth-provider`. Apply the [schema changes](#schema-changes) first. Every setup should read the first six sections. The rest apply only if you use the feature they name.
 
 ### New access token claims are reserved
 
@@ -310,7 +310,7 @@ When `emailAndPassword.revokeSessionsOnPasswordReset` is on, a password reset no
 
 ### Back-channel logout resolves the client's host name
 
-Before each delivery, Better Auth now resolves the host name of a client's `backchannel_logout_uri`. If the lookup fails or any address is loopback, private, link-local, or otherwise not publicly routable, it skips that client, logs a warning, and still revokes the session's tokens. Before, only the host name as written was checked, so a public-looking name with an internal DNS record received the Logout Token. The DNS check runs only on runtimes where `node:dns` resolves names.
+Before each delivery, Entro Auth now resolves the host name of a client's `backchannel_logout_uri`. If the lookup fails or any address is loopback, private, link-local, or otherwise not publicly routable, it skips that client, logs a warning, and still revokes the session's tokens. Before, only the host name as written was checked, so a public-looking name with an internal DNS record received the Logout Token. The DNS check runs only on runtimes where `node:dns` resolves names.
 
 **What to do:** if a client runs on an internal network and its public-looking name resolves to a private address, add the origin of its `backchannel_logout_uri` to [`trustedOrigins`](/docs/reference/options#trustedorigins) so it keeps receiving Logout Tokens. An origin in `trustedOrigins` skips only the DNS check, and a loopback or private IP literal or a name such as `localhost` is still rejected. Only origins configured at initialization count, so an origin that only a request supplies, such as one a `trustedOrigins` callback returns for a particular `Request`, does not. See [Back-channel logout](/docs/plugins/oauth-provider/openid-connect#back-channel-logout).
 
@@ -332,7 +332,7 @@ Accepting the consent page now adds to the user's stored consent for the client 
 * A scope or UserInfo claim that the consent page offered and the user left out is still removed.
 * The consent page shows less often. A request for access that the user approved earlier, but that a later consent page did not offer, no longer shows it. With `prompt=none`, such a request now gets a code instead of `consent_required`.
 * `getOAuthConsent` and `getOAuthConsents` return everything the user approved and did not take back, not only the last approval.
-* Two first acceptances at the same moment can each store a row for the same client and consent reference. Better Auth reads such rows as one consent, and `getOAuthConsents` lists them once. The next write merges them into the oldest. `getOAuthConsent` and `updateOAuthConsent` return that oldest row, whose `id` can differ from the one you sent, and `deleteOAuthConsent` deletes every row of the consent.
+* Two first acceptances at the same moment can each store a row for the same client and consent reference. Entro Auth reads such rows as one consent, and `getOAuthConsents` lists them once. The next write merges them into the oldest. `getOAuthConsent` and `updateOAuthConsent` return that oldest row, whose `id` can differ from the one you sent, and `deleteOAuthConsent` deletes every row of the consent.
 * No schema change or migration is needed. An existing consent holds its last approval, and grows from the next one.
 
 **What to do:** nothing, unless you relied on a narrower approval taking back earlier access. To narrow a consent, call `updateOAuthConsent`. To take a consent back, call `deleteOAuthConsent`. It removes the consent for that client and consent reference only, and revokes the refresh tokens and opaque access tokens issued under it. JWT access tokens stay valid until they expire, unless `revocableJwtAccessTokens` revokes them. See [Stored consent](/docs/plugins/oauth-provider/sign-in-flow#stored-consent).
@@ -399,7 +399,7 @@ If you enable `requireOpenId`, an authorization request that omits `scope` still
 
 ### Refused metadata document URLs answer 400
 
-This applies if you use `@better-auth/cimd`. A `client_id` URL that URL validation or `isMetadataDocumentUrlAllowed` refuses now answers `invalid_client` with status 400 and uses none of the fetch budget. Before, it could answer 429 with `temporarily_unavailable` once the budget was spent. `isMetadataDocumentUrlAllowed` now runs once for each request that needs a fetch, including requests that join a fetch already in flight. Before, those requests skipped it.
+This applies if you use `@entro-auth/cimd`. A `client_id` URL that URL validation or `isMetadataDocumentUrlAllowed` refuses now answers `invalid_client` with status 400 and uses none of the fetch budget. Before, it could answer 429 with `temporarily_unavailable` once the budget was spent. `isMetadataDocumentUrlAllowed` now runs once for each request that needs a fetch, including requests that join a fetch already in flight. Before, those requests skipped it.
 
 **What to do:** if your `isMetadataDocumentUrlAllowed` consults an external service, keep it cheap or cache its decisions. See [Configuration](/docs/plugins/cimd#configuration).
 
@@ -447,7 +447,7 @@ This applies if any client authenticates with `private_key_jwt`, or you write a 
 
 A client that signs for the token endpoint URL, the PAR endpoint URL, or the URL of another endpoint now gets `invalid_client`. So does a client whose `aud` list names the issuer and another value. The error description names the issuer to sign for, as in `client assertion aud must be the issuer https://example.com/api/auth`. Before, any one of these values was accepted.
 
-**What to do:** update your clients to sign their assertions for the issuer. RFC 10070 §6 asks you to update clients before or together with the server. Better Auth's generic OAuth providers with a discovered issuer sign for it by default from 1.8, as [Generic OAuth signs assertions for the issuer](#generic-oauth-signs-assertions-for-the-issuer) describes. Its OIDC SSO providers sign for it when you set `clientAssertionAudience: "issuer"`, as [SSO can sign client assertions for the issuer](#sso-can-sign-client-assertions-for-the-issuer) describes.
+**What to do:** update your clients to sign their assertions for the issuer. RFC 10070 §6 asks you to update clients before or together with the server. Entro Auth's generic OAuth providers with a discovered issuer sign for it by default from 1.8, as [Generic OAuth signs assertions for the issuer](#generic-oauth-signs-assertions-for-the-issuer) describes. Its OIDC SSO providers sign for it when you set `clientAssertionAudience: "issuer"`, as [SSO can sign client assertions for the issuer](#sso-can-sign-client-assertions-for-the-issuer) describes.
 
 If you cannot update every client before you upgrade, set `assertionAudience: "issuer-or-endpoint"`. The provider then accepts the URL of the endpoint called, the issuer, or, at `/oauth2/par`, the token endpoint URL, as in 1.7. This setting keeps clients open to audience injection. Remove it once your clients sign for the issuer.
 
@@ -480,7 +480,7 @@ Discovery already published the issuer normalized: without the trailing slash, q
 
 * Introspection reports the new `iss` for every opaque access token and refresh token as soon as you upgrade, including tokens issued before.
 * JWT access tokens and ID tokens issued before the upgrade keep the old `iss` until they expire.
-* Better Auth's own checks that run in the same process accept both values: introspection, UserInfo, token exchange and its `may_act` `iss` check, the `id_token_hint` check at the end-session endpoint, and the defaults of the resource client and `requireMcpAuth` when they read this server's keys or records in-process. A `may_act` `iss` you set from the configured value in `customAccessTokenClaims` keeps working. This acceptance has no end date.
+* Entro Auth's own checks that run in the same process accept both values: introspection, UserInfo, token exchange and its `may_act` `iss` check, the `id_token_hint` check at the end-session endpoint, and the defaults of the resource client and `requireMcpAuth` when they read this server's keys or records in-process. A `may_act` `iss` you set from the configured value in `customAccessTokenClaims` keeps working. This acceptance has no end date.
 * Remote verification is exact. The resource client and `requireMcpAuth` expect the discovery issuer alone when they check a signature against keys fetched from a URL and you pass no `issuer`. That covers `jwksUrl`, and the JWT plugin's `jwks.remoteUrl` when nothing else checks the token in-process: always for the resource client, and for `requireMcpAuth` when no OAuth provider runs in the same process. A resource server that verifies against a remote authorization server must match `iss` exactly ([RFC 9068 §4](https://datatracker.ietf.org/doc/html/rfc9068#section-4)), so it rejects JWT access tokens issued before the upgrade that carry the configured form.
 * The resource client's `getProtectedResourceMetadata` now lists the discovery issuer in its default `authorization_servers` entry.
 
@@ -488,7 +488,7 @@ Discovery and the authorization response `iss` parameter do not change.
 
 **What to do:** find every verifier that pins the configured value, such as an API that checks JWT access tokens with its own code or a relying party configured with a fixed issuer. Set it to the `issuer` from discovery. Until the JWT access tokens issued before the upgrade expire, accept both values if the verifier takes a list. A verifier that pins only the configured value rejects every new token.
 
-In Better Auth, an `issuer` you pass to the resource client's `verifyOptions` or to `requireMcpAuth` is the only value accepted. If it repeats the configured value, remove it to use the default. The default accepts both values for in-process verification, and only the discovery issuer for remote verification. To keep accepting tokens issued before the upgrade at a remote resource server until they expire, pass both values as a list in the resource client's `verifyOptions.issuer`. `requireMcpAuth` takes a single `issuer`, so it rejects those tokens until they expire.
+In Entro Auth, an `issuer` you pass to the resource client's `verifyOptions` or to `requireMcpAuth` is the only value accepted. If it repeats the configured value, remove it to use the default. The default accepts both values for in-process verification, and only the discovery issuer for remote verification. To keep accepting tokens issued before the upgrade at a remote resource server until they expire, pass both values as a list in the resource client's `verifyOptions.issuer`. `requireMcpAuth` takes a single `issuer`, so it rejects those tokens until they expire.
 
 ### UserInfo errors follow RFC 6750
 
@@ -570,7 +570,7 @@ await auth.api.adminUpdateOAuthResource({
 
 This applies if you build on `extendOAuthProvider()`, call the provider API from your own endpoints, or implement it yourself:
 
-* `provider.requireActiveAccessToken` now refuses a DPoP-bound access token with `401 invalid_token` and a `DPoP` challenge, because a token string alone cannot prove that the client holds the token's key. This breaks the 1.7 recipe that calls `requireActiveAccessToken` and then `enforceDpopBinding` from `better-auth/oauth2`: the first call fails for every DPoP-bound token, so the proof check never runs. Replace both calls with [`provider.verifyResourceRequest()`](/docs/plugins/oauth-provider/resource-server#endpoints-on-the-auth-server), which checks the DPoP proof with your `dpop` settings, including nonces, and then `audience` and `scopes`. When it rejects the token or request, it throws a 401 or 403 that already carries its challenge. It rethrows any other error, such as a database failure, unchanged. Bearer tokens work as before. To read a token's claims whatever its binding, such as a token-exchange subject token, use `provider.validateAccessToken`.
+* `provider.requireActiveAccessToken` now refuses a DPoP-bound access token with `401 invalid_token` and a `DPoP` challenge, because a token string alone cannot prove that the client holds the token's key. This breaks the 1.7 recipe that calls `requireActiveAccessToken` and then `enforceDpopBinding` from `entro-auth/oauth2`: the first call fails for every DPoP-bound token, so the proof check never runs. Replace both calls with [`provider.verifyResourceRequest()`](/docs/plugins/oauth-provider/resource-server#endpoints-on-the-auth-server), which checks the DPoP proof with your `dpop` settings, including nonces, and then `audience` and `scopes`. When it rejects the token or request, it throws a 401 or 403 that already carries its challenge. It rethrows any other error, such as a database failure, unchanged. Bearer tokens work as before. To read a token's claims whatever its binding, such as a token-exchange subject token, use `provider.validateAccessToken`.
 
   ```ts title="reports-plugin.ts"
   // was:
@@ -590,7 +590,7 @@ This applies if you build on `extendOAuthProvider()`, call the provider API from
 
 * When two extensions advertise the same list in discovery, such as `authorization_details_types_supported`, discovery publishes both lists combined, in registration order and without duplicates. Before, only the first-registered extension's list appeared. Other colliding keys still resolve to the first extension registered, with a warning.
 
-* `DpopBindingErrorCode` and `DpopProofErrorCode` from `@better-auth/core/oauth2` now include `use_dpop_nonce`. DPoP checks return it only when you pass a `nonce` option, but exhaustive checks over either type must handle it to typecheck:
+* `DpopBindingErrorCode` and `DpopProofErrorCode` from `@entro-auth/core/oauth2` now include `use_dpop_nonce`. DPoP checks return it only when you pass a `nonce` option, but exhaustive checks over either type must handle it to typecheck:
 
   ```ts
   function describe(code: DpopBindingErrorCode): string {
@@ -625,7 +625,7 @@ These provider features are new or opt-in, and need no action when you upgrade:
 
 ## Resource servers
 
-This section applies if you verify access tokens with `verifyAccessTokenRequest` from `better-auth/oauth2` or the resource client, answer with `createResourceServerChallenge` from `@better-auth/oauth-provider`, use the MCP handler, or call `getProtectedResourceMetadata`.
+This section applies if you verify access tokens with `verifyAccessTokenRequest` from `entro-auth/oauth2` or the resource client, answer with `createResourceServerChallenge` from `@entro-auth/oauth-provider`, use the MCP handler, or call `getProtectedResourceMetadata`.
 
 ### `requireMcpAuth` checks tokens against the provider's records
 
@@ -702,7 +702,7 @@ A provider that sends no email attribute, and a NameID in another format or with
 **What to do:** pick one of these before you upgrade:
 
 * Configure the IdP to send an `email` attribute, or the `emailAddress` NameID format.
-* Set `samlConfig.mapping.email` to the attribute the IdP does send. [SAML](/docs/plugins/sso/saml) lists the attributes Better Auth reads by default.
+* Set `samlConfig.mapping.email` to the attribute the IdP does send. [SAML](/docs/plugins/sso/saml) lists the attributes Entro Auth reads by default.
 * Return the NameID from `mapProfileToUser`, as [Use an email-valued NameID](/docs/plugins/sso/provisioning#use-an-email-valued-nameid) describes.
 
 ### SAML users without a name get their email as their name
@@ -711,9 +711,9 @@ Before, a SAML user without a `displayName`, `givenName`, or `surname` attribute
 
 ### SSO can sign client assertions for the issuer
 
-This applies if an OIDC SSO provider uses `tokenEndpointAuthentication: "private_key_jwt"` and signs in to a Better Auth 1.8 authorization server. By default, its client assertions are still signed for the provider's token endpoint URL, as in 1.7. They carry the JOSE header `typ: "client-authentication+jwt"` only if that URL is also the provider's registered `issuer`, and `typ: "JWT"` otherwise.
+This applies if an OIDC SSO provider uses `tokenEndpointAuthentication: "private_key_jwt"` and signs in to a Entro Auth 1.8 authorization server. By default, its client assertions are still signed for the provider's token endpoint URL, as in 1.7. They carry the JOSE header `typ: "client-authentication+jwt"` only if that URL is also the provider's registered `issuer`, and `typ: "JWT"` otherwise.
 
-A Better Auth 1.8 authorization server accepts only its issuer as the audience by default. To sign in to one, set `clientAssertionAudience: "issuer"` in the provider's `oidcConfig`, through `registerSSOProvider` or `updateSSOProvider`. The assertions are then signed for the provider's registered `issuer`, as [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4) asks, and carry `typ: "client-authentication+jwt"`.
+A Entro Auth 1.8 authorization server accepts only its issuer as the audience by default. To sign in to one, set `clientAssertionAudience: "issuer"` in the provider's `oidcConfig`, through `registerSSOProvider` or `updateSSOProvider`. The assertions are then signed for the provider's registered `issuer`, as [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4) asks, and carry `typ: "client-authentication+jwt"`.
 
 ***
 

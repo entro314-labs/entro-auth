@@ -34,7 +34,7 @@ export default function Footer() {
 
 				<div className="flex items-center justify-between w-full sm:w-auto sm:gap-4 shrink-0">
 					<span className="text-[10px] text-foreground/50 font-mono">
-						© {new Date().getFullYear()} Better Auth Inc.
+						© {new Date().getFullYear()} Entro Auth Inc.
 					</span>
 					<div className="flex items-center gap-3 sm:gap-4">
 						<span className="text-foreground/10 select-none hidden sm:inline">

@@ -2,22 +2,22 @@
 icon: integrationsTanStack
 sidebarTitle: "TanStack Start"
 title: TanStack Start Integration
-description: Integrate Better Auth with TanStack Start.
+description: Integrate Entro Auth with TanStack Start.
 ---
 
 This integration guide is assuming you are using TanStack Start.
 
-Before you start, make sure you have a Better Auth instance configured. If you haven't done that yet, check out the [installation](/docs/installation).
+Before you start, make sure you have a Entro Auth instance configured. If you haven't done that yet, check out the [installation](/docs/installation).
 
 ## Quick Start
 
-You can create a new TanStack Start project with Better Auth integrated using the following command. This CLI sets up a project with an auth instance configured with the plugin and mounted handlers.
+You can create a new TanStack Start project with Entro Auth integrated using the following command. This CLI sets up a project with an auth instance configured with the plugin and mounted handlers.
 
 ```package-install
 npm create @tanstack/start
 
 ◇  What add-ons would you like for your project?
-│  Better Auth
+│  Entro Auth
 ```
 
 ## Usage
@@ -48,15 +48,15 @@ export const Route = createFileRoute('/api/auth/$')({
 ### Usage tips
 
 * We recommend using the client SDK or `authClient` to handle authentication, rather than server actions with `auth.api`.
-* When you call functions that need to set cookies (like `signOut`) on the server, you'll need to handle cookie setting for TanStack Start. Better Auth provides a `tanstackStartCookies` plugin to automatically handle this for you.
+* When you call functions that need to set cookies (like `signOut`) on the server, you'll need to handle cookie setting for TanStack Start. Entro Auth provides a `tanstackStartCookies` plugin to automatically handle this for you.
 
 <Tabs items={["React", "Solid"]}>
   <Tab value="React">
     ```ts title="src/lib/auth.ts"
-    import { betterAuth } from "better-auth";
-    import { tanstackStartCookies } from "better-auth/tanstack-start";
+    import { entroAuth } from "entro-auth";
+    import { tanstackStartCookies } from "entro-auth/tanstack-start";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         //...your config
         plugins: [tanstackStartCookies()] // make sure this is the last plugin in the array
     })
@@ -79,10 +79,10 @@ export const Route = createFileRoute('/api/auth/$')({
 
   <Tab value="Solid">
     ```ts title="src/lib/auth.ts"
-    import { betterAuth } from "better-auth";
-    import { tanstackStartCookies } from "better-auth/tanstack-start/solid";
+    import { entroAuth } from "entro-auth";
+    import { tanstackStartCookies } from "entro-auth/tanstack-start/solid";
 
-    export const auth = betterAuth({
+    export const auth = entroAuth({
         //...your config
         plugins: [tanstackStartCookies()] // make sure this is the last plugin in the array
     })

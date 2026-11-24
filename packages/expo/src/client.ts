@@ -1,15 +1,15 @@
 import type {
-	BetterAuthClientPlugin,
 	ClientFetchOption,
 	ClientStore,
-} from "@better-auth/core";
-import type { Session, User } from "@better-auth/core/db";
-import { safeJSONParse } from "@better-auth/core/utils/json";
+	EntroAuthClientPlugin,
+} from "@entro-auth/core";
+import type { Session, User } from "@entro-auth/core/db";
+import { safeJSONParse } from "@entro-auth/core/utils/json";
 import {
 	parseSetCookieHeader,
 	SECURE_COOKIE_PREFIX,
 	stripSecureCookiePrefix,
-} from "better-auth/cookies/utils";
+} from "entro-auth/cookies/utils";
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import { Platform } from "react-native";
@@ -32,17 +32,17 @@ interface ExpoClientOptions {
 	storage: ExpoClientStorage;
 	/**
 	 * Prefix for local storage keys (e.g., "my-app_cookie", "my-app_session_data")
-	 * @default "better-auth"
+	 * @default "entro-auth"
 	 */
 	storagePrefix?: string | undefined;
 	/**
-	 * Prefix(es) for server cookie names to filter (e.g., "better-auth.session_token")
-	 * This is used to identify which cookies belong to better-auth to prevent
+	 * Prefix(es) for server cookie names to filter (e.g., "entro-auth.session_token")
+	 * This is used to identify which cookies belong to entro-auth to prevent
 	 * infinite refetching when third-party cookies are set.
 	 * Can be a single string or an array of strings to match multiple prefixes.
-	 * @default "better-auth"
-	 * @example "better-auth"
-	 * @example ["better-auth", "my-app"]
+	 * @default "entro-auth"
+	 * @example "entro-auth"
+	 * @example ["entro-auth", "my-app"]
 	 */
 	cookiePrefix?: string | string[] | undefined;
 	disableCache?: boolean | undefined;
@@ -73,7 +73,7 @@ interface StoredCookie {
 	expires: string | null;
 }
 
-function defineExpoClientPlugin<Plugin extends BetterAuthClientPlugin>(
+function defineExpoClientPlugin<Plugin extends EntroAuthClientPlugin>(
 	plugin: Plugin,
 ): Plugin {
 	return plugin;
@@ -198,21 +198,21 @@ function hasSessionCookieChanged(
 }
 
 /**
- * Check if the Set-Cookie header contains better-auth cookies.
- * This prevents infinite refetching when non-better-auth cookies (like third-party cookies) change.
+ * Check if the Set-Cookie header contains entro-auth cookies.
+ * This prevents infinite refetching when non-entro-auth cookies (like third-party cookies) change.
  *
  * Supports multiple cookie naming patterns:
- * - Default: "better-auth.session_token", "better-auth-passkey", "__Secure-better-auth.session_token"
+ * - Default: "entro-auth.session_token", "entro-auth-passkey", "__Secure-entro-auth.session_token"
  * - Custom prefix: "myapp.session_token", "myapp-passkey", "__Secure-myapp.session_token"
  * - Custom full names: "my_custom_session_token", "custom_session_data"
  * - No prefix (cookiePrefix=""): matches any cookie with known suffixes
- * - Multiple prefixes: ["better-auth", "my-app"] matches cookies starting with any of the prefixes
+ * - Multiple prefixes: ["entro-auth", "my-app"] matches cookies starting with any of the prefixes
  *
  * @param setCookieHeader - The Set-Cookie header value
  * @param cookiePrefix - The cookie prefix(es) to check for. Can be a string, array of strings, or empty string.
- * @returns true if the header contains better-auth cookies, false otherwise
+ * @returns true if the header contains entro-auth cookies, false otherwise
  */
-export function hasBetterAuthCookies(
+export function hasEntroAuthCookies(
 	setCookieHeader: string,
 	cookiePrefix: string | string[],
 ): boolean {
@@ -220,7 +220,7 @@ export function hasBetterAuthCookies(
 	const cookieSuffixes = ["session_token", "session_data"];
 	const prefixes = Array.isArray(cookiePrefix) ? cookiePrefix : [cookiePrefix];
 
-	// Check if any cookie is a better-auth cookie
+	// Check if any cookie is a entro-auth cookie
 	for (const name of cookies.keys()) {
 		// Remove __Secure- prefix if present for comparison
 		const nameWithoutSecure = stripSecureCookiePrefix(name);
@@ -229,12 +229,12 @@ export function hasBetterAuthCookies(
 		for (const prefix of prefixes) {
 			if (prefix) {
 				// When prefix is provided, check if cookie starts with the prefix
-				// This matches all better-auth cookies including session cookies, passkey cookies, etc.
+				// This matches all entro-auth cookies including session cookies, passkey cookies, etc.
 				if (nameWithoutSecure.startsWith(prefix)) {
 					return true;
 				}
 			} else {
-				// When prefix is empty, check for common better-auth cookie patterns
+				// When prefix is empty, check for common entro-auth cookie patterns
 				for (const suffix of cookieSuffixes) {
 					if (nameWithoutSecure.endsWith(suffix)) {
 						return true;
@@ -248,12 +248,12 @@ export function hasBetterAuthCookies(
 
 export const expoClient = (opts: ExpoClientOptions) => {
 	let store: ClientStore | null = null;
-	const storagePrefix = opts?.storagePrefix || "better-auth";
+	const storagePrefix = opts?.storagePrefix || "entro-auth";
 	const cookieName = `${storagePrefix}_cookie`;
 	const localCacheName = `${storagePrefix}_session_data`;
 	const storage = createManagedStorage(opts.storage);
 	const isWeb = Platform.OS === "web";
-	const cookiePrefix = opts?.cookiePrefix || "better-auth";
+	const cookiePrefix = opts?.cookiePrefix || "entro-auth";
 	let sessionCacheHydration: Promise<void> | undefined;
 	const restoreSessionCache = async () => {
 		if (isWeb || opts?.disableCache) {
@@ -350,9 +350,9 @@ export const expoClient = (opts: ExpoClientOptions) => {
 						const { pathname } = new URL(context.request.url);
 						const setCookie = context.response.headers.get("set-cookie");
 						if (setCookie) {
-							// Only process and notify if the Set-Cookie header contains better-auth cookies
+							// Only process and notify if the Set-Cookie header contains entro-auth cookies
 							// This prevents infinite refetching when other cookies (like Cloudflare's __cf_bm) are present
-							if (hasBetterAuthCookies(setCookie, cookiePrefix)) {
+							if (hasEntroAuthCookies(setCookie, cookiePrefix)) {
 								const update = await storage.updateItemAsync(
 									cookieName,
 									(currentValue) =>
@@ -516,6 +516,6 @@ export const expoClient = (opts: ExpoClientOptions) => {
 	});
 };
 
-export { parseSetCookieHeader } from "better-auth/cookies/utils";
+export { parseSetCookieHeader } from "entro-auth/cookies/utils";
 export * from "./focus-manager";
 export * from "./online-manager";

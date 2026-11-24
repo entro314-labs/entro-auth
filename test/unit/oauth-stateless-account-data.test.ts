@@ -8,7 +8,7 @@
  *
  * The reporter notes the bug only reproduces against the published
  * package, not when linking source. This file lives under `/test/unit/`
- * because workspace deps resolve `better-auth` through the package's
+ * because workspace deps resolve `entro-auth` through the package's
  * `exports` map (built dist) — exercising the same artifact path.
  *
  * Targeted invariant: in stateless mode, the OAuth callback for a
@@ -16,10 +16,10 @@
  * decodes to the freshly created account.
  */
 
-import { parseSetCookieHeader } from "better-auth/cookies";
-import { symmetricDecodeJWT } from "better-auth/crypto";
-import { genericOAuth } from "better-auth/plugins";
-import { getTestInstance } from "better-auth/test";
+import { parseSetCookieHeader } from "entro-auth/cookies";
+import { symmetricDecodeJWT } from "entro-auth/crypto";
+import { genericOAuth } from "entro-auth/plugins";
+import { getTestInstance } from "entro-auth/test";
 import type { Dispatcher } from "undici";
 import { getGlobalDispatcher, MockAgent, setGlobalDispatcher } from "undici";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -164,7 +164,7 @@ describe("stateless mode account_data cookie (issue #9375)", () => {
 			symmetricDecodeJWT(
 				accountDataCookie!.value,
 				ctx.secret,
-				"better-auth-account",
+				"entro-auth-account",
 			),
 		).resolves.toMatchObject({
 			providerId: PROVIDER_ID,

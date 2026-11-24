@@ -1,18 +1,18 @@
-import type { GenericEndpointContext } from "@better-auth/core";
-import { createAuthEndpoint, createAuthMiddleware } from "better-auth/api";
-import { generateRandomString } from "better-auth/crypto";
-import type { VerifiedDpopProof } from "better-auth/oauth2";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import type { APIError } from "better-call";
+import { createAuthEndpoint, createAuthMiddleware } from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
+import type { VerifiedDpopProof } from "entro-auth/oauth2";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	createDpopNonce,
 	refreshAccessTokenRequest,
 	verifyAccessTokenRequest,
-} from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth/types";
-import type { APIError } from "better-call";
+} from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthOptions, EntroAuthPlugin } from "entro-auth/types";
 import { decodeJwt } from "jose";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import * as z from "zod";
@@ -54,7 +54,7 @@ const pluginIssuer = {
 			},
 		),
 	},
-} satisfies BetterAuthPlugin;
+} satisfies EntroAuthPlugin;
 
 const pluginBindEndpoint = `${authServerBaseUrl}/api/auth/test/dpop-bind`;
 /** Counts requests that passed `challengeDpopNonce` on the companion endpoint. */
@@ -126,7 +126,7 @@ const dpopCompanion = {
 			},
 		),
 	},
-} satisfies BetterAuthPlugin;
+} satisfies EntroAuthPlugin;
 
 /** Mints a nonce as if the server issued it `secondsAgo` seconds ago. */
 async function nonceIssuedAgo(secret: string, secondsAgo: number) {
@@ -152,7 +152,7 @@ async function setupNonceProvider(params: {
 	expiresIn?: number;
 	/** A separate origin keeps the JWKS cache, keyed by URL, per instance. */
 	baseURL?: string;
-	hooks?: BetterAuthOptions["hooks"];
+	hooks?: EntroAuthOptions["hooks"];
 }) {
 	const baseURL = params.baseURL ?? authServerBaseUrl;
 	const tokenEndpoint = `${baseURL}/api/auth/oauth2/token`;

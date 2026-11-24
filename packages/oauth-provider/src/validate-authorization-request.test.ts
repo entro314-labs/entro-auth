@@ -1,9 +1,9 @@
-import { createAuthEndpoint } from "better-auth/api";
-import { generateRandomString } from "better-auth/crypto";
-import { generateCodeChallenge } from "better-auth/oauth2";
-import { jwt } from "better-auth/plugins/jwt";
-import { getTestInstance } from "better-auth/test";
-import type { BetterAuthPlugin } from "better-auth/types";
+import { createAuthEndpoint } from "entro-auth/api";
+import { generateRandomString } from "entro-auth/crypto";
+import { generateCodeChallenge } from "entro-auth/oauth2";
+import { jwt } from "entro-auth/plugins/jwt";
+import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthPlugin } from "entro-auth/types";
 import { beforeAll, describe, expect, it } from "vitest";
 import { oauthProvider } from "./oauth";
 import { getOAuthProviderApi } from "./token";
@@ -37,7 +37,7 @@ describe("provider.validateAuthorizationRequest", async () => {
 					),
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	const { auth, client, signInWithTestUser } = await getTestInstance({
 		baseURL: `${authServerBaseUrl}/api/auth/`,
@@ -267,7 +267,7 @@ describe("provider.validateAuthorizationRequest before issueAuthorizationCode", 
 				},
 			),
 		},
-	} satisfies BetterAuthPlugin;
+	} satisfies EntroAuthPlugin;
 
 	const { auth, client, signInWithTestUser } = await getTestInstance({
 		baseURL: "http://localhost:3000/api/auth/",

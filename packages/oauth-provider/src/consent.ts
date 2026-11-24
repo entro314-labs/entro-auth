@@ -1,9 +1,9 @@
-import type { GenericEndpointContext } from "@better-auth/core";
+import type { GenericEndpointContext } from "@entro-auth/core";
 import {
 	APIError,
 	getAuthoritativeSessionFromCtx,
 	getSessionFromCtx,
-} from "better-auth/api";
+} from "entro-auth/api";
 import {
 	formatErrorURL,
 	getAPIErrorURL,

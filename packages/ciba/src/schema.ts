@@ -1,5 +1,5 @@
-import type { BetterAuthPluginDBSchema } from "@better-auth/core/db";
-import type { OAuthActorClaim } from "@better-auth/oauth-provider";
+import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
+import type { OAuthActorClaim } from "@entro-auth/oauth-provider";
 
 /**
  * A backchannel authentication request.
@@ -151,7 +151,7 @@ export const schema = {
 			},
 		},
 	},
-} satisfies BetterAuthPluginDBSchema;
+} satisfies EntroAuthPluginDBSchema;
 
 /** A stored backchannel authentication request. */
 export interface CibaRequest {
