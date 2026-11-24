@@ -1,5 +1,5 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { APIError, getSessionFromCtx } from "entro-auth/api";
+import { APIError, getSessionFromCtx } from "@entro314labs/entro-auth/api";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type { AuthorizeEndpointSettings } from "./authorize";
 import { oAuthState } from "./oauth";
 import { removePromptFromQuery, searchParamsToQuery } from "./utils";

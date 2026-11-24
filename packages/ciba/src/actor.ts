@@ -1,4 +1,4 @@
-import type { OAuthActorClaim } from "@entro-auth/oauth-provider";
+import type { OAuthActorClaim } from "@entro314labs/entro-auth-oauth-provider";
 import * as z from "zod";
 import { CIBA_ERROR_CODES, oauthError } from "./error-codes";
 

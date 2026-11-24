@@ -117,8 +117,8 @@ export function formatReleaseBody(
 	}
 
 	const packageOrder = [...grouped.keys()].sort((a, b) => {
-		if (a === "entro-auth") return -1;
-		if (b === "entro-auth") return 1;
+		if (a === "@entro314labs/entro-auth") return -1;
+		if (b === "@entro314labs/entro-auth") return 1;
 		const aBreaking = grouped
 			.get(a)!
 			.filter((entry) => entry.changeType === "breaking").length;

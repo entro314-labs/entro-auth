@@ -23,7 +23,7 @@ var __require = /* @__PURE__ */ createRequire(import.meta.url);
 
 Cloudflare Workers can leave `import.meta.url` undefined in bundled output, so
 the package crashed at module evaluation time before application code ran. The
-crash affected unrelated subpaths such as `entro-auth/db` because the helper
+crash affected unrelated subpaths such as `@entro314labs/entro-auth/db` because the helper
 lived in the shared `_virtual/_rolldown/runtime.mjs` file imported by many
 entries, not only by the Node-specific code that needed CommonJS interop.
 
@@ -35,7 +35,7 @@ This class of bug has already recurred once:
    startup because bundled output eagerly called `createRequire(import.meta.url)`.
 2. **PR #6704**: Added a Cloudflare smoke test that fails if Wrangler output
    contains `createRequire`, `node:module`, or selected Node-only modules.
-3. **PR #9657**: Added `getHttpTestInstance` to `entro-auth/test`. The helper
+3. **PR #9657**: Added `getHttpTestInstance` to `@entro314labs/entro-auth/test`. The helper
    statically imported `listhen`, which pulled in CommonJS-oriented Node server
    dependencies when the `entro-auth` multi-entry package was built.
 4. **1.7.0-beta.4 and beta.5**: The published package again contained the eager
@@ -50,13 +50,13 @@ This class of bug has already recurred once:
 `packages/entro-auth/src/test-utils/index.ts` statically re-exported
 `http-test-instance.ts`, and that file statically imported `listhen`.
 
-Because `entro-auth/test` is built as an entry in the same `entro-auth`
+Because `@entro314labs/entro-auth/test` is built as an entry in the same `entro-auth`
 multi-entry build, rolldown included `listhen` and its transitive dependencies
 under `dist/node_modules/`. Some of those dependencies need CommonJS interop, so
 rolldown added `__require` to the shared runtime helper.
 
 The helper was shared across unrelated entries. A consumer importing
-`entro-auth/db` did not import `entro-auth/test`, but still evaluated the
+`@entro314labs/entro-auth/db` did not import `@entro314labs/entro-auth/test`, but still evaluated the
 same runtime helper and crashed in Workers.
 
 ### The existing smoke test checked the wrong boundary
@@ -91,7 +91,7 @@ The Cloudflare smoke test now checks two boundaries:
 2. **A test-only export can poison runtime entries in a multi-entry package.**
    If a subpath is built in the same package, static imports can alter shared
    helpers used by unrelated subpaths.
-3. **Do not add external listener/server dependencies to `entro-auth/test`
+3. **Do not add external listener/server dependencies to `@entro314labs/entro-auth/test`
    unless the built package runtime is checked afterward.** Prefer Node built-ins
    for test helpers when they are sufficient.
 4. **Generated `dist` can be stale locally.** Rebuild before declaring this class

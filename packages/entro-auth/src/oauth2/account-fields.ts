@@ -1,9 +1,9 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type {
 	OAuth2Tokens,
 	OAuth2UserInfo,
 	OAuthProvider,
-} from "@entro-auth/core/oauth2";
+} from "@entro314labs/entro-auth-core/oauth2";
 import { parseInputData } from "../db/schema";
 
 /**

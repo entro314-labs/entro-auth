@@ -1,6 +1,9 @@
-import type { AuthContext } from "@entro-auth/core";
-import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
-import type { router } from "entro-auth/api";
+import type { router } from "@entro314labs/entro-auth/api";
+import type { AuthContext } from "@entro314labs/entro-auth-core";
+import {
+	createAuthEndpoint,
+	createAuthMiddleware,
+} from "@entro314labs/entro-auth-core/api";
 import { describe, expect, expectTypeOf, test } from "vitest";
 import { createAuthClient } from "../client";
 import { getTestInstance } from "../test-utils";

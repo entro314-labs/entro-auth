@@ -1,13 +1,13 @@
 {
-  "name": "@entro-auth/expo",
+  "name": "@entro314labs/entro-auth-expo",
   "version": "1.8.0-beta.11",
   "description": "Entro Auth integration for Expo and React Native applications.",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://www.better-auth.com/docs/integrations/expo",
+  "homepage": "https://github.com/entro314-labs/entro-auth#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/better-auth/better-auth.git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/expo"
   },
   "keywords": [
@@ -71,9 +71,9 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@entro-auth/core": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
     "@better-fetch/fetch": "catalog:",
-    "entro-auth": "workspace:*",
+    "@entro314labs/entro-auth": "workspace:*",
     "better-call": "catalog:",
     "expo": "~58.0.26",
     "expo-constants": "~58.0.16",
@@ -85,8 +85,8 @@
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@entro-auth/core": "workspace:^",
-    "entro-auth": "workspace:^",
+    "@entro314labs/entro-auth-core": "workspace:^",
+    "@entro314labs/entro-auth": "workspace:^",
     "better-call": "catalog:peer",
     "expo-constants": ">=17.0.0",
     "expo-linking": ">=7.0.0",

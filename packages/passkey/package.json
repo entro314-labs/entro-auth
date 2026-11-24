@@ -1,13 +1,13 @@
 {
-  "name": "@entro-auth/passkey",
+  "name": "@entro314labs/entro-auth-passkey",
   "version": "1.8.0-beta.11",
   "description": "Passkey plugin for Entro Auth",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://www.better-auth.com/docs/plugins/passkey",
+  "homepage": "https://github.com/entro314-labs/entro-auth#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/better-auth/better-auth.git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/passkey"
   },
   "keywords": [
@@ -63,16 +63,16 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@entro-auth/core": "workspace:*",
-    "entro-auth": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro314labs/entro-auth": "workspace:*",
     "nanostores": "catalog:",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@entro-auth/core": "workspace:^",
+    "@entro314labs/entro-auth-core": "workspace:^",
     "@better-auth/utils": "catalog:peer",
     "@better-fetch/fetch": "catalog:",
-    "entro-auth": "workspace:^",
+    "@entro314labs/entro-auth": "workspace:^",
     "better-call": "catalog:peer",
     "nanostores": "catalog:peer"
   }

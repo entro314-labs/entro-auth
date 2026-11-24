@@ -1,12 +1,16 @@
-import { passkey } from "@entro-auth/passkey";
-import { passkeyClient } from "@entro-auth/passkey/client";
 import {
 	emailOTPClient,
 	magicLinkClient,
 	twoFactorClient,
-} from "entro-auth/client/plugins";
-import { emailOTP, magicLink, twoFactor } from "entro-auth/plugins";
-import { getTestInstance } from "entro-auth/test";
+} from "@entro314labs/entro-auth/client/plugins";
+import {
+	emailOTP,
+	magicLink,
+	twoFactor,
+} from "@entro314labs/entro-auth/plugins";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { passkey } from "@entro314labs/entro-auth-passkey";
+import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SignIn } from "@/registry/blocks/sign-in/sign-in";
 import { signInHandlers } from "../src";

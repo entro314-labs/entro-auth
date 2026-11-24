@@ -1,5 +1,5 @@
+import { createInsufficientScopeError } from "@entro314labs/entro-auth/oauth2";
 import { APIError } from "better-call";
-import { createInsufficientScopeError } from "entro-auth/oauth2";
 import type { JWTPayload } from "jose";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requireMcpAuth } from "./require-mcp-auth";
@@ -11,8 +11,9 @@ const { verifyAccessTokenRequest } = vi.hoisted(() => ({
 // Partial mock: only `verifyAccessTokenRequest` is stubbed. The real exports
 // (e.g. `DPOP_SIGNING_ALGORITHMS`, used by the DPoP challenge builder) stay so
 // the resource-server challenge path works.
-vi.mock("entro-auth/oauth2", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("entro-auth/oauth2")>();
+vi.mock("@entro314labs/entro-auth/oauth2", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("@entro314labs/entro-auth/oauth2")>();
 	return { ...actual, verifyAccessTokenRequest };
 });
 

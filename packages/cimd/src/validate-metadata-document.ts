@@ -3,17 +3,17 @@
 import {
 	isLoopbackHost,
 	isPublicRoutableHost,
-} from "@entro-auth/core/utils/host";
+} from "@entro314labs/entro-auth-core/utils/host";
 import {
 	isNativePrivateUseRedirectUri,
 	isReverseDomainPrivateUseRedirectUri,
-} from "@entro-auth/core/utils/redirect-uri";
-import type { OAuthClientMetadata } from "@entro-auth/oauth-provider";
-import { oauthClientMetadataSchema } from "@entro-auth/oauth-provider";
+} from "@entro314labs/entro-auth-core/utils/redirect-uri";
+import type { OAuthClientMetadata } from "@entro314labs/entro-auth-oauth-provider";
+import { oauthClientMetadataSchema } from "@entro314labs/entro-auth-oauth-provider";
 import {
 	isForbiddenCimdClientMetadataField,
 	validatePublicClientJwks,
-} from "@entro-auth/oauth-provider/internal";
+} from "@entro314labs/entro-auth-oauth-provider/internal";
 import type { CimdMetadataProfile } from "./types";
 
 const DOT_SEGMENT_RE = /\/(?:\.|%2e)(?:\.|%2e)?(?:\/|$|#|\?)/i;

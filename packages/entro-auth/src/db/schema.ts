@@ -1,12 +1,15 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import type {
 	BaseModelNames,
 	DBFieldAttribute,
 	EntroAuthPluginDBSchema,
-} from "@entro-auth/core/db";
-import { getAuthTables } from "@entro-auth/core/db";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
-import { filterOutputFields } from "@entro-auth/core/utils/db";
+} from "@entro314labs/entro-auth-core/db";
+import { getAuthTables } from "@entro314labs/entro-auth-core/db";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
+import { filterOutputFields } from "@entro314labs/entro-auth-core/utils/db";
 import type { Account, Session, User } from "../types";
 
 type Mode = "input" | "output";

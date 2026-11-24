@@ -1,6 +1,6 @@
-import type { SecretConfig } from "@entro-auth/core";
-import type { createLogger } from "@entro-auth/core/env";
-import { EntroAuthError } from "@entro-auth/core/error";
+import type { SecretConfig } from "@entro314labs/entro-auth-core";
+import type { createLogger } from "@entro314labs/entro-auth-core/env";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { DEFAULT_SECRET } from "../utils/constants";
 
 /**

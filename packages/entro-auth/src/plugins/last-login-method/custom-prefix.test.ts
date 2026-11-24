@@ -1,4 +1,4 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import { test as baseTest, describe, expect } from "vitest";
 import type { CookieAttributes } from "../../cookies";
 import { parseSetCookieHeader } from "../../cookies";

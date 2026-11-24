@@ -1,5 +1,5 @@
 ---
-"@entro-auth/oauth-provider": minor
+"@entro314labs/entro-auth-oauth-provider": minor
 ---
 
 A `clientAuthentication` strategy now receives `acceptedAudiences`, the client assertion audiences the provider accepts under `assertionAudience`. Pass it to `consumeClientAssertion`, which now takes `acceptedAudiences` and applies the same audience rule as the built-in `private_key_jwt` method.

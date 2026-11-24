@@ -1,5 +1,5 @@
 ---
-"@entro-auth/oauth-provider": minor
+"@entro314labs/entro-auth-oauth-provider": minor
 ---
 
 The OAuth provider now accepts a JWT as an access token only when its header has `typ: at+jwt` (RFC 9068 §4). Introspection, revocation, UserInfo, token exchange, and `verifyResourceRequest` apply the check. Previously, the provider could accept another JWT it signed if that token had `azp` and met the other access token checks. `requireMcpAuth` rejects such a JWT as well when it checks tokens through the provider in the same process, which is the default when `jwksUrl` is not set.

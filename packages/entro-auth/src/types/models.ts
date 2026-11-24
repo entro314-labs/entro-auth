@@ -1,8 +1,8 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import type {
 	InferDBFieldsFromOptionsInput,
 	InferDBFieldsFromPluginsInput,
-} from "@entro-auth/core/db";
+} from "@entro314labs/entro-auth-core/db";
 import type {
 	ExtractPluginField,
 	InferPluginFieldFromTuple,
@@ -30,4 +30,4 @@ export type {
 	Session,
 	User,
 	Verification,
-} from "@entro-auth/core/db";
+} from "@entro314labs/entro-auth-core/db";

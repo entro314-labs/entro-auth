@@ -1,6 +1,12 @@
-import type { EntroAuthOptions, EntroAuthPlugin } from "@entro-auth/core";
-import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
-import { APIError } from "@entro-auth/core/error";
+import type {
+	EntroAuthOptions,
+	EntroAuthPlugin,
+} from "@entro314labs/entro-auth-core";
+import {
+	createAuthEndpoint,
+	createAuthMiddleware,
+} from "@entro314labs/entro-auth-core/api";
+import { APIError } from "@entro314labs/entro-auth-core/error";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import { getEndpoints, router } from "./api";

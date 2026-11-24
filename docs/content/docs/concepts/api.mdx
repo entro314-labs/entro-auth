@@ -13,7 +13,7 @@ Any endpoint added to Entro Auth, whether from plugins or the core, will be acce
 To call an API endpoint on the server, import your `auth` instance and call the endpoint using the `api` object.
 
 ```ts title="server.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 import { headers } from "next/headers";
 
 export const auth = entroAuth({
@@ -108,7 +108,7 @@ When you call an API endpoint on the server, it throws an `APIError` if the requ
 
 ```ts title="server.ts"
 import { auth } from "@/lib/auth"
-import { isAPIError } from "entro-auth/api";
+import { isAPIError } from "@entro314labs/entro-auth/api";
 
 try {
     await auth.api.signInEmail({

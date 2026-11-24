@@ -7,11 +7,14 @@ import {
 	NestedDbTransactionError,
 	withSupabaseJwtClaims,
 } from "@capydb/drizzle";
-import type { EntroAuthOptions } from "@entro-auth/core";
-import { runWithAdapter, runWithTransaction } from "@entro-auth/core/context";
-import { generateDrizzleSchema } from "@entro-auth/drizzle-adapter/generate-schema";
-import { entroAuth } from "entro-auth";
-import { getMigrations } from "entro-auth/db/migration";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { getMigrations } from "@entro314labs/entro-auth/db/migration";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import {
+	runWithAdapter,
+	runWithTransaction,
+} from "@entro314labs/entro-auth-core/context";
+import { generateDrizzleSchema } from "@entro314labs/entro-auth-drizzle-adapter/generate-schema";
 import { Kysely, PostgresDialect } from "kysely";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

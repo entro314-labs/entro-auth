@@ -1,6 +1,9 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { runWithTransaction } from "@entro-auth/core/context";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { runWithTransaction } from "@entro314labs/entro-auth-core/context";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
 
 export function assertPasswordNotTooShort(
 	ctx: GenericEndpointContext,

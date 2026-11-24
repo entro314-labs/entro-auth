@@ -1,5 +1,5 @@
 ---
-"entro-auth": minor
+"@entro314labs/entro-auth": minor
 ---
 
 Generic OAuth now checks the discovery document's `issuer` before using it, as RFC 8414 §3.3 requires. Without the new `issuer` option, `discoveryUrl` must be a well-known URL and the discovered issuer must be the one the URL is built from. Otherwise the provider is skipped and an error is logged.

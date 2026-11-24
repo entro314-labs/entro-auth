@@ -45,11 +45,11 @@ describe("upgradeAction", () => {
 		vi.spyOn(console, "log").mockImplementation(() => {});
 		mockGetPackageInfo.mockReturnValue({
 			dependencies: {
-				"entro-auth": "^1.6.26",
-				"@entro-auth/core": "1.7.0-beta.10",
+				"@entro314labs/entro-auth": "^1.6.26",
+				"@entro314labs/entro-auth-core": "1.7.0-beta.10",
 			},
 			devDependencies: {
-				"@entro-auth/passkey": "~1.6.26",
+				"@entro314labs/entro-auth-passkey": "~1.6.26",
 			},
 		});
 		mockDetectPackageManager.mockResolvedValue({ packageManager: "pnpm" });
@@ -61,13 +61,16 @@ describe("upgradeAction", () => {
 
 		expect(mockInstallDependencies).toHaveBeenCalledTimes(2);
 		expect(mockInstallDependencies).toHaveBeenCalledWith({
-			dependencies: ["entro-auth@1.7.0-rc.4", "@entro-auth/core@1.7.0-rc.4"],
+			dependencies: [
+				"@entro314labs/entro-auth@1.7.0-rc.4",
+				"@entro314labs/entro-auth-core@1.7.0-rc.4",
+			],
 			packageManager: "pnpm",
 			cwd: process.cwd(),
 			type: "prod",
 		});
 		expect(mockInstallDependencies).toHaveBeenCalledWith({
-			dependencies: ["@entro-auth/passkey@1.7.0-rc.4"],
+			dependencies: ["@entro314labs/entro-auth-passkey@1.7.0-rc.4"],
 			packageManager: "pnpm",
 			cwd: process.cwd(),
 			type: "dev",
@@ -80,7 +83,7 @@ describe("upgradeAction", () => {
 	it("keeps valid dependencies when another entry is malformed", async () => {
 		mockGetPackageInfo.mockReturnValue({
 			dependencies: {
-				"entro-auth": "^1.6.26",
+				"@entro314labs/entro-auth": "^1.6.26",
 				invalid: 123,
 			},
 		});
@@ -88,7 +91,7 @@ describe("upgradeAction", () => {
 		await upgradeAction({ cwd: process.cwd(), yes: true });
 
 		expect(mockInstallDependencies).toHaveBeenCalledWith({
-			dependencies: ["entro-auth@1.7.0-rc.4"],
+			dependencies: ["@entro314labs/entro-auth@1.7.0-rc.4"],
 			packageManager: "pnpm",
 			cwd: process.cwd(),
 			type: "prod",
@@ -106,7 +109,7 @@ describe("upgradeAction", () => {
 			),
 		) as { fixed: string[][] };
 		const releaseTrainPackages = changesetConfig.fixed
-			.find((group) => group.includes("entro-auth"))
+			.find((group) => group.includes("@entro314labs/entro-auth"))
 			?.filter((name) => name !== "auth");
 
 		expect(releaseTrainPackages).toBeDefined();
@@ -141,8 +144,8 @@ describe("upgradeAction", () => {
 	it("does not downgrade packages newer than the running CLI", async () => {
 		mockGetPackageInfo.mockReturnValue({
 			dependencies: {
-				"entro-auth": "^1.7.0",
-				"@entro-auth/core": "^1.7.0-rc.4",
+				"@entro314labs/entro-auth": "^1.7.0",
+				"@entro314labs/entro-auth-core": "^1.7.0-rc.4",
 			},
 		});
 
@@ -161,7 +164,7 @@ describe("upgradeAction", () => {
 			const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
 			mockGetPackageInfo.mockReturnValue({
 				dependencies: {
-					"entro-auth": specifier,
+					"@entro314labs/entro-auth": specifier,
 				},
 			});
 

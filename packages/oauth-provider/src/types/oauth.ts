@@ -1,5 +1,5 @@
-import type { PrivateKeyJwtSigningAlgorithm } from "@entro-auth/core/oauth2";
-import type { JWSAlgorithms } from "entro-auth/plugins";
+import type { JWSAlgorithms } from "@entro314labs/entro-auth/plugins";
+import type { PrivateKeyJwtSigningAlgorithm } from "@entro314labs/entro-auth-core/oauth2";
 import type { Prompt } from ".";
 
 /**
@@ -223,7 +223,7 @@ export interface AuthServerMetadata {
 	 * [Client ID Metadata Document](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document)
 	 * (an HTTPS URL as `client_id`).
 	 *
-	 * Set at runtime by the `@entro-auth/cimd` plugin (or any other
+	 * Set at runtime by the `@entro314labs/entro-auth-cimd` plugin (or any other
 	 * `ClientDiscovery` that contributes this field via
 	 * {@link ClientDiscovery.discoveryMetadata}). oauth-provider never sets
 	 * it on its own.

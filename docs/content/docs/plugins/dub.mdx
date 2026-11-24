@@ -37,7 +37,7 @@ This plugins allows you to track leads when a user signs up using a Dub link. It
     Add the plugin to your auth config:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth"
+    import { entroAuth } from "@entro314labs/entro-auth"
     import { dubAnalytics } from "@dub/better-auth"
     import { dub } from "dub"
 
@@ -60,7 +60,7 @@ By default, the plugin will track sign up events as leads. You can disable this 
 
 ```ts
 import { dubAnalytics } from "@dub/better-auth";
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 import { Dub } from "dub";
 
 const dub = new Dub();
@@ -96,7 +96,7 @@ dubAnalytics({
 And in the client, you need to use the `dubAnalyticsClient` plugin.
 
 ```ts
-import { createAuthClient } from "entro-auth/client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { dubAnalyticsClient } from "@dub/better-auth/client";
 
 const authClient = createAuthClient({

@@ -772,7 +772,7 @@ const ormAdapters = [
 ];
 
 const dbSnippets: Record<string, string> = {
-	PostgreSQL: `import { entroAuth } from "entro-auth"
+	PostgreSQL: `import { entroAuth } from "@entro314labs/entro-auth"
 import { Pool } from "pg"
 
 const pool = new Pool({
@@ -807,7 +807,7 @@ export const auth = entroAuth({
 })`,
 };
 
-export const serverCode = `import { entroAuth } from "entro-auth"
+export const serverCode = `import { entroAuth } from "@entro314labs/entro-auth"
 
 export const auth = entroAuth({
   emailAndPassword: {
@@ -830,7 +830,7 @@ export const auth = entroAuth({
   ],
 })`;
 
-export const clientCode = `import { createAuthClient } from "entro-auth/react"
+export const clientCode = `import { createAuthClient } from "@entro314labs/entro-auth/react"
 
 export const authClient = createAuthClient({
   plugins: [

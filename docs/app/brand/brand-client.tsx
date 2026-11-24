@@ -685,17 +685,17 @@ function TabsBlock() {
 					</TabsList>
 					<TabsContent value="ts">
 						<pre className="mt-3 font-mono text-xs p-3 bg-foreground/[0.03] border border-foreground/10 overflow-x-auto">
-							<code>{`import { entroAuth } from "entro-auth";\n\nexport const auth = entroAuth({ secret: process.env.AUTH_SECRET });`}</code>
+							<code>{`import { entroAuth } from "@entro314labs/entro-auth";\n\nexport const auth = entroAuth({ secret: process.env.AUTH_SECRET });`}</code>
 						</pre>
 					</TabsContent>
 					<TabsContent value="js">
 						<pre className="mt-3 font-mono text-xs p-3 bg-foreground/[0.03] border border-foreground/10 overflow-x-auto">
-							<code>{`const { entroAuth } = require("entro-auth");\n\nmodule.exports.auth = entroAuth({ secret: process.env.AUTH_SECRET });`}</code>
+							<code>{`const { entroAuth } = require("@entro314labs/entro-auth");\n\nmodule.exports.auth = entroAuth({ secret: process.env.AUTH_SECRET });`}</code>
 						</pre>
 					</TabsContent>
 					<TabsContent value="sh">
 						<pre className="mt-3 font-mono text-xs p-3 bg-foreground/[0.03] border border-foreground/10 overflow-x-auto">
-							<code>pnpm add entro-auth</code>
+							<code>pnpm add @entro314labs/entro-auth</code>
 						</pre>
 					</TabsContent>
 				</Tabs>

@@ -9,15 +9,15 @@ import type {
 	CimdOptions,
 	CimdOwnedResolverOptions,
 	CimdSharedResolverOptions,
-} from "@entro-auth/cimd";
-import type { GenericEndpointContext } from "@entro-auth/core";
+} from "@entro314labs/entro-auth-cimd";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type {
 	ClientDiscovery,
 	ClientMetadataResourceFetch,
 	OAuthClientMetadata,
 	SchemaClient,
 	Scope,
-} from "@entro-auth/oauth-provider";
+} from "@entro314labs/entro-auth-oauth-provider";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import * as cimdExports from "./index";
 

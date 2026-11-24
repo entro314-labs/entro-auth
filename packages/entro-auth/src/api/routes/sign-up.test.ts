@@ -1,7 +1,7 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
-import type { DBAdapter } from "@entro-auth/core/db/adapter";
-import { BASE_ERROR_CODES } from "@entro-auth/core/error";
-import { memoryAdapter } from "@entro-auth/memory-adapter";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
+import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
+import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { entroAuth } from "../../auth/minimal";
 import { admin } from "../../plugins/admin/admin";

@@ -83,8 +83,8 @@ Follow steps 1 & 2 from the [installation guide](/docs/installation) to install 
 Once that is done, create your Entro Auth instance within the `server/utils/auth.ts` file.
 
 ```ts title="server/utils/auth.ts"
-import { entroAuth } from "entro-auth";
-import { prismaAdapter } from "entro-auth/adapters/prisma";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { prismaAdapter } from "@entro314labs/entro-auth/adapters/prisma";
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -100,7 +100,7 @@ export default entroAuth({
 Use the Entro Auth CLI to update your Prisma schema with the required models by running the following command:
 
 ```bash title="Terminal"
-npx @entro-auth/cli generate --config server/utils/auth.ts
+npx @entro314labs/entro-auth-cli generate --config server/utils/auth.ts
 ```
 
 <Callout>

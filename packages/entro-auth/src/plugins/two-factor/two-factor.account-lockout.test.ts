@@ -2,8 +2,8 @@ import { createOTP } from "@better-auth/utils/otp";
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@entro-auth/core";
-import type { DBAdapter } from "@entro-auth/core/db/adapter";
+} from "@entro314labs/entro-auth-core";
+import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
 import { describe, expect, it } from "vitest";
 import { symmetricDecrypt } from "../../crypto";
 import { convertSetCookieToCookie } from "../../test-utils/headers";

@@ -1,4 +1,4 @@
-import type { EntroAuthClientPlugin } from "@entro-auth/core";
+import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
 import { PACKAGE_VERSION } from "../../version";
 import type { emailOTP } from ".";
 import { EMAIL_OTP_ERROR_CODES } from "./error-codes";

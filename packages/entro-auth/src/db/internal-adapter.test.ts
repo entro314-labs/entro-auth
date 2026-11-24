@@ -1,14 +1,14 @@
 import { DatabaseSync } from "node:sqlite";
-import type { GenericEndpointContext } from "@entro-auth/core";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import {
 	runWithEndpointContext,
 	runWithTransaction,
-} from "@entro-auth/core/context";
-import type { SecondaryStorage } from "@entro-auth/core/db";
-import { safeJSONParse } from "@entro-auth/core/utils/json";
-import { kyselyAdapter } from "@entro-auth/kysely-adapter";
-import { NodeSqliteDialect } from "@entro-auth/kysely-adapter/node-sqlite-dialect";
-import { memoryAdapter } from "@entro-auth/memory-adapter";
+} from "@entro314labs/entro-auth-core/context";
+import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
+import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
+import { kyselyAdapter } from "@entro314labs/entro-auth-kysely-adapter";
+import { NodeSqliteDialect } from "@entro314labs/entro-auth-kysely-adapter/node-sqlite-dialect";
+import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { Kysely } from "kysely";
 import {
 	afterEach,

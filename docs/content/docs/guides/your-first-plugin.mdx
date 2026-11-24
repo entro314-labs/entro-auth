@@ -44,8 +44,8 @@ In this guide, we’ll walk you through the steps of creating your first Entro A
     This will be what we will later add to our plugin list in the `auth.ts` file.
 
     ```ts title="index.ts"
-    import { createAuthClient } from "entro-auth/client";
-    import type { EntroAuthPlugin } from "entro-auth";
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
 
     export const birthdayPlugin = () =>
       ({
@@ -130,7 +130,7 @@ In this guide, we’ll walk you through the steps of creating your first Entro A
     And for our logic, we’ll write the following code to check the if user’s birthday makes them above 5 years old.
 
     ```ts title="Imports"
-    import { createAuthMiddleware, APIError } from "entro-auth/api";
+    import { createAuthMiddleware, APIError } from "@entro314labs/entro-auth/api";
     ```
 
     ```ts title="Before hook"
@@ -180,7 +180,7 @@ In this guide, we’ll walk you through the steps of creating your first Entro A
     Then, add the following code:
 
     ```ts title="client.ts"
-    import type { EntroAuthClientPlugin } from "entro-auth/client";
+    import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
     import type { birthdayPlugin } from "./index"; // make sure to import the server plugin as a type // [!code highlight]
 
     type BirthdayPlugin = typeof birthdayPlugin;
@@ -206,7 +206,7 @@ In this guide, we’ll walk you through the steps of creating your first Entro A
     ### Server initiation
 
     ```ts title="server.ts"
-    import { entroAuth } from "entro-auth";
+    import { entroAuth } from "@entro314labs/entro-auth";
     import { birthdayPlugin } from "./birthday-plugin";// [!code highlight]
      
     export const auth = entroAuth({
@@ -219,7 +219,7 @@ In this guide, we’ll walk you through the steps of creating your first Entro A
     ### Client initiation
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "entro-auth/client";
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
     import { birthdayClientPlugin } from "./birthday-plugin/client";// [!code highlight]
      
     const authClient = createAuthClient({
@@ -236,7 +236,7 @@ In this guide, we’ll walk you through the steps of creating your first Entro A
     Or, use the `generate` <Link href="/docs/concepts/cli#generate">CLI command</Link>:
 
     ```bash
-    npx @entro-auth/cli@latest generate
+    npx @entro314labs/entro-auth-cli@latest generate
     ```
   </Step>
 </Steps>

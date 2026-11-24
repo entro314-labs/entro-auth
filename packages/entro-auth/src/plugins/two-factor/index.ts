@@ -1,9 +1,18 @@
 import { createHMAC } from "@better-auth/utils/hmac";
 import { createOTP } from "@better-auth/utils/otp";
-import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
-import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
-import { setPendingSecondFactorUser } from "@entro-auth/core/utils/auth-completion";
+import type {
+	EntroAuthPlugin,
+	GenericEndpointContext,
+} from "@entro314labs/entro-auth-core";
+import {
+	createAuthEndpoint,
+	createAuthMiddleware,
+} from "@entro314labs/entro-auth-core/api";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
+import { setPendingSecondFactorUser } from "@entro314labs/entro-auth-core/utils/auth-completion";
 import * as z from "zod";
 import { sensitiveSessionMiddleware } from "../../api";
 import { asSignInGate } from "../../api/dispatch";
@@ -59,7 +68,7 @@ export {
 	verifyTwoFactor,
 } from "./verify-two-factor";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"two-factor": {
 			creator: typeof twoFactor;

@@ -1,5 +1,5 @@
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { sessionMiddleware } from "entro-auth/api";
+import { sessionMiddleware } from "@entro314labs/entro-auth/api";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import * as z from "zod";
 import { TABLE } from "../../constants";
 import { agentError, AGENT_AUTH_ERROR_CODES as ERR } from "../../errors";

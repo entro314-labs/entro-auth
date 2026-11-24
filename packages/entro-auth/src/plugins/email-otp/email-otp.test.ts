@@ -1,4 +1,4 @@
-import { memoryAdapter } from "@entro-auth/memory-adapter";
+import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAuthClient } from "../../client";
 import { getCookieCache } from "../../cookies";

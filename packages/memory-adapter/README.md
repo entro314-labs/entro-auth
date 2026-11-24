@@ -5,7 +5,7 @@ In-memory adapter for [Entro Auth](https://www.better-auth.com) — useful for d
 ## Installation
 
 ```bash
-npm install @entro-auth/memory-adapter
+npm install @entro314labs/entro-auth-memory-adapter
 ```
 
 ## Documentation

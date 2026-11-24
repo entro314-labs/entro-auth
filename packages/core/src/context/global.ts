@@ -1,4 +1,4 @@
-import type { AsyncLocalStorage } from "@entro-auth/core/async_hooks";
+import type { AsyncLocalStorage } from "@entro314labs/entro-auth-core/async_hooks";
 
 interface EntroAuthGlobal {
 	/**
@@ -17,7 +17,7 @@ interface EntroAuthGlobal {
 	context: Record<string, AsyncLocalStorage<unknown>>;
 	/**
 	 * Schema checks keyed by adapter and schema revisions keyed by database,
-	 * shared across copies of `@entro-auth/core`. Absent when an older copy
+	 * shared across copies of `@entro314labs/entro-auth-core`. Absent when an older copy
 	 * created this object.
 	 */
 	schemaRegistry?: SchemaRegistry;

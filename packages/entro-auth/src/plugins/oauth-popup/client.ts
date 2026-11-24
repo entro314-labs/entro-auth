@@ -3,7 +3,7 @@ import type {
 	ClientStore,
 	EntroAuthClientOptions,
 	EntroAuthClientPlugin,
-} from "@entro-auth/core";
+} from "@entro314labs/entro-auth-core";
 import { getBaseURL } from "../../utils/url";
 import { PACKAGE_VERSION } from "../../version";
 import type { oauthPopup } from ".";

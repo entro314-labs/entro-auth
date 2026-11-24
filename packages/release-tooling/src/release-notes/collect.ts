@@ -433,8 +433,8 @@ function buildChangesetIndex(
 
 function packageToDir(name: string): string {
 	if (name === "auth") return "packages/cli";
-	if (name === "entro-auth") return "packages/entro-auth";
-	return `packages/${name.replace(/^@entro-auth\//, "")}`;
+	if (name === "@entro314labs/entro-auth") return "packages/entro-auth";
+	return `packages/${name.replace(/^@entro314labs\/entro-auth-/, "")}`;
 }
 
 function packageToReadmeUrl(

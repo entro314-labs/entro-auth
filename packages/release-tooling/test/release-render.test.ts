@@ -43,7 +43,7 @@ function renderReleaseRewrites(
 				commitRef: "86faaee",
 				previousTag: "v1.6.27",
 				packageMetadata: {
-					"entro-auth": {
+					"@entro314labs/entro-auth": {
 						newPackage: false,
 						referenceLabel: "CHANGELOG",
 						referenceUrl:
@@ -60,7 +60,7 @@ function renderReleaseRewrites(
 						author: "bytaesu",
 						commitAuthors: [],
 						domain: "core",
-						packageName: "entro-auth",
+						packageName: "@entro314labs/entro-auth",
 						changeType: breaking ? "breaking" : "fix",
 						breaking,
 					},
@@ -102,7 +102,7 @@ describe("AI release-note rewrites", () => {
 			commitRef: "0123456789abcdef0123456789abcdef01234567",
 			previousTag: "v1.9.0",
 			packageMetadata: {
-				"entro-auth": {
+				"@entro314labs/entro-auth": {
 					newPackage: false,
 					referenceLabel: "CHANGELOG",
 					referenceUrl:
@@ -121,7 +121,7 @@ describe("AI release-note rewrites", () => {
 					author: "octocat",
 					commitAuthors: [],
 					domain: "core",
-					packageName: "entro-auth",
+					packageName: "@entro314labs/entro-auth",
 					changeType: "breaking",
 					breaking: true,
 				},
@@ -134,7 +134,7 @@ describe("AI release-note rewrites", () => {
 					author: "octocat",
 					commitAuthors: [],
 					domain: "core",
-					packageName: "entro-auth",
+					packageName: "@entro314labs/entro-auth",
 					changeType: "breaking",
 					breaking: true,
 				},
@@ -174,7 +174,7 @@ describe("AI release-note rewrites", () => {
 		expect(result.output).toContain(
 			"Prevented duplicate session requests during React Suspense retries",
 		);
-		expect(result.output).toContain("## `entro-auth`");
+		expect(result.output).toContain("## `@entro314labs/entro-auth`");
 		expect(result.output).toContain("@bytaesu");
 	});
 
@@ -399,15 +399,19 @@ describe("AI release-note rewrites", () => {
 				commitRef: "0123456789abcdef0123456789abcdef01234567",
 				previousTag: "v1.9.0",
 				packageMetadata: {
-					"entro-auth": metadata,
-					"@entro-auth/sso": metadata,
+					"@entro314labs/entro-auth": metadata,
+					"@entro314labs/entro-auth-sso": metadata,
 				},
 				entries: [
-					{ ...entry, id: "pr-42:entro-auth", packageName: "entro-auth" },
 					{
 						...entry,
-						id: "pr-42:@entro-auth/sso",
-						packageName: "@entro-auth/sso",
+						id: "pr-42:entro-auth",
+						packageName: "@entro314labs/entro-auth",
+					},
+					{
+						...entry,
+						id: "pr-42:@entro314labs/entro-auth-sso",
+						packageName: "@entro314labs/entro-auth-sso",
 					},
 				],
 			},
@@ -431,7 +435,7 @@ describe("AI release-note rewrites", () => {
 				commitRef: "0123456789abcdef0123456789abcdef01234567",
 				previousTag: "v1.9.0",
 				packageMetadata: {
-					"entro-auth": {
+					"@entro314labs/entro-auth": {
 						newPackage: false,
 						referenceLabel: "CHANGELOG",
 						referenceUrl:
@@ -448,7 +452,7 @@ describe("AI release-note rewrites", () => {
 						author: "octocat",
 						commitAuthors: ["octocat", "jane-doe"],
 						domain: "core",
-						packageName: "entro-auth",
+						packageName: "@entro314labs/entro-auth",
 						changeType: "fix",
 						breaking: false,
 					},
@@ -464,7 +468,7 @@ describe("AI release-note rewrites", () => {
 
 	it("allows safe identifiers inside inline code", () => {
 		const title =
-			"Fixed `@entro-auth/sso` configurations using `Auth<Options>`";
+			"Fixed `@entro314labs/entro-auth-sso` configurations using `Auth<Options>`";
 		const result = renderReleaseRewrites({
 			rewrites: [{ id: "pr-10769", title, migration: null }],
 		});

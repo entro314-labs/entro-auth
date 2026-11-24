@@ -1,4 +1,4 @@
-import type { EntroAuthDBSchema } from "@entro-auth/core/db";
+import type { EntroAuthDBSchema } from "@entro314labs/entro-auth-core/db";
 
 export type RelationKeysByModel = ReadonlyMap<string, ReadonlySet<string>>;
 

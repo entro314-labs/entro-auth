@@ -4,11 +4,11 @@ import { betterFetch } from "@better-fetch/fetch";
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@entro-auth/core";
-import { runWithEndpointContext } from "@entro-auth/core/context";
-import { APIError } from "@entro-auth/core/error";
-import { createPrivateKeyJwtClientAssertionGetter } from "@entro-auth/core/oauth2";
-import { memoryAdapter } from "@entro-auth/memory-adapter";
+} from "@entro314labs/entro-auth-core";
+import { runWithEndpointContext } from "@entro314labs/entro-auth-core/context";
+import { APIError } from "@entro314labs/entro-auth-core/error";
+import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth-core/oauth2";
+import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import type { JWK } from "jose";
 import {
 	decodeJwt,

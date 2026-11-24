@@ -1,15 +1,15 @@
-import { APIError } from "entro-auth/api";
-import { createAuthClient } from "entro-auth/client";
-import { generateRandomString } from "entro-auth/crypto";
+import { APIError } from "@entro314labs/entro-auth/api";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
-} from "entro-auth/oauth2";
-import { bearer } from "entro-auth/plugins";
-import { jwt } from "entro-auth/plugins/jwt";
-import type { Organization } from "entro-auth/plugins/organization";
-import { organization } from "entro-auth/plugins/organization";
-import { getTestInstance } from "entro-auth/test";
+} from "@entro314labs/entro-auth/oauth2";
+import { bearer } from "@entro314labs/entro-auth/plugins";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import type { Organization } from "@entro314labs/entro-auth/plugins/organization";
+import { organization } from "@entro314labs/entro-auth/plugins/organization";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProvider } from "./oauth";

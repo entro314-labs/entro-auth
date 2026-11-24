@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type {
 	EntroAuthClientOptions,
 	EntroAuthOptions,
-} from "@entro-auth/core";
+} from "@entro314labs/entro-auth-core";
 import { toNodeHandler } from "../integrations/node";
 import { getTestInstance } from "./test-instance";
 

@@ -16,8 +16,8 @@ The One-Time Token (OTT) plugin provides functionality to generate and verify se
     To use the One-Time Token plugin, add it to your auth config.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth";
-    import { oneTimeToken } from "entro-auth/plugins/one-time-token"; // [!code highlight]
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { oneTimeToken } from "@entro314labs/entro-auth/plugins/one-time-token"; // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -34,8 +34,8 @@ The One-Time Token (OTT) plugin provides functionality to generate and verify se
     Next, include the one-time-token client plugin in your authentication client instance.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "entro-auth/client"
-    import { oneTimeTokenClient } from "entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { oneTimeTokenClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
         plugins: [

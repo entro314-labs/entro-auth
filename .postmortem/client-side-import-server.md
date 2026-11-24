@@ -23,7 +23,7 @@ loginPage (React/Vue/Solid component)
    ↓
 auth-client.ts
    ↓
-import { ... } from "entro-auth"  ← WRONG!
+import { ... } from "@entro314labs/entro-auth"  ← WRONG!
 ```
 
 **This is 100% a user error.**
@@ -31,10 +31,10 @@ The correct import should be:
 
 ```ts
 // WRONG - Server package in client code
-import { ... } from "entro-auth"
+import { ... } from "@entro314labs/entro-auth"
 
 // CORRECT - Client package for client code
-import { createAuthClient } from "entro-auth/client"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
 ```
 
 ### Why This Happens
@@ -49,7 +49,7 @@ import { createAuthClient } from "entro-auth/client"
 
 ## The Real Problem
 
-When users import `entro-auth` in client code:
+When users import `@entro314labs/entro-auth` in client code:
 
 1. **Node.js modules get bundled** - Server-only dependencies like
    `node:sqlite` end up in client bundles
@@ -71,11 +71,11 @@ The real issue is users importing server packages in client code.
 ```js
 // In any client-side file (React, Vue, Solid, etc.)
 // NEVER do this:
-import { anything } from "entro-auth"
+import { anything } from "@entro314labs/entro-auth"
 
 // ALWAYS do this:
-import { createAuthClient } from "entro-auth/client"
-import type { Session, User } from "entro-auth/types"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import type { Session, User } from "@entro314labs/entro-auth/types"
 ```
 
 ### For the Library
@@ -113,7 +113,7 @@ While fixing test infrastructure, the real issue was revealed:
    if (typeof window !== "undefined") {
      throw new Error(
        "You are importing 'entro-auth' in client code. " +
-       "Use 'entro-auth/client' instead."
+       "Use '@entro314labs/entro-auth/client' instead."
      );
    }
    ```
@@ -133,7 +133,7 @@ While fixing test infrastructure, the real issue was revealed:
 If you are seeing build errors with `node:*` modules:
 
 1. **Check your imports** - You are importing `entro-auth` in client code
-2. **Fix the import** - Change to `entro-auth/client`
+2. **Fix the import** - Change to `@entro314labs/entro-auth/client`
 3. **Never import server packages in client code**
 
 This is not a bug in Entro Auth - it is incorrect usage.

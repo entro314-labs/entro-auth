@@ -49,7 +49,7 @@ description: This guide will help you integrate Entro Auth Infrastructure into y
 Add the `dash()` plugin to your Entro Auth configuration:
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 import { dash } from "@better-auth/infra"; // [!code highlight]
 
 export const auth = entroAuth({
@@ -65,7 +65,7 @@ export const auth = entroAuth({
 If you're on **pro** plan or above, you can use the `sentinel()` plugin to enable security checks, abuse protection, and more:
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 import { dash, sentinel } from "@better-auth/infra";  // [!code highlight]
 
 export const auth = entroAuth({
@@ -85,7 +85,7 @@ export const auth = entroAuth({
 Add the client plugins to your auth client:
 
 ```ts
-import { createAuthClient } from "entro-auth/client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { dashClient, sentinelClient } from "@better-auth/infra/client";
 
 export const authClient = createAuthClient({
@@ -103,7 +103,7 @@ export const authClient = createAuthClient({
 For **Expo** or **React Native** clients, import from `@better-auth/infra/native` instead of `@better-auth/infra/client`. The native entry provides `dashClient` (same audit log APIs as the web client) and `sentinelNativeClient`.
 
 ```ts
-import { createAuthClient } from "entro-auth/client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { dashClient, sentinelNativeClient } from "@better-auth/infra/native";
 
 export const authClient = createAuthClient({

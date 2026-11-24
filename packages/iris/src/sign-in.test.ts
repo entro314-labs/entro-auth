@@ -1,13 +1,18 @@
-import { passkey } from "@entro-auth/passkey";
-import { passkeyClient } from "@entro-auth/passkey/client";
 import {
 	emailOTPClient,
 	magicLinkClient,
 	twoFactorClient,
 	usernameClient,
-} from "entro-auth/client/plugins";
-import { emailOTP, magicLink, twoFactor, username } from "entro-auth/plugins";
-import { getTestInstance } from "entro-auth/test";
+} from "@entro314labs/entro-auth/client/plugins";
+import {
+	emailOTP,
+	magicLink,
+	twoFactor,
+	username,
+} from "@entro314labs/entro-auth/plugins";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { passkey } from "@entro314labs/entro-auth-passkey";
+import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
 import { describe, expect, it } from "vitest";
 import { cookieJar } from "./cookie-jar";
 import { toResult } from "./response";

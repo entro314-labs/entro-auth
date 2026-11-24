@@ -5,7 +5,7 @@ Core utilities and types for [Entro Auth](https://www.better-auth.com) — the m
 ## Installation
 
 ```bash
-npm install @entro-auth/core
+npm install @entro314labs/entro-auth-core
 ```
 
 ## Documentation

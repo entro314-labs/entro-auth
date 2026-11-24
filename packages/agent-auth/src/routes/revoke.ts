@@ -1,5 +1,5 @@
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { getSessionFromCtx } from "entro-auth/api";
+import { getSessionFromCtx } from "@entro314labs/entro-auth/api";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import * as z from "zod";
 import { TABLE } from "../constants";
 import { emit } from "../emit";

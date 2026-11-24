@@ -14,17 +14,17 @@ description: Run Entro Auth on a CapyDB cell, with row-level security and K/V st
 ## Installation
 
 ```package-install
-@entro-auth/capydb @capydb/drizzle drizzle-orm@rc postgres
+@entro314labs/entro-auth-capydb @capydb/drizzle drizzle-orm@rc postgres
 ```
 
-The database adapter and the [K/V storage](#kv-storage) are two entry points of one package, and neither needs the other. Install what the one you use needs: the three packages above for the adapter, `@capydb/kv` and `@upstash/redis` for the storage. A project that only uses CapyDB K/V beside another database installs `@entro-auth/capydb` with those two alone.
+The database adapter and the [K/V storage](#kv-storage) are two entry points of one package, and neither needs the other. Install what the one you use needs: the three packages above for the adapter, `@capydb/kv` and `@upstash/redis` for the storage. A project that only uses CapyDB K/V beside another database installs `@entro314labs/entro-auth-capydb` with those two alone.
 
 ## Example Usage
 
 ```ts title="auth.ts"
 import { createDb } from "@capydb/drizzle";
-import { capydbAdapter } from "@entro-auth/capydb";
-import { entroAuth } from "entro-auth";
+import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
+import { entroAuth } from "@entro314labs/entro-auth";
 import * as schema from "./auth-schema";
 
 const db = createDb({ relations: schema.authRelations }); // [!code highlight]
@@ -42,7 +42,7 @@ export const auth = entroAuth({
 Generate the Drizzle schema with the Entro Auth CLI, then create and apply the migration with `drizzle-kit` against the **direct** URL (`DATABASE_DIRECT_URL`). Migrations do not work through the pooled endpoint.
 
 ```package-install
-npx @entro-auth/cli@latest generate
+npx @entro314labs/entro-auth-cli@latest generate
 ```
 
 ## Row-level security
@@ -97,7 +97,7 @@ A connection that was open when the cell paused fails its next statement. The ad
 ```
 
 ```ts title="auth.ts"
-import { capydbKvStorage } from "@entro-auth/capydb/kv";
+import { capydbKvStorage } from "@entro314labs/entro-auth-capydb/kv";
 
 export const auth = entroAuth({
   secondaryStorage: capydbKvStorage(), // [!code highlight]

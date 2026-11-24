@@ -1,9 +1,12 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import type {
 	IntrospectedTable,
 	SchemaFinding,
-} from "@entro-auth/core/db/internal";
-import { diffSchema, getExpectedSchema } from "@entro-auth/core/db/internal";
+} from "@entro314labs/entro-auth-core/db/internal";
+import {
+	diffSchema,
+	getExpectedSchema,
+} from "@entro314labs/entro-auth-core/db/internal";
 import { getTableColumns, is, Table } from "drizzle-orm";
 
 /**

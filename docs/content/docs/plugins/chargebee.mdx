@@ -60,7 +60,7 @@ The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscri
     ### Add the plugin to your auth config
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth"
+    import { entroAuth } from "@entro314labs/entro-auth"
     import { chargebee } from "@chargebee/better-auth"
     import Chargebee from "chargebee"
 
@@ -87,7 +87,7 @@ The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscri
     ### Add the client plugin
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "entro-auth/client"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
     import { chargebeeClient } from "@chargebee/better-auth/client"
 
     export const authClient = createAuthClient({
@@ -109,13 +109,13 @@ The Chargebee plugin integrates [Chargebee's](https://www.chargebee.com) subscri
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```bash
-        npx @entro-auth/cli migrate
+        npx @entro314labs/entro-auth-cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```bash
-        npx @entro-auth/cli generate
+        npx @entro314labs/entro-auth-cli generate
         ```
       </Tab>
     </Tabs>
@@ -1089,8 +1089,8 @@ If you see errors like `no such column: "chargebee_customer_id"` or `no such col
 
 **Solution:**
 
-1. Run `npx @entro-auth/cli generate` to regenerate your schema with the Chargebee plugin fields.
-2. Run `npx @entro-auth/cli migrate` to apply the migration to your database, or use your ORM's migration tool.
+1. Run `npx @entro314labs/entro-auth-cli generate` to regenerate your schema with the Chargebee plugin fields.
+2. Run `npx @entro314labs/entro-auth-cli migrate` to apply the migration to your database, or use your ORM's migration tool.
 3. If manually migrating from another adapter, ensure your column names match your database adapter's conventions.
 4. Refer to the [Database documentation](/docs/concepts/database) for field name mapping specific to your adapter (Prisma, Drizzle, Kysely, etc.).
 

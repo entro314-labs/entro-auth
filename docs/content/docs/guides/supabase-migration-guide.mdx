@@ -32,7 +32,7 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     And then you can use the following code to connect to your database.
 
     ```ts title="auth.ts"
-    import { entroAuth } from 'entro-auth';
+    import { entroAuth } from '@entro314labs/entro-auth';
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -49,7 +49,7 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     Enable the email and password in your auth config.
 
     ```ts title="auth.ts"
-    import { entroAuth } from 'entro-auth';
+    import { entroAuth } from '@entro314labs/entro-auth';
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -73,7 +73,7 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     Add all the social providers used in Supabase to the auth config. Missing any may cause user data loss during migration.
 
     ```ts title="auth.ts"
-    import { entroAuth } from 'entro-auth';
+    import { entroAuth } from '@entro314labs/entro-auth';
     import { Pool } from "pg";
 
     export const auth = entroAuth({
@@ -107,9 +107,9 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     </Callout>
 
     ```ts title="auth.ts"
-    import { entroAuth } from 'entro-auth';
+    import { entroAuth } from '@entro314labs/entro-auth';
     import { Pool } from "pg";
-    import { admin, anonymous, phoneNumber } from 'entro-auth/plugins';
+    import { admin, anonymous, phoneNumber } from '@entro314labs/entro-auth/plugins';
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -135,9 +135,9 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     To minimize data loss from Supabase Auth, the following additional fields are required. You can adjust them as needed after the migration is complete.
 
     ```ts title="auth.ts"
-    import { entroAuth } from 'entro-auth';
+    import { entroAuth } from '@entro314labs/entro-auth';
     import { Pool } from "pg";
-    import { admin, anonymous, phoneNumber } from 'entro-auth/plugins';
+    import { admin, anonymous, phoneNumber } from '@entro314labs/entro-auth/plugins';
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -187,7 +187,7 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     Run the migration to create the necessary tables in your database.
 
     ```bash title="Terminal"
-    npx @entro-auth/cli migrate
+    npx @entro314labs/entro-auth-cli migrate
     ```
 
     This will create the necessary tables in the `public` schema of your Entro Auth instance.
@@ -212,8 +212,8 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     And then copy and paste the following code into the file.
 
     ```ts title="migration.ts"
-    import { generateId } from 'entro-auth';
-    import { DBFieldAttribute } from 'entro-auth/db';
+    import { generateId } from '@entro314labs/entro-auth';
+    import { DBFieldAttribute } from '@entro314labs/entro-auth/db';
     import { Pool } from 'pg';
     import { auth } from './auth'; // <- Your Entro Auth Instance
 
@@ -983,9 +983,9 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     Then add the password configuration to your existing auth config:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth";
+    import { entroAuth } from "@entro314labs/entro-auth";
     import { Pool } from "pg";
-    import { admin, anonymous, phoneNumber } from 'entro-auth/plugins';
+    import { admin, anonymous, phoneNumber } from '@entro314labs/entro-auth/plugins';
     import bcrypt from "bcrypt"; // [!code highlight]
 
     export const auth = entroAuth({
@@ -1061,16 +1061,16 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
     Install the Entro Auth SSO package:
 
     ```package-install
-    npm install @entro-auth/sso
+    npm install @entro314labs/entro-auth-sso
     ```
 
     Add the SSO plugin to your auth configuration:
 
     ```ts title="auth.ts"
-    import { entroAuth } from 'entro-auth';
+    import { entroAuth } from '@entro314labs/entro-auth';
     import { Pool } from "pg";
-    import { admin, anonymous, phoneNumber } from 'entro-auth/plugins';
-    import { sso } from '@entro-auth/sso'; // [!code highlight]
+    import { admin, anonymous, phoneNumber } from '@entro314labs/entro-auth/plugins';
+    import { sso } from '@entro314labs/entro-auth-sso'; // [!code highlight]
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -1095,7 +1095,7 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
     Run the migration to create the `ssoProvider` table:
 
     ```bash title="Terminal"
-    npx @entro-auth/cli migrate
+    npx @entro314labs/entro-auth-cli migrate
     ```
   </Step>
 
@@ -1447,8 +1447,8 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
     ```
 
     ```ts title="After (Entro Auth)"
-    import { createAuthClient } from 'entro-auth/client';
-    import { ssoClient } from '@entro-auth/sso/client'; // [!code highlight]
+    import { createAuthClient } from '@entro314labs/entro-auth/client';
+    import { ssoClient } from '@entro314labs/entro-auth-sso/client'; // [!code highlight]
 
     const authClient = createAuthClient({
       plugins: [ssoClient()], // [!code highlight]

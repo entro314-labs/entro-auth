@@ -1,8 +1,8 @@
-import { APIError } from "entro-auth/api";
-import { generateRandomString } from "entro-auth/crypto";
-import { generateCodeChallenge } from "entro-auth/oauth2";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
+import { APIError } from "@entro314labs/entro-auth/api";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { generateCodeChallenge } from "@entro314labs/entro-auth/oauth2";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProvider } from "./oauth";
@@ -322,7 +322,7 @@ describe("beforeAuthorization", async () => {
  */
 describe("beforeAuthorization with issueAuthorizationCode", async () => {
 	const { createAuthEndpoint, sessionMiddleware } = await import(
-		"entro-auth/api"
+		"@entro314labs/entro-auth/api"
 	);
 	const { getOAuthProviderApi } = await import("./token");
 	let policy: (

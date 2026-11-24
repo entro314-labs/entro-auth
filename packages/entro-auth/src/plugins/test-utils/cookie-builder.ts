@@ -1,4 +1,4 @@
-import type { AuthContext } from "@entro-auth/core";
+import type { AuthContext } from "@entro314labs/entro-auth-core";
 import { makeSignature } from "../../crypto";
 import type { TestCookie } from "./types";
 

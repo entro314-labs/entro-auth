@@ -2,9 +2,9 @@ import type {
 	AuthContext,
 	EntroAuthOptions,
 	EntroAuthPlugin,
-} from "@entro-auth/core";
+} from "@entro314labs/entro-auth-core";
 
-import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
+import type { EntroAuthPluginDBSchema } from "@entro314labs/entro-auth-core/db";
 import type {
 	ExtractPluginField,
 	InferPluginFieldFromTuple,

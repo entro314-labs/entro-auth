@@ -1,8 +1,8 @@
 import type {
 	GenericEndpointContext,
 	ValidateUserInfoSource,
-} from "@entro-auth/core";
-import { APIError } from "@entro-auth/core/error";
+} from "@entro314labs/entro-auth-core";
+import { APIError } from "@entro314labs/entro-auth-core/error";
 import type { User } from "../types";
 
 export function assertValidUserInfoSource(

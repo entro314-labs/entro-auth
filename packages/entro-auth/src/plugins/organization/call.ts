@@ -1,5 +1,5 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { createAuthMiddleware } from "@entro-auth/core/api";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
 import { sessionMiddleware } from "../../api";
 import type { Session, User } from "../../types";
 import type { Role } from "../access";

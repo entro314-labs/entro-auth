@@ -48,7 +48,7 @@ function createProject() {
 	const databasePath = path.join(cwd, "app.db");
 	fs.writeFileSync(
 		path.join(cwd, "auth.ts"),
-		`import { entroAuth } from "entro-auth";
+		`import { entroAuth } from "@entro314labs/entro-auth";
 import Database from "better-sqlite3";
 
 export const auth = entroAuth({

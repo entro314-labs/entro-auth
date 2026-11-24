@@ -33,8 +33,8 @@ The **Captcha Plugin** integrates bot protection into your Entro Auth system by 
     ### Add the plugin to your **auth** config
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth";
-    import { captcha } from "entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { captcha } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -85,8 +85,8 @@ BotID requires a Vercel deployment and client-side setup. Follow [Vercel's setup
 
 ```ts title="auth.ts"
 import { checkBotId } from "botid/server";
-import { entroAuth } from "entro-auth";
-import { captcha } from "entro-auth/plugins";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { captcha } from "@entro314labs/entro-auth/plugins";
 
 export const auth = entroAuth({
     plugins: [

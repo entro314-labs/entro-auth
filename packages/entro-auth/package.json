@@ -1,13 +1,13 @@
 {
-  "name": "entro-auth",
+  "name": "@entro314labs/entro-auth",
   "version": "1.8.0-beta.11",
   "description": "The most comprehensive authentication framework for TypeScript.",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://better-auth.com",
+  "homepage": "https://github.com/entro314-labs/entro-auth#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/better-auth/better-auth.git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/entro-auth"
   },
   "keywords": [
@@ -495,10 +495,10 @@
     }
   },
   "dependencies": {
-    "@entro-auth/core": "workspace:*",
-    "@entro-auth/drizzle-adapter": "workspace:*",
-    "@entro-auth/kysely-adapter": "workspace:*",
-    "@entro-auth/memory-adapter": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro314labs/entro-auth-drizzle-adapter": "workspace:*",
+    "@entro314labs/entro-auth-kysely-adapter": "workspace:*",
+    "@entro314labs/entro-auth-memory-adapter": "workspace:*",
     "@better-auth/utils": "catalog:",
     "@better-fetch/fetch": "catalog:",
     "@noble/ciphers": "^2.2.0",

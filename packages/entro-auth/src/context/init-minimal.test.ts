@@ -1,6 +1,6 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
-import { registerSchemaCheck } from "@entro-auth/core/db/internal";
-import { memoryAdapter } from "@entro-auth/memory-adapter";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import { registerSchemaCheck } from "@entro314labs/entro-auth-core/db/internal";
+import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { describe, expect, it } from "vitest";
 import { initMinimal } from "./init-minimal";
 
@@ -25,7 +25,7 @@ describe("init-minimal (without Kysely)", () => {
 		});
 
 		await expect(res.runMigrations()).rejects.toThrow(
-			"Migrations are not supported in 'entro-auth/minimal'",
+			"Migrations are not supported in '@entro314labs/entro-auth/minimal'",
 		);
 	});
 

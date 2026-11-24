@@ -42,7 +42,7 @@ When `strict` is `true`, `strictNullChecks` is enabled as well. If you explicitl
 Both the client SDK and the server offer types that can be inferred using the `$Infer` property. Plugins can extend base types like `User` and `Session`, and you can use `$Infer` to infer these types. Additionally, plugins can provide extra types that can also be inferred through `$Infer`.
 
 ```ts title="auth-client.ts" 
-import { createAuthClient } from "entro-auth/client"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
 
 const authClient = createAuthClient()
 
@@ -54,7 +54,7 @@ The `Session` type includes both `session` and `user` properties. The user prope
 You can also infer types on the server side.
 
 ```ts title="auth.ts" 
-import { entroAuth } from "entro-auth"
+import { entroAuth } from "@entro314labs/entro-auth"
 import Database from "better-sqlite3"
 
 export const auth = entroAuth({
@@ -69,7 +69,7 @@ type Session = typeof auth.$Infer.Session
 Entro Auth allows you to add additional fields to the user and session objects. All additional fields are properly inferred and available on the server and client side.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
+import { entroAuth } from "@entro314labs/entro-auth"
 import Database from "better-sqlite3"
 
 export const auth = entroAuth({
@@ -118,8 +118,8 @@ To make sure proper type inference for additional fields on the client side, you
 If your server and client code reside in the same project, you can use the `inferAdditionalFields` plugin to automatically infer the additional fields from your server configuration.
 
 ```ts title="auth-client.ts"
-import { inferAdditionalFields } from "entro-auth/client/plugins";
-import { createAuthClient } from "entro-auth/client";
+import { inferAdditionalFields } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
 import type { auth } from "@/lib/auth"; // Import the auth instance as a type
 
 export const authClient = createAuthClient({
@@ -132,8 +132,8 @@ export const authClient = createAuthClient({
 If your client and server are in separate projects, you'll need to manually specify the additional fields when creating the auth client.
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "entro-auth/client";
-import { inferAdditionalFields } from "entro-auth/client/plugins";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { inferAdditionalFields } from "@entro314labs/entro-auth/client/plugins";
 
 export const authClient = createAuthClient({
   plugins: [inferAdditionalFields({

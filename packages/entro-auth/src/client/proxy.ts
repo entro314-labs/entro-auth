@@ -4,8 +4,8 @@ import type {
 	ClientAtomListener,
 	ClientFetchOption,
 	EntroAuthClientPlugin,
-} from "@entro-auth/core";
-import { toKebabCase } from "@entro-auth/core/utils/string";
+} from "@entro314labs/entro-auth-core";
+import { toKebabCase } from "@entro314labs/entro-auth-core/utils/string";
 import type { Atom } from "nanostores";
 import { isAtom } from "../utils/is-atom";
 import type { ProxyRequest } from "./path-to-object";

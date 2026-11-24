@@ -8,7 +8,7 @@ description: The `sentinel()` plugin provides comprehensive security and abuse p
 ## Installation
 
 ```tsx
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 import { sentinel } from "@better-auth/infra";
 
 export const auth = entroAuth({
@@ -435,7 +435,7 @@ Higher difficulty = more computation required = slower for attackers.
 The client plugin handles device fingerprinting and automatic PoW challenge solving.
 
 ```ts
-import { createAuthClient } from "entro-auth/client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { sentinelClient } from "@better-auth/infra/client";
 
 export const authClient = createAuthClient({
@@ -487,7 +487,7 @@ For **React Native** apps, install the following peer dependencies:
 #### Example
 
 ```ts
-import { createAuthClient } from "entro-auth/client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { dashClient, sentinelNativeClient } from "@better-auth/infra/native";
 
 export const authClient = createAuthClient({
@@ -514,8 +514,8 @@ expo-constants expo-device expo-crypto
 #### Example
 
 ```ts
-import { createAuthClient } from "entro-auth/react";
-import { expoClient } from "@entro-auth/expo/client";
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
 import { dashClient, sentinelNativeClient } from "@better-auth/infra/native";
 import * as SecureStore from "expo-secure-store";
 
@@ -563,7 +563,7 @@ These events are visible in the Security dashboard and included in [audit logs](
 ## Complete Example
 
 ```ts
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 import { sentinel } from "@better-auth/infra";
 
 export const auth = entroAuth({

@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { EntroAuthError } from "@entro-auth/core/error";
-import { getAuthStateVerificationIdentifier } from "@entro-auth/core/utils/state";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { getAuthStateVerificationIdentifier } from "@entro314labs/entro-auth-core/utils/state";
 import * as z from "zod";
 import { expireCookie } from "./cookies";
 import {

@@ -1,5 +1,12 @@
-import type { EntroAuthOptions, EntroAuthPlugin } from "@entro-auth/core";
-import type { GoogleProfile, JoinConfig, JoinOption } from "entro-auth/types";
+import type {
+	GoogleProfile,
+	JoinConfig,
+	JoinOption,
+} from "@entro314labs/entro-auth/types";
+import type {
+	EntroAuthOptions,
+	EntroAuthPlugin,
+} from "@entro314labs/entro-auth-core";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { createAuthEndpoint } from "../api";
 import { entroAuth } from "../auth/minimal";
@@ -42,7 +49,7 @@ const createTestTypePlugin = <O extends TestTypeOptions>(options?: O) =>
 		options: options as NoInfer<O>,
 	}) satisfies EntroAuthPlugin;
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"test-type-plugin": {
 			creator: Options extends TestTypeOptions

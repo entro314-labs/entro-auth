@@ -1,4 +1,4 @@
-import type { SecondaryStorage } from "@entro-auth/core/db";
+import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
 
 /**
  * Abstract JTI cache contract used throughout the plugin.

@@ -1,10 +1,13 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
-import type { DBFieldAttribute, DBFieldType } from "@entro-auth/core/db";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import type {
+	DBFieldAttribute,
+	DBFieldType,
+} from "@entro314labs/entro-auth-core/db";
 import {
 	initGetFieldName,
 	initGetModelName,
-} from "@entro-auth/core/db/adapter";
-import type { ResolvedDBTableIndex } from "@entro-auth/core/db/internal";
+} from "@entro314labs/entro-auth-core/db/adapter";
+import type { ResolvedDBTableIndex } from "@entro314labs/entro-auth-core/db/internal";
 import {
 	diffSchema,
 	formatSchemaFinding,
@@ -12,15 +15,15 @@ import {
 	getDatabaseIndexStringLength,
 	getPortableDatabaseIdentifierKey,
 	invalidateSchemaChecks,
-} from "@entro-auth/core/db/internal";
-import { createLogger } from "@entro-auth/core/env";
-import { EntroAuthError } from "@entro-auth/core/error";
+} from "@entro314labs/entro-auth-core/db/internal";
+import { createLogger } from "@entro314labs/entro-auth-core/env";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import type {
 	DatabaseIndexColumnMetadata,
 	DatabaseIndexIntrospector,
 	DatabaseIndexMetadata,
 	KyselyDatabaseType,
-} from "@entro-auth/kysely-adapter";
+} from "@entro314labs/entro-auth-kysely-adapter";
 import {
 	createKyselyAdapter,
 	getMssqlSchema,
@@ -28,7 +31,7 @@ import {
 	introspectPostgresTables,
 	toIntrospectedTables,
 	toPhysicalSchema,
-} from "@entro-auth/kysely-adapter";
+} from "@entro314labs/entro-auth-kysely-adapter";
 import type {
 	AlterTableColumnAlteringBuilder,
 	ColumnDataType,

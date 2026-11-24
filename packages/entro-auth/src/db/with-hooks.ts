@@ -1,17 +1,20 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import {
 	getCurrentAdapter,
 	queueAfterTransactionHook,
 	tryGetCurrentAuthEndpointContext,
-} from "@entro-auth/core/context";
-import type { BaseModelNames } from "@entro-auth/core/db";
-import type { DBAdapter, Where } from "@entro-auth/core/db/adapter";
+} from "@entro314labs/entro-auth-core/context";
+import type { BaseModelNames } from "@entro314labs/entro-auth-core/db";
+import type {
+	DBAdapter,
+	Where,
+} from "@entro314labs/entro-auth-core/db/adapter";
 import {
 	ATTR_CONTEXT,
 	ATTR_DB_COLLECTION_NAME,
 	ATTR_HOOK_TYPE,
 	createWithSpan,
-} from "@entro-auth/core/instrumentation";
+} from "@entro314labs/entro-auth-core/instrumentation";
 
 export type DatabaseHooksEntry = {
 	source: string;

@@ -170,7 +170,9 @@ function createChangesetStateFixture(
 		writeFixtureFile(
 			workspace,
 			`.changeset/${changeset}.md`,
-			["---", '"entro-auth": patch', "---", "", changeset].join("\n"),
+			["---", '"@entro314labs/entro-auth": patch', "---", "", changeset].join(
+				"\n",
+			),
 		);
 	}
 	if (consumed) {
@@ -211,7 +213,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 	writeFixtureFile(
 		workspace,
 		"packages/entro-auth/package.json",
-		JSON.stringify({ name: "entro-auth", version: "1.0.0" }),
+		JSON.stringify({ name: "@entro314labs/entro-auth", version: "1.0.0" }),
 	);
 	writeFixtureFile(workspace, "packages/entro-auth/README.md", "# Entro Auth");
 	git(workspace, ["add", "."]);
@@ -232,7 +234,13 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 	writeFixtureFile(
 		workspace,
 		changesetPath,
-		["---", '"entro-auth": major', "---", "", changesetDescription].join("\n"),
+		[
+			"---",
+			'"@entro314labs/entro-auth": major',
+			"---",
+			"",
+			changesetDescription,
+		].join("\n"),
 	);
 	if (options.separateChangesetCommit) {
 		git(workspace, ["add", "."]);
@@ -244,7 +252,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 			".changeset/second-intent.md",
 			[
 				"---",
-				'"entro-auth": patch',
+				'"@entro314labs/entro-auth": patch',
 				"---",
 				"",
 				options.secondChangesetInPR,
@@ -281,7 +289,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 			changesetPath,
 			[
 				"---",
-				'"entro-auth": patch',
+				'"@entro314labs/entro-auth": patch',
 				"---",
 				"",
 				"Replace the superseded release intent.",
@@ -301,7 +309,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 			".changeset/long-orphan.md",
 			[
 				"---",
-				'"entro-auth": patch',
+				'"@entro314labs/entro-auth": patch',
 				"---",
 				"",
 				options.longOrphanChangeset,
@@ -323,7 +331,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 	writeFixtureFile(
 		workspace,
 		"packages/entro-auth/package.json",
-		JSON.stringify({ name: "entro-auth", version: "2.0.0" }),
+		JSON.stringify({ name: "@entro314labs/entro-auth", version: "2.0.0" }),
 	);
 	git(workspace, ["add", "."]);
 	git(workspace, ["commit", "-m", "chore: release v2.0.0"]);
@@ -334,7 +342,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 			".changeset/pr-99.md",
 			[
 				"---",
-				'"entro-auth": patch',
+				'"@entro314labs/entro-auth": patch',
 				"---",
 				"",
 				"Unrelated follow-up changeset.",

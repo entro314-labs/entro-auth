@@ -1,7 +1,7 @@
-import type { AuthContext } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { safeJSONParse } from "@entro-auth/core/utils/json";
-import { sessionMiddleware } from "entro-auth/api";
+import { sessionMiddleware } from "@entro314labs/entro-auth/api";
+import type { AuthContext } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
 import * as z from "zod";
 import {
 	batchMigrateLegacyMetadata,

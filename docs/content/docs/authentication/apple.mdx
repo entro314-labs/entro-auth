@@ -85,7 +85,7 @@ description: Apple provider setup and usage.
     You also need to add `https://appleid.apple.com` to the `trustedOrigins` array in your auth instance configuration to allow communication with Apple's authentication servers.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth"
+    import { entroAuth } from "@entro314labs/entro-auth"
     import { importPKCS8, SignJWT } from "jose";
 
     // Generate the client secret JWT required for 'Sign in with Apple'.
@@ -151,7 +151,7 @@ To sign in with Apple, you can use the `signIn.social` function provided by the 
 * `provider`: The provider to use. It should be set to `apple`.
 
 ```ts title="auth-client.ts"  /
-import { createAuthClient } from "entro-auth/client"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
 const authClient =  createAuthClient()
 
 const signIn = async () => {

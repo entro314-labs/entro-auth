@@ -1,5 +1,5 @@
-import type { EntroAuthPlugin } from "@entro-auth/core";
-import { mergeSchema } from "entro-auth/db";
+import { mergeSchema } from "@entro314labs/entro-auth/db";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
 import { AGENT_AUTH_ERROR_CODES } from "./errors";
 import { createAgentAuthBeforeHook } from "./middleware";
 import { createAgentRoutes } from "./routes";
@@ -9,7 +9,7 @@ import { JtiCacheProxy } from "./utils/jti-cache";
 import { JwksCacheProxy } from "./utils/jwks-cache";
 import { buildRateLimits } from "./utils/rate-limit";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"agent-auth": {
 			creator: typeof agentAuth;
@@ -110,7 +110,7 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 					console.warn(
 						"[agent-auth] proofOfPresence is enabled but the passkey plugin " +
 							"is not installed. WebAuthn-gated approvals require " +
-							"@entro-auth/passkey to be added to your plugins array " +
+							"@entro314labs/entro-auth-passkey to be added to your plugins array " +
 							"so users can register authenticators.",
 					);
 				}

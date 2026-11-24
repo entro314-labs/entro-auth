@@ -1,7 +1,7 @@
 /**
  * DPoP (RFC 9449) values and helpers that both proof verification and proof
  * creation need. This module must stay free of dependencies beyond WebCrypto,
- * because the `@entro-auth/core/oauth2/dpop-client` subpath imports it in
+ * because the `@entro314labs/entro-auth-core/oauth2/dpop-client` subpath imports it in
  * browsers and other runtimes that do not install server peers.
  */
 

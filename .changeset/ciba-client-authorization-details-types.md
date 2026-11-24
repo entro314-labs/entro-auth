@@ -1,5 +1,5 @@
 ---
-"@entro-auth/ciba": minor
+"@entro314labs/entro-auth-ciba": minor
 ---
 
 A client can now register the authorization details types it will request with `authorization_details_types` (RFC 9396 §10), and CIBA rejects a request for any other type with `invalid_authorization_details`.

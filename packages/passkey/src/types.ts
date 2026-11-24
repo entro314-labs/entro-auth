@@ -1,4 +1,5 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
+import type { InferOptionSchema } from "@entro314labs/entro-auth/types";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type {
 	AuthenticationExtensionsClientInputs,
 	AuthenticationResponseJSON,
@@ -7,7 +8,6 @@ import type {
 	VerifiedAuthenticationResponse,
 	VerifiedRegistrationResponse,
 } from "@simplewebauthn/server";
-import type { InferOptionSchema } from "entro-auth/types";
 import type { schema } from "./schema";
 
 /**

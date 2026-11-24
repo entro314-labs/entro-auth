@@ -16,8 +16,8 @@ Enable the option on the server and on the client. On the client, it adds the ve
 <Tabs items={["server", "client"]}>
   <Tab value="server">
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth";
-    import { sso } from "@entro-auth/sso";
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { sso } from "@entro314labs/entro-auth-sso";
 
     export const auth = entroAuth({
       plugins: [
@@ -31,8 +31,8 @@ Enable the option on the server and on the client. On the client, it adds the ve
 
   <Tab value="client">
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "entro-auth/client";
-    import { ssoClient } from "@entro-auth/sso/client";
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { ssoClient } from "@entro314labs/entro-auth-sso/client";
 
     export const authClient = createAuthClient({
       plugins: [
@@ -50,13 +50,13 @@ The option adds the `domainVerified` field to the `ssoProvider` table, so migrat
 <Tabs items={["migrate", "generate"]}>
   <Tab value="migrate">
     ```package-install
-    npx @entro-auth/cli migrate
+    npx @entro314labs/entro-auth-cli migrate
     ```
   </Tab>
 
   <Tab value="generate">
     ```package-install
-    npx @entro-auth/cli generate
+    npx @entro314labs/entro-auth-cli generate
     ```
   </Tab>
 </Tabs>

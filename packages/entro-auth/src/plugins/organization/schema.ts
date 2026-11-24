@@ -1,5 +1,5 @@
-import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
-import { generateId } from "@entro-auth/core/utils/id";
+import type { EntroAuthPluginDBSchema } from "@entro314labs/entro-auth-core/db";
+import { generateId } from "@entro314labs/entro-auth-core/utils/id";
 import type { Prettify } from "better-call";
 import * as z from "zod";
 import type {
@@ -397,7 +397,7 @@ export type InferOrganizationRolesFromOption<
 
 export type InvitationStatus = "pending" | "accepted" | "rejected" | "canceled";
 
-import type { DBFieldAttribute } from "@entro-auth/core/db";
+import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
 
 type InferAdditionalFieldsOutput<
 	SchemaName extends string,

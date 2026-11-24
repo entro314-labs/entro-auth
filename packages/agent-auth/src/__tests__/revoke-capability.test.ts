@@ -1,4 +1,4 @@
-import { getTestInstance } from "entro-auth/test";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { AgentAuthEvent, AgentJWK } from "../types";
 import {

@@ -1,7 +1,7 @@
 import type {
 	DBFieldAttribute,
 	EntroAuthPluginDBSchema,
-} from "@entro-auth/core/db";
+} from "@entro314labs/entro-auth-core/db";
 
 export const getSchema = <IncludeDisplayUsername extends boolean = true>(
 	normalizer: {

@@ -1,7 +1,7 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { isUniqueViolation } from "@entro-auth/core/db/internal";
-import { APIError } from "@entro-auth/core/error";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { isUniqueViolation } from "@entro314labs/entro-auth-core/db/internal";
+import { APIError } from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
 import { getAuthoritativeSessionFromCtx } from "../../api/routes/session";
 import { generateRandomString } from "../../crypto";

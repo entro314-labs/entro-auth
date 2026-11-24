@@ -16,8 +16,8 @@ provides a simple way to integrate One Tap into your application, handling the c
     Add the One Tap plugin to your auth configuration:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth";
-    import { oneTap } from "entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { oneTap } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -35,8 +35,8 @@ provides a simple way to integrate One Tap into your application, handling the c
     Add the client plugin and specify where the user should be redirected after sign-in or if additional verification (like 2FA) is needed.
 
     ```ts
-    import { createAuthClient } from "entro-auth/client";
-    import { oneTapClient } from "entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { oneTapClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [

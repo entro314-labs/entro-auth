@@ -1,4 +1,4 @@
-import type { EntroAuthPlugin } from "@entro-auth/core";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
 import { describe, expect, it } from "vitest";
 import { emailOTP } from "../plugins/email-otp";
 import { jwt } from "../plugins/jwt";

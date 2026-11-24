@@ -14,7 +14,7 @@ export interface OktaOptions extends BaseOAuthProviderOptions {
  *
  * @example
  * ```ts
- * import { genericOAuth, okta } from "entro-auth/plugins/generic-oauth";
+ * import { genericOAuth, okta } from "@entro314labs/entro-auth/plugins/generic-oauth";
  *
  * export const auth = entroAuth({
  *   plugins: [

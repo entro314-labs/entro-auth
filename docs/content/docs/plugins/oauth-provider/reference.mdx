@@ -649,8 +649,8 @@ Add companion plugins such as `oauthDeviceAuthorization()` and `oauthTokenExchan
 * A client metadata document keeps the grant, and the token endpoint refuses it with `unsupported_grant_type`. The document fails with `invalid_client_metadata` only when it lists no supported grant.
 
 ```ts title="custom-oauth-extension.ts"
-import type { EntroAuthPlugin } from "entro-auth";
-import { extendOAuthProvider } from "@entro-auth/oauth-provider";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import { extendOAuthProvider } from "@entro314labs/entro-auth-oauth-provider";
 
 export const customOAuthExtension = () =>
   ({
@@ -763,7 +763,7 @@ return provider.issueTokens({
 To stop a stolen DPoP-bound token from being reissued under another key, a grant that reissues an existing token can require that token's key. Verify the existing token first. When the caller is the client the token was issued to, pass the token's key thumbprint as `expectedJkt`, as the built-in refresh and token exchange grants do. Another party, such as a resource server, cannot hold that key.
 
 ```ts
-import { getConfirmationJkt } from "entro-auth/oauth2";
+import { getConfirmationJkt } from "@entro314labs/entro-auth/oauth2";
 
 const confirmation = await provider.resolveConfirmation({
   client,
@@ -809,7 +809,7 @@ An extension cannot declare a core client field such as `redirect_uris`, or a se
 A `clientAuthentication` strategy proves which client sent the assertion and returns its `clientId`. The provider loads and authorizes the client record itself. After verifying the signature, the strategy must bind the audience, bound the lifetime, and reject replayed `jti` values ([RFC 7523 §3](https://datatracker.ietf.org/doc/html/rfc7523#section-3)). `consumeClientAssertion` performs all three:
 
 ```ts
-import { consumeClientAssertion } from "@entro-auth/oauth-provider";
+import { consumeClientAssertion } from "@entro314labs/entro-auth-oauth-provider";
 
 authenticate: async ({ ctx, opts, assertion, acceptedAudiences }) => {
   const payload = await verifyAssertionSignature(assertion); // your key source
@@ -861,7 +861,7 @@ When two sources add the same field, `issueTokens({ tokenResponse })` overrides 
 
 ## Schema
 
-The plugin adds the following tables. Run `npx @entro-auth/cli generate` for the exact schema of your adapter.
+The plugin adds the following tables. Run `npx @entro314labs/entro-auth-cli generate` for the exact schema of your adapter.
 
 ### OAuth Client
 
