@@ -71,7 +71,20 @@ export const captcha = (options: CaptchaOptions) =>
 				}
 
 				const captchaResponse = request.headers.get("x-captcha-response");
-				const remoteUserIP = getIP(request, ctx.options) ?? undefined;
+				// The provider compares this with the address that solved the
+				// challenge, so it has to be the visitor's own. The rate limit's
+				// address is an IPv6 visitor's /64 network instead.
+				const remoteUserIP =
+					getIP(request, {
+						...ctx.options,
+						advanced: {
+							...ctx.options.advanced,
+							ipAddress: {
+								...ctx.options.advanced?.ipAddress,
+								ipv6Subnet: 128,
+							},
+						},
+					}) ?? undefined;
 
 				if (!captchaResponse) {
 					return middlewareResponse({

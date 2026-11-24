@@ -369,6 +369,38 @@ describe("captcha", async () => {
 			expect(body.get("remoteip")).toBe("127.0.0.1");
 		});
 
+		/**
+		 * The provider compares `remoteip` with the address that solved the
+		 * challenge. The rate limit groups IPv6 visitors by their /64, and that
+		 * network address is not the visitor's.
+		 */
+		it("sends the visitor's own IPv6 address, not the network the rate limit groups it under", async () => {
+			mockBetterFetch.mockClear();
+			mockBetterFetch.mockResolvedValue({
+				data: {
+					success: true,
+					challenge_ts: "2022-02-28T15:14:30.096Z",
+					hostname: "example.com",
+				},
+			});
+			await client.signIn.email({
+				email: "test@test.com",
+				password: "test123456",
+				fetchOptions: {
+					headers: {
+						"x-captcha-response": "captcha-token",
+						"x-forwarded-for": "2001:db8:abcd:12:1:2:3:4",
+					},
+				},
+			});
+
+			const fetchOptions = mockBetterFetch.mock.calls[0]![1];
+			const body = new URLSearchParams(fetchOptions.body as string);
+			expect(body.get("remoteip")).toBe(
+				"2001:0db8:abcd:0012:0001:0002:0003:0004",
+			);
+		});
+
 		it("Should return 500 if the call to /siteverify fails", async () => {
 			mockBetterFetch.mockResolvedValue({
 				error: "Failed to fetch",
