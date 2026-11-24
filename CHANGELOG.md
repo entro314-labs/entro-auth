@@ -6,6 +6,10 @@ Changes this fork makes on top of upstream Better Auth. Each package keeps its o
 
 Forked from Better Auth 1.7.27 (upstream commit `6aebc1d67`).
 
+### Added
+
+- `@entro-auth/capydb`: a database adapter for CapyDB built on `@capydb/drizzle`. With the `rls` option every auth query runs in a transaction that carries a row-level-security context; reads are retried after a scale-to-zero pause. `@entro-auth/capydb/kv` adds `capydbKvStorage`, a secondary storage on CapyDB K/V.
+
 ### Changed
 
 - Renamed to Entro Auth. The main package is `entro-auth`, scoped packages are `@entro-auth/*`, and the CLI is `@entro-auth/cli`. `betterAuth()` is `entroAuth()`, `BetterAuth*` types are `EntroAuth*`, `BETTER_AUTH_*` environment variables are `ENTRO_AUTH_*`, and the default cookie prefix is `entro-auth`.

@@ -118,51 +118,37 @@ description: Learn how to configure Entro Auth in your project.
 
     Alternatively, if you prefer to use an ORM, you can use one of the built-in adapters.
 
-    <Tabs items={["drizzle", "prisma", "mongodb"]}>
+    <Tabs items={["drizzle", "capydb"]}>
       <Tab value="drizzle">
         ```ts title="auth.ts"
         import { entroAuth } from "entro-auth";
         import { drizzleAdapter } from "entro-auth/adapters/drizzle";
         import { db } from "@/db"; // your drizzle instance
+        import * as schema from "@/db/auth-schema";
 
         export const auth = entroAuth({
             database: drizzleAdapter(db, {
                 provider: "pg", // or "mysql", "sqlite"
+                schema,
             }),
         });
         ```
       </Tab>
 
-      <Tab value="prisma">
+      <Tab value="capydb">
         ```ts title="auth.ts"
         import { entroAuth } from "entro-auth";
-        import { prismaAdapter } from "entro-auth/adapters/prisma";
-        import { prisma } from "@/lib/prisma"; // your prisma client instance
+        import { capydbAdapter } from "@entro-auth/capydb";
+        import { db } from "@/db"; // createDb() from @capydb/drizzle
+        import * as schema from "@/db/auth-schema";
 
         export const auth = entroAuth({
-            database: prismaAdapter(prisma, {
-                provider: "postgresql", // or "mysql", "sqlite", ...etc
-            }),
+            database: capydbAdapter(db, { schema }),
         });
         ```
 
-        See the [Prisma adapter guide](/docs/adapters/prisma) for the Prisma 7
-        driver adapter and generated client setup.
-      </Tab>
-
-      <Tab value="mongodb">
-        ```ts title="auth.ts"
-        import { entroAuth } from "entro-auth";
-        import { mongodbAdapter } from "entro-auth/adapters/mongodb";
-        import { client } from "@/db"; // your mongodb client
-
-        export const auth = entroAuth({
-            database: mongodbAdapter(client.db(), { client }),
-        });
-        ```
-
-        See the [MongoDB adapter guide](/docs/adapters/mongo) for standalone
-        server setup.
+        See the [CapyDB adapter guide](/docs/adapters/capydb) for row-level
+        security and K/V storage.
       </Tab>
     </Tabs>
 
@@ -171,7 +157,7 @@ description: Learn how to configure Entro Auth in your project.
     or use one of the supported ORMs.
 
     <Callout>
-      If you’re using a database adapter (Drizzle, Prisma, MongoDB, or a community adapter),
+      If you’re using a database adapter (Drizzle, CapyDB, or a community adapter),
       consider importing `entroAuth` from `entro-auth/minimal` instead of `entro-auth` to reduce bundle size.
       See [Bundle Size Optimization](/docs/guides/optimizing-for-performance#bundle-size-optimization) for more information.
     </Callout>

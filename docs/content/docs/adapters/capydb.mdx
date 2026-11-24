@@ -1,0 +1,106 @@
+---
+icon: adaptersPostgreSQL
+sidebarTitle: "CapyDB"
+title: CapyDB Adapter
+description: Run Entro Auth on a CapyDB cell, with row-level security and K/V storage.
+---
+
+[CapyDB](https://capydb.dev) is managed Postgres with a transaction-mode pooler, scale-to-zero cells and a K/V store beside each cell. The CapyDB adapter is the [Drizzle adapter](/docs/adapters/drizzle) on a `@capydb/drizzle` client, with three additions:
+
+* Every auth query can run inside a transaction that carries a row-level-security context.
+* Reads are retried when a scale-to-zero pause cut the connection.
+* `capydbKvStorage` stores sessions and rate-limit counters in CapyDB K/V.
+
+## Installation
+
+```package-install
+@entro-auth/capydb @capydb/drizzle drizzle-orm@rc postgres
+```
+
+## Example Usage
+
+```ts title="auth.ts"
+import { createDb } from "@capydb/drizzle";
+import { capydbAdapter } from "@entro-auth/capydb";
+import { entroAuth } from "entro-auth";
+import * as schema from "./auth-schema";
+
+const db = createDb({ relations: schema.authRelations }); // [!code highlight]
+
+export const auth = entroAuth({
+  database: capydbAdapter(db, { schema }), // [!code highlight]
+  //... the rest of your config
+});
+```
+
+`createDb()` reads `CAPYDB_DATABASE_URL` or `DATABASE_URL` and applies the pooler-safe client defaults. The adapter accepts the Drizzle adapter's options except `provider` and `transaction`, which it sets itself.
+
+## Schema generation & migration
+
+Generate the Drizzle schema with the Entro Auth CLI, then create and apply the migration with `drizzle-kit` against the **direct** URL (`DATABASE_DIRECT_URL`). Migrations do not work through the pooled endpoint.
+
+```package-install
+npx @entro-auth/cli@latest generate
+```
+
+## Row-level security
+
+If the auth tables have row-level security enabled, tell the adapter which context its queries run under. Each operation then runs in its own transaction with that context set through `set_config(..., true)`, so it cannot outlive the transaction on the pooled endpoint. A transaction Entro Auth opens itself is one such block.
+
+For policies that read `auth.jwt()` or `auth.uid()` (databases converted with `capydb migrate rls --mode supabase-compat`), give the claims:
+
+```ts title="auth.ts"
+capydbAdapter(db, {
+  schema,
+  rls: { claims: { app_role: "system" } }, // [!code highlight]
+});
+```
+
+For policies that read the `app.*` settings, give the context:
+
+```ts title="auth.ts"
+capydbAdapter(db, {
+  schema,
+  rls: { context: { role: "service" } }, // [!code highlight]
+});
+```
+
+Both accept a function, which is called again for every operation.
+
+The adapter does not create policies. Add policies that let this context read and write the auth tables, for example:
+
+```sql
+create policy auth_system on "session"
+  using (auth.jwt() ->> 'app_role' = 'system')
+  with check (auth.jwt() ->> 'app_role' = 'system');
+```
+
+<Callout type="warn">
+  Call Entro Auth outside your own `withAuthContext` and
+  `withSupabaseJwtClaims` blocks. `@capydb/drizzle` refuses a block opened
+  inside another one, because with one pooled connection per instance the inner
+  block would wait forever for the connection the outer one holds.
+</Callout>
+
+## Scale-to-zero
+
+A connection that was open when the cell paused fails its next statement. The adapter retries reads (`findOne`, `findMany`, `count`) through `retryOnPause`. It does not retry writes: a write can be applied before the connection drops, and running it twice would apply it twice. A write that hits a pause surfaces the error to the caller.
+
+## K/V storage
+
+`capydbKvStorage` is a [secondary storage](/docs/concepts/database#secondary-storage) on CapyDB K/V. It needs `@capydb/kv` and `@upstash/redis`.
+
+```package-install
+@capydb/kv @upstash/redis
+```
+
+```ts title="auth.ts"
+import { capydbKvStorage } from "@entro-auth/capydb/kv";
+
+export const auth = entroAuth({
+  secondaryStorage: capydbKvStorage(), // [!code highlight]
+  //... the rest of your config
+});
+```
+
+Without arguments it creates a client from `CAPYKV_REST_URL` and `CAPYKV_REST_TOKEN`. Pass `client` to use your own and `keyPrefix` to change the `entro-auth:` key prefix.
