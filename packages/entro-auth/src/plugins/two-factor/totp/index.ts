@@ -10,6 +10,7 @@ import { symmetricDecrypt } from "../../../crypto";
 import { shouldRequirePassword } from "../../../utils/password";
 import { PACKAGE_VERSION } from "../../../version";
 import type { BackupCodeOptions } from "../backup-codes";
+import { withTwoFactorClaim } from "../claim";
 import {
 	BACKUP_CODES_ONLY,
 	DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS,
@@ -344,37 +345,68 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 			}
 
-			// Whether two-factor is on is read from the database: a session can
-			// lag behind it.
-			const isOn = await twoFactorIsOn(ctx, user.id);
-			if (twoFactor.verified === true) {
-				// A row that was proved once is not a setup that is waiting.
-				// With two-factor off it was left behind, by turning two-factor
-				// off or by a write that failed, and whoever holds its app and
-				// a session must not turn two-factor on without the password.
-				// `enable` asks for it, and starts over.
-				if (!isOn && session.session) {
+			// The second step of a sign in, or a check by someone signed in to
+			// an account that has two-factor on: nothing changes. Whether it is
+			// on is read from the database, since a session can lag behind it.
+			if (
+				twoFactor.verified === true &&
+				(!session.session || (await twoFactorIsOn(ctx, user.id)))
+			) {
+				return valid(ctx);
+			}
+			// Enrollment mode: the row has not been verified yet. This covers a
+			// fresh setup, adding an app to an account that has two-factor on
+			// another way, and pre-migration rows where verified is
+			// null/undefined. A row that reads as proved with two-factor off
+			// comes this way too, to be looked at again under the claim.
+			//
+			// It is a change to the account's two-factor, made under its claim:
+			// the row and whether two-factor is on are two writes, and another
+			// request must not start the setup over, turn two-factor off or
+			// finish the setup a second time between them.
+			const activeSession = session.session;
+			const turnedOn = await withTwoFactorClaim(ctx, user.id, async (held) => {
+				// Read again, now that nothing else changes them.
+				const current = await ctx.context.adapter.findOne<TwoFactorTable>({
+					model: twoFactorTable,
+					where: [{ field: "id", value: twoFactor.id }],
+				});
+				// A setup that another call replaced meanwhile is not the one
+				// the code was checked against.
+				if (!current || current.secret !== twoFactor.secret) {
 					throw APIError.from(
-						"BAD_REQUEST",
-						TWO_FACTOR_ERROR_CODES.TOTP_NOT_ENABLED,
+						"CONFLICT",
+						TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
 					);
 				}
-			} else {
-				// Enrollment mode: the row has not been verified yet. This covers
-				// a fresh setup, adding an app to an account that has two-factor
-				// on another way, and pre-migration rows where verified is
-				// null/undefined.
-				//
-				// Marking it is a step taken once: guarded on the secret the
-				// code was checked against, so a setup that another call
-				// replaced meanwhile is not the one that was proved, and on the
-				// row still being unverified, so of two calls one finishes it.
+				const isOn = await twoFactorIsOn(ctx, user.id);
+				if (current.verified === true) {
+					// Finished by another call meanwhile: with two-factor on
+					// there is nothing left to do, and the code was right.
+					//
+					// With two-factor off, a row that was proved once is not a
+					// setup that is waiting. It was left behind, by turning
+					// two-factor off or by a write that failed, and whoever
+					// holds its app and a session must not turn two-factor on
+					// without the password. `enable` asks for it, and starts
+					// over.
+					if (!isOn && activeSession) {
+						throw APIError.from(
+							"BAD_REQUEST",
+							TWO_FACTOR_ERROR_CODES.TOTP_NOT_ENABLED,
+						);
+					}
+					return null;
+				}
+				held();
+				// A step taken once, guarded on what was read all the same:
+				// where the claim keeps nobody out, of two calls one marks it.
 				const proved = await ctx.context.adapter.incrementOne<TwoFactorTable>({
 					model: twoFactorTable,
 					where: [
-						{ field: "id", value: twoFactor.id },
-						{ field: "secret", value: twoFactor.secret },
-						...(twoFactor.verified === false
+						{ field: "id", value: current.id },
+						{ field: "secret", value: current.secret },
+						...(current.verified === false
 							? [{ field: "verified", value: false }]
 							: []),
 					],
@@ -387,30 +419,24 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 						TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
 					);
 				}
-				// If what follows fails, the row is proved with two-factor off:
-				// not turned back, since a write that reported a failure may
-				// have landed, and sign in refuses an app that is not proved.
-				// The setup is started over with `enable`.
-				if (!isOn && session.session) {
-					const activeSession = session.session;
-					const updatedUser = await ctx.context.internalAdapter.updateUser(
-						user.id,
-						{
-							twoFactorEnabled: true,
-						},
-					);
-					const newSession = await ctx.context.internalAdapter.createSession(
-						user.id,
-						false,
-						activeSession,
-					);
-
-					await setSessionCookie(ctx, {
-						session: newSession,
-						user: updatedUser,
-					});
-					await ctx.context.internalAdapter.deleteSession(activeSession.token);
-				}
+				if (isOn || !activeSession) return null;
+				// If this fails, the row is proved with two-factor off: not
+				// turned back, since a write that reported a failure may have
+				// landed, and sign in refuses an app that is not proved. The
+				// setup is started over with `enable`.
+				held();
+				return ctx.context.internalAdapter.updateUser(user.id, {
+					twoFactorEnabled: true,
+				});
+			});
+			if (turnedOn && activeSession) {
+				const newSession = await ctx.context.internalAdapter.createSession(
+					user.id,
+					false,
+					activeSession,
+				);
+				await setSessionCookie(ctx, { session: newSession, user: turnedOn });
+				await ctx.context.internalAdapter.deleteSession(activeSession.token);
 			}
 			return valid(ctx);
 		},

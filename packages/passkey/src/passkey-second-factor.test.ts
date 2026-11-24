@@ -699,6 +699,56 @@ describe("turning two-factor on with a passkey", () => {
 		expect(await isOn()).toBe(true);
 	});
 
+	it("keeps its passkey while two-factor is being turned on: a removal at that moment waits", async () => {
+		const { user, key, session, call, answer, isOn, ctx } = await started();
+		const update = ctx.internalAdapter.updateUser.bind(ctx.internalAdapter);
+		let removal: Awaited<ReturnType<typeof call>> | undefined;
+		vi.spyOn(ctx.internalAdapter, "updateUser").mockImplementationOnce(
+			async (...args) => {
+				// The setup is marked, and two-factor is not on yet: a removal
+				// that looked now would find nothing that needs the passkey.
+				removal = await call(session.headers, "/passkey/delete-passkey", {
+					id: key.id,
+				});
+				return update(...args);
+			},
+		);
+
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+
+		expect(removal?.status).toBe(409);
+		expect(removal?.body.code).toBe("SECOND_FACTOR_CHANGE_IN_PROGRESS");
+		expect(await isOn()).toBe(true);
+		expect(
+			await ctx.adapter.count({
+				model: "passkey",
+				where: [{ field: "userId", value: user.id }],
+			}),
+		).toBe(1);
+	});
+
+	it("is not started over while it is being finished", async () => {
+		const { testUser, session, call, answer, isOn, row, ctx } = await started();
+		const update = ctx.internalAdapter.updateUser.bind(ctx.internalAdapter);
+		let restart: Awaited<ReturnType<typeof call>> | undefined;
+		vi.spyOn(ctx.internalAdapter, "updateUser").mockImplementationOnce(
+			async (...args) => {
+				restart = await call(session.headers, "/two-factor/enable", {
+					password: testUser.password,
+					method: "passkey",
+				});
+				return update(...args);
+			},
+		);
+
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+
+		expect(restart?.body.code).toBe("SECOND_FACTOR_CHANGE_IN_PROGRESS");
+		expect(await isOn()).toBe(true);
+		// On, over the setup that the passkey proved.
+		expect((await row())?.verified).toBe(true);
+	});
+
 	it("is refused while another change to the account holds the claim", async () => {
 		const { user, session, answer, isOn, row, ctx } = await started();
 		// A request removing the passkey is not done yet.

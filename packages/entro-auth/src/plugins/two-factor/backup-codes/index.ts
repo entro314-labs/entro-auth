@@ -9,6 +9,7 @@ import { generateRandomString } from "../../../crypto/random";
 import { parseUserOutput } from "../../../db/schema";
 import { shouldRequirePassword } from "../../../utils/password";
 import { PACKAGE_VERSION } from "../../../version";
+import { withTwoFactorClaim } from "../claim";
 import { DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS } from "../constant";
 import { TWO_FACTOR_ERROR_CODES } from "../error-code";
 import type {
@@ -474,15 +475,6 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 				},
 				async (ctx) => {
 					const user = ctx.context.session.user as UserWithTwoFactor;
-					// From the database: a session can lag behind it, and while
-					// two-factor is off the row is a setup whose codes were
-					// shown to whoever started it.
-					if (!(await twoFactorIsOn(ctx, user.id))) {
-						throw APIError.from(
-							"BAD_REQUEST",
-							TWO_FACTOR_ERROR_CODES.TWO_FACTOR_NOT_ENABLED,
-						);
-					}
 					const requirePassword = await shouldRequirePassword(
 						ctx,
 						user.id,
@@ -497,46 +489,38 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 						}
 						await ctx.context.password.checkPassword(user.id, ctx);
 					}
-
-					// First, find the twoFactor record to get its id
-					const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
-						model: twoFactorTable,
-						where: [
-							{
-								field: "userId",
-								value: user.id,
-							},
-						],
-					});
-
-					if (!twoFactor) {
-						throw APIError.from(
-							"BAD_REQUEST",
-							TWO_FACTOR_ERROR_CODES.TWO_FACTOR_NOT_ENABLED,
+					// Under the account's claim, so that a setup being written at
+					// the same moment does not show codes these replace.
+					return withTwoFactorClaim(ctx, user.id, async (held) => {
+						// From the database: a session can lag behind it, and while
+						// two-factor is off the row is a setup whose codes were
+						// shown to whoever started it.
+						const twoFactor = (await twoFactorIsOn(ctx, user.id))
+							? await ctx.context.adapter.findOne<TwoFactorTable>({
+									model: twoFactorTable,
+									where: [{ field: "userId", value: user.id }],
+								})
+							: null;
+						if (!twoFactor) {
+							throw APIError.from(
+								"BAD_REQUEST",
+								TWO_FACTOR_ERROR_CODES.TWO_FACTOR_NOT_ENABLED,
+							);
+						}
+						const backupCodes = await generateBackupCodes(
+							ctx.context.secretConfig,
+							opts,
 						);
-					}
-
-					const backupCodes = await generateBackupCodes(
-						ctx.context.secretConfig,
-						opts,
-					);
-
-					// Use the id to update the record
-					await ctx.context.adapter.update({
-						model: twoFactorTable,
-						update: {
-							backupCodes: backupCodes.encryptedBackupCodes,
-						},
-						where: [
-							{
-								field: "id",
-								value: twoFactor.id,
-							},
-						],
-					});
-					return ctx.json({
-						status: true,
-						backupCodes: backupCodes.backupCodes,
+						held();
+						await ctx.context.adapter.update({
+							model: twoFactorTable,
+							update: { backupCodes: backupCodes.encryptedBackupCodes },
+							where: [{ field: "id", value: twoFactor.id }],
+						});
+						return ctx.json({
+							status: true,
+							backupCodes: backupCodes.backupCodes,
+						});
 					});
 				},
 			),

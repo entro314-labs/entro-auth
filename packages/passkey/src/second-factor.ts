@@ -225,16 +225,15 @@ async function checkAssertion(
  * secret. A pending authenticator app is proved by its own code, and a passkey
  * must not vouch for it.
  *
- * Adapters run without transactions unless they are asked to, so each step is
- * safe against a request running beside it, and against stopping halfway:
+ * It is a change to the account's two-factor, made under its claim, which
+ * starting a setup, turning two-factor off and removing a passkey take too.
+ * So what is read here still holds when it is written: the row is the setup
+ * that was started, and the passkey that is counted is still there when
+ * two-factor is on. Nothing has to be undone.
  * - Whether two-factor is on is read from the database, not from the session.
- * - The mark is a step taken once, from unfinished to finished, by a write
- *   guarded on the row being a passkey setup still. A row that was finished
- *   and left behind with two-factor off is not finished again: `enable`,
- *   which asks for the password, starts over.
- * - Two-factor is turned on under the account's claim, which removing a
- *   passkey takes too. So the passkey that is counted is still there when
- *   two-factor is on, and nothing has to be undone.
+ * - The mark is a step taken once, from unfinished to finished. A row that
+ *   was finished and left behind with two-factor off is not finished again:
+ *   `enable`, which asks for the password, starts over.
  *
  * @returns The rotated session when this turned two-factor on, as the other
  * methods rotate it; `"finished"` when two-factor was on already and the setup
@@ -247,47 +246,64 @@ async function finishPasskeySetup(
 ) {
 	if (!twoFactor || twoFactor.secret !== BACKUP_CODES_ONLY) return null;
 	const { adapter, internalAdapter } = ctx.context;
-	const isOn = await twoFactorIsOn(ctx, session.userId);
-	if (twoFactor.verified !== false) return isOn ? "finished" : null;
-	const mark = () =>
-		adapter.incrementOne<TwoFactorTable>({
-			model: twoFactorTable,
-			where: [
-				{ field: "id", value: twoFactor.id },
-				{ field: "secret", value: BACKUP_CODES_ONLY },
-				{ field: "verified", value: false },
-			],
-			increment: {},
-			set: { verified: true },
-		});
-	if (isOn) return (await mark()) ? "finished" : null;
-
-	const user = await withTwoFactorClaim(ctx, session.userId, async () => {
-		const passkeys = await adapter.count({
-			model: "passkey",
-			where: [{ field: "userId", value: session.userId }],
-		});
-		if (passkeys === 0) {
-			throw APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND);
-		}
-		if (!(await mark())) return null;
-		// If this fails, the row is finished with two-factor off: not turned
-		// back, since a write that reported a failure may have landed.
-		return internalAdapter.updateUser(session.userId, {
-			twoFactorEnabled: true,
-		});
-	});
-	if (!user) return null;
+	const outcome = await withTwoFactorClaim(
+		ctx,
+		session.userId,
+		async (held) => {
+			// Read again, now that nothing else changes them.
+			const row = await adapter.findOne<TwoFactorTable>({
+				model: twoFactorTable,
+				where: [{ field: "id", value: twoFactor.id }],
+			});
+			if (!row || row.secret !== BACKUP_CODES_ONLY) return null;
+			const isOn = await twoFactorIsOn(ctx, session.userId);
+			if (row.verified !== false) return isOn ? "finished" : null;
+			if (!isOn) {
+				const passkeys = await adapter.count({
+					model: "passkey",
+					where: [{ field: "userId", value: session.userId }],
+				});
+				if (passkeys === 0) {
+					throw APIError.from(
+						"BAD_REQUEST",
+						PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND,
+					);
+				}
+			}
+			held();
+			// Guarded on what was read all the same: where the claim keeps
+			// nobody out, of two calls one marks it.
+			const marked = await adapter.incrementOne<TwoFactorTable>({
+				model: twoFactorTable,
+				where: [
+					{ field: "id", value: row.id },
+					{ field: "secret", value: BACKUP_CODES_ONLY },
+					{ field: "verified", value: false },
+				],
+				increment: {},
+				set: { verified: true },
+			});
+			if (!marked) return null;
+			if (isOn) return "finished";
+			// If this fails, the row is finished with two-factor off: not turned
+			// back, since a write that reported a failure may have landed.
+			held();
+			return internalAdapter.updateUser(session.userId, {
+				twoFactorEnabled: true,
+			});
+		},
+	);
+	if (!outcome || outcome === "finished") return outcome;
 	const rotated = await internalAdapter.createSession(
 		session.userId,
 		false,
 		session,
 	);
-	await setSessionCookie(ctx, { session: rotated, user });
+	await setSessionCookie(ctx, { session: rotated, user: outcome });
 	await internalAdapter.deleteSession(session.token);
 	return {
 		token: rotated.token,
-		user: parseUserOutput(ctx.context.options, user),
+		user: parseUserOutput(ctx.context.options, outcome),
 	};
 }
 
