@@ -1,6 +1,7 @@
 import type * as iris from "@/lib/auth-flow";
 import type { AccountProfileProps } from "@/registry/blocks/account-profile/account-profile";
 import type { AccountSecurityProps } from "@/registry/blocks/account-security/account-security";
+import type { LoginCenteredProps } from "@/registry/blocks/login-centered/login-centered";
 import type { OrganizationMembersProps } from "@/registry/blocks/organization-members/organization-members";
 import type { ResetPasswordProps } from "@/registry/blocks/reset-password/reset-password";
 import type { SignInProps } from "@/registry/blocks/sign-in/sign-in";
@@ -38,6 +39,16 @@ export type Seam = [
 	Assert<Same<iris.AuthResult, fork.AuthResult>>,
 	Assert<Same<iris.SignUpResult, fork.SignUpResult>>,
 	Assert<Fits<SignInHandlers, SignInProps>>,
+	// LoginCentered has no password step: it takes these of SignIn's handlers.
+	Assert<
+		Fits<
+			Pick<
+				SignInHandlers,
+				"onSendCode" | "onVerifyCode" | "onPasskey" | "onProvider" | "onSignOut"
+			>,
+			LoginCenteredProps
+		>
+	>,
 	Assert<Fits<SignUpHandlers, SignupFormProps>>,
 	Assert<Fits<ResetPasswordHandlers, ResetPasswordProps>>,
 	Assert<
