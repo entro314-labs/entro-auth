@@ -1,0 +1,68 @@
+{
+  "name": "@entro314labs/entro-auth-tanstack-start",
+  "version": "1.8.0-beta.11",
+  "description": "Entro Auth in a TanStack Start app: the auth route, and a session token for another API during server rendering and in the browser",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
+    "directory": "packages/tanstack-start"
+  },
+  "keywords": [
+    "auth",
+    "tanstack",
+    "tanstack-start",
+    "jwt",
+    "typescript",
+    "entro-auth"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "vitest",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    "./server": {
+      "dev-source": "./src/server.ts",
+      "types": "./dist/server.d.mts",
+      "default": "./dist/server.mjs"
+    },
+    "./client": {
+      "dev-source": "./src/client.ts",
+      "types": "./dist/client.d.mts",
+      "default": "./dist/client.mjs"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "server": [
+        "./dist/server.d.mts"
+      ],
+      "client": [
+        "./dist/client.d.mts"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@entro314labs/entro-auth": "workspace:^",
+    "@tanstack/react-start": "^1.0.0"
+  },
+  "devDependencies": {
+    "@entro314labs/entro-auth": "workspace:*",
+    "@tanstack/react-start": "^1.168.60",
+    "tsdown": "catalog:",
+    "typescript": "catalog:"
+  }
+}

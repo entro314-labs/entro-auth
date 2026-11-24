@@ -1,0 +1,54 @@
+{
+  "name": "@entro314labs/entro-auth-cloudflare",
+  "version": "1.8.0-beta.11",
+  "description": "Entro Auth on Cloudflare Workers: one auth instance per request, and the client address Cloudflare reports",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
+    "directory": "packages/cloudflare"
+  },
+  "keywords": [
+    "auth",
+    "cloudflare",
+    "workers",
+    "typescript",
+    "entro-auth"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "vitest",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul"
+  },
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": {
+      "dev-source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "peerDependencies": {
+    "@entro314labs/entro-auth-core": "workspace:^"
+  },
+  "devDependencies": {
+    "@entro314labs/entro-auth": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
+    "tsdown": "catalog:",
+    "typescript": "catalog:"
+  }
+}

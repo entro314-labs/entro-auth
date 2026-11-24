@@ -55,6 +55,12 @@
       "path": "./packages/capydb/tsconfig.json"
     },
     {
+      "path": "./packages/cloudflare/tsconfig.json"
+    },
+    {
+      "path": "./packages/tanstack-start/tsconfig.json"
+    },
+    {
       "path": "./packages/iris/tsconfig.json"
     },
     {

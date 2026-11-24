@@ -225,3 +225,69 @@ export const createPost = createServerFn({ method: "POST" })
     return post;
   });
 ```
+
+## The integration package
+
+`@entro314labs/entro-auth-tanstack-start` adds two things on top of the above: the handlers of the auth route for a server that builds its auth instance per request, and a session token for calling another API, both while a page is rendered on the server and in the browser.
+
+```package-install
+@entro314labs/entro-auth-tanstack-start
+```
+
+Both take a `withAuth` function, which runs work with an auth instance. With one instance for the whole server it is `(run) => run(auth)`. On Cloudflare Workers it is what [`perRequest`](/docs/guides/cloudflare#database-connections) returns.
+
+### The auth route
+
+```ts title="src/routes/api/auth/$.ts"
+import { authHandlers } from "@entro314labs/entro-auth-tanstack-start/server";
+import { createFileRoute } from "@tanstack/react-router";
+import { withAuth } from "@/lib/auth";
+
+export const Route = createFileRoute("/api/auth/$")({
+  server: { handlers: authHandlers(withAuth) },
+});
+```
+
+### A session token for another API
+
+When your data comes from a service of its own, that service does not see the session cookie. The [JWT plugin](/docs/plugins/jwt) signs a short-lived token it can verify. A TanStack Start app needs that token in two places, the browser and the server that renders the first page, and signing one on the server for every page view costs a database round trip each time.
+
+`tokenStore` asks `/token` once in the browser and keeps the answer, in memory and in a cookie, until shortly before it runs out. `sessionToken` reads it from that cookie while a page is rendered, and signs one only when the request brings none. A visitor without a session cookie costs nothing on either side.
+
+```ts title="src/lib/session-token.ts"
+import { tokenStore } from "@entro314labs/entro-auth-tanstack-start/client";
+import { sessionToken } from "@entro314labs/entro-auth-tanstack-start/server";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { withAuth } from "@/lib/auth";
+import { authClient } from "@/lib/auth-client";
+
+export const tokens = tokenStore(authClient);
+const serverToken = sessionToken(withAuth);
+
+/** The token to send as `Authorization: Bearer`, or null when nobody is signed in. */
+export const getSessionToken = createIsomorphicFn()
+  .server(() => serverToken())
+  .client(() => tokens.get());
+```
+
+The server needs the `jwt` plugin and the client `jwtClient`. Keep `createIsomorphicFn` in your own file: the Start compiler splits server and browser code in your source, not inside a package.
+
+Call `tokens.forget()` when the person signs in or out, so the next request asks again:
+
+```tsx
+const session = authClient.useSession();
+const userId = session.data?.user.id ?? null;
+
+useEffect(() => {
+  tokens.forget();
+  void queryClient.invalidateQueries();
+}, [userId]);
+```
+
+On the first page after a reload nothing changed, so skip that run when `tokens.keptSubject()` is null or equal to the user who turns out to be signed in.
+
+<Callout type="info">
+  The token in the cookie is not verified by this package, on either side. The API that receives it verifies it. JavaScript on your page can read the cookie; it could also ask `/token` for the same token.
+</Callout>
+
+A token outlives the session and the user it was signed for by its lifetime, 15 minutes by default. See [what a token does not tell you](/docs/plugins/jwt#what-a-token-does-not-tell-you).
