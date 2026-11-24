@@ -34,11 +34,13 @@ import type {
 	TwoFactorTable,
 	UserWithTwoFactor,
 } from "./types";
+import { discardUnfinishedEnrollment } from "./verify-two-factor";
 
 export { DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS } from "./constant";
 export * from "./error-code";
 export {
 	assertTwoFactorNotLocked,
+	discardUnfinishedEnrollment,
 	recordTwoFactorFailure,
 	resetTwoFactorFailures,
 	verifyTwoFactor,
@@ -231,6 +233,13 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 					}
 
 					if (method === "otp" || method === "passkey") {
+						if (!user.twoFactorEnabled) {
+							await discardUnfinishedEnrollment(
+								ctx,
+								opts.twoFactorTable,
+								user.id,
+							);
+						}
 						const updatedUser = await ctx.context.internalAdapter.updateUser(
 							user.id,
 							{
