@@ -75,6 +75,7 @@
     "@entro-auth/test-utils": "workspace:*",
     "@types/pg": "^8.20.0",
     "@upstash/redis": "^1.34.0",
+    "drizzle-kit": "1.0.0-rc.6",
     "drizzle-orm": "1.0.0-rc.6",
     "entro-auth": "workspace:*",
     "kysely": "catalog:",

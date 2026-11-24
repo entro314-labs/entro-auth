@@ -104,6 +104,23 @@ describe("drizzle-adapter", () => {
 		);
 	});
 
+	it("omits the where key from a joined findMany that has no filter", async () => {
+		// drizzle-orm 1.0.0-rc.6 throws on `where: undefined` in a relational query.
+		const findMany = vi.fn().mockResolvedValue([]);
+		const user = pgTable("user", { id: text("id") });
+		const adapter = drizzleAdapter(
+			{ _: { relations: {} }, query: { user: { findMany } } } as DB,
+			{ provider: "pg", schema: { user } },
+		)({
+			advanced: { database: { joins: true, validateSchema: false } },
+		});
+
+		await adapter.findMany({ model: "user", join: { session: true } });
+
+		expect(findMany).toHaveBeenCalledOnce();
+		expect(findMany.mock.calls[0]?.[0]).not.toHaveProperty("where");
+	});
+
 	it("should use unique column fallback for MySQL creates without an id", async () => {
 		const userRow = {
 			id: 42,

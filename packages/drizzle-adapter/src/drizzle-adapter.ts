@@ -893,9 +893,11 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 							}
 
 							const query = db.query[queryModel].findMany({
-								where: where
-									? convertNewWhereClause(where, model, modelKey)
-									: undefined,
+								// Drizzle rejects `where: undefined`; leave the key out
+								// when there is nothing to filter on.
+								...(where?.length
+									? { where: convertNewWhereClause(where, model, modelKey) }
+									: {}),
 								with: includes,
 								columns:
 									select?.length && select.length > 0
