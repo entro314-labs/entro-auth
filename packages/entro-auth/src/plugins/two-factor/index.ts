@@ -39,7 +39,10 @@ import type {
 	TwoFactorTable,
 	UserWithTwoFactor,
 } from "./types";
-import { discardUnfinishedEnrollment } from "./verify-two-factor";
+import {
+	discardUnfinishedEnrollment,
+	twoFactorIsOn,
+} from "./verify-two-factor";
 
 export {
 	BACKUP_CODES_ONLY,
@@ -51,6 +54,7 @@ export {
 	discardUnfinishedEnrollment,
 	recordTwoFactorFailure,
 	resetTwoFactorFailures,
+	twoFactorIsOn,
 	verifyTwoFactor,
 } from "./verify-two-factor";
 
@@ -83,14 +87,34 @@ async function writeSetup(
 	const { adapter } = ctx.context;
 	const conflict = () =>
 		APIError.from("CONFLICT", TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED);
+	const ofUser = [{ field: "userId", value: userId }];
 	let created: TwoFactorTable | null = null;
 	if (existing) {
+		// Rows beside the one that was read: a call that lost and could not
+		// withdraw, or an older version, left them. Nothing reads them, and
+		// they would fail the check below for ever.
+		const rows = await adapter.findMany<TwoFactorTable>({
+			model: twoFactorTable,
+			where: ofUser,
+		});
+		for (const row of rows) {
+			if (row.id === existing.id) continue;
+			await adapter.delete({
+				model: twoFactorTable,
+				where: [{ field: "id", value: row.id }],
+			});
+		}
 		const replaced = await adapter.incrementOne<TwoFactorTable>({
 			model: twoFactorTable,
 			where: [
 				{ field: "id", value: existing.id },
 				{ field: "secret", value: existing.secret },
 				{ field: "backupCodes", value: existing.backupCodes },
+				// A setup that was read unfinished must not have been
+				// finished since.
+				...(existing.verified === false
+					? [{ field: "verified", value: false }]
+					: []),
 			],
 			increment: {},
 			set: setup,
@@ -104,7 +128,7 @@ async function writeSetup(
 	}
 	const rows = await adapter.findMany<TwoFactorTable>({
 		model: twoFactorTable,
-		where: [{ field: "userId", value: userId }],
+		where: ofUser,
 	});
 	const [stored] = rows;
 	if (
@@ -318,14 +342,10 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							model: opts.twoFactorTable,
 							where: [{ field: "userId", value: user.id }],
 						});
-						// From the database: a session can lag behind it.
-						const stored = (await ctx.context.internalAdapter.findUserById(
-							user.id,
-						)) as UserWithTwoFactor | null;
 						if (
 							existing &&
 							existing.verified !== false &&
-							stored?.twoFactorEnabled
+							(await twoFactorIsOn(ctx, user.id))
 						) {
 							// An app or an earlier passkey setup already holds codes.
 							const unchanged: PasskeySetup = { method: "passkey" };
@@ -382,9 +402,13 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							model: opts.twoFactorTable,
 							where: [{ field: "userId", value: user.id }],
 						});
+					const isOn = await twoFactorIsOn(ctx, user.id);
 					// A verified row without a secret holds backup codes only: an
-					// authenticator app can still be added to it.
+					// authenticator app can still be added to it. And while
+					// two-factor is off a row is a setup that was not finished,
+					// such as one whose last write failed: it is started over.
 					if (
+						isOn &&
 						existingTwoFactor &&
 						existingTwoFactor.verified !== false &&
 						existingTwoFactor.secret !== BACKUP_CODES_ONLY
@@ -398,7 +422,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 					// person kept. A setup that is started and left must not take
 					// them away, so they stay, and are shown again.
 					const kept =
-						user.twoFactorEnabled && existingTwoFactor?.backupCodes
+						isOn && existingTwoFactor?.backupCodes
 							? await getBackupCodes(
 									existingTwoFactor.backupCodes,
 									ctx.context.secretConfig,

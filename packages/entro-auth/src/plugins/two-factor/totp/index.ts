@@ -24,6 +24,7 @@ import {
 	assertTwoFactorNotLocked,
 	recordTwoFactorFailure,
 	resetTwoFactorFailures,
+	twoFactorIsOn,
 	verifyTwoFactor,
 } from "../verify-two-factor";
 
@@ -343,15 +344,38 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 			}
 
-			// Enrollment mode: TOTP row exists but hasn't been verified yet.
-			// This covers fresh TOTP setup (twoFactorEnabled=false),
-			// adding TOTP to an OTP-only account (twoFactorEnabled=true),
-			// and pre-migration rows where verified is null/undefined.
-			if (twoFactor.verified !== true) {
-				if (!user.twoFactorEnabled) {
-					// session.session is guaranteed non-null here: the sign-in guard
-					// above already rejected isSignIn && verified === false.
-					const activeSession = session.session!;
+			// Enrollment mode: the row has not been verified yet, or two-factor is
+			// off, which makes any row a setup that was not finished (a write
+			// that failed after an earlier code was checked, for one).
+			// This covers fresh TOTP setup, adding TOTP to an account that has
+			// two-factor on another way, and pre-migration rows where verified
+			// is null/undefined.
+			// Whether two-factor is on is read from the database: a session can
+			// lag behind it.
+			const isOn = await twoFactorIsOn(ctx, user.id);
+			if (twoFactor.verified !== true || !isOn) {
+				// Guarded on the secret the code was checked against: a setup
+				// that another call replaced meanwhile is not the one that was
+				// proved, and must not be marked so, nor turn two-factor on.
+				const proved = await ctx.context.adapter.incrementOne<TwoFactorTable>({
+					model: twoFactorTable,
+					where: [
+						{ field: "id", value: twoFactor.id },
+						{ field: "secret", value: twoFactor.secret },
+					],
+					increment: {},
+					set: { verified: true },
+				});
+				if (!proved) {
+					throw APIError.from(
+						"CONFLICT",
+						TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
+					);
+				}
+				// Retry-safe: if what follows fails, the row is verified with
+				// two-factor off, and the next code comes through here again.
+				if (!isOn && session.session) {
+					const activeSession = session.session;
 					const updatedUser = await ctx.context.internalAdapter.updateUser(
 						user.id,
 						{
@@ -370,14 +394,6 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 					});
 					await ctx.context.internalAdapter.deleteSession(activeSession.token);
 				}
-				// Mark verified only after all session operations succeed.
-				// This keeps the gate on twoFactorEnabled (retry-safe) and ensures
-				// a partial failure cannot leave verified=true with twoFactorEnabled=false.
-				await ctx.context.adapter.update({
-					model: twoFactorTable,
-					update: { verified: true },
-					where: [{ field: "id", value: twoFactor.id }],
-				});
 			}
 			return valid(ctx);
 		},

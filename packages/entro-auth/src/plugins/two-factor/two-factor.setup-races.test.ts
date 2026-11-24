@@ -1,3 +1,5 @@
+import { base32 } from "@better-auth/utils/base32";
+import { createOTP } from "@better-auth/utils/otp";
 import type { SecondaryStorage } from "@entro-auth/core/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { convertSetCookieToCookie } from "../../test-utils/headers";
@@ -8,6 +10,12 @@ import { twoFactor } from ".";
 afterEach(() => {
 	vi.restoreAllMocks();
 });
+
+/** The code an authenticator app shows for a setup address. */
+const codeFor = (totpURI: string) => {
+	const key = new URL(totpURI).searchParams.get("secret") ?? "";
+	return createOTP(new TextDecoder().decode(base32.decode(key))).totp();
+};
 
 /**
  * Adapters run without transactions unless they are asked to, and nothing
@@ -29,7 +37,7 @@ describe("authenticator app setups started at the same moment", () => {
 				asResponse: true,
 			});
 		const rows = () =>
-			adapter.findMany<{ secret: string }>({
+			adapter.findMany<{ secret: string; verified: boolean }>({
 				model: "twoFactor",
 				where: [{ field: "userId", value: user.id }],
 			});
@@ -60,7 +68,17 @@ describe("authenticator app setups started at the same moment", () => {
 				return created;
 			}) as typeof adapter.create);
 		};
-		return { adapter, user, start, rows, isOn, anotherCallCreates };
+		return {
+			auth,
+			adapter,
+			internalAdapter,
+			user,
+			headers,
+			start,
+			rows,
+			isOn,
+			anotherCallCreates,
+		};
 	}
 
 	it("withdraws the one that finds another beside it", async () => {
@@ -112,6 +130,101 @@ describe("authenticator app setups started at the same moment", () => {
 		expect((await rows()).map((row) => row.secret)).toEqual([
 			"the other call's secret",
 		]);
+	});
+
+	it("withdraws the one whose replacement was itself replaced", async () => {
+		const { adapter, user, start, rows } = await signedIn();
+		expect((await start()).status).toBe(200);
+		const write = adapter.incrementOne.bind(adapter);
+		vi.spyOn(adapter, "incrementOne").mockImplementation((async (
+			query: Parameters<typeof write>[0],
+		) => {
+			const written = await write(query);
+			// The other call, between this one's write and its second look.
+			if (query.model === "twoFactor") {
+				await adapter.update({
+					model: "twoFactor",
+					where: [{ field: "userId", value: user.id }],
+					update: { secret: "the other call's secret" },
+				});
+			}
+			return written;
+		}) as typeof adapter.incrementOne);
+
+		expect((await start()).status).toBe(409);
+		expect((await rows()).map((row) => row.secret)).toEqual([
+			"the other call's secret",
+		]);
+	});
+
+	it("clears rows an earlier lost race left, and starts", async () => {
+		const { adapter, user, start, rows } = await signedIn();
+		expect((await start()).status).toBe(200);
+		await adapter.create({
+			model: "twoFactor",
+			data: {
+				userId: user.id,
+				secret: "a row that was never withdrawn",
+				backupCodes: "its codes",
+				verified: false,
+			},
+		});
+		expect(await rows()).toHaveLength(2);
+
+		expect((await start()).status).toBe(200);
+
+		expect(await rows()).toHaveLength(1);
+	});
+
+	it("is started over by the next try when turning two-factor on failed", async () => {
+		const { internalAdapter, start, rows, isOn } = await signedIn({
+			skipVerificationOnEnable: true,
+		});
+		// The row is written as verified, then the account is not updated.
+		vi.spyOn(internalAdapter, "updateUser").mockRejectedValueOnce(
+			new Error("the database went away"),
+		);
+		await expect(start()).rejects.toThrow("the database went away");
+		expect(await rows()).toMatchObject([{ verified: true }]);
+		expect(await isOn()).toBe(false);
+
+		// Not "already enabled": off means the row was never finished.
+		expect((await start()).status).toBe(200);
+
+		expect(await isOn()).toBe(true);
+	});
+
+	it("does not turn on with a code for a setup that was replaced meanwhile", async () => {
+		const { auth, adapter, user, headers, isOn } = await signedIn();
+		const started = await auth.api.enableTwoFactor({
+			body: { password: "test123456" },
+			headers,
+		});
+		if (started.method !== "totp") throw new Error("expected totp");
+		const find = adapter.findOne.bind(adapter);
+		vi.spyOn(adapter, "findOne").mockImplementation((async (
+			query: Parameters<typeof find>[0],
+		) => {
+			const found = await find(query);
+			// Another call starts the setup again after this one read it.
+			if (query.model === "twoFactor") {
+				await adapter.update({
+					model: "twoFactor",
+					where: [{ field: "userId", value: user.id }],
+					update: { secret: "the other call's secret" },
+				});
+			}
+			return found;
+		}) as typeof adapter.findOne);
+
+		const verified = await auth.api.verifyTOTP({
+			body: { code: await codeFor(started.totpURI) },
+			headers,
+			asResponse: true,
+		});
+
+		expect(verified.status).toBe(409);
+		expect(await isOn()).toBe(false);
 	});
 });
 
@@ -175,7 +288,27 @@ describe("a stored session that says two-factor is on when the database says off
 					twoFactorEnabled?: boolean;
 				}
 			).twoFactorEnabled;
-		return { auth, testUser, headers, lag, isOn, code: () => sentCode };
+		/** The other way round: the session says off, the database on. */
+		const lagBehindOn = async () => {
+			await internalAdapter.updateUser(user.id, { twoFactorEnabled: false });
+			await adapter.update({
+				model: "user",
+				where: [{ field: "id", value: user.id }],
+				update: { twoFactorEnabled: true },
+			});
+			const session = await auth.api.getSession({ headers });
+			expect(session?.user).toMatchObject({ twoFactorEnabled: false });
+			expect(await isOn()).toBe(true);
+		};
+		return {
+			auth,
+			testUser,
+			headers,
+			lag,
+			lagBehindOn,
+			isOn,
+			code: () => sentCode,
+		};
 	}
 
 	it("still discards an unfinished app setup when sent codes are turned on", async () => {
@@ -214,5 +347,39 @@ describe("a stored session that says two-factor is on when the database says off
 		await auth.api.verifyTwoFactorOTP({ headers, body: { code: code() } });
 
 		expect(await isOn()).toBe(true);
+	});
+
+	it("still turns two-factor on when the first code from the app is verified", async () => {
+		const { auth, testUser, headers, lag, isOn } = await lagging();
+		await lag();
+		const started = await auth.api.enableTwoFactor({
+			body: { password: testUser.password },
+			headers,
+		});
+		if (started.method !== "totp") throw new Error("expected totp");
+
+		await auth.api.verifyTOTP({
+			body: { code: await codeFor(started.totpURI) },
+			headers,
+		});
+
+		expect(await isOn()).toBe(true);
+	});
+
+	it("keeps the backup codes of an account that has two-factor on, the other way round", async () => {
+		const { auth, testUser, headers, lagBehindOn } = await lagging();
+		const start = async () => {
+			const started = await auth.api.enableTwoFactor({
+				body: { password: testUser.password },
+				headers,
+			});
+			if (started.method !== "totp") throw new Error("expected totp");
+			return started.backupCodes;
+		};
+		// An app setup is started and left: its codes are the account's.
+		const kept = await start();
+		await lagBehindOn();
+
+		expect(await start()).toEqual(kept);
 	});
 });

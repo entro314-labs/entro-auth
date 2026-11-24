@@ -338,17 +338,28 @@ export async function discardUnfinishedEnrollment(
 	twoFactorTable: string,
 	userId: string,
 ): Promise<void> {
-	const user = (await ctx.context.internalAdapter.findUserById(
-		userId,
-	)) as UserWithTwoFactor | null;
-	if (!user || user.twoFactorEnabled) return;
-	const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
+	if (await twoFactorIsOn(ctx, userId)) return;
+	// Every row: a lost race or an older version may have left more than one.
+	await ctx.context.adapter.deleteMany({
 		model: twoFactorTable,
 		where: [{ field: "userId", value: userId }],
 	});
-	if (!twoFactor) return;
-	await ctx.context.adapter.delete({
-		model: twoFactorTable,
-		where: [{ field: "id", value: twoFactor.id }],
-	});
+}
+
+/**
+ * Whether two-factor is on for an account, read from the database.
+ *
+ * A request's session can lag behind it: with a secondary storage the session
+ * carries a stored copy of the user. Everything that turns two-factor on, or
+ * decides what a row means, asks here. While this answers no, a row is a setup
+ * that was not finished, whatever the row says of itself.
+ */
+export async function twoFactorIsOn(
+	ctx: GenericEndpointContext,
+	userId: string,
+): Promise<boolean> {
+	const user = (await ctx.context.internalAdapter.findUserById(
+		userId,
+	)) as UserWithTwoFactor | null;
+	return !!user?.twoFactorEnabled;
 }
