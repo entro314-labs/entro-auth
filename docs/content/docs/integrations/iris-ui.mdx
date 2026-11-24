@@ -9,6 +9,7 @@ description: Run the Iris UI sign-in, sign-up, account and organization blocks o
 | Block                  | Handlers                                                 | What it covers                                                                                            |
 | ---------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `SignIn`               | `signInHandlers`                                         | Emailed code, password (by email or username), sign-in link, passkey, single sign-on, the two-factor step |
+| `LoginCentered`        | `signInHandlers`                                         | A full-page login: passkey first, emailed code for sign in and sign up, single sign-on                    |
 | `SignupForm`           | `signUpHandlers`                                         | Create an account, confirm its address by link or code, single sign-on                                    |
 | `ResetPassword`        | `resetPasswordHandlers`                                  | The page a reset email opens                                                                              |
 | `AccountProfile`       | `loadAccountProfile`, `accountProfileHandlers`           | Photo, name, address and its change                                                                       |
@@ -21,7 +22,7 @@ description: Run the Iris UI sign-in, sign-up, account and organization blocks o
 Add the blocks with the shadcn CLI, and the handlers from npm:
 
 ```bash
-npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-profile.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json https://irisui.dev/r/organization-switcher.json
+npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/login-centered.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-profile.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json https://irisui.dev/r/organization-switcher.json
 ```
 
 ```package-install
@@ -71,6 +72,22 @@ Each method needs its server plugin and its client plugin:
 <Callout type="info">
   The methods have to be named. An auth client answers for any plugin, installed or not, so the handlers cannot ask it which ones you use.
 </Callout>
+
+### A full-page login
+
+`LoginCentered` is the same sign in as a whole page, passkey first. It takes the same handlers for the methods it has, `passkey`, `email-code` and `social`:
+
+```tsx
+<LoginCentered
+	fullScreen
+	{...signInHandlers(authClient, { methods: ["passkey", "email-code", "social"] })}
+	providers={["Google", "Facebook"]}
+	labels={{ brand: "Acme", title: "Sign in to Acme", welcome: "Welcome to Acme" }}
+	onSignIn={() => location.assign("/dashboard")}
+/>
+```
+
+Its sign up is a sign in by emailed code with a new address: the `emailOTP` plugin creates the account unless `disableSignUp` is set. It has no password step, so it never asks for a second factor.
 
 ### Two-factor
 
