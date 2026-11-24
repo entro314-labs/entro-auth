@@ -14,7 +14,7 @@ const PROTOCOL_URL = "https://agent-auth-protocol.com";
 const AGENT_CLI_PKG = "@auth/agent-cli";
 const AGENT_PLUGIN_PKG = "@entro314labs/entro-auth-agent-auth";
 const DEFAULT_REGISTRY = "https://agent-auth.directory";
-const SKILLS_REPO = "entro-auth/agent-auth";
+const SKILLS_REPO = "better-auth/agent-auth";
 
 const jsonObjectSchema = z.record(z.string(), z.unknown());
 
