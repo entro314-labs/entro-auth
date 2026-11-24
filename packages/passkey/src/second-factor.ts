@@ -273,10 +273,17 @@ async function finishPasskeySetup(
 		await internalAdapter.updateUser(session.userId, {
 			twoFactorEnabled: false,
 		});
-		await adapter.update({
+		// Guarded as the mark was: a row that has become an authenticator
+		// app setup meanwhile is not this call's to change.
+		await adapter.incrementOne<TwoFactorTable>({
 			model: twoFactorTable,
-			where: [{ field: "id", value: twoFactor.id }],
-			update: { verified: false },
+			where: [
+				{ field: "id", value: twoFactor.id },
+				{ field: "secret", value: BACKUP_CODES_ONLY },
+				{ field: "verified", value: true },
+			],
+			increment: {},
+			set: { verified: false },
 		});
 		throw APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND);
 	}
