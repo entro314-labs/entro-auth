@@ -1,0 +1,285 @@
+import type { AuthProvider } from "./contract";
+import type { ClientResponse } from "./response";
+import { unwrap } from "./response";
+import { need, providerIds } from "./sign-in";
+
+/** A section of the Iris UI `AccountSecurity` block. */
+export type AccountSecuritySection =
+	| "password"
+	| "two-factor"
+	| "passkeys"
+	| "sessions"
+	| "connections";
+
+/** What the block draws: one member per section that has data. */
+export interface AccountSecurityData {
+	twoFactor?: boolean;
+	passkeys?: { id: string; name: string; detail?: string }[];
+	sessions?: {
+		id: string;
+		device: string;
+		detail?: string;
+		current?: boolean;
+	}[];
+	connections?: { provider: AuthProvider; account?: string }[];
+}
+
+/** The handler props of the block. */
+export interface AccountSecurityHandlers {
+	onChangePassword?: (current: string, next: string) => Promise<void>;
+	onEnableTwoFactor?: (
+		password: string,
+	) => Promise<{ uri: string; backupCodes: string[] }>;
+	onConfirmTwoFactor?: (code: string) => Promise<void>;
+	onDisableTwoFactor?: (password: string) => Promise<void>;
+	onAddPasskey?: () => Promise<void>;
+	onRemovePasskey?: (id: string) => Promise<void>;
+	onRevokeSession?: (id: string) => Promise<void>;
+	onRevokeOtherSessions?: () => Promise<void>;
+	onConnect?: (provider: AuthProvider) => Promise<void>;
+	onDisconnect?: (provider: AuthProvider) => Promise<void>;
+}
+
+interface StoredSession {
+	token: string;
+	userAgent?: string | null | undefined;
+	ipAddress?: string | null | undefined;
+	updatedAt: Date | string;
+}
+
+/**
+ * The part of an Entro Auth client the block needs. `twoFactorClient` adds
+ * `twoFactor` and `passkeyClient` adds `passkey`.
+ */
+export interface AccountSecurityClient {
+	getSession(): Promise<
+		ClientResponse<{
+			session: { token: string };
+			// Only a server with the two-factor plugin has the second member.
+			user: { id: string; twoFactorEnabled?: boolean | null | undefined };
+		}>
+	>;
+	changePassword(input: {
+		currentPassword: string;
+		newPassword: string;
+		revokeOtherSessions?: boolean;
+	}): Promise<ClientResponse<unknown>>;
+	listSessions(): Promise<ClientResponse<StoredSession[]>>;
+	revokeSession(input: { token: string }): Promise<ClientResponse<unknown>>;
+	revokeOtherSessions(): Promise<ClientResponse<unknown>>;
+	listAccounts(): Promise<ClientResponse<{ id: string; providerId: string }[]>>;
+	linkSocial(input: {
+		provider: string;
+		callbackURL?: string;
+	}): Promise<ClientResponse<unknown>>;
+	unlinkAccount(input: { accountId: string }): Promise<ClientResponse<unknown>>;
+	twoFactor?: {
+		enable(input: { password: string }): Promise<
+			ClientResponse<{
+				method?: string;
+				totpURI?: string;
+				backupCodes?: string[];
+			}>
+		>;
+		verifyTotp(input: { code: string }): Promise<ClientResponse<unknown>>;
+		disable(input: { password: string }): Promise<ClientResponse<unknown>>;
+	};
+	passkey?: {
+		listUserPasskeys(): Promise<
+			ClientResponse<
+				{ id: string; name?: string | undefined; createdAt: Date | string }[]
+			>
+		>;
+		addPasskey(): Promise<ClientResponse<unknown> | undefined>;
+		deletePasskey(input: { id: string }): Promise<ClientResponse<unknown>>;
+	};
+}
+
+export interface AccountSecurityOptions {
+	/**
+	 * The sections your server supports. They have to be named: a client answers
+	 * for any plugin, installed or not, so it cannot be asked.
+	 */
+	sections: AccountSecuritySection[];
+	/** Called after a change, to load the data again. */
+	onChange?: () => void;
+	/** Where the browser lands after connecting a provider. */
+	callbackURL?: string;
+	/** Sign the other devices out when the password changes. */
+	revokeOtherSessions?: boolean;
+	/** How a date reads beside a session or a passkey. */
+	formatDate?: (date: Date) => string;
+}
+
+const browsers: [RegExp, string][] = [
+	[/Edg\//, "Edge"],
+	[/OPR\//, "Opera"],
+	[/Firefox\//, "Firefox"],
+	[/Chrome\//, "Chrome"],
+	[/Safari\//, "Safari"],
+];
+const systems: [RegExp, string][] = [
+	[/iPhone/, "iPhone"],
+	[/iPad/, "iPad"],
+	[/Android/, "Android"],
+	[/Windows/, "Windows"],
+	[/Mac OS X/, "macOS"],
+	[/Linux/, "Linux"],
+];
+
+/** "Chrome on macOS" from a user agent, as far as it can be told. */
+function deviceName(userAgent: string | null | undefined) {
+	const find = (table: [RegExp, string][]) =>
+		table.find(([pattern]) => pattern.test(userAgent ?? ""))?.[1];
+	const browser = find(browsers);
+	const system = find(systems);
+	if (browser && system) return `${browser} on ${system}`;
+	return browser ?? system ?? "Unknown device";
+}
+
+const providerNames = new Map(
+	Object.entries(providerIds).map(([name, id]) => [id, name as AuthProvider]),
+);
+
+/**
+ * Loads what the Iris UI `AccountSecurity` block draws, for the sections
+ * named. Call it again after a change (see `onChange`).
+ */
+export async function loadAccountSecurity(
+	client: AccountSecurityClient,
+	options: AccountSecurityOptions,
+): Promise<AccountSecurityData> {
+	const shows = (section: AccountSecuritySection) =>
+		options.sections.includes(section);
+	const formatDate =
+		options.formatDate ?? ((date: Date) => date.toLocaleDateString());
+	const data: AccountSecurityData = {};
+	const current = unwrap(await client.getSession());
+	if (shows("two-factor")) {
+		data.twoFactor = !!current?.user.twoFactorEnabled;
+	}
+	if (shows("passkeys")) {
+		const passkey = need(client.passkey, "passkeyClient");
+		data.passkeys = (unwrap(await passkey.listUserPasskeys()) ?? []).map(
+			({ id, name, createdAt }) => ({
+				id,
+				name: name || "Passkey",
+				detail: formatDate(new Date(createdAt)),
+			}),
+		);
+	}
+	if (shows("sessions")) {
+		data.sessions = (unwrap(await client.listSessions()) ?? []).map(
+			(session) => ({
+				id: session.token,
+				device: deviceName(session.userAgent),
+				detail: [session.ipAddress, formatDate(new Date(session.updatedAt))]
+					.filter(Boolean)
+					.join(" · "),
+				current: session.token === current?.session.token,
+			}),
+		);
+	}
+	if (shows("connections")) {
+		data.connections = (unwrap(await client.listAccounts()) ?? []).flatMap(
+			({ providerId }) => {
+				const provider = providerNames.get(providerId);
+				return provider ? [{ provider }] : [];
+			},
+		);
+	}
+	return data;
+}
+
+/**
+ * The handler props that connect an Iris UI `AccountSecurity` block to an
+ * Entro Auth client, for the sections named.
+ *
+ * @example
+ * ```tsx
+ * const options = { sections: ["password", "sessions"], onChange: reload };
+ * const data = await loadAccountSecurity(authClient, options);
+ *
+ * <AccountSecurity {...data} {...accountSecurityHandlers(authClient, options)} />
+ * ```
+ */
+export function accountSecurityHandlers(
+	client: AccountSecurityClient,
+	options: AccountSecurityOptions,
+): AccountSecurityHandlers {
+	const shows = (section: AccountSecuritySection) =>
+		options.sections.includes(section);
+	const { callbackURL, onChange } = options;
+	/** Runs a client call, throws its error, then asks for the data again. */
+	async function change<Data>(call: Promise<ClientResponse<Data> | undefined>) {
+		const response = await call;
+		const data = response ? unwrap(response) : null;
+		onChange?.();
+		return data;
+	}
+	const handlers: AccountSecurityHandlers = {};
+	if (shows("password")) {
+		handlers.onChangePassword = async (current, next) => {
+			await change(
+				client.changePassword({
+					currentPassword: current,
+					newPassword: next,
+					...(options.revokeOtherSessions ? { revokeOtherSessions: true } : {}),
+				}),
+			);
+		};
+	}
+	if (shows("two-factor")) {
+		const twoFactor = need(client.twoFactor, "twoFactorClient");
+		handlers.onEnableTwoFactor = async (password) => {
+			const setup = unwrap(await twoFactor.enable({ password }));
+			if (!setup?.totpURI) {
+				throw new Error("The server has no authenticator app setup.");
+			}
+			return { uri: setup.totpURI, backupCodes: setup.backupCodes ?? [] };
+		};
+		handlers.onConfirmTwoFactor = async (code) => {
+			await change(twoFactor.verifyTotp({ code }));
+		};
+		handlers.onDisableTwoFactor = async (password) => {
+			await change(twoFactor.disable({ password }));
+		};
+	}
+	if (shows("passkeys")) {
+		const passkey = need(client.passkey, "passkeyClient");
+		handlers.onAddPasskey = async () => {
+			await change(passkey.addPasskey());
+		};
+		handlers.onRemovePasskey = async (id) => {
+			await change(passkey.deletePasskey({ id }));
+		};
+	}
+	if (shows("sessions")) {
+		handlers.onRevokeSession = async (id) => {
+			await change(client.revokeSession({ token: id }));
+		};
+		handlers.onRevokeOtherSessions = async () => {
+			await change(client.revokeOtherSessions());
+		};
+	}
+	if (shows("connections")) {
+		handlers.onConnect = async (provider) => {
+			unwrap(
+				await client.linkSocial({
+					provider: providerIds[provider],
+					...(callbackURL ? { callbackURL } : {}),
+				}),
+			);
+			// The client has sent the browser to the provider.
+		};
+		handlers.onDisconnect = async (provider) => {
+			// The server unlinks by the account's own id, which the block never sees.
+			const account = (unwrap(await client.listAccounts()) ?? []).find(
+				({ providerId }) => providerId === providerIds[provider],
+			);
+			if (!account) throw new Error(`${provider} is not connected.`);
+			await change(client.unlinkAccount({ accountId: account.id }));
+		};
+	}
+	return handlers;
+}

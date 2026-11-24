@@ -45,6 +45,7 @@
     }
   },
   "devDependencies": {
+    "@better-auth/utils": "catalog:",
     "@entro-auth/core": "workspace:*",
     "@entro-auth/passkey": "workspace:*",
     "entro-auth": "workspace:*",

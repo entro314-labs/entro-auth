@@ -1,4 +1,15 @@
 export type {
+	AccountSecurityClient,
+	AccountSecurityData,
+	AccountSecurityHandlers,
+	AccountSecurityOptions,
+	AccountSecuritySection,
+} from "./account-security";
+export {
+	accountSecurityHandlers,
+	loadAccountSecurity,
+} from "./account-security";
+export type {
 	AuthAccount,
 	AuthProvider,
 	AuthResult,
