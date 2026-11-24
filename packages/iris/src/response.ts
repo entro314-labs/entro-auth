@@ -9,6 +9,9 @@ export interface ClientResponse<Data> {
 /** What a sign-in call answers with, as far as the handlers read it. */
 export interface SignInData {
 	user?: { name: string; email: string; image?: string | null | undefined };
+	/** Set by the two-factor plugin when the account needs a second step. */
+	twoFactorRedirect?: boolean;
+	twoFactorMethods?: string[];
 }
 
 /** The data of a client call, or its error thrown for the block to show. */
@@ -22,11 +25,18 @@ export function unwrap<Data>(response: ClientResponse<Data>): Data | null {
 }
 
 /**
- * The account a sign-in call resolved to. An account without a name, as a first
- * sign in with an emailed code creates, is left to the block, which names it
- * from the address.
+ * Reads a sign-in answer: one more step, or the account that signed in. An
+ * account without a name, as a first sign in with an emailed code creates, is
+ * left to the block, which names it from the address.
  */
 export function toResult(data: SignInData | null): AuthResult {
+	if (data?.twoFactorRedirect) {
+		const offered = (data.twoFactorMethods ?? []).filter(
+			(method) => method === "totp" || method === "otp",
+		);
+		// A backup code works whichever method the account uses.
+		return { secondFactor: [...offered, "backup-code"] };
+	}
 	const user = data?.user;
 	if (!user?.name) return {};
 	return {

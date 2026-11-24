@@ -1,120 +1,273 @@
 import { passkey } from "@entro-auth/passkey";
 import { passkeyClient } from "@entro-auth/passkey/client";
-import { emailOTPClient } from "entro-auth/client/plugins";
-import { emailOTP } from "entro-auth/plugins";
+import {
+	emailOTPClient,
+	magicLinkClient,
+	twoFactorClient,
+	usernameClient,
+} from "entro-auth/client/plugins";
+import { emailOTP, magicLink, twoFactor, username } from "entro-auth/plugins";
 import { getTestInstance } from "entro-auth/test";
 import { describe, expect, it } from "vitest";
 import { cookieJar } from "./cookie-jar";
+import type { SignInClient } from "./sign-in";
 import { signInHandlers } from "./sign-in";
 
+const ada = {
+	email: "ada@example.com",
+	name: "Ada Lovelace",
+	password: "correct horse battery",
+};
+
+/** A server with every way in the handlers know, and what it sent by email. */
 async function setup() {
-	const sent: { email: string; otp: string; type: string }[] = [];
+	const codes: { email: string; otp: string; type: string }[] = [];
+	const links: { email: string; url: string }[] = [];
+	const resets: { email: string; url: string }[] = [];
+	const secondFactorCodes: string[] = [];
 	const { client, auth } = await getTestInstance(
 		{
+			emailAndPassword: {
+				enabled: true,
+				async sendResetPassword({ user, url }) {
+					resets.push({ email: user.email, url });
+				},
+			},
 			plugins: [
 				emailOTP({
 					async sendVerificationOTP(message) {
-						sent.push(message);
+						codes.push(message);
 					},
 				}),
+				magicLink({
+					async sendMagicLink({ email, url }) {
+						links.push({ email, url });
+					},
+				}),
+				username(),
 				passkey(),
+				twoFactor({
+					skipVerificationOnEnable: true,
+					otpOptions: {
+						async sendOTP({ otp }) {
+							secondFactorCodes.push(otp);
+						},
+					},
+				}),
 			],
 		},
 		{
 			clientOptions: {
-				plugins: [emailOTPClient(), passkeyClient(), cookieJar()],
+				plugins: [
+					emailOTPClient(),
+					magicLinkClient(),
+					usernameClient(),
+					passkeyClient(),
+					twoFactorClient(),
+					cookieJar(),
+				],
 			},
 		},
 	);
-	return { client, auth, sent, handlers: signInHandlers(client) };
+	await auth.api.signUpEmail({ body: { ...ada, username: "ada" } });
+	const handlers = signInHandlers(client, {
+		methods: ["email-code", "password", "magic-link", "passkey", "social"],
+		resetPasswordURL: "/reset-password",
+		callbackURL: "/dashboard",
+	});
+	const signedIn = async () => (await client.getSession()).data?.user.email;
+	return {
+		client,
+		handlers,
+		codes,
+		links,
+		resets,
+		secondFactorCodes,
+		signedIn,
+	};
+}
+
+/** A client where every call succeeds with nothing, to see which one ran. */
+function recordingClient(calls: string[]): SignInClient {
+	const ok = (name: string) => async () => {
+		calls.push(name);
+		return { data: {}, error: null };
+	};
+	return {
+		signIn: { email: ok("email"), social: ok("social") },
+		requestPasswordReset: ok("reset"),
+		twoFactor: {
+			verifyTotp: ok("totp"),
+			verifyOtp: ok("otp"),
+			verifyBackupCode: ok("backup-code"),
+			sendOtp: ok("send"),
+		},
+		signOut: ok("sign-out"),
+	};
 }
 
 describe("signInHandlers", () => {
 	it("signs in with a code sent by email", async () => {
-		const { client, sent, handlers } = await setup();
-		const email = "ada@example.com";
+		const { handlers, codes, signedIn } = await setup();
+		const email = "grace@example.com";
 
-		await handlers.onSendCode(email);
-		expect(sent).toHaveLength(1);
-		expect(sent[0]).toMatchObject({ email, type: "sign-in" });
+		await handlers.onSendCode?.(email);
+		expect(codes).toHaveLength(1);
+		expect(codes[0]).toMatchObject({ email, type: "sign-in" });
 
 		// A first sign in creates an account without a name: the block keeps the
 		// one it made from the address.
-		expect(await handlers.onVerifyCode(email, sent[0]!.otp)).toEqual({});
-		const session = await client.getSession();
-		expect(session.data?.user.email).toBe(email);
+		expect(await handlers.onVerifyCode?.(email, codes[0]!.otp)).toEqual({});
+		expect(await signedIn()).toBe(email);
 
 		await handlers.onSignOut();
-		expect((await client.getSession()).data).toBeNull();
+		expect(await signedIn()).toBeUndefined();
 	});
 
 	it("throws the server's message for a wrong code", async () => {
-		const { client, sent, handlers } = await setup();
-		const email = "ada@example.com";
-		await handlers.onSendCode(email);
-		const wrong = sent[0]!.otp === "000000" ? "111111" : "000000";
+		const { handlers, codes, signedIn } = await setup();
+		await handlers.onSendCode?.(ada.email);
+		const wrong = codes[0]!.otp === "000000" ? "111111" : "000000";
 
-		await expect(handlers.onVerifyCode(email, wrong)).rejects.toThrow(
+		await expect(handlers.onVerifyCode?.(ada.email, wrong)).rejects.toThrow(
 			"Invalid OTP",
 		);
-		expect((await client.getSession()).data).toBeNull();
+		expect(await signedIn()).toBeUndefined();
+	});
+
+	it("signs in with a password, by email or by username", async () => {
+		const { handlers, signedIn } = await setup();
+		const account = { name: ada.name, email: ada.email };
+
+		expect(await handlers.onPassword?.(ada.email, ada.password)).toEqual({
+			account,
+		});
+		expect(await signedIn()).toBe(ada.email);
+		await handlers.onSignOut();
+
+		expect(await handlers.onPassword?.("ada", ada.password)).toEqual({
+			account,
+		});
+		expect(await signedIn()).toBe(ada.email);
+	});
+
+	it("throws the server's message for a wrong password", async () => {
+		const { handlers, signedIn } = await setup();
+		await expect(
+			handlers.onPassword?.(ada.email, "not the password"),
+		).rejects.toThrow("Invalid email or password");
+		expect(await signedIn()).toBeUndefined();
+	});
+
+	it("asks for the second step and signs in once it is given", async () => {
+		const { client, handlers, secondFactorCodes, signedIn } = await setup();
+		await handlers.onPassword?.(ada.email, ada.password);
+		const enabled = await client.twoFactor.enable({ password: ada.password });
+		const backupCodes =
+			enabled.data?.method === "totp" ? enabled.data.backupCodes : [];
+		expect(backupCodes).not.toHaveLength(0);
+		await handlers.onSignOut();
+
+		// The password alone no longer opens a session.
+		expect(await handlers.onPassword?.(ada.email, ada.password)).toEqual({
+			secondFactor: ["totp", "otp", "backup-code"],
+		});
+		expect(await signedIn()).toBeUndefined();
+
+		await handlers.onSendSecondFactor?.();
+		expect(secondFactorCodes).toHaveLength(1);
+		await expect(handlers.onSecondFactor?.("000000", "otp")).rejects.toThrow();
+		expect(
+			await handlers.onSecondFactor?.(secondFactorCodes[0]!, "otp"),
+		).toEqual({ account: { name: ada.name, email: ada.email } });
+		expect(await signedIn()).toBe(ada.email);
+		await handlers.onSignOut();
+
+		await handlers.onPassword?.(ada.email, ada.password);
+		await handlers.onSecondFactor?.(backupCodes[0]!, "backup-code");
+		expect(await signedIn()).toBe(ada.email);
+	});
+
+	it("checks each second step with its own call", async () => {
+		const calls: string[] = [];
+		const handlers = signInHandlers(recordingClient(calls), {
+			methods: ["password"],
+		});
+		await handlers.onSecondFactor?.("123456", "totp");
+		await handlers.onSecondFactor?.("123456", "otp");
+		await handlers.onSecondFactor?.("abcde-fghij", "backup-code");
+		expect(calls).toEqual(["totp", "otp", "backup-code"]);
+	});
+
+	it("sends the reset email with the page that finishes it", async () => {
+		const { handlers, resets } = await setup();
+		await handlers.onForgotPassword?.(ada.email);
+		expect(resets).toHaveLength(1);
+		expect(resets[0]?.email).toBe(ada.email);
+		expect(resets[0]?.url).toContain(
+			`callbackURL=${encodeURIComponent("/reset-password")}`,
+		);
+	});
+
+	it("sends a sign-in link that lands on the callback", async () => {
+		const { handlers, links } = await setup();
+		await handlers.onSendLink?.(ada.email);
+		expect(links).toHaveLength(1);
+		expect(links[0]?.email).toBe(ada.email);
+		expect(links[0]?.url).toContain(
+			`callbackURL=${encodeURIComponent("/dashboard")}`,
+		);
+	});
+
+	it("throws when the passkey ceremony does not complete", async () => {
+		const { handlers, signedIn } = await setup();
+		// No authenticator in the test runtime: the client reports a cancelled
+		// ceremony, which the block shows under the shortcuts.
+		await expect(handlers.onPasskey?.()).rejects.toThrow("Auth cancelled");
+		expect(await signedIn()).toBeUndefined();
 	});
 
 	it("starts single sign-on and resolves with nothing", async () => {
 		const { handlers } = await setup();
-		const calls: { provider: string; callbackURL?: string }[] = [];
-		const withSpy = signInHandlers(
-			{
-				emailOtp: {
-					sendVerificationOtp: async () => ({ data: {}, error: null }),
-				},
-				signIn: {
-					emailOtp: async () => ({ data: {}, error: null }),
-					async social(input) {
-						calls.push(input);
-						return {
-							data: { url: "https://example.com", redirect: true },
-							error: null,
-						};
-					},
-				},
-				signOut: async () => ({ data: {}, error: null }),
-			},
-			{ callbackURL: "/dashboard" },
-		);
-
-		await expect(withSpy.onProvider("GitHub")).resolves.toBeUndefined();
-		expect(calls).toEqual([{ provider: "github", callbackURL: "/dashboard" }]);
-		// The real client answers the same call with the provider's address.
-		await expect(handlers.onProvider("Google")).resolves.toBeUndefined();
-		expect(withSpy.onPasskey).toBeUndefined();
-	});
-
-	it("signs in again as the named account", async () => {
-		const { auth, sent, handlers } = await setup();
-		const email = "ada@example.com";
-		await auth.api.signUpEmail({
-			body: { email, name: "Ada Lovelace", password: "correct horse battery" },
-		});
-
-		await handlers.onSendCode(email);
-		expect(await handlers.onVerifyCode(email, sent[0]!.otp)).toEqual({
-			account: { name: "Ada Lovelace", email },
-		});
-	});
-
-	it("throws when the passkey ceremony does not complete", async () => {
-		const { client, handlers } = await setup();
-		// No authenticator in the test runtime: the client reports a cancelled
-		// ceremony, which the block shows under the shortcuts.
-		await expect(handlers.onPasskey?.()).rejects.toThrow("Auth cancelled");
-		expect((await client.getSession()).data).toBeNull();
-	});
-
-	it("throws when a provider is not configured", async () => {
-		const { handlers } = await setup();
-		await expect(handlers.onProvider("Facebook")).rejects.toThrow(
+		await expect(handlers.onProvider?.("Google")).resolves.toBeUndefined();
+		await expect(handlers.onProvider?.("Facebook")).rejects.toThrow(
 			"Provider not found",
+		);
+	});
+
+	it("returns the handlers of the methods named, and no others", () => {
+		const client = recordingClient([]);
+		const keys = (options: Parameters<typeof signInHandlers>[1]) =>
+			Object.keys(signInHandlers(client, options)).sort();
+
+		expect(keys({ methods: [] })).toEqual(["onSignOut"]);
+		expect(keys({ methods: ["social"] })).toEqual(["onProvider", "onSignOut"]);
+		expect(
+			keys({ methods: ["password"], resetPasswordURL: "/reset-password" }),
+		).toEqual([
+			"onForgotPassword",
+			"onPassword",
+			"onSecondFactor",
+			"onSendSecondFactor",
+			"onSignOut",
+		]);
+		// A reset page alone adds nothing: there is no password step to reset from.
+		expect(
+			keys({ methods: ["social"], resetPasswordURL: "/reset-password" }),
+		).toEqual(["onProvider", "onSignOut"]);
+	});
+
+	it("names the client plugin a method is missing", async () => {
+		const client = recordingClient([]);
+		expect(() => signInHandlers(client, { methods: ["email-code"] })).toThrow(
+			"Add emailOTPClient() to the auth client's plugins.",
+		);
+		expect(() => signInHandlers(client, { methods: ["passkey"] })).toThrow(
+			"Add passkeyClient() to the auth client's plugins.",
+		);
+		const handlers = signInHandlers(client, { methods: ["password"] });
+		await expect(handlers.onPassword?.("ada", ada.password)).rejects.toThrow(
+			"Add usernameClient() to the auth client's plugins.",
 		);
 	});
 });

@@ -8,5 +8,6 @@ export type {
 	SignInClient,
 	SignInHandlerOptions,
 	SignInHandlers,
+	SignInMethod,
 } from "./sign-in";
 export { signInHandlers } from "./sign-in";
