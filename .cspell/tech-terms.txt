@@ -88,3 +88,5 @@ describedby
 addin
 unenv
 pooler
+gomod
+pyproject
