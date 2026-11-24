@@ -2,11 +2,9 @@ import type { EntroAuthOptions } from "@entro-auth/core";
 import type { DBAdapter } from "@entro-auth/core/db/adapter";
 import { generateDrizzleSchema } from "./drizzle";
 import { generateKyselySchema } from "./kysely";
-import { generatePrismaSchema } from "./prisma";
 import type { SchemaGeneratorResult } from "./types";
 
 export const adapters = {
-	prisma: generatePrismaSchema,
 	drizzle: generateDrizzleSchema,
 	kysely: generateKyselySchema,
 };

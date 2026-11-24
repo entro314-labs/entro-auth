@@ -1,5 +1,4 @@
 import { EntroAuthError } from "@entro-auth/core/error";
-import { getKyselyDatabaseType } from "@entro-auth/kysely-adapter";
 import { getAdapter } from "../db/adapter-kysely";
 import { getMigrations } from "../db/get-migration";
 import type { EntroAuthOptions } from "../types";
@@ -8,12 +7,8 @@ import { createAuthContext } from "./create-context";
 export const init = async (options: EntroAuthOptions) => {
 	const adapter = await getAdapter(options);
 
-	// Get database type using Kysely's dialect detection
-	const getDatabaseType = (database: EntroAuthOptions["database"]) =>
-		getKyselyDatabaseType(database) || "unknown";
-
 	// Use base context creation
-	const ctx = await createAuthContext(adapter, options, getDatabaseType);
+	const ctx = await createAuthContext(adapter, options);
 
 	// Add runMigrations with Kysely support
 	ctx.runMigrations = async function () {

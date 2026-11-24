@@ -103,22 +103,10 @@ export const ENV = Object.freeze({
 	get AUTH_SECRET() {
 		return getEnvVar("AUTH_SECRET");
 	},
-	get ENTRO_AUTH_TELEMETRY() {
-		return getEnvVar("ENTRO_AUTH_TELEMETRY");
-	},
-	get ENTRO_AUTH_TELEMETRY_ID() {
-		return getEnvVar("ENTRO_AUTH_TELEMETRY_ID");
-	},
 	get NODE_ENV() {
 		return getEnvVar("NODE_ENV", "development");
 	},
 	get PACKAGE_VERSION() {
 		return getEnvVar("PACKAGE_VERSION", "0.0.0");
-	},
-	get ENTRO_AUTH_TELEMETRY_ENDPOINT(): string | undefined {
-		return getEnvVar(
-			"ENTRO_AUTH_TELEMETRY_ENDPOINT",
-			import.meta.env.ENTRO_AUTH_TELEMETRY_ENDPOINT,
-		);
 	},
 });

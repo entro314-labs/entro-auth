@@ -65,14 +65,10 @@
 		"packages/expo": {
 			// neverBundle externals: referenced in bundled output, not in source
 			"ignoreDependencies": ["@better-fetch/fetch", "better-call"]
-		},
-		"packages/electron": {
-			"entry": ["src/index.ts!", "src/client.typecheck.ts"],
-			"project": ["src/**/*.ts!", "test/**/*.ts"]
 		}
 	},
 	"vitest": {
 		"entry": ["**/*.test.ts", "**/*.spec.ts"]
 	},
-	"ignoreWorkspaces": ["demo/**", "docs/**", "e2e/**"]
+	"ignoreWorkspaces": ["docs/**"]
 }

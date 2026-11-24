@@ -34,7 +34,6 @@ function createProject(files: Record<string, string> = {}) {
 function startCli(args: string[], cwd: string) {
 	const child = spawn(process.execPath, [cliPath, ...args], {
 		cwd,
-		env: { ...process.env, ENTRO_AUTH_TELEMETRY_DISABLED: "true" },
 	});
 	// A failed or timed-out test would otherwise leave the CLI running.
 	onTestFinished(() => {

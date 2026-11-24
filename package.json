@@ -30,8 +30,6 @@
     "coverage:collect": "rm -rf coverage && mkdir -p coverage/raw && for f in $(find packages test -name coverage-final.json); do pkg=$(basename \"$(dirname \"$(dirname \"$f\")\")\"); cp \"$f\" \"./coverage/raw/$pkg-coverage-final.json\"; done",
     "coverage:report": "nyc --temp-dir=./coverage/raw report --reporter=lcov --reporter text-summary",
     "coverage:open": "open coverage/lcov-report/index.html",
-    "e2e:smoke": "turbo e2e:smoke",
-    "e2e:integration": "turbo e2e:integration",
     "typecheck": "tsc --build --force",
     "typecheck:dist": "tsc --project tsconfig.dist-check.json",
     "typecheck:consumers": "turbo run typecheck:consumer"

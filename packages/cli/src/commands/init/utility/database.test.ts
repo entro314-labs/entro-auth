@@ -3,53 +3,6 @@ import { formatCode } from ".";
 import { getDatabaseCode } from "./database";
 
 describe("init CLI - database generation", () => {
-	describe("prisma", () => {
-		it("should generate the right prisma-sqlite database code", async () => {
-			const database = getDatabaseCode("prisma-sqlite");
-			const expectedCode = await formatCode(
-				`prismaAdapter(client, { provider: 'sqlite' })`,
-			);
-			const code = await formatCode(database.code({}));
-			expect(code).toEqual(expectedCode);
-
-			const expectedPreCode = await formatCode(
-				"const client = new PrismaClient();",
-			);
-			const preCode = await formatCode(database.preCode ?? "");
-			expect(preCode).toEqual(expectedPreCode);
-		});
-
-		it("should generate the right prisma-mysql database code", async () => {
-			const database = getDatabaseCode("prisma-mysql");
-			const expectedCode = await formatCode(
-				`prismaAdapter(client, { provider: 'mysql' })`,
-			);
-			const code = await formatCode(database.code({}));
-			expect(code).toEqual(expectedCode);
-
-			const expectedPreCode = await formatCode(
-				"const client = new PrismaClient();",
-			);
-			const preCode = await formatCode(database.preCode ?? "");
-			expect(preCode).toEqual(expectedPreCode);
-		});
-
-		it("should generate the right prisma-postgresql database code", async () => {
-			const database = getDatabaseCode("prisma-postgresql");
-			const expectedCode = await formatCode(
-				`prismaAdapter(client, { provider: 'postgresql' })`,
-			);
-			const code = await formatCode(database.code({}));
-			expect(code).toEqual(expectedCode);
-
-			const expectedPreCode = await formatCode(
-				"const client = new PrismaClient();",
-			);
-			const preCode = await formatCode(database.preCode ?? "");
-			expect(preCode).toEqual(expectedPreCode);
-		});
-	});
-
 	describe("drizzle", () => {
 		it("should generate the right drizzle-sqlite database code", async () => {
 			const database = getDatabaseCode("drizzle-sqlite-better-sqlite3");
@@ -169,21 +122,6 @@ describe("init CLI - database generation", () => {
 						},
                     },
                 });`,
-			);
-			const preCode = await formatCode(database.preCode ?? "");
-			expect(preCode).toEqual(expectedPreCode);
-		});
-	});
-
-	describe("mongodb", () => {
-		it("should generate the right mongodb database code", async () => {
-			const database = getDatabaseCode("mongodb");
-			const expectedCode = await formatCode(`mongodbAdapter(db)`);
-			const code = await formatCode(database.code({}));
-			expect(code).toEqual(expectedCode);
-
-			const expectedPreCode = await formatCode(
-				`const client = new MongoClient(process.env.DATABASE_URL!);\nconst db = client.db();`,
 			);
 			const preCode = await formatCode(database.preCode ?? "");
 			expect(preCode).toEqual(expectedPreCode);

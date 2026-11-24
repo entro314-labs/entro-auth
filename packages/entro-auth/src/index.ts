@@ -17,12 +17,6 @@ export * from "./utils";
 
 // export this as we are referencing OAuth2Tokens in the `refresh-token` api as return type
 
-// telemetry exports for CLI and consumers
-export {
-	createTelemetry,
-	getTelemetryAuthConfig,
-	type TelemetryEvent,
-} from "@entro-auth/telemetry";
 // re-export third party types
 // @ts-expect-error
 export type * from "better-call";

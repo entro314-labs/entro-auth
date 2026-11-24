@@ -18,12 +18,10 @@ export const getDatabaseCode = <A extends DatabaseAdapter | null>(
 /**
  * Extract ORM name from adapter string
  * Examples:
- * - "prisma-sqlite" -> "prisma"
  * - "drizzle-postgresql" -> "drizzle"
  * - "drizzle-sqlite-better-sqlite3" -> "drizzle"
  * - "sqlite-better-sqlite3" -> "kysely"
  * - "sqlite-bun" -> "kysely"
- * - "mongodb" -> "mongodb"
  */
 const getORMFromAdapter = (adapter: DatabaseAdapter): string => {
 	if (adapter.includes("-")) {
@@ -39,7 +37,6 @@ const getORMFromAdapter = (adapter: DatabaseAdapter): string => {
 	if (["mysql", "postgresql", "mssql"].includes(adapter)) {
 		return "kysely";
 	}
-	// mongodb is its own ORM
 	return adapter;
 };
 
@@ -55,10 +52,10 @@ export const isKyselyDialect = (adapter: string): boolean => {
 
 /**
  * Check if an adapter should be returned directly without dialect selection
- * (Kysely dialects and MongoDB don't have sub-dialects)
+ * (Kysely dialects don't have sub-dialects)
  */
 export const isDirectAdapter = (adapter: string): boolean => {
-	return isKyselyDialect(adapter) || adapter === "mongodb";
+	return isKyselyDialect(adapter);
 };
 
 /**
@@ -117,8 +114,8 @@ export const getAvailableORMs = (): Array<{
 					label: "SQLite",
 				});
 			}
-		} else if (dbORM === "kysely" || dbORM === "mongodb") {
-			// For non-SQLite kysely dialects and mongodb, add them directly
+		} else if (dbORM === "kysely") {
+			// For non-SQLite kysely dialects, add them directly
 			options.push({
 				value: db.adapter,
 				label: formatAdapterLabel(db.adapter),
@@ -134,16 +131,8 @@ export const getAvailableORMs = (): Array<{
 		}
 	}
 
-	// Custom sort order: SQLite, PostgreSQL, MySQL, Drizzle, Prisma, MongoDB, MSSQL
-	const sortOrder = [
-		"sqlite",
-		"postgresql",
-		"mysql",
-		"drizzle",
-		"prisma",
-		"mongodb",
-		"mssql",
-	];
+	// Custom sort order: SQLite, PostgreSQL, MySQL, Drizzle, MSSQL
+	const sortOrder = ["sqlite", "postgresql", "mysql", "drizzle", "mssql"];
 
 	return options.sort((a, b) => {
 		const aIndex = sortOrder.indexOf(a.value);
@@ -185,7 +174,6 @@ export const getDialectsForORM = (
 					label = dialectName.charAt(0).toUpperCase() + dialectName.slice(1);
 				}
 			} else {
-				// For mongodb, the adapter itself is the dialect
 				label = formatAdapterLabel(db.adapter);
 			}
 			dialects.push({

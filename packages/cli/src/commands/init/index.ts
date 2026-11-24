@@ -7,7 +7,6 @@ import open from "open";
 import yoctoSpinner from "yocto-spinner";
 import * as z from "zod";
 import { generateDrizzleSchema } from "../../generators/drizzle";
-import { generatePrismaSchema } from "../../generators/prisma";
 import {
 	detectPackageManager,
 	getPkgManagerStr,
@@ -141,17 +140,6 @@ const getDatabaseProvider = (
 			return "sqlite";
 		}
 	}
-	if (database.startsWith("prisma-")) {
-		if (database.includes("postgresql")) {
-			return "postgresql";
-		}
-		if (database.includes("mysql")) {
-			return "mysql";
-		}
-		if (database.includes("sqlite")) {
-			return "sqlite";
-		}
-	}
 	return null;
 };
 
@@ -187,10 +175,9 @@ const createMockAdapter = (
 	provider: "sqlite" | "mysql" | "postgresql" | "pg",
 ): any => {
 	const isDrizzle = database.startsWith("drizzle-");
-	const isPrisma = database.startsWith("prisma-");
 
 	return {
-		id: isDrizzle ? "drizzle" : isPrisma ? "prisma" : "unknown",
+		id: isDrizzle ? "drizzle" : "unknown",
 		options: {
 			provider: provider === "pg" ? "pg" : provider,
 		},
@@ -807,7 +794,7 @@ export const auth = entroAuth({
 				}
 				database = sqliteVariants;
 			} else if (isDirectAdapter(selectedOption)) {
-				// If a direct adapter (kysely dialect or mongodb) was selected, use it directly
+				// If a direct adapter (kysely dialect) was selected, use it directly
 				database = selectedOption;
 			} else {
 				// Otherwise, select the database dialect for the chosen ORM
@@ -873,12 +860,10 @@ export const auth = entroAuth({
 			// Handle schema generation and migration
 			const dbString = String(database);
 			const isDrizzle = dbString.startsWith("drizzle-");
-			const isPrisma = dbString.startsWith("prisma-");
 			const isKysely = isKyselyDialect(dbString);
-			const isMongoDB = dbString === "mongodb";
 
-			// For ORMs (Drizzle, Prisma), ask to generate schema
-			if (isDrizzle || isPrisma) {
+			// For Drizzle, ask to generate schema
+			if (isDrizzle) {
 				const response = await prompt(
 					{
 						type: "confirm",
@@ -931,15 +916,6 @@ export const auth = entroAuth({
 						),
 					);
 				}
-			}
-
-			// For MongoDB, just show info
-			if (isMongoDB) {
-				console.log(
-					chalk.dim(
-						`\n  MongoDB adapter will automatically create collections as needed.\n`,
-					),
-				);
 			}
 		}
 	})();
@@ -1108,11 +1084,9 @@ export const auth = entroAuth({
 		if (hasAuthConfigAlready) return;
 		if (!database) return; // Skip if no database selected
 		const dbString = String(database);
-		if (dbString === "mongodb") return; // Skip for MongoDB
 
 		// Determine which generator to use based on database type
 		const isDrizzle = dbString.startsWith("drizzle-");
-		const isPrisma = dbString.startsWith("prisma-");
 		const isKysely = isKyselyDialect(dbString);
 
 		// Handle Kysely migrations
@@ -1148,7 +1122,7 @@ export const auth = entroAuth({
 			return;
 		}
 
-		if (!isDrizzle && !isPrisma) {
+		if (!isDrizzle) {
 			// Unknown database type, skip
 			return;
 		}
@@ -1203,14 +1177,6 @@ export const auth = entroAuth({
 				outputPath = path.relative(cwd, fullOutputPath);
 
 				schemaResult = await generateDrizzleSchema({
-					adapter,
-					options: config,
-					file: outputPath,
-				});
-			} else if (isPrisma) {
-				// For Prisma, output to prisma/schema.prisma
-				outputPath = "prisma/schema.prisma";
-				schemaResult = await generatePrismaSchema({
 					adapter,
 					options: config,
 					file: outputPath,
@@ -1589,16 +1555,13 @@ export const auth = entroAuth({
 		// Determine migration command based on database type
 		const dbString = String(database);
 		const isDrizzle = dbString.startsWith("drizzle-");
-		const isPrisma = dbString.startsWith("prisma-");
 		const isKysely = isKyselyDialect(dbString);
 
-		// Only show migration tip for Drizzle, Prisma, or Kysely
-		if ((isDrizzle || isPrisma || isKysely) && !shouldRunMigration) {
+		// Only show migration tip for Drizzle or Kysely
+		if ((isDrizzle || isKysely) && !shouldRunMigration) {
 			let command: string;
 			if (isDrizzle) {
 				command = "npx drizzle-kit push";
-			} else if (isPrisma) {
-				command = "npx prisma migrate dev";
 			} else {
 				command = "npx @entro-auth/cli migrate";
 			}

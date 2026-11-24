@@ -7,7 +7,6 @@
     "react-router",
     "next",
     "nuxt",
-    "electron",
     "svelte-kit",
     "solid-start",
     "tanstack",
