@@ -279,6 +279,10 @@ function scope(text, file) {
 				? match
 				: quote + MAIN_PACKAGE + (star ?? "") + quote + ":",
 		)
+		// A command is not a package: the keys of a `bin` map keep their names.
+		.replace(/"bin":\s*\{[^}]*\}/g, (block) =>
+			block.replaceAll('"' + MAIN_PACKAGE + '":', '"entro-auth":'),
+		)
 		.replace(/"name": "entro-auth"/g, '"name": "' + MAIN_PACKAGE + '"')
 		// Lists of packages in a bundler's or a framework's configuration.
 		.replace(
