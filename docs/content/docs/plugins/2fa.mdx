@@ -400,7 +400,7 @@ An authenticator app setup that was started and never finished is discarded, wit
 
 Starting an authenticator app setup on an account that already has two-factor on keeps the backup codes the account has, and answers with them again. A setup that is then left unfinished takes nothing away.
 
-Two setups started at the same moment do not both stand. The call whose setup is not the stored one withdraws it and answers `SETUP_ALREADY_STARTED` (409), so nobody scans a secret or keeps codes that were overwritten; start again. The same answer comes from `verifyTotp` when the setup its code belongs to was replaced meanwhile.
+Two setups started at the same moment do not both stand. `userId` is unique in the `twoFactor` table, so an account holds one row, and the call whose setup is not the stored one answers `SETUP_ALREADY_STARTED` (409): nobody scans a secret or keeps codes that were overwritten; start again. Run the [migration](/docs/concepts/database#running-migrations) to add the constraint to a database created before it. It fails if an account already holds two rows; delete the extra ones first. Until then such a race can leave two rows, as before. The same answer comes from `verifyTotp` when the setup its code belongs to was replaced meanwhile.
 
 Whether two-factor is on is read from the database, not from the session, wherever a setup is started, finished or discarded. While it is off, a row is a setup that was not finished, whatever it says of itself: a setup whose last write failed is started over by `enable`, and is not reported as already enabled.
 
@@ -530,8 +530,9 @@ export const twoFactorTableFields = [
 	{
 		name: "userId",
 		type: "string",
-		description: "The ID of the user",
+		description: "The ID of the user. An account holds one row.",
 		isForeignKey: true,
+		isUnique: true,
 		references: { model: "user", field: "id" },
 	},
 	{

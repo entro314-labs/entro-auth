@@ -32,7 +32,9 @@ export const schema = {
 					model: "user",
 					field: "id",
 				},
-				index: true,
+				// One row an account: two calls that start a setup at the same
+				// moment cannot both write one. Unique implies the index.
+				unique: true,
 			},
 			verified: {
 				type: "boolean",

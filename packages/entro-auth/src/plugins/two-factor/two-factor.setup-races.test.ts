@@ -47,13 +47,12 @@ describe("authenticator app setups started at the same moment", () => {
 					twoFactorEnabled?: boolean;
 				}
 			).twoFactorEnabled;
-		/** Writes another call's row right after this call wrote its own. */
+		/** Writes another call's row just before this call writes its own. */
 		const anotherCallCreates = () => {
 			const create = adapter.create.bind(adapter);
 			vi.spyOn(adapter, "create").mockImplementation((async (
 				query: Parameters<typeof create>[0],
 			) => {
-				const created = await create(query);
 				if (query.model === "twoFactor") {
 					await create({
 						model: "twoFactor",
@@ -65,7 +64,7 @@ describe("authenticator app setups started at the same moment", () => {
 						},
 					});
 				}
-				return created;
+				return create(query);
 			}) as typeof adapter.create);
 		};
 		return {
@@ -81,7 +80,23 @@ describe("authenticator app setups started at the same moment", () => {
 		};
 	}
 
-	it("withdraws the one that finds another beside it", async () => {
+	it("an account holds one row: the database refuses a second", async () => {
+		const { adapter, user, rows } = await signedIn();
+		const row = (secret: string) =>
+			adapter.create({
+				model: "twoFactor",
+				data: { userId: user.id, secret, backupCodes: "[]", verified: false },
+			});
+		await row("the first");
+
+		await expect(row("a second")).rejects.toThrow();
+
+		expect((await rows()).map((stored) => stored.secret)).toEqual([
+			"the first",
+		]);
+	});
+
+	it("answers conflict to the one whose row the database refused", async () => {
 		const { start, rows, anotherCallCreates } = await signedIn();
 		anotherCallCreates();
 
@@ -265,44 +280,6 @@ describe("authenticator app setups started at the same moment", () => {
 		await verify();
 
 		expect(await isOn()).toBe(true);
-	});
-
-	it("discards every row left while two-factor is off, when sent codes are turned on", async () => {
-		const { auth, adapter, user, headers, rows } = await signedIn({
-			otpOptions: { sendOTP: async () => {} },
-		});
-		for (const secret of ["one that was left", "another"]) {
-			await adapter.create({
-				model: "twoFactor",
-				data: { userId: user.id, secret, backupCodes: "[]", verified: false },
-			});
-		}
-
-		await auth.api.enableTwoFactor({
-			body: { password: "test123456", method: "otp" },
-			headers,
-		});
-
-		expect(await rows()).toEqual([]);
-	});
-
-	it("clears rows an earlier lost race left, and starts", async () => {
-		const { adapter, user, start, rows } = await signedIn();
-		expect((await start()).status).toBe(200);
-		await adapter.create({
-			model: "twoFactor",
-			data: {
-				userId: user.id,
-				secret: "a row that was never withdrawn",
-				backupCodes: "its codes",
-				verified: false,
-			},
-		});
-		expect(await rows()).toHaveLength(2);
-
-		expect((await start()).status).toBe(200);
-
-		expect(await rows()).toHaveLength(1);
 	});
 
 	it("is started over by the next try when turning two-factor on failed", async () => {
