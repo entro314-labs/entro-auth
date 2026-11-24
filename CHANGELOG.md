@@ -29,7 +29,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 ### Fixed
 
 - Two-factor: an authenticator app setup that was never finished is discarded when two-factor is turned on with a sent code. Its backup codes no longer pass the second step. Upstream keeps them.
-- Two-factor: starting an authenticator app setup while two-factor is already on keeps the account's backup codes and answers with them again. Upstream replaces them at once, before the app is proved.
+- Two-factor: starting a setup while two-factor is already on leaves the account's backup codes as they are, and `enable` answers without `backupCodes`. Upstream replaces them at once, before the app is proved. New codes come from `generateBackupCodes`.
 - Two-factor: two setups started at the same moment do not both stand, on the authenticator-app path as on the passkey one (`SETUP_ALREADY_STARTED`, 409). `twoFactor.userId` is now unique, which is a schema change: run the migration, after deleting extra rows if an account holds two. Upstream can leave two rows. Whether two-factor is on is read from the database wherever a setup is started, finished or discarded, and while it is off a row is an unfinished setup: `enable` starts it over where upstream answers `TOTP_ALREADY_ENABLED`.
 - Passkey: deleting or renaming a passkey reads the session from the database, so a revoked session with a cached cookie can no longer change passkeys.
 - Adapters: a row created with `forceAllowId` keeps a UUID of any version from 1 to 8. A version 7 id was replaced with a new one.

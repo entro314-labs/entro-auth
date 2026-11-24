@@ -88,7 +88,7 @@ This plugin offers two main methods to do a second factor verification:
 
 To enable two-factor authentication, call `twoFactor.enable`. The user must provide their password if they have an email/password account. You can choose between two methods:
 
-* **`totp`** (default) — sets up an authenticator app. The user must verify a TOTP code before 2FA becomes active. Returns `{ method: "totp", totpURI, backupCodes }`.
+* **`totp`** (default) — sets up an authenticator app. The user must verify a TOTP code before 2FA becomes active. Returns `{ method: "totp", totpURI, backupCodes }`, without `backupCodes` when two-factor is already on and the account holds some.
 * **`otp`** — enables email/SMS-based codes immediately, with no extra verification step. Returns `{ method: "otp" }`. Requires `otpOptions.sendOTP` to be configured on the server.
 
 <Callout type="warn">
@@ -117,6 +117,7 @@ To enable two-factor authentication, call `twoFactor.enable`. The user must prov
 When `method` is `"totp"` (default):
 
 * Returns `{ method: "totp", totpURI, backupCodes }`. Use `totpURI` to display a QR code.
+* `backupCodes` is left out when two-factor is already on another way and the account holds backup codes. See [backup codes](#backup-codes).
 * By default, `twoFactorEnabled` remains `false` until the user verifies a TOTP code. When the server plugin is configured with `skipVerificationOnEnable: true`, TOTP is enabled without enrollment-code verification. See [verifying TOTP](#totp).
 
 <Callout>
@@ -398,7 +399,7 @@ Backup codes are generated and stored in the database. This can be used to recov
 
 An authenticator app setup that was started and never finished is discarded, with its backup codes, when two-factor is turned on another way (a sent code). Its codes would otherwise pass the second step of an account whose owner never saw them through. While two-factor is off no setup is in use, so whatever row is left is discarded.
 
-Starting an authenticator app setup on an account that already has two-factor on keeps the backup codes the account has, and answers with them again. A setup that is then left unfinished takes nothing away.
+Starting a setup on an account that already has two-factor on leaves the backup codes the account has as they are, and does not answer them: `enable` then returns no `backupCodes`. A setup that is left unfinished takes nothing away, and codes that were saved once are not shown a second time. To replace them, including codes that were all used, [generate new ones](#generating-backup-codes).
 
 Two setups started at the same moment do not both stand. `userId` is unique in the `twoFactor` table (the index `twoFactor_userId_unique`), so an account holds one row, and the call whose setup is not the stored one answers `SETUP_ALREADY_STARTED` (409): nobody scans a secret or keeps codes that were overwritten; start again. Run the [migration](/docs/concepts/database#running-migrations) to add the constraint to a database created before it. It fails if an account already holds two rows; delete the extra ones first. Until then such a race can leave two rows, as before. The same answer comes from `verifyTotp` when the setup its code belongs to was replaced meanwhile.
 
