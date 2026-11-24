@@ -236,9 +236,16 @@ export interface InternalAdapter<
 	): Promise<Account>;
 
 	// Record<string, any> is to take into account additional fields or plugin-added fields
+	/**
+	 * @param guard - Makes the update conditional on the row: `where` is
+	 * checked by the write itself, in one statement, and what `missed` returns
+	 * is thrown when the row no longer holds it. Nothing is written then, and
+	 * no hook runs after.
+	 */
 	updateUser<T extends Record<string, any>>(
 		userId: string,
 		data: Partial<User> & Record<string, any>,
+		guard?: { where: Where[]; missed: () => unknown },
 	): Promise<User & T>;
 
 	updateUserByEmail<T extends Record<string, any>>(

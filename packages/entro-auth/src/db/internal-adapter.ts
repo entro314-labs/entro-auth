@@ -1257,20 +1257,37 @@ export const createInternalAdapter = (
 		updateUser: async (
 			userId: string,
 			data: Partial<User> & Record<string, any>,
+			guard?: { where: Where[]; missed: () => unknown },
 		) => {
+			const byId: Where = { field: "id", value: userId };
 			const user = await updateWithHooks<User>(
 				{
 					...data,
 					...(data.email ? { email: data.email.toLowerCase() } : {}),
 				},
-				[
-					{
-						field: "id",
-						value: userId,
-					},
-				],
+				[byId],
 				"user",
-				undefined,
+				guard
+					? {
+							// The guard and the write are one statement, so a
+							// write that lands after the row has moved on changes
+							// nothing. It throws from in here: a miss that came
+							// back empty would read as a hook's veto, and would
+							// still run the hooks that follow a write.
+							async fn(actualData) {
+								const updated = await (
+									await getCurrentAdapter(adapter)
+								).incrementOne<User>({
+									model: "user",
+									where: [byId, ...guard.where],
+									increment: {},
+									set: actualData,
+								});
+								if (!updated) throw guard.missed();
+								return updated;
+							},
+						}
+					: undefined,
 			);
 			await queueAfterTransactionHook(() => refreshUserSessions(user), {
 				onError(error) {
