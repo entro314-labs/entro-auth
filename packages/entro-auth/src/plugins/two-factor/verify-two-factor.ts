@@ -411,11 +411,14 @@ export async function turnTwoFactorOff(
  * is answered with.
  *
  * @param row - The account's two-factor row, or none.
+ * @param removing - A passkey whose removal the account's claim announces,
+ * which does not count.
  */
 export async function secondSteps(
 	ctx: GenericEndpointContext,
 	userId: string,
 	row: TwoFactorTable | null,
+	removing?: string | null,
 ) {
 	const options: TwoFactorOptions | undefined =
 		ctx.context.getPlugin("two-factor")?.options;
@@ -432,7 +435,10 @@ export async function secondSteps(
 	// Sent codes are the server's: any account with two-factor on gets them.
 	if (options?.otpOptions?.sendOTP) steps.push("otp");
 	// A passkey is per account too, where the passkey plugin offers it.
-	if (passkeySecondFactorEnabled(ctx) && (await hasPasskey(ctx, userId))) {
+	if (
+		passkeySecondFactorEnabled(ctx) &&
+		(await hasPasskey(ctx, userId, removing))
+	) {
 		steps.push("passkey");
 	}
 	return steps;

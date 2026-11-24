@@ -9,6 +9,8 @@ export const PASSKEY_ERROR_CODES = defineErrorCodes({
 		"No two-factor setup by passkey is waiting to be finished.",
 	USER_VERIFICATION_REQUIRED:
 		"This account has two-factor on. Sign in with your password, or with a passkey that checks your PIN, fingerprint or face.",
+	PASSKEY_REMOVAL_PENDING:
+		"A passkey of this account is being removed, and the database has not confirmed it. It no longer counts as a passkey of the account. Try again.",
 	ONLY_SECOND_FACTOR:
 		"This passkey is the account's only second factor. Add another, or turn two-factor off, before removing it.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
