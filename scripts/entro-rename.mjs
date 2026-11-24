@@ -83,13 +83,13 @@ const STRIPPED_PACKAGES = [
 ];
 
 /** @better-auth/* names that are not built from this monorepo. */
-const EXTERNAL_PACKAGES = ["utils", "infra", "agent-auth", "cli", "jwt"];
+const EXTERNAL_PACKAGES = ["utils", "infra", "cli", "jwt"];
 
 /** Files whose content stays as upstream wrote it. */
 const UNTOUCHED_FILES = [
 	/(^|\/)CHANGELOG\.md$/,
 	/^pnpm-lock\.yaml$/,
-	/^LICENSE\.md$/,
+	/(^|\/)LICENSE(\.md)?$/,
 	/^docs\/content\/(blogs|changelogs)\//,
 	/^docs\/public\//,
 	/^scripts\/entro-rename\.mjs$/,
@@ -99,6 +99,7 @@ const UNTOUCHED_FILES = [
 const OWN_COMPOUNDS = "passkey|session|account|token";
 
 const PROTECTED = [
+	/\[Better Auth\]\(https:\/\/github\.com\/better-auth\/better-auth\)/g,
 	/github\.com\/better-auth(?:\/[A-Za-z0-9._-]+)?/g,
 	/better-auth\/better-auth/g,
 	/(?:[a-z0-9-]+\.)*better-auth\.com/g,
