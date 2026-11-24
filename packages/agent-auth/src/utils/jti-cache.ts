@@ -10,18 +10,23 @@ export interface JtiCacheStore {
 	add(jti: string, maxAgeSec: number): void | Promise<void>;
 }
 
+/** How often {@link MemoryJtiCache} drops expired entries. */
+const SWEEP_INTERVAL_MS = 30_000;
+
+/**
+ * Replay cache kept in process memory.
+ *
+ * Expired entries are dropped as new ones are added, not on a timer:
+ * Cloudflare Workers allow no timers outside a request, and the plugin builds
+ * this cache when the auth instance is created.
+ */
 export class MemoryJtiCache implements JtiCacheStore {
 	private seen = new Map<string, number>();
-	private cleanupInterval: ReturnType<typeof setInterval> | null = null;
+	private sweptAt = Date.now();
 
-	constructor() {
-		this.cleanupInterval = setInterval(() => this.evict(), 30_000);
-		if (
-			typeof this.cleanupInterval === "object" &&
-			"unref" in this.cleanupInterval
-		) {
-			this.cleanupInterval.unref();
-		}
+	/** Number of entries held, expired ones included until the next sweep. */
+	get size(): number {
+		return this.seen.size;
 	}
 
 	has(jti: string): boolean {
@@ -35,21 +40,17 @@ export class MemoryJtiCache implements JtiCacheStore {
 	}
 
 	add(jti: string, maxAgeSec: number): void {
-		this.seen.set(jti, Date.now() + maxAgeSec * 1000);
-	}
-
-	private evict(): void {
 		const now = Date.now();
-		for (const [jti, expiry] of this.seen) {
-			if (now > expiry) this.seen.delete(jti);
+		if (now - this.sweptAt >= SWEEP_INTERVAL_MS) {
+			this.sweptAt = now;
+			for (const [seenJti, expiry] of this.seen) {
+				if (now > expiry) this.seen.delete(seenJti);
+			}
 		}
+		this.seen.set(jti, now + maxAgeSec * 1000);
 	}
 
 	destroy(): void {
-		if (this.cleanupInterval) {
-			clearInterval(this.cleanupInterval);
-			this.cleanupInterval = null;
-		}
 		this.seen.clear();
 	}
 }

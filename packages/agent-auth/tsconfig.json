@@ -10,6 +10,15 @@
     },
     {
       "path": "../passkey/tsconfig.json"
+    },
+    {
+      "path": "../ciba/tsconfig.json"
+    },
+    {
+      "path": "../mcp/tsconfig.json"
+    },
+    {
+      "path": "../oauth-provider/tsconfig.json"
     }
   ]
 }

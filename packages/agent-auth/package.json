@@ -60,11 +60,14 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@entro-auth/core": "workspace:*",
-    "@entro-auth/passkey": "workspace:*",
     "@better-auth/utils": "catalog:",
-    "entro-auth": "workspace:*",
+    "@entro-auth/ciba": "workspace:*",
+    "@entro-auth/core": "workspace:*",
+    "@entro-auth/mcp": "workspace:*",
+    "@entro-auth/oauth-provider": "workspace:*",
+    "@entro-auth/passkey": "workspace:*",
     "better-call": "catalog:",
+    "entro-auth": "workspace:*",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
