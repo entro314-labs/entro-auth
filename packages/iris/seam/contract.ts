@@ -1,0 +1,22 @@
+import type * as iris from "@/lib/auth-flow";
+import type { SignInProps } from "@/registry/blocks/sign-in/sign-in";
+import type { SignInHandlers } from "../src";
+import type * as fork from "../src/contract";
+
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Fits<Handlers, Props> =
+	Handlers extends Pick<Props, keyof Handlers & keyof Props>
+		? Exclude<keyof Handlers, keyof Props> extends never
+			? true
+			: false
+		: false;
+type Assert<Check extends true> = Check;
+
+/** Fails to compile when this package and the Iris UI blocks drift apart. */
+export type Seam = [
+	Assert<Same<iris.AuthProvider, fork.AuthProvider>>,
+	Assert<Same<iris.AuthAccount, fork.AuthAccount>>,
+	Assert<Same<iris.SecondFactorMethod, fork.SecondFactorMethod>>,
+	Assert<Same<iris.AuthResult, fork.AuthResult>>,
+	Assert<Fits<SignInHandlers, SignInProps>>,
+];

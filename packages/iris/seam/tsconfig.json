@@ -1,0 +1,25 @@
+{
+  // Type checks the fork against the Iris UI checkout next to this repository.
+  "compilerOptions": {
+    "strict": true,
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "noUncheckedIndexedAccess": true,
+    "types": [],
+    "customConditions": ["dev-source"],
+    "paths": {
+      "@/*": ["../../../../irisui/src/*"],
+      "react": ["../../../../irisui/node_modules/@types/react"],
+      "react/*": ["../../../../irisui/node_modules/@types/react/*"],
+      "react-dom/*": ["../../../../irisui/node_modules/@types/react-dom/*"],
+      "motion/*": ["../../../../irisui/node_modules/motion/*"]
+    }
+  },
+  "include": ["./*.ts", "./*.tsx"],
+  "exclude": ["./vitest.config.ts"]
+}
