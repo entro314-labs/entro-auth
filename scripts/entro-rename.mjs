@@ -67,6 +67,27 @@ const STRIPPED_PATHS = [
 	"banner-light.png",
 ];
 
+/**
+ * Files that move, replacing what is at the destination. The Drizzle v1
+ * adapter becomes the package root, in place of upstream's Drizzle 0.x
+ * adapter. Fixes upstream makes only to the 0.x adapter therefore do not
+ * arrive here: check that file's history when syncing.
+ */
+const MOVED_FILES = [
+	[
+		"packages/drizzle-adapter/src/relations-v2/index.ts",
+		"packages/drizzle-adapter/src/drizzle-adapter.ts",
+	],
+	[
+		"packages/drizzle-adapter/src/relations-v2/generate-drizzle-schema.ts",
+		"packages/drizzle-adapter/src/generate-drizzle-schema.ts",
+	],
+	[
+		"packages/drizzle-adapter/src/relations-v2/generate-drizzle-schema.test.ts",
+		"packages/drizzle-adapter/src/generate-drizzle-schema.test.ts",
+	],
+];
+
 /** Directories whose tsconfig references go with them. */
 const STRIPPED_PROJECTS =
 	/[ \t]*\{\s*"path": "(?:\.\.?\/)+(?:packages\/)?(?:stripe|scim|electron|telemetry|redis-storage|prisma-adapter|mongo-adapter|e2e|demo)\/[^"]*"\s*\},?\n/g;
@@ -212,6 +233,11 @@ function renameChangeset(text) {
 for (const path of STRIPPED_PATHS) {
 	git("rm", "-r", "-q", "--ignore-unmatch", "--", path);
 }
+for (const [from, to] of MOVED_FILES) {
+	if (!trackedFiles().includes(from)) continue;
+	git("rm", "-q", "--ignore-unmatch", "--", to);
+	git("mv", from, to);
+}
 const mainPackageFiles = trackedFiles().filter((file) =>
 	file.startsWith("packages/better-auth/"),
 );
@@ -250,6 +276,10 @@ for (const file of trackedFiles()) {
 	}
 	if (file === ".cspell/custom-words.txt" && !/^entro$/m.test(after)) {
 		after = after.replace(/\n*$/, "\nentro\n");
+	}
+	if (file === "packages/drizzle-adapter/src/drizzle-adapter.ts") {
+		// Moved up one directory by MOVED_FILES.
+		after = after.replaceAll(' from "../', ' from "./');
 	}
 	if (file === ".changeset/pre.json") {
 		// Prerelease mode lists every package's starting version.
