@@ -703,7 +703,7 @@ describe("turning two-factor on with a passkey", () => {
 		const { user, session, answer, isOn, row, ctx } = await started();
 		// A request removing the passkey is not done yet.
 		await ctx.internalAdapter.reserveVerificationValue({
-			identifier: `passkey-second-factor-${user.id}`,
+			identifier: `two-factor-change-${user.id}`,
 			value: user.id,
 			expiresAt: new Date(Date.now() + 30_000),
 		});
@@ -1179,7 +1179,7 @@ describe("an account whose second step is a passkey", () => {
 		await addPasskey(user.id, "ada-second-key");
 		// Another request, removing the other passkey, is not done yet.
 		await ctx.internalAdapter.reserveVerificationValue({
-			identifier: `passkey-second-factor-${user.id}`,
+			identifier: `two-factor-change-${user.id}`,
 			value: user.id,
 			expiresAt: new Date(Date.now() + 30_000),
 		});
@@ -1201,7 +1201,7 @@ describe("an account whose second step is a passkey", () => {
 			await withTwoFactorByPasskey();
 		await addPasskey(user.id, "ada-second-key");
 		await ctx.internalAdapter.reserveVerificationValue({
-			identifier: `passkey-second-factor-${user.id}`,
+			identifier: `two-factor-change-${user.id}`,
 			value: user.id,
 			expiresAt: new Date(Date.now() - 1000),
 		});
@@ -1246,10 +1246,7 @@ describe("an account whose second step is a passkey", () => {
 		await addPasskey(user.id, "ada-second-key");
 		const session = await password();
 		await requireSecondStep();
-		await ctx.secondaryStorage?.increment(
-			`passkey-second-factor-${user.id}`,
-			30,
-		);
+		await ctx.secondaryStorage?.increment(`two-factor-change-${user.id}`, 30);
 
 		const removed = await call(session.headers, "/passkey/delete-passkey", {
 			id: String(first.id),
@@ -1268,14 +1265,11 @@ describe("an account whose second step is a passkey", () => {
 		const { user, first, addPasskey, remove, ctx } =
 			await withTwoFactorByPasskey({ secondaryStorage: true });
 		const second = await addPasskey(user.id, "ada-second-key");
-		await ctx.secondaryStorage?.increment(
-			`passkey-second-factor-${user.id}`,
-			30,
-		);
+		await ctx.secondaryStorage?.increment(`two-factor-change-${user.id}`, 30);
 		expect((await remove(first.id)).body.code).toBe(
 			"SECOND_FACTOR_CHANGE_IN_PROGRESS",
 		);
-		await ctx.secondaryStorage?.delete(`passkey-second-factor-${user.id}`);
+		await ctx.secondaryStorage?.delete(`two-factor-change-${user.id}`);
 
 		expect((await remove(first.id)).body).toEqual({ status: true });
 		// Released: the next change gets its turn, and the rule still holds.
