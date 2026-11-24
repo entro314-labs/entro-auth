@@ -17,6 +17,8 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 
 ### Changed
 
+- The docs site documents one release line, this fork's. Upstream's site also serves its 1.6 and 1.7 docs, cloned from its release branches at build time; those are not versions of this fork, so they are not built, and `pnpm build` in `docs` no longer needs the network.
+
 - Renamed to Entro Auth. The main package is `entro-auth`, scoped packages are `@entro-auth/*`, and the CLI is `@entro-auth/cli`. `betterAuth()` is `entroAuth()`, `BetterAuth*` types are `EntroAuth*`, `BETTER_AUTH_*` environment variables are `ENTRO_AUTH_*`, and the default cookie prefix is `entro-auth`.
 
 - The Drizzle adapter requires Drizzle ORM v1 (`drizzle-orm@1.0.0-rc.6` or later) and its Relations v2 API. `@entro-auth/drizzle-adapter` is now what upstream ships as `@better-auth/drizzle-adapter/relations-v2`; the Drizzle 0.x adapter and the `/relations-v2` entry point are gone. Generated schemas export `authRelations`, which has to be passed to `drizzle()`.

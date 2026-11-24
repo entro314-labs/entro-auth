@@ -31,7 +31,7 @@ function getDocsVersionSourceUpdate(
 	const version = docsVersions.find((version) => version.id === versionId);
 	if (!version) throw new Error(`Missing docs version for ${versionId}`);
 
-	const previousCommitSha = source.commitSha;
+	const previousCommitSha = entry[1].commitSha;
 	if (previousCommitSha === commitSha) return null;
 
 	const updatedSources = {

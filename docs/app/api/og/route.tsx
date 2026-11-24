@@ -59,7 +59,7 @@ export async function GET(req: Request) {
 			),
 			fetch(
 				new URL(
-					"../../../public/branding/svg/entro-auth-mark-light.svg",
+					"../../../public/branding/svg/better-auth-mark-light.svg",
 					import.meta.url,
 				),
 			).then((res) => res.text()),

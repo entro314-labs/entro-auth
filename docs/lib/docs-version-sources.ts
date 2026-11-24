@@ -9,7 +9,7 @@ export interface DocsVersionSource {
 	commitSha: string | null;
 }
 
-export const docsVersionSources = docsVersionSourcesManifest satisfies Record<
-	DocsVersionId,
-	DocsVersionSource
->;
+// Annotated, not `satisfies`: with one version the manifest's own type would
+// pin `commitSha` to null.
+export const docsVersionSources: Record<DocsVersionId, DocsVersionSource> =
+	docsVersionSourcesManifest;

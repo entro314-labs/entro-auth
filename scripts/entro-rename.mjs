@@ -126,6 +126,8 @@ const PROTECTED = [
 	/(?:[a-z0-9-]+\.)*better-auth\.com/g,
 	/better-auth\.git/g,
 	/npmjs\.com\/package\/better-auth/g,
+	// The logo files under docs/public are upstream's artwork and keep its names.
+	/branding\/(?:(?:svg|png)\/)?better-auth-[a-z-]+\.(?:svg|png|zip)/g,
 	/discord\.gg\/better-auth/g,
 	/(?:x|twitter)\.com\/better_auth/g,
 	/reddit\.com\/r\/better_auth/g,
