@@ -557,7 +557,10 @@ describe("turning two-factor on with a passkey", () => {
 		await addPasskey(user.id, "ada-key");
 		const session = await password();
 
-		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+		// Not a success: nothing was finished.
+		expect((await answer(session.headers, "ada-key")).body.code).toBe(
+			"SETUP_NOT_STARTED",
+		);
 		expect(
 			(await ctx.internalAdapter.findUserById(user.id)) as {
 				twoFactorEnabled?: boolean;
@@ -575,7 +578,9 @@ describe("turning two-factor on with a passkey", () => {
 			password: testUser.password,
 		});
 
-		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+		expect((await answer(session.headers, "ada-key")).body.code).toBe(
+			"SETUP_NOT_STARTED",
+		);
 
 		expect(
 			await ctx.adapter.findOne<{ verified: boolean }>({
@@ -627,7 +632,9 @@ describe("turning two-factor on with a passkey", () => {
 			});
 		};
 
-		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+		expect((await answer(session.headers, "ada-key")).body.code).toBe(
+			"SETUP_NOT_STARTED",
+		);
 
 		expect(await isOn()).toBe(false);
 		expect(await row()).toMatchObject({ verified: false });
@@ -635,7 +642,7 @@ describe("turning two-factor on with a passkey", () => {
 
 	it("stays off when the last passkey is removed while it is being used", async () => {
 		let meanwhile = async () => {};
-		const { key, session, answer, isOn, row, ctx } = await started({
+		const { key, session, answer, isOn, ctx } = await started({
 			passkey: {
 				secondFactor: true,
 				authentication: { afterVerification: () => meanwhile() },
@@ -653,7 +660,65 @@ describe("turning two-factor on with a passkey", () => {
 
 		expect(proved.body.code).toBe("PASSKEY_NOT_FOUND");
 		expect(await isOn()).toBe(false);
-		expect((await row())?.verified).toBe(false);
+	});
+
+	it("is finished by the next try when the first one failed halfway", async () => {
+		const { session, answer, isOn, row, ctx } = await started();
+		// The row is marked, then turning two-factor on fails.
+		vi.spyOn(ctx.internalAdapter, "updateUser").mockRejectedValueOnce(
+			new Error("the database went away"),
+		);
+		expect((await answer(session.headers, "ada-key")).status).toBe(500);
+		expect(await row()).toMatchObject({ verified: true });
+		expect(await isOn()).toBe(false);
+
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+
+		expect(await isOn()).toBe(true);
+	});
+
+	it("says so when sent codes were turned on meanwhile and took the setup away", async () => {
+		const { testUser, session, call, answer, row } = await started({
+			sendOTP: true,
+		});
+		// Turning two-factor on another way discards the unfinished setup.
+		await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "otp",
+		});
+		expect(await row()).toBeNull();
+
+		// The codes that were shown are not stored: this must not read as done.
+		expect((await answer(session.headers, "ada-key")).body.code).toBe(
+			"SETUP_NOT_STARTED",
+		);
+	});
+
+	it("starts by what the database says, not a session that lags behind it", async () => {
+		const { user, testUser, session, call, ctx } = await started({
+			secondaryStorage: true,
+		});
+		// A row that reads as finished, a stored session that says two-factor
+		// is on, and a database that says it is off.
+		await ctx.adapter.update({
+			model: "twoFactor",
+			where: [{ field: "userId", value: user.id }],
+			update: { verified: true },
+		});
+		await ctx.internalAdapter.updateUser(user.id, { twoFactorEnabled: true });
+		await ctx.adapter.update({
+			model: "user",
+			where: [{ field: "id", value: user.id }],
+			update: { twoFactorEnabled: false },
+		});
+
+		const again = await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "passkey",
+		});
+
+		// Off in the database, so there is a setup to start, with its codes.
+		expect(again.body.backupCodes).toHaveLength(10);
 	});
 
 	it("withdraws a setup that another request started at the same moment", async () => {
@@ -851,6 +916,40 @@ describe("an account whose second step is a passkey", () => {
 			{ code: backupCodes[0] },
 		);
 		expect(recovered.status).toBe(200);
+	});
+
+	it("gets its last passkey back under a new id when the database refuses the old one", async () => {
+		const { user, first, addPasskey, remove, ctx } =
+			await withTwoFactorByPasskey();
+		const second = await addPasskey(user.id, "ada-second-key");
+		const drop = ctx.adapter.delete.bind(ctx.adapter);
+		vi.spyOn(ctx.adapter, "delete").mockImplementation(async (query) => {
+			await drop(query);
+			if (query.model === "passkey") {
+				await drop({
+					model: "passkey",
+					where: [{ field: "id", value: second.id }],
+				});
+			}
+		});
+		const create = ctx.adapter.create.bind(ctx.adapter);
+		vi.spyOn(ctx.adapter, "create").mockImplementation((async (
+			query: Parameters<typeof create>[0],
+		) => {
+			// As a database that numbers its own rows does.
+			if (query.forceAllowId) throw new Error("cannot insert an explicit id");
+			return create(query);
+		}) as typeof ctx.adapter.create);
+
+		const removed = await remove(first.id);
+
+		expect(removed.body.code).toBe("ONLY_SECOND_FACTOR");
+		const left = await ctx.adapter.findMany<Passkey>({
+			model: "passkey",
+			where: [{ field: "userId", value: user.id }],
+		});
+		expect(left).toMatchObject([{ credentialID: "ada-key" }]);
+		expect(left[0]?.id).not.toBe(first.id);
 	});
 
 	it("is given new backup codes with an authenticator app when it has none left", async () => {

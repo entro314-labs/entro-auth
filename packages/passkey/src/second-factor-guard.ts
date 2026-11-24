@@ -72,12 +72,23 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 	});
 	await adapter.delete({ model: "passkey", where: byId });
 	if (removed && (await passkeysLeft()) === 0 && (await needsPasskey())) {
+		const { id: _id, ...withoutId } = removed;
 		try {
-			await adapter.create<Passkey>({
-				model: "passkey",
-				data: removed,
-				forceAllowId: true,
-			});
+			await adapter
+				.create<Passkey>({
+					model: "passkey",
+					data: removed,
+					forceAllowId: true,
+				})
+				// A database that numbers its own rows can refuse the old id: the
+				// passkey then comes back under a new one, which changes nothing
+				// about the key.
+				.catch(() =>
+					adapter.create<Omit<Passkey, "id">, Passkey>({
+						model: "passkey",
+						data: withoutId,
+					}),
+				);
 		} catch (error) {
 			// Nothing here can undo it: say exactly what is missing.
 			ctx.context.logger.error(

@@ -21,9 +21,10 @@ import {
 	recordTwoFactorFailure,
 	resetTwoFactorFailures,
 	TWO_FACTOR_ERROR_CODES,
+	twoFactorIsOn,
 	verifyTwoFactor,
 } from "entro-auth/plugins/two-factor";
-import type { Session, User } from "entro-auth/types";
+import type { Session } from "entro-auth/types";
 import * as z from "zod";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { RequiredPassKeyOptions, StoredChallengeValue } from "./routes";
@@ -224,45 +225,41 @@ async function checkAssertion(
  * must not vouch for it.
  *
  * Adapters run without transactions unless they are asked to, so each step is
- * safe against a request running beside it:
- * - The row is claimed with a guarded write. One that has become an
- *   authenticator app setup since it was read is left alone.
+ * safe against a request running beside it, and against stopping halfway:
+ * - The row is marked with a write guarded on its being a passkey setup still.
+ *   One that has become an authenticator app setup since it was read is left
+ *   alone.
  * - Whether two-factor is on is read from the database, not from the session.
+ *   While it is off the row is unfinished whatever it says, so a call that
+ *   failed after marking the row is finished by the next one.
  * - A delete of the last passkey may see two-factor still off. It checks again
  *   after it deletes, and this checks after it turns two-factor on, so one of
  *   the two sees the other.
  *
  * @returns The rotated session when this turned two-factor on, as the other
- * methods rotate it; otherwise nothing.
+ * methods rotate it; `"finished"` when two-factor was on already and the setup
+ * is in place; nothing when there is no passkey setup to finish.
  */
 async function finishPasskeySetup(
 	ctx: GenericEndpointContext,
 	session: Session,
 	twoFactor: TwoFactorTable | null,
 ) {
-	if (
-		!twoFactor ||
-		twoFactor.verified !== false ||
-		twoFactor.secret !== BACKUP_CODES_ONLY
-	) {
-		return null;
-	}
+	if (!twoFactor || twoFactor.secret !== BACKUP_CODES_ONLY) return null;
 	const { adapter, internalAdapter } = ctx.context;
-	const row = [{ field: "id", value: twoFactor.id }];
-	const claimed = await adapter.incrementOne<TwoFactorTable>({
+	const isOn = await twoFactorIsOn(ctx, session.userId);
+	if (isOn && twoFactor.verified !== false) return "finished";
+	const marked = await adapter.incrementOne<TwoFactorTable>({
 		model: twoFactorTable,
 		where: [
-			...row,
+			{ field: "id", value: twoFactor.id },
 			{ field: "secret", value: BACKUP_CODES_ONLY },
-			{ field: "verified", value: false },
 		],
 		increment: {},
 		set: { verified: true },
 	});
-	if (!claimed) return null;
-	const stored: (User & { twoFactorEnabled?: boolean | null }) | null =
-		await internalAdapter.findUserById(session.userId);
-	if (!stored || stored.twoFactorEnabled) return null;
+	if (!marked) return null;
+	if (isOn) return "finished";
 
 	const user = await internalAdapter.updateUser(session.userId, {
 		twoFactorEnabled: true,
@@ -272,13 +269,9 @@ async function finishPasskeySetup(
 		where: [{ field: "userId", value: session.userId }],
 	});
 	if (passkeys === 0) {
+		// Off again. The row stays marked, which means nothing while it is off.
 		await internalAdapter.updateUser(session.userId, {
 			twoFactorEnabled: false,
-		});
-		await adapter.update({
-			model: twoFactorTable,
-			where: row,
-			update: { verified: false },
 		});
 		throw APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND);
 	}
@@ -385,12 +378,21 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 				await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 			}
 			if (session.session) {
+				// Signed in, this call has one purpose: finishing a setup. Answering
+				// success with nothing finished would leave the person believing
+				// two-factor is on, or that the codes they were shown are stored.
 				const finished = await finishPasskeySetup(
 					ctx,
 					session.session,
 					twoFactor,
 				);
-				if (finished) return ctx.json(finished);
+				if (!finished) {
+					throw APIError.from(
+						"BAD_REQUEST",
+						PASSKEY_ERROR_CODES.SETUP_NOT_STARTED,
+					);
+				}
+				if (finished !== "finished") return ctx.json(finished);
 			}
 			// At sign in, burns the pending challenge and opens the session.
 			return valid(ctx);
