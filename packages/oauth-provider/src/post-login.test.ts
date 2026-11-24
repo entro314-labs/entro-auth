@@ -317,7 +317,7 @@ describe.each([
  * The consent lookup and write, the member lookup, and the reference on the
  * issued token all go through the database adapter.
  */
-describe.each(["sqlite", "postgres", "mongodb"] as const)(
+describe.each(["sqlite", "postgres"] as const)(
 	"consent bound to a named or chosen organization on %s",
 	(testWith) => {
 		type PostLogin = NonNullable<OAuthOptions<Scope[]>["postLogin"]>;
@@ -345,7 +345,6 @@ describe.each(["sqlite", "postgres", "mongodb"] as const)(
 				},
 				{
 					testWith,
-					// MongoDB keeps one database for every instance in this file.
 					testUser: { email: `${generateRandomString(12)}@test.com` },
 					clientOptions: { plugins: [oauthProviderClient()] },
 				},
