@@ -17,7 +17,7 @@ description: Run the Iris UI sign-in, sign-up and reset-password blocks on an En
 Add the blocks with the shadcn CLI, and the handlers from npm:
 
 ```bash
-npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-security.json
+npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json
 ```
 
 ```package-install
@@ -177,6 +177,45 @@ export default function SecurityPage() {
 | `connections` | `socialProviders`                     | none; pass the block the same `providers` |
 
 Two-factor is turned on by the first code from the authenticator app. The block shows the setup key and the backup codes; pass it `qr` to draw the setup address with a QR library of your choice. Sessions are named from their user agent ("Chrome on macOS"), with the address and the date of their last use; `formatDate` changes how the date reads.
+
+## Organization members
+
+With the [`organization`](/docs/plugins/organization) plugin and `organizationClient`, the block shows the person's active organization:
+
+```tsx title="app/organization/members/page.tsx"
+"use client";
+
+import type { OrganizationMembersData } from "@entro-auth/iris";
+import {
+	loadOrganizationMembers,
+	organizationMembersHandlers,
+} from "@entro-auth/iris";
+import { useCallback, useEffect, useState } from "react";
+import { OrganizationMembers } from "@/components/iris/blocks/organization-members/organization-members";
+import { authClient } from "@/lib/auth-client";
+
+export default function MembersPage() {
+	const [data, setData] = useState<OrganizationMembersData>({ members: [] });
+	const reload = useCallback(() => {
+		void loadOrganizationMembers(authClient, { invitations: true }).then(setData);
+	}, []);
+	useEffect(reload, [reload]);
+
+	const mine = data.members.find((member) => member.you);
+	const manages = mine?.role === "owner" || mine?.role === "admin";
+
+	return (
+		<OrganizationMembers
+			{...data}
+			{...(manages
+				? organizationMembersHandlers(authClient, { onChange: reload })
+				: {})}
+		/>
+	);
+}
+```
+
+Without the handlers the block is a plain list, which is what a member should see. The server checks every change against the person's role either way. Pass `invitations: true` only for people who may read invitations, and `organizationId` to show an organization other than the active one. With custom roles, pass the block your `roles`.
 
 ## Errors
 

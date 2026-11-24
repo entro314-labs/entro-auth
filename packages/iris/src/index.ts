@@ -17,6 +17,16 @@ export type {
 	SignUpResult,
 } from "./contract";
 export type {
+	OrganizationMembersClient,
+	OrganizationMembersData,
+	OrganizationMembersHandlers,
+	OrganizationMembersOptions,
+} from "./organization-members";
+export {
+	loadOrganizationMembers,
+	organizationMembersHandlers,
+} from "./organization-members";
+export type {
 	ResetPasswordClient,
 	ResetPasswordHandlers,
 } from "./reset-password";

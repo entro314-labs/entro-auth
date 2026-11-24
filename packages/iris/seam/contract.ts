@@ -1,11 +1,14 @@
 import type * as iris from "@/lib/auth-flow";
 import type { AccountSecurityProps } from "@/registry/blocks/account-security/account-security";
+import type { OrganizationMembersProps } from "@/registry/blocks/organization-members/organization-members";
 import type { ResetPasswordProps } from "@/registry/blocks/reset-password/reset-password";
 import type { SignInProps } from "@/registry/blocks/sign-in/sign-in";
 import type { SignupFormProps } from "@/registry/blocks/signup-form/signup-form";
 import type {
 	AccountSecurityData,
 	AccountSecurityHandlers,
+	OrganizationMembersData,
+	OrganizationMembersHandlers,
 	ResetPasswordHandlers,
 	SignInHandlers,
 	SignUpHandlers,
@@ -33,5 +36,11 @@ export type Seam = [
 	Assert<Fits<ResetPasswordHandlers, ResetPasswordProps>>,
 	Assert<
 		Fits<AccountSecurityData & AccountSecurityHandlers, AccountSecurityProps>
+	>,
+	Assert<
+		Fits<
+			OrganizationMembersData & OrganizationMembersHandlers,
+			OrganizationMembersProps
+		>
 	>,
 ];
