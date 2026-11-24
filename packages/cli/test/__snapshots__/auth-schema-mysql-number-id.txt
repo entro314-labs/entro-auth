@@ -7,6 +7,7 @@ import {
   boolean,
   int,
   index,
+  uniqueIndex,
 } from "drizzle-orm/mysql-core";
 
 export const custom_user = mysqlTable("custom_user", {
@@ -98,8 +99,8 @@ export const twoFactor = mysqlTable(
     lockedUntil: timestamp("locked_until", { fsp: 3 }),
   },
   (table) => [
+    uniqueIndex("twoFactor_userId_unique").on(table.userId),
     index("twoFactor_secret_idx").on(table.secret),
-    index("twoFactor_userId_idx").on(table.userId),
   ],
 );
 

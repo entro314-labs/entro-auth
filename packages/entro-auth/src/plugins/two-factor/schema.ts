@@ -32,9 +32,6 @@ export const schema = {
 					model: "user",
 					field: "id",
 				},
-				// One row an account: two calls that start a setup at the same
-				// moment cannot both write one. Unique implies the index.
-				unique: true,
 			},
 			verified: {
 				type: "boolean",
@@ -58,5 +55,12 @@ export const schema = {
 				returned: false,
 			},
 		},
+		// One row an account: of two calls that start a setup at the same moment
+		// the database refuses the second. Declared on the table, with a name of
+		// its own, so that a migration adds it to a database created before it,
+		// beside the plain index on `userId` such a database has.
+		indexes: [
+			{ name: "twoFactor_userId_unique", fields: ["userId"], unique: true },
+		],
 	},
 } satisfies EntroAuthPluginDBSchema;
