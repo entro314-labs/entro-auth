@@ -66,8 +66,8 @@
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-mcp": "workspace:*",
     "@entro314labs/entro-auth-oauth-provider": "workspace:*",
-    "@modelcontextprotocol/client": "2.3.1",
-    "@modelcontextprotocol/server": "2.3.1",
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/server": "2.4.0",
     "@entro314labs/entro-auth": "workspace:*",
     "listhen": "^1.9.0",
     "tsdown": "catalog:"
