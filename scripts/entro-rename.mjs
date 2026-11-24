@@ -65,6 +65,9 @@ const STRIPPED_PATHS = [
 	// Upstream's logo.
 	"banner-dark.png",
 	"banner-light.png",
+	// Bots that would open pull requests against this repository.
+	".github/dependabot.yml",
+	".github/renovate.json5",
 ];
 
 /**
