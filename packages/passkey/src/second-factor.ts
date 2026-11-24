@@ -230,8 +230,9 @@ async function checkAssertion(
  *   One that has become an authenticator app setup since it was read is left
  *   alone.
  * - Whether two-factor is on is read from the database, not from the session.
- *   While it is off the row is unfinished whatever it says, so a call that
- *   failed after marking the row is finished by the next one.
+ * - The mark is a step taken once, from unfinished to finished. A row that
+ *   was finished and left behind with two-factor off is not finished again:
+ *   `enable`, which asks for the password, starts over.
  * - A delete of the last passkey may see two-factor still off. It checks again
  *   after it deletes, and this checks after it turns two-factor on, so one of
  *   the two sees the other.
@@ -248,12 +249,17 @@ async function finishPasskeySetup(
 	if (!twoFactor || twoFactor.secret !== BACKUP_CODES_ONLY) return null;
 	const { adapter, internalAdapter } = ctx.context;
 	const isOn = await twoFactorIsOn(ctx, session.userId);
-	if (isOn && twoFactor.verified !== false) return "finished";
+	// A row that was finished once is not a setup that is waiting. With
+	// two-factor off it was left behind, by turning two-factor off or by a
+	// write that failed: whoever holds a session and the key must not turn
+	// two-factor on without the password, which `enable` asks for.
+	if (twoFactor.verified !== false) return isOn ? "finished" : null;
 	const marked = await adapter.incrementOne<TwoFactorTable>({
 		model: twoFactorTable,
 		where: [
 			{ field: "id", value: twoFactor.id },
 			{ field: "secret", value: BACKUP_CODES_ONLY },
+			{ field: "verified", value: false },
 		],
 		increment: {},
 		set: { verified: true },

@@ -257,29 +257,79 @@ describe("authenticator app setups started at the same moment", () => {
 		expect(await rows()).toEqual([{ ...before, verified: true }]);
 	});
 
-	it("is finished by the next code when turning two-factor on failed after the first", async () => {
-		const { auth, internalAdapter, headers, rows, isOn } = await signedIn();
+	it("is not finished by a second code when turning two-factor on failed after the first: it is started over", async () => {
+		const { auth, internalAdapter, headers, start, rows, isOn } =
+			await signedIn();
+		const begin = async () => {
+			const started = await auth.api.enableTwoFactor({
+				body: { password: "test123456" },
+				headers,
+			});
+			if (started.method !== "totp") throw new Error("expected totp");
+			return started.totpURI;
+		};
+		const verify = async (totpURI: string) =>
+			auth.api.verifyTOTP({
+				body: { code: await codeFor(totpURI) },
+				headers,
+				asResponse: true,
+			});
+		const first = await begin();
+		// The row is marked as proved, then the account is not updated.
+		vi.spyOn(internalAdapter, "updateUser").mockRejectedValueOnce(
+			new Error("the database went away"),
+		);
+		await expect(verify(first)).rejects.toThrow("the database went away");
+		expect(await rows()).toMatchObject([{ verified: true }]);
+		expect(await isOn()).toBe(false);
+
+		// A setup is finished once. What is left is not one that is waiting.
+		const again = await verify(first);
+		expect(await again.json()).toMatchObject({ code: "TOTP_NOT_ENABLED" });
+		expect(await isOn()).toBe(false);
+
+		// Starting over asks for the password, and gives a new secret.
+		expect((await start()).status).toBe(200);
+		const second = await begin();
+		expect((await verify(second)).status).toBe(200);
+		expect(await isOn()).toBe(true);
+	});
+
+	it("does not turn two-factor on again with the app of a row that turning it off left behind", async () => {
+		const { auth, adapter, headers, rows, isOn } = await signedIn();
 		const started = await auth.api.enableTwoFactor({
 			body: { password: "test123456" },
 			headers,
 		});
 		if (started.method !== "totp") throw new Error("expected totp");
-		const verify = async () =>
-			auth.api.verifyTOTP({
-				body: { code: await codeFor(started.totpURI) },
-				headers,
-			});
-		// The row is marked as proved, then the account is not updated.
-		vi.spyOn(internalAdapter, "updateUser").mockRejectedValueOnce(
+		const on = await auth.api.verifyTOTP({
+			body: { code: await codeFor(started.totpURI) },
+			headers,
+			asResponse: true,
+		});
+		const session = convertSetCookieToCookie(on.headers);
+		// Two-factor is turned off, and the row is not deleted.
+		vi.spyOn(adapter, "delete").mockRejectedValueOnce(
 			new Error("the database went away"),
 		);
-		await expect(verify()).rejects.toThrow("the database went away");
+		await expect(
+			auth.api.disableTwoFactor({
+				body: { password: "test123456" },
+				headers: session,
+			}),
+		).rejects.toThrow("the database went away");
 		expect(await rows()).toMatchObject([{ verified: true }]);
 		expect(await isOn()).toBe(false);
 
-		await verify();
+		// Whoever holds a session and the app does not hold the password.
+		const again = await auth.api.verifyTOTP({
+			body: { code: await codeFor(started.totpURI) },
+			headers: session,
+			asResponse: true,
+		});
 
-		expect(await isOn()).toBe(true);
+		expect(await again.json()).toMatchObject({ code: "TOTP_NOT_ENABLED" });
+		expect(await isOn()).toBe(false);
 	});
 
 	it("is started over by the next try when turning two-factor on failed", async () => {

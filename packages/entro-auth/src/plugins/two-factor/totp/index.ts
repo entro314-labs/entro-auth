@@ -344,24 +344,39 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 			}
 
-			// Enrollment mode: the row has not been verified yet, or two-factor is
-			// off, which makes any row a setup that was not finished (a write
-			// that failed after an earlier code was checked, for one).
-			// This covers fresh TOTP setup, adding TOTP to an account that has
-			// two-factor on another way, and pre-migration rows where verified
-			// is null/undefined.
 			// Whether two-factor is on is read from the database: a session can
 			// lag behind it.
 			const isOn = await twoFactorIsOn(ctx, user.id);
-			if (twoFactor.verified !== true || !isOn) {
-				// Guarded on the secret the code was checked against: a setup
-				// that another call replaced meanwhile is not the one that was
-				// proved, and must not be marked so, nor turn two-factor on.
+			if (twoFactor.verified === true) {
+				// A row that was proved once is not a setup that is waiting.
+				// With two-factor off it was left behind, by turning two-factor
+				// off or by a write that failed, and whoever holds its app and
+				// a session must not turn two-factor on without the password.
+				// `enable` asks for it, and starts over.
+				if (!isOn && session.session) {
+					throw APIError.from(
+						"BAD_REQUEST",
+						TWO_FACTOR_ERROR_CODES.TOTP_NOT_ENABLED,
+					);
+				}
+			} else {
+				// Enrollment mode: the row has not been verified yet. This covers
+				// a fresh setup, adding an app to an account that has two-factor
+				// on another way, and pre-migration rows where verified is
+				// null/undefined.
+				//
+				// Marking it is a step taken once: guarded on the secret the
+				// code was checked against, so a setup that another call
+				// replaced meanwhile is not the one that was proved, and on the
+				// row still being unverified, so of two calls one finishes it.
 				const proved = await ctx.context.adapter.incrementOne<TwoFactorTable>({
 					model: twoFactorTable,
 					where: [
 						{ field: "id", value: twoFactor.id },
 						{ field: "secret", value: twoFactor.secret },
+						...(twoFactor.verified === false
+							? [{ field: "verified", value: false }]
+							: []),
 					],
 					increment: {},
 					set: { verified: true },
@@ -372,8 +387,10 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 						TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
 					);
 				}
-				// Retry-safe: if what follows fails, the row is verified with
-				// two-factor off, and the next code comes through here again.
+				// If what follows fails, the row is proved with two-factor off:
+				// not turned back, since a write that reported a failure may
+				// have landed, and sign in refuses an app that is not proved.
+				// The setup is started over with `enable`.
 				if (!isOn && session.session) {
 					const activeSession = session.session;
 					const updatedUser = await ctx.context.internalAdapter.updateUser(
