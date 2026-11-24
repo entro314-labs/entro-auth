@@ -25,6 +25,7 @@ import type { Passkey, PasskeyOptions } from "./types";
  * unless they are asked to, so nothing can make one wait for the other.
  * The rule is therefore checked again after the delete, and a delete that
  * broke it is put back. Whatever the order, at least one passkey is left.
+ * It comes back under the id it had, where the database takes one it is given.
  */
 export async function deletePasskeyUnlessOnlySecondFactor(
 	ctx: GenericEndpointContext,
@@ -70,11 +71,20 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 	});
 	await adapter.delete({ model: "passkey", where: byId });
 	if (removed && (await passkeysLeft()) === 0 && (await needsPasskey())) {
-		await adapter.create<Passkey>({
-			model: "passkey",
-			data: removed,
-			forceAllowId: true,
-		});
+		try {
+			await adapter.create<Passkey>({
+				model: "passkey",
+				data: removed,
+				forceAllowId: true,
+			});
+		} catch (error) {
+			// Nothing here can undo it: say exactly what is missing.
+			ctx.context.logger.error(
+				`Passkey ${passkeyId} of user ${userId} was removed while it was the account's only second factor and could not be put back. Two-factor is on with no passkey.`,
+				error,
+			);
+			throw error;
+		}
 		throw refuse();
 	}
 }

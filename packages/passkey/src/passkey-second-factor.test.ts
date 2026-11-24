@@ -540,8 +540,115 @@ describe("turning two-factor on with a passkey", () => {
 		).not.toMatchObject({ twoFactorEnabled: true });
 	});
 
+	it("starts over on a row that two-factor being off left behind", async () => {
+		const { user, testUser, session, call, ctx, isOn, row } = await started();
+		// As a turn-off that failed halfway leaves it, or a setup from before
+		// rows said whether they were finished.
+		await ctx.adapter.update({
+			model: "twoFactor",
+			where: [{ field: "userId", value: user.id }],
+			update: { verified: true },
+		});
+
+		const again = await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "passkey",
+		});
+
+		expect(again.body.backupCodes).toHaveLength(10);
+		expect((await row())?.verified).toBe(false);
+		expect(await isOn()).toBe(false);
+	});
+
+	it("does not vouch for an authenticator app that took the setup's place meanwhile", async () => {
+		let meanwhile = async () => {};
+		const { user, session, answer, isOn, row, ctx } = await started({
+			passkey: {
+				secondFactor: true,
+				authentication: { afterVerification: () => meanwhile() },
+			},
+		});
+		// Between the key being checked and the setup being finished.
+		meanwhile = async () => {
+			await ctx.adapter.update({
+				model: "twoFactor",
+				where: [{ field: "userId", value: user.id }],
+				update: { secret: "an authenticator app's secret" },
+			});
+		};
+
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+
+		expect(await isOn()).toBe(false);
+		expect(await row()).toMatchObject({ verified: false });
+	});
+
+	it("stays off when the last passkey is removed while it is being used", async () => {
+		let meanwhile = async () => {};
+		const { key, session, answer, isOn, row, ctx } = await started({
+			passkey: {
+				secondFactor: true,
+				authentication: { afterVerification: () => meanwhile() },
+			},
+		});
+		// The delete saw two-factor off, so nothing stopped it.
+		meanwhile = async () => {
+			await ctx.adapter.delete({
+				model: "passkey",
+				where: [{ field: "id", value: key.id }],
+			});
+		};
+
+		const proved = await answer(session.headers, "ada-key");
+
+		expect(proved.body.code).toBe("PASSKEY_NOT_FOUND");
+		expect(await isOn()).toBe(false);
+		expect((await row())?.verified).toBe(false);
+	});
+
+	it("withdraws a setup that another request started at the same moment", async () => {
+		const { user, testUser, addPasskey, password, call, ctx } = await setup();
+		await addPasskey(user.id, "ada-key");
+		const session = await password();
+		const create = ctx.adapter.create.bind(ctx.adapter);
+		vi.spyOn(ctx.adapter, "create").mockImplementation((async (
+			query: Parameters<typeof create>[0],
+		) => {
+			const created = await create(query);
+			// The other request, between this one's write and its second look.
+			if (query.model === "twoFactor") {
+				await create({
+					model: "twoFactor",
+					data: {
+						userId: user.id,
+						secret: "",
+						backupCodes: "the other request's codes",
+						verified: false,
+					},
+				});
+			}
+			return created;
+		}) as typeof ctx.adapter.create);
+
+		const begun = await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "passkey",
+		});
+
+		expect(begun.status).toBe(409);
+		expect(begun.body.code).toBe("SETUP_ALREADY_STARTED");
+		// Its own row is withdrawn, so nobody keeps codes that may not be stored.
+		const rows = await ctx.adapter.findMany<{ backupCodes: string }>({
+			model: "twoFactor",
+			where: [{ field: "userId", value: user.id }],
+		});
+		expect(rows.map((row) => row.backupCodes)).toEqual([
+			"the other request's codes",
+		]);
+	});
+
 	it("replaces a setup that was left, with new codes", async () => {
-		const { testUser, session, begun, call, answer, password } =
+		const { testUser, session, begun, call, answer, password, isOn } =
 			await started();
 		const again = await call(session.headers, "/two-factor/enable", {
 			password: testUser.password,
@@ -549,7 +656,8 @@ describe("turning two-factor on with a passkey", () => {
 		});
 		expect(again.body.backupCodes).toHaveLength(10);
 		expect(again.body.backupCodes).not.toEqual(begun.body.backupCodes);
-		await answer(session.headers, "ada-key");
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+		expect(await isOn()).toBe(true);
 
 		// The first setup's codes went with it.
 		const pending = await password();
@@ -619,13 +727,51 @@ describe("an account whose second step is a passkey", () => {
 		expect(totp.body.code).toBe("TOTP_NOT_ENABLED");
 	});
 
-	it("can add an authenticator app later", async () => {
-		const { testUser, session, call } = await withTwoFactorByPasskey();
+	it("keeps its backup codes when an authenticator app is added", async () => {
+		const { testUser, session, backupCodes, password, call } =
+			await withTwoFactorByPasskey();
 		const app = await call(session.headers, "/two-factor/enable", {
 			password: testUser.password,
 		});
 		expect(app.body.method).toBe("totp");
 		expect(app.body.totpURI).toContain("otpauth://");
+		// The app setup may be left unfinished: the codes the person kept are
+		// shown again, and still work.
+		expect(app.body.backupCodes).toEqual(backupCodes);
+		const pending = await password();
+		const recovered = await call(
+			pending.headers,
+			"/two-factor/verify-backup-code",
+			{ code: backupCodes[0] },
+		);
+		expect(recovered.status).toBe(200);
+	});
+
+	it("gets its last passkey back when another request removed the other one meanwhile", async () => {
+		const { user, first, addPasskey, remove, ctx } =
+			await withTwoFactorByPasskey();
+		const second = await addPasskey(user.id, "ada-second-key");
+		const drop = ctx.adapter.delete.bind(ctx.adapter);
+		vi.spyOn(ctx.adapter, "delete").mockImplementation(async (query) => {
+			await drop(query);
+			// The other request, between this one's delete and its second look.
+			if (query.model === "passkey") {
+				await drop({
+					model: "passkey",
+					where: [{ field: "id", value: second.id }],
+				});
+			}
+		});
+
+		const removed = await remove(first.id);
+
+		expect(removed.body.code).toBe("ONLY_SECOND_FACTOR");
+		expect(
+			await ctx.adapter.findMany<Passkey>({
+				model: "passkey",
+				where: [{ field: "userId", value: user.id }],
+			}),
+		).toMatchObject([{ id: first.id, credentialID: "ada-key" }]);
 	});
 
 	it("cannot remove its last passkey, which nobody could sign in without", async () => {
@@ -729,6 +875,6 @@ describe("passkeys as a second step only", () => {
 				createSession: true,
 			},
 		);
-		expect(registered.status).not.toBe(200);
+		expect(registered.body.code).toBe("SIGN_IN_DISABLED");
 	});
 });

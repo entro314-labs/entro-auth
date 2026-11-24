@@ -362,7 +362,9 @@ showBackupCodes(data.backupCodes);
 await authClient.passkey.verifySecondFactor();
 ```
 
-The second call proves the person still holds the key, so two-factor cannot be turned on with a passkey that was lost. The backup codes are the way in on the day the key is not at hand: a password sign in to such an account is answered with `twoFactorBackupCodes: true`, and `authClient.twoFactor.verifyBackupCode` takes the step. A setup that is never finished changes nothing, and starting again replaces its codes. An authenticator app can be added later with `twoFactor.enable({ password })`; that issues new backup codes.
+The second call proves the person still holds the key, so two-factor cannot be turned on with a passkey that was lost. The backup codes are the way in on the day the key is not at hand: a password sign in to such an account is answered with `twoFactorBackupCodes: true`, and `authClient.twoFactor.verifyBackupCode` takes the step. A setup that is never finished changes nothing, and starting again replaces its codes. Two setups started at the same moment do not both stand: a call that does not find its own setup stored withdraws it and answers `SETUP_ALREADY_STARTED`, so nobody keeps codes that were not stored. If the account's last passkey is removed while the setup is being finished, two-factor stays off.
+
+An authenticator app can be added later with `twoFactor.enable({ password })`. The backup codes the account already has are kept and shown again, so an app setup that is left unfinished takes nothing away.
 
 The step is the two-factor plugin's own challenge, so it shares its rules:
 
@@ -381,7 +383,7 @@ Any registered passkey can also sign in on its own, which skips the password. To
 passkey({ secondFactor: true, disableSignIn: true })
 ```
 
-The sign-in routes then answer `SIGN_IN_DISABLED`. Registering a passkey while signed in, and the second step, work as before. This is one setting for the whole server: a single account cannot hold one passkey that signs in and another that does not.
+The sign-in routes then answer `SIGN_IN_DISABLED`, and so does registering a passkey with `createSession`, before its challenge is spent. Registering a passkey while signed in, and the second step, work as before. This is one setting for the whole server: a single account cannot hold one passkey that signs in and another that does not.
 
 ### Conditional UI
 

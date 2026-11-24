@@ -664,6 +664,9 @@ export const verifyPasskeyRegistration = (options: RequiredPassKeyOptions) => {
 			},
 		},
 		async (ctx) => {
+			// Registering with `createSession` signs in with the new passkey.
+			// Refused before the challenge is spent or a hook has run.
+			if (ctx.body.createSession) assertSignInOffered(options);
 			const resp = ctx.body.response;
 			const expectedOrigin = getExpectedOrigins(
 				options,
@@ -809,8 +812,6 @@ export const verifyPasskeyRegistration = (options: RequiredPassKeyOptions) => {
 						);
 					}
 
-					// Registering with `createSession` signs in with the new passkey.
-					if (ctx.body.createSession) assertSignInOffered(options);
 					const user = ctx.body.createSession
 						? await ctx.context.internalAdapter.findUserById(targetUserId)
 						: null;

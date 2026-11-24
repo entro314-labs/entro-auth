@@ -223,15 +223,21 @@ async function checkAssertion(
  * secret. A pending authenticator app is proved by its own code, and a passkey
  * must not vouch for it.
  *
+ * Adapters run without transactions unless they are asked to, so each step is
+ * safe against a request running beside it:
+ * - The row is claimed with a guarded write. One that has become an
+ *   authenticator app setup since it was read is left alone.
+ * - Whether two-factor is on is read from the database, not from the session.
+ * - A delete of the last passkey may see two-factor still off. It checks again
+ *   after it deletes, and this checks after it turns two-factor on, so one of
+ *   the two sees the other.
+ *
  * @returns The rotated session when this turned two-factor on, as the other
  * methods rotate it; otherwise nothing.
  */
 async function finishPasskeySetup(
 	ctx: GenericEndpointContext,
-	current: {
-		session: Session;
-		user: User & { twoFactorEnabled?: boolean | null };
-	},
+	session: Session,
 	twoFactor: TwoFactorTable | null,
 ) {
 	if (
@@ -241,30 +247,52 @@ async function finishPasskeySetup(
 	) {
 		return null;
 	}
-	let rotated: { token: string; user: Record<string, unknown> } | null = null;
-	if (!current.user.twoFactorEnabled) {
-		const user = await ctx.context.internalAdapter.updateUser(current.user.id, {
-			twoFactorEnabled: true,
-		});
-		const session = await ctx.context.internalAdapter.createSession(
-			current.user.id,
-			false,
-			current.session,
-		);
-		await setSessionCookie(ctx, { session, user });
-		await ctx.context.internalAdapter.deleteSession(current.session.token);
-		rotated = {
-			token: session.token,
-			user: parseUserOutput(ctx.context.options, user),
-		};
-	}
-	// Last, so a failure above leaves a setup that can be finished again.
-	await ctx.context.adapter.update({
+	const { adapter, internalAdapter } = ctx.context;
+	const row = [{ field: "id", value: twoFactor.id }];
+	const claimed = await adapter.incrementOne<TwoFactorTable>({
 		model: twoFactorTable,
-		update: { verified: true },
-		where: [{ field: "id", value: twoFactor.id }],
+		where: [
+			...row,
+			{ field: "secret", value: BACKUP_CODES_ONLY },
+			{ field: "verified", value: false },
+		],
+		increment: {},
+		set: { verified: true },
 	});
-	return rotated;
+	if (!claimed) return null;
+	const stored: (User & { twoFactorEnabled?: boolean | null }) | null =
+		await internalAdapter.findUserById(session.userId);
+	if (!stored || stored.twoFactorEnabled) return null;
+
+	const user = await internalAdapter.updateUser(session.userId, {
+		twoFactorEnabled: true,
+	});
+	const passkeys = await adapter.count({
+		model: "passkey",
+		where: [{ field: "userId", value: session.userId }],
+	});
+	if (passkeys === 0) {
+		await internalAdapter.updateUser(session.userId, {
+			twoFactorEnabled: false,
+		});
+		await adapter.update({
+			model: twoFactorTable,
+			where: row,
+			update: { verified: false },
+		});
+		throw APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND);
+	}
+	const rotated = await internalAdapter.createSession(
+		session.userId,
+		false,
+		session,
+	);
+	await setSessionCookie(ctx, { session: rotated, user });
+	await internalAdapter.deleteSession(session.token);
+	return {
+		token: rotated.token,
+		user: parseUserOutput(ctx.context.options, user),
+	};
 }
 
 const verifyPasskeySecondFactorBodySchema = z.object({
@@ -359,7 +387,7 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 			if (session.session) {
 				const finished = await finishPasskeySetup(
 					ctx,
-					{ session: session.session, user: session.user },
+					session.session,
 					twoFactor,
 				);
 				if (finished) return ctx.json(finished);
