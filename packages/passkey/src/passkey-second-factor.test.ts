@@ -52,6 +52,10 @@ async function setup(
 		cookieCache?: boolean;
 		/** Sessions are then served from this store, not from the database. */
 		secondaryStorage?: boolean;
+		/** Verification values are then written to the database as well. */
+		verificationInDatabase?: boolean;
+		/** The database numbers its own rows. */
+		serialIds?: boolean;
 	} = {},
 ) {
 	const stored = new Map<string, string>();
@@ -81,6 +85,12 @@ async function setup(
 			: {}),
 		...(options.cookieCache
 			? { session: { cookieCache: { enabled: true, maxAge: 300 } } }
+			: {}),
+		...(options.verificationInDatabase
+			? { verification: { storeInDatabase: true } }
+			: {}),
+		...(options.serialIds
+			? { advanced: { database: { generateId: "serial" as const } } }
 			: {}),
 		plugins: [
 			twoFactor(
@@ -828,6 +838,43 @@ describe("turning two-factor on with a passkey", () => {
 		expect(again.body.backupCodes).toHaveLength(10);
 	});
 
+	it("stands when new backup codes are asked for while it is being written, and shows none", async () => {
+		const { testUser, user, addPasskey, password, call, ctx } = await setup({
+			sendOTP: true,
+		});
+		await addPasskey(user.id, "ada-key");
+		const session = await password();
+		await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "otp",
+		});
+		const create = ctx.adapter.create.bind(ctx.adapter);
+		vi.spyOn(ctx.adapter, "create").mockImplementation((async (
+			query: Parameters<typeof create>[0],
+		) => {
+			const created = await create(query);
+			// `generateBackupCodes`, between this call's write and its
+			// second look: whoever asked was shown the new codes.
+			if (query.model === "twoFactor") {
+				await ctx.adapter.update({
+					model: "twoFactor",
+					where: [{ field: "id", value: created.id }],
+					update: { backupCodes: "the codes asked for meanwhile" },
+				});
+			}
+			return created;
+		}) as typeof ctx.adapter.create);
+
+		const begun = await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "passkey",
+		});
+
+		// Not a conflict that leaves its row behind: the setup is there.
+		expect(begun.status).toBe(200);
+		expect(begun.body).toEqual({ method: "passkey" });
+	});
+
 	it("answers conflict when another request started a setup at the same moment", async () => {
 		const { user, testUser, addPasskey, password, call, ctx } = await setup();
 		await addPasskey(user.id, "ada-key");
@@ -1184,6 +1231,37 @@ describe("an account whose second step is a passkey", () => {
 
 		expect((await remove(second.id)).body).toEqual({ status: true });
 		expect((await remove(third.id)).body).toEqual({ status: true });
+	});
+
+	it("claims in the secondary storage where the database numbers its own rows", async () => {
+		// A row cannot be the claim there: its id is the database's to choose,
+		// so nothing would refuse a second one.
+		const { user, addPasskey, requireSecondStep, password, call, ctx } =
+			await setup({
+				secondaryStorage: true,
+				verificationInDatabase: true,
+				serialIds: true,
+			});
+		const first = await addPasskey(user.id, "ada-key");
+		await addPasskey(user.id, "ada-second-key");
+		const session = await password();
+		await requireSecondStep();
+		await ctx.secondaryStorage?.increment(
+			`passkey-second-factor-${user.id}`,
+			30,
+		);
+
+		const removed = await call(session.headers, "/passkey/delete-passkey", {
+			id: String(first.id),
+		});
+
+		expect(removed.body.code).toBe("SECOND_FACTOR_CHANGE_IN_PROGRESS");
+	});
+
+	it("does not start where nothing can make the claim one request's alone", async () => {
+		await expect(setup({ serialIds: true })).rejects.toThrow(
+			/secondFactor.*generateId/s,
+		);
 	});
 
 	it("claims in the secondary storage when verification values are kept only there", async () => {

@@ -1,5 +1,8 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { APIError } from "@entro-auth/core/error";
+import type {
+	EntroAuthOptions,
+	GenericEndpointContext,
+} from "@entro-auth/core";
+import { APIError, EntroAuthError } from "@entro-auth/core/error";
 import type {
 	TwoFactorOptions,
 	TwoFactorTable,
@@ -8,6 +11,27 @@ import { BACKUP_CODES_ONLY } from "entro-auth/plugins/two-factor";
 import type { User } from "entro-auth/types";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { PasskeyOptions } from "./types";
+
+/**
+ * Refuses to start `secondFactor` where no claim on an account can be one
+ * request's alone: a database that numbers its own rows, and no secondary
+ * storage. Without the claim, two requests could remove an account's last two
+ * passkeys at the same moment.
+ */
+export function assertSecondFactorClaimable(
+	options: PasskeyOptions,
+	auth: Pick<EntroAuthOptions, "advanced" | "secondaryStorage">,
+) {
+	if (
+		options.secondFactor &&
+		auth.advanced?.database?.generateId === "serial" &&
+		!auth.secondaryStorage
+	) {
+		throw new EntroAuthError(
+			'passkey({ secondFactor: true }) cannot be used with `advanced.database.generateId: "serial"` unless a secondary storage is configured. It needs one of them to make sure an account is not left without its last passkey.',
+		);
+	}
+}
 
 /** Longer than a request takes: the claim of one that died is gone by then. */
 const CLAIM_SECONDS = 30;
@@ -20,9 +44,15 @@ const CLAIM_SECONDS = 30;
  * without transactions unless they are asked to, so two such calls at the
  * same moment would each look before the other wrote, and nothing done
  * afterwards can be relied on to put that right. So a call first claims the
- * account, and the store decides who has it in one step: a row only one
- * call can create, or a counter only one call takes from nothing to one
- * where verification values are kept in a secondary storage alone.
+ * account, and the store decides who has it in one step: a counter only one
+ * call takes from nothing to one, in the secondary storage when there is
+ * one, or else a row only one call can create.
+ *
+ * That row is one call's alone because its id is derived from the account.
+ * A database that numbers its own rows gives it another id, and would take a
+ * second: {@link assertSecondFactorClaimable} refuses that configuration. The
+ * in-memory adapter, which is for development, does not refuse a second row
+ * either.
  *
  * The claim is released when the change is done. One whose holder never got
  * that far expires, and is then taken over.
@@ -35,11 +65,11 @@ export async function withSecondFactorClaim<T>(
 	userId: string,
 	change: () => Promise<T>,
 ): Promise<T> {
-	const { adapter, internalAdapter, options, logger } = ctx.context;
+	const { adapter, internalAdapter, logger } = ctx.context;
 	const identifier = `passkey-second-factor-${userId}`;
-	const storage = options.verification?.storeInDatabase
-		? undefined
-		: ctx.context.secondaryStorage;
+	// A secondary storage is used wherever there is one: its counter is one
+	// request's alone whatever ids the database uses.
+	const storage = ctx.context.secondaryStorage;
 	const reserve = async (triesLeft = 2): Promise<boolean> => {
 		try {
 			return await internalAdapter.reserveVerificationValue({

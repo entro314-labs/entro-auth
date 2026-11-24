@@ -15,6 +15,7 @@ import {
 	generatePasskeySecondFactorOptions,
 	verifyPasskeySecondFactor,
 } from "./second-factor";
+import { assertSecondFactorClaimable } from "./second-factor-guard";
 import type { Passkey, PasskeyOptions } from "./types";
 import { wildcardHostCoversRpID } from "./utils";
 import { PACKAGE_VERSION } from "./version";
@@ -49,6 +50,7 @@ export const passkey = (options?: PasskeyOptions | undefined) => {
 		id: "passkey",
 		version: PACKAGE_VERSION,
 		init(ctx) {
+			assertSecondFactorClaimable(opts, ctx.options);
 			// Kept on this instance's context, since one plugin result can be shared.
 			return {
 				context: {
