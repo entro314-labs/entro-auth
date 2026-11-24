@@ -1,6 +1,7 @@
 import type * as iris from "@/lib/auth-flow";
 import type { SignInProps } from "@/registry/blocks/sign-in/sign-in";
-import type { SignInHandlers } from "../src";
+import type { SignupFormProps } from "@/registry/blocks/signup-form/signup-form";
+import type { SignInHandlers, SignUpHandlers } from "../src";
 import type * as fork from "../src/contract";
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -18,5 +19,7 @@ export type Seam = [
 	Assert<Same<iris.AuthAccount, fork.AuthAccount>>,
 	Assert<Same<iris.SecondFactorMethod, fork.SecondFactorMethod>>,
 	Assert<Same<iris.AuthResult, fork.AuthResult>>,
+	Assert<Same<iris.SignUpResult, fork.SignUpResult>>,
 	Assert<Fits<SignInHandlers, SignInProps>>,
+	Assert<Fits<SignUpHandlers, SignupFormProps>>,
 ];
