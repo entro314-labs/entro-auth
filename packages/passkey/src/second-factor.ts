@@ -29,6 +29,7 @@ import * as z from "zod";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { RequiredPassKeyOptions, StoredChallengeValue } from "./routes";
 import { expectedOriginUnavailable, resolveExtensions } from "./routes";
+import { withSecondFactorClaim } from "./second-factor-guard";
 import type { Passkey } from "./types";
 import { getExpectedOrigins, getRpID } from "./utils";
 
@@ -226,16 +227,14 @@ async function checkAssertion(
  *
  * Adapters run without transactions unless they are asked to, so each step is
  * safe against a request running beside it, and against stopping halfway:
- * - The row is marked with a write guarded on its being a passkey setup still.
- *   One that has become an authenticator app setup since it was read is left
- *   alone.
  * - Whether two-factor is on is read from the database, not from the session.
- * - The mark is a step taken once, from unfinished to finished. A row that
- *   was finished and left behind with two-factor off is not finished again:
- *   `enable`, which asks for the password, starts over.
- * - A delete of the last passkey may see two-factor still off. It checks again
- *   after it deletes, and this checks after it turns two-factor on, so one of
- *   the two sees the other.
+ * - The mark is a step taken once, from unfinished to finished, by a write
+ *   guarded on the row being a passkey setup still. A row that was finished
+ *   and left behind with two-factor off is not finished again: `enable`,
+ *   which asks for the password, starts over.
+ * - Two-factor is turned on under the account's claim, which removing a
+ *   passkey takes too. So the passkey that is counted is still there when
+ *   two-factor is on, and nothing has to be undone.
  *
  * @returns The rotated session when this turned two-factor on, as the other
  * methods rotate it; `"finished"` when two-factor was on already and the setup
@@ -249,50 +248,36 @@ async function finishPasskeySetup(
 	if (!twoFactor || twoFactor.secret !== BACKUP_CODES_ONLY) return null;
 	const { adapter, internalAdapter } = ctx.context;
 	const isOn = await twoFactorIsOn(ctx, session.userId);
-	// A row that was finished once is not a setup that is waiting. With
-	// two-factor off it was left behind, by turning two-factor off or by a
-	// write that failed: whoever holds a session and the key must not turn
-	// two-factor on without the password, which `enable` asks for.
 	if (twoFactor.verified !== false) return isOn ? "finished" : null;
-	const marked = await adapter.incrementOne<TwoFactorTable>({
-		model: twoFactorTable,
-		where: [
-			{ field: "id", value: twoFactor.id },
-			{ field: "secret", value: BACKUP_CODES_ONLY },
-			{ field: "verified", value: false },
-		],
-		increment: {},
-		set: { verified: true },
-	});
-	if (!marked) return null;
-	if (isOn) return "finished";
-
-	const user = await internalAdapter.updateUser(session.userId, {
-		twoFactorEnabled: true,
-	});
-	const passkeys = await adapter.count({
-		model: "passkey",
-		where: [{ field: "userId", value: session.userId }],
-	});
-	if (passkeys === 0) {
-		// Off again, and the row unmarked: as it was before this call.
-		await internalAdapter.updateUser(session.userId, {
-			twoFactorEnabled: false,
-		});
-		// Guarded as the mark was: a row that has become an authenticator
-		// app setup meanwhile is not this call's to change.
-		await adapter.incrementOne<TwoFactorTable>({
+	const mark = () =>
+		adapter.incrementOne<TwoFactorTable>({
 			model: twoFactorTable,
 			where: [
 				{ field: "id", value: twoFactor.id },
 				{ field: "secret", value: BACKUP_CODES_ONLY },
-				{ field: "verified", value: true },
+				{ field: "verified", value: false },
 			],
 			increment: {},
-			set: { verified: false },
+			set: { verified: true },
 		});
-		throw APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND);
-	}
+	if (isOn) return (await mark()) ? "finished" : null;
+
+	const user = await withSecondFactorClaim(ctx, session.userId, async () => {
+		const passkeys = await adapter.count({
+			model: "passkey",
+			where: [{ field: "userId", value: session.userId }],
+		});
+		if (passkeys === 0) {
+			throw APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND);
+		}
+		if (!(await mark())) return null;
+		// If this fails, the row is finished with two-factor off: not turned
+		// back, since a write that reported a failure may have landed.
+		return internalAdapter.updateUser(session.userId, {
+			twoFactorEnabled: true,
+		});
+	});
+	if (!user) return null;
 	const rotated = await internalAdapter.createSession(
 		session.userId,
 		false,

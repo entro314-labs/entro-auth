@@ -7,7 +7,98 @@ import type {
 import { BACKUP_CODES_ONLY } from "entro-auth/plugins/two-factor";
 import type { User } from "entro-auth/types";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
-import type { Passkey, PasskeyOptions } from "./types";
+import type { PasskeyOptions } from "./types";
+
+/** Longer than a request takes: the claim of one that died is gone by then. */
+const CLAIM_SECONDS = 30;
+
+/**
+ * Makes one change at a time to what an account's second step rests on.
+ *
+ * Removing a passkey and finishing a passkey setup each look before they
+ * write: is this the last passkey, is there a passkey at all. Adapters run
+ * without transactions unless they are asked to, so two such calls at the
+ * same moment would each look before the other wrote, and nothing done
+ * afterwards can be relied on to put that right. So a call first claims the
+ * account, and the store decides who has it in one step: a row only one
+ * call can create, or a counter only one call takes from nothing to one
+ * where verification values are kept in a secondary storage alone.
+ *
+ * The claim is released when the change is done. One whose holder never got
+ * that far expires, and is then taken over.
+ *
+ * @throws `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409) for a call that finds the
+ * account claimed. Nothing was changed: it can be sent again.
+ */
+export async function withSecondFactorClaim<T>(
+	ctx: GenericEndpointContext,
+	userId: string,
+	change: () => Promise<T>,
+): Promise<T> {
+	const { adapter, internalAdapter, options, logger } = ctx.context;
+	const identifier = `passkey-second-factor-${userId}`;
+	const storage = options.verification?.storeInDatabase
+		? undefined
+		: ctx.context.secondaryStorage;
+	const reserve = async (triesLeft = 2): Promise<boolean> => {
+		try {
+			return await internalAdapter.reserveVerificationValue({
+				identifier,
+				value: userId,
+				expiresAt: new Date(Date.now() + CLAIM_SECONDS * 1000),
+			});
+		} catch (error) {
+			// A row that was refused because the claim was there, and released
+			// before it could be looked at again, cannot be told from a write
+			// that failed. The first is settled by trying again.
+			if (triesLeft === 0) throw error;
+			return reserve(triesLeft - 1);
+		}
+	};
+	const claim = async () =>
+		storage
+			? (await storage.increment(identifier, CLAIM_SECONDS)) === 1
+			: reserve();
+
+	let claimed = await claim();
+	if (!claimed && !storage) {
+		// A row stays where a storage drops its key: one that has expired is
+		// removed, if it is still that one, and the claim is tried once more.
+		const held = await internalAdapter.findVerificationValue(identifier);
+		if (held && new Date(held.expiresAt).getTime() < Date.now()) {
+			await adapter.deleteMany({
+				model: "verification",
+				where: [
+					{ field: "id", value: held.id },
+					{ field: "expiresAt", operator: "lt", value: new Date() },
+				],
+			});
+			claimed = await claim();
+		}
+	}
+	if (!claimed) {
+		throw APIError.from(
+			"CONFLICT",
+			PASSKEY_ERROR_CODES.SECOND_FACTOR_CHANGE_IN_PROGRESS,
+		);
+	}
+	try {
+		return await change();
+	} finally {
+		// The change is done or refused by now, and its answer stands. A claim
+		// that cannot be released holds the account until it expires.
+		try {
+			await (storage
+				? storage.delete(identifier)
+				: internalAdapter.deleteVerificationByIdentifier(identifier));
+		} catch (error) {
+			logger.error(
+				`The claim on the second factor of user ${userId} could not be released. It expires in ${CLAIM_SECONDS} seconds.`,
+				error,
+			);
+		}
+	}
+}
 
 /**
  * Deletes a passkey of the signed-in account, unless that would leave the
@@ -21,12 +112,10 @@ import type { Passkey, PasskeyOptions } from "./types";
  * The account is read from the database, not from the session, which a cookie
  * cache can leave saying two-factor is off.
  *
- * Two requests can remove an account's last two passkeys at the same moment,
- * each seeing the other's still there. Adapters run without transactions
- * unless they are asked to, so nothing can make one wait for the other.
- * The rule is therefore checked again after the delete, and a delete that
- * broke it is put back. Whatever the order, at least one passkey is left.
- * It comes back under the id it had, where the database takes one it is given.
+ * Two requests could remove an account's last two passkeys at the same
+ * moment, each seeing the other's still there, and one could remove the last
+ * while a setup that needs it is being finished. The look and the delete are
+ * therefore made under the account's claim, as that finish is: one at a time.
  */
 export async function deletePasskeyUnlessOnlySecondFactor(
 	ctx: GenericEndpointContext,
@@ -42,8 +131,6 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 		return;
 	}
 	const byUser = [{ field: "userId", value: userId }];
-	const refuse = () =>
-		APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.ONLY_SECOND_FACTOR);
 
 	/** Whether the account needs a passkey to take its second step. */
 	const needsPasskey = async () => {
@@ -63,42 +150,19 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 		// An app that was set up to the end, not a row of backup codes alone.
 		return !(row && row.verified !== false && row.secret !== BACKUP_CODES_ONLY);
 	};
-	const passkeysLeft = () => adapter.count({ model: "passkey", where: byUser });
 
-	if ((await needsPasskey()) && (await passkeysLeft()) <= 1) throw refuse();
-	const removed = await adapter.findOne<Passkey>({
-		model: "passkey",
-		where: byId,
-	});
-	await adapter.delete({ model: "passkey", where: byId });
-	if (removed && (await passkeysLeft()) === 0 && (await needsPasskey())) {
-		const { id: _id, ...withoutId } = removed;
-		try {
-			await adapter
-				.create<Passkey>({
-					model: "passkey",
-					data: removed,
-					forceAllowId: true,
-				})
-				// A database that numbers its own rows can refuse the old id: the
-				// passkey then comes back under a new one, which changes nothing
-				// about the key.
-				.catch(() =>
-					adapter.create<Omit<Passkey, "id">, Passkey>({
-						model: "passkey",
-						data: withoutId,
-					}),
-				);
-		} catch (error) {
-			// Nothing here can undo it: say exactly what is missing.
-			ctx.context.logger.error(
-				`Passkey ${passkeyId} of user ${userId} was removed while it was the account's only second factor and could not be put back. Two-factor is on with no passkey.`,
-				error,
+	await withSecondFactorClaim(ctx, userId, async () => {
+		if (
+			(await needsPasskey()) &&
+			(await adapter.count({ model: "passkey", where: byUser })) <= 1
+		) {
+			throw APIError.from(
+				"BAD_REQUEST",
+				PASSKEY_ERROR_CODES.ONLY_SECOND_FACTOR,
 			);
-			throw error;
 		}
-		throw refuse();
-	}
+		await adapter.delete({ model: "passkey", where: byId });
+	});
 }
 
 /**
