@@ -1,5 +1,5 @@
 ---
-"entro-auth": minor
+"@entro314labs/entro-auth": minor
 ---
 
 **Breaking for custom One Tap callers:** `/one-tap/callback` now requires a single-use nonce from the new `POST /one-tap/nonce` endpoint, so each Google ID token signs in only once.

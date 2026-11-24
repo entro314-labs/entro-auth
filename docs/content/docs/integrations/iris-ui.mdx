@@ -4,7 +4,7 @@ title: Iris UI Integration
 description: Run the Iris UI sign-in, sign-up, account and organization blocks on an Entro Auth client.
 ---
 
-[Iris UI](https://irisui.dev) is a component registry: you copy its blocks into your app. Its auth blocks take async handlers and know nothing about the backend. `@entro-auth/iris` is the other half, the handlers that call an Entro Auth client.
+[Iris UI](https://irisui.dev) is a component registry: you copy its blocks into your app. Its auth blocks take async handlers and know nothing about the backend. `@entro314labs/entro-auth-iris` is the other half, the handlers that call an Entro Auth client.
 
 | Block                  | Handlers                                                 | What it covers                                                                                            |
 | ---------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
@@ -26,7 +26,7 @@ npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/log
 ```
 
 ```package-install
-@entro-auth/iris
+@entro314labs/entro-auth-iris
 ```
 
 ## Sign in
@@ -36,7 +36,7 @@ Name the methods your server has set up. The block offers those and no others.
 ```tsx title="app/sign-in/page.tsx"
 "use client";
 
-import { signInHandlers } from "@entro-auth/iris";
+import { signInHandlers } from "@entro314labs/entro-auth-iris";
 import { SignIn } from "@/components/iris/blocks/sign-in/sign-in";
 import { authClient } from "@/lib/auth-client";
 
@@ -104,7 +104,7 @@ With the [`twoFactor`](/docs/plugins/2fa) plugin and `twoFactorClient`, a passwo
 ```tsx title="app/reset-password/page.tsx"
 "use client";
 
-import { resetPasswordHandlers } from "@entro-auth/iris";
+import { resetPasswordHandlers } from "@entro314labs/entro-auth-iris";
 import { ResetPassword } from "@/components/iris/blocks/reset-password/reset-password";
 import { authClient } from "@/lib/auth-client";
 
@@ -126,7 +126,7 @@ A link that was used or ran out arrives without a token, and the block says so.
 ```tsx title="app/sign-up/page.tsx"
 "use client";
 
-import { signUpHandlers } from "@entro-auth/iris";
+import { signUpHandlers } from "@entro314labs/entro-auth-iris";
 import { SignupForm } from "@/components/iris/blocks/signup-form/signup-form";
 import { authClient } from "@/lib/auth-client";
 
@@ -192,8 +192,8 @@ The block draws the data it is given, so the page loads it, and loads it again a
 ```tsx title="app/account/security/page.tsx"
 "use client";
 
-import type { AccountSecurityData, AccountSecurityOptions } from "@entro-auth/iris";
-import { accountSecurityHandlers, loadAccountSecurity } from "@entro-auth/iris";
+import type { AccountSecurityData, AccountSecurityOptions } from "@entro314labs/entro-auth-iris";
+import { accountSecurityHandlers, loadAccountSecurity } from "@entro314labs/entro-auth-iris";
 import { useCallback, useEffect, useState } from "react";
 import { AccountSecurity } from "@/components/iris/blocks/account-security/account-security";
 import { authClient } from "@/lib/auth-client";
@@ -250,11 +250,11 @@ With the [`organization`](/docs/plugins/organization) plugin and `organizationCl
 ```tsx title="app/organization/members/page.tsx"
 "use client";
 
-import type { OrganizationMembersData } from "@entro-auth/iris";
+import type { OrganizationMembersData } from "@entro314labs/entro-auth-iris";
 import {
 	loadOrganizationMembers,
 	organizationMembersHandlers,
-} from "@entro-auth/iris";
+} from "@entro314labs/entro-auth-iris";
 import { useCallback, useEffect, useState } from "react";
 import { OrganizationMembers } from "@/components/iris/blocks/organization-members/organization-members";
 import { authClient } from "@/lib/auth-client";

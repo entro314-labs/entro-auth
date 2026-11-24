@@ -3,11 +3,11 @@ import type {
 	ClientStore,
 	EntroAuthClientOptions,
 	EntroAuthClientPlugin,
-} from "@entro-auth/core";
+} from "@entro314labs/entro-auth-core";
 import type {
 	DBFieldAttribute,
 	InferDBFieldsOutput,
-} from "@entro-auth/core/db";
+} from "@entro314labs/entro-auth-core/db";
 import type { InferFieldsInputClient } from "../db/field";
 import type { Auth, Session, User } from "../types";
 import type { StripEmptyObjects, UnionToIntersection } from "../types/helper";

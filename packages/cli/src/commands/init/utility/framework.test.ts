@@ -534,7 +534,9 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe("entro-auth/react");
+				expect(result?.authClient?.importPath).toBe(
+					"@entro314labs/entro-auth/react",
+				);
 			},
 		);
 
@@ -548,7 +550,9 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe("entro-auth/react");
+				expect(result?.authClient?.importPath).toBe(
+					"@entro314labs/entro-auth/react",
+				);
 			},
 		);
 
@@ -562,7 +566,9 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe("entro-auth/vue");
+				expect(result?.authClient?.importPath).toBe(
+					"@entro314labs/entro-auth/vue",
+				);
 			},
 		);
 
@@ -576,7 +582,9 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe("entro-auth/svelte");
+				expect(result?.authClient?.importPath).toBe(
+					"@entro314labs/entro-auth/svelte",
+				);
 			},
 		);
 
@@ -590,7 +598,9 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.authClient).not.toBeNull();
-				expect(result?.authClient?.importPath).toBe("entro-auth/solid");
+				expect(result?.authClient?.importPath).toBe(
+					"@entro314labs/entro-auth/solid",
+				);
 			},
 		);
 

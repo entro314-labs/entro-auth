@@ -15,17 +15,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  */
 const trust = vi.hoisted(() => ({ ca: "" }));
 
-vi.mock(import("@entro-auth/core/utils/host"), async (importOriginal) => ({
-	...(await importOriginal()),
-	classifyHost: (host: string) => {
-		const canonical = host.replace(/^\[|\]$/g, "");
-		return {
-			kind: "public",
-			literal: isIP(canonical) === 6 ? "ipv6" : "ipv4",
-			canonical,
-		};
-	},
-}));
+vi.mock(
+	import("@entro314labs/entro-auth-core/utils/host"),
+	async (importOriginal) => ({
+		...(await importOriginal()),
+		classifyHost: (host: string) => {
+			const canonical = host.replace(/^\[|\]$/g, "");
+			return {
+				kind: "public",
+				literal: isIP(canonical) === 6 ? "ipv6" : "ipv4",
+				canonical,
+			};
+		},
+	}),
+);
 vi.mock(import("node:https"), async (importOriginal) => {
 	const actual = await importOriginal();
 	const request = (

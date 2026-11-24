@@ -1,4 +1,4 @@
-import { APIError } from "@entro-auth/core/error";
+import { APIError } from "@entro314labs/entro-auth-core/error";
 
 export interface ErrorDef {
 	readonly code: string;

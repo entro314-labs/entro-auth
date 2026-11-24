@@ -1,4 +1,4 @@
-import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
+import type { EntroAuthPluginDBSchema } from "@entro314labs/entro-auth-core/db";
 import * as z from "zod";
 
 export const DEVICE_AUTHORIZATION_CODE_MAX_LENGTH = 191;

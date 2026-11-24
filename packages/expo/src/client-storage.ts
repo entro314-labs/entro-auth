@@ -1,4 +1,4 @@
-import { logger } from "@entro-auth/core/env";
+import { logger } from "@entro314labs/entro-auth-core/env";
 import type * as SecureStore from "expo-secure-store";
 
 /**

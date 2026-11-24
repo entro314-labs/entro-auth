@@ -1,5 +1,5 @@
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { isAPIError } from "@entro-auth/core/utils/is-api-error";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
 import { calculateJwkThumbprint, decodeJwt, decodeProtectedHeader } from "jose";
 import * as z from "zod";
 import { CLOCK_SKEW_TOLERANCE_SEC, TABLE } from "../../constants";

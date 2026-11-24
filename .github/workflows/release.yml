@@ -85,7 +85,7 @@ jobs:
 
       - name: Install shared release tooling
         if: inputs.use_shared_tooling
-        run: pnpm --dir .release-tooling install --frozen-lockfile --filter @entro-auth/release-tooling
+        run: pnpm --dir .release-tooling install --frozen-lockfile --filter @entro314labs/entro-auth-release-tooling
 
       - name: Resolve release tooling
         env:

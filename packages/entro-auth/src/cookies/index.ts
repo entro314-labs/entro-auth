@@ -8,11 +8,11 @@ import type {
 	EntroAuthCookies,
 	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@entro-auth/core";
-import { env, isProduction } from "@entro-auth/core/env";
-import { EntroAuthError } from "@entro-auth/core/error";
-import { filterOutputFields } from "@entro-auth/core/utils/db";
-import { safeJSONParse } from "@entro-auth/core/utils/json";
+} from "@entro314labs/entro-auth-core";
+import { env, isProduction } from "@entro314labs/entro-auth-core/env";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { filterOutputFields } from "@entro314labs/entro-auth-core/utils/db";
+import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
 import type { CookieOptions } from "better-call";
 import type { JSONWebKeySet, JWTPayload } from "jose";
 import { shouldBindAccountCookieToSessionUser } from "../context/store-capabilities";

@@ -231,25 +231,25 @@ export function isMaintenanceBranch(branch: string): boolean {
 
 const SCOPE_TO_PACKAGE = new Map(
 	Object.entries({
-		ciba: "@entro-auth/ciba",
-		"agent-auth": "@entro-auth/agent-auth",
-		cimd: "@entro-auth/cimd",
-		sso: "@entro-auth/sso",
-		scim: "@entro-auth/scim",
-		passkey: "@entro-auth/passkey",
-		"oauth-provider": "@entro-auth/oauth-provider",
-		stripe: "@entro-auth/stripe",
-		"api-key": "@entro-auth/api-key",
-		expo: "@entro-auth/expo",
-		electron: "@entro-auth/electron",
-		i18n: "@entro-auth/i18n",
-		"test-utils": "@entro-auth/test-utils",
-		"drizzle-adapter": "@entro-auth/drizzle-adapter",
-		"prisma-adapter": "@entro-auth/prisma-adapter",
-		"kysely-adapter": "@entro-auth/kysely-adapter",
-		"mongo-adapter": "@entro-auth/mongo-adapter",
-		"memory-adapter": "@entro-auth/memory-adapter",
-		"redis-storage": "@entro-auth/redis-storage",
+		ciba: "@entro314labs/entro-auth-ciba",
+		"agent-auth": "@entro314labs/entro-auth-agent-auth",
+		cimd: "@entro314labs/entro-auth-cimd",
+		sso: "@entro314labs/entro-auth-sso",
+		scim: "@entro314labs/entro-auth-scim",
+		passkey: "@entro314labs/entro-auth-passkey",
+		"oauth-provider": "@entro314labs/entro-auth-oauth-provider",
+		stripe: "@entro314labs/entro-auth-stripe",
+		"api-key": "@entro314labs/entro-auth-api-key",
+		expo: "@entro314labs/entro-auth-expo",
+		electron: "@entro314labs/entro-auth-electron",
+		i18n: "@entro314labs/entro-auth-i18n",
+		"test-utils": "@entro314labs/entro-auth-test-utils",
+		"drizzle-adapter": "@entro314labs/entro-auth-drizzle-adapter",
+		"prisma-adapter": "@entro314labs/entro-auth-prisma-adapter",
+		"kysely-adapter": "@entro314labs/entro-auth-kysely-adapter",
+		"mongo-adapter": "@entro314labs/entro-auth-mongo-adapter",
+		"memory-adapter": "@entro314labs/entro-auth-memory-adapter",
+		"redis-storage": "@entro314labs/entro-auth-redis-storage",
 		cli: "auth",
 	} as const),
 );
@@ -259,29 +259,29 @@ const SCOPE_TO_PACKAGE = new Map(
  * Order matters: more specific paths must come before catch-alls.
  */
 const PATH_TO_PACKAGE = [
-	["packages/ciba/", "@entro-auth/ciba"],
-	["packages/agent-auth/", "@entro-auth/agent-auth"],
-	["packages/cimd/", "@entro-auth/cimd"],
-	["packages/sso/", "@entro-auth/sso"],
-	["packages/scim/", "@entro-auth/scim"],
-	["packages/passkey/", "@entro-auth/passkey"],
-	["packages/oauth-provider/", "@entro-auth/oauth-provider"],
-	["packages/stripe/", "@entro-auth/stripe"],
-	["packages/api-key/", "@entro-auth/api-key"],
-	["packages/expo/", "@entro-auth/expo"],
-	["packages/electron/", "@entro-auth/electron"],
-	["packages/i18n/", "@entro-auth/i18n"],
-	["packages/redis-storage/", "@entro-auth/redis-storage"],
-	["packages/test-utils/", "@entro-auth/test-utils"],
-	["packages/telemetry/", "@entro-auth/telemetry"],
-	["packages/drizzle-adapter/", "@entro-auth/drizzle-adapter"],
-	["packages/prisma-adapter/", "@entro-auth/prisma-adapter"],
-	["packages/kysely-adapter/", "@entro-auth/kysely-adapter"],
-	["packages/mongo-adapter/", "@entro-auth/mongo-adapter"],
-	["packages/memory-adapter/", "@entro-auth/memory-adapter"],
+	["packages/ciba/", "@entro314labs/entro-auth-ciba"],
+	["packages/agent-auth/", "@entro314labs/entro-auth-agent-auth"],
+	["packages/cimd/", "@entro314labs/entro-auth-cimd"],
+	["packages/sso/", "@entro314labs/entro-auth-sso"],
+	["packages/scim/", "@entro314labs/entro-auth-scim"],
+	["packages/passkey/", "@entro314labs/entro-auth-passkey"],
+	["packages/oauth-provider/", "@entro314labs/entro-auth-oauth-provider"],
+	["packages/stripe/", "@entro314labs/entro-auth-stripe"],
+	["packages/api-key/", "@entro314labs/entro-auth-api-key"],
+	["packages/expo/", "@entro314labs/entro-auth-expo"],
+	["packages/electron/", "@entro314labs/entro-auth-electron"],
+	["packages/i18n/", "@entro314labs/entro-auth-i18n"],
+	["packages/redis-storage/", "@entro314labs/entro-auth-redis-storage"],
+	["packages/test-utils/", "@entro314labs/entro-auth-test-utils"],
+	["packages/telemetry/", "@entro314labs/entro-auth-telemetry"],
+	["packages/drizzle-adapter/", "@entro314labs/entro-auth-drizzle-adapter"],
+	["packages/prisma-adapter/", "@entro314labs/entro-auth-prisma-adapter"],
+	["packages/kysely-adapter/", "@entro314labs/entro-auth-kysely-adapter"],
+	["packages/mongo-adapter/", "@entro314labs/entro-auth-mongo-adapter"],
+	["packages/memory-adapter/", "@entro314labs/entro-auth-memory-adapter"],
 	// Catch-all: everything in entro-auth or core maps to the main package
-	["packages/entro-auth/", "entro-auth"],
-	["packages/core/", "entro-auth"],
+	["packages/entro-auth/", "@entro314labs/entro-auth"],
+	["packages/core/", "@entro314labs/entro-auth"],
 	["packages/cli/", "auth"],
 ] as const;
 
@@ -305,14 +305,14 @@ export function resolvePackage(
 	}
 
 	const packages = Object.keys(counts);
-	if (packages.length === 0) return "entro-auth";
+	if (packages.length === 0) return "@entro314labs/entro-auth";
 
 	// If files span multiple external packages, return the one with the most hits.
 	// If all files are in entro-auth, return entro-auth.
 	return packages.sort((a, b) => {
 		// Prefer non-entro-auth packages (they're more specific)
-		const aIsCore = a === "entro-auth" ? 1 : 0;
-		const bIsCore = b === "entro-auth" ? 1 : 0;
+		const aIsCore = a === "@entro314labs/entro-auth" ? 1 : 0;
+		const bIsCore = b === "@entro314labs/entro-auth" ? 1 : 0;
 		if (aIsCore !== bIsCore) return aIsCore - bIsCore;
 		return (counts[b] ?? 0) - (counts[a] ?? 0);
 	})[0]!;

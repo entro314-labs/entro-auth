@@ -1,5 +1,5 @@
 ---
-"@entro-auth/oauth-provider": minor
+"@entro314labs/entro-auth-oauth-provider": minor
 ---
 
 Clients created through dynamic client registration, a Client ID Metadata Document, or `createOAuthClient` can now use RP-initiated logout at `/oauth2/end-session` when you set the new `clientRegistrationEnableEndSession` option. Before, only clients an administrator created with `enable_end_session: true` could log out, and every other client was refused.

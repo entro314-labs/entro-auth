@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { generateDpopKeyPair } from "@entro-auth/core/oauth2/dpop-client";
+import { generateDpopKeyPair } from "@entro314labs/entro-auth-core/oauth2/dpop-client";
 import type { JWK } from "jose";
 import {
 	calculateJwkThumbprint,

@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
-} from "@entro-auth/core/oauth2";
-import { createAuthClient } from "entro-auth/client";
-import { generateRandomString } from "entro-auth/crypto";
-import { toNodeHandler } from "entro-auth/node";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
+} from "@entro314labs/entro-auth-core/oauth2";
 import { decodeJwt } from "jose";
 import type { Listener } from "listhen";
 import { listen } from "listhen";

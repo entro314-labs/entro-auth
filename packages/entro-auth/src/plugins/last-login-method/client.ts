@@ -1,4 +1,4 @@
-import type { EntroAuthClientPlugin } from "@entro-auth/core";
+import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
 import { parseCookies } from "../../cookies/cookie-utils";
 import { PACKAGE_VERSION } from "../../version";
 

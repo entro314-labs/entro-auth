@@ -227,11 +227,14 @@ describe("initAction", () => {
 			});
 
 			// Assertions
-			expect(mockHasDependency).toHaveBeenCalledWith(packageJson, "entro-auth");
+			expect(mockHasDependency).toHaveBeenCalledWith(
+				packageJson,
+				"@entro314labs/entro-auth",
+			);
 			expect(mockInstallDependencies).toHaveBeenCalledWith(
 				expect.objectContaining({
 					cwd: path.resolve(tmp),
-					dependencies: expect.arrayContaining(["entro-auth"]),
+					dependencies: expect.arrayContaining(["@entro314labs/entro-auth"]),
 				}),
 			);
 
@@ -1222,7 +1225,7 @@ describe("initAction", () => {
 			await initAction({ cwd: tmp });
 
 			expect(mockExec).toHaveBeenCalledWith(
-				"npx @entro-auth/cli migrate --yes",
+				"npx @entro314labs/entro-auth-cli migrate --yes",
 				{ cwd: tmp },
 				expect.any(Function),
 			);

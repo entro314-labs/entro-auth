@@ -34,10 +34,10 @@ describe("change classification", () => {
 	});
 
 	it.each([
-		["expo", "@entro-auth/expo"],
-		["sso", "@entro-auth/sso"],
+		["expo", "@entro314labs/entro-auth-expo"],
+		["sso", "@entro314labs/entro-auth-sso"],
 		["cli", "auth"],
-		["session", "entro-auth"],
+		["session", "@entro314labs/entro-auth"],
 	])("maps the %s scope to the %s package", (scope, packageName) => {
 		expect(resolvePackage(scope, [])).toBe(packageName);
 	});
@@ -48,7 +48,7 @@ describe("change classification", () => {
 				"packages/entro-auth/src/index.ts",
 				"packages/expo/src/index.ts",
 			]),
-		).toBe("@entro-auth/expo");
+		).toBe("@entro314labs/entro-auth-expo");
 	});
 
 	it("classifies semver and release-note change types", () => {

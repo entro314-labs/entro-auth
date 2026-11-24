@@ -1,5 +1,5 @@
 {
-  "name": "@entro-auth/release-tooling",
+  "name": "@entro314labs/entro-auth-release-tooling",
   "version": "0.0.0",
   "private": true,
   "type": "module",

@@ -1,11 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import {
 	runWithEndpointContext,
 	runWithRequestState,
-} from "@entro-auth/core/context";
-import { memoryAdapter } from "@entro-auth/memory-adapter";
+} from "@entro314labs/entro-auth-core/context";
+import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
 import {
 	afterEach,

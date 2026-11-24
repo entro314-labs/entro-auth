@@ -3,10 +3,10 @@ import type {
 	AwaitableFunction,
 	EntroAuthOptions,
 	EntroAuthPlugin,
-} from "@entro-auth/core";
-import { env } from "@entro-auth/core/env";
-import { EntroAuthError } from "@entro-auth/core/error";
-import { isLoopbackHost } from "@entro-auth/core/utils/host";
+} from "@entro314labs/entro-auth-core";
+import { env } from "@entro314labs/entro-auth-core/env";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { isLoopbackHost } from "@entro314labs/entro-auth-core/utils/host";
 import type { EndpointContext, InputContext } from "better-call";
 import { defu } from "defu";
 import { createCookieGetter, getCookies } from "../cookies";

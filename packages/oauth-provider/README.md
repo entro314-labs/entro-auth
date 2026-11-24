@@ -5,7 +5,7 @@ OAuth provider plugin for [Entro Auth](https://www.better-auth.com) — turn you
 ## Installation
 
 ```bash
-npm install @entro-auth/oauth-provider
+npm install @entro314labs/entro-auth-oauth-provider
 ```
 
 ## Documentation

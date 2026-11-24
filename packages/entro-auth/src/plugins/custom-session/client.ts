@@ -1,4 +1,4 @@
-import type { Auth } from "entro-auth";
+import type { Auth } from "@entro314labs/entro-auth";
 import { InferServerPlugin } from "../../client/plugins";
 import type { EntroAuthOptions } from "../../types";
 

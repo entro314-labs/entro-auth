@@ -1,18 +1,18 @@
-import {
-	DEVICE_CODE_GRANT_TYPE,
-	oauthDeviceAuthorization,
-} from "@entro-auth/oauth-provider";
-import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
-import { createAuthClient } from "entro-auth/client";
-import { generateRandomString } from "entro-auth/crypto";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	DPOP_SIGNING_ALGORITHMS,
 	refreshAccessTokenRequest,
-} from "entro-auth/oauth2";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
+} from "@entro314labs/entro-auth/oauth2";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import {
+	DEVICE_CODE_GRANT_TYPE,
+	oauthDeviceAuthorization,
+} from "@entro314labs/entro-auth-oauth-provider";
+import { oauthProviderClient } from "@entro314labs/entro-auth-oauth-provider/client";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMcpProtectedRequestHandler, mcp, requireMcpAuth } from "./index";

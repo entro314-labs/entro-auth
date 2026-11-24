@@ -1,10 +1,10 @@
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
-import { passkey } from "@entro-auth/passkey";
-import { passkeyClient } from "@entro-auth/passkey/client";
-import { twoFactorClient } from "entro-auth/client/plugins";
-import { twoFactor } from "entro-auth/plugins";
-import { getTestInstance } from "entro-auth/test";
+import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins";
+import { twoFactor } from "@entro314labs/entro-auth/plugins";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { passkey } from "@entro314labs/entro-auth-passkey";
+import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
 import { describe, expect, it, vi } from "vitest";
 import type {
 	AccountSecurityClient,

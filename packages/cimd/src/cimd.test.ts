@@ -1,11 +1,14 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import type { SchemaClient, Scope } from "@entro-auth/oauth-provider";
-import { oauthProvider } from "@entro-auth/oauth-provider";
-import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
-import { createAuthClient } from "entro-auth/client";
-import { toNodeHandler } from "entro-auth/node";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import type {
+	SchemaClient,
+	Scope,
+} from "@entro314labs/entro-auth-oauth-provider";
+import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { oauthProviderClient } from "@entro314labs/entro-auth-oauth-provider/client";
 import type { Listener } from "listhen";
 import { listen } from "listhen";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

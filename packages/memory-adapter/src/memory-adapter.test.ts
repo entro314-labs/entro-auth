@@ -1,5 +1,5 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
-import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
 import { describe, expect, it } from "vitest";
 import type { MemoryDB } from "./memory-adapter";
 import { memoryAdapter } from "./memory-adapter";

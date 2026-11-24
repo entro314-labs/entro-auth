@@ -1,7 +1,10 @@
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
-import type { EntroAuthPlugin } from "@entro-auth/core";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
 import { describe, expect, it, vi } from "vitest";
 import { createAuthMiddleware } from "../../api";
 import { createAuthClient } from "../../client";

@@ -1,4 +1,4 @@
-import { EntroAuthError } from "@entro-auth/core/error";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { getAdapter } from "../db/adapter-kysely";
 import { getMigrations } from "../db/get-migration";
 import type { EntroAuthOptions } from "../types";

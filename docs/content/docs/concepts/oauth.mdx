@@ -19,7 +19,7 @@ To enable a social provider, you need to provide `clientId` and `clientSecret` f
 Here's an example of how to configure Google as a provider:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -82,7 +82,7 @@ Use [`user.validateUserInfo`](/docs/concepts/users-accounts#callbacks) to reject
 It runs when an OAuth identity is first provisioned (`create-user` from a regular callback, ID-token sign-in, One Tap, or OAuth Proxy), when a new account is linked (`link-account`), and again every time an existing OAuth user signs in (`sign-in`). On the `sign-in` action the `user` carries the *fresh* provider email, so a domain check rejects a user whose provider email later moved to a disallowed domain. It works in stateless setups because it runs at the same points regardless of the database.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   user: {
@@ -294,8 +294,8 @@ The additional data is available in your hooks during the OAuth callback through
 Example using an after hook:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
-import { createAuthMiddleware, getOAuthState } from "entro-auth/api";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware, getOAuthState } from "@entro314labs/entro-auth/api";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -382,12 +382,12 @@ Example using a database hook:
 `additionalData` is client-supplied, so it must be validated before use on the callback. When a plugin (or your own `before` hook) needs to carry server-derived data across the redirect, use `addOAuthServerContext`. It writes to a server-only slot that the client cannot populate, and the values are readable on the callback under `serverContext`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 import {
   addOAuthServerContext,
   createAuthMiddleware,
   getOAuthState,
-} from "entro-auth/api";
+} from "@entro314labs/entro-auth/api";
 
 export const auth = entroAuth({
   hooks: {
@@ -430,7 +430,7 @@ The table below summarises, for each affected provider, when `email` may be abse
 Fall back to the provider's stable ID when the `email` field is null or absent:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   socialProviders: {
@@ -481,7 +481,7 @@ The OAuth 2.0 Client ID issued by the provider.
 For providers that verify ID tokens by audience (Google, Apple, Microsoft Entra, Facebook, Cognito), you can pass an array to accept tokens issued for any of the configured clients. The first entry is used when Entro Auth drives the authorization code flow; all entries are accepted when verifying an ID token's `aud` claim. This enables cross-platform sign-in (Web, iOS, Android) with a single backend configuration, where each platform's native SDK issues tokens under its own Client ID.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -505,7 +505,7 @@ All Client IDs must live in the same provider project so consent is shared. For 
 The scope of the access request. For example, `email` or `profile`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -524,7 +524,7 @@ export const auth = entroAuth({
 Custom redirect URI for the provider. By default, it uses `/api/auth/callback/${providerName}`
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -543,7 +543,7 @@ export const auth = entroAuth({
 Point a built-in provider at a different server, such as a local OAuth emulator, a mock server, or a sandbox environment. Without these options, each provider uses its own production endpoints.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -591,7 +591,7 @@ Microsoft Entra ID builds its issuer from `authority` and `tenantId`. To accept 
 * **WeChat:** WeChat refreshes tokens at a different URL than the code exchange. Set `refreshTokenEndpoint` for the refresh request, and `tokenEndpoint` for the code exchange.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -624,7 +624,7 @@ A custom function to verify the ID token. Receives the token, an optional nonce,
 </Callout>
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const appleJwks = createRemoteJWKSet(
@@ -711,7 +711,7 @@ When the provider reports the email as unverified, Entro Auth still creates or l
 The gate checks the local user's verification state rather than the provider's claim on each request. A user already verified through another method (such as email and password) keeps access even if the provider later reports the email as unverified.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   socialProviders: {
@@ -739,7 +739,7 @@ Entro Auth treats the function's return value as provider input, even though the
 Profile mapping cannot redefine the provider account identity. Built-in providers derive identity from their documented immutable profile field. Generic OAuth providers use `accountSubject` when the default `sub` or `id` field is not the correct identifier.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -776,10 +776,10 @@ If you also need to store the verified claim, keep the field at `input: false` a
 
 ### getAccountFields
 
-Use `getAccountFields` to store your own values on the provider account, such as the email address the provider reports or the tenant a user signed in from. Add a column for each value to `account.additionalFields`, then return the values from the hook. Run `npx @entro-auth/cli@latest migrate` after you add a field.
+Use `getAccountFields` to store your own values on the provider account, such as the email address the provider reports or the tenant a user signed in from. Add a column for each value to `account.additionalFields`, then return the values from the hook. Run `npx @entro314labs/entro-auth-cli@latest migrate` after you add a field.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -833,7 +833,7 @@ Entro Auth treats the returned values as provider input, like the values from `m
 A custom function to refresh the token. This feature is only supported for built-in social providers (Google, Facebook, GitHub, etc.) and is not currently supported for custom OAuth providers configured through the Generic OAuth Plugin. For built-in providers, you can provide a custom function to refresh the token if needed.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -857,7 +857,7 @@ export const auth = entroAuth({
 The client key of your application. This is used by TikTok Social Provider instead of `clientId`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -875,7 +875,7 @@ export const auth = entroAuth({
 A custom function to get user info from the provider. This allows you to override the default user info retrieval process.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -911,7 +911,7 @@ export const auth = entroAuth({
 Disables implicit sign up for new users. When set to true for the provider, sign-in needs to be called with `requestSignUp` as true to create new users.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -930,7 +930,7 @@ export const auth = entroAuth({
 The prompt to use for the authorization code request. This controls the authentication flow behavior.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -949,7 +949,7 @@ export const auth = entroAuth({
 The response mode to use for the authorization code request. This determines how the authorization response is returned.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...
@@ -968,7 +968,7 @@ export const auth = entroAuth({
 Removes the default scopes of the provider. By default, providers include certain scopes like `email` and `profile`. Set this to `true` to remove these default scopes and use only the scopes you specify.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
   // Other configurations...

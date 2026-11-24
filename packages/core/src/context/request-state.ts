@@ -1,5 +1,5 @@
-import type { AsyncLocalStorage } from "@entro-auth/core/async_hooks";
-import { getAsyncLocalStorage } from "@entro-auth/core/async_hooks";
+import type { AsyncLocalStorage } from "@entro314labs/entro-auth-core/async_hooks";
+import { getAsyncLocalStorage } from "@entro314labs/entro-auth-core/async_hooks";
 import { __getEntroAuthGlobal } from "./global";
 
 export type RequestStateWeakMap = WeakMap<object, any>;

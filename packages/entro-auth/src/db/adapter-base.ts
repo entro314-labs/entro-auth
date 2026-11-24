@@ -1,8 +1,8 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
-import { getAuthTables } from "@entro-auth/core/db";
-import type { DBAdapter } from "@entro-auth/core/db/adapter";
-import { logger } from "@entro-auth/core/env";
-import type { MemoryDB } from "@entro-auth/memory-adapter";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import { getAuthTables } from "@entro314labs/entro-auth-core/db";
+import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
+import { logger } from "@entro314labs/entro-auth-core/env";
+import type { MemoryDB } from "@entro314labs/entro-auth-memory-adapter";
 
 export async function getBaseAdapter(
 	options: EntroAuthOptions,
@@ -18,7 +18,9 @@ export async function getBaseAdapter(
 			acc[key] = [];
 			return acc;
 		}, {});
-		const { memoryAdapter } = await import("@entro-auth/memory-adapter");
+		const { memoryAdapter } = await import(
+			"@entro314labs/entro-auth-memory-adapter"
+		);
 		adapter = memoryAdapter(memoryDB)(options);
 	} else if (typeof options.database === "function") {
 		adapter = options.database(options);

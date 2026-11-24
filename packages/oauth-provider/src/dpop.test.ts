@@ -1,18 +1,24 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import type { APIError } from "better-call";
-import { createAuthEndpoint, createAuthMiddleware } from "entro-auth/api";
-import { generateRandomString } from "entro-auth/crypto";
-import type { VerifiedDpopProof } from "entro-auth/oauth2";
+import {
+	createAuthEndpoint,
+	createAuthMiddleware,
+} from "@entro314labs/entro-auth/api";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import type { VerifiedDpopProof } from "@entro314labs/entro-auth/oauth2";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	createDpopNonce,
 	refreshAccessTokenRequest,
 	verifyAccessTokenRequest,
-} from "entro-auth/oauth2";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
-import type { EntroAuthOptions, EntroAuthPlugin } from "entro-auth/types";
+} from "@entro314labs/entro-auth/oauth2";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type {
+	EntroAuthOptions,
+	EntroAuthPlugin,
+} from "@entro314labs/entro-auth/types";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import type { APIError } from "better-call";
 import { decodeJwt } from "jose";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import * as z from "zod";

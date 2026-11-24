@@ -69,7 +69,7 @@ type InferPluginOptions<
  *   options,
  * } satisfies EntroAuthPlugin);
  *
- * declare module "@entro-auth/core" {
+ * declare module "@entro314labs/entro-auth-core" {
  *  interface EntroAuthPluginRegistry<AuthOptions, Options> {
  *    'my-plugin': {
  *      creator: Options extends MyPluginOptions ? typeof createMyPlugin<Options>: typeof createMyPlugin

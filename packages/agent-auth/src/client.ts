@@ -1,4 +1,4 @@
-import type { EntroAuthClientPlugin } from "@entro-auth/core";
+import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
 import type { agentAuth } from ".";
 import { AGENT_AUTH_ERROR_CODES } from "./errors";
 

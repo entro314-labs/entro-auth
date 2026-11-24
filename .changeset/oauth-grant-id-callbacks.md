@@ -1,5 +1,5 @@
 ---
-"@entro-auth/oauth-provider": minor
+"@entro314labs/entro-auth-oauth-provider": minor
 ---
 
 Claim callbacks and `customTokenResponseFields` now receive `grantId`, which identifies one authorization and stays the same across refresh-token rotation.

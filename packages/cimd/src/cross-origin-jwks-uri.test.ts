@@ -1,10 +1,10 @@
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import {
 	CLIENT_ASSERTION_TYPE,
 	signPrivateKeyJwtClientAssertion,
-} from "@entro-auth/core/oauth2";
-import { oauthProvider } from "@entro-auth/oauth-provider";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
+} from "@entro314labs/entro-auth-core/oauth2";
+import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cimd } from "./index";
 import type { CimdOptions } from "./types";

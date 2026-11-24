@@ -1,7 +1,10 @@
-import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
-import { logger } from "@entro-auth/core/env";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type {
+	AuthContext,
+	GenericEndpointContext,
+} from "@entro314labs/entro-auth-core";
+import { logger } from "@entro314labs/entro-auth-core/env";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { oauthProvider } from "./oauth";
 import { registerClientMetadataDocument } from "./register";

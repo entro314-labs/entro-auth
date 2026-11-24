@@ -28,7 +28,7 @@ If you would like to view a completed example, you can check out the <Link href=
     Then, install the Entro Auth package.
 
     ```bash
-    pnpm add entro-auth
+    pnpm add @entro314labs/entro-auth
     ```
 
     To start the Plasmo development server, run the following command.
@@ -74,7 +74,7 @@ If you would like to view a completed example, you can check out the <Link href=
     </Files>
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "entro-auth/react"
+    import { createAuthClient } from "@entro314labs/entro-auth/react"
 
     export const authClient = createAuthClient({
         baseURL: "http://localhost:3000" /* Base URL of your Entro Auth backend. */,
@@ -168,7 +168,7 @@ If you would like to view a completed example, you can check out the <Link href=
     Head to your server's auth file, and make sure that your extension's URL is added to the `trustedOrigins` list.
 
     ```ts title="server.ts"
-    import { entroAuth } from "entro-auth"
+    import { entroAuth } from "@entro314labs/entro-auth"
     import { auth } from "@/auth/auth"
 
     export const auth = entroAuth({

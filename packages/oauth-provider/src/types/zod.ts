@@ -1,7 +1,7 @@
 import {
 	RedirectUriSyntaxSchema,
 	SafeUrlSchema,
-} from "@entro-auth/core/utils/redirect-uri";
+} from "@entro314labs/entro-auth-core/utils/redirect-uri";
 import * as z from "zod";
 import {
 	claimsRequestInputSchema,
@@ -9,8 +9,8 @@ import {
 } from "../claims-request";
 
 /**
- * Re-exported from `@entro-auth/core` so every OAuth provider plugin shares one
- * redirect-URI scheme policy. See `@entro-auth/core/utils/redirect-uri`.
+ * Re-exported from `@entro314labs/entro-auth-core` so every OAuth provider plugin shares one
+ * redirect-URI scheme policy. See `@entro314labs/entro-auth-core/utils/redirect-uri`.
  */
 export { RedirectUriSyntaxSchema, SafeUrlSchema };
 

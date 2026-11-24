@@ -10,16 +10,16 @@ To get started, install the necessary packages:
 
 ```bash
 # Using npm
-npm install entro-auth @entro-auth/expo
+npm install @entro314labs/entro-auth @entro314labs/entro-auth-expo
 
 # Using yarn
-yarn add entro-auth @entro-auth/expo
+yarn add @entro314labs/entro-auth @entro314labs/entro-auth-expo
 
 # Using pnpm
-pnpm add entro-auth @entro-auth/expo
+pnpm add @entro314labs/entro-auth @entro314labs/entro-auth-expo
 
 # Using bun
-bun add entro-auth @entro-auth/expo
+bun add @entro314labs/entro-auth @entro314labs/entro-auth-expo
 ```
 
 You will also need to install `expo-secure-store` for secure session and cookie
@@ -47,8 +47,8 @@ your `auth.ts` or `lib/auth.ts` file):
 
 ```typescript
 // lib/auth.ts
-import { entroAuth } from 'entro-auth';
-import { expo } from '@entro-auth/expo'; // Import the server plugin
+import { entroAuth } from '@entro314labs/entro-auth';
+import { expo } from '@entro314labs/entro-auth-expo'; // Import the server plugin
 
 export const auth = entroAuth({
   // ...your other Entro Auth options
@@ -68,8 +68,8 @@ In your Expo app, initialize the client (e.g., in `lib/auth-client.ts`):
 
 ```typescript
 // lib/auth-client.ts
-import { createAuthClient } from 'entro-auth/react';
-import { expoClient } from '@entro-auth/expo/client'; // Import the client plugin
+import { createAuthClient } from '@entro314labs/entro-auth/react';
+import { expoClient } from '@entro314labs/entro-auth-expo/client'; // Import the client plugin
 import * as SecureStore from 'expo-secure-store';
 
 export const authClient = createAuthClient({

@@ -1,12 +1,15 @@
-import type { EntroAuthOptions, EntroAuthPlugin } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
+import type {
+	EntroAuthOptions,
+	EntroAuthPlugin,
+} from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import {
 	ATTR_CONTEXT,
 	ATTR_HOOK_TYPE,
 	ATTR_HTTP_RESPONSE_STATUS_CODE,
 	ATTR_HTTP_ROUTE,
 	ATTR_OPERATION_ID,
-} from "@entro-auth/core/instrumentation";
+} from "@entro314labs/entro-auth-core/instrumentation";
 import { trace } from "@opentelemetry/api";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace-base";
 import {

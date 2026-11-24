@@ -1,12 +1,15 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import {
 	queueAfterTransactionHook,
 	runWithTransaction,
-} from "@entro-auth/core/context";
-import { isDevelopment } from "@entro-auth/core/env";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
-import { generateId } from "@entro-auth/core/utils/id";
+} from "@entro314labs/entro-auth-core/context";
+import { isDevelopment } from "@entro314labs/entro-auth-core/env";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
+import { generateId } from "@entro314labs/entro-auth-core/utils/id";
 import * as z from "zod";
 import { setSessionCookie } from "../../cookies";
 import { parseUserInput } from "../../db";

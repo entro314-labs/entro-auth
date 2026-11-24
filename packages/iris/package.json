@@ -1,12 +1,12 @@
 {
-  "name": "@entro-auth/iris",
+  "name": "@entro314labs/entro-auth-iris",
   "version": "1.8.0-beta.11",
   "description": "Handlers that connect an Entro Auth client to the Iris UI sign-in blocks",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/better-auth/better-auth.git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/iris"
   },
   "keywords": [
@@ -46,9 +46,9 @@
   },
   "devDependencies": {
     "@better-auth/utils": "catalog:",
-    "@entro-auth/core": "workspace:*",
-    "@entro-auth/passkey": "workspace:*",
-    "entro-auth": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro314labs/entro-auth-passkey": "workspace:*",
+    "@entro314labs/entro-auth": "workspace:*",
     "happy-dom": "^21.0.4",
     "tsdown": "catalog:",
     "typescript": "catalog:"

@@ -1,6 +1,6 @@
-import { emailOTPClient } from "entro-auth/client/plugins";
-import { emailOTP } from "entro-auth/plugins";
-import { getTestInstance } from "entro-auth/test";
+import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins";
+import { emailOTP } from "@entro314labs/entro-auth/plugins";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LoginCentered } from "@/registry/blocks/login-centered/login-centered";
 import { signInHandlers } from "../src";

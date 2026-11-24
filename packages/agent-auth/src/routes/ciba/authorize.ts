@@ -1,4 +1,4 @@
-import { createAuthEndpoint } from "@entro-auth/core/api";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import * as z from "zod";
 import { DEFAULTS, TABLE } from "../../constants";
 import { emit } from "../../emit";

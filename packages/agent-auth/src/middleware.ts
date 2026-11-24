@@ -1,6 +1,6 @@
-import type { AuthMiddleware } from "@entro-auth/core/api";
-import { createAuthMiddleware } from "@entro-auth/core/api";
-import { isAPIError } from "@entro-auth/core/utils/is-api-error";
+import type { AuthMiddleware } from "@entro314labs/entro-auth-core/api";
+import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
+import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
 import { decodeJwt, decodeProtectedHeader } from "jose";
 import { getAgentAuthAdapter } from "./adapter";
 import { CLOCK_SKEW_TOLERANCE_SEC, TABLE } from "./constants";

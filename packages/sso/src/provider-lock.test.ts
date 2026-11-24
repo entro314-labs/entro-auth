@@ -1,4 +1,4 @@
-import type { AuthContext } from "entro-auth";
+import type { AuthContext } from "@entro314labs/entro-auth";
 import { describe, expect, it, vi } from "vitest";
 import { lockSSOProviderForAccountLink } from "./routes/providers";
 

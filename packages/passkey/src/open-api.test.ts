@@ -1,5 +1,5 @@
-import { openAPI } from "entro-auth/plugins";
-import { getTestInstance } from "entro-auth/test";
+import { openAPI } from "@entro314labs/entro-auth/plugins";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { describe, expect, it } from "vitest";
 import { passkey } from ".";
 

@@ -1,5 +1,5 @@
+import { createInsufficientScopeError } from "@entro314labs/entro-auth/oauth2";
 import { APIError } from "better-call";
-import { createInsufficientScopeError } from "entro-auth/oauth2";
 import type { JWTPayload } from "jose";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMcpProtectedRequestHandler } from "./handler";
@@ -8,8 +8,9 @@ const { verifyAccessTokenRequest } = vi.hoisted(() => ({
 	verifyAccessTokenRequest: vi.fn(),
 }));
 
-vi.mock("entro-auth/oauth2", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("entro-auth/oauth2")>();
+vi.mock("@entro314labs/entro-auth/oauth2", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("@entro314labs/entro-auth/oauth2")>();
 	return { ...actual, verifyAccessTokenRequest };
 });
 
@@ -48,10 +49,9 @@ describe("createMcpProtectedRequestHandler", () => {
 	 * @see https://datatracker.ietf.org/doc/html/rfc6750#section-3.1
 	 */
 	it("answers an unsupported authorization scheme with a Bearer challenge and no error code", async () => {
-		const actual =
-			await vi.importActual<typeof import("entro-auth/oauth2")>(
-				"entro-auth/oauth2",
-			);
+		const actual = await vi.importActual<
+			typeof import("@entro314labs/entro-auth/oauth2")
+		>("@entro314labs/entro-auth/oauth2");
 		verifyAccessTokenRequest.mockImplementation(
 			actual.verifyAccessTokenRequest,
 		);

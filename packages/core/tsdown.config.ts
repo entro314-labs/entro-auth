@@ -29,7 +29,7 @@ export default defineConfig({
 		"./src/instrumentation/pure.index.ts",
 	],
 	deps: {
-		neverBundle: ["@entro-auth/core/async_hooks"],
+		neverBundle: ["@entro314labs/entro-auth-core/async_hooks"],
 	},
 	env: {
 		ENTRO_AUTH_VERSION: packageJson.version,

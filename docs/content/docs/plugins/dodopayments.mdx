@@ -33,7 +33,7 @@ description: Entro Auth Plugin for Dodo Payments
     Run the following command in your project root:
 
     ```bash
-    npm install @dodopayments/better-auth dodopayments entro-auth zod
+    npm install @dodopayments/better-auth dodopayments @entro314labs/entro-auth zod
     ```
   </Step>
 
@@ -50,7 +50,7 @@ description: Entro Auth Plugin for Dodo Payments
     Create or update `src/lib/auth.ts`:
 
     ```typescript
-    import { entroAuth } from "entro-auth";
+    import { entroAuth } from "@entro314labs/entro-auth";
     import {
       dodopayments,
       checkout,
@@ -102,7 +102,7 @@ description: Entro Auth Plugin for Dodo Payments
     Create or update `src/lib/auth-client.ts`:
 
     ```typescript
-    import { createAuthClient } from "entro-auth/react";
+    import { createAuthClient } from "@entro314labs/entro-auth/react";
     import { dodopaymentsClient } from "@dodopayments/better-auth";
 
     export const authClient = createAuthClient({

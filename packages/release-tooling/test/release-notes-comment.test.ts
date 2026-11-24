@@ -6,7 +6,7 @@ import {
 
 const version = "1.7.2";
 const head = "5165d1b6d40a305ff36bfbee271063027c9cfd05";
-const notes = "## `entro-auth`\n\n- Fixed the original behavior.";
+const notes = "## `@entro314labs/entro-auth`\n\n- Fixed the original behavior.";
 
 describe("wrapReleaseNotesComment", () => {
 	it("wraps editable notes with release identity markers", () => {
@@ -160,7 +160,7 @@ describe("extractReleaseNotesComment", () => {
 		);
 
 		expect(extractReleaseNotesComment(comment, version, head)).toBe(
-			"## `entro-auth`\n\n- Fixed the maintainer-approved behavior.",
+			"## `@entro314labs/entro-auth`\n\n- Fixed the maintainer-approved behavior.",
 		);
 	});
 

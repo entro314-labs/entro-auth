@@ -1,10 +1,10 @@
-import type { AuthContext } from "entro-auth";
+import type { AuthContext } from "@entro314labs/entro-auth";
 import {
 	APIError,
 	createAuthEndpoint,
 	sessionMiddleware,
-} from "entro-auth/api";
-import { generateRandomString } from "entro-auth/crypto";
+} from "@entro314labs/entro-auth/api";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import * as z from "zod";
 import type { SSOOptions, SSOProvider } from "../types";
 import { parseProviderDomains } from "../utils";

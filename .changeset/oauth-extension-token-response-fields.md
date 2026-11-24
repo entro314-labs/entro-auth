@@ -1,5 +1,5 @@
 ---
-"@entro-auth/oauth-provider": minor
+"@entro314labs/entro-auth-oauth-provider": minor
 ---
 
 Provider extensions can add fields to the token response with `tokenResponseFields`, without the app wiring `customTokenResponseFields`.

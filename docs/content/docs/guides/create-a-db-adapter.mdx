@@ -23,7 +23,7 @@ All you need to do is provide the database logic, and the `createAdapterFactory`
     3. Create the adapter!
 
     ```ts
-    import { createAdapterFactory, type DBAdapterDebugLogOption } from "entro-auth/adapters";
+    import { createAdapterFactory, type DBAdapterDebugLogOption } from "@entro314labs/entro-auth/adapters";
 
     // Your custom adapter config options
     interface CustomAdapterConfig {
@@ -419,18 +419,18 @@ createSchema: async ({ file, tables }) => {
 
 ## Test your adapter
 
-We've provided a test suite via the `@entro-auth/test-utils` package that you can use to test your adapter. It requires you to use `vitest`.
+We've provided a test suite via the `@entro314labs/entro-auth-test-utils` package that you can use to test your adapter. It requires you to use `vitest`.
 
 First, install the test utilities:
 
 ```bash
-npm install -D @entro-auth/test-utils
+npm install -D @entro314labs/entro-auth-test-utils
 ```
 
 Then create a test file using `testAdapter` and `createTestSuite`:
 
 ```ts title="my-adapter.test.ts"
-import { testAdapter, createTestSuite } from "@entro-auth/test-utils/adapter";
+import { testAdapter, createTestSuite } from "@entro314labs/entro-auth-test-utils/adapter";
 import { myAdapter } from "./my-adapter";
 
 const normalTestSuite = createTestSuite("Normal", ({ test, adapter }) => [
@@ -460,7 +460,7 @@ execute();
 The `testAdapter` function handles the test lifecycle for you, including running migrations before tests and cleaning up all tables after tests complete.
 
 <Callout type="info">
-  In v1.4, adapter tests used `runAdapterTest` and `runNumberIdAdapterTest` from `entro-auth/adapters/test`. That export has been removed in v1.5. Use `@entro-auth/test-utils/adapter` instead.
+  In v1.4, adapter tests used `runAdapterTest` and `runNumberIdAdapterTest` from `@entro314labs/entro-auth/adapters/test`. That export has been removed in v1.5. Use `@entro314labs/entro-auth-test-utils/adapter` instead.
 </Callout>
 
 ## Config

@@ -1,11 +1,11 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
-import type { DBFieldAttribute } from "@entro-auth/core/db";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
 import {
 	getExpectedSchema,
 	runtimeSchemaCheckFor,
 	SchemaMismatchError,
 	schemaCheckFor,
-} from "@entro-auth/core/db/internal";
+} from "@entro314labs/entro-auth-core/db/internal";
 import { relations } from "drizzle-orm/_relations";
 import { pgTable, text } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";

@@ -1,4 +1,4 @@
-import type { EntroAuthClientPlugin } from "@entro-auth/core";
+import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
 
 /** A client plugin for tests: keeps cookies between calls, as a browser does. */
 export function cookieJar() {

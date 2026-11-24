@@ -1,4 +1,4 @@
-import { getTestInstance } from "entro-auth/test";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { useCallback, useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AccountProfile } from "@/registry/blocks/account-profile/account-profile";

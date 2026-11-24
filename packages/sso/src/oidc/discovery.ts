@@ -13,11 +13,11 @@ import { betterFetch } from "@better-fetch/fetch";
 import {
 	classifyResolvedHost,
 	verifyIdToken,
-} from "@entro-auth/core/oauth2/internal";
+} from "@entro314labs/entro-auth-core/oauth2/internal";
 import {
 	classifyHost,
 	isPublicRoutableHost,
-} from "@entro-auth/core/utils/host";
+} from "@entro314labs/entro-auth-core/utils/host";
 import { createRemoteJWKSet, customFetch } from "jose";
 import type { OIDCConfig } from "../types";
 import type {
@@ -163,7 +163,7 @@ export function validateDiscoveryUrl(
  * Step 2 rejects loopback, RFC 1918, link-local, ULA, shared-address,
  * cloud-metadata FQDNs (e.g. `169.254.169.254`, `metadata.google.internal`),
  * multicast, and reserved ranges. See `isPublicRoutableHost` in
- * `@entro-auth/core/utils/host`.
+ * `@entro314labs/entro-auth-core/utils/host`.
  *
  * Step 3 is the documented escape hatch for customers whose IdP runs on a
  * private network or behind a corporate VPN: they add the IdP origin to their

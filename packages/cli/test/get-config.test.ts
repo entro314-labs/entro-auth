@@ -50,7 +50,7 @@ describe("getConfig", async () => {
 	it("resolves a --config path without an extension", async () => {
 		await fs.writeFile(
 			path.join(tmpDir, "auth.ts"),
-			`import { entroAuth } from "entro-auth";\nexport const auth = entroAuth({});\n`,
+			`import { entroAuth } from "@entro314labs/entro-auth";\nexport const auth = entroAuth({});\n`,
 		);
 
 		const config = await getConfig({
@@ -101,8 +101,8 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
-			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
+			`import {entroAuth} from "@entro314labs/entro-auth";
+			 import {drizzleAdapter} from "@entro314labs/entro-auth/adapters/drizzle";			
 			 import {db} from "@server/db/db";
 
 			 export const auth = entroAuth({
@@ -155,8 +155,8 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
-			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
+			`import {entroAuth} from "@entro314labs/entro-auth";
+			 import {drizzleAdapter} from "@entro314labs/entro-auth/adapters/drizzle";			
 			 import {db} from "dbClient";
 
 			 export const auth = entroAuth({
@@ -210,8 +210,8 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
-			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
+			`import {entroAuth} from "@entro314labs/entro-auth";
+			 import {drizzleAdapter} from "@entro314labs/entro-auth/adapters/drizzle";			
 			 import {db} from "@server/db/db";
 
 			 export const auth = entroAuth({
@@ -265,8 +265,8 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
-			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
+			`import {entroAuth} from "@entro314labs/entro-auth";
+			 import {drizzleAdapter} from "@entro314labs/entro-auth/adapters/drizzle";			
 			 import {db} from "dbClient";
 
 			 export const auth = entroAuth({
@@ -320,8 +320,8 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
-			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
+			`import {entroAuth} from "@entro314labs/entro-auth";
+			 import {drizzleAdapter} from "@entro314labs/entro-auth/adapters/drizzle";			
 			 import {db} from "../db/db";
 
 			 export const auth = entroAuth({
@@ -374,8 +374,8 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
-			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
+			`import {entroAuth} from "@entro314labs/entro-auth";
+			 import {drizzleAdapter} from "@entro314labs/entro-auth/adapters/drizzle";			
 			 import {db} from "@server/db/db";
 
 			 export const auth = entroAuth({
@@ -422,7 +422,7 @@ describe("getConfig", async () => {
 		//create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.js"),
-			`import  { entroAuth } from "entro-auth";
+			`import  { entroAuth } from "@entro314labs/entro-auth";
 
 			 export const auth = entroAuth({
 					emailAndPassword: {
@@ -483,8 +483,8 @@ describe("getConfig", async () => {
 		// Create dummy auth.ts using both aliases
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
-			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
+			`import {entroAuth} from "@entro314labs/entro-auth";
+			 import {drizzleAdapter} from "@entro314labs/entro-auth/adapters/drizzle";			
 			 import {db} from "@shared/db";
 
 			 export const auth = entroAuth({
@@ -542,7 +542,7 @@ describe("getConfig", async () => {
 		// Create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
+			`import {entroAuth} from "@entro314labs/entro-auth";
 
 			 export const auth = entroAuth({
 					emailAndPassword: {
@@ -598,7 +598,7 @@ describe("getConfig", async () => {
 		// Create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
+			`import {entroAuth} from "@entro314labs/entro-auth";
 
 			 export const auth = entroAuth({
 					emailAndPassword: {
@@ -659,8 +659,8 @@ describe("getConfig", async () => {
 		// Create dummy auth.ts using both aliases
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
-			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";			
+			`import {entroAuth} from "@entro314labs/entro-auth";
+			 import {drizzleAdapter} from "@entro314labs/entro-auth/adapters/drizzle";			
 			 import {db} from "@shared/db/db";
 
 			 export const auth = entroAuth({
@@ -735,7 +735,7 @@ describe("getConfig", async () => {
 		// Create dummy auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
+			`import {entroAuth} from "@entro314labs/entro-auth";
 
 			 export const auth = entroAuth({
 					emailAndPassword: {
@@ -803,7 +803,7 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { entroAuth } from "entro-auth";
+			`import { entroAuth } from "@entro314labs/entro-auth";
 			 import { db } from "$lib/server/database";
 
 			 export const auth = entroAuth({
@@ -830,7 +830,7 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { entroAuth } from "entro-auth";
+			`import { entroAuth } from "@entro314labs/entro-auth";
 
 			 const auth = entroAuth({
 					emailAndPassword: {
@@ -870,7 +870,7 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { entroAuth } from "entro-auth";
+			`import { entroAuth } from "@entro314labs/entro-auth";
 
 			 const auth = entroAuth({
 					emailAndPassword: {
@@ -912,7 +912,7 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { entroAuth } from "entro-auth";
+			`import { entroAuth } from "@entro314labs/entro-auth";
 
 			 export default entroAuth({
 					emailAndPassword: {
@@ -940,7 +940,7 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { entroAuth } from "entro-auth";
+			`import { entroAuth } from "@entro314labs/entro-auth";
 
 			 const auth = entroAuth({
 					emailAndPassword: {
@@ -970,7 +970,7 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { entroAuth } from "entro-auth";
+			`import { entroAuth } from "@entro314labs/entro-auth";
 
 			 export const auth = entroAuth({
 					emailAndPassword: { enabled: true },
@@ -999,7 +999,7 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(tmpDir, "auth.ts"),
-			`import { entroAuth } from "entro-auth";
+			`import { entroAuth } from "@entro314labs/entro-auth";
 			 import { env } from "cloudflare:workers";
 
 			 export const auth = entroAuth({
@@ -1028,7 +1028,7 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(tmpDir, "auth.ts"),
-			`import { entroAuth } from "entro-auth";
+			`import { entroAuth } from "@entro314labs/entro-auth";
 			 import {
 				 WorkerEntrypoint,
 				 WorkflowEntrypoint,
@@ -1102,8 +1102,8 @@ describe("getConfig", async () => {
 		// Create auth.ts using the alias from extended config
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
-			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";
+			`import {entroAuth} from "@entro314labs/entro-auth";
+			 import {drizzleAdapter} from "@entro314labs/entro-auth/adapters/drizzle";
 			 import {db} from "@src/db/db";
 
 			 export const auth = entroAuth({
@@ -1176,8 +1176,8 @@ describe("getConfig", async () => {
 		// Create auth.ts using the alias from grandparent
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
-			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";
+			`import {entroAuth} from "@entro314labs/entro-auth";
+			 import {drizzleAdapter} from "@entro314labs/entro-auth/adapters/drizzle";
 			 import {db} from "@server/db/db";
 
 			 export const auth = entroAuth({
@@ -1256,7 +1256,7 @@ describe("getConfig", async () => {
 
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import { entroAuth } from "entro-auth";
+			`import { entroAuth } from "@entro314labs/entro-auth";
 			 import { db } from "$lib/server/database";
 
 			 export const auth = entroAuth({
@@ -1328,8 +1328,8 @@ describe("getConfig", async () => {
 		// Create auth.ts
 		await fs.writeFile(
 			path.join(authPath, "auth.ts"),
-			`import {entroAuth} from "entro-auth";
-			 import {drizzleAdapter} from "entro-auth/adapters/drizzle";
+			`import {entroAuth} from "@entro314labs/entro-auth";
+			 import {drizzleAdapter} from "@entro314labs/entro-auth/adapters/drizzle";
 			 import {db} from "@server/db/db";
 
 			 export const auth = entroAuth({
@@ -1619,7 +1619,7 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				"my-app/src/lib/server/db.ts": `export const db = "my-app-db";`,
 				"my-app/src/lib/server/db/schema.ts": `export const usersTable = "my-app-users";`,
 				"my-app/src/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { db } from "$lib/server/db";
 					import * as schema from "$lib/server/db/schema";
 					const [version] = Object.values(schema);
@@ -1668,7 +1668,7 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				}`,
 				"mc-id/website/src/lib/server/email-service.ts": `export const service = "website-email-service";`,
 				"mc-id/website/src/lib/server/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { service } from "$lib/server/email-service";
 					export const auth = entroAuth({
 						appName: service,
@@ -1712,7 +1712,7 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				// Sibling without src/index.ts — must not resolve to a candidate.
 				"libs/web/legacy/README.md": `not a package`,
 				"apps/web/src/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { name as uiKit } from "@web/ui-kit";
 					import { name as dataSdk } from "@web/data-sdk";
 					import { name as authSdk } from "@web/auth-sdk";
@@ -1753,7 +1753,7 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				}`,
 				"packages/feature/nested/src/index.ts": `export const name = "nested-feature";`,
 				"src/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { name } from "@scope/feature/nested";
 					export const auth = entroAuth({
 						appName: name,
@@ -1796,7 +1796,7 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				"primary/db.ts": `export const db = "primary";`,
 				"secondary/db.ts": `export const db = "secondary";`,
 				"src/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { db } from "@db";
 					export const auth = entroAuth({
 						appName: db,
@@ -1835,7 +1835,7 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				}`,
 				"fallback/secondary/db.ts": `export const db = "secondary-fallback";`,
 				"src/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { db } from "@db";
 					export const auth = entroAuth({
 						appName: db,
@@ -1876,7 +1876,7 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				"packages/secondary/src/index.ts": `export const secondary = "secondary-value";`,
 				"packages/barrel/src/index.ts": `export * from "@pkg/primary";`,
 				"src/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { primary } from "@pkg/barrel";
 					const mod = await import("@pkg/secondary");
 					export const auth = entroAuth({
@@ -1922,7 +1922,7 @@ describe("tsconfig paths resolution (user-reported scenarios)", () => {
 				}`,
 				[`src/lib${ext}`]: body,
 				"src/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { value } from "@lib";
 					export const auth = entroAuth({
 						appName: value,
@@ -1977,7 +1977,7 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 			await writeTree(tmpdir, {
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { building, dev } from "$app/environment";
 					import { getRequestEvent } from "$app/server";
 					export const auth = entroAuth({
@@ -2011,7 +2011,7 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 			await writeTree(tmpdir, {
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { browser, building, dev, version } from "$app/env";
 					export const auth = entroAuth({
 						appName:
@@ -2049,7 +2049,7 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 			await writeTree(tmpdir, {
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { resolve, asset, match } from "$app/paths";
 					import { read, getRequestEvent } from "$app/server";
 					export const auth = entroAuth({
@@ -2086,7 +2086,7 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 			await writeTree(tmpdir, {
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { getStores, page, updated } from "$app/stores";
 					export const auth = entroAuth({
 						appName:
@@ -2127,7 +2127,7 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 				"svelte.config.js": `export default { kit: { alias: { $src: "src" } } };`,
 				"src/app.css": `body { color: red; }`,
 				"src/lib/server/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import styles from "$src/app.css?inline";
 					export const auth = entroAuth({
 						appName: typeof styles,
@@ -2160,7 +2160,7 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/email.html": `<p>hello</p>`,
 				"src/lib/server/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import template from "./email.html?raw";
 					export const auth = entroAuth({
 						appName: typeof template,
@@ -2195,7 +2195,7 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 				"src/logo.svg": `<svg></svg>`,
 				"src/app.css": `body { color: red; }`,
 				"src/lib/server/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import logoUrl from "../../logo.svg";
 					import "../../app.css";
 					export const auth = entroAuth({
@@ -2232,7 +2232,7 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 			await writeTree(tmpdir, {
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { env as pub } from "$env/dynamic/public";
 					import { env as priv } from "$env/dynamic/private";
 					export const auth = entroAuth({
@@ -2277,7 +2277,7 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 			await writeTree(tmpdir, {
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import { MY_SECRET_KEY } from "$app/env/private";
 					import { MY_PUBLIC_KEY } from "$app/env/public";
 					export const auth = entroAuth({
@@ -2314,7 +2314,7 @@ describe("SvelteKit virtual modules and Vite asset imports (user-reported scenar
 				"package.json": sveltekitPackageJson,
 				"src/lib/server/worker.ts": `export {};`,
 				"src/lib/server/auth.ts": `
-					import { entroAuth } from "entro-auth";
+					import { entroAuth } from "@entro314labs/entro-auth";
 					import MyWorker from "./worker.ts?worker";
 					import initWasm from "./module.wasm?init";
 					export const auth = entroAuth({

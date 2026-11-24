@@ -19,7 +19,7 @@ export interface DocsVersionConfig {
 
 /**
  * This fork documents one release line. Upstream also serves its older lines
- * here, copied from its release branches at build time; those are Better Auth
+ * here, copied from its release branches at build time; those are Entro Auth
  * versions, not versions of this fork, so they are not listed.
  */
 export const docsVersions = [

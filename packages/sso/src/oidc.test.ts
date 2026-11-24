@@ -1,9 +1,9 @@
 import { betterFetch } from "@better-fetch/fetch";
-import { APIError } from "@entro-auth/core/error";
-import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
-import { createAuthClient } from "entro-auth/client";
-import { organization } from "entro-auth/plugins";
-import { getTestInstance } from "entro-auth/test";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { organization } from "@entro314labs/entro-auth/plugins";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { APIError } from "@entro314labs/entro-auth-core/error";
+import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
 import {
 	createLocalJWKSet,
 	decodeJwt,

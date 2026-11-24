@@ -5,7 +5,7 @@ API Key plugin for [Entro Auth](https://www.better-auth.com) — manage API keys
 ## Installation
 
 ```bash
-npm install @entro-auth/api-key
+npm install @entro314labs/entro-auth-api-key
 ```
 
 ## Documentation

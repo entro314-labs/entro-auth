@@ -1,6 +1,6 @@
-import type { SecondaryStorage } from "@entro-auth/core/db";
-import type { APIError } from "@entro-auth/core/error";
-import { getTestInstance } from "entro-auth/test";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
+import type { APIError } from "@entro314labs/entro-auth-core/error";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiKey, API_KEY_ERROR_CODES as ERROR_CODES } from ".";
 import { apiKeyClient } from "./client";

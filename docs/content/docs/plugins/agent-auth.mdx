@@ -8,7 +8,7 @@ description: Agent identity, registration, discovery, and capability-based autho
 `AI Agents` `MCP` `Capabilities`
 
 <Callout type="warn">
-  This plugin is an implementation of a standard on heavy development. It's not yet stable and may change in the future. This fork carries its own copy of the plugin in `packages/agent-auth`, taken from [better-auth/agent-auth](https://github.com/better-auth/agent-auth).
+  This plugin is an implementation of a standard on heavy development. It's not yet stable and may change in the future. This fork carries its own copy of the plugin in `packages/agent-auth`, taken from [entro-auth/agent-auth](https://github.com/better-auth/agent-auth).
 </Callout>
 
 The Agent Auth plugin lets your Entro Auth server act as an **Agent Auth provider**. It's a server implementation of the [Agent Auth Protocol](https://agentauthprotocol.com).
@@ -33,7 +33,7 @@ It gives AI agents a standard way to discover your service, register themselves,
     ### Install the packages
 
     ```package-install
-    @entro-auth/agent-auth
+    @entro314labs/entro-auth-agent-auth
     ```
 
     Client and CLI packages (optional):
@@ -49,8 +49,8 @@ It gives AI agents a standard way to discover your service, register themselves,
     Start by defining the capabilities your service exposes and an `onExecute` handler that performs the action for an authenticated agent.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth";
-    import { agentAuth } from "@entro-auth/agent-auth"; // [!code highlight]
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { agentAuth } from "@entro314labs/entro-auth-agent-auth"; // [!code highlight]
 
     export const auth = entroAuth({
       plugins: [
@@ -119,13 +119,13 @@ It gives AI agents a standard way to discover your service, register themselves,
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro-auth/cli migrate
+        npx @entro314labs/entro-auth-cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro-auth/cli generate
+        npx @entro314labs/entro-auth-cli generate
         ```
       </Tab>
     </Tabs>
@@ -137,8 +137,8 @@ It gives AI agents a standard way to discover your service, register themselves,
     If you want type-safe access to the plugin endpoints from a Entro Auth client, add the client plugin too.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "entro-auth/client";
-    import { agentAuthClient } from "@entro-auth/agent-auth/client"; // [!code highlight]
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { agentAuthClient } from "@entro314labs/entro-auth-agent-auth/client"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [
@@ -190,9 +190,9 @@ export async function GET() {
 If your service already has an OpenAPI spec, you can turn the entire API into an agent-auth provider in a few lines. **`createFromOpenAPI`** reads the spec and produces everything the plugin needs: capabilities (one per `operationId`), input/output JSON Schemas, a proxy **`onExecute`** handler, and optionally **`providerName`** / **`providerDescription`** from `info`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
-import { agentAuth } from "@entro-auth/agent-auth";
-import { createFromOpenAPI } from "@entro-auth/agent-auth/openapi";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { agentAuth } from "@entro314labs/entro-auth-agent-auth";
+import { createFromOpenAPI } from "@entro314labs/entro-auth-agent-auth/openapi";
 
 const spec = await fetch("https://api.example.com/openapi.json").then((r) =>
   r.json(),
@@ -274,7 +274,7 @@ If you only need part of the pipeline, the adapter also exports the lower-level 
 import {
   fromOpenAPI,
   createOpenAPIHandler,
-} from "@entro-auth/agent-auth/openapi";
+} from "@entro314labs/entro-auth-agent-auth/openapi";
 
 const capabilities = fromOpenAPI(spec);
 const onExecute = createOpenAPIHandler(spec, {
@@ -350,7 +350,7 @@ export async function POST(request: Request) {
 
 ```ts
 // Equivalent when you already have `Request` + `auth` and prefer a helper:
-import { verifyAgentRequest } from "@entro-auth/agent-auth";
+import { verifyAgentRequest } from "@entro314labs/entro-auth-agent-auth";
 const agentSession = await verifyAgentRequest(request, auth);
 ```
 
@@ -376,7 +376,7 @@ If that grant has **`constraints`**, validate the request body or query the same
 * **`agentSession.agent`** — Id, name, mode, **`capabilityGrants`**, host id, metadata.
 * **`agentSession.host`** — Host record when the agent is linked to a host.
 
-Types are exported from **`@entro-auth/agent-auth`** (for example **`AgentSession`**).
+Types are exported from **`@entro314labs/entro-auth-agent-auth`** (for example **`AgentSession`**).
 
 ### JWT audience (`aud`)
 

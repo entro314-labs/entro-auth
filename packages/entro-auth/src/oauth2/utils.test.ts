@@ -1,4 +1,4 @@
-import type { AuthContext } from "@entro-auth/core";
+import type { AuthContext } from "@entro314labs/entro-auth-core";
 import { describe, expect, it } from "vitest";
 import { symmetricEncrypt } from "../crypto";
 import { decryptOAuthToken, setTokenUtil } from "./utils";

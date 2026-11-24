@@ -1,6 +1,6 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { runWithRequestState } from "@entro-auth/core/context";
-import { getTestInstance } from "entro-auth/test";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { runWithRequestState } from "@entro314labs/entro-auth-core/context";
 import { describe, expect, it } from "vitest";
 import { createAccessControl } from "../access";
 import { adminAc, defaultStatements, memberAc, ownerAc } from "./access";

@@ -1,4 +1,4 @@
-import type { Awaitable } from "@entro-auth/core";
+import type { Awaitable } from "@entro314labs/entro-auth-core";
 import type { ZodSchema } from "zod";
 import type { DatabaseAdapter } from "./configs/databases.config";
 import type { Framework } from "./configs/frameworks.config";
@@ -133,7 +133,7 @@ export const generateAuthConfigCode = async ({
 	const imports: ImportGroup[] = [
 		{
 			imports: [createImport({ name: "entroAuth" })],
-			path: "entro-auth",
+			path: "@entro314labs/entro-auth",
 			isNamedImport: false,
 		},
 		...Object.values(plugins)

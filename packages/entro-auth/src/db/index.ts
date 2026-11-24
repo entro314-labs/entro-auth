@@ -1,4 +1,4 @@
-export * from "@entro-auth/core/db";
+export * from "@entro314labs/entro-auth-core/db";
 export * from "./field";
 export * from "./field-converter";
 export { getSchema } from "./get-schema";

@@ -1,9 +1,12 @@
-import type { AuthContext, EntroAuthOptions } from "@entro-auth/core";
+import type {
+	AuthContext,
+	EntroAuthOptions,
+} from "@entro314labs/entro-auth-core";
 import type {
 	DBFieldAttribute,
 	DBFieldAttributeConfig,
 	DBFieldType,
-} from "@entro-auth/core/db";
+} from "@entro314labs/entro-auth-core/db";
 import type {
 	OpenAPIParameter as BetterCallOpenAPIParameter,
 	Endpoint,

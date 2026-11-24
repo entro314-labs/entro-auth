@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import type { ExpectedSchema } from "@entro-auth/core/db/internal";
-import { diffSchema } from "@entro-auth/core/db/internal";
+import type { ExpectedSchema } from "@entro314labs/entro-auth-core/db/internal";
+import { diffSchema } from "@entro314labs/entro-auth-core/db/internal";
 import type { KyselyPlugin } from "kysely";
 import {
 	CamelCasePlugin,

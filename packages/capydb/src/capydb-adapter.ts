@@ -4,14 +4,14 @@ import {
 	withAuthContext,
 	withSupabaseJwtClaims,
 } from "@capydb/drizzle";
-import type { EntroAuthOptions } from "@entro-auth/core";
-import { getCurrentDBAdapterAsyncLocalStorage } from "@entro-auth/core/context";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import { getCurrentDBAdapterAsyncLocalStorage } from "@entro314labs/entro-auth-core/context";
 import type {
 	DBAdapter,
 	DBTransactionAdapter,
-} from "@entro-auth/core/db/adapter";
-import type { DrizzleAdapterConfig } from "@entro-auth/drizzle-adapter";
-import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
+} from "@entro314labs/entro-auth-core/db/adapter";
+import type { DrizzleAdapterConfig } from "@entro314labs/entro-auth-drizzle-adapter";
+import { drizzleAdapter } from "@entro314labs/entro-auth-drizzle-adapter";
 import type { AnyRelations } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
@@ -68,7 +68,7 @@ function resolve<T extends object>(value: Resolvable<T>): T {
  * @example
  * ```ts
  * import { createDb } from "@capydb/drizzle";
- * import { capydbAdapter } from "@entro-auth/capydb";
+ * import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
  * import * as schema from "./auth-schema";
  *
  * const db = createDb({ relations: schema.authRelations });

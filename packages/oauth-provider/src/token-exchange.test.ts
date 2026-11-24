@@ -1,9 +1,15 @@
-import type { AuthContext } from "@entro-auth/core";
-import { generateRandomString } from "entro-auth/crypto";
-import { createAuthorizationURL, deriveDpopJkt } from "entro-auth/oauth2";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
-import type { EntroAuthOptions, EntroAuthPlugin } from "entro-auth/types";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import {
+	createAuthorizationURL,
+	deriveDpopJkt,
+} from "@entro314labs/entro-auth/oauth2";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type {
+	EntroAuthOptions,
+	EntroAuthPlugin,
+} from "@entro314labs/entro-auth/types";
+import type { AuthContext } from "@entro314labs/entro-auth-core";
 import { decodeJwt, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { extendOAuthProvider } from "./extensions";

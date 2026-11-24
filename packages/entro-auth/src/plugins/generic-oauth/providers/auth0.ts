@@ -13,7 +13,7 @@ export interface Auth0Options extends BaseOAuthProviderOptions {
  *
  * @example
  * ```ts
- * import { genericOAuth, auth0 } from "entro-auth/plugins/generic-oauth";
+ * import { genericOAuth, auth0 } from "@entro314labs/entro-auth/plugins/generic-oauth";
  *
  * export const auth = entroAuth({
  *   plugins: [

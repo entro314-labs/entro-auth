@@ -1,6 +1,9 @@
-import type { BaseURLConfig, DynamicBaseURLConfig } from "@entro-auth/core";
-import { env } from "@entro-auth/core/env";
-import { EntroAuthError } from "@entro-auth/core/error";
+import type {
+	BaseURLConfig,
+	DynamicBaseURLConfig,
+} from "@entro314labs/entro-auth-core";
+import { env } from "@entro314labs/entro-auth-core/env";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { wildcardMatch } from "./wildcard";
 
 const SLASH_CHAR_CODE = "/".charCodeAt(0);
@@ -8,12 +11,12 @@ const SLASH_CHAR_CODE = "/".charCodeAt(0);
 /**
  * Minimal loopback check for dev scheme inference only. Reachable from
  * `client/config.ts` via `getBaseURL`, so we MUST NOT import the full
- * `@entro-auth/core/utils/host` classifier here: its `utils/ip` dependency
+ * `@entro314labs/entro-auth-core/utils/host` classifier here: its `utils/ip` dependency
  * on zod would leak into the client bundle (see `e2e/smoke/test/vite.spec.ts`).
  *
  * Server-side SSRF/loopback checks (oauth redirect matching, trusted-origin
  * resolution, electron fetch gate) continue to use the authoritative
- * `isLoopbackHost` from `@entro-auth/core/utils/host`. This helper's only
+ * `isLoopbackHost` from `@entro314labs/entro-auth-core/utils/host`. This helper's only
  * job is picking `http` vs `https` for dev ergonomics.
  */
 function isLoopbackForDevScheme(host: string): boolean {

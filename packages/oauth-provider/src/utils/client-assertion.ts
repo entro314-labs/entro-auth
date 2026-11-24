@@ -1,11 +1,11 @@
 import { createHash } from "@better-auth/utils/hash";
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { encodeDeterministicId } from "@entro-auth/core/db/internal";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { encodeDeterministicId } from "@entro314labs/entro-auth-core/db/internal";
 import {
 	CLIENT_ASSERTION_TYPE,
 	PRIVATE_KEY_JWT_SIGNING_ALGORITHMS,
-} from "@entro-auth/core/oauth2";
-import { isPublicRoutableHost } from "@entro-auth/core/utils/host";
+} from "@entro314labs/entro-auth-core/oauth2";
+import { isPublicRoutableHost } from "@entro314labs/entro-auth-core/utils/host";
 import { APIError } from "better-call";
 import type { JSONWebKeySet } from "jose";
 import {

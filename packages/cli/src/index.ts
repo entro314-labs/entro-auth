@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { EntroAuthError } from "@entro-auth/core/error";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { Command } from "commander";
 import { ai } from "./commands/ai";
 import { check } from "./commands/check";

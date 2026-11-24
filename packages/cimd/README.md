@@ -5,7 +5,7 @@ Client ID Metadata Document draft-02 plugin for [Entro Auth](https://www.better-
 ## Installation
 
 ```bash
-npm install @entro-auth/cimd
+npm install @entro314labs/entro-auth-cimd
 ```
 
 ## Documentation

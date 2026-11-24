@@ -1,4 +1,4 @@
-import type { Auth, EntroAuthOptions } from "entro-auth";
+import type { Auth, EntroAuthOptions } from "@entro314labs/entro-auth";
 
 /**
  * Verify an agent JWT in a custom route handler (outside Entro Auth endpoints).

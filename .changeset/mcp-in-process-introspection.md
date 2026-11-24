@@ -1,5 +1,5 @@
 ---
-"@entro-auth/mcp": minor
+"@entro314labs/entro-auth-mcp": minor
 ---
 
 When the OAuth provider runs in the same process, `requireMcpAuth` now checks access tokens against its records instead of verifying JWT signatures alone. It accepts opaque access tokens, and it rejects an opaque token that was revoked, whose session ended, or whose client is disabled on the next request. A JWT access token is rejected once revoked only with `revocableJwtAccessTokens: true`; one whose session ended or whose client is disabled is rejected on the next request.

@@ -1,15 +1,15 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { EntroAuthError } from "@entro-auth/core/error";
-import { isAPIError } from "@entro-auth/core/utils/is-api-error";
+import { toExpJWT } from "@entro314labs/entro-auth/plugins";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
 import type {
 	OAuthClientMetadata,
 	OAuthOptions,
 	SchemaClient,
 	Scope,
-} from "@entro-auth/oauth-provider";
-import { getExtensionClientMetadataFields } from "@entro-auth/oauth-provider/internal";
+} from "@entro314labs/entro-auth-oauth-provider";
+import { getExtensionClientMetadataFields } from "@entro314labs/entro-auth-oauth-provider/internal";
 import { APIError } from "better-call";
-import { toExpJWT } from "entro-auth/plugins";
 import type { MetadataDocumentResponseCacheHeaders } from "./client-store";
 import {
 	assertClientIdUrlFetchable,
@@ -1078,7 +1078,9 @@ function createResolverState(
 	};
 }
 
-const resolverState = Symbol.for("@entro-auth/cimd/metadata-resolver-state");
+const resolverState = Symbol.for(
+	"@entro314labs/entro-auth-cimd/metadata-resolver-state",
+);
 type SharedResolver = CimdMetadataResolver & {
 	[resolverState]?: ReturnType<typeof createResolverState>;
 };

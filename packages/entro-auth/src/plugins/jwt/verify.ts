@@ -1,6 +1,6 @@
 import { base64 } from "@better-auth/utils/base64";
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { getCurrentAuthEndpointContext } from "@entro-auth/core/context";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { getCurrentAuthEndpointContext } from "@entro314labs/entro-auth-core/context";
 import type { JWTPayload } from "jose";
 import { importJWK, jwtVerify } from "jose";
 import { getDefaultKeyAlg, getJwksAdapter } from "./adapter";

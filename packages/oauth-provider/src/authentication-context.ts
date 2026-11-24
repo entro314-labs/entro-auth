@@ -1,6 +1,6 @@
-import { logger } from "@entro-auth/core/env";
+import type { Session, User } from "@entro314labs/entro-auth/types";
+import { logger } from "@entro314labs/entro-auth-core/env";
 import { APIError } from "better-call";
-import type { Session, User } from "entro-auth/types";
 import { getRequestedAcrValues } from "./claims-request";
 import type {
 	OAuthAuthenticationContext,

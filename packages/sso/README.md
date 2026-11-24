@@ -5,7 +5,7 @@ Single Sign-On plugin for [Entro Auth](https://www.better-auth.com) — add SAML
 ## Installation
 
 ```bash
-npm install @entro-auth/sso
+npm install @entro314labs/entro-auth-sso
 ```
 
 ## Documentation

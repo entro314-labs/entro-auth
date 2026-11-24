@@ -85,7 +85,7 @@ lockfile:
 
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
-  - '@entro-auth/*'
+  - '@entro314labs/entro-auth-*'
   - '@better-fetch/fetch'
   - 'better-call'
 

@@ -1,4 +1,4 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import { initMinimal } from "../context/init-minimal";
 import type { Auth } from "../types";
 import { createEntroAuth } from "./base";

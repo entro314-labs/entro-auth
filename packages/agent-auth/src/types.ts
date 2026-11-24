@@ -1,5 +1,5 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import type { InferOptionSchema } from "entro-auth/types";
+import type { InferOptionSchema } from "@entro314labs/entro-auth/types";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type { agentSchema } from "./schema";
 
 /**

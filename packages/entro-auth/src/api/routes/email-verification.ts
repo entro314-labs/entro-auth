@@ -1,7 +1,10 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
-import { appendQueryParams } from "@entro-auth/core/utils/url";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
+import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import type { JWTPayload, JWTVerifyResult } from "jose";
 import { jwtVerify } from "jose";
 import { JWTExpired } from "jose/errors";

@@ -2,8 +2,8 @@ import type {
 	EntroAuthClientPlugin,
 	EntroAuthOptions,
 	EntroAuthPlugin,
-} from "@entro-auth/core";
-import type { DBFieldAttribute } from "@entro-auth/core/db";
+} from "@entro314labs/entro-auth-core";
+import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
 import { PACKAGE_VERSION } from "../../version";
 
 export const inferAdditionalFields = <

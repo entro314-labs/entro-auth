@@ -25,7 +25,7 @@ description: Entro Auth Plugin for Billing and Subscriptions using Commet
 ## Installation
 
 ```package-install
-entro-auth @commet/better-auth @commet/node
+@entro314labs/entro-auth @commet/better-auth @commet/node
 ```
 
 ## Preparation
@@ -54,7 +54,7 @@ The Commet plugin comes with a set of sub-plugins that add functionality to your
 * Webhooks — Handle Commet webhooks with signature verification
 
 ```typescript title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 import {
   commet,
   portal,
@@ -92,7 +92,7 @@ export const auth = entroAuth({
 You will use the Entro Auth client to interact with the Commet functionalities.
 
 ```typescript title="auth-client.ts"
-import { createAuthClient } from "entro-auth/react";
+import { createAuthClient } from "@entro314labs/entro-auth/react";
 import { commetClient } from "@commet/better-auth/client";
 
 export const authClient = createAuthClient({

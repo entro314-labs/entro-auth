@@ -1,6 +1,12 @@
-import type { AuthContext, EntroAuthOptions } from "@entro-auth/core";
-import { runWithAdapter } from "@entro-auth/core/context";
-import { BASE_ERROR_CODES, EntroAuthError } from "@entro-auth/core/error";
+import type {
+	AuthContext,
+	EntroAuthOptions,
+} from "@entro314labs/entro-auth-core";
+import { runWithAdapter } from "@entro314labs/entro-auth-core/context";
+import {
+	BASE_ERROR_CODES,
+	EntroAuthError,
+} from "@entro314labs/entro-auth-core/error";
 import { getEndpoints, router } from "../api";
 import {
 	getTrustedOrigins,

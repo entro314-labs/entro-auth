@@ -113,7 +113,7 @@ describe("changeset rewriting", () => {
 
 	it("allows safe identifiers inside inline code", async () => {
 		const description =
-			"Support `@entro-auth/sso` configurations typed as `Auth<Options>`.";
+			"Support `@entro314labs/entro-auth-sso` configurations typed as `Auth<Options>`.";
 
 		await expect(
 			rewriteChangesetDescription(

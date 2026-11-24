@@ -1545,8 +1545,10 @@ describe("base context creation", () => {
 			const expectedErrorMessage =
 				"You are using the default secret. Please set `ENTRO_AUTH_SECRET` in your environment variables or pass `secret` in your auth config.";
 
-			vi.doMock("@entro-auth/core/env", async () => {
-				const actual = await vi.importActual("@entro-auth/core/env");
+			vi.doMock("@entro314labs/entro-auth-core/env", async () => {
+				const actual = await vi.importActual(
+					"@entro314labs/entro-auth-core/env",
+				);
 				return {
 					...actual,
 					isProduction: true,
@@ -1576,7 +1578,7 @@ describe("base context creation", () => {
 				}),
 			).rejects.toThrow(expectedErrorMessage);
 
-			vi.doUnmock("@entro-auth/core/env");
+			vi.doUnmock("@entro314labs/entro-auth-core/env");
 			vi.resetModules();
 			process.env.NODE_ENV = originalNodeEnv;
 			vi.unstubAllEnvs();
@@ -1600,8 +1602,10 @@ describe("base context creation", () => {
 				},
 			});
 
-			vi.doMock("@entro-auth/core/env", async () => {
-				const actual = await vi.importActual("@entro-auth/core/env");
+			vi.doMock("@entro314labs/entro-auth-core/env", async () => {
+				const actual = await vi.importActual(
+					"@entro314labs/entro-auth-core/env",
+				);
 				return {
 					...actual,
 					isProduction: false,
@@ -1634,7 +1638,7 @@ describe("base context creation", () => {
 					),
 				);
 
-			vi.doUnmock("@entro-auth/core/env");
+			vi.doUnmock("@entro314labs/entro-auth-core/env");
 			vi.resetModules();
 			process.env.NODE_ENV = originalNodeEnv;
 			vi.unstubAllEnvs();

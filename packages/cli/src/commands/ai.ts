@@ -12,7 +12,7 @@ import { prompt } from "../utils/prompt";
 
 const PROTOCOL_URL = "https://agent-auth-protocol.com";
 const AGENT_CLI_PKG = "@auth/agent-cli";
-const AGENT_PLUGIN_PKG = "@entro-auth/agent-auth";
+const AGENT_PLUGIN_PKG = "@entro314labs/entro-auth-agent-auth";
 const DEFAULT_REGISTRY = "https://agent-auth.directory";
 const SKILLS_REPO = "entro-auth/agent-auth";
 
@@ -547,7 +547,7 @@ function generateServerCode(
 		: "";
 
 	if (source === "openapi" && sourceUrl) {
-		return `import { entroAuth } from "entro-auth";
+		return `import { entroAuth } from "@entro314labs/entro-auth";
 import { agentAuth } from "${AGENT_PLUGIN_PKG}";
 import { createFromOpenAPI } from "${AGENT_PLUGIN_PKG}/openapi";
 
@@ -569,7 +569,7 @@ export const auth = entroAuth({
 	}
 
 	if (source === "mcp" && sourceUrl) {
-		return `import { entroAuth } from "entro-auth";
+		return `import { entroAuth } from "@entro314labs/entro-auth";
 import { agentAuth } from "${AGENT_PLUGIN_PKG}";
 
 export const auth = entroAuth({
@@ -583,7 +583,7 @@ export const auth = entroAuth({
 `;
 	}
 
-	return `import { entroAuth } from "entro-auth";
+	return `import { entroAuth } from "@entro314labs/entro-auth";
 import { agentAuth } from "${AGENT_PLUGIN_PKG}";
 
 export const auth = entroAuth({
@@ -619,7 +619,11 @@ export const auth = entroAuth({
 function showServerOutro() {
 	console.log(chalk.bold.white("\nNext steps:\n"));
 	console.log(chalk.white("  1. Install dependencies:"));
-	console.log(chalk.cyan(`     npm install entro-auth ${AGENT_PLUGIN_PKG}\n`));
+	console.log(
+		chalk.cyan(
+			`     npm install @entro314labs/entro-auth ${AGENT_PLUGIN_PKG}\n`,
+		),
+	);
 	console.log(chalk.white("  2. Configure your database:"));
 	console.log(
 		chalk.gray(
@@ -630,7 +634,7 @@ function showServerOutro() {
 		chalk.cyan("     https://www.better-auth.com/docs/concepts/database\n"),
 	);
 	console.log(chalk.white("  3. Run database migrations:"));
-	console.log(chalk.cyan("     npx @entro-auth/cli migrate\n"));
+	console.log(chalk.cyan("     npx @entro314labs/entro-auth-cli migrate\n"));
 	console.log(
 		chalk.white("  4. Expose the discovery endpoint at your app root:"),
 	);

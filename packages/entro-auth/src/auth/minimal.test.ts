@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { memoryAdapter } from "@entro-auth/memory-adapter";
+import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { Auth } from "../types";
 import { entroAuth } from "./minimal";
@@ -41,7 +41,7 @@ describe("auth-minimal", () => {
 
 		const ctx = await auth.$context;
 		await expect(ctx.runMigrations()).rejects.toThrow(
-			"Migrations are not supported in 'entro-auth/minimal'",
+			"Migrations are not supported in '@entro314labs/entro-auth/minimal'",
 		);
 	});
 

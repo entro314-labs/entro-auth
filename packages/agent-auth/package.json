@@ -1,12 +1,12 @@
 {
-  "name": "@entro-auth/agent-auth",
+  "name": "@entro314labs/entro-auth-agent-auth",
   "version": "1.8.0-beta.11",
   "description": "Agent Auth Protocol server plugin for Entro Auth: agent identity, registration, and capability-based authorization",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/better-auth/better-auth.git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/agent-auth"
   },
   "keywords": [
@@ -61,19 +61,19 @@
   },
   "devDependencies": {
     "@better-auth/utils": "catalog:",
-    "@entro-auth/ciba": "workspace:*",
-    "@entro-auth/core": "workspace:*",
-    "@entro-auth/mcp": "workspace:*",
-    "@entro-auth/oauth-provider": "workspace:*",
-    "@entro-auth/passkey": "workspace:*",
+    "@entro314labs/entro-auth-ciba": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro314labs/entro-auth-mcp": "workspace:*",
+    "@entro314labs/entro-auth-oauth-provider": "workspace:*",
+    "@entro314labs/entro-auth-passkey": "workspace:*",
     "better-call": "catalog:",
-    "entro-auth": "workspace:*",
+    "@entro314labs/entro-auth": "workspace:*",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "@entro-auth/core": "workspace:^",
-    "entro-auth": "workspace:^",
+    "@entro314labs/entro-auth-core": "workspace:^",
+    "@entro314labs/entro-auth": "workspace:^",
     "better-call": "catalog:peer"
   }
 }

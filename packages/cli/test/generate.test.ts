@@ -3,12 +3,15 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
-import type { EntroAuthOptions, EntroAuthPlugin } from "@entro-auth/core";
-import type { DBAdapter } from "@entro-auth/core/db/adapter";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { drizzleAdapter } from "@entro314labs/entro-auth/adapters/drizzle";
+import { twoFactor, username } from "@entro314labs/entro-auth/plugins";
+import type {
+	EntroAuthOptions,
+	EntroAuthPlugin,
+} from "@entro314labs/entro-auth-core";
+import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
 import Database from "better-sqlite3";
-import { entroAuth } from "entro-auth";
-import { drizzleAdapter } from "entro-auth/adapters/drizzle";
-import { twoFactor, username } from "entro-auth/plugins";
 import prompts from "prompts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generate } from "../src/commands/generate";
@@ -81,7 +84,7 @@ describe("generate", async () => {
 				fs.mkdirSync(outputDir);
 				fs.writeFileSync(
 					path.join(tmpDir, "auth.ts"),
-					`import { entroAuth } from "entro-auth";
+					`import { entroAuth } from "@entro314labs/entro-auth";
 import Database from "better-sqlite3";
 
 export const auth = entroAuth({

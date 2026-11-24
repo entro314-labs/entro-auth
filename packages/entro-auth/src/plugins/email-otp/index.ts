@@ -1,5 +1,5 @@
-import type { EntroAuthPlugin } from "@entro-auth/core";
-import { createAuthMiddleware } from "@entro-auth/core/api";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
 import { generateRandomString } from "../../crypto";
 import { getDate } from "../../utils/date";
 import { getEndpointResponse } from "../../utils/plugin-helper";
@@ -22,7 +22,7 @@ import {
 import type { EmailOTPOptions } from "./types";
 import { toOTPIdentifier } from "./utils";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"email-otp": {
 			creator: typeof emailOTP;

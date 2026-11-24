@@ -1,4 +1,4 @@
-import { getTestInstance } from "entro-auth/test";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { afterEach, describe, expect, it } from "vitest";
 import { ResetPassword } from "@/registry/blocks/reset-password/reset-password";
 import { resetPasswordHandlers } from "../src";

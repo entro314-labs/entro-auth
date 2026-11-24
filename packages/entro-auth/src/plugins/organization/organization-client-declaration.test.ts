@@ -15,7 +15,7 @@ const DECLARATION_EMIT_TIMEOUT_MS = 30_000;
  * with `declaration: true` + `moduleResolution: "bundler"`, TypeScript
  * throws TS2742 because internal types from `db/field.mjs` leak into
  * the inferred return type but are not accessible through the public
- * export path `entro-auth/client/plugins`.
+ * export path `@entro314labs/entro-auth/client/plugins`.
  */
 describe("organizationClient declaration emit with additionalFields", () => {
 	const createTempProject = (
@@ -57,10 +57,12 @@ describe("organizationClient declaration emit with additionalFields", () => {
 			),
 		);
 
-		fs.mkdirSync(path.join(dir, "node_modules"), { recursive: true });
+		fs.mkdirSync(path.join(dir, "node_modules", "@entro314labs"), {
+			recursive: true,
+		});
 		fs.symlinkSync(
 			pkgDir,
-			path.join(dir, "node_modules", "entro-auth"),
+			path.join(dir, "node_modules", "@entro314labs", "entro-auth"),
 			"junction",
 		);
 
@@ -75,8 +77,8 @@ describe("organizationClient declaration emit with additionalFields", () => {
 		"should not produce TS2742 when organizationClient uses additionalFields",
 		async () => {
 			const { dir, cleanup } = createTempProject(`
-import { createAuthClient } from "entro-auth/client";
-import { organizationClient } from "entro-auth/client/plugins";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
 
 export const authClient = createAuthClient({
   baseURL: "http://localhost:3000",
@@ -125,8 +127,8 @@ export const authClient = createAuthClient({
 		"should not produce TS2742 when organizationClient is used without additionalFields",
 		async () => {
 			const { dir, cleanup } = createTempProject(`
-import { createAuthClient } from "entro-auth/client";
-import { organizationClient } from "entro-auth/client/plugins";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
 
 export const authClient = createAuthClient({
   baseURL: "http://localhost:3000",

@@ -1,7 +1,7 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { BASE_ERROR_CODES } from "@entro-auth/core/error";
-import { deprecate } from "@entro-auth/core/utils/deprecate";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
+import { deprecate } from "@entro314labs/entro-auth-core/utils/deprecate";
 import * as z from "zod";
 import {
 	APIError,

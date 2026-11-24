@@ -1,9 +1,9 @@
-import { ciba } from "@entro-auth/ciba";
-import { mcp } from "@entro-auth/mcp";
-import { oauthProvider } from "@entro-auth/oauth-provider";
-import { deviceAuthorization } from "entro-auth/plugins/device-authorization";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
+import { deviceAuthorization } from "@entro314labs/entro-auth/plugins/device-authorization";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { ciba } from "@entro314labs/entro-auth-ciba";
+import { mcp } from "@entro314labs/entro-auth-mcp";
+import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
 import { describe, expect, it } from "vitest";
 import { agentAuth } from "../index";
 import { BASE, createTestClient, generateTestKeypair, json } from "./helpers";

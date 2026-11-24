@@ -1,8 +1,8 @@
-import type { EntroAuthOptions } from "entro-auth";
-import { generateRandomString } from "entro-auth/crypto";
-import { generateCodeChallenge } from "entro-auth/oauth2";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { generateCodeChallenge } from "@entro314labs/entro-auth/oauth2";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";

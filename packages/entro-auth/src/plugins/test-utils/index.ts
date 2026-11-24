@@ -1,4 +1,7 @@
-import type { EntroAuthOptions, EntroAuthPlugin } from "@entro-auth/core";
+import type {
+	EntroAuthOptions,
+	EntroAuthPlugin,
+} from "@entro314labs/entro-auth-core";
 import {
 	createGetAuthHeaders,
 	createGetCookies,
@@ -25,7 +28,7 @@ export type {
 
 import { PACKAGE_VERSION } from "../../version";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"test-utils": {
 			creator: typeof testUtils;
@@ -53,8 +56,8 @@ declare module "@entro-auth/core" {
  *
  * @example
  * ```ts
- * import { entroAuth } from "entro-auth";
- * import { testUtils } from "entro-auth/plugins";
+ * import { entroAuth } from "@entro314labs/entro-auth";
+ * import { testUtils } from "@entro314labs/entro-auth/plugins";
  *
  * export const testAuth = entroAuth({
  *   plugins: [

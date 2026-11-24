@@ -1,6 +1,6 @@
 import { connect } from "node:net";
-import { twoFactor } from "entro-auth/plugins/two-factor";
-import { getTestInstance } from "entro-auth/test";
+import { twoFactor } from "@entro314labs/entro-auth/plugins/two-factor";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { describe, expect, it } from "vitest";
 import type { Passkey } from ".";
 import { passkey } from ".";

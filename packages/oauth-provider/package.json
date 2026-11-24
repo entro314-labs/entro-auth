@@ -1,13 +1,13 @@
 {
-  "name": "@entro-auth/oauth-provider",
+  "name": "@entro314labs/entro-auth-oauth-provider",
   "version": "1.8.0-beta.11",
   "description": "An oauth provider plugin for Entro Auth",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://www.better-auth.com/docs/plugins/oauth-provider",
+  "homepage": "https://github.com/entro314-labs/entro-auth#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/better-auth/better-auth.git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/oauth-provider"
   },
   "keywords": [
@@ -78,17 +78,17 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@entro-auth/core": "workspace:*",
-    "@entro-auth/memory-adapter": "workspace:*",
-    "entro-auth": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro314labs/entro-auth-memory-adapter": "workspace:*",
+    "@entro314labs/entro-auth": "workspace:*",
     "listhen": "^1.9.0",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@entro-auth/core": "workspace:^",
+    "@entro314labs/entro-auth-core": "workspace:^",
     "@better-auth/utils": "catalog:peer",
     "@better-fetch/fetch": "catalog:",
-    "entro-auth": "workspace:^",
+    "@entro314labs/entro-auth": "workspace:^",
     "better-call": "catalog:peer"
   }
 }

@@ -16,14 +16,14 @@ describe("client declaration emit", () => {
 
 		fs.mkdirSync(path.join(authPackageDir, "src"), { recursive: true });
 		fs.mkdirSync(path.join(webAppDir, "src"), { recursive: true });
-		fs.mkdirSync(path.join(authPackageDir, "node_modules"), {
+		fs.mkdirSync(path.join(authPackageDir, "node_modules", "@entro314labs"), {
 			recursive: true,
 		});
 		fs.mkdirSync(path.join(dir, "node_modules/@repo"), { recursive: true });
 
 		fs.symlinkSync(
 			entroAuthDir,
-			path.join(authPackageDir, "node_modules/entro-auth"),
+			path.join(authPackageDir, "node_modules/@entro314labs/entro-auth"),
 			"junction",
 		);
 		fs.symlinkSync(
@@ -110,7 +110,7 @@ describe("client declaration emit", () => {
 		fs.writeFileSync(
 			path.join(authPackageDir, "src/client.ts"),
 			`
-import { createAuthClient as createEntroAuthClient } from "entro-auth/react";
+import { createAuthClient as createEntroAuthClient } from "@entro314labs/entro-auth/react";
 
 export type AuthClientOptions = {
   apiBaseUrl: string;

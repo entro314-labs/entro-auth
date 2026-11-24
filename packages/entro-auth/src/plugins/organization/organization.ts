@@ -1,7 +1,10 @@
-import type { AuthContext, EntroAuthPlugin } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import type { EntroAuthPluginDBSchema } from "@entro-auth/core/db";
-import { APIError } from "@entro-auth/core/error";
+import type {
+	AuthContext,
+	EntroAuthPlugin,
+} from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import type { EntroAuthPluginDBSchema } from "@entro314labs/entro-auth-core/db";
+import { APIError } from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
 import { getSessionFromCtx } from "../../api";
 import { shimContext } from "../../utils/shim";
@@ -69,7 +72,7 @@ import type {
 } from "./schema";
 import type { OrganizationOptions } from "./types";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		organization: {
 			creator: OrganizationCreator;

@@ -1,8 +1,14 @@
-import type { EntroAuthPlugin } from "@entro-auth/core";
-import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
-import { getCurrentAdapter } from "@entro-auth/core/context";
-import type { User } from "@entro-auth/core/db";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import {
+	createAuthEndpoint,
+	createAuthMiddleware,
+} from "@entro314labs/entro-auth-core/api";
+import { getCurrentAdapter } from "@entro314labs/entro-auth-core/context";
+import type { User } from "@entro314labs/entro-auth-core/db";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
 import { createEmailVerificationToken } from "../../api";
 import { setSessionCookie } from "../../cookies";
@@ -16,7 +22,7 @@ import { getSchema } from "./schema";
 
 export { USERNAME_ERROR_CODES } from "./error-codes";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		username: {
 			creator: typeof username;

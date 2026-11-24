@@ -1,8 +1,8 @@
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@entro-auth/core";
-import { safeJSONParse } from "@entro-auth/core/utils/json";
+} from "@entro314labs/entro-auth-core";
+import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import type { PasskeyOptions } from "./types";
 
