@@ -386,6 +386,10 @@ After the user has entered their OTP code, you can verify it using `authClient.t
   ```
 </APIMethod>
 
+### Passkey
+
+A passkey of the account, such as a security key, can take the second step. Enable it on the passkey plugin with `passkey({ secondFactor: true })`; the methods a sign in is answered with then include `"passkey"` for accounts that have one, and `authClient.passkey.verifySecondFactor()` takes the step. `twoFactor.enable({ method: "passkey" })` turns two-factor on for an account whose only second step is a passkey. See [the passkey plugin](/docs/plugins/passkey#a-passkey-as-the-second-factor).
+
 ### Backup Codes
 
 Backup codes are generated and stored in the database. This can be used to recover access to the account if the user loses access to their phone or email.

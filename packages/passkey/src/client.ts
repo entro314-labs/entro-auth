@@ -298,6 +298,55 @@ export const getPasskeyActions = (
 		}
 	};
 
+	const verifySecondFactor = async (
+		opts?:
+			| {
+					trustDevice?: boolean;
+					fetchOptions?: ClientFetchOption;
+			  }
+			| undefined,
+	) => {
+		const response = await $fetch<PublicKeyCredentialRequestOptionsJSON>(
+			"/two-factor/passkey-options",
+			{
+				method: "GET",
+				throw: false,
+			},
+		);
+		if (!response.data) {
+			return response;
+		}
+		let res: AuthenticationResponseJSON;
+		try {
+			res = await startAuthentication({ optionsJSON: response.data });
+		} catch (err) {
+			return {
+				data: null,
+				error: {
+					code: err instanceof WebAuthnError ? err.code : "AUTH_CANCELLED",
+					message: PASSKEY_ERROR_CODES.AUTH_CANCELLED.message,
+					status: 400,
+					statusText: "BAD_REQUEST",
+				},
+			};
+		}
+		const { clientExtensionResults: _, ...responseBody } = res;
+		const verified = await $fetch<{
+			token: string;
+			user: User;
+		}>("/two-factor/verify-passkey", {
+			body: {
+				response: responseBody,
+				trustDevice: opts?.trustDevice,
+			},
+			...opts?.fetchOptions,
+			method: "POST",
+			throw: false,
+		});
+		$store.notify("$sessionSignal");
+		return verified;
+	};
+
 	return {
 		signIn: {
 			/**
@@ -310,6 +359,12 @@ export const getPasskeyActions = (
 			 * Add a passkey to the user account
 			 */
 			addPasskey: registerPasskey,
+			/**
+			 * Take the second step of a password sign in with a passkey of the
+			 * account. Needs `passkey({ secondFactor: true })` and the two-factor
+			 * plugin on the server.
+			 */
+			verifySecondFactor,
 		},
 		/**
 		 * Inferred Internal Types

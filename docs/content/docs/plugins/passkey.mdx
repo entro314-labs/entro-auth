@@ -324,6 +324,48 @@ You can delete a passkey by calling `passkey.delete` and providing the passkey I
   ```
 </APIMethod>
 
+### A passkey as the second factor
+
+Signing in with a passkey alone never asks for a second step. A passkey can also be that second step, after a password: a security key, or the platform authenticator of the device.
+
+Turn it on beside the [two-factor plugin](/docs/plugins/2fa):
+
+```ts title="auth.ts"
+import { entroAuth } from "entro-auth";
+import { twoFactor } from "entro-auth/plugins";
+import { passkey } from "@entro-auth/passkey";
+
+export const auth = entroAuth({
+    plugins: [
+        twoFactor(),
+        passkey({ secondFactor: true }), // [!code highlight]
+    ],
+});
+```
+
+An account with two-factor on and a passkey registered is then offered `"passkey"` among its `twoFactorMethods` after a password sign in. Take the step with the client:
+
+```ts title="two-factor.ts"
+const { data, error } = await authClient.passkey.verifySecondFactor({
+    trustDevice: true, // optional
+});
+```
+
+An account whose only second step is a passkey turns two-factor on with `method: "passkey"`. It needs a passkey registered first:
+
+```ts
+await authClient.twoFactor.enable({ password, method: "passkey" });
+```
+
+The step is the two-factor plugin's own challenge, so it shares its rules:
+
+* It only answers a sign in a password left pending, and only with a passkey of that account. Another account's passkey is refused.
+* A pending sign in takes five wrong answers across all its methods, then has to start again.
+* Failures count toward the account lockout when the account also has an authenticator app.
+* Each WebAuthn challenge is answered once.
+
+The last passkey of an account cannot be deleted while it is the account's only second step. Add another passkey, an authenticator app or a sent code, or turn two-factor off first.
+
 ### Conditional UI
 
 The plugin supports conditional UI, which allows the browser to autofill the passkey if the user has already registered a passkey.
@@ -453,6 +495,8 @@ export const passkeyTableFields = [
 <DatabaseTable name="passkey" fields={passkeyTableFields} />
 
 ## Options
+
+**secondFactor**: Let a passkey answer the two-factor plugin's second step, after a password. Default is `false`. See [A passkey as the second factor](#a-passkey-as-the-second-factor).
 
 **rpID**: A unique identifier for your website based on your auth server origin.
 `'localhost'` is okay for local dev. RP ID can be formed by discarding zero or more labels from the left of its effective domain

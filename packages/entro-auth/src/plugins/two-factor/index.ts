@@ -26,6 +26,7 @@ import {
 } from "./constant";
 import { TWO_FACTOR_ERROR_CODES } from "./error-code";
 import { otp2fa } from "./otp";
+import { hasPasskey, passkeySecondFactorEnabled } from "./passkey";
 import { schema } from "./schema";
 import { totp2fa } from "./totp";
 import type {
@@ -34,7 +35,14 @@ import type {
 	UserWithTwoFactor,
 } from "./types";
 
+export { DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS } from "./constant";
 export * from "./error-code";
+export {
+	assertTwoFactorNotLocked,
+	recordTwoFactorFailure,
+	resetTwoFactorFailures,
+	verifyTwoFactor,
+} from "./verify-two-factor";
 
 declare module "@entro-auth/core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
@@ -68,9 +76,9 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 	const passwordSchema = z.string().meta({
 		description: "User password",
 	});
-	const methodField = z.enum(["otp", "totp"]).default("totp").meta({
+	const methodField = z.enum(["otp", "totp", "passkey"]).default("totp").meta({
 		description:
-			"The 2FA method to enable. 'totp' generates an authenticator app secret (requires verification). 'otp' enables email/SMS-based codes immediately.",
+			"The 2FA method to enable. 'totp' generates an authenticator app secret (requires verification). 'otp' enables email/SMS-based codes immediately. 'passkey' makes a passkey the account already has its second step.",
 	});
 	const issuerField = z
 		.string()
@@ -140,7 +148,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 												properties: {
 													method: {
 														type: "string",
-														enum: ["otp", "totp"],
+														enum: ["otp", "totp", "passkey"],
 														description: "The 2FA method that was enabled.",
 													},
 													totpURI: {
@@ -206,7 +214,23 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						);
 					}
 
-					if (method === "otp") {
+					if (method === "passkey") {
+						if (!passkeySecondFactorEnabled(ctx)) {
+							throw APIError.from(
+								"BAD_REQUEST",
+								TWO_FACTOR_ERROR_CODES.PASSKEY_NOT_CONFIGURED,
+							);
+						}
+						// Without a passkey the account would ask for a step nobody can take.
+						if (!(await hasPasskey(ctx, user.id))) {
+							throw APIError.from(
+								"BAD_REQUEST",
+								TWO_FACTOR_ERROR_CODES.PASSKEY_NOT_REGISTERED,
+							);
+						}
+					}
+
+					if (method === "otp" || method === "passkey") {
 						const updatedUser = await ctx.context.internalAdapter.updateUser(
 							user.id,
 							{
@@ -225,7 +249,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						await ctx.context.internalAdapter.deleteSession(
 							ctx.context.session.session.token,
 						);
-						return ctx.json({ method: "otp" as const });
+						return ctx.json({ method });
 					}
 
 					const existingTwoFactor =
@@ -589,6 +613,17 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						 */
 						if (options?.otpOptions?.sendOTP) {
 							twoFactorMethods.push("otp");
+						}
+
+						/**
+						 * passkey is per-user too: offered when the passkey plugin
+						 * allows it and the user has one registered.
+						 */
+						if (
+							passkeySecondFactorEnabled(ctx) &&
+							(await hasPasskey(ctx, data.user.id))
+						) {
+							twoFactorMethods.push("passkey");
 						}
 
 						return ctx.json({

@@ -11,6 +11,10 @@ import {
 	verifyPasskeyRegistration,
 } from "./routes";
 import { schema } from "./schema";
+import {
+	generatePasskeySecondFactorOptions,
+	verifyPasskeySecondFactor,
+} from "./second-factor";
 import type { Passkey, PasskeyOptions } from "./types";
 import { wildcardHostCoversRpID } from "./utils";
 import { PACKAGE_VERSION } from "./version";
@@ -67,6 +71,11 @@ export const passkey = (options?: PasskeyOptions | undefined) => {
 				}),
 			verifyPasskeyRegistration: verifyPasskeyRegistration(opts),
 			verifyPasskeyAuthentication: verifyPasskeyAuthentication(opts),
+			generatePasskeySecondFactorOptions: generatePasskeySecondFactorOptions(
+				opts,
+				{ maxAgeInSeconds: MAX_AGE_IN_SECONDS },
+			),
+			verifyPasskeySecondFactor: verifyPasskeySecondFactor(opts),
 			listPasskeys,
 			deletePasskey,
 			updatePasskey,

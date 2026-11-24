@@ -1,0 +1,301 @@
+import { base64 } from "@better-auth/utils/base64";
+import type { GenericEndpointContext } from "@entro-auth/core";
+import { createAuthEndpoint } from "@entro-auth/core/api";
+import { APIError } from "@entro-auth/core/error";
+import type {
+	AuthenticationResponseJSON,
+	AuthenticatorTransportFuture,
+} from "@simplewebauthn/server";
+import {
+	generateAuthenticationOptions,
+	verifyAuthenticationResponse,
+} from "@simplewebauthn/server";
+import { generateRandomString } from "entro-auth/crypto";
+import type { TwoFactorTable } from "entro-auth/plugins/two-factor";
+import {
+	assertTwoFactorNotLocked,
+	DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS,
+	recordTwoFactorFailure,
+	resetTwoFactorFailures,
+	TWO_FACTOR_ERROR_CODES,
+	verifyTwoFactor,
+} from "entro-auth/plugins/two-factor";
+import * as z from "zod";
+import { PASSKEY_ERROR_CODES } from "./error-codes";
+import type { RequiredPassKeyOptions, StoredChallengeValue } from "./routes";
+import { expectedOriginUnavailable, resolveExtensions } from "./routes";
+import type { Passkey } from "./types";
+import { getExpectedOrigins, getRpID } from "./utils";
+
+const twoFactorTable = "twoFactor";
+
+/**
+ * The second step belongs to the two-factor plugin: it holds the challenge a
+ * password sign in left pending, its attempt cap and the account lockout. These
+ * routes only add a way to answer it.
+ */
+function assertSecondFactorOffered(
+	ctx: GenericEndpointContext,
+	opts: RequiredPassKeyOptions,
+) {
+	if (!opts.secondFactor || !ctx.context.getPlugin("two-factor")) {
+		throw APIError.from(
+			"BAD_REQUEST",
+			TWO_FACTOR_ERROR_CODES.PASSKEY_NOT_CONFIGURED,
+		);
+	}
+}
+
+const baseURLOf = (ctx: GenericEndpointContext) =>
+	typeof ctx.context.options.baseURL === "string"
+		? ctx.context.options.baseURL
+		: undefined;
+
+/**
+ * ### Endpoint
+ *
+ * GET `/two-factor/passkey-options`
+ *
+ * ### API Methods
+ *
+ * **server:**
+ * `auth.api.generatePasskeySecondFactorOptions`
+ *
+ * **client:**
+ * `authClient.passkey.verifySecondFactor` calls it and the verification.
+ */
+export const generatePasskeySecondFactorOptions = (
+	opts: RequiredPassKeyOptions,
+	{ maxAgeInSeconds }: { maxAgeInSeconds: number },
+) =>
+	createAuthEndpoint(
+		"/two-factor/passkey-options",
+		{
+			method: "GET",
+			metadata: {
+				openapi: {
+					operationId: "passkeyGenerateSecondFactorOptions",
+					description:
+						"Generate the options for answering a pending two-factor challenge with a passkey",
+				},
+			},
+		},
+		async (ctx) => {
+			assertSecondFactorOffered(ctx, opts);
+			// Throws unless a password sign in left a challenge pending, or the
+			// request is signed in.
+			const { session } = await verifyTwoFactor(ctx);
+			const userId = session.user.id;
+			const passkeys = await ctx.context.adapter.findMany<Passkey>({
+				model: "passkey",
+				where: [{ field: "userId", value: userId }],
+			});
+			if (passkeys.length === 0) {
+				throw APIError.from(
+					"BAD_REQUEST",
+					TWO_FACTOR_ERROR_CODES.PASSKEY_NOT_REGISTERED,
+				);
+			}
+			const options = await generateAuthenticationOptions({
+				rpID: getRpID(opts, baseURLOf(ctx)),
+				userVerification:
+					opts.authenticatorSelection?.userVerification ?? "preferred",
+				extensions: await resolveExtensions(
+					opts.authentication?.extensions,
+					ctx,
+				),
+				// Only this account's keys: the second step is not a way to pick one.
+				allowCredentials: passkeys.map((passkey) => ({
+					id: passkey.credentialID,
+					transports: passkey.transports?.split(
+						",",
+					) as AuthenticatorTransportFuture[],
+				})),
+			});
+			const verificationToken = generateRandomString(32);
+			const webAuthnCookie = ctx.context.createAuthCookie(
+				opts.advanced.webAuthnChallengeCookie,
+			);
+			await ctx.setSignedCookie(
+				webAuthnCookie.name,
+				verificationToken,
+				ctx.context.secret,
+				{ ...webAuthnCookie.attributes, maxAge: maxAgeInSeconds },
+			);
+			await ctx.context.internalAdapter.createVerificationValue({
+				identifier: verificationToken,
+				value: JSON.stringify({
+					type: "second-factor",
+					expectedChallenge: options.challenge,
+					userData: { id: userId },
+				} satisfies StoredChallengeValue),
+				expiresAt: new Date(Date.now() + maxAgeInSeconds * 1000),
+			});
+			return ctx.json(options, { status: 200 });
+		},
+	);
+
+/**
+ * Checks a WebAuthn assertion against the challenge issued for this user.
+ *
+ * @returns The passkey and its new counter, or `null` when the assertion does
+ * not answer that challenge with one of this user's passkeys. Anything else it
+ * throws is a server fault, which must not cost the person an attempt.
+ */
+async function checkAssertion(
+	ctx: GenericEndpointContext,
+	opts: RequiredPassKeyOptions,
+	userId: string,
+	response: AuthenticationResponseJSON | undefined,
+) {
+	const expectedOrigin = getExpectedOrigins(
+		opts,
+		ctx,
+		response?.response?.clientDataJSON,
+	);
+	if (!expectedOrigin) throw expectedOriginUnavailable(ctx);
+	if (expectedOrigin.length === 0 || !response) return null;
+
+	const webAuthnCookie = ctx.context.createAuthCookie(
+		opts.advanced.webAuthnChallengeCookie,
+	);
+	const verificationToken = await ctx.getSignedCookie(
+		webAuthnCookie.name,
+		ctx.context.secret,
+	);
+	if (!verificationToken) return null;
+	// Consumed whatever follows: a WebAuthn challenge is answered once.
+	const stored =
+		await ctx.context.internalAdapter.consumeVerificationValue(
+			verificationToken,
+		);
+	if (!stored) return null;
+	const challenge: StoredChallengeValue = JSON.parse(stored.value);
+	if (challenge.type !== "second-factor" || challenge.userData.id !== userId) {
+		return null;
+	}
+
+	const passkey = await ctx.context.adapter.findOne<Passkey>({
+		model: "passkey",
+		where: [{ field: "credentialID", value: response.id }],
+	});
+	// Someone else's key proves who they are, not who is signing in here.
+	if (!passkey || passkey.userId !== userId) return null;
+
+	const verification = await verifyAuthenticationResponse({
+		response,
+		expectedChallenge: challenge.expectedChallenge,
+		expectedOrigin,
+		expectedRPID: getRpID(opts, baseURLOf(ctx)),
+		credential: {
+			id: passkey.credentialID,
+			publicKey: base64.decode(passkey.publicKey),
+			counter: passkey.counter,
+			transports: passkey.transports?.split(
+				",",
+			) as AuthenticatorTransportFuture[],
+		},
+		requireUserVerification:
+			opts.authenticatorSelection?.userVerification === "required",
+	}).catch((error: unknown) => {
+		// The library throws for an assertion that does not verify.
+		ctx.context.logger.debug("Passkey second factor did not verify", error);
+		return null;
+	});
+	if (!verification?.verified) return null;
+	return { passkey, verification };
+}
+
+const verifyPasskeySecondFactorBodySchema = z.object({
+	response: z.any(),
+	trustDevice: z
+		.boolean()
+		.meta({
+			description:
+				"If true, the device will be trusted and not asked for a second factor for a while. Eg: true",
+		})
+		.optional(),
+});
+
+/**
+ * ### Endpoint
+ *
+ * POST `/two-factor/verify-passkey`
+ *
+ * ### API Methods
+ *
+ * **server:**
+ * `auth.api.verifyPasskeySecondFactor`
+ *
+ * **client:**
+ * `authClient.passkey.verifySecondFactor`
+ */
+export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
+	createAuthEndpoint(
+		"/two-factor/verify-passkey",
+		{
+			method: "POST",
+			body: verifyPasskeySecondFactorBodySchema,
+			metadata: {
+				openapi: {
+					operationId: "passkeyVerifySecondFactor",
+					description:
+						"Answer a pending two-factor challenge with a passkey of the account",
+				},
+			},
+		},
+		async (ctx) => {
+			assertSecondFactorOffered(ctx, opts);
+			const { session, valid, beginAttempt } = await verifyTwoFactor(ctx);
+			const userId = session.user.id;
+			const isSignIn = !session.session;
+			// The lockout lives on the authenticator app's row, when there is one.
+			const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
+				model: twoFactorTable,
+				where: [{ field: "userId", value: userId }],
+			});
+			if (isSignIn && twoFactor) {
+				await assertTwoFactorNotLocked(ctx, twoFactorTable, twoFactor);
+			}
+			const attempt = isSignIn
+				? await beginAttempt(DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS)
+				: null;
+			let checked: Awaited<ReturnType<typeof checkAssertion>>;
+			try {
+				checked = await checkAssertion(ctx, opts, userId, ctx.body.response);
+				if (checked && opts.authentication?.afterVerification) {
+					await opts.authentication.afterVerification({
+						ctx,
+						verification: checked.verification,
+						clientData: ctx.body.response,
+					});
+				}
+			} catch (error) {
+				// A server error before the key is checked must not spend the slot.
+				await attempt?.restore();
+				throw error;
+			}
+			if (!checked) {
+				await attempt?.recordFailure();
+				if (isSignIn && twoFactor) {
+					await recordTwoFactorFailure(ctx, twoFactorTable, twoFactor);
+				}
+				throw APIError.from(
+					"UNAUTHORIZED",
+					PASSKEY_ERROR_CODES.AUTHENTICATION_FAILED,
+				);
+			}
+			await ctx.context.adapter.update<Passkey>({
+				model: "passkey",
+				where: [{ field: "id", value: checked.passkey.id }],
+				update: {
+					counter: checked.verification.authenticationInfo.newCounter,
+				},
+			});
+			if (isSignIn && twoFactor) {
+				await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
+			}
+			// Burns the pending challenge and opens the session.
+			return valid(ctx);
+		},
+	);
