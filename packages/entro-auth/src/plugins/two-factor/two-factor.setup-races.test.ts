@@ -109,6 +109,32 @@ describe("authenticator app setups started at the same moment", () => {
 		]);
 	});
 
+	it("stands when the write of its row reports a failure after it landed", async () => {
+		const { auth, adapter, headers, isOn } = await signedIn();
+		const create = adapter.create.bind(adapter);
+		vi.spyOn(adapter, "create").mockImplementation((async (
+			query: Parameters<typeof create>[0],
+		) => {
+			const created = await create(query);
+			if (query.model === "twoFactor") throw new Error("the answer was lost");
+			return created;
+		}) as typeof adapter.create);
+
+		// The row that is there is this call's own: no conflict with itself.
+		const started = await auth.api.enableTwoFactor({
+			body: { password: "test123456" },
+			headers,
+		});
+
+		if (started.method !== "totp") throw new Error("expected totp");
+		expect(started.backupCodes).toHaveLength(10);
+		await auth.api.verifyTOTP({
+			body: { code: await codeFor(started.totpURI) },
+			headers,
+		});
+		expect(await isOn()).toBe(true);
+	});
+
 	it("turns nothing on for the one that lost, when no first code is asked for", async () => {
 		const { start, isOn, anotherCallCreates } = await signedIn({
 			skipVerificationOnEnable: true,

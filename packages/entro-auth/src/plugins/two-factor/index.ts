@@ -166,7 +166,16 @@ async function writeSetup(
 					model: twoFactorTable,
 					where: [{ field: "userId", value: userId }],
 				});
-				throw taken ? conflict() : error;
+				if (!taken) throw error;
+				// A row that holds what this call wrote is this call's: the
+				// write landed, and only its answer was lost.
+				if (
+					taken.secret !== setup.secret ||
+					taken.backupCodes !== setup.backupCodes
+				) {
+					throw conflict();
+				}
+				return taken;
 			});
 		id = created.id;
 	}
@@ -412,12 +421,11 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 								verified: false,
 							},
 						);
-						// A passkey setup has no secret of its own: with other
-						// codes stored, nothing of this call's is.
-						if (!stored) throw conflict();
+						// With other codes stored, whoever asked for those was
+						// shown them, and the setup is there all the same.
 						const started: PasskeySetup = {
 							method: "passkey",
-							backupCodes: backupCodes.backupCodes,
+							...(stored && { backupCodes: backupCodes.backupCodes }),
 						};
 						return ctx.json(started);
 					}
