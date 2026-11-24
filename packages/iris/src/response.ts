@@ -21,10 +21,14 @@ export function unwrap<Data>(response: ClientResponse<Data>): Data | null {
 	return response.data;
 }
 
-/** The account a sign-in call resolved to. */
+/**
+ * The account a sign-in call resolved to. An account without a name, as a first
+ * sign in with an emailed code creates, is left to the block, which names it
+ * from the address.
+ */
 export function toResult(data: SignInData | null): AuthResult {
 	const user = data?.user;
-	if (!user) return {};
+	if (!user?.name) return {};
 	return {
 		account: {
 			name: user.name,

@@ -1,15 +1,8 @@
-import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 
-const iris = resolve(
-	process.env.IRIS_UI_DIR ?? resolve(import.meta.dirname, "../../../../irisui"),
-);
-if (!existsSync(resolve(iris, "src/registry/blocks/sign-in/sign-in.tsx"))) {
-	throw new Error(
-		`No Iris UI checkout at ${iris}. Set IRIS_UI_DIR to one with its dependencies installed.`,
-	);
-}
+// The Iris UI checkout next to this repository, as in tsconfig.json.
+const iris = resolve(import.meta.dirname, "../../../../irisui");
 
 export default defineConfig({
 	root: import.meta.dirname,
@@ -25,7 +18,7 @@ export default defineConfig({
 	},
 	ssr: { resolve: { conditions: ["dev-source"] } },
 	test: {
-		environment: "happy-dom",
+		environment: "./environment.ts",
 		include: ["*.test.tsx"],
 	},
 });
