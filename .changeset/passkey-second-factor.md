@@ -3,4 +3,4 @@
 "entro-auth": minor
 ---
 
-Add `passkey({ secondFactor: true })`: a passkey of the account, such as a security key, can take the two-factor plugin's second step after a password. `authClient.passkey.verifySecondFactor()` takes it, and `twoFactor.enable({ method: "passkey" })` turns two-factor on for an account whose only second step is a passkey.
+Add `passkey({ secondFactor: true })`: a passkey of the account, such as a security key, can take the two-factor plugin's second step after a password. `authClient.passkey.verifySecondFactor()` takes it, and an account whose only second step is a passkey turns two-factor on in two calls: `twoFactor.enable({ method: "passkey" })` answers backup codes, and using the passkey while signed in is what turns it on. The sign-in answer carries `twoFactorBackupCodes`, so a client knows whether to offer a backup code. The last passkey of such an account cannot be deleted while nothing else can take the step. `passkey({ disableSignIn: true })` refuses sign in by passkey alone, for keys that are a second step and nothing else.
