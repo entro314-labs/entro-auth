@@ -1,0 +1,86 @@
+{
+  "name": "@entro-auth/capydb",
+  "version": "1.8.0-beta.11",
+  "description": "CapyDB adapter and K/V storage for Entro Auth",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/better-auth/better-auth.git",
+    "directory": "packages/capydb"
+  },
+  "keywords": [
+    "auth",
+    "capydb",
+    "postgres",
+    "drizzle",
+    "adapter",
+    "typescript",
+    "entro-auth"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul"
+  },
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "dev-source": "./src/index.ts",
+      "default": "./dist/index.mjs"
+    },
+    "./kv": {
+      "types": "./dist/kv.d.mts",
+      "dev-source": "./src/kv.ts",
+      "default": "./dist/kv.mjs"
+    }
+  },
+  "dependencies": {
+    "@entro-auth/drizzle-adapter": "workspace:*"
+  },
+  "peerDependencies": {
+    "@capydb/drizzle": ">=1.11.0 <2",
+    "@capydb/kv": ">=2.0.0 <3",
+    "@entro-auth/core": "workspace:^",
+    "@upstash/redis": ">=1.34.0 <2",
+    "drizzle-orm": ">=1.0.0-rc.6 <2.0.0",
+    "postgres": ">=4"
+  },
+  "peerDependenciesMeta": {
+    "@capydb/kv": {
+      "optional": true
+    },
+    "@upstash/redis": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@capydb/drizzle": "^1.11.2",
+    "@capydb/kv": "^2.0.2",
+    "@entro-auth/core": "workspace:*",
+    "@entro-auth/test-utils": "workspace:*",
+    "@types/pg": "^8.20.0",
+    "@upstash/redis": "^1.34.0",
+    "drizzle-orm": "1.0.0-rc.6",
+    "entro-auth": "workspace:*",
+    "kysely": "catalog:",
+    "pg": "^8.21.0",
+    "postgres": "^4.1.1",
+    "tsdown": "catalog:",
+    "typescript": "catalog:"
+  }
+}

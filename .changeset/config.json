@@ -12,6 +12,7 @@
       "@entro-auth/cli",
       "@entro-auth/api-key",
       "@entro-auth/ciba",
+      "@entro-auth/capydb",
       "@entro-auth/cimd",
       "@entro-auth/drizzle-adapter",
       "@entro-auth/expo",
