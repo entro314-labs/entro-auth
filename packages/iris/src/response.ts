@@ -31,11 +31,19 @@ export function unwrap<Data>(response: ClientResponse<Data>): Data | null {
  */
 export function toResult(data: SignInData | null): AuthResult {
 	if (data?.twoFactorRedirect) {
-		const offered = (data.twoFactorMethods ?? []).filter(
-			(method) => method === "totp" || method === "otp",
+		const answered = data.twoFactorMethods ?? [];
+		// The block opens the first one. A passkey goes first: it takes no
+		// typing, and opening the sent code would email one nobody asked for.
+		const offered = (["passkey", "totp", "otp"] as const).filter((method) =>
+			answered.includes(method),
 		);
-		// A backup code works whichever method the account uses.
-		return { secondFactor: [...offered, "backup-code"] };
+		// Backup codes are issued with the authenticator app, so only an account
+		// that has one can fall back on them.
+		return {
+			secondFactor: offered.includes("totp")
+				? [...offered, "backup-code"]
+				: offered,
+		};
 	}
 	const user = data?.user;
 	if (!user?.name) return {};

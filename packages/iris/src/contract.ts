@@ -14,8 +14,11 @@ export interface AuthAccount {
 	photo?: string;
 }
 
-/** A second step after the first credential was accepted. */
-export type SecondFactorMethod = "totp" | "otp" | "backup-code";
+/**
+ * A second step after the first credential was accepted. Three take a code;
+ * `passkey` takes none, and its handler is called with an empty one.
+ */
+export type SecondFactorMethod = "totp" | "otp" | "backup-code" | "passkey";
 
 /**
  * What a handler resolves with: an account when signed in, `secondFactor` when

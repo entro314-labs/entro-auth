@@ -48,6 +48,10 @@ export interface SignInClient {
 		}): Promise<ClientResponse<SignInData>>;
 		sendOtp(): Promise<ClientResponse<unknown>>;
 	};
+	/** `passkeyClient`: a passkey as the second step. */
+	passkey?: {
+		verifySecondFactor(): Promise<ClientResponse<SignInData>>;
+	};
 	signOut(): Promise<ClientResponse<unknown>>;
 }
 
@@ -170,6 +174,10 @@ export function signInHandlers(
 		};
 		// Only a password sign in is answered with a second step.
 		handlers.onSecondFactor = async (code, method) => {
+			if (method === "passkey") {
+				const passkey = need(client.passkey, "passkeyClient");
+				return toResult(unwrap(await passkey.verifySecondFactor()));
+			}
 			const twoFactor = need(client.twoFactor, "twoFactorClient");
 			const verified =
 				method === "totp"

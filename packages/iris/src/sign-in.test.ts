@@ -45,7 +45,7 @@ async function setup() {
 					},
 				}),
 				username(),
-				passkey(),
+				passkey({ secondFactor: true }),
 				twoFactor({
 					skipVerificationOnEnable: true,
 					otpOptions: {
@@ -76,6 +76,25 @@ async function setup() {
 		callbackURL: "/dashboard",
 	});
 	const signedIn = async () => (await client.getSession()).data?.user.email;
+	/** Gives Ada a passkey, as registering one in a browser would. */
+	const addPasskey = async () => {
+		const { adapter, internalAdapter } = await auth.$context;
+		const found = await internalAdapter.findUserByEmail(ada.email);
+		await adapter.create({
+			model: "passkey",
+			data: {
+				userId: found!.user.id,
+				name: "Security key",
+				publicKey: "mockPublicKey",
+				credentialID: "ada-key",
+				counter: 0,
+				deviceType: "singleDevice",
+				createdAt: new Date(),
+				backedUp: false,
+				transports: "usb",
+			},
+		});
+	};
 	return {
 		client,
 		handlers,
@@ -84,6 +103,7 @@ async function setup() {
 		resets,
 		secondFactorCodes,
 		signedIn,
+		addPasskey,
 	};
 }
 
@@ -186,6 +206,27 @@ describe("signInHandlers", () => {
 		await handlers.onPassword?.(ada.email, ada.password);
 		await handlers.onSecondFactor?.(backupCodes[0]!, "backup-code");
 		expect(await signedIn()).toBe(ada.email);
+	});
+
+	it("offers a passkey as the second step, alone or beside the others", async () => {
+		const { client, handlers, signedIn, addPasskey } = await setup();
+		await addPasskey();
+		await handlers.onPassword?.(ada.email, ada.password);
+		// Two-factor with nothing but the passkey: no app, so no backup codes.
+		await client.twoFactor.enable({
+			password: ada.password,
+			method: "passkey",
+		});
+		await handlers.onSignOut();
+
+		expect(await handlers.onPassword?.(ada.email, ada.password)).toEqual({
+			secondFactor: ["passkey", "otp"],
+		});
+		// No authenticator in the test runtime: the ceremony is reported cancelled.
+		await expect(handlers.onSecondFactor?.("", "passkey")).rejects.toThrow(
+			"Auth cancelled",
+		);
+		expect(await signedIn()).toBeUndefined();
 	});
 
 	it("checks each second step with its own call", async () => {

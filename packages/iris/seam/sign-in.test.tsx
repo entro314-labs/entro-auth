@@ -1,3 +1,5 @@
+import { passkey } from "@entro-auth/passkey";
+import { passkeyClient } from "@entro-auth/passkey/client";
 import {
 	emailOTPClient,
 	magicLinkClient,
@@ -44,6 +46,7 @@ async function server() {
 						links.push(email);
 					},
 				}),
+				passkey({ secondFactor: true }),
 				twoFactor({
 					skipVerificationOnEnable: true,
 					otpOptions: {
@@ -60,6 +63,7 @@ async function server() {
 					emailOTPClient(),
 					magicLinkClient(),
 					twoFactorClient(),
+					passkeyClient(),
 					cookieJar(),
 				],
 			},
@@ -67,7 +71,7 @@ async function server() {
 	);
 	await auth.api.signUpEmail({ body: ada });
 	const signedIn = async () => (await client.getSession()).data?.user.email;
-	return { client, codes, links, secondFactorCodes, signedIn };
+	return { client, auth, codes, links, secondFactorCodes, signedIn };
 }
 
 describe("Iris UI SignIn on an Entro Auth client", () => {
@@ -188,4 +192,58 @@ describe("Iris UI SignIn on an Entro Auth client", () => {
 		await submit(email);
 		await eventually(() => expect(links).toEqual([ada.email]));
 	});
+
+	it("asks for the passkey of an account whose second step it is", async () => {
+		const { client, auth, signedIn } = await server();
+		const { adapter, internalAdapter } = await auth.$context;
+		const found = await internalAdapter.findUserByEmail(ada.email);
+		await adapter.create({
+			model: "passkey",
+			data: {
+				userId: found!.user.id,
+				name: "Security key",
+				publicKey: "mockPublicKey",
+				credentialID: "ada-key",
+				counter: 0,
+				deviceType: "singleDevice",
+				createdAt: new Date(),
+				backedUp: false,
+				transports: "usb",
+			},
+		});
+		await client.signIn.email({ email: ada.email, password: ada.password });
+		await client.twoFactor.enable({
+			password: ada.password,
+			method: "passkey",
+		});
+		await client.signOut();
+		const onSignIn = vi.fn();
+		const container = await render(
+			<SignIn
+				{...signInHandlers(client, { methods: ["password"] })}
+				onSignIn={onSignIn}
+			/>,
+		);
+
+		const email = await field(container, 'input[type="email"]');
+		await type(email, ada.email);
+		await submit(email);
+		const current = 'input[autocomplete="current-password"]';
+		await type(await field(container, current), ada.password);
+		await submit(await field(container, current));
+
+		// The step with the fewest keystrokes comes first, and it has no field.
+		await eventually(() =>
+			expect(container.textContent).toContain("Use your passkey"),
+		);
+		expect(container.querySelector(firstDigit)).toBeNull();
+		await press(container, "Use your passkey");
+		// This runtime has no authenticator: the ceremony ends, and says so.
+		await eventually(() =>
+			expect(alert(container)).toContain("Auth cancelled"),
+		);
+		expect(onSignIn).not.toHaveBeenCalled();
+		expect(await signedIn()).toBeUndefined();
+		// Three passwords are hashed on the way here.
+	}, 20_000);
 });
