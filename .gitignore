@@ -215,3 +215,7 @@ state.txt
 .claude/worktrees
 
 .deepsec
+
+# Copied in by scripts/entro-license.mjs before publishing.
+/packages/*/LICENSE.md
+!/packages/agent-auth/LICENSE.md
