@@ -15,7 +15,6 @@ async function runCli(args: string[], cwd: string) {
 			[cliPath, ...args],
 			{
 				cwd,
-				env: { ...process.env, ENTRO_AUTH_TELEMETRY_DISABLED: "true" },
 			},
 		);
 		return { exitCode: 0, output: `${stdout}${stderr}` };

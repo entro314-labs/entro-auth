@@ -973,16 +973,3 @@ export const auth = entroAuth({
 	disabledPaths: ["/sign-up/email", "/sign-in/email"],
 })
 ```
-
-## `telemetry`
-
-Enable or disable Entro Auth's telemetry collection. (default: `false`)
-
-```ts
-import { entroAuth } from "entro-auth";
-export const auth = entroAuth({
-  telemetry: {
-    enabled: false,
-  }
-})
-```

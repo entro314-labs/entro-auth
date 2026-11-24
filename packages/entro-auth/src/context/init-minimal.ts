@@ -6,16 +6,12 @@ import { createAuthContext } from "./create-context";
 export const initMinimal = async (options: EntroAuthOptions) => {
 	const adapter = await getBaseAdapter(options, async () => {
 		throw new EntroAuthError(
-			"Direct database connection requires Kysely. Please use `entro-auth` instead of `entro-auth/minimal`, or provide an adapter (drizzleAdapter, prismaAdapter, etc.)",
+			"Direct database connection requires Kysely. Please use `entro-auth` instead of `entro-auth/minimal`, or provide an adapter (drizzleAdapter, etc.)",
 		);
 	});
 
-	// Without Kysely, we can't detect database type, so always return "unknown"
-	const getDatabaseType = (_database: EntroAuthOptions["database"]) =>
-		"unknown";
-
 	// Use base context creation
-	const ctx = await createAuthContext(adapter, options, getDatabaseType);
+	const ctx = await createAuthContext(adapter, options);
 
 	// Add runMigrations that throws error (migrations require Kysely)
 	ctx.runMigrations = async function () {

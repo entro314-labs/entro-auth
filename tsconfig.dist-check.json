@@ -10,13 +10,10 @@
     "**/dist/**",
     "**/node_modules/**",
     "**/*.test.ts",
-    "**/demo/**",
     "**/docs/**",
-    "**/e2e/**",
     "**/test/**",
     "packages/entro-auth/src/**",
     "packages/core/src/**",
-    "packages/electron/src/**",
     "packages/release-tooling/src/**"
   ]
 }
