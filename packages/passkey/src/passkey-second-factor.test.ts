@@ -748,7 +748,7 @@ describe("turning two-factor on with a passkey", () => {
 		expect(again.body.backupCodes).toHaveLength(10);
 	});
 
-	it("withdraws a setup that another request started at the same moment", async () => {
+	it("answers conflict when another request started a setup at the same moment", async () => {
 		const { user, testUser, addPasskey, password, call, ctx } = await setup();
 		await addPasskey(user.id, "ada-key");
 		const session = await password();
@@ -756,8 +756,8 @@ describe("turning two-factor on with a passkey", () => {
 		vi.spyOn(ctx.adapter, "create").mockImplementation((async (
 			query: Parameters<typeof create>[0],
 		) => {
-			const created = await create(query);
-			// The other request, between this one's write and its second look.
+			// The other request's row, written just before this one's: an
+			// account holds one, so the database refuses the second.
 			if (query.model === "twoFactor") {
 				await create({
 					model: "twoFactor",
@@ -769,7 +769,7 @@ describe("turning two-factor on with a passkey", () => {
 					},
 				});
 			}
-			return created;
+			return create(query);
 		}) as typeof ctx.adapter.create);
 
 		const begun = await call(session.headers, "/two-factor/enable", {
@@ -779,7 +779,7 @@ describe("turning two-factor on with a passkey", () => {
 
 		expect(begun.status).toBe(409);
 		expect(begun.body.code).toBe("SETUP_ALREADY_STARTED");
-		// Its own row is withdrawn, so nobody keeps codes that may not be stored.
+		// Nobody keeps codes that are not the stored ones.
 		const rows = await ctx.adapter.findMany<{ backupCodes: string }>({
 			model: "twoFactor",
 			where: [{ field: "userId", value: user.id }],
