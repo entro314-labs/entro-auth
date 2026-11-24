@@ -689,8 +689,8 @@ describe("turning two-factor on with a passkey", () => {
 		).toMatchObject({ verified: true });
 	});
 
-	it("is finished by the next try when the first one failed halfway", async () => {
-		const { session, answer, isOn, row, ctx } = await started();
+	it("is not finished by a second try when the first one failed halfway: it is started over", async () => {
+		const { testUser, session, call, answer, isOn, row, ctx } = await started();
 		// The row is marked, then turning two-factor on fails.
 		vi.spyOn(ctx.internalAdapter, "updateUser").mockRejectedValueOnce(
 			new Error("the database went away"),
@@ -699,9 +699,46 @@ describe("turning two-factor on with a passkey", () => {
 		expect(await row()).toMatchObject({ verified: true });
 		expect(await isOn()).toBe(false);
 
-		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+		// A setup is finished once. What is left is not one that is waiting.
+		expect((await answer(session.headers, "ada-key")).body.code).toBe(
+			"SETUP_NOT_STARTED",
+		);
+		expect(await isOn()).toBe(false);
 
+		// Starting over asks for the password, and issues new codes.
+		const again = await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "passkey",
+		});
+		expect(again.body.backupCodes).toHaveLength(10);
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
 		expect(await isOn()).toBe(true);
+	});
+
+	it("is not turned on again by the passkey of a row that turning it off left behind", async () => {
+		const { testUser, session, call, answer, isOn, row, ctx } = await started();
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+		// Two-factor is turned off, and the row is not deleted.
+		const drop = ctx.adapter.delete.bind(ctx.adapter);
+		vi.spyOn(ctx.adapter, "delete").mockImplementation(async (query) => {
+			if (query.model === "twoFactor") {
+				throw new Error("the database went away");
+			}
+			return drop(query);
+		});
+		const off = await call(session.headers, "/two-factor/disable", {
+			password: testUser.password,
+		});
+		expect(off.status).toBe(500);
+		expect(await row()).toMatchObject({ verified: true });
+		expect(await isOn()).toBe(false);
+
+		// Whoever holds a session and the key does not hold the password.
+		expect((await answer(session.headers, "ada-key")).body.code).toBe(
+			"SETUP_NOT_STARTED",
+		);
+
+		expect(await isOn()).toBe(false);
 	});
 
 	it("says so when sent codes were turned on meanwhile and took the setup away", async () => {
