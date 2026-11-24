@@ -90,20 +90,6 @@ async function writeSetup(
 	const ofUser = [{ field: "userId", value: userId }];
 	let created: TwoFactorTable | null = null;
 	if (existing) {
-		// Rows beside the one that was read: a call that lost and could not
-		// withdraw, or an older version, left them. Nothing reads them, and
-		// they would fail the check below for ever.
-		const rows = await adapter.findMany<TwoFactorTable>({
-			model: twoFactorTable,
-			where: ofUser,
-		});
-		for (const row of rows) {
-			if (row.id === existing.id) continue;
-			await adapter.delete({
-				model: twoFactorTable,
-				where: [{ field: "id", value: row.id }],
-			});
-		}
 		const replaced = await adapter.incrementOne<TwoFactorTable>({
 			model: twoFactorTable,
 			where: [
@@ -120,6 +106,21 @@ async function writeSetup(
 			set: setup,
 		});
 		if (!replaced) throw conflict();
+		// Only now that this call holds the row that was read: rows beside
+		// it are from a call that lost and could not withdraw, or from an
+		// older version. They would fail the check below for ever. A call
+		// that is writing one at this moment finds it gone, and withdraws.
+		const beside = await adapter.findMany<TwoFactorTable>({
+			model: twoFactorTable,
+			where: ofUser,
+		});
+		for (const row of beside) {
+			if (row.id === existing.id) continue;
+			await adapter.delete({
+				model: twoFactorTable,
+				where: [{ field: "id", value: row.id }],
+			});
+		}
 	} else {
 		created = await adapter.create<Omit<TwoFactorTable, "id">, TwoFactorTable>({
 			model: twoFactorTable,
@@ -137,9 +138,15 @@ async function writeSetup(
 		stored.backupCodes !== setup.backupCodes
 	) {
 		if (created) {
-			await adapter.delete({
+			// Guarded on what this call wrote: a call that has replaced the
+			// row in place owns it now.
+			await adapter.consumeOne({
 				model: twoFactorTable,
-				where: [{ field: "id", value: created.id }],
+				where: [
+					{ field: "id", value: created.id },
+					{ field: "secret", value: setup.secret },
+					{ field: "backupCodes", value: setup.backupCodes },
+				],
 			});
 		}
 		throw conflict();
