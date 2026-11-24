@@ -155,7 +155,7 @@ async function setup(
 		auth,
 		db,
 		userId,
-		backupCodes: enrollment.backupCodes,
+		backupCodes: enrollment.backupCodes ?? [],
 		startChallenge,
 		verifyTotp,
 		verifyBackup,

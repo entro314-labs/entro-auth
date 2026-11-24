@@ -211,7 +211,7 @@ describe("signInHandlers", () => {
 		await handlers.onPassword?.(ada.email, ada.password);
 		const enabled = await client.twoFactor.enable({ password: ada.password });
 		const backupCodes =
-			enabled.data?.method === "totp" ? enabled.data.backupCodes : [];
+			enabled.data?.method === "totp" ? (enabled.data.backupCodes ?? []) : [];
 		expect(backupCodes).not.toHaveLength(0);
 		await handlers.onSignOut();
 

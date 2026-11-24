@@ -171,4 +171,41 @@ describe("Iris UI AccountSecurity on an Entro Auth client", () => {
 		expect(await twoFactorOn()).toBeFalsy();
 		expect(container.textContent).toContain("Off");
 	}, 20_000);
+
+	it("shows no backup codes when the account keeps the ones it has", async () => {
+		const { client } = await getTestInstance(
+			{ plugins: [twoFactor({ otpOptions: { sendOTP: async () => {} } })] },
+			{
+				disableTestUser: true,
+				clientOptions: { plugins: [twoFactorClient(), cookieJar()] },
+			},
+		);
+		await client.signUp.email(ada);
+		// Two-factor is on by sent codes, and an app setup was started and left:
+		// its backup codes are the account's.
+		await client.twoFactor.enable({ password: ada.password, method: "otp" });
+		const left = await client.twoFactor.enable({ password: ada.password });
+		expect(left.data).toMatchObject({ method: "totp" });
+
+		// A page that was loaded before all that still offers "Turn on".
+		const container = await render(
+			<AccountSecurity
+				twoFactor={false}
+				{...accountSecurityHandlers(client, { sections: ["two-factor"] })}
+			/>,
+		);
+		await press(container, "Turn on");
+		const password = await field(container, 'input[name="password"]');
+		await type(password, ada.password);
+		await submit(password);
+
+		await eventually(() =>
+			expect(container.textContent).toContain(
+				"The backup codes you already saved still work.",
+			),
+		);
+		// The app is still set up: an address to scan, and no empty field.
+		expect(container.querySelector("svg[role=img]")).not.toBeNull();
+		expect(container.textContent).not.toContain("Each works once");
+	}, 20_000);
 });

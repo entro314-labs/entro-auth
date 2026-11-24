@@ -257,7 +257,7 @@ describe("two factor", async () => {
 		});
 		const data = res.data;
 		if (!data || data.method !== "totp") throw new Error("expected totp");
-		expect(data.backupCodes.length).toEqual(10);
+		expect(data.backupCodes?.length).toEqual(10);
 		expect(data.totpURI).toBeDefined();
 		const dbUser = await db.findOne<UserWithTwoFactor>({
 			model: "user",
@@ -2353,7 +2353,7 @@ describe("TOTP enrollment verification", async () => {
 			headers: enrollHeaders,
 		});
 		if (enableRes.method !== "totp") throw new Error("expected totp");
-		const backupCodes = enableRes.backupCodes;
+		const backupCodes = enableRes.backupCodes ?? [];
 		const userId = (await auth.api.getSession({ headers: enrollHeaders }))?.user
 			.id as string;
 		const record = await db.findOne<TwoFactorTable>({
@@ -2960,7 +2960,7 @@ describe("backup codes storage configurations", () => {
 			if (!enableData || enableData.method !== "totp") {
 				throw new Error("expected totp");
 			}
-			const initialCodes = enableData.backupCodes;
+			const initialCodes = enableData.backupCodes ?? [];
 			expect(initialCodes).toHaveLength(10);
 
 			// Verify initial storage format

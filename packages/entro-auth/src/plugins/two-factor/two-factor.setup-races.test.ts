@@ -487,7 +487,7 @@ describe("a stored session that says two-factor is on when the database says off
 			asResponse: true,
 		});
 		const used = await auth.api.verifyBackupCode({
-			body: { code: started.backupCodes[0]! },
+			body: { code: started.backupCodes?.[0] ?? "" },
 			headers: convertSetCookieToCookie(signIn.headers),
 			asResponse: true,
 		});
