@@ -4,7 +4,10 @@ Changes this fork makes on top of upstream Better Auth. Each package keeps its o
 
 ## Unreleased
 
-Forked from Better Auth 1.7.27 (upstream commit `6aebc1d67`).
+Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), with these upstream commits added on top:
+
+- 14 of the 20 fixes `main` has and `next` does not have yet. The other six do not apply to `next` and are not included: #12854 (invalid client IDs and resource-less device codes answer without a 500), #12893 (one OTP code per identifier), #12850 (overlapping OAuth refreshes), #12789 (realm on the Basic challenge), #12907 (fresh user state for backup codes) and #12849 (docs).
+- Three pull requests that are still open upstream: #12864 at `bbc46cc25` (the stored ID token is encrypted with `encryptOAuthTokens`), #12912 at `35adf8929` (allowed requests no longer extend the rate-limit window) and #12932 at `5d05186c6` (API key lists page in the database).
 
 ### Added
 
