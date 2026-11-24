@@ -1,23 +1,27 @@
 ---
 sidebarTitle: "Iris UI"
 title: Iris UI Integration
-description: Run the Iris UI sign-in, sign-up and reset-password blocks on an Entro Auth client.
+description: Run the Iris UI sign-in, sign-up, account and organization blocks on an Entro Auth client.
 ---
 
 [Iris UI](https://irisui.dev) is a component registry: you copy its blocks into your app. Its auth blocks take async handlers and know nothing about the backend. `@entro-auth/iris` is the other half, the handlers that call an Entro Auth client.
 
-| Block           | Handlers                | What it covers                                                                                            |
-| --------------- | ----------------------- | --------------------------------------------------------------------------------------------------------- |
-| `SignIn`        | `signInHandlers`        | Emailed code, password (by email or username), sign-in link, passkey, single sign-on, the two-factor step |
-| `SignupForm`    | `signUpHandlers`        | Create an account, confirm its address by link or code, single sign-on                                    |
-| `ResetPassword` | `resetPasswordHandlers` | The page a reset email opens                                                                              |
+| Block                  | Handlers                                                 | What it covers                                                                                            |
+| ---------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `SignIn`               | `signInHandlers`                                         | Emailed code, password (by email or username), sign-in link, passkey, single sign-on, the two-factor step |
+| `SignupForm`           | `signUpHandlers`                                         | Create an account, confirm its address by link or code, single sign-on                                    |
+| `ResetPassword`        | `resetPasswordHandlers`                                  | The page a reset email opens                                                                              |
+| `AccountProfile`       | `loadAccountProfile`, `accountProfileHandlers`           | Photo, name, address and its change                                                                       |
+| `AccountSecurity`      | `loadAccountSecurity`, `accountSecurityHandlers`         | Password, two-factor, passkeys, sessions, connected accounts                                              |
+| `OrganizationMembers`  | `loadOrganizationMembers`, `organizationMembersHandlers` | Members, roles, invitations                                                                               |
+| `OrganizationSwitcher` | `loadOrganizations`, `organizationSwitcherHandlers`      | The active organization, and switching it                                                                 |
 
 ## Installation
 
 Add the blocks with the shadcn CLI, and the handlers from npm:
 
 ```bash
-npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-profile.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json
+npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-profile.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json https://irisui.dev/r/organization-switcher.json
 ```
 
 ```package-install
@@ -147,6 +151,23 @@ with a matching `user.additionalFields.productUpdates` on the server.
 
 `loadAccountProfile(authClient)` answers the name, the address, the photo and whether the address is verified; `accountProfileHandlers(authClient, { changeEmail: true, callbackURL, onChange })` stores a new name and asks for a new address. Use them as the security page below does. `changeEmail` needs `user.changeEmail.enabled` on the server; the address changes once its confirmation link is opened, so the block keeps showing the old one until then.
 
+The auth server stores a photo as a URL, and carries it in the session cookie. To let people change theirs, pass `uploadPhoto`, which stores the file wherever you keep files and answers the URL it is served from:
+
+```ts
+accountProfileHandlers(authClient, {
+	uploadPhoto: async (file) => {
+		const body = new FormData();
+		body.set("file", file);
+		const response = await fetch("/api/avatar", { method: "POST", body });
+		if (!response.ok) throw new Error("That photo could not be stored.");
+		return (await response.json()).url;
+	},
+	onChange: reload,
+});
+```
+
+A `data:` URL is refused: it would not fit in the cookie.
+
 ## Account security
 
 The block draws the data it is given, so the page loads it, and loads it again after a change:
@@ -232,6 +253,20 @@ export default function MembersPage() {
 ```
 
 Without the handlers the block is a plain list, which is what a member should see. The server checks every change against the person's role either way. Pass `invitations: true` only for people who may read invitations, and `organizationId` to show an organization other than the active one. With custom roles, pass the block your `roles`.
+
+### Switching organization
+
+`loadOrganizations(authClient)` answers the person's organizations and the one their session is in; `organizationSwitcherHandlers(authClient, { onChange })` switches it. The members page above follows, since it shows the active organization.
+
+```tsx
+<OrganizationSwitcher
+	{...data}
+	{...organizationSwitcherHandlers(authClient, { onChange: reload })}
+	personal
+/>
+```
+
+`personal` offers the session outside any organization. When the server refuses a switch, because the person is no longer a member, it also takes the session out of its organization, so `onChange` is called after a refusal as well.
 
 ## Errors
 

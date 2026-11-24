@@ -5,6 +5,7 @@ import type { OrganizationMembersProps } from "@/registry/blocks/organization-me
 import type { ResetPasswordProps } from "@/registry/blocks/reset-password/reset-password";
 import type { SignInProps } from "@/registry/blocks/sign-in/sign-in";
 import type { SignupFormProps } from "@/registry/blocks/signup-form/signup-form";
+import type { OrganizationSwitcherProps } from "@/registry/components/organization-switcher/organization-switcher";
 import type {
 	AccountProfileData,
 	AccountProfileHandlers,
@@ -12,6 +13,8 @@ import type {
 	AccountSecurityHandlers,
 	OrganizationMembersData,
 	OrganizationMembersHandlers,
+	OrganizationSwitcherData,
+	OrganizationSwitcherHandlers,
 	ResetPasswordHandlers,
 	SignInHandlers,
 	SignUpHandlers,
@@ -37,6 +40,12 @@ export type Seam = [
 	Assert<Fits<SignInHandlers, SignInProps>>,
 	Assert<Fits<SignUpHandlers, SignupFormProps>>,
 	Assert<Fits<ResetPasswordHandlers, ResetPasswordProps>>,
+	Assert<
+		Fits<
+			OrganizationSwitcherData & OrganizationSwitcherHandlers,
+			OrganizationSwitcherProps
+		>
+	>,
 	Assert<
 		Fits<AccountProfileData & AccountProfileHandlers, AccountProfileProps>
 	>,

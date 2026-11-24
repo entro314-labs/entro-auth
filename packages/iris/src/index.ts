@@ -37,6 +37,15 @@ export {
 	organizationMembersHandlers,
 } from "./organization-members";
 export type {
+	OrganizationSwitcherClient,
+	OrganizationSwitcherData,
+	OrganizationSwitcherHandlers,
+} from "./organization-switcher";
+export {
+	loadOrganizations,
+	organizationSwitcherHandlers,
+} from "./organization-switcher";
+export type {
 	ResetPasswordClient,
 	ResetPasswordHandlers,
 } from "./reset-password";
