@@ -94,11 +94,6 @@ Adapter tests require Docker containers. Start them before running adapter tests
 docker compose up -d
 ```
 
-### E2E Tests
-
-End-to-end tests live in `e2e/` and are split into three suites: smoke, adapter,
-and integration.
-
 ### Regression Tests
 
 When writing a test for a specific GitHub issue, add a `@see` comment:

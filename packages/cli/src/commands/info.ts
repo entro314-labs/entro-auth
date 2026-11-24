@@ -149,10 +149,8 @@ function getDatabaseInfo(projectRoot: string) {
 			{ name: "mysql2", packageName: "mysql2" },
 			{ name: "pg", packageName: "pg" },
 			{ name: "postgres", packageName: "postgres" },
-			{ name: "@prisma/client", packageName: "@prisma/client" },
 			{ name: "drizzle", packageName: "drizzle-orm" },
 			{ name: "kysely", packageName: "kysely" },
-			{ name: "mongodb", packageName: "mongodb" },
 			{
 				name: "@neondatabase/serverless",
 				packageName: "@neondatabase/serverless",

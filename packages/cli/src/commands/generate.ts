@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { DBAdapter } from "@entro-auth/core/db/adapter";
-import { createTelemetry, getTelemetryAuthConfig } from "@entro-auth/telemetry";
 import chalk from "chalk";
 import { Command } from "commander";
 import { getAdapter } from "entro-auth/db/adapter";
@@ -26,9 +25,6 @@ function createMockAdapter(adapterId: string, dialect?: string): DBAdapter {
 				// For other dialects, try to use as-is or default to pg
 				provider = dialect;
 			}
-		} else if (adapterId === "prisma") {
-			// Prisma uses: postgresql, mysql, sqlite, mongodb, etc.
-			provider = dialect;
 		}
 	}
 
@@ -77,9 +73,6 @@ function createMockAdapter(adapterId: string, dialect?: string): DBAdapter {
 }
 
 function getDefaultSchemaOutputFileName(adapterId: string, now = new Date()) {
-	if (adapterId === "prisma") {
-		return "schema.prisma";
-	}
 	if (adapterId === "kysely") {
 		return `${now.toISOString().replace(/:/g, "-")}.sql`;
 	}
@@ -225,21 +218,6 @@ async function generateAction(opts: any) {
 	if (!schema.code) {
 		await removeGeneratedStub();
 		console.log("Your schema is already up to date.");
-		// telemetry: track generate attempted, no changes
-		try {
-			const telemetry = await createTelemetry(config);
-			await telemetry.publish({
-				type: "cli_generate",
-				payload: {
-					outcome: "no_changes",
-					config: await getTelemetryAuthConfig(config, {
-						adapter: adapter.id,
-						database:
-							typeof config.database === "function" ? "adapter" : "kysely",
-					}),
-				},
-			});
-		} catch {}
 		process.exit(0);
 	}
 	if (schema.overwrite) {
@@ -283,32 +261,10 @@ async function generateAction(opts: any) {
 					schema.overwrite ? "overwritten" : "appended"
 				} successfully!`,
 			);
-			// telemetry: track generate success overwrite/append
-			try {
-				const telemetry = await createTelemetry(config);
-				await telemetry.publish({
-					type: "cli_generate",
-					payload: {
-						outcome: schema.overwrite ? "overwritten" : "appended",
-						config: await getTelemetryAuthConfig(config),
-					},
-				});
-			} catch {}
 			process.exit(0);
 		} else {
 			console.error("Schema generation aborted.");
 			await removeGeneratedStub();
-			// telemetry: track generate aborted
-			try {
-				const telemetry = await createTelemetry(config);
-				await telemetry.publish({
-					type: "cli_generate",
-					payload: {
-						outcome: "aborted",
-						config: await getTelemetryAuthConfig(config),
-					},
-				});
-			} catch {}
 			process.exit(130);
 		}
 	}
@@ -340,17 +296,6 @@ async function generateAction(opts: any) {
 	if (!confirm) {
 		console.error("Schema generation aborted.");
 		await removeGeneratedStub();
-		// telemetry: track generate aborted before write
-		try {
-			const telemetry = await createTelemetry(config);
-			await telemetry.publish({
-				type: "cli_generate",
-				payload: {
-					outcome: "aborted",
-					config: await getTelemetryAuthConfig(config),
-				},
-			});
-		} catch {}
 		process.exit(130);
 	}
 
@@ -363,17 +308,6 @@ async function generateAction(opts: any) {
 	}
 	await fs.writeFile(writePath, schema.code);
 	console.log(`🚀 Schema was generated successfully!`);
-	// telemetry: track generate success
-	try {
-		const telemetry = await createTelemetry(config);
-		await telemetry.publish({
-			type: "cli_generate",
-			payload: {
-				outcome: "generated",
-				config: await getTelemetryAuthConfig(config),
-			},
-		});
-	} catch {}
 	process.exit(0);
 }
 
@@ -390,7 +324,7 @@ export const generate = new Command("generate")
 	.option("--output <output>", "the file to output to the generated schema")
 	.option(
 		"--adapter <adapter>",
-		"specify the adapter type (e.g., prisma, drizzle, kysely) without requiring a configured adapter",
+		"specify the adapter type (e.g., drizzle, kysely) without requiring a configured adapter",
 	)
 	.option(
 		"--dialect <dialect>",

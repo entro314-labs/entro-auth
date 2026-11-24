@@ -15,7 +15,7 @@ npx @entro-auth/cli@latest init
 ### **Generate**
 
 The `generate` command creates the schema required by Entro Auth.
-If you’re using a database adapter like Prisma or Drizzle, this command will
+If you’re using a database adapter like Drizzle, this command will
 generate the right schema for your ORM.
 If you’re using the built-in Kysely adapter, it will generate an SQL file you
 can run directly on your database.

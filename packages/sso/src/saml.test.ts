@@ -6729,7 +6729,7 @@ describe("SAML user resolution HTTP", () => {
 		options: SSOOptions,
 		authOptions: Record<string, unknown> = {},
 		samlConfiguration: SAMLConfiguration = persistedSAMLConfiguration(),
-		adapter: "kysely" | "memory" | "mongodb" = "kysely",
+		adapter: "kysely" | "memory" = "kysely",
 	) {
 		const sqlite = new DatabaseSync(":memory:");
 		const database = new Kysely({
@@ -6767,7 +6767,7 @@ describe("SAML user resolution HTTP", () => {
 			},
 			{
 				disableTestUser: true,
-				testWith: adapter === "mongodb" ? "mongodb" : "sqlite",
+				testWith: "sqlite",
 			},
 		);
 		deferredCleanups.push(() => instance.server.close());
@@ -8028,7 +8028,6 @@ describe("SAML user resolution HTTP", () => {
 		const storages = [
 			{ name: "Kysely", adapter: "kysely" },
 			{ name: "the memory adapter", adapter: "memory" },
-			{ name: "MongoDB", adapter: "mongodb" },
 			{
 				name: "a first-match-only update",
 				adapter: "kysely",
@@ -8049,7 +8048,7 @@ describe("SAML user resolution HTTP", () => {
 			},
 		] as const satisfies ReadonlyArray<{
 			name: string;
-			adapter: "kysely" | "memory" | "mongodb";
+			adapter: "kysely" | "memory";
 			singleRowUpdate?: boolean;
 			secondaryStorage?: boolean;
 			storeInDatabase?: boolean;

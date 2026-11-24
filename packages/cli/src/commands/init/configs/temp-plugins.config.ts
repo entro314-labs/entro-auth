@@ -1698,25 +1698,6 @@ export const tempPluginsConfig = {
 			],
 		},
 	},
-	stripe: {
-		displayName: "Stripe",
-		dependencies: ["stripe", "@entro-auth/stripe"],
-		auth: {
-			function: "stripe",
-			imports: [
-				{
-					path: "@entro-auth/stripe",
-					imports: [createImport({ name: "stripe" })],
-					isNamedImport: false,
-				},
-			],
-		},
-		authClient: {
-			function: "stripeClient",
-			imports: [],
-			arguments: [],
-		},
-	},
 	i18n: {
 		displayName: "I18n",
 		dependencies: ["@entro-auth/i18n"],

@@ -17,7 +17,6 @@ import type { SocialProviders } from "@entro-auth/core/social-providers";
 import { socialProviders } from "@entro-auth/core/social-providers";
 import { generateId } from "@entro-auth/core/utils/id";
 import { findInvalidTrustedProxies } from "@entro-auth/core/utils/ip";
-import { createTelemetry } from "@entro-auth/telemetry";
 import defu from "defu";
 import type { Entries } from "type-fest";
 import { checkEndpointConflicts } from "../api";
@@ -98,7 +97,6 @@ function validateSecret(
 export async function createAuthContext<Options extends EntroAuthOptions>(
 	adapter: DBAdapter,
 	options: Options,
-	getDatabaseType: (database: Options["database"]) => string,
 ): Promise<AuthContext<Options>> {
 	// secondaryStorage is a durable server-side session store, so treat it like
 	// a database for session cache defaults.
@@ -265,14 +263,6 @@ Most of the features of Entro Auth will not work correctly.`,
 		return generateId(size);
 	};
 
-	const { publish } = await createTelemetry(options, {
-		adapter: adapter.id,
-		database:
-			typeof options.database === "function"
-				? "adapter"
-				: getDatabaseType(options.database),
-	});
-
 	const pluginIds = new Set(options.plugins!.map((p) => p.id));
 
 	const getPluginFn = (id: string) =>
@@ -396,7 +386,6 @@ Most of the features of Entro Auth will not work correctly.`,
 				"runMigrations will be set by the specific init implementation",
 			);
 		},
-		publishTelemetry: publish,
 		skipCSRFCheck: !!options.advanced?.disableCSRFCheck,
 		skipOriginCheck:
 			options.advanced?.disableOriginCheck !== undefined

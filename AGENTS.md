@@ -10,15 +10,13 @@ This is the Entro Auth repository - a comprehensive authentication framework for
 - `packages/*` - Database adapters, plugins, integrations
 - `docs/` - Documentation site (Next.js + Fumadocs), content in `docs/content/docs/`
 - `test/` - Shared test workspace
-- `e2e/` - End-to-end tests (smoke, adapter, integration)
-- `demo/` - Example apps
 
 ## Commands
 
 - ALWAYS use `pnpm` (never npm, yarn, or bun)
 - NEVER run `pnpm test` (runs all packages). Use `vitest path/to/test -t <pattern>`
 - Type check: `pnpm typecheck`
-- After changing a dependency version in `package.json` or `pnpm-workspace.yaml`, run `pnpm install --lockfile-only` from the affected workspace root to avoid unrelated lockfile updates. Verify with `pnpm install --frozen-lockfile`. Nested `demo/*` workspaces have separate lockfiles.
+- After changing a dependency version in `package.json` or `pnpm-workspace.yaml`, run `pnpm install --lockfile-only` from the affected workspace root to avoid unrelated lockfile updates. Verify with `pnpm install --frozen-lockfile`.
 - Formatting/linting runs automatically on commit (Lefthook + Biome). No need to run manually.
 
 ## Writing Code
@@ -31,7 +29,7 @@ This is the Entro Auth repository - a comprehensive authentication framework for
 - Use `import type` for type-only imports
 - Use `node:` protocol for Node.js built-ins (e.g. `node:crypto`)
 - JSDoc comments for public APIs
-- The Entro Auth CLI package was renamed from `@better-auth/cli` to `auth`. Use `npx @entro-auth/cli@latest` in docs and user-facing messages, while preserving historical references in changelogs and explanations of the rename.
+- The CLI package is `@entro-auth/cli` (upstream publishes its own as `auth`). Use `npx @entro-auth/cli@latest` in docs and user-facing messages; leave historical references in changelogs as they are.
 - Plugins should be as independent as possible. When working on a plugin, prefer modifying the plugin over changing core.
 
 ### URL Composition
@@ -64,7 +62,7 @@ When a flow must synthesize an email, use `createPlaceholderEmail` with a stable
 
 ## Testing
 
-- Most tests use Vitest; some under `e2e/` use Playwright
+- Tests use Vitest
 - Use `getTestInstance()` from `entro-auth/test`. It returns `{ client, auth, sessionSetter, ... }`
 - Pass client plugins via `clientOptions.plugins`
 - NEVER create separate clients with `createAuthClient()` in tests

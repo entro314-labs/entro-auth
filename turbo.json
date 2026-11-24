@@ -100,44 +100,6 @@
       "outputs": ["coverage/**", "coverage-final.json", ".nyc_output/**"],
       "env": ["NODE_VERSION"]
     },
-    "e2e:smoke": {
-      "dependsOn": ["^build"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "vitest.config.*",
-        "playwright.config.*",
-        "test/**",
-        "tests/**",
-        "e2e/**",
-        "*.test.*",
-        "*.spec.*",
-        "package.json"
-      ],
-      "outputs": ["test-results/**", "playwright-report/**"],
-      "cache": false
-    },
-    "e2e:integration": {
-      "dependsOn": ["^build"],
-      "inputs": [
-        "$TURBO_DEFAULT$",
-        "vitest.config.*",
-        "playwright.config.*",
-        "test/**",
-        "tests/**",
-        "e2e/**",
-        "*.test.*",
-        "*.spec.*",
-        "package.json"
-      ],
-      "outputs": [
-        "coverage/**",
-        "coverage-final.json",
-        ".nyc_output/**",
-        "test-results/**",
-        "playwright-report/**"
-      ],
-      "cache": false
-    },
     "deploy": {
       "cache": false
     },

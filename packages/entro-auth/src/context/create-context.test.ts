@@ -15,8 +15,7 @@ describe("base context creation", () => {
 			...options,
 		};
 		const adapter = await getAdapter(opts);
-		const getDatabaseType = () => "memory";
-		return createAuthContext(adapter, opts, getDatabaseType);
+		return createAuthContext(adapter, opts);
 	};
 
 	it("should infer BASE_URL from env", async () => {
@@ -24,8 +23,7 @@ describe("base context creation", () => {
 
 		const opts: EntroAuthOptions = {};
 		const adapter = await getAdapter(opts);
-		const getDatabaseType = () => "memory";
-		const res = await createAuthContext(adapter, opts, getDatabaseType);
+		const res = await createAuthContext(adapter, opts);
 
 		expect(res.options.baseURL).toBe("http://localhost:5147");
 		expect(res.baseURL).toBe("http://localhost:5147/api/auth");
@@ -253,8 +251,7 @@ describe("base context creation", () => {
 			);
 			const opts: EntroAuthOptions = {};
 			const adapter = await getAdapter(opts);
-			const getDatabaseType = () => "memory";
-			const res = await createAuthContext(adapter, opts, getDatabaseType);
+			const res = await createAuthContext(adapter, opts);
 			expect(res.secret).toBe(
 				"entro-auth-secret-that-is-long-enough-for-validation",
 			);
@@ -268,8 +265,7 @@ describe("base context creation", () => {
 			);
 			const opts: EntroAuthOptions = {};
 			const adapter = await getAdapter(opts);
-			const getDatabaseType = () => "memory";
-			const res = await createAuthContext(adapter, opts, getDatabaseType);
+			const res = await createAuthContext(adapter, opts);
 			expect(res.secret).toBe(
 				"auth-secret-that-is-long-enough-for-validation-test",
 			);
@@ -1048,8 +1044,7 @@ describe("base context creation", () => {
 				baseURL: undefined,
 			};
 			const adapter = await getAdapter(opts);
-			const getDatabaseType = () => "memory";
-			const res = await createAuthContext(adapter, opts, getDatabaseType);
+			const res = await createAuthContext(adapter, opts);
 			expect(res.trustedOrigins).toEqual([]);
 		});
 	});
@@ -1122,14 +1117,6 @@ describe("base context creation", () => {
 		});
 	});
 
-	describe("telemetry", () => {
-		it("should initialize telemetry and return publish function", async () => {
-			const ctx = await initBase({});
-			expect(ctx.publishTelemetry).toBeDefined();
-			expect(typeof ctx.publishTelemetry).toBe("function");
-		});
-	});
-
 	describe("endpoint conflicts", () => {
 		it("should not throw when plugins have different endpoints", async () => {
 			await expect(
@@ -1196,8 +1183,7 @@ describe("base context creation", () => {
 				baseURL: undefined,
 			};
 			const adapter = await getAdapter(opts);
-			const getDatabaseType = () => "memory";
-			const res = await createAuthContext(adapter, opts, getDatabaseType);
+			const res = await createAuthContext(adapter, opts);
 			expect(res.options.baseURL).toBe("");
 		});
 
@@ -1581,8 +1567,7 @@ describe("base context creation", () => {
 					...options,
 				};
 				const adapter = await getAdapter(opts);
-				const getDatabaseType = () => "memory";
-				return createAuthContext(adapter, opts, getDatabaseType);
+				return createAuthContext(adapter, opts);
 			};
 
 			await expect(
@@ -1637,8 +1622,7 @@ describe("base context creation", () => {
 					...options,
 				};
 				const adapter = await getAdapter(opts);
-				const getDatabaseType = () => "memory";
-				return createAuthContext(adapter, opts, getDatabaseType);
+				return createAuthContext(adapter, opts);
 			};
 			initBaseNonTest({
 				secret: "short",

@@ -32,8 +32,6 @@ export default defineConfig({
 	},
 	env: {
 		ENTRO_AUTH_VERSION: packageJson.version,
-		ENTRO_AUTH_TELEMETRY_ENDPOINT:
-			process.env.ENTRO_AUTH_TELEMETRY_ENDPOINT ?? "",
 	},
 	unbundle: true,
 	treeshake: true,
