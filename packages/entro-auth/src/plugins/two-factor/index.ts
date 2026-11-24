@@ -57,6 +57,13 @@ declare module "@entro-auth/core" {
 		};
 	}
 }
+/**
+ * What enabling with `method: "passkey"` answers. The backup codes are there
+ * when the call started a setup, and left out when the account already holds
+ * some.
+ */
+type PasskeySetup = { method: "passkey"; backupCodes?: string[] };
+
 export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 	const opts = {
 		twoFactorTable: "twoFactor",
@@ -248,7 +255,8 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						});
 						if (existing && existing.verified !== false) {
 							// An app or an earlier passkey setup already holds codes.
-							return ctx.json({ method: "passkey" as const });
+							const unchanged: PasskeySetup = { method: "passkey" };
+							return ctx.json(unchanged);
 						}
 						const backupCodes = await generateBackupCodes(
 							ctx.context.secretConfig,
@@ -272,10 +280,11 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 								data: { ...pending, userId: user.id },
 							});
 						}
-						return ctx.json({
-							method: "passkey" as const,
+						const started: PasskeySetup = {
+							method: "passkey",
 							backupCodes: backupCodes.backupCodes,
-						});
+						};
+						return ctx.json(started);
 					}
 
 					if (method === "otp") {
