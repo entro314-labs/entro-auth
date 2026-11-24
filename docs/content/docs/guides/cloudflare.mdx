@@ -6,6 +6,12 @@ description: Configure Entro Auth for Cloudflare.
 
 This guide covers what Entro Auth needs on Cloudflare. Set up Entro Auth with the [installation guide](/docs/installation) first.
 
+`@entro314labs/entro-auth-cloudflare` holds the two pieces a Worker needs code for: the [client address](#client-ip) and [one auth instance per request](#database-connections).
+
+```package-install
+@entro314labs/entro-auth-cloudflare
+```
+
 ## Node.js Compatibility
 
 Entro Auth uses Node.js APIs such as `node:crypto` and `AsyncLocalStorage`. Cloudflare Workers enable [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) by default from compatibility date `2026-08-04`. For an earlier date, add the `nodejs_compat` flag to your Wrangler configuration:
@@ -37,19 +43,18 @@ export const auth = entroAuth({
 
 ## Client IP
 
-Requests to a Worker don't carry the client address in `X-Forwarded-For`, which Entro Auth reads by default. Without it, [rate limiting](/docs/concepts/rate-limit) falls back to one shared bucket per path. Read the address from `CF-Connecting-IP` instead:
+Requests to a Worker don't carry the client address in `X-Forwarded-For`, which Entro Auth reads by default. Without an address, [rate limiting](/docs/concepts/rate-limit) cannot tell visitors apart: it counts everybody in one bucket per path, so three wrong passwords by one person refuse sign in to everyone until the window has passed. Cloudflare puts the address in `CF-Connecting-IP` and replaces whatever a client sent there. The `cloudflare` plugin reads it:
 
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
+import { cloudflare } from "@entro314labs/entro-auth-cloudflare";
 
 export const auth = entroAuth({
-  advanced: {
-    ipAddress: {
-      ipAddressHeaders: ["cf-connecting-ip"],
-    },
-  },
+  plugins: [cloudflare()], // [!code highlight]
 });
 ```
+
+It sets `advanced.ipAddress.ipAddressHeaders` to `["cf-connecting-ip"]`, and leaves the option alone when you set it yourself. Use it only where Cloudflare is in front of the server: anywhere else a client can send the header and choose the address it is counted under.
 
 ## Background Tasks
 
@@ -57,7 +62,73 @@ To run non-critical work after the response is sent, pass `waitUntil` from `clou
 
 ## Database Connections
 
-Workers don't allow I/O across requests, so an auth instance at module scope cannot hold a client that keeps connections open, such as a `pg` or `mysql2` pool, even through Hyperdrive. Use a driver that queries over HTTP instead. For details, see Cloudflare's [connection guidance](https://developers.cloudflare.com/hyperdrive/concepts/connection-lifecycle/).
+Workers don't allow I/O across requests: a socket that one request opened cannot be used by another. An auth instance at module scope, on a client that keeps a connection open (`postgres`, a `pg` or `mysql2` pool, also through Hyperdrive), answers the first request and fails as soon as two overlap. There are two ways out.
+
+**A driver that queries over HTTP** holds no socket, so one instance at module scope works.
+
+**One instance per request.** `perRequest` opens a connection, builds the auth instance on it, runs the work and closes the connection:
+
+```ts title="auth.ts"
+import { createDb } from "@capydb/drizzle";
+import { entroAuth } from "@entro314labs/entro-auth/minimal";
+import type { CapydbDatabase } from "@entro314labs/entro-auth-capydb";
+import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
+import { cloudflare, perRequest } from "@entro314labs/entro-auth-cloudflare";
+import * as schema from "./auth-schema";
+
+export const build = (db: CapydbDatabase) =>
+  entroAuth({
+    database: capydbAdapter(db, { schema }),
+    plugins: [cloudflare()],
+  });
+
+export const withAuth = perRequest({ // [!code highlight]
+  open: () => createDb({ relations: schema.authRelations }),
+  build,
+  close: (db) => db.$client.end({ timeout: 5 }),
+});
+```
+
+```ts
+const response = await withAuth((auth) => auth.handler(request));
+```
+
+Any driver works the same way: `open` returns the client, `close` ends it. With [Hyperdrive](https://developers.cloudflare.com/hyperdrive/), `open` connects to `env.HYPERDRIVE.connectionString`, and the connection is cheap because Hyperdrive keeps the ones to your database open.
+
+### What a request costs
+
+A client such as `postgres` connects on its first query, so a request that needs no query opens nothing. A request that does pays for the connection first: a TCP and a TLS handshake and the database login, about seven round trips to your database before the first query, on every such request. Keep the requests every page makes away from the database:
+
+* **`/get-session`.** Turn on [`session.cookieCache`](/docs/concepts/session-management#cookie-cache), so the session is read from a signed cookie for a few minutes at a time.
+* **The [JWT plugin](/docs/plugins/jwt).** By default it adds a `set-auth-jwt` header to every `/get-session` answer, signed with a key it reads from the database, so the cookie cache alone saves nothing. Set `disableSettingJwtHeader: true` unless you read that header.
+* **The rate limit.** A Worker keeps no memory between requests, so use `rateLimit.storage: "database"` (or a [secondary storage](/docs/concepts/database#secondary-storage)). Every counted request then reads and writes the counter. Leave the cheap, frequent paths out with `customRules: { "/get-session": false }`.
+
+```ts title="auth.ts"
+entroAuth({
+  session: { cookieCache: { enabled: true, maxAge: 300 } },
+  rateLimit: {
+    enabled: true,
+    storage: "database",
+    customRules: { "/get-session": false, "/token": false },
+  },
+  plugins: [jwt({ disableSettingJwtHeader: true }), cloudflare()],
+});
+```
+
+The rate limit is on in production only unless `enabled` is set. With database storage, set it, or a missing `rateLimit` table shows up after the deploy.
+
+### The schema generator
+
+The [CLI](/docs/concepts/cli) reads an exported `auth` instance, which a per-request setup does not have. Give it a file of its own that builds the same configuration on a client that never connects, and point `--config` at it:
+
+```ts title="auth.cli.ts"
+import { createDb } from "@capydb/drizzle";
+import { build } from "./auth";
+
+export const auth = build(
+  createDb({ connectionString: "postgres://localhost:6432/unused" }),
+);
+```
 
 ## Cloudflare Workers KV
 

@@ -11,6 +11,8 @@
       "@entro314labs/entro-auth-api-key",
       "@entro314labs/entro-auth-ciba",
       "@entro314labs/entro-auth-capydb",
+      "@entro314labs/entro-auth-cloudflare",
+      "@entro314labs/entro-auth-tanstack-start",
       "@entro314labs/entro-auth-iris",
       "@entro314labs/entro-auth-cimd",
       "@entro314labs/entro-auth-drizzle-adapter",

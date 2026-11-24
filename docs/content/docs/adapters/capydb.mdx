@@ -37,9 +37,17 @@ export const auth = entroAuth({
 
 `createDb()` reads `CAPYDB_DATABASE_URL` or `DATABASE_URL` and applies the pooler-safe client defaults. The adapter accepts the Drizzle adapter's options except `provider` and `transaction`, which it sets itself.
 
+Import `entroAuth` from `@entro314labs/entro-auth/minimal` to leave Kysely, which this adapter does not use, out of the bundle.
+
+<Callout type="warn">
+  On Cloudflare Workers, do not create the client and the auth instance at module scope as above: a Worker may not use one request's connection in another, and the setup fails as soon as two requests overlap. Build both per request with `perRequest`, as the [Cloudflare guide](/docs/guides/cloudflare#database-connections) shows.
+</Callout>
+
 ## Schema generation & migration
 
 Generate the Drizzle schema with the Entro Auth CLI, then create and apply the migration with `drizzle-kit` against the **direct** URL (`DATABASE_DIRECT_URL`). Migrations do not work through the pooled endpoint.
+
+The CLI loads your `auth.ts`, which imports `./auth-schema`, the file it is about to write. For the first run, generate before adding that import and the `schema` option, or pass `schema: {}`. The tables land in the `public` schema under the names `user`, `session`, `account` and `verification`; use [`modelName`](/docs/concepts/database#custom-table-names) when your app has tables of its own by those names.
 
 ```package-install
 npx @entro314labs/entro-auth-cli@latest generate

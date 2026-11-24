@@ -86,6 +86,8 @@ export const auth = entroAuth({
 })
 ```
 
+Behind Cloudflare, the `cloudflare` plugin of `@entro314labs/entro-auth-cloudflare` sets this for you. See the [Cloudflare guide](/docs/guides/cloudflare#client-ip).
+
 #### Proxies add to `X-Forwarded-For`
 
 List the exact addresses of your proxies. Entro Auth skips these addresses in the
@@ -255,6 +257,8 @@ export const auth = entroAuth({
     },
 })
 ```
+
+The rate limit is off outside production unless `enabled` is `true`, so a table that is missing is not noticed while you develop. Set `enabled: true` once to try it.
 
 Make sure to run `migrate` to create the rate limit table in your database:
 

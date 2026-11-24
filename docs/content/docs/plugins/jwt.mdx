@@ -123,6 +123,10 @@ await fetch("/api/auth/token", {
 
 When you call `getSession` method, a JWT is returned in the `set-auth-jwt` header, which you can use to send to your services directly.
 
+<Callout type="warn">
+  The header is added to every `getSession` answer, and signing it reads the signing key from the database. With [`session.cookieCache`](/docs/concepts/session-management#cookie-cache) on, that read is the only database round trip left in the request. If you do not read the header, set `disableSettingJwtHeader: true`.
+</Callout>
+
 ```ts
 import { authClient } from "@/lib/auth-client"
 
@@ -222,6 +226,12 @@ async function validateToken(token: string) {
 const token = 'your.jwt.token' // this is the token you get from the /api/auth/token endpoint
 const payload = await validateToken(token)
 ```
+
+### What a token does not tell you
+
+A token is valid until it expires, 15 minutes by default, whatever happens to the session or the user meanwhile. A service that checks signature, issuer and audience accepts the token of someone who signed out, or whose account was deleted, for the rest of that time. If that matters, as it does when deleting an account has to end access at once, check that the user still exists before acting on the token. A service that shares the database with the auth server can look the user up by the `sub` claim.
+
+In an app that renders on the server, see the [TanStack Start integration](/docs/integrations/tanstack#a-session-token-for-another-api) for keeping one token between the browser and the server instead of signing one per page.
 
 ### OAuth Provider Mode
 
