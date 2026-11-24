@@ -192,7 +192,7 @@ export default function SecurityPage() {
 | `sessions`    | none                                  | none                                      |
 | `connections` | `socialProviders`                     | none; pass the block the same `providers` |
 
-Two-factor is turned on by the first code from the authenticator app. The block shows the setup key and the backup codes; pass it `qr` to draw the setup address with a QR library of your choice. Sessions are named from their user agent ("Chrome on macOS"), with the address and the date of their last use; `formatDate` changes how the date reads.
+Two-factor is turned on by the first code from the authenticator app. The block shows the setup address as a QR code, the same key to type in, and the backup codes. Sessions are named from their user agent ("Chrome on macOS"), with the address and the date of their last use; `formatDate` changes how the date reads.
 
 ## Organization members
 
