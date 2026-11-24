@@ -9,6 +9,8 @@ export const TWO_FACTOR_ERROR_CODES = defineErrorCodes({
 	TOTP_NOT_CONFIGURED: "TOTP is not available",
 	PASSKEY_NOT_CONFIGURED: "Passkeys are not available as a second factor",
 	PASSKEY_NOT_REGISTERED: "Register a passkey first",
+	SETUP_ALREADY_STARTED:
+		"Another two-factor setup was started at the same time. Start again.",
 	TWO_FACTOR_NOT_ENABLED: "Two factor isn't enabled",
 	BACKUP_CODES_NOT_ENABLED: "Backup codes aren't enabled",
 	INVALID_BACKUP_CODE: "Invalid backup code",

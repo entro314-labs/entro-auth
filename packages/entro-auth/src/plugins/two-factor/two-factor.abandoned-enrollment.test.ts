@@ -101,4 +101,43 @@ describe("backup codes of an authenticator app setup that was never finished", a
 			code: "BACKUP_CODES_NOT_ENABLED",
 		});
 	});
+
+	it("do not survive when the row of the setup reads as finished", async () => {
+		const { auth, testUser, signInWithTestUser } = await getTestInstance({
+			plugins: [twoFactor({ otpOptions: { sendOTP: async () => {} } })],
+		});
+		const { user, headers } = await signInWithTestUser();
+		const started = await auth.api.enableTwoFactor({
+			body: { password: testUser.password },
+			headers,
+		});
+		if (started.method !== "totp") throw new Error("expected totp");
+		// Rows from before they said whether they were finished read as
+		// verified, and so does one a turn-off that failed halfway left behind.
+		const { adapter } = await auth.$context;
+		await adapter.update({
+			model: "twoFactor",
+			where: [{ field: "userId", value: user.id }],
+			update: { verified: true },
+		});
+
+		await auth.api.enableTwoFactor({
+			body: { password: testUser.password, method: "otp" },
+			headers,
+		});
+
+		const signIn = await auth.api.signInEmail({
+			body: { email: testUser.email, password: testUser.password },
+			asResponse: true,
+		});
+		const used = await auth.api.verifyBackupCode({
+			body: { code: started.backupCodes[0]! },
+			headers: convertSetCookieToCookie(signIn.headers),
+			asResponse: true,
+		});
+		expect(used.status).toBe(400);
+		expect(await used.json()).toMatchObject({
+			code: "BACKUP_CODES_NOT_ENABLED",
+		});
+	});
 });
