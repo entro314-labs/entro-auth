@@ -157,6 +157,135 @@ describe("authenticator app setups started at the same moment", () => {
 		]);
 	});
 
+	it("leaves the winner's row alone when the row it read was withdrawn", async () => {
+		const { adapter, user, start, rows } = await signedIn();
+		expect((await start()).status).toBe(200);
+		const find = adapter.findOne.bind(adapter);
+		vi.spyOn(adapter, "findOne").mockImplementation((async (
+			query: Parameters<typeof find>[0],
+		) => {
+			const found = await find(query);
+			// After this call read the row: its writer withdraws it, and a
+			// third call's setup stands.
+			if (query.model === "twoFactor") {
+				await adapter.deleteMany({
+					model: "twoFactor",
+					where: [{ field: "userId", value: user.id }],
+				});
+				await adapter.create({
+					model: "twoFactor",
+					data: {
+						userId: user.id,
+						secret: "the winner's secret",
+						backupCodes: "the winner's codes",
+						verified: false,
+					},
+				});
+			}
+			return found;
+		}) as typeof adapter.findOne);
+
+		expect((await start()).status).toBe(409);
+
+		expect((await rows()).map((row) => row.secret)).toEqual([
+			"the winner's secret",
+		]);
+	});
+
+	it("does not withdraw a row that another call replaced in place", async () => {
+		const { adapter, user, start, rows } = await signedIn();
+		const create = adapter.create.bind(adapter);
+		vi.spyOn(adapter, "create").mockImplementation((async (
+			query: Parameters<typeof create>[0],
+		) => {
+			const created = await create(query);
+			// The other call read this row and replaced it, keeping its id.
+			if (query.model === "twoFactor") {
+				await adapter.update({
+					model: "twoFactor",
+					where: [{ field: "userId", value: user.id }],
+					update: { secret: "the other call's secret" },
+				});
+			}
+			return created;
+		}) as typeof adapter.create);
+
+		expect((await start()).status).toBe(409);
+
+		expect((await rows()).map((row) => row.secret)).toEqual([
+			"the other call's secret",
+		]);
+	});
+
+	it("does not replace a setup that was finished since it was read", async () => {
+		const { adapter, user, start, rows } = await signedIn();
+		expect((await start()).status).toBe(200);
+		const [before] = await rows();
+		const find = adapter.findOne.bind(adapter);
+		vi.spyOn(adapter, "findOne").mockImplementation((async (
+			query: Parameters<typeof find>[0],
+		) => {
+			const found = await find(query);
+			// The first code from the app is verified meanwhile.
+			if (query.model === "twoFactor") {
+				await adapter.update({
+					model: "twoFactor",
+					where: [{ field: "userId", value: user.id }],
+					update: { verified: true },
+				});
+			}
+			return found;
+		}) as typeof adapter.findOne);
+
+		expect((await start()).status).toBe(409);
+
+		expect(await rows()).toEqual([{ ...before, verified: true }]);
+	});
+
+	it("is finished by the next code when turning two-factor on failed after the first", async () => {
+		const { auth, internalAdapter, headers, rows, isOn } = await signedIn();
+		const started = await auth.api.enableTwoFactor({
+			body: { password: "test123456" },
+			headers,
+		});
+		if (started.method !== "totp") throw new Error("expected totp");
+		const verify = async () =>
+			auth.api.verifyTOTP({
+				body: { code: await codeFor(started.totpURI) },
+				headers,
+			});
+		// The row is marked as proved, then the account is not updated.
+		vi.spyOn(internalAdapter, "updateUser").mockRejectedValueOnce(
+			new Error("the database went away"),
+		);
+		await expect(verify()).rejects.toThrow("the database went away");
+		expect(await rows()).toMatchObject([{ verified: true }]);
+		expect(await isOn()).toBe(false);
+
+		await verify();
+
+		expect(await isOn()).toBe(true);
+	});
+
+	it("discards every row left while two-factor is off, when sent codes are turned on", async () => {
+		const { auth, adapter, user, headers, rows } = await signedIn({
+			otpOptions: { sendOTP: async () => {} },
+		});
+		for (const secret of ["one that was left", "another"]) {
+			await adapter.create({
+				model: "twoFactor",
+				data: { userId: user.id, secret, backupCodes: "[]", verified: false },
+			});
+		}
+
+		await auth.api.enableTwoFactor({
+			body: { password: "test123456", method: "otp" },
+			headers,
+		});
+
+		expect(await rows()).toEqual([]);
+	});
+
 	it("clears rows an earlier lost race left, and starts", async () => {
 		const { adapter, user, start, rows } = await signedIn();
 		expect((await start()).status).toBe(200);
