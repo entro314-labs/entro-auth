@@ -1,11 +1,19 @@
+import { passkey } from "@entro-auth/passkey";
+import { passkeyClient } from "@entro-auth/passkey/client";
+import { twoFactorClient } from "entro-auth/client/plugins";
+import { twoFactor } from "entro-auth/plugins";
 import { getTestInstance } from "entro-auth/test";
 import { useCallback, useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { AccountSecurity } from "@/registry/blocks/account-security/account-security";
-import type { AccountSecurityClient, AccountSecurityData } from "../src";
+import type {
+	AccountSecurityClient,
+	AccountSecurityData,
+	AccountSecurityOptions,
+} from "../src";
 import { accountSecurityHandlers, loadAccountSecurity } from "../src";
 import { cookieJar } from "../src/cookie-jar";
-import { eventually, field, press, render, submit, type } from "./dom";
+import { alert, eventually, field, press, render, submit, type } from "./dom";
 
 const ada = {
 	name: "Ada Lovelace",
@@ -16,24 +24,33 @@ const safariOnIphone =
 	"Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1";
 
 /** The page an app writes: load, draw, load again after a change. */
-function SecurityPage({ client }: { client: AccountSecurityClient }) {
+function SecurityPage({
+	client,
+	options = passwordAndSessions,
+}: {
+	client: AccountSecurityClient;
+	options?: AccountSecurityOptions;
+}) {
 	const [data, setData] = useState<AccountSecurityData>({});
 	const reload = useCallback(() => {
-		void loadAccountSecurity(client, {
-			sections: ["password", "sessions"],
-		}).then(setData);
-	}, [client]);
+		void loadAccountSecurity(client, options).then(setData);
+	}, [client, options]);
 	useEffect(reload, [reload]);
 	return (
 		<AccountSecurity
 			{...data}
-			{...accountSecurityHandlers(client, {
-				sections: ["password", "sessions"],
-				onChange: reload,
-			})}
+			{...accountSecurityHandlers(client, { ...options, onChange: reload })}
 		/>
 	);
 }
+
+const passwordAndSessions: AccountSecurityOptions = {
+	sections: ["password", "sessions"],
+};
+const twoFactorByPasskey: AccountSecurityOptions = {
+	sections: ["two-factor"],
+	twoFactorMethods: ["totp", "passkey"],
+};
 
 describe("Iris UI AccountSecurity on an Entro Auth client", () => {
 	afterEach(() => {
@@ -89,4 +106,69 @@ describe("Iris UI AccountSecurity on an Entro Auth client", () => {
 			ada.email,
 		);
 	});
+
+	it("starts two-factor by passkey: backup codes first, on only once the passkey is used", async () => {
+		const { client, auth } = await getTestInstance(
+			{ plugins: [twoFactor(), passkey({ secondFactor: true })] },
+			{
+				disableTestUser: true,
+				clientOptions: {
+					plugins: [twoFactorClient(), passkeyClient(), cookieJar()],
+				},
+			},
+		);
+		const { adapter } = await auth.$context;
+		const created = await auth.api.signUpEmail({ body: ada });
+		await adapter.create({
+			model: "passkey",
+			data: {
+				userId: created.user.id,
+				name: "Security key",
+				publicKey: "mockPublicKey",
+				credentialID: "ada-key",
+				counter: 0,
+				deviceType: "singleDevice",
+				createdAt: new Date(),
+				backedUp: false,
+				transports: "usb",
+			},
+		});
+		await client.signIn.email({ email: ada.email, password: ada.password });
+		const twoFactorOn = async () =>
+			(await client.getSession()).data?.user.twoFactorEnabled;
+
+		const container = await render(
+			<SecurityPage client={client} options={twoFactorByPasskey} />,
+		);
+		await eventually(() => expect(container.textContent).toContain("Off"));
+		await press(container, "Turn on");
+		// The account has a passkey, so it is offered beside the app.
+		await eventually(() => press(container, "Passkey"));
+		const password = await field(container, 'input[name="password"]');
+		await type(password, ada.password);
+		await submit(password);
+
+		await eventually(() =>
+			expect(container.textContent).toContain("Backup codes"),
+		);
+		// The passkey setup has no address to scan and no code to type.
+		expect(container.querySelector("svg[role=img]")).toBeNull();
+		expect(
+			container.querySelector('input[autocomplete="one-time-code"]'),
+		).toBeNull();
+		const stored = await adapter.findOne<{ verified: boolean }>({
+			model: "twoFactor",
+			where: [{ field: "userId", value: created.user.id }],
+		});
+		expect(stored?.verified).toBe(false);
+
+		await press(container, "Use your passkey");
+		// This runtime has no authenticator: the ceremony ends, and says so.
+		await eventually(() =>
+			expect(alert(container)).toContain("Auth cancelled"),
+		);
+		// Nothing proved the passkey, so two-factor is still off.
+		expect(await twoFactorOn()).toBeFalsy();
+		expect(container.textContent).toContain("Off");
+	}, 20_000);
 });

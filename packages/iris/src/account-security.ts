@@ -11,9 +11,14 @@ export type AccountSecuritySection =
 	| "sessions"
 	| "connections";
 
+/** A second step the block can turn on. */
+export type TwoFactorMethod = "totp" | "passkey";
+
 /** What the block draws: one member per section that has data. */
 export interface AccountSecurityData {
 	twoFactor?: boolean;
+	/** Set when `twoFactorMethods` is among the options. */
+	twoFactorMethods?: TwoFactorMethod[];
 	passkeys?: { id: string; name: string; detail?: string }[];
 	sessions?: {
 		id: string;
@@ -29,8 +34,9 @@ export interface AccountSecurityHandlers {
 	onChangePassword?: (current: string, next: string) => Promise<void>;
 	onEnableTwoFactor?: (
 		password: string,
-	) => Promise<{ uri: string; backupCodes: string[] }>;
-	onConfirmTwoFactor?: (code: string) => Promise<void>;
+		method: TwoFactorMethod,
+	) => Promise<{ uri?: string; backupCodes: string[] }>;
+	onConfirmTwoFactor?: (code: string, method: TwoFactorMethod) => Promise<void>;
 	onDisableTwoFactor?: (password: string) => Promise<void>;
 	onAddPasskey?: () => Promise<void>;
 	onRemovePasskey?: (id: string) => Promise<void>;
@@ -74,7 +80,7 @@ export interface AccountSecurityClient {
 	}): Promise<ClientResponse<unknown>>;
 	unlinkAccount(input: { accountId: string }): Promise<ClientResponse<unknown>>;
 	twoFactor?: {
-		enable(input: { password: string }): Promise<
+		enable(input: { password: string; method?: TwoFactorMethod }): Promise<
 			ClientResponse<{
 				method?: string;
 				totpURI?: string;
@@ -92,6 +98,7 @@ export interface AccountSecurityClient {
 		>;
 		addPasskey(): Promise<ClientResponse<unknown> | undefined>;
 		deletePasskey(input: { id: string }): Promise<ClientResponse<unknown>>;
+		verifySecondFactor(): Promise<ClientResponse<unknown>>;
 	};
 }
 
@@ -101,6 +108,12 @@ export interface AccountSecurityOptions {
 	 * for any plugin, installed or not, so it cannot be asked.
 	 */
 	sections: AccountSecuritySection[];
+	/**
+	 * The second steps an account can turn on: the authenticator app when left
+	 * out. `"passkey"` needs `secondFactor: true` on the server's passkey plugin
+	 * and `passkeyClient`, and is offered to an account that has a passkey.
+	 */
+	twoFactorMethods?: TwoFactorMethod[];
 	/** Called after a change, to load the data again. */
 	onChange?: () => void;
 	/** Where the browser lands after connecting a provider. */
@@ -155,18 +168,28 @@ export async function loadAccountSecurity(
 		options.formatDate ?? ((date: Date) => date.toLocaleDateString());
 	const data: AccountSecurityData = {};
 	const current = unwrap(await client.getSession());
+	const listPasskeys = async () =>
+		unwrap(await need(client.passkey, "passkeyClient").listUserPasskeys()) ??
+		[];
+	const offersPasskey =
+		shows("two-factor") && !!options.twoFactorMethods?.includes("passkey");
+	const passkeys =
+		shows("passkeys") || offersPasskey ? await listPasskeys() : [];
 	if (shows("two-factor")) {
 		data.twoFactor = !!current?.user.twoFactorEnabled;
+		if (options.twoFactorMethods) {
+			// A passkey can only be the second step of an account that has one.
+			data.twoFactorMethods = options.twoFactorMethods.filter(
+				(method) => method !== "passkey" || passkeys.length > 0,
+			);
+		}
 	}
 	if (shows("passkeys")) {
-		const passkey = need(client.passkey, "passkeyClient");
-		data.passkeys = (unwrap(await passkey.listUserPasskeys()) ?? []).map(
-			({ id, name, createdAt }) => ({
-				id,
-				name: name || "Passkey",
-				detail: formatDate(new Date(createdAt)),
-			}),
-		);
+		data.passkeys = passkeys.map(({ id, name, createdAt }) => ({
+			id,
+			name: name || "Passkey",
+			detail: formatDate(new Date(createdAt)),
+		}));
 	}
 	if (shows("sessions")) {
 		data.sessions = (unwrap(await client.listSessions()) ?? []).map(
@@ -231,14 +254,24 @@ export function accountSecurityHandlers(
 	}
 	if (shows("two-factor")) {
 		const twoFactor = need(client.twoFactor, "twoFactorClient");
-		handlers.onEnableTwoFactor = async (password) => {
+		handlers.onEnableTwoFactor = async (password, method) => {
+			if (method === "passkey") {
+				// Two-factor stays off until a passkey of the account is used.
+				const setup = unwrap(await twoFactor.enable({ password, method }));
+				return { backupCodes: setup?.backupCodes ?? [] };
+			}
 			const setup = unwrap(await twoFactor.enable({ password }));
 			if (!setup?.totpURI) {
 				throw new Error("The server has no authenticator app setup.");
 			}
 			return { uri: setup.totpURI, backupCodes: setup.backupCodes ?? [] };
 		};
-		handlers.onConfirmTwoFactor = async (code) => {
+		handlers.onConfirmTwoFactor = async (code, method) => {
+			if (method === "passkey") {
+				const passkey = need(client.passkey, "passkeyClient");
+				await change(passkey.verifySecondFactor());
+				return;
+			}
 			await change(twoFactor.verifyTotp({ code }));
 		};
 		handlers.onDisableTwoFactor = async (password) => {

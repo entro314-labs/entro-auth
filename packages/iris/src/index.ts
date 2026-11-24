@@ -14,6 +14,7 @@ export type {
 	AccountSecurityHandlers,
 	AccountSecurityOptions,
 	AccountSecuritySection,
+	TwoFactorMethod,
 } from "./account-security";
 export {
 	accountSecurityHandlers,

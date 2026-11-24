@@ -12,6 +12,8 @@ export interface SignInData {
 	/** Set by the two-factor plugin when the account needs a second step. */
 	twoFactorRedirect?: boolean;
 	twoFactorMethods?: string[];
+	/** Whether the account holds backup codes to fall back on. */
+	twoFactorBackupCodes?: boolean;
 }
 
 /** The data of a client call, or its error thrown for the block to show. */
@@ -37,10 +39,10 @@ export function toResult(data: SignInData | null): AuthResult {
 		const offered = (["passkey", "totp", "otp"] as const).filter((method) =>
 			answered.includes(method),
 		);
-		// Backup codes are issued with the authenticator app, so only an account
-		// that has one can fall back on them.
+		// Backup codes come with an authenticator app or a passkey setup, so the
+		// server says whether the account holds any.
 		return {
-			secondFactor: offered.includes("totp")
+			secondFactor: data.twoFactorBackupCodes
 				? [...offered, "backup-code"]
 				: offered,
 		};

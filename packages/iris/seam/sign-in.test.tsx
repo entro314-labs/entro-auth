@@ -193,14 +193,15 @@ describe("Iris UI SignIn on an Entro Auth client", () => {
 		await eventually(() => expect(links).toEqual([ada.email]));
 	});
 
-	it("asks for the passkey of an account whose second step it is", async () => {
+	it("asks for the passkey of an account whose second step it is, and takes a backup code instead", async () => {
 		const { client, auth, signedIn } = await server();
 		const { adapter, internalAdapter } = await auth.$context;
 		const found = await internalAdapter.findUserByEmail(ada.email);
+		const userId = found!.user.id;
 		await adapter.create({
 			model: "passkey",
 			data: {
-				userId: found!.user.id,
+				userId,
 				name: "Security key",
 				publicKey: "mockPublicKey",
 				credentialID: "ada-key",
@@ -212,10 +213,22 @@ describe("Iris UI SignIn on an Entro Auth client", () => {
 			},
 		});
 		await client.signIn.email({ email: ada.email, password: ada.password });
-		await client.twoFactor.enable({
+		const started = await client.twoFactor.enable({
 			password: ada.password,
 			method: "passkey",
 		});
+		const setup = started.data;
+		const backupCodes =
+			(setup && "backupCodes" in setup && setup.backupCodes) || [];
+		expect(backupCodes).not.toHaveLength(0);
+		// The ceremony that finishes the setup has no authenticator to run on
+		// here: the records are set as the server leaves them after it.
+		await adapter.update({
+			model: "twoFactor",
+			where: [{ field: "userId", value: userId }],
+			update: { verified: true },
+		});
+		await internalAdapter.updateUser(userId, { twoFactorEnabled: true });
 		await client.signOut();
 		const onSignIn = vi.fn();
 		const container = await render(
@@ -244,6 +257,14 @@ describe("Iris UI SignIn on an Entro Auth client", () => {
 		);
 		expect(onSignIn).not.toHaveBeenCalled();
 		expect(await signedIn()).toBeUndefined();
+
+		// Without the key, a backup code of the passkey setup is the way in.
+		await press(container, "Use a backup code");
+		const code = await field(container, firstDigit);
+		await type(code, backupCodes[0]!);
+		await submit(code);
+		await eventually(() => expect(onSignIn).toHaveBeenCalledTimes(1));
+		expect(await signedIn()).toBe(ada.email);
 		// Three passwords are hashed on the way here.
 	}, 20_000);
 });

@@ -30,9 +30,12 @@ const safariOnIphone =
  * Ada, signed in on a phone and then, in this client, on a laptop. Signing up
  * opened a session of its own before those, from no browser at all.
  */
-async function setup(sections: AccountSecurityOptions["sections"]) {
+async function setup(
+	sections: AccountSecurityOptions["sections"],
+	twoFactorMethods?: AccountSecurityOptions["twoFactorMethods"],
+) {
 	const { client, auth } = await getTestInstance(
-		{ plugins: [twoFactor(), passkey()] },
+		{ plugins: [twoFactor(), passkey({ secondFactor: true })] },
 		{
 			disableTestUser: true,
 			clientOptions: {
@@ -54,6 +57,7 @@ async function setup(sections: AccountSecurityOptions["sections"]) {
 		sections,
 		onChange,
 		formatDate: () => "today",
+		...(twoFactorMethods ? { twoFactorMethods } : {}),
 	};
 	return {
 		client,
@@ -120,22 +124,109 @@ describe("account security", () => {
 		const { handlers, load } = await setup(["two-factor"]);
 		expect((await load()).twoFactor).toBe(false);
 		await expect(
-			handlers.onEnableTwoFactor?.("not the password"),
+			handlers.onEnableTwoFactor?.("not the password", "totp"),
 		).rejects.toThrow("Invalid password");
 
-		const setupAnswer = await handlers.onEnableTwoFactor?.(ada.password);
+		const setupAnswer = await handlers.onEnableTwoFactor?.(
+			ada.password,
+			"totp",
+		);
 		expect(setupAnswer?.backupCodes).not.toHaveLength(0);
 		// Not on yet: the first code is what turns it on.
 		expect((await load()).twoFactor).toBe(false);
-		await expect(handlers.onConfirmTwoFactor?.("000000")).rejects.toThrow();
+		await expect(
+			handlers.onConfirmTwoFactor?.("000000", "totp"),
+		).rejects.toThrow();
 
-		const key = new URL(setupAnswer!.uri).searchParams.get("secret") ?? "";
+		const key =
+			new URL(setupAnswer?.uri ?? "").searchParams.get("secret") ?? "";
 		const secret = new TextDecoder().decode(base32.decode(key));
-		await handlers.onConfirmTwoFactor?.(await createOTP(secret).totp());
+		await handlers.onConfirmTwoFactor?.(await createOTP(secret).totp(), "totp");
 		expect((await load()).twoFactor).toBe(true);
 
 		await handlers.onDisableTwoFactor?.(ada.password);
 		expect((await load()).twoFactor).toBe(false);
+	});
+
+	it("starts two-factor by passkey, which stays off until the passkey is used", async () => {
+		const { auth, handlers, load, onChange } = await setup(
+			["two-factor"],
+			["totp", "passkey"],
+		);
+		// Not offered to an account without a passkey, and refused if asked for.
+		expect((await load()).twoFactorMethods).toEqual(["totp"]);
+		await expect(
+			handlers.onEnableTwoFactor?.(ada.password, "passkey"),
+		).rejects.toThrow("Register a passkey");
+
+		const { adapter, internalAdapter } = await auth.$context;
+		const stored = await internalAdapter.findUserByEmail(ada.email);
+		await adapter.create({
+			model: "passkey",
+			data: {
+				userId: stored!.user.id,
+				name: "Security key",
+				publicKey: "mockPublicKey",
+				credentialID: "ada-key",
+				counter: 0,
+				deviceType: "singleDevice",
+				createdAt: new Date(),
+				backedUp: false,
+				transports: "usb",
+			},
+		});
+		expect((await load()).twoFactorMethods).toEqual(["totp", "passkey"]);
+
+		const setupAnswer = await handlers.onEnableTwoFactor?.(
+			ada.password,
+			"passkey",
+		);
+		expect(setupAnswer?.uri).toBeUndefined();
+		expect(setupAnswer?.backupCodes).not.toHaveLength(0);
+		// No authenticator in the test runtime: the ceremony is reported cancelled.
+		await expect(handlers.onConfirmTwoFactor?.("", "passkey")).rejects.toThrow(
+			"Auth cancelled",
+		);
+		expect(onChange).not.toHaveBeenCalled();
+		expect((await load()).twoFactor).toBe(false);
+	});
+
+	it("confirms two-factor by passkey with the passkey's own call", async () => {
+		const calls: unknown[] = [];
+		const done = async () => ({ data: {}, error: null });
+		const client = {
+			twoFactor: {
+				enable: async (input: unknown) => {
+					calls.push(input);
+					return { data: { backupCodes: ["one", "two"] }, error: null };
+				},
+				verifyTotp: async () => {
+					calls.push("totp");
+					return done();
+				},
+				disable: done,
+			},
+			passkey: {
+				verifySecondFactor: async () => {
+					calls.push("passkey");
+					return done();
+				},
+			},
+		} as unknown as AccountSecurityClient;
+		const onChange = vi.fn();
+		const handlers = accountSecurityHandlers(client, {
+			sections: ["two-factor"],
+			onChange,
+		});
+		expect(await handlers.onEnableTwoFactor?.("secret", "passkey")).toEqual({
+			backupCodes: ["one", "two"],
+		});
+		await handlers.onConfirmTwoFactor?.("", "passkey");
+		expect(calls).toEqual([
+			{ password: "secret", method: "passkey" },
+			"passkey",
+		]);
+		expect(onChange).toHaveBeenCalledTimes(1);
 	});
 
 	it("lists passkeys, and throws when the ceremony does not complete", async () => {
