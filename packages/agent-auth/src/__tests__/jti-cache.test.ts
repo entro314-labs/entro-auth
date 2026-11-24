@@ -13,6 +13,26 @@ describe("MemoryJtiCache", () => {
 		vi.useRealTimers();
 	});
 
+	/**
+	 * Cloudflare Workers reject timers outside a request, and the plugin
+	 * builds this cache when the auth instance is created at module scope.
+	 */
+	it("starts no timer when it is constructed", () => {
+		const setIntervalSpy = vi.spyOn(globalThis, "setInterval");
+		const cache = new MemoryJtiCache();
+		expect(setIntervalSpy).not.toHaveBeenCalled();
+		cache.destroy();
+	});
+
+	it("drops expired entries as new ones arrive", () => {
+		const cache = new MemoryJtiCache();
+		cache.add("old", 10);
+		vi.advanceTimersByTime(60_000);
+		cache.add("new", 10);
+		expect(cache.size).toBe(1);
+		cache.destroy();
+	});
+
 	it("returns false for unseen JTI", () => {
 		const cache = new MemoryJtiCache();
 		expect(cache.has("abc")).toBe(false);
@@ -42,17 +62,7 @@ describe("MemoryJtiCache", () => {
 		cache.destroy();
 	});
 
-	it("evicts expired entries on interval", () => {
-		const cache = new MemoryJtiCache();
-		cache.add("abc", 10);
-		vi.advanceTimersByTime(15_000);
-		// Trigger eviction (runs every 30s)
-		vi.advanceTimersByTime(30_000);
-		expect(cache.has("abc")).toBe(false);
-		cache.destroy();
-	});
-
-	it("destroy clears all entries and stops interval", () => {
+	it("destroy clears all entries", () => {
 		const cache = new MemoryJtiCache();
 		cache.add("abc", 60);
 		cache.destroy();

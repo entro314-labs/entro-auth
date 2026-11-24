@@ -178,7 +178,9 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 			rotateHostKey: routes.rotateHostKey,
 			cibaAuthorize: routes.cibaAuthorize,
 			cibaPending: routes.cibaPending,
-			deviceCode: routes.deviceCode,
+			// Not `deviceCode`: endpoints of every plugin share one namespace, and the
+			// device authorization plugin already serves /device/code under that name.
+			agentDeviceCode: routes.deviceCode,
 			claimAgent: routes.claimAgent,
 		} as const,
 		rateLimit: buildRateLimits(options?.rateLimit),
