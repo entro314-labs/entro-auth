@@ -91,7 +91,7 @@ Its sign up is a sign in by emailed code with a new address: the `emailOTP` plug
 
 ### Two-factor
 
-With the [`twoFactor`](/docs/plugins/2fa) plugin and `twoFactorClient`, a password sign in to an account with two-factor on is answered with a second step. The block opens it and offers the authenticator app, a sent code (when `otpOptions.sendOTP` is set) and a backup code. Sign in by emailed code, link, passkey or single sign-on is not asked for a second step: the server asks only after a password. An account with two-factor on can therefore still get in by those other methods, so leave out the ones you do not want as a way around it.
+With the [`twoFactor`](/docs/plugins/2fa) plugin and `twoFactorClient`, a password sign in to an account with two-factor on is answered with a second step. The block opens it and offers what the account has: a passkey such as a security key (with `passkey({ secondFactor: true })` and `passkeyClient`), the authenticator app, a sent code (when `otpOptions.sendOTP` is set), and a backup code when there is an authenticator app. A passkey is offered first. Sign in by emailed code, link, passkey or single sign-on is not asked for a second step: the server asks only after a password. An account with two-factor on can therefore still get in by those other methods, so leave out the ones you do not want as a way around it.
 
 <Callout type="warn">
   Do not set `twoFactorPage` on `twoFactorClient`. The client would send the browser there, away from the block's own second step.
