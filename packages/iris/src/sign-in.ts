@@ -95,7 +95,8 @@ export interface SignInHandlers {
 	onSendSecondFactor?: () => Promise<void>;
 }
 
-const providerIds: Record<AuthProvider, string> = {
+/** The server's name for each provider the blocks can show. */
+export const providerIds: Record<AuthProvider, string> = {
 	Google: "google",
 	Apple: "apple",
 	GitHub: "github",
@@ -103,7 +104,10 @@ const providerIds: Record<AuthProvider, string> = {
 };
 
 /** A client member a method needs, or the plugin to add when it is missing. */
-function need<Member>(member: Member | undefined, plugin: string): Member {
+export function need<Member>(
+	member: Member | undefined,
+	plugin: string,
+): Member {
 	if (!member) {
 		throw new Error(`Add ${plugin}() to the auth client's plugins.`);
 	}

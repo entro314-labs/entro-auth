@@ -1,17 +1,20 @@
 import { emailOTPClient, twoFactorClient } from "entro-auth/client/plugins";
 import { emailOTP, twoFactor } from "entro-auth/plugins";
 import { getTestInstance } from "entro-auth/test";
-import { MotionGlobalConfig } from "motion/react";
-import type { ReactElement } from "react";
-import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SignIn } from "@/registry/blocks/sign-in/sign-in";
 import { signInHandlers } from "../src";
 import { cookieJar } from "../src/cookie-jar";
-
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-MotionGlobalConfig.skipAnimations = true;
+import {
+	alert,
+	eventually,
+	field,
+	firstDigit,
+	press,
+	render,
+	submit,
+	type,
+} from "./dom";
 
 const ada = {
 	email: "ada@example.com",
@@ -51,76 +54,6 @@ async function server() {
 	const signedIn = async () => (await client.getSession()).data?.user.email;
 	return { client, codes, secondFactorCodes, signedIn };
 }
-
-/** Renders into the page and hands back what a person would look through. */
-async function render(element: ReactElement) {
-	const container = document.body.appendChild(document.createElement("div"));
-	const root = createRoot(container);
-	await act(async () => {
-		root.render(element);
-	});
-	return container;
-}
-
-/**
- * Waits until the check stops throwing. React applies the updates of an `act`
- * when it ends, so each look is its own `act`. Checking a password takes the
- * server most of a second, hence the long deadline.
- */
-async function eventually<Found>(check: () => Found): Promise<Found> {
-	const deadline = Date.now() + 5000;
-	for (;;) {
-		await act(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 20));
-		});
-		try {
-			return check();
-		} catch (error) {
-			if (Date.now() > deadline) throw error;
-		}
-	}
-}
-
-/** The field a selector finds, once the step that holds it has opened. */
-function field(container: HTMLElement, selector: string) {
-	return eventually(() => {
-		const input = container.querySelector<HTMLInputElement>(selector);
-		if (!input) throw new Error(`No field matches ${selector}`);
-		return input;
-	});
-}
-
-/** Types into a field the way a person does, so React sees the change. */
-async function type(input: HTMLInputElement, value: string) {
-	const setValue = Object.getOwnPropertyDescriptor(
-		HTMLInputElement.prototype,
-		"value",
-	)?.set;
-	await act(async () => {
-		setValue?.call(input, value);
-		input.dispatchEvent(new Event("input", { bubbles: true }));
-	});
-}
-
-async function submit(input: HTMLInputElement) {
-	await act(async () => {
-		input.form?.requestSubmit();
-	});
-}
-
-async function press(container: HTMLElement, name: string) {
-	const button = [...container.querySelectorAll("button")].find(
-		(candidate) => candidate.textContent === name,
-	);
-	if (!button) throw new Error(`No button reads ${name}`);
-	await act(async () => {
-		button.click();
-	});
-}
-
-const firstDigit = 'input[autocomplete="one-time-code"]';
-const alert = (container: HTMLElement) =>
-	container.querySelector('[role="alert"]')?.textContent;
 
 describe("Iris UI SignIn on an Entro Auth client", () => {
 	afterEach(() => {

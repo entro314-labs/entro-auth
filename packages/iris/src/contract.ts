@@ -26,3 +26,13 @@ export type AuthResult =
 	| void
 	| { account?: AuthAccount }
 	| { secondFactor: SecondFactorMethod[] };
+
+/**
+ * What a sign-up handler resolves with: nothing or an account when it is ready,
+ * `confirmEmail` when the address has to be confirmed first, by the link in the
+ * email or by the code it carries.
+ */
+export type SignUpResult =
+	| void
+	| { account?: AuthAccount }
+	| { confirmEmail: "link" | "code" };
