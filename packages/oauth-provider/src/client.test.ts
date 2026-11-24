@@ -1,4 +1,4 @@
-import { getTestInstance } from "entro-auth/test";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";
 import { setSignedOAuthQueryParameterNames } from "./signed-query";

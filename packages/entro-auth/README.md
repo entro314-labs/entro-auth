@@ -25,7 +25,7 @@ Entro Auth is a framework-agnostic authentication (and authorization) framework 
 ## Getting Started
 
 ```bash
-npm i entro-auth
+npm i @entro314labs/entro-auth
 ```
 
 Read the [Installation Guide](https://better-auth.com/docs/installation) to

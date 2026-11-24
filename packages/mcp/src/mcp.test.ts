@@ -1,7 +1,20 @@
-import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
-import { createResourceServerChallenge } from "@entro-auth/oauth-provider";
-import { oauthProviderClient } from "@entro-auth/oauth-provider/client";
-import { oauthProviderResourceClient } from "@entro-auth/oauth-provider/resource-client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import {
+	authorizationCodeRequest,
+	createAuthorizationURL,
+	deriveDpopAth,
+} from "@entro314labs/entro-auth/oauth2";
+import type { Jwk } from "@entro314labs/entro-auth/plugins/jwt";
+import { jwt, signJWT } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type {
+	AuthContext,
+	GenericEndpointContext,
+} from "@entro314labs/entro-auth-core";
+import { createResourceServerChallenge } from "@entro314labs/entro-auth-oauth-provider";
+import { oauthProviderClient } from "@entro314labs/entro-auth-oauth-provider/client";
+import { oauthProviderResourceClient } from "@entro314labs/entro-auth-oauth-provider/resource-client";
 import type {
 	OAuthClientInformationContext,
 	OAuthClientProvider,
@@ -18,16 +31,6 @@ import {
 } from "@modelcontextprotocol/client";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { createAuthClient } from "entro-auth/client";
-import { generateRandomString } from "entro-auth/crypto";
-import {
-	authorizationCodeRequest,
-	createAuthorizationURL,
-	deriveDpopAth,
-} from "entro-auth/oauth2";
-import type { Jwk } from "entro-auth/plugins/jwt";
-import { jwt, signJWT } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMcpProtectedRequestHandler, mcp, requireMcpAuth } from "./index";

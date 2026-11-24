@@ -1,5 +1,5 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
-import { EntroAuthError } from "@entro-auth/core/error";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import type { Dialect } from "kysely";
 import {
 	Kysely,

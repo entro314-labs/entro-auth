@@ -1,5 +1,5 @@
 ---
-"@entro-auth/oauth-provider": minor
+"@entro314labs/entro-auth-oauth-provider": minor
 ---
 
 Revoking a grant now also stops a token request for that grant that is still issuing tokens. This covers reusing an authorization code while its first redemption is in progress, and reusing or revoking a refresh token while the grant is being refreshed. The in-flight request fails with `invalid_grant` and deletes the tokens it stored, where before its refresh token could survive the revocation.

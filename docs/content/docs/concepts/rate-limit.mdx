@@ -16,7 +16,7 @@ Entro Auth includes a built-in rate limiter to help manage traffic and prevent a
 You can easily customize these settings by passing the rateLimit object to the entroAuth function.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     rateLimit: {
@@ -29,7 +29,7 @@ export const auth = entroAuth({
 Rate limiting is disabled in development mode by default. In order to enable it, set `enabled` to `true`:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     rateLimit: {
@@ -74,7 +74,7 @@ List only the header that your proxy sets. Your proxy must replace any value tha
 the client sent. A client could set any other header in the list.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     advanced: {
@@ -113,7 +113,7 @@ client sent:
 
 ```ts title="server.ts"
 import express from "express";
-import { toNodeHandler } from "entro-auth/node";
+import { toNodeHandler } from "@entro314labs/entro-auth/node";
 import { auth } from "./auth";
 
 const app = express();
@@ -185,7 +185,7 @@ Any integer prefix length from `0` to `128` is accepted; the values above are th
 ### Rate Limit Window
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -199,7 +199,7 @@ export const auth = entroAuth({
 You can also pass custom rules for specific paths.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -226,7 +226,7 @@ export const auth = entroAuth({
 If you like to disable rate limiting for a specific path, you can set it to `false` or return `false` from the custom rule function.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -245,7 +245,7 @@ By default, rate limit data is stored in memory, which may not be suitable for m
 **Using Database**
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -259,11 +259,11 @@ export const auth = entroAuth({
 Make sure to run `migrate` to create the rate limit table in your database:
 
 ```package-install
-npx @entro-auth/cli@latest migrate
+npx @entro314labs/entro-auth-cli@latest migrate
 ```
 
 <Callout type="info">
-  The `migrate` command only works if you're using the built-in Kysely adapter. If you're using Prisma, Drizzle, or another ORM, run `npx @entro-auth/cli@latest generate` first, then apply the schema using your ORM's migration tool. For more info, see the [Entro Auth CLI](/docs/concepts/cli).
+  The `migrate` command only works if you're using the built-in Kysely adapter. If you're using Prisma, Drizzle, or another ORM, run `npx @entro314labs/entro-auth-cli@latest generate` first, then apply the schema using your ORM's migration tool. For more info, see the [Entro Auth CLI](/docs/concepts/cli).
 </Callout>
 
 **Using Secondary Storage**
@@ -271,7 +271,7 @@ npx @entro-auth/cli@latest migrate
 If a [Secondary Storage](/docs/concepts/database#secondary-storage) has been configured you can use that to store rate limit data.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -286,7 +286,7 @@ export const auth = entroAuth({
 If none of the above solutions suits your use case you can implement a `customStorage`.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
+import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     //...other options
@@ -318,7 +318,7 @@ To handle rate limit errors on the client side, you can manage them either globa
 **Global Handling**
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "entro-auth/client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
 
 export const authClient = createAuthClient({
     fetchOptions: {

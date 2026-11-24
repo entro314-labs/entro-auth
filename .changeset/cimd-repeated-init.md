@@ -1,5 +1,5 @@
 ---
-"@entro-auth/cimd": patch
+"@entro314labs/entro-auth-cimd": patch
 ---
 
 `cimd()` no longer fails when its `init()` runs more than once for the same `oauthProvider()` instance, such as when two `entroAuth()` instances share the same plugin objects. Before, the second run stopped startup with a duplicate client discovery error.

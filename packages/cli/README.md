@@ -9,7 +9,7 @@ for projects using the Admin plugin.
 The CLI includes an `init` command to add Entro Auth to your project.
 
 ```bash title="terminal"
-npx @entro-auth/cli@latest init
+npx @entro314labs/entro-auth-cli@latest init
 ```
 
 ### **Generate**
@@ -21,7 +21,7 @@ If you’re using the built-in Kysely adapter, it will generate an SQL file you
 can run directly on your database.
 
 ```bash title="terminal"
-npx @entro-auth/cli@latest generate
+npx @entro314labs/entro-auth-cli@latest generate
 ```
 
 ### **Migrate**
@@ -32,7 +32,7 @@ For other adapters, you’ll need to apply the schema using your ORM’s migrati
 tool.
 
 ```bash title="terminal"
-npx @entro-auth/cli@latest migrate
+npx @entro314labs/entro-auth-cli@latest migrate
 ```
 
 ### **Create Admin**
@@ -42,7 +42,7 @@ uses your Entro Auth config and prompts before creating an admin when users
 already exist. The created admin email is marked as verified by default.
 
 ```bash title="terminal"
-npx @entro-auth/cli@latest create-admin --email admin@example.com --name "Admin" --role admin
+npx @entro314labs/entro-auth-cli@latest create-admin --email admin@example.com --name "Admin" --role admin
 ```
 
 ### **Secret**
@@ -51,7 +51,7 @@ The CLI also provides a way to generate a secret key for your Entro Auth
 instance.
 
 ```bash title="terminal"
-npx @entro-auth/cli@latest secret
+npx @entro314labs/entro-auth-cli@latest secret
 ```
 
 ## License

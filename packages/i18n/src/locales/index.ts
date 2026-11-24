@@ -7,7 +7,7 @@
  *
  * @example Basic usage — enable all built-in locales
  * ```ts
- * import { i18n, locales } from "@entro-auth/i18n";
+ * import { i18n, locales } from "@entro314labs/entro-auth-i18n";
  *
  * export const auth = entroAuth({
  *   plugins: [
@@ -18,7 +18,7 @@
  *
  * @example Selective usage — only a subset of locales
  * ```ts
- * import { i18n, locales } from "@entro-auth/i18n";
+ * import { i18n, locales } from "@entro314labs/entro-auth-i18n";
  *
  * export const auth = entroAuth({
  *   plugins: [
@@ -34,7 +34,7 @@
  *
  * @example Override specific messages for a locale
  * ```ts
- * import { i18n, locales } from "@entro-auth/i18n";
+ * import { i18n, locales } from "@entro314labs/entro-auth-i18n";
  *
  * export const auth = entroAuth({
  *   plugins: [

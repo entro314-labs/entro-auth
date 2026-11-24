@@ -2,22 +2,27 @@ import type {
 	AuthContext,
 	EntroAuthOptions,
 	SecretConfig,
-} from "@entro-auth/core";
-import { getEntroAuthVersion } from "@entro-auth/core/context";
-import { getAuthTables } from "@entro-auth/core/db";
-import type { DBAdapter } from "@entro-auth/core/db/adapter";
+} from "@entro314labs/entro-auth-core";
+import { getEntroAuthVersion } from "@entro314labs/entro-auth-core/context";
+import { getAuthTables } from "@entro314labs/entro-auth-core/db";
+import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
 import {
 	runtimeSchemaCheckFor,
 	schemaCheckFor,
-} from "@entro-auth/core/db/internal";
-import { createLogger, env, isProduction, isTest } from "@entro-auth/core/env";
-import { EntroAuthError } from "@entro-auth/core/error";
-import type { OAuthProvider } from "@entro-auth/core/oauth2";
-import type { SocialProviders } from "@entro-auth/core/social-providers";
-import { socialProviders } from "@entro-auth/core/social-providers";
-import { generateId } from "@entro-auth/core/utils/id";
-import { findInvalidTrustedProxies } from "@entro-auth/core/utils/ip";
-import { createTelemetry } from "@entro-auth/telemetry";
+} from "@entro314labs/entro-auth-core/db/internal";
+import {
+	createLogger,
+	env,
+	isProduction,
+	isTest,
+} from "@entro314labs/entro-auth-core/env";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import type { OAuthProvider } from "@entro314labs/entro-auth-core/oauth2";
+import type { SocialProviders } from "@entro314labs/entro-auth-core/social-providers";
+import { socialProviders } from "@entro314labs/entro-auth-core/social-providers";
+import { generateId } from "@entro314labs/entro-auth-core/utils/id";
+import { findInvalidTrustedProxies } from "@entro314labs/entro-auth-core/utils/ip";
+import { createTelemetry } from "@entro314labs/entro-auth-telemetry";
 import defu from "defu";
 import type { Entries } from "type-fest";
 import { checkEndpointConflicts } from "../api";
@@ -82,7 +87,7 @@ function validateSecret(
 
 	if (secret.length < 32) {
 		logger.warn(
-			`[entro-auth] Warning: your ENTRO_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with \`npx @entro-auth/cli secret\` or \`openssl rand -base64 32\`.`,
+			`[entro-auth] Warning: your ENTRO_AUTH_SECRET should be at least 32 characters long for adequate security. Generate one with \`npx @entro314labs/entro-auth-cli secret\` or \`openssl rand -base64 32\`.`,
 		);
 	}
 

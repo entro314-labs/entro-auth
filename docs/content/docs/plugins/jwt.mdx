@@ -23,8 +23,8 @@ The JWT plugin provides endpoints to retrieve a JWT token and a JWKS endpoint to
     ### Add the plugin to your **auth** config
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth"
-    import { jwt } from "entro-auth/plugins" // [!code highlight]
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { jwt } from "@entro314labs/entro-auth/plugins" // [!code highlight]
 
     export const auth = entroAuth({
         plugins: [
@@ -42,13 +42,13 @@ The JWT plugin provides endpoints to retrieve a JWT token and a JWKS endpoint to
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro-auth/cli migrate
+        npx @entro314labs/entro-auth-cli migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro-auth/cli generate
+        npx @entro314labs/entro-auth-cli generate
         ```
       </Tab>
     </Tabs>
@@ -60,8 +60,8 @@ The JWT plugin provides endpoints to retrieve a JWT token and a JWKS endpoint to
     ### Add the client plugin to your auth client
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "entro-auth/client"
-    import { jwtClient } from "entro-auth/client/plugins" // [!code highlight]
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { jwtClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [
@@ -230,8 +230,8 @@ When you use the [OAuth Provider](/docs/plugins/oauth-provider) or [MCP](/docs/p
 Session JWTs are signed with the same keys as OAuth access tokens, and by default they carry the auth server's URL as both `iss` and `aud`. A resource server that checks only signature, issuer, and audience can therefore accept a signed-in user's session JWT as an access token, without any client, consent, or scope. Disabling both paths removes that token from the browser. Resource servers should also reject tokens that are not OAuth access tokens; see [Protect your API](/docs/plugins/oauth-provider/resource-server#verify-access-tokens).
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
-import { jwt } from "entro-auth/plugins";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
 
 entroAuth({
   disabledPaths: [
@@ -289,8 +289,8 @@ jwt({
 When using a custom `jwksPath` on the server, you **MUST** configure the client with the same path:
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "entro-auth/client"
-import { jwtClient } from "entro-auth/client/plugins"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { jwtClient } from "@entro314labs/entro-auth/client/plugins"
 
 export const authClient = createAuthClient({
   plugins: [

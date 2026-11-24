@@ -1,5 +1,5 @@
-import type { EntroAuthDBSchema } from "@entro-auth/core/db";
-import { initGetDefaultModelName } from "@entro-auth/core/db/adapter";
+import type { EntroAuthDBSchema } from "@entro314labs/entro-auth-core/db";
+import { initGetDefaultModelName } from "@entro314labs/entro-auth-core/db/adapter";
 import { describe, expect, it } from "vitest";
 import {
 	buildRelationKeysByModel,

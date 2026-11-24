@@ -15,7 +15,7 @@ This is separate from the [MCP plugin](/docs/plugins/mcp), which adds MCP *provi
 Run the [Entro Auth CLI](/docs/concepts/cli) and pick your client:
 
 ```bash title="terminal"
-npx @entro-auth/cli@latest mcp
+npx @entro314labs/entro-auth-cli@latest mcp
 ```
 
 With no flags, the command lists supported targets. You can pass a target directly:
@@ -23,7 +23,7 @@ With no flags, the command lists supported targets. You can pass a target direct
 <Tabs items={["Cursor", "Codex", "Claude Code", "Open Code", "Manual"]}>
   <Tab value="Cursor">
     ```bash title="terminal"
-    npx @entro-auth/cli@latest mcp --cursor
+    npx @entro314labs/entro-auth-cli@latest mcp --cursor
     ```
 
     This opens Cursor with a deeplink so the server is added to your MCP configuration.
@@ -35,7 +35,7 @@ With no flags, the command lists supported targets. You can pass a target direct
 
   <Tab value="Codex">
     ```bash title="terminal"
-    npx @entro-auth/cli@latest mcp --codex
+    npx @entro314labs/entro-auth-cli@latest mcp --codex
     ```
 
     This runs `codex mcp add` with the Entro Auth URL. Codex stores the server in its MCP configuration, which is shared by ChatGPT desktop, Codex CLI, and the Codex IDE extension on the same host.
@@ -45,7 +45,7 @@ With no flags, the command lists supported targets. You can pass a target direct
 
   <Tab value="Claude Code">
     ```bash title="terminal"
-    npx @entro-auth/cli@latest mcp --claude-code
+    npx @entro314labs/entro-auth-cli@latest mcp --claude-code
     ```
 
     This runs `claude mcp add` with the Entro Auth URL. If that fails, the CLI prints the exact command to run yourself.
@@ -53,7 +53,7 @@ With no flags, the command lists supported targets. You can pass a target direct
 
   <Tab value="Open Code">
     ```bash title="terminal"
-    npx @entro-auth/cli@latest mcp --open-code
+    npx @entro314labs/entro-auth-cli@latest mcp --open-code
     ```
 
     This merges a `entro-auth` entry into `opencode.json` in the current directory (remote transport, URL above).
@@ -61,14 +61,14 @@ With no flags, the command lists supported targets. You can pass a target direct
 
   <Tab value="Manual">
     ```bash title="terminal"
-    npx @entro-auth/cli@latest mcp --manual
+    npx @entro314labs/entro-auth-cli@latest mcp --manual
     ```
 
     Writes or merges `mcp.json` in the current working directory with:
 
     ```json
     {
-      "entro-auth": {
+      "@entro314labs/entro-auth": {
         "url": "https://mcp.better-auth.com/mcp"
       }
     }

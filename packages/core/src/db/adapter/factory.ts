@@ -2,7 +2,7 @@ import {
 	ATTR_DB_COLLECTION_NAME,
 	ATTR_DB_OPERATION_NAME,
 	createWithSpan,
-} from "@entro-auth/core/instrumentation";
+} from "@entro314labs/entro-auth-core/instrumentation";
 import { createLogger, getColorDepth, TTY_COLORS } from "../../env";
 import { EntroAuthError } from "../../error";
 import type { EntroAuthOptions } from "../../types";

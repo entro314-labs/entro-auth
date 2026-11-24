@@ -4,7 +4,7 @@
  * friends), and the registration validator agree on precedence and the
  * "exactly one cert source" contract.
  */
-import { APIError } from "entro-auth/api";
+import { APIError } from "@entro314labs/entro-auth/api";
 import type { SAMLConfig } from "../types";
 import { SAML_ERROR_CODES } from "./error-codes";
 

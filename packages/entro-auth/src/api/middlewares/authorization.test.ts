@@ -1,4 +1,4 @@
-import type { EntroAuthPlugin } from "@entro-auth/core";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import { organization } from "../../plugins";
@@ -35,7 +35,7 @@ const createAuthorizationTestPlugin = () =>
 		},
 	}) satisfies EntroAuthPlugin;
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"test-authorization-plugin": {
 			creator: typeof createAuthorizationTestPlugin;

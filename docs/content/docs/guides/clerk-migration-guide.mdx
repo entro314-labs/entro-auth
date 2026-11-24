@@ -57,7 +57,7 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     Then configure Entro Auth to use bcrypt:
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth";
+    import { entroAuth } from "@entro314labs/entro-auth";
     import bcrypt from "bcrypt";
 
     export const auth = entroAuth({
@@ -84,7 +84,7 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     Add social providers you have enabled in your Clerk project in your auth config.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth";
+    import { entroAuth } from "@entro314labs/entro-auth";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -118,8 +118,8 @@ Before starting the migration process, set up Entro Auth in your project. Follow
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
-    import { entroAuth } from "entro-auth";
-    import { admin, twoFactor, phoneNumber, username } from "entro-auth/plugins";
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { admin, twoFactor, phoneNumber, username } from "@entro314labs/entro-auth/plugins";
     import bcrypt from "bcrypt";
 
     export const auth = entroAuth({
@@ -154,13 +154,13 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     If you're using a custom database adapter, generate the schema:
 
     ```sh
-    npx @entro-auth/cli generate
+    npx @entro314labs/entro-auth-cli generate
     ```
 
     or if you're using the default adapter, you can use the following command:
 
     ```sh
-    npx @entro-auth/cli migrate
+    npx @entro314labs/entro-auth-cli migrate
     ```
   </Step>
 
@@ -185,8 +185,8 @@ Before starting the migration process, set up Entro Auth in your project. Follow
 
     ```ts title="scripts/migrate-clerk.ts"
     import { parse } from "csv-parse/sync";
-    import { generateRandomString, symmetricEncrypt } from "entro-auth/crypto";
-    import type { SecretConfig } from "entro-auth/crypto";
+    import { generateRandomString, symmetricEncrypt } from "@entro314labs/entro-auth/crypto";
+    import type { SecretConfig } from "@entro314labs/entro-auth/crypto";
 
     import { auth } from "@/lib/auth"; // import your auth instance
 
@@ -493,7 +493,7 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     ```ts title="middleware.ts"
 
     import { NextRequest, NextResponse } from "next/server";
-    import { getSessionCookie } from "entro-auth/cookies";
+    import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
     export async function middleware(request: NextRequest) {
       const sessionCookie = getSessionCookie(request);
       const { pathname } = request.nextUrl;

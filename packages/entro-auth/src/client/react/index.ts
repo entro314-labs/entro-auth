@@ -2,9 +2,9 @@ import type {
 	BetterFetchError,
 	BetterFetchResponse,
 } from "@better-fetch/fetch";
-import type { EntroAuthClientOptions } from "@entro-auth/core";
-import type { BASE_ERROR_CODES } from "@entro-auth/core/error";
-import { capitalizeFirstLetter } from "@entro-auth/core/utils/string";
+import type { EntroAuthClientOptions } from "@entro314labs/entro-auth-core";
+import type { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
+import { capitalizeFirstLetter } from "@entro314labs/entro-auth-core/utils/string";
 import type { UnionToIntersection } from "../../types/helper";
 import { getClientConfig } from "../config";
 import { createDynamicPathProxy } from "../proxy";

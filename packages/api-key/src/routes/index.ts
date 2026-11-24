@@ -1,5 +1,5 @@
-import type { AuthContext, Awaitable } from "@entro-auth/core";
-import { APIError } from "entro-auth/api";
+import { APIError } from "@entro314labs/entro-auth/api";
+import type { AuthContext, Awaitable } from "@entro314labs/entro-auth-core";
 import { API_KEY_ERROR_CODES, API_KEY_TABLE_NAME } from "..";
 import type { apiKeySchema } from "../schema";
 import type { ApiKey, ApiKeyConfigurationOptions } from "../types";

@@ -1,6 +1,6 @@
 import type { SQLInputValue } from "node:sqlite";
 import { DatabaseSync } from "node:sqlite";
-import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import type { DatabaseConnection, Dialect, QueryResult } from "kysely";
 import { CompiledQuery, Kysely } from "kysely";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

@@ -1,7 +1,7 @@
 ---
-"@entro-auth/oauth-provider": minor
-"@entro-auth/ciba": patch
-"@entro-auth/cimd": patch
+"@entro314labs/entro-auth-oauth-provider": minor
+"@entro314labs/entro-auth-ciba": patch
+"@entro314labs/entro-auth-cimd": patch
 ---
 
 Setup errors and warnings about conflicting OAuth provider extensions now say which extensions are involved. For example, a duplicate grant type fails with `OAuth Provider extension "ext-a" and extension "ext-b" both register grant type "…"`. Before, the message named only the grant type.

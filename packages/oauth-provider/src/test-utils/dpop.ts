@@ -1,5 +1,5 @@
-import { generateRandomString } from "entro-auth/crypto";
-import { deriveDpopAth, deriveDpopJkt } from "entro-auth/oauth2";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { deriveDpopAth, deriveDpopJkt } from "@entro314labs/entro-auth/oauth2";
 import type { JWK } from "jose";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 

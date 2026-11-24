@@ -19,7 +19,7 @@ We need to mount the handler to SvelteKit server hook.
 
 ```ts title="hooks.server.ts"
 import { auth } from "#lib/auth.js";
-import { svelteKitHandler } from "entro-auth/svelte-kit";
+import { svelteKitHandler } from "@entro314labs/entro-auth/svelte-kit";
 import { building } from "$app/env";
 
 export async function handle({ event, resolve }) {
@@ -33,7 +33,7 @@ The `svelteKitHandler` does not automatically populate `event.locals.user` or `e
 
 ```ts title="hooks.server.ts"
 import { auth } from "#lib/auth.js";
-import { svelteKitHandler } from "entro-auth/svelte-kit";
+import { svelteKitHandler } from "@entro314labs/entro-auth/svelte-kit";
 import { building } from "$app/env";
 
 export async function handle({ event, resolve }) {
@@ -64,8 +64,8 @@ You need to add it as a plugin to your Entro Auth instance.
 </Callout>
 
 ```ts title="lib/auth.ts"
-import { entroAuth } from "entro-auth";
-import { sveltekitCookies } from "entro-auth/svelte-kit";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { sveltekitCookies } from "@entro314labs/entro-auth/svelte-kit";
 import { getRequestEvent } from "$app/server";
 
 export const auth = entroAuth({
@@ -79,7 +79,7 @@ export const auth = entroAuth({
 Create a client instance. You can name the file anything you want. Here we are creating `client.ts` file inside the `lib/` directory.
 
 ```ts title="lib/client.ts"
-import { createAuthClient } from "entro-auth/svelte"; // make sure to import from entro-auth/svelte
+import { createAuthClient } from "@entro314labs/entro-auth/svelte"; // make sure to import from entro-auth/svelte
 
 export const authClient = createAuthClient({
   // you can pass client configuration here

@@ -1,4 +1,7 @@
-import type { EntroAuthClientPlugin, EntroAuthOptions } from "@entro-auth/core";
+import type {
+	EntroAuthClientPlugin,
+	EntroAuthOptions,
+} from "@entro314labs/entro-auth-core";
 import { PACKAGE_VERSION } from "../../version";
 
 export const InferServerPlugin = <

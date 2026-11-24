@@ -1,4 +1,7 @@
-import type { EntroAuthOptions, GenerateIdFn } from "@entro-auth/core";
+import type {
+	EntroAuthOptions,
+	GenerateIdFn,
+} from "@entro314labs/entro-auth-core";
 import { describe, expect, it, vi } from "vitest";
 import { getTestInstance } from "../../../test-utils/test-instance";
 import { createAccessControl } from "../../access";

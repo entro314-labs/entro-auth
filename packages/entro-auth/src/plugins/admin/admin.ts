@@ -1,6 +1,6 @@
-import type { EntroAuthPlugin } from "@entro-auth/core";
-import { createAuthMiddleware } from "@entro-auth/core/api";
-import { APIError, EntroAuthError } from "@entro-auth/core/error";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
+import { APIError, EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { mergeSchema } from "../../db/schema";
 import { getEndpointResponse } from "../../utils/plugin-helper";
 import { PACKAGE_VERSION } from "../../version";
@@ -30,7 +30,7 @@ import type {
 	UserWithRole,
 } from "./types";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		admin: {
 			creator: typeof admin;

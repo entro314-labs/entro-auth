@@ -1,6 +1,13 @@
-import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
-import { APIError, createAuthMiddleware, isAPIError } from "entro-auth/api";
-import { parseCookies } from "entro-auth/cookies";
+import {
+	APIError,
+	createAuthMiddleware,
+	isAPIError,
+} from "@entro314labs/entro-auth/api";
+import { parseCookies } from "@entro314labs/entro-auth/cookies";
+import type {
+	EntroAuthPlugin,
+	GenericEndpointContext,
+} from "@entro314labs/entro-auth-core";
 import type { I18nOptions, LocaleDetectionStrategy } from "./types";
 import { PACKAGE_VERSION } from "./version";
 
@@ -11,7 +18,7 @@ export type {
 	TranslationDictionary,
 } from "./types";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		i18n: {
 			creator: typeof i18n;
@@ -45,8 +52,8 @@ function parseAcceptLanguage(header: string | null): string[] {
  *
  * @example
  * ```ts
- * import { entroAuth } from "entro-auth";
- * import { i18n } from "@entro-auth/i18n";
+ * import { entroAuth } from "@entro314labs/entro-auth";
+ * import { i18n } from "@entro314labs/entro-auth-i18n";
  *
  * export const auth = entroAuth({
  *   plugins: [

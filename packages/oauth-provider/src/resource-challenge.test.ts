@@ -1,9 +1,9 @@
-import { APIError } from "better-call";
 import {
 	createInsufficientScopeError,
 	requestToResourceInput,
 	verifyAccessTokenRequest,
-} from "entro-auth/oauth2";
+} from "@entro314labs/entro-auth/oauth2";
+import { APIError } from "better-call";
 import { describe, expect, it } from "vitest";
 import { createResourceServerChallenge } from "./resource-challenge";
 

@@ -1,4 +1,7 @@
-import type { AuthContext, GenericEndpointContext } from "@entro-auth/core";
+import type {
+	AuthContext,
+	GenericEndpointContext,
+} from "@entro314labs/entro-auth-core";
 import type { OAuthOptions, Scope } from "./types";
 import { getJwtPlugin, getOAuthProviderPlugin } from "./utils";
 

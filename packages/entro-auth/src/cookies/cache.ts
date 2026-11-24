@@ -1,7 +1,7 @@
-import type { CookieCachePayload } from "@entro-auth/core";
-import { sessionSchema, userSchema } from "@entro-auth/core/db";
-import { logger } from "@entro-auth/core/env";
-import { safeJSONParse } from "@entro-auth/core/utils/json";
+import type { CookieCachePayload } from "@entro314labs/entro-auth-core";
+import { sessionSchema, userSchema } from "@entro314labs/entro-auth-core/db";
+import { logger } from "@entro314labs/entro-auth-core/env";
+import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
 import * as z from "zod";
 
 const cookieCachePayloadSchema: z.ZodType<CookieCachePayload> = z.looseObject({

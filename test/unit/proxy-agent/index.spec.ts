@@ -9,9 +9,10 @@
  * Reference: https://github.com/nodejs/undici/blob/main/docs/docs/api/ProxyAgent.md
  * Related issue: https://github.com/better-auth/better-auth/issues/7396
  */
-import type { GoogleProfile } from "@entro-auth/core/social-providers";
-import { signJWT } from "entro-auth/crypto";
-import { getTestInstance } from "entro-auth/test";
+
+import { signJWT } from "@entro314labs/entro-auth/crypto";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { GoogleProfile } from "@entro314labs/entro-auth-core/social-providers";
 import type { Dispatcher } from "undici";
 import { getGlobalDispatcher, MockAgent, setGlobalDispatcher } from "undici";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

@@ -23,10 +23,16 @@ import {
 import { TrustedBy } from "./trusted-by";
 
 const mcpCommands = [
-	{ name: "Cursor", command: "npx @entro-auth/cli mcp --cursor" },
-	{ name: "Claude Code", command: "npx @entro-auth/cli mcp --claude-code" },
-	{ name: "Open Code", command: "npx @entro-auth/cli mcp --open-code" },
-	{ name: "Manual", command: "npx @entro-auth/cli mcp --manual" },
+	{ name: "Cursor", command: "npx @entro314labs/entro-auth-cli mcp --cursor" },
+	{
+		name: "Claude Code",
+		command: "npx @entro314labs/entro-auth-cli mcp --claude-code",
+	},
+	{
+		name: "Open Code",
+		command: "npx @entro314labs/entro-auth-cli mcp --open-code",
+	},
+	{ name: "Manual", command: "npx @entro314labs/entro-auth-cli mcp --manual" },
 ];
 
 const aiPromptText = `Set up authentication in my project using Entro Auth (entro-auth npm package).
@@ -39,16 +45,16 @@ const aiPromptText = `Set up authentication in my project using Entro Auth (entr
    - Any social providers if I have OAuth credentials in my env
 
 3. Create lib/auth-client.ts — use the correct framework import:
-   - React/Next.js: "entro-auth/react"
-   - Vue: "entro-auth/vue"
-   - Svelte: "entro-auth/svelte"
-   - Vanilla: "entro-auth/client"
+   - React/Next.js: "@entro314labs/entro-auth/react"
+   - Vue: "@entro314labs/entro-auth/vue"
+   - Svelte: "@entro314labs/entro-auth/svelte"
+   - Vanilla: "@entro314labs/entro-auth/client"
 
 4. Add the API route handler for my framework (e.g. app/api/auth/[...all]/route.ts for Next.js App Router).
 
 5. Add ENTRO_AUTH_SECRET to my .env if it doesn't exist (generate a 32+ char secret).
 
-6. Run npx @entro-auth/cli migrate to apply database migrations.
+6. Run npx @entro314labs/entro-auth-cli migrate to apply database migrations.
 
 Refer to better-auth.com/docs for exact API and plugin syntax.`;
 
@@ -337,7 +343,9 @@ function InstallBlock() {
 											</button>
 										) : (
 											<button
-												onClick={() => copy("npx @entro-auth/cli init")}
+												onClick={() =>
+													copy("npx @entro314labs/entro-auth-cli init")
+												}
 												className="text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors p-1"
 												aria-label="Copy command"
 											>

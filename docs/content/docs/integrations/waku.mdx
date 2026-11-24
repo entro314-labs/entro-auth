@@ -31,10 +31,10 @@ Before you start, make sure you have a Entro Auth instance configured. If you ha
   <Step>
     ## Create a client
 
-    Create a client with `entro-auth/react`:
+    Create a client with `@entro314labs/entro-auth/react`:
 
     ```ts title="src/lib/auth-client.ts"
-    import { createAuthClient } from "entro-auth/react"
+    import { createAuthClient } from "@entro314labs/entro-auth/react"
 
     export const authClient = createAuthClient()
     ```
@@ -46,9 +46,9 @@ Before you start, make sure you have a Entro Auth instance configured. If you ha
     Server actions and server components can't set cookies on Waku's response. Add a plugin that collects the cookies Entro Auth sets, and a `getSession()` helper that reads them, so pages rendered later in the same request see the change:
 
     ```ts title="src/auth.ts"
-    import { entroAuth, type EntroAuthPlugin } from "entro-auth"
-    import { createAuthMiddleware } from "entro-auth/api"
-    import { applySetCookies } from "entro-auth/cookies"
+    import { entroAuth, type EntroAuthPlugin } from "@entro314labs/entro-auth"
+    import { createAuthMiddleware } from "@entro314labs/entro-auth/api"
+    import { applySetCookies } from "@entro314labs/entro-auth/cookies"
     import { getContext } from "hono/context-storage"
 
     export const auth = entroAuth({
@@ -253,7 +253,7 @@ To redirect before rendering, check for the session cookie in middleware. A clie
 
 ```ts title="src/middleware/redirect.ts"
 import type { MiddlewareHandler } from "hono"
-import { getSessionCookie } from "entro-auth/cookies"
+import { getSessionCookie } from "@entro314labs/entro-auth/cookies"
 import {
   unstable_formatRouterRequest as formatRouterRequest,
   unstable_parseRouterRequest as parseRouterRequest,

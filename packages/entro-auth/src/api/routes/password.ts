@@ -1,7 +1,10 @@
-import type { AuthContext } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
-import { generateId } from "@entro-auth/core/utils/id";
+import type { AuthContext } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
+import { generateId } from "@entro314labs/entro-auth-core/utils/id";
 import * as z from "zod";
 import { getDate } from "../../utils/date";
 import {

@@ -2,8 +2,8 @@ import type { BetterFetchResponse } from "@better-fetch/fetch";
 import type {
 	ClientFetchOption,
 	EntroAuthClientOptions,
-} from "@entro-auth/core";
-import type { SocialProviderList } from "@entro-auth/core/social-providers";
+} from "@entro314labs/entro-auth-core";
+import type { SocialProviderList } from "@entro314labs/entro-auth-core/social-providers";
 import type { Endpoint, InputContext, StandardSchemaV1 } from "better-call";
 import type {
 	HasRequiredKeys,

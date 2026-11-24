@@ -64,8 +64,8 @@ await smsSender.send({
 `dash()` does not send SMS for you. Pass `sendSMS` into the plugin callback that already receives the OTP, such as [`phoneNumber.sendOTP`](/docs/plugins/phone-number). Keep `sendOTP` `async` and `await` the send:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
-import { phoneNumber } from "entro-auth/plugins";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { phoneNumber } from "@entro314labs/entro-auth/plugins";
 import { sendSMS } from "@better-auth/infra";
 
 export const auth = entroAuth({

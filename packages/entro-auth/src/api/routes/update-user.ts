@@ -1,11 +1,14 @@
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
-} from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import { runWithTransaction } from "@entro-auth/core/context";
-import type { User } from "@entro-auth/core/db";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
+} from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { runWithTransaction } from "@entro314labs/entro-auth-core/context";
+import type { User } from "@entro314labs/entro-auth-core/db";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
 import { deleteSessionCookie, setSessionCookie } from "../../cookies";
 import { generateRandomString } from "../../crypto";

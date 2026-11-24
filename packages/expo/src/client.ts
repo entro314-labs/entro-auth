@@ -1,15 +1,15 @@
-import type {
-	ClientFetchOption,
-	ClientStore,
-	EntroAuthClientPlugin,
-} from "@entro-auth/core";
-import type { Session, User } from "@entro-auth/core/db";
-import { safeJSONParse } from "@entro-auth/core/utils/json";
 import {
 	parseSetCookieHeader,
 	SECURE_COOKIE_PREFIX,
 	stripSecureCookiePrefix,
-} from "entro-auth/cookies/utils";
+} from "@entro314labs/entro-auth/cookies/utils";
+import type {
+	ClientFetchOption,
+	ClientStore,
+	EntroAuthClientPlugin,
+} from "@entro314labs/entro-auth-core";
+import type { Session, User } from "@entro314labs/entro-auth-core/db";
+import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import { Platform } from "react-native";
@@ -516,6 +516,6 @@ export const expoClient = (opts: ExpoClientOptions) => {
 	});
 };
 
-export { parseSetCookieHeader } from "entro-auth/cookies/utils";
+export { parseSetCookieHeader } from "@entro314labs/entro-auth/cookies/utils";
 export * from "./focus-manager";
 export * from "./online-manager";

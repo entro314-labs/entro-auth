@@ -1,9 +1,9 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/branding/svg/entro-auth-wordmark-light.svg" />
+  <source media="(prefers-color-scheme: dark)" srcset="public/branding/svg/better-auth-wordmark-light.svg" />
 
-  <source media="(prefers-color-scheme: light)" srcset="public/branding/svg/entro-auth-wordmark-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="public/branding/svg/better-auth-wordmark-dark.svg" />
 
-  <img alt="Entro Auth" src="public/branding/svg/entro-auth-wordmark-dark.svg" width="280" />
+  <img alt="Entro Auth" src="public/branding/svg/better-auth-wordmark-dark.svg" width="280" />
 </picture>
 
 ### Website & Docs

@@ -1,5 +1,8 @@
-import type { EntroAuthPlugin } from "@entro-auth/core";
-import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import {
+	createAuthEndpoint,
+	createAuthMiddleware,
+} from "@entro314labs/entro-auth-core/api";
 import * as z from "zod";
 import { APIError, sessionMiddleware } from "../../api";
 import {
@@ -13,7 +16,7 @@ import {
 import { parseSessionOutput, parseUserOutput } from "../../db/schema";
 import { PACKAGE_VERSION } from "../../version";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"multi-session": {
 			creator: typeof multiSession;

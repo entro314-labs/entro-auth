@@ -1,5 +1,5 @@
 ---
-"@entro-auth/core": minor
+"@entro314labs/entro-auth-core": minor
 ---
 
 `verifyAccessTokenRequest` now rejects an `Authorization` header that has no scheme, or a scheme other than `Bearer` or `DPoP` such as `Basic`, without an `error` code, the same as a request with no `Authorization` header (RFC 6750 §3.1).

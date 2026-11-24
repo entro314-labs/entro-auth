@@ -1,4 +1,4 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { exportJWK, generateKeyPair } from "jose";
 import { symmetricEncrypt } from "../../crypto";
 import type { TimeString } from "../../utils/time";

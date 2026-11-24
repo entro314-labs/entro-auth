@@ -806,7 +806,7 @@ describe("release tooling package boundary", () => {
 		expect(commandWorkflow.content).not.toContain("rewrite_schema");
 		expect(
 			getStep(getJob(autoChangesetWorkflow, "changeset"), "Analyze PR").run,
-		).toContain("@entro-auth/release-tooling auto-changeset");
+		).toContain("@entro314labs/entro-auth-release-tooling auto-changeset");
 		expect(autoChangesetWorkflow.content).not.toContain("claude-code-action@");
 	});
 
@@ -819,7 +819,7 @@ describe("release tooling package boundary", () => {
 		expect(checkout?.with?.ref).toContain("github.sha");
 		expect(checkout?.with?.["persist-credentials"]).toBe(false);
 		expect(getStep(changeset, "Install release tooling").run).toContain(
-			"pnpm install --frozen-lockfile --filter @entro-auth/release-tooling",
+			"pnpm install --frozen-lockfile --filter @entro314labs/entro-auth-release-tooling",
 		);
 	});
 

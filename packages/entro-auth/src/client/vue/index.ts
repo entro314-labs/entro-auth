@@ -5,9 +5,9 @@ import type {
 import type {
 	ClientFetchOption,
 	EntroAuthClientOptions,
-} from "@entro-auth/core";
-import type { BASE_ERROR_CODES } from "@entro-auth/core/error";
-import { capitalizeFirstLetter } from "@entro-auth/core/utils/string";
+} from "@entro314labs/entro-auth-core";
+import type { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
+import { capitalizeFirstLetter } from "@entro314labs/entro-auth-core/utils/string";
 import type { DeepReadonly, Ref, WatchSource } from "vue";
 import type { PrettifyDeep, UnionToIntersection } from "../../types/helper";
 import { trimTrailingSlashes } from "../../utils/url";

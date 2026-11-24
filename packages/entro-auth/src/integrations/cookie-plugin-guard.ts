@@ -1,4 +1,4 @@
-import type { AuthContext } from "@entro-auth/core";
+import type { AuthContext } from "@entro314labs/entro-auth-core";
 
 /**
  * Warns when a cookie integration plugin is not effectively last.

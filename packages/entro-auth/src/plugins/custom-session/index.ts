@@ -2,9 +2,12 @@ import type {
 	EntroAuthOptions,
 	EntroAuthPlugin,
 	GenericEndpointContext,
-} from "@entro-auth/core";
-import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
-import type { Session, User } from "@entro-auth/core/db";
+} from "@entro314labs/entro-auth-core";
+import {
+	createAuthEndpoint,
+	createAuthMiddleware,
+} from "@entro314labs/entro-auth-core/api";
+import type { Session, User } from "@entro314labs/entro-auth-core/db";
 import { getSession } from "../../api";
 import {
 	parseSetCookieHeader,
@@ -14,7 +17,7 @@ import { getSessionQuerySchema } from "../../cookies/session-store";
 import { getEndpointResponse } from "../../utils/plugin-helper";
 import { PACKAGE_VERSION } from "../../version";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		"custom-session": {
 			creator: typeof customSession;

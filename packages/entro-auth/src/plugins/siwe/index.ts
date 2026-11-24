@@ -1,10 +1,10 @@
-import type { EntroAuthPlugin } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import {
 	getCurrentAdapter,
 	runWithTransaction,
-} from "@entro-auth/core/context";
-import { createPlaceholderEmail } from "@entro-auth/core/utils/email";
+} from "@entro314labs/entro-auth-core/context";
+import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
 import * as z from "zod";
 import { APIError } from "../../api";
 import { setSessionCookie } from "../../cookies";
@@ -23,7 +23,7 @@ import type {
 	WalletAddress,
 } from "./types";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		siwe: {
 			creator: typeof siwe;

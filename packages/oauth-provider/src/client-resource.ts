@@ -1,16 +1,19 @@
-import { EntroAuthError } from "@entro-auth/core/error";
-import { APIError } from "better-call";
 import type {
 	ResourceRequestInput,
 	VerifyAccessTokenRequestOptions,
-} from "entro-auth/oauth2";
+} from "@entro314labs/entro-auth/oauth2";
 import {
 	DPOP_SIGNING_ALGORITHMS,
 	requestToResourceInput,
 	verifyAccessTokenRequest,
 	verifyBearerToken,
-} from "entro-auth/oauth2";
-import type { EntroAuthClientPlugin, EntroAuthOptions } from "entro-auth/types";
+} from "@entro314labs/entro-auth/oauth2";
+import type {
+	EntroAuthClientPlugin,
+	EntroAuthOptions,
+} from "@entro314labs/entro-auth/types";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { APIError } from "better-call";
 import type { JWTPayload, JWTVerifyOptions } from "jose";
 import { getIssuerForms, validateIssuerUrl } from "./issuer";
 import { createResourceServerChallenge } from "./resource-challenge";

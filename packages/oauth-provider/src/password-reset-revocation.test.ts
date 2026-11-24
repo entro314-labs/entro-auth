@@ -1,13 +1,13 @@
-import { memoryAdapter } from "@entro-auth/memory-adapter";
-import { generateRandomString } from "entro-auth/crypto";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import {
 	authorizationCodeRequest,
 	createAuthorizationURL,
 	refreshAccessTokenRequest,
-} from "entro-auth/oauth2";
-import { emailOTP } from "entro-auth/plugins";
-import { jwt } from "entro-auth/plugins/jwt";
-import { getTestInstance } from "entro-auth/test";
+} from "@entro314labs/entro-auth/oauth2";
+import { emailOTP } from "@entro314labs/entro-auth/plugins";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProvider } from "./oauth";

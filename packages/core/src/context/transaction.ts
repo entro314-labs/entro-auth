@@ -1,5 +1,5 @@
-import type { AsyncLocalStorage } from "@entro-auth/core/async_hooks";
-import { getAsyncLocalStorage } from "@entro-auth/core/async_hooks";
+import type { AsyncLocalStorage } from "@entro314labs/entro-auth-core/async_hooks";
+import { getAsyncLocalStorage } from "@entro314labs/entro-auth-core/async_hooks";
 import type { DBAdapter, DBTransactionAdapter } from "../db/adapter";
 import { runtimeSchemaCheckFor } from "../db/schema-check";
 import { logger } from "../env";

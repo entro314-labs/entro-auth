@@ -1,16 +1,16 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
+import { DPOP_SIGNING_ALGORITHMS } from "@entro314labs/entro-auth/oauth2";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type {
 	OAuthOptions,
 	OAuthResourceInput,
 	ResourceServerMetadata,
 	Scope,
-} from "@entro-auth/oauth-provider";
+} from "@entro314labs/entro-auth-oauth-provider";
 import {
 	getIssuer,
 	metadataResponse,
 	oauthProvider,
-} from "@entro-auth/oauth-provider";
-import { DPOP_SIGNING_ALGORITHMS } from "entro-auth/oauth2";
+} from "@entro314labs/entro-auth-oauth-provider";
 import { validateMcpResource } from "./handler";
 
 const PROTECTED_RESOURCE_METADATA_PATH =
@@ -145,10 +145,10 @@ const buildResourceServerMetadata = (
  *
  * @example
  * ```ts
- * import { entroAuth } from "entro-auth";
- * import { jwt } from "entro-auth/plugins";
- * import { cimd } from "@entro-auth/cimd";
- * import { mcp } from "@entro-auth/mcp";
+ * import { entroAuth } from "@entro314labs/entro-auth";
+ * import { jwt } from "@entro314labs/entro-auth/plugins";
+ * import { cimd } from "@entro314labs/entro-auth-cimd";
+ * import { mcp } from "@entro314labs/entro-auth-mcp";
  * import { fetchClientMetadataResource } from "./oauth-network";
  *
  * export const auth = entroAuth({

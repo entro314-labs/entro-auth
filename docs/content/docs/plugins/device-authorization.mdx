@@ -13,7 +13,7 @@ The Device Authorization plugin implements the code issuance and approval flow f
 You can test the device authorization flow right now using the Entro Auth CLI:
 
 ```package-install
-npx @entro-auth/cli@latest login
+npx @entro314labs/entro-auth-cli@latest login
 ```
 
 This will demonstrate the complete device authorization flow by:
@@ -36,8 +36,8 @@ This will demonstrate the complete device authorization flow by:
     Add the device authorization plugin to your server configuration.
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth";
-    import { deviceAuthorization } from "entro-auth/plugins"; // [!code highlight]
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { deviceAuthorization } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
 
     export const auth = entroAuth({
       // ... other config
@@ -58,13 +58,13 @@ This will demonstrate the complete device authorization flow by:
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro-auth/cli@latest migrate
+        npx @entro314labs/entro-auth-cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro-auth/cli@latest generate
+        npx @entro314labs/entro-auth-cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -78,8 +78,8 @@ This will demonstrate the complete device authorization flow by:
     Add the device authorization plugin to your client.
 
     ```ts title="auth-client.ts"
-    import { createAuthClient } from "entro-auth/client";
-    import { deviceAuthorizationClient } from "entro-auth/client/plugins"; // [!code highlight]
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { deviceAuthorizationClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
 
     export const authClient = createAuthClient({
       plugins: [
@@ -133,12 +133,12 @@ A CLI can try the loopback flow first and fall back to the device grant when it 
 Add [JWT](/docs/plugins/jwt), [OAuth Provider](/docs/plugins/oauth-provider), and the OAuth Device Authorization integration:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
-import { jwt } from "entro-auth/plugins";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
 import {
   oauthDeviceAuthorization,
   oauthProvider,
-} from "@entro-auth/oauth-provider"; // [!code highlight]
+} from "@entro314labs/entro-auth-oauth-provider"; // [!code highlight]
 
 export const auth = entroAuth({
   disabledPaths: ["/token"],
@@ -159,12 +159,12 @@ export const auth = entroAuth({
 
 `disabledPaths` and `disableSettingJwtHeader` stop the JWT plugin from handing session JWTs to the browser. Session JWTs are signed with the same keys as OAuth access tokens. OAuth clients get their tokens from `/oauth2/token` instead. See [OAuth Provider Mode](/docs/plugins/jwt#oauth-provider-mode).
 
-To create the `deviceCode` table with the OAuth fields listed in [Schema](#schema), run `npx @entro-auth/cli@latest migrate`. Alternatively, run `npx @entro-auth/cli@latest generate` and apply the generated schema.
+To create the `deviceCode` table with the OAuth fields listed in [Schema](#schema), run `npx @entro314labs/entro-auth-cli@latest migrate`. Alternatively, run `npx @entro314labs/entro-auth-cli@latest generate` and apply the generated schema.
 
 Register the CLI as a public native client and link it to the API resource. Public clients use `token_endpoint_auth_method: "none"` because an installed CLI cannot keep a shared secret confidential:
 
 ```ts title="register-cli.ts"
-import { DEVICE_CODE_GRANT_TYPE } from "@entro-auth/oauth-provider";
+import { DEVICE_CODE_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
 
 const client = await auth.api.adminCreateOAuthClient({
   headers,
@@ -194,8 +194,8 @@ Public clients use `token_endpoint_auth_method: "none"` and must send `client_id
 The CLI then requests a device code for the API it intends to call:
 
 ```ts title="cli.ts"
-import { createAuthClient } from "entro-auth/client";
-import { oauthDeviceAuthorizationClient } from "@entro-auth/oauth-provider/client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { oauthDeviceAuthorizationClient } from "@entro314labs/entro-auth-oauth-provider/client";
 
 const authBaseURL = "https://auth.example.com/api/auth";
 const clientId = "YOUR_CLIENT_ID";
@@ -671,7 +671,7 @@ export default function DeviceApprovalPage() {
 Use `validateClient` to apply your own validation rules to client IDs in the standalone session flow. For example, check the ID against a list of known clients:
 
 ```ts title="auth.ts"
-import { deviceAuthorization } from "entro-auth/plugins";
+import { deviceAuthorization } from "@entro314labs/entro-auth/plugins";
 
 const knownClientIds = new Set(["my-cli", "my-tv-app"]);
 
@@ -735,8 +735,8 @@ Here's a complete example for a CLI application based on the actual demo:
 </Callout>
 
 ```ts title="auth-client.ts"
-import { createAuthClient } from "entro-auth/client";
-import { deviceAuthorizationClient } from "entro-auth/client/plugins";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { deviceAuthorizationClient } from "@entro314labs/entro-auth/client/plugins";
 import open from "open";
 
 const authClient = createAuthClient({

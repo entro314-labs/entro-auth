@@ -1,5 +1,5 @@
 import { betterFetch } from "@better-fetch/fetch";
-import type { OAuth2Tokens } from "@entro-auth/core/oauth2";
+import type { OAuth2Tokens } from "@entro314labs/entro-auth-core/oauth2";
 import type {
 	BaseOAuthProviderOptions,
 	GenericOAuthConfig,
@@ -25,7 +25,7 @@ interface PatreonProfile {
  *
  * @example
  * ```ts
- * import { genericOAuth, patreon } from "entro-auth/plugins/generic-oauth";
+ * import { genericOAuth, patreon } from "@entro314labs/entro-auth/plugins/generic-oauth";
  *
  * export const auth = entroAuth({
  *   plugins: [

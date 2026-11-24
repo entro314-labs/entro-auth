@@ -1,7 +1,7 @@
-import type {} from "@entro-auth/core";
+import type {} from "@entro314labs/entro-auth-core";
 import { defineErrorCodes } from "../utils/error-codes";
 
-declare module "@entro-auth/core" {
+declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
 		/**
 		 * This plugin does not exist, do not use it in runtime.

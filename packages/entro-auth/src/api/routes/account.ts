@@ -1,15 +1,18 @@
-import type { GenericEndpointContext } from "@entro-auth/core";
-import { createAuthEndpoint } from "@entro-auth/core/api";
-import type { Account } from "@entro-auth/core/db";
-import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
-import type { OAuth2Tokens } from "@entro-auth/core/oauth2";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import type { Account } from "@entro314labs/entro-auth-core/db";
+import {
+	APIError,
+	BASE_ERROR_CODES,
+} from "@entro314labs/entro-auth-core/error";
+import type { OAuth2Tokens } from "@entro314labs/entro-auth-core/oauth2";
 import {
 	additionalAuthorizationParamsSchema,
 	parseStringBoolean,
 	supportsIdTokenSignIn,
 	verifyProviderIdToken,
-} from "@entro-auth/core/oauth2";
-import { SocialProviderListEnum } from "@entro-auth/core/social-providers";
+} from "@entro314labs/entro-auth-core/oauth2";
+import { SocialProviderListEnum } from "@entro314labs/entro-auth-core/social-providers";
 
 import * as z from "zod";
 import { getAwaitableValue } from "../../context/helpers";

@@ -1,4 +1,4 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import type { RowDataPacket } from "mysql2/promise";
 import { createPool } from "mysql2/promise";
 import { Pool } from "pg";

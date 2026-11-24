@@ -15,7 +15,7 @@ Entro Auth already provides English error messages by default, so you only need 
     ### Install the plugin
 
     ```package-install
-    @entro-auth/i18n
+    @entro314labs/entro-auth-i18n
     ```
   </Step>
 
@@ -23,8 +23,8 @@ Entro Auth already provides English error messages by default, so you only need 
     ### Add the plugin to your **auth** config
 
     ```ts title="auth.ts"
-    import { entroAuth } from "entro-auth"
-    import { i18n } from "@entro-auth/i18n"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { i18n } from "@entro314labs/entro-auth-i18n"
 
     export const auth = entroAuth({
         plugins: [
@@ -50,7 +50,7 @@ Entro Auth already provides English error messages by default, so you only need 
 
 ## Built-in Translations
 
-The package ships with ready-to-use translations for 22 languages, so you don't need to write translations from scratch. Import `locales` from `@entro-auth/i18n` to use them.
+The package ships with ready-to-use translations for 22 languages, so you don't need to write translations from scratch. Import `locales` from `@entro314labs/entro-auth-i18n` to use them.
 
 | Code | Language             |
 | ---- | -------------------- |
@@ -80,8 +80,8 @@ The package ships with ready-to-use translations for 22 languages, so you don't 
 ### Use all built-in locales
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
-import { i18n, locales } from "@entro-auth/i18n"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { i18n, locales } from "@entro314labs/entro-auth-i18n"
 
 export const auth = entroAuth({
     plugins: [
@@ -95,8 +95,8 @@ export const auth = entroAuth({
 To keep your bundle lean, you can import only the locales you need:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
-import { i18n, locales } from "@entro-auth/i18n"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { i18n, locales } from "@entro314labs/entro-auth-i18n"
 
 export const auth = entroAuth({
     plugins: [
@@ -115,8 +115,8 @@ export const auth = entroAuth({
 You can spread a built-in locale and override only the messages you want to customize:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
-import { i18n, locales } from "@entro-auth/i18n"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { i18n, locales } from "@entro314labs/entro-auth-i18n"
 
 export const auth = entroAuth({
     plugins: [
@@ -138,9 +138,9 @@ export const auth = entroAuth({
 You can mix built-in locales with your own custom ones:
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth"
-import { i18n, locales } from "@entro-auth/i18n"
-import type { TranslationDictionary } from "@entro-auth/i18n"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+import type { TranslationDictionary } from "@entro314labs/entro-auth-i18n"
 
 const myLocale: TranslationDictionary = {
     USER_NOT_FOUND: "...",

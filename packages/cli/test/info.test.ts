@@ -64,7 +64,7 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"entro-auth": "^1.0.0",
+					"@entro314labs/entro-auth": "^1.0.0",
 				},
 			}),
 		);
@@ -101,14 +101,14 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"entro-auth": "catalog:auth",
+					"@entro314labs/entro-auth": "catalog:auth",
 					next: "catalog:frontend",
 					"drizzle-orm": "workspace:*",
 				},
 			}),
 		);
 		await Promise.all([
-			writeInstalledPackage("entro-auth", "1.7.2"),
+			writeInstalledPackage("@entro314labs/entro-auth", "1.7.2"),
 			writeInstalledPackage("next", "16.1.0"),
 			writeInstalledPackage("drizzle-orm", "0.45.1"),
 		]);
@@ -170,10 +170,10 @@ describe("info command", () => {
 			path.join(tmpDir, "package.json"),
 			JSON.stringify({
 				name: "test-project",
-				dependencies: { "entro-auth": "catalog:" },
+				dependencies: { "@entro314labs/entro-auth": "catalog:" },
 			}),
 		);
-		await writeInstalledPackage("entro-auth", "1.7.2");
+		await writeInstalledPackage("@entro314labs/entro-auth", "1.7.2");
 
 		const { stdout } = await runInfoTextCommand([
 			"--config",
@@ -192,7 +192,7 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"entro-auth": "^1.0.0",
+					"@entro314labs/entro-auth": "^1.0.0",
 					next: "^14.0.0",
 					react: "^18.0.0",
 				},
@@ -202,7 +202,7 @@ describe("info command", () => {
 		// Create auth.ts with sensitive data - using in-memory database to avoid adapter errors
 		await fs.writeFile(
 			path.join(tmpDir, "auth.ts"),
-			`import { entroAuth } from "entro-auth";
+			`import { entroAuth } from "@entro314labs/entro-auth";
 
 			export const auth = entroAuth({
 				secret: "super-secret-key-123",
@@ -260,14 +260,14 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"entro-auth": "^1.0.0",
+					"@entro314labs/entro-auth": "^1.0.0",
 				},
 			}),
 		);
 
 		await fs.writeFile(
 			path.join(tmpDir, "auth.ts"),
-			`import { entroAuth } from "entro-auth";
+			`import { entroAuth } from "@entro314labs/entro-auth";
 
 			export const auth = entroAuth({
 				secrets: [
@@ -299,7 +299,7 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"entro-auth": "^1.0.0",
+					"@entro314labs/entro-auth": "^1.0.0",
 					next: "^14.0.0",
 					react: "^18.0.0",
 				},
@@ -347,7 +347,7 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"entro-auth": "^1.0.0",
+					"@entro314labs/entro-auth": "^1.0.0",
 					"@prisma/client": "^5.0.0",
 					kysely: "^0.26.0",
 				},
@@ -395,7 +395,7 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"entro-auth": "^1.0.0",
+					"@entro314labs/entro-auth": "^1.0.0",
 				},
 			}),
 		);
@@ -407,7 +407,7 @@ describe("info command", () => {
 		// Create auth config in custom location
 		await fs.writeFile(
 			path.join(customPath, "auth.config.ts"),
-			`import { entroAuth } from "entro-auth";
+			`import { entroAuth } from "@entro314labs/entro-auth";
 
 			export const auth = entroAuth({
 				secret: "my-secret",
@@ -442,7 +442,7 @@ describe("info command", () => {
 				name: "test-project",
 				version: "1.0.0",
 				dependencies: {
-					"entro-auth": "^1.0.0",
+					"@entro314labs/entro-auth": "^1.0.0",
 				},
 			}),
 		);
@@ -450,8 +450,8 @@ describe("info command", () => {
 		// Create auth.ts with plugins
 		await fs.writeFile(
 			path.join(tmpDir, "auth.ts"),
-			`import { entroAuth } from "entro-auth";
-			import { twoFactor, organization } from "entro-auth/plugins";
+			`import { entroAuth } from "@entro314labs/entro-auth";
+			import { twoFactor, organization } from "@entro314labs/entro-auth/plugins";
 
 			export const auth = entroAuth({
 				plugins: [
@@ -512,11 +512,13 @@ describe("info command", () => {
 		const runWithPluginOptions = async () => {
 			await fs.writeFile(
 				path.join(tmpDir, "package.json"),
-				JSON.stringify({ dependencies: { "entro-auth": "^1.0.0" } }),
+				JSON.stringify({
+					dependencies: { "@entro314labs/entro-auth": "^1.0.0" },
+				}),
 			);
 			await fs.writeFile(
 				path.join(tmpDir, "auth.ts"),
-				`import { entroAuth } from "entro-auth";
+				`import { entroAuth } from "@entro314labs/entro-auth";
 
 				export const auth = entroAuth({
 					emailAndPassword: {

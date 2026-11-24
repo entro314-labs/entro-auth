@@ -17,7 +17,7 @@ const entries = [
  * Build entries that intentionally have no subpath export.
  */
 const internalEntries = new Set([
-	// Lazy-loaded by the built-in Kysely adapter; users import `@entro-auth/kysely-adapter`.
+	// Lazy-loaded by the built-in Kysely adapter; users import `@entro314labs/entro-auth-kysely-adapter`.
 	"./src/adapters/kysely-adapter/index.ts",
 ]);
 

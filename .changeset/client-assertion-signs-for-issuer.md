@@ -1,6 +1,6 @@
 ---
-"@entro-auth/core": minor
-"entro-auth": minor
+"@entro314labs/entro-auth-core": minor
+"@entro314labs/entro-auth": minor
 ---
 
 `createPrivateKeyJwtClientAssertionGetter` now signs client assertions for the authorization server's issuer by default when it knows the issuer, as RFC 10070 §4 requires. Generic OAuth passes the issuer from the provider's discovery document, and also passes it to custom `getClientAssertion` functions as `issuer`. The `okta` and `microsoftEntraId` helpers withhold it, so they keep signing for the token endpoint URL that those providers document.

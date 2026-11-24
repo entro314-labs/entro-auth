@@ -1,18 +1,18 @@
 import { createHash } from "@better-auth/utils/hash";
-import type { GenericEndpointContext } from "@entro-auth/core";
+import { deleteSessionCookie } from "@entro314labs/entro-auth/cookies";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { getJwks } from "@entro314labs/entro-auth/oauth2";
+import { resolveSigningKey, signJWT } from "@entro314labs/entro-auth/plugins";
+import type { Session } from "@entro314labs/entro-auth/types";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import {
 	defineRequestState,
 	getCurrentAdapter,
 	hasRequestState,
-} from "@entro-auth/core/context";
-import { isBrowserFetchRequest } from "@entro-auth/core/utils/fetch-metadata";
-import { INSECURE_REDIRECT_URI_MESSAGE } from "@entro-auth/core/utils/redirect-uri";
+} from "@entro314labs/entro-auth-core/context";
+import { isBrowserFetchRequest } from "@entro314labs/entro-auth-core/utils/fetch-metadata";
+import { INSECURE_REDIRECT_URI_MESSAGE } from "@entro314labs/entro-auth-core/utils/redirect-uri";
 import { APIError } from "better-call";
-import { deleteSessionCookie } from "entro-auth/cookies";
-import { generateRandomString } from "entro-auth/crypto";
-import { getJwks } from "entro-auth/oauth2";
-import { resolveSigningKey, signJWT } from "entro-auth/plugins";
-import type { Session } from "entro-auth/types";
 import type { JWTPayload } from "jose";
 import { compactVerify, createLocalJWKSet, decodeJwt } from "jose";
 import type { OAuthRedirectResult } from "./authorize";

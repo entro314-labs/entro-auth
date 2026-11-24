@@ -1,5 +1,5 @@
-import { APIError } from "@entro-auth/core/error";
-import { memoryAdapter } from "@entro-auth/memory-adapter";
+import { APIError } from "@entro314labs/entro-auth-core/error";
+import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import type { Prettify } from "better-call";
 import {
 	beforeAll,

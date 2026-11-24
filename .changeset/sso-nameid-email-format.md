@@ -1,5 +1,5 @@
 ---
-"@entro-auth/sso": minor
+"@entro314labs/entro-auth-sso": minor
 ---
 
 SAML sign-in now uses the `NameID` as the user's email only when its `Format` is `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress`.

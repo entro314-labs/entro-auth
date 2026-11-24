@@ -1,11 +1,11 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import type {
 	CleanedWhere,
 	DBAdapterDebugLogOption,
 	JoinConfig,
-} from "@entro-auth/core/db/adapter";
-import { createAdapterFactory } from "@entro-auth/core/db/adapter";
-import { logger } from "@entro-auth/core/env";
+} from "@entro314labs/entro-auth-core/db/adapter";
+import { createAdapterFactory } from "@entro314labs/entro-auth-core/db/adapter";
+import { logger } from "@entro314labs/entro-auth-core/env";
 import {
 	insensitiveCompare,
 	insensitiveContains,

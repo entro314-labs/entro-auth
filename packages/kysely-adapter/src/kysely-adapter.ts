@@ -1,4 +1,4 @@
-import type { EntroAuthOptions } from "@entro-auth/core";
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import type {
 	AdapterFactoryCustomizeAdapterCreator,
 	AdapterFactoryOptions,
@@ -6,17 +6,17 @@ import type {
 	DBAdapterDebugLogOption,
 	JoinConfig,
 	Where,
-} from "@entro-auth/core/db/adapter";
-import { createAdapterFactory } from "@entro-auth/core/db/adapter";
+} from "@entro314labs/entro-auth-core/db/adapter";
+import { createAdapterFactory } from "@entro314labs/entro-auth-core/db/adapter";
 import {
 	checksSchema,
 	createSchemaCheck,
 	getExpectedSchema,
 	registerSchemaCheck,
-} from "@entro-auth/core/db/internal";
-import { logger } from "@entro-auth/core/env";
-import { EntroAuthError } from "@entro-auth/core/error";
-import { capitalizeFirstLetter } from "@entro-auth/core/utils/string";
+} from "@entro314labs/entro-auth-core/db/internal";
+import { logger } from "@entro314labs/entro-auth-core/env";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { capitalizeFirstLetter } from "@entro314labs/entro-auth-core/utils/string";
 import type {
 	InsertQueryBuilder,
 	Kysely,

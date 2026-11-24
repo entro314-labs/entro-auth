@@ -83,9 +83,9 @@ To assert a stronger authentication class in `acr`, or the methods the user sign
 Return only what the session proved. Entro Auth does not record how a session signed in, so track it yourself. The example below marks sessions created by a completed two-factor challenge. Sessions created through a trusted device skip that challenge and stay unmarked.
 
 ```ts title="auth.ts"
-import { entroAuth } from "entro-auth";
-import { jwt, twoFactor } from "entro-auth/plugins";
-import { oauthProvider } from "@entro-auth/oauth-provider";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt, twoFactor } from "@entro314labs/entro-auth/plugins";
+import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
 
 const MFA = "urn:example:acr:mfa";
 

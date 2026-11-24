@@ -145,7 +145,7 @@ function handleOpenCodeAction() {
 	const openCodeConfig = {
 		$schema: "https://opencode.ai/config.json",
 		mcp: {
-			"entro-auth": {
+			"@entro314labs/entro-auth": {
 				type: "remote",
 				url: REMOTE_MCP_URL,
 				enabled: true,
@@ -201,7 +201,7 @@ function handleManualAction() {
 	console.log(chalk.bold.blue("📝 Entro Auth MCP Configuration..."));
 
 	const manualConfig = {
-		"entro-auth": {
+		"@entro314labs/entro-auth": {
 			url: REMOTE_MCP_URL,
 		},
 	};
