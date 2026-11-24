@@ -1182,6 +1182,22 @@ export type EntroAuthOptions = {
 								session: Session & Record<string, any>,
 								user: User & Record<string, any>,
 						  ) => Promise<string>);
+					/**
+					 * Claims to carry in the cookie cache beside the session and the user,
+					 * such as the person's role in their active organization.
+					 *
+					 * They are computed each time the cache is written: at sign in, when
+					 * the session changes, and when a cache that ran out is filled from
+					 * the database again. Between two writes the cookie says what was true
+					 * at the first, so `maxAge` is how stale a claim can get.
+					 *
+					 * Read them with `getCookieCache`, which needs no database.
+					 */
+					claims?: (
+						session: Session & Record<string, any>,
+						user: User & Record<string, any>,
+						ctx: GenericEndpointContext,
+					) => Awaitable<Record<string, unknown>>;
 				};
 				/**
 				 * The age of the session to consider it fresh.
