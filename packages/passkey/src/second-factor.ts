@@ -226,7 +226,8 @@ async function checkAssertion(
  *
  * Only that kind of setup: a row with backup codes and no authenticator app
  * secret. A pending authenticator app is proved by its own code, and a passkey
- * must not vouch for it.
+ * must not vouch for it. A finished one, on an account that has two-factor
+ * on, leaves nothing to finish.
  *
  * It is a change to the account's two-factor, made under the claim its caller
  * holds, which starting a setup, turning two-factor off and removing a passkey
@@ -252,9 +253,17 @@ async function finishPasskeySetup(
 	held: () => void,
 	claim: TwoFactorClaim,
 ) {
-	if (!twoFactor || twoFactor.secret !== BACKUP_CODES_ONLY) return null;
+	if (!twoFactor) return null;
 	const { adapter, internalAdapter } = ctx.context;
 	const isOn = await twoFactorIsOn(ctx, session.userId);
+	if (twoFactor.secret !== BACKUP_CODES_ONLY) {
+		// An authenticator app. One that was proved, on an account that has
+		// two-factor on, leaves nothing to finish: the account holds its
+		// backup codes, and a passkey of it takes the second step already.
+		// That is what `enable` answers there, and nothing is written. One
+		// that was not proved is proved by its own code.
+		return isOn && twoFactor.verified !== false ? "finished" : null;
+	}
 	if (twoFactor.verified !== false) return isOn ? "finished" : null;
 	if (!isOn) {
 		const passkeys = await adapter.count({
