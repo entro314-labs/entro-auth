@@ -61,10 +61,19 @@
     "postgres": ">=4"
   },
   "peerDependenciesMeta": {
+    "@capydb/drizzle": {
+      "optional": true
+    },
     "@capydb/kv": {
       "optional": true
     },
     "@upstash/redis": {
+      "optional": true
+    },
+    "drizzle-orm": {
+      "optional": true
+    },
+    "postgres": {
       "optional": true
     }
   },

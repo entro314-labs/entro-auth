@@ -7,8 +7,13 @@ It is the Entro Auth Drizzle adapter on a `@capydb/drizzle` client, plus what a 
 ## Installation
 
 ```bash
+# the database adapter
 pnpm add @entro-auth/capydb @capydb/drizzle drizzle-orm@rc postgres
+# the K/V storage (`@entro-auth/capydb/kv`), with or without the adapter
+pnpm add @entro-auth/capydb @capydb/kv @upstash/redis
 ```
+
+The two are separate entry points and neither needs the other's packages.
 
 ## Usage
 
