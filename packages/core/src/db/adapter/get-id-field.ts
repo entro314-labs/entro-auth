@@ -170,8 +170,10 @@ export const initGetIdField = ({
 						if (disableIdGeneration) return undefined;
 						// if forceAllowId is true, it means we should be using the ID provided during the adapter call.
 						if (forceAllowId && typeof value === "string") {
+							// Versions 1 to 8, as RFC 9562 defines them: databases hand out
+							// version 7 ids, and a row put back must keep the one it had.
 							const uuidRegex =
-								/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+								/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 							if (uuidRegex.test(value)) {
 								return value;
 							} else {

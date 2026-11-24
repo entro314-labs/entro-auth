@@ -192,6 +192,19 @@ describe("transform.input", () => {
 			expect(field.transform.input(uuid)).toBe(uuid);
 		});
 
+		it("should keep a version 7 UUID when forceAllowId is true", () => {
+			const uuid = "019b2f6e-7c3a-7d2e-9f41-3a5c8e1b4d70";
+			const field = getField(
+				{
+					database: {} as any,
+					advanced: { database: { generateId: "uuid" } },
+				},
+				{ supportsUUIDs: false },
+				{ forceAllowId: true },
+			);
+			expect(field.transform.input(uuid)).toBe(uuid);
+		});
+
 		it("should generate new UUID for non-string value when DB doesn't support UUIDs", () => {
 			const field = getField(
 				{
