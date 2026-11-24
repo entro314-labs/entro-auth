@@ -46,6 +46,9 @@
       "path": "./packages/drizzle-adapter/tsconfig.json"
     },
     {
+      "path": "./packages/capydb/tsconfig.json"
+    },
+    {
       "path": "./packages/kysely-adapter/tsconfig.json"
     },
     {

@@ -9,8 +9,7 @@
     "other-relational-databases",
     "---Adapters---",
     "drizzle",
-    "prisma",
-    "mongo",
+    "capydb",
     "---Others---",
     "community-adapters",
     "..."
