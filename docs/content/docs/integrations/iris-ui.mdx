@@ -70,7 +70,11 @@ Each method needs its server plugin and its client plugin:
 
 ### Two-factor
 
-With the [`twoFactor`](/docs/plugins/2fa) plugin and `twoFactorClient`, a password sign in to an account with two-factor on is answered with a second step. The block opens it and offers the authenticator app, a sent code (when `otpOptions.sendOTP` is set) and a backup code. Sign in by emailed code, link, passkey or single sign-on is not asked for a second step: the server asks only after a password.
+With the [`twoFactor`](/docs/plugins/2fa) plugin and `twoFactorClient`, a password sign in to an account with two-factor on is answered with a second step. The block opens it and offers the authenticator app, a sent code (when `otpOptions.sendOTP` is set) and a backup code. Sign in by emailed code, link, passkey or single sign-on is not asked for a second step: the server asks only after a password. An account with two-factor on can therefore still get in by those other methods, so leave out the ones you do not want as a way around it.
+
+<Callout type="warn">
+  Do not set `twoFactorPage` on `twoFactorClient`. The client would send the browser there, away from the block's own second step.
+</Callout>
 
 ### Forgot password
 
@@ -112,7 +116,13 @@ const handlers = signUpHandlers(authClient, {
 });
 
 export default function SignUpPage() {
-	return <SignupForm {...handlers} providers={["Google", "Facebook"]} />;
+	return (
+		<SignupForm
+			{...handlers}
+			providers={["Google", "Facebook"]}
+			onSignUp={() => location.assign("/welcome")}
+		/>
+	);
 }
 ```
 
@@ -120,6 +130,8 @@ export default function SignUpPage() {
 
 * `"code"`: the [`emailOTP`](/docs/plugins/email-otp) plugin with `sendVerificationOnSignUp` and `overrideDefaultEmailVerification`. The block asks for the code.
 * `"link"`: `emailVerification.sendVerificationEmail` with `sendOnSignUp`. The block says where the link went.
+
+`onSignUp` is called once the account is ready. Whether the person is signed in by then is the server's choice: without `requireEmailVerification` a new account is signed in at once, and with it, confirming the address signs in only when `emailVerification.autoSignInAfterVerification` is on. Otherwise send them to sign in.
 
 The form also collects a product updates choice. It is stored only when you map it to a user field:
 

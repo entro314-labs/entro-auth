@@ -1,7 +1,7 @@
 import { emailOTPClient } from "entro-auth/client/plugins";
 import { emailOTP } from "entro-auth/plugins";
 import { getTestInstance } from "entro-auth/test";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SignupForm } from "@/registry/blocks/signup-form/signup-form";
 import { signUpHandlers } from "../src";
 import { cookieJar } from "../src/cookie-jar";
@@ -31,6 +31,7 @@ describe("Iris UI SignupForm on an Entro Auth client", () => {
 		const { client, auth } = await getTestInstance(
 			{
 				emailAndPassword: { enabled: true, requireEmailVerification: true },
+				emailVerification: { autoSignInAfterVerification: true },
 				plugins: [
 					emailOTP({
 						sendVerificationOnSignUp: true,
@@ -49,8 +50,12 @@ describe("Iris UI SignupForm on an Entro Auth client", () => {
 		const { internalAdapter } = await auth.$context;
 		const stored = async () =>
 			(await internalAdapter.findUserByEmail(ada.email))?.user;
+		const onSignUp = vi.fn();
 		const container = await render(
-			<SignupForm {...signUpHandlers(client, { confirmEmail: "code" })} />,
+			<SignupForm
+				{...signUpHandlers(client, { confirmEmail: "code" })}
+				onSignUp={onSignUp}
+			/>,
 		);
 		// No single sign-on was asked for, so none is offered.
 		expect(container.querySelector("fieldset")).toBeNull();
@@ -65,6 +70,7 @@ describe("Iris UI SignupForm on an Entro Auth client", () => {
 		await field(container, firstDigit);
 		expect(codes).toHaveLength(1);
 		expect((await stored())?.emailVerified).toBe(false);
+		expect(onSignUp).not.toHaveBeenCalled();
 
 		const wrong = codes[0]!.otp === "000000" ? "111111" : "000000";
 		await type(await field(container, firstDigit), wrong);
@@ -75,5 +81,13 @@ describe("Iris UI SignupForm on an Entro Auth client", () => {
 			expect(container.textContent).toContain("Welcome, Ada"),
 		);
 		expect((await stored())?.emailVerified).toBe(true);
+		// The app is told, and the last step no longer offers to wipe the form.
+		expect(onSignUp).toHaveBeenCalledWith(
+			{ name: ada.name, email: ada.email },
+			"Email",
+		);
+		expect(container.textContent).not.toContain("Start over");
+		// With autoSignInAfterVerification, confirming also signs in.
+		expect((await client.getSession()).data?.user.email).toBe(ada.email);
 	});
 });
