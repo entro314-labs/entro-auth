@@ -269,9 +269,14 @@ async function finishPasskeySetup(
 		where: [{ field: "userId", value: session.userId }],
 	});
 	if (passkeys === 0) {
-		// Off again. The row stays marked, which means nothing while it is off.
+		// Off again, and the row unmarked: as it was before this call.
 		await internalAdapter.updateUser(session.userId, {
 			twoFactorEnabled: false,
+		});
+		await adapter.update({
+			model: twoFactorTable,
+			where: [{ field: "id", value: twoFactor.id }],
+			update: { verified: false },
 		});
 		throw APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND);
 	}

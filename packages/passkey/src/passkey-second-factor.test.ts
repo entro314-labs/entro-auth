@@ -642,7 +642,7 @@ describe("turning two-factor on with a passkey", () => {
 
 	it("stays off when the last passkey is removed while it is being used", async () => {
 		let meanwhile = async () => {};
-		const { key, session, answer, isOn, ctx } = await started({
+		const { key, session, answer, isOn, row, ctx } = await started({
 			passkey: {
 				secondFactor: true,
 				authentication: { afterVerification: () => meanwhile() },
@@ -660,6 +660,33 @@ describe("turning two-factor on with a passkey", () => {
 
 		expect(proved.body.code).toBe("PASSKEY_NOT_FOUND");
 		expect(await isOn()).toBe(false);
+		// As it was before the call: a setup still waiting for its passkey.
+		expect((await row())?.verified).toBe(false);
+	});
+
+	it("proves the codes of an account that has two-factor on by sent codes", async () => {
+		const { testUser, user, addPasskey, password, call, answer, ctx } =
+			await setup({ sendOTP: true });
+		await addPasskey(user.id, "ada-key");
+		const session = await password();
+		await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "otp",
+		});
+		const begun = await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "passkey",
+		});
+		expect(begun.body.backupCodes).toHaveLength(10);
+
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+
+		expect(
+			await ctx.adapter.findOne<{ verified: boolean }>({
+				model: "twoFactor",
+				where: [{ field: "userId", value: user.id }],
+			}),
+		).toMatchObject({ verified: true });
 	});
 
 	it("is finished by the next try when the first one failed halfway", async () => {
@@ -886,6 +913,15 @@ describe("an account whose second step is a passkey", () => {
 			{ code: backupCodes[0] },
 		);
 		expect(reused.status).toBe(401);
+	});
+
+	it("answers success again when the passkey is used once more, signed in", async () => {
+		const { testUser, session, answer, signedInAs } =
+			await withTwoFactorByPasskey();
+
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+
+		expect(await signedInAs(session.headers)).toBe(testUser.email);
 	});
 
 	it("has no authenticator app, though it has a row of codes", async () => {
