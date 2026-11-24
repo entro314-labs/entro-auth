@@ -90,4 +90,51 @@ describe("Iris UI SignupForm on an Entro Auth client", () => {
 		// With autoSignInAfterVerification, confirming also signs in.
 		expect((await client.getSession()).data?.user.email).toBe(ada.email);
 	});
+
+	it("offers the product-updates choice and the terms sentence unless told not to", async () => {
+		const offered = await render(<SignupForm onSubmit={vi.fn()} />);
+		expect(offered.querySelector('[role="checkbox"]')).not.toBeNull();
+		expect(offered.textContent).toContain("By creating an account");
+		expect(
+			offered.querySelector('button[aria-label="Show password"]'),
+		).not.toBeNull();
+		document.body.replaceChildren();
+
+		const onSubmit = vi.fn();
+		const container = await render(
+			<SignupForm
+				onSubmit={onSubmit}
+				productUpdatesChoice={false}
+				terms={false}
+				labels={{ showPassword: "Reveal" }}
+			/>,
+		);
+
+		expect(container.querySelector('[role="checkbox"]')).toBeNull();
+		expect(container.textContent).not.toContain("By creating an account");
+		// The toggle of the password field carries the app's word.
+		expect(
+			container.querySelector('button[aria-label="Reveal"]'),
+		).not.toBeNull();
+
+		await type(await field(container, 'input[name="name"]'), ada.name);
+		await type(await field(container, 'input[name="email"]'), ada.email);
+		const password = await field(container, 'input[name="password"]');
+		await type(password, ada.password);
+		await submit(password);
+
+		await eventually(() =>
+			expect(onSubmit).toHaveBeenCalledWith({
+				name: ada.name,
+				email: ada.email,
+				password: ada.password,
+				productUpdates: false,
+			}),
+		);
+		// The last step has no row for a choice that was not offered.
+		await eventually(() =>
+			expect(container.textContent).toContain("Welcome, Ada"),
+		);
+		expect(container.textContent).not.toContain("Product updates");
+	});
 });

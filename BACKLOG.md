@@ -37,10 +37,8 @@ BizAtlas moves onto the two packages once they are published: the change is save
 
 ### Iris UI (its own repository)
 
-- **Default labels name other products**: "Sign in to CapyDB" and "CapyDB member" in SignIn, another app's name in the SignupForm region label, and a sample person as the name placeholder. An app that overrides only some labels ships them.
-- **"Remembered for 30 days"** is the SignIn default; Entro Auth sessions last 7 days by default.
-- **SignupForm cannot leave out the terms sentence or the product-updates checkbox.** An app without those pages gets two links that only announce themselves, and without the user field a checkbox that is ignored. BizAtlas stores the choice in a user field and has no pages for the links.
-- **The "Show password" button cannot be translated** through the `labels` of SignIn or SignupForm.
+- **Fixed in the Iris UI checkout, not yet pushed** (pushing publishes its site): `SignupForm` takes `productUpdatesChoice` and `terms` to leave those parts out, and `SignIn` and `SignupForm` take `labels.showPassword` / `labels.hidePassword`. A seam test covers them (`packages/iris/seam/signup-form.test.tsx`).
+- **Default labels are sample copy from the owner's other products**, on purpose (Iris UI `docs/demo-world.md`): "Sign in to CapyDB", "CapyDB member", another product's name in the SignupForm region label, "Remembered for 30 days". An app that overrides only some labels ships the rest, and Entro Auth sessions last 7 days by default, not 30. Open question for the design system: neutral words when a block runs real handlers, or a note in each block's docs to replace them all.
 - **`shadcn add` stops at an overwrite prompt** when a block shares a file with what is installed; `--yes` does not answer it, and without a terminal the command ends there (`yes n |` gets past it).
 - **To confirm by hand:** with the fields filled by browser automation, the first click on "Create account" submitted nothing and the second did. Possibly a layout shift on blur.
 
