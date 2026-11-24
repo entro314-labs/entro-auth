@@ -18,11 +18,7 @@ import { mergeSchema } from "../../db/schema";
 import { shouldRequirePassword, validatePassword } from "../../utils/password";
 import { PACKAGE_VERSION } from "../../version";
 import type { BackupCodeOptions } from "./backup-codes";
-import {
-	backupCode2fa,
-	generateBackupCodes,
-	getBackupCodes,
-} from "./backup-codes";
+import { backupCode2fa, generateBackupCodes } from "./backup-codes";
 import {
 	BACKUP_CODES_ONLY,
 	TRUST_DEVICE_COOKIE_MAX_AGE,
@@ -65,6 +61,65 @@ declare module "@entro-auth/core" {
 		};
 	}
 }
+const conflict = () =>
+	APIError.from("CONFLICT", TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED);
+
+/**
+ * Replaces members of the row that was read, if the row is still what was
+ * read. The backup codes are part of that only when they are being replaced:
+ * codes that stay may be used, or asked for anew, at any moment.
+ *
+ * @throws `SETUP_ALREADY_STARTED` (409) when another call changed the row.
+ */
+async function replaceRow(
+	ctx: GenericEndpointContext,
+	twoFactorTable: string,
+	existing: TwoFactorTable,
+	set: Pick<TwoFactorTable, "secret" | "verified"> & { backupCodes?: string },
+) {
+	const replaced = await ctx.context.adapter.incrementOne<TwoFactorTable>({
+		model: twoFactorTable,
+		where: [
+			{ field: "id", value: existing.id },
+			{ field: "secret", value: existing.secret },
+			...(set.backupCodes === undefined
+				? []
+				: [{ field: "backupCodes", value: existing.backupCodes }]),
+			// A setup that was read unfinished must not have been
+			// finished since.
+			...(existing.verified === false
+				? [{ field: "verified", value: false }]
+				: []),
+		],
+		increment: {},
+		set,
+	});
+	if (!replaced) throw conflict();
+}
+
+/**
+ * Starts a setup in the row of an account that has two-factor on already,
+ * leaving its backup codes alone. They are the codes the person saved: a
+ * setup that is started and left must not take them away, and they are not
+ * shown again.
+ *
+ * @throws `SETUP_ALREADY_STARTED` (409) for the call whose secret is not
+ * the stored one.
+ */
+async function changeSecret(
+	ctx: GenericEndpointContext,
+	twoFactorTable: string,
+	existing: TwoFactorTable,
+	set: Pick<TwoFactorTable, "secret" | "verified">,
+) {
+	await replaceRow(ctx, twoFactorTable, existing, set);
+	const stored = await ctx.context.adapter.findOne<TwoFactorTable>({
+		model: twoFactorTable,
+		where: [{ field: "id", value: existing.id }],
+	});
+	if (stored?.secret !== set.secret) throw conflict();
+}
+
 /**
  * Writes the row of a setup that is being started, in place of the one that
  * was read, if there was one.
@@ -90,26 +145,9 @@ async function writeSetup(
 	setup: Pick<TwoFactorTable, "secret" | "backupCodes" | "verified">,
 ) {
 	const { adapter } = ctx.context;
-	const conflict = () =>
-		APIError.from("CONFLICT", TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED);
 	let id = existing?.id;
 	if (existing) {
-		const replaced = await adapter.incrementOne<TwoFactorTable>({
-			model: twoFactorTable,
-			where: [
-				{ field: "id", value: existing.id },
-				{ field: "secret", value: existing.secret },
-				{ field: "backupCodes", value: existing.backupCodes },
-				// A setup that was read unfinished must not have been
-				// finished since.
-				...(existing.verified === false
-					? [{ field: "verified", value: false }]
-					: []),
-			],
-			increment: {},
-			set: setup,
-		});
-		if (!replaced) throw conflict();
+		await replaceRow(ctx, twoFactorTable, existing, setup);
 	} else {
 		const created = await adapter
 			.create<Omit<TwoFactorTable, "id">, TwoFactorTable>({
@@ -143,10 +181,13 @@ async function writeSetup(
 
 /**
  * What enabling with `method: "passkey"` answers. The backup codes are there
- * when the call started a setup, and left out when the account already holds
- * some.
+ * when the call issued them, and left out when two-factor is on already and
+ * the account holds some.
  */
 type PasskeySetup = { method: "passkey"; backupCodes?: string[] };
+
+/** What enabling an authenticator app answers. The codes: as above. */
+type AppSetup = { method: "totp"; totpURI: string; backupCodes?: string[] };
 
 export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 	const opts = {
@@ -259,7 +300,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 															type: "string",
 														},
 														description:
-															"Recovery backup codes. Only present when method is 'totp'.",
+															"Recovery backup codes. Present when the call issued them: left out for method 'otp', and when two-factor is on already and the account holds some.",
 													},
 												},
 												required: ["method"],
@@ -337,12 +378,19 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							model: opts.twoFactorTable,
 							where: [{ field: "userId", value: user.id }],
 						});
-						if (
-							existing &&
-							existing.verified !== false &&
-							(await twoFactorIsOn(ctx, user.id))
-						) {
-							// An app or an earlier passkey setup already holds codes.
+						if (existing && (await twoFactorIsOn(ctx, user.id))) {
+							// With two-factor on, the row's codes are the account's:
+							// they stay, and are not shown again. Only an app setup
+							// that was started and left gives way to this one.
+							if (
+								existing.secret !== BACKUP_CODES_ONLY &&
+								existing.verified === false
+							) {
+								await changeSecret(ctx, opts.twoFactorTable, existing, {
+									secret: BACKUP_CODES_ONLY,
+									verified: false,
+								});
+							}
 							const unchanged: PasskeySetup = { method: "passkey" };
 							return ctx.json(unchanged);
 						}
@@ -350,8 +398,8 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							ctx.context.secretConfig,
 							backupCodeOptions,
 						);
-						// A setup that was left, or a row two-factor being off left
-						// behind: this replaces it.
+						// Two-factor is off, so a row is a setup that was left:
+						// this replaces it.
 						await writeSetup(ctx, opts.twoFactorTable, user.id, existing, {
 							secret: BACKUP_CODES_ONLY,
 							backupCodes: backupCodes.encryptedBackupCodes,
@@ -413,47 +461,40 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							TWO_FACTOR_ERROR_CODES.TOTP_ALREADY_ENABLED,
 						);
 					}
-					// With two-factor already on, the codes in the row are the ones the
-					// person kept. A setup that is started and left must not take
-					// them away, so they stay, and are shown again.
-					const kept =
-						isOn && existingTwoFactor?.backupCodes
-							? await getBackupCodes(
-									existingTwoFactor.backupCodes,
-									ctx.context.secretConfig,
-									backupCodeOptions,
-								).catch(() => null)
-							: null;
-					const backupCodes =
-						// Codes that were all spent, or that can no longer be read, are
-						// nothing to keep.
-						kept?.length && existingTwoFactor
-							? {
-									backupCodes: kept,
-									encryptedBackupCodes: existingTwoFactor.backupCodes,
-								}
-							: await generateBackupCodes(
-									ctx.context.secretConfig,
-									backupCodeOptions,
-								);
 					const secret = generateRandomString(32);
 					const encryptedSecret = await symmetricEncrypt({
 						key: ctx.context.secretConfig,
 						data: secret,
 					});
-					// Before two-factor is turned on below: a setup that loses to
-					// another call must leave nothing on.
-					await writeSetup(
-						ctx,
-						opts.twoFactorTable,
-						user.id,
-						existingTwoFactor,
-						{
+					const verified = !!options?.skipVerificationOnEnable;
+					// Either write comes before two-factor is turned on below: a
+					// setup that loses to another call must leave nothing on.
+					let backupCodes: string[] | undefined;
+					if (isOn && existingTwoFactor) {
+						// With two-factor on, the codes in the row are the ones
+						// the person saved: they stay, and are not shown again.
+						await changeSecret(ctx, opts.twoFactorTable, existingTwoFactor, {
 							secret: encryptedSecret,
-							backupCodes: backupCodes.encryptedBackupCodes,
-							verified: !!options?.skipVerificationOnEnable,
-						},
-					);
+							verified,
+						});
+					} else {
+						const issued = await generateBackupCodes(
+							ctx.context.secretConfig,
+							backupCodeOptions,
+						);
+						await writeSetup(
+							ctx,
+							opts.twoFactorTable,
+							user.id,
+							existingTwoFactor,
+							{
+								secret: encryptedSecret,
+								backupCodes: issued.encryptedBackupCodes,
+								verified,
+							},
+						);
+						backupCodes = issued.backupCodes;
+					}
 					if (options?.skipVerificationOnEnable) {
 						const updatedUser = await ctx.context.internalAdapter.updateUser(
 							user.id,
@@ -478,11 +519,12 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						digits: options?.totpOptions?.digits || 6,
 						period: options?.totpOptions?.period,
 					}).url(issuer || options?.issuer || ctx.context.appName, user.email);
-					return ctx.json({
-						method: "totp" as const,
+					const started: AppSetup = {
+						method: "totp",
 						totpURI,
-						backupCodes: backupCodes.backupCodes,
-					});
+						...(backupCodes && { backupCodes }),
+					};
+					return ctx.json(started);
 				},
 			),
 			/**

@@ -409,6 +409,7 @@ describe("a stored session that says two-factor is on when the database says off
 		return {
 			auth,
 			testUser,
+			user,
 			headers,
 			lag,
 			lagBehindOn,
@@ -473,7 +474,7 @@ describe("a stored session that says two-factor is on when the database says off
 	});
 
 	it("keeps the backup codes of an account that has two-factor on, the other way round", async () => {
-		const { auth, testUser, headers, lagBehindOn } = await lagging();
+		const { auth, testUser, user, headers, lagBehindOn } = await lagging();
 		const start = async () => {
 			const started = await auth.api.enableTwoFactor({
 				body: { password: testUser.password },
@@ -486,6 +487,64 @@ describe("a stored session that says two-factor is on when the database says off
 		const kept = await start();
 		await lagBehindOn();
 
-		expect(await start()).toEqual(kept);
+		expect(await start()).toBeUndefined();
+
+		const stored = await auth.api.viewBackupCodes({
+			body: { userId: user.id },
+		});
+		expect(stored.backupCodes).toEqual(kept);
+	});
+});
+
+/**
+ * With two-factor on, the backup codes in the row are the ones the person
+ * saved. A setup that is started must not replace them, since it may be left
+ * unfinished, nor show them again.
+ */
+describe("an authenticator app setup on an account that has two-factor on already", () => {
+	async function onBySentCodes() {
+		const { auth, testUser, signInWithTestUser } = await getTestInstance({
+			plugins: [twoFactor({ otpOptions: { sendOTP: async () => {} } })],
+		});
+		const signedIn = await signInWithTestUser();
+		const turnedOn = await auth.api.enableTwoFactor({
+			body: { password: testUser.password, method: "otp" },
+			headers: signedIn.headers,
+			asResponse: true,
+		});
+		const headers = convertSetCookieToCookie(turnedOn.headers);
+		const startApp = async () => {
+			const started = await auth.api.enableTwoFactor({
+				body: { password: testUser.password },
+				headers,
+			});
+			if (started.method !== "totp") throw new Error("expected totp");
+			return started;
+		};
+		const storedCodes = async () =>
+			(await auth.api.viewBackupCodes({ body: { userId: signedIn.user.id } }))
+				.backupCodes;
+		return { auth, testUser, headers, startApp, storedCodes };
+	}
+
+	it("is given backup codes when the account holds none", async () => {
+		const { startApp, storedCodes } = await onBySentCodes();
+
+		const started = await startApp();
+
+		expect(started.backupCodes).toHaveLength(10);
+		expect(await storedCodes()).toEqual(started.backupCodes);
+	});
+
+	it("keeps the codes the account holds, and does not show them again", async () => {
+		const { startApp, storedCodes } = await onBySentCodes();
+		const first = await startApp();
+
+		// The first setup was left; its codes work, and were saved.
+		const second = await startApp();
+
+		expect(second.totpURI).not.toBe(first.totpURI);
+		expect("backupCodes" in second).toBe(false);
+		expect(await storedCodes()).toEqual(first.backupCodes);
 	});
 });

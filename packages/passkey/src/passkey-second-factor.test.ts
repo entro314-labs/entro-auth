@@ -845,6 +845,70 @@ describe("turning two-factor on with a passkey", () => {
 		).toMatchObject({ backupCodes: "the other request's codes" });
 	});
 
+	it("takes the place of an app setup that was left on an account with two-factor on, keeping its codes", async () => {
+		const { testUser, user, addPasskey, password, call, answer, ctx } =
+			await setup({ sendOTP: true });
+		await addPasskey(user.id, "ada-key");
+		const session = await password();
+		const enable = (method?: string) =>
+			call(session.headers, "/two-factor/enable", {
+				password: testUser.password,
+				...(method ? { method } : {}),
+			});
+		const row = () =>
+			ctx.adapter.findOne<{
+				secret: string;
+				backupCodes: string;
+				verified: boolean;
+			}>({
+				model: "twoFactor",
+				where: [{ field: "userId", value: user.id }],
+			});
+		await enable("otp");
+		// An app setup is started and left: its codes are the account's now.
+		expect((await enable()).body.backupCodes).toHaveLength(10);
+		const left = await row();
+
+		const begun = await enable("passkey");
+
+		expect(begun.body).toEqual({ method: "passkey" });
+		expect(await row()).toMatchObject({
+			secret: "",
+			backupCodes: left?.backupCodes,
+			verified: false,
+		});
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+		expect(await row()).toMatchObject({ verified: true });
+	});
+
+	it("does not issue codes twice to an account with two-factor on", async () => {
+		const { testUser, user, addPasskey, password, call, ctx } = await setup({
+			sendOTP: true,
+		});
+		await addPasskey(user.id, "ada-key");
+		const session = await password();
+		const enable = (method: string) =>
+			call(session.headers, "/two-factor/enable", {
+				password: testUser.password,
+				method,
+			});
+		const codes = async () =>
+			(
+				await ctx.adapter.findOne<{ backupCodes: string }>({
+					model: "twoFactor",
+					where: [{ field: "userId", value: user.id }],
+				})
+			)?.backupCodes;
+		await enable("otp");
+		expect((await enable("passkey")).body.backupCodes).toHaveLength(10);
+		const issued = await codes();
+
+		// The setup was not finished, and is started again.
+		expect((await enable("passkey")).body).toEqual({ method: "passkey" });
+
+		expect(await codes()).toBe(issued);
+	});
+
 	it("replaces a setup that was left, with new codes", async () => {
 		const { testUser, session, begun, call, answer, password, isOn } =
 			await started();
@@ -942,9 +1006,9 @@ describe("an account whose second step is a passkey", () => {
 		});
 		expect(app.body.method).toBe("totp");
 		expect(app.body.totpURI).toContain("otpauth://");
-		// The app setup may be left unfinished: the codes the person kept are
-		// shown again, and still work.
-		expect(app.body.backupCodes).toEqual(backupCodes);
+		// The app setup may be left unfinished: the codes the person saved
+		// stay as they are, are not shown again, and still work.
+		expect(app.body.backupCodes).toBeUndefined();
 		const pending = await password();
 		const recovered = await call(
 			pending.headers,
@@ -988,31 +1052,32 @@ describe("an account whose second step is a passkey", () => {
 		expect(left[0]?.id).not.toBe(first.id);
 	});
 
-	it("is given new backup codes with an authenticator app when it has none left", async () => {
+	it("asks for new backup codes itself when it has none left: an app setup issues none", async () => {
 		const { user, testUser, session, call, ctx } =
 			await withTwoFactorByPasskey();
-		const store = (backupCodes: string) =>
-			ctx.adapter.update({
-				model: "twoFactor",
-				where: [{ field: "userId", value: user.id }],
-				update: { backupCodes },
-			});
-		const startApp = () =>
-			call(session.headers, "/two-factor/enable", {
-				password: testUser.password,
-			});
+		await ctx.adapter.update({
+			model: "twoFactor",
+			where: [{ field: "userId", value: user.id }],
+			update: {
+				backupCodes: await symmetricEncrypt({
+					key: ctx.secretConfig,
+					data: JSON.stringify([]),
+				}),
+			},
+		});
 
-		await store(
-			await symmetricEncrypt({
-				key: ctx.secretConfig,
-				data: JSON.stringify([]),
-			}),
+		const app = await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+		});
+		expect(app.status).toBe(200);
+		expect(app.body.backupCodes).toBeUndefined();
+
+		const fresh = await call(
+			session.headers,
+			"/two-factor/generate-backup-codes",
+			{ password: testUser.password },
 		);
-		expect((await startApp()).body.backupCodes).toHaveLength(10);
-
-		// Codes the server can no longer read are replaced as well.
-		await store("not what the server wrote");
-		expect((await startApp()).body.backupCodes).toHaveLength(10);
+		expect(fresh.body.backupCodes).toHaveLength(10);
 	});
 
 	it("gets its last passkey back when another request removed the other one meanwhile", async () => {
