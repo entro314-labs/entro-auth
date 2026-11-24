@@ -13,6 +13,8 @@ export const TWO_FACTOR_ERROR_CODES = defineErrorCodes({
 		"Another two-factor setup was started at the same time. Start again.",
 	SECOND_FACTOR_CHANGE_IN_PROGRESS:
 		"Another change to this account's passkeys or two-factor is not done yet. Try again.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"This change to the account's two-factor took too long and was stopped. Check whether two-factor is on, then start again.",
 	TWO_FACTOR_NOT_ENABLED: "Two factor isn't enabled",
 	BACKUP_CODES_NOT_ENABLED: "Backup codes aren't enabled",
 	INVALID_BACKUP_CODE: "Invalid backup code",

@@ -345,13 +345,29 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 			}
 
-			// The second step of a sign in, or a check by someone signed in to
-			// an account that has two-factor on: nothing changes. Whether it is
-			// on is read from the database, since a session can lag behind it.
-			if (
-				twoFactor.verified === true &&
-				(!session.session || (await twoFactorIsOn(ctx, user.id)))
-			) {
+			const activeSession = session.session;
+			if (!activeSession) {
+				// The second step of a sign in turns nothing on. All it writes
+				// is the mark on a row from before rows recorded it, which is
+				// one guarded write and needs no claim: a sign in must not be
+				// told to try again because the account is being changed.
+				if (twoFactor.verified !== true) {
+					await ctx.context.adapter.incrementOne<TwoFactorTable>({
+						model: twoFactorTable,
+						where: [
+							{ field: "id", value: twoFactor.id },
+							{ field: "secret", value: twoFactor.secret },
+						],
+						increment: {},
+						set: { verified: true },
+					});
+				}
+				return valid(ctx);
+			}
+			// A check by someone signed in to an account that has two-factor
+			// on: nothing changes. Whether it is on is read from the database,
+			// since a session can lag behind it.
+			if (twoFactor.verified === true && (await twoFactorIsOn(ctx, user.id))) {
 				return valid(ctx);
 			}
 			// Enrollment mode: the row has not been verified yet. This covers a
@@ -364,7 +380,6 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 			// the row and whether two-factor is on are two writes, and another
 			// request must not start the setup over, turn two-factor off or
 			// finish the setup a second time between them.
-			const activeSession = session.session;
 			const turnedOn = await withTwoFactorClaim(ctx, user.id, async (held) => {
 				// Read again, now that nothing else changes them.
 				const current = await ctx.context.adapter.findOne<TwoFactorTable>({
@@ -390,13 +405,13 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 					// holds its app and a session must not turn two-factor on
 					// without the password. `enable` asks for it, and starts
 					// over.
-					if (!isOn && activeSession) {
+					if (!isOn) {
 						throw APIError.from(
 							"BAD_REQUEST",
 							TWO_FACTOR_ERROR_CODES.TOTP_NOT_ENABLED,
 						);
 					}
-					return null;
+					return "unchanged";
 				}
 				held();
 				// A step taken once, guarded on what was read all the same:
@@ -419,17 +434,25 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 						TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
 					);
 				}
-				if (isOn || !activeSession) return null;
+				if (isOn) return "unchanged";
 				// If this fails, the row is proved with two-factor off: not
 				// turned back, since a write that reported a failure may have
 				// landed, and sign in refuses an app that is not proved. The
 				// setup is started over with `enable`.
 				held();
-				return ctx.context.internalAdapter.updateUser(user.id, {
+				const updated = await ctx.context.internalAdapter.updateUser(user.id, {
 					twoFactorEnabled: true,
 				});
+				// A database hook can refuse the update: that is not success.
+				if (!updated) {
+					throw APIError.from(
+						"BAD_REQUEST",
+						BASE_ERROR_CODES.FAILED_TO_UPDATE_USER,
+					);
+				}
+				return updated;
 			});
-			if (turnedOn && activeSession) {
+			if (turnedOn !== "unchanged") {
 				const newSession = await ctx.context.internalAdapter.createSession(
 					user.id,
 					false,

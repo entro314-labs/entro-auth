@@ -440,11 +440,11 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 
 						if (method === "otp") {
 							// Reads whether two-factor is on from the database itself.
-							held();
 							await discardUnfinishedEnrollment(
 								ctx,
 								opts.twoFactorTable,
 								user.id,
+								held,
 							);
 							held();
 							const updatedUser = await ctx.context.internalAdapter.updateUser(
