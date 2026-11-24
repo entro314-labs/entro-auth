@@ -6,6 +6,11 @@ export type {
 	SignUpResult,
 } from "./contract";
 export type {
+	ResetPasswordClient,
+	ResetPasswordHandlers,
+} from "./reset-password";
+export { resetPasswordHandlers } from "./reset-password";
+export type {
 	SignInClient,
 	SignInHandlerOptions,
 	SignInHandlers,

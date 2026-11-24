@@ -1,7 +1,12 @@
 import type * as iris from "@/lib/auth-flow";
+import type { ResetPasswordProps } from "@/registry/blocks/reset-password/reset-password";
 import type { SignInProps } from "@/registry/blocks/sign-in/sign-in";
 import type { SignupFormProps } from "@/registry/blocks/signup-form/signup-form";
-import type { SignInHandlers, SignUpHandlers } from "../src";
+import type {
+	ResetPasswordHandlers,
+	SignInHandlers,
+	SignUpHandlers,
+} from "../src";
 import type * as fork from "../src/contract";
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -22,4 +27,5 @@ export type Seam = [
 	Assert<Same<iris.SignUpResult, fork.SignUpResult>>,
 	Assert<Fits<SignInHandlers, SignInProps>>,
 	Assert<Fits<SignUpHandlers, SignupFormProps>>,
+	Assert<Fits<ResetPasswordHandlers, ResetPasswordProps>>,
 ];
