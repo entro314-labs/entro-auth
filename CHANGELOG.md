@@ -20,6 +20,7 @@ Forked from Better Auth 1.7.27 (upstream commit `6aebc1d67`).
 ### Fixed
 
 - Drizzle adapter: a `where` on a field name that only exists on the table object's prototype (for example `constructor`) is rejected before the query runs. Upstream has this check only in its Drizzle 0.x adapter.
+- Drizzle adapter: a joined `findMany` without a filter works on drizzle-orm 1.0.0-rc.6, which rejects the `where: undefined` the adapter used to pass.
 - Drizzle schema generator: a field without `required` is `NOT NULL`, a unique field no longer also gets a separate unique index, and a foreign key to a table with `disableMigration` no longer emits a reference to a table that is not in the file. Upstream has these fixes only in its Drizzle 0.x generator.
 
 ### Removed
