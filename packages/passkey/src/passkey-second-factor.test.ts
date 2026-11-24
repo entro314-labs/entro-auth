@@ -1649,6 +1649,59 @@ describe("an account whose second step is a passkey", () => {
 			expect(begun.body.code).toBe("PASSKEY_NOT_REGISTERED");
 		});
 
+		it("answers that it is removed when asking again is what removed it, though one passkey is left", async () => {
+			// No sent codes here: the passkey that is left is the last one.
+			const { user, first, addPasskey, remove, ctx } =
+				await withTwoFactorByPasskey();
+			await addPasskey(user.id, "ada-second-key");
+			const refuse = vi
+				.spyOn(ctx.adapter, "delete")
+				.mockRejectedValue(new Error("a row elsewhere still points at it"));
+			expect((await remove(first.id)).body.code).toBe(
+				"PASSKEY_REMOVAL_PENDING",
+			);
+			refuse.mockRestore();
+
+			// The request that takes the account over removes it first: that
+			// is the removal that was asked for, not a try at the last passkey.
+			expect((await remove(first.id)).body).toEqual({ status: true });
+
+			expect(
+				await ctx.adapter.findMany<Passkey>({
+					model: "passkey",
+					where: [{ field: "userId", value: user.id }],
+				}),
+			).toMatchObject([{ credentialID: "ada-second-key" }]);
+		});
+
+		it("does not prove a passkey setup, being on its way out", async () => {
+			const { testUser, session, call, answer, ctx, user } = await kept();
+			await call(session.headers, "/two-factor/disable", {
+				password: testUser.password,
+			});
+			// The setup is started on the passkey that stays.
+			const begun = await call(session.headers, "/two-factor/enable", {
+				password: testUser.password,
+				method: "passkey",
+			});
+			expect(begun.status).toBe(200);
+			const isOn = async () =>
+				!!(
+					(await ctx.internalAdapter.findUserById(user.id)) as {
+						twoFactorEnabled?: boolean;
+					}
+				).twoFactorEnabled;
+
+			// Two-factor must not rest on a key that nobody used for it.
+			expect((await answer(session.headers, "ada-key")).status).not.toBe(200);
+			expect(await isOn()).toBe(false);
+
+			expect((await answer(session.headers, "ada-second-key")).status).toBe(
+				200,
+			);
+			expect(await isOn()).toBe(true);
+		});
+
 		it("is removed when it is asked for again and the database lets it go", async () => {
 			const { user, first, remove, ctx } = await kept();
 			vi.restoreAllMocks();

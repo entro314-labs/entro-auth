@@ -81,6 +81,10 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 		if (claim.removing !== null && claim.removing !== passkeyId) {
 			throw pending();
 		}
+		// Gone already: by the removal that was announced for it, which
+		// taking the claim just carried through, or by another request. That
+		// is what was asked for, and no reason to count what is left.
+		if (!(await adapter.findOne({ model: "passkey", where: byId }))) return;
 		// A removal that is asked for again was let through when it was
 		// announced, and its passkey has not counted since.
 		if (

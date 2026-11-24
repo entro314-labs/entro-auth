@@ -381,6 +381,15 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 				let checked: Awaited<ReturnType<typeof checkAssertion>>;
 				try {
 					checked = await checkAssertion(ctx, opts, userId, ctx.body.response);
+					// A passkey whose removal the claim announces does not count
+					// as one of the account's: not as its proof either.
+					if (
+						checked &&
+						signedIn?.claim.removing != null &&
+						String(checked.passkey.id) === signedIn.claim.removing
+					) {
+						checked = null;
+					}
 					if (checked && opts.authentication?.afterVerification) {
 						await opts.authentication.afterVerification({
 							ctx,
