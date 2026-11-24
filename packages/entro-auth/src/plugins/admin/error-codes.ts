@@ -23,6 +23,8 @@ export const ADMIN_ERROR_CODES = defineErrorCodes({
 	BANNED_USER: "You have been banned from this application",
 	YOU_ARE_NOT_ALLOWED_TO_GET_USER: "You are not allowed to get user",
 	NO_DATA_TO_UPDATE: "No data to update",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"The claim on an account's two-factor cannot be updated",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: "You are not allowed to update users",
 	YOU_CANNOT_REMOVE_YOURSELF: "You cannot remove yourself",
 	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:

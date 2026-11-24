@@ -18,6 +18,8 @@ import {
 	assertPasswordNotTooShort,
 } from "../../utils/password";
 import type { AccessControl, ArrayElement } from "../access";
+import { withTwoFactorClaim } from "../two-factor/claim";
+import { turnTwoFactorOff } from "../two-factor/verify-two-factor";
 import type { defaultStatements } from "./access";
 import { ADMIN_ERROR_CODES } from "./error-codes";
 import { hasPermission } from "./has-permission";
@@ -570,6 +572,15 @@ export const adminUpdateUser = (opts: AdminOptions) =>
 				);
 			}
 
+			// The claim on an account's two-factor is the two-factor plugin's own:
+			// whoever could write it could let two changes run at once.
+			if (hasDataKey("twoFactorClaim")) {
+				throw APIError.from(
+					"BAD_REQUEST",
+					ADMIN_ERROR_CODES.TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED,
+				);
+			}
+
 			// The id is the row's primary key and the identity `adminUserIds` checks against.
 			if (hasDataKey("id")) {
 				throw APIError.from(
@@ -702,10 +713,33 @@ export const adminUpdateUser = (opts: AdminOptions) =>
 				throw APIError.from("NOT_FOUND", BASE_ERROR_CODES.USER_NOT_FOUND);
 			}
 
-			const updatedUser = await ctx.context.internalAdapter.updateUser(
-				ctx.body.userId,
-				ctx.body.data,
-			);
+			// Whether two-factor is on is a change to the account's two-factor
+			// like any other: made under the account's claim, and turning it off
+			// removes the row, as the account's own `disable` does.
+			const twoFactorEnabled =
+				hasDataKey("twoFactorEnabled") && ctx.context.getPlugin("two-factor")
+					? updateData.twoFactorEnabled
+					: undefined;
+			const updatedUser =
+				twoFactorEnabled === undefined
+					? await ctx.context.internalAdapter.updateUser(
+							ctx.body.userId,
+							ctx.body.data,
+						)
+					: await withTwoFactorClaim(ctx, ctx.body.userId, (held) =>
+							twoFactorEnabled
+								? ctx.context.internalAdapter.updateUser(
+										ctx.body.userId,
+										ctx.body.data,
+									)
+								: turnTwoFactorOff(
+										ctx,
+										"twoFactor",
+										ctx.body.userId,
+										held,
+										ctx.body.data,
+									),
+						);
 
 			// Match the ban-user endpoint: banning a user must revoke their sessions.
 			if (updateData.banned === true) {

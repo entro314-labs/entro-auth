@@ -38,6 +38,7 @@ import type {
 } from "./types";
 import {
 	discardUnfinishedEnrollment,
+	turnTwoFactorOff,
 	twoFactorIsOn,
 } from "./verify-two-factor";
 
@@ -642,23 +643,8 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 					// Under the account's claim: a setup must not be finished
 					// between these two writes, which would leave two-factor on
 					// with its row deleted.
-					const updatedUser = await withTwoFactorClaim(
-						ctx,
-						user.id,
-						async (held) => {
-							const updated = await ctx.context.internalAdapter.updateUser(
-								user.id,
-								{
-									twoFactorEnabled: false,
-								},
-							);
-							held();
-							await ctx.context.adapter.delete({
-								model: opts.twoFactorTable,
-								where: [{ field: "userId", value: updated.id }],
-							});
-							return updated;
-						},
+					const updatedUser = await withTwoFactorClaim(ctx, user.id, (held) =>
+						turnTwoFactorOff(ctx, opts.twoFactorTable, user.id, held),
 					);
 					const newSession = await ctx.context.internalAdapter.createSession(
 						updatedUser.id,
