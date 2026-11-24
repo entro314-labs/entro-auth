@@ -1,3 +1,4 @@
+import { symmetricEncrypt } from "entro-auth/crypto";
 import { twoFactor } from "entro-auth/plugins/two-factor";
 import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -647,6 +648,40 @@ describe("turning two-factor on with a passkey", () => {
 		]);
 	});
 
+	it("does not overwrite a setup that another request replaced first", async () => {
+		const { user, testUser, session, call, ctx } = await started();
+		const find = ctx.adapter.findOne.bind(ctx.adapter);
+		vi.spyOn(ctx.adapter, "findOne").mockImplementation((async (
+			query: Parameters<typeof find>[0],
+		) => {
+			const found = await find(query);
+			// The other request, between this one's read and its write.
+			if (query.model === "twoFactor") {
+				await ctx.adapter.update({
+					model: "twoFactor",
+					where: [{ field: "userId", value: user.id }],
+					update: { backupCodes: "the other request's codes" },
+				});
+			}
+			return found;
+		}) as typeof ctx.adapter.findOne);
+
+		const again = await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "passkey",
+		});
+
+		expect(again.status).toBe(409);
+		expect(again.body.code).toBe("SETUP_ALREADY_STARTED");
+		vi.restoreAllMocks();
+		expect(
+			await ctx.adapter.findOne<{ backupCodes: string }>({
+				model: "twoFactor",
+				where: [{ field: "userId", value: user.id }],
+			}),
+		).toMatchObject({ backupCodes: "the other request's codes" });
+	});
+
 	it("replaces a setup that was left, with new codes", async () => {
 		const { testUser, session, begun, call, answer, password, isOn } =
 			await started();
@@ -745,6 +780,33 @@ describe("an account whose second step is a passkey", () => {
 			{ code: backupCodes[0] },
 		);
 		expect(recovered.status).toBe(200);
+	});
+
+	it("is given new backup codes with an authenticator app when it has none left", async () => {
+		const { user, testUser, session, call, ctx } =
+			await withTwoFactorByPasskey();
+		const store = (backupCodes: string) =>
+			ctx.adapter.update({
+				model: "twoFactor",
+				where: [{ field: "userId", value: user.id }],
+				update: { backupCodes },
+			});
+		const startApp = () =>
+			call(session.headers, "/two-factor/enable", {
+				password: testUser.password,
+			});
+
+		await store(
+			await symmetricEncrypt({
+				key: ctx.secretConfig,
+				data: JSON.stringify([]),
+			}),
+		);
+		expect((await startApp()).body.backupCodes).toHaveLength(10);
+
+		// Codes the server can no longer read are replaced as well.
+		await store("not what the server wrote");
+		expect((await startApp()).body.backupCodes).toHaveLength(10);
 	});
 
 	it("gets its last passkey back when another request removed the other one meanwhile", async () => {
