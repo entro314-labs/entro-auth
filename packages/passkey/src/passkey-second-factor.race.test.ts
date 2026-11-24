@@ -80,7 +80,8 @@ describe.runIf(postgresIsUp || Boolean(process.env.CI))(
 				});
 
 			// A race is a matter of timing: several rounds, each from two passkeys.
-			for (let round = 0; round < 12; round++) {
+			let claimed = 0;
+			for (let round = 0; round < 30; round++) {
 				// Exactly two, whatever an earlier round or run left in the database.
 				await ctx.adapter.deleteMany({
 					model: "passkey",
@@ -94,11 +95,17 @@ describe.runIf(postgresIsUp || Boolean(process.env.CI))(
 					remove(second.id),
 				]);
 
-				// One request wins, or neither does: each may see the other's delete
-				// and put its own back. Both winning is what locks the account out.
-				expect(statuses).not.toEqual([200, 200]);
-				expect(await left()).toBeGreaterThanOrEqual(1);
+				// One request wins. The other finds the account claimed (409), or
+				// gets its turn afterwards and is refused the last passkey (400).
+				// Both winning is what locks the account out.
+				expect(statuses.filter((status) => status === 200)).toHaveLength(1);
+				const lost = statuses.find((status) => status !== 200);
+				expect([400, 409]).toContain(lost);
+				if (lost === 409) claimed++;
+				expect(await left()).toBe(1);
 			}
+			// The rounds did race: without that, nothing above was put to the test.
+			expect(claimed).toBeGreaterThan(0);
 		});
 	},
 );
