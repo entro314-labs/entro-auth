@@ -55,6 +55,9 @@
       "path": "./packages/capydb/tsconfig.json"
     },
     {
+      "path": "./packages/iris/tsconfig.json"
+    },
+    {
       "path": "./packages/kysely-adapter/tsconfig.json"
     },
     {

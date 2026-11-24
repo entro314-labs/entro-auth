@@ -1,0 +1,54 @@
+{
+  "name": "@entro-auth/iris",
+  "version": "1.8.0-beta.11",
+  "description": "Handlers that connect an Entro Auth client to the Iris UI sign-in blocks",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/better-auth/better-auth.git",
+    "directory": "packages/iris"
+  },
+  "keywords": [
+    "auth",
+    "iris-ui",
+    "sign-in",
+    "react",
+    "typescript",
+    "entro-auth"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul",
+    "check:seam": "tsc -p seam && vitest run --config seam/vitest.config.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": {
+      "dev-source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    }
+  },
+  "devDependencies": {
+    "@entro-auth/core": "workspace:*",
+    "entro-auth": "workspace:*",
+    "happy-dom": "^21.0.4",
+    "tsdown": "catalog:",
+    "typescript": "catalog:"
+  }
+}
