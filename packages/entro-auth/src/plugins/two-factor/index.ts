@@ -40,6 +40,7 @@ import {
 	twoFactorIsOn,
 } from "./verify-two-factor";
 
+export { withTwoFactorClaim } from "./claim";
 export {
 	BACKUP_CODES_ONLY,
 	DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS,

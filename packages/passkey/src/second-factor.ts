@@ -23,13 +23,13 @@ import {
 	TWO_FACTOR_ERROR_CODES,
 	twoFactorIsOn,
 	verifyTwoFactor,
+	withTwoFactorClaim,
 } from "entro-auth/plugins/two-factor";
 import type { Session } from "entro-auth/types";
 import * as z from "zod";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { RequiredPassKeyOptions, StoredChallengeValue } from "./routes";
 import { expectedOriginUnavailable, resolveExtensions } from "./routes";
-import { withSecondFactorClaim } from "./second-factor-guard";
 import type { Passkey } from "./types";
 import { getExpectedOrigins, getRpID } from "./utils";
 
@@ -262,7 +262,7 @@ async function finishPasskeySetup(
 		});
 	if (isOn) return (await mark()) ? "finished" : null;
 
-	const user = await withSecondFactorClaim(ctx, session.userId, async () => {
+	const user = await withTwoFactorClaim(ctx, session.userId, async () => {
 		const passkeys = await adapter.count({
 			model: "passkey",
 			where: [{ field: "userId", value: session.userId }],
