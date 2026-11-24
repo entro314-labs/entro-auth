@@ -401,7 +401,7 @@ An authenticator app setup that was started and never finished is discarded, wit
 
 Starting a setup on an account that already has two-factor on leaves the backup codes the account has as they are, and does not answer them: `enable` then returns no `backupCodes`. A setup that is left unfinished takes nothing away, and codes that were saved once are not shown a second time. To replace them, including codes that were all used, [generate new ones](#generating-backup-codes).
 
-Two setups started at the same moment do not both stand. `userId` is unique in the `twoFactor` table (the index `twoFactor_userId_unique`), so an account holds one row, and the call whose setup is not the stored one answers `SETUP_ALREADY_STARTED` (409): nobody scans a secret or keeps codes that were overwritten; start again. Run the [migration](/docs/concepts/database#running-migrations) to add the constraint to a database created before it. It fails if an account already holds two rows; delete the extra ones first. Until then such a race can leave two rows, as before. The same answer comes from `verifyTotp` when the setup its code belongs to was replaced meanwhile.
+Two setups started at the same moment do not both stand. `userId` is unique in the `twoFactor` table (the index `twoFactor_userId_unique`), so an account holds one row, and the call whose secret is not the stored one answers `SETUP_ALREADY_STARTED` (409): nobody scans a secret or keeps codes that were overwritten; start again. A call that answers 409 has left nothing of its own stored. When new backup codes were asked for at the same moment, the setup stands and answers without `backupCodes`, since the stored ones were shown to whoever asked. Run the [migration](/docs/concepts/database#running-migrations) to add the constraint to a database created before it. It fails if an account already holds two rows; delete the extra ones first. Until then such a race can leave two rows, as before. The same answer comes from `verifyTotp` when the setup its code belongs to was replaced meanwhile.
 
 Whether two-factor is on is read from the database, not from the session, wherever a setup is started, finished or discarded. While it is off, a row is a setup that was not finished, whatever it says of itself: a setup whose last write failed is started over by `enable`, and is not reported as already enabled.
 
@@ -425,7 +425,7 @@ Generate backup codes for account recovery:
 </APIMethod>
 
 <Callout type="warn">
-  When you generate backup codes, the old backup codes will be deleted and new ones will be generated.
+  When you generate backup codes, the old backup codes will be deleted and new ones will be generated. Two-factor has to be on, by what the database says: a setup that is still waiting keeps the codes it was started with.
 </Callout>
 
 #### Using Backup Codes
