@@ -22,13 +22,14 @@ Unreleased until the next version is published; each has a changeset.
 - The CLI could not be run with `pnpm dlx`: the rename had scoped the command's name. Commands are `entro-auth`, `entro-auth-cli` and `auth`.
 - New package `@entro314labs/entro-auth-cloudflare`: `perRequest` (one connection and auth instance per request; the module-level setup fails under parallel requests on Workers) and the `cloudflare()` plugin (the visitor's address from `CF-Connecting-IP`; without it every visitor shared one rate limit).
 - New package `@entro314labs/entro-auth-tanstack-start`: `authHandlers`, and `sessionToken` / `tokenStore`, which keep one JWT between the browser and the server instead of signing one per rendered page.
-- Docs: the Cloudflare guide says what a request costs and how to keep page views off the database (cookie cache, the JWT header on `/get-session`, rate-limit rules, `enabled: true` with database storage) and how to give the schema generator a config of its own; the CapyDB page warns about module scope on Workers and the first `generate`; the JWT page says a token outlives its session and user; the Iris page says the blocks show the server's messages.
+- Docs: the Cloudflare guide says what a request costs and how to keep page views off the database (cookie cache, the JWT header on `/get-session`, rate-limit rules, `enabled: true` with database storage) and how to give the schema generator a config of its own; the CapyDB page warns about module scope on Workers; the JWT page says a token outlives its session and user; the Iris page says the blocks show the server's messages.
 - A Greek locale (`el`), and `formatDevice` for the session names of the Iris handlers.
 
 BizAtlas moves onto the two packages once they are published: the change is saved as `.nope/entro-auth-packages.patch` in its `feat/entro-auth` worktree (9 files, 200 lines fewer), and was run in the Worker against packed tarballs.
 
 ### Still open
 
+- **Correction:** an earlier version of this list said the first `generate` fails because the config imports `./auth-schema` before it exists. It does not: the CLI recognizes that import (`packages/cli/src/utils/get-config.ts`, `resolvesMissingOutputModule`), checked by running it. The claim was never tested during the dogfood.
 - **Tables can only land in `public`, under `user`, `account`, `session`.** The Drizzle generator has no Postgres schema option. Close: a `schema` option that emits `pgSchema(...)`.
 - **Round trips are unmeasured from Cloudflare.** A connection per request costs about seven before the first query (0.8 to 1.7 s from a laptop at 90 ms; about 5 s per mutating request there). Close: count them per endpoint and measure one deployed app, with and without Hyperdrive.
 - **The auth chunk of a Worker is 2.3 MB (512 KB compressed)**, with `/minimal`. Close: look at what it holds.

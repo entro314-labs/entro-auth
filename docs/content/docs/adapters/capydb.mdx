@@ -47,7 +47,7 @@ Import `entroAuth` from `@entro314labs/entro-auth/minimal` to leave Kysely, whic
 
 Generate the Drizzle schema with the Entro Auth CLI, then create and apply the migration with `drizzle-kit` against the **direct** URL (`DATABASE_DIRECT_URL`). Migrations do not work through the pooled endpoint.
 
-The CLI loads your `auth.ts`, which imports `./auth-schema`, the file it is about to write. For the first run, generate before adding that import and the `schema` option, or pass `schema: {}`. The tables land in the `public` schema under the names `user`, `session`, `account` and `verification`; use [`modelName`](/docs/concepts/database#custom-table-names) when your app has tables of its own by those names.
+Your `auth.ts` may import `./auth-schema` before the file exists: the CLI recognizes the import of the file it is about to write and generates it. The tables land in the `public` schema under the names `user`, `session`, `account` and `verification`; use [`modelName`](/docs/concepts/database#custom-table-names) when your app has tables of its own by those names.
 
 ```package-install
 npx @entro314labs/entro-auth-cli@latest generate
