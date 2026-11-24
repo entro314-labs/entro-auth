@@ -20,6 +20,7 @@ import type {
 import { defaultKeyHasher } from "../utils";
 import {
 	assertTwoFactorNotLocked,
+	discardUnfinishedEnrollment,
 	recordTwoFactorFailure,
 	resetTwoFactorFailures,
 	verifyTwoFactor,
@@ -379,6 +380,11 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 							BASE_ERROR_CODES.FAILED_TO_CREATE_SESSION,
 						);
 					}
+					await discardUnfinishedEnrollment(
+						ctx,
+						twoFactorTable,
+						session.user.id,
+					);
 					const updatedUser = await ctx.context.internalAdapter.updateUser(
 						session.user.id,
 						{

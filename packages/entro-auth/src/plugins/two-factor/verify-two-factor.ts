@@ -320,3 +320,27 @@ export async function resetTwoFactorFailures(
 		update: { failedVerificationCount: 0, lockedUntil: null },
 	});
 }
+
+/**
+ * Drop an authenticator app setup that was started and never finished.
+ *
+ * Call it when two-factor is being turned on by another method. Starting a
+ * setup issues backup codes at once, and they work as soon as the account has
+ * two-factor on. A setup left unfinished while two-factor was off would then
+ * hand whoever started it a second step the account's owner cannot see.
+ */
+export async function discardUnfinishedEnrollment(
+	ctx: GenericEndpointContext,
+	twoFactorTable: string,
+	userId: string,
+): Promise<void> {
+	const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
+		model: twoFactorTable,
+		where: [{ field: "userId", value: userId }],
+	});
+	if (twoFactor?.verified !== false) return;
+	await ctx.context.adapter.delete({
+		model: twoFactorTable,
+		where: [{ field: "id", value: twoFactor.id }],
+	});
+}
