@@ -43,6 +43,7 @@ const SCOPE_TO_DOMAIN = new Map(
 		mcp: "identity",
 		"device-authorization": "identity",
 		ciba: "identity",
+		"agent-auth": "identity",
 		cimd: "identity",
 
 		// organization
@@ -96,6 +97,7 @@ const PATH_TO_DOMAIN = [
 	["packages/entro-auth/src/plugins/mcp/", "identity"],
 	["packages/entro-auth/src/plugins/device-authorization/", "identity"],
 	["packages/ciba/", "identity"],
+	["packages/agent-auth/", "identity"],
 	["packages/cimd/", "identity"],
 	["packages/entro-auth/src/plugins/magic-link/", "credentials"],
 	["packages/entro-auth/src/plugins/email-otp/", "credentials"],
@@ -230,6 +232,7 @@ export function isMaintenanceBranch(branch: string): boolean {
 const SCOPE_TO_PACKAGE = new Map(
 	Object.entries({
 		ciba: "@entro-auth/ciba",
+		"agent-auth": "@entro-auth/agent-auth",
 		cimd: "@entro-auth/cimd",
 		sso: "@entro-auth/sso",
 		scim: "@entro-auth/scim",
@@ -257,6 +260,7 @@ const SCOPE_TO_PACKAGE = new Map(
  */
 const PATH_TO_PACKAGE = [
 	["packages/ciba/", "@entro-auth/ciba"],
+	["packages/agent-auth/", "@entro-auth/agent-auth"],
 	["packages/cimd/", "@entro-auth/cimd"],
 	["packages/sso/", "@entro-auth/sso"],
 	["packages/scim/", "@entro-auth/scim"],

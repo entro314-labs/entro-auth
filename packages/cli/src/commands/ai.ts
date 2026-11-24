@@ -12,7 +12,7 @@ import { prompt } from "../utils/prompt";
 
 const PROTOCOL_URL = "https://agent-auth-protocol.com";
 const AGENT_CLI_PKG = "@auth/agent-cli";
-const AGENT_PLUGIN_PKG = "@better-auth/agent-auth";
+const AGENT_PLUGIN_PKG = "@entro-auth/agent-auth";
 const DEFAULT_REGISTRY = "https://agent-auth.directory";
 const SKILLS_REPO = "entro-auth/agent-auth";
 

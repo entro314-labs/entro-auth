@@ -10,6 +10,7 @@
       "entro-auth",
       "@entro-auth/core",
       "@entro-auth/cli",
+      "@entro-auth/agent-auth",
       "@entro-auth/api-key",
       "@entro-auth/ciba",
       "@entro-auth/capydb",
