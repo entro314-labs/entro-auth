@@ -1,4 +1,4 @@
-import { relations, sql } from "drizzle-orm";
+import { defineRelationsPart, sql } from "drizzle-orm";
 import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
 
 export const users = sqliteTable("users", {
@@ -95,36 +95,48 @@ export const tests = sqliteTable("tests", {
   }),
 });
 
-export const usersRelations = relations(users, ({ many }) => ({
-  sessions: many(sessions),
-  accounts: many(accounts),
-  testsByUserId: many(tests, { relationName: "tests_userId" }),
-  testsByManagerId: many(tests, { relationName: "tests_managerId" }),
-}));
-
-export const sessionsRelations = relations(sessions, ({ one }) => ({
-  user: one(users, {
-    fields: [sessions.userId],
-    references: [users.id],
+export const authRelations = defineRelationsPart(
+  { users, sessions, accounts, verifications, tests },
+  (r) => ({
+    users: {
+      sessions: r.many.sessions({
+        from: r.users.id,
+        to: r.sessions.userId,
+      }),
+      accounts: r.many.accounts({
+        from: r.users.id,
+        to: r.accounts.userId,
+      }),
+      testsByUserId: r.many.tests({
+        from: r.users.id,
+        to: r.tests.userId,
+      }),
+      testsByManagerId: r.many.tests({
+        from: r.users.id,
+        to: r.tests.managerId,
+      }),
+    },
+    sessions: {
+      user: r.one.users({
+        from: r.sessions.userId,
+        to: r.users.id,
+      }),
+    },
+    accounts: {
+      user: r.one.users({
+        from: r.accounts.userId,
+        to: r.users.id,
+      }),
+    },
+    tests: {
+      user: r.one.users({
+        from: r.tests.userId,
+        to: r.users.id,
+      }),
+      ManagerIdUser: r.one.users({
+        from: r.tests.managerId,
+        to: r.users.id,
+      }),
+    },
   }),
-}));
-
-export const accountsRelations = relations(accounts, ({ one }) => ({
-  user: one(users, {
-    fields: [accounts.userId],
-    references: [users.id],
-  }),
-}));
-
-export const testsRelations = relations(tests, ({ one }) => ({
-  user: one(users, {
-    fields: [tests.userId],
-    references: [users.id],
-    relationName: "tests_userId",
-  }),
-  manager: one(users, {
-    fields: [tests.managerId],
-    references: [users.id],
-    relationName: "tests_managerId",
-  }),
-}));
+);

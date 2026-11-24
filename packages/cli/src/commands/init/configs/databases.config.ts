@@ -86,7 +86,7 @@ export const databasesConfig = [
 				isNamedImport: true,
 			},
 		],
-		preCode: `const db = drizzle(new Database("database.sqlite"), { schema });`,
+		preCode: `const db = drizzle(new Database("database.sqlite"), { relations: schema.authRelations });`,
 		code({ additionalOptions }) {
 			return drizzleCode({ provider: "sqlite", additionalOptions });
 		},
@@ -117,7 +117,7 @@ export const databasesConfig = [
 				isNamedImport: true,
 			},
 		],
-		preCode: `const db = drizzle({ client: new Database('sqlite.db'), schema });`,
+		preCode: `const db = drizzle({ client: new Database('sqlite.db'), relations: schema.authRelations });`,
 		code({ additionalOptions }) {
 			return drizzleCode({ provider: "sqlite", additionalOptions });
 		},
@@ -148,7 +148,7 @@ export const databasesConfig = [
 				isNamedImport: true,
 			},
 		],
-		preCode: `const db = drizzle(new Pool({ connectionString: process.env.DATABASE_URL }), { schema });`,
+		preCode: `const db = drizzle(new Pool({ connectionString: process.env.DATABASE_URL }), { relations: schema.authRelations });`,
 		code({ additionalOptions }) {
 			return drizzleCode({ provider: "pg", additionalOptions });
 		},
@@ -179,7 +179,7 @@ export const databasesConfig = [
 				isNamedImport: true,
 			},
 		],
-		preCode: `const db = drizzle(createPool(process.env.DATABASE_URL!), { schema, mode: "default" });`,
+		preCode: `const db = drizzle(createPool(process.env.DATABASE_URL!), { relations: schema.authRelations });`,
 		code({ additionalOptions }) {
 			return drizzleCode({ provider: "mysql", additionalOptions });
 		},

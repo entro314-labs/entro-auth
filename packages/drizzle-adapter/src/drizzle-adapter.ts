@@ -18,12 +18,14 @@ import type { SQL } from "drizzle-orm";
 import {
 	and,
 	asc,
+	Column,
 	count,
 	desc,
 	eq,
 	gt,
 	gte,
 	inArray,
+	is,
 	isNotNull,
 	isNull,
 	lt,
@@ -509,7 +511,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 			function resolveColumn(model: string, modelKey: string, w: Where) {
 				const schemaModel = getSchema(model);
 				const field = getFieldName({ model: modelKey, field: w.field });
-				if (!schemaModel[field]) {
+				if (!is(schemaModel[field], Column)) {
 					throw new EntroAuthError(
 						`The field "${w.field}" does not exist in the schema for the model "${model}". Please update your schema.`,
 					);
@@ -576,7 +578,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 
 				const convertWhereToColumn = (w: Where) => {
 					const field = getFieldName({ model: modelKey, field: w.field });
-					if (!schemaModel[field]) {
+					if (!is(schemaModel[field], Column)) {
 						throw new EntroAuthError(
 							`The field "${w.field}" does not exist in the schema for the model "${model}". Please update your schema.`,
 						);

@@ -523,8 +523,8 @@ export const auth = entroAuth({
 				plugins: [uniqueProfilePlugin()],
 			},
 		});
-		expect(schema.code).toContain("profile: one(profile)");
-		expect(schema.code).not.toMatch(/profile:\s*many\(profile\)/);
+		expect(schema.code).toContain("profile: r.one.profile(");
+		expect(schema.code).not.toMatch(/profile:\s*r\.many\.profile\(/);
 	});
 
 	it("should avoid colliding one-side relation keys after Id stripping", async () => {
@@ -602,24 +602,24 @@ export const auth = entroAuth({
 				},
 			});
 			expect(schema.code).toBeTruthy();
-			expect(schema.code).toContain('relationName: "project_owner"');
-			expect(schema.code).toContain('relationName: "project_ownerId"');
 			const projectRelations = schema.code!.match(
-				/export const projectRelations = relations\([\s\S]*?\n\}\)\);/,
+				/\n {4}project: \{[\s\S]*?\n {4}\},/,
 			)?.[0];
 			expect(projectRelations).toBeTruthy();
 			const oneKeys = [
-				...projectRelations!.matchAll(/^\s+(\w+):\s+one\(user,/gm),
+				...projectRelations!.matchAll(/^\s+(\w+): r\.one\.user\(/gm),
 			].map((match) => match[1]);
 			expect(oneKeys).toHaveLength(2);
 			expect(new Set(oneKeys).size).toBe(2);
-			if (fieldOrder === "owner-first") {
-				expect(oneKeys).toEqual(expect.arrayContaining(["owner", "ownerId"]));
-			} else {
-				// ownerId is stripped to `owner` first, so the later `owner`
-				// field needs a unique fallback key.
-				expect(oneKeys).toEqual(expect.arrayContaining(["owner", "owner_2"]));
-			}
+			// Each one-side relation reads its own foreign key.
+			expect(projectRelations).toContain("from: r.project.owner,");
+			expect(projectRelations).toContain("from: r.project.ownerId,");
+			// The reverse side keeps the two relations apart as well.
+			const manyKeys = [
+				...schema.code!.matchAll(/^\s+(\w+): r\.many\.project\(/gm),
+			].map((match) => match[1]);
+			expect(manyKeys).toHaveLength(2);
+			expect(new Set(manyKeys).size).toBe(2);
 		}
 	});
 
@@ -833,9 +833,9 @@ export const auth = entroAuth({
 		});
 		// Should convert hyphenated schema name to valid identifier
 		expect(schema.code).toContain(
-			'export const myauthschemaSchema = pgSchema("my-auth-schema")',
+			'export const myAuthSchemaSchema = pgSchema("my-auth-schema")',
 		);
-		expect(schema.code).toContain("myauthschemaSchema.table");
+		expect(schema.code).toContain("myAuthSchemaSchema.table");
 	});
 
 	it("should generate kysely schema", async () => {
