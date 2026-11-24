@@ -17,6 +17,8 @@ description: Run Entro Auth on a CapyDB cell, with row-level security and K/V st
 @entro-auth/capydb @capydb/drizzle drizzle-orm@rc postgres
 ```
 
+The database adapter and the [K/V storage](#kv-storage) are two entry points of one package, and neither needs the other. Install what the one you use needs: the three packages above for the adapter, `@capydb/kv` and `@upstash/redis` for the storage. A project that only uses CapyDB K/V beside another database installs `@entro-auth/capydb` with those two alone.
+
 ## Example Usage
 
 ```ts title="auth.ts"
@@ -88,7 +90,7 @@ A connection that was open when the cell paused fails its next statement. The ad
 
 ## K/V storage
 
-`capydbKvStorage` is a [secondary storage](/docs/concepts/database#secondary-storage) on CapyDB K/V. It needs `@capydb/kv` and `@upstash/redis`.
+`capydbKvStorage` is a [secondary storage](/docs/concepts/database#secondary-storage) on CapyDB K/V. It needs `@capydb/kv` and `@upstash/redis`, and works beside any database adapter, not only the CapyDB one.
 
 ```package-install
 @capydb/kv @upstash/redis
