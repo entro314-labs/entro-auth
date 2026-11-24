@@ -10,7 +10,10 @@ import { symmetricDecrypt } from "../../../crypto";
 import { shouldRequirePassword } from "../../../utils/password";
 import { PACKAGE_VERSION } from "../../../version";
 import type { BackupCodeOptions } from "../backup-codes";
-import { DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS } from "../constant";
+import {
+	BACKUP_CODES_ONLY,
+	DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS,
+} from "../constant";
 import { TWO_FACTOR_ERROR_CODES } from "../error-code";
 import type {
 	TwoFactorProvider,
@@ -210,7 +213,8 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 					},
 				],
 			});
-			if (!twoFactor) {
+			// A row without a secret holds backup codes only.
+			if (!twoFactor || twoFactor.secret === BACKUP_CODES_ONLY) {
 				throw APIError.from(
 					"BAD_REQUEST",
 					TWO_FACTOR_ERROR_CODES.TOTP_NOT_ENABLED,
@@ -289,7 +293,8 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				where: [{ field: "userId", value: user.id }],
 			});
 
-			if (!twoFactor) {
+			// A row without a secret holds backup codes only.
+			if (!twoFactor || twoFactor.secret === BACKUP_CODES_ONLY) {
 				throw APIError.from(
 					"BAD_REQUEST",
 					TWO_FACTOR_ERROR_CODES.TOTP_NOT_ENABLED,

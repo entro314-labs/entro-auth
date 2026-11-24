@@ -33,7 +33,7 @@ import { setSessionCookie } from "entro-auth/cookies";
 import { generateRandomString } from "entro-auth/crypto";
 import * as z from "zod";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
-import { assertNotOnlySecondFactor } from "./second-factor-guard";
+import { deletePasskeyUnlessOnlySecondFactor } from "./second-factor-guard";
 import type {
 	Passkey,
 	PasskeyExtensionsResolver,
@@ -97,6 +97,16 @@ export type RequiredPassKeyOptions = WithRequired<
 	"advanced"
 > & {
 	advanced: Required<PasskeyOptions["advanced"]>;
+};
+
+/**
+ * With `disableSignIn`, a passkey never opens a session by itself: it is a
+ * second step only.
+ */
+const assertSignInOffered = (opts: PasskeyOptions) => {
+	if (opts.disableSignIn) {
+		throw APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.SIGN_IN_DISABLED);
+	}
 };
 
 export const expectedOriginUnavailable = (ctx: GenericEndpointContext) => {
@@ -522,6 +532,7 @@ export const generatePasskeyAuthenticationOptions = (
 			},
 		},
 		async (ctx) => {
+			assertSignInOffered(opts);
 			const session = await getSessionFromCtx(ctx);
 			let userPasskeys: Passkey[] = [];
 			if (session) {
@@ -798,6 +809,8 @@ export const verifyPasskeyRegistration = (options: RequiredPassKeyOptions) => {
 						);
 					}
 
+					// Registering with `createSession` signs in with the new passkey.
+					if (ctx.body.createSession) assertSignInOffered(options);
 					const user = ctx.body.createSession
 						? await ctx.context.internalAdapter.findUserById(targetUserId)
 						: null;
@@ -923,6 +936,7 @@ export const verifyPasskeyAuthentication = (options: RequiredPassKeyOptions) =>
 			},
 		},
 		async (ctx) => {
+			assertSignInOffered(options);
 			const resp = ctx.body.response;
 			const expectedOrigin = getExpectedOrigins(
 				options,
@@ -1200,11 +1214,7 @@ export const deletePasskey = createAuthEndpoint(
 		},
 	},
 	async (ctx) => {
-		await assertNotOnlySecondFactor(ctx);
-		await ctx.context.adapter.delete({
-			model: "passkey",
-			where: [{ field: "id", value: ctx.body.id }],
-		});
+		await deletePasskeyUnlessOnlySecondFactor(ctx, ctx.body.id);
 		return ctx.json({
 			status: true,
 		});

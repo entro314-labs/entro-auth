@@ -10,16 +10,20 @@ import {
 	generateAuthenticationOptions,
 	verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
+import { setSessionCookie } from "entro-auth/cookies";
 import { generateRandomString } from "entro-auth/crypto";
+import { parseUserOutput } from "entro-auth/db";
 import type { TwoFactorTable } from "entro-auth/plugins/two-factor";
 import {
 	assertTwoFactorNotLocked,
+	BACKUP_CODES_ONLY,
 	DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS,
 	recordTwoFactorFailure,
 	resetTwoFactorFailures,
 	TWO_FACTOR_ERROR_CODES,
 	verifyTwoFactor,
 } from "entro-auth/plugins/two-factor";
+import type { Session, User } from "entro-auth/types";
 import * as z from "zod";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { RequiredPassKeyOptions, StoredChallengeValue } from "./routes";
@@ -211,6 +215,58 @@ async function checkAssertion(
 	return { passkey, verification };
 }
 
+/**
+ * Finishes a setup that `twoFactor.enable({ method: "passkey" })` left pending,
+ * now that the signed-in person has used a passkey of the account.
+ *
+ * Only that kind of setup: a row with backup codes and no authenticator app
+ * secret. A pending authenticator app is proved by its own code, and a passkey
+ * must not vouch for it.
+ *
+ * @returns The rotated session when this turned two-factor on, as the other
+ * methods rotate it; otherwise nothing.
+ */
+async function finishPasskeySetup(
+	ctx: GenericEndpointContext,
+	current: {
+		session: Session;
+		user: User & { twoFactorEnabled?: boolean | null };
+	},
+	twoFactor: TwoFactorTable | null,
+) {
+	if (
+		!twoFactor ||
+		twoFactor.verified !== false ||
+		twoFactor.secret !== BACKUP_CODES_ONLY
+	) {
+		return null;
+	}
+	let rotated: { token: string; user: Record<string, unknown> } | null = null;
+	if (!current.user.twoFactorEnabled) {
+		const user = await ctx.context.internalAdapter.updateUser(current.user.id, {
+			twoFactorEnabled: true,
+		});
+		const session = await ctx.context.internalAdapter.createSession(
+			current.user.id,
+			false,
+			current.session,
+		);
+		await setSessionCookie(ctx, { session, user });
+		await ctx.context.internalAdapter.deleteSession(current.session.token);
+		rotated = {
+			token: session.token,
+			user: parseUserOutput(ctx.context.options, user),
+		};
+	}
+	// Last, so a failure above leaves a setup that can be finished again.
+	await ctx.context.adapter.update({
+		model: twoFactorTable,
+		update: { verified: true },
+		where: [{ field: "id", value: twoFactor.id }],
+	});
+	return rotated;
+}
+
 const verifyPasskeySecondFactorBodySchema = z.object({
 	response: z.any(),
 	trustDevice: z
@@ -300,7 +356,15 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 			if (isSignIn && twoFactor) {
 				await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 			}
-			// Burns the pending challenge and opens the session.
+			if (session.session) {
+				const finished = await finishPasskeySetup(
+					ctx,
+					{ session: session.session, user: session.user },
+					twoFactor,
+				);
+				if (finished) return ctx.json(finished);
+			}
+			// At sign in, burns the pending challenge and opens the session.
 			return valid(ctx);
 		},
 	);

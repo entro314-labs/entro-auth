@@ -9,3 +9,10 @@ export const DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS = 5;
 // challenges and factors, capped per account (NIST SP 800-63B §5.2.2).
 export const DEFAULT_ACCOUNT_LOCKOUT_MAX_FAILED_ATTEMPTS = 10;
 export const DEFAULT_ACCOUNT_LOCKOUT_DURATION_SECONDS = 15 * 60;
+
+/**
+ * The `secret` of a two-factor row that holds backup codes and no
+ * authenticator app: two-factor by passkey issues such a row. No real secret
+ * is ever empty, since they are stored encrypted.
+ */
+export const BACKUP_CODES_ONLY = "";

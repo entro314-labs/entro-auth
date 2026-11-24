@@ -4,40 +4,77 @@ import type {
 	TwoFactorOptions,
 	TwoFactorTable,
 } from "entro-auth/plugins/two-factor";
+import { BACKUP_CODES_ONLY } from "entro-auth/plugins/two-factor";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
-import type { PasskeyOptions } from "./types";
+import type { Passkey, PasskeyOptions } from "./types";
 
 /**
- * Refuses to remove the last passkey of an account whose second step it is.
+ * Deletes a passkey of the signed-in account, unless that would leave the
+ * account with a second step nobody can take.
  *
  * With `secondFactor` on, an account with two-factor enabled is asked for a
- * second step after its password. If its last passkey went, and it has neither
- * an authenticator app nor a sent code to fall back on, nobody could take that
- * step and the account would be locked out.
+ * second step after its password. Without a passkey, an authenticator app or
+ * a sent code, there is nothing to answer it with. Backup codes do not count:
+ * each works once.
+ *
+ * The account is read from the database, not from the session, which a cookie
+ * cache can leave saying two-factor is off.
+ *
+ * Two requests can remove an account's last two passkeys at the same moment,
+ * each seeing the other's still there. Adapters run without transactions
+ * unless they are asked to, so nothing can make one wait for the other.
+ * The rule is therefore checked again after the delete, and a delete that
+ * broke it is put back. Whatever the order, at least one passkey is left.
  */
-export async function assertNotOnlySecondFactor(ctx: GenericEndpointContext) {
+export async function deletePasskeyUnlessOnlySecondFactor(
+	ctx: GenericEndpointContext,
+	passkeyId: string,
+) {
+	const { adapter } = ctx.context;
 	const options: PasskeyOptions | undefined =
 		ctx.context.getPlugin("passkey")?.options;
-	const user: { id: string; twoFactorEnabled?: boolean | null } | undefined =
-		ctx.context.session?.user;
-	if (!options?.secondFactor || !user?.twoFactorEnabled) return;
-
-	const passkeys = await ctx.context.adapter.count({
-		model: "passkey",
-		where: [{ field: "userId", value: user.id }],
-	});
-	if (passkeys > 1) return;
-
-	const twoFactor: TwoFactorOptions | undefined =
-		ctx.context.getPlugin("two-factor")?.options;
-	if (twoFactor?.otpOptions?.sendOTP) return;
-	if (!twoFactor?.totpOptions?.disable) {
-		const totp = await ctx.context.adapter.findOne<TwoFactorTable>({
-			model: "twoFactor",
-			where: [{ field: "userId", value: user.id }],
-		});
-		// As at sign in: only an abandoned enrollment does not count.
-		if (totp && totp.verified !== false) return;
+	const userId = ctx.context.session?.user.id;
+	const byId = [{ field: "id", value: passkeyId }];
+	if (!options?.secondFactor || !userId) {
+		await adapter.delete({ model: "passkey", where: byId });
+		return;
 	}
-	throw APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.ONLY_SECOND_FACTOR);
+	const byUser = [{ field: "userId", value: userId }];
+	const refuse = () =>
+		APIError.from("BAD_REQUEST", PASSKEY_ERROR_CODES.ONLY_SECOND_FACTOR);
+
+	/** Whether the account needs a passkey to take its second step. */
+	const needsPasskey = async () => {
+		const user = await adapter.findOne<{ twoFactorEnabled?: boolean | null }>({
+			model: "user",
+			where: [{ field: "id", value: userId }],
+		});
+		if (!user?.twoFactorEnabled) return false;
+		const twoFactor: TwoFactorOptions | undefined =
+			ctx.context.getPlugin("two-factor")?.options;
+		if (twoFactor?.otpOptions?.sendOTP) return false;
+		if (twoFactor?.totpOptions?.disable) return true;
+		const row = await adapter.findOne<TwoFactorTable>({
+			model: "twoFactor",
+			where: byUser,
+		});
+		// An app that was set up to the end, not a row of backup codes alone.
+		return !(row && row.verified !== false && row.secret !== BACKUP_CODES_ONLY);
+	};
+	const passkeysLeft = () => adapter.count({ model: "passkey", where: byUser });
+
+	if ((await needsPasskey()) && (await passkeysLeft()) <= 1) throw refuse();
+	const removed = await adapter.findOne<Passkey>({
+		model: "passkey",
+		where: byId,
+	});
+	await adapter.delete({ model: "passkey", where: byId });
+	if (removed && (await passkeysLeft()) === 0 && (await needsPasskey())) {
+		await adapter.create<Passkey>({
+			model: "passkey",
+			data: removed,
+			forceAllowId: true,
+		});
+		throw refuse();
+	}
 }

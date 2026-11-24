@@ -104,6 +104,10 @@ export interface TwoFactorProvider {
 export interface TwoFactorTable {
 	id: string;
 	userId: string;
+	/**
+	 * The authenticator app secret, encrypted. Empty (`BACKUP_CODES_ONLY`) on a
+	 * row that holds backup codes and no app, as two-factor by passkey issues.
+	 */
 	secret: string;
 	backupCodes: string;
 	verified: boolean;

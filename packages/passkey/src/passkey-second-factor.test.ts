@@ -39,9 +39,16 @@ const assertion = (credentialID: string) => ({
  * and the calls a browser would make, keeping cookies in `headers`.
  */
 async function setup(
-	options: { passkey?: PasskeyOptions; sendOTP?: boolean } = {},
+	options: {
+		passkey?: PasskeyOptions;
+		sendOTP?: boolean;
+		cookieCache?: boolean;
+	} = {},
 ) {
 	const instance = await getTestInstance({
+		...(options.cookieCache
+			? { session: { cookieCache: { enabled: true, maxAge: 300 } } }
+			: {}),
 		plugins: [
 			twoFactor(
 				options.sendOTP ? { otpOptions: { sendOTP: async () => {} } } : {},
@@ -405,57 +412,223 @@ describe("passkey as a second factor", () => {
 });
 
 describe("turning two-factor on with a passkey", () => {
-	it("needs a passkey to exist, then asks for it at the next sign in", async () => {
-		const { ctx, user, testUser, addPasskey, password, call } = await setup();
+	/** Signed in, with a passkey, and a setup started: codes issued, nothing on. */
+	async function started(options?: Parameters<typeof setup>[0]) {
+		const instance = await setup(options);
+		const { user, testUser, addPasskey, password, call } = instance;
+		const key = await addPasskey(user.id, "ada-key");
 		const session = await password();
-		const enable = () =>
-			call(session.headers, "/two-factor/enable", {
-				password: testUser.password,
-				method: "passkey",
+		const begun = await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "passkey",
+		});
+		const isOn = async () =>
+			!!(
+				(await instance.ctx.internalAdapter.findUserById(user.id)) as {
+					twoFactorEnabled?: boolean;
+				}
+			).twoFactorEnabled;
+		const row = () =>
+			instance.ctx.adapter.findOne<{ verified: boolean; secret: string }>({
+				model: "twoFactor",
+				where: [{ field: "userId", value: user.id }],
 			});
+		return { ...instance, key, session, begun, isOn, row };
+	}
 
-		expect((await enable()).body.code).toBe("PASSKEY_NOT_REGISTERED");
+	it("needs a passkey to exist", async () => {
+		const { testUser, password, call } = await setup();
+		const session = await password();
+		const begun = await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+			method: "passkey",
+		});
+		expect(begun.body.code).toBe("PASSKEY_NOT_REGISTERED");
+	});
 
+	it("is refused when passkeys are not a second factor", async () => {
+		const { begun } = await started({ passkey: {} });
+		expect(begun.body.code).toBe("PASSKEY_NOT_CONFIGURED");
+	});
+
+	it("issues backup codes and turns nothing on until the passkey is used", async () => {
+		const { begun, isOn, row, password } = await started();
+		expect(begun.body.method).toBe("passkey");
+		expect(begun.body.backupCodes).toHaveLength(10);
+		expect(await isOn()).toBe(false);
+		// The codes sit in a row with no authenticator app in it.
+		expect(await row()).toMatchObject({ verified: false, secret: "" });
+		// A password still signs in, with no second step.
+		expect((await password()).body.twoFactorRedirect).toBeUndefined();
+	});
+
+	it("turns on once the signed-in person uses the passkey", async () => {
+		const { testUser, session, answer, isOn, row, password, signedInAs } =
+			await started();
+
+		const proved = await answer(session.headers, "ada-key");
+
+		expect(proved.status).toBe(200);
+		expect(await isOn()).toBe(true);
+		expect((await row())?.verified).toBe(true);
+		// The session was rotated, and this browser holds the new one.
+		expect(await signedInAs(session.headers)).toBe(testUser.email);
+		expect((await password()).body).toMatchObject({
+			twoFactorRedirect: true,
+			twoFactorMethods: ["passkey"],
+			twoFactorBackupCodes: true,
+		});
+	});
+
+	it("stays off when the passkey does not verify", async () => {
+		const { session, answer, isOn, row } = await started();
+		expect((await answer(session.headers, "ada-key", false)).status).toBe(401);
+		expect(await isOn()).toBe(false);
+		expect((await row())?.verified).toBe(false);
+	});
+
+	it("stays off when the key is another account's", async () => {
+		const { auth, session, addPasskey, answer, isOn } = await started();
+		const other = await auth.api.signUpEmail({
+			body: {
+				email: "mallory@example.com",
+				name: "Mallory",
+				password: "mallory's own password",
+			},
+		});
+		await addPasskey(other.user.id, "mallory-key");
+
+		expect((await answer(session.headers, "mallory-key")).status).toBe(401);
+		expect(await isOn()).toBe(false);
+	});
+
+	it("is not turned on by using a passkey when no setup was started", async () => {
+		const { user, addPasskey, password, answer, ctx } = await setup();
 		await addPasskey(user.id, "ada-key");
-		expect((await enable()).body).toEqual({ method: "passkey" });
+		const session = await password();
+
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
 		expect(
 			(await ctx.internalAdapter.findUserById(user.id)) as {
 				twoFactorEnabled?: boolean;
 			},
-		).toMatchObject({ twoFactorEnabled: true });
-		expect((await password()).body.twoFactorMethods).toEqual(["passkey"]);
+		).not.toMatchObject({ twoFactorEnabled: true });
 	});
 
-	it("is refused when passkeys are not a second factor", async () => {
-		const { user, testUser, addPasskey, password, call } = await setup({
-			passkey: {},
-		});
+	it("does not vouch for an authenticator app that was never verified", async () => {
+		const { user, testUser, addPasskey, password, call, answer, ctx } =
+			await setup();
 		await addPasskey(user.id, "ada-key");
 		const session = await password();
-		const enabled = await call(session.headers, "/two-factor/enable", {
+		// An app setup is started and left; its proof is the app's own code.
+		await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+		});
+
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+
+		expect(
+			await ctx.adapter.findOne<{ verified: boolean }>({
+				model: "twoFactor",
+				where: [{ field: "userId", value: user.id }],
+			}),
+		).toMatchObject({ verified: false });
+		expect(
+			(await ctx.internalAdapter.findUserById(user.id)) as {
+				twoFactorEnabled?: boolean;
+			},
+		).not.toMatchObject({ twoFactorEnabled: true });
+	});
+
+	it("replaces a setup that was left, with new codes", async () => {
+		const { testUser, session, begun, call, answer, password } =
+			await started();
+		const again = await call(session.headers, "/two-factor/enable", {
 			password: testUser.password,
 			method: "passkey",
 		});
-		expect(enabled.body.code).toBe("PASSKEY_NOT_CONFIGURED");
+		expect(again.body.backupCodes).toHaveLength(10);
+		expect(again.body.backupCodes).not.toEqual(begun.body.backupCodes);
+		await answer(session.headers, "ada-key");
+
+		// The first setup's codes went with it.
+		const pending = await password();
+		const stale = await call(
+			pending.headers,
+			"/two-factor/verify-backup-code",
+			{
+				code: begun.body.backupCodes[0],
+			},
+		);
+		expect(stale.status).toBe(401);
 	});
 });
 
-describe("removing a passkey that is a second factor", () => {
-	async function withTwoFactorByPasskey(options?: { sendOTP?: boolean }) {
+describe("an account whose second step is a passkey", () => {
+	/** Two-factor on by passkey, the way a person turns it on. */
+	async function withTwoFactorByPasskey(options?: Parameters<typeof setup>[0]) {
 		const instance = await setup(options);
-		const { user, testUser, addPasskey, password, call } = instance;
+		const { user, testUser, addPasskey, password, call, answer } = instance;
 		const first = await addPasskey(user.id, "ada-key");
 		const session = await password();
-		await call(session.headers, "/two-factor/enable", {
+		const begun = await call(session.headers, "/two-factor/enable", {
 			password: testUser.password,
 			method: "passkey",
 		});
+		await answer(session.headers, "ada-key");
 		const remove = (id: string) =>
 			call(session.headers, "/passkey/delete-passkey", { id });
-		return { ...instance, first, remove };
+		return {
+			...instance,
+			first,
+			session,
+			backupCodes: begun.body.backupCodes as string[],
+			remove,
+		};
 	}
 
-	it("refuses the last one, which nobody could sign in without", async () => {
+	it("gets back in with a backup code when the key is lost", async () => {
+		const { testUser, backupCodes, password, call, signedInAs } =
+			await withTwoFactorByPasskey();
+		const pending = await password();
+
+		const recovered = await call(
+			pending.headers,
+			"/two-factor/verify-backup-code",
+			{ code: backupCodes[0] },
+		);
+
+		expect(recovered.status).toBe(200);
+		expect(await signedInAs(pending.headers)).toBe(testUser.email);
+		// Each code works once.
+		const reused = await call(
+			(await password()).headers,
+			"/two-factor/verify-backup-code",
+			{ code: backupCodes[0] },
+		);
+		expect(reused.status).toBe(401);
+	});
+
+	it("has no authenticator app, though it has a row of codes", async () => {
+		const { password, call } = await withTwoFactorByPasskey();
+		const pending = await password();
+		expect(pending.body.twoFactorMethods).toEqual(["passkey"]);
+		const totp = await call(pending.headers, "/two-factor/verify-totp", {
+			code: "000000",
+		});
+		expect(totp.body.code).toBe("TOTP_NOT_ENABLED");
+	});
+
+	it("can add an authenticator app later", async () => {
+		const { testUser, session, call } = await withTwoFactorByPasskey();
+		const app = await call(session.headers, "/two-factor/enable", {
+			password: testUser.password,
+		});
+		expect(app.body.method).toBe("totp");
+		expect(app.body.totpURI).toContain("otpauth://");
+	});
+
+	it("cannot remove its last passkey, which nobody could sign in without", async () => {
 		const { ctx, user, first, remove } = await withTwoFactorByPasskey();
 		const refused = await remove(first.id);
 		expect(refused.status).toBe(400);
@@ -468,14 +641,94 @@ describe("removing a passkey that is a second factor", () => {
 		).toBe(1);
 	});
 
-	it("removes one of two", async () => {
+	it("can remove one of two", async () => {
 		const { user, addPasskey, first, remove } = await withTwoFactorByPasskey();
 		await addPasskey(user.id, "spare-key");
 		expect((await remove(first.id)).body).toEqual({ status: true });
 	});
 
-	it("removes the last one when a sent code can take its place", async () => {
+	it("can remove the last one when a sent code can take its place", async () => {
 		const { first, remove } = await withTwoFactorByPasskey({ sendOTP: true });
 		expect((await remove(first.id)).body).toEqual({ status: true });
+	});
+
+	it("can remove the last one when an authenticator app is set up", async () => {
+		const { ctx, user, first, remove } = await withTwoFactorByPasskey();
+		await ctx.adapter.update({
+			model: "twoFactor",
+			where: [{ field: "userId", value: user.id }],
+			update: { secret: "an-encrypted-secret", verified: true },
+		});
+		expect((await remove(first.id)).body).toEqual({ status: true });
+	});
+
+	it("cannot remove it from a browser whose session predates two-factor", async () => {
+		const { ctx, user, addPasskey, requireSecondStep, password, call } =
+			await setup({ cookieCache: true });
+		const only = await addPasskey(user.id, "ada-key");
+		// This browser signed in before two-factor was on, and caches that.
+		const stale = await password();
+		// Two-factor is then turned on from somewhere else.
+		await requireSecondStep();
+
+		const refused = await call(stale.headers, "/passkey/delete-passkey", {
+			id: only.id,
+		});
+
+		expect(refused.status).toBe(400);
+		expect(refused.body.code).toBe("ONLY_SECOND_FACTOR");
+		expect(
+			await ctx.adapter.count({
+				model: "passkey",
+				where: [{ field: "userId", value: user.id }],
+			}),
+		).toBe(1);
+	});
+});
+
+describe("passkeys as a second step only", () => {
+	it("refuse to sign in alone, and still take the second step", async () => {
+		const {
+			user,
+			addPasskey,
+			requireSecondStep,
+			password,
+			call,
+			answer,
+			signedInAs,
+		} = await setup({ passkey: { secondFactor: true, disableSignIn: true } });
+		await requireSecondStep();
+		await addPasskey(user.id, "ada-key");
+		const headers = new Headers({ origin: ORIGIN });
+
+		const options = await call(
+			headers,
+			"/passkey/generate-authenticate-options",
+		);
+		expect(options.body.code).toBe("SIGN_IN_DISABLED");
+		const signIn = await call(headers, "/passkey/verify-authentication", {
+			response: assertion("ada-key"),
+		});
+		expect(signIn.body.code).toBe("SIGN_IN_DISABLED");
+		expect(await signedInAs(headers)).toBeUndefined();
+
+		const pending = await password();
+		expect((await answer(pending.headers, "ada-key")).status).toBe(200);
+	});
+
+	it("refuse to open a session by registering", async () => {
+		const { password, call } = await setup({
+			passkey: { secondFactor: true, disableSignIn: true },
+		});
+		const session = await password();
+		const registered = await call(
+			session.headers,
+			"/passkey/verify-registration",
+			{
+				response: { id: "new-key", response: { transports: ["usb"] } },
+				createSession: true,
+			},
+		);
+		expect(registered.status).not.toBe(200);
 	});
 });
