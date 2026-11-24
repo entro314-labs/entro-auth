@@ -112,6 +112,15 @@ export interface PasskeyOptions {
 	 */
 	secondFactor?: boolean | undefined;
 	/**
+	 * Never let a passkey open a session by itself. The sign-in routes refuse,
+	 * and so does registering with `createSession`. With `secondFactor`, that
+	 * makes passkeys a second step only: a security key then proves presence
+	 * after a password, and is not a way around one.
+	 *
+	 * @default false
+	 */
+	disableSignIn?: boolean | undefined;
+	/**
 	 * A unique identifier for your website. 'localhost' is okay for
 	 * local dev
 	 *

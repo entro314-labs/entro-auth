@@ -20,6 +20,7 @@ import { PACKAGE_VERSION } from "../../version";
 import type { BackupCodeOptions } from "./backup-codes";
 import { backupCode2fa, generateBackupCodes } from "./backup-codes";
 import {
+	BACKUP_CODES_ONLY,
 	TRUST_DEVICE_COOKIE_MAX_AGE,
 	TRUST_DEVICE_COOKIE_NAME,
 	TWO_FACTOR_COOKIE_NAME,
@@ -36,7 +37,10 @@ import type {
 } from "./types";
 import { discardUnfinishedEnrollment } from "./verify-two-factor";
 
-export { DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS } from "./constant";
+export {
+	BACKUP_CODES_ONLY,
+	DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS,
+} from "./constant";
 export * from "./error-code";
 export {
 	assertTwoFactorNotLocked,
@@ -230,9 +234,51 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 								TWO_FACTOR_ERROR_CODES.PASSKEY_NOT_REGISTERED,
 							);
 						}
+						/**
+						 * Nothing is turned on yet. The passkey plugin does that once
+						 * the person has used the passkey (a signed-in
+						 * `/two-factor/verify-passkey`), so two-factor cannot be
+						 * enabled with a key nobody holds any more. What is issued
+						 * here are the backup codes for the day the key is lost, in a
+						 * row that has no authenticator app secret.
+						 */
+						const existing = await ctx.context.adapter.findOne<TwoFactorTable>({
+							model: opts.twoFactorTable,
+							where: [{ field: "userId", value: user.id }],
+						});
+						if (existing && existing.verified !== false) {
+							// An app or an earlier passkey setup already holds codes.
+							return ctx.json({ method: "passkey" as const });
+						}
+						const backupCodes = await generateBackupCodes(
+							ctx.context.secretConfig,
+							backupCodeOptions,
+						);
+						const pending = {
+							secret: BACKUP_CODES_ONLY,
+							backupCodes: backupCodes.encryptedBackupCodes,
+							verified: false,
+						};
+						// An unverified row is a setup that was left; this replaces it.
+						if (existing) {
+							await ctx.context.adapter.update({
+								model: opts.twoFactorTable,
+								update: pending,
+								where: [{ field: "id", value: existing.id }],
+							});
+						} else {
+							await ctx.context.adapter.create({
+								model: opts.twoFactorTable,
+								data: { ...pending, userId: user.id },
+							});
+						}
+						return ctx.json({
+							method: "passkey" as const,
+							backupCodes: backupCodes.backupCodes,
+						});
 					}
 
-					if (method === "otp" || method === "passkey") {
+					if (method === "otp") {
 						if (!user.twoFactorEnabled) {
 							await discardUnfinishedEnrollment(
 								ctx,
@@ -258,7 +304,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						await ctx.context.internalAdapter.deleteSession(
 							ctx.context.session.session.token,
 						);
-						return ctx.json({ method });
+						return ctx.json({ method: "otp" as const });
 					}
 
 					const existingTwoFactor =
@@ -266,7 +312,13 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							model: opts.twoFactorTable,
 							where: [{ field: "userId", value: user.id }],
 						});
-					if (existingTwoFactor && existingTwoFactor.verified !== false) {
+					// A verified row without a secret holds backup codes only: an
+					// authenticator app can still be added to it.
+					if (
+						existingTwoFactor &&
+						existingTwoFactor.verified !== false &&
+						existingTwoFactor.secret !== BACKUP_CODES_ONLY
+					) {
 						throw APIError.from(
 							"BAD_REQUEST",
 							TWO_FACTOR_ERROR_CODES.TOTP_ALREADY_ENABLED,
@@ -600,20 +652,23 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						 * totp requires per-user setup, so we check
 						 * that the user actually has a secret stored.
 						 */
-						if (!options?.totpOptions?.disable) {
-							const userTotpSecret =
-								await ctx.context.adapter.findOne<TwoFactorTable>({
-									model: opts.twoFactorTable,
-									where: [
-										{
-											field: "userId",
-											value: data.user.id,
-										},
-									],
-								});
-							if (userTotpSecret && userTotpSecret.verified !== false) {
-								twoFactorMethods.push("totp");
-							}
+						const userTwoFactor =
+							await ctx.context.adapter.findOne<TwoFactorTable>({
+								model: opts.twoFactorTable,
+								where: [
+									{
+										field: "userId",
+										value: data.user.id,
+									},
+								],
+							});
+						if (
+							!options?.totpOptions?.disable &&
+							userTwoFactor &&
+							userTwoFactor.verified !== false &&
+							userTwoFactor.secret !== BACKUP_CODES_ONLY
+						) {
+							twoFactorMethods.push("totp");
 						}
 
 						/**
@@ -638,6 +693,9 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						return ctx.json({
 							twoFactorRedirect: true,
 							twoFactorMethods,
+							// Backup codes are not a method of their own, and not every
+							// account has them: only one with an app or a passkey setup.
+							twoFactorBackupCodes: !!userTwoFactor,
 						});
 					}),
 				}),

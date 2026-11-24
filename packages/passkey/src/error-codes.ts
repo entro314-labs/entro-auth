@@ -4,6 +4,7 @@ export const PASSKEY_ERROR_CODES = defineErrorCodes({
 	ORIGIN_NOT_CONFIGURED:
 		"Passkey origin is not configured. Set the `origin` option of the passkey plugin or configure `baseURL`.",
 	CHALLENGE_NOT_FOUND: "Challenge not found",
+	SIGN_IN_DISABLED: "Signing in with a passkey alone is turned off",
 	ONLY_SECOND_FACTOR:
 		"This passkey is the account's only second factor. Add another, or turn two-factor off, before removing it.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
