@@ -177,7 +177,12 @@ async function checkAssertion(
 
 	const passkey = await ctx.context.adapter.findOne<Passkey>({
 		model: "passkey",
-		where: [{ field: "credentialID", value: response.id }],
+		// By account as well as by id: credential ids are not unique, so another
+		// account could register this one and shadow the real key.
+		where: [
+			{ field: "credentialID", value: response.id },
+			{ field: "userId", value: userId },
+		],
 	});
 	// Someone else's key proves who they are, not who is signing in here.
 	if (!passkey || passkey.userId !== userId) return null;
