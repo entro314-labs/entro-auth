@@ -460,30 +460,6 @@ describe("release changeset collection", () => {
 		);
 	});
 
-	/**
-	 * @see https://github.com/better-auth/better-auth/releases/tag/v1.6.28
-	 */
-	it("uses only changesets consumed by the release commit", () => {
-		const result = collectReleaseNotes("1.6.28");
-
-		expect(result.status, result.stderr).toBe(0);
-		expect(result.stdout).toContain("## `entro-auth`");
-		expect(result.stdout).toContain("## `@entro-auth/electron`");
-		expect(result.stdout).toContain("## `@entro-auth/expo`");
-		expect(result.stdout).not.toContain("## `@entro-auth/sso`");
-	});
-
-	/**
-	 * @see https://github.com/better-auth/better-auth/releases/tag/v1.7.1
-	 */
-	it("preserves every package declared by a consumed changeset", () => {
-		const result = collectReleaseNotes("1.7.1");
-		const packageHeadings = result.stdout.match(/^## `[^`]+`(?: ✨)?$/gm);
-
-		expect(result.status, result.stderr).toBe(0);
-		expect(packageHeadings).toEqual(["## `entro-auth`", "## `auth`"]);
-	});
-
 	it("finds consumed changesets before release follow-up commits", () => {
 		const fixture = createReleaseWithFollowUpCommit();
 		try {

@@ -5,6 +5,7 @@ import {
 	withSupabaseJwtClaims,
 } from "@capydb/drizzle";
 import type { EntroAuthOptions } from "@entro-auth/core";
+import { getCurrentDBAdapterAsyncLocalStorage } from "@entro-auth/core/context";
 import type {
 	DBAdapter,
 	DBTransactionAdapter,
@@ -112,10 +113,21 @@ export const capydbAdapter = (
 		const adapter = createAdapter(options);
 		const direct: DBTransactionAdapter<EntroAuthOptions> = { ...adapter };
 
-		/** Runs one operation in its own context block, or directly without `rls`. */
-		const write = <R>(
+		/**
+		 * Runs one operation in its own context block, or directly without `rls`.
+		 *
+		 * Inside a transaction core has open, the operation joins it: a cell's
+		 * pooled client holds one connection, so a second transaction could
+		 * never start while the first one waits for it.
+		 */
+		const write = async <R>(
 			operation: (scoped: DBTransactionAdapter<EntroAuthOptions>) => Promise<R>,
-		): Promise<R> => (rls ? adapter.transaction(operation) : operation(direct));
+		): Promise<R> => {
+			const storage = await getCurrentDBAdapterAsyncLocalStorage();
+			const open = storage.getStore();
+			if (open?.isTransactionActive) return operation(open.adapter);
+			return rls ? adapter.transaction(operation) : operation(direct);
+		};
 		const read = <R>(
 			operation: (scoped: DBTransactionAdapter<EntroAuthOptions>) => Promise<R>,
 		): Promise<R> => retryOnPause(() => write(operation));
