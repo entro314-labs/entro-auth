@@ -373,7 +373,12 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 					await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 				}
 				// Leave the row consumed: a valid OTP is single-use.
-				if (!session.user.twoFactorEnabled) {
+				// Whether two-factor is on comes from the database: a session can
+				// lag behind it.
+				const stored = (await ctx.context.internalAdapter.findUserById(
+					session.user.id,
+				)) as UserWithTwoFactor | null;
+				if (!stored?.twoFactorEnabled) {
 					if (!session.session) {
 						throw APIError.from(
 							"BAD_REQUEST",

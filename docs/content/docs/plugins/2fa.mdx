@@ -133,7 +133,7 @@ When `method` is `"otp"`:
 
 When a user with 2FA enabled tries to sign in via email, username, or phone number, the response object will contain `twoFactorRedirect` set to `true` and `twoFactorMethods` — an array of the 2FA methods available for the user (e.g. `["totp"]`, `["totp", "otp"]`). Use `twoFactorMethods` to decide which verification UI to show.
 
-By default, 2FA sign-in enforcement applies to the credential-based sign-in endpoints: `/sign-in/email`, `/sign-in/username`, and `/sign-in/phone-number`. Non-credential sign-in methods such as email OTP, magic link, OAuth/social, passkey, anonymous, and similar passwordless flows are not gated by 2FA by default.
+By default, 2FA sign-in enforcement applies to the credential-based sign-in endpoints: `/sign-in/email`, `/sign-in/username`, and `/sign-in/phone-number`. Non-credential sign-in methods such as email OTP, magic link, OAuth/social, passkey, anonymous, and similar passwordless flows are not gated by 2FA by default. One exception: with `passkey({ secondFactor: true })`, a passkey sign in to an account with 2FA on must have verified its user (a PIN, a fingerprint or a face); see [the passkey plugin](/docs/plugins/passkey#signing-in-with-a-passkey-alone).
 
 If your app needs to require 2FA for those sign-in methods, add custom hook handling for those endpoints and redirect users into your 2FA verification flow before treating the sign-in as complete.
 
@@ -399,6 +399,8 @@ Backup codes are generated and stored in the database. This can be used to recov
 An authenticator app setup that was started and never finished is discarded, with its backup codes, when two-factor is turned on another way (a sent code). Its codes would otherwise pass the second step of an account whose owner never saw them through. While two-factor is off no setup is in use, so whatever row is left is discarded.
 
 Starting an authenticator app setup on an account that already has two-factor on keeps the backup codes the account has, and answers with them again. A setup that is then left unfinished takes nothing away.
+
+Two setups started at the same moment do not both stand. The call whose setup is not the stored one withdraws it and answers `SETUP_ALREADY_STARTED` (409), so nobody scans a secret or keeps codes that were overwritten; start again.
 
 #### Generating Backup Codes
 

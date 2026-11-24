@@ -1,6 +1,6 @@
 import { createHMAC } from "@better-auth/utils/hmac";
 import { createOTP } from "@better-auth/utils/otp";
-import type { EntroAuthPlugin } from "@entro-auth/core";
+import type { EntroAuthPlugin, GenericEndpointContext } from "@entro-auth/core";
 import { createAuthEndpoint, createAuthMiddleware } from "@entro-auth/core/api";
 import { APIError, BASE_ERROR_CODES } from "@entro-auth/core/error";
 import { setPendingSecondFactorUser } from "@entro-auth/core/utils/auth-completion";
@@ -61,6 +61,67 @@ declare module "@entro-auth/core" {
 		};
 	}
 }
+/**
+ * Writes the row of a setup that is being started, in place of the one that
+ * was read, if there was one.
+ *
+ * Two calls at once can each write a setup: adapters run without transactions
+ * unless they are asked to, and nothing makes an account's row unique. Nobody
+ * must keep a secret or codes that are not the stored ones. So a row that was
+ * read is replaced only if it is still what was read, and a call that then
+ * does not find its own setup, and only that, withdraws it.
+ *
+ * @throws `SETUP_ALREADY_STARTED` (409) for the call that lost.
+ */
+async function writeSetup(
+	ctx: GenericEndpointContext,
+	twoFactorTable: string,
+	userId: string,
+	existing: TwoFactorTable | null,
+	setup: Pick<TwoFactorTable, "secret" | "backupCodes" | "verified">,
+) {
+	const { adapter } = ctx.context;
+	const conflict = () =>
+		APIError.from("CONFLICT", TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED);
+	let created: TwoFactorTable | null = null;
+	if (existing) {
+		const replaced = await adapter.incrementOne<TwoFactorTable>({
+			model: twoFactorTable,
+			where: [
+				{ field: "id", value: existing.id },
+				{ field: "secret", value: existing.secret },
+				{ field: "backupCodes", value: existing.backupCodes },
+			],
+			increment: {},
+			set: setup,
+		});
+		if (!replaced) throw conflict();
+	} else {
+		created = await adapter.create<Omit<TwoFactorTable, "id">, TwoFactorTable>({
+			model: twoFactorTable,
+			data: { ...setup, userId },
+		});
+	}
+	const rows = await adapter.findMany<TwoFactorTable>({
+		model: twoFactorTable,
+		where: [{ field: "userId", value: userId }],
+	});
+	const [stored] = rows;
+	if (
+		rows.length !== 1 ||
+		stored?.secret !== setup.secret ||
+		stored.backupCodes !== setup.backupCodes
+	) {
+		if (created) {
+			await adapter.delete({
+				model: twoFactorTable,
+				where: [{ field: "id", value: created.id }],
+			});
+		}
+		throw conflict();
+	}
+}
+
 /**
  * What enabling with `method: "passkey"` answers. The backup codes are there
  * when the call started a setup, and left out when the account already holds
@@ -274,65 +335,13 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							ctx.context.secretConfig,
 							backupCodeOptions,
 						);
-						const pending = {
+						// A setup that was left, or a row two-factor being off left
+						// behind: this replaces it.
+						await writeSetup(ctx, opts.twoFactorTable, user.id, existing, {
 							secret: BACKUP_CODES_ONLY,
 							backupCodes: backupCodes.encryptedBackupCodes,
 							verified: false,
-						};
-						// A setup that was left, or a row two-factor being off left
-						// behind: this replaces it.
-						const created = existing
-							? null
-							: await ctx.context.adapter.create<
-									Omit<TwoFactorTable, "id">,
-									TwoFactorTable
-								>({
-									model: opts.twoFactorTable,
-									data: { ...pending, userId: user.id },
-								});
-						if (existing) {
-							// Guarded on the codes that were read: a call that started
-							// beside this one and wrote first is not overwritten.
-							const replaced =
-								await ctx.context.adapter.incrementOne<TwoFactorTable>({
-									model: opts.twoFactorTable,
-									where: [
-										{ field: "id", value: existing.id },
-										{ field: "backupCodes", value: existing.backupCodes },
-									],
-									increment: {},
-									set: pending,
-								});
-							if (!replaced) {
-								throw APIError.from(
-									"CONFLICT",
-									TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
-								);
-							}
-						}
-						// Two calls at once can each write a setup: adapters run without
-						// transactions and nothing makes an account's row unique. Nobody
-						// must keep codes that are not the stored ones, so a call that
-						// does not find its own setup, and only that, withdraws it.
-						const rows = await ctx.context.adapter.findMany<TwoFactorTable>({
-							model: opts.twoFactorTable,
-							where: [{ field: "userId", value: user.id }],
 						});
-						if (
-							rows.length !== 1 ||
-							rows[0]?.backupCodes !== pending.backupCodes
-						) {
-							if (created) {
-								await ctx.context.adapter.delete({
-									model: opts.twoFactorTable,
-									where: [{ field: "id", value: created.id }],
-								});
-							}
-							throw APIError.from(
-								"CONFLICT",
-								TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
-							);
-						}
 						const started: PasskeySetup = {
 							method: "passkey",
 							backupCodes: backupCodes.backupCodes,
@@ -413,6 +422,19 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						key: ctx.context.secretConfig,
 						data: secret,
 					});
+					// Before two-factor is turned on below: a setup that loses to
+					// another call must leave nothing on.
+					await writeSetup(
+						ctx,
+						opts.twoFactorTable,
+						user.id,
+						existingTwoFactor,
+						{
+							secret: encryptedSecret,
+							backupCodes: backupCodes.encryptedBackupCodes,
+							verified: !!options?.skipVerificationOnEnable,
+						},
+					);
 					if (options?.skipVerificationOnEnable) {
 						const updatedUser = await ctx.context.internalAdapter.updateUser(
 							user.id,
@@ -432,23 +454,6 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						await ctx.context.internalAdapter.deleteSession(
 							ctx.context.session.session.token,
 						);
-					}
-					const totpData = {
-						secret: encryptedSecret,
-						backupCodes: backupCodes.encryptedBackupCodes,
-						verified: !!options?.skipVerificationOnEnable,
-					};
-					if (existingTwoFactor) {
-						await ctx.context.adapter.update({
-							model: opts.twoFactorTable,
-							update: totpData,
-							where: [{ field: "id", value: existingTwoFactor.id }],
-						});
-					} else {
-						await ctx.context.adapter.create({
-							model: opts.twoFactorTable,
-							data: { ...totpData, userId: user.id },
-						});
 					}
 					const totpURI = createOTP(secret, {
 						digits: options?.totpOptions?.digits || 6,
