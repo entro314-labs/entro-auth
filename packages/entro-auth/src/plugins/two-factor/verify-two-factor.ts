@@ -352,6 +352,32 @@ export async function discardUnfinishedEnrollment(
 }
 
 /**
+ * Turns two-factor off for an account and deletes its row, so that none is
+ * left behind for a later setup to trip over.
+ *
+ * @param held - The check of the account's claim this runs under.
+ * @param data - What else to write to the account in the same update.
+ */
+export async function turnTwoFactorOff(
+	ctx: GenericEndpointContext,
+	twoFactorTable: string,
+	userId: string,
+	held: () => void,
+	data: Record<string, unknown> = {},
+) {
+	const updated = await ctx.context.internalAdapter.updateUser(userId, {
+		...data,
+		twoFactorEnabled: false,
+	});
+	held();
+	await ctx.context.adapter.delete({
+		model: twoFactorTable,
+		where: [{ field: "userId", value: userId }],
+	});
+	return updated;
+}
+
+/**
  * Whether two-factor is on for an account, read from the database.
  *
  * A request's session can lag behind it: with a secondary storage the session

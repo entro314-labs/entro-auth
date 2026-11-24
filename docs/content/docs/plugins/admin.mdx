@@ -295,6 +295,8 @@ Update a user's details.
   ```
 </APIMethod>
 
+With the [two-factor plugin](/docs/plugins/2fa), `data.twoFactorEnabled` is written under the account's claim, like the account's own changes: `false` turns two-factor off and deletes its row, as `twoFactor.disable` does, and a request that arrives while the account is being changed answers `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409). Setting it to `true` asks the account for a second step at its next sign in, so only do that for an account that can take one: with `otpOptions.sendOTP` configured, or a passkey as a second factor.
+
 ### Ban User
 
 Bans a user, preventing them from signing in and revokes all of their existing sessions.
