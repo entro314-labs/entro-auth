@@ -7,6 +7,7 @@ import { passkey } from ".";
 
 const serverMocks = vi.hoisted(() => ({
 	verifyAuthenticationResponse: vi.fn(),
+	verifyRegistrationResponse: vi.fn(),
 }));
 
 vi.mock("@simplewebauthn/server", async () => {
@@ -16,6 +17,7 @@ vi.mock("@simplewebauthn/server", async () => {
 	return {
 		...actual,
 		verifyAuthenticationResponse: serverMocks.verifyAuthenticationResponse,
+		verifyRegistrationResponse: serverMocks.verifyRegistrationResponse,
 	};
 });
 
@@ -215,6 +217,7 @@ async function setup(
 
 afterEach(() => {
 	serverMocks.verifyAuthenticationResponse.mockReset();
+	serverMocks.verifyRegistrationResponse.mockReset();
 	vi.useRealTimers();
 });
 
@@ -1642,6 +1645,93 @@ describe("signing in with a passkey alone, to an account with two-factor on", ()
 		const touched = await signInByPasskey("ada-key", false);
 
 		expect(await signedInAs(touched.headers)).toBe(testUser.email);
+	});
+});
+
+/**
+ * Registering a passkey with `createSession` opens a session by that passkey
+ * alone, as signing in with it would. The same rule holds, when the request
+ * came without a session: one that is signed in has taken its second step.
+ *
+ * Who the account belongs to is not for a key that was registered a moment
+ * ago to say: the app's `resolveUser` vouches for that.
+ */
+describe("registering a passkey and signing in with it, on an account with two-factor on", () => {
+	async function register(
+		userVerified: boolean,
+		as?: (instance: Awaited<ReturnType<typeof setup>>) => Promise<Headers>,
+	) {
+		let userId = "";
+		const instance = await setup({
+			passkey: {
+				secondFactor: true,
+				registration: {
+					requireSession: false,
+					resolveUser: async () => ({ id: userId, name: "ada" }),
+				},
+			},
+		});
+		userId = instance.user.id;
+		const headers = as ? await as(instance) : new Headers({ origin: ORIGIN });
+		await instance.requireSecondStep();
+		await instance.call(headers, "/passkey/generate-register-options");
+		serverMocks.verifyRegistrationResponse.mockResolvedValueOnce({
+			verified: true,
+			registrationInfo: {
+				aaguid: "mockAAGUID",
+				credentialDeviceType: "singleDevice",
+				credentialBackedUp: false,
+				credential: {
+					id: "new-key",
+					publicKey: new Uint8Array([1, 2, 3]),
+					counter: 0,
+				},
+				userVerified,
+			},
+		});
+		const result = await instance.call(
+			headers,
+			"/passkey/verify-registration",
+			{
+				response: { id: "new-key", response: { transports: ["usb"] } },
+				createSession: true,
+			},
+		);
+		const passkeys = () =>
+			instance.ctx.adapter.count({
+				model: "passkey",
+				where: [{ field: "userId", value: instance.user.id }],
+			});
+		return { ...instance, headers, result, passkeys };
+	}
+
+	it("is refused when the key did not check who held it, and registers nothing", async () => {
+		const { headers, result, passkeys, signedInAs } = await register(false);
+
+		expect(result.status).toBe(401);
+		expect(result.body.code).toBe("USER_VERIFICATION_REQUIRED");
+		expect(await passkeys()).toBe(0);
+		expect(await signedInAs(headers)).toBeUndefined();
+	});
+
+	it("opens the session when the key checked a PIN, a fingerprint or a face", async () => {
+		const { testUser, headers, result, passkeys, signedInAs } =
+			await register(true);
+
+		expect(result.status).toBe(200);
+		expect(await passkeys()).toBe(1);
+		expect(await signedInAs(headers)).toBe(testUser.email);
+	});
+
+	it("is not asked of a request that is signed in already", async () => {
+		const { result, passkeys } = await register(
+			false,
+			// Signed in before two-factor went on: the session is its proof.
+			async (instance) => (await instance.password()).headers,
+		);
+
+		expect(result.status).toBe(200);
+		expect(await passkeys()).toBe(1);
 	});
 });
 
