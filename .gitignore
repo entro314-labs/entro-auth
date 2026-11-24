@@ -219,3 +219,6 @@ state.txt
 # Copied in by scripts/entro-license.mjs before publishing.
 /packages/*/LICENSE.md
 !/packages/agent-auth/LICENSE.md
+
+# Local notes and scratch files
+.nope/
