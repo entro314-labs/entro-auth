@@ -1,5 +1,9 @@
-import { emailOTPClient, twoFactorClient } from "entro-auth/client/plugins";
-import { emailOTP, twoFactor } from "entro-auth/plugins";
+import {
+	emailOTPClient,
+	magicLinkClient,
+	twoFactorClient,
+} from "entro-auth/client/plugins";
+import { emailOTP, magicLink, twoFactor } from "entro-auth/plugins";
 import { getTestInstance } from "entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SignIn } from "@/registry/blocks/sign-in/sign-in";
@@ -26,12 +30,18 @@ const ada = {
 async function server() {
 	const codes: { email: string; otp: string; type: string }[] = [];
 	const secondFactorCodes: string[] = [];
+	const links: string[] = [];
 	const { client, auth } = await getTestInstance(
 		{
 			plugins: [
 				emailOTP({
 					async sendVerificationOTP(message) {
 						codes.push(message);
+					},
+				}),
+				magicLink({
+					async sendMagicLink({ email }) {
+						links.push(email);
 					},
 				}),
 				twoFactor({
@@ -46,13 +56,18 @@ async function server() {
 		},
 		{
 			clientOptions: {
-				plugins: [emailOTPClient(), twoFactorClient(), cookieJar()],
+				plugins: [
+					emailOTPClient(),
+					magicLinkClient(),
+					twoFactorClient(),
+					cookieJar(),
+				],
 			},
 		},
 	);
 	await auth.api.signUpEmail({ body: ada });
 	const signedIn = async () => (await client.getSession()).data?.user.email;
-	return { client, codes, secondFactorCodes, signedIn };
+	return { client, codes, links, secondFactorCodes, signedIn };
 }
 
 describe("Iris UI SignIn on an Entro Auth client", () => {
@@ -134,5 +149,43 @@ describe("Iris UI SignIn on an Entro Auth client", () => {
 			"Password",
 		);
 		expect(await signedIn()).toBe(ada.email);
+	});
+
+	it("sends a sign-in link when that is the only way in, and simulates nothing", async () => {
+		const { client, codes, links } = await server();
+		const container = await render(
+			<SignIn {...signInHandlers(client, { methods: ["magic-link"] })} />,
+		);
+		expect(container.textContent).not.toContain("passkey");
+		expect(container.querySelector("fieldset")).toBeNull();
+
+		const email = await field(container, 'input[type="email"]');
+		await type(email, ada.email);
+		await submit(email);
+		await eventually(() => expect(links).toEqual([ada.email]));
+		await eventually(() =>
+			expect(container.textContent).toContain(
+				`We sent a sign in link to ${ada.email}`,
+			),
+		);
+		// No code was sent, and no code step pretends one was.
+		expect(codes).toHaveLength(0);
+		expect(container.querySelector(firstDigit)).toBeNull();
+	});
+
+	it("keeps the email form beside single sign-on when the link is the emailed way in", async () => {
+		const { client, links } = await server();
+		const container = await render(
+			<SignIn
+				{...signInHandlers(client, { methods: ["magic-link", "social"] })}
+				providers={["Google"]}
+			/>,
+		);
+		expect(container.querySelector("fieldset")?.textContent).toBe("Google");
+
+		const email = await field(container, 'input[type="email"]');
+		await type(email, ada.email);
+		await submit(email);
+		await eventually(() => expect(links).toEqual([ada.email]));
 	});
 });
