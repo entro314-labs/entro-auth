@@ -396,7 +396,9 @@ The sign-in answer also carries `twoFactorBackupCodes`: whether the account hold
 
 Backup codes are generated and stored in the database. This can be used to recover access to the account if the user loses access to their phone or email.
 
-An authenticator app setup that was started and never finished is discarded, with its backup codes, when two-factor is turned on another way (a sent code). Its codes would otherwise pass the second step of an account whose owner never saw them through.
+An authenticator app setup that was started and never finished is discarded, with its backup codes, when two-factor is turned on another way (a sent code). Its codes would otherwise pass the second step of an account whose owner never saw them through. While two-factor is off no setup is in use, so whatever row is left is discarded.
+
+Starting an authenticator app setup on an account that already has two-factor on keeps the backup codes the account has, and answers with them again. A setup that is then left unfinished takes nothing away.
 
 #### Generating Backup Codes
 

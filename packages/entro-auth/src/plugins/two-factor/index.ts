@@ -18,7 +18,11 @@ import { mergeSchema } from "../../db/schema";
 import { shouldRequirePassword, validatePassword } from "../../utils/password";
 import { PACKAGE_VERSION } from "../../version";
 import type { BackupCodeOptions } from "./backup-codes";
-import { backupCode2fa, generateBackupCodes } from "./backup-codes";
+import {
+	backupCode2fa,
+	generateBackupCodes,
+	getBackupCodes,
+} from "./backup-codes";
 import {
 	BACKUP_CODES_ONLY,
 	TRUST_DEVICE_COOKIE_MAX_AGE,
@@ -253,7 +257,15 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							model: opts.twoFactorTable,
 							where: [{ field: "userId", value: user.id }],
 						});
-						if (existing && existing.verified !== false) {
+						// From the database: a session can lag behind it.
+						const stored = (await ctx.context.internalAdapter.findUserById(
+							user.id,
+						)) as UserWithTwoFactor | null;
+						if (
+							existing &&
+							existing.verified !== false &&
+							stored?.twoFactorEnabled
+						) {
 							// An app or an earlier passkey setup already holds codes.
 							const unchanged: PasskeySetup = { method: "passkey" };
 							return ctx.json(unchanged);
@@ -267,18 +279,46 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							backupCodes: backupCodes.encryptedBackupCodes,
 							verified: false,
 						};
-						// An unverified row is a setup that was left; this replaces it.
+						// A setup that was left, or a row two-factor being off left
+						// behind: this replaces it.
+						const created = existing
+							? null
+							: await ctx.context.adapter.create<
+									Omit<TwoFactorTable, "id">,
+									TwoFactorTable
+								>({
+									model: opts.twoFactorTable,
+									data: { ...pending, userId: user.id },
+								});
 						if (existing) {
 							await ctx.context.adapter.update({
 								model: opts.twoFactorTable,
 								update: pending,
 								where: [{ field: "id", value: existing.id }],
 							});
-						} else {
-							await ctx.context.adapter.create({
-								model: opts.twoFactorTable,
-								data: { ...pending, userId: user.id },
-							});
+						}
+						// Two calls at once can each write a setup: adapters run without
+						// transactions and nothing makes an account's row unique. Nobody
+						// must keep codes that are not the stored ones, so a call that
+						// does not find its own setup, and only that, withdraws it.
+						const rows = await ctx.context.adapter.findMany<TwoFactorTable>({
+							model: opts.twoFactorTable,
+							where: [{ field: "userId", value: user.id }],
+						});
+						if (
+							rows.length !== 1 ||
+							rows[0]?.backupCodes !== pending.backupCodes
+						) {
+							if (created) {
+								await ctx.context.adapter.delete({
+									model: opts.twoFactorTable,
+									where: [{ field: "id", value: created.id }],
+								});
+							}
+							throw APIError.from(
+								"CONFLICT",
+								TWO_FACTOR_ERROR_CODES.SETUP_ALREADY_STARTED,
+							);
 						}
 						const started: PasskeySetup = {
 							method: "passkey",
@@ -288,13 +328,12 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 					}
 
 					if (method === "otp") {
-						if (!user.twoFactorEnabled) {
-							await discardUnfinishedEnrollment(
-								ctx,
-								opts.twoFactorTable,
-								user.id,
-							);
-						}
+						// Reads whether two-factor is on from the database itself.
+						await discardUnfinishedEnrollment(
+							ctx,
+							opts.twoFactorTable,
+							user.id,
+						);
 						const updatedUser = await ctx.context.internalAdapter.updateUser(
 							user.id,
 							{
@@ -333,10 +372,27 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							TWO_FACTOR_ERROR_CODES.TOTP_ALREADY_ENABLED,
 						);
 					}
-					const backupCodes = await generateBackupCodes(
-						ctx.context.secretConfig,
-						backupCodeOptions,
-					);
+					// With two-factor already on, the codes in the row are the ones the
+					// person kept. A setup that is started and left must not take
+					// them away, so they stay, and are shown again.
+					const kept =
+						user.twoFactorEnabled && existingTwoFactor?.backupCodes
+							? await getBackupCodes(
+									existingTwoFactor.backupCodes,
+									ctx.context.secretConfig,
+									backupCodeOptions,
+								)
+							: null;
+					const backupCodes =
+						kept && existingTwoFactor
+							? {
+									backupCodes: kept,
+									encryptedBackupCodes: existingTwoFactor.backupCodes,
+								}
+							: await generateBackupCodes(
+									ctx.context.secretConfig,
+									backupCodeOptions,
+								);
 					const secret = generateRandomString(32);
 					const encryptedSecret = await symmetricEncrypt({
 						key: ctx.context.secretConfig,

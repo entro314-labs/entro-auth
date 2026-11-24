@@ -328,17 +328,25 @@ export async function resetTwoFactorFailures(
  * setup issues backup codes at once, and they work as soon as the account has
  * two-factor on. A setup left unfinished while two-factor was off would then
  * hand whoever started it a second step the account's owner cannot see.
+ *
+ * While two-factor is off no row is in use, whatever it says of itself: rows
+ * from before the `verified` column read as verified. Whether it is off is
+ * read from the database, since a session can lag behind it.
  */
 export async function discardUnfinishedEnrollment(
 	ctx: GenericEndpointContext,
 	twoFactorTable: string,
 	userId: string,
 ): Promise<void> {
+	const user = (await ctx.context.internalAdapter.findUserById(
+		userId,
+	)) as UserWithTwoFactor | null;
+	if (!user || user.twoFactorEnabled) return;
 	const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
 		model: twoFactorTable,
 		where: [{ field: "userId", value: userId }],
 	});
-	if (twoFactor?.verified !== false) return;
+	if (!twoFactor) return;
 	await ctx.context.adapter.delete({
 		model: twoFactorTable,
 		where: [{ field: "id", value: twoFactor.id }],
