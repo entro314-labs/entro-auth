@@ -814,6 +814,18 @@ export const verifyPasskeyRegistration = (options: RequiredPassKeyOptions) => {
 							PASSKEY_ERROR_CODES.RESOLVED_USER_INVALID,
 						);
 					}
+					// A session opened here is opened by this passkey alone, as a
+					// passkey sign in is, so the same rule holds for the account
+					// the passkey ends up on. A request that came signed in has
+					// taken its second step. Before anything is stored.
+					if (ctx.body.createSession && !session) {
+						await assertPasskeyAloneIsEnough(
+							ctx,
+							options,
+							targetUserId,
+							registrationInfo.userVerified,
+						);
+					}
 
 					const user = ctx.body.createSession
 						? await ctx.context.internalAdapter.findUserById(targetUserId)

@@ -386,7 +386,7 @@ A passkey sign in is not asked for a second step. With `secondFactor` on, an acc
 Authenticators check their user when they can under the default `userVerification: "preferred"`. Two cases are not covered:
 
 * An account without a password is let through. The second step is only ever asked after a password, so it has no other way in.
-* Registering a passkey with `createSession` opens a session without this check. Your `resolveUser` decides who may do that.
+* Registering a passkey with `createSession` opens a session by that passkey alone, so the same check is made for the account the passkey ends up on, before anything is stored. A request that is already signed in is not asked, since it has taken its second step. This is the same rule, not a proof of who owns the account: a key registered a moment ago says nothing about that, and your `resolveUser` is what vouches for it.
 
 #### A key for the second step only
 
