@@ -10,13 +10,14 @@
  * packages/better-auth to packages/entro-auth and rewrites every Better Auth
  * name to its Entro Auth form. Running it a second time changes nothing.
  *
- * Taking a new upstream version (the `upstream-renamed` branch holds this
- * script's output for each upstream commit, so a merge only meets the lines
- * this fork changed by hand):
+ * Taking a new upstream version. `upstream-base` is upstream's branch plus
+ * the upstream commits cherry-picked onto it, in upstream's naming;
+ * `upstream-renamed` holds this script's output for it, so a merge only meets
+ * the lines this fork changed by hand:
  *
  *   cp scripts/entro-rename.mjs /tmp/entro-rename.mjs
  *   git fetch upstream && git switch upstream-renamed
- *   git rm -rq . && git checkout upstream/main -- .
+ *   git rm -rq . && git checkout upstream-base -- .
  *   node /tmp/entro-rename.mjs && pnpm install --lockfile-only
  *   git add -A && git commit -m "chore: rename upstream <sha>"
  *   git switch main && git merge upstream-renamed
