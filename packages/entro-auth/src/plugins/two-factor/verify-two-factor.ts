@@ -352,18 +352,29 @@ export async function discardUnfinishedEnrollment(
 		where: [{ field: "userId", value: userId }],
 	});
 	held?.();
-	for (const row of rows) {
-		// Each as it was seen: a delete that lands late must not take a setup
-		// that was finished, or started over, since.
-		await ctx.context.adapter.consumeOne({
-			model: twoFactorTable,
-			where: [
-				{ field: "id", value: row.id },
-				{ field: "secret", value: row.secret },
-				{ field: "verified", value: row.verified ?? null },
-			],
-		});
-	}
+	for (const row of rows) await deleteRowAsSeen(ctx, twoFactorTable, row);
+}
+
+/**
+ * Deletes a two-factor row if it is still what was seen under the claim. A
+ * delete that lands late must not take a setup that was finished, or started
+ * over, since: finishing changes `verified`, starting over the secret or the
+ * backup codes.
+ */
+async function deleteRowAsSeen(
+	ctx: GenericEndpointContext,
+	twoFactorTable: string,
+	row: TwoFactorTable,
+) {
+	await ctx.context.adapter.consumeOne({
+		model: twoFactorTable,
+		where: [
+			{ field: "id", value: row.id },
+			{ field: "secret", value: row.secret },
+			{ field: "backupCodes", value: row.backupCodes },
+			{ field: "verified", value: row.verified ?? null },
+		],
+	});
 }
 
 /**
@@ -382,23 +393,15 @@ export async function turnTwoFactorOff(
 	claim: TwoFactorClaim,
 	data: Record<string, unknown> = {},
 ) {
-	const row = await ctx.context.adapter.findOne<TwoFactorTable>({
+	// Every row: a database from before `userId` was unique may hold more.
+	const rows = await ctx.context.adapter.findMany<TwoFactorTable>({
 		model: twoFactorTable,
 		where: [{ field: "userId", value: userId }],
 	});
 	const updated = await claim.updateUser({ ...data, twoFactorEnabled: false });
-	if (row) {
+	for (const row of rows) {
 		held();
-		// As it was seen: a delete that lands late must not take a setup that
-		// was started over since.
-		await ctx.context.adapter.consumeOne({
-			model: twoFactorTable,
-			where: [
-				{ field: "id", value: row.id },
-				{ field: "secret", value: row.secret },
-				{ field: "backupCodes", value: row.backupCodes },
-			],
-		});
+		await deleteRowAsSeen(ctx, twoFactorTable, row);
 	}
 	return updated;
 }

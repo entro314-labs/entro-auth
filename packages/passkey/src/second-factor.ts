@@ -273,6 +273,9 @@ async function finishPasskeySetup(
 		where: [
 			{ field: "id", value: twoFactor.id },
 			{ field: "secret", value: BACKUP_CODES_ONLY },
+			// A setup that was started over has other codes: it is not the
+			// one this passkey step was sent for.
+			{ field: "backupCodes", value: twoFactor.backupCodes },
 			{ field: "verified", value: false },
 		],
 		increment: {},

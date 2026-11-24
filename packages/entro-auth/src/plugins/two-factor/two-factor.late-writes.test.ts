@@ -298,4 +298,89 @@ describe("a write that lands after its claim on the account has run out", () => 
 		});
 		expect(stored.backupCodes).toEqual(handedOut);
 	});
+
+	it("does not delete a setup that was finished after two-factor was turned off", async () => {
+		const {
+			auth,
+			adapter,
+			password,
+			rows,
+			isOn,
+			startApp,
+			turnOnBySentCodes,
+			landLate,
+		} = await signedIn();
+		const session = await turnOnBySentCodes();
+		const started = await startApp(session);
+		landLate(
+			adapter,
+			["delete", "deleteMany", "consumeOne"],
+			onTwoFactor,
+			async () =>
+				// Two-factor is off by now. The setup that is about to be
+				// deleted is finished, which turns two-factor on again.
+				auth.api.verifyTOTP({
+					body: { code: await codeFor(started.totpURI) },
+					headers: session,
+				}),
+		);
+
+		await auth.api.disableTwoFactor({
+			body: { password },
+			headers: session,
+			asResponse: true,
+		});
+
+		// On, by the app that was proved: its row is still there.
+		expect(await isOn()).toBe(true);
+		expect(await rows()).toMatchObject([{ verified: true }]);
+	});
+
+	it("does not replace a setup from before rows recorded it that was finished meanwhile", async () => {
+		const {
+			auth,
+			adapter,
+			user,
+			headers,
+			password,
+			rows,
+			isOn,
+			startApp,
+			landLate,
+			told,
+		} = await signedIn();
+		const started = await startApp();
+		await adapter.update({
+			model: "twoFactor",
+			where: [{ field: "userId", value: user.id }],
+			update: { verified: null },
+		});
+		const [before] = await rows();
+		landLate(
+			adapter,
+			["incrementOne"],
+			(query) =>
+				query.model === "twoFactor" &&
+				"secret" in ((query.set ?? {}) as Record<string, unknown>),
+			async () =>
+				auth.api.verifyTOTP({
+					body: { code: await codeFor(started.totpURI) },
+					headers,
+				}),
+		);
+
+		const restarted = await auth.api.enableTwoFactor({
+			body: { password },
+			headers,
+			asResponse: true,
+		});
+
+		expect(await told(restarted)).toMatchObject({
+			status: 409,
+			code: "SETUP_ALREADY_STARTED",
+		});
+		// On, over the app that was proved, not over one nobody has scanned.
+		expect(await isOn()).toBe(true);
+		expect(await rows()).toEqual([{ ...before, verified: true }]);
+	});
 });
