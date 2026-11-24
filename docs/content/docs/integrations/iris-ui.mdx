@@ -91,7 +91,7 @@ Its sign up is a sign in by emailed code with a new address: the `emailOTP` plug
 
 ### Two-factor
 
-With the [`twoFactor`](/docs/plugins/2fa) plugin and `twoFactorClient`, a password sign in to an account with two-factor on is answered with a second step. The block opens it and offers what the account has: a passkey such as a security key (with `passkey({ secondFactor: true })` and `passkeyClient`), the authenticator app, a sent code (when `otpOptions.sendOTP` is set), and a backup code when there is an authenticator app. A passkey is offered first. Sign in by emailed code, link, passkey or single sign-on is not asked for a second step: the server asks only after a password. An account with two-factor on can therefore still get in by those other methods, so leave out the ones you do not want as a way around it.
+With the [`twoFactor`](/docs/plugins/2fa) plugin and `twoFactorClient`, a password sign in to an account with two-factor on is answered with a second step. The block opens it and offers what the account has: a passkey such as a security key (with `passkey({ secondFactor: true })` and `passkeyClient`), the authenticator app, a sent code (when `otpOptions.sendOTP` is set), and a backup code when the account holds some (they come with an authenticator app or a passkey setup). A passkey is offered first. Sign in by emailed code, link, passkey or single sign-on is not asked for a second step: the server asks only after a password. An account with two-factor on can therefore still get in by those other methods, so leave out the ones you do not want as a way around it.
 
 <Callout type="warn">
   Do not set `twoFactorPage` on `twoFactorClient`. The client would send the browser there, away from the block's own second step.
@@ -230,7 +230,18 @@ export default function SecurityPage() {
 | `sessions`    | none                                  | none                                      |
 | `connections` | `socialProviders`                     | none; pass the block the same `providers` |
 
-Two-factor is turned on by the first code from the authenticator app. The block shows the setup address as a QR code, the same key to type in, and the backup codes. Sessions are named from their user agent ("Chrome on macOS"), with the address and the date of their last use; `formatDate` changes how the date reads.
+Two-factor is turned on by the first code from the authenticator app. The block shows the setup address as a QR code, the same key to type in, and the backup codes.
+
+To offer a passkey as the second step as well, name the methods. It needs `passkey({ secondFactor: true })` on the server and `passkeyClient`:
+
+```tsx
+const options: AccountSecurityOptions = {
+	sections,
+	twoFactorMethods: ["totp", "passkey"],
+};
+```
+
+Pass the same options to `loadAccountSecurity` and `accountSecurityHandlers`. The block then asks which second step to turn on. A passkey is offered only to an account that has one; its setup shows the backup codes and a button that runs the passkey ceremony, and two-factor is on once the passkey has been used. Sessions are named from their user agent ("Chrome on macOS"), with the address and the date of their last use; `formatDate` changes how the date reads.
 
 ## Organization members
 
