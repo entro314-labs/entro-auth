@@ -1,5 +1,20 @@
 # @better-auth/core
 
+## 1.8.0-beta.12
+
+### Minor Changes
+
+- 3a4898a: Add `session.cookieCache.claims`: derived claims, such as the person's role in their active organization, carried in the cookie cache and read without a database by `getCookieCache`.
+- ca0f049: Let `internalAdapter.updateUser` take a guard: `updateUser(userId, data, { where, missed })` makes the update conditional on the row, checked by the write itself in one statement, and throws what `missed` returns when the row no longer holds it. Nothing is written then and no database hook runs after. A plugin that decided on the row's state can so make a write that lands late change nothing.
+
+### Patch Changes
+
+- f165c71: After-commit hooks queued with `onError` now still run when an earlier queued hook throws.
+- 42c936c: Deleting a user no longer reports success when a database read fails, a `user.delete.before` hook vetoes the delete, or the database skips it without an error. A failed read now surfaces as an error. A veto or a skipped delete answers `FAILED_TO_DELETE_USER` and keeps the user's sessions and accounts, on databases with transactions for a skipped delete. `user.delete.before` now runs before the session and account deletes.
+- 0ed0d40: Accept UUID versions 1 to 8 for a row created with `forceAllowId`. A version 7 id, which databases hand out, was replaced with a new one.
+- 42c936c: Revoking all of a user's sessions now fails when `secondaryStorage` cannot clean up the cached sessions, after the remaining delete hooks have run. Previously the call reported success, and the cached sessions could keep working until they expired.
+- 307a0d7: Fixed the Drizzle schema check being dropped when a project resolves two copies of `@entro314labs/entro-auth-core`, for example one per `better-call` peer version. Schema checks registered by an adapter are now visible to every copy that includes this fix.
+
 ## 1.8.0-beta.11
 
 ### Minor Changes
