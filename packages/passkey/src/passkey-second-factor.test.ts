@@ -22,6 +22,12 @@ vi.mock("@simplewebauthn/server", async () => {
 const ORIGIN = "http://localhost:3000";
 const api = (path: string) => `${ORIGIN}/api/auth${path}`;
 
+/** The session token a browser holds, read from its cookie. */
+const sessionToken = (headers: Headers) => {
+	const cookie = /session_token=([^;]+)/.exec(headers.get("cookie") ?? "");
+	return decodeURIComponent(cookie?.[1] ?? "").split(".")[0] ?? "";
+};
+
 const assertion = (credentialID: string) => ({
 	id: credentialID,
 	rawId: credentialID,
@@ -44,9 +50,35 @@ async function setup(
 		passkey?: PasskeyOptions;
 		sendOTP?: boolean;
 		cookieCache?: boolean;
+		/** Sessions are then served from this store, not from the database. */
+		secondaryStorage?: boolean;
 	} = {},
 ) {
+	const stored = new Map<string, string>();
 	const instance = await getTestInstance({
+		...(options.secondaryStorage
+			? {
+					secondaryStorage: {
+						get: (key) => stored.get(key) ?? null,
+						set: (key, value) => {
+							stored.set(key, value);
+						},
+						delete: (key) => {
+							stored.delete(key);
+						},
+						getAndDelete: (key) => {
+							const value = stored.get(key) ?? null;
+							stored.delete(key);
+							return value;
+						},
+						increment: (key) => {
+							const count = Number(stored.get(key) ?? 0) + 1;
+							stored.set(key, String(count));
+							return count;
+						},
+					},
+				}
+			: {}),
 		...(options.cookieCache
 			? { session: { cookieCache: { enabled: true, maxAge: 300 } } }
 			: {}),
@@ -133,6 +165,22 @@ async function setup(
 	};
 	const signedInAs = async (headers: Headers) =>
 		(await call(headers, "/get-session")).body?.user?.email;
+	/** A passkey sign in on its own: no password before it. */
+	const signInByPasskey = async (
+		credentialID: string,
+		userVerified: boolean,
+	) => {
+		const headers = new Headers({ origin: ORIGIN });
+		await call(headers, "/passkey/generate-authenticate-options");
+		serverMocks.verifyAuthenticationResponse.mockResolvedValueOnce({
+			verified: true,
+			authenticationInfo: { newCounter: 1, userVerified },
+		});
+		const result = await call(headers, "/passkey/verify-authentication", {
+			response: assertion(credentialID),
+		});
+		return { headers, ...result };
+	};
 
 	return {
 		...instance,
@@ -144,6 +192,7 @@ async function setup(
 		password,
 		answer,
 		signedInAs,
+		signInByPasskey,
 	};
 }
 
@@ -648,6 +697,28 @@ describe("turning two-factor on with a passkey", () => {
 		]);
 	});
 
+	it("turns on by what the database says, not a session that lags behind it", async () => {
+		const { user, session, answer, isOn, ctx } = await started({
+			secondaryStorage: true,
+		});
+		// The stored session says two-factor is on; the database says off.
+		await ctx.internalAdapter.updateUser(user.id, { twoFactorEnabled: true });
+		await ctx.adapter.update({
+			model: "user",
+			where: [{ field: "id", value: user.id }],
+			update: { twoFactorEnabled: false },
+		});
+		expect(
+			(await ctx.internalAdapter.findSession(sessionToken(session.headers)))
+				?.user,
+		).toMatchObject({ twoFactorEnabled: true });
+		expect(await isOn()).toBe(false);
+
+		expect((await answer(session.headers, "ada-key")).status).toBe(200);
+
+		expect(await isOn()).toBe(true);
+	});
+
 	it("does not overwrite a setup that another request replaced first", async () => {
 		const { user, testUser, session, call, ctx } = await started();
 		const find = ctx.adapter.findOne.bind(ctx.adapter);
@@ -891,6 +962,96 @@ describe("an account whose second step is a passkey", () => {
 				where: [{ field: "userId", value: user.id }],
 			}),
 		).toBe(1);
+	});
+});
+
+describe("signing in with a passkey alone, to an account with two-factor on", () => {
+	async function withTwoFactor(options?: Parameters<typeof setup>[0]) {
+		const instance = await setup(options);
+		await instance.requireSecondStep();
+		await instance.addPasskey(instance.user.id, "ada-key");
+		return instance;
+	}
+
+	it("is refused when the key did not check who held it", async () => {
+		const { signInByPasskey, signedInAs } = await withTwoFactor();
+
+		const touched = await signInByPasskey("ada-key", false);
+
+		expect(touched.status).toBe(401);
+		expect(touched.body.code).toBe("USER_VERIFICATION_REQUIRED");
+		expect(await signedInAs(touched.headers)).toBeUndefined();
+	});
+
+	it("signs in when the key checked a PIN, a fingerprint or a face", async () => {
+		const { testUser, signInByPasskey, signedInAs } = await withTwoFactor();
+
+		const verified = await signInByPasskey("ada-key", true);
+
+		expect(verified.status).toBe(200);
+		expect(await signedInAs(verified.headers)).toBe(testUser.email);
+	});
+
+	it("is not asked of an account with two-factor off", async () => {
+		const { user, testUser, addPasskey, signInByPasskey, signedInAs } =
+			await setup();
+		await addPasskey(user.id, "ada-key");
+
+		const touched = await signInByPasskey("ada-key", false);
+
+		expect(await signedInAs(touched.headers)).toBe(testUser.email);
+	});
+
+	it("lets an account without a password in, which has no other way", async () => {
+		const { ctx, user, testUser, signInByPasskey, signedInAs } =
+			await withTwoFactor();
+		await ctx.adapter.deleteMany({
+			model: "account",
+			where: [{ field: "userId", value: user.id }],
+		});
+
+		const touched = await signInByPasskey("ada-key", false);
+
+		expect(await signedInAs(touched.headers)).toBe(testUser.email);
+	});
+
+	it("is left as it was when passkeys are not a second factor", async () => {
+		const { testUser, signInByPasskey, signedInAs } = await withTwoFactor({
+			passkey: {},
+		});
+
+		const touched = await signInByPasskey("ada-key", false);
+
+		expect(await signedInAs(touched.headers)).toBe(testUser.email);
+	});
+});
+
+describe("changing passkeys with a session that was revoked", () => {
+	it("is refused, though the browser still holds a cached cookie", async () => {
+		const { ctx, user, testUser, addPasskey, password, call, signedInAs } =
+			await setup({ cookieCache: true });
+		const key = await addPasskey(user.id, "ada-key");
+		const session = await password();
+		await ctx.internalAdapter.deleteSession(sessionToken(session.headers));
+		// The cached cookie still reads as a session.
+		expect(await signedInAs(session.headers)).toBe(testUser.email);
+
+		const renamed = await call(session.headers, "/passkey/update-passkey", {
+			id: key.id,
+			name: "renamed",
+		});
+		const removed = await call(session.headers, "/passkey/delete-passkey", {
+			id: key.id,
+		});
+
+		expect(renamed.status).toBe(401);
+		expect(removed.status).toBe(401);
+		expect(
+			await ctx.adapter.findOne<Passkey>({
+				model: "passkey",
+				where: [{ field: "id", value: key.id }],
+			}),
+		).toMatchObject({ name: "ada-key" });
 	});
 });
 

@@ -326,7 +326,7 @@ You can delete a passkey by calling `passkey.delete` and providing the passkey I
 
 ### A passkey as the second factor
 
-Signing in with a passkey alone never asks for a second step. A passkey can also be that second step, after a password: a security key, or the platform authenticator of the device.
+A passkey can be the second step after a password: a security key, or the platform authenticator of the device.
 
 Turn it on beside the [two-factor plugin](/docs/plugins/2fa):
 
@@ -374,6 +374,17 @@ The step is the two-factor plugin's own challenge, so it shares its rules:
 * Each WebAuthn challenge is answered once.
 
 The last passkey of an account cannot be deleted while it is the account's only second step. Add another passkey, an authenticator app or a sent code, or turn two-factor off first. The account is read from the database for this check, not from a cached session, and the check runs again after the delete: of two requests that remove the last two passkeys at the same moment, at least one is refused.
+
+Deleting or renaming a passkey reads the session from the database, so a session that was revoked cannot change passkeys from a browser that still holds a cached cookie.
+
+#### Signing in with a passkey alone
+
+A passkey sign in is not asked for a second step. With `secondFactor` on, an account that has two-factor on can therefore sign in with a passkey alone only when the passkey checked who was holding it, with a PIN, a fingerprint or a face. That is the key and one thing more. A key that was only touched is one factor, and the sign in is refused with `USER_VERIFICATION_REQUIRED`: the person signs in with their password and takes the second step.
+
+Authenticators check their user when they can under the default `userVerification: "preferred"`. Two cases are not covered:
+
+* An account without a password is let through. The second step is only ever asked after a password, so it has no other way in.
+* Registering a passkey with `createSession` opens a session without this check. Your `resolveUser` decides who may do that.
 
 #### A key for the second step only
 
