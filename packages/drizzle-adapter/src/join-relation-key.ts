@@ -12,10 +12,8 @@ export type DrizzleRelationRegistry = Readonly<
 >;
 
 /**
- * Reads the relation registry used to build Drizzle relational queries.
- *
- * - Drizzle 0.x (Relations v1): `db._.schema`
- * - Drizzle 1.x (Relations v2): `db._.relations`
+ * Reads the relation registry used to build Drizzle relational queries,
+ * `db._.relations`.
  */
 export function buildRelationKeysByModel(
 	relationRegistry: DrizzleRelationRegistry | undefined,

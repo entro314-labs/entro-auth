@@ -1,4 +1,4 @@
-import { relations, sql } from "drizzle-orm";
+import { defineRelationsPart, sql } from "drizzle-orm";
 import {
   pgTable,
   text,
@@ -113,29 +113,46 @@ export const twoFactor = pgTable(
   ],
 );
 
-export const custom_userRelations = relations(custom_user, ({ many }) => ({
-  custom_sessions: many(custom_session),
-  custom_accounts: many(custom_account),
-  twoFactors: many(twoFactor),
-}));
-
-export const custom_sessionRelations = relations(custom_session, ({ one }) => ({
-  custom_user: one(custom_user, {
-    fields: [custom_session.userId],
-    references: [custom_user.id],
+export const authRelations = defineRelationsPart(
+  {
+    custom_user,
+    custom_session,
+    custom_account,
+    custom_verification,
+    twoFactor,
+  },
+  (r) => ({
+    custom_user: {
+      custom_sessions: r.many.custom_session({
+        from: r.custom_user.id,
+        to: r.custom_session.userId,
+      }),
+      custom_accounts: r.many.custom_account({
+        from: r.custom_user.id,
+        to: r.custom_account.userId,
+      }),
+      twoFactors: r.many.twoFactor({
+        from: r.custom_user.id,
+        to: r.twoFactor.userId,
+      }),
+    },
+    custom_session: {
+      custom_user: r.one.custom_user({
+        from: r.custom_session.userId,
+        to: r.custom_user.id,
+      }),
+    },
+    custom_account: {
+      custom_user: r.one.custom_user({
+        from: r.custom_account.userId,
+        to: r.custom_user.id,
+      }),
+    },
+    twoFactor: {
+      custom_user: r.one.custom_user({
+        from: r.twoFactor.userId,
+        to: r.custom_user.id,
+      }),
+    },
   }),
-}));
-
-export const custom_accountRelations = relations(custom_account, ({ one }) => ({
-  custom_user: one(custom_user, {
-    fields: [custom_account.userId],
-    references: [custom_user.id],
-  }),
-}));
-
-export const twoFactorRelations = relations(twoFactor, ({ one }) => ({
-  custom_user: one(custom_user, {
-    fields: [twoFactor.userId],
-    references: [custom_user.id],
-  }),
-}));
+);

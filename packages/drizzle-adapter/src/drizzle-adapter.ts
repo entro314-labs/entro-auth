@@ -28,7 +28,6 @@ import {
 	is,
 	isNotNull,
 	isNull,
-	like,
 	lt,
 	lte,
 	ne,
@@ -43,8 +42,8 @@ import {
 	getOneToOneRelationKey,
 } from "./join-relation-key";
 import {
+	escapedLike,
 	insensitiveEq,
-	insensitiveIlike,
 	insensitiveInArray,
 	insensitiveNe,
 	insensitiveNotInArray,
@@ -55,18 +54,41 @@ export interface DB {
 	[key: string]: any;
 }
 
-/**
- * Derive the number of affected rows from a Drizzle write result.
- *
- * Drizzle returns the raw per-driver result for a non-returning write, so the
- * count lives under a different field per driver: node-postgres / neon expose
- * `rowCount`, postgres-js / bun-sql carry `count` on an Array subclass, mysql2
- * reports `affectedRows` (in a result-header array), planetscale and other
- * serverless drivers use `rowsAffected`, better-sqlite3 uses `changes`, and
- * Cloudflare D1 nests the count under `meta.changes`. This normalizes them so
- * write methods that depend on affected rows honor the adapter contract instead
- * of leaking the raw driver result.
- */
+function escapeLikePattern(
+	value: string | number | boolean | string[] | number[] | Date | null,
+): string {
+	if (value == null) return "";
+	// Escape the backslash first so the `\` added for `%` and `_` is not
+	// re-escaped, and a literal backslash in the input stays literal under the
+	// `ESCAPE '\'` clause.
+	return String(value)
+		.replace(/\\/g, "\\\\")
+		.replace(/%/g, "\\%")
+		.replace(/_/g, "\\_");
+}
+
+function readDriverRowCount(result: unknown): unknown {
+	if (!result || typeof result !== "object") return undefined;
+	if ("affectedRows" in result) return result.affectedRows;
+	if ("rowsAffected" in result) return result.rowsAffected;
+	if ("changes" in result) return result.changes;
+
+	// Cloudflare D1 nests the affected-row count under `meta.changes`.
+	// @see https://developers.cloudflare.com/d1/worker-api/return-object/
+	if ("meta" in result) {
+		const meta = result.meta;
+		if (meta && typeof meta === "object" && "changes" in meta) {
+			return meta.changes;
+		}
+	}
+
+	return undefined;
+}
+
+function hasDriverRowCount(result: unknown): boolean {
+	return readDriverRowCount(result) !== undefined;
+}
+
 function getAffectedRowCount(
 	result: unknown,
 	operation: "updateMany" | "deleteMany" | "consumeOne",
@@ -82,8 +104,6 @@ function getAffectedRowCount(
 		typeof (result as { count?: unknown }).count === "number"
 	) {
 		// postgres-js / bun-sql return an Array subclass carrying `count`.
-		// A non-returning write has length 0, so read this before the Array
-		// branch falls back to `result.length`.
 		count = (result as { count: number }).count;
 	} else if (Array.isArray(result)) {
 		// mysql2 returns a `[ResultSetHeader]` tuple.
@@ -106,27 +126,99 @@ function getAffectedRowCount(
 	return count;
 }
 
-function readDriverRowCount(result: unknown): unknown {
-	if (!result || typeof result !== "object") return undefined;
-	const driverResult = result as Record<string, unknown>;
-	if ("affectedRows" in driverResult) return driverResult.affectedRows;
-	if ("rowsAffected" in driverResult) return driverResult.rowsAffected;
-	if ("changes" in driverResult) return driverResult.changes;
+/**
+ * Maps a single Where entry to a drizzle SQL expression.
+ * Shared by convertWhereClause across single / AND / OR branches.
+ */
+function applyWhereOperator(
+	column: any,
+	w: Where,
+	fieldLabel: string,
+	provider: "pg" | "mysql" | "sqlite",
+): SQL<unknown> {
+	const mode = w.mode ?? "sensitive";
+	const isInsensitive =
+		mode === "insensitive" &&
+		(typeof w.value === "string" ||
+			(Array.isArray(w.value) && w.value.every((v) => typeof v === "string")));
 
-	// Cloudflare D1 nests the affected-row count under `meta.changes`.
-	// @see https://developers.cloudflare.com/d1/worker-api/return-object/
-	if ("meta" in driverResult) {
-		const meta = driverResult.meta;
-		if (meta && typeof meta === "object" && "changes" in meta) {
-			return meta.changes;
+	if (w.operator === "in") {
+		if (!Array.isArray(w.value)) {
+			throw new EntroAuthError(
+				`The value for the field "${fieldLabel}" must be an array when using the "in" operator.`,
+			);
 		}
+		if (isInsensitive) {
+			return insensitiveInArray(column, w.value as string[]);
+		}
+		return inArray(column, w.value);
 	}
-
-	return undefined;
-}
-
-function hasDriverRowCount(result: unknown): boolean {
-	return readDriverRowCount(result) !== undefined;
+	if (w.operator === "not_in") {
+		if (!Array.isArray(w.value)) {
+			throw new EntroAuthError(
+				`The value for the field "${fieldLabel}" must be an array when using the "not_in" operator.`,
+			);
+		}
+		if (isInsensitive) {
+			return insensitiveNotInArray(column, w.value as string[]);
+		}
+		return notInArray(column, w.value);
+	}
+	const likeMode =
+		isInsensitive && typeof w.value === "string" ? "insensitive" : "sensitive";
+	if (w.operator === "contains") {
+		return escapedLike(
+			column,
+			`%${escapeLikePattern(w.value)}%`,
+			provider,
+			likeMode,
+		);
+	}
+	if (w.operator === "starts_with") {
+		return escapedLike(
+			column,
+			`${escapeLikePattern(w.value)}%`,
+			provider,
+			likeMode,
+		);
+	}
+	if (w.operator === "ends_with") {
+		return escapedLike(
+			column,
+			`%${escapeLikePattern(w.value)}`,
+			provider,
+			likeMode,
+		);
+	}
+	if (w.operator === "lt") {
+		return lt(column, w.value);
+	}
+	if (w.operator === "lte") {
+		return lte(column, w.value);
+	}
+	if (w.operator === "ne") {
+		if (w.value === null) {
+			return isNotNull(column);
+		}
+		if (isInsensitive && typeof w.value === "string") {
+			return insensitiveNe(column, w.value);
+		}
+		return ne(column, w.value);
+	}
+	if (w.operator === "gt") {
+		return gt(column, w.value);
+	}
+	if (w.operator === "gte") {
+		return gte(column, w.value);
+	}
+	// eq operator (default)
+	if (w.value === null) {
+		return isNull(column);
+	}
+	if (isInsensitive && typeof w.value === "string") {
+		return insensitiveEq(column, w.value);
+	}
+	return eq(column, w.value);
 }
 
 export interface DrizzleAdapterConfig {
@@ -188,16 +280,10 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 	let mysqlNoIdWarned = false;
 	let relationKeysByModel: RelationKeysByModel | undefined;
 	const getRelationKeysByModel = () =>
-		(relationKeysByModel ??= buildRelationKeysByModel(db._?.schema));
+		(relationKeysByModel ??= buildRelationKeysByModel(db._?.relations));
 	const createCustomAdapter =
 		(db: DB, inTransaction = false): AdapterFactoryCustomizeAdapterCreator =>
-		({
-			getFieldName,
-			getDefaultFieldName,
-			getDefaultModelName,
-			options,
-			schema: baSchema,
-		}) => {
+		({ getFieldName, getDefaultModelName, options, schema: baSchema }) => {
 			if (
 				config.provider === "mysql" &&
 				options.advanced?.database?.generateId === false &&
@@ -213,13 +299,10 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 			}
 
 			function getSchema(model: string) {
-				const schema = config.schema || db._.fullSchema;
-				if (!schema) {
-					throw new EntroAuthError(
-						"Drizzle adapter failed to initialize. Schema not found. Please provide a schema object in the adapter options object.",
-					);
-				}
-				const schemaModel = schema[model];
+				const schemaModel =
+					config.schema?.[model] ??
+					db._?.relations?.[model]?.table ??
+					db._?.fullSchema?.[model];
 				if (!schemaModel) {
 					throw new EntroAuthError(
 						`[# Drizzle Adapter]: The model "${model}" was not found in the schema object. Please pass the schema directly to the adapter options.`,
@@ -227,518 +310,14 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 				}
 				return schemaModel;
 			}
-			const withReturning = async (
-				model: string,
-				modelKey: string,
-				builder: any,
-				data: Record<string, any>,
-				where?: Where[] | undefined,
-			) => {
-				if (config.provider !== "mysql") {
-					const c = await builder.returning();
-					return c[0];
-				}
-				// MySQL's `$returningId` ties generated ids to the insert statement.
-				// Updates provide `where` and do not expose `$returningId`.
-				const serialInsert =
-					where === undefined &&
-					options.advanced?.database?.generateId === "serial";
-				const insertResult = serialInsert
-					? await builder.$returningId().execute()
-					: await builder.execute();
-				const table = getSchema(model);
-				const builderVal = builder.config?.values;
-				if (where?.length) {
-					const updatedWhere = where.map((w) => {
-						if (data[w.field] !== undefined) {
-							return { ...w, value: data[w.field] };
-						}
-						return w;
-					});
-
-					const clause = convertWhereClause(updatedWhere, model, modelKey);
-					const res = await db
-						.select()
-						.from(table)
-						.where(...clause);
-					return res[0];
-				}
-
-				const fetchInserted = async (tx: DB) => {
-					// 1. Known id from the Drizzle builder internals
-					const builderId = builderVal?.[0]?.id?.value;
-					if (builderId) {
-						const res = await tx
-							.select()
-							.from(table)
-							.where(eq(table.id, builderId))
-							.limit(1)
-							.execute();
-						return res[0] ?? null;
-					}
-
-					// 2. Known id from the data object
-					if (data.id) {
-						const res = await tx
-							.select()
-							.from(table)
-							.where(eq(table.id, data.id))
-							.limit(1)
-							.execute();
-						return res[0] ?? null;
-					}
-
-					// 3. Serial auto-increment: use the id returned by this insert.
-					const insertId = serialInsert ? insertResult?.[0]?.id : undefined;
-					if (insertId && table.id) {
-						const res = await tx
-							.select()
-							.from(table)
-							.where(eq(table.id, insertId))
-							.limit(1)
-							.execute();
-						return res[0] ?? null;
-					}
-
-					// 4. Unique column lookup via Entro Auth schema
-					const modelSchema = baSchema[modelKey]?.fields;
-					if (modelSchema) {
-						for (const [fieldKey, fieldAttr] of Object.entries(modelSchema)) {
-							if (!fieldAttr.unique) continue;
-							const dbFieldName = getFieldName({
-								model: modelKey,
-								field: fieldKey,
-							});
-							const val = data[dbFieldName];
-							if (val === undefined || val === null) continue;
-							if (!table[dbFieldName]) continue;
-							const res = await tx
-								.select()
-								.from(table)
-								.where(eq(table[dbFieldName], val))
-								.limit(1)
-								.execute();
-							if (res[0]) return res[0];
-						}
-					}
-
-					// 5. Full-field match (last resort) — LIMIT 2 to detect ambiguity
-					const conditions: SQL<unknown>[] = [];
-					for (const [key, val] of Object.entries(data)) {
-						if (val === undefined || !table[key]) continue;
-						conditions.push(
-							val === null ? isNull(table[key]) : eq(table[key], val),
-						);
-					}
-					if (conditions.length > 0) {
-						const combined = and(...conditions);
-						if (combined) {
-							const res = await tx
-								.select()
-								.from(table)
-								.where(combined)
-								.limit(2)
-								.execute();
-							if (res.length === 1) return res[0];
-						}
-					}
-
-					logger.warn(
-						`[Drizzle Adapter] Unable to safely identify the inserted "${model}" row on MySQL. ` +
-							'Enable Entro Auth ID generation or use generateId: "serial" for reliable behavior.',
-					);
-					return null;
-				};
-
-				return inTransaction
-					? fetchInserted(db)
-					: db.transaction(fetchInserted);
-			};
-			function convertWhereClause(
-				where: Where[],
-				model: string,
-				modelKey: string,
-			) {
-				const schemaModel = getSchema(model);
-				const resolveFieldName = (where: Where) => {
-					const field = getFieldName({
-						model: modelKey,
-						field: where.field,
-					});
-					if (!is(schemaModel[field], Column)) {
-						throw new EntroAuthError(
-							`The field "${where.field}" does not exist in the schema for the model "${model}". Please update your schema.`,
-						);
-					}
-					return field;
-				};
-				if (!where) return [];
-				if (where.length === 1) {
-					const w = where[0];
-					if (!w) {
-						return [];
-					}
-					const field = resolveFieldName(w);
-					const mode = w.mode ?? "sensitive";
-					const isInsensitive =
-						mode === "insensitive" &&
-						(typeof w.value === "string" ||
-							(Array.isArray(w.value) &&
-								w.value.every((v) => typeof v === "string")));
-
-					if (w.operator === "in") {
-						if (!Array.isArray(w.value)) {
-							throw new EntroAuthError(
-								`The value for the field "${w.field}" must be an array when using the "in" operator.`,
-							);
-						}
-						if (isInsensitive) {
-							return [
-								insensitiveInArray(schemaModel[field], w.value as string[]),
-							];
-						}
-						return [inArray(schemaModel[field], w.value)];
-					}
-					if (w.operator === "not_in") {
-						if (!Array.isArray(w.value)) {
-							throw new EntroAuthError(
-								`The value for the field "${w.field}" must be an array when using the "not_in" operator.`,
-							);
-						}
-						if (isInsensitive) {
-							return [
-								insensitiveNotInArray(schemaModel[field], w.value as string[]),
-							];
-						}
-						return [notInArray(schemaModel[field], w.value)];
-					}
-					if (w.operator === "contains") {
-						if (isInsensitive && typeof w.value === "string") {
-							return [
-								insensitiveIlike(
-									schemaModel[field],
-									`%${w.value}%`,
-									config.provider,
-								),
-							];
-						}
-						return [like(schemaModel[field], `%${w.value}%`)];
-					}
-					if (w.operator === "starts_with") {
-						if (isInsensitive && typeof w.value === "string") {
-							return [
-								insensitiveIlike(
-									schemaModel[field],
-									`${w.value}%`,
-									config.provider,
-								),
-							];
-						}
-						return [like(schemaModel[field], `${w.value}%`)];
-					}
-					if (w.operator === "ends_with") {
-						if (isInsensitive && typeof w.value === "string") {
-							return [
-								insensitiveIlike(
-									schemaModel[field],
-									`%${w.value}`,
-									config.provider,
-								),
-							];
-						}
-						return [like(schemaModel[field], `%${w.value}`)];
-					}
-
-					if (w.operator === "lt") {
-						return [lt(schemaModel[field], w.value)];
-					}
-
-					if (w.operator === "lte") {
-						return [lte(schemaModel[field], w.value)];
-					}
-
-					if (w.operator === "ne") {
-						if (w.value === null) {
-							return [isNotNull(schemaModel[field])];
-						}
-						if (isInsensitive && typeof w.value === "string") {
-							return [insensitiveNe(schemaModel[field], w.value)];
-						}
-						return [ne(schemaModel[field], w.value)];
-					}
-
-					if (w.operator === "gt") {
-						return [gt(schemaModel[field], w.value)];
-					}
-
-					if (w.operator === "gte") {
-						return [gte(schemaModel[field], w.value)];
-					}
-
-					// eq operator
-
-					if (w.value === null) {
-						return [isNull(schemaModel[field])];
-					}
-					if (isInsensitive && typeof w.value === "string") {
-						return [insensitiveEq(schemaModel[field], w.value)];
-					}
-					return [eq(schemaModel[field], w.value)];
-				}
-				const andGroup = where.filter(
-					(w) => w.connector === "AND" || !w.connector,
-				);
-				const orGroup = where.filter((w) => w.connector === "OR");
-
-				const andClause = and(
-					...andGroup.map((w) => {
-						const field = resolveFieldName(w);
-						const mode = w.mode ?? "sensitive";
-						const isInsensitive =
-							mode === "insensitive" &&
-							(typeof w.value === "string" ||
-								(Array.isArray(w.value) &&
-									w.value.every((v) => typeof v === "string")));
-
-						if (w.operator === "in") {
-							if (!Array.isArray(w.value)) {
-								throw new EntroAuthError(
-									`The value for the field "${w.field}" must be an array when using the "in" operator.`,
-								);
-							}
-							if (isInsensitive) {
-								return insensitiveInArray(
-									schemaModel[field],
-									w.value as string[],
-								);
-							}
-							return inArray(schemaModel[field], w.value);
-						}
-						if (w.operator === "not_in") {
-							if (!Array.isArray(w.value)) {
-								throw new EntroAuthError(
-									`The value for the field "${w.field}" must be an array when using the "not_in" operator.`,
-								);
-							}
-							if (isInsensitive) {
-								return insensitiveNotInArray(
-									schemaModel[field],
-									w.value as string[],
-								);
-							}
-							return notInArray(schemaModel[field], w.value);
-						}
-						if (w.operator === "contains") {
-							if (isInsensitive && typeof w.value === "string") {
-								return insensitiveIlike(
-									schemaModel[field],
-									`%${w.value}%`,
-									config.provider,
-								);
-							}
-							return like(schemaModel[field], `%${w.value}%`);
-						}
-						if (w.operator === "starts_with") {
-							if (isInsensitive && typeof w.value === "string") {
-								return insensitiveIlike(
-									schemaModel[field],
-									`${w.value}%`,
-									config.provider,
-								);
-							}
-							return like(schemaModel[field], `${w.value}%`);
-						}
-						if (w.operator === "ends_with") {
-							if (isInsensitive && typeof w.value === "string") {
-								return insensitiveIlike(
-									schemaModel[field],
-									`%${w.value}`,
-									config.provider,
-								);
-							}
-							return like(schemaModel[field], `%${w.value}`);
-						}
-						if (w.operator === "lt") {
-							return lt(schemaModel[field], w.value);
-						}
-						if (w.operator === "lte") {
-							return lte(schemaModel[field], w.value);
-						}
-						if (w.operator === "gt") {
-							return gt(schemaModel[field], w.value);
-						}
-						if (w.operator === "gte") {
-							return gte(schemaModel[field], w.value);
-						}
-						if (w.operator === "ne") {
-							if (w.value === null) {
-								return isNotNull(schemaModel[field]);
-							}
-							if (isInsensitive && typeof w.value === "string") {
-								return insensitiveNe(schemaModel[field], w.value);
-							}
-							return ne(schemaModel[field], w.value);
-						}
-
-						// eq operator
-
-						if (w.value === null) {
-							return isNull(schemaModel[field]);
-						}
-
-						if (isInsensitive && typeof w.value === "string") {
-							return insensitiveEq(schemaModel[field], w.value);
-						}
-
-						return eq(schemaModel[field], w.value);
-					}),
-				);
-				const orClause = or(
-					...orGroup.map((w) => {
-						const field = resolveFieldName(w);
-						const mode = w.mode ?? "sensitive";
-						const isInsensitive =
-							mode === "insensitive" &&
-							(typeof w.value === "string" ||
-								(Array.isArray(w.value) &&
-									w.value.every((v) => typeof v === "string")));
-
-						if (w.operator === "in") {
-							if (!Array.isArray(w.value)) {
-								throw new EntroAuthError(
-									`The value for the field "${w.field}" must be an array when using the "in" operator.`,
-								);
-							}
-							if (isInsensitive) {
-								return insensitiveInArray(
-									schemaModel[field],
-									w.value as string[],
-								);
-							}
-							return inArray(schemaModel[field], w.value);
-						}
-						if (w.operator === "not_in") {
-							if (!Array.isArray(w.value)) {
-								throw new EntroAuthError(
-									`The value for the field "${w.field}" must be an array when using the "not_in" operator.`,
-								);
-							}
-							if (isInsensitive) {
-								return insensitiveNotInArray(
-									schemaModel[field],
-									w.value as string[],
-								);
-							}
-							return notInArray(schemaModel[field], w.value);
-						}
-						if (w.operator === "contains") {
-							if (isInsensitive && typeof w.value === "string") {
-								return insensitiveIlike(
-									schemaModel[field],
-									`%${w.value}%`,
-									config.provider,
-								);
-							}
-							return like(schemaModel[field], `%${w.value}%`);
-						}
-						if (w.operator === "starts_with") {
-							if (isInsensitive && typeof w.value === "string") {
-								return insensitiveIlike(
-									schemaModel[field],
-									`${w.value}%`,
-									config.provider,
-								);
-							}
-							return like(schemaModel[field], `${w.value}%`);
-						}
-						if (w.operator === "ends_with") {
-							if (isInsensitive && typeof w.value === "string") {
-								return insensitiveIlike(
-									schemaModel[field],
-									`%${w.value}`,
-									config.provider,
-								);
-							}
-							return like(schemaModel[field], `%${w.value}`);
-						}
-						if (w.operator === "lt") {
-							return lt(schemaModel[field], w.value);
-						}
-						if (w.operator === "lte") {
-							return lte(schemaModel[field], w.value);
-						}
-						if (w.operator === "gt") {
-							return gt(schemaModel[field], w.value);
-						}
-						if (w.operator === "gte") {
-							return gte(schemaModel[field], w.value);
-						}
-						if (w.operator === "ne") {
-							if (w.value === null) {
-								return isNotNull(schemaModel[field]);
-							}
-							if (isInsensitive && typeof w.value === "string") {
-								return insensitiveNe(schemaModel[field], w.value);
-							}
-							return ne(schemaModel[field], w.value);
-						}
-
-						// eq operator
-
-						if (w.value === null) {
-							return isNull(schemaModel[field]);
-						}
-
-						if (isInsensitive && typeof w.value === "string") {
-							return insensitiveEq(schemaModel[field], w.value);
-						}
-						return eq(schemaModel[field], w.value);
-					}),
-				);
-
-				if (andGroup.length && orGroup.length) {
-					return [and(andClause!, orClause!)!];
-				}
-				if (andGroup.length) return [andClause!];
-				if (orGroup.length) return [orClause!];
-				return [];
-			}
-			function checkMissingFields(
-				schema: Record<string, any>,
-				model: string,
-				values: Record<string, any>,
-			) {
-				if (!schema) {
-					throw new EntroAuthError(
-						"Drizzle adapter failed to initialize. Drizzle Schema not found. Please provide a schema object in the adapter options object.",
-					);
-				}
-				for (const key in values) {
-					let fieldName: string;
-					try {
-						fieldName = getFieldName({ model, field: key });
-					} catch {
-						fieldName = key;
-					}
-					if (!schema[fieldName]) {
-						throw new EntroAuthError(
-							`The field "${key}" does not exist in the "${model}" Drizzle schema. Please update your drizzle schema or re-generate using "npx @entro-auth/cli@latest generate".`,
-						);
-					}
-				}
-			}
 
 			/**
-			 * Resolve the db.query key for a model.
+			 * Resolve the `db.query` key for a model.
 			 *
-			 * When `usePlural` is false (default), Entro Auth uses singular model
-			 * names like "user", but Drizzle's db.query is keyed by the schema
-			 * export names (often plural like "users"). This function:
-			 *
-			 * 1. Tries the model name directly (works when schema keys match)
-			 * 2. If usePlural is set, tries appending "s"
-			 * 3. Falls back to scanning config.schema to find which db.query key
-			 *    corresponds to the same table object
+			 * `db.query` is keyed by the Drizzle schema export names, which are
+			 * often plural ("users") even when Entro Auth uses singular model
+			 * names. Try the model directly, then the `usePlural` variant, then
+			 * scan the schema for the key pointing at the same table.
 			 */
 			function getQueryModel(model: string): string | null {
 				if (!db.query) return null;
@@ -752,12 +331,17 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 				if (config.schema) {
 					const targetTable = config.schema[model];
 					if (targetTable) {
-						const fullSchema = db._.fullSchema;
-						if (fullSchema) {
-							for (const key of Object.keys(db.query)) {
-								if (fullSchema[key] === targetTable) {
-									return key;
-								}
+						// `db.query` is keyed by the relations export names, so map each
+						// key back to its table to find the one for this model.
+						// `db._.relations` is the relations-v2 internal and
+						// `db._.fullSchema` the v1 RQB one, so check both to survive the
+						// drizzle-orm beta to 1.0 transition.
+						const relations = db._?.relations;
+						const fullSchema = db._?.fullSchema;
+						for (const key of Object.keys(db.query)) {
+							const table = relations?.[key]?.table ?? fullSchema?.[key];
+							if (table === targetTable) {
+								return key;
 							}
 						}
 					}
@@ -765,7 +349,6 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 
 				return null;
 			}
-
 			function getJoinRelationKey(
 				baseModel: string,
 				joinModel: string,
@@ -785,8 +368,357 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 						getDefaultModelName,
 					});
 				}
-				// Preserve the legacy Relations v1 generator rule: append "s" when usePlural is disabled.
-				return config.usePlural ? joinModel : `${joinModel}s`;
+				// Match the Relations v2 generator rule: preserve a trailing "s" when usePlural is disabled.
+				if (config.usePlural || joinModel.endsWith("s")) return joinModel;
+				return `${joinModel}s`;
+			}
+			const withReturning = async (
+				model: string,
+				modelKey: string,
+				builder: any,
+				data: Record<string, any>,
+				where?: Where[] | undefined,
+			) => {
+				if (config.provider !== "mysql") {
+					const c = await builder.returning();
+					return c[0];
+				}
+				// MySQL has no RETURNING. For serial ids, Drizzle's `$returningId`
+				// performs the insert and hands back the generated id, normalizing the
+				// per-driver result shape for us. `create` calls this without a `where`,
+				// `update` always passes one (even if empty), and `$returningId` only
+				// exists on the insert builder, so gate on the absence of `where`.
+				const isSerialInsert =
+					where === undefined &&
+					options.advanced?.database?.generateId === "serial";
+				const insertResult = isSerialInsert
+					? await builder.$returningId().execute()
+					: await builder.execute();
+				const schemaModel = getSchema(model);
+				const builderVal = builder.config?.values;
+				if (where?.length) {
+					// If we're updating a field that's in the where clause, use the new value
+					const updatedWhere = where.map((w) => {
+						// If this field was updated, use the new value for lookup
+						if (data[w.field] !== undefined) {
+							return { ...w, value: data[w.field] };
+						}
+						return w;
+					});
+
+					const clause = convertWhereClause(updatedWhere, model, modelKey);
+					const res = await db
+						.select()
+						.from(schemaModel)
+						.where(...clause);
+					return res[0];
+				}
+
+				const fetchInserted = async (tx: DB) => {
+					// 1. Known id from the Drizzle builder internals
+					const builderId = builderVal?.[0]?.id?.value;
+					if (builderId) {
+						const res = await tx
+							.select()
+							.from(schemaModel)
+							.where(eq(schemaModel.id, builderId))
+							.limit(1)
+							.execute();
+						return res[0] ?? null;
+					}
+
+					// 2. Known id from the data object
+					if (data.id) {
+						const res = await tx
+							.select()
+							.from(schemaModel)
+							.where(eq(schemaModel.id, data.id))
+							.limit(1)
+							.execute();
+						return res[0] ?? null;
+					}
+
+					// 3. Serial auto-increment: `$returningId` above gave us the generated
+					// id, so resolve the full row by it. This is connection-correct even
+					// on a pool or serverless driver, unlike a scoped LAST_INSERT_ID().
+					const insertId = isSerialInsert ? insertResult?.[0]?.id : undefined;
+					if (insertId && schemaModel.id) {
+						const res = await tx
+							.select()
+							.from(schemaModel)
+							.where(eq(schemaModel.id, insertId))
+							.limit(1)
+							.execute();
+						return res[0] ?? null;
+					}
+
+					// 4. Unique column lookup via Entro Auth schema
+					const modelSchema = baSchema[modelKey]?.fields;
+					if (modelSchema) {
+						for (const [fieldKey, fieldAttr] of Object.entries(modelSchema)) {
+							if (!fieldAttr.unique) continue;
+							const dbFieldName = getFieldName({
+								model: modelKey,
+								field: fieldKey,
+							});
+							const val = data[dbFieldName];
+							if (val === undefined || val === null) continue;
+							if (!schemaModel[dbFieldName]) continue;
+							const res = await tx
+								.select()
+								.from(schemaModel)
+								.where(eq(schemaModel[dbFieldName], val))
+								.limit(1)
+								.execute();
+							if (res[0]) return res[0];
+						}
+					}
+
+					// 5. Full-field match (last resort) — LIMIT 2 to detect ambiguity
+					const conditions: SQL<unknown>[] = [];
+					for (const [key, val] of Object.entries(data)) {
+						if (val === undefined || !schemaModel[key]) continue;
+						conditions.push(
+							val === null
+								? isNull(schemaModel[key])
+								: eq(schemaModel[key], val),
+						);
+					}
+					if (conditions.length > 0) {
+						const combined = and(...conditions);
+						if (combined) {
+							const res = await tx
+								.select()
+								.from(schemaModel)
+								.where(combined)
+								.limit(2)
+								.execute();
+							if (res.length === 1) return res[0];
+						}
+					}
+
+					logger.warn(
+						`[Drizzle Adapter] Unable to safely identify the inserted "${model}" row on MySQL. ` +
+							'Enable Entro Auth ID generation or use generateId: "serial" for reliable behavior.',
+					);
+					return null;
+				};
+
+				return inTransaction
+					? fetchInserted(db)
+					: db.transaction(fetchInserted);
+			};
+			function resolveColumn(model: string, modelKey: string, w: Where) {
+				const schemaModel = getSchema(model);
+				const field = getFieldName({ model: modelKey, field: w.field });
+				if (!is(schemaModel[field], Column)) {
+					throw new EntroAuthError(
+						`The field "${w.field}" does not exist in the schema for the model "${model}". Please update your schema.`,
+					);
+				}
+				return { column: schemaModel[field], field };
+			}
+
+			function convertWhereClause(
+				where: Where[],
+				model: string,
+				modelKey: string,
+			) {
+				if (!where) return [];
+				if (where.length === 1) {
+					const w = where[0];
+					if (!w) {
+						return [];
+					}
+					const { column } = resolveColumn(model, modelKey, w);
+					return [applyWhereOperator(column, w, w.field, config.provider)];
+				}
+				const andGroup = where.filter(
+					(w) => w.connector === "AND" || !w.connector,
+				);
+				const orGroup = where.filter((w) => w.connector === "OR");
+
+				const andClause = and(
+					...andGroup.map((w) => {
+						const { column } = resolveColumn(model, modelKey, w);
+						return applyWhereOperator(column, w, w.field, config.provider);
+					}),
+				);
+				const orClause = or(
+					...orGroup.map((w) => {
+						const { column } = resolveColumn(model, modelKey, w);
+						return applyWhereOperator(column, w, w.field, config.provider);
+					}),
+				);
+
+				// `.where()` takes one condition, so combine both groups with `and()`
+				// instead of passing two (Drizzle keeps only the first).
+				const combined = and(andClause, orClause);
+				return combined ? [combined] : [];
+			}
+
+			function convertNewWhereClause(
+				where: Where[],
+				model: string,
+				modelKey: string,
+			) {
+				const schemaModel = getSchema(model);
+				if (!where || where.length === 0) {
+					return {};
+				}
+
+				// The object filter cannot express an ESCAPE clause (LIKE) or portable
+				// case-insensitive matching, so those conditions go through `RAW`.
+				// applyWhereOperator builds the same SQL as the non-relational path,
+				// and the callback form lets Drizzle supply the aliased column.
+				const rawCondition = (w: Where, field: string) => ({
+					RAW: (table: Record<string, any>) =>
+						applyWhereOperator(table[field], w, w.field, config.provider),
+				});
+
+				const convertWhereToColumn = (w: Where) => {
+					const field = getFieldName({ model: modelKey, field: w.field });
+					if (!is(schemaModel[field], Column)) {
+						throw new EntroAuthError(
+							`The field "${w.field}" does not exist in the schema for the model "${model}". Please update your schema.`,
+						);
+					}
+
+					const columnObj: Record<string, any> = {};
+					let raw: ReturnType<typeof rawCondition> | undefined;
+
+					const isInsensitive =
+						w.mode === "insensitive" &&
+						(typeof w.value === "string" ||
+							(Array.isArray(w.value) &&
+								w.value.every((v) => typeof v === "string")));
+					const isLikeOperator =
+						w.operator === "contains" ||
+						w.operator === "starts_with" ||
+						w.operator === "ends_with";
+
+					if (isLikeOperator || isInsensitive) {
+						raw = rawCondition(w, field);
+					} else if (w.operator === "in") {
+						if (!Array.isArray(w.value)) {
+							throw new EntroAuthError(
+								`The value for the field "${w.field}" must be an array when using the "in" operator.`,
+							);
+						}
+						columnObj.in = w.value;
+					} else if (w.operator === "not_in") {
+						if (!Array.isArray(w.value)) {
+							throw new EntroAuthError(
+								`The value for the field "${w.field}" must be an array when using the "not_in" operator.`,
+							);
+						}
+						columnObj.notIn = w.value;
+					} else if (w.operator === "lt") {
+						columnObj.lt = w.value;
+					} else if (w.operator === "lte") {
+						columnObj.lte = w.value;
+					} else if (w.operator === "ne") {
+						if (w.value === null) {
+							columnObj.isNotNull = true;
+						} else {
+							columnObj.ne = w.value;
+						}
+					} else if (w.operator === "gt") {
+						columnObj.gt = w.value;
+					} else if (w.operator === "gte") {
+						columnObj.gte = w.value;
+					} else if (w.value === null) {
+						columnObj.isNull = true;
+					} else {
+						columnObj.eq = w.value;
+					}
+
+					return { field, columnObj, raw };
+				};
+
+				if (where.length === 1) {
+					const w = where[0];
+					if (!w) {
+						return {};
+					}
+					const { field, columnObj, raw } = convertWhereToColumn(w);
+					return raw ?? { [field]: columnObj };
+				}
+
+				const andGroup = where.filter(
+					(w) => w.connector === "AND" || !w.connector,
+				);
+				const orGroup = where.filter((w) => w.connector === "OR");
+
+				const result: Record<string, any> = {};
+
+				if (andGroup.length > 0) {
+					const fieldMap: Record<string, any[]> = {};
+					// RAW LIKE conditions are ANDed as siblings.
+					const rawConditions: any[] = [];
+
+					for (const w of andGroup) {
+						const { field, columnObj, raw } = convertWhereToColumn(w);
+						if (raw) {
+							rawConditions.push(raw);
+							continue;
+						}
+						if (!fieldMap[field]) {
+							fieldMap[field] = [];
+						}
+						fieldMap[field].push(columnObj);
+					}
+
+					// Build field conditions - multiple fields are implicitly ANDed
+					for (const [field, conditions] of Object.entries(fieldMap)) {
+						if (conditions.length === 1) {
+							result[field] = conditions[0];
+						} else {
+							// Multiple conditions for same field - use AND array
+							result[field] = {
+								AND: conditions,
+							};
+						}
+					}
+
+					if (rawConditions.length > 0) {
+						result.AND = rawConditions;
+					}
+				}
+
+				if (orGroup.length > 0) {
+					const orConditions: any[] = [];
+
+					for (const w of orGroup) {
+						const { field, columnObj, raw } = convertWhereToColumn(w);
+						orConditions.push(raw ?? { [field]: columnObj });
+					}
+
+					if (orConditions.length > 0) {
+						result.OR = orConditions;
+					}
+				}
+
+				return result;
+			}
+
+			function checkMissingFields(
+				schema: Record<string, any>,
+				model: string,
+				values: Record<string, any>,
+			) {
+				if (!schema) {
+					throw new EntroAuthError(
+						"Drizzle adapter failed to initialize. Drizzle Schema not found. Please provide a schema object in the adapter options object.",
+					);
+				}
+				for (const key in values) {
+					if (!schema[key]) {
+						throw new EntroAuthError(
+							`The field "${key}" does not exist in the "${model}" Drizzle schema. Please update your drizzle schema or re-generate using "npx @entro-auth/cli@latest generate".`,
+						);
+					}
+				}
 			}
 
 			return {
@@ -844,8 +776,9 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 									});
 								}
 							}
+							const clause = convertNewWhereClause(where, model, modelKey);
 							const query = db.query[queryModel].findFirst({
-								where: clause[0],
+								where: clause,
 								columns:
 									select?.length && select.length > 0
 										? select.reduce(
@@ -918,7 +851,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 							logger.info("Falling back to regular query");
 						} else {
 							let includes:
-								| Record<string, { limit: number } | boolean>
+								| Record<string, { limit: number; offset?: number } | boolean>
 								| undefined;
 
 							const renamedJoinResults: { key: string; target: string }[] = [];
@@ -947,18 +880,22 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 									});
 								}
 							}
-							let orderBy: SQL<unknown>[] | undefined = undefined;
+							let orderBy: Record<string, "asc" | "desc"> | undefined =
+								undefined;
 							if (sortBy?.field) {
-								orderBy = [
-									sortFn(
-										table[
-											getFieldName({ model: modelKey, field: sortBy?.field })
-										],
-									),
-								];
+								const fieldName = getFieldName({
+									model: modelKey,
+									field: sortBy.field,
+								});
+								orderBy = {
+									[fieldName]: sortBy.direction === "desc" ? "desc" : "asc",
+								};
 							}
+
 							const query = db.query[queryModel].findMany({
-								where: clause[0],
+								where: where
+									? convertNewWhereClause(where, model, modelKey)
+									: undefined,
 								with: includes,
 								columns:
 									select?.length && select.length > 0
@@ -1082,9 +1019,6 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 					const idColumn = table[idField];
 
 					if (config.provider === "mysql") {
-						// MySQL has no DELETE ... RETURNING. Hold the row under
-						// SELECT ... FOR UPDATE inside a transaction so concurrent
-						// claimants block until the row is gone.
 						const claimFromTransaction = async (tx: DB) => {
 							const rows = await tx
 								.select()
@@ -1102,11 +1036,13 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 								.delete(table)
 								.where(eq(idColumn, targetId))
 								.execute();
-							const count = getAffectedRowCount(delRes, "consumeOne", {
+							// This branch only runs for mysql, but route through the shared
+							// helper so the affected-row read stays in one place.
+							const delCount = getAffectedRowCount(delRes, "consumeOne", {
 								model,
 								where,
 							});
-							return count > 0 ? (target as any) : null;
+							return delCount > 0 ? (target as any) : null;
 						};
 						return inTransaction
 							? claimFromTransaction(db)
@@ -1133,10 +1069,6 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 					const idField = getFieldName({ model: modelKey, field: "id" });
 					const idColumn = table[idField];
 
-					// Build `field = field + delta` for each increment plus the absolute
-					// `set` assignments. The where clause selects and guards the row, but
-					// the mutation is pinned to a single id so a non-unique guard cannot
-					// touch more than one row (single-row contract, like consumeOne).
 					const assignments: Record<string, unknown> = {};
 					for (const [field, delta] of Object.entries(increment)) {
 						const columnName = getFieldName({ model: modelKey, field });
@@ -1161,9 +1093,6 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 					}
 
 					if (config.provider === "mysql") {
-						// MySQL has no UPDATE ... RETURNING. Hold the guarded row under
-						// SELECT ... FOR UPDATE inside a transaction so concurrent updates
-						// serialize, then read the mutated row back by id.
 						const mutateInTransaction = async (tx: DB) => {
 							const rows = await tx
 								.select()
@@ -1198,28 +1127,35 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 					if (!idColumn) {
 						return null;
 					}
-					// Pin the update to one selected id so a non-unique guard mutates at
-					// most one row, mirroring consumeOne's single-row selection.
 					const targetIds = db
 						.select({ id: idColumn })
 						.from(table)
 						.where(...clause)
 						.limit(1);
-					// The guard is repeated on the UPDATE itself, as the kysely adapter
-					// does on this path. Under READ COMMITTED, PostgreSQL re-evaluates an
-					// UPDATE's own WHERE against the new row version after waiting on a
-					// concurrent writer, but not an uncorrelated subquery's: with the
-					// guard only in `targetIds`, `id IN (...)` still matched and every
-					// waiting compare-and-swap succeeded once the first one committed
-					// (#10557). The MySQL branch above needs no such re-check: it holds
-					// the row under SELECT ... FOR UPDATE in the same transaction.
-					// ./relations-v2/index.ts carries its own copy of this method.
+					// The guard is repeated on the UPDATE itself: PostgreSQL re-checks
+					// an UPDATE's own WHERE after waiting on a concurrent writer, but not
+					// an uncorrelated subquery's, so a guard that lives only in
+					// `targetIds` is never re-evaluated (#10557). See the same code in
+					// ../drizzle-adapter.ts.
 					const updated = await db
 						.update(table)
 						.set(assignments)
 						.where(and(...clause, inArray(idColumn, targetIds)))
 						.returning();
 					return (updated[0] as any) ?? null;
+				},
+				async createSchema(props) {
+					const { generateDrizzleSchema } = await import(
+						"./generate-drizzle-schema"
+					);
+					return await generateDrizzleSchema({
+						adapterConfig: config,
+						options: options,
+						provider: config.provider,
+						camelCase: config.camelCase,
+						file: props.file,
+						tables: props.tables,
+					});
 				},
 				options: config,
 			};
@@ -1232,26 +1168,29 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 			usePlural: config.usePlural ?? false,
 			debugLogs: config.debugLogs ?? false,
 			supportsUUIDs: config.provider === "pg" ? true : false,
-			supportsJSON:
-				config.provider === "pg" // even though mysql also supports it, mysql requires to pass stringified json anyway.
-					? true
-					: false,
-			supportsArrays: config.provider === "pg" ? true : false,
+			// All providers generate schemas where Drizzle handles JSON serialization:
+			//   - PostgreSQL: native `jsonb` column.
+			//   - MySQL: `json()` column (Drizzle stringifies the driver value).
+			//   - SQLite: `text(..., { mode: "json" })` column (Drizzle stringifies).
+			// If Entro Auth also pre-stringified, the value would be JSON-encoded twice.
+			supportsJSON: true,
+			// For SQLite and MySQL, the generated schema uses JSON-mode columns
+			// (`text({ mode: "json" })` / `json()`) which means Drizzle handles
+			// serialization. So we don't need to pre-stringify arrays (which would
+			// cause double-stringification). For PostgreSQL, native arrays are used.
+			// See: https://github.com/better-auth/better-auth/issues/7440
+			supportsArrays: true,
 			customTransformInput: ({ data, fieldAttributes, model, field }) => {
 				if (fieldAttributes.type !== "date") return data;
-				const schema = config.schema || db._.fullSchema;
-				return toDriverDate(data, schema?.[model]?.[field], config.provider);
+				const table =
+					config.schema?.[model] ??
+					db._?.relations?.[model]?.table ??
+					db._?.fullSchema?.[model];
+				return toDriverDate(data, table?.[field], config.provider);
 			},
 			customTransformOutput: ({ data, fieldAttributes }) => {
-				// not all providers support dates
-				// one such example case is https://github.com/better-auth/better-auth/issues/7819
-				if (fieldAttributes.type === "date") {
-					if (data === null || data === undefined) {
-						return data;
-					}
-					return fromDriverDate(data);
-				}
-				return data;
+				if (fieldAttributes.type !== "date" || data == null) return data;
+				return fromDriverDate(data);
 			},
 			transaction:
 				(config.transaction ?? false)
@@ -1274,15 +1213,21 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 	return (options: EntroAuthOptions): DBAdapter<EntroAuthOptions> => {
 		lazyOptions = options;
 		const instance = adapter(options);
-		const schemaCheck = createSchemaCheck(
-			() =>
-				findDrizzleSchemaProblems(
-					config.schema ?? db._?.fullSchema ?? {},
-					options,
-					config.usePlural,
+		const schemaCheck = createSchemaCheck(() => {
+			const relations: Record<string, { table: unknown }> =
+				db._?.relations ?? {};
+			const schema = {
+				...db._?.fullSchema,
+				...Object.fromEntries(
+					Object.entries(relations).map(([name, relation]) => [
+						name,
+						relation.table,
+					]),
 				),
-			"drizzle",
-		);
+				...config.schema,
+			};
+			return findDrizzleSchemaProblems(schema, options, config.usePlural);
+		}, "drizzle");
 		registerSchemaCheck(instance, schemaCheck, {
 			runtimeEnabled: checksSchema(options),
 		});

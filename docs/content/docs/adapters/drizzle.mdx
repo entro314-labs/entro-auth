@@ -9,6 +9,11 @@ Drizzle ORM is a powerful and flexible ORM for Node.js and TypeScript. It provid
 
 Before getting started, make sure you have Drizzle installed and configured. For more information, see [Drizzle Documentation](https://orm.drizzle.team/docs/overview/)
 
+<Callout type="info">
+  The adapter requires Drizzle ORM v1 (`drizzle-orm@1.0.0-rc.6` or later) and
+  its Relations v2 API. Drizzle 0.x is not supported.
+</Callout>
+
 ## Installation
 
 To use the Drizzle adapter, you need to install the `@entro-auth/drizzle-adapter` package:
@@ -25,12 +30,28 @@ You can use the Drizzle adapter to connect to your database as follows.
 import { entroAuth } from "entro-auth";
 import { drizzleAdapter } from "@entro-auth/drizzle-adapter";
 import { db } from "./database.ts";
+import * as schema from "./auth-schema.ts";
 
 export const auth = entroAuth({
   database: drizzleAdapter(db, { // [!code highlight]
     provider: "sqlite", // or "pg" or "mysql" // [!code highlight]
+    schema, // [!code highlight]
   }), // [!code highlight]
   //... the rest of your config
+});
+```
+
+The generated schema exports `authRelations`, a
+[relations part](https://orm.drizzle.team/docs/relations-v2#relations-parts).
+Pass it to Drizzle, after your app's own relations if you have any:
+
+```ts title="database.ts"
+import { authRelations } from "./auth-schema.ts";
+import { relations } from "./app-schema.ts";
+
+export const db = drizzle({
+  client,
+  relations: { ...relations, ...authRelations }, // [!code highlight]
 });
 ```
 
@@ -83,39 +104,25 @@ export const auth = entroAuth({
 ```
 
 <Callout type="warn">
-  Please make sure that your Drizzle schema has the necessary relations defined.
-  If you do not see any relations in your Drizzle schema, you can manually add them using the [`relation`](https://orm.drizzle.team/docs/relations) drizzle-orm function
-  or run our latest CLI version `npx @entro-auth/cli@latest generate` to generate a new Drizzle schema with the relations.
-
-  Additionally, you're required to pass each [relation](https://orm.drizzle.team/docs/relations) through the drizzle adapter schema object.
+  Joins read the relations Drizzle was created with. Make sure the generated
+  `authRelations` is passed to `drizzle()` as shown above. If your schema file
+  has no `authRelations` export, run `npx @entro-auth/cli@latest generate` to
+  regenerate it.
 </Callout>
 
-When a table has multiple foreign keys to the same table, each relation pair
-must use a matching [`relationName`](https://orm.drizzle.team/docs/relations#disambiguating-relations).
-The CLI generates these names automatically. If you generated your schema with
-an older CLI, regenerate it or add matching names to both sides.
+When a table has several foreign keys to the same table, the CLI gives each
+relation its own key, named after the foreign key:
 
-The `relationName` prefix follows your table naming: with `usePlural: true` it
-is plural (`tests_userId`), otherwise singular (`test_userId`). Keep both sides
-identical.
-
-```ts title="schema.ts"
-export const usersRelations = relations(users, ({ many }) => ({
-  testsByUserId: many(tests, { relationName: "tests_userId" }),
-  testsByManagerId: many(tests, { relationName: "tests_managerId" }),
-}));
-
-export const testsRelations = relations(tests, ({ one }) => ({
-  user: one(users, {
-    fields: [tests.userId],
-    references: [users.id],
-    relationName: "tests_userId",
-  }),
-  manager: one(users, {
-    fields: [tests.managerId],
-    references: [users.id],
-    relationName: "tests_managerId",
-  }),
+```ts title="auth-schema.ts"
+export const authRelations = defineRelationsPart({ users, tests }, (r) => ({
+  users: {
+    testsByUserId: r.many.tests({ from: r.users.id, to: r.tests.userId }),
+    testsByManagerId: r.many.tests({ from: r.users.id, to: r.tests.managerId }),
+  },
+  tests: {
+    user: r.one.users({ from: r.tests.userId, to: r.users.id }),
+    ManagerIdUser: r.one.users({ from: r.tests.managerId, to: r.users.id }),
+  },
 }));
 ```
 
@@ -245,69 +252,6 @@ export const authSchema = pgSchema("auth");
 export const user = authSchema.table("user", {...});
 export const session = authSchema.table("session", {...});
 ```
-
-The `schemaName` option is also supported by the
-`@entro-auth/drizzle-adapter/relations-v2` adapter described below.
-
-## Drizzle Relations v2
-
-The default Drizzle adapter uses Relations v1. For Drizzle Relations v2, use
-`@entro-auth/drizzle-adapter/relations-v2`.
-
-Install the adapter:
-
-```package-install
-npm install @entro-auth/drizzle-adapter
-```
-
-Configure Entro Auth with the v2 adapter and your auth schema:
-
-```ts title="auth.ts"
-import { entroAuth } from 'entro-auth';
-import { drizzleAdapter } from '@entro-auth/drizzle-adapter/relations-v2'; // [!code highlight]
-import { db } from './db.ts';
-import * as schema from './auth-schema.ts';
-
-export const auth = entroAuth({
-	database: drizzleAdapter(db, {
-		provider: 'sqlite', // or "pg" or "mysql"
-		schema, // [!code highlight]
-	}),
-	//... the rest of your config
-});
-```
-
-Then regenerate your schema using the Entro Auth CLI:
-
-```package-install
-npx @entro-auth/cli@latest generate
-```
-
-<Callout type="info">
-  You do not need to run database migrations when upgrading to Relations v2. The
-  database structure remains the same - only the relation definitions change.
-  The schema generator will output the new v2 format automatically.
-</Callout>
-
-Merge the generated auth relations after your app's relations in your existing
-Drizzle configuration:
-
-```ts title="db.ts"
-import { authRelations } from './auth-schema.ts';
-import { relations } from './app-schema.ts';
-
-export const db = drizzle({
-	client,
-	relations: { ...relations, ...authRelations }, // [!code highlight]
-});
-```
-
-<Callout type="info">
-  `defineRelationsPart` is a partial relation definition that must be spread
-  after full `defineRelations` entries. See the
-  [Drizzle docs on relation parts](https://orm.drizzle.team/docs/relations-v2#relations-parts)
-  for details.
-</Callout>
 
 ## Additional Information
 
