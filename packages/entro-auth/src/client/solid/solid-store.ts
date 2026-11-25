@@ -19,15 +19,17 @@ export function useStore<
 	// https://github.com/nanostores/solid/issues/19
 	const unbindActivation = store.listen(() => {});
 
-	// The updater form on both, so a value that is itself a function is stored
-	// rather than called.
-	const [state, setState] = createSignal<Value>(store.get());
+	// In a box: a signal given a function takes it for a computation (Solid 2)
+	// or an updater (both), and a store's value may be a function.
+	const [state, setState] = createSignal<{ value: Value }>({
+		value: store.get(),
+	});
 
 	// `listen`, not `subscribe`: the signal already holds the current value,
 	// and a write made here, while a component is being set up, is one Solid 2
 	// refuses.
 	const unsubscribe = store.listen((newValue: Value) => {
-		setState(() => newValue);
+		setState({ value: newValue });
 	});
 
 	onCleanup(() => unsubscribe());
@@ -35,5 +37,5 @@ export function useStore<
 	// Remove temporary listener now that there is already a proper subscriber.
 	unbindActivation();
 
-	return state;
+	return () => state().value;
 }
