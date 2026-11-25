@@ -213,9 +213,10 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 		},
 		/**
 		 * A right code from someone signed in to an account with two-factor on
-		 * is proof they are there now. The session is replaced by a new one,
-		 * which is fresh: the step-up such an account would otherwise have to
-		 * sign in again for.
+		 * is proof they are there now. The session is renewed: a new token and
+		 * a new start, so it is fresh, which is the step-up such an account
+		 * would otherwise have to sign in again for. It stays the same session,
+		 * so what was issued in it (an OAuth grant, for one) stays valid.
 		 */
 		proven: async (ctx: GenericEndpointContext) => {
 			const answer = (token: string) =>
@@ -223,22 +224,17 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 					token,
 					user: parseUserOutput(ctx.context.options, session.user),
 				});
-			// Another request may have replaced this session since it was read
-			// (two right codes sent at once, or a setup finished meanwhile): there
-			// is then nothing of this session's left to renew.
-			const current = await ctx.context.internalAdapter.findSession(
+			// Nothing is renewed when another request replaced this session
+			// since it was read (two right codes sent at once, or a setup
+			// finished meanwhile), or when an update hook of the application
+			// refused. The code was right either way; the session is as it was.
+			const renewed = await ctx.context.internalAdapter.renewSession(
 				session.session.token,
 			);
-			if (!current) {
+			if (!renewed) {
 				return answer(session.session.token);
 			}
-			const renewed = await ctx.context.internalAdapter.createSession(
-				session.user.id,
-				false,
-				session.session,
-			);
 			await setSessionCookie(ctx, { session: renewed, user: session.user });
-			await ctx.context.internalAdapter.deleteSession(session.session.token);
 			return answer(renewed.token);
 		},
 		invalid,

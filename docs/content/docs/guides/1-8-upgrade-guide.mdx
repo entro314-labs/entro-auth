@@ -120,11 +120,11 @@ An account with two-factor on was held to the second step on a password sign-in 
 * If you gate those paths yourself, with a hook that re-runs the two-factor check, remove it or set `twoFactor({ enforceOn: "credentials" })`: the two would hold the same sign-in back twice.
 * `enforceOn: "credentials"` keeps the earlier scope.
 
-### A two-factor code checked while signed in counts, and replaces the session
+### A two-factor code checked while signed in counts, and renews the session
 
-`verifyTotp`, `verifyOtp` and `verifyBackupCode` called from a session that is already signed in now count a wrong code toward the account's lockout. A right code, for an account with two-factor on, replaces the session with a new one and returns its token.
+`verifyTotp`, `verifyOtp` and `verifyBackupCode` called from a session that is already signed in now count a wrong code toward the account's lockout. A right code, for an account with two-factor on, renews the session: it gets a new token, is fresh again, and stays the same session, so what was issued in it stays valid.
 
-**What to do:** a client that stores the session token itself must take the new one from the response. The replaced session is ended, so OAuth access tokens issued in it, and refresh tokens granted without `offline_access`, end as at a sign-out.
+**What to do:** a client that stores the session token itself must take the new one from the response; the old token stops working.
 
 ### Expired verification rows are cleaned up on use
 

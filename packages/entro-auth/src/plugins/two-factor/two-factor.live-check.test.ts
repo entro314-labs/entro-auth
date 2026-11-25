@@ -12,9 +12,9 @@ import type { TwoFactorTable } from "./types";
  * endpoints accept one). Two things follow from letting that mean something:
  * wrong codes are counted toward the account's lockout, as they are at a
  * sign-in, or a stolen session could guess without limit; and a right code is
- * proof that the person is there now, so the session is replaced by a fresh
- * one, which is the step-up an account with two-factor on would otherwise
- * have to sign in again for.
+ * proof that the person is there now, so the session is renewed (a new token,
+ * and fresh), which is the step-up an account with two-factor on would
+ * otherwise have to sign in again for.
  */
 
 const cookieOf = (response: Response) =>
@@ -92,7 +92,7 @@ describe("two-factor: a code checked for a signed-in session", () => {
 	it("replaces the session with a fresh one when the code is right", async () => {
 		const account = await enrolled();
 		await account.age();
-		const open = (await account.sessions()).length;
+		const before = (await account.sessions()).map(({ id }) => id).sort();
 		// What a fresh session may do, this one may not.
 		expect((await account.listSessions(account.live)).status).toBe(403);
 
@@ -106,8 +106,10 @@ describe("two-factor: a code checked for a signed-in session", () => {
 		expect(renewed).not.toBe("");
 		expect(renewed).not.toBe(account.live);
 		expect((await account.listSessions(renewed)).status).toBe(200);
-		// One session took the other's place.
-		expect(await account.sessions()).toHaveLength(open);
+		// It is the same session under a new token: none was ended, none added.
+		expect((await account.sessions()).map(({ id }) => id).sort()).toEqual(
+			before,
+		);
 		expect((await account.listSessions(account.live)).status).toBe(401);
 	});
 

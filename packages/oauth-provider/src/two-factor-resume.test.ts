@@ -106,4 +106,88 @@ describe("an authorization request waiting on a two-factor sign-in", async () =>
 		expect(back.searchParams.get("code")).toEqual(expect.any(String));
 		expect(back.searchParams.get("state")).toBe("waiting");
 	});
+
+	/**
+	 * A grant issued in a session ends with it. Checking a code from that
+	 * session renews it under a new token; it is the same session, so the
+	 * client's access token has to stay good.
+	 */
+	it("keeps a token issued in the session valid after a code is checked from it", async () => {
+		// Sign in, both steps.
+		const first = await post("/sign-in/email", {
+			email: testUser.email,
+			password: testUser.password,
+		});
+		await post("/two-factor/send-otp", {}, cookiesOf(first));
+		const signedIn = await post(
+			"/two-factor/verify-otp",
+			{ code: sentCode },
+			cookiesOf(first),
+		);
+		const session = cookiesOf(signedIn);
+
+		// The client is issued a token in that session.
+		const verifier = generateRandomString(43);
+		const authorize = new URL(`${baseURL}/api/auth/oauth2/authorize`);
+		for (const [key, value] of Object.entries({
+			client_id: client.client_id,
+			response_type: "code",
+			redirect_uri: redirectUri,
+			scope: "openid",
+			state: "issued",
+			code_challenge: await generateCodeChallenge(verifier),
+			code_challenge_method: "S256",
+		})) {
+			authorize.searchParams.set(key, value);
+		}
+		const granted = await customFetchImpl(authorize.toString(), {
+			redirect: "manual",
+			headers: { cookie: session },
+		});
+		const code = new URL(
+			granted.headers.get("location") ?? "",
+		).searchParams.get("code");
+		const form = (path: string, fields: Record<string, string>) =>
+			customFetchImpl(`${baseURL}/api/auth${path}`, {
+				method: "POST",
+				headers: { "content-type": "application/x-www-form-urlencoded" },
+				body: new URLSearchParams({
+					client_id: client.client_id,
+					client_secret: client.client_secret ?? "",
+					...fields,
+				}).toString(),
+			});
+		const tokens = (await (
+			await form("/oauth2/token", {
+				grant_type: "authorization_code",
+				code: code ?? "",
+				redirect_uri: redirectUri,
+				code_verifier: verifier,
+			})
+		).json()) as { access_token: string };
+		const active = async () =>
+			(
+				(await (
+					await form("/oauth2/introspect", {
+						token: tokens.access_token,
+						token_type_hint: "access_token",
+					})
+				).json()) as { active: boolean }
+			).active;
+		expect(await active()).toBe(true);
+
+		// A code checked from the signed-in session renews it.
+		await post("/two-factor/send-otp", {}, session);
+		const proved = await post(
+			"/two-factor/verify-otp",
+			{ code: sentCode },
+			session,
+		);
+		expect(proved.status).toBe(200);
+		const renewed = cookiesOf(proved);
+		expect(renewed).not.toBe("");
+		expect(renewed).not.toBe(session);
+
+		expect(await active()).toBe(true);
+	});
 });
