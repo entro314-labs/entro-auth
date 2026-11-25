@@ -41,4 +41,32 @@ export const bn: TranslationDictionary = {
 	VALIDATION_ERROR: "যাচাইকরণ ত্রুটি",
 	MISSING_FIELD: "এই ক্ষেত্রটি আবশ্যক",
 	PASSWORD_ALREADY_SET: "ব্যবহারকারীর পাসওয়ার্ড ইতিমধ্যে সেট করা আছে",
+	// Email OTP plugin
+	OTP_EXPIRED: "কোডের মেয়াদ শেষ হয়ে গেছে",
+	INVALID_OTP: "কোডটি সঠিক নয়",
+	TOO_MANY_ATTEMPTS: "অনেক বেশি চেষ্টা করা হয়েছে",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "একবার ব্যবহারের কোড চালু নেই",
+	OTP_NOT_CONFIGURED: "একবার ব্যবহারের কোড উপলব্ধ নয়",
+	OTP_HAS_EXPIRED: "কোডের মেয়াদ শেষ হয়ে গেছে",
+	TOTP_NOT_ENABLED: "অথেনটিকেটর অ্যাপ চালু নেই",
+	TOTP_ALREADY_ENABLED: "অথেনটিকেটর অ্যাপ ইতিমধ্যে চালু আছে",
+	TOTP_NOT_CONFIGURED: "অথেনটিকেটর অ্যাপ উপলব্ধ নয়",
+	PASSKEY_NOT_CONFIGURED: "পাসকি দ্বিতীয় ধাপ হিসেবে উপলব্ধ নয়",
+	PASSKEY_NOT_REGISTERED: "প্রথমে একটি পাসকি নিবন্ধন করুন",
+	SETUP_ALREADY_STARTED:
+		"একই সময়ে দুই-ধাপ যাচাইকরণের আরেকটি সেটআপ শুরু হয়েছিল। আবার শুরু করুন।",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"এই অ্যাকাউন্টের পাসকি বা দুই-ধাপ যাচাইকরণে আরেকটি পরিবর্তন এখনও শেষ হয়নি। আবার চেষ্টা করুন।",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"দুই-ধাপ যাচাইকরণের এই পরিবর্তনে অনেক বেশি সময় লেগেছে এবং এটি বন্ধ করা হয়েছে। এটি চালু আছে কি না দেখে আবার শুরু করুন।",
+	TWO_FACTOR_NOT_ENABLED: "দুই-ধাপ যাচাইকরণ চালু নেই",
+	BACKUP_CODES_NOT_ENABLED: "ব্যাকআপ কোড চালু নেই",
+	INVALID_BACKUP_CODE: "ব্যাকআপ কোডটি সঠিক নয়",
+	INVALID_CODE: "কোডটি সঠিক নয়",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+		"অনেক বেশি চেষ্টা করা হয়েছে। নতুন কোডের অনুরোধ করুন।",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"যাচাইকরণের অনেক বেশি ব্যর্থ চেষ্টা। আপনার অ্যাকাউন্ট সাময়িকভাবে লক করা হয়েছে। পরে আবার চেষ্টা করুন।",
+	INVALID_TWO_FACTOR_COOKIE: "সাইন-ইন ধাপটি আর বৈধ নয়। আবার সাইন ইন করুন।",
 };

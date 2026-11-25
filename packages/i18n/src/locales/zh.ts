@@ -39,4 +39,30 @@ export const zh: TranslationDictionary = {
 	VALIDATION_ERROR: "验证错误",
 	MISSING_FIELD: "此字段为必填项",
 	PASSWORD_ALREADY_SET: "用户已设置密码",
+	// Email OTP plugin
+	OTP_EXPIRED: "验证码已过期",
+	INVALID_OTP: "验证码无效",
+	TOO_MANY_ATTEMPTS: "尝试次数过多",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "一次性验证码未启用",
+	OTP_NOT_CONFIGURED: "一次性验证码不可用",
+	OTP_HAS_EXPIRED: "验证码已过期",
+	TOTP_NOT_ENABLED: "身份验证器应用未启用",
+	TOTP_ALREADY_ENABLED: "身份验证器应用已启用",
+	TOTP_NOT_CONFIGURED: "身份验证器应用不可用",
+	PASSKEY_NOT_CONFIGURED: "通行密钥不能用作第二重验证",
+	PASSKEY_NOT_REGISTERED: "请先注册通行密钥",
+	SETUP_ALREADY_STARTED: "同时开始了另一项两步验证设置，请重新开始",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"此账户的通行密钥或两步验证的另一项更改尚未完成，请重试",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"此次两步验证更改耗时过长，已被停止。请确认是否已启用，然后重新开始",
+	TWO_FACTOR_NOT_ENABLED: "两步验证未启用",
+	BACKUP_CODES_NOT_ENABLED: "备用验证码未启用",
+	INVALID_BACKUP_CODE: "备用验证码无效",
+	INVALID_CODE: "验证码无效",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "尝试次数过多，请重新获取验证码",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"验证失败次数过多，您的账户已被暂时锁定，请稍后再试",
+	INVALID_TWO_FACTOR_COOKIE: "登录步骤已失效，请重新登录",
 };

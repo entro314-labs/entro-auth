@@ -43,4 +43,32 @@ export const pl: TranslationDictionary = {
 	VALIDATION_ERROR: "Błąd walidacji",
 	MISSING_FIELD: "To pole jest wymagane",
 	PASSWORD_ALREADY_SET: "Użytkownik ma już ustawione hasło",
+	// Email OTP plugin
+	OTP_EXPIRED: "Kod wygasł",
+	INVALID_OTP: "Kod jest nieprawidłowy",
+	TOO_MANY_ATTEMPTS: "Zbyt wiele prób",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "Kody jednorazowe nie są włączone",
+	OTP_NOT_CONFIGURED: "Kody jednorazowe nie są dostępne",
+	OTP_HAS_EXPIRED: "Kod wygasł",
+	TOTP_NOT_ENABLED: "Aplikacja uwierzytelniająca nie jest włączona",
+	TOTP_ALREADY_ENABLED: "Aplikacja uwierzytelniająca jest już włączona",
+	TOTP_NOT_CONFIGURED: "Aplikacja uwierzytelniająca nie jest dostępna",
+	PASSKEY_NOT_CONFIGURED: "Klucze dostępu nie są dostępne jako drugi składnik",
+	PASSKEY_NOT_REGISTERED: "Najpierw zarejestruj klucz dostępu",
+	SETUP_ALREADY_STARTED:
+		"W tym samym czasie rozpoczęto inną konfigurację weryfikacji dwuetapowej. Zacznij od nowa.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"Inna zmiana kluczy dostępu lub weryfikacji dwuetapowej tego konta nie została jeszcze zakończona. Spróbuj ponownie.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"Ta zmiana weryfikacji dwuetapowej trwała zbyt długo i została przerwana. Sprawdź, czy jest włączona, i zacznij od nowa.",
+	TWO_FACTOR_NOT_ENABLED: "Weryfikacja dwuetapowa nie jest włączona",
+	BACKUP_CODES_NOT_ENABLED: "Kody zapasowe nie są włączone",
+	INVALID_BACKUP_CODE: "Kod zapasowy jest nieprawidłowy",
+	INVALID_CODE: "Kod jest nieprawidłowy",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "Zbyt wiele prób. Poproś o nowy kod.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"Zbyt wiele nieudanych prób. Twoje konto jest tymczasowo zablokowane. Spróbuj ponownie później.",
+	INVALID_TWO_FACTOR_COOKIE:
+		"Krok logowania nie jest już ważny. Zaloguj się ponownie.",
 };

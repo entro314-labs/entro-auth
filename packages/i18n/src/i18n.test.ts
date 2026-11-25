@@ -1,3 +1,4 @@
+import { emailOTP, twoFactor } from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { describe, expect, it } from "vitest";
 import { i18n } from ".";
@@ -534,6 +535,76 @@ describe("i18n plugin", async () => {
 					).toBeGreaterThan(0);
 				}
 			}
+		});
+	});
+
+	describe("plugin errors in the built-in locales", () => {
+		// The codes the two plugins can answer with, read from the plugins.
+		const pluginCodes = Object.keys({
+			...twoFactor().$ERROR_CODES,
+			...emailOTP({ async sendVerificationOTP() {} }).$ERROR_CODES,
+		});
+
+		it("has a message for every two-factor and email OTP code in every locale", () => {
+			expect(pluginCodes.length).toBeGreaterThan(15);
+			for (const [locale, dict] of Object.entries(locales)) {
+				for (const code of pluginCodes) {
+					const message = (dict as Record<string, string | undefined>)[code];
+					expect(
+						message?.trim().length,
+						`Locale "${locale}" has no message for "${code}"`,
+					).toBeGreaterThan(0);
+				}
+			}
+		});
+
+		it("answers a wrong emailed code in the language asked for", async () => {
+			const { auth: instance, testUser } = await getTestInstance({
+				plugins: [
+					emailOTP({ async sendVerificationOTP() {} }),
+					i18n({ translations: locales, defaultLocale: "en" }),
+				],
+			});
+			await instance.api.sendVerificationOTP({
+				body: { email: testUser.email, type: "sign-in" },
+			});
+			const response = await instance.api.signInEmailOTP({
+				body: { email: testUser.email, otp: "000000" },
+				headers: { "Accept-Language": "de" },
+				asResponse: true,
+			});
+			const body = (await response.json()) as { code: string; message: string };
+			expect(body.code).toBe("INVALID_OTP");
+			expect(body.message).toBe(locales.de.INVALID_OTP);
+			expect(body.message).not.toBe(locales.en.INVALID_OTP);
+		});
+
+		it("answers a wrong authenticator code in the language asked for", async () => {
+			const {
+				auth: instance,
+				testUser,
+				signInWithTestUser,
+			} = await getTestInstance({
+				plugins: [
+					twoFactor(),
+					i18n({ translations: locales, defaultLocale: "en" }),
+				],
+			});
+			const { headers } = await signInWithTestUser();
+			await instance.api.enableTwoFactor({
+				body: { password: testUser.password },
+				headers,
+			});
+			headers.set("Accept-Language", "el");
+			const response = await instance.api.verifyTOTP({
+				body: { code: "000000" },
+				headers,
+				asResponse: true,
+			});
+			const body = (await response.json()) as { code: string; message: string };
+			expect(body.code).toBe("INVALID_CODE");
+			expect(body.message).toBe(locales.el.INVALID_CODE);
+			expect(body.message).not.toBe(locales.en.INVALID_CODE);
 		});
 	});
 });

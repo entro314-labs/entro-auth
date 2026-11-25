@@ -42,4 +42,32 @@ export const tr: TranslationDictionary = {
 	VALIDATION_ERROR: "Doğrulama hatası",
 	MISSING_FIELD: "Bu alan gerekli",
 	PASSWORD_ALREADY_SET: "Kullanıcının şifresi zaten ayarlanmış",
+	// Email OTP plugin
+	OTP_EXPIRED: "Kodun süresi doldu",
+	INVALID_OTP: "Kod geçersiz",
+	TOO_MANY_ATTEMPTS: "Çok fazla deneme",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "Tek kullanımlık kodlar etkin değil",
+	OTP_NOT_CONFIGURED: "Tek kullanımlık kodlar kullanılamıyor",
+	OTP_HAS_EXPIRED: "Kodun süresi doldu",
+	TOTP_NOT_ENABLED: "Kimlik doğrulama uygulaması etkin değil",
+	TOTP_ALREADY_ENABLED: "Kimlik doğrulama uygulaması zaten etkin",
+	TOTP_NOT_CONFIGURED: "Kimlik doğrulama uygulaması kullanılamıyor",
+	PASSKEY_NOT_CONFIGURED: "Geçiş anahtarları ikinci adım olarak kullanılamıyor",
+	PASSKEY_NOT_REGISTERED: "Önce bir geçiş anahtarı kaydedin",
+	SETUP_ALREADY_STARTED:
+		"Aynı anda başka bir iki adımlı doğrulama kurulumu başlatıldı. Yeniden başlayın.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"Bu hesabın geçiş anahtarlarında veya iki adımlı doğrulamasında yapılan başka bir değişiklik henüz tamamlanmadı. Tekrar deneyin.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"İki adımlı doğrulamadaki bu değişiklik çok uzun sürdü ve durduruldu. Etkin olup olmadığını kontrol edin ve yeniden başlayın.",
+	TWO_FACTOR_NOT_ENABLED: "İki adımlı doğrulama etkin değil",
+	BACKUP_CODES_NOT_ENABLED: "Yedek kodlar etkin değil",
+	INVALID_BACKUP_CODE: "Yedek kod geçersiz",
+	INVALID_CODE: "Kod geçersiz",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "Çok fazla deneme. Yeni bir kod isteyin.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"Çok fazla başarısız deneme. Hesabınız geçici olarak kilitlendi. Daha sonra tekrar deneyin.",
+	INVALID_TWO_FACTOR_COOKIE:
+		"Oturum açma adımı artık geçerli değil. Yeniden oturum açın.",
 };

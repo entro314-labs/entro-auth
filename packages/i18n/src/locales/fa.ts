@@ -42,4 +42,32 @@ export const fa: TranslationDictionary = {
 	VALIDATION_ERROR: "خطای اعتبارسنجی",
 	MISSING_FIELD: "این فیلد الزامی است",
 	PASSWORD_ALREADY_SET: "کاربر از قبل رمز عبور دارد",
+	// Email OTP plugin
+	OTP_EXPIRED: "کد منقضی شده است",
+	INVALID_OTP: "کد معتبر نیست",
+	TOO_MANY_ATTEMPTS: "تعداد تلاش‌ها بیش از حد است",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "کدهای یک‌بارمصرف فعال نیستند",
+	OTP_NOT_CONFIGURED: "کدهای یک‌بارمصرف در دسترس نیستند",
+	OTP_HAS_EXPIRED: "کد منقضی شده است",
+	TOTP_NOT_ENABLED: "برنامه احراز هویت فعال نیست",
+	TOTP_ALREADY_ENABLED: "برنامه احراز هویت از قبل فعال است",
+	TOTP_NOT_CONFIGURED: "برنامه احراز هویت در دسترس نیست",
+	PASSKEY_NOT_CONFIGURED: "کلیدهای عبور به‌عنوان عامل دوم در دسترس نیستند",
+	PASSKEY_NOT_REGISTERED: "ابتدا یک کلید عبور ثبت کنید",
+	SETUP_ALREADY_STARTED:
+		"هم‌زمان راه‌اندازی دیگری برای تأیید دومرحله‌ای آغاز شده است. دوباره شروع کنید.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"تغییر دیگری در کلیدهای عبور یا تأیید دومرحله‌ای این حساب هنوز تمام نشده است. دوباره تلاش کنید.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"این تغییر در تأیید دومرحله‌ای بیش از حد طول کشید و متوقف شد. بررسی کنید که فعال است یا نه، سپس دوباره شروع کنید.",
+	TWO_FACTOR_NOT_ENABLED: "تأیید دومرحله‌ای فعال نیست",
+	BACKUP_CODES_NOT_ENABLED: "کدهای پشتیبان فعال نیستند",
+	INVALID_BACKUP_CODE: "کد پشتیبان معتبر نیست",
+	INVALID_CODE: "کد معتبر نیست",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+		"تعداد تلاش‌ها بیش از حد است. کد جدیدی درخواست کنید.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"تعداد تلاش‌های ناموفق بیش از حد است. حساب شما موقتاً قفل شده است. بعداً دوباره تلاش کنید.",
+	INVALID_TWO_FACTOR_COOKIE: "مرحله ورود دیگر معتبر نیست. دوباره وارد شوید.",
 };

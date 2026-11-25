@@ -43,4 +43,34 @@ export const de: TranslationDictionary = {
 	VALIDATION_ERROR: "Validierungsfehler",
 	MISSING_FIELD: "Dieses Feld ist erforderlich",
 	PASSWORD_ALREADY_SET: "Benutzer hat bereits ein Passwort festgelegt",
+	// Email OTP plugin
+	OTP_EXPIRED: "Der Code ist abgelaufen",
+	INVALID_OTP: "Der Code ist ungültig",
+	TOO_MANY_ATTEMPTS: "Zu viele Versuche",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "Einmalcodes sind nicht aktiviert",
+	OTP_NOT_CONFIGURED: "Einmalcodes sind nicht verfügbar",
+	OTP_HAS_EXPIRED: "Der Code ist abgelaufen",
+	TOTP_NOT_ENABLED: "Die Authenticator-App ist nicht aktiviert",
+	TOTP_ALREADY_ENABLED: "Die Authenticator-App ist bereits aktiviert",
+	TOTP_NOT_CONFIGURED: "Die Authenticator-App ist nicht verfügbar",
+	PASSKEY_NOT_CONFIGURED: "Passkeys sind als zweiter Faktor nicht verfügbar",
+	PASSKEY_NOT_REGISTERED: "Registrieren Sie zuerst einen Passkey",
+	SETUP_ALREADY_STARTED:
+		"Gleichzeitig wurde eine andere Einrichtung der Zwei-Faktor-Authentifizierung gestartet. Beginnen Sie erneut.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"Eine andere Änderung an den Passkeys oder der Zwei-Faktor-Authentifizierung dieses Kontos ist noch nicht abgeschlossen. Versuchen Sie es erneut.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"Diese Änderung der Zwei-Faktor-Authentifizierung hat zu lange gedauert und wurde abgebrochen. Prüfen Sie, ob sie aktiviert ist, und beginnen Sie dann erneut.",
+	TWO_FACTOR_NOT_ENABLED:
+		"Die Zwei-Faktor-Authentifizierung ist nicht aktiviert",
+	BACKUP_CODES_NOT_ENABLED: "Backup-Codes sind nicht aktiviert",
+	INVALID_BACKUP_CODE: "Der Backup-Code ist ungültig",
+	INVALID_CODE: "Der Code ist ungültig",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+		"Zu viele Versuche. Bitte fordern Sie einen neuen Code an.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"Zu viele fehlgeschlagene Versuche. Ihr Konto ist vorübergehend gesperrt. Bitte versuchen Sie es später erneut.",
+	INVALID_TWO_FACTOR_COOKIE:
+		"Der Anmeldeschritt ist nicht mehr gültig. Bitte melden Sie sich erneut an.",
 };

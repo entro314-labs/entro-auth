@@ -42,4 +42,33 @@ export const ko: TranslationDictionary = {
 	VALIDATION_ERROR: "유효성 검사 오류",
 	MISSING_FIELD: "이 필드는 필수입니다",
 	PASSWORD_ALREADY_SET: "사용자에게 이미 비밀번호가 설정되어 있습니다",
+	// Email OTP plugin
+	OTP_EXPIRED: "코드가 만료되었습니다",
+	INVALID_OTP: "코드가 올바르지 않습니다",
+	TOO_MANY_ATTEMPTS: "시도 횟수가 너무 많습니다",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "일회용 코드가 사용 설정되어 있지 않습니다",
+	OTP_NOT_CONFIGURED: "일회용 코드를 사용할 수 없습니다",
+	OTP_HAS_EXPIRED: "코드가 만료되었습니다",
+	TOTP_NOT_ENABLED: "인증 앱이 사용 설정되어 있지 않습니다",
+	TOTP_ALREADY_ENABLED: "인증 앱이 이미 사용 설정되어 있습니다",
+	TOTP_NOT_CONFIGURED: "인증 앱을 사용할 수 없습니다",
+	PASSKEY_NOT_CONFIGURED: "패스키를 두 번째 인증 수단으로 사용할 수 없습니다",
+	PASSKEY_NOT_REGISTERED: "먼저 패스키를 등록해 주세요",
+	SETUP_ALREADY_STARTED:
+		"다른 2단계 인증 설정이 동시에 시작되었습니다. 다시 시작해 주세요.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"이 계정의 패스키 또는 2단계 인증에 대한 다른 변경이 아직 끝나지 않았습니다. 다시 시도해 주세요.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"2단계 인증 변경이 너무 오래 걸려 중단되었습니다. 사용 설정 여부를 확인한 후 다시 시작해 주세요.",
+	TWO_FACTOR_NOT_ENABLED: "2단계 인증이 사용 설정되어 있지 않습니다",
+	BACKUP_CODES_NOT_ENABLED: "백업 코드가 사용 설정되어 있지 않습니다",
+	INVALID_BACKUP_CODE: "백업 코드가 올바르지 않습니다",
+	INVALID_CODE: "코드가 올바르지 않습니다",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+		"시도 횟수가 너무 많습니다. 새 코드를 요청해 주세요.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"인증 실패 횟수가 너무 많습니다. 계정이 일시적으로 잠겼습니다. 나중에 다시 시도해 주세요.",
+	INVALID_TWO_FACTOR_COOKIE:
+		"로그인 단계가 더 이상 유효하지 않습니다. 다시 로그인해 주세요.",
 };

@@ -68,6 +68,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **The MCP protected resource document had no option for `resource_name` or `resource_documentation`.** `mcp({ resourceMetadata })` takes the describing fields.
 - **The Iris account blocks broke on a session that was no longer fresh.** The sessions section reads `/list-devices` and revokes by id (no tokens on the page, any live session), and the handlers call `onSessionNotFresh` when the server asks for a recent sign-in. BizAtlas has to pass that option and move to this release.
 - **The Kysely adapter could not share a client that returns timestamps as strings.** `database: { …, datesAsStrings: true }` sends ISO strings and reads strings back as dates. Proved against a stand-in client behind the real PostgreSQL compiler; Nami dropping its second client is the real check.
+- **Locale packs held core codes only.** All 23 now translate the two-factor and email OTP codes (21 messages each), checked against the plugins' own code lists. Not reviewed by native speakers.
 
 ### Security
 
@@ -89,7 +90,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 ### Adapters, CLI and i18n
 
 - **`generate` for Kysely writes plain `CREATE` statements.** An `--if-not-exists` flag would suit a project with one repeatable schema file. Left: the statements come from the migration compiler, and `ADD COLUMN IF NOT EXISTS` exists in Postgres only, so the flag needs a decision on what it promises per database.
-- **Locale packs cover core codes only.** The email OTP and two-factor refusals come back in English (the same item as in the first dogfood). An `APIError` thrown from another plugin's before-hook is not translated at all.
+- **Errors the i18n plugin still answers in English.** (1) An `APIError` thrown from a before-hook, its own or another plugin's: dispatch skips after-hooks then, and translation is an after-hook. Changing that is a decision about what after-hooks see. (2) About ten email OTP refusals raised with a message and no code (`plugins/email-otp/routes.ts`). (3) The codes of plugins other than two-factor and email OTP (passkey, organization, admin, phone number, username).
 - **The client's `$fetch` error type has no `code`**, though the body carries it. A caller can name it (`authClient.$fetch<Data, { code?: string }>(…)`); the typed methods already have it. Left: changing the default touches the type of every plugin's fetch.
 
 ### Expo

@@ -43,4 +43,32 @@ export const id: TranslationDictionary = {
 	VALIDATION_ERROR: "Kesalahan validasi",
 	MISSING_FIELD: "Kolom ini diperlukan",
 	PASSWORD_ALREADY_SET: "Pengguna sudah memiliki kata sandi yang ditetapkan",
+	// Email OTP plugin
+	OTP_EXPIRED: "Kode telah kedaluwarsa",
+	INVALID_OTP: "Kode tidak valid",
+	TOO_MANY_ATTEMPTS: "Terlalu banyak percobaan",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "Kode sekali pakai tidak diaktifkan",
+	OTP_NOT_CONFIGURED: "Kode sekali pakai tidak tersedia",
+	OTP_HAS_EXPIRED: "Kode telah kedaluwarsa",
+	TOTP_NOT_ENABLED: "Aplikasi autentikator tidak diaktifkan",
+	TOTP_ALREADY_ENABLED: "Aplikasi autentikator sudah diaktifkan",
+	TOTP_NOT_CONFIGURED: "Aplikasi autentikator tidak tersedia",
+	PASSKEY_NOT_CONFIGURED: "Passkey tidak tersedia sebagai faktor kedua",
+	PASSKEY_NOT_REGISTERED: "Daftarkan passkey terlebih dahulu",
+	SETUP_ALREADY_STARTED:
+		"Penyiapan verifikasi dua langkah lain dimulai pada saat yang sama. Mulai lagi.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"Perubahan lain pada passkey atau verifikasi dua langkah akun ini belum selesai. Coba lagi.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"Perubahan verifikasi dua langkah ini memakan waktu terlalu lama dan dihentikan. Periksa apakah sudah aktif, lalu mulai lagi.",
+	TWO_FACTOR_NOT_ENABLED: "Verifikasi dua langkah tidak diaktifkan",
+	BACKUP_CODES_NOT_ENABLED: "Kode cadangan tidak diaktifkan",
+	INVALID_BACKUP_CODE: "Kode cadangan tidak valid",
+	INVALID_CODE: "Kode tidak valid",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+		"Terlalu banyak percobaan. Minta kode baru.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"Terlalu banyak percobaan gagal. Akun Anda dikunci sementara. Coba lagi nanti.",
+	INVALID_TWO_FACTOR_COOKIE: "Langkah masuk tidak lagi berlaku. Masuk lagi.",
 };

@@ -42,4 +42,31 @@ export const uk: TranslationDictionary = {
 	VALIDATION_ERROR: "Помилка валідації",
 	MISSING_FIELD: "Це поле є обов'язковим",
 	PASSWORD_ALREADY_SET: "У користувача вже встановлено пароль",
+	// Email OTP plugin
+	OTP_EXPIRED: "Термін дії коду минув",
+	INVALID_OTP: "Неправильний код",
+	TOO_MANY_ATTEMPTS: "Забагато спроб",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "Одноразові коди не ввімкнено",
+	OTP_NOT_CONFIGURED: "Одноразові коди недоступні",
+	OTP_HAS_EXPIRED: "Термін дії коду минув",
+	TOTP_NOT_ENABLED: "Застосунок-автентифікатор не ввімкнено",
+	TOTP_ALREADY_ENABLED: "Застосунок-автентифікатор уже ввімкнено",
+	TOTP_NOT_CONFIGURED: "Застосунок-автентифікатор недоступний",
+	PASSKEY_NOT_CONFIGURED: "Ключі доступу недоступні як другий фактор",
+	PASSKEY_NOT_REGISTERED: "Спочатку зареєструйте ключ доступу",
+	SETUP_ALREADY_STARTED:
+		"Одночасно було розпочато інше налаштування двофакторної автентифікації. Почніть знову.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"Іншу зміну ключів доступу або двофакторної автентифікації цього облікового запису ще не завершено. Спробуйте ще раз.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"Ця зміна двофакторної автентифікації тривала надто довго й була зупинена. Перевірте, чи її ввімкнено, і почніть знову.",
+	TWO_FACTOR_NOT_ENABLED: "Двофакторну автентифікацію не ввімкнено",
+	BACKUP_CODES_NOT_ENABLED: "Резервні коди не ввімкнено",
+	INVALID_BACKUP_CODE: "Неправильний резервний код",
+	INVALID_CODE: "Неправильний код",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "Забагато спроб. Запросіть новий код.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"Забагато невдалих спроб. Ваш обліковий запис тимчасово заблоковано. Спробуйте пізніше.",
+	INVALID_TWO_FACTOR_COOKIE: "Крок входу більше не дійсний. Увійдіть знову.",
 };

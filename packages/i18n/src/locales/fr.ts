@@ -44,4 +44,34 @@ export const fr: TranslationDictionary = {
 	VALIDATION_ERROR: "Erreur de validation",
 	MISSING_FIELD: "Ce champ est requis",
 	PASSWORD_ALREADY_SET: "L'utilisateur a déjà un mot de passe défini",
+	// Email OTP plugin
+	OTP_EXPIRED: "Le code a expiré",
+	INVALID_OTP: "Le code n'est pas valide",
+	TOO_MANY_ATTEMPTS: "Trop de tentatives",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "Les codes à usage unique ne sont pas activés",
+	OTP_NOT_CONFIGURED: "Les codes à usage unique ne sont pas disponibles",
+	OTP_HAS_EXPIRED: "Le code a expiré",
+	TOTP_NOT_ENABLED: "L'application d'authentification n'est pas activée",
+	TOTP_ALREADY_ENABLED: "L'application d'authentification est déjà activée",
+	TOTP_NOT_CONFIGURED: "L'application d'authentification n'est pas disponible",
+	PASSKEY_NOT_CONFIGURED:
+		"Les clés d'accès ne sont pas disponibles comme second facteur",
+	PASSKEY_NOT_REGISTERED: "Veuillez d'abord enregistrer une clé d'accès",
+	SETUP_ALREADY_STARTED:
+		"Une autre configuration de la double authentification a été lancée en même temps. Veuillez recommencer.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"Une autre modification des clés d'accès ou de la double authentification de ce compte n'est pas encore terminée. Veuillez réessayer.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"Cette modification de la double authentification a pris trop de temps et a été interrompue. Vérifiez si elle est activée, puis recommencez.",
+	TWO_FACTOR_NOT_ENABLED: "La double authentification n'est pas activée",
+	BACKUP_CODES_NOT_ENABLED: "Les codes de secours ne sont pas activés",
+	INVALID_BACKUP_CODE: "Le code de secours n'est pas valide",
+	INVALID_CODE: "Le code n'est pas valide",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+		"Trop de tentatives. Veuillez demander un nouveau code.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"Trop de tentatives échouées. Votre compte est temporairement verrouillé. Veuillez réessayer plus tard.",
+	INVALID_TWO_FACTOR_COOKIE:
+		"L'étape de connexion n'est plus valide. Veuillez vous reconnecter.",
 };

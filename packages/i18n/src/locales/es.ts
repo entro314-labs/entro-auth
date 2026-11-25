@@ -43,4 +43,34 @@ export const es: TranslationDictionary = {
 	VALIDATION_ERROR: "Error de validación",
 	MISSING_FIELD: "Este campo es requerido",
 	PASSWORD_ALREADY_SET: "El usuario ya tiene una contraseña establecida",
+	// Email OTP plugin
+	OTP_EXPIRED: "El código ha caducado",
+	INVALID_OTP: "El código no es válido",
+	TOO_MANY_ATTEMPTS: "Demasiados intentos",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "Los códigos de un solo uso no están activados",
+	OTP_NOT_CONFIGURED: "Los códigos de un solo uso no están disponibles",
+	OTP_HAS_EXPIRED: "El código ha caducado",
+	TOTP_NOT_ENABLED: "La aplicación de autenticación no está activada",
+	TOTP_ALREADY_ENABLED: "La aplicación de autenticación ya está activada",
+	TOTP_NOT_CONFIGURED: "La aplicación de autenticación no está disponible",
+	PASSKEY_NOT_CONFIGURED:
+		"Las llaves de acceso no están disponibles como segundo factor",
+	PASSKEY_NOT_REGISTERED: "Registra primero una llave de acceso",
+	SETUP_ALREADY_STARTED:
+		"Se inició otra configuración de la verificación en dos pasos al mismo tiempo. Empieza de nuevo.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"Otro cambio en las llaves de acceso o en la verificación en dos pasos de esta cuenta aún no ha terminado. Inténtalo de nuevo.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"Este cambio en la verificación en dos pasos tardó demasiado y se detuvo. Comprueba si está activada y vuelve a empezar.",
+	TWO_FACTOR_NOT_ENABLED: "La verificación en dos pasos no está activada",
+	BACKUP_CODES_NOT_ENABLED: "Los códigos de respaldo no están activados",
+	INVALID_BACKUP_CODE: "El código de respaldo no es válido",
+	INVALID_CODE: "El código no es válido",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+		"Demasiados intentos. Solicita un código nuevo.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"Demasiados intentos fallidos. Tu cuenta está bloqueada temporalmente. Inténtalo de nuevo más tarde.",
+	INVALID_TWO_FACTOR_COOKIE:
+		"El paso de inicio de sesión ya no es válido. Vuelve a iniciar sesión.",
 };
