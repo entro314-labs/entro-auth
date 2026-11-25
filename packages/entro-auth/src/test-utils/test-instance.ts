@@ -331,6 +331,9 @@ export async function getTestInstance<
 		...(config?.clientOptions as C extends undefined ? {} : C),
 		baseURL: clientBaseURL,
 		fetchOptions: {
+			// What a test asks of the client's fetch (default headers, say)
+			// is kept; where its requests go is not the test's to choose.
+			...config?.clientOptions?.fetchOptions,
 			customFetchImpl,
 		},
 	});

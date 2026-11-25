@@ -77,6 +77,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **Ten email OTP refusals had a message and no code.** Each carries one of eight new codes now (`plugins/email-otp/error-codes.ts`), with its message and status as they were, and all 23 locale packs translate them.
 - **An error thrown from a before hook was never translated.** Dispatch ended the request without after hooks, and translation is one. `alsoOnRefusal` (`api/dispatch.ts`) marks an after hook to run for such a refusal as well; only the i18n hook is marked, so no other after hook sees anything new. The refusal's own headers are carried over, and a redirect thrown from a before hook is untouched.
 - **The docs did not say which metadata documents an application serves itself.** `plugins/oauth-provider` now lists, for a handler mounted under a base path, which well-known paths reach it and which need a route (the RFC 8414 path-insertion one), with the helpers' `Cache-Control` default and how to set it; `plugins/mcp` says the same of the protected resource document and shows the route.
+- **The Expo guide named SDK 55 and said nothing about the app's language.** It now states what the package is developed against (SDK 58, React Native 0.88, read from its `package.json`) and its peer ranges, and shows how to send `Accept-Language` from the client, for one call, and how an email callback reads it. A test sends it through the Expo client.
 
 ### Security
 
@@ -96,10 +97,6 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 ### Adapters, CLI and i18n
 
 - **Errors the i18n plugin still answers in English.** (1) A request refused before dispatch, by the rate limiter or the origin check: both run in the router, where no hook runs. (2) The codes of plugins other than two-factor and email OTP (passkey, organization, admin, phone number, username).
-
-### Expo
-
-- **The Expo guide** is written for SDK 55 and says nothing about `Accept-Language` for localized emails.
 
 ### Not exercised
 
