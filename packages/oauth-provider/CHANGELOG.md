@@ -1,5 +1,9 @@
 # @better-auth/oauth-provider
 
+## 1.8.0-beta.15
+
+No changes in this release.
+
 ## 1.8.0-beta.14
 
 ### Patch Changes
