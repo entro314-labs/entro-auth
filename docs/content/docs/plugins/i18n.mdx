@@ -343,3 +343,4 @@ A custom function to detect the locale when using the `"callback"` detection str
 * If the detected locale is not in the translations dictionary, the plugin falls back to `defaultLocale`.
 * If no locale can be detected from any strategy, the plugin falls back to `defaultLocale` (defaults to `"en"`).
 * Non-error responses are never modified by this plugin.
+* An error is translated whether the endpoint or a before hook threw it. A request that is refused before it reaches an endpoint, by the rate limiter or the origin check, is answered in English.

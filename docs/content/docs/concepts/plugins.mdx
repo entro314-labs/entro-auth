@@ -327,6 +327,23 @@ const myPlugin = () => {
 }
 ```
 
+A before hook that throws ends the request there: the endpoint does not run, and neither do after hooks. An after hook that has to see such an error too, to translate or to record it, is wrapped in `alsoOnRefusal`. It then runs with the error as `ctx.context.returned`, and an error it throws is answered in the refusal's place. No session and no response exist at that point.
+
+```ts title="plugin.ts"
+import { alsoOnRefusal, createAuthMiddleware, isAPIError } from "@entro314labs/entro-auth/api";
+
+after: [
+    alsoOnRefusal({
+        matcher: () => true,
+        handler: createAuthMiddleware(async (ctx) => {
+            if (isAPIError(ctx.context.returned)) {
+                // from the endpoint, or from a before hook
+            }
+        })
+    })
+]
+```
+
 ### Middleware
 
 You can add middleware to the server by passing a `middlewares` array. This array should contain middleware objects, each with a `path` and a `middleware` property. Unlike hooks, middleware only runs on `api` requests from a client. If the endpoint is invoked directly, the middleware will not run.

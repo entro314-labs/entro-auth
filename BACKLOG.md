@@ -75,6 +75,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **Turning two-factor on or off ended the session and started another**, which ended OAuth grants issued in it. All six places (`enable` for sent codes and with `skipVerificationOnEnable`, `disable`, the first app code, the first sent code, and the passkey step) renew through `renewSessionAfterChange` (`plugins/two-factor/utils.ts`). A session that cannot be renewed does not undo the change: one that ended meanwhile is not brought back, and one an application hook refused keeps its token.
 - **The client's `$fetch` error type had no `code`.** Its default error type is now `{ code?, message? }` (`client/config.ts`); a call that names its own keeps it. The `BetterFetch` type handed to plugins is unchanged.
 - **Ten email OTP refusals had a message and no code.** Each carries one of eight new codes now (`plugins/email-otp/error-codes.ts`), with its message and status as they were, and all 23 locale packs translate them.
+- **An error thrown from a before hook was never translated.** Dispatch ended the request without after hooks, and translation is one. `alsoOnRefusal` (`api/dispatch.ts`) marks an after hook to run for such a refusal as well; only the i18n hook is marked, so no other after hook sees anything new. The refusal's own headers are carried over, and a redirect thrown from a before hook is untouched.
 
 ### Security
 
@@ -94,7 +95,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 
 ### Adapters, CLI and i18n
 
-- **Errors the i18n plugin still answers in English.** (1) An `APIError` thrown from a before-hook, its own or another plugin's: dispatch skips after-hooks then, and translation is an after-hook. Changing that is a decision about what after-hooks see. (2) The codes of plugins other than two-factor and email OTP (passkey, organization, admin, phone number, username).
+- **Errors the i18n plugin still answers in English.** (1) A request refused before dispatch, by the rate limiter or the origin check: both run in the router, where no hook runs. (2) The codes of plugins other than two-factor and email OTP (passkey, organization, admin, phone number, username).
 
 ### Expo
 

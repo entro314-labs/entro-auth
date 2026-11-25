@@ -428,7 +428,11 @@ export { APIError } from "@entro314labs/entro-auth-core/error";
 export { getIP } from "@entro314labs/entro-auth-core/utils/ip";
 export { generateGenericState, parseGenericState } from "../state";
 export { isAPIError } from "../utils/is-api-error";
-export { type DispatchContext, dispatchAuthEndpoint } from "./dispatch";
+export {
+	alsoOnRefusal,
+	type DispatchContext,
+	dispatchAuthEndpoint,
+} from "./dispatch";
 export * from "./middlewares";
 export * from "./routes";
 export { addOAuthServerContext, getOAuthState } from "./state/oauth";

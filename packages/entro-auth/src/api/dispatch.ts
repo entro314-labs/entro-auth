@@ -76,6 +76,25 @@ export function asSignInGate<H extends Hook>(hook: H): H {
 	return hook;
 }
 
+const refusalHooks = new WeakSet<AuthMiddleware>();
+
+/**
+ * Lets a plugin after hook also see a request that a before hook refused.
+ *
+ * After hooks run once the endpoint has. A before hook that throws ends the
+ * request there, and no after hook sees it. One marked this way is run for
+ * that error too, with the error as `ctx.context.returned`, and may answer
+ * another in its place (a translation of it, for one). The endpoint did not
+ * run: there is no session, and nothing was returned but the error.
+ *
+ * What the hook answers is thrown in the refusal's place with the headers the
+ * refusal carried. Other after hooks are not run for a refusal, as before.
+ */
+export function alsoOnRefusal<H extends Hook>(hook: H): H {
+	refusalHooks.add(hook.handler);
+	return hook;
+}
+
 /**
  * Resolves the operation id used for spans, preferring an explicit
  * `operationId`, then the OpenAPI one, then the caller's `fallback` (the
@@ -418,7 +437,32 @@ export async function dispatchAuthEndpoint(
 					beforeHooks,
 					endpoint,
 					operationId,
-				);
+				).catch(async (refusal: unknown) => {
+					const marked = afterHooks.filter((hook) =>
+						refusalHooks.has(hook.handler),
+					);
+					if (!isAPIError(refusal) || !marked.length) throw refusal;
+					internalContext.context.returned = refusal;
+					const { response: answer } = await runAfterHooks(
+						// As after the endpoint: a hook answers through its headers.
+						{ ...internalContext, returnHeaders: true },
+						marked,
+						endpoint,
+						operationId,
+					);
+					if (!isAPIError(answer) || answer === refusal) throw refusal;
+					// The answer stands in for the refusal, so it carries what
+					// the refusal did: a cookie set before the throw, a header
+					// of its own. Nothing else is added to it.
+					const carried = mergeAPIErrorHeaders(refusal);
+					if (carried) {
+						mergeAPIErrorHeaders(answer)?.forEach((value, key) => {
+							mergeHeader(carried, key, value);
+						});
+						answer.headers = carried;
+					}
+					throw answer;
+				});
 				if (
 					"context" in before &&
 					before.context &&
