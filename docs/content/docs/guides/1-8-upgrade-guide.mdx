@@ -126,6 +126,17 @@ An account with two-factor on was held to the second step on a password sign-in 
 
 **What to do:** a client that stores the session token itself must take the new one from the response; the old token stops working.
 
+### A provider is not linked by signing in to an account with two-factor on
+
+A provider's first sign-in is linked to the account whose address it gives before the second step is asked for. Until now that link stayed even when the second step was never passed. Where provider sign-ins are held to the second step (the default, `enforceOn: "all"`), such a sign-in to an account with two-factor on is now refused with `PROVIDER_NOT_LINKED` (403) and links nothing.
+
+**What to do:**
+
+* Give signed-in users a way to link a provider (`authClient.linkSocial`): it is now the only way an account with two-factor on adds one. The Iris account security block has it.
+* Handle `error=PROVIDER_NOT_LINKED` on your sign-in error page, beside `account_not_linked`: tell the person to sign in the way they usually do, then link the provider from their account.
+* The same applies to One Tap and to SSO: a first SSO sign-in to an existing account with two-factor on is refused, unless your `resolveUser` chooses the user.
+* Accounts without two-factor, providers that are already linked, and `enforceOn: "credentials"` behave as before.
+
 ### Turning two-factor on or off renews the session in place
 
 Turning two-factor on (`twoFactor.enable` when it takes effect at once, the first code that finishes a setup, or a passkey used to finish one) and turning it off (`twoFactor.disable`) gave the session a new token by ending it and starting another. They now renew it: a new token, the same id and expiry. What was issued in the session, such as an access token from the OAuth provider or `mcp`, stays valid; before, it was cut off.

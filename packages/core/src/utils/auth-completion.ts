@@ -5,6 +5,9 @@ const completionKey = Symbol.for("entro-auth.internal.auth-completion");
 const pendingSecondFactorUserKey = Symbol.for(
 	"entro-auth.internal.pending-second-factor-user",
 );
+const implicitAccountLinkKey = Symbol.for(
+	"entro-auth.internal.implicit-account-link",
+);
 
 /**
  * @internal A single consumer of the settled after-hook state.
@@ -62,5 +65,26 @@ export function setPendingSecondFactorUser(
  */
 export function getPendingSecondFactorUser(context: object): string | null {
 	const userId: unknown = Reflect.get(context, pendingSecondFactorUserKey);
+	return typeof userId === "string" ? userId : null;
+}
+
+/**
+ * @internal Mark, for the write that follows, that an account is being linked
+ * to a user because a provider's profile matched the user's address, and not
+ * because the user asked for it from a session. `null` takes the mark off.
+ */
+export function setImplicitAccountLink(
+	context: object,
+	userId: string | null,
+): void {
+	Reflect.set(context, implicitAccountLinkKey, userId);
+}
+
+/**
+ * @internal The user an account is being linked to on a provider's word, if
+ * that is what the current write is.
+ */
+export function getImplicitAccountLink(context: object): string | null {
+	const userId: unknown = Reflect.get(context, implicitAccountLinkKey);
 	return typeof userId === "string" ? userId : null;
 }

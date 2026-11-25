@@ -39,6 +39,15 @@ describe("expo: a provider sign-in held back for the second step", () => {
 			body: { password: testUser.password },
 			headers,
 		});
+		// The account has the provider linked already: a provider that is not
+		// would be refused, not held back, on an account with two-factor on.
+		const { internalAdapter } = await auth.$context;
+		await internalAdapter.linkAccount({
+			userId:
+				(await internalAdapter.findUserByEmail(testUser.email))?.user.id ?? "",
+			providerId: "google",
+			accountId: "provider-subject",
+		});
 
 		// Google answers the code exchange for the same, verified address.
 		const realFetch = globalThis.fetch;

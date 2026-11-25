@@ -12,6 +12,7 @@ import {
 	mergeScopes,
 	parseStringBoolean,
 } from "@entro314labs/entro-auth-core/oauth2";
+import { setImplicitAccountLink } from "@entro314labs/entro-auth-core/utils/auth-completion";
 import { createEmailVerificationToken } from "../api";
 import { isStateful } from "../api/routes/session";
 import { setAccountCookie } from "../cookies/session-store";
@@ -374,7 +375,7 @@ export async function handleOAuthUserInfo(
 					},
 					source: { ...source, action: "link-account" },
 				});
-				const createdAccount = await c.context.internalAdapter.linkAccount({
+				const linking = {
 					...accountFields,
 					providerId: account.providerId,
 					accountId: account.accountId,
@@ -383,7 +384,16 @@ export async function handleOAuthUserInfo(
 					accessTokenExpiresAt: account.accessTokenExpiresAt,
 					refreshTokenExpiresAt: account.refreshTokenExpiresAt,
 					scope: account.scope,
-				});
+				};
+				// Linked on the provider's word alone, where the user was found
+				// by its address: marked for the write, so that a plugin with a
+				// say over who may add a way in (two-factor) can refuse it.
+				if (!opts.selectedUser) {
+					setImplicitAccountLink(c.context, dbUser.user.id);
+				}
+				const createdAccount = await c.context.internalAdapter
+					.linkAccount(linking)
+					.finally(() => setImplicitAccountLink(c.context, null));
 				if (!createdAccount) {
 					return {
 						error: "unable to link account",

@@ -12,7 +12,10 @@ import {
 	APIError,
 	BASE_ERROR_CODES,
 } from "@entro314labs/entro-auth-core/error";
-import { setPendingSecondFactorUser } from "@entro314labs/entro-auth-core/utils/auth-completion";
+import {
+	getImplicitAccountLink,
+	setPendingSecondFactorUser,
+} from "@entro314labs/entro-auth-core/utils/auth-completion";
 import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import * as z from "zod";
 import { assertFreshSession, sensitiveSessionMiddleware } from "../../api";
@@ -692,6 +695,42 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 			return {
 				options: {
 					databaseHooks: {
+						account: {
+							create: {
+								/**
+								 * Signing in with a provider links it to the account
+								 * its address matches, before the second step is asked
+								 * for. On an account with two-factor on, that would add
+								 * a way in on the provider's word alone: a sign-in that
+								 * never passes the second step would still leave the
+								 * provider linked.
+								 *
+								 * So where such a sign-in is held to the second step,
+								 * it does not link. The person signs in a way that is
+								 * linked already, and links the provider from the
+								 * account, which a session that passed the second step
+								 * may do. Linking asked for from a session is untouched.
+								 */
+								async before(account, context) {
+									// The mark first: this also runs where a new user
+									// is made, inside its transaction.
+									if (
+										!context ||
+										getImplicitAccountLink(context.context) !==
+											account.userId ||
+										!gatedSignInPaths.has(context.path ?? "")
+									) {
+										return;
+									}
+									if (await twoFactorIsOn(context, account.userId)) {
+										throw APIError.from(
+											"FORBIDDEN",
+											TWO_FACTOR_ERROR_CODES.PROVIDER_NOT_LINKED,
+										);
+									}
+								},
+							},
+						},
 						session: {
 							update: {
 								/**
