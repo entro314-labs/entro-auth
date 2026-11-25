@@ -96,6 +96,10 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 
 - **An authorization request waiting at the login page resumes after any sign-in whose request carries `oauth_query`** (`sign-in-flow.mdx`); `oauthProviderClient` adds it. The earlier wording here was wrong: Nami's sign-in calls bypass the client, which is why only one path resumed. To check when Nami moves to the new beta: the social callback and the second step, through the client.
 
+### Docs site
+
+- **`next build` in `docs` fails** while prerendering: `You must wrap this component under <DocsLayout />`, from `fumadocs-ui` 16.19.7 (its page-tree context), on pages across the site. It fails the same way at the beta.14 commit (`81ba34597`), so it came in with the dependency bumps after the last build that passed (`5dc66c9b2`, 2026-11-24), not with any page added since. The markdown check and `tsc` pass. Not fixed: it is a layout change in the docs app, not content.
+
 ### Adapters, CLI and i18n
 
 - **Errors the i18n plugin still answers in English.** (1) A request refused before dispatch, by the rate limiter or the origin check: both run in the router, where no hook runs. (2) The codes of the API key, CIBA and SSO (SAML) plugins, and the protocol errors of the OAuth provider. (3) `UNKNOWN_ERROR` is one message for two plugins: captcha says "Something went wrong" and passkey "Unknown error", and a dictionary is keyed by code.
