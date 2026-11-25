@@ -68,13 +68,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Block pre.json on main
+      - name: Block entering pre-release mode on main
         if: steps.gate.outputs.exempt == 'false' && github.base_ref == 'main'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          if git diff --diff-filter=d --name-only "origin/$BASE_REF"...HEAD | grep -q '^\.changeset/pre\.json$'; then
-            echo "::error::.changeset/pre.json must not be committed to main. Pre-release mode belongs on the 'next' branch only."
+          # Betas are versioned on main, so pre.json may change there; a PR must
+          # not put main into pre-release mode.
+          if git diff --diff-filter=A --name-only "origin/$BASE_REF"...HEAD | grep -q '^\.changeset/pre\.json$'; then
+            echo "::error::This PR adds .changeset/pre.json, which puts main into pre-release mode. Enter pre-release mode outside a PR."
             exit 1
           fi
 
@@ -84,7 +86,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          FILES=$(git diff --diff-filter=dr --name-only "origin/$BASE_REF"...HEAD -- '.changeset/*.md' | grep -v 'README.md' || true)
+          FILES=$(git diff --diff-filter=dr --name-only "origin/$BASE_REF"...HEAD -- ':(glob).changeset/*.md' | grep -v 'README.md' || true)
           COUNT=$(echo "$FILES" | grep -c '.' || true)
           {
             echo "files<<EOF"

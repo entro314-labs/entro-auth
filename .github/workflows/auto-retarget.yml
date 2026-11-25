@@ -38,7 +38,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           MAX="patch"
-          FILES=$(gh pr diff "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --name-only | grep '^\.changeset/.*\.md$' | grep -v 'README.md' || true)
+          FILES=$(gh pr diff "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --name-only | grep '^\.changeset/[^/]*\.md$' | grep -v 'README.md' || true)
           if [ -z "$FILES" ]; then
             echo "No changeset files in PR"
             echo "max=none" >> "$GITHUB_OUTPUT"

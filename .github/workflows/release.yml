@@ -400,6 +400,10 @@ jobs:
             echo "::error::Snapshot tag '$SNAPSHOT_TAG' conflicts with a stable dist-tag. Use a descriptive name."
             exit 1
           fi
+          if [ -z "$(find .changeset -maxdepth 1 -name '*.md' ! -name 'README.md' -print -quit)" ]; then
+            echo "::error::There are no changesets to snapshot. Add one with 'pnpm changeset' first."
+            exit 1
+          fi
           pnpm changeset version --snapshot "$SNAPSHOT_TAG"
 
       - name: Build
