@@ -310,6 +310,8 @@ Once the user provides the OTP, use the `changeEmail()` method to change the use
 For added security, you can require users to confirm the change with an OTP sent to their **current** email before
 sending an OTP to the new email address. To enable this, set `changeEmail.verifyCurrentEmail` to `true` in the plugin options.
 
+Without it, the session is the only proof that the owner is asking, so `requestEmailChange` needs a [fresh session](/docs/concepts/session-management#session-freshness): one that signed in longer ago than `session.freshAge` is refused with `SESSION_NOT_FRESH` (403). With a code from the current address, any live session may ask.
+
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
 

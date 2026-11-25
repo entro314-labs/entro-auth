@@ -5,6 +5,7 @@ import { deprecate } from "@entro314labs/entro-auth-core/utils/deprecate";
 import * as z from "zod";
 import {
 	APIError,
+	assertFreshSession,
 	formCsrfMiddleware,
 	getSessionFromCtx,
 	sensitiveSessionMiddleware,
@@ -1074,6 +1075,10 @@ export const requestEmailChangeEmailOTP = (opts: RequiredEmailOTPOptions) =>
 					ctx.body.otp,
 				);
 			} else {
+				// No code from the current address, so the session is the only
+				// proof that its owner is asking: it has to have signed in
+				// recently.
+				assertFreshSession(ctx, ctx.context.session.session);
 				if (ctx.body.otp) {
 					ctx.context.logger.warn(
 						"OTP provided but not required for verifying current email. " +
