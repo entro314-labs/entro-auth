@@ -515,7 +515,9 @@ describe("oauth back-channel logout", async () => {
 		for (const token of tokensAfterCommit.refreshTokens) {
 			expect(token.revoked ?? null).toBeNull();
 		}
-		const transactionOnlyToken = await (await auth.$context).adapter.findOne<{
+		const transactionOnlyToken = await (
+			await auth.$context
+		).adapter.findOne<{
 			revoked?: Date | null;
 		}>({
 			model: "oauthAccessToken",

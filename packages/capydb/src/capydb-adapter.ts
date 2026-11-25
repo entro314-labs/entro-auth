@@ -34,8 +34,10 @@ export type CapydbRlsConfig =
 	| { claims: Resolvable<Record<string, unknown>> }
 	| { context: Resolvable<AuthContext> };
 
-export interface CapydbAdapterConfig
-	extends Omit<DrizzleAdapterConfig, "provider" | "transaction"> {
+export interface CapydbAdapterConfig extends Omit<
+	DrizzleAdapterConfig,
+	"provider" | "transaction"
+> {
 	/**
 	 * Run every auth query inside a transaction that carries this
 	 * row-level-security context. Required when the auth tables have row-level

@@ -261,8 +261,7 @@ interface CimdDiscoveryOptions {
  * validation options directly.
  */
 export interface CimdOwnedResolverOptions
-	extends CimdMetadataResolverOptions,
-		CimdDiscoveryOptions {
+	extends CimdMetadataResolverOptions, CimdDiscoveryOptions {
 	/**
 	 * Share one metadata resolver across several plugin instances instead. See
 	 * {@link createCimdMetadataResolver}.
@@ -282,8 +281,7 @@ type ResolverOwnedOptions = {
  * validation option from the resolver.
  */
 export interface CimdSharedResolverOptions
-	extends CimdDiscoveryOptions,
-		ResolverOwnedOptions {
+	extends CimdDiscoveryOptions, ResolverOwnedOptions {
 	/**
 	 * Share one metadata cache, set of fetch budgets, and in-flight fetch map
 	 * across several plugin instances, by passing the result of

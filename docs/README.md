@@ -68,5 +68,5 @@ Open **[localhost:3000](http://localhost:3000)** to preview.
 pnpm dev          # Start dev server (Turbopack)
 pnpm build        # Production build
 pnpm start        # Serve production build
-pnpm lint:fix     # Lint & auto-fix with Biome
+pnpm lint:fix     # Lint & auto-fix with oxlint, format with oxfmt
 ```

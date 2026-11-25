@@ -746,6 +746,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 							);
 							logger.info("Falling back to regular query");
 						} else {
+							// oxlint-disable-next-line prefer-const -- assigned once below; declared apart so its type is the wider one
 							let includes:
 								| Record<string, { limit: number } | boolean>
 								| undefined;
@@ -850,6 +851,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 							);
 							logger.info("Falling back to regular query");
 						} else {
+							// oxlint-disable-next-line prefer-const -- assigned once below; declared apart so its type is the wider one
 							let includes:
 								| Record<string, { limit: number; offset?: number } | boolean>
 								| undefined;
@@ -1147,9 +1149,8 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 					return (updated[0] as any) ?? null;
 				},
 				async createSchema(props) {
-					const { generateDrizzleSchema } = await import(
-						"./generate-drizzle-schema"
-					);
+					const { generateDrizzleSchema } =
+						await import("./generate-drizzle-schema");
 					return await generateDrizzleSchema({
 						adapterConfig: config,
 						options: options,

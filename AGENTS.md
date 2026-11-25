@@ -17,12 +17,12 @@ This is the Entro Auth repository - a comprehensive authentication framework for
 - NEVER run `pnpm test` (runs all packages). Use `vitest path/to/test -t <pattern>`
 - Type check: `pnpm typecheck`
 - After changing a dependency version in `package.json` or `pnpm-workspace.yaml`, run `pnpm install --lockfile-only` from the affected workspace root to avoid unrelated lockfile updates. Verify with `pnpm install --frozen-lockfile`.
-- Formatting/linting runs automatically on commit (Lefthook + Biome). No need to run manually.
+- Formatting/linting runs automatically on commit (Lefthook + oxlint + oxfmt). No need to run manually. `pnpm lint` and `pnpm format:check` are what CI runs.
 
 ## Writing Code
 
 - Must work across Node.js, Bun, Deno, and Cloudflare Workers. Avoid runtime-specific APIs.
-- Biome (tabs for code, 2 spaces for JSON)
+- oxfmt (tabs for code, 2 spaces for JSON); imports stay in the order they are written
 - NEVER use `any`. NEVER use classes.
 - Use `Uint8Array` instead of `Buffer` (except in tests)
 - Import zod as `import * as z from "zod"`

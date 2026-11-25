@@ -321,9 +321,8 @@ describe("beforeAuthorization", async () => {
  * @see https://openid.net/specs/openid-connect-core-1_0.html#AuthError
  */
 describe("beforeAuthorization with issueAuthorizationCode", async () => {
-	const { createAuthEndpoint, sessionMiddleware } = await import(
-		"@entro314labs/entro-auth/api"
-	);
+	const { createAuthEndpoint, sessionMiddleware } =
+		await import("@entro314labs/entro-auth/api");
 	const { getOAuthProviderApi } = await import("./token");
 	let policy: (
 		input: OAuthBeforeAuthorizationInput,

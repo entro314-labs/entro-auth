@@ -64,7 +64,7 @@ jobs:
 
       - parallel:
           - name: Lint
-            run: pnpm biome ci --error-on-warnings
+            run: pnpm lint
 
           - name: Lint Spell
             run: pnpm lint:spell
@@ -93,7 +93,7 @@ jobs:
             run: pnpm lint:types
 
           # Versioned docs content comes from other branches, so check its icons against this registry.
-          # Keep this off the first parallel group: sync-versions writes docs while biome/cspell/remark read them.
+          # Keep this off the first parallel group: sync-versions writes docs while oxlint/oxfmt/cspell/remark read them.
           - name: Lint Docs Sidebar Icons
             run: pnpm --filter docs validate:sidebar-icons
 

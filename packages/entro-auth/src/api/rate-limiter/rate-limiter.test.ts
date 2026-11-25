@@ -793,9 +793,8 @@ describe("missing client IP warning", () => {
 		vi.stubEnv("TEST", "false");
 		vi.resetModules();
 
-		const { getTestInstance: getTestInstanceReloaded } = await import(
-			"../../test-utils/test-instance"
-		);
+		const { getTestInstance: getTestInstanceReloaded } =
+			await import("../../test-utils/test-instance");
 		const log = vi.fn();
 		const { client } = await getTestInstanceReloaded({
 			rateLimit: {
@@ -821,9 +820,8 @@ describe("missing client IP warning", () => {
 		vi.stubEnv("TEST", "false");
 		vi.resetModules();
 
-		const { getTestInstance: getTestInstanceReloaded } = await import(
-			"../../test-utils/test-instance"
-		);
+		const { getTestInstance: getTestInstanceReloaded } =
+			await import("../../test-utils/test-instance");
 		const { client } = await getTestInstanceReloaded({
 			rateLimit: {
 				enabled: true,
@@ -859,9 +857,8 @@ describe("forwarded IP chains", () => {
 		vi.resetModules();
 
 		const store = new Map<string, string>();
-		const { getTestInstance: getTestInstanceReloaded } = await import(
-			"../../test-utils/test-instance"
-		);
+		const { getTestInstance: getTestInstanceReloaded } =
+			await import("../../test-utils/test-instance");
 		const { client, testUser } = await getTestInstanceReloaded({
 			rateLimit: {
 				enabled: true,
@@ -898,9 +895,8 @@ describe("forwarded IP chains", () => {
 		vi.resetModules();
 
 		const store = new Map<string, string>();
-		const { getTestInstance: getTestInstanceReloaded } = await import(
-			"../../test-utils/test-instance"
-		);
+		const { getTestInstance: getTestInstanceReloaded } =
+			await import("../../test-utils/test-instance");
 		const { client, testUser } = await getTestInstanceReloaded({
 			rateLimit: {
 				enabled: true,

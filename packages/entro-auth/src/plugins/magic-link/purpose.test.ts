@@ -213,9 +213,9 @@ describe("verification record purpose", () => {
 			});
 			expect(result.error).toBeNull();
 			expect(result.data?.user.email).toBe(email);
-			const user = await (await auth.$context).internalAdapter.findUserByEmail(
-				email,
-			);
+			const user = await (
+				await auth.$context
+			).internalAdapter.findUserByEmail(email);
 			expect(user?.user.name).toBe(name);
 		},
 	);

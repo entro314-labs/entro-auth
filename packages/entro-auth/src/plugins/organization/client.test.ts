@@ -33,7 +33,7 @@ describe("organization", () => {
 				customFetchImpl: async () => new Response(),
 			},
 		});
-		client.organization.create({
+		void client.organization.create({
 			name: "Test",
 			slug: "test",
 			newField: "123", //this should be allowed
@@ -62,7 +62,7 @@ describe("organization", () => {
 			},
 		});
 
-		client.organization.create({
+		void client.organization.create({
 			name: "Test",
 			slug: "test",
 			newField: "123", //this should be allowed

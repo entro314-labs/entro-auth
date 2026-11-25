@@ -1,0 +1,49 @@
+// Formatting for the repository. Imports are left in the order they are
+// written: upstream orders them with Biome, and oxfmt's ordering of scoped
+// package subpaths differs from it, so sorting here would rewrite import
+// blocks in files that are otherwise shared with upstream.
+//
+// Markdown and MDX are formatted by remark (docs), and YAML is left as it is.
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"printWidth": 80,
+	"useTabs": true,
+	"singleQuote": false,
+	"jsxSingleQuote": false,
+	"quoteProps": "as-needed",
+	"trailingComma": "all",
+	"semi": true,
+	"arrowParens": "always",
+	"ignorePatterns": [
+		"**/build",
+		"**/.tsc",
+		"**/.output",
+		"**/.contentlayer",
+		"**/.tmp",
+		"**/pages.gen.ts",
+		"**/tmp-docs-fetch",
+		"**/dev/cloudflare/drizzle",
+		"**/*.{md,mdx}",
+		"**/*.{yaml,yml}",
+		"**/*.toml",
+		"**/*.{html,htm}",
+		"**/*.{hbs,handlebars}",
+		"**/*.{less,scss}"
+	],
+	"sortPackageJson": false,
+	"overrides": [
+		{
+			"files": ["**/*.json"],
+			"options": {
+				"useTabs": false,
+				"tabWidth": 2
+			}
+		},
+		{
+			"files": ["**/*.jsonc"],
+			"options": {
+				"trailingComma": "none"
+			}
+		}
+	]
+}

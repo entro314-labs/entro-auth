@@ -1422,7 +1422,9 @@ describe("Disable signup", async () => {
 					requestSignUp,
 				});
 
-				const user = await (await auth.$context).adapter.findOne({
+				const user = await (
+					await auth.$context
+				).adapter.findOne({
 					model: "user",
 					where: [{ field: "email", value: email }],
 				});

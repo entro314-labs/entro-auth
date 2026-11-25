@@ -1930,7 +1930,9 @@ describe("ciba ping mode", () => {
 				const ping = mockPing();
 				const { url } = await startPing();
 				const { requestId } = lastNotification!;
-				await (await auth.$context).adapter.update({
+				await (
+					await auth.$context
+				).adapter.update({
 					model: "cibaRequest",
 					where: [{ field: "id", value: requestId }],
 					update: { clientNotificationEndpoint: "https://10.0.0.5/ciba" },

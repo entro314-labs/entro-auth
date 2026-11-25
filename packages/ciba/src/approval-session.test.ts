@@ -170,7 +170,9 @@ describe.each([
 	}
 
 	async function statusOf(requestId: string) {
-		const row = await (await auth.$context).adapter.findOne<CibaRequest>({
+		const row = await (
+			await auth.$context
+		).adapter.findOne<CibaRequest>({
 			model: "cibaRequest",
 			where: [{ field: "id", value: requestId }],
 		});

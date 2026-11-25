@@ -27,7 +27,7 @@ export const inferAdditionalFields = <
 		? T
 		: T extends {
 					options: EntroAuthOptions;
-				}
+			  }
 			? T["options"]
 			: never;
 

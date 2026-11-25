@@ -1075,7 +1075,7 @@ describe("oauth logout confirmation with a custom base path", async () => {
 		client.oauth2.endSessionConfirmation;
 		if (false) {
 			// @ts-expect-error The internal confirmation action is not public logout input.
-			client.oauth2.endSession({ action: "confirm" });
+			void client.oauth2.endSession({ action: "confirm" });
 		}
 	});
 });

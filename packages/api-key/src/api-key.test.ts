@@ -402,7 +402,9 @@ describe("api-key", async () => {
 			body: {},
 			headers,
 		});
-		const res = await (await auth.$context).adapter.findOne<ApiKey>({
+		const res = await (
+			await auth.$context
+		).adapter.findOne<ApiKey>({
 			model: "apikey",
 			where: [
 				{
@@ -4538,12 +4540,10 @@ describe("api-key", async () => {
 	// =========================================================================
 
 	describe("organization-owned API keys", async () => {
-		const { organization } = await import(
-			"../../entro-auth/src/plugins/organization"
-		);
-		const { organizationClient } = await import(
-			"../../entro-auth/src/plugins/organization/client"
-		);
+		const { organization } =
+			await import("../../entro-auth/src/plugins/organization");
+		const { organizationClient } =
+			await import("../../entro-auth/src/plugins/organization/client");
 
 		const { auth, signInWithTestUser, client } = await getTestInstance(
 			{

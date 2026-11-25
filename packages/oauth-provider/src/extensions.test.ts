@@ -1568,7 +1568,9 @@ describe("oauth-provider extensions", async () => {
 		expect(introspection.data?.cnf).toEqual({ jkt: "opaque-bound-jkt" });
 
 		// An issuance without per-issuance claims stores none.
-		const row = await (await auth.$context).adapter.findOne<{
+		const row = await (
+			await auth.$context
+		).adapter.findOne<{
 			accessTokenClaims?: Record<string, unknown> | null;
 		}>({
 			model: "oauthAccessToken",

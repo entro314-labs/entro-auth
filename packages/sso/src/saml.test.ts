@@ -7211,9 +7211,9 @@ describe("SAML E2E: SP-initiated flow", () => {
 
 		// 6. Verify an account was linked to the SSO provider
 		const accounts = await db.findMany({ model: "account" });
-		const ssoAccount = accounts.find((a: any) => a.providerId === "e2e-saml") as
-			| Record<string, any>
-			| undefined;
+		const ssoAccount = accounts.find(
+			(a: any) => a.providerId === "e2e-saml",
+		) as Record<string, any> | undefined;
 		expect(ssoAccount).toBeDefined();
 		expect(ssoAccount!.accountId).toBe("test@email.com");
 

@@ -308,9 +308,8 @@ describe("expo", async () => {
 	});
 
 	it("should skip cookies with empty names", async () => {
-		const { parseSetCookieHeader, getSetCookie } = await import(
-			"../src/client"
-		);
+		const { parseSetCookieHeader, getSetCookie } =
+			await import("../src/client");
 
 		// Simulate malformed cookie header starting with semicolon
 		const malformedHeader = "; abc.state=xyz; Path=/";

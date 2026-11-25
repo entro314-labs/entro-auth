@@ -1213,8 +1213,8 @@ export function mergeConsentsByReference(
 		if (group) group.push(row);
 		else consents.set(key, [row]);
 	}
-	return [...consents.values()].map(
-		(group) => mergeConsentRows(sortConsentRows(group))!,
+	return [...consents.values()].map((group) =>
+		mergeConsentRows(sortConsentRows(group))!,
 	);
 }
 

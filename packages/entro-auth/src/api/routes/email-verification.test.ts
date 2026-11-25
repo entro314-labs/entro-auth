@@ -995,7 +995,9 @@ describe("Email Verification Secondary Storage", async () => {
 
 		const { runWithUser, user } = await signInWithTestUser();
 		// Only a requester with a verified current address gets a verified new one.
-		await (await auth.$context).internalAdapter.updateUser(user.id, {
+		await (
+			await auth.$context
+		).internalAdapter.updateUser(user.id, {
 			emailVerified: true,
 		});
 

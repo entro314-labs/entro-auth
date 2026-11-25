@@ -1681,31 +1681,30 @@ describe("cookie cache with JWE strategy", () => {
 	});
 });
 
-const refreshCacheTest = test.extend(
-	"cachedSession",
-	async ({}, { onCleanup }) => {
-		const { auth, client, testUser, cookieSetter } = await getTestInstance({
-			session: {
-				cookieCache: {
-					enabled: true,
-					strategy: "jwe",
-					maxAge: 300,
-					refreshCache: { updateAge: 60 },
-				},
+const refreshCacheTest = test.extend("cachedSession", async ({}, {
+	onCleanup,
+}) => {
+	const { auth, client, testUser, cookieSetter } = await getTestInstance({
+		session: {
+			cookieCache: {
+				enabled: true,
+				strategy: "jwe",
+				maxAge: 300,
+				refreshCache: { updateAge: 60 },
 			},
-		});
-		const headers = new Headers();
-		await client.signIn.email(
-			{ email: testUser.email, password: testUser.password },
-			{ onSuccess: cookieSetter(headers), throw: true },
-		);
-		const context = await auth.$context;
-		const findOne = vi.spyOn(context.adapter, "findOne");
-		onCleanup(() => findOne.mockRestore());
+		},
+	});
+	const headers = new Headers();
+	await client.signIn.email(
+		{ email: testUser.email, password: testUser.password },
+		{ onSuccess: cookieSetter(headers), throw: true },
+	);
+	const context = await auth.$context;
+	const findOne = vi.spyOn(context.adapter, "findOne");
+	onCleanup(() => findOne.mockRestore());
 
-		return { client, headers, cookieSetter, findOne };
-	},
-);
+	return { client, headers, cookieSetter, findOne };
+});
 
 describe("cookie cache refreshCache", () => {
 	afterEach(() => {

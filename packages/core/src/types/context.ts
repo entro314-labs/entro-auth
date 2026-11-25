@@ -78,7 +78,7 @@ type InferPluginOptions<
  * }
  * ```
  */
-// biome-ignore lint/correctness/noUnusedVariables: Auth and Context is used in the declaration merging
+// oxlint-disable-next-line no-unused-vars -- Auth and Context is used in the declaration merging
 export interface EntroAuthPluginRegistry<AuthOptions, Options> {}
 export type EntroAuthPluginRegistryIdentifier = keyof EntroAuthPluginRegistry<
 	unknown,

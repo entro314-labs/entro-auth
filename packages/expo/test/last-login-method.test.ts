@@ -49,7 +49,7 @@ describe("last-login-method expo", async () => {
 
 		expect(client.getLastUsedLoginMethod()).toStrictEqual("email");
 
-		client.clearLastUsedLoginMethod();
+		void client.clearLastUsedLoginMethod();
 
 		expect(client.getLastUsedLoginMethod()).toBeNull();
 	});
