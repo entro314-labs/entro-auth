@@ -22,7 +22,7 @@ This is the Entro Auth repository - a comprehensive authentication framework for
 ## Writing Code
 
 - Must work across Node.js, Bun, Deno, and Cloudflare Workers. Avoid runtime-specific APIs.
-- oxfmt (tabs for code, 2 spaces for JSON); imports stay in the order they are written
+- oxfmt (tabs for code, 2 spaces for JSON); it also sorts imports within each block
 - NEVER use `any`. NEVER use classes.
 - Use `Uint8Array` instead of `Buffer` (except in tests)
 - Import zod as `import * as z from "zod"`

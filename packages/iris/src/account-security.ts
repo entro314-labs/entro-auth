@@ -46,8 +46,10 @@ export interface AccountSecurityHandlers {
 	onDisconnect?: (provider: AuthProvider) => Promise<void>;
 }
 
-interface StoredSession {
-	token: string;
+/** A session as `/list-devices` gives it: named by its id, without its token. */
+interface Device {
+	id: string;
+	current: boolean;
 	userAgent?: string | null | undefined;
 	ipAddress?: string | null | undefined;
 	updatedAt: Date | string;
@@ -60,7 +62,6 @@ interface StoredSession {
 export interface AccountSecurityClient {
 	getSession(): Promise<
 		ClientResponse<{
-			session: { token: string };
 			// Only a server with the two-factor plugin has the second member.
 			user: { id: string; twoFactorEnabled?: boolean | null | undefined };
 		}>
@@ -70,8 +71,8 @@ export interface AccountSecurityClient {
 		newPassword: string;
 		revokeOtherSessions?: boolean;
 	}): Promise<ClientResponse<unknown>>;
-	listSessions(): Promise<ClientResponse<StoredSession[]>>;
-	revokeSession(input: { token: string }): Promise<ClientResponse<unknown>>;
+	listDevices(): Promise<ClientResponse<Device[]>>;
+	revokeSession(input: { id: string }): Promise<ClientResponse<unknown>>;
 	revokeOtherSessions(): Promise<ClientResponse<unknown>>;
 	listAccounts(): Promise<ClientResponse<{ id: string; providerId: string }[]>>;
 	linkSocial(input: {
@@ -116,6 +117,14 @@ export interface AccountSecurityOptions {
 	twoFactorMethods?: TwoFactorMethod[];
 	/** Called after a change, to load the data again. */
 	onChange?: () => void;
+	/**
+	 * Called when the server refuses a change because this session signed in
+	 * too long ago (`SESSION_NOT_FRESH`): connecting or disconnecting a
+	 * provider, adding a passkey, two-factor without a password. Send the
+	 * person to sign in again and back here. The handler still throws the
+	 * server's message, which the block shows.
+	 */
+	onSessionNotFresh?: () => void;
 	/** Where the browser lands after connecting a provider. */
 	callbackURL?: string;
 	/** Sign the other devices out when the password changes. */
@@ -207,14 +216,16 @@ export async function loadAccountSecurity(
 		}));
 	}
 	if (shows("sessions")) {
-		data.sessions = (unwrap(await client.listSessions()) ?? []).map(
-			(session) => ({
-				id: session.token,
-				device: formatDevice(deviceOf(session.userAgent)),
-				detail: [session.ipAddress, formatDate(new Date(session.updatedAt))]
+		// By id, from the list that carries no token and that a session of any
+		// age may read.
+		data.sessions = (unwrap(await client.listDevices()) ?? []).map(
+			(device) => ({
+				id: device.id,
+				device: formatDevice(deviceOf(device.userAgent)),
+				detail: [device.ipAddress, formatDate(new Date(device.updatedAt))]
 					.filter(Boolean)
 					.join(" · "),
-				current: session.token === current?.session.token,
+				current: device.current,
 			}),
 		);
 	}
@@ -247,11 +258,14 @@ export function accountSecurityHandlers(
 ): AccountSecurityHandlers {
 	const shows = (section: AccountSecuritySection) =>
 		options.sections.includes(section);
-	const { callbackURL, onChange } = options;
+	const { callbackURL, onChange, onSessionNotFresh } = options;
+	/** The data of a call, or its error thrown, the app told first when it asks to sign in again. */
+	const answer = <Data>(response: ClientResponse<Data>) =>
+		unwrap(response, onSessionNotFresh);
 	/** Runs a client call, throws its error, then asks for the data again. */
 	async function change<Data>(call: Promise<ClientResponse<Data> | undefined>) {
 		const response = await call;
-		const data = response ? unwrap(response) : null;
+		const data = response ? answer(response) : null;
 		onChange?.();
 		return data;
 	}
@@ -272,10 +286,10 @@ export function accountSecurityHandlers(
 		handlers.onEnableTwoFactor = async (password, method) => {
 			if (method === "passkey") {
 				// Two-factor stays off until a passkey of the account is used.
-				const setup = unwrap(await twoFactor.enable({ password, method }));
+				const setup = answer(await twoFactor.enable({ password, method }));
 				return { backupCodes: setup?.backupCodes ?? [] };
 			}
-			const setup = unwrap(await twoFactor.enable({ password }));
+			const setup = answer(await twoFactor.enable({ password }));
 			if (!setup?.totpURI) {
 				throw new Error("The server has no authenticator app setup.");
 			}
@@ -304,7 +318,7 @@ export function accountSecurityHandlers(
 	}
 	if (shows("sessions")) {
 		handlers.onRevokeSession = async (id) => {
-			await change(client.revokeSession({ token: id }));
+			await change(client.revokeSession({ id }));
 		};
 		handlers.onRevokeOtherSessions = async () => {
 			await change(client.revokeOtherSessions());
@@ -312,7 +326,7 @@ export function accountSecurityHandlers(
 	}
 	if (shows("connections")) {
 		handlers.onConnect = async (provider) => {
-			unwrap(
+			answer(
 				await client.linkSocial({
 					provider: providerIds[provider],
 					...(callbackURL ? { callbackURL } : {}),
@@ -322,7 +336,7 @@ export function accountSecurityHandlers(
 		};
 		handlers.onDisconnect = async (provider) => {
 			// The server unlinks by the account's own id, which the block never sees.
-			const account = (unwrap(await client.listAccounts()) ?? []).find(
+			const account = (answer(await client.listAccounts()) ?? []).find(
 				({ providerId }) => providerId === providerIds[provider],
 			);
 			if (!account) throw new Error(`${provider} is not connected.`);

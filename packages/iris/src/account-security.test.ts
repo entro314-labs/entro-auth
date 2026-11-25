@@ -35,7 +35,12 @@ async function setup(
 	twoFactorMethods?: AccountSecurityOptions["twoFactorMethods"],
 ) {
 	const { client, auth } = await getTestInstance(
-		{ plugins: [twoFactor(), passkey({ secondFactor: true })] },
+		{
+			// A session is fresh for ten minutes after it signs in.
+			session: { freshAge: 600 },
+			socialProviders: { google: { clientId: "test", clientSecret: "test" } },
+			plugins: [twoFactor(), passkey({ secondFactor: true })],
+		},
 		{
 			disableTestUser: true,
 			clientOptions: {
@@ -53,9 +58,20 @@ async function setup(
 	await signIn(safariOnIphone);
 	await signIn(chromeOnMac);
 	const onChange = vi.fn();
+	const onSessionNotFresh = vi.fn();
+	/** Makes every session look an hour old, so none is fresh. */
+	const age = async () => {
+		const { adapter } = await auth.$context;
+		await adapter.updateMany({
+			model: "session",
+			where: [{ field: "token", operator: "ne", value: "" }],
+			update: { createdAt: new Date(Date.now() - 60 * 60 * 1000) },
+		});
+	};
 	const options: AccountSecurityOptions = {
 		sections,
 		onChange,
+		onSessionNotFresh,
 		formatDate: () => "today",
 		...(twoFactorMethods ? { twoFactorMethods } : {}),
 	};
@@ -64,6 +80,8 @@ async function setup(
 		auth,
 		signIn,
 		onChange,
+		onSessionNotFresh,
+		age,
 		handlers: accountSecurityHandlers(client, options),
 		load: () => loadAccountSecurity(client, options),
 	};
@@ -92,6 +110,36 @@ describe("account security", () => {
 		await handlers.onRevokeSession?.(sessions[1]!.id);
 		expect(onChange).toHaveBeenCalledTimes(1);
 		expect((await load()).sessions).toEqual([sessions[0], sessions[2]]);
+	});
+
+	it("lists and signs out by a session's id once this session is no longer fresh, with no token on the page", async () => {
+		const { handlers, load, age, auth } = await setup(["sessions"]);
+		await age();
+		const { sessions = [] } = await load();
+		expect(sessions).toHaveLength(3);
+		expect(sessions.filter(({ current }) => current)).toHaveLength(1);
+
+		const { adapter } = await auth.$context;
+		const tokens = (
+			await adapter.findMany<{ token: string }>({ model: "session" })
+		).map(({ token }) => token);
+		for (const { id } of sessions) expect(tokens).not.toContain(id);
+
+		const other = sessions.find(({ current }) => !current);
+		await handlers.onRevokeSession?.(other?.id ?? "");
+		expect((await load()).sessions).toHaveLength(2);
+	});
+
+	it("tells the app when a change needs a session that signed in recently, and still shows why", async () => {
+		const { handlers, age, onSessionNotFresh } = await setup(["connections"]);
+		await handlers.onConnect?.("Google");
+		expect(onSessionNotFresh).not.toHaveBeenCalled();
+
+		await age();
+		await expect(handlers.onConnect?.("Google")).rejects.toThrow(
+			"Session is not fresh",
+		);
+		expect(onSessionNotFresh).toHaveBeenCalledOnce();
 	});
 
 	it("names a session with the app's own words when it is told how", async () => {

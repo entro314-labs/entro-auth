@@ -23,7 +23,7 @@ async function setup() {
 		{ disableTestUser: true, clientOptions: { plugins: [cookieJar()] } },
 	);
 	await auth.api.signUpEmail({ body: ada });
-	return { client, confirmations };
+	return { client, auth, confirmations };
 }
 
 describe("account profile", () => {
@@ -69,6 +69,28 @@ describe("account profile", () => {
 		);
 		// Still the old address: the change waits for the confirmation.
 		expect((await loadAccountProfile(client)).email).toBe(ada.email);
+	});
+
+	it("tells the app when a change of address needs a session that signed in recently", async () => {
+		const { client, auth, confirmations } = await setup();
+		await client.signIn.email({ email: ada.email, password: ada.password });
+		const { adapter } = await auth.$context;
+		// Older than the day a session stays fresh by default.
+		await adapter.updateMany({
+			model: "session",
+			where: [{ field: "token", operator: "ne", value: "" }],
+			update: { createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) },
+		});
+		const onSessionNotFresh = vi.fn();
+		const handlers = accountProfileHandlers(client, {
+			changeEmail: true,
+			onSessionNotFresh,
+		});
+		await expect(
+			handlers.onChangeEmail?.("ada@analytical.example"),
+		).rejects.toThrow("Session is not fresh");
+		expect(onSessionNotFresh).toHaveBeenCalledOnce();
+		expect(confirmations).toHaveLength(0);
 	});
 
 	it("stores the URL of an uploaded photo, and removes it", async () => {

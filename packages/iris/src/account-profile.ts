@@ -54,6 +54,13 @@ export interface AccountProfileOptions {
 	callbackURL?: string;
 	/** Called after a change, to load the data again. */
 	onChange?: () => void;
+	/**
+	 * Called when the server refuses a change of address because this session
+	 * signed in too long ago (`SESSION_NOT_FRESH`), which it does unless the
+	 * current address has to confirm the change. Send the person to sign in
+	 * again and back here. The handler still throws the server's message.
+	 */
+	onSessionNotFresh?: () => void;
 }
 
 /**
@@ -91,7 +98,7 @@ export function accountProfileHandlers(
 	client: AccountProfileClient,
 	options: AccountProfileOptions = {},
 ): AccountProfileHandlers {
-	const { callbackURL, onChange, uploadPhoto } = options;
+	const { callbackURL, onChange, onSessionNotFresh, uploadPhoto } = options;
 	const handlers: AccountProfileHandlers = {
 		async onSave(name) {
 			unwrap(await client.updateUser({ name }));
@@ -121,6 +128,7 @@ export function accountProfileHandlers(
 					newEmail: email,
 					...(callbackURL ? { callbackURL } : {}),
 				}),
+				onSessionNotFresh,
 			);
 			onChange?.();
 		};
