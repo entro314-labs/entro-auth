@@ -71,4 +71,6 @@ export const sv: TranslationDictionary = {
 		"För många misslyckade försök. Ditt konto är tillfälligt låst. Försök igen senare.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Inloggningssteget är inte längre giltigt. Logga in igen.",
+	SECOND_FACTOR_REQUIRED:
+		"Det här kontot har tvåstegsverifiering aktiverad. Bekräfta i stället med en kod från det andra steget.",
 };

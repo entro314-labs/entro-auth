@@ -71,4 +71,6 @@ export const pl: TranslationDictionary = {
 		"Zbyt wiele nieudanych prób. Twoje konto jest tymczasowo zablokowane. Spróbuj ponownie później.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Krok logowania nie jest już ważny. Zaloguj się ponownie.",
+	SECOND_FACTOR_REQUIRED:
+		"To konto ma włączoną weryfikację dwuetapową. Potwierdź kodem z drugiego etapu.",
 };

@@ -71,4 +71,6 @@ export const nl: TranslationDictionary = {
 		"Te veel mislukte pogingen. Je account is tijdelijk vergrendeld. Probeer het later opnieuw.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"De aanmeldstap is niet meer geldig. Meld je opnieuw aan.",
+	SECOND_FACTOR_REQUIRED:
+		"Dit account heeft tweestapsverificatie ingeschakeld. Bevestig in plaats daarvan met een code van de tweede stap.",
 };

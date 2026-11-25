@@ -71,4 +71,6 @@ export const pt: TranslationDictionary = {
 		"Muitas tentativas sem sucesso. Sua conta está temporariamente bloqueada. Tente novamente mais tarde.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"A etapa de login não é mais válida. Entre novamente.",
+	SECOND_FACTOR_REQUIRED:
+		"Esta conta tem a verificação em duas etapas ativada. Confirme com um código da segunda etapa.",
 };

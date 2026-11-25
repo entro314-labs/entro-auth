@@ -27,6 +27,7 @@ import { parseSessionOutput, parseUserOutput } from "../../db";
 import type { Prettify, Session, User } from "../../types";
 import { getDate } from "../../utils/date";
 import { isAPIError } from "../../utils/is-api-error";
+import { checkPassword } from "../../utils/password";
 import { getShouldSkipSessionRefresh } from "../state/should-session-refresh";
 
 export const getSession = <Option extends EntroAuthOptions>() =>
@@ -792,6 +793,102 @@ export const listDevices = createAuthEndpoint(
 					expiresAt: session.expiresAt,
 				})),
 		);
+	},
+);
+
+/**
+ * Renews the session the request came with, once the person behind it has
+ * proven who they are again: a new token and a new start, so it is fresh, and
+ * the same session, so what was issued in it stays valid. The cookie is set
+ * to the new token and the answer carries it.
+ *
+ * For an endpoint that has just checked a proof (a password, a code). It does
+ * not check one itself.
+ */
+export async function renewProvenSession(ctx: GenericEndpointContext) {
+	const current = ctx.context.session;
+	const renewed = current
+		? await ctx.context.internalAdapter.renewSession(current.session.token)
+		: null;
+	// Gone since it was read, or an update hook of the application refused.
+	if (!current || !renewed) {
+		throw APIError.from("UNAUTHORIZED", {
+			message: "Unauthorized",
+			code: "UNAUTHORIZED",
+		});
+	}
+	await setSessionCookie(ctx, { session: renewed, user: current.user });
+	return ctx.json({
+		token: renewed.token,
+		user: parseUserOutput(ctx.context.options, current.user),
+	});
+}
+
+/**
+ * ### Endpoint
+ *
+ * POST `/renew-session`
+ *
+ * Makes the current session fresh again for the account's password, without
+ * a second sign-in. An account that signs in with two-factor is refused by
+ * that plugin and checks a code instead.
+ *
+ * **client:**
+ * `authClient.renewSession`
+ */
+export const renewSession = createAuthEndpoint(
+	"/renew-session",
+	{
+		method: "POST",
+		body: z.object({
+			password: z.string().meta({
+				description: "The password of the account that is signed in",
+			}),
+		}),
+		use: [sensitiveSessionMiddleware],
+		requireHeaders: true,
+		metadata: {
+			openapi: {
+				operationId: "renewSession",
+				description:
+					"Renew the current session for the account's password: a new token, and fresh",
+				responses: {
+					"200": {
+						description: "Success",
+						content: {
+							"application/json": {
+								schema: {
+									type: "object",
+									properties: {
+										token: {
+											type: "string",
+											description: "The session's new token",
+										},
+										user: { $ref: "#/components/schemas/User" },
+									},
+									required: ["token", "user"],
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+	async (ctx) => {
+		const account = await ctx.context.internalAdapter.findCredentialAccount(
+			ctx.context.session.user.id,
+		);
+		// Its own account, so saying that it has no password tells it nothing
+		// it could not see in its settings.
+		if (!account?.password) {
+			throw APIError.from(
+				"BAD_REQUEST",
+				BASE_ERROR_CODES.CREDENTIAL_ACCOUNT_NOT_FOUND,
+			);
+		}
+		await checkPassword(ctx.context.session.user.id, ctx);
+		return renewProvenSession(ctx);
 	},
 );
 

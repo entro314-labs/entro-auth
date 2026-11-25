@@ -70,4 +70,6 @@ export const tr: TranslationDictionary = {
 		"Çok fazla başarısız deneme. Hesabınız geçici olarak kilitlendi. Daha sonra tekrar deneyin.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Oturum açma adımı artık geçerli değil. Yeniden oturum açın.",
+	SECOND_FACTOR_REQUIRED:
+		"Bu hesapta iki adımlı doğrulama etkin. Bunun yerine ikinci adımın koduyla onaylayın.",
 };

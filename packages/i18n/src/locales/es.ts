@@ -73,4 +73,6 @@ export const es: TranslationDictionary = {
 		"Demasiados intentos fallidos. Tu cuenta está bloqueada temporalmente. Inténtalo de nuevo más tarde.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"El paso de inicio de sesión ya no es válido. Vuelve a iniciar sesión.",
+	SECOND_FACTOR_REQUIRED:
+		"Esta cuenta tiene activada la verificación en dos pasos. Confirma con un código del segundo paso.",
 };

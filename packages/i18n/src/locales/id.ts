@@ -71,4 +71,6 @@ export const id: TranslationDictionary = {
 	ACCOUNT_TEMPORARILY_LOCKED:
 		"Terlalu banyak percobaan gagal. Akun Anda dikunci sementara. Coba lagi nanti.",
 	INVALID_TWO_FACTOR_COOKIE: "Langkah masuk tidak lagi berlaku. Masuk lagi.",
+	SECOND_FACTOR_REQUIRED:
+		"Akun ini mengaktifkan verifikasi dua langkah. Konfirmasikan dengan kode dari langkah kedua.",
 };

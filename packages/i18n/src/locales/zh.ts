@@ -65,4 +65,5 @@ export const zh: TranslationDictionary = {
 	ACCOUNT_TEMPORARILY_LOCKED:
 		"验证失败次数过多，您的账户已被暂时锁定，请稍后再试",
 	INVALID_TWO_FACTOR_COOKIE: "登录步骤已失效，请重新登录",
+	SECOND_FACTOR_REQUIRED: "此账户已启用两步验证，请改用第二步的验证码进行确认",
 };

@@ -74,4 +74,6 @@ export const fr: TranslationDictionary = {
 		"Trop de tentatives échouées. Votre compte est temporairement verrouillé. Veuillez réessayer plus tard.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"L'étape de connexion n'est plus valide. Veuillez vous reconnecter.",
+	SECOND_FACTOR_REQUIRED:
+		"La double authentification est activée pour ce compte. Veuillez plutôt confirmer avec un code de la seconde étape.",
 };

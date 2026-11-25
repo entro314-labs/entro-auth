@@ -71,4 +71,6 @@ export const ko: TranslationDictionary = {
 		"인증 실패 횟수가 너무 많습니다. 계정이 일시적으로 잠겼습니다. 나중에 다시 시도해 주세요.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"로그인 단계가 더 이상 유효하지 않습니다. 다시 로그인해 주세요.",
+	SECOND_FACTOR_REQUIRED:
+		"이 계정은 2단계 인증이 사용 설정되어 있습니다. 대신 두 번째 단계의 코드로 확인해 주세요.",
 };

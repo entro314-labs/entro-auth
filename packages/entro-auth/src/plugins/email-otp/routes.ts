@@ -8,6 +8,7 @@ import {
 	assertFreshSession,
 	formCsrfMiddleware,
 	getSessionFromCtx,
+	renewProvenSession,
 	sensitiveSessionMiddleware,
 } from "../../api";
 import { setCookieCache, setSessionCookie } from "../../cookies";
@@ -1353,3 +1354,77 @@ async function atomicVerifyOTP(
 		});
 	}
 }
+
+const renewSessionEmailOTPBodySchema = z.object({
+	otp: z.string().meta({
+		description:
+			"A sign-in code sent to the address of the account that is signed in",
+	}),
+});
+
+/**
+ * ### Endpoint
+ *
+ * POST `/email-otp/renew-session`
+ *
+ * Makes the current session fresh again for a code sent to the account's own
+ * address (`sendVerificationOtp` with type `sign-in`), without a second
+ * sign-in. The address is the signed-in account's, never one from the
+ * request. An account that signs in with two-factor is refused by that plugin
+ * and checks a code of its second step instead.
+ *
+ * ### API Methods
+ *
+ * **server:**
+ * `auth.api.renewSessionEmailOTP`
+ *
+ * **client:**
+ * `authClient.emailOtp.renewSession`
+ */
+export const renewSessionEmailOTP = (opts: RequiredEmailOTPOptions) =>
+	createAuthEndpoint(
+		"/email-otp/renew-session",
+		{
+			method: "POST",
+			body: renewSessionEmailOTPBodySchema,
+			use: [sensitiveSessionMiddleware],
+			requireHeaders: true,
+			metadata: {
+				openapi: {
+					operationId: "renewSessionWithEmailOTP",
+					description:
+						"Renew the current session for a code sent to the account's address: a new token, and fresh",
+					responses: {
+						200: {
+							description: "Success",
+							content: {
+								"application/json": {
+									schema: {
+										type: "object",
+										properties: {
+											token: {
+												type: "string",
+												description: "The session's new token",
+											},
+											user: { $ref: "#/components/schemas/User" },
+										},
+										required: ["token", "user"],
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+		async (ctx) => {
+			const email = ctx.context.session.user.email.toLowerCase();
+			await atomicVerifyOTP(
+				ctx,
+				opts,
+				toOTPIdentifier("sign-in", email),
+				ctx.body.otp,
+			);
+			return renewProvenSession(ctx);
+		},
+	);

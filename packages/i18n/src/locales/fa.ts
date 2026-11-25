@@ -70,4 +70,6 @@ export const fa: TranslationDictionary = {
 	ACCOUNT_TEMPORARILY_LOCKED:
 		"تعداد تلاش‌های ناموفق بیش از حد است. حساب شما موقتاً قفل شده است. بعداً دوباره تلاش کنید.",
 	INVALID_TWO_FACTOR_COOKIE: "مرحله ورود دیگر معتبر نیست. دوباره وارد شوید.",
+	SECOND_FACTOR_REQUIRED:
+		"تأیید دومرحله‌ای برای این حساب فعال است. به‌جای آن با کدی از مرحله دوم تأیید کنید.",
 };

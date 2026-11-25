@@ -72,4 +72,6 @@ export const ja: TranslationDictionary = {
 		"認証の失敗が多すぎます。アカウントは一時的にロックされています。しばらくしてからもう一度お試しください。",
 	INVALID_TWO_FACTOR_COOKIE:
 		"ログインの手順が無効になりました。もう一度ログインしてください。",
+	SECOND_FACTOR_REQUIRED:
+		"このアカウントは 2 段階認証が有効です。代わりに 2 段階目のコードで確認してください。",
 };

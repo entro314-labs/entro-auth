@@ -72,4 +72,6 @@ export const it: TranslationDictionary = {
 		"Troppi tentativi non riusciti. Il tuo account è temporaneamente bloccato. Riprova più tardi.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Il passaggio di accesso non è più valido. Accedi di nuovo.",
+	SECOND_FACTOR_REQUIRED:
+		"Questo account ha la verifica in due passaggi attiva. Conferma invece con un codice del secondo passaggio.",
 };
