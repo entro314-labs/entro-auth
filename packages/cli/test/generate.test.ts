@@ -202,6 +202,66 @@ export const auth = entroAuth({
 		}
 	});
 
+	it.each([
+		{
+			name: "a database other than PostgreSQL",
+			args: ["--if-not-exists"],
+			message: /PostgreSQL only/,
+		},
+		{
+			name: "an adapter whose schema is not SQL",
+			args: ["--if-not-exists", "--adapter", "drizzle", "--dialect", "sqlite"],
+			message: /built-in Kysely adapter on PostgreSQL/,
+		},
+	])(
+		"refuses --if-not-exists for $name, and writes nothing",
+		async ({ args, message }) => {
+			const cacheDir = path.join(
+				process.cwd(),
+				"node_modules",
+				".cache",
+				"generate-if-not-exists-",
+			);
+			fs.mkdirSync(path.dirname(cacheDir), { recursive: true });
+			const tmpDir = fs.mkdtempSync(cacheDir);
+			fs.writeFileSync(
+				path.join(tmpDir, "auth.ts"),
+				`import { entroAuth } from "@entro314labs/entro-auth";
+import Database from "better-sqlite3";
+
+export const auth = entroAuth({
+	database: new Database(":memory:"),
+	secret: "test-secret",
+	baseURL: "http://localhost:3000",
+});
+`,
+			);
+			try {
+				const run = execFileAsync(
+					process.execPath,
+					[
+						cliPath,
+						"generate",
+						"--cwd",
+						tmpDir,
+						"--config",
+						"auth.ts",
+						"--yes",
+						...args,
+					],
+					{ cwd: tmpDir },
+				);
+				await expect(run).rejects.toMatchObject({
+					code: 1,
+					stderr: expect.stringMatching(message),
+				});
+				expect(fs.readdirSync(tmpDir)).toEqual(["auth.ts"]);
+			} finally {
+				fs.rmSync(tmpDir, { recursive: true, force: true });
+			}
+		},
+	);
+
 	it("should generate drizzle schema", async () => {
 		const schema = await generateDrizzleSchema({
 			file: "test.drizzle",

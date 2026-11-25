@@ -18,10 +18,12 @@ function commentBanner(unsafeChanges: string[]): string {
 export const generateKyselySchema: SchemaGenerator = async ({
 	options,
 	file,
+	ifNotExists,
 }) => {
 	const { compileMigrations, unsafeChanges, schemaProblems } =
 		await getMigrations(options, {
 			throwOnUnsafe: false,
+			ifNotExists: ifNotExists === true,
 		});
 	const migrations = await compileMigrations();
 	const code = migrations.trim() === ";" ? "" : migrations;

@@ -13,6 +13,8 @@ export const generateSchema = async (opts: {
 	adapter: DBAdapter;
 	file?: string;
 	options: EntroAuthOptions;
+	/** Kysely on PostgreSQL only: write statements that can be run again. */
+	ifNotExists?: boolean | undefined;
 }): Promise<SchemaGeneratorResult> => {
 	const adapter = opts.adapter;
 

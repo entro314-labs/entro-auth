@@ -23,5 +23,7 @@ export interface SchemaGenerator {
 		file?: string;
 		adapter: DBAdapter;
 		options: Options;
+		/** Kysely on PostgreSQL only: write statements that can be run again. */
+		ifNotExists?: boolean | undefined;
 	}): Promise<SchemaGeneratorResult>;
 }
