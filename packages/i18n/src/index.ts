@@ -3,6 +3,7 @@ import type {
 	GenericEndpointContext,
 } from "@entro314labs/entro-auth-core";
 import {
+	alsoOnRefusal,
 	APIError,
 	createAuthMiddleware,
 	isAPIError,
@@ -168,7 +169,9 @@ export const i18n = <Locales extends string[]>(
 		version: PACKAGE_VERSION,
 		hooks: {
 			after: [
-				{
+				// Also for a request a before hook refused, so that such an error
+				// is translated as one from the endpoint is.
+				alsoOnRefusal({
 					matcher: () => true,
 					handler: createAuthMiddleware(async (ctx) => {
 						const returned = ctx.context.returned;
@@ -196,7 +199,7 @@ export const i18n = <Locales extends string[]>(
 							originalMessage: returned.message,
 						});
 					}),
-				},
+				}),
 			],
 		},
 

@@ -606,5 +606,65 @@ describe("i18n plugin", async () => {
 			expect(body.message).toBe(locales.el.INVALID_CODE);
 			expect(body.message).not.toBe(locales.en.INVALID_CODE);
 		});
+
+		/**
+		 * The two-factor plugin refuses `/renew-session` for an account with
+		 * two-factor on from a before hook, before the endpoint runs. An error
+		 * thrown there ends the request without after hooks, which is where
+		 * the translation happens, so it used to stay in English.
+		 */
+		it("translates a refusal that a before hook throws, over HTTP and for a direct call", async () => {
+			const {
+				auth: instance,
+				testUser,
+				signInWithTestUser,
+			} = await getTestInstance({
+				plugins: [
+					twoFactor({ skipVerificationOnEnable: true }),
+					i18n({ translations: locales, defaultLocale: "en" }),
+				],
+			});
+			const { headers } = await signInWithTestUser();
+			const enabled = await instance.api.enableTwoFactor({
+				body: { password: testUser.password },
+				headers,
+				asResponse: true,
+			});
+			const cookie = enabled.headers
+				.getSetCookie()
+				.map((entry) => entry.split(";")[0] ?? "")
+				.filter((entry) => entry.startsWith("entro-auth.session_token="))
+				.join("; ");
+
+			const overHttp = await instance.handler(
+				new Request("http://localhost:3000/api/auth/renew-session", {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						origin: "http://localhost:3000",
+						"accept-language": "de",
+						cookie,
+					},
+					body: JSON.stringify({ password: testUser.password }),
+				}),
+			);
+			expect(overHttp.status).toBe(403);
+			expect(await overHttp.json()).toMatchObject({
+				code: "SECOND_FACTOR_REQUIRED",
+				message: locales.de.SECOND_FACTOR_REQUIRED,
+			});
+
+			await expect(
+				instance.api.renewSession({
+					body: { password: testUser.password },
+					headers: { cookie, "accept-language": "el" },
+				}),
+			).rejects.toMatchObject({
+				body: {
+					code: "SECOND_FACTOR_REQUIRED",
+					message: locales.el.SECOND_FACTOR_REQUIRED,
+				},
+			});
+		});
 	});
 });
