@@ -494,6 +494,10 @@ const { data, error } = await authClient.twoFactor.verifyTotp({ code });
 
 A wrong code leaves the session as it was and counts toward the account's lockout, the same as a wrong code at sign-in.
 
+<Callout type="warn">
+  The session that asked is ended, as it is when 2FA is turned on or off. What was bound to it ends with it, as at a sign-out: with the OAuth provider plugin (and `mcp`), access tokens issued in that session, and its refresh tokens unless they were granted `offline_access`.
+</Callout>
+
 ### Trusted Devices
 
 You can mark a device as trusted by passing `trustDevice` to `verifyTotp` or `verifyOtp`.
