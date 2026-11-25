@@ -63,3 +63,5 @@ export type {
 	SignupDetails,
 } from "./sign-up";
 export { signUpHandlers } from "./sign-up";
+export type { WaitlistClient, WaitlistHandlers } from "./waitlist";
+export { openInvitation, waitlistHandlers } from "./waitlist";

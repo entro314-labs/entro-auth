@@ -189,6 +189,33 @@ signUpHandlers(authClient, {
 
 with a matching `user.additionalFields.productUpdates` on the server.
 
+### By invitation
+
+With the [`waitlist`](/docs/plugins/waitlist) plugin on the server and `waitlistClient` on the client, sign up is closed to people without an invitation. The `Waitlist` block is the page they are sent to instead:
+
+```tsx
+import { waitlistHandlers } from "@entro314labs/entro-auth-iris";
+import { Waitlist } from "@/components/iris/waitlist";
+
+<Waitlist
+    {...waitlistHandlers(authClient)}
+    onSignIn={() => router.push("/sign-in")}
+/>
+```
+
+The link your `sendInvitation` emails leads to a page that opens the invitation and shows the sign up, starting with the invited address:
+
+```tsx
+import { openInvitation, signUpHandlers } from "@entro314labs/entro-auth-iris";
+
+const token = new URLSearchParams(location.search).get("token") ?? "";
+const { email } = await openInvitation(authClient, token); // throws for a token that no longer works
+
+<SignupForm email={email} {...signUpHandlers(authClient)} />
+```
+
+Without an opened invitation, `SignupForm` shows the server's refusal above its button. `SignIn` with an emailed code works on the invitation page too: its first sign in for the invited address creates the account.
+
 ## Account profile
 
 `loadAccountProfile(authClient)` answers the name, the address, the photo and whether the address is verified; `accountProfileHandlers(authClient, { changeEmail: true, callbackURL, onChange })` stores a new name and asks for a new address. Use them as the security page below does. `changeEmail` needs `user.changeEmail.enabled` on the server; the address changes once its confirmation link is opened, so the block keeps showing the old one until then.
