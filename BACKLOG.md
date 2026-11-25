@@ -76,6 +76,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **The client's `$fetch` error type had no `code`.** Its default error type is now `{ code?, message? }` (`client/config.ts`); a call that names its own keeps it. The `BetterFetch` type handed to plugins is unchanged.
 - **Ten email OTP refusals had a message and no code.** Each carries one of eight new codes now (`plugins/email-otp/error-codes.ts`), with its message and status as they were, and all 23 locale packs translate them.
 - **An error thrown from a before hook was never translated.** Dispatch ended the request without after hooks, and translation is one. `alsoOnRefusal` (`api/dispatch.ts`) marks an after hook to run for such a refusal as well; only the i18n hook is marked, so no other after hook sees anything new. The refusal's own headers are carried over, and a redirect thrown from a before hook is untouched.
+- **The docs did not say which metadata documents an application serves itself.** `plugins/oauth-provider` now lists, for a handler mounted under a base path, which well-known paths reach it and which need a route (the RFC 8414 path-insertion one), with the helpers' `Cache-Control` default and how to set it; `plugins/mcp` says the same of the protected resource document and shows the route.
 
 ### Security
 
@@ -90,7 +91,6 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 ### Providers, OAuth and MCP
 
 - **An authorization request waiting at the login page resumes after any sign-in whose request carries `oauth_query`** (`sign-in-flow.mdx`); `oauthProviderClient` adds it. The earlier wording here was wrong: Nami's sign-in calls bypass the client, which is why only one path resumed. To check when Nami moves to the new beta: the social callback and the second step, through the client.
-- **Metadata documents at well-known paths under an issuer with a path** have to be served by the application (`oauthProviderAuthServerMetadata` and its siblings); the docs do not list which. Their headers are the application's to set through the helpers' `headers` option: `Cache-Control` (the default is `max-age=15`) and any CORS header a browser client needs. Left as a docs task.
 - **No waitlist or invitation feature.**
 
 ### Adapters, CLI and i18n
