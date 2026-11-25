@@ -1,5 +1,9 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateDrizzleSchema } from "./generate-drizzle-schema";
 
@@ -7,8 +11,8 @@ const TYPE_CHECK_TIMEOUT_MS = 60_000;
 
 /**
  * Run compiler-backed tests with their dedicated synchronous-work timeout.
- * Whichever one runs first parses every lib and `drizzle-orm` declaration
- * file, which can take more than 20 seconds on a loaded CI runner.
+ * Each one starts the compiler, which parses every lib and `drizzle-orm`
+ * declaration file; that can take a while on a loaded CI runner.
  */
 function test(name: string, callback: () => Promise<void>): void {
 	it(name, callback, TYPE_CHECK_TIMEOUT_MS);
@@ -31,17 +35,17 @@ const generateFor = (
 		adapterConfig: { provider },
 	});
 
-const compilerOptions: ts.CompilerOptions = {
-	noEmit: true,
-	noImplicitAny: false,
-	skipLibCheck: true,
-};
-const compilerHost = ts.createCompilerHost(compilerOptions);
+/** The package directory, so the schema resolves `drizzle-orm` as the package does. */
+const packageDirectory = fileURLToPath(new URL("..", import.meta.url));
 /**
- * Parsed and bound lib and `drizzle-orm` declaration files, reused by every
- * program. Sharing them is safe because all programs use `compilerOptions`.
+ * TypeScript's command line compiler. The compiler has no programmatic API to
+ * import since TypeScript 7, so the schema is checked the way a project is.
  */
-const sharedSourceFiles = new Map<string, ts.SourceFile>();
+const tsc = join(
+	dirname(createRequire(import.meta.url).resolve("typescript/package.json")),
+	"bin",
+	"tsc",
+);
 
 /**
  * Type-checks the generated schema and returns its diagnostics, ignoring
@@ -52,30 +56,38 @@ const sharedSourceFiles = new Map<string, ts.SourceFile>();
  * @see https://github.com/dotansimha/graphql-code-generator/blob/2784ada257836190ded7ca8be290970e3c30fd69/packages/utils/graphql-codegen-testing/src/typescript.ts
  */
 function typeErrors(code: string): string[] {
-	const fileName = "schema.ts";
-	const program = ts.createProgram([fileName], compilerOptions, {
-		...compilerHost,
-		getSourceFile: (name, languageVersion, onError, shouldCreate) => {
-			if (name === fileName) {
-				return ts.createSourceFile(name, code, ts.ScriptTarget.ESNext);
-			}
-			let sourceFile = sharedSourceFiles.get(name);
-			if (!sourceFile) {
-				sourceFile = compilerHost.getSourceFile(
-					name,
-					languageVersion,
-					onError,
-					shouldCreate,
-				);
-				if (sourceFile) sharedSourceFiles.set(name, sourceFile);
-			}
-			return sourceFile;
-		},
-	});
-	return ts
-		.getPreEmitDiagnostics(program)
-		.map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"))
-		.filter(
+	// Inside the package's node_modules: untracked, and under the directory
+	// module resolution starts from.
+	const directory = mkdtempSync(
+		join(packageDirectory, "node_modules", ".schema-check-"),
+	);
+	try {
+		writeFileSync(join(directory, "schema.ts"), code);
+		writeFileSync(
+			join(directory, "tsconfig.json"),
+			JSON.stringify({
+				compilerOptions: {
+					noEmit: true,
+					strict: false,
+					noImplicitAny: false,
+					skipLibCheck: true,
+					target: "esnext",
+					module: "esnext",
+					moduleResolution: "bundler",
+					types: [],
+				},
+				files: ["schema.ts"],
+			}),
+		);
+		const checked = spawnSync(
+			process.execPath,
+			[tsc, "--project", directory, "--pretty", "false"],
+			{ encoding: "utf8" },
+		);
+		if (checked.error) {
+			throw checked.error;
+		}
+		return diagnosticMessages(checked.stdout).filter(
 			(message) =>
 				!message.includes("Cannot find module") &&
 				// `drizzle-orm` may resolve to v0 or v1 depending on what the
@@ -88,6 +100,27 @@ function typeErrors(code: string): string[] {
 					message,
 				),
 		);
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
+}
+
+/**
+ * The message of each diagnostic the compiler printed. A diagnostic starts
+ * with `file(line,column): error TS1234: `, or `error TS1234: ` when it
+ * belongs to no file; the lines after it, until the next one, continue it.
+ */
+function diagnosticMessages(output: string): string[] {
+	const messages: string[] = [];
+	for (const line of output.split("\n")) {
+		const start = /^(?:.+\(\d+,\d+\): )?error TS\d+: (.*)$/.exec(line);
+		if (start) {
+			messages.push(start[1] ?? "");
+		} else if (line.trim() !== "" && messages.length > 0) {
+			messages[messages.length - 1] += `\n${line}`;
+		}
+	}
+	return messages;
 }
 
 describe("relations-v2 schema generator", () => {
