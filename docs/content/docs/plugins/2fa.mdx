@@ -486,19 +486,17 @@ To display the backup codes to the user, you can call `viewBackupCodes` on the s
 
 ### Checking a Code While Signed In
 
-`verifyTotp`, `verifyOtp` and `verifyBackupCode` also take a request from a session that is already signed in. For an account with 2FA on, a right code there is proof that the person is present now, so the session is replaced by a new one. The new session is fresh, which lets the user through endpoints that ask for a [fresh session](/docs/concepts/session-management#session-freshness) without signing in again:
+`verifyTotp`, `verifyOtp` and `verifyBackupCode` also take a request from a session that is already signed in. For an account with 2FA on, a right code there is proof that the person is present now, so the session is renewed: it gets a new token and is fresh again, which lets the user through endpoints that ask for a [fresh session](/docs/concepts/session-management#session-freshness) without signing in again:
 
 ```ts title="step-up.ts"
 // "Is it you?" before a sensitive change, for an account with 2FA on
 const { data, error } = await authClient.twoFactor.verifyTotp({ code });
-// On success the session cookie has been replaced, and data.token is the new token.
+// On success the session cookie carries the new token, and data.token is that token.
 ```
 
 A wrong code leaves the session as it was and counts toward the account's lockout, the same as a wrong code at sign-in.
 
-<Callout type="warn">
-  The session that asked is ended, as it is when 2FA is turned on or off. What was bound to it ends with it, as at a sign-out: with the OAuth provider plugin (and `mcp`), access tokens issued in that session, and its refresh tokens unless they were granted `offline_access`.
-</Callout>
+It stays the same session under a new token: its id and expiry are kept, and what was issued in it, such as an OAuth access token from the [OAuth provider](/docs/plugins/oauth-provider) or `mcp`, stays valid. The old token stops working, so a client that stores the token itself takes the new one from the answer.
 
 ### Trusted Devices
 
