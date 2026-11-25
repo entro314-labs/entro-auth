@@ -138,6 +138,19 @@ Only use the device grant in an MCP client that explicitly implements [RFC 8628]
 
 The [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) `/.well-known/oauth-protected-resource` document is served automatically at the well-known root (and the resource-path-inserted alias). It tells MCP clients which authorization server protects the resource, which scopes it supports, which `resource` identifier their access tokens must be bound to, and which DPoP proof algorithms are supported.
 
+To tell a person what the server is, add `resourceMetadata`. It takes the describing fields of the document (`resource_name`, `resource_documentation`, `resource_policy_uri`, `resource_tos_uri`); everything a client acts on still comes from the rest of the configuration.
+
+```ts title="auth.ts"
+mcp({
+    resource: "https://example.com/api/mcp",
+    resourceMetadata: {
+        resource_name: "Example Notes",
+        resource_documentation: "https://example.com/docs/mcp",
+    },
+    // ...
+})
+```
+
 Set `resource` to the protected resource identifier MCP clients request and access tokens carry as `aud`:
 
 ```ts title="auth.ts"

@@ -211,6 +211,47 @@ describe("mcp plugin", async () => {
 		});
 
 		/**
+		 * @see https://www.rfc-editor.org/rfc/rfc9728#section-2
+		 */
+		it("describes the resource with the fields given in resourceMetadata, and nothing they could replace", async () => {
+			const describedBaseUrl = "http://localhost:3014";
+			const resource = `${describedBaseUrl}/api/auth`;
+			const { customFetchImpl: describedFetch } = await getTestInstance({
+				baseURL: describedBaseUrl,
+				plugins: [
+					jwt(),
+					mcp({
+						loginPage: "/login",
+						consentPage: "/consent",
+						resource,
+						resourceMetadata: {
+							resource_name: "Example Notes",
+							resource_documentation: "https://example.com/docs/mcp",
+							resource_policy_uri: "https://example.com/privacy",
+							resource_tos_uri: "https://example.com/terms",
+							// Not a describing field: the plugin derives this one.
+							...({ resource: "https://elsewhere.example" } as object),
+						},
+					}),
+				],
+			});
+
+			const response = await describedFetch(
+				`${describedBaseUrl}/.well-known/oauth-protected-resource`,
+				{ method: "GET" },
+			);
+			expect(response.status).toBe(200);
+			expect(await response.json()).toMatchObject({
+				resource,
+				authorization_servers: [resource],
+				resource_name: "Example Notes",
+				resource_documentation: "https://example.com/docs/mcp",
+				resource_policy_uri: "https://example.com/privacy",
+				resource_tos_uri: "https://example.com/terms",
+			});
+		});
+
+		/**
 		 * @see https://github.com/better-auth/better-auth/pull/9992
 		 */
 		it("advertises resource scopes without authorization-server-only scopes", async () => {

@@ -65,6 +65,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **Apple's client secret had to be signed and re-signed by the application.** The provider takes `signingKey: { teamId, keyId, privateKey }` and signs the secret itself, renewing it before it ends.
 - **The i18n cookie strategy matched only an exact locale key.** Every strategy now matches a tag, then its language (`el-GR` → `el`), and a dictionary keyed by a full tag is reachable from the header.
 - **`generate` printed a bare `ECONNREFUSED` when it could not reach the database.** It now says the database could not be reached, why the command needs it, and exits with 1.
+- **The MCP protected resource document had no option for `resource_name` or `resource_documentation`.** `mcp({ resourceMetadata })` takes the describing fields.
 
 ### Security
 
@@ -81,7 +82,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 ### Providers, OAuth and MCP
 
 - **An authorization request waiting at the login page resumes after any sign-in whose request carries `oauth_query`** (`sign-in-flow.mdx`); `oauthProviderClient` adds it. The earlier wording here was wrong: Nami's sign-in calls bypass the client, which is why only one path resumed. To check when Nami moves to the new beta: the social callback and the second step, through the client.
-- **Metadata documents** are served without CORS headers and with `max-age=15`, the protected-resource document has no option for `resource_name` or `resource_documentation`, and with an issuer that has a path the application must itself serve the well-known routes under that path; the docs do not list them.
+- **Metadata documents at well-known paths under an issuer with a path** have to be served by the application (`oauthProviderAuthServerMetadata` and its siblings); the docs do not list which. Their headers are the application's to set through the helpers' `headers` option: `Cache-Control` (the default is `max-age=15`) and any CORS header a browser client needs. Left as a docs task.
 - **No waitlist or invitation feature.**
 
 ### Adapters, CLI and i18n

@@ -54,6 +54,20 @@ export interface McpOptions extends OAuthOptions<Scope[]> {
 	 * accepted only on loopback hosts for local development.
 	 */
 	resource: string;
+	/**
+	 * How the protected resource metadata document (RFC 9728) describes this
+	 * MCP server to a person: its name, and where its documentation, privacy
+	 * policy and terms are. The fields a client acts on (`resource`,
+	 * `authorization_servers`, the scopes and the token rules) come from the
+	 * rest of the configuration and cannot be set here.
+	 */
+	resourceMetadata?: Pick<
+		ResourceServerMetadata,
+		| "resource_name"
+		| "resource_documentation"
+		| "resource_policy_uri"
+		| "resource_tos_uri"
+	>;
 }
 
 const resourceIdentifier = (resource: string | OAuthResourceInput): string =>
@@ -92,6 +106,7 @@ const buildResourceServerMetadata = (
 	ctx: GenericEndpointContext,
 	providerOptions: OAuthOptions<Scope[]>,
 	resource: string,
+	description: McpOptions["resourceMetadata"],
 ): ResourceServerMetadata => {
 	const scopes =
 		providerOptions.advertisedMetadata?.scopes_supported ??
@@ -107,6 +122,18 @@ const buildResourceServerMetadata = (
 		typeof configuredResource === "object" &&
 		configuredResource.dpopBoundAccessTokensRequired === true;
 	const metadata: ResourceServerMetadata = {
+		...(description?.resource_name !== undefined && {
+			resource_name: description.resource_name,
+		}),
+		...(description?.resource_documentation !== undefined && {
+			resource_documentation: description.resource_documentation,
+		}),
+		...(description?.resource_policy_uri !== undefined && {
+			resource_policy_uri: description.resource_policy_uri,
+		}),
+		...(description?.resource_tos_uri !== undefined && {
+			resource_tos_uri: description.resource_tos_uri,
+		}),
 		resource,
 		authorization_servers: [getIssuer(ctx, providerOptions)],
 		bearer_methods_supported: ["header"],
@@ -171,6 +198,7 @@ export const mcp = (options: McpOptions): ReturnType<typeof oauthProvider> => {
 	const {
 		resource: configuredResource,
 		refreshTokenReuseInterval = 30,
+		resourceMetadata,
 		...oauthOptions
 	} = options;
 	const resource = validateMcpResource(configuredResource);
@@ -230,6 +258,7 @@ export const mcp = (options: McpOptions): ReturnType<typeof oauthProvider> => {
 					{ context: ctx } as GenericEndpointContext,
 					oauthOptions,
 					resource,
+					resourceMetadata,
 				),
 			);
 			if (request.method === "HEAD") {
