@@ -25,7 +25,7 @@ import {
 	parseSetCookieHeader,
 	setCookieToHeader,
 } from "@entro314labs/entro-auth/cookies";
-import { bearer } from "@entro314labs/entro-auth/plugins";
+import { bearer, twoFactor } from "@entro314labs/entro-auth/plugins";
 import {
 	getHttpTestInstance,
 	getTestInstance,
@@ -7232,6 +7232,98 @@ describe("SAML E2E: SP-initiated flow", () => {
 			| undefined;
 		expect(ssoSession).toBeDefined();
 		expect(ssoSession!.expiresAt).toBeDefined();
+	});
+});
+
+/**
+ * The SAML counterpart of the OIDC case: the assertion's address matches an
+ * account with two-factor on that has not linked this identity provider.
+ */
+describe("SAML: a first sign-in to an account with two-factor on", () => {
+	it("is refused with PROVIDER_NOT_LINKED and links nothing", async () => {
+		const { auth, signInWithTestUser, db } = await getTestInstance({
+			plugins: [
+				sso({
+					saml: { enableInResponseToValidation: false },
+					domainVerification: { enabled: true },
+				}),
+				twoFactor(),
+			],
+		});
+		const { headers } = await signInWithTestUser();
+		await auth.api.registerSSOProvider({
+			body: {
+				providerId: "two-factor-saml",
+				issuer: "https://sp.example.com/saml/two-factor",
+				domain: "email.com",
+				samlConfig: {
+					entryPoint: "http://localhost:8081/api/sso/saml2/idp/post",
+					cert: extractSigningCertificateFromMetadata(idpMetadata),
+					idpMetadata: {
+						entityID: "http://localhost:8081/api/sso/saml2/idp/metadata",
+					},
+					spMetadata: { metadata: spMetadata },
+					identifierFormat:
+						"urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+				},
+			},
+			headers,
+		});
+		// A provider whose domain is verified links by address: without that
+		// the sign-in would stop at "account not linked", two-factor or not.
+		await db.update({
+			model: "ssoProvider",
+			where: [{ field: "providerId", value: "two-factor-saml" }],
+			update: { domainVerified: true },
+		});
+		// The account the mock identity provider's assertion names.
+		const ctx = await auth.$context;
+		const account = await ctx.internalAdapter.createUser(
+			{
+				email: "test@email.com",
+				name: "Owner",
+				emailVerified: true,
+				twoFactorEnabled: true,
+			},
+			{ method: "admin" },
+		);
+
+		const signInResponse = await auth.api.signInSSO({
+			body: { providerId: "two-factor-saml", callbackURL: "/dashboard" },
+			returnHeaders: true,
+		});
+		let samlResponse: { samlResponse?: string } | undefined;
+		await betterFetch(signInResponse.response.url, {
+			onSuccess: async (context) => {
+				samlResponse = (await context.data) as { samlResponse?: string };
+			},
+		});
+		const acsResponse = (await auth.api.acsEndpoint({
+			method: "POST",
+			body: {
+				SAMLResponse: samlResponse?.samlResponse ?? "",
+				RelayState:
+					new URL(signInResponse.response.url).searchParams.get("RelayState") ??
+					"",
+			},
+			headers: { Cookie: signInResponse.headers.get("set-cookie") ?? "" },
+			params: { providerId: "two-factor-saml" },
+			asResponse: true,
+		})) as unknown as Response;
+
+		expect(acsResponse.status).toBe(302);
+		expect(
+			new URL(
+				acsResponse.headers.get("location") ?? "",
+				"http://localhost:3000",
+			).searchParams.get("error"),
+		).toBe("PROVIDER_NOT_LINKED");
+		expect(
+			(await db.findMany<{ providerId: string }>({ model: "account" })).filter(
+				({ providerId }) => providerId === "two-factor-saml",
+			),
+		).toEqual([]);
+		expect(await ctx.internalAdapter.listSessions(account.id)).toEqual([]);
 	});
 });
 

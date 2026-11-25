@@ -2,7 +2,7 @@ import { betterFetch } from "@better-fetch/fetch";
 import { APIError } from "@entro314labs/entro-auth-core/error";
 import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
 import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { organization } from "@entro314labs/entro-auth/plugins";
+import { organization, twoFactor } from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import {
 	createLocalJWKSet,
@@ -3065,4 +3065,134 @@ describe("OIDC providers without an email claim", async () => {
 			expect(user).toBeUndefined();
 		},
 	);
+});
+
+/**
+ * A first SSO sign-in links the identity provider to the account its address
+ * matches, before a second step is asked for. On an account with two-factor
+ * on that would add a way in on the provider's word alone, so the sign-in is
+ * refused and links nothing; the callback must turn that into its redirect.
+ */
+describe("SSO OIDC: a first sign-in to an account with two-factor on", async () => {
+	const owner = "owner@two-factor.test";
+	const { auth, signInWithTestUser, customFetchImpl, cookieSetter, db } =
+		await getTestInstance({
+			trustedOrigins: ["http://localhost:8080"],
+			// Linking by address needs the provider's word that the address is
+			// verified to count.
+			plugins: [sso({ trustEmailVerified: true }), twoFactor()],
+		});
+	const authClient = createAuthClient({
+		plugins: [ssoClient()],
+		baseURL: "http://localhost:3000",
+		fetchOptions: { customFetchImpl },
+	});
+
+	beforeAll(async () => {
+		await server.issuer.keys.generate("RS256");
+		await server.start(8080, "localhost");
+		server.service.removeAllListeners("beforeUserinfo");
+		server.service.removeAllListeners("beforeTokenSigning");
+		server.service.on("beforeUserinfo", (userInfoResponse) => {
+			userInfoResponse.body = {
+				email: owner,
+				name: "Owner",
+				sub: "two-factor-owner",
+				email_verified: true,
+			};
+			userInfoResponse.statusCode = 200;
+		});
+		server.service.on("beforeTokenSigning", (token) => {
+			token.payload.sub = "two-factor-owner";
+			token.payload.email = owner;
+			token.payload.email_verified = true;
+			token.payload.name = "Owner";
+		});
+	});
+	afterAll(async () => {
+		await server.stop().catch(() => {});
+	});
+
+	/** A whole SSO sign-in; answers where the browser is sent in the end. */
+	async function throughProvider() {
+		const headers = new Headers();
+		const started = await authClient.signIn.sso({
+			providerId: "two-factor-oidc",
+			callbackURL: "/dashboard",
+			fetchOptions: { throw: true, onSuccess: cookieSetter(headers) },
+		});
+		let location: string | null = null;
+		await betterFetch(started.url, {
+			method: "GET",
+			redirect: "manual",
+			onError(context) {
+				location = context.response.headers.get("location");
+			},
+		});
+		if (!location) throw new Error("No redirect location found");
+		let sentTo = "";
+		await betterFetch(location, {
+			method: "GET",
+			customFetchImpl,
+			headers,
+			onError(context) {
+				sentTo = context.response.headers.get("location") || "";
+			},
+		});
+		return new URL(sentTo, "http://localhost:3000");
+	}
+
+	it("is refused with PROVIDER_NOT_LINKED and links nothing, then links once two-factor is off", async () => {
+		const { headers } = await signInWithTestUser();
+		await auth.api.registerSSOProvider({
+			body: {
+				issuer: server.issuer.url!,
+				domain: "two-factor.test",
+				oidcConfig: {
+					clientId: "test",
+					clientSecret: "test",
+					authorizationEndpoint: `${server.issuer.url}/authorize`,
+					tokenEndpoint: `${server.issuer.url}/token`,
+					jwksEndpoint: `${server.issuer.url}/jwks`,
+					discoveryEndpoint: `${server.issuer.url}/.well-known/openid-configuration`,
+					mapping: {
+						email: "email",
+						emailVerified: "email_verified",
+						name: "name",
+					},
+				},
+				providerId: "two-factor-oidc",
+			},
+			headers,
+		});
+		const ctx = await auth.$context;
+		const account = await ctx.internalAdapter.createUser(
+			{
+				email: owner,
+				name: "Owner",
+				emailVerified: true,
+				twoFactorEnabled: true,
+			},
+			{ method: "admin" },
+		);
+
+		const refused = await throughProvider();
+		expect(refused.searchParams.get("error")).toBe("PROVIDER_NOT_LINKED");
+		expect(await ctx.internalAdapter.findAccounts(account.id)).toEqual([]);
+		expect(await ctx.internalAdapter.listSessions(account.id)).toEqual([]);
+
+		// The same sign-in links the provider when the account has no two-factor:
+		// it is the refusal that stopped it, not the set-up of this test.
+		await db.update({
+			model: "user",
+			where: [{ field: "id", value: account.id }],
+			update: { twoFactorEnabled: false },
+		});
+		const signedIn = await throughProvider();
+		expect(signedIn.pathname).toBe("/dashboard");
+		expect(signedIn.searchParams.get("error")).toBeNull();
+		expect(await ctx.internalAdapter.findAccounts(account.id)).toMatchObject([
+			{ providerId: "two-factor-oidc" },
+		]);
+	});
 });

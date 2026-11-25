@@ -14,6 +14,7 @@ import * as z from "zod";
 import { createAuthClient } from "../../client";
 import { getTestInstance } from "../../test-utils/test-instance";
 import { lastLoginMethod } from "../last-login-method";
+import { twoFactor } from "../two-factor";
 import { oneTapClient } from "./client";
 import { oneTap } from "./index";
 
@@ -254,6 +255,57 @@ describe("one-tap implicit linking gate", async () => {
 			],
 		});
 		expect(accounts.length).toBeGreaterThanOrEqual(1);
+	});
+
+	/**
+	 * One Tap is held to the second step like every other way in, so on an
+	 * account with two-factor on it does not link Google by signing in: the
+	 * link would be made before the step is passed.
+	 */
+	it("does not link Google to an account with two-factor on, and says so", async () => {
+		const { auth, client } = await getTestInstance({
+			socialProviders: {
+				google: {
+					clientId: "test-client",
+					clientSecret: "test-secret",
+					enabled: true,
+				},
+			},
+			plugins: [oneTap(), twoFactor()],
+			databaseHooks: {
+				user: {
+					create: {
+						before: async (user) => ({
+							data: { ...user, emailVerified: true, twoFactorEnabled: true },
+						}),
+					},
+				},
+			},
+		});
+		await client.signUp.email({
+			email: verifiedPayload.email,
+			password: "password123",
+			name: "Verified, with two-factor",
+		});
+
+		const res = await client.$fetch<unknown, { status: number; code?: string }>(
+			"/one-tap/callback",
+			{
+				method: "POST",
+				body: await callbackBody(auth),
+			},
+		);
+		expect(res.error).toMatchObject({
+			status: 403,
+			code: "PROVIDER_NOT_LINKED",
+		});
+		const ctx = await auth.$context;
+		expect(
+			await ctx.adapter.findMany({
+				model: "account",
+				where: [{ field: "providerId", value: "google" }],
+			}),
+		).toEqual([]);
 	});
 
 	/**

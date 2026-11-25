@@ -1036,6 +1036,87 @@ describe("oauth-proxy", async () => {
 			},
 		);
 
+		it("does not link the provider to an account with two-factor on, and sends the refusal back", async () => {
+			const production = await getTestInstance(
+				{
+					baseURL: "http://localhost:3000",
+					plugins: [oAuthProxy()],
+					socialProviders: {
+						google: { clientId: "test", clientSecret: "test" },
+					},
+				},
+				{ disableTestUser: true },
+			);
+			const preview = await getTestInstance(
+				{
+					baseURL: "http://preview.example.com",
+					plugins: [
+						oAuthProxy({ productionURL: "http://localhost:3000" }),
+						twoFactor(),
+					],
+					socialProviders: {
+						google: { clientId: "test", clientSecret: "test" },
+					},
+				},
+				{ disableTestUser: true },
+			);
+			// The account the profile's address belongs to: two-factor on, and
+			// no Google account yet.
+			const previewCtx = await preview.auth.$context;
+			const owner = await previewCtx.internalAdapter.createUser(
+				{
+					email: "user@email.com",
+					name: "First Last",
+					emailVerified: true,
+					twoFactorEnabled: true,
+				},
+				{ method: "admin" },
+			);
+
+			const started = await preview.client.signIn.social(
+				{ provider: "google", callbackURL: "/dashboard" },
+				{ throw: true },
+			);
+			const state = new URL(started.url!).searchParams.get("state");
+			let encryptedProfile: string | null = null;
+			let callbackURL: string | null = null;
+			await production.client.$fetch(
+				`/callback/google?code=test&state=${state}`,
+				{
+					onError(context) {
+						const location = context.response.headers.get("location");
+						if (location?.includes("profile=")) {
+							const url = new URL(location);
+							encryptedProfile = url.searchParams.get("profile");
+							callbackURL = url.searchParams.get("callbackURL");
+						}
+					},
+				},
+			);
+			expect(encryptedProfile).toBeTruthy();
+
+			let location = "";
+			await preview.client.$fetch(
+				`/callback/google/oauth-proxy?callbackURL=${encodeURIComponent(callbackURL!)}&profile=${encodeURIComponent(encryptedProfile!)}`,
+				{
+					onError(context) {
+						location = context.response.headers.get("location") ?? "";
+					},
+				},
+			);
+			expect(
+				new URL(location, "http://preview.example.com").searchParams.get(
+					"error",
+				),
+			).toBe("PROVIDER_NOT_LINKED");
+			expect(await previewCtx.internalAdapter.findAccounts(owner.id)).toEqual(
+				[],
+			);
+			expect(await previewCtx.internalAdapter.listSessions(owner.id)).toEqual(
+				[],
+			);
+		});
+
 		it("should create user/session on preview from profile data", async () => {
 			// Production instance - handles OAuth callback
 			const production = await getTestInstance(
