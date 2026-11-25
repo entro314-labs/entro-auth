@@ -1,5 +1,11 @@
 # @better-auth/core
 
+## 1.8.0-beta.13
+
+### Patch Changes
+
+- 42f78cc: `@entro314labs/entro-auth-core` now asks for `jose` 6.2.18 or later as a peer, the version it is built and tested with.
+
 ## 1.8.0-beta.12
 
 ### Minor Changes

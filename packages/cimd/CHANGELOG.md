@@ -1,5 +1,9 @@
 # @better-auth/cimd
 
+## 1.8.0-beta.13
+
+No changes in this release.
+
 ## 1.8.0-beta.12
 
 ## 1.8.0-beta.11

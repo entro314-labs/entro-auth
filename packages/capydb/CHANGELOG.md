@@ -1,5 +1,11 @@
 # @entro314labs/entro-auth-capydb
 
+## 1.8.0-beta.13
+
+### Patch Changes
+
+- @entro314labs/entro-auth-drizzle-adapter@1.8.0-beta.13
+
 ## 1.8.0-beta.12
 
 ### Minor Changes
