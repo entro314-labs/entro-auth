@@ -67,6 +67,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **`generate` printed a bare `ECONNREFUSED` when it could not reach the database.** It now says the database could not be reached, why the command needs it, and exits with 1.
 - **The MCP protected resource document had no option for `resource_name` or `resource_documentation`.** `mcp({ resourceMetadata })` takes the describing fields.
 - **The Iris account blocks broke on a session that was no longer fresh.** The sessions section reads `/list-devices` and revokes by id (no tokens on the page, any live session), and the handlers call `onSessionNotFresh` when the server asks for a recent sign-in. BizAtlas has to pass that option and move to this release.
+- **The Kysely adapter could not share a client that returns timestamps as strings.** `database: { …, datesAsStrings: true }` sends ISO strings and reads strings back as dates. Proved against a stand-in client behind the real PostgreSQL compiler; Nami dropping its second client is the real check.
 
 ### Security
 
@@ -87,7 +88,6 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 
 ### Adapters, CLI and i18n
 
-- **The Kysely adapter cannot share a postgres-js client that returns timestamps as strings.** Sign-up fails with `FAILED_TO_CREATE_USER`. It needs a client of its own.
 - **`generate` for Kysely writes plain `CREATE` statements.** An `--if-not-exists` flag would suit a project with one repeatable schema file. Left: the statements come from the migration compiler, and `ADD COLUMN IF NOT EXISTS` exists in Postgres only, so the flag needs a decision on what it promises per database.
 - **Locale packs cover core codes only.** The email OTP and two-factor refusals come back in English (the same item as in the first dogfood). An `APIError` thrown from another plugin's before-hook is not translated at all.
 - **The client's `$fetch` error type has no `code`**, though the body carries it. A caller can name it (`authClient.$fetch<Data, { code?: string }>(…)`); the typed methods already have it. Left: changing the default touches the type of every plugin's fetch.

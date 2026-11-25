@@ -9,7 +9,7 @@ export async function getAdapter(
 	return getBaseAdapter(options, async (opts) => {
 		const { createKyselyAdapter, kyselyAdapter } =
 			await import("../adapters/kysely-adapter");
-		const { kysely, databaseType, transaction } =
+		const { kysely, databaseType, transaction, datesAsStrings } =
 			await createKyselyAdapter(opts);
 		if (!kysely) {
 			throw new EntroAuthError("Failed to initialize database adapter");
@@ -21,6 +21,7 @@ export async function getAdapter(
 					? opts.database.debugLogs
 					: false,
 			transaction,
+			datesAsStrings,
 		})(opts);
 	});
 }

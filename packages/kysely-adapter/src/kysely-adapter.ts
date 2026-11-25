@@ -72,6 +72,18 @@ interface KyselyAdapterConfig {
 	 * @default false
 	 */
 	transaction?: boolean | undefined;
+	/**
+	 * Set when the database client hands timestamps over as strings and takes
+	 * them as strings, as a postgres-js client with a pass-through
+	 * `timestamptz` type does. Entro Auth then sends ISO 8601 strings in place
+	 * of `Date` objects and turns the strings it reads back into dates, so the
+	 * client an application already has can be shared.
+	 *
+	 * SQLite and SQL Server are always treated this way.
+	 *
+	 * @default false
+	 */
+	datesAsStrings?: boolean | undefined;
 }
 
 export const kyselyAdapter = (
@@ -1068,7 +1080,10 @@ export const kyselyAdapter = (
 					? false
 					: true,
 			supportsDates:
-				config?.type === "sqlite" || config?.type === "mssql" || !config?.type
+				config?.datesAsStrings ||
+				config?.type === "sqlite" ||
+				config?.type === "mssql" ||
+				!config?.type
 					? false
 					: true,
 			supportsJSON:
