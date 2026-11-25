@@ -46,6 +46,17 @@ export const tr: TranslationDictionary = {
 	OTP_EXPIRED: "Kodun süresi doldu",
 	INVALID_OTP: "Kod geçersiz",
 	TOO_MANY_ATTEMPTS: "Çok fazla deneme",
+	SEND_VERIFICATION_NOT_IMPLEMENTED:
+		"Doğrulama e-postası gönderimi yapılandırılmamış",
+	INVALID_OTP_TYPE: "Geçersiz kod türü",
+	OTP_IS_HASHED:
+		"Kod karma (hash) olarak saklanıyor ve düz metin olarak döndürülemez",
+	CHANGE_EMAIL_WITH_OTP_DISABLED: "Kodla e-posta değiştirme devre dışı",
+	EMAIL_IS_THE_SAME: "E-posta adresi aynı",
+	CURRENT_EMAIL_OTP_REQUIRED:
+		"Mevcut e-posta adresini doğrulamak için kod gerekli",
+	EMAIL_ALREADY_IN_USE: "E-posta adresi zaten kullanılıyor",
+	OTP_VERIFICATION_FAILED: "Kod doğrulanamadı",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "Tek kullanımlık kodlar etkin değil",
 	OTP_NOT_CONFIGURED: "Tek kullanımlık kodlar kullanılamıyor",

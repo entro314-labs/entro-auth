@@ -46,6 +46,18 @@ export const nl: TranslationDictionary = {
 	OTP_EXPIRED: "De code is verlopen",
 	INVALID_OTP: "De code is ongeldig",
 	TOO_MANY_ATTEMPTS: "Te veel pogingen",
+	SEND_VERIFICATION_NOT_IMPLEMENTED:
+		"Het verzenden van verificatie-e-mails is niet ingesteld",
+	INVALID_OTP_TYPE: "Ongeldig codetype",
+	OTP_IS_HASHED:
+		"De code is gehasht opgeslagen en kan niet als platte tekst worden teruggegeven",
+	CHANGE_EMAIL_WITH_OTP_DISABLED:
+		"Het wijzigen van het e-mailadres met een code is uitgeschakeld",
+	EMAIL_IS_THE_SAME: "Het e-mailadres is hetzelfde",
+	CURRENT_EMAIL_OTP_REQUIRED:
+		"Er is een code nodig om het huidige e-mailadres te verifiëren",
+	EMAIL_ALREADY_IN_USE: "E-mailadres is al in gebruik",
+	OTP_VERIFICATION_FAILED: "De code kon niet worden geverifieerd",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "Eenmalige codes zijn niet ingeschakeld",
 	OTP_NOT_CONFIGURED: "Eenmalige codes zijn niet beschikbaar",

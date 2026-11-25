@@ -46,6 +46,18 @@ export const uk: TranslationDictionary = {
 	OTP_EXPIRED: "Термін дії коду минув",
 	INVALID_OTP: "Неправильний код",
 	TOO_MANY_ATTEMPTS: "Забагато спроб",
+	SEND_VERIFICATION_NOT_IMPLEMENTED:
+		"Надсилання листів для підтвердження не налаштовано",
+	INVALID_OTP_TYPE: "Неприпустимий тип коду",
+	OTP_IS_HASHED:
+		"Код зберігається у хешованому вигляді й не може бути повернений відкритим текстом",
+	CHANGE_EMAIL_WITH_OTP_DISABLED:
+		"Зміну адреси електронної пошти за кодом вимкнено",
+	EMAIL_IS_THE_SAME: "Адреса електронної пошти та сама",
+	CURRENT_EMAIL_OTP_REQUIRED:
+		"Для підтвердження поточної адреси електронної пошти потрібен код",
+	EMAIL_ALREADY_IN_USE: "Адреса електронної пошти вже використовується",
+	OTP_VERIFICATION_FAILED: "Не вдалося перевірити код",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "Одноразові коди не ввімкнено",
 	OTP_NOT_CONFIGURED: "Одноразові коди недоступні",

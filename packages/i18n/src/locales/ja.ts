@@ -47,6 +47,16 @@ export const ja: TranslationDictionary = {
 	OTP_EXPIRED: "コードの有効期限が切れています",
 	INVALID_OTP: "コードが正しくありません",
 	TOO_MANY_ATTEMPTS: "試行回数が多すぎます",
+	SEND_VERIFICATION_NOT_IMPLEMENTED: "確認メールの送信が設定されていません",
+	INVALID_OTP_TYPE: "コードの種類が無効です",
+	OTP_IS_HASHED: "コードはハッシュ化して保存されているため、平文では返せません",
+	CHANGE_EMAIL_WITH_OTP_DISABLED:
+		"コードによるメールアドレスの変更は無効になっています",
+	EMAIL_IS_THE_SAME: "メールアドレスが同じです",
+	CURRENT_EMAIL_OTP_REQUIRED:
+		"現在のメールアドレスを確認するにはコードが必要です",
+	EMAIL_ALREADY_IN_USE: "このメールアドレスは既に使用されています",
+	OTP_VERIFICATION_FAILED: "コードを確認できませんでした",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "ワンタイムコードは有効になっていません",
 	OTP_NOT_CONFIGURED: "ワンタイムコードは利用できません",

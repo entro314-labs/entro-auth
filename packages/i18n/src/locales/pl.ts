@@ -47,6 +47,18 @@ export const pl: TranslationDictionary = {
 	OTP_EXPIRED: "Kod wygasł",
 	INVALID_OTP: "Kod jest nieprawidłowy",
 	TOO_MANY_ATTEMPTS: "Zbyt wiele prób",
+	SEND_VERIFICATION_NOT_IMPLEMENTED:
+		"Wysyłanie wiadomości weryfikacyjnych nie jest skonfigurowane",
+	INVALID_OTP_TYPE: "Nieprawidłowy typ kodu",
+	OTP_IS_HASHED:
+		"Kod jest przechowywany w postaci skrótu i nie można go zwrócić jawnym tekstem",
+	CHANGE_EMAIL_WITH_OTP_DISABLED:
+		"Zmiana adresu e-mail za pomocą kodu jest wyłączona",
+	EMAIL_IS_THE_SAME: "Adres e-mail jest taki sam",
+	CURRENT_EMAIL_OTP_REQUIRED:
+		"Do weryfikacji obecnego adresu e-mail wymagany jest kod",
+	EMAIL_ALREADY_IN_USE: "Adres e-mail jest już używany",
+	OTP_VERIFICATION_FAILED: "Nie udało się zweryfikować kodu",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "Kody jednorazowe nie są włączone",
 	OTP_NOT_CONFIGURED: "Kody jednorazowe nie są dostępne",

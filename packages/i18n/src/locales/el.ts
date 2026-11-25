@@ -48,6 +48,18 @@ export const el: TranslationDictionary = {
 	OTP_EXPIRED: "Ο κωδικός έληξε",
 	INVALID_OTP: "Ο κωδικός δεν είναι έγκυρος",
 	TOO_MANY_ATTEMPTS: "Πάρα πολλές προσπάθειες",
+	SEND_VERIFICATION_NOT_IMPLEMENTED:
+		"Η αποστολή email επαλήθευσης δεν έχει ρυθμιστεί",
+	INVALID_OTP_TYPE: "Μη έγκυρος τύπος κωδικού",
+	OTP_IS_HASHED:
+		"Ο κωδικός αποθηκεύεται κατακερματισμένος και δεν μπορεί να επιστραφεί ως απλό κείμενο",
+	CHANGE_EMAIL_WITH_OTP_DISABLED:
+		"Η αλλαγή email με κωδικό είναι απενεργοποιημένη",
+	EMAIL_IS_THE_SAME: "Το email είναι το ίδιο",
+	CURRENT_EMAIL_OTP_REQUIRED:
+		"Απαιτείται κωδικός για την επαλήθευση του τρέχοντος email",
+	EMAIL_ALREADY_IN_USE: "Το email χρησιμοποιείται ήδη",
+	OTP_VERIFICATION_FAILED: "Δεν ήταν δυνατή η επαλήθευση του κωδικού",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "Οι κωδικοί μίας χρήσης δεν είναι ενεργοί",
 	OTP_NOT_CONFIGURED: "Οι κωδικοί μίας χρήσης δεν είναι διαθέσιμοι",

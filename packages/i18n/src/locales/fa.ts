@@ -46,6 +46,15 @@ export const fa: TranslationDictionary = {
 	OTP_EXPIRED: "کد منقضی شده است",
 	INVALID_OTP: "کد معتبر نیست",
 	TOO_MANY_ATTEMPTS: "تعداد تلاش‌ها بیش از حد است",
+	SEND_VERIFICATION_NOT_IMPLEMENTED: "ارسال ایمیل تأیید تنظیم نشده است",
+	INVALID_OTP_TYPE: "نوع کد نامعتبر است",
+	OTP_IS_HASHED:
+		"کد به‌صورت هش ذخیره شده و نمی‌توان آن را به‌صورت متن ساده برگرداند",
+	CHANGE_EMAIL_WITH_OTP_DISABLED: "تغییر ایمیل با کد غیرفعال است",
+	EMAIL_IS_THE_SAME: "ایمیل همان ایمیل فعلی است",
+	CURRENT_EMAIL_OTP_REQUIRED: "برای تأیید ایمیل فعلی به کد نیاز است",
+	EMAIL_ALREADY_IN_USE: "این ایمیل قبلاً استفاده شده است",
+	OTP_VERIFICATION_FAILED: "تأیید کد ممکن نشد",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "کدهای یک‌بارمصرف فعال نیستند",
 	OTP_NOT_CONFIGURED: "کدهای یک‌بارمصرف در دسترس نیستند",

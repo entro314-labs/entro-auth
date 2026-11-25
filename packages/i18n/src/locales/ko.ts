@@ -46,6 +46,16 @@ export const ko: TranslationDictionary = {
 	OTP_EXPIRED: "코드가 만료되었습니다",
 	INVALID_OTP: "코드가 올바르지 않습니다",
 	TOO_MANY_ATTEMPTS: "시도 횟수가 너무 많습니다",
+	SEND_VERIFICATION_NOT_IMPLEMENTED:
+		"인증 이메일 발송이 설정되어 있지 않습니다",
+	INVALID_OTP_TYPE: "코드 유형이 올바르지 않습니다",
+	OTP_IS_HASHED: "코드는 해시로 저장되어 일반 텍스트로 반환할 수 없습니다",
+	CHANGE_EMAIL_WITH_OTP_DISABLED:
+		"코드를 이용한 이메일 변경이 사용 중지되어 있습니다",
+	EMAIL_IS_THE_SAME: "이메일이 동일합니다",
+	CURRENT_EMAIL_OTP_REQUIRED: "현재 이메일을 확인하려면 코드가 필요합니다",
+	EMAIL_ALREADY_IN_USE: "이미 사용 중인 이메일입니다",
+	OTP_VERIFICATION_FAILED: "코드를 확인할 수 없습니다",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "일회용 코드가 사용 설정되어 있지 않습니다",
 	OTP_NOT_CONFIGURED: "일회용 코드를 사용할 수 없습니다",
