@@ -447,6 +447,21 @@ const makeAuthenticatedRequest = async () => {
 };
 ```
 
+If your server takes an `Authorization` header rather than a cookie, add the [bearer plugin](/docs/plugins/bearer) to it and send the session as a bearer token. `getBearerToken` returns the signed session token from `SecureStore`, or `null` when signed out, so there is one session and one place it is kept:
+
+```tsx
+import { authClient } from "@/lib/auth-client";
+
+const makeAuthenticatedRequest = async () => {
+  const token = await authClient.getBearerToken(); // [!code highlight]
+  const response = await fetch("http://localhost:8081/api/secure-endpoint", {
+    headers: token ? { Authorization: `Bearer ${token}` } : {}, // [!code highlight]
+    credentials: "omit"
+  });
+  return response.json();
+};
+```
+
 **Example: Usage With TRPC**
 
 ```tsx title="lib/trpc-provider.tsx"

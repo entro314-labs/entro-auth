@@ -61,6 +61,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **`/delete-user` answered 400 `SESSION_EXPIRED` for a session that is not fresh.** It now answers 403 `SESSION_NOT_FRESH`, as every other endpoint does.
 - **An account screen could not list devices without re-authenticating, or revoke one without its token.** `/list-devices` lists the sessions by id with no token, for any live session, and `/revoke-session` takes an id. Revocation stays open to any live session on purpose: it only removes access, and a fresh-session rule would stop an owner evicting a thief.
 - **The origin check is off under `NODE_ENV=test`.** Kept (the suite and upstream rely on it) and documented in `reference/security.mdx`: set `advanced.disableOriginCheck: false` to test `trustedOrigins`.
+- **The Expo client had no helper for a bearer token.** `authClient.getBearerToken()` returns the signed session token for an `Authorization` header; the Expo guide shows it, and the bearer plugin's docs now say what `set-auth-token` carries and what `requireSignature` needs.
 
 ### Security
 
@@ -89,9 +90,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 
 ### Expo
 
-- **No helper for a bearer token.** An app whose API calls carry `Authorization` has to parse the string `getCookie()` returns, know both cookie names and decode the value.
-- **The Expo guide** is written for SDK 55, recommends a `Cookie` header for the app's own API calls without mentioning the bearer plugin, and says nothing about `Accept-Language` for localized emails.
-- **The bearer plugin's docs** do not say whether `set-auth-token` is the signed value, or that `requireSignature` needs it.
+- **The Expo guide** is written for SDK 55 and says nothing about `Accept-Language` for localized emails.
 
 ### Not exercised
 

@@ -149,3 +149,5 @@ export async function handler(req, res) {
 ## Options
 
 **requireSignature** (boolean): Require the token to be signed. Default: `false`.
+
+The `set-auth-token` header carries the signed token (`<token>.<signature>`, the value of the session cookie), which is accepted either way. With `requireSignature` off, the bare `session.token` is accepted too, and the plugin signs it itself; with it on, a bare token is ignored, so store the value from `set-auth-token` (or from the Expo client's `getBearerToken`).
