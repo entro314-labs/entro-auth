@@ -79,6 +79,38 @@ describe("list-devices", () => {
 		);
 	});
 
+	it.each(["compact", "jwt", "jwe"] as const)(
+		"lists the one session it can see when there is no session store (%s cookie)",
+		async (strategy) => {
+			const { auth, testUser } = await getTestInstance({
+				database: undefined,
+				session: {
+					cookieCache: { enabled: true, strategy, maxAge: 300 },
+				},
+			});
+			const signedIn = await auth.api.signInEmail({
+				body: { email: testUser.email, password: testUser.password },
+				returnHeaders: true,
+			});
+			const cookie = signedIn.headers
+				.getSetCookie()
+				.map((entry) => entry.split(";")[0])
+				.join("; ");
+			const listed = await auth.handler(
+				new Request("http://localhost:3000/api/auth/list-devices", {
+					headers: { cookie },
+				}),
+			);
+			expect(listed.status).toBe(200);
+			const devices = (await listed.json()) as {
+				id: string;
+				current: boolean;
+			}[];
+			expect(devices).toHaveLength(1);
+			expect(devices[0]?.current).toBe(true);
+		},
+	);
+
 	it("is refused without a session", async () => {
 		const account = await signedInTwice();
 		expect((await account.get("/list-devices", "")).status).toBe(401);
