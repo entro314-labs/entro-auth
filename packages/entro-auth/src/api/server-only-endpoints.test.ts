@@ -4,7 +4,6 @@ import { emailOTP } from "../plugins/email-otp";
 import { jwt } from "../plugins/jwt";
 import { organization } from "../plugins/organization";
 import { twoFactor } from "../plugins/two-factor";
-import { waitlist } from "../plugins/waitlist";
 import { getTestInstance } from "../test-utils/test-instance";
 import { createAuthEndpoint } from "./index";
 
@@ -25,29 +24,21 @@ const SERVER_ONLY_ENDPOINTS = [
 	"getVerificationOTP",
 	"signJWT",
 	"verifyJWT",
-	"inviteToWaitlist",
-	"removeFromWaitlist",
-	"listWaitlist",
 ] as const;
 
 type RegisteredEndpoint = { path?: string };
 
 describe("server-only endpoints", async () => {
-	const { auth } = await getTestInstance(
-		{
-			plugins: [
-				organization(),
-				twoFactor(),
-				emailOTP({
-					async sendVerificationOTP() {},
-				}),
-				jwt(),
-				waitlist({ async sendInvitation() {} }),
-			],
-		},
-		// The waitlist closes sign-up, and no test here needs a user.
-		{ disableTestUser: true },
-	);
+	const { auth } = await getTestInstance({
+		plugins: [
+			organization(),
+			twoFactor(),
+			emailOTP({
+				async sendVerificationOTP() {},
+			}),
+			jwt(),
+		],
+	});
 	const api = auth.api as unknown as Record<string, RegisteredEndpoint>;
 
 	it.each(SERVER_ONLY_ENDPOINTS)(

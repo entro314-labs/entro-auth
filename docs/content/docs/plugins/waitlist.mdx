@@ -10,10 +10,10 @@ The Waitlist plugin closes sign-up. People ask to be invited, your application i
 It is what a waitlist or an invitation-only launch needs:
 
 * A public endpoint to **join the list**, which tells nobody which addresses are known.
-* Server-side calls to **invite** an address, on the list or not, to **list** the entries and to **remove** one.
+* Calls to **invite** an address, on the list or not, to **list** the entries and to **remove** one: from your server code, or over HTTP for the people you name.
 * An **invitation** that is opened with a token sent to the address, and used up when the account is made.
 
-To open sign-up to everyone, remove the plugin.
+To open sign-up to everyone later, set `signUp: "open"`: the list and its invitations go on working.
 
 ## Installation
 
@@ -103,13 +103,35 @@ An application that invites people without a public list leaves this endpoint un
 
 ### Invite an Address
 
-Inviting is done by your own code: the endpoint is on `auth.api` and has no HTTP route, so put your own check of who may invite in front of it, in an admin page or a script.
+From your own server code, a call on `auth.api` invites an address. No session is asked for: the check of who may do this is yours.
 
 ```ts title="server.ts"
 await auth.api.inviteToWaitlist({
     body: { email: "user@example.com" },
 });
 ```
+
+Over HTTP, inviting, listing and removing are refused until you say who may, with `canManage`. It is called with the signed-in user:
+
+```ts title="auth.ts"
+waitlist({
+    canManage: (user) => user.role === "admin", // [!code highlight]
+    // ...
+})
+```
+
+<APIMethod path="/waitlist/invite" method="POST" requireSession>
+  ```ts
+  type inviteToWaitlist = {
+      /**
+       * The address to invite.
+       */
+      email: string = "user@example.com"
+  }
+  ```
+</APIMethod>
+
+A request without a session is answered 401, and one from a user `canManage` does not let through 403 `NOT_ALLOWED_TO_MANAGE_WAITLIST`.
 
 The address does not have to be on the list. It gets a new token, sent through `sendInvitation`; inviting an address again replaces its earlier invitation, opened or not. An address that already has an account is refused with `USER_ALREADY_EXISTS`.
 
@@ -141,9 +163,22 @@ Opening an invitation sets a signed cookie. While the invitation is good, that b
 
 The account is created with its email verified, since the invitation was sent to that address and came back. The invitation is used up at that moment.
 
-<Callout type="warn">
-  The opened invitation is a cookie, so the sign-up has to happen where that cookie is. A provider sign-up started from a native app finishes in the system browser, which does not have it, and is refused; so is a client that sends no cookies. In a native app, sign the invited person up with a password or an emailed code.
-</Callout>
+### Without Cookies
+
+Opening an invitation sets a cookie, which is all a browser needs. Two cases need more, and both are covered:
+
+* **A client that keeps no cookies** sends the token itself with the request that signs up, in the `x-invitation-token` header. It does not have to open the invitation first.
+
+  ```ts
+  await authClient.signUp.email(
+      { email, password, name },
+      { headers: { "x-invitation-token": token } }, // [!code highlight]
+  );
+  ```
+
+* **A provider sign-in that comes back in another browser**, as from a native app, where the provider answers in the system browser. The invitation the app's request brought, by cookie or by header, travels with the sign-in in its server-side state, so the callback finds it without any cookie of the app's. With the [Expo client](/docs/integrations/expo), open the invitation and call `signIn.social` as usual.
+
+  A native sign-in that hands the provider's ID token over itself (`signIn.social({ provider, idToken })`) has no callback and, in the Expo client, sends no cookies: pass the token in the header, as in the first case.
 
 A token that is unknown, replaced, expired or already used is refused with `INVALID_INVITATION`.
 
@@ -170,7 +205,9 @@ await auth.api.removeFromWaitlist({
 });
 ```
 
-Entries come oldest first, 100 at a time unless `limit` says otherwise, with `offset` to page. Removing an entry ends an invitation it holds. Both calls are server-only.
+Entries come oldest first, 100 at a time unless `limit` says otherwise, with `offset` to page, and never carry a token. Removing an entry ends an invitation it holds.
+
+Over HTTP both follow the rule inviting does: `authClient.waitlist.list({ query })` and `authClient.waitlist.remove({ email })` work for a user `canManage` lets through.
 
 ## Schema
 
@@ -223,6 +260,10 @@ The plugin adds one table, `waitlist`.
 ## Options
 
 **sendInvitation**: `(data: { email, token, expiresAt }, ctx?) => Promise<void>`. Required. Sends the invitation.
+
+**signUp**: `"invited" | "open"`. `"invited"` (the default) refuses every sign-up without an invitation. `"open"` lets anyone sign up; joining and inviting still work, and an invitation still verifies the address.
+
+**canManage**: `(user, ctx) => boolean | Promise<boolean>`. Who may invite, list and remove over HTTP. Without it those three are refused over HTTP, and only `auth.api` calls from your server reach them.
 
 **invitationExpiresIn**: `number`. How long an invitation stays good, in seconds. Default: 7 days.
 
