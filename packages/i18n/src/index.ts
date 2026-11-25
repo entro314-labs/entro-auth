@@ -36,13 +36,26 @@ function parseAcceptLanguage(header: string | null): string[] {
 		.map((part) => {
 			const [localeStr, quality = "q=1"] = part.trim().split(";");
 			const q = Number.parseFloat(quality.replace("q=", ""));
-			// Get base locale (e.g., "en" from "en-US")
-			const locale = localeStr?.trim().split("-")[0] ?? "";
+			const locale = localeStr?.trim() ?? "";
 			return { locale, q };
 		})
 		.filter((item) => item.locale.length > 0)
 		.sort((a, b) => b.q - a.q)
 		.map((item) => item.locale);
+}
+
+/**
+ * The available locale for a language tag: the tag itself when there is a
+ * dictionary for it, or failing that its language (`el-GR` or `el_GR` → `el`).
+ */
+function matchLocale(
+	tag: string | null | undefined,
+	available: readonly string[],
+): string | null {
+	if (!tag) return null;
+	if (available.includes(tag)) return tag;
+	const language = tag.split(/[-_]/)[0] ?? "";
+	return available.includes(language) ? language : null;
 }
 
 /**
@@ -105,7 +118,10 @@ export const i18n = <Locales extends string[]>(
 				case "header": {
 					const acceptLang = ctx.headers?.get("Accept-Language") ?? null;
 					const preferred = parseAcceptLanguage(acceptLang);
-					locale = preferred.find((l) => availableLocales.includes(l)) ?? null;
+					for (const tag of preferred) {
+						locale = matchLocale(tag, availableLocales);
+						if (locale) break;
+					}
 					break;
 				}
 
@@ -113,10 +129,10 @@ export const i18n = <Locales extends string[]>(
 					const cookieHeader = ctx.headers?.get("Cookie");
 					if (cookieHeader) {
 						const cookies = parseCookies(cookieHeader);
-						const cookieLocale = cookies.get(opts.localeCookie);
-						if (cookieLocale && availableLocales.includes(cookieLocale)) {
-							locale = cookieLocale;
-						}
+						locale = matchLocale(
+							cookies.get(opts.localeCookie),
+							availableLocales,
+						);
 					}
 					break;
 				}
@@ -126,11 +142,8 @@ export const i18n = <Locales extends string[]>(
 						const userLocale = (
 							ctx.context.session.user as Record<string, unknown>
 						)[opts.userLocaleField];
-						if (
-							typeof userLocale === "string" &&
-							availableLocales.includes(userLocale)
-						) {
-							locale = userLocale;
+						if (typeof userLocale === "string") {
+							locale = matchLocale(userLocale, availableLocales);
 						}
 					}
 					break;
@@ -138,10 +151,7 @@ export const i18n = <Locales extends string[]>(
 
 				case "callback": {
 					if (opts.getLocale) {
-						const callbackLocale = await opts.getLocale(ctx);
-						if (callbackLocale && availableLocales.includes(callbackLocale)) {
-							locale = callbackLocale;
-						}
+						locale = matchLocale(await opts.getLocale(ctx), availableLocales);
 					}
 					break;
 				}

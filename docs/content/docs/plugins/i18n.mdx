@@ -203,7 +203,11 @@ The plugin automatically parses the `Accept-Language` header, including quality 
 Accept-Language: fr-CA, fr;q=0.9, en;q=0.8
 ```
 
-This would first try `fr-CA` (mapped to `fr`), then `fr`, then `en`.
+This would first try `fr-CA`, then `fr`, then `en`.
+
+### Tags with a Region
+
+Every strategy matches a language tag the same way: the tag itself when you have a dictionary under that key (`pt-BR`), otherwise its language (`fr-CA`, or `fr_CA`, uses `fr`). A cookie or a profile field that holds `el-GR` therefore picks the `el` dictionary. When neither is known, the next strategy is tried.
 
 ### Cookie-Based Detection
 
