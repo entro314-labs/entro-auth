@@ -1,5 +1,11 @@
 # @better-auth/sso
 
+## 1.8.0-beta.15
+
+### Patch Changes
+
+- 1f9468d: The 23 locale packs translate every code the core and its plugins declare: the plugins in the main package, and passkey, API key and CIBA. That is 294 messages a language. They held the core's first 36 codes and those of two-factor and email OTP, so an organization, admin, phone number, username, passkey or API key error was answered in English. The SSO plugin's seven single-logout codes are in, and `SAML_ERROR_CODES` is exported from that package; its other errors carry no declared code and stay in English. The translations were not reviewed by native speakers.
+
 ## 1.8.0-beta.14
 
 No changes in this release.

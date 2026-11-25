@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-kysely-adapter",
-  "version": "1.8.0-beta.14",
+  "version": "1.8.0-beta.15",
   "description": "Kysely adapter for Entro Auth",
   "type": "module",
   "license": "MIT",

@@ -1,5 +1,22 @@
 # auth
 
+## 1.8.0-beta.15
+
+### Patch Changes
+
+- Updated dependencies [da73cf4]
+- Updated dependencies [f30ca4e]
+- Updated dependencies [829cecc]
+- Updated dependencies [4cf4177]
+- Updated dependencies [4d567db]
+- Updated dependencies [ef30781]
+- Updated dependencies [4d567db]
+- Updated dependencies [318e8de]
+- Updated dependencies [f3b8497]
+  - @entro314labs/entro-auth@1.8.0-beta.15
+  - @entro314labs/entro-auth-core@1.8.0-beta.15
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-beta.15
+
 ## 1.8.0-beta.14
 
 ### Minor Changes

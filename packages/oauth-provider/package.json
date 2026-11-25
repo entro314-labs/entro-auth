@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-oauth-provider",
-  "version": "1.8.0-beta.14",
+  "version": "1.8.0-beta.15",
   "description": "An oauth provider plugin for Entro Auth",
   "type": "module",
   "license": "MIT",
