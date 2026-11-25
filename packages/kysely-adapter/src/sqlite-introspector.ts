@@ -72,6 +72,8 @@ export function toSqliteTableMetadata(
 	return {
 		name: table.name,
 		isView: table.type === "view",
+		// SQLite has no foreign tables.
+		isForeign: false,
 		columns: columns.map((column) => ({
 			name: column.name,
 			dataType: column.type,
@@ -160,6 +162,5 @@ export function createSqliteIntrospector(
 	return {
 		getSchemas,
 		getTables,
-		getMetadata: async (options) => ({ tables: await getTables(options) }),
 	};
 }

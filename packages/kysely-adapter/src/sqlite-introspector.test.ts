@@ -286,9 +286,6 @@ describe("SQLite generated primary keys", () => {
 		const prepare = vi.spyOn(sqlite, "prepare");
 		const dialect = new NodeSqliteDialect({ database: sqlite });
 		vi.spyOn(dialect, "createIntrospector").mockReturnValue({
-			getMetadata: async () => {
-				throw new Error("introspection unavailable");
-			},
 			getSchemas: async () => [],
 			getTables: async () => {
 				throw new Error("introspection unavailable");

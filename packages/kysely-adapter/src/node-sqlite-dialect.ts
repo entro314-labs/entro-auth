@@ -22,6 +22,14 @@ class NodeSqliteAdapter implements DialectAdapterBase {
 		return true;
 	}
 
+	/**
+	 * The driver serializes access through its own connection mutex, so
+	 * Kysely does not need to add one.
+	 */
+	get supportsMultipleConnections(): boolean {
+		return true;
+	}
+
 	get supportsTransactionalDdl(): boolean {
 		return false;
 	}
