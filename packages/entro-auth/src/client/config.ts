@@ -1,3 +1,4 @@
+import type { BetterFetch, CreateFetchOption } from "@better-fetch/fetch";
 import { createFetch } from "@better-fetch/fetch";
 import type {
 	ClientAtomListener,
@@ -54,6 +55,24 @@ export const matchesSessionSignal = (path: string) =>
 	path === "/change-password" ||
 	path === "/renew-session";
 
+/**
+ * What an error answered by the server carries. It is the error type of
+ * `authClient.$fetch` unless a call names another:
+ * `authClient.$fetch<Data, MyError>(…)`.
+ */
+export type ClientFetchError = {
+	code?: string | undefined;
+	message?: string | undefined;
+};
+
+/**
+ * `createFetch` under a narrower error type: an error body of the server
+ * carries `code` and `message`, which the default (`unknown`) hid from a
+ * caller that did not name an error type of its own.
+ */
+const createClientFetch = <Option extends CreateFetchOption>(config: Option) =>
+	createFetch(config) as BetterFetch<Option, unknown, ClientFetchError>;
+
 export const getClientConfig = (
 	options?: EntroAuthClientOptions | undefined,
 	loadEnv?: boolean | undefined,
@@ -85,7 +104,7 @@ export const getClientConfig = (
 		onResponse: _onResponse,
 		...restOfFetchOptions
 	} = options?.fetchOptions || {};
-	const $fetch = createFetch({
+	const $fetch = createClientFetch({
 		baseURL,
 		...(isCredentialsSupported ? { credentials: "include" } : {}),
 		method: "GET",
