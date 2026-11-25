@@ -38,6 +38,7 @@ import {
 	TRUST_DEVICE_COOKIE_MAX_AGE,
 	TRUST_DEVICE_COOKIE_NAME,
 	TWO_FACTOR_COOKIE_NAME,
+	TWO_FACTOR_METHODS_PARAM,
 	TWO_FACTOR_REDIRECT_PARAM,
 } from "./constant";
 import { TWO_FACTOR_ERROR_CODES } from "./error-code";
@@ -870,7 +871,10 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 								"location",
 								appendQueryParams(
 									location,
-									new URLSearchParams({ [TWO_FACTOR_REDIRECT_PARAM]: "true" }),
+									new URLSearchParams({
+										[TWO_FACTOR_REDIRECT_PARAM]: "true",
+										[TWO_FACTOR_METHODS_PARAM]: twoFactorMethods.join(","),
+									}),
 								),
 							);
 							return;

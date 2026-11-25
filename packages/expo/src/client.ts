@@ -483,6 +483,11 @@ export const expoClient = (opts: ExpoClientOptions) => {
 							// the one the second step is checked against.
 							if (url.searchParams.get("twoFactorRedirect") === "true") {
 								context.data.twoFactorRedirect = true;
+								context.data.twoFactorMethods = (
+									url.searchParams.get("twoFactorMethods") ?? ""
+								)
+									.split(",")
+									.filter(Boolean);
 							}
 							const cookie = url.searchParams.get("cookie");
 							if (!cookie) return;

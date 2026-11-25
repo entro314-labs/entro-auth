@@ -55,3 +55,9 @@ export const ALL_SIGN_IN_PATHS = [
  * a redirect and not JSON: the page there asks for the second step.
  */
 export const TWO_FACTOR_REDIRECT_PARAM = "twoFactorRedirect";
+
+/**
+ * Beside it, the second steps the account can take, separated by commas: what
+ * a JSON answer carries as `twoFactorMethods`.
+ */
+export const TWO_FACTOR_METHODS_PARAM = "twoFactorMethods";

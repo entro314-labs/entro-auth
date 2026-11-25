@@ -228,6 +228,8 @@ describe("two-factor: every way in is held to the second step", async () => {
 		const location = new URL(first.headers.get("location") ?? "", ORIGIN);
 		expect(location.pathname).toBe("/dashboard");
 		expect(location.searchParams.get("twoFactorRedirect")).toBe("true");
+		// What a JSON answer says in twoFactorMethods, for the page to pick from.
+		expect(location.searchParams.get("twoFactorMethods")).toBe("totp");
 		expect(await account.sessionFor(cookiesOf(first))).toBeNull();
 	});
 
