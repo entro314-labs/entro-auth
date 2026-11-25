@@ -174,6 +174,7 @@ export const pluginIcons = {
 		</svg>
 	),
 	pluginsCIMD: () => <FileBoxIcon className="size-4" />,
+	pluginsWaitlist: () => <Ticket className="size-4" />,
 	pluginsOrganization: () => <Users2 className="w-4 h-4" />,
 	pluginsOIDCProvider: () => (
 		<svg

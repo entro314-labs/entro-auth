@@ -18,6 +18,7 @@
     "agent-auth",
     "api-key",
     "organization",
+    "waitlist",
     "---OAuth & OIDC Providers---",
     "oauth-provider",
     "mcp",

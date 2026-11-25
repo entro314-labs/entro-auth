@@ -89,6 +89,11 @@ const pluginMeta: Record<
 		icon: "Users2",
 		tagline: "Multi-tenant organizations with roles and invitations",
 	},
+	waitlist: {
+		category: "Authorization",
+		icon: "Ticket",
+		tagline: "Invitation-only sign-up with a list of people who asked",
+	},
 	// Enterprise
 	"oauth-provider": {
 		category: "Enterprise",
