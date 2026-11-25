@@ -72,6 +72,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **`generate` for Kysely wrote statements that could not be run twice.** `generate --if-not-exists` writes `IF NOT EXISTS` on every table, column and index, on PostgreSQL only.
 - **Renewing a session ended what was bound to it.** `internalAdapter.renewSession` changes the token and `createdAt` and keeps the id, in the database, in secondary storage and with both; a code checked for a live session uses it, so an OAuth grant issued in that session stays valid.
 - **No step-up for an account without two-factor.** `POST /renew-session` takes the account's password and `POST /email-otp/renew-session` a sign-in code sent to the account's own address; both renew the current session through `renewSession` and are rate limited as sign-in is. An account with two-factor on is refused with `SECOND_FACTOR_REQUIRED` (403), by a `session.update.before` hook that does not depend on hook order, and checks a code instead. Known limit: for a session that arrives as a bearer token the refusal comes after the proof is checked, so the answer there says whether the password was right, and a right emailed code is spent.
+- **Turning two-factor on or off ended the session and started another**, which ended OAuth grants issued in it. All six places (`enable` for sent codes and with `skipVerificationOnEnable`, `disable`, the first app code, the first sent code, and the passkey step) renew through `renewSessionAfterChange` (`plugins/two-factor/utils.ts`). A session that cannot be renewed does not undo the change: one that ended meanwhile is not brought back, and one an application hook refused keeps its token.
 
 ### Security
 
@@ -81,7 +82,6 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 ### Sessions and step-up
 
 - **A re-link for more scopes needs a fresh session** because it goes through `/link-social`. Open: whether a provider that is already linked should be exempt.
-- **Turning two-factor on or off still ends the session and starts another** (`plugins/two-factor/index.ts`, `totp/index.ts`, `otp/index.ts`, and the passkey plugin's `second-factor.ts`), which ends OAuth grants issued in it. They can move to `renewSession` too; each sits inside its own claim and race handling, so one at a time.
 - **No endpoint sets a password from a fresh session.** `/change-password` needs the current one, and `setPassword` is server-only on purpose (documented, and pinned by `server-only-endpoints.test.ts`): over HTTP a session alone would add a credential. Left as it is; the docs now show the route an application writes around it. Open decision: whether to offer it over HTTP behind an option, held to a fresh session.
 
 ### Providers, OAuth and MCP

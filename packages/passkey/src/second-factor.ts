@@ -2,7 +2,6 @@ import { base64 } from "@better-auth/utils/base64";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import { APIError } from "@entro314labs/entro-auth-core/error";
-import { setSessionCookie } from "@entro314labs/entro-auth/cookies";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import { parseUserOutput } from "@entro314labs/entro-auth/db";
 import type {
@@ -14,6 +13,7 @@ import {
 	BACKUP_CODES_ONLY,
 	DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS,
 	recordTwoFactorFailure,
+	renewSessionAfterChange,
 	resetTwoFactorFailures,
 	TWO_FACTOR_ERROR_CODES,
 	twoFactorIsOn,
@@ -240,8 +240,8 @@ async function checkAssertion(
  * @param twoFactor - The account's row, read after the claim was taken.
  * @param held - The early stop of that claim, called before each write.
  * @param claim - That claim: whether two-factor is on is written through it.
- * @returns The rotated session when this turned two-factor on, as the other
- * methods rotate it; `"finished"` when two-factor was on already and the setup
+ * @returns The renewed session when this turned two-factor on, as the other
+ * methods renew it; `"finished"` when two-factor was on already and the setup
  * is in place; nothing when there is no passkey setup to finish.
  */
 async function finishPasskeySetup(
@@ -252,7 +252,7 @@ async function finishPasskeySetup(
 	claim: TwoFactorClaim,
 ) {
 	if (!twoFactor) return null;
-	const { adapter, internalAdapter } = ctx.context;
+	const { adapter } = ctx.context;
 	const isOn = await twoFactorIsOn(ctx, session.userId);
 	if (twoFactor.secret !== BACKUP_CODES_ONLY) {
 		// An authenticator app. One that was proved, on an account that has
@@ -303,15 +303,9 @@ async function finishPasskeySetup(
 	// Written through the claim: if a removal of the passkey that was counted
 	// took the account over meanwhile, this changes nothing.
 	const user = await claim.updateUser({ twoFactorEnabled: true });
-	const rotated = await internalAdapter.createSession(
-		session.userId,
-		false,
-		session,
-	);
-	await setSessionCookie(ctx, { session: rotated, user });
-	await internalAdapter.deleteSession(session.token);
+	const renewed = await renewSessionAfterChange(ctx, session, user);
 	return {
-		token: rotated.token,
+		token: renewed.token,
 		user: parseUserOutput(ctx.context.options, user),
 	};
 }

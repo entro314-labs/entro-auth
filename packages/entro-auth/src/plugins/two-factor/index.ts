@@ -17,11 +17,7 @@ import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import * as z from "zod";
 import { assertFreshSession, sensitiveSessionMiddleware } from "../../api";
 import { asSignInGate } from "../../api/dispatch";
-import {
-	deleteSessionCookie,
-	expireCookie,
-	setSessionCookie,
-} from "../../cookies";
+import { deleteSessionCookie, expireCookie } from "../../cookies";
 import { symmetricEncrypt } from "../../crypto";
 import { generateRandomString } from "../../crypto/random";
 import { mergeSchema } from "../../db/schema";
@@ -51,6 +47,7 @@ import type {
 	TwoFactorTable,
 	UserWithTwoFactor,
 } from "./types";
+import { renewSessionAfterChange } from "./utils";
 import {
 	discardUnfinishedEnrollment,
 	secondSteps,
@@ -60,6 +57,7 @@ import {
 
 export type { TwoFactorClaim } from "./claim";
 export { withTwoFactorClaim } from "./claim";
+export { renewSessionAfterChange } from "./utils";
 export {
 	BACKUP_CODES_ONLY,
 	DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS,
@@ -481,18 +479,10 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							const updatedUser = await claim.updateUser({
 								twoFactorEnabled: true,
 							});
-							const newSession =
-								await ctx.context.internalAdapter.createSession(
-									updatedUser.id,
-									false,
-									ctx.context.session.session,
-								);
-							await setSessionCookie(ctx, {
-								session: newSession,
-								user: updatedUser,
-							});
-							await ctx.context.internalAdapter.deleteSession(
-								ctx.context.session.session.token,
+							await renewSessionAfterChange(
+								ctx,
+								ctx.context.session.session,
+								updatedUser,
 							);
 							return ctx.json({ method: "otp" as const });
 						}
@@ -558,18 +548,10 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							const updatedUser = await claim.updateUser({
 								twoFactorEnabled: true,
 							});
-							const newSession =
-								await ctx.context.internalAdapter.createSession(
-									updatedUser.id,
-									false,
-									ctx.context.session.session,
-								);
-							await setSessionCookie(ctx, {
-								session: newSession,
-								user: updatedUser,
-							});
-							await ctx.context.internalAdapter.deleteSession(
-								ctx.context.session.session.token,
+							await renewSessionAfterChange(
+								ctx,
+								ctx.context.session.session,
+								updatedUser,
 							);
 						}
 						const totpURI = createOTP(secret, {
@@ -677,21 +659,10 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						(held, claim) =>
 							turnTwoFactorOff(ctx, opts.twoFactorTable, user.id, held, claim),
 					);
-					const newSession = await ctx.context.internalAdapter.createSession(
-						updatedUser.id,
-						false,
+					await renewSessionAfterChange(
+						ctx,
 						ctx.context.session.session,
-					);
-					/**
-					 * Update the session cookie with the new user data
-					 */
-					await setSessionCookie(ctx, {
-						session: newSession,
-						user: updatedUser,
-					});
-					//remove current session
-					await ctx.context.internalAdapter.deleteSession(
-						ctx.context.session.session.token,
+						updatedUser,
 					);
 					const disableTrustCookie = ctx.context.createAuthCookie(
 						TRUST_DEVICE_COOKIE_NAME,

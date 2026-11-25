@@ -233,7 +233,7 @@ describe("two changes to one account's two-factor at the same moment", () => {
 		expect(await told(other)).toMatchObject(tryAgain);
 		expect(await isOn()).toBe(true);
 		expect(await rows()).toMatchObject([{ verified: true }]);
-		// Turning two-factor on rotated the session once: one more, one fewer.
+		// Turning two-factor on renewed the session: none added, none ended.
 		expect(await sessions()).toBe(before);
 		// Sent again afterwards, the same code is a check for a signed-in session:
 		// it turns nothing on, and renews the session one for one.

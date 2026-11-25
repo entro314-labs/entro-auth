@@ -107,26 +107,24 @@ describe("an authorization request waiting on a two-factor sign-in", async () =>
 		expect(back.searchParams.get("state")).toBe("waiting");
 	});
 
-	/**
-	 * A grant issued in a session ends with it. Checking a code from that
-	 * session renews it under a new token; it is the same session, so the
-	 * client's access token has to stay good.
-	 */
-	it("keeps a token issued in the session valid after a code is checked from it", async () => {
-		// Sign in, both steps.
+	/** Signs in with both steps and answers the session's cookies. */
+	const signIn = async () => {
 		const first = await post("/sign-in/email", {
 			email: testUser.email,
 			password: testUser.password,
 		});
 		await post("/two-factor/send-otp", {}, cookiesOf(first));
-		const signedIn = await post(
-			"/two-factor/verify-otp",
-			{ code: sentCode },
-			cookiesOf(first),
+		return cookiesOf(
+			await post(
+				"/two-factor/verify-otp",
+				{ code: sentCode },
+				cookiesOf(first),
+			),
 		);
-		const session = cookiesOf(signedIn);
+	};
 
-		// The client is issued a token in that session.
+	/** Has the client issued a token in a session; answers whether it is still active. */
+	const issueToken = async (session: string) => {
 		const verifier = generateRandomString(43);
 		const authorize = new URL(`${baseURL}/api/auth/oauth2/authorize`);
 		for (const [key, value] of Object.entries({
@@ -165,7 +163,7 @@ describe("an authorization request waiting on a two-factor sign-in", async () =>
 				code_verifier: verifier,
 			})
 		).json()) as { access_token: string };
-		const active = async () =>
+		return async () =>
 			(
 				(await (
 					await form("/oauth2/introspect", {
@@ -174,6 +172,16 @@ describe("an authorization request waiting on a two-factor sign-in", async () =>
 					})
 				).json()) as { active: boolean }
 			).active;
+	};
+
+	/**
+	 * A grant issued in a session ends with it. Checking a code from that
+	 * session renews it under a new token; it is the same session, so the
+	 * client's access token has to stay good.
+	 */
+	it("keeps a token issued in the session valid after a code is checked from it", async () => {
+		const session = await signIn();
+		const active = await issueToken(session);
 		expect(await active()).toBe(true);
 
 		// A code checked from the signed-in session renews it.
@@ -188,6 +196,33 @@ describe("an authorization request waiting on a two-factor sign-in", async () =>
 		expect(renewed).not.toBe("");
 		expect(renewed).not.toBe(session);
 
+		expect(await active()).toBe(true);
+	});
+
+	/**
+	 * Turning two-factor off, or on, gives the session that asked a new token
+	 * as well, and it too stays the same session.
+	 */
+	it("keeps a token issued in the session valid when two-factor is turned off and on from it", async () => {
+		const session = await signIn();
+		const active = await issueToken(session);
+		expect(await active()).toBe(true);
+
+		const off = await post(
+			"/two-factor/disable",
+			{ password: testUser.password },
+			session,
+		);
+		expect(off.status).toBe(200);
+		expect(await active()).toBe(true);
+
+		const on = await post(
+			"/two-factor/enable",
+			{ password: testUser.password, method: "otp" },
+			cookiesOf(off),
+		);
+		expect(on.status).toBe(200);
+		expect(cookiesOf(on)).toContain("session_token=");
 		expect(await active()).toBe(true);
 	});
 });

@@ -126,6 +126,15 @@ An account with two-factor on was held to the second step on a password sign-in 
 
 **What to do:** a client that stores the session token itself must take the new one from the response; the old token stops working.
 
+### Turning two-factor on or off renews the session in place
+
+Turning two-factor on (`twoFactor.enable` when it takes effect at once, the first code that finishes a setup, or a passkey used to finish one) and turning it off (`twoFactor.disable`) gave the session a new token by ending it and starting another. They now renew it: a new token, the same id and expiry. What was issued in the session, such as an access token from the OAuth provider or `mcp`, stays valid; before, it was cut off.
+
+**What to do:**
+
+* If you have `databaseHooks.session.create` or `session.delete` hooks that relied on firing at these endpoints, move that logic to `session.update`, which fires now. A `session.update.before` hook that returns `false` leaves the session on its old token; the change to two-factor stands.
+* The session keeps its expiry. Before, the replacement started a full new lifetime.
+
 ### Expired verification rows are cleaned up on use
 
 Expired verification rows are now also deleted when a single-use value, such as a magic link, an OTP, or an issued nonce, is used. Before, cleanup ran only when a value was looked up. A lookup that finds an expired row deletes the expired rows for that identifier. Deleting every expired row runs at most once a minute per server instance, after a lookup or a consumed single-use value. `verification.disableCleanup` turns off every one of these deletes.
