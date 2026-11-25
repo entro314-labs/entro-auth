@@ -45,6 +45,15 @@ export const ar: TranslationDictionary = {
 	OTP_EXPIRED: "انتهت صلاحية الرمز",
 	INVALID_OTP: "الرمز غير صالح",
 	TOO_MANY_ATTEMPTS: "محاولات كثيرة جداً",
+	SEND_VERIFICATION_NOT_IMPLEMENTED:
+		"إرسال رسائل التحقق عبر البريد الإلكتروني غير مُعدّ",
+	INVALID_OTP_TYPE: "نوع الرمز غير صالح",
+	OTP_IS_HASHED: "الرمز مخزَّن بصيغة مجزّأة ولا يمكن إرجاعه كنص صريح",
+	CHANGE_EMAIL_WITH_OTP_DISABLED: "تغيير البريد الإلكتروني بالرمز معطّل",
+	EMAIL_IS_THE_SAME: "البريد الإلكتروني هو نفسه",
+	CURRENT_EMAIL_OTP_REQUIRED: "مطلوب رمز للتحقق من البريد الإلكتروني الحالي",
+	EMAIL_ALREADY_IN_USE: "البريد الإلكتروني مستخدم بالفعل",
+	OTP_VERIFICATION_FAILED: "تعذّر التحقق من الرمز",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "الرموز لمرة واحدة غير مفعّلة",
 	OTP_NOT_CONFIGURED: "الرموز لمرة واحدة غير متاحة",

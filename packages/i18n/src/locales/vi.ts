@@ -46,6 +46,15 @@ export const vi: TranslationDictionary = {
 	OTP_EXPIRED: "Mã đã hết hạn",
 	INVALID_OTP: "Mã không hợp lệ",
 	TOO_MANY_ATTEMPTS: "Quá nhiều lần thử",
+	SEND_VERIFICATION_NOT_IMPLEMENTED: "Chưa thiết lập việc gửi email xác minh",
+	INVALID_OTP_TYPE: "Loại mã không hợp lệ",
+	OTP_IS_HASHED:
+		"Mã được lưu dưới dạng băm và không thể trả về dạng văn bản thuần",
+	CHANGE_EMAIL_WITH_OTP_DISABLED: "Tính năng đổi email bằng mã đã bị tắt",
+	EMAIL_IS_THE_SAME: "Email giống với email hiện tại",
+	CURRENT_EMAIL_OTP_REQUIRED: "Cần có mã để xác minh email hiện tại",
+	EMAIL_ALREADY_IN_USE: "Email đã được sử dụng",
+	OTP_VERIFICATION_FAILED: "Không thể xác minh mã",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "Mã dùng một lần chưa được bật",
 	OTP_NOT_CONFIGURED: "Mã dùng một lần không khả dụng",

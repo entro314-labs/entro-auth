@@ -46,6 +46,18 @@ export const ru: TranslationDictionary = {
 	OTP_EXPIRED: "Срок действия кода истёк",
 	INVALID_OTP: "Неверный код",
 	TOO_MANY_ATTEMPTS: "Слишком много попыток",
+	SEND_VERIFICATION_NOT_IMPLEMENTED:
+		"Отправка писем для подтверждения не настроена",
+	INVALID_OTP_TYPE: "Недопустимый тип кода",
+	OTP_IS_HASHED:
+		"Код хранится в хешированном виде и не может быть возвращён открытым текстом",
+	CHANGE_EMAIL_WITH_OTP_DISABLED:
+		"Смена адреса электронной почты по коду отключена",
+	EMAIL_IS_THE_SAME: "Адрес электронной почты совпадает с текущим",
+	CURRENT_EMAIL_OTP_REQUIRED:
+		"Для подтверждения текущего адреса электронной почты требуется код",
+	EMAIL_ALREADY_IN_USE: "Адрес электронной почты уже используется",
+	OTP_VERIFICATION_FAILED: "Не удалось проверить код",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "Одноразовые коды не включены",
 	OTP_NOT_CONFIGURED: "Одноразовые коды недоступны",

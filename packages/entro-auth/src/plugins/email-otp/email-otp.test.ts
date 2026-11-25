@@ -583,6 +583,7 @@ describe("email-otp", async () => {
 		});
 		expect(res.error?.status).toBe(400);
 		expect(res.error?.message).toBe("Invalid OTP type");
+		expect(res.error?.code).toBe("INVALID_OTP_TYPE");
 	});
 
 	it("should fail on expired otp", async () => {
@@ -960,6 +961,7 @@ describe("change email", async () => {
 			);
 			expect(res!.error?.status).toBe(400);
 			expect(res!.error?.message).toBe("Change email with OTP is disabled");
+			expect(res!.error?.code).toBe("CHANGE_EMAIL_WITH_OTP_DISABLED");
 		});
 
 		it("should not send otp for change email request if email is same as old email", async () => {
@@ -971,6 +973,7 @@ describe("change email", async () => {
 			});
 			expect(res!.error?.status).toBe(400);
 			expect(res!.error?.message).toContain("Email is the same");
+			expect(res!.error?.code).toBe("EMAIL_IS_THE_SAME");
 		});
 
 		it("should not send otp for change email request if email is already used by another account", async () => {

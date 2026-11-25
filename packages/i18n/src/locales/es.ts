@@ -47,6 +47,18 @@ export const es: TranslationDictionary = {
 	OTP_EXPIRED: "El código ha caducado",
 	INVALID_OTP: "El código no es válido",
 	TOO_MANY_ATTEMPTS: "Demasiados intentos",
+	SEND_VERIFICATION_NOT_IMPLEMENTED:
+		"El envío de correos de verificación no está configurado",
+	INVALID_OTP_TYPE: "Tipo de código no válido",
+	OTP_IS_HASHED:
+		"El código se guarda cifrado con hash y no se puede devolver en texto plano",
+	CHANGE_EMAIL_WITH_OTP_DISABLED:
+		"El cambio de correo electrónico con código está desactivado",
+	EMAIL_IS_THE_SAME: "El correo electrónico es el mismo",
+	CURRENT_EMAIL_OTP_REQUIRED:
+		"Se necesita un código para verificar el correo electrónico actual",
+	EMAIL_ALREADY_IN_USE: "El correo electrónico ya está en uso",
+	OTP_VERIFICATION_FAILED: "No se pudo verificar el código",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "Los códigos de un solo uso no están activados",
 	OTP_NOT_CONFIGURED: "Los códigos de un solo uso no están disponibles",

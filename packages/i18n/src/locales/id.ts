@@ -47,6 +47,16 @@ export const id: TranslationDictionary = {
 	OTP_EXPIRED: "Kode telah kedaluwarsa",
 	INVALID_OTP: "Kode tidak valid",
 	TOO_MANY_ATTEMPTS: "Terlalu banyak percobaan",
+	SEND_VERIFICATION_NOT_IMPLEMENTED: "Pengiriman email verifikasi belum diatur",
+	INVALID_OTP_TYPE: "Jenis kode tidak valid",
+	OTP_IS_HASHED:
+		"Kode disimpan dalam bentuk hash dan tidak dapat dikembalikan sebagai teks biasa",
+	CHANGE_EMAIL_WITH_OTP_DISABLED: "Perubahan email dengan kode dinonaktifkan",
+	EMAIL_IS_THE_SAME: "Email sama dengan yang sekarang",
+	CURRENT_EMAIL_OTP_REQUIRED:
+		"Kode diperlukan untuk memverifikasi email saat ini",
+	EMAIL_ALREADY_IN_USE: "Email sudah digunakan",
+	OTP_VERIFICATION_FAILED: "Kode tidak dapat diverifikasi",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "Kode sekali pakai tidak diaktifkan",
 	OTP_NOT_CONFIGURED: "Kode sekali pakai tidak tersedia",

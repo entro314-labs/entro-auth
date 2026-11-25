@@ -47,6 +47,16 @@ export const sv: TranslationDictionary = {
 	OTP_EXPIRED: "Koden har gått ut",
 	INVALID_OTP: "Koden är ogiltig",
 	TOO_MANY_ATTEMPTS: "För många försök",
+	SEND_VERIFICATION_NOT_IMPLEMENTED:
+		"Utskick av verifieringsmail är inte konfigurerat",
+	INVALID_OTP_TYPE: "Ogiltig kodtyp",
+	OTP_IS_HASHED: "Koden lagras hashad och kan inte returneras i klartext",
+	CHANGE_EMAIL_WITH_OTP_DISABLED: "Byte av e-postadress med kod är inaktiverat",
+	EMAIL_IS_THE_SAME: "E-postadressen är densamma",
+	CURRENT_EMAIL_OTP_REQUIRED:
+		"En kod krävs för att verifiera den nuvarande e-postadressen",
+	EMAIL_ALREADY_IN_USE: "E-postadressen används redan",
+	OTP_VERIFICATION_FAILED: "Koden kunde inte verifieras",
 	// Two-factor plugin
 	OTP_NOT_ENABLED: "Engångskoder är inte aktiverade",
 	OTP_NOT_CONFIGURED: "Engångskoder är inte tillgängliga",

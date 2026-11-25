@@ -134,9 +134,10 @@ export const sendVerificationOTP = (opts: RequiredEmailOTPOptions) =>
 		async (ctx) => {
 			if (!opts?.sendVerificationOTP) {
 				ctx.context.logger.error("send email verification is not implemented");
-				throw APIError.fromStatus("BAD_REQUEST", {
-					message: "send email verification is not implemented",
-				});
+				throw APIError.from(
+					"BAD_REQUEST",
+					ERROR_CODES.SEND_VERIFICATION_NOT_IMPLEMENTED,
+				);
 			}
 			const email = ctx.body.email.toLowerCase();
 			const isValidEmail = z.email().safeParse(email);
@@ -149,9 +150,7 @@ export const sendVerificationOTP = (opts: RequiredEmailOTPOptions) =>
 				ctx.context.logger.error(
 					"Use the /email-otp/request-email-change endpoint to send OTP for changing email",
 				);
-				throw APIError.fromStatus("BAD_REQUEST", {
-					message: "Invalid OTP type",
-				});
+				throw APIError.from("BAD_REQUEST", ERROR_CODES.INVALID_OTP_TYPE);
 			}
 			const identifier = toOTPIdentifier(ctx.body.type, email);
 			const otp = await resolveOTP(ctx, opts, email, ctx.body.type);
@@ -299,9 +298,7 @@ export const getVerificationOTP = (opts: RequiredEmailOTPOptions) =>
 				opts.storeOTP === "hashed" ||
 				(typeof opts.storeOTP === "object" && "hash" in opts.storeOTP)
 			) {
-				throw APIError.fromStatus("BAD_REQUEST", {
-					message: "OTP is hashed, cannot return the plain text OTP",
-				});
+				throw APIError.from("BAD_REQUEST", ERROR_CODES.OTP_IS_HASHED);
 			}
 
 			const [storedOtp, _attempts] = splitAtLastColon(verificationValue.value);
@@ -1044,9 +1041,10 @@ export const requestEmailChangeEmailOTP = (opts: RequiredEmailOTPOptions) =>
 		async (ctx) => {
 			if (!opts.changeEmail?.enabled) {
 				ctx.context.logger.error("Change email with OTP is disabled.");
-				throw APIError.fromStatus("BAD_REQUEST", {
-					message: "Change email with OTP is disabled",
-				});
+				throw APIError.from(
+					"BAD_REQUEST",
+					ERROR_CODES.CHANGE_EMAIL_WITH_OTP_DISABLED,
+				);
 			}
 
 			const email = ctx.context.session.user.email.toLowerCase();
@@ -1057,16 +1055,15 @@ export const requestEmailChangeEmailOTP = (opts: RequiredEmailOTPOptions) =>
 			}
 			if (newEmail === email) {
 				ctx.context.logger.error("Email is the same");
-				throw APIError.fromStatus("BAD_REQUEST", {
-					message: "Email is the same",
-				});
+				throw APIError.from("BAD_REQUEST", ERROR_CODES.EMAIL_IS_THE_SAME);
 			}
 
 			if (opts.changeEmail?.verifyCurrentEmail) {
 				if (!ctx.body.otp) {
-					throw APIError.fromStatus("BAD_REQUEST", {
-						message: "OTP is required to verify current email",
-					});
+					throw APIError.from(
+						"BAD_REQUEST",
+						ERROR_CODES.CURRENT_EMAIL_OTP_REQUIRED,
+					);
 				}
 
 				await atomicVerifyOTP(
@@ -1188,9 +1185,10 @@ export const changeEmailEmailOTP = (opts: RequiredEmailOTPOptions) =>
 		async (ctx) => {
 			if (!opts.changeEmail?.enabled) {
 				ctx.context.logger.error("Change email with OTP is disabled.");
-				throw APIError.fromStatus("BAD_REQUEST", {
-					message: "Change email with OTP is disabled",
-				});
+				throw APIError.from(
+					"BAD_REQUEST",
+					ERROR_CODES.CHANGE_EMAIL_WITH_OTP_DISABLED,
+				);
 			}
 
 			const session = ctx.context.session;
@@ -1203,9 +1201,7 @@ export const changeEmailEmailOTP = (opts: RequiredEmailOTPOptions) =>
 			}
 			if (newEmail === email) {
 				ctx.context.logger.error("Email is the same");
-				throw APIError.fromStatus("BAD_REQUEST", {
-					message: "Email is the same",
-				});
+				throw APIError.from("BAD_REQUEST", ERROR_CODES.EMAIL_IS_THE_SAME);
 			}
 
 			await atomicVerifyOTP(
@@ -1230,9 +1226,7 @@ export const changeEmailEmailOTP = (opts: RequiredEmailOTPOptions) =>
 				/**
 				 * safe to leak the existence of a user as a valid OTP has been provided
 				 */
-				throw APIError.fromStatus("BAD_REQUEST", {
-					message: "Email already in use",
-				});
+				throw APIError.from("BAD_REQUEST", ERROR_CODES.EMAIL_ALREADY_IN_USE);
 			}
 
 			if (ctx.context.options.emailVerification?.beforeEmailVerification) {
@@ -1349,9 +1343,10 @@ async function atomicVerifyOTP(
 	});
 	// A verification.create.before hook can veto the restore by returning false.
 	if (!restored) {
-		throw APIError.fromStatus("INTERNAL_SERVER_ERROR", {
-			message: "Unable to complete OTP verification",
-		});
+		throw APIError.from(
+			"INTERNAL_SERVER_ERROR",
+			ERROR_CODES.OTP_VERIFICATION_FAILED,
+		);
 	}
 }
 
