@@ -42,6 +42,27 @@ export const fa: TranslationDictionary = {
 	VALIDATION_ERROR: "خطای اعتبارسنجی",
 	MISSING_FIELD: "این فیلد الزامی است",
 	PASSWORD_ALREADY_SET: "کاربر از قبل رمز عبور دارد",
+	ID_TOKEN_NOT_SUPPORTED: "id_token پشتیبانی نمی‌شود",
+	INVALID_ID_TOKEN_NONCE:
+		"nonce مربوط به id_token وجود ندارد، منقضی شده یا ناشناخته است",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"مقادیر nonce صادرشده برای id_token برای این ارائه‌دهنده فعال نیست",
+	CHANGE_EMAIL_DISABLED: "تغییر ایمیل غیرفعال است",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"ورود از طریق پیمایش بین‌سایتی مسدود شد. به نظر می‌رسد این درخواست یک حمله CSRF باشد.",
+	INVALID_ORIGIN: "مبدأ نامعتبر است",
+	INVALID_CALLBACK_URL: "callbackURL نامعتبر است",
+	INVALID_REDIRECT_URL: "redirectURL نامعتبر است",
+	INVALID_ERROR_CALLBACK_URL: "errorCallbackURL نامعتبر است",
+	INVALID_NEW_USER_CALLBACK_URL: "newUserCallbackURL نامعتبر است",
+	MISSING_OR_NULL_ORIGIN: "Origin وجود ندارد یا null است",
+	CALLBACK_URL_REQUIRED: "callbackURL الزامی است",
+	FAILED_TO_CREATE_VERIFICATION: "ایجاد تأیید ممکن نشد",
+	FIELD_NOT_ALLOWED: "تنظیم فیلد مجاز نیست",
+	ASYNC_VALIDATION_NOT_SUPPORTED: "اعتبارسنجی ناهمگام پشتیبانی نمی‌شود",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"متد POST نیاز دارد که deferSessionRefresh در پیکربندی نشست فعال باشد",
+	BODY_MUST_BE_AN_OBJECT: "بدنه درخواست باید یک شیء باشد",
 	// Email OTP plugin
 	OTP_EXPIRED: "کد منقضی شده است",
 	INVALID_OTP: "کد معتبر نیست",
@@ -81,4 +102,224 @@ export const fa: TranslationDictionary = {
 	INVALID_TWO_FACTOR_COOKIE: "مرحله ورود دیگر معتبر نیست. دوباره وارد شوید.",
 	SECOND_FACTOR_REQUIRED:
 		"تأیید دومرحله‌ای برای این حساب فعال است. به‌جای آن با کدی از مرحله دوم تأیید کنید.",
+	PROVIDER_NOT_LINKED:
+		"این روش ورود به حساب متصل نیست. به روش دیگری وارد شوید و سپس آن را از حساب خود متصل کنید.",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"شما مجاز به ایجاد سازمان جدید نیستید",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"به حداکثر تعداد سازمان‌ها رسیده‌اید",
+	ORGANIZATION_ALREADY_EXISTS: "سازمان از قبل وجود دارد",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "اسلاگ سازمان قبلاً گرفته شده است",
+	ORGANIZATION_NOT_FOUND: "سازمان یافت نشد",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "کاربر عضو سازمان نیست",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"شما مجاز به به‌روزرسانی این سازمان نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"شما مجاز به حذف این سازمان نیستید",
+	NO_ACTIVE_ORGANIZATION: "سازمان فعالی وجود ندارد",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"کاربر از قبل عضو این سازمان است",
+	MEMBER_NOT_FOUND: "عضو یافت نشد",
+	ROLE_NOT_FOUND: "نقش یافت نشد",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM: "شما مجاز به ایجاد تیم جدید نیستید",
+	TEAM_ALREADY_EXISTS: "تیم از قبل وجود دارد",
+	TEAM_NOT_FOUND: "تیم یافت نشد",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"به‌عنوان تنها مالک نمی‌توانید سازمان را ترک کنید",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"نمی‌توانید سازمان را بدون مالک ترک کنید",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "شما مجاز به حذف این عضو نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"شما مجاز به دعوت کاربران به این سازمان نیستید",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"کاربر قبلاً به این سازمان دعوت شده است",
+	INVITATION_NOT_FOUND: "دعوت‌نامه یافت نشد",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION: "شما گیرنده دعوت‌نامه نیستید",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"پیش از پذیرفتن یا رد دعوت‌نامه، تأیید ایمیل لازم است",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"برای مشاهده یا فهرست‌کردن دعوت‌نامه‌های ایمیل نشست، تأیید ایمیل لازم است",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"شما مجاز به لغو این دعوت‌نامه نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"شما مجاز به مشاهده فهرست دعوت‌نامه‌های این سازمان نیستید",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"دعوت‌کننده دیگر عضو سازمان نیست",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"شما مجاز به دعوت کاربر با این نقش نیستید",
+	FAILED_TO_RETRIEVE_INVITATION: "دریافت دعوت‌نامه ناموفق بود",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS:
+		"به حداکثر تعداد تیم‌ها رسیده‌اید",
+	UNABLE_TO_REMOVE_LAST_TEAM: "حذف آخرین تیم ممکن نیست",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
+		"شما مجاز به به‌روزرسانی این عضو نیستید",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED: "سقف عضویت سازمان پر شده است",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"شما مجاز به ایجاد تیم در این سازمان نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"شما مجاز به حذف تیم در این سازمان نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM:
+		"شما مجاز به به‌روزرسانی این تیم نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "شما مجاز به حذف این تیم نیستید",
+	INVITATION_LIMIT_REACHED: "سقف دعوت‌نامه‌ها پر شده است",
+	TEAM_MEMBER_LIMIT_REACHED: "سقف اعضای تیم پر شده است",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "کاربر عضو تیم نیست",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"شما مجاز به مشاهده فهرست اعضای این تیم نیستید",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "شما تیم فعالی ندارید",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"شما مجاز به ایجاد عضو جدید نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER: "شما مجاز به حذف عضو تیم نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"شما مجاز به دسترسی به این سازمان به‌عنوان مالک نیستید",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION: "شما عضو این سازمان نیستید",
+	MISSING_AC_INSTANCE:
+		"کنترل دسترسی پویا به یک نمونه ac از پیش تعریف‌شده در افزونه auth سرور نیاز دارد. برای اطلاعات بیشتر لاگ‌های سرور را بخوانید",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"برای ایجاد نقش باید در یک سازمان باشید",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE: "شما مجاز به ایجاد نقش نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE: "شما مجاز به به‌روزرسانی نقش نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE: "شما مجاز به حذف نقش نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "شما مجاز به خواندن نقش نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "شما مجاز به مشاهده فهرست نقش‌ها نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "شما مجاز به دریافت نقش نیستید",
+	TOO_MANY_ROLES: "تعداد نقش‌های این سازمان بیش از حد است",
+	INVALID_RESOURCE: "مجوز ارائه‌شده شامل یک منبع نامعتبر است",
+	ROLE_NAME_IS_ALREADY_TAKEN: "این نام نقش قبلاً گرفته شده است",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "نقش از پیش تعریف‌شده قابل حذف نیست",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"نقشی که به اعضا اختصاص یافته قابل حذف نیست. لطفاً ابتدا نقش دیگری به اعضا اختصاص دهید",
+	INVALID_TEAM_ID: "شناسه تیم شامل یک نویسه رزروشده است",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "نمی‌توانید خودتان را مسدود کنید",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE:
+		"شما مجاز به تغییر نقش کاربران نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: "شما مجاز به ایجاد کاربر نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS: "شما مجاز به مشاهده فهرست کاربران نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"شما مجاز به مشاهده فهرست نشست‌های کاربران نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS: "شما مجاز به مسدودکردن کاربران نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS:
+		"شما مجاز به ورود به‌جای کاربران نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"شما مجاز به لغو نشست‌های کاربران نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: "شما مجاز به حذف کاربران نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"شما مجاز به تنظیم رمز عبور کاربران نیستید",
+	BANNED_USER: "شما از این برنامه مسدود شده‌اید",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER: "شما مجاز به دریافت کاربر نیستید",
+	NO_DATA_TO_UPDATE: "داده‌ای برای به‌روزرسانی وجود ندارد",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"قفل تأیید دومرحله‌ای حساب را نمی‌توان تنظیم کرد",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled باید true یا false باشد",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"این حساب وسیله‌ای برای انجام مرحله دوم ندارد. تأیید دومرحله‌ای را خود حساب فعال می‌کند، یا به کدهای ارسالی یا یک کلید عبور نیاز دارد.",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: "شما مجاز به به‌روزرسانی کاربران نیستید",
+	YOU_CANNOT_REMOVE_YOURSELF: "نمی‌توانید خودتان را حذف کنید",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"شما مجاز به تنظیم مقدار نقشی که وجود ندارد نیستید",
+	YOU_CANNOT_IMPERSONATE_ADMINS: "نمی‌توانید به‌جای مدیران وارد شوید",
+	INVALID_ROLE_TYPE: "نوع نقش نامعتبر است",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"شما مجاز به به‌روزرسانی ایمیل کاربران نیستید",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"شما مجاز به به‌روزرسانی شماره تلفن کاربران نیستید",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"رمز عبور از طریق update-user قابل به‌روزرسانی نیست. به‌جای آن از نقطه پایانی set-user-password استفاده کنید",
+	USER_ID_CANNOT_BE_UPDATED: "شناسه کاربر قابل به‌روزرسانی نیست",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "شماره تلفن نامعتبر است",
+	PHONE_NUMBER_EXIST: "شماره تلفن از قبل وجود دارد",
+	PHONE_NUMBER_NOT_EXIST: "شماره تلفن ثبت نشده است",
+	INVALID_PHONE_NUMBER_OR_PASSWORD: "شماره تلفن یا رمز عبور نامعتبر است",
+	UNEXPECTED_ERROR: "خطای غیرمنتظره",
+	OTP_NOT_FOUND: "OTP یافت نشد",
+	PHONE_NUMBER_NOT_VERIFIED: "شماره تلفن تأیید نشده است",
+	PHONE_NUMBER_PENDING_VERIFICATION:
+		"شماره تلفن به اثبات مالکیت حساب نیاز دارد",
+	PHONE_NUMBER_CANNOT_BE_UPDATED: "شماره تلفن قابل به‌روزرسانی نیست",
+	PHONE_NUMBER_CANNOT_BE_SET: "شماره تلفن فقط با تأیید آن قابل تنظیم است",
+	SEND_OTP_NOT_IMPLEMENTED: "sendOTP پیاده‌سازی نشده است",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "نام کاربری یا رمز عبور نامعتبر است",
+	USERNAME_IS_ALREADY_TAKEN:
+		"نام کاربری قبلاً گرفته شده است. لطفاً نام دیگری را امتحان کنید.",
+	USERNAME_TOO_SHORT: "نام کاربری خیلی کوتاه است",
+	USERNAME_TOO_LONG: "نام کاربری خیلی طولانی است",
+	INVALID_USERNAME: "نام کاربری نامعتبر است",
+	INVALID_DISPLAY_USERNAME: "نام کاربری نمایشی نامعتبر است",
+	USERNAME_IS_IMMUTABLE: "نام کاربری قابل به‌روزرسانی نیست",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "برای ثبت‌نام دعوت‌نامه لازم است",
+	INVALID_INVITATION: "دعوت‌نامه معتبر نیست یا منقضی شده است",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"مبدأ کلید عبور پیکربندی نشده است. گزینه `origin` افزونه کلید عبور را تنظیم کنید یا `baseURL` را پیکربندی کنید.",
+	CHALLENGE_NOT_FOUND: "چالش یافت نشد",
+	SIGN_IN_DISABLED: "ورود فقط با کلید عبور غیرفعال است",
+	SETUP_NOT_STARTED:
+		"هیچ راه‌اندازی تأیید دومرحله‌ای با کلید عبور در انتظار تکمیل نیست.",
+	USER_VERIFICATION_REQUIRED:
+		"تأیید دومرحله‌ای برای این حساب فعال است. با رمز عبور خود وارد شوید، یا با کلید عبوری که PIN، اثر انگشت یا چهره شما را بررسی می‌کند.",
+	PASSKEY_REMOVAL_PENDING:
+		"یکی از کلیدهای عبور این حساب در حال حذف است و پایگاه داده آن را تأیید نکرده است. این کلید دیگر کلید عبور حساب به شمار نمی‌آید. دوباره همان حذف را درخواست کنید؛ تا پایان آن هیچ کلید عبور دیگری قابل حذف نیست.",
+	ONLY_SECOND_FACTOR:
+		"این کلید عبور تنها عامل دوم حساب است. پیش از حذف آن، عامل دیگری اضافه کنید یا تأیید دومرحله‌ای را غیرفعال کنید.",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"شما مجاز به ثبت این کلید عبور نیستید",
+	FAILED_TO_VERIFY_REGISTRATION: "تأیید ثبت ناموفق بود",
+	PASSKEY_NOT_FOUND: "کلید عبور یافت نشد",
+	AUTHENTICATION_FAILED: "احراز هویت ناموفق بود",
+	UNABLE_TO_CREATE_SESSION: "ایجاد نشست ممکن نشد",
+	FAILED_TO_UPDATE_PASSKEY: "به‌روزرسانی کلید عبور ناموفق بود",
+	PREVIOUSLY_REGISTERED: "قبلاً ثبت شده است",
+	REGISTRATION_CANCELLED: "ثبت لغو شد",
+	AUTH_CANCELLED: "احراز هویت لغو شد",
+	UNKNOWN_ERROR: "مشکلی پیش آمد",
+	SESSION_REQUIRED: "ثبت کلید عبور به یک نشست احراز هویت‌شده نیاز دارد",
+	RESOLVE_USER_REQUIRED:
+		"وقتی requireSession برابر false است، ثبت کلید عبور به یک نشست احراز هویت‌شده یا تابع بازفراخوانی resolveUser نیاز دارد",
+	RESOLVED_USER_INVALID: "کاربر تعیین‌شده نامعتبر است",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT: "ایمیل با قالب معتبر تولید نشده است",
+	COULD_NOT_CREATE_SESSION: "ایجاد نشست ممکن نشد",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"کاربران ناشناس نمی‌توانند دوباره به‌صورت ناشناس وارد شوند",
+	FAILED_TO_DELETE_ANONYMOUS_USER: "حذف کاربر ناشناس ناموفق بود",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS:
+		"حذف نشست‌های کاربر ناشناس ناموفق بود",
+	USER_IS_NOT_ANONYMOUS: "کاربر ناشناس نیست",
+	DELETE_ANONYMOUS_USER_DISABLED: "حذف کاربران ناشناس غیرفعال است",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "توکن نشست نامعتبر است",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "پیکربندی OAuth نامعتبر است",
+	TOKEN_URL_NOT_FOUND: "پیکربندی OAuth نامعتبر است. URL توکن یافت نشد.",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED: "درخواست مجوزدهی ارسال‌شده ناموفق بود",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "کد دستگاه نامعتبر است",
+	EXPIRED_DEVICE_CODE: "کد دستگاه منقضی شده است",
+	EXPIRED_USER_CODE: "کد کاربر منقضی شده است",
+	AUTHORIZATION_PENDING: "مجوزدهی در انتظار است",
+	ACCESS_DENIED: "دسترسی رد شد",
+	INVALID_USER_CODE: "کد کاربر نامعتبر است",
+	DEVICE_CODE_ALREADY_PROCESSED: "کد دستگاه قبلاً پردازش شده است",
+	DEVICE_CODE_NOT_CLAIMED:
+		"هیچ نشست تأییدکننده‌ای کد دستگاه را در اختیار نگرفته است؛ پیش از تأیید یا رد، در حالی که وارد شده‌اید `GET /device` را با `user_code` فراخوانی کنید",
+	POLLING_TOO_FREQUENTLY: "پرس‌وجوی وضعیت بیش از حد مکرر است",
+	INVALID_DEVICE_CODE_STATUS: "وضعیت کد دستگاه نامعتبر است",
+	AUTHENTICATION_REQUIRED: "احراز هویت لازم است",
+	// Captcha plugin
+	VERIFICATION_FAILED: "تأیید Captcha ناموفق بود",
+	MISSING_RESPONSE: "پاسخ CAPTCHA وجود ندارد",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "ورود از طریق پنجره بازشو ناموفق بود",
+	POPUP_BLOCKED: "مرورگر پنجره بازشوی ورود را مسدود کرد",
+	POPUP_CLOSED: "پنجره بازشوی ورود پیش از تکمیل بسته شد",
+	POPUP_TIMEOUT: "مهلت پنجره بازشوی ورود به پایان رسید",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"رمز عبوری که وارد کرده‌اید افشا شده است. لطفاً رمز عبور دیگری انتخاب کنید.",
 };

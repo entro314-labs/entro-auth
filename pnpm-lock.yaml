@@ -1193,6 +1193,9 @@ importers:
       '@entro314labs/entro-auth-core':
         specifier: workspace:*
         version: link:../core
+      '@entro314labs/entro-auth-passkey':
+        specifier: workspace:*
+        version: link:../passkey
       better-call:
         specifier: 'catalog:'
         version: 1.4.6(zod@4.6.7)

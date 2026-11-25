@@ -44,6 +44,27 @@ export const fr: TranslationDictionary = {
 	VALIDATION_ERROR: "Erreur de validation",
 	MISSING_FIELD: "Ce champ est requis",
 	PASSWORD_ALREADY_SET: "L'utilisateur a déjà un mot de passe défini",
+	ID_TOKEN_NOT_SUPPORTED: "id_token non pris en charge",
+	INVALID_ID_TOKEN_NONCE: "Nonce de l'id_token manquant, expiré ou inconnu",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"Les nonces id_token émis ne sont pas activés pour ce fournisseur",
+	CHANGE_EMAIL_DISABLED: "Le changement d'adresse e-mail est désactivé",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"Connexion par navigation intersite bloquée. Cette requête semble être une attaque CSRF.",
+	INVALID_ORIGIN: "Origine invalide",
+	INVALID_CALLBACK_URL: "callbackURL invalide",
+	INVALID_REDIRECT_URL: "redirectURL invalide",
+	INVALID_ERROR_CALLBACK_URL: "errorCallbackURL invalide",
+	INVALID_NEW_USER_CALLBACK_URL: "newUserCallbackURL invalide",
+	MISSING_OR_NULL_ORIGIN: "Origin manquant ou null",
+	CALLBACK_URL_REQUIRED: "callbackURL est requis",
+	FAILED_TO_CREATE_VERIFICATION: "Impossible de créer la vérification",
+	FIELD_NOT_ALLOWED: "Ce champ ne peut pas être défini",
+	ASYNC_VALIDATION_NOT_SUPPORTED:
+		"La validation asynchrone n'est pas prise en charge",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"La méthode POST nécessite que deferSessionRefresh soit activé dans la configuration de session",
+	BODY_MUST_BE_AN_OBJECT: "Le corps doit être un objet",
 	// Email OTP plugin
 	OTP_EXPIRED: "Le code a expiré",
 	INVALID_OTP: "Le code n'est pas valide",
@@ -88,4 +109,257 @@ export const fr: TranslationDictionary = {
 		"L'étape de connexion n'est plus valide. Veuillez vous reconnecter.",
 	SECOND_FACTOR_REQUIRED:
 		"La double authentification est activée pour ce compte. Veuillez plutôt confirmer avec un code de la seconde étape.",
+	PROVIDER_NOT_LINKED:
+		"Cette méthode de connexion n'est pas liée au compte. Connectez-vous autrement, puis liez-la depuis votre compte.",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"Vous n'êtes pas autorisé à créer une nouvelle organisation",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"Vous avez atteint le nombre maximal d'organisations",
+	ORGANIZATION_ALREADY_EXISTS: "L'organisation existe déjà",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "Slug de l'organisation déjà utilisé",
+	ORGANIZATION_NOT_FOUND: "Organisation non trouvée",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
+		"L'utilisateur n'est pas membre de l'organisation",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"Vous n'êtes pas autorisé à mettre à jour cette organisation",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"Vous n'êtes pas autorisé à supprimer cette organisation",
+	NO_ACTIVE_ORGANIZATION: "Aucune organisation active",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"L'utilisateur est déjà membre de cette organisation",
+	MEMBER_NOT_FOUND: "Membre non trouvé",
+	ROLE_NOT_FOUND: "Rôle non trouvé",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM:
+		"Vous n'êtes pas autorisé à créer une nouvelle équipe",
+	TEAM_ALREADY_EXISTS: "L'équipe existe déjà",
+	TEAM_NOT_FOUND: "Équipe non trouvée",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"Vous ne pouvez pas quitter l'organisation en tant que seul propriétaire",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"Vous ne pouvez pas laisser l'organisation sans propriétaire",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:
+		"Vous n'êtes pas autorisé à supprimer ce membre",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"Vous n'êtes pas autorisé à inviter des utilisateurs dans cette organisation",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"L'utilisateur est déjà invité dans cette organisation",
+	INVITATION_NOT_FOUND: "Invitation non trouvée",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION:
+		"Vous n'êtes pas le destinataire de l'invitation",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"La vérification de l'adresse e-mail est requise avant d'accepter ou de refuser l'invitation",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"La vérification de l'adresse e-mail est requise pour consulter ou lister les invitations de l'adresse e-mail de la session",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"Vous n'êtes pas autorisé à annuler cette invitation",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"Vous n'êtes pas autorisé à lister les invitations de cette organisation",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"L'auteur de l'invitation n'est plus membre de l'organisation",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"Vous n'êtes pas autorisé à inviter un utilisateur avec ce rôle",
+	FAILED_TO_RETRIEVE_INVITATION: "Échec de la récupération de l'invitation",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS:
+		"Vous avez atteint le nombre maximal d'équipes",
+	UNABLE_TO_REMOVE_LAST_TEAM: "Impossible de supprimer la dernière équipe",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
+		"Vous n'êtes pas autorisé à mettre à jour ce membre",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED:
+		"Limite de membres de l'organisation atteinte",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"Vous n'êtes pas autorisé à créer des équipes dans cette organisation",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"Vous n'êtes pas autorisé à supprimer des équipes dans cette organisation",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM:
+		"Vous n'êtes pas autorisé à mettre à jour cette équipe",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM:
+		"Vous n'êtes pas autorisé à supprimer cette équipe",
+	INVITATION_LIMIT_REACHED: "Limite d'invitations atteinte",
+	TEAM_MEMBER_LIMIT_REACHED: "Limite de membres de l'équipe atteinte",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM:
+		"L'utilisateur n'est pas membre de l'équipe",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"Vous n'êtes pas autorisé à lister les membres de cette équipe",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "Vous n'avez pas d'équipe active",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"Vous n'êtes pas autorisé à créer un nouveau membre",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER:
+		"Vous n'êtes pas autorisé à retirer un membre de l'équipe",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"Vous n'êtes pas autorisé à accéder à cette organisation en tant que propriétaire",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Vous n'êtes pas membre de cette organisation",
+	MISSING_AC_INSTANCE:
+		"Le contrôle d'accès dynamique nécessite une instance ac prédéfinie dans le plugin d'authentification du serveur. Consultez les journaux du serveur pour plus d'informations",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"Vous devez faire partie d'une organisation pour créer un rôle",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE:
+		"Vous n'êtes pas autorisé à créer un rôle",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE:
+		"Vous n'êtes pas autorisé à mettre à jour un rôle",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE:
+		"Vous n'êtes pas autorisé à supprimer un rôle",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "Vous n'êtes pas autorisé à lire un rôle",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE:
+		"Vous n'êtes pas autorisé à lister les rôles",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE:
+		"Vous n'êtes pas autorisé à obtenir un rôle",
+	TOO_MANY_ROLES: "Cette organisation a trop de rôles",
+	INVALID_RESOURCE: "L'autorisation fournie contient une ressource invalide",
+	ROLE_NAME_IS_ALREADY_TAKEN: "Ce nom de rôle est déjà utilisé",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "Impossible de supprimer un rôle prédéfini",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"Impossible de supprimer un rôle attribué à des membres. Veuillez d'abord réattribuer un autre rôle à ces membres",
+	INVALID_TEAM_ID: "L'identifiant de l'équipe contient un caractère réservé",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "Vous ne pouvez pas vous bannir vous-même",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE:
+		"Vous n'êtes pas autorisé à modifier le rôle des utilisateurs",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS:
+		"Vous n'êtes pas autorisé à créer des utilisateurs",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS:
+		"Vous n'êtes pas autorisé à lister les utilisateurs",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"Vous n'êtes pas autorisé à lister les sessions des utilisateurs",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS:
+		"Vous n'êtes pas autorisé à bannir des utilisateurs",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS:
+		"Vous n'êtes pas autorisé à emprunter l'identité d'utilisateurs",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"Vous n'êtes pas autorisé à révoquer les sessions des utilisateurs",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS:
+		"Vous n'êtes pas autorisé à supprimer des utilisateurs",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"Vous n'êtes pas autorisé à définir le mot de passe des utilisateurs",
+	BANNED_USER: "Vous avez été banni de cette application",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER:
+		"Vous n'êtes pas autorisé à obtenir l'utilisateur",
+	NO_DATA_TO_UPDATE: "Aucune donnée à mettre à jour",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"Le verrou de la double authentification d'un compte ne peut pas être défini",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled doit être true ou false",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"Ce compte n'a aucun moyen d'effectuer une seconde étape. La double authentification est activée par le compte lui-même, ou nécessite des codes envoyés ou une clé d'accès.",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS:
+		"Vous n'êtes pas autorisé à mettre à jour des utilisateurs",
+	YOU_CANNOT_REMOVE_YOURSELF: "Vous ne pouvez pas vous supprimer vous-même",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"Vous n'êtes pas autorisé à définir une valeur de rôle inexistante",
+	YOU_CANNOT_IMPERSONATE_ADMINS:
+		"Vous ne pouvez pas emprunter l'identité d'administrateurs",
+	INVALID_ROLE_TYPE: "Type de rôle invalide",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"Vous n'êtes pas autorisé à mettre à jour l'adresse e-mail des utilisateurs",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"Vous n'êtes pas autorisé à mettre à jour le numéro de téléphone des utilisateurs",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"Le mot de passe ne peut pas être mis à jour via update-user. Utilisez plutôt le point de terminaison set-user-password",
+	USER_ID_CANNOT_BE_UPDATED:
+		"L'identifiant de l'utilisateur ne peut pas être mis à jour",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "Numéro de téléphone invalide",
+	PHONE_NUMBER_EXIST: "Le numéro de téléphone existe déjà",
+	PHONE_NUMBER_NOT_EXIST: "Le numéro de téléphone n'est pas enregistré",
+	INVALID_PHONE_NUMBER_OR_PASSWORD:
+		"Numéro de téléphone ou mot de passe invalide",
+	UNEXPECTED_ERROR: "Erreur inattendue",
+	OTP_NOT_FOUND: "OTP non trouvé",
+	PHONE_NUMBER_NOT_VERIFIED: "Numéro de téléphone non vérifié",
+	PHONE_NUMBER_PENDING_VERIFICATION:
+		"Le numéro de téléphone nécessite une preuve de propriété du compte",
+	PHONE_NUMBER_CANNOT_BE_UPDATED:
+		"Le numéro de téléphone ne peut pas être mis à jour",
+	PHONE_NUMBER_CANNOT_BE_SET:
+		"Le numéro de téléphone ne peut être défini qu'en le vérifiant",
+	SEND_OTP_NOT_IMPLEMENTED: "sendOTP non implémenté",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "Nom d'utilisateur ou mot de passe invalide",
+	USERNAME_IS_ALREADY_TAKEN:
+		"Le nom d'utilisateur est déjà utilisé. Veuillez en essayer un autre.",
+	USERNAME_TOO_SHORT: "Le nom d'utilisateur est trop court",
+	USERNAME_TOO_LONG: "Le nom d'utilisateur est trop long",
+	INVALID_USERNAME: "Le nom d'utilisateur est invalide",
+	INVALID_DISPLAY_USERNAME: "Le nom d'utilisateur affiché est invalide",
+	USERNAME_IS_IMMUTABLE: "Le nom d'utilisateur ne peut pas être mis à jour",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "Une invitation est requise pour s'inscrire",
+	INVALID_INVITATION: "L'invitation n'est pas valide ou a expiré",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"L'origine des clés d'accès n'est pas configurée. Définissez l'option `origin` du plugin de clés d'accès ou configurez `baseURL`.",
+	CHALLENGE_NOT_FOUND: "Challenge non trouvé",
+	SIGN_IN_DISABLED: "La connexion avec une clé d'accès seule est désactivée",
+	SETUP_NOT_STARTED:
+		"Aucune configuration de la double authentification par clé d'accès n'est en attente de finalisation.",
+	USER_VERIFICATION_REQUIRED:
+		"La double authentification est activée pour ce compte. Connectez-vous avec votre mot de passe, ou avec une clé d'accès qui vérifie votre code PIN, votre empreinte digitale ou votre visage.",
+	PASSKEY_REMOVAL_PENDING:
+		"Une clé d'accès de ce compte est en cours de suppression, et la base de données ne l'a pas confirmée. Elle ne compte plus comme clé d'accès du compte. Demandez à nouveau cette suppression ; aucune autre clé d'accès ne peut être supprimée tant qu'elle n'est pas terminée.",
+	ONLY_SECOND_FACTOR:
+		"Cette clé d'accès est le seul second facteur du compte. Ajoutez-en un autre, ou désactivez la double authentification, avant de la supprimer.",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"Vous n'êtes pas autorisé à enregistrer cette clé d'accès",
+	FAILED_TO_VERIFY_REGISTRATION: "Échec de la vérification de l'enregistrement",
+	PASSKEY_NOT_FOUND: "Clé d'accès non trouvée",
+	AUTHENTICATION_FAILED: "Échec de l'authentification",
+	UNABLE_TO_CREATE_SESSION: "Impossible de créer la session",
+	FAILED_TO_UPDATE_PASSKEY: "Échec de la mise à jour de la clé d'accès",
+	PREVIOUSLY_REGISTERED: "Déjà enregistrée",
+	REGISTRATION_CANCELLED: "Enregistrement annulé",
+	AUTH_CANCELLED: "Authentification annulée",
+	UNKNOWN_ERROR: "Une erreur s'est produite",
+	SESSION_REQUIRED:
+		"L'enregistrement d'une clé d'accès nécessite une session authentifiée",
+	RESOLVE_USER_REQUIRED:
+		"L'enregistrement d'une clé d'accès nécessite soit une session authentifiée, soit un callback resolveUser lorsque requireSession est false",
+	RESOLVED_USER_INVALID: "L'utilisateur résolu est invalide",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT:
+		"L'adresse e-mail n'a pas été générée dans un format valide",
+	COULD_NOT_CREATE_SESSION: "Impossible de créer la session",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"Les utilisateurs anonymes ne peuvent pas se reconnecter anonymement",
+	FAILED_TO_DELETE_ANONYMOUS_USER:
+		"Échec de la suppression de l'utilisateur anonyme",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS:
+		"Échec de la suppression des sessions de l'utilisateur anonyme",
+	USER_IS_NOT_ANONYMOUS: "L'utilisateur n'est pas anonyme",
+	DELETE_ANONYMOUS_USER_DISABLED:
+		"La suppression des utilisateurs anonymes est désactivée",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "Jeton de session invalide",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "Configuration OAuth invalide",
+	TOKEN_URL_NOT_FOUND:
+		"Configuration OAuth invalide. URL du jeton non trouvée.",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED:
+		"La demande d'autorisation poussée a échoué",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "Code d'appareil invalide",
+	EXPIRED_DEVICE_CODE: "Le code d'appareil a expiré",
+	EXPIRED_USER_CODE: "Le code utilisateur a expiré",
+	AUTHORIZATION_PENDING: "Autorisation en attente",
+	ACCESS_DENIED: "Accès refusé",
+	INVALID_USER_CODE: "Code utilisateur invalide",
+	DEVICE_CODE_ALREADY_PROCESSED: "Code d'appareil déjà traité",
+	DEVICE_CODE_NOT_CLAIMED:
+		"Le code d'appareil n'a pas été revendiqué par une session de vérification ; appelez `GET /device` avec le `user_code` en étant connecté avant d'approuver ou de refuser",
+	POLLING_TOO_FREQUENTLY: "Interrogations trop fréquentes",
+	INVALID_DEVICE_CODE_STATUS: "Statut du code d'appareil invalide",
+	AUTHENTICATION_REQUIRED: "Authentification requise",
+	// Captcha plugin
+	VERIFICATION_FAILED: "Échec de la vérification du captcha",
+	MISSING_RESPONSE: "Réponse CAPTCHA manquante",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "Échec de la connexion par fenêtre pop-up",
+	POPUP_BLOCKED:
+		"La fenêtre pop-up de connexion a été bloquée par le navigateur",
+	POPUP_CLOSED:
+		"La fenêtre pop-up de connexion a été fermée avant la fin de la connexion",
+	POPUP_TIMEOUT: "Le délai de la fenêtre pop-up de connexion a expiré",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"Le mot de passe que vous avez saisi a été compromis. Veuillez choisir un autre mot de passe.",
 };

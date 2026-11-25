@@ -79,6 +79,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **The docs did not say which metadata documents an application serves itself.** `plugins/oauth-provider` now lists, for a handler mounted under a base path, which well-known paths reach it and which need a route (the RFC 8414 path-insertion one), with the helpers' `Cache-Control` default and how to set it; `plugins/mcp` says the same of the protected resource document and shows the route.
 - **The Expo guide named SDK 55 and said nothing about the app's language.** It now states what the package is developed against (SDK 58, React Native 0.88, read from its `package.json`) and its peer ranges, and shows how to send `Accept-Language` from the client, for one call, and how an email callback reads it. A test sends it through the Expo client.
 - **No waitlist or invitation feature.** The `waitlist` plugin (`plugins/waitlist`): a public join that answers the same for any address, server-only invite, list and remove, and an invitation opened by an emailed token that lets its address sign up in any way. The rule sits on `user.create.before`, with an earlier refusal on `/sign-up/email` so that it does not tell registered addresses apart. Not built: an HTTP surface for administrators (inviting is `auth.api` only), Iris blocks for the join and invitation pages, and a switch to open sign-up without removing the plugin. Known limits: the opened invitation is a cookie, so a provider sign-up from a native app (it ends in the system browser) and a client without cookies are refused; a person invited to an organization or provisioned through SSO needs an invitation here first.
+- **Locale packs left most plugins in English.** All 23 now hold 237 messages: every code of the core (17 were missing) and of the plugins in the main package, and the passkey plugin's. The coverage test reads the code lists from the plugins themselves, so a new code fails it until it is translated. Translated by model, 171 codes at a time; not reviewed by native speakers.
 
 ### Security
 
@@ -96,7 +97,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 
 ### Adapters, CLI and i18n
 
-- **Errors the i18n plugin still answers in English.** (1) A request refused before dispatch, by the rate limiter or the origin check: both run in the router, where no hook runs. (2) The codes of plugins other than two-factor and email OTP (passkey, organization, admin, phone number, username).
+- **Errors the i18n plugin still answers in English.** (1) A request refused before dispatch, by the rate limiter or the origin check: both run in the router, where no hook runs. (2) The codes of the API key, CIBA and SSO (SAML) plugins, and the protocol errors of the OAuth provider. (3) `UNKNOWN_ERROR` is one message for two plugins: captcha says "Something went wrong" and passkey "Unknown error", and a dictionary is keyed by code.
 
 ### Not exercised
 

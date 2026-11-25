@@ -70,6 +70,7 @@
     "better-call": "catalog:",
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth": "workspace:*",
+    "@entro314labs/entro-auth-passkey": "workspace:*",
     "tsdown": "catalog:"
   },
   "peerDependencies": {

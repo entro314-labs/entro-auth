@@ -42,6 +42,27 @@ export const vi: TranslationDictionary = {
 	VALIDATION_ERROR: "Lỗi xác thực",
 	MISSING_FIELD: "Trường này là bắt buộc",
 	PASSWORD_ALREADY_SET: "Người dùng đã có mật khẩu được đặt",
+	ID_TOKEN_NOT_SUPPORTED: "id_token không được hỗ trợ",
+	INVALID_ID_TOKEN_NONCE:
+		"Giá trị nonce của id_token bị thiếu, đã hết hạn hoặc không xác định",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"Việc cấp nonce cho id_token chưa được bật cho nhà cung cấp này",
+	CHANGE_EMAIL_DISABLED: "Tính năng đổi email đã bị tắt",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"Đăng nhập qua điều hướng chéo trang đã bị chặn. Yêu cầu này có vẻ là một cuộc tấn công CSRF.",
+	INVALID_ORIGIN: "Giá trị origin không hợp lệ",
+	INVALID_CALLBACK_URL: "callbackURL không hợp lệ",
+	INVALID_REDIRECT_URL: "redirectURL không hợp lệ",
+	INVALID_ERROR_CALLBACK_URL: "errorCallbackURL không hợp lệ",
+	INVALID_NEW_USER_CALLBACK_URL: "newUserCallbackURL không hợp lệ",
+	MISSING_OR_NULL_ORIGIN: "Origin bị thiếu hoặc là null",
+	CALLBACK_URL_REQUIRED: "callbackURL là bắt buộc",
+	FAILED_TO_CREATE_VERIFICATION: "Không thể tạo xác minh",
+	FIELD_NOT_ALLOWED: "Trường này không được phép đặt",
+	ASYNC_VALIDATION_NOT_SUPPORTED: "Xác thực bất đồng bộ không được hỗ trợ",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"Phương thức POST yêu cầu bật deferSessionRefresh trong cấu hình phiên",
+	BODY_MUST_BE_AN_OBJECT: "Nội dung yêu cầu phải là một đối tượng",
 	// Email OTP plugin
 	OTP_EXPIRED: "Mã đã hết hạn",
 	INVALID_OTP: "Mã không hợp lệ",
@@ -81,4 +102,235 @@ export const vi: TranslationDictionary = {
 		"Bước đăng nhập không còn hợp lệ. Hãy đăng nhập lại.",
 	SECOND_FACTOR_REQUIRED:
 		"Tài khoản này đã bật xác minh hai bước. Hãy xác nhận bằng mã của bước thứ hai.",
+	PROVIDER_NOT_LINKED:
+		"Phương thức đăng nhập này chưa được liên kết với tài khoản. Hãy đăng nhập bằng cách khác, rồi liên kết từ tài khoản của bạn.",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"Bạn không được phép tạo tổ chức mới",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"Bạn đã đạt số lượng tổ chức tối đa",
+	ORGANIZATION_ALREADY_EXISTS: "Tổ chức đã tồn tại",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "Slug của tổ chức đã được sử dụng",
+	ORGANIZATION_NOT_FOUND: "Không tìm thấy tổ chức",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
+		"Người dùng không phải là thành viên của tổ chức",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"Bạn không được phép cập nhật tổ chức này",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"Bạn không được phép xóa tổ chức này",
+	NO_ACTIVE_ORGANIZATION: "Không có tổ chức nào đang hoạt động",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Người dùng đã là thành viên của tổ chức này",
+	MEMBER_NOT_FOUND: "Không tìm thấy thành viên",
+	ROLE_NOT_FOUND: "Không tìm thấy vai trò",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM: "Bạn không được phép tạo nhóm mới",
+	TEAM_ALREADY_EXISTS: "Nhóm đã tồn tại",
+	TEAM_NOT_FOUND: "Không tìm thấy nhóm",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"Bạn không thể rời tổ chức khi là chủ sở hữu duy nhất",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"Bạn không thể rời tổ chức mà không có chủ sở hữu",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:
+		"Bạn không được phép xóa thành viên này",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"Bạn không được phép mời người dùng vào tổ chức này",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"Người dùng đã được mời vào tổ chức này",
+	INVITATION_NOT_FOUND: "Không tìm thấy lời mời",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION:
+		"Bạn không phải là người nhận lời mời này",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"Cần xác minh email trước khi chấp nhận hoặc từ chối lời mời",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"Cần xác minh email để xem hoặc liệt kê lời mời của email trong phiên",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"Bạn không được phép hủy lời mời này",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"Bạn không được phép liệt kê lời mời của tổ chức này",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"Người mời không còn là thành viên của tổ chức",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"Bạn không được phép mời người dùng với vai trò này",
+	FAILED_TO_RETRIEVE_INVITATION: "Lấy lời mời thất bại",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS:
+		"Bạn đã đạt số lượng nhóm tối đa",
+	UNABLE_TO_REMOVE_LAST_TEAM: "Không thể xóa nhóm cuối cùng",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
+		"Bạn không được phép cập nhật thành viên này",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED:
+		"Đã đạt giới hạn thành viên của tổ chức",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"Bạn không được phép tạo nhóm trong tổ chức này",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"Bạn không được phép xóa nhóm trong tổ chức này",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM:
+		"Bạn không được phép cập nhật nhóm này",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "Bạn không được phép xóa nhóm này",
+	INVITATION_LIMIT_REACHED: "Đã đạt giới hạn lời mời",
+	TEAM_MEMBER_LIMIT_REACHED: "Đã đạt giới hạn thành viên của nhóm",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM:
+		"Người dùng không phải là thành viên của nhóm",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"Bạn không được phép liệt kê thành viên của nhóm này",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "Bạn không có nhóm nào đang hoạt động",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"Bạn không được phép tạo thành viên mới",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER:
+		"Bạn không được phép xóa thành viên của nhóm",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"Bạn không được phép truy cập tổ chức này với tư cách chủ sở hữu",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Bạn không phải là thành viên của tổ chức này",
+	MISSING_AC_INSTANCE:
+		"Kiểm soát truy cập động yêu cầu một instance ac được định nghĩa sẵn trên plugin xác thực phía máy chủ. Xem nhật ký máy chủ để biết thêm thông tin",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"Bạn phải thuộc một tổ chức để tạo vai trò",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE: "Bạn không được phép tạo vai trò",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE: "Bạn không được phép cập nhật vai trò",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE: "Bạn không được phép xóa vai trò",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "Bạn không được phép đọc vai trò",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "Bạn không được phép liệt kê vai trò",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Bạn không được phép lấy vai trò",
+	TOO_MANY_ROLES: "Tổ chức này có quá nhiều vai trò",
+	INVALID_RESOURCE: "Quyền được cung cấp chứa tài nguyên không hợp lệ",
+	ROLE_NAME_IS_ALREADY_TAKEN: "Tên vai trò đó đã được sử dụng",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "Không thể xóa vai trò được định nghĩa sẵn",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"Không thể xóa vai trò đang được gán cho thành viên. Vui lòng gán vai trò khác cho các thành viên đó trước",
+	INVALID_TEAM_ID: "ID nhóm chứa ký tự dành riêng",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "Bạn không thể tự cấm chính mình",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE:
+		"Bạn không được phép thay đổi vai trò của người dùng",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: "Bạn không được phép tạo người dùng",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS: "Bạn không được phép liệt kê người dùng",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"Bạn không được phép liệt kê phiên của người dùng",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS: "Bạn không được phép cấm người dùng",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS:
+		"Bạn không được phép mạo danh người dùng",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"Bạn không được phép thu hồi phiên của người dùng",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: "Bạn không được phép xóa người dùng",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"Bạn không được phép đặt mật khẩu của người dùng",
+	BANNED_USER: "Bạn đã bị cấm khỏi ứng dụng này",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER:
+		"Bạn không được phép lấy thông tin người dùng",
+	NO_DATA_TO_UPDATE: "Không có dữ liệu để cập nhật",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"Không thể đặt khóa xác minh hai bước của tài khoản",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled phải là true hoặc false",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"Tài khoản này không có gì để thực hiện bước thứ hai. Xác minh hai bước do chính tài khoản bật, hoặc cần mã được gửi hay khóa truy cập.",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS:
+		"Bạn không được phép cập nhật người dùng",
+	YOU_CANNOT_REMOVE_YOURSELF: "Bạn không thể tự xóa chính mình",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"Bạn không được phép đặt giá trị vai trò không tồn tại",
+	YOU_CANNOT_IMPERSONATE_ADMINS: "Bạn không thể mạo danh quản trị viên",
+	INVALID_ROLE_TYPE: "Loại vai trò không hợp lệ",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"Bạn không được phép cập nhật email của người dùng",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"Bạn không được phép cập nhật số điện thoại của người dùng",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"Không thể cập nhật mật khẩu qua update-user. Hãy dùng endpoint set-user-password thay thế",
+	USER_ID_CANNOT_BE_UPDATED: "Không thể cập nhật ID người dùng",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "Số điện thoại không hợp lệ",
+	PHONE_NUMBER_EXIST: "Số điện thoại đã tồn tại",
+	PHONE_NUMBER_NOT_EXIST: "Số điện thoại chưa được đăng ký",
+	INVALID_PHONE_NUMBER_OR_PASSWORD: "Số điện thoại hoặc mật khẩu không hợp lệ",
+	UNEXPECTED_ERROR: "Lỗi không mong muốn",
+	OTP_NOT_FOUND: "Không tìm thấy OTP",
+	PHONE_NUMBER_NOT_VERIFIED: "Số điện thoại chưa được xác minh",
+	PHONE_NUMBER_PENDING_VERIFICATION:
+		"Số điện thoại cần bằng chứng về quyền sở hữu tài khoản",
+	PHONE_NUMBER_CANNOT_BE_UPDATED: "Số điện thoại không thể được cập nhật",
+	PHONE_NUMBER_CANNOT_BE_SET:
+		"Chỉ có thể đặt số điện thoại bằng cách xác minh số đó",
+	SEND_OTP_NOT_IMPLEMENTED: "sendOTP chưa được triển khai",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "Tên người dùng hoặc mật khẩu không hợp lệ",
+	USERNAME_IS_ALREADY_TAKEN:
+		"Tên người dùng đã được sử dụng. Vui lòng thử tên khác.",
+	USERNAME_TOO_SHORT: "Tên người dùng quá ngắn",
+	USERNAME_TOO_LONG: "Tên người dùng quá dài",
+	INVALID_USERNAME: "Tên người dùng không hợp lệ",
+	INVALID_DISPLAY_USERNAME: "Tên người dùng hiển thị không hợp lệ",
+	USERNAME_IS_IMMUTABLE: "Tên người dùng không thể được cập nhật",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "Cần có lời mời để đăng ký",
+	INVALID_INVITATION: "Lời mời không hợp lệ hoặc đã hết hạn",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"Origin của khóa truy cập chưa được cấu hình. Hãy đặt tùy chọn `origin` của plugin passkey hoặc cấu hình `baseURL`.",
+	CHALLENGE_NOT_FOUND: "Không tìm thấy thử thách",
+	SIGN_IN_DISABLED: "Tính năng đăng nhập chỉ bằng khóa truy cập đã bị tắt",
+	SETUP_NOT_STARTED:
+		"Không có thiết lập xác minh hai bước bằng khóa truy cập nào đang chờ hoàn tất.",
+	USER_VERIFICATION_REQUIRED:
+		"Tài khoản này đã bật xác minh hai bước. Hãy đăng nhập bằng mật khẩu, hoặc bằng khóa truy cập có kiểm tra mã PIN, vân tay hoặc khuôn mặt của bạn.",
+	PASSKEY_REMOVAL_PENDING:
+		"Một khóa truy cập của tài khoản này đang được xóa và cơ sở dữ liệu chưa xác nhận việc đó. Khóa này không còn được tính là khóa truy cập của tài khoản. Hãy yêu cầu xóa lại; không thể xóa khóa truy cập nào khác cho đến khi việc xóa này hoàn tất.",
+	ONLY_SECOND_FACTOR:
+		"Khóa truy cập này là yếu tố thứ hai duy nhất của tài khoản. Hãy thêm yếu tố khác hoặc tắt xác minh hai bước trước khi xóa.",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"Bạn không được phép đăng ký khóa truy cập này",
+	FAILED_TO_VERIFY_REGISTRATION: "Xác minh đăng ký thất bại",
+	PASSKEY_NOT_FOUND: "Không tìm thấy khóa truy cập",
+	AUTHENTICATION_FAILED: "Xác thực thất bại",
+	UNABLE_TO_CREATE_SESSION: "Không thể tạo phiên",
+	FAILED_TO_UPDATE_PASSKEY: "Cập nhật khóa truy cập thất bại",
+	PREVIOUSLY_REGISTERED: "Đã được đăng ký trước đó",
+	REGISTRATION_CANCELLED: "Việc đăng ký đã bị hủy",
+	AUTH_CANCELLED: "Việc xác thực đã bị hủy",
+	UNKNOWN_ERROR: "Đã xảy ra lỗi",
+	SESSION_REQUIRED: "Đăng ký khóa truy cập yêu cầu một phiên đã xác thực",
+	RESOLVE_USER_REQUIRED:
+		"Đăng ký khóa truy cập yêu cầu một phiên đã xác thực hoặc callback resolveUser khi requireSession là false",
+	RESOLVED_USER_INVALID: "Người dùng được xác định không hợp lệ",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT: "Email không được tạo theo định dạng hợp lệ",
+	COULD_NOT_CREATE_SESSION: "Không thể tạo phiên",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"Người dùng ẩn danh không thể đăng nhập ẩn danh lần nữa",
+	FAILED_TO_DELETE_ANONYMOUS_USER: "Xóa người dùng ẩn danh thất bại",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS:
+		"Xóa các phiên của người dùng ẩn danh thất bại",
+	USER_IS_NOT_ANONYMOUS: "Người dùng không phải là người dùng ẩn danh",
+	DELETE_ANONYMOUS_USER_DISABLED: "Tính năng xóa người dùng ẩn danh đã bị tắt",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "Token phiên không hợp lệ",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "Cấu hình OAuth không hợp lệ",
+	TOKEN_URL_NOT_FOUND: "Cấu hình OAuth không hợp lệ. Không tìm thấy URL token.",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED:
+		"Yêu cầu ủy quyền (pushed authorization request) thất bại",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "Mã thiết bị không hợp lệ",
+	EXPIRED_DEVICE_CODE: "Mã thiết bị đã hết hạn",
+	EXPIRED_USER_CODE: "Mã người dùng đã hết hạn",
+	AUTHORIZATION_PENDING: "Đang chờ ủy quyền",
+	ACCESS_DENIED: "Truy cập bị từ chối",
+	INVALID_USER_CODE: "Mã người dùng không hợp lệ",
+	DEVICE_CODE_ALREADY_PROCESSED: "Mã thiết bị đã được xử lý",
+	DEVICE_CODE_NOT_CLAIMED:
+		"Mã thiết bị chưa được một phiên xác minh nhận; hãy gọi `GET /device` với `user_code` khi đã đăng nhập trước khi phê duyệt hoặc từ chối",
+	POLLING_TOO_FREQUENTLY: "Thăm dò quá thường xuyên",
+	INVALID_DEVICE_CODE_STATUS: "Trạng thái mã thiết bị không hợp lệ",
+	AUTHENTICATION_REQUIRED: "Yêu cầu xác thực",
+	// Captcha plugin
+	VERIFICATION_FAILED: "Xác minh CAPTCHA thất bại",
+	MISSING_RESPONSE: "Thiếu phản hồi CAPTCHA",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "Đăng nhập qua cửa sổ bật lên thất bại",
+	POPUP_BLOCKED: "Cửa sổ đăng nhập bật lên đã bị trình duyệt chặn",
+	POPUP_CLOSED: "Cửa sổ đăng nhập bật lên đã bị đóng trước khi hoàn tất",
+	POPUP_TIMEOUT: "Cửa sổ đăng nhập bật lên đã hết thời gian chờ",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"Mật khẩu bạn nhập đã bị lộ. Vui lòng chọn mật khẩu khác.",
 };

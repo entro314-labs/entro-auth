@@ -42,6 +42,27 @@ export const ko: TranslationDictionary = {
 	VALIDATION_ERROR: "유효성 검사 오류",
 	MISSING_FIELD: "이 필드는 필수입니다",
 	PASSWORD_ALREADY_SET: "사용자에게 이미 비밀번호가 설정되어 있습니다",
+	ID_TOKEN_NOT_SUPPORTED: "id_token은 지원되지 않습니다",
+	INVALID_ID_TOKEN_NONCE:
+		"id_token nonce가 없거나, 만료되었거나, 알 수 없습니다",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"이 제공자에서는 id_token nonce 발급이 사용 설정되어 있지 않습니다",
+	CHANGE_EMAIL_DISABLED: "이메일 변경이 사용 중지되어 있습니다",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"교차 사이트 탐색을 통한 로그인이 차단되었습니다. 이 요청은 CSRF 공격으로 보입니다.",
+	INVALID_ORIGIN: "유효하지 않은 출처",
+	INVALID_CALLBACK_URL: "유효하지 않은 callbackURL",
+	INVALID_REDIRECT_URL: "유효하지 않은 redirectURL",
+	INVALID_ERROR_CALLBACK_URL: "유효하지 않은 errorCallbackURL",
+	INVALID_NEW_USER_CALLBACK_URL: "유효하지 않은 newUserCallbackURL",
+	MISSING_OR_NULL_ORIGIN: "Origin이 없거나 null입니다",
+	CALLBACK_URL_REQUIRED: "callbackURL은 필수입니다",
+	FAILED_TO_CREATE_VERIFICATION: "검증 정보를 생성할 수 없습니다",
+	FIELD_NOT_ALLOWED: "설정할 수 없는 필드입니다",
+	ASYNC_VALIDATION_NOT_SUPPORTED: "비동기 유효성 검사는 지원되지 않습니다",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"POST 메서드를 사용하려면 세션 설정에서 deferSessionRefresh를 사용 설정해야 합니다",
+	BODY_MUST_BE_AN_OBJECT: "본문은 객체여야 합니다",
 	// Email OTP plugin
 	OTP_EXPIRED: "코드가 만료되었습니다",
 	INVALID_OTP: "코드가 올바르지 않습니다",
@@ -83,4 +104,221 @@ export const ko: TranslationDictionary = {
 		"로그인 단계가 더 이상 유효하지 않습니다. 다시 로그인해 주세요.",
 	SECOND_FACTOR_REQUIRED:
 		"이 계정은 2단계 인증이 사용 설정되어 있습니다. 대신 두 번째 단계의 코드로 확인해 주세요.",
+	PROVIDER_NOT_LINKED:
+		"이 로그인 방법은 계정에 연결되어 있지 않습니다. 다른 방법으로 로그인한 다음 계정에서 연결해 주세요.",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"새 조직을 생성할 권한이 없습니다",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"최대 조직 수에 도달했습니다",
+	ORGANIZATION_ALREADY_EXISTS: "조직이 이미 존재합니다",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "조직 슬러그가 이미 사용 중입니다",
+	ORGANIZATION_NOT_FOUND: "조직을 찾을 수 없습니다",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "사용자가 조직의 멤버가 아닙니다",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"이 조직을 업데이트할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"이 조직을 삭제할 권한이 없습니다",
+	NO_ACTIVE_ORGANIZATION: "활성 조직이 없습니다",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"사용자가 이미 이 조직의 멤버입니다",
+	MEMBER_NOT_FOUND: "멤버를 찾을 수 없습니다",
+	ROLE_NOT_FOUND: "역할을 찾을 수 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM: "새 팀을 생성할 권한이 없습니다",
+	TEAM_ALREADY_EXISTS: "팀이 이미 존재합니다",
+	TEAM_NOT_FOUND: "팀을 찾을 수 없습니다",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"유일한 소유자는 조직을 떠날 수 없습니다",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"소유자를 남기지 않고는 조직을 떠날 수 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "이 멤버를 삭제할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"이 조직에 사용자를 초대할 권한이 없습니다",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"사용자가 이미 이 조직에 초대되었습니다",
+	INVITATION_NOT_FOUND: "초대를 찾을 수 없습니다",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION: "이 초대의 수신자가 아닙니다",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"초대를 수락하거나 거절하려면 먼저 이메일 인증이 필요합니다",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"세션 이메일에 대한 초대를 보거나 목록을 조회하려면 이메일 인증이 필요합니다",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"이 초대를 취소할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"이 조직의 초대 목록을 조회할 권한이 없습니다",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"초대한 사용자가 더 이상 조직의 멤버가 아닙니다",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"이 역할로 사용자를 초대할 권한이 없습니다",
+	FAILED_TO_RETRIEVE_INVITATION: "초대를 가져오는 데 실패했습니다",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS: "최대 팀 수에 도달했습니다",
+	UNABLE_TO_REMOVE_LAST_TEAM: "마지막 팀은 삭제할 수 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
+		"이 멤버를 업데이트할 권한이 없습니다",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED: "조직 멤버 수 한도에 도달했습니다",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"이 조직에서 팀을 생성할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"이 조직에서 팀을 삭제할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM: "이 팀을 업데이트할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "이 팀을 삭제할 권한이 없습니다",
+	INVITATION_LIMIT_REACHED: "초대 한도에 도달했습니다",
+	TEAM_MEMBER_LIMIT_REACHED: "팀 멤버 수 한도에 도달했습니다",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "사용자가 팀의 멤버가 아닙니다",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"이 팀의 멤버 목록을 조회할 권한이 없습니다",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "활성 팀이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"새 멤버를 생성할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER:
+		"팀 멤버를 삭제할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"소유자로서 이 조직에 접근할 권한이 없습니다",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION: "이 조직의 멤버가 아닙니다",
+	MISSING_AC_INSTANCE:
+		"동적 접근 제어를 사용하려면 서버 인증 플러그인에 미리 정의된 ac 인스턴스가 필요합니다. 자세한 내용은 서버 로그를 확인해 주세요",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"역할을 생성하려면 조직에 속해 있어야 합니다",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE: "역할을 생성할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE: "역할을 업데이트할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE: "역할을 삭제할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "역할을 읽을 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "역할 목록을 조회할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "역할을 가져올 권한이 없습니다",
+	TOO_MANY_ROLES: "이 조직에 역할이 너무 많습니다",
+	INVALID_RESOURCE: "제공된 권한에 유효하지 않은 리소스가 포함되어 있습니다",
+	ROLE_NAME_IS_ALREADY_TAKEN: "해당 역할 이름은 이미 사용 중입니다",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "미리 정의된 역할은 삭제할 수 없습니다",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"멤버에게 할당된 역할은 삭제할 수 없습니다. 먼저 멤버를 다른 역할로 다시 할당해 주세요",
+	INVALID_TEAM_ID: "팀 ID에 예약된 문자가 포함되어 있습니다",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "자기 자신을 차단할 수 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE:
+		"사용자의 역할을 변경할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: "사용자를 생성할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS: "사용자 목록을 조회할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"사용자의 세션 목록을 조회할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS: "사용자를 차단할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS: "사용자로 가장할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"사용자의 세션을 취소할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: "사용자를 삭제할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"사용자의 비밀번호를 설정할 권한이 없습니다",
+	BANNED_USER: "이 애플리케이션에서 차단되었습니다",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER: "사용자를 가져올 권한이 없습니다",
+	NO_DATA_TO_UPDATE: "업데이트할 데이터가 없습니다",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"계정의 2단계 인증 잠금은 설정할 수 없습니다",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled는 true 또는 false여야 합니다",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"이 계정에는 두 번째 단계에 사용할 수단이 없습니다. 2단계 인증은 계정에서 직접 사용 설정하거나, 전송되는 코드 또는 패스키가 필요합니다.",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: "사용자를 업데이트할 권한이 없습니다",
+	YOU_CANNOT_REMOVE_YOURSELF: "자기 자신을 삭제할 수 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"존재하지 않는 역할 값을 설정할 권한이 없습니다",
+	YOU_CANNOT_IMPERSONATE_ADMINS: "관리자로 가장할 수 없습니다",
+	INVALID_ROLE_TYPE: "유효하지 않은 역할 유형",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"사용자의 이메일을 업데이트할 권한이 없습니다",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"사용자의 전화번호를 업데이트할 권한이 없습니다",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"update-user로는 비밀번호를 업데이트할 수 없습니다. 대신 set-user-password 엔드포인트를 사용해 주세요",
+	USER_ID_CANNOT_BE_UPDATED: "사용자 ID는 업데이트할 수 없습니다",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "유효하지 않은 전화번호",
+	PHONE_NUMBER_EXIST: "전화번호가 이미 존재합니다",
+	PHONE_NUMBER_NOT_EXIST: "등록되지 않은 전화번호입니다",
+	INVALID_PHONE_NUMBER_OR_PASSWORD: "유효하지 않은 전화번호 또는 비밀번호",
+	UNEXPECTED_ERROR: "예기치 않은 오류",
+	OTP_NOT_FOUND: "OTP를 찾을 수 없습니다",
+	PHONE_NUMBER_NOT_VERIFIED: "전화번호가 인증되지 않았습니다",
+	PHONE_NUMBER_PENDING_VERIFICATION: "전화번호에는 계정 소유 증명이 필요합니다",
+	PHONE_NUMBER_CANNOT_BE_UPDATED: "전화번호를 업데이트할 수 없습니다",
+	PHONE_NUMBER_CANNOT_BE_SET: "전화번호는 인증을 통해서만 설정할 수 있습니다",
+	SEND_OTP_NOT_IMPLEMENTED: "sendOTP가 구현되지 않았습니다",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "유효하지 않은 사용자 이름 또는 비밀번호",
+	USERNAME_IS_ALREADY_TAKEN:
+		"이미 사용 중인 사용자 이름입니다. 다른 이름을 사용해 주세요.",
+	USERNAME_TOO_SHORT: "사용자 이름이 너무 짧습니다",
+	USERNAME_TOO_LONG: "사용자 이름이 너무 깁니다",
+	INVALID_USERNAME: "사용자 이름이 유효하지 않습니다",
+	INVALID_DISPLAY_USERNAME: "표시 사용자 이름이 유효하지 않습니다",
+	USERNAME_IS_IMMUTABLE: "사용자 이름을 업데이트할 수 없습니다",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "가입하려면 초대가 필요합니다",
+	INVALID_INVITATION: "초대가 유효하지 않거나 만료되었습니다",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"패스키 출처가 설정되어 있지 않습니다. 패스키 플러그인의 `origin` 옵션을 설정하거나 `baseURL`을 구성해 주세요.",
+	CHALLENGE_NOT_FOUND: "챌린지를 찾을 수 없습니다",
+	SIGN_IN_DISABLED: "패스키만으로 로그인하는 기능은 사용 중지되어 있습니다",
+	SETUP_NOT_STARTED: "완료를 기다리는 패스키 2단계 인증 설정이 없습니다.",
+	USER_VERIFICATION_REQUIRED:
+		"이 계정은 2단계 인증이 사용 설정되어 있습니다. 비밀번호로 로그인하거나, PIN, 지문 또는 얼굴을 확인하는 패스키로 로그인해 주세요.",
+	PASSKEY_REMOVAL_PENDING:
+		"이 계정의 패스키 하나가 삭제되는 중이며, 데이터베이스에서 아직 확인되지 않았습니다. 이 패스키는 더 이상 계정의 패스키로 인정되지 않습니다. 완료될 때까지 다른 패스키를 삭제할 수 없으므로 해당 삭제를 다시 요청해 주세요.",
+	ONLY_SECOND_FACTOR:
+		"이 패스키는 계정의 유일한 두 번째 인증 수단입니다. 삭제하기 전에 다른 인증 수단을 추가하거나 2단계 인증을 사용 중지해 주세요.",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"이 패스키를 등록할 권한이 없습니다",
+	FAILED_TO_VERIFY_REGISTRATION: "등록 검증에 실패했습니다",
+	PASSKEY_NOT_FOUND: "패스키를 찾을 수 없습니다",
+	AUTHENTICATION_FAILED: "인증에 실패했습니다",
+	UNABLE_TO_CREATE_SESSION: "세션을 생성할 수 없습니다",
+	FAILED_TO_UPDATE_PASSKEY: "패스키 업데이트에 실패했습니다",
+	PREVIOUSLY_REGISTERED: "이미 등록되어 있습니다",
+	REGISTRATION_CANCELLED: "등록이 취소되었습니다",
+	AUTH_CANCELLED: "인증이 취소되었습니다",
+	UNKNOWN_ERROR: "문제가 발생했습니다",
+	SESSION_REQUIRED: "패스키를 등록하려면 인증된 세션이 필요합니다",
+	RESOLVE_USER_REQUIRED:
+		"requireSession이 false인 경우 패스키를 등록하려면 인증된 세션 또는 resolveUser 콜백이 필요합니다",
+	RESOLVED_USER_INVALID: "조회된 사용자가 유효하지 않습니다",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT: "이메일이 유효한 형식으로 생성되지 않았습니다",
+	COULD_NOT_CREATE_SESSION: "세션을 생성하지 못했습니다",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"익명 사용자는 다시 익명으로 로그인할 수 없습니다",
+	FAILED_TO_DELETE_ANONYMOUS_USER: "익명 사용자 삭제에 실패했습니다",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS:
+		"익명 사용자 세션 삭제에 실패했습니다",
+	USER_IS_NOT_ANONYMOUS: "사용자가 익명이 아닙니다",
+	DELETE_ANONYMOUS_USER_DISABLED: "익명 사용자 삭제가 사용 중지되어 있습니다",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "유효하지 않은 세션 토큰",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "유효하지 않은 OAuth 설정",
+	TOKEN_URL_NOT_FOUND:
+		"유효하지 않은 OAuth 설정입니다. 토큰 URL을 찾을 수 없습니다.",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED: "푸시된 인가 요청이 실패했습니다",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "유효하지 않은 기기 코드",
+	EXPIRED_DEVICE_CODE: "기기 코드가 만료되었습니다",
+	EXPIRED_USER_CODE: "사용자 코드가 만료되었습니다",
+	AUTHORIZATION_PENDING: "인가 대기 중입니다",
+	ACCESS_DENIED: "접근이 거부되었습니다",
+	INVALID_USER_CODE: "유효하지 않은 사용자 코드",
+	DEVICE_CODE_ALREADY_PROCESSED: "기기 코드가 이미 처리되었습니다",
+	DEVICE_CODE_NOT_CLAIMED:
+		"기기 코드가 아직 검증 세션에 연결되지 않았으므로, 승인하거나 거부하기 전에 로그인한 상태에서 `user_code`와 함께 `GET /device`를 호출해 주세요",
+	POLLING_TOO_FREQUENTLY: "폴링이 너무 잦습니다",
+	INVALID_DEVICE_CODE_STATUS: "유효하지 않은 기기 코드 상태",
+	AUTHENTICATION_REQUIRED: "인증이 필요합니다",
+	// Captcha plugin
+	VERIFICATION_FAILED: "Captcha 검증에 실패했습니다",
+	MISSING_RESPONSE: "CAPTCHA 응답이 없습니다",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "팝업 로그인에 실패했습니다",
+	POPUP_BLOCKED: "브라우저가 로그인 팝업을 차단했습니다",
+	POPUP_CLOSED: "로그인 팝업이 완료되기 전에 닫혔습니다",
+	POPUP_TIMEOUT: "로그인 팝업 시간이 초과되었습니다",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"입력하신 비밀번호는 유출된 적이 있습니다. 다른 비밀번호를 선택해 주세요.",
 };

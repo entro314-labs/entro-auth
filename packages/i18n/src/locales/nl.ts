@@ -42,6 +42,26 @@ export const nl: TranslationDictionary = {
 	VALIDATION_ERROR: "Validatiefout",
 	MISSING_FIELD: "Dit veld is verplicht",
 	PASSWORD_ALREADY_SET: "Gebruiker heeft al een wachtwoord ingesteld",
+	ID_TOKEN_NOT_SUPPORTED: "id_token wordt niet ondersteund",
+	INVALID_ID_TOKEN_NONCE: "Ontbrekende, verlopen of onbekende id_token-nonce",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"Uitgegeven id_token-nonces zijn niet ingeschakeld voor deze provider",
+	CHANGE_EMAIL_DISABLED: "Het wijzigen van het e-mailadres is uitgeschakeld",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"Aanmelding via cross-site-navigatie geblokkeerd. Dit verzoek lijkt een CSRF-aanval te zijn.",
+	INVALID_ORIGIN: "Ongeldige origin",
+	INVALID_CALLBACK_URL: "Ongeldige callbackURL",
+	INVALID_REDIRECT_URL: "Ongeldige redirectURL",
+	INVALID_ERROR_CALLBACK_URL: "Ongeldige errorCallbackURL",
+	INVALID_NEW_USER_CALLBACK_URL: "Ongeldige newUserCallbackURL",
+	MISSING_OR_NULL_ORIGIN: "Origin ontbreekt of is null",
+	CALLBACK_URL_REQUIRED: "callbackURL is verplicht",
+	FAILED_TO_CREATE_VERIFICATION: "Verificatie aanmaken mislukt",
+	FIELD_NOT_ALLOWED: "Veld mag niet worden ingesteld",
+	ASYNC_VALIDATION_NOT_SUPPORTED: "Asynchrone validatie wordt niet ondersteund",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"De POST-methode vereist dat deferSessionRefresh is ingeschakeld in de sessieconfiguratie",
+	BODY_MUST_BE_AN_OBJECT: "Body moet een object zijn",
 	// Email OTP plugin
 	OTP_EXPIRED: "De code is verlopen",
 	INVALID_OTP: "De code is ongeldig",
@@ -85,4 +105,232 @@ export const nl: TranslationDictionary = {
 		"De aanmeldstap is niet meer geldig. Meld je opnieuw aan.",
 	SECOND_FACTOR_REQUIRED:
 		"Dit account heeft tweestapsverificatie ingeschakeld. Bevestig in plaats daarvan met een code van de tweede stap.",
+	PROVIDER_NOT_LINKED:
+		"Deze aanmeldmethode is niet aan het account gekoppeld. Meld je op een andere manier aan en koppel deze daarna vanuit je account.",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"Je mag geen nieuwe organisatie aanmaken",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"Je hebt het maximale aantal organisaties bereikt",
+	ORGANIZATION_ALREADY_EXISTS: "Organisatie bestaat al",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "Organisatieslug is al in gebruik",
+	ORGANIZATION_NOT_FOUND: "Organisatie niet gevonden",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
+		"Gebruiker is geen lid van de organisatie",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"Je mag deze organisatie niet bijwerken",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"Je mag deze organisatie niet verwijderen",
+	NO_ACTIVE_ORGANIZATION: "Geen actieve organisatie",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Gebruiker is al lid van deze organisatie",
+	MEMBER_NOT_FOUND: "Lid niet gevonden",
+	ROLE_NOT_FOUND: "Rol niet gevonden",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM: "Je mag geen nieuw team aanmaken",
+	TEAM_ALREADY_EXISTS: "Team bestaat al",
+	TEAM_NOT_FOUND: "Team niet gevonden",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"Je kunt de organisatie niet verlaten als enige eigenaar",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"Je kunt de organisatie niet zonder eigenaar achterlaten",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "Je mag dit lid niet verwijderen",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"Je mag geen gebruikers uitnodigen voor deze organisatie",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"Gebruiker is al uitgenodigd voor deze organisatie",
+	INVITATION_NOT_FOUND: "Uitnodiging niet gevonden",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION:
+		"Je bent niet de ontvanger van de uitnodiging",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"E-mailverificatie vereist voordat de uitnodiging kan worden geaccepteerd of afgewezen",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"E-mailverificatie vereist om uitnodigingen voor het e-mailadres van de sessie te bekijken of op te vragen",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"Je mag deze uitnodiging niet annuleren",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"Je mag de uitnodigingen van deze organisatie niet opvragen",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"De uitnodiger is geen lid meer van de organisatie",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"Je mag geen gebruiker met deze rol uitnodigen",
+	FAILED_TO_RETRIEVE_INVITATION: "Uitnodiging ophalen mislukt",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS:
+		"Je hebt het maximale aantal teams bereikt",
+	UNABLE_TO_REMOVE_LAST_TEAM: "Het laatste team kan niet worden verwijderd",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER: "Je mag dit lid niet bijwerken",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED:
+		"Ledenlimiet van de organisatie bereikt",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"Je mag geen teams aanmaken in deze organisatie",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"Je mag geen teams verwijderen in deze organisatie",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM: "Je mag dit team niet bijwerken",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "Je mag dit team niet verwijderen",
+	INVITATION_LIMIT_REACHED: "Uitnodigingslimiet bereikt",
+	TEAM_MEMBER_LIMIT_REACHED: "Ledenlimiet van het team bereikt",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "Gebruiker is geen lid van het team",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"Je mag de leden van dit team niet opvragen",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "Je hebt geen actief team",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"Je mag geen nieuw lid aanmaken",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER:
+		"Je mag geen teamlid verwijderen",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"Je hebt geen toegang tot deze organisatie als eigenaar",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Je bent geen lid van deze organisatie",
+	MISSING_AC_INSTANCE:
+		"Dynamische toegangscontrole vereist een vooraf gedefinieerde ac-instantie in de auth-plugin van de server. Raadpleeg de serverlogs voor meer informatie",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"Je moet in een organisatie zitten om een rol aan te maken",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE: "Je mag geen rol aanmaken",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE: "Je mag geen rol bijwerken",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE: "Je mag geen rol verwijderen",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "Je mag geen rol lezen",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "Je mag geen rollen opvragen",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Je mag geen rol ophalen",
+	TOO_MANY_ROLES: "Deze organisatie heeft te veel rollen",
+	INVALID_RESOURCE: "De opgegeven machtiging bevat een ongeldige resource",
+	ROLE_NAME_IS_ALREADY_TAKEN: "Die rolnaam is al in gebruik",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE:
+		"Een vooraf gedefinieerde rol kan niet worden verwijderd",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"Een rol die aan leden is toegewezen, kan niet worden verwijderd. Wijs de leden eerst een andere rol toe",
+	INVALID_TEAM_ID: "De team-id bevat een gereserveerd teken",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "Je kunt jezelf niet blokkeren",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE:
+		"Je mag de rol van gebruikers niet wijzigen",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: "Je mag geen gebruikers aanmaken",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS: "Je mag geen gebruikers opvragen",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"Je mag de sessies van gebruikers niet opvragen",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS: "Je mag geen gebruikers blokkeren",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS:
+		"Je mag je niet voordoen als andere gebruikers",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"Je mag de sessies van gebruikers niet intrekken",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: "Je mag geen gebruikers verwijderen",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"Je mag het wachtwoord van gebruikers niet instellen",
+	BANNED_USER: "Je bent geblokkeerd voor deze applicatie",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER: "Je mag de gebruiker niet ophalen",
+	NO_DATA_TO_UPDATE: "Geen gegevens om bij te werken",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"De vergrendeling van de tweestapsverificatie van een account kan niet worden ingesteld",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled moet true of false zijn",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"Dit account heeft niets om een tweede stap mee uit te voeren. Tweestapsverificatie wordt door het account zelf ingeschakeld, of vereist verzonden codes of een passkey.",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: "Je mag geen gebruikers bijwerken",
+	YOU_CANNOT_REMOVE_YOURSELF: "Je kunt jezelf niet verwijderen",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"Je mag geen niet-bestaande rolwaarde instellen",
+	YOU_CANNOT_IMPERSONATE_ADMINS: "Je kunt je niet voordoen als beheerders",
+	INVALID_ROLE_TYPE: "Ongeldig roltype",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"Je mag het e-mailadres van gebruikers niet bijwerken",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"Je mag het telefoonnummer van gebruikers niet bijwerken",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"Het wachtwoord kan niet via update-user worden bijgewerkt. Gebruik in plaats daarvan het endpoint set-user-password",
+	USER_ID_CANNOT_BE_UPDATED: "De gebruikers-id kan niet worden bijgewerkt",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "Ongeldig telefoonnummer",
+	PHONE_NUMBER_EXIST: "Telefoonnummer bestaat al",
+	PHONE_NUMBER_NOT_EXIST: "Telefoonnummer is niet geregistreerd",
+	INVALID_PHONE_NUMBER_OR_PASSWORD: "Ongeldig telefoonnummer of wachtwoord",
+	UNEXPECTED_ERROR: "Onverwachte fout",
+	OTP_NOT_FOUND: "OTP niet gevonden",
+	PHONE_NUMBER_NOT_VERIFIED: "Telefoonnummer niet geverifieerd",
+	PHONE_NUMBER_PENDING_VERIFICATION:
+		"Telefoonnummer vereist bewijs van eigenaarschap van het account",
+	PHONE_NUMBER_CANNOT_BE_UPDATED: "Telefoonnummer kan niet worden bijgewerkt",
+	PHONE_NUMBER_CANNOT_BE_SET:
+		"Het telefoonnummer kan alleen worden ingesteld door het te verifiëren",
+	SEND_OTP_NOT_IMPLEMENTED: "sendOTP is niet geïmplementeerd",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "Ongeldige gebruikersnaam of wachtwoord",
+	USERNAME_IS_ALREADY_TAKEN:
+		"Gebruikersnaam is al in gebruik. Probeer een andere.",
+	USERNAME_TOO_SHORT: "Gebruikersnaam is te kort",
+	USERNAME_TOO_LONG: "Gebruikersnaam is te lang",
+	INVALID_USERNAME: "Gebruikersnaam is ongeldig",
+	INVALID_DISPLAY_USERNAME: "Weergegeven gebruikersnaam is ongeldig",
+	USERNAME_IS_IMMUTABLE: "Gebruikersnaam kan niet worden bijgewerkt",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "Er is een uitnodiging nodig om je te registreren",
+	INVALID_INVITATION: "De uitnodiging is ongeldig of verlopen",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"De passkey-origin is niet geconfigureerd. Stel de optie `origin` van de passkey-plugin in of configureer `baseURL`.",
+	CHALLENGE_NOT_FOUND: "Challenge niet gevonden",
+	SIGN_IN_DISABLED: "Aanmelden met alleen een passkey is uitgeschakeld",
+	SETUP_NOT_STARTED:
+		"Er is geen installatie van tweestapsverificatie met een passkey die nog moet worden afgerond.",
+	USER_VERIFICATION_REQUIRED:
+		"Dit account heeft tweestapsverificatie ingeschakeld. Meld je aan met je wachtwoord, of met een passkey die je pincode, vingerafdruk of gezicht controleert.",
+	PASSKEY_REMOVAL_PENDING:
+		"Een passkey van dit account wordt verwijderd, en de database heeft dat nog niet bevestigd. Deze telt niet meer als passkey van het account. Vraag die verwijdering opnieuw aan; er kan geen andere passkey worden verwijderd totdat dit is voltooid.",
+	ONLY_SECOND_FACTOR:
+		"Deze passkey is de enige tweede factor van het account. Voeg er nog een toe, of schakel tweestapsverificatie uit, voordat je deze verwijdert.",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"Je mag deze passkey niet registreren",
+	FAILED_TO_VERIFY_REGISTRATION: "Registratie verifiëren mislukt",
+	PASSKEY_NOT_FOUND: "Passkey niet gevonden",
+	AUTHENTICATION_FAILED: "Authenticatie mislukt",
+	UNABLE_TO_CREATE_SESSION: "Sessie aanmaken mislukt",
+	FAILED_TO_UPDATE_PASSKEY: "Passkey bijwerken mislukt",
+	PREVIOUSLY_REGISTERED: "Al eerder geregistreerd",
+	REGISTRATION_CANCELLED: "Registratie geannuleerd",
+	AUTH_CANCELLED: "Authenticatie geannuleerd",
+	UNKNOWN_ERROR: "Er is iets misgegaan",
+	SESSION_REQUIRED: "Passkey-registratie vereist een geauthenticeerde sessie",
+	RESOLVE_USER_REQUIRED:
+		"Passkey-registratie vereist een geauthenticeerde sessie of een resolveUser-callback wanneer requireSession false is",
+	RESOLVED_USER_INVALID: "De opgezochte gebruiker is ongeldig",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT: "E-mailadres is niet in een geldig formaat gegenereerd",
+	COULD_NOT_CREATE_SESSION: "Sessie aanmaken mislukt",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"Anonieme gebruikers kunnen zich niet opnieuw anoniem aanmelden",
+	FAILED_TO_DELETE_ANONYMOUS_USER: "Anonieme gebruiker verwijderen mislukt",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS:
+		"Sessies van anonieme gebruiker verwijderen mislukt",
+	USER_IS_NOT_ANONYMOUS: "Gebruiker is niet anoniem",
+	DELETE_ANONYMOUS_USER_DISABLED:
+		"Het verwijderen van anonieme gebruikers is uitgeschakeld",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "Ongeldig sessietoken",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "Ongeldige OAuth-configuratie",
+	TOKEN_URL_NOT_FOUND: "Ongeldige OAuth-configuratie. Token-URL niet gevonden.",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED:
+		"Het pushed authorization request is mislukt",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "Ongeldige apparaatcode",
+	EXPIRED_DEVICE_CODE: "De apparaatcode is verlopen",
+	EXPIRED_USER_CODE: "De gebruikerscode is verlopen",
+	AUTHORIZATION_PENDING: "Autorisatie in behandeling",
+	ACCESS_DENIED: "Toegang geweigerd",
+	INVALID_USER_CODE: "Ongeldige gebruikerscode",
+	DEVICE_CODE_ALREADY_PROCESSED: "Apparaatcode is al verwerkt",
+	DEVICE_CODE_NOT_CLAIMED:
+		"De apparaatcode is niet geclaimd door een verifiërende sessie; roep `GET /device` aan met de `user_code` terwijl je bent aangemeld, voordat je goedkeurt of weigert",
+	POLLING_TOO_FREQUENTLY: "Er wordt te vaak gepolld",
+	INVALID_DEVICE_CODE_STATUS: "Ongeldige status van apparaatcode",
+	AUTHENTICATION_REQUIRED: "Authenticatie vereist",
+	// Captcha plugin
+	VERIFICATION_FAILED: "Captcha-verificatie mislukt",
+	MISSING_RESPONSE: "CAPTCHA-antwoord ontbreekt",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "Aanmelden via pop-up mislukt",
+	POPUP_BLOCKED: "De aanmeldpop-up is geblokkeerd door de browser",
+	POPUP_CLOSED:
+		"De aanmeldpop-up is gesloten voordat het aanmelden was voltooid",
+	POPUP_TIMEOUT: "Time-out van de aanmeldpop-up",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"Het ingevoerde wachtwoord is gecompromitteerd. Kies een ander wachtwoord.",
 };
