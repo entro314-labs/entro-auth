@@ -1,0 +1,233 @@
+import { createOTP } from "@better-auth/utils/otp";
+import { HttpResponse, http } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { signJWT, symmetricDecrypt } from "../../crypto";
+import { getTestInstance } from "../../test-utils/test-instance";
+import { DEFAULT_SECRET } from "../../utils/constants";
+import { emailOTP } from "../email-otp";
+import { magicLink } from "../magic-link";
+import { twoFactor } from ".";
+import type { TwoFactorOptions, TwoFactorTable } from "./types";
+
+/**
+ * Which ways in a pending second step is required on. By default only the
+ * password-like ones are held back, so with an emailed code, a magic link or a
+ * provider enabled, control of the mailbox (or of a provider account with the
+ * same verified address) is enough to sign in to an account that turned
+ * two-factor on. `enforceOn: "all"` holds every way in to it.
+ */
+
+const ORIGIN = "http://localhost:3000";
+const mswServer = setupServer();
+let providerEmail = "";
+
+beforeAll(() => {
+	mswServer.listen({ onUnhandledRequest: "bypass" });
+	mswServer.use(
+		http.post("https://oauth2.googleapis.com/token", async () => {
+			const idToken = await signJWT(
+				{
+					email: providerEmail,
+					email_verified: true,
+					name: "Provider Name",
+					sub: `sub-${providerEmail}`,
+					aud: "test",
+					iss: "https://accounts.google.com",
+				},
+				DEFAULT_SECRET,
+			);
+			return HttpResponse.json({
+				access_token: "test",
+				refresh_token: "test",
+				id_token: idToken,
+			});
+		}),
+	);
+});
+
+afterAll(() => mswServer.close());
+
+const sessionCookieOf = (response: Response) =>
+	response.headers
+		.getSetCookie()
+		.map((entry) => entry.split(";")[0] ?? "")
+		.filter(
+			(entry) =>
+				entry.startsWith("entro-auth.session_token=") && !entry.endsWith("="),
+		);
+const cookiesOf = (response: Response) =>
+	response.headers
+		.getSetCookie()
+		.map((entry) => entry.split(";")[0] ?? "")
+		.join("; ");
+
+async function enrolled(options?: TwoFactorOptions) {
+	let emailedCode = "";
+	let magicLinkURL = "";
+	const { auth, signInWithTestUser, testUser, db } = await getTestInstance({
+		secret: DEFAULT_SECRET,
+		socialProviders: {
+			google: { clientId: "test", clientSecret: "test" },
+		},
+		plugins: [
+			twoFactor(options),
+			emailOTP({
+				sendVerificationOTP: async ({ otp }) => {
+					emailedCode = otp;
+				},
+			}),
+			magicLink({
+				sendMagicLink: async ({ url }) => {
+					magicLinkURL = url;
+				},
+			}),
+		],
+	});
+	const { headers } = await signInWithTestUser();
+	await db.update({
+		model: "user",
+		where: [{ field: "email", value: testUser.email }],
+		update: { emailVerified: true },
+	});
+	await auth.api.enableTwoFactor({
+		body: { password: testUser.password },
+		headers,
+	});
+	const row = await db.findOne<TwoFactorTable>({
+		model: "twoFactor",
+		where: [],
+	});
+	const secret = await symmetricDecrypt({
+		key: DEFAULT_SECRET,
+		data: row!.secret,
+	});
+	const code = () => createOTP(secret).totp();
+	await auth.api.verifyTOTP({ body: { code: await code() }, headers });
+
+	const post = (path: string, body: unknown, cookie = "") =>
+		auth.handler(
+			new Request(`${ORIGIN}/api/auth${path}`, {
+				method: "POST",
+				headers: { "content-type": "application/json", origin: ORIGIN, cookie },
+				body: JSON.stringify(body),
+			}),
+		);
+	const get = (url: string, cookie = "") =>
+		auth.handler(new Request(url, { headers: { cookie } }));
+	const sessionFor = (cookie: string) =>
+		auth.api.getSession({ headers: new Headers({ cookie }) });
+
+	return {
+		email: testUser.email,
+		password: testUser.password,
+		code,
+		post,
+		get,
+		sessionFor,
+		byEmailedCode: async () => {
+			await post("/email-otp/send-verification-otp", {
+				email: testUser.email,
+				type: "sign-in",
+			});
+			return post("/sign-in/email-otp", {
+				email: testUser.email,
+				otp: emailedCode,
+			});
+		},
+		byMagicLink: async () => {
+			await post("/sign-in/magic-link", {
+				email: testUser.email,
+				callbackURL: "/dashboard",
+			});
+			return get(magicLinkURL);
+		},
+		byProvider: async (email: string) => {
+			providerEmail = email;
+			const started = await post("/sign-in/social", {
+				provider: "google",
+				callbackURL: "/dashboard",
+			});
+			const { url } = (await started.json()) as { url: string };
+			const state = new URL(url).searchParams.get("state") ?? "";
+			return get(
+				`${ORIGIN}/api/auth/callback/google?code=test&state=${state}`,
+				cookiesOf(started),
+			);
+		},
+	};
+}
+
+describe("two-factor: the default scope", () => {
+	it("holds back a password sign-in only: an emailed code signs in to an account with two-factor on", async () => {
+		const account = await enrolled();
+		const signedIn = await account.byEmailedCode();
+		expect(sessionCookieOf(signedIn)).toHaveLength(1);
+	});
+});
+
+describe('two-factor: enforceOn "all"', async () => {
+	const account = await enrolled({ enforceOn: "all" });
+
+	it("holds back an emailed code, and signs in once the second step is taken", async () => {
+		const first = await account.byEmailedCode();
+		expect(await first.json()).toMatchObject({
+			twoFactorRedirect: true,
+			twoFactorMethods: ["totp"],
+		});
+		expect(sessionCookieOf(first)).toHaveLength(0);
+		expect(await account.sessionFor(cookiesOf(first))).toBeNull();
+
+		const second = await account.post(
+			"/two-factor/verify-totp",
+			{ code: await account.code() },
+			cookiesOf(first),
+		);
+		expect(second.status).toBe(200);
+		expect(sessionCookieOf(second)).toHaveLength(1);
+	});
+
+	it("still answers a password sign-in in JSON when it was given a callbackURL", async () => {
+		const first = await account.post("/sign-in/email", {
+			email: account.email,
+			password: account.password,
+			callbackURL: "/dashboard",
+		});
+		expect(first.status).toBe(200);
+		expect(await first.json()).toMatchObject({ twoFactorRedirect: true });
+		expect(sessionCookieOf(first)).toHaveLength(0);
+	});
+
+	it("holds back a magic link, keeping its redirect and marking it", async () => {
+		const first = await account.byMagicLink();
+		expect(first.status).toBe(302);
+		const location = new URL(first.headers.get("location") ?? "", ORIGIN);
+		expect(location.pathname).toBe("/dashboard");
+		expect(location.searchParams.get("twoFactorRedirect")).toBe("true");
+		expect(sessionCookieOf(first)).toHaveLength(0);
+		expect(await account.sessionFor(cookiesOf(first))).toBeNull();
+
+		const second = await account.post(
+			"/two-factor/verify-totp",
+			{ code: await account.code() },
+			cookiesOf(first),
+		);
+		expect(sessionCookieOf(second)).toHaveLength(1);
+	});
+
+	it("holds back a provider's callback the same way", async () => {
+		const first = await account.byProvider(account.email);
+		expect(first.status).toBe(302);
+		const location = new URL(first.headers.get("location") ?? "", ORIGIN);
+		expect(location.pathname).toBe("/dashboard");
+		expect(location.searchParams.get("twoFactorRedirect")).toBe("true");
+		expect(await account.sessionFor(cookiesOf(first))).toBeNull();
+	});
+
+	it("leaves an account without two-factor as it was", async () => {
+		const first = await account.byProvider("someone-new@test.com");
+		expect(first.status).toBe(302);
+		expect(first.headers.get("location")).toBe("/dashboard");
+		expect(await account.sessionFor(cookiesOf(first))).not.toBeNull();
+	});
+});
