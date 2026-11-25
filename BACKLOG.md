@@ -66,6 +66,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **The i18n cookie strategy matched only an exact locale key.** Every strategy now matches a tag, then its language (`el-GR` → `el`), and a dictionary keyed by a full tag is reachable from the header.
 - **`generate` printed a bare `ECONNREFUSED` when it could not reach the database.** It now says the database could not be reached, why the command needs it, and exits with 1.
 - **The MCP protected resource document had no option for `resource_name` or `resource_documentation`.** `mcp({ resourceMetadata })` takes the describing fields.
+- **The Iris account blocks broke on a session that was no longer fresh.** The sessions section reads `/list-devices` and revokes by id (no tokens on the page, any live session), and the handlers call `onSessionNotFresh` when the server asks for a recent sign-in. BizAtlas has to pass that option and move to this release.
 
 ### Security
 
@@ -74,7 +75,6 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 
 ### Sessions and step-up
 
-- **The Iris handlers do not handle `SESSION_NOT_FRESH`.** With the default one-day `freshAge`, an account screen that links a provider, changes the address or manages two-factor without a password now gets a 403 it shows raw. The handlers should offer to sign in again (or, with two-factor on, ask for a code). BizAtlas uses them.
 - **A re-link for more scopes needs a fresh session** because it goes through `/link-social`. Open: whether a provider that is already linked should be exempt.
 - **No step-up for an account without two-factor, and renewing ends what is bound to the session.** Freshness is `session.createdAt` only, so proving again means signing in again: a new session row, and the old one left to expire. With two-factor on, a right code checked for a live session renews it, but by making a new session and deleting the old, which ends OAuth grants issued in it (access tokens, and refresh tokens without `offline_access`) as a sign-out does. The same would follow from having a same-account sign-in replace the session it arrived with, which is why that was not done. What both need first: a renewal in the internal adapter that changes the token and `createdAt` and keeps the session id, in the database, in secondary storage and with both. On top of it, the code check keeps the id, and one endpoint can take a password or an emailed code (refused for an account with two-factor on, rate limited as sign-in is, the code sent only to the account's own address). Open decision: it touches the session core.
 - **No endpoint sets a password from a fresh session.** `/change-password` needs the current one, and `setPassword` is server-only on purpose (documented, and pinned by `server-only-endpoints.test.ts`): over HTTP a session alone would add a credential. Left as it is; the docs now show the route an application writes around it. Open decision: whether to offer it over HTTP behind an option, held to a fresh session.

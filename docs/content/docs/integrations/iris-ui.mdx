@@ -305,3 +305,17 @@ Without the handlers the block is a plain list, which is what a member should se
 ## Errors
 
 A handler throws the server's message as an `Error`, and the block shows it beside the field it belongs to. To reword or translate the messages, use the [i18n plugin](/docs/plugins/i18n) on the server, and the blocks' `labels` for their own words.
+
+### Changes that need a recent sign-in
+
+The server refuses some changes from a session that signed in longer ago than `session.freshAge` (one day by default): connecting or disconnecting a provider, adding a passkey, managing two-factor without a password, and a change of address the current address does not confirm. It answers `SESSION_NOT_FRESH`. The handler throws that message like any other, and first calls `onSessionNotFresh` when you give one, so the page can send the person to sign in again and back:
+
+```tsx
+const options: AccountSecurityOptions = {
+	sections,
+	onChange: reload,
+	onSessionNotFresh: () => router.push("/sign-in?return=/account/security"),
+};
+```
+
+`accountProfileHandlers` takes the same option for "Change email". Reading the page needs no recent sign-in: the `sessions` section lists them by id, without their tokens.
