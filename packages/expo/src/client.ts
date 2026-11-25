@@ -476,6 +476,14 @@ export const expoClient = (opts: ExpoClientOptions) => {
 							);
 							if (result.type !== "success") return;
 							const url = new URL(result.url);
+							// The two-factor plugin held the sign-in back for the
+							// account's second step and marked the address it returned
+							// to. Say so in the answer, as a password sign-in does, so
+							// the app can ask for the code. The cookie stored below is
+							// the one the second step is checked against.
+							if (url.searchParams.get("twoFactorRedirect") === "true") {
+								context.data.twoFactorRedirect = true;
+							}
 							const cookie = url.searchParams.get("cookie");
 							if (!cookie) return;
 							const update = await storage.updateItemAsync(

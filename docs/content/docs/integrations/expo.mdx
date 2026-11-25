@@ -339,6 +339,18 @@ export default function SocialSignIn() {
   On native (iOS/Android), `signIn.social` does not navigate automatically. Handle navigation yourself after it resolves. Note that the [underlying browser behavior differs by platform](https://docs.expo.dev/versions/latest/sdk/webbrowser/#webbrowseropenauthsessionasyncurl-redirecturl-options).
 </Callout>
 
+When the account has [two-factor](/docs/plugins/2fa) on, the sign-in is held back for the second step. `signIn.social` then resolves with `twoFactorRedirect: true` in its data, as a password sign-in does; show the code screen and call `twoFactor.verifyTotp` (or the method the account uses):
+
+```tsx
+const { data, error } = await authClient.signIn.social({
+    provider: "google",
+    callbackURL: "/dashboard",
+});
+if (data?.twoFactorRedirect) {
+    router.push("/two-factor");
+}
+```
+
 #### IdToken Sign-In
 
 If you want to make provider request on the mobile device and then verify the ID token on the server, you can use the `authClient.signIn.social` method with the `idToken` option.

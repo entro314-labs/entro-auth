@@ -212,6 +212,35 @@ describe("expo", async () => {
 		);
 	});
 
+	it("reports a provider sign-in that was held back for the second step", async () => {
+		const Browser = await import("expo-web-browser");
+		const heldBack = new URLSearchParams({
+			twoFactorRedirect: "true",
+			cookie: "entro-auth.two_factor=pending.signature; Max-Age=600; Path=/",
+		});
+		vi.mocked(Browser.openAuthSessionAsync).mockResolvedValueOnce({
+			type: "success",
+			url: `entro-auth:///dashboard?${heldBack}`,
+		});
+
+		const held = await client.signIn.social({
+			provider: "google",
+			callbackURL: "/dashboard",
+		});
+		expect(held.data).toMatchObject({ twoFactorRedirect: true });
+		// What the second step is checked against is kept for the next call.
+		expect(await client.getCookie()).toContain(
+			"entro-auth.two_factor=pending.signature",
+		);
+
+		// A sign-in that went through says nothing of a second step.
+		const through = await client.signIn.social({
+			provider: "google",
+			callbackURL: "/dashboard",
+		});
+		expect(through.data).not.toHaveProperty("twoFactorRedirect");
+	});
+
 	it("should get cookies", async () => {
 		const c = await client.getCookie();
 		expect(c).includes("entro-auth.session_token");
