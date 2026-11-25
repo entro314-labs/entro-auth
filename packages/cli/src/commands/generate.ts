@@ -72,6 +72,45 @@ function createMockAdapter(adapterId: string, dialect?: string): DBAdapter {
 	};
 }
 
+const CONNECTION_ERROR_CODES = new Set([
+	"ECONNREFUSED",
+	"ECONNRESET",
+	"EHOSTUNREACH",
+	"ENETUNREACH",
+	"ENOTFOUND",
+	"ETIMEDOUT",
+]);
+
+/**
+ * What a failed connection said, or null when the error is something else.
+ * Node reports a refused connection to a host with several addresses as an
+ * AggregateError with an empty message, so its parts are read as well.
+ */
+function connectionFailure(error: unknown): string | null {
+	if (typeof error !== "object" || error === null) return null;
+	const parts: unknown[] =
+		"errors" in error && Array.isArray(error.errors)
+			? [error, ...error.errors]
+			: [error];
+	for (const part of parts) {
+		if (typeof part !== "object" || part === null || !("code" in part)) {
+			continue;
+		}
+		if (
+			typeof part.code !== "string" ||
+			!CONNECTION_ERROR_CODES.has(part.code)
+		) {
+			continue;
+		}
+		const message =
+			"message" in part && typeof part.message === "string" ? part.message : "";
+		return message.includes(part.code)
+			? message
+			: `${part.code} ${message}`.trim();
+	}
+	return null;
+}
+
 function getDefaultSchemaOutputFileName(adapterId: string, now = new Date()) {
 	if (adapterId === "kysely") {
 		return `${now.toISOString().replace(/:/g, "-")}.sql`;
@@ -183,11 +222,26 @@ async function generateAction(opts: any) {
 
 	const spinner = yoctoSpinner({ text: "preparing schema..." }).start();
 
-	const schema = await generateSchema({
-		adapter,
-		file: resolvedOutputPath ?? options.output,
-		options: config,
-	});
+	let schema: Awaited<ReturnType<typeof generateSchema>>;
+	try {
+		schema = await generateSchema({
+			adapter,
+			file: resolvedOutputPath ?? options.output,
+			options: config,
+		});
+	} catch (error) {
+		spinner.stop();
+		const failure = connectionFailure(error);
+		if (!failure) throw error;
+		console.error(
+			chalk.red("Could not reach the database, so no schema was generated."),
+		);
+		console.error(failure);
+		console.error(
+			"For a database Entro Auth talks to directly, generate compares your schema with the database and writes the statements that are missing, so the database in your auth config has to be reachable from here.",
+		);
+		process.exit(1);
+	}
 
 	spinner.stop();
 	if (schema.schemaProblems?.length) {
