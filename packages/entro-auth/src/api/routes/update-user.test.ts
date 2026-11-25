@@ -771,8 +771,9 @@ describe("delete user", async () => {
 			},
 		});
 
-		expect(res.error?.status).toBe(400);
-		expect(res.error?.code).toBe("SESSION_EXPIRED");
+		// The answer every other endpoint gives for a session that is not fresh.
+		expect(res.error?.status).toBe(403);
+		expect(res.error?.code).toBe("SESSION_NOT_FRESH");
 	});
 
 	it("should delete every session from deleted user", async () => {

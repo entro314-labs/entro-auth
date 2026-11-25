@@ -586,12 +586,8 @@ export const deleteUser = createAuthEndpoint(
 			});
 		}
 
-		if (!ctx.body.password && ctx.context.sessionConfig.freshAge !== 0) {
-			const createdAt = new Date(session.session.createdAt).getTime();
-			const freshAge = ctx.context.sessionConfig.freshAge * 1000;
-			if (Date.now() - createdAt >= freshAge) {
-				throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.SESSION_EXPIRED);
-			}
+		if (!ctx.body.password) {
+			assertFreshSession(ctx, session.session);
 		}
 
 		await deleteCurrentUser(ctx, session.user);
