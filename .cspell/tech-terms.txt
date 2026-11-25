@@ -90,3 +90,5 @@ unenv
 pooler
 gomod
 pyproject
+Nami
+ECONNREFUSED
