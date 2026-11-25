@@ -272,7 +272,7 @@ await authClient.deleteUser({
 
 2. Fresh session
 
-The user must have a `fresh` session token, meaning the user must have signed in recently. This is checked if the password is not provided.
+The user must have a `fresh` session token, meaning the user must have signed in recently. This is checked if the password is not provided. A session that is not fresh is refused with `SESSION_NOT_FRESH` (403), the answer every endpoint that needs a fresh session gives.
 
 <Callout type="warn">
   By default `session.freshAge` is set to `60 * 60 * 24` (1 day). You can change this value by passing the `session` object to the `auth` configuration. If it is set to `0`, the freshness check is disabled. It is recommended not to disable this check if you are not using email verification for deleting the account.
