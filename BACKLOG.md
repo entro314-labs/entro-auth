@@ -58,6 +58,8 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **A held-back callback gave the page nothing to go on.** A redirecting sign-in that is held back now carries `twoFactorRedirect=true` on its address (with `enforceOn: "all"`). The Expo client does not surface it yet.
 - **Codes checked for a live session were not counted.** Wrong ones now count toward the account lockout, and a right one renews the session, which is fresh (`verify-two-factor.ts`).
 - **Endpoints that took any live session, however old.** A fresh session is now required by `/link-social`, by enabling, disabling, reading the TOTP URI and generating backup codes when `allowPasswordless` leaves no password to ask for, and by a change of address the current address does not confirm (`/change-email` without `sendChangeEmailConfirmation`, `/email-otp/request-email-change` without `verifyCurrentEmail`). `/unlink-account` already required one; this list was wrong to name it. The session revocations are left to the session-list item below.
+- **`/delete-user` answered 400 `SESSION_EXPIRED` for a session that is not fresh.** It now answers 403 `SESSION_NOT_FRESH`, as every other endpoint does.
+- **An account screen could not list devices without re-authenticating, or revoke one without its token.** `/list-devices` lists the sessions by id with no token, for any live session, and `/revoke-session` takes an id. Revocation stays open to any live session on purpose: it only removes access, and a fresh-session rule would stop an owner evicting a thief.
 
 ### Security
 
@@ -67,9 +69,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 ### Sessions and step-up
 
 - **No step-up primitive.** Freshness is `session.createdAt` only, so proving again means signing in again: a new session row, and the old one to clean up. With two-factor on it is worse: the first step clears the live session cookie, which is lost for good if the second step is abandoned. An account with two-factor on now has one (a right code checked for a live session renews it). Still wanted for the rest: one endpoint that takes a password or an emailed code and renews the current session.
-- **`/list-sessions` needs a fresh session and returns every session token**, and `/revoke-session` takes a token, not an id. An account screen cannot list devices without re-authenticating, or revoke one without holding its token.
 - **No endpoint sets a password from a fresh session.** `/change-password` needs the current one, and `setPassword` is server-only and refuses when one exists. An account made by an emailed code can only get a password through the reset flow.
-- **`/delete-user` with a stale session answers 400 `SESSION_EXPIRED`**, where `freshSessionMiddleware` answers 403 `SESSION_NOT_FRESH` for the same condition.
 - **The origin check is off under `NODE_ENV=test`**, so an application's test of `trustedOrigins` passes whatever the configuration says, unless it sets `advanced.disableOriginCheck: false`.
 
 ### Providers, OAuth and MCP
