@@ -3,7 +3,11 @@ import {
 	createAuthMiddleware,
 } from "@entro314labs/entro-auth/api";
 import { magicLinkClient } from "@entro314labs/entro-auth/client/plugins";
-import { magicLink, oAuthProxy } from "@entro314labs/entro-auth/plugins";
+import {
+	bearer,
+	magicLink,
+	oAuthProxy,
+} from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { logger } from "@entro314labs/entro-auth-core/env";
 import {
@@ -211,6 +215,63 @@ describe("expo", async () => {
 	it("should get cookies", async () => {
 		const c = await client.getCookie();
 		expect(c).includes("entro-auth.session_token");
+	});
+
+	it("gives the session as a bearer token the bearer plugin takes, signature required", async () => {
+		const token = await client.getBearerToken();
+		// The signed value, decoded: `<token>.<signature>`.
+		expect(token).toMatch(/^[^.%;=]+\.[^%;]+$/);
+		const { auth: api, testUser: user } = await getTestInstance({
+			plugins: [bearer({ requireSignature: true })],
+		});
+		const signedIn = await api.api.signInEmail({
+			body: { email: user.email, password: user.password },
+			asResponse: true,
+		});
+		const stored = JSON.stringify({
+			"entro-auth.session_token": {
+				value: (signedIn.headers.getSetCookie()[0] ?? "")
+					.split(";")[0]
+					?.split("=")[1],
+				expires: null,
+			},
+		});
+		const { getBearerToken } = await import("../src/client");
+		const session = await api.api.getSession({
+			headers: new Headers({
+				authorization: `Bearer ${getBearerToken(stored, "entro-auth")}`,
+			}),
+		});
+		expect(session?.user.email).toBe(user.email);
+	});
+
+	it("gives no bearer token when no session is stored, or it has expired", async () => {
+		const { getBearerToken } = await import("../src/client");
+		expect(getBearerToken(null, "entro-auth")).toBeNull();
+		expect(getBearerToken("{}", "entro-auth")).toBeNull();
+		expect(
+			getBearerToken(
+				JSON.stringify({
+					"entro-auth.session_token": {
+						value: "abc.def",
+						expires: new Date(Date.now() - 1000).toISOString(),
+					},
+				}),
+				"entro-auth",
+			),
+		).toBeNull();
+		// Over https the cookie carries the secure prefix.
+		expect(
+			getBearerToken(
+				JSON.stringify({
+					"__Secure-entro-auth.session_token": {
+						value: "abc.def%3D",
+						expires: null,
+					},
+				}),
+				["other", "entro-auth"],
+			),
+		).toBe("abc.def=");
 	});
 
 	it("should remove expired cookies from store when Max-Age=0", async () => {

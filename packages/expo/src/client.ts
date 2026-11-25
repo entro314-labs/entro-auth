@@ -118,6 +118,34 @@ export function getCookie(cookie: string | null) {
 	return toSend;
 }
 
+/**
+ * The stored session as a bearer token: the signed value of the session
+ * cookie, decoded, which the server's `bearer` plugin takes in an
+ * `Authorization` header in place of the cookie (also with
+ * `requireSignature`). Null when no session is stored or it has expired.
+ */
+export function getBearerToken(
+	cookie: string | null,
+	cookiePrefix: string | string[],
+): string | null {
+	const parsed = safeJSONParse<Record<string, StoredCookie>>(cookie) ?? {};
+	const prefixes = Array.isArray(cookiePrefix) ? cookiePrefix : [cookiePrefix];
+	for (const prefix of prefixes) {
+		// Over https the cookie carries the secure prefix.
+		for (const name of [
+			`${SECURE_COOKIE_PREFIX}${prefix}.session_token`,
+			`${prefix}.session_token`,
+		]) {
+			const stored = parsed[name];
+			if (!stored?.value) continue;
+			if (stored.expires && new Date(stored.expires) < new Date()) continue;
+			// The cookie's value is percent-encoded; a header's is not.
+			return decodeURIComponent(stored.value);
+		}
+	}
+	return null;
+}
+
 function getOAuthStateValue(
 	cookieJson: string | null,
 	cookiePrefix: string | string[],
@@ -337,6 +365,24 @@ export const expoClient = (opts: ExpoClientOptions) => {
 				getCookie: async () => {
 					const storedCookie = await storage.getItemAsync(cookieName);
 					return getCookie(storedCookie);
+				},
+				/**
+				 * Get the stored session as a bearer token, for requests to an
+				 * API of your own that takes `Authorization` rather than a
+				 * cookie. The server needs the `bearer` plugin. Null when
+				 * signed out.
+				 *
+				 * @example
+				 * ```ts
+				 * const token = await client.getBearerToken();
+				 * fetch("https://api.example.com", {
+				 * 	headers: token ? { authorization: `Bearer ${token}` } : {},
+				 * });
+				 * ```
+				 */
+				getBearerToken: async () => {
+					const storedCookie = await storage.getItemAsync(cookieName);
+					return getBearerToken(storedCookie, cookiePrefix);
 				},
 			};
 		},
