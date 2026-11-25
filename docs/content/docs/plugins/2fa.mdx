@@ -134,7 +134,7 @@ When `method` is `"otp"`:
 
 When a user with 2FA enabled tries to sign in, the response object will contain `twoFactorRedirect` set to `true` and `twoFactorMethods` — an array of the 2FA methods available for the user (e.g. `["totp"]`, `["totp", "otp"]`). Use `twoFactorMethods` to decide which verification UI to show.
 
-Every way of signing in that ends in a session is held to the second step: a password, email OTP, magic link, social and SSO providers, One Tap, Sign-In with Ethereum, a phone code, and an email verification that signs in. Otherwise control of the mailbox, or of a provider account with the same verified address, would be enough to sign in to an account that turned 2FA on.
+Every way of signing in that ends in a session is held to the second step: a password, email OTP, magic link, social and SSO providers (through the [OAuth proxy](/docs/plugins/oauth-proxy) as well), One Tap, Sign-In with Ethereum, a phone code, and an email verification that signs in. Otherwise control of the mailbox, or of a provider account with the same verified address, would be enough to sign in to an account that turned 2FA on.
 
 A method that answers in JSON answers `twoFactorRedirect`. A method that answers with a redirect (a provider's callback, a magic link) keeps its redirect and adds `twoFactorRedirect=true` to the address, with `twoFactorMethods` (the steps the account can take, separated by commas, as in `twoFactorMethods=totp,otp`). The page it leads to has to be one a signed-out visitor can reach, and has to ask for the second step when it sees those parameters. In an Expo app, `signIn.social` resolves with `twoFactorRedirect: true` in its data instead.
 
