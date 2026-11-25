@@ -1,4 +1,4 @@
-import { decodeJwt, importJWK } from "jose";
+import { decodeJwt, importJWK, importPKCS8, SignJWT } from "jose";
 import { logger } from "../env";
 import { APIError, EntroAuthError } from "../error";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
@@ -71,14 +71,81 @@ export interface AppleNonConformUser {
 	email: string;
 }
 
+/**
+ * The key Apple issues for Sign in with Apple, from which the client secret
+ * (a short-lived JWT) is signed.
+ */
+export interface AppleSigningKey {
+	/** The Apple Developer team id, which issues the secret. */
+	teamId: string;
+	/** The id of the key, as shown beside it in the developer account. */
+	keyId: string;
+	/** The contents of the `.p8` file: a PKCS#8 private key in PEM form. */
+	privateKey: string;
+}
+
 export interface AppleOptions extends ProviderOptions<AppleProfile> {
 	clientId: string | string[];
 	appBundleIdentifier?: string | undefined;
 	audience?: (string | string[]) | undefined;
+	/**
+	 * Sign the client secret from the Apple key, in place of passing a
+	 * `clientSecret` you signed yourself. A secret is signed when one is
+	 * needed and reused until it is near its end, so it never goes stale.
+	 */
+	signingKey?: AppleSigningKey | undefined;
+}
+
+/** How long a signed client secret is good for. Apple allows up to six months. */
+const CLIENT_SECRET_LIFETIME_SECONDS = 24 * 60 * 60;
+/** A secret with less than this left is replaced rather than sent. */
+const CLIENT_SECRET_RENEW_BEFORE_SECONDS = 60 * 60;
+
+/**
+ * Signs the client secret Apple asks for: an ES256 JWT issued by the team,
+ * about the client id, for Apple.
+ *
+ * @see https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret
+ */
+async function signAppleClientSecret(
+	clientId: string,
+	signingKey: AppleSigningKey,
+	issuedAt: number,
+): Promise<string> {
+	// A key kept in an environment variable often has its line breaks escaped.
+	const pem = signingKey.privateKey.replace(/\\n/g, "\n");
+	const key = await importPKCS8(pem, "ES256");
+	return new SignJWT({})
+		.setProtectedHeader({ alg: "ES256", kid: signingKey.keyId })
+		.setIssuer(signingKey.teamId)
+		.setSubject(clientId)
+		.setAudience("https://appleid.apple.com")
+		.setIssuedAt(issuedAt)
+		.setExpirationTime(issuedAt + CLIENT_SECRET_LIFETIME_SECONDS)
+		.sign(key);
 }
 
 export const apple = (options: AppleOptions) => {
 	const tokenEndpoint = "https://appleid.apple.com/auth/token";
+	let signed: { secret: string; expiresAt: number } | undefined;
+	/** The options with the client secret in them, signed from the key when one is given. */
+	const withClientSecret = async (): Promise<AppleOptions> => {
+		const clientId = getPrimaryClientId(options.clientId);
+		if (options.clientSecret || !options.signingKey || !clientId) {
+			return options;
+		}
+		const now = Math.floor(Date.now() / 1000);
+		if (
+			!signed ||
+			signed.expiresAt - now < CLIENT_SECRET_RENEW_BEFORE_SECONDS
+		) {
+			signed = {
+				secret: await signAppleClientSecret(clientId, options.signingKey, now),
+				expiresAt: now + CLIENT_SECRET_LIFETIME_SECONDS,
+			};
+		}
+		return { ...options, clientSecret: signed.secret };
+	};
 	return {
 		id: "apple",
 		name: "Apple",
@@ -90,9 +157,12 @@ export const apple = (options: AppleOptions) => {
 			additionalParams,
 			codeVerifier,
 		}) {
-			if (!getPrimaryClientId(options.clientId) || !options.clientSecret) {
+			if (
+				!getPrimaryClientId(options.clientId) ||
+				!(options.clientSecret || options.signingKey)
+			) {
 				logger.error(
-					"Client ID and client secret are required for Apple. Make sure to provide them in the options.",
+					"Client ID and client secret (or the signing key to make one) are required for Apple. Make sure to provide them in the options.",
 				);
 				throw new EntroAuthError("CLIENT_ID_AND_SECRET_REQUIRED");
 			}
@@ -118,7 +188,7 @@ export const apple = (options: AppleOptions) => {
 				code,
 				codeVerifier,
 				redirectURI,
-				options,
+				options: withClientSecret,
 				tokenEndpoint: options.tokenEndpoint ?? tokenEndpoint,
 			});
 		},
@@ -140,7 +210,7 @@ export const apple = (options: AppleOptions) => {
 			: async (refreshToken) => {
 					return refreshAccessToken({
 						refreshToken,
-						options,
+						options: await withClientSecret(),
 						tokenEndpoint: options.tokenEndpoint ?? tokenEndpoint,
 					});
 				},

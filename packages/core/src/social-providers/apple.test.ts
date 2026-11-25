@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
 
 import type { JWK } from "jose";
-import { exportJWK, generateKeyPair, SignJWT, UnsecuredJWT } from "jose";
+import {
+	exportJWK,
+	exportPKCS8,
+	generateKeyPair,
+	jwtVerify,
+	SignJWT,
+	UnsecuredJWT,
+} from "jose";
 import { assertType, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GenericEndpointContext } from "../types";
 
@@ -88,6 +95,116 @@ describe("apple.createAuthorizationURL", () => {
 
 		expect(url.searchParams.has("code_challenge_method")).toBe(false);
 		expect(url.searchParams.has("code_challenge")).toBe(false);
+	});
+});
+
+describe("apple client secret signed from the key", () => {
+	beforeEach(() => {
+		mockedBetterFetch.mockReset();
+		mockedBetterFetch.mockResolvedValue({
+			data: { access_token: "access", token_type: "bearer" },
+			error: null,
+		} as Awaited<ReturnType<typeof betterFetch>>);
+	});
+
+	/** The `client_secret` each token request so far was sent with. */
+	const secretsSent = () =>
+		mockedBetterFetch.mock.calls.map(([, request]) =>
+			(request?.body as URLSearchParams).get("client_secret"),
+		);
+
+	async function providerWithKey() {
+		const { publicKey, privateKey } = await generateKeyPair("ES256", {
+			extractable: true,
+		});
+		const provider = apple({
+			clientId: "service.example.app",
+			signingKey: {
+				teamId: "TEAM123456",
+				keyId: "KEY1234567",
+				// As it arrives from an environment variable, line breaks escaped.
+				privateKey: (await exportPKCS8(privateKey)).replace(/\n/g, "\\n"),
+			},
+		});
+		return { provider, publicKey };
+	}
+
+	it("signs the secret a token request is sent with", async () => {
+		const { provider, publicKey } = await providerWithKey();
+		await provider.validateAuthorizationCode({
+			code: "code",
+			redirectURI: "https://example.com/api/auth/callback/apple",
+		});
+
+		const [secret] = secretsSent();
+		const { payload, protectedHeader } = await jwtVerify(
+			secret ?? "",
+			publicKey,
+			{
+				issuer: "TEAM123456",
+				subject: "service.example.app",
+				audience: "https://appleid.apple.com",
+			},
+		);
+		expect(protectedHeader).toMatchObject({ alg: "ES256", kid: "KEY1234567" });
+		expect((payload.exp ?? 0) - (payload.iat ?? 0)).toBe(24 * 60 * 60);
+	});
+
+	it("reuses the secret while it is good, and signs another when it nears its end", async () => {
+		vi.useFakeTimers({ now: new Date("2026-01-01T00:00:00Z") });
+		try {
+			const { provider } = await providerWithKey();
+			const exchange = () =>
+				provider.validateAuthorizationCode({
+					code: "code",
+					redirectURI: "https://example.com/api/auth/callback/apple",
+				});
+			await exchange();
+			vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+			await exchange();
+			// Half an hour before the first one ends.
+			vi.setSystemTime(new Date("2026-01-01T23:30:00Z"));
+			await provider.refreshAccessToken?.("refresh-token");
+
+			const [first, second, third] = secretsSent();
+			expect(second).toBe(first);
+			expect(third).not.toBe(first);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("starts the flow without a client secret when the key is given", async () => {
+		const { provider } = await providerWithKey();
+		const url = await provider.createAuthorizationURL({
+			state: "state",
+			redirectURI: "https://example.com/api/auth/callback/apple",
+			codeVerifier: "",
+		});
+		expect(url.hostname).toBe("appleid.apple.com");
+	});
+
+	it("sends a client secret that was passed in as it is", async () => {
+		const provider = apple({
+			clientId: "service.example.app",
+			clientSecret: "signed-elsewhere",
+		});
+		await provider.validateAuthorizationCode({
+			code: "code",
+			redirectURI: "https://example.com/api/auth/callback/apple",
+		});
+		expect(secretsSent()).toEqual(["signed-elsewhere"]);
+	});
+
+	it("refuses to start with neither a secret nor the key", async () => {
+		const provider = apple({ clientId: "service.example.app" });
+		await expect(
+			provider.createAuthorizationURL({
+				state: "state",
+				redirectURI: "https://example.com/api/auth/callback/apple",
+				codeVerifier: "",
+			}),
+		).rejects.toThrow();
 	});
 });
 

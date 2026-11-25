@@ -62,6 +62,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **An account screen could not list devices without re-authenticating, or revoke one without its token.** `/list-devices` lists the sessions by id with no token, for any live session, and `/revoke-session` takes an id. Revocation stays open to any live session on purpose: it only removes access, and a fresh-session rule would stop an owner evicting a thief.
 - **The origin check is off under `NODE_ENV=test`.** Kept (the suite and upstream rely on it) and documented in `reference/security.mdx`: set `advanced.disableOriginCheck: false` to test `trustedOrigins`.
 - **The Expo client had no helper for a bearer token.** `authClient.getBearerToken()` returns the signed session token for an `Authorization` header; the Expo guide shows it, and the bearer plugin's docs now say what `set-auth-token` carries and what `requireSignature` needs.
+- **Apple's client secret had to be signed and re-signed by the application.** The provider takes `signingKey: { teamId, keyId, privateKey }` and signs the secret itself, renewing it before it ends.
 
 ### Security
 
@@ -75,9 +76,8 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 
 ### Providers, OAuth and MCP
 
-- **An authorization request waiting at the login page resumes by itself only after `/sign-in/email`.** After a social callback or a second step the application has to call `/oauth2/continue` itself.
+- **An authorization request waiting at the login page resumes after any sign-in whose request carries `oauth_query`** (`sign-in-flow.mdx`); `oauthProviderClient` adds it. The earlier wording here was wrong: Nami's sign-in calls bypass the client, which is why only one path resumed. To check when Nami moves to the new beta: the social callback and the second step, through the client.
 - **Metadata documents** are served without CORS headers and with `max-age=15`, the protected-resource document has no option for `resource_name` or `resource_documentation`, and with an issuer that has a path the application must itself serve the well-known routes under that path; the docs do not list them.
-- **Apple's client secret** has to be signed and re-signed by the application. Accepting the team id, key id and private key and signing internally would remove that.
 - **No waitlist or invitation feature.**
 
 ### Adapters, CLI and i18n
@@ -86,7 +86,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **`generate` for Kysely connects to the database** and prints a bare `ECONNREFUSED` when it cannot, and it writes plain `CREATE` statements. An `--if-not-exists` flag would suit a project with one repeatable schema file.
 - **Locale packs cover core codes only.** The email OTP and two-factor refusals come back in English (the same item as in the first dogfood). An `APIError` thrown from another plugin's before-hook is not translated at all.
 - **The i18n cookie strategy** matches the cookie's value to a locale key exactly; a site whose cookie holds a tag (`el-GR`) needs the callback strategy.
-- **The client's `$fetch` error type has no `code`**, though the body carries it.
+- **The client's `$fetch` error type has no `code`**, though the body carries it. A caller can name it (`authClient.$fetch<Data, { code?: string }>(…)`); the typed methods already have it. Left: changing the default touches the type of every plugin's fetch.
 
 ### Expo
 
