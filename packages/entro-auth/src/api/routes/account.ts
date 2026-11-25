@@ -222,7 +222,9 @@ export const linkSocialAccount = createAuthEndpoint(
 			 */
 			additionalData: z.record(z.string(), z.any()).optional(),
 		}),
-		use: [sensitiveSessionMiddleware],
+		// Linking adds a way of signing in, so the session must have signed
+		// in recently, as it must to unlink one.
+		use: [sensitiveSessionMiddleware, freshSessionMiddleware],
 		metadata: {
 			openapi: {
 				description: "Link a social account to the user",

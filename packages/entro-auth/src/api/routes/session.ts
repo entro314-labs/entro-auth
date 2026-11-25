@@ -612,17 +612,32 @@ export const freshSessionMiddleware = createAuthMiddleware(async (ctx) => {
 			code: "UNAUTHORIZED",
 		});
 	}
-	if (ctx.context.sessionConfig.freshAge !== 0) {
-		const createdAt = new Date(session.session.createdAt).getTime();
-		const freshAge = ctx.context.sessionConfig.freshAge * 1000;
-		if (Date.now() - createdAt >= freshAge) {
-			throw APIError.from("FORBIDDEN", BASE_ERROR_CODES.SESSION_NOT_FRESH);
-		}
-	}
+	assertFreshSession(ctx, session.session);
 	return {
 		session,
 	};
 });
+
+/**
+ * Refuses with `SESSION_NOT_FRESH` when the session signed in longer ago than
+ * `session.freshAge`. For an endpoint that wants a fresh session only some of
+ * the time (when no password or emailed code stands in for it), where
+ * `freshSessionMiddleware` would hold every request.
+ *
+ * The check is skipped when `freshAge` is 0.
+ */
+export function assertFreshSession(
+	ctx: GenericEndpointContext,
+	session: { createdAt: Date | string },
+): void {
+	const freshAge = ctx.context.sessionConfig.freshAge * 1000;
+	if (freshAge === 0) {
+		return;
+	}
+	if (Date.now() - new Date(session.createdAt).getTime() >= freshAge) {
+		throw APIError.from("FORBIDDEN", BASE_ERROR_CODES.SESSION_NOT_FRESH);
+	}
+}
 /**
  * user active sessions list
  */

@@ -516,6 +516,8 @@ export const auth = entroAuth({
 
 Users already signed in can manually link their account to additional social providers or credential-based accounts.
 
+Linking a social provider adds a way of signing in, so `linkSocial` needs a [fresh session](/docs/concepts/session-management#session-freshness), as unlinking does. A session that signed in longer ago than `session.freshAge` is refused with `SESSION_NOT_FRESH` (403); have the user sign in again and retry.
+
 * **Linking Social Accounts:** Use the `linkSocial` method on the client to link a social provider to the user's account.
 
   ```ts
