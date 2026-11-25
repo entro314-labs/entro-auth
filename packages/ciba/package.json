@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-ciba",
-  "version": "1.8.0-beta.12",
+  "version": "1.8.0-beta.13",
   "description": "Client-Initiated Backchannel Authentication (CIBA) plugin for Entro Auth",
   "type": "module",
   "license": "MIT",

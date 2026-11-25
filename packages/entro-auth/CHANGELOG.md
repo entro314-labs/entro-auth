@@ -1,5 +1,17 @@
 # better-auth
 
+## 1.8.0-beta.13
+
+### Patch Changes
+
+- a6c978b: `verifyJWT` again accepts a valid token when no base URL is resolved and `jwt.issuer` and `jwt.audience` are unset. It skips the issuer and audience checks and logs a warning, as documented, where jose 6.2.18 had started rejecting such tokens.
+- Updated dependencies [42f78cc]
+- Updated dependencies [cfbea94]
+  - @entro314labs/entro-auth-core@1.8.0-beta.13
+  - @entro314labs/entro-auth-kysely-adapter@1.8.0-beta.13
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-beta.13
+  - @entro314labs/entro-auth-memory-adapter@1.8.0-beta.13
+
 ## 1.8.0-beta.12
 
 ### Minor Changes
