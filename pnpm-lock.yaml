@@ -265,7 +265,7 @@ overrides:
   sharp: '>=0.35.5 <0.36'
   better-sqlite3@>=12 <12.10.0: '>=12.10.0 <13'
   chromium-edge-launcher>@types/node: 25.9.4
-  vitest>vite:peer: ^8.0.0
+  vitest>vite:peer: ^8.3.0
   prisma>mysql2: ^3.23.1
 
 packageExtensionsChecksum: sha256-cX1laHnAcMMdOXVmjthaDi7iH9suQXcE1QM/hILndGo=
@@ -13438,7 +13438,7 @@ packages:
       '@vitest/ui': 5.1.1
       happy-dom: '*'
       jsdom: '*'
-      vite: ^8.0.0
+      vite: ^8.3.0
     peerDependenciesMeta:
       '@edge-runtime/vm':
         optional: true
