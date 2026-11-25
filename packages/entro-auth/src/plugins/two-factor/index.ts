@@ -224,7 +224,9 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 		options?.trustDeviceMaxAge ?? TRUST_DEVICE_COOKIE_MAX_AGE;
 	const allowPasswordless = options?.allowPasswordless;
 	const gatedSignInPaths = new Set<string>(
-		options?.enforceOn === "all" ? ALL_SIGN_IN_PATHS : CREDENTIAL_SIGN_IN_PATHS,
+		options?.enforceOn === "credentials"
+			? CREDENTIAL_SIGN_IN_PATHS
+			: ALL_SIGN_IN_PATHS,
 	);
 	const backupCodeOptions = {
 		storeBackupCodes: "encrypted",

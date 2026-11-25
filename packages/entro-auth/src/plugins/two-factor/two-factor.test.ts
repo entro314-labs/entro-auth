@@ -2811,25 +2811,26 @@ describe("twoFactorMethods in sign-in response", () => {
  * without a dedicated release.
  */
 describe("2FA enforcement scope", async () => {
-	let magicLinkURL = "";
-	const { auth, signInWithTestUser, testUser } = await getTestInstance({
-		secret: DEFAULT_SECRET,
-		plugins: [
-			twoFactor({
-				otpOptions: {
-					sendOTP() {},
-				},
-				skipVerificationOnEnable: true,
-			}),
-			magicLink({
-				sendMagicLink({ url }) {
-					magicLinkURL = url;
-				},
-			}),
-		],
-	});
-
-	it("should not challenge 2FA on magic-link sign-in", async () => {
+	/** A magic-link sign-in for an account with two-factor on, as far as its answer. */
+	async function magicLinkSignIn(enforceOn?: "all" | "credentials") {
+		let magicLinkURL = "";
+		const { auth, signInWithTestUser, testUser } = await getTestInstance({
+			secret: DEFAULT_SECRET,
+			plugins: [
+				twoFactor({
+					otpOptions: {
+						sendOTP() {},
+					},
+					skipVerificationOnEnable: true,
+					...(enforceOn ? { enforceOn } : {}),
+				}),
+				magicLink({
+					sendMagicLink({ url }) {
+						magicLinkURL = url;
+					},
+				}),
+			],
+		});
 		const { headers } = await signInWithTestUser();
 		await auth.api.enableTwoFactor({
 			body: { password: testUser.password },
@@ -2851,8 +2852,17 @@ describe("2FA enforcement scope", async () => {
 			asResponse: true,
 		});
 
-		const json = await verifyRes.json();
-		expect(json.twoFactorRedirect).toBeUndefined();
+		return (await verifyRes.json()) as { twoFactorRedirect?: boolean };
+	}
+
+	it("challenges 2FA on a magic-link sign-in", async () => {
+		expect((await magicLinkSignIn()).twoFactorRedirect).toBe(true);
+	});
+
+	it('does not challenge 2FA on a magic-link sign-in with enforceOn "credentials"', async () => {
+		expect(
+			(await magicLinkSignIn("credentials")).twoFactorRedirect,
+		).toBeUndefined();
 	});
 
 	it("should not challenge 2FA on authenticated non-sign-in endpoints", async () => {
@@ -3148,6 +3158,8 @@ describe("trusted device on a custom-gated sign-in path", async () => {
 				}),
 				twoFactor({
 					allowPasswordless: true,
+					// The application gates this path itself, below.
+					enforceOn: "credentials",
 					otpOptions: {
 						async sendOTP({ otp }) {
 							factorCode = otp;

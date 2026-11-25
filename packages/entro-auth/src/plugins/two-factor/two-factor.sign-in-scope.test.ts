@@ -11,13 +11,13 @@ import { twoFactor } from ".";
 import type { TwoFactorOptions, TwoFactorTable } from "./types";
 
 /**
- * Which ways in a pending second step is required on. By default only the
- * password-like ones are held back, so with an emailed code, a magic link or a
- * provider enabled, control of the mailbox (or of a provider account with the
- * same verified address) is enough to sign in to an account that turned
- * two-factor on. `enforceOn: "all"` holds every way in to it.
+ * Which ways in a pending second step is required on. Every one that ends in
+ * a session, by default: were only the password-like ones held back, control
+ * of the mailbox (or of a provider account with the same verified address)
+ * would be enough to sign in to an account that turned two-factor on, through
+ * an emailed code, a magic link or a provider. `enforceOn: "credentials"`
+ * is that narrower scope, for an application that wants it.
  */
-
 const ORIGIN = "http://localhost:3000";
 const mswServer = setupServer();
 let providerEmail = "";
@@ -159,15 +159,22 @@ async function enrolled(options?: TwoFactorOptions) {
 }
 
 describe("two-factor: the default scope", () => {
-	it("holds back a password sign-in only: an emailed code signs in to an account with two-factor on", async () => {
+	it("holds back every way in: an emailed code does not sign in to an account with two-factor on", async () => {
 		const account = await enrolled();
+		const held = await account.byEmailedCode();
+		expect(await held.json()).toMatchObject({ twoFactorRedirect: true });
+		expect(sessionCookieOf(held)).toHaveLength(0);
+	});
+
+	it('holds back a password sign-in only with enforceOn "credentials"', async () => {
+		const account = await enrolled({ enforceOn: "credentials" });
 		const signedIn = await account.byEmailedCode();
 		expect(sessionCookieOf(signedIn)).toHaveLength(1);
 	});
 });
 
-describe('two-factor: enforceOn "all"', async () => {
-	const account = await enrolled({ enforceOn: "all" });
+describe("two-factor: every way in is held to the second step", async () => {
+	const account = await enrolled();
 
 	it("holds back an emailed code, and signs in once the second step is taken", async () => {
 		const first = await account.byEmailedCode();

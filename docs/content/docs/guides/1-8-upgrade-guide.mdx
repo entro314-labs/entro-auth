@@ -108,6 +108,18 @@ A session is fresh while it signed in less than `session.freshAge` ago (one day 
 
 **What to do:** handle `SESSION_NOT_FRESH` in one place by having the user sign in again, then retry. An account with two-factor on can instead check a code (`verifyTotp`, `verifyOtp`, `verifyBackupCode`) from the signed-in session. If you matched `SESSION_EXPIRED` on `deleteUser`, match `SESSION_NOT_FRESH`.
 
+### Two-factor holds back every way of signing in
+
+An account with two-factor on was held to the second step on a password sign-in only. An emailed code, a magic link, a social or SSO provider, One Tap, Sign-In with Ethereum or a phone code signed it in without one. They are all held back now.
+
+**What to do:**
+
+* A sign-in that answers in JSON answers `twoFactorRedirect: true`, as a password sign-in does: show the second step there too.
+* A sign-in that ends in a redirect (a provider's callback, a magic link) lands on the same address with `twoFactorRedirect=true` added. That page has to be reachable signed out, and has to ask for the code when it sees the parameter.
+* In an Expo app, `signIn.social` resolves with `twoFactorRedirect: true`; update `@entro314labs/entro-auth-expo` with the server.
+* If you gate those paths yourself, with a hook that re-runs the two-factor check, remove it or set `twoFactor({ enforceOn: "credentials" })`: the two would hold the same sign-in back twice.
+* `enforceOn: "credentials"` keeps the earlier scope.
+
 ### A two-factor code checked while signed in counts, and replaces the session
 
 `verifyTotp`, `verifyOtp` and `verifyBackupCode` called from a session that is already signed in now count a wrong code toward the account's lockout. A right code, for an account with two-factor on, replaces the session with a new one and returns its token.
