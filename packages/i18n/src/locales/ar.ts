@@ -41,4 +41,32 @@ export const ar: TranslationDictionary = {
 	VALIDATION_ERROR: "خطأ في التحقق",
 	MISSING_FIELD: "هذا الحقل مطلوب",
 	PASSWORD_ALREADY_SET: "المستخدم لديه كلمة مرور محددة بالفعل",
+	// Email OTP plugin
+	OTP_EXPIRED: "انتهت صلاحية الرمز",
+	INVALID_OTP: "الرمز غير صالح",
+	TOO_MANY_ATTEMPTS: "محاولات كثيرة جداً",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "الرموز لمرة واحدة غير مفعّلة",
+	OTP_NOT_CONFIGURED: "الرموز لمرة واحدة غير متاحة",
+	OTP_HAS_EXPIRED: "انتهت صلاحية الرمز",
+	TOTP_NOT_ENABLED: "تطبيق المصادقة غير مفعّل",
+	TOTP_ALREADY_ENABLED: "تطبيق المصادقة مفعّل بالفعل",
+	TOTP_NOT_CONFIGURED: "تطبيق المصادقة غير متاح",
+	PASSKEY_NOT_CONFIGURED: "مفاتيح المرور غير متاحة كعامل ثانٍ",
+	PASSKEY_NOT_REGISTERED: "سجّل مفتاح مرور أولاً",
+	SETUP_ALREADY_STARTED:
+		"بدأ إعداد آخر للتحقق بخطوتين في الوقت نفسه. ابدأ من جديد.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"لم يكتمل بعد تغيير آخر على مفاتيح المرور أو التحقق بخطوتين لهذا الحساب. حاول مرة أخرى.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"استغرق هذا التغيير على التحقق بخطوتين وقتاً طويلاً وتم إيقافه. تحقق مما إذا كان مفعّلاً ثم ابدأ من جديد.",
+	TWO_FACTOR_NOT_ENABLED: "التحقق بخطوتين غير مفعّل",
+	BACKUP_CODES_NOT_ENABLED: "الرموز الاحتياطية غير مفعّلة",
+	INVALID_BACKUP_CODE: "الرمز الاحتياطي غير صالح",
+	INVALID_CODE: "الرمز غير صالح",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "محاولات كثيرة جداً. اطلب رمزاً جديداً.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"محاولات تحقق فاشلة كثيرة جداً. تم قفل حسابك مؤقتاً. حاول مرة أخرى لاحقاً.",
+	INVALID_TWO_FACTOR_COOKIE:
+		"خطوة تسجيل الدخول لم تعد صالحة. سجّل الدخول مرة أخرى.",
 };

@@ -42,4 +42,34 @@ export const it: TranslationDictionary = {
 	VALIDATION_ERROR: "Errore di validazione",
 	MISSING_FIELD: "Questo campo è obbligatorio",
 	PASSWORD_ALREADY_SET: "L'utente ha già una password impostata",
+	// Email OTP plugin
+	OTP_EXPIRED: "Il codice è scaduto",
+	INVALID_OTP: "Il codice non è valido",
+	TOO_MANY_ATTEMPTS: "Troppi tentativi",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "I codici monouso non sono attivi",
+	OTP_NOT_CONFIGURED: "I codici monouso non sono disponibili",
+	OTP_HAS_EXPIRED: "Il codice è scaduto",
+	TOTP_NOT_ENABLED: "L'app di autenticazione non è attiva",
+	TOTP_ALREADY_ENABLED: "L'app di autenticazione è già attiva",
+	TOTP_NOT_CONFIGURED: "L'app di autenticazione non è disponibile",
+	PASSKEY_NOT_CONFIGURED:
+		"Le passkey non sono disponibili come secondo fattore",
+	PASSKEY_NOT_REGISTERED: "Registra prima una passkey",
+	SETUP_ALREADY_STARTED:
+		"Un'altra configurazione della verifica in due passaggi è stata avviata nello stesso momento. Ricomincia.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"Un'altra modifica alle passkey o alla verifica in due passaggi di questo account non è ancora terminata. Riprova.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"Questa modifica alla verifica in due passaggi ha richiesto troppo tempo ed è stata interrotta. Controlla se è attiva, poi ricomincia.",
+	TWO_FACTOR_NOT_ENABLED: "La verifica in due passaggi non è attiva",
+	BACKUP_CODES_NOT_ENABLED: "I codici di backup non sono attivi",
+	INVALID_BACKUP_CODE: "Il codice di backup non è valido",
+	INVALID_CODE: "Il codice non è valido",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+		"Troppi tentativi. Richiedi un nuovo codice.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"Troppi tentativi non riusciti. Il tuo account è temporaneamente bloccato. Riprova più tardi.",
+	INVALID_TWO_FACTOR_COOKIE:
+		"Il passaggio di accesso non è più valido. Accedi di nuovo.",
 };

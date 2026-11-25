@@ -43,4 +43,32 @@ export const sv: TranslationDictionary = {
 	VALIDATION_ERROR: "Valideringsfel",
 	MISSING_FIELD: "Det här fältet är obligatoriskt",
 	PASSWORD_ALREADY_SET: "Användaren har redan ett lösenord inställt",
+	// Email OTP plugin
+	OTP_EXPIRED: "Koden har gått ut",
+	INVALID_OTP: "Koden är ogiltig",
+	TOO_MANY_ATTEMPTS: "För många försök",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "Engångskoder är inte aktiverade",
+	OTP_NOT_CONFIGURED: "Engångskoder är inte tillgängliga",
+	OTP_HAS_EXPIRED: "Koden har gått ut",
+	TOTP_NOT_ENABLED: "Autentiseringsappen är inte aktiverad",
+	TOTP_ALREADY_ENABLED: "Autentiseringsappen är redan aktiverad",
+	TOTP_NOT_CONFIGURED: "Autentiseringsappen är inte tillgänglig",
+	PASSKEY_NOT_CONFIGURED: "Passkeys är inte tillgängliga som andra faktor",
+	PASSKEY_NOT_REGISTERED: "Registrera en passkey först",
+	SETUP_ALREADY_STARTED:
+		"En annan konfiguration av tvåstegsverifiering startades samtidigt. Börja om.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"En annan ändring av kontots passkeys eller tvåstegsverifiering är inte klar än. Försök igen.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"Den här ändringen av tvåstegsverifieringen tog för lång tid och avbröts. Kontrollera om den är aktiverad och börja sedan om.",
+	TWO_FACTOR_NOT_ENABLED: "Tvåstegsverifiering är inte aktiverad",
+	BACKUP_CODES_NOT_ENABLED: "Reservkoder är inte aktiverade",
+	INVALID_BACKUP_CODE: "Reservkoden är ogiltig",
+	INVALID_CODE: "Koden är ogiltig",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "För många försök. Begär en ny kod.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"För många misslyckade försök. Ditt konto är tillfälligt låst. Försök igen senare.",
+	INVALID_TWO_FACTOR_COOKIE:
+		"Inloggningssteget är inte längre giltigt. Logga in igen.",
 };

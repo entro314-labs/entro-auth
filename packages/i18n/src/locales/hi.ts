@@ -41,4 +41,31 @@ export const hi: TranslationDictionary = {
 	VALIDATION_ERROR: "सत्यापन त्रुटि",
 	MISSING_FIELD: "यह फ़ील्ड आवश्यक है",
 	PASSWORD_ALREADY_SET: "उपयोगकर्ता का पासवर्ड पहले से सेट है",
+	// Email OTP plugin
+	OTP_EXPIRED: "कोड की समय-सीमा समाप्त हो गई है",
+	INVALID_OTP: "कोड मान्य नहीं है",
+	TOO_MANY_ATTEMPTS: "बहुत अधिक प्रयास",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "एक बार के कोड चालू नहीं हैं",
+	OTP_NOT_CONFIGURED: "एक बार के कोड उपलब्ध नहीं हैं",
+	OTP_HAS_EXPIRED: "कोड की समय-सीमा समाप्त हो गई है",
+	TOTP_NOT_ENABLED: "ऑथेंटिकेटर ऐप चालू नहीं है",
+	TOTP_ALREADY_ENABLED: "ऑथेंटिकेटर ऐप पहले से चालू है",
+	TOTP_NOT_CONFIGURED: "ऑथेंटिकेटर ऐप उपलब्ध नहीं है",
+	PASSKEY_NOT_CONFIGURED: "पासकी दूसरे चरण के रूप में उपलब्ध नहीं हैं",
+	PASSKEY_NOT_REGISTERED: "पहले एक पासकी पंजीकृत करें",
+	SETUP_ALREADY_STARTED:
+		"उसी समय दो-चरणीय सत्यापन का एक और सेटअप शुरू किया गया था। फिर से शुरू करें।",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"इस खाते की पासकी या दो-चरणीय सत्यापन में एक और बदलाव अभी पूरा नहीं हुआ है। पुनः प्रयास करें।",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"दो-चरणीय सत्यापन में इस बदलाव में बहुत समय लगा और इसे रोक दिया गया। जाँचें कि यह चालू है या नहीं, फिर दोबारा शुरू करें।",
+	TWO_FACTOR_NOT_ENABLED: "दो-चरणीय सत्यापन चालू नहीं है",
+	BACKUP_CODES_NOT_ENABLED: "बैकअप कोड चालू नहीं हैं",
+	INVALID_BACKUP_CODE: "बैकअप कोड मान्य नहीं है",
+	INVALID_CODE: "कोड मान्य नहीं है",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "बहुत अधिक प्रयास। नया कोड माँगें।",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"सत्यापन के बहुत अधिक असफल प्रयास। आपका खाता अस्थायी रूप से लॉक है। बाद में पुनः प्रयास करें।",
+	INVALID_TWO_FACTOR_COOKIE: "साइन-इन का चरण अब मान्य नहीं है। फिर से साइन इन करें।",
 };

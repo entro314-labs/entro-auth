@@ -39,4 +39,31 @@ export const th: TranslationDictionary = {
 	VALIDATION_ERROR: "ข้อผิดพลาดในการตรวจสอบ",
 	MISSING_FIELD: "ต้องกรอกฟิลด์นี้",
 	PASSWORD_ALREADY_SET: "ผู้ใช้มีรหัสผ่านที่ตั้งค่าไว้แล้ว",
+	// Email OTP plugin
+	OTP_EXPIRED: "รหัสหมดอายุแล้ว",
+	INVALID_OTP: "รหัสไม่ถูกต้อง",
+	TOO_MANY_ATTEMPTS: "พยายามหลายครั้งเกินไป",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "ยังไม่ได้เปิดใช้รหัสแบบใช้ครั้งเดียว",
+	OTP_NOT_CONFIGURED: "รหัสแบบใช้ครั้งเดียวไม่พร้อมใช้งาน",
+	OTP_HAS_EXPIRED: "รหัสหมดอายุแล้ว",
+	TOTP_NOT_ENABLED: "ยังไม่ได้เปิดใช้แอปยืนยันตัวตน",
+	TOTP_ALREADY_ENABLED: "เปิดใช้แอปยืนยันตัวตนอยู่แล้ว",
+	TOTP_NOT_CONFIGURED: "แอปยืนยันตัวตนไม่พร้อมใช้งาน",
+	PASSKEY_NOT_CONFIGURED: "พาสคีย์ไม่พร้อมใช้งานเป็นขั้นตอนที่สอง",
+	PASSKEY_NOT_REGISTERED: "กรุณาลงทะเบียนพาสคีย์ก่อน",
+	SETUP_ALREADY_STARTED:
+		"มีการเริ่มตั้งค่าการยืนยันสองขั้นตอนอีกรายการในเวลาเดียวกัน กรุณาเริ่มใหม่",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"การเปลี่ยนแปลงอื่นของพาสคีย์หรือการยืนยันสองขั้นตอนของบัญชีนี้ยังไม่เสร็จสิ้น กรุณาลองอีกครั้ง",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"การเปลี่ยนแปลงการยืนยันสองขั้นตอนนี้ใช้เวลานานเกินไปและถูกหยุด กรุณาตรวจสอบว่าเปิดใช้อยู่หรือไม่ แล้วเริ่มใหม่",
+	TWO_FACTOR_NOT_ENABLED: "ยังไม่ได้เปิดใช้การยืนยันสองขั้นตอน",
+	BACKUP_CODES_NOT_ENABLED: "ยังไม่ได้เปิดใช้รหัสสำรอง",
+	INVALID_BACKUP_CODE: "รหัสสำรองไม่ถูกต้อง",
+	INVALID_CODE: "รหัสไม่ถูกต้อง",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "พยายามหลายครั้งเกินไป กรุณาขอรหัสใหม่",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"ยืนยันไม่สำเร็จหลายครั้งเกินไป บัญชีของคุณถูกล็อกชั่วคราว กรุณาลองอีกครั้งในภายหลัง",
+	INVALID_TWO_FACTOR_COOKIE: "ขั้นตอนการเข้าสู่ระบบใช้ไม่ได้แล้ว กรุณาเข้าสู่ระบบอีกครั้ง",
 };

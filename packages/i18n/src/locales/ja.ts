@@ -43,4 +43,33 @@ export const ja: TranslationDictionary = {
 	VALIDATION_ERROR: "バリデーションエラー",
 	MISSING_FIELD: "このフィールドは必須です",
 	PASSWORD_ALREADY_SET: "ユーザーにはすでにパスワードが設定されています",
+	// Email OTP plugin
+	OTP_EXPIRED: "コードの有効期限が切れています",
+	INVALID_OTP: "コードが正しくありません",
+	TOO_MANY_ATTEMPTS: "試行回数が多すぎます",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "ワンタイムコードは有効になっていません",
+	OTP_NOT_CONFIGURED: "ワンタイムコードは利用できません",
+	OTP_HAS_EXPIRED: "コードの有効期限が切れています",
+	TOTP_NOT_ENABLED: "認証アプリは有効になっていません",
+	TOTP_ALREADY_ENABLED: "認証アプリはすでに有効になっています",
+	TOTP_NOT_CONFIGURED: "認証アプリは利用できません",
+	PASSKEY_NOT_CONFIGURED: "パスキーは第 2 要素として利用できません",
+	PASSKEY_NOT_REGISTERED: "先にパスキーを登録してください",
+	SETUP_ALREADY_STARTED:
+		"別の 2 段階認証の設定が同時に開始されました。最初からやり直してください。",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"このアカウントのパスキーまたは 2 段階認証に対する別の変更がまだ完了していません。もう一度お試しください。",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"2 段階認証の変更に時間がかかりすぎたため中止されました。有効になっているか確認してから、やり直してください。",
+	TWO_FACTOR_NOT_ENABLED: "2 段階認証は有効になっていません",
+	BACKUP_CODES_NOT_ENABLED: "バックアップコードは有効になっていません",
+	INVALID_BACKUP_CODE: "バックアップコードが正しくありません",
+	INVALID_CODE: "コードが正しくありません",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+		"試行回数が多すぎます。新しいコードをリクエストしてください。",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"認証の失敗が多すぎます。アカウントは一時的にロックされています。しばらくしてからもう一度お試しください。",
+	INVALID_TWO_FACTOR_COOKIE:
+		"ログインの手順が無効になりました。もう一度ログインしてください。",
 };

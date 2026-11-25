@@ -42,4 +42,32 @@ export const vi: TranslationDictionary = {
 	VALIDATION_ERROR: "Lỗi xác thực",
 	MISSING_FIELD: "Trường này là bắt buộc",
 	PASSWORD_ALREADY_SET: "Người dùng đã có mật khẩu được đặt",
+	// Email OTP plugin
+	OTP_EXPIRED: "Mã đã hết hạn",
+	INVALID_OTP: "Mã không hợp lệ",
+	TOO_MANY_ATTEMPTS: "Quá nhiều lần thử",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "Mã dùng một lần chưa được bật",
+	OTP_NOT_CONFIGURED: "Mã dùng một lần không khả dụng",
+	OTP_HAS_EXPIRED: "Mã đã hết hạn",
+	TOTP_NOT_ENABLED: "Ứng dụng xác thực chưa được bật",
+	TOTP_ALREADY_ENABLED: "Ứng dụng xác thực đã được bật",
+	TOTP_NOT_CONFIGURED: "Ứng dụng xác thực không khả dụng",
+	PASSKEY_NOT_CONFIGURED: "Khóa truy cập không khả dụng làm yếu tố thứ hai",
+	PASSKEY_NOT_REGISTERED: "Hãy đăng ký khóa truy cập trước",
+	SETUP_ALREADY_STARTED:
+		"Một lần thiết lập xác minh hai bước khác đã được bắt đầu cùng lúc. Hãy bắt đầu lại.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"Một thay đổi khác đối với khóa truy cập hoặc xác minh hai bước của tài khoản này chưa hoàn tất. Hãy thử lại.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"Thay đổi xác minh hai bước này mất quá nhiều thời gian và đã bị dừng. Kiểm tra xem tính năng đã bật chưa rồi bắt đầu lại.",
+	TWO_FACTOR_NOT_ENABLED: "Xác minh hai bước chưa được bật",
+	BACKUP_CODES_NOT_ENABLED: "Mã dự phòng chưa được bật",
+	INVALID_BACKUP_CODE: "Mã dự phòng không hợp lệ",
+	INVALID_CODE: "Mã không hợp lệ",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: "Quá nhiều lần thử. Hãy yêu cầu mã mới.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"Quá nhiều lần thử không thành công. Tài khoản của bạn tạm thời bị khóa. Vui lòng thử lại sau.",
+	INVALID_TWO_FACTOR_COOKIE:
+		"Bước đăng nhập không còn hợp lệ. Hãy đăng nhập lại.",
 };

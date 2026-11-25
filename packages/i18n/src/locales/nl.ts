@@ -42,4 +42,33 @@ export const nl: TranslationDictionary = {
 	VALIDATION_ERROR: "Validatiefout",
 	MISSING_FIELD: "Dit veld is verplicht",
 	PASSWORD_ALREADY_SET: "Gebruiker heeft al een wachtwoord ingesteld",
+	// Email OTP plugin
+	OTP_EXPIRED: "De code is verlopen",
+	INVALID_OTP: "De code is ongeldig",
+	TOO_MANY_ATTEMPTS: "Te veel pogingen",
+	// Two-factor plugin
+	OTP_NOT_ENABLED: "Eenmalige codes zijn niet ingeschakeld",
+	OTP_NOT_CONFIGURED: "Eenmalige codes zijn niet beschikbaar",
+	OTP_HAS_EXPIRED: "De code is verlopen",
+	TOTP_NOT_ENABLED: "De authenticator-app is niet ingeschakeld",
+	TOTP_ALREADY_ENABLED: "De authenticator-app is al ingeschakeld",
+	TOTP_NOT_CONFIGURED: "De authenticator-app is niet beschikbaar",
+	PASSKEY_NOT_CONFIGURED: "Passkeys zijn niet beschikbaar als tweede factor",
+	PASSKEY_NOT_REGISTERED: "Registreer eerst een passkey",
+	SETUP_ALREADY_STARTED:
+		"Er is tegelijkertijd een andere installatie van tweestapsverificatie gestart. Begin opnieuw.",
+	SECOND_FACTOR_CHANGE_IN_PROGRESS:
+		"Een andere wijziging aan de passkeys of tweestapsverificatie van dit account is nog niet klaar. Probeer het opnieuw.",
+	SECOND_FACTOR_CHANGE_TIMED_OUT:
+		"Deze wijziging van de tweestapsverificatie duurde te lang en is gestopt. Controleer of ze is ingeschakeld en begin dan opnieuw.",
+	TWO_FACTOR_NOT_ENABLED: "Tweestapsverificatie is niet ingeschakeld",
+	BACKUP_CODES_NOT_ENABLED: "Back-upcodes zijn niet ingeschakeld",
+	INVALID_BACKUP_CODE: "De back-upcode is ongeldig",
+	INVALID_CODE: "De code is ongeldig",
+	TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+		"Te veel pogingen. Vraag een nieuwe code aan.",
+	ACCOUNT_TEMPORARILY_LOCKED:
+		"Te veel mislukte pogingen. Je account is tijdelijk vergrendeld. Probeer het later opnieuw.",
+	INVALID_TWO_FACTOR_COOKIE:
+		"De aanmeldstap is niet meer geldig. Meld je opnieuw aan.",
 };
