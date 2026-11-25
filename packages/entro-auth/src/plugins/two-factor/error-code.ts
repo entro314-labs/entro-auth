@@ -26,4 +26,6 @@ export const TWO_FACTOR_ERROR_CODES = defineErrorCodes({
 	INVALID_TWO_FACTOR_COOKIE: "Invalid two factor cookie",
 	SECOND_FACTOR_REQUIRED:
 		"This account has two-factor on. Check a code from its second step instead.",
+	PROVIDER_NOT_LINKED:
+		"This sign-in method is not linked to the account. Sign in another way, then link it from your account.",
 });
