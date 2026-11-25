@@ -95,6 +95,25 @@ A session created from an API key with `enableSessionForAPIKeys` is refused on t
 
 **What to do:** if you call `linkOAuthAccount` directly, pass the session that started the link in the OAuth state. Social link callbacks now require that session.
 
+### More routes require a fresh session
+
+A session is fresh while it signed in less than `session.freshAge` ago (one day by default). These requests now need one, and are refused with 403 `SESSION_NOT_FRESH` otherwise:
+
+* `linkSocial`, including a re-link that only asks an already linked provider for more scopes
+* `changeEmail`, unless `sendChangeEmailConfirmation` has the current address confirm the change
+* `emailOtp.requestEmailChange`, unless `changeEmail.verifyCurrentEmail` asks for a code from the current address
+* With two-factor's `allowPasswordless`, for an account that has no password: `enable`, `disable`, `getTotpUri` and `generateBackupCodes`
+
+`deleteUser` without a password already needed one. It now answers 403 `SESSION_NOT_FRESH` where it answered 400 `SESSION_EXPIRED`.
+
+**What to do:** handle `SESSION_NOT_FRESH` in one place by having the user sign in again, then retry. An account with two-factor on can instead check a code (`verifyTotp`, `verifyOtp`, `verifyBackupCode`) from the signed-in session. If you matched `SESSION_EXPIRED` on `deleteUser`, match `SESSION_NOT_FRESH`.
+
+### A two-factor code checked while signed in counts, and replaces the session
+
+`verifyTotp`, `verifyOtp` and `verifyBackupCode` called from a session that is already signed in now count a wrong code toward the account's lockout. A right code, for an account with two-factor on, replaces the session with a new one and returns its token.
+
+**What to do:** a client that stores the session token itself must take the new one from the response. The replaced session is ended, so OAuth access tokens issued in it, and refresh tokens granted without `offline_access`, end as at a sign-out.
+
 ### Expired verification rows are cleaned up on use
 
 Expired verification rows are now also deleted when a single-use value, such as a magic link, an OTP, or an issued nonce, is used. Before, cleanup ran only when a value was looked up. A lookup that finds an expired row deletes the expired rows for that identifier. Deleting every expired row runs at most once a minute per server instance, after a lookup or a consumed single-use value. `verification.disableCleanup` turns off every one of these deletes.

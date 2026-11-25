@@ -546,7 +546,7 @@ Linking a social provider adds a way of signing in, so `linkSocial` needs a [fre
   ```
 
   <Callout type="info">
-    Newly granted scopes are merged into `account.scope`, so prior grants survive incremental authorization. Sign-in re-authentication and refresh-token responses do not modify `account.scope`.
+    Newly granted scopes are merged into `account.scope`, so prior grants survive incremental authorization. Sign-in re-authentication and refresh-token responses do not modify `account.scope`. Asking for more scopes goes through `linkSocial`, so it needs a fresh session too.
   </Callout>
 
   You can also link accounts using ID tokens directly, without redirecting to the provider's OAuth flow:
