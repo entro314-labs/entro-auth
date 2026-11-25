@@ -56,17 +56,17 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **An unverified sign-up kept its password after someone else verified the address.** A second sign-up for an unverified address that gives a different password now removes the pending one, and is sent its own verification (`sign-up.ts`).
 - **Two-factor gated only password sign-in.** `twoFactor({ enforceOn: "all" })` holds every sign-in path to the second step and marks a held-back redirect with `twoFactorRedirect=true`. The default is still `"credentials"`; flipping it is an open decision.
 - **A held-back callback gave the page nothing to go on.** A redirecting sign-in that is held back now carries `twoFactorRedirect=true` on its address (with `enforceOn: "all"`). The Expo client does not surface it yet.
+- **Codes checked for a live session were not counted.** Wrong ones now count toward the account lockout, and a right one renews the session, which is fresh (`verify-two-factor.ts`).
 
 ### Security
 
-- **Codes checked for a live session are not counted.** `/two-factor/verify-totp` and `verify-backup-code` accept a signed-in session, and the attempt cap and account lockout count only codes given at a sign-in challenge. A stolen session can guess without limit beyond the per-IP rate limit.
 - **A provider account is linked before the second step is passed.** The link to the matching local account is made in the callback, before the two-factor gate holds the session back, so a sign-in that never completes still leaves the provider linked.
 - **A provider profile with an unverified email makes an account and a session.** `disableImplicitSignUp` with `requestSignUp` gates who may sign up, but nothing requires the provider to have verified the address. Nami refuses in `databaseHooks.user.create.before`.
 - **Endpoints without a fresh-session or password requirement:** `/two-factor/get-totp-uri` when `allowPasswordless` is on, `/link-social`, `/unlink-account`, the email-change endpoints (core and email OTP), and the session revocations. A stolen day-old session can change the address by a code sent to the new address and then reset the password by code.
 
 ### Sessions and step-up
 
-- **No step-up primitive.** Freshness is `session.createdAt` only, so proving again means signing in again: a new session row, and the old one to clean up. With two-factor on it is worse: the first step clears the live session cookie, which is lost for good if the second step is abandoned. A code checked for a live session does not refresh freshness either. Wanted: one endpoint that takes a password, an emailed code or a second-factor code and marks the current session fresh.
+- **No step-up primitive.** Freshness is `session.createdAt` only, so proving again means signing in again: a new session row, and the old one to clean up. With two-factor on it is worse: the first step clears the live session cookie, which is lost for good if the second step is abandoned. An account with two-factor on now has one (a right code checked for a live session renews it). Still wanted for the rest: one endpoint that takes a password or an emailed code and renews the current session.
 - **`/list-sessions` needs a fresh session and returns every session token**, and `/revoke-session` takes a token, not an id. An account screen cannot list devices without re-authenticating, or revoke one without holding its token.
 - **No endpoint sets a password from a fresh session.** `/change-password` needs the current one, and `setPassword` is server-only and refuses when one exists. An account made by an emailed code can only get a password through the reset flow.
 - **`/delete-user` with a stale session answers 400 `SESSION_EXPIRED`**, where `freshSessionMiddleware` answers 403 `SESSION_NOT_FRESH` for the same condition.

@@ -235,10 +235,12 @@ describe("two changes to one account's two-factor at the same moment", () => {
 		expect(await rows()).toMatchObject([{ verified: true }]);
 		// Turning two-factor on rotated the session once: one more, one fewer.
 		expect(await sessions()).toBe(before);
-		// Sent again afterwards, the same code is a plain check: nothing rotates.
+		// Sent again afterwards, the same code is a check for a signed-in session:
+		// it turns nothing on, and renews the session one for one.
 		const again = await verify(convertSetCookieToCookie(first.headers));
 		expect(again.status).toBe(200);
-		expect(again.headers.get("set-cookie")).toBeNull();
+		expect(again.headers.get("set-cookie")).toContain("session_token=");
+		expect(await sessions()).toBe(before);
 	});
 
 	it("lets a sign in through with a row from before rows recorded it, whoever holds the claim", async () => {

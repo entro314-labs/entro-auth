@@ -290,7 +290,7 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 					code: "TOTP_NOT_CONFIGURED",
 				});
 			}
-			const { session, valid, invalid, beginAttempt } =
+			const { session, valid, proven, invalid, beginAttempt } =
 				await verifyTwoFactor(ctx);
 			const user = session.user as UserWithTwoFactor;
 			const isSignIn = !session.session;
@@ -315,11 +315,11 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 					TWO_FACTOR_ERROR_CODES.TOTP_NOT_ENABLED,
 				);
 			}
-			if (isSignIn) {
-				await assertTwoFactorNotLocked(ctx, twoFactorTable, twoFactor);
-			}
-			// Enforce the per-challenge attempt budget on the sign-in path. The
-			// re-verify branch (already authenticated) is not gated.
+			// The account's lockout holds for a signed-in session too: its wrong
+			// codes are counted below, or a stolen session could guess without limit.
+			await assertTwoFactorNotLocked(ctx, twoFactorTable, twoFactor);
+			// Enforce the per-challenge attempt budget on the sign-in path. A
+			// signed-in session has no challenge; the lockout is its cap.
 			const attempt = isSignIn
 				? await beginAttempt(DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS)
 				: null;
@@ -340,14 +340,10 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 			}
 			if (!status) {
 				await attempt?.recordFailure();
-				if (isSignIn) {
-					await recordTwoFactorFailure(ctx, twoFactorTable, twoFactor);
-				}
+				await recordTwoFactorFailure(ctx, twoFactorTable, twoFactor);
 				return invalid("INVALID_CODE");
 			}
-			if (isSignIn) {
-				await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
-			}
+			await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 
 			const activeSession = session.session;
 			if (!activeSession) {
@@ -369,10 +365,10 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				return valid(ctx);
 			}
 			// A check by someone signed in to an account that has two-factor
-			// on: nothing changes. Whether it is on is read from the database,
+			// on: nothing about the account changes, and the session is renewed. Whether it is on is read from the database,
 			// since a session can lag behind it.
 			if (twoFactor.verified === true && (await twoFactorIsOn(ctx, user.id))) {
-				return valid(ctx);
+				return proven(ctx);
 			}
 			// Enrollment mode: the row has not been verified yet. This covers a
 			// fresh setup, adding an app to an account that has two-factor on

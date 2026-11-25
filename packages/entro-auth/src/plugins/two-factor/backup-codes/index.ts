@@ -329,7 +329,7 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 					},
 				},
 				async (ctx) => {
-					const { session, valid, beginAttempt } = await verifyTwoFactor(ctx);
+					const { session, proven, beginAttempt } = await verifyTwoFactor(ctx);
 					const user = session.user as UserWithTwoFactor;
 					const isSignIn = !session.session;
 					const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
@@ -347,11 +347,11 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 							TWO_FACTOR_ERROR_CODES.BACKUP_CODES_NOT_ENABLED,
 						);
 					}
-					if (isSignIn) {
-						await assertTwoFactorNotLocked(ctx, twoFactorTable, twoFactor);
-					}
-					// Enforce the per-challenge attempt budget on the sign-in path.
-					// The re-verify branch (already authenticated) is not gated.
+					// The account's lockout holds for a signed-in session too, whose
+					// wrong codes are counted below.
+					await assertTwoFactorNotLocked(ctx, twoFactorTable, twoFactor);
+					// Enforce the per-challenge attempt budget on the sign-in path. A
+					// signed-in session has no challenge; the lockout is its cap.
 					const attempt = isSignIn
 						? await beginAttempt(DEFAULT_TWO_FACTOR_ALLOWED_ATTEMPTS)
 						: null;
@@ -372,9 +372,7 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 					}
 					if (!validate.status || !validate.updated) {
 						await attempt?.recordFailure();
-						if (isSignIn) {
-							await recordTwoFactorFailure(ctx, twoFactorTable, twoFactor);
-						}
+						await recordTwoFactorFailure(ctx, twoFactorTable, twoFactor);
 						throw APIError.from(
 							"UNAUTHORIZED",
 							TWO_FACTOR_ERROR_CODES.INVALID_BACKUP_CODE,
@@ -409,11 +407,9 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 						});
 					}
 
-					if (isSignIn) {
-						await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
-					}
+					await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 					if (!ctx.body.disableSession) {
-						return valid(ctx);
+						return proven(ctx);
 					}
 					return ctx.json({
 						token: session.session?.token,
