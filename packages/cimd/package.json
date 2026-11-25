@@ -69,7 +69,7 @@
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/server": "2.4.0",
     "@entro314labs/entro-auth": "workspace:*",
-    "listhen": "^1.9.0",
+    "listhen": "^1.10.1",
     "tsdown": "catalog:"
   },
   "peerDependencies": {

@@ -81,7 +81,7 @@
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-memory-adapter": "workspace:*",
     "@entro314labs/entro-auth": "workspace:*",
-    "listhen": "^1.9.0",
+    "listhen": "^1.10.1",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
