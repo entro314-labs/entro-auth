@@ -1,7 +1,7 @@
+import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins";
 import { emailOTP } from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import { describe, expect, it } from "vitest";
 import { cookieJar } from "./cookie-jar";
 import { signUpHandlers } from "./sign-up";

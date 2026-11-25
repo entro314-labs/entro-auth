@@ -8,13 +8,13 @@ import {
 	withSupabaseJwtClaims,
 } from "@capydb/drizzle";
 import { entroAuth } from "@entro314labs/entro-auth";
-import { getMigrations } from "@entro314labs/entro-auth/db/migration";
 import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import {
 	runWithAdapter,
 	runWithTransaction,
 } from "@entro314labs/entro-auth-core/context";
 import { generateDrizzleSchema } from "@entro314labs/entro-auth-drizzle-adapter/generate-schema";
+import { getMigrations } from "@entro314labs/entro-auth/db/migration";
 import { Kysely, PostgresDialect } from "kysely";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

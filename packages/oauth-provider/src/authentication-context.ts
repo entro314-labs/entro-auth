@@ -1,5 +1,5 @@
-import type { Session, User } from "@entro314labs/entro-auth/types";
 import { logger } from "@entro314labs/entro-auth-core/env";
+import type { Session, User } from "@entro314labs/entro-auth/types";
 import { APIError } from "better-call";
 import { getRequestedAcrValues } from "./claims-request";
 import type {

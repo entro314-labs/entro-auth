@@ -1,4 +1,3 @@
-import { getAuthTables } from "@entro314labs/entro-auth/db";
 import type {
 	Awaitable,
 	EntroAuthOptions,
@@ -9,6 +8,7 @@ import {
 	initGetModelName,
 } from "@entro314labs/entro-auth-core/db/adapter";
 import { TTY_COLORS } from "@entro314labs/entro-auth-core/env";
+import { getAuthTables } from "@entro314labs/entro-auth/db";
 import { afterAll, beforeAll, describe } from "vitest";
 import type { createTestSuite, TestSuiteStats } from "./create-test-suite";
 

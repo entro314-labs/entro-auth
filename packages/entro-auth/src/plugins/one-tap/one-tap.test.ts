@@ -2,12 +2,12 @@
 
 import type { BetterFetch } from "@better-fetch/fetch";
 import { betterFetch, createFetch } from "@better-fetch/fetch";
-import type { oneTap as oneTapFromSubpath } from "@entro314labs/entro-auth/plugins/one-tap";
 import type {
 	ClientStore,
 	EntroAuthClientPlugin,
 } from "@entro314labs/entro-auth-core";
 import type { GoogleProfile } from "@entro314labs/entro-auth-core/social-providers";
+import type { oneTap as oneTapFromSubpath } from "@entro314labs/entro-auth/plugins/one-tap";
 import { jwtVerify } from "jose";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import * as z from "zod";

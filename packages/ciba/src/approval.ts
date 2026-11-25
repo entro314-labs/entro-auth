@@ -1,7 +1,3 @@
-import {
-	createAuthEndpoint,
-	getSessionFromCtx,
-} from "@entro314labs/entro-auth/api";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import type {
@@ -15,6 +11,10 @@ import {
 	LEVEL_0_ACR,
 	parseScopes,
 } from "@entro314labs/entro-auth-oauth-provider/internal";
+import {
+	createAuthEndpoint,
+	getSessionFromCtx,
+} from "@entro314labs/entro-auth/api";
 import * as z from "zod";
 import {
 	readAuthorizationDetails,

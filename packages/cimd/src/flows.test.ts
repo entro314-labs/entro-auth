@@ -1,8 +1,3 @@
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
 import {
 	CLIENT_ASSERTION_TYPE,
 	signPrivateKeyJwtClientAssertion,
@@ -16,6 +11,11 @@ import {
 	oauthProvider,
 } from "@entro314labs/entro-auth-oauth-provider";
 import { oauthProviderClient } from "@entro314labs/entro-auth-oauth-provider/client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
 import { APIError } from "better-call";
 import type { Listener } from "listhen";
 import { listen } from "listhen";

@@ -2,6 +2,21 @@ import type {
 	PrivateKeyJwtSigningAlgorithm,
 	TokenEndpointAuth,
 } from "@entro314labs/entro-auth";
+import { HIDE_METADATA } from "@entro314labs/entro-auth-core/api";
+import {
+	getCurrentAdapter,
+	runWithTransaction,
+} from "@entro314labs/entro-auth-core/context";
+import {
+	authorizationCodeRequest,
+	createAuthorizationURL,
+	createPrivateKeyJwtClientAssertionGetter,
+	getOAuth2Tokens,
+	PRIVATE_KEY_JWT_SIGNING_ALGORITHMS,
+	parseStringBoolean,
+} from "@entro314labs/entro-auth-core/oauth2";
+import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
+import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import {
 	APIError,
 	addOAuthServerContext,
@@ -21,21 +36,6 @@ import {
 	handleOAuthUserInfo,
 	parseState,
 } from "@entro314labs/entro-auth/oauth2";
-import { HIDE_METADATA } from "@entro314labs/entro-auth-core/api";
-import {
-	getCurrentAdapter,
-	runWithTransaction,
-} from "@entro314labs/entro-auth-core/context";
-import {
-	authorizationCodeRequest,
-	createAuthorizationURL,
-	createPrivateKeyJwtClientAssertionGetter,
-	getOAuth2Tokens,
-	PRIVATE_KEY_JWT_SIGNING_ALGORITHMS,
-	parseStringBoolean,
-} from "@entro314labs/entro-auth-core/oauth2";
-import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
-import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import type { BindingContext } from "samlify/types/src/entity";
 import type { RequestInfo } from "samlify/types/src/types";
 import * as z from "zod";
@@ -59,8 +59,8 @@ import {
 	SSO_PROVIDER_STATE_KEY,
 } from "../provider-reference";
 import { validateCertSources, validateConfigAlgorithms } from "../saml";
-import { SAML_ERROR_CODES } from "../saml/error-codes";
 import { generateRelayState } from "../saml-state";
+import { SAML_ERROR_CODES } from "../saml/error-codes";
 import type {
 	AuthnRequestRecord,
 	InferSSOProvider,

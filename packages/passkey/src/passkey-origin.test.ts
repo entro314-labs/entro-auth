@@ -1,5 +1,5 @@
-import { getTestInstance } from "@entro314labs/entro-auth/test";
 import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Passkey } from ".";
 import { passkey } from ".";

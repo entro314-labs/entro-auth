@@ -1,7 +1,7 @@
-import { isAPIError } from "@entro314labs/entro-auth/api";
-import { stripAccessTokenAuthorizationScheme } from "@entro314labs/entro-auth/oauth2";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { logger } from "@entro314labs/entro-auth-core/env";
+import { isAPIError } from "@entro314labs/entro-auth/api";
+import { stripAccessTokenAuthorizationScheme } from "@entro314labs/entro-auth/oauth2";
 import { APIError } from "better-call";
 import {
 	destructureCredentials,

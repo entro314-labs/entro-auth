@@ -1,5 +1,5 @@
-import { mergeSchema } from "@entro314labs/entro-auth/db";
 import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import { mergeSchema } from "@entro314labs/entro-auth/db";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import {
 	deletePasskey,

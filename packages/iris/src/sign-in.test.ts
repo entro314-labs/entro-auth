@@ -1,3 +1,5 @@
+import { passkey } from "@entro314labs/entro-auth-passkey";
+import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
 import {
 	emailOTPClient,
 	magicLinkClient,
@@ -11,8 +13,6 @@ import {
 	username,
 } from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import { passkey } from "@entro314labs/entro-auth-passkey";
-import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
 import { describe, expect, it } from "vitest";
 import { cookieJar } from "./cookie-jar";
 import { toResult } from "./response";

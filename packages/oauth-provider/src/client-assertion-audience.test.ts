@@ -1,9 +1,9 @@
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { CLIENT_ASSERTION_TYPE } from "@entro314labs/entro-auth-core/oauth2";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import { generateCodeChallenge } from "@entro314labs/entro-auth/oauth2";
 import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { CLIENT_ASSERTION_TYPE } from "@entro314labs/entro-auth-core/oauth2";
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from "jose";
 import { describe, expect, it } from "vitest";
 import { oauthProvider } from "./oauth";

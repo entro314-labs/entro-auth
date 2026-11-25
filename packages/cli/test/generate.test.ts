@@ -4,13 +4,13 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
 import { entroAuth } from "@entro314labs/entro-auth";
-import { drizzleAdapter } from "@entro314labs/entro-auth/adapters/drizzle";
-import { twoFactor, username } from "@entro314labs/entro-auth/plugins";
 import type {
 	EntroAuthOptions,
 	EntroAuthPlugin,
 } from "@entro314labs/entro-auth-core";
 import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
+import { drizzleAdapter } from "@entro314labs/entro-auth/adapters/drizzle";
+import { twoFactor, username } from "@entro314labs/entro-auth/plugins";
 import Database from "better-sqlite3";
 import prompts from "prompts";
 import { afterEach, describe, expect, it, vi } from "vitest";

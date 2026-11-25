@@ -1,3 +1,6 @@
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { defineRequestState } from "@entro314labs/entro-auth-core/context";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import type { DispatchContext } from "@entro314labs/entro-auth/api";
 import {
 	APIError,
@@ -11,9 +14,6 @@ import {
 import { parseSetCookieHeader } from "@entro314labs/entro-auth/cookies";
 import { mergeSchema } from "@entro314labs/entro-auth/db";
 import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { defineRequestState } from "@entro314labs/entro-auth-core/context";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
 import type { AuthorizeEndpointSettings } from "./authorize";
 import {

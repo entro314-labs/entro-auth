@@ -1,8 +1,8 @@
 import { EventEmitter } from "node:events";
 import { Readable } from "node:stream";
+import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
 import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
 import { describe, expect, it, vi } from "vitest";
 import { cimd } from "./index";
 

@@ -1,5 +1,5 @@
-import { mergeSchema } from "@entro314labs/entro-auth/db";
 import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import { mergeSchema } from "@entro314labs/entro-auth/db";
 import { AGENT_AUTH_ERROR_CODES } from "./errors";
 import { createAgentAuthBeforeHook } from "./middleware";
 import { createAgentRoutes } from "./routes";

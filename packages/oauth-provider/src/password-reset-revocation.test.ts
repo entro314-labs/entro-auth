@@ -1,3 +1,4 @@
+import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import {
 	authorizationCodeRequest,
@@ -7,7 +8,6 @@ import {
 import { emailOTP } from "@entro314labs/entro-auth/plugins";
 import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProvider } from "./oauth";

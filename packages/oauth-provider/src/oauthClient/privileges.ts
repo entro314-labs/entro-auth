@@ -1,6 +1,6 @@
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type { getSessionFromCtx } from "@entro314labs/entro-auth/api";
 import { APIError } from "@entro314labs/entro-auth/api";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type { OAuthOptions, Scope } from "../types";
 
 /**

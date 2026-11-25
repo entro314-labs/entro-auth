@@ -1,3 +1,4 @@
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import type {
 	ResourceRequestInput,
 	VerifyAccessTokenRequestOptions,
@@ -12,7 +13,6 @@ import type {
 	EntroAuthClientPlugin,
 	EntroAuthOptions,
 } from "@entro314labs/entro-auth/types";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { APIError } from "better-call";
 import type { JWTPayload, JWTVerifyOptions } from "jose";
 import { getIssuerForms, validateIssuerUrl } from "./issuer";

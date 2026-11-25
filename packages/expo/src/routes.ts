@@ -1,8 +1,8 @@
-import { APIError, createAuthEndpoint } from "@entro314labs/entro-auth/api";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { HIDE_METADATA } from "@entro314labs/entro-auth-core/api";
 import type { OAuthProvider } from "@entro314labs/entro-auth-core/oauth2";
 import { getAuthStateVerificationIdentifier } from "@entro314labs/entro-auth-core/utils/state";
+import { APIError, createAuthEndpoint } from "@entro314labs/entro-auth/api";
 import * as z from "zod";
 
 /**

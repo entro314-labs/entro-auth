@@ -5,9 +5,9 @@ import type {
 	EntroAuthOptions,
 	User,
 } from "@entro314labs/entro-auth";
-import { getHttpTestInstance } from "@entro314labs/entro-auth/test";
 import { kyselyAdapter } from "@entro314labs/entro-auth-kysely-adapter";
 import { NodeSqliteDialect } from "@entro314labs/entro-auth-kysely-adapter/node-sqlite-dialect";
+import { getHttpTestInstance } from "@entro314labs/entro-auth/test";
 import { Kysely } from "kysely";
 import { OAuth2Server } from "oauth2-mock-server";
 import {

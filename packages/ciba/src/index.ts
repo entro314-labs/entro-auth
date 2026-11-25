@@ -1,8 +1,8 @@
 import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
-import { mergeSchema } from "@entro314labs/entro-auth/db";
 import type { OAuthProviderExtension } from "@entro314labs/entro-auth-oauth-provider";
 import { extendOAuthProvider } from "@entro314labs/entro-auth-oauth-provider";
 import { getAuthEndpointUrl } from "@entro314labs/entro-auth-oauth-provider/internal";
+import { mergeSchema } from "@entro314labs/entro-auth/db";
 import {
 	cibaApprovalRequest,
 	createCompleteCibaRequest,

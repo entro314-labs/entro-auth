@@ -1,8 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import Link from "next/link";
 import { useTheme } from "next-themes";
+import Link from "next/link";
 import {
 	useCallback,
 	useEffect,

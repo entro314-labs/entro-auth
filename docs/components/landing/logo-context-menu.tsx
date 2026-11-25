@@ -1,8 +1,8 @@
 "use client";
 
 import { Code, Download, Palette, Type } from "lucide-react";
-import Link from "next/link";
 import { useTheme } from "next-themes";
+import Link from "next/link";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";

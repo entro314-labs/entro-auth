@@ -15,6 +15,9 @@ import type {
 	Verification,
 } from "@entro314labs/entro-auth";
 import { entroAuth } from "@entro314labs/entro-auth";
+import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
+import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
+import { NodeSqliteDialect } from "@entro314labs/entro-auth-kysely-adapter/node-sqlite-dialect";
 import { memoryAdapter } from "@entro314labs/entro-auth/adapters/memory";
 import { APIError } from "@entro314labs/entro-auth/api";
 import { createAuthClient } from "@entro314labs/entro-auth/client";
@@ -27,9 +30,6 @@ import {
 	getHttpTestInstance,
 	getTestInstance,
 } from "@entro314labs/entro-auth/test";
-import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
-import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
-import { NodeSqliteDialect } from "@entro314labs/entro-auth-kysely-adapter/node-sqlite-dialect";
 import bodyParser from "body-parser";
 import type {
 	Application as ExpressApp,

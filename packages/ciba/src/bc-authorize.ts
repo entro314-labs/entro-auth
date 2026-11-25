@@ -1,8 +1,3 @@
-import { APIError, isAPIError } from "@entro314labs/entro-auth/api";
-import {
-	generateRandomString,
-	symmetricEncrypt,
-} from "@entro314labs/entro-auth/crypto";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type {
 	OAuthActorClaim,
@@ -20,6 +15,11 @@ import {
 	resolveResourcePolicy,
 	toResourceList,
 } from "@entro314labs/entro-auth-oauth-provider/internal";
+import { APIError, isAPIError } from "@entro314labs/entro-auth/api";
+import {
+	generateRandomString,
+	symmetricEncrypt,
+} from "@entro314labs/entro-auth/crypto";
 import * as z from "zod";
 import { parseActor } from "./actor";
 import { toPendingRequest } from "./approval";

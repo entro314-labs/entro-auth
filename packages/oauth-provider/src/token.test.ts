@@ -1,3 +1,6 @@
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { clientCredentialsTokenRequest } from "@entro314labs/entro-auth-core/oauth2";
+import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { APIError, createAuthEndpoint } from "@entro314labs/entro-auth/api";
 import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
@@ -10,9 +13,6 @@ import {
 import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { clientCredentialsTokenRequest } from "@entro314labs/entro-auth-core/oauth2";
-import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { base64url, createLocalJWKSet, decodeJwt, jwtVerify } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";

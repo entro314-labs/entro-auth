@@ -1,7 +1,7 @@
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
 import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
 import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { oauthProvider } from "./oauth";
 import { resetSeedStateForTests } from "./resources";
