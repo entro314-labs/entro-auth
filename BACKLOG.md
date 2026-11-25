@@ -49,11 +49,14 @@ Passkeys were run on 2026-11-25 in the BizAtlas Worker, in a headless Chrome wit
 
 ## Found by the second dogfood (Nami, 2026-11-25)
 
-Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Auth on a branch: the Kysely adapter in a Postgres schema of its own, emailed codes, Google and Apple, two-factor with an authenticator app, the Expo client, and the MCP authorization server. Nothing here is fixed in the fork yet; Nami works around each one in its own configuration.
+Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Auth on a branch: the Kysely adapter in a Postgres schema of its own, emailed codes, Google and Apple, two-factor with an authenticator app, the Expo client, and the MCP authorization server. Nami works around each one in its own configuration, on the beta it was built against; what the fork has fixed since is listed first.
+
+### Fixed since
+
+- **An unverified sign-up kept its password after someone else verified the address.** A second sign-up for an unverified address that gives a different password now removes the pending one, and is sent its own verification (`sign-up.ts`).
 
 ### Security
 
-- **An unverified sign-up keeps its password after someone else verifies the address.** `/sign-up/email` with `requireEmailVerification` stores the password on an unverified account. If the address's owner later confirms it with `/email-otp/verify-email` (their own repeated sign-up answers a fake 200, sends no new code and does not replace the password), the first registrant's password still signs in. `/sign-in/email-otp` does clear the password on first verification; `verify-email` and a repeated sign-up do not. Fix: clear or replace the credential of an unverified account whenever the address is verified without proof of that password, and on a repeated sign-up before verification.
 - **Two-factor gates only password sign-in.** The sign-in gate matches `/sign-in/email`, `/sign-in/username` and `/sign-in/phone-number`. With email OTP, magic links or social providers on, an account with two-factor enabled gets a full session from an emailed code or a provider callback. Nami reused the plugin's own gate handler with a wider matcher (`/sign-in/email-otp`, `/sign-in/social`, `/callback/:id`), which works because the gate set is keyed on the handler. Fix: gate every path that creates a session, or make the matcher an option.
 - **Codes checked for a live session are not counted.** `/two-factor/verify-totp` and `verify-backup-code` accept a signed-in session, and the attempt cap and account lockout count only codes given at a sign-in challenge. A stolen session can guess without limit beyond the per-IP rate limit.
 - **A provider account is linked before the second step is passed.** The link to the matching local account is made in the callback, before the two-factor gate holds the session back, so a sign-in that never completes still leaves the provider linked.

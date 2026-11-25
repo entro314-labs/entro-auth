@@ -299,6 +299,46 @@ export const signUpEmail = <O extends EntroAuthOptions>() =>
 					});
 				};
 
+				const shouldSendVerificationEmail =
+					ctx.context.options.emailVerification?.sendOnSignUp ??
+					ctx.context.options.emailAndPassword.requireEmailVerification;
+				const sendVerificationEmail =
+					ctx.context.options.emailVerification?.sendVerificationEmail;
+				const queueVerificationEmail = async (user: User) => {
+					if (!shouldSendVerificationEmail || !sendVerificationEmail) {
+						return;
+					}
+					// The transaction can roll back or, on MongoDB, run again, so the
+					// email waits for the commit. The token is minted then, so the wait
+					// doesn't use up its expiry. A throw after the commit is logged.
+					const callbackURL = body.callbackURL
+						? encodeURIComponent(body.callbackURL)
+						: encodeURIComponent("/");
+					const request = safeCloneRequest(ctx.request);
+					await queueAfterTransactionHook(
+						async () => {
+							const token = await createEmailVerificationToken(
+								ctx.context.secret,
+								user.email,
+								undefined,
+								ctx.context.options.emailVerification?.expiresIn,
+								{ userId: user.id },
+							);
+							const url = `${ctx.context.baseURL}/verify-email?token=${token}&callbackURL=${callbackURL}`;
+							await ctx.context.runInBackgroundOrAwait(
+								sendVerificationEmail({ user, url, token }, request),
+							);
+						},
+						{
+							onError: (error) =>
+								ctx.context.logger.error(
+									"Failed to send the sign-up verification email",
+									error,
+								),
+						},
+					);
+				};
+
 				const dbUser =
 					await ctx.context.internalAdapter.findUserByEmail(normalizedEmail);
 				if (dbUser?.user) {
@@ -306,11 +346,47 @@ export const signUpEmail = <O extends EntroAuthOptions>() =>
 						`Sign-up attempt for existing email: ${email}`,
 					);
 					if (shouldReturnGenericDuplicateResponse) {
-						/**
-						 * Hash the password to reduce timing differences
-						 * between existing and non-existing emails.
-						 */
-						await ctx.context.password.hash(password);
+						const unconfirmed =
+							!dbUser.user.emailVerified &&
+							ctx.context.options.emailAndPassword.requireEmailVerification;
+						const pending = unconfirmed
+							? await ctx.context.internalAdapter.findCredentialAccount(
+									dbUser.user.id,
+								)
+							: null;
+						if (pending?.password) {
+							/**
+							 * An address nobody has confirmed, signed up for again. Its
+							 * pending password proves nothing about who holds the address,
+							 * and the two sign-ups may be two people, of whom at most one
+							 * owns it. The password stays only while they agree on it;
+							 * otherwise the account keeps none, so whoever confirms the
+							 * address inherits no password another party chose, and sets
+							 * their own by resetting it. An account that cannot sign in
+							 * before it is confirmed loses nothing else by this.
+							 *
+							 * Checking the password costs what hashing one does, which keeps
+							 * this answer as slow as a new sign-up's.
+							 */
+							const agrees = await ctx.context.password.verify({
+								hash: pending.password,
+								password,
+							});
+							if (!agrees) {
+								await ctx.context.internalAdapter.deleteAccount(pending.id);
+							}
+						} else {
+							/**
+							 * Hash the password to reduce timing differences
+							 * between existing and non-existing emails.
+							 */
+							await ctx.context.password.hash(password);
+						}
+						if (unconfirmed) {
+							// The address's owner may be the one signing up now: they are
+							// sent the verification a new sign-up would get.
+							await queueVerificationEmail(dbUser.user);
+						}
 						const onExistingUserSignUp =
 							ctx.context.options.emailAndPassword?.onExistingUserSignUp;
 						if (onExistingUserSignUp) {
@@ -395,43 +471,7 @@ export const signUpEmail = <O extends EntroAuthOptions>() =>
 					accountId: createdUser.id,
 					password: hash,
 				});
-				const shouldSendVerificationEmail =
-					ctx.context.options.emailVerification?.sendOnSignUp ??
-					ctx.context.options.emailAndPassword.requireEmailVerification;
-				const sendVerificationEmail =
-					ctx.context.options.emailVerification?.sendVerificationEmail;
-				if (shouldSendVerificationEmail && sendVerificationEmail) {
-					// The transaction can roll back or, on MongoDB, run again, so the
-					// email waits for the commit. The token is minted then, so the wait
-					// doesn't use up its expiry. A throw after the commit is logged.
-					const user = createdUser;
-					const callbackURL = body.callbackURL
-						? encodeURIComponent(body.callbackURL)
-						: encodeURIComponent("/");
-					const request = safeCloneRequest(ctx.request);
-					await queueAfterTransactionHook(
-						async () => {
-							const token = await createEmailVerificationToken(
-								ctx.context.secret,
-								user.email,
-								undefined,
-								ctx.context.options.emailVerification?.expiresIn,
-								{ userId: user.id },
-							);
-							const url = `${ctx.context.baseURL}/verify-email?token=${token}&callbackURL=${callbackURL}`;
-							await ctx.context.runInBackgroundOrAwait(
-								sendVerificationEmail({ user, url, token }, request),
-							);
-						},
-						{
-							onError: (error) =>
-								ctx.context.logger.error(
-									"Failed to send the sign-up verification email",
-									error,
-								),
-						},
-					);
-				}
+				await queueVerificationEmail(createdUser);
 
 				if (shouldSkipAutoSignIn) {
 					return ctx.json({
