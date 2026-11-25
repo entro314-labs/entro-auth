@@ -21,6 +21,7 @@ import { signJWT, symmetricDecrypt, symmetricEncrypt } from "../../crypto";
 import { deriveEncryptionKey } from "../../crypto/purpose";
 import { getTestInstance } from "../../test-utils/test-instance";
 import { DEFAULT_SECRET } from "../../utils/constants";
+import { twoFactor } from "../two-factor";
 import { oAuthProxy } from ".";
 
 let testIdToken: string;
@@ -941,6 +942,99 @@ describe("oauth-proxy", async () => {
 
 			expect(encryptedProfile).toBeTruthy();
 		});
+
+		/**
+		 * The preview finishes the sign-in on its own endpoints, not on
+		 * `/callback/:id`. An account with two-factor on has to be held to the
+		 * second step there as on every other way in, or the proxy would be a
+		 * way round it.
+		 */
+		it.each(["/oauth-proxy-callback", "/callback/google/oauth-proxy"])(
+			"holds a sign-in finished at %s to the second step",
+			async (path) => {
+				const production = await getTestInstance(
+					{
+						baseURL: "http://localhost:3000",
+						plugins: [oAuthProxy()],
+						socialProviders: {
+							google: { clientId: "test", clientSecret: "test" },
+						},
+					},
+					{ disableTestUser: true },
+				);
+				const preview = await getTestInstance(
+					{
+						baseURL: "http://preview.example.com",
+						plugins: [
+							oAuthProxy({ productionURL: "http://localhost:3000" }),
+							twoFactor(),
+						],
+						socialProviders: {
+							google: { clientId: "test", clientSecret: "test" },
+						},
+					},
+					{ disableTestUser: true },
+				);
+				// On the preview: the account the provider's profile belongs to,
+				// with the provider linked and two-factor on.
+				const previewCtx = await preview.auth.$context;
+				const owner = await previewCtx.internalAdapter.createUser(
+					{
+						email: "user@email.com",
+						name: "First Last",
+						emailVerified: true,
+						twoFactorEnabled: true,
+					},
+					{ method: "admin" },
+				);
+				await previewCtx.internalAdapter.linkAccount({
+					userId: owner.id,
+					providerId: "google",
+					accountId: "1234567890",
+				});
+
+				const started = await preview.client.signIn.social(
+					{ provider: "google", callbackURL: "/dashboard" },
+					{ throw: true },
+				);
+				const state = new URL(started.url!).searchParams.get("state");
+				let encryptedProfile: string | null = null;
+				let callbackURL: string | null = null;
+				await production.client.$fetch(
+					`/callback/google?code=test&state=${state}`,
+					{
+						onError(context) {
+							const location = context.response.headers.get("location");
+							if (location?.includes("profile=")) {
+								const url = new URL(location);
+								encryptedProfile = url.searchParams.get("profile");
+								callbackURL = url.searchParams.get("callbackURL");
+							}
+						},
+					},
+				);
+				expect(encryptedProfile).toBeTruthy();
+
+				let location = "";
+				let cookies = "";
+				await preview.client.$fetch(
+					`${path}?callbackURL=${encodeURIComponent(callbackURL!)}&profile=${encodeURIComponent(encryptedProfile!)}`,
+					{
+						onError(context) {
+							location = context.response.headers.get("location") ?? "";
+							cookies = context.response.headers.getSetCookie().join("; ");
+						},
+					},
+				);
+				const sentTo = new URL(location, "http://preview.example.com");
+				expect(sentTo.pathname).toBe("/dashboard");
+				expect(sentTo.searchParams.get("twoFactorRedirect")).toBe("true");
+				expect(cookies).not.toMatch(/session_token=[^;]/);
+				expect(await previewCtx.internalAdapter.listSessions(owner.id)).toEqual(
+					[],
+				);
+			},
+		);
 
 		it("should create user/session on preview from profile data", async () => {
 			// Production instance - handles OAuth callback

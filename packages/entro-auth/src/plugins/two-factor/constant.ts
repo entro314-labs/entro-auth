@@ -42,6 +42,9 @@ export const ALL_SIGN_IN_PATHS = [
 	"/magic-link/verify",
 	"/sign-in/social",
 	"/callback/:id",
+	// The OAuth proxy finishes a provider sign-in on endpoints of its own.
+	"/callback/:id/oauth-proxy",
+	"/oauth-proxy-callback",
 	"/one-tap/callback",
 	"/siwe/verify",
 	"/phone-number/verify",
