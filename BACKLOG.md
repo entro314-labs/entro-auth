@@ -63,6 +63,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **The origin check is off under `NODE_ENV=test`.** Kept (the suite and upstream rely on it) and documented in `reference/security.mdx`: set `advanced.disableOriginCheck: false` to test `trustedOrigins`.
 - **The Expo client had no helper for a bearer token.** `authClient.getBearerToken()` returns the signed session token for an `Authorization` header; the Expo guide shows it, and the bearer plugin's docs now say what `set-auth-token` carries and what `requireSignature` needs.
 - **Apple's client secret had to be signed and re-signed by the application.** The provider takes `signingKey: { teamId, keyId, privateKey }` and signs the secret itself, renewing it before it ends.
+- **The i18n cookie strategy matched only an exact locale key.** Every strategy now matches a tag, then its language (`el-GR` → `el`), and a dictionary keyed by a full tag is reachable from the header.
 
 ### Security
 
@@ -87,7 +88,6 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **The Kysely adapter cannot share a postgres-js client that returns timestamps as strings.** Sign-up fails with `FAILED_TO_CREATE_USER`. It needs a client of its own.
 - **`generate` for Kysely connects to the database** and prints a bare `ECONNREFUSED` when it cannot, and it writes plain `CREATE` statements. An `--if-not-exists` flag would suit a project with one repeatable schema file.
 - **Locale packs cover core codes only.** The email OTP and two-factor refusals come back in English (the same item as in the first dogfood). An `APIError` thrown from another plugin's before-hook is not translated at all.
-- **The i18n cookie strategy** matches the cookie's value to a locale key exactly; a site whose cookie holds a tag (`el-GR`) needs the callback strategy.
 - **The client's `$fetch` error type has no `code`**, though the body carries it. A caller can name it (`authClient.$fetch<Data, { code?: string }>(…)`); the typed methods already have it. Left: changing the default touches the type of every plugin's fetch.
 
 ### Expo
