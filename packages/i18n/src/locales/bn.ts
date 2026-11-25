@@ -60,6 +60,7 @@ export const bn: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"POST মেথডের জন্য সেশন কনফিগারেশনে deferSessionRefresh সক্রিয় থাকা প্রয়োজন",
 	BODY_MUST_BE_AN_OBJECT: "বডি অবশ্যই একটি অবজেক্ট হতে হবে",
+	TOO_MANY_REQUESTS: "অনেক বেশি অনুরোধ। পরে আবার চেষ্টা করুন।",
 	// Email OTP plugin
 	OTP_EXPIRED: "কোডের মেয়াদ শেষ হয়ে গেছে",
 	INVALID_OTP: "কোডটি সঠিক নয়",
@@ -249,6 +250,7 @@ export const bn: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "সাইন আপ করতে আমন্ত্রণ প্রয়োজন",
 	INVALID_INVITATION: "আমন্ত্রণটি বৈধ নয় বা এর মেয়াদ শেষ হয়ে গেছে",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST: "আপনার অপেক্ষমাণ তালিকা পরিচালনা করার অনুমতি নেই",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"পাসকির অরিজিন কনফিগার করা নেই। পাসকি প্লাগইনের `origin` অপশন সেট করুন অথবা `baseURL` কনফিগার করুন।",
@@ -315,4 +317,77 @@ export const bn: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"আপনার দেওয়া পাসওয়ার্ডটি ফাঁস হয়ে গেছে। অনুগ্রহ করে অন্য একটি পাসওয়ার্ড বেছে নিন।",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata অবশ্যই একটি অবজেক্ট বা undefined হতে হবে",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillInterval দেওয়া হলে refillAmount আবশ্যক",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillAmount দেওয়া হলে refillInterval আবশ্যক",
+	USER_BANNED: "ব্যবহারকারীকে নিষিদ্ধ করা হয়েছে",
+	UNAUTHORIZED_SESSION: "অননুমোদিত বা অবৈধ সেশন",
+	KEY_NOT_FOUND: "API কী পাওয়া যায়নি",
+	KEY_DISABLED: "API কী বন্ধ আছে",
+	KEY_EXPIRED: "API কী-এর মেয়াদ শেষ হয়ে গেছে",
+	USAGE_EXCEEDED: "API কী-এর ব্যবহারের সীমা পূর্ণ হয়েছে",
+	KEY_NOT_RECOVERABLE: "API কী পুনরুদ্ধার করা যাবে না",
+	EXPIRES_IN_IS_TOO_SMALL: "expiresIn পূর্বনির্ধারিত সর্বনিম্ন মানের চেয়ে ছোট।",
+	EXPIRES_IN_IS_TOO_LARGE: "expiresIn পূর্বনির্ধারিত সর্বোচ্চ মানের চেয়ে বড়।",
+	INVALID_REMAINING: "অবশিষ্ট সংখ্যা হয় অনেক বড়, নয়তো অনেক ছোট।",
+	INVALID_PREFIX_LENGTH: "প্রিফিক্সের দৈর্ঘ্য হয় অনেক বড়, নয়তো অনেক ছোট।",
+	INVALID_NAME_LENGTH: "নামের দৈর্ঘ্য হয় অনেক বড়, নয়তো অনেক ছোট।",
+	METADATA_DISABLED: "metadata বন্ধ আছে।",
+	RATE_LIMIT_EXCEEDED: "রেট লিমিট ছাড়িয়ে গেছে।",
+	NO_VALUES_TO_UPDATE: "আপডেট করার মতো কোনো মান নেই।",
+	KEY_DISABLED_EXPIRATION: "কী-এর মেয়াদের কাস্টম মান বন্ধ আছে।",
+	INVALID_API_KEY: "অবৈধ API কী।",
+	INVALID_USER_ID_FROM_API_KEY: "API কী থেকে পাওয়া ব্যবহারকারীর ID অবৈধ।",
+	INVALID_REFERENCE_ID_FROM_API_KEY: "API কী থেকে পাওয়া রেফারেন্স ID অবৈধ।",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"API কী গেটার একটি অবৈধ ধরনের কী ফেরত দিয়েছে। string প্রত্যাশিত।",
+	SERVER_ONLY_PROPERTY:
+		"আপনি যে প্রপার্টি সেট করার চেষ্টা করছেন, তা শুধু সার্ভারের auth ইনস্ট্যান্স থেকেই সেট করা যায়।",
+	FAILED_TO_UPDATE_API_KEY: "API কী আপডেট করতে ব্যর্থ",
+	NAME_REQUIRED: "API কী-এর নাম আবশ্যক।",
+	ORGANIZATION_ID_REQUIRED: "সংস্থার মালিকানাধীন API কী-এর জন্য সংস্থার ID আবশ্যক।",
+	USER_NOT_MEMBER_OF_ORGANIZATION: "আপনি এই API কী-এর মালিক সংস্থার সদস্য নন।",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"সংস্থার API কী-তে এই কাজটি সম্পাদন করার অনুমতি আপনার নেই।",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"কোনো ডিফল্ট api-key কনফিগারেশন পাওয়া যায়নি।",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"সংস্থার মালিকানাধীন API কী-এর জন্য সংস্থা প্লাগইন প্রয়োজন। অনুগ্রহ করে সংস্থা প্লাগইনটি ইনস্টল ও কনফিগার করুন।",
+	// CIBA plugin
+	INVALID_SCOPE: "অনুরোধ করা স্কোপে অবশ্যই 'openid' থাকতে হবে",
+	RESOURCE_DROPS_OPENID: "অনুরোধ করা রিসোর্সগুলো 'openid' স্কোপ অনুমোদন করে না",
+	UNAPPROVED_RESOURCE: "অনুরোধ করা রিসোর্সটি এই অনুরোধের জন্য অনুমোদিত হয়নি",
+	INVALID_BINDING_MESSAGE: "binding_message অবশ্যই সাধারণ লেখা হতে হবে",
+	UNKNOWN_USER_ID: "হিন্ট দিয়ে চিহ্নিত ব্যবহারকারীকে পাওয়া যায়নি",
+	EXACTLY_ONE_HINT:
+		"login_hint, id_token_hint বা login_hint_token-এর মধ্যে ঠিক একটি আবশ্যক",
+	UNSUPPORTED_HINT: "শুধু login_hint সমর্থিত",
+	UNSUPPORTED_DELIVERY_MODE:
+		"ক্লায়েন্টটি এই সার্ভারের সমর্থিত কোনো ডেলিভারি মোডের জন্য নিবন্ধিত নয়",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"ping ডেলিভারির জন্য client_notification_token আবশ্যক",
+	INVALID_AUTH_REQ_ID: "auth_req_id অবৈধ অথবা ইতিমধ্যে ব্যবহৃত হয়েছে",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id-এর মেয়াদ শেষ হয়ে গেছে",
+	UNKNOWN_REQUEST:
+		"এই সাইন-ইন অনুরোধটি অবৈধ, এর মেয়াদ শেষ হয়ে গেছে, অথবা এটি অন্য অ্যাকাউন্টে পাঠানো হয়েছে",
+	SCOPE_NOT_REQUESTED: "অনুমোদিত স্কোপগুলো অবশ্যই অনুরোধ করা স্কোপগুলোর মধ্যে থাকতে হবে",
+	INVALID_AUTHORIZATION_DETAILS:
+		"authorization_details ত্রুটিপূর্ণভাবে গঠিত, অসমর্থিত ধরনের, অথবা সেটির ধরনের জন্য অবৈধ",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"টোকেন এন্ডপয়েন্টে পোলিং করার সময় authorization_details গ্রহণ করা হয় না",
+	INVALID_ACTOR: "এই অনুরোধের অ্যাক্টর একটি বৈধ RFC 8693 act ক্লেইম নয়",
+	UNSUPPORTED_ACR:
+		'acr, অথবা কোনোটি উল্লেখ না থাকলে "0", প্রদানকারীর acrValuesSupported-এ নেই',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "সিঙ্গেল লগআউট চালু নেই",
+	INVALID_LOGOUT_RESPONSE: "অবৈধ LogoutResponse",
+	INVALID_LOGOUT_REQUEST: "অবৈধ LogoutRequest",
+	LOGOUT_FAILED_AT_IDP: "IdP-তে লগআউট ব্যর্থ হয়েছে",
+	IDP_SLO_NOT_SUPPORTED: "IdP সিঙ্গেল লগআউট সার্ভিস সমর্থন করে না",
+	SAML_PROVIDER_NOT_FOUND: "SAML প্রদানকারী পাওয়া যায়নি",
+	CERT_SOURCE_MISSING:
+		"samlConfig-এর জন্য একটি সাইনিং সার্টিফিকেট (cert বা idpMetadata.cert) অথবা একটি idpMetadata.metadata XML ডকুমেন্ট প্রয়োজন।",
 };

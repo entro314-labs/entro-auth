@@ -62,6 +62,7 @@ export const ar: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"طريقة POST تتطلب تفعيل deferSessionRefresh في إعدادات الجلسة",
 	BODY_MUST_BE_AN_OBJECT: "يجب أن يكون جسم الطلب كائناً",
+	TOO_MANY_REQUESTS: "طلبات كثيرة جدًا. حاول مرة أخرى لاحقًا.",
 	// Email OTP plugin
 	OTP_EXPIRED: "انتهت صلاحية الرمز",
 	INVALID_OTP: "الرمز غير صالح",
@@ -250,6 +251,7 @@ export const ar: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "التسجيل يتطلب دعوة",
 	INVALID_INVITATION: "الدعوة غير صالحة أو انتهت صلاحيتها",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST: "غير مسموح لك بإدارة قائمة الانتظار",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"مصدر مفتاح المرور غير مُعدّ. عيّن خيار `origin` في إضافة مفاتيح المرور أو اضبط `baseURL`.",
@@ -317,4 +319,78 @@ export const ar: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"كلمة المرور التي أدخلتها تعرّضت للاختراق. يُرجى اختيار كلمة مرور مختلفة.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "يجب أن تكون قيمة metadata كائناً أو undefined",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillAmount مطلوب عند تحديد refillInterval",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillInterval مطلوب عند تحديد refillAmount",
+	USER_BANNED: "المستخدم محظور",
+	UNAUTHORIZED_SESSION: "جلسة غير مصرّح بها أو غير صالحة",
+	KEY_NOT_FOUND: "مفتاح API غير موجود",
+	KEY_DISABLED: "مفتاح API معطّل",
+	KEY_EXPIRED: "انتهت صلاحية مفتاح API",
+	USAGE_EXCEEDED: "بلغ مفتاح API الحد الأقصى للاستخدام",
+	KEY_NOT_RECOVERABLE: "لا يمكن استرداد مفتاح API",
+	EXPIRES_IN_IS_TOO_SMALL: "قيمة expiresIn أصغر من الحد الأدنى المحدد مسبقاً.",
+	EXPIRES_IN_IS_TOO_LARGE: "قيمة expiresIn أكبر من الحد الأقصى المحدد مسبقاً.",
+	INVALID_REMAINING: "العدد المتبقي كبير جداً أو صغير جداً.",
+	INVALID_PREFIX_LENGTH: "طول البادئة كبير جداً أو صغير جداً.",
+	INVALID_NAME_LENGTH: "طول الاسم كبير جداً أو صغير جداً.",
+	METADATA_DISABLED: "metadata معطّل.",
+	RATE_LIMIT_EXCEEDED: "تم تجاوز حد معدّل الطلبات.",
+	NO_VALUES_TO_UPDATE: "لا توجد قيم للتحديث.",
+	KEY_DISABLED_EXPIRATION: "القيم المخصصة لانتهاء صلاحية المفتاح معطّلة.",
+	INVALID_API_KEY: "مفتاح API غير صالح.",
+	INVALID_USER_ID_FROM_API_KEY: "ID المستخدم المأخوذ من مفتاح API غير صالح.",
+	INVALID_REFERENCE_ID_FROM_API_KEY: "ID المرجع المأخوذ من مفتاح API غير صالح.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"أعادت دالة جلب مفتاح API نوع مفتاح غير صالح. المتوقع string.",
+	SERVER_ONLY_PROPERTY:
+		"الخاصية التي تحاول تعيينها لا يمكن تعيينها إلا من نسخة auth على الخادم.",
+	FAILED_TO_UPDATE_API_KEY: "فشل في تحديث مفتاح API",
+	NAME_REQUIRED: "اسم مفتاح API مطلوب.",
+	ORGANIZATION_ID_REQUIRED: "ID المؤسسة مطلوب لمفاتيح API المملوكة للمؤسسات.",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"لست عضواً في المؤسسة المالكة لمفتاح API هذا.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"ليست لديك صلاحية لتنفيذ هذا الإجراء على مفاتيح API التابعة للمؤسسة.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"لم يُعثر على إعدادات api-key افتراضية.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"إضافة organization مطلوبة لمفاتيح API المملوكة للمؤسسات. يُرجى تثبيت إضافة organization وإعدادها.",
+	// CIBA plugin
+	INVALID_SCOPE: "يجب أن يتضمن النطاق المطلوب 'openid'",
+	RESOURCE_DROPS_OPENID: "الموارد المطلوبة لا تسمح بالنطاق 'openid'",
+	UNAPPROVED_RESOURCE: "المورد المطلوب لم تتم الموافقة عليه لهذا الطلب",
+	INVALID_BINDING_MESSAGE: "يجب أن يكون binding_message نصاً عادياً",
+	UNKNOWN_USER_ID: "تعذّر العثور على المستخدم الذي يحدده التلميح",
+	EXACTLY_ONE_HINT:
+		"مطلوب واحد فقط من login_hint أو id_token_hint أو login_hint_token",
+	UNSUPPORTED_HINT: "المدعوم هو login_hint فقط",
+	UNSUPPORTED_DELIVERY_MODE: "العميل غير مسجّل لوضع تسليم يدعمه هذا الخادم",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"client_notification_token مطلوب للتسليم بوضع ping",
+	INVALID_AUTH_REQ_ID: "auth_req_id غير صالح أو سبق استخدامه",
+	EXPIRED_AUTH_REQ_ID: "انتهت صلاحية auth_req_id",
+	UNKNOWN_REQUEST:
+		"طلب تسجيل الدخول هذا غير صالح أو انتهت صلاحيته أو أُرسل إلى حساب آخر",
+	SCOPE_NOT_REQUESTED:
+		"يجب أن تكون النطاقات الموافق عليها ضمن النطاقات المطلوبة",
+	INVALID_AUTHORIZATION_DETAILS:
+		"قيمة authorization_details سيئة التنسيق أو من نوع غير مدعوم أو غير صالحة لنوعها",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"authorization_details غير مقبول عند الاستعلام من نقطة نهاية الرمز المميز",
+	INVALID_ACTOR: "الجهة الفاعلة لهذا الطلب ليست مطالبة act صالحة وفق RFC 8693",
+	UNSUPPORTED_ACR:
+		'قيمة acr، أو "0" عند عدم تحديدها، غير موجودة ضمن acrValuesSupported لدى مزود الخدمة',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Single Logout غير مفعّل",
+	INVALID_LOGOUT_RESPONSE: "LogoutResponse غير صالح",
+	INVALID_LOGOUT_REQUEST: "LogoutRequest غير صالح",
+	LOGOUT_FAILED_AT_IDP: "فشل تسجيل الخروج لدى IdP",
+	IDP_SLO_NOT_SUPPORTED: "IdP لا يدعم Single Logout Service",
+	SAML_PROVIDER_NOT_FOUND: "مزود خدمة SAML غير موجود",
+	CERT_SOURCE_MISSING:
+		"يتطلب samlConfig شهادة توقيع (cert أو idpMetadata.cert) أو مستند XML في idpMetadata.metadata.",
 };

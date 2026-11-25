@@ -2,6 +2,7 @@ import type {
 	AuthContext,
 	EntroAuthRateLimitStorage,
 } from "@entro314labs/entro-auth-core";
+import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import {
 	createRateLimitKey,
@@ -96,7 +97,8 @@ function decideConsume(
 function rateLimitResponse(retryAfter: number) {
 	return new Response(
 		JSON.stringify({
-			message: "Too many requests. Please try again later.",
+			code: BASE_ERROR_CODES.TOO_MANY_REQUESTS.code,
+			message: BASE_ERROR_CODES.TOO_MANY_REQUESTS.message,
 		}),
 		{
 			status: 429,

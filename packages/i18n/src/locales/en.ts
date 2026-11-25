@@ -61,6 +61,7 @@ export const en: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"POST method requires deferSessionRefresh to be enabled in session config",
 	BODY_MUST_BE_AN_OBJECT: "Body must be an object",
+	TOO_MANY_REQUESTS: "Too many requests. Please try again later.",
 	// Email OTP plugin
 	OTP_EXPIRED: "OTP expired",
 	INVALID_OTP: "Invalid OTP",
@@ -259,6 +260,7 @@ export const en: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "An invitation is required to sign up",
 	INVALID_INVITATION: "The invitation is not valid or has expired",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST: "You are not allowed to manage the waitlist",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Passkey origin is not configured. Set the `origin` option of the passkey plugin or configure `baseURL`.",
@@ -328,4 +330,84 @@ export const en: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"The password you entered has been compromised. Please choose a different password.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata must be an object or undefined",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillAmount is required when refillInterval is provided",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillInterval is required when refillAmount is provided",
+	USER_BANNED: "User is banned",
+	UNAUTHORIZED_SESSION: "Unauthorized or invalid session",
+	KEY_NOT_FOUND: "API Key not found",
+	KEY_DISABLED: "API Key is disabled",
+	KEY_EXPIRED: "API Key has expired",
+	USAGE_EXCEEDED: "API Key has reached its usage limit",
+	KEY_NOT_RECOVERABLE: "API Key is not recoverable",
+	EXPIRES_IN_IS_TOO_SMALL:
+		"The expiresIn is smaller than the predefined minimum value.",
+	EXPIRES_IN_IS_TOO_LARGE:
+		"The expiresIn is larger than the predefined maximum value.",
+	INVALID_REMAINING: "The remaining count is either too large or too small.",
+	INVALID_PREFIX_LENGTH: "The prefix length is either too large or too small.",
+	INVALID_NAME_LENGTH: "The name length is either too large or too small.",
+	METADATA_DISABLED: "Metadata is disabled.",
+	RATE_LIMIT_EXCEEDED: "Rate limit exceeded.",
+	NO_VALUES_TO_UPDATE: "No values to update.",
+	KEY_DISABLED_EXPIRATION: "Custom key expiration values are disabled.",
+	INVALID_API_KEY: "Invalid API key.",
+	INVALID_USER_ID_FROM_API_KEY: "The user id from the API key is invalid.",
+	INVALID_REFERENCE_ID_FROM_API_KEY:
+		"The reference id from the API key is invalid.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"API Key getter returned an invalid key type. Expected string.",
+	SERVER_ONLY_PROPERTY:
+		"The property you're trying to set can only be set from the server auth instance only.",
+	FAILED_TO_UPDATE_API_KEY: "Failed to update API key",
+	NAME_REQUIRED: "API Key name is required.",
+	ORGANIZATION_ID_REQUIRED:
+		"Organization ID is required for organization-owned API keys.",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"You are not a member of the organization that owns this API key.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"You do not have permission to perform this action on organization API keys.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"No default api-key configuration found.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"Organization plugin is required for organization-owned API keys. Please install and configure the organization plugin.",
+	// CIBA plugin
+	INVALID_SCOPE: "The requested scope must include 'openid'",
+	RESOURCE_DROPS_OPENID:
+		"The requested resources do not allow the 'openid' scope",
+	UNAPPROVED_RESOURCE:
+		"The requested resource was not approved for this request",
+	INVALID_BINDING_MESSAGE: "The binding_message must be plain text",
+	UNKNOWN_USER_ID: "The user identified by the hint could not be found",
+	EXACTLY_ONE_HINT:
+		"Exactly one of login_hint, id_token_hint, or login_hint_token is required",
+	UNSUPPORTED_HINT: "Only login_hint is supported",
+	UNSUPPORTED_DELIVERY_MODE:
+		"The client is not registered for a delivery mode this server supports",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"client_notification_token is required for ping delivery",
+	INVALID_AUTH_REQ_ID: "The auth_req_id is invalid or has already been used",
+	EXPIRED_AUTH_REQ_ID: "The auth_req_id has expired",
+	UNKNOWN_REQUEST:
+		"This sign-in request is invalid, has expired, or was sent to another account",
+	SCOPE_NOT_REQUESTED: "The approved scopes must be among the requested scopes",
+	INVALID_AUTHORIZATION_DETAILS:
+		"The authorization_details are malformed, of an unsupported type, or invalid for their type",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"authorization_details is not accepted when polling the token endpoint",
+	INVALID_ACTOR: "The actor for this request is not a valid RFC 8693 act claim",
+	UNSUPPORTED_ACR:
+		'The acr, or "0" when none is stated, is not in the provider\'s acrValuesSupported',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Single Logout is not enabled",
+	INVALID_LOGOUT_RESPONSE: "Invalid LogoutResponse",
+	INVALID_LOGOUT_REQUEST: "Invalid LogoutRequest",
+	LOGOUT_FAILED_AT_IDP: "Logout failed at IdP",
+	IDP_SLO_NOT_SUPPORTED: "IdP does not support Single Logout Service",
+	SAML_PROVIDER_NOT_FOUND: "SAML provider not found",
+	CERT_SOURCE_MISSING:
+		"samlConfig requires either a signing certificate (cert or idpMetadata.cert) or an idpMetadata.metadata XML document.",
 };

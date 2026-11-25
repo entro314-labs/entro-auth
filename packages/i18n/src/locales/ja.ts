@@ -65,6 +65,8 @@ export const ja: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"POST メソッドを使用するには、セッション設定で deferSessionRefresh を有効にする必要があります",
 	BODY_MUST_BE_AN_OBJECT: "ボディはオブジェクトである必要があります",
+	TOO_MANY_REQUESTS:
+		"リクエストが多すぎます。しばらくしてからもう一度お試しください。",
 	// Email OTP plugin
 	OTP_EXPIRED: "コードの有効期限が切れています",
 	INVALID_OTP: "コードが正しくありません",
@@ -262,6 +264,8 @@ export const ja: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "登録するには招待が必要です",
 	INVALID_INVITATION: "招待が無効か、有効期限が切れています",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST:
+		"ウェイティングリストを管理する権限がありません",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"パスキーのオリジンが設定されていません。パスキープラグインの `origin` オプションを設定するか、`baseURL` を設定してください。",
@@ -330,4 +334,86 @@ export const ja: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"入力されたパスワードは漏えいしています。別のパスワードを選択してください。",
+	// API key plugin
+	INVALID_METADATA_TYPE:
+		"metadata はオブジェクトまたは undefined である必要があります",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillInterval を指定する場合、refillAmount は必須です",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillAmount を指定する場合、refillInterval は必須です",
+	USER_BANNED: "ユーザーは利用停止になっています",
+	UNAUTHORIZED_SESSION: "セッションが認可されていないか、無効です",
+	KEY_NOT_FOUND: "API キーが見つかりません",
+	KEY_DISABLED: "API キーは無効になっています",
+	KEY_EXPIRED: "API キーの有効期限が切れています",
+	USAGE_EXCEEDED: "API キーが使用上限に達しました",
+	KEY_NOT_RECOVERABLE: "API キーは復元できません",
+	EXPIRES_IN_IS_TOO_SMALL: "expiresIn が定義済みの最小値を下回っています。",
+	EXPIRES_IN_IS_TOO_LARGE: "expiresIn が定義済みの最大値を上回っています。",
+	INVALID_REMAINING: "残り回数が大きすぎるか、小さすぎます。",
+	INVALID_PREFIX_LENGTH: "プレフィックスの長さが長すぎるか、短すぎます。",
+	INVALID_NAME_LENGTH: "名前の長さが長すぎるか、短すぎます。",
+	METADATA_DISABLED: "metadata は無効になっています。",
+	RATE_LIMIT_EXCEEDED: "レート制限を超えました。",
+	NO_VALUES_TO_UPDATE: "更新する値がありません。",
+	KEY_DISABLED_EXPIRATION: "キーの有効期限のカスタム値は無効になっています。",
+	INVALID_API_KEY: "API キーが無効です。",
+	INVALID_USER_ID_FROM_API_KEY: "API キーから取得したユーザー ID が無効です。",
+	INVALID_REFERENCE_ID_FROM_API_KEY: "API キーから取得した参照 ID が無効です。",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"API キーのゲッターが無効な型のキーを返しました。string である必要があります。",
+	SERVER_ONLY_PROPERTY:
+		"設定しようとしているプロパティは、サーバーの認証インスタンスからのみ設定できます。",
+	FAILED_TO_UPDATE_API_KEY: "API キーの更新に失敗しました",
+	NAME_REQUIRED: "API キーの名前は必須です。",
+	ORGANIZATION_ID_REQUIRED: "組織が所有する API キーには組織 ID が必須です。",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"この API キーを所有する組織のメンバーではありません。",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"組織の API キーに対してこのアクションを実行する権限がありません。",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"デフォルトの api-key 設定が見つかりません。",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"組織が所有する API キーには組織プラグインが必要です。組織プラグインをインストールして設定してください。",
+	// CIBA plugin
+	INVALID_SCOPE:
+		"リクエストされたスコープには 'openid' が含まれている必要があります",
+	RESOURCE_DROPS_OPENID:
+		"リクエストされたリソースでは 'openid' スコープが許可されていません",
+	UNAPPROVED_RESOURCE:
+		"リクエストされたリソースは、このリクエストでは承認されていません",
+	INVALID_BINDING_MESSAGE:
+		"binding_message はプレーンテキストである必要があります",
+	UNKNOWN_USER_ID: "ヒントで指定されたユーザーが見つかりませんでした",
+	EXACTLY_ONE_HINT:
+		"login_hint、id_token_hint、login_hint_token のいずれか 1 つだけを指定する必要があります",
+	UNSUPPORTED_HINT: "login_hint のみサポートされています",
+	UNSUPPORTED_DELIVERY_MODE:
+		"クライアントは、このサーバーがサポートする配信モードで登録されていません",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"ping 配信には client_notification_token が必須です",
+	INVALID_AUTH_REQ_ID: "auth_req_id が無効か、すでに使用されています",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id の有効期限が切れています",
+	UNKNOWN_REQUEST:
+		"このログインリクエストは無効か、有効期限が切れているか、別のアカウントに送信されたものです",
+	SCOPE_NOT_REQUESTED:
+		"承認されたスコープは、リクエストされたスコープに含まれている必要があります",
+	INVALID_AUTHORIZATION_DETAILS:
+		"authorization_details の形式が正しくないか、サポートされていない種類であるか、その種類に対して無効です",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"トークンエンドポイントのポーリング時には authorization_details は受け付けられません",
+	INVALID_ACTOR:
+		"このリクエストのアクターは、有効な RFC 8693 の act クレームではありません",
+	UNSUPPORTED_ACR:
+		'acr（指定がない場合は "0"）がプロバイダーの acrValuesSupported に含まれていません',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "シングルログアウトは有効になっていません",
+	INVALID_LOGOUT_RESPONSE: "LogoutResponse が無効です",
+	INVALID_LOGOUT_REQUEST: "LogoutRequest が無効です",
+	LOGOUT_FAILED_AT_IDP: "IdP でのログアウトに失敗しました",
+	IDP_SLO_NOT_SUPPORTED:
+		"IdP はシングルログアウトサービスをサポートしていません",
+	SAML_PROVIDER_NOT_FOUND: "SAML プロバイダーが見つかりません",
+	CERT_SOURCE_MISSING:
+		"samlConfig には、署名証明書（cert または idpMetadata.cert）か、idpMetadata.metadata の XML ドキュメントのいずれかが必要です。",
 };

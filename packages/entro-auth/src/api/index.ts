@@ -285,6 +285,27 @@ export const router = <Option extends EntroAuthOptions>(
 	const { api, middlewares } = getEndpoints(ctx, options);
 	const basePath = new URL(ctx.baseURL).pathname;
 
+	/** Hands a response to each plugin's `onResponse`; the first that answers one replaces it. */
+	const applyOnResponse = async (res: Response, req: Request) => {
+		for (const plugin of ctx.options.plugins || []) {
+			if (plugin.onResponse) {
+				const response = await withSpan(
+					`onResponse ${plugin.id}`,
+					{
+						[ATTR_HOOK_TYPE]: "onResponse",
+						[ATTR_CONTEXT]: `plugin:${plugin.id}`,
+						[ATTR_HTTP_RESPONSE_STATUS_CODE]: res.status,
+					},
+					() => plugin.onResponse!(res, ctx, req),
+				);
+				if (response) {
+					return response.response;
+				}
+			}
+		}
+		return res;
+	};
+
 	return createRouter(api, {
 		routerContext: ctx,
 		openapi: {
@@ -315,7 +336,8 @@ export const router = <Option extends EntroAuthOptions>(
 
 			const rateLimitResponse = await onRequestRateLimit(currentRequest, ctx);
 			if (rateLimitResponse) {
-				return rateLimitResponse;
+				// Answered here, the router would not hand it to the plugins.
+				return applyOnResponse(rateLimitResponse, currentRequest);
 			}
 
 			for (const plugin of ctx.options.plugins || []) {
@@ -339,25 +361,7 @@ export const router = <Option extends EntroAuthOptions>(
 
 			return currentRequest;
 		},
-		async onResponse(res, req) {
-			for (const plugin of ctx.options.plugins || []) {
-				if (plugin.onResponse) {
-					const response = await withSpan(
-						`onResponse ${plugin.id}`,
-						{
-							[ATTR_HOOK_TYPE]: "onResponse",
-							[ATTR_CONTEXT]: `plugin:${plugin.id}`,
-							[ATTR_HTTP_RESPONSE_STATUS_CODE]: res.status,
-						},
-						() => plugin.onResponse!(res, ctx),
-					);
-					if (response) {
-						return response.response;
-					}
-				}
-			}
-			return res;
-		},
+		onResponse: applyOnResponse,
 		async onError(e) {
 			if (isAPIError(e) && e.status === "FOUND") {
 				return;

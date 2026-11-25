@@ -63,6 +63,7 @@ export const vi: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"Phương thức POST yêu cầu bật deferSessionRefresh trong cấu hình phiên",
 	BODY_MUST_BE_AN_OBJECT: "Nội dung yêu cầu phải là một đối tượng",
+	TOO_MANY_REQUESTS: "Quá nhiều yêu cầu. Vui lòng thử lại sau.",
 	// Email OTP plugin
 	OTP_EXPIRED: "Mã đã hết hạn",
 	INVALID_OTP: "Mã không hợp lệ",
@@ -264,6 +265,7 @@ export const vi: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "Cần có lời mời để đăng ký",
 	INVALID_INVITATION: "Lời mời không hợp lệ hoặc đã hết hạn",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST: "Bạn không được phép quản lý danh sách chờ",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Origin của khóa truy cập chưa được cấu hình. Hãy đặt tùy chọn `origin` của plugin passkey hoặc cấu hình `baseURL`.",
@@ -333,4 +335,83 @@ export const vi: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"Mật khẩu bạn nhập đã bị lộ. Vui lòng chọn mật khẩu khác.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata phải là một đối tượng hoặc undefined",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillAmount là bắt buộc khi refillInterval được cung cấp",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillInterval là bắt buộc khi refillAmount được cung cấp",
+	USER_BANNED: "Người dùng đã bị cấm",
+	UNAUTHORIZED_SESSION: "Phiên không được ủy quyền hoặc không hợp lệ",
+	KEY_NOT_FOUND: "Không tìm thấy khóa API",
+	KEY_DISABLED: "Khóa API đã bị vô hiệu hóa",
+	KEY_EXPIRED: "Khóa API đã hết hạn",
+	USAGE_EXCEEDED: "Khóa API đã đạt giới hạn sử dụng",
+	KEY_NOT_RECOVERABLE: "Không thể khôi phục khóa API",
+	EXPIRES_IN_IS_TOO_SMALL: "expiresIn nhỏ hơn giá trị tối thiểu được định sẵn.",
+	EXPIRES_IN_IS_TOO_LARGE: "expiresIn lớn hơn giá trị tối đa được định sẵn.",
+	INVALID_REMAINING: "Giá trị remaining quá lớn hoặc quá nhỏ.",
+	INVALID_PREFIX_LENGTH: "Độ dài tiền tố quá lớn hoặc quá nhỏ.",
+	INVALID_NAME_LENGTH: "Độ dài tên quá lớn hoặc quá nhỏ.",
+	METADATA_DISABLED: "metadata đã bị tắt.",
+	RATE_LIMIT_EXCEEDED: "Đã vượt quá giới hạn tần suất.",
+	NO_VALUES_TO_UPDATE: "Không có giá trị nào để cập nhật.",
+	KEY_DISABLED_EXPIRATION: "Giá trị hết hạn tùy chỉnh cho khóa đã bị tắt.",
+	INVALID_API_KEY: "Khóa API không hợp lệ.",
+	INVALID_USER_ID_FROM_API_KEY: "ID người dùng từ khóa API không hợp lệ.",
+	INVALID_REFERENCE_ID_FROM_API_KEY: "ID tham chiếu từ khóa API không hợp lệ.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"Getter của khóa API trả về loại khóa không hợp lệ. Phải là string.",
+	SERVER_ONLY_PROPERTY:
+		"Thuộc tính bạn đang cố đặt chỉ có thể được đặt từ instance xác thực phía máy chủ.",
+	FAILED_TO_UPDATE_API_KEY: "Cập nhật khóa API thất bại",
+	NAME_REQUIRED: "Tên khóa API là bắt buộc.",
+	ORGANIZATION_ID_REQUIRED:
+		"ID tổ chức là bắt buộc đối với khóa API thuộc sở hữu của tổ chức.",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"Bạn không phải là thành viên của tổ chức sở hữu khóa API này.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"Bạn không được phép thực hiện hành động này trên khóa API của tổ chức.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"Không tìm thấy cấu hình api-key mặc định.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"Cần có plugin tổ chức cho khóa API thuộc sở hữu của tổ chức. Hãy cài đặt và cấu hình plugin tổ chức.",
+	// CIBA plugin
+	INVALID_SCOPE: "Scope được yêu cầu phải bao gồm 'openid'",
+	RESOURCE_DROPS_OPENID:
+		"Các tài nguyên được yêu cầu không cho phép scope 'openid'",
+	UNAPPROVED_RESOURCE:
+		"Tài nguyên được yêu cầu chưa được phê duyệt cho yêu cầu này",
+	INVALID_BINDING_MESSAGE: "binding_message phải là văn bản thuần",
+	UNKNOWN_USER_ID: "Không tìm thấy người dùng được xác định bởi hint",
+	EXACTLY_ONE_HINT:
+		"Bắt buộc phải có đúng một trong login_hint, id_token_hint hoặc login_hint_token",
+	UNSUPPORTED_HINT: "Chỉ hỗ trợ login_hint",
+	UNSUPPORTED_DELIVERY_MODE:
+		"Client chưa được đăng ký cho chế độ phân phối nào mà máy chủ này hỗ trợ",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"client_notification_token là bắt buộc đối với chế độ phân phối ping",
+	INVALID_AUTH_REQ_ID: "auth_req_id không hợp lệ hoặc đã được sử dụng",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id đã hết hạn",
+	UNKNOWN_REQUEST:
+		"Yêu cầu đăng nhập này không hợp lệ, đã hết hạn hoặc đã được gửi đến tài khoản khác",
+	SCOPE_NOT_REQUESTED:
+		"Các scope được phê duyệt phải nằm trong các scope được yêu cầu",
+	INVALID_AUTHORIZATION_DETAILS:
+		"authorization_details sai định dạng, thuộc loại không được hỗ trợ hoặc không hợp lệ đối với loại của nó",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"authorization_details không được chấp nhận khi thăm dò endpoint token",
+	INVALID_ACTOR:
+		"Actor của yêu cầu này không phải là claim act RFC 8693 hợp lệ",
+	UNSUPPORTED_ACR:
+		'acr, hoặc "0" khi không được chỉ định, không nằm trong acrValuesSupported của nhà cung cấp',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Single Logout chưa được bật",
+	INVALID_LOGOUT_RESPONSE: "LogoutResponse không hợp lệ",
+	INVALID_LOGOUT_REQUEST: "LogoutRequest không hợp lệ",
+	LOGOUT_FAILED_AT_IDP: "Đăng xuất thất bại tại IdP",
+	IDP_SLO_NOT_SUPPORTED: "IdP không hỗ trợ Single Logout Service",
+	SAML_PROVIDER_NOT_FOUND: "Không tìm thấy nhà cung cấp SAML",
+	CERT_SOURCE_MISSING:
+		"samlConfig yêu cầu chứng chỉ ký (cert hoặc idpMetadata.cert) hoặc tài liệu XML idpMetadata.metadata.",
 };

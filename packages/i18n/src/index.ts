@@ -109,15 +109,21 @@ export const i18n = <Locales extends string[]>(
 		...options,
 	};
 
+	/**
+	 * The locale a request asks for. `ctx` is the endpoint's context, which
+	 * the `session` and `callback` strategies read; a request refused before
+	 * any endpoint has none, and those two are passed over for it.
+	 */
 	async function detectLocale(
-		ctx: GenericEndpointContext,
+		headers: Headers | undefined,
+		ctx?: GenericEndpointContext,
 	): Promise<Locales[number]> {
 		for (const strategy of opts.detection) {
 			let locale: Locales[number] | null = null;
 
 			switch (strategy) {
 				case "header": {
-					const acceptLang = ctx.headers?.get("Accept-Language") ?? null;
+					const acceptLang = headers?.get("Accept-Language") ?? null;
 					const preferred = parseAcceptLanguage(acceptLang);
 					for (const tag of preferred) {
 						locale = matchLocale(tag, availableLocales);
@@ -127,7 +133,7 @@ export const i18n = <Locales extends string[]>(
 				}
 
 				case "cookie": {
-					const cookieHeader = ctx.headers?.get("Cookie");
+					const cookieHeader = headers?.get("Cookie");
 					if (cookieHeader) {
 						const cookies = parseCookies(cookieHeader);
 						locale = matchLocale(
@@ -139,7 +145,7 @@ export const i18n = <Locales extends string[]>(
 				}
 
 				case "session": {
-					if (ctx.context.session?.user) {
+					if (ctx?.context.session?.user) {
 						const userLocale = (
 							ctx.context.session.user as Record<string, unknown>
 						)[opts.userLocaleField];
@@ -151,7 +157,7 @@ export const i18n = <Locales extends string[]>(
 				}
 
 				case "callback": {
-					if (opts.getLocale) {
+					if (ctx && opts.getLocale) {
 						locale = matchLocale(await opts.getLocale(ctx), availableLocales);
 					}
 					break;
@@ -164,9 +170,48 @@ export const i18n = <Locales extends string[]>(
 		return opts.defaultLocale;
 	}
 
+	/** The requests an endpoint's hooks saw, whose answers are translated there. */
+	const dispatched = new WeakSet<Request>();
+
 	return {
 		id: "i18n",
 		version: PACKAGE_VERSION,
+		/**
+		 * A request refused before it reaches an endpoint (by the origin check,
+		 * by the rate limiter) is answered where no hook runs. Its error is
+		 * translated here, from the request's headers and cookies alone.
+		 */
+		async onResponse(response, _ctx, request) {
+			if (
+				response.status < 400 ||
+				dispatched.has(request) ||
+				!response.headers.get("content-type")?.includes("application/json")
+			) {
+				return;
+			}
+			const body: unknown = await response
+				.clone()
+				.json()
+				.catch(() => null);
+			if (!body || typeof body !== "object" || !("code" in body)) return;
+			const { code } = body;
+			if (typeof code !== "string") return;
+			const locale = await detectLocale(request.headers);
+			const translation = opts.translations[locale]?.[code];
+			if (!translation) return;
+			const headers = new Headers(response.headers);
+			headers.delete("content-length");
+			return {
+				response: new Response(
+					JSON.stringify({
+						...body,
+						message: translation,
+						originalMessage: "message" in body ? body.message : undefined,
+					}),
+					{ status: response.status, statusText: response.statusText, headers },
+				),
+			};
+		},
 		hooks: {
 			after: [
 				// Also for a request a before hook refused, so that such an error
@@ -174,6 +219,8 @@ export const i18n = <Locales extends string[]>(
 				alsoOnRefusal({
 					matcher: () => true,
 					handler: createAuthMiddleware(async (ctx) => {
+						// Its answer is settled here, with every strategy to go on.
+						if (ctx.request) dispatched.add(ctx.request);
 						const returned = ctx.context.returned;
 
 						if (!isAPIError(returned)) {
@@ -185,7 +232,7 @@ export const i18n = <Locales extends string[]>(
 							return;
 						}
 
-						const locale = await detectLocale(ctx);
+						const locale = await detectLocale(ctx.headers, ctx);
 
 						const translation = opts.translations[locale]?.[errorCode];
 

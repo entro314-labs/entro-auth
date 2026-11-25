@@ -61,6 +61,7 @@ export const hi: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"POST मेथड के लिए सत्र कॉन्फ़िगरेशन में deferSessionRefresh सक्षम होना आवश्यक है",
 	BODY_MUST_BE_AN_OBJECT: "बॉडी एक ऑब्जेक्ट होनी चाहिए",
+	TOO_MANY_REQUESTS: "बहुत अधिक अनुरोध। कृपया बाद में पुनः प्रयास करें।",
 	// Email OTP plugin
 	OTP_EXPIRED: "कोड की समय-सीमा समाप्त हो गई है",
 	INVALID_OTP: "कोड मान्य नहीं है",
@@ -255,6 +256,7 @@ export const hi: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "साइन अप करने के लिए आमंत्रण आवश्यक है",
 	INVALID_INVITATION: "आमंत्रण मान्य नहीं है या उसकी समय-सीमा समाप्त हो गई है",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST: "आपको प्रतीक्षा सूची प्रबंधित करने की अनुमति नहीं है",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"पासकी का ऑरिजिन कॉन्फ़िगर नहीं है। पासकी प्लगइन का `origin` विकल्प सेट करें या `baseURL` कॉन्फ़िगर करें।",
@@ -322,4 +324,79 @@ export const hi: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"आपके द्वारा दर्ज किया गया पासवर्ड लीक हो चुका है। कृपया कोई दूसरा पासवर्ड चुनें।",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata एक ऑब्जेक्ट या undefined होना चाहिए",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillInterval दिए जाने पर refillAmount आवश्यक है",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillAmount दिए जाने पर refillInterval आवश्यक है",
+	USER_BANNED: "उपयोगकर्ता प्रतिबंधित है",
+	UNAUTHORIZED_SESSION: "अनधिकृत या अमान्य सत्र",
+	KEY_NOT_FOUND: "API कुंजी नहीं मिली",
+	KEY_DISABLED: "API कुंजी अक्षम है",
+	KEY_EXPIRED: "API कुंजी की समय-सीमा समाप्त हो गई है",
+	USAGE_EXCEEDED: "API कुंजी अपनी उपयोग सीमा तक पहुँच चुकी है",
+	KEY_NOT_RECOVERABLE: "API कुंजी पुनर्प्राप्त नहीं की जा सकती",
+	EXPIRES_IN_IS_TOO_SMALL: "expiresIn पहले से परिभाषित न्यूनतम मान से छोटा है।",
+	EXPIRES_IN_IS_TOO_LARGE: "expiresIn पहले से परिभाषित अधिकतम मान से बड़ा है।",
+	INVALID_REMAINING: "शेष संख्या या तो बहुत बड़ी है या बहुत छोटी।",
+	INVALID_PREFIX_LENGTH: "प्रीफ़िक्स की लंबाई या तो बहुत बड़ी है या बहुत छोटी।",
+	INVALID_NAME_LENGTH: "नाम की लंबाई या तो बहुत बड़ी है या बहुत छोटी।",
+	METADATA_DISABLED: "metadata अक्षम है।",
+	RATE_LIMIT_EXCEEDED: "दर सीमा पार हो गई है।",
+	NO_VALUES_TO_UPDATE: "अपडेट करने के लिए कोई मान नहीं है।",
+	KEY_DISABLED_EXPIRATION: "कुंजी की समय-सीमा के कस्टम मान अक्षम हैं।",
+	INVALID_API_KEY: "अमान्य API कुंजी।",
+	INVALID_USER_ID_FROM_API_KEY: "API कुंजी से मिली उपयोगकर्ता ID अमान्य है।",
+	INVALID_REFERENCE_ID_FROM_API_KEY: "API कुंजी से मिली संदर्भ ID अमान्य है।",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"API कुंजी गेटर ने अमान्य कुंजी प्रकार लौटाया। string अपेक्षित था।",
+	SERVER_ONLY_PROPERTY:
+		"जिस प्रॉपर्टी को आप सेट करने का प्रयास कर रहे हैं, उसे केवल सर्वर के auth इंस्टेंस से ही सेट किया जा सकता है।",
+	FAILED_TO_UPDATE_API_KEY: "API कुंजी अपडेट करने में विफल",
+	NAME_REQUIRED: "API कुंजी का नाम आवश्यक है।",
+	ORGANIZATION_ID_REQUIRED:
+		"संगठन के स्वामित्व वाली API कुंजियों के लिए संगठन ID आवश्यक है।",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"आप उस संगठन के सदस्य नहीं हैं जिसके पास इस API कुंजी का स्वामित्व है।",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"आपको संगठन की API कुंजियों पर यह क्रिया करने की अनुमति नहीं है।",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"कोई डिफ़ॉल्ट api-key कॉन्फ़िगरेशन नहीं मिला।",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"संगठन के स्वामित्व वाली API कुंजियों के लिए संगठन प्लगइन आवश्यक है। कृपया संगठन प्लगइन इंस्टॉल और कॉन्फ़िगर करें।",
+	// CIBA plugin
+	INVALID_SCOPE: "अनुरोधित स्कोप में 'openid' शामिल होना चाहिए",
+	RESOURCE_DROPS_OPENID: "अनुरोधित संसाधन 'openid' स्कोप की अनुमति नहीं देते",
+	UNAPPROVED_RESOURCE: "अनुरोधित संसाधन इस अनुरोध के लिए स्वीकृत नहीं किया गया",
+	INVALID_BINDING_MESSAGE: "binding_message सादा पाठ होना चाहिए",
+	UNKNOWN_USER_ID: "हिंट से पहचाना गया उपयोगकर्ता नहीं मिला",
+	EXACTLY_ONE_HINT:
+		"login_hint, id_token_hint या login_hint_token में से ठीक एक आवश्यक है",
+	UNSUPPORTED_HINT: "केवल login_hint समर्थित है",
+	UNSUPPORTED_DELIVERY_MODE:
+		"क्लाइंट ऐसे किसी डिलीवरी मोड के लिए पंजीकृत नहीं है जो इस सर्वर पर समर्थित हो",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"ping डिलीवरी के लिए client_notification_token आवश्यक है",
+	INVALID_AUTH_REQ_ID: "auth_req_id अमान्य है या पहले ही उपयोग किया जा चुका है",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id की समय-सीमा समाप्त हो गई है",
+	UNKNOWN_REQUEST:
+		"यह साइन-इन अनुरोध अमान्य है, इसकी समय-सीमा समाप्त हो गई है, या इसे किसी दूसरे खाते को भेजा गया था",
+	SCOPE_NOT_REQUESTED: "स्वीकृत स्कोप अनुरोधित स्कोप में से ही होने चाहिए",
+	INVALID_AUTHORIZATION_DETAILS:
+		"authorization_details का प्रारूप गलत है, उसका प्रकार समर्थित नहीं है, या वह अपने प्रकार के लिए अमान्य है",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"टोकन एंडपॉइंट की पोलिंग करते समय authorization_details स्वीकार नहीं किया जाता",
+	INVALID_ACTOR: "इस अनुरोध का एक्टर मान्य RFC 8693 act क्लेम नहीं है",
+	UNSUPPORTED_ACR:
+		'acr, या कोई न बताए जाने पर "0", प्रदाता के acrValuesSupported में नहीं है',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Single Logout सक्षम नहीं है",
+	INVALID_LOGOUT_RESPONSE: "अमान्य LogoutResponse",
+	INVALID_LOGOUT_REQUEST: "अमान्य LogoutRequest",
+	LOGOUT_FAILED_AT_IDP: "IdP पर लॉगआउट विफल",
+	IDP_SLO_NOT_SUPPORTED: "IdP Single Logout Service का समर्थन नहीं करता",
+	SAML_PROVIDER_NOT_FOUND: "SAML प्रदाता नहीं मिला",
+	CERT_SOURCE_MISSING:
+		"samlConfig के लिए या तो साइनिंग सर्टिफ़िकेट (cert या idpMetadata.cert) या idpMetadata.metadata XML दस्तावेज़ आवश्यक है।",
 };

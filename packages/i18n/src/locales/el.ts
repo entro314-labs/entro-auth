@@ -65,6 +65,7 @@ export const el: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"Η μέθοδος POST απαιτεί ενεργοποιημένο το deferSessionRefresh στις ρυθμίσεις session",
 	BODY_MUST_BE_AN_OBJECT: "Το σώμα του αιτήματος πρέπει να είναι αντικείμενο",
+	TOO_MANY_REQUESTS: "Πάρα πολλά αιτήματα. Δοκιμάστε ξανά αργότερα.",
 	// Email OTP plugin
 	OTP_EXPIRED: "Ο κωδικός έληξε",
 	INVALID_OTP: "Ο κωδικός δεν είναι έγκυρος",
@@ -274,6 +275,8 @@ export const el: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "Για την εγγραφή απαιτείται πρόσκληση",
 	INVALID_INVITATION: "Η πρόσκληση δεν είναι έγκυρη ή έχει λήξει",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST:
+		"Δεν επιτρέπεται να διαχειριστείτε τη λίστα αναμονής",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Η προέλευση για τα κλειδιά πρόσβασης δεν έχει ρυθμιστεί. Ορίστε την επιλογή `origin` του πρόσθετου passkey ή ρυθμίστε το `baseURL`.",
@@ -347,4 +350,91 @@ export const el: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"Ο κωδικός που δώσατε έχει παραβιαστεί. Επιλέξτε διαφορετικό κωδικό.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "Το metadata πρέπει να είναι αντικείμενο ή undefined",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"Το refillAmount είναι υποχρεωτικό όταν δίνεται το refillInterval",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"Το refillInterval είναι υποχρεωτικό όταν δίνεται το refillAmount",
+	USER_BANNED: "Ο χρήστης έχει αποκλειστεί",
+	UNAUTHORIZED_SESSION:
+		"Η σύνδεση δεν είναι εξουσιοδοτημένη ή δεν είναι έγκυρη",
+	KEY_NOT_FOUND: "Δεν βρέθηκε το κλειδί API",
+	KEY_DISABLED: "Το κλειδί API είναι απενεργοποιημένο",
+	KEY_EXPIRED: "Το κλειδί API έληξε",
+	USAGE_EXCEEDED: "Το κλειδί API έφτασε το όριο χρήσης του",
+	KEY_NOT_RECOVERABLE: "Το κλειδί API δεν μπορεί να ανακτηθεί",
+	EXPIRES_IN_IS_TOO_SMALL:
+		"Το expiresIn είναι μικρότερο από την προκαθορισμένη ελάχιστη τιμή.",
+	EXPIRES_IN_IS_TOO_LARGE:
+		"Το expiresIn είναι μεγαλύτερο από την προκαθορισμένη μέγιστη τιμή.",
+	INVALID_REMAINING: "Το υπόλοιπο είναι είτε πολύ μεγάλο είτε πολύ μικρό.",
+	INVALID_PREFIX_LENGTH:
+		"Το μήκος του προθέματος είναι είτε πολύ μεγάλο είτε πολύ μικρό.",
+	INVALID_NAME_LENGTH:
+		"Το μήκος του ονόματος είναι είτε πολύ μεγάλο είτε πολύ μικρό.",
+	METADATA_DISABLED: "Τα μεταδεδομένα είναι απενεργοποιημένα.",
+	RATE_LIMIT_EXCEEDED: "Ξεπεράστηκε το όριο αιτημάτων.",
+	NO_VALUES_TO_UPDATE: "Δεν υπάρχουν τιμές για ενημέρωση.",
+	KEY_DISABLED_EXPIRATION:
+		"Οι προσαρμοσμένες τιμές λήξης κλειδιών είναι απενεργοποιημένες.",
+	INVALID_API_KEY: "Το κλειδί API δεν είναι έγκυρο.",
+	INVALID_USER_ID_FROM_API_KEY:
+		"Το αναγνωριστικό χρήστη από το κλειδί API δεν είναι έγκυρο.",
+	INVALID_REFERENCE_ID_FROM_API_KEY:
+		"Το αναγνωριστικό αναφοράς από το κλειδί API δεν είναι έγκυρο.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"Ο getter του κλειδιού API επέστρεψε μη έγκυρο τύπο κλειδιού. Αναμενόταν string.",
+	SERVER_ONLY_PROPERTY:
+		"Η ιδιότητα που προσπαθείτε να ορίσετε ορίζεται μόνο από το στιγμιότυπο auth του διακομιστή.",
+	FAILED_TO_UPDATE_API_KEY: "Το κλειδί API δεν ενημερώθηκε",
+	NAME_REQUIRED: "Το όνομα του κλειδιού API είναι υποχρεωτικό.",
+	ORGANIZATION_ID_REQUIRED:
+		"Το ID του οργανισμού είναι υποχρεωτικό για κλειδιά API που ανήκουν σε οργανισμό.",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"Δεν είστε μέλος του οργανισμού στον οποίο ανήκει αυτό το κλειδί API.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"Δεν έχετε δικαίωμα να εκτελέσετε αυτή την ενέργεια σε κλειδιά API του οργανισμού.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"Δεν βρέθηκαν προεπιλεγμένες ρυθμίσεις api-key.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"Το πρόσθετο organization είναι υποχρεωτικό για κλειδιά API που ανήκουν σε οργανισμό. Εγκαταστήστε και ρυθμίστε το πρόσθετο organization.",
+	// CIBA plugin
+	INVALID_SCOPE: "Το scope που ζητήθηκε πρέπει να περιλαμβάνει το 'openid'",
+	RESOURCE_DROPS_OPENID:
+		"Οι πόροι που ζητήθηκαν δεν επιτρέπουν το scope 'openid'",
+	UNAPPROVED_RESOURCE: "Ο πόρος που ζητήθηκε δεν εγκρίθηκε για αυτό το αίτημα",
+	INVALID_BINDING_MESSAGE: "Το binding_message πρέπει να είναι απλό κείμενο",
+	UNKNOWN_USER_ID: "Δεν βρέθηκε ο χρήστης που προσδιορίζει η υπόδειξη",
+	EXACTLY_ONE_HINT:
+		"Απαιτείται ακριβώς ένα από τα login_hint, id_token_hint ή login_hint_token",
+	UNSUPPORTED_HINT: "Υποστηρίζεται μόνο το login_hint",
+	UNSUPPORTED_DELIVERY_MODE:
+		"Ο πελάτης δεν είναι καταχωρισμένος για τρόπο παράδοσης που υποστηρίζει αυτός ο διακομιστής",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"Το client_notification_token είναι υποχρεωτικό για παράδοση με ping",
+	INVALID_AUTH_REQ_ID:
+		"Το auth_req_id δεν είναι έγκυρο ή έχει ήδη χρησιμοποιηθεί",
+	EXPIRED_AUTH_REQ_ID: "Το auth_req_id έληξε",
+	UNKNOWN_REQUEST:
+		"Αυτό το αίτημα σύνδεσης δεν είναι έγκυρο, έχει λήξει ή στάλθηκε σε άλλον λογαριασμό",
+	SCOPE_NOT_REQUESTED:
+		"Τα εγκεκριμένα scopes πρέπει να περιλαμβάνονται στα scopes που ζητήθηκαν",
+	INVALID_AUTHORIZATION_DETAILS:
+		"Τα authorization_details έχουν εσφαλμένη μορφή, μη υποστηριζόμενο τύπο ή δεν είναι έγκυρα για τον τύπο τους",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"Το authorization_details δεν γίνεται δεκτό στα αιτήματα ελέγχου προς το endpoint διακριτικών",
+	INVALID_ACTOR:
+		"Ο actor για αυτό το αίτημα δεν είναι έγκυρο act claim κατά το RFC 8693",
+	UNSUPPORTED_ACR:
+		'Το acr, ή το "0" όταν δεν δηλώνεται κανένα, δεν περιλαμβάνεται στο acrValuesSupported του παρόχου',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Η ενιαία αποσύνδεση δεν είναι ενεργοποιημένη",
+	INVALID_LOGOUT_RESPONSE: "Το LogoutResponse δεν είναι έγκυρο",
+	INVALID_LOGOUT_REQUEST: "Το LogoutRequest δεν είναι έγκυρο",
+	LOGOUT_FAILED_AT_IDP: "Η αποσύνδεση απέτυχε στον IdP",
+	IDP_SLO_NOT_SUPPORTED: "Ο IdP δεν υποστηρίζει υπηρεσία ενιαίας αποσύνδεσης",
+	SAML_PROVIDER_NOT_FOUND: "Δεν βρέθηκε ο πάροχος SAML",
+	CERT_SOURCE_MISSING:
+		"Το samlConfig απαιτεί είτε πιστοποιητικό υπογραφής (cert ή idpMetadata.cert) είτε έγγραφο XML στο idpMetadata.metadata.",
 };

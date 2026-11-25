@@ -63,6 +63,7 @@ export const ko: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"POST 메서드를 사용하려면 세션 설정에서 deferSessionRefresh를 사용 설정해야 합니다",
 	BODY_MUST_BE_AN_OBJECT: "본문은 객체여야 합니다",
+	TOO_MANY_REQUESTS: "요청이 너무 많습니다. 나중에 다시 시도해 주세요.",
 	// Email OTP plugin
 	OTP_EXPIRED: "코드가 만료되었습니다",
 	INVALID_OTP: "코드가 올바르지 않습니다",
@@ -253,6 +254,7 @@ export const ko: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "가입하려면 초대가 필요합니다",
 	INVALID_INVITATION: "초대가 유효하지 않거나 만료되었습니다",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST: "대기자 명단을 관리할 권한이 없습니다",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"패스키 출처가 설정되어 있지 않습니다. 패스키 플러그인의 `origin` 옵션을 설정하거나 `baseURL`을 구성해 주세요.",
@@ -321,4 +323,77 @@ export const ko: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"입력하신 비밀번호는 유출된 적이 있습니다. 다른 비밀번호를 선택해 주세요.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata는 객체 또는 undefined여야 합니다",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillInterval을 지정하는 경우 refillAmount는 필수입니다",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillAmount를 지정하는 경우 refillInterval은 필수입니다",
+	USER_BANNED: "사용자가 차단되었습니다",
+	UNAUTHORIZED_SESSION: "권한이 없거나 유효하지 않은 세션",
+	KEY_NOT_FOUND: "API 키를 찾을 수 없습니다",
+	KEY_DISABLED: "API 키가 사용 중지되어 있습니다",
+	KEY_EXPIRED: "API 키가 만료되었습니다",
+	USAGE_EXCEEDED: "API 키가 사용 한도에 도달했습니다",
+	KEY_NOT_RECOVERABLE: "API 키는 복구할 수 없습니다",
+	EXPIRES_IN_IS_TOO_SMALL: "expiresIn이 미리 정의된 최솟값보다 작습니다.",
+	EXPIRES_IN_IS_TOO_LARGE: "expiresIn이 미리 정의된 최댓값보다 큽니다.",
+	INVALID_REMAINING: "남은 횟수가 너무 크거나 너무 작습니다.",
+	INVALID_PREFIX_LENGTH: "접두사 길이가 너무 길거나 너무 짧습니다.",
+	INVALID_NAME_LENGTH: "이름 길이가 너무 길거나 너무 짧습니다.",
+	METADATA_DISABLED: "metadata가 사용 중지되어 있습니다.",
+	RATE_LIMIT_EXCEEDED: "속도 제한을 초과했습니다.",
+	NO_VALUES_TO_UPDATE: "업데이트할 값이 없습니다.",
+	KEY_DISABLED_EXPIRATION: "사용자 지정 키 만료 값이 사용 중지되어 있습니다.",
+	INVALID_API_KEY: "유효하지 않은 API 키입니다.",
+	INVALID_USER_ID_FROM_API_KEY: "API 키의 사용자 ID가 유효하지 않습니다.",
+	INVALID_REFERENCE_ID_FROM_API_KEY: "API 키의 참조 ID가 유효하지 않습니다.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"API 키 게터가 유효하지 않은 키 유형을 반환했습니다. string이어야 합니다.",
+	SERVER_ONLY_PROPERTY:
+		"설정하려는 속성은 서버 인증 인스턴스에서만 설정할 수 있습니다.",
+	FAILED_TO_UPDATE_API_KEY: "API 키 업데이트에 실패했습니다",
+	NAME_REQUIRED: "API 키 이름은 필수입니다.",
+	ORGANIZATION_ID_REQUIRED: "조직 소유 API 키에는 조직 ID가 필수입니다.",
+	USER_NOT_MEMBER_OF_ORGANIZATION: "이 API 키를 소유한 조직의 멤버가 아닙니다.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"조직 API 키에 대해 이 작업을 수행할 권한이 없습니다.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"기본 api-key 설정을 찾을 수 없습니다.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"조직 소유 API 키에는 조직 플러그인이 필요합니다. 조직 플러그인을 설치하고 설정해 주세요.",
+	// CIBA plugin
+	INVALID_SCOPE: "요청한 스코프에 'openid'가 포함되어야 합니다",
+	RESOURCE_DROPS_OPENID: "요청한 리소스는 'openid' 스코프를 허용하지 않습니다",
+	UNAPPROVED_RESOURCE: "요청한 리소스가 이 요청에 대해 승인되지 않았습니다",
+	INVALID_BINDING_MESSAGE: "binding_message는 일반 텍스트여야 합니다",
+	UNKNOWN_USER_ID: "힌트로 식별된 사용자를 찾을 수 없습니다",
+	EXACTLY_ONE_HINT:
+		"login_hint, id_token_hint, login_hint_token 중 정확히 하나가 필요합니다",
+	UNSUPPORTED_HINT: "login_hint만 지원됩니다",
+	UNSUPPORTED_DELIVERY_MODE:
+		"클라이언트가 이 서버에서 지원하는 전달 모드로 등록되어 있지 않습니다",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"ping 전달에는 client_notification_token이 필수입니다",
+	INVALID_AUTH_REQ_ID: "auth_req_id가 유효하지 않거나 이미 사용되었습니다",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id가 만료되었습니다",
+	UNKNOWN_REQUEST:
+		"이 로그인 요청은 유효하지 않거나, 만료되었거나, 다른 계정으로 전송되었습니다",
+	SCOPE_NOT_REQUESTED: "승인된 스코프는 요청한 스코프에 포함되어야 합니다",
+	INVALID_AUTHORIZATION_DETAILS:
+		"authorization_details의 형식이 잘못되었거나, 지원되지 않는 유형이거나, 해당 유형에 유효하지 않습니다",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"토큰 엔드포인트를 폴링할 때는 authorization_details가 허용되지 않습니다",
+	INVALID_ACTOR: "이 요청의 액터는 유효한 RFC 8693 act 클레임이 아닙니다",
+	UNSUPPORTED_ACR:
+		'acr 값(명시되지 않은 경우 "0")이 제공자의 acrValuesSupported에 없습니다',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "싱글 로그아웃이 사용 설정되어 있지 않습니다",
+	INVALID_LOGOUT_RESPONSE: "유효하지 않은 LogoutResponse",
+	INVALID_LOGOUT_REQUEST: "유효하지 않은 LogoutRequest",
+	LOGOUT_FAILED_AT_IDP: "IdP에서 로그아웃에 실패했습니다",
+	IDP_SLO_NOT_SUPPORTED: "IdP가 싱글 로그아웃 서비스를 지원하지 않습니다",
+	SAML_PROVIDER_NOT_FOUND: "SAML 제공자를 찾을 수 없습니다",
+	CERT_SOURCE_MISSING:
+		"samlConfig에는 서명 인증서(cert 또는 idpMetadata.cert) 또는 idpMetadata.metadata XML 문서가 필요합니다.",
 };

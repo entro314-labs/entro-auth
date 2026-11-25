@@ -563,3 +563,4 @@ export function sso<O extends SSOOptions>(
 		options: options as NoInfer<O>,
 	} satisfies EntroAuthPlugin;
 }
+export { SAML_ERROR_CODES } from "./saml/error-codes";

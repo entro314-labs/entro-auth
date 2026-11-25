@@ -63,6 +63,7 @@ export const uk: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"Для методу POST у налаштуваннях сеансу має бути ввімкнено deferSessionRefresh",
 	BODY_MUST_BE_AN_OBJECT: "Тіло запиту має бути об'єктом",
+	TOO_MANY_REQUESTS: "Забагато запитів. Спробуйте ще раз пізніше.",
 	// Email OTP plugin
 	OTP_EXPIRED: "Термін дії коду минув",
 	INVALID_OTP: "Неправильний код",
@@ -271,6 +272,8 @@ export const uk: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "Для реєстрації потрібне запрошення",
 	INVALID_INVITATION: "Запрошення недійсне або термін його дії минув",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST:
+		"У вас немає прав на керування списком очікування",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Origin для ключів доступу не налаштовано. Задайте параметр `origin` плагіна passkey або налаштуйте `baseURL`.",
@@ -343,4 +346,82 @@ export const uk: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"Введений вами пароль було скомпрометовано. Виберіть інший пароль.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "Значення metadata має бути об'єктом або undefined",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"Параметр refillAmount є обов'язковим, якщо вказано refillInterval",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"Параметр refillInterval є обов'язковим, якщо вказано refillAmount",
+	USER_BANNED: "Користувача заблоковано",
+	UNAUTHORIZED_SESSION: "Неавторизований або недійсний сеанс",
+	KEY_NOT_FOUND: "API-ключ не знайдено",
+	KEY_DISABLED: "API-ключ вимкнено",
+	KEY_EXPIRED: "Термін дії API-ключа минув",
+	USAGE_EXCEEDED: "API-ключ досяг ліміту використання",
+	KEY_NOT_RECOVERABLE: "API-ключ неможливо відновити",
+	EXPIRES_IN_IS_TOO_SMALL:
+		"Значення expiresIn менше за попередньо визначене мінімальне значення.",
+	EXPIRES_IN_IS_TOO_LARGE:
+		"Значення expiresIn більше за попередньо визначене максимальне значення.",
+	INVALID_REMAINING: "Залишкова кількість занадто велика або занадто мала.",
+	INVALID_PREFIX_LENGTH: "Довжина префікса занадто велика або занадто мала.",
+	INVALID_NAME_LENGTH: "Довжина назви занадто велика або занадто мала.",
+	METADATA_DISABLED: "Поле metadata вимкнено.",
+	RATE_LIMIT_EXCEEDED: "Перевищено ліміт запитів.",
+	NO_VALUES_TO_UPDATE: "Немає значень для оновлення.",
+	KEY_DISABLED_EXPIRATION: "Довільні значення терміну дії ключа вимкнено.",
+	INVALID_API_KEY: "Недійсний API-ключ.",
+	INVALID_USER_ID_FROM_API_KEY: "ID користувача з API-ключа недійсний.",
+	INVALID_REFERENCE_ID_FROM_API_KEY: "Посилальний ID з API-ключа недійсний.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"Гетер API-ключа повернув ключ неприпустимого типу. Очікувався string.",
+	SERVER_ONLY_PROPERTY:
+		"Властивість, яку ви намагаєтеся задати, можна задати лише із серверного екземпляра auth.",
+	FAILED_TO_UPDATE_API_KEY: "Не вдалося оновити API-ключ",
+	NAME_REQUIRED: "Назва API-ключа є обов'язковою.",
+	ORGANIZATION_ID_REQUIRED:
+		"Для API-ключів, що належать організації, потрібен ID організації.",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"Ви не є учасником організації, якій належить цей API-ключ.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"У вас немає дозволу виконувати цю дію з API-ключами організації.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"Типову конфігурацію api-key не знайдено.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"Для API-ключів, що належать організації, потрібен плагін organization. Установіть і налаштуйте плагін organization.",
+	// CIBA plugin
+	INVALID_SCOPE: "Запитаний scope має містити 'openid'",
+	RESOURCE_DROPS_OPENID: "Запитані ресурси не допускають scope 'openid'",
+	UNAPPROVED_RESOURCE: "Запитаний ресурс не було схвалено для цього запиту",
+	INVALID_BINDING_MESSAGE: "Значення binding_message має бути простим текстом",
+	UNKNOWN_USER_ID: "Користувача, на якого вказує підказка, не знайдено",
+	EXACTLY_ONE_HINT:
+		"Потрібен рівно один із параметрів: login_hint, id_token_hint або login_hint_token",
+	UNSUPPORTED_HINT: "Підтримується лише login_hint",
+	UNSUPPORTED_DELIVERY_MODE:
+		"Клієнта не зареєстровано для режиму доставки, який підтримує цей сервер",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"Для доставки в режимі ping потрібен client_notification_token",
+	INVALID_AUTH_REQ_ID: "Значення auth_req_id недійсне або вже використане",
+	EXPIRED_AUTH_REQ_ID: "Термін дії auth_req_id минув",
+	UNKNOWN_REQUEST:
+		"Цей запит на вхід недійсний, прострочений або надісланий іншому обліковому запису",
+	SCOPE_NOT_REQUESTED: "Схвалені значення scope мають входити до запитаних",
+	INVALID_AUTHORIZATION_DETAILS:
+		"Значення authorization_details має неправильний формат, непідтримуваний тип або неприпустиме для свого типу",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"Параметр authorization_details не приймається під час опитування ендпоінта токена",
+	INVALID_ACTOR:
+		"Актор цього запиту не є допустимим твердженням act за RFC 8693",
+	UNSUPPORTED_ACR:
+		'Значення acr, або "0", якщо його не вказано, відсутнє в acrValuesSupported провайдера',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Single Logout не ввімкнено",
+	INVALID_LOGOUT_RESPONSE: "Неприпустимий LogoutResponse",
+	INVALID_LOGOUT_REQUEST: "Неприпустимий LogoutRequest",
+	LOGOUT_FAILED_AT_IDP: "Не вдалося виконати вихід на боці IdP",
+	IDP_SLO_NOT_SUPPORTED: "IdP не підтримує Single Logout Service",
+	SAML_PROVIDER_NOT_FOUND: "Провайдера SAML не знайдено",
+	CERT_SOURCE_MISSING:
+		"Для samlConfig потрібен сертифікат підпису (cert або idpMetadata.cert) або XML-документ idpMetadata.metadata.",
 };

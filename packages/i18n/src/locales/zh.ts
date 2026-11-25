@@ -58,6 +58,7 @@ export const zh: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"POST 方法要求在会话配置中启用 deferSessionRefresh",
 	BODY_MUST_BE_AN_OBJECT: "请求体必须是对象",
+	TOO_MANY_REQUESTS: "请求过多，请稍后再试",
 	// Email OTP plugin
 	OTP_EXPIRED: "验证码已过期",
 	INVALID_OTP: "验证码无效",
@@ -219,6 +220,7 @@ export const zh: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "注册需要邀请",
 	INVALID_INVITATION: "邀请无效或已过期",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST: "您无权管理候补名单",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"未配置通行密钥的来源。请设置通行密钥插件的 `origin` 选项，或配置 `baseURL`",
@@ -282,4 +284,69 @@ export const zh: TranslationDictionary = {
 	POPUP_TIMEOUT: "登录弹窗已超时",
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED: "您输入的密码已遭泄露。请选择其他密码",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata 必须是对象或 undefined",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"提供 refillInterval 时，refillAmount 为必填项",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"提供 refillAmount 时，refillInterval 为必填项",
+	USER_BANNED: "用户已被封禁",
+	UNAUTHORIZED_SESSION: "会话未授权或无效",
+	KEY_NOT_FOUND: "API 密钥未找到",
+	KEY_DISABLED: "API 密钥已停用",
+	KEY_EXPIRED: "API 密钥已过期",
+	USAGE_EXCEEDED: "API 密钥已达到使用上限",
+	KEY_NOT_RECOVERABLE: "API 密钥无法恢复",
+	EXPIRES_IN_IS_TOO_SMALL: "expiresIn 小于预定义的最小值",
+	EXPIRES_IN_IS_TOO_LARGE: "expiresIn 大于预定义的最大值",
+	INVALID_REMAINING: "剩余次数过大或过小",
+	INVALID_PREFIX_LENGTH: "前缀长度过长或过短",
+	INVALID_NAME_LENGTH: "名称长度过长或过短",
+	METADATA_DISABLED: "metadata 已停用",
+	RATE_LIMIT_EXCEEDED: "已超出速率限制",
+	NO_VALUES_TO_UPDATE: "没有可更新的值",
+	KEY_DISABLED_EXPIRATION: "已停用自定义密钥过期时间",
+	INVALID_API_KEY: "API 密钥无效",
+	INVALID_USER_ID_FROM_API_KEY: "API 密钥中的用户 ID 无效",
+	INVALID_REFERENCE_ID_FROM_API_KEY: "API 密钥中的引用 ID 无效",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"API 密钥 getter 返回了无效的密钥类型。应为 string",
+	SERVER_ONLY_PROPERTY: "您尝试设置的属性只能通过服务器端的身份验证实例设置",
+	FAILED_TO_UPDATE_API_KEY: "更新 API 密钥失败",
+	NAME_REQUIRED: "API 密钥名称为必填项",
+	ORGANIZATION_ID_REQUIRED: "组织拥有的 API 密钥必须提供组织 ID",
+	USER_NOT_MEMBER_OF_ORGANIZATION: "您不是拥有此 API 密钥的组织的成员",
+	INSUFFICIENT_API_KEY_PERMISSIONS: "您无权对组织的 API 密钥执行此操作",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND: "未找到默认的 api-key 配置",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"组织拥有的 API 密钥需要组织插件。请安装并配置组织插件",
+	// CIBA plugin
+	INVALID_SCOPE: "请求的范围必须包含 'openid'",
+	RESOURCE_DROPS_OPENID: "请求的资源不允许使用 'openid' 范围",
+	UNAPPROVED_RESOURCE: "请求的资源未获准用于此请求",
+	INVALID_BINDING_MESSAGE: "binding_message 必须是纯文本",
+	UNKNOWN_USER_ID: "未找到提示所标识的用户",
+	EXACTLY_ONE_HINT:
+		"login_hint、id_token_hint 和 login_hint_token 中必须且只能提供一个",
+	UNSUPPORTED_HINT: "仅支持 login_hint",
+	UNSUPPORTED_DELIVERY_MODE: "客户端未注册此服务器支持的交付模式",
+	NOTIFICATION_TOKEN_REQUIRED: "ping 交付需要提供 client_notification_token",
+	INVALID_AUTH_REQ_ID: "auth_req_id 无效或已被使用",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id 已过期",
+	UNKNOWN_REQUEST: "此登录请求无效、已过期或已发送给其他账户",
+	SCOPE_NOT_REQUESTED: "已批准的范围必须在请求的范围之内",
+	INVALID_AUTHORIZATION_DETAILS:
+		"authorization_details 格式错误、类型不受支持或对其类型无效",
+	AUTHORIZATION_DETAILS_ON_POLL: "轮询令牌端点时不接受 authorization_details",
+	INVALID_ACTOR: "此请求的执行方不是有效的 RFC 8693 act 声明",
+	UNSUPPORTED_ACR: 'acr（未指定时为 "0"）不在提供商的 acrValuesSupported 中',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "单点登出未启用",
+	INVALID_LOGOUT_RESPONSE: "LogoutResponse 无效",
+	INVALID_LOGOUT_REQUEST: "LogoutRequest 无效",
+	LOGOUT_FAILED_AT_IDP: "IdP 端登出失败",
+	IDP_SLO_NOT_SUPPORTED: "IdP 不支持单点登出服务",
+	SAML_PROVIDER_NOT_FOUND: "SAML 提供商未找到",
+	CERT_SOURCE_MISSING:
+		"samlConfig 需要签名证书（cert 或 idpMetadata.cert）或 idpMetadata.metadata XML 文档",
 };

@@ -75,6 +75,7 @@ describe("rate-limiter", async () => {
 		expect(limited.headers.get("content-type")).toBe("application/json");
 		expect(limited.headers.get("x-retry-after")).toBeTruthy();
 		expect(await limited.json()).toEqual({
+			code: "TOO_MANY_REQUESTS",
 			message: "Too many requests. Please try again later.",
 		});
 	});
