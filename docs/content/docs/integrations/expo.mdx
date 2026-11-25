@@ -8,7 +8,7 @@ description: Integrate Entro Auth with Expo.
 Expo is a popular framework for building cross-platform apps with React Native. Entro Auth supports both Expo native and web apps.
 
 <Callout type="info">
-  This guide is written for **Expo SDK 55** (React Native 0.83, React 19.2). SDK 55 requires the [New Architecture](https://docs.expo.dev/guides/new-architecture/) — the Legacy Architecture is no longer supported. If you're upgrading from an older SDK, see the [Expo SDK 55 upgrade guide](https://expo.dev/blog/upgrading-to-sdk-55).
+  `@entro314labs/entro-auth-expo` is developed and tested against **Expo SDK 58** (React Native 0.88). Its peer ranges are wider, so it installs in an older project: `expo-constants >=17`, `expo-linking >=7`, `expo-network >=8.0.7`, `expo-secure-store >=12.5` and `expo-web-browser >=14`. An SDK older than 58 is not tested here.
 </Callout>
 
 ## Installation
@@ -198,7 +198,7 @@ Expo is a popular framework for building cross-platform apps with React Native. 
   <Step>
     ## Configure Metro Bundler
 
-    Entro Auth relies on `package.json` exports to resolve its modules. Starting with **Expo SDK 53+** (including SDK 55), package exports support is enabled by default in Metro, so **no extra Metro configuration is needed**.
+    Entro Auth relies on `package.json` exports to resolve its modules. Starting with **Expo SDK 53**, package exports support is enabled by default in Metro, so **no extra Metro configuration is needed**.
 
     If you have a custom `metro.config.js`, make sure you're not disabling package exports:
 
@@ -510,6 +510,49 @@ export function TRPCProvider(props: { children: React.ReactNode }) {
     </api.Provider>
   );
 }
+```
+
+### Sending the App's Language
+
+A browser tells the server which languages its user reads through `Accept-Language`. A native app's requests do not carry the language chosen in the app unless you send it. Two things on the server read that header: the [i18n plugin](/docs/plugins/i18n), with its `header` strategy, for error messages, and your own email callbacks, for the language of the email.
+
+Send it with every request by setting it in the client's `fetchOptions`:
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import { getLocales } from "expo-localization";
+import * as SecureStore from "expo-secure-store";
+
+export const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    fetchOptions: {
+        headers: {
+            "Accept-Language": getLocales()[0]?.languageTag ?? "en", // [!code highlight]
+        },
+    },
+    plugins: [expoClient({ scheme: "myapp", storage: SecureStore })],
+});
+```
+
+That is the device's language when the app starts. If the person picks a language inside the app, send it with the call instead; a header given to one call replaces the client's:
+
+```ts
+await authClient.signIn.email(
+    { email, password },
+    { headers: { "Accept-Language": appLanguage } }, // [!code highlight]
+);
+```
+
+On the server, an email callback reads it from the request it was called for:
+
+```ts title="auth.ts"
+emailOTP({
+    async sendVerificationOTP({ email, otp, type }, ctx) {
+        const language = ctx?.headers?.get("accept-language") ?? "en"; // [!code highlight]
+        await sendCodeEmail({ email, otp, type, language });
+    },
+})
 ```
 
 ## Options

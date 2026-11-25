@@ -3,9 +3,13 @@ import {
 	createAuthEndpoint,
 	createAuthMiddleware,
 } from "@entro314labs/entro-auth/api";
-import { magicLinkClient } from "@entro314labs/entro-auth/client/plugins";
+import {
+	emailOTPClient,
+	magicLinkClient,
+} from "@entro314labs/entro-auth/client/plugins";
 import {
 	bearer,
+	emailOTP,
 	magicLink,
 	oAuthProxy,
 } from "@entro314labs/entro-auth/plugins";
@@ -2218,5 +2222,59 @@ describe("expo authorization proxy", async () => {
 		expect(res.status).toBe(302);
 		expect(res.headers.get("location")).toBe(url);
 		expect(res.headers.get("set-cookie")).toBeNull();
+	});
+});
+
+/**
+ * A native app's requests do not say which language the person chose in the
+ * app unless the client is told to. The server reads it from
+ * `Accept-Language`: the i18n plugin for its error messages, and an email
+ * callback for the email it sends.
+ */
+describe("expo: the app's language", async () => {
+	const storage = new Map<string, string>();
+	const asked: (string | null)[] = [];
+	const { client, testUser } = await getTestInstance(
+		{
+			plugins: [
+				expo(),
+				emailOTP({
+					async sendVerificationOTP(_message, ctx) {
+						asked.push(ctx?.headers?.get("accept-language") ?? null);
+					},
+				}),
+			],
+			trustedOrigins: ["entro-auth://"],
+		},
+		{
+			clientOptions: {
+				fetchOptions: { headers: { "Accept-Language": "el-GR" } },
+				plugins: [
+					emailOTPClient(),
+					expoClient({
+						storage: {
+							getItem: (key) => storage.get(key) || null,
+							setItem: async (key, value) => storage.set(key, value),
+							getItemAsync: async (key) => storage.get(key) || null,
+							setItemAsync: async (key, value) => {
+								storage.set(key, value);
+							},
+						},
+					}),
+				],
+			},
+		},
+	);
+
+	it("reaches the server from the client's fetch options, and from one call's", async () => {
+		await client.emailOtp.sendVerificationOtp({
+			email: testUser.email,
+			type: "sign-in",
+		});
+		await client.emailOtp.sendVerificationOtp(
+			{ email: testUser.email, type: "sign-in" },
+			{ headers: { "Accept-Language": "de" } },
+		);
+		expect(asked).toEqual(["el-GR", "de"]);
 	});
 });
