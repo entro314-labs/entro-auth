@@ -15,7 +15,7 @@ import {
 import { setPendingSecondFactorUser } from "@entro314labs/entro-auth-core/utils/auth-completion";
 import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import * as z from "zod";
-import { sensitiveSessionMiddleware } from "../../api";
+import { assertFreshSession, sensitiveSessionMiddleware } from "../../api";
 import { asSignInGate } from "../../api/dispatch";
 import {
 	deleteSessionCookie,
@@ -367,6 +367,10 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 								BASE_ERROR_CODES.INVALID_PASSWORD,
 							);
 						}
+					} else {
+						// No password stands for the person here, so the session has
+						// to have signed in recently.
+						assertFreshSession(ctx, ctx.context.session.session);
 					}
 
 					if (method === "otp" && !options?.otpOptions?.sendOTP) {
@@ -650,6 +654,10 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 								BASE_ERROR_CODES.INVALID_PASSWORD,
 							);
 						}
+					} else {
+						// No password stands for the person here, so the session has
+						// to have signed in recently.
+						assertFreshSession(ctx, ctx.context.session.session);
 					}
 					// Under the account's claim: a setup must not be finished
 					// between these two writes, which would leave two-factor on

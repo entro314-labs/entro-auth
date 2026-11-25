@@ -6,7 +6,7 @@ import {
 	BASE_ERROR_CODES,
 } from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
-import { sessionMiddleware } from "../../../api";
+import { assertFreshSession, sessionMiddleware } from "../../../api";
 import { setSessionCookie } from "../../../cookies";
 import type { SymmetricDecryptOptions } from "../../../crypto";
 import { symmetricDecrypt } from "../../../crypto";
@@ -240,6 +240,10 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 					throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.INVALID_PASSWORD);
 				}
 				await ctx.context.password.checkPassword(user.id, ctx);
+			} else {
+				// No password stands for the person here, so the session has
+				// to have signed in recently.
+				assertFreshSession(ctx, ctx.context.session.session);
 			}
 			const totpURI = createOTP(secret, {
 				digits: opts.digits,
