@@ -1,5 +1,17 @@
 # @better-auth/i18n
 
+## 1.8.0-beta.14
+
+### Minor Changes
+
+- 67f6d74: The built-in locales translate the errors of the two-factor and email OTP plugins: a wrong or expired code, too many attempts, a locked account, and the two-factor setup refusals. They came back in English in all 23 languages, since the packs held core codes only.
+- eafe7fe: Locale detection matches a tag with a region the same way in every strategy: the dictionary for the exact tag when there is one (`pt-BR`), otherwise the one for its language (`fr-CA` or `fr_CA` uses `fr`). The cookie, session and callback strategies used to match only an exact key, so a cookie holding `el-GR` found nothing, and the header strategy could never reach a dictionary keyed by a full tag.
+
+### Patch Changes
+
+- b3aabf7: The i18n plugin lists `better-call` as a peer dependency, and the OAuth provider lists `@standard-schema/spec` as a dependency. Their type declarations name types from those packages, so without the entry a strict install could not resolve them and the affected types (the plugin's hook handler, the issues passed to `onRequestValidationError`) fell back to `any`.
+- f565f80: An account with two-factor on is refused by `/renew-session` and `/email-otp/renew-session` with the new code `SECOND_FACTOR_REQUIRED` (403): one factor does not renew a session that two were needed to start. It checks a code of its second step instead, which renews the session as well. Every locale pack translates the new code.
+
 ## 1.8.0-beta.13
 
 No changes in this release.

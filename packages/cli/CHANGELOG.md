@@ -1,5 +1,34 @@
 # auth
 
+## 1.8.0-beta.14
+
+### Minor Changes
+
+- 463da57: `generate --if-not-exists` writes SQL that can be run again: `CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS` and `CREATE INDEX IF NOT EXISTS`. It suits a project that keeps one schema file and applies it on every deploy. The flag is for the built-in Kysely adapter on PostgreSQL; other databases, which cannot add a column only when it is missing, and other adapters are refused with a message. `getMigrations` takes the same choice as `ifNotExists`.
+
+### Patch Changes
+
+- 82c96de: `generate` says so when it cannot reach the database. For the built-in Kysely adapter the command compares your schema with the live database; when the connection failed it printed the driver's bare error (an empty message for a refused connection) and a stack. It now names the failure, explains why the database has to be reachable, writes no file and exits with 1.
+- Updated dependencies [b5e5e5e]
+- Updated dependencies [5bc9bdb]
+- Updated dependencies [b019ec9]
+- Updated dependencies [9925b2b]
+- Updated dependencies [463da57]
+- Updated dependencies [daec86e]
+- Updated dependencies [a27545c]
+- Updated dependencies [559ba46]
+- Updated dependencies [f5ce0c0]
+- Updated dependencies [f565f80]
+- Updated dependencies [1b6db14]
+- Updated dependencies [5a32f31]
+- Updated dependencies [cd6e5d1]
+- Updated dependencies [8e29b0b]
+- Updated dependencies [edd7646]
+- Updated dependencies [f565f80]
+  - @entro314labs/entro-auth-core@1.8.0-beta.14
+  - @entro314labs/entro-auth@1.8.0-beta.14
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-beta.14
+
 ## 1.8.0-beta.13
 
 ### Patch Changes

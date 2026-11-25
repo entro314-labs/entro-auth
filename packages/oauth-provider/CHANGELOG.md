@@ -1,5 +1,11 @@
 # @better-auth/oauth-provider
 
+## 1.8.0-beta.14
+
+### Patch Changes
+
+- b3aabf7: The i18n plugin lists `better-call` as a peer dependency, and the OAuth provider lists `@standard-schema/spec` as a dependency. Their type declarations name types from those packages, so without the entry a strict install could not resolve them and the affected types (the plugin's hook handler, the issues passed to `onRequestValidationError`) fell back to `any`.
+
 ## 1.8.0-beta.13
 
 No changes in this release.
