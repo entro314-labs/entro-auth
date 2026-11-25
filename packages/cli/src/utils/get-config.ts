@@ -1,8 +1,6 @@
 import fs, { existsSync } from "node:fs";
 import path from "node:path";
-// @ts-expect-error
 import babelPresetReact from "@babel/preset-react";
-// @ts-expect-error
 import babelPresetTypeScript from "@babel/preset-typescript";
 import type {
 	AuthContext,
@@ -277,10 +275,9 @@ const jitiOptions = (cwd: string): JitiOptions => {
 				presets: [
 					[
 						babelPresetTypeScript,
-						{
-							isTSX: true,
-							allExtensions: true,
-						},
+						// Parse every config file as TSX regardless of extension; preset-react
+						// supplies the JSX syntax plugin.
+						{ ignoreExtensions: true },
 					],
 					[babelPresetReact, { runtime: "automatic" }],
 				],
