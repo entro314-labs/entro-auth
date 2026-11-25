@@ -5,7 +5,7 @@ import {
 } from "@entro314labs/entro-auth-core/error";
 import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
 import * as z from "zod";
-import { sessionMiddleware } from "../../../api";
+import { assertFreshSession, sessionMiddleware } from "../../../api";
 import type { SecretConfig } from "../../../crypto";
 import { symmetricDecrypt, symmetricEncrypt } from "../../../crypto";
 import { generateRandomString } from "../../../crypto/random";
@@ -487,6 +487,10 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 							);
 						}
 						await ctx.context.password.checkPassword(user.id, ctx);
+					} else {
+						// No password stands for the person here, so the session has
+						// to have signed in recently.
+						assertFreshSession(ctx, ctx.context.session.session);
 					}
 					// Under the account's claim, so that a setup being written at
 					// the same moment does not show codes these replace.
