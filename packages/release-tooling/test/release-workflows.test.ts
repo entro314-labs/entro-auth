@@ -108,6 +108,7 @@ const releaseWorkflow = readWorkflow("release.yml");
 const autoChangesetWorkflow = readWorkflow("auto-changeset.yml");
 const verifyChangesetsWorkflow = readWorkflow("verify-changesets.yml");
 const backportWorkflow = readWorkflow("backport.yml");
+const autoRetargetWorkflow = readWorkflow("auto-retarget.yml");
 
 describe("release notes command security", () => {
 	it("bounds every privileged release job", () => {
@@ -861,5 +862,43 @@ describe("release tooling package boundary", () => {
 		);
 
 		expect(check.run).toContain(":(exclude)packages/release-tooling/**");
+	});
+});
+
+describe("changesets 3 layout in workflows", () => {
+	it("counts only pending changesets at the root of .changeset/", () => {
+		const changed = getStep(
+			getJob(verifyChangesetsWorkflow, "verify"),
+			"Get changed changeset files",
+		);
+		const bump = getStep(
+			getJob(autoRetargetWorkflow, "retarget"),
+			"Detect max bump type from changesets",
+		);
+
+		// Changesets 3 keeps versioned prerelease changesets in .changeset/pre/.
+		expect(changed.run).toContain("':(glob).changeset/*.md'");
+		expect(bump.run).toContain("grep '^\\.changeset/[^/]*\\.md$'");
+	});
+
+	it("blocks only adding pre.json on main, where betas are versioned", () => {
+		const guard = getStep(
+			getJob(verifyChangesetsWorkflow, "verify"),
+			"Block entering pre-release mode on main",
+		);
+
+		expect(guard.run).toContain("--diff-filter=A");
+	});
+
+	it("fails a snapshot without pending changesets with its own message", () => {
+		const snapshot = getStep(
+			getJob(releaseWorkflow, "snapshot"),
+			"Version snapshot",
+		);
+
+		expect(snapshot.run).toContain("There are no changesets to snapshot");
+		expect(
+			snapshot.run.indexOf("There are no changesets to snapshot"),
+		).toBeLessThan(snapshot.run.indexOf("pnpm changeset version --snapshot"));
 	});
 });
