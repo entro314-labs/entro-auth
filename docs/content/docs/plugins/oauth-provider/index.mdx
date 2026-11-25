@@ -119,6 +119,24 @@ Not built in:
     export const GET = oauthProviderAuthServerMetadata(auth);
     ```
 
+    With the auth handler mounted at `/api/auth` and no custom issuer, the issuer is `https://example.com/api/auth`. Which of the documents your application has to route itself then comes down to whether the path starts with the base path:
+
+    | Path                                               | Reaches `auth.handler` | What to do                                               |
+    | -------------------------------------------------- | ---------------------- | -------------------------------------------------------- |
+    | `/api/auth/.well-known/oauth-authorization-server` | Yes                    | Nothing                                                  |
+    | `/api/auth/.well-known/openid-configuration`       | Yes                    | Nothing                                                  |
+    | `/.well-known/oauth-authorization-server/api/auth` | No                     | Add a route with `oauthProviderAuthServerMetadata(auth)` |
+
+    The third is where a client that follows RFC 8414 looks first for an issuer that has a path, so leaving it out makes discovery fail for those clients. With the [MCP plugin](/docs/plugins/mcp#protected-resource-metadata), the protected resource document at `/.well-known/oauth-protected-resource` is outside the base path as well.
+
+    The helpers answer with `Cache-Control: public, max-age=15, stale-while-revalidate=15, stale-if-error=86400`. Pass `headers` to set another value, or to add headers of your own:
+
+    ```ts
+    export const GET = oauthProviderAuthServerMetadata(auth, {
+        headers: { "Cache-Control": "public, max-age=3600" },
+    });
+    ```
+
     <Callout type="info">
       If a browser-based client fetches your metadata from another origin, enable CORS on these routes. The metadata is public, so `oauthProviderAuthServerMetadata(auth, { headers: { "Access-Control-Allow-Origin": "*" } })` is fine. Do not allow credentials.
     </Callout>

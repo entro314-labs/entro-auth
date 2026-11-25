@@ -136,7 +136,15 @@ Only use the device grant in an MCP client that explicitly implements [RFC 8628]
 
 ### Protected Resource Metadata
 
-The [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) `/.well-known/oauth-protected-resource` document is served automatically at the well-known root (and the resource-path-inserted alias). It tells MCP clients which authorization server protects the resource, which scopes it supports, which `resource` identifier their access tokens must be bound to, and which DPoP proof algorithms are supported.
+The [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) `/.well-known/oauth-protected-resource` document is served by the auth handler at the well-known root and at the resource-path-inserted alias: for a `resource` of `https://example.com/api/mcp`, `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/api/mcp`. It tells MCP clients which authorization server protects the resource, which scopes it supports, which `resource` identifier their access tokens must be bound to, and which DPoP proof algorithms are supported.
+
+Both paths are outside your auth base path. A framework that forwards only `/api/auth/*` to `auth.handler` never hands them over, so add a route for each that does. The same goes for the authorization server document at `/.well-known/oauth-authorization-server/api/auth`; see [Expose the well-known metadata](/docs/plugins/oauth-provider#expose-the-well-known-metadata).
+
+```ts title="app/.well-known/oauth-protected-resource/route.ts"
+import { auth } from "@/lib/auth";
+
+export const GET = (request: Request) => auth.handler(request);
+```
 
 To tell a person what the server is, add `resourceMetadata`. It takes the describing fields of the document (`resource_name`, `resource_documentation`, `resource_policy_uri`, `resource_tos_uri`); everything a client acts on still comes from the rest of the configuration.
 
