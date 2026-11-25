@@ -23,7 +23,7 @@ const mswServer = setupServer();
 let providerEmail = "";
 
 beforeAll(() => {
-	mswServer.listen({ onUnhandledRequest: "bypass" });
+	mswServer.listen({ onUnhandledFrame: "bypass" });
 	mswServer.use(
 		http.post("https://oauth2.googleapis.com/token", async () => {
 			const idToken = await signJWT(
