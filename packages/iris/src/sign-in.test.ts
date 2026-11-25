@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
 import { cookieJar } from "./cookie-jar";
 import { toResult } from "./response";
 import type { SignInClient } from "./sign-in";
-import { signInHandlers } from "./sign-in";
+import { secondFactorFromRedirect, signInHandlers } from "./sign-in";
 
 const ada = {
 	email: "ada@example.com",
@@ -240,6 +240,45 @@ describe("signInHandlers", () => {
 		expect(await signedIn()).toBe(ada.email);
 	});
 
+	it("asks for the second step after an emailed code too, with no password offered", async () => {
+		const { client, codes, secondFactorCodes, signedIn } = await setup();
+		await client.signIn.email({ email: ada.email, password: ada.password });
+		await client.twoFactor.enable({ password: ada.password });
+		await client.signOut();
+		const byCode = signInHandlers(client, { methods: ["email-code"] });
+
+		await byCode.onSendCode?.(ada.email);
+		const emailed = codes.findLast(({ type }) => type === "sign-in");
+		expect(await byCode.onVerifyCode?.(ada.email, emailed?.otp ?? "")).toEqual({
+			secondFactor: ["totp", "otp", "backup-code"],
+		});
+		expect(await signedIn()).toBeUndefined();
+
+		await byCode.onSendSecondFactor?.();
+		expect(
+			await byCode.onSecondFactor?.(secondFactorCodes.at(-1) ?? "", "otp"),
+		).toEqual({ account: { name: ada.name, email: ada.email } });
+		expect(await signedIn()).toBe(ada.email);
+	});
+
+	it("reads the second step a redirect came back owing", () => {
+		expect(
+			secondFactorFromRedirect(
+				"https://app.example/sign-in?twoFactorRedirect=true&twoFactorMethods=totp,otp",
+			),
+		).toEqual({ secondFactor: ["totp", "otp"] });
+		// A passkey goes first, as in a handler's answer.
+		expect(
+			secondFactorFromRedirect(
+				"/sign-in?twoFactorRedirect=true&twoFactorMethods=totp,passkey",
+			),
+		).toEqual({ secondFactor: ["passkey", "totp"] });
+		expect(secondFactorFromRedirect("/dashboard")).toBeUndefined();
+		expect(
+			secondFactorFromRedirect("/dashboard?twoFactorMethods=totp"),
+		).toBeUndefined();
+	});
+
 	it("offers a passkey as the second step, and the backup codes its setup issued", async () => {
 		const { handlers, signedIn, usePasskeyAsSecondStep } = await setup();
 		const backupCodes = await usePasskeyAsSecondStep();
@@ -321,7 +360,13 @@ describe("signInHandlers", () => {
 			Object.keys(signInHandlers(client, options)).sort();
 
 		expect(keys({ methods: [] })).toEqual(["onSignOut"]);
-		expect(keys({ methods: ["social"] })).toEqual(["onProvider", "onSignOut"]);
+		// Any way in can be answered with a second step.
+		expect(keys({ methods: ["social"] })).toEqual([
+			"onProvider",
+			"onSecondFactor",
+			"onSendSecondFactor",
+			"onSignOut",
+		]);
 		expect(
 			keys({ methods: ["password"], resetPasswordURL: "/reset-password" }),
 		).toEqual([
@@ -334,7 +379,12 @@ describe("signInHandlers", () => {
 		// A reset page alone adds nothing: there is no password step to reset from.
 		expect(
 			keys({ methods: ["social"], resetPasswordURL: "/reset-password" }),
-		).toEqual(["onProvider", "onSignOut"]);
+		).toEqual([
+			"onProvider",
+			"onSecondFactor",
+			"onSendSecondFactor",
+			"onSignOut",
+		]);
 	});
 
 	it("names the client plugin a method is missing", async () => {

@@ -93,11 +93,22 @@ Each method needs its server plugin and its client plugin:
 />
 ```
 
-Its sign up is a sign in by emailed code with a new address: the `emailOTP` plugin creates the account unless `disableSignUp` is set. It has no password step, so it never asks for a second factor.
+Its sign up is a sign in by emailed code with a new address: the `emailOTP` plugin creates the account unless `disableSignUp` is set. An account made this way has no two-factor yet, so it is not asked for a second step.
 
 ### Two-factor
 
-With the [`twoFactor`](/docs/plugins/2fa) plugin and `twoFactorClient`, a password sign in to an account with two-factor on is answered with a second step. The block opens it and offers what the account has: a passkey such as a security key (with `passkey({ secondFactor: true })` and `passkeyClient`), the authenticator app, a sent code (when `otpOptions.sendOTP` is set), and a backup code when the account holds some (they come with an authenticator app or a passkey setup). A passkey is offered first. Sign in by emailed code, link, passkey or single sign-on is not asked for a second step: the server asks only after a password. With `passkey({ secondFactor: true })`, a passkey sign in to such an account is refused unless the passkey checked a PIN, a fingerprint or a face; the block shows the server's message, which points to the password. An account with two-factor on can therefore still get in by those other methods, so leave out the ones you do not want as a way around it.
+With the [`twoFactor`](/docs/plugins/2fa) plugin and `twoFactorClient`, a sign in to an account with two-factor on is answered with a second step, whichever way in was used. The block opens it and offers what the account has: a passkey such as a security key (with `passkey({ secondFactor: true })` and `passkeyClient`), the authenticator app, a sent code (when `otpOptions.sendOTP` is set), and a backup code when the account holds some (they come with an authenticator app or a passkey setup). A passkey is offered first. With `passkey({ secondFactor: true })`, a passkey sign in to such an account is refused unless the passkey checked a PIN, a fingerprint or a face; the block shows the server's message, which points to the password. An account with two-factor on can therefore still get in by those other methods, so leave out the ones you do not want as a way around it.
+
+A sign in that leaves the page cannot answer the block: single sign-on, and a sign-in link. For an account with two-factor on, the server sends the browser back to `callbackURL` with `twoFactorRedirect=true` and the steps the account can take, and no session. That page has to be reachable signed out. `secondFactorFromRedirect` reads the address and answers what a handler would have:
+
+```tsx
+import { secondFactorFromRedirect } from "@entro314labs/entro-auth-iris";
+
+const owed = secondFactorFromRedirect(window.location.href);
+// { secondFactor: ["totp", "otp"] }, or undefined when the sign in went through
+```
+
+The `SignIn` block opens its second step only from a handler's answer, so after such a return show a code field of your own and check it with `handlers.onSecondFactor(code, method)`.
 
 <Callout type="warn">
   Do not set `twoFactorPage` on `twoFactorClient`. The client would send the browser there, away from the block's own second step.
