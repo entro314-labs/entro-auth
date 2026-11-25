@@ -13,6 +13,7 @@ import {
 	BASE_ERROR_CODES,
 } from "@entro314labs/entro-auth-core/error";
 import { setPendingSecondFactorUser } from "@entro314labs/entro-auth-core/utils/auth-completion";
+import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import * as z from "zod";
 import { sensitiveSessionMiddleware } from "../../api";
 import { asSignInGate } from "../../api/dispatch";
@@ -24,16 +25,20 @@ import {
 import { symmetricEncrypt } from "../../crypto";
 import { generateRandomString } from "../../crypto/random";
 import { mergeSchema } from "../../db/schema";
+import { isAPIError } from "../../utils/is-api-error";
 import { shouldRequirePassword, validatePassword } from "../../utils/password";
 import { PACKAGE_VERSION } from "../../version";
 import type { BackupCodeOptions } from "./backup-codes";
 import { backupCode2fa, generateBackupCodes } from "./backup-codes";
 import { withTwoFactorClaim } from "./claim";
 import {
+	ALL_SIGN_IN_PATHS,
 	BACKUP_CODES_ONLY,
+	CREDENTIAL_SIGN_IN_PATHS,
 	TRUST_DEVICE_COOKIE_MAX_AGE,
 	TRUST_DEVICE_COOKIE_NAME,
 	TWO_FACTOR_COOKIE_NAME,
+	TWO_FACTOR_REDIRECT_PARAM,
 } from "./constant";
 import { TWO_FACTOR_ERROR_CODES } from "./error-code";
 import { otp2fa } from "./otp";
@@ -218,6 +223,9 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 	const trustDeviceMaxAge =
 		options?.trustDeviceMaxAge ?? TRUST_DEVICE_COOKIE_MAX_AGE;
 	const allowPasswordless = options?.allowPasswordless;
+	const gatedSignInPaths = new Set<string>(
+		options?.enforceOn === "all" ? ALL_SIGN_IN_PATHS : CREDENTIAL_SIGN_IN_PATHS,
+	);
 	const backupCodeOptions = {
 		storeBackupCodes: "encrypted",
 		...options?.backupCodeOptions,
@@ -696,11 +704,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 			after: [
 				asSignInGate({
 					matcher(context) {
-						return (
-							context.path === "/sign-in/email" ||
-							context.path === "/sign-in/username" ||
-							context.path === "/sign-in/phone-number"
-						);
+						return gatedSignInPaths.has(context.path ?? "");
 					},
 					handler: createAuthMiddleware(async (ctx) => {
 						const data = ctx.context.newSession;
@@ -836,6 +840,31 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 							data.user.id,
 							userTwoFactor,
 						);
+
+						/**
+						 * A way in that answers with a redirect (a provider's callback, a
+						 * magic link) keeps it, since a browser is following it: the
+						 * address it leads to is marked instead, for the page there to
+						 * ask for the second step.
+						 */
+						const location = ctx.context.responseHeaders?.get("location");
+						const returned = ctx.context.returned;
+						// A JSON answer can carry a Location header too (a password
+						// sign-in given a callbackURL); only a redirect is one.
+						if (
+							location &&
+							isAPIError(returned) &&
+							returned.status === "FOUND"
+						) {
+							ctx.setHeader(
+								"location",
+								appendQueryParams(
+									location,
+									new URLSearchParams({ [TWO_FACTOR_REDIRECT_PARAM]: "true" }),
+								),
+							);
+							return;
+						}
 
 						return ctx.json({
 							twoFactorRedirect: true,

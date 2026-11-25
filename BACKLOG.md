@@ -54,10 +54,11 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 ### Fixed since
 
 - **An unverified sign-up kept its password after someone else verified the address.** A second sign-up for an unverified address that gives a different password now removes the pending one, and is sent its own verification (`sign-up.ts`).
+- **Two-factor gated only password sign-in.** `twoFactor({ enforceOn: "all" })` holds every sign-in path to the second step and marks a held-back redirect with `twoFactorRedirect=true`. The default is still `"credentials"`; flipping it is an open decision.
+- **A held-back callback gave the page nothing to go on.** A redirecting sign-in that is held back now carries `twoFactorRedirect=true` on its address (with `enforceOn: "all"`). The Expo client does not surface it yet.
 
 ### Security
 
-- **Two-factor gates only password sign-in.** The sign-in gate matches `/sign-in/email`, `/sign-in/username` and `/sign-in/phone-number`. With email OTP, magic links or social providers on, an account with two-factor enabled gets a full session from an emailed code or a provider callback. Nami reused the plugin's own gate handler with a wider matcher (`/sign-in/email-otp`, `/sign-in/social`, `/callback/:id`), which works because the gate set is keyed on the handler. Fix: gate every path that creates a session, or make the matcher an option.
 - **Codes checked for a live session are not counted.** `/two-factor/verify-totp` and `verify-backup-code` accept a signed-in session, and the attempt cap and account lockout count only codes given at a sign-in challenge. A stolen session can guess without limit beyond the per-IP rate limit.
 - **A provider account is linked before the second step is passed.** The link to the matching local account is made in the callback, before the two-factor gate holds the session back, so a sign-in that never completes still leaves the provider linked.
 - **A provider profile with an unverified email makes an account and a session.** `disableImplicitSignUp` with `requestSignUp` gates who may sign up, but nothing requires the provider to have verified the address. Nami refuses in `databaseHooks.user.create.before`.
@@ -73,7 +74,6 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 
 ### Providers, OAuth and MCP
 
-- **A held-back callback gives the page nothing to go on.** When the two-factor gate holds a `/callback/:id` sign-in, the response is still the redirect to `callbackURL`; the JSON `twoFactorRedirect` is lost. The Expo deep link has the same blind spot.
 - **An authorization request waiting at the login page resumes by itself only after `/sign-in/email`.** After a social callback or a second step the application has to call `/oauth2/continue` itself.
 - **Metadata documents** are served without CORS headers and with `max-age=15`, the protected-resource document has no option for `resource_name` or `resource_documentation`, and with an issuer that has a path the application must itself serve the well-known routes under that path; the docs do not list them.
 - **Apple's client secret** has to be signed and re-signed by the application. Accepting the team id, key id and private key and signing internally would remove that.

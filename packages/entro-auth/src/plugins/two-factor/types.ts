@@ -45,6 +45,23 @@ export interface TwoFactorOptions {
 	 */
 	allowPasswordless?: boolean | undefined;
 	/**
+	 * Which ways of signing in a pending second step is required on.
+	 *
+	 * - `"credentials"`: a password sign-in by email, username or phone number.
+	 * - `"all"`: those, and an emailed code, a magic link, a social or SSO
+	 *   provider, One Tap, Sign-In with Ethereum, a phone code, and a
+	 *   verification that signs in. Use it when any of them is enabled, or
+	 *   control of the mailbox (or of a provider account with the same verified
+	 *   address) signs in to an account with two-factor on. A way in that
+	 *   answers with a redirect keeps its redirect, with `twoFactorRedirect=true`
+	 *   added to the address, so that address must be a page a signed-out
+	 *   visitor can reach.
+	 *
+	 * A passkey sign-in is governed by `passkey({ secondFactor: true })`.
+	 * @default "credentials"
+	 */
+	enforceOn?: "credentials" | "all" | undefined;
+	/**
 	 * Custom schema for the two factor plugin
 	 */
 	schema?: InferOptionSchema<typeof schema> | undefined;

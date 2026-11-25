@@ -136,7 +136,15 @@ When a user with 2FA enabled tries to sign in via email, username, or phone numb
 
 By default, 2FA sign-in enforcement applies to the credential-based sign-in endpoints: `/sign-in/email`, `/sign-in/username`, and `/sign-in/phone-number`. Non-credential sign-in methods such as email OTP, magic link, OAuth/social, passkey, anonymous, and similar passwordless flows are not gated by 2FA by default. One exception: with `passkey({ secondFactor: true })`, a passkey sign in to an account with 2FA on must have verified its user (a PIN, a fingerprint or a face); see [the passkey plugin](/docs/plugins/passkey#signing-in-with-a-passkey-alone).
 
-If your app needs to require 2FA for those sign-in methods, add custom hook handling for those endpoints and redirect users into your 2FA verification flow before treating the sign-in as complete.
+If any of those methods is enabled, that default means control of the mailbox, or of a provider account with the same verified address, is enough to sign in to an account that turned 2FA on. Set `enforceOn: "all"` to hold them to the second step as well:
+
+```ts title="auth.ts"
+twoFactor({
+    enforceOn: "all", // [!code highlight]
+})
+```
+
+It covers email OTP, magic link, social and SSO providers, One Tap, Sign-In with Ethereum, a phone code, and an email verification that signs in. A method that answers in JSON answers `twoFactorRedirect` as a password sign-in does. A method that answers with a redirect (a provider's callback, a magic link) keeps its redirect and adds `twoFactorRedirect=true` to the address, so the page it leads to has to be one a signed-out visitor can reach and has to ask for the second step when it sees that parameter. A passkey sign-in stays governed by `passkey({ secondFactor: true })`.
 
 <Callout type="warn">
   When a 2FA-enabled user signs in via a credential endpoint, the plugin issues a 2FA challenge instead of completing the sign-in. As part of this, the pending session is discarded and `ctx.context.newSession` is reset to `null` — there is no authenticated session until the user verifies the second factor. Server-side hooks (e.g. `after` hooks on the sign-in endpoints) that read `ctx.context.newSession` must null-check it before accessing `newSession.user`, otherwise they will throw while a 2FA challenge is in flight. Plugin `after` hooks on these endpoints run after the 2FA check regardless of plugin order.
@@ -586,6 +594,8 @@ The `user` table also gets `twoFactorClaim`, an optional string that is empty ex
 **skipVerificationOnEnable**: Activate TOTP immediately without verifying an enrollment code. Defaults to `false`.
 
 **allowPasswordless**: Allow enabling and managing 2FA without a password for users that do not have a credential account. Password is still required if a credential account exists. This option does not change which sign-in methods are challenged for 2FA.
+
+**enforceOn**: Which ways of signing in a pending second step is required on: `"credentials"` (password sign-in by email, username or phone number) or `"all"` (every method that ends in a session, see [Sign In with 2FA](#sign-in-with-2fa)). Defaults to `"credentials"`.
 
 **Issuer**: The issuer is the name of your application. It's used to generate TOTP codes. It'll be displayed in the authenticator apps.
 
