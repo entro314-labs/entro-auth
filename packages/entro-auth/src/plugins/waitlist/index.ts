@@ -14,9 +14,15 @@ import {
 	BASE_ERROR_CODES,
 } from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
+import {
+	addOAuthServerContext,
+	getOAuthState,
+	getSessionFromCtx,
+} from "../../api";
 import { expireCookie } from "../../cookies";
 import { generateRandomString } from "../../crypto/random";
 import { mergeSchema } from "../../db/schema";
+import type { User } from "../../types";
 import type { InferOptionSchema } from "../../types/plugins";
 import { PACKAGE_VERSION } from "../../version";
 import { WAITLIST_ERROR_CODES } from "./error-codes";
@@ -46,6 +52,31 @@ export interface WaitlistOptions {
 		ctx?: GenericEndpointContext | undefined,
 	) => Promise<void>;
 	/**
+	 * Who may sign up. `"invited"` closes sign-up to everyone without an
+	 * invitation. `"open"` lets anyone sign up and keeps the list and its
+	 * invitations working, so the list can be opened without taking the
+	 * plugin out.
+	 *
+	 * @default "invited"
+	 */
+	signUp?: "invited" | "open" | undefined;
+	/**
+	 * Who may invite, list and remove over HTTP. Without it those three are
+	 * refused over HTTP and only your server code can call them, through
+	 * `auth.api`.
+	 *
+	 * @example
+	 * ```ts
+	 * canManage: (user) => user.role === "admin"
+	 * ```
+	 */
+	canManage?:
+		| ((
+				user: User & Record<string, unknown>,
+				ctx: GenericEndpointContext,
+		  ) => boolean | Promise<boolean>)
+		| undefined;
+	/**
 	 * How long an invitation stays good, in seconds.
 	 *
 	 * @default 604800 (7 days)
@@ -58,6 +89,11 @@ export interface WaitlistOptions {
 }
 
 const INVITATION_COOKIE_NAME = "invitation";
+/**
+ * The header a client without cookies sends the invitation's token in, with
+ * the request that signs up.
+ */
+export const INVITATION_TOKEN_HEADER = "x-invitation-token";
 const MODEL = "waitlist";
 
 /** Only the hash is stored: a copy of the table gives no invitation away. */
@@ -76,15 +112,16 @@ const emailBodySchema = z.object({
  * Closes sign-up to people who were not invited, and keeps the list of those
  * who asked to be.
  *
- * An address joins the list (`/waitlist/join`), your own code invites it
- * (`auth.api.inviteToWaitlist`, which also invites an address that never
- * asked), and the person opens the invitation (`/waitlist/accept-invitation`)
- * and signs up in any way that gives the invited address. Nobody else can
- * create an account: the rule is held where a user row is made, so it covers
- * every way in, whichever plugin provides it.
+ * An address joins the list (`/waitlist/join`), someone who may manage it
+ * invites the address (`/waitlist/invite`, which also invites an address
+ * that never asked), and the person opens the invitation
+ * (`/waitlist/accept-invitation`) and signs up in any way that gives the
+ * invited address. Nobody else can create an account: the rule is held where
+ * a user row is made, so it covers every way in, whichever plugin provides it.
  */
 export const waitlist = (options: WaitlistOptions) => {
 	const invitationExpiresIn = options.invitationExpiresIn ?? 60 * 60 * 24 * 7;
+	const closed = options.signUp !== "open";
 
 	const findEntry = (ctx: GenericEndpointContext, email: string) =>
 		ctx.context.adapter.findOne<WaitlistEntry>({
@@ -93,14 +130,35 @@ export const waitlist = (options: WaitlistOptions) => {
 		});
 
 	/**
-	 * The invitation this browser opened, while it can still be used. The
-	 * signed cookie carries the hash of the invitation's token, so it stands
-	 * for that invitation and no other: one that was replaced, used or taken
-	 * off the list has another token, or none, and is not found.
+	 * The hash of the invitation token this request brings with it: in the
+	 * signed cookie of a browser that opened the invitation, or in the header
+	 * of a client that keeps no cookies.
+	 */
+	async function broughtToken(ctx: GenericEndpointContext) {
+		const cookie = ctx.context.createAuthCookie(INVITATION_COOKIE_NAME);
+		const opened = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
+		if (opened) return opened;
+		const sent = ctx.headers?.get(INVITATION_TOKEN_HEADER);
+		return sent ? hashToken(sent) : null;
+	}
+
+	/**
+	 * The invitation this request may use, while it can still be used. It is
+	 * found by the hash of its token, so what the request carries stands for
+	 * that invitation and no other: one that was replaced, used or taken off
+	 * the list has another token, or none, and is not found.
+	 *
+	 * A provider's callback arrives from the provider, in a browser that may
+	 * not be the one that asked (a native app hands over to the system
+	 * browser). The request that started the sign-in left the token's hash in
+	 * the state the provider carries back, where the client cannot write.
 	 */
 	async function openedInvitation(ctx: GenericEndpointContext) {
-		const cookie = ctx.context.createAuthCookie(INVITATION_COOKIE_NAME);
-		const token = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
+		const fromState = (await getOAuthState())?.serverContext
+			?.waitlistInvitation;
+		const token =
+			(await broughtToken(ctx)) ??
+			(typeof fromState === "string" ? fromState : null);
 		if (!token) return null;
 		// Asked from inside a sign-up too, whose transaction holds the
 		// connection: the adapter of that transaction answers.
@@ -120,20 +178,36 @@ export const waitlist = (options: WaitlistOptions) => {
 		return entry;
 	}
 
-	/** Refuses unless the opened invitation is for this address. */
+	/** The invitation this request may use for this address, if it has one. */
 	async function invitationFor(ctx: GenericEndpointContext, email: unknown) {
 		const invitation = await openedInvitation(ctx);
-		if (
-			!invitation ||
-			typeof email !== "string" ||
-			invitation.email !== email.toLowerCase()
-		) {
+		return invitation &&
+			typeof email === "string" &&
+			invitation.email === email.toLowerCase()
+			? invitation
+			: null;
+	}
+
+	/**
+	 * Inviting, listing and removing over HTTP are for a signed-in user the
+	 * application says may manage the list. A call from server code carries
+	 * no request, and is the application's own.
+	 */
+	async function managing(ctx: GenericEndpointContext) {
+		if (!ctx.request) return;
+		const session = await getSessionFromCtx(ctx, { disableCookieCache: true });
+		if (!session) {
+			throw APIError.from("UNAUTHORIZED", {
+				message: "Unauthorized",
+				code: "UNAUTHORIZED",
+			});
+		}
+		if (!(await options.canManage?.(session.user, ctx))) {
 			throw APIError.from(
 				"FORBIDDEN",
-				WAITLIST_ERROR_CODES.INVITATION_REQUIRED,
+				WAITLIST_ERROR_CODES.NOT_ALLOWED_TO_MANAGE_WAITLIST,
 			);
 		}
-		return invitation;
 	}
 
 	return {
@@ -158,7 +232,14 @@ export const waitlist = (options: WaitlistOptions) => {
 									if (!context || context.path === "/admin/create-user") {
 										return;
 									}
-									await invitationFor(context, user.email);
+									const invitation = await invitationFor(context, user.email);
+									if (!invitation) {
+										if (!closed) return;
+										throw APIError.from(
+											"FORBIDDEN",
+											WAITLIST_ERROR_CODES.INVITATION_REQUIRED,
+										);
+									}
 									// The invitation went to this address and came back,
 									// which is what verifying an address asks for.
 									return { data: { ...user, emailVerified: true } };
@@ -167,8 +248,8 @@ export const waitlist = (options: WaitlistOptions) => {
 									if (!context || context.path === "/admin/create-user") {
 										return;
 									}
-									const invitation = await openedInvitation(context);
-									if (!invitation || invitation.email !== user.email) return;
+									const invitation = await invitationFor(context, user.email);
+									if (!invitation) return;
 									const adapter = await getCurrentAdapter(
 										context.context.adapter,
 									);
@@ -345,19 +426,31 @@ export const waitlist = (options: WaitlistOptions) => {
 				},
 			),
 			/**
+			 * ### Endpoint
+			 *
+			 * POST `/waitlist/invite`
+			 *
 			 * Invites an address: one on the list, or one that never asked. It
 			 * gets a new token, sent through `sendInvitation`; an earlier
-			 * invitation of the address stops working.
+			 * invitation of the address stops working. Over HTTP, for a user
+			 * `canManage` lets through.
+			 *
+			 * ### API Methods
 			 *
 			 * **server:**
 			 * `auth.api.inviteToWaitlist`
+			 *
+			 * **client:**
+			 * `authClient.waitlist.invite`
 			 */
-			inviteToWaitlist: createAuthEndpoint.serverOnly(
+			inviteToWaitlist: createAuthEndpoint(
+				"/waitlist/invite",
 				{
 					method: "POST",
 					body: emailBodySchema,
 				},
 				async (ctx) => {
+					await managing(ctx);
 					const email = ctx.body.email.toLowerCase();
 					if (await ctx.context.internalAdapter.findUserByEmail(email)) {
 						throw APIError.from(
@@ -394,18 +487,29 @@ export const waitlist = (options: WaitlistOptions) => {
 				},
 			),
 			/**
+			 * ### Endpoint
+			 *
+			 * POST `/waitlist/remove`
+			 *
 			 * Takes an address off the list. An invitation it holds stops
-			 * working.
+			 * working. Over HTTP, for a user `canManage` lets through.
+			 *
+			 * ### API Methods
 			 *
 			 * **server:**
 			 * `auth.api.removeFromWaitlist`
+			 *
+			 * **client:**
+			 * `authClient.waitlist.remove`
 			 */
-			removeFromWaitlist: createAuthEndpoint.serverOnly(
+			removeFromWaitlist: createAuthEndpoint(
+				"/waitlist/remove",
 				{
 					method: "POST",
 					body: emailBodySchema,
 				},
 				async (ctx) => {
+					await managing(ctx);
 					await ctx.context.adapter.delete({
 						model: MODEL,
 						where: [{ field: "email", value: ctx.body.email.toLowerCase() }],
@@ -414,12 +518,23 @@ export const waitlist = (options: WaitlistOptions) => {
 				},
 			),
 			/**
-			 * The entries of the list, oldest first, without their tokens.
+			 * ### Endpoint
+			 *
+			 * GET `/waitlist/list`
+			 *
+			 * The entries of the list, oldest first, without their tokens. Over
+			 * HTTP, for a user `canManage` lets through.
+			 *
+			 * ### API Methods
 			 *
 			 * **server:**
 			 * `auth.api.listWaitlist`
+			 *
+			 * **client:**
+			 * `authClient.waitlist.list`
 			 */
-			listWaitlist: createAuthEndpoint.serverOnly(
+			listWaitlist: createAuthEndpoint(
+				"/waitlist/list",
 				{
 					method: "GET",
 					query: z
@@ -431,6 +546,7 @@ export const waitlist = (options: WaitlistOptions) => {
 						.optional(),
 				},
 				async (ctx) => {
+					await managing(ctx);
 					const entries = await ctx.context.adapter.findMany<WaitlistEntry>({
 						model: MODEL,
 						where: ctx.query?.status
@@ -455,9 +571,28 @@ export const waitlist = (options: WaitlistOptions) => {
 					 * account would be answered differently from one that has not,
 					 * and the refusal would say which addresses are registered.
 					 */
-					matcher: (context) => context.path === "/sign-up/email",
+					matcher: (context) => closed && context.path === "/sign-up/email",
 					handler: createAuthMiddleware(async (ctx) => {
-						await invitationFor(ctx, ctx.body?.email);
+						if (!(await invitationFor(ctx, ctx.body?.email))) {
+							throw APIError.from(
+								"FORBIDDEN",
+								WAITLIST_ERROR_CODES.INVITATION_REQUIRED,
+							);
+						}
+					}),
+				},
+				{
+					/**
+					 * A sign-in that leaves for a provider comes back in a request
+					 * of the provider's making. What this one brings is left in the
+					 * state that travels with it, for the callback to find.
+					 */
+					matcher: (context) => !!context.path?.startsWith("/sign-in/"),
+					handler: createAuthMiddleware(async (ctx) => {
+						const token = await broughtToken(ctx);
+						if (token) {
+							await addOAuthServerContext({ waitlistInvitation: token });
+						}
 					}),
 				},
 			],
