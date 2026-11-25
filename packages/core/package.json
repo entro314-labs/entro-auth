@@ -202,7 +202,7 @@
     "@better-fetch/fetch": "catalog:",
     "@opentelemetry/api": "^1.10.0",
     "better-call": "catalog:peer",
-    "jose": "^6.1.0",
+    "jose": "^6.2.18",
     "kysely": "catalog:peer",
     "nanostores": "catalog:peer"
   },
