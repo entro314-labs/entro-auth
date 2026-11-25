@@ -7,8 +7,12 @@ export const releaseVersionSchema = z
 		error: "must be a strict semantic version",
 	});
 
+/**
+ * `.changeset/pre.json`. Changesets 2 listed the versioned changeset ids in
+ * `changesets`; changesets 3 moves those files to `.changeset/pre/` instead.
+ */
 export const prereleaseStateSchema = z.object({
-	changesets: z.array(z.string()),
+	changesets: z.array(z.string()).optional(),
 });
 
 export const releaseTitleMaxLength = 500;
