@@ -1,5 +1,11 @@
 # @better-auth/i18n
 
+## 1.8.0-rc.1
+
+### Patch Changes
+
+- 62ef843: The locale packs translate the organization plugin's new `INVALID_ROLE_NAME` code, which makes 295 messages a language.
+
 ## 1.8.0-beta.15
 
 ### Minor Changes

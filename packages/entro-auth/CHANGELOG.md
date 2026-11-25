@@ -1,5 +1,36 @@
 # better-auth
 
+## 1.8.0-rc.1
+
+### Minor Changes
+
+- 62ef843: With a server-side session store, generating two-factor backup codes now requires a session that is still active in the store, like the other sensitive routes, so sessions created from API keys with `enableSessionForAPIKeys` are refused.
+
+### Patch Changes
+
+- 62ef843: The server-issued ID token nonce endpoint, which One Tap also uses, now fails with `FAILED_TO_CREATE_VERIFICATION` when a `verification.create.before` hook keeps the nonce from being stored, instead of returning a nonce that sign-in would reject.
+- 62ef843: With `resendStrategy: "reuse"`, an email OTP resend no longer repeats a code that was used or removed before the resend could extend its expiry. It sends a new code instead.
+- 62ef843: Email OTP and phone number OTP no longer send a code when a `verification.update.before` database hook blocks it from replacing an earlier code. Before, a send that overlapped an earlier one could deliver a code that was never stored, so it always failed with `INVALID_OTP`. The send now fails with `FAILED_TO_CREATE_VERIFICATION`, or returns the usual reply on endpoints that hide whether an account exists.
+- 62ef843: Phone number sign-in for an account with an unverified number now fails with `FAILED_TO_CREATE_VERIFICATION` when a `verification.create.before` hook keeps the credential proof from being stored. Before, it sent a verification code that could not complete the sign-in.
+- 62ef843: `update.after` database hooks no longer run when an update matches no record. Before, they ran with `null`, although their type promises the updated record, so hooks that read a field, such as the Stripe plugin's user hook, could throw.
+- 62ef843: Bring in the fixes Better Auth released in 1.7.28 and merged to its `next` branch through 2026-11-25.
+  
+  - Email OTP and phone number keep one code per identifier, a resent code survives a wrong guess written back at the same moment, and no code is handed out when a `verification` database hook kept it from being stored. The same holds for password reset, email change, magic link, one-time token, SIWE, passkey and SSO domain-verification records.
+  - Session tokens no longer appear in errors logged for a failing secondary storage.
+  - Organization: a dynamic role name that is not a single role (one with a comma, for example) is refused with `INVALID_ROLE_NAME`.
+  - One Tap accepts the documented `disableSignUp` option.
+  - A function default of a field marked `input: false` is resolved even when the request sends a value for it.
+  - A unique violation is read from the driver's own code, not from the text of another driver error, and after-commit hooks work across two copies of core.
+  - SSO counts a user's providers when it enforces the registration cap.
+  - OAuth provider: a realm on the Basic challenge, `invalid_client` for a client ID with characters RFC 6749 does not allow, wrapped unique violations on resources, and overlapping JWKS and client-metadata refreshes that keep the newer result.
+- 62ef843: `verification.update` database hooks now run when verification values are kept in secondary storage, as `verification.create` hooks already did. With `verification.storeInDatabase`, secondary storage now changes only after the database update succeeds, so an update that a hook blocks or that finds no row leaves both stores with the same value.
+- Updated dependencies [62ef843]
+- Updated dependencies [62ef843]
+  - @entro314labs/entro-auth-core@1.8.0-rc.1
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.1
+  - @entro314labs/entro-auth-kysely-adapter@1.8.0-rc.1
+  - @entro314labs/entro-auth-memory-adapter@1.8.0-rc.1
+
 ## 1.8.0-beta.15
 
 ### Minor Changes

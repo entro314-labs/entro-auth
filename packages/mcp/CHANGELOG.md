@@ -1,5 +1,16 @@
 # @better-auth/mcp
 
+## 1.8.0-rc.1
+
+### Patch Changes
+
+- Updated dependencies [62ef843]
+- Updated dependencies [62ef843]
+- Updated dependencies [62ef843]
+- Updated dependencies [62ef843]
+- Updated dependencies [62ef843]
+  - @entro314labs/entro-auth-oauth-provider@1.8.0-rc.1
+
 ## 1.8.0-beta.15
 
 ### Patch Changes
