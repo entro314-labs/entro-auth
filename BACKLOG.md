@@ -46,3 +46,50 @@ BizAtlas moves onto the two packages once they are published: the change is save
 ### Not exercised
 
 Passkeys were run on 2026-11-25 in the BizAtlas Worker, in a headless Chrome with a virtual authenticator: registration, sign-in with the passkey alone, two-factor turned on with it, and the second step after a password. Nothing was deployed, so the gate, the Cloudflare address header in production and the round trips from the edge are untested there. Single sign-on, emailed codes and password reset are not configured in BizAtlas (no mail sender).
+
+## Found by the second dogfood (Nami, 2026-11-25)
+
+Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Auth on a branch: the Kysely adapter in a Postgres schema of its own, emailed codes, Google and Apple, two-factor with an authenticator app, the Expo client, and the MCP authorization server. Nothing here is fixed in the fork yet; Nami works around each one in its own configuration.
+
+### Security
+
+- **An unverified sign-up keeps its password after someone else verifies the address.** `/sign-up/email` with `requireEmailVerification` stores the password on an unverified account. If the address's owner later confirms it with `/email-otp/verify-email` (their own repeated sign-up answers a fake 200, sends no new code and does not replace the password), the first registrant's password still signs in. `/sign-in/email-otp` does clear the password on first verification; `verify-email` and a repeated sign-up do not. Fix: clear or replace the credential of an unverified account whenever the address is verified without proof of that password, and on a repeated sign-up before verification.
+- **Two-factor gates only password sign-in.** The sign-in gate matches `/sign-in/email`, `/sign-in/username` and `/sign-in/phone-number`. With email OTP, magic links or social providers on, an account with two-factor enabled gets a full session from an emailed code or a provider callback. Nami reused the plugin's own gate handler with a wider matcher (`/sign-in/email-otp`, `/sign-in/social`, `/callback/:id`), which works because the gate set is keyed on the handler. Fix: gate every path that creates a session, or make the matcher an option.
+- **Codes checked for a live session are not counted.** `/two-factor/verify-totp` and `verify-backup-code` accept a signed-in session, and the attempt cap and account lockout count only codes given at a sign-in challenge. A stolen session can guess without limit beyond the per-IP rate limit.
+- **A provider account is linked before the second step is passed.** The link to the matching local account is made in the callback, before the two-factor gate holds the session back, so a sign-in that never completes still leaves the provider linked.
+- **A provider profile with an unverified email makes an account and a session.** `disableImplicitSignUp` with `requestSignUp` gates who may sign up, but nothing requires the provider to have verified the address. Nami refuses in `databaseHooks.user.create.before`.
+- **Endpoints without a fresh-session or password requirement:** `/two-factor/get-totp-uri` when `allowPasswordless` is on, `/link-social`, `/unlink-account`, the email-change endpoints (core and email OTP), and the session revocations. A stolen day-old session can change the address by a code sent to the new address and then reset the password by code.
+
+### Sessions and step-up
+
+- **No step-up primitive.** Freshness is `session.createdAt` only, so proving again means signing in again: a new session row, and the old one to clean up. With two-factor on it is worse: the first step clears the live session cookie, which is lost for good if the second step is abandoned. A code checked for a live session does not refresh freshness either. Wanted: one endpoint that takes a password, an emailed code or a second-factor code and marks the current session fresh.
+- **`/list-sessions` needs a fresh session and returns every session token**, and `/revoke-session` takes a token, not an id. An account screen cannot list devices without re-authenticating, or revoke one without holding its token.
+- **No endpoint sets a password from a fresh session.** `/change-password` needs the current one, and `setPassword` is server-only and refuses when one exists. An account made by an emailed code can only get a password through the reset flow.
+- **`/delete-user` with a stale session answers 400 `SESSION_EXPIRED`**, where `freshSessionMiddleware` answers 403 `SESSION_NOT_FRESH` for the same condition.
+- **The origin check is off under `NODE_ENV=test`**, so an application's test of `trustedOrigins` passes whatever the configuration says, unless it sets `advanced.disableOriginCheck: false`.
+
+### Providers, OAuth and MCP
+
+- **A held-back callback gives the page nothing to go on.** When the two-factor gate holds a `/callback/:id` sign-in, the response is still the redirect to `callbackURL`; the JSON `twoFactorRedirect` is lost. The Expo deep link has the same blind spot.
+- **An authorization request waiting at the login page resumes by itself only after `/sign-in/email`.** After a social callback or a second step the application has to call `/oauth2/continue` itself.
+- **Metadata documents** are served without CORS headers and with `max-age=15`, the protected-resource document has no option for `resource_name` or `resource_documentation`, and with an issuer that has a path the application must itself serve the well-known routes under that path; the docs do not list them.
+- **Apple's client secret** has to be signed and re-signed by the application. Accepting the team id, key id and private key and signing internally would remove that.
+- **No waitlist or invitation feature.**
+
+### Adapters, CLI and i18n
+
+- **The Kysely adapter cannot share a postgres-js client that returns timestamps as strings.** Sign-up fails with `FAILED_TO_CREATE_USER`. It needs a client of its own.
+- **`generate` for Kysely connects to the database** and prints a bare `ECONNREFUSED` when it cannot, and it writes plain `CREATE` statements. An `--if-not-exists` flag would suit a project with one repeatable schema file.
+- **Locale packs cover core codes only.** The email OTP and two-factor refusals come back in English (the same item as in the first dogfood). An `APIError` thrown from another plugin's before-hook is not translated at all.
+- **The i18n cookie strategy** matches the cookie's value to a locale key exactly; a site whose cookie holds a tag (`el-GR`) needs the callback strategy.
+- **The client's `$fetch` error type has no `code`**, though the body carries it.
+
+### Expo
+
+- **No helper for a bearer token.** An app whose API calls carry `Authorization` has to parse the string `getCookie()` returns, know both cookie names and decode the value.
+- **The Expo guide** is written for SDK 55, recommends a `Cookie` header for the app's own API calls without mentioning the bearer plugin, and says nothing about `Accept-Language` for localized emails.
+- **The bearer plugin's docs** do not say whether `set-auth-token` is the signed value, or that `requireSignature` needs it.
+
+### Not exercised
+
+- Google and Apple with real credentials, a phone or simulator, Claude.ai itself, and a transaction pooler.
