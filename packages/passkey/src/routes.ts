@@ -22,7 +22,7 @@ import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
 import type {
 	AuthenticationExtensionsClientInputs,
 	AuthenticationResponseJSON,
-	AuthenticatorTransportFuture,
+	AuthenticatorTransport,
 } from "@simplewebauthn/server";
 import {
 	generateAuthenticationOptions,
@@ -384,7 +384,7 @@ export const generatePasskeyRegistrationOptions = (
 					id: passkey.credentialID,
 					transports: passkey.transports?.split(
 						",",
-					) as AuthenticatorTransportFuture[],
+					) as AuthenticatorTransport[],
 				})),
 				authenticatorSelection: {
 					residentKey: "preferred",
@@ -568,7 +568,7 @@ export const generatePasskeyAuthenticationOptions = (
 								id: passkey.credentialID,
 								transports: passkey.transports?.split(
 									",",
-								) as AuthenticatorTransportFuture[],
+								) as AuthenticatorTransport[],
 							})),
 						}
 					: {}),
@@ -1032,7 +1032,7 @@ export const verifyPasskeyAuthentication = (options: RequiredPassKeyOptions) =>
 						counter: passkey.counter,
 						transports: passkey.transports?.split(
 							",",
-						) as AuthenticatorTransportFuture[],
+						) as AuthenticatorTransport[],
 					},
 					requireUserVerification:
 						options.authenticatorSelection?.userVerification === "required",

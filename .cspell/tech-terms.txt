@@ -92,3 +92,4 @@ gomod
 pyproject
 Nami
 ECONNREFUSED
+trixie

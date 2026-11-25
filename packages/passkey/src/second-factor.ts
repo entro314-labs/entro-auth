@@ -23,7 +23,7 @@ import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import { APIError } from "@entro314labs/entro-auth-core/error";
 import type {
 	AuthenticationResponseJSON,
-	AuthenticatorTransportFuture,
+	AuthenticatorTransport,
 } from "@simplewebauthn/server";
 import {
 	generateAuthenticationOptions,
@@ -118,7 +118,7 @@ export const generatePasskeySecondFactorOptions = (
 					id: passkey.credentialID,
 					transports: passkey.transports?.split(
 						",",
-					) as AuthenticatorTransportFuture[],
+					) as AuthenticatorTransport[],
 				})),
 			});
 			const verificationToken = generateRandomString(32);
@@ -205,9 +205,7 @@ async function checkAssertion(
 			id: passkey.credentialID,
 			publicKey: base64.decode(passkey.publicKey),
 			counter: passkey.counter,
-			transports: passkey.transports?.split(
-				",",
-			) as AuthenticatorTransportFuture[],
+			transports: passkey.transports?.split(",") as AuthenticatorTransport[],
 		},
 		requireUserVerification:
 			opts.authenticatorSelection?.userVerification === "required",

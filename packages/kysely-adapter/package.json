@@ -49,8 +49,8 @@
     }
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:^",
     "@better-auth/utils": "catalog:peer",
+    "@entro314labs/entro-auth-core": "workspace:^",
     "kysely": "catalog:"
   },
   "peerDependenciesMeta": {
@@ -59,9 +59,9 @@
     }
   },
   "devDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:*",
     "@better-auth/utils": "catalog:",
-    "@cloudflare/workers-types": "^5.20261124.2",
+    "@cloudflare/workers-types": "^5.20261125.1",
+    "@entro314labs/entro-auth-core": "workspace:*",
     "@types/pg": "^8.23.1",
     "kysely": "catalog:",
     "pg": "^8.23.1",

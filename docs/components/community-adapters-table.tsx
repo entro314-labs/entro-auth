@@ -6,18 +6,44 @@ import type {
 	SortingState,
 } from "@tanstack/react-table";
 import {
+	columnFilteringFeature,
+	createFilteredRowModel,
+	createSortedRowModel,
+	filterFn_includesString,
 	flexRender,
-	getCoreRowModel,
-	getFilteredRowModel,
-	getSortedRowModel,
-	useReactTable,
+	globalFilteringFeature,
+	rowSortingFeature,
+	sortFn_alphanumeric,
+	sortFn_basic,
+	sortFn_text,
+	tableFeatures,
+	useTable,
 } from "@tanstack/react-table";
 import { ArrowUpDown, Search } from "lucide-react";
 import { useState } from "react";
 import type { CommunityAdapter } from "@/lib/community-adapters-data";
 import { communityAdapters } from "@/lib/community-adapters-data";
 
-const columns: ColumnDef<CommunityAdapter>[] = [
+/**
+ * What the table does: sorting by a column and one search box over all of
+ * them. The functions named here are the ones the automatic choice picks for
+ * text columns.
+ */
+const features = tableFeatures({
+	columnFilteringFeature,
+	globalFilteringFeature,
+	rowSortingFeature,
+	filteredRowModel: createFilteredRowModel(),
+	sortedRowModel: createSortedRowModel(),
+	filterFns: { includesString: filterFn_includesString },
+	sortFns: {
+		alphanumeric: sortFn_alphanumeric,
+		basic: sortFn_basic,
+		text: sortFn_text,
+	},
+});
+
+const columns: ColumnDef<typeof features, CommunityAdapter>[] = [
 	{
 		accessorKey: "name",
 		header: ({ column }) => {
@@ -118,12 +144,10 @@ export function CommunityAdaptersTable() {
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 	const [globalFilter, setGlobalFilter] = useState("");
 
-	const table = useReactTable({
+	const table = useTable({
+		features,
 		data: communityAdapters,
 		columns,
-		getCoreRowModel: getCoreRowModel(),
-		getSortedRowModel: getSortedRowModel(),
-		getFilteredRowModel: getFilteredRowModel(),
 		onSortingChange: setSorting,
 		onColumnFiltersChange: setColumnFilters,
 		onGlobalFilterChange: setGlobalFilter,
@@ -182,7 +206,7 @@ export function CommunityAdaptersTable() {
 										key={row.id}
 										className="border-b last:border-b-0 transition-colors hover:bg-muted/50"
 									>
-										{row.getVisibleCells().map((cell) => (
+										{row.getAllCells().map((cell) => (
 											<td key={cell.id} className="px-4 py-3">
 												{flexRender(
 													cell.column.columnDef.cell,

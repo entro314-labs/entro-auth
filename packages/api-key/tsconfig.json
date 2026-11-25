@@ -9,7 +9,7 @@
       "path": "../core/tsconfig.json"
     },
     {
-      "path": "./tsconfig.test.json"
+      "path": "../entro-auth/tsconfig.json"
     }
   ]
 }
