@@ -124,7 +124,7 @@ export async function getMssqlSchema(db: Kysely<unknown>): Promise<string> {
 export async function introspectPostgresTables(
 	db: Kysely<unknown>,
 	schemas: readonly string[],
-): Promise<(TableMetadata & { isForeign: boolean })[]> {
+): Promise<TableMetadata[]> {
 	if (schemas.length === 0) return [];
 	const { rows } = await sql<{
 		schema: string;
@@ -162,7 +162,7 @@ export async function introspectPostgresTables(
 			AND NOT a.attisdropped
 		ORDER BY ns.nspname, c.relname, a.attnum
 	`.execute(db.withoutPlugins());
-	const tables: (TableMetadata & { isForeign: boolean })[] = [];
+	const tables: TableMetadata[] = [];
 	let current: (typeof tables)[number] | undefined;
 	for (const {
 		schema,

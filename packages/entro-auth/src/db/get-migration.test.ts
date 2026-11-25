@@ -884,9 +884,6 @@ function createPostgresDialect(tables: TableMetadata[] = []) {
 			async getTables() {
 				return tables;
 			},
-			async getMetadata() {
-				return { tables };
-			},
 		}),
 		createQueryCompiler: () => new PostgresQueryCompiler(),
 	};
@@ -950,6 +947,7 @@ describe("get-migration: configured PostgreSQL schema", () => {
 		const { dialect } = createPostgresDialect([
 			{
 				columns: [],
+				isForeign: false,
 				isView: false,
 				name: "user",
 				schema: "public",

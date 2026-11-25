@@ -122,7 +122,7 @@ export const createKyselyAdapter = async (config: EntroAuthOptions) => {
 		dialect = db;
 	}
 
-	if ("aggregate" in db && !("createSession" in db)) {
+	if ("aggregate" in db && !("createSession" in db) && !("fileControl" in db)) {
 		dialect = new SqliteDialect({
 			database: db,
 		});

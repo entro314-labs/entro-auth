@@ -3,7 +3,6 @@ import type {
 	CompiledQuery,
 	DatabaseConnection,
 	DatabaseIntrospector,
-	DatabaseMetadata,
 	DatabaseMetadataOptions,
 	Dialect,
 	DialectAdapter,
@@ -254,14 +253,6 @@ class D1SqliteIntrospector implements DatabaseIntrospector {
 			const columns = batchResults[index]?.results ?? [];
 			return toSqliteTableMetadata(table, columns, generatedColumns.get(index));
 		});
-	}
-
-	async getMetadata(
-		options?: DatabaseMetadataOptions,
-	): Promise<DatabaseMetadata> {
-		return {
-			tables: await this.getTables(options),
-		};
 	}
 }
 
