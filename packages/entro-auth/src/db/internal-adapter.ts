@@ -1043,6 +1043,112 @@ export const createInternalAdapter = (
 			);
 			return updatedSession;
 		},
+		renewSession: async (token: string) => {
+			const now = new Date();
+			const renewal = {
+				token: generateId(32),
+				createdAt: now,
+				updatedAt: now,
+			};
+			// Matching on the old token is what lets one of two renewals win: the
+			// second finds no row with it. An expired row is not renewed.
+			const live: Where[] = [
+				{ field: "token", value: token },
+				{ field: "expiresAt", value: now, operator: "gt" },
+			];
+			if (!secondaryStorage) {
+				return updateWithHooks<Session>(renewal, live, "session");
+			}
+
+			// The cached copy is taken out first, for the same reason: a second
+			// renewal finds none. It is put back if this one does not happen.
+			const claimed = await secondaryStorage.getAndDelete(token);
+			const copy = claimed
+				? typeof claimed === "string"
+					? safeJSONParse<{ session: Session; user: User | null }>(claimed)
+					: (claimed as { session: Session; user: User | null })
+				: null;
+			const restore = async () => {
+				if (!copy) return;
+				const ttl = getTTLSeconds(
+					new Date(copy.session.expiresAt).getTime(),
+					Date.now(),
+				);
+				if (ttl > 0) {
+					await secondaryStorage.set(token, JSON.stringify(copy), ttl);
+				}
+			};
+			// A copy that expired, or that a sign-out of every device left
+			// behind, is not a session any more: renewing it would bring it back.
+			const cached =
+				copy &&
+				new Date(copy.session.expiresAt) > now &&
+				!(await isRevokedSession(copy.session))
+					? copy
+					: null;
+			// Without a copy, only a database that is the session store can
+			// still hold the session.
+			if (!cached && !databaseSessionFallbackEnabled) {
+				return null;
+			}
+
+			let renewed: Session | null;
+			try {
+				renewed = await updateWithHooks<Session>(renewal, live, "session", {
+					fn: async (data) => (cached ? { ...cached.session, ...data } : null),
+					executeMainFn: options.session?.storeSessionInDatabase,
+				});
+				if (!renewed) {
+					// A hook refused, or the database no longer has the row. The
+					// copy goes back only if the session is still there: with a
+					// database, that is for its row to say.
+					const stillThere =
+						!options.session?.storeSessionInDatabase ||
+						!!(await (
+							await getCurrentAdapter(adapter)
+						).findOne<Session>({ model: "session", where: live }));
+					if (stillThere) await restore();
+					return null;
+				}
+				if (cached) {
+					const session = parseSessionOutput(ctx.options, {
+						...cached.session,
+						...renewed,
+						// Keep the millisecond creation time: a database column
+						// without fractional seconds rounds it.
+						createdAt: renewal.createdAt,
+						expiresAt: new Date(cached.session.expiresAt),
+					});
+					const expiresAt = session.expiresAt.getTime();
+					const ttl = getTTLSeconds(expiresAt, now.getTime());
+					if (ttl > 0) {
+						await secondaryStorage.set(
+							session.token,
+							JSON.stringify({ session, user: cached.user }),
+							ttl,
+						);
+					}
+					const references = await getActiveSessionReferences(session.userId);
+					await setActiveSessionReferences(
+						session.userId,
+						[
+							...references.filter(
+								(reference) =>
+									reference.token !== token &&
+									reference.token !== session.token,
+							),
+							{ token: session.token, expiresAt },
+						],
+						now.getTime(),
+					);
+					return session;
+				}
+				return renewed;
+			} catch (error) {
+				await restore();
+				throw error;
+			}
+		},
 		deleteSession: async (token: string) => {
 			if (secondaryStorage) {
 				// remove the session from the active sessions list

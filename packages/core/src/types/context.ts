@@ -190,6 +190,19 @@ export interface InternalAdapter<
 		session: Partial<Session> & Record<string, any>,
 	): Promise<Session | null>;
 
+	/**
+	 * Gives a live session a new token and makes it fresh (`createdAt` is
+	 * now), keeping its id, its expiry and everything else about it. The old
+	 * token stops working. What refers to the session by id, such as an OAuth
+	 * grant issued in it, stays valid, which ending it and creating another
+	 * would not allow.
+	 *
+	 * Resolves null, and changes nothing, when there is no such live session:
+	 * the token is unknown, expired or revoked, another call renewed it first,
+	 * or a `session.update.before` hook refused.
+	 */
+	renewSession(token: string): Promise<Session | null>;
+
 	deleteSession(token: string): Promise<void>;
 
 	deleteAccounts(userId: string): Promise<void>;
