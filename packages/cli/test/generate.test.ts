@@ -128,6 +128,80 @@ export const auth = entroAuth({
 		});
 	});
 
+	it("says what it needed when the database cannot be reached", async () => {
+		const cacheDir = path.join(
+			process.cwd(),
+			"node_modules",
+			".cache",
+			"generate-unreachable-",
+		);
+		fs.mkdirSync(path.dirname(cacheDir), { recursive: true });
+		const tmpDir = fs.mkdtempSync(cacheDir);
+		fs.writeFileSync(
+			path.join(tmpDir, "auth.ts"),
+			`import { entroAuth } from "@entro314labs/entro-auth";
+
+// A database nothing answers for: every attempt to connect is refused.
+const refused = () => {
+	const parts = ["::1", "127.0.0.1"].map((address) =>
+		Object.assign(new Error(\`connect ECONNREFUSED \${address}:5432\`), {
+			code: "ECONNREFUSED",
+		}),
+	);
+	return Promise.reject(new AggregateError(parts, ""));
+};
+
+export const auth = entroAuth({
+	database: {
+		type: "sqlite",
+		dialect: {
+			createDriver: () => ({
+				init: async () => {},
+				acquireConnection: refused,
+				beginTransaction: refused,
+				commitTransaction: refused,
+				rollbackTransaction: refused,
+				releaseConnection: async () => {},
+				destroy: async () => {},
+			}),
+			createQueryCompiler: () => ({}),
+			createAdapter: () => ({
+				supportsCreateIfNotExists: true,
+				supportsTransactionalDdl: false,
+				supportsReturning: false,
+				acquireMigrationLock: async () => {},
+				releaseMigrationLock: async () => {},
+			}),
+			createIntrospector: () => ({
+				getSchemas: refused,
+				getTables: refused,
+				getMetadata: refused,
+			}),
+		},
+	},
+	secret: "test-secret",
+	baseURL: "http://localhost:3000",
+});
+`,
+		);
+		try {
+			const run = execFileAsync(
+				process.execPath,
+				[cliPath, "generate", "--cwd", tmpDir, "--config", "auth.ts", "--yes"],
+				{ cwd: tmpDir },
+			);
+			await expect(run).rejects.toMatchObject({
+				code: 1,
+				stderr: expect.stringMatching(
+					/could not reach the database[\s\S]*ECONNREFUSED[\s\S]*compares your schema with the database/i,
+				),
+			});
+			expect(fs.readdirSync(tmpDir)).toEqual(["auth.ts"]);
+		} finally {
+			fs.rmSync(tmpDir, { recursive: true, force: true });
+		}
+	});
+
 	it("should generate drizzle schema", async () => {
 		const schema = await generateDrizzleSchema({
 			file: "test.drizzle",
