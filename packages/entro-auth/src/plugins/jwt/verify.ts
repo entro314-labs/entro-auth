@@ -61,8 +61,10 @@ export async function verifyJWT<T extends JWTPayload = JWTPayload>(
 			);
 		}
 		const { payload } = await jwtVerify(token, cryptoKey, {
-			issuer,
-			audience,
+			// jose checks an empty string as a value, so pass `undefined` to skip
+			// the checks the warning above describes.
+			issuer: issuer || undefined,
+			audience: audience || undefined,
 			algorithms: [alg],
 		});
 
