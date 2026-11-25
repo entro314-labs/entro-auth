@@ -57,12 +57,12 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **Two-factor gated only password sign-in.** `twoFactor({ enforceOn: "all" })` holds every sign-in path to the second step and marks a held-back redirect with `twoFactorRedirect=true`. The default is still `"credentials"`; flipping it is an open decision.
 - **A held-back callback gave the page nothing to go on.** A redirecting sign-in that is held back now carries `twoFactorRedirect=true` on its address (with `enforceOn: "all"`). The Expo client does not surface it yet.
 - **Codes checked for a live session were not counted.** Wrong ones now count toward the account lockout, and a right one renews the session, which is fresh (`verify-two-factor.ts`).
+- **Endpoints that took any live session, however old.** A fresh session is now required by `/link-social`, by enabling, disabling, reading the TOTP URI and generating backup codes when `allowPasswordless` leaves no password to ask for, and by a change of address the current address does not confirm (`/change-email` without `sendChangeEmailConfirmation`, `/email-otp/request-email-change` without `verifyCurrentEmail`). `/unlink-account` already required one; this list was wrong to name it. The session revocations are left to the session-list item below.
 
 ### Security
 
-- **A provider account is linked before the second step is passed.** The link to the matching local account is made in the callback, before the two-factor gate holds the session back, so a sign-in that never completes still leaves the provider linked.
-- **A provider profile with an unverified email makes an account and a session.** `disableImplicitSignUp` with `requestSignUp` gates who may sign up, but nothing requires the provider to have verified the address. Nami refuses in `databaseHooks.user.create.before`.
-- **Endpoints without a fresh-session or password requirement:** `/two-factor/get-totp-uri` when `allowPasswordless` is on, `/link-social`, `/unlink-account`, the email-change endpoints (core and email OTP), and the session revocations. A stolen day-old session can change the address by a code sent to the new address and then reset the password by code.
+- **A provider account is linked before the second step is passed.** The link to the matching local account is made in the callback, before the two-factor gate holds the session back, so a sign-in that never completes still leaves the provider linked. Low priority: it matters only with `enforceOn: "all"`, the link gives nothing the second step does not still guard, and implicit linking by a trusted provider is the same exposure without two-factor. Closing it means deferring the link until the second step passes.
+- **A provider profile with an unverified email is refused only where the provider is configured with `requireEmailVerification`.** The option exists per provider (`concepts/oauth.mdx`) and is off by default, so the earlier wording here (nothing requires it) was wrong. Nami can replace its `databaseHooks.user.create.before` refusal with it. Open: whether the default should be on.
 
 ### Sessions and step-up
 
