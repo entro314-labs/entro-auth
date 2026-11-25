@@ -1519,3 +1519,134 @@ describe("sign-up side effects run after the commit", async () => {
 		expect(await ctx.internalAdapter.findUserByEmail(email)).not.toBeNull();
 	});
 });
+
+/**
+ * A password given at a sign-up nobody has confirmed proves nothing about who
+ * holds the address. A second sign-up for the same address is the one case
+ * where two parties may be claiming it, so the unconfirmed row keeps a password
+ * only while every sign-up for it agrees on one.
+ *
+ * @see https://learn.microsoft.com/en-us/security/blog/2022/05/23/pre-hijacking-attacks-on-web-user-accounts
+ */
+describe("a repeated sign-up for an unverified address", () => {
+	const instance = async () => {
+		const tokens: string[] = [];
+		const resets: string[] = [];
+		const { auth } = await getTestInstance(
+			{
+				emailAndPassword: {
+					enabled: true,
+					requireEmailVerification: true,
+					sendResetPassword: async ({ token }) => {
+						resets.push(token);
+					},
+				},
+				emailVerification: {
+					sendVerificationEmail: async ({ token }) => {
+						tokens.push(token);
+					},
+				},
+			},
+			{
+				disableTestUser: true,
+			},
+		);
+		const ctx = await auth.$context;
+		const signIn = (email: string, password: string) =>
+			auth.api
+				.signInEmail({ body: { email, password } })
+				.then(() => "signed in")
+				.catch((error: { body?: { code?: string } }) => error.body?.code);
+		const credentialOf = async (email: string) => {
+			const found = await ctx.internalAdapter.findUserByEmail(email, {
+				includeAccounts: true,
+			});
+			return found?.accounts.find((a) => a.providerId === "credential");
+		};
+		return { auth, tokens, resets, signIn, credentialOf };
+	};
+
+	it("leaves no password on the account when the two sign-ups disagree", async () => {
+		const { auth, tokens, resets, signIn, credentialOf } = await instance();
+		const email = "contested@test.com";
+		// Someone who does not hold the address claims it first.
+		await auth.api.signUpEmail({
+			body: { email, password: "the-first-claim", name: "First" },
+		});
+		// Its owner then signs up, and is answered as any new sign-up is.
+		const second = await auth.api.signUpEmail({
+			body: { email, password: "the-owners-choice", name: "Owner" },
+		});
+		expect(second.token).toBeNull();
+		expect(second.user.email).toBe(email);
+		expect(await credentialOf(email)).toBeUndefined();
+		// The owner is sent a verification of their own to finish with.
+		expect(tokens).toHaveLength(2);
+
+		await auth.api.verifyEmail({ query: { token: tokens[1]! } });
+		expect(await signIn(email, "the-first-claim")).toBe(
+			"INVALID_EMAIL_OR_PASSWORD",
+		);
+		expect(await signIn(email, "the-owners-choice")).toBe(
+			"INVALID_EMAIL_OR_PASSWORD",
+		);
+
+		// The owner, who holds the mailbox, sets a password by resetting it.
+		await auth.api.requestPasswordReset({ body: { email } });
+		await auth.api.resetPassword({
+			body: { token: resets[0]!, newPassword: "set-after-verifying" },
+		});
+		expect(await signIn(email, "set-after-verifying")).toBe("signed in");
+		expect(await signIn(email, "the-first-claim")).toBe(
+			"INVALID_EMAIL_OR_PASSWORD",
+		);
+	});
+
+	it("is no different when the owner signed up first", async () => {
+		const { auth, tokens, signIn } = await instance();
+		const email = "contested-after@test.com";
+		await auth.api.signUpEmail({
+			body: { email, password: "the-owners-choice", name: "Owner" },
+		});
+		await auth.api.signUpEmail({
+			body: { email, password: "a-later-claim", name: "Later" },
+		});
+		// Whichever message the owner opens, the later claim's password is not theirs to inherit.
+		await auth.api.verifyEmail({ query: { token: tokens.at(-1)! } });
+		expect(await signIn(email, "a-later-claim")).toBe(
+			"INVALID_EMAIL_OR_PASSWORD",
+		);
+	});
+
+	it("keeps the password when the same one is given again, and sends the verification again", async () => {
+		const { auth, tokens, signIn } = await instance();
+		const body = {
+			email: "again@test.com",
+			password: "the-same-password",
+			name: "Again",
+		};
+		await auth.api.signUpEmail({ body });
+		await auth.api.signUpEmail({ body });
+		expect(tokens).toHaveLength(2);
+		await auth.api.verifyEmail({ query: { token: tokens[1]! } });
+		expect(await signIn(body.email, body.password)).toBe("signed in");
+	});
+
+	it("does not touch an account whose address is verified", async () => {
+		const { auth, tokens, signIn } = await instance();
+		const email = "settled@test.com";
+		await auth.api.signUpEmail({
+			body: { email, password: "the-owners-choice", name: "Owner" },
+		});
+		await auth.api.verifyEmail({ query: { token: tokens[0]! } });
+		await auth.api.signUpEmail({
+			body: { email, password: "a-later-claim", name: "Later" },
+		});
+		// No verification goes out for an address that needs none.
+		expect(tokens).toHaveLength(1);
+		expect(await signIn(email, "the-owners-choice")).toBe("signed in");
+		expect(await signIn(email, "a-later-claim")).toBe(
+			"INVALID_EMAIL_OR_PASSWORD",
+		);
+	});
+});
