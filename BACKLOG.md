@@ -78,6 +78,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **An error thrown from a before hook was never translated.** Dispatch ended the request without after hooks, and translation is one. `alsoOnRefusal` (`api/dispatch.ts`) marks an after hook to run for such a refusal as well; only the i18n hook is marked, so no other after hook sees anything new. The refusal's own headers are carried over, and a redirect thrown from a before hook is untouched.
 - **The docs did not say which metadata documents an application serves itself.** `plugins/oauth-provider` now lists, for a handler mounted under a base path, which well-known paths reach it and which need a route (the RFC 8414 path-insertion one), with the helpers' `Cache-Control` default and how to set it; `plugins/mcp` says the same of the protected resource document and shows the route.
 - **The Expo guide named SDK 55 and said nothing about the app's language.** It now states what the package is developed against (SDK 58, React Native 0.88, read from its `package.json`) and its peer ranges, and shows how to send `Accept-Language` from the client, for one call, and how an email callback reads it. A test sends it through the Expo client.
+- **No waitlist or invitation feature.** The `waitlist` plugin (`plugins/waitlist`): a public join that answers the same for any address, server-only invite, list and remove, and an invitation opened by an emailed token that lets its address sign up in any way. The rule sits on `user.create.before`, with an earlier refusal on `/sign-up/email` so that it does not tell registered addresses apart. Not built: an HTTP surface for administrators (inviting is `auth.api` only), Iris blocks for the join and invitation pages, and a switch to open sign-up without removing the plugin. Known limits: the opened invitation is a cookie, so a provider sign-up from a native app (it ends in the system browser) and a client without cookies are refused; a person invited to an organization or provisioned through SSO needs an invitation here first.
 
 ### Security
 
@@ -92,7 +93,6 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 ### Providers, OAuth and MCP
 
 - **An authorization request waiting at the login page resumes after any sign-in whose request carries `oauth_query`** (`sign-in-flow.mdx`); `oauthProviderClient` adds it. The earlier wording here was wrong: Nami's sign-in calls bypass the client, which is why only one path resumed. To check when Nami moves to the new beta: the social callback and the second step, through the client.
-- **No waitlist or invitation feature.**
 
 ### Adapters, CLI and i18n
 

@@ -1,0 +1,229 @@
+---
+icon: pluginsWaitlist
+sidebarTitle: "Waitlist"
+title: Waitlist and Invitations
+description: Close sign-up to people who were not invited, and keep the list of those who asked to be.
+---
+
+The Waitlist plugin closes sign-up. People ask to be invited, your application invites whom it chooses, and an invitation lets its address create an account. Nobody else can: the rule is held where a user is created, so it covers email and password, emailed codes, magic links, social providers, and any plugin that signs people up.
+
+It is what a waitlist or an invitation-only launch needs:
+
+* A public endpoint to **join the list**, which tells nobody which addresses are known.
+* Server-side calls to **invite** an address, on the list or not, to **list** the entries and to **remove** one.
+* An **invitation** that is opened with a token sent to the address, and used up when the account is made.
+
+To open sign-up to everyone, remove the plugin.
+
+## Installation
+
+<Steps>
+  <Step>
+    ### Add the plugin to your auth config
+
+    `sendInvitation` is called with the invited address and a token. Put the token in a link to the page of your application that opens the invitation.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { waitlist } from "@entro314labs/entro-auth/plugins/waitlist"; // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other auth config
+        plugins: [
+            waitlist({ // [!code highlight]
+                async sendInvitation({ email, token, expiresAt }) { // [!code highlight]
+                    await sendEmail({ // [!code highlight]
+                        to: email, // [!code highlight]
+                        subject: "You're invited", // [!code highlight]
+                        text: `Sign up: https://example.com/invitation?token=${token}`, // [!code highlight]
+                    }); // [!code highlight]
+                }, // [!code highlight]
+            }), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Migrate the database
+
+    Run the migration or generate the schema to add the `waitlist` table.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    See the [Schema](#schema) section to add the table by hand.
+  </Step>
+
+  <Step>
+    ### Add the client plugin
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { waitlistClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            waitlistClient(), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+</Steps>
+
+## Usage
+
+### Join the List
+
+<APIMethod path="/waitlist/join" method="POST">
+  ```ts
+  type joinWaitlist = {
+      /**
+       * The address to add to the list.
+       */
+      email: string = "user@example.com"
+  }
+  ```
+</APIMethod>
+
+The answer is `{ status: true }` whether the address is new, already on the list, invited, or has an account. An address is listed once. The endpoint is rate limited to 5 requests a minute.
+
+An application that invites people without a public list leaves this endpoint unused, or turns it off with [`disabledPaths`](/docs/reference/options#disabledpaths).
+
+### Invite an Address
+
+Inviting is done by your own code: the endpoint is on `auth.api` and has no HTTP route, so put your own check of who may invite in front of it, in an admin page or a script.
+
+```ts title="server.ts"
+await auth.api.inviteToWaitlist({
+    body: { email: "user@example.com" },
+});
+```
+
+The address does not have to be on the list. It gets a new token, sent through `sendInvitation`; inviting an address again replaces its earlier invitation, opened or not. An address that already has an account is refused with `USER_ALREADY_EXISTS`.
+
+With sign-up closed, the first account needs an invitation as well: run this once from a script for your own address.
+
+### Open an Invitation and Sign Up
+
+The page your link leads to opens the invitation with the token, then shows your usual sign-up:
+
+<APIMethod path="/waitlist/accept-invitation" method="POST">
+  ```ts
+  type acceptInvitation = {
+      /**
+       * The token the invitation was sent with.
+       */
+      token: string = "the-token-from-the-link"
+  }
+  ```
+</APIMethod>
+
+```ts title="invitation-page.ts"
+const { data, error } = await authClient.waitlist.acceptInvitation({ token });
+if (data) {
+    // data.email is the invited address: show the sign-up form with it.
+}
+```
+
+Opening an invitation sets a signed cookie. While the invitation is good, that browser may create an account for the invited address in any way your application offers: a password, an emailed code, a provider whose profile carries the address. The address has to be the invited one.
+
+The account is created with its email verified, since the invitation was sent to that address and came back. The invitation is used up at that moment.
+
+<Callout type="warn">
+  The opened invitation is a cookie, so the sign-up has to happen where that cookie is. A provider sign-up started from a native app finishes in the system browser, which does not have it, and is refused; so is a client that sends no cookies. In a native app, sign the invited person up with a password or an emailed code.
+</Callout>
+
+A token that is unknown, replaced, expired or already used is refused with `INVALID_INVITATION`.
+
+### What Is Refused
+
+Any request that would create an account without an opened invitation for its address is refused with `INVITATION_REQUIRED` (403).
+
+* **Signing in is untouched.** People who have an account sign in as before.
+* **Accounts with no address of their own are refused too**: [anonymous](/docs/plugins/anonymous) users, and a [phone number](/docs/plugins/phone-number) sign-up, which has no address to invite.
+* **One thing is let through**: a user an administrator creates through the [admin plugin](/docs/plugins/admin). A call from your own server code, such as `auth.api.signUpEmail`, is held to the same rule as a request.
+* **A sign-in link or a provider** that would create the account sends the browser on to your callback or error page with `error=INVITATION_REQUIRED`.
+* **Other plugins that bring in new people are refused as well**: someone invited to an [organization](/docs/plugins/organization) who has no account yet, and users an identity provider provisions through [SSO](/docs/plugins/sso). Invite their address here first.
+* `/sign-up/email` is refused before it looks the address up, so the refusal does not tell a registered address from an unknown one.
+
+### List and Remove
+
+```ts title="server.ts"
+const { entries } = await auth.api.listWaitlist({
+    query: { status: "waiting" }, // or "invited", "accepted"; leave out for all
+});
+
+await auth.api.removeFromWaitlist({
+    body: { email: "user@example.com" },
+});
+```
+
+Entries come oldest first, 100 at a time unless `limit` says otherwise, with `offset` to page. Removing an entry ends an invitation it holds. Both calls are server-only.
+
+## Schema
+
+The plugin adds one table, `waitlist`.
+
+<DatabaseTable
+  fields={[
+  {
+    name: "id",
+    type: "string",
+    description: "Unique identifier for each entry",
+    isPrimaryKey: true,
+  },
+  {
+    name: "email",
+    type: "string",
+    description: "The address, in lower case",
+    isUnique: true,
+  },
+  {
+    name: "status",
+    type: "string",
+    description: "waiting, invited or accepted",
+  },
+  {
+    name: "token",
+    type: "string",
+    description: "The hash of the invitation's token while the entry is invited",
+    isOptional: true,
+  },
+  {
+    name: "expiresAt",
+    type: "Date",
+    description: "When the invitation stops being good",
+    isOptional: true,
+  },
+  {
+    name: "createdAt",
+    type: "Date",
+    description: "When the entry was made",
+  },
+  {
+    name: "updatedAt",
+    type: "Date",
+    description: "When the entry last changed",
+  },
+  ]}
+/>
+
+## Options
+
+**sendInvitation**: `(data: { email, token, expiresAt }, ctx?) => Promise<void>`. Required. Sends the invitation.
+
+**invitationExpiresIn**: `number`. How long an invitation stays good, in seconds. Default: 7 days.
+
+**schema**: Custom names for the table and its fields.
