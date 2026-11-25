@@ -30,6 +30,27 @@ import type {
 } from "./types";
 import { withApplyDefault } from "./utils";
 
+/**
+ * A timestamp with a time zone as PostgreSQL writes it
+ * (`2026-11-25 10:00:00.123456+00`): a space where ISO 8601 has a `T`, and an
+ * offset that may be hours only.
+ */
+const POSTGRES_TIMESTAMP =
+	/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})(\.\d+)?([+-]\d{2})(?::?(\d{2}))?$/;
+
+/**
+ * The date in a string a database client handed over. An ISO 8601 string is
+ * read as it is. PostgreSQL's own text form is rewritten to ISO 8601 first:
+ * not every runtime's `Date` takes it.
+ */
+function parseStoredDate(value: string): Date {
+	const match = POSTGRES_TIMESTAMP.exec(value);
+	if (!match) return new Date(value);
+	const [, day, time, fraction = "", hours, minutes = "00"] = match;
+	// A Date keeps milliseconds; PostgreSQL writes up to microseconds.
+	return new Date(`${day}T${time}${fraction.slice(0, 4)}${hours}:${minutes}`);
+}
+
 export * from "./types";
 export {
 	initGetDefaultFieldName,
@@ -370,7 +391,7 @@ export const createAdapterFactory =
 							typeof newValue === "string" &&
 							field.type === "date"
 						) {
-							newValue = new Date(newValue);
+							newValue = parseStoredDate(newValue);
 						} else if (
 							config.supportsBooleans === false &&
 							typeof newValue === "number" &&

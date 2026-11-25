@@ -663,6 +663,17 @@ export type EntroAuthOptions = {
 						 * @default undefined
 						 */
 						schemaName?: string;
+						/**
+						 * Set when your database client hands timestamps over as
+						 * strings and takes them as strings, as a postgres-js client
+						 * with a pass-through `timestamptz` type does. Entro Auth
+						 * then sends ISO 8601 strings in place of `Date` objects and
+						 * turns the strings it reads back into dates, so it can
+						 * share the client your application already has.
+						 *
+						 * @default false
+						 */
+						datesAsStrings?: boolean;
 				  }
 				| {
 						/**
@@ -703,6 +714,17 @@ export type EntroAuthOptions = {
 						 * @default undefined
 						 */
 						schemaName?: string;
+						/**
+						 * Set when your database client hands timestamps over as
+						 * strings and takes them as strings, as a postgres-js client
+						 * with a pass-through `timestamptz` type does. Entro Auth
+						 * then sends ISO 8601 strings in place of `Date` objects and
+						 * turns the strings it reads back into dates, so it can
+						 * share the client your application already has.
+						 *
+						 * @default false
+						 */
+						datesAsStrings?: boolean;
 				  }
 		  )
 		| undefined;

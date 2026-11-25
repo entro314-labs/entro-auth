@@ -83,6 +83,7 @@ export const createKyselyAdapter = async (config: EntroAuthOptions) => {
 			introspectIndexes: undefined,
 			schemaName: undefined,
 			transaction: undefined,
+			datesAsStrings: undefined,
 		};
 	}
 
@@ -95,6 +96,7 @@ export const createKyselyAdapter = async (config: EntroAuthOptions) => {
 			introspectIndexes: undefined,
 			schemaName,
 			transaction: db.transaction,
+			datesAsStrings: db.datesAsStrings,
 		};
 	}
 
@@ -108,6 +110,7 @@ export const createKyselyAdapter = async (config: EntroAuthOptions) => {
 			introspectIndexes: undefined,
 			schemaName,
 			transaction: db.transaction,
+			datesAsStrings: db.datesAsStrings,
 		};
 	}
 
@@ -201,5 +204,6 @@ export const createKyselyAdapter = async (config: EntroAuthOptions) => {
 		// so a schema can only be declared through the object config forms.
 		schemaName: undefined,
 		transaction,
+		datesAsStrings: undefined,
 	};
 };
