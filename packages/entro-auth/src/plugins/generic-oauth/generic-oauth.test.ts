@@ -64,7 +64,7 @@ describe("oauth2", async () => {
 	const port = Number(server.issuer.url?.split(":")[2]!);
 
 	beforeAll(() => {
-		mswServer.listen({ onUnhandledRequest: "bypass" });
+		mswServer.listen({ onUnhandledFrame: "bypass" });
 	});
 
 	afterEach(() => {

@@ -2248,7 +2248,7 @@ describe("account cookie sync on user switch", () => {
 	let googleUser = { email: "first@test.com", sub: "first-google-sub" };
 
 	beforeAll(() => {
-		server.listen({ onUnhandledRequest: "bypass" });
+		server.listen({ onUnhandledFrame: "bypass" });
 		server.use(
 			http.post("https://oauth2.googleapis.com/token", async () => {
 				const data: GoogleProfile = {
