@@ -188,6 +188,7 @@ export const tr: TranslationDictionary = {
 	TOO_MANY_ROLES: "Bu kuruluşta çok fazla rol var",
 	INVALID_RESOURCE: "Sağlanan izin geçersiz bir kaynak içeriyor",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Bu rol adı zaten kullanılıyor",
+	INVALID_ROLE_NAME: "Rol adı geçersiz",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "Önceden tanımlanmış bir rol silinemez",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"Üyelere atanmış bir rol silinemez. Önce üyelere farklı bir rol atayın",

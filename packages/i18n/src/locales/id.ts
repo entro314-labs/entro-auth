@@ -200,6 +200,7 @@ export const id: TranslationDictionary = {
 	INVALID_RESOURCE:
 		"Izin yang diberikan menyertakan sumber daya yang tidak valid",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Nama peran tersebut sudah digunakan",
+	INVALID_ROLE_NAME: "Nama peran tidak valid",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE:
 		"Tidak dapat menghapus peran yang sudah ditentukan sebelumnya",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:

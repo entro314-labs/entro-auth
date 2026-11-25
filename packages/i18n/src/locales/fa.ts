@@ -188,6 +188,7 @@ export const fa: TranslationDictionary = {
 	TOO_MANY_ROLES: "تعداد نقش‌های این سازمان بیش از حد است",
 	INVALID_RESOURCE: "مجوز ارائه‌شده شامل یک منبع نامعتبر است",
 	ROLE_NAME_IS_ALREADY_TAKEN: "این نام نقش قبلاً گرفته شده است",
+	INVALID_ROLE_NAME: "نام نقش نامعتبر است",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "نقش از پیش تعریف‌شده قابل حذف نیست",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"نقشی که به اعضا اختصاص یافته قابل حذف نیست. لطفاً ابتدا نقش دیگری به اعضا اختصاص دهید",

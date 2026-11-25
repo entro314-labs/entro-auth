@@ -7,6 +7,7 @@ import { getEntroAuthVersion } from "@entro314labs/entro-auth-core/context";
 import { getAuthTables } from "@entro314labs/entro-auth-core/db";
 import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
 import {
+	redactSecondaryStorageErrors,
 	runtimeSchemaCheckFor,
 	schemaCheckFor,
 } from "@entro314labs/entro-auth-core/db/internal";
@@ -202,6 +203,9 @@ Most of the features of Entro Auth will not work correctly.`,
 				: "",
 		basePath: options.basePath || "/api/auth",
 		plugins: plugins.concat(internalPlugins),
+		secondaryStorage:
+			options.secondaryStorage &&
+			redactSecondaryStorageErrors(options.secondaryStorage),
 	};
 
 	checkEndpointConflicts(options, logger);

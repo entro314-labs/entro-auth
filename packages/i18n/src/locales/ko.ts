@@ -189,6 +189,7 @@ export const ko: TranslationDictionary = {
 	TOO_MANY_ROLES: "이 조직에 역할이 너무 많습니다",
 	INVALID_RESOURCE: "제공된 권한에 유효하지 않은 리소스가 포함되어 있습니다",
 	ROLE_NAME_IS_ALREADY_TAKEN: "해당 역할 이름은 이미 사용 중입니다",
+	INVALID_ROLE_NAME: "역할 이름이 유효하지 않습니다",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "미리 정의된 역할은 삭제할 수 없습니다",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"멤버에게 할당된 역할은 삭제할 수 없습니다. 먼저 멤버를 다른 역할로 다시 할당해 주세요",

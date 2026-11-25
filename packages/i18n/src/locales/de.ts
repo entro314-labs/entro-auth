@@ -204,6 +204,7 @@ export const de: TranslationDictionary = {
 	INVALID_RESOURCE:
 		"Die angegebene Berechtigung enthält eine ungültige Ressource",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Dieser Rollenname ist bereits vergeben",
+	INVALID_ROLE_NAME: "Der Rollenname ist ungültig",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE:
 		"Eine vordefinierte Rolle kann nicht gelöscht werden",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:

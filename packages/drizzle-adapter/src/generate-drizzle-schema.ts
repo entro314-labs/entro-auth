@@ -149,8 +149,7 @@ export const generateDrizzleSchema: SchemaGenerator = async ({
 			})),
 	);
 
-	for (const tableKey in tables) {
-		const table = tables[tableKey]!;
+	for (const [tableKey, table] of Object.entries(tables)) {
 		if (table.disableMigrations) continue;
 		const modelName = getModelName(tableKey);
 		const fields = table.fields;
@@ -431,8 +430,8 @@ export const generateDrizzleSchema: SchemaGenerator = async ({
 
 	// Build schema object import for defineRelationsPart
 	const schemaObjectKeys: string[] = [];
-	for (const tableKey in tables) {
-		if (tables[tableKey]!.disableMigrations) continue;
+	for (const [tableKey, table] of Object.entries(tables)) {
+		if (table.disableMigrations) continue;
 		const modelName = getModelName(tableKey);
 		schemaObjectKeys.push(modelName);
 	}
@@ -452,8 +451,7 @@ export const generateDrizzleSchema: SchemaGenerator = async ({
 	const relationsMap = new Map<string, RelationDef[]>();
 
 	// Process all tables to build relations
-	for (const tableKey in tables) {
-		const table = tables[tableKey]!;
+	for (const [tableKey, table] of Object.entries(tables)) {
 		if (table.disableMigrations) continue;
 		const modelName = getModelName(tableKey);
 		const modelRelations: RelationDef[] = [];

@@ -209,6 +209,7 @@ export const fr: TranslationDictionary = {
 	TOO_MANY_ROLES: "Cette organisation a trop de rôles",
 	INVALID_RESOURCE: "L'autorisation fournie contient une ressource invalide",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Ce nom de rôle est déjà utilisé",
+	INVALID_ROLE_NAME: "Le nom du rôle n'est pas valide",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "Impossible de supprimer un rôle prédéfini",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"Impossible de supprimer un rôle attribué à des membres. Veuillez d'abord réattribuer un autre rôle à ces membres",

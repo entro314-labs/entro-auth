@@ -47,6 +47,7 @@ import type {
 	Scope,
 } from "./types";
 import {
+	BASIC_CHALLENGE,
 	challengeHeaders,
 	findActiveSessionId,
 	getAuthEndpointUrl,
@@ -692,7 +693,7 @@ export async function introspectEndpoint(
 				error_description: "missing required credentials",
 				error: "invalid_client",
 			},
-			challengeHeaders("Basic"),
+			challengeHeaders(BASIC_CHALLENGE),
 		);
 	}
 

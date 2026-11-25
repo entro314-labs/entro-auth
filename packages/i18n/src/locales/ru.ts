@@ -201,6 +201,7 @@ export const ru: TranslationDictionary = {
 	TOO_MANY_ROLES: "В этой организации слишком много ролей",
 	INVALID_RESOURCE: "Указанное разрешение содержит недопустимый ресурс",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Это название роли уже занято",
+	INVALID_ROLE_NAME: "Недопустимое название роли",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "Нельзя удалить предопределённую роль",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"Нельзя удалить роль, назначенную участникам. Сначала назначьте этим участникам другую роль",

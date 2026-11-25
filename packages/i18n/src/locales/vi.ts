@@ -195,6 +195,7 @@ export const vi: TranslationDictionary = {
 	TOO_MANY_ROLES: "Tổ chức này có quá nhiều vai trò",
 	INVALID_RESOURCE: "Quyền được cung cấp chứa tài nguyên không hợp lệ",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Tên vai trò đó đã được sử dụng",
+	INVALID_ROLE_NAME: "Tên vai trò không hợp lệ",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "Không thể xóa vai trò được định nghĩa sẵn",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"Không thể xóa vai trò đang được gán cho thành viên. Vui lòng gán vai trò khác cho các thành viên đó trước",

@@ -184,6 +184,7 @@ export const bn: TranslationDictionary = {
 	TOO_MANY_ROLES: "এই সংস্থায় অনেক বেশি ভূমিকা রয়েছে",
 	INVALID_RESOURCE: "প্রদত্ত অনুমতিতে একটি অবৈধ রিসোর্স রয়েছে",
 	ROLE_NAME_IS_ALREADY_TAKEN: "এই ভূমিকার নামটি ইতিমধ্যে ব্যবহৃত হচ্ছে",
+	INVALID_ROLE_NAME: "ভূমিকার নামটি বৈধ নয়",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "পূর্বনির্ধারিত ভূমিকা মোছা যাবে না",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"সদস্যদের দেওয়া ভূমিকা মোছা যাবে না। অনুগ্রহ করে আগে সদস্যদের অন্য ভূমিকা দিন",

@@ -5,7 +5,11 @@ import {
 } from "@entro314labs/entro-auth-core/error";
 import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
 import * as z from "zod";
-import { assertFreshSession, sessionMiddleware } from "../../../api";
+import {
+	assertFreshSession,
+	getAuthoritativeSessionFromCtx,
+	sessionMiddleware,
+} from "../../../api";
 import type { SecretConfig } from "../../../crypto";
 import { symmetricDecrypt, symmetricEncrypt } from "../../../crypto";
 import { generateRandomString } from "../../../crypto/random";
@@ -473,7 +477,16 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 					},
 				},
 				async (ctx) => {
-					const user = ctx.context.session.user as UserWithTwoFactor;
+					// From the store: a session kept in the cookie cache can have
+					// been revoked since.
+					const session = await getAuthoritativeSessionFromCtx(ctx);
+					if (!session) {
+						throw APIError.from("UNAUTHORIZED", {
+							message: "Unauthorized",
+							code: "UNAUTHORIZED",
+						});
+					}
+					const user = session.user as UserWithTwoFactor;
 					const requirePassword = await shouldRequirePassword(
 						ctx,
 						user.id,
@@ -490,7 +503,7 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 					} else {
 						// No password stands for the person here, so the session has
 						// to have signed in recently.
-						assertFreshSession(ctx, ctx.context.session.session);
+						assertFreshSession(ctx, session.session);
 					}
 					// Under the account's claim, so that a setup being written at
 					// the same moment does not show codes these replace.
