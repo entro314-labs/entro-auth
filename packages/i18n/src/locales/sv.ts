@@ -43,6 +43,26 @@ export const sv: TranslationDictionary = {
 	VALIDATION_ERROR: "Valideringsfel",
 	MISSING_FIELD: "Det här fältet är obligatoriskt",
 	PASSWORD_ALREADY_SET: "Användaren har redan ett lösenord inställt",
+	ID_TOKEN_NOT_SUPPORTED: "id_token stöds inte",
+	INVALID_ID_TOKEN_NONCE: "id_token-nonce saknas, har gått ut eller är okänd",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"Utfärdade id_token-nonces är inte aktiverade för den här leverantören",
+	CHANGE_EMAIL_DISABLED: "Byte av e-postadress är inaktiverat",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"Inloggning via navigering mellan webbplatser blockerades. Den här begäran verkar vara en CSRF-attack.",
+	INVALID_ORIGIN: "Ogiltig origin",
+	INVALID_CALLBACK_URL: "Ogiltig callbackURL",
+	INVALID_REDIRECT_URL: "Ogiltig redirectURL",
+	INVALID_ERROR_CALLBACK_URL: "Ogiltig errorCallbackURL",
+	INVALID_NEW_USER_CALLBACK_URL: "Ogiltig newUserCallbackURL",
+	MISSING_OR_NULL_ORIGIN: "Origin saknas eller är null",
+	CALLBACK_URL_REQUIRED: "callbackURL krävs",
+	FAILED_TO_CREATE_VERIFICATION: "Kunde inte skapa verifiering",
+	FIELD_NOT_ALLOWED: "Fältet får inte anges",
+	ASYNC_VALIDATION_NOT_SUPPORTED: "Asynkron validering stöds inte",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"POST-metoden kräver att deferSessionRefresh är aktiverat i sessionskonfigurationen",
+	BODY_MUST_BE_AN_OBJECT: "Body måste vara ett objekt",
 	// Email OTP plugin
 	OTP_EXPIRED: "Koden har gått ut",
 	INVALID_OTP: "Koden är ogiltig",
@@ -83,4 +103,236 @@ export const sv: TranslationDictionary = {
 		"Inloggningssteget är inte längre giltigt. Logga in igen.",
 	SECOND_FACTOR_REQUIRED:
 		"Det här kontot har tvåstegsverifiering aktiverad. Bekräfta i stället med en kod från det andra steget.",
+	PROVIDER_NOT_LINKED:
+		"Den här inloggningsmetoden är inte kopplad till kontot. Logga in på ett annat sätt och koppla den sedan från ditt konto.",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"Du får inte skapa en ny organisation",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"Du har nått det maximala antalet organisationer",
+	ORGANIZATION_ALREADY_EXISTS: "Organisationen finns redan",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "Organisationens slug är redan upptagen",
+	ORGANIZATION_NOT_FOUND: "Organisationen hittades inte",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
+		"Användaren är inte medlem i organisationen",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"Du får inte uppdatera den här organisationen",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"Du får inte ta bort den här organisationen",
+	NO_ACTIVE_ORGANIZATION: "Ingen aktiv organisation",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Användaren är redan medlem i den här organisationen",
+	MEMBER_NOT_FOUND: "Medlemmen hittades inte",
+	ROLE_NOT_FOUND: "Rollen hittades inte",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM: "Du får inte skapa ett nytt team",
+	TEAM_ALREADY_EXISTS: "Teamet finns redan",
+	TEAM_NOT_FOUND: "Teamet hittades inte",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"Du kan inte lämna organisationen som enda ägare",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"Du kan inte lämna organisationen utan ägare",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:
+		"Du får inte ta bort den här medlemmen",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"Du får inte bjuda in användare till den här organisationen",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"Användaren är redan inbjuden till den här organisationen",
+	INVITATION_NOT_FOUND: "Inbjudan hittades inte",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION:
+		"Du är inte mottagaren av inbjudan",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"E-postverifiering krävs innan inbjudan kan accepteras eller avvisas",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"E-postverifiering krävs för att visa eller lista inbjudningar för sessionens e-postadress",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"Du får inte återkalla den här inbjudan",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"Du får inte lista inbjudningar för den här organisationen",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"Den som bjöd in är inte längre medlem i organisationen",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"Du får inte bjuda in en användare med den här rollen",
+	FAILED_TO_RETRIEVE_INVITATION: "Misslyckades med att hämta inbjudan",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS:
+		"Du har nått det maximala antalet team",
+	UNABLE_TO_REMOVE_LAST_TEAM: "Det sista teamet kan inte tas bort",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
+		"Du får inte uppdatera den här medlemmen",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED:
+		"Organisationens medlemsgräns har nåtts",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"Du får inte skapa team i den här organisationen",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"Du får inte ta bort team i den här organisationen",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM:
+		"Du får inte uppdatera det här teamet",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "Du får inte ta bort det här teamet",
+	INVITATION_LIMIT_REACHED: "Gränsen för inbjudningar har nåtts",
+	TEAM_MEMBER_LIMIT_REACHED: "Teamets medlemsgräns har nåtts",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "Användaren är inte medlem i teamet",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"Du får inte lista medlemmarna i det här teamet",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "Du har inget aktivt team",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"Du får inte skapa en ny medlem",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER:
+		"Du får inte ta bort en teammedlem",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"Du får inte komma åt den här organisationen som ägare",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Du är inte medlem i den här organisationen",
+	MISSING_AC_INSTANCE:
+		"Dynamisk åtkomstkontroll kräver en fördefinierad ac-instans i serverns auth-plugin. Se serverloggarna för mer information",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"Du måste vara med i en organisation för att skapa en roll",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE: "Du får inte skapa en roll",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE: "Du får inte uppdatera en roll",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE: "Du får inte ta bort en roll",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "Du får inte läsa en roll",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "Du får inte lista roller",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Du får inte hämta en roll",
+	TOO_MANY_ROLES: "Den här organisationen har för många roller",
+	INVALID_RESOURCE: "Den angivna behörigheten innehåller en ogiltig resurs",
+	ROLE_NAME_IS_ALREADY_TAKEN: "Det rollnamnet är redan upptaget",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "En fördefinierad roll kan inte tas bort",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"En roll som är tilldelad medlemmar kan inte tas bort. Tilldela först medlemmarna en annan roll",
+	INVALID_TEAM_ID: "Team-id innehåller ett reserverat tecken",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "Du kan inte spärra dig själv",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE: "Du får inte ändra användares roll",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: "Du får inte skapa användare",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS: "Du får inte lista användare",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"Du får inte lista användares sessioner",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS: "Du får inte spärra användare",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS:
+		"Du får inte utge dig för att vara andra användare",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"Du får inte återkalla användares sessioner",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: "Du får inte ta bort användare",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"Du får inte ställa in användares lösenord",
+	BANNED_USER: "Du har spärrats från den här applikationen",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER: "Du får inte hämta användaren",
+	NO_DATA_TO_UPDATE: "Inga data att uppdatera",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"Låset för ett kontos tvåstegsverifiering kan inte ställas in",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled måste vara true eller false",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"Det här kontot har inget att göra ett andra steg med. Tvåstegsverifiering aktiveras av kontot självt, eller kräver skickade koder eller en passkey.",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: "Du får inte uppdatera användare",
+	YOU_CANNOT_REMOVE_YOURSELF: "Du kan inte ta bort dig själv",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"Du får inte ange ett rollvärde som inte finns",
+	YOU_CANNOT_IMPERSONATE_ADMINS:
+		"Du kan inte utge dig för att vara administratörer",
+	INVALID_ROLE_TYPE: "Ogiltig rolltyp",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"Du får inte uppdatera användares e-postadress",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"Du får inte uppdatera användares telefonnummer",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"Lösenordet kan inte uppdateras via update-user. Använd i stället slutpunkten set-user-password",
+	USER_ID_CANNOT_BE_UPDATED: "Användar-id kan inte uppdateras",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "Ogiltigt telefonnummer",
+	PHONE_NUMBER_EXIST: "Telefonnumret finns redan",
+	PHONE_NUMBER_NOT_EXIST: "Telefonnumret är inte registrerat",
+	INVALID_PHONE_NUMBER_OR_PASSWORD: "Ogiltigt telefonnummer eller lösenord",
+	UNEXPECTED_ERROR: "Oväntat fel",
+	OTP_NOT_FOUND: "OTP hittades inte",
+	PHONE_NUMBER_NOT_VERIFIED: "Telefonnumret är inte verifierat",
+	PHONE_NUMBER_PENDING_VERIFICATION:
+		"Telefonnumret kräver bevis på ägarskap av kontot",
+	PHONE_NUMBER_CANNOT_BE_UPDATED: "Telefonnumret kan inte uppdateras",
+	PHONE_NUMBER_CANNOT_BE_SET:
+		"Telefonnumret kan bara anges genom att verifiera det",
+	SEND_OTP_NOT_IMPLEMENTED: "sendOTP är inte implementerat",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "Ogiltigt användarnamn eller lösenord",
+	USERNAME_IS_ALREADY_TAKEN:
+		"Användarnamnet är redan upptaget. Försök med ett annat.",
+	USERNAME_TOO_SHORT: "Användarnamnet är för kort",
+	USERNAME_TOO_LONG: "Användarnamnet är för långt",
+	INVALID_USERNAME: "Användarnamnet är ogiltigt",
+	INVALID_DISPLAY_USERNAME: "Användarnamnet som visas är ogiltigt",
+	USERNAME_IS_IMMUTABLE: "Användarnamnet kan inte uppdateras",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "En inbjudan krävs för att registrera sig",
+	INVALID_INVITATION: "Inbjudan är ogiltig eller har gått ut",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"Passkey-origin är inte konfigurerad. Ange alternativet `origin` för passkey-pluginet eller konfigurera `baseURL`.",
+	CHALLENGE_NOT_FOUND: "Utmaningen hittades inte",
+	SIGN_IN_DISABLED: "Inloggning med enbart en passkey är inaktiverad",
+	SETUP_NOT_STARTED:
+		"Ingen konfiguration av tvåstegsverifiering med passkey väntar på att slutföras.",
+	USER_VERIFICATION_REQUIRED:
+		"Det här kontot har tvåstegsverifiering aktiverad. Logga in med ditt lösenord, eller med en passkey som kontrollerar din PIN-kod, ditt fingeravtryck eller ditt ansikte.",
+	PASSKEY_REMOVAL_PENDING:
+		"En passkey för det här kontot håller på att tas bort, och databasen har inte bekräftat det än. Den räknas inte längre som en av kontots passkeys. Begär borttagningen igen; ingen annan passkey kan tas bort förrän den är klar.",
+	ONLY_SECOND_FACTOR:
+		"Den här passkeyn är kontots enda andra faktor. Lägg till en till, eller stäng av tvåstegsverifiering, innan du tar bort den.",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"Du får inte registrera den här passkeyn",
+	FAILED_TO_VERIFY_REGISTRATION:
+		"Misslyckades med att verifiera registreringen",
+	PASSKEY_NOT_FOUND: "Passkeyn hittades inte",
+	AUTHENTICATION_FAILED: "Autentiseringen misslyckades",
+	UNABLE_TO_CREATE_SESSION: "Kunde inte skapa session",
+	FAILED_TO_UPDATE_PASSKEY: "Misslyckades med att uppdatera passkey",
+	PREVIOUSLY_REGISTERED: "Redan registrerad",
+	REGISTRATION_CANCELLED: "Registreringen avbröts",
+	AUTH_CANCELLED: "Autentiseringen avbröts",
+	UNKNOWN_ERROR: "Något gick fel",
+	SESSION_REQUIRED: "Registrering av passkey kräver en autentiserad session",
+	RESOLVE_USER_REQUIRED:
+		"Registrering av passkey kräver antingen en autentiserad session eller en resolveUser-callback när requireSession är false",
+	RESOLVED_USER_INVALID: "Den uppslagna användaren är ogiltig",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT: "E-postadressen genererades inte i ett giltigt format",
+	COULD_NOT_CREATE_SESSION: "Kunde inte skapa session",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"Anonyma användare kan inte logga in anonymt igen",
+	FAILED_TO_DELETE_ANONYMOUS_USER:
+		"Misslyckades med att ta bort anonym användare",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS:
+		"Misslyckades med att ta bort den anonyma användarens sessioner",
+	USER_IS_NOT_ANONYMOUS: "Användaren är inte anonym",
+	DELETE_ANONYMOUS_USER_DISABLED:
+		"Borttagning av anonyma användare är inaktiverad",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "Ogiltigt sessionstoken",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "Ogiltig OAuth-konfiguration",
+	TOKEN_URL_NOT_FOUND: "Ogiltig OAuth-konfiguration. Token-URL hittades inte.",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED:
+		"Pushed authorization request misslyckades",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "Ogiltig enhetskod",
+	EXPIRED_DEVICE_CODE: "Enhetskoden har gått ut",
+	EXPIRED_USER_CODE: "Användarkoden har gått ut",
+	AUTHORIZATION_PENDING: "Auktorisering väntar",
+	ACCESS_DENIED: "Åtkomst nekad",
+	INVALID_USER_CODE: "Ogiltig användarkod",
+	DEVICE_CODE_ALREADY_PROCESSED: "Enhetskoden har redan behandlats",
+	DEVICE_CODE_NOT_CLAIMED:
+		"Enhetskoden har inte tagits i anspråk av en verifierande session; anropa `GET /device` med `user_code` som inloggad innan du godkänner eller nekar",
+	POLLING_TOO_FREQUENTLY: "Avfrågningen sker för ofta",
+	INVALID_DEVICE_CODE_STATUS: "Ogiltig status för enhetskoden",
+	AUTHENTICATION_REQUIRED: "Autentisering krävs",
+	// Captcha plugin
+	VERIFICATION_FAILED: "Captcha-verifieringen misslyckades",
+	MISSING_RESPONSE: "CAPTCHA-svar saknas",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "Inloggning via popupfönster misslyckades",
+	POPUP_BLOCKED: "Popupfönstret för inloggning blockerades av webbläsaren",
+	POPUP_CLOSED:
+		"Popupfönstret för inloggning stängdes innan inloggningen slutfördes",
+	POPUP_TIMEOUT: "Tidsgränsen för popupfönstret för inloggning överskreds",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"Lösenordet du angav har komprometterats. Välj ett annat lösenord.",
 };

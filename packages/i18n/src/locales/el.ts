@@ -44,6 +44,27 @@ export const el: TranslationDictionary = {
 	VALIDATION_ERROR: "Τα στοιχεία δεν είναι έγκυρα",
 	MISSING_FIELD: "Το πεδίο είναι υποχρεωτικό",
 	PASSWORD_ALREADY_SET: "Ο χρήστης έχει ήδη ορίσει κωδικό",
+	ID_TOKEN_NOT_SUPPORTED: "Το id_token δεν υποστηρίζεται",
+	INVALID_ID_TOKEN_NONCE:
+		"Το nonce του id_token λείπει, έχει λήξει ή είναι άγνωστο",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"Η έκδοση nonce για id_token δεν είναι ενεργοποιημένη για αυτόν τον πάροχο",
+	CHANGE_EMAIL_DISABLED: "Η αλλαγή e-mail είναι απενεργοποιημένη",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"Η σύνδεση μέσω πλοήγησης μεταξύ ιστότοπων μπλοκαρίστηκε. Το αίτημα μοιάζει με επίθεση CSRF.",
+	INVALID_ORIGIN: "Η προέλευση δεν είναι έγκυρη",
+	INVALID_CALLBACK_URL: "Το callbackURL δεν είναι έγκυρο",
+	INVALID_REDIRECT_URL: "Το redirectURL δεν είναι έγκυρο",
+	INVALID_ERROR_CALLBACK_URL: "Το errorCallbackURL δεν είναι έγκυρο",
+	INVALID_NEW_USER_CALLBACK_URL: "Το newUserCallbackURL δεν είναι έγκυρο",
+	MISSING_OR_NULL_ORIGIN: "Το Origin λείπει ή είναι null",
+	CALLBACK_URL_REQUIRED: "Το callbackURL είναι υποχρεωτικό",
+	FAILED_TO_CREATE_VERIFICATION: "Η επαλήθευση δεν δημιουργήθηκε",
+	FIELD_NOT_ALLOWED: "Δεν επιτρέπεται ο ορισμός του πεδίου",
+	ASYNC_VALIDATION_NOT_SUPPORTED: "Η ασύγχρονη επικύρωση δεν υποστηρίζεται",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"Η μέθοδος POST απαιτεί ενεργοποιημένο το deferSessionRefresh στις ρυθμίσεις session",
+	BODY_MUST_BE_AN_OBJECT: "Το σώμα του αιτήματος πρέπει να είναι αντικείμενο",
 	// Email OTP plugin
 	OTP_EXPIRED: "Ο κωδικός έληξε",
 	INVALID_OTP: "Ο κωδικός δεν είναι έγκυρος",
@@ -88,4 +109,242 @@ export const el: TranslationDictionary = {
 		"Το βήμα σύνδεσης δεν ισχύει πια. Συνδεθείτε ξανά.",
 	SECOND_FACTOR_REQUIRED:
 		"Ο λογαριασμός έχει ενεργή την επαλήθευση δύο βημάτων. Επιβεβαιώστε με κωδικό του δεύτερου βήματος.",
+	PROVIDER_NOT_LINKED:
+		"Αυτός ο τρόπος σύνδεσης δεν είναι συνδεδεμένος με τον λογαριασμό. Συνδεθείτε με άλλον τρόπο και έπειτα συνδέστε τον από τον λογαριασμό σας.",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"Δεν επιτρέπεται να δημιουργήσετε νέο οργανισμό",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"Έχετε φτάσει τον μέγιστο αριθμό οργανισμών",
+	ORGANIZATION_ALREADY_EXISTS: "Ο οργανισμός υπάρχει ήδη",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "Το slug του οργανισμού χρησιμοποιείται ήδη",
+	ORGANIZATION_NOT_FOUND: "Δεν βρέθηκε ο οργανισμός",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
+		"Ο χρήστης δεν είναι μέλος του οργανισμού",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"Δεν επιτρέπεται να ενημερώσετε αυτόν τον οργανισμό",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"Δεν επιτρέπεται να διαγράψετε αυτόν τον οργανισμό",
+	NO_ACTIVE_ORGANIZATION: "Δεν υπάρχει ενεργός οργανισμός",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Ο χρήστης είναι ήδη μέλος αυτού του οργανισμού",
+	MEMBER_NOT_FOUND: "Δεν βρέθηκε το μέλος",
+	ROLE_NOT_FOUND: "Δεν βρέθηκε ο ρόλος",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM:
+		"Δεν επιτρέπεται να δημιουργήσετε νέα ομάδα",
+	TEAM_ALREADY_EXISTS: "Η ομάδα υπάρχει ήδη",
+	TEAM_NOT_FOUND: "Δεν βρέθηκε η ομάδα",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"Δεν μπορείτε να αποχωρήσετε από τον οργανισμό ως μοναδικός ιδιοκτήτης",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"Δεν μπορείτε να αφήσετε τον οργανισμό χωρίς ιδιοκτήτη",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:
+		"Δεν επιτρέπεται να διαγράψετε αυτό το μέλος",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"Δεν επιτρέπεται να προσκαλέσετε χρήστες σε αυτόν τον οργανισμό",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"Ο χρήστης έχει ήδη προσκληθεί σε αυτόν τον οργανισμό",
+	INVITATION_NOT_FOUND: "Δεν βρέθηκε η πρόσκληση",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION:
+		"Δεν είστε ο παραλήπτης της πρόσκλησης",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"Απαιτείται επιβεβαίωση του e-mail πριν από την αποδοχή ή την απόρριψη της πρόσκλησης",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"Απαιτείται επιβεβαίωση του e-mail για την προβολή ή τη λίστα προσκλήσεων για το e-mail της σύνδεσης",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"Δεν επιτρέπεται να ακυρώσετε αυτή την πρόσκληση",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"Δεν επιτρέπεται να δείτε τη λίστα προσκλήσεων αυτού του οργανισμού",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"Ο αποστολέας της πρόσκλησης δεν είναι πια μέλος του οργανισμού",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"Δεν επιτρέπεται να προσκαλέσετε χρήστη με αυτόν τον ρόλο",
+	FAILED_TO_RETRIEVE_INVITATION: "Η πρόσκληση δεν ανακτήθηκε",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS:
+		"Έχετε φτάσει τον μέγιστο αριθμό ομάδων",
+	UNABLE_TO_REMOVE_LAST_TEAM: "Η τελευταία ομάδα δεν μπορεί να αφαιρεθεί",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
+		"Δεν επιτρέπεται να ενημερώσετε αυτό το μέλος",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED:
+		"Συμπληρώθηκε το όριο μελών του οργανισμού",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"Δεν επιτρέπεται να δημιουργήσετε ομάδες σε αυτόν τον οργανισμό",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"Δεν επιτρέπεται να διαγράψετε ομάδες σε αυτόν τον οργανισμό",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM:
+		"Δεν επιτρέπεται να ενημερώσετε αυτή την ομάδα",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM:
+		"Δεν επιτρέπεται να διαγράψετε αυτή την ομάδα",
+	INVITATION_LIMIT_REACHED: "Συμπληρώθηκε το όριο προσκλήσεων",
+	TEAM_MEMBER_LIMIT_REACHED: "Συμπληρώθηκε το όριο μελών της ομάδας",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "Ο χρήστης δεν είναι μέλος της ομάδας",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"Δεν επιτρέπεται να δείτε τη λίστα μελών αυτής της ομάδας",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "Δεν έχετε ενεργή ομάδα",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"Δεν επιτρέπεται να δημιουργήσετε νέο μέλος",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER:
+		"Δεν επιτρέπεται να αφαιρέσετε μέλος ομάδας",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"Δεν επιτρέπεται να αποκτήσετε πρόσβαση σε αυτόν τον οργανισμό ως ιδιοκτήτης",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Δεν είστε μέλος αυτού του οργανισμού",
+	MISSING_AC_INSTANCE:
+		"Ο δυναμικός έλεγχος πρόσβασης απαιτεί προκαθορισμένο στιγμιότυπο ac στο πρόσθετο auth του διακομιστή. Δείτε τα αρχεία καταγραφής του διακομιστή για περισσότερες πληροφορίες",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"Πρέπει να ανήκετε σε οργανισμό για να δημιουργήσετε ρόλο",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE: "Δεν επιτρέπεται να δημιουργήσετε ρόλο",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE: "Δεν επιτρέπεται να ενημερώσετε ρόλο",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE: "Δεν επιτρέπεται να διαγράψετε ρόλο",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "Δεν επιτρέπεται να διαβάσετε ρόλο",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "Δεν επιτρέπεται να δείτε τη λίστα ρόλων",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Δεν επιτρέπεται να ανακτήσετε ρόλο",
+	TOO_MANY_ROLES: "Αυτός ο οργανισμός έχει πάρα πολλούς ρόλους",
+	INVALID_RESOURCE: "Το δικαίωμα που δόθηκε περιλαμβάνει μη έγκυρο πόρο",
+	ROLE_NAME_IS_ALREADY_TAKEN: "Αυτό το όνομα ρόλου χρησιμοποιείται ήδη",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE:
+		"Ένας προκαθορισμένος ρόλος δεν μπορεί να διαγραφεί",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"Ένας ρόλος που έχει ανατεθεί σε μέλη δεν μπορεί να διαγραφεί. Αναθέστε πρώτα στα μέλη διαφορετικό ρόλο",
+	INVALID_TEAM_ID: "Το αναγνωριστικό της ομάδας περιέχει δεσμευμένο χαρακτήρα",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "Δεν μπορείτε να αποκλείσετε τον εαυτό σας",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE:
+		"Δεν επιτρέπεται να αλλάξετε τον ρόλο χρηστών",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS:
+		"Δεν επιτρέπεται να δημιουργήσετε χρήστες",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS:
+		"Δεν επιτρέπεται να δείτε τη λίστα χρηστών",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"Δεν επιτρέπεται να δείτε τη λίστα συνδέσεων των χρηστών",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS: "Δεν επιτρέπεται να αποκλείσετε χρήστες",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS:
+		"Δεν επιτρέπεται να υποδυθείτε χρήστες",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"Δεν επιτρέπεται να ανακαλέσετε συνδέσεις χρηστών",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: "Δεν επιτρέπεται να διαγράψετε χρήστες",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"Δεν επιτρέπεται να ορίσετε τον κωδικό χρηστών",
+	BANNED_USER: "Έχετε αποκλειστεί από αυτή την εφαρμογή",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER: "Δεν επιτρέπεται να ανακτήσετε τον χρήστη",
+	NO_DATA_TO_UPDATE: "Δεν υπάρχουν δεδομένα για ενημέρωση",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"Το κλείδωμα της επαλήθευσης δύο βημάτων ενός λογαριασμού δεν μπορεί να οριστεί",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"Το twoFactorEnabled πρέπει να είναι true ή false",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"Ο λογαριασμός δεν έχει τρόπο για δεύτερο βήμα. Η επαλήθευση δύο βημάτων ενεργοποιείται από τον ίδιο τον λογαριασμό, διαφορετικά χρειάζεται κωδικούς με αποστολή ή κλειδί πρόσβασης.",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: "Δεν επιτρέπεται να ενημερώσετε χρήστες",
+	YOU_CANNOT_REMOVE_YOURSELF: "Δεν μπορείτε να αφαιρέσετε τον εαυτό σας",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"Δεν επιτρέπεται να ορίσετε τιμή ρόλου που δεν υπάρχει",
+	YOU_CANNOT_IMPERSONATE_ADMINS: "Δεν μπορείτε να υποδυθείτε διαχειριστές",
+	INVALID_ROLE_TYPE: "Μη έγκυρος τύπος ρόλου",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"Δεν επιτρέπεται να ενημερώσετε το e-mail χρηστών",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"Δεν επιτρέπεται να ενημερώσετε τον αριθμό τηλεφώνου χρηστών",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"Ο κωδικός δεν μπορεί να αλλάξει μέσω του update-user. Χρησιμοποιήστε στη θέση του το endpoint set-user-password",
+	USER_ID_CANNOT_BE_UPDATED: "Το αναγνωριστικό χρήστη δεν μπορεί να αλλάξει",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "Ο αριθμός τηλεφώνου δεν είναι έγκυρος",
+	PHONE_NUMBER_EXIST: "Ο αριθμός τηλεφώνου υπάρχει ήδη",
+	PHONE_NUMBER_NOT_EXIST: "Ο αριθμός τηλεφώνου δεν είναι καταχωρισμένος",
+	INVALID_PHONE_NUMBER_OR_PASSWORD:
+		"Ο αριθμός τηλεφώνου ή ο κωδικός δεν είναι σωστά",
+	UNEXPECTED_ERROR: "Μη αναμενόμενο σφάλμα",
+	OTP_NOT_FOUND: "Δεν βρέθηκε ο κωδικός OTP",
+	PHONE_NUMBER_NOT_VERIFIED: "Ο αριθμός τηλεφώνου δεν έχει επιβεβαιωθεί",
+	PHONE_NUMBER_PENDING_VERIFICATION:
+		"Ο αριθμός τηλεφώνου απαιτεί απόδειξη κατοχής του λογαριασμού",
+	PHONE_NUMBER_CANNOT_BE_UPDATED: "Ο αριθμός τηλεφώνου δεν μπορεί να αλλάξει",
+	PHONE_NUMBER_CANNOT_BE_SET:
+		"Ο αριθμός τηλεφώνου ορίζεται μόνο με την επιβεβαίωσή του",
+	SEND_OTP_NOT_IMPLEMENTED: "Το sendOTP δεν έχει υλοποιηθεί",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "Το όνομα χρήστη ή ο κωδικός δεν είναι σωστά",
+	USERNAME_IS_ALREADY_TAKEN:
+		"Το όνομα χρήστη χρησιμοποιείται ήδη. Δοκιμάστε άλλο.",
+	USERNAME_TOO_SHORT: "Το όνομα χρήστη είναι πολύ σύντομο",
+	USERNAME_TOO_LONG: "Το όνομα χρήστη είναι πολύ μεγάλο",
+	INVALID_USERNAME: "Το όνομα χρήστη δεν είναι έγκυρο",
+	INVALID_DISPLAY_USERNAME: "Το εμφανιζόμενο όνομα χρήστη δεν είναι έγκυρο",
+	USERNAME_IS_IMMUTABLE: "Το όνομα χρήστη δεν μπορεί να αλλάξει",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "Για την εγγραφή απαιτείται πρόσκληση",
+	INVALID_INVITATION: "Η πρόσκληση δεν είναι έγκυρη ή έχει λήξει",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"Η προέλευση για τα κλειδιά πρόσβασης δεν έχει ρυθμιστεί. Ορίστε την επιλογή `origin` του πρόσθετου passkey ή ρυθμίστε το `baseURL`.",
+	CHALLENGE_NOT_FOUND: "Δεν βρέθηκε η πρόκληση",
+	SIGN_IN_DISABLED: "Η σύνδεση μόνο με κλειδί πρόσβασης είναι απενεργοποιημένη",
+	SETUP_NOT_STARTED:
+		"Δεν υπάρχει ρύθμιση της επαλήθευσης δύο βημάτων με κλειδί πρόσβασης που να περιμένει ολοκλήρωση.",
+	USER_VERIFICATION_REQUIRED:
+		"Ο λογαριασμός έχει ενεργή την επαλήθευση δύο βημάτων. Συνδεθείτε με τον κωδικό σας ή με κλειδί πρόσβασης που ελέγχει το PIN, το δακτυλικό αποτύπωμα ή το πρόσωπό σας.",
+	PASSKEY_REMOVAL_PENDING:
+		"Ένα κλειδί πρόσβασης του λογαριασμού βρίσκεται υπό αφαίρεση και η βάση δεδομένων δεν την έχει επιβεβαιώσει. Δεν μετρά πια ως κλειδί πρόσβασης του λογαριασμού. Ζητήστε ξανά την αφαίρεσή του· κανένα άλλο κλειδί πρόσβασης δεν μπορεί να αφαιρεθεί μέχρι να ολοκληρωθεί.",
+	ONLY_SECOND_FACTOR:
+		"Αυτό το κλειδί πρόσβασης είναι το μοναδικό δεύτερο βήμα του λογαριασμού. Προσθέστε άλλο ή απενεργοποιήστε την επαλήθευση δύο βημάτων πριν το αφαιρέσετε.",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"Δεν επιτρέπεται να καταχωρίσετε αυτό το κλειδί πρόσβασης",
+	FAILED_TO_VERIFY_REGISTRATION: "Δεν ήταν δυνατή η επαλήθευση της καταχώρισης",
+	PASSKEY_NOT_FOUND: "Δεν βρέθηκε το κλειδί πρόσβασης",
+	AUTHENTICATION_FAILED: "Ο έλεγχος ταυτότητας απέτυχε",
+	UNABLE_TO_CREATE_SESSION: "Η σύνδεση δεν ολοκληρώθηκε",
+	FAILED_TO_UPDATE_PASSKEY: "Το κλειδί πρόσβασης δεν ενημερώθηκε",
+	PREVIOUSLY_REGISTERED: "Έχει ήδη καταχωριστεί",
+	REGISTRATION_CANCELLED: "Η καταχώριση ακυρώθηκε",
+	AUTH_CANCELLED: "Ο έλεγχος ταυτότητας ακυρώθηκε",
+	UNKNOWN_ERROR: "Κάτι πήγε στραβά",
+	SESSION_REQUIRED: "Η καταχώριση κλειδιού πρόσβασης απαιτεί να έχετε συνδεθεί",
+	RESOLVE_USER_REQUIRED:
+		"Η καταχώριση κλειδιού πρόσβασης απαιτεί είτε να έχετε συνδεθεί είτε callback resolveUser όταν το requireSession είναι false",
+	RESOLVED_USER_INVALID: "Ο χρήστης που προσδιορίστηκε δεν είναι έγκυρος",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT: "Το e-mail δεν δημιουργήθηκε σε έγκυρη μορφή",
+	COULD_NOT_CREATE_SESSION: "Η σύνδεση δεν ολοκληρώθηκε",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"Οι ανώνυμοι χρήστες δεν μπορούν να συνδεθούν ξανά ανώνυμα",
+	FAILED_TO_DELETE_ANONYMOUS_USER: "Ο ανώνυμος χρήστης δεν διαγράφηκε",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS:
+		"Οι συνδέσεις του ανώνυμου χρήστη δεν διαγράφηκαν",
+	USER_IS_NOT_ANONYMOUS: "Ο χρήστης δεν είναι ανώνυμος",
+	DELETE_ANONYMOUS_USER_DISABLED:
+		"Η διαγραφή ανώνυμων χρηστών είναι απενεργοποιημένη",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "Το διακριτικό σύνδεσης δεν είναι έγκυρο",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "Οι ρυθμίσεις OAuth δεν είναι έγκυρες",
+	TOKEN_URL_NOT_FOUND:
+		"Οι ρυθμίσεις OAuth δεν είναι έγκυρες. Δεν βρέθηκε το URL του διακριτικού.",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED:
+		"Το προωθημένο αίτημα εξουσιοδότησης απέτυχε",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "Ο κωδικός συσκευής δεν είναι έγκυρος",
+	EXPIRED_DEVICE_CODE: "Ο κωδικός συσκευής έληξε",
+	EXPIRED_USER_CODE: "Ο κωδικός χρήστη έληξε",
+	AUTHORIZATION_PENDING: "Η εξουσιοδότηση εκκρεμεί",
+	ACCESS_DENIED: "Άρνηση πρόσβασης",
+	INVALID_USER_CODE: "Ο κωδικός χρήστη δεν είναι έγκυρος",
+	DEVICE_CODE_ALREADY_PROCESSED: "Ο κωδικός συσκευής έχει ήδη διεκπεραιωθεί",
+	DEVICE_CODE_NOT_CLAIMED:
+		"Ο κωδικός συσκευής δεν έχει δεσμευτεί από σύνδεση που τον επαληθεύει· καλέστε το `GET /device` με το `user_code` ενώ είστε συνδεδεμένοι, πριν από την έγκριση ή την απόρριψη",
+	POLLING_TOO_FREQUENTLY: "Τα αιτήματα ελέγχου γίνονται πολύ συχνά",
+	INVALID_DEVICE_CODE_STATUS: "Μη έγκυρη κατάσταση κωδικού συσκευής",
+	AUTHENTICATION_REQUIRED: "Απαιτείται έλεγχος ταυτότητας",
+	// Captcha plugin
+	VERIFICATION_FAILED: "Η επαλήθευση Captcha απέτυχε",
+	MISSING_RESPONSE: "Λείπει η απάντηση CAPTCHA",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "Η σύνδεση μέσω αναδυόμενου παραθύρου απέτυχε",
+	POPUP_BLOCKED:
+		"Το αναδυόμενο παράθυρο σύνδεσης μπλοκαρίστηκε από το πρόγραμμα περιήγησης",
+	POPUP_CLOSED:
+		"Το αναδυόμενο παράθυρο σύνδεσης έκλεισε πριν ολοκληρωθεί η σύνδεση",
+	POPUP_TIMEOUT: "Έληξε ο χρόνος του αναδυόμενου παραθύρου σύνδεσης",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"Ο κωδικός που δώσατε έχει παραβιαστεί. Επιλέξτε διαφορετικό κωδικό.",
 };

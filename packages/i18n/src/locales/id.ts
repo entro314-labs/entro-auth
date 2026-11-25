@@ -43,6 +43,27 @@ export const id: TranslationDictionary = {
 	VALIDATION_ERROR: "Kesalahan validasi",
 	MISSING_FIELD: "Kolom ini diperlukan",
 	PASSWORD_ALREADY_SET: "Pengguna sudah memiliki kata sandi yang ditetapkan",
+	ID_TOKEN_NOT_SUPPORTED: "id_token tidak didukung",
+	INVALID_ID_TOKEN_NONCE:
+		"Nilai nonce id_token tidak ada, kedaluwarsa, atau tidak dikenal",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"Penerbitan nonce id_token tidak diaktifkan untuk penyedia ini",
+	CHANGE_EMAIL_DISABLED: "Perubahan email dinonaktifkan",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"Proses masuk melalui navigasi lintas situs diblokir. Permintaan ini tampaknya merupakan serangan CSRF.",
+	INVALID_ORIGIN: "Nilai origin tidak valid",
+	INVALID_CALLBACK_URL: "callbackURL tidak valid",
+	INVALID_REDIRECT_URL: "redirectURL tidak valid",
+	INVALID_ERROR_CALLBACK_URL: "errorCallbackURL tidak valid",
+	INVALID_NEW_USER_CALLBACK_URL: "newUserCallbackURL tidak valid",
+	MISSING_OR_NULL_ORIGIN: "Origin tidak ada atau bernilai null",
+	CALLBACK_URL_REQUIRED: "callbackURL wajib diisi",
+	FAILED_TO_CREATE_VERIFICATION: "Tidak dapat membuat verifikasi",
+	FIELD_NOT_ALLOWED: "Kolom ini tidak boleh diatur",
+	ASYNC_VALIDATION_NOT_SUPPORTED: "Validasi asinkron tidak didukung",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"Metode POST mengharuskan deferSessionRefresh diaktifkan di konfigurasi sesi",
+	BODY_MUST_BE_AN_OBJECT: "Isi permintaan harus berupa objek",
 	// Email OTP plugin
 	OTP_EXPIRED: "Kode telah kedaluwarsa",
 	INVALID_OTP: "Kode tidak valid",
@@ -83,4 +104,241 @@ export const id: TranslationDictionary = {
 	INVALID_TWO_FACTOR_COOKIE: "Langkah masuk tidak lagi berlaku. Masuk lagi.",
 	SECOND_FACTOR_REQUIRED:
 		"Akun ini mengaktifkan verifikasi dua langkah. Konfirmasikan dengan kode dari langkah kedua.",
+	PROVIDER_NOT_LINKED:
+		"Metode masuk ini belum ditautkan ke akun. Masuk dengan cara lain, lalu tautkan dari akun Anda.",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"Anda tidak diizinkan membuat organisasi baru",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"Anda telah mencapai jumlah maksimum organisasi",
+	ORGANIZATION_ALREADY_EXISTS: "Organisasi sudah ada",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "Slug organisasi sudah digunakan",
+	ORGANIZATION_NOT_FOUND: "Organisasi tidak ditemukan",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "Pengguna bukan anggota organisasi",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"Anda tidak diizinkan memperbarui organisasi ini",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"Anda tidak diizinkan menghapus organisasi ini",
+	NO_ACTIVE_ORGANIZATION: "Tidak ada organisasi aktif",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Pengguna sudah menjadi anggota organisasi ini",
+	MEMBER_NOT_FOUND: "Anggota tidak ditemukan",
+	ROLE_NOT_FOUND: "Peran tidak ditemukan",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM:
+		"Anda tidak diizinkan membuat tim baru",
+	TEAM_ALREADY_EXISTS: "Tim sudah ada",
+	TEAM_NOT_FOUND: "Tim tidak ditemukan",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"Anda tidak dapat meninggalkan organisasi sebagai satu-satunya pemilik",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"Anda tidak dapat meninggalkan organisasi tanpa pemilik",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:
+		"Anda tidak diizinkan menghapus anggota ini",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"Anda tidak diizinkan mengundang pengguna ke organisasi ini",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"Pengguna sudah diundang ke organisasi ini",
+	INVITATION_NOT_FOUND: "Undangan tidak ditemukan",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION:
+		"Anda bukan penerima undangan ini",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"Verifikasi email diperlukan sebelum menerima atau menolak undangan",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"Verifikasi email diperlukan untuk melihat atau menampilkan daftar undangan bagi email sesi",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"Anda tidak diizinkan membatalkan undangan ini",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"Anda tidak diizinkan melihat daftar undangan organisasi ini",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"Pengundang bukan lagi anggota organisasi",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"Anda tidak diizinkan mengundang pengguna dengan peran ini",
+	FAILED_TO_RETRIEVE_INVITATION: "Gagal mengambil undangan",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS:
+		"Anda telah mencapai jumlah maksimum tim",
+	UNABLE_TO_REMOVE_LAST_TEAM: "Tidak dapat menghapus tim terakhir",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
+		"Anda tidak diizinkan memperbarui anggota ini",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED:
+		"Batas keanggotaan organisasi telah tercapai",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"Anda tidak diizinkan membuat tim di organisasi ini",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"Anda tidak diizinkan menghapus tim di organisasi ini",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM:
+		"Anda tidak diizinkan memperbarui tim ini",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM:
+		"Anda tidak diizinkan menghapus tim ini",
+	INVITATION_LIMIT_REACHED: "Batas undangan telah tercapai",
+	TEAM_MEMBER_LIMIT_REACHED: "Batas anggota tim telah tercapai",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "Pengguna bukan anggota tim",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"Anda tidak diizinkan melihat daftar anggota tim ini",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "Anda tidak memiliki tim aktif",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"Anda tidak diizinkan membuat anggota baru",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER:
+		"Anda tidak diizinkan menghapus anggota tim",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"Anda tidak diizinkan mengakses organisasi ini sebagai pemilik",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Anda bukan anggota organisasi ini",
+	MISSING_AC_INSTANCE:
+		"Kontrol Akses Dinamis memerlukan instance ac yang telah ditentukan sebelumnya pada plugin autentikasi server. Baca log server untuk informasi selengkapnya",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"Anda harus berada dalam organisasi untuk membuat peran",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE: "Anda tidak diizinkan membuat peran",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE:
+		"Anda tidak diizinkan memperbarui peran",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE: "Anda tidak diizinkan menghapus peran",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "Anda tidak diizinkan membaca peran",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE:
+		"Anda tidak diizinkan melihat daftar peran",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Anda tidak diizinkan mendapatkan peran",
+	TOO_MANY_ROLES: "Organisasi ini memiliki terlalu banyak peran",
+	INVALID_RESOURCE:
+		"Izin yang diberikan menyertakan sumber daya yang tidak valid",
+	ROLE_NAME_IS_ALREADY_TAKEN: "Nama peran tersebut sudah digunakan",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE:
+		"Tidak dapat menghapus peran yang sudah ditentukan sebelumnya",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"Tidak dapat menghapus peran yang ditetapkan ke anggota. Tetapkan peran lain untuk anggota tersebut terlebih dahulu",
+	INVALID_TEAM_ID: "ID tim berisi karakter yang dicadangkan",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "Anda tidak dapat memblokir diri sendiri",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE:
+		"Anda tidak diizinkan mengubah peran pengguna",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: "Anda tidak diizinkan membuat pengguna",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS:
+		"Anda tidak diizinkan melihat daftar pengguna",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"Anda tidak diizinkan melihat daftar sesi pengguna",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS: "Anda tidak diizinkan memblokir pengguna",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS:
+		"Anda tidak diizinkan menyamar sebagai pengguna",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"Anda tidak diizinkan mencabut sesi pengguna",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS:
+		"Anda tidak diizinkan menghapus pengguna",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"Anda tidak diizinkan mengatur kata sandi pengguna",
+	BANNED_USER: "Anda telah diblokir dari aplikasi ini",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER:
+		"Anda tidak diizinkan mendapatkan data pengguna",
+	NO_DATA_TO_UPDATE: "Tidak ada data untuk diperbarui",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"Kunci verifikasi dua langkah sebuah akun tidak dapat diatur",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled harus bernilai true atau false",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"Akun ini tidak memiliki cara untuk melakukan langkah kedua. Verifikasi dua langkah diaktifkan oleh akun itu sendiri, atau memerlukan kode yang dikirim atau passkey.",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS:
+		"Anda tidak diizinkan memperbarui pengguna",
+	YOU_CANNOT_REMOVE_YOURSELF: "Anda tidak dapat menghapus diri sendiri",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"Anda tidak diizinkan menetapkan nilai peran yang tidak ada",
+	YOU_CANNOT_IMPERSONATE_ADMINS: "Anda tidak dapat menyamar sebagai admin",
+	INVALID_ROLE_TYPE: "Jenis peran tidak valid",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"Anda tidak diizinkan memperbarui email pengguna",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"Anda tidak diizinkan memperbarui nomor telepon pengguna",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"Kata sandi tidak dapat diperbarui melalui update-user. Gunakan endpoint set-user-password sebagai gantinya",
+	USER_ID_CANNOT_BE_UPDATED: "ID pengguna tidak dapat diperbarui",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "Nomor telepon tidak valid",
+	PHONE_NUMBER_EXIST: "Nomor telepon sudah ada",
+	PHONE_NUMBER_NOT_EXIST: "Nomor telepon belum terdaftar",
+	INVALID_PHONE_NUMBER_OR_PASSWORD: "Nomor telepon atau kata sandi tidak valid",
+	UNEXPECTED_ERROR: "Kesalahan tak terduga",
+	OTP_NOT_FOUND: "OTP tidak ditemukan",
+	PHONE_NUMBER_NOT_VERIFIED: "Nomor telepon belum diverifikasi",
+	PHONE_NUMBER_PENDING_VERIFICATION:
+		"Nomor telepon memerlukan bukti kepemilikan akun",
+	PHONE_NUMBER_CANNOT_BE_UPDATED: "Nomor telepon tidak dapat diperbarui",
+	PHONE_NUMBER_CANNOT_BE_SET:
+		"Nomor telepon hanya dapat ditetapkan dengan memverifikasinya",
+	SEND_OTP_NOT_IMPLEMENTED: "sendOTP belum diimplementasikan",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "Nama pengguna atau kata sandi tidak valid",
+	USERNAME_IS_ALREADY_TAKEN: "Nama pengguna sudah digunakan. Coba yang lain.",
+	USERNAME_TOO_SHORT: "Nama pengguna terlalu pendek",
+	USERNAME_TOO_LONG: "Nama pengguna terlalu panjang",
+	INVALID_USERNAME: "Nama pengguna tidak valid",
+	INVALID_DISPLAY_USERNAME: "Nama pengguna tampilan tidak valid",
+	USERNAME_IS_IMMUTABLE: "Nama pengguna tidak dapat diperbarui",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "Undangan diperlukan untuk mendaftar",
+	INVALID_INVITATION: "Undangan tidak valid atau sudah kedaluwarsa",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"Origin passkey belum dikonfigurasi. Atur opsi `origin` pada plugin passkey atau konfigurasikan `baseURL`.",
+	CHALLENGE_NOT_FOUND: "Challenge tidak ditemukan",
+	SIGN_IN_DISABLED: "Masuk hanya dengan passkey dinonaktifkan",
+	SETUP_NOT_STARTED:
+		"Tidak ada penyiapan verifikasi dua langkah dengan passkey yang menunggu untuk diselesaikan.",
+	USER_VERIFICATION_REQUIRED:
+		"Akun ini mengaktifkan verifikasi dua langkah. Masuk dengan kata sandi Anda, atau dengan passkey yang memeriksa PIN, sidik jari, atau wajah Anda.",
+	PASSKEY_REMOVAL_PENDING:
+		"Sebuah passkey akun ini sedang dihapus, dan basis data belum mengonfirmasinya. Passkey tersebut tidak lagi dihitung sebagai passkey akun. Minta penghapusan itu lagi; tidak ada passkey lain yang dapat dihapus sampai penghapusan itu selesai.",
+	ONLY_SECOND_FACTOR:
+		"Passkey ini adalah satu-satunya faktor kedua akun. Tambahkan yang lain, atau nonaktifkan verifikasi dua langkah, sebelum menghapusnya.",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"Anda tidak diizinkan mendaftarkan passkey ini",
+	FAILED_TO_VERIFY_REGISTRATION: "Gagal memverifikasi pendaftaran",
+	PASSKEY_NOT_FOUND: "Passkey tidak ditemukan",
+	AUTHENTICATION_FAILED: "Autentikasi gagal",
+	UNABLE_TO_CREATE_SESSION: "Tidak dapat membuat sesi",
+	FAILED_TO_UPDATE_PASSKEY: "Gagal memperbarui passkey",
+	PREVIOUSLY_REGISTERED: "Sudah terdaftar sebelumnya",
+	REGISTRATION_CANCELLED: "Pendaftaran dibatalkan",
+	AUTH_CANCELLED: "Autentikasi dibatalkan",
+	UNKNOWN_ERROR: "Terjadi kesalahan",
+	SESSION_REQUIRED: "Pendaftaran passkey memerlukan sesi yang terautentikasi",
+	RESOLVE_USER_REQUIRED:
+		"Pendaftaran passkey memerlukan sesi yang terautentikasi atau callback resolveUser jika requireSession bernilai false",
+	RESOLVED_USER_INVALID: "Pengguna yang diperoleh tidak valid",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT: "Email tidak dibuat dalam format yang valid",
+	COULD_NOT_CREATE_SESSION: "Tidak dapat membuat sesi",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"Pengguna anonim tidak dapat masuk lagi secara anonim",
+	FAILED_TO_DELETE_ANONYMOUS_USER: "Gagal menghapus pengguna anonim",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS:
+		"Gagal menghapus sesi pengguna anonim",
+	USER_IS_NOT_ANONYMOUS: "Pengguna bukan pengguna anonim",
+	DELETE_ANONYMOUS_USER_DISABLED: "Penghapusan pengguna anonim dinonaktifkan",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "Token sesi tidak valid",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "Konfigurasi OAuth tidak valid",
+	TOKEN_URL_NOT_FOUND:
+		"Konfigurasi OAuth tidak valid. URL token tidak ditemukan.",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED:
+		"Permintaan otorisasi (pushed authorization request) gagal",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "Kode perangkat tidak valid",
+	EXPIRED_DEVICE_CODE: "Kode perangkat telah kedaluwarsa",
+	EXPIRED_USER_CODE: "Kode pengguna telah kedaluwarsa",
+	AUTHORIZATION_PENDING: "Menunggu otorisasi",
+	ACCESS_DENIED: "Akses ditolak",
+	INVALID_USER_CODE: "Kode pengguna tidak valid",
+	DEVICE_CODE_ALREADY_PROCESSED: "Kode perangkat sudah diproses",
+	DEVICE_CODE_NOT_CLAIMED:
+		"Kode perangkat belum diklaim oleh sesi yang memverifikasi; panggil `GET /device` dengan `user_code` saat sudah masuk sebelum menyetujui atau menolak",
+	POLLING_TOO_FREQUENTLY: "Polling terlalu sering",
+	INVALID_DEVICE_CODE_STATUS: "Status kode perangkat tidak valid",
+	AUTHENTICATION_REQUIRED: "Autentikasi diperlukan",
+	// Captcha plugin
+	VERIFICATION_FAILED: "Verifikasi CAPTCHA gagal",
+	MISSING_RESPONSE: "Respons CAPTCHA tidak ada",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "Masuk melalui popup gagal",
+	POPUP_BLOCKED: "Popup masuk diblokir oleh browser",
+	POPUP_CLOSED: "Popup masuk ditutup sebelum selesai",
+	POPUP_TIMEOUT: "Waktu tunggu popup masuk habis",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"Kata sandi yang Anda masukkan telah bocor. Pilih kata sandi lain.",
 };

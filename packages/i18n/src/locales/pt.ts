@@ -41,6 +41,26 @@ export const pt: TranslationDictionary = {
 	VALIDATION_ERROR: "Erro de validação",
 	MISSING_FIELD: "Este campo é obrigatório",
 	PASSWORD_ALREADY_SET: "Usuário já tem uma senha definida",
+	ID_TOKEN_NOT_SUPPORTED: "id_token não suportado",
+	INVALID_ID_TOKEN_NONCE: "Nonce do id_token ausente, expirado ou desconhecido",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"Os nonces de id_token emitidos não estão habilitados para este provedor",
+	CHANGE_EMAIL_DISABLED: "A alteração de e-mail está desativada",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"Login por navegação entre sites bloqueado. Esta solicitação parece ser um ataque CSRF.",
+	INVALID_ORIGIN: "Origem inválida",
+	INVALID_CALLBACK_URL: "callbackURL inválido",
+	INVALID_REDIRECT_URL: "redirectURL inválido",
+	INVALID_ERROR_CALLBACK_URL: "errorCallbackURL inválido",
+	INVALID_NEW_USER_CALLBACK_URL: "newUserCallbackURL inválido",
+	MISSING_OR_NULL_ORIGIN: "Origin ausente ou null",
+	CALLBACK_URL_REQUIRED: "callbackURL é obrigatório",
+	FAILED_TO_CREATE_VERIFICATION: "Não foi possível criar a verificação",
+	FIELD_NOT_ALLOWED: "Não é permitido definir este campo",
+	ASYNC_VALIDATION_NOT_SUPPORTED: "A validação assíncrona não é suportada",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"O método POST requer que deferSessionRefresh esteja habilitado na configuração de sessão",
+	BODY_MUST_BE_AN_OBJECT: "O corpo deve ser um objeto",
 	// Email OTP plugin
 	OTP_EXPIRED: "O código expirou",
 	INVALID_OTP: "O código não é válido",
@@ -85,4 +105,250 @@ export const pt: TranslationDictionary = {
 		"A etapa de login não é mais válida. Entre novamente.",
 	SECOND_FACTOR_REQUIRED:
 		"Esta conta tem a verificação em duas etapas ativada. Confirme com um código da segunda etapa.",
+	PROVIDER_NOT_LINKED:
+		"Este método de login não está vinculado à conta. Entre de outra forma e depois vincule-o na sua conta.",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"Você não tem permissão para criar uma nova organização",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"Você atingiu o número máximo de organizações",
+	ORGANIZATION_ALREADY_EXISTS: "Organização já existe",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "Slug da organização já em uso",
+	ORGANIZATION_NOT_FOUND: "Organização não encontrada",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
+		"Usuário não é membro da organização",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"Você não tem permissão para atualizar esta organização",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"Você não tem permissão para excluir esta organização",
+	NO_ACTIVE_ORGANIZATION: "Nenhuma organização ativa",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Usuário já é membro desta organização",
+	MEMBER_NOT_FOUND: "Membro não encontrado",
+	ROLE_NOT_FOUND: "Função não encontrada",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM:
+		"Você não tem permissão para criar uma nova equipe",
+	TEAM_ALREADY_EXISTS: "Equipe já existe",
+	TEAM_NOT_FOUND: "Equipe não encontrada",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"Você não pode sair da organização sendo o único proprietário",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"Você não pode deixar a organização sem um proprietário",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:
+		"Você não tem permissão para excluir este membro",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"Você não tem permissão para convidar usuários para esta organização",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"Usuário já foi convidado para esta organização",
+	INVITATION_NOT_FOUND: "Convite não encontrado",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION:
+		"Você não é o destinatário do convite",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"É necessário verificar o e-mail antes de aceitar ou recusar o convite",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"É necessário verificar o e-mail para ver ou listar os convites do e-mail da sessão",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"Você não tem permissão para cancelar este convite",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"Você não tem permissão para listar os convites desta organização",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"Quem enviou o convite não é mais membro da organização",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"Você não tem permissão para convidar um usuário com esta função",
+	FAILED_TO_RETRIEVE_INVITATION: "Falha ao obter convite",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS:
+		"Você atingiu o número máximo de equipes",
+	UNABLE_TO_REMOVE_LAST_TEAM: "Não é possível remover a última equipe",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
+		"Você não tem permissão para atualizar este membro",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED:
+		"Limite de membros da organização atingido",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"Você não tem permissão para criar equipes nesta organização",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"Você não tem permissão para excluir equipes nesta organização",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM:
+		"Você não tem permissão para atualizar esta equipe",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM:
+		"Você não tem permissão para excluir esta equipe",
+	INVITATION_LIMIT_REACHED: "Limite de convites atingido",
+	TEAM_MEMBER_LIMIT_REACHED: "Limite de membros da equipe atingido",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "Usuário não é membro da equipe",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"Você não tem permissão para listar os membros desta equipe",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "Você não tem uma equipe ativa",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"Você não tem permissão para criar um novo membro",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER:
+		"Você não tem permissão para remover um membro da equipe",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"Você não tem permissão para acessar esta organização como proprietário",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Você não é membro desta organização",
+	MISSING_AC_INSTANCE:
+		"O controle de acesso dinâmico requer uma instância ac predefinida no plugin de autenticação do servidor. Consulte os logs do servidor para mais informações",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"Você precisa estar em uma organização para criar uma função",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE:
+		"Você não tem permissão para criar uma função",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE:
+		"Você não tem permissão para atualizar uma função",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE:
+		"Você não tem permissão para excluir uma função",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE:
+		"Você não tem permissão para ler uma função",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE:
+		"Você não tem permissão para listar funções",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE:
+		"Você não tem permissão para obter uma função",
+	TOO_MANY_ROLES: "Esta organização tem funções demais",
+	INVALID_RESOURCE: "A permissão fornecida inclui um recurso inválido",
+	ROLE_NAME_IS_ALREADY_TAKEN: "Esse nome de função já está em uso",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE:
+		"Não é possível excluir uma função predefinida",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"Não é possível excluir uma função atribuída a membros. Reatribua primeiro os membros a outra função",
+	INVALID_TEAM_ID: "O ID da equipe contém um caractere reservado",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "Você não pode banir a si mesmo",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE:
+		"Você não tem permissão para alterar a função dos usuários",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS:
+		"Você não tem permissão para criar usuários",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS:
+		"Você não tem permissão para listar usuários",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"Você não tem permissão para listar as sessões dos usuários",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS:
+		"Você não tem permissão para banir usuários",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS:
+		"Você não tem permissão para personificar usuários",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"Você não tem permissão para revogar as sessões dos usuários",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS:
+		"Você não tem permissão para excluir usuários",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"Você não tem permissão para definir a senha dos usuários",
+	BANNED_USER: "Você foi banido deste aplicativo",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER:
+		"Você não tem permissão para obter o usuário",
+	NO_DATA_TO_UPDATE: "Nenhum dado para atualizar",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"O bloqueio da verificação em duas etapas de uma conta não pode ser definido",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled deve ser true ou false",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"Esta conta não tem como realizar uma segunda etapa. A verificação em duas etapas é ativada pela própria conta, ou requer códigos enviados ou uma chave de acesso.",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS:
+		"Você não tem permissão para atualizar usuários",
+	YOU_CANNOT_REMOVE_YOURSELF: "Você não pode remover a si mesmo",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"Você não tem permissão para definir um valor de função inexistente",
+	YOU_CANNOT_IMPERSONATE_ADMINS: "Você não pode personificar administradores",
+	INVALID_ROLE_TYPE: "Tipo de função inválido",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"Você não tem permissão para atualizar o e-mail dos usuários",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"Você não tem permissão para atualizar o número de telefone dos usuários",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"A senha não pode ser atualizada por update-user. Use o endpoint set-user-password",
+	USER_ID_CANNOT_BE_UPDATED: "O ID do usuário não pode ser atualizado",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "Número de telefone inválido",
+	PHONE_NUMBER_EXIST: "Número de telefone já existe",
+	PHONE_NUMBER_NOT_EXIST: "Número de telefone não está cadastrado",
+	INVALID_PHONE_NUMBER_OR_PASSWORD: "Número de telefone ou senha inválidos",
+	UNEXPECTED_ERROR: "Erro inesperado",
+	OTP_NOT_FOUND: "OTP não encontrado",
+	PHONE_NUMBER_NOT_VERIFIED: "Número de telefone não verificado",
+	PHONE_NUMBER_PENDING_VERIFICATION:
+		"O número de telefone requer comprovação de propriedade da conta",
+	PHONE_NUMBER_CANNOT_BE_UPDATED:
+		"O número de telefone não pode ser atualizado",
+	PHONE_NUMBER_CANNOT_BE_SET:
+		"O número de telefone só pode ser definido por meio de verificação",
+	SEND_OTP_NOT_IMPLEMENTED: "sendOTP não implementado",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "Nome de usuário ou senha inválidos",
+	USERNAME_IS_ALREADY_TAKEN: "O nome de usuário já está em uso. Tente outro.",
+	USERNAME_TOO_SHORT: "O nome de usuário é muito curto",
+	USERNAME_TOO_LONG: "O nome de usuário é muito longo",
+	INVALID_USERNAME: "O nome de usuário é inválido",
+	INVALID_DISPLAY_USERNAME: "O nome de usuário de exibição é inválido",
+	USERNAME_IS_IMMUTABLE: "O nome de usuário não pode ser atualizado",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "É necessário um convite para se cadastrar",
+	INVALID_INVITATION: "O convite não é válido ou expirou",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"A origem das chaves de acesso não está configurada. Defina a opção `origin` do plugin de chaves de acesso ou configure `baseURL`.",
+	CHALLENGE_NOT_FOUND: "Desafio não encontrado",
+	SIGN_IN_DISABLED: "O login apenas com uma chave de acesso está desativado",
+	SETUP_NOT_STARTED:
+		"Nenhuma configuração da verificação em duas etapas por chave de acesso está aguardando conclusão.",
+	USER_VERIFICATION_REQUIRED:
+		"Esta conta tem a verificação em duas etapas ativada. Entre com sua senha, ou com uma chave de acesso que verifique seu PIN, sua impressão digital ou seu rosto.",
+	PASSKEY_REMOVAL_PENDING:
+		"Uma chave de acesso desta conta está sendo removida, e o banco de dados não confirmou a remoção. Ela não conta mais como chave de acesso da conta. Solicite essa remoção novamente; nenhuma outra chave de acesso pode ser removida até que ela seja concluída.",
+	ONLY_SECOND_FACTOR:
+		"Esta chave de acesso é o único segundo fator da conta. Adicione outro, ou desative a verificação em duas etapas, antes de removê-la.",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"Você não tem permissão para registrar esta chave de acesso",
+	FAILED_TO_VERIFY_REGISTRATION: "Falha ao verificar registro",
+	PASSKEY_NOT_FOUND: "Chave de acesso não encontrada",
+	AUTHENTICATION_FAILED: "Falha na autenticação",
+	UNABLE_TO_CREATE_SESSION: "Não foi possível criar a sessão",
+	FAILED_TO_UPDATE_PASSKEY: "Falha ao atualizar chave de acesso",
+	PREVIOUSLY_REGISTERED: "Já registrada",
+	REGISTRATION_CANCELLED: "Registro cancelado",
+	AUTH_CANCELLED: "Autenticação cancelada",
+	UNKNOWN_ERROR: "Algo deu errado",
+	SESSION_REQUIRED:
+		"O registro de uma chave de acesso requer uma sessão autenticada",
+	RESOLVE_USER_REQUIRED:
+		"O registro de uma chave de acesso requer uma sessão autenticada ou um callback resolveUser quando requireSession é false",
+	RESOLVED_USER_INVALID: "O usuário resolvido é inválido",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT: "O e-mail não foi gerado em um formato válido",
+	COULD_NOT_CREATE_SESSION: "Não foi possível criar a sessão",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"Usuários anônimos não podem entrar novamente de forma anônima",
+	FAILED_TO_DELETE_ANONYMOUS_USER: "Falha ao excluir usuário anônimo",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS:
+		"Falha ao excluir sessões do usuário anônimo",
+	USER_IS_NOT_ANONYMOUS: "Usuário não é anônimo",
+	DELETE_ANONYMOUS_USER_DISABLED:
+		"A exclusão de usuários anônimos está desativada",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "Token de sessão inválido",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "Configuração de OAuth inválida",
+	TOKEN_URL_NOT_FOUND:
+		"Configuração de OAuth inválida. URL do token não encontrada.",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED:
+		"A solicitação de autorização por push falhou",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "Código de dispositivo inválido",
+	EXPIRED_DEVICE_CODE: "O código de dispositivo expirou",
+	EXPIRED_USER_CODE: "O código de usuário expirou",
+	AUTHORIZATION_PENDING: "Autorização pendente",
+	ACCESS_DENIED: "Acesso negado",
+	INVALID_USER_CODE: "Código de usuário inválido",
+	DEVICE_CODE_ALREADY_PROCESSED: "Código de dispositivo já processado",
+	DEVICE_CODE_NOT_CLAIMED:
+		"O código de dispositivo não foi reivindicado por uma sessão de verificação; chame `GET /device` com o `user_code` enquanto estiver conectado antes de aprovar ou negar",
+	POLLING_TOO_FREQUENTLY: "Polling muito frequente",
+	INVALID_DEVICE_CODE_STATUS: "Status do código de dispositivo inválido",
+	AUTHENTICATION_REQUIRED: "Autenticação necessária",
+	// Captcha plugin
+	VERIFICATION_FAILED: "Falha na verificação do captcha",
+	MISSING_RESPONSE: "Resposta do CAPTCHA ausente",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "Falha no login por pop-up",
+	POPUP_BLOCKED: "O pop-up de login foi bloqueado pelo navegador",
+	POPUP_CLOSED: "O pop-up de login foi fechado antes da conclusão",
+	POPUP_TIMEOUT: "O pop-up de login expirou",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"A senha que você digitou foi comprometida. Escolha uma senha diferente.",
 };

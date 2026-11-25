@@ -42,6 +42,27 @@ export const ru: TranslationDictionary = {
 	VALIDATION_ERROR: "Ошибка валидации",
 	MISSING_FIELD: "Это поле обязательно для заполнения",
 	PASSWORD_ALREADY_SET: "У пользователя уже установлен пароль",
+	ID_TOKEN_NOT_SUPPORTED: "id_token не поддерживается",
+	INVALID_ID_TOKEN_NONCE:
+		"Значение nonce для id_token отсутствует, истекло или неизвестно",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"Выдача nonce для id_token не включена для этого провайдера",
+	CHANGE_EMAIL_DISABLED: "Смена адреса электронной почты отключена",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"Вход при межсайтовом переходе заблокирован. Этот запрос похож на CSRF-атаку.",
+	INVALID_ORIGIN: "Недопустимый origin",
+	INVALID_CALLBACK_URL: "Недопустимый callbackURL",
+	INVALID_REDIRECT_URL: "Недопустимый redirectURL",
+	INVALID_ERROR_CALLBACK_URL: "Недопустимый errorCallbackURL",
+	INVALID_NEW_USER_CALLBACK_URL: "Недопустимый newUserCallbackURL",
+	MISSING_OR_NULL_ORIGIN: "Заголовок Origin отсутствует или равен null",
+	CALLBACK_URL_REQUIRED: "Параметр callbackURL обязателен",
+	FAILED_TO_CREATE_VERIFICATION: "Не удалось создать подтверждение",
+	FIELD_NOT_ALLOWED: "Это поле нельзя задавать",
+	ASYNC_VALIDATION_NOT_SUPPORTED: "Асинхронная валидация не поддерживается",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"Для метода POST в настройках сессии должен быть включён deferSessionRefresh",
+	BODY_MUST_BE_AN_OBJECT: "Тело запроса должно быть объектом",
 	// Email OTP plugin
 	OTP_EXPIRED: "Срок действия кода истёк",
 	INVALID_OTP: "Неверный код",
@@ -84,4 +105,243 @@ export const ru: TranslationDictionary = {
 	INVALID_TWO_FACTOR_COOKIE: "Этап входа больше недействителен. Войдите снова.",
 	SECOND_FACTOR_REQUIRED:
 		"Для этой учётной записи включена двухфакторная аутентификация. Подтвердите действие кодом второго шага.",
+	PROVIDER_NOT_LINKED:
+		"Этот способ входа не привязан к учётной записи. Войдите другим способом, затем привяжите его в своей учётной записи.",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"Вам не разрешено создавать новую организацию",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"Вы достигли максимального количества организаций",
+	ORGANIZATION_ALREADY_EXISTS: "Организация уже существует",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "Slug организации уже занят",
+	ORGANIZATION_NOT_FOUND: "Организация не найдена",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
+		"Пользователь не является участником организации",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"Вам не разрешено обновлять эту организацию",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"Вам не разрешено удалять эту организацию",
+	NO_ACTIVE_ORGANIZATION: "Нет активной организации",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Пользователь уже является участником этой организации",
+	MEMBER_NOT_FOUND: "Участник не найден",
+	ROLE_NOT_FOUND: "Роль не найдена",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM:
+		"Вам не разрешено создавать новую команду",
+	TEAM_ALREADY_EXISTS: "Команда уже существует",
+	TEAM_NOT_FOUND: "Команда не найдена",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"Вы не можете покинуть организацию, будучи её единственным владельцем",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"Вы не можете покинуть организацию, оставив её без владельца",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:
+		"Вам не разрешено удалять этого участника",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"Вам не разрешено приглашать пользователей в эту организацию",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"Пользователь уже приглашён в эту организацию",
+	INVITATION_NOT_FOUND: "Приглашение не найдено",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION:
+		"Вы не являетесь получателем этого приглашения",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"Чтобы принять или отклонить приглашение, необходимо подтвердить адрес электронной почты",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"Чтобы просмотреть приглашение или получить список приглашений для адреса электронной почты сессии, необходимо подтвердить этот адрес",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"Вам не разрешено отменять это приглашение",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"Вам не разрешено просматривать список приглашений этой организации",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"Пригласивший больше не является участником организации",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"Вам не разрешено приглашать пользователя с этой ролью",
+	FAILED_TO_RETRIEVE_INVITATION: "Не удалось получить приглашение",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS:
+		"Вы достигли максимального количества команд",
+	UNABLE_TO_REMOVE_LAST_TEAM: "Невозможно удалить последнюю команду",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
+		"Вам не разрешено обновлять этого участника",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED:
+		"Достигнут лимит участников организации",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"Вам не разрешено создавать команды в этой организации",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"Вам не разрешено удалять команды в этой организации",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM:
+		"Вам не разрешено обновлять эту команду",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM:
+		"Вам не разрешено удалять эту команду",
+	INVITATION_LIMIT_REACHED: "Достигнут лимит приглашений",
+	TEAM_MEMBER_LIMIT_REACHED: "Достигнут лимит участников команды",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM:
+		"Пользователь не является участником команды",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"Вам не разрешено просматривать список участников этой команды",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "У вас нет активной команды",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"Вам не разрешено создавать нового участника",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER:
+		"Вам не разрешено удалять участника команды",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"Вам не разрешён доступ к этой организации в качестве владельца",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Вы не являетесь участником этой организации",
+	MISSING_AC_INSTANCE:
+		"Для динамического управления доступом в серверном плагине аутентификации должен быть заранее задан экземпляр ac. Подробности смотрите в журналах сервера",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"Чтобы создать роль, вы должны состоять в организации",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE: "Вам не разрешено создавать роль",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE: "Вам не разрешено обновлять роль",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE: "Вам не разрешено удалять роль",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "Вам не разрешено читать роль",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE:
+		"Вам не разрешено просматривать список ролей",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Вам не разрешено получать роль",
+	TOO_MANY_ROLES: "В этой организации слишком много ролей",
+	INVALID_RESOURCE: "Указанное разрешение содержит недопустимый ресурс",
+	ROLE_NAME_IS_ALREADY_TAKEN: "Это название роли уже занято",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "Нельзя удалить предопределённую роль",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"Нельзя удалить роль, назначенную участникам. Сначала назначьте этим участникам другую роль",
+	INVALID_TEAM_ID: "Идентификатор команды содержит зарезервированный символ",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "Вы не можете заблокировать себя",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE:
+		"Вам не разрешено изменять роль пользователей",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS:
+		"Вам не разрешено создавать пользователей",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS:
+		"Вам не разрешено просматривать список пользователей",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"Вам не разрешено просматривать список сессий пользователей",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS:
+		"Вам не разрешено блокировать пользователей",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS:
+		"Вам не разрешено входить от имени пользователей",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"Вам не разрешено отзывать сессии пользователей",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: "Вам не разрешено удалять пользователей",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"Вам не разрешено устанавливать пароль пользователей",
+	BANNED_USER: "Вы заблокированы в этом приложении",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER:
+		"Вам не разрешено получать данные пользователя",
+	NO_DATA_TO_UPDATE: "Нет данных для обновления",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"Блокировку двухфакторной аутентификации учётной записи нельзя задать",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"Значение twoFactorEnabled должно быть true или false",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"У этой учётной записи нет способа пройти второй шаг. Двухфакторную аутентификацию включает сама учётная запись, либо для неё нужны отправляемые коды или ключ доступа.",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS:
+		"Вам не разрешено обновлять пользователей",
+	YOU_CANNOT_REMOVE_YOURSELF: "Вы не можете удалить себя",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"Вам не разрешено задавать несуществующее значение роли",
+	YOU_CANNOT_IMPERSONATE_ADMINS:
+		"Вы не можете входить от имени администраторов",
+	INVALID_ROLE_TYPE: "Недопустимый тип роли",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"Вам не разрешено обновлять адрес электронной почты пользователей",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"Вам не разрешено обновлять номер телефона пользователей",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"Пароль нельзя обновить через update-user. Используйте вместо этого эндпоинт set-user-password",
+	USER_ID_CANNOT_BE_UPDATED: "Идентификатор пользователя нельзя обновить",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "Недействительный номер телефона",
+	PHONE_NUMBER_EXIST: "Номер телефона уже существует",
+	PHONE_NUMBER_NOT_EXIST: "Номер телефона не зарегистрирован",
+	INVALID_PHONE_NUMBER_OR_PASSWORD: "Неверный номер телефона или пароль",
+	UNEXPECTED_ERROR: "Непредвиденная ошибка",
+	OTP_NOT_FOUND: "OTP не найден",
+	PHONE_NUMBER_NOT_VERIFIED: "Номер телефона не подтверждён",
+	PHONE_NUMBER_PENDING_VERIFICATION:
+		"Для номера телефона требуется подтверждение владения учётной записью",
+	PHONE_NUMBER_CANNOT_BE_UPDATED: "Номер телефона нельзя обновить",
+	PHONE_NUMBER_CANNOT_BE_SET:
+		"Номер телефона можно задать только путём его подтверждения",
+	SEND_OTP_NOT_IMPLEMENTED: "sendOTP не реализован",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "Неверное имя пользователя или пароль",
+	USERNAME_IS_ALREADY_TAKEN: "Имя пользователя уже занято. Попробуйте другое.",
+	USERNAME_TOO_SHORT: "Имя пользователя слишком короткое",
+	USERNAME_TOO_LONG: "Имя пользователя слишком длинное",
+	INVALID_USERNAME: "Недопустимое имя пользователя",
+	INVALID_DISPLAY_USERNAME: "Недопустимое отображаемое имя пользователя",
+	USERNAME_IS_IMMUTABLE: "Имя пользователя нельзя обновить",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "Для регистрации требуется приглашение",
+	INVALID_INVITATION: "Приглашение недействительно или его срок действия истёк",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"Origin для ключей доступа не настроен. Задайте параметр `origin` плагина passkey или настройте `baseURL`.",
+	CHALLENGE_NOT_FOUND: "Проверочный запрос не найден",
+	SIGN_IN_DISABLED: "Вход только по ключу доступа отключён",
+	SETUP_NOT_STARTED:
+		"Нет настройки двухфакторной аутентификации по ключу доступа, ожидающей завершения.",
+	USER_VERIFICATION_REQUIRED:
+		"Для этой учётной записи включена двухфакторная аутентификация. Войдите с паролем или с ключом доступа, который проверяет ваш PIN-код, отпечаток пальца или лицо.",
+	PASSKEY_REMOVAL_PENDING:
+		"Один из ключей доступа этой учётной записи удаляется, и база данных ещё не подтвердила удаление. Он больше не считается ключом доступа учётной записи. Запросите это удаление ещё раз; пока оно не завершится, другие ключи доступа удалить нельзя.",
+	ONLY_SECOND_FACTOR:
+		"Этот ключ доступа — единственный второй фактор учётной записи. Прежде чем удалить его, добавьте другой или отключите двухфакторную аутентификацию.",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"Вам не разрешено регистрировать этот ключ доступа",
+	FAILED_TO_VERIFY_REGISTRATION: "Не удалось проверить регистрацию",
+	PASSKEY_NOT_FOUND: "Ключ доступа не найден",
+	AUTHENTICATION_FAILED: "Аутентификация не удалась",
+	UNABLE_TO_CREATE_SESSION: "Не удалось создать сессию",
+	FAILED_TO_UPDATE_PASSKEY: "Не удалось обновить ключ доступа",
+	PREVIOUSLY_REGISTERED: "Зарегистрирован ранее",
+	REGISTRATION_CANCELLED: "Регистрация отменена",
+	AUTH_CANCELLED: "Аутентификация отменена",
+	UNKNOWN_ERROR: "Что-то пошло не так",
+	SESSION_REQUIRED:
+		"Для регистрации ключа доступа требуется аутентифицированная сессия",
+	RESOLVE_USER_REQUIRED:
+		"Для регистрации ключа доступа требуется аутентифицированная сессия либо, если requireSession равен false, функция обратного вызова resolveUser",
+	RESOLVED_USER_INVALID: "Полученный пользователь недействителен",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT:
+		"Адрес электронной почты сгенерирован в недопустимом формате",
+	COULD_NOT_CREATE_SESSION: "Не удалось создать сессию",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"Анонимные пользователи не могут повторно войти анонимно",
+	FAILED_TO_DELETE_ANONYMOUS_USER: "Не удалось удалить анонимного пользователя",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS:
+		"Не удалось удалить сессии анонимного пользователя",
+	USER_IS_NOT_ANONYMOUS: "Пользователь не является анонимным",
+	DELETE_ANONYMOUS_USER_DISABLED: "Удаление анонимных пользователей отключено",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "Недействительный токен сессии",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "Недопустимая конфигурация OAuth",
+	TOKEN_URL_NOT_FOUND: "Недопустимая конфигурация OAuth. URL токена не найден.",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED:
+		"Запрос авторизации (pushed authorization request) завершился ошибкой",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "Недействительный код устройства",
+	EXPIRED_DEVICE_CODE: "Срок действия кода устройства истёк",
+	EXPIRED_USER_CODE: "Срок действия кода пользователя истёк",
+	AUTHORIZATION_PENDING: "Ожидается авторизация",
+	ACCESS_DENIED: "Доступ запрещён",
+	INVALID_USER_CODE: "Неверный код пользователя",
+	DEVICE_CODE_ALREADY_PROCESSED: "Код устройства уже обработан",
+	DEVICE_CODE_NOT_CLAIMED:
+		"Код устройства не закреплён за проверяющей сессией; прежде чем одобрять или отклонять, вызовите `GET /device` с `user_code`, выполнив вход",
+	POLLING_TOO_FREQUENTLY: "Опрос выполняется слишком часто",
+	INVALID_DEVICE_CODE_STATUS: "Недопустимый статус кода устройства",
+	AUTHENTICATION_REQUIRED: "Требуется аутентификация",
+	// Captcha plugin
+	VERIFICATION_FAILED: "Проверка CAPTCHA не пройдена",
+	MISSING_RESPONSE: "Отсутствует ответ CAPTCHA",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "Не удалось войти через всплывающее окно",
+	POPUP_BLOCKED: "Всплывающее окно входа заблокировано браузером",
+	POPUP_CLOSED: "Всплывающее окно входа было закрыто до завершения входа",
+	POPUP_TIMEOUT: "Время ожидания всплывающего окна входа истекло",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"Введённый вами пароль был скомпрометирован. Выберите другой пароль.",
 };

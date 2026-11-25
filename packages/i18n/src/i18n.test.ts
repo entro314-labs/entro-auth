@@ -1,4 +1,21 @@
-import { emailOTP, twoFactor } from "@entro314labs/entro-auth/plugins";
+import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
+import { passkey } from "@entro314labs/entro-auth-passkey";
+import {
+	admin,
+	anonymous,
+	captcha,
+	deviceAuthorization,
+	emailOTP,
+	genericOAuth,
+	haveIBeenPwned,
+	multiSession,
+	oauthPopup,
+	organization,
+	phoneNumber,
+	twoFactor,
+	username,
+	waitlist,
+} from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { describe, expect, it } from "vitest";
 import { i18n } from ".";
@@ -539,16 +556,31 @@ describe("i18n plugin", async () => {
 	});
 
 	describe("plugin errors in the built-in locales", () => {
-		// The codes the two plugins can answer with, read from the plugins.
-		const pluginCodes = Object.keys({
+		// The codes the library and its plugins can answer with, read from them.
+		const codes = Object.keys({
+			...BASE_ERROR_CODES,
 			...twoFactor().$ERROR_CODES,
 			...emailOTP({ async sendVerificationOTP() {} }).$ERROR_CODES,
+			...organization().$ERROR_CODES,
+			...admin().$ERROR_CODES,
+			...phoneNumber().$ERROR_CODES,
+			...username().$ERROR_CODES,
+			...waitlist({ async sendInvitation() {} }).$ERROR_CODES,
+			...passkey().$ERROR_CODES,
+			...anonymous().$ERROR_CODES,
+			...multiSession().$ERROR_CODES,
+			...genericOAuth({ config: [] }).$ERROR_CODES,
+			...deviceAuthorization({}).$ERROR_CODES,
+			...captcha({ provider: "cloudflare-turnstile", secretKey: "test" })
+				.$ERROR_CODES,
+			...oauthPopup().$ERROR_CODES,
+			...haveIBeenPwned().$ERROR_CODES,
 		});
 
-		it("has a message for every two-factor and email OTP code in every locale", () => {
-			expect(pluginCodes.length).toBeGreaterThan(15);
+		it("has a message for every code of the library and its plugins in every locale", () => {
+			expect(codes.length).toBeGreaterThan(200);
 			for (const [locale, dict] of Object.entries(locales)) {
-				for (const code of pluginCodes) {
+				for (const code of codes) {
 					const message = (dict as Record<string, string | undefined>)[code];
 					expect(
 						message?.trim().length,
@@ -556,6 +588,26 @@ describe("i18n plugin", async () => {
 					).toBeGreaterThan(0);
 				}
 			}
+		});
+
+		it("answers an organization refusal in the language asked for", async () => {
+			const { auth: instance, signInWithTestUser } = await getTestInstance({
+				plugins: [
+					organization(),
+					i18n({ translations: locales, defaultLocale: "en" }),
+				],
+			});
+			const { headers } = await signInWithTestUser();
+			headers.set("Accept-Language", "el");
+			const response = await instance.api.getFullOrganization({
+				query: { organizationId: "no-such-organization" },
+				headers,
+				asResponse: true,
+			});
+			const body = (await response.json()) as { code: string; message: string };
+			expect(body.code).toBe("ORGANIZATION_NOT_FOUND");
+			expect(body.message).toBe(locales.el.ORGANIZATION_NOT_FOUND);
+			expect(body.message).not.toBe(locales.en.ORGANIZATION_NOT_FOUND);
 		});
 
 		it("answers a wrong emailed code in the language asked for", async () => {

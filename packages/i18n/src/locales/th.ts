@@ -39,6 +39,27 @@ export const th: TranslationDictionary = {
 	VALIDATION_ERROR: "ข้อผิดพลาดในการตรวจสอบ",
 	MISSING_FIELD: "ต้องกรอกฟิลด์นี้",
 	PASSWORD_ALREADY_SET: "ผู้ใช้มีรหัสผ่านที่ตั้งค่าไว้แล้ว",
+	ID_TOKEN_NOT_SUPPORTED: "ไม่รองรับ id_token",
+	INVALID_ID_TOKEN_NONCE:
+		"ไม่พบ nonce ของ id_token หรือ nonce หมดอายุหรือไม่เป็นที่รู้จัก",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"ไม่ได้เปิดใช้งานการออก nonce ของ id_token สำหรับผู้ให้บริการนี้",
+	CHANGE_EMAIL_DISABLED: "การเปลี่ยนอีเมลถูกปิดใช้งาน",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"การเข้าสู่ระบบผ่านการนำทางข้ามไซต์ถูกบล็อก คำขอนี้ดูเหมือนเป็นการโจมตีแบบ CSRF",
+	INVALID_ORIGIN: "origin ไม่ถูกต้อง",
+	INVALID_CALLBACK_URL: "callbackURL ไม่ถูกต้อง",
+	INVALID_REDIRECT_URL: "redirectURL ไม่ถูกต้อง",
+	INVALID_ERROR_CALLBACK_URL: "errorCallbackURL ไม่ถูกต้อง",
+	INVALID_NEW_USER_CALLBACK_URL: "newUserCallbackURL ไม่ถูกต้อง",
+	MISSING_OR_NULL_ORIGIN: "ไม่มี Origin หรือ Origin เป็น null",
+	CALLBACK_URL_REQUIRED: "จำเป็นต้องระบุ callbackURL",
+	FAILED_TO_CREATE_VERIFICATION: "ไม่สามารถสร้างการยืนยันได้",
+	FIELD_NOT_ALLOWED: "ไม่อนุญาตให้ตั้งค่าฟิลด์นี้",
+	ASYNC_VALIDATION_NOT_SUPPORTED: "ไม่รองรับการตรวจสอบแบบอะซิงโครนัส",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"เมธอด POST ต้องเปิดใช้งาน deferSessionRefresh ในการตั้งค่าเซสชัน",
+	BODY_MUST_BE_AN_OBJECT: "เนื้อหาคำขอต้องเป็นออบเจ็กต์",
 	// Email OTP plugin
 	OTP_EXPIRED: "รหัสหมดอายุแล้ว",
 	INVALID_OTP: "รหัสไม่ถูกต้อง",
@@ -76,4 +97,206 @@ export const th: TranslationDictionary = {
 	INVALID_TWO_FACTOR_COOKIE: "ขั้นตอนการเข้าสู่ระบบใช้ไม่ได้แล้ว กรุณาเข้าสู่ระบบอีกครั้ง",
 	SECOND_FACTOR_REQUIRED:
 		"บัญชีนี้เปิดใช้การยืนยันสองขั้นตอน กรุณายืนยันด้วยรหัสของขั้นตอนที่สองแทน",
+	PROVIDER_NOT_LINKED:
+		"วิธีลงชื่อเข้าใช้นี้ยังไม่ได้เชื่อมโยงกับบัญชี กรุณาลงชื่อเข้าใช้ด้วยวิธีอื่น แล้วเชื่อมโยงจากบัญชีของคุณ",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"คุณไม่ได้รับอนุญาตให้สร้างองค์กรใหม่",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"คุณมีองค์กรครบจำนวนสูงสุดแล้ว",
+	ORGANIZATION_ALREADY_EXISTS: "องค์กรมีอยู่แล้ว",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "slug ขององค์กรถูกใช้ไปแล้ว",
+	ORGANIZATION_NOT_FOUND: "ไม่พบองค์กร",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "ผู้ใช้ไม่ได้เป็นสมาชิกขององค์กร",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION: "คุณไม่ได้รับอนุญาตให้อัปเดตองค์กรนี้",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION: "คุณไม่ได้รับอนุญาตให้ลบองค์กรนี้",
+	NO_ACTIVE_ORGANIZATION: "ไม่มีองค์กรที่ใช้งานอยู่",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: "ผู้ใช้เป็นสมาชิกขององค์กรนี้อยู่แล้ว",
+	MEMBER_NOT_FOUND: "ไม่พบสมาชิก",
+	ROLE_NOT_FOUND: "ไม่พบบทบาท",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM: "คุณไม่ได้รับอนุญาตให้สร้างทีมใหม่",
+	TEAM_ALREADY_EXISTS: "ทีมมีอยู่แล้ว",
+	TEAM_NOT_FOUND: "ไม่พบทีม",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"คุณไม่สามารถออกจากองค์กรได้เนื่องจากเป็นเจ้าของเพียงคนเดียว",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"คุณไม่สามารถออกจากองค์กรโดยไม่เหลือเจ้าของได้",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "คุณไม่ได้รับอนุญาตให้ลบสมาชิกรายนี้",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"คุณไม่ได้รับอนุญาตให้เชิญผู้ใช้เข้าร่วมองค์กรนี้",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION: "ผู้ใช้ได้รับคำเชิญเข้าร่วมองค์กรนี้แล้ว",
+	INVITATION_NOT_FOUND: "ไม่พบคำเชิญ",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION: "คุณไม่ใช่ผู้รับคำเชิญนี้",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"ต้องยืนยันอีเมลก่อนตอบรับหรือปฏิเสธคำเชิญ",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"ต้องยืนยันอีเมลเพื่อดูหรือแสดงรายการคำเชิญสำหรับอีเมลของเซสชัน",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION: "คุณไม่ได้รับอนุญาตให้ยกเลิกคำเชิญนี้",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"คุณไม่ได้รับอนุญาตให้แสดงรายการคำเชิญขององค์กรนี้",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"ผู้เชิญไม่ได้เป็นสมาชิกขององค์กรแล้ว",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"คุณไม่ได้รับอนุญาตให้เชิญผู้ใช้ด้วยบทบาทนี้",
+	FAILED_TO_RETRIEVE_INVITATION: "ดึงคำเชิญไม่สำเร็จ",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS: "คุณมีทีมครบจำนวนสูงสุดแล้ว",
+	UNABLE_TO_REMOVE_LAST_TEAM: "ไม่สามารถลบทีมสุดท้ายได้",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER: "คุณไม่ได้รับอนุญาตให้อัปเดตสมาชิกรายนี้",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED: "จำนวนสมาชิกขององค์กรถึงขีดจำกัดแล้ว",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"คุณไม่ได้รับอนุญาตให้สร้างทีมในองค์กรนี้",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"คุณไม่ได้รับอนุญาตให้ลบทีมในองค์กรนี้",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM: "คุณไม่ได้รับอนุญาตให้อัปเดตทีมนี้",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "คุณไม่ได้รับอนุญาตให้ลบทีมนี้",
+	INVITATION_LIMIT_REACHED: "จำนวนคำเชิญถึงขีดจำกัดแล้ว",
+	TEAM_MEMBER_LIMIT_REACHED: "จำนวนสมาชิกของทีมถึงขีดจำกัดแล้ว",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "ผู้ใช้ไม่ได้เป็นสมาชิกของทีม",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"คุณไม่ได้รับอนุญาตให้แสดงรายการสมาชิกของทีมนี้",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "คุณไม่มีทีมที่ใช้งานอยู่",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"คุณไม่ได้รับอนุญาตให้สร้างสมาชิกใหม่",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER: "คุณไม่ได้รับอนุญาตให้ลบสมาชิกของทีม",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"คุณไม่ได้รับอนุญาตให้เข้าถึงองค์กรนี้ในฐานะเจ้าของ",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION: "คุณไม่ได้เป็นสมาชิกขององค์กรนี้",
+	MISSING_AC_INSTANCE:
+		"การควบคุมการเข้าถึงแบบไดนามิกต้องมีอินสแตนซ์ ac ที่กำหนดไว้ล่วงหน้าในปลั๊กอินยืนยันตัวตนฝั่งเซิร์ฟเวอร์ ดูรายละเอียดเพิ่มเติมได้ในล็อกของเซิร์ฟเวอร์",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"คุณต้องอยู่ในองค์กรจึงจะสร้างบทบาทได้",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE: "คุณไม่ได้รับอนุญาตให้สร้างบทบาท",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE: "คุณไม่ได้รับอนุญาตให้อัปเดตบทบาท",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE: "คุณไม่ได้รับอนุญาตให้ลบบทบาท",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "คุณไม่ได้รับอนุญาตให้อ่านบทบาท",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "คุณไม่ได้รับอนุญาตให้แสดงรายการบทบาท",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "คุณไม่ได้รับอนุญาตให้ดึงบทบาท",
+	TOO_MANY_ROLES: "องค์กรนี้มีบทบาทมากเกินไป",
+	INVALID_RESOURCE: "สิทธิ์ที่ระบุมีทรัพยากรที่ไม่ถูกต้อง",
+	ROLE_NAME_IS_ALREADY_TAKEN: "ชื่อบทบาทนั้นถูกใช้ไปแล้ว",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "ไม่สามารถลบบทบาทที่กำหนดไว้ล่วงหน้าได้",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"ไม่สามารถลบบทบาทที่กำหนดให้สมาชิกอยู่ได้ กรุณากำหนดบทบาทอื่นให้สมาชิกก่อน",
+	INVALID_TEAM_ID: "ID ของทีมมีอักขระสงวน",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "คุณไม่สามารถแบนตัวเองได้",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE: "คุณไม่ได้รับอนุญาตให้เปลี่ยนบทบาทของผู้ใช้",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: "คุณไม่ได้รับอนุญาตให้สร้างผู้ใช้",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS: "คุณไม่ได้รับอนุญาตให้แสดงรายการผู้ใช้",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"คุณไม่ได้รับอนุญาตให้แสดงรายการเซสชันของผู้ใช้",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS: "คุณไม่ได้รับอนุญาตให้แบนผู้ใช้",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS: "คุณไม่ได้รับอนุญาตให้สวมรอยเป็นผู้ใช้",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"คุณไม่ได้รับอนุญาตให้เพิกถอนเซสชันของผู้ใช้",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: "คุณไม่ได้รับอนุญาตให้ลบผู้ใช้",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD: "คุณไม่ได้รับอนุญาตให้ตั้งรหัสผ่านของผู้ใช้",
+	BANNED_USER: "คุณถูกแบนจากแอปพลิเคชันนี้",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER: "คุณไม่ได้รับอนุญาตให้ดึงข้อมูลผู้ใช้",
+	NO_DATA_TO_UPDATE: "ไม่มีข้อมูลให้อัปเดต",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"ไม่สามารถตั้งค่าการล็อกการยืนยันสองขั้นตอนของบัญชีได้",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled ต้องเป็น true หรือ false",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"บัญชีนี้ไม่มีวิธีสำหรับขั้นตอนที่สอง การยืนยันสองขั้นตอนต้องเปิดใช้โดยบัญชีเอง หรือต้องมีรหัสที่ส่งให้หรือพาสคีย์",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: "คุณไม่ได้รับอนุญาตให้อัปเดตผู้ใช้",
+	YOU_CANNOT_REMOVE_YOURSELF: "คุณไม่สามารถลบตัวเองได้",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"คุณไม่ได้รับอนุญาตให้ตั้งค่าบทบาทที่ไม่มีอยู่",
+	YOU_CANNOT_IMPERSONATE_ADMINS: "คุณไม่สามารถสวมรอยเป็นผู้ดูแลระบบได้",
+	INVALID_ROLE_TYPE: "ประเภทบทบาทไม่ถูกต้อง",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL: "คุณไม่ได้รับอนุญาตให้อัปเดตอีเมลของผู้ใช้",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"คุณไม่ได้รับอนุญาตให้อัปเดตหมายเลขโทรศัพท์ของผู้ใช้",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"ไม่สามารถอัปเดตรหัสผ่านผ่าน update-user ได้ กรุณาใช้เอนด์พอยต์ set-user-password แทน",
+	USER_ID_CANNOT_BE_UPDATED: "ไม่สามารถอัปเดต ID ผู้ใช้ได้",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "หมายเลขโทรศัพท์ไม่ถูกต้อง",
+	PHONE_NUMBER_EXIST: "หมายเลขโทรศัพท์มีอยู่แล้ว",
+	PHONE_NUMBER_NOT_EXIST: "หมายเลขโทรศัพท์ยังไม่ได้ลงทะเบียน",
+	INVALID_PHONE_NUMBER_OR_PASSWORD: "หมายเลขโทรศัพท์หรือรหัสผ่านไม่ถูกต้อง",
+	UNEXPECTED_ERROR: "ข้อผิดพลาดที่ไม่คาดคิด",
+	OTP_NOT_FOUND: "ไม่พบ OTP",
+	PHONE_NUMBER_NOT_VERIFIED: "หมายเลขโทรศัพท์ยังไม่ได้รับการยืนยัน",
+	PHONE_NUMBER_PENDING_VERIFICATION: "หมายเลขโทรศัพท์ต้องมีการพิสูจน์ความเป็นเจ้าของบัญชี",
+	PHONE_NUMBER_CANNOT_BE_UPDATED: "ไม่สามารถอัปเดตหมายเลขโทรศัพท์ได้",
+	PHONE_NUMBER_CANNOT_BE_SET: "ตั้งค่าหมายเลขโทรศัพท์ได้ด้วยการยืนยันหมายเลขเท่านั้น",
+	SEND_OTP_NOT_IMPLEMENTED: "ยังไม่ได้ติดตั้งใช้งาน sendOTP",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง",
+	USERNAME_IS_ALREADY_TAKEN: "ชื่อผู้ใช้นี้ถูกใช้ไปแล้ว กรุณาลองชื่ออื่น",
+	USERNAME_TOO_SHORT: "ชื่อผู้ใช้สั้นเกินไป",
+	USERNAME_TOO_LONG: "ชื่อผู้ใช้ยาวเกินไป",
+	INVALID_USERNAME: "ชื่อผู้ใช้ไม่ถูกต้อง",
+	INVALID_DISPLAY_USERNAME: "ชื่อผู้ใช้ที่แสดงไม่ถูกต้อง",
+	USERNAME_IS_IMMUTABLE: "ไม่สามารถอัปเดตชื่อผู้ใช้ได้",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "ต้องมีคำเชิญจึงจะสมัครใช้งานได้",
+	INVALID_INVITATION: "คำเชิญไม่ถูกต้องหรือหมดอายุแล้ว",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"ยังไม่ได้ตั้งค่า origin ของพาสคีย์ กรุณาตั้งค่าตัวเลือก `origin` ของปลั๊กอินพาสคีย์หรือกำหนดค่า `baseURL`",
+	CHALLENGE_NOT_FOUND: "ไม่พบชาเลนจ์",
+	SIGN_IN_DISABLED: "การเข้าสู่ระบบด้วยพาสคีย์เพียงอย่างเดียวถูกปิดอยู่",
+	SETUP_NOT_STARTED: "ไม่มีการตั้งค่าการยืนยันสองขั้นตอนด้วยพาสคีย์ที่รอดำเนินการให้เสร็จ",
+	USER_VERIFICATION_REQUIRED:
+		"บัญชีนี้เปิดใช้การยืนยันสองขั้นตอน กรุณาเข้าสู่ระบบด้วยรหัสผ่าน หรือด้วยพาสคีย์ที่ตรวจสอบ PIN ลายนิ้วมือ หรือใบหน้าของคุณ",
+	PASSKEY_REMOVAL_PENDING:
+		"พาสคีย์รายการหนึ่งของบัญชีนี้กำลังถูกลบ และฐานข้อมูลยังไม่ได้ยืนยัน พาสคีย์นั้นไม่นับเป็นพาสคีย์ของบัญชีอีกต่อไป กรุณาขอลบอีกครั้ง โดยจะลบพาสคีย์อื่นไม่ได้จนกว่าการลบนี้จะเสร็จสิ้น",
+	ONLY_SECOND_FACTOR:
+		"พาสคีย์นี้เป็นวิธียืนยันขั้นตอนที่สองเพียงวิธีเดียวของบัญชี กรุณาเพิ่มอีกวิธีหรือปิดการยืนยันสองขั้นตอนก่อนลบ",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY: "คุณไม่ได้รับอนุญาตให้ลงทะเบียนพาสคีย์นี้",
+	FAILED_TO_VERIFY_REGISTRATION: "ยืนยันการลงทะเบียนไม่สำเร็จ",
+	PASSKEY_NOT_FOUND: "ไม่พบพาสคีย์",
+	AUTHENTICATION_FAILED: "ยืนยันตัวตนไม่สำเร็จ",
+	UNABLE_TO_CREATE_SESSION: "ไม่สามารถสร้างเซสชันได้",
+	FAILED_TO_UPDATE_PASSKEY: "อัปเดตพาสคีย์ไม่สำเร็จ",
+	PREVIOUSLY_REGISTERED: "ลงทะเบียนไว้แล้ว",
+	REGISTRATION_CANCELLED: "ยกเลิกการลงทะเบียนแล้ว",
+	AUTH_CANCELLED: "ยกเลิกการยืนยันตัวตนแล้ว",
+	UNKNOWN_ERROR: "เกิดข้อผิดพลาดบางอย่าง",
+	SESSION_REQUIRED: "การลงทะเบียนพาสคีย์ต้องใช้เซสชันที่ยืนยันตัวตนแล้ว",
+	RESOLVE_USER_REQUIRED:
+		"เมื่อ requireSession เป็น false การลงทะเบียนพาสคีย์ต้องใช้เซสชันที่ยืนยันตัวตนแล้วหรือคอลแบ็ก resolveUser",
+	RESOLVED_USER_INVALID: "ผู้ใช้ที่ระบุได้ไม่ถูกต้อง",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT: "อีเมลไม่ได้ถูกสร้างในรูปแบบที่ถูกต้อง",
+	COULD_NOT_CREATE_SESSION: "สร้างเซสชันไม่ได้",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"ผู้ใช้แบบไม่ระบุตัวตนไม่สามารถเข้าสู่ระบบแบบไม่ระบุตัวตนซ้ำได้",
+	FAILED_TO_DELETE_ANONYMOUS_USER: "ลบผู้ใช้แบบไม่ระบุตัวตนไม่สำเร็จ",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS: "ลบเซสชันของผู้ใช้แบบไม่ระบุตัวตนไม่สำเร็จ",
+	USER_IS_NOT_ANONYMOUS: "ผู้ใช้ไม่ใช่ผู้ใช้แบบไม่ระบุตัวตน",
+	DELETE_ANONYMOUS_USER_DISABLED: "การลบผู้ใช้แบบไม่ระบุตัวตนถูกปิดใช้งาน",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "โทเคนเซสชันไม่ถูกต้อง",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "การกำหนดค่า OAuth ไม่ถูกต้อง",
+	TOKEN_URL_NOT_FOUND: "การกำหนดค่า OAuth ไม่ถูกต้อง ไม่พบ URL ของโทเคน",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED: "คำขอการให้สิทธิ์แบบพุชไม่สำเร็จ",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "รหัสอุปกรณ์ไม่ถูกต้อง",
+	EXPIRED_DEVICE_CODE: "รหัสอุปกรณ์หมดอายุแล้ว",
+	EXPIRED_USER_CODE: "รหัสผู้ใช้หมดอายุแล้ว",
+	AUTHORIZATION_PENDING: "รอการให้สิทธิ์",
+	ACCESS_DENIED: "การเข้าถึงถูกปฏิเสธ",
+	INVALID_USER_CODE: "รหัสผู้ใช้ไม่ถูกต้อง",
+	DEVICE_CODE_ALREADY_PROCESSED: "รหัสอุปกรณ์ถูกดำเนินการไปแล้ว",
+	DEVICE_CODE_NOT_CLAIMED:
+		"รหัสอุปกรณ์ยังไม่ได้ถูกผูกกับเซสชันที่ทำการยืนยัน กรุณาเรียก `GET /device` พร้อม `user_code` ขณะเข้าสู่ระบบอยู่ก่อนอนุมัติหรือปฏิเสธ",
+	POLLING_TOO_FREQUENTLY: "โพลถี่เกินไป",
+	INVALID_DEVICE_CODE_STATUS: "สถานะรหัสอุปกรณ์ไม่ถูกต้อง",
+	AUTHENTICATION_REQUIRED: "ต้องยืนยันตัวตน",
+	// Captcha plugin
+	VERIFICATION_FAILED: "ยืนยัน Captcha ไม่สำเร็จ",
+	MISSING_RESPONSE: "ไม่พบการตอบกลับ CAPTCHA",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "เข้าสู่ระบบผ่านป๊อปอัปไม่สำเร็จ",
+	POPUP_BLOCKED: "ป๊อปอัปเข้าสู่ระบบถูกเบราว์เซอร์บล็อก",
+	POPUP_CLOSED: "ป๊อปอัปเข้าสู่ระบบถูกปิดก่อนดำเนินการเสร็จ",
+	POPUP_TIMEOUT: "ป๊อปอัปเข้าสู่ระบบหมดเวลา",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED: "รหัสผ่านที่คุณป้อนเคยรั่วไหล กรุณาเลือกรหัสผ่านอื่น",
 };

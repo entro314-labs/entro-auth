@@ -41,6 +41,26 @@ export const hi: TranslationDictionary = {
 	VALIDATION_ERROR: "सत्यापन त्रुटि",
 	MISSING_FIELD: "यह फ़ील्ड आवश्यक है",
 	PASSWORD_ALREADY_SET: "उपयोगकर्ता का पासवर्ड पहले से सेट है",
+	ID_TOKEN_NOT_SUPPORTED: "id_token समर्थित नहीं है",
+	INVALID_ID_TOKEN_NONCE: "id_token nonce अनुपलब्ध, समाप्त या अज्ञात है",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"इस प्रदाता के लिए जारी किए गए id_token nonce सक्षम नहीं हैं",
+	CHANGE_EMAIL_DISABLED: "ईमेल बदलना अक्षम है",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"क्रॉस-साइट नेविगेशन से साइन-इन रोक दिया गया। यह अनुरोध CSRF हमला प्रतीत होता है।",
+	INVALID_ORIGIN: "अमान्य ऑरिजिन",
+	INVALID_CALLBACK_URL: "अमान्य callbackURL",
+	INVALID_REDIRECT_URL: "अमान्य redirectURL",
+	INVALID_ERROR_CALLBACK_URL: "अमान्य errorCallbackURL",
+	INVALID_NEW_USER_CALLBACK_URL: "अमान्य newUserCallbackURL",
+	MISSING_OR_NULL_ORIGIN: "Origin अनुपलब्ध या null है",
+	CALLBACK_URL_REQUIRED: "callbackURL आवश्यक है",
+	FAILED_TO_CREATE_VERIFICATION: "सत्यापन नहीं बनाया जा सका",
+	FIELD_NOT_ALLOWED: "फ़ील्ड सेट करने की अनुमति नहीं है",
+	ASYNC_VALIDATION_NOT_SUPPORTED: "असिंक्रोनस सत्यापन समर्थित नहीं है",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"POST मेथड के लिए सत्र कॉन्फ़िगरेशन में deferSessionRefresh सक्षम होना आवश्यक है",
+	BODY_MUST_BE_AN_OBJECT: "बॉडी एक ऑब्जेक्ट होनी चाहिए",
 	// Email OTP plugin
 	OTP_EXPIRED: "कोड की समय-सीमा समाप्त हो गई है",
 	INVALID_OTP: "कोड मान्य नहीं है",
@@ -78,4 +98,228 @@ export const hi: TranslationDictionary = {
 	INVALID_TWO_FACTOR_COOKIE: "साइन-इन का चरण अब मान्य नहीं है। फिर से साइन इन करें।",
 	SECOND_FACTOR_REQUIRED:
 		"इस खाते में दो-चरणीय सत्यापन चालू है। इसके बजाय दूसरे चरण के कोड से पुष्टि करें।",
+	PROVIDER_NOT_LINKED:
+		"यह साइन-इन तरीका खाते से लिंक नहीं है। किसी और तरीके से साइन इन करें, फिर इसे अपने खाते से लिंक करें।",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"आपको नया संगठन बनाने की अनुमति नहीं है",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"आप संगठनों की अधिकतम संख्या तक पहुँच चुके हैं",
+	ORGANIZATION_ALREADY_EXISTS: "संगठन पहले से मौजूद है",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "संगठन का स्लग पहले से लिया जा चुका है",
+	ORGANIZATION_NOT_FOUND: "संगठन नहीं मिला",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "उपयोगकर्ता संगठन का सदस्य नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"आपको इस संगठन को अपडेट करने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"आपको इस संगठन को हटाने की अनुमति नहीं है",
+	NO_ACTIVE_ORGANIZATION: "कोई सक्रिय संगठन नहीं है",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"उपयोगकर्ता पहले से इस संगठन का सदस्य है",
+	MEMBER_NOT_FOUND: "सदस्य नहीं मिला",
+	ROLE_NOT_FOUND: "भूमिका नहीं मिली",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM: "आपको नई टीम बनाने की अनुमति नहीं है",
+	TEAM_ALREADY_EXISTS: "टीम पहले से मौजूद है",
+	TEAM_NOT_FOUND: "टीम नहीं मिली",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"एकमात्र मालिक होने के नाते आप संगठन नहीं छोड़ सकते",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"आप संगठन को बिना मालिक के नहीं छोड़ सकते",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:
+		"आपको इस सदस्य को हटाने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"आपको इस संगठन में उपयोगकर्ताओं को आमंत्रित करने की अनुमति नहीं है",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"उपयोगकर्ता को इस संगठन में पहले से आमंत्रित किया जा चुका है",
+	INVITATION_NOT_FOUND: "आमंत्रण नहीं मिला",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION: "आप आमंत्रण के प्राप्तकर्ता नहीं हैं",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"आमंत्रण स्वीकार या अस्वीकार करने से पहले ईमेल सत्यापन आवश्यक है",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"सत्र के ईमेल के आमंत्रण देखने या उनकी सूची देखने के लिए ईमेल सत्यापन आवश्यक है",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"आपको इस आमंत्रण को रद्द करने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"आपको इस संगठन के आमंत्रणों की सूची देखने की अनुमति नहीं है",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"आमंत्रित करने वाला अब संगठन का सदस्य नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"आपको इस भूमिका के साथ उपयोगकर्ता को आमंत्रित करने की अनुमति नहीं है",
+	FAILED_TO_RETRIEVE_INVITATION: "आमंत्रण प्राप्त करने में विफल",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS:
+		"आप टीमों की अधिकतम संख्या तक पहुँच चुके हैं",
+	UNABLE_TO_REMOVE_LAST_TEAM: "अंतिम टीम को हटाया नहीं जा सकता",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
+		"आपको इस सदस्य को अपडेट करने की अनुमति नहीं है",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED: "संगठन की सदस्यता सीमा पूरी हो चुकी है",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"आपको इस संगठन में टीम बनाने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"आपको इस संगठन में टीम हटाने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM:
+		"आपको इस टीम को अपडेट करने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "आपको इस टीम को हटाने की अनुमति नहीं है",
+	INVITATION_LIMIT_REACHED: "आमंत्रण सीमा पूरी हो चुकी है",
+	TEAM_MEMBER_LIMIT_REACHED: "टीम के सदस्यों की सीमा पूरी हो चुकी है",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "उपयोगकर्ता टीम का सदस्य नहीं है",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"आपको इस टीम के सदस्यों की सूची देखने की अनुमति नहीं है",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "आपकी कोई सक्रिय टीम नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"आपको नया सदस्य बनाने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER:
+		"आपको टीम के सदस्य को हटाने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"आपको मालिक के रूप में इस संगठन तक पहुँचने की अनुमति नहीं है",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION: "आप इस संगठन के सदस्य नहीं हैं",
+	MISSING_AC_INSTANCE:
+		"डायनामिक एक्सेस कंट्रोल के लिए सर्वर के auth प्लगइन पर पहले से परिभाषित ac इंस्टेंस आवश्यक है। अधिक जानकारी के लिए सर्वर लॉग पढ़ें",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"भूमिका बनाने के लिए आपका किसी संगठन में होना आवश्यक है",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE: "आपको भूमिका बनाने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE: "आपको भूमिका अपडेट करने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE: "आपको भूमिका हटाने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "आपको भूमिका पढ़ने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "आपको भूमिकाओं की सूची देखने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "आपको भूमिका प्राप्त करने की अनुमति नहीं है",
+	TOO_MANY_ROLES: "इस संगठन में बहुत अधिक भूमिकाएँ हैं",
+	INVALID_RESOURCE: "दी गई अनुमति में एक अमान्य संसाधन शामिल है",
+	ROLE_NAME_IS_ALREADY_TAKEN: "यह भूमिका नाम पहले से लिया जा चुका है",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "पहले से परिभाषित भूमिका को हटाया नहीं जा सकता",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"सदस्यों को सौंपी गई भूमिका को हटाया नहीं जा सकता। कृपया पहले सदस्यों को कोई दूसरी भूमिका सौंपें",
+	INVALID_TEAM_ID: "टीम आईडी में एक आरक्षित वर्ण है",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "आप स्वयं को प्रतिबंधित नहीं कर सकते",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE:
+		"आपको उपयोगकर्ताओं की भूमिका बदलने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: "आपको उपयोगकर्ता बनाने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS:
+		"आपको उपयोगकर्ताओं की सूची देखने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"आपको उपयोगकर्ताओं के सत्रों की सूची देखने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS:
+		"आपको उपयोगकर्ताओं को प्रतिबंधित करने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS:
+		"आपको उपयोगकर्ताओं का प्रतिरूपण करने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"आपको उपयोगकर्ताओं के सत्र निरस्त करने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: "आपको उपयोगकर्ताओं को हटाने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"आपको उपयोगकर्ताओं का पासवर्ड सेट करने की अनुमति नहीं है",
+	BANNED_USER: "आपको इस एप्लिकेशन से प्रतिबंधित कर दिया गया है",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER: "आपको उपयोगकर्ता प्राप्त करने की अनुमति नहीं है",
+	NO_DATA_TO_UPDATE: "अपडेट करने के लिए कोई डेटा नहीं है",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"खाते के दो-चरणीय सत्यापन का लॉक सेट नहीं किया जा सकता",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled का मान true या false होना चाहिए",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"इस खाते के पास दूसरा चरण पूरा करने का कोई साधन नहीं है। दो-चरणीय सत्यापन खाते द्वारा स्वयं चालू किया जाता है, या इसके लिए भेजे गए कोड या पासकी आवश्यक है।",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS:
+		"आपको उपयोगकर्ताओं को अपडेट करने की अनुमति नहीं है",
+	YOU_CANNOT_REMOVE_YOURSELF: "आप स्वयं को नहीं हटा सकते",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"आपको ऐसी भूमिका का मान सेट करने की अनुमति नहीं है जो मौजूद नहीं है",
+	YOU_CANNOT_IMPERSONATE_ADMINS: "आप एडमिन का प्रतिरूपण नहीं कर सकते",
+	INVALID_ROLE_TYPE: "अमान्य भूमिका प्रकार",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"आपको उपयोगकर्ताओं का ईमेल अपडेट करने की अनुमति नहीं है",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"आपको उपयोगकर्ताओं का फ़ोन नंबर अपडेट करने की अनुमति नहीं है",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"पासवर्ड update-user के माध्यम से अपडेट नहीं किया जा सकता। इसके बजाय set-user-password एंडपॉइंट का उपयोग करें",
+	USER_ID_CANNOT_BE_UPDATED: "उपयोगकर्ता आईडी अपडेट नहीं की जा सकती",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "अमान्य फ़ोन नंबर",
+	PHONE_NUMBER_EXIST: "फ़ोन नंबर पहले से मौजूद है",
+	PHONE_NUMBER_NOT_EXIST: "फ़ोन नंबर पंजीकृत नहीं है",
+	INVALID_PHONE_NUMBER_OR_PASSWORD: "अमान्य फ़ोन नंबर या पासवर्ड",
+	UNEXPECTED_ERROR: "अनपेक्षित त्रुटि",
+	OTP_NOT_FOUND: "OTP नहीं मिला",
+	PHONE_NUMBER_NOT_VERIFIED: "फ़ोन नंबर सत्यापित नहीं है",
+	PHONE_NUMBER_PENDING_VERIFICATION:
+		"फ़ोन नंबर के लिए खाते के स्वामित्व का प्रमाण आवश्यक है",
+	PHONE_NUMBER_CANNOT_BE_UPDATED: "फ़ोन नंबर अपडेट नहीं किया जा सकता",
+	PHONE_NUMBER_CANNOT_BE_SET: "फ़ोन नंबर केवल उसे सत्यापित करके ही सेट किया जा सकता है",
+	SEND_OTP_NOT_IMPLEMENTED: "sendOTP लागू नहीं किया गया है",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "अमान्य उपयोगकर्ता नाम या पासवर्ड",
+	USERNAME_IS_ALREADY_TAKEN:
+		"उपयोगकर्ता नाम पहले से लिया जा चुका है। कृपया कोई दूसरा आज़माएँ।",
+	USERNAME_TOO_SHORT: "उपयोगकर्ता नाम बहुत छोटा है",
+	USERNAME_TOO_LONG: "उपयोगकर्ता नाम बहुत लंबा है",
+	INVALID_USERNAME: "उपयोगकर्ता नाम अमान्य है",
+	INVALID_DISPLAY_USERNAME: "प्रदर्शित उपयोगकर्ता नाम अमान्य है",
+	USERNAME_IS_IMMUTABLE: "उपयोगकर्ता नाम अपडेट नहीं किया जा सकता",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "साइन अप करने के लिए आमंत्रण आवश्यक है",
+	INVALID_INVITATION: "आमंत्रण मान्य नहीं है या उसकी समय-सीमा समाप्त हो गई है",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"पासकी का ऑरिजिन कॉन्फ़िगर नहीं है। पासकी प्लगइन का `origin` विकल्प सेट करें या `baseURL` कॉन्फ़िगर करें।",
+	CHALLENGE_NOT_FOUND: "चैलेंज नहीं मिला",
+	SIGN_IN_DISABLED: "केवल पासकी से साइन इन करना बंद है",
+	SETUP_NOT_STARTED:
+		"पासकी से दो-चरणीय सत्यापन का कोई सेटअप पूरा होने की प्रतीक्षा में नहीं है।",
+	USER_VERIFICATION_REQUIRED:
+		"इस खाते में दो-चरणीय सत्यापन चालू है। अपने पासवर्ड से साइन इन करें, या ऐसी पासकी से जो आपके PIN, फ़िंगरप्रिंट या चेहरे की जाँच करती हो।",
+	PASSKEY_REMOVAL_PENDING:
+		"इस खाते की एक पासकी हटाई जा रही है, और डेटाबेस ने इसकी पुष्टि नहीं की है। अब यह खाते की पासकी नहीं मानी जाती। उसे हटाने का अनुरोध फिर से करें; जब तक वह पूरा नहीं होता, कोई दूसरी पासकी नहीं हटाई जा सकती।",
+	ONLY_SECOND_FACTOR:
+		"यह पासकी खाते का एकमात्र दूसरा चरण है। इसे हटाने से पहले कोई और जोड़ें, या दो-चरणीय सत्यापन बंद करें।",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"आपको यह पासकी पंजीकृत करने की अनुमति नहीं है",
+	FAILED_TO_VERIFY_REGISTRATION: "पंजीकरण सत्यापित करने में विफल",
+	PASSKEY_NOT_FOUND: "पासकी नहीं मिली",
+	AUTHENTICATION_FAILED: "प्रमाणीकरण विफल",
+	UNABLE_TO_CREATE_SESSION: "सत्र नहीं बनाया जा सका",
+	FAILED_TO_UPDATE_PASSKEY: "पासकी अपडेट करने में विफल",
+	PREVIOUSLY_REGISTERED: "पहले से पंजीकृत है",
+	REGISTRATION_CANCELLED: "पंजीकरण रद्द किया गया",
+	AUTH_CANCELLED: "प्रमाणीकरण रद्द किया गया",
+	UNKNOWN_ERROR: "कुछ गलत हो गया",
+	SESSION_REQUIRED: "पासकी पंजीकरण के लिए प्रमाणित सत्र आवश्यक है",
+	RESOLVE_USER_REQUIRED:
+		"जब requireSession का मान false हो, तो पासकी पंजीकरण के लिए प्रमाणित सत्र या resolveUser कॉलबैक आवश्यक है",
+	RESOLVED_USER_INVALID: "रिज़ॉल्व किया गया उपयोगकर्ता अमान्य है",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT: "ईमेल मान्य प्रारूप में जनरेट नहीं हुआ",
+	COULD_NOT_CREATE_SESSION: "सत्र नहीं बनाया जा सका",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"अनाम उपयोगकर्ता दोबारा अनाम रूप से साइन इन नहीं कर सकते",
+	FAILED_TO_DELETE_ANONYMOUS_USER: "अनाम उपयोगकर्ता हटाने में विफल",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS: "अनाम उपयोगकर्ता के सत्र हटाने में विफल",
+	USER_IS_NOT_ANONYMOUS: "उपयोगकर्ता अनाम नहीं है",
+	DELETE_ANONYMOUS_USER_DISABLED: "अनाम उपयोगकर्ताओं को हटाना अक्षम है",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "अमान्य सत्र टोकन",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "अमान्य OAuth कॉन्फ़िगरेशन",
+	TOKEN_URL_NOT_FOUND: "अमान्य OAuth कॉन्फ़िगरेशन। टोकन URL नहीं मिला।",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED: "पुश किया गया प्राधिकरण अनुरोध विफल रहा",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "अमान्य डिवाइस कोड",
+	EXPIRED_DEVICE_CODE: "डिवाइस कोड की समय-सीमा समाप्त हो गई है",
+	EXPIRED_USER_CODE: "उपयोगकर्ता कोड की समय-सीमा समाप्त हो गई है",
+	AUTHORIZATION_PENDING: "प्राधिकरण लंबित है",
+	ACCESS_DENIED: "पहुँच अस्वीकृत",
+	INVALID_USER_CODE: "अमान्य उपयोगकर्ता कोड",
+	DEVICE_CODE_ALREADY_PROCESSED: "डिवाइस कोड पहले ही प्रोसेस किया जा चुका है",
+	DEVICE_CODE_NOT_CLAIMED:
+		"किसी सत्यापन करने वाले सत्र ने डिवाइस कोड पर दावा नहीं किया है; स्वीकृत या अस्वीकृत करने से पहले साइन इन रहते हुए `user_code` के साथ `GET /device` कॉल करें",
+	POLLING_TOO_FREQUENTLY: "पोलिंग बहुत बार की जा रही है",
+	INVALID_DEVICE_CODE_STATUS: "अमान्य डिवाइस कोड स्थिति",
+	AUTHENTICATION_REQUIRED: "प्रमाणीकरण आवश्यक है",
+	// Captcha plugin
+	VERIFICATION_FAILED: "Captcha सत्यापन विफल",
+	MISSING_RESPONSE: "CAPTCHA प्रतिक्रिया अनुपलब्ध है",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "पॉपअप साइन-इन विफल",
+	POPUP_BLOCKED: "ब्राउज़र ने साइन-इन पॉपअप को ब्लॉक कर दिया",
+	POPUP_CLOSED: "साइन-इन पॉपअप पूरा होने से पहले बंद कर दिया गया",
+	POPUP_TIMEOUT: "साइन-इन पॉपअप का समय समाप्त हो गया",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"आपके द्वारा दर्ज किया गया पासवर्ड लीक हो चुका है। कृपया कोई दूसरा पासवर्ड चुनें।",
 };

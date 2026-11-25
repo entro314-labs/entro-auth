@@ -43,6 +43,28 @@ export const ja: TranslationDictionary = {
 	VALIDATION_ERROR: "バリデーションエラー",
 	MISSING_FIELD: "このフィールドは必須です",
 	PASSWORD_ALREADY_SET: "ユーザーにはすでにパスワードが設定されています",
+	ID_TOKEN_NOT_SUPPORTED: "id_token はサポートされていません",
+	INVALID_ID_TOKEN_NONCE:
+		"id_token の nonce が存在しないか、有効期限切れか、不明です",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"このプロバイダーでは id_token nonce の発行が有効になっていません",
+	CHANGE_EMAIL_DISABLED: "メールアドレスの変更は無効になっています",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"クロスサイトナビゲーションによるログインがブロックされました。このリクエストは CSRF 攻撃の可能性があります。",
+	INVALID_ORIGIN: "オリジンが無効です",
+	INVALID_CALLBACK_URL: "callbackURL が無効です",
+	INVALID_REDIRECT_URL: "redirectURL が無効です",
+	INVALID_ERROR_CALLBACK_URL: "errorCallbackURL が無効です",
+	INVALID_NEW_USER_CALLBACK_URL: "newUserCallbackURL が無効です",
+	MISSING_OR_NULL_ORIGIN: "Origin がないか null です",
+	CALLBACK_URL_REQUIRED: "callbackURL は必須です",
+	FAILED_TO_CREATE_VERIFICATION: "検証情報を作成できません",
+	FIELD_NOT_ALLOWED: "このフィールドは設定できません",
+	ASYNC_VALIDATION_NOT_SUPPORTED:
+		"非同期バリデーションはサポートされていません",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"POST メソッドを使用するには、セッション設定で deferSessionRefresh を有効にする必要があります",
+	BODY_MUST_BE_AN_OBJECT: "ボディはオブジェクトである必要があります",
 	// Email OTP plugin
 	OTP_EXPIRED: "コードの有効期限が切れています",
 	INVALID_OTP: "コードが正しくありません",
@@ -84,4 +106,228 @@ export const ja: TranslationDictionary = {
 		"ログインの手順が無効になりました。もう一度ログインしてください。",
 	SECOND_FACTOR_REQUIRED:
 		"このアカウントは 2 段階認証が有効です。代わりに 2 段階目のコードで確認してください。",
+	PROVIDER_NOT_LINKED:
+		"このサインイン方法はアカウントに連携されていません。別の方法でサインインしてから、アカウントで連携してください。",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"新しい組織を作成する権限がありません",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"組織数の上限に達しました",
+	ORGANIZATION_ALREADY_EXISTS: "組織はすでに存在します",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "組織のスラッグはすでに使用されています",
+	ORGANIZATION_NOT_FOUND: "組織が見つかりません",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
+		"ユーザーは組織のメンバーではありません",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"この組織を更新する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"この組織を削除する権限がありません",
+	NO_ACTIVE_ORGANIZATION: "アクティブな組織がありません",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"ユーザーはすでにこの組織のメンバーです",
+	MEMBER_NOT_FOUND: "メンバーが見つかりません",
+	ROLE_NOT_FOUND: "ロールが見つかりません",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM:
+		"新しいチームを作成する権限がありません",
+	TEAM_ALREADY_EXISTS: "チームはすでに存在します",
+	TEAM_NOT_FOUND: "チームが見つかりません",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"唯一のオーナーであるため、組織を退出できません",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"オーナーを残さずに組織を退出することはできません",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:
+		"このメンバーを削除する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"この組織にユーザーを招待する権限がありません",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"ユーザーはすでにこの組織に招待されています",
+	INVITATION_NOT_FOUND: "招待が見つかりません",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION: "この招待の宛先ではありません",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"招待を承諾または拒否する前に、メールアドレスの確認が必要です",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"セッションのメールアドレス宛ての招待を表示または一覧表示するには、メールアドレスの確認が必要です",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"この招待をキャンセルする権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"この組織の招待を一覧表示する権限がありません",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"招待者はもう組織のメンバーではありません",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"このロールでユーザーを招待する権限がありません",
+	FAILED_TO_RETRIEVE_INVITATION: "招待の取得に失敗しました",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS: "チーム数の上限に達しました",
+	UNABLE_TO_REMOVE_LAST_TEAM: "最後のチームは削除できません",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
+		"このメンバーを更新する権限がありません",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED: "組織のメンバー数の上限に達しました",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"この組織でチームを作成する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"この組織でチームを削除する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM:
+		"このチームを更新する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM:
+		"このチームを削除する権限がありません",
+	INVITATION_LIMIT_REACHED: "招待数の上限に達しました",
+	TEAM_MEMBER_LIMIT_REACHED: "チームのメンバー数の上限に達しました",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "ユーザーはチームのメンバーではありません",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"このチームのメンバーを一覧表示する権限がありません",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "アクティブなチームがありません",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"新しいメンバーを作成する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER:
+		"チームのメンバーを削除する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"オーナーとしてこの組織にアクセスする権限がありません",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION: "この組織のメンバーではありません",
+	MISSING_AC_INSTANCE:
+		"動的アクセス制御を使用するには、サーバー側の認証プラグインに定義済みの ac インスタンスが必要です。詳細はサーバーログを確認してください",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"ロールを作成するには、組織に所属している必要があります",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE: "ロールを作成する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE: "ロールを更新する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE: "ロールを削除する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "ロールを読み取る権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "ロールを一覧表示する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "ロールを取得する権限がありません",
+	TOO_MANY_ROLES: "この組織のロールが多すぎます",
+	INVALID_RESOURCE: "指定された権限に無効なリソースが含まれています",
+	ROLE_NAME_IS_ALREADY_TAKEN: "そのロール名はすでに使用されています",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "定義済みのロールは削除できません",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"メンバーに割り当てられているロールは削除できません。先にメンバーを別のロールに割り当て直してください",
+	INVALID_TEAM_ID: "チーム ID に予約文字が含まれています",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "自分自身を利用停止にすることはできません",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE:
+		"ユーザーのロールを変更する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: "ユーザーを作成する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS: "ユーザーを一覧表示する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"ユーザーのセッションを一覧表示する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS: "ユーザーを利用停止にする権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS:
+		"ユーザーになりすます権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"ユーザーのセッションを取り消す権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: "ユーザーを削除する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"ユーザーのパスワードを設定する権限がありません",
+	BANNED_USER: "このアプリケーションの利用が停止されています",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER: "ユーザーを取得する権限がありません",
+	NO_DATA_TO_UPDATE: "更新するデータがありません",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"アカウントの 2 段階認証のロックは設定できません",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled は true または false である必要があります",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"このアカウントには 2 段階目に使える手段がありません。2 段階認証はアカウント自身が有効にするか、送信されるコードまたはパスキーが必要です。",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: "ユーザーを更新する権限がありません",
+	YOU_CANNOT_REMOVE_YOURSELF: "自分自身を削除することはできません",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"存在しないロール値を設定する権限がありません",
+	YOU_CANNOT_IMPERSONATE_ADMINS: "管理者になりすますことはできません",
+	INVALID_ROLE_TYPE: "ロールの種類が無効です",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"ユーザーのメールアドレスを更新する権限がありません",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"ユーザーの電話番号を更新する権限がありません",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"update-user ではパスワードを更新できません。代わりに set-user-password エンドポイントを使用してください",
+	USER_ID_CANNOT_BE_UPDATED: "ユーザー ID は更新できません",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "電話番号が無効です",
+	PHONE_NUMBER_EXIST: "電話番号はすでに存在します",
+	PHONE_NUMBER_NOT_EXIST: "電話番号が登録されていません",
+	INVALID_PHONE_NUMBER_OR_PASSWORD: "電話番号またはパスワードが無効です",
+	UNEXPECTED_ERROR: "予期しないエラー",
+	OTP_NOT_FOUND: "OTP が見つかりません",
+	PHONE_NUMBER_NOT_VERIFIED: "電話番号が確認されていません",
+	PHONE_NUMBER_PENDING_VERIFICATION:
+		"電話番号にはアカウント所有権の証明が必要です",
+	PHONE_NUMBER_CANNOT_BE_UPDATED: "電話番号は更新できません",
+	PHONE_NUMBER_CANNOT_BE_SET: "電話番号は確認によってのみ設定できます",
+	SEND_OTP_NOT_IMPLEMENTED: "sendOTP が実装されていません",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "ユーザー名またはパスワードが無効です",
+	USERNAME_IS_ALREADY_TAKEN:
+		"ユーザー名はすでに使用されています。別のユーザー名をお試しください。",
+	USERNAME_TOO_SHORT: "ユーザー名が短すぎます",
+	USERNAME_TOO_LONG: "ユーザー名が長すぎます",
+	INVALID_USERNAME: "ユーザー名が無効です",
+	INVALID_DISPLAY_USERNAME: "表示ユーザー名が無効です",
+	USERNAME_IS_IMMUTABLE: "ユーザー名は更新できません",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "登録するには招待が必要です",
+	INVALID_INVITATION: "招待が無効か、有効期限が切れています",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"パスキーのオリジンが設定されていません。パスキープラグインの `origin` オプションを設定するか、`baseURL` を設定してください。",
+	CHALLENGE_NOT_FOUND: "チャレンジが見つかりません",
+	SIGN_IN_DISABLED: "パスキーのみでのログインは無効になっています",
+	SETUP_NOT_STARTED: "完了待ちのパスキーによる 2 段階認証の設定はありません。",
+	USER_VERIFICATION_REQUIRED:
+		"このアカウントは 2 段階認証が有効です。パスワードでログインするか、PIN、指紋、または顔を確認するパスキーでログインしてください。",
+	PASSKEY_REMOVAL_PENDING:
+		"このアカウントのパスキーの 1 つが削除処理中で、データベースでの確認がまだ完了していません。このパスキーはもうアカウントのパスキーとして扱われません。完了するまで他のパスキーは削除できないため、その削除をもう一度リクエストしてください。",
+	ONLY_SECOND_FACTOR:
+		"このパスキーはアカウントの唯一の第 2 要素です。削除する前に、別の第 2 要素を追加するか、2 段階認証を無効にしてください。",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"このパスキーを登録する権限がありません",
+	FAILED_TO_VERIFY_REGISTRATION: "登録の検証に失敗しました",
+	PASSKEY_NOT_FOUND: "パスキーが見つかりません",
+	AUTHENTICATION_FAILED: "認証に失敗しました",
+	UNABLE_TO_CREATE_SESSION: "セッションを作成できません",
+	FAILED_TO_UPDATE_PASSKEY: "パスキーの更新に失敗しました",
+	PREVIOUSLY_REGISTERED: "すでに登録済みです",
+	REGISTRATION_CANCELLED: "登録がキャンセルされました",
+	AUTH_CANCELLED: "認証がキャンセルされました",
+	UNKNOWN_ERROR: "問題が発生しました",
+	SESSION_REQUIRED: "パスキーの登録には認証済みのセッションが必要です",
+	RESOLVE_USER_REQUIRED:
+		"requireSession が false の場合、パスキーの登録には認証済みのセッションまたは resolveUser コールバックが必要です",
+	RESOLVED_USER_INVALID: "解決されたユーザーが無効です",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT: "メールアドレスが有効な形式で生成されませんでした",
+	COULD_NOT_CREATE_SESSION: "セッションを作成できませんでした",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"匿名ユーザーは再度匿名でログインできません",
+	FAILED_TO_DELETE_ANONYMOUS_USER: "匿名ユーザーの削除に失敗しました",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS:
+		"匿名ユーザーのセッションの削除に失敗しました",
+	USER_IS_NOT_ANONYMOUS: "ユーザーは匿名ではありません",
+	DELETE_ANONYMOUS_USER_DISABLED: "匿名ユーザーの削除は無効になっています",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "セッショントークンが無効です",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "OAuth 設定が無効です",
+	TOKEN_URL_NOT_FOUND: "OAuth 設定が無効です。トークン URL が見つかりません。",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED: "プッシュ認可リクエストに失敗しました",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "デバイスコードが無効です",
+	EXPIRED_DEVICE_CODE: "デバイスコードの有効期限が切れています",
+	EXPIRED_USER_CODE: "ユーザーコードの有効期限が切れています",
+	AUTHORIZATION_PENDING: "認可待ちです",
+	ACCESS_DENIED: "アクセスが拒否されました",
+	INVALID_USER_CODE: "ユーザーコードが無効です",
+	DEVICE_CODE_ALREADY_PROCESSED: "デバイスコードはすでに処理されています",
+	DEVICE_CODE_NOT_CLAIMED:
+		"デバイスコードが検証セッションにまだ紐付けられていないため、承認または拒否する前に、ログインした状態で `user_code` を指定して `GET /device` を呼び出してください",
+	POLLING_TOO_FREQUENTLY: "ポーリングの頻度が高すぎます",
+	INVALID_DEVICE_CODE_STATUS: "デバイスコードのステータスが無効です",
+	AUTHENTICATION_REQUIRED: "認証が必要です",
+	// Captcha plugin
+	VERIFICATION_FAILED: "Captcha の検証に失敗しました",
+	MISSING_RESPONSE: "CAPTCHA レスポンスがありません",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "ポップアップでのログインに失敗しました",
+	POPUP_BLOCKED:
+		"ログイン用のポップアップがブラウザーによってブロックされました",
+	POPUP_CLOSED: "ログイン用のポップアップが完了前に閉じられました",
+	POPUP_TIMEOUT: "ログイン用のポップアップがタイムアウトしました",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"入力されたパスワードは漏えいしています。別のパスワードを選択してください。",
 };

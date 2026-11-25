@@ -42,6 +42,27 @@ export const tr: TranslationDictionary = {
 	VALIDATION_ERROR: "Doğrulama hatası",
 	MISSING_FIELD: "Bu alan gerekli",
 	PASSWORD_ALREADY_SET: "Kullanıcının şifresi zaten ayarlanmış",
+	ID_TOKEN_NOT_SUPPORTED: "id_token desteklenmiyor",
+	INVALID_ID_TOKEN_NONCE:
+		"id_token nonce değeri eksik, süresi dolmuş veya bilinmiyor",
+	ID_TOKEN_NONCE_NOT_ENABLED:
+		"Bu sağlayıcı için verilen id_token nonce değerleri etkin değil",
+	CHANGE_EMAIL_DISABLED: "E-posta adresi değiştirme devre dışı",
+	CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
+		"Siteler arası gezinmeyle oturum açma engellendi. Bu istek bir CSRF saldırısı gibi görünüyor.",
+	INVALID_ORIGIN: "Geçersiz köken",
+	INVALID_CALLBACK_URL: "Geçersiz callbackURL",
+	INVALID_REDIRECT_URL: "Geçersiz redirectURL",
+	INVALID_ERROR_CALLBACK_URL: "Geçersiz errorCallbackURL",
+	INVALID_NEW_USER_CALLBACK_URL: "Geçersiz newUserCallbackURL",
+	MISSING_OR_NULL_ORIGIN: "Origin eksik veya null",
+	CALLBACK_URL_REQUIRED: "callbackURL gerekli",
+	FAILED_TO_CREATE_VERIFICATION: "Doğrulama oluşturulamadı",
+	FIELD_NOT_ALLOWED: "Alanın ayarlanmasına izin verilmiyor",
+	ASYNC_VALIDATION_NOT_SUPPORTED: "Eşzamansız doğrulama desteklenmiyor",
+	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
+		"POST yöntemi, oturum yapılandırmasında deferSessionRefresh seçeneğinin etkinleştirilmesini gerektirir",
+	BODY_MUST_BE_AN_OBJECT: "İstek gövdesi bir nesne olmalıdır",
 	// Email OTP plugin
 	OTP_EXPIRED: "Kodun süresi doldu",
 	INVALID_OTP: "Kod geçersiz",
@@ -83,4 +104,226 @@ export const tr: TranslationDictionary = {
 		"Oturum açma adımı artık geçerli değil. Yeniden oturum açın.",
 	SECOND_FACTOR_REQUIRED:
 		"Bu hesapta iki adımlı doğrulama etkin. Bunun yerine ikinci adımın koduyla onaylayın.",
+	PROVIDER_NOT_LINKED:
+		"Bu oturum açma yöntemi hesaba bağlı değil. Başka bir yolla oturum açın, ardından hesabınızdan bağlayın.",
+	// Organization plugin
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_ORGANIZATION:
+		"Yeni bir kuruluş oluşturma izniniz yok",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS:
+		"Azami kuruluş sayısına ulaştınız",
+	ORGANIZATION_ALREADY_EXISTS: "Kuruluş zaten mevcut",
+	ORGANIZATION_SLUG_ALREADY_TAKEN: "Kuruluş slug'ı zaten kullanılıyor",
+	ORGANIZATION_NOT_FOUND: "Kuruluş bulunamadı",
+	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "Kullanıcı kuruluşun üyesi değil",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
+		"Bu kuruluşu güncelleme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION:
+		"Bu kuruluşu silme izniniz yok",
+	NO_ACTIVE_ORGANIZATION: "Etkin kuruluş yok",
+	USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION:
+		"Kullanıcı zaten bu kuruluşun üyesi",
+	MEMBER_NOT_FOUND: "Üye bulunamadı",
+	ROLE_NOT_FOUND: "Rol bulunamadı",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM:
+		"Yeni bir ekip oluşturma izniniz yok",
+	TEAM_ALREADY_EXISTS: "Ekip zaten mevcut",
+	TEAM_NOT_FOUND: "Ekip bulunamadı",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
+		"Tek sahibi olarak kuruluştan ayrılamazsınız",
+	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
+		"Kuruluşu sahipsiz bırakamazsınız",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "Bu üyeyi silme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USERS_TO_THIS_ORGANIZATION:
+		"Bu kuruluşa kullanıcı davet etme izniniz yok",
+	USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION:
+		"Kullanıcı bu kuruluşa zaten davet edilmiş",
+	INVITATION_NOT_FOUND: "Davet bulunamadı",
+	YOU_ARE_NOT_THE_RECIPIENT_OF_THE_INVITATION: "Davetin alıcısı siz değilsiniz",
+	EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+		"Daveti kabul veya reddetmeden önce e-posta adresinin doğrulanması gerekir",
+	EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
+		"Oturumun e-posta adresine ait davetleri görüntülemek veya listelemek için e-posta adresinin doğrulanması gerekir",
+	YOU_ARE_NOT_ALLOWED_TO_CANCEL_THIS_INVITATION:
+		"Bu daveti iptal etme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+		"Bu kuruluşun davetlerini listeleme izniniz yok",
+	INVITER_IS_NO_LONGER_A_MEMBER_OF_THE_ORGANIZATION:
+		"Davet eden kişi artık kuruluşun üyesi değil",
+	YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE:
+		"Bu rolle kullanıcı davet etme izniniz yok",
+	FAILED_TO_RETRIEVE_INVITATION: "Davet alınamadı",
+	YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_TEAMS: "Azami ekip sayısına ulaştınız",
+	UNABLE_TO_REMOVE_LAST_TEAM: "Son ekip kaldırılamaz",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER: "Bu üyeyi güncelleme izniniz yok",
+	ORGANIZATION_MEMBERSHIP_LIMIT_REACHED: "Kuruluş üyelik sınırına ulaşıldı",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_TEAMS_IN_THIS_ORGANIZATION:
+		"Bu kuruluşta ekip oluşturma izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_TEAMS_IN_THIS_ORGANIZATION:
+		"Bu kuruluşta ekip silme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM: "Bu ekibi güncelleme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "Bu ekibi silme izniniz yok",
+	INVITATION_LIMIT_REACHED: "Davet sınırına ulaşıldı",
+	TEAM_MEMBER_LIMIT_REACHED: "Ekip üyesi sınırına ulaşıldı",
+	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "Kullanıcı ekibin üyesi değil",
+	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
+		"Bu ekibin üyelerini listeleme izniniz yok",
+	YOU_DO_NOT_HAVE_AN_ACTIVE_TEAM: "Etkin bir ekibiniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_NEW_TEAM_MEMBER:
+		"Yeni bir üye oluşturma izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_REMOVE_A_TEAM_MEMBER: "Ekip üyesi çıkarma izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_ACCESS_THIS_ORGANIZATION:
+		"Bu kuruluşa sahibi olarak erişme izniniz yok",
+	YOU_ARE_NOT_A_MEMBER_OF_THIS_ORGANIZATION: "Bu kuruluşun üyesi değilsiniz",
+	MISSING_AC_INSTANCE:
+		"Dinamik Erişim Denetimi, sunucudaki auth eklentisinde önceden tanımlanmış bir ac örneği gerektirir. Daha fazla bilgi için sunucu günlüklerine bakın",
+	YOU_MUST_BE_IN_AN_ORGANIZATION_TO_CREATE_A_ROLE:
+		"Rol oluşturmak için bir kuruluşta olmalısınız",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_A_ROLE: "Rol oluşturma izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_A_ROLE: "Rol güncelleme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_A_ROLE: "Rol silme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_READ_A_ROLE: "Rol okuma izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_A_ROLE: "Rol listeleme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_GET_A_ROLE: "Rol getirme izniniz yok",
+	TOO_MANY_ROLES: "Bu kuruluşta çok fazla rol var",
+	INVALID_RESOURCE: "Sağlanan izin geçersiz bir kaynak içeriyor",
+	ROLE_NAME_IS_ALREADY_TAKEN: "Bu rol adı zaten kullanılıyor",
+	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "Önceden tanımlanmış bir rol silinemez",
+	ROLE_IS_ASSIGNED_TO_MEMBERS:
+		"Üyelere atanmış bir rol silinemez. Önce üyelere farklı bir rol atayın",
+	INVALID_TEAM_ID: "Ekip kimliği ayrılmış bir karakter içeriyor",
+	// Admin plugin
+	YOU_CANNOT_BAN_YOURSELF: "Kendinizi yasaklayamazsınız",
+	YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE:
+		"Kullanıcıların rolünü değiştirme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: "Kullanıcı oluşturma izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS: "Kullanıcıları listeleme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_LIST_USERS_SESSIONS:
+		"Kullanıcıların oturumlarını listeleme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_BAN_USERS: "Kullanıcıları yasaklama izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_IMPERSONATE_USERS:
+		"Kullanıcıların kimliğine bürünme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_REVOKE_USERS_SESSIONS:
+		"Kullanıcıların oturumlarını iptal etme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_DELETE_USERS: "Kullanıcıları silme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
+		"Kullanıcıların şifresini ayarlama izniniz yok",
+	BANNED_USER: "Bu uygulamadan yasaklandınız",
+	YOU_ARE_NOT_ALLOWED_TO_GET_USER: "Kullanıcıyı getirme izniniz yok",
+	NO_DATA_TO_UPDATE: "Güncellenecek veri yok",
+	TWO_FACTOR_CLAIM_CANNOT_BE_UPDATED:
+		"Bir hesabın iki adımlı doğrulama kilidi ayarlanamaz",
+	TWO_FACTOR_ENABLED_MUST_BE_A_BOOLEAN:
+		"twoFactorEnabled true veya false olmalıdır",
+	TWO_FACTOR_NEEDS_A_SECOND_STEP:
+		"Bu hesabın ikinci adımı gerçekleştirebileceği bir yöntemi yok. İki adımlı doğrulamayı hesabın kendisi açar ya da gönderilen kodlar veya bir geçiş anahtarı gerekir.",
+	YOU_ARE_NOT_ALLOWED_TO_UPDATE_USERS: "Kullanıcıları güncelleme izniniz yok",
+	YOU_CANNOT_REMOVE_YOURSELF: "Kendinizi kaldıramazsınız",
+	YOU_ARE_NOT_ALLOWED_TO_SET_NON_EXISTENT_VALUE:
+		"Var olmayan bir rol değeri ayarlama izniniz yok",
+	YOU_CANNOT_IMPERSONATE_ADMINS: "Yöneticilerin kimliğine bürünemezsiniz",
+	INVALID_ROLE_TYPE: "Geçersiz rol türü",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL:
+		"Kullanıcıların e-posta adresini güncelleme izniniz yok",
+	YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+		"Kullanıcıların telefon numarasını güncelleme izniniz yok",
+	PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
+		"Şifre update-user üzerinden güncellenemiyor. Bunun yerine set-user-password uç noktasını kullanın",
+	USER_ID_CANNOT_BE_UPDATED: "Kullanıcı kimliği güncellenemiyor",
+	// Phone number plugin
+	INVALID_PHONE_NUMBER: "Geçersiz telefon numarası",
+	PHONE_NUMBER_EXIST: "Telefon numarası zaten mevcut",
+	PHONE_NUMBER_NOT_EXIST: "Telefon numarası kayıtlı değil",
+	INVALID_PHONE_NUMBER_OR_PASSWORD: "Geçersiz telefon numarası veya şifre",
+	UNEXPECTED_ERROR: "Beklenmeyen hata",
+	OTP_NOT_FOUND: "OTP kodu bulunamadı",
+	PHONE_NUMBER_NOT_VERIFIED: "Telefon numarası doğrulanmadı",
+	PHONE_NUMBER_PENDING_VERIFICATION:
+		"Telefon numarası için hesap sahipliği kanıtı gerekiyor",
+	PHONE_NUMBER_CANNOT_BE_UPDATED: "Telefon numarası güncellenemiyor",
+	PHONE_NUMBER_CANNOT_BE_SET:
+		"Telefon numarası yalnızca doğrulanarak ayarlanabilir",
+	SEND_OTP_NOT_IMPLEMENTED: "sendOTP uygulanmamış",
+	// Username plugin
+	INVALID_USERNAME_OR_PASSWORD: "Geçersiz kullanıcı adı veya şifre",
+	USERNAME_IS_ALREADY_TAKEN:
+		"Kullanıcı adı zaten kullanılıyor. Başka bir tane deneyin.",
+	USERNAME_TOO_SHORT: "Kullanıcı adı çok kısa",
+	USERNAME_TOO_LONG: "Kullanıcı adı çok uzun",
+	INVALID_USERNAME: "Kullanıcı adı geçersiz",
+	INVALID_DISPLAY_USERNAME: "Görünen kullanıcı adı geçersiz",
+	USERNAME_IS_IMMUTABLE: "Kullanıcı adı güncellenemiyor",
+	// Waitlist plugin
+	INVITATION_REQUIRED: "Kaydolmak için davet gerekli",
+	INVALID_INVITATION: "Davet geçerli değil veya süresi dolmuş",
+	// Passkey plugin
+	ORIGIN_NOT_CONFIGURED:
+		"Geçiş anahtarı kökeni yapılandırılmamış. passkey eklentisinin `origin` seçeneğini ayarlayın veya `baseURL` değerini yapılandırın.",
+	CHALLENGE_NOT_FOUND: "Sınama bulunamadı",
+	SIGN_IN_DISABLED: "Yalnızca geçiş anahtarıyla oturum açma kapalı",
+	SETUP_NOT_STARTED:
+		"Tamamlanmayı bekleyen, geçiş anahtarıyla bir iki adımlı doğrulama kurulumu yok.",
+	USER_VERIFICATION_REQUIRED:
+		"Bu hesapta iki adımlı doğrulama etkin. Şifrenizle veya PIN'inizi, parmak izinizi ya da yüzünüzü kontrol eden bir geçiş anahtarıyla oturum açın.",
+	PASSKEY_REMOVAL_PENDING:
+		"Bu hesabın bir geçiş anahtarı kaldırılıyor ve veritabanı bunu henüz onaylamadı. Artık hesabın geçiş anahtarı sayılmıyor. Bu kaldırma işlemini yeniden isteyin; tamamlanana kadar başka bir geçiş anahtarı kaldırılamaz.",
+	ONLY_SECOND_FACTOR:
+		"Bu geçiş anahtarı hesabın tek ikinci adımı. Kaldırmadan önce başka bir tane ekleyin veya iki adımlı doğrulamayı kapatın.",
+	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
+		"Bu geçiş anahtarını kaydetme izniniz yok",
+	FAILED_TO_VERIFY_REGISTRATION: "Kayıt doğrulanamadı",
+	PASSKEY_NOT_FOUND: "Geçiş anahtarı bulunamadı",
+	AUTHENTICATION_FAILED: "Kimlik doğrulama başarısız oldu",
+	UNABLE_TO_CREATE_SESSION: "Oturum oluşturulamadı",
+	FAILED_TO_UPDATE_PASSKEY: "Geçiş anahtarı güncellenemedi",
+	PREVIOUSLY_REGISTERED: "Daha önce kaydedilmiş",
+	REGISTRATION_CANCELLED: "Kayıt iptal edildi",
+	AUTH_CANCELLED: "Kimlik doğrulama iptal edildi",
+	UNKNOWN_ERROR: "Bir şeyler ters gitti",
+	SESSION_REQUIRED:
+		"Geçiş anahtarı kaydı, kimliği doğrulanmış bir oturum gerektirir",
+	RESOLVE_USER_REQUIRED:
+		"Geçiş anahtarı kaydı, requireSession false olduğunda kimliği doğrulanmış bir oturum veya bir resolveUser geri çağırması gerektirir",
+	RESOLVED_USER_INVALID: "Çözümlenen kullanıcı geçersiz",
+	// Anonymous plugin
+	INVALID_EMAIL_FORMAT: "E-posta adresi geçerli bir biçimde oluşturulmadı",
+	COULD_NOT_CREATE_SESSION: "Oturum oluşturulamadı",
+	ANONYMOUS_USERS_CANNOT_SIGN_IN_AGAIN_ANONYMOUSLY:
+		"Anonim kullanıcılar yeniden anonim olarak oturum açamaz",
+	FAILED_TO_DELETE_ANONYMOUS_USER: "Anonim kullanıcı silinemedi",
+	FAILED_TO_DELETE_ANONYMOUS_USER_SESSIONS:
+		"Anonim kullanıcının oturumları silinemedi",
+	USER_IS_NOT_ANONYMOUS: "Kullanıcı anonim değil",
+	DELETE_ANONYMOUS_USER_DISABLED: "Anonim kullanıcıları silme devre dışı",
+	// Multi-session plugin
+	INVALID_SESSION_TOKEN: "Geçersiz oturum token'ı",
+	// Generic OAuth plugin
+	INVALID_OAUTH_CONFIGURATION: "Geçersiz OAuth yapılandırması",
+	TOKEN_URL_NOT_FOUND:
+		"Geçersiz OAuth yapılandırması. Token URL'si bulunamadı.",
+	PUSHED_AUTHORIZATION_REQUEST_FAILED:
+		"Gönderilmiş yetkilendirme isteği başarısız oldu",
+	// Device authorization plugin
+	INVALID_DEVICE_CODE: "Geçersiz cihaz kodu",
+	EXPIRED_DEVICE_CODE: "Cihaz kodunun süresi doldu",
+	EXPIRED_USER_CODE: "Kullanıcı kodunun süresi doldu",
+	AUTHORIZATION_PENDING: "Yetkilendirme bekleniyor",
+	ACCESS_DENIED: "Erişim reddedildi",
+	INVALID_USER_CODE: "Geçersiz kullanıcı kodu",
+	DEVICE_CODE_ALREADY_PROCESSED: "Cihaz kodu zaten işlendi",
+	DEVICE_CODE_NOT_CLAIMED:
+		"Cihaz kodu, doğrulama yapan bir oturum tarafından sahiplenilmedi; onaylamadan veya reddetmeden önce oturum açmışken `user_code` ile `GET /device` çağrısı yapın",
+	POLLING_TOO_FREQUENTLY: "Çok sık sorgulama yapılıyor",
+	INVALID_DEVICE_CODE_STATUS: "Geçersiz cihaz kodu durumu",
+	AUTHENTICATION_REQUIRED: "Kimlik doğrulama gerekli",
+	// Captcha plugin
+	VERIFICATION_FAILED: "Captcha doğrulaması başarısız oldu",
+	MISSING_RESPONSE: "CAPTCHA yanıtı eksik",
+	// OAuth popup plugin
+	POPUP_SIGN_IN_FAILED: "Açılır pencereyle oturum açma başarısız oldu",
+	POPUP_BLOCKED: "Oturum açma açılır penceresi tarayıcı tarafından engellendi",
+	POPUP_CLOSED: "Oturum açma açılır penceresi işlem tamamlanmadan kapatıldı",
+	POPUP_TIMEOUT: "Oturum açma açılır penceresi zaman aşımına uğradı",
+	// Have I Been Pwned plugin
+	PASSWORD_COMPROMISED:
+		"Girdiğiniz şifre ele geçirilmiş. Farklı bir şifre seçin.",
 };
