@@ -66,6 +66,12 @@ import type {
 } from "./types";
 import { normalizePem } from "./utils";
 
+/**
+ * The SingleLogoutService location in `spMetadata`. An IdP addresses logout
+ * messages to it, and samlify rejects any other `Destination`.
+ */
+const spMetadataSingleLogoutLocation =
+	"http://localhost:3001/api/sso/saml2/sp/sls";
 const spMetadata = `
 <md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="http://localhost:3001/api/sso/saml2/sp/metadata">
 <md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="false" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
@@ -3312,6 +3318,91 @@ describe("SAML SSO", async () => {
 	});
 
 	/**
+	 * samlify 2.15 accepts only the SP entity ID as audience; the documented
+	 * `samlConfig.audience` must keep working on its own.
+	 * @see https://github.com/tngan/samlify/releases/tag/v2.15.0
+	 */
+	it("accepts an assertion addressed only to the configured audience", async () => {
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [
+				sso({
+					saml: {
+						enableInResponseToValidation: false,
+					},
+				}),
+			],
+		});
+
+		const { headers } = await signInWithTestUser();
+		const audience = "https://custom-audience.example.com/saml";
+
+		await auth.api.registerSSOProvider({
+			body: {
+				providerId: "custom-audience-provider",
+				issuer: "http://localhost:8081",
+				domain: "http://localhost:8081",
+				samlConfig: {
+					entryPoint: "http://localhost:8081/api/sso/saml2/idp/post",
+					cert: certificate,
+					audience,
+					callbackUrl: "http://localhost:3000/dashboard",
+					wantAssertionsSigned: false,
+					signatureAlgorithm: "sha256",
+					digestAlgorithm: "sha256",
+					idpMetadata: {
+						metadata: idpMetadata,
+					},
+					spMetadata: {
+						metadata: spMetadata,
+						binding: "post",
+					},
+				},
+			},
+			headers,
+		});
+
+		const idpResponseUrl = new URL(
+			"http://localhost:8081/api/sso/saml2/idp/post",
+		);
+		idpResponseUrl.searchParams.set("audience", audience);
+		let samlResponse: MockSAMLResponse | undefined;
+		await betterFetch(idpResponseUrl.toString(), {
+			onSuccess: async (context) => {
+				samlResponse = (await context.data) as MockSAMLResponse;
+			},
+		});
+		if (!samlResponse)
+			throw new Error("Mock IdP did not return a SAML response");
+		const assertionXml = Buffer.from(
+			samlResponse.samlResponse,
+			"base64",
+		).toString("utf8");
+		expect(assertionXml).toContain(
+			`<saml:Audience>${audience}</saml:Audience>`,
+		);
+
+		const response = await auth.handler(
+			new Request(
+				"http://localhost:3000/api/auth/sso/saml2/sp/acs/custom-audience-provider",
+				{
+					method: "POST",
+					headers: {
+						"Content-Type": "application/x-www-form-urlencoded",
+					},
+					body: new URLSearchParams({
+						SAMLResponse: samlResponse.samlResponse,
+					}),
+				},
+			),
+		);
+
+		expect(response.status).toBe(302);
+		const redirectLocation = response.headers.get("location") || "";
+		expect(redirectLocation).not.toContain("error=");
+		expect(redirectLocation).toBe("http://localhost:3000/dashboard");
+	});
+
+	/**
 	 * @see https://github.com/better-auth/better-auth/issues/7777
 	 */
 	it("should correctly parse verification-ID-based RelayState on ACS route (SP-initiated)", async () => {
@@ -6503,7 +6594,7 @@ describe("SAML Single Logout (SLO)", () => {
 				singleLogoutService: [
 					{
 						Binding: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect",
-						Location: sloServiceLocation,
+						Location: spMetadataSingleLogoutLocation,
 					},
 				],
 			});
@@ -6531,6 +6622,83 @@ describe("SAML Single Logout (SLO)", () => {
 			expect(sloRes.status).toBe(302);
 			const location = sloRes.headers.get("location");
 			expect(location).toContain("SAMLResponse=");
+		});
+
+		/**
+		 * @see https://github.com/tngan/samlify/releases/tag/v2.15.0
+		 */
+		it("rejects a LogoutRequest addressed to a location the SP metadata does not list", async () => {
+			const { auth, signInWithTestUser } = await getTestInstance({
+				plugins: [
+					sso({
+						saml: {
+							enableSingleLogout: true,
+						},
+					}),
+				],
+			});
+			const { headers } = await signInWithTestUser();
+
+			const sloServiceLocation =
+				"http://localhost:3000/api/auth/sso/saml2/sp/slo/idp-slo-destination";
+
+			await auth.api.registerSSOProvider({
+				body: {
+					providerId: "idp-slo-destination",
+					issuer: "http://localhost:8081/api/sso/saml2/idp/metadata",
+					domain: "idp-slo-destination.com",
+					samlConfig: {
+						entryPoint: "http://localhost:8081/api/sso/saml2/idp/post",
+						cert: certificate,
+						spMetadata: {
+							metadata: spMetadata,
+						},
+						idpMetadata: {
+							metadata: sloIdpMetadata,
+						},
+					},
+				},
+				headers,
+			});
+
+			const idp = saml.IdentityProvider({
+				metadata: sloIdpMetadata,
+				privateKey: idPk,
+				privateKeyPass: "jXmKf9By6ruLnUdRo90G",
+			});
+			// The SLO endpoint itself, which `spMetadata` does not advertise.
+			const sp = saml.ServiceProvider({
+				entityID: "http://localhost:8081",
+				singleLogoutService: [
+					{
+						Binding: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect",
+						Location: sloServiceLocation,
+					},
+				],
+			});
+
+			const logoutRequest = idp.createLogoutRequest(
+				sp,
+				saml.Constants.wording.binding.redirect,
+				{ logoutNameID: "test@email.com" },
+			) as { context: string };
+			const samlRequest = new URL(logoutRequest.context).searchParams.get(
+				"SAMLRequest",
+			);
+
+			const sloRes = await auth.handler(
+				new Request(
+					`${sloServiceLocation}?SAMLRequest=${encodeURIComponent(samlRequest!)}`,
+					{ method: "GET" },
+				),
+			);
+
+			expect(sloRes.status).toBe(400);
+			expect(await sloRes.json()).toMatchObject({
+				code: "INVALID_LOGOUT_REQUEST",
+			});
+			// The rejected request leaves the session in place.
+			expect(await auth.api.getSession({ headers })).not.toBeNull();
 		});
 	});
 
@@ -6586,7 +6754,7 @@ describe("SAML Single Logout (SLO)", () => {
 				singleLogoutService: [
 					{
 						Binding: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect",
-						Location: sloServiceLocation,
+						Location: spMetadataSingleLogoutLocation,
 					},
 				],
 			});
@@ -6669,7 +6837,7 @@ describe("SAML Single Logout (SLO)", () => {
 				singleLogoutService: [
 					{
 						Binding: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect",
-						Location: sloServiceLocation,
+						Location: spMetadataSingleLogoutLocation,
 					},
 				],
 			});
@@ -8351,7 +8519,7 @@ describe("SAML user resolution HTTP", () => {
 				singleLogoutService: [
 					{
 						Binding: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect",
-						Location: sloLocation,
+						Location: spMetadataSingleLogoutLocation,
 					},
 				],
 			});
@@ -8558,7 +8726,7 @@ describe("SAML user resolution HTTP", () => {
 					singleLogoutService: [
 						{
 							Binding: "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect",
-							Location: sloLocation,
+							Location: spMetadataSingleLogoutLocation,
 						},
 					],
 				});

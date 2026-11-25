@@ -142,7 +142,7 @@ describe("SSO provider references", () => {
 					...configuredSAMLProvider(),
 					samlConfig: {
 						...configuredSAMLProvider().samlConfig,
-						cert: "replacement-signing-certificate",
+						cert: "replacementSigningCertificate",
 					},
 				},
 				reference,

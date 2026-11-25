@@ -234,7 +234,7 @@ To log users out of the IdP and your app together, set `saml.enableSingleLogout:
 * `{baseURL}/sso/saml2/sp/slo/{providerId}` accepts GET and POST for IdP-initiated logout. SP metadata advertises it when Entro Auth generates the metadata.
 * `POST /sso/saml2/logout/{providerId}` starts SP-initiated logout for the current session. It ends the Entro Auth session and redirects to the IdP, with the optional `callbackURL` as RelayState.
 
-Your IdP must publish a `SingleLogoutService`, in its metadata XML or in `idpMetadata.singleLogoutService`. When you sign users out through `/sign-out`, Entro Auth also removes the stored SAML session. These plugin options tune logout:
+Your IdP must publish a `SingleLogoutService`, in its metadata XML or in `idpMetadata.singleLogoutService`. Entro Auth rejects a LogoutRequest or LogoutResponse whose `Destination` is not a `SingleLogoutService` location in the SP metadata, so SP metadata you supply yourself must list the endpoint above. When you sign users out through `/sign-out`, Entro Auth also removes the stored SAML session. These plugin options tune logout:
 
 * `saml.wantLogoutRequestSigned` requires signed LogoutRequests from the IdP, and `saml.wantLogoutResponseSigned` requires signed LogoutResponses. Both default to `false`. Enable each one when your IdP signs that message type.
 * `saml.logoutRequestTTL` (default 5 minutes) limits how long a logout request stays valid.
