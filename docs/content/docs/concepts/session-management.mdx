@@ -135,19 +135,37 @@ import { authClient } from "@/lib/auth-client"
 const sessions = await authClient.listSessions()
 ```
 
+Each entry carries the session's token, so `listSessions` needs a [fresh session](#session-freshness).
+
+### List Devices
+
+For a screen that shows where the account is signed in, use `listDevices`. It returns the same active sessions without their tokens, so any live session may call it. Each entry has the session's `id`, whether it is the `current` one, and its `userAgent`, `ipAddress`, `createdAt`, `updatedAt` and `expiresAt`.
+
+```ts title="auth-client.ts"
+import { authClient } from "@/lib/auth-client"
+
+const { data: devices } = await authClient.listDevices()
+```
+
 ### Revoke Session
 
 When a user signs out of a device, the session is automatically ended. However, you can also end a session manually from any device the user is signed into.
 
-To end a session, use the `revokeSession` function. Just pass the session token as a parameter.
+To end a session, use the `revokeSession` function. Pass the session's `id`, as `listDevices` gives it, or its token.
 
 ```ts title="auth-client.ts"
 import { authClient } from "@/lib/auth-client"
 
 await authClient.revokeSession({
+    id: "session-id"
+})
+
+await authClient.revokeSession({
     token: "session-token"
 })
 ```
+
+Revoking does not need a fresh session: it only takes access away, and the owner of an account has to be able to sign a stranger out at once.
 
 ### Revoke Other Sessions
 

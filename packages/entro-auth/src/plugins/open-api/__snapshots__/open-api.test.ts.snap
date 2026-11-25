@@ -2684,6 +2684,168 @@ exports[`open-api > should generate OpenAPI schema > openAPISchema 1`] = `
         ],
       },
     },
+    "/list-devices": {
+      "get": {
+        "description": "List the active sessions of the user without their tokens",
+        "operationId": "listUserDevices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "createdAt": {
+                        "format": "date-time",
+                        "type": "string",
+                      },
+                      "current": {
+                        "description": "Whether this is the session that made the request",
+                        "type": "boolean",
+                      },
+                      "expiresAt": {
+                        "format": "date-time",
+                        "type": "string",
+                      },
+                      "id": {
+                        "type": "string",
+                      },
+                      "ipAddress": {
+                        "nullable": true,
+                        "type": "string",
+                      },
+                      "updatedAt": {
+                        "format": "date-time",
+                        "type": "string",
+                      },
+                      "userAgent": {
+                        "nullable": true,
+                        "type": "string",
+                      },
+                    },
+                    "required": [
+                      "id",
+                      "current",
+                      "createdAt",
+                      "updatedAt",
+                      "expiresAt",
+                    ],
+                    "type": "object",
+                  },
+                  "type": "array",
+                },
+              },
+            },
+            "description": "Success",
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "message",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Bad Request. Usually due to missing parameters, or invalid parameters.",
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "message",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Unauthorized. Due to missing or invalid authentication.",
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                    },
+                  },
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Forbidden. You do not have permission to access this resource or to perform this action.",
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                    },
+                  },
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Not Found. The requested resource was not found.",
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                    },
+                  },
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Too Many Requests. You have exceeded the rate limit. Try again later.",
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                    },
+                  },
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Internal Server Error. This is a problem with the server that you cannot fix.",
+          },
+        },
+        "security": [
+          {
+            "bearerAuth": [],
+          },
+        ],
+        "tags": [
+          "Default",
+        ],
+      },
+    },
     "/list-sessions": {
       "get": {
         "description": "List all active sessions for the user",
@@ -3721,7 +3883,7 @@ exports[`open-api > should generate OpenAPI schema > openAPISchema 1`] = `
     },
     "/revoke-session": {
       "post": {
-        "description": "Revoke a single session",
+        "description": "Revoke a single session, named by its token or its id",
         "operationId": undefined,
         "parameters": [],
         "requestBody": {
@@ -3729,14 +3891,15 @@ exports[`open-api > should generate OpenAPI schema > openAPISchema 1`] = `
             "application/json": {
               "schema": {
                 "properties": {
+                  "id": {
+                    "description": "The id of the session to revoke, as /list-devices gives it",
+                    "type": "string",
+                  },
                   "token": {
                     "description": "The token to revoke",
                     "type": "string",
                   },
                 },
-                "required": [
-                  "token",
-                ],
                 "type": "object",
               },
             },

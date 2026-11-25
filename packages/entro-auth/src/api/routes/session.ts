@@ -695,22 +695,131 @@ export const listSessions = <Option extends EntroAuthOptions>() =>
 	);
 
 /**
+ * The token of one of the account's own sessions, found by its id.
+ *
+ * The id is looked up among the sessions of the account that asks, so naming
+ * another account's session finds nothing.
+ */
+async function tokenOfOwnSession(
+	ctx: GenericEndpointContext,
+	current: { session: Session; user: User },
+	id: string,
+): Promise<string | undefined> {
+	if (id === current.session.id) {
+		return current.session.token;
+	}
+	const sessions = await ctx.context.internalAdapter.listSessions(
+		current.user.id,
+	);
+	return sessions.find((session) => session.id === id)?.token;
+}
+
+/**
+ * Where the account is signed in: its active sessions, each named by its id,
+ * without the token that would let the caller act as that session. That is
+ * why any live session may read it, where `/list-sessions` wants a fresh one.
+ * An id from here is what `/revoke-session` takes.
+ */
+export const listDevices = createAuthEndpoint(
+	"/list-devices",
+	{
+		method: "GET",
+		use: [sensitiveSessionMiddleware],
+		requireHeaders: true,
+		metadata: {
+			openapi: {
+				operationId: "listUserDevices",
+				description:
+					"List the active sessions of the user without their tokens",
+				responses: {
+					"200": {
+						description: "Success",
+						content: {
+							"application/json": {
+								schema: {
+									type: "array",
+									items: {
+										type: "object",
+										properties: {
+											id: { type: "string" },
+											current: {
+												type: "boolean",
+												description:
+													"Whether this is the session that made the request",
+											},
+											userAgent: { type: "string", nullable: true },
+											ipAddress: { type: "string", nullable: true },
+											createdAt: { type: "string", format: "date-time" },
+											updatedAt: { type: "string", format: "date-time" },
+											expiresAt: { type: "string", format: "date-time" },
+										},
+										required: [
+											"id",
+											"current",
+											"createdAt",
+											"updatedAt",
+											"expiresAt",
+										],
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+	async (ctx) => {
+		const current = ctx.context.session;
+		// With no session store there is nothing to list from: the session
+		// that asks is the only one the server can see.
+		const sessions = isStateful(ctx)
+			? await ctx.context.internalAdapter.listSessions(current.user.id, {
+					onlyActiveSessions: true,
+				})
+			: [current.session];
+		const now = new Date();
+		return ctx.json(
+			sessions
+				.filter((session) => session.expiresAt > now)
+				.map((session) => ({
+					id: session.id,
+					current: session.token === current.session.token,
+					userAgent: session.userAgent ?? null,
+					ipAddress: session.ipAddress ?? null,
+					createdAt: session.createdAt,
+					updatedAt: session.updatedAt,
+					expiresAt: session.expiresAt,
+				})),
+		);
+	},
+);
+
+/**
  * revoke a single session
  */
 export const revokeSession = createAuthEndpoint(
 	"/revoke-session",
 	{
 		method: "POST",
-		body: z.object({
-			token: z.string().meta({
-				description: "The token to revoke",
+		body: z.union([
+			z.object({
+				token: z.string().meta({
+					description: "The token to revoke",
+				}),
 			}),
-		}),
+			z.object({
+				id: z.string().meta({
+					description:
+						"The id of the session to revoke, as /list-devices gives it",
+				}),
+			}),
+		]),
 		use: [sensitiveSessionMiddleware],
 		requireHeaders: true,
 		metadata: {
 			openapi: {
-				description: "Revoke a single session",
+				description: "Revoke a single session, named by its token or its id",
 				requestBody: {
 					content: {
 						"application/json": {
@@ -721,8 +830,12 @@ export const revokeSession = createAuthEndpoint(
 										type: "string",
 										description: "The token to revoke",
 									},
+									id: {
+										type: "string",
+										description:
+											"The id of the session to revoke, as /list-devices gives it",
+									},
 								},
-								required: ["token"],
 							},
 						},
 					},
@@ -751,7 +864,17 @@ export const revokeSession = createAuthEndpoint(
 		},
 	},
 	async (ctx) => {
-		const token = ctx.body.token;
+		const token =
+			"token" in ctx.body
+				? ctx.body.token
+				: await tokenOfOwnSession(ctx, ctx.context.session, ctx.body.id);
+		// An id that is not one of the account's sessions: already gone, or
+		// someone else's. Either way there is nothing to revoke.
+		if (!token) {
+			return ctx.json({
+				status: true,
+			});
+		}
 		const session = await ctx.context.internalAdapter.findSession(token);
 
 		if (session?.session.userId === ctx.context.session.user.id) {
