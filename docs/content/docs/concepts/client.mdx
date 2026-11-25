@@ -24,7 +24,7 @@ Import `createAuthClient` from the package for your framework (e.g., "@entro314l
 
 <Tabs
   items={["react", "vue", "svelte", "solid", 
-"vanilla"]}
+  "vanilla"]}
   defaultValue="react"
 >
   <Tab value="vanilla">
@@ -420,7 +420,7 @@ if (error) {
 
 #### Error Codes
 
-The client instance contains $ERROR\_CODES object that contains all the error codes returned by the server. You can use this to handle error translations or custom error messages.
+The client instance contains $ERROR_CODES object that contains all the error codes returned by the server. You can use this to handle error translations or custom error messages.
 
 ```ts title="auth-client.ts"
 const authClient = createAuthClient();
@@ -458,6 +458,20 @@ const { error } = await authClient.signUp.email({
 if(error?.code){
     alert(getErrorMessage(error.code, "en"));
 }
+```
+
+#### Errors of `$fetch`
+
+`authClient.$fetch` calls a path of your auth server directly, such as an endpoint of a plugin that has no client plugin. Its `error` carries the server's `code` and `message` beside `status` and `statusText`, as the typed methods do. A call that expects another shape names it:
+
+```ts
+const { data, error } = await authClient.$fetch<{ status: boolean }>("/my-plugin/hello");
+if (error?.code === "NOT_ALLOWED") {
+    // ...
+}
+
+// An endpoint with an error body of its own
+await authClient.$fetch<Data, { reason: string }>("/my-plugin/other");
 ```
 
 ### SSR Hydration

@@ -73,6 +73,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **Renewing a session ended what was bound to it.** `internalAdapter.renewSession` changes the token and `createdAt` and keeps the id, in the database, in secondary storage and with both; a code checked for a live session uses it, so an OAuth grant issued in that session stays valid.
 - **No step-up for an account without two-factor.** `POST /renew-session` takes the account's password and `POST /email-otp/renew-session` a sign-in code sent to the account's own address; both renew the current session through `renewSession` and are rate limited as sign-in is. An account with two-factor on is refused with `SECOND_FACTOR_REQUIRED` (403), by a `session.update.before` hook that does not depend on hook order, and checks a code instead. Known limit: for a session that arrives as a bearer token the refusal comes after the proof is checked, so the answer there says whether the password was right, and a right emailed code is spent.
 - **Turning two-factor on or off ended the session and started another**, which ended OAuth grants issued in it. All six places (`enable` for sent codes and with `skipVerificationOnEnable`, `disable`, the first app code, the first sent code, and the passkey step) renew through `renewSessionAfterChange` (`plugins/two-factor/utils.ts`). A session that cannot be renewed does not undo the change: one that ended meanwhile is not brought back, and one an application hook refused keeps its token.
+- **The client's `$fetch` error type had no `code`.** Its default error type is now `{ code?, message? }` (`client/config.ts`); a call that names its own keeps it. The `BetterFetch` type handed to plugins is unchanged.
 
 ### Security
 
@@ -93,7 +94,6 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 ### Adapters, CLI and i18n
 
 - **Errors the i18n plugin still answers in English.** (1) An `APIError` thrown from a before-hook, its own or another plugin's: dispatch skips after-hooks then, and translation is an after-hook. Changing that is a decision about what after-hooks see. (2) About ten email OTP refusals raised with a message and no code (`plugins/email-otp/routes.ts`). (3) The codes of plugins other than two-factor and email OTP (passkey, organization, admin, phone number, username).
-- **The client's `$fetch` error type has no `code`**, though the body carries it. A caller can name it (`authClient.$fetch<Data, { code?: string }>(…)`); the typed methods already have it. Left: changing the default touches the type of every plugin's fetch.
 
 ### Expo
 

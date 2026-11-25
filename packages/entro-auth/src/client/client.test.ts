@@ -420,6 +420,29 @@ describe("run time proxy", async () => {
 });
 
 describe("type", () => {
+	it("names the server's code and message on a $fetch error", async () => {
+		const client = createVanillaClient({
+			baseURL: "http://localhost:3000",
+			fetchOptions: {
+				customFetchImpl: async () =>
+					Response.json(
+						{ code: "INVALID_TOKEN", message: "Invalid token" },
+						{ status: 401 },
+					),
+			},
+		});
+		const answer = await client.$fetch("/anything");
+		expect(answer.error?.code).toBe("INVALID_TOKEN");
+		expectTypeOf(answer.error).toMatchTypeOf<{
+			code?: string | undefined;
+			message?: string | undefined;
+			status: number;
+		} | null>();
+		// A call that names its own error type keeps it.
+		const named = await client.$fetch<unknown, { reason: string }>("/anything");
+		expectTypeOf(named.error).toMatchTypeOf<{ reason: string } | null>();
+	});
+
 	/**
 	 * @see https://github.com/better-auth/better-auth/issues/10897
 	 */
