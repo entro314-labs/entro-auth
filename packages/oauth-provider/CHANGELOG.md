@@ -1,5 +1,24 @@
 # @better-auth/oauth-provider
 
+## 1.8.0-rc.1
+
+### Patch Changes
+
+- 62ef843: Approving a device code through the consent page no longer fails with a server error on databases that reject `null` in list columns, such as Prisma with PostgreSQL or MongoDB, when no authentication methods are recorded.
+- 62ef843: ID tokens leave out the `amr` claim when no authentication methods are recorded, instead of sending an empty list on databases that store list columns as empty arrays.
+- 62ef843: A token revocation that a `verification.create.before` hook keeps from being recorded now fails with `server_error`, and `onTokenRevoked` is no longer called for it. Before, `/oauth2/revoke` answered 200 while the token kept working, and every revocation reported the event. This covers revoking a JWT access token with `revocableJwtAccessTokens`, and every grant revocation: revoking a refresh token, replaying a refresh token or an authorization code, deleting a consent, and revoking a user's tokens on password reset, which happens when `emailAndPassword.revokeSessionsOnPasswordReset` is on and `revokeGrantsOnPasswordReset` is not `false`. A refresh token or consent whose revocation fails stays in place, so the request can be retried. A replay, or a password reset that revokes tokens, still deletes the grant's stored tokens before it fails. An authorization code whose reuse record a hook vetoes is now logged, because a replay of that code cannot revoke its grant.
+- 62ef843: A pushed authorization request that a `verification.create.before` hook keeps from being stored now fails with `server_error` instead of returning a `request_uri` that cannot be used. If storing it on its first visit fails, the authorization request now fails with `invalid_request_uri` right away, instead of after login and consent.
+- 62ef843: Bring in the fixes Better Auth released in 1.7.28 and merged to its `next` branch through 2026-11-25.
+  
+  - Email OTP and phone number keep one code per identifier, a resent code survives a wrong guess written back at the same moment, and no code is handed out when a `verification` database hook kept it from being stored. The same holds for password reset, email change, magic link, one-time token, SIWE, passkey and SSO domain-verification records.
+  - Session tokens no longer appear in errors logged for a failing secondary storage.
+  - Organization: a dynamic role name that is not a single role (one with a comma, for example) is refused with `INVALID_ROLE_NAME`.
+  - One Tap accepts the documented `disableSignUp` option.
+  - A function default of a field marked `input: false` is resolved even when the request sends a value for it.
+  - A unique violation is read from the driver's own code, not from the text of another driver error, and after-commit hooks work across two copies of core.
+  - SSO counts a user's providers when it enforces the registration cap.
+  - OAuth provider: a realm on the Basic challenge, `invalid_client` for a client ID with characters RFC 6749 does not allow, wrapped unique violations on resources, and overlapping JWKS and client-metadata refreshes that keep the newer result.
+
 ## 1.8.0-beta.15
 
 No changes in this release.

@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-cloudflare",
-  "version": "1.8.0-beta.15",
+  "version": "1.8.0-rc.1",
   "description": "Entro Auth on Cloudflare Workers: one auth instance per request, and the client address Cloudflare reports",
   "type": "module",
   "license": "MIT",
