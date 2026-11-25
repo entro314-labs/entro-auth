@@ -194,6 +194,7 @@ export const nl: TranslationDictionary = {
 	TOO_MANY_ROLES: "Deze organisatie heeft te veel rollen",
 	INVALID_RESOURCE: "De opgegeven machtiging bevat een ongeldige resource",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Die rolnaam is al in gebruik",
+	INVALID_ROLE_NAME: "De rolnaam is ongeldig",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE:
 		"Een vooraf gedefinieerde rol kan niet worden verwijderd",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:

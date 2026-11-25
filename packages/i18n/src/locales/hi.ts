@@ -186,6 +186,7 @@ export const hi: TranslationDictionary = {
 	TOO_MANY_ROLES: "इस संगठन में बहुत अधिक भूमिकाएँ हैं",
 	INVALID_RESOURCE: "दी गई अनुमति में एक अमान्य संसाधन शामिल है",
 	ROLE_NAME_IS_ALREADY_TAKEN: "यह भूमिका नाम पहले से लिया जा चुका है",
+	INVALID_ROLE_NAME: "भूमिका का नाम मान्य नहीं है",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "पहले से परिभाषित भूमिका को हटाया नहीं जा सकता",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"सदस्यों को सौंपी गई भूमिका को हटाया नहीं जा सकता। कृपया पहले सदस्यों को कोई दूसरी भूमिका सौंपें",

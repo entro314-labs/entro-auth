@@ -203,6 +203,7 @@ export const el: TranslationDictionary = {
 	TOO_MANY_ROLES: "Αυτός ο οργανισμός έχει πάρα πολλούς ρόλους",
 	INVALID_RESOURCE: "Το δικαίωμα που δόθηκε περιλαμβάνει μη έγκυρο πόρο",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Αυτό το όνομα ρόλου χρησιμοποιείται ήδη",
+	INVALID_ROLE_NAME: "Το όνομα ρόλου δεν είναι έγκυρο",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE:
 		"Ένας προκαθορισμένος ρόλος δεν μπορεί να διαγραφεί",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:

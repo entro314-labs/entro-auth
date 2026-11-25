@@ -4,6 +4,7 @@ import type {
 	EntroAuthOptions,
 	EntroAuthPlugin,
 } from "@entro314labs/entro-auth-core";
+import { redactSecondaryStorageErrors } from "@entro314labs/entro-auth-core/db/internal";
 import { env } from "@entro314labs/entro-auth-core/env";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { isLoopbackHost } from "@entro314labs/entro-auth-core/utils/host";
@@ -86,6 +87,19 @@ export async function runPluginInit(context: AuthContext) {
 	// Add the global database hooks last
 	if (options.databaseHooks) {
 		dbHooks.push({ source: "user", hooks: options.databaseHooks });
+	}
+
+	// A plugin can supply the storage through `init`, after the context wrapped
+	// the configured one.
+	if (options.secondaryStorage) {
+		options.secondaryStorage = redactSecondaryStorageErrors(
+			options.secondaryStorage,
+		);
+	}
+	if (context.secondaryStorage) {
+		context.secondaryStorage = redactSecondaryStorageErrors(
+			context.secondaryStorage,
+		);
 	}
 
 	context.internalAdapter = createInternalAdapter(context.adapter, {

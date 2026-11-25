@@ -195,6 +195,7 @@ export const sv: TranslationDictionary = {
 	TOO_MANY_ROLES: "Den här organisationen har för många roller",
 	INVALID_RESOURCE: "Den angivna behörigheten innehåller en ogiltig resurs",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Det rollnamnet är redan upptaget",
+	INVALID_ROLE_NAME: "Rollnamnet är ogiltigt",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "En fördefinierad roll kan inte tas bort",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"En roll som är tilldelad medlemmar kan inte tas bort. Tilldela först medlemmarna en annan roll",

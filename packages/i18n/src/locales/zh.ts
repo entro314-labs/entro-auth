@@ -165,6 +165,7 @@ export const zh: TranslationDictionary = {
 	TOO_MANY_ROLES: "此组织的角色过多",
 	INVALID_RESOURCE: "提供的权限包含无效的资源",
 	ROLE_NAME_IS_ALREADY_TAKEN: "该角色名称已被占用",
+	INVALID_ROLE_NAME: "角色名称无效",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "无法删除预定义角色",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"无法删除已分配给成员的角色。请先将这些成员重新分配到其他角色",

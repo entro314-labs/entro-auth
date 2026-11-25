@@ -175,6 +175,7 @@ export const th: TranslationDictionary = {
 	TOO_MANY_ROLES: "องค์กรนี้มีบทบาทมากเกินไป",
 	INVALID_RESOURCE: "สิทธิ์ที่ระบุมีทรัพยากรที่ไม่ถูกต้อง",
 	ROLE_NAME_IS_ALREADY_TAKEN: "ชื่อบทบาทนั้นถูกใช้ไปแล้ว",
+	INVALID_ROLE_NAME: "ชื่อบทบาทไม่ถูกต้อง",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "ไม่สามารถลบบทบาทที่กำหนดไว้ล่วงหน้าได้",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"ไม่สามารถลบบทบาทที่กำหนดให้สมาชิกอยู่ได้ กรุณากำหนดบทบาทอื่นให้สมาชิกก่อน",

@@ -205,6 +205,7 @@ export const pt: TranslationDictionary = {
 	TOO_MANY_ROLES: "Esta organização tem funções demais",
 	INVALID_RESOURCE: "A permissão fornecida inclui um recurso inválido",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Esse nome de função já está em uso",
+	INVALID_ROLE_NAME: "O nome da função não é válido",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE:
 		"Não é possível excluir uma função predefinida",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:

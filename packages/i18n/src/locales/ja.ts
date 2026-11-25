@@ -197,6 +197,7 @@ export const ja: TranslationDictionary = {
 	TOO_MANY_ROLES: "この組織のロールが多すぎます",
 	INVALID_RESOURCE: "指定された権限に無効なリソースが含まれています",
 	ROLE_NAME_IS_ALREADY_TAKEN: "そのロール名はすでに使用されています",
+	INVALID_ROLE_NAME: "ロール名が無効です",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "定義済みのロールは削除できません",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"メンバーに割り当てられているロールは削除できません。先にメンバーを別のロールに割り当て直してください",

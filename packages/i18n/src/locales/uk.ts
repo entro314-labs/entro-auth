@@ -199,6 +199,7 @@ export const uk: TranslationDictionary = {
 	TOO_MANY_ROLES: "У цій організації забагато ролей",
 	INVALID_RESOURCE: "Наданий дозвіл містить неприпустимий ресурс",
 	ROLE_NAME_IS_ALREADY_TAKEN: "Ця назва ролі вже зайнята",
+	INVALID_ROLE_NAME: "Неприпустима назва ролі",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE:
 		"Не можна видалити попередньо визначену роль",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:

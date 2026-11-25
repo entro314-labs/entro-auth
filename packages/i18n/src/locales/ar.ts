@@ -186,6 +186,7 @@ export const ar: TranslationDictionary = {
 	TOO_MANY_ROLES: "لدى هذه المؤسسة عدد كبير جداً من الأدوار",
 	INVALID_RESOURCE: "الصلاحية المقدَّمة تتضمن مورداً غير صالح",
 	ROLE_NAME_IS_ALREADY_TAKEN: "اسم الدور هذا محجوز بالفعل",
+	INVALID_ROLE_NAME: "اسم الدور غير صالح",
 	CANNOT_DELETE_A_PRE_DEFINED_ROLE: "لا يمكن حذف دور معرّف مسبقاً",
 	ROLE_IS_ASSIGNED_TO_MEMBERS:
 		"لا يمكن حذف دور مُسند إلى أعضاء. يُرجى إسناد دور آخر إلى الأعضاء أولاً",
