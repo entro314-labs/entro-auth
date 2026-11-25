@@ -60,6 +60,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **Endpoints that took any live session, however old.** A fresh session is now required by `/link-social`, by enabling, disabling, reading the TOTP URI and generating backup codes when `allowPasswordless` leaves no password to ask for, and by a change of address the current address does not confirm (`/change-email` without `sendChangeEmailConfirmation`, `/email-otp/request-email-change` without `verifyCurrentEmail`). `/unlink-account` already required one; this list was wrong to name it. The session revocations are left to the session-list item below.
 - **`/delete-user` answered 400 `SESSION_EXPIRED` for a session that is not fresh.** It now answers 403 `SESSION_NOT_FRESH`, as every other endpoint does.
 - **An account screen could not list devices without re-authenticating, or revoke one without its token.** `/list-devices` lists the sessions by id with no token, for any live session, and `/revoke-session` takes an id. Revocation stays open to any live session on purpose: it only removes access, and a fresh-session rule would stop an owner evicting a thief.
+- **The origin check is off under `NODE_ENV=test`.** Kept (the suite and upstream rely on it) and documented in `reference/security.mdx`: set `advanced.disableOriginCheck: false` to test `trustedOrigins`.
 
 ### Security
 
@@ -69,8 +70,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 ### Sessions and step-up
 
 - **No step-up primitive.** Freshness is `session.createdAt` only, so proving again means signing in again: a new session row, and the old one to clean up. With two-factor on it is worse: the first step clears the live session cookie, which is lost for good if the second step is abandoned. An account with two-factor on now has one (a right code checked for a live session renews it). Still wanted for the rest: one endpoint that takes a password or an emailed code and renews the current session.
-- **No endpoint sets a password from a fresh session.** `/change-password` needs the current one, and `setPassword` is server-only and refuses when one exists. An account made by an emailed code can only get a password through the reset flow.
-- **The origin check is off under `NODE_ENV=test`**, so an application's test of `trustedOrigins` passes whatever the configuration says, unless it sets `advanced.disableOriginCheck: false`.
+- **No endpoint sets a password from a fresh session.** `/change-password` needs the current one, and `setPassword` is server-only on purpose (documented, and pinned by `server-only-endpoints.test.ts`): over HTTP a session alone would add a credential. Left as it is; the docs now show the route an application writes around it. Open decision: whether to offer it over HTTP behind an option, held to a fresh session.
 
 ### Providers, OAuth and MCP
 

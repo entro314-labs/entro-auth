@@ -130,6 +130,10 @@ Disables **URL validation** against `trustedOrigins`, including:
 </Callout>
 
 <Callout type="info">
+  When `disableOriginCheck` is not set, it defaults to `true` while `NODE_ENV` is `test`. A test of your own `trustedOrigins` therefore passes whatever the configuration says. Set `disableOriginCheck: false` in the configuration your tests build to have them exercise the check.
+</Callout>
+
+<Callout type="info">
   For backward compatibility, `disableOriginCheck: true` also disables CSRF protection. If you only want to disable URL validation without affecting CSRF protection, this is not currently possible - both checks are disabled together when using this option.
 </Callout>
 

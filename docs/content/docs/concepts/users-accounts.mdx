@@ -615,7 +615,7 @@ Linking a social provider adds a way of signing in, so `linkSocial` needs a [fre
   ```
 
 <Callout>
-  `setPassword` can't be called from the client for security reasons.
+  `setPassword` can't be called from the client for security reasons: a session alone would be enough to add a password to an account that has none. To offer it in an account screen, call it from a route of your own, and first check there that the session signed in recently (compare `session.createdAt` from `auth.api.getSession` against your own limit) or ask for another proof.
 </Callout>
 
 ### Account Unlinking
