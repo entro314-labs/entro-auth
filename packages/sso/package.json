@@ -77,7 +77,7 @@
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-kysely-adapter": "workspace:*",
     "@entro314labs/entro-auth-oauth-provider": "workspace:*",
-    "@types/body-parser": "^1.19.6",
+    "@types/body-parser": "^2.2.0",
     "@types/express": "^5.0.6",
     "better-call": "catalog:",
     "body-parser": "^2.4.0",
