@@ -5,7 +5,7 @@ import { slack } from "./slack";
 
 const endpoint = "https://slack.com/api/openid.connect.userInfo";
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

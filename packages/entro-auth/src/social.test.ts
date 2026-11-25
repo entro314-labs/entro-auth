@@ -54,7 +54,7 @@ const mswServer = setupServer();
 let shouldUseUpdatedProfile = false;
 
 beforeAll(async () => {
-	mswServer.listen({ onUnhandledRequest: "bypass" });
+	mswServer.listen({ onUnhandledFrame: "bypass" });
 	const serverEndpoint = async () => {
 		const data: GoogleProfile = shouldUseUpdatedProfile
 			? {

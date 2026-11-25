@@ -29,7 +29,7 @@ describe("server-issued id_token nonce", async () => {
 			.sign(keyPair.privateKey);
 
 	beforeAll(() => {
-		mswServer.listen({ onUnhandledRequest: "bypass" });
+		mswServer.listen({ onUnhandledFrame: "bypass" });
 		mswServer.use(
 			http.get("https://www.googleapis.com/oauth2/v3/certs", () =>
 				HttpResponse.json({ keys: [jwk] }),
