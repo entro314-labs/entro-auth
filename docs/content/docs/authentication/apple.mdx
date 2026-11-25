@@ -57,9 +57,9 @@ description: Apple provider setup and usage.
     6. **Generate the Client Secret (JWT):**
        Apple requires a JSON Web Token (JWT) to be generated dynamically using the downloaded `.p8` key, the Key ID, and your Team ID. This JWT serves as your `clientSecret`.
 
-       We recommend generating the client secret JWT in your auth configuration using the [`jose` example below](#configure-the-provider). You can also generate it manually by following [Apple's documentation](https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret), then pass the generated JWT as `clientSecret`.
+       Give Entro Auth the key, the Key ID and the Team ID as `signingKey`, as in the [example below](#configure-the-provider), and it signs the client secret itself. You can also generate it manually by following [Apple's documentation](https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret), then pass the generated JWT as `clientSecret`.
 
-       **Note:** Apple rejects client secret JWTs that expire more than 15,777,000 seconds (six months) in the future. You will need to regenerate the client secret before it expires to maintain uninterrupted authentication.
+       **Note:** Apple rejects client secret JWTs that expire more than 15,777,000 seconds (six months) in the future. With `signingKey` a new secret is signed before the last one ends; a `clientSecret` you generated yourself has to be replaced before it expires.
   </Step>
 
   <Step>
@@ -86,35 +86,21 @@ description: Apple provider setup and usage.
 
     ```ts title="auth.ts"
     import { entroAuth } from "@entro314labs/entro-auth"
-    import { importPKCS8, SignJWT } from "jose";
-
-    // Generate the client secret JWT required for 'Sign in with Apple'.
-    async function generateAppleClientSecret(clientId, teamId, keyId, privateKey) {
-        const key = await importPKCS8(privateKey, "ES256");
-        const now = Math.floor(Date.now() / 1000);
-        return new SignJWT({})
-            .setProtectedHeader({ alg: "ES256", kid: keyId })
-            .setIssuer(teamId)
-            .setSubject(clientId)
-            .setAudience("https://appleid.apple.com")
-            .setIssuedAt(now)
-            .setExpirationTime(now + 180 * 24 * 60 * 60)
-            .sign(key);
-    }
 
     export const auth = entroAuth({
         socialProviders: {
-            apple: async () => ({ // [!code highlight]
+            apple: { // [!code highlight]
                 clientId: process.env.APPLE_CLIENT_ID as string, // [!code highlight]
-                clientSecret: await generateAppleClientSecret(
-                    process.env.APPLE_CLIENT_ID!, // [!code highlight]
-                    process.env.APPLE_TEAM_ID!, // [!code highlight]
-                    process.env.APPLE_KEY_ID!, // [!code highlight]
-                    process.env.APPLE_PRIVATE_KEY!, // [!code highlight]
-                ), // [!code highlight]
+                // Entro Auth signs the client secret from the key, and signs
+                // a new one before the last one ends.
+                signingKey: { // [!code highlight]
+                    teamId: process.env.APPLE_TEAM_ID as string, // [!code highlight]
+                    keyId: process.env.APPLE_KEY_ID as string, // [!code highlight]
+                    privateKey: process.env.APPLE_PRIVATE_KEY as string, // the contents of the .p8 file // [!code highlight]
+                }, // [!code highlight]
                 // Optional
                 appBundleIdentifier: process.env.APPLE_APP_BUNDLE_IDENTIFIER as string, // [!code highlight]
-            }), // [!code highlight]
+            }, // [!code highlight]
         },
         // Add appleid.apple.com to trustedOrigins for Sign In with Apple flows
         trustedOrigins: ["https://appleid.apple.com"], // [!code highlight]
@@ -184,8 +170,6 @@ await authClient.signIn.social({
 
 ## Generate Apple Client Secret (JWT)
 
-If you previously used the in-page generator from this section, use the [`jose` example above](#configure-the-provider) instead. It uses Entro Auth's async provider configuration to generate the Apple client secret JWT from your Client ID, Team ID, Key ID, and private key.
-
-The example uses a 180-day expiration, which stays below Apple's six-month limit. Generating the token from configuration avoids copying a static generated token into your auth setup.
+If you previously used the in-page generator from this section, or generated the JWT yourself with `jose` in your configuration, use `signingKey` as in the [example above](#configure-the-provider) instead. Entro Auth signs the client secret from your Client ID, Team ID, Key ID and private key when one is needed, keeps it for a day, and signs another before it ends, so there is no token to copy into your setup and none to renew.
 
 Alternatively, you can still generate the client secret JWT manually by following [Apple's documentation](https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret), then pass the generated JWT as `clientSecret`. If you choose this approach, remember to replace it before it expires.
