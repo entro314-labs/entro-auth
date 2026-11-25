@@ -108,7 +108,15 @@ const owed = secondFactorFromRedirect(window.location.href);
 // { secondFactor: ["totp", "otp"] }, or undefined when the sign in went through
 ```
 
-The `SignIn` block opens its second step only from a handler's answer, so after such a return show a code field of your own and check it with `handlers.onSecondFactor(code, method)`.
+Pass it to the block as `resume`, and it opens on the second step, with the email field skipped. `method` is how the first step was taken, which `onSignIn` then reports; leave it out when the page cannot tell.
+
+```tsx
+<SignIn {...handlers} resume={owed} onSignIn={() => router.push("/dashboard")} />
+```
+
+`resume` is read when the block first renders, so have the address by then: from `searchParams` in a server component, or from `window.location` in a component that renders only in the browser. It needs a version of the block that has the prop; an older copy of `sign-in` ignores it and shows the email field.
+
+A provider that is not linked to an account with two-factor on does not come back this way: that sign-in is refused, and the address carries `error=PROVIDER_NOT_LINKED`. See [A Provider That Is Not Linked Yet](/docs/plugins/2fa#a-provider-that-is-not-linked-yet).
 
 <Callout type="warn">
   Do not set `twoFactorPage` on `twoFactorClient`. The client would send the browser there, away from the block's own second step.
