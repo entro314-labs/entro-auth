@@ -13,7 +13,7 @@ import {
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SignIn } from "@/registry/blocks/sign-in/sign-in";
-import { signInHandlers } from "../src";
+import { secondFactorFromRedirect, signInHandlers } from "../src";
 import { cookieJar } from "../src/cookie-jar";
 import {
 	alert,
@@ -157,6 +157,48 @@ describe("Iris UI SignIn on an Entro Auth client", () => {
 			"Password",
 		);
 		expect(await signedIn()).toBe(ada.email);
+	});
+
+	/**
+	 * A provider or a sign-in link comes back to the page with the second
+	 * step owed, and no handler ran on this page to say so: the address does.
+	 */
+	it("opens on the second step for a sign-in that came back held", async () => {
+		const { client, secondFactorCodes, signedIn } = await server();
+		await client.signIn.email({ email: ada.email, password: ada.password });
+		await client.twoFactor.enable({ password: ada.password });
+		await client.signOut();
+		// The first step, taken somewhere else: the pending step is all that is left.
+		const held = await client.signIn.email({
+			email: ada.email,
+			password: ada.password,
+		});
+		expect(held.data).toMatchObject({ twoFactorRedirect: true });
+		const owed = secondFactorFromRedirect(
+			"https://app.example.com/sign-in?twoFactorRedirect=true&twoFactorMethods=otp",
+		);
+		expect(owed).toEqual({ secondFactor: ["otp"] });
+
+		const onSignIn = vi.fn();
+		const container = await render(
+			<SignIn
+				{...signInHandlers(client, { methods: ["password"] })}
+				resume={owed && { ...owed, method: "Google" }}
+				onSignIn={onSignIn}
+			/>,
+		);
+		// No email field: the block is on the code, and has asked for it to be sent.
+		expect(container.querySelector('input[type="email"]')).toBeNull();
+		await eventually(() => expect(secondFactorCodes).toHaveLength(1));
+		await type(await field(container, firstDigit), secondFactorCodes[0]!);
+		await eventually(() => expect(onSignIn).toHaveBeenCalledTimes(1));
+		expect(onSignIn).toHaveBeenCalledWith(
+			{ name: ada.name, email: ada.email },
+			"Google",
+		);
+		expect(await signedIn()).toBe(ada.email);
+		// Sent once, though the step was opened by the block and not by a press.
+		expect(secondFactorCodes).toHaveLength(1);
 	});
 
 	it("sends a sign-in link when that is the only way in, and simulates nothing", async () => {
