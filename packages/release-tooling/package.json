@@ -29,7 +29,7 @@
   },
   "devDependencies": {
     "@types/mdast": "^4.0.4",
-    "@types/node": "^26.6.8",
+    "@types/node": "^26.6.10",
     "@types/semver": "^7.8.0",
     "typescript": "catalog:",
     "vitest": "catalog:vitest",

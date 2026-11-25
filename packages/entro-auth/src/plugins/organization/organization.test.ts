@@ -2427,7 +2427,7 @@ describe("owner can update roles", async () => {
 		expect(updated.role).toBe("custom");
 	});
 
-	it("should throw error if sole org owner tries to remove creator role"),
+	(it("should throw error if sole org owner tries to remove creator role"),
 		async () => {
 			const userEmail = "user@email.com";
 			const userPassword = "userpassword";
@@ -2456,7 +2456,7 @@ describe("owner can update roles", async () => {
 						ORGANIZATION_ERROR_CODES.YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER,
 					);
 				});
-		};
+		});
 });
 
 describe("types", async () => {
@@ -3275,7 +3275,7 @@ describe("Additional Fields", async () => {
 			},
 			headers,
 		});
-		type Result = typeof removedMember extends infer U | null ? U : never;
+		type Result = typeof removedMember extends (infer U) | null ? U : never;
 		type ExpectedResult = {
 			member: {
 				id: string;

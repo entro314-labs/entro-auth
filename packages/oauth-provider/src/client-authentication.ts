@@ -414,9 +414,8 @@ async function readClientCredentials(
 		}
 		const assertion = body.client_assertion as string;
 		const assertionType = body.client_assertion_type as string;
-		const { getClientAssertionAudiences, verifyClientAssertion } = await import(
-			"./utils/client-assertion"
-		);
+		const { getClientAssertionAudiences, verifyClientAssertion } =
+			await import("./utils/client-assertion");
 		const extensionStrategy = getExtensionClientAuthenticationStrategy(
 			opts,
 			assertionType,

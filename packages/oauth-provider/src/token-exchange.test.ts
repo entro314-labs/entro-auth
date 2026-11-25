@@ -1457,7 +1457,9 @@ describe("oauthTokenExchange consent reference", () => {
 			requester: bff,
 			resource: null,
 		});
-		await (await auth.$context).adapter.update({
+		await (
+			await auth.$context
+		).adapter.update({
 			model: "oauthAccessToken",
 			where: [{ field: "clientId", value: bff.client_id }],
 			update: { referenceId: "" },
@@ -2867,7 +2869,9 @@ describe("oauthTokenExchange delegation with pairwise subjects", () => {
 			providerOptions: { accessTokenSubject: "pairwise" },
 		});
 		// `generateClientId` is configurable, so a client ID can equal a user ID.
-		await (await auth.$context).adapter.create({
+		await (
+			await auth.$context
+		).adapter.create({
 			model: "oauthClient",
 			data: {
 				clientId: actorUser.id,
@@ -2923,7 +2927,9 @@ describe("oauthTokenExchange delegation with pairwise subjects", () => {
 			expect(error).toBeNull();
 			token = data!.access_token;
 		}
-		await (await auth.$context).adapter.delete({
+		await (
+			await auth.$context
+		).adapter.delete({
 			model: "oauthClient",
 			where: [{ field: "clientId", value: first.client_id }],
 		});

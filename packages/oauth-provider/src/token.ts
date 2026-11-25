@@ -255,9 +255,8 @@ export function getOAuthProviderApi(
 			return issueAuthorizationCode(ctx, opts, params);
 		},
 		validateAuthorizationRequest: async (params) => {
-			const { validateAuthorizationRequestParams } = await import(
-				"./authorize"
-			);
+			const { validateAuthorizationRequestParams } =
+				await import("./authorize");
 			return validateAuthorizationRequestParams(ctx, opts, params);
 		},
 		issueTokens: (params: OAuthTokenIssueParams) => {
@@ -499,8 +498,8 @@ async function createIdToken(
 
 	const emitSid = Boolean(
 		client.enableEndSession ||
-			client.backchannelLogoutUri ||
-			client.frontchannelLogoutUri,
+		client.backchannelLogoutUri ||
+		client.frontchannelLogoutUri,
 	);
 	const payload: JWTPayload = {
 		...ID_TOKEN_SCOPE_CLAIM_GUARDS,

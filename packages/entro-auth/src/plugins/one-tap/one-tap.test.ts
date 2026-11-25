@@ -909,7 +909,7 @@ describe("one-tap disableSignUp", () => {
  */
 describe("one-tap Google profile mapping", () => {
 	afterEach(() => {
-		// biome-ignore lint/performance/noDelete: drop the claim the mapper test adds
+		// oxlint-disable-next-line entro-auth/no-delete -- drop the claim the mapper test adds
 		delete (verifiedPayload as Record<string, unknown>).given_name;
 		Object.assign(verifiedPayload, defaultVerifiedPayload);
 	});

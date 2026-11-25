@@ -1603,7 +1603,7 @@ export const createAdapterFactory =
 							options.secondaryStorage &&
 							!options.session?.storeSessionInDatabase
 						) {
-							// biome-ignore lint/performance/noDelete: If the user has enabled secondaryStorage, as well as not specifying to store session table in DB, then createSchema shouldn't generate schema table.
+							// oxlint-disable-next-line entro-auth/no-delete -- If the user has enabled secondaryStorage, as well as not specifying to store session table in DB, then createSchema shouldn't generate schema table.
 							delete tables.session;
 						}
 

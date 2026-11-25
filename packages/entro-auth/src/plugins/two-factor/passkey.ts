@@ -1,4 +1,5 @@
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+// oxlint-disable-next-line no-unused-vars -- named by a {@link} below
 import type { TwoFactorClaim } from "./claim";
 
 /**

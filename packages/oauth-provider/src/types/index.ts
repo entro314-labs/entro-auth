@@ -130,8 +130,7 @@ export interface OAuthClientRegistrationResponse extends OAuthClient {
  * OAuth client metadata returned by administrative create and update
  * endpoints.
  */
-export interface OAuthClientAdministrativeResponse
-	extends OAuthClientRegistrationResponse {
+export interface OAuthClientAdministrativeResponse extends OAuthClientRegistrationResponse {
 	/** Server-authorized scope ceiling for `client_credentials` tokens. */
 	client_credentials_scopes: Scope[];
 }
@@ -3335,8 +3334,10 @@ export interface OAuthClientResource {
  * authorization request included one. Mirrors the runtime
  * `storedAuthorizationQuerySchema`.
  */
-export interface StoredAuthorizationQuery
-	extends Omit<OAuthAuthorizationQuery, "redirect_uri"> {
+export interface StoredAuthorizationQuery extends Omit<
+	OAuthAuthorizationQuery,
+	"redirect_uri"
+> {
 	redirect_uri?: string;
 }
 

@@ -1628,7 +1628,7 @@ describe("base context creation", () => {
 				const adapter = await getAdapter(opts);
 				return createAuthContext(adapter, opts);
 			};
-			initBaseNonTest({
+			(void initBaseNonTest({
 				secret: "short",
 			}),
 				expect(log).toHaveBeenCalledWith(
@@ -1636,7 +1636,7 @@ describe("base context creation", () => {
 					expect.stringContaining(
 						"`session.cookieCache.refreshCache` is enabled while `database` or `secondaryStorage` is configured",
 					),
-				);
+				));
 
 			vi.doUnmock("@entro314labs/entro-auth-core/env");
 			vi.resetModules();

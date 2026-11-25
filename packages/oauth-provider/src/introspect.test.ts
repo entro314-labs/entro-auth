@@ -1670,7 +1670,9 @@ describe("getLocalIntrospection with subject: token", async () => {
 			expect(await introspectLocally(token, "token")).toMatchObject({
 				active: true,
 			});
-			await (await auth.$context).adapter.delete({
+			await (
+				await auth.$context
+			).adapter.delete({
 				model: "oauthClient",
 				where: [{ field: "clientId", value: oauthClient.client_id }],
 			});

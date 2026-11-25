@@ -326,7 +326,7 @@ function ColorSwatch({ name, label }: { name: string; label: string }) {
 	const [copied, setCopied] = useState(false);
 	const copy = () => {
 		if (!hex) return;
-		navigator.clipboard?.writeText(hex);
+		void navigator.clipboard?.writeText(hex);
 		setCopied(true);
 		setTimeout(() => setCopied(false), 1200);
 	};
@@ -364,7 +364,7 @@ function AccentSwatch({
 	const [copied, setCopied] = useState(false);
 	const copy = () => {
 		if (!hex) return;
-		navigator.clipboard?.writeText(hex);
+		void navigator.clipboard?.writeText(hex);
 		setCopied(true);
 		setTimeout(() => setCopied(false), 1200);
 	};

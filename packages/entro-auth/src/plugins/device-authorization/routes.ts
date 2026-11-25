@@ -577,13 +577,13 @@ export interface DeviceCodeRedemptionPreparation<
 	AuthorizationContext,
 	RedemptionContext,
 > extends Omit<
-		DeviceCodeRedemptionResult<
-			DeviceCodeFields,
-			AuthorizationContext,
-			RedemptionContext
-		>,
-		"claimedDeviceCode"
-	> {
+	DeviceCodeRedemptionResult<
+		DeviceCodeFields,
+		AuthorizationContext,
+		RedemptionContext
+	>,
+	"claimedDeviceCode"
+> {
 	/** The approved device code as read, before it is claimed. */
 	deviceCode: DeviceCode & DeviceCodeFields & { userId: string };
 	/**

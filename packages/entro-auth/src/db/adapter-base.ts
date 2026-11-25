@@ -18,9 +18,8 @@ export async function getBaseAdapter(
 			acc[key] = [];
 			return acc;
 		}, {});
-		const { memoryAdapter } = await import(
-			"@entro314labs/entro-auth-memory-adapter"
-		);
+		const { memoryAdapter } =
+			await import("@entro314labs/entro-auth-memory-adapter");
 		adapter = memoryAdapter(memoryDB)(options);
 	} else if (typeof options.database === "function") {
 		adapter = options.database(options);

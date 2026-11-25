@@ -94,8 +94,10 @@ export function setCallerTokenRequestHeaders(
 	}
 }
 
-export interface ApplyTokenEndpointAuthInput
-	extends Omit<TokenEndpointRequestContext, "endpointType"> {
+export interface ApplyTokenEndpointAuthInput extends Omit<
+	TokenEndpointRequestContext,
+	"endpointType"
+> {
 	/** @default "token" */
 	endpointType?: TokenEndpointType | undefined;
 	tokenEndpointAuth?: TokenEndpointAuth | undefined;

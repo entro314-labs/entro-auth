@@ -7,10 +7,9 @@ import type {
 
 type ALL_PLUGIN_ERROR_CODE_KEYS = keyof UnionToIntersection<
 	{
-		[Key in Exclude<
-			EntroAuthPluginRegistryIdentifier,
-			"i18n"
-		>]: EntroAuthPluginRegistry<unknown, unknown>[Key] extends {
+		[
+			Key in Exclude<EntroAuthPluginRegistryIdentifier, "i18n">
+		]: EntroAuthPluginRegistry<unknown, unknown>[Key] extends {
 			creator: infer C;
 		}
 			? C extends (...args: any[]) => infer P

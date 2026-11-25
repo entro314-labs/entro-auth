@@ -7,9 +7,8 @@ export async function getAdapter(
 	options: EntroAuthOptions,
 ): Promise<DBAdapter<EntroAuthOptions>> {
 	return getBaseAdapter(options, async (opts) => {
-		const { createKyselyAdapter, kyselyAdapter } = await import(
-			"../adapters/kysely-adapter"
-		);
+		const { createKyselyAdapter, kyselyAdapter } =
+			await import("../adapters/kysely-adapter");
 		const { kysely, databaseType, transaction } =
 			await createKyselyAdapter(opts);
 		if (!kysely) {

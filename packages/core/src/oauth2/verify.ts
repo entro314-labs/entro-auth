@@ -328,8 +328,7 @@ export interface VerifyAccessTokenOptions {
 	) => Promise<JWTPayload & { active?: boolean | undefined }>;
 }
 
-export interface VerifyAccessTokenRequestOptions
-	extends VerifyAccessTokenOptions {
+export interface VerifyAccessTokenRequestOptions extends VerifyAccessTokenOptions {
 	dpop?: {
 		proofMaxAgeSeconds?: number;
 		/**

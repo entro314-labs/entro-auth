@@ -4,10 +4,7 @@ export type {
 	AccountProfileHandlers,
 	AccountProfileOptions,
 } from "./account-profile";
-export {
-	accountProfileHandlers,
-	loadAccountProfile,
-} from "./account-profile";
+export { accountProfileHandlers, loadAccountProfile } from "./account-profile";
 export type {
 	AccountSecurityClient,
 	AccountSecurityData,

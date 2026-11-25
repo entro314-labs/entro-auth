@@ -187,6 +187,7 @@ export const createOrganization = <O extends OrganizationOptions>(
 				},
 			});
 
+			// oxlint-disable-next-line prefer-const -- assigned once below; declared apart so its type is the wider one
 			let member:
 				| (Member & InferAdditionalFieldsFromPluginOptions<"member", O, false>)
 				| undefined;

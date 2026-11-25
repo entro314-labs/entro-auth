@@ -189,7 +189,7 @@ function InstallBlock() {
 	}, [pmOpen]);
 
 	const copy = (text: string) => {
-		navigator.clipboard.writeText(text);
+		void navigator.clipboard.writeText(text);
 		setCopied(true);
 		setPmOpen(false);
 		setTimeout(() => setCopied(false), 1500);

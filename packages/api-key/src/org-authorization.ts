@@ -121,9 +121,8 @@ async function checkPermission(
 	orgOptions: OrganizationOptions,
 ): Promise<boolean> {
 	// Import hasPermission dynamically to avoid circular dependencies
-	const { hasPermission } = await import(
-		"@entro314labs/entro-auth/plugins/organization"
-	);
+	const { hasPermission } =
+		await import("@entro314labs/entro-auth/plugins/organization");
 
 	try {
 		const result = await hasPermission(

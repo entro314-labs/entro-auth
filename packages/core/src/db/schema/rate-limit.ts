@@ -26,8 +26,8 @@ export type BaseRateLimit = z.infer<typeof rateLimitSchema>;
  * Rate limit schema type used by entro-auth for rate limiting
  */
 export type RateLimit<
-	DBOptions extends
-		EntroAuthOptions["rateLimit"] = EntroAuthOptions["rateLimit"],
+	DBOptions extends EntroAuthOptions["rateLimit"] =
+		EntroAuthOptions["rateLimit"],
 	Plugins extends EntroAuthOptions["plugins"] = EntroAuthOptions["plugins"],
 > = Prettify<
 	BaseRateLimit &

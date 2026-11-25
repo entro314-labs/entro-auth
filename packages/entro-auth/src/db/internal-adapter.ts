@@ -115,7 +115,9 @@ export const createInternalAdapter = (
 		];
 		return deleteManyWithHooks(liveSessions, "session", {
 			fn: async () => {
-				await (await getCurrentAdapter(adapter)).updateMany({
+				await (
+					await getCurrentAdapter(adapter)
+				).updateMany({
 					model: "session",
 					where: liveSessions,
 					update: { expiresAt: new Date() },
@@ -577,7 +579,9 @@ export const createInternalAdapter = (
 				| undefined,
 			where?: Where[] | undefined,
 		) => {
-			const users = await (await getCurrentAdapter(adapter)).findMany<User>({
+			const users = await (
+				await getCurrentAdapter(adapter)
+			).findMany<User>({
 				model: "user",
 				limit,
 				offset,
@@ -587,7 +591,9 @@ export const createInternalAdapter = (
 			return users;
 		},
 		countTotalUsers: async (where?: Where[] | undefined) => {
-			const total = await (await getCurrentAdapter(adapter)).count({
+			const total = await (
+				await getCurrentAdapter(adapter)
+			).count({
 				model: "user",
 				where,
 			});
@@ -715,7 +721,9 @@ export const createInternalAdapter = (
 					now,
 				);
 
-				const user = await (await getCurrentAdapter(adapter)).findOne<User>({
+				const user = await (
+					await getCurrentAdapter(adapter)
+				).findOne<User>({
 					model: "user",
 					where: [{ field: "id", value: userId }],
 				});

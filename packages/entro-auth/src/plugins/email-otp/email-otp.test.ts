@@ -769,7 +769,9 @@ describe("email-otp password reset on an accent-insensitive database", () => {
 		const { auth, client, internalAdapter, sent, userId } = await setup();
 
 		// Confirm that the adapter applies the simulated collation.
-		const collated = await (await auth.$context).adapter.findOne<User>({
+		const collated = await (
+			await auth.$context
+		).adapter.findOne<User>({
 			model: "user",
 			where: [{ field: "email", value: lookalikeEmail }],
 		});
