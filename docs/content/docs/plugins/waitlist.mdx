@@ -209,6 +209,10 @@ Entries come oldest first, 100 at a time unless `limit` says otherwise, with `of
 
 Over HTTP both follow the rule inviting does: `authClient.waitlist.list({ query })` and `authClient.waitlist.remove({ email })` work for a user `canManage` lets through.
 
+### With Iris UI
+
+The [Iris UI integration](/docs/integrations/iris-ui#by-invitation) has a `Waitlist` block for the join page and handlers for it, and opens an invitation for `SignupForm`.
+
 ## Schema
 
 The plugin adds one table, `waitlist`.
