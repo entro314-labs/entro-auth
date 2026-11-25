@@ -1,12 +1,12 @@
 import type {
+	EntroAuthOptions,
+	EntroAuthPlugin,
+} from "@entro314labs/entro-auth-core";
+import type {
 	GoogleProfile,
 	JoinConfig,
 	JoinOption,
 } from "@entro314labs/entro-auth/types";
-import type {
-	EntroAuthOptions,
-	EntroAuthPlugin,
-} from "@entro314labs/entro-auth-core";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { createAuthEndpoint } from "../api";
 import { entroAuth } from "../auth/minimal";

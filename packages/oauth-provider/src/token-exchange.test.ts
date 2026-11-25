@@ -1,3 +1,4 @@
+import type { AuthContext } from "@entro314labs/entro-auth-core";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import {
 	createAuthorizationURL,
@@ -9,7 +10,6 @@ import type {
 	EntroAuthOptions,
 	EntroAuthPlugin,
 } from "@entro314labs/entro-auth/types";
-import type { AuthContext } from "@entro314labs/entro-auth-core";
 import { decodeJwt, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { extendOAuthProvider } from "./extensions";

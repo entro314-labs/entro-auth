@@ -1,3 +1,4 @@
+import { logger } from "@entro314labs/entro-auth-core/env";
 import {
 	createAuthEndpoint,
 	createAuthMiddleware,
@@ -9,7 +10,6 @@ import {
 	oAuthProxy,
 } from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import { logger } from "@entro314labs/entro-auth-core/env";
 import {
 	afterAll,
 	beforeAll,

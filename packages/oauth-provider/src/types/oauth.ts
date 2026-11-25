@@ -1,5 +1,5 @@
-import type { JWSAlgorithms } from "@entro314labs/entro-auth/plugins";
 import type { PrivateKeyJwtSigningAlgorithm } from "@entro314labs/entro-auth-core/oauth2";
+import type { JWSAlgorithms } from "@entro314labs/entro-auth/plugins";
 import type { Prompt } from ".";
 
 /**

@@ -2,11 +2,6 @@ import dnsPromises from "node:dns/promises";
 import { createServer } from "node:http";
 import { syncBuiltinESMExports } from "node:module";
 import type { AddressInfo } from "node:net";
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import { toNodeHandler } from "@entro314labs/entro-auth/node";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import {
 	getCurrentAdapter,
@@ -19,6 +14,11 @@ import {
 	refreshAccessTokenRequest,
 } from "@entro314labs/entro-auth-core/oauth2";
 import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { createLocalJWKSet, jwtVerify } from "jose";
 import type { Listener } from "listhen";
 import { listen } from "listhen";

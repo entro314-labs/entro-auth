@@ -1,11 +1,11 @@
 import type { BetterFetch } from "@better-fetch/fetch";
-import { useAuthQuery } from "@entro314labs/entro-auth/client";
-import type { Session, User } from "@entro314labs/entro-auth/types";
 import type {
 	ClientFetchOption,
 	ClientStore,
 	EntroAuthClientPlugin,
 } from "@entro314labs/entro-auth-core";
+import { useAuthQuery } from "@entro314labs/entro-auth/client";
+import type { Session, User } from "@entro314labs/entro-auth/types";
 import type {
 	PublicKeyCredentialCreationOptionsJSON,
 	PublicKeyCredentialRequestOptionsJSON,

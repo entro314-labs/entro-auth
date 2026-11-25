@@ -1,4 +1,10 @@
 import type {
+	AuthContext,
+	GenericEndpointContext,
+} from "@entro314labs/entro-auth-core";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
+import type {
 	DeviceAuthorizationGrant,
 	DeviceAuthorizationPluginOptions,
 	DeviceCode,
@@ -11,12 +17,6 @@ import {
 	findDeviceCodeByUserCode,
 	prepareDeviceCodeRedemption,
 } from "@entro314labs/entro-auth/plugins/device-authorization";
-import type {
-	AuthContext,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import * as z from "zod";
 import { normalizeClientAuthenticationParameters } from "./client-authentication";
 import { extendOAuthProvider } from "./extensions";

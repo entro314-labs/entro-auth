@@ -1,5 +1,5 @@
-import { sessionMiddleware } from "@entro314labs/entro-auth/api";
 import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { sessionMiddleware } from "@entro314labs/entro-auth/api";
 import { TABLE } from "../constants";
 import { emit } from "../emit";
 import type {

@@ -1,4 +1,7 @@
 import { base64 } from "@better-auth/utils/base64";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import { APIError } from "@entro314labs/entro-auth-core/error";
 import { setSessionCookie } from "@entro314labs/entro-auth/cookies";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import { parseUserOutput } from "@entro314labs/entro-auth/db";
@@ -18,9 +21,6 @@ import {
 	withTwoFactorClaim,
 } from "@entro314labs/entro-auth/plugins/two-factor";
 import type { Session } from "@entro314labs/entro-auth/types";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import { APIError } from "@entro314labs/entro-auth-core/error";
 import type {
 	AuthenticationResponseJSON,
 	AuthenticatorTransport,

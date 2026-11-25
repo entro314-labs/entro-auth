@@ -1,3 +1,4 @@
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import {
 	createAuthEndpoint,
 	createAuthMiddleware,
@@ -17,7 +18,6 @@ import type {
 	EntroAuthOptions,
 	EntroAuthPlugin,
 } from "@entro314labs/entro-auth/types";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type { APIError } from "better-call";
 import { decodeJwt } from "jose";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";

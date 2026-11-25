@@ -1,3 +1,5 @@
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import { sessionMiddleware } from "@entro314labs/entro-auth/api";
 import { createAuthClient } from "@entro314labs/entro-auth/client";
 import {
@@ -7,8 +9,6 @@ import {
 import { createAuthorizationURL } from "@entro314labs/entro-auth/oauth2";
 import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import { base64url } from "jose";
 import {
 	afterEach,

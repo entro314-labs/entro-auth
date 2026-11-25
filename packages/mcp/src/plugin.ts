@@ -1,4 +1,3 @@
-import { DPOP_SIGNING_ALGORITHMS } from "@entro314labs/entro-auth/oauth2";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type {
 	OAuthOptions,
@@ -11,6 +10,7 @@ import {
 	metadataResponse,
 	oauthProvider,
 } from "@entro314labs/entro-auth-oauth-provider";
+import { DPOP_SIGNING_ALGORITHMS } from "@entro314labs/entro-auth/oauth2";
 import { validateMcpResource } from "./handler";
 
 const PROTECTED_RESOURCE_METADATA_PATH =

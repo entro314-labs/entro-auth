@@ -1,8 +1,8 @@
+import type { AuthContext } from "@entro314labs/entro-auth-core";
 import {
 	createAuthEndpoint,
 	NO_STORE_HEADERS,
 } from "@entro314labs/entro-auth/api";
-import type { AuthContext } from "@entro314labs/entro-auth-core";
 import type {
 	EndpointContext,
 	EndpointOptions,

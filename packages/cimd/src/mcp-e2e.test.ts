@@ -1,12 +1,12 @@
-import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
 import {
 	createMcpProtectedRequestHandler,
 	mcp,
 } from "@entro314labs/entro-auth-mcp";
 import type { OAuthClientResource } from "@entro314labs/entro-auth-oauth-provider";
 import { oauthProviderClient } from "@entro314labs/entro-auth-oauth-provider/client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import type {
 	OAuthClientInformationContext,
 	OAuthClientProvider,

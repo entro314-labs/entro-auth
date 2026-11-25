@@ -1,8 +1,8 @@
 import type { Verification } from "@entro314labs/entro-auth";
+import { APIError } from "@entro314labs/entro-auth-core/error";
 import { memoryAdapter } from "@entro314labs/entro-auth/adapters/memory";
 import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import { APIError } from "@entro314labs/entro-auth-core/error";
 import {
 	afterEach,
 	assert,

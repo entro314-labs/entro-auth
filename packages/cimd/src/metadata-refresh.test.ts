@@ -1,6 +1,3 @@
-import { parseSetCookieHeader } from "@entro314labs/entro-auth/cookies";
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
 import {
 	CLIENT_ASSERTION_TYPE,
 	signPrivateKeyJwtClientAssertion,
@@ -10,6 +7,9 @@ import type {
 	Scope,
 } from "@entro314labs/entro-auth-oauth-provider";
 import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { parseSetCookieHeader } from "@entro314labs/entro-auth/cookies";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import { cimd } from "./index";
 

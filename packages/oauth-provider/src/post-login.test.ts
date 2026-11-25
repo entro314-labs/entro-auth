@@ -1,9 +1,9 @@
+import { generateCodeChallenge } from "@entro314labs/entro-auth-core/oauth2";
 import { APIError } from "@entro314labs/entro-auth/api";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
 import { organization } from "@entro314labs/entro-auth/plugins/organization";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import { generateCodeChallenge } from "@entro314labs/entro-auth-core/oauth2";
 import { describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProvider } from "./oauth";

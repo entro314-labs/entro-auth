@@ -6,12 +6,12 @@
  * return values.
  */
 
+import type { AuthContext } from "@entro314labs/entro-auth-core";
 import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import { createAuthorizationURL } from "@entro314labs/entro-auth/oauth2";
 import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import type { AuthContext } from "@entro314labs/entro-auth-core";
 import { decodeJwt, decodeProtectedHeader } from "jose";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";

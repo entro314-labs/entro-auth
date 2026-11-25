@@ -9,8 +9,8 @@ import type {
 	Verification,
 } from "../db";
 import type { DBAdapter, Where } from "../db/adapter";
-import type { AccountKey } from "../db/schema/account";
 import type { SchemaCheck } from "../db/schema-check";
+import type { AccountKey } from "../db/schema/account";
 import type { createLogger } from "../env";
 import type { OAuthProvider } from "../oauth2";
 import type {

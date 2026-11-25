@@ -1,7 +1,8 @@
-// Formatting for the repository. Imports are left in the order they are
-// written: upstream orders them with Biome, and oxfmt's ordering of scoped
-// package subpaths differs from it, so sorting here would rewrite import
-// blocks in files that are otherwise shared with upstream.
+// Formatting for the repository.
+//
+// Imports are sorted within each block (a blank line starts a new one), by
+// where they come from: Node built-ins, packages, internal aliases, parent
+// directories, then the current one. No blank lines are added between groups.
 //
 // Markdown and MDX are formatted by remark (docs), and YAML is left as it is.
 {
@@ -30,6 +31,19 @@
 		"**/*.{hbs,handlebars}",
 		"**/*.{less,scss}"
 	],
+	"sortImports": {
+		"newlinesBetween": false,
+		"partitionByNewline": true,
+		"groups": [
+			"builtin",
+			"external",
+			["internal", "subpath"],
+			"parent",
+			["index", "sibling"],
+			"style",
+			"unknown"
+		]
+	},
 	"sortPackageJson": false,
 	"overrides": [
 		{

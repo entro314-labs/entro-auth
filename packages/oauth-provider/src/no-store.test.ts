@@ -1,7 +1,7 @@
+import { clientCredentialsTokenRequest } from "@entro314labs/entro-auth-core/oauth2";
 import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import { clientCredentialsTokenRequest } from "@entro314labs/entro-auth-core/oauth2";
 import { beforeAll, describe, expect, it } from "vitest";
 import { oauthProviderClient } from "./client";
 import { oauthProvider } from "./oauth";

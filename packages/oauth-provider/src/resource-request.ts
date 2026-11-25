@@ -1,3 +1,4 @@
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { APIError } from "@entro314labs/entro-auth/api";
 import type { AccessTokenAuthorization } from "@entro314labs/entro-auth/oauth2";
 import {
@@ -9,7 +10,6 @@ import {
 	isDpopBindingError,
 	parseAccessTokenAuthorization,
 } from "@entro314labs/entro-auth/oauth2";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import {
 	exposeChallengeHeader,
 	getDpopNonceOptions,

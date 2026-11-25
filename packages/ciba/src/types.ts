@@ -1,4 +1,3 @@
-import type { InferOptionSchema, User } from "@entro314labs/entro-auth/types";
 import type {
 	Awaitable,
 	GenericEndpointContext,
@@ -9,6 +8,7 @@ import type {
 	SchemaClient,
 	Scope,
 } from "@entro314labs/entro-auth-oauth-provider";
+import type { InferOptionSchema, User } from "@entro314labs/entro-auth/types";
 import type { schema } from "./schema";
 
 /** CIBA token delivery modes this plugin implements (CIBA §5). */

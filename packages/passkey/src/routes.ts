@@ -1,5 +1,13 @@
 import { base64 } from "@better-auth/utils/base64";
 import { createHash } from "@better-auth/utils/hash";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
+import {
+	getCurrentAdapter,
+	runWithTransaction,
+} from "@entro314labs/entro-auth-core/context";
+import { APIError } from "@entro314labs/entro-auth-core/error";
+import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
 import {
 	freshSessionMiddleware,
 	getAuthoritativeSessionFromCtx,
@@ -11,14 +19,6 @@ import {
 } from "@entro314labs/entro-auth/api";
 import { setSessionCookie } from "@entro314labs/entro-auth/cookies";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
-import {
-	getCurrentAdapter,
-	runWithTransaction,
-} from "@entro314labs/entro-auth-core/context";
-import { APIError } from "@entro314labs/entro-auth-core/error";
-import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
 import type {
 	AuthenticationExtensionsClientInputs,
 	AuthenticationResponseJSON,

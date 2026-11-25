@@ -1,3 +1,5 @@
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { APIError } from "@entro314labs/entro-auth-core/error";
 import type {
 	TwoFactorOptions,
 	TwoFactorTable,
@@ -7,8 +9,6 @@ import {
 	withTwoFactorClaim,
 } from "@entro314labs/entro-auth/plugins/two-factor";
 import type { User } from "@entro314labs/entro-auth/types";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import { APIError } from "@entro314labs/entro-auth-core/error";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { PasskeyOptions } from "./types";
 

@@ -1,5 +1,3 @@
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import type {
@@ -7,6 +5,8 @@ import type {
 	Scope,
 } from "@entro314labs/entro-auth-oauth-provider";
 import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import { createCimdClientDiscovery, createCimdMetadataResolver } from "./index";
 import type { CimdMetadataResolver, CimdOptions } from "./types";

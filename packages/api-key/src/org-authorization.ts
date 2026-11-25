@@ -1,6 +1,6 @@
-import type { OrganizationOptions } from "@entro314labs/entro-auth/plugins/organization";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { APIError } from "@entro314labs/entro-auth-core/error";
+import type { OrganizationOptions } from "@entro314labs/entro-auth/plugins/organization";
 import { API_KEY_ERROR_CODES as ERROR_CODES } from ".";
 
 /**

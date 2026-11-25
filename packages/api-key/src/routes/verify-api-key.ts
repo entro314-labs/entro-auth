@@ -1,4 +1,3 @@
-import { role } from "@entro314labs/entro-auth/plugins/access";
 import type {
 	AuthContext,
 	GenericEndpointContext,
@@ -6,6 +5,7 @@ import type {
 import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import { APIError } from "@entro314labs/entro-auth-core/error";
 import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
+import { role } from "@entro314labs/entro-auth/plugins/access";
 import * as z from "zod";
 import { API_KEY_TABLE_NAME, API_KEY_ERROR_CODES as ERROR_CODES } from "..";
 import { defaultKeyHasher } from "../";

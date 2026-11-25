@@ -1,3 +1,7 @@
+import type {
+	GenericEndpointContext,
+	LiteralString,
+} from "@entro314labs/entro-auth-core";
 import type { VerifiedDpopProof } from "@entro314labs/entro-auth/oauth2";
 import type { JWSAlgorithms } from "@entro314labs/entro-auth/plugins";
 import type {
@@ -5,10 +9,6 @@ import type {
 	Session,
 	User,
 } from "@entro314labs/entro-auth/types";
-import type {
-	GenericEndpointContext,
-	LiteralString,
-} from "@entro314labs/entro-auth-core";
 import type { JWTPayload } from "jose";
 import type { OAuthClientRegistrationMetadata } from "../register";
 import type { schema } from "../schema";

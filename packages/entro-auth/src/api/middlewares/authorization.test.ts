@@ -1,9 +1,9 @@
 import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
+import { createAuthEndpoint, sessionMiddleware } from "..";
 import { organization } from "../../plugins";
 import { getTestInstance } from "../../test-utils/test-instance";
-import { createAuthEndpoint, sessionMiddleware } from "..";
 import { requireOrgRole } from "./authorization";
 
 const checkOrgAdmin = createAuthEndpoint(

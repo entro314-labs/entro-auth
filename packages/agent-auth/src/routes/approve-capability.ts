@@ -1,6 +1,6 @@
-import { sessionMiddleware } from "@entro314labs/entro-auth/api";
 import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
+import { sessionMiddleware } from "@entro314labs/entro-auth/api";
 
 import * as z from "zod";
 import { TABLE } from "../constants";

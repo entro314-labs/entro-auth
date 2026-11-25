@@ -1,13 +1,13 @@
+import type {
+	EntroAuthPlugin,
+	GenericEndpointContext,
+} from "@entro314labs/entro-auth-core";
 import {
 	APIError,
 	createAuthMiddleware,
 	isAPIError,
 } from "@entro314labs/entro-auth/api";
 import { parseCookies } from "@entro314labs/entro-auth/cookies";
-import type {
-	EntroAuthPlugin,
-	GenericEndpointContext,
-} from "@entro314labs/entro-auth-core";
 import type { I18nOptions, LocaleDetectionStrategy } from "./types";
 import { PACKAGE_VERSION } from "./version";
 

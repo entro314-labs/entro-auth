@@ -1,7 +1,7 @@
-import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
-import { getTestInstance } from "@entro314labs/entro-auth/test";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { CLIENT_ASSERTION_TYPE } from "@entro314labs/entro-auth-core/oauth2";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { oauthProvider } from "./oauth";

@@ -1,8 +1,3 @@
-import {
-	parseSetCookieHeader,
-	SECURE_COOKIE_PREFIX,
-	stripSecureCookiePrefix,
-} from "@entro314labs/entro-auth/cookies/utils";
 import type {
 	ClientFetchOption,
 	ClientStore,
@@ -10,6 +5,11 @@ import type {
 } from "@entro314labs/entro-auth-core";
 import type { Session, User } from "@entro314labs/entro-auth-core/db";
 import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
+import {
+	parseSetCookieHeader,
+	SECURE_COOKIE_PREFIX,
+	stripSecureCookiePrefix,
+} from "@entro314labs/entro-auth/cookies/utils";
 import Constants from "expo-constants";
 import * as Linking from "expo-linking";
 import { Platform } from "react-native";

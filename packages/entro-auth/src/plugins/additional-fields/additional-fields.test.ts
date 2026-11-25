@@ -3,8 +3,8 @@ import { entroAuth } from "../../auth/full";
 import { createAuthClient } from "../../client";
 import { createAuthClient as createReactAuthClient } from "../../client/react";
 import { getTestInstance } from "../../test-utils/test-instance";
-import type { Session } from "./../../types";
 import { twoFactor, twoFactorClient } from "../two-factor";
+import type { Session } from "./../../types";
 import { inferAdditionalFields } from "./client";
 
 describe("additionalFields", async () => {

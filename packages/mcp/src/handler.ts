@@ -1,3 +1,7 @@
+import type { Awaitable } from "@entro314labs/entro-auth-core";
+import { isLoopbackHost } from "@entro314labs/entro-auth-core/utils/host";
+import { createResourceServerChallenge } from "@entro314labs/entro-auth-oauth-provider";
+import { withExposedHeaders } from "@entro314labs/entro-auth-oauth-provider/internal";
 import type {
 	DpopReplayStore,
 	VerifyAccessTokenOptions,
@@ -11,10 +15,6 @@ import {
 	requestToResourceInput,
 	verifyAccessTokenRequest,
 } from "@entro314labs/entro-auth/oauth2";
-import type { Awaitable } from "@entro314labs/entro-auth-core";
-import { isLoopbackHost } from "@entro314labs/entro-auth-core/utils/host";
-import { createResourceServerChallenge } from "@entro314labs/entro-auth-oauth-provider";
-import { withExposedHeaders } from "@entro314labs/entro-auth-oauth-provider/internal";
 import type { JWTPayload, JWTVerifyOptions } from "jose";
 
 export interface McpProtectedRequestHandlerOptions {

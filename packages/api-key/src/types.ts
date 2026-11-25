@@ -1,5 +1,3 @@
-import type { Statements } from "@entro314labs/entro-auth/plugins/access";
-import type { InferOptionSchema } from "@entro314labs/entro-auth/types";
 import type {
 	Awaitable,
 	GenericEndpointContext,
@@ -7,6 +5,8 @@ import type {
 	LiteralString,
 } from "@entro314labs/entro-auth-core";
 import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
+import type { Statements } from "@entro314labs/entro-auth/plugins/access";
+import type { InferOptionSchema } from "@entro314labs/entro-auth/types";
 import type { apiKeySchema } from "./schema";
 
 export interface ApiKeyOptions {

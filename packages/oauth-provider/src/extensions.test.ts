@@ -1,10 +1,10 @@
+import { logger } from "@entro314labs/entro-auth-core/env";
 import { APIError, createAuthEndpoint } from "@entro314labs/entro-auth/api";
 import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { CLIENT_ASSERTION_TYPE } from "@entro314labs/entro-auth/oauth2";
 import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import type { EntroAuthPlugin, User } from "@entro314labs/entro-auth/types";
-import { logger } from "@entro314labs/entro-auth-core/env";
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { describe, expect, it, vi } from "vitest";
 import { oauthProviderClient } from "./client";

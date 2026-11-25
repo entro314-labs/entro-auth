@@ -1,5 +1,5 @@
-import type { InferOptionSchema } from "@entro314labs/entro-auth/types";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import type { InferOptionSchema } from "@entro314labs/entro-auth/types";
 import type {
 	AuthenticationExtensionsClientInputs,
 	AuthenticationResponseJSON,

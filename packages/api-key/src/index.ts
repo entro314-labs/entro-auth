@@ -1,8 +1,5 @@
 import { base64Url } from "@better-auth/utils/base64";
 import { createHash } from "@better-auth/utils/hash";
-import { APIError } from "@entro314labs/entro-auth/api";
-import { generateRandomString } from "@entro314labs/entro-auth/crypto";
-import { mergeSchema } from "@entro314labs/entro-auth/db";
 import type {
 	EntroAuthPlugin,
 	HookEndpointContext,
@@ -10,6 +7,9 @@ import type {
 import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { getIP } from "@entro314labs/entro-auth-core/utils/ip";
+import { APIError } from "@entro314labs/entro-auth/api";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { mergeSchema } from "@entro314labs/entro-auth/db";
 import { API_KEY_ERROR_CODES } from "./error-codes";
 import type { PredefinedApiKeyOptions } from "./routes";
 import { createApiKeyRoutes, deleteAllExpiredApiKeys } from "./routes";
