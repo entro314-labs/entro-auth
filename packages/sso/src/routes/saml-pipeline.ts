@@ -350,6 +350,10 @@ export async function processSAMLResponse(
 	// 7. SP/IdP construction via helpers
 	const sp = createSP(parsedSamlConfig, ctx.context.baseURL, providerId, {
 		clockSkew: options?.saml?.clockSkew,
+		// Step 11b checks Audience, Destination and Recipient against the
+		// documented contract, which also accepts `samlConfig.audience` and the
+		// default ACS URL. samlify would accept only the SP metadata's values.
+		wantAudienceCheck: false,
 	});
 	const idp = createIdP(parsedSamlConfig);
 

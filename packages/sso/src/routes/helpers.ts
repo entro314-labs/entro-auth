@@ -58,6 +58,11 @@ export function createSP(
 	opts?: {
 		clockSkew?: number;
 		relayState?: string;
+		/**
+		 * Whether samlify checks `Audience`, `Destination` and `Recipient`
+		 * against the SP metadata alone. Default `true`.
+		 */
+		wantAudienceCheck?: boolean;
 		sloOptions?: {
 			wantLogoutRequestSigned?: boolean;
 			wantLogoutResponseSigned?: boolean;
@@ -117,6 +122,7 @@ export function createSP(
 		encPrivateKey: normalizePem(spData?.encPrivateKey),
 		encPrivateKeyPass: spData?.encPrivateKeyPass,
 		relayState: opts?.relayState,
+		wantAudienceCheck: opts?.wantAudienceCheck ?? true,
 		// samlify checks the assertion window before the pipeline's own
 		// timestamp step and defaults to zero tolerance, so the documented
 		// default must reach it too.

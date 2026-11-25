@@ -82,7 +82,7 @@ async function registerOrganizationProvider(
 			samlConfig: {
 				audience: "target-provider",
 				callbackUrl: "http://localhost:3000/api/auth/sso/callback",
-				cert: "test-certificate",
+				cert: "testCertificate",
 				entryPoint: "https://idp.example.test/sso",
 				idpMetadata: { entityID: "https://idp.example.test" },
 				spMetadata: {},

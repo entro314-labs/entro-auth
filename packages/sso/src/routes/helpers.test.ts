@@ -71,7 +71,7 @@ describe("deriveSAMLIdentityProviderEntityID", () => {
 		const configuration = {
 			issuer: "https://service.example.com/saml",
 			entryPoint: "https://idp.example.com/sso",
-			cert: "placeholder-signing-certificate",
+			cert: "placeholderSigningCertificate",
 			idpMetadata: {
 				entityID: "https://idp.example.com/metadata",
 			},
