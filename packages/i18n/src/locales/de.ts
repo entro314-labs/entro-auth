@@ -73,4 +73,6 @@ export const de: TranslationDictionary = {
 		"Zu viele fehlgeschlagene Versuche. Ihr Konto ist vorübergehend gesperrt. Bitte versuchen Sie es später erneut.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Der Anmeldeschritt ist nicht mehr gültig. Bitte melden Sie sich erneut an.",
+	SECOND_FACTOR_REQUIRED:
+		"Für dieses Konto ist die Zwei-Faktor-Authentifizierung aktiviert. Bestätigen Sie stattdessen mit einem Code des zweiten Schritts.",
 };

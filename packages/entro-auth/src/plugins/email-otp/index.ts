@@ -16,6 +16,7 @@ import {
 	requestPasswordResetEmailOTP,
 	resetPasswordEmailOTP,
 	sendVerificationOTP,
+	renewSessionEmailOTP,
 	signInEmailOTP,
 	verifyEmailOTP,
 } from "./routes";
@@ -80,6 +81,7 @@ export const emailOTP = (options: EmailOTPOptions) => {
 			checkVerificationOTP: checkVerificationOTP(opts),
 			verifyEmailOTP: verifyEmailOTP(opts),
 			signInEmailOTP: signInEmailOTP(opts),
+			renewSessionEmailOTP: renewSessionEmailOTP(opts),
 			requestPasswordResetEmailOTP: requestPasswordResetEmailOTP(opts),
 			forgetPasswordEmailOTP: forgetPasswordEmailOTP(opts),
 			resetPasswordEmailOTP: resetPasswordEmailOTP(opts),
@@ -152,6 +154,13 @@ export const emailOTP = (options: EmailOTPOptions) => {
 			{
 				pathMatcher(path) {
 					return path === "/sign-in/email-otp";
+				},
+				window: opts.rateLimit?.window || 60,
+				max: opts.rateLimit?.max || 3,
+			},
+			{
+				pathMatcher(path) {
+					return path === "/email-otp/renew-session";
 				},
 				window: opts.rateLimit?.window || 60,
 				max: opts.rateLimit?.max || 3,

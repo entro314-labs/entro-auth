@@ -149,6 +149,23 @@ Once the user provides the OTP, you can sign in the user using the `signIn.email
   When a sign-in OTP confirms a pre-existing account whose email was never verified, any existing password on that account is removed and its sessions are revoked. The user is signed in through the OTP and can set a new password through password reset. This keeps email ownership, proven by the OTP, as the source of truth for the account.
 </Callout>
 
+### Renew the Session with OTP
+
+Some endpoints need a [fresh session](/docs/concepts/session-management#session-freshness). A user who is signed in can make their session fresh again with a code instead of signing in a second time. Send a `sign-in` code to the account's address with `sendVerificationOtp()`, then pass it to `emailOtp.renewSession()`:
+
+<APIMethod path="/email-otp/renew-session" method="POST" requireSession>
+  ```ts
+  type renewSessionEmailOTP = {
+      /**
+       * A sign-in OTP sent to the address of the account that is signed in.
+       */
+      otp: string = "123456"
+  }
+  ```
+</APIMethod>
+
+The code is checked against the address of the account that is signed in, never one from the request, so a code sent anywhere else is refused. The session keeps its id and expiry and gets a new token, which the cookie and the answer's `token` carry. An account with [two-factor](/docs/plugins/2fa#checking-a-code-while-signed-in) on is refused with `SECOND_FACTOR_REQUIRED` (403) and checks a code of its second step instead.
+
 ### Verify Email with OTP
 
 To verify the user's email address with OTP, use the `sendVerificationOtp()` method to send an "email-verification" OTP to the user's email address.

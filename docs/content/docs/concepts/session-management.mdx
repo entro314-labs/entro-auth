@@ -99,6 +99,30 @@ export const auth = entroAuth({
 })
 ```
 
+### Making a Session Fresh Again
+
+A session that is too old for such an endpoint is answered `SESSION_NOT_FRESH` (403). The user does not have to sign out and in again: they prove who they are once more, and the session they have is renewed. It gets a new token and counts as fresh from that moment, and it stays the same session, with the same id and expiry, so what was issued in it stays valid.
+
+With a password:
+
+<APIMethod path="/renew-session" method="POST" requireSession>
+  ```ts
+  type renewSession = {
+      /**
+       * The password of the account that is signed in.
+       */
+      password: string = "secure-password"
+  }
+  ```
+</APIMethod>
+
+Other ways to renew:
+
+* An account without a password uses a code sent to its address, with the [Email OTP plugin](/docs/plugins/email-otp#renew-the-session-with-otp).
+* An account with [two-factor](/docs/plugins/2fa#checking-a-code-while-signed-in) on checks a code of its second step. Both endpoints above refuse such an account with `SECOND_FACTOR_REQUIRED` (403), because one factor must not stand in for two.
+
+The cookie is set to the new token and the answer carries it as `token`. The old token stops working, so a client that keeps the token itself, such as one using the [bearer plugin](/docs/plugins/bearer), stores the new one. A wrong password is answered `INVALID_PASSWORD` (400) and leaves the session as it was. The endpoint is rate limited as sign-in is.
+
 ## Session Management
 
 Entro Auth provides a set of functions to manage sessions.

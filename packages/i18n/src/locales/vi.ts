@@ -70,4 +70,6 @@ export const vi: TranslationDictionary = {
 		"Quá nhiều lần thử không thành công. Tài khoản của bạn tạm thời bị khóa. Vui lòng thử lại sau.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Bước đăng nhập không còn hợp lệ. Hãy đăng nhập lại.",
+	SECOND_FACTOR_REQUIRED:
+		"Tài khoản này đã bật xác minh hai bước. Hãy xác nhận bằng mã của bước thứ hai.",
 };

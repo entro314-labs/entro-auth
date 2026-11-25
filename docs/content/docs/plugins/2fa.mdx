@@ -498,6 +498,8 @@ A wrong code leaves the session as it was and counts toward the account's lockou
 
 It stays the same session under a new token: its id and expiry are kept, and what was issued in it, such as an OAuth access token from the [OAuth provider](/docs/plugins/oauth-provider) or `mcp`, stays valid. The old token stops working, so a client that stores the token itself takes the new one from the answer.
 
+This is the only way such an account renews its session. The endpoints that renew one for a single factor, [`/renew-session`](/docs/concepts/session-management#making-a-session-fresh-again) (a password) and `/email-otp/renew-session` (an emailed code), refuse an account with 2FA on with `SECOND_FACTOR_REQUIRED` (403).
+
 ### Trusted Devices
 
 You can mark a device as trusted by passing `trustDevice` to `verifyTotp` or `verifyOtp`.

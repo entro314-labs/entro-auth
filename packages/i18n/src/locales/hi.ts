@@ -68,4 +68,6 @@ export const hi: TranslationDictionary = {
 	ACCOUNT_TEMPORARILY_LOCKED:
 		"सत्यापन के बहुत अधिक असफल प्रयास। आपका खाता अस्थायी रूप से लॉक है। बाद में पुनः प्रयास करें।",
 	INVALID_TWO_FACTOR_COOKIE: "साइन-इन का चरण अब मान्य नहीं है। फिर से साइन इन करें।",
+	SECOND_FACTOR_REQUIRED:
+		"इस खाते में दो-चरणीय सत्यापन चालू है। इसके बजाय दूसरे चरण के कोड से पुष्टि करें।",
 };

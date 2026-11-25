@@ -217,6 +217,12 @@ type PasskeySetup = { method: "passkey"; backupCodes?: string[] };
 /** What enabling an authenticator app answers. The codes: as above. */
 type AppSetup = { method: "totp"; totpURI: string; backupCodes?: string[] };
 
+/** The endpoints that renew a session for one factor: a password, or an emailed code. */
+const ONE_FACTOR_RENEWALS = new Set([
+	"/renew-session",
+	"/email-otp/renew-session",
+]);
+
 export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 	const opts = {
 		twoFactorTable: "twoFactor",
@@ -711,7 +717,71 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 			),
 		},
 		options: options as NoInfer<O>,
+		init() {
+			return {
+				options: {
+					databaseHooks: {
+						session: {
+							update: {
+								/**
+								 * No session of an account with two-factor on is given a
+								 * new token by an endpoint that checked one factor. This
+								 * runs inside the renewal, with the session the endpoint
+								 * itself resolved, so it does not depend on the order of
+								 * anyone's hooks.
+								 */
+								async before(session, context) {
+									if (!context || !("token" in session)) return;
+									if (!ONE_FACTOR_RENEWALS.has(context.path ?? "")) return;
+									const userId = context.context.session?.user.id;
+									if (userId && (await twoFactorIsOn(context, userId))) {
+										throw APIError.from(
+											"FORBIDDEN",
+											TWO_FACTOR_ERROR_CODES.SECOND_FACTOR_REQUIRED,
+										);
+									}
+								},
+							},
+						},
+					},
+				},
+			};
+		},
 		hooks: {
+			before: [
+				{
+					/**
+					 * The endpoints that renew a session for one factor alone: the
+					 * account's password, or a code sent to its address. An
+					 * account with two-factor on signs in with two, so one must
+					 * not make its session fresh. It checks a code of its second
+					 * step instead, which renews the session as well.
+					 *
+					 * Refused here before the password or the code is looked at, so
+					 * the answer does not say whether it was right. A session that
+					 * another plugin's hook has yet to put in the cookie (a bearer
+					 * token) is not seen here; the session hook in `init` is what
+					 * holds in every case.
+					 */
+					matcher: (context) => ONE_FACTOR_RENEWALS.has(context.path ?? ""),
+					handler: createAuthMiddleware(async (ctx) => {
+						const token = await ctx.getSignedCookie(
+							ctx.context.authCookies.sessionToken.name,
+							ctx.context.secret,
+						);
+						if (!token) return;
+						const session =
+							await ctx.context.internalAdapter.findSession(token);
+						// From the database: a session can lag behind it.
+						if (session && (await twoFactorIsOn(ctx, session.user.id))) {
+							throw APIError.from(
+								"FORBIDDEN",
+								TWO_FACTOR_ERROR_CODES.SECOND_FACTOR_REQUIRED,
+							);
+						}
+					}),
+				},
+			],
 			after: [
 				asSignInGate({
 					matcher(context) {

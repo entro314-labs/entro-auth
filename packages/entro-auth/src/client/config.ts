@@ -51,7 +51,8 @@ export const matchesSessionSignal = (path: string) =>
 	path === "/revoke-session" ||
 	path === "/revoke-other-sessions" ||
 	path === "/change-email" ||
-	path === "/change-password";
+	path === "/change-password" ||
+	path === "/renew-session";
 
 export const getClientConfig = (
 	options?: EntroAuthClientOptions | undefined,
