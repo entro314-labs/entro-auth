@@ -1,0 +1,109 @@
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { generateCodeChallenge } from "@entro314labs/entro-auth/oauth2";
+import { twoFactor } from "@entro314labs/entro-auth/plugins";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import { describe, expect, it } from "vitest";
+import { oauthProvider } from "./oauth";
+
+/**
+ * An authorization request that found nobody signed in waits at the login
+ * page. When the account that signs in there has two-factor on, the sign-in
+ * is held back and only the second step ends in a session, so that is the
+ * request the flow has to go on from.
+ */
+const baseURL = "http://localhost:3000";
+const redirectUri = "https://rp.example.com/callback";
+
+describe("an authorization request waiting on a two-factor sign-in", async () => {
+	let sentCode = "";
+	const { auth, signInWithTestUser, customFetchImpl, testUser } =
+		await getTestInstance({
+			baseURL,
+			plugins: [
+				jwt({ jwt: { issuer: baseURL } }),
+				twoFactor({
+					skipVerificationOnEnable: true,
+					otpOptions: {
+						async sendOTP({ otp }) {
+							sentCode = otp;
+						},
+					},
+				}),
+				oauthProvider({ loginPage: "/login", consentPage: "/consent" }),
+			],
+		});
+	const { headers } = await signInWithTestUser();
+	const client = await auth.api.adminCreateOAuthClient({
+		headers,
+		body: {
+			token_endpoint_auth_method: "client_secret_post",
+			redirect_uris: [redirectUri],
+			skip_consent: true,
+		},
+	});
+	await auth.api.enableTwoFactor({
+		body: { password: testUser.password },
+		headers,
+	});
+
+	const post = (path: string, body: unknown, cookie = "") =>
+		customFetchImpl(`${baseURL}/api/auth${path}`, {
+			method: "POST",
+			headers: { "content-type": "application/json", cookie },
+			body: JSON.stringify(body),
+		});
+	const cookiesOf = (response: Response) =>
+		response.headers
+			.getSetCookie()
+			.map((entry) => entry.split(";")[0])
+			.join("; ");
+
+	it("goes on to the client once the second step is taken", async () => {
+		const authorize = new URL(`${baseURL}/api/auth/oauth2/authorize`);
+		for (const [key, value] of Object.entries({
+			client_id: client.client_id,
+			response_type: "code",
+			redirect_uri: redirectUri,
+			scope: "openid",
+			state: "waiting",
+			code_challenge: await generateCodeChallenge(generateRandomString(43)),
+			code_challenge_method: "S256",
+		})) {
+			authorize.searchParams.set(key, value);
+		}
+		const toLogin = await customFetchImpl(authorize.toString(), {
+			redirect: "manual",
+		});
+		const login = new URL(toLogin.headers.get("location") ?? "", baseURL);
+		expect(login.pathname).toBe("/login");
+		const oauth_query = login.searchParams.toString();
+
+		// The first step is held back: no code is issued to the client yet.
+		const first = await post("/sign-in/email", {
+			email: testUser.email,
+			password: testUser.password,
+			oauth_query,
+		});
+		const held = (await first.json()) as {
+			twoFactorRedirect?: boolean;
+			url?: string;
+		};
+		expect(held.twoFactorRedirect).toBe(true);
+		expect(held.url).toBeUndefined();
+
+		const pending = cookiesOf(first);
+		await post("/two-factor/send-otp", {}, pending);
+		const second = await post(
+			"/two-factor/verify-otp",
+			{ code: sentCode, oauth_query },
+			pending,
+		);
+		expect(second.status).toBe(200);
+		const answered = (await second.json()) as { url?: string };
+		const back = new URL(answered.url ?? "", baseURL);
+		expect(`${back.origin}${back.pathname}`).toBe(redirectUri);
+		expect(back.searchParams.get("code")).toEqual(expect.any(String));
+		expect(back.searchParams.get("state")).toBe("waiting");
+	});
+});
