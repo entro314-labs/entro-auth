@@ -1,5 +1,16 @@
 # @better-auth/mcp
 
+## 1.8.0-beta.14
+
+### Minor Changes
+
+- 1882777: `mcp()` takes `resourceMetadata` to describe the server in its protected resource metadata document: `resource_name`, `resource_documentation`, `resource_policy_uri` and `resource_tos_uri`. The document the plugin serves had no way to carry them. The fields a client acts on (`resource`, `authorization_servers`, scopes and token rules) still come from the rest of the configuration.
+
+### Patch Changes
+
+- Updated dependencies [b3aabf7]
+  - @entro314labs/entro-auth-oauth-provider@1.8.0-beta.14
+
 ## 1.8.0-beta.13
 
 ### Patch Changes

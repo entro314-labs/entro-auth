@@ -1,5 +1,11 @@
 # @better-auth/passkey
 
+## 1.8.0-beta.14
+
+### Patch Changes
+
+- 1b6db14: The passkey plugin moves to `@simplewebauthn/server` 14. Its transport type is now `AuthenticatorTransport` (`"ble" | "hybrid" | "internal" | "nfc" | "usb"`); a client using `@simplewebauthn/browser` should move to 14 with it.
+
 ## 1.8.0-beta.13
 
 No changes in this release.

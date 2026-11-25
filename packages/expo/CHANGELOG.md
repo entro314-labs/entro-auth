@@ -1,5 +1,13 @@
 # @better-auth/expo
 
+## 1.8.0-beta.14
+
+### Minor Changes
+
+- 38fcf43: The Expo client has `getBearerToken()`: the stored session as the signed token the server's `bearer` plugin takes in an `Authorization` header (also with `requireSignature`), or `null` when signed out. An app whose own API takes `Authorization` no longer has to parse the string `getCookie()` returns, know both cookie names and decode the value.
+- bd7c792: `signIn.social` in the Expo client reports a sign-in that was held back for two-factor: its data carries `twoFactorRedirect: true`, as a password sign-in's does, and the client keeps the cookie the second step is checked against. Before, the browser came back, nothing was stored that the app could read, and the person was left signed out with no prompt for a code.
+- edd7646: A sign-in held back for two-factor that answers with a redirect names the steps the account can take: `twoFactorMethods=totp,otp` beside `twoFactorRedirect=true`, the same list a JSON answer carries. The Expo client's `signIn.social` passes it on as `twoFactorMethods` in its data.
+
 ## 1.8.0-beta.13
 
 No changes in this release.

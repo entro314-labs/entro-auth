@@ -1,5 +1,9 @@
 # @better-auth/sso
 
+## 1.8.0-beta.14
+
+No changes in this release.
+
 ## 1.8.0-beta.13
 
 ### Minor Changes
