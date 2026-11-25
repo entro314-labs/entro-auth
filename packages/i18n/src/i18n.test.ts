@@ -148,6 +148,69 @@ describe("i18n plugin", async () => {
 		});
 	});
 
+	describe("locale tags with a region", () => {
+		const regional = {
+			...translations,
+			"pt-BR": { INVALID_EMAIL_OR_PASSWORD: "E-mail ou senha inválidos (BR)" },
+			pt: { INVALID_EMAIL_OR_PASSWORD: "E-mail ou palavra-passe inválidos" },
+		};
+		const messageFor = async (
+			detection: ("header" | "cookie" | "callback")[],
+			headers: Record<string, string>,
+			getLocale?: () => string,
+		) => {
+			const { auth: instance } = await getTestInstance({
+				plugins: [
+					i18n({
+						translations: regional,
+						defaultLocale: "en",
+						detection,
+						...(getLocale ? { getLocale } : {}),
+					}),
+				],
+			});
+			const response = await instance.api.signInEmail({
+				body: { email: "nonexistent@example.com", password: "wrongpassword" },
+				headers,
+				asResponse: true,
+			});
+			return ((await response.json()) as { message: string }).message;
+		};
+
+		it("falls back from a cookie's tag to its language", async () => {
+			expect(await messageFor(["cookie"], { Cookie: "locale=fr-CA" })).toBe(
+				"Email ou mot de passe invalide",
+			);
+		});
+
+		it("does the same for a callback's tag", async () => {
+			expect(await messageFor(["callback"], {}, () => "de_AT")).toBe(
+				"Ungültige E-Mail oder Passwort",
+			);
+		});
+
+		it("prefers a dictionary for the exact tag, in a cookie and in the header", async () => {
+			expect(await messageFor(["cookie"], { Cookie: "locale=pt-BR" })).toBe(
+				"E-mail ou senha inválidos (BR)",
+			);
+			expect(
+				await messageFor(["header"], { "Accept-Language": "pt-BR, en;q=0.5" }),
+			).toBe("E-mail ou senha inválidos (BR)");
+			expect(
+				await messageFor(["header"], { "Accept-Language": "pt-PT, en;q=0.5" }),
+			).toBe("E-mail ou palavra-passe inválidos");
+		});
+
+		it("moves on to the next strategy when neither the tag nor its language is known", async () => {
+			expect(
+				await messageFor(["cookie", "header"], {
+					Cookie: "locale=ja-JP",
+					"Accept-Language": "fr",
+				}),
+			).toBe("Email ou mot de passe invalide");
+		});
+	});
+
 	describe("fallback behavior", () => {
 		it("should keep original message when translation is missing", async () => {
 			const response = await auth.api.signInEmail({
