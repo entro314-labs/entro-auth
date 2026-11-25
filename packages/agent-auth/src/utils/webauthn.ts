@@ -1,6 +1,6 @@
 import type {
 	AuthenticationResponseJSON,
-	AuthenticatorTransportFuture,
+	AuthenticatorTransport,
 	PublicKeyCredentialDescriptorJSON,
 	VerifiedAuthenticationResponse,
 } from "@simplewebauthn/server";
@@ -45,9 +45,7 @@ export async function generateApprovalChallenge(
 			type: "public-key" as const,
 			...(pk.transports
 				? {
-						transports: pk.transports.split(
-							",",
-						) as AuthenticatorTransportFuture[],
+						transports: pk.transports.split(",") as AuthenticatorTransport[],
 					}
 				: {}),
 		}),
