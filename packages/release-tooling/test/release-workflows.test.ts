@@ -896,9 +896,10 @@ describe("changesets 3 layout in workflows", () => {
 			"Version snapshot",
 		);
 
-		expect(snapshot.run).toContain("There are no changesets to snapshot");
-		expect(
-			snapshot.run.indexOf("There are no changesets to snapshot"),
-		).toBeLessThan(snapshot.run.indexOf("pnpm changeset version --snapshot"));
+		const script = snapshot.run ?? "";
+		expect(script).toContain("There are no changesets to snapshot");
+		expect(script.indexOf("There are no changesets to snapshot")).toBeLessThan(
+			script.indexOf("pnpm changeset version --snapshot"),
+		);
 	});
 });
