@@ -96,6 +96,7 @@ describe("expo: a provider sign-in held back for the second step", () => {
 		const back = new URL(returned.headers.get("location") ?? "");
 		expect(back.protocol).toBe("myapp:");
 		expect(back.searchParams.get("twoFactorRedirect")).toBe("true");
+		expect(back.searchParams.get("twoFactorMethods")).toBe("totp");
 		// The app stores this; it holds no session, and the pending second step.
 		const carried = back.searchParams.get("cookie") ?? "";
 		expect(carried).toMatch(/entro-auth\.two_factor=[^;]+/);

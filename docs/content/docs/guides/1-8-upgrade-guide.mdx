@@ -115,7 +115,7 @@ An account with two-factor on was held to the second step on a password sign-in 
 **What to do:**
 
 * A sign-in that answers in JSON answers `twoFactorRedirect: true`, as a password sign-in does: show the second step there too.
-* A sign-in that ends in a redirect (a provider's callback, a magic link) lands on the same address with `twoFactorRedirect=true` added. That page has to be reachable signed out, and has to ask for the code when it sees the parameter.
+* A sign-in that ends in a redirect (a provider's callback, a magic link) lands on the same address with `twoFactorRedirect=true` and `twoFactorMethods` added. That page has to be reachable signed out, and has to ask for the code when it sees them. With the Iris handlers, `secondFactorFromRedirect` reads them.
 * In an Expo app, `signIn.social` resolves with `twoFactorRedirect: true`; update `@entro314labs/entro-auth-expo` with the server.
 * If you gate those paths yourself, with a hook that re-runs the two-factor check, remove it or set `twoFactor({ enforceOn: "credentials" })`: the two would hold the same sign-in back twice.
 * `enforceOn: "credentials"` keeps the earlier scope.

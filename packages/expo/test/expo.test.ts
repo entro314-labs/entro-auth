@@ -216,6 +216,7 @@ describe("expo", async () => {
 		const Browser = await import("expo-web-browser");
 		const heldBack = new URLSearchParams({
 			twoFactorRedirect: "true",
+			twoFactorMethods: "totp,otp",
 			cookie: "entro-auth.two_factor=pending.signature; Max-Age=600; Path=/",
 		});
 		vi.mocked(Browser.openAuthSessionAsync).mockResolvedValueOnce({
@@ -227,7 +228,10 @@ describe("expo", async () => {
 			provider: "google",
 			callbackURL: "/dashboard",
 		});
-		expect(held.data).toMatchObject({ twoFactorRedirect: true });
+		expect(held.data).toMatchObject({
+			twoFactorRedirect: true,
+			twoFactorMethods: ["totp", "otp"],
+		});
 		// What the second step is checked against is kept for the next call.
 		expect(await client.getCookie()).toContain(
 			"entro-auth.two_factor=pending.signature",

@@ -136,7 +136,7 @@ When a user with 2FA enabled tries to sign in, the response object will contain 
 
 Every way of signing in that ends in a session is held to the second step: a password, email OTP, magic link, social and SSO providers, One Tap, Sign-In with Ethereum, a phone code, and an email verification that signs in. Otherwise control of the mailbox, or of a provider account with the same verified address, would be enough to sign in to an account that turned 2FA on.
 
-A method that answers in JSON answers `twoFactorRedirect`. A method that answers with a redirect (a provider's callback, a magic link) keeps its redirect and adds `twoFactorRedirect=true` to the address, so the page it leads to has to be one a signed-out visitor can reach, and has to ask for the second step when it sees that parameter. In an Expo app, `signIn.social` resolves with `twoFactorRedirect: true` in its data instead.
+A method that answers in JSON answers `twoFactorRedirect`. A method that answers with a redirect (a provider's callback, a magic link) keeps its redirect and adds `twoFactorRedirect=true` to the address, with `twoFactorMethods` (the steps the account can take, separated by commas, as in `twoFactorMethods=totp,otp`). The page it leads to has to be one a signed-out visitor can reach, and has to ask for the second step when it sees those parameters. In an Expo app, `signIn.social` resolves with `twoFactorRedirect: true` in its data instead.
 
 A passkey sign-in has a rule of its own: with `passkey({ secondFactor: true })`, a passkey sign in to an account with 2FA on must have verified its user (a PIN, a fingerprint or a face); see [the passkey plugin](/docs/plugins/passkey#signing-in-with-a-passkey-alone). Anonymous sign-in has no account behind it and is not held back.
 
