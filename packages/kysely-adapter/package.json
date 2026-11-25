@@ -61,7 +61,7 @@
   "devDependencies": {
     "@entro314labs/entro-auth-core": "workspace:*",
     "@better-auth/utils": "catalog:",
-    "@cloudflare/workers-types": "^5.20261123.1",
+    "@cloudflare/workers-types": "^5.20261124.2",
     "@types/pg": "^8.23.1",
     "kysely": "catalog:",
     "pg": "^8.23.1",

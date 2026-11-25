@@ -2,7 +2,7 @@
   "name": "@entro314labs/entro-auth-root",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.18.0",
+  "packageManager": "pnpm@12.23.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/entro314-labs/entro-auth.git"
@@ -37,11 +37,11 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@biomejs/biome": "2.6.8",
-    "@changesets/changelog-github": "^0.7.0",
-    "@changesets/cli": "^2.31.0",
+    "@biomejs/biome": "2.6.9",
+    "@changesets/changelog-github": "^1.0.1",
+    "@changesets/cli": "^3.0.3",
     "@types/bun": "^1.4.5",
-    "@types/node": "^25.9.3",
+    "@types/node": "^26.6.7",
     "@vitest/coverage-istanbul": "catalog:vitest",
     "@vitest/ui": "catalog:vitest",
     "cspell": "^10.5.2",

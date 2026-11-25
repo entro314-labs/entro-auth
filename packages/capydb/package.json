@@ -83,7 +83,7 @@
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-test-utils": "workspace:*",
     "@types/pg": "^8.23.1",
-    "@upstash/redis": "^1.41.0",
+    "@upstash/redis": "^1.41.1",
     "drizzle-kit": "1.0.0-rc.6",
     "drizzle-orm": "1.0.0-rc.6",
     "@entro314labs/entro-auth": "workspace:*",
