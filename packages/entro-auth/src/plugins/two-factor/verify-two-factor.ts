@@ -68,79 +68,82 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 			ctx.context.authCookies.dontRememberToken.name,
 			ctx.context.secret,
 		);
-		return {
-			valid: async (ctx: GenericEndpointContext) => {
-				// The 2FA challenge is single-use and time-bounded. Burn it
-				// atomically before issuing a session so a stale (expired) replay
-				// or two concurrent verifications of the same cookie cannot each
-				// mint a session: the consume returns null for an expired or
-				// already-consumed row, and only the first racer wins it.
-				const consumed =
-					await ctx.context.internalAdapter.consumeVerificationValue(
-						signedTwoFactorCookie,
-					);
-				if (!consumed || consumed.value !== user.id) {
-					expireCookie(ctx, twoFactorCookie);
-					throw APIError.from(
-						"UNAUTHORIZED",
-						TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE,
-					);
-				}
-				const session = await ctx.context.internalAdapter.createSession(
-					consumed.value,
-					!!dontRememberMe,
+		const valid = async (ctx: GenericEndpointContext) => {
+			// The 2FA challenge is single-use and time-bounded. Burn it
+			// atomically before issuing a session so a stale (expired) replay
+			// or two concurrent verifications of the same cookie cannot each
+			// mint a session: the consume returns null for an expired or
+			// already-consumed row, and only the first racer wins it.
+			const consumed =
+				await ctx.context.internalAdapter.consumeVerificationValue(
+					signedTwoFactorCookie,
 				);
-				if (!session) {
-					throw APIError.from("INTERNAL_SERVER_ERROR", {
-						message: "failed to create session",
-						code: "FAILED_TO_CREATE_SESSION",
-					});
-				}
-				await setSessionCookie(ctx, {
-					session,
-					user,
-				});
-				// Always clear the two factor cookie after successful verification
+			if (!consumed || consumed.value !== user.id) {
 				expireCookie(ctx, twoFactorCookie);
-				if (ctx.body.trustDevice) {
-					const plugin = ctx.context.getPlugin("two-factor");
-					const trustDeviceMaxAge = plugin!.options?.trustDeviceMaxAge;
-					const maxAge = trustDeviceMaxAge ?? TRUST_DEVICE_COOKIE_MAX_AGE;
-					const trustDeviceCookie = ctx.context.createAuthCookie(
-						TRUST_DEVICE_COOKIE_NAME,
-						{
-							maxAge,
-						},
-					);
-					/**
-					 * Create a random identifier for the trust device record.
-					 * Store it in the verification table with an expiration
-					 * so the server can validate and revoke it.
-					 */
-					const trustIdentifier = `trust-device-${generateRandomString(32)}`;
-					const token = await createHMAC("SHA-256", "base64urlnopad").sign(
-						ctx.context.secret,
-						`${user.id}!${trustIdentifier}`,
-					);
-					await ctx.context.internalAdapter.createVerificationValue({
-						value: user.id,
-						identifier: trustIdentifier,
-						expiresAt: new Date(Date.now() + maxAge * 1000),
-					});
-					await ctx.setSignedCookie(
-						trustDeviceCookie.name,
-						`${token}!${trustIdentifier}`,
-						ctx.context.secret,
-						trustDeviceCookie.attributes,
-					);
-					// delete the dont remember me cookie
-					expireCookie(ctx, ctx.context.authCookies.dontRememberToken);
-				}
-				return ctx.json({
-					token: session.token,
-					user: parseUserOutput(ctx.context.options, user),
+				throw APIError.from(
+					"UNAUTHORIZED",
+					TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE,
+				);
+			}
+			const session = await ctx.context.internalAdapter.createSession(
+				consumed.value,
+				!!dontRememberMe,
+			);
+			if (!session) {
+				throw APIError.from("INTERNAL_SERVER_ERROR", {
+					message: "failed to create session",
+					code: "FAILED_TO_CREATE_SESSION",
 				});
-			},
+			}
+			await setSessionCookie(ctx, {
+				session,
+				user,
+			});
+			// Always clear the two factor cookie after successful verification
+			expireCookie(ctx, twoFactorCookie);
+			if (ctx.body.trustDevice) {
+				const plugin = ctx.context.getPlugin("two-factor");
+				const trustDeviceMaxAge = plugin!.options?.trustDeviceMaxAge;
+				const maxAge = trustDeviceMaxAge ?? TRUST_DEVICE_COOKIE_MAX_AGE;
+				const trustDeviceCookie = ctx.context.createAuthCookie(
+					TRUST_DEVICE_COOKIE_NAME,
+					{
+						maxAge,
+					},
+				);
+				/**
+				 * Create a random identifier for the trust device record.
+				 * Store it in the verification table with an expiration
+				 * so the server can validate and revoke it.
+				 */
+				const trustIdentifier = `trust-device-${generateRandomString(32)}`;
+				const token = await createHMAC("SHA-256", "base64urlnopad").sign(
+					ctx.context.secret,
+					`${user.id}!${trustIdentifier}`,
+				);
+				await ctx.context.internalAdapter.createVerificationValue({
+					value: user.id,
+					identifier: trustIdentifier,
+					expiresAt: new Date(Date.now() + maxAge * 1000),
+				});
+				await ctx.setSignedCookie(
+					trustDeviceCookie.name,
+					`${token}!${trustIdentifier}`,
+					ctx.context.secret,
+					trustDeviceCookie.attributes,
+				);
+				// delete the dont remember me cookie
+				expireCookie(ctx, ctx.context.authCookies.dontRememberToken);
+			}
+			return ctx.json({
+				token: session.token,
+				user: parseUserOutput(ctx.context.options, user),
+			});
+		};
+		return {
+			valid,
+			// The second step of a sign in ends in its new session either way.
+			proven: valid,
 			invalid,
 			session: {
 				session: null,
@@ -208,10 +211,41 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 				user: parseUserOutput(ctx.context.options, session.user),
 			});
 		},
+		/**
+		 * A right code from someone signed in to an account with two-factor on
+		 * is proof they are there now. The session is replaced by a new one,
+		 * which is fresh: the step-up such an account would otherwise have to
+		 * sign in again for.
+		 */
+		proven: async (ctx: GenericEndpointContext) => {
+			const answer = (token: string) =>
+				ctx.json({
+					token,
+					user: parseUserOutput(ctx.context.options, session.user),
+				});
+			// Another request may have replaced this session since it was read
+			// (two right codes sent at once, or a setup finished meanwhile): there
+			// is then nothing of this session's left to renew.
+			const current = await ctx.context.internalAdapter.findSession(
+				session.session.token,
+			);
+			if (!current) {
+				return answer(session.session.token);
+			}
+			const renewed = await ctx.context.internalAdapter.createSession(
+				session.user.id,
+				false,
+				session.session,
+			);
+			await setSessionCookie(ctx, { session: renewed, user: session.user });
+			await ctx.context.internalAdapter.deleteSession(session.session.token);
+			return answer(renewed.token);
+		},
 		invalid,
 		session,
 		key: `${session.user.id}!${session.session.id}`,
-		// Re-verification is already authenticated, so it carries no attempt cap.
+		// A check for a signed-in session has no challenge to cap; the account's
+		// lockout counts its wrong codes.
 		beginAttempt: async (_allowedAttempts: number) => ({
 			recordFailure: async () => {},
 			restore: async () => {},

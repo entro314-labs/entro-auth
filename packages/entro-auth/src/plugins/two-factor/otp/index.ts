@@ -324,7 +324,7 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 			},
 		},
 		async (ctx) => {
-			const { session, key, valid, invalid } = await verifyTwoFactor(ctx);
+			const { session, key, proven, invalid } = await verifyTwoFactor(ctx);
 			const isSignIn = !session.session;
 			const twoFactorTable = "twoFactor";
 			const verify = async (held?: () => void, claim?: TwoFactorClaim) => {
@@ -333,15 +333,13 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 				// backup codes whenever the account has a twoFactor row. OTP-only
 				// accounts can be enabled without a TOTP/backup-code row; those accounts
 				// still use the per-challenge OTP attempt cap below.
-				let twoFactor: TwoFactorTable | null = null;
-				if (isSignIn) {
-					twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
-						model: twoFactorTable,
-						where: [{ field: "userId", value: session.user.id }],
-					});
-					if (twoFactor) {
-						await assertTwoFactorNotLocked(ctx, twoFactorTable, twoFactor);
-					}
+				// A signed-in session is held to the same lock, and counted the same.
+				const twoFactor = await ctx.context.adapter.findOne<TwoFactorTable>({
+					model: twoFactorTable,
+					where: [{ field: "userId", value: session.user.id }],
+				});
+				if (twoFactor) {
+					await assertTwoFactorNotLocked(ctx, twoFactorTable, twoFactor);
 				}
 				// Consume the OTP row atomically as the race gate. The first concurrent
 				// submission wins the row; every other racer receives null and is
@@ -419,7 +417,7 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 							user: parseUserOutput(ctx.context.options, updatedUser),
 						});
 					}
-					return valid(ctx);
+					return proven(ctx);
 				}
 				// Wrong code within budget: re-arm the row with the incremented counter
 				// and the original expiry. The recreated counter is the durable record
