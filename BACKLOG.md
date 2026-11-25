@@ -2,6 +2,14 @@
 
 Known limits that were looked at and left, with what would have to change to lift them.
 
+## Upstream sync (2026-11-26)
+
+`main` holds Better Auth's `next` through `42ca3f251`, plus `fcd3cbf4a` (#12975) from its `main`. The next sync starts from there: rename both trees with `scripts/entro-rename.mjs` and merge the difference, since `next` carries merged forms of the fixes made on `main` and single picks conflict with each other.
+
+- The branches `upstream-base` and `upstream-renamed` were not moved; they still stand at the sync before this one.
+- Upstream's `replaceSession` (#12955) is left out on purpose: two-factor here renews the session in place.
+- Not run after the sync: the tests that need the Docker Postgres and MySQL databases. They include upstream's new cases in `api-key.test.ts` and `jwt-revocation.test.ts`.
+
 ## A passkey whose delete the database does not confirm stays marked
 
 If the database refuses or never answers a passkey delete, for example because a row elsewhere still points at it, that passkey stays marked. It still signs in, and no other passkey of the account can be removed until its removal goes through. An error cannot tell a delete that was refused from one that is still on its way, so the mark is only cleared when a delete comes back without an error.
