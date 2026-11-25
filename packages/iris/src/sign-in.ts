@@ -99,6 +99,35 @@ export interface SignInHandlers {
 	onSendSecondFactor?: () => Promise<void>;
 }
 
+const SECOND_STEPS: readonly SecondFactorMethod[] = ["passkey", "totp", "otp"];
+
+/**
+ * The second step a redirect came back owing. A sign-in that leaves the page
+ * (a provider, a sign-in link) cannot answer the block; when the account has
+ * two-factor on, the server marks the address it returns to instead, with
+ * `twoFactorRedirect=true` and the steps the account can take. Call this
+ * with that address on the page it lands on: it answers what a handler would
+ * have, or nothing when the sign-in went through.
+ *
+ * @example
+ * ```ts
+ * const owed = secondFactorFromRedirect(window.location.href);
+ * if (owed) showSecondStep(owed.secondFactor);
+ * ```
+ */
+export function secondFactorFromRedirect(
+	address: string | URL,
+): { secondFactor: SecondFactorMethod[] } | undefined {
+	const { searchParams } = new URL(address, "http://localhost");
+	if (searchParams.get("twoFactorRedirect") !== "true") return undefined;
+	const answered = (searchParams.get("twoFactorMethods") ?? "").split(",");
+	// Backup codes are not named in the address; the block offers them once
+	// a step is open and the server refuses the ones an account does not have.
+	return {
+		secondFactor: SECOND_STEPS.filter((step) => answered.includes(step)),
+	};
+}
+
 /** The server's name for each provider the blocks can show. */
 export const providerIds: Record<AuthProvider, string> = {
 	Google: "google",
@@ -151,6 +180,27 @@ export function signInHandlers(
 			unwrap(await client.signOut());
 		},
 	};
+	// Any way in can be answered with a second step, when the account has
+	// two-factor on. The client plugins are asked for only when one is taken.
+	if (options.methods.length > 0) {
+		handlers.onSecondFactor = async (code, method) => {
+			if (method === "passkey") {
+				const passkey = need(client.passkey, "passkeyClient");
+				return toResult(unwrap(await passkey.verifySecondFactor()));
+			}
+			const twoFactor = need(client.twoFactor, "twoFactorClient");
+			const verified =
+				method === "totp"
+					? await twoFactor.verifyTotp({ code })
+					: method === "otp"
+						? await twoFactor.verifyOtp({ code })
+						: await twoFactor.verifyBackupCode({ code });
+			return toResult(unwrap(verified));
+		};
+		handlers.onSendSecondFactor = async () => {
+			unwrap(await need(client.twoFactor, "twoFactorClient").sendOtp());
+		};
+	}
 	if (offers("email-code")) {
 		const emailOtp = need(client.emailOtp, "emailOTPClient");
 		const verifyCode = need(signIn.emailOtp, "emailOTPClient");
@@ -171,24 +221,6 @@ export function signInHandlers(
 			return toResult(
 				unwrap(await withUsername({ username: identifier, password })),
 			);
-		};
-		// Only a password sign in is answered with a second step.
-		handlers.onSecondFactor = async (code, method) => {
-			if (method === "passkey") {
-				const passkey = need(client.passkey, "passkeyClient");
-				return toResult(unwrap(await passkey.verifySecondFactor()));
-			}
-			const twoFactor = need(client.twoFactor, "twoFactorClient");
-			const verified =
-				method === "totp"
-					? await twoFactor.verifyTotp({ code })
-					: method === "otp"
-						? await twoFactor.verifyOtp({ code })
-						: await twoFactor.verifyBackupCode({ code });
-			return toResult(unwrap(verified));
-		};
-		handlers.onSendSecondFactor = async () => {
-			unwrap(await need(client.twoFactor, "twoFactorClient").sendOtp());
 		};
 		if (resetPasswordURL) {
 			handlers.onForgotPassword = async (email) => {

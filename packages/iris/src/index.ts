@@ -55,7 +55,7 @@ export type {
 	SignInHandlers,
 	SignInMethod,
 } from "./sign-in";
-export { signInHandlers } from "./sign-in";
+export { secondFactorFromRedirect, signInHandlers } from "./sign-in";
 export type {
 	SignUpClient,
 	SignUpHandlerOptions,
