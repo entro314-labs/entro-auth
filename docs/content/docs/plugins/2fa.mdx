@@ -92,7 +92,7 @@ To enable two-factor authentication, call `twoFactor.enable`. The user must prov
 * **`otp`** — enables email/SMS-based codes immediately, with no extra verification step. Returns `{ method: "otp" }`. Requires `otpOptions.sendOTP` to be configured on the server.
 
 <Callout type="warn">
-  By default, enabling 2FA requires a password. Users who signed up via OAuth, passkeys, magic links, or anonymous auth cannot enable 2FA unless you set `allowPasswordless: true` in the plugin config. This option does not change which sign-in methods are challenged for 2FA. Where no password is asked for, the request needs a [fresh session](/docs/concepts/session-management#session-freshness) instead.
+  By default, enabling 2FA requires a password. Users who signed up via OAuth, passkeys, magic links, or anonymous auth cannot enable 2FA unless you set `allowPasswordless: true` in the plugin config. This option does not change which sign-in methods are challenged for 2FA. Where no password is asked for, the request needs a [fresh session](/docs/concepts/session-management#session-freshness) instead. An account that cannot sign in again, such as an anonymous one, can therefore turn 2FA on only while its first session is still fresh.
 </Callout>
 
 <APIMethod path="/two-factor/enable" method="POST" requireSession>
