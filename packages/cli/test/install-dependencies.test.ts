@@ -310,7 +310,10 @@ describe("installDependencies", () => {
 	testWithTmpDir(
 		"should reject with stderr message on exec error",
 		async ({ tmp }) => {
-			const execError = Object.assign(new Error("Command failed"), { code: 1 });
+			const execError = Object.assign(new Error("Command failed"), {
+				cmd: "npm install nonexistent-package",
+				code: 1,
+			});
 			mockExec.mockImplementation((_cmd, _opts, callback) => {
 				if (callback) {
 					callback(execError, "", "test error");
@@ -330,7 +333,10 @@ describe("installDependencies", () => {
 	testWithTmpDir(
 		"should reject with stdout when stderr is empty",
 		async ({ tmp }) => {
-			const execError = Object.assign(new Error("Command failed"), { code: 1 });
+			const execError = Object.assign(new Error("Command failed"), {
+				cmd: "npm install nonexistent-package",
+				code: 1,
+			});
 			mockExec.mockImplementation((_cmd, _opts, callback) => {
 				if (callback) {
 					callback(execError, "missing package name", "");

@@ -114,10 +114,10 @@ describe("detectPackageManager", () => {
 	});
 
 	testWithTmpDir("falls back to npm when nothing matches", async ({ tmp }) => {
-		mockExec.mockImplementation((_cmd, optionsOrCb, cb) => {
+		mockExec.mockImplementation((cmd, optionsOrCb, cb) => {
 			const callback = typeof optionsOrCb === "function" ? optionsOrCb : cb;
 			if (typeof callback === "function") {
-				callback(new Error("not found"), "", "");
+				callback(Object.assign(new Error("not found"), { cmd }), "", "");
 			}
 			return {} as import("node:child_process").ChildProcess;
 		});
