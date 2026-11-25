@@ -63,6 +63,7 @@ export const fa: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"متد POST نیاز دارد که deferSessionRefresh در پیکربندی نشست فعال باشد",
 	BODY_MUST_BE_AN_OBJECT: "بدنه درخواست باید یک شیء باشد",
+	TOO_MANY_REQUESTS: "تعداد درخواست‌ها بیش از حد است. بعداً دوباره تلاش کنید.",
 	// Email OTP plugin
 	OTP_EXPIRED: "کد منقضی شده است",
 	INVALID_OTP: "کد معتبر نیست",
@@ -254,6 +255,7 @@ export const fa: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "برای ثبت‌نام دعوت‌نامه لازم است",
 	INVALID_INVITATION: "دعوت‌نامه معتبر نیست یا منقضی شده است",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST: "شما اجازه مدیریت فهرست انتظار را ندارید",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"مبدأ کلید عبور پیکربندی نشده است. گزینه `origin` افزونه کلید عبور را تنظیم کنید یا `baseURL` را پیکربندی کنید.",
@@ -322,4 +324,82 @@ export const fa: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"رمز عبوری که وارد کرده‌اید افشا شده است. لطفاً رمز عبور دیگری انتخاب کنید.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata باید یک شیء یا undefined باشد",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillAmount هنگام ارائه refillInterval الزامی است",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillInterval هنگام ارائه refillAmount الزامی است",
+	USER_BANNED: "کاربر مسدود شده است",
+	UNAUTHORIZED_SESSION: "نشست غیرمجاز یا نامعتبر است",
+	KEY_NOT_FOUND: "کلید API یافت نشد",
+	KEY_DISABLED: "کلید API غیرفعال است",
+	KEY_EXPIRED: "کلید API منقضی شده است",
+	USAGE_EXCEEDED: "کلید API به سقف استفاده خود رسیده است",
+	KEY_NOT_RECOVERABLE: "کلید API قابل بازیابی نیست",
+	EXPIRES_IN_IS_TOO_SMALL:
+		"expiresIn از حداقل مقدار از پیش تعریف‌شده کوچک‌تر است.",
+	EXPIRES_IN_IS_TOO_LARGE:
+		"expiresIn از حداکثر مقدار از پیش تعریف‌شده بزرگ‌تر است.",
+	INVALID_REMAINING: "تعداد باقی‌مانده خیلی بزرگ یا خیلی کوچک است.",
+	INVALID_PREFIX_LENGTH: "طول پیشوند خیلی بزرگ یا خیلی کوچک است.",
+	INVALID_NAME_LENGTH: "طول نام خیلی بزرگ یا خیلی کوچک است.",
+	METADATA_DISABLED: "metadata غیرفعال است.",
+	RATE_LIMIT_EXCEEDED: "تعداد درخواست‌ها از سقف مجاز فراتر رفته است.",
+	NO_VALUES_TO_UPDATE: "مقداری برای به‌روزرسانی وجود ندارد.",
+	KEY_DISABLED_EXPIRATION: "مقادیر سفارشی انقضای کلید غیرفعال است.",
+	INVALID_API_KEY: "کلید API نامعتبر است.",
+	INVALID_USER_ID_FROM_API_KEY: "ID کاربر به‌دست‌آمده از کلید API نامعتبر است.",
+	INVALID_REFERENCE_ID_FROM_API_KEY:
+		"ID مرجع به‌دست‌آمده از کلید API نامعتبر است.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"تابع دریافت‌کننده کلید API نوع کلید نامعتبری برگرداند. string مورد انتظار بود.",
+	SERVER_ONLY_PROPERTY:
+		"ویژگی‌ای که می‌خواهید تنظیم کنید فقط از نمونه auth سرور قابل تنظیم است.",
+	FAILED_TO_UPDATE_API_KEY: "به‌روزرسانی کلید API ناموفق بود",
+	NAME_REQUIRED: "نام کلید API الزامی است.",
+	ORGANIZATION_ID_REQUIRED:
+		"برای کلیدهای API متعلق به سازمان، ID سازمان الزامی است.",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"شما عضو سازمانی که مالک این کلید API است نیستید.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"شما مجوز انجام این عملیات را روی کلیدهای API سازمان ندارید.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND: "پیکربندی پیش‌فرض api-key یافت نشد.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"برای کلیدهای API متعلق به سازمان، افزونه سازمان لازم است. لطفاً افزونه سازمان را نصب و پیکربندی کنید.",
+	// CIBA plugin
+	INVALID_SCOPE: "محدوده درخواستی باید شامل 'openid' باشد",
+	RESOURCE_DROPS_OPENID: "منابع درخواستی محدوده 'openid' را مجاز نمی‌دانند",
+	UNAPPROVED_RESOURCE: "منبع درخواستی برای این درخواست تأیید نشده است",
+	INVALID_BINDING_MESSAGE: "binding_message باید متن ساده باشد",
+	UNKNOWN_USER_ID: "کاربر مشخص‌شده با hint یافت نشد",
+	EXACTLY_ONE_HINT:
+		"دقیقاً یکی از login_hint، id_token_hint یا login_hint_token الزامی است",
+	UNSUPPORTED_HINT: "فقط login_hint پشتیبانی می‌شود",
+	UNSUPPORTED_DELIVERY_MODE:
+		"کلاینت برای هیچ‌یک از حالت‌های تحویلی که این سرور پشتیبانی می‌کند ثبت نشده است",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"client_notification_token برای تحویل در حالت ping الزامی است",
+	INVALID_AUTH_REQ_ID: "auth_req_id نامعتبر است یا قبلاً استفاده شده است",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id منقضی شده است",
+	UNKNOWN_REQUEST:
+		"این درخواست ورود نامعتبر است، منقضی شده یا به حساب دیگری ارسال شده است",
+	SCOPE_NOT_REQUESTED:
+		"محدوده‌های تأییدشده باید از میان محدوده‌های درخواستی باشند",
+	INVALID_AUTHORIZATION_DETAILS:
+		"قالب authorization_details نادرست است، نوع آن پشتیبانی نمی‌شود یا برای نوع خود نامعتبر است",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"authorization_details هنگام پرس‌وجوی نقطه پایانی توکن پذیرفته نمی‌شود",
+	INVALID_ACTOR: "کنشگر این درخواست یک ادعای act معتبر مطابق RFC 8693 نیست",
+	UNSUPPORTED_ACR:
+		'مقدار acr، یا "0" در صورت مشخص‌نشدن آن، در acrValuesSupported ارائه‌دهنده وجود ندارد',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Single Logout فعال نیست",
+	INVALID_LOGOUT_RESPONSE: "LogoutResponse نامعتبر است",
+	INVALID_LOGOUT_REQUEST: "LogoutRequest نامعتبر است",
+	LOGOUT_FAILED_AT_IDP: "خروج در IdP ناموفق بود",
+	IDP_SLO_NOT_SUPPORTED: "IdP از Single Logout Service پشتیبانی نمی‌کند",
+	SAML_PROVIDER_NOT_FOUND: "ارائه‌دهنده SAML یافت نشد",
+	CERT_SOURCE_MISSING:
+		"samlConfig به یک گواهی امضا (cert یا idpMetadata.cert) یا یک سند XML در idpMetadata.metadata نیاز دارد.",
 };

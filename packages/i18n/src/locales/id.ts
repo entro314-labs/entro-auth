@@ -64,6 +64,7 @@ export const id: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"Metode POST mengharuskan deferSessionRefresh diaktifkan di konfigurasi sesi",
 	BODY_MUST_BE_AN_OBJECT: "Isi permintaan harus berupa objek",
+	TOO_MANY_REQUESTS: "Terlalu banyak permintaan. Coba lagi nanti.",
 	// Email OTP plugin
 	OTP_EXPIRED: "Kode telah kedaluwarsa",
 	INVALID_OTP: "Kode tidak valid",
@@ -271,6 +272,8 @@ export const id: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "Undangan diperlukan untuk mendaftar",
 	INVALID_INVITATION: "Undangan tidak valid atau sudah kedaluwarsa",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST:
+		"Anda tidak diizinkan mengelola daftar tunggu",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Origin passkey belum dikonfigurasi. Atur opsi `origin` pada plugin passkey atau konfigurasikan `baseURL`.",
@@ -341,4 +344,86 @@ export const id: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"Kata sandi yang Anda masukkan telah bocor. Pilih kata sandi lain.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata harus berupa objek atau undefined",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillAmount wajib diisi jika refillInterval diberikan",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillInterval wajib diisi jika refillAmount diberikan",
+	USER_BANNED: "Pengguna diblokir",
+	UNAUTHORIZED_SESSION: "Sesi tidak diotorisasi atau tidak valid",
+	KEY_NOT_FOUND: "Kunci API tidak ditemukan",
+	KEY_DISABLED: "Kunci API dinonaktifkan",
+	KEY_EXPIRED: "Kunci API telah kedaluwarsa",
+	USAGE_EXCEEDED: "Kunci API telah mencapai batas penggunaannya",
+	KEY_NOT_RECOVERABLE: "Kunci API tidak dapat dipulihkan",
+	EXPIRES_IN_IS_TOO_SMALL:
+		"expiresIn lebih kecil dari nilai minimum yang telah ditentukan.",
+	EXPIRES_IN_IS_TOO_LARGE:
+		"expiresIn lebih besar dari nilai maksimum yang telah ditentukan.",
+	INVALID_REMAINING: "Nilai remaining terlalu besar atau terlalu kecil.",
+	INVALID_PREFIX_LENGTH: "Panjang prefiks terlalu besar atau terlalu kecil.",
+	INVALID_NAME_LENGTH: "Panjang nama terlalu besar atau terlalu kecil.",
+	METADATA_DISABLED: "metadata dinonaktifkan.",
+	RATE_LIMIT_EXCEEDED: "Batas permintaan terlampaui.",
+	NO_VALUES_TO_UPDATE: "Tidak ada nilai untuk diperbarui.",
+	KEY_DISABLED_EXPIRATION:
+		"Nilai kedaluwarsa kustom untuk kunci dinonaktifkan.",
+	INVALID_API_KEY: "Kunci API tidak valid.",
+	INVALID_USER_ID_FROM_API_KEY: "ID pengguna dari kunci API tidak valid.",
+	INVALID_REFERENCE_ID_FROM_API_KEY: "ID referensi dari kunci API tidak valid.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"Getter kunci API mengembalikan jenis kunci yang tidak valid. Seharusnya string.",
+	SERVER_ONLY_PROPERTY:
+		"Properti yang Anda coba atur hanya dapat diatur dari instance autentikasi server.",
+	FAILED_TO_UPDATE_API_KEY: "Gagal memperbarui kunci API",
+	NAME_REQUIRED: "Nama kunci API wajib diisi.",
+	ORGANIZATION_ID_REQUIRED:
+		"ID organisasi wajib diisi untuk kunci API milik organisasi.",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"Anda bukan anggota organisasi yang memiliki kunci API ini.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"Anda tidak diizinkan melakukan tindakan ini pada kunci API organisasi.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"Konfigurasi api-key default tidak ditemukan.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"Plugin organisasi diperlukan untuk kunci API milik organisasi. Instal dan konfigurasikan plugin organisasi.",
+	// CIBA plugin
+	INVALID_SCOPE: "Scope yang diminta harus menyertakan 'openid'",
+	RESOURCE_DROPS_OPENID:
+		"Sumber daya yang diminta tidak mengizinkan scope 'openid'",
+	UNAPPROVED_RESOURCE:
+		"Sumber daya yang diminta tidak disetujui untuk permintaan ini",
+	INVALID_BINDING_MESSAGE: "binding_message harus berupa teks biasa",
+	UNKNOWN_USER_ID: "Pengguna yang diidentifikasi oleh hint tidak ditemukan",
+	EXACTLY_ONE_HINT:
+		"Tepat satu dari login_hint, id_token_hint, atau login_hint_token wajib diisi",
+	UNSUPPORTED_HINT: "Hanya login_hint yang didukung",
+	UNSUPPORTED_DELIVERY_MODE:
+		"Klien tidak terdaftar untuk mode pengiriman yang didukung server ini",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"client_notification_token wajib diisi untuk pengiriman ping",
+	INVALID_AUTH_REQ_ID: "auth_req_id tidak valid atau sudah digunakan",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id telah kedaluwarsa",
+	UNKNOWN_REQUEST:
+		"Permintaan masuk ini tidak valid, telah kedaluwarsa, atau dikirim ke akun lain",
+	SCOPE_NOT_REQUESTED:
+		"Scope yang disetujui harus termasuk dalam scope yang diminta",
+	INVALID_AUTHORIZATION_DETAILS:
+		"authorization_details salah format, jenisnya tidak didukung, atau tidak valid untuk jenisnya",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"authorization_details tidak diterima saat melakukan polling ke endpoint token",
+	INVALID_ACTOR:
+		"Aktor untuk permintaan ini bukan claim act RFC 8693 yang valid",
+	UNSUPPORTED_ACR:
+		'acr, atau "0" jika tidak ada yang dinyatakan, tidak ada dalam acrValuesSupported penyedia',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Single Logout tidak diaktifkan",
+	INVALID_LOGOUT_RESPONSE: "LogoutResponse tidak valid",
+	INVALID_LOGOUT_REQUEST: "LogoutRequest tidak valid",
+	LOGOUT_FAILED_AT_IDP: "Proses keluar gagal di IdP",
+	IDP_SLO_NOT_SUPPORTED: "IdP tidak mendukung Single Logout Service",
+	SAML_PROVIDER_NOT_FOUND: "Penyedia SAML tidak ditemukan",
+	CERT_SOURCE_MISSING:
+		"samlConfig memerlukan sertifikat penandatanganan (cert atau idpMetadata.cert) atau dokumen XML idpMetadata.metadata.",
 };

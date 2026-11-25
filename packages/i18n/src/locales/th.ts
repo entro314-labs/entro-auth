@@ -60,6 +60,7 @@ export const th: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"เมธอด POST ต้องเปิดใช้งาน deferSessionRefresh ในการตั้งค่าเซสชัน",
 	BODY_MUST_BE_AN_OBJECT: "เนื้อหาคำขอต้องเป็นออบเจ็กต์",
+	TOO_MANY_REQUESTS: "มีคำขอมากเกินไป กรุณาลองใหม่ภายหลัง",
 	// Email OTP plugin
 	OTP_EXPIRED: "รหัสหมดอายุแล้ว",
 	INVALID_OTP: "รหัสไม่ถูกต้อง",
@@ -235,6 +236,7 @@ export const th: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "ต้องมีคำเชิญจึงจะสมัครใช้งานได้",
 	INVALID_INVITATION: "คำเชิญไม่ถูกต้องหรือหมดอายุแล้ว",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST: "คุณไม่ได้รับอนุญาตให้จัดการรายชื่อรอ",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"ยังไม่ได้ตั้งค่า origin ของพาสคีย์ กรุณาตั้งค่าตัวเลือก `origin` ของปลั๊กอินพาสคีย์หรือกำหนดค่า `baseURL`",
@@ -299,4 +301,74 @@ export const th: TranslationDictionary = {
 	POPUP_TIMEOUT: "ป๊อปอัปเข้าสู่ระบบหมดเวลา",
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED: "รหัสผ่านที่คุณป้อนเคยรั่วไหล กรุณาเลือกรหัสผ่านอื่น",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata ต้องเป็นออบเจ็กต์หรือ undefined",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"จำเป็นต้องระบุ refillAmount เมื่อระบุ refillInterval",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"จำเป็นต้องระบุ refillInterval เมื่อระบุ refillAmount",
+	USER_BANNED: "ผู้ใช้ถูกแบน",
+	UNAUTHORIZED_SESSION: "เซสชันไม่ได้รับอนุญาตหรือไม่ถูกต้อง",
+	KEY_NOT_FOUND: "ไม่พบคีย์ API",
+	KEY_DISABLED: "คีย์ API ถูกปิดใช้งาน",
+	KEY_EXPIRED: "คีย์ API หมดอายุแล้ว",
+	USAGE_EXCEEDED: "คีย์ API ถึงขีดจำกัดการใช้งานแล้ว",
+	KEY_NOT_RECOVERABLE: "ไม่สามารถกู้คืนคีย์ API ได้",
+	EXPIRES_IN_IS_TOO_SMALL: "expiresIn น้อยกว่าค่าต่ำสุดที่กำหนดไว้ล่วงหน้า",
+	EXPIRES_IN_IS_TOO_LARGE: "expiresIn มากกว่าค่าสูงสุดที่กำหนดไว้ล่วงหน้า",
+	INVALID_REMAINING: "จำนวนครั้งที่เหลือมากเกินไปหรือน้อยเกินไป",
+	INVALID_PREFIX_LENGTH: "ความยาวของคำนำหน้ามากเกินไปหรือน้อยเกินไป",
+	INVALID_NAME_LENGTH: "ความยาวของชื่อมากเกินไปหรือน้อยเกินไป",
+	METADATA_DISABLED: "metadata ถูกปิดใช้งาน",
+	RATE_LIMIT_EXCEEDED: "เกินขีดจำกัดอัตราคำขอแล้ว",
+	NO_VALUES_TO_UPDATE: "ไม่มีค่าให้อัปเดต",
+	KEY_DISABLED_EXPIRATION: "การกำหนดวันหมดอายุของคีย์แบบกำหนดเองถูกปิดใช้งาน",
+	INVALID_API_KEY: "คีย์ API ไม่ถูกต้อง",
+	INVALID_USER_ID_FROM_API_KEY: "ID ผู้ใช้จากคีย์ API ไม่ถูกต้อง",
+	INVALID_REFERENCE_ID_FROM_API_KEY: "ID อ้างอิงจากคีย์ API ไม่ถูกต้อง",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"getter ของคีย์ API ส่งคืนประเภทคีย์ที่ไม่ถูกต้อง ต้องเป็น string",
+	SERVER_ONLY_PROPERTY:
+		"พร็อพเพอร์ตี้ที่คุณพยายามตั้งค่าสามารถตั้งค่าได้จากอินสแตนซ์ยืนยันตัวตนฝั่งเซิร์ฟเวอร์เท่านั้น",
+	FAILED_TO_UPDATE_API_KEY: "อัปเดตคีย์ API ไม่สำเร็จ",
+	NAME_REQUIRED: "จำเป็นต้องระบุชื่อคีย์ API",
+	ORGANIZATION_ID_REQUIRED: "จำเป็นต้องระบุ ID องค์กรสำหรับคีย์ API ที่องค์กรเป็นเจ้าของ",
+	USER_NOT_MEMBER_OF_ORGANIZATION: "คุณไม่ได้เป็นสมาชิกขององค์กรที่เป็นเจ้าของคีย์ API นี้",
+	INSUFFICIENT_API_KEY_PERMISSIONS: "คุณไม่ได้รับอนุญาตให้ดำเนินการนี้กับคีย์ API ขององค์กร",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND: "ไม่พบการกำหนดค่า api-key เริ่มต้น",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"คีย์ API ที่องค์กรเป็นเจ้าของต้องใช้ปลั๊กอินองค์กร กรุณาติดตั้งและกำหนดค่าปลั๊กอินองค์กร",
+	// CIBA plugin
+	INVALID_SCOPE: "ขอบเขตที่ร้องขอต้องมี 'openid'",
+	RESOURCE_DROPS_OPENID: "ทรัพยากรที่ร้องขอไม่อนุญาตให้ใช้ขอบเขต 'openid'",
+	UNAPPROVED_RESOURCE: "ทรัพยากรที่ร้องขอไม่ได้รับการอนุมัติสำหรับคำขอนี้",
+	INVALID_BINDING_MESSAGE: "binding_message ต้องเป็นข้อความธรรมดา",
+	UNKNOWN_USER_ID: "ไม่พบผู้ใช้ที่ระบุด้วย hint",
+	EXACTLY_ONE_HINT:
+		"ต้องระบุ login_hint, id_token_hint หรือ login_hint_token เพียงอย่างใดอย่างหนึ่งเท่านั้น",
+	UNSUPPORTED_HINT: "รองรับเฉพาะ login_hint เท่านั้น",
+	UNSUPPORTED_DELIVERY_MODE:
+		"ไคลเอนต์ไม่ได้ลงทะเบียนสำหรับโหมดการส่งมอบที่เซิร์ฟเวอร์นี้รองรับ",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"จำเป็นต้องระบุ client_notification_token สำหรับการส่งมอบแบบ ping",
+	INVALID_AUTH_REQ_ID: "auth_req_id ไม่ถูกต้องหรือถูกใช้ไปแล้ว",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id หมดอายุแล้ว",
+	UNKNOWN_REQUEST: "คำขอเข้าสู่ระบบนี้ไม่ถูกต้อง หมดอายุแล้ว หรือถูกส่งไปยังบัญชีอื่น",
+	SCOPE_NOT_REQUESTED: "ขอบเขตที่อนุมัติต้องอยู่ในขอบเขตที่ร้องขอ",
+	INVALID_AUTHORIZATION_DETAILS:
+		"authorization_details มีรูปแบบไม่ถูกต้อง เป็นประเภทที่ไม่รองรับ หรือไม่ถูกต้องสำหรับประเภทนั้น",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"ไม่รับ authorization_details เมื่อโพลเอนด์พอยต์โทเคน",
+	INVALID_ACTOR: "ผู้กระทำของคำขอนี้ไม่ใช่เคลม act ที่ถูกต้องตาม RFC 8693",
+	UNSUPPORTED_ACR:
+		'acr หรือ "0" เมื่อไม่ได้ระบุ ไม่อยู่ใน acrValuesSupported ของผู้ให้บริการ',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "ยังไม่ได้เปิดใช้ Single Logout",
+	INVALID_LOGOUT_RESPONSE: "LogoutResponse ไม่ถูกต้อง",
+	INVALID_LOGOUT_REQUEST: "LogoutRequest ไม่ถูกต้อง",
+	LOGOUT_FAILED_AT_IDP: "ออกจากระบบที่ IdP ไม่สำเร็จ",
+	IDP_SLO_NOT_SUPPORTED: "IdP ไม่รองรับ Single Logout Service",
+	SAML_PROVIDER_NOT_FOUND: "ไม่พบผู้ให้บริการ SAML",
+	CERT_SOURCE_MISSING:
+		"samlConfig ต้องมีใบรับรองสำหรับลงนาม (cert หรือ idpMetadata.cert) หรือเอกสาร XML ของ idpMetadata.metadata",
 };

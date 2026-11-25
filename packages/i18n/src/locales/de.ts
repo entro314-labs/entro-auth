@@ -65,6 +65,7 @@ export const de: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"Die POST-Methode erfordert, dass deferSessionRefresh in der Sitzungskonfiguration aktiviert ist",
 	BODY_MUST_BE_AN_OBJECT: "Body muss ein Objekt sein",
+	TOO_MANY_REQUESTS: "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
 	// Email OTP plugin
 	OTP_EXPIRED: "Der Code ist abgelaufen",
 	INVALID_OTP: "Der Code ist ungültig",
@@ -275,6 +276,7 @@ export const de: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "Für die Registrierung ist eine Einladung erforderlich",
 	INVALID_INVITATION: "Die Einladung ist ungültig oder abgelaufen",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST: "Sie dürfen die Warteliste nicht verwalten",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Der Passkey-Origin ist nicht konfiguriert. Setzen Sie die Option `origin` des Passkey-Plugins oder konfigurieren Sie `baseURL`.",
@@ -350,4 +352,90 @@ export const de: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"Das eingegebene Passwort wurde kompromittiert. Bitte wählen Sie ein anderes Passwort.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata muss ein Objekt oder undefined sein",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillAmount ist erforderlich, wenn refillInterval angegeben ist",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillInterval ist erforderlich, wenn refillAmount angegeben ist",
+	USER_BANNED: "Benutzer ist gesperrt",
+	UNAUTHORIZED_SESSION: "Nicht autorisierte oder ungültige Sitzung",
+	KEY_NOT_FOUND: "API-Schlüssel nicht gefunden",
+	KEY_DISABLED: "API-Schlüssel ist deaktiviert",
+	KEY_EXPIRED: "API-Schlüssel ist abgelaufen",
+	USAGE_EXCEEDED: "API-Schlüssel hat sein Nutzungslimit erreicht",
+	KEY_NOT_RECOVERABLE: "API-Schlüssel kann nicht wiederhergestellt werden",
+	EXPIRES_IN_IS_TOO_SMALL:
+		"expiresIn ist kleiner als der vordefinierte Mindestwert.",
+	EXPIRES_IN_IS_TOO_LARGE:
+		"expiresIn ist größer als der vordefinierte Höchstwert.",
+	INVALID_REMAINING:
+		"Die verbleibende Anzahl ist entweder zu groß oder zu klein.",
+	INVALID_PREFIX_LENGTH: "Die Präfixlänge ist entweder zu groß oder zu klein.",
+	INVALID_NAME_LENGTH: "Die Namenslänge ist entweder zu groß oder zu klein.",
+	METADATA_DISABLED: "Metadaten sind deaktiviert.",
+	RATE_LIMIT_EXCEEDED: "Anfragelimit überschritten.",
+	NO_VALUES_TO_UPDATE: "Keine Werte zum Aktualisieren.",
+	KEY_DISABLED_EXPIRATION:
+		"Benutzerdefinierte Ablaufwerte für Schlüssel sind deaktiviert.",
+	INVALID_API_KEY: "Ungültiger API-Schlüssel.",
+	INVALID_USER_ID_FROM_API_KEY:
+		"Die Benutzer-ID aus dem API-Schlüssel ist ungültig.",
+	INVALID_REFERENCE_ID_FROM_API_KEY:
+		"Die Referenz-ID aus dem API-Schlüssel ist ungültig.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"Der Getter des API-Schlüssels hat einen ungültigen Schlüsseltyp zurückgegeben. Erwartet wurde string.",
+	SERVER_ONLY_PROPERTY:
+		"Die Eigenschaft, die Sie festlegen möchten, kann nur über die Auth-Instanz des Servers festgelegt werden.",
+	FAILED_TO_UPDATE_API_KEY: "API-Schlüssel konnte nicht aktualisiert werden",
+	NAME_REQUIRED: "Der Name des API-Schlüssels ist erforderlich.",
+	ORGANIZATION_ID_REQUIRED:
+		"Für organisationseigene API-Schlüssel ist die Organisations-ID erforderlich.",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"Sie sind kein Mitglied der Organisation, der dieser API-Schlüssel gehört.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"Sie haben keine Berechtigung, diese Aktion für API-Schlüssel der Organisation durchzuführen.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"Keine Standardkonfiguration für api-key gefunden.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"Für organisationseigene API-Schlüssel ist das Organization-Plugin erforderlich. Bitte installieren und konfigurieren Sie das Organization-Plugin.",
+	// CIBA plugin
+	INVALID_SCOPE: "Der angeforderte Scope muss 'openid' enthalten",
+	RESOURCE_DROPS_OPENID:
+		"Die angeforderten Ressourcen lassen den Scope 'openid' nicht zu",
+	UNAPPROVED_RESOURCE:
+		"Die angeforderte Ressource wurde für diese Anfrage nicht genehmigt",
+	INVALID_BINDING_MESSAGE: "binding_message muss reiner Text sein",
+	UNKNOWN_USER_ID:
+		"Der durch den Hinweis identifizierte Benutzer wurde nicht gefunden",
+	EXACTLY_ONE_HINT:
+		"Genau eines von login_hint, id_token_hint oder login_hint_token ist erforderlich",
+	UNSUPPORTED_HINT: "Nur login_hint wird unterstützt",
+	UNSUPPORTED_DELIVERY_MODE:
+		"Der Client ist für keinen Zustellmodus registriert, den dieser Server unterstützt",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"client_notification_token ist für die Zustellung per ping erforderlich",
+	INVALID_AUTH_REQ_ID: "auth_req_id ist ungültig oder wurde bereits verwendet",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id ist abgelaufen",
+	UNKNOWN_REQUEST:
+		"Diese Anmeldeanfrage ist ungültig, abgelaufen oder wurde an ein anderes Konto gesendet",
+	SCOPE_NOT_REQUESTED:
+		"Die genehmigten Scopes müssen zu den angeforderten Scopes gehören",
+	INVALID_AUTHORIZATION_DETAILS:
+		"authorization_details sind fehlerhaft formatiert, haben einen nicht unterstützten Typ oder sind für ihren Typ ungültig",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"authorization_details wird bei der Abfrage des Token-Endpunkts nicht akzeptiert",
+	INVALID_ACTOR:
+		"Der Akteur für diese Anfrage ist kein gültiger act-Claim nach RFC 8693",
+	UNSUPPORTED_ACR:
+		'Der acr-Wert, oder "0", wenn keiner angegeben ist, ist nicht in acrValuesSupported des Anbieters enthalten',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Single Logout ist nicht aktiviert",
+	INVALID_LOGOUT_RESPONSE: "Ungültige LogoutResponse",
+	INVALID_LOGOUT_REQUEST: "Ungültiger LogoutRequest",
+	LOGOUT_FAILED_AT_IDP: "Abmeldung beim IdP fehlgeschlagen",
+	IDP_SLO_NOT_SUPPORTED: "Der IdP unterstützt keinen Single Logout Service",
+	SAML_PROVIDER_NOT_FOUND: "SAML-Anbieter nicht gefunden",
+	CERT_SOURCE_MISSING:
+		"samlConfig erfordert entweder ein Signaturzertifikat (cert oder idpMetadata.cert) oder ein XML-Dokument in idpMetadata.metadata.",
 };

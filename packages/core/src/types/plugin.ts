@@ -80,10 +80,16 @@ export type EntroAuthPlugin = EntroAuthPluginErrorCodePart & {
 				| void
 		  >)
 		| undefined;
+	/**
+	 * Called with every response the handler answers, the ones given before
+	 * any endpoint ran included: a refusal by the origin check or the rate
+	 * limiter. `request` is the request it answers.
+	 */
 	onResponse?:
 		| ((
 				response: Response,
 				ctx: AuthContext,
+				request: Request,
 		  ) => Promise<{
 				response: Response;
 		  } | void>)

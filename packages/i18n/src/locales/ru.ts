@@ -63,6 +63,7 @@ export const ru: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"Для метода POST в настройках сессии должен быть включён deferSessionRefresh",
 	BODY_MUST_BE_AN_OBJECT: "Тело запроса должно быть объектом",
+	TOO_MANY_REQUESTS: "Слишком много запросов. Повторите попытку позже.",
 	// Email OTP plugin
 	OTP_EXPIRED: "Срок действия кода истёк",
 	INVALID_OTP: "Неверный код",
@@ -273,6 +274,8 @@ export const ru: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "Для регистрации требуется приглашение",
 	INVALID_INVITATION: "Приглашение недействительно или его срок действия истёк",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST:
+		"У вас нет прав на управление списком ожидания",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Origin для ключей доступа не настроен. Задайте параметр `origin` плагина passkey или настройте `baseURL`.",
@@ -344,4 +347,87 @@ export const ru: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"Введённый вами пароль был скомпрометирован. Выберите другой пароль.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "Значение metadata должно быть объектом или undefined",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"Параметр refillAmount обязателен, если указан refillInterval",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"Параметр refillInterval обязателен, если указан refillAmount",
+	USER_BANNED: "Пользователь заблокирован",
+	UNAUTHORIZED_SESSION: "Неавторизованная или недействительная сессия",
+	KEY_NOT_FOUND: "API-ключ не найден",
+	KEY_DISABLED: "API-ключ отключён",
+	KEY_EXPIRED: "Срок действия API-ключа истёк",
+	USAGE_EXCEEDED: "API-ключ достиг лимита использования",
+	KEY_NOT_RECOVERABLE: "API-ключ невозможно восстановить",
+	EXPIRES_IN_IS_TOO_SMALL:
+		"Значение expiresIn меньше предопределённого минимального значения.",
+	EXPIRES_IN_IS_TOO_LARGE:
+		"Значение expiresIn больше предопределённого максимального значения.",
+	INVALID_REMAINING: "Оставшееся количество слишком велико или слишком мало.",
+	INVALID_PREFIX_LENGTH: "Длина префикса слишком велика или слишком мала.",
+	INVALID_NAME_LENGTH: "Длина названия слишком велика или слишком мала.",
+	METADATA_DISABLED: "Поле metadata отключено.",
+	RATE_LIMIT_EXCEEDED: "Превышен лимит запросов.",
+	NO_VALUES_TO_UPDATE: "Нет значений для обновления.",
+	KEY_DISABLED_EXPIRATION:
+		"Произвольные значения срока действия ключа отключены.",
+	INVALID_API_KEY: "Недействительный API-ключ.",
+	INVALID_USER_ID_FROM_API_KEY: "ID пользователя из API-ключа недействителен.",
+	INVALID_REFERENCE_ID_FROM_API_KEY:
+		"Ссылочный ID из API-ключа недействителен.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"Геттер API-ключа вернул ключ недопустимого типа. Ожидался string.",
+	SERVER_ONLY_PROPERTY:
+		"Свойство, которое вы пытаетесь задать, можно задать только из серверного экземпляра auth.",
+	FAILED_TO_UPDATE_API_KEY: "Не удалось обновить API-ключ",
+	NAME_REQUIRED: "Название API-ключа обязательно.",
+	ORGANIZATION_ID_REQUIRED:
+		"Для API-ключей, принадлежащих организации, требуется ID организации.",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"Вы не являетесь участником организации, которой принадлежит этот API-ключ.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"У вас нет разрешения на выполнение этого действия с API-ключами организации.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"Конфигурация api-key по умолчанию не найдена.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"Для API-ключей, принадлежащих организации, требуется плагин organization. Установите и настройте плагин organization.",
+	// CIBA plugin
+	INVALID_SCOPE: "Запрошенный scope должен включать 'openid'",
+	RESOURCE_DROPS_OPENID: "Запрошенные ресурсы не допускают scope 'openid'",
+	UNAPPROVED_RESOURCE: "Запрошенный ресурс не был одобрен для этого запроса",
+	INVALID_BINDING_MESSAGE:
+		"Значение binding_message должно быть простым текстом",
+	UNKNOWN_USER_ID: "Пользователь, на которого указывает подсказка, не найден",
+	EXACTLY_ONE_HINT:
+		"Требуется ровно один из параметров: login_hint, id_token_hint или login_hint_token",
+	UNSUPPORTED_HINT: "Поддерживается только login_hint",
+	UNSUPPORTED_DELIVERY_MODE:
+		"Клиент не зарегистрирован для режима доставки, поддерживаемого этим сервером",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"Для доставки в режиме ping требуется client_notification_token",
+	INVALID_AUTH_REQ_ID:
+		"Значение auth_req_id недействительно или уже использовано",
+	EXPIRED_AUTH_REQ_ID: "Срок действия auth_req_id истёк",
+	UNKNOWN_REQUEST:
+		"Этот запрос на вход недействителен, истёк или был отправлен другой учётной записи",
+	SCOPE_NOT_REQUESTED:
+		"Одобренные значения scope должны входить в число запрошенных",
+	INVALID_AUTHORIZATION_DETAILS:
+		"Значение authorization_details имеет неверный формат, неподдерживаемый тип или недопустимо для своего типа",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"Параметр authorization_details не принимается при опросе эндпоинта токена",
+	INVALID_ACTOR:
+		"Актор этого запроса не является допустимым утверждением act по RFC 8693",
+	UNSUPPORTED_ACR:
+		'Значение acr, или "0", если оно не указано, отсутствует в acrValuesSupported провайдера',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Single Logout не включён",
+	INVALID_LOGOUT_RESPONSE: "Недопустимый LogoutResponse",
+	INVALID_LOGOUT_REQUEST: "Недопустимый LogoutRequest",
+	LOGOUT_FAILED_AT_IDP: "Не удалось выполнить выход на стороне IdP",
+	IDP_SLO_NOT_SUPPORTED: "IdP не поддерживает Single Logout Service",
+	SAML_PROVIDER_NOT_FOUND: "Провайдер SAML не найден",
+	CERT_SOURCE_MISSING:
+		"Для samlConfig требуется сертификат подписи (cert или idpMetadata.cert) либо XML-документ idpMetadata.metadata.",
 };

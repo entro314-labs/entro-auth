@@ -62,6 +62,7 @@ export const nl: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"De POST-methode vereist dat deferSessionRefresh is ingeschakeld in de sessieconfiguratie",
 	BODY_MUST_BE_AN_OBJECT: "Body moet een object zijn",
+	TOO_MANY_REQUESTS: "Te veel verzoeken. Probeer het later opnieuw.",
 	// Email OTP plugin
 	OTP_EXPIRED: "De code is verlopen",
 	INVALID_OTP: "De code is ongeldig",
@@ -262,6 +263,7 @@ export const nl: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "Er is een uitnodiging nodig om je te registreren",
 	INVALID_INVITATION: "De uitnodiging is ongeldig of verlopen",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST: "Je mag de wachtlijst niet beheren",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"De passkey-origin is niet geconfigureerd. Stel de optie `origin` van de passkey-plugin in of configureer `baseURL`.",
@@ -333,4 +335,89 @@ export const nl: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"Het ingevoerde wachtwoord is gecompromitteerd. Kies een ander wachtwoord.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata moet een object of undefined zijn",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillAmount is verplicht wanneer refillInterval is opgegeven",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillInterval is verplicht wanneer refillAmount is opgegeven",
+	USER_BANNED: "Gebruiker is geblokkeerd",
+	UNAUTHORIZED_SESSION: "Niet-geautoriseerde of ongeldige sessie",
+	KEY_NOT_FOUND: "API-sleutel niet gevonden",
+	KEY_DISABLED: "API-sleutel is uitgeschakeld",
+	KEY_EXPIRED: "API-sleutel is verlopen",
+	USAGE_EXCEEDED: "API-sleutel heeft de gebruikslimiet bereikt",
+	KEY_NOT_RECOVERABLE: "API-sleutel kan niet worden hersteld",
+	EXPIRES_IN_IS_TOO_SMALL:
+		"expiresIn is kleiner dan de vooraf gedefinieerde minimumwaarde.",
+	EXPIRES_IN_IS_TOO_LARGE:
+		"expiresIn is groter dan de vooraf gedefinieerde maximumwaarde.",
+	INVALID_REMAINING: "Het resterende aantal is te groot of te klein.",
+	INVALID_PREFIX_LENGTH: "De lengte van het prefix is te groot of te klein.",
+	INVALID_NAME_LENGTH: "De lengte van de naam is te groot of te klein.",
+	METADATA_DISABLED: "Metadata is uitgeschakeld.",
+	RATE_LIMIT_EXCEEDED: "Verzoeklimiet overschreden.",
+	NO_VALUES_TO_UPDATE: "Geen waarden om bij te werken.",
+	KEY_DISABLED_EXPIRATION:
+		"Aangepaste verloopwaarden voor sleutels zijn uitgeschakeld.",
+	INVALID_API_KEY: "Ongeldige API-sleutel.",
+	INVALID_USER_ID_FROM_API_KEY:
+		"De gebruikers-id uit de API-sleutel is ongeldig.",
+	INVALID_REFERENCE_ID_FROM_API_KEY:
+		"De referentie-id uit de API-sleutel is ongeldig.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"De getter van de API-sleutel gaf een ongeldig sleuteltype terug. Verwacht werd string.",
+	SERVER_ONLY_PROPERTY:
+		"De eigenschap die je probeert in te stellen, kan alleen vanuit de auth-instantie van de server worden ingesteld.",
+	FAILED_TO_UPDATE_API_KEY: "API-sleutel bijwerken mislukt",
+	NAME_REQUIRED: "De naam van de API-sleutel is verplicht.",
+	ORGANIZATION_ID_REQUIRED:
+		"Organisatie-ID is verplicht voor API-sleutels die eigendom zijn van een organisatie.",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"Je bent geen lid van de organisatie die eigenaar is van deze API-sleutel.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"Je mag deze actie niet uitvoeren op API-sleutels van de organisatie.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"Geen standaardconfiguratie voor api-key gevonden.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"De organization-plugin is verplicht voor API-sleutels die eigendom zijn van een organisatie. Installeer en configureer de organization-plugin.",
+	// CIBA plugin
+	INVALID_SCOPE: "De gevraagde scope moet 'openid' bevatten",
+	RESOURCE_DROPS_OPENID:
+		"De gevraagde resources staan de scope 'openid' niet toe",
+	UNAPPROVED_RESOURCE:
+		"De gevraagde resource is niet goedgekeurd voor dit verzoek",
+	INVALID_BINDING_MESSAGE: "binding_message moet platte tekst zijn",
+	UNKNOWN_USER_ID:
+		"De gebruiker die door de hint wordt aangeduid, is niet gevonden",
+	EXACTLY_ONE_HINT:
+		"Precies één van login_hint, id_token_hint of login_hint_token is verplicht",
+	UNSUPPORTED_HINT: "Alleen login_hint wordt ondersteund",
+	UNSUPPORTED_DELIVERY_MODE:
+		"De client is niet geregistreerd voor een aflevermodus die deze server ondersteunt",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"client_notification_token is verplicht voor aflevering via ping",
+	INVALID_AUTH_REQ_ID: "auth_req_id is ongeldig of is al gebruikt",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id is verlopen",
+	UNKNOWN_REQUEST:
+		"Dit aanmeldverzoek is ongeldig, verlopen of naar een ander account gestuurd",
+	SCOPE_NOT_REQUESTED:
+		"De goedgekeurde scopes moeten tot de gevraagde scopes behoren",
+	INVALID_AUTHORIZATION_DETAILS:
+		"authorization_details zijn onjuist opgemaakt, van een niet-ondersteund type of ongeldig voor hun type",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"authorization_details wordt niet geaccepteerd bij het pollen van het token-endpoint",
+	INVALID_ACTOR:
+		"De actor voor dit verzoek is geen geldige act-claim volgens RFC 8693",
+	UNSUPPORTED_ACR:
+		'De acr, of "0" als er geen is opgegeven, staat niet in de acrValuesSupported van de provider',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Single Logout is niet ingeschakeld",
+	INVALID_LOGOUT_RESPONSE: "Ongeldige LogoutResponse",
+	INVALID_LOGOUT_REQUEST: "Ongeldig LogoutRequest",
+	LOGOUT_FAILED_AT_IDP: "Afmelden bij de IdP mislukt",
+	IDP_SLO_NOT_SUPPORTED: "De IdP ondersteunt geen Single Logout Service",
+	SAML_PROVIDER_NOT_FOUND: "SAML-provider niet gevonden",
+	CERT_SOURCE_MISSING:
+		"samlConfig vereist een ondertekeningscertificaat (cert of idpMetadata.cert) of een XML-document in idpMetadata.metadata.",
 };

@@ -63,6 +63,7 @@ export const tr: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"POST yöntemi, oturum yapılandırmasında deferSessionRefresh seçeneğinin etkinleştirilmesini gerektirir",
 	BODY_MUST_BE_AN_OBJECT: "İstek gövdesi bir nesne olmalıdır",
+	TOO_MANY_REQUESTS: "Çok fazla istek. Lütfen daha sonra tekrar deneyin.",
 	// Email OTP plugin
 	OTP_EXPIRED: "Kodun süresi doldu",
 	INVALID_OTP: "Kod geçersiz",
@@ -255,6 +256,7 @@ export const tr: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "Kaydolmak için davet gerekli",
 	INVALID_INVITATION: "Davet geçerli değil veya süresi dolmuş",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST: "Bekleme listesini yönetme izniniz yok",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Geçiş anahtarı kökeni yapılandırılmamış. passkey eklentisinin `origin` seçeneğini ayarlayın veya `baseURL` değerini yapılandırın.",
@@ -326,4 +328,84 @@ export const tr: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"Girdiğiniz şifre ele geçirilmiş. Farklı bir şifre seçin.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata bir nesne veya undefined olmalıdır",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillInterval sağlandığında refillAmount gerekli",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillAmount sağlandığında refillInterval gerekli",
+	USER_BANNED: "Kullanıcı yasaklandı",
+	UNAUTHORIZED_SESSION: "Yetkisiz veya geçersiz oturum",
+	KEY_NOT_FOUND: "API anahtarı bulunamadı",
+	KEY_DISABLED: "API anahtarı devre dışı",
+	KEY_EXPIRED: "API anahtarının süresi doldu",
+	USAGE_EXCEEDED: "API anahtarı kullanım sınırına ulaştı",
+	KEY_NOT_RECOVERABLE: "API anahtarı kurtarılamaz",
+	EXPIRES_IN_IS_TOO_SMALL:
+		"expiresIn, önceden tanımlanmış asgari değerden küçük.",
+	EXPIRES_IN_IS_TOO_LARGE:
+		"expiresIn, önceden tanımlanmış azami değerden büyük.",
+	INVALID_REMAINING: "Kalan kullanım sayısı çok büyük veya çok küçük.",
+	INVALID_PREFIX_LENGTH: "Önek uzunluğu çok büyük veya çok küçük.",
+	INVALID_NAME_LENGTH: "Ad uzunluğu çok büyük veya çok küçük.",
+	METADATA_DISABLED: "Meta veriler devre dışı.",
+	RATE_LIMIT_EXCEEDED: "İstek sınırı aşıldı.",
+	NO_VALUES_TO_UPDATE: "Güncellenecek değer yok.",
+	KEY_DISABLED_EXPIRATION:
+		"Anahtarlar için özel süre sonu değerleri devre dışı.",
+	INVALID_API_KEY: "Geçersiz API anahtarı.",
+	INVALID_USER_ID_FROM_API_KEY: "API anahtarındaki kullanıcı kimliği geçersiz.",
+	INVALID_REFERENCE_ID_FROM_API_KEY:
+		"API anahtarındaki referans kimliği geçersiz.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"API anahtarı getter'ı geçersiz bir anahtar türü döndürdü. string bekleniyordu.",
+	SERVER_ONLY_PROPERTY:
+		"Ayarlamaya çalıştığınız özellik yalnızca sunucudaki auth örneğinden ayarlanabilir.",
+	FAILED_TO_UPDATE_API_KEY: "API anahtarı güncellenemedi",
+	NAME_REQUIRED: "API anahtarı adı gerekli.",
+	ORGANIZATION_ID_REQUIRED:
+		"Kuruluşa ait API anahtarları için kuruluş ID'si gerekli.",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"Bu API anahtarının sahibi olan kuruluşun üyesi değilsiniz.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"Kuruluş API anahtarlarında bu işlemi gerçekleştirme izniniz yok.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"Varsayılan api-key yapılandırması bulunamadı.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"Kuruluşa ait API anahtarları için organization eklentisi gerekli. Organization eklentisini kurun ve yapılandırın.",
+	// CIBA plugin
+	INVALID_SCOPE: "İstenen kapsam 'openid' içermelidir",
+	RESOURCE_DROPS_OPENID: "İstenen kaynaklar 'openid' kapsamına izin vermiyor",
+	UNAPPROVED_RESOURCE: "İstenen kaynak bu istek için onaylanmadı",
+	INVALID_BINDING_MESSAGE: "binding_message düz metin olmalıdır",
+	UNKNOWN_USER_ID: "İpucuyla belirtilen kullanıcı bulunamadı",
+	EXACTLY_ONE_HINT:
+		"login_hint, id_token_hint veya login_hint_token değerlerinden tam olarak biri gerekli",
+	UNSUPPORTED_HINT: "Yalnızca login_hint destekleniyor",
+	UNSUPPORTED_DELIVERY_MODE:
+		"İstemci, bu sunucunun desteklediği bir teslim modu için kayıtlı değil",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"ping teslimi için client_notification_token gerekli",
+	INVALID_AUTH_REQ_ID: "auth_req_id geçersiz veya daha önce kullanılmış",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id süresi doldu",
+	UNKNOWN_REQUEST:
+		"Bu oturum açma isteği geçersiz, süresi dolmuş veya başka bir hesaba gönderilmiş",
+	SCOPE_NOT_REQUESTED:
+		"Onaylanan kapsamlar istenen kapsamlar arasında olmalıdır",
+	INVALID_AUTHORIZATION_DETAILS:
+		"authorization_details hatalı biçimlendirilmiş, desteklenmeyen bir türde veya türü için geçersiz",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"Token uç noktası sorgulanırken authorization_details kabul edilmez",
+	INVALID_ACTOR: "Bu isteğin aktörü geçerli bir RFC 8693 act talebi değil",
+	UNSUPPORTED_ACR:
+		'acr değeri veya belirtilmediğinde "0", sağlayıcının acrValuesSupported değerleri arasında yok',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Tekli oturum kapatma etkin değil",
+	INVALID_LOGOUT_RESPONSE: "Geçersiz LogoutResponse",
+	INVALID_LOGOUT_REQUEST: "Geçersiz LogoutRequest",
+	LOGOUT_FAILED_AT_IDP: "IdP tarafında oturum kapatma başarısız oldu",
+	IDP_SLO_NOT_SUPPORTED: "IdP, tekli oturum kapatma hizmetini desteklemiyor",
+	SAML_PROVIDER_NOT_FOUND: "SAML sağlayıcısı bulunamadı",
+	CERT_SOURCE_MISSING:
+		"samlConfig için bir imzalama sertifikası (cert veya idpMetadata.cert) ya da idpMetadata.metadata XML belgesi gerekir.",
 };

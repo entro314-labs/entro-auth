@@ -1,5 +1,8 @@
+import { API_KEY_ERROR_CODES } from "@entro314labs/entro-auth-api-key";
+import { CIBA_ERROR_CODES } from "@entro314labs/entro-auth-ciba";
 import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
 import { passkey } from "@entro314labs/entro-auth-passkey";
+import { SAML_ERROR_CODES } from "@entro314labs/entro-auth-sso";
 import {
 	admin,
 	anonymous,
@@ -575,10 +578,13 @@ describe("i18n plugin", async () => {
 				.$ERROR_CODES,
 			...oauthPopup().$ERROR_CODES,
 			...haveIBeenPwned().$ERROR_CODES,
+			...API_KEY_ERROR_CODES,
+			...CIBA_ERROR_CODES,
+			...SAML_ERROR_CODES,
 		});
 
 		it("has a message for every code of the library and its plugins in every locale", () => {
-			expect(codes.length).toBeGreaterThan(200);
+			expect(codes.length).toBeGreaterThan(280);
 			for (const [locale, dict] of Object.entries(locales)) {
 				for (const code of codes) {
 					const message = (dict as Record<string, string | undefined>)[code];
@@ -716,6 +722,114 @@ describe("i18n plugin", async () => {
 					code: "SECOND_FACTOR_REQUIRED",
 					message: locales.el.SECOND_FACTOR_REQUIRED,
 				},
+			});
+		});
+	});
+
+	/**
+	 * The rate limiter and the origin check answer before any endpoint, where
+	 * no hook runs; the plugin translates those from the response itself.
+	 */
+	describe("refusals before an endpoint", () => {
+		it("translates the rate limiter's answer", async () => {
+			const { auth: instance } = await getTestInstance({
+				rateLimit: { enabled: true, window: 60, max: 2 },
+				plugins: [i18n({ translations: locales, defaultLocale: "en" })],
+			});
+			const ask = () =>
+				instance.handler(
+					new Request("http://localhost:3000/api/auth/ok", {
+						headers: { "accept-language": "de" },
+					}),
+				);
+			await ask();
+			await ask();
+			const limited = await ask();
+			expect(limited.status).toBe(429);
+			expect(limited.headers.get("x-retry-after")).toEqual(expect.any(String));
+			expect(await limited.json()).toMatchObject({
+				code: "TOO_MANY_REQUESTS",
+				message: locales.de.TOO_MANY_REQUESTS,
+			});
+		});
+
+		it("translates the origin check's refusal, from a cookie when that is the strategy", async () => {
+			const { auth: instance, testUser } = await getTestInstance({
+				advanced: { disableOriginCheck: false },
+				plugins: [
+					i18n({
+						translations: locales,
+						defaultLocale: "en",
+						detection: ["cookie"],
+					}),
+				],
+			});
+			const refused = await instance.handler(
+				new Request("http://localhost:3000/api/auth/sign-in/email", {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						origin: "http://localhost:3000",
+						cookie: "locale=el",
+					},
+					body: JSON.stringify({
+						email: testUser.email,
+						password: testUser.password,
+						callbackURL: "https://elsewhere.example/landing",
+					}),
+				}),
+			);
+			expect(refused.status).toBe(403);
+			expect(await refused.json()).toMatchObject({
+				code: "INVALID_CALLBACK_URL",
+				message: locales.el.INVALID_CALLBACK_URL,
+			});
+		});
+
+		it("leaves an endpoint's answer as its own hook translated it", async () => {
+			const {
+				auth: instance,
+				signInWithTestUser,
+				db,
+				testUser,
+			} = await getTestInstance({
+				user: {
+					additionalFields: { locale: { type: "string", required: false } },
+				},
+				plugins: [
+					i18n({
+						translations: locales,
+						defaultLocale: "en",
+						detection: ["session", "header"],
+					}),
+				],
+			});
+			const { headers } = await signInWithTestUser();
+			await db.update({
+				model: "user",
+				where: [{ field: "email", value: testUser.email }],
+				update: { locale: "el" },
+			});
+			// The account says Greek; the browser says German. The endpoint's
+			// hook knows the account, and its choice is not translated again.
+			const refused = await instance.handler(
+				new Request("http://localhost:3000/api/auth/change-password", {
+					method: "POST",
+					headers: {
+						"content-type": "application/json",
+						origin: "http://localhost:3000",
+						"accept-language": "de",
+						cookie: headers.get("cookie") ?? "",
+					},
+					body: JSON.stringify({
+						currentPassword: "not the password",
+						newPassword: "another-password-123",
+					}),
+				}),
+			);
+			expect(await refused.json()).toMatchObject({
+				code: "INVALID_PASSWORD",
+				message: locales.el.INVALID_PASSWORD,
 			});
 		});
 	});

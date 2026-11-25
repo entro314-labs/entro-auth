@@ -63,6 +63,7 @@ export const sv: TranslationDictionary = {
 	METHOD_NOT_ALLOWED_DEFER_SESSION_REQUIRED:
 		"POST-metoden kräver att deferSessionRefresh är aktiverat i sessionskonfigurationen",
 	BODY_MUST_BE_AN_OBJECT: "Body måste vara ett objekt",
+	TOO_MANY_REQUESTS: "För många förfrågningar. Försök igen senare.",
 	// Email OTP plugin
 	OTP_EXPIRED: "Koden har gått ut",
 	INVALID_OTP: "Koden är ogiltig",
@@ -262,6 +263,8 @@ export const sv: TranslationDictionary = {
 	// Waitlist plugin
 	INVITATION_REQUIRED: "En inbjudan krävs för att registrera sig",
 	INVALID_INVITATION: "Inbjudan är ogiltig eller har gått ut",
+	NOT_ALLOWED_TO_MANAGE_WAITLIST:
+		"Du har inte behörighet att hantera väntelistan",
 	// Passkey plugin
 	ORIGIN_NOT_CONFIGURED:
 		"Passkey-origin är inte konfigurerad. Ange alternativet `origin` för passkey-pluginet eller konfigurera `baseURL`.",
@@ -335,4 +338,88 @@ export const sv: TranslationDictionary = {
 	// Have I Been Pwned plugin
 	PASSWORD_COMPROMISED:
 		"Lösenordet du angav har komprometterats. Välj ett annat lösenord.",
+	// API key plugin
+	INVALID_METADATA_TYPE: "metadata måste vara ett objekt eller undefined",
+	REFILL_AMOUNT_AND_INTERVAL_REQUIRED:
+		"refillAmount krävs när refillInterval anges",
+	REFILL_INTERVAL_AND_AMOUNT_REQUIRED:
+		"refillInterval krävs när refillAmount anges",
+	USER_BANNED: "Användaren är spärrad",
+	UNAUTHORIZED_SESSION: "Obehörig eller ogiltig session",
+	KEY_NOT_FOUND: "API-nyckeln hittades inte",
+	KEY_DISABLED: "API-nyckeln är inaktiverad",
+	KEY_EXPIRED: "API-nyckeln har gått ut",
+	USAGE_EXCEEDED: "API-nyckeln har nått sin användningsgräns",
+	KEY_NOT_RECOVERABLE: "API-nyckeln kan inte återställas",
+	EXPIRES_IN_IS_TOO_SMALL:
+		"expiresIn är mindre än det fördefinierade minimivärdet.",
+	EXPIRES_IN_IS_TOO_LARGE:
+		"expiresIn är större än det fördefinierade maxvärdet.",
+	INVALID_REMAINING:
+		"Det återstående antalet är antingen för stort eller för litet.",
+	INVALID_PREFIX_LENGTH: "Prefixlängden är antingen för stor eller för liten.",
+	INVALID_NAME_LENGTH: "Namnlängden är antingen för stor eller för liten.",
+	METADATA_DISABLED: "Metadata är inaktiverat.",
+	RATE_LIMIT_EXCEEDED: "Anropsgränsen har överskridits.",
+	NO_VALUES_TO_UPDATE: "Inga värden att uppdatera.",
+	KEY_DISABLED_EXPIRATION:
+		"Anpassade utgångsvärden för nycklar är inaktiverade.",
+	INVALID_API_KEY: "Ogiltig API-nyckel.",
+	INVALID_USER_ID_FROM_API_KEY: "Användar-id från API-nyckeln är ogiltigt.",
+	INVALID_REFERENCE_ID_FROM_API_KEY:
+		"Referens-id från API-nyckeln är ogiltigt.",
+	INVALID_API_KEY_GETTER_RETURN_TYPE:
+		"API-nyckelns getter returnerade en ogiltig nyckeltyp. Förväntade string.",
+	SERVER_ONLY_PROPERTY:
+		"Egenskapen du försöker ange kan bara anges från serverns auth-instans.",
+	FAILED_TO_UPDATE_API_KEY: "Misslyckades med att uppdatera API-nyckel",
+	NAME_REQUIRED: "API-nyckelns namn krävs.",
+	ORGANIZATION_ID_REQUIRED:
+		"Organisations-ID krävs för API-nycklar som ägs av en organisation.",
+	USER_NOT_MEMBER_OF_ORGANIZATION:
+		"Du är inte medlem i organisationen som äger den här API-nyckeln.",
+	INSUFFICIENT_API_KEY_PERMISSIONS:
+		"Du har inte behörighet att utföra den här åtgärden på organisationens API-nycklar.",
+	NO_DEFAULT_API_KEY_CONFIGURATION_FOUND:
+		"Ingen standardkonfiguration för api-key hittades.",
+	ORGANIZATION_PLUGIN_REQUIRED:
+		"Organization-pluginet krävs för API-nycklar som ägs av en organisation. Installera och konfigurera organization-pluginet.",
+	// CIBA plugin
+	INVALID_SCOPE: "Det begärda omfånget måste innehålla 'openid'",
+	RESOURCE_DROPS_OPENID:
+		"De begärda resurserna tillåter inte omfånget 'openid'",
+	UNAPPROVED_RESOURCE:
+		"Den begärda resursen godkändes inte för den här begäran",
+	INVALID_BINDING_MESSAGE: "binding_message måste vara oformaterad text",
+	UNKNOWN_USER_ID: "Användaren som anges av tipset hittades inte",
+	EXACTLY_ONE_HINT:
+		"Exakt en av login_hint, id_token_hint eller login_hint_token krävs",
+	UNSUPPORTED_HINT: "Endast login_hint stöds",
+	UNSUPPORTED_DELIVERY_MODE:
+		"Klienten är inte registrerad för något leveransläge som den här servern stöder",
+	NOTIFICATION_TOKEN_REQUIRED:
+		"client_notification_token krävs för leverans via ping",
+	INVALID_AUTH_REQ_ID: "auth_req_id är ogiltigt eller har redan använts",
+	EXPIRED_AUTH_REQ_ID: "auth_req_id har gått ut",
+	UNKNOWN_REQUEST:
+		"Den här inloggningsbegäran är ogiltig, har gått ut eller skickades till ett annat konto",
+	SCOPE_NOT_REQUESTED:
+		"De godkända omfången måste finnas bland de begärda omfången",
+	INVALID_AUTHORIZATION_DETAILS:
+		"authorization_details är felaktigt utformade, av en typ som inte stöds eller ogiltiga för sin typ",
+	AUTHORIZATION_DETAILS_ON_POLL:
+		"authorization_details accepteras inte vid avfrågning av token-slutpunkten",
+	INVALID_ACTOR:
+		"Aktören för den här begäran är inte ett giltigt act-claim enligt RFC 8693",
+	UNSUPPORTED_ACR:
+		'acr, eller "0" när ingen anges, finns inte i leverantörens acrValuesSupported',
+	// SSO plugin
+	SINGLE_LOGOUT_NOT_ENABLED: "Single Logout är inte aktiverat",
+	INVALID_LOGOUT_RESPONSE: "Ogiltig LogoutResponse",
+	INVALID_LOGOUT_REQUEST: "Ogiltig LogoutRequest",
+	LOGOUT_FAILED_AT_IDP: "Utloggningen misslyckades hos IdP",
+	IDP_SLO_NOT_SUPPORTED: "IdP stöder inte Single Logout Service",
+	SAML_PROVIDER_NOT_FOUND: "SAML-leverantör hittades inte",
+	CERT_SOURCE_MISSING:
+		"samlConfig kräver antingen ett signeringscertifikat (cert eller idpMetadata.cert) eller ett XML-dokument i idpMetadata.metadata.",
 };

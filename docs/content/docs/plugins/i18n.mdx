@@ -52,7 +52,12 @@ Entro Auth already provides English error messages by default, so you only need 
 
 The package ships with ready-to-use translations for 23 languages, so you don't need to write translations from scratch. Import `locales` from `@entro314labs/entro-auth-i18n` to use them.
 
-They cover every code of the core and of the plugins in the main package (two-factor, email OTP, organization, admin, phone number, username, waitlist, anonymous, multi-session, generic OAuth, device authorization, captcha, OAuth popup, Have I Been Pwned), and those of the [passkey](/docs/plugins/passkey) plugin: 237 messages a language. The codes of the API key, CIBA and SSO plugins, and the protocol errors of the OAuth provider, are answered in English until you add them. The translations were not reviewed by native speakers; override any message you would word differently.
+They cover every code the core and these plugins declare: the ones in the main package (two-factor, email OTP, organization, admin, phone number, username, waitlist, anonymous, multi-session, generic OAuth, device authorization, captcha, OAuth popup, Have I Been Pwned), and the [passkey](/docs/plugins/passkey), [API key](/docs/plugins/api-key) and [CIBA](/docs/plugins/ciba) plugins. That is 294 messages a language. The translations were not reviewed by native speakers; override any message you would word differently.
+
+Two kinds of error stay in English:
+
+* **OAuth error responses**, on purpose: the `error` and `error_description` of the [OAuth provider](/docs/plugins/oauth-provider) and of anything that speaks OAuth to a client. Client software reads them, and RFC 6749 keeps `error_description` to ASCII.
+* **Most errors of the [SSO](/docs/plugins/sso) plugin.** The packs hold its seven single-logout codes. Its other errors carry a code written where they are raised, or a message alone, and most reach the browser as a redirect with `error=<code>`, where your own page words the message.
 
 | Code | Language             |
 | ---- | -------------------- |
@@ -343,4 +348,5 @@ A custom function to detect the locale when using the `"callback"` detection str
 * If the detected locale is not in the translations dictionary, the plugin falls back to `defaultLocale`.
 * If no locale can be detected from any strategy, the plugin falls back to `defaultLocale` (defaults to `"en"`).
 * Non-error responses are never modified by this plugin.
-* An error is translated whether the endpoint or a before hook threw it. A request that is refused before it reaches an endpoint, by the rate limiter or the origin check, is answered in English.
+* An error is translated whether the endpoint or a before hook threw it.
+* A request refused before it reaches an endpoint, by the rate limiter (`TOO_MANY_REQUESTS`) or the origin check, is translated too. No endpoint ran for it, so only the `header` and `cookie` strategies can say which language: `session` and `callback` are passed over, and the default locale is used when neither of the other two is configured or matches.
