@@ -105,7 +105,7 @@
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.1",
     "tailwindcss-animate": "catalog:tailwind",
-    "typesense": "^3.2.0",
+    "typesense": "^3.3.0",
     "typesense-fumadocs-adapter": "^0.5.0",
     "unist-util-visit": "^5.2.0",
     "vaul": "^1.1.2",
