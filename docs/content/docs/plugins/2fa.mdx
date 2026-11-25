@@ -498,7 +498,9 @@ A wrong code leaves the session as it was and counts toward the account's lockou
 
 It stays the same session under a new token: its id and expiry are kept, and what was issued in it, such as an OAuth access token from the [OAuth provider](/docs/plugins/oauth-provider) or `mcp`, stays valid. The old token stops working, so a client that stores the token itself takes the new one from the answer.
 
-This is the only way such an account renews its session. The endpoints that renew one for a single factor, [`/renew-session`](/docs/concepts/session-management#making-a-session-fresh-again) (a password) and `/email-otp/renew-session` (an emailed code), refuse an account with 2FA on with `SECOND_FACTOR_REQUIRED` (403).
+Turning 2FA on or off renews the session the same way: `enable` when it turns 2FA on at once, the first code that finishes a setup, and `disable` answer with a new token for the same session. A `databaseHooks.session.update.before` hook that refuses the renewal leaves the session on its token; the change to 2FA stands.
+
+Checking a code is the only way an account with 2FA on makes its session fresh again. The endpoints that renew one for a single factor, [`/renew-session`](/docs/concepts/session-management#making-a-session-fresh-again) (a password) and `/email-otp/renew-session` (an emailed code), refuse an account with 2FA on with `SECOND_FACTOR_REQUIRED` (403).
 
 ### Trusted Devices
 

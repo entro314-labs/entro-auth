@@ -7,7 +7,6 @@ import {
 } from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
 import { assertFreshSession, sessionMiddleware } from "../../../api";
-import { setSessionCookie } from "../../../cookies";
 import type { SymmetricDecryptOptions } from "../../../crypto";
 import { symmetricDecrypt } from "../../../crypto";
 import { parseUserOutput } from "../../../db/schema";
@@ -25,6 +24,7 @@ import type {
 	TwoFactorTable,
 	UserWithTwoFactor,
 } from "../types";
+import { renewSessionAfterChange } from "../utils";
 import {
 	assertTwoFactorNotLocked,
 	recordTwoFactorFailure,
@@ -453,17 +453,15 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				},
 			);
 			if (turnedOn !== "unchanged") {
-				const newSession = await ctx.context.internalAdapter.createSession(
-					user.id,
-					false,
+				const renewed = await renewSessionAfterChange(
+					ctx,
 					activeSession,
+					turnedOn,
 				);
-				await setSessionCookie(ctx, { session: newSession, user: turnedOn });
-				await ctx.context.internalAdapter.deleteSession(activeSession.token);
-				// The session was replaced and the user changed. `valid` would answer
-				// with both as they were when the call came in.
+				// The token and the user changed. `valid` would answer with both
+				// as they were when the call came in.
 				return ctx.json({
-					token: newSession.token,
+					token: renewed.token,
 					user: parseUserOutput(ctx.context.options, turnedOn),
 				});
 			}

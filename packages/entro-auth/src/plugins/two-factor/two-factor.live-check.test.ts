@@ -59,7 +59,7 @@ async function enrolled() {
 				body: JSON.stringify(body),
 			}),
 		);
-	// Turning it on answers with the session that replaces the one that asked.
+	// Turning it on answers with the new token of the session that asked.
 	const turnedOn = await post(
 		"/two-factor/verify-totp",
 		{ code: await code() },

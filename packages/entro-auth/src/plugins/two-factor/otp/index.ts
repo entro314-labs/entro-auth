@@ -8,7 +8,6 @@ import {
 	BASE_ERROR_CODES,
 } from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
-import { setSessionCookie } from "../../../cookies";
 import {
 	constantTimeEqual,
 	generateRandomString,
@@ -25,7 +24,7 @@ import type {
 	TwoFactorTable,
 	UserWithTwoFactor,
 } from "../types";
-import { defaultKeyHasher } from "../utils";
+import { defaultKeyHasher, renewSessionAfterChange } from "../utils";
 import {
 	assertTwoFactorNotLocked,
 	discardUnfinishedEnrollment,
@@ -400,20 +399,13 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 						const updatedUser = await claim.updateUser({
 							twoFactorEnabled: true,
 						});
-						const newSession = await ctx.context.internalAdapter.createSession(
-							session.user.id,
-							false,
+						const renewed = await renewSessionAfterChange(
+							ctx,
 							session.session,
-						);
-						await setSessionCookie(ctx, {
-							session: newSession,
-							user: updatedUser,
-						});
-						await ctx.context.internalAdapter.deleteSession(
-							session.session.token,
+							updatedUser,
 						);
 						return ctx.json({
-							token: newSession.token,
+							token: renewed.token,
 							user: parseUserOutput(ctx.context.options, updatedUser),
 						});
 					}

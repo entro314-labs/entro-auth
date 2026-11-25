@@ -534,15 +534,35 @@ describe("turning two-factor on with a passkey", () => {
 	});
 
 	it("turns on once the signed-in person uses the passkey", async () => {
-		const { testUser, session, answer, isOn, row, password, signedInAs } =
-			await started();
+		const {
+			ctx,
+			user,
+			testUser,
+			session,
+			answer,
+			isOn,
+			row,
+			password,
+			signedInAs,
+		} = await started();
+		const sessions = async () =>
+			(await ctx.internalAdapter.listSessions(user.id))
+				.map(({ id, token }) => ({ id, token }))
+				.sort((a, b) => a.id.localeCompare(b.id));
+		const before = await sessions();
 
 		const proved = await answer(session.headers, "ada-key");
 
 		expect(proved.status).toBe(200);
 		expect(await isOn()).toBe(true);
 		expect((await row())?.verified).toBe(true);
-		// The session was rotated, and this browser holds the new one.
+		// The session got a new token and stayed the same session, so what
+		// was issued in it stays valid; this browser holds the new token.
+		const after = await sessions();
+		expect(after.map(({ id }) => id)).toEqual(before.map(({ id }) => id));
+		expect(after.map(({ token }) => token)).not.toEqual(
+			before.map(({ token }) => token),
+		);
 		expect(await signedInAs(session.headers)).toBe(testUser.email);
 		expect((await password()).body).toMatchObject({
 			twoFactorRedirect: true,

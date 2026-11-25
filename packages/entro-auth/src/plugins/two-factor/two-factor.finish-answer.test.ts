@@ -7,13 +7,13 @@ import { twoFactor } from ".";
 import type { TwoFactorTable } from "./types";
 
 /**
- * Finishing a setup turns two-factor on and replaces the session. The answer
- * has to describe what is true afterwards: a client that reads the user from
- * it would otherwise show two-factor as off, and one that keeps the token
- * would hold the token of a session that no longer exists.
+ * Finishing a setup turns two-factor on and gives the session a new token. The
+ * answer has to describe what is true afterwards: a client that reads the user
+ * from it would otherwise show two-factor as off, and one that keeps the token
+ * would hold one that no longer works.
  */
 describe("the answer of the verify-totp call that finishes a setup", () => {
-	it("carries the user with two-factor on and the token of the new session", async () => {
+	it("carries the user with two-factor on and the session's new token", async () => {
 		const { auth, client, testUser, cookieSetter } = await getTestInstance({
 			secret: DEFAULT_SECRET,
 			plugins: [twoFactor()],
@@ -50,11 +50,13 @@ describe("the answer of the verify-totp call that finishes a setup", () => {
 
 		expect(answer.error).toBeNull();
 		expect(answer.data?.user.twoFactorEnabled).toBe(true);
-		// The session the call was made with is gone; the answer names the new one.
+		// The token the call was made with is dead; the answer names the new
+		// one, and it is the same session.
 		expect(
 			await ctx.internalAdapter.findSession(before.data!.session.token),
 		).toBeNull();
 		const named = await ctx.internalAdapter.findSession(answer.data!.token);
 		expect(named?.user.id).toBe(before.data!.user.id);
+		expect(named?.session.id).toBe(before.data!.session.id);
 	});
 });
