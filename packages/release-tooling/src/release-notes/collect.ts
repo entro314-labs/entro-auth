@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import * as semver from "semver";
 import * as z from "zod";
 import {
@@ -24,8 +23,13 @@ interface PRInfo {
 	files: string[];
 }
 
+interface ChangesetFile {
+	id: string;
+	path: string;
+}
+
 interface ChangesetSnapshot {
-	ids: string[];
+	files: ChangesetFile[];
 	ref: string;
 }
 
@@ -33,13 +37,6 @@ const packageVersionSchema = z.object({ version: z.string() });
 
 function gitShow(ref: string, path: string): string {
 	return runGit(["show", `${ref}:${path}`]);
-}
-
-function readFileFromRef(path: string, branch: string): string {
-	if (branch) {
-		return gitShow(branch, path);
-	}
-	return readFileSync(path, "utf-8");
 }
 
 function refHasPath(ref: string, path: string): boolean {
@@ -222,6 +219,8 @@ function toReleaseTitle(line: string): string {
 }
 
 function findChangesetSourcePR(id: string, ref: string): number | null {
+	// A pull request adds a changeset at the root of `.changeset/`; versioning
+	// a prerelease moves it to `.changeset/pre/` later.
 	const subject = runGit([
 		"log",
 		"--diff-filter=A",
@@ -237,33 +236,60 @@ function findChangesetSourcePR(id: string, ref: string): number | null {
 }
 
 const ignoredChangesetFiles = new Set(["README", "config"]);
-const changesetIdPattern = /^[A-Za-z0-9_-]+$/;
+const changesetPathPattern = /^\.changeset\/(?:pre\/)?([A-Za-z0-9_-]+)\.md$/;
 
-function isChangesetId(value: string): boolean {
-	return !ignoredChangesetFiles.has(value) && changesetIdPattern.test(value);
+function changesetFilesFromPaths(paths: string): ChangesetFile[] {
+	return paths.split("\n").flatMap((line) => {
+		const path = line.trim();
+		const id = path.match(changesetPathPattern)?.[1];
+		return id && !ignoredChangesetFiles.has(id) ? [{ id, path }] : [];
+	});
 }
 
-function changesetIdsFromPaths(paths: string): string[] {
-	return paths
-		.split("\n")
-		.map((file) => file.trim())
-		.filter(Boolean)
-		.map((file) => file.replace(/^\.changeset\//, "").replace(/\.md$/, ""))
-		.filter(isChangesetId);
+function listChangesetFiles(ref: string): ChangesetFile[] {
+	return changesetFilesFromPaths(
+		runGit(["ls-tree", "-r", "--name-only", ref, ".changeset/"]),
+	);
 }
 
-export function findPendingChangesets(ref: string): string[] {
-	const files = runGit(["ls-tree", "-r", "--name-only", ref, ".changeset/"]);
-	const changesets = changesetIdsFromPaths(files).sort();
-	if (!refHasPath(ref, ".changeset/pre.json")) return changesets;
+/**
+ * Lists the changesets that earlier prereleases already versioned, as of
+ * `ref`, or returns `null` when `ref` is not in pre-release mode.
+ *
+ * Changesets 3 moves them to `.changeset/pre/`. Changesets 2 kept them in
+ * `.changeset/` and listed their ids in `pre.json`; prerelease tags it
+ * versioned are still read, for example as the previous beta.
+ */
+function findVersionedPrereleaseChangesets(
+	ref: string,
+): ChangesetFile[] | null {
+	if (!refHasPath(ref, ".changeset/pre.json")) return null;
 
 	const prerelease = parseSchema(
 		prereleaseStateSchema,
 		JSON.parse(gitShow(ref, ".changeset/pre.json")),
 		`Invalid changeset pre-release state at ${ref}`,
 	);
-	const consumed = new Set(prerelease.changesets);
-	return changesets.filter((changeset) => !consumed.has(changeset));
+	const files = listChangesetFiles(ref);
+	const listed = prerelease.changesets;
+	if (listed) {
+		const versioned = new Set(listed);
+		return files.filter(
+			(file) =>
+				file.path === `.changeset/${file.id}.md` && versioned.has(file.id),
+		);
+	}
+	return files.filter((file) => file.path.startsWith(".changeset/pre/"));
+}
+
+export function findPendingChangesets(ref: string): string[] {
+	const versioned = new Set(
+		findVersionedPrereleaseChangesets(ref)?.map((file) => file.path),
+	);
+	return listChangesetFiles(ref)
+		.filter((file) => !versioned.has(file.path))
+		.map((file) => file.id)
+		.sort();
 }
 
 function readPackageVersion(ref: string): string | null {
@@ -287,8 +313,8 @@ function findDeletedChangesets(
 		"--",
 		".changeset/",
 	]);
-	const ids = changesetIdsFromPaths(deletedFiles);
-	return ids.length > 0 ? { ids, ref: parentRef } : null;
+	const files = changesetFilesFromPaths(deletedFiles);
+	return files.length > 0 ? { files, ref: parentRef } : null;
 }
 
 function listCommits(range: string, path: string): string[] {
@@ -357,12 +383,11 @@ function findConsumedChangesets(
 }
 
 function findCurrentChangesets(ref: string): ChangesetSnapshot | null {
-	const files = runGit(["ls-tree", "-r", "--name-only", ref, ".changeset/"]);
-	const ids = changesetIdsFromPaths(files);
-	return ids.length > 0 ? { ids, ref } : null;
+	const files = listChangesetFiles(ref);
+	return files.length > 0 ? { files, ref } : null;
 }
 
-/** Build a map of PR number to changeset description from .changeset/ files and pre.json. */
+/** Build a map of PR number to changeset description from the changesets the release versioned. */
 function buildChangesetIndex(
 	ref: string,
 	previousTag: string,
@@ -376,33 +401,16 @@ function buildChangesetIndex(
 	const orphans: ChangesetEntry[] = [];
 	const byDescription = new Map<string, ChangesetEntry>();
 
-	const ids = new Set<string>();
 	const baseRef = ref || "HEAD";
-	let effectiveRef = baseRef;
+	const versioned = findVersionedPrereleaseChangesets(baseRef);
+	const snapshot = versioned
+		? { files: versioned, ref: baseRef }
+		: (findConsumedChangesets(baseRef, previousTag, version) ??
+			findCurrentChangesets(baseRef));
+	const effectiveRef = snapshot?.ref ?? baseRef;
 
-	const hasPreJSON = refHasPath(baseRef, ".changeset/pre.json");
-	if (hasPreJSON) {
-		const raw = readFileFromRef(".changeset/pre.json", baseRef);
-		const preJSON = parseSchema(
-			prereleaseStateSchema,
-			JSON.parse(raw),
-			`Invalid changeset pre-release state at ${baseRef}`,
-		);
-		for (const id of preJSON.changesets.filter(isChangesetId)) ids.add(id);
-	}
-
-	if (!hasPreJSON) {
-		const snapshot =
-			findConsumedChangesets(baseRef, previousTag, version) ??
-			findCurrentChangesets(baseRef);
-		if (snapshot) {
-			effectiveRef = snapshot.ref;
-			for (const id of snapshot.ids) ids.add(id);
-		}
-	}
-
-	for (const id of ids) {
-		const content = readFileFromRef(`.changeset/${id}.md`, effectiveRef);
+	for (const { id, path } of snapshot?.files ?? []) {
+		const content = gitShow(effectiveRef, path);
 		const { packages, description } = parseChangesetFile(content);
 		if (!description) continue;
 
@@ -495,23 +503,16 @@ export function buildPackageMetadata(
 	return metadata;
 }
 
-/** Load changeset IDs from the previous beta's pre.json to exclude from orphans. */
+/** Load the changeset IDs the previous beta versioned, to exclude from orphans. */
 function loadPreviousPrereleaseChangesets(version: string): Set<string> {
 	const preMatch = version.match(/^(.+)-(beta|alpha|rc)\.(\d+)$/);
 	if (!preMatch || Number(preMatch[3]) === 0) return new Set();
 
 	const channel = preMatch[2];
 	const prevTag = `v${preMatch[1]}-${channel}.${Number(preMatch[3]) - 1}`;
-	if (!refHasPath(prevTag, ".changeset/pre.json")) {
-		return new Set();
-	}
-
-	const prevPre = parseSchema(
-		prereleaseStateSchema,
-		JSON.parse(gitShow(prevTag, ".changeset/pre.json")),
-		`Invalid changeset pre-release state at ${prevTag}`,
+	return new Set(
+		findVersionedPrereleaseChangesets(prevTag)?.map((file) => file.id),
 	);
-	return new Set(prevPre.changesets);
 }
 
 /**

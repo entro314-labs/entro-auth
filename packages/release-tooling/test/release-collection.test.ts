@@ -156,30 +156,59 @@ function writeFixtureFile(
 	writeFileSync(file, content);
 }
 
-function createChangesetStateFixture(
-	changesets: string[],
-	consumed?: string[],
-): string {
-	const workspace = mkdtempSync(resolve(tmpdir(), "release-changesets-"));
+function createFixtureRepository(prefix: string): string {
+	const workspace = mkdtempSync(resolve(tmpdir(), prefix));
 	git(workspace, ["init", "--initial-branch=main"]);
 	git(workspace, ["config", "user.email", "release-test@example.com"]);
 	git(workspace, ["config", "user.name", "Release Test"]);
 	git(workspace, ["config", "commit.gpgsign", "false"]);
+	git(workspace, ["config", "tag.gpgsign", "false"]);
+	return workspace;
+}
+
+function changesetContent(bump: string, description: string): string {
+	return [
+		"---",
+		`"@entro314labs/entro-auth": ${bump}`,
+		"---",
+		"",
+		description,
+	].join("\n");
+}
+
+/**
+ * Where a pre-release keeps the changesets it already versioned: changesets 3
+ * moves them to `.changeset/pre/`, changesets 2 listed them in `pre.json`.
+ */
+type PrereleaseLayout = "pre-directory" | "pre-json";
+
+function createChangesetStateFixture(
+	changesets: string[],
+	consumed?: string[],
+	layout: PrereleaseLayout = "pre-directory",
+): string {
+	const workspace = createFixtureRepository("release-changesets-");
 	writeFixtureFile(workspace, ".changeset/README.md", "# Changesets");
 	for (const changeset of changesets) {
+		const versioned =
+			layout === "pre-directory" && consumed?.includes(changeset);
 		writeFixtureFile(
 			workspace,
-			`.changeset/${changeset}.md`,
-			["---", '"@entro314labs/entro-auth": patch', "---", "", changeset].join(
-				"\n",
-			),
+			versioned
+				? `.changeset/pre/${changeset}.md`
+				: `.changeset/${changeset}.md`,
+			changesetContent("patch", changeset),
 		);
 	}
 	if (consumed) {
 		writeFixtureFile(
 			workspace,
 			".changeset/pre.json",
-			JSON.stringify({ changesets: consumed }),
+			JSON.stringify(
+				layout === "pre-json"
+					? { mode: "pre", tag: "beta", changesets: consumed }
+					: { mode: "pre", tag: "beta" },
+			),
 		);
 	}
 	git(workspace, ["add", "."]);
@@ -204,11 +233,7 @@ function createReleaseWithFollowUpCommit(options: ReleaseFixtureOptions = {}): {
 	commitRef: string;
 	workspace: string;
 } {
-	const workspace = mkdtempSync(resolve(tmpdir(), "release-collection-"));
-	git(workspace, ["init", "--initial-branch=main"]);
-	git(workspace, ["config", "user.email", "release-test@example.com"]);
-	git(workspace, ["config", "user.name", "Release Test"]);
-	git(workspace, ["config", "commit.gpgsign", "false"]);
+	const workspace = createFixtureRepository("release-collection-");
 
 	writeFixtureFile(
 		workspace,
@@ -425,29 +450,190 @@ describe("release changeset readiness", () => {
 		}
 	});
 
-	it("accepts changesets already consumed by a prerelease", () => {
-		const workspace = createChangesetStateFixture(
-			["included-change"],
-			["included-change"],
-		);
+	describe.each<PrereleaseLayout>(["pre-directory", "pre-json"])(
+		"with versioned changesets in the %s layout",
+		(layout) => {
+			it("accepts changesets already consumed by a prerelease", () => {
+				const workspace = createChangesetStateFixture(
+					["included-change"],
+					["included-change"],
+					layout,
+				);
+				try {
+					const result = checkReleaseChangesets(workspace);
+					expect(result.status, result.stderr).toBe(0);
+				} finally {
+					rmSync(workspace, { recursive: true });
+				}
+			});
+
+			it("rejects new changesets added after a prerelease", () => {
+				const workspace = createChangesetStateFixture(
+					["included-change", "pending-change"],
+					["included-change"],
+					layout,
+				);
+				try {
+					const result = checkReleaseChangesets(workspace);
+					expect(result.status).toBe(1);
+					expect(result.stderr).toContain("pending-change");
+					expect(result.stderr).not.toContain("included-change");
+				} finally {
+					rmSync(workspace, { recursive: true });
+				}
+			});
+		},
+	);
+});
+
+function commitAll(workspace: string, message: string): void {
+	git(workspace, ["add", "-A"]);
+	git(workspace, ["commit", "-m", message]);
+}
+
+function setPackageVersion(workspace: string, version: string): void {
+	writeFixtureFile(
+		workspace,
+		"packages/entro-auth/package.json",
+		JSON.stringify({ name: "@entro314labs/entro-auth", version }),
+	);
+}
+
+function createPrereleaseFixture(): string {
+	const workspace = createFixtureRepository("release-prerelease-");
+	setPackageVersion(workspace, "1.0.0");
+	writeFixtureFile(workspace, "packages/entro-auth/README.md", "# Entro Auth");
+	writeFixtureFile(workspace, ".changeset/README.md", "# Changesets");
+	commitAll(workspace, "chore: initialize release fixture");
+	git(workspace, ["tag", "v1.0.0"]);
+	return workspace;
+}
+
+function mergePullRequest(
+	workspace: string,
+	prNumber: number,
+	description: string,
+): void {
+	writeFixtureFile(
+		workspace,
+		`.changeset/pr-${prNumber}.md`,
+		changesetContent("minor", description),
+	);
+	writeFixtureFile(
+		workspace,
+		`packages/entro-auth/src/change-${prNumber}.ts`,
+		"export {};",
+	);
+	commitAll(workspace, `feat(session): change ${prNumber} (#${prNumber})`);
+}
+
+/** Versions a beta the way `changeset version` does in pre-release mode. */
+function versionBeta(
+	workspace: string,
+	version: string,
+	layout: PrereleaseLayout,
+	versioned: string[],
+): void {
+	if (layout === "pre-directory") {
+		mkdirSync(resolve(workspace, ".changeset/pre"), { recursive: true });
+		for (const id of versioned) {
+			if (existsSync(resolve(workspace, `.changeset/${id}.md`))) {
+				git(workspace, [
+					"mv",
+					`.changeset/${id}.md`,
+					`.changeset/pre/${id}.md`,
+				]);
+			}
+		}
+	}
+	writeFixtureFile(
+		workspace,
+		".changeset/pre.json",
+		JSON.stringify(
+			layout === "pre-json"
+				? { mode: "pre", tag: "beta", changesets: versioned }
+				: { mode: "pre", tag: "beta" },
+		),
+	);
+	setPackageVersion(workspace, version);
+	commitAll(workspace, `chore: version packages ${version}`);
+	git(workspace, ["tag", `v${version}`]);
+}
+
+describe("prerelease changeset collection", () => {
+	it("collects a beta from the changesets moved to .changeset/pre/", () => {
+		const workspace = createPrereleaseFixture();
 		try {
-			const result = checkReleaseChangesets(workspace);
+			mergePullRequest(workspace, 42, "Pin sessions to a device.");
+			versionBeta(workspace, "1.1.0-beta.0", "pre-directory", ["pr-42"]);
+
+			const result = collectReleaseNotes("1.1.0-beta.0", {
+				branch: "HEAD",
+				workspace,
+			});
+
 			expect(result.status, result.stderr).toBe(0);
+			expect(result.stdout).toContain("Pin sessions to a device.");
+			expect(result.stdout).toContain('"prNumber": 42');
 		} finally {
 			rmSync(workspace, { recursive: true });
 		}
 	});
 
-	it("rejects new changesets added after a prerelease", () => {
-		const workspace = createChangesetStateFixture(
-			["included-change", "pending-change"],
-			["included-change"],
-		);
+	it("leaves out orphans that a beta versioned with pre.json already released", () => {
+		const workspace = createPrereleaseFixture();
 		try {
-			const result = checkReleaseChangesets(workspace);
-			expect(result.status).toBe(1);
-			expect(result.stderr).toContain("pending-change");
-			expect(result.stderr).not.toContain("included-change");
+			writeFixtureFile(
+				workspace,
+				".changeset/orphan-note.md",
+				changesetContent("patch", "Released in the first beta."),
+			);
+			commitAll(workspace, "chore: add a changeset without a pull request");
+			mergePullRequest(workspace, 42, "Pin sessions to a device.");
+			versionBeta(workspace, "1.1.0-beta.0", "pre-json", [
+				"orphan-note",
+				"pr-42",
+			]);
+			mergePullRequest(workspace, 50, "Rotate device keys.");
+			versionBeta(workspace, "1.1.0-beta.1", "pre-directory", [
+				"orphan-note",
+				"pr-42",
+				"pr-50",
+			]);
+
+			const result = collectReleaseNotes("1.1.0-beta.1", {
+				branch: "HEAD",
+				workspace,
+			});
+
+			expect(result.status, result.stderr).toBe(0);
+			expect(result.stdout).toContain("Rotate device keys.");
+			expect(result.stdout).not.toContain("Released in the first beta.");
+			expect(result.stdout).not.toContain("Pin sessions to a device.");
+		} finally {
+			rmSync(workspace, { recursive: true });
+		}
+	});
+
+	it("collects a stable release from the changesets it deletes from .changeset/pre/", () => {
+		const workspace = createPrereleaseFixture();
+		try {
+			mergePullRequest(workspace, 42, "Pin sessions to a device.");
+			versionBeta(workspace, "1.1.0-beta.0", "pre-directory", ["pr-42"]);
+			rmSync(resolve(workspace, ".changeset/pre"), { recursive: true });
+			rmSync(resolve(workspace, ".changeset/pre.json"));
+			setPackageVersion(workspace, "1.1.0");
+			commitAll(workspace, "chore: version packages 1.1.0");
+			git(workspace, ["tag", "v1.1.0"]);
+
+			const result = collectReleaseNotes("1.1.0", {
+				branch: "HEAD",
+				workspace,
+			});
+
+			expect(result.status, result.stderr).toBe(0);
+			expect(result.stdout).toContain("Pin sessions to a device.");
+			expect(result.stdout).toContain('"prNumber": 42');
 		} finally {
 			rmSync(workspace, { recursive: true });
 		}
