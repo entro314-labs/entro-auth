@@ -21,6 +21,7 @@ import {
 import { originCheck } from "../middlewares";
 import { createEmailVerificationToken } from "./email-verification";
 import {
+	assertFreshSession,
 	getSessionFromCtx,
 	isStateful,
 	sensitiveSessionMiddleware,
@@ -776,6 +777,12 @@ export const changeEmail = createAuthEndpoint(
 			throw APIError.fromStatus("BAD_REQUEST", {
 				message: "Verification email isn't enabled",
 			});
+		}
+
+		// Unless the current address has to confirm, the session is the only
+		// proof that its owner is asking, so it has to have signed in recently.
+		if (!canSendConfirmation) {
+			assertFreshSession(ctx, ctx.context.session.session);
 		}
 
 		const existingUser =

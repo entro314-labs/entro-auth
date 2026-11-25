@@ -66,6 +66,8 @@ A change email link only works for the account that requested it and does not si
 For added security, you can require users to confirm the change via their **current** email before
 the verification email is sent to the new address. To do this, provide the `sendChangeEmailConfirmation` function.
 
+Without it, the session is the only proof that the owner is asking, so `changeEmail` needs a [fresh session](/docs/concepts/session-management#session-freshness): one that signed in longer ago than `session.freshAge` is refused with `SESSION_NOT_FRESH` (403). When the current address confirms, any live session may ask.
+
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
 import { sendEmail } from './email'; // your email sending function
