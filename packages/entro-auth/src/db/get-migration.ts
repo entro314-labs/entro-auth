@@ -571,6 +571,10 @@ export function matchType(
  * refusal is delivered: executing callers get an {@link UnsafeMigrationError},
  * read-only callers get the plan plus the same message in `unsafeChanges`.
  *
+ * `ifNotExists` writes every statement so that it can be run again: `IF NOT
+ * EXISTS` on each table, column and index. It is PostgreSQL's alone; the
+ * other databases cannot add a column only when it is missing.
+ *
  * @throws {UnsafeMigrationError} when a required column cannot be migrated
  * safely and `throwOnUnsafe` is left on.
  * @throws {EntroAuthError} when an index definition conflicts with an
@@ -578,7 +582,10 @@ export function matchType(
  */
 export async function getMigrations(
 	config: EntroAuthOptions,
-	{ throwOnUnsafe = true }: { throwOnUnsafe?: boolean } = {},
+	{
+		throwOnUnsafe = true,
+		ifNotExists = false,
+	}: { throwOnUnsafe?: boolean; ifNotExists?: boolean } = {},
 ) {
 	const {
 		schema: entroAuthSchema,
@@ -611,6 +618,12 @@ export async function getMigrations(
 			"Only kysely adapter is supported for migrations. You can use `generate` command to generate the schema, if you're using a different adapter.",
 		);
 		process.exit(1);
+	}
+
+	if (ifNotExists && dbType !== "postgres") {
+		throw new EntroAuthError(
+			`Statements with IF NOT EXISTS are written for PostgreSQL only: ${dbType} cannot add a column only when it is missing.`,
+		);
 	}
 
 	let target: MigrationTarget;
@@ -1072,6 +1085,7 @@ export async function getMigrations(
 				}
 
 				const built = builder.addColumn(fieldName, type, (col) => {
+					if (ifNotExists) col = col.ifNotExists();
 					col = field.required !== false ? col.notNull() : col;
 					if (field.references) {
 						col = col
@@ -1172,7 +1186,7 @@ export async function getMigrations(
 					deferredIndexes.push(builder);
 				}
 			}
-			migrations.push(dbT);
+			migrations.push(ifNotExists ? dbT.ifNotExists() : dbT);
 		}
 	}
 
@@ -1188,7 +1202,7 @@ export async function getMigrations(
 	}
 
 	for (const index of deferredIndexes) {
-		migrations.push(index);
+		migrations.push(ifNotExists ? index.ifNotExists() : index);
 	}
 
 	async function runMigrations() {

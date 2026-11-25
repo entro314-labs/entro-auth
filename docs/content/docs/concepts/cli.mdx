@@ -22,6 +22,7 @@ npx @entro314labs/entro-auth-cli@latest generate
 * `-y, --yes` - Skip the confirmation prompt and generate the schema directly.
 * `--adapter` - The schema generator to use: `prisma`, `drizzle`, or `kysely`.
 * `--dialect` - The target database provider. It is required with `--adapter drizzle`. Prisma defaults to `postgresql`.
+* `--if-not-exists` - Write statements that can be run again: `IF NOT EXISTS` on every table, column and index. For the built-in Kysely adapter on PostgreSQL only; the other databases cannot add a column only when it is missing. The file still holds only what the database you point it at lacks, so run it against an empty database to get the whole schema as one repeatable file.
 
 ### Generate Without a Database Connection
 

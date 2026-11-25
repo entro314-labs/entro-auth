@@ -150,6 +150,7 @@ async function generateAction(opts: any) {
 			output: z.string().optional(),
 			adapter: z.string().optional(),
 			dialect: z.string().optional(),
+			ifNotExists: z.boolean().optional(),
 			y: z.boolean().optional(),
 			yes: z.boolean().optional(),
 		})
@@ -211,6 +212,14 @@ async function generateAction(opts: any) {
 		});
 	}
 
+	if (options.ifNotExists && adapter.id !== "kysely") {
+		console.error(
+			`--if-not-exists is for the built-in Kysely adapter on PostgreSQL, where generate writes SQL. The ${adapter.id} adapter's schema is not a list of statements.`,
+		);
+		await removeGeneratedStub();
+		process.exit(1);
+	}
+
 	options.output = await resolveSchemaOutputPath({
 		cwd,
 		output: options.output,
@@ -228,9 +237,21 @@ async function generateAction(opts: any) {
 			adapter,
 			file: resolvedOutputPath ?? options.output,
 			options: config,
+			ifNotExists: options.ifNotExists,
 		});
 	} catch (error) {
 		spinner.stop();
+		// The database cannot have what was asked for (--if-not-exists away
+		// from PostgreSQL): its message says so, and a stack adds nothing.
+		if (
+			options.ifNotExists &&
+			error instanceof Error &&
+			error.name === "EntroAuthError"
+		) {
+			console.error(chalk.red(error.message));
+			await removeGeneratedStub();
+			process.exit(1);
+		}
 		const failure = connectionFailure(error);
 		if (!failure) throw error;
 		console.error(
@@ -376,6 +397,10 @@ export const generate = new Command("generate")
 		"the path to the configuration file. defaults to the first configuration file found.",
 	)
 	.option("--output <output>", "the file to output to the generated schema")
+	.option(
+		"--if-not-exists",
+		"write statements that can be run again (IF NOT EXISTS on tables, columns and indexes). PostgreSQL with the built-in Kysely adapter only",
+	)
 	.option(
 		"--adapter <adapter>",
 		"specify the adapter type (e.g., drizzle, kysely) without requiring a configured adapter",
