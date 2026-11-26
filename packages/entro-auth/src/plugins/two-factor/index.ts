@@ -41,6 +41,7 @@ import {
 	TWO_FACTOR_REDIRECT_PARAM,
 } from "./constant";
 import { TWO_FACTOR_ERROR_CODES } from "./error-code";
+import { warnWhenLinkingIsClosed } from "./linking-warning";
 import { otp2fa } from "./otp";
 import { hasPasskey, passkeySecondFactorEnabled } from "./passkey";
 import { schema } from "./schema";
@@ -691,7 +692,8 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 			),
 		},
 		options: options as NoInfer<O>,
-		init() {
+		init(ctx) {
+			warnWhenLinkingIsClosed(ctx, gatedSignInPaths);
 			return {
 				options: {
 					databaseHooks: {
