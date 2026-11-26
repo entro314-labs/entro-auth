@@ -25,7 +25,12 @@ export type SecondFactorMethod = "totp" | "otp" | "backup-code" | "passkey";
  * step of the `AccountSecurity` block. `passkey` takes no value, and its
  * handler is called with an empty one.
  */
-export type IdentityWay = "password" | "totp" | "backup-code" | "passkey";
+export type IdentityWay =
+	| "password"
+	| "email-code"
+	| "totp"
+	| "backup-code"
+	| "passkey";
 
 /**
  * The `name` of the error a handler throws when the server refused a change

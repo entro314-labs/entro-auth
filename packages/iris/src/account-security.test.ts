@@ -2,8 +2,11 @@ import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { passkey } from "@entro314labs/entro-auth-passkey";
 import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
-import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins";
-import { twoFactor } from "@entro314labs/entro-auth/plugins";
+import {
+	emailOTPClient,
+	twoFactorClient,
+} from "@entro314labs/entro-auth/client/plugins";
+import { emailOTP, twoFactor } from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import type {
@@ -388,6 +391,94 @@ describe("account security", () => {
 
 		await handlers.onConfirmIdentity?.("password", ada.password);
 		await expect(handlers.onConnect?.("Google")).resolves.toBeUndefined();
+	});
+
+	/**
+	 * An account with no password (made with an emailed code here, as one made
+	 * through a provider or with a passkey is) has nothing to type but a code
+	 * sent to its address.
+	 */
+	it("makes the session of an account without a password fresh with a code emailed to its address", async () => {
+		const sent: { email: string; otp: string }[] = [];
+		const { client, auth } = await getTestInstance(
+			{
+				session: { freshAge: 600 },
+				socialProviders: { google: { clientId: "test", clientSecret: "test" } },
+				plugins: [
+					emailOTP({
+						sendVerificationOTP: async ({ email, otp }) => {
+							sent.push({ email, otp });
+						},
+					}),
+				],
+			},
+			{
+				disableTestUser: true,
+				clientOptions: { plugins: [emailOTPClient(), cookieJar()] },
+			},
+		);
+		const codeFor = (email: string) =>
+			sent.findLast((entry) => entry.email === email)?.otp ?? "";
+		await client.emailOtp.sendVerificationOtp({
+			email: ada.email,
+			type: "sign-in",
+		});
+		await client.signIn.emailOtp({ email: ada.email, otp: codeFor(ada.email) });
+		const { adapter } = await auth.$context;
+		await adapter.updateMany({
+			model: "session",
+			where: [{ field: "token", operator: "ne", value: "" }],
+			update: { createdAt: new Date(Date.now() - 60 * 60 * 1000) },
+		});
+
+		const options: AccountSecurityOptions = {
+			sections: ["connections"],
+			emailCode: true,
+		};
+		const handlers = accountSecurityHandlers(client, options);
+		expect((await loadAccountSecurity(client, options)).identityWays).toEqual([
+			"email-code",
+		]);
+		// Without the option the account has no way to answer, as before.
+		expect(
+			(await loadAccountSecurity(client, { sections: ["connections"] }))
+				.identityWays,
+		).toEqual([]);
+		await expect(handlers.onConnect?.("Google")).rejects.toMatchObject({
+			name: "IdentityRequired",
+		});
+
+		const before = sent.length;
+		await handlers.onSendIdentityCode?.();
+		expect(sent).toHaveLength(before + 1);
+		expect(sent.at(-1)?.email).toBe(ada.email);
+
+		const wrong = codeFor(ada.email) === "000000" ? "111111" : "000000";
+		await expect(
+			handlers.onConfirmIdentity?.("email-code", wrong),
+		).rejects.toThrow();
+		await expect(handlers.onConnect?.("Google")).rejects.toMatchObject({
+			name: "IdentityRequired",
+		});
+
+		await handlers.onConfirmIdentity?.("email-code", codeFor(ada.email));
+		await expect(handlers.onConnect?.("Google")).resolves.toBeUndefined();
+	});
+
+	it("offers the emailed code beside the password, and to no account with two-factor on", async () => {
+		const { client } = await setup(["connections"]);
+		expect(
+			(
+				await loadAccountSecurity(client, {
+					sections: ["connections"],
+					emailCode: true,
+				})
+			).identityWays,
+		).toEqual(["password", "email-code"]);
+		expect(
+			accountSecurityHandlers(client, { sections: ["connections"] })
+				.onSendIdentityCode,
+		).toBeUndefined();
 	});
 
 	it("has an account with two-factor on prove it by its second step, not its password", async () => {
