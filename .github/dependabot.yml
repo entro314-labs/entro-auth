@@ -1,27 +1,23 @@
 # .github/dependabot.yml
 #
-# Consolidated Dependabot config.
+# One entry per ecosystem this repo has, at the paths it has them.
 #
-# Rules that apply to every ecosystem below:
-#   - Weekly, at a fixed time: one predictable batch of PRs instead of daily noise.
-#     Security updates are not affected by the schedule and still open immediately.
-#   - No cooldown: new releases are picked up on day zero. `default-days: 0` is set
-#     explicitly because Dependabot otherwise applies a 3-day cooldown by default.
-#   - Minor + patch bumps are grouped into a single PR per ecosystem; majors still
-#     arrive one by one so breaking changes get looked at individually.
-#   - Conventional-commit prefixes, with the dependency scope included.
-#   - Labels per ecosystem so PRs can be filtered and routed.
+#   - Weekly, Monday 09:00 Athens: one predictable batch of PRs. Security updates
+#     ignore the schedule and still open immediately.
+#   - No cooldown: a release is proposed on day zero (`default-days: 0` is explicit
+#     because Dependabot otherwise waits 3 days).
+#   - Minor + patch bumps share one PR per ecosystem; a major comes on its own.
+#   - Commit messages are `chore(deps): …` / `chore(deps-dev): …` / `ci(deps): …`:
+#     `include: scope` appends the scope to the bare prefix.
+#   - Labels are Dependabot's defaults (dependencies + the ecosystem).
 #   - Every bump PR must pass CI before merging.
-#
-# Assign reviewers via CODEOWNERS rather than here. To add an assignee, uncomment the
-# `assignees` block in any entry and put in a real GitHub username.
-
 version: 2
 updates:
   # ── GitHub Actions ──────────────────────────────────────────────────────────
-  # Keeps the (ideally SHA-pinned) actions in .github/workflows current.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - '/.github/actions/*'
     schedule:
       interval: weekly
       day: monday
@@ -30,20 +26,17 @@ updates:
     cooldown:
       default-days: 0
     groups:
-      actions-minor-patch:
+      github-actions-minor-patch:
+        patterns: ['*']
         update-types: [minor, patch]
     open-pull-requests-limit: 5
-    labels: [dependencies, github-actions]
     commit-message:
-      prefix: 'ci(deps)'
+      prefix: ci
       include: scope
-    # assignees: [your-github-username]
 
-  # ── npm (also covers pnpm and yarn lockfiles) ───────────────────────────────
+  # ── npm (pnpm lockfile) ─────────────────────────────────────────────────────
   - package-ecosystem: npm
-    directories:
-      - /
-      - /dependencies
+    directory: /
     schedule:
       interval: weekly
       day: monday
@@ -53,138 +46,16 @@ updates:
       default-days: 0
     groups:
       npm-minor-patch:
+        patterns: ['*']
         update-types: [minor, patch]
     open-pull-requests-limit: 5
-    labels: [dependencies, javascript]
     commit-message:
-      prefix: 'chore(deps)'
-      prefix-development: 'chore(deps-dev)'
+      prefix: chore
       include: scope
-
-  # ── pip ─────────────────────────────────────────────────────────────────────
-  # requirements.txt-style folders only. The root is handled by uv below; don't list
-  # the same folder under both, or each will open PRs for the same pyproject.toml.
-  - package-ecosystem: pip
-    directories:
-      - /dependencies
-      - /.circleci
-    schedule:
-      interval: weekly
-      day: monday
-      time: '09:00'
-      timezone: Europe/Athens
-    cooldown:
-      default-days: 0
-    groups:
-      pip-minor-patch:
-        update-types: [minor, patch]
-    open-pull-requests-limit: 5
-    labels: [dependencies, python]
-    commit-message:
-      prefix: 'chore(deps)'
-      prefix-development: 'chore(deps-dev)'
-      include: scope
-
-  # ── uv ──────────────────────────────────────────────────────────────────────
-  # Folders with a uv.lock.
-  - package-ecosystem: uv
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      time: '09:00'
-      timezone: Europe/Athens
-    cooldown:
-      default-days: 0
-    groups:
-      uv-minor-patch:
-        update-types: [minor, patch]
-    open-pull-requests-limit: 5
-    labels: [dependencies, python]
-    commit-message:
-      prefix: 'chore(deps)'
-      prefix-development: 'chore(deps-dev)'
-      include: scope
-
-  # ── Bundler ─────────────────────────────────────────────────────────────────
-  - package-ecosystem: bundler
-    directory: /dependencies
-    schedule:
-      interval: weekly
-      day: monday
-      time: '09:00'
-      timezone: Europe/Athens
-    cooldown:
-      default-days: 0
-    groups:
-      bundler-minor-patch:
-        update-types: [minor, patch]
-    open-pull-requests-limit: 5
-    labels: [dependencies, ruby]
-    commit-message:
-      prefix: 'chore(deps)'
-      prefix-development: 'chore(deps-dev)'
-      include: scope
-
-  # ── Go modules ──────────────────────────────────────────────────────────────
-  - package-ecosystem: gomod
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      time: '09:00'
-      timezone: Europe/Athens
-    cooldown:
-      default-days: 0
-    groups:
-      gomod-minor-patch:
-        update-types: [minor, patch]
-    open-pull-requests-limit: 5
-    labels: [dependencies, go]
-    commit-message:
-      prefix: 'chore(deps)'
-      include: scope
-
-  # ── Cargo ───────────────────────────────────────────────────────────────────
-  - package-ecosystem: cargo
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      time: '09:00'
-      timezone: Europe/Athens
-    cooldown:
-      default-days: 0
-    groups:
-      cargo-minor-patch:
-        update-types: [minor, patch]
-    open-pull-requests-limit: 5
-    labels: [dependencies, rust]
-    commit-message:
-      prefix: 'chore(deps)'
-      prefix-development: 'chore(deps-dev)'
-      include: scope
-
-  # ── Rust toolchain ──────────────────────────────────────────────────────────
-  # Bumps the version rustup reads from rust-toolchain.toml / rust-toolchain.
-  # Version updates only.
-  - package-ecosystem: rust-toolchain
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      time: '09:00'
-      timezone: Europe/Athens
-    cooldown:
-      default-days: 0
-    open-pull-requests-limit: 1
-    labels: [dependencies, rust]
-    commit-message:
-      prefix: 'chore(toolchain)'
 
   # ── Docker ──────────────────────────────────────────────────────────────────
   - package-ecosystem: docker
-    directory: /
+    directory: /.oss-scanner
     schedule:
       interval: weekly
       day: monday
@@ -194,9 +65,28 @@ updates:
       default-days: 0
     groups:
       docker-minor-patch:
+        patterns: ['*']
         update-types: [minor, patch]
     open-pull-requests-limit: 5
-    labels: [dependencies, docker]
     commit-message:
-      prefix: 'chore(docker)'
+      prefix: chore
+      include: scope
+
+  # ── Docker Compose ──────────────────────────────────────────────────────────
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: Europe/Athens
+    cooldown:
+      default-days: 0
+    groups:
+      docker-compose-minor-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
       include: scope
