@@ -301,15 +301,15 @@ description: Learn how to configure Entro Auth in your project.
         ```ts title="src/index.ts"
         import { Hono } from "hono";
         import { auth } from "./auth"; // path to your auth file
-        import { serve } from "@hono/node-server";
-        import { cors } from "hono/cors";
 
         const app = new Hono();
 
-        app.on(["POST", "GET"], "/api/auth/*", (c) => auth.handler(c.req.raw));
+        app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
 
-        serve(app);
+        export default app;
         ```
+
+        See the [Hono guide](/docs/integrations/hono) for other runtimes and CORS.
       </Tab>
 
       <Tab value="cloudflare-workers">
@@ -338,16 +338,7 @@ description: Learn how to configure Entro Auth in your project.
 
       <Tab value="express">
         <Callout type="warn">
-          ExpressJS v5 introduced breaking changes to route path matching by switching to `path-to-regexp@6`. Wildcard routes like `*` should now be written using the new named syntax, e.g. `/{*any}`, to properly capture catch-all patterns. This ensures compatibility and predictable behavior across routing scenarios.
-          See the [Express v5 migration guide](https://expressjs.com/en/guide/migrating-5.html) for details.
-
-          As a result, the implementation in ExpressJS v5 should look like this:
-
-          ```ts
-          app.all('/api/auth/{*any}', toNodeHandler(auth));
-          ```
-
-          *The name any is arbitrary and can be replaced with any identifier you prefer.*
+          ExpressJS v5 requires named wildcards. Use `/api/auth/*splat` instead of `/api/auth/*`. See the [Express v5 migration guide](https://expressjs.com/en/guide/migrating-5.html) for details.
         </Callout>
 
         ```ts title="server.ts"
@@ -358,7 +349,8 @@ description: Learn how to configure Entro Auth in your project.
         const app = express();
         const port = 8000;
 
-        app.all("/api/auth/*", toNodeHandler(auth));
+        app.all("/api/auth/*", toNodeHandler(auth)); // For ExpressJS v4
+        // app.all("/api/auth/*splat", toNodeHandler(auth)); For ExpressJS v5
 
         // Mount body-parsing middleware after the Entro Auth handler.
         app.use(express.json());
@@ -460,8 +452,8 @@ description: Learn how to configure Entro Auth in your project.
       </Tab>
 
       <Tab value="expo">
-        ```ts title="app/api/auth/[...all]+api.ts"
-        import { auth } from '@/lib/server/auth'; // path to your auth file
+        ```ts title="app/api/auth/[...auth]+api.ts"
+        import { auth } from "@/lib/auth"; // path to your auth file
 
         const handler = auth.handler;
         export { handler as GET, handler as POST };
@@ -487,7 +479,7 @@ description: Learn how to configure Entro Auth in your project.
 
     <Tabs
       items={["react", "vue", "svelte", "solid",
-"vanilla"]}
+  "vanilla"]}
       defaultValue="react"
     >
       <Tab value="vanilla">

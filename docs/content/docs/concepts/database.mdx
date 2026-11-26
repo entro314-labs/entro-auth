@@ -32,7 +32,7 @@ npx @entro314labs/entro-auth-cli@latest migrate
 
 ### Generating Schema
 
-Entro Auth also provides a `generate` command to generate the schema required by Entro Auth. If you're using a database adapter like Prisma or Drizzle, this command will generate the right schema for your ORM. If you're using the built-in Kysely adapter, it will generate an SQL file you can run directly on your database.
+Entro Auth also provides a `generate` command to generate the schema required by Entro Auth. If you're using the Drizzle adapter, this command will generate the right schema for Drizzle. If you're using the built-in Kysely adapter, it will generate an SQL file you can run directly on your database.
 
 ```package-install
 npx @entro314labs/entro-auth-cli@latest generate
@@ -60,7 +60,7 @@ await runMigrations();
 ```
 
 <Callout type="warn">
-  `getMigrations` only works with the built-in Kysely adapter (SQLite/D1, PostgreSQL, MySQL, MSSQL). It does **not** work with Prisma or Drizzle ORM adapters — use CLI migrations with those ORMs instead.
+  `getMigrations` only works with the built-in Kysely adapter (SQLite/D1, PostgreSQL, MySQL, MSSQL). It does **not** work with the Drizzle adapter or other ORM adapters. With those, generate the schema with the CLI and apply it with your ORM's migration tool.
 </Callout>
 
 <Accordions>
@@ -115,10 +115,7 @@ await runMigrations();
     ```
 
     <Callout type="info">
-      If you're using Cloudflare D1 with Drizzle or Prisma, use [`cloudflare:workers`](https://developers.cloudflare.com/workers/runtime-apis/bindings/) to access `env` and follow the guides below:
-
-      * [Drizzle with Cloudflare D1 guide](https://orm.drizzle.team/docs/guides/d1-http-with-drizzle-kit)
-      * [Prisma with Cloudflare D1 guide](https://www.prisma.io/docs/guides/cloudflare-d1)
+      If you're using Cloudflare D1 with Drizzle, use [`cloudflare:workers`](https://developers.cloudflare.com/workers/runtime-apis/bindings/) to access `env` and follow the [Drizzle with Cloudflare D1 guide](https://orm.drizzle.team/docs/guides/d1-http-with-drizzle-kit).
     </Callout>
   </Accordion>
 </Accordions>
@@ -127,7 +124,7 @@ await runMigrations();
 
 When the auth instance is first used, Entro Auth checks that your database has the tables and columns it needs. If they don't match, requests fail with an error that explains how to fix it. To check ahead of time, run [`npx @entro314labs/entro-auth-cli@latest check schema`](/docs/concepts/cli#schema).
 
-Drizzle and Prisma are checked against your schema definitions, so the check cannot tell whether migrations were applied.
+Drizzle is checked against your schema definition, so the check cannot tell whether migrations were applied.
 
 To disable runtime validation, set `advanced.database.validateSchema` to `false`.
 
@@ -176,32 +173,7 @@ entroAuth({
 
 ### Redis Storage
 
-For most applications, we recommend using the official Redis storage package,
-which uses [ioredis](https://github.com/redis/ioredis).
-
-#### Official Redis Storage
-
-```package-install
-@entro314labs/entro-auth-redis-storage ioredis
-```
-
-```typescript title="auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { Redis } from "ioredis";
-import { redisStorage } from "@entro314labs/entro-auth-redis-storage";
-
-const redis = new Redis(process.env.REDIS_URL!);
-
-export const auth = entroAuth({
-	// ... other options
-	secondaryStorage: redisStorage({
-		client: redis,
-		keyPrefix: "entro-auth:", // optional, defaults to "entro-auth:"
-	}),
-});
-```
-
-#### Custom Implementations
+To store secondary data in Redis, implement `SecondaryStorage` on your own Redis client. The examples below use node-redis and Upstash Redis.
 
 <Tabs items={["node-redis", "Upstash Redis"]}>
   <Tab value="node-redis">
@@ -320,8 +292,8 @@ export const auth = entroAuth({
   </Tab>
 </Tabs>
 
-When implementing secondary storage directly, prefix its keys to avoid
-collisions with other applications sharing the same Redis database.
+Prefix the keys your secondary storage writes to avoid collisions with other
+applications sharing the same Redis database.
 
 ## Core Schema
 
@@ -881,7 +853,7 @@ There are two types of hooks you can define:
 #### 1. Before Hook
 
 * **Purpose**: This hook is called before the respective entity (user, session, account, or verification) is created, updated, or deleted.
-* **Behavior**: If the hook returns `false`, the operation will be aborted. And If it returns a data object, it'll replace the original payload. On MongoDB with transactions, a before hook can run more than once for one operation: when MongoDB aborts the transaction because of a concurrent write, the adapter runs it again. Send emails and call other services from an after hook instead. When a `verification` write that stores a code, link, or token is aborted, such as the create on a first send or the update that replaces a code on a repeated send, endpoints that would hand it out fail with `FAILED_TO_CREATE_VERIFICATION` instead. A few endpoints handle it differently:
+* **Behavior**: If the hook returns `false`, the operation will be aborted. And If it returns a data object, it'll replace the original payload. With an adapter that retries transactions, a before hook can run more than once for one operation: when the database aborts the transaction because of a concurrent write, the adapter runs it again. Send emails and call other services from an after hook instead. When a `verification` write that stores a code, link, or token is aborted, such as the create on a first send or the update that replaces a code on a repeated send, endpoints that would hand it out fail with `FAILED_TO_CREATE_VERIFICATION` instead. A few endpoints handle it differently:
   * Endpoints whose reply hides whether an account exists, such as password reset and the email OTP and phone number reset requests, send nothing and return their usual reply.
   * The OAuth authorization endpoint redirects to the client with `error=server_error`.
   * Optional records, such as a trusted device or the `set-ott` header on sign-in, are skipped, and sign-in still succeeds.

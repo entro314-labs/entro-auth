@@ -19,61 +19,16 @@ npx create-nitro-app
 
 This will create the `nitro-app` directory and install all the dependencies. You can now open the `nitro-app` directory in your code editor.
 
-### Prisma Adapter Setup
+### Database Setup
 
 <Callout>
-  This guide assumes that you have a basic understanding of Prisma. If you are new to Prisma, you can check out the [Prisma documentation](https://www.prisma.io/docs/getting-started).
-
-  The `sqlite` database used in this guide will not work in a production environment. You should replace it with a production-ready database like `PostgreSQL`.
+  This guide uses SQLite through `better-sqlite3` with Entro Auth's built-in Kysely adapter. SQLite in a local file is not suited to production: use a production database such as PostgreSQL there. See [Adapters](/docs/adapters/postgresql).
 </Callout>
 
-For this guide, we will be using the Prisma adapter. You can install prisma client by running the following command:
+Install the SQLite driver:
 
 ```package-install
-@prisma/client
-```
-
-`prisma` can be installed as a dev dependency using the following command:
-
-```package-install
--D prisma
-```
-
-Generate a `schema.prisma` file in the `prisma` directory by running the following command:
-
-```bash title="Terminal"
-npx prisma init
-```
-
-You can now replace the contents of the `schema.prisma` file with the following:
-
-```prisma title="prisma/schema.prisma"
-generator client {
-  provider = "prisma-client-js"
-}
-
-datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
-}
-
-// Will be deleted. Just need it to generate the prisma client
-model Test {
-  id   Int    @id @default(autoincrement())
-  name String
-}
-```
-
-Ensure that you update the `DATABASE_URL` in your `.env` file to point to the location of your database.
-
-```txt title=".env"
-DATABASE_URL="file:./dev.db"
-```
-
-Run the following command to generate the Prisma client & sync the database:
-
-```bash title="Terminal"
-npx prisma db push
+better-sqlite3
 ```
 
 ### Install & Configure Entro Auth
@@ -84,32 +39,25 @@ Once that is done, create your Entro Auth instance within the `server/utils/auth
 
 ```ts title="server/utils/auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
-import { prismaAdapter } from "@entro314labs/entro-auth/adapters/prisma";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import Database from "better-sqlite3";
 
 export default entroAuth({
-  database: prismaAdapter(prisma, { provider: "sqlite" }),
+  database: new Database("database.sqlite"),
   emailAndPassword: { enabled: true },
 });
 ```
 
-### Update Prisma Schema
+### Create the Database Tables
 
-Use the Entro Auth CLI to update your Prisma schema with the required models by running the following command:
+Use the Entro Auth CLI to create the tables Entro Auth needs:
 
 ```bash title="Terminal"
-npx @entro314labs/entro-auth-cli generate --config server/utils/auth.ts
+npx @entro314labs/entro-auth-cli@latest migrate --config server/utils/auth.ts
 ```
 
 <Callout>
   The `--config` flag is used to specify the path to the file where you have created your Entro Auth instance.
 </Callout>
-
-Head over to the `prisma/schema.prisma` file & save the file to trigger the format on save.
-
-After saving the file, you can run the `npx prisma db push` command to update the database schema.
 
 ## Mount The Handler
 
@@ -193,7 +141,3 @@ export default defineHandler({
     ),
 });
 ```
-
-### Example
-
-See an [example Nitro application integrated with Entro Auth & Prisma](https://github.com/BayBreezy/nitrojs-better-auth-prisma).

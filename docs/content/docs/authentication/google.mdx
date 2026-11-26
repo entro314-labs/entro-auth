@@ -6,6 +6,22 @@ description: Google provider setup and usage.
 
 <Steps>
   <Step>
+    ### Set up the consent screen
+
+    Before you create a client, set up the consent screen in [Google Cloud Console](https://console.cloud.google.com/) → **Google Auth Platform**. Check that you are in the right project, and for a project under an organization, the right organization.
+
+    1. **Branding:** the app name, a support email, the home page, privacy policy and terms of service URLs, and the authorized domains. Verify each authorized domain in [Google Search Console](https://search.google.com/search-console). The privacy policy URL here must be the same one your sign-in page links to (see [Sign-in button](#sign-in-button)).
+    2. **Audience:**
+       * Choose **External** for an app the public signs in to. **Internal** (offered for projects under an organization) limits sign-in to that organization's accounts.
+       * Publish the app so its status reads **In production**. Google documents that while the status is **Testing**, only the test users you list can sign in; check the Audience page for the current limits before relying on a Testing setup.
+    3. **Data access:** `openid`, `email` (`.../auth/userinfo.email`) and `profile` (`.../auth/userinfo.profile`). These scopes are non-sensitive, so sign-in that requests only them doesn't need Google's review for sensitive scopes.
+
+    <Callout type="info">
+      The `gcloud` CLI can't create this consent screen or a Web OAuth client: `gcloud iam oauth-clients` creates Workforce Identity Federation clients, which Google's sign-in page doesn't accept. Use the Console.
+    </Callout>
+  </Step>
+
+  <Step>
     ### Get your Google credentials
 
     To use Google as a social provider, you need to get your Google credentials. You can get them by creating a new project in the [Google Cloud Console](https://console.cloud.google.com/apis/dashboard).
@@ -17,16 +33,18 @@ description: Google provider setup and usage.
 
       If you haven't created OAuth credentials yet, follow these step-by-step instructions:
 
-      1. Open **Google Cloud Console** → **APIs & Services** → **Credentials**
-      2. Click **Create Credentials** → **OAuth client ID**
+      1. Open **Google Cloud Console** → **Google Auth Platform** → **Clients** (also reachable from **APIs & Services** → **Credentials**)
+      2. Click **Create client** (or **Create Credentials** → **OAuth client ID**)
       3. Choose **Web application**
       4. Add your redirect URIs:
          * `http://localhost:3000/api/auth/callback/google` (for local development)
          * `https://your-domain.com/api/auth/callback/google` (for production)
-      5. Copy the **Client ID** and **Client Secret** into your environment variables
+      5. Copy the **Client ID** and **Client Secret** into your environment variables. You can download the client's JSON file instead of copying the secret by hand; keep it outside your repository.
 
       These steps avoid common issues such as `redirect_uri_mismatch`.
     </Callout>
+
+    The redirect URI must match exactly what the server sends, including the scheme and port. If your dev server runs on `http://localhost:5173`, register `http://localhost:5173/api/auth/callback/google`, not port 3000. Add the same origin under **Authorized JavaScript origins**. A newly added URI can take a few minutes before Google accepts it.
   </Step>
 
   <Step>
@@ -141,6 +159,16 @@ await authClient.signIn.social({
     idToken: { token: idToken, accessToken },
 });
 ```
+
+Each native platform needs its own OAuth client in the **same** Google Cloud project as the web client:
+
+* **Android:** one Android client per signing certificate that ships builds, each with your package name (the Gradle `applicationId`) and the certificate's SHA-1 fingerprint:
+  * the **Play App Signing key**, for builds installed from Google Play. Its SHA-1 is shown in Play Console → your app → **Test and release** → **App integrity** → **App signing**;
+  * the **upload key**, for builds you install directly (`keytool -list -v -keystore <upload.keystore> -alias <alias>` prints it);
+  * the **debug key**, for local development (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`).
+* **iOS:** an iOS client with your bundle ID. Add its reversed client ID as a URL scheme in the app.
+
+Which client ID ends up in the token's `aud` depends on how the native SDK is configured (on Android it is usually the web client ID passed as the server client ID). This is not confirmed for every setup: decode one real token and check its `aud` before narrowing the `clientId` list.
 
 <Callout type="info">
   The array only expands ID token audience verification. The authorization code flow still uses the first entry paired with the single `clientSecret` and `redirectURI`, so those cannot vary per platform within one provider block.
@@ -269,3 +297,26 @@ await authClient.signIn.social({
 
 You can also set `hd` at the provider config level if the restriction is static
 for your application.
+
+## Verify your setup
+
+Run these checks in order. Each one proves only its own part, so don't treat the setup as working until the last one passes.
+
+1. **The provider is configured.** `POST /api/auth/sign-in/social` with the body `{"provider": "google", "disableRedirect": true}` returns a `url`, not a 404 `PROVIDER_NOT_FOUND`. If your UI decides at build time which buttons to show, redeploy after changing the provider's environment variables.
+2. **The authorization URL.** The `url` has your `client_id` and `redirect_uri=<baseURL>/api/auth/callback/google`. This proves what the server sends, not that Google accepts it.
+3. **Google's page.** Open the `url` in a browser. Google's sign-in page appears, not `redirect_uri_mismatch`. This proves the client ID and the redirect URI are registered. A mismatch shows up here, at the authorize step: check `baseURL`, the port, and whether the URI was added only minutes ago.
+4. **A real sign-in.** Sign in with a Google account and land on your `callbackURL` with a session. Only this proves the client secret, which is used only in the code exchange after the user signs in.
+5. **The publishing status.** Check the Audience page. A sign-in that works while the app is in **Testing** may work only for listed test users.
+
+## Sign-in button
+
+Follow Google's [Sign in with Google branding guidelines](https://developers.google.com/identity/branding-guidelines), adapted to your design system:
+
+* Use the official standard-colour "G" logo from Google's assets, unmodified: don't change its size, colour or padding, and don't use a monochrome or redrawn "G".
+* Use an approved title: "Sign in with Google", "Sign up with Google" or "Continue with Google".
+* Use one of Google's themes: light, dark or neutral. You may scale the button or style it to match your app, as long as the "G" keeps its size, padding and colour.
+* Make the Google button at least as prominent as the other third-party options, with about the same size and visual weight.
+
+Link your privacy policy and terms of service next to the button. The privacy policy URL must match the one on the consent screen's **Branding** page.
+
+Google's guidelines change; re-read them before shipping a new button.

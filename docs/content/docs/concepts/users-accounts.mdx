@@ -148,7 +148,7 @@ A user's password isn't stored in the user table. Instead, it's stored in the ac
 
 ### Set Password
 
-If a user was registered using OAuth or other providers, they won't have a password or a credential account. In this case, you can use the `setPassword` action to set a password for the user. For security reasons, this function can only be called from the server. We recommend having users go through a 'forgot password' flow to set a password for their account.
+If a user was registered using OAuth or other providers, they won't have a password or a credential account. In this case, you can use the `setPassword` action to set a password for the user. For security reasons, this function can only be called from the server. It checks only that the session is live, not that it is [fresh](/docs/concepts/session-management#session-freshness), so check freshness yourself before calling it (see the note under [Manually Linking Accounts](#manually-linking-accounts)). We recommend having users go through a 'forgot password' flow to set a password for their account.
 
 ```ts title="set-password.ts"
 import { auth } from "@/lib/auth"
@@ -307,7 +307,7 @@ await authClient.deleteUser({
 
 ### Callbacks
 
-**validateUserInfo**: A gate that decides which identities Entro Auth admits. It fires just before a user is created (`create-user`) or a new provider account is linked (`link-account`), for every authentication method (OAuth, OIDC SSO, SAML SSO, email/password, magic link, email OTP, anonymous, SIWE, phone number, admin-created users, and SCIM), including stateless setups with no persistent database, so policy lives in one place instead of per provider.
+**validateUserInfo**: A gate that decides which identities Entro Auth admits. It fires just before a user is created (`create-user`) or a new provider account is linked (`link-account`), for every authentication method (OAuth, OIDC SSO, SAML SSO, email/password, magic link, email OTP, anonymous, SIWE, phone number, and admin-created users), including stateless setups with no persistent database, so policy lives in one place instead of per provider.
 
 It also fires when an existing **OAuth or SSO** user signs in again (`sign-in`), and there it receives the *fresh* provider email and profile rather than the stored row. That lets a domain or org policy reject a user whose provider identity moved out of bounds (for example, an email that left the allowed domain). Non-provider returning sign-ins are not re-validated, because their stored row has not changed since `create-user` gated it; use the admin plugin's ban controls or a `databaseHooks.session.create.before` hook to block those.
 
@@ -426,7 +426,23 @@ const googleAccount = accounts?.find((account) => account.providerId === "google
 
 ### Token Encryption
 
-Entro Auth doesn’t encrypt tokens by default and that’s intentional. We want you to have full control over how encryption and decryption are handled, rather than baking in behavior that could be confusing or limiting. If you need to store encrypted tokens (like accessToken or refreshToken), you can use databaseHooks to encrypt them before they’re saved to your database.
+Entro Auth doesn’t encrypt OAuth tokens by default. To store them encrypted, set [`account.encryptOAuthTokens`](/docs/reference/options#encryptoauthtokens) to `true`. Entro Auth then encrypts the `accessToken`, `refreshToken` and `idToken` with your secret before it writes an account, and decrypts them when it reads them back, for example in `getAccessToken`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    account: {
+        encryptOAuthTokens: true, // [!code highlight]
+    },
+});
+```
+
+<Callout type="warn">
+  Don't combine `encryptOAuthTokens` with your own encryption in `databaseHooks`. The tokens are already encrypted when the hook receives them, so the hook would encrypt them a second time. Entro Auth's own reads, such as `getAccessToken`, can't remove your outer layer, so they would fail or return unusable tokens.
+</Callout>
+
+If you need your own encryption scheme instead, leave `encryptOAuthTokens` off and encrypt the tokens in `databaseHooks` before they're saved to your database:
 
 ```ts
 import { entroAuth } from "@entro314labs/entro-auth";
@@ -455,11 +471,11 @@ export const auth = entroAuth({
 })
 ```
 
-Then whenever you retrieve back the account make sure to decrypt the tokens before using them.
+Then whenever you retrieve back the account make sure to decrypt the tokens before using them. Entro Auth's own token reads, such as `getAccessToken`, return the stored value as it is in this setup.
 
 ### Account Linking
 
-Account linking is [enabled by default](https://www.better-auth.com/docs/reference/options#accountlinking) and lets users associate multiple authentication methods with a single account. With Entro Auth, users can connect additional social sign-ons or OAuth providers to their existing accounts if the provider confirms the user's email as verified.
+Account linking is [enabled by default](/docs/reference/options#accountlinking) and lets users associate multiple authentication methods with a single account. With Entro Auth, users can connect additional social sign-ons or OAuth providers to their existing accounts if the provider confirms the user's email as verified.
 
 If account linking is disabled, no accounts can be linked, regardless of the provider or email verification status.
 
@@ -479,6 +495,8 @@ export const auth = entroAuth({
 
 You can specify a list of "trusted providers." When a user logs in using a trusted provider, their account will be automatically linked even if the provider doesn’t confirm the email verification status. Use this with caution as it may increase the risk of account takeover.
 
+Trusting a provider does not skip the check on the local account: `accountLinking.requireLocalEmailVerified` (default `true`) still applies, so a sign-in is only linked to an existing user whose own email is verified. Otherwise it fails with [`account_not_linked`](/docs/reference/errors/account_not_linked).
+
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
 
@@ -494,7 +512,7 @@ export const auth = entroAuth({
 
 #### Disable Implicit Linking
 
-By default, when a user signs in with an OAuth provider whose email matches an existing user (and either the provider verified the email or it is in `trustedProviders`), Entro Auth automatically links the OAuth account to that user. Set `disableImplicitLinking: true` to turn this off. With this option enabled:
+By default, when a user signs in with an OAuth provider whose email matches an existing user (and either the provider verified the email or it is in `trustedProviders`, and the existing user's email is verified), Entro Auth automatically links the OAuth account to that user. Set `disableImplicitLinking: true` to turn this off. With this option enabled:
 
 * Same-email OAuth sign-ins for an existing user are rejected with the [`account_not_linked`](/docs/reference/errors/account_not_linked) error instead of being silently linked, even when the provider is in `trustedProviders` or the email is verified.
 * New users (no existing user with that email) can still sign up via OAuth.

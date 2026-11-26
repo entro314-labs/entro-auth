@@ -152,7 +152,7 @@ The state helps prevent CSRF attacks, while PKCE protects against code injection
 
 ## Cookies
 
-Entro Auth assigns secure cookies by default when the base URL uses `https`. These secure cookies are encrypted and only sent over secure connections, adding an extra layer of protection. They are also set with the `sameSite` attribute to `lax` by default to prevent cross-site request forgery attacks. And the `httpOnly` attribute is enabled to prevent client-side JavaScript from accessing the cookie.
+Entro Auth gives cookies the `Secure` attribute and the `__Secure-` prefix when `advanced.useSecureCookies` is `true`, or, when that option is unset, when the base URL (from the `baseURL` option or an environment variable such as `ENTRO_AUTH_URL`) uses `https`. Without a base URL to check (none set, or a dynamic `baseURL` with `protocol: "auto"`), cookies are secure when `NODE_ENV` is `production`. See [Secure Cookies](/docs/concepts/cookies#secure-cookies) for the full order. Secure cookies are only sent over HTTPS connections. They are also set with the `sameSite` attribute to `lax` by default to prevent cross-site request forgery attacks. And the `httpOnly` attribute is enabled to prevent client-side JavaScript from accessing the cookie.
 
 For Cross-Subdomain Cookies, you can set the `crossSubDomainCookies` option in the configuration. This option allows cookies to be shared across subdomains, enabling seamless authentication across multiple subdomains.
 
