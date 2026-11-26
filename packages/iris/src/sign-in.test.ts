@@ -318,6 +318,32 @@ describe("signInHandlers", () => {
 		expect(calls).toEqual(["totp", "otp", "backup-code"]);
 	});
 
+	it("names where a refused single sign-on lands", async () => {
+		const sent: unknown[] = [];
+		const client: SignInClient = {
+			...recordingClient([]),
+			signIn: {
+				email: async () => ({ data: {}, error: null }),
+				social: async (input) => {
+					sent.push(input);
+					return { data: {}, error: null };
+				},
+			},
+		};
+		await signInHandlers(client, {
+			methods: ["social"],
+			callbackURL: "/dashboard",
+			errorCallbackURL: "/sign-in",
+		}).onProvider?.("Google");
+		expect(sent).toEqual([
+			{
+				provider: "google",
+				callbackURL: "/dashboard",
+				errorCallbackURL: "/sign-in",
+			},
+		]);
+	});
+
 	it("sends the reset email with the page that finishes it", async () => {
 		const { handlers, resets } = await setup();
 		await handlers.onForgotPassword?.(ada.email);

@@ -10,6 +10,7 @@ import type {
 	AccountSecurityClient,
 	AccountSecurityData,
 	AccountSecurityOptions,
+	AuthProvider,
 } from "../src";
 import { accountSecurityHandlers, loadAccountSecurity } from "../src";
 import { cookieJar } from "../src/cookie-jar";
@@ -27,9 +28,11 @@ const safariOnIphone =
 function SecurityPage({
 	client,
 	options = passwordAndSessions,
+	providers,
 }: {
 	client: AccountSecurityClient;
 	options?: AccountSecurityOptions;
+	providers?: AuthProvider[];
 }) {
 	const [data, setData] = useState<AccountSecurityData>({});
 	const reload = useCallback(() => {
@@ -40,6 +43,7 @@ function SecurityPage({
 		<AccountSecurity
 			{...data}
 			{...accountSecurityHandlers(client, { ...options, onChange: reload })}
+			providers={providers}
 		/>
 	);
 }
@@ -208,4 +212,99 @@ describe("Iris UI AccountSecurity on an Entro Auth client", () => {
 		expect(container.querySelector("svg[role=img]")).not.toBeNull();
 		expect(container.textContent).not.toContain("Each works once");
 	}, 20_000);
+
+	/**
+	 * A change the server refuses because the session signed in too long ago
+	 * is not lost: the block asks "is it you?" over the page, and makes the
+	 * change again once the password is given.
+	 */
+	it('asks "is it you?" in place when the session signed in too long ago, then makes the change', async () => {
+		const { client, auth } = await getTestInstance(
+			{
+				session: { freshAge: 600 },
+				socialProviders: { google: { clientId: "test", clientSecret: "test" } },
+			},
+			{ disableTestUser: true, clientOptions: { plugins: [cookieJar()] } },
+		);
+		await auth.api.signUpEmail({ body: ada });
+		await client.signIn.email({ email: ada.email, password: ada.password });
+		const { adapter } = await auth.$context;
+		const age = () =>
+			adapter.updateMany({
+				model: "session",
+				where: [{ field: "token", operator: "ne", value: "" }],
+				update: { createdAt: new Date(Date.now() - 60 * 60 * 1000) },
+			});
+		// The page's own client, except that it stays on the page where a
+		// browser would leave for the provider.
+		const started: unknown[] = [];
+		const connecting: AccountSecurityClient = {
+			getSession: () => client.getSession(),
+			changePassword: (input) => client.changePassword(input),
+			listDevices: () => client.listDevices(),
+			revokeSession: (input) => client.revokeSession(input),
+			revokeOtherSessions: () => client.revokeOtherSessions(),
+			listAccounts: () => client.listAccounts(),
+			unlinkAccount: (input) => client.unlinkAccount(input),
+			renewSession: (input) => client.renewSession(input),
+			linkSocial: async (input) => {
+				const answer = await client.linkSocial({
+					...input,
+					disableRedirect: true,
+				});
+				if (!answer.error) started.push(input);
+				return answer;
+			},
+		};
+		const options: AccountSecurityOptions = {
+			sections: ["connections"],
+			callbackURL: "/account",
+			errorCallbackURL: "/account",
+		};
+		const container = await render(
+			<SecurityPage
+				client={connecting}
+				options={options}
+				providers={["Google"]}
+			/>,
+		);
+		await eventually(() =>
+			expect(container.textContent).toContain("Not connected"),
+		);
+		const page = document.body;
+		const asked = () => page.textContent?.includes("First, is it you?");
+
+		await age();
+		await press(container, "Connect Google");
+		await eventually(() => expect(asked()).toBe(true));
+		expect(started).toHaveLength(0);
+
+		// A wrong password keeps the question open and says why.
+		const password = 'input[name="current-password"]';
+		await type(await field(page, password), "not the password");
+		await submit(await field(page, password));
+		await eventually(() => expect(alert(page)).toBe("Invalid password"));
+		expect(started).toHaveLength(0);
+
+		await type(await field(page, password), ada.password);
+		await submit(await field(page, password));
+		await eventually(() => expect(started).toHaveLength(1));
+		expect(started[0]).toEqual({
+			provider: "google",
+			callbackURL: "/account",
+			errorCallbackURL: "/account",
+		});
+		await eventually(() => expect(asked()).toBe(false));
+		expect(alert(container)).toBeUndefined();
+
+		// Given up, the change fails with the server's own words.
+		await age();
+		await press(container, "Connect Google");
+		await eventually(() => expect(asked()).toBe(true));
+		await press(page, "Cancel");
+		await eventually(() =>
+			expect(container.textContent).toContain("Session is not fresh"),
+		);
+		expect(started).toHaveLength(1);
+	});
 });

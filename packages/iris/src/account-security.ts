@@ -1,4 +1,4 @@
-import type { AuthProvider } from "./contract";
+import type { AuthProvider, IdentityWay } from "./contract";
 import type { ClientResponse } from "./response";
 import { unwrap } from "./response";
 import { need, providerIds } from "./sign-in";
@@ -27,6 +27,12 @@ export interface AccountSecurityData {
 		current?: boolean;
 	}[];
 	connections?: { provider: AuthProvider; account?: string }[];
+	/**
+	 * How this account can answer "is it you?", the first way shown first.
+	 * Empty when it has none here (an account without a password and without
+	 * two-factor): the block then shows the server's refusal.
+	 */
+	identityWays?: IdentityWay[];
 }
 
 /** The handler props of the block. */
@@ -44,6 +50,12 @@ export interface AccountSecurityHandlers {
 	onRevokeOtherSessions?: () => Promise<void>;
 	onConnect?: (provider: AuthProvider) => Promise<void>;
 	onDisconnect?: (provider: AuthProvider) => Promise<void>;
+	/**
+	 * Proves it is them, for a change the server refused because the session
+	 * signed in too long ago. The block asks in place, calls this, and repeats
+	 * the change. The value is the password or the code; a passkey has none.
+	 */
+	onConfirmIdentity?: (way: IdentityWay, value: string) => Promise<void>;
 }
 
 /** A session as `/list-devices` gives it: named by its id, without its token. */
@@ -78,7 +90,10 @@ export interface AccountSecurityClient {
 	linkSocial(input: {
 		provider: string;
 		callbackURL?: string;
+		errorCallbackURL?: string;
 	}): Promise<ClientResponse<unknown>>;
+	/** Makes the session fresh again for the account's password. */
+	renewSession(input: { password: string }): Promise<ClientResponse<unknown>>;
 	unlinkAccount(input: { accountId: string }): Promise<ClientResponse<unknown>>;
 	twoFactor?: {
 		enable(input: { password: string; method?: TwoFactorMethod }): Promise<
@@ -89,6 +104,7 @@ export interface AccountSecurityClient {
 			}>
 		>;
 		verifyTotp(input: { code: string }): Promise<ClientResponse<unknown>>;
+		verifyBackupCode(input: { code: string }): Promise<ClientResponse<unknown>>;
 		disable(input: { password: string }): Promise<ClientResponse<unknown>>;
 	};
 	passkey?: {
@@ -120,13 +136,22 @@ export interface AccountSecurityOptions {
 	/**
 	 * Called when the server refuses a change because this session signed in
 	 * too long ago (`SESSION_NOT_FRESH`): connecting or disconnecting a
-	 * provider, adding a passkey, two-factor without a password. Send the
-	 * person to sign in again and back here. The handler still throws the
-	 * server's message, which the block shows.
+	 * provider, adding a passkey, two-factor without a password. Leave it out
+	 * and the block asks "is it you?" in place (`onConfirmIdentity`), then
+	 * repeats the change. Pass it to handle the refusal your own way, such as
+	 * sending the person to sign in again: the block then does not ask, and
+	 * shows the server's message.
 	 */
 	onSessionNotFresh?: () => void;
 	/** Where the browser lands after connecting a provider. */
 	callbackURL?: string;
+	/**
+	 * Where it lands when the provider's account could not be connected, with
+	 * the reason in `error`: another address than the account's, or an account
+	 * that belongs to someone else. The page the block is on, as a rule.
+	 * Without it the browser lands on the server's own error page.
+	 */
+	errorCallbackURL?: string;
 	/** Sign the other devices out when the password changes. */
 	revokeOtherSessions?: boolean;
 	/** How a date reads beside a session or a passkey. */
@@ -195,12 +220,15 @@ export async function loadAccountSecurity(
 	const listPasskeys = async () =>
 		unwrap(await need(client.passkey, "passkeyClient").listUserPasskeys()) ??
 		[];
-	const offersPasskey =
-		shows("two-factor") && !!options.twoFactorMethods?.includes("passkey");
+	const offersPasskey = !!options.twoFactorMethods?.includes("passkey");
+	const twoFactorOn = !!current?.user.twoFactorEnabled;
+	// With two-factor on, a passkey of the account can also answer "is it you?".
 	const passkeys =
-		shows("passkeys") || offersPasskey ? await listPasskeys() : [];
+		shows("passkeys") || (offersPasskey && (shows("two-factor") || twoFactorOn))
+			? await listPasskeys()
+			: [];
 	if (shows("two-factor")) {
-		data.twoFactor = !!current?.user.twoFactorEnabled;
+		data.twoFactor = twoFactorOn;
 		if (options.twoFactorMethods) {
 			// A passkey can only be the second step of an account that has one.
 			data.twoFactorMethods = options.twoFactorMethods.filter(
@@ -229,13 +257,36 @@ export async function loadAccountSecurity(
 			}),
 		);
 	}
+	// The accounts say whether there is a password to prove it with; an
+	// account with two-factor on proves it by its second step instead.
+	const accounts =
+		shows("connections") || !twoFactorOn
+			? (unwrap(await client.listAccounts()) ?? [])
+			: [];
 	if (shows("connections")) {
-		data.connections = (unwrap(await client.listAccounts()) ?? []).flatMap(
-			({ providerId }) => {
-				const provider = providerNames.get(providerId);
-				return provider ? [{ provider }] : [];
-			},
-		);
+		data.connections = accounts.flatMap(({ providerId }) => {
+			const provider = providerNames.get(providerId);
+			return provider ? [{ provider }] : [];
+		});
+	}
+	if (twoFactorOn) {
+		// The server takes a password for no account with two-factor on. Which
+		// of its steps the account set up is not told here, so the ones the app
+		// offers are: a wrong one is refused, and the block lets the person
+		// take another.
+		data.identityWays = [
+			...(offersPasskey && passkeys.length > 0 ? (["passkey"] as const) : []),
+			...(!options.twoFactorMethods || options.twoFactorMethods.includes("totp")
+				? (["totp"] as const)
+				: []),
+			"backup-code",
+		];
+	} else {
+		data.identityWays = accounts.some(
+			({ providerId }) => providerId === "credential",
+		)
+			? ["password"]
+			: [];
 	}
 	return data;
 }
@@ -258,7 +309,8 @@ export function accountSecurityHandlers(
 ): AccountSecurityHandlers {
 	const shows = (section: AccountSecuritySection) =>
 		options.sections.includes(section);
-	const { callbackURL, onChange, onSessionNotFresh } = options;
+	const { callbackURL, errorCallbackURL, onChange, onSessionNotFresh } =
+		options;
 	/** The data of a call, or its error thrown, the app told first when it asks to sign in again. */
 	const answer = <Data>(response: ClientResponse<Data>) =>
 		unwrap(response, onSessionNotFresh);
@@ -269,7 +321,27 @@ export function accountSecurityHandlers(
 		onChange?.();
 		return data;
 	}
-	const handlers: AccountSecurityHandlers = {};
+	const handlers: AccountSecurityHandlers = {
+		// Each way renews the session, which makes it fresh. A wrong password or
+		// code is thrown as the server worded it, for the block to show.
+		async onConfirmIdentity(way, value) {
+			if (way === "password") {
+				unwrap(await client.renewSession({ password: value }));
+				return;
+			}
+			if (way === "passkey") {
+				const passkey = need(client.passkey, "passkeyClient");
+				unwrap(await passkey.verifySecondFactor());
+				return;
+			}
+			const twoFactor = need(client.twoFactor, "twoFactorClient");
+			unwrap(
+				way === "totp"
+					? await twoFactor.verifyTotp({ code: value })
+					: await twoFactor.verifyBackupCode({ code: value }),
+			);
+		},
+	};
 	if (shows("password")) {
 		handlers.onChangePassword = async (current, next) => {
 			await change(
@@ -330,6 +402,7 @@ export function accountSecurityHandlers(
 				await client.linkSocial({
 					provider: providerIds[provider],
 					...(callbackURL ? { callbackURL } : {}),
+					...(errorCallbackURL ? { errorCallbackURL } : {}),
 				}),
 			);
 			// The client has sent the browser to the provider.

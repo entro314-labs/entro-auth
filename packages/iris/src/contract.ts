@@ -21,6 +21,20 @@ export interface AuthAccount {
 export type SecondFactorMethod = "totp" | "otp" | "backup-code" | "passkey";
 
 /**
+ * A way someone who is signed in can prove it is them, for the "is it you?"
+ * step of the `AccountSecurity` block. `passkey` takes no value, and its
+ * handler is called with an empty one.
+ */
+export type IdentityWay = "password" | "totp" | "backup-code" | "passkey";
+
+/**
+ * The `name` of the error a handler throws when the server refused a change
+ * because the session signed in too long ago. A block that can ask "is it
+ * you?" reads it, asks, and repeats the change.
+ */
+export const IDENTITY_REQUIRED = "IdentityRequired";
+
+/**
  * What a handler resolves with: an account when signed in, `secondFactor` when
  * one more step is needed. Nothing from a single sign-on handler means the
  * browser is leaving for the provider.

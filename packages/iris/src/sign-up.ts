@@ -28,6 +28,7 @@ export interface SignUpClient {
 		social(input: {
 			provider: string;
 			callbackURL?: string;
+			errorCallbackURL?: string;
 		}): Promise<ClientResponse<unknown>>;
 	};
 	sendVerificationEmail(input: {
@@ -58,6 +59,12 @@ export interface SignUpHandlerOptions {
 	social?: boolean;
 	/** Where the browser lands after single sign-on or the confirmation link. */
 	callbackURL?: string;
+	/**
+	 * Where it lands when single sign-on is refused, with the reason in
+	 * `error`. Your sign-up page, as a rule. Without it the browser lands on
+	 * the server's own error page.
+	 */
+	errorCallbackURL?: string;
 	/**
 	 * The user fields your server stores beyond name, email and password, such
 	 * as the product updates choice. Each needs a matching `user.additionalFields`
@@ -93,7 +100,7 @@ export function signUpHandlers(
 	client: SignUpClient,
 	options: SignUpHandlerOptions = {},
 ): SignUpHandlers {
-	const { confirmEmail, callbackURL } = options;
+	const { confirmEmail, callbackURL, errorCallbackURL } = options;
 	const withCallback = callbackURL ? { callbackURL } : {};
 	const handlers: SignUpHandlers = {
 		async onSubmit(details) {
@@ -138,6 +145,7 @@ export function signUpHandlers(
 				await client.signIn.social({
 					provider: providerIds[provider],
 					...withCallback,
+					...(errorCallbackURL ? { errorCallbackURL } : {}),
 				}),
 			);
 			// Nothing to return: the client has sent the browser to the provider.

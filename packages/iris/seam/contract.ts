@@ -40,6 +40,7 @@ export type Seam = [
 	Assert<Same<iris.AuthProvider, fork.AuthProvider>>,
 	Assert<Same<iris.AuthAccount, fork.AuthAccount>>,
 	Assert<Same<iris.SecondFactorMethod, fork.SecondFactorMethod>>,
+	Assert<Same<iris.IdentityWay, fork.IdentityWay>>,
 	Assert<Same<iris.AuthResult, fork.AuthResult>>,
 	Assert<Same<iris.SignUpResult, fork.SignUpResult>>,
 	Assert<Same<TwoFactorMethod, ForkTwoFactorMethod>>,

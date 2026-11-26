@@ -1,4 +1,5 @@
 import type { AuthResult } from "./contract";
+import { IDENTITY_REQUIRED } from "./contract";
 
 /** What every call of an Entro Auth client resolves with. */
 export interface ClientResponse<Data> {
@@ -28,18 +29,25 @@ export interface SignInData {
 
 /**
  * The data of a client call, or its error thrown for the block to show.
- * `onSessionNotFresh` is told first when the error is the server asking for a
- * session that signed in recently.
+ *
+ * When the error is the server asking for a session that signed in recently,
+ * the error is named `IdentityRequired`, which a block that can ask "is it
+ * you?" answers in place. An app that passed `onSessionNotFresh` handles it
+ * its own way: it is told, and the error keeps its plain name.
  */
 export function unwrap<Data>(
 	response: ClientResponse<Data>,
 	onSessionNotFresh?: () => void,
 ): Data | null {
 	if (response.error) {
-		if (response.error.code === SESSION_NOT_FRESH) onSessionNotFresh?.();
-		throw new Error(
+		const error = new Error(
 			response.error.message || response.error.statusText || "Request failed",
 		);
+		if (response.error.code === SESSION_NOT_FRESH) {
+			if (onSessionNotFresh) onSessionNotFresh();
+			else error.name = IDENTITY_REQUIRED;
+		}
+		throw error;
 	}
 	return response.data;
 }

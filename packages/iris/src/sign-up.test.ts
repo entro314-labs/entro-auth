@@ -136,6 +136,30 @@ describe("signUpHandlers", () => {
 		expect(await stored()).toMatchObject({ productUpdates: true });
 	});
 
+	it("names where a refused single sign-on lands", async () => {
+		const sent: unknown[] = [];
+		const client = {
+			signIn: {
+				social: async (input: unknown) => {
+					sent.push(input);
+					return { data: {}, error: null };
+				},
+			},
+		} as unknown as Parameters<typeof signUpHandlers>[0];
+		await signUpHandlers(client, {
+			social: true,
+			callbackURL: "/welcome",
+			errorCallbackURL: "/sign-up",
+		}).onProvider?.("Google");
+		expect(sent).toEqual([
+			{
+				provider: "google",
+				callbackURL: "/welcome",
+				errorCallbackURL: "/sign-up",
+			},
+		]);
+	});
+
 	it("starts single sign-on and resolves with nothing", async () => {
 		const { client } = await setup();
 		const handlers = signUpHandlers(client, { social: true });
