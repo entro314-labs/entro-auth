@@ -96,11 +96,14 @@ for (const dir of readdirSync("packages")) {
 		...(dryRun ? ["--dry-run"] : []),
 	];
 	if (direct) {
-		// Without a terminal to ask through, npm fails at once where it would
-		// have opened the browser.
-		const { status } = spawnSync("npm", upload, {
-			stdio: ["ignore", "inherit", "inherit"],
+		// With nothing of this terminal attached, npm fails at once where it
+		// would have opened the browser. What it wrote is shown afterwards.
+		const { status, stdout, stderr } = spawnSync("npm", upload, {
+			stdio: ["ignore", "pipe", "pipe"],
+			encoding: "utf8",
 		});
+		process.stdout.write(stdout);
+		process.stderr.write(stderr);
 		if (status === 0) {
 			published.push(target);
 			continue;
