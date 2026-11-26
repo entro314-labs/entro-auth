@@ -8,7 +8,7 @@ Known limits that were looked at and left, with what would have to change to lif
 
 - The branches `upstream-base` and `upstream-renamed` were not moved; they still stand at the sync before this one.
 - Upstream's `replaceSession` (#12955) is left out on purpose: two-factor here renews the session in place.
-- Not run after the sync: the tests that need the Docker Postgres and MySQL databases. They include upstream's new cases in `api-key.test.ts` and `jwt-revocation.test.ts`.
+- The tests that need the Docker Postgres and MySQL databases were run after the sync and pass.
 
 ## A passkey whose delete the database does not confirm stays marked
 
