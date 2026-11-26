@@ -1,17 +1,21 @@
 #!/usr/bin/env node
 /**
- * Stages every package whose version is not on npm yet, under the `latest`
- * tag, for one approval on npmjs.com.
+ * Releases every package whose version is not on npm yet, under the
+ * `latest` tag, with no approval a package.
  *
- * npm asks for a second factor on every publish, in the browser, so a
- * direct publish of this workspace is one approval a package.
- * `npm stage publish` uploads a version without asking, and holds it until
- * a maintainer approves it. On npmjs.com the staged versions can be selected
- * and approved together, with one confirmation and one second factor.
+ * With a login that is let past the second factor (a granular access token
+ * with "bypass two-factor authentication", as `_authToken` in `~/.npmrc`),
+ * each version is published directly and nothing is asked.
+ *
+ * With any other login npm asks for a second factor on every publish, in
+ * the browser: one approval a package. The first publish that is asked for
+ * one switches the run to `npm stage publish`, which uploads a version
+ * without asking and holds it until a maintainer approves it. On npmjs.com
+ * the staged versions can be selected and approved together, with one
+ * confirmation and one second factor.
  *
  * pnpm packs each package, because it is what writes the versions of the
- * `workspace:` dependencies into the tarball; npm stages the tarball, with
- * npm's own login (`npm login`).
+ * `workspace:` dependencies into the tarball; npm sends the tarball.
  *
  * Every release goes out as `latest`, prereleases included: `latest` is
  * what a plain install resolves, and nothing stable exists to protect. No
@@ -54,6 +58,8 @@ const staged = new Set(
 );
 
 const tarballs = mkdtempSync(join(tmpdir(), "entro-release-"));
+let direct = true;
+const published = [];
 const sent = [];
 for (const dir of readdirSync("packages")) {
 	const manifest = `packages/${dir}/package.json`;
@@ -80,8 +86,7 @@ for (const dir of readdirSync("packages")) {
 		stdio: ["ignore", "ignore", "inherit"],
 	});
 	const [tarball] = readdirSync(destination);
-	run("npm", [
-		"stage",
+	const upload = [
 		"publish",
 		join(destination, tarball),
 		"--tag",
@@ -89,14 +94,34 @@ for (const dir of readdirSync("packages")) {
 		"--access",
 		"public",
 		...(dryRun ? ["--dry-run"] : []),
-	]);
+	];
+	if (direct) {
+		// Without a terminal to ask through, npm fails at once where it would
+		// have opened the browser.
+		const { status } = spawnSync("npm", upload, {
+			stdio: ["ignore", "inherit", "inherit"],
+		});
+		if (status === 0) {
+			published.push(target);
+			continue;
+		}
+		console.log(
+			`\n${target} was not published directly (npm's reason is above). ` +
+				"Staging it and the rest for one approval.\n",
+		);
+		direct = false;
+	}
+	run("npm", ["stage", ...upload]);
 	sent.push(target);
 }
 rmSync(tarballs, { recursive: true, force: true });
 
-if (sent.length === 0) {
+if (published.length > 0 && !dryRun) {
+	console.log(`\n${published.length} versions are published.`);
+}
+if (sent.length === 0 && published.length === 0) {
 	console.log("\nNothing to release: every version is on npm.");
-} else if (!dryRun) {
+} else if (sent.length > 0 && !dryRun) {
 	console.log(
 		`\n${sent.length} versions are staged. Approve them together on npmjs.com: ` +
 			"account settings, Staged Packages, Add to batch on each, then " +
