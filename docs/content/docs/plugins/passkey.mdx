@@ -671,62 +671,56 @@ export function GET() {
 
 Use the certificate your released builds are signed with. With Play App Signing that is the app signing key Play Console shows, not your upload key. Never name the debug keystore that project templates ship: its key is public, so any app signed with it and carrying your package name could use your site's passkeys.
 
-## Expo Integration
+## Native apps
 
-When using the passkey plugin with Expo, you need to configure the `cookiePrefix` option in the Expo client to ensure passkey cookies are properly detected and stored.
+A native app has no `navigator.credentials`, so `passkeyClient()` as it comes cannot run a ceremony there. Hand it the platform's own passkey sheet as `ceremony`: two calls that take the options the server generated and answer what the server verifies. Everything else is the same client: `addPasskey`, `signIn.passkey`, `verifySecondFactor`, the list.
 
-By default, the passkey plugin uses `"entro-auth-passkey"` as the challenge cookie name. Since this starts with `"entro-auth"`, it will work with the default Expo client configuration. However, if you customize the `webAuthnChallengeCookie` option, you must also update the `cookiePrefix` in your Expo client configuration.
+With Expo and [`react-native-passkeys`](https://github.com/peterferguson/react-native-passkeys):
 
-### Example Configuration
-
-If you're using a custom cookie name:
-
-```ts title="Server: auth.ts"
-import { entroAuth } from "@entro314labs/entro-auth";
-import { passkey } from "@entro314labs/entro-auth-passkey";
-
-export const auth = entroAuth({
-    plugins: [
-        passkey({
-            advanced: {
-                webAuthnChallengeCookie: "my-app-passkey" // Custom cookie name
-            }
-        })
-    ]
-});
-```
-
-Make sure to configure your Expo client with the matching prefix:
-
-```ts title="Client: auth-client.ts"
+```ts title="auth-client.ts"
 import { createAuthClient } from "@entro314labs/entro-auth/react";
 import { expoClient } from "@entro314labs/entro-auth-expo/client";
-import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
+import {
+  passkeyCeremonyEnded,
+  passkeyClient,
+} from "@entro314labs/entro-auth-passkey/client";
 import * as SecureStore from "expo-secure-store";
+import * as Passkeys from "react-native-passkeys";
 
 export const authClient = createAuthClient({
-    baseURL: "http://localhost:8081",
-    plugins: [
-        expoClient({
-            storage: SecureStore,
-            cookiePrefix: "my-app" // Must match the prefix of your custom cookie name
-        }),
-        passkeyClient()
-    ]
+  baseURL: "https://example.com",
+  plugins: [
+    expoClient({ scheme: "myapp", storage: SecureStore }),
+    passkeyClient({
+      ceremony: {
+        async create(options) {
+          const answer = await Passkeys.create(options);
+          if (answer === null) throw passkeyCeremonyEnded("cancelled");
+          return answer;
+        },
+        async get(options) {
+          const answer = await Passkeys.get(options);
+          if (answer === null) throw passkeyCeremonyEnded("cancelled");
+          return answer;
+        },
+      },
+    }),
+  ],
 });
 ```
 
-If you're using multiple authentication systems or custom cookie names, you can provide an array of prefixes:
+Throw `passkeyCeremonyEnded("cancelled")` when the person closed the sheet, and `passkeyCeremonyEnded("already-registered")` when the device already holds a passkey of the account, so the app can [tell them from a failure](#telling-a-closed-prompt-from-a-failure). How a native module reports a closed sheet is its own: read it from the module's errors. The browser-only switches (`autoFill`, `useAutoRegister`) do nothing with a ceremony of your own.
 
-```ts title="Client: auth-client.ts"
-expoClient({
-    storage: SecureStore,
-    cookiePrefix: ["entro-auth", "my-app", "custom-auth"]
-})
+The passkeys belong to your site, so the app has to be tied to it:
+
+* **iOS**: add `webcredentials:example.com` to the app's associated domains, and serve `{ "webcredentials": { "apps": ["<team id>.<bundle id>"] } }` as JSON at `/.well-known/apple-app-site-association`. The app answers from the site's own origin, so the plugin's `origin` needs nothing added.
+* **Android**: see [Android apps](#android-apps).
+
+### The challenge cookie
+
+The server keeps the challenge of a ceremony in a cookie, which the Expo client has to store and send back. It stores the cookies whose names start with its `cookiePrefix`. The default challenge cookie, `entro-auth-passkey`, starts with the default prefix, so nothing needs setting. If you rename it with `advanced.webAuthnChallengeCookie`, give the Expo client a matching `cookiePrefix`:
+
+```ts
+passkey({ advanced: { webAuthnChallengeCookie: "my-app-passkey" } }); // server
+expoClient({ storage: SecureStore, cookiePrefix: "my-app" }); // client
 ```
-
-<Callout type="warn">
-  If the `cookiePrefix` doesn't match the prefix of your `webAuthnChallengeCookie`, the passkey authentication flow will fail because the challenge cookie won't be stored and sent back to the server during verification.
-</Callout>
-
-For more information on Expo integration, see the [Expo documentation](/docs/integrations/expo).

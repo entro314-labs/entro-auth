@@ -1,5 +1,6 @@
 // cspell:ignore cbor
 import { createHash, webcrypto } from "node:crypto";
+import type { RegistrationResponseJSON } from "@simplewebauthn/server";
 
 type CborValue = number | string | Uint8Array | Map<number | string, CborValue>;
 
@@ -88,7 +89,10 @@ export async function createAuthenticator(rpID: string) {
 	);
 	let counter = 0;
 
-	const register = (challenge: string, ceremony: CeremonyOptions) => {
+	const register = (
+		challenge: string,
+		ceremony: CeremonyOptions,
+	): RegistrationResponseJSON => {
 		// UP (0x01) and AT (0x40) always set; UV (0x04) only when requested.
 		const flags = 0x01 | 0x40 | (ceremony.userVerified ? 0x04 : 0x00);
 		const authData = new Uint8Array([
