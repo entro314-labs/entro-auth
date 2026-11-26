@@ -338,6 +338,8 @@ You can delete a passkey by calling `passkey.delete` and providing the passkey I
   ```
 </APIMethod>
 
+Removing a passkey needs a fresh session, as adding one does: from a session that signed in longer ago than `session.freshAge`, the request is refused with 403 `SESSION_NOT_FRESH`. Have the person prove who they are again (their password, a code by email, or their second step), then repeat it.
+
 ### Updating passkey names
 
 <APIMethod path="/passkey/update-passkey" method="POST" requireSession>

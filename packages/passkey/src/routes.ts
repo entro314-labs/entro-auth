@@ -1225,6 +1225,9 @@ export const deletePasskey = createAuthEndpoint(
 		use: [
 			// From the database: a cached cookie outlives a revoked session.
 			sensitiveSessionMiddleware,
+			// As adding one does: a session that signed in long ago takes no way
+			// in away that it could not have added.
+			freshSessionMiddleware,
 			requireResourceOwnership({
 				model: "passkey",
 				idParam: "id",
