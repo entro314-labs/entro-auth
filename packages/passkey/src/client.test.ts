@@ -302,4 +302,59 @@ describe("passkey client", () => {
 		expect(listPasskeys.set).toHaveBeenCalled();
 		expect(store.notify).not.toHaveBeenCalledWith("$sessionSignal");
 	});
+
+	it("hands the hints of one call to the browser, over the server's", async () => {
+		const fetchMock = vi.fn(async (path: string) => {
+			if (path === "/passkey/generate-register-options") {
+				return {
+					data: {
+						challenge: "challenge",
+						rp: { name: "Test", id: "example.com" },
+						user: { id: "user", name: "user" },
+						pubKeyCredParams: [],
+						hints: ["hybrid"],
+					},
+				};
+			}
+			if (path === "/passkey/generate-authenticate-options") {
+				return { data: { challenge: "challenge", hints: ["hybrid"] } };
+			}
+			return { data: { id: "passkey-id", userId: "user" } };
+		});
+		const actions = getPasskeyActions(fetchMock as any, {
+			$listPasskeys: { set: vi.fn() } as any,
+			$store: { notify: vi.fn() } as any,
+		});
+		mocks.startRegistration.mockResolvedValue({ response: {} });
+		mocks.startAuthentication.mockResolvedValue({ response: {} });
+
+		await actions.passkey.addPasskey({ hints: ["client-device"] });
+		await actions.signIn.passkey({ hints: ["security-key", "client-device"] });
+		expect(mocks.startRegistration).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				optionsJSON: expect.objectContaining({ hints: ["client-device"] }),
+			}),
+		);
+		expect(mocks.startAuthentication).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				optionsJSON: expect.objectContaining({
+					hints: ["security-key", "client-device"],
+				}),
+			}),
+		);
+
+		// Without hints of its own, a call leaves the server's as they came.
+		await actions.passkey.addPasskey();
+		await actions.signIn.passkey();
+		expect(mocks.startRegistration).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				optionsJSON: expect.objectContaining({ hints: ["hybrid"] }),
+			}),
+		);
+		expect(mocks.startAuthentication).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				optionsJSON: expect.objectContaining({ hints: ["hybrid"] }),
+			}),
+		);
+	});
 });

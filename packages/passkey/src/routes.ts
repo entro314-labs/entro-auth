@@ -401,6 +401,9 @@ export const generatePasskeyRegistrationOptions = (
 				},
 				extensions: registrationExtensions,
 			});
+			if (opts.registration?.hints?.length) {
+				options.hints = [...opts.registration.hints];
+			}
 			const verificationToken = generateRandomString(32);
 			const webAuthnCookie = ctx.context.createAuthCookie(
 				opts.advanced.webAuthnChallengeCookie,
@@ -583,6 +586,9 @@ export const generatePasskeyAuthenticationOptions = (
 						}
 					: {}),
 			});
+			if (opts.authentication?.hints?.length) {
+				options.hints = [...opts.authentication.hints];
+			}
 			const data = {
 				type: "authentication",
 				expectedChallenge: options.challenge,

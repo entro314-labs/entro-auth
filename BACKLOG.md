@@ -10,6 +10,19 @@ Known limits that were looked at and left, with what would have to change to lif
 - Upstream's `replaceSession` (#12955) is left out on purpose: two-factor here renews the session in place.
 - The tests that need the Docker Postgres and MySQL databases were run after the sync and pass.
 
+## Found by adding passkeys to Nami (2026-11-26)
+
+Nami got passkeys on the web and the phone on `1.8.0-rc.3` (sign in, manage, and sign up with one in place of a password). What it had to build for want of it here:
+
+- **No passkey client for a native app.** `passkeyClient` runs the ceremony with the browser's own API. Nami's phone calls the four endpoints itself around `react-native-passkeys`, and keeps the challenge cookie through the Expo client's storage (which does store it: its name starts with the cookie prefix). An Expo passkey client, with the app's sheet handed in, would cover it.
+- **The options carried no `hints`.** Fixed 2026-11-26: `registration.hints` and `authentication.hints` on the plugin, and `hints` on `addPasskey` and `signIn.passkey` for one call. `preferredAuthenticatorType` of the options generator was not used: it also sets `authenticatorAttachment`, which restricts where a hint only orders.
+- **The Iris sign-up handlers have no passkey in place of a password.** Nami's order: the emailed code proves the address (a passkey carries none), then the session it opens adds the passkey, and no password is set. The handler has to leave a step for making the passkey from a button, since a browser may refuse to open the sheet that long after the click.
+- **A sheet the person closed comes back as a failure, under three codes.** `AUTH_CANCELLED`, `ERROR_CEREMONY_ABORTED` and `ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY` all mean "no passkey was used", and `ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED` means "this device has one already". An app wants those two as outcomes to tell apart from a refusal, not as error strings to match.
+- **Removing a passkey asks for no fresh session; adding one does.** A stale session can take away a way in that it could not have added. Nami holds `/passkey/delete-passkey` to a fresh session in a before-hook.
+- **Naming an Android app takes two encodings of one certificate.** The origin a passkey answers from is `android:apk-key-hash:<base64url of the SHA-256>`, and `assetlinks.json` wants the same hash as colon-separated hex. A helper that takes the fingerprint and gives both would save every app the conversion.
+
+Not a fault: `/two-factor/passkey-options` and `/two-factor/verify-passkey` are registered whatever `secondFactor` says, and refuse when it is off.
+
 ## Found by moving the dogfoods to 1.8.0-rc.2 (2026-11-26)
 
 Both moved without a schema change: BizAtlas from beta.11, Nami from beta.12.
