@@ -613,6 +613,41 @@ A hint orders the choices the browser shows and removes none, which is the diffe
 
 * `webAuthnChallengeCookie`: Cookie name for storing WebAuthn challenge ID during authentication flow (Default: `entro-auth-passkey`)
 
+## Android apps
+
+An Android app has no web origin. Android names it by the certificate the build is signed with, and ties it to your site through a file the site serves. Both come from the SHA-256 fingerprint of that certificate, which Play Console and `keytool` print as 32 pairs of hex digits.
+
+Add the app's origin to the plugin's `origin` list, beside the site's own:
+
+```ts title="auth.ts"
+import { androidPasskeyOrigin, passkey } from "@entro314labs/entro-auth-passkey";
+
+passkey({
+  rpID: "example.com",
+  origin: [
+    "https://example.com",
+    androidPasskeyOrigin(process.env.ANDROID_CERT_SHA256!),
+  ],
+});
+```
+
+And serve the Digital Asset Links statement at `/.well-known/assetlinks.json` on the host that `rpID` names:
+
+```ts title="app/.well-known/assetlinks.json/route.ts"
+import { androidAssetLinks } from "@entro314labs/entro-auth-passkey";
+
+export function GET() {
+  return Response.json(
+    androidAssetLinks({
+      packageName: "com.example.app",
+      sha256Fingerprints: [process.env.ANDROID_CERT_SHA256!],
+    }),
+  );
+}
+```
+
+Use the certificate your released builds are signed with. With Play App Signing that is the app signing key Play Console shows, not your upload key. Never name the debug keystore that project templates ship: its key is public, so any app signed with it and carrying your package name could use your site's passkeys.
+
 ## Expo Integration
 
 When using the passkey plugin with Expo, you need to configure the `cookiePrefix` option in the Expo client to ensure passkey cookies are properly detected and stored.

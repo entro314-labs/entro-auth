@@ -27,6 +27,8 @@ declare module "@entro314labs/entro-auth-core" {
 	}
 }
 
+export type { AndroidAssetLink } from "./android";
+export { androidAssetLinks, androidPasskeyOrigin } from "./android";
 export {
 	commonAuthenticatorNames,
 	getAuthenticatorName,
