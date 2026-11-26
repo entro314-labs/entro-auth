@@ -3,7 +3,6 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import chalk from "chalk";
 import { Command } from "commander";
-import open from "open";
 import yoctoSpinner from "yocto-spinner";
 import * as z from "zod";
 import { generateDrizzleSchema } from "../../generators/drizzle";
@@ -24,7 +23,10 @@ import { prompt } from "../../utils/prompt";
 import { cliVersion } from "../../version";
 import type { DatabaseAdapter } from "./configs/databases.config";
 import type { Framework } from "./configs/frameworks.config";
-import { FRAMEWORKS } from "./configs/frameworks.config";
+import {
+	FRAMEWORKS,
+	NEXT_PAGES_ROUTE_HANDLER_CODE,
+} from "./configs/frameworks.config";
 import {
 	SOCIAL_PROVIDER_CONFIGS,
 	SOCIAL_PROVIDERS,
@@ -647,6 +649,14 @@ export async function initAction(opts: any) {
 		return false;
 	})();
 
+	if (hasAuthConfigAlready && authConfigFilePath) {
+		// The app's own config is never rewritten: the steps that only feed a
+		// new config (database, email & password, providers) are skipped too.
+		log.info(
+			`Found ${chalk.cyan(path.relative(cwd, authConfigFilePath))}. It is left as it is; add a database, sign-in methods and providers to it by hand.`,
+		);
+	}
+
 	if (!hasAuthConfigAlready) {
 		await nextStep("Create A Entro Auth Instance");
 
@@ -728,6 +738,7 @@ export const auth = entroAuth({
 	let shouldGenerateSchema = false;
 	let shouldRunMigration = false;
 	await (async () => {
+		if (hasAuthConfigAlready) return;
 		await nextStep("Configure Database");
 
 		const dbChoice = await select({
@@ -941,6 +952,7 @@ export const auth = entroAuth({
 	// Prompt for social providers
 	let selectedSocialProviders: string[] = [];
 	await (async () => {
+		if (hasAuthConfigAlready) return;
 		await nextStep("Configure Social Providers");
 		const shouldSetupSocial = await confirm({
 			message: `Would you like to setup social providers?`,
@@ -1049,6 +1061,7 @@ export const auth = entroAuth({
 	// Generate the auth config file with all selected options
 	await (async () => {
 		if (!authConfigFilePath) return;
+		if (hasAuthConfigAlready) return;
 
 		const authConfigCode = await generateAuthConfigCode({
 			plugins,
@@ -1302,7 +1315,14 @@ export const auth = entroAuth({
 		// - import { auth } from "~/lib/auth"
 		// - import { auth } from "$lib/auth"
 		// - import { auth } from "./auth"
-		let updatedCode = routeHandler.code as string;
+		// A Next.js handler under pages/ is a Pages Router API route, which
+		// takes Node's request and response.
+		const isNextPagesRoute =
+			framework.id === "next" &&
+			/(^|\/)pages\//.test(path.relative(cwd, absoluteHandlerPath));
+		let updatedCode = isNextPagesRoute
+			? NEXT_PAGES_ROUTE_HANDLER_CODE
+			: (routeHandler.code as string);
 		const importPatterns = [
 			/from\s+["']@\/[^"']+["']/,
 			/from\s+["']~\/[^"']+["']/,
@@ -1514,31 +1534,6 @@ export const auth = entroAuth({
 
 	for (const step of additionalSteps) {
 		await step();
-	}
-
-	const connectResponse = await prompt(
-		{
-			type: "confirm",
-			name: "connect",
-			message:
-				"Would you like to connect your app to Entro Auth infrastructure?",
-			initial: true,
-		},
-		initPrompt,
-	);
-	// If the user cancels the prompt, `connect` will be undefined.
-	// Treat this as a cancellation of the remaining init flow.
-	if (connectResponse.connect === undefined) {
-		cancel(
-			chalk.yellow("\n✖ ") +
-				"Setup cancelled before connecting to Entro Auth infrastructure.\n",
-		);
-	}
-	if (connectResponse.connect) {
-		await open("https://dash.better-auth.com/onboarding");
-		console.log(
-			chalk.cyan("\n→ ") + "Opening Entro Auth onboarding in your browser...\n",
-		);
 	}
 
 	console.log(

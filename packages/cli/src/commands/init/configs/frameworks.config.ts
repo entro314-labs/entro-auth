@@ -2,7 +2,7 @@ export const FRAMEWORKS = [
 	{
 		name: "Astro",
 		id: "astro",
-		dependency: "astro",
+		dependencies: ["astro"],
 		authClient: {
 			importPath: "@entro314labs/entro-auth/react", // assume react is used for astro
 		},
@@ -28,7 +28,7 @@ export const ALL: APIRoute = async (ctx) => {
 	{
 		name: "Remix",
 		id: "remix",
-		dependency: "@remix-run/server-runtime",
+		dependencies: ["@remix-run/server-runtime"],
 		authClient: {
 			importPath: "@entro314labs/entro-auth/react",
 		},
@@ -50,7 +50,7 @@ export async function action({ request }: ActionFunctionArgs) {
 	{
 		name: "React Router v7",
 		id: "react-router-v7",
-		dependency: "react-router",
+		dependencies: ["react-router"],
 		authClient: {
 			importPath: "@entro314labs/entro-auth/react",
 		},
@@ -73,7 +73,7 @@ export async function action({ request }: ActionFunctionArgs) {
 	{
 		name: "Next.js",
 		id: "next",
-		dependency: "next",
+		dependencies: ["next"],
 		authClient: {
 			importPath: "@entro314labs/entro-auth/react",
 		},
@@ -95,7 +95,7 @@ export const { GET, POST } = toNextJsHandler(auth.handler);`,
 	{
 		name: "Nuxt",
 		id: "nuxt",
-		dependency: "nuxt",
+		dependencies: ["nuxt"],
 		authClient: {
 			importPath: "@entro314labs/entro-auth/vue",
 		},
@@ -117,7 +117,7 @@ export default defineEventHandler((event) => {
 	{
 		name: "SvelteKit",
 		id: "sveltekit",
-		dependency: "@sveltejs/kit",
+		dependencies: ["@sveltejs/kit"],
 		authClient: {
 			importPath: "@entro314labs/entro-auth/svelte",
 		},
@@ -141,12 +141,12 @@ export async function handle({ event, resolve }) {
 	{
 		name: "Solid Start",
 		id: "solid-start",
-		dependency: "solid-start",
+		dependencies: ["@solidjs/start", "solid-start"],
 		authClient: {
 			importPath: "@entro314labs/entro-auth/solid",
 		},
 		routeHandler: {
-			path: `routes/api/auth/*auth.ts`,
+			path: `src/routes/api/auth/[...auth].ts`,
 			code: `import { auth } from "~/lib/auth";
 import { toSolidStartHandler } from "@entro314labs/entro-auth/solid-start";
 
@@ -157,7 +157,7 @@ export const { GET, POST } = toSolidStartHandler(auth);`,
 	{
 		name: "Tanstack Start",
 		id: "tanstack-start",
-		dependency: "tanstack-start",
+		dependencies: ["@tanstack/react-start", "tanstack-start"],
 		authClient: {
 			importPath: "@entro314labs/entro-auth/react", // assume react is used for tanstack start
 		},
@@ -182,9 +182,36 @@ export const Route = createFileRoute('/api/auth/$')({
 		configPaths: null,
 	},
 	{
+		name: "Tanstack Start (Solid)",
+		id: "tanstack-start-solid",
+		dependencies: ["@tanstack/solid-start"],
+		authClient: {
+			importPath: "@entro314labs/entro-auth/solid",
+		},
+		routeHandler: {
+			path: `src/routes/api/auth/$.ts`,
+			code: `import { auth } from '@/lib/auth'
+import { createFileRoute } from '@tanstack/solid-router'
+
+export const Route = createFileRoute('/api/auth/$')({
+  server: {
+    handlers: {
+      GET: ({ request }) => {
+        return auth.handler(request)
+      },
+      POST: ({ request }) => {
+        return auth.handler(request)
+      },
+    },
+  },
+})`,
+		},
+		configPaths: null,
+	},
+	{
 		name: "Hono",
 		id: "hono",
-		dependency: "hono",
+		dependencies: ["hono"],
 		authClient: null,
 		routeHandler: null,
 		configPaths: null,
@@ -192,7 +219,7 @@ export const Route = createFileRoute('/api/auth/$')({
 	{
 		name: "Fastify",
 		id: "fastify",
-		dependency: "fastify",
+		dependencies: ["fastify"],
 		authClient: null,
 		routeHandler: null,
 		configPaths: null,
@@ -200,7 +227,7 @@ export const Route = createFileRoute('/api/auth/$')({
 	{
 		name: "Express",
 		id: "express",
-		dependency: "express",
+		dependencies: ["express"],
 		authClient: null,
 		routeHandler: null,
 		configPaths: null,
@@ -208,7 +235,7 @@ export const Route = createFileRoute('/api/auth/$')({
 	{
 		name: "Elysia",
 		id: "elysia",
-		dependency: "elysia",
+		dependencies: ["elysia"],
 		authClient: null,
 		routeHandler: null,
 		configPaths: null,
@@ -216,7 +243,7 @@ export const Route = createFileRoute('/api/auth/$')({
 	{
 		name: "Nitro",
 		id: "nitro",
-		dependency: "nitro",
+		dependencies: ["nitro"],
 		authClient: null,
 		routeHandler: null,
 		configPaths: ["nitro.config.ts"],
@@ -224,7 +251,8 @@ export const Route = createFileRoute('/api/auth/$')({
 ] as const satisfies {
 	name: string;
 	id: string;
-	dependency: string;
+	/** Package names that identify the framework, current name first. */
+	dependencies: string[];
 	authClient: {
 		importPath: string;
 	} | null;
@@ -237,3 +265,16 @@ export const Route = createFileRoute('/api/auth/$')({
 }[];
 
 export type Framework = (typeof FRAMEWORKS)[number];
+
+/**
+ * The Next.js Pages Router handler. Pages API routes take Node's request and
+ * response, so they mount `toNodeHandler`, and Next's body parser is turned
+ * off because the handler reads the body itself.
+ */
+export const NEXT_PAGES_ROUTE_HANDLER_CODE = `import { auth } from "@/lib/auth";
+import { toNodeHandler } from "@entro314labs/entro-auth/node";
+
+// Disallow body parsing, the handler parses the body itself
+export const config = { api: { bodyParser: false } };
+
+export default toNodeHandler(auth.handler);`;

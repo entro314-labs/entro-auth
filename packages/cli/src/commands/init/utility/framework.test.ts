@@ -48,7 +48,9 @@ describe("Init CLI - framework utility", () => {
 				const result = await detectFramework(tmp, { dependencies: {} });
 
 				expect(result).toBeNull();
-				expect(mockHasDependency).toHaveBeenCalledTimes(FRAMEWORKS.length);
+				expect(mockHasDependency).toHaveBeenCalledTimes(
+					FRAMEWORKS.flatMap((f) => f.dependencies).length,
+				);
 			},
 		);
 
@@ -65,7 +67,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("next");
 				expect(result?.name).toBe("Next.js");
-				expect(result?.dependency).toBe("next");
+				expect(result?.dependencies).toContain("next");
 				expect(mockHasDependency).toHaveBeenCalledWith(packageJson, "next");
 			},
 		);
@@ -82,7 +84,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("astro");
 				expect(result?.name).toBe("Astro");
-				expect(result?.dependency).toBe("astro");
+				expect(result?.dependencies).toContain("astro");
 			},
 		);
 
@@ -98,7 +100,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("react-router-v7");
 				expect(result?.name).toBe("React Router v7");
-				expect(result?.dependency).toBe("react-router");
+				expect(result?.dependencies).toContain("react-router");
 			},
 		);
 
@@ -114,7 +116,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("remix");
 				expect(result?.name).toBe("Remix");
-				expect(result?.dependency).toBe("@remix-run/server-runtime");
+				expect(result?.dependencies).toContain("@remix-run/server-runtime");
 			},
 		);
 
@@ -130,7 +132,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("nuxt");
 				expect(result?.name).toBe("Nuxt");
-				expect(result?.dependency).toBe("nuxt");
+				expect(result?.dependencies).toContain("nuxt");
 			},
 		);
 
@@ -146,7 +148,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("sveltekit");
 				expect(result?.name).toBe("SvelteKit");
-				expect(result?.dependency).toBe("@sveltejs/kit");
+				expect(result?.dependencies).toContain("@sveltejs/kit");
 			},
 		);
 
@@ -162,7 +164,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("solid-start");
 				expect(result?.name).toBe("Solid Start");
-				expect(result?.dependency).toBe("solid-start");
+				expect(result?.dependencies).toContain("solid-start");
 			},
 		);
 
@@ -178,7 +180,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("tanstack-start");
 				expect(result?.name).toBe("Tanstack Start");
-				expect(result?.dependency).toBe("tanstack-start");
+				expect(result?.dependencies).toContain("tanstack-start");
 			},
 		);
 
@@ -194,7 +196,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("hono");
 				expect(result?.name).toBe("Hono");
-				expect(result?.dependency).toBe("hono");
+				expect(result?.dependencies).toContain("hono");
 			},
 		);
 
@@ -210,7 +212,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("fastify");
 				expect(result?.name).toBe("Fastify");
-				expect(result?.dependency).toBe("fastify");
+				expect(result?.dependencies).toContain("fastify");
 			},
 		);
 
@@ -226,7 +228,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("express");
 				expect(result?.name).toBe("Express");
-				expect(result?.dependency).toBe("express");
+				expect(result?.dependencies).toContain("express");
 			},
 		);
 
@@ -242,7 +244,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("elysia");
 				expect(result?.name).toBe("Elysia");
-				expect(result?.dependency).toBe("elysia");
+				expect(result?.dependencies).toContain("elysia");
 			},
 		);
 
@@ -258,7 +260,7 @@ describe("Init CLI - framework utility", () => {
 				expect(result).not.toBeNull();
 				expect(result?.id).toBe("nitro");
 				expect(result?.name).toBe("Nitro");
-				expect(result?.dependency).toBe("nitro");
+				expect(result?.dependencies).toContain("nitro");
 			},
 		);
 
@@ -279,6 +281,34 @@ describe("Init CLI - framework utility", () => {
 			},
 		);
 
+		it.each([
+			{ dependency: "@tanstack/react-start", id: "tanstack-start" },
+			{ dependency: "@tanstack/solid-start", id: "tanstack-start-solid" },
+			{ dependency: "@solidjs/start", id: "solid-start" },
+		])(
+			"should detect $id from the current package name $dependency",
+			async ({ dependency, id }) => {
+				const result = await detectFramework("/", {
+					dependencies: { [dependency]: "1.0.0" },
+				});
+
+				expect(result?.id).toBe(id);
+			},
+		);
+
+		it("should mount the Solid router for TanStack Start with Solid", () => {
+			const framework = FRAMEWORKS.find((f) => f.id === "tanstack-start-solid");
+
+			expect(framework?.routeHandler?.path).toBe("src/routes/api/auth/$.ts");
+			expect(framework?.routeHandler?.code).toContain(
+				"from '@tanstack/solid-router'",
+			);
+			expect(framework?.routeHandler?.code).not.toContain("react-router");
+			expect(framework?.authClient?.importPath).toBe(
+				"@entro314labs/entro-auth/solid",
+			);
+		});
+
 		testWithTmpDir("should check frameworks in order", async ({ tmp }) => {
 			const callOrder: string[] = [];
 			mockHasDependency.mockImplementation((_, dependency) => {
@@ -289,7 +319,7 @@ describe("Init CLI - framework utility", () => {
 			await detectFramework(tmp, {});
 
 			// Verify that frameworks are checked in the order they appear in FRAMEWORKS
-			expect(callOrder).toEqual(FRAMEWORKS.map((f) => f.dependency));
+			expect(callOrder).toEqual(FRAMEWORKS.flatMap((f) => f.dependencies));
 		});
 	});
 
@@ -407,7 +437,9 @@ describe("Init CLI - framework utility", () => {
 				});
 
 				expect(result?.routeHandler).not.toBeNull();
-				expect(result?.routeHandler?.path).toBe("routes/api/auth/*auth.ts");
+				expect(result?.routeHandler?.path).toBe(
+					"src/routes/api/auth/[...auth].ts",
+				);
 			},
 		);
 
@@ -500,7 +532,7 @@ describe("Init CLI - framework utility", () => {
 				for (const framework of frameworksWithRoutes) {
 					const result = await detectFramework(tmp, {
 						dependencies: {
-							[framework.dependency]: "1.0.0",
+							[framework.dependencies[0]!]: "1.0.0",
 						},
 					});
 
@@ -621,7 +653,7 @@ describe("Init CLI - framework utility", () => {
 
 					const result = await detectFramework(tmp, {
 						dependencies: {
-							[framework.dependency]: "1.0.0",
+							[framework.dependencies[0]!]: "1.0.0",
 						},
 					});
 
