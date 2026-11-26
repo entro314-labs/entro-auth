@@ -204,10 +204,7 @@ export default async function Page({
 	const toc = page.data.toc ?? [];
 
 	return (
-		<div
-			id="fd-glass-layout"
-			className="flex flex-col lg:flex-row h-full min-h-dvh pt-14 lg:pt-0 [--fd-right-width:0px]"
-		>
+		<div className="flex flex-col lg:flex-row h-full min-h-dvh pt-14 lg:pt-0">
 			<BlogLeftPanel
 				post={{
 					title,
@@ -217,9 +214,12 @@ export default async function Page({
 				}}
 			/>
 
-			{/* Right panel — blog content */}
+			{/* Right panel — blog content. It stands in for the Glass layout: the
+			    table of contents sets the width of its own column on the layout it
+			    is a direct child of. */}
 			<div
-				className="grid w-full lg:w-[70%] min-w-0"
+				id="fd-glass-layout"
+				className="grid w-full lg:w-[70%] min-w-0 [--fd-right-width:0px]"
 				style={{
 					gridTemplate:
 						'"content right" 1fr / minmax(0, 1fr) var(--fd-right-width)',

@@ -4,11 +4,16 @@ import { AnimatePresence, motion } from "framer-motion";
 import { SidebarProvider } from "fumadocs-ui/components/sidebar/base";
 import type { SidebarTabWithProps } from "fumadocs-ui/components/sidebar/tabs/dropdown";
 import { SidebarTabsDropdown } from "fumadocs-ui/components/sidebar/tabs/dropdown";
+import { TreeContextProvider } from "fumadocs-ui/contexts/tree";
 import { Check } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useDocsVersions, useVersionAvailability } from "@/app/docs/provider";
+import {
+	useDocsVersions,
+	usePageTree,
+	useVersionAvailability,
+} from "@/app/docs/provider";
 import type { DocsVersion } from "@/lib/docs-versions";
 import {
 	getVersionFromPathname,
@@ -181,6 +186,7 @@ function VersionTabsDropdown({ desktop = false }: { desktop?: boolean }) {
 	const pathname = usePathname() || "/docs";
 	const versionAvailability = useVersionAvailability();
 	const currentVersion = getVersionFromPathname(pathname);
+	const tree = usePageTree();
 	const [viewportMode, setViewportMode] = useState<"desktop" | "mobile">();
 
 	useEffect(() => {
@@ -217,15 +223,20 @@ function VersionTabsDropdown({ desktop = false }: { desktop?: boolean }) {
 	);
 
 	return (
-		<SidebarProvider key={viewportMode}>
-			<SidebarTabsDropdown
-				aria-label={`Documentation version: ${currentVersion.label}`}
-				className={`relative w-full rounded-none border-0 bg-transparent shadow-none [&_p:last-child]:block! ${
-					desktop ? "px-4" : "px-5"
-				}`}
-				options={options}
-			/>
-		</SidebarProvider>
+		// The dropdown groups its tabs by the page tree, which it reads from the
+		// docs layout. The sidebar is drawn beside that layout, not inside it, so
+		// the tree is handed to it here.
+		<TreeContextProvider tree={tree}>
+			<SidebarProvider key={viewportMode}>
+				<SidebarTabsDropdown
+					aria-label={`Documentation version: ${currentVersion.label}`}
+					className={`relative w-full rounded-none border-0 bg-transparent shadow-none [&_p:last-child]:block! ${
+						desktop ? "px-4" : "px-5"
+					}`}
+					options={options}
+				/>
+			</SidebarProvider>
+		</TreeContextProvider>
 	);
 }
 

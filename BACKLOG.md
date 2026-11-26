@@ -131,7 +131,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 
 ### Docs site
 
-- **`next build` in `docs` fails** while prerendering: `You must wrap this component under <DocsLayout />`, from `fumadocs-ui` 16.19.7 (its page-tree context), on pages across the site. It fails the same way at the beta.14 commit (`81ba34597`), so it came in with the dependency bumps after the last build that passed (`5dc66c9b2`, 2026-11-24), not with any page added since. The markdown check and `tsc` pass. Not fixed: it is a layout change in the docs app, not content.
+- **`next build` in `docs` failed** while prerendering, from `fumadocs-ui` 16.19.7. Fixed 2026-11-26, three causes: the version dropdown in the sidebar groups its tabs by the page tree, which it reads from the docs layout, and the sidebar is drawn beside that layout (it now gets the tree handed in); the blog used the Glass layout's table of contents, which now reads that layout's context (the blog draws its own from the generic pieces); and the `layout:` variant now matches a direct child of the layout only, so the blog's contents column had no width (the layout marker moved to the column's parent). Built, and both seen in headless Chrome; the search index upload that follows a build (`sync-typesense`) was not run.
 
 ### Adapters, CLI and i18n
 
