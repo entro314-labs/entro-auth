@@ -22,8 +22,10 @@ type Strategy = (ctx: {
 
 const packageJsonStrategy: Strategy = ({ packageJson }) => {
 	for (const framework of FRAMEWORKS) {
-		if (hasDependency(packageJson, framework.dependency)) {
-			return framework;
+		for (const dependency of framework.dependencies) {
+			if (hasDependency(packageJson, dependency)) {
+				return framework;
+			}
 		}
 	}
 	return null;

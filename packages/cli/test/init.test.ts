@@ -472,9 +472,6 @@ describe("initAction", () => {
 				if (question.message?.includes("auth client configuration")) {
 					return { value: false };
 				}
-				if (question.name === "connect") {
-					return { connect: false };
-				}
 
 				return {};
 			});
@@ -537,12 +534,112 @@ describe("initAction", () => {
 
 		await initAction({ cwd: tmp });
 
-		// Should preserve existing auth config (not overwrite it)
-		// Note: The init command will still generate the config code, but it should
-		// detect the existing file and skip the generation step
+		// An auth config the app already has is the app's own: init leaves it
+		// byte for byte, and asks nothing that would only feed a new one.
 		const authConfigContent = await fs.readFile(existingAuthPath, "utf-8");
-		// The file might be updated, but let's check it at least exists
-		expect(authConfigContent).toContain("entroAuth");
+		expect(authConfigContent).toBe(originalContent);
+		const askedMessages = mockPrompts.mock.calls.map(([questions]) => {
+			const question = Array.isArray(questions) ? questions[0] : questions;
+			return String(question?.message ?? "");
+		});
+		expect(askedMessages.some((m) => m.includes("configure a database"))).toBe(
+			false,
+		);
+		expect(askedMessages.some((m) => m.includes("social providers"))).toBe(
+			false,
+		);
+	});
+
+	testWithTmpDir(
+		"writes the Pages Router handler for a Next.js project with pages/",
+		async ({ tmp }) => {
+			await fs.writeFile(
+				path.join(tmp, "package.json"),
+				JSON.stringify({
+					name: "test-project",
+					version: "1.0.0",
+					dependencies: { next: "16.0.0" },
+				}),
+			);
+			await fs.mkdir(path.join(tmp, "pages"), { recursive: true });
+			mockHasDependency.mockImplementation(
+				(_packageJson, dependency) => dependency === "next",
+			);
+			mockPrompts.mockImplementation(async (questions: any) => {
+				const question = Array.isArray(questions) ? questions[0] : questions;
+				if (question.message?.includes("install entro-auth")) {
+					return { value: false };
+				}
+				if (question.message?.includes("environment variables")) {
+					return { value: false };
+				}
+				if (
+					question.name === "filePath" &&
+					question.message?.includes("auth instance")
+				) {
+					return { filePath: "lib/auth.ts" };
+				}
+				if (question.message?.includes("configure a database")) {
+					return { value: "skip" };
+				}
+				if (question.type === "confirm" && question.name === "value") {
+					return { value: false };
+				}
+				return { [question.name]: question.initial };
+			});
+
+			await initAction({ cwd: tmp });
+
+			const handler = await fs.readFile(
+				path.join(tmp, "pages/api/auth/[...all].ts"),
+				"utf-8",
+			);
+			expect(handler).toContain(
+				'import { toNodeHandler } from "@entro314labs/entro-auth/node"',
+			);
+			expect(handler).toContain(
+				"export const config = { api: { bodyParser: false } }",
+			);
+			expect(handler).toContain("export default toNodeHandler(auth.handler)");
+			expect(handler).not.toContain("toNextJsHandler");
+		},
+	);
+
+	testWithTmpDir("never asks to open an onboarding page", async ({ tmp }) => {
+		await fs.writeFile(
+			path.join(tmp, "package.json"),
+			JSON.stringify({ name: "test-project", version: "1.0.0" }),
+		);
+		mockPrompts.mockImplementation(async (questions: any) => {
+			const question = Array.isArray(questions) ? questions[0] : questions;
+			if (question.message?.includes("install entro-auth")) {
+				return { value: false };
+			}
+			if (question.message?.includes("environment variables")) {
+				return { value: false };
+			}
+			if (question.message?.includes("configure a database")) {
+				return { value: "skip" };
+			}
+			if (question.type === "confirm" && question.name === "value") {
+				return { value: false };
+			}
+			return { [question.name]: question.initial };
+		});
+
+		await initAction({ cwd: tmp });
+
+		const asked = mockPrompts.mock.calls.map(([questions]) => {
+			const question = Array.isArray(questions) ? questions[0] : questions;
+			return (
+				String(question?.name ?? "") + " " + String(question?.message ?? "")
+			);
+		});
+		expect(
+			asked.some((q) => /connect|onboarding|infrastructure/i.test(q)),
+		).toBe(false);
+		const output = vi.mocked(console.log).mock.calls.flat().join("\n");
+		expect(output).toContain("Project setup complete");
 	});
 
 	testWithTmpDir("should handle cancellation gracefully", async ({ tmp }) => {
@@ -709,9 +806,6 @@ describe("initAction", () => {
 					}
 					if (question.message?.includes("auth client configuration")) {
 						return { value: false };
-					}
-					if (question.name === "connect") {
-						return { connect: false };
 					}
 
 					return {};
@@ -1434,9 +1528,6 @@ describe("initAction", () => {
 			if (question.type === "multiselect") {
 				return { value: [] };
 			}
-			if (question.name === "connect") {
-				return { connect: false };
-			}
 			return { [question.name]: question.initial };
 		}
 
@@ -1464,29 +1555,6 @@ describe("initAction", () => {
 				await expect(initAction({ cwd: tmp })).rejects.toThrow();
 				expect(process.exit).toHaveBeenNthCalledWith(1, 130);
 				expect(lastQuestion.message).toContain("overwrite it");
-			},
-		);
-
-		testWithTmpDir(
-			"exits 130 when the connect prompt is canceled",
-			async ({ tmp }) => {
-				await fs.writeFile(
-					path.join(tmp, "package.json"),
-					JSON.stringify({ name: "test-project", version: "1.0.0" }),
-				);
-				mockGenerateDrizzleSchema.mockResolvedValue({
-					code: "export const schema = {};",
-					fileName: "auth-schema.ts",
-					overwrite: false,
-				});
-				mockPrompts.mockImplementation(async (questions: any) =>
-					answer(questions, (q) => q.name === "connect"),
-				);
-
-				await expect(initAction({ cwd: tmp })).rejects.toThrow(
-					"process.exit(130)",
-				);
-				expect(lastQuestion.name).toBe("connect");
 			},
 		);
 	});

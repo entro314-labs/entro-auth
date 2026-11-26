@@ -38,6 +38,9 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - Adapters: a row created with `forceAllowId` keeps a UUID of any version from 1 to 8. A version 7 id was replaced with a new one.
 - Drizzle adapter: a `where` on a field name that only exists on the table object's prototype (for example `constructor`) is rejected before the query runs. Upstream has this check only in its Drizzle 0.x adapter.
 - Agent Auth: enabling the plugin no longer removes the device authorization plugin's `/device/code` route. Its own device route was registered under the same endpoint name (`deviceCode`); it is now `agentDeviceCode` on `auth.api`, at the same `/agent/device/code` path.
+- CLI `init`: an auth config the project already has is left as it is, and the database, email and password, and provider steps are skipped. Upstream writes a newly generated config over it.
+- CLI `init`: no longer ends by offering to open upstream's hosted onboarding page.
+- CLI `init`: TanStack Start and SolidStart are recognized by their current package names (`@tanstack/react-start`, `@tanstack/solid-start`, `@solidjs/start`). TanStack Start with Solid gets a Solid route and client. A Next.js handler under `pages/` mounts `toNodeHandler` with the body parser off, where upstream writes the App Router handler.
 - Agent Auth: creating the plugin starts no timer, so an auth instance can be created at module scope on Cloudflare Workers. The in-memory replay cache drops expired entries as new ones arrive.
 - Drizzle adapter: a joined `findMany` without a filter works on drizzle-orm 1.0.0-rc.6, which rejects the `where: undefined` the adapter used to pass.
 - Drizzle schema generator: a field without `required` is `NOT NULL`, a unique field no longer also gets a separate unique index, and a foreign key to a table with `disableMigration` no longer emits a reference to a table that is not in the file. Upstream has these fixes only in its Drizzle 0.x generator.
