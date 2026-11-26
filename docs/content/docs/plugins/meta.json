@@ -11,6 +11,7 @@
     "email-otp",
     "passkey",
     "generic-oauth",
+    "opsisid",
     "one-tap",
     "siwe",
     "---Authorization---",
