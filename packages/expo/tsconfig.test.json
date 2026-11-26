@@ -9,6 +9,9 @@
   "references": [
     {
       "path": "../entro-auth/tsconfig.json"
+    },
+    {
+      "path": "../passkey/tsconfig.json"
     }
   ]
 }
