@@ -1,8 +1,11 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 
-// The Iris UI checkout next to this repository, as in tsconfig.json.
-const iris = resolve(import.meta.dirname, "../../../../irisui");
+// The Iris UI checkout next to this repository, as in tsconfig.json, or the
+// one `IRIS_UI` names: a worktree of it, to check a change before it is merged.
+const iris = process.env.IRIS_UI
+	? resolve(process.env.IRIS_UI)
+	: resolve(import.meta.dirname, "../../../../irisui");
 
 export default defineConfig({
 	root: import.meta.dirname,

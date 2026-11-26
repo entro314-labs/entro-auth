@@ -22,6 +22,7 @@ export type {
 	AuthAccount,
 	AuthProvider,
 	AuthResult,
+	IdentityWay,
 	SecondFactorMethod,
 	SignUpResult,
 } from "./contract";

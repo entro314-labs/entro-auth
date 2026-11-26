@@ -44,6 +44,7 @@ const handlers = signInHandlers(authClient, {
 	methods: ["password", "email-code", "social"], // [!code highlight]
 	resetPasswordURL: "/reset-password",
 	callbackURL: "/dashboard",
+	errorCallbackURL: "/sign-in",
 });
 
 export default function SignInPage() {
@@ -118,6 +119,8 @@ Pass it to the block as `resume`, and it opens on the second step, with the emai
 
 A provider that is not linked to an account with two-factor on does not come back this way: that sign-in is refused, and the address carries `error=PROVIDER_NOT_LINKED`. See [A Provider That Is Not Linked Yet](/docs/plugins/2fa#a-provider-that-is-not-linked-yet).
 
+A refused single sign-on lands on `errorCallbackURL` with the reason in `error`: `PROVIDER_NOT_LINKED`, `account_not_linked` (an account with that address exists and the provider may not be attached to it by signing in), or what the provider itself said. Name your sign-in page there and say it in your own words; without the option the browser lands on the server's own error page. `signUpHandlers` takes the same option.
+
 <Callout type="warn">
   Do not set `twoFactorPage` on `twoFactorClient`. The client would send the browser there, away from the block's own second step.
 </Callout>
@@ -159,6 +162,7 @@ const handlers = signUpHandlers(authClient, {
 	confirmEmail: "code", // [!code highlight]
 	social: true,
 	callbackURL: "/welcome",
+	errorCallbackURL: "/sign-up",
 });
 
 export default function SignUpPage() {
@@ -293,6 +297,16 @@ const options: AccountSecurityOptions = {
 };
 ```
 
+Connecting a provider leaves for the provider's page and comes back to `callbackURL`. When the provider's account cannot be connected, it comes back to `errorCallbackURL` with the reason in `error`: `email_does_not_match` (another address than the account's) or `account_already_linked_to_different_user`. Name the page the block is on for both, and say the reason there:
+
+```tsx
+const options: AccountSecurityOptions = {
+	sections,
+	callbackURL: "/account/security",
+	errorCallbackURL: "/account/security",
+};
+```
+
 Pass the same options to `loadAccountSecurity` and `accountSecurityHandlers`. The block then asks which second step to turn on. A passkey is offered only to an account that has one; its setup shows the backup codes and a button that runs the passkey ceremony, and two-factor is on once the passkey has been used. Sessions are named from their user agent ("Chrome on macOS"), with the address and the date of their last use; `formatDate` changes how the date reads, and `formatDevice` how the name does: it is given the `browser` and the `system`, either of them missing when it could not be told, and answers the words to show.
 
 ## Organization members
@@ -354,7 +368,19 @@ A handler throws the server's message as an `Error`, and the block shows it besi
 
 ### Changes that need a recent sign-in
 
-The server refuses some changes from a session that signed in longer ago than `session.freshAge` (one day by default): connecting or disconnecting a provider, adding a passkey, managing two-factor without a password, and a change of address the current address does not confirm. It answers `SESSION_NOT_FRESH`. The handler throws that message like any other, and first calls `onSessionNotFresh` when you give one, so the page can send the person to sign in again and back:
+The server refuses some changes from a session that signed in longer ago than `session.freshAge` (one day by default): connecting or disconnecting a provider, adding a passkey, managing two-factor without a password, and a change of address the current address does not confirm. It answers `SESSION_NOT_FRESH`.
+
+The `AccountSecurity` block answers that in place. `loadAccountSecurity` tells it how the account can prove who is asking (`identityWays`), and `accountSecurityHandlers` gives it `onConfirmIdentity`. The block opens "First, is it you?" over the page, and once it is answered makes the change again, so nobody has to sign out and start over:
+
+| The account                    | What is asked                                                                       |
+| ------------------------------ | ----------------------------------------------------------------------------------- |
+| Has a password, two-factor off | The password (`renewSession`)                                                       |
+| Two-factor on                  | A passkey when it has one and you offer it, the authenticator's code, a backup code |
+| No password and no two-factor  | Nothing: the block shows the refusal                                                |
+
+An account with two-factor on is never asked for its password here: the server takes its second step and nothing less. It needs a copy of the block that has the two props; an older copy shows the refusal as before.
+
+To handle the refusal your own way, pass `onSessionNotFresh`. The handler then calls it, the block does not ask, and the server's message shows as any other:
 
 ```tsx
 const options: AccountSecurityOptions = {

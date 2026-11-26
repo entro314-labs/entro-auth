@@ -33,6 +33,7 @@ export interface SignInClient {
 		social(input: {
 			provider: string;
 			callbackURL?: string;
+			errorCallbackURL?: string;
 		}): Promise<ClientResponse<unknown>>;
 		passkey?(): Promise<ClientResponse<SignInData>>;
 	};
@@ -72,6 +73,14 @@ export interface SignInHandlerOptions {
 	methods: SignInMethod[];
 	/** Where the browser lands after single sign-on or a sign-in link. */
 	callbackURL?: string;
+	/**
+	 * Where it lands when single sign-on is refused, with the reason in
+	 * `error`: an account that has to be linked first, a second step whose
+	 * provider is not linked, a provider that gave no address. Your sign-in
+	 * page, as a rule. Without it the browser lands on the server's own error
+	 * page.
+	 */
+	errorCallbackURL?: string;
 	/**
 	 * Your page that takes the reset token and the new password. With the
 	 * `password` method, adds "Forgot password?".
@@ -172,7 +181,7 @@ export function signInHandlers(
 	options: SignInHandlerOptions,
 ): SignInHandlers {
 	const { signIn } = client;
-	const { callbackURL, resetPasswordURL } = options;
+	const { callbackURL, errorCallbackURL, resetPasswordURL } = options;
 	const offers = (method: SignInMethod) => options.methods.includes(method);
 	const withCallback = callbackURL ? { callbackURL } : {};
 	const handlers: SignInHandlers = {
@@ -249,6 +258,7 @@ export function signInHandlers(
 				await signIn.social({
 					provider: providerIds[provider],
 					...withCallback,
+					...(errorCallbackURL ? { errorCallbackURL } : {}),
 				}),
 			);
 			// Nothing to return: the client has sent the browser to the provider.

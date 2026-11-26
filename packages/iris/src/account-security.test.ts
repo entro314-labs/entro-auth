@@ -325,10 +325,194 @@ describe("account security", () => {
 		expect((await load()).connections).toEqual([]);
 	});
 
-	it("loads and returns only the sections named", async () => {
+	it('loads and returns only the sections named, and how the account answers "is it you?"', async () => {
 		const { handlers, load } = await setup(["password"]);
-		expect(await load()).toEqual({});
-		expect(Object.keys(handlers)).toEqual(["onChangePassword"]);
+		expect(await load()).toEqual({ identityWays: ["password"] });
+		expect(Object.keys(handlers)).toEqual([
+			"onConfirmIdentity",
+			"onChangePassword",
+		]);
+	});
+
+	it("sends a provider that refused the connection back to the address named", async () => {
+		const sent: unknown[] = [];
+		const client = {
+			linkSocial: async (input: unknown) => {
+				sent.push(input);
+				return { data: {}, error: null };
+			},
+		} as unknown as AccountSecurityClient;
+		const handlers = accountSecurityHandlers(client, {
+			sections: ["connections"],
+			callbackURL: "/account",
+			errorCallbackURL: "/account?connecting=failed",
+		});
+		await handlers.onConnect?.("Google");
+		expect(sent).toEqual([
+			{
+				provider: "google",
+				callbackURL: "/account",
+				errorCallbackURL: "/account?connecting=failed",
+			},
+		]);
+	});
+
+	/**
+	 * Without `onSessionNotFresh` the refusal is named for the block, which
+	 * asks "is it you?" in place and makes the change again.
+	 */
+	it("names the refusal of a stale session, and makes the session fresh with the password", async () => {
+		const { client, age } = await setup(["connections"]);
+		const options: AccountSecurityOptions = { sections: ["connections"] };
+		const handlers = accountSecurityHandlers(client, options);
+		expect((await loadAccountSecurity(client, options)).identityWays).toEqual([
+			"password",
+		]);
+
+		await age();
+		const refused = await handlers.onConnect?.("Google").then(
+			() => null,
+			(error: unknown) => error,
+		);
+		expect(refused).toMatchObject({
+			name: "IdentityRequired",
+			message: "Session is not fresh",
+		});
+
+		await expect(
+			handlers.onConfirmIdentity?.("password", "not the password"),
+		).rejects.toThrow("Invalid password");
+		await expect(handlers.onConnect?.("Google")).rejects.toMatchObject({
+			name: "IdentityRequired",
+		});
+
+		await handlers.onConfirmIdentity?.("password", ada.password);
+		await expect(handlers.onConnect?.("Google")).resolves.toBeUndefined();
+	});
+
+	it("has an account with two-factor on prove it by its second step, not its password", async () => {
+		const {
+			client,
+			age,
+			handlers: setupHandlers,
+		} = await setup(["two-factor"]);
+		const started = await setupHandlers.onEnableTwoFactor?.(
+			ada.password,
+			"totp",
+		);
+		const key = new URL(started?.uri ?? "").searchParams.get("secret") ?? "";
+		const code = () =>
+			createOTP(new TextDecoder().decode(base32.decode(key))).totp();
+		await setupHandlers.onConfirmTwoFactor?.(await code(), "totp");
+
+		const options: AccountSecurityOptions = { sections: ["connections"] };
+		const handlers = accountSecurityHandlers(client, options);
+		expect((await loadAccountSecurity(client, options)).identityWays).toEqual([
+			"totp",
+			"backup-code",
+		]);
+
+		await age();
+		await expect(handlers.onConnect?.("Google")).rejects.toMatchObject({
+			name: "IdentityRequired",
+		});
+		// The server takes no password for an account with two-factor on.
+		await expect(
+			handlers.onConfirmIdentity?.("password", ada.password),
+		).rejects.toThrow();
+		await expect(
+			handlers.onConfirmIdentity?.("totp", "000000"),
+		).rejects.toThrow();
+		await expect(handlers.onConnect?.("Google")).rejects.toMatchObject({
+			name: "IdentityRequired",
+		});
+
+		await handlers.onConfirmIdentity?.("totp", await code());
+		await expect(handlers.onConnect?.("Google")).resolves.toBeUndefined();
+
+		await age();
+		await handlers.onConfirmIdentity?.(
+			"backup-code",
+			started?.backupCodes[0] ?? "",
+		);
+		await expect(handlers.onConnect?.("Google")).resolves.toBeUndefined();
+	});
+
+	it("offers a passkey first to an account with two-factor on that has one, and no way to an account without a password", async () => {
+		const calls: string[] = [];
+		const account = (input: {
+			twoFactorEnabled: boolean;
+			passkeys: number;
+			providers: string[];
+		}) =>
+			({
+				getSession: async () => ({
+					data: {
+						user: { id: "u1", twoFactorEnabled: input.twoFactorEnabled },
+					},
+					error: null,
+				}),
+				listAccounts: async () => ({
+					data: input.providers.map((providerId) => ({
+						id: providerId,
+						providerId,
+					})),
+					error: null,
+				}),
+				passkey: {
+					listUserPasskeys: async () => ({
+						data: Array.from({ length: input.passkeys }, (_, index) => ({
+							id: `pk${index}`,
+							createdAt: new Date(),
+						})),
+						error: null,
+					}),
+					verifySecondFactor: async () => {
+						calls.push("passkey");
+						return { data: {}, error: null };
+					},
+				},
+			}) as unknown as AccountSecurityClient;
+		const ways = async (
+			client: AccountSecurityClient,
+			twoFactorMethods?: AccountSecurityOptions["twoFactorMethods"],
+		) =>
+			(
+				await loadAccountSecurity(client, {
+					sections: ["connections"],
+					...(twoFactorMethods ? { twoFactorMethods } : {}),
+				})
+			).identityWays;
+
+		const byPasskey = account({
+			twoFactorEnabled: true,
+			passkeys: 1,
+			providers: ["credential"],
+		});
+		expect(await ways(byPasskey, ["totp", "passkey"])).toEqual([
+			"passkey",
+			"totp",
+			"backup-code",
+		]);
+		expect(await ways(byPasskey, ["passkey"])).toEqual([
+			"passkey",
+			"backup-code",
+		]);
+		// Made through a provider: no password, and no second step to take.
+		expect(
+			await ways(
+				account({
+					twoFactorEnabled: false,
+					passkeys: 0,
+					providers: ["google"],
+				}),
+			),
+		).toEqual([]);
+
+		await accountSecurityHandlers(byPasskey, {
+			sections: ["connections"],
+		}).onConfirmIdentity?.("passkey", "");
+		expect(calls).toEqual(["passkey"]);
 	});
 
 	it("names the client plugin a section is missing", () => {
