@@ -1,4 +1,29 @@
+import type {
+	AuthenticationResponseJSON,
+	PublicKeyCredentialCreationOptionsJSON,
+	PublicKeyCredentialRequestOptionsJSON,
+	RegistrationResponseJSON,
+} from "@simplewebauthn/browser";
 import { WebAuthnError } from "@simplewebauthn/browser";
+
+/**
+ * What runs a passkey ceremony in place of the browser: an app with no
+ * `navigator.credentials`, such as a React Native app, hands in the calls to
+ * its platform's own sheet. Both take the options as the server generated them
+ * and answer what the server verifies.
+ *
+ * To say the person closed the sheet, or that the device already holds a
+ * passkey of the account, throw {@link passkeyCeremonyEnded}. Anything else
+ * thrown is reported as a failure.
+ */
+export interface PasskeyCeremony {
+	create(
+		options: PublicKeyCredentialCreationOptionsJSON,
+	): Promise<RegistrationResponseJSON>;
+	get(
+		options: PublicKeyCredentialRequestOptionsJSON,
+	): Promise<AuthenticationResponseJSON>;
+}
 
 /**
  * Why a passkey ceremony ended without an answer when nothing failed:
@@ -23,6 +48,29 @@ const ENDS: Record<string, PasskeyCeremonyEnd> = {
 	ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED: "already-registered",
 };
 
+const ENDED = "passkeyCeremonyEnd";
+
+/**
+ * The error a {@link PasskeyCeremony} throws to say its sheet ended without an
+ * answer and nothing failed.
+ *
+ * @example
+ * ```ts
+ * const answer = await Passkeys.get(options);
+ * if (answer === null) throw passkeyCeremonyEnded("cancelled");
+ * ```
+ */
+export function passkeyCeremonyEnded(end: PasskeyCeremonyEnd): Error {
+	return Object.assign(
+		new Error(
+			end === "cancelled"
+				? "The passkey sheet was closed."
+				: "This device already holds a passkey of the account.",
+		),
+		{ [ENDED]: end },
+	);
+}
+
 /**
  * Reads how a ceremony ended from what it threw. Anything else it threw is a
  * failure: a browser without WebAuthn, a domain the passkey is not for, an
@@ -31,8 +79,16 @@ const ENDS: Record<string, PasskeyCeremonyEnd> = {
 export function passkeyCeremonyEnd(
 	error: unknown,
 ): PasskeyCeremonyEnd | undefined {
-	if (!(error instanceof WebAuthnError)) return undefined;
-	return Object.hasOwn(ENDS, error.code) ? ENDS[error.code] : undefined;
+	if (error instanceof WebAuthnError) {
+		return Object.hasOwn(ENDS, error.code) ? ENDS[error.code] : undefined;
+	}
+	if (error instanceof Error && ENDED in error) {
+		const end = error[ENDED];
+		return end === "cancelled" || end === "already-registered"
+			? end
+			: undefined;
+	}
+	return undefined;
 }
 
 /**

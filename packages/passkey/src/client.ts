@@ -24,6 +24,7 @@ import type {
 } from "@simplewebauthn/server";
 import { atom } from "nanostores";
 import type { passkey } from ".";
+import type { PasskeyCeremony } from "./ceremony";
 import { passkeyCeremonyEnd } from "./ceremony";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import type { Passkey } from "./types";
@@ -39,11 +40,22 @@ export const getPasskeyActions = (
 	{
 		$listPasskeys,
 		$store,
+		ceremony,
 	}: {
 		$listPasskeys: ReturnType<typeof atom<any>>;
 		$store: ClientStore;
+		ceremony?: PasskeyCeremony | undefined;
 	},
 ) => {
+	// The app's own sheet when it handed one in, else the browser's. The
+	// browser-only switches (autofill, automatic registration) go to the browser
+	// alone.
+	const register: typeof startRegistration = ceremony
+		? ({ optionsJSON }) => ceremony.create(optionsJSON)
+		: startRegistration;
+	const authenticate: typeof startAuthentication = ceremony
+		? ({ optionsJSON }) => ceremony.get(optionsJSON)
+		: startAuthentication;
 	const signInPasskey = async (
 		opts?:
 			| {
@@ -79,7 +91,7 @@ export const getPasskeyActions = (
 				: undefined;
 		let res: AuthenticationResponseJSON;
 		try {
-			res = await startAuthentication({
+			res = await authenticate({
 				optionsJSON: {
 					...response.data,
 					extensions: mergedExtensions,
@@ -220,7 +232,7 @@ export const getPasskeyActions = (
 							...(opts?.extensions || {}),
 						}
 					: undefined;
-			const res = await startRegistration({
+			const res = await register({
 				optionsJSON: {
 					...options.data,
 					extensions: mergedExtensions,
@@ -301,6 +313,26 @@ export const getPasskeyActions = (
 					},
 				};
 			}
+			// A sheet of the app's own that ended without a passkey: reported as
+			// the browser's is, not as a failure.
+			const ended = passkeyCeremonyEnd(e);
+			if (ended) {
+				const exists = ended === "already-registered";
+				return {
+					data: null,
+					error: {
+						code: exists
+							? "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED"
+							: "ERROR_CEREMONY_ABORTED",
+						reason: ended,
+						message: exists
+							? PASSKEY_ERROR_CODES.PREVIOUSLY_REGISTERED.message
+							: PASSKEY_ERROR_CODES.REGISTRATION_CANCELLED.message,
+						status: 400,
+						statusText: "BAD_REQUEST",
+					},
+				};
+			}
 			return {
 				data: null,
 				error: {
@@ -336,7 +368,7 @@ export const getPasskeyActions = (
 		}
 		let res: AuthenticationResponseJSON;
 		try {
-			res = await startAuthentication({ optionsJSON: response.data });
+			res = await authenticate({ optionsJSON: response.data });
 		} catch (err) {
 			return {
 				data: null,
@@ -394,7 +426,16 @@ export const getPasskeyActions = (
 	};
 };
 
-export const passkeyClient = () => {
+export interface PasskeyClientOptions {
+	/**
+	 * Runs the passkey ceremonies in place of the browser. For an app with no
+	 * `navigator.credentials`, such as a React Native app: hand in the calls to
+	 * the platform's own passkey sheet.
+	 */
+	ceremony?: PasskeyCeremony | undefined;
+}
+
+export const passkeyClient = (options?: PasskeyClientOptions | undefined) => {
 	const $listPasskeys = atom<any>();
 	return {
 		id: "passkey",
@@ -404,6 +445,7 @@ export const passkeyClient = () => {
 			getPasskeyActions($fetch, {
 				$listPasskeys,
 				$store,
+				ceremony: options?.ceremony,
 			}),
 		getAtoms($fetch) {
 			const listPasskeys = useAuthQuery<Passkey[]>(
@@ -445,7 +487,7 @@ export const passkeyClient = () => {
 };
 
 export type * from "@simplewebauthn/server";
-export type { PasskeyCeremonyEnd } from "./ceremony";
-export { getPasskeyCeremonyEnd } from "./ceremony";
+export type { PasskeyCeremony, PasskeyCeremonyEnd } from "./ceremony";
+export { getPasskeyCeremonyEnd, passkeyCeremonyEnded } from "./ceremony";
 export * from "./error-codes";
 export type * from "./types";
