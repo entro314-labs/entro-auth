@@ -56,7 +56,10 @@ const pre = existsSync(".changeset/pre.json")
 	: null;
 const tags = pre?.mode === "pre" ? ["latest", pre.tag] : ["latest"];
 
-// Fails here, with npm's own message, when nobody is logged in.
+// pnpm publishes and npm moves the tags, and each keeps its own login
+// (`pnpm login` and `npm login`). Both fail here, with their own message,
+// when theirs has expired, before anything is published.
+if (!tagsOnly) run("pnpm", ["whoami"]);
 run("npm", ["whoami"]);
 if (!tagsOnly) {
 	run("pnpm", [
