@@ -350,7 +350,8 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 		},
 		async (ctx) => {
 			assertSecondFactorOffered(ctx, opts);
-			const { session, valid, beginAttempt } = await verifyTwoFactor(ctx);
+			const { session, valid, proven, beginAttempt } =
+				await verifyTwoFactor(ctx);
 			const userId = session.user.id;
 			const activeSession = session.session;
 			const isSignIn = !activeSession;
@@ -434,7 +435,10 @@ export const verifyPasskeySecondFactor = (opts: RequiredPassKeyOptions) =>
 					if (finished !== "finished") return ctx.json(finished);
 				}
 				// At sign in, burns the pending challenge and opens the session.
-				return valid(ctx);
+				// Signed in, with nothing left to finish, the passkey is proof the
+				// person is there now: the session is renewed, as a right code from
+				// an authenticator app renews it.
+				return signedIn ? proven(ctx) : valid(ctx);
 			};
 			if (!activeSession) return answer();
 			// Signed in, this is a change to the account's two-factor: made

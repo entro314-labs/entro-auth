@@ -1394,6 +1394,26 @@ describe("an account whose second step is a passkey", () => {
 		expect(await signedInAs(session.headers)).toBe(testUser.email);
 	});
 
+	/**
+	 * Signed in to an account with two-factor on, a passkey is proof the
+	 * person is there now, as a right code from an authenticator app is: the
+	 * session is renewed, which makes it fresh for a change that asks for that.
+	 */
+	it("renews the session when the passkey is used once more, signed in", async () => {
+		const { session, answer, call } = await withTwoFactorByPasskey();
+		const before = (await call(session.headers, "/get-session")).body.session;
+		const old = new Headers(session.headers);
+
+		const again = await answer(session.headers, "ada-key");
+		expect(again.status).toBe(200);
+		expect(again.body.token).not.toBe(before.token);
+
+		const after = (await call(session.headers, "/get-session")).body.session;
+		expect(after.id).toBe(before.id);
+		expect(after.token).not.toBe(before.token);
+		expect((await call(old, "/get-session")).body).toBeNull();
+	});
+
 	it("has no authenticator app, though it has a row of codes", async () => {
 		const { password, call } = await withTwoFactorByPasskey();
 		const pending = await password();
