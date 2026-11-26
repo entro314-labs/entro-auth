@@ -22,6 +22,7 @@
       "@entro314labs/entro-auth-mcp",
       "@entro314labs/entro-auth-memory-adapter",
       "@entro314labs/entro-auth-oauth-provider",
+      "@entro314labs/entro-auth-opsisid",
       "@entro314labs/entro-auth-passkey",
       "@entro314labs/entro-auth-sso",
       "@entro314labs/entro-auth-test-utils"
