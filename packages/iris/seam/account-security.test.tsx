@@ -1,7 +1,10 @@
 import { passkey } from "@entro314labs/entro-auth-passkey";
 import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
-import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins";
-import { twoFactor } from "@entro314labs/entro-auth/plugins";
+import {
+	emailOTPClient,
+	twoFactorClient,
+} from "@entro314labs/entro-auth/client/plugins";
+import { emailOTP, twoFactor } from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { useCallback, useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -14,7 +17,16 @@ import type {
 } from "../src";
 import { accountSecurityHandlers, loadAccountSecurity } from "../src";
 import { cookieJar } from "../src/cookie-jar";
-import { alert, eventually, field, press, render, submit, type } from "./dom";
+import {
+	alert,
+	eventually,
+	field,
+	firstDigit,
+	press,
+	render,
+	submit,
+	type,
+} from "./dom";
 
 const ada = {
 	name: "Ada Lovelace",
@@ -307,4 +319,94 @@ describe("Iris UI AccountSecurity on an Entro Auth client", () => {
 		);
 		expect(started).toHaveLength(1);
 	});
+
+	/**
+	 * An account without a password has nothing to type at "is it you?" but a
+	 * code sent to its address: one made with an emailed code here, as one made
+	 * through a provider or with a passkey is.
+	 */
+	it('asks "is it you?" of an account without a password by a code it emails', async () => {
+		const codes: { email: string; otp: string }[] = [];
+		const { client, auth } = await getTestInstance(
+			{
+				session: { freshAge: 600 },
+				socialProviders: { google: { clientId: "test", clientSecret: "test" } },
+				plugins: [
+					emailOTP({
+						sendVerificationOTP: async ({ email, otp }) => {
+							codes.push({ email, otp });
+						},
+					}),
+				],
+			},
+			{
+				disableTestUser: true,
+				clientOptions: { plugins: [emailOTPClient(), cookieJar()] },
+			},
+		);
+		await client.emailOtp.sendVerificationOtp({
+			email: ada.email,
+			type: "sign-in",
+		});
+		await client.signIn.emailOtp({ email: ada.email, otp: codes[0]!.otp });
+		const { adapter } = await auth.$context;
+		await adapter.updateMany({
+			model: "session",
+			where: [{ field: "token", operator: "ne", value: "" }],
+			update: { createdAt: new Date(Date.now() - 60 * 60 * 1000) },
+		});
+		const started: unknown[] = [];
+		const connecting: AccountSecurityClient = {
+			getSession: () => client.getSession(),
+			changePassword: (input) => client.changePassword(input),
+			listDevices: () => client.listDevices(),
+			revokeSession: (input) => client.revokeSession(input),
+			revokeOtherSessions: () => client.revokeOtherSessions(),
+			listAccounts: () => client.listAccounts(),
+			unlinkAccount: (input) => client.unlinkAccount(input),
+			renewSession: (input) => client.renewSession(input),
+			emailOtp: client.emailOtp,
+			linkSocial: async (input) => {
+				const answer = await client.linkSocial({
+					...input,
+					disableRedirect: true,
+				});
+				if (!answer.error) started.push(input);
+				return answer;
+			},
+		};
+		const container = await render(
+			<SecurityPage
+				client={connecting}
+				options={{ sections: ["connections"], emailCode: true }}
+				providers={["Google"]}
+			/>,
+		);
+		await eventually(() =>
+			expect(container.textContent).toContain("Not connected"),
+		);
+		const page = document.body;
+
+		await press(container, "Connect Google");
+		await eventually(() =>
+			expect(page.textContent).toContain("First, is it you?"),
+		);
+		// Nothing is sent until the person asks for it.
+		expect(codes).toHaveLength(1);
+		expect(page.querySelector(firstDigit)).toBeNull();
+		await press(page, "Email me a code");
+		await eventually(() => expect(codes).toHaveLength(2));
+		expect(codes[1]?.email).toBe(ada.email);
+
+		const wrong = codes[1]!.otp === "000000" ? "111111" : "000000";
+		await type(await field(page, firstDigit), wrong);
+		await eventually(() => expect(alert(page)).toBeTruthy());
+		expect(started).toHaveLength(0);
+
+		await type(await field(page, firstDigit), codes[1]!.otp);
+		await eventually(() => expect(started).toHaveLength(1));
+		await eventually(() =>
+			expect(page.textContent).not.toContain("First, is it you?"),
+		);
+	}, 20_000);
 });

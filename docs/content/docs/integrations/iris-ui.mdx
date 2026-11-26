@@ -374,11 +374,17 @@ The `AccountSecurity` block answers that in place. `loadAccountSecurity` tells i
 
 | The account                    | What is asked                                                                       |
 | ------------------------------ | ----------------------------------------------------------------------------------- |
-| Has a password, two-factor off | The password (`renewSession`)                                                       |
+| Has a password, two-factor off | The password (`renewSession`), or a code by email when you set `emailCode`          |
 | Two-factor on                  | A passkey when it has one and you offer it, the authenticator's code, a backup code |
-| No password and no two-factor  | Nothing: the block shows the refusal                                                |
+| No password and no two-factor  | A code by email when you set `emailCode`; without it the block shows the refusal    |
 
-An account with two-factor on is never asked for its password here: the server takes its second step and nothing less. It needs a copy of the block that has the two props; an older copy shows the refusal as before.
+An account with two-factor on is never asked for its password here: the server takes its second step and nothing less. It needs a current copy of the block and of `lib/auth-flow`: a copy from before the block could ask shows the refusal as before, and one from before `email-code` no longer typechecks against the data of `loadAccountSecurity`.
+
+An account made through a provider or with a passkey has no password to give. Set `emailCode` to let it answer with a code sent to its own address: the server needs the `emailOTP` plugin and the client `emailOTPClient`. The handlers then also give the block `onSendIdentityCode`, and the code goes out when the person asks for it, not when the question opens.
+
+```ts
+const options = { sections: ["passkeys", "connections"], emailCode: true };
+```
 
 To handle the refusal your own way, pass `onSessionNotFresh`. The handler then calls it, the block does not ask, and the server's message shows as any other:
 

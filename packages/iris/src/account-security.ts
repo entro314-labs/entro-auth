@@ -30,7 +30,8 @@ export interface AccountSecurityData {
 	/**
 	 * How this account can answer "is it you?", the first way shown first.
 	 * Empty when it has none here (an account without a password and without
-	 * two-factor): the block then shows the server's refusal.
+	 * two-factor, where `emailCode` is not among the options): the block then
+	 * shows the server's refusal.
 	 */
 	identityWays?: IdentityWay[];
 }
@@ -56,6 +57,11 @@ export interface AccountSecurityHandlers {
 	 * the change. The value is the password or the code; a passkey has none.
 	 */
 	onConfirmIdentity?: (way: IdentityWay, value: string) => Promise<void>;
+	/**
+	 * Sends a code to the account's own address, for the `"email-code"` way of
+	 * answering "is it you?". Set when `emailCode` is among the options.
+	 */
+	onSendIdentityCode?: () => Promise<void>;
 }
 
 /** A session as `/list-devices` gives it: named by its id, without its token. */
@@ -74,8 +80,12 @@ interface Device {
 export interface AccountSecurityClient {
 	getSession(): Promise<
 		ClientResponse<{
-			// Only a server with the two-factor plugin has the second member.
-			user: { id: string; twoFactorEnabled?: boolean | null | undefined };
+			// Only a server with the two-factor plugin has the last member.
+			user: {
+				id: string;
+				email?: string | undefined;
+				twoFactorEnabled?: boolean | null | undefined;
+			};
 		}>
 	>;
 	changePassword(input: {
@@ -95,6 +105,14 @@ export interface AccountSecurityClient {
 	/** Makes the session fresh again for the account's password. */
 	renewSession(input: { password: string }): Promise<ClientResponse<unknown>>;
 	unlinkAccount(input: { accountId: string }): Promise<ClientResponse<unknown>>;
+	/** From `emailOTPClient`: a code to the account's address renews the session. */
+	emailOtp?: {
+		sendVerificationOtp(input: {
+			email: string;
+			type: "sign-in";
+		}): Promise<ClientResponse<unknown>>;
+		renewSession(input: { otp: string }): Promise<ClientResponse<unknown>>;
+	};
 	twoFactor?: {
 		enable(input: { password: string; method?: TwoFactorMethod }): Promise<
 			ClientResponse<{
@@ -131,6 +149,14 @@ export interface AccountSecurityOptions {
 	 * and `passkeyClient`, and is offered to an account that has a passkey.
 	 */
 	twoFactorMethods?: TwoFactorMethod[];
+	/**
+	 * Offer a code emailed to the account's own address as a way to answer "is
+	 * it you?". It is the way an account without a password has: one made
+	 * through a provider, or with a passkey. Needs the `emailOTP` plugin on the
+	 * server and `emailOTPClient`. An account with two-factor on is not offered
+	 * it: the server takes only its second step.
+	 */
+	emailCode?: boolean;
 	/** Called after a change, to load the data again. */
 	onChange?: () => void;
 	/**
@@ -282,11 +308,12 @@ export async function loadAccountSecurity(
 			"backup-code",
 		];
 	} else {
-		data.identityWays = accounts.some(
-			({ providerId }) => providerId === "credential",
-		)
-			? ["password"]
-			: [];
+		data.identityWays = [
+			...(accounts.some(({ providerId }) => providerId === "credential")
+				? (["password"] as const)
+				: []),
+			...(options.emailCode ? (["email-code"] as const) : []),
+		];
 	}
 	return data;
 }
@@ -329,6 +356,11 @@ export function accountSecurityHandlers(
 				unwrap(await client.renewSession({ password: value }));
 				return;
 			}
+			if (way === "email-code") {
+				const emailOtp = need(client.emailOtp, "emailOTPClient");
+				unwrap(await emailOtp.renewSession({ otp: value }));
+				return;
+			}
 			if (way === "passkey") {
 				const passkey = need(client.passkey, "passkeyClient");
 				unwrap(await passkey.verifySecondFactor());
@@ -342,6 +374,17 @@ export function accountSecurityHandlers(
 			);
 		},
 	};
+	if (options.emailCode) {
+		// To the address the session is signed in with, never one that is typed.
+		handlers.onSendIdentityCode = async () => {
+			const emailOtp = need(client.emailOtp, "emailOTPClient");
+			const email = unwrap(await client.getSession())?.user.email;
+			if (!email) {
+				throw new Error("This session has no email address to send a code to.");
+			}
+			unwrap(await emailOtp.sendVerificationOtp({ email, type: "sign-in" }));
+		};
+	}
 	if (shows("password")) {
 		handlers.onChangePassword = async (current, next) => {
 			await change(
