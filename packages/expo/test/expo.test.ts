@@ -249,6 +249,57 @@ describe("expo", async () => {
 		expect(through.data).not.toHaveProperty("twoFactorRedirect");
 	});
 
+	it("reports why a provider sign-in or a link came back refused", async () => {
+		const Browser = await import("expo-web-browser");
+		const sessionIn = (cookies: string) =>
+			/entro-auth\.session_token=[^;]*/.exec(cookies)?.[0];
+		const before = sessionIn(await client.getCookie());
+		const refused = new URLSearchParams({
+			error: "PROVIDER_NOT_LINKED",
+			error_description: "Sign in another way, then link this provider.",
+		});
+		vi.mocked(Browser.openAuthSessionAsync).mockResolvedValueOnce({
+			type: "success",
+			url: `entro-auth:///dashboard?${refused}`,
+		});
+
+		const signIn = await client.signIn.social({
+			provider: "google",
+			callbackURL: "/dashboard",
+			errorCallbackURL: "/dashboard",
+		});
+		expect(signIn.data).toMatchObject({
+			error: "PROVIDER_NOT_LINKED",
+			errorDescription: "Sign in another way, then link this provider.",
+		});
+		// A refusal brings no session, and takes none away.
+		expect(sessionIn(await client.getCookie())).toBe(before);
+
+		// Linking starts from a session that just signed in.
+		await client.signIn.email({
+			email: testUser.email,
+			password: testUser.password,
+		});
+		vi.mocked(Browser.openAuthSessionAsync).mockResolvedValueOnce({
+			type: "success",
+			url: "entro-auth:///account?error=email_does_not_match",
+		});
+		const link = await client.linkSocial({
+			provider: "google",
+			callbackURL: "/account",
+			errorCallbackURL: "/account",
+		});
+		expect(link.data).toMatchObject({ error: "email_does_not_match" });
+		expect(link.data).not.toHaveProperty("errorDescription");
+
+		// One that went through reports none.
+		const through = await client.signIn.social({
+			provider: "google",
+			callbackURL: "/dashboard",
+		});
+		expect(through.data).not.toHaveProperty("error");
+	});
+
 	it("should get cookies", async () => {
 		const c = await client.getCookie();
 		expect(c).includes("entro-auth.session_token");
