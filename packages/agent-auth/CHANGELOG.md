@@ -1,5 +1,9 @@
 # @entro-auth/agent-auth
 
+## 1.8.0-rc.2
+
+No changes in this release.
+
 ## 1.8.0-rc.1
 
 No changes in this release.

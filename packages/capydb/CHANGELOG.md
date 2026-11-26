@@ -1,5 +1,11 @@
 # @entro314labs/entro-auth-capydb
 
+## 1.8.0-rc.2
+
+### Patch Changes
+
+- @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.2
+
 ## 1.8.0-rc.1
 
 ### Patch Changes
