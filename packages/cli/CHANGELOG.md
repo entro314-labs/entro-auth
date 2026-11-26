@@ -1,5 +1,18 @@
 # auth
 
+## 1.8.0-rc.4
+
+### Patch Changes
+
+- 72bbf12: `init` now recognizes TanStack Start and SolidStart projects by their current package names (`@tanstack/react-start`, `@tanstack/solid-start` and `@solidjs/start`) and writes their route handler. TanStack Start with Solid gets a handler that imports `@tanstack/solid-router` and a Solid auth client. The SolidStart handler is now proposed at `src/routes/api/auth/[...auth].ts`.
+- 72bbf12: `init` no longer overwrites an auth config the project already has. When it finds one in a usual location (such as `lib/auth.ts` or `src/lib/auth.ts`), it leaves the file as it is, says so, and skips the database, email and password, and social provider steps that only fed a new config. Before, it replaced the file with a newly generated one, so the existing providers, plugins and database settings were lost.
+- 72bbf12: `init` writes a working handler for the Next.js Pages Router. A handler under `pages/` now mounts `toNodeHandler` with Next's body parser turned off, as the Next.js guide shows. Before, it got the App Router handler, which does not work in a Pages Router API route.
+- 72bbf12: `init` no longer ends by offering to open an onboarding page on Better Auth's hosted dashboard, a service unrelated to Entro Auth.
+- Updated dependencies [3e09550]
+  - @entro314labs/entro-auth@1.8.0-rc.4
+  - @entro314labs/entro-auth-core@1.8.0-rc.4
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.4
+
 ## 1.8.0-rc.3
 
 ### Patch Changes
