@@ -392,9 +392,9 @@ An object with the following properties:
 
 ### `requireVerification`
 
-When enabled, users cannot sign in with their phone number until it has been verified. If the password is correct but the number is unverified, the server responds with a 401 error (PHONE\_NUMBER\_NOT\_VERIFIED), sends an OTP, and sets a cookie that lets `verify` complete for that account within `Math.min(expiresIn, 300)` seconds. Call `verify` from the same browser. Server code calling `auth.api` must forward the request headers and the response cookies.
+When enabled, users cannot sign in with their phone number until it has been verified. If the password is correct but the number is unverified, the server responds with a 401 error (PHONE_NUMBER_NOT_VERIFIED), sends an OTP, and sets a cookie that lets `verify` complete for that account within `Math.min(expiresIn, 300)` seconds. Call `verify` from the same browser. Server code calling `auth.api` must forward the request headers and the response cookies.
 
-Password reset also needs a verified number. No reset code is sent to an unverified number, and `resetPassword` returns a 400 error (PHONE\_NUMBER\_PENDING\_VERIFICATION) without adding or changing a password.
+Password reset also needs a verified number. No reset code is sent to an unverified number, and `resetPassword` returns a 400 error (PHONE_NUMBER_PENDING_VERIFICATION) without adding or changing a password.
 
 ## Schema
 

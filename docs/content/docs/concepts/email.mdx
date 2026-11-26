@@ -17,7 +17,7 @@ For example, you might consider the following email provider:
 * [Mailtrap](https://docs.mailtrap.io/guides/integrations/entro-auth)
 * [Wraps](https://wraps.dev/docs/guides/entro-auth)
 * [eusend](https://eusend.dev/docs/integrations/entro-auth)
-* [Sendora](https://sendora.se/docs/sending#send-from-better-auth)
+* [Sendora](https://sendora.se/docs/sending)
 
 ## Email Verification
 
@@ -85,7 +85,7 @@ This sends a verification email when a user signs up. For social logins, email v
 
 #### 2. Require Email Verification
 
-If you enable require email verification, users must verify their email before they can log in. And every time a user tries to sign in, `sendVerificationEmail` is called.
+If you enable require email verification, users must verify their email before they can log in. A sign-in with an unverified email is refused, and `sendVerificationEmail` is called again only when `emailVerification.sendOnSignIn` is `true`.
 
 <Callout>
   This only works if you have `sendVerificationEmail` implemented, if `sendOnSignIn` is set to true and if the user is trying to sign in with email and password.
@@ -215,7 +215,7 @@ The `onExistingUserSignUp` callback is triggered when someone tries to sign up w
 It runs after the sign-up request's database work completes. If it throws, the error is logged and the request still returns the generic response.
 
 <Callout>
-  This callback is only called when `emailAndPassword.requireEmailVerification` is set to `true`, which enables the generic duplicate response (synthetic user) instead of throwing a duplicate-email error.
+  This callback is only called when the generic duplicate response (synthetic user) is on instead of a duplicate-email error: that is, when `emailAndPassword.requireEmailVerification` is `true` or `emailAndPassword.autoSignIn` is `false`.
 </Callout>
 
 ```ts title="auth.ts"
@@ -224,6 +224,7 @@ import { entroAuth } from '@entro314labs/entro-auth';
 export const auth = entroAuth({
     emailAndPassword: {
         enabled: true,
+        requireEmailVerification: true,
         onExistingUserSignUp: async ({ user }, request) => {
             // Notify the existing user about the sign-up attempt
             console.log(`Someone tried to sign up with ${user.email}`);

@@ -115,6 +115,8 @@ Once you've installed the plugin, you can start using the organization plugin to
   **For Admins:** To create an organization on behalf of another user, you must make the API call server-side **without** passing session headers.
 </Callout>
 
+Slugs are unique. If the slug is already taken, creating the organization fails with `ORGANIZATION_ALREADY_EXISTS` (400). You can check a slug first with [`checkSlug`](#check-if-organization-slug-is-taken).
+
 #### Restrict who can create an organization
 
 By default, any user can create an organization. To restrict this, set the `allowUserToCreateOrganization` option to a function that returns a boolean, or directly to `true` or `false`.
@@ -153,10 +155,7 @@ To check if an organization slug is taken or not you can use the `checkSlug` fun
 
 ### Organization Hooks
 
-You can customize organization operations using hooks that run before and after various organization-related activities. Entro Auth provides two ways to configure hooks:
-
-1. **Legacy organizationCreation hooks** (deprecated, use `organizationHooks` instead)
-2. **Modern organizationHooks** (recommended) - provides comprehensive control over all organization-related activities
+You can customize organization operations with `organizationHooks`, which run before and after various organization-related activities.
 
 #### Organization Creation and Management Hooks
 
@@ -211,15 +210,11 @@ export const auth = entroAuth({
 });
 ```
 
-<Callout type="info">
-  The legacy `organizationCreation` hooks are still supported but deprecated.
-  Use `organizationHooks.beforeCreateOrganization` and
-  `organizationHooks.afterCreateOrganization` instead for new projects.
-</Callout>
-
 #### Member Hooks
 
-Control member operations within organizations:
+Control member operations within organizations.
+
+`beforeAddMember` and `afterAddMember` run when a member is added with `addMember` and when the creator is added to a new organization. They do **not** run when a user joins by accepting an invitation; use `beforeAcceptInvitation` and `afterAcceptInvitation` (see [Invitation Hooks](#invitation-hooks)) for that path.
 
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
@@ -501,6 +496,8 @@ export const auth = entroAuth({
   plugins: [
     organization({
       organizationHooks: {
+        // Runs for addMember and organization creation, not for accepted
+        // invitations: add the same check to beforeAcceptInvitation.
         beforeAddMember: async ({ member, user, organization }) => {
           // Check if user has pending violations
           const violations = await checkUserViolations(user.id);
@@ -922,8 +919,8 @@ To invite users to an organization, you can use the `invite` function provided b
 </APIMethod>
 
 <Callout>
-  * If the user is already a member of the organization, the invitation will be
-    canceled.
+  * If the user is already a member of the organization, the request fails with
+    `USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION` (400).
   * If the user is already invited to the organization, unless `resend` is set
     to `true`, the invitation will not be sent again.
   * If `cancelPendingInvitationsOnReInvite` is set to `true`, the invitation will
@@ -936,6 +933,10 @@ To invite users to an organization, you can use the `invite` function provided b
 When a user receives an invitation email, they can click on the invitation link to accept the invitation. The invitation link should include the invitation ID, which will be used to accept the invitation.
 
 Make sure to call the `acceptInvitation` function after the user is logged in.
+
+An invitation that has expired, or is no longer pending (already accepted, rejected or canceled), is refused with `INVITATION_NOT_FOUND` (400).
+
+Accepting an invitation does not run the `beforeAddMember` or `afterAddMember` hooks. Use `beforeAcceptInvitation` and `afterAcceptInvitation` instead.
 
 <APIMethod path="/organization/accept-invitation" method="POST" requireSession>
   ```ts
@@ -1245,7 +1246,7 @@ By default, there are three roles in the organization:
 
 ### Permissions
 
-By default, there are three resources, and these have two to three actions.
+By default, there are five resources, and these have two to four actions.
 
 **organization**:
 
@@ -1259,7 +1260,15 @@ By default, there are three resources, and these have two to three actions.
 
 `create` `cancel`
 
-The owner has full control over all the resources and actions. The admin has full control over all the resources except for deleting the organization or changing the owner. The member has no control over any of those actions other than reading the data.
+**team**:
+
+`create` `update` `delete`
+
+**ac**:
+
+`create` `read` `update` `delete`
+
+The owner has full control over all the resources and actions. The admin has full control over all the resources except for deleting the organization or changing the owner. The member has no control over any of those actions other than reading the data; it has only `ac: ["read"]`, which lets members see the organization's roles.
 
 ### Custom Permissions
 
@@ -1345,6 +1354,10 @@ The plugin provides an easy way to define your own set of permissions for each r
     #### Pass Roles to the Plugin
 
     Once you have created the roles you can pass them to the organization plugin both on the client and the server.
+
+    <Callout type="warn">
+      On the server, `roles` replaces the default roles: a role you leave out, such as `owner`, `admin` or `member`, gets no permissions in permission checks. The client plugin instead merges your `roles` over the defaults, so client-side checks such as `checkRolePermission` can still grant a default role's permissions that the server refuses. Pass the same complete set of roles, including `owner`, `admin` and `member`, to both plugins.
+    </Callout>
 
     ```ts title="auth.ts"
     import { entroAuth } from "@entro314labs/entro-auth"
@@ -2028,11 +2041,24 @@ The teams feature supports several configuration options:
 
   `maximumMembersPerTeam` is enforced when accepting team invitations, when adding an existing organization member to a team, and when adding a new organization member with a `teamId`.
 
-* `allowRemovingAllTeams`: Control whether the last team can be removed
+* `allowRemovingAllTeams`: Control whether the last team can be removed. By default (`false`), removing a team fails with `UNABLE_TO_REMOVE_LAST_TEAM` (400) when it is the organization's only team. Set it to `true` to allow removing every team.
   ```ts
   teams: {
     enabled: true,
     allowRemovingAllTeams: false // Prevent removing the last team
+  }
+  ```
+
+* `defaultTeam`: When teams are enabled, creating an organization also creates a team named after the organization and adds the creator to it. Set `defaultTeam.enabled` to `false` to skip this, or pass `defaultTeam.customCreateDefaultTeam` to create the team yourself. That function receives the new organization and the endpoint context, and must return the created team.
+  ```ts
+  teams: {
+    enabled: true,
+    defaultTeam: {
+      enabled: true, // default
+      customCreateDefaultTeam: async (organization, ctx) => {
+        return await createTeamForOrganization(organization);
+      },
+    },
   }
   ```
 
@@ -2585,6 +2611,6 @@ await client.organization.create({
 
 **cancelPendingInvitationsOnReInvite**: `boolean` - Whether to cancel pending invitations if the user is already invited to the organization. By default, it's `false`.
 
-**invitationLimit**: `number` | `((user: User) => Promise<boolean> | boolean)` - The maximum number of invitations allowed for a user. By default, it's `100`. You can set it to any number you want or a function that returns a boolean.
+**invitationLimit**: `number` | `(({ user, organization, member }, ctx) => Promise<number> | number)` - The maximum number of pending invitations an organization can have. Once it is reached, `inviteMember` fails with `INVITATION_LIMIT_REACHED` (403). By default, it's `100`. You can set it to a number or to a function that returns the limit as a number; the function receives the inviting user, the organization and the inviter's membership.
 
 **requireEmailVerificationOnInvitation**: `boolean | undefined` - Whether to require email verification before recipient invitation calls that carry an invitation ID (`acceptInvitation`, `rejectInvitation`, `getInvitation`). When unset, Entro Auth preserves the normal emailed-invitation flow for built-in opaque invitation IDs, including the default generator and `advanced.database.generateId: "uuid"`. It requires verification for externally controlled or predictable invitation IDs, such as `advanced.database.generateId: "serial"` / `false` or custom ID generation. Set this option to `true` when invitation IDs may be visible outside the invited user's mailbox, when organization invitation lists are exposed to members, or when you want verified email to be the ownership proof for by-ID invitation actions. Client-side `listUserInvitations` always requires a verified session email because it enumerates invitation IDs from the session email.

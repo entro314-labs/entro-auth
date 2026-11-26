@@ -281,3 +281,15 @@ const response = await authClient.signIn.social({
   callbackURL: "/dashboard",
 });
 ```
+
+## Sign-in buttons and legal pages
+
+These rules apply to every provider button, social or SSO, built-in or configured through Generic OAuth:
+
+* Follow the provider's own brand or sign-in button guidelines, adapted to your design system. Change only what those guidelines allow, such as the font, corner radius and spacing.
+* Use the provider's official logo assets, unmodified, and its approved wording (for example "Sign in with …" or "Continue with …").
+* Give every provider button the same size and visual weight, and use one title pattern across all of them.
+* For enterprise SSO without brand rules, such as a customer's own identity provider, use a neutral button in your own design: "Continue with SSO" or "Sign in with `<company>`". Don't use another company's logo without its assets and permission.
+* Link your privacy policy and terms of service next to the buttons, using the same URLs you entered on each provider's consent screen. Signing up through a provider is still a sign-up, so the same terms apply as for email sign-up.
+
+The [Apple](/docs/authentication/apple#sign-in-button) and [Google](/docs/authentication/google#sign-in-button) pages list what each of those providers fixes and what you may change.

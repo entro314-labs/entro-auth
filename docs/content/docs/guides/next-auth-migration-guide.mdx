@@ -334,37 +334,37 @@ However, if you're starting a new project or facing challenges with your current
         <DatabaseTable
           name="User"
           fields={[
-{
-name: "id",
-type: "string",
-description: "Unique identifier for each user",
-isPrimaryKey: true,
-},
-{
-name: "name",
-type: "string",
-description: "User's chosen display name",
-isOptional: true,
-},
-{
-name: "email",
-type: "string",
-description: "User's email address for communication and login",
-isOptional: true,
-},
-{
-name: "emailVerified",
-type: "Date",
-description: "When the user's email was verified",
-isOptional: true,
-},
-{
-name: "image",
-type: "string",
-description: "User's image url",
-isOptional: true,
-},
-]}
+  {
+  name: "id",
+  type: "string",
+  description: "Unique identifier for each user",
+  isPrimaryKey: true,
+  },
+  {
+  name: "name",
+  type: "string",
+  description: "User's chosen display name",
+  isOptional: true,
+  },
+  {
+  name: "email",
+  type: "string",
+  description: "User's email address for communication and login",
+  isOptional: true,
+  },
+  {
+  name: "emailVerified",
+  type: "Date",
+  description: "When the user's email was verified",
+  isOptional: true,
+  },
+  {
+  name: "image",
+  type: "string",
+  description: "User's image url",
+  isOptional: true,
+  },
+  ]}
         />
       </Tab>
 
@@ -372,45 +372,45 @@ isOptional: true,
         <DatabaseTable
           name="user"
           fields={[
-{
-name: "id",
-type: "string",
-description: "Unique identifier for each user",
-isPrimaryKey: true,
-},
-{
-name: "name",
-type: "string",
-description: "User's chosen display name",
-},
-{
-name: "email",
-type: "string",
-description: "User's email address for communication and login",
-isUnique: true,
-},
-{
-name: "emailVerified",
-type: "boolean",
-description: "Whether the user's email is verified",
-},
-{
-name: "image",
-type: "string",
-description: "User's image url",
-isOptional: true,
-},
-{
-name: "createdAt",
-type: "Date",
-description: "Timestamp of when the user account was created",
-},
-{
-name: "updatedAt",
-type: "Date",
-description: "Timestamp of the last update to the user's information",
-},
-]}
+  {
+  name: "id",
+  type: "string",
+  description: "Unique identifier for each user",
+  isPrimaryKey: true,
+  },
+  {
+  name: "name",
+  type: "string",
+  description: "User's chosen display name",
+  },
+  {
+  name: "email",
+  type: "string",
+  description: "User's email address for communication and login",
+  isUnique: true,
+  },
+  {
+  name: "emailVerified",
+  type: "boolean",
+  description: "Whether the user's email is verified",
+  },
+  {
+  name: "image",
+  type: "string",
+  description: "User's image url",
+  isOptional: true,
+  },
+  {
+  name: "createdAt",
+  type: "Date",
+  description: "Timestamp of when the user account was created",
+  },
+  {
+  name: "updatedAt",
+  type: "Date",
+  description: "Timestamp of the last update to the user's information",
+  },
+  ]}
         />
       </Tab>
     </Tabs>
@@ -422,30 +422,30 @@ description: "Timestamp of the last update to the user's information",
         <DatabaseTable
           name="Session"
           fields={[
-{
-name: "id",
-type: "string",
-description: "Unique identifier for each session",
-isPrimaryKey: true,
-},
-{
-name: "userId",
-type: "string",
-description: "The ID of the user",
-isForeignKey: true,
-references: { model: "user", field: "id", onDelete: "cascade" },
-},
-{
-name: "sessionToken",
-type: "string",
-description: "The unique session token",
-},
-{
-name: "expires",
-type: "Date",
-description: "The time when the session expires",
-},
-]}
+  {
+  name: "id",
+  type: "string",
+  description: "Unique identifier for each session",
+  isPrimaryKey: true,
+  },
+  {
+  name: "userId",
+  type: "string",
+  description: "The ID of the user",
+  isForeignKey: true,
+  references: { model: "user", field: "id", onDelete: "cascade" },
+  },
+  {
+  name: "sessionToken",
+  type: "string",
+  description: "The unique session token",
+  },
+  {
+  name: "expires",
+  type: "Date",
+  description: "The time when the session expires",
+  },
+  ]}
         />
       </Tab>
 
@@ -453,53 +453,53 @@ description: "The time when the session expires",
         <DatabaseTable
           name="session"
           fields={[
-{
-name: "id",
-type: "string",
-description: "Unique identifier for each session",
-isPrimaryKey: true,
-},
-{
-name: "userId",
-type: "string",
-description: "The ID of the user",
-isForeignKey: true,
-references: { model: "user", field: "id", onDelete: "cascade" },
-},
-{
-name: "token",
-type: "string",
-description: "The unique session token",
-isUnique: true,
-},
-{
-name: "expiresAt",
-type: "Date",
-description: "The time when the session expires",
-},
-{
-name: "ipAddress",
-type: "string",
-description: "The IP address of the device",
-isOptional: true,
-},
-{
-name: "userAgent",
-type: "string",
-description: "The user agent information of the device",
-isOptional: true,
-},
-{
-name: "createdAt",
-type: "Date",
-description: "Timestamp of when the session was created",
-},
-{
-name: "updatedAt",
-type: "Date",
-description: "Timestamp of when the session was updated",
-},
-]}
+  {
+  name: "id",
+  type: "string",
+  description: "Unique identifier for each session",
+  isPrimaryKey: true,
+  },
+  {
+  name: "userId",
+  type: "string",
+  description: "The ID of the user",
+  isForeignKey: true,
+  references: { model: "user", field: "id", onDelete: "cascade" },
+  },
+  {
+  name: "token",
+  type: "string",
+  description: "The unique session token",
+  isUnique: true,
+  },
+  {
+  name: "expiresAt",
+  type: "Date",
+  description: "The time when the session expires",
+  },
+  {
+  name: "ipAddress",
+  type: "string",
+  description: "The IP address of the device",
+  isOptional: true,
+  },
+  {
+  name: "userAgent",
+  type: "string",
+  description: "The user agent information of the device",
+  isOptional: true,
+  },
+  {
+  name: "createdAt",
+  type: "Date",
+  description: "Timestamp of when the session was created",
+  },
+  {
+  name: "updatedAt",
+  type: "Date",
+  description: "Timestamp of when the session was updated",
+  },
+  ]}
         />
       </Tab>
     </Tabs>
@@ -511,77 +511,77 @@ description: "Timestamp of when the session was updated",
         <DatabaseTable
           name="Account"
           fields={[
-{
-name: "id",
-type: "string",
-description: "Unique identifier for each account",
-isPrimaryKey: true,
-},
-{
-name: "userId",
-type: "string",
-description: "The ID of the user",
-isForeignKey: true,
-references: { model: "user", field: "id", onDelete: "cascade" },
-},
-{
-name: "type",
-type: "string",
-description: "Type of the account (e.g. 'oauth', 'email', 'credentials')",
-},
-{
-name: "provider",
-type: "string",
-description: "Provider identifier",
-},
-{
-name: "providerAccountId",
-type: "string",
-description: "Account ID from the provider",
-},
-{
-name: "refresh_token",
-type: "string",
-description: "The refresh token of the account. Returned by the provider",
-isOptional: true,
-},
-{
-name: "access_token",
-type: "string",
-description: "The access token of the account. Returned by the provider",
-isOptional: true,
-},
-{
-name: "expires_at",
-type: "number",
-description: "The time when the access token expires",
-isOptional: true,
-},
-{
-name: "token_type",
-type: "string",
-description: "Type of the token",
-isOptional: true,
-},
-{
-name: "scope",
-type: "string",
-description: "The scope of the account. Returned by the provider",
-isOptional: true,
-},
-{
-name: "id_token",
-type: "string",
-description: "The ID token returned from the provider",
-isOptional: true,
-},
-{
-name: "session_state",
-type: "string",
-description: "OAuth session state",
-isOptional: true,
-},
-]}
+  {
+  name: "id",
+  type: "string",
+  description: "Unique identifier for each account",
+  isPrimaryKey: true,
+  },
+  {
+  name: "userId",
+  type: "string",
+  description: "The ID of the user",
+  isForeignKey: true,
+  references: { model: "user", field: "id", onDelete: "cascade" },
+  },
+  {
+  name: "type",
+  type: "string",
+  description: "Type of the account (e.g. 'oauth', 'email', 'credentials')",
+  },
+  {
+  name: "provider",
+  type: "string",
+  description: "Provider identifier",
+  },
+  {
+  name: "providerAccountId",
+  type: "string",
+  description: "Account ID from the provider",
+  },
+  {
+  name: "refresh_token",
+  type: "string",
+  description: "The refresh token of the account. Returned by the provider",
+  isOptional: true,
+  },
+  {
+  name: "access_token",
+  type: "string",
+  description: "The access token of the account. Returned by the provider",
+  isOptional: true,
+  },
+  {
+  name: "expires_at",
+  type: "number",
+  description: "The time when the access token expires",
+  isOptional: true,
+  },
+  {
+  name: "token_type",
+  type: "string",
+  description: "Type of the token",
+  isOptional: true,
+  },
+  {
+  name: "scope",
+  type: "string",
+  description: "The scope of the account. Returned by the provider",
+  isOptional: true,
+  },
+  {
+  name: "id_token",
+  type: "string",
+  description: "The ID token returned from the provider",
+  isOptional: true,
+  },
+  {
+  name: "session_state",
+  type: "string",
+  description: "OAuth session state",
+  isOptional: true,
+  },
+  ]}
         />
       </Tab>
 
@@ -589,83 +589,83 @@ isOptional: true,
         <DatabaseTable
           name="account"
           fields={[
-{
-name: "id",
-type: "string",
-description: "Unique identifier for each account",
-isPrimaryKey: true,
-},
-{
-name: "userId",
-type: "string",
-description: "The ID of the user",
-isForeignKey: true,
-references: { model: "user", field: "id", onDelete: "cascade" },
-},
-{
-name: "accountId",
-type: "string",
-description: "The stable account identifier assigned by the provider",
-},
-{
-name: "providerId",
-type: "string",
-description: "The provider configuration used to authenticate the account",
-},
-{
-name: "accessToken",
-type: "string",
-description: "The access token of the account. Returned by the provider",
-isOptional: true,
-},
-{
-name: "refreshToken",
-type: "string",
-description: "The refresh token of the account. Returned by the provider",
-isOptional: true,
-},
-{
-name: "accessTokenExpiresAt",
-type: "Date",
-description: "The time when the access token expires",
-isOptional: true,
-},
-{
-name: "refreshTokenExpiresAt",
-type: "Date",
-description: "The time when the refresh token expires",
-isOptional: true,
-},
-{
-name: "scope",
-type: "string",
-description: "The scope of the account. Returned by the provider",
-isOptional: true,
-},
-{
-name: "idToken",
-type: "string",
-description: "The ID token returned from the provider",
-isOptional: true,
-},
-{
-name: "password",
-type: "string",
-description:
-"The password of the account. Mainly used for email and password authentication",
-isOptional: true,
-},
-{
-name: "createdAt",
-type: "Date",
-description: "Timestamp of when the account was created",
-},
-{
-name: "updatedAt",
-type: "Date",
-description: "Timestamp of when the account was updated",
-},
-]}
+  {
+  name: "id",
+  type: "string",
+  description: "Unique identifier for each account",
+  isPrimaryKey: true,
+  },
+  {
+  name: "userId",
+  type: "string",
+  description: "The ID of the user",
+  isForeignKey: true,
+  references: { model: "user", field: "id", onDelete: "cascade" },
+  },
+  {
+  name: "accountId",
+  type: "string",
+  description: "The stable account identifier assigned by the provider",
+  },
+  {
+  name: "providerId",
+  type: "string",
+  description: "The provider configuration used to authenticate the account",
+  },
+  {
+  name: "accessToken",
+  type: "string",
+  description: "The access token of the account. Returned by the provider",
+  isOptional: true,
+  },
+  {
+  name: "refreshToken",
+  type: "string",
+  description: "The refresh token of the account. Returned by the provider",
+  isOptional: true,
+  },
+  {
+  name: "accessTokenExpiresAt",
+  type: "Date",
+  description: "The time when the access token expires",
+  isOptional: true,
+  },
+  {
+  name: "refreshTokenExpiresAt",
+  type: "Date",
+  description: "The time when the refresh token expires",
+  isOptional: true,
+  },
+  {
+  name: "scope",
+  type: "string",
+  description: "The scope of the account. Returned by the provider",
+  isOptional: true,
+  },
+  {
+  name: "idToken",
+  type: "string",
+  description: "The ID token returned from the provider",
+  isOptional: true,
+  },
+  {
+  name: "password",
+  type: "string",
+  description:
+  "The password of the account. Mainly used for email and password authentication",
+  isOptional: true,
+  },
+  {
+  name: "createdAt",
+  type: "Date",
+  description: "Timestamp of when the account was created",
+  },
+  {
+  name: "updatedAt",
+  type: "Date",
+  description: "Timestamp of when the account was updated",
+  },
+  ]}
         />
       </Tab>
     </Tabs>
@@ -677,24 +677,24 @@ description: "Timestamp of when the account was updated",
         <DatabaseTable
           name="VerificationToken"
           fields={[
-{
-name: "identifier",
-type: "string",
-description: "Identifier for the verification request",
-isPrimaryKey: true,
-},
-{
-name: "token",
-type: "string",
-description: "The verification token",
-isPrimaryKey: true,
-},
-{
-name: "expires",
-type: "Date",
-description: "The time when the verification token expires",
-},
-]}
+  {
+  name: "identifier",
+  type: "string",
+  description: "Identifier for the verification request",
+  isPrimaryKey: true,
+  },
+  {
+  name: "token",
+  type: "string",
+  description: "The verification token",
+  isPrimaryKey: true,
+  },
+  {
+  name: "expires",
+  type: "Date",
+  description: "The time when the verification token expires",
+  },
+  ]}
         />
       </Tab>
 
@@ -702,38 +702,38 @@ description: "The time when the verification token expires",
         <DatabaseTable
           name="verification"
           fields={[
-{
-name: "id",
-type: "string",
-description: "Unique identifier for each verification",
-isPrimaryKey: true,
-},
-{
-name: "identifier",
-type: "string",
-description: "The identifier for the verification request",
-},
-{
-name: "value",
-type: "string",
-description: "The value to be verified",
-},
-{
-name: "expiresAt",
-type: "Date",
-description: "The time when the verification request expires",
-},
-{
-name: "createdAt",
-type: "Date",
-description: "Timestamp of when the verification request was created",
-},
-{
-name: "updatedAt",
-type: "Date",
-description: "Timestamp of when the verification request was updated",
-},
-]}
+  {
+  name: "id",
+  type: "string",
+  description: "Unique identifier for each verification",
+  isPrimaryKey: true,
+  },
+  {
+  name: "identifier",
+  type: "string",
+  description: "The identifier for the verification request",
+  },
+  {
+  name: "value",
+  type: "string",
+  description: "The value to be verified",
+  },
+  {
+  name: "expiresAt",
+  type: "Date",
+  description: "The time when the verification request expires",
+  },
+  {
+  name: "createdAt",
+  type: "Date",
+  description: "Timestamp of when the verification request was created",
+  },
+  {
+  name: "updatedAt",
+  type: "Date",
+  description: "Timestamp of when the verification request was updated",
+  },
+  ]}
         />
       </Tab>
     </Tabs>

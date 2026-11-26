@@ -30,7 +30,7 @@ export const auth = entroAuth({
 
 ### Custom Cookies
 
-All cookies are `httpOnly` and `secure` when the server is running in production mode.
+All cookies are `httpOnly`. When they get the `Secure` attribute is described in [Secure Cookies](#secure-cookies).
 
 If you want to set custom cookie names and attributes, you can do so by setting `cookies` in the `advanced` object of the auth options.
 
@@ -93,7 +93,14 @@ export const auth = entroAuth({
 
 ### Secure Cookies
 
-By default, cookies are secure only when the server is running in production mode. You can force cookies to be always secure by setting `useSecureCookies` to `true` in the `advanced` object in the auth options.
+Entro Auth decides whether cookies get the `Secure` attribute and the `__Secure-` name prefix in this order:
+
+1. If `advanced.useSecureCookies` is set, its value is used.
+2. Otherwise, with a dynamic `baseURL` config whose `protocol` is `"https"` or `"http"`, cookies are secure for `"https"` only.
+3. Otherwise, when a base URL is known (from the `baseURL` option or an environment variable such as `ENTRO_AUTH_URL`), cookies are secure when it starts with `https://`.
+4. Otherwise (no base URL, or a dynamic config with `protocol: "auto"` or no protocol), cookies are secure when `NODE_ENV` is `production`.
+
+To make cookies always secure, set `useSecureCookies` to `true` in the `advanced` object of the auth options.
 
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth"

@@ -12,6 +12,11 @@ description: Apple provider setup and usage.
 
     You will need an active **Apple Developer account** to access the developer portal and generate these credentials.
 
+    Before you create anything, check two things:
+
+    * **The team.** The App ID, the Services ID and the key must all belong to the team that owns your app's bundle ID. If your Apple account is a member of several teams, switch to that team in the portal's team menu first. A Services ID or key created on another team fails at sign-in.
+    * **The key.** A `.p8` file doesn't say what kind of key it is. An App Store Connect API key, an APNs key and a Sign in with Apple key look the same on disk. Only the portal's **Keys** page tells them apart, so don't reuse a `.p8` you already have unless that page shows it has Sign in with Apple enabled.
+
     Follow these steps to set up your App ID, Service ID, and generate the key needed for your client secret:
 
     1. **Navigate to Certificates, Identifiers & Profiles:**
@@ -38,9 +43,10 @@ description: Apple provider setup and usage.
     4. **Configure the Service ID:**
        * Find the Service ID you just created in the `Identifiers` list and click on it.
        * Check the `Sign In with Apple` capability, then click `Configure`.
-       * Under **Primary App ID**, select the App ID you created earlier (e.g., `com.yourcompany.yourapp.ai`).
+       * Under **Primary App ID**, select the App ID you created earlier (e.g., `com.yourcompany.yourapp.ai`). Sign In with Apple must be turned on for the Service ID with a primary App ID before the portal lets you save domains and return URLs.
        * Under **Domains and Subdomains**, list all the root domains you will use for Sign In with Apple (e.g., `example.com`, `anotherdomain.com`).
        * Under **Return URLs**, enter the callback URL. `https://yourdomain.com/api/auth/callback/apple`. Add all necessary return URLs.
+       * Add every host you will test on, not only production: a staging domain, or the domain of an HTTPS tunnel you use during development. Apple refuses `localhost` and plain HTTP.
        * Click `Next`, then `Done`.
        * Click `Continue`, then `Save`.
 
@@ -53,6 +59,7 @@ description: Apple provider setup and usage.
        * Select the **Primary App ID** you created earlier.
        * Click `Save`, then `Continue`, then `Register`.
        * **Download the Key:** Immediately download the `.p8` key file. **This file is only available for download once.** Note the Key ID (available on the Keys page after creation) and your Team ID (available in your Apple Developer Account settings).
+       * Store the `.p8` file outside your repository, readable only by you (for example `chmod 600 AuthKey_<KEY_ID>.p8`), and keep a copy in your secret manager. Never commit it.
 
     6. **Generate the Client Secret (JWT):**
        Apple requires a JSON Web Token (JWT) to be generated dynamically using the downloaded `.p8` key, the Key ID, and your Team ID. This JWT serves as your `clientSecret`.
@@ -70,11 +77,7 @@ description: Apple provider setup and usage.
     * Can't expire more than 15,777,000 seconds (six months) in the future
     * Must be cryptographically signed with your private key
 
-    Install `jose` package to generate the client secret JWT.
-
-    ```package-install
-    npm install jose
-    ```
+    With `signingKey` (below), Entro Auth signs this JWT for you, so no extra package is needed. Install a JWT library such as `jose` only if you sign the secret yourself and pass it as `clientSecret`.
   </Step>
 
   <Step>
@@ -98,7 +101,8 @@ description: Apple provider setup and usage.
                     keyId: process.env.APPLE_KEY_ID as string, // [!code highlight]
                     privateKey: process.env.APPLE_PRIVATE_KEY as string, // the contents of the .p8 file // [!code highlight]
                 }, // [!code highlight]
-                // Optional
+                // Optional: makes the bundle ID the only accepted ID-token audience.
+                // To accept both, see "Native apps and the ID token audience" below.
                 appBundleIdentifier: process.env.APPLE_APP_BUNDLE_IDENTIFIER as string, // [!code highlight]
             }, // [!code highlight]
         },
@@ -107,9 +111,33 @@ description: Apple provider setup and usage.
     })
     ```
 
-    On native iOS, it doesn't use the service ID but the app ID (bundle ID) as client ID, so if using the service ID as `clientId` in `signIn.social` with `idToken`, it throws an error: `JWTClaimValidationFailed: unexpected "aud" claim value`. So you need to provide the `appBundleIdentifier` when you want to sign in with Apple using the ID Token.
+    Set the environment variables in your host's environment or secret manager: `APPLE_CLIENT_ID` (the Service ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`. `APPLE_PRIVATE_KEY` holds the contents of the `.p8` file. When the key is given as `signingKey.privateKey`, its line breaks may be written as escaped `\n` sequences, as many hosts store multi-line values; Entro Auth turns them back into line breaks before signing. Load the value from the file rather than pasting it, and keep the `.p8` itself outside the repository.
 
-    For multiple static audiences (for example a Service ID plus a native bundle ID), prefer `clientId: string[]` or `audience: string[]` instead of setting only `appBundleIdentifier`. When the audience must depend on the request (for example reading an `x-platform` header), use a custom [`verifyIdToken`](/docs/concepts/oauth#verifyidtoken) callback — it receives the request context as its third argument.
+    #### Native apps and the ID token audience
+
+    A native iOS app that uses Apple's sign-in sheet receives an ID token whose `aud` is the app's bundle ID, not the Service ID. When that token is passed to `signIn.social` (or `linkSocial`) as `idToken`, Entro Auth checks its `aud` against one source, in this order:
+
+    1. `audience`, when set;
+    2. otherwise `appBundleIdentifier`, and then **only** the bundle ID;
+    3. otherwise every entry of `clientId`.
+
+    A token whose `aud` isn't accepted fails with `JWTClaimValidationFailed: unexpected "aud" claim value`.
+
+    This check applies to ID-token sign-in only. The redirect flow is not affected: its callback reads the ID token returned by Apple's code exchange without this audience check. So setting only `appBundleIdentifier` keeps the web redirect working, but stops ID tokens issued for the Service ID from verifying.
+
+    To accept both, list the Service ID and the bundle ID together, with the Service ID first, because the authorization URL and the signed client secret use the first `clientId` entry:
+
+    ```ts title="auth.ts"
+    apple: {
+        clientId: [
+            process.env.APPLE_CLIENT_ID as string, // Service ID, e.g. com.example.web
+            process.env.APPLE_APP_BUNDLE_IDENTIFIER as string, // bundle ID, e.g. com.example.app
+        ],
+        signingKey: { /* ... */ },
+    },
+    ```
+
+    Or keep `clientId` as the Service ID and set `audience: [serviceId, bundleId]`. When the audience must depend on the request (for example reading an `x-platform` header), use a custom [`verifyIdToken`](/docs/concepts/oauth#verifyidtoken) callback — it receives the request context as its third argument.
 
     <Callout type="warn">
       Apple provides the user’s name only on first authorization. Email is included in subsequent ID tokens but may be empty for Work & School accounts.
@@ -167,6 +195,43 @@ await authClient.signIn.social({
     }
 })
 ```
+
+## Verify your setup
+
+Run these checks in order. Each one proves only its own part, so don't treat the setup as working until the last one passes.
+
+1. **The provider is configured.** `POST /api/auth/sign-in/social` with the body `{"provider": "apple", "disableRedirect": true}` returns a `url`. A 404 `PROVIDER_NOT_FOUND` means the running server didn't load the provider; a `CLIENT_ID_AND_SECRET_REQUIRED` error in the server log means neither `clientSecret` nor `signingKey` is set. If your UI decides at build time which buttons to show, redeploy after changing the provider's environment variables.
+2. **The authorization URL.** The `url` starts with `https://appleid.apple.com/auth/authorize`, its `client_id` is your Service ID, and its `redirect_uri` is `<baseURL>/api/auth/callback/apple`. This proves what the server sends, not that Apple accepts it.
+3. **Apple's page.** Open the `url` in a browser. Apple's sign-in page appears, not `invalid_client`. This proves the Service ID and its return URL are registered. It doesn't prove the key: the client secret is used only in the code exchange after the user signs in.
+4. **A real sign-in.** Sign in with an Apple account and land on your `callbackURL` with a session. Only this proves the private key, Team ID and Key ID. It needs a deployed HTTPS domain, or a tunnel domain registered on the Service ID.
+5. **Native apps.** An ID-token sign-in from a device build returns a session. This proves the bundle ID is an accepted audience.
+
+## Troubleshooting
+
+| Symptom                                                                      | Cause                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_client` on Apple's page                                             | `clientId` isn't the Service ID, or the `redirect_uri` isn't registered as a return URL for it.                                                                                                                                                                                                                                                                                                          |
+| The portal won't save domains or return URLs                                 | Sign In with Apple isn't turned on for the Service ID with a primary App ID.                                                                                                                                                                                                                                                                                                                             |
+| Return URL refused                                                           | `localhost` or plain HTTP. Use an HTTPS domain or a tunnel domain.                                                                                                                                                                                                                                                                                                                                       |
+| `invalid_code` after Apple's page                                            | Likely a wrong key, Team ID or Key ID, a key from another team, or a `.p8` that isn't a Sign in with Apple key. This is inferred from the code path, not confirmed by testing.                                                                                                                                                                                                                           |
+| `JWTClaimValidationFailed: unexpected "aud" claim value` on ID-token sign-in | The token's `aud` (the bundle ID for the native sheet) isn't an accepted audience. See [Native apps and the ID token audience](#native-apps-and-the-id-token-audience).                                                                                                                                                                                                                                  |
+| An Apple sign-in doesn't reach the user's existing account                   | A user who picks **Hide My Email** shares a private relay address, which won't match an account created with their real email. Expect a new user, or `signup_disabled` when `disableImplicitSignUp` is set. Not confirmed by testing; check before you promise that Apple sign-in reaches existing accounts. Users can [link Apple](/docs/concepts/oauth#link-account) from a signed-in session instead. |
+
+## Sign-in button
+
+Follow Apple's [Human Interface Guidelines for Sign in with Apple](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple), adapted to your design system:
+
+* Use the official logo assets from Apple's design resources. Don't draw, crop or recolor the logo.
+* Use an approved title only: "Sign in with Apple", "Sign up with Apple" or "Continue with Apple".
+* Keep the logo and title both black or both white, on a black or white button: white on dark backgrounds; black, or white with an outline, on light ones.
+* Match your other buttons where the guidelines allow it, such as the font, corner radius and the logo's inset.
+* Don't make the Apple button smaller or less prominent than other sign-in buttons.
+
+Apple's guidelines change; re-read them before shipping a new button.
+
+<Callout type="info">
+  **App Store guideline 4.8.** An iOS app whose sign-in offers a third-party login such as Google must also offer an equivalent option, such as Sign in with Apple. See the [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/#login-services) for the current wording and exceptions. Whether App Review accepts a browser-based Apple flow inside a native app, instead of the native sheet, is not confirmed; check before relying on it.
+</Callout>
 
 ## Generate Apple Client Secret (JWT)
 

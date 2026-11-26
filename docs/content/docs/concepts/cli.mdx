@@ -8,7 +8,7 @@ Entro Auth comes with a built-in CLI to help you manage and check database schem
 
 ## Generate
 
-The `generate` command creates the schema required by Entro Auth. If you're using a database adapter like Prisma or Drizzle, this command will generate the right schema for your ORM. If you're using the built-in Kysely adapter, it will generate an SQL file you can run directly on your database. That file holds only what your database is missing: the command reads the database to compare it with your schema, so the database in your auth config has to be reachable when you run it.
+The `generate` command creates the schema required by Entro Auth. If you're using the Drizzle adapter, this command generates a Drizzle schema file. If you're using the built-in Kysely adapter, it generates an SQL file you can run directly on your database. That file holds only what your database is missing: the command reads the database to compare it with your schema, so the database in your auth config has to be reachable when you run it.
 
 ```package-install title="Terminal"
 npx @entro314labs/entro-auth-cli@latest generate
@@ -17,30 +17,30 @@ npx @entro314labs/entro-auth-cli@latest generate
 ### Options
 
 * `-c, --cwd` - The working directory. Defaults to the current directory.
-* `--output` - Where to save the generated schema. For Prisma, it will be saved in prisma/schema.prisma. For Drizzle, it goes to schema.ts in your project root. For Kysely, it's an SQL file saved as schema.sql in your project root.
+* `--output` - Where to save the generated schema. By default, Drizzle writes `./auth-schema.ts` and Kysely writes an SQL file named after the current time in `./entro-auth_migrations/`. If `--output` is an existing directory, the file is written inside it.
 * `--config` - The path to your Entro Auth config file. By default, the CLI will search for an auth.ts file in **./**, **./utils**, **./lib**, or any of these directories under the `src` directory.
 * `-y, --yes` - Skip the confirmation prompt and generate the schema directly.
-* `--adapter` - The schema generator to use: `prisma`, `drizzle`, or `kysely`.
-* `--dialect` - The target database provider. It is required with `--adapter drizzle`. Prisma defaults to `postgresql`.
+* `--adapter` - The schema generator to use: `drizzle` or `kysely`.
+* `--dialect` - The target database provider. It is required with `--adapter drizzle`.
 * `--if-not-exists` - Write statements that can be run again: `IF NOT EXISTS` on every table, column and index. For the built-in Kysely adapter on PostgreSQL only; the other databases cannot add a column only when it is missing. The file still holds only what the database you point it at lacks, so run it against an empty database to get the whole schema as one repeatable file.
 
 ### Generate Without a Database Connection
 
-Prisma and Drizzle can generate a schema without using the configured database adapter. The CLI still loads your config to include plugins and schema customizations.
+Drizzle can generate a schema without using the configured database adapter. The CLI still loads your config to include plugins and schema customizations.
 
 ```package-install title="Terminal"
-npx @entro314labs/entro-auth-cli@latest generate --adapter prisma --dialect postgresql
+npx @entro314labs/entro-auth-cli@latest generate --adapter drizzle --dialect postgresql
 ```
 
 export const schemaGeneratorOptions = {
   adapter: {
     description: "The schema generator. Kysely still requires the configured database.",
-    type: '"prisma" | "drizzle" | "kysely"',
+    type: '"drizzle" | "kysely"',
     required: false,
   },
   dialect: {
-    description: 'The Prisma or Drizzle provider. "mongodb" is only supported by Prisma. Drizzle maps "postgresql" to "pg".',
-    type: '"postgresql" | "mysql" | "sqlite" | "mongodb"',
+    description: 'The Drizzle provider. "postgresql" is mapped to "pg".',
+    type: '"postgresql" | "mysql" | "sqlite"',
     required: false,
   },
 }
@@ -88,7 +88,7 @@ The `check schema` command verifies that your configured schema can hold what En
 npx @entro314labs/entro-auth-cli@latest check schema --config ./src/auth.ts
 ```
 
-The schema check reads the live database for Kysely, the configured schema object for Drizzle, and the generated client model for Prisma. Drizzle and Prisma checks do not confirm that migrations have been applied to the database. If validation is unavailable for your adapter, the command fails instead of silently skipping it. It also runs when runtime validation is disabled with `advanced.database.validateSchema: false`.
+The schema check reads the live database for Kysely and the configured schema object for Drizzle. The Drizzle check does not confirm that migrations have been applied to the database. If validation is unavailable for your adapter, the command fails instead of silently skipping it. It also runs when runtime validation is disabled with `advanced.database.validateSchema: false`.
 
 ### Options
 
@@ -121,7 +121,9 @@ If users already exist, the command asks for confirmation. Use `--force` or `--y
 
 ## Init
 
-The `init` command allows you to initialize Entro Auth in your project.
+The `init` command sets up Entro Auth in your project.
+
+If the project already has an auth config file in one of the usual locations, `init` leaves that file as it is and skips the database, email & password and social provider steps, since those only feed a new config. Add a database, sign-in methods and providers to your existing config by hand.
 
 ```package-install title="Terminal"
 npx @entro314labs/entro-auth-cli@latest init
@@ -129,11 +131,9 @@ npx @entro314labs/entro-auth-cli@latest init
 
 ### Options
 
-* `--name` - The name of your application. (defaults to the `name` property in your `package.json`).
-* `--framework` - The framework your codebase is using. Currently, the only supported framework is `Next.js`.
-* `--plugins` - The plugins you want to use. You can specify multiple plugins by separating them with a comma.
-* `--database` - The database you want to use. Currently, the only supported database is `SQLite`.
-* `--package-manager` - The package manager you want to use. Currently, the only supported package managers are `npm`, `pnpm`, `yarn`, `bun` (defaults to the manager you used to initialize the CLI).
+* `-c, --cwd` - The working directory. Defaults to the current directory.
+* `--package-manager` - The package manager to install with: `npm`, `pnpm`, `yarn`, or `bun`. Defaults to the package manager detected in the working directory.
+* `--config` - Accepted, but `init` does not read it yet: it looks for an existing auth config in the usual locations.
 
 ## Upgrade
 
@@ -164,7 +164,7 @@ The command displays:
 * **Package Manager**: Detected manager and version
 * **Entro Auth**: Version and configuration (sensitive data auto-redacted)
 * **Frameworks**: Detected frameworks (Next.js, React, Vue, etc.)
-* **Databases**: Database clients and ORMs (Prisma, Drizzle, etc.)
+* **Databases**: Database clients and ORMs (Drizzle, Kysely, etc.)
 
 ### Options
 

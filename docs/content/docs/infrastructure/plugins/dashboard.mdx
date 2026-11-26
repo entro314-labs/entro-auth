@@ -101,7 +101,7 @@ If your app manages schema generation separately, run `npx @entro314labs/entro-a
 
 ## Managed Directory Sync
 
-Managed directory sync is the dashboard-side companion to the [SCIM plugin-managed connections](/docs/plugins/scim/reference#managed-connection-catalog). Use it when each organization (tenant) should get a directory connection from the dashboard — without hard-coding every tenant in application config.
+Managed directory sync is the dashboard-side companion to the SCIM plugin-managed connections. Use it when each organization (tenant) should get a directory connection from the dashboard — without hard-coding every tenant in application config.
 
 In Entro Auth 1.7, SCIM supports three connection modes:
 
@@ -120,7 +120,7 @@ Once the control plane is on, you can layer optional behaviors: project users in
 
 ### Enable managed directory sync
 
-You need the [organization](/docs/plugins/organization), [SCIM](/docs/plugins/scim), and `dash` plugins. SCIM must use `managedConnections` so Infrastructure can reserve and issue per-tenant credentials.
+You need the [organization](/docs/plugins/organization), SCIM, and `dash` plugins. SCIM must use `managedConnections` so Infrastructure can reserve and issue per-tenant credentials.
 
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
@@ -434,7 +434,7 @@ Only when `fieldProjection.enabled` is `true`. Marks that create-only fields wer
 | `createdAt`            | `date`   | Required                 | Creation timestamp.                                         |
 | `updatedAt`            | `date`   | Required                 | Last update timestamp.                                      |
 
-For the full SCIM model and migration guidance, see the [SCIM plugin reference](/docs/plugins/scim/reference) and the [1.7 upgrade guide](/docs/guides/1-7-upgrade-guide).
+For the full SCIM model and migration guidance, see the SCIM plugin reference and the [1.7 upgrade guide](/docs/guides/1-7-upgrade-guide).
 
 ## Event Tracking
 

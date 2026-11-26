@@ -188,7 +188,7 @@ By default, Entro Auth will look for the following environment variables:
 * `process.env.ENTRO_AUTH_SECRET`
 * `process.env.AUTH_SECRET`
 
-If none of these environment variables are set, it will default to `"better-auth-secret-12345678901234567890"`. In production, if it's not set, it will throw an error.
+If none of these are set, Entro Auth falls back to a built-in default secret. That default is accepted outside production only: when `NODE_ENV` is `production`, Entro Auth refuses to start with it and throws an error asking you to set `ENTRO_AUTH_SECRET` or pass `secret`.
 
 You can generate a good secret using the following command:
 
