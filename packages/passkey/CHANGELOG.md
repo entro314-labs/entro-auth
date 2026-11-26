@@ -1,5 +1,15 @@
 # @better-auth/passkey
 
+## 1.8.0-rc.4
+
+### Minor Changes
+
+- 67129a7: `androidPasskeyOrigin` and `androidAssetLinks` turn the SHA-256 fingerprint of an Android app's signing certificate into the two things passkeys in that app need: the `android:apk-key-hash:` origin for the plugin's `origin` list, and the statement to serve at `/.well-known/assetlinks.json`.
+- f86a6ea: The passkey client says when a prompt was closed, as opposed to failing. The errors of `addPasskey`, `signIn.passkey` and `verifySecondFactor` carry a `reason` of `"cancelled"` or `"already-registered"` when the browser's prompt ended that way, and `getPasskeyCeremonyEnd(error)` reads it. Their `code` is unchanged.
+- f3ced40: `passkeyClient({ ceremony })` runs the passkey ceremonies in a sheet of the app's own, so the client works where there is no `navigator.credentials`: a React Native app hands in the calls of its passkey module and uses `addPasskey`, `signIn.passkey` and `verifySecondFactor` as on the web. `passkeyCeremonyEnded` is what such a ceremony throws to say its sheet was closed. Tested against the server with a software authenticator; not run on a device.
+- 17c89a5: Removing a passkey now needs a fresh session, as adding one already did. `/passkey/delete-passkey` from a session that signed in longer ago than `session.freshAge` answers 403 `SESSION_NOT_FRESH`. Before, a stale session could take away a way in that it could not have added. Handle the refusal as for the other fresh-session routes: have the person prove who they are again, then repeat the request. The Iris `AccountSecurity` block already asks "is it you?" for it. An account that has neither a password nor two-factor can answer there only where the app offers a code by email (`emailCode`, with the `emailOTP` plugin); elsewhere it signs in again first.
+- d392e63: The passkey plugin can tell the browser where to offer a passkey first: `registration.hints` and `authentication.hints` on the server, and `hints` on the client's `addPasskey` and `signIn.passkey` for one call. With `["client-device"]` a desktop browser offers the device's own fingerprint reader before a phone or a security key. A hint orders the choices and removes none.
+
 ## 1.8.0-rc.3
 
 ### Minor Changes

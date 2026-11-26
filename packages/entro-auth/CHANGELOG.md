@@ -1,5 +1,15 @@
 # better-auth
 
+## 1.8.0-rc.4
+
+### Patch Changes
+
+- 3e09550: Entro Auth warns at start-up when two-factor holds provider sign-ins to the second step, a social provider is configured, and `/link-social` is in `disabledPaths`. In that configuration an account with two-factor on can never add a provider: one that is not linked yet is refused at sign-in, and linking from the account is the only other way.
+- @entro314labs/entro-auth-core@1.8.0-rc.4
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.4
+  - @entro314labs/entro-auth-kysely-adapter@1.8.0-rc.4
+  - @entro314labs/entro-auth-memory-adapter@1.8.0-rc.4
+
 ## 1.8.0-rc.3
 
 ### Patch Changes
