@@ -62,7 +62,7 @@ BizAtlas moves onto the two packages once they are published: the change is save
 ### Still open
 
 - **Correction:** an earlier version of this list said the first `generate` fails because the config imports `./auth-schema` before it exists. It does not: the CLI recognizes that import (`packages/cli/src/utils/get-config.ts`, `resolvesMissingOutputModule`), checked by running it. The claim was never tested during the dogfood.
-- **Tables can only land in `public`, under `user`, `account`, `session`.** The Drizzle generator has no Postgres schema option. Close: a `schema` option that emits `pgSchema(...)`.
+- **Tables could only land in `public`.** Fixed by the upstream sync of 2026-11-26: `drizzleAdapter(db, { provider: "pg", schemaName: "auth" })` makes `generate` write `pgSchema("auth")` and `authSchema.table(...)` (`packages/drizzle-adapter/src/generate-drizzle-schema.ts`, with tests). BizAtlas still keeps its tables in `public`; not moved.
 - **Round trips are unmeasured from Cloudflare.** A connection per request costs about seven before the first query (0.8 to 1.7 s from a laptop at 90 ms; about 5 s per mutating request there). Close: count them per endpoint and measure one deployed app, with and without Hyperdrive.
 - **The auth chunk of a Worker is 2.3 MB (512 KB compressed)**, with `/minimal`. Close: look at what it holds.
 - **The built-in locales translated the 35 core codes only.** Fixed in `1.8.0-beta.15`: the packs cover every plugin code (237 messages), two-factor and passkey among them. BizAtlas can drop its own Greek for them (`app/web/src/server/auth-messages.ts`); not done.
