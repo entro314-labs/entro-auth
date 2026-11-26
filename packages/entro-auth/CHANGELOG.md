@@ -1,5 +1,15 @@
 # better-auth
 
+## 1.8.0-rc.2
+
+### Patch Changes
+
+- No change to the code. Released again so that every package of this version is published under the `latest` tag by the one-step release script.
+- @entro314labs/entro-auth-core@1.8.0-rc.2
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.2
+  - @entro314labs/entro-auth-kysely-adapter@1.8.0-rc.2
+  - @entro314labs/entro-auth-memory-adapter@1.8.0-rc.2
+
 ## 1.8.0-rc.1
 
 ### Minor Changes
