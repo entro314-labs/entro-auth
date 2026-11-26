@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { getPasskeyActions } from "./client";
+import { getPasskeyActions, getPasskeyCeremonyEnd } from "./client";
 
 const mocks = vi.hoisted(() => ({
 	startRegistration: vi.fn(),
@@ -356,5 +356,110 @@ describe("passkey client", () => {
 				optionsJSON: expect.objectContaining({ hints: ["hybrid"] }),
 			}),
 		);
+	});
+
+	describe("how a ceremony ended", () => {
+		const optionsFor = (path: string) =>
+			path === "/passkey/generate-register-options"
+				? {
+						challenge: "challenge",
+						rp: { name: "Test", id: "example.com" },
+						user: { id: "user", name: "user" },
+						pubKeyCredParams: [],
+					}
+				: { challenge: "challenge" };
+		const actionsOver = (verify: () => Promise<unknown>) => {
+			const fetchMock = vi.fn(async (path: string) =>
+				path.includes("options") ? { data: optionsFor(path) } : verify(),
+			);
+			return getPasskeyActions(fetchMock as any, {
+				$listPasskeys: { set: vi.fn() } as any,
+				$store: { notify: vi.fn() } as any,
+			});
+		};
+		const webAuthnError = async (code: string) => {
+			const { WebAuthnError } = await import("@simplewebauthn/browser");
+			return new (WebAuthnError as unknown as new (code: string) => Error)(
+				code,
+			);
+		};
+		const verified = () => Promise.resolve({ data: { id: "passkey-id" } });
+
+		it("says a closed sheet was cancelled, on each ceremony, and keeps the code it had", async () => {
+			const actions = actionsOver(verified);
+			// What the browser's NotAllowedError arrives as.
+			const closed = await webAuthnError(
+				"ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY",
+			);
+			mocks.startAuthentication.mockRejectedValue(closed);
+			mocks.startRegistration.mockRejectedValue(closed);
+
+			const signIn = await actions.signIn.passkey();
+			expect(signIn.error).toMatchObject({
+				code: "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY",
+				reason: "cancelled",
+			});
+			const second = await actions.passkey.verifySecondFactor();
+			expect(second.error).toMatchObject({ reason: "cancelled" });
+			const added = await actions.passkey.addPasskey();
+			expect(added.error).toMatchObject({
+				code: "ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY",
+				reason: "cancelled",
+			});
+
+			mocks.startRegistration.mockRejectedValue(
+				await webAuthnError("ERROR_CEREMONY_ABORTED"),
+			);
+			expect((await actions.passkey.addPasskey()).error).toMatchObject({
+				code: "ERROR_CEREMONY_ABORTED",
+				reason: "cancelled",
+			});
+		});
+
+		it("says a device that already holds a passkey of the account is already registered", async () => {
+			const actions = actionsOver(verified);
+			mocks.startRegistration.mockRejectedValue(
+				await webAuthnError("ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED"),
+			);
+
+			const added = await actions.passkey.addPasskey();
+			expect(added.error).toMatchObject({
+				code: "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED",
+				reason: "already-registered",
+			});
+			expect(getPasskeyCeremonyEnd(added.error)).toBe("already-registered");
+			// An error the server answered with, or none at all, ended nothing.
+			expect(
+				getPasskeyCeremonyEnd({ code: "SESSION_NOT_FRESH" }),
+			).toBeUndefined();
+			expect(getPasskeyCeremonyEnd(null)).toBeUndefined();
+		});
+
+		it("gives no reason for a failure, though sign-in codes it as cancelled", async () => {
+			// A browser without WebAuthn, and a domain the passkey is not for.
+			mocks.startAuthentication.mockRejectedValue(
+				new Error("WebAuthn is not supported in this browser"),
+			);
+			mocks.startRegistration.mockRejectedValue(
+				await webAuthnError("ERROR_INVALID_RP_ID"),
+			);
+			const actions = actionsOver(verified);
+
+			const unsupported = await actions.signIn.passkey();
+			expect(unsupported.error).toMatchObject({ code: "AUTH_CANCELLED" });
+			expect(getPasskeyCeremonyEnd(unsupported.error)).toBeUndefined();
+			const wrongDomain = await actions.passkey.addPasskey();
+			expect(wrongDomain.error).toMatchObject({ code: "ERROR_INVALID_RP_ID" });
+			expect(getPasskeyCeremonyEnd(wrongDomain.error)).toBeUndefined();
+
+			// The sheet answered, and the request that carries the answer failed.
+			mocks.startAuthentication.mockResolvedValue({ response: {} });
+			const offline = actionsOver(() =>
+				Promise.reject(new Error("Failed to fetch")),
+			);
+			const lost = await offline.signIn.passkey();
+			expect(lost.error).toMatchObject({ code: "AUTH_CANCELLED" });
+			expect(lost.error).not.toHaveProperty("reason");
+		});
 	});
 });

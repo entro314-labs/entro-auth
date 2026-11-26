@@ -225,6 +225,29 @@ await authClient.signIn.passkey({
 });
 ```
 
+### Telling a closed prompt from a failure
+
+`addPasskey`, `signIn.passkey` and `verifySecondFactor` return an `error` when the browser's prompt ends without an answer, also when nothing failed. `getPasskeyCeremonyEnd` reads which it was:
+
+```ts
+import { getPasskeyCeremonyEnd } from "@entro314labs/entro-auth-passkey/client";
+
+const { error } = await authClient.passkey.addPasskey();
+const ended = getPasskeyCeremonyEnd(error);
+if (ended === "cancelled") return; // nothing to say
+if (ended === "already-registered") {
+  // this device already holds a passkey of the account
+}
+if (error) {
+  // a failure worth showing
+}
+```
+
+* `"cancelled"`: the person closed the prompt, let it time out, or the device had no passkey to offer. Browsers report the three alike, on purpose.
+* `"already-registered"`: the device already holds a passkey of this account, so it made no second one.
+
+It is `undefined` for a failure, such as a browser without WebAuthn or a request that did not reach the server, and for an error the server answered with. The `code` of these errors is unchanged, and `signIn.passkey` still codes a failure it cannot name as `AUTH_CANCELLED`; read the ending from `getPasskeyCeremonyEnd`, not from the code.
+
 ### Extensions
 
 You can use WebAuthn extensions through the client API by passing `extensions`. When `returnWebAuthnResponse` is true, the client returns `webauthn.clientExtensionResults`.
