@@ -10,6 +10,15 @@ Known limits that were looked at and left, with what would have to change to lif
 - Upstream's `replaceSession` (#12955) is left out on purpose: two-factor here renews the session in place.
 - The tests that need the Docker Postgres and MySQL databases were run after the sync and pass.
 
+## Found by moving the dogfoods to 1.8.0-rc.2 (2026-11-26)
+
+Both moved without a schema change: BizAtlas from beta.11, Nami from beta.12.
+
+- **An account with two-factor on cannot add a provider unless the app offers linking.** The refusal of an unlinked provider (`PROVIDER_NOT_LINKED`) leaves `linkSocial` as the only way, and Nami has `/link-social` in `disabledPaths`. The upgrade guide says so; nothing warns at start-up when two-factor and providers are on and linking is closed.
+- **A native app cannot tell that refusal from any other.** The provider's return lands on the error address with `error=PROVIDER_NOT_LINKED`, but Nami's phone only sees "no session and no second step owed" and shows its general failure. Whether the Expo client's `signIn.social` hands the error back was not checked.
+- **Upstream tests written for the standalone approval endpoints fail when taken alone.** Not a fault here, a note for the next sync: `next` carries the adapted forms.
+- **The release.** npm asks for an approval on every publish and every `dist-tag add`; `scripts/entro-publish.mjs` publishes directly with a token that is let past the second factor, and stages for one approval otherwise. Its direct path has not run yet.
+
 ## A passkey whose delete the database does not confirm stays marked
 
 If the database refuses or never answers a passkey delete, for example because a row elsewhere still points at it, that passkey stays marked. It still signs in, and no other passkey of the account can be removed until its removal goes through. An error cannot tell a delete that was refused from one that is still on its way, so the mark is only cleared when a delete comes back without an error.
