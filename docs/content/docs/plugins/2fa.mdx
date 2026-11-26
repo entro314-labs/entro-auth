@@ -154,6 +154,8 @@ Signing in with a provider for the first time [links it](/docs/concepts/users-ac
 
 So where a provider sign-in is held to the second step, it does not link a provider to an account that has 2FA on. The sign-in is refused with `PROVIDER_NOT_LINKED` (403): a redirecting sign-in ends at your error page with `error=PROVIDER_NOT_LINKED`, and one that hands over an ID token answers it in JSON. The person signs in a way the account already has, takes the second step, and links the provider from their account with [`linkSocial`](/docs/concepts/users-accounts#account-linking). That works as before, since it comes from a session that passed the second step.
 
+So linking has to stay open. If `/link-social` is in `disabledPaths` while a provider is configured and provider sign-ins are held to the second step, an account with 2FA on has no way left to add a provider, and Entro Auth says so in a warning when it starts.
+
 * It applies to social providers, One Tap and SSO, on any device, a [trusted](#trusted-devices) one included.
 * An account without 2FA is linked as before, and so is any account under `enforceOn: "credentials"`.
 * A provider the account has linked signs in and is held to the second step, as above.
