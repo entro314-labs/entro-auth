@@ -22,7 +22,7 @@ x-mysql-healthcheck: &mysql-healthcheck
 
 services:
   mongodb:
-    image: mongo:7.0.34@sha256:c1a84ab5d0c17deed1e0dba1d24bd7c76e5c7b281145fe536911939b1551754c
+    image: mongo:9.0.8@sha256:b0c835c26e5997413e985000f1013c275377cd9607761c1784d486f6dd620b7f
     container_name: mongodb
     ports:
       - "27017:27017"
