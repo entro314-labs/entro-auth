@@ -533,7 +533,7 @@
     "@types/react-dom": "catalog:react19",
     "botid": "^1.5.13",
     "happy-dom": "^21.0.4",
-    "msw": "^3.0.7",
+    "msw": "^3.0.8",
     "next": "^16.4.6",
     "oauth2-mock-server": "^9.3.0",
     "react": "catalog:react19",
