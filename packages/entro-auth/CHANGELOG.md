@@ -1,5 +1,14 @@
 # better-auth
 
+## 1.8.0-rc.3
+
+### Patch Changes
+
+- @entro314labs/entro-auth-core@1.8.0-rc.3
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.3
+  - @entro314labs/entro-auth-kysely-adapter@1.8.0-rc.3
+  - @entro314labs/entro-auth-memory-adapter@1.8.0-rc.3
+
 ## 1.8.0-rc.2
 
 ### Patch Changes

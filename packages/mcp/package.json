@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-mcp",
-  "version": "1.8.0-rc.2",
+  "version": "1.8.0-rc.3",
   "description": "Model Context Protocol (MCP) plugin for Entro Auth",
   "type": "module",
   "license": "MIT",
