@@ -1,0 +1,15 @@
+{
+  "name": "entro-auth",
+  "owner": {
+    "name": "Entro314 Labs"
+  },
+  "description": "Agent skills for Entro Auth",
+  "plugins": [
+    {
+      "name": "entro-auth-skills",
+      "description": "Set up, configure, secure and migrate to Entro Auth (@entro314labs/entro-auth)",
+      "source": "./skills",
+      "skills": ["./"]
+    }
+  ]
+}
