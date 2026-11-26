@@ -481,6 +481,42 @@ describe("account security", () => {
 		).toBeUndefined();
 	});
 
+	it("names the refusal when a stale session removes a passkey, and removes it once the password is given", async () => {
+		const { client, auth, age } = await setup(["passkeys"]);
+		const options: AccountSecurityOptions = { sections: ["passkeys"] };
+		const handlers = accountSecurityHandlers(client, options);
+		const { adapter } = await auth.$context;
+		const user = (await client.getSession()).data?.user;
+		const held = await adapter.create<{ id: string }>({
+			model: "passkey",
+			data: {
+				userId: user?.id,
+				name: "This laptop",
+				publicKey: "public-key",
+				credentialID: "credential-id",
+				counter: 0,
+				deviceType: "multiDevice",
+				backedUp: true,
+				createdAt: new Date(),
+			},
+		});
+		const listed = async () =>
+			(await loadAccountSecurity(client, options)).passkeys?.map(
+				(entry) => entry.id,
+			);
+		expect(await listed()).toEqual([held.id]);
+
+		await age();
+		await expect(handlers.onRemovePasskey?.(held.id)).rejects.toMatchObject({
+			name: "IdentityRequired",
+		});
+		expect(await listed()).toEqual([held.id]);
+
+		await handlers.onConfirmIdentity?.("password", ada.password);
+		await handlers.onRemovePasskey?.(held.id);
+		expect(await listed()).toEqual([]);
+	});
+
 	it("has an account with two-factor on prove it by its second step, not its password", async () => {
 		const {
 			client,

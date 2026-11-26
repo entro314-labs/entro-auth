@@ -103,6 +103,7 @@ A session is fresh while it signed in less than `session.freshAge` ago (one day 
 * `changeEmail`, unless `sendChangeEmailConfirmation` has the current address confirm the change
 * `emailOtp.requestEmailChange`, unless `changeEmail.verifyCurrentEmail` asks for a code from the current address
 * With two-factor's `allowPasswordless`, for an account that has no password: `enable`, `disable`, `getTotpUri` and `generateBackupCodes`
+* `passkey.deletePasskey`, as `addPasskey` already did: a session that could not add a way in cannot take one away
 
 `deleteUser` without a password already needed one. It now answers 403 `SESSION_NOT_FRESH` where it answered 400 `SESSION_EXPIRED`.
 
