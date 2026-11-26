@@ -4,6 +4,7 @@ import type {
 	AuthenticationExtensionsClientInputs,
 	AuthenticationResponseJSON,
 	CredentialDeviceType,
+	PublicKeyCredentialHint,
 	RegistrationResponseJSON,
 	VerifiedAuthenticationResponse,
 	VerifiedRegistrationResponse,
@@ -77,6 +78,19 @@ export interface PasskeyRegistrationOptions {
 	 * Optional WebAuthn extensions to include in registration options.
 	 */
 	extensions?: PasskeyExtensionsResolver | undefined;
+	/**
+	 * Where the browser should offer to keep the new passkey first, in order of
+	 * preference: `"client-device"` (the device in hand: Touch ID, Windows
+	 * Hello), `"hybrid"` (a phone, by QR code) or `"security-key"`.
+	 *
+	 * A hint orders the browser's choices and removes none, unlike
+	 * `authenticatorSelection.authenticatorAttachment`. A browser that does not
+	 * know hints ignores them. `addPasskey({ hints })` on the client overrides
+	 * this for one call.
+	 *
+	 * @see https://www.w3.org/TR/webauthn-3/#enum-hints
+	 */
+	hints?: PublicKeyCredentialHint[] | undefined;
 }
 
 export interface PasskeyAuthenticationOptions {
@@ -84,6 +98,18 @@ export interface PasskeyAuthenticationOptions {
 	 * Optional WebAuthn extensions to include in authentication options.
 	 */
 	extensions?: PasskeyExtensionsResolver | undefined;
+	/**
+	 * Where the browser should look for a passkey first when one signs in, in
+	 * order of preference: `"client-device"`, `"hybrid"` or `"security-key"`.
+	 * A hint orders the browser's choices and removes none.
+	 * `signIn.passkey({ hints })` on the client overrides this for one call.
+	 *
+	 * The second step by passkey (`secondFactor`) is not hinted: it names the
+	 * account's own passkeys, which already tells the browser where they are.
+	 *
+	 * @see https://www.w3.org/TR/webauthn-3/#enum-hints
+	 */
+	hints?: PublicKeyCredentialHint[] | undefined;
 	/**
 	 * Callback after a successful authentication verification.
 	 */

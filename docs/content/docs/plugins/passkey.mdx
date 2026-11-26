@@ -151,6 +151,10 @@ To add or register a passkey make sure a user is authenticated and then call the
        */
       extensions?: AuthenticationExtensionsClientInputs
       /**
+       * Where the browser should offer to keep the passkey first, for this call. Overrides the server's `registration.hints`
+       */
+      hints?: ("client-device" | "hybrid" | "security-key")[]
+      /**
        * Return WebAuthn response and extension results
        */
       returnWebAuthnResponse?: boolean
@@ -186,6 +190,10 @@ To sign in with a passkey you can use the `signIn.passkey` method. This will pro
        * Optional WebAuthn extensions (e.g., PRF, credProps, largeBlob)
        */
       extensions?: AuthenticationExtensionsClientInputs
+      /**
+       * Where the browser should look for the passkey first, for this call. Overrides the server's `authentication.hints`
+       */
+      hints?: ("client-device" | "hybrid" | "security-key")[]
       /**
        * Return WebAuthn response and extension results
        */
@@ -589,6 +597,17 @@ Entro Auth calls this function on every request, so cache the lookup. If you cal
   * `preferred`: Verification encouraged but not mandatory
   * `discouraged`: No verification required (fastest experience)
   * Default: `preferred`
+
+**registration.hints**, **authentication.hints**: Where the browser should offer a passkey first, in order of preference: `"client-device"` (the device in hand: Touch ID, Windows Hello), `"hybrid"` (a phone, by QR code) or `"security-key"`. Without a hint, a desktop browser may open on a phone or a security key before the device's own fingerprint reader.
+
+```ts title="auth.ts"
+passkey({
+  registration: { hints: ["client-device"] },
+  authentication: { hints: ["client-device"] },
+});
+```
+
+A hint orders the choices the browser shows and removes none, which is the difference from `authenticatorSelection.authenticatorAttachment`. A browser that does not know hints ignores them. The client's `addPasskey({ hints })` and `signIn.passkey({ hints })` override them for one call. The second step by passkey is not hinted: it names the account's own passkeys.
 
 **advanced**: Advanced options
 

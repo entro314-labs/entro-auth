@@ -8,6 +8,7 @@ import { useAuthQuery } from "@entro314labs/entro-auth/client";
 import type { Session, User } from "@entro314labs/entro-auth/types";
 import type {
 	PublicKeyCredentialCreationOptionsJSON,
+	PublicKeyCredentialHint,
 	PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
 import {
@@ -47,6 +48,11 @@ export const getPasskeyActions = (
 			| {
 					autoFill?: boolean;
 					extensions?: AuthenticationExtensionsClientInputs;
+					/**
+					 * Where the browser should look for the passkey first, for this
+					 * call. Overrides the server's `authentication.hints`.
+					 */
+					hints?: PublicKeyCredentialHint[];
 					returnWebAuthnResponse?: boolean;
 					fetchOptions?: ClientFetchOption;
 			  }
@@ -76,6 +82,7 @@ export const getPasskeyActions = (
 				optionsJSON: {
 					...response.data,
 					extensions: mergedExtensions,
+					...(opts?.hints ? { hints: opts.hints } : {}),
 				},
 				useBrowserAutofill: opts?.autoFill,
 			});
@@ -161,6 +168,11 @@ export const getPasskeyActions = (
 					 * Optional WebAuthn extensions to include during registration.
 					 */
 					extensions?: AuthenticationExtensionsClientInputs;
+					/**
+					 * Where the browser should offer to keep the passkey first, for
+					 * this call. Overrides the server's `registration.hints`.
+					 */
+					hints?: PublicKeyCredentialHint[];
 
 					/**
 					 * Try to silently create a passkey with the password manager that the user just signed
@@ -210,6 +222,7 @@ export const getPasskeyActions = (
 				optionsJSON: {
 					...options.data,
 					extensions: mergedExtensions,
+					...(opts?.hints ? { hints: opts.hints } : {}),
 				},
 				useAutoRegister: opts?.useAutoRegister,
 			});
