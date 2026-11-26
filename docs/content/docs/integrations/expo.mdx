@@ -351,6 +351,21 @@ if (data?.twoFactorRedirect) {
 }
 ```
 
+When the server refuses the sign-in after the provider's page, it sends the browser to `errorCallbackURL` with the reason in `error`. Name an address of the app there, the same as `callbackURL` or under it, and `signIn.social` and `linkSocial` resolve with that reason as `error` in their data, and `errorDescription` when the server gave one:
+
+```tsx
+const { data } = await authClient.signIn.social({
+    provider: "google",
+    callbackURL: "/dashboard",
+    errorCallbackURL: "/dashboard",
+});
+if (data?.error === "PROVIDER_NOT_LINKED") {
+    // the account has two-factor on, and this provider is not linked to it yet
+}
+```
+
+Without an `errorCallbackURL` of the app's, the refusal lands on the server's own error page in the system browser, and the app only learns that no session came back.
+
 #### IdToken Sign-In
 
 If you want to make provider request on the mobile device and then verify the ID token on the server, you can use the `authClient.signIn.social` method with the `idToken` option.

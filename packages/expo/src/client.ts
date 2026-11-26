@@ -489,6 +489,17 @@ export const expoClient = (opts: ExpoClientOptions) => {
 									.split(",")
 									.filter(Boolean);
 							}
+							// A refusal comes back on the same address, as `error`: an
+							// account with two-factor on and a provider that is not linked
+							// to it, a provider account under another address than the one
+							// being linked. Hand it over in the answer, or the app only
+							// sees that no session came back.
+							const refused = url.searchParams.get("error");
+							if (refused) {
+								context.data.error = refused;
+								const described = url.searchParams.get("error_description");
+								if (described) context.data.errorDescription = described;
+							}
 							const cookie = url.searchParams.get("cookie");
 							if (!cookie) return;
 							const update = await storage.updateItemAsync(
