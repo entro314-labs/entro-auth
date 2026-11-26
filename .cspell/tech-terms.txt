@@ -93,3 +93,5 @@ pyproject
 Nami
 ECONNREFUSED
 trixie
+dbname
+generatedapks

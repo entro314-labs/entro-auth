@@ -4,12 +4,38 @@ title: Skills
 description: Install Entro Auth agent skills so your coding assistant follows library conventions and patterns.
 ---
 
-[Agent skills](https://agentskills.io) are portable instruction files (for example `SKILL.md`) that teach your coding agent project conventions, safe patterns, and where to look in the docs. The **Entro Auth** skill pack lives in the [`better-auth/skills`](https://github.com/better-auth/skills) repository.
+[Agent skills](https://agentskills.io) are instruction files (`SKILL.md`) that teach a coding agent how to set up and use Entro Auth: which options to use, what to check, and where to look in the docs. The Entro Auth skills live in the `skills/` directory of the Entro Auth repository and are versioned with the library.
 
-Install it with the [`skills` CLI](https://www.npmjs.com/package/skills) (uses `npx` so nothing global is required):
+## Install
+
+With the [`skills` CLI](https://www.npmjs.com/package/skills):
 
 ```bash title="terminal"
-npx skills add better-auth/skills
+npx skills add entro314-labs/entro-auth
 ```
 
-Your editor or agent loads skills from its configured skills directory (often project-level). After installing, restart the agent or reload skills if your tool requires it.
+Add `--list` to see the skills without installing, or `--skill <name>` to install one.
+
+In Claude Code, the repository is also a plugin marketplace:
+
+```text title="Claude Code"
+/plugin marketplace add entro314-labs/entro-auth
+/plugin install entro-auth-skills@entro-auth
+```
+
+Restart the agent, or reload its skills, after installing.
+
+## Included skills
+
+| Skill                           | Covers                                                                                                            |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `entro-auth-setup`              | Add Entro Auth to a project: adapter, schema, route handler, client, first sign-in method                         |
+| `entro-auth-best-practices`     | Everyday configuration: options, sessions, plugins, adapters, `auth.api`, hooks, explaining error codes           |
+| `entro-auth-email-password`     | Email and password, verification, password reset, email OTP, compromised-password checks                          |
+| `entro-auth-social-providers`   | Social sign-in and account linking; Google and Sign in with Apple operator setup; button branding and legal pages |
+| `entro-auth-two-factor`         | Two-factor: TOTP, OTP, backup codes, the second sign-in step, step-up, lockout                                    |
+| `entro-auth-organization`       | Organizations, members, invitations, teams, roles and access control                                              |
+| `entro-auth-security`           | Production hardening: secret, origins, cookies, fresh sessions, rate limits, token encryption                     |
+| `entro-auth-migrate-from-clerk` | Moving a production app from Clerk without losing users: assessment, seeding, cutover runbook                     |
+
+Each skill describes the version it was written for. When your installed version differs, the agent should prefer the types shipped in `node_modules/@entro314labs/entro-auth`.
