@@ -41,6 +41,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - CLI `init`: an auth config the project already has is left as it is, and the database, email and password, and provider steps are skipped. Upstream writes a newly generated config over it.
 - CLI `init`: no longer ends by offering to open upstream's hosted onboarding page.
 - CLI `init`: TanStack Start and SolidStart are recognized by their current package names (`@tanstack/react-start`, `@tanstack/solid-start`, `@solidjs/start`). TanStack Start with Solid gets a Solid route and client. A Next.js handler under `pages/` mounts `toNodeHandler` with the body parser off, where upstream writes the App Router handler.
+- Docs: the sidebar icon check matches this fork's pages. Its snapshot was upstream's, taken before this fork removed pages, so `validate:docs` always failed.
 - Agent Auth: creating the plugin starts no timer, so an auth instance can be created at module scope on Cloudflare Workers. The in-memory replay cache drops expired entries as new ones arrive.
 - Drizzle adapter: a joined `findMany` without a filter works on drizzle-orm 1.0.0-rc.6, which rejects the `where: undefined` the adapter used to pass.
 - Drizzle schema generator: a field without `required` is `NOT NULL`, a unique field no longer also gets a separate unique index, and a foreign key to a table with `disableMigration` no longer emits a reference to a table that is not in the file. Upstream has these fixes only in its Drizzle 0.x generator.
