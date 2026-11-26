@@ -124,6 +124,8 @@ An account with two-factor on was held to the second step on a password sign-in 
 
 `verifyTotp`, `verifyOtp` and `verifyBackupCode` called from a session that is already signed in now count a wrong code toward the account's lockout. A right code, for an account with two-factor on, renews the session: it gets a new token, is fresh again, and stays the same session, so what was issued in it stays valid.
 
+The same holds for a passkey: `passkey.verifySecondFactor()` called from a signed-in session of an account with two-factor on, with no setup left to finish, renews the session too.
+
 **What to do:** a client that stores the session token itself must take the new one from the response; the old token stops working.
 
 ### A provider is not linked by signing in to an account with two-factor on
