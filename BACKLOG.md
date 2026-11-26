@@ -10,6 +10,16 @@ Known limits that were looked at and left, with what would have to change to lif
 - Upstream's `replaceSession` (#12955) is left out on purpose: two-factor here renews the session in place.
 - The tests that need the Docker Postgres and MySQL databases were run after the sync and pass.
 
+## Found by the third dogfood (Entrolytics, 2026-11-27)
+
+Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:
+
+- **`verifyJWT` answers "not valid" when it cannot read the keys.** The key read sits inside the function's `try`, so a database that is away returns `null`, the same answer as a forged token. A resource server that trusts it signs everybody out on a database fault where it should fail. Entrolytics checks the token itself with `jose` against the `jwks` rows for this reason. To lift: let a failed key read throw, and keep `null` for a token that was read and refused.
+- **A refused token says nothing above debug level, and the issuer is `baseURL` to the character.** Two processes given the address with and without a trailing slash refuse every token of each other, and the only trace is a debug line. To lift: say in the `jwt` docs that issuer and audience are `baseURL` verbatim, and log an issuer or audience mismatch at warn.
+- **The instance's type cannot be written down.** A package that exports `entroAuth(...)` with `declaration: true` fails under TypeScript 7 with TS2883 (the inferred type names `zod` internals from this package's dependencies). Entrolytics exports a small interface of its own and keeps the instance private. To lift: export a nameable type for an instance, or say so where the monorepo set-up is described.
+- **"A code first, a password later" is a supported shape that the docs do not show.** `emailOTP` with `emailAndPassword: { enabled: true, disableSignUp: true }` gives it: an account starts by proving its address, and `/email-otp/reset-password` gives a password to an identity that has none. It works, and a password a stranger asked for under someone's address is revoked when the owner proves it (`revokeUnprovenAccountAccess`), but neither is written down.
+- **Refusing a session from `databaseHooks.session.create.before` works and is not documented.** Throwing an `APIError` there answers the sign-in with that error and makes no session; Entrolytics uses it for a banned account and for an address another identity's account is under.
+
 ## Found by adding passkeys to Nami (2026-11-26)
 
 Nami got passkeys on the web and the phone on `1.8.0-rc.3` (sign in, manage, and sign up with one in place of a password). What it had to build for want of it here:
