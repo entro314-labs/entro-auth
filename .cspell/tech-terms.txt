@@ -93,6 +93,7 @@ pyproject
 Nami
 Entrolytics
 epafi
+notdocs
 ECONNREFUSED
 trixie
 dbname

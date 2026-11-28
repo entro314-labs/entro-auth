@@ -65,6 +65,29 @@ Not the library's, worth knowing for the next one:
 - **In a Next.js layout, read `headers()` before reaching for the auth instance.** `getAuth().api.getSession({ headers: await headers() })` evaluates the instance first, and a lazy instance that reads its settings then makes `next build` fail while prerendering, before `headers()` has marked the layout as rendered per request.
 - **A backend that makes its own row for a new account must expect several first requests at once.** A page fires its queries together; a plain insert made all but one fail. Insert-or-nothing, then read.
 
+### notdocs (Hono API inside a Next.js app, Drizzle, organization subdomains, open sign-up, its own OAuth server)
+
+Built and run locally on 1.8.0-rc.6; not cut over yet.
+
+Confirmed, no change needed:
+
+- **The Drizzle adapter beside an application's own tables, in another Postgres schema.** Sign-in's tables are Drizzle tables in `pgSchema("auth")` with snake_case columns, generated into the application's own migrations, and ran on PGlite in the tests and on Postgres 18 in a browser run: codes, passwords set by code, the `jwt` plugin's keys, the database rate limit table.
+- **Open sign-up with the address proven first.** The code plugin without `disableSignUp`, and `emailAndPassword.disableSignUp: true`: an account starts with a code, a password is set afterwards with another code, and `/sign-up/email` makes nothing.
+- **One session for a domain and all its subdomains.** `crossSubDomainCookies` with the root domain and `trustedOrigins: ["https://*.<root>"]`: the cookie carried to an organization's subdomain, a post from a subdomain with the cookie was taken, and one from another site or from the wrong scheme was refused.
+- **An application's own account row made in `session.create.before`**, with a refusal there (`APIError`) ending the sign-in with no session and no cookie.
+- **`createTurnstileWidget` and `getJwt`**, in their first application.
+
+Still open:
+
+- **The kept token does not follow a session that changed in another tab.** `getJwt` drops its token after the client's own requests; a sign-in as somebody else in another tab arrives only as a new session, and the token went on naming the previous person until it ran out. notdocs calls `forgetJwt()` when the session's user id changes. The client plugin could listen to the session itself.
+- **GitHub sign-in with a GitHub App's credentials** (user tokens that run out after eight hours, with a refresh token) is configured and unit-tested against a stored token, and has not met GitHub: the application's client secret was not available.
+
+Not the library's, worth knowing for the next one:
+
+- **`localhost` cannot share a cookie with its subdomains**: browsers keep `Domain=localhost` to the one host. A wildcard name that resolves to 127.0.0.1 does (`lvh.me`), with two catches: Next.js blocks its dev resources on a host it was not told about (`allowedDevOrigins`), and plain HTTP on such a name is not a secure context (`crypto.randomUUID` is missing).
+- **A widget inside a dialog.** A dialog mounts its content after the first effect of the component around it, so a ref read in a mount effect is still empty. The captcha page's React example keeps the element in state now.
+- **Adding the package to a repository whose lockfile pins floating dist-tags** (`next@canary`, `typescript@next`) moves them: pin the specifiers to the locked versions for the install, then restore them in `package.json` and in the lockfile's `specifier:` lines.
+
 ## Found by the third dogfood (Entrolytics, 2026-11-27)
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:
