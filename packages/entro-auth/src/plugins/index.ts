@@ -12,6 +12,7 @@ export * from "./generic-oauth";
 export * from "./haveibeenpwned";
 export * from "./jwt";
 export * from "./last-login-method";
+export * from "./session-hint";
 export * from "./magic-link";
 export * from "./multi-session";
 export * from "./oauth-popup";

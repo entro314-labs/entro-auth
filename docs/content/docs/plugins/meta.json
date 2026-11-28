@@ -37,6 +37,7 @@
     "multi-session",
     "oauth-proxy",
     "one-time-token",
+    "session-hint",
     "open-api",
     "jwt",
     "test-utils",
