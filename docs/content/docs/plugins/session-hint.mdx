@@ -1,0 +1,91 @@
+---
+icon: pluginsBearer
+title: Session Hint
+description: Let a page that is the same for everyone know whether asking for the session is worth a request
+---
+
+The session cookie is `HttpOnly`, so a page's own script cannot tell whether a visitor has one. A page rendered per request can ask on the server. A page that is the same for everyone (prerendered, cached at the edge) cannot, and a signed-in header on it has to ask from the browser, which means one `/get-session` request for every visitor, including the ones who never signed in and the crawlers that run scripts.
+
+The session hint plugin keeps a second cookie beside the session cookie that a script can read. It says only that this browser was handed a session. It carries nothing of the session and proves nothing: use it to decide whether to ask, never to decide what to show.
+
+## Installation
+
+<Steps>
+  <Step>
+    ### Add the plugin to your auth config
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { sessionHint } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        plugins: [
+            sessionHint() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Add the client plugin to your auth client
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { sessionHintClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            sessionHintClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Usage
+
+Ask for the session only when the hint is there. In React, keep the component that calls `useSession` out of the tree until it is:
+
+```tsx title="signed-in.tsx"
+"use client"
+
+import { useSyncExternalStore, type ReactNode } from "react"
+import { authClient } from "@/lib/auth-client"
+
+// The hint does not change while a page is open: signing in and out load a page.
+const subscribe = () => () => {}
+
+function WithSession({ children }: { children: ReactNode }) {
+    const { data: session } = authClient.useSession()
+    return session ? children : null
+}
+
+export function SignedIn({ children }: { children: ReactNode }) {
+    const hinted = useSyncExternalStore(
+        subscribe,
+        () => authClient.hasSessionHint(),
+        () => false, // the server render, and the first client render, are signed out
+    )
+    return hinted ? <WithSession>{children}</WithSession> : null
+}
+```
+
+A visitor without the hint makes no request. A visitor with a stale hint (the session ran out, or was ended from another device) makes one, is answered with no session, and sees the signed-out page.
+
+## How it works
+
+Whenever a response sets the session cookie, the plugin sets the hint with the same lifetime, path, domain and `SameSite`, and without `HttpOnly`. Whenever a response removes the session cookie (sign-out, a deleted account, a revoked session answering `/get-session`), it removes the hint.
+
+A session that ends on the server while the browser is away leaves the hint behind until the next request that finds the session gone. That is the stale case above, and it costs one request.
+
+## Options
+
+Both plugins take the same option, and it has to match:
+
+* `cookieName` (optional): the hint cookie's name. Defaults to `entro-auth.session_hint`.
+
+## What it is not
+
+* **Not a session check.** Anyone can set a cookie called `entro-auth.session_hint` in their own browser. All they gain is a `/get-session` request that answers nobody.
+* **Not needed on a page rendered per request.** There the server already knows: read the session with `auth.api.getSession({ headers })` and render accordingly.

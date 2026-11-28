@@ -136,6 +136,11 @@ const pluginMeta: Record<
 		icon: "LogIn",
 		tagline: "Track and display the user's last login method",
 	},
+	"session-hint": {
+		category: "Utility",
+		icon: "LogIn",
+		tagline: "Ask for the session only where a browser was signed in",
+	},
 	"multi-session": {
 		category: "Utility",
 		icon: "Users",
