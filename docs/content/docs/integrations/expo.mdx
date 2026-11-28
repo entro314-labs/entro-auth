@@ -527,6 +527,10 @@ export function TRPCProvider(props: { children: React.ReactNode }) {
 }
 ```
 
+### Passing a Bot Check
+
+A server that asks for a captcha on sign-in asks the app for it too. The [Captcha plugin](/docs/plugins/captcha#native-apps) can serve a page that runs Cloudflare Turnstile for a web view; the app sends the token it is handed in the `x-captcha-response` header.
+
 ### Sending the App's Language
 
 A browser tells the server which languages its user reads through `Accept-Language`. A native app's requests do not carry the language chosen in the app unless you send it. Two things on the server read that header: the [i18n plugin](/docs/plugins/i18n), with its `header` strategy, for error messages, and your own email callbacks, for the language of the email.

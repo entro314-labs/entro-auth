@@ -129,6 +129,56 @@ BotID does not support [native HTML form submissions](https://vercel.com/docs/bo
 
 Local development [allows requests by default](https://vercel.com/docs/botid/local-development-behavior), so verify the full flow on Vercel before relying on it in production. For route-specific detection levels, follow [Vercel's advanced configuration](https://vercel.com/docs/botid/advanced-configuration).
 
+## Native apps
+
+A native app has no page to put the widget on. For Cloudflare Turnstile the plugin can serve one: with `challengePage`, `GET /captcha/challenge` under your auth base path answers a small page that runs the widget and hands its token to the web view showing it.
+
+```ts title="auth.ts"
+captcha({
+    provider: "cloudflare-turnstile",
+    secretKey: process.env.TURNSTILE_SECRET_KEY!,
+    challengePage: { siteKey: process.env.TURNSTILE_SITE_KEY! }, // [!code highlight]
+})
+```
+
+The page is served by your own site, so the widget's hostname is the one your site key already allows. The app shows it in a web view and reads what it posts with `readCaptchaChallengeMessage`. With [react-native-webview](https://github.com/react-native-webview/react-native-webview):
+
+```tsx title="bot-check.tsx"
+import {
+    CAPTCHA_CHALLENGE_PATH,
+    CAPTCHA_CHALLENGE_RESET_SCRIPT,
+    CAPTCHA_RESPONSE_HEADER,
+    readCaptchaChallengeMessage,
+} from "@entro314labs/entro-auth/client/plugins";
+import { useRef, useState } from "react";
+import { WebView } from "react-native-webview";
+
+export function BotCheck({ onToken }: { onToken: (token: string | null) => void }) {
+    const [interactive, setInteractive] = useState(false);
+    return (
+        <WebView
+            source={{ uri: `https://example.com/api/auth${CAPTCHA_CHALLENGE_PATH}` }}
+            // Out of sight unless the visitor has to do something.
+            style={interactive ? { height: 80 } : { height: 0 }}
+            onMessage={(event) => {
+                const message = readCaptchaChallengeMessage(event.nativeEvent.data);
+                if (message?.type === "token") onToken(message.token);
+                if (message?.type === "expired") onToken(null);
+                if (message?.type === "interactive") setInteractive(true);
+                if (message?.type === "idle") setInteractive(false);
+            }}
+        />
+    );
+}
+```
+
+Send the token as a browser would, in the `x-captcha-response` header (`CAPTCHA_RESPONSE_HEADER`). A token is good for one request: after spending it, run `CAPTCHA_CHALLENGE_RESET_SCRIPT` in the web view (`webView.injectJavaScript(...)`) and wait for the next `token` message.
+
+* The page posts five kinds of message: `token`, `expired`, `error` (with the provider's `code`), `interactive` when the visitor has to do something, and `idle` when they are done.
+* It has no inline script or style, so it runs under a Content-Security-Policy that names origins. A policy your application sets on this path has to allow `https://challenges.cloudflare.com` for scripts and frames.
+* Anyone can open the page, as anyone can open a page of your site that carries the widget. A token it gives out is still only good where your server checks it.
+* Without `challengePage`, and for the other providers, the path answers 404.
+
 ## How it works
 
 <Steps>
@@ -161,5 +211,6 @@ Local development [allows requests by default](https://vercel.com/docs/botid/loc
 * `minScore` (optional - only *Google ReCAPTCHA v3*): minimum score threshold. Default is `0.5`.
 * `siteKey` (optional - only *hCaptcha* and *CaptchaFox*): prevents tokens issued on one sitekey from being redeemed elsewhere.
 * `siteVerifyURLOverride` (optional - token-based providers only): overrides the captcha verification URL.
+* `challengePage` (optional - only *Cloudflare Turnstile*): `{ siteKey }`. Serves the hosted challenge page for [native apps](#native-apps).
 * `checkBotId` (required for *Vercel BotID*): Vercel's server-side check function, imported from `botid/server` in your application. Wrap it in a function if you need to pass SDK options.
 * `validateRequest` (optional - only *Vercel BotID*): custom validation logic. Return `true` to allow the request, `false` to reject it. By default, only results with `isBot: false` are allowed.

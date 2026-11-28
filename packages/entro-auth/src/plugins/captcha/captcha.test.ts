@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import * as betterFetchModule from "@better-fetch/fetch";
 import { checkBotId as vercelCheckBotId } from "botid/server";
 import { describe, expect, it, vi } from "vitest";
@@ -5,6 +6,8 @@ import { getTestInstance } from "../../test-utils/test-instance";
 import { emailOTP } from "../email-otp";
 import { emailOTPClient } from "../email-otp/client";
 import { captcha } from ".";
+import { challengePageScript } from "./challenge-page";
+import { CAPTCHA_CHALLENGE_PATH, readCaptchaChallengeMessage } from "./client";
 import { CAPTCHA_VERIFY_TIMEOUT_MS } from "./constants";
 import type { CaptchaOptions } from "./types";
 
@@ -1236,5 +1239,143 @@ describe("captcha", async () => {
 			});
 			expect(res.error?.status).not.toBe(403);
 		});
+	});
+});
+
+describe("the hosted challenge page", async () => {
+	const pageURL = `http://localhost:3000/api/auth${CAPTCHA_CHALLENGE_PATH}`;
+	const instance = (siteKey: string | null) =>
+		getTestInstance(
+			{
+				plugins: [
+					captcha({
+						provider: "cloudflare-turnstile",
+						secretKey: "xx-secret-key",
+						...(siteKey === null ? {} : { challengePage: { siteKey } }),
+					}),
+				],
+			},
+			{ disableTestUser: true },
+		);
+
+	it("is not served unless the application asks for it", async () => {
+		const { auth } = await instance(null);
+		const res = await auth.handler(new Request(pageURL));
+		expect(res.status).toBe(404);
+	});
+
+	it("is not served for a provider it does not know", async () => {
+		const { auth } = await getTestInstance(
+			{
+				plugins: [
+					captcha({ provider: "hcaptcha", secretKey: "xx-secret-key" }),
+				],
+			},
+			{ disableTestUser: true },
+		);
+		const res = await auth.handler(new Request(pageURL));
+		expect(res.status).toBe(404);
+	});
+
+	it("serves a page with the site key and no inline script", async () => {
+		const { auth } = await instance("0x4AAAAAAA-site-key");
+		const res = await auth.handler(new Request(pageURL));
+		expect(res.status).toBe(200);
+		expect(res.headers.get("content-type")).toContain("text/html");
+		const html = await res.text();
+		expect(html).toContain('data-sitekey="0x4AAAAAAA-site-key"');
+		expect(html).toContain('<script src="?part=script"></script>');
+		expect(html).toContain("https://challenges.cloudflare.com/turnstile/");
+		// Every script and style comes from an address, so the page runs under
+		// a policy that names origins only.
+		expect(html).not.toMatch(/<script(?![^>]*\ssrc=)/);
+		expect(html).not.toMatch(/<style|\sstyle=/);
+	});
+
+	it("does not let a site key write markup", async () => {
+		const { auth } = await instance('"><script>alert(1)</script>');
+		const html = await (await auth.handler(new Request(pageURL))).text();
+		expect(html).not.toContain("<script>alert(1)</script>");
+		expect(html).toContain("&quot;&gt;&lt;script&gt;");
+	});
+
+	it("serves the page's script from the same path", async () => {
+		const { auth } = await instance("0x4AAAAAAA-site-key");
+		const res = await auth.handler(new Request(`${pageURL}?part=script`));
+		expect(res.status).toBe(200);
+		expect(res.headers.get("content-type")).toContain("text/javascript");
+		expect(await res.text()).toBe(challengePageScript);
+	});
+
+	it("hands the widget's answers to the web view, and asks for the next token", async () => {
+		const posted: unknown[] = [];
+		const reset = vi.fn();
+		let rendered:
+			| { sitekey: string; callback: (token: string) => void }
+			| undefined;
+		let expire: (() => void) | undefined;
+		const window: Record<string, unknown> = {
+			ReactNativeWebView: {
+				postMessage: (data: string) =>
+					posted.push(readCaptchaChallengeMessage(data)),
+			},
+			turnstile: {
+				render: (
+					_element: unknown,
+					options: {
+						sitekey: string;
+						callback: (token: string) => void;
+						"expired-callback": () => void;
+					},
+				) => {
+					rendered = options;
+					expire = options["expired-callback"];
+					return "widget-1";
+				},
+				reset,
+			},
+		};
+		const document = {
+			getElementById: (id: string) =>
+				id === "challenge" ? { getAttribute: () => "the-site-key" } : null,
+		};
+		runInNewContext(challengePageScript, { window, document, JSON, String });
+
+		expect(window.entroAuthCaptchaReady).toBeTypeOf("function");
+		(window.entroAuthCaptchaReady as () => void)();
+		expect(rendered?.sitekey).toBe("the-site-key");
+
+		rendered?.callback("a-token");
+		expect(posted).toEqual([{ type: "token", token: "a-token" }]);
+
+		(window.entroAuthCaptchaReset as () => void)();
+		expect(reset).toHaveBeenCalledWith("widget-1");
+
+		expire?.();
+		expect(posted.at(-1)).toEqual({ type: "expired" });
+		expect(reset).toHaveBeenCalledTimes(2);
+	});
+
+	it("reads only the page's own messages", () => {
+		expect(readCaptchaChallengeMessage('{"type":"token","token":"t"}')).toEqual(
+			{ type: "token", token: "t" },
+		);
+		expect(
+			readCaptchaChallengeMessage('{"type":"error","code":110200}'),
+		).toEqual({ type: "error", code: "110200" });
+		expect(readCaptchaChallengeMessage('{"type":"interactive"}')).toEqual({
+			type: "interactive",
+		});
+		for (const other of [
+			'{"type":"token"}',
+			'{"type":"token","token":""}',
+			'{"type":"something-else"}',
+			"not json",
+			"null",
+			42,
+			undefined,
+		]) {
+			expect(readCaptchaChallengeMessage(other)).toBeNull();
+		}
 	});
 });

@@ -40,6 +40,22 @@ export interface CloudflareTurnstileOptions extends BaseCaptchaOptions {
 	 * verification reporting a different or missing hostname is rejected.
 	 */
 	allowedHostnames?: string[] | undefined;
+	/**
+	 * Serves a page that runs the widget, at `/captcha/challenge`, for a client
+	 * that cannot run it itself: a native app shows the page in a web view and
+	 * is handed the token, which it sends in `x-captcha-response` like a
+	 * browser does. Without it the path answers 404.
+	 *
+	 * The page loads the widget from `challenges.cloudflare.com`: a
+	 * Content-Security-Policy the application sets on this path has to allow
+	 * that origin for scripts and frames.
+	 */
+	challengePage?:
+		| {
+				/** The site key of the widget, which is public. */
+				siteKey: string;
+		  }
+		| undefined;
 }
 
 export interface HCaptchaOptions extends BaseCaptchaOptions {
