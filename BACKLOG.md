@@ -39,6 +39,32 @@ Left as it is, written down:
 - **An emailed code is still sent to an address without an invitation.** The refusal comes when the code is used. An application that wants none sent sets `disableSignUp` on the code plugin and signs invited people up another way; the waitlist page says so now.
 - **A Clerk migration that keeps ids needs no library support** when the accounts are seeded in SQL from the application's own user table (Path B of the Clerk guide): one `INSERT ... SELECT` into the user table, in the same migration that creates it.
 
+### epafi (FastAPI backend, two Next.js applications, invitation-only, five languages)
+
+Fixed, each with a changeset:
+
+- **Every application wrote the same widget handling.** Three copies by the second migration (mpath, epafi, epafi's admin console): load Turnstile's script, hold a token, hand it over as a header, ask for the next, time out. It is `createTurnstileWidget` in `client/plugins` now. The applications still carry their copies; they move to it when they next take a release.
+- **Every application with an API of its own wrote the same token cache.** The `jwt` plugin's token goes with each API request, and asking the session for one per request is a round trip each. `authClient.getJwt()` keeps it until shortly before it runs out. Same note: epafi's two copies move to it later.
+
+Confirmed, no change needed:
+
+- **A backend in another language checks the `jwt` plugin's token against the `jwks` table**, read straight from the shared database (`publicKey` is the JWK as JSON text, `alg` beside it): a FastAPI service with PyJWT did, with issuer and audience both the auth server's `baseURL`. `definePayload` carried `email` and `email_verified`; the token's `sub` is the user id.
+- **A second application on another host signs in through a rewrite.** The admin console rewrites `/api/auth/*` to the application that serves sign-in and lists itself in that one's `trustedOrigins`. The session cookie is set host-only for the console's own host (`__Secure-`, no Domain), a server component there asks `get-session` with the request's cookies, and the visitor's address survives the hop between two Vercel projects. No secret and no database connection in the console.
+- **A carried-over account with no password** signs in with an emailed code, and "forgot password" by code gives it its first password (a `credential` account row is made then).
+- **The i18n plugin's five locales (de, el, en, es, fr)** answered the refusals of sign-in, the code plugin and the waitlist in the language a cookie named.
+
+Left as it is, written down:
+
+- **The origin check is skipped for a request that carries no cookie.** A POST from any origin without a session reaches the endpoint (a wrong code is answered as a wrong code, not as a bad origin). With a cookie, a foreign origin is refused (`INVALID_ORIGIN`). That is what the check is for; a production probe that sends no cookie proves nothing about `trustedOrigins`.
+- **An invitation email is written in the inviter's language.** `sendInvitation` gets the request of whoever invites, and the waitlist entry keeps no language of its own. An application that wants the invited person's language has to ask for it when they join and keep it itself.
+- **The i18n plugin translates the library's own error codes only.** A code an application throws from a hook (epafi's `ACCOUNT_CLOSED`, from `databaseHooks.session.create.before`) reaches the client in the words it was thrown with; the application's forms translate it by its code.
+- **A token outlives the session it was asked from.** Revoking a session or changing the password leaves a token already issued good until it runs out. The JWT page says so now; five minutes was epafi's choice.
+
+Not the library's, worth knowing for the next one:
+
+- **In a Next.js layout, read `headers()` before reaching for the auth instance.** `getAuth().api.getSession({ headers: await headers() })` evaluates the instance first, and a lazy instance that reads its settings then makes `next build` fail while prerendering, before `headers()` has marked the layout as rendered per request.
+- **A backend that makes its own row for a new account must expect several first requests at once.** A page fires its queries together; a plain insert made all but one fail. Insert-or-nothing, then read.
+
 ## Found by the third dogfood (Entrolytics, 2026-11-27)
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:

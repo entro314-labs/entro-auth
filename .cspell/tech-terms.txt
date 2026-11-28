@@ -92,6 +92,7 @@ gomod
 pyproject
 Nami
 Entrolytics
+epafi
 ECONNREFUSED
 trixie
 dbname
