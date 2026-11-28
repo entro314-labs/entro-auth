@@ -71,22 +71,22 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:*",
     "@better-fetch/fetch": "catalog:",
     "@entro314labs/entro-auth": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
     "better-call": "catalog:",
-    "expo": "~58.0.26",
+    "expo": "~58.1.0",
     "expo-constants": "~58.0.16",
     "expo-linking": "~58.0.17",
-    "expo-network": "~58.0.5",
+    "expo-network": "~58.0.6",
     "expo-secure-store": "~58.0.3",
     "expo-web-browser": "~58.1.0",
     "react-native": "~0.88.1",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:^",
     "@entro314labs/entro-auth": "workspace:^",
+    "@entro314labs/entro-auth-core": "workspace:^",
     "better-call": "catalog:peer",
     "expo-constants": ">=17.0.0",
     "expo-linking": ">=7.0.0",
