@@ -27,6 +27,13 @@ Confirmed, no change needed:
 - **`generate --if-not-exists` on a real Postgres.** Its output was applied twice to a database and is the schema's sign-in section as written.
 - **Sign-up with a password, by invitation only.** With the waitlist closed, `/sign-up/email` is open to the invited address alone and makes a verified account, so `emailAndPassword.disableSignUp` is not needed to keep unproven passwords out. With `requireEmailVerification` the sign-up answers no session: the application signs in afterwards.
 
+Found at its cutover (2026-11-28), none of them faults of the library:
+
+- **A profile table can hold people Clerk no longer has.** mpath's had a live row whose Clerk user was gone. Seeding every row would have given it a way in. The Clerk guide now says to seed only the ids Clerk still lists.
+- **A real captcha cannot be passed by an automated browser**, headless or headed, so a production check of the sign-in form is a person's to make. What can be scripted there: everything behind the form, with a throwaway account and a code planted in the `verification` table (`sign-in-otp-<email>`, value `<code>:0`).
+- **The session cookie in production** is `__Secure-entro-auth.session_token`, 7 days, HttpOnly, Secure, SameSite=Lax; the invitation cookie is `__Secure-entro-auth.invitation`. Seen on Vercel behind the CapyDB pooler, with `datesAsStrings` on the application's own client.
+- **The hosted challenge page** answered `interactive`, `idle` and `error` (code 600010) to an automated Chrome with the real key, and a token with Cloudflare's test key.
+
 Left as it is, written down:
 
 - **An emailed code is still sent to an address without an invitation.** The refusal comes when the code is used. An application that wants none sent sets `disableSignUp` on the code plugin and signs invited people up another way; the waitlist page says so now.
