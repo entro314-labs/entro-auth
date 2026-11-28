@@ -1,5 +1,19 @@
 # better-auth
 
+## 1.8.0-rc.7
+
+### Minor Changes
+
+- 730438f: A `sessionHint` plugin keeps a cookie a page's script can read beside the session cookie, and `sessionHintClient` adds `authClient.hasSessionHint()`. A page that is the same for every visitor can ask for the session only where a browser was signed in, so a visitor who never signed in costs no `/get-session` request.
+
+### Patch Changes
+
+- fcc3dc7: Protecting an endpoint with the captcha plugin now protects the older name it still answers under. `/forget-password/email-otp`, the email code plugin's earlier name for `/email-otp/request-password-reset`, mailed password codes without a token when only the current name was listed in `endpoints`.
+- @entro314labs/entro-auth-core@1.8.0-rc.7
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.7
+  - @entro314labs/entro-auth-kysely-adapter@1.8.0-rc.7
+  - @entro314labs/entro-auth-memory-adapter@1.8.0-rc.7
+
 ## 1.8.0-rc.6
 
 ### Patch Changes
