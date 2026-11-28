@@ -152,18 +152,23 @@ await authClient.signIn.email(
 In React, make it when the element mounts and remove it when it goes:
 
 ```tsx
-const container = useRef<HTMLDivElement>(null);
+// The element is state, not a ref: a form inside a dialog mounts after the
+// first effect has run, and the widget is made when the element appears.
+const [element, setElement] = useState<HTMLDivElement | null>(null);
 const widget = useRef<CaptchaWidget | null>(null);
 
 useEffect(() => {
-    if (!container.current) return;
-    const made = createTurnstileWidget(container.current, { siteKey });
+    if (!element) return;
+    const made = createTurnstileWidget(element, { siteKey });
     widget.current = made;
-    return () => made.remove();
-}, []);
+    return () => {
+        widget.current = null;
+        made.remove();
+    };
+}, [element]);
 
 // in the submit handler: { headers: await widget.current?.take() }
-// in the form: <div ref={container} />
+// in the form: <div ref={setElement} />
 ```
 
 Take the token before the first of two requests that must both succeed (making an account, then signing it in): failing the captcha in between would leave the first one done and nobody signed in.
