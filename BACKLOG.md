@@ -135,6 +135,32 @@ Not the library's, worth knowing for the next one:
 - **Look at what the last deployment uploaded before deploying from a clean tree.** This project's earlier CLI deploys carried the checkout's env files with the source, and two settings lived only there. A deploy from a clean worktree drops them silently. Compare the names in those files with the host's environment first.
 - **A host firewall that challenges bots answers `curl` with 429 and lets an automated browser through**, the reverse of the captcha. The production proof ran as `fetch` calls inside a browser page.
 
+### funddaddy (Next.js, an application `users` table that every member write references, profile claims decided by a verified address, a provider webhook that had never run)
+
+Fixed in the docs:
+
+- **The Clerk guide did not ask about second addresses, profile images, or where people land.** Clerk lets an account hold several verified addresses and serves its images itself; its after-sign-in address can live in environment variables. The assessment has the three questions now, and the cutover table the two rows.
+- **The session hint page showed only the component form.** A header that reads `isSignedIn` from a hook in several places needs a provider, and the obvious one (wrap the children in the session reader when the hint is there) remounts the page after hydration. The page has the provider with the reader as a sibling.
+
+Held up, first use in production:
+
+- **`databaseHooks.user.create.after` and `update.after` in place of a provider webhook.** The application's `users` row is written in process when an account is made, renamed, or moves to a new address by code (`changeEmail` on the code plugin fires the update hook). The webhook it replaced was asynchronous, needed its own ordering table, and had no secret in production.
+- **`deleteUser.beforeDelete` as where the application's side of a deletion runs**: its claims released, its published page withdrawn and its row removed in one transaction of the application's own, then the account. Driven in production through `/delete-user`.
+- **`listUserAccounts` and `listSessions` as the sign-in part of a data export**: ways in and signed-in devices, with no hash and no token to strip.
+- **The callbacks handed to the configuration loaded on demand** (`await import()` inside the hook), so the configuration module stays importable by the schema generator and by tests that have no application database.
+
+Still open:
+
+- **The application's side of a deletion and the account's deletion are two commits.** `beforeDelete` runs first and the library deletes afterwards on its own connection. If the second fails, the person keeps a sign-in whose application rows are gone. An application whose rows and the library's tables share a database has no way to put both in one transaction.
+- **One address per account.** An application that checked a claim against any of a person's verified addresses can only check the one. Nothing in the library holds a second, verified address without making it the sign-in address.
+- **Nothing sets `image` without a provider.** An application that offered "use my account photo" has no source left unless it builds an upload.
+
+Not the library's, worth knowing for the next one:
+
+- **A host can ignore the lockfile and say so only in the build log.** Vercel chose pnpm 10 "based on project creation date", could not read the two-document lockfile pnpm 12 writes, and installed from the ranges in `package.json`. Production ran an older framework build than the one tested. Read the install lines of the build log after the first deploy.
+- **Compare everything the last deployment uploaded with what git tracks**, not only its top level: a cron route that imports a script at run time would lose it silently if the script were untracked.
+- **A webhook that never had its secret is a deletion path that never ran.** The account-deletion logic hung off it, so the cutover was its first execution anywhere: test it against a claimed record before production.
+
 ## Found by the third dogfood (Entrolytics, 2026-11-27)
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:

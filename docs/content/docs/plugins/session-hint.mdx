@@ -71,6 +71,45 @@ export function SignedIn({ children }: { children: ReactNode }) {
 }
 ```
 
+When the page's chrome reads a hook instead (a header that asks `isSignedIn` in several places), give it a provider. Keep the component that calls `useSession` beside the children, not around them: wrapping them only when the hint is there would remount the whole page once the hint is read after hydration.
+
+```tsx title="session-provider.tsx"
+"use client"
+
+import { createContext, use, useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
+import { authClient } from "@/lib/auth-client"
+
+type State = { isLoaded: boolean; isSignedIn: boolean }
+const NOT_KNOWN: State = { isLoaded: false, isSignedIn: false }
+const SIGNED_OUT: State = { isLoaded: true, isSignedIn: false }
+const SessionContext = createContext<State>(NOT_KNOWN)
+const subscribe = () => () => {}
+
+function Reader({ report }: { report: (state: State | null) => void }) {
+    const { data: session, isPending } = authClient.useSession()
+    const signedIn = Boolean(session)
+    useEffect(() => {
+        report(isPending ? null : { isLoaded: true, isSignedIn: signedIn })
+    }, [isPending, signedIn, report])
+    return null
+}
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+    // null on the server and for the first client render, where the cookie cannot be read yet
+    const hinted = useSyncExternalStore<boolean | null>(subscribe, () => authClient.hasSessionHint(), () => null)
+    const [read, setRead] = useState<State | null>(null)
+    const state = hinted === null ? NOT_KNOWN : hinted ? (read ?? NOT_KNOWN) : SIGNED_OUT
+    return (
+        <SessionContext value={state}>
+            {hinted && <Reader report={setRead} />}
+            {children}
+        </SessionContext>
+    )
+}
+
+export const useAuth = () => use(SessionContext)
+```
+
 A visitor without the hint makes no request. A visitor with a stale hint (the session ran out, or was ended from another device) makes one, is answered with no session, and sees the signed-out page.
 
 ## How it works

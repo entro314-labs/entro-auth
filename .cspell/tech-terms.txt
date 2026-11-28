@@ -100,3 +100,4 @@ trixie
 dbname
 generatedapks
 pressdb
+funddaddy
