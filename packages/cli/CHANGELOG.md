@@ -1,5 +1,15 @@
 # auth
 
+## 1.8.0-rc.6
+
+### Patch Changes
+
+- Updated dependencies [88941a0]
+- Updated dependencies [826f1b9]
+  - @entro314labs/entro-auth@1.8.0-rc.6
+  - @entro314labs/entro-auth-core@1.8.0-rc.6
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.6
+
 ## 1.8.0-rc.5
 
 ### Patch Changes
