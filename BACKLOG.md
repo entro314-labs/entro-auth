@@ -196,6 +196,32 @@ Not the library's, worth knowing for the next one:
 - **A script that imports the sign-in configuration under plain Node loads everything the configuration imports.** A mail module that pulled in a framework-only package at the top broke the operator script before it did anything; it had passed before the import was added and was not run again until the last pass. Run the scripts after the last change, not after the one that wrote them.
 - **A formatter run on a file that was never formatted rewrites it.** Format only what the change wrote.
 
+### domatio (Next.js with next-intl and `localePrefix: as-needed`, an application `users` table keyed by the account id, settings that lived in the provider's metadata, deletion by request and administrator, 108 seeded rows that were never accounts)
+
+Fixed in the docs:
+
+- **The Clerk guide did not ask what lives in the provider's user metadata.** This application kept notification preferences there, read by code that sends mail. The assessment has the question now.
+
+Held up, in production:
+
+- **The session hint on a marketing site.** The navigation bar is a client component on every public page; with the hint-gated provider an anonymous page view makes no sign-in request at all.
+- **`internalAdapter.deleteUser` as an administrator's deletion**, for an application where nobody deletes their own account: it removes the account, its sessions and its password in one transaction, and a second call for an account already gone is not an error.
+- **A carry-over that is choosy.** Only rows the old provider knew (its id shape) became accounts; seeded demonstration rows and deactivated ones did not. The filter is one `where` in the migration.
+- **`drizzle-kit migrate` with the library's tables in a hand-written part of the same migration**, against a journal whose older row no longer matches its file's hash: it applied the new migration and nothing else.
+
+Still open:
+
+- **A person's name lives in two places.** The library's `name` is one string the application here does not edit; its own row has first and last name. The account's `name` is carried over once and then goes stale. Either the application keeps writing it back with `updateUser`, or the docs should say the field can be left alone.
+
+Not the library's, worth knowing for the next one:
+
+- **A worktree inside the checkout resolves a removed package from the parent's `node_modules`.** The type-check passed with the old provider's imports still in place. Grep for the package, and build from a copy outside the tree before believing it is gone.
+- **Importing a navigation helper into the sign-in configuration, or into the module the services import for an error class, breaks unit tests that have nothing to do with sign-in.** The framework's navigation does not load outside it. Keep the configuration's imports plain, and load the helper where the redirect happens.
+- **Test files outside the type-checker's project need relative imports** for a type-aware linter to see their types; a path alias resolves to nothing there and every value is untyped.
+- **A development server can 404 pages that the production build serves.** The framework's canary had turned on stricter route matching that this application's parallel route trips in development only. Verify against a production build.
+- **Check what a deploy uploads, not only what git tracks.** The ignore file for deploys kept the env files out and nothing else; a credentials scratch file had been going up with the source.
+- **Sign-in must not borrow the application's fallback address.** The application defaulted its site address to a domain it is not served from; the sign-in configuration reads the setting itself and refuses to start without it in production.
+
 ## Found by the third dogfood (Entrolytics, 2026-11-27)
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:
