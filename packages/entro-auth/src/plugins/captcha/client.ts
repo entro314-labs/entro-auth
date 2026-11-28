@@ -1,13 +1,22 @@
 /*
- * For a client that sends the captcha's answer itself, and for one that shows
- * the hosted challenge page (`challengePage` on the server plugin) in a web
- * view. Nothing here reaches the server plugin's code.
+ * For a client that sends the captcha's answer itself (a browser showing the
+ * widget, see `createTurnstileWidget`), and for one that shows the hosted
+ * challenge page (`challengePage` on the server plugin) in a web view. Nothing
+ * here reaches the server plugin's code.
  */
 
 export { EXTERNAL_ERROR_CODES as CAPTCHA_ERROR_CODES } from "./error-codes";
-
-/** The request header the captcha's answer travels in. */
-export const CAPTCHA_RESPONSE_HEADER = "x-captcha-response";
+export { CAPTCHA_RESPONSE_HEADER } from "./response-header";
+export type {
+	CaptchaWidget,
+	CaptchaWidgetError,
+	CaptchaWidgetErrorCode,
+	TurnstileWidgetOptions,
+} from "./turnstile-widget";
+export {
+	createTurnstileWidget,
+	isCaptchaWidgetError,
+} from "./turnstile-widget";
 
 /** The path of the hosted challenge page, under the auth base path. */
 export const CAPTCHA_CHALLENGE_PATH = "/captcha/challenge";

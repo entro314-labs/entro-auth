@@ -70,7 +70,7 @@ The **Captcha Plugin** integrates bot protection into your Entro Auth system by 
     });
     ```
 
-    * To implement Cloudflare Turnstile on the client side, follow the official [Cloudflare Turnstile documentation](https://developers.cloudflare.com/turnstile/) or use a library like [react-turnstile](https://www.npmjs.com/package/@marsidev/react-turnstile).
+    * For Cloudflare Turnstile the client plugins have a widget of their own: see [Turnstile in the browser](#turnstile-in-the-browser). You can also follow the official [Cloudflare Turnstile documentation](https://developers.cloudflare.com/turnstile/) or use a library like [react-turnstile](https://www.npmjs.com/package/@marsidev/react-turnstile).
     * To implement Google reCAPTCHA on the client side, follow the official [Google reCAPTCHA documentation](https://developers.google.com/recaptcha/intro) or use libraries like [react-google-recaptcha](https://www.npmjs.com/package/react-google-recaptcha) (v2) and [react-google-recaptcha-v3](https://www.npmjs.com/package/react-google-recaptcha-v3) (v3).
     * To implement hCaptcha on the client side, follow the official [hCaptcha documentation](https://docs.hcaptcha.com/#add-the-hcaptcha-widget-to-your-webpage) or use libraries like [@hcaptcha/react-hcaptcha](https://www.npmjs.com/package/@hcaptcha/react-hcaptcha)
     * To implement CaptchaFox on the client side, follow the official [CaptchaFox documentation](https://docs.captchafox.com/getting-started) or use libraries like [@captchafox/react](https://www.npmjs.com/package/@captchafox/react)
@@ -128,6 +128,47 @@ const { data, error } = await authClient.signIn.email({
 BotID does not support [native HTML form submissions](https://vercel.com/docs/botid/form-submissions).
 
 Local development [allows requests by default](https://vercel.com/docs/botid/local-development-behavior), so verify the full flow on Vercel before relying on it in production. For route-specific detection levels, follow [Vercel's advanced configuration](https://vercel.com/docs/botid/advanced-configuration).
+
+## Turnstile in the browser
+
+A Turnstile token is good for one request, so a form needs one ready before each request the captcha guards, and the next one straight after. `createTurnstileWidget` does that: it loads Cloudflare's script once, renders the widget in an element of yours (out of sight unless the visitor has to do something), and gives the token out as the headers of the request.
+
+```ts
+import { createTurnstileWidget } from "@entro314labs/entro-auth/client/plugins";
+import { authClient } from "@/lib/auth-client";
+
+const widget = createTurnstileWidget(document.querySelector("#captcha")!, {
+    siteKey: "0x4AAAAAAA...", // the public key
+});
+
+await authClient.signIn.email(
+    { email, password },
+    { headers: await widget.take() },
+);
+```
+
+`take()` waits for a token when none is ready, and rejects with an error whose `code` says why, so the form can say it in its own words: `CAPTCHA_WIDGET_FAILED` (the script did not load, or the widget reported an error; `providerCode` is Cloudflare's own), `CAPTCHA_WIDGET_TIMEOUT` (nothing came within `timeout`, 30 seconds by default) or `CAPTCHA_WIDGET_REMOVED`. `isCaptchaWidgetError` tells them from the request's own errors. `remove()` takes the widget off the page.
+
+In React, make it when the element mounts and remove it when it goes:
+
+```tsx
+const container = useRef<HTMLDivElement>(null);
+const widget = useRef<CaptchaWidget | null>(null);
+
+useEffect(() => {
+    if (!container.current) return;
+    const made = createTurnstileWidget(container.current, { siteKey });
+    widget.current = made;
+    return () => made.remove();
+}, []);
+
+// in the submit handler: { headers: await widget.current?.take() }
+// in the form: <div ref={container} />
+```
+
+Take the token before the first of two requests that must both succeed (making an account, then signing it in): failing the captcha in between would leave the first one done and nobody signed in.
+
+A real Turnstile key refuses an automated browser, so an end-to-end test of the form needs [Cloudflare's test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
 
 ## Native apps
 
