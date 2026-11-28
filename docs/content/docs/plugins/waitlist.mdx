@@ -187,6 +187,7 @@ A token that is unknown, replaced, expired or already used is refused with `INVA
 Any request that would create an account without an opened invitation for its address is refused with `INVITATION_REQUIRED` (403).
 
 * **Signing in is untouched.** People who have an account sign in as before.
+* **An emailed code or sign-in link is still sent to an address without an invitation**; the refusal comes when it is used. To send none, turn sign-up off in that plugin (`emailOTP({ disableSignUp: true })`, `magicLink({ disableSignUp: true })`) and let invited people make their account another way, such as `/sign-up/email`.
 * **Accounts with no address of their own are refused too**: [anonymous](/docs/plugins/anonymous) users, and a [phone number](/docs/plugins/phone-number) sign-up, which has no address to invite.
 * **One thing is let through**: a user an administrator creates through the [admin plugin](/docs/plugins/admin). A call from your own server code, such as `auth.api.signUpEmail`, is held to the same rule as a request.
 * **A sign-in link or a provider** that would create the account sends the browser on to your callback or error page with `error=INVITATION_REQUIRED`.
