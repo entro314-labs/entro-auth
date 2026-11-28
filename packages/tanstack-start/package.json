@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-tanstack-start",
-  "version": "1.8.0-rc.6",
+  "version": "1.8.0-rc.7",
   "description": "Entro Auth in a TanStack Start app: the auth route, and a session token for another API during server rendering and in the browser",
   "type": "module",
   "license": "MIT",
