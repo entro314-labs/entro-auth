@@ -10,7 +10,12 @@ import { middlewareResponse } from "../../utils/middleware-response";
 import { wildcardMatch } from "../../utils/wildcard";
 import { PACKAGE_VERSION } from "../../version";
 import { challengePageHTML, challengePageScript } from "./challenge-page";
-import { defaultEndpoints, Providers, siteVerifyMap } from "./constants";
+import {
+	defaultEndpoints,
+	olderEndpointNames,
+	Providers,
+	siteVerifyMap,
+} from "./constants";
 import { EXTERNAL_ERROR_CODES, INTERNAL_ERROR_CODES } from "./error-codes";
 import type { CaptchaOptions } from "./types";
 
@@ -55,11 +60,16 @@ export const captcha = (options: CaptchaOptions) =>
 				const basePath = ctx.options.basePath ?? "/api/auth";
 				const pathname = normalizeEndpointPath(url.pathname, basePath);
 
-				const match = endpoints.some((endpoint) =>
-					endpoint.includes("*")
-						? wildcardMatch(endpoint)(pathname)
-						: endpoint === pathname,
-				);
+				const isProtected = (path: string) =>
+					endpoints.some((endpoint) =>
+						endpoint.includes("*")
+							? wildcardMatch(endpoint)(path)
+							: endpoint === path,
+					);
+				const currentName = olderEndpointNames[pathname];
+				const match =
+					isProtected(pathname) ||
+					(currentName !== undefined && isProtected(currentName));
 
 				if (!match) {
 					return undefined;

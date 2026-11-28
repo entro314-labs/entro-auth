@@ -859,6 +859,76 @@ describe("captcha", async () => {
 		});
 	});
 
+	describe("an older name of a protected endpoint", () => {
+		const askFor =
+			(auth: { handler: (r: Request) => Promise<Response> }) =>
+			(path: string, email: string) =>
+				auth.handler(
+					new Request(`http://localhost:3000/api/auth${path}`, {
+						method: "POST",
+						headers: { "content-type": "application/json" },
+						body: JSON.stringify({ email }),
+					}),
+				);
+
+		it("asks for the token on the email code plugin's older password code path too", async () => {
+			const sent: string[] = [];
+			const { auth, testUser } = await getTestInstance({
+				plugins: [
+					captcha({
+						provider: "cloudflare-turnstile",
+						secretKey: "xx-secret-key",
+						endpoints: ["/email-otp/request-password-reset"],
+					}),
+					emailOTP({
+						sendVerificationOTP: async ({ email }) => {
+							sent.push(email);
+						},
+					}),
+				],
+			});
+			const ask = askFor(auth);
+
+			const newer = await ask(
+				"/email-otp/request-password-reset",
+				testUser.email,
+			);
+			expect(newer.status).toBe(400);
+			expect(await newer.json()).toMatchObject({ code: "MISSING_RESPONSE" });
+
+			// The same request under the name it had before: the same refusal,
+			// and no code mailed.
+			const older = await ask("/forget-password/email-otp", testUser.email);
+			expect(older.status).toBe(400);
+			expect(await older.json()).toMatchObject({ code: "MISSING_RESPONSE" });
+			expect(sent).toEqual([]);
+		});
+
+		it("leaves the older name alone when the newer one is not protected", async () => {
+			const sent: string[] = [];
+			const { auth, testUser } = await getTestInstance({
+				plugins: [
+					captcha({
+						provider: "cloudflare-turnstile",
+						secretKey: "xx-secret-key",
+					}),
+					emailOTP({
+						sendVerificationOTP: async ({ email }) => {
+							sent.push(email);
+						},
+					}),
+				],
+			});
+
+			const older = await askFor(auth)(
+				"/forget-password/email-otp",
+				testUser.email,
+			);
+			expect(older.status).toBe(200);
+			expect(sent).toEqual([testUser.email]);
+		});
+	});
+
 	describe("wildcard endpoints", () => {
 		it("should apply captcha to single-segment wildcard matches", async () => {
 			const { auth } = await getTestInstance({

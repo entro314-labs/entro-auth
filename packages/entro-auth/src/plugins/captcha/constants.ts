@@ -14,6 +14,16 @@ export const defaultEndpoints = [
 	"/request-password-reset",
 ];
 
+/**
+ * Endpoints that still answer under a name they had before, keyed by that
+ * older name. Protecting the current name protects the older one too: the two
+ * do the same thing, and a list written against the current names would
+ * otherwise leave the older one open.
+ */
+export const olderEndpointNames: Record<string, string> = {
+	"/forget-password/email-otp": "/email-otp/request-password-reset",
+};
+
 export const Providers = {
 	CLOUDFLARE_TURNSTILE: "cloudflare-turnstile",
 	GOOGLE_RECAPTCHA: "google-recaptcha",
