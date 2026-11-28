@@ -1018,6 +1018,44 @@ describe("getConfig", async () => {
 		expect(config?.emailAndPassword?.enabled).toBe(true);
 	});
 
+	it("should load configs importing server-only and client-only", async () => {
+		await fs.writeFile(
+			path.join(tmpDir, "tsconfig.json"),
+			`{
+				"compilerOptions": {}
+			}`,
+		);
+
+		// The marker reaches a config both directly and through what it imports.
+		await fs.writeFile(
+			path.join(tmpDir, "db.ts"),
+			`import "server-only";
+			 export const appName = "from a server-only module";`,
+		);
+		await fs.writeFile(
+			path.join(tmpDir, "auth.ts"),
+			`import "server-only";
+			 import "client-only";
+			 import { entroAuth } from "@entro314labs/entro-auth";
+			 import { appName } from "./db";
+
+			 export const auth = entroAuth({
+					appName,
+					emailAndPassword: { enabled: true },
+			 });`,
+		);
+
+		const config = await getConfig({
+			cwd: tmpDir,
+			configPath: "auth.ts",
+		});
+
+		expect(config).toMatchObject({
+			appName: "from a server-only module",
+			emailAndPassword: { enabled: true },
+		});
+	});
+
 	it("should load configs importing cloudflare class and proxy exports", async () => {
 		await fs.writeFile(
 			path.join(tmpDir, "tsconfig.json"),
