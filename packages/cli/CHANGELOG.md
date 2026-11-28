@@ -1,5 +1,15 @@
 # auth
 
+## 1.8.0-rc.5
+
+### Patch Changes
+
+- eb6d25e: The CLI loads a config that imports `server-only` or `client-only`, or imports a module of the application that does. It used to stop and ask for the import to be taken out first, which a Next.js application cannot do for the modules its config depends on.
+- Updated dependencies [1d1d95a]
+  - @entro314labs/entro-auth@1.8.0-rc.5
+  - @entro314labs/entro-auth-core@1.8.0-rc.5
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.5
+
 ## 1.8.0-rc.4
 
 ### Patch Changes
