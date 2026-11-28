@@ -39,6 +39,9 @@ Before changing anything, list every place that holds the Clerk user ID or depen
 7. The sign-in methods your users have today: password, providers, emailed codes, TOTP, phone.
 8. Who may sign up today. A Clerk instance can leave sign-up open, restrict it, or put it behind a waitlist or an allowlist (Clerk's names; read the setting in your Clerk dashboard). If it is anything but open, turn sign-up off on every method you enable here (`disableSignUp`) and add people another way. Otherwise the first emailed code to a new address makes an account your app never used to hand out.
 9. Every call to Clerk's `auth.protect()`. It guards two kinds of caller, and they need different answers: a page sends a signed-out visitor to sign in, a route handler answers `401`. See [What breaks at cutover](#what-breaks-at-cutover).
+10. Users with more than one verified email address. An account here has one address, and a second one does not carry over. If your app decides anything by a verified address (a domain match, an invitation, a claim), settle which address the account keeps and tell the people affected.
+11. Where profile images come from. An image set in Clerk's profile, or copied from a provider, is served from Clerk's hosts and stops loading once the Clerk application is deleted. Without a provider, nothing sets `image` here unless your app does.
+12. Where a person lands after signing in and after signing up. Clerk's fallback redirect settings can live in environment variables rather than in code; `Clerk.buildAfterSignInUrl()` in the live site's console gives the value in effect.
 
 Write the result down. It decides the path, and it fills in [What breaks at cutover](#what-breaks-at-cutover) for your app.
 
@@ -821,6 +824,8 @@ Before the day:
 | A provider sign-in to an account with 2FA on     | Refused with `PROVIDER_NOT_LINKED`                                                                 | Sign in another way, pass the second step, then `linkSocial` | Documented                        |
 | Route handlers guarded by one redirecting check  | A signed-out `fetch` follows the redirect and receives the sign-in page's HTML with a 200          | Answer `401` from route handlers; redirect only from pages   | Observed                          |
 | Sign-up that Clerk restricted                    | An emailed code or a provider sign-in makes an account for anyone                                  | Set `disableSignUp` on each method before the deploy         | Follows from the code             |
+| Second verified email addresses                  | Not carried over; a check made against one stops passing                                           | Settle which address the account keeps; say so               | Observed                          |
+| Profile images served by Clerk                   | Stop loading once the Clerk application is deleted                                                 | Copy them to your own storage first, or drop them            | Expected, not observed in testing |
 
 ## Additional Resources
 
