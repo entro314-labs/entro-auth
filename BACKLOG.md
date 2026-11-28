@@ -130,10 +130,6 @@ Held up, first use in production:
 - **The library's tables in a schema of their own beside an application on Drizzle 1.0 rc**, written by the CLI's `generate --output` and shipped as one of the application's own hand-applied migrations. The application's schema checker does not see them and reports no drift.
 - **Seven Clerk accounts carried under their ids with one `INSERT`** (Path B), name empty, address verified. Twelve owned rows kept their owner.
 
-Still open:
-
-- **`internalAdapter.deleteSessions` takes session tokens, and nothing says so at the call.** Passed a user id it fails inside the adapter (`Value must be an array`). An application test that wants "sign this user out everywhere" has no obvious call; it signed out through the handler instead.
-
 Not the library's, worth knowing for the next one:
 
 - **Look at what the last deployment uploaded before deploying from a clean tree.** This project's earlier CLI deploys carried the checkout's env files with the source, and two settings lived only there. A deploy from a clean worktree drops them silently. Compare the names in those files with the host's environment first.
