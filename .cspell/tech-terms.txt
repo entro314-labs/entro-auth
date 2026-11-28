@@ -101,3 +101,4 @@ dbname
 generatedapks
 pressdb
 funddaddy
+polarisai
