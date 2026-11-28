@@ -519,7 +519,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@lynx-js/react": "^0.129.4",
+    "@lynx-js/react": "^0.129.5",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/sdk-trace-base": "^2.12.1",
     "@opentelemetry/sdk-trace-node": "^2.12.1",
