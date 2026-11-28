@@ -622,6 +622,8 @@ Use this path when your app already keeps a table with each user's Clerk ID and 
   <Step>
     ### Seed the users
 
+    Seed only the users Clerk still has. A table your app fills from webhooks can hold rows whose Clerk user was deleted without the row going with it (a webhook that failed, a user removed in the dashboard). Clerk does not let that person in today, and a seeded user row would: they could sign in by emailed code. Compare the table with Clerk's own list first (`GET /v1/users`), seed the ids that are in both, and take the email from Clerk where the two differ.
+
     This Postgres example gives each profile a user row whose `id` is the Clerk ID the profile already holds. Replace `public.user_profiles`, `clerk_user_id`, `email`, `clerk_email_verified` and `created_at` with your own names.
 
     ```sql title="seed-users.sql"
