@@ -71,7 +71,7 @@ export function SignedIn({ children }: { children: ReactNode }) {
 }
 ```
 
-When the page's chrome reads a hook instead (a header that asks `isSignedIn` in several places), give it a provider. Keep the component that calls `useSession` beside the children, not around them: wrapping them only when the hint is there would remount the whole page once the hint is read after hydration.
+When the page's chrome reads a hook instead (a header that asks `isSignedIn` in several places), give it a provider. Keep the component that calls `useSession` beside the children, not around them: wrapping them only when the hint is there would remount the whole page once the hint is read after hydration. The example is written for React 19 (`use`, `<Context value>`); on React 18 use `useContext` and `<Context.Provider>`.
 
 ```tsx title="session-provider.tsx"
 "use client"
