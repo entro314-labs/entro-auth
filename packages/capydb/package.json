@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-capydb",
-  "version": "1.8.0-rc.4",
+  "version": "1.8.0-rc.5",
   "description": "CapyDB adapter and K/V storage for Entro Auth",
   "type": "module",
   "license": "MIT",

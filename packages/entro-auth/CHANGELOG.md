@@ -1,5 +1,18 @@
 # better-auth
 
+## 1.8.0-rc.5
+
+### Minor Changes
+
+- 1d1d95a: The Captcha plugin can serve a hosted challenge page for native apps. With `challengePage: { siteKey }` on a Cloudflare Turnstile configuration, `GET /captcha/challenge` answers a page that runs the widget and hands its token to the web view showing it; `readCaptchaChallengeMessage`, `CAPTCHA_CHALLENGE_PATH`, `CAPTCHA_CHALLENGE_RESET_SCRIPT` and `CAPTCHA_RESPONSE_HEADER` are exported from `client/plugins` for the app's side. Until now an app without a browser had no way to answer a captcha the server asked for.
+
+### Patch Changes
+
+- @entro314labs/entro-auth-core@1.8.0-rc.5
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.5
+  - @entro314labs/entro-auth-kysely-adapter@1.8.0-rc.5
+  - @entro314labs/entro-auth-memory-adapter@1.8.0-rc.5
+
 ## 1.8.0-rc.4
 
 ### Patch Changes
