@@ -1,8 +1,15 @@
 import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
+import {
+	createAuthEndpoint,
+	HIDE_METADATA,
+} from "@entro314labs/entro-auth-core/api";
+import { APIError } from "@entro314labs/entro-auth-core/error";
 import { getIP } from "@entro314labs/entro-auth-core/utils/ip";
+import * as z from "zod";
 import { middlewareResponse } from "../../utils/middleware-response";
 import { wildcardMatch } from "../../utils/wildcard";
 import { PACKAGE_VERSION } from "../../version";
+import { challengePageHTML, challengePageScript } from "./challenge-page";
 import { defaultEndpoints, Providers, siteVerifyMap } from "./constants";
 import { EXTERNAL_ERROR_CODES, INTERNAL_ERROR_CODES } from "./error-codes";
 import type { CaptchaOptions } from "./types";
@@ -150,6 +157,49 @@ export const captcha = (options: CaptchaOptions) =>
 					status: 500,
 				});
 			}
+		},
+		endpoints: {
+			/**
+			 * ### Endpoint
+			 *
+			 * GET `/captcha/challenge`
+			 *
+			 * The hosted challenge page, for a client that cannot run the widget
+			 * itself (`challengePage`). With `?part=script` it answers the page's
+			 * own script.
+			 */
+			captchaChallenge: createAuthEndpoint(
+				"/captcha/challenge",
+				{
+					method: "GET",
+					query: z.object({ part: z.literal("script").optional() }).optional(),
+					metadata: HIDE_METADATA,
+				},
+				async (ctx) => {
+					const page =
+						options.provider === Providers.CLOUDFLARE_TURNSTILE
+							? options.challengePage
+							: undefined;
+					if (!page) {
+						throw new APIError("NOT_FOUND");
+					}
+					if (ctx.query?.part === "script") {
+						return new Response(challengePageScript, {
+							headers: {
+								"Content-Type": "text/javascript; charset=utf-8",
+								"X-Content-Type-Options": "nosniff",
+							},
+						});
+					}
+					return new Response(challengePageHTML(page.siteKey), {
+						headers: {
+							"Content-Type": "text/html; charset=utf-8",
+							"X-Content-Type-Options": "nosniff",
+							"Cache-Control": "no-store",
+						},
+					});
+				},
+			),
 		},
 		options,
 	}) satisfies EntroAuthPlugin;
