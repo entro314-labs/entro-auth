@@ -10,6 +10,28 @@ Known limits that were looked at and left, with what would have to change to lif
 - Upstream's `replaceSession` (#12955) is left out on purpose: two-factor here renews the session in place.
 - The tests that need the Docker Postgres and MySQL databases were run after the sync and pass.
 
+## Found by moving the remaining Clerk applications over (from 2026-11-28)
+
+The owner's other applications leave Clerk one at a time. What each one finds goes here, and is fixed here where it is a fault or a gap of the library, not worked around in the application.
+
+### mpath (Next.js and Expo, raw postgres-js, invitation-only)
+
+Fixed, each with a changeset:
+
+- **The CLI refused a config that imports `server-only`.** Every Next.js application's config does, directly or through the database and mail modules it imports, and the CLI asked for the import to be taken out. Both marker packages are aliased to an empty module while the config is read (`packages/cli/src/utils/marker-modules.ts`).
+- **A native app could not answer a captcha.** The server asks every caller, and an app has no page to run the widget on. The one community package for React Native loads the challenge from its author's own domain, which the site key then has to allow. The Captcha plugin now serves the page itself (`challengePage`, `GET /captcha/challenge`), with the reader for its messages in `client/plugins`. Cloudflare Turnstile only; run against the server and a stand-in for the widget, not yet in a web view on a device.
+
+Confirmed, no change needed:
+
+- **`datesAsStrings` on the built-in Kysely adapter, sharing the application's own postgres-js client.** mpath's client hands every timestamp over as an ISO string; sign-up, sign-in by password and by code, reset and deletion all ran against Postgres 18 on that one client. This was only proved against a stand-in before.
+- **`generate --if-not-exists` on a real Postgres.** Its output was applied twice to a database and is the schema's sign-in section as written.
+- **Sign-up with a password, by invitation only.** With the waitlist closed, `/sign-up/email` is open to the invited address alone and makes a verified account, so `emailAndPassword.disableSignUp` is not needed to keep unproven passwords out. With `requireEmailVerification` the sign-up answers no session: the application signs in afterwards.
+
+Left as it is, written down:
+
+- **An emailed code is still sent to an address without an invitation.** The refusal comes when the code is used. An application that wants none sent sets `disableSignUp` on the code plugin and signs invited people up another way; the waitlist page says so now.
+- **A Clerk migration that keeps ids needs no library support** when the accounts are seeded in SQL from the application's own user table (Path B of the Clerk guide): one `INSERT ... SELECT` into the user table, in the same migration that creates it.
+
 ## Found by the third dogfood (Entrolytics, 2026-11-27)
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:
