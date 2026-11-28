@@ -94,6 +94,7 @@ Nami
 Entrolytics
 epafi
 notdocs
+anasa
 ECONNREFUSED
 trixie
 dbname

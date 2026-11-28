@@ -88,6 +88,33 @@ Not the library's, worth knowing for the next one:
 - **A widget inside a dialog.** A dialog mounts its content after the first effect of the component around it, so a ref read in a mount effect is still empty. The captcha page's React example keeps the element in state now.
 - **Adding the package to a repository whose lockfile pins floating dist-tags** (`next@canary`, `typescript@next`) moves them: pin the specifiers to the locked versions for the install, then restore them in `package.json` and in the lockfile's `specifier:` lines.
 
+### anasa (Next.js site, Expo app, a desktop app authed by license keys, its own MCP server, ten languages)
+
+Fixed in the library:
+
+- **Protecting an endpoint did not protect its older name.** The email code plugin still answers `/forget-password/email-otp`, the name `/email-otp/request-password-reset` had before. A captcha `endpoints` list written against the current names left the older one open, so it mailed password codes with no token. Every application moved so far had this gap. The captcha plugin now treats an older name as protected whenever its current name is (`olderEndpointNames`).
+
+Held up, first use in production:
+
+- **The application as the authorization server of its own MCP endpoint** (`mcp` + `cimd` + `jwt` with `/token` closed, `requireMcpAuth` in front of an `mcp-handler` server): discovery, registration, sign-in, consent, a token bound to the resource and `tools/list`, driven end to end against production. `resourceMetadata` replaced the wrapper Nami wrote around the protected resource document.
+- **An emailed code as the only way an account is made**, a password set by `/email-otp/reset-password` only (which also creates the credential for an account that never had one), and a purchase webhook that makes the buyer's account first (`internalAdapter.createUser(user, { method: "admin" })`).
+- **The same session for a browser and a phone**: `expo` + `bearer({ requireSignature: true })`, with the hosted challenge page in a web view.
+- **`/list-devices` and `/revoke-session { id }`** as the whole of a "signed-in devices" list.
+- **The library's translated refusals in ten languages**, with the locale read from the application's own cookie.
+
+Still open:
+
+- **Nothing public finds or makes an account by address from server code.** A webhook that provisions the buyer reaches into `(await auth.$context).internalAdapter` and has to know that `createUser` wants a provisioning source and that a concurrent delivery can lose the insert.
+- **The memory adapter wants a list per table before the first query** (`Model user not found`), and a `Proxy` that makes them on demand fails in its transactions (`structuredClone`). An application's tests have to build the store from `getAuthTables(auth.options)`. It could make a missing table itself.
+- **The `database` option's type cannot be named from application code under a type-aware linter**: it reaches optional drivers (`bun:sqlite`) that are not installed, so the linter sees an error type where `tsc` with `skipLibCheck` sees none.
+- **GitHub as a connection only** (`disableImplicitSignUp`, `allowDifferentEmails`, a token read back with `getAccessToken({ accountId, userId })`) is configured and has not met GitHub.
+
+Not the library's, worth knowing for the next one:
+
+- **A site whose Content-Security-Policy came from Clerk's middleware loses it with Clerk.** The nonce has to be written onto the request's headers before any other middleware builds its response (next-intl forwards the request headers it is handed), and `/api/auth/captcha/challenge` must stay outside the site's policy.
+- **`react-native-webview` 14.0.1 types `WebView<P = undefined>`**, which turns its props into `never`: write `WebView<object>`.
+- **The real Turnstile widget and Vercel BotID both refuse an automated browser**, so a production proof drives sign-in over HTTP with a planted code and leaves one human sign-in to the owner.
+
 ## Found by the third dogfood (Entrolytics, 2026-11-27)
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:
