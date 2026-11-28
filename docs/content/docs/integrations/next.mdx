@@ -366,6 +366,29 @@ export default async function DashboardPage() {
 }
 ```
 
+A route handler is called by `fetch`, not opened by a person, so it answers `401` instead of redirecting. A redirected `fetch` follows the redirect and receives the sign-in page's HTML with a `200`, which the caller then tries to parse as its JSON.
+
+```ts title="app/api/projects/route.ts"
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
+
+export async function GET() {
+    const session = await auth.api.getSession({
+        headers: await headers()
+    })
+
+    if(!session) {
+        return Response.json({ error: "Sign in to continue." }, { status: 401 })
+    }
+
+    return Response.json(await listProjects(session.user.id))
+}
+```
+
+<Callout type="warn">
+  If your app creates the auth instance on first use (for example to read the secret lazily), read `await headers()` before the call that creates it. Reading the headers is what tells Next.js the page belongs to a request. Without it, `next build` may prerender the page and create the instance at build time, where its settings are not available.
+</Callout>
+
 ## Next.js 16 Compatibility
 
 Entro Auth is fully compatible with Next.js 16. The main change is that "middleware" is now called "proxy". See the [Auth Protection](#auth-protection) section above for Next.js 16+ proxy examples.

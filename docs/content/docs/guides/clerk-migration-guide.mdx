@@ -37,6 +37,8 @@ Before changing anything, list every place that holds the Clerk user ID or depen
 5. OAuth or MCP clients (for example AI assistant connectors) that users authorized through Clerk.
 6. Organizations. This guide does not migrate them.
 7. The sign-in methods your users have today: password, providers, emailed codes, TOTP, phone.
+8. Who may sign up today. A Clerk instance can leave sign-up open, restrict it, or put it behind a waitlist or an allowlist (Clerk's names; read the setting in your Clerk dashboard). If it is anything but open, turn sign-up off on every method you enable here (`disableSignUp`) and add people another way. Otherwise the first emailed code to a new address makes an account your app never used to hand out.
+9. Every call to Clerk's `auth.protect()`. It guards two kinds of caller, and they need different answers: a page sends a signed-out visitor to sign in, a route handler answers `401`. See [What breaks at cutover](#what-breaks-at-cutover).
 
 Write the result down. It decides the path, and it fills in [What breaks at cutover](#what-breaks-at-cutover) for your app.
 
@@ -817,6 +819,8 @@ Before the day:
 | Path A users created with `emailVerified: false` | An emailed-code or magic-link sign-in deletes their migrated password, provider links and sessions | Tell them, or leave them out                                 | Follows from the code             |
 | Apple "Hide My Email" users                      | The relay address does not match the carried-over email                                            | Check before relying on Apple to bring users back            | Not tested                        |
 | A provider sign-in to an account with 2FA on     | Refused with `PROVIDER_NOT_LINKED`                                                                 | Sign in another way, pass the second step, then `linkSocial` | Documented                        |
+| Route handlers guarded by one redirecting check  | A signed-out `fetch` follows the redirect and receives the sign-in page's HTML with a 200          | Answer `401` from route handlers; redirect only from pages   | Observed                          |
+| Sign-up that Clerk restricted                    | An emailed code or a provider sign-in makes an account for anyone                                  | Set `disableSignUp` on each method before the deploy         | Follows from the code             |
 
 ## Additional Resources
 
