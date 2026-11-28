@@ -161,6 +161,40 @@ Not the library's, worth knowing for the next one:
 - **Compare everything the last deployment uploaded with what git tracks**, not only its top level: a cron route that imports a script at run time would lose it silently if the script were untracked.
 - **A webhook that never had its secret is a deletion path that never ran.** The account-deletion logic hung off it, so the cutover was its first execution anywhere: test it against a claimed record before production.
 
+### polarisai (Next.js with `cacheComponents`, workspaces with five application roles and a seat cap, an application membership table that authorization reads, English and Greek; ported on a branch, not cut over)
+
+Fixed in the docs:
+
+- **The organization page did not say that a failed invitation email is swallowed.** It has the warning now (see the first open item).
+
+Held up, locally (unit tests, a local Postgres, a browser against a development and a production build):
+
+- **The organization plugin with the application's own role names.** `ac` and `roles` take five roles as they are, `creatorRole: 'admin'` makes the application's admin the one that cannot be demoted, and an invitation carries the role the person joins with. No mapping between two vocabularies.
+- **`organizationHooks` in place of a provider's organization webhooks**, writing the application's organization and membership rows in process.
+- **`allowUserToCreateOrganization: false` with `api.createOrganization({ body: { userId } })` from an operator script**: nobody makes a workspace from the browser, and the system still can.
+- **`databaseHooks.session.create.before` to start a session in a workspace** (`activeOrganizationId`), for an application with no workspace switcher.
+- **`requireEmailVerificationOnInvitation` with the code plugin**: the code that signs the invited person in is the proof the address is theirs, and another account opening the link is refused.
+- **The carry-over as SQL in the application's migration**: accounts, workspaces and members made from the application's own rows under the ids they had, so no script runs against production.
+- **Turnstile under a strict content security policy**: `script-src` and `frame-src` for `https://challenges.cloudflare.com` are enough.
+
+Still open:
+
+- **A send that throws is logged and the request answers success.** `runInBackgroundOrAwait` awaits the send when there is no background handler, catches whatever it throws, and logs "Failed to run background task". For a code that is defensible (the answer does not depend on the address). For an invitation it is not: an authenticated admin is told "sent", a pending row holds a seat, and nobody received anything. The application has no hook to learn of it: `sendInvitationEmail` gets no context to withdraw the row with, and the caller of `createInvitation` gets the invitation back either way. Wanted: the invitation routes fail (and store nothing) when the send throws and there is no background handler, or an `onSendError` the application can act in. Applies to every application already moved: a mail outage shows in the server log only.
+- **A new workspace's first member is announced before the workspace.** `afterAddMember` fires before `afterCreateOrganization`. An application whose membership row references its organization row gets a foreign-key failure unless the membership handler writes the organization first, so the member event has to carry the whole organization. Either order would do if it were documented; organization first is the one a relational application expects.
+- **A hook that throws after the library's write leaves the two sides apart.** `afterAddMember`, `afterCreateOrganization` and the rest run after the library has committed. When the application's write fails, sign-in holds a member the application does not. Same shape as the deletion item under funddaddy.
+- **`listInvitations` answers as the caller, silently.** It drops invitations to the creator role for anybody without that role. A count taken through it (a seat cap) undercounts for a role that may invite but is not the creator role. The page says who may call it, not that the result differs by caller.
+- **`adapter.findMany` stops at 100 rows unless told otherwise** (`advanced.database.defaultFindManyLimit`), and an invitation that ran out keeps the status `pending`. Anything that reads "all pending invitations" and filters the expiry itself is wrong past 100 rows; `adapter.count` with the expiry in the `where` is the way. Worth a line where the adapter is documented, and a status (or a sweep) for invitations that ran out.
+- **`deleteUser` lets the only holder of the creator role go.** The role cannot be demoted or removed through the organization routes, but deleting the account removes the membership and leaves the organization with nobody who can manage it. Deleting an account also deletes the pending invitations it sent (the inviter column cascades), which invited people find out by a dead link.
+- **Anybody signed in can set their `image` to any address** through `update-user`. An application that renders it through an image optimizer with an allow-list (`next/image`) fails the page for a host it does not name. The application here stopped copying it; the library could offer a validator for the field.
+
+Not the library's, worth knowing for the next one:
+
+- **Check that the production domain resolves before anything else.** This one did not (registered, not delegated), so production was reachable only on the host's own address behind its login, and the old provider's production sign-in could not have worked either. The port stopped at a local branch: no schema change, no settings, no deploy.
+- **`cacheComponents` has no `export const dynamic`**: whatever reads the session sits inside `<Suspense>`, the sign-in form included, and a server action does the joining on an invitation page.
+- **`compiler.removeConsole` strips the development fallback that prints a code.** Write it to the stream.
+- **A script that imports the sign-in configuration under plain Node loads everything the configuration imports.** A mail module that pulled in a framework-only package at the top broke the operator script before it did anything; it had passed before the import was added and was not run again until the last pass. Run the scripts after the last change, not after the one that wrote them.
+- **A formatter run on a file that was never formatted rewrites it.** Format only what the change wrote.
+
 ## Found by the third dogfood (Entrolytics, 2026-11-27)
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:

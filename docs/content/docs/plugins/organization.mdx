@@ -864,6 +864,10 @@ For member invitation to work we first need to provide `sendInvitationEmail` to 
 
 You'll need to construct and send the invitation link to the user. The link should include the invitation ID, which will be used with the acceptInvitation function when the user clicks on it.
 
+<Callout type="warn">
+  A `sendInvitationEmail` that throws does not fail the request. The error is logged ("Failed to run background task"), the invitation is stored as pending, and the caller is answered as if the email had left. An application that counts pending invitations against a limit, or tells the inviter "sent", should watch that log line or check its mail provider's own record.
+</Callout>
+
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
 import { organization } from "@entro314labs/entro-auth/plugins";
