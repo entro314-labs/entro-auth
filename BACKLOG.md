@@ -115,6 +115,30 @@ Not the library's, worth knowing for the next one:
 - **`react-native-webview` 14.0.1 types `WebView<P = undefined>`**, which turns its props into `never`: write `WebView<object>`.
 - **The real Turnstile widget and Vercel BotID both refuse an automated browser**, so a production proof drives sign-in over HTTP with a planted code and leaves one human sign-in to the owner.
 
+### pressdb (Next.js, a large static public tier beside a gated application, route handlers called by `fetch`, Drizzle beside the library's own tables)
+
+Fixed in the docs:
+
+- **The Clerk guide did not ask who may sign up.** A Clerk instance can restrict sign-up; an emailed code makes an account for any address. The assessment now has that question, and the cutover table has its row.
+- **One redirecting check cannot replace `auth.protect()`.** A page redirects, a route handler has to answer 401: a redirected `fetch` gets the sign-in page with a 200. The Clerk guide and the Next.js page say so now, with the handler's form.
+- **A lazily created instance is created at build time by a gated page that asks for the session before it reads the request.** `signIn.auth().api.getSession({ headers: await headers() })` evaluates the instance first, so `next build` prerendered the page and failed on the missing secret. Reading the headers first fixes it; the Next.js page has the note.
+
+Held up, first use in production:
+
+- **`sessionHint()` on a site of about twelve thousand static pages.** The shared navigation mounts the session hook only where the hint cookie is. An anonymous page made no request to `/api/auth`; a code sign-in set both cookies and sign-out removed the hint.
+- **An account page made of the library's endpoints alone**: name, a new address proved by a code (`changeEmail` on the code plugin), a password set by a code, `/list-devices` with `/revoke-session { id }`, and `deleteUser`.
+- **The library's tables in a schema of their own beside an application on Drizzle 1.0 rc**, written by the CLI's `generate --output` and shipped as one of the application's own hand-applied migrations. The application's schema checker does not see them and reports no drift.
+- **Seven Clerk accounts carried under their ids with one `INSERT`** (Path B), name empty, address verified. Twelve owned rows kept their owner.
+
+Still open:
+
+- **`internalAdapter.deleteSessions` takes session tokens, and nothing says so at the call.** Passed a user id it fails inside the adapter (`Value must be an array`). An application test that wants "sign this user out everywhere" has no obvious call; it signed out through the handler instead.
+
+Not the library's, worth knowing for the next one:
+
+- **Look at what the last deployment uploaded before deploying from a clean tree.** This project's earlier CLI deploys carried the checkout's env files with the source, and two settings lived only there. A deploy from a clean worktree drops them silently. Compare the names in those files with the host's environment first.
+- **A host firewall that challenges bots answers `curl` with 429 and lets an automated browser through**, the reverse of the captcha. The production proof ran as `fetch` calls inside a browser page.
+
 ## Found by the third dogfood (Entrolytics, 2026-11-27)
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:
