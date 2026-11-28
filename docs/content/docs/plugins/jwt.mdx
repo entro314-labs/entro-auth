@@ -99,6 +99,29 @@ if (data) {
 
 This is the recommended approach for client applications that need JWT tokens for external API authentication.
 
+An application that sends the token with every request to its own API should not ask for one each time. `getJwt` keeps the token until shortly before it runs out (`renewBefore`, 30 seconds by default), and calls made together share one request:
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { jwtClient } from "@entro314labs/entro-auth/client/plugins"
+
+export const authClient = createAuthClient({
+  plugins: [jwtClient({ renewBefore: 30 })],
+})
+
+// wherever the API is called
+const token = await authClient.getJwt()
+if (token) {
+  headers.set("Authorization", `Bearer ${token}`)
+}
+```
+
+`getJwt` answers `null` when nobody is signed in and throws when the server cannot be asked: the two are not the same, and treating a failing server as "signed out" sends people to sign in for nothing. The client drops the kept token after every request of its own that changes something (signing in, signing out, revoking a session), since any of them can change who is signed in. Call `forgetJwt()` when your API refuses the token.
+
+<Callout type="warn">
+  A token is good until it runs out, whatever happens to the session it was asked from: signing out, or revoking a session from another device, does not take back a token already issued. Keep `expirationTime` short (minutes) when the token is what your API trusts.
+</Callout>
+
 2. **Using your session token**
 
 To get the token, call the `/token` endpoint. This will return the following:
