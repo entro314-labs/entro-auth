@@ -132,6 +132,38 @@ const sessionLogoutPlansByContext = new WeakMap<
 	Map<string, SessionLogoutPlan>
 >();
 const signedQueryIssuedAtMsKey = "signedQueryIssuedAtMs";
+/**
+ * Where an authorization request waits while a provider sign-in is held to a
+ * second step, and for how long (seconds).
+ */
+const HELD_QUERY_COOKIE = "oauth_held_query";
+const HELD_QUERY_TTL = 10 * 60;
+
+/** The request a held-back provider sign-in left behind, if this browser has one. */
+async function readHeldQuery(
+	ctx: GenericEndpointContext,
+): Promise<{ query: string; issuedAtMs?: unknown } | null> {
+	const cookie = ctx.context.createAuthCookie(HELD_QUERY_COOKIE);
+	const value = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
+	if (typeof value !== "string" || !value) return null;
+	try {
+		const held: unknown = JSON.parse(value);
+		if (
+			typeof held === "object" &&
+			held !== null &&
+			"query" in held &&
+			typeof held.query === "string"
+		) {
+			return {
+				query: held.query,
+				issuedAtMs: "issuedAtMs" in held ? held.issuedAtMs : undefined,
+			};
+		}
+	} catch {
+		// Not this plugin's value: nothing is waiting.
+	}
+	return null;
+}
 
 function getServerContextSignedQueryIssuedAt(value: unknown) {
 	const issuedAtMs =
@@ -811,6 +843,38 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 			],
 			after: [
 				{
+					// A provider callback that ends without a session was held to a
+					// second step, or refused. The request it came back with is in
+					// the provider's state, which is used up now, and the page the
+					// browser lands on is the application's own: it cannot send the
+					// request with the second step. It is kept in a signed cookie
+					// for the request that does end in a session.
+					// By the cookie's value: a held-back sign-in clears the session
+					// cookie, which sets it too, to nothing.
+					matcher(ctx) {
+						return !parseSetCookieHeader(
+							ctx.context.responseHeaders?.get("set-cookie") || "",
+						).get(ctx.context.authCookies.sessionToken.name)?.value;
+					},
+					handler: createAuthMiddleware(async (ctx) => {
+						const serverContext = (await getOAuthState())?.serverContext;
+						const query = serverContext?.query;
+						if (typeof query !== "string") return;
+						const cookie = ctx.context.createAuthCookie(HELD_QUERY_COOKIE, {
+							maxAge: HELD_QUERY_TTL,
+						});
+						await ctx.setSignedCookie(
+							cookie.name,
+							JSON.stringify({
+								query,
+								issuedAtMs: serverContext?.[signedQueryIssuedAtMsKey],
+							}),
+							ctx.context.secret,
+							cookie.attributes,
+						);
+					}),
+				},
+				{
 					// Should only capture when session cookie is set (ie after login)
 					matcher(ctx) {
 						return parseSetCookieHeader(
@@ -830,9 +894,23 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 						const oauthRequest = await oAuthState.get();
 						const oauthState = await getOAuthState();
 						const serverContext = oauthState?.serverContext;
+						// What a held-back provider sign-in left for this step, when the
+						// request carries none of its own. It is used once.
+						const held =
+							oauthRequest?.query || serverContext?.query
+								? null
+								: await readHeldQuery(ctx);
+						if (held) {
+							const cookie = ctx.context.createAuthCookie(HELD_QUERY_COOKIE);
+							ctx.setCookie(cookie.name, "", {
+								...cookie.attributes,
+								maxAge: 0,
+							});
+						}
 						const _query =
 							oauthRequest?.query ??
-							(serverContext?.query as string | undefined);
+							(serverContext?.query as string | undefined) ??
+							held?.query;
 						if (!_query) return;
 						const query = new URLSearchParams(_query);
 
@@ -857,7 +935,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 						const signedQueryIssuedAt =
 							oauthRequest?.signedQueryIssuedAt ??
 							getServerContextSignedQueryIssuedAt(
-								serverContext?.[signedQueryIssuedAtMsKey],
+								serverContext?.[signedQueryIssuedAtMsKey] ?? held?.issuedAtMs,
 							);
 						let authorizationQuery = removePromptFromQuery(query, "login");
 						if (

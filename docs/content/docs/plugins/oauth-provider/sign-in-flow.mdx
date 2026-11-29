@@ -338,6 +338,8 @@ The value must be a JSON object. The callback reads it back in its JSON form. Fo
 
 To send users to your sign-in page, set `loginPage`. When the sign-in request carries `oauth_query` and creates a session, the plugin continues the authorization flow. Sign-ins that return through a provider callback continue it only through `/sign-in/social` and, for OIDC providers, `/sign-in/sso`; SAML and generic OAuth sign-ins end on `callbackURL`. With `oauthProviderClient`, your page needs no OAuth code.
 
+A sign-in can end without a session: an account with two-factor on is held to its second step, and a provider callback then lands on `callbackURL` with `twoFactorRedirect=true`. That page is your own and no longer carries the signed query, so the second step cannot send it. The plugin keeps the request for it: when a provider callback ends without a session, the request it came back with goes into a signed cookie for ten minutes, and the next request of that browser that creates a session continues the authorization and clears the cookie. A second step that follows a password or a code on the login page itself carries `oauth_query` as any other request of that page does.
+
 ```ts title="auth.ts"
 oauthProvider({
   loginPage: "/sign-in", // [!code highlight]
