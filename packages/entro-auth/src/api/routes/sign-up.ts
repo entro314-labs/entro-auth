@@ -14,6 +14,7 @@ import * as z from "zod";
 import { setSessionCookie } from "../../cookies";
 import { parseUserInput } from "../../db";
 import { buildSyntheticUserOutput, parseUserOutput } from "../../db/schema";
+import { assertUserImage } from "../../db/user-image";
 import type { AdditionalUserFieldsInput, User } from "../../types";
 import { isAPIError } from "../../utils/is-api-error";
 import {
@@ -228,6 +229,9 @@ export const signUpEmail = <O extends EntroAuthOptions>() =>
 
 				assertPasswordNotTooShort(ctx, password);
 				assertPasswordNotTooLong(ctx, password);
+				// Before anything that depends on whether the address is taken, so
+				// the answer to a refused picture says nothing about the address.
+				assertUserImage(ctx.context.options, { image });
 				const shouldReturnGenericDuplicateResponse =
 					ctx.context.options.emailAndPassword.requireEmailVerification ||
 					ctx.context.options.emailAndPassword.autoSignIn === false;
