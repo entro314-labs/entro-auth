@@ -1,4 +1,8 @@
-import type { AuthProvider, IdentityWay } from "./contract";
+import type {
+	AuthProvider,
+	DeleteAccountResult,
+	IdentityWay,
+} from "./contract";
 import type { ClientResponse } from "./response";
 import { unwrap } from "./response";
 import { need, providerIds } from "./sign-in";
@@ -9,7 +13,8 @@ export type AccountSecuritySection =
 	| "two-factor"
 	| "passkeys"
 	| "sessions"
-	| "connections";
+	| "connections"
+	| "delete-account";
 
 /** A second step the block can turn on. */
 export type TwoFactorMethod = "totp" | "passkey";
@@ -62,7 +67,20 @@ export interface AccountSecurityHandlers {
 	 * answering "is it you?". Set when `emailCode` is among the options.
 	 */
 	onSendIdentityCode?: () => Promise<void>;
+	/**
+	 * Deletes the account. Where the server holds the deletion of an
+	 * organization's only owner (`confirmSoleOwnerDeletion`), the first call
+	 * answers `soleOwnerOf`; the block asks, and calls again with the ids the
+	 * person accepted leaving without an owner.
+	 */
+	onDeleteAccount?: (acknowledged?: string[]) => Promise<DeleteAccountResult>;
 }
+
+/**
+ * What the server answers when deleting the account would leave organizations
+ * without an owner, and `confirmSoleOwnerDeletion` is on.
+ */
+const SOLE_OWNER = "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION";
 
 /** A session as `/list-devices` gives it: named by its id, without its token. */
 interface Device {
@@ -105,6 +123,16 @@ export interface AccountSecurityClient {
 	/** Makes the session fresh again for the account's password. */
 	renewSession(input: { password: string }): Promise<ClientResponse<unknown>>;
 	unlinkAccount(input: { accountId: string }): Promise<ClientResponse<unknown>>;
+	/** Every client has it; a wrapped one may leave it out with the section. */
+	deleteUser?(input: {
+		callbackURL?: string;
+	}): Promise<ClientResponse<{ success: boolean; message: string }>>;
+	/** From `organizationClient`, for an account that owns organizations alone. */
+	organization?: {
+		acknowledgeSoleOwnerDeletion(input: {
+			organizationIds: string[];
+		}): Promise<ClientResponse<unknown>>;
+	};
 	/** From `emailOTPClient`: a code to the account's address renews the session. */
 	emailOtp?: {
 		sendVerificationOtp(input: {
@@ -180,6 +208,16 @@ export interface AccountSecurityOptions {
 	errorCallbackURL?: string;
 	/** Sign the other devices out when the password changes. */
 	revokeOtherSessions?: boolean;
+	/**
+	 * Called once the account is deleted. The session is gone with it: send
+	 * the person somewhere that needs none.
+	 */
+	onAccountDeleted?: () => void;
+	/**
+	 * Where the browser lands after the emailed link deleted the account, on a
+	 * server that confirms a deletion by email.
+	 */
+	deletedCallbackURL?: string;
 	/** How a date reads beside a session or a passkey. */
 	formatDate?: (date: Date) => string;
 	/**
@@ -457,6 +495,39 @@ export function accountSecurityHandlers(
 			);
 			if (!account) throw new Error(`${provider} is not connected.`);
 			await change(client.unlinkAccount({ accountId: account.id }));
+		};
+	}
+	if (shows("delete-account")) {
+		handlers.onDeleteAccount = async (acknowledged) => {
+			if (acknowledged?.length) {
+				const organization = need(client.organization, "organizationClient");
+				answer(
+					await organization.acknowledgeSoleOwnerDeletion({
+						organizationIds: acknowledged,
+					}),
+				);
+			}
+			if (!client.deleteUser) {
+				throw new Error("This client cannot delete the account.");
+			}
+			const response = await client.deleteUser(
+				options.deletedCallbackURL
+					? { callbackURL: options.deletedCallbackURL }
+					: {},
+			);
+			// Not a failure: a question for the person, which the block asks.
+			if (response.error?.code === SOLE_OWNER) {
+				return {
+					soleOwnerOf: (response.error.organizations ?? []).map(
+						({ id, name }) => ({ id, name }),
+					),
+				};
+			}
+			const deleted = answer(response);
+			if (deleted?.message === "Verification email sent") {
+				return { confirmByEmail: true };
+			}
+			options.onAccountDeleted?.();
 		};
 	}
 	return handlers;

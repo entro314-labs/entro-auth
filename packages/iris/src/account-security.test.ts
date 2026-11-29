@@ -4,9 +4,14 @@ import { passkey } from "@entro314labs/entro-auth-passkey";
 import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
 import {
 	emailOTPClient,
+	organizationClient,
 	twoFactorClient,
 } from "@entro314labs/entro-auth/client/plugins";
-import { emailOTP, twoFactor } from "@entro314labs/entro-auth/plugins";
+import {
+	emailOTP,
+	organization,
+	twoFactor,
+} from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { describe, expect, it, vi } from "vitest";
 import type {
@@ -650,5 +655,111 @@ describe("account security", () => {
 		expect(() =>
 			accountSecurityHandlers(client, { sections: ["passkeys"] }),
 		).toThrow("Add passkeyClient() to the auth client's plugins.");
+	});
+});
+
+/**
+ * Ada again, on a server with organizations, where deleting the account of an
+ * organization's only owner is held until it is accepted.
+ */
+async function setupWithOrganizations(
+	server: { confirmByEmail?: boolean } = {},
+) {
+	const mailed: string[] = [];
+	const { client, auth } = await getTestInstance(
+		{
+			session: { freshAge: 600 },
+			user: {
+				deleteUser: {
+					enabled: true,
+					...(server.confirmByEmail
+						? {
+								async sendDeleteAccountVerification({ url }) {
+									mailed.push(url);
+								},
+							}
+						: {}),
+				},
+			},
+			plugins: [organization({ confirmSoleOwnerDeletion: true })],
+		},
+		{
+			disableTestUser: true,
+			clientOptions: { plugins: [organizationClient(), cookieJar()] },
+		},
+	);
+	await auth.api.signUpEmail({ body: ada });
+	await client.signIn.email({ email: ada.email, password: ada.password });
+	const onAccountDeleted = vi.fn();
+	const handlers = accountSecurityHandlers(client, {
+		sections: ["delete-account"],
+		onAccountDeleted,
+		deletedCallbackURL: "/goodbye",
+	});
+	const exists = async () =>
+		(await (await auth.$context).internalAdapter.findUserByEmail(ada.email)) !==
+		null;
+	return { client, auth, handlers, onAccountDeleted, exists, mailed };
+}
+
+describe("deleting the account", () => {
+	it("deletes it and says so, for an account that owns nothing alone", async () => {
+		const { handlers, onAccountDeleted, exists } =
+			await setupWithOrganizations();
+
+		expect(await handlers.onDeleteAccount?.()).toBeUndefined();
+
+		expect(onAccountDeleted).toHaveBeenCalledOnce();
+		expect(await exists()).toBe(false);
+	});
+
+	it("asks first when organizations would be left without an owner, and deletes once they are accepted", async () => {
+		const { client, handlers, onAccountDeleted, exists } =
+			await setupWithOrganizations();
+		const created = await client.organization.create({
+			name: "Analytical Engines",
+			slug: "analytical-engines",
+		});
+
+		const asked = await handlers.onDeleteAccount?.();
+		expect(asked).toEqual({
+			soleOwnerOf: [{ id: created.data?.id, name: "Analytical Engines" }],
+		});
+		expect(await exists()).toBe(true);
+		expect(onAccountDeleted).not.toHaveBeenCalled();
+
+		expect(
+			await handlers.onDeleteAccount?.([created.data?.id ?? ""]),
+		).toBeUndefined();
+		expect(await exists()).toBe(false);
+		expect(onAccountDeleted).toHaveBeenCalledOnce();
+	});
+
+	it("answers that a link was sent, where the server confirms a deletion by email", async () => {
+		const { handlers, onAccountDeleted, exists, mailed } =
+			await setupWithOrganizations({ confirmByEmail: true });
+
+		expect(await handlers.onDeleteAccount?.()).toEqual({
+			confirmByEmail: true,
+		});
+
+		expect(mailed[0]).toContain(encodeURIComponent("/goodbye"));
+		expect(await exists()).toBe(true);
+		expect(onAccountDeleted).not.toHaveBeenCalled();
+	});
+
+	it("asks who it is when the session signed in too long ago", async () => {
+		const { auth, handlers, exists } = await setupWithOrganizations();
+		const { adapter } = await auth.$context;
+		await adapter.updateMany({
+			model: "session",
+			where: [{ field: "token", operator: "ne", value: "" }],
+			update: { createdAt: new Date(Date.now() - 60 * 60 * 1000) },
+		});
+
+		await expect(handlers.onDeleteAccount?.()).rejects.toMatchObject({
+			name: "IdentityRequired",
+		});
+		expect(await exists()).toBe(true);
 	});
 });

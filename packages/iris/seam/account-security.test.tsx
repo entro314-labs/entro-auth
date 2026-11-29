@@ -2,9 +2,14 @@ import { passkey } from "@entro314labs/entro-auth-passkey";
 import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
 import {
 	emailOTPClient,
+	organizationClient,
 	twoFactorClient,
 } from "@entro314labs/entro-auth/client/plugins";
-import { emailOTP, twoFactor } from "@entro314labs/entro-auth/plugins";
+import {
+	emailOTP,
+	organization,
+	twoFactor,
+} from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { useCallback, useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -62,6 +67,9 @@ function SecurityPage({
 
 const passwordAndSessions: AccountSecurityOptions = {
 	sections: ["password", "sessions"],
+};
+const deleteAccountOnly: AccountSecurityOptions = {
+	sections: ["delete-account"],
 };
 const twoFactorByPasskey: AccountSecurityOptions = {
 	sections: ["two-factor"],
@@ -408,5 +416,66 @@ describe("Iris UI AccountSecurity on an Entro Auth client", () => {
 		await eventually(() =>
 			expect(page.textContent).not.toContain("First, is it you?"),
 		);
+	}, 20_000);
+
+	it("deletes the account of an organization's only owner after both questions", async () => {
+		const { client, auth } = await getTestInstance(
+			{
+				user: { deleteUser: { enabled: true } },
+				plugins: [organization({ confirmSoleOwnerDeletion: true })],
+			},
+			{
+				disableTestUser: true,
+				clientOptions: { plugins: [organizationClient(), cookieJar()] },
+			},
+		);
+		const { internalAdapter } = await auth.$context;
+		await auth.api.signUpEmail({ body: ada });
+		await client.signIn.email({ email: ada.email, password: ada.password });
+		await client.organization.create({
+			name: "Analytical Engines",
+			slug: "analytical-engines",
+		});
+		const exists = async () =>
+			(await internalAdapter.findUserByEmail(ada.email)) !== null;
+
+		const container = await render(
+			<SecurityPage client={client} options={deleteAccountOnly} />,
+		);
+		const page = document.body;
+		const question = () =>
+			eventually(() => {
+				const dialog = page.querySelector<HTMLElement>('[role="alertdialog"]');
+				if (!dialog) throw new Error("No question is open");
+				return dialog;
+			});
+
+		await press(container, "Delete account");
+		const first = await question();
+		expect(first.textContent).toContain("Delete your account?");
+		await press(first, "Delete account");
+
+		// The server holds it: the organization is named, and nothing is gone.
+		await eventually(() =>
+			expect(page.textContent).toContain(
+				"Leave this organization without an owner?",
+			),
+		);
+		const second = await question();
+		expect(second.textContent).toContain("Analytical Engines");
+		expect(await exists()).toBe(true);
+		const goOn = [...second.querySelectorAll("button")].find(
+			(button) => button.textContent === "Delete account anyway",
+		);
+		expect(goOn?.disabled).toBe(true);
+
+		await type(await field(second, "input"), "delete my account");
+		await eventually(() => expect(goOn?.disabled).toBe(false));
+		await press(second, "Delete account anyway");
+
+		await eventually(() =>
+			expect(container.textContent).toContain("Your account is deleted."),
+		);
+		expect(await exists()).toBe(false);
 	}, 20_000);
 });

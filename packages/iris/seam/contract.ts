@@ -43,6 +43,7 @@ export type Seam = [
 	Assert<Same<iris.IdentityWay, fork.IdentityWay>>,
 	Assert<Same<iris.AuthResult, fork.AuthResult>>,
 	Assert<Same<iris.SignUpResult, fork.SignUpResult>>,
+	Assert<Same<iris.DeleteAccountResult, fork.DeleteAccountResult>>,
 	Assert<Same<TwoFactorMethod, ForkTwoFactorMethod>>,
 	Assert<Fits<SignInHandlers, SignInProps>>,
 	// LoginCentered has no password step: it takes these of SignIn's handlers.
