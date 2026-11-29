@@ -837,6 +837,41 @@ describe("i18n plugin", async () => {
 	});
 });
 
+describe("a refusal that carries more than its words", async () => {
+	const { auth, signInWithTestUser, testUser } = await getTestInstance({
+		user: { deleteUser: { enabled: true } },
+		plugins: [
+			i18n({ translations: locales, defaultLocale: "en" }),
+			organization({ confirmSoleOwnerDeletion: true }),
+		],
+	});
+
+	it("is translated with the rest of its body kept", async () => {
+		const { headers } = await signInWithTestUser();
+		const created = await auth.api.createOrganization({
+			body: { name: "Kept", slug: "kept" },
+			headers,
+		});
+		headers.set("accept-language", "el");
+		const refused = await auth.handler(
+			new Request("http://localhost:3000/api/auth/delete-user", {
+				method: "POST",
+				headers: {
+					...Object.fromEntries(headers),
+					"content-type": "application/json",
+					origin: "http://localhost:3000",
+				},
+				body: JSON.stringify({ password: testUser.password }),
+			}),
+		);
+		expect(await refused.json()).toMatchObject({
+			code: "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION",
+			message: locales.el.YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION,
+			organizations: [{ id: created?.id, name: "Kept", slug: "kept" }],
+		});
+	});
+});
+
 describe("the page's language as one setting", async () => {
 	let pageLocale: string | null = "fr";
 	const mailed: string[] = [];
