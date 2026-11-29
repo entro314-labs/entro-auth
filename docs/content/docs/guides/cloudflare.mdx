@@ -41,6 +41,33 @@ export const auth = entroAuth({
 });
 ```
 
+### With the Vite plugin's `cloudflare.config.ts`
+
+Version 2 of `@cloudflare/vite-plugin` reads a `cloudflare.config.ts` and no Wrangler file, and deploys go through the `cf` CLI. There a value reaches `process.env` only when the Worker's configuration declares it. This was checked with `@cloudflare/vite-plugin` 2.0.0-rc.6 and `cf` 1.0.0-rc.6; both are release candidates, so read their own documentation if yours are newer.
+
+```ts title="cloudflare.config.ts"
+import { bindings, defineConfig } from "cf/config";
+
+export default defineConfig({
+  worker: {
+    name: "my-app",
+    compatibilityDate: "2026-08-01",
+    compatibilityFlags: ["nodejs_compat"],
+    env: {
+      ENTRO_AUTH_SECRET: bindings.secret(),
+      ENTRO_AUTH_URL: bindings.secret(),
+      DATABASE_URL: bindings.secret(),
+    },
+  },
+});
+```
+
+* In development the values come from `.env.local` beside the configuration. One that is in the file and not declared under `env` is absent from `process.env`, with no warning: the instance starts without its secret or its database address.
+* A deploy fails while a declared secret has no value on the Worker. Set the values first.
+* Setting a secret on a deployed Worker creates a new version and deploys it. Set several in one call rather than one at a time, so that no version runs with half of them.
+
+Declare every setting your `auth.ts` reads, the ones for plugins included (a captcha secret, a mail key, a provider's client secret).
+
 ## Client IP
 
 Requests to a Worker don't carry the client address in `X-Forwarded-For`, which Entro Auth reads by default. Without an address, [rate limiting](/docs/concepts/rate-limit) cannot tell visitors apart: it counts everybody in one bucket per path, so three wrong passwords by one person refuse sign in to everyone until the window has passed. Cloudflare puts the address in `CF-Connecting-IP` and replaces whatever a client sent there. The `cloudflare` plugin reads it:
