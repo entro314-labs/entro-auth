@@ -255,13 +255,12 @@ Held up, on a production build against a local database:
 
 - **Nine languages from one callback.** The application has no i18n framework; its sign-in pages take the language from `?locale=`. The form sends it in a request header, `i18n({ detection: ['callback'], getLocale })` reads the header and falls back to `Accept-Language`, and the mail callback reads the same header from the `request` it is handed. A browser whose `Accept-Language` is English got the form, the wrong-code refusal and the wrong-password refusal in Greek and French.
 - **A role that only an operator gives.** `user.additionalFields.role` with `input: false` and no default: signing up, the code sign-in that makes the account and `update-user` all refuse or ignore it (`FIELD_NOT_ALLOWED` from `update-user`), and a role changed in the database shows on the session already open at its next request, with no session to end.
-- **The library's tables in the second of two databases.** They went into the analytics database in a schema of their own, as one of the application's own versioned migrations: the CLI's output with `IF NOT EXISTS` added by hand, because the application's migration runner expects every file to be safe to run twice. Applied to an empty schema, over existing rows, and again.
+- **The library's tables in the second of two databases.** They went into the analytics database in a schema of their own, as one of the application's own versioned migrations, written to be safe to run twice because the application's migration runner expects that of every file. Applied to an empty schema, over existing rows, and again.
 - **A proxy that asks sign-in only when the request carries a session cookie.** Anonymous pages made no request to `/api/auth`, and the cookie test matches the prefixed name a secure origin uses.
 
 Still open:
 
-- **The i18n plugin has no client half.** The page knows the language and the server has to be told on every request. Here that is a header the application invented and a callback that reads it, and the mail callback works the language out a second time because it is handed the request, not what the plugin resolved. A client plugin that sends the locale, and the resolved locale on what mail callbacks receive, would make it one setting.
-- **`generate` output is not safe to run twice.** An application whose migrations must be idempotent edits every statement by hand. A flag for `IF NOT EXISTS` output would cover it.
+- **The i18n client plugin carries types only.** The page knows the language and the server has to be told on every request. Here that is a header the application invented and a callback that reads it, and the mail callback works the language out a second time because it is handed the request, not what the plugin resolved. A client plugin that sends the locale, and the resolved locale on what mail callbacks receive, would make it one setting.
 
 Not exercised:
 
@@ -271,6 +270,8 @@ Not exercised:
 Not the library's, worth knowing for the next one:
 
 - **A project whose production domain does not resolve is ported, not cut over.** The only domain on the hosting project and on the provider's production instance was not delegated, and the rename the repository had been through was not deployed. Check the domain before planning a cutover.
+- **`generate --if-not-exists` already writes statements that can be run again.** This port added `IF NOT EXISTS` by hand before finding the flag; the application's instructions name it now.
+- **`callback` alone leaves the refusals made before an endpoint in the default language** (the rate limit, the origin check), as the i18n page says. `header` goes after it here.
 - **A dead-code tool reports the CLI's config as an unused file** (nothing imports `auth.cli.ts`). List it as an entry point.
 - **The numbers the pages quote belong in a module both sides import.** How long a code lasts and the shortest password were written once in the server's configuration and once for the browser. A small module with no server imports holds them now.
 - **A gate read through a pipe reports the pipe.** `check | tail; echo $?` printed 0 while the format step had failed and the tests after it had not run. Read each step's own exit code, and compare with the main branch: here the format step fails there too, on three files the port did not touch.
