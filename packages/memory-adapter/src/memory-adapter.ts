@@ -5,7 +5,6 @@ import type {
 	JoinConfig,
 } from "@entro314labs/entro-auth-core/db/adapter";
 import { createAdapterFactory } from "@entro314labs/entro-auth-core/db/adapter";
-import { logger } from "@entro314labs/entro-auth-core/env";
 import {
 	insensitiveCompare,
 	insensitiveContains,
@@ -185,6 +184,12 @@ export const memoryAdapter = (
 				},
 			},
 			adapter: ({ getFieldName, getDefaultFieldName, options }) => {
+				/**
+				 * A table nobody listed starts empty, as one does in a database that
+				 * was just migrated. The adapter factory has already refused a model
+				 * the schema does not have, so this cannot hide a misspelt name.
+				 */
+				const tableOf = (model: string): any[] => (activeDb[model] ??= []);
 				const applySortToRecords = (
 					records: any[],
 					sortBy: { field: string; direction: "asc" | "desc" } | undefined,
@@ -245,14 +250,7 @@ export const memoryAdapter = (
 					select?: string[],
 				): any[] {
 					const baseRecords = (() => {
-						const table = activeDb[model];
-						if (!table) {
-							logger.error(
-								`[MemoryAdapter] Model ${model} not found in the DB`,
-								Object.keys(activeDb),
-							);
-							throw new Error(`Model ${model} not found`);
-						}
+						const table = tableOf(model);
 
 						const evalClause = (record: any, clause: CleanedWhere): boolean => {
 							const { field, value, operator, mode = "sensitive" } = clause;
@@ -398,14 +396,7 @@ export const memoryAdapter = (
 						// Add joined data
 						for (const [joinModel, joinAttr] of Object.entries(join)) {
 							const joinModelName = joinModel;
-							const joinTable = activeDb[joinModelName];
-							if (!joinTable) {
-								logger.error(
-									`[MemoryAdapter] JoinOption model ${joinModelName} not found in the DB`,
-									Object.keys(activeDb),
-								);
-								throw new Error(`JoinOption model ${joinModelName} not found`);
-							}
+							const joinTable = tableOf(joinModelName);
 
 							const matchingRecords = joinTable.filter(
 								(joinRecord: any) =>
@@ -443,10 +434,7 @@ export const memoryAdapter = (
 							// @ts-expect-error
 							data.id = reserveSerialId(model, activeDb[model]);
 						}
-						if (!activeDb[model]) {
-							activeDb[model] = [];
-						}
-						activeDb[model].push(data);
+						tableOf(model).push(data);
 						return data;
 					},
 					findOne: async ({ model, modelKey = model, where, select, join }) => {
@@ -531,7 +519,7 @@ export const memoryAdapter = (
 							);
 							return filteredRecords.length;
 						}
-						return activeDb[model]!.length;
+						return tableOf(model).length;
 					},
 					update: async ({ model, modelKey = model, where, update }) => {
 						// A singular mutation with an empty predicate is a no-op. Match-all
@@ -553,12 +541,12 @@ export const memoryAdapter = (
 						if (where.length === 0) {
 							return;
 						}
-						const table = activeDb[model]!;
+						const table = tableOf(model);
 						const res = convertWhereClause(where, model, modelKey);
 						activeDb[model] = table.filter((record) => !res.includes(record));
 					},
 					deleteMany: async ({ model, modelKey = model, where }) => {
-						const table = activeDb[model]!;
+						const table = tableOf(model);
 						const res = convertWhereClause(where, model, modelKey);
 						let count = 0;
 						activeDb[model] = table.filter((record) => {
@@ -571,7 +559,7 @@ export const memoryAdapter = (
 						return count;
 					},
 					consumeOne: async ({ model, modelKey = model, where }) => {
-						const table = activeDb[model]!;
+						const table = tableOf(model);
 						const matches = convertWhereClause(where, model, modelKey);
 						const target = matches[0];
 						if (!target) return null;
