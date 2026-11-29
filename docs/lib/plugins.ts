@@ -147,6 +147,12 @@ const pluginMeta: Record<
 		tagline:
 			"Tell another service when a session ends or an account is deleted",
 	},
+	"additional-emails": {
+		category: "Utility",
+		icon: "LogIn",
+		tagline:
+			"More verified addresses on an account than the one it signs in with",
+	},
 	outbox: {
 		category: "Utility",
 		icon: "LogIn",

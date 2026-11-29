@@ -1,5 +1,6 @@
 import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
 import { describe, expect, it } from "vitest";
+import { additionalEmails } from "../plugins/additional-emails";
 import { emailOTP } from "../plugins/email-otp";
 import { jwt } from "../plugins/jwt";
 import { organization } from "../plugins/organization";
@@ -32,6 +33,7 @@ const SERVER_ONLY_ENDPOINTS = [
 	"verifyJWT",
 	"enqueueOutboxEvent",
 	"deliverOutbox",
+	"listVerifiedEmails",
 ] as const;
 
 type RegisteredEndpoint = { path?: string };
@@ -46,6 +48,7 @@ describe("server-only endpoints", async () => {
 			}),
 			jwt(),
 			outbox(),
+			additionalEmails({ async sendVerificationCode() {} }),
 		],
 	});
 	const api = auth.api as unknown as Record<string, RegisteredEndpoint>;
