@@ -170,6 +170,8 @@ export const nl: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM: "Je mag dit team niet bijwerken",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "Je mag dit team niet verwijderen",
 	INVITATION_LIMIT_REACHED: "Uitnodigingslimiet bereikt",
+	INVITATION_EMAIL_NOT_SENT:
+		"De uitnodigingsmail kon niet worden verzonden, dus er is niemand uitgenodigd",
 	TEAM_MEMBER_LIMIT_REACHED: "Ledenlimiet van het team bereikt",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "Gebruiker is geen lid van het team",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

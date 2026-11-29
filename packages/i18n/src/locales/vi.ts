@@ -170,6 +170,7 @@ export const vi: TranslationDictionary = {
 		"Bạn không được phép cập nhật nhóm này",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "Bạn không được phép xóa nhóm này",
 	INVITATION_LIMIT_REACHED: "Đã đạt giới hạn lời mời",
+	INVITATION_EMAIL_NOT_SENT: "Không thể gửi email mời, vì vậy chưa ai được mời",
 	TEAM_MEMBER_LIMIT_REACHED: "Đã đạt giới hạn thành viên của nhóm",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM:
 		"Người dùng không phải là thành viên của nhóm",

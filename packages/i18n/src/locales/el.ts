@@ -179,6 +179,8 @@ export const el: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM:
 		"Δεν επιτρέπεται να διαγράψετε αυτή την ομάδα",
 	INVITATION_LIMIT_REACHED: "Συμπληρώθηκε το όριο προσκλήσεων",
+	INVITATION_EMAIL_NOT_SENT:
+		"Το email της πρόσκλησης δεν ήταν δυνατό να σταλεί, επομένως δεν προσκλήθηκε κανείς",
 	TEAM_MEMBER_LIMIT_REACHED: "Συμπληρώθηκε το όριο μελών της ομάδας",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "Ο χρήστης δεν είναι μέλος της ομάδας",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

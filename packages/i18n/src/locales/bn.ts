@@ -161,6 +161,8 @@ export const bn: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM: "আপনার এই টিম আপডেট করার অনুমতি নেই",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "আপনার এই টিম মোছার অনুমতি নেই",
 	INVITATION_LIMIT_REACHED: "আমন্ত্রণের সীমা পূর্ণ হয়েছে",
+	INVITATION_EMAIL_NOT_SENT:
+		"আমন্ত্রণের ইমেল পাঠানো যায়নি, তাই কাউকে আমন্ত্রণ জানানো হয়নি",
 	TEAM_MEMBER_LIMIT_REACHED: "টিমের সদস্য সীমা পূর্ণ হয়েছে",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "ব্যবহারকারী টিমের সদস্য নন",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

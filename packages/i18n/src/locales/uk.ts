@@ -174,6 +174,8 @@ export const uk: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM:
 		"Вам не дозволено видаляти цю команду",
 	INVITATION_LIMIT_REACHED: "Досягнуто ліміту запрошень",
+	INVITATION_EMAIL_NOT_SENT:
+		"Не вдалося надіслати лист із запрошенням, тому нікого не запрошено",
 	TEAM_MEMBER_LIMIT_REACHED: "Досягнуто ліміту учасників команди",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "Користувач не є учасником команди",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

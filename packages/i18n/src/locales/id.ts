@@ -173,6 +173,8 @@ export const id: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM:
 		"Anda tidak diizinkan menghapus tim ini",
 	INVITATION_LIMIT_REACHED: "Batas undangan telah tercapai",
+	INVITATION_EMAIL_NOT_SENT:
+		"Email undangan tidak dapat dikirim, sehingga tidak ada yang diundang",
 	TEAM_MEMBER_LIMIT_REACHED: "Batas anggota tim telah tercapai",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "Pengguna bukan anggota tim",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

@@ -163,6 +163,8 @@ export const hi: TranslationDictionary = {
 		"आपको इस टीम को अपडेट करने की अनुमति नहीं है",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "आपको इस टीम को हटाने की अनुमति नहीं है",
 	INVITATION_LIMIT_REACHED: "आमंत्रण सीमा पूरी हो चुकी है",
+	INVITATION_EMAIL_NOT_SENT:
+		"आमंत्रण ईमेल नहीं भेजा जा सका, इसलिए किसी को आमंत्रित नहीं किया गया",
 	TEAM_MEMBER_LIMIT_REACHED: "टीम के सदस्यों की सीमा पूरी हो चुकी है",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "उपयोगकर्ता टीम का सदस्य नहीं है",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:
