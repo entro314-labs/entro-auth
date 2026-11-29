@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-cli",
-  "version": "1.8.0-rc.10",
+  "version": "1.8.0-rc.11",
   "description": "The CLI for Entro Auth",
   "type": "module",
   "license": "MIT",
