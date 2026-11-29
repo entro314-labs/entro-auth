@@ -1632,7 +1632,7 @@ describe("canonical client metadata document registration", () => {
 			async (callback) => {
 				transactionAttempts += 1;
 				return originalTransaction(async (transactionAdapter) => {
-					vi.spyOn(transactionAdapter, "update").mockRejectedValueOnce(
+					vi.spyOn(transactionAdapter, "incrementOne").mockRejectedValueOnce(
 						uniqueCause,
 					);
 					return callback(transactionAdapter);
