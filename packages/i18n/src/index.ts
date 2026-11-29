@@ -289,7 +289,10 @@ export const i18n = <Locales extends string[]>(
 							return;
 						}
 
+						// The rest of the body goes with it: a refusal can carry more
+						// than its words, such as what it is about.
 						throw new APIError(returned.status, {
+							...(returned.body as Record<string, unknown>),
 							code: errorCode,
 							message: translation,
 							originalMessage: returned.message,
