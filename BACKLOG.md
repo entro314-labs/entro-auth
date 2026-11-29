@@ -108,10 +108,10 @@ Held up, first use in production:
 Fixed since:
 
 - **The memory adapter wanted a list per table before the first query.** A table that was not listed starts empty, in transactions too, so `memoryAdapter({})` is enough. A model the schema does not have is still refused by the adapter factory.
+- **Nothing public found or made an account by address from server code.** `auth.api.findOrCreateUser` (server-only) reads the winner's row when its insert is lost, leaves the address unverified and passes on a refusal from `validateUserInfo` or a `user.create.before` hook. Under a closed waitlist it is always refused for a new address, since the waitlist admits a new account only from the browser that opened an invitation; whether a server call should be let through there is open.
 
 Still open:
 
-- **Nothing public finds or makes an account by address from server code.** A webhook that provisions the buyer reaches into `(await auth.$context).internalAdapter` and has to know that `createUser` wants a provisioning source and that a concurrent delivery can lose the insert.
 - **The `database` option's type cannot be named from application code under a type-aware linter**: it reaches optional drivers (`bun:sqlite`) that are not installed, so the linter sees an error type where `tsc` with `skipLibCheck` sees none.
 - **GitHub as a connection only** (`disableImplicitSignUp`, `allowDifferentEmails`, a token read back with `getAccessToken({ accountId, userId })`) is configured and has not met GitHub.
 
@@ -155,10 +155,13 @@ Held up, first use in production:
 - **`listUserAccounts` and `listSessions` as the sign-in part of a data export**: ways in and signed-in devices, with no hash and no token to strip.
 - **The callbacks handed to the configuration loaded on demand** (`await import()` inside the hook), so the configuration module stays importable by the schema generator and by tests that have no application database.
 
+Fixed since:
+
+- **One address per account.** The `additionalEmails` plugin holds more verified addresses in a table of its own, each added by a code, never a sign-in or linking key; `auth.api.listVerifiedEmails` is what a claim is checked against.
+
 Still open:
 
-- **The application's side of a deletion and the account's deletion are two commits.** `beforeDelete` runs first and the library deletes afterwards on its own connection. If the second fails, the person keeps a sign-in whose application rows are gone. An application whose rows and the library's tables share a database has no way to put both in one transaction.
-- **One address per account.** An application that checked a claim against any of a person's verified addresses can only check the one. Nothing in the library holds a second, verified address without making it the sign-in address.
+- **The application's side of a deletion and the account's deletion are two commits.** `beforeDelete` runs first and the library deletes afterwards on its own connection. If the second fails, the person keeps a sign-in whose application rows are gone. An application whose rows and the library's tables share a database has no way to put both in one transaction. Since 2026-11-29 the `outbox` plugin can carry the application's side with retries; the two are still separate commits.
 - **Nothing sets `image` without a provider.** An application that offered "use my account photo" has no source left unless it builds an upload.
 
 Not the library's, worth knowing for the next one:
@@ -187,14 +190,11 @@ Fixed since:
 
 - **`listInvitations` answers as the caller, silently.** Documented: the organization page says the list is the caller's view and that a seat count belongs on the server, with `adapter.count` and a `where`.
 - **`adapter.findMany` stops at 100 rows, and an invitation that ran out kept the status `pending`.** The database page has a section on reading tables through the adapter (the limit, `count` with a `where`). `listInvitations` reports a pending invitation past its date as `expired`, and `listUserInvitations` leaves it out; the stored status is unchanged and nothing sweeps, so a query of one's own still compares `expiresAt`.
-
-Still open:
-
-- **A send that throws is logged and the request answers success.** `runInBackgroundOrAwait` awaits the send when there is no background handler, catches whatever it throws, and logs "Failed to run background task". For a code that is defensible (the answer does not depend on the address). For an invitation it is not: an authenticated admin is told "sent", a pending row holds a seat, and nobody received anything. The library gives the application no way to learn of it: `sendInvitationEmail` gets no context to withdraw the row with, and the caller of `createInvitation` gets the invitation back either way. The application here works around it: the callback leaves the invitation's id in a module-level set, and the route that called `createInvitation` looks for it, cancels the invitation through the adapter and answers an error. Wanted: the invitation routes fail (and store nothing) when the send throws and there is no background handler, or an `onSendError` the application can act in. Applies to every application already moved: a mail outage shows in the server log only.
-- **A new workspace's first member is announced before the workspace.** `afterAddMember` fires before `afterCreateOrganization`. An application whose membership row references its organization row gets a foreign-key failure unless the membership handler writes the organization first, so the member event has to carry the whole organization. Either order would do if it were documented; organization first is the one a relational application expects.
-- **A hook that throws after the library's write leaves the two sides apart.** `afterAddMember`, `afterCreateOrganization` and the rest run after the library has committed. When the application's write fails, sign-in holds a member the application does not. Same shape as the deletion item under funddaddy.
-- **`deleteUser` lets the only holder of the creator role go.** The role cannot be demoted or removed through the organization routes, but deleting the account removes the membership and leaves the organization with nobody who can manage it. Deleting an account also deletes the pending invitations it sent (the inviter column cascades), which invited people find out by a dead link.
-- **Anybody signed in can set their `image` to any address** through `update-user`. An application that renders it through an image optimizer with an allow-list (`next/image`) shows a broken picture for a host it does not name (and an error in development). The application here stopped copying it; the library could offer a validator for the field.
+- **A new workspace's first member was announced before the workspace.** Creating an organization now runs `afterCreateOrganization`, then `afterAddMember`, then `afterCreateTeam`, all after every write, so a mirrored member row can reference its organization row.
+- **A send that throws was logged and the request answered success.** For an invitation it now fails: where the send is awaited (no background handler) `inviteMember` answers 500 `INVITATION_EMAIL_NOT_SENT`, removes the row it made, puts back an invitation it had replaced, and does not run `afterCreateInvitation`; a failed resend keeps the earlier invitation and its date. A code is as before: the answer does not depend on the address. polarisai can drop its module-level set and its cancel-after-the-fact when it moves to this release.
+- **A hook that throws after the library's write leaves the two sides apart.** The `outbox` plugin is the place for that work: the hook records an event under an idempotency key, a handler does the application's write after the response, and a failure is retried (`auth.api.deliverOutbox` from a schedule). It is at least once and in no order, and the organization writes themselves are still not in a transaction: a process that dies between the library's write and the hook loses the event.
+- **`deleteUser` let the only holder of the creator role go.** `organization({ confirmSoleOwnerDeletion: true })` holds that deletion (and its emailed link) with 409 `YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION` and the organizations, until each is accepted through `organization.acknowledgeSoleOwnerDeletion`. Off by default; an administrator's `removeUser` is not held. Still open: deleting an account deletes the pending invitations it sent (the inviter column cascades).
+- **Anybody signed in could set their `image` to any address.** `user.imageValidator` takes a Standard Schema and is checked where the user row is written: a request that sets a refused picture answers 400, a provider's refused picture is left out and the sign-in goes on.
 
 Not the library's, worth knowing for the next one:
 
@@ -245,9 +245,9 @@ Held up, in production:
 - **`inferAdditionalFields<typeof auth>()` on the client**, so pages read `session.user.platformRole` typed.
 - **A session read that costs nothing for a request with no cookie.** The application's session helper returns "nobody" without instantiating sign-in when no session cookie is present, which is what scheduled routes and anonymous page views send.
 
-Still open:
+Fixed since:
 
-- **There is no directory API without the admin plugin.** Listing accounts, finding one by id and counting by a field are done through `$context.adapter`, which is documented as the plugin author's surface. An application that only needs "list my users" has to choose between the admin plugin (roles, bans and impersonation it did not ask for) and the adapter. A small read-only surface on `auth.api`, or a documented blessing of the adapter for this, would settle it.
+- **There was no directory API without the admin plugin.** `auth.api.findUserById`, `findUserByEmail`, `findUsers` and `countUsers`, with no HTTP route. iqrealty can move its admin list and lookups off `$context.adapter` when it moves to this release.
 
 Not the library's, worth knowing for the next one:
 
@@ -301,10 +301,7 @@ Fixed since:
 
 - **Nothing told another service that a session ended.** The `accountEvents` plugin posts `session.ended` and `user.deleted` as Standard Webhooks, from the plugin's own database hooks, so they sit beside the application's. A password change has no event of its own: no single hook sees the user and the password write together (a single update, a bulk update whose after-hook gets no row, and a create), so the docs point at `revokeSessionsOnPasswordReset`, which ends the sessions and sends one event each. The application still runs its own copy; it moves when it takes an rc that has the plugin.
 - **The Cloudflare guide did not say how the settings reach the Worker.** It has a section for a Worker configured by `cloudflare.config.ts`: declare each setting under `env`, what is silently absent in development, and that setting a secret deploys. Checked on `@cloudflare/vite-plugin` 2.0.0-rc.6 and `cf` 1.0.0-rc.6 only.
-
-Still open:
-
-- **`hooks` that fail cannot say so without failing the request.** A delivery that fails after a sign-out or a password change is logged by the application and swallowed, because throwing would tell the person their sign-out did not happen. A documented "after the response" queue with retries would be the honest place for it.
+- **`hooks` that failed could not say so without failing the request.** The `outbox` plugin keeps such work and retries it, and `accountEvents` delivers through it when it is configured (same `webhook-id`, signed anew each time). The mail application can replace its own signed events with the two when it moves to this release.
 
 Not the library's, worth knowing for the next one:
 
@@ -377,6 +374,7 @@ If the database refuses or never answers a passkey delete, for example because a
 - Where: the announcement in the account's claim (`packages/entro-auth/src/plugins/two-factor/claim.ts`, `removing` / `removingPasskey` / `removedPasskey`) and the delete guard (`packages/passkey/src/second-factor-guard.ts`, `PASSKEY_REMOVAL_PENDING`).
 - What it would take: a way to tell the two cases apart, such as a delete the database can be asked about afterwards, or adapters that run the claim and the delete in one transaction. Short of that, the options are a second announcement slot, so other passkeys can still be removed, and refusing sign-in with a marked passkey.
 - Added 2026-11-24.
+- Narrowed 2026-11-29: where the adapter runs transactions the delete gets one of its own. A statement the database refuses inside it is rolled back, so it is known not to be on its way: the announcement is withdrawn and the answer is 409 `PASSKEY_NOT_REMOVED`. What is left is a database without transactions, and a commit whose outcome is not known. The claim itself cannot share the transaction: other requests have to see it the moment it is taken.
 
 ## Found by the first dogfood (BizAtlas, 2026-11-24)
 
@@ -395,13 +393,16 @@ Unreleased until the next version is published; each has a changeset.
 
 BizAtlas moves onto the two packages once they are published: the change is saved as `.nope/entro-auth-packages.patch` in its `feat/entro-auth` worktree (9 files, 200 lines fewer), and was run in the Worker against packed tarballs.
 
-### Still open
+### Fixed since
 
 - **Correction:** an earlier version of this list said the first `generate` fails because the config imports `./auth-schema` before it exists. It does not: the CLI recognizes that import (`packages/cli/src/utils/get-config.ts`, `resolvesMissingOutputModule`), checked by running it. The claim was never tested during the dogfood.
 - **Tables could only land in `public`.** Fixed by the upstream sync of 2026-11-26: `drizzleAdapter(db, { provider: "pg", schemaName: "auth" })` makes `generate` write `pgSchema("auth")` and `authSchema.table(...)` (`packages/drizzle-adapter/src/generate-drizzle-schema.ts`, with tests). BizAtlas still keeps its tables in `public`; not moved.
+- **The built-in locales translated the 35 core codes only.** Fixed in `1.8.0-beta.15`: the packs cover every plugin code (237 messages), two-factor and passkey among them. BizAtlas can drop its own Greek for them (`app/web/src/server/auth-messages.ts`); not done.
+
+### Still open
+
 - **Round trips are unmeasured from Cloudflare.** A connection per request costs about seven before the first query (0.8 to 1.7 s from a laptop at 90 ms; about 5 s per mutating request there). Close: count them per endpoint and measure one deployed app, with and without Hyperdrive.
 - **The auth chunk of a Worker is 2.3 MB (512 KB compressed)**, with `/minimal`. Close: look at what it holds.
-- **The built-in locales translated the 35 core codes only.** Fixed in `1.8.0-beta.15`: the packs cover every plugin code (237 messages), two-factor and passkey among them. BizAtlas can drop its own Greek for them (`app/web/src/server/auth-messages.ts`); not done.
 - **`set-auth-jwt` is still signed on every `/get-session`** unless turned off. Documented now; changing the default would drift from upstream.
 
 ### Iris UI (its own repository)
@@ -451,6 +452,7 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **A provider account was linked before the second step was passed.** Closed by refusing, not by deferring: where a provider sign-in is held to the second step, a provider that is not linked yet is not linked to an account with two-factor on. The sign-in is refused with `PROVIDER_NOT_LINKED` and writes nothing, and the provider is linked from a signed-in session with `linkSocial`. Core marks the implicit link for the write (`setImplicitAccountLink`, `core/utils/auth-completion.ts`) and the two-factor plugin refuses it in `account.create.before`. The trade: such a person can no longer start with the provider and take the second step in the same sign-in. Deferring the link until the step passes would keep that, at the cost of a pending link stored with the challenge and replayed later; not built. Tested through every caller of the OAuth handler: `/callback/:id`, an ID token, One Tap, the OAuth proxy, and SSO by OIDC and by SAML. Each turns the refusal into its own redirect or JSON answer.
 - **A sign-in finished through the OAuth proxy was not held to the second step.** Its two endpoints were missing from `ALL_SIGN_IN_PATHS` (`plugins/two-factor/constant.ts`), found while checking every caller of the OAuth handler against that list. Both are in it now, with a test for each.
 - **The rest of what the i18n plugin answered in English.** The packs hold 294 messages now, with the API key and CIBA codes and the SSO plugin's seven declared ones. A refusal before any endpoint (rate limiter, origin check) is translated in the plugin's `onResponse`, which is handed the request and is now called for the rate limiter's answer too; that answer carries `TOO_MANY_REQUESTS`. Only the `header` and `cookie` strategies apply there.
+- **`next build` in `docs` failed** while prerendering, from `fumadocs-ui` 16.19.7. Fixed 2026-11-26, three causes: the version dropdown in the sidebar groups its tabs by the page tree, which it reads from the docs layout, and the sidebar is drawn beside that layout (it now gets the tree handed in); the blog used the Glass layout's table of contents, which now reads that layout's context (the blog draws its own from the generic pieces); and the `layout:` variant now matches a direct child of the layout only, so the blog's contents column had no width (the layout marker moved to the column's parent). Built, and both seen in headless Chrome; the search index upload that follows a build (`sync-typesense`) was not run.
 
 ### Security
 
@@ -458,16 +460,12 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 
 ### Sessions and step-up
 
-- **A re-link for more scopes needs a fresh session** because it goes through `/link-social`. Open: whether a provider that is already linked should be exempt.
-- **No endpoint sets a password from a fresh session.** `/change-password` needs the current one, and `setPassword` is server-only on purpose (documented, and pinned by `server-only-endpoints.test.ts`): over HTTP a session alone would add a credential. Left as it is; the docs now show the route an application writes around it. Open decision: whether to offer it over HTTP behind an option, held to a fresh session.
+- **A re-link for more scopes needed a fresh session.** Fixed 2026-11-29: going back to a provider with exactly one link needs none, and the signed state names that account; the callback refuses another account, or one unlinked meanwhile, with `account_does_not_match`. A provider that is not linked, a second account of the same provider, and the id-token path are as before.
+- **No endpoint set a password from a fresh session.** Fixed 2026-11-29: `emailAndPassword.allowSetPassword` serves `POST /set-password` for a session inside `freshAge` and an account with no password, held to the length limits, the breach check and the password rate limit. Off by default; `setPassword` stays server-only and pinned.
 
 ### Providers, OAuth and MCP
 
 - **An authorization request waiting at the login page resumes after any sign-in whose request carries `oauth_query`** (`sign-in-flow.mdx`); `oauthProviderClient` adds it. The earlier wording here was wrong: Nami's sign-in calls bypass the client, which is why only one path resumed. To check when Nami moves to the new beta: the social callback and the second step, through the client.
-
-### Docs site
-
-- **`next build` in `docs` failed** while prerendering, from `fumadocs-ui` 16.19.7. Fixed 2026-11-26, three causes: the version dropdown in the sidebar groups its tabs by the page tree, which it reads from the docs layout, and the sidebar is drawn beside that layout (it now gets the tree handed in); the blog used the Glass layout's table of contents, which now reads that layout's context (the blog draws its own from the generic pieces); and the `layout:` variant now matches a direct child of the layout only, so the blog's contents column had no width (the layout marker moved to the column's parent). Built, and both seen in headless Chrome; the search index upload that follows a build (`sync-typesense`) was not run.
 
 ### Adapters, CLI and i18n
 
