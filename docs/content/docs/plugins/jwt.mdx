@@ -116,7 +116,7 @@ if (token) {
 }
 ```
 
-`getJwt` answers `null` when nobody is signed in and throws when the server cannot be asked: the two are not the same, and treating a failing server as "signed out" sends people to sign in for nothing. The client drops the kept token after every request of its own that changes something (signing in, signing out, revoking a session), since any of them can change who is signed in. Call `forgetJwt()` when your API refuses the token.
+`getJwt` answers `null` when nobody is signed in and throws when the server cannot be asked: the two are not the same, and treating a failing server as "signed out" sends people to sign in for nothing. The client drops the kept token after every request of its own that changes something (signing in, signing out, revoking a session), since any of them can change who is signed in. It also drops it when the session the client holds comes to name someone else, or nobody: a sign-in or sign-out in another tab arrives that way, on a page that reads the session (`useSession`). Call `forgetJwt()` when your API refuses the token.
 
 <Callout type="warn">
   A token is good until it runs out, whatever happens to the session it was asked from: signing out, or revoking a session from another device, does not take back a token already issued. Keep `expirationTime` short (minutes) when the token is what your API trusts.

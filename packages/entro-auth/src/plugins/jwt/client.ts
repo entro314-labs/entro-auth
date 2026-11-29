@@ -7,6 +7,7 @@ import type {
 	EntroAuthClientPlugin,
 } from "@entro314labs/entro-auth-core";
 import type { JSONWebKeySet } from "jose";
+import { onSet } from "nanostores";
 import { PACKAGE_VERSION } from "../../version";
 import type { jwt } from "./index";
 
@@ -47,6 +48,18 @@ function expiryOf(token: string): number {
 	return 0;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null;
+}
+
+/** Who a session value names: its user and its session, or `null` for none. */
+function sessionKey(data: unknown): string | null {
+	if (!isRecord(data)) return null;
+	const user = isRecord(data.user) ? data.user.id : undefined;
+	const session = isRecord(data.session) ? data.session.id : undefined;
+	return `${String(user)} ${String(session)}`;
+}
+
 export const jwtClient = (options?: JwtClientOptions) => {
 	const jwksPath = options?.jwks?.jwksPath ?? "/jwks";
 	const renewBefore = (options?.renewBefore ?? 30) * 1000;
@@ -64,35 +77,8 @@ export const jwtClient = (options?: JwtClientOptions) => {
 		generation += 1;
 	};
 
-	return {
-		id: "entro-auth-client",
-		version: PACKAGE_VERSION,
-		$InferServerPlugin: {} as ReturnType<typeof jwt>,
-		pathMethods: {
-			[jwksPath]: "GET",
-		},
-		fetchPlugins: [
-			{
-				id: "jwt-token-cache",
-				name: "jwt-token-cache",
-				hooks: {
-					// Anything this client changes on the server may change who is
-					// signed in (sign-in, sign-out, a revoked session, a deleted
-					// account), and the kept token names the account it was issued
-					// for. It is dropped rather than worked out case by case.
-					onSuccess(context) {
-						if ((context.request.method ?? "GET").toUpperCase() !== "GET") {
-							forget();
-						}
-					},
-				},
-			},
-		],
-		getActions: (
-			$fetch: BetterFetch,
-			_$store: ClientStore,
-			_options: EntroAuthClientOptions | undefined,
-		) => ({
+	function actions($fetch: BetterFetch) {
+		return {
 			jwks: async (fetchOptions?: ClientFetchOption) => {
 				return await $fetch<JSONWebKeySet>(jwksPath, {
 					method: "GET",
@@ -157,7 +143,55 @@ export const jwtClient = (options?: JwtClientOptions) => {
 			forgetJwt: () => {
 				forget();
 			},
-		}),
+		};
+	}
+
+	return {
+		id: "entro-auth-client",
+		version: PACKAGE_VERSION,
+		$InferServerPlugin: {} as ReturnType<typeof jwt>,
+		pathMethods: {
+			[jwksPath]: "GET",
+		},
+		fetchPlugins: [
+			{
+				id: "jwt-token-cache",
+				name: "jwt-token-cache",
+				hooks: {
+					// Anything this client changes on the server may change who is
+					// signed in (sign-in, sign-out, a revoked session, a deleted
+					// account), and the kept token names the account it was issued
+					// for. It is dropped rather than worked out case by case.
+					onSuccess(context) {
+						if ((context.request.method ?? "GET").toUpperCase() !== "GET") {
+							forget();
+						}
+					},
+				},
+			},
+		],
+		getActions: (
+			$fetch: BetterFetch,
+			$store: ClientStore,
+			_options: EntroAuthClientOptions | undefined,
+		) => {
+			// A sign-in or sign-out in another tab reaches this one only as a new
+			// session, with no request of this client's to drop the token on.
+			// `onSet` watches the session without mounting it, so a page that
+			// never reads the session still asks for none.
+			const session = $store.atoms.session;
+			if (session) {
+				let known: string | null | undefined;
+				onSet(session, ({ newValue }) => {
+					const value: unknown = newValue;
+					if (!isRecord(value) || value.isPending) return;
+					const who = sessionKey(value.data);
+					if (known !== undefined && known !== who) forget();
+					known = who;
+				});
+			}
+			return actions($fetch);
+		},
 	} satisfies EntroAuthClientPlugin;
 };
 
