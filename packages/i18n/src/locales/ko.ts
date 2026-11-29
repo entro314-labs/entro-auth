@@ -402,4 +402,17 @@ export const ko: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "SAML 제공자를 찾을 수 없습니다",
 	CERT_SOURCE_MISSING:
 		"samlConfig에는 서명 인증서(cert 또는 idpMetadata.cert) 또는 idpMetadata.metadata XML 문서가 필요합니다.",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "도메인이 이미 확인되었습니다",
+	IDENTIFIER_TOO_LONG: "확인 식별자가 DNS 레이블 한도인 63자를 초과합니다",
+	NO_PENDING_VERIFICATION: "대기 중인 도메인 확인이 없습니다",
+	DOMAIN_VERIFICATION_FAILED:
+		"도메인 소유권을 확인할 수 없습니다. 나중에 다시 시도하세요",
+	INVALID_DOMAIN: "도메인이 올바르지 않습니다",
+	SSO_PROVIDER_CHANGED:
+		"요청을 처리하는 동안 SSO 공급자가 변경되었습니다. 공급자를 다시 불러온 뒤 다시 시도하세요",
+	SSO_PROVIDER_MUTATION_REJECTED: "SSO 공급자 변경은 허용되지 않습니다",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"SAML 서비스 공급자 메타데이터는 서명된 어설션을 요구해야 합니다",
+	SAML_INVALID_SP_METADATA: "SAML 서비스 공급자 메타데이터가 올바르지 않습니다",
 };

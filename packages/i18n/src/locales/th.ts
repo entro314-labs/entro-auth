@@ -376,4 +376,17 @@ export const th: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "ไม่พบผู้ให้บริการ SAML",
 	CERT_SOURCE_MISSING:
 		"samlConfig ต้องมีใบรับรองสำหรับลงนาม (cert หรือ idpMetadata.cert) หรือเอกสาร XML ของ idpMetadata.metadata",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "โดเมนได้รับการยืนยันแล้ว",
+	IDENTIFIER_TOO_LONG: "ตัวระบุการยืนยันยาวเกินขีดจำกัด 63 อักขระของป้ายกำกับ DNS",
+	NO_PENDING_VERIFICATION: "ไม่มีการยืนยันโดเมนที่รอดำเนินการ",
+	DOMAIN_VERIFICATION_FAILED:
+		"ไม่สามารถยืนยันความเป็นเจ้าของโดเมนได้ โปรดลองอีกครั้งในภายหลัง",
+	INVALID_DOMAIN: "โดเมนไม่ถูกต้อง",
+	SSO_PROVIDER_CHANGED:
+		"ผู้ให้บริการ SSO เปลี่ยนแปลงระหว่างดำเนินการตามคำขอ โปรดโหลดผู้ให้บริการใหม่แล้วลองอีกครั้ง",
+	SSO_PROVIDER_MUTATION_REJECTED: "ไม่อนุญาตให้เปลี่ยนแปลงผู้ให้บริการ SSO",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"เมทาดาทาของผู้ให้บริการ SAML ต้องกำหนดให้ assertion มีลายเซ็น",
+	SAML_INVALID_SP_METADATA: "เมทาดาทาของผู้ให้บริการ SAML ไม่ถูกต้อง",
 };

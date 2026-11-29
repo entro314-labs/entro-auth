@@ -428,4 +428,19 @@ export const sv: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "SAML-leverantör hittades inte",
 	CERT_SOURCE_MISSING:
 		"samlConfig kräver antingen ett signeringscertifikat (cert eller idpMetadata.cert) eller ett XML-dokument i idpMetadata.metadata.",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "Domänen har redan verifierats",
+	IDENTIFIER_TOO_LONG:
+		"Verifieringsidentifieraren överskrider DNS-etikettens gräns på 63 tecken",
+	NO_PENDING_VERIFICATION: "Det finns ingen väntande domänverifiering",
+	DOMAIN_VERIFICATION_FAILED:
+		"Det gick inte att verifiera ägandet av domänen. Försök igen senare",
+	INVALID_DOMAIN: "Ogiltig domän",
+	SSO_PROVIDER_CHANGED:
+		"SSO-leverantören ändrades medan begäran behandlades. Läs in leverantören igen och försök på nytt",
+	SSO_PROVIDER_MUTATION_REJECTED:
+		"Ändring av SSO-leverantören är inte tillåten",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"Metadata för SAML-tjänsteleverantören måste kräva signerade assertions",
+	SAML_INVALID_SP_METADATA: "Ogiltiga metadata för SAML-tjänsteleverantören",
 };

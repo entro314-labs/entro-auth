@@ -441,4 +441,19 @@ export const it: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "Provider SAML non trovato",
 	CERT_SOURCE_MISSING:
 		"samlConfig richiede un certificato di firma (cert o idpMetadata.cert) oppure un documento XML idpMetadata.metadata.",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "Il dominio è già stato verificato",
+	IDENTIFIER_TOO_LONG:
+		"L'identificatore di verifica supera il limite di 63 caratteri di un'etichetta DNS",
+	NO_PENDING_VERIFICATION: "Non c'è alcuna verifica del dominio in sospeso",
+	DOMAIN_VERIFICATION_FAILED:
+		"Impossibile verificare la proprietà del dominio. Riprova più tardi",
+	INVALID_DOMAIN: "Dominio non valido",
+	SSO_PROVIDER_CHANGED:
+		"Il provider SSO è cambiato mentre la richiesta era in corso. Ricarica il provider e riprova",
+	SSO_PROVIDER_MUTATION_REJECTED:
+		"La modifica del provider SSO non è consentita",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"I metadati del fornitore di servizi SAML devono richiedere asserzioni firmate",
+	SAML_INVALID_SP_METADATA: "Metadati del fornitore di servizi SAML non validi",
 };

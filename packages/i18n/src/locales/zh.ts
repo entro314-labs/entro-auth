@@ -354,4 +354,16 @@ export const zh: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "SAML 提供商未找到",
 	CERT_SOURCE_MISSING:
 		"samlConfig 需要签名证书（cert 或 idpMetadata.cert）或 idpMetadata.metadata XML 文档",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "域名已验证",
+	IDENTIFIER_TOO_LONG: "验证标识符超过了 DNS 标签 63 个字符的限制",
+	NO_PENDING_VERIFICATION: "没有待处理的域名验证",
+	DOMAIN_VERIFICATION_FAILED: "无法验证域名所有权，请稍后重试",
+	INVALID_DOMAIN: "域名无效",
+	SSO_PROVIDER_CHANGED:
+		"处理请求期间 SSO 提供商发生了变更，请重新加载提供商后重试",
+	SSO_PROVIDER_MUTATION_REJECTED: "不允许修改 SSO 提供商",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"SAML 服务提供商元数据必须要求断言带有签名",
+	SAML_INVALID_SP_METADATA: "SAML 服务提供商元数据无效",
 };

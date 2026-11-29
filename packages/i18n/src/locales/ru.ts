@@ -436,4 +436,18 @@ export const ru: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "Провайдер SAML не найден",
 	CERT_SOURCE_MISSING:
 		"Для samlConfig требуется сертификат подписи (cert или idpMetadata.cert) либо XML-документ idpMetadata.metadata.",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "Домен уже подтверждён",
+	IDENTIFIER_TOO_LONG:
+		"Идентификатор подтверждения превышает ограничение метки DNS в 63 символа",
+	NO_PENDING_VERIFICATION: "Нет ожидающего подтверждения домена",
+	DOMAIN_VERIFICATION_FAILED:
+		"Не удалось подтвердить владение доменом. Повторите попытку позже",
+	INVALID_DOMAIN: "Недопустимый домен",
+	SSO_PROVIDER_CHANGED:
+		"Провайдер SSO изменился во время выполнения запроса. Загрузите провайдера заново и повторите попытку",
+	SSO_PROVIDER_MUTATION_REJECTED: "Изменение провайдера SSO не разрешено",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"Метаданные поставщика услуг SAML должны требовать подписанных утверждений",
+	SAML_INVALID_SP_METADATA: "Недопустимые метаданные поставщика услуг SAML",
 };

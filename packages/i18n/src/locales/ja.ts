@@ -423,4 +423,18 @@ export const ja: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "SAML プロバイダーが見つかりません",
 	CERT_SOURCE_MISSING:
 		"samlConfig には、署名証明書（cert または idpMetadata.cert）か、idpMetadata.metadata の XML ドキュメントのいずれかが必要です。",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "ドメインはすでに確認済みです",
+	IDENTIFIER_TOO_LONG:
+		"確認用の識別子が DNS ラベルの上限である 63 文字を超えています",
+	NO_PENDING_VERIFICATION: "保留中のドメイン確認はありません",
+	DOMAIN_VERIFICATION_FAILED:
+		"ドメインの所有権を確認できませんでした。しばらくしてからもう一度お試しください",
+	INVALID_DOMAIN: "ドメインが無効です",
+	SSO_PROVIDER_CHANGED:
+		"リクエストの処理中に SSO プロバイダーが変更されました。プロバイダーを再読み込みして、もう一度お試しください",
+	SSO_PROVIDER_MUTATION_REJECTED: "SSO プロバイダーの変更は許可されていません",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"SAML サービスプロバイダーのメタデータは、署名付きアサーションを必須にする必要があります",
+	SAML_INVALID_SP_METADATA: "SAML サービスプロバイダーのメタデータが無効です",
 };

@@ -430,4 +430,18 @@ export const uk: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "Провайдера SAML не знайдено",
 	CERT_SOURCE_MISSING:
 		"Для samlConfig потрібен сертифікат підпису (cert або idpMetadata.cert) або XML-документ idpMetadata.metadata.",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "Домен уже підтверджено",
+	IDENTIFIER_TOO_LONG:
+		"Ідентифікатор підтвердження перевищує обмеження мітки DNS у 63 символи",
+	NO_PENDING_VERIFICATION: "Немає підтвердження домену, що очікує",
+	DOMAIN_VERIFICATION_FAILED:
+		"Не вдалося підтвердити володіння доменом. Спробуйте ще раз пізніше",
+	INVALID_DOMAIN: "Неприпустимий домен",
+	SSO_PROVIDER_CHANGED:
+		"Провайдер SSO змінився під час виконання запиту. Завантажте провайдера знову та спробуйте ще раз",
+	SSO_PROVIDER_MUTATION_REJECTED: "Змінювати провайдера SSO не дозволено",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"Метадані постачальника послуг SAML мають вимагати підписаних тверджень",
+	SAML_INVALID_SP_METADATA: "Неприпустимі метадані постачальника послуг SAML",
 };
