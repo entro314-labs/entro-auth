@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-test-utils",
-  "version": "1.8.0-rc.9",
+  "version": "1.8.0-rc.10",
   "description": "Testing utilities for Entro Auth adapter development",
   "type": "module",
   "license": "MIT",

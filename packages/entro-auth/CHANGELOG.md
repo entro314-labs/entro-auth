@@ -1,5 +1,19 @@
 # better-auth
 
+## 1.8.0-rc.10
+
+### Patch Changes
+
+- cb6e12c: A package that exports its auth instance builds with `declaration: true`. Under TypeScript 7 and a strict install (pnpm), `export const auth = entroAuth(...)` failed with TS2883 or TS4023 as soon as a plugin was configured, because the type of the instance named types of `zod`, `better-call` and `@simplewebauthn/server` that our packages did not export; the way out was to add `zod` to the application or to keep the instance private. The main package now exports the `zod` types an instance names, the core package exports `SchemaCheck`, the passkey package exports the three WebAuthn JSON types its endpoints answer with, the agent-auth package exports `BatchResponseItem`, and the device authorization endpoint no longer carries a `better-call` type that cannot be named. `@entro314labs/entro-auth-opsisid` now lists `better-call` as a peer dependency, as the other plugin packages do, where it used to carry a private copy of its types.
+- a138333: A field declared as a list of literals takes only a value from the list. `type: ["free", "paid"]` typed the field and nothing checked it, so a request could store any string in it through `/update-user` or sign-up. Such a value is now refused with 400 `VALIDATION_ERROR`; `null` and a missing value are as before. A value from a provider's `mapProfileToUser` or `getAccountFields` is held to the list too.
+- fb871f6: A signed-in client can ask which second steps its account has set up. `GET /two-factor/list-methods` (`authClient.twoFactor.listMethods()`, `auth.api.listTwoFactorMethods`) answers `{ methods }` with the list a held sign-in already carried as `twoFactorMethods`, and an empty one while two-factor is off. Until now only a sign-in was told, so a screen that asks "is it you?" had to offer every step the application offers. `loadAccountSecurity` of the Iris package uses it: `identityWays` names the authenticator app only for an account that set one up.
+- Updated dependencies [213a2be]
+- Updated dependencies [cb6e12c]
+  - @entro314labs/entro-auth-core@1.8.0-rc.10
+  - @entro314labs/entro-auth-kysely-adapter@1.8.0-rc.10
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.10
+  - @entro314labs/entro-auth-memory-adapter@1.8.0-rc.10
+
 ## 1.8.0-rc.9
 
 ### Patch Changes

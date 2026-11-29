@@ -1,5 +1,12 @@
 # @better-auth/core
 
+## 1.8.0-rc.10
+
+### Patch Changes
+
+- 213a2be: The `database` option is typed in an application that does not have Bun's types. Its type imported `Database` from `bun:sqlite` and `DatabaseSync` from `node:sqlite`; where either did not resolve, which is any application without `@types/bun`, the whole option became an error type: `database: 42` compiled, and a type-aware linter reported every use of the option as unsafe. The two are now described by the members Entro Auth reads (`BunSqliteDatabase`, `NodeSqliteDatabase`, exported beside `D1Database`), and a Bun or `node:sqlite` database is passed as before. An application that passed a value outside the documented ones may see a type error where it saw none; nothing changes at run time.
+- cb6e12c: A package that exports its auth instance builds with `declaration: true`. Under TypeScript 7 and a strict install (pnpm), `export const auth = entroAuth(...)` failed with TS2883 or TS4023 as soon as a plugin was configured, because the type of the instance named types of `zod`, `better-call` and `@simplewebauthn/server` that our packages did not export; the way out was to add `zod` to the application or to keep the instance private. The main package now exports the `zod` types an instance names, the core package exports `SchemaCheck`, the passkey package exports the three WebAuthn JSON types its endpoints answer with, the agent-auth package exports `BatchResponseItem`, and the device authorization endpoint no longer carries a `better-call` type that cannot be named. `@entro314labs/entro-auth-opsisid` now lists `better-call` as a peer dependency, as the other plugin packages do, where it used to carry a private copy of its types.
+
 ## 1.8.0-rc.9
 
 No changes in this release.

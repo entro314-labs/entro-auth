@@ -1,5 +1,9 @@
 # @entro314labs/entro-auth-cloudflare
 
+## 1.8.0-rc.10
+
+No changes in this release.
+
 ## 1.8.0-rc.9
 
 No changes in this release.

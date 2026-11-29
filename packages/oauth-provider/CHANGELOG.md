@@ -1,5 +1,11 @@
 # @better-auth/oauth-provider
 
+## 1.8.0-rc.10
+
+### Patch Changes
+
+- 72d3235: An authorization request survives a provider sign-in that is held to a second step. The request rode the provider's state to the callback, but a callback that ends without a session lands on the application's own page, which cannot send the signed query with the second step, so the person finished signing in and the client never got its code. The request is now kept in a signed cookie for ten minutes when a provider callback ends without a session, and the request that does create the session continues the authorization and clears it.
+
 ## 1.8.0-rc.9
 
 No changes in this release.
