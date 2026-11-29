@@ -104,6 +104,65 @@ describe("jwt client token", async () => {
 	});
 });
 
+/**
+ * Someone signs in as another person in a second tab. This tab made no
+ * request, so nothing dropped its token; all it gets is a new session.
+ */
+describe("jwt client token: a session that changed elsewhere", async () => {
+	const tokenRequests = vi.fn();
+	const { client, testUser, sessionSetter } = await getTestInstance(
+		{ plugins: [jwt({ jwt: { expirationTime: "5m" } })] },
+		{
+			clientOptions: {
+				plugins: [jwtClient()],
+				fetchOptions: {
+					onRequest(context) {
+						if (new URL(context.url).pathname.endsWith("/token")) {
+							tokenRequests();
+						}
+					},
+				},
+			},
+		},
+	);
+	const headers = new Headers();
+	const arrives = (
+		data: { user: { id: string }; session: { id: string } } | null,
+	) =>
+		client.$store.atoms.session!.set({
+			data,
+			error: null,
+			isPending: false,
+			isRefetching: false,
+			refetch: async () => {},
+		});
+
+	it("keeps the token while the session names the same person, and drops it when it names another", async () => {
+		await client.signIn.email(
+			{ email: testUser.email, password: testUser.password },
+			{ onSuccess: sessionSetter(headers) },
+		);
+		const first = await client.getJwt({ headers });
+		expect(first).toBeTypeOf("string");
+		tokenRequests.mockClear();
+
+		// The session this tab loads first, and the same one read again.
+		arrives({ user: { id: "u1" }, session: { id: "s1" } });
+		arrives({ user: { id: "u1" }, session: { id: "s1" } });
+		expect(await client.getJwt({ headers })).toBe(first);
+		expect(tokenRequests).not.toHaveBeenCalled();
+
+		arrives({ user: { id: "u2" }, session: { id: "s2" } });
+		await client.getJwt({ headers });
+		expect(tokenRequests).toHaveBeenCalledOnce();
+
+		// Signed out in the other tab.
+		arrives(null);
+		await client.getJwt({ headers });
+		expect(tokenRequests).toHaveBeenCalledTimes(2);
+	});
+});
+
 describe("jwt client token: a failing server", async () => {
 	const { client } = await getTestInstance(
 		{
