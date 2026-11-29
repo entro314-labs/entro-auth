@@ -22,4 +22,16 @@ export * from "./utils";
 export type * from "better-call";
 export type { JSONWebKeySet, JWTPayload } from "jose";
 export type * from "zod";
+// An application that exports its auth instance has the compiler write the
+// instance's type down, and that type names these. `export type * from "zod"`
+// reaches them only as members of `z.core`, which the compiler does not take
+// as a name it can use; without them the export fails with TS2883 unless the
+// application depends on `zod` itself.
+export type {
+	$loose,
+	$strict,
+	$strip,
+	$ZodType,
+	$ZodTypeInternals,
+} from "zod/v4/core";
 export { APIError } from "./api";

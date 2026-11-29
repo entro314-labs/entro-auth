@@ -27,6 +27,14 @@ declare module "@entro314labs/entro-auth-core" {
 	}
 }
 
+// The endpoints of this plugin answer with these, so they are part of the type
+// of an auth instance. An application that exports its instance names them
+// through this package, since it does not depend on `@simplewebauthn/server`.
+export type {
+	AuthenticationResponseJSON,
+	PublicKeyCredentialCreationOptionsJSON,
+	PublicKeyCredentialRequestOptionsJSON,
+} from "@simplewebauthn/server";
 export type { AndroidAssetLink } from "./android";
 export { androidAssetLinks, androidPasskeyOrigin } from "./android";
 export {

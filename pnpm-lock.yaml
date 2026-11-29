@@ -1341,6 +1341,9 @@ importers:
 
   packages/opsisid:
     dependencies:
+      better-call:
+        specifier: catalog:peer
+        version: 1.4.6(zod@4.6.7)
       jose:
         specifier: ^6.2.18
         version: 6.2.18
