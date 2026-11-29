@@ -16,7 +16,10 @@ import { SocialProviderListEnum } from "@entro314labs/entro-auth-core/social-pro
 
 import * as z from "zod";
 import { getAwaitableValue } from "../../context/helpers";
-import { shouldBindAccountCookieToSessionUser } from "../../context/store-capabilities";
+import {
+	hasServerAccountStore,
+	shouldBindAccountCookieToSessionUser,
+} from "../../context/store-capabilities";
 import {
 	getAccountCookie,
 	setAccountCookie,
@@ -121,6 +124,26 @@ export const listUserAccounts = createAuthEndpoint(
 		const accounts = await c.context.internalAdapter.findAccounts(
 			session.user.id,
 		);
+		// Without a database the provider account lives in a signed cookie.
+		// Only the instance that handled the sign-in also holds it in memory,
+		// so any other one lists it from the cookie. With a database the rows
+		// are the record, and a cookie is never listed beside them.
+		if (
+			!hasServerAccountStore(c.context.options) &&
+			c.context.options.account?.storeAccountCookie
+		) {
+			const accountCookie = await getAccountCookie(c);
+			if (
+				accountCookie &&
+				matchesAccountSelection(c, accountCookie, {
+					resolvedUserId: session.user.id,
+					selection: { useAccountCookie: true },
+				}) &&
+				!accounts.some((account) => account.id === accountCookie.id)
+			) {
+				accounts.push(accountCookie);
+			}
+		}
 		return c.json(
 			accounts.map((a) => {
 				const { scope, ...parsed } = parseAccountOutput(c.context.options, a);
