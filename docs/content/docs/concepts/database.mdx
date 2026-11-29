@@ -882,7 +882,7 @@ export const auth = entroAuth({
 });
 ```
 
-The sign-in answers 403 with that code and message, and no session exists afterwards. Returning `false` aborts as well, with a generic error.
+The sign-in answers 403 with that code and message, and no session exists afterwards. Returning `false` from that hook refuses too, with the library's own answer: 401 `FAILED_TO_CREATE_SESSION`.
 
 #### 2. After Hook
 
