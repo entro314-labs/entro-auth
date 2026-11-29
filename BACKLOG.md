@@ -336,22 +336,32 @@ Not the library's, worth knowing for the next one:
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:
 
+Fixed since:
+
 - **`verifyJWT` answered "not valid" when it could not read the keys.** Fixed 2026-11-29: a failed key read throws, and `null` means only a token that was checked and refused. Entrolytics can go back to `auth.api.verifyJWT` when it moves to this release; not done.
 - **A refused token said nothing above debug level, and the issuer is `baseURL` to the character.** Fixed 2026-11-29: a token refused for its issuer or audience is logged at warn with both values, and the JWT page says the two are `baseURL` exactly as written.
-- **The instance's type cannot be written down.** A package that exports `entroAuth(...)` with `declaration: true` fails under TypeScript 7 with TS2883 (the inferred type names `zod` internals from this package's dependencies). Entrolytics exports a small interface of its own and keeps the instance private. To lift: export a nameable type for an instance, or say so where the monorepo set-up is described.
 - **"A code first, a password later" was a supported shape that the docs did not show.** Documented 2026-11-29 on the email OTP page, with what happens to a password set before the address was proven.
 - **Refusing a session from `databaseHooks.session.create.before` worked and was not documented.** Documented 2026-11-29 on the database page, and pinned by a test (`db/db.test.ts`).
+
+Still open:
+
+- **The instance's type cannot be written down.** A package that exports `entroAuth(...)` with `declaration: true` fails under TypeScript 7 with TS2883 (the inferred type names `zod` internals from this package's dependencies). Entrolytics exports a small interface of its own and keeps the instance private. To lift: export a nameable type for an instance, or say so where the monorepo set-up is described.
 
 ## Found by adding passkeys to Nami (2026-11-26)
 
 Nami got passkeys on the web and the phone on `1.8.0-rc.3` (sign in, manage, and sign up with one in place of a password). What it had to build for want of it here:
 
+Fixed since:
+
 - **No passkey client for a native app.** Fixed 2026-11-26: `passkeyClient({ ceremony })` takes the app's own sheet (`create` and `get`), so the client's actions work without `navigator.credentials`; `passkeyCeremonyEnded` is how the sheet says it was closed. The docs showed `passkeyClient()` beside the Expo client as if it ran natively; that section is rewritten. Run against the server with a software authenticator, beside the real Expo client (`packages/expo/test/passkey-ceremony.test.ts`): the challenge cookie goes through its store, signed in and signed out. Not on a device, and Nami still uses its own calls.
 - **The options carried no `hints`.** Fixed 2026-11-26: `registration.hints` and `authentication.hints` on the plugin, and `hints` on `addPasskey` and `signIn.passkey` for one call. `preferredAuthenticatorType` of the options generator was not used: it also sets `authenticatorAttachment`, which restricts where a hint only orders.
-- **The Iris sign-up handlers have no passkey in place of a password.** Nami's order: the emailed code proves the address (a passkey carries none), then the session it opens adds the passkey, and no password is set. The handler has to leave a step for making the passkey from a button, since a browser may refuse to open the sheet that long after the click.
 - **A sheet the person closed came back as a failure, under three codes.** Fixed 2026-11-26: the client tags the error where the ceremony threw (`reason`: `"cancelled"` or `"already-registered"`) and `getPasskeyCeremonyEnd(error)` reads it. The codes are unchanged, so `signIn.passkey` still codes a browser without WebAuthn or a lost request as `AUTH_CANCELLED`; those carry no reason.
 - **Removing a passkey asked for no fresh session; adding one does.** Fixed 2026-11-26: `/passkey/delete-passkey` answers 403 `SESSION_NOT_FRESH` from a stale session (off where `session.freshAge` is 0). The Iris block already asks "is it you?" for it. An account without a password answers with the emailed code only where the app has `emailOTP` and sets `emailCode`; BizAtlas has no mail sender, so a provider-only account there signs in again before it can remove a passkey. Nami can drop its own before-hook for it when it moves to this release.
 - **Naming an Android app took two encodings of one certificate.** Fixed 2026-11-26: `androidPasskeyOrigin` gives the `android:apk-key-hash:` origin and `androidAssetLinks` the statement for `assetlinks.json`, both from the fingerprint as Play Console prints it. Checked against the encoding Android documents, not against a device.
+
+Still open:
+
+- **The Iris sign-up handlers have no passkey in place of a password.** Nami's order: the emailed code proves the address (a passkey carries none), then the session it opens adds the passkey, and no password is set. The handler has to leave a step for making the passkey from a button, since a browser may refuse to open the sheet that long after the click.
 
 Not a fault: `/two-factor/passkey-options` and `/two-factor/verify-passkey` are registered whatever `secondFactor` says, and refuse when it is off.
 
@@ -359,13 +369,18 @@ Not a fault: `/two-factor/passkey-options` and `/two-factor/verify-passkey` are 
 
 Both moved without a schema change: BizAtlas from beta.11, Nami from beta.12.
 
+Fixed since:
+
 - **An account with two-factor on cannot add a provider unless the app offers linking.** The refusal of an unlinked provider (`PROVIDER_NOT_LINKED`) leaves `linkSocial` as the only way, and Nami had `/link-social` in `disabledPaths` (opened and given a screen on both apps the same day; BizAtlas got providers and the Iris connections section). The upgrade guide says so, and since 2026-11-26 a warning at start-up does too, when a social provider is configured, provider sign-ins are held to the second step and `/link-social` is in `disabledPaths`. It does not look at providers that plugins add (generic OAuth, SSO).
 - **A native app could not tell that refusal from any other.** Fixed 2026-11-26: the Expo client read the held-back mark and the cookie from the address the browser returned to, and dropped `error`. `signIn.social` and `linkSocial` now resolve with `error` and `errorDescription` in their data. It needs an `errorCallbackURL` of the app's own, under `callbackURL`: Android resolves the browser session only for an address that starts with it. Nami's phone does not read it yet.
 - **The Iris handlers named no address for a refused provider return.** Fixed 2026-11-26: `signInHandlers`, `signUpHandlers` and `accountSecurityHandlers` take `errorCallbackURL`. Released in `1.8.0-rc.3`; BizAtlas dropped its own `onProvider` and `onConnect` for it.
 - **The Iris `AccountSecurity` block could not answer `SESSION_NOT_FRESH`.** Fixed 2026-11-26, in three places: the block asks "is it you?" in a dialog and makes the change again (Iris UI `17584ea`, live on its site); `loadAccountSecurity` answers `identityWays` and `accountSecurityHandlers` answers `onConfirmIdentity`; and a passkey used from a signed-in session of an account with two-factor on now renews the session, which it did not. An account with no password and no two-factor (made through a provider, or with a passkey) had no way to answer; since 2026-11-26 `emailCode` in the options offers a code sent to its address (`emailOtp.renewSession`), in the handlers here and in the block (Iris UI branch `feat/identity-email-code`, merged to its local `main`, not pushed). Still open: and which second steps an account set up is not told to a signed-in client, so the block offers the ones the app offers.
+- **The release.** npm asks for an approval on every publish and every `dist-tag add`; `scripts/entro-publish.mjs` publishes directly with a token that is let past the second factor, and stages for one approval otherwise. The direct path ran for `1.8.0-rc.3`: 21 packages, no approval.
+
+Still open:
+
 - **The seam tests sometimes end with a stray error.** About one full run in four reports an unhandled `AbortError: The animation was canceled`, from Motion on happy-dom while a test's page is cleared. No test fails, and it happens without the newest tests too. Open: clear the page after its animations have settled, or have the environment swallow that one rejection.
 - **Upstream tests written for the standalone approval endpoints fail when taken alone.** Not a fault here, a note for the next sync: `next` carries the adapted forms.
-- **The release.** npm asks for an approval on every publish and every `dist-tag add`; `scripts/entro-publish.mjs` publishes directly with a token that is let past the second factor, and stages for one approval otherwise. The direct path ran for `1.8.0-rc.3`: 21 packages, no approval.
 
 ## A passkey whose delete the database does not confirm stays marked
 
@@ -398,6 +413,7 @@ BizAtlas moves onto the two packages once they are published: the change is save
 - **Correction:** an earlier version of this list said the first `generate` fails because the config imports `./auth-schema` before it exists. It does not: the CLI recognizes that import (`packages/cli/src/utils/get-config.ts`, `resolvesMissingOutputModule`), checked by running it. The claim was never tested during the dogfood.
 - **Tables could only land in `public`.** Fixed by the upstream sync of 2026-11-26: `drizzleAdapter(db, { provider: "pg", schemaName: "auth" })` makes `generate` write `pgSchema("auth")` and `authSchema.table(...)` (`packages/drizzle-adapter/src/generate-drizzle-schema.ts`, with tests). BizAtlas still keeps its tables in `public`; not moved.
 - **The built-in locales translated the 35 core codes only.** Fixed in `1.8.0-beta.15`: the packs cover every plugin code (237 messages), two-factor and passkey among them. BizAtlas can drop its own Greek for them (`app/web/src/server/auth-messages.ts`); not done.
+- **In Iris UI and live on its site (2026-11-25):** `SignupForm` takes `productUpdatesChoice` and `terms` to leave those parts out, and `email` to start with an invited address; `SignIn` and `SignupForm` take `labels.showPassword` / `labels.hidePassword`; `SignIn` takes `resume` and opens on its second step for a sign-in that came back held; a `Waitlist` block joins the waitlist. Seam tests in `packages/iris/seam` render each against a real server.
 
 ### Still open
 
@@ -407,7 +423,6 @@ BizAtlas moves onto the two packages once they are published: the change is save
 
 ### Iris UI (its own repository)
 
-- **In Iris UI and live on its site (2026-11-25):** `SignupForm` takes `productUpdatesChoice` and `terms` to leave those parts out, and `email` to start with an invited address; `SignIn` and `SignupForm` take `labels.showPassword` / `labels.hidePassword`; `SignIn` takes `resume` and opens on its second step for a sign-in that came back held; a `Waitlist` block joins the waitlist. Seam tests in `packages/iris/seam` render each against a real server.
 - **Default labels are sample copy from the owner's other products**, on purpose (Iris UI `docs/demo-world.md`): "Sign in to CapyDB", "CapyDB member", another product's name in the SignupForm region label, "Remembered for 30 days". An app that overrides only some labels ships the rest, and Entro Auth sessions last 7 days by default, not 30. Open question for the design system: neutral words when a block runs real handlers, or a note in each block's docs to replace them all.
 - **`shadcn add` stops at an overwrite prompt** when a block shares a file with what is installed; `--yes` does not answer it, and without a terminal the command ends there (`yes n |` gets past it).
 - **To confirm by hand:** with the fields filled by browser automation, the first click on "Create account" submitted nothing and the second did. Possibly a layout shift on blur.
@@ -453,15 +468,12 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 - **A sign-in finished through the OAuth proxy was not held to the second step.** Its two endpoints were missing from `ALL_SIGN_IN_PATHS` (`plugins/two-factor/constant.ts`), found while checking every caller of the OAuth handler against that list. Both are in it now, with a test for each.
 - **The rest of what the i18n plugin answered in English.** The packs hold 294 messages now, with the API key and CIBA codes and the SSO plugin's seven declared ones. A refusal before any endpoint (rate limiter, origin check) is translated in the plugin's `onResponse`, which is handed the request and is now called for the rate limiter's answer too; that answer carries `TOO_MANY_REQUESTS`. Only the `header` and `cookie` strategies apply there.
 - **`next build` in `docs` failed** while prerendering, from `fumadocs-ui` 16.19.7. Fixed 2026-11-26, three causes: the version dropdown in the sidebar groups its tabs by the page tree, which it reads from the docs layout, and the sidebar is drawn beside that layout (it now gets the tree handed in); the blog used the Glass layout's table of contents, which now reads that layout's context (the blog draws its own from the generic pieces); and the `layout:` variant now matches a direct child of the layout only, so the blog's contents column had no width (the layout marker moved to the column's parent). Built, and both seen in headless Chrome; the search index upload that follows a build (`sync-typesense`) was not run.
+- **A re-link for more scopes needed a fresh session.** Fixed 2026-11-29: going back to a provider with exactly one link needs none, and the signed state names that account; the callback refuses another account, or one unlinked meanwhile, with `account_does_not_match`. A provider that is not linked, a second account of the same provider, and the id-token path are as before.
+- **No endpoint set a password from a fresh session.** Fixed 2026-11-29: `emailAndPassword.allowSetPassword` serves `POST /set-password` for a session inside `freshAge` and an account with no password, held to the length limits, the breach check and the password rate limit. Off by default; `setPassword` stays server-only and pinned.
 
 ### Security
 
 - **A provider profile with an unverified email is refused only where the provider is configured with `requireEmailVerification`.** The option exists per provider (`concepts/oauth.mdx`) and is off by default, so the earlier wording here (nothing requires it) was wrong. Nami can replace its `databaseHooks.user.create.before` refusal with it. Open: whether the default should be on.
-
-### Sessions and step-up
-
-- **A re-link for more scopes needed a fresh session.** Fixed 2026-11-29: going back to a provider with exactly one link needs none, and the signed state names that account; the callback refuses another account, or one unlinked meanwhile, with `account_does_not_match`. A provider that is not linked, a second account of the same provider, and the id-token path are as before.
-- **No endpoint set a password from a fresh session.** Fixed 2026-11-29: `emailAndPassword.allowSetPassword` serves `POST /set-password` for a session inside `freshAge` and an account with no password, held to the length limits, the breach check and the password rate limit. Off by default; `setPassword` stays server-only and pinned.
 
 ### Providers, OAuth and MCP
 
