@@ -454,6 +454,7 @@ function getDefaultSpecialRules() {
 					path.startsWith("/sign-in") ||
 					path.startsWith("/sign-up") ||
 					path.startsWith("/change-password") ||
+					path === "/set-password" ||
 					path.startsWith("/change-email") ||
 					// A password checked for a live session is a guess at a
 					// credential, as a sign-in is.

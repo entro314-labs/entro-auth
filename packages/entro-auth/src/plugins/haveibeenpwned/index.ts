@@ -104,7 +104,7 @@ export interface HaveIBeenPwnedOptions {
 	/**
 	 * Paths to check for password
 	 *
-	 * @default ["/sign-up/email", "/change-password", "/reset-password", "/email-otp/reset-password", "/phone-number/reset-password", "/admin/create-user", "/admin/set-user-password"]
+	 * @default ["/sign-up/email", "/change-password", "/set-password", "/reset-password", "/email-otp/reset-password", "/phone-number/reset-password", "/admin/create-user", "/admin/set-user-password"]
 	 */
 	paths?: string[];
 	/**
@@ -119,6 +119,7 @@ export const haveIBeenPwned = (options?: HaveIBeenPwnedOptions | undefined) => {
 	const paths = options?.paths || [
 		"/sign-up/email",
 		"/change-password",
+		"/set-password",
 		"/reset-password",
 		"/email-otp/reset-password",
 		"/phone-number/reset-password",

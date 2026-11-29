@@ -330,49 +330,103 @@ export const changePassword = createAuthEndpoint(
 	},
 );
 
+/**
+ * Gives an account that has no password its first one. A second call is
+ * refused: changing a password asks for the old one, at `/change-password`.
+ */
+async function storeFirstPassword(
+	ctx: GenericEndpointContext,
+	userId: string,
+	newPassword: string,
+): Promise<void> {
+	assertPasswordNotTooShort(ctx, newPassword);
+	assertPasswordNotTooLong(ctx, newPassword);
+
+	const account =
+		await ctx.context.internalAdapter.findCredentialAccount(userId);
+	if (account?.password) {
+		throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.PASSWORD_ALREADY_SET);
+	}
+	const passwordHash = await ctx.context.password.hash(newPassword);
+	if (!account) {
+		await ctx.context.internalAdapter.linkAccount({
+			userId,
+			providerId: "credential",
+			accountId: userId,
+			password: passwordHash,
+		});
+		return;
+	}
+	await ctx.context.internalAdapter.updateAccount(account.id, {
+		password: passwordHash,
+	});
+}
+
+const setPasswordBody = z.object({
+	/**
+	 * The new password to set
+	 */
+	newPassword: z.string().meta({
+		description: "The new password to set is required",
+	}),
+});
+
 export const setPassword = createAuthEndpoint.serverOnly(
 	{
 		method: "POST",
-		body: z.object({
-			/**
-			 * The new password to set
-			 */
-			newPassword: z.string().meta({
-				description: "The new password to set is required",
-			}),
-		}),
+		body: setPasswordBody,
 		use: [sensitiveSessionMiddleware],
 	},
 	async (ctx) => {
-		const { newPassword } = ctx.body;
-		const session = ctx.context.session;
-		assertPasswordNotTooShort(ctx, newPassword);
-		assertPasswordNotTooLong(ctx, newPassword);
-
-		const account = await ctx.context.internalAdapter.findCredentialAccount(
-			session.user.id,
+		await storeFirstPassword(
+			ctx,
+			ctx.context.session.user.id,
+			ctx.body.newPassword,
 		);
-		const passwordHash = await ctx.context.password.hash(newPassword);
-		if (!account) {
-			await ctx.context.internalAdapter.linkAccount({
-				userId: session.user.id,
-				providerId: "credential",
-				accountId: session.user.id,
-				password: passwordHash,
-			});
-			return ctx.json({
-				status: true,
+		return ctx.json({
+			status: true,
+		});
+	},
+);
+
+/**
+ * The same over HTTP, for an account screen. It is not there unless
+ * `emailAndPassword.allowSetPassword` is on, and it asks for a session that
+ * signed in recently: a session alone, however old, must not be enough to
+ * add a way into the account.
+ */
+export const setInitialPassword = createAuthEndpoint(
+	"/set-password",
+	{
+		method: "POST",
+		operationId: "setInitialPassword",
+		body: setPasswordBody,
+		metadata: {
+			openapi: {
+				operationId: "setInitialPassword",
+				description:
+					"Set a first password for an account that has none. Needs a fresh session, and `emailAndPassword.allowSetPassword`",
+			},
+		},
+	},
+	async (ctx) => {
+		if (!ctx.context.options.emailAndPassword?.allowSetPassword) {
+			throw APIError.fromStatus("NOT_FOUND");
+		}
+		const session = await getSessionFromCtx(ctx, {
+			disableCookieCache: true,
+		});
+		if (!session) {
+			throw APIError.from("UNAUTHORIZED", {
+				message: "Unauthorized",
+				code: "UNAUTHORIZED",
 			});
 		}
-		if (!account.password) {
-			await ctx.context.internalAdapter.updateAccount(account.id, {
-				password: passwordHash,
-			});
-			return ctx.json({
-				status: true,
-			});
-		}
-		throw APIError.from("BAD_REQUEST", BASE_ERROR_CODES.PASSWORD_ALREADY_SET);
+		assertFreshSession(ctx, session.session);
+		await storeFirstPassword(ctx, session.user.id, ctx.body.newPassword);
+		return ctx.json({
+			status: true,
+		});
 	},
 );
 
