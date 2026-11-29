@@ -1,5 +1,15 @@
 # better-auth
 
+## 1.8.0-rc.11
+
+### Patch Changes
+
+- 77569b5: The declaration of an application that imports only `@entro314labs/entro-auth/minimal` no longer names types through the core package. Such an application built with `declaration: true`, but its declaration file read `import("@entro314labs/entro-auth-core").AuthContext` and three more, which a package that does not depend on the core cannot resolve: those types were `any` to whoever imported the declaration. The minimal entry now exports the core's types, so they are named through it.
+- @entro314labs/entro-auth-core@1.8.0-rc.11
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.11
+  - @entro314labs/entro-auth-kysely-adapter@1.8.0-rc.11
+  - @entro314labs/entro-auth-memory-adapter@1.8.0-rc.11
+
 ## 1.8.0-rc.10
 
 ### Patch Changes

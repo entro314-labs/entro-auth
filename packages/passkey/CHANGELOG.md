@@ -1,5 +1,9 @@
 # @better-auth/passkey
 
+## 1.8.0-rc.11
+
+No changes in this release.
+
 ## 1.8.0-rc.10
 
 ### Patch Changes
