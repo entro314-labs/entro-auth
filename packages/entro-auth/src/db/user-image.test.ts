@@ -4,6 +4,7 @@ import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import * as z from "zod";
 import { signJWT } from "../crypto";
+import { emailOTP } from "../plugins/email-otp";
 import { getTestInstance } from "../test-utils/test-instance";
 import { DEFAULT_SECRET } from "../utils/constants";
 
@@ -97,6 +98,37 @@ describe("user.imageValidator", async () => {
 			"Pictures come from our own host",
 		]);
 		expect(answers[1]).toEqual(answers[0]);
+	});
+
+	it("refuses a picture sent with a sign-in code without using the code up", async () => {
+		let code = "";
+		const otp = await getTestInstance({
+			user: {
+				imageValidator: z.string().startsWith("https://images.example.com/"),
+			},
+			plugins: [
+				emailOTP({
+					async sendVerificationOTP(data) {
+						code = data.otp;
+					},
+				}),
+			],
+		});
+		const email = "code-and-picture@example.com";
+		await otp.auth.api.sendVerificationOTP({
+			body: { email, type: "sign-in" },
+		});
+
+		await expect(
+			otp.auth.api.signInEmailOTP({
+				body: { email, otp: code, image: "https://elsewhere.example/d.png" },
+			}),
+		).rejects.toMatchObject({ body: { code: "VALIDATION_ERROR" } });
+
+		const signedIn = await otp.auth.api.signInEmailOTP({
+			body: { email, otp: code, image: "https://images.example.com/d.png" },
+		});
+		expect(signedIn.user.image).toBe("https://images.example.com/d.png");
 	});
 
 	it("signs a person in through a provider and leaves out a picture it refuses", async () => {
