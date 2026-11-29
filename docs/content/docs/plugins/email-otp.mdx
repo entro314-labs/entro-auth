@@ -265,6 +265,32 @@ Then, use the `resetPassword()` method to reset the user's password.
 
 If the new password is rejected, for example by the [Have I Been Pwned](/docs/plugins/have-i-been-pwned) plugin, the OTP isn't consumed and can be used again. If a later step of the reset fails, such as revoking sessions or saving the password, the OTP stays usable only when transactions are enabled for your database adapter and verification values are stored in the database. That is the default without secondary storage; with [secondary storage](/docs/concepts/database#secondary-storage), set [`verification.storeInDatabase: true`](/docs/reference/options#verification). A wrong OTP still counts toward [`allowedAttempts`](#options).
 
+### A Code First, a Password Later
+
+An application can let every account start by proving its address and leave a password as something a person adds afterwards. Enable passwords with their sign-up closed, beside this plugin:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+        disableSignUp: true, // [!code highlight]
+    },
+    plugins: [
+        emailOTP({
+            async sendVerificationOTP({ email, otp, type }) {
+                // send the code
+            },
+        }),
+    ],
+});
+```
+
+* An account is made by [signing in with a code](#sign-in-with-otp), so it never exists under an address nobody proved. `/sign-up/email` is refused.
+* An account that has no password gets one through [Reset Password with OTP](#reset-password-with-otp): the code proves the address again and `/email-otp/reset-password` stores the password. The same two calls change a forgotten one, so "set a password" and "I forgot it" are one screen.
+* From then on the person signs in with either.
+
+If password sign-up stays open instead, an account can exist under an address its owner never confirmed. When the owner then signs in with a code, the password and the sessions that predate that proof are removed, so whoever set them keeps no way in.
+
 ### Change Email with OTP
 
 To allow users to change their email with OTP, first enable the `changeEmail` feature, which is disabled by default. Set `changeEmail.enabled` to `true`:
