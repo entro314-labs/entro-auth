@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-api-key",
-  "version": "1.8.0-rc.8",
+  "version": "1.8.0-rc.9",
   "description": "API Key plugin for Entro Auth.",
   "type": "module",
   "license": "MIT",

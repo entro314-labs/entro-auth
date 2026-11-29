@@ -1,5 +1,11 @@
 # @better-auth/i18n
 
+## 1.8.0-rc.9
+
+### Patch Changes
+
+- 21c2685: The Japanese, Korean and Thai wording of the "only owner of an organization" refusal reads more naturally. The three messages added in 1.8.0-rc.8 are translated in all 23 locales; none has been reviewed by a native speaker.
+
 ## 1.8.0-rc.8
 
 ### Minor Changes

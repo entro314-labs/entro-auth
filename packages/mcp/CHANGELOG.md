@@ -1,5 +1,11 @@
 # @better-auth/mcp
 
+## 1.8.0-rc.9
+
+### Patch Changes
+
+- @entro314labs/entro-auth-oauth-provider@1.8.0-rc.9
+
 ## 1.8.0-rc.8
 
 ### Patch Changes
