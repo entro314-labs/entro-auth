@@ -210,6 +210,8 @@ export const auth = entroAuth({
 });
 ```
 
+When an organization is created, the library first writes everything (the organization, its creator's membership and, with teams enabled, the default team) and then runs the after hooks in the order of what they announce: `afterCreateOrganization`, `afterAddMember`, `afterCreateTeam`. An application that mirrors these into tables of its own can let the member row reference the organization row.
+
 #### Member Hooks
 
 Control member operations within organizations.

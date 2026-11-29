@@ -19,6 +19,7 @@ import type {
 	InferOrganization,
 	InferTeam,
 	Member,
+	Team,
 	TeamMember,
 } from "../schema";
 import type { OrganizationOptions } from "../types";
@@ -192,6 +193,7 @@ export const createOrganization = <O extends OrganizationOptions>(
 				| (Member & InferAdditionalFieldsFromPluginOptions<"member", O, false>)
 				| undefined;
 			let teamMember: TeamMember | null = null;
+			let createdTeam: Team | null = null;
 			let data = {
 				userId: user.id,
 				organizationId: organization.id,
@@ -215,13 +217,6 @@ export const createOrganization = <O extends OrganizationOptions>(
 				}
 			}
 			member = await adapter.createMember(data);
-			if (options?.organizationHooks?.afterAddMember) {
-				await options?.organizationHooks.afterAddMember({
-					member,
-					user,
-					organization,
-				});
-			}
 			if (
 				options?.teams?.enabled &&
 				options.teams.defaultTeam?.enabled !== false
@@ -253,25 +248,36 @@ export const createOrganization = <O extends OrganizationOptions>(
 						ctx,
 					)) || (await adapter.createTeam(teamData));
 
+				createdTeam = defaultTeam;
 				teamMember = await adapter.findOrCreateTeamMember({
 					teamId: defaultTeam.id,
 					userId: user.id,
 				});
-
-				if (options?.organizationHooks?.afterCreateTeam) {
-					await options?.organizationHooks.afterCreateTeam({
-						team: defaultTeam,
-						user,
-						organization,
-					});
-				}
 			}
 
+			// Every write is done before the first of these runs, and they run in
+			// the order of what they announce: the organization, then its first
+			// member, then its first team. An application that mirrors them into
+			// tables of its own can then let each row reference the one before.
 			if (options?.organizationHooks?.afterCreateOrganization) {
 				await options?.organizationHooks.afterCreateOrganization({
 					organization,
 					user,
 					member,
+				});
+			}
+			if (options?.organizationHooks?.afterAddMember) {
+				await options?.organizationHooks.afterAddMember({
+					member,
+					user,
+					organization,
+				});
+			}
+			if (createdTeam && options?.organizationHooks?.afterCreateTeam) {
+				await options.organizationHooks.afterCreateTeam({
+					team: createdTeam,
+					user,
+					organization,
 				});
 			}
 

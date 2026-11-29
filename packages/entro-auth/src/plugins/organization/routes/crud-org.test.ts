@@ -513,6 +513,46 @@ describe("organization hooks", async () => {
 		expect(afterCreateOrganization).toHaveBeenCalled();
 	});
 
+	it("announces a new organization before its first member and its first team", async () => {
+		const order: string[] = [];
+		let teamsSeenByOrganizationHook = -1;
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [
+				organization({
+					teams: { enabled: true },
+					organizationHooks: {
+						afterCreateOrganization: async ({ organization }) => {
+							order.push("afterCreateOrganization");
+							// What this hook saw before the order changed is still there.
+							const { adapter } = await auth.$context;
+							teamsSeenByOrganizationHook = await adapter.count({
+								model: "team",
+								where: [{ field: "organizationId", value: organization.id }],
+							});
+						},
+						afterAddMember: async () => {
+							order.push("afterAddMember");
+						},
+						afterCreateTeam: async () => {
+							order.push("afterCreateTeam");
+						},
+					},
+				}),
+			],
+		});
+		const { headers } = await signInWithTestUser();
+		await auth.api.createOrganization({
+			body: { name: "test", slug: "test" },
+			headers,
+		});
+		expect(order).toEqual([
+			"afterCreateOrganization",
+			"afterAddMember",
+			"afterCreateTeam",
+		]);
+		expect(teamsSeenByOrganizationHook).toBe(1);
+	});
+
 	it("should apply beforeAddMember hook", async () => {
 		const beforeAddMember = vi.fn();
 		const { auth, signInWithTestUser } = await getTestInstance({
