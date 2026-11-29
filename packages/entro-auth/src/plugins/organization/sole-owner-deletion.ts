@@ -5,7 +5,7 @@ import {
 } from "@entro314labs/entro-auth-core/api";
 import { APIError } from "@entro314labs/entro-auth-core/error";
 import * as z from "zod";
-import { freshSessionMiddleware, getSessionFromCtx } from "../../api";
+import { getSessionFromCtx, sensitiveSessionMiddleware } from "../../api";
 import { ORGANIZATION_ERROR_CODES } from "./error-codes";
 import { parseRoleList } from "./roles";
 import type { Member, Organization } from "./schema";
@@ -106,8 +106,10 @@ export const acknowledgeSoleOwnerDeletion = <O extends OrganizationOptions>(
 						"The organizations the person accepts leaving without an owner",
 				}),
 			}),
-			// As for the deletion itself: a session that has only just signed in.
-			use: [freshSessionMiddleware],
+			// A live session, read from the database. It need not be a fresh one:
+			// this authorizes nothing by itself, and a deletion confirmed by a
+			// password or an emailed link does not ask for one either.
+			use: [sensitiveSessionMiddleware],
 			metadata: {
 				openapi: {
 					description:

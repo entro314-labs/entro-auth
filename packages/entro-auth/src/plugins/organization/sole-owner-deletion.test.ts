@@ -91,6 +91,30 @@ describe("deleting the account of an organization's only owner", async () => {
 		expect(await exists(owner.email)).toBe(false);
 	});
 
+	it("takes the acknowledgement from a session too old to count as fresh, as a deletion by password does", async () => {
+		const owner = await person("old-session@example.com");
+		const org = await newOrganization(owner.headers, "old-session");
+		vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+		try {
+			// Two days on: past the default freshAge, inside the session's life.
+			vi.setSystemTime(Date.now() + 2 * 24 * 60 * 60 * 1000);
+			const acknowledged =
+				await client.organization.acknowledgeSoleOwnerDeletion({
+					organizationIds: [org.id],
+					fetchOptions: { headers: owner.headers },
+				});
+			expect(acknowledged.error).toBeNull();
+			const deleted = await client.deleteUser({
+				password: owner.password,
+				fetchOptions: { headers: owner.headers },
+			});
+			expect(deleted.error).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
+		expect(await exists(owner.email)).toBe(false);
+	});
+
 	it("does not ask when somebody else holds the creator role too", async () => {
 		const owner = await person("co-owner-a@example.com");
 		const other = await person("co-owner-b@example.com");
