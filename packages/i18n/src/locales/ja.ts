@@ -136,7 +136,7 @@ export const ja: TranslationDictionary = {
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"唯一のオーナーであるため、組織を退出できません",
 	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
-		"あなたは組織の唯一のオーナーです。アカウントを削除する前に、オーナーのいない状態になってもよいことを確認してください",
+		"唯一のオーナーになっている組織があります。アカウントを削除する前に、その組織にオーナーがいなくなることを確認してください",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"オーナーを残さずに組織を退出することはできません",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:

@@ -131,7 +131,7 @@ export const ko: TranslationDictionary = {
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"유일한 소유자는 조직을 떠날 수 없습니다",
 	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
-		"귀하는 조직의 유일한 소유자입니다. 계정을 삭제하기 전에 조직이 소유자 없이 남아도 된다는 것을 확인하세요",
+		"조직의 유일한 소유자입니다. 계정을 삭제하기 전에 조직에 소유자가 없어져도 되는지 확인하세요",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"소유자를 남기지 않고는 조직을 떠날 수 없습니다",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "이 멤버를 삭제할 권한이 없습니다",
