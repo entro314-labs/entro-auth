@@ -185,6 +185,29 @@ await auth.api.setPassword({
 });
 ```
 
+To offer this in an account screen without a route of your own, turn `emailAndPassword.allowSetPassword` on. `POST /set-password` then does the same from the browser, for a session that is [fresh](/docs/concepts/session-management#session-freshness):
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+        allowSetPassword: true, // [!code highlight]
+    },
+});
+```
+
+```ts title="set-password.ts"
+const { error } = await authClient.setInitialPassword({
+    newPassword: "new-password",
+});
+```
+
+* An account that already has a password answers `PASSWORD_ALREADY_SET`; changing one is `changePassword`, which asks for the old one.
+* A session older than `session.freshAge` answers 403 `SESSION_NOT_FRESH`: ask the person to sign in again first. Where `freshAge` is 0 no session is ever asked to be recent, so a session of any age can set the password; leave the option off there.
+* The password is held to the length limits, to the [Have I Been Pwned](/docs/plugins/have-i-been-pwned) check, and to the rate limit of the other password routes.
+
+Without the option the route does not exist.
+
 ### Verify Password
 
 The `verifyPassword` function allows you to verify a user's current password. This is useful for confirming user identity before performing sensitive operations like updating security settings. This function can only be called from the server.
@@ -693,7 +716,7 @@ Linking a social provider adds a way of signing in, so `linkSocial` needs a [fre
   ```
 
 <Callout>
-  `setPassword` can't be called from the client for security reasons: a session alone would be enough to add a password to an account that has none. To offer it in an account screen, call it from a route of your own, and first check there that the session signed in recently (compare `session.createdAt` from `auth.api.getSession` against your own limit) or ask for another proof.
+  `setPassword` can't be called from the client for security reasons: a session alone would be enough to add a password to an account that has none. To offer it in an account screen, turn on [`emailAndPassword.allowSetPassword`](#set-password), which serves it over HTTP for a fresh session, or call it from a route of your own that first checks that the session signed in recently or asks for another proof.
 </Callout>
 
 ### Account Unlinking

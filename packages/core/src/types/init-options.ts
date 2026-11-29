@@ -903,6 +903,18 @@ export type EntroAuthOptions = {
 				 */
 				autoSignIn?: boolean;
 				/**
+				 * Serve `POST /set-password`, which gives an account that has no
+				 * password its first one from a session that signed in recently
+				 * (`session.freshAge`). Off by default: `auth.api.setPassword` is
+				 * then the only way, from your own server code.
+				 *
+				 * Where `session.freshAge` is 0 no session is ever asked to be
+				 * recent, and a session of any age can set the password.
+				 *
+				 * @default false
+				 */
+				allowSetPassword?: boolean;
+				/**
 				 * Whether to revoke all of the user's sessions when resetting the
 				 * password. For sessions stored in the database, revocation and
 				 * the password change run in one transaction when transactions are
