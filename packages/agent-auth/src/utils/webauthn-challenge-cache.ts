@@ -64,8 +64,18 @@ export class WebAuthnChallengeCache {
 				this.sweepTimer = null;
 			}
 		}, 60_000);
-		if (typeof this.sweepTimer === "object" && "unref" in this.sweepTimer) {
-			this.sweepTimer.unref();
+		// A timer is an object with `unref` on Node.js and Bun and a number in
+		// a browser or a Worker, and which of the two the compiler sees depends
+		// on the libraries of the program this file is checked in. Read as
+		// `unknown`, the test holds in every one of them.
+		const timer: unknown = this.sweepTimer;
+		if (
+			typeof timer === "object" &&
+			timer !== null &&
+			"unref" in timer &&
+			typeof timer.unref === "function"
+		) {
+			timer.unref();
 		}
 	}
 }
