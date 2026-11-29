@@ -1086,8 +1086,14 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 		}),
 		rateLimit: [
 			{
+				// The tight limit is for the paths that take a code or a password.
+				// Listing the account's steps is a read a page makes on every
+				// load; it keeps the limit every other path has.
 				pathMatcher(path) {
-					return path.startsWith("/two-factor/");
+					return (
+						path.startsWith("/two-factor/") &&
+						path !== "/two-factor/list-methods"
+					);
 				},
 				window: 10,
 				max: 3,
