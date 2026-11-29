@@ -189,6 +189,16 @@ export const waitlist = (options: WaitlistOptions) => {
 	}
 
 	/**
+	 * An account the application makes of its own accord, which is not
+	 * somebody signing up: an administrator's `createUser`, and the server-only
+	 * `findOrCreateUser`, which no request can reach. A sign-up made through
+	 * `auth.api` is still a sign-up, and is held to the invitation.
+	 */
+	const applicationsOwn = (ctx: GenericEndpointContext) =>
+		ctx.path === "/admin/create-user" ||
+		(ctx as { operationId?: unknown }).operationId === "findOrCreateUser";
+
+	/**
 	 * Inviting, listing and removing over HTTP are for a signed-in user the
 	 * application says may manage the list. A call from server code carries
 	 * no request, and is the application's own.
@@ -225,11 +235,12 @@ export const waitlist = (options: WaitlistOptions) => {
 								 * plugin that signs people up needs no rule of its own.
 								 *
 								 * Left alone: a user made outside a request (your own
-								 * code calling the adapter), and one an administrator
-								 * makes through the admin plugin.
+								 * code calling the adapter), one an administrator makes
+								 * through the admin plugin, and one your server code
+								 * provisions with `auth.api.findOrCreateUser`.
 								 */
 								async before(user, context) {
-									if (!context || context.path === "/admin/create-user") {
+									if (!context || applicationsOwn(context)) {
 										return;
 									}
 									const invitation = await invitationFor(context, user.email);
@@ -245,7 +256,7 @@ export const waitlist = (options: WaitlistOptions) => {
 									return { data: { ...user, emailVerified: true } };
 								},
 								async after(user, context) {
-									if (!context || context.path === "/admin/create-user") {
+									if (!context || applicationsOwn(context)) {
 										return;
 									}
 									const invitation = await invitationFor(context, user.email);

@@ -159,15 +159,30 @@ describe("find or create, when the insert is lost", async () => {
 	});
 });
 
-describe("find or create, where the application refuses the account", async () => {
+describe("find or create, where sign-up is by invitation only", async () => {
 	const { auth, db } = await getTestInstance(
 		{ plugins: [waitlist({ async sendInvitation() {} })] },
 		{ disableTestUser: true },
 	);
 
-	it("answers with the refusal, not with nobody", async () => {
+	it("makes the account: the call is the application's own, as an administrator's is", async () => {
+		const { user, created } = await auth.api.findOrCreateUser({
+			body: { email: "provisioned@example.com" },
+		});
+		expect(created).toBe(true);
+		// No invitation came back from that address, so nothing proved it.
+		expect(user.emailVerified).toBe(false);
+	});
+
+	it("still holds a sign-up made from server code to the invitation", async () => {
 		await expect(
-			auth.api.findOrCreateUser({ body: { email: "uninvited@example.com" } }),
+			auth.api.signUpEmail({
+				body: {
+					email: "uninvited@example.com",
+					password: "a-long-enough-password",
+					name: "Uninvited",
+				},
+			}),
 		).rejects.toMatchObject({ body: { code: "INVITATION_REQUIRED" } });
 		expect(
 			await db.findOne({

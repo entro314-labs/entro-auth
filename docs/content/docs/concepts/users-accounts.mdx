@@ -480,7 +480,7 @@ const { user, created } = await auth.api.findOrCreateUser({
 
 * Two calls for one new address both get the same account; the one whose insert lost reads the winner's row and answers `created: false`.
 * The call does not prove the address. A new account is unverified, and the person proves the address the first time they sign in with a code or a link. `name`, `image` and `data` are used for a new account only.
-* Whatever decides who may have an account decides here too: `validateUserInfo` (which is told `method: "server"`), a `user.create.before` hook, a closed [waitlist](/docs/plugins/waitlist). Its refusal is thrown as it is. A closed waitlist refuses every new address here: it admits a new account only from the browser that opened its invitation, which a server call is not.
+* Whatever decides who may have an account decides here too: `validateUserInfo` (which is told `method: "server"`) and a `user.create.before` hook. Its refusal is thrown as it is. A hook can tell this call by `ctx.operationId === "findOrCreateUser"`. The waitlist plugin lets it through, closed or not, as it does an administrator's `createUser`: provisioning from your server is not somebody signing up.
 * Call it outside a database transaction of your own. After a lost insert the transaction it ran in cannot be read from on PostgreSQL.
 
 ## Accounts

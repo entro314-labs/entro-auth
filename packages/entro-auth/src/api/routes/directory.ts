@@ -105,6 +105,10 @@ export const countUsers = createAuthEndpoint.serverOnly(
 export const findOrCreateUser = createAuthEndpoint.serverOnly(
 	{
 		method: "POST",
+		// What a hook can tell this call by. It has no path, and a rule on who
+		// may have an account may want to let the application's own
+		// provisioning through, as the waitlist does.
+		operationId: "findOrCreateUser",
 		body: z.object({
 			email: z.email(),
 			/** For a new account only; an existing one keeps its own. */
