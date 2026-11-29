@@ -1,5 +1,11 @@
 # @better-auth/memory-adapter
 
+## 1.8.0-rc.8
+
+### Patch Changes
+
+- 5c129b3: The memory adapter starts a table that was not listed as an empty one. `memoryAdapter({})` now works: a read, count, join or delete on a table the store did not name answered `Model user not found`, so an application's tests had to build the store from the schema first. A model the schema does not have is still refused.
+
 ## 1.8.0-rc.7
 
 No changes in this release.
