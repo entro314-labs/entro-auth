@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { entroAuth } from "../../auth/full";
 import { getTestInstance } from "../../test-utils/test-instance";
+import { outbox } from "../outbox";
 import type { AccountEvent } from ".";
 import { accountEvents } from ".";
 
@@ -185,5 +186,48 @@ describe("account events", () => {
 					String(message).includes("no `session.ended` event is sent"),
 			),
 		).toBe(true);
+	});
+
+	it("keeps a delivery the receiver refused and sends it again under the same id, when the outbox is there", async () => {
+		const refused = receiver(503);
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [outbox(), accountEvents({ url: RECEIVER, secret: SECRET })],
+		});
+		const { headers } = await signInWithTestUser();
+
+		// The sign-out goes through whatever the receiver says.
+		await expect(auth.api.signOut({ headers })).resolves.toMatchObject({
+			success: true,
+		});
+		expect(refused).toHaveLength(1);
+
+		vi.unstubAllGlobals();
+		const taken = receiver();
+		vi.useFakeTimers({ now: Date.now(), toFake: ["Date"] });
+		try {
+			vi.setSystemTime(Date.now() + 31_000);
+			expect(await auth.api.deliverOutbox({})).toMatchObject({
+				delivered: 1,
+				remaining: 0,
+			});
+		} finally {
+			vi.useRealTimers();
+		}
+
+		const [first] = refused;
+		const [again] = taken;
+		expect(again?.event).toEqual(first?.event);
+		expect(again?.headers.get("webhook-id")).toBe(
+			first?.headers.get("webhook-id"),
+		);
+		// Signed anew for the time it was sent.
+		const timestamp = again?.headers.get("webhook-timestamp");
+		expect(Number(timestamp)).toBeGreaterThan(
+			Number(first?.headers.get("webhook-timestamp")),
+		);
+		const expected = createHmac("sha256", KEY)
+			.update(`${again?.headers.get("webhook-id")}.${timestamp}.${again?.body}`)
+			.digest("base64");
+		expect(again?.headers.get("webhook-signature")).toBe(`v1,${expected}`);
 	});
 });
