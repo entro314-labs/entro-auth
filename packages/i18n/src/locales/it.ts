@@ -291,6 +291,8 @@ export const it: TranslationDictionary = {
 		"Questo account ha la verifica in due passaggi attiva. Accedi con la tua password, oppure con una passkey che verifichi il tuo PIN, la tua impronta o il tuo volto.",
 	PASSKEY_REMOVAL_PENDING:
 		"Una passkey di questo account è in fase di rimozione e il database non l'ha confermata. Non conta più come passkey dell'account. Richiedi di nuovo la rimozione; nessun'altra passkey può essere rimossa finché non è completata.",
+	PASSKEY_NOT_REMOVED:
+		"Non è stato possibile rimuovere la passkey. Non è stato modificato nulla.",
 	ONLY_SECOND_FACTOR:
 		"Questa passkey è l'unico secondo fattore dell'account. Aggiungine un altro, oppure disattiva la verifica in due passaggi, prima di rimuoverla.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:

@@ -292,6 +292,8 @@ export const es: TranslationDictionary = {
 		"Esta cuenta tiene activada la verificación en dos pasos. Inicia sesión con tu contraseña, o con una llave de acceso que compruebe tu PIN, tu huella o tu rostro.",
 	PASSKEY_REMOVAL_PENDING:
 		"Se está eliminando una llave de acceso de esta cuenta y la base de datos no lo ha confirmado. Ya no cuenta como llave de acceso de la cuenta. Vuelve a solicitar esa eliminación; no se puede eliminar ninguna otra llave de acceso hasta que termine.",
+	PASSKEY_NOT_REMOVED:
+		"No se pudo eliminar la llave de acceso. No se ha cambiado nada.",
 	ONLY_SECOND_FACTOR:
 		"Esta llave de acceso es el único segundo factor de la cuenta. Añade otro, o desactiva la verificación en dos pasos, antes de eliminarla.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:

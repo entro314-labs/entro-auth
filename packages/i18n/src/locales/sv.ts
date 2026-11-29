@@ -281,6 +281,7 @@ export const sv: TranslationDictionary = {
 		"Det här kontot har tvåstegsverifiering aktiverad. Logga in med ditt lösenord, eller med en passkey som kontrollerar din PIN-kod, ditt fingeravtryck eller ditt ansikte.",
 	PASSKEY_REMOVAL_PENDING:
 		"En passkey för det här kontot håller på att tas bort, och databasen har inte bekräftat det än. Den räknas inte längre som en av kontots passkeys. Begär borttagningen igen; ingen annan passkey kan tas bort förrän den är klar.",
+	PASSKEY_NOT_REMOVED: "Passkeyn kunde inte tas bort. Ingenting har ändrats.",
 	ONLY_SECOND_FACTOR:
 		"Den här passkeyn är kontots enda andra faktor. Lägg till en till, eller stäng av tvåstegsverifiering, innan du tar bort den.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:

@@ -235,6 +235,7 @@ export const zh: TranslationDictionary = {
 		"此账户已启用两步验证。请使用密码登录，或使用会验证您的 PIN、指纹或面容的通行密钥登录",
 	PASSKEY_REMOVAL_PENDING:
 		"此账户的一个通行密钥正在移除中，数据库尚未确认。它已不再算作该账户的通行密钥。请再次请求移除；在完成之前，无法移除其他通行密钥",
+	PASSKEY_NOT_REMOVED: "无法移除通行密钥。未做任何更改。",
 	ONLY_SECOND_FACTOR:
 		"此通行密钥是该账户唯一的第二重验证。请先添加其他验证方式或关闭两步验证，然后再移除它",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY: "您无权注册此通行密钥",

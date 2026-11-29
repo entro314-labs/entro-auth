@@ -68,6 +68,8 @@ async function setup(
 		secondaryStorage?: boolean;
 		/** The database numbers its own rows. */
 		serialIds?: boolean;
+		/** As a database whose adapter runs no transactions. */
+		noTransactions?: boolean;
 	} = {},
 ) {
 	const stored = new Map<string, string>();
@@ -110,6 +112,9 @@ async function setup(
 	});
 	const { auth, customFetchImpl, cookieSetter, testUser } = instance;
 	const ctx = await auth.$context;
+	if (options.noTransactions && ctx.adapter.options) {
+		ctx.adapter.options.adapterConfig.transaction = false;
+	}
 	const found = await ctx.internalAdapter.findUserByEmail(testUser.email);
 	const user = found!.user;
 
@@ -1571,7 +1576,7 @@ describe("an account whose second step is a passkey", () => {
 
 	it("is removed at the second try when the first delete failed", async () => {
 		const { user, first, addPasskey, remove, ctx } =
-			await withTwoFactorByPasskey();
+			await withTwoFactorByPasskey({ noTransactions: true });
 		await addPasskey(user.id, "ada-second-key");
 		const drop = ctx.adapter.delete.bind(ctx.adapter);
 		let failed = false;
@@ -1594,10 +1599,113 @@ describe("an account whose second step is a passkey", () => {
 		).toMatchObject([{ credentialID: "ada-second-key" }]);
 	});
 
+	describe("when the database refuses the delete inside a transaction", () => {
+		/**
+		 * With real transactions the delete runs in one of its own. A statement
+		 * that fails there is rolled back with it: the delete is known not to be
+		 * on its way, which an error alone cannot say.
+		 */
+		async function refusedInTransaction() {
+			const instance = await withTwoFactorByPasskey({
+				sendOTP: true,
+			});
+			const { user, first, addPasskey, remove, ctx } = instance;
+			const second = await addPasskey(user.id, "ada-second-key");
+			const begin = ctx.adapter.transaction.bind(ctx.adapter);
+			const refuse = vi
+				.spyOn(ctx.adapter, "transaction")
+				.mockImplementation((callback) =>
+					begin((trx) => {
+						vi.spyOn(trx, "delete").mockRejectedValue(
+							new Error("a row elsewhere still points at it"),
+						);
+						return callback(trx);
+					}),
+				);
+			const refused = await remove(first.id);
+			refuse.mockRestore();
+			return { ...instance, second, refused };
+		}
+
+		it("says the passkey was not removed, and does not leave it marked", async () => {
+			const { refused, user, first, ctx } = await refusedInTransaction();
+
+			expect(refused.status).toBe(409);
+			expect(refused.body.code).toBe("PASSKEY_NOT_REMOVED");
+			const account = await ctx.adapter.findOne<{ twoFactorClaim?: string }>({
+				model: "user",
+				where: [{ field: "id", value: user.id }],
+			});
+			expect(account?.twoFactorClaim ?? "").not.toContain(first.id);
+		});
+
+		it("lets another passkey of the account be removed straight away", async () => {
+			const { second, remove, user, ctx } = await refusedInTransaction();
+
+			expect((await remove(second.id)).body).toEqual({ status: true });
+			expect(
+				await ctx.adapter.findMany<Passkey>({
+					model: "passkey",
+					where: [{ field: "userId", value: user.id }],
+				}),
+			).toMatchObject([{ credentialID: "ada-key" }]);
+		});
+
+		it("removes it at the second try when only the first was refused", async () => {
+			const { user, first, addPasskey, remove, ctx } =
+				await withTwoFactorByPasskey();
+			await addPasskey(user.id, "ada-second-key");
+			const begin = ctx.adapter.transaction.bind(ctx.adapter);
+			let refusals = 0;
+			vi.spyOn(ctx.adapter, "transaction").mockImplementation((callback) =>
+				begin((trx) => {
+					if (refusals++ === 0) {
+						vi.spyOn(trx, "delete").mockRejectedValue(
+							new Error("the database went away"),
+						);
+					}
+					return callback(trx);
+				}),
+			);
+
+			expect((await remove(first.id)).body).toEqual({ status: true });
+			expect(refusals).toBe(2);
+			expect(
+				await ctx.adapter.findMany<Passkey>({
+					model: "passkey",
+					where: [{ field: "userId", value: user.id }],
+				}),
+			).toMatchObject([{ credentialID: "ada-second-key" }]);
+		});
+
+		it("still counts the passkey that was kept as one of the account's", async () => {
+			// No sent codes: a passkey is what the second step rests on.
+			const instance = await withTwoFactorByPasskey();
+			const { first, remove, ctx } = instance;
+			const begin = ctx.adapter.transaction.bind(ctx.adapter);
+			const refuse = vi
+				.spyOn(ctx.adapter, "transaction")
+				.mockImplementation((callback) =>
+					begin((trx) => {
+						vi.spyOn(trx, "delete").mockRejectedValue(new Error("refused"));
+						return callback(trx);
+					}),
+				);
+			// It is the only one, so its removal is refused before any delete.
+			expect((await remove(first.id)).body.code).toBe("ONLY_SECOND_FACTOR");
+			refuse.mockRestore();
+		});
+	});
+
+	// Without a transaction an error cannot tell a delete that was refused
+	// from one that is still on its way, so the removal stays announced.
 	describe("when the database will not delete it", () => {
 		/** A passkey whose removal was asked for, and that the database keeps. */
 		async function kept() {
-			const instance = await withTwoFactorByPasskey({ sendOTP: true });
+			const instance = await withTwoFactorByPasskey({
+				sendOTP: true,
+				noTransactions: true,
+			});
 			const { user, first, addPasskey, remove, ctx } = instance;
 			const second = await addPasskey(user.id, "ada-second-key");
 			for (const method of ["delete", "deleteMany"] as const) {
@@ -1692,7 +1800,7 @@ describe("an account whose second step is a passkey", () => {
 		it("answers that it is removed when asking again is what removed it, though one passkey is left", async () => {
 			// No sent codes here: the passkey that is left is the last one.
 			const { user, first, addPasskey, remove, ctx } =
-				await withTwoFactorByPasskey();
+				await withTwoFactorByPasskey({ noTransactions: true });
 			await addPasskey(user.id, "ada-second-key");
 			const refuse = vi
 				.spyOn(ctx.adapter, "delete")

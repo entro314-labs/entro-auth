@@ -280,6 +280,8 @@ export const nl: TranslationDictionary = {
 		"Dit account heeft tweestapsverificatie ingeschakeld. Meld je aan met je wachtwoord, of met een passkey die je pincode, vingerafdruk of gezicht controleert.",
 	PASSKEY_REMOVAL_PENDING:
 		"Een passkey van dit account wordt verwijderd, en de database heeft dat nog niet bevestigd. Deze telt niet meer als passkey van het account. Vraag die verwijdering opnieuw aan; er kan geen andere passkey worden verwijderd totdat dit is voltooid.",
+	PASSKEY_NOT_REMOVED:
+		"De passkey kon niet worden verwijderd. Er is niets gewijzigd.",
 	ONLY_SECOND_FACTOR:
 		"Deze passkey is de enige tweede factor van het account. Voeg er nog een toe, of schakel tweestapsverificatie uit, voordat je deze verwijdert.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:

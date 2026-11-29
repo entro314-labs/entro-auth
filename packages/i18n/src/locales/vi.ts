@@ -281,6 +281,7 @@ export const vi: TranslationDictionary = {
 		"Tài khoản này đã bật xác minh hai bước. Hãy đăng nhập bằng mật khẩu, hoặc bằng khóa truy cập có kiểm tra mã PIN, vân tay hoặc khuôn mặt của bạn.",
 	PASSKEY_REMOVAL_PENDING:
 		"Một khóa truy cập của tài khoản này đang được xóa và cơ sở dữ liệu chưa xác nhận việc đó. Khóa này không còn được tính là khóa truy cập của tài khoản. Hãy yêu cầu xóa lại; không thể xóa khóa truy cập nào khác cho đến khi việc xóa này hoàn tất.",
+	PASSKEY_NOT_REMOVED: "Không thể xóa khóa truy cập. Không có gì thay đổi.",
 	ONLY_SECOND_FACTOR:
 		"Khóa truy cập này là yếu tố thứ hai duy nhất của tài khoản. Hãy thêm yếu tố khác hoặc tắt xác minh hai bước trước khi xóa.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:

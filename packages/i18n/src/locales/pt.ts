@@ -298,6 +298,8 @@ export const pt: TranslationDictionary = {
 		"Esta conta tem a verificação em duas etapas ativada. Entre com sua senha, ou com uma chave de acesso que verifique seu PIN, sua impressão digital ou seu rosto.",
 	PASSKEY_REMOVAL_PENDING:
 		"Uma chave de acesso desta conta está sendo removida, e o banco de dados não confirmou a remoção. Ela não conta mais como chave de acesso da conta. Solicite essa remoção novamente; nenhuma outra chave de acesso pode ser removida até que ela seja concluída.",
+	PASSKEY_NOT_REMOVED:
+		"Não foi possível remover a chave de acesso. Nada foi alterado.",
 	ONLY_SECOND_FACTOR:
 		"Esta chave de acesso é o único segundo fator da conta. Adicione outro, ou desative a verificação em duas etapas, antes de removê-la.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:

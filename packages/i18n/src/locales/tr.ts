@@ -273,6 +273,8 @@ export const tr: TranslationDictionary = {
 		"Bu hesapta iki adımlı doğrulama etkin. Şifrenizle veya PIN'inizi, parmak izinizi ya da yüzünüzü kontrol eden bir geçiş anahtarıyla oturum açın.",
 	PASSKEY_REMOVAL_PENDING:
 		"Bu hesabın bir geçiş anahtarı kaldırılıyor ve veritabanı bunu henüz onaylamadı. Artık hesabın geçiş anahtarı sayılmıyor. Bu kaldırma işlemini yeniden isteyin; tamamlanana kadar başka bir geçiş anahtarı kaldırılamaz.",
+	PASSKEY_NOT_REMOVED:
+		"Geçiş anahtarı kaldırılamadı. Hiçbir şey değiştirilmedi.",
 	ONLY_SECOND_FACTOR:
 		"Bu geçiş anahtarı hesabın tek ikinci adımı. Kaldırmadan önce başka bir tane ekleyin veya iki adımlı doğrulamayı kapatın.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:

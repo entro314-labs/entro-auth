@@ -270,6 +270,7 @@ export const ko: TranslationDictionary = {
 		"이 계정은 2단계 인증이 사용 설정되어 있습니다. 비밀번호로 로그인하거나, PIN, 지문 또는 얼굴을 확인하는 패스키로 로그인해 주세요.",
 	PASSKEY_REMOVAL_PENDING:
 		"이 계정의 패스키 하나가 삭제되는 중이며, 데이터베이스에서 아직 확인되지 않았습니다. 이 패스키는 더 이상 계정의 패스키로 인정되지 않습니다. 완료될 때까지 다른 패스키를 삭제할 수 없으므로 해당 삭제를 다시 요청해 주세요.",
+	PASSKEY_NOT_REMOVED: "패스키를 삭제할 수 없습니다. 변경된 내용은 없습니다.",
 	ONLY_SECOND_FACTOR:
 		"이 패스키는 계정의 유일한 두 번째 인증 수단입니다. 삭제하기 전에 다른 인증 수단을 추가하거나 2단계 인증을 사용 중지해 주세요.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:

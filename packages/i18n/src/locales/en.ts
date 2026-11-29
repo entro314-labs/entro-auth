@@ -277,6 +277,7 @@ export const en: TranslationDictionary = {
 		"This account has two-factor on. Sign in with your password, or with a passkey that checks your PIN, fingerprint or face.",
 	PASSKEY_REMOVAL_PENDING:
 		"A passkey of this account is being removed, and the database has not confirmed it. It no longer counts as a passkey of the account. Ask for that removal again; no other passkey can be removed until it is through.",
+	PASSKEY_NOT_REMOVED: "The passkey could not be removed. Nothing was changed.",
 	ONLY_SECOND_FACTOR:
 		"This passkey is the account's only second factor. Add another, or turn two-factor off, before removing it.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
