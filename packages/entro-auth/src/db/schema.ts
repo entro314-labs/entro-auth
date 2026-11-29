@@ -177,6 +177,20 @@ export function parseInputData<T extends Record<string, any>>(
 				}
 				continue;
 			}
+			// A list of literals is the whole set of values the field may hold.
+			// It typed the field and nothing checked it, so a request could
+			// store any string in a field declared as one of a few.
+			if (
+				Array.isArray(field.type) &&
+				data[key] !== undefined &&
+				data[key] !== null &&
+				!(field.type as readonly unknown[]).includes(data[key])
+			) {
+				throw APIError.from("BAD_REQUEST", {
+					...BASE_ERROR_CODES.VALIDATION_ERROR,
+					message: `${key} must be one of: ${field.type.join(", ")}`,
+				});
+			}
 			if (field.validator?.input && data[key] !== undefined) {
 				const result = field.validator.input["~standard"].validate(data[key]);
 				if (result instanceof Promise) {

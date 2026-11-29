@@ -598,6 +598,8 @@ To add custom fields, use the `additionalFields` property in the `user` or `sess
 * `input`: Whether Entro Auth accepts the field when creating or updating a record (default: `true`). For user fields, this includes values from API input and `mapProfileToUser`. Set this to `false` for server-owned fields such as `role`.
 * `returned`: Whether Entro Auth includes the stored field in response bodies (default: `true`). This does not affect whether input can write the field.
 
+`type` can also be a list of literals, as `role` is in the example below. The field is then typed as one of them, and a request that sets it to anything else is answered 400 `VALIDATION_ERROR`. The database is not told: the migration and the Kysely schema make a plain text column, and the Drizzle schema an `enum` that only types it (`mysqlEnum` on MySQL, which the database does enforce). For a `CHECK` constraint, add it in a migration of your own.
+
 Here's an example of how to extend the user schema with additional fields:
 
 ```ts title="auth.ts"

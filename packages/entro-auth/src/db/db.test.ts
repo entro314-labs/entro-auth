@@ -387,3 +387,40 @@ describe("refusing a session from a database hook", async () => {
 		});
 	});
 });
+
+describe("a field declared as a list of literals", async () => {
+	const { auth, client, db, signInWithTestUser } = await getTestInstance({
+		user: {
+			additionalFields: {
+				plan: { type: ["free", "paid"], required: false },
+			},
+		},
+	});
+
+	it("takes a value from the list and refuses any other", async () => {
+		const { headers } = await signInWithTestUser();
+		const stored = async () =>
+			(await db.findMany<{ plan?: string | null }>({ model: "user" }))[0]?.plan;
+
+		await auth.api.updateUser({ body: { plan: "paid" }, headers });
+		expect(await stored()).toBe("paid");
+
+		const refused = await client.updateUser({
+			...({ plan: "anything" } as object),
+			fetchOptions: { headers },
+		});
+		expect(refused.error).toMatchObject({
+			status: 400,
+			code: "VALIDATION_ERROR",
+			message: "plan must be one of: free, paid",
+		});
+		expect(await stored()).toBe("paid");
+
+		// Taking the value away is not a value outside the list.
+		await auth.api.updateUser({
+			body: { plan: null } as never,
+			headers,
+		});
+		expect(await stored()).toBeNull();
+	});
+});
