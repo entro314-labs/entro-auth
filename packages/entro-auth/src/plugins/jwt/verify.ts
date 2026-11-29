@@ -2,7 +2,7 @@ import { base64 } from "@better-auth/utils/base64";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { getCurrentAuthEndpointContext } from "@entro314labs/entro-auth-core/context";
 import type { JWTPayload } from "jose";
-import { importJWK, jwtVerify } from "jose";
+import { decodeJwt, errors, importJWK, jwtVerify } from "jose";
 import { getDefaultKeyAlg, getJwksAdapter } from "./adapter";
 import type { JwtOptions } from "./types";
 
@@ -82,6 +82,23 @@ export async function verifyJWT<T extends JWTPayload = JWTPayload>(
 
 		return payload as T & Required<Pick<JWTPayload, "sub" | "aud">>;
 	} catch (error) {
+		// A token signed by this server's own key for another issuer or
+		// audience is nearly always two processes configured apart (a trailing
+		// slash is enough), and a debug line would hide it.
+		if (
+			error instanceof errors.JWTClaimValidationFailed &&
+			(error.claim === "iss" || error.claim === "aud")
+		) {
+			const claims = decodeJwt(token);
+			const [name, got, expected] =
+				error.claim === "iss"
+					? ["issuer", claims.iss, issuer]
+					: ["audience", claims.aud, audience];
+			ctx.context.logger.warn(
+				`[entro-auth] A JWT was refused: its ${name} is ${JSON.stringify(got)} and this server expects ${JSON.stringify(expected)}. They are compared to the character, a trailing slash included.`,
+			);
+			return null;
+		}
 		ctx.context.logger.debug("JWT verification failed", error);
 		return null;
 	}
