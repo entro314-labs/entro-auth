@@ -288,9 +288,12 @@ Held up, in production:
 - **Database hooks as the source of events for another service.** `databaseHooks.session.delete.after`, `databaseHooks.user.delete.after` and `emailAndPassword.onPasswordReset` (the emailed-code reset calls it too) with `revokeSessionsOnPasswordReset` cover "a session ended", "the account is gone" and "the password changed"; a sign-out with no session answers 200 and fires nothing.
 - **A config that reads `import.meta.env` under the CLI.** `generate --if-not-exists` loaded a configuration that imports modules written for Vite.
 
+Fixed since:
+
+- **Nothing told another service that a session ended.** The `accountEvents` plugin posts `session.ended` and `user.deleted` as Standard Webhooks, from the plugin's own database hooks, so they sit beside the application's. A password change has no event of its own: no single hook sees the user and the password write together (a single update, a bulk update whose after-hook gets no row, and a create), so the docs point at `revokeSessionsOnPasswordReset`, which ends the sessions and sends one event each. The application still runs its own copy; it moves when it takes an rc that has the plugin.
+
 Still open:
 
-- **Nothing tells another service that a session ended.** An application whose backend keeps a session of its own (exchanged for a token) has to write the signing, the delivery and the failure handling itself, from three hooks in three places. A small plugin that posts account events as Standard Webhooks (session ended, password changed, account deleted), or a back-channel logout in the `jwt` plugin's direction, would make it configuration.
 - **The Cloudflare guide does not say how the settings reach the Worker.** With the current Vite plugin and `cf` configuration a secret has to be declared in the Worker's configuration (`env: { NAME: bindings.secret() }`) to arrive on `process.env`, in development as well; an undeclared one in `.env.local` is silently absent, and a deploy fails while a declared one has no value.
 - **`hooks` that fail cannot say so without failing the request.** A delivery that fails after a sign-out or a password change is logged by the application and swallowed, because throwing would tell the person their sign-out did not happen. A documented "after the response" queue with retries would be the honest place for it.
 
@@ -312,9 +315,12 @@ Held up, on a production build and in tests with GitHub stood in:
 - **`customSession` with `getAccountCookie`** hands the provider's own id for the account (`accountId`) out with the session, checked against the session's user, so an account cookie from another sign-in proves nothing.
 - **`baseURL` as `{ allowedHosts, fallback }`** keeps the callback at the site's own address whatever host a request names.
 
+Fixed since:
+
+- **`listUserAccounts` was empty on an instance that did not make the sign-in.** Without a database it now adds the account from the signed cookie, under the rule the token endpoints apply to it and without its tokens. With a database the rows stay the only record. `unlinkAccount` has nothing to remove in that mode and answers `ACCOUNT_NOT_FOUND`; the sessions page says so.
+
 Still open:
 
-- **`listUserAccounts` is empty on an instance that did not make the sign-in.** In stateless mode the instance that handled the callback answers it from its memory store; any other instance answers `[]` although the account cookie is in the request. On serverless that is every later request. The endpoint should read the account cookie the way `getAccessToken` and `accountInfo` do, or the stateless page should say that only those do.
 - **No documented way to carry a provider's stable id on the user.** `mapProfileToUser` may not write a field marked `input: false` (right: a provider must not set server-owned fields), and a field that takes input can be rewritten through `/update-user`. The id that is safe to trust is the account's `accountId`; the OAuth and users pages should say so, because the upstream habit of `mapProfileToUser` plus an additional field is what an application moving here brings with it, and it fails silently (the field is just absent).
 
 Not the library's, worth knowing for the next one:
