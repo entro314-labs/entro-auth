@@ -18,6 +18,7 @@ import { parseJSON } from "../../client/parser";
 import type { InferAdditionalFieldsFromPluginOptions } from "../../db";
 import type { Session, User } from "../../types";
 import { getDate } from "../../utils/date";
+import { asRead } from "./invitation-status";
 import type {
 	InferInvitation,
 	InferMember,
@@ -736,8 +737,9 @@ export const getOrgAdapter = <O extends OrganizationOptions>(
 			});
 
 			const filteredOrg = filterOutputFields(org, orgAdditionalFields);
+			const now = new Date();
 			const filteredInvitations = invitations.map((inv) =>
-				filterOutputFields(inv, invitationAdditionalFields),
+				asRead(filterOutputFields(inv, invitationAdditionalFields), now),
 			);
 			const filteredTeams = teams?.map((team) =>
 				filterOutputFields(team, teamAdditionalFields),

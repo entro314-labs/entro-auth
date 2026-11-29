@@ -10,6 +10,7 @@ import type {
 	InferOrganization,
 	InferTeam,
 	Member,
+	InvitationAsRead,
 } from "../../plugins/organization/schema";
 import type { EntroAuthOptions, EntroAuthPlugin } from "../../types";
 import type { Prettify } from "../../types/helper";
@@ -116,12 +117,12 @@ export const organizationClient = <CO extends OrganizationClientOptions>(
 	type OrganizationReturn = CO["teams"] extends { enabled: true }
 		? {
 				members: InferMember<CO>[];
-				invitations: InferInvitation<CO>[];
+				invitations: InvitationAsRead<InferInvitation<CO>>[];
 				teams: InferTeam<CO>[];
 			} & InferOrganization<CO>
 		: {
 				members: InferMember<CO>[];
-				invitations: InferInvitation<CO>[];
+				invitations: InvitationAsRead<InferInvitation<CO>>[];
 			} & InferOrganization<CO>;
 
 	type Schema = CO["schema"];
@@ -192,7 +193,7 @@ export const organizationClient = <CO extends OrganizationClientOptions>(
 				Prettify<
 					InferOrganization<CO> & {
 						members: InferMember<CO>[];
-						invitations: InferInvitation<CO>[];
+						invitations: InvitationAsRead<InferInvitation<CO>>[];
 					}
 				>
 			>(

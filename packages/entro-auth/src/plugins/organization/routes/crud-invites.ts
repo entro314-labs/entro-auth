@@ -24,6 +24,7 @@ import {
 	hasPermission,
 	withoutCreatorRoleInvitations,
 } from "../has-permission";
+import { asRead } from "../invitation-status";
 import { parseRoleList, parseRoles } from "../roles";
 import type {
 	InferInvitation,
@@ -32,20 +33,6 @@ import type {
 	Member,
 } from "../schema";
 import type { OrganizationOptions } from "../types";
-
-/**
- * An invitation as it reads now: one still stored as pending whose date has
- * passed reads as `"expired"`. Nothing sweeps the table, so the stored status
- * stays `"pending"` and this is worked out on the way out.
- */
-function asRead<T extends { status: string; expiresAt: Date }>(
-	invitation: T,
-	now: Date,
-): T & { status: T["status"] | "expired" } {
-	return invitation.status === "pending" && invitation.expiresAt < now
-		? { ...invitation, status: "expired" }
-		: invitation;
-}
 
 const baseInvitationSchema = z.object({
 	email: z.string().meta({

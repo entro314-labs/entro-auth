@@ -397,6 +397,16 @@ export type InferOrganizationRolesFromOption<
 
 export type InvitationStatus = "pending" | "accepted" | "rejected" | "canceled";
 
+/**
+ * An invitation as the organization's lists hand it out. `"expired"` is never
+ * stored: it is how a pending invitation past its `expiresAt` reads.
+ */
+export type InvitationAsRead<T> = T extends unknown
+	? {
+			[K in keyof T]: K extends "status" ? InvitationStatus | "expired" : T[K];
+		}
+	: never;
+
 import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
 
 type InferAdditionalFieldsOutput<

@@ -3150,7 +3150,21 @@ describe("Additional Fields", async () => {
 			someOptionalField?: string | undefined;
 			someHiddenField?: string | undefined;
 			members: ExpectedMembers;
-			invitations: ExpectedInvitations;
+			// A list hands a pending invitation past its date out as expired.
+			invitations: {
+				id: string;
+				organizationId: string;
+				email: string;
+				role: "member" | "admin" | "owner";
+				status: InvitationStatus | "expired";
+				inviterId: string;
+				expiresAt: Date;
+				createdAt: Date;
+				teamId?: string | undefined;
+				invitationRequiredField: string;
+				invitationOptionalField?: string | undefined;
+				invitationHiddenField?: string | undefined;
+			}[];
 			teams: ExpectedTeams;
 		}>();
 	});
@@ -3482,7 +3496,7 @@ describe("Additional Fields", async () => {
 			organizationId: string;
 			email: string;
 			role: "member" | "admin" | "owner";
-			status: InvitationStatus;
+			status: InvitationStatus | "expired";
 			createdAt: Date;
 			expiresAt: Date;
 			inviterId: string;

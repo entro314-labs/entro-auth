@@ -69,6 +69,7 @@ import type {
 	InferTeam,
 	OrganizationSchema,
 	TeamMember,
+	InvitationAsRead,
 } from "./schema";
 import type { OrganizationOptions } from "./types";
 
@@ -99,12 +100,12 @@ export type DefaultOrganizationPlugin<Options extends OrganizationOptions> = {
 		ActiveOrganization: Options["teams"] extends { enabled: true }
 			? {
 					members: InferMember<Options, false>[];
-					invitations: InferInvitation<Options, false>[];
+					invitations: InvitationAsRead<InferInvitation<Options, false>>[];
 					teams: InferTeam<Options, false>[];
 				} & InferOrganization<Options, false>
 			: {
 					members: InferMember<Options, false>[];
-					invitations: InferInvitation<Options, false>[];
+					invitations: InvitationAsRead<InferInvitation<Options, false>>[];
 				} & InferOrganization<Options, false>;
 	};
 	$ERROR_CODES: typeof ORGANIZATION_ERROR_CODES;
@@ -312,12 +313,12 @@ export type OrganizationPlugin<O extends OrganizationOptions> = {
 		ActiveOrganization: O["teams"] extends { enabled: true }
 			? {
 					members: InferMember<O, false>[];
-					invitations: InferInvitation<O, false>[];
+					invitations: InvitationAsRead<InferInvitation<O, false>>[];
 					teams: InferTeam<O, false>[];
 				} & InferOrganization<O, false>
 			: {
 					members: InferMember<O, false>[];
-					invitations: InferInvitation<O, false>[];
+					invitations: InvitationAsRead<InferInvitation<O, false>>[];
 				} & InferOrganization<O, false>;
 	};
 	$ERROR_CODES: typeof ORGANIZATION_ERROR_CODES;
@@ -364,12 +365,12 @@ export function organization<
 		ActiveOrganization: O["teams"] extends { enabled: true }
 			? {
 					members: InferMember<O, false>[];
-					invitations: InferInvitation<O, false>[];
+					invitations: InvitationAsRead<InferInvitation<O, false>>[];
 					teams: InferTeam<O, false>[];
 				} & InferOrganization<O, false>
 			: {
 					members: InferMember<O, false>[];
-					invitations: InferInvitation<O, false>[];
+					invitations: InvitationAsRead<InferInvitation<O, false>>[];
 				} & InferOrganization<O, false>;
 	};
 	$ERROR_CODES: typeof ORGANIZATION_ERROR_CODES;
@@ -398,12 +399,12 @@ export function organization<
 		ActiveOrganization: O["teams"] extends { enabled: true }
 			? {
 					members: InferMember<O, false>[];
-					invitations: InferInvitation<O, false>[];
+					invitations: InvitationAsRead<InferInvitation<O, false>>[];
 					teams: InferTeam<O, false>[];
 				} & InferOrganization<O, false>
 			: {
 					members: InferMember<O, false>[];
-					invitations: InferInvitation<O, false>[];
+					invitations: InvitationAsRead<InferInvitation<O, false>>[];
 				} & InferOrganization<O, false>;
 	};
 	$ERROR_CODES: typeof ORGANIZATION_ERROR_CODES;
@@ -430,12 +431,12 @@ export function organization<
 		ActiveOrganization: O["teams"] extends { enabled: true }
 			? {
 					members: InferMember<O, false>[];
-					invitations: InferInvitation<O, false>[];
+					invitations: InvitationAsRead<InferInvitation<O, false>>[];
 					teams: InferTeam<O, false>[];
 				} & InferOrganization<O, false>
 			: {
 					members: InferMember<O, false>[];
-					invitations: InferInvitation<O, false>[];
+					invitations: InvitationAsRead<InferInvitation<O, false>>[];
 				} & InferOrganization<O, false>;
 	};
 	$ERROR_CODES: typeof ORGANIZATION_ERROR_CODES;
@@ -1305,12 +1306,12 @@ export function organization<O extends OrganizationOptions>(options?: O) {
 			ActiveOrganization: {} as O["teams"] extends { enabled: true }
 				? {
 						members: InferMember<O, false>[];
-						invitations: InferInvitation<O, false>[];
+						invitations: InvitationAsRead<InferInvitation<O, false>>[];
 						teams: InferTeam<O, false>[];
 					} & InferOrganization<O, false>
 				: {
 						members: InferMember<O, false>[];
-						invitations: InferInvitation<O, false>[];
+						invitations: InvitationAsRead<InferInvitation<O, false>>[];
 					} & InferOrganization<O, false>,
 		},
 		$ERROR_CODES: ORGANIZATION_ERROR_CODES,
