@@ -268,6 +268,44 @@ i18n({
 
 The callback receives the full endpoint context. It should return the locale code or `null`.
 
+### The Language of the Page
+
+A browser's `Accept-Language` is the browser's setting, which is often not the language the person chose on your site. Give the client plugin the page's language and it goes with every request as `Accept-Language`, where the default `"header"` strategy reads it:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { i18nClient } from "@entro314labs/entro-auth-i18n/client";
+
+export const authClient = createAuthClient({
+    plugins: [
+        i18nClient({ locale: () => document.documentElement.lang }),
+    ],
+});
+```
+
+`locale` is a tag or a function that returns the current one. A function that returns nothing leaves the browser's header as it is. Strategies listed before `"header"` in `detection` still win.
+
+### The Locale in Mail
+
+Mail is sent from callbacks of your own, and it should be in the language the errors were in. `currentLocale()` returns the locale the plugin resolved for the request being handled, by the same strategies:
+
+```ts title="auth.ts"
+import { currentLocale, i18n } from "@entro314labs/entro-auth-i18n";
+
+export const auth = entroAuth({
+    plugins: [
+        i18n({ translations: { /* ... */ } }),
+        emailOTP({
+            async sendVerificationOTP({ email, otp }) {
+                await sendCode(email, otp, await currentLocale());
+            },
+        }),
+    ],
+});
+```
+
+It works in any callback the library runs while it handles a request, whatever that callback is handed. Outside a request it throws.
+
 ## Error Codes
 
 The plugin translates error messages based on error codes. You can find all available error codes in the [Error Codes Reference](/docs/reference/errors).
