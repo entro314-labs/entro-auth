@@ -26,6 +26,8 @@ await authClient.updateUser({
 })
 ```
 
+`name` is one string, set at sign-up or from a provider's profile. An application that keeps a person's name in its own table, as first and last name for instance, has two copies, and the one here goes stale when the other is edited. It can be left alone: nothing in sign-in depends on it. It is read where a name is shown for you, in the member lists of the organization plugin, as the label of a new passkey, and as the `name`, `given_name` and `family_name` claims of the OAuth provider. If you use one of those, write the name back with `updateUser` when your own copy changes.
+
 ### Change Email
 
 To allow users to change their email, first enable the `changeEmail` feature, which is disabled by default. Set `changeEmail.enabled` to `true`:
