@@ -8,6 +8,8 @@ export interface ClientResponse<Data> {
 		message?: string | undefined;
 		statusText?: string;
 		code?: string | undefined;
+		/** With `YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION`: the organizations meant. */
+		organizations?: { id: string; name: string }[] | undefined;
 	} | null;
 }
 

@@ -13,7 +13,7 @@ description: Run the Iris UI sign-in, sign-up, account and organization blocks o
 | `SignupForm`           | `signUpHandlers`                                         | Create an account, confirm its address by link or code, single sign-on                                    |
 | `ResetPassword`        | `resetPasswordHandlers`                                  | The page a reset email opens                                                                              |
 | `AccountProfile`       | `loadAccountProfile`, `accountProfileHandlers`           | Photo, name, address and its change                                                                       |
-| `AccountSecurity`      | `loadAccountSecurity`, `accountSecurityHandlers`         | Password, two-factor, passkeys, sessions, connected accounts                                              |
+| `AccountSecurity`      | `loadAccountSecurity`, `accountSecurityHandlers`         | Password, two-factor, passkeys, sessions, connected accounts, deleting the account                        |
 | `OrganizationMembers`  | `loadOrganizationMembers`, `organizationMembersHandlers` | Members, roles, invitations                                                                               |
 | `OrganizationSwitcher` | `loadOrganizations`, `organizationSwitcherHandlers`      | The active organization, and switching it                                                                 |
 
@@ -278,13 +278,14 @@ export default function SecurityPage() {
 }
 ```
 
-| Section       | Server                                | Client                                    |
-| ------------- | ------------------------------------- | ----------------------------------------- |
-| `password`    | `emailAndPassword: { enabled: true }` | none                                      |
-| `two-factor`  | [`twoFactor`](/docs/plugins/2fa)      | `twoFactorClient`                         |
-| `passkeys`    | [`passkey`](/docs/plugins/passkey)    | `passkeyClient`                           |
-| `sessions`    | none                                  | none                                      |
-| `connections` | `socialProviders`                     | none; pass the block the same `providers` |
+| Section          | Server                                    | Client                                                                     |
+| ---------------- | ----------------------------------------- | -------------------------------------------------------------------------- |
+| `password`       | `emailAndPassword: { enabled: true }`     | none                                                                       |
+| `two-factor`     | [`twoFactor`](/docs/plugins/2fa)          | `twoFactorClient`                                                          |
+| `passkeys`       | [`passkey`](/docs/plugins/passkey)        | `passkeyClient`                                                            |
+| `sessions`       | none                                      | none                                                                       |
+| `connections`    | `socialProviders`                         | none; pass the block the same `providers`                                  |
+| `delete-account` | `user: { deleteUser: { enabled: true } }` | none; `organizationClient` where the server has `confirmSoleOwnerDeletion` |
 
 Two-factor is turned on by the first code from the authenticator app. The block shows the setup address as a QR code, the same key to type in, and the backup codes. An account that already has two-factor on keeps the codes it saved: `enable` answers none, and the block says the saved codes still work.
 
@@ -308,6 +309,22 @@ const options: AccountSecurityOptions = {
 ```
 
 Pass the same options to `loadAccountSecurity` and `accountSecurityHandlers`. The block then asks which second step to turn on. A passkey is offered only to an account that has one; its setup shows the backup codes and a button that runs the passkey ceremony, and two-factor is on once the passkey has been used. Sessions are named from their user agent ("Chrome on macOS"), with the address and the date of their last use; `formatDate` changes how the date reads, and `formatDevice` how the name does: it is given the `browser` and the `system`, either of them missing when it could not be told, and answers the words to show.
+
+### Deleting the account
+
+Name the `delete-account` section and the block gets a last section, ruled in red, with one button. It asks before it deletes, and it asks a second time where the server holds the deletion of an organization's only owner ([`confirmSoleOwnerDeletion`](/docs/plugins/organization#when-the-only-owner-deletes-their-account)): the organizations are listed, the person types a phrase to go on, and the handler records the acknowledgement and deletes.
+
+```tsx
+const options: AccountSecurityOptions = {
+	sections: [...sections, "delete-account"],
+	// The session is gone with the account: go somewhere that needs none.
+	onAccountDeleted: () => window.location.assign("/"),
+	// Only where the server confirms a deletion by email: where its link lands.
+	deletedCallbackURL: "/goodbye",
+};
+```
+
+A session that signed in too long ago is asked "is it you?" first, as for any other change. Where the server sends a confirmation link (`sendDeleteAccountVerification`), the block says the link is on its way and the account is deleted when it is opened. It needs a current copy of the block and of `lib/auth-flow`.
 
 ## Organization members
 

@@ -39,6 +39,24 @@ export type IdentityWay =
  */
 export const IDENTITY_REQUIRED = "IdentityRequired";
 
+/** An organization a person is the only owner of, as the server names it. */
+export interface OwnedOrganization {
+	id: string;
+	name: string;
+}
+
+/**
+ * What a delete-account handler resolves with: nothing once the account is
+ * deleted, `confirmByEmail` when a link to confirm went to its address, and
+ * `soleOwnerOf` when nothing is deleted yet because these organizations would
+ * be left without an owner. The block then asks, and calls the handler again
+ * with their ids.
+ */
+export type DeleteAccountResult =
+	| void
+	| { confirmByEmail: true }
+	| { soleOwnerOf: OwnedOrganization[] };
+
 /**
  * What a handler resolves with: an account when signed in, `secondFactor` when
  * one more step is needed. Nothing from a single sign-on handler means the

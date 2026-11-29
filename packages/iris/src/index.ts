@@ -25,6 +25,8 @@ export type {
 	IdentityWay,
 	SecondFactorMethod,
 	SignUpResult,
+	DeleteAccountResult,
+	OwnedOrganization,
 } from "./contract";
 export type {
 	OrganizationMembersClient,
