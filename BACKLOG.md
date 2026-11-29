@@ -278,6 +278,32 @@ Not the library's, worth knowing for the next one:
 - **Formatting the whole repository rewrites files the project left unformatted.** Format the paths the change touched.
 - **The last deployment had uploaded `.env.production`.** The third project in a row; the branch adds the deploy ignore file, and the first deploy from it needs the hosting project's variable names compared with what that file used to supply.
 
+### entromail (a TanStack Start dashboard on Cloudflare Workers in SPA mode, a Go API that keeps its own sessions and its own users, a self-hosted build with no Worker at all, five languages; the provider's token was exchanged at the API)
+
+Held up, in production:
+
+- **The library as the issuer for a backend in another language.** The `jwt` plugin signs an RS256 token with `issuer`, `audience`, a one-minute `expirationTime` and a `definePayload` that adds the address, `email_verified` and the session id; the Go API reads the key set at `/jwks`, checks issuer and audience, and opens its own session for it. No shared database and no shared secret for sign-in itself.
+- **Kysely with postgres.js in a Worker.** One client per request through `perRequest` from the Cloudflare package (`max: 1`, `prepare: false`), against a pooled endpoint with TLS: the key set, a session read and three overlapping requests for a code all answered from the deployed Worker. The CapyDB adapter is not the only way that works there.
+- **A server route in an application that renders nothing on the server.** The dashboard is a client application (the root route has `ssr: false`, the build prerenders a shell); `authHandlers` on `/api/auth/$` is the one thing its Worker does, and a build without the feature answers 404 from the same route.
+- **Database hooks as the source of events for another service.** `databaseHooks.session.delete.after`, `databaseHooks.user.delete.after` and `emailAndPassword.onPasswordReset` (the emailed-code reset calls it too) with `revokeSessionsOnPasswordReset` cover "a session ended", "the account is gone" and "the password changed"; a sign-out with no session answers 200 and fires nothing.
+- **A config that reads `import.meta.env` under the CLI.** `generate --if-not-exists` loaded a configuration that imports modules written for Vite.
+
+Still open:
+
+- **Nothing tells another service that a session ended.** An application whose backend keeps a session of its own (exchanged for a token) has to write the signing, the delivery and the failure handling itself, from three hooks in three places. A small plugin that posts account events as Standard Webhooks (session ended, password changed, account deleted), or a back-channel logout in the `jwt` plugin's direction, would make it configuration.
+- **The Cloudflare guide does not say how the settings reach the Worker.** With the current Vite plugin and `cf` configuration a secret has to be declared in the Worker's configuration (`env: { NAME: bindings.secret() }`) to arrive on `process.env`, in development as well; an undeclared one in `.env.local` is silently absent, and a deploy fails while a declared one has no value.
+- **`hooks` that fail cannot say so without failing the request.** A delivery that fails after a sign-out or a password change is logged by the application and swallowed, because throwing would tell the person their sign-out did not happen. A documented "after the response" queue with retries would be the honest place for it.
+
+Not the library's, worth knowing for the next one:
+
+- **Deploy the issuer before the verifier.** The Worker serves the key set, so it went first and was proven alone (key set, a planted code, the token's claims) while the API still trusted the old provider; people already signed in at the API kept working throughout. The API followed, and its own deploy script would have put the previous image back.
+- **A token without a name must not overwrite one.** The API used to fill a missing name with the start of the address and write it over the person's own on every sign-in. Whoever keeps the profile is the one to keep the name.
+- **Between two sign-outs something has to wait.** Ending the sign-in session first makes the API refuse the sign-out it no longer has a session for; ending the API's first makes the bridge open a new one. The API's goes first and the bridge is told a sign-out is under way.
+- **Read the provider's sign-up mode before choosing the new flow.** It took public sign-ups, so a code that makes the account opened nothing new.
+- **Check that the pipeline runs at all.** Every run had been failing at its start for weeks on a spending limit, so a push deployed nothing and the Linux-only suite could not run; both deploys were made by hand with the project's own scripts.
+- **Setting a secret deploys.** It makes a new version of the live Worker and routes traffic to it; harmless here, and the version to go back to afterwards is that one, not the one before.
+- **A subprocessor list changes when the provider holds nothing, not when the code stops calling it.** The provider's row stays on the public page until its application is deleted; that is on the owner's list.
+
 ## Found by the third dogfood (Entrolytics, 2026-11-27)
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:
