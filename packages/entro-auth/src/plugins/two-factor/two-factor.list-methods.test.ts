@@ -87,6 +87,39 @@ describe("the second steps of the signed-in account", () => {
 		});
 	});
 
+	it("is not held to the limit of the paths that take a code", async () => {
+		const instance = await getTestInstance({
+			secret: DEFAULT_SECRET,
+			plugins: [twoFactor()],
+			rateLimit: { enabled: true },
+		});
+		const headers = new Headers();
+		await instance.client.signIn.email(
+			{
+				email: instance.testUser.email,
+				password: instance.testUser.password,
+			},
+			{ onSuccess: instance.cookieSetter(headers) },
+		);
+		// The plugin's own rule allows three requests in ten seconds.
+		for (let request = 0; request < 6; request++) {
+			const answer = await instance.client.$fetch("/two-factor/list-methods", {
+				headers,
+			});
+			expect(answer.error).toBeNull();
+		}
+		const statuses: (number | undefined)[] = [];
+		for (let request = 0; request < 5; request++) {
+			const answer = await instance.client.$fetch("/two-factor/verify-totp", {
+				method: "POST",
+				body: { code: "000000" },
+				headers,
+			});
+			statuses.push(answer.error?.status);
+		}
+		expect(statuses).toContain(429);
+	});
+
 	it("answers nobody who is not signed in", async () => {
 		const { client } = await getTestInstance({ plugins: [twoFactor()] });
 		const answer = await client.$fetch("/two-factor/list-methods");
