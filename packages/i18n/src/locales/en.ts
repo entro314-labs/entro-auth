@@ -430,4 +430,25 @@ export const en: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"SAML service provider metadata must require signed assertions",
 	SAML_INVALID_SP_METADATA: "Invalid SAML service provider metadata",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "SSO provider registration is disabled",
+	SSO_PROVIDER_LIMIT_REACHED:
+		"You have reached the maximum number of SSO providers",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "You are not a member of the organization",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"You must be an organization owner or admin to register SSO providers",
+	SSO_PROVIDER_ID_RESERVED:
+		"This providerId is reserved and cannot be used for an SSO provider",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"SSO provider with this providerId already exists",
+	SSO_PROVIDER_NOT_FOUND: "SSO provider not found",
+	SSO_DOMAIN_NOT_VERIFIED: "Provider domain has not been verified",
+	SSO_INVALID_PROVIDER: "Invalid SSO provider",
+	SSO_PROVIDER_ACCESS_DENIED: "You don't have access to this provider",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"Cannot change SSO provider identity fields while linked accounts exist",
+	MISSING_USER_INFO:
+		"The identity provider did not send a user ID or an email address",
+	SSO_PROFILE_MAPPING_FAILED: "Unable to map the SSO profile",
+	SSO_USER_RESOLUTION_FAILED: "Unable to resolve the SSO user",
 };

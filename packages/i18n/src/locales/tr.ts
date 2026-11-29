@@ -430,4 +430,24 @@ export const tr: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"SAML hizmet sağlayıcısının meta verileri imzalı onaylamaları zorunlu kılmalıdır",
 	SAML_INVALID_SP_METADATA: "SAML hizmet sağlayıcısının meta verileri geçersiz",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "SSO sağlayıcı kaydı devre dışı",
+	SSO_PROVIDER_LIMIT_REACHED: "En fazla SSO sağlayıcı sayısına ulaştınız",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "Bu kuruluşun üyesi değilsiniz",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"SSO sağlayıcısı kaydetmek için kuruluşun sahibi veya yöneticisi olmalısınız",
+	SSO_PROVIDER_ID_RESERVED:
+		"Bu sağlayıcı kimliği ayrılmıştır ve bir SSO sağlayıcısı için kullanılamaz",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"Bu sağlayıcı kimliğine sahip bir SSO sağlayıcısı zaten var",
+	SSO_PROVIDER_NOT_FOUND: "SSO sağlayıcısı bulunamadı",
+	SSO_DOMAIN_NOT_VERIFIED: "Sağlayıcının alan adı doğrulanmamış",
+	SSO_INVALID_PROVIDER: "Geçersiz SSO sağlayıcısı",
+	SSO_PROVIDER_ACCESS_DENIED: "Bu sağlayıcıya erişiminiz yok",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"Bağlı hesaplar varken SSO sağlayıcısının kimlik alanları değiştirilemez",
+	MISSING_USER_INFO:
+		"Kimlik sağlayıcı bir kullanıcı kimliği veya e-posta adresi göndermedi",
+	SSO_PROFILE_MAPPING_FAILED: "SSO profili eşlenemedi",
+	SSO_USER_RESOLUTION_FAILED: "SSO kullanıcısı belirlenemedi",
 };

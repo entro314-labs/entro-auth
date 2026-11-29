@@ -434,4 +434,23 @@ export const vi: TranslationDictionary = {
 		"Siêu dữ liệu của nhà cung cấp dịch vụ SAML phải yêu cầu các xác nhận được ký",
 	SAML_INVALID_SP_METADATA:
 		"Siêu dữ liệu của nhà cung cấp dịch vụ SAML không hợp lệ",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "Việc đăng ký nhà cung cấp SSO đã bị tắt",
+	SSO_PROVIDER_LIMIT_REACHED: "Bạn đã đạt số lượng nhà cung cấp SSO tối đa",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "Bạn không phải là thành viên của tổ chức",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"Bạn phải là chủ sở hữu hoặc quản trị viên của tổ chức để đăng ký nhà cung cấp SSO",
+	SSO_PROVIDER_ID_RESERVED:
+		"ID nhà cung cấp này đã được dành riêng và không thể dùng cho nhà cung cấp SSO",
+	SSO_PROVIDER_ALREADY_EXISTS: "Đã có nhà cung cấp SSO với ID nhà cung cấp này",
+	SSO_PROVIDER_NOT_FOUND: "Không tìm thấy nhà cung cấp SSO",
+	SSO_DOMAIN_NOT_VERIFIED: "Tên miền của nhà cung cấp chưa được xác minh",
+	SSO_INVALID_PROVIDER: "Nhà cung cấp SSO không hợp lệ",
+	SSO_PROVIDER_ACCESS_DENIED: "Bạn không có quyền truy cập nhà cung cấp này",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"Không thể thay đổi các trường định danh của nhà cung cấp SSO khi vẫn còn tài khoản được liên kết",
+	MISSING_USER_INFO:
+		"Nhà cung cấp danh tính không gửi ID người dùng hoặc địa chỉ email",
+	SSO_PROFILE_MAPPING_FAILED: "Không thể ánh xạ hồ sơ SSO",
+	SSO_USER_RESOLUTION_FAILED: "Không thể xác định người dùng SSO",
 };

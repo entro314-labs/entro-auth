@@ -415,4 +415,22 @@ export const ko: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"SAML 서비스 공급자 메타데이터는 서명된 어설션을 요구해야 합니다",
 	SAML_INVALID_SP_METADATA: "SAML 서비스 공급자 메타데이터가 올바르지 않습니다",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "SSO 공급자 등록이 비활성화되어 있습니다",
+	SSO_PROVIDER_LIMIT_REACHED: "SSO 공급자 최대 개수에 도달했습니다",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "이 조직의 구성원이 아닙니다",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"SSO 공급자를 등록하려면 조직의 소유자 또는 관리자여야 합니다",
+	SSO_PROVIDER_ID_RESERVED:
+		"이 공급자 ID는 예약되어 있어 SSO 공급자에 사용할 수 없습니다",
+	SSO_PROVIDER_ALREADY_EXISTS: "이 공급자 ID를 가진 SSO 공급자가 이미 있습니다",
+	SSO_PROVIDER_NOT_FOUND: "SSO 공급자를 찾을 수 없습니다",
+	SSO_DOMAIN_NOT_VERIFIED: "공급자의 도메인이 확인되지 않았습니다",
+	SSO_INVALID_PROVIDER: "SSO 공급자가 올바르지 않습니다",
+	SSO_PROVIDER_ACCESS_DENIED: "이 공급자에 접근할 권한이 없습니다",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"연결된 계정이 있는 동안에는 SSO 공급자의 식별 필드를 변경할 수 없습니다",
+	MISSING_USER_INFO: "ID 공급자가 사용자 ID나 이메일 주소를 보내지 않았습니다",
+	SSO_PROFILE_MAPPING_FAILED: "SSO 프로필을 매핑할 수 없습니다",
+	SSO_USER_RESOLUTION_FAILED: "SSO 사용자를 확인할 수 없습니다",
 };

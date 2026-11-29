@@ -443,4 +443,25 @@ export const sv: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"Metadata för SAML-tjänsteleverantören måste kräva signerade assertions",
 	SAML_INVALID_SP_METADATA: "Ogiltiga metadata för SAML-tjänsteleverantören",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED:
+		"Registrering av SSO-leverantörer är avstängd",
+	SSO_PROVIDER_LIMIT_REACHED: "Du har nått det högsta antalet SSO-leverantörer",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "Du är inte medlem i organisationen",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"Du måste vara ägare eller administratör i organisationen för att registrera SSO-leverantörer",
+	SSO_PROVIDER_ID_RESERVED:
+		"Det här leverantörs-ID:t är reserverat och kan inte användas för en SSO-leverantör",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"Det finns redan en SSO-leverantör med det här leverantörs-ID:t",
+	SSO_PROVIDER_NOT_FOUND: "SSO-leverantören hittades inte",
+	SSO_DOMAIN_NOT_VERIFIED: "Leverantörens domän har inte verifierats",
+	SSO_INVALID_PROVIDER: "Ogiltig SSO-leverantör",
+	SSO_PROVIDER_ACCESS_DENIED: "Du har inte åtkomst till den här leverantören",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"SSO-leverantörens identitetsfält kan inte ändras så länge det finns länkade konton",
+	MISSING_USER_INFO:
+		"Identitetsleverantören skickade varken användar-ID eller e-postadress",
+	SSO_PROFILE_MAPPING_FAILED: "Det gick inte att mappa SSO-profilen",
+	SSO_USER_RESOLUTION_FAILED: "Det gick inte att fastställa SSO-användaren",
 };

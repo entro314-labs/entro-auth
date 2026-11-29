@@ -46,6 +46,7 @@ function assertNoBlockedAdditionalFieldInput(
 	for (const key in fields) {
 		if (fields[key]?.input === false && key in data) {
 			throw new APIError("BAD_REQUEST", {
+				code: "SSO_FIELD_NOT_ALLOWED",
 				message: `${key} is not allowed to be set`,
 			});
 		}

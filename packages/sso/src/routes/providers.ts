@@ -652,6 +652,7 @@ export async function checkProviderAccess(
 
 	if (!provider) {
 		throw new APIError("NOT_FOUND", {
+			code: "SSO_PROVIDER_NOT_FOUND",
 			message: "Provider not found",
 		});
 	}
@@ -669,6 +670,7 @@ export async function checkProviderAccess(
 
 	if (!hasAccess) {
 		throw new APIError("FORBIDDEN", {
+			code: "SSO_PROVIDER_ACCESS_DENIED",
 			message: "You don't have access to this provider",
 		});
 	}
@@ -725,6 +727,7 @@ function parseAndValidateConfig<T>(
 	}
 	if (!config) {
 		throw new APIError("BAD_REQUEST", {
+			code: "SSO_PROVIDER_CONFIG_TYPE_MISMATCH",
 			message: `Cannot update ${configType} config for a provider that doesn't have ${configType} configured`,
 		});
 	}
@@ -867,6 +870,7 @@ export const updateSSOProvider = (options: SSOOptions) => {
 				Object.keys(additionalFields).length === 0
 			) {
 				throw new APIError("BAD_REQUEST", {
+					code: "SSO_NO_FIELDS_TO_UPDATE",
 					message: "No fields provided for update",
 				});
 			}
@@ -887,6 +891,7 @@ export const updateSSOProvider = (options: SSOOptions) => {
 					});
 					if (!existingProvider) {
 						throw new APIError("NOT_FOUND", {
+							code: "SSO_PROVIDER_NOT_FOUND",
 							message: "Provider not found",
 						});
 					}
@@ -996,6 +1001,7 @@ export const updateSSOProvider = (options: SSOOptions) => {
 							!updatedOidcConfig.clientSecret
 						) {
 							throw new APIError("BAD_REQUEST", {
+								code: "OIDC_CLIENT_SECRET_REQUIRED",
 								message:
 									"clientSecret is required when using client_secret_basic or client_secret_post authentication",
 							});
@@ -1013,6 +1019,7 @@ export const updateSSOProvider = (options: SSOOptions) => {
 							)
 						) {
 							throw new APIError("BAD_REQUEST", {
+								code: "OIDC_PRIVATE_KEY_REQUIRED",
 								message:
 									"private_key_jwt authentication requires either a resolvePrivateKey callback or a privateKey in defaultSSO",
 							});
@@ -1048,6 +1055,7 @@ export const updateSSOProvider = (options: SSOOptions) => {
 							// TODO(next): move SSO account links to immutable provider instance
 							// ids, then expose explicit relinking for identity-boundary changes.
 							throw new APIError("CONFLICT", {
+								code: "SSO_PROVIDER_HAS_LINKED_ACCOUNTS",
 								message:
 									"Cannot change SSO provider identity fields while linked accounts exist",
 							});
@@ -1067,6 +1075,7 @@ export const updateSSOProvider = (options: SSOOptions) => {
 
 					if (!updatedProvider) {
 						throw new APIError("NOT_FOUND", {
+							code: "SSO_PROVIDER_NOT_FOUND",
 							message: "Provider not found after update",
 						});
 					}
@@ -1127,6 +1136,7 @@ export const deleteSSOProvider = (options?: SSOOptions) => {
 				});
 				if (!existingProvider) {
 					throw new APIError("NOT_FOUND", {
+						code: "SSO_PROVIDER_NOT_FOUND",
 						message: "Provider not found",
 					});
 				}

@@ -460,4 +460,26 @@ export const de: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"Die Metadaten des SAML-Dienstanbieters müssen signierte Assertions verlangen",
 	SAML_INVALID_SP_METADATA: "Ungültige Metadaten des SAML-Dienstanbieters",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED:
+		"Die Registrierung von SSO-Anbietern ist deaktiviert",
+	SSO_PROVIDER_LIMIT_REACHED:
+		"Du hast die maximale Anzahl an SSO-Anbietern erreicht",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "Du bist kein Mitglied der Organisation",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"Du musst Inhaber oder Administrator der Organisation sein, um SSO-Anbieter zu registrieren",
+	SSO_PROVIDER_ID_RESERVED:
+		"Diese Anbieter-ID ist reserviert und kann nicht für einen SSO-Anbieter verwendet werden",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"Ein SSO-Anbieter mit dieser Anbieter-ID existiert bereits",
+	SSO_PROVIDER_NOT_FOUND: "SSO-Anbieter nicht gefunden",
+	SSO_DOMAIN_NOT_VERIFIED: "Die Domain des Anbieters wurde nicht verifiziert",
+	SSO_INVALID_PROVIDER: "Ungültiger SSO-Anbieter",
+	SSO_PROVIDER_ACCESS_DENIED: "Du hast keinen Zugriff auf diesen Anbieter",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"Die Identitätsfelder des SSO-Anbieters können nicht geändert werden, solange verknüpfte Konten bestehen",
+	MISSING_USER_INFO:
+		"Der Identitätsanbieter hat weder eine Benutzer-ID noch eine E-Mail-Adresse gesendet",
+	SSO_PROFILE_MAPPING_FAILED: "Das SSO-Profil konnte nicht zugeordnet werden",
+	SSO_USER_RESOLUTION_FAILED: "Der SSO-Benutzer konnte nicht ermittelt werden",
 };

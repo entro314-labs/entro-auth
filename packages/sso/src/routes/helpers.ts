@@ -161,6 +161,7 @@ export function assertSAMLMetadataSize(
 ): void {
 	if (metadata && new TextEncoder().encode(metadata).length > maxMetadataSize) {
 		throw new APIError("BAD_REQUEST", {
+			code: "SAML_METADATA_TOO_LARGE",
 			message: `${kind} metadata exceeds maximum allowed size (${maxMetadataSize} bytes)`,
 		});
 	}
@@ -219,6 +220,7 @@ export function assertSAMLIdentityProviderAuthority<
 	}
 
 	throw new APIError("BAD_REQUEST", {
+		code: "SAML_IDP_ENTITY_ID_REQUIRED",
 		message:
 			"SAML manual IdP configuration requires idpMetadata.entityID; issuer identifies the service provider and cannot identify the IdP",
 	});
@@ -292,6 +294,7 @@ export function createSAMLPostForm(
 	// http(s) URLs into the auto-submitting form.
 	if (!isSAMLPostBindingLocation(action)) {
 		throw new APIError("BAD_REQUEST", {
+			code: "SAML_INVALID_POST_BINDING_LOCATION",
 			message:
 				"SAML POST binding location must be an absolute http or https URL",
 		});

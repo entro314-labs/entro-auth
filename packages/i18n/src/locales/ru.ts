@@ -450,4 +450,24 @@ export const ru: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"Метаданные поставщика услуг SAML должны требовать подписанных утверждений",
 	SAML_INVALID_SP_METADATA: "Недопустимые метаданные поставщика услуг SAML",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "Регистрация провайдеров SSO отключена",
+	SSO_PROVIDER_LIMIT_REACHED: "Вы достигли максимального числа провайдеров SSO",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "Вы не являетесь участником организации",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"Чтобы регистрировать провайдеров SSO, нужно быть владельцем или администратором организации",
+	SSO_PROVIDER_ID_RESERVED:
+		"Этот идентификатор провайдера зарезервирован и не может использоваться для провайдера SSO",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"Провайдер SSO с таким идентификатором уже существует",
+	SSO_PROVIDER_NOT_FOUND: "Провайдер SSO не найден",
+	SSO_DOMAIN_NOT_VERIFIED: "Домен провайдера не подтверждён",
+	SSO_INVALID_PROVIDER: "Недопустимый провайдер SSO",
+	SSO_PROVIDER_ACCESS_DENIED: "У вас нет доступа к этому провайдеру",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"Нельзя изменить идентификационные поля провайдера SSO, пока существуют связанные учётные записи",
+	MISSING_USER_INFO:
+		"Провайдер удостоверений не передал идентификатор пользователя или адрес электронной почты",
+	SSO_PROFILE_MAPPING_FAILED: "Не удалось сопоставить профиль SSO",
+	SSO_USER_RESOLUTION_FAILED: "Не удалось определить пользователя SSO",
 };

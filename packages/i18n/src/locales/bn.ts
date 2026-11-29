@@ -408,4 +408,23 @@ export const bn: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"SAML সার্ভিস প্রোভাইডারের মেটাডেটায় স্বাক্ষরিত অ্যাসারশন আবশ্যক হতে হবে",
 	SAML_INVALID_SP_METADATA: "SAML সার্ভিস প্রোভাইডারের মেটাডেটা বৈধ নয়",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "SSO প্রদানকারী নিবন্ধন বন্ধ আছে",
+	SSO_PROVIDER_LIMIT_REACHED: "আপনি SSO প্রদানকারীর সর্বোচ্চ সংখ্যায় পৌঁছে গেছেন",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "আপনি এই সংস্থার সদস্য নন",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"SSO প্রদানকারী নিবন্ধন করতে আপনাকে সংস্থার মালিক বা অ্যাডমিন হতে হবে",
+	SSO_PROVIDER_ID_RESERVED:
+		"এই প্রদানকারী আইডি সংরক্ষিত এবং SSO প্রদানকারীর জন্য ব্যবহার করা যাবে না",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"এই প্রদানকারী আইডি দিয়ে একটি SSO প্রদানকারী ইতিমধ্যে আছে",
+	SSO_PROVIDER_NOT_FOUND: "SSO প্রদানকারী পাওয়া যায়নি",
+	SSO_DOMAIN_NOT_VERIFIED: "প্রদানকারীর ডোমেইন যাচাই করা হয়নি",
+	SSO_INVALID_PROVIDER: "SSO প্রদানকারী বৈধ নয়",
+	SSO_PROVIDER_ACCESS_DENIED: "এই প্রদানকারীতে আপনার প্রবেশাধিকার নেই",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"সংযুক্ত অ্যাকাউন্ট থাকা অবস্থায় SSO প্রদানকারীর পরিচয়ের ক্ষেত্র পরিবর্তন করা যাবে না",
+	MISSING_USER_INFO: "আইডেন্টিটি প্রদানকারী কোনো ব্যবহারকারী আইডি বা ইমেইল ঠিকানা পাঠায়নি",
+	SSO_PROFILE_MAPPING_FAILED: "SSO প্রোফাইল ম্যাপ করা যায়নি",
+	SSO_USER_RESOLUTION_FAILED: "SSO ব্যবহারকারী নির্ধারণ করা যায়নি",
 };

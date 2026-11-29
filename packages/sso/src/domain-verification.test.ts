@@ -191,6 +191,7 @@ describe("Domain verification", async () => {
 
 			expect(response.status).toBe(404);
 			expect(await response.json()).toEqual({
+				code: "SSO_PROVIDER_NOT_FOUND",
 				message: "Provider not found",
 			});
 		});
@@ -238,6 +239,7 @@ describe("Domain verification", async () => {
 
 			expect(response.status).toBe(403);
 			expect(await response.json()).toEqual({
+				code: "SSO_PROVIDER_ACCESS_DENIED",
 				message: "You don't have access to this provider",
 			});
 		});
@@ -271,6 +273,7 @@ describe("Domain verification", async () => {
 
 			expect(response.status).toBe(403);
 			expect(await response.json()).toEqual({
+				code: "SSO_PROVIDER_ACCESS_DENIED",
 				message: "You don't have access to this provider",
 			});
 		});
@@ -399,6 +402,7 @@ describe("Domain verification", async () => {
 
 			expect(response.status).toBe(404);
 			expect(await response.json()).toEqual({
+				code: "SSO_PROVIDER_NOT_FOUND",
 				message: "Provider not found",
 			});
 		});
@@ -501,6 +505,7 @@ describe("Domain verification", async () => {
 
 			expect(response.status).toBe(403);
 			expect(await response.json()).toEqual({
+				code: "SSO_PROVIDER_ACCESS_DENIED",
 				message: "You don't have access to this provider",
 			});
 		});
@@ -532,6 +537,7 @@ describe("Domain verification", async () => {
 
 			expect(response.status).toBe(403);
 			expect(await response.json()).toEqual({
+				code: "SSO_PROVIDER_ACCESS_DENIED",
 				message: "You don't have access to this provider",
 			});
 		});

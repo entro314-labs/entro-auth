@@ -459,4 +459,25 @@ export const pl: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"Metadane dostawcy usług SAML muszą wymagać podpisanych asercji",
 	SAML_INVALID_SP_METADATA: "Nieprawidłowe metadane dostawcy usług SAML",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED:
+		"Rejestracja dostawców SSO jest wyłączona",
+	SSO_PROVIDER_LIMIT_REACHED: "Osiągnięto maksymalną liczbę dostawców SSO",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "Nie jesteś członkiem tej organizacji",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"Aby rejestrować dostawców SSO, musisz być właścicielem lub administratorem organizacji",
+	SSO_PROVIDER_ID_RESERVED:
+		"Ten identyfikator dostawcy jest zastrzeżony i nie może być użyty dla dostawcy SSO",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"Dostawca SSO o tym identyfikatorze już istnieje",
+	SSO_PROVIDER_NOT_FOUND: "Nie znaleziono dostawcy SSO",
+	SSO_DOMAIN_NOT_VERIFIED: "Domena dostawcy nie została zweryfikowana",
+	SSO_INVALID_PROVIDER: "Nieprawidłowy dostawca SSO",
+	SSO_PROVIDER_ACCESS_DENIED: "Nie masz dostępu do tego dostawcy",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"Nie można zmienić pól tożsamości dostawcy SSO, dopóki istnieją powiązane konta",
+	MISSING_USER_INFO:
+		"Dostawca tożsamości nie przesłał identyfikatora użytkownika ani adresu e-mail",
+	SSO_PROFILE_MAPPING_FAILED: "Nie udało się zmapować profilu SSO",
+	SSO_USER_RESOLUTION_FAILED: "Nie udało się ustalić użytkownika SSO",
 };

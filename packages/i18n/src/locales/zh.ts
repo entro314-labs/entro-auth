@@ -366,4 +366,21 @@ export const zh: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"SAML 服务提供商元数据必须要求断言带有签名",
 	SAML_INVALID_SP_METADATA: "SAML 服务提供商元数据无效",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "SSO 提供商注册已停用",
+	SSO_PROVIDER_LIMIT_REACHED: "您已达到 SSO 提供商数量上限",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "您不是该组织的成员",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"只有组织的所有者或管理员才能注册 SSO 提供商",
+	SSO_PROVIDER_ID_RESERVED: "此提供商 ID 已被保留，不能用于 SSO 提供商",
+	SSO_PROVIDER_ALREADY_EXISTS: "使用此提供商 ID 的 SSO 提供商已存在",
+	SSO_PROVIDER_NOT_FOUND: "SSO 提供商未找到",
+	SSO_DOMAIN_NOT_VERIFIED: "提供商的域名尚未验证",
+	SSO_INVALID_PROVIDER: "SSO 提供商无效",
+	SSO_PROVIDER_ACCESS_DENIED: "您无权访问此提供商",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"存在关联账户时，无法更改 SSO 提供商的身份字段",
+	MISSING_USER_INFO: "身份提供商未发送用户 ID 或邮箱地址",
+	SSO_PROFILE_MAPPING_FAILED: "无法映射 SSO 个人资料",
+	SSO_USER_RESOLUTION_FAILED: "无法确定 SSO 用户",
 };

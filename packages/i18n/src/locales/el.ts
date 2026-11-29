@@ -458,4 +458,25 @@ export const el: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"Τα μεταδεδομένα του παρόχου υπηρεσίας SAML πρέπει να απαιτούν υπογεγραμμένα assertions",
 	SAML_INVALID_SP_METADATA: "Μη έγκυρα μεταδεδομένα παρόχου υπηρεσίας SAML",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED:
+		"Η εγγραφή παρόχων SSO είναι απενεργοποιημένη",
+	SSO_PROVIDER_LIMIT_REACHED: "Έχετε φτάσει τον μέγιστο αριθμό παρόχων SSO",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "Δεν είστε μέλος του οργανισμού",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"Πρέπει να είστε ιδιοκτήτης ή διαχειριστής του οργανισμού για να εγγράψετε παρόχους SSO",
+	SSO_PROVIDER_ID_RESERVED:
+		"Αυτό το αναγνωριστικό παρόχου είναι δεσμευμένο και δεν μπορεί να χρησιμοποιηθεί για πάροχο SSO",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"Υπάρχει ήδη πάροχος SSO με αυτό το αναγνωριστικό",
+	SSO_PROVIDER_NOT_FOUND: "Δεν βρέθηκε ο πάροχος SSO",
+	SSO_DOMAIN_NOT_VERIFIED: "Ο τομέας του παρόχου δεν έχει επαληθευτεί",
+	SSO_INVALID_PROVIDER: "Μη έγκυρος πάροχος SSO",
+	SSO_PROVIDER_ACCESS_DENIED: "Δεν έχετε πρόσβαση σε αυτόν τον πάροχο",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"Τα πεδία ταυτότητας του παρόχου SSO δεν μπορούν να αλλάξουν όσο υπάρχουν συνδεδεμένοι λογαριασμοί",
+	MISSING_USER_INFO:
+		"Ο πάροχος ταυτότητας δεν έστειλε αναγνωριστικό χρήστη ή διεύθυνση email",
+	SSO_PROFILE_MAPPING_FAILED: "Δεν ήταν δυνατή η αντιστοίχιση του προφίλ SSO",
+	SSO_USER_RESOLUTION_FAILED: "Δεν ήταν δυνατός ο προσδιορισμός του χρήστη SSO",
 };
