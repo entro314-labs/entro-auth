@@ -858,6 +858,32 @@ There are two types of hooks you can define:
   * The OAuth authorization endpoint redirects to the client with `error=server_error`.
   * Optional records, such as a trusted device or the `set-ott` header on sign-in, are skipped, and sign-in still succeeds.
 
+A before hook can also refuse with an error of its own. Throw an `APIError` and the request is answered with it, and the record is not written. On `session.create.before` this refuses a sign-in whichever way the person came in (password, code, provider), which is the place for a rule your application owns, such as a suspended account:
+
+```typescript title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { APIError } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          if (await isSuspended(session.userId)) {
+            throw new APIError("FORBIDDEN", {
+              code: "ACCOUNT_SUSPENDED",
+              message: "This account is suspended",
+            });
+          }
+        },
+      },
+    },
+  },
+});
+```
+
+The sign-in answers 403 with that code and message, and no session exists afterwards. Returning `false` aborts as well, with a generic error.
+
 #### 2. After Hook
 
 * **Purpose**: This hook is called after the respective entity is created or updated.

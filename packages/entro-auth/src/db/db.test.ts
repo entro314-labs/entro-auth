@@ -1,3 +1,4 @@
+import { APIError } from "@entro314labs/entro-auth-core/error";
 import { describe, expect, it, vi } from "vitest";
 import { twoFactor } from "../plugins/two-factor";
 import { getTestInstance } from "../test-utils/test-instance";
@@ -330,5 +331,40 @@ describe("db", async () => {
 			}),
 			expect.any(Object),
 		);
+	});
+});
+
+describe("refusing a session from a database hook", async () => {
+	let suspended = false;
+	const { client, db, testUser } = await getTestInstance({
+		databaseHooks: {
+			session: {
+				create: {
+					before: async () => {
+						if (!suspended) return;
+						throw new APIError("FORBIDDEN", {
+							code: "ACCOUNT_SUSPENDED",
+							message: "This account is suspended",
+						});
+					},
+				},
+			},
+		},
+	});
+
+	it("answers the sign-in with the hook's error and makes no session", async () => {
+		const before = await db.findMany({ model: "session" });
+		suspended = true;
+		const { data, error } = await client.signIn.email({
+			email: testUser.email,
+			password: testUser.password,
+		});
+		expect(data).toBeNull();
+		expect(error).toMatchObject({
+			status: 403,
+			code: "ACCOUNT_SUSPENDED",
+			message: "This account is suspended",
+		});
+		expect(await db.findMany({ model: "session" })).toEqual(before);
 	});
 });
