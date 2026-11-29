@@ -108,7 +108,7 @@ Held up, first use in production:
 Fixed since:
 
 - **The memory adapter wanted a list per table before the first query.** A table that was not listed starts empty, in transactions too, so `memoryAdapter({})` is enough. A model the schema does not have is still refused by the adapter factory.
-- **Nothing public found or made an account by address from server code.** `auth.api.findOrCreateUser` (server-only) reads the winner's row when its insert is lost, leaves the address unverified and passes on a refusal from `validateUserInfo` or a `user.create.before` hook. Under a closed waitlist it is always refused for a new address, since the waitlist admits a new account only from the browser that opened an invitation; whether a server call should be let through there is open.
+- **Nothing public found or made an account by address from server code.** `auth.api.findOrCreateUser` (server-only) reads the winner's row when its insert is lost, leaves the address unverified and passes on a refusal from `validateUserInfo` or a `user.create.before` hook. A closed waitlist lets it through, as it does an administrator's `createUser` (owner's decision, 2026-11-29); a sign-up made through `auth.api` is still held to the invitation.
 
 Still open:
 
