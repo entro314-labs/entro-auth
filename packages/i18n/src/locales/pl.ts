@@ -297,6 +297,8 @@ export const pl: TranslationDictionary = {
 		"To konto ma włączoną weryfikację dwuetapową. Zaloguj się hasłem lub kluczem dostępu, który sprawdza Twój PIN, odcisk palca lub twarz.",
 	PASSKEY_REMOVAL_PENDING:
 		"Klucz dostępu tego konta jest usuwany, a baza danych jeszcze tego nie potwierdziła. Nie liczy się już jako klucz dostępu konta. Poproś o to usunięcie ponownie; dopóki się nie zakończy, nie można usunąć żadnego innego klucza dostępu.",
+	PASSKEY_NOT_REMOVED:
+		"Nie udało się usunąć klucza dostępu. Nic nie zostało zmienione.",
 	ONLY_SECOND_FACTOR:
 		"Ten klucz dostępu jest jedynym drugim składnikiem konta. Zanim go usuniesz, dodaj inny lub wyłącz weryfikację dwuetapową.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:

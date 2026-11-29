@@ -1,4 +1,8 @@
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import {
+	getCurrentAdapter,
+	runWithTransaction,
+} from "@entro314labs/entro-auth-core/context";
 import { APIError } from "@entro314labs/entro-auth-core/error";
 import type {
 	TwoFactorOptions,
@@ -30,6 +34,10 @@ import type { PasskeyOptions } from "./types";
  * therefore made under the account's claim, as that finish is: one at a time
  * (see `withTwoFactorClaim` in the two-factor plugin). The delete itself is
  * announced in the claim, so that it holds even when it lands late.
+ *
+ * The claim cannot share a transaction with the delete: it has to be seen by
+ * other requests the moment it is taken. What a transaction can do is make a
+ * refused delete known as refused, and then the announcement is withdrawn.
  */
 export async function deletePasskeyUnlessOnlySecondFactor(
 	ctx: GenericEndpointContext,
@@ -104,11 +112,47 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 		// the account over decides without it. Nothing that can fail stands
 		// between the two.
 		await claim.removingPasskey(passkeyId);
-		const remove = () => adapter.delete({ model: "passkey", where: byId });
+		// Where the adapter runs real transactions the delete gets one of its
+		// own. A statement that fails inside it is rolled back with it, so it
+		// is known not to be on its way: that is an answer. A failure to commit
+		// is not, and neither is any failure without a transaction.
+		const transactional =
+			typeof adapter.options?.adapterConfig.transaction === "function";
+		let refused = false;
+		const remove = async () => {
+			refused = false;
+			if (!transactional) {
+				await adapter.delete({ model: "passkey", where: byId });
+				return;
+			}
+			await runWithTransaction(adapter, async () => {
+				try {
+					await (
+						await getCurrentAdapter(adapter)
+					).delete({ model: "passkey", where: byId });
+				} catch (error) {
+					refused = true;
+					throw error;
+				}
+			});
+		};
 		try {
 			// Once more when it fails: most failures pass.
 			await remove().catch(remove);
 		} catch (error) {
+			if (refused) {
+				// The passkey is where it was and nothing is under way, so it
+				// counts again and no other removal waits on it.
+				ctx.context.logger.error(
+					`Passkey ${passkeyId} of user ${userId} was not deleted: the database refused, and its transaction was rolled back.`,
+					error,
+				);
+				await claim.removedPasskey();
+				throw APIError.from(
+					"CONFLICT",
+					PASSKEY_ERROR_CODES.PASSKEY_NOT_REMOVED,
+				);
+			}
 			// Refused, or still on its way: an error does not say which, so the
 			// announcement stays, and the answer says what is known.
 			ctx.context.logger.error(

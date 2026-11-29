@@ -293,6 +293,8 @@ export const de: TranslationDictionary = {
 		"Für dieses Konto ist die Zwei-Faktor-Authentifizierung aktiviert. Melden Sie sich mit Ihrem Passwort an oder mit einem Passkey, der Ihre PIN, Ihren Fingerabdruck oder Ihr Gesicht prüft.",
 	PASSKEY_REMOVAL_PENDING:
 		"Ein Passkey dieses Kontos wird gerade entfernt, und die Datenbank hat dies noch nicht bestätigt. Er zählt nicht mehr als Passkey des Kontos. Fordern Sie diese Entfernung erneut an; bis sie abgeschlossen ist, kann kein anderer Passkey entfernt werden.",
+	PASSKEY_NOT_REMOVED:
+		"Der Passkey konnte nicht entfernt werden. Es wurde nichts geändert.",
 	ONLY_SECOND_FACTOR:
 		"Dieser Passkey ist der einzige zweite Faktor des Kontos. Fügen Sie einen weiteren hinzu oder deaktivieren Sie die Zwei-Faktor-Authentifizierung, bevor Sie ihn entfernen.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:

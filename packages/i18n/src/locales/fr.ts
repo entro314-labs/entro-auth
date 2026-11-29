@@ -305,6 +305,8 @@ export const fr: TranslationDictionary = {
 		"La double authentification est activée pour ce compte. Connectez-vous avec votre mot de passe, ou avec une clé d'accès qui vérifie votre code PIN, votre empreinte digitale ou votre visage.",
 	PASSKEY_REMOVAL_PENDING:
 		"Une clé d'accès de ce compte est en cours de suppression, et la base de données ne l'a pas confirmée. Elle ne compte plus comme clé d'accès du compte. Demandez à nouveau cette suppression ; aucune autre clé d'accès ne peut être supprimée tant qu'elle n'est pas terminée.",
+	PASSKEY_NOT_REMOVED:
+		"La clé d'accès n'a pas pu être supprimée. Rien n'a été modifié.",
 	ONLY_SECOND_FACTOR:
 		"Cette clé d'accès est le seul second facteur du compte. Ajoutez-en un autre, ou désactivez la double authentification, avant de la supprimer.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:

@@ -53,9 +53,10 @@ export type TwoFactorClaim = {
 	 */
 	removingPasskey(passkeyId: string): Promise<void>;
 	/**
-	 * Withdraws the announcement, once the delete has come back. Not after an
-	 * error: an error does not tell a delete that was refused from one that
-	 * is still on its way.
+	 * Withdraws the announcement, once the delete has come back, or once it is
+	 * known not to be on its way (it failed inside a transaction that was
+	 * rolled back). Not after any other error: an error does not tell a
+	 * delete that was refused from one that is still on its way.
 	 */
 	removedPasskey(): Promise<void>;
 };

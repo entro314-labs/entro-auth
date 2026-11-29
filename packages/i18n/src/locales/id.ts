@@ -290,6 +290,7 @@ export const id: TranslationDictionary = {
 		"Akun ini mengaktifkan verifikasi dua langkah. Masuk dengan kata sandi Anda, atau dengan passkey yang memeriksa PIN, sidik jari, atau wajah Anda.",
 	PASSKEY_REMOVAL_PENDING:
 		"Sebuah passkey akun ini sedang dihapus, dan basis data belum mengonfirmasinya. Passkey tersebut tidak lagi dihitung sebagai passkey akun. Minta penghapusan itu lagi; tidak ada passkey lain yang dapat dihapus sampai penghapusan itu selesai.",
+	PASSKEY_NOT_REMOVED: "Passkey tidak dapat dihapus. Tidak ada yang diubah.",
 	ONLY_SECOND_FACTOR:
 		"Passkey ini adalah satu-satunya faktor kedua akun. Tambahkan yang lain, atau nonaktifkan verifikasi dua langkah, sebelum menghapusnya.",
 	YOU_ARE_NOT_ALLOWED_TO_REGISTER_THIS_PASSKEY:
