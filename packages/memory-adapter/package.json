@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-memory-adapter",
-  "version": "1.8.0-rc.8",
+  "version": "1.8.0-rc.9",
   "description": "Memory adapter for Entro Auth",
   "type": "module",
   "license": "MIT",

@@ -1,5 +1,9 @@
 # @better-auth/oauth-provider
 
+## 1.8.0-rc.9
+
+No changes in this release.
+
 ## 1.8.0-rc.8
 
 No changes in this release.
