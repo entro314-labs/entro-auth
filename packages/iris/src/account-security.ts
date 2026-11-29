@@ -152,6 +152,7 @@ export interface AccountSecurityClient {
 		verifyTotp(input: { code: string }): Promise<ClientResponse<unknown>>;
 		verifyBackupCode(input: { code: string }): Promise<ClientResponse<unknown>>;
 		disable(input: { password: string }): Promise<ClientResponse<unknown>>;
+		listMethods?(): Promise<ClientResponse<{ methods: string[] }>>;
 	};
 	passkey?: {
 		listUserPasskeys(): Promise<
@@ -334,13 +335,17 @@ export async function loadAccountSecurity(
 		});
 	}
 	if (twoFactorOn) {
-		// The server takes a password for no account with two-factor on. Which
-		// of its steps the account set up is not told here, so the ones the app
-		// offers are: a wrong one is refused, and the block lets the person
-		// take another.
+		// The server takes a password for no account with two-factor on. It
+		// says which steps the account set up, so an app is offered only to an
+		// account that has one. A server from before that answer says nothing:
+		// then the steps the app offers are, a wrong one is refused, and the
+		// block lets the person take another.
+		const setUp = (await client.twoFactor?.listMethods?.())?.data?.methods;
+		const offersApp =
+			!options.twoFactorMethods || options.twoFactorMethods.includes("totp");
 		data.identityWays = [
 			...(offersPasskey && passkeys.length > 0 ? (["passkey"] as const) : []),
-			...(!options.twoFactorMethods || options.twoFactorMethods.includes("totp")
+			...(offersApp && (!setUp || setUp.includes("totp"))
 				? (["totp"] as const)
 				: []),
 			"backup-code",
