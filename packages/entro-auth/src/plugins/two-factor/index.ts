@@ -18,7 +18,11 @@ import {
 } from "@entro314labs/entro-auth-core/utils/auth-completion";
 import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import * as z from "zod";
-import { assertFreshSession, sensitiveSessionMiddleware } from "../../api";
+import {
+	assertFreshSession,
+	sensitiveSessionMiddleware,
+	sessionMiddleware,
+} from "../../api";
 import { asSignInGate } from "../../api/dispatch";
 import { deleteSessionCookie, expireCookie } from "../../cookies";
 import { symmetricEncrypt } from "../../crypto";
@@ -572,6 +576,72 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 						};
 						return ctx.json(started);
 					});
+				},
+			),
+			/**
+			 * ### Endpoint
+			 *
+			 * GET `/two-factor/list-methods`
+			 *
+			 * ### API Methods
+			 *
+			 * **server:**
+			 * `auth.api.listTwoFactorMethods`
+			 *
+			 * **client:**
+			 * `authClient.twoFactor.listMethods`
+			 *
+			 * The second steps the signed-in account has set up: what a sign-in
+			 * held to the second step is answered with as `twoFactorMethods`.
+			 * Empty while two-factor is off.
+			 */
+			listTwoFactorMethods: createAuthEndpoint(
+				"/two-factor/list-methods",
+				{
+					method: "GET",
+					use: [sessionMiddleware],
+					metadata: {
+						openapi: {
+							summary: "List the account's second steps",
+							description:
+								"The second steps the signed-in account has set up. Empty while two-factor is off.",
+							responses: {
+								200: {
+									description: "Successful response",
+									content: {
+										"application/json": {
+											schema: {
+												type: "object",
+												properties: {
+													methods: {
+														type: "array",
+														items: {
+															type: "string",
+															enum: ["totp", "otp", "passkey"],
+														},
+													},
+												},
+												required: ["methods"],
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+				async (ctx) => {
+					const userId = ctx.context.session.user.id;
+					// Asked of the database: the session's copy of the user can
+					// lag behind the account.
+					if (!(await twoFactorIsOn(ctx, userId))) {
+						return ctx.json({ methods: [] });
+					}
+					const row = await ctx.context.adapter.findOne<TwoFactorTable>({
+						model: opts.twoFactorTable,
+						where: [{ field: "userId", value: userId }],
+					});
+					return ctx.json({ methods: await secondSteps(ctx, userId, row) });
 				},
 			),
 			/**

@@ -497,6 +497,17 @@ To display the backup codes to the user, you can call `viewBackupCodes` on the s
   ```
 </APIMethod>
 
+### Listing the Account's Second Steps
+
+A signed-in client can ask which second steps its account has set up. The answer is the list a sign-in held to the second step carries as `twoFactorMethods`, and it is empty while two-factor is off.
+
+```ts
+const { data } = await authClient.twoFactor.listMethods();
+// { methods: ["totp", "passkey"] }
+```
+
+Use it to offer only the steps the account can take, for example when a screen asks the person to prove it is them. Backup codes are not listed: an account with two-factor on has them.
+
 ### Checking a Code While Signed In
 
 `verifyTotp`, `verifyOtp` and `verifyBackupCode` also take a request from a session that is already signed in. For an account with 2FA on, a right code there is proof that the person is present now, so the session is renewed: it gets a new token and is fresh again, which lets the user through endpoints that ask for a [fresh session](/docs/concepts/session-management#session-freshness) without signing in again:

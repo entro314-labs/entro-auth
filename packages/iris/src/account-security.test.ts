@@ -630,6 +630,27 @@ describe("account security", () => {
 			"passkey",
 			"backup-code",
 		]);
+		// Told that the account set up a passkey and no app, it offers no app.
+		const told = (answer: { data: { methods: string[] } | null }) =>
+			({
+				...byPasskey,
+				twoFactor: { listMethods: async () => ({ ...answer, error: null }) },
+			}) as unknown as AccountSecurityClient;
+		expect(
+			await ways(told({ data: { methods: ["passkey"] } }), ["totp", "passkey"]),
+		).toEqual(["passkey", "backup-code"]);
+		expect(
+			await ways(told({ data: { methods: ["totp", "passkey"] } }), [
+				"totp",
+				"passkey",
+			]),
+		).toEqual(["passkey", "totp", "backup-code"]);
+		// A server that does not have the answer yet: as before.
+		expect(await ways(told({ data: null }), ["totp", "passkey"])).toEqual([
+			"passkey",
+			"totp",
+			"backup-code",
+		]);
 		// Made through a provider: no password, and no second step to take.
 		expect(
 			await ways(
