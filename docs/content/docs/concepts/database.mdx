@@ -1004,6 +1004,25 @@ export const auth = entroAuth({
 
 Much like standard hooks, database hooks also provide a `ctx` object that offers a variety of useful properties. Learn more in the [Hooks Documentation](/docs/concepts/hooks#ctx).
 
+### Reading Tables Through the Adapter
+
+Your own code can read the library's tables with the adapter the instance uses, from `(await auth.$context).adapter` or `ctx.context.adapter` in a hook:
+
+```ts
+const { adapter } = await auth.$context;
+
+const pending = await adapter.count({
+  model: "invitation",
+  where: [
+    { field: "organizationId", value: organizationId },
+    { field: "status", value: "pending" },
+    { field: "expiresAt", value: new Date(), operator: "gt" },
+  ],
+});
+```
+
+`findMany` returns at most 100 rows unless the call passes a `limit` ([`advanced.database.defaultFindManyLimit`](/docs/reference/options#advanced) changes the default). A list read without one and then filtered or counted in your code is wrong from the 101st row on, with no error. Count with `count` and a `where`, and page a list with `limit` and `offset`.
+
 ## Plugins Schema
 
 Plugins can define their own tables in the database to store additional data. They can also add columns to the core tables to store additional data. For example, the two factor authentication plugin adds the following columns to the `user` table:
