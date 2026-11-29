@@ -428,6 +428,38 @@ export const auth = entroAuth({
 });
 ```
 
+## Users from Server Code
+
+Your own server code can read the user directory and provision an account through `auth.api`, without the admin plugin and without reaching into the adapter. These calls have no HTTP route: a browser cannot make them, so they ask for no session, and your code decides who may call them.
+
+```ts title="server.ts"
+const user = await auth.api.findUserById({ body: { userId } });
+const sameUser = await auth.api.findUserByEmail({ body: { email } });
+
+const where = [{ field: "plan", value: "team" }];
+const { total } = await auth.api.countUsers({ body: { where } });
+const page = await auth.api.findUsers({
+    body: { where, limit: 50, offset: 0, sortBy: { field: "email", direction: "asc" } },
+});
+```
+
+`findUserById` and `findUserByEmail` answer `null` for nobody. `where` takes the adapter's conditions (`field`, `value`, and optionally `operator`, `connector`, `mode`). `findUsers` without a `limit` returns at most 100 rows, the adapter's default; count with `countUsers`, not with the length of a list. Users are handed out as everywhere else, without fields marked `returned: false`.
+
+### Find or Create by Address
+
+Code that learns of a person from outside (a payment webhook, an import) needs "the account under this address, made if there is none", and is often told twice at once:
+
+```ts title="webhook.ts"
+const { user, created } = await auth.api.findOrCreateUser({
+    body: { email: buyer.email, name: buyer.name, data: { plan: "team" } },
+});
+```
+
+* Two calls for one new address both get the same account; the one whose insert lost reads the winner's row and answers `created: false`.
+* The call does not prove the address. A new account is unverified, and the person proves the address the first time they sign in with a code or a link. `name`, `image` and `data` are used for a new account only.
+* Whatever decides who may have an account decides here too: `validateUserInfo`, a `user.create.before` hook, a closed [waitlist](/docs/plugins/waitlist). Its refusal is thrown as it is. Under a closed waitlist, invite the address first.
+* Call it outside a database transaction of your own. After a lost insert the transaction it ran in cannot be read from on PostgreSQL.
+
 ## Accounts
 
 Entro Auth supports multiple authentication methods through providers such as email and password, Google, or an enterprise identity provider. Each method linked to a user is stored as an account.

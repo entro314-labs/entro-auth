@@ -10,4 +10,5 @@ export * from "./sign-in";
 export * from "./sign-out";
 export * from "./sign-up";
 export * from "./update-session";
+export * from "./directory";
 export * from "./update-user";

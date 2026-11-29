@@ -55,6 +55,11 @@ import {
 	updateUser,
 	verifyEmail,
 	verifyPassword,
+	countUsers,
+	findOrCreateUser,
+	findUserByEmail,
+	findUserById,
+	findUsers,
 } from "./routes";
 import { toAuthEndpoints } from "./to-auth-endpoints";
 
@@ -264,6 +269,11 @@ export function getEndpoints<Option extends EntroAuthOptions>(
 		refreshToken,
 		getAccessToken,
 		accountInfo,
+		findUserById,
+		findUserByEmail,
+		findUsers,
+		countUsers,
+		findOrCreateUser,
 	};
 	const endpoints = {
 		...baseEndpoints,
