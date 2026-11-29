@@ -474,4 +474,26 @@ export const fr: TranslationDictionary = {
 		"Les métadonnées du fournisseur de services SAML doivent exiger des assertions signées",
 	SAML_INVALID_SP_METADATA:
 		"Métadonnées du fournisseur de services SAML invalides",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED:
+		"L'enregistrement de fournisseurs SSO est désactivé",
+	SSO_PROVIDER_LIMIT_REACHED:
+		"Vous avez atteint le nombre maximal de fournisseurs SSO",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "Vous n'êtes pas membre de l'organisation",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"Vous devez être propriétaire ou administrateur de l'organisation pour enregistrer des fournisseurs SSO",
+	SSO_PROVIDER_ID_RESERVED:
+		"Cet identifiant de fournisseur est réservé et ne peut pas être utilisé pour un fournisseur SSO",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"Un fournisseur SSO avec cet identifiant existe déjà",
+	SSO_PROVIDER_NOT_FOUND: "Fournisseur SSO non trouvé",
+	SSO_DOMAIN_NOT_VERIFIED: "Le domaine du fournisseur n'a pas été vérifié",
+	SSO_INVALID_PROVIDER: "Fournisseur SSO invalide",
+	SSO_PROVIDER_ACCESS_DENIED: "Vous n'avez pas accès à ce fournisseur",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"Impossible de modifier les champs d'identité du fournisseur SSO tant que des comptes y sont liés",
+	MISSING_USER_INFO:
+		"Le fournisseur d'identité n'a envoyé ni identifiant d'utilisateur ni adresse e-mail",
+	SSO_PROFILE_MAPPING_FAILED: "Impossible de faire correspondre le profil SSO",
+	SSO_USER_RESOLUTION_FAILED: "Impossible de déterminer l'utilisateur SSO",
 };

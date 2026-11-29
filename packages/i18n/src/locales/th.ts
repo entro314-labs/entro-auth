@@ -389,4 +389,21 @@ export const th: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"เมทาดาทาของผู้ให้บริการ SAML ต้องกำหนดให้ assertion มีลายเซ็น",
 	SAML_INVALID_SP_METADATA: "เมทาดาทาของผู้ให้บริการ SAML ไม่ถูกต้อง",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "การลงทะเบียนผู้ให้บริการ SSO ถูกปิดอยู่",
+	SSO_PROVIDER_LIMIT_REACHED: "คุณมีผู้ให้บริการ SSO ครบจำนวนสูงสุดแล้ว",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "คุณไม่ได้เป็นสมาชิกขององค์กรนี้",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"คุณต้องเป็นเจ้าขององค์กรหรือผู้ดูแลระบบจึงจะลงทะเบียนผู้ให้บริการ SSO ได้",
+	SSO_PROVIDER_ID_RESERVED: "รหัสผู้ให้บริการนี้ถูกสงวนไว้และใช้กับผู้ให้บริการ SSO ไม่ได้",
+	SSO_PROVIDER_ALREADY_EXISTS: "มีผู้ให้บริการ SSO ที่ใช้รหัสผู้ให้บริการนี้อยู่แล้ว",
+	SSO_PROVIDER_NOT_FOUND: "ไม่พบผู้ให้บริการ SSO",
+	SSO_DOMAIN_NOT_VERIFIED: "โดเมนของผู้ให้บริการยังไม่ได้รับการยืนยัน",
+	SSO_INVALID_PROVIDER: "ผู้ให้บริการ SSO ไม่ถูกต้อง",
+	SSO_PROVIDER_ACCESS_DENIED: "คุณไม่มีสิทธิ์เข้าถึงผู้ให้บริการนี้",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"ไม่สามารถเปลี่ยนฟิลด์ระบุตัวตนของผู้ให้บริการ SSO ได้ขณะที่ยังมีบัญชีที่เชื่อมโยงอยู่",
+	MISSING_USER_INFO: "ผู้ให้บริการข้อมูลประจำตัวไม่ได้ส่งรหัสผู้ใช้หรือที่อยู่อีเมลมา",
+	SSO_PROFILE_MAPPING_FAILED: "ไม่สามารถจับคู่โปรไฟล์ SSO ได้",
+	SSO_USER_RESOLUTION_FAILED: "ไม่สามารถระบุผู้ใช้ SSO ได้",
 };

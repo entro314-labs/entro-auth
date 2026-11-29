@@ -437,4 +437,25 @@ export const ja: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"SAML サービスプロバイダーのメタデータは、署名付きアサーションを必須にする必要があります",
 	SAML_INVALID_SP_METADATA: "SAML サービスプロバイダーのメタデータが無効です",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED:
+		"SSO プロバイダーの登録は無効になっています",
+	SSO_PROVIDER_LIMIT_REACHED: "SSO プロバイダーの上限数に達しました",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "この組織のメンバーではありません",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"SSO プロバイダーを登録するには、組織のオーナーまたは管理者である必要があります",
+	SSO_PROVIDER_ID_RESERVED:
+		"このプロバイダー ID は予約されており、SSO プロバイダーには使用できません",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"このプロバイダー ID の SSO プロバイダーはすでに存在します",
+	SSO_PROVIDER_NOT_FOUND: "SSO プロバイダーが見つかりません",
+	SSO_DOMAIN_NOT_VERIFIED: "プロバイダーのドメインが確認されていません",
+	SSO_INVALID_PROVIDER: "SSO プロバイダーが無効です",
+	SSO_PROVIDER_ACCESS_DENIED: "このプロバイダーへのアクセス権がありません",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"リンクされたアカウントがある間は、SSO プロバイダーの識別フィールドを変更できません",
+	MISSING_USER_INFO:
+		"ID プロバイダーからユーザー ID もメールアドレスも送信されませんでした",
+	SSO_PROFILE_MAPPING_FAILED: "SSO プロフィールをマッピングできませんでした",
+	SSO_USER_RESOLUTION_FAILED: "SSO ユーザーを特定できませんでした",
 };

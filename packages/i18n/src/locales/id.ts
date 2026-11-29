@@ -446,4 +446,24 @@ export const id: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"Metadata penyedia layanan SAML harus mewajibkan asersi yang ditandatangani",
 	SAML_INVALID_SP_METADATA: "Metadata penyedia layanan SAML tidak valid",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "Pendaftaran penyedia SSO dinonaktifkan",
+	SSO_PROVIDER_LIMIT_REACHED:
+		"Anda telah mencapai jumlah maksimum penyedia SSO",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "Anda bukan anggota organisasi ini",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"Anda harus menjadi pemilik atau admin organisasi untuk mendaftarkan penyedia SSO",
+	SSO_PROVIDER_ID_RESERVED:
+		"ID penyedia ini dicadangkan dan tidak dapat digunakan untuk penyedia SSO",
+	SSO_PROVIDER_ALREADY_EXISTS: "Penyedia SSO dengan ID penyedia ini sudah ada",
+	SSO_PROVIDER_NOT_FOUND: "Penyedia SSO tidak ditemukan",
+	SSO_DOMAIN_NOT_VERIFIED: "Domain penyedia belum diverifikasi",
+	SSO_INVALID_PROVIDER: "Penyedia SSO tidak valid",
+	SSO_PROVIDER_ACCESS_DENIED: "Anda tidak memiliki akses ke penyedia ini",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"Kolom identitas penyedia SSO tidak dapat diubah selama masih ada akun yang tertaut",
+	MISSING_USER_INFO:
+		"Penyedia identitas tidak mengirimkan ID pengguna atau alamat email",
+	SSO_PROFILE_MAPPING_FAILED: "Profil SSO tidak dapat dipetakan",
+	SSO_USER_RESOLUTION_FAILED: "Pengguna SSO tidak dapat ditentukan",
 };

@@ -458,4 +458,26 @@ export const pt: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"Os metadados do provedor de serviços SAML devem exigir asserções assinadas",
 	SAML_INVALID_SP_METADATA: "Metadados do provedor de serviços SAML inválidos",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED:
+		"O registro de provedores de SSO está desativado",
+	SSO_PROVIDER_LIMIT_REACHED:
+		"Você atingiu o número máximo de provedores de SSO",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "Você não é membro da organização",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"Você precisa ser proprietário ou administrador da organização para registrar provedores de SSO",
+	SSO_PROVIDER_ID_RESERVED:
+		"Este ID de provedor é reservado e não pode ser usado para um provedor de SSO",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"Já existe um provedor de SSO com este ID de provedor",
+	SSO_PROVIDER_NOT_FOUND: "Provedor de SSO não encontrado",
+	SSO_DOMAIN_NOT_VERIFIED: "O domínio do provedor não foi verificado",
+	SSO_INVALID_PROVIDER: "Provedor de SSO inválido",
+	SSO_PROVIDER_ACCESS_DENIED: "Você não tem acesso a este provedor",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"Não é possível alterar os campos de identidade do provedor de SSO enquanto existirem contas vinculadas",
+	MISSING_USER_INFO:
+		"O provedor de identidade não enviou um ID de usuário nem um endereço de e-mail",
+	SSO_PROFILE_MAPPING_FAILED: "Não foi possível mapear o perfil de SSO",
+	SSO_USER_RESOLUTION_FAILED: "Não foi possível determinar o usuário de SSO",
 };

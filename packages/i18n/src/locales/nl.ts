@@ -442,4 +442,26 @@ export const nl: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"De metadata van de SAML-serviceprovider moet ondertekende assertions vereisen",
 	SAML_INVALID_SP_METADATA: "Ongeldige metadata van de SAML-serviceprovider",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED:
+		"Het registreren van SSO-providers is uitgeschakeld",
+	SSO_PROVIDER_LIMIT_REACHED:
+		"Je hebt het maximale aantal SSO-providers bereikt",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "Je bent geen lid van de organisatie",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"Je moet eigenaar of beheerder van de organisatie zijn om SSO-providers te registreren",
+	SSO_PROVIDER_ID_RESERVED:
+		"Deze provider-ID is gereserveerd en kan niet voor een SSO-provider worden gebruikt",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"Er bestaat al een SSO-provider met deze provider-ID",
+	SSO_PROVIDER_NOT_FOUND: "SSO-provider niet gevonden",
+	SSO_DOMAIN_NOT_VERIFIED: "Het domein van de provider is niet geverifieerd",
+	SSO_INVALID_PROVIDER: "Ongeldige SSO-provider",
+	SSO_PROVIDER_ACCESS_DENIED: "Je hebt geen toegang tot deze provider",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"De identiteitsvelden van de SSO-provider kunnen niet worden gewijzigd zolang er gekoppelde accounts zijn",
+	MISSING_USER_INFO:
+		"De identiteitsprovider heeft geen gebruikers-ID of e-mailadres gestuurd",
+	SSO_PROFILE_MAPPING_FAILED: "Het SSO-profiel kon niet worden toegewezen",
+	SSO_USER_RESOLUTION_FAILED: "De SSO-gebruiker kon niet worden bepaald",
 };

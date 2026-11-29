@@ -420,4 +420,22 @@ export const fa: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"فرادادهٔ ارائه‌دهندهٔ خدمت SAML باید امضای assertionها را الزامی کند",
 	SAML_INVALID_SP_METADATA: "فرادادهٔ ارائه‌دهندهٔ خدمت SAML نامعتبر است",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "ثبت ارائه‌دهندهٔ SSO غیرفعال است",
+	SSO_PROVIDER_LIMIT_REACHED: "به بیشترین تعداد ارائه‌دهندهٔ SSO رسیده‌اید",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "شما عضو این سازمان نیستید",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"برای ثبت ارائه‌دهندهٔ SSO باید مالک یا مدیر سازمان باشید",
+	SSO_PROVIDER_ID_RESERVED:
+		"این شناسهٔ ارائه‌دهنده رزرو شده است و نمی‌توان آن را برای ارائه‌دهندهٔ SSO به کار برد",
+	SSO_PROVIDER_ALREADY_EXISTS: "ارائه‌دهندهٔ SSO با این شناسه از قبل وجود دارد",
+	SSO_PROVIDER_NOT_FOUND: "ارائه‌دهندهٔ SSO پیدا نشد",
+	SSO_DOMAIN_NOT_VERIFIED: "دامنهٔ ارائه‌دهنده تأیید نشده است",
+	SSO_INVALID_PROVIDER: "ارائه‌دهندهٔ SSO نامعتبر است",
+	SSO_PROVIDER_ACCESS_DENIED: "شما به این ارائه‌دهنده دسترسی ندارید",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"تا زمانی که حساب‌های پیوندشده وجود دارند، نمی‌توان فیلدهای هویت ارائه‌دهندهٔ SSO را تغییر داد",
+	MISSING_USER_INFO: "ارائه‌دهندهٔ هویت شناسهٔ کاربر یا نشانی ایمیل نفرستاد",
+	SSO_PROFILE_MAPPING_FAILED: "نگاشت نمایهٔ SSO ممکن نشد",
+	SSO_USER_RESOLUTION_FAILED: "تعیین کاربر SSO ممکن نشد",
 };

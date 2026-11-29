@@ -414,6 +414,7 @@ export const registerSSOProvider = <O extends SSOOptions>(options: O) => {
 
 			if (!limit) {
 				throw new APIError("FORBIDDEN", {
+					code: "SSO_PROVIDER_REGISTRATION_DISABLED",
 					message: "SSO provider registration is disabled",
 				});
 			}
@@ -425,6 +426,7 @@ export const registerSSOProvider = <O extends SSOOptions>(options: O) => {
 
 			if (providerCount >= limit) {
 				throw new APIError("FORBIDDEN", {
+					code: "SSO_PROVIDER_LIMIT_REACHED",
 					message: "You have reached the maximum number of SSO providers",
 				});
 			}
@@ -468,11 +470,13 @@ export const registerSSOProvider = <O extends SSOOptions>(options: O) => {
 				});
 				if (!member) {
 					throw new APIError("BAD_REQUEST", {
+						code: "SSO_NOT_AN_ORGANIZATION_MEMBER",
 						message: "You are not a member of the organization",
 					});
 				}
 				if (ctx.context.hasPlugin("organization") && !hasOrgAdminRole(member)) {
 					throw new APIError("FORBIDDEN", {
+						code: "SSO_ORGANIZATION_ADMIN_REQUIRED",
 						message:
 							"You must be an organization owner or admin to register SSO providers",
 					});
@@ -498,6 +502,7 @@ export const registerSSOProvider = <O extends SSOOptions>(options: O) => {
 					`SSO provider registration rejected for reserved providerId: ${body.providerId}`,
 				);
 				throw new APIError("UNPROCESSABLE_ENTITY", {
+					code: "SSO_PROVIDER_ID_RESERVED",
 					message:
 						"This providerId is reserved and cannot be used for an SSO provider",
 				});
@@ -518,6 +523,7 @@ export const registerSSOProvider = <O extends SSOOptions>(options: O) => {
 					`SSO provider creation attempt with existing providerId: ${body.providerId}`,
 				);
 				throw new APIError("UNPROCESSABLE_ENTITY", {
+					code: "SSO_PROVIDER_ALREADY_EXISTS",
 					message: "SSO provider with this providerId already exists",
 				});
 			}
@@ -647,6 +653,7 @@ export const registerSSOProvider = <O extends SSOOptions>(options: O) => {
 					body.samlConfig.idpMetadata?.singleSignOnService?.length;
 				if (!hasIdpMetadata && !hasEntryPoint && !hasSingleSignOnService) {
 					throw new APIError("BAD_REQUEST", {
+						code: "SAML_IDP_ENDPOINT_REQUIRED",
 						message:
 							"SAML configuration requires either idpMetadata.metadata (IdP metadata XML), idpMetadata.singleSignOnService, or a valid entryPoint URL",
 					});
@@ -704,6 +711,7 @@ export const registerSSOProvider = <O extends SSOOptions>(options: O) => {
 										!parsed.clientSecret
 									) {
 										throw new APIError("BAD_REQUEST", {
+											code: "OIDC_CLIENT_SECRET_REQUIRED",
 											message:
 												"clientSecret is required when using client_secret_basic or client_secret_post authentication",
 										});
@@ -719,6 +727,7 @@ export const registerSSOProvider = <O extends SSOOptions>(options: O) => {
 										)
 									) {
 										throw new APIError("BAD_REQUEST", {
+											code: "OIDC_PRIVATE_KEY_REQUIRED",
 											message:
 												"private_key_jwt authentication requires either a resolvePrivateKey callback or a privateKey in defaultSSO",
 										});
@@ -1023,6 +1032,7 @@ export const signInSSO = (options?: SSOOptions) => {
 				!providerId
 			) {
 				throw new APIError("BAD_REQUEST", {
+					code: "SSO_SIGN_IN_TARGET_REQUIRED",
 					message: "email, organizationSlug, domain or providerId is required",
 				});
 			}
@@ -1077,6 +1087,7 @@ export const signInSSO = (options?: SSOOptions) => {
 			}
 			if (!providerId && !orgId && !domain) {
 				throw new APIError("BAD_REQUEST", {
+					code: "SSO_SIGN_IN_TARGET_REQUIRED",
 					message: "providerId, orgId or domain is required",
 				});
 			}
@@ -1138,6 +1149,7 @@ export const signInSSO = (options?: SSOOptions) => {
 
 			if (!provider) {
 				throw new APIError("NOT_FOUND", {
+					code: "SSO_PROVIDER_NOT_FOUND",
 					message: "No provider found for the issuer",
 				});
 			}
@@ -1145,11 +1157,13 @@ export const signInSSO = (options?: SSOOptions) => {
 			if (body.providerType) {
 				if (body.providerType === "oidc" && !provider.oidcConfig) {
 					throw new APIError("BAD_REQUEST", {
+						code: "OIDC_PROVIDER_NOT_CONFIGURED",
 						message: "OIDC provider is not configured",
 					});
 				}
 				if (body.providerType === "saml" && !provider.samlConfig) {
 					throw new APIError("BAD_REQUEST", {
+						code: "SAML_PROVIDER_NOT_CONFIGURED",
 						message: "SAML provider is not configured",
 					});
 				}
@@ -1160,6 +1174,7 @@ export const signInSSO = (options?: SSOOptions) => {
 				!("domainVerified" in provider && provider.domainVerified)
 			) {
 				throw new APIError("UNAUTHORIZED", {
+					code: "SSO_DOMAIN_NOT_VERIFIED",
 					message: "Provider domain has not been verified",
 				});
 			}
@@ -1180,6 +1195,7 @@ export const signInSSO = (options?: SSOOptions) => {
 				}
 				if (!config.authorizationEndpoint) {
 					throw new APIError("BAD_REQUEST", {
+						code: "OIDC_AUTHORIZATION_URL_MISSING",
 						message: "Invalid OIDC configuration. Authorization URL not found.",
 					});
 				}
@@ -1215,6 +1231,7 @@ export const signInSSO = (options?: SSOOptions) => {
 			if (provider.samlConfig) {
 				if (ctx.body.additionalParams) {
 					throw new APIError("BAD_REQUEST", {
+						code: "SAML_ADDITIONAL_PARAMS_NOT_SUPPORTED",
 						message:
 							"additionalParams is not supported for SAML providers; the SAML AuthnRequest is signed and cannot carry caller-supplied query parameters.",
 					});
@@ -1227,6 +1244,7 @@ export const signInSSO = (options?: SSOOptions) => {
 							);
 				if (!parsedSamlConfig) {
 					throw new APIError("BAD_REQUEST", {
+						code: "SAML_INVALID_CONFIGURATION",
 						message: "Invalid SAML configuration",
 					});
 				}
@@ -1237,6 +1255,7 @@ export const signInSSO = (options?: SSOOptions) => {
 					!parsedSamlConfig.privateKey
 				) {
 					throw new APIError("BAD_REQUEST", {
+						code: "SAML_SIGNING_KEY_MISSING",
 						message:
 							"authnRequestsSigned is enabled but no privateKey provided in spMetadata or samlConfig",
 					});
@@ -1266,6 +1285,7 @@ export const signInSSO = (options?: SSOOptions) => {
 				};
 				if (!loginRequest) {
 					throw new APIError("BAD_REQUEST", {
+						code: "SAML_INVALID_REQUEST",
 						message: "Invalid SAML request",
 					});
 				}
@@ -1303,6 +1323,7 @@ export const signInSSO = (options?: SSOOptions) => {
 				});
 			}
 			throw new APIError("BAD_REQUEST", {
+				code: "SSO_INVALID_PROVIDER",
 				message: "Invalid SSO provider",
 			});
 		},

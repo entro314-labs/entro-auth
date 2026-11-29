@@ -24,6 +24,7 @@ export async function generateRelayState(
 	const callbackURL = c.body.callbackURL;
 	if (!callbackURL) {
 		throw new APIError("BAD_REQUEST", {
+			code: "SSO_CALLBACK_URL_REQUIRED",
 			message: "callbackURL is required",
 		});
 	}
@@ -55,6 +56,7 @@ export async function generateRelayState(
 			error,
 		);
 		throw new APIError("INTERNAL_SERVER_ERROR", {
+			code: "SSO_STATE_NOT_CREATED",
 			message: "State error: Unable to create verification for relay state",
 			cause: error,
 		});

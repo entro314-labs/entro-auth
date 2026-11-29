@@ -410,4 +410,21 @@ export const ar: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"يجب أن تفرض بيانات التعريف لمزود خدمة SAML توقيع التأكيدات",
 	SAML_INVALID_SP_METADATA: "بيانات التعريف لمزود خدمة SAML غير صالحة",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "تسجيل مزودي SSO معطّل",
+	SSO_PROVIDER_LIMIT_REACHED: "لقد بلغت الحد الأقصى لعدد مزودي SSO",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "لست عضوًا في المؤسسة",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"يجب أن تكون مالك المؤسسة أو أحد مسؤوليها لتسجيل مزودي SSO",
+	SSO_PROVIDER_ID_RESERVED: "معرّف المزود هذا محجوز ولا يمكن استخدامه لمزود SSO",
+	SSO_PROVIDER_ALREADY_EXISTS: "يوجد مزود SSO بهذا المعرّف مسبقًا",
+	SSO_PROVIDER_NOT_FOUND: "مزود SSO غير موجود",
+	SSO_DOMAIN_NOT_VERIFIED: "لم يتم التحقق من نطاق المزود",
+	SSO_INVALID_PROVIDER: "مزود SSO غير صالح",
+	SSO_PROVIDER_ACCESS_DENIED: "ليس لديك صلاحية الوصول إلى هذا المزود",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"لا يمكن تغيير حقول هوية مزود SSO ما دامت هناك حسابات مرتبطة به",
+	MISSING_USER_INFO: "لم يرسل مزود الهوية معرّف مستخدم أو عنوان بريد إلكتروني",
+	SSO_PROFILE_MAPPING_FAILED: "تعذّر ربط بيانات ملف SSO",
+	SSO_USER_RESOLUTION_FAILED: "تعذّر تحديد مستخدم SSO",
 };

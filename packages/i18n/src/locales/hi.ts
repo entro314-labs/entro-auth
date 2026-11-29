@@ -418,4 +418,22 @@ export const hi: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"SAML सेवा प्रदाता के मेटाडेटा में हस्ताक्षरित असर्शन आवश्यक होने चाहिए",
 	SAML_INVALID_SP_METADATA: "SAML सेवा प्रदाता का मेटाडेटा अमान्य है",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "SSO प्रदाता का पंजीकरण बंद है",
+	SSO_PROVIDER_LIMIT_REACHED: "आप SSO प्रदाताओं की अधिकतम संख्या तक पहुँच चुके हैं",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "आप इस संगठन के सदस्य नहीं हैं",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"SSO प्रदाता पंजीकृत करने के लिए आपको संगठन का स्वामी या एडमिन होना चाहिए",
+	SSO_PROVIDER_ID_RESERVED:
+		"यह प्रदाता आईडी आरक्षित है और SSO प्रदाता के लिए उपयोग नहीं की जा सकती",
+	SSO_PROVIDER_ALREADY_EXISTS: "इस प्रदाता आईडी वाला SSO प्रदाता पहले से मौजूद है",
+	SSO_PROVIDER_NOT_FOUND: "SSO प्रदाता नहीं मिला",
+	SSO_DOMAIN_NOT_VERIFIED: "प्रदाता का डोमेन सत्यापित नहीं है",
+	SSO_INVALID_PROVIDER: "अमान्य SSO प्रदाता",
+	SSO_PROVIDER_ACCESS_DENIED: "आपके पास इस प्रदाता तक पहुँच नहीं है",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"जुड़े हुए खाते मौजूद रहते हुए SSO प्रदाता के पहचान फ़ील्ड नहीं बदले जा सकते",
+	MISSING_USER_INFO: "पहचान प्रदाता ने उपयोगकर्ता आईडी या ईमेल पता नहीं भेजा",
+	SSO_PROFILE_MAPPING_FAILED: "SSO प्रोफ़ाइल मैप नहीं हो सकी",
+	SSO_USER_RESOLUTION_FAILED: "SSO उपयोगकर्ता निर्धारित नहीं हो सका",
 };

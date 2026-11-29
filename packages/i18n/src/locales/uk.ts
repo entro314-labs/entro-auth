@@ -444,4 +444,25 @@ export const uk: TranslationDictionary = {
 	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
 		"Метадані постачальника послуг SAML мають вимагати підписаних тверджень",
 	SAML_INVALID_SP_METADATA: "Неприпустимі метадані постачальника послуг SAML",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED: "Реєстрацію провайдерів SSO вимкнено",
+	SSO_PROVIDER_LIMIT_REACHED:
+		"Ви досягли максимальної кількості провайдерів SSO",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "Ви не є учасником організації",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"Щоб реєструвати провайдерів SSO, потрібно бути власником або адміністратором організації",
+	SSO_PROVIDER_ID_RESERVED:
+		"Цей ідентифікатор провайдера зарезервовано, і його не можна використати для провайдера SSO",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"Провайдер SSO з таким ідентифікатором уже існує",
+	SSO_PROVIDER_NOT_FOUND: "Провайдера SSO не знайдено",
+	SSO_DOMAIN_NOT_VERIFIED: "Домен провайдера не підтверджено",
+	SSO_INVALID_PROVIDER: "Неприпустимий провайдер SSO",
+	SSO_PROVIDER_ACCESS_DENIED: "У вас немає доступу до цього провайдера",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"Не можна змінити ідентифікаційні поля провайдера SSO, доки існують пов'язані облікові записи",
+	MISSING_USER_INFO:
+		"Провайдер ідентичності не надіслав ідентифікатор користувача або адресу електронної пошти",
+	SSO_PROFILE_MAPPING_FAILED: "Не вдалося зіставити профіль SSO",
+	SSO_USER_RESOLUTION_FAILED: "Не вдалося визначити користувача SSO",
 };

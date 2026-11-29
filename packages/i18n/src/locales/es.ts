@@ -461,4 +461,26 @@ export const es: TranslationDictionary = {
 		"Los metadatos del proveedor de servicios SAML deben exigir aserciones firmadas",
 	SAML_INVALID_SP_METADATA:
 		"Metadatos del proveedor de servicios SAML inválidos",
+	// SSO: managing a provider, and what a callback sends on as `error=`
+	SSO_PROVIDER_REGISTRATION_DISABLED:
+		"El registro de proveedores de SSO está desactivado",
+	SSO_PROVIDER_LIMIT_REACHED:
+		"Has alcanzado el número máximo de proveedores de SSO",
+	SSO_NOT_AN_ORGANIZATION_MEMBER: "No eres miembro de la organización",
+	SSO_ORGANIZATION_ADMIN_REQUIRED:
+		"Debes ser propietario o administrador de la organización para registrar proveedores de SSO",
+	SSO_PROVIDER_ID_RESERVED:
+		"Este identificador de proveedor está reservado y no puede usarse para un proveedor de SSO",
+	SSO_PROVIDER_ALREADY_EXISTS:
+		"Ya existe un proveedor de SSO con este identificador",
+	SSO_PROVIDER_NOT_FOUND: "Proveedor de SSO no encontrado",
+	SSO_DOMAIN_NOT_VERIFIED: "El dominio del proveedor no ha sido verificado",
+	SSO_INVALID_PROVIDER: "Proveedor de SSO inválido",
+	SSO_PROVIDER_ACCESS_DENIED: "No tienes acceso a este proveedor",
+	SSO_PROVIDER_HAS_LINKED_ACCOUNTS:
+		"No se pueden cambiar los campos de identidad del proveedor de SSO mientras existan cuentas vinculadas",
+	MISSING_USER_INFO:
+		"El proveedor de identidad no envió un identificador de usuario ni una dirección de correo electrónico",
+	SSO_PROFILE_MAPPING_FAILED: "No se pudo asignar el perfil de SSO",
+	SSO_USER_RESOLUTION_FAILED: "No se pudo determinar el usuario de SSO",
 };
