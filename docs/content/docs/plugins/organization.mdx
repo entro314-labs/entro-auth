@@ -1053,7 +1053,7 @@ Only members whose role has the `invitation` `create` permission can list invita
 
 The list is the caller's view, not the organization's full one: a member without the creator role gets it without the invitations to that role, and nothing in the response says so. Do not count seats from it. Count on the server, with the adapter and a `where` (see [Reading tables through the adapter](/docs/concepts/database#reading-tables-through-the-adapter)).
 
-A pending invitation whose `expiresAt` has passed is listed with the status `"expired"`. That is worked out when the list is read: the stored status stays `"pending"`, since nothing sweeps the table. A query of your own on the invitation table has to compare `expiresAt` itself.
+A pending invitation whose `expiresAt` has passed is listed with the status `"expired"`, here and in `getFullOrganization`. That is worked out when the list is read: the stored status stays `"pending"`, since nothing sweeps the table. A query of your own on the invitation table has to compare `expiresAt` itself.
 
 The response includes invitation IDs. Treat those IDs as action-capable invitation links. If users who can list organization invitations should not be able to use those IDs with unverified recipient sessions, enable `requireEmailVerificationOnInvitation` or add app-level permission checks around this endpoint.
 

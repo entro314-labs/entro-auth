@@ -21,6 +21,7 @@ import type {
 	Member,
 	Team,
 	TeamMember,
+	InvitationAsRead,
 } from "../schema";
 import type { OrganizationOptions } from "../types";
 
@@ -835,12 +836,12 @@ export const getFullOrganization = <O extends OrganizationOptions>(
 			type OrganizationReturn = O["teams"] extends { enabled: true }
 				? {
 						members: InferMember<O>[];
-						invitations: InferInvitation<O>[];
+						invitations: InvitationAsRead<InferInvitation<O>>[];
 						teams: InferTeam<O>[];
 					} & InferOrganization<O>
 				: {
 						members: InferMember<O>[];
-						invitations: InferInvitation<O>[];
+						invitations: InvitationAsRead<InferInvitation<O>>[];
 					} & InferOrganization<O>;
 			return ctx.json(organization as unknown as OrganizationReturn);
 		},
@@ -976,12 +977,12 @@ export const setActiveOrganization = <O extends OrganizationOptions>(
 			type OrganizationReturn = O["teams"] extends { enabled: true }
 				? {
 						members: InferMember<O>[];
-						invitations: InferInvitation<O>[];
+						invitations: InvitationAsRead<InferInvitation<O>>[];
 						teams: InferTeam<O>[];
 					} & InferOrganization<O>
 				: {
 						members: InferMember<O>[];
-						invitations: InferInvitation<O>[];
+						invitations: InvitationAsRead<InferInvitation<O>>[];
 					} & InferOrganization<O>;
 			return ctx.json(organization as unknown as OrganizationReturn);
 		},

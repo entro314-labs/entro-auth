@@ -1636,6 +1636,18 @@ describe("an invitation that ran out", async () => {
 			"soon@example.com": "pending",
 		});
 
+		// The same word wherever the organization's invitations are read.
+		expect(list.data!.filter((inv) => inv.status === "expired")).toHaveLength(
+			1,
+		);
+		const full = await client.organization.getFullOrganization({
+			query: { organizationId },
+			fetchOptions: { headers },
+		});
+		expect(
+			full.data!.invitations.filter((inv) => inv.status === "expired"),
+		).toHaveLength(1);
+
 		expect(
 			await auth.api.listUserInvitations({
 				query: { email: "late@example.com" },
