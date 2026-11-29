@@ -92,7 +92,7 @@ Refuse a delivery whose timestamp is more than a few minutes old, so a captured 
 ## What it does not do
 
 <Callout type="warn">
-  A delivery the receiver does not take (an error status, a timeout, no connection) is written to the log with the event's type and is not sent again. It never fails the request that caused it: the session or the account is already gone here. Give the receiver's own session a lifetime you can live with for that case.
+  A delivery the receiver does not take (an error status, a timeout, no connection) is written to the log with the event's type. It never fails the request that caused it: the session or the account is already gone here. On its own this plugin does not send it again. Add the [outbox plugin](/docs/plugins/outbox) and the delivery is kept and tried again, under the same `webhook-id` with a new timestamp and signature. Either way, give the receiver's own session a lifetime you can live with.
 </Callout>
 
 * **An expired session sends nothing.** Events come from a session being removed. One that simply runs out is not removed at that moment, so the receiver's session needs an expiry of its own.

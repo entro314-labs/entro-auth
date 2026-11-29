@@ -39,6 +39,7 @@
     "one-time-token",
     "session-hint",
     "account-events",
+    "outbox",
     "open-api",
     "jwt",
     "test-utils",

@@ -147,6 +147,12 @@ const pluginMeta: Record<
 		tagline:
 			"Tell another service when a session ends or an account is deleted",
 	},
+	outbox: {
+		category: "Utility",
+		icon: "LogIn",
+		tagline:
+			"Work that follows something the library did, kept until it is done",
+	},
 	"multi-session": {
 		category: "Utility",
 		icon: "Users",

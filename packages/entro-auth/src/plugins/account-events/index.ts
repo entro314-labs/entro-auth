@@ -4,6 +4,7 @@ import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { generateId } from "@entro314labs/entro-auth-core/utils/id";
 import { PACKAGE_VERSION } from "../../version";
+import { outboxOf } from "../outbox";
 
 declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
@@ -34,6 +35,7 @@ export interface AccountEventsOptions {
 }
 
 const SECRET_PREFIX = "whsec_";
+const OUTBOX_TOPIC = "account-events";
 
 /**
  * One delivery, signed as Standard Webhooks: HMAC-SHA256 over
@@ -43,13 +45,18 @@ export async function signAccountEvent(
 	secret: string,
 	event: AccountEvent,
 	now: Date = new Date(),
+	/**
+	 * The `webhook-id`. A delivery that is tried again keeps its id, so the
+	 * receiver can tell a repeat; the time and the signature are made anew,
+	 * since receivers refuse an old timestamp.
+	 */
+	id: string = `msg_${generateId(32)}`,
 ): Promise<{ headers: Record<string, string>; body: string }> {
 	const hmac = createHMAC("SHA-256", "base64");
 	const key = await hmac.importKey(
 		base64.decode(secret.slice(SECRET_PREFIX.length)),
 		"sign",
 	);
-	const id = `msg_${generateId(32)}`;
 	const timestamp = String(Math.floor(now.getTime() / 1000));
 	const body = JSON.stringify(event);
 	const signature = await hmac.sign(key, `${id}.${timestamp}.${body}`);
@@ -74,7 +81,8 @@ export async function signAccountEvent(
  *
  * Each event is one signed POST (Standard Webhooks). A delivery the receiver
  * does not take is logged and does not fail the request that caused it: the
- * session or the account is already gone here.
+ * session or the account is already gone here. With the `outbox` plugin it is
+ * also kept and tried again, under the same `webhook-id`.
  */
 export const accountEvents = (options: AccountEventsOptions) => {
 	// A secret in another shape signs nothing a receiver can check, so say so
@@ -89,8 +97,13 @@ export const accountEvents = (options: AccountEventsOptions) => {
 	}
 	const timeout = options.timeout ?? 5000;
 
-	const deliver = async (event: AccountEvent) => {
-		const { headers, body } = await signAccountEvent(options.secret, event);
+	const deliver = async (event: AccountEvent, id?: string) => {
+		const { headers, body } = await signAccountEvent(
+			options.secret,
+			event,
+			new Date(),
+			id,
+		);
 		const response = await fetch(options.url, {
 			method: "POST",
 			headers,
@@ -119,7 +132,30 @@ export const accountEvents = (options: AccountEventsOptions) => {
 					"accountEvents: sessions are not stored in a database here, so no `session.ended` event is sent when one ends. Set a database (with `session.storeSessionInDatabase` when you use secondary storage).",
 				);
 			}
+			// With the outbox plugin a delivery is kept until the receiver takes
+			// it, and tried again when it does not. Without it there is one try.
+			const kept = outboxOf(ctx);
+			kept?.register(OUTBOX_TOPIC, async ({ key, payload }) => {
+				await deliver(payload as AccountEvent, key);
+			});
 			const send = async (event: AccountEvent) => {
+				if (kept) {
+					try {
+						await kept.enqueue(ctx, {
+							topic: OUTBOX_TOPIC,
+							key: `msg_${generateId(32)}`,
+							payload: event,
+						});
+					} catch (error) {
+						// The session or the account is already gone: this must
+						// not turn into a failed sign-out.
+						ctx.logger.error(
+							`accountEvents: ${event.type} could not be recorded for delivery`,
+							error,
+						);
+					}
+					return;
+				}
 				await ctx.runInBackgroundOrAwait(
 					deliver(event).catch((error: unknown) => {
 						ctx.logger.error(

@@ -886,6 +886,8 @@ The sign-in answers 403 with that code and message, and no session exists afterw
 
 #### 2. After Hook
 
+An after hook runs when the write has already happened, so work in it that fails cannot undo the write. For work that must not be lost, record it with the [outbox plugin](/docs/plugins/outbox) and let a handler do it, with retries.
+
 * **Purpose**: This hook is called after the respective entity is created or updated.
 * **Behavior**: You can perform additional actions or modifications after the entity has been successfully created or updated. When the operation is part of a transaction, the hook runs after it commits and is skipped if it rolls back. If transactions aren't enabled for your database adapter, the hook also runs when a later step of the same request fails, because the database change was already applied.
 
