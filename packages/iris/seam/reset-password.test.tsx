@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ResetPassword } from "@/registry/blocks/reset-password/reset-password";
 import { resetPasswordHandlers } from "../src";
 import { cookieJar } from "../src/cookie-jar";
-import { eventually, field, render, submit, type } from "./dom";
+import { cleanup, eventually, field, render, submit, type } from "./dom";
 
 const ada = {
 	name: "Ada Lovelace",
@@ -12,9 +12,7 @@ const ada = {
 };
 
 describe("Iris UI ResetPassword on an Entro Auth client", () => {
-	afterEach(() => {
-		document.body.replaceChildren();
-	});
+	afterEach(cleanup);
 
 	it("changes the password with the token of the reset email", async () => {
 		const resets: string[] = [];

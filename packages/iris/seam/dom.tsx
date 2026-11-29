@@ -1,19 +1,38 @@
 import { MotionGlobalConfig } from "motion/react";
 import type { ReactElement } from "react";
 import { act } from "react";
+import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 MotionGlobalConfig.skipAnimations = true;
 
+const roots = new Set<Root>();
+
 /** Renders into the page and hands back what a person would look through. */
 export async function render(element: ReactElement) {
 	const container = document.body.appendChild(document.createElement("div"));
 	const root = createRoot(container);
+	roots.add(root);
 	await act(async () => {
 		root.render(element);
 	});
 	return container;
+}
+
+/**
+ * Takes a test's page down the way a browser leaving it would: the trees
+ * unmount first, so Motion ends its animations itself, and only then is the
+ * page emptied, with nothing left running under it.
+ */
+export async function cleanup() {
+	await act(async () => {
+		for (const root of roots) root.unmount();
+		roots.clear();
+		// One turn for what unmounting set going to finish.
+		await new Promise((resolve) => setTimeout(resolve, 0));
+	});
+	document.body.replaceChildren();
 }
 
 /**

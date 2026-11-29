@@ -10,7 +10,7 @@ import type {
 } from "../src";
 import { loadOrganizations, organizationSwitcherHandlers } from "../src";
 import { cookieJar } from "../src/cookie-jar";
-import { eventually, render } from "./dom";
+import { cleanup, eventually, render } from "./dom";
 
 const ada = {
 	name: "Ada Lovelace",
@@ -36,9 +36,7 @@ function TopBar({ client }: { client: OrganizationSwitcherClient }) {
 }
 
 describe("Iris UI OrganizationSwitcher on an Entro Auth client", () => {
-	afterEach(() => {
-		document.body.replaceChildren();
-	});
+	afterEach(cleanup);
 
 	it("names the active organization and follows the session to another", async () => {
 		const { client, auth } = await getTestInstance(
