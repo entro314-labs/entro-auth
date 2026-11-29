@@ -78,6 +78,27 @@ describe("user.imageValidator", async () => {
 		).toBeNull();
 	});
 
+	it("answers a refused picture the same for an address that is taken and one that is not", async () => {
+		const { testUser } = await getTestInstance();
+		const answers = await Promise.all(
+			[testUser.email, "nobody-yet@example.com"].map(async (email) => {
+				const { error } = await client.signUp.email({
+					email,
+					password: "a-long-enough-password",
+					name: "Picture",
+					image: "https://elsewhere.example/c.png",
+				});
+				return [error?.status, error?.code, error?.message];
+			}),
+		);
+		expect(answers[0]).toEqual([
+			400,
+			"VALIDATION_ERROR",
+			"Pictures come from our own host",
+		]);
+		expect(answers[1]).toEqual(answers[0]);
+	});
+
 	it("signs a person in through a provider and leaves out a picture it refuses", async () => {
 		server.use(
 			http.post("https://oauth2.googleapis.com/token", async () => {
