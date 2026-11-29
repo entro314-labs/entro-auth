@@ -336,11 +336,13 @@ describe("db", async () => {
 
 describe("refusing a session from a database hook", async () => {
 	let suspended = false;
+	let veto = false;
 	const { client, db, testUser } = await getTestInstance({
 		databaseHooks: {
 			session: {
 				create: {
 					before: async () => {
+						if (veto) return false;
 						if (!suspended) return;
 						throw new APIError("FORBIDDEN", {
 							code: "ACCOUNT_SUSPENDED",
@@ -366,5 +368,22 @@ describe("refusing a session from a database hook", async () => {
 			message: "This account is suspended",
 		});
 		expect(await db.findMany({ model: "session" })).toEqual(before);
+		suspended = false;
+	});
+
+	it("answers a bare veto with the library's own refusal", async () => {
+		const before = await db.findMany({ model: "session" });
+		veto = true;
+		const { data, error } = await client.signIn.email({
+			email: testUser.email,
+			password: testUser.password,
+		});
+		veto = false;
+		expect(data).toBeNull();
+		expect(await db.findMany({ model: "session" })).toEqual(before);
+		expect(error).toMatchObject({
+			status: 401,
+			code: "FAILED_TO_CREATE_SESSION",
+		});
 	});
 });
