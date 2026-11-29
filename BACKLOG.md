@@ -249,6 +249,34 @@ Not the library's, worth knowing for the next one:
 - **A deploy uploaded the env files although git ignored them.** Without a deploy ignore file the CLI sent `.env` and `.env.production` with the source. Compare what went up with what is tracked on every project.
 - **Check what the scheduled routes answer before and after.** Here both answered 401 before (no secret configured in production, so the jobs had never run) and 401 after: the same, and worth telling the owner.
 
+### property-os (Next.js, no i18n framework but sign-in pages in nine languages chosen by a query parameter, two databases, a role with no screen to give it, hand-written versioned migrations; ported on a branch, not cut over)
+
+Held up, on a production build against a local database:
+
+- **Nine languages from one callback.** The application has no i18n framework; its sign-in pages take the language from `?locale=`. The form sends it in a request header, `i18n({ detection: ['callback'], getLocale })` reads the header and falls back to `Accept-Language`, and the mail callback reads the same header from the `request` it is handed. A browser whose `Accept-Language` is English got the form, the wrong-code refusal and the wrong-password refusal in Greek and French.
+- **A role that only an operator gives.** `user.additionalFields.role` with `input: false` and no default: signing up, the code sign-in that makes the account and `update-user` all refuse or ignore it (`FIELD_NOT_ALLOWED` from `update-user`), and a role changed in the database shows on the session already open at its next request, with no session to end.
+- **The library's tables in the second of two databases.** They went into the analytics database in a schema of their own, as one of the application's own versioned migrations: the CLI's output with `IF NOT EXISTS` added by hand, because the application's migration runner expects every file to be safe to run twice. Applied to an empty schema, over existing rows, and again.
+- **A proxy that asks sign-in only when the request carries a session cookie.** Anonymous pages made no request to `/api/auth`, and the cookie test matches the prefixed name a secure origin uses.
+
+Still open:
+
+- **The i18n plugin has no client half.** The page knows the language and the server has to be told on every request. Here that is a header the application invented and a callback that reads it, and the mail callback works the language out a second time because it is handed the request, not what the plugin resolved. A client plugin that sends the locale, and the resolved locale on what mail callbacks receive, would make it one setting.
+- **`generate` output is not safe to run twice.** An application whose migrations must be idempotent edits every statement by hand. A flag for `IF NOT EXISTS` output would cover it.
+
+Not exercised:
+
+- **A literal-list field type for the role.** The role is a `string` field checked by the application's own schema and by a `CHECK` constraint its migration adds. Whether a field typed as a list of literals would have generated the constraint was not tried.
+- **Mail.** The local build had no mail settings, so a production-mode request for a code logged "Failed to run background task" and answered success, as on every other site. The nine emails are covered by tests on the memory store only.
+
+Not the library's, worth knowing for the next one:
+
+- **A project whose production domain does not resolve is ported, not cut over.** The only domain on the hosting project and on the provider's production instance was not delegated, and the rename the repository had been through was not deployed. Check the domain before planning a cutover.
+- **A dead-code tool reports the CLI's config as an unused file** (nothing imports `auth.cli.ts`). List it as an entry point.
+- **The numbers the pages quote belong in a module both sides import.** How long a code lasts and the shortest password were written once in the server's configuration and once for the browser. A small module with no server imports holds them now.
+- **A gate read through a pipe reports the pipe.** `check | tail; echo $?` printed 0 while the format step had failed and the tests after it had not run. Read each step's own exit code, and compare with the main branch: here the format step fails there too, on three files the port did not touch.
+- **Formatting the whole repository rewrites files the project left unformatted.** Format the paths the change touched.
+- **The last deployment had uploaded `.env.production`.** The third project in a row; the branch adds the deploy ignore file, and the first deploy from it needs the hosting project's variable names compared with what that file used to supply.
+
 ## Found by the third dogfood (Entrolytics, 2026-11-27)
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:
