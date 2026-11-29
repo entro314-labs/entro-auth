@@ -10,6 +10,7 @@ import * as z from "zod";
 import { APIError } from "../../api";
 import { setSessionCookie } from "../../cookies";
 import { mergeSchema } from "../../db/schema";
+import { providerUserImage } from "../../db/user-image";
 import type { InferOptionSchema, User } from "../../types";
 import { toChecksumAddress } from "../../utils/hashing";
 import { isAPIError } from "../../utils/is-api-error";
@@ -355,7 +356,7 @@ export const siwe = (options: SIWEPluginOptions) => {
 											{
 												name: name ?? walletAddress,
 												email,
-												image: avatar ?? "",
+												image: providerUserImage(ctx, avatar) ?? "",
 											},
 											{ method: "siwe" },
 										);

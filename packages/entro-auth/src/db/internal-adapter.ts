@@ -40,6 +40,7 @@ import {
 	parseSessionOutput,
 	parseUserOutput,
 } from "./schema";
+import { assertUserImage } from "./user-image";
 import {
 	getStorageOption,
 	processIdentifier,
@@ -383,6 +384,7 @@ export const createInternalAdapter = (
 			account: Omit<Account, "userId" | "id" | "createdAt" | "updatedAt"> &
 				Partial<Account>,
 		) => {
+			assertUserImage(options, user);
 			return runWithTransaction(adapter, async () => {
 				const createdUser = await createWithHooks(
 					{
@@ -430,6 +432,7 @@ export const createInternalAdapter = (
 				...user,
 				email: user.email?.toLowerCase(),
 			};
+			assertUserImage(options, data);
 
 			if (options.user?.validateUserInfo) {
 				const validationSource: ValidateUserInfoSource = {
@@ -1376,6 +1379,7 @@ export const createInternalAdapter = (
 			data: Partial<User> & Record<string, any>,
 			guard?: { where: Where[]; missed: () => unknown },
 		) => {
+			assertUserImage(options, data);
 			const byId: Where = { field: "id", value: userId };
 			const user = await updateWithHooks<User>(
 				{
@@ -1420,6 +1424,7 @@ export const createInternalAdapter = (
 			email: string,
 			data: Partial<User & Record<string, any>>,
 		) => {
+			assertUserImage(options, data);
 			const user = await updateWithHooks<User>(
 				{
 					...data,

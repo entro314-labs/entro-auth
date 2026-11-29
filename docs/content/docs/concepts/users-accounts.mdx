@@ -28,6 +28,28 @@ await authClient.updateUser({
 
 `name` is one string, set at sign-up or from a provider's profile. An application that keeps a person's name in its own table, as first and last name for instance, has two copies, and the one here goes stale when the other is edited. It can be left alone: nothing in sign-in depends on it. It is read where a name is shown for you, in the member lists of the organization plugin, as the label of a new passkey, and as the `name`, `given_name` and `family_name` claims of the OAuth provider. If you use one of those, write the name back with `updateUser` when your own copy changes.
 
+#### Which Addresses a Picture May Have
+
+`image` is an address, and by default a signed-in person can set theirs to any. A page that renders it through an image optimizer with an allow-list (such as `next/image`) then breaks on the first host it does not name. `user.imageValidator` takes a [Standard Schema](https://standardschema.dev) that is given the address:
+
+```ts title="auth.ts"
+import * as z from "zod";
+
+export const auth = entroAuth({
+    user: {
+        imageValidator: z
+            .string()
+            .startsWith("https://images.example.com/", "Pictures come from our own host"),
+    },
+});
+```
+
+* A request that sets a refused picture (`updateUser`, sign-up) is answered 400 `VALIDATION_ERROR` with the schema's message.
+* A refused picture from a provider is left out and the sign-in goes on, since the person did not choose that address. To keep providers' pictures, accept their hosts in the schema.
+* Removing a picture is always allowed. The schema cannot be asynchronous.
+
+The check sits where the user row is written, so it also covers plugins and the admin API.
+
 ### Change Email
 
 To allow users to change their email, first enable the `changeEmail` feature, which is disabled by default. Set `changeEmail.enabled` to `true`:
