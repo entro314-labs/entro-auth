@@ -61,7 +61,7 @@
   },
   "devDependencies": {
     "@entro314labs/entro-auth": "workspace:*",
-    "@tanstack/react-start": "^1.169.7",
+    "@tanstack/react-start": "^1.170.0",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   }
