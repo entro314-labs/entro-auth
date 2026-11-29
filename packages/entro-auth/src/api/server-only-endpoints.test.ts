@@ -17,6 +17,11 @@ const BASE = "http://localhost:3000/api/auth";
  */
 const SERVER_ONLY_ENDPOINTS = [
 	"setPassword",
+	"findUserById",
+	"findUserByEmail",
+	"findUsers",
+	"countUsers",
+	"findOrCreateUser",
 	"addMember",
 	"viewBackupCodes",
 	"generateTOTP",
