@@ -126,6 +126,9 @@ export async function deletePasskeyUnlessOnlySecondFactor(
 				return;
 			}
 			await runWithTransaction(adapter, async () => {
+				// An adapter may run this again after a transient abort: only
+				// what the last run saw may be reported.
+				refused = false;
 				try {
 					await (
 						await getCurrentAdapter(adapter)
