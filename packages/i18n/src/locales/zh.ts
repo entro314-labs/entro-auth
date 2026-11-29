@@ -114,6 +114,8 @@ export const zh: TranslationDictionary = {
 	TEAM_NOT_FOUND: "团队未找到",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"您是唯一的所有者，无法退出组织",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"您是某个组织的唯一所有者。删除账户前，请确认该组织可以没有所有者",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"您无法在组织没有所有者的情况下退出",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "您无权删除此成员",

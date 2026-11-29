@@ -131,6 +131,8 @@ export const id: TranslationDictionary = {
 	TEAM_NOT_FOUND: "Tim tidak ditemukan",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"Anda tidak dapat meninggalkan organisasi sebagai satu-satunya pemilik",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"Anda adalah satu-satunya pemilik sebuah organisasi. Konfirmasikan bahwa organisasi itu boleh ditinggalkan tanpa pemilik sebelum menghapus akun Anda",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"Anda tidak dapat meninggalkan organisasi tanpa pemilik",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:

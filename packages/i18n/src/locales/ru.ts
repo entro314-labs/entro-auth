@@ -133,6 +133,8 @@ export const ru: TranslationDictionary = {
 	TEAM_NOT_FOUND: "Команда не найдена",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"Вы не можете покинуть организацию, будучи её единственным владельцем",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"Вы единственный владелец организации. Подтвердите, что она может остаться без владельца, прежде чем удалять свою учётную запись",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"Вы не можете покинуть организацию, оставив её без владельца",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:

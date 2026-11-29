@@ -124,6 +124,8 @@ export const hi: TranslationDictionary = {
 	TEAM_NOT_FOUND: "टीम नहीं मिली",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"एकमात्र मालिक होने के नाते आप संगठन नहीं छोड़ सकते",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"आप एक संगठन के एकमात्र मालिक हैं। अपना खाता हटाने से पहले पुष्टि करें कि इसे बिना मालिक के छोड़ा जा सकता है",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"आप संगठन को बिना मालिक के नहीं छोड़ सकते",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:

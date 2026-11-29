@@ -137,6 +137,8 @@ export const el: TranslationDictionary = {
 	TEAM_NOT_FOUND: "Δεν βρέθηκε η ομάδα",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"Δεν μπορείτε να αποχωρήσετε από τον οργανισμό ως μοναδικός ιδιοκτήτης",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"Είστε ο μοναδικός ιδιοκτήτης ενός οργανισμού. Επιβεβαιώστε ότι μπορεί να μείνει χωρίς ιδιοκτήτη πριν διαγράψετε τον λογαριασμό σας",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"Δεν μπορείτε να αφήσετε τον οργανισμό χωρίς ιδιοκτήτη",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:

@@ -71,6 +71,10 @@ import type {
 	TeamMember,
 	InvitationAsRead,
 } from "./schema";
+import {
+	acknowledgeSoleOwnerDeletion,
+	soleOwnerDeletionHook,
+} from "./sole-owner-deletion";
 import type { OrganizationOptions } from "./types";
 
 declare module "@entro314labs/entro-auth-core" {
@@ -160,6 +164,9 @@ export type OrganizationEndpoints<O extends OrganizationOptions> = {
 	removeMember: ReturnType<typeof removeMember<O>>;
 	updateMemberRole: ReturnType<typeof updateMemberRole<O>>;
 	leaveOrganization: ReturnType<typeof leaveOrganization<O>>;
+	acknowledgeSoleOwnerDeletion: ReturnType<
+		typeof acknowledgeSoleOwnerDeletion<O>
+	>;
 	listUserInvitations: ReturnType<typeof listUserInvitations<O>>;
 	listMembers: ReturnType<typeof listMembers<O>>;
 	getActiveMemberRole: ReturnType<typeof getActiveMemberRole<O>>;
@@ -753,6 +760,20 @@ export function organization<O extends OrganizationOptions>(options?: O) {
 		 * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/organization#api-method-organization-leave)
 		 */
 		leaveOrganization: leaveOrganization(opts),
+		/**
+		 * ### Endpoint
+		 *
+		 * POST `/organization/acknowledge-sole-owner-deletion`
+		 *
+		 * ### API Methods
+		 *
+		 * **server:**
+		 * `auth.api.acknowledgeSoleOwnerDeletion`
+		 *
+		 * **client:**
+		 * `authClient.organization.acknowledgeSoleOwnerDeletion`
+		 */
+		acknowledgeSoleOwnerDeletion: acknowledgeSoleOwnerDeletion(opts),
 		listUserInvitations: listUserInvitations(opts),
 		/**
 		 * ### Endpoint
@@ -1314,6 +1335,9 @@ export function organization<O extends OrganizationOptions>(options?: O) {
 						invitations: InvitationAsRead<InferInvitation<O, false>>[];
 					} & InferOrganization<O, false>,
 		},
+		...(opts.confirmSoleOwnerDeletion
+			? { hooks: { before: [soleOwnerDeletionHook(opts)] } }
+			: {}),
 		$ERROR_CODES: ORGANIZATION_ERROR_CODES,
 		options: opts as NoInfer<O>,
 	} satisfies EntroAuthPlugin;

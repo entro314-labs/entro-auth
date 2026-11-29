@@ -1237,6 +1237,46 @@ To leave organization you can use `organization.leave` function. This function w
   ```
 </APIMethod>
 
+### When the Only Owner Deletes Their Account
+
+Leaving, being removed and being demoted are refused for the only holder of the creator role. Deleting the account is not: it removes the membership with everything else and leaves the organization with nobody who can manage it. Turn `confirmSoleOwnerDeletion` on to hold that deletion until the person has been shown what it does:
+
+```ts title="auth.ts"
+organization({
+    confirmSoleOwnerDeletion: true, // [!code highlight]
+})
+```
+
+`deleteUser` then answers 409 for such an account, with the organizations in the body:
+
+```json
+{
+    "code": "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION",
+    "message": "You are the only owner of an organization. Confirm that it can be left without an owner before deleting your account",
+    "organizations": [{ "id": "org-id", "name": "Acme", "slug": "acme" }]
+}
+```
+
+Show them, and record the answer for each one the person accepts leaving behind. The call needs a fresh session, as the deletion does:
+
+```ts title="delete-account.ts"
+const { error } = await authClient.deleteUser({ password });
+if (error?.code === "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION") {
+    // ask: hand each organization to someone, delete it, or leave it without an owner
+    await authClient.organization.acknowledgeSoleOwnerDeletion({
+        organizationIds: accepted,
+    });
+    await authClient.deleteUser({ password });
+}
+```
+
+* An acknowledgement names organizations. One the person comes to own alone after it is asked about again.
+* With [verification before deletion](/docs/concepts/users-accounts#adding-verification-before-deletion), the question comes before the mail is sent. The emailed link checks again, and answers the same 409 as JSON, without redirecting, if the list has grown since.
+* The acknowledgement lasts as long as a deletion link does (`deleteTokenExpiresIn`, a day by default).
+* The rule covers `deleteUser` and its link. An administrator's `removeUser` and `internalAdapter.deleteUser` are not held: those are your application's own acts.
+
+The organization is left as it is, without an owner. Nothing is transferred or deleted for the person.
+
 ## Access Control
 
 The organization plugin provides a very flexible access control system. You can control the access of the user based on the role they have in the organization. You can define your own set of permissions based on the role of the user.
@@ -2615,6 +2655,8 @@ await client.organization.create({
 **organizationLimit**: `number` | `((user: User) => Promise<boolean> | boolean)` - The maximum number of organizations allowed for a user. By default, it's `unlimited`. You can set it to any number you want, or a function that returns a boolean. **If you provide a function, it should return `true` if the user has reached their organization limit (blocking further creation), or `false` if they have not reached their limit (allowing further creation).**
 
 **creatorRole**: `admin | owner` - The role of the user who creates the organization. By default, it's `owner`. You can set it to `admin`.
+
+**confirmSoleOwnerDeletion**: `boolean` - Hold the deletion of an account that is an organization's only holder of the creator role until the person acknowledges it. See [When the only owner deletes their account](#when-the-only-owner-deletes-their-account). Default: `false`.
 
 **membershipLimit**: `number` | `((user: User, organization: Organization) => Promise<number> | number)` - The maximum number of members allowed in an organization. By default, it's `100`. You can set it to any number you want or a function that returns the limit number.
 
