@@ -17,6 +17,11 @@
  * reads the declarations that come out: an import of a package the
  * application does not depend on would be `any` to whoever imports them.
  *
+ * The folder has no types of Bun, of Node.js or of any database driver, so
+ * one more file checks that the options are still typed there: a type of
+ * ours that imports from a module the application lacks is an error type,
+ * which takes any value and says nothing.
+ *
  * Run it after `pnpm build`, before a release. `--keep` leaves the folder
  * in place.
  */
@@ -151,6 +156,16 @@ export const auth = entroAuth({
 	);
 }
 writeFileSync(
+	join(app, "src", "options.ts"),
+	`import type { EntroAuthOptions } from "${scope}entro-auth";
+
+// @ts-expect-error a number is not a database
+export const database: EntroAuthOptions = { database: 42 };
+// @ts-expect-error nor is it a list of plugins
+export const plugins: EntroAuthOptions = { plugins: 42 };
+`,
+);
+writeFileSync(
 	join(app, "package.json"),
 	JSON.stringify(
 		{
@@ -246,5 +261,5 @@ if (failures.length > 0) {
 }
 if (!keep) rmSync(work, { recursive: true, force: true });
 console.log(
-	`An application can export its auth instance (${Object.keys(plugins).length} files compiled against the packed packages).`,
+	`An application can export its auth instance (${Object.keys(plugins).length + 1} files compiled against the packed packages).`,
 );

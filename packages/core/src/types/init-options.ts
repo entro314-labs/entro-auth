@@ -1,5 +1,3 @@
-import type { Database as BunDatabase } from "bun:sqlite";
-import type { DatabaseSync } from "node:sqlite";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { CookieOptions } from "better-call";
 import type {
@@ -28,7 +26,11 @@ import type { BaseVerification } from "../db/schema/verification";
 import type { Logger } from "../env";
 import type { SocialProviderList, SocialProviders } from "../social-providers";
 import type { AuthContext, GenericEndpointContext } from "./context";
-import type { D1Database } from "./database";
+import type {
+	BunSqliteDatabase,
+	D1Database,
+	NodeSqliteDatabase,
+} from "./database";
 import type { Awaitable, LiteralString, LiteralUnion } from "./helper";
 import type { EntroAuthPlugin } from "./plugin";
 
@@ -628,8 +630,8 @@ export type EntroAuthOptions = {
 				| SqliteDatabase
 				| Dialect
 				| DBAdapterInstance
-				| BunDatabase
-				| DatabaseSync
+				| BunSqliteDatabase
+				| NodeSqliteDatabase
 				| D1Database
 				| {
 						dialect: Dialect;

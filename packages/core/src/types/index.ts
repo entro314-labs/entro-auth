@@ -14,7 +14,11 @@ export type {
 	EntroAuthCookie,
 	EntroAuthCookies,
 } from "./cookie";
-export type { D1Database } from "./database";
+export type {
+	BunSqliteDatabase,
+	D1Database,
+	NodeSqliteDatabase,
+} from "./database";
 export type * from "./helper";
 export type {
 	BaseURLConfig,

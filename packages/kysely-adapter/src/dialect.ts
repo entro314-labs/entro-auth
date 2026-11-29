@@ -1,6 +1,6 @@
 import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import type { Dialect } from "kysely";
+import type { Dialect, SqliteDatabase } from "kysely";
 import {
 	Kysely,
 	MssqlDialect,
@@ -9,6 +9,18 @@ import {
 	SqliteDialect,
 } from "kysely";
 import type { DatabaseIndexIntrospector, KyselyDatabaseType } from "./types";
+
+/**
+ * A better-sqlite3 database: it has `aggregate`, and is neither a
+ * `node:sqlite` database (`createSession`) nor a Bun one (`fileControl`),
+ * which have it too. No type of the `database` option declares `aggregate`,
+ * so the compiler cannot follow the test by itself.
+ */
+function isBetterSqlite3(db: object): db is SqliteDatabase {
+	return (
+		"aggregate" in db && !("createSession" in db) && !("fileControl" in db)
+	);
+}
 
 export function getKyselyDatabaseType(
 	db: EntroAuthOptions["database"],
@@ -125,7 +137,7 @@ export const createKyselyAdapter = async (config: EntroAuthOptions) => {
 		dialect = db;
 	}
 
-	if ("aggregate" in db && !("createSession" in db) && !("fileControl" in db)) {
+	if (isBetterSqlite3(db)) {
 		dialect = new SqliteDialect({
 			database: db,
 		});
