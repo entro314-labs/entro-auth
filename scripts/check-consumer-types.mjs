@@ -17,6 +17,10 @@
  * reads the declarations that come out: an import of a package the
  * application does not depend on would be `any` to whoever imports them.
  *
+ * A second program imports `entroAuth` from the minimal entry and its plugins
+ * from their own paths, and never the main entry: what the compiler can name
+ * depends on what the application imports.
+ *
  * The folder has no types of Bun, of Node.js or of any database driver, so
  * one more file checks that the options are still typed there: a type of
  * ours that imports from a module the application lacks is an error type,
@@ -165,6 +169,41 @@ export const database: EntroAuthOptions = { database: 42 };
 export const plugins: EntroAuthOptions = { plugins: 42 };
 `,
 );
+mkdirSync(join(app, "minimal"), { recursive: true });
+writeFileSync(
+	join(app, "minimal", "auth.ts"),
+	`import { entroAuth } from "${scope}entro-auth/minimal";
+import { drizzleAdapter } from "${scope}entro-auth-drizzle-adapter";
+import { emailOTP } from "${scope}entro-auth/plugins/email-otp";
+import { jwt } from "${scope}entro-auth/plugins/jwt";
+import { organization } from "${scope}entro-auth/plugins/organization";
+import { twoFactor } from "${scope}entro-auth/plugins/two-factor";
+
+export const auth = entroAuth({
+	baseURL: "http://localhost:3000",
+	secret: "x".repeat(40),
+	database: drizzleAdapter({}, { provider: "pg" }),
+	plugins: [
+		jwt(),
+		organization(),
+		twoFactor(),
+		emailOTP({ async sendVerificationOTP() {} }),
+	],
+});
+`,
+);
+writeFileSync(
+	join(app, "tsconfig.minimal.json"),
+	JSON.stringify(
+		{
+			extends: "./tsconfig.json",
+			compilerOptions: { outDir: "./dist-minimal", rootDir: "./minimal" },
+			include: ["minimal/**/*"],
+		},
+		null,
+		2,
+	),
+);
 writeFileSync(
 	join(app, "package.json"),
 	JSON.stringify(
@@ -222,17 +261,20 @@ if (installed.status !== 0) {
 }
 
 const failures = [];
-const compiled = run(resolve("node_modules/.bin/tsc"), ["-p", "."], {
-	cwd: app,
-});
-if (compiled.status !== 0) {
-	failures.push(...(compiled.stdout + compiled.stderr).trim().split("\n"));
-}
-
-if (failures.length === 0) {
-	for (const file of readdirSync(join(app, "dist"))) {
+for (const [project, output] of [
+	["tsconfig.json", "dist"],
+	["tsconfig.minimal.json", "dist-minimal"],
+]) {
+	const compiled = run(resolve("node_modules/.bin/tsc"), ["-p", project], {
+		cwd: app,
+	});
+	if (compiled.status !== 0) {
+		failures.push(...(compiled.stdout + compiled.stderr).trim().split("\n"));
+		continue;
+	}
+	for (const file of readdirSync(join(app, output))) {
 		if (!file.endsWith(".d.ts")) continue;
-		const declaration = readFileSync(join(app, "dist", file), "utf8");
+		const declaration = readFileSync(join(app, output, file), "utf8");
 		const foreign = new Set();
 		for (const [, specifier] of declaration.matchAll(
 			/(?:import\(|from )"([^"]+)"/g,
@@ -244,7 +286,7 @@ if (failures.length === 0) {
 		}
 		for (const specifier of foreign) {
 			failures.push(
-				`${file} imports "${specifier}", which the application does not depend on`,
+				`${output}/${file} imports "${specifier}", which the application does not depend on`,
 			);
 		}
 	}
@@ -262,5 +304,5 @@ if (failures.length > 0) {
 if (keep) console.log(`The folder is ${work}`);
 else rmSync(work, { recursive: true, force: true });
 console.log(
-	`An application can export its auth instance (${Object.keys(plugins).length + 1} files compiled against the packed packages).`,
+	`An application can export its auth instance (${Object.keys(plugins).length + 2} files compiled against the packed packages).`,
 );
