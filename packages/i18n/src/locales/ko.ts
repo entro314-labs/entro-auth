@@ -166,6 +166,8 @@ export const ko: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM: "이 팀을 업데이트할 권한이 없습니다",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "이 팀을 삭제할 권한이 없습니다",
 	INVITATION_LIMIT_REACHED: "초대 한도에 도달했습니다",
+	INVITATION_EMAIL_NOT_SENT:
+		"초대 이메일을 보낼 수 없어 아무도 초대되지 않았습니다",
 	TEAM_MEMBER_LIMIT_REACHED: "팀 멤버 수 한도에 도달했습니다",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "사용자가 팀의 멤버가 아닙니다",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

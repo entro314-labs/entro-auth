@@ -153,6 +153,7 @@ export const th: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM: "คุณไม่ได้รับอนุญาตให้อัปเดตทีมนี้",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "คุณไม่ได้รับอนุญาตให้ลบทีมนี้",
 	INVITATION_LIMIT_REACHED: "จำนวนคำเชิญถึงขีดจำกัดแล้ว",
+	INVITATION_EMAIL_NOT_SENT: "ไม่สามารถส่งอีเมลคำเชิญได้ จึงยังไม่มีใครได้รับเชิญ",
 	TEAM_MEMBER_LIMIT_REACHED: "จำนวนสมาชิกของทีมถึงขีดจำกัดแล้ว",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "ผู้ใช้ไม่ได้เป็นสมาชิกของทีม",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

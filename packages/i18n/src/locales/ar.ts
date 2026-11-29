@@ -163,6 +163,7 @@ export const ar: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM: "غير مسموح لك بتحديث هذا الفريق",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "غير مسموح لك بحذف هذا الفريق",
 	INVITATION_LIMIT_REACHED: "تم بلوغ الحد الأقصى للدعوات",
+	INVITATION_EMAIL_NOT_SENT: "تعذّر إرسال رسالة الدعوة، لذلك لم تتم دعوة أحد",
 	TEAM_MEMBER_LIMIT_REACHED: "تم بلوغ الحد الأقصى لأعضاء الفريق",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "المستخدم ليس عضواً في الفريق",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

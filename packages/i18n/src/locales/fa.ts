@@ -166,6 +166,7 @@ export const fa: TranslationDictionary = {
 		"شما مجاز به به‌روزرسانی این تیم نیستید",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "شما مجاز به حذف این تیم نیستید",
 	INVITATION_LIMIT_REACHED: "سقف دعوت‌نامه‌ها پر شده است",
+	INVITATION_EMAIL_NOT_SENT: "ایمیل دعوت ارسال نشد، بنابراین کسی دعوت نشد",
 	TEAM_MEMBER_LIMIT_REACHED: "سقف اعضای تیم پر شده است",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "کاربر عضو تیم نیست",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

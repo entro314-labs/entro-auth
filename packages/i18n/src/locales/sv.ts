@@ -171,6 +171,8 @@ export const sv: TranslationDictionary = {
 		"Du får inte uppdatera det här teamet",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "Du får inte ta bort det här teamet",
 	INVITATION_LIMIT_REACHED: "Gränsen för inbjudningar har nåtts",
+	INVITATION_EMAIL_NOT_SENT:
+		"Inbjudningsmejlet kunde inte skickas, så ingen har bjudits in",
 	TEAM_MEMBER_LIMIT_REACHED: "Teamets medlemsgräns har nåtts",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "Användaren är inte medlem i teamet",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

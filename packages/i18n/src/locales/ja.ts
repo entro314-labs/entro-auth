@@ -174,6 +174,8 @@ export const ja: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM:
 		"このチームを削除する権限がありません",
 	INVITATION_LIMIT_REACHED: "招待数の上限に達しました",
+	INVITATION_EMAIL_NOT_SENT:
+		"招待メールを送信できなかったため、誰も招待されていません",
 	TEAM_MEMBER_LIMIT_REACHED: "チームのメンバー数の上限に達しました",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "ユーザーはチームのメンバーではありません",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

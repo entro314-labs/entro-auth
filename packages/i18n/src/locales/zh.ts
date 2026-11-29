@@ -145,6 +145,7 @@ export const zh: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM: "您无权更新此团队",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "您无权删除此团队",
 	INVITATION_LIMIT_REACHED: "已达到邀请数量上限",
+	INVITATION_EMAIL_NOT_SENT: "邀请邮件未能发送，因此尚未邀请任何人",
 	TEAM_MEMBER_LIMIT_REACHED: "已达到团队成员数量上限",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "用户不是该团队的成员",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM: "您无权列出此团队的成员",

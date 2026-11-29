@@ -867,7 +867,7 @@ For member invitation to work we first need to provide `sendInvitationEmail` to 
 You'll need to construct and send the invitation link to the user. The link should include the invitation ID, which will be used with the acceptInvitation function when the user clicks on it.
 
 <Callout type="warn">
-  A `sendInvitationEmail` that throws does not fail the request. The error is logged ("Failed to run background task"), the invitation is stored as pending, and the caller is answered as if the email had left. An application that counts pending invitations against a limit, or tells the inviter "sent", should watch that log line or check its mail provider's own record.
+  A `sendInvitationEmail` that throws fails the invitation: the request answers 500 `INVITATION_EMAIL_NOT_SENT`, nothing is stored, and `afterCreateInvitation` does not run. A resend that fails leaves the invitation and its date as they were. This holds where the send is awaited, which is the default. With [`advanced.backgroundTasks`](/docs/reference/options#advanced) the request is answered before the send ends: the invitation is stored, a failure is only logged, and an application that tells the inviter "sent" should check its mail provider's own record.
 </Callout>
 
 ```ts title="auth.ts"

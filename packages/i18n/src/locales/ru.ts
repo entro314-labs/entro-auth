@@ -175,6 +175,8 @@ export const ru: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM:
 		"Вам не разрешено удалять эту команду",
 	INVITATION_LIMIT_REACHED: "Достигнут лимит приглашений",
+	INVITATION_EMAIL_NOT_SENT:
+		"Не удалось отправить письмо с приглашением, поэтому никто не был приглашён",
 	TEAM_MEMBER_LIMIT_REACHED: "Достигнут лимит участников команды",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM:
 		"Пользователь не является участником команды",

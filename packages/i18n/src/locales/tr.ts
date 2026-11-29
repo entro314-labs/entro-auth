@@ -166,6 +166,8 @@ export const tr: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_TEAM: "Bu ekibi güncelleme izniniz yok",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM: "Bu ekibi silme izniniz yok",
 	INVITATION_LIMIT_REACHED: "Davet sınırına ulaşıldı",
+	INVITATION_EMAIL_NOT_SENT:
+		"Davet e-postası gönderilemedi, bu yüzden kimse davet edilmedi",
 	TEAM_MEMBER_LIMIT_REACHED: "Ekip üyesi sınırına ulaşıldı",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "Kullanıcı ekibin üyesi değil",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

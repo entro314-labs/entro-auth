@@ -1665,3 +1665,128 @@ describe("an invitation that ran out", async () => {
 		).toMatchObject({ status: "pending" });
 	});
 });
+
+/**
+ * With no background handler the send is awaited, so the request knows it
+ * failed. It used to log the error and answer as if the email had left.
+ */
+describe("an invitation whose email cannot be sent", async () => {
+	let mailIsDown = false;
+	const afterCreateInvitation = vi.fn();
+	const { auth, client, signInWithTestUser } = await getTestInstance(
+		{
+			plugins: [
+				organization({
+					cancelPendingInvitationsOnReInvite: true,
+					async sendInvitationEmail() {
+						if (mailIsDown) throw new Error("the mail provider is down");
+					},
+					organizationHooks: { afterCreateInvitation },
+				}),
+			],
+		},
+		{ clientOptions: { plugins: [organizationClient()] } },
+	);
+	const { headers } = await signInWithTestUser();
+	const org = await client.organization.create({
+		name: "Unsent",
+		slug: "unsent",
+		fetchOptions: { headers },
+	});
+	const organizationId = org.data!.id;
+	const stored = async (email: string) =>
+		(await auth.$context).adapter.findMany<{
+			id: string;
+			status: string;
+			expiresAt: Date;
+		}>({ model: "invitation", where: [{ field: "email", value: email }] });
+	const invite = (email: string, resend?: boolean) =>
+		client.organization.inviteMember({
+			organizationId,
+			email,
+			role: "member",
+			resend,
+			fetchOptions: { headers },
+		});
+
+	it("fails the request and stores nothing", async () => {
+		mailIsDown = true;
+		const { data, error } = await invite("unsent@example.com");
+		mailIsDown = false;
+
+		expect(data).toBeNull();
+		expect(error).toMatchObject({
+			status: 500,
+			code: "INVITATION_EMAIL_NOT_SENT",
+		});
+		expect(await stored("unsent@example.com")).toEqual([]);
+		expect(afterCreateInvitation).not.toHaveBeenCalled();
+	});
+
+	it("leaves an invitation that was there before as it was, on a resend and on a re-invite", async () => {
+		const first = await invite("standing@example.com");
+		expect(first.error).toBeNull();
+		const [before] = await stored("standing@example.com");
+
+		mailIsDown = true;
+		const resent = await invite("standing@example.com", true);
+		const reinvited = await invite("standing@example.com");
+		mailIsDown = false;
+
+		expect(resent.error?.code).toBe("INVITATION_EMAIL_NOT_SENT");
+		expect(reinvited.error?.code).toBe("INVITATION_EMAIL_NOT_SENT");
+		const after = await stored("standing@example.com");
+		expect(after).toHaveLength(1);
+		expect(after[0]).toMatchObject({ id: before!.id, status: "pending" });
+		expect(new Date(after[0]!.expiresAt).getTime()).toBe(
+			new Date(before!.expiresAt).getTime(),
+		);
+	});
+});
+
+describe("an invitation sent in the background", async () => {
+	const failures: unknown[] = [];
+	const { auth, client, signInWithTestUser } = await getTestInstance(
+		{
+			advanced: {
+				backgroundTasks: {
+					handler: (task) => {
+						void task.catch((error: unknown) => failures.push(error));
+					},
+				},
+			},
+			plugins: [
+				organization({
+					async sendInvitationEmail() {
+						throw new Error("the mail provider is down");
+					},
+				}),
+			],
+		},
+		{ clientOptions: { plugins: [organizationClient()] } },
+	);
+
+	it("is answered before the send ends, so it is stored whatever the send does", async () => {
+		const { headers } = await signInWithTestUser();
+		const org = await client.organization.create({
+			name: "Background",
+			slug: "background",
+			fetchOptions: { headers },
+		});
+		const { error } = await client.organization.inviteMember({
+			organizationId: org.data!.id,
+			email: "later@example.com",
+			role: "member",
+			fetchOptions: { headers },
+		});
+		expect(error).toBeNull();
+		expect(
+			await (
+				await auth.$context
+			).adapter.count({
+				model: "invitation",
+				where: [{ field: "email", value: "later@example.com" }],
+			}),
+		).toBe(1);
+	});
+});

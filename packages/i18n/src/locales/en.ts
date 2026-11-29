@@ -170,6 +170,8 @@ export const en: TranslationDictionary = {
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_TEAM:
 		"You are not allowed to delete this team",
 	INVITATION_LIMIT_REACHED: "Invitation limit reached",
+	INVITATION_EMAIL_NOT_SENT:
+		"The invitation email could not be sent, so nobody was invited",
 	TEAM_MEMBER_LIMIT_REACHED: "Team member limit reached",
 	USER_IS_NOT_A_MEMBER_OF_THE_TEAM: "User is not a member of the team",
 	YOU_CAN_NOT_ACCESS_THE_MEMBERS_OF_THIS_TEAM:

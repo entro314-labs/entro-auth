@@ -2,6 +2,7 @@ import type {
 	GenerateIdFn,
 	LiteralString,
 } from "@entro314labs/entro-auth-core";
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import { runWithTransaction } from "@entro314labs/entro-auth-core/context";
 import {
@@ -33,6 +34,34 @@ import type {
 	Member,
 } from "../schema";
 import type { OrganizationOptions } from "../types";
+
+/**
+ * Sends an invitation's email. With a background handler the request is
+ * answered before the send ends, and a failure can only be logged. Without
+ * one the send is awaited here, so a failure is known: `undo` takes back what
+ * this request stored, and the request fails. An inviter told "sent" for an
+ * email that never left has a pending row holding a seat and nobody to accept it.
+ */
+async function sendInvitationOrUndo(
+	ctx: GenericEndpointContext,
+	send: () => Promise<void>,
+	undo: () => Promise<unknown>,
+): Promise<void> {
+	if (ctx.context.options.advanced?.backgroundTasks?.handler) {
+		await ctx.context.runInBackgroundOrAwait(send());
+		return;
+	}
+	try {
+		await send();
+	} catch (error) {
+		ctx.context.logger.error("Failed to send the invitation email", error);
+		await undo();
+		throw APIError.from(
+			"INTERNAL_SERVER_ERROR",
+			ORGANIZATION_ERROR_CODES.INVITATION_EMAIL_NOT_SENT,
+		);
+	}
+}
 
 const baseInvitationSchema = z.object({
 	email: z.string().meta({
@@ -419,34 +448,47 @@ export const createInvitation = <O extends OrganizationOptions>(option: O) => {
 					expiresAt: newExpiresAt,
 				};
 
-				if (ctx.context.orgOptions.sendInvitationEmail) {
-					await ctx.context.runInBackgroundOrAwait(
-						ctx.context.orgOptions.sendInvitationEmail(
-							{
-								id: updatedInvitation.id!,
-								role: updatedInvitation.role as string,
-								email: updatedInvitation.email!.toLowerCase(),
-								organization: organization,
-								inviter: {
-									...member,
-									user: session.user,
+				const resend = ctx.context.orgOptions.sendInvitationEmail;
+				if (resend) {
+					await sendInvitationOrUndo(
+						ctx,
+						() =>
+							resend(
+								{
+									id: updatedInvitation.id!,
+									role: updatedInvitation.role as string,
+									email: updatedInvitation.email!.toLowerCase(),
+									organization: organization,
+									inviter: {
+										...member,
+										user: session.user,
+									},
+									invitation: updatedInvitation as unknown as Invitation,
 								},
-								invitation: updatedInvitation as unknown as Invitation,
-							},
-							ctx.request,
-						),
+								ctx.request,
+							),
+						// The invitation was there before this request: only its
+						// new date is taken back.
+						() =>
+							ctx.context.adapter.update({
+								model: "invitation",
+								where: [{ field: "id", value: existingInvitation.id }],
+								update: { expiresAt: existingInvitation.expiresAt },
+							}),
 					);
 				}
 
 				return ctx.json(updatedInvitation as unknown as InferInvitation<O>);
 			}
 
+			let replacedInvitationId: string | undefined;
 			if (
 				alreadyInvited.length &&
 				ctx.context.orgOptions.cancelPendingInvitationsOnReInvite
 			) {
+				replacedInvitationId = alreadyInvited[0]!.id;
 				await adapter.updateInvitation({
-					invitationId: alreadyInvited[0]!.id,
+					invitationId: replacedInvitationId,
 					status: "canceled",
 				});
 			}
@@ -601,22 +643,39 @@ export const createInvitation = <O extends OrganizationOptions>(option: O) => {
 				user: session.user,
 			});
 
-			if (ctx.context.orgOptions.sendInvitationEmail) {
-				await ctx.context.runInBackgroundOrAwait(
-					ctx.context.orgOptions.sendInvitationEmail(
-						{
-							id: invitation.id,
-							role: invitation.role,
-							email: invitation.email.toLowerCase(),
-							organization: organization,
-							inviter: {
-								...(member as Member),
-								user: session.user,
+			const send = ctx.context.orgOptions.sendInvitationEmail;
+			if (send) {
+				await sendInvitationOrUndo(
+					ctx,
+					() =>
+						send(
+							{
+								id: invitation.id,
+								role: invitation.role,
+								email: invitation.email.toLowerCase(),
+								organization: organization,
+								inviter: {
+									...(member as Member),
+									user: session.user,
+								},
+								invitation,
 							},
-							invitation,
-						},
-						ctx.request,
-					),
+							ctx.request,
+						),
+					async () => {
+						await ctx.context.adapter.delete({
+							model: "invitation",
+							where: [{ field: "id", value: invitation.id }],
+						});
+						// The one this request canceled to make room stands again.
+						if (replacedInvitationId) {
+							await adapter.updateInvitation({
+								invitationId: replacedInvitationId,
+								status: "pending",
+								fromStatus: "canceled",
+							});
+						}
+					},
 				);
 			}
 
