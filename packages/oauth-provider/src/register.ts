@@ -1420,27 +1420,33 @@ async function persistOAuthClientRegistration(
 						refreshed[field] ?? clearedDocumentFieldValue(field),
 					]),
 				);
-				const updatedClient = await adapter.update<SchemaClient<Scope[]>>({
-					model: clientModel,
-					where: [
-						{ field: "clientId", value: clientId },
-						{
-							field: "clientDiscoveryId",
-							value: clientDiscoveryId,
+				// The discovery the client belongs to is the guard as well as part of
+				// the selector, and the answer says whether the row was still there:
+				// `update` does not promise its row for more than one clause.
+				const updatedClient = await adapter.incrementOne<SchemaClient<Scope[]>>(
+					{
+						model: clientModel,
+						where: [
+							{ field: "clientId", value: clientId },
+							{
+								field: "clientDiscoveryId",
+								value: clientDiscoveryId,
+							},
+						],
+						increment: {},
+						set: {
+							...refreshed,
+							...omittedDocumentFields,
+							metadata,
+							// A client stored without a sector keeps the host-derived one.
+							sectorIdentifier: existingClient.sectorIdentifier
+								? schema.sectorIdentifier
+								: null,
+							createdAt: existingClient.createdAt,
+							updatedAt: new Date(iat * 1000),
 						},
-					],
-					update: {
-						...refreshed,
-						...omittedDocumentFields,
-						metadata,
-						// A client stored without a sector keeps the host-derived one.
-						sectorIdentifier: existingClient.sectorIdentifier
-							? schema.sectorIdentifier
-							: null,
-						createdAt: existingClient.createdAt,
-						updatedAt: new Date(iat * 1000),
 					},
-				});
+				);
 				if (!updatedClient) {
 					throw new APIError("BAD_REQUEST", {
 						error: "invalid_client",
