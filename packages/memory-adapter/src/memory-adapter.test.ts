@@ -593,3 +593,46 @@ describe("memory adapter serial ids", () => {
 		expect(db.widget!.map((row) => row.name).sort()).toEqual(["a", "b"]);
 	});
 });
+
+describe("a store that starts empty", () => {
+	it("reads, counts and joins a table nobody listed, and keeps the caller's object", async () => {
+		const db: MemoryDB = {};
+		const adapter = memoryAdapter(db)({
+			...options,
+			advanced: { database: { joins: true } },
+		});
+
+		expect(await adapter.findMany({ model: "widget" })).toEqual([]);
+		expect(await adapter.count({ model: "widget" })).toBe(0);
+		expect(
+			await adapter.findOne({
+				model: "user",
+				where: [{ field: "id", value: "nobody" }],
+				join: { session: true },
+			}),
+		).toBeNull();
+		await adapter.deleteMany({
+			model: "widget",
+			where: [{ field: "name", value: "none" }],
+		});
+
+		await seedWidget(adapter, "w1", "first");
+		expect(db.widget).toHaveLength(1);
+	});
+
+	it("commits a transaction that made the first row of a table", async () => {
+		const db: MemoryDB = {};
+		const adapter = memoryAdapter(db)(options);
+
+		await adapter.transaction(async (trx) => {
+			expect(await trx.findMany({ model: "widget" })).toEqual([]);
+			await trx.create({
+				model: "widget",
+				data: { id: "w1", name: "first" },
+				forceAllowId: true,
+			});
+		});
+
+		expect(db.widget).toMatchObject([{ id: "w1", name: "first" }]);
+	});
+});
