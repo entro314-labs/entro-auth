@@ -4,7 +4,7 @@ export function hasServerSessionStore(options: EntroAuthOptions): boolean {
 	return !!options.database || !!options.secondaryStorage;
 }
 
-function hasServerAccountStore(options: EntroAuthOptions): boolean {
+export function hasServerAccountStore(options: EntroAuthOptions): boolean {
 	return !!options.database;
 }
 

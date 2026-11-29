@@ -465,6 +465,8 @@ export const auth = entroAuth({
 
 In stateless OAuth flows, `storeAccountCookie` stores provider account data, including OAuth token material, in the encrypted `account_data` cookie. `getAccessToken({ useAccountCookie: true })` can refresh expired provider access tokens when the account cookie contains a refresh token and a known access-token expiry. Token refresh responses set an updated account cookie, so server-side integrations must forward the returned `Set-Cookie` header to the browser.
 
+`listAccounts` reads the same cookie when there is no database: it returns the provider account the browser signed in with, without its tokens, on whichever server instance receives the request. Its `accountId` is the provider's own id for the person, which is the value to check when access depends on who they are at the provider. `unlinkAccount` has nothing to remove without a database and answers `ACCOUNT_NOT_FOUND`; signing out clears the cookie.
+
 Entro Auth chunks oversized account cookies, but browsers and proxies can still enforce total cookie or header limits. Use database-backed account storage for providers that issue large JWTs or for production flows that need durable token storage.
 
 ### Understanding `refreshCache`

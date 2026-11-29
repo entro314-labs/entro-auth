@@ -3290,6 +3290,51 @@ describe("account resolution in stateless mode", async () => {
 		};
 	};
 
+	it("lists the account from its cookie on an instance that did not handle the sign-in", async () => {
+		const authA = makeStatelessAuth();
+		const { jar } = await signIn(authA);
+
+		// A serverless instance built from the same settings, with no memory of
+		// the sign-in: the signed cookie is all it has.
+		const accounts = await makeStatelessAuth().api.listUserAccounts({
+			headers: requestHeaders(jar),
+		});
+
+		expect(accounts).toHaveLength(1);
+		expect(accounts[0]).toMatchObject({
+			accountId: "shared-idp-user",
+			providerId: "idp",
+			scopes: ["openid", "profile", "email"],
+		});
+		// The cookie carries the provider's tokens; a listing never does.
+		expect(accounts[0]).not.toHaveProperty("accessToken");
+		expect(accounts[0]).not.toHaveProperty("refreshToken");
+		expect(accounts[0]).not.toHaveProperty("idToken");
+
+		// The instance that handled the sign-in also has the account in its
+		// own store, and lists it once.
+		const onSameInstance = await authA.api.listUserAccounts({
+			headers: requestHeaders(jar),
+		});
+		expect(onSameInstance).toHaveLength(1);
+	});
+
+	it("lists no account when the account cookie is missing", async () => {
+		const authA = makeStatelessAuth();
+		const { jar } = await signIn(authA);
+		const accountCookieName = (await authA.$context).authCookies.accountData
+			.name;
+		for (const key of [...jar.keys()]) {
+			if (key.startsWith(accountCookieName)) jar.delete(key);
+		}
+
+		const accounts = await makeStatelessAuth().api.listUserAccounts({
+			headers: requestHeaders(jar),
+		});
+
+		expect(accounts).toEqual([]);
+	});
+
 	/**
 	 * @see https://github.com/better-auth/better-auth/issues/9978
 	 */
