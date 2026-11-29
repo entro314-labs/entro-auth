@@ -50,6 +50,8 @@ export const auth = entroAuth({
 
 The check sits where the user row is written, so it also covers plugins and the admin API.
 
+The library stores the address and nothing else: it does not host pictures. A provider's picture arrives with a provider sign-in; for a person without one, uploading a file and passing its address to `updateUser` is your application's part.
+
 ### Change Email
 
 To allow users to change their email, first enable the `changeEmail` feature, which is disabled by default. Set `changeEmail.enabled` to `true`:
@@ -450,6 +452,10 @@ export const auth = entroAuth({
     },
 });
 ```
+
+<Callout type="warn">
+  `beforeDelete` and the deletion are two separate steps: your callback runs first, then the library deletes on its own connection. If the deletion fails after your callback removed your own rows, the person keeps a sign-in whose application data is gone, and no transaction of yours can span the two. Keep `beforeDelete` to checks, and to work that is safe to have done if the account stays. Do your side of the removal after the account is gone, from `afterDelete` or a `databaseHooks.user.delete.after` hook, and where it must not be lost record it with the [outbox plugin](/docs/plugins/outbox) so that a failure is tried again.
+</Callout>
 
 ## Users from Server Code
 
