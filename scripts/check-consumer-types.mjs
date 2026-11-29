@@ -1,0 +1,250 @@
+#!/usr/bin/env node
+/**
+ * Checks that an application can export its auth instance from a package
+ * built with `declaration: true`.
+ *
+ * The compiler has to write the instance's type down, and it can name only
+ * what the application's own dependencies export. A type that reaches the
+ * instance from a dependency of ours (`zod`, `better-call`,
+ * `@simplewebauthn/server`) under a name our packages do not export fails
+ * there with TS2883 or TS4023. Inside this workspace every package is one
+ * symlink away, so nothing here fails: it shows only against the packed
+ * packages in an install of their own.
+ *
+ * So this packs every package as a release does, installs the tarballs in a
+ * folder outside the workspace that depends on our packages only, and
+ * compiles one file a plugin package with the workspace's compiler. It also
+ * reads the declarations that come out: an import of a package the
+ * application does not depend on would be `any` to whoever imports them.
+ *
+ * Run it after `pnpm build`, before a release. `--keep` leaves the folder
+ * in place.
+ */
+import { spawnSync } from "node:child_process";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const keep = process.argv.includes("--keep");
+const scope = "@entro314labs/";
+const work = mkdtempSync(join(tmpdir(), "entro-consumer-"));
+
+function run(command, args, options = {}) {
+	return spawnSync(command, args, { encoding: "utf8", ...options });
+}
+
+const tarballs = {};
+for (const dir of readdirSync("packages")) {
+	const manifest = `packages/${dir}/package.json`;
+	if (!existsSync(manifest)) continue;
+	const { name, private: isPrivate } = JSON.parse(
+		readFileSync(manifest, "utf8"),
+	);
+	if (isPrivate) continue;
+	if (!existsSync(`packages/${dir}/dist`)) {
+		console.error(`${name} is not built. Run \`pnpm build\` first.`);
+		process.exit(1);
+	}
+	const destination = join(work, "tarballs", dir);
+	const packed = run("pnpm", ["pack", "--pack-destination", destination], {
+		cwd: resolve("packages", dir),
+	});
+	if (packed.status !== 0) {
+		console.error(packed.stdout + packed.stderr);
+		process.exit(packed.status ?? 1);
+	}
+	const [tarball] = readdirSync(destination);
+	tarballs[name] = `file:${join(destination, tarball)}`;
+}
+
+/**
+ * One file a plugin package, so a failure names the package it comes from.
+ * The plugins of the main package share the first file.
+ */
+const plugins = {
+	main: {
+		imports: [
+			`import { accountEvents, additionalEmails, admin, anonymous, bearer, captcha, customSession, deviceAuthorization, emailOTP, genericOAuth, haveIBeenPwned, jwt, magicLink, multiSession, oneTimeToken, openAPI, organization, outbox, phoneNumber, twoFactor, username, waitlist } from "${scope}entro-auth/plugins";`,
+		],
+		list: [
+			"organization({ teams: { enabled: true } })",
+			"twoFactor()",
+			"jwt()",
+			"emailOTP({ async sendVerificationOTP() {} })",
+			"magicLink({ async sendMagicLink() {} })",
+			"admin()",
+			"anonymous()",
+			"bearer()",
+			"username()",
+			"phoneNumber()",
+			"multiSession()",
+			"oneTimeToken()",
+			"openAPI()",
+			"haveIBeenPwned()",
+			"deviceAuthorization({})",
+			"genericOAuth({ config: [] })",
+			'captcha({ provider: "cloudflare-turnstile", secretKey: "x" })',
+			"waitlist({ async sendInvitation() {} })",
+			"outbox()",
+			'accountEvents({ url: "https://example.com", secret: "whsec_AAAA" })',
+			"additionalEmails({ async sendVerificationCode() {} })",
+			"customSession(async ({ user, session }) => ({ user, session, extra: 1 }))",
+		],
+	},
+	"agent-auth": { name: "agentAuth", call: "agentAuth()" },
+	"api-key": { name: "apiKey", call: "apiKey()" },
+	ciba: { name: "ciba", call: "ciba({} as Parameters<typeof ciba>[0])" },
+	cimd: { name: "cimd", call: "cimd({} as Parameters<typeof cimd>[0])" },
+	expo: { name: "expo", call: "expo()" },
+	i18n: { name: "i18n", call: "i18n({ translations: {} })" },
+	mcp: { name: "mcp", call: "mcp({} as Parameters<typeof mcp>[0])" },
+	"oauth-provider": {
+		name: "oauthProvider",
+		call: 'oauthProvider({ loginPage: "/login", consentPage: "/consent" })',
+	},
+	opsisid: {
+		name: "opsisid",
+		call: "opsisid({} as Parameters<typeof opsisid>[0])",
+	},
+	passkey: { name: "passkey", call: "passkey()" },
+	sso: { name: "sso", call: "sso()" },
+};
+
+const dependencies = [
+	`${scope}entro-auth`,
+	`${scope}entro-auth-drizzle-adapter`,
+	...Object.keys(plugins)
+		.filter((key) => key !== "main")
+		.map((key) => `${scope}entro-auth-${key}`),
+];
+
+const app = join(work, "app");
+mkdirSync(join(app, "src"), { recursive: true });
+for (const [key, plugin] of Object.entries(plugins)) {
+	const imports = plugin.imports ?? [
+		`import { ${plugin.name} } from "${scope}entro-auth-${key}";`,
+	];
+	const list = plugin.list ?? [plugin.call];
+	writeFileSync(
+		join(app, "src", `${key}.ts`),
+		`import { entroAuth } from "${scope}entro-auth";
+import { drizzleAdapter } from "${scope}entro-auth-drizzle-adapter";
+${imports.join("\n")}
+
+export const auth = entroAuth({
+	baseURL: "http://localhost:3000",
+	secret: "x".repeat(40),
+	database: drizzleAdapter({}, { provider: "pg" }),
+	plugins: [
+		${list.join(",\n\t\t")},
+	],
+});
+`,
+	);
+}
+writeFileSync(
+	join(app, "package.json"),
+	JSON.stringify(
+		{
+			name: "consumer",
+			private: true,
+			type: "module",
+			dependencies: Object.fromEntries(
+				dependencies.map((name) => [name, tarballs[name]]),
+			),
+		},
+		null,
+		2,
+	),
+);
+// Its own workspace root, so that the packages our packages depend on come
+// from the tarballs too, and nothing is hoisted where the application could
+// reach it.
+writeFileSync(
+	join(app, "pnpm-workspace.yaml"),
+	`overrides:\n${Object.entries(tarballs)
+		.map(([name, tarball]) => `  '${name}': '${tarball}'\n`)
+		.join("")}`,
+);
+writeFileSync(
+	join(app, "tsconfig.json"),
+	JSON.stringify(
+		{
+			compilerOptions: {
+				target: "esnext",
+				module: "nodenext",
+				moduleResolution: "nodenext",
+				strict: true,
+				declaration: true,
+				isolatedModules: true,
+				skipLibCheck: true,
+				outDir: "./dist",
+				rootDir: "./src",
+				types: [],
+			},
+			include: ["src/**/*"],
+		},
+		null,
+		2,
+	),
+);
+
+const installed = run("pnpm", ["install", "--no-frozen-lockfile"], {
+	cwd: app,
+});
+if (installed.status !== 0) {
+	console.error(installed.stdout + installed.stderr);
+	console.error(`The install failed. The folder is ${work}`);
+	process.exit(installed.status ?? 1);
+}
+
+const failures = [];
+const compiled = run(resolve("node_modules/.bin/tsc"), ["-p", "."], {
+	cwd: app,
+});
+if (compiled.status !== 0) {
+	failures.push(...(compiled.stdout + compiled.stderr).trim().split("\n"));
+}
+
+if (failures.length === 0) {
+	for (const file of readdirSync(join(app, "dist"))) {
+		if (!file.endsWith(".d.ts")) continue;
+		const declaration = readFileSync(join(app, "dist", file), "utf8");
+		const foreign = new Set();
+		for (const [, specifier] of declaration.matchAll(
+			/(?:import\(|from )"([^"]+)"/g,
+		)) {
+			const known = dependencies.some(
+				(name) => specifier === name || specifier.startsWith(`${name}/`),
+			);
+			if (!known) foreign.add(specifier);
+		}
+		for (const specifier of foreign) {
+			failures.push(
+				`${file} imports "${specifier}", which the application does not depend on`,
+			);
+		}
+	}
+}
+
+if (failures.length > 0) {
+	// The compiler prints the path of the install in each message; the name
+	// and the package are what matters.
+	for (const failure of failures) console.error(failure.slice(0, 400));
+	console.error(
+		`\nAn application cannot export its auth instance. The folder is ${work}`,
+	);
+	process.exit(1);
+}
+if (!keep) rmSync(work, { recursive: true, force: true });
+console.log(
+	`An application can export its auth instance (${Object.keys(plugins).length} files compiled against the packed packages).`,
+);

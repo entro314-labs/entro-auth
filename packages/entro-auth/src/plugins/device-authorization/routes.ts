@@ -317,7 +317,22 @@ export const deviceCode = <Grant extends DeviceAuthorizationGrant | undefined>(
 			cloneRequest: true,
 			body: requestSchema,
 			error: requestErrorSchema,
-			onValidationError: ({ issues, message }) => {
+			// The issues are typed in place. Inferred, they would be
+			// `StandardSchemaV1.Issue` of `better-call`: this endpoint's type is
+			// part of the type of an auth instance, and an application that
+			// exports its instance cannot name a member of that namespace.
+			onValidationError: ({
+				issues,
+				message,
+			}: {
+				message: string;
+				issues: readonly {
+					readonly message: string;
+					readonly path?:
+						| ReadonlyArray<PropertyKey | { readonly key: PropertyKey }>
+						| undefined;
+				}[];
+			}) => {
 				grant?.onRequestValidationError?.(issues);
 				throw new APIError("BAD_REQUEST", {
 					error: "invalid_request",

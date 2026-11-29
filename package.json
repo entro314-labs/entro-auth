@@ -34,6 +34,7 @@
     "typecheck": "tsc --build --force",
     "typecheck:dist": "tsc --project tsconfig.dist-check.json",
     "typecheck:consumers": "turbo run typecheck:consumer",
+    "typecheck:packed": "node scripts/check-consumer-types.mjs",
     "check": "oxlint --deny-warnings && oxfmt --check .",
     "check:fix": "oxlint --fix . && oxfmt --write .",
     "lint:fix-unsafe": "oxlint -f stylish --react-plugin --import-plugin --react-perf-plugin --nextjs-plugin --type-aware --type-check --vitest-plugin --fix --fix-suggestions --fix-dangerously .",

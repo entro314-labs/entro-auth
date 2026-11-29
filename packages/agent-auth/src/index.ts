@@ -191,5 +191,6 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 
 export { AGENT_AUTH_ERROR_CODES, agentError } from "./errors";
 export { asyncResult, streamResult } from "./execute-helpers";
+export type { BatchResponseItem } from "./routes/batch-execute-capability";
 export type * from "./types";
 export { verifyAgentRequest } from "./verify-agent-request";

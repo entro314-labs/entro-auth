@@ -1,5 +1,6 @@
 export { getAuthTables } from "./get-tables";
 export type { EntroAuthPluginDBSchema } from "./plugin";
+export type { SchemaCheck } from "./schema-check";
 export {
 	type Account,
 	type AccountKey,

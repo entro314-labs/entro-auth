@@ -66,7 +66,8 @@
   },
   "peerDependencies": {
     "@entro314labs/entro-auth": "workspace:^",
-    "@entro314labs/entro-auth-core": "workspace:^"
+    "@entro314labs/entro-auth-core": "workspace:^",
+    "better-call": "catalog:peer"
   },
   "devDependencies": {
     "@entro314labs/entro-auth": "workspace:*",
