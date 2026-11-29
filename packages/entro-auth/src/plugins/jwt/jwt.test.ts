@@ -1160,3 +1160,57 @@ describe("jwt - unresolved issuer and audience", async () => {
 		);
 	});
 });
+
+describe("jwt - a token that could not be checked is not a token that was refused", async () => {
+	const edKey = await generateKeyPair("EdDSA", { extractable: true });
+	const storage: Jwk[] = [
+		{
+			id: "ed-key",
+			publicKey: JSON.stringify(await exportJWK(edKey.publicKey)),
+			privateKey: JSON.stringify(await exportJWK(edKey.privateKey)),
+			createdAt: new Date(),
+			alg: "EdDSA",
+		},
+	];
+	let keysAreAway = false;
+	const warn = vi.fn();
+	const { auth } = await getTestInstance({
+		logger: {
+			log: (level, message) => {
+				if (level === "warn") warn(message);
+			},
+		},
+		plugins: [
+			jwt({
+				jwks: { disablePrivateKeyEncryption: true },
+				adapter: {
+					getJwks: async () => {
+						if (keysAreAway) throw new Error("the key store is away");
+						return storage;
+					},
+				},
+			}),
+		],
+	});
+
+	beforeEach(() => {
+		keysAreAway = false;
+		warn.mockClear();
+	});
+
+	it("fails when the keys cannot be read, where a forged token answers null", async () => {
+		const { token } = await auth.api.signJWT({
+			body: { payload: { sub: "u1" } },
+		});
+		const forged = `${token.slice(0, -4)}AAAA`;
+		await expect(
+			auth.api.verifyJWT({ body: { token: forged } }),
+		).resolves.toEqual({ payload: null });
+
+		keysAreAway = true;
+
+		await expect(auth.api.verifyJWT({ body: { token } })).rejects.toThrow(
+			"the key store is away",
+		);
+	});
+});
