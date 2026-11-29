@@ -304,6 +304,25 @@ Not the library's, worth knowing for the next one:
 - **Setting a secret deploys.** It makes a new version of the live Worker and routes traffic to it; harmless here, and the version to go back to afterwards is that one, not the one before.
 - **A subprocessor list changes when the provider holds nothing, not when the code stops calling it.** The provider's row stays on the public page until its application is deleted; that is on the owner's list.
 
+### idominikos.com (a static Next.js site whose only signed-in person is its owner, GitHub the only way in, no database at all; ported on a branch, not deployed)
+
+Held up, on a production build and in tests with GitHub stood in:
+
+- **Stateless mode as the whole design.** With no `database` the session and the provider account live in encrypted cookies; an instance built fresh from the same settings reads who is signed in from the cookies alone, cookies signed with another secret are nobody, and signing out clears them. Nothing is constructed or dialled at import.
+- **`customSession` with `getAccountCookie`** hands the provider's own id for the account (`accountId`) out with the session, checked against the session's user, so an account cookie from another sign-in proves nothing.
+- **`baseURL` as `{ allowedHosts, fallback }`** keeps the callback at the site's own address whatever host a request names.
+
+Still open:
+
+- **`listUserAccounts` is empty on an instance that did not make the sign-in.** In stateless mode the instance that handled the callback answers it from its memory store; any other instance answers `[]` although the account cookie is in the request. On serverless that is every later request. The endpoint should read the account cookie the way `getAccessToken` and `accountInfo` do, or the stateless page should say that only those do.
+- **No documented way to carry a provider's stable id on the user.** `mapProfileToUser` may not write a field marked `input: false` (right: a provider must not set server-owned fields), and a field that takes input can be rewritten through `/update-user`. The id that is safe to trust is the account's `accountId`; the OAuth and users pages should say so, because the upstream habit of `mapProfileToUser` plus an additional field is what an application moving here brings with it, and it fails silently (the field is just absent).
+
+Not the library's, worth knowing for the next one:
+
+- **Look at the repository's history before designing.** The admin area had run on the upstream library before the hosted provider; that commit was most of the port.
+- **A site that is deployed by hand may have commits waiting.** Three dependency bumps sat on the main branch, not yet deployed, so deploying the port would have shipped them too; it stays on its branch until the owner says.
+- **The provider's keys were never in production**, so the admin area answered 500 there. The port answers with which settings are missing.
+
 ## Found by the third dogfood (Entrolytics, 2026-11-27)
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:
