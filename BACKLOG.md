@@ -222,6 +222,33 @@ Not the library's, worth knowing for the next one:
 - **Check what a deploy uploads, not only what git tracks.** The ignore file for deploys kept the env files out and nothing else; a credentials scratch file had been going up with the source.
 - **Sign-in must not borrow the application's fallback address.** The application defaulted its site address to a domain it is not served from; the sign-in configuration reads the setting itself and refuses to start without it in production.
 
+### iqrealty (Next.js with localized path segments, no application `users` table at all, a platform role that lived in the provider's public metadata, memberships in the application's own tables keyed by the provider's ids, 48 route handlers calling the provider's `auth()`)
+
+Fixed in the docs:
+
+- **The Clerk guide did not say where a role kept in public metadata goes.** It names the additional field with `input: false` now.
+- **The session hint page did not warn about deciding "signed out" from the hint on a gated page.** A proxy that validates the session and bounces signed-in visitors from the sign-in page, plus a dashboard that redirects when the hint is missing, loops for a browser that has the session cookie without the hint. The page has the warning now; the application here reads the session directly inside the dashboard.
+
+Held up, in production:
+
+- **An additional field as the application's role.** `user.additionalFields.platformRole` with `input: false` and a default: it arrives on `session.user`, so the role costs no second lookup and a change shows on the person's next request; signing up, `update-user` and the code sign-in that creates an account all ignore it in the body (tested). The application writes it with `adapter.update`.
+- **The library's tables as the only record of a person.** The application has no `users` table; its admin list, staff list and "who do I mail" lookups go through `adapter.findMany` / `findOne` / `count` on the `user` model, which also makes them testable on the memory adapter.
+- **`inferAdditionalFields<typeof auth>()` on the client**, so pages read `session.user.platformRole` typed.
+- **A session read that costs nothing for a request with no cookie.** The application's session helper returns "nobody" without instantiating sign-in when no session cookie is present, which is what scheduled routes and anonymous page views send.
+
+Still open:
+
+- **There is no directory API without the admin plugin.** Listing accounts, finding one by id and counting by a field are done through `$context.adapter`, which is documented as the plugin author's surface. An application that only needs "list my users" has to choose between the admin plugin (roles, bans and impersonation it did not ask for) and the adapter. A small read-only surface on `auth.api`, or a documented blessing of the adapter for this, would settle it.
+
+Not the library's, worth knowing for the next one:
+
+- **The address sign-in is served from is not always the address the pages advertise.** A staging host that points its canonical links at the real domain on purpose must not lend that setting to sign-in. Give sign-in its own (`ENTRO_AUTH_URL`) and fall back to the other.
+- **Carrying accounts over needs the provider's API when the application kept no table of them**, and then the addresses must not land in a committed migration. Two rows went in by hand at the cutover, rehearsed locally with made-up people; the changelog records counts.
+- **A mechanical swap of 48 handlers is a script that throws on the file it cannot finish**, then a grep to zero. The four tests that mocked the provider's user API needed hands.
+- **The mail provider used here does not take a subdomain as a sending domain.** A project on a staging host sends from the apex, and the apex has to be set up for mail first.
+- **A deploy uploaded the env files although git ignored them.** Without a deploy ignore file the CLI sent `.env` and `.env.production` with the source. Compare what went up with what is tracked on every project.
+- **Check what the scheduled routes answer before and after.** Here both answered 401 before (no secret configured in production, so the jobs had never run) and 401 after: the same, and worth telling the owner.
+
 ## Found by the third dogfood (Entrolytics, 2026-11-27)
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:
