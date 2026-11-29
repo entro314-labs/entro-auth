@@ -208,7 +208,7 @@ await auth.api.accountInfo({
 
 Sometimes your application may need additional OAuth scopes after the user has already signed up (e.g., for accessing GitHub repositories or Google Drive). Users may not want to grant extensive permissions initially, preferring to start with minimal permissions and grant additional access as needed.
 
-You can request additional scopes by using the `linkSocial` method with the same provider. This will trigger a new OAuth flow that requests the additional scopes while maintaining the existing account connection.
+You can request additional scopes by using the `linkSocial` method with the same provider. This will trigger a new OAuth flow that requests the additional scopes while maintaining the existing account connection. The session does not have to be fresh for this, and the flow has to come back as the account that is already linked: another one is refused with [`account_does_not_match`](/docs/reference/errors/account_does_not_match).
 
 ```ts
 const requestAdditionalScopes = async () => {

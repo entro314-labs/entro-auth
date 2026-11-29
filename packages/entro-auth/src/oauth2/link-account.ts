@@ -162,6 +162,19 @@ export async function linkOAuthAccount(
 	const existingAccount =
 		await c.context.internalAdapter.findAccountByKey(account);
 
+	// A link that was let through without a fresh session, on the strength of
+	// an account that was already linked, may come back as that account only:
+	// still linked, to this person, under the same id at the provider.
+	if (
+		link.relinkAccountId !== undefined &&
+		(account.accountId !== link.relinkAccountId ||
+			existingAccount?.userId.toString() !== link.userId.toString())
+	) {
+		return linkOAuthAccountFailure(
+			OAUTH_CALLBACK_ERROR_CODES.ACCOUNT_DOES_NOT_MATCH,
+		);
+	}
+
 	if (existingAccount) {
 		if (existingAccount.userId.toString() !== link.userId.toString()) {
 			return linkOAuthAccountFailure(

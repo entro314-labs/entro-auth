@@ -20,6 +20,7 @@
     "unable_to_create_session",
     "account_not_linked",
     "account_already_linked_to_different_user",
+    "account_does_not_match",
     "signup_disabled",
     "...",
     "!unknown"

@@ -621,6 +621,8 @@ Users already signed in can manually link their account to additional social pro
 
 Linking a social provider adds a way of signing in, so `linkSocial` needs a [fresh session](/docs/concepts/session-management#session-freshness), as unlinking does. A session that signed in longer ago than `session.freshAge` is refused with `SESSION_NOT_FRESH` (403); have the user sign in again and retry.
 
+One case is let through from a session of any age: going back to a provider that is already linked, which is how more scopes are asked for. It adds nothing, because the link is bound to that account. If the provider comes back with a different account, or the account was unlinked meanwhile, the callback refuses with `account_does_not_match` and changes nothing. A person with two accounts of the same provider linked, and a link made with an `idToken`, still need a fresh session.
+
 * **Linking Social Accounts:** Use the `linkSocial` method on the client to link a social provider to the user's account.
 
   ```ts
@@ -647,7 +649,7 @@ Linking a social provider adds a way of signing in, so `linkSocial` needs a [fre
   ```
 
   <Callout type="info">
-    Newly granted scopes are merged into `account.scope`, so prior grants survive incremental authorization. Sign-in re-authentication and refresh-token responses do not modify `account.scope`. Asking for more scopes goes through `linkSocial`, so it needs a fresh session too.
+    Newly granted scopes are merged into `account.scope`, so prior grants survive incremental authorization. Sign-in re-authentication and refresh-token responses do not modify `account.scope`. Asking for more scopes goes through `linkSocial`; for a provider that is already linked it does not need a fresh session.
   </Callout>
 
   You can also link accounts using ID tokens directly, without redirecting to the provider's OAuth flow:
