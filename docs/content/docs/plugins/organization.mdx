@@ -1049,6 +1049,8 @@ To list all invitations for a given organization you can use the `listInvitation
 
 Only members whose role has the `invitation` `create` permission can list invitations. Other members get a `403`. Invitations for the creator role are only listed for members who hold it.
 
+A pending invitation whose `expiresAt` has passed is listed with the status `"expired"`. That is worked out when the list is read: the stored status stays `"pending"`, since nothing sweeps the table. A query of your own on the invitation table has to compare `expiresAt` itself.
+
 The response includes invitation IDs. Treat those IDs as action-capable invitation links. If users who can list organization invitations should not be able to use those IDs with unverified recipient sessions, enable `requireEmailVerificationOnInvitation` or add app-level permission checks around this endpoint.
 
 ### List user invitations
@@ -1062,6 +1064,8 @@ const invitations = await authClient.organization.listUserInvitations();
 ```
 
 Client-side `listUserInvitations` calls require the session user's email to be verified. This endpoint enumerates pending invitation IDs from the session email, so email string matching alone is not enough ownership proof.
+
+Only invitations that can still be accepted are returned: pending, and not past their `expiresAt`.
 
 On the server, you can pass the user's email address as a query parameter.
 
@@ -2289,7 +2293,8 @@ export const invitationTableFields = [
 	{
 		name: "status",
 		type: "string",
-		description: "The status of the invitation",
+		description:
+			"The status of the invitation: pending, accepted, rejected or canceled. One that ran out stays pending here and is listed as expired",
 	},
 	{
 		name: "createdAt",

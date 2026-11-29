@@ -33,6 +33,20 @@ import type {
 } from "../schema";
 import type { OrganizationOptions } from "../types";
 
+/**
+ * An invitation as it reads now: one still stored as pending whose date has
+ * passed reads as `"expired"`. Nothing sweeps the table, so the stored status
+ * stays `"pending"` and this is worked out on the way out.
+ */
+function asRead<T extends { status: string; expiresAt: Date }>(
+	invitation: T,
+	now: Date,
+): T & { status: T["status"] | "expired" } {
+	return invitation.status === "pending" && invitation.expiresAt < now
+		? { ...invitation, status: "expired" }
+		: invitation;
+}
+
 const baseInvitationSchema = z.object({
 	email: z.string().meta({
 		description: "The email address of the user to invite",
@@ -1328,11 +1342,12 @@ export const listInvitations = <O extends OrganizationOptions>(options: O) =>
 			const invitations = await adapter.listInvitations({
 				organizationId: orgId,
 			});
+			const now = new Date();
 			return ctx.json(
 				withoutCreatorRoleInvitations(invitations, {
 					role: isMember.role,
 					options: ctx.context.orgOptions,
-				}),
+				}).map((invitation) => asRead(invitation, now)),
 			);
 		},
 	);
@@ -1456,8 +1471,10 @@ export const listUserInvitations = <O extends OrganizationOptions>(
 			const adapter = getOrgAdapter<O>(ctx.context, options);
 
 			const invitations = await adapter.listUserInvitations(userEmail);
+			// One that ran out cannot be accepted, so it is not offered.
+			const now = new Date();
 			const pendingInvitations = invitations.filter(
-				(inv) => inv.status === "pending",
+				(inv) => inv.status === "pending" && inv.expiresAt >= now,
 			);
 			return ctx.json(pendingInvitations);
 		},
