@@ -6,7 +6,7 @@ import { SignupForm } from "@/registry/blocks/signup-form/signup-form";
 import { Waitlist } from "@/registry/blocks/waitlist/waitlist";
 import { openInvitation, signUpHandlers, waitlistHandlers } from "../src";
 import { cookieJar } from "../src/cookie-jar";
-import { alert, eventually, field, render, submit, type } from "./dom";
+import { alert, cleanup, eventually, field, render, submit, type } from "./dom";
 
 const ada = {
 	name: "Ada Lovelace",
@@ -39,9 +39,7 @@ async function server() {
 }
 
 describe("Iris UI Waitlist on an Entro Auth client", () => {
-	afterEach(() => {
-		document.body.replaceChildren();
-	});
+	afterEach(cleanup);
 
 	it("adds an address to the list and confirms it", async () => {
 		const { client, entries } = await server();

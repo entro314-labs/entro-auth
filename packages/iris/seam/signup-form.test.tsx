@@ -7,6 +7,7 @@ import { signUpHandlers } from "../src";
 import { cookieJar } from "../src/cookie-jar";
 import {
 	alert,
+	cleanup,
 	eventually,
 	field,
 	firstDigit,
@@ -22,9 +23,7 @@ const ada = {
 };
 
 describe("Iris UI SignupForm on an Entro Auth client", () => {
-	afterEach(() => {
-		document.body.replaceChildren();
-	});
+	afterEach(cleanup);
 
 	it("creates an account and confirms its address with the emailed code", async () => {
 		const codes: { email: string; otp: string; type: string }[] = [];

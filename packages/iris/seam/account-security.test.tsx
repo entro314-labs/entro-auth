@@ -24,6 +24,7 @@ import { accountSecurityHandlers, loadAccountSecurity } from "../src";
 import { cookieJar } from "../src/cookie-jar";
 import {
 	alert,
+	cleanup,
 	eventually,
 	field,
 	firstDigit,
@@ -77,9 +78,7 @@ const twoFactorByPasskey: AccountSecurityOptions = {
 };
 
 describe("Iris UI AccountSecurity on an Entro Auth client", () => {
-	afterEach(() => {
-		document.body.replaceChildren();
-	});
+	afterEach(cleanup);
 
 	it("signs another device out and changes the password", async () => {
 		const { client, auth } = await getTestInstance(

@@ -17,6 +17,7 @@ import { secondFactorFromRedirect, signInHandlers } from "../src";
 import { cookieJar } from "../src/cookie-jar";
 import {
 	alert,
+	cleanup,
 	eventually,
 	field,
 	firstDigit,
@@ -79,9 +80,7 @@ async function server() {
 }
 
 describe("Iris UI SignIn on an Entro Auth client", () => {
-	afterEach(() => {
-		document.body.replaceChildren();
-	});
+	afterEach(cleanup);
 
 	it("signs in with the code the server sent", async () => {
 		const { client, codes, signedIn } = await server();

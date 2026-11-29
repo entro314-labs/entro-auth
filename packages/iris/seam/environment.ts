@@ -15,6 +15,13 @@ export default {
 		const { fetch, Headers, Request, Response, AbortController, AbortSignal } =
 			global;
 		const environment = await happyDom.setup(global, options);
+		// Motion hands opacity and transforms to the browser's own animations
+		// where `Element.animate` exists. happy-dom's stand-in rejects the
+		// promise of one that is cancelled, with nothing listening, and a run
+		// ended on an unhandled `AbortError` about one time in three. Without
+		// the method Motion animates in script, which `skipAnimations` then
+		// finishes at once.
+		Reflect.deleteProperty(global.Element.prototype, "animate");
 		Object.assign(global, {
 			fetch,
 			Headers,

@@ -7,6 +7,7 @@ import { signInHandlers } from "../src";
 import { cookieJar } from "../src/cookie-jar";
 import {
 	alert,
+	cleanup,
 	eventually,
 	field,
 	firstDigit,
@@ -17,9 +18,7 @@ import {
 } from "./dom";
 
 describe("Iris UI LoginCentered on an Entro Auth client", () => {
-	afterEach(() => {
-		document.body.replaceChildren();
-	});
+	afterEach(cleanup);
 
 	it("signs a new address up with the emailed code", async () => {
 		const codes: { email: string; otp: string; type: string }[] = [];

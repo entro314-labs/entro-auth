@@ -5,7 +5,7 @@ import { AccountProfile } from "@/registry/blocks/account-profile/account-profil
 import type { AccountProfileClient, AccountProfileData } from "../src";
 import { accountProfileHandlers, loadAccountProfile } from "../src";
 import { cookieJar } from "../src/cookie-jar";
-import { eventually, field, render, submit, type } from "./dom";
+import { cleanup, eventually, field, render, submit, type } from "./dom";
 
 const ada = {
 	name: "Ada Lovelace",
@@ -30,9 +30,7 @@ function ProfilePage({ client }: { client: AccountProfileClient }) {
 }
 
 describe("Iris UI AccountProfile on an Entro Auth client", () => {
-	afterEach(() => {
-		document.body.replaceChildren();
-	});
+	afterEach(cleanup);
 
 	it("shows the account and stores a new name", async () => {
 		const { client, auth } = await getTestInstance(

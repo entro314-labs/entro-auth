@@ -10,7 +10,16 @@ import type {
 } from "../src";
 import { loadOrganizationMembers, organizationMembersHandlers } from "../src";
 import { cookieJar } from "../src/cookie-jar";
-import { alert, eventually, field, press, render, submit, type } from "./dom";
+import {
+	alert,
+	cleanup,
+	eventually,
+	field,
+	press,
+	render,
+	submit,
+	type,
+} from "./dom";
 
 const ada = {
 	name: "Ada Lovelace",
@@ -34,9 +43,7 @@ function MembersPage({ client }: { client: OrganizationMembersClient }) {
 }
 
 describe("Iris UI OrganizationMembers on an Entro Auth client", () => {
-	afterEach(() => {
-		document.body.replaceChildren();
-	});
+	afterEach(cleanup);
 
 	it("invites someone and cancels the invitation", async () => {
 		const { client, auth } = await getTestInstance(
