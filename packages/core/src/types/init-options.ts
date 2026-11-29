@@ -1,5 +1,6 @@
 import type { Database as BunDatabase } from "bun:sqlite";
 import type { DatabaseSync } from "node:sqlite";
+import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { CookieOptions } from "better-call";
 import type {
 	Dialect,
@@ -1005,6 +1006,23 @@ export type EntroAuthOptions = {
 					},
 					context: GenericEndpointContext,
 				) => Awaitable<void | ValidateUserInfoResult>;
+				/**
+				 * Which addresses a profile picture may have: a Standard Schema that
+				 * is given the address, as a field's `validator.input` is. Without
+				 * it a signed-in person can set their picture to any address.
+				 *
+				 * It is checked wherever a user row is written. A request that sets a
+				 * refused picture (sign-up, `/update-user`) is answered 400 with the
+				 * schema's message. A refused picture from a provider is left out and
+				 * the sign-in goes on. Removing a picture is always allowed, and the
+				 * schema cannot be asynchronous.
+				 *
+				 * @example
+				 * ```ts
+				 * imageValidator: z.string().startsWith("https://images.example.com/")
+				 * ```
+				 */
+				imageValidator?: StandardSchemaV1 | undefined;
 				/**
 				 * Changing email configuration
 				 */

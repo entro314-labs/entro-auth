@@ -19,6 +19,7 @@ import { setAccountCookie } from "../cookies/session-store";
 import { symmetricDecrypt } from "../crypto";
 import { deriveEncryptionKey } from "../crypto/purpose";
 import { parseAdditionalUserInputFromProviderProfile } from "../db";
+import { providerUserImage } from "../db/user-image";
 import type { StateData } from "../state";
 import type { Account, User } from "../types";
 import { isAPIError } from "../utils/is-api-error";
@@ -549,7 +550,7 @@ export async function handleOAuthUserInfo(
 				dbUser.user.id,
 				{
 					name,
-					image,
+					image: providerUserImage(c, image),
 					...additionalUserFields,
 					email: userInfo.email.toLowerCase(),
 					emailVerified:
@@ -610,7 +611,7 @@ export async function handleOAuthUserInfo(
 				const createdUser = await c.context.internalAdapter.createUser(
 					{
 						name,
-						image,
+						image: providerUserImage(c, image),
 						...additionalUserFields,
 						email: userInfo.email.toLowerCase(),
 						emailVerified: userInfo.emailVerified,
@@ -809,7 +810,7 @@ export async function applyUpdateUserInfoOnLink(
 		);
 		return await c.context.internalAdapter.updateUser(userId, {
 			name,
-			image,
+			image: providerUserImage(c, image),
 			...additionalUserFields,
 		});
 	} catch (e) {
