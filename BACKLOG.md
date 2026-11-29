@@ -77,9 +77,12 @@ Confirmed, no change needed:
 - **An application's own account row made in `session.create.before`**, with a refusal there (`APIError`) ending the sign-in with no session and no cookie.
 - **`createTurnstileWidget` and `getJwt`**, in their first application.
 
+Fixed since:
+
+- **The kept token did not follow a session that changed in another tab.** `jwtClient` watches the session the client holds and drops the token when it comes to name someone else or nobody (`plugins/jwt/client.ts`). It watches without mounting the session, so only a page that reads the session hears of another tab. notdocs can drop its own `forgetJwt()` call when it moves to this release.
+
 Still open:
 
-- **The kept token does not follow a session that changed in another tab.** `getJwt` drops its token after the client's own requests; a sign-in as somebody else in another tab arrives only as a new session, and the token went on naming the previous person until it ran out. notdocs calls `forgetJwt()` when the session's user id changes. The client plugin could listen to the session itself.
 - **GitHub sign-in with a GitHub App's credentials** (user tokens that run out after eight hours, with a refresh token) is configured and unit-tested against a stored token, and has not met GitHub: the application's client secret was not available.
 
 Not the library's, worth knowing for the next one:
@@ -102,10 +105,13 @@ Held up, first use in production:
 - **`/list-devices` and `/revoke-session { id }`** as the whole of a "signed-in devices" list.
 - **The library's translated refusals in ten languages**, with the locale read from the application's own cookie.
 
+Fixed since:
+
+- **The memory adapter wanted a list per table before the first query.** A table that was not listed starts empty, in transactions too, so `memoryAdapter({})` is enough. A model the schema does not have is still refused by the adapter factory.
+
 Still open:
 
 - **Nothing public finds or makes an account by address from server code.** A webhook that provisions the buyer reaches into `(await auth.$context).internalAdapter` and has to know that `createUser` wants a provisioning source and that a concurrent delivery can lose the insert.
-- **The memory adapter wants a list per table before the first query** (`Model user not found`), and a `Proxy` that makes them on demand fails in its transactions (`structuredClone`). An application's tests have to build the store from `getAuthTables(auth.options)`. It could make a missing table itself.
 - **The `database` option's type cannot be named from application code under a type-aware linter**: it reaches optional drivers (`bun:sqlite`) that are not installed, so the linter sees an error type where `tsc` with `skipLibCheck` sees none.
 - **GitHub as a connection only** (`disableImplicitSignUp`, `allowDifferentEmails`, a token read back with `getAccessToken({ accountId, userId })`) is configured and has not met GitHub.
 
@@ -177,13 +183,16 @@ Held up, locally (unit tests, a local Postgres, a browser against a development 
 - **The carry-over as SQL in the application's migration**: accounts, workspaces and members made from the application's own rows under the ids they had, so no script runs against production.
 - **Turnstile under a strict content security policy**: `script-src` and `frame-src` for `https://challenges.cloudflare.com` are enough.
 
+Fixed since:
+
+- **`listInvitations` answers as the caller, silently.** Documented: the organization page says the list is the caller's view and that a seat count belongs on the server, with `adapter.count` and a `where`.
+- **`adapter.findMany` stops at 100 rows, and an invitation that ran out kept the status `pending`.** The database page has a section on reading tables through the adapter (the limit, `count` with a `where`). `listInvitations` reports a pending invitation past its date as `expired`, and `listUserInvitations` leaves it out; the stored status is unchanged and nothing sweeps, so a query of one's own still compares `expiresAt`.
+
 Still open:
 
 - **A send that throws is logged and the request answers success.** `runInBackgroundOrAwait` awaits the send when there is no background handler, catches whatever it throws, and logs "Failed to run background task". For a code that is defensible (the answer does not depend on the address). For an invitation it is not: an authenticated admin is told "sent", a pending row holds a seat, and nobody received anything. The library gives the application no way to learn of it: `sendInvitationEmail` gets no context to withdraw the row with, and the caller of `createInvitation` gets the invitation back either way. The application here works around it: the callback leaves the invitation's id in a module-level set, and the route that called `createInvitation` looks for it, cancels the invitation through the adapter and answers an error. Wanted: the invitation routes fail (and store nothing) when the send throws and there is no background handler, or an `onSendError` the application can act in. Applies to every application already moved: a mail outage shows in the server log only.
 - **A new workspace's first member is announced before the workspace.** `afterAddMember` fires before `afterCreateOrganization`. An application whose membership row references its organization row gets a foreign-key failure unless the membership handler writes the organization first, so the member event has to carry the whole organization. Either order would do if it were documented; organization first is the one a relational application expects.
 - **A hook that throws after the library's write leaves the two sides apart.** `afterAddMember`, `afterCreateOrganization` and the rest run after the library has committed. When the application's write fails, sign-in holds a member the application does not. Same shape as the deletion item under funddaddy.
-- **`listInvitations` answers as the caller, silently.** It drops invitations to the creator role for anybody without that role. A count taken through it (a seat cap) undercounts for a role that may invite but is not the creator role. The page says who may call it, not that the result differs by caller.
-- **`adapter.findMany` stops at 100 rows unless told otherwise** (`advanced.database.defaultFindManyLimit`), and an invitation that ran out keeps the status `pending`. Anything that reads "all pending invitations" and filters the expiry itself is wrong past 100 rows; `adapter.count` with the expiry in the `where` is the way. Worth a line where the adapter is documented, and a status (or a sweep) for invitations that ran out.
 - **`deleteUser` lets the only holder of the creator role go.** The role cannot be demoted or removed through the organization routes, but deleting the account removes the membership and leaves the organization with nobody who can manage it. Deleting an account also deletes the pending invitations it sent (the inviter column cascades), which invited people find out by a dead link.
 - **Anybody signed in can set their `image` to any address** through `update-user`. An application that renders it through an image optimizer with an allow-list (`next/image`) shows a broken picture for a host it does not name (and an error in development). The application here stopped copying it; the library could offer a validator for the field.
 
@@ -209,9 +218,9 @@ Held up, in production:
 - **A carry-over that is choosy.** Only rows the old provider knew (its id shape) became accounts; seeded demonstration rows and deactivated ones did not. The filter is one `where` in the migration.
 - **`drizzle-kit migrate` with the library's tables in a hand-written part of the same migration**, against a journal whose older row no longer matches its file's hash: it applied the new migration and nothing else.
 
-Still open:
+Fixed since:
 
-- **A person's name lives in two places.** The library's `name` is one string the application here does not edit; its own row has first and last name. The account's `name` is carried over once and then goes stale. Either the application keeps writing it back with `updateUser`, or the docs should say the field can be left alone.
+- **A person's name lives in two places.** Documented under "Update User": the library's `name` can be left alone, and the three places that read it (organization member lists, a new passkey's label, the OAuth provider's name claims) are named for an application that should keep it in step.
 
 Not the library's, worth knowing for the next one:
 
@@ -258,9 +267,9 @@ Held up, on a production build against a local database:
 - **The library's tables in the second of two databases.** They went into the analytics database in a schema of their own, as one of the application's own versioned migrations, written to be safe to run twice because the application's migration runner expects that of every file. Applied to an empty schema, over existing rows, and again.
 - **A proxy that asks sign-in only when the request carries a session cookie.** Anonymous pages made no request to `/api/auth`, and the cookie test matches the prefixed name a secure origin uses.
 
-Still open:
+Fixed since:
 
-- **The i18n client plugin carries types only.** The page knows the language and the server has to be told on every request. Here that is a header the application invented and a callback that reads it, and the mail callback works the language out a second time because it is handed the request, not what the plugin resolved. A client plugin that sends the locale, and the resolved locale on what mail callbacks receive, would make it one setting.
+- **The i18n client plugin carried types only.** `i18nClient({ locale })` sends the page's language with every request as `Accept-Language`, which the default `header` strategy reads, and `currentLocale()` gives any callback run during a request the locale the plugin resolved. The mail callbacks keep their signatures. property-os can replace its invented header and its second resolution with the two when it moves to this release.
 
 Not exercised:
 
@@ -291,10 +300,10 @@ Held up, in production:
 Fixed since:
 
 - **Nothing told another service that a session ended.** The `accountEvents` plugin posts `session.ended` and `user.deleted` as Standard Webhooks, from the plugin's own database hooks, so they sit beside the application's. A password change has no event of its own: no single hook sees the user and the password write together (a single update, a bulk update whose after-hook gets no row, and a create), so the docs point at `revokeSessionsOnPasswordReset`, which ends the sessions and sends one event each. The application still runs its own copy; it moves when it takes an rc that has the plugin.
+- **The Cloudflare guide did not say how the settings reach the Worker.** It has a section for a Worker configured by `cloudflare.config.ts`: declare each setting under `env`, what is silently absent in development, and that setting a secret deploys. Checked on `@cloudflare/vite-plugin` 2.0.0-rc.6 and `cf` 1.0.0-rc.6 only.
 
 Still open:
 
-- **The Cloudflare guide does not say how the settings reach the Worker.** With the current Vite plugin and `cf` configuration a secret has to be declared in the Worker's configuration (`env: { NAME: bindings.secret() }`) to arrive on `process.env`, in development as well; an undeclared one in `.env.local` is silently absent, and a deploy fails while a declared one has no value.
 - **`hooks` that fail cannot say so without failing the request.** A delivery that fails after a sign-out or a password change is logged by the application and swallowed, because throwing would tell the person their sign-out did not happen. A documented "after the response" queue with retries would be the honest place for it.
 
 Not the library's, worth knowing for the next one:
@@ -318,10 +327,7 @@ Held up, on a production build and in tests with GitHub stood in:
 Fixed since:
 
 - **`listUserAccounts` was empty on an instance that did not make the sign-in.** Without a database it now adds the account from the signed cookie, under the rule the token endpoints apply to it and without its tokens. With a database the rows stay the only record. `unlinkAccount` has nothing to remove in that mode and answers `ACCOUNT_NOT_FOUND`; the sessions page says so.
-
-Still open:
-
-- **No documented way to carry a provider's stable id on the user.** `mapProfileToUser` may not write a field marked `input: false` (right: a provider must not set server-owned fields), and a field that takes input can be rewritten through `/update-user`. The id that is safe to trust is the account's `accountId`; the OAuth and users pages should say so, because the upstream habit of `mapProfileToUser` plus an additional field is what an application moving here brings with it, and it fails silently (the field is just absent).
+- **No documented way to carry a provider's stable id.** The OAuth page says it is the account's `accountId`, why a user field is the wrong place for it, and how to read it; the accounts page points there.
 
 Not the library's, worth knowing for the next one:
 
@@ -333,11 +339,11 @@ Not the library's, worth knowing for the next one:
 
 Entrolytics has a dashboard on one host and an API on another. The dashboard serves sign-in; the API is sent a token from the `jwt` plugin and checks it in process against the same database. Its own accounts live in its own table and are attached to an identity as the session is made. On `1.8.0-rc.4`:
 
-- **`verifyJWT` answers "not valid" when it cannot read the keys.** The key read sits inside the function's `try`, so a database that is away returns `null`, the same answer as a forged token. A resource server that trusts it signs everybody out on a database fault where it should fail. Entrolytics checks the token itself with `jose` against the `jwks` rows for this reason. To lift: let a failed key read throw, and keep `null` for a token that was read and refused.
-- **A refused token says nothing above debug level, and the issuer is `baseURL` to the character.** Two processes given the address with and without a trailing slash refuse every token of each other, and the only trace is a debug line. To lift: say in the `jwt` docs that issuer and audience are `baseURL` verbatim, and log an issuer or audience mismatch at warn.
+- **`verifyJWT` answered "not valid" when it could not read the keys.** Fixed 2026-11-29: a failed key read throws, and `null` means only a token that was checked and refused. Entrolytics can go back to `auth.api.verifyJWT` when it moves to this release; not done.
+- **A refused token said nothing above debug level, and the issuer is `baseURL` to the character.** Fixed 2026-11-29: a token refused for its issuer or audience is logged at warn with both values, and the JWT page says the two are `baseURL` exactly as written.
 - **The instance's type cannot be written down.** A package that exports `entroAuth(...)` with `declaration: true` fails under TypeScript 7 with TS2883 (the inferred type names `zod` internals from this package's dependencies). Entrolytics exports a small interface of its own and keeps the instance private. To lift: export a nameable type for an instance, or say so where the monorepo set-up is described.
-- **"A code first, a password later" is a supported shape that the docs do not show.** `emailOTP` with `emailAndPassword: { enabled: true, disableSignUp: true }` gives it: an account starts by proving its address, and `/email-otp/reset-password` gives a password to an identity that has none. It works, and a password a stranger asked for under someone's address is revoked when the owner proves it (`revokeUnprovenAccountAccess`), but neither is written down.
-- **Refusing a session from `databaseHooks.session.create.before` works and is not documented.** Throwing an `APIError` there answers the sign-in with that error and makes no session; Entrolytics uses it for a banned account and for an address another identity's account is under.
+- **"A code first, a password later" was a supported shape that the docs did not show.** Documented 2026-11-29 on the email OTP page, with what happens to a password set before the address was proven.
+- **Refusing a session from `databaseHooks.session.create.before` worked and was not documented.** Documented 2026-11-29 on the database page, and pinned by a test (`db/db.test.ts`).
 
 ## Found by adding passkeys to Nami (2026-11-26)
 
