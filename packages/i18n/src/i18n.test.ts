@@ -3,6 +3,7 @@ import { CIBA_ERROR_CODES } from "@entro314labs/entro-auth-ciba";
 import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
 import { passkey } from "@entro314labs/entro-auth-passkey";
 import { SAML_ERROR_CODES } from "@entro314labs/entro-auth-sso";
+import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins";
 import {
 	admin,
 	anonymous,
@@ -21,7 +22,8 @@ import {
 } from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { describe, expect, it } from "vitest";
-import { i18n } from ".";
+import { currentLocale, i18n } from ".";
+import { i18nClient } from "./client";
 import * as locales from "./locales";
 
 const translations = {
@@ -832,5 +834,63 @@ describe("i18n plugin", async () => {
 				message: locales.el.INVALID_PASSWORD,
 			});
 		});
+	});
+});
+
+describe("the page's language as one setting", async () => {
+	let pageLocale: string | null = "fr";
+	const mailed: string[] = [];
+	const { client, testUser } = await getTestInstance(
+		{
+			plugins: [
+				i18n({ translations, defaultLocale: "en" }),
+				emailOTP({
+					async sendVerificationOTP() {
+						mailed.push(await currentLocale());
+					},
+				}),
+			],
+		},
+		{
+			clientOptions: {
+				plugins: [i18nClient({ locale: () => pageLocale }), emailOTPClient()],
+			},
+		},
+	);
+
+	it("sends the language the client was given, and the refusal comes back in it", async () => {
+		pageLocale = "fr";
+		const { error } = await client.signIn.email({
+			email: testUser.email,
+			password: "not the password",
+		});
+		expect(error?.message).toBe(translations.fr.INVALID_EMAIL_OR_PASSWORD);
+
+		pageLocale = "de-AT";
+		const second = await client.signIn.email({
+			email: testUser.email,
+			password: "not the password",
+		});
+		expect(second.error?.message).toBe(
+			translations.de.INVALID_EMAIL_OR_PASSWORD,
+		);
+	});
+
+	it("gives a mail callback the locale the plugin resolved for the request", async () => {
+		pageLocale = "fr";
+		await client.emailOtp.sendVerificationOtp({
+			email: testUser.email,
+			type: "sign-in",
+		});
+		pageLocale = null;
+		await client.emailOtp.sendVerificationOtp({
+			email: testUser.email,
+			type: "sign-in",
+		});
+		expect(mailed).toEqual(["fr", "en"]);
+	});
+
+	it("says so when it is asked outside a request", async () => {
+		await expect(currentLocale()).rejects.toThrow(/outside a request/);
 	});
 });

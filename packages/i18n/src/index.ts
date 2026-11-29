@@ -2,6 +2,7 @@ import type {
 	EntroAuthPlugin,
 	GenericEndpointContext,
 } from "@entro314labs/entro-auth-core";
+import { tryGetCurrentAuthEndpointContext } from "@entro314labs/entro-auth-core/context";
 import {
 	alsoOnRefusal,
 	APIError,
@@ -25,6 +26,52 @@ declare module "@entro314labs/entro-auth-core" {
 			creator: typeof i18n;
 		};
 	}
+}
+
+/**
+ * How each configured plugin resolves a locale, by the options object the
+ * plugin exposes. `currentLocale` finds the running instance's through it.
+ */
+const resolvers = new WeakMap<
+	object,
+	(headers: Headers | undefined, ctx: GenericEndpointContext) => Promise<string>
+>();
+
+/**
+ * The locale the i18n plugin resolves for the request being handled, by the
+ * same strategies it translates errors with. Call it from any callback the
+ * library runs during a request (`sendVerificationOTP`, `sendResetPassword`,
+ * `sendInvitationEmail`, a database hook) to write the mail in the language
+ * the page was in, without working it out a second time.
+ *
+ * @example
+ * ```ts
+ * emailOTP({
+ *   async sendVerificationOTP({ email, otp }) {
+ *     await sendCode(email, otp, await currentLocale());
+ *   },
+ * })
+ * ```
+ *
+ * @throws outside a request, and when the instance has no i18n plugin.
+ */
+export async function currentLocale(): Promise<string> {
+	const ctx = tryGetCurrentAuthEndpointContext();
+	if (!ctx) {
+		throw new Error(
+			"currentLocale() was called outside a request. Call it from a callback the library runs while it handles one.",
+		);
+	}
+	const plugin = ctx.context.getPlugin("i18n");
+	const resolve = plugin ? resolvers.get(plugin.options) : undefined;
+	if (!resolve) {
+		throw new Error(
+			"currentLocale() needs the i18n plugin in this instance's plugins.",
+		);
+	}
+	// The stored context is the endpoint's own, typed loosely where it is kept.
+	const endpoint = ctx as GenericEndpointContext;
+	return resolve(endpoint.headers, endpoint);
 }
 
 /**
@@ -169,6 +216,8 @@ export const i18n = <Locales extends string[]>(
 
 		return opts.defaultLocale;
 	}
+
+	resolvers.set(opts, detectLocale);
 
 	/** The requests an endpoint's hooks saw, whose answers are translated there. */
 	const dispatched = new WeakSet<Request>();
