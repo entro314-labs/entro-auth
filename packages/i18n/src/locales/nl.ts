@@ -427,4 +427,19 @@ export const nl: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "SAML-provider niet gevonden",
 	CERT_SOURCE_MISSING:
 		"samlConfig vereist een ondertekeningscertificaat (cert of idpMetadata.cert) of een XML-document in idpMetadata.metadata.",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "Het domein is al geverifieerd",
+	IDENTIFIER_TOO_LONG:
+		"De verificatie-identificatie overschrijdt de DNS-labellimiet van 63 tekens",
+	NO_PENDING_VERIFICATION: "Er is geen domeinverificatie in behandeling",
+	DOMAIN_VERIFICATION_FAILED:
+		"Het eigendom van het domein kon niet worden geverifieerd. Probeer het later opnieuw",
+	INVALID_DOMAIN: "Ongeldig domein",
+	SSO_PROVIDER_CHANGED:
+		"De SSO-provider is gewijzigd terwijl het verzoek werd verwerkt. Laad de provider opnieuw en probeer het nogmaals",
+	SSO_PROVIDER_MUTATION_REJECTED:
+		"Het wijzigen van de SSO-provider is niet toegestaan",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"De metadata van de SAML-serviceprovider moet ondertekende assertions vereisen",
+	SAML_INVALID_SP_METADATA: "Ongeldige metadata van de SAML-serviceprovider",
 };

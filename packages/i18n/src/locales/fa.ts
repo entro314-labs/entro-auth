@@ -407,4 +407,17 @@ export const fa: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "ارائه‌دهنده SAML یافت نشد",
 	CERT_SOURCE_MISSING:
 		"samlConfig به یک گواهی امضا (cert یا idpMetadata.cert) یا یک سند XML در idpMetadata.metadata نیاز دارد.",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "دامنه قبلاً تأیید شده است",
+	IDENTIFIER_TOO_LONG: "شناسهٔ تأیید از حد ۶۳ نویسه‌ای برچسب DNS بیشتر است",
+	NO_PENDING_VERIFICATION: "هیچ تأیید دامنهٔ در انتظاری وجود ندارد",
+	DOMAIN_VERIFICATION_FAILED:
+		"تأیید مالکیت دامنه ممکن نشد. بعداً دوباره تلاش کنید",
+	INVALID_DOMAIN: "دامنه نامعتبر است",
+	SSO_PROVIDER_CHANGED:
+		"ارائه‌دهندهٔ SSO هنگام انجام درخواست تغییر کرد. ارائه‌دهنده را دوباره بارگیری کنید و دوباره تلاش کنید",
+	SSO_PROVIDER_MUTATION_REJECTED: "تغییر ارائه‌دهندهٔ SSO مجاز نیست",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"فرادادهٔ ارائه‌دهندهٔ خدمت SAML باید امضای assertionها را الزامی کند",
+	SAML_INVALID_SP_METADATA: "فرادادهٔ ارائه‌دهندهٔ خدمت SAML نامعتبر است",
 };

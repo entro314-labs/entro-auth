@@ -396,4 +396,16 @@ export const bn: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "SAML প্রদানকারী পাওয়া যায়নি",
 	CERT_SOURCE_MISSING:
 		"samlConfig-এর জন্য একটি সাইনিং সার্টিফিকেট (cert বা idpMetadata.cert) অথবা একটি idpMetadata.metadata XML ডকুমেন্ট প্রয়োজন।",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "ডোমেইনটি ইতিমধ্যে যাচাই করা হয়েছে",
+	IDENTIFIER_TOO_LONG: "যাচাইকরণ শনাক্তকারী DNS লেবেলের ৬৩ অক্ষরের সীমা ছাড়িয়ে গেছে",
+	NO_PENDING_VERIFICATION: "কোনো অপেক্ষমাণ ডোমেইন যাচাইকরণ নেই",
+	DOMAIN_VERIFICATION_FAILED: "ডোমেইনের মালিকানা যাচাই করা যায়নি। পরে আবার চেষ্টা করুন",
+	INVALID_DOMAIN: "ডোমেইনটি বৈধ নয়",
+	SSO_PROVIDER_CHANGED:
+		"অনুরোধ চলাকালীন SSO প্রদানকারী পরিবর্তিত হয়েছে। প্রদানকারী আবার লোড করে পুনরায় চেষ্টা করুন",
+	SSO_PROVIDER_MUTATION_REJECTED: "SSO প্রদানকারী পরিবর্তনের অনুমতি নেই",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"SAML সার্ভিস প্রোভাইডারের মেটাডেটায় স্বাক্ষরিত অ্যাসারশন আবশ্যক হতে হবে",
+	SAML_INVALID_SP_METADATA: "SAML সার্ভিস প্রোভাইডারের মেটাডেটা বৈধ নয়",
 };

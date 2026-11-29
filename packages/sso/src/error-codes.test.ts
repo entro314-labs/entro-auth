@@ -1,0 +1,103 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { SSO_ERROR_CODES } from "./error-codes";
+import { SAML_ERROR_CODES } from "./saml/error-codes";
+
+/**
+ * Codes the plugin writes in place and that are not declared, each for a
+ * reason that keeps it out of the i18n packs.
+ */
+const NOT_TRANSLATED = [
+	// A rejected SAML response. Most reach the browser as a redirect with
+	// `error=invalid_saml_response`; the rest answer the identity provider's
+	// POST, and several carry detail (the algorithm) a translation would drop.
+	"SAML_ALGORITHM_NOT_ALLOWED",
+	"SAML_ASSERTION_MISSING",
+	"SAML_ASSERTION_SIGNATURE_REQUIRED",
+	"SAML_AUDIENCE_MISMATCH",
+	"SAML_AUDIENCE_MISSING",
+	"SAML_BEARER_CONFIRMATION_MISSING",
+	"SAML_DESTINATION_MISMATCH",
+	"SAML_INVALID_ENCODING",
+	"SAML_INVALID_XML",
+	"SAML_MULTIPLE_ASSERTIONS",
+	"SAML_NO_ASSERTION",
+	"SAML_RECIPIENT_MISMATCH",
+	"SAML_RECIPIENT_MISSING",
+	"SAML_RESPONSE_INVALID_XML",
+	"SAML_UNKNOWN_ALGORITHM",
+	// Raised inside a callback and sent on as a redirect with `error=<code>`.
+	"MISSING_USER_INFO",
+	"SSO_PROFILE_MAPPING_FAILED",
+	"SSO_USER_RESOLUTION_FAILED",
+	// A set-up the plugin cannot run on: for the developer, not the visitor.
+	"SSO_PROVIDER_MUTATION_GUARD_REQUIRES_ASYNC_CONTEXT",
+	"SSO_PROVIDER_MUTATION_GUARD_REQUIRES_NATIVE_TRANSACTIONS",
+	"SSO_USER_RESOLUTION_REQUIRES_ASYNC_CONTEXT",
+	"SSO_USER_RESOLUTION_REQUIRES_DATABASE_SESSIONS",
+	"SSO_USER_RESOLUTION_REQUIRES_NATIVE_TRANSACTIONS",
+];
+
+function sourceFiles(directory: string): string[] {
+	return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+		const path = join(directory, entry.name);
+		if (entry.isDirectory()) return sourceFiles(path);
+		return entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")
+			? [path]
+			: [];
+	});
+}
+
+/** Every `code: "X"` in the source, with the status of the error it is in. */
+function inlineCodes(): Map<string, Set<string>> {
+	const found = new Map<string, Set<string>>();
+	for (const file of sourceFiles(import.meta.dirname)) {
+		const source = readFileSync(file, "utf8");
+		for (const match of source.matchAll(/code: "([A-Z0-9_]+)"/g)) {
+			const before = source.slice(Math.max(0, match.index - 700), match.index);
+			const status = [...before.matchAll(/APIError\(\s*"([A-Z_]+)"/g)].at(-1);
+			const statuses = found.get(match[1]!) ?? new Set<string>();
+			if (status) statuses.add(status[1]!);
+			found.set(match[1]!, statuses);
+		}
+	}
+	return found;
+}
+
+describe("the codes the SSO plugin answers with", () => {
+	const inline = inlineCodes();
+
+	it("declares every code written in place, or lists it as not translated", () => {
+		expect([...inline.keys()].sort()).toEqual(
+			[...Object.keys(SSO_ERROR_CODES), ...NOT_TRANSLATED].sort(),
+		);
+	});
+
+	it("keeps the status of each declared code", () => {
+		const statuses = Object.fromEntries(
+			Object.keys(SSO_ERROR_CODES).map((code) => [
+				code,
+				[...(inline.get(code) ?? [])].sort(),
+			]),
+		);
+		expect(statuses).toEqual({
+			DOMAIN_VERIFIED: ["CONFLICT"],
+			IDENTIFIER_TOO_LONG: ["BAD_REQUEST"],
+			NO_PENDING_VERIFICATION: ["NOT_FOUND"],
+			DOMAIN_VERIFICATION_FAILED: ["BAD_GATEWAY", "INTERNAL_SERVER_ERROR"],
+			INVALID_DOMAIN: ["BAD_REQUEST"],
+			SSO_PROVIDER_CHANGED: ["CONFLICT"],
+			SSO_PROVIDER_MUTATION_REJECTED: ["CONFLICT"],
+			SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH: ["BAD_REQUEST"],
+			SAML_INVALID_SP_METADATA: ["BAD_REQUEST"],
+		});
+	});
+
+	it("declares no code twice", () => {
+		const shared = Object.keys(SSO_ERROR_CODES).filter(
+			(code) => code in SAML_ERROR_CODES,
+		);
+		expect(shared).toEqual([]);
+	});
+});

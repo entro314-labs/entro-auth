@@ -419,4 +419,19 @@ export const vi: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "Không tìm thấy nhà cung cấp SAML",
 	CERT_SOURCE_MISSING:
 		"samlConfig yêu cầu chứng chỉ ký (cert hoặc idpMetadata.cert) hoặc tài liệu XML idpMetadata.metadata.",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "Tên miền đã được xác minh",
+	IDENTIFIER_TOO_LONG:
+		"Mã định danh xác minh vượt quá giới hạn 63 ký tự của nhãn DNS",
+	NO_PENDING_VERIFICATION: "Không có yêu cầu xác minh tên miền nào đang chờ",
+	DOMAIN_VERIFICATION_FAILED:
+		"Không thể xác minh quyền sở hữu tên miền. Hãy thử lại sau",
+	INVALID_DOMAIN: "Tên miền không hợp lệ",
+	SSO_PROVIDER_CHANGED:
+		"Nhà cung cấp SSO đã thay đổi trong khi yêu cầu đang được xử lý. Hãy tải lại nhà cung cấp rồi thử lại",
+	SSO_PROVIDER_MUTATION_REJECTED: "Không được phép thay đổi nhà cung cấp SSO",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"Siêu dữ liệu của nhà cung cấp dịch vụ SAML phải yêu cầu các xác nhận được ký",
+	SAML_INVALID_SP_METADATA:
+		"Siêu dữ liệu của nhà cung cấp dịch vụ SAML không hợp lệ",
 };

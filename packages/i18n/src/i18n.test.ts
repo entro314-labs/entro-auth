@@ -2,7 +2,10 @@ import { API_KEY_ERROR_CODES } from "@entro314labs/entro-auth-api-key";
 import { CIBA_ERROR_CODES } from "@entro314labs/entro-auth-ciba";
 import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
 import { passkey } from "@entro314labs/entro-auth-passkey";
-import { SAML_ERROR_CODES } from "@entro314labs/entro-auth-sso";
+import {
+	SAML_ERROR_CODES,
+	SSO_ERROR_CODES,
+} from "@entro314labs/entro-auth-sso";
 import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins";
 import {
 	admin,
@@ -583,10 +586,12 @@ describe("i18n plugin", async () => {
 			...API_KEY_ERROR_CODES,
 			...CIBA_ERROR_CODES,
 			...SAML_ERROR_CODES,
+			...SSO_ERROR_CODES,
 		});
 
 		it("has a message for every code of the library and its plugins in every locale", () => {
-			expect(codes.length).toBeGreaterThan(280);
+			expect(codes.length).toBeGreaterThan(290);
+			expect(codes).toContain("DOMAIN_VERIFIED");
 			for (const [locale, dict] of Object.entries(locales)) {
 				for (const code of codes) {
 					const message = (dict as Record<string, string | undefined>)[code];

@@ -398,4 +398,16 @@ export const ar: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "مزود خدمة SAML غير موجود",
 	CERT_SOURCE_MISSING:
 		"يتطلب samlConfig شهادة توقيع (cert أو idpMetadata.cert) أو مستند XML في idpMetadata.metadata.",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "تم التحقق من النطاق مسبقًا",
+	IDENTIFIER_TOO_LONG: "معرّف التحقق يتجاوز حد تسمية DNS البالغ 63 حرفًا",
+	NO_PENDING_VERIFICATION: "لا يوجد تحقق من النطاق قيد الانتظار",
+	DOMAIN_VERIFICATION_FAILED: "تعذّر التحقق من ملكية النطاق. حاول مرة أخرى لاحقًا",
+	INVALID_DOMAIN: "النطاق غير صالح",
+	SSO_PROVIDER_CHANGED:
+		"تغيّر مزود SSO أثناء تنفيذ الطلب. أعد تحميل المزود وحاول مرة أخرى",
+	SSO_PROVIDER_MUTATION_REJECTED: "تعديل مزود SSO غير مسموح به",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"يجب أن تفرض بيانات التعريف لمزود خدمة SAML توقيع التأكيدات",
+	SAML_INVALID_SP_METADATA: "بيانات التعريف لمزود خدمة SAML غير صالحة",
 };

@@ -444,4 +444,18 @@ export const el: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "Δεν βρέθηκε ο πάροχος SAML",
 	CERT_SOURCE_MISSING:
 		"Το samlConfig απαιτεί είτε πιστοποιητικό υπογραφής (cert ή idpMetadata.cert) είτε έγγραφο XML στο idpMetadata.metadata.",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "Ο τομέας έχει ήδη επαληθευτεί",
+	IDENTIFIER_TOO_LONG:
+		"Το αναγνωριστικό επαλήθευσης υπερβαίνει το όριο των 63 χαρακτήρων μιας ετικέτας DNS",
+	NO_PENDING_VERIFICATION: "Δεν υπάρχει επαλήθευση τομέα σε εκκρεμότητα",
+	DOMAIN_VERIFICATION_FAILED:
+		"Δεν ήταν δυνατή η επαλήθευση της κυριότητας του τομέα. Δοκιμάστε ξανά αργότερα",
+	INVALID_DOMAIN: "Μη έγκυρος τομέας",
+	SSO_PROVIDER_CHANGED:
+		"Ο πάροχος SSO άλλαξε ενώ το αίτημα ήταν σε εξέλιξη. Φορτώστε ξανά τον πάροχο και δοκιμάστε πάλι",
+	SSO_PROVIDER_MUTATION_REJECTED: "Η αλλαγή του παρόχου SSO δεν επιτρέπεται",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"Τα μεταδεδομένα του παρόχου υπηρεσίας SAML πρέπει να απαιτούν υπογεγραμμένα assertions",
+	SAML_INVALID_SP_METADATA: "Μη έγκυρα μεταδεδομένα παρόχου υπηρεσίας SAML",
 };

@@ -432,4 +432,18 @@ export const id: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "Penyedia SAML tidak ditemukan",
 	CERT_SOURCE_MISSING:
 		"samlConfig memerlukan sertifikat penandatanganan (cert atau idpMetadata.cert) atau dokumen XML idpMetadata.metadata.",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "Domain sudah diverifikasi",
+	IDENTIFIER_TOO_LONG:
+		"Pengenal verifikasi melebihi batas label DNS sebanyak 63 karakter",
+	NO_PENDING_VERIFICATION: "Tidak ada verifikasi domain yang tertunda",
+	DOMAIN_VERIFICATION_FAILED:
+		"Kepemilikan domain tidak dapat diverifikasi. Coba lagi nanti",
+	INVALID_DOMAIN: "Domain tidak valid",
+	SSO_PROVIDER_CHANGED:
+		"Penyedia SSO berubah saat permintaan sedang diproses. Muat ulang penyedia lalu coba lagi",
+	SSO_PROVIDER_MUTATION_REJECTED: "Perubahan penyedia SSO tidak diizinkan",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"Metadata penyedia layanan SAML harus mewajibkan asersi yang ditandatangani",
+	SAML_INVALID_SP_METADATA: "Metadata penyedia layanan SAML tidak valid",
 };

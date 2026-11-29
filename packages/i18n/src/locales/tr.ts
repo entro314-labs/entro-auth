@@ -415,4 +415,19 @@ export const tr: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "SAML sağlayıcısı bulunamadı",
 	CERT_SOURCE_MISSING:
 		"samlConfig için bir imzalama sertifikası (cert veya idpMetadata.cert) ya da idpMetadata.metadata XML belgesi gerekir.",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "Alan adı zaten doğrulanmış",
+	IDENTIFIER_TOO_LONG:
+		"Doğrulama tanımlayıcısı 63 karakterlik DNS etiketi sınırını aşıyor",
+	NO_PENDING_VERIFICATION: "Bekleyen bir alan adı doğrulaması yok",
+	DOMAIN_VERIFICATION_FAILED:
+		"Alan adının sahipliği doğrulanamadı. Daha sonra tekrar deneyin",
+	INVALID_DOMAIN: "Geçersiz alan adı",
+	SSO_PROVIDER_CHANGED:
+		"İstek işlenirken SSO sağlayıcısı değişti. Sağlayıcıyı yeniden yükleyip tekrar deneyin",
+	SSO_PROVIDER_MUTATION_REJECTED:
+		"SSO sağlayıcısının değiştirilmesine izin verilmiyor",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"SAML hizmet sağlayıcısının meta verileri imzalı onaylamaları zorunlu kılmalıdır",
+	SAML_INVALID_SP_METADATA: "SAML hizmet sağlayıcısının meta verileri geçersiz",
 };

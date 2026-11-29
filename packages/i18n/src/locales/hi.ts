@@ -405,4 +405,17 @@ export const hi: TranslationDictionary = {
 	SAML_PROVIDER_NOT_FOUND: "SAML प्रदाता नहीं मिला",
 	CERT_SOURCE_MISSING:
 		"samlConfig के लिए या तो साइनिंग सर्टिफ़िकेट (cert या idpMetadata.cert) या idpMetadata.metadata XML दस्तावेज़ आवश्यक है।",
+	// SSO: provider registration and domain verification
+	DOMAIN_VERIFIED: "डोमेन पहले ही सत्यापित हो चुका है",
+	IDENTIFIER_TOO_LONG: "सत्यापन पहचानकर्ता DNS लेबल की 63 वर्णों की सीमा से अधिक है",
+	NO_PENDING_VERIFICATION: "कोई लंबित डोमेन सत्यापन नहीं है",
+	DOMAIN_VERIFICATION_FAILED:
+		"डोमेन के स्वामित्व की पुष्टि नहीं हो सकी। बाद में फिर प्रयास करें",
+	INVALID_DOMAIN: "अमान्य डोमेन",
+	SSO_PROVIDER_CHANGED:
+		"अनुरोध के दौरान SSO प्रदाता बदल गया। प्रदाता को फिर से लोड करें और दोबारा प्रयास करें",
+	SSO_PROVIDER_MUTATION_REJECTED: "SSO प्रदाता में बदलाव की अनुमति नहीं है",
+	SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH:
+		"SAML सेवा प्रदाता के मेटाडेटा में हस्ताक्षरित असर्शन आवश्यक होने चाहिए",
+	SAML_INVALID_SP_METADATA: "SAML सेवा प्रदाता का मेटाडेटा अमान्य है",
 };
