@@ -1213,4 +1213,19 @@ describe("jwt - a token that could not be checked is not a token that was refuse
 			"the key store is away",
 		);
 	});
+	it("says at warn level which claim refused a token from another issuer or audience", async () => {
+		const elsewhere = await auth.api.signJWT({
+			body: {
+				payload: { sub: "u1" },
+				overrideOptions: { jwt: { issuer: "https://elsewhere.example/" } },
+			},
+		});
+
+		await expect(
+			auth.api.verifyJWT({ body: { token: elsewhere.token } }),
+		).resolves.toEqual({ payload: null });
+		expect(warn).toHaveBeenCalledWith(
+			expect.stringMatching(/issuer.*https:\/\/elsewhere\.example\//),
+		);
+	});
 });

@@ -600,6 +600,8 @@ jwt({
 
 If none is given, the `BASE_URL` is used as the issuer and the audience is set to the `BASE_URL`. The expiration time is set to 15 minutes.
 
+Both are compared to the character, and `baseURL` is used exactly as written: `https://example.com` and `https://example.com/` are two issuers. Two processes given the address with and without the trailing slash refuse every token of each other. When a token signed with this server's keys is refused for its issuer or audience, the plugin logs a warning that names both values.
+
 Without a configured `baseURL`, direct `auth.api` calls have no issuer or audience to use, and the plugin logs a warning. Set `baseURL`, or set `issuer` and `audience` here.
 
 ```ts title="auth.ts"
