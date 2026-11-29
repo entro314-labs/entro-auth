@@ -469,9 +469,33 @@ describe("Iris UI AccountSecurity on an Entro Auth client", () => {
 		);
 		expect(goOn?.disabled).toBe(true);
 
+		// Typed, then given up: the next time it is asked, nothing is typed yet.
 		await type(await field(second, "input"), "delete my account");
 		await eventually(() => expect(goOn?.disabled).toBe(false));
-		await press(second, "Delete account anyway");
+		await press(second, "Cancel");
+		await eventually(() =>
+			expect(page.querySelector('[role="alertdialog"]')).toBeNull(),
+		);
+		expect(await exists()).toBe(true);
+
+		await press(container, "Delete account");
+		await press(await question(), "Delete account");
+		await eventually(() =>
+			expect(page.textContent).toContain(
+				"Leave this organization without an owner?",
+			),
+		);
+		const again = await question();
+		const input = await field(again, "input");
+		expect(input.value).toBe("");
+		const goOnAgain = [...again.querySelectorAll("button")].find(
+			(button) => button.textContent === "Delete account anyway",
+		);
+		expect(goOnAgain?.disabled).toBe(true);
+
+		await type(input, "delete my account");
+		await eventually(() => expect(goOnAgain?.disabled).toBe(false));
+		await press(again, "Delete account anyway");
 
 		await eventually(() =>
 			expect(container.textContent).toContain("Your account is deleted."),
