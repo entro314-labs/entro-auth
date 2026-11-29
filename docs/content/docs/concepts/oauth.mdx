@@ -770,6 +770,18 @@ Keep security-sensitive fields such as roles, bans, internal flags, and organiza
 
 `input` and `returned` control separate directions. For example, `{ input: false, returned: true }` defines a readable server-owned field. API input and `mapProfileToUser` cannot supply it, but Entro Auth includes its stored value in responses.
 
+#### The Provider's Stable ID
+
+Do not carry a provider's own id for a person (a GitHub user id, a Google `sub`) in a user field. A field `mapProfileToUser` can fill is one `/update-user` can rewrite, and one marked `input: false` is never filled by the mapper: the value is absent, with no error. The id is already stored where a request cannot change it, as the `accountId` of the person's [account](/docs/concepts/users-accounts#accounts) for that `providerId`. Read it on the server:
+
+```ts
+const accounts = await auth.api.listUserAccounts({ headers });
+const github = accounts.find((account) => account.providerId === "github");
+const githubId = github?.accountId;
+```
+
+An allow-list by provider id ("only this GitHub account may enter") compares against that value. Without a database the account travels in a signed cookie and `listUserAccounts` reads it from there.
+
 If a provider claim controls who may sign in, enforce the policy before Entro Auth completes OAuth sign-in. Do not defer the check until after sign-in, because Entro Auth may already have issued a valid session. Prefer a provider-specific option when one exists, such as the Google provider's [`hd` option](/docs/authentication/google#restrict-sign-in-to-google-workspace) for a Google Workspace domain. For flows that invoke [`getUserInfo`](/docs/concepts/oauth#getuserinfo), a custom implementation can verify the provider response and return `null` when the policy fails. Configure equivalent enforcement for separate sign-in paths that do not invoke `getUserInfo`.
 
 If you also need to store the verified claim, keep the field at `input: false` and write it with your application's database layer. Use `defaultValue` only for a static value that applies to every user created through that auth configuration, not for a value derived from a provider profile.

@@ -408,6 +408,8 @@ Entro Auth supports multiple authentication methods through providers such as em
 
 An account has a local record ID and a provider identity. `id` identifies the Entro Auth account record and is the value to pass as `accountId` to account-management APIs. The pair of `providerId` and `accountId` identifies the external account: `providerId` names the provider configuration, and `accountId` is the stable identifier that provider assigned. See the [account schema](/docs/concepts/database#account) for the complete set of fields.
 
+`accountId` is the value to trust when your application needs the provider's own id for a person. See [the provider's stable ID](/docs/concepts/oauth#the-providers-stable-id).
+
 ### List User Accounts
 
 Use `listAccounts` to retrieve every authentication method linked to the current user. Keep the returned `id` when you need to unlink the account or call another account-specific API.
