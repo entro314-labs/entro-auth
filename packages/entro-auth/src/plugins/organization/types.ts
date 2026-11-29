@@ -58,6 +58,19 @@ export interface OrganizationOptions {
 	 */
 	creatorRole?: string | undefined;
 	/**
+	 * Hold the deletion of an account that is the only holder of the creator
+	 * role in an organization. `/delete-user` and its emailed link answer 409
+	 * `YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION` with the organizations, until
+	 * the person accepts each of them through
+	 * `/organization/acknowledge-sole-owner-deletion`. The deletion then goes
+	 * through and leaves those organizations without an owner.
+	 *
+	 * Off by default: an account is deleted whatever it owns.
+	 *
+	 * @default false
+	 */
+	confirmSoleOwnerDeletion?: boolean | undefined;
+	/**
 	 * The maximum number of members allowed in an organization.
 	 *
 	 * You can also pass a function that returns the limit number

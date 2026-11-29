@@ -132,6 +132,8 @@ export const uk: TranslationDictionary = {
 	TEAM_NOT_FOUND: "Команду не знайдено",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"Ви не можете покинути організацію, будучи її єдиним власником",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"Ви єдиний власник організації. Підтвердьте, що вона може залишитися без власника, перш ніж видаляти свій обліковий запис",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"Ви не можете покинути організацію, залишивши її без власника",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:

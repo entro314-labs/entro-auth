@@ -127,6 +127,8 @@ export const ar: TranslationDictionary = {
 	TEAM_NOT_FOUND: "الفريق غير موجود",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"لا يمكنك مغادرة المؤسسة وأنت مالكها الوحيد",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"أنت المالك الوحيد لمؤسسة. أكّد أنه يمكن تركها بلا مالك قبل حذف حسابك",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"لا يمكنك مغادرة المؤسسة وتركها بلا مالك",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "غير مسموح لك بحذف هذا العضو",

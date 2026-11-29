@@ -129,6 +129,8 @@ export const vi: TranslationDictionary = {
 	TEAM_NOT_FOUND: "Không tìm thấy nhóm",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"Bạn không thể rời tổ chức khi là chủ sở hữu duy nhất",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"Bạn là chủ sở hữu duy nhất của một tổ chức. Hãy xác nhận rằng tổ chức có thể không còn chủ sở hữu trước khi xóa tài khoản của bạn",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"Bạn không thể rời tổ chức mà không có chủ sở hữu",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:

@@ -124,6 +124,8 @@ export const bn: TranslationDictionary = {
 	TEAM_NOT_FOUND: "টিম পাওয়া যায়নি",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"একমাত্র মালিক হিসেবে আপনি সংস্থা ছেড়ে যেতে পারবেন না",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"আপনি একটি সংস্থার একমাত্র মালিক। আপনার অ্যাকাউন্ট মুছে ফেলার আগে নিশ্চিত করুন যে এটি মালিক ছাড়া রেখে দেওয়া যাবে",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"আপনি সংস্থাকে মালিকবিহীন রেখে ছেড়ে যেতে পারবেন না",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "আপনার এই সদস্যকে মোছার অনুমতি নেই",

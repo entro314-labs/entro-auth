@@ -128,6 +128,8 @@ export const fa: TranslationDictionary = {
 	TEAM_NOT_FOUND: "تیم یافت نشد",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"به‌عنوان تنها مالک نمی‌توانید سازمان را ترک کنید",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"شما تنها مالک یک سازمان هستید. پیش از حذف حساب خود تأیید کنید که سازمان می‌تواند بدون مالک بماند",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"نمی‌توانید سازمان را بدون مالک ترک کنید",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "شما مجاز به حذف این عضو نیستید",

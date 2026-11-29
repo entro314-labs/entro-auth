@@ -130,6 +130,8 @@ export const sv: TranslationDictionary = {
 	TEAM_NOT_FOUND: "Teamet hittades inte",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"Du kan inte lämna organisationen som enda ägare",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"Du är den enda ägaren av en organisation. Bekräfta att den kan lämnas utan ägare innan du raderar ditt konto",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"Du kan inte lämna organisationen utan ägare",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:

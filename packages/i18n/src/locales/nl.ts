@@ -132,6 +132,8 @@ export const nl: TranslationDictionary = {
 	TEAM_NOT_FOUND: "Team niet gevonden",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"Je kunt de organisatie niet verlaten als enige eigenaar",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"Je bent de enige eigenaar van een organisatie. Bevestig dat deze zonder eigenaar mag achterblijven voordat je je account verwijdert",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"Je kunt de organisatie niet zonder eigenaar achterlaten",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "Je mag dit lid niet verwijderen",

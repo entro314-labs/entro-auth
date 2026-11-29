@@ -131,6 +131,8 @@ export const tr: TranslationDictionary = {
 	TEAM_NOT_FOUND: "Ekip bulunamadı",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"Tek sahibi olarak kuruluştan ayrılamazsınız",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"Bir kuruluşun tek sahibisiniz. Hesabınızı silmeden önce kuruluşun sahipsiz kalabileceğini onaylayın",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"Kuruluşu sahipsiz bırakamazsınız",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "Bu üyeyi silme izniniz yok",

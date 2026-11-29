@@ -120,6 +120,8 @@ export const th: TranslationDictionary = {
 	TEAM_NOT_FOUND: "ไม่พบทีม",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"คุณไม่สามารถออกจากองค์กรได้เนื่องจากเป็นเจ้าของเพียงคนเดียว",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"คุณเป็นเจ้าขององค์กรเพียงคนเดียว โปรดยืนยันว่าองค์กรสามารถถูกปล่อยไว้โดยไม่มีเจ้าของได้ก่อนลบบัญชีของคุณ",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"คุณไม่สามารถออกจากองค์กรโดยไม่เหลือเจ้าของได้",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER: "คุณไม่ได้รับอนุญาตให้ลบสมาชิกรายนี้",

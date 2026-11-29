@@ -128,6 +128,8 @@ export const en: TranslationDictionary = {
 	TEAM_NOT_FOUND: "Team not found",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER:
 		"You cannot leave the organization as the only owner",
+	YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION:
+		"You are the only owner of an organization. Confirm that it can be left without an owner before deleting your account",
 	YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER:
 		"You cannot leave the organization without an owner",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER:
