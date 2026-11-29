@@ -2,7 +2,7 @@
  * @see {@link https://github.com/dylanblokhuis/kysely-bun-sqlite} - Fork of the original kysely-bun-sqlite package by @dylanblokhuis
  */
 
-import type { Database, SQLQueryBindings } from "bun:sqlite";
+import type { BunSqliteDatabase } from "@entro314labs/entro-auth-core";
 import type {
 	DatabaseConnection,
 	DatabaseIntrospector,
@@ -61,7 +61,7 @@ export interface BunSqliteDialectConfig {
 	/**
 	 * An sqlite Database instance or a function that returns one.
 	 */
-	database: Database;
+	database: BunSqliteDatabase;
 
 	/**
 	 * Called once when the first query is executed.
@@ -75,7 +75,7 @@ class BunSqliteDriver implements Driver {
 	readonly #config: BunSqliteDialectConfig;
 	readonly #connectionMutex = new ConnectionMutex();
 
-	#db?: Database;
+	#db?: BunSqliteDatabase;
 	#connection?: DatabaseConnection;
 
 	constructor(config: BunSqliteDialectConfig) {
@@ -121,16 +121,15 @@ class BunSqliteDriver implements Driver {
 }
 
 class BunSqliteConnection implements DatabaseConnection {
-	readonly #db: Database;
+	readonly #db: BunSqliteDatabase;
 
-	constructor(db: Database) {
+	constructor(db: BunSqliteDatabase) {
 		this.#db = db;
 	}
 
 	executeQuery<O>(compiledQuery: CompiledQuery): Promise<QueryResult<O>> {
 		const { sql, parameters } = compiledQuery;
-		const stmt = this.#db.prepare<O, SQLQueryBindings[]>(sql);
-		const params = parameters as SQLQueryBindings[];
+		const stmt = this.#db.prepare(sql);
 
 		// Row-producing statements (SELECT, RETURNING) expose column names, so
 		// they must read through `all()`. Plain mutations expose none; running
@@ -138,11 +137,11 @@ class BunSqliteConnection implements DatabaseConnection {
 		// Kysely to report zero affected rows even when writes occurred.
 		if (stmt.columnNames.length > 0) {
 			return Promise.resolve({
-				rows: stmt.all(...params),
+				rows: stmt.all(...parameters) as O[],
 			});
 		}
 
-		const { changes, lastInsertRowid } = stmt.run(...params);
+		const { changes, lastInsertRowid } = stmt.run(...parameters);
 
 		return Promise.resolve({
 			rows: [],
