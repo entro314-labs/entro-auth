@@ -259,7 +259,8 @@ if (failures.length > 0) {
 	);
 	process.exit(1);
 }
-if (!keep) rmSync(work, { recursive: true, force: true });
+if (keep) console.log(`The folder is ${work}`);
+else rmSync(work, { recursive: true, force: true });
 console.log(
 	`An application can export its auth instance (${Object.keys(plugins).length + 1} files compiled against the packed packages).`,
 );

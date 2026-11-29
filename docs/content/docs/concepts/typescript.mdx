@@ -41,6 +41,8 @@ When `strict` is `true`, `strictNullChecks` is enabled as well. If you explicitl
 
 A package that exports its auth instance and is built with `declaration: true`, as a shared package of a monorepo often is, needs only the Entro Auth packages it already depends on. The compiler writes the type of the instance into the package's declaration file, and every name in that type is one those packages export.
 
+One case asks for a dependency more. A package that imports `entroAuth` from `@entro314labs/entro-auth/minimal` and never from the main entry builds too, but its declaration names a few types through `@entro314labs/entro-auth-core`. Where another package reads that declaration, add the core package to the dependencies of the one that exports the instance.
+
 If the build stops with TS2883 (`The inferred type of 'auth' cannot be named without a reference to …`) or TS4023, a type of one of our own dependencies has reached the instance under a name we do not export. That is a defect on our side. Until it is fixed, adding the package the message names (`zod`, for example) to your own dependencies gets the build through.
 
 ## Inferring Types
