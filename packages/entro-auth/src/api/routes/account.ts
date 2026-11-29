@@ -40,6 +40,7 @@ import {
 } from "../../oauth2/utils";
 import { consumeIssuedIdTokenNonce } from "./id-token-nonce";
 import {
+	assertFreshSession,
 	freshSessionMiddleware,
 	getSessionFromCtx,
 	isStateful,
@@ -247,7 +248,8 @@ export const linkSocialAccount = createAuthEndpoint(
 		}),
 		// Linking adds a way of signing in, so the session must have signed
 		// in recently, as it must to unlink one.
-		use: [sensitiveSessionMiddleware, freshSessionMiddleware],
+		// Freshness is asked for in the handler: every way but one needs it.
+		use: [sensitiveSessionMiddleware],
 		metadata: {
 			openapi: {
 				description: "Link a social account to the user",
@@ -301,6 +303,7 @@ export const linkSocialAccount = createAuthEndpoint(
 
 		// Handle ID Token flow if provided
 		if (c.body.idToken) {
+			assertFreshSession(c, session.session);
 			if (!supportsIdTokenSignIn(provider)) {
 				c.context.logger.error(
 					"Provider does not support id token verification",
@@ -472,12 +475,27 @@ export const linkSocialAccount = createAuthEndpoint(
 			});
 		}
 
+		// A provider that is already linked may be sent to again from a session
+		// of any age, typically for more scopes: nothing new can come of it,
+		// because the callback takes that one account back and no other. With
+		// no account of this provider, or more than one to choose between, the
+		// link adds a way in and needs a session that signed in recently.
+		const linked = (
+			await c.context.internalAdapter.findAccounts(session.user.id)
+		).filter((account) => account.providerId === provider.id);
+		const relinkAccountId =
+			linked.length === 1 ? linked[0]!.accountId : undefined;
+		if (!relinkAccountId) {
+			assertFreshSession(c, session.session);
+		}
+
 		// Handle OAuth flow
 		const idTokenNonce = generateIdTokenNonce(provider);
 		const state = await generateState(c, {
 			link: {
 				userId: session.user.id,
 				email: session.user.email,
+				relinkAccountId,
 				encryptedSessionToken: isStateful(c)
 					? await symmetricEncrypt({
 							key: deriveEncryptionKey(

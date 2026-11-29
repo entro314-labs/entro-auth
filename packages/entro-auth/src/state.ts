@@ -29,6 +29,12 @@ const stateDataSchema = z.looseObject({
 			 * Encrypted source session token for callback-time liveness checks.
 			 */
 			encryptedSessionToken: z.string().optional(),
+			/**
+			 * Set when the link was started without a fresh session because the
+			 * provider was already linked: the provider's id for that account.
+			 * The callback then accepts that account and no other.
+			 */
+			relinkAccountId: z.string().optional(),
 		})
 		.optional(),
 	requestSignUp: z.boolean().optional(),

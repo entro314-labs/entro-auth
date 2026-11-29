@@ -20,6 +20,7 @@ export const OAUTH_CALLBACK_ERROR_CODES = {
 	EMAIL_DOES_NOT_MATCH: "email_does_not_match",
 	ACCOUNT_ALREADY_LINKED_TO_DIFFERENT_USER:
 		"account_already_linked_to_different_user",
+	ACCOUNT_DOES_NOT_MATCH: "account_does_not_match",
 	EMAIL_NOT_FOUND: "email_not_found",
 	EMAIL_NOT_VERIFIED: "email_not_verified",
 } as const;
