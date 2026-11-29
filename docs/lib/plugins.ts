@@ -141,6 +141,12 @@ const pluginMeta: Record<
 		icon: "LogIn",
 		tagline: "Ask for the session only where a browser was signed in",
 	},
+	"account-events": {
+		category: "Utility",
+		icon: "LogIn",
+		tagline:
+			"Tell another service when a session ends or an account is deleted",
+	},
 	"multi-session": {
 		category: "Utility",
 		icon: "Users",

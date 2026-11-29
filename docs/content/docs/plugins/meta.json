@@ -38,6 +38,7 @@
     "oauth-proxy",
     "one-time-token",
     "session-hint",
+    "account-events",
     "open-api",
     "jwt",
     "test-utils",

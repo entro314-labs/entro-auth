@@ -252,7 +252,7 @@ const payload = await validateToken(token)
 
 ### What a token does not tell you
 
-A token is valid until it expires, 15 minutes by default, whatever happens to the session or the user meanwhile. A service that checks signature, issuer and audience accepts the token of someone who signed out, or whose account was deleted, for the rest of that time. If that matters, as it does when deleting an account has to end access at once, check that the user still exists before acting on the token. A service that shares the database with the auth server can look the user up by the `sub` claim.
+A token is valid until it expires, 15 minutes by default, whatever happens to the session or the user meanwhile. A service that checks signature, issuer and audience accepts the token of someone who signed out, or whose account was deleted, for the rest of that time. If that matters, as it does when deleting an account has to end access at once, check that the user still exists before acting on the token. A service that shares the database with the auth server can look the user up by the `sub` claim. A service that exchanges the token for a session of its own can be told when the session here ends: see [Account Events](/docs/plugins/account-events).
 
 In an app that renders on the server, see the [TanStack Start integration](/docs/integrations/tanstack#a-session-token-for-another-api) for keeping one token between the browser and the server instead of signing one per page.
 

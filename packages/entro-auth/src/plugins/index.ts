@@ -1,6 +1,7 @@
 export * from "../types/plugins";
 export * from "../utils/hide-metadata";
 export * from "./access";
+export * from "./account-events";
 export * from "./admin";
 export * from "./anonymous";
 export * from "./bearer";
