@@ -15,6 +15,7 @@ import { setCookieCache, setSessionCookie } from "../../cookies";
 import { symmetricDecrypt } from "../../crypto";
 import { revokeUnprovenAccountAccess } from "../../db/revoke-unproven-account-access";
 import { parseUserInput, parseUserOutput } from "../../db/schema";
+import { assertUserImage } from "../../db/user-image";
 import { restoreVerification } from "../../db/verification";
 import {
 	assertPasswordNotTooLong,
@@ -628,6 +629,9 @@ export const signInEmailOTP = (opts: RequiredEmailOTPOptions) =>
 		async (ctx) => {
 			const { email: rawEmail, otp, name, image, ...rest } = ctx.body;
 			const email = rawEmail.toLowerCase();
+			// Before the code is used up: a picture that would be refused when
+			// the account is made must not cost the person their code.
+			assertUserImage(ctx.context.options, { image });
 
 			// Use atomic verification to prevent race conditions
 			await atomicVerifyOTP(ctx, opts, toOTPIdentifier("sign-in", email), otp);
