@@ -177,3 +177,44 @@ describe("find or create, where the application refuses the account", async () =
 		).toBeNull();
 	});
 });
+
+describe("find or create, under the application's own gate", async () => {
+	const seen: unknown[] = [];
+	const { auth, db } = await getTestInstance({
+		user: {
+			validateUserInfo: ({ user, source }) => {
+				seen.push([user.email, source.method, source.action]);
+				if (
+					typeof user.email === "string" &&
+					user.email.endsWith("@blocked.example")
+				) {
+					return { error: "blocked_domain" };
+				}
+			},
+		},
+	});
+
+	it("is asked as a server provisioning, and its yes makes the account", async () => {
+		const { created } = await auth.api.findOrCreateUser({
+			body: { email: "welcome@example.com" },
+		});
+		expect(created).toBe(true);
+		expect(seen).toContainEqual([
+			"welcome@example.com",
+			"server",
+			"create-user",
+		]);
+	});
+
+	it("hands its no back as it is", async () => {
+		await expect(
+			auth.api.findOrCreateUser({ body: { email: "someone@blocked.example" } }),
+		).rejects.toMatchObject({ statusCode: 403 });
+		expect(
+			await db.findOne({
+				model: "user",
+				where: [{ field: "email", value: "someone@blocked.example" }],
+			}),
+		).toBeNull();
+	});
+});
