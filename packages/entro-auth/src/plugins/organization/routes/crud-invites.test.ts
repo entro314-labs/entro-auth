@@ -1593,3 +1593,63 @@ describe("get invitation", async () => {
 		});
 	});
 });
+
+describe("an invitation that ran out", async () => {
+	const { auth, client, signInWithTestUser } = await getTestInstance(
+		{ plugins: [organization()] },
+		{ clientOptions: { plugins: [organizationClient()] } },
+	);
+
+	it("reads as expired in the organization's list, leaves the invited person's, and stays pending where it is stored", async () => {
+		const { headers } = await signInWithTestUser();
+		const org = await client.organization.create({
+			name: "Late",
+			slug: "late-invitations",
+			fetchOptions: { headers },
+		});
+		const organizationId = org.data!.id;
+		for (const email of ["late@example.com", "soon@example.com"]) {
+			const invited = await client.organization.inviteMember({
+				organizationId,
+				email,
+				role: "member",
+				fetchOptions: { headers },
+			});
+			expect(invited.error).toBeNull();
+		}
+		const { adapter } = await auth.$context;
+		const late = [{ field: "email", value: "late@example.com" }];
+		await adapter.update({
+			model: "invitation",
+			where: late,
+			update: { expiresAt: new Date(Date.now() - 1000) },
+		});
+
+		const list = await client.organization.listInvitations({
+			query: { organizationId },
+			fetchOptions: { headers },
+		});
+		expect(
+			Object.fromEntries(list.data!.map((inv) => [inv.email, inv.status])),
+		).toEqual({
+			"late@example.com": "expired",
+			"soon@example.com": "pending",
+		});
+
+		expect(
+			await auth.api.listUserInvitations({
+				query: { email: "late@example.com" },
+			}),
+		).toEqual([]);
+		expect(
+			await auth.api.listUserInvitations({
+				query: { email: "soon@example.com" },
+			}),
+		).toMatchObject([{ email: "soon@example.com", status: "pending" }]);
+
+		// Nothing was swept: the row is as it was.
+		expect(
+			await adapter.findOne({ model: "invitation", where: late }),
+		).toMatchObject({ status: "pending" });
+	});
+});
