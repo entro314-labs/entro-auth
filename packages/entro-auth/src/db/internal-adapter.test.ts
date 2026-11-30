@@ -3117,6 +3117,46 @@ describe("internal adapter test", async () => {
 		});
 
 		/**
+		 * Secondary-only verification is omitted from the adapter schema.
+		 * Encoding the reservation id looks that model up on adapters that
+		 * resolve it from the logical schema, so the refuse must run first
+		 * or the documented error is replaced.
+		 */
+		it("fails closed with the documented error when the adapter schema omits secondary-only verification", async () => {
+			const ctx = await init({
+				// A stand-in for an adapter that looks the model up to choose the
+				// shape of an id (upstream's Prisma adapter does; none shipped
+				// here), and so throws on one its schema does not hold.
+				database: (options) => {
+					const adapter = memoryAdapter({ user: [], session: [], account: [] })(
+						options,
+					);
+					return {
+						...adapter,
+						options: {
+							...adapter.options!,
+							usesObjectIdKey: (model: string) => {
+								if (model === "verification") {
+									throw new Error('Model "verification" not found in schema');
+								}
+								return false;
+							},
+						},
+					};
+				},
+				secondaryStorage: createStringSecondaryStorage(new Map()),
+			});
+
+			await expect(
+				ctx.internalAdapter.reserveVerificationValue({
+					identifier: "reserve:schema-omits-verification",
+					value: "jti-secondary",
+					expiresAt: new Date(Date.now() + 60_000),
+				}),
+			).rejects.toThrow(/requires database-backed verification storage/);
+		});
+
+		/**
 		 * @see https://github.com/better-auth/better-auth/issues/10624
 		 */
 		describe("with configured id strategies", () => {
