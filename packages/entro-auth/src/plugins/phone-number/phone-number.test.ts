@@ -1,5 +1,6 @@
 import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
+import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import {
 	afterEach,
 	beforeEach,
@@ -3051,6 +3052,76 @@ describe("phone-number verification rows", () => {
 			code: codes[1]!,
 		});
 		expect(latest.data?.status).toBe(true);
+	});
+
+	/**
+	 * Secondary-only verification is omitted from the adapter schema and must
+	 * not derive an id that looks that model up. No adapter shipped here does
+	 * that lookup (upstream's Prisma adapter does), so the test stands one in.
+	 */
+	it("sends otp when the adapter schema omits secondary-only verification", async () => {
+		const number = "+15550000007";
+		const values = new Map<string, string>();
+		let otp = "";
+		const secondaryStorage: SecondaryStorage = {
+			get: (key) => values.get(key) ?? null,
+			getAndDelete: (key) => {
+				const value = values.get(key) ?? null;
+				values.delete(key);
+				return value;
+			},
+			increment: (key) => {
+				const value = Number(values.get(key) ?? 0) + 1;
+				values.set(key, String(value));
+				return value;
+			},
+			set: (key, value) => {
+				values.set(key, value);
+			},
+			delete: (key) => {
+				values.delete(key);
+			},
+		};
+		const { auth } = await getTestInstance(
+			{
+				// A stand-in for an adapter that looks the model up to choose the
+				// shape of an id, and so throws on one its schema does not hold.
+				database: (options) => {
+					const adapter = memoryAdapter({ user: [], session: [], account: [] })(
+						options,
+					);
+					return {
+						...adapter,
+						options: {
+							...adapter.options!,
+							usesObjectIdKey: (model: string) => {
+								if (model === "verification") {
+									throw new Error('Model "verification" not found in schema');
+								}
+								return false;
+							},
+						},
+					};
+				},
+				secondaryStorage,
+				plugins: [
+					phoneNumber({
+						async sendOTP({ code }) {
+							otp = code;
+						},
+					}),
+				],
+			},
+			{ disableTestUser: true },
+		);
+
+		const res = await auth.api.sendPhoneNumberOTP({
+			body: { phoneNumber: number },
+		});
+
+		expect(res.message).toBe("code sent");
+		expect(otp).toHaveLength(6);
+		expect(values.has(`verification:phone-number-otp-${number}`)).toBe(true);
 	});
 
 	/**
