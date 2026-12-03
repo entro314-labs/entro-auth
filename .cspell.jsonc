@@ -110,6 +110,8 @@
 		"*.test.ts",
 		".gitignore",
 		// locale translation files contain non-English text that CSpell doesn't recognize
-		"packages/i18n/src/locales/**"
+		"packages/i18n/src/locales/**",
+		// vendored Iris UI: upstream code with demo names and British spellings
+		"docs/components/iris/**"
 	]
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useTheme } from "next-themes";
 import { use, useEffect, useId, useState } from "react";
+import { useTheme } from "@/lib/theme";
 
 export function Mermaid({ chart }: { chart: string }) {
 	const [mounted, setMounted] = useState(false);
@@ -30,7 +30,7 @@ function cachePromise<T>(
 
 function MermaidContent({ chart }: { chart: string }) {
 	const id = useId();
-	const { resolvedTheme } = useTheme();
+	const [resolvedTheme] = useTheme();
 	const { default: mermaid } = use(
 		cachePromise("mermaid", () => import("mermaid")),
 	);

@@ -1,0 +1,158 @@
+/* ── Iris UI foundation extras ─────────────────────────────
+ * What tokens.json cannot hold: motion, color-mix() and gradient values, and the
+ * keyboard-focus rules. Colours, shadows, radii, spacing and type live in tokens.json. */
+:root {
+	color-scheme: light;
+}
+[data-theme="dark"] {
+	color-scheme: dark;
+}
+:root {
+	/* motion: easings and durations (the JS presets live in src/lib/motion-tokens.ts) */
+	--ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+	--ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+	--ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
+	--ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+	--ease-spring: linear(
+		0,
+		0.0213,
+		0.0739,
+		0.1443,
+		0.2235,
+		0.305,
+		0.3849,
+		0.4606,
+		0.5305,
+		0.594,
+		0.6508,
+		0.7011,
+		0.7452,
+		0.7836,
+		0.8168,
+		0.8454,
+		0.8699,
+		0.8907,
+		0.9084,
+		0.9234,
+		0.9361,
+		0.9467,
+		0.9557,
+		0.9632,
+		0.9694,
+		0.9747,
+		0.979,
+		0.9826,
+		0.9857,
+		0.9882,
+		0.9902,
+		0.992,
+		0.9934,
+		0.9946,
+		0.9955,
+		0.9963,
+		1
+	);
+	--duration-instant: 120ms;
+	--duration-fast: 160ms;
+	--duration-standard: 240ms;
+	--duration-considered: 480ms;
+	--duration-spring: 580ms;
+	/* strong easing curves for links and reveals */
+	--ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+	--ease-link: cubic-bezier(0.16, 1, 0.3, 1);
+	/* derived colours */
+	--grid-line: color-mix(in srgb, var(--line) 78%, transparent);
+	--control-on-subtle: color-mix(in oklab, var(--control-on) 10%, transparent);
+	--focus-ring: transparent;
+	--focus-outline: var(--accent);
+	--gradient: linear-gradient(100deg, var(--gradient-from), var(--gradient-to));
+	--gradient-foreground: var(--ink);
+	--gradient-soft: linear-gradient(
+		135deg,
+		oklch(97.5% 0.016 300),
+		oklch(98% 0.016 65)
+	);
+	--gradient-line: linear-gradient(
+		100deg,
+		oklch(83% 0.06 300),
+		oklch(86% 0.06 65)
+	);
+	--gradient-ink: linear-gradient(
+		100deg,
+		oklch(47% 0.1 300),
+		oklch(50% 0.09 55)
+	);
+}
+[data-theme="dark"] {
+	--gradient-soft: linear-gradient(
+		135deg,
+		oklch(23.5% 0.016 300),
+		oklch(24% 0.014 65)
+	);
+	--gradient-line: linear-gradient(
+		100deg,
+		oklch(48% 0.06 300),
+		oklch(52% 0.055 65)
+	);
+	--gradient-ink: linear-gradient(
+		100deg,
+		oklch(82% 0.07 300),
+		oklch(86% 0.065 70)
+	);
+}
+/* Focus: pointer focus draws no ring; keyboard focus (:focus-visible) draws a 2px solid `accent` outline, offset 2px
+   (3.6:1 on surface in light, 5.4:1 in dark). Text fields, menu items/options and tabindex=-1 targets show focus their own way. */
+:focus:not(:focus-visible),
+:is(
+	input:not(
+		[type="button"],
+		[type="checkbox"],
+		[type="color"],
+		[type="file"],
+		[type="image"],
+		[type="radio"],
+		[type="range"],
+		[type="reset"],
+		[type="submit"]
+	),
+	textarea,
+	[contenteditable]:not([contenteditable="false"]),
+	[role="menuitem"],
+	[role="menuitemcheckbox"],
+	[role="menuitemradio"],
+	[role="option"],
+	[tabindex="-1"]
+):focus {
+	outline: none !important;
+}
+:focus-visible:not(
+	input:not(
+		[type="button"],
+		[type="checkbox"],
+		[type="color"],
+		[type="file"],
+		[type="image"],
+		[type="radio"],
+		[type="range"],
+		[type="reset"],
+		[type="submit"]
+	),
+	textarea,
+	[contenteditable]:not([contenteditable="false"]),
+	[role="menuitem"],
+	[role="menuitemcheckbox"],
+	[role="menuitemradio"],
+	[role="option"],
+	[tabindex="-1"]
+) {
+	outline: var(--focus-outline-width, 2px) solid var(--focus-outline) !important;
+	outline-offset: var(--focus-outline-offset, 2px) !important;
+}
+
+/* Placeholder art: the flat demo pictures (data: SVGs whose root has class "iris-placeholder") are drawn in light
+   neutrals. An <img> cannot read the theme, so in dark they are inverted with their hues kept, which turns them into
+   dark neutrals with the same blue tints. Real photos carry no marker and are never touched. */
+[data-theme="dark"] img[src*="iris-placeholder"] {
+	filter: invert(0.88) hue-rotate(180deg);
+}

@@ -1,14 +1,10 @@
 "use client";
 
-import { ThemeProvider } from "next-themes";
+import Link from "next/link";
 import type { ReactNode } from "react";
-import { Toaster } from "sonner";
+import { IrisProvider } from "@/components/iris/lib/provider";
 
+/** The link Iris components render. */
 export function Providers({ children }: { children: ReactNode }) {
-	return (
-		<ThemeProvider attribute="class" enableSystem disableTransitionOnChange>
-			{children}
-			<Toaster />
-		</ThemeProvider>
-	);
+	return <IrisProvider link={Link}>{children}</IrisProvider>;
 }

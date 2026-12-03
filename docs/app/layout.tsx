@@ -1,42 +1,26 @@
 import "./globals.css";
-import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 import Script from "next/script";
 import type { ReactNode } from "react";
-import { StaggeredNavFiles } from "@/components/landing/staggered-nav-files";
 import { Providers } from "@/components/providers";
-import { fontVariables } from "@/lib/fonts";
 import { createMetadata } from "@/lib/metadata";
-import { cn } from "@/lib/utils";
+import { themeScript } from "@/lib/theme";
 
 export const metadata: Metadata = createMetadata({
 	title: {
 		template: "%s | Entro Auth",
 		default: "Entro Auth",
 	},
-	description: "The Most Comprehensive Authentication Framework",
+	description:
+		"Authentication for TypeScript: sign-in, sessions, organizations and agent access, running in your app.",
 });
 
 export default function RootLayout({ children }: { children: ReactNode }) {
 	return (
-		<html
-			lang="en"
-			className={cn(fontVariables, "antialiased")}
-			suppressHydrationWarning
-			data-scroll-behavior="smooth"
-		>
+		<html lang="en" suppressHydrationWarning data-scroll-behavior="smooth">
 			<head>
-				<script
-					dangerouslySetInnerHTML={{
-						__html: `
-                    try {
-                      if (localStorage.theme === 'dark' || ((!('theme' in localStorage) || localStorage.theme === 'system') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-                        document.querySelector('meta[name="theme-color"]').setAttribute('content')
-                      }
-                    } catch (_) {}
-                  `,
-					}}
-				/>
+				{/* Sets data-theme before the first paint. */}
+				<script dangerouslySetInnerHTML={{ __html: themeScript }} />
 				{process.env.NODE_ENV === "development" && (
 					<Script
 						src="//unpkg.com/react-grab/dist/index.global.js"
@@ -57,14 +41,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 					/>
 				)}
 			</head>
-			<body suppressHydrationWarning>
-				<Providers>
-					<div className="relative min-h-dvh">
-						<StaggeredNavFiles />
-						{children}
-					</div>
-				</Providers>
-				<Analytics />
+			<body>
+				<Providers>{children}</Providers>
 			</body>
 		</html>
 	);

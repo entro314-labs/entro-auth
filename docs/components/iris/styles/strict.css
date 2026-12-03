@@ -1,0 +1,8 @@
+/* Removes Tailwind's default colour palette, shadows and radii, so only Iris UI's token utilities exist. Import it right
+ * after tailwindcss and before foundation.css. The site and the bundle use it; a consumer app that also uses Tailwind's
+ * palette or shadcn's theme leaves it out. */
+@theme {
+	--color-*: initial;
+	--shadow-*: initial;
+	--radius-*: initial;
+}
