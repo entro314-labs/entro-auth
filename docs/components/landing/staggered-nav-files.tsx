@@ -1,7 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { History, Palette, PencilLine, Scale, Search } from "lucide-react";
+import {
+	Braces,
+	History,
+	PencilLine,
+	Scale,
+	Search,
+	Server,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -18,7 +25,6 @@ import {
 	AccordionItem,
 	AccordionTrigger,
 } from "../ui/accordion";
-import LogoContextMenu from "./logo-context-menu";
 
 interface NavFileItem {
 	name: string;
@@ -44,36 +50,6 @@ interface ProductItem {
 	BgPattern?: React.FC<{ className?: string }>;
 	bgPatternClassName?: string;
 }
-
-const FrameworkLogoIcon: React.FC<{ className?: string }> = ({ className }) => (
-	<svg
-		viewBox="0 0 30 45"
-		fill="currentColor"
-		className={`${className ?? ""} rotate-12`}
-		aria-hidden="true"
-	>
-		<path
-			fillRule="evenodd"
-			clipRule="evenodd"
-			d="M0 0H15V15H30V30H15V45H0V30V15V0Z"
-		/>
-	</svg>
-);
-
-const InfraLogoIcon: React.FC<{ className?: string }> = ({ className }) => (
-	<svg
-		viewBox="30 0 30 45"
-		fill="currentColor"
-		className={`${className ?? ""} -rotate-12`}
-		aria-hidden="true"
-	>
-		<path
-			fillRule="evenodd"
-			clipRule="evenodd"
-			d="M45 30V15H30V0H45H60V15V30V45H45H30V30H45Z"
-		/>
-	</svg>
-);
 
 const CommunityIcon: React.FC<{ className?: string }> = ({ className }) => (
 	<svg
@@ -237,7 +213,7 @@ const products: ProductItem[] = [
 			"The TypeScript auth library. Plugins, adapters, and 20+ social providers.",
 		href: "/docs/introduction",
 		activatesTab: false,
-		Icon: FrameworkLogoIcon,
+		Icon: Braces,
 		Pattern: VerticalLinesPattern,
 		patternClassName:
 			"absolute inset-0 w-full h-full text-primary/10 pointer-events-none [mask-image:linear-gradient(to_left,black_0%,transparent_40%)]",
@@ -249,7 +225,7 @@ const products: ProductItem[] = [
 			"Dashboard, audit logs, security detection, SSO, and abuse protection.",
 		href: "/pricing",
 		activatesTab: true,
-		Icon: InfraLogoIcon,
+		Icon: Server,
 		Pattern: VerticalLinesPattern,
 		patternClassName:
 			"absolute inset-0 w-full h-full text-primary/10 pointer-events-none [mask-image:linear-gradient(to_left,black_0%,transparent_40%)]",
@@ -287,7 +263,6 @@ interface LinkResource {
 
 const linkResources: LinkResource[] = [
 	{ title: "Community", href: "/community", Icon: CommunityIcon },
-	{ title: "Brand", href: "/brand", Icon: Palette },
 	{ title: "Legal", href: "/legal", Icon: Scale },
 ];
 
@@ -445,9 +420,7 @@ export function StaggeredNavFiles() {
 						className="flex h-full items-center gap-1 px-4 py-3 transition-colors duration-150"
 					>
 						<div className="flex flex-col gap-2 w-full">
-							<LogoContextMenu
-								logo={<Icons.entroAuthWordmark className="w-35 h-auto" />}
-							/>
+							<Icons.entroAuthWordmark />
 						</div>
 					</Link>
 				</motion.div>
@@ -463,7 +436,7 @@ export function StaggeredNavFiles() {
 						href="/"
 						className="flex h-full items-center gap-1 px-4 transition-colors duration-150"
 					>
-						<Icons.entroAuthWordmark className="w-35 h-auto" />
+						<Icons.entroAuthWordmark />
 					</Link>
 					<div className="flex items-center gap-1 pr-2">
 						{isDocs && (
@@ -546,9 +519,7 @@ export function StaggeredNavFiles() {
 							href="/"
 							className={`flex h-full items-center gap-1 shrink-0 px-4 lg:px-7 py-3 border-r ${tabDividerClass} transition-colors duration-150`}
 						>
-							<LogoContextMenu
-								logo={<Icons.entroAuthWordmark className="w-35 h-auto" />}
-							/>
+							<Icons.entroAuthWordmark />
 						</Link>
 					)}
 					{/* File tabs */}

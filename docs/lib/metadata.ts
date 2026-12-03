@@ -8,7 +8,7 @@ export function createMetadata(override: Metadata): Metadata {
 			title: override.title ?? undefined,
 			description: override.description ?? undefined,
 			url: "https://auth.entro314.com",
-			images: "/og.png",
+			images: "/api/og",
 			siteName: "Entro Auth",
 			...override.openGraph,
 		},
@@ -16,24 +16,11 @@ export function createMetadata(override: Metadata): Metadata {
 			card: "summary_large_image",
 			title: override.title ?? undefined,
 			description: override.description ?? undefined,
-			images: "/og.png",
+			images: "/api/og",
 			...override.twitter,
 		},
 		icons: {
-			icon: [
-				{ url: "/favicon/favicon.ico", sizes: "any" },
-				{
-					url: "/favicon/favicon-32x32.png",
-					sizes: "32x32",
-					type: "image/png",
-				},
-				{
-					url: "/favicon/favicon-16x16.png",
-					sizes: "16x16",
-					type: "image/png",
-				},
-			],
-			apple: "/favicon/apple-touch-icon.png",
+			icon: [{ url: "/favicon/icon.svg", type: "image/svg+xml" }],
 		},
 	};
 }

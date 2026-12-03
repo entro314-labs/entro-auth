@@ -53,18 +53,9 @@ export async function GET(req: Request) {
 			Object.fromEntries(url.searchParams),
 		);
 
-		const [geist, markSvg] = await Promise.all([
-			fetch(new URL("../../../assets/Geist.ttf", import.meta.url)).then((res) =>
-				res.arrayBuffer(),
-			),
-			fetch(
-				new URL(
-					"../../../public/branding/svg/better-auth-mark-light.svg",
-					import.meta.url,
-				),
-			).then((res) => res.text()),
-		]);
-		const markUri = `data:image/svg+xml;base64,${btoa(markSvg)}`;
+		const geist = await fetch(
+			new URL("../../../assets/Geist.ttf", import.meta.url),
+		).then((res) => res.arrayBuffer());
 
 		const trimmedHeading = allowBreakAfterUnderscore(
 			heading.length > 140 ? `${heading.substring(0, 137)}...` : heading,
@@ -109,7 +100,17 @@ export async function GET(req: Request) {
 					style={{ padding: "84px 240px 84px 96px" }}
 				>
 					<div tw="flex items-center">
-						<img src={markUri} width={56} height={42} alt="Entro Auth" />
+						<div
+							tw="flex"
+							style={{
+								fontSize: "38px",
+								fontWeight: 600,
+								letterSpacing: "0.02em",
+								color: colors.logo,
+							}}
+						>
+							Entro Auth
+						</div>
 						<div
 							tw="flex"
 							style={{
