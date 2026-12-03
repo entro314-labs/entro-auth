@@ -4,10 +4,10 @@ import { motion } from "motion/react";
 import type { ReactNode } from "react";
 
 import { EntroMark } from "@/components/brand/entro-mark";
-import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
 import type { CardCopy } from "./example-card";
+import { Packet } from "./packet";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
 
@@ -44,32 +44,6 @@ function Node({ children, lit }: { children: ReactNode; lit: number }) {
 	);
 }
 
-/** A dot travelling the wire between two x positions, starting `at` seconds in. */
-function Packet({ from, to, at }: { from: number; to: number; at: number }) {
-	return (
-		<motion.span
-			className="absolute -mt-[3px] -ml-[3px] size-1.5 rounded-full bg-accent shadow-[0_0_8px_2px_var(--accent)]"
-			variants={{
-				idle: { x: from, opacity: 0, transition: { duration: 0 } },
-				active: {
-					x: [from, to],
-					opacity: [0, 1, 1, 0],
-					transition: {
-						delay: at,
-						duration: AT.travel,
-						ease: motionTokens.ease.inOut,
-						opacity: {
-							delay: at,
-							duration: AT.travel,
-							times: [0, 0.1, 0.85, 1],
-						},
-					},
-				},
-			}}
-		/>
-	);
-}
-
 function Mark({ ok }: { ok: boolean }) {
 	return (
 		<svg viewBox="0 0 12 12" className="size-3 flex-none" fill="none">
@@ -97,8 +71,18 @@ function AgentAccess({ active, reduced }: TimelineState) {
 					className="absolute top-0 h-px bg-line-strong"
 					style={{ left: X.agent, width: X.app - X.agent }}
 				/>
-				<Packet from={X.agent + 30} to={X.mid} at={AT.ask} />
-				<Packet from={X.agent + 30} to={X.app - 30} at={AT.call} />
+				<Packet
+					from={[X.agent + 30, 0]}
+					to={[X.mid, 0]}
+					at={AT.ask}
+					travel={AT.travel}
+				/>
+				<Packet
+					from={[X.agent + 30, 0]}
+					to={[X.app - 30, 0]}
+					at={AT.call}
+					travel={AT.travel}
+				/>
 
 				<div className="absolute" style={{ left: X.agent }}>
 					<Node lit={0}>
