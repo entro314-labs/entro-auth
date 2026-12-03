@@ -209,7 +209,7 @@ The form asks for a name and an address. Submitting it sends a sign-in code; typ
 
 * The server needs [`emailOTP`](/docs/plugins/email-otp) with sign up left on (no `disableSignUp`) and [`passkey`](/docs/plugins/passkey). The client needs `emailOTPClient` and `passkeyClient`. `confirmEmail` is not read in this mode, and the `fields` you map are stored when the code creates the account.
 * The step can be skipped, and a passkey is lost with its device. The emailed code is the way back in, so the sign-in page has to offer it: `signInHandlers(authClient, { methods: ["passkey", "email-code"] })`.
-* An address that already has an account is signed into that account, and the passkey is added there. Where the account has two-factor on, the code opens no session: the code step says to sign in, and nothing is added.
+* An address that already has an account is signed into that account, and the passkey is added there. Where the account has two-factor on, the code opens no session: the code step says to sign in, and nothing is added. That sentence is English unless you pass `existingAccountMessage`.
 * The [captcha plugin](/docs/plugins/captcha) does not cover the code request unless told to. List `/email-otp/send-verification-otp` in its `endpoints`, or anybody can have codes sent to any address.
 
 ### By invitation
