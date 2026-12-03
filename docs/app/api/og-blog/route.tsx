@@ -51,10 +51,10 @@ export async function GET(req: Request) {
 			Object.fromEntries(url.searchParams),
 		);
 
-		const geist = await fetch(
-			// Served from public/ so no runtime reads a file path (Workers have no filesystem).
-			new URL("/og/Geist.ttf", url),
-		).then((res) => res.arrayBuffer());
+		// vinext embeds this font at build time (fetch of an import.meta.url asset).
+		const geist = await fetch(new URL("../og/Geist.ttf", import.meta.url)).then(
+			(res) => res.arrayBuffer(),
+		);
 
 		const colors = themes[theme];
 		const trimmedTitle =

@@ -100,7 +100,10 @@ function SearchDialog({
 	const pages = usePages();
 	const { search, setSearch, query } = useDocsSearch({
 		type: "static",
-		from: "/api/search",
+		from:
+			process.env.NODE_ENV === "production"
+				? "/_next/static/search-index.json"
+				: "/search-index.json",
 	});
 
 	const items = useMemo<CommandItem[]>(() => {
