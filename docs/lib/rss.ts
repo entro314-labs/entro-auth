@@ -10,8 +10,8 @@ export function getRSS() {
 		id: `${baseUrl}blog`,
 		link: `${baseUrl}blog`,
 		language: "en",
-		image: `${baseUrl}og.png`,
-		favicon: `${baseUrl}favicon/favicon-32x32.png`,
+		image: `${baseUrl}api/og`,
+		favicon: `${baseUrl}favicon/icon.svg`,
 		copyright: `All rights reserved ${new Date().getFullYear()}, Entro314`,
 	});
 

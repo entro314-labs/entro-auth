@@ -20,7 +20,6 @@ import {
 	ServerClientTabs,
 	SocialProvidersSection,
 } from "./framework-sections";
-import { TrustedBy } from "./trusted-by";
 
 const mcpCommands = [
 	{ name: "Cursor", command: "npx @entro314labs/entro-auth-cli mcp --cursor" },
@@ -955,27 +954,6 @@ function _NpmSparkline({ data: raw }: { data: number[] }) {
 function ReadmeFooter({ stats }: { stats: CommunityHeroStats }) {
 	return (
 		<div className="relative mt-10 pt-8 pb-16 overflow-hidden">
-			{/* Watermark logo */}
-			<div
-				className="absolute -right-10 top-1/2 -translate-y-1/2 pointer-events-none select-none opacity-[0.03] dark:opacity-[0.04]"
-				aria-hidden="true"
-			>
-				<svg
-					width="300"
-					height="225"
-					viewBox="0 0 60 45"
-					fill="none"
-					xmlns="http://www.w3.org/2000/svg"
-				>
-					<path
-						fillRule="evenodd"
-						clipRule="evenodd"
-						d="M0 0H15V15H30V30H15V45H0V30V15V0ZM45 30V15H30V0H45H60V15V30V45H45H30V30H45Z"
-						className="fill-foreground"
-					/>
-				</svg>
-			</div>
-
 			{/* Dot grid */}
 			<div
 				className="absolute inset-0 pointer-events-none select-none"
@@ -1195,15 +1173,6 @@ export function HeroReadMe({
 						</p>
 
 						<InstallBlock />
-
-						<div className="flex items-center gap-3 my-4">
-							<div className="flex-1 border-t border-foreground/6"></div>
-							<span className="text-[11px] sm:text-xs text-foreground/50 dark:text-foreground/50 font-mono tracking-wider uppercase shrink-0">
-								Trusted By
-							</span>
-						</div>
-
-						<TrustedBy />
 
 						<div className="flex items-center gap-4 my-4">
 							<span className="text-lg font-medium text-foreground/90 dark:text-foreground/80 tracking-tight shrink-0">
