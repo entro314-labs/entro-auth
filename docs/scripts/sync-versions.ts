@@ -10,7 +10,7 @@ const packageMetadataSchema = z.object({ version: z.string() });
 
 const repo =
 	process.env.DOCS_SYNC_REPO ??
-	"https://github.com/better-auth/better-auth.git";
+	"https://github.com/entro314-labs/entro-auth.git";
 const docsRoot = fileURLToPath(new URL("..", import.meta.url));
 const repositoryRoot = dirname(docsRoot);
 const remotePath = "docs/content/docs";

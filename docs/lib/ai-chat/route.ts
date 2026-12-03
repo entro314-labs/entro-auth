@@ -124,7 +124,7 @@ function searchIndex(entries: SearchEntry[], query: string) {
 	return scored.slice(0, MAX_SEARCH_RESULTS);
 }
 
-const GITHUB_REPO = "better-auth/better-auth";
+const GITHUB_REPO = "entro314-labs/entro-auth";
 const GITHUB_API = "https://api.github.com";
 const MAX_CODE_SEARCH_RESULTS = 8;
 const MAX_FILE_CONTENT_LENGTH = 12_000;

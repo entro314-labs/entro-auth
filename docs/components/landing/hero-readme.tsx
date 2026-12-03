@@ -997,7 +997,7 @@ function ReadmeFooter({ stats }: { stats: CommunityHeroStats }) {
 				<div className="flex items-center justify-center gap-2">
 					{stats.npmDownloads > 0 && (
 						<a
-							href="https://www.npmjs.com/package/better-auth"
+							href="https://www.npmjs.com/package/@entro314labs/entro-auth"
 							target="_blank"
 							rel="noopener noreferrer"
 						>
@@ -1011,7 +1011,7 @@ function ReadmeFooter({ stats }: { stats: CommunityHeroStats }) {
 					)}
 					{stats.githubStars > 0 && (
 						<a
-							href="https://github.com/better-auth/better-auth"
+							href="https://github.com/entro314-labs/entro-auth"
 							target="_blank"
 							rel="noopener noreferrer"
 						>

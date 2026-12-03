@@ -106,7 +106,7 @@ export async function POST(request: Request) {
 
 		const [internalResult, acknowledgementResult] = await Promise.all([
 			resend.emails.send({
-				from: "Enterprise Support <enterprise@better-auth.com>",
+				from: "Entro Auth <labs@entro314.com>",
 				to: toEmail,
 				subject: `Enterprise Inquiry from ${fullName}`,
 				html: `
@@ -128,7 +128,7 @@ export async function POST(request: Request) {
 				`,
 			}),
 			resend.emails.send({
-				from: "Ravi <ravi@better-auth.com>",
+				from: "Entro Auth <labs@entro314.com>",
 				to: email,
 				cc: toEmail,
 				subject: "Re: Enterprise Inquiry",
@@ -139,7 +139,7 @@ Thanks for reaching out. We've received your inquiry and someone from our team w
 In the meantime, if there are any timelines, technical requirements, or procurement details we should be aware of, feel free to reply here.
 
 Best,
-Ravi`,
+Entro Auth`,
 			}),
 		]);
 

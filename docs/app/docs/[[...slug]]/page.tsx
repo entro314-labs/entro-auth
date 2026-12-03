@@ -57,7 +57,7 @@ export default async function Page({
 
 	const versionSource = docsVersionSources[version.id];
 	const contentRef = versionSource.commitSha ?? versionSource.editBranch;
-	const githubBase = `https://github.com/better-auth/better-auth/blob/${contentRef}/docs/content/docs`;
+	const githubBase = `https://github.com/entro314-labs/entro-auth/blob/${contentRef}/docs/content/docs`;
 	const markdownUrl = getMarkdownPageUrl(page.url);
 
 	// Keep every absolute /docs link scoped to the version being viewed.
