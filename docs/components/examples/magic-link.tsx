@@ -124,7 +124,7 @@ function MagicLink({ active, reduced }: TimelineState) {
 			<div className="absolute inset-x-0 top-[88px] flex flex-col items-center">
 				<motion.div
 					variants={fadeAt(AT.avatar - 0.1, 0.4)}
-					className="grid size-[62px] place-items-center rounded-[16px] bg-[oklch(0.22_0.004_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.5),0_8px_20px_oklch(0_0_0/0.4)]"
+					className="grid size-[62px] place-items-center rounded-[16px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_20px_var(--st-drop)]"
 				>
 					<svg viewBox="-16 -16 32 32" className="size-9" fill="none">
 						{[
@@ -134,7 +134,7 @@ function MagicLink({ active, reduced }: TimelineState) {
 							<g key={d}>
 								<path
 									d={d}
-									stroke="oklch(1 0 0 / 0.12)"
+									stroke="var(--st-line)"
 									strokeWidth={1.5}
 									strokeLinecap="round"
 								/>

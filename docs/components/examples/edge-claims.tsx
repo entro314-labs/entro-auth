@@ -45,10 +45,10 @@ function EdgeClaims({ active, reduced }: TimelineState) {
 					travel={AT.travel}
 				/>
 
-				<div className="voice absolute -top-[26px] left-[20px] grid h-[52px] w-[80px] place-items-center rounded-[12px] bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)] text-[10.5px] text-ink-2">
+				<div className="voice absolute -top-[26px] left-[20px] grid h-[52px] w-[80px] place-items-center rounded-[12px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)] text-[10.5px] text-ink-2">
 					GET /admin
 				</div>
-				<div className="voice absolute -top-[26px] left-[400px] grid h-[52px] w-[64px] place-items-center rounded-[12px] bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)] text-[10.5px] text-ink-2">
+				<div className="voice absolute -top-[26px] left-[400px] grid h-[52px] w-[64px] place-items-center rounded-[12px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)] text-[10.5px] text-ink-2">
 					<motion.span
 						variants={fadeAt(AT.onward + AT.travel, 0.2)}
 						className="absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_var(--accent)]"
@@ -57,13 +57,13 @@ function EdgeClaims({ active, reduced }: TimelineState) {
 				</div>
 
 				{/* The proxy, reading the signed cookie. */}
-				<div className="absolute -top-[52px] left-[130px] w-[220px] rounded-[12px] bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)] p-2.5">
+				<div className="absolute -top-[52px] left-[130px] w-[220px] rounded-[12px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)] p-2.5">
 					<p className="voice text-[10px] text-ink-3">
 						proxy.ts · getCookieCache
 					</p>
 					<motion.div
 						variants={riseAt(AT.cookie, 4)}
-						className="voice mt-1.5 rounded-[6px] bg-black/30 px-2 py-1.5 text-[10.5px] leading-[15px] text-ink-2"
+						className="voice mt-1.5 rounded-[6px] bg-[var(--st-well)] px-2 py-1.5 text-[10.5px] leading-[15px] text-ink-2"
 					>
 						<motion.p variants={riseAt(AT.claims, 3)}>
 							claims.org.id <span className="text-ink">"acme"</span>

@@ -17,6 +17,26 @@ export interface CardCopy {
 	href?: string;
 }
 
+/**
+ * The materials illustrations are drawn in, for each theme: raised panels, recessed wells, deep pits,
+ * device bodies, inactive dots, hairlines, highlights and shadows. Illustrations use these instead of
+ * fixed colours, so every card follows the page's light or dark theme.
+ */
+const STAGE_COLOURS = [
+	"[--st-panel:oklch(1_0_0)] dark:[--st-panel:oklch(0.24_0.005_265)]",
+	"[--st-panel-hi:oklch(1_0_0)] dark:[--st-panel-hi:oklch(0.31_0.006_265)]",
+	"[--st-panel-lo:oklch(0.955_0.003_265)] dark:[--st-panel-lo:oklch(0.25_0.005_265)]",
+	"[--st-well:oklch(0.925_0.004_265)] dark:[--st-well:oklch(0.18_0.004_265)]",
+	"[--st-pit:oklch(0.86_0.005_265)] dark:[--st-pit:oklch(0.14_0.004_265)]",
+	"[--st-device:oklch(0.8_0.005_265)] dark:[--st-device:oklch(0.42_0.006_265)]",
+	"[--st-node:oklch(0.78_0.006_265)] dark:[--st-node:oklch(0.4_0.006_265)]",
+	"[--st-line:oklch(0_0_0/0.12)] dark:[--st-line:oklch(1_0_0/0.1)]",
+	"[--st-hl:oklch(1_0_0/0.9)] dark:[--st-hl:oklch(1_0_0/0.07)]",
+	"[--st-edge:oklch(0_0_0/0.1)] dark:[--st-edge:oklch(0_0_0/0.45)]",
+	"[--st-drop:oklch(0_0_0/0.08)] dark:[--st-drop:oklch(0_0_0/0.38)]",
+	"[--st-dot:oklch(0_0_0/0.09)] dark:[--st-dot:oklch(1_0_0/0.09)]",
+].join(" ");
+
 /** Illustrations are drawn on a stage of this size and scaled down to fit narrower cards. */
 const STAGE = { w: 480, h: 240 };
 
@@ -57,7 +77,7 @@ export function ExampleCard({
 		<article
 			ref={ref}
 			{...hoverProps}
-			className="relative isolate flex flex-col overflow-hidden rounded-surface bg-canvas [--mark-ink:var(--ink)] shadow-[inset_0_1px_0_oklch(1_0_0/0.04),inset_0_0_0_1px_var(--line)]"
+			className={`relative isolate flex flex-col overflow-hidden rounded-surface bg-canvas [--mark-ink:var(--ink)] shadow-[inset_0_1px_0_var(--st-hl),inset_0_0_0_1px_var(--line)] ${STAGE_COLOURS}`}
 		>
 			<div
 				ref={stage}
@@ -103,7 +123,7 @@ export function ExampleCard({
 				<button
 					type="button"
 					onClick={play}
-					className="voice flex-none rounded-full border border-line px-3 py-1.5 text-micro tracking-[0.08em] text-ink-2 uppercase transition-colors duration-fast hover:border-line-strong hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+					className="voice flex-none rounded-full border border-line-strong px-3 py-1.5 text-micro tracking-[0.08em] text-ink-2 uppercase transition-colors duration-fast hover:border-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
 				>
 					Play<span className="sr-only"> {title}</span>
 				</button>
@@ -119,8 +139,7 @@ function Backdrop({ active }: { active: boolean }) {
 			className="absolute inset-0 transition-opacity duration-500"
 			style={{
 				opacity: active ? 0.9 : 0.4,
-				backgroundImage:
-					"radial-gradient(oklch(1 0 0 / 0.09) 1px, transparent 1px)",
+				backgroundImage: "radial-gradient(var(--st-dot) 1px, transparent 1px)",
 				backgroundSize: "12px 12px",
 				maskImage:
 					"radial-gradient(ellipse 55% 70% at 50% 38%, #000 10%, transparent 75%)",

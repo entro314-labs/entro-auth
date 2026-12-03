@@ -77,14 +77,11 @@ export function ChapterSection({
 						<ArrowUpRight size={14} aria-hidden="true" />
 					</Link>
 				</div>
-				<div data-theme="dark" className="text-ink">
-					{numbered([lead], n)}
-				</div>
+				<div>{numbered([lead], n)}</div>
 			</div>
 			{rest.length ? (
 				<div
-					data-theme="dark"
-					className={`mt-3 grid grid-cols-2 gap-3 text-ink max-[900px]:grid-cols-1 ${rest.length % 2 === 1 ? "[&>*:last-child]:col-span-2 max-[900px]:[&>*:last-child]:col-span-1" : ""}`}
+					className={`mt-3 grid grid-cols-2 gap-3 max-[900px]:grid-cols-1 ${rest.length % 2 === 1 ? "[&>*:last-child]:col-span-2 max-[900px]:[&>*:last-child]:col-span-1" : ""}`}
 				>
 					{numbered(rest, n, 1)}
 				</div>

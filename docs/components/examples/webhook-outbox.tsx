@@ -43,7 +43,7 @@ function WebhookOutbox({ active, reduced }: TimelineState) {
 					travel={AT.travel}
 				/>
 
-				<div className="absolute -top-7 left-[30px] grid size-14 place-items-center rounded-full bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)]">
+				<div className="absolute -top-7 left-[30px] grid size-14 place-items-center rounded-full bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)]">
 					<EntroMark size={22} />
 				</div>
 				<motion.span
@@ -54,7 +54,7 @@ function WebhookOutbox({ active, reduced }: TimelineState) {
 				</motion.span>
 
 				{/* The receiver: refuses the first delivery, takes the retry. */}
-				<div className="voice absolute -top-[24px] left-[386px] grid h-12 w-[72px] place-items-center rounded-[12px] bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)] text-[10.5px] text-ink-2">
+				<div className="voice absolute -top-[24px] left-[386px] grid h-12 w-[72px] place-items-center rounded-[12px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)] text-[10.5px] text-ink-2">
 					receiver
 					<motion.span
 						className="absolute -top-5 text-[10.5px] text-red"
@@ -85,7 +85,7 @@ function WebhookOutbox({ active, reduced }: TimelineState) {
 				</div>
 
 				{/* The outbox, keeping the delivery until the scheduled run tries it again. */}
-				<div className="absolute top-[48px] left-[130px] w-[176px] rounded-[12px] bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)] px-3 py-2">
+				<div className="absolute top-[48px] left-[130px] w-[176px] rounded-[12px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)] px-3 py-2">
 					<p className="voice text-[10px] text-ink-3">outbox</p>
 					<motion.p
 						className="voice mt-1 text-[10.5px] text-ink"

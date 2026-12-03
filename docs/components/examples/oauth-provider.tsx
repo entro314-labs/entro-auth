@@ -29,7 +29,7 @@ function OauthProvider({ active, reduced }: TimelineState) {
 			animate={active ? "active" : "idle"}
 		>
 			{/* The partner app, signing in with yours. */}
-			<div className="absolute top-[44px] left-[30px] w-[136px] rounded-[12px] bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)] p-3">
+			<div className="absolute top-[44px] left-[30px] w-[136px] rounded-[12px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)] p-3">
 				<p className="text-[11px] font-medium text-ink">Partner app</p>
 				<p className="mt-0.5 text-[10px] text-ink-3">
 					wants to know who you are
@@ -80,7 +80,7 @@ function OauthProvider({ active, reduced }: TimelineState) {
 						className="relative flex items-center gap-3"
 						style={{ height: STEP_H }}
 					>
-						<span className="relative size-[11px] rounded-full bg-[oklch(0.3_0.005_265)] shadow-[inset_0_0_0_1px_var(--line-strong)]">
+						<span className="relative size-[11px] rounded-full bg-[var(--st-node)] shadow-[inset_0_0_0_1px_var(--line-strong)]">
 							<motion.span
 								variants={fadeAt(AT.first + i * AT.step, 0.15)}
 								className="absolute inset-0 rounded-full bg-accent shadow-[0_0_8px_var(--accent)]"

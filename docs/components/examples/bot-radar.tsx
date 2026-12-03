@@ -63,13 +63,13 @@ function Radar({ active, reduced }: TimelineState) {
 						<circle
 							key={r}
 							r={r}
-							stroke="oklch(1 0 0 / 0.1)"
+							stroke="var(--st-line)"
 							strokeDasharray="0.5 5"
 							strokeLinecap="round"
 						/>
 					))}
-					<line x1={-150} x2={150} stroke="oklch(1 0 0 / 0.04)" />
-					<line y1={-150} y2={150} stroke="oklch(1 0 0 / 0.04)" />
+					<line x1={-150} x2={150} stroke="var(--st-line)" />
+					<line y1={-150} y2={150} stroke="var(--st-line)" />
 				</svg>
 
 				{/* The sweep: a wedge of light that turns once. */}
@@ -99,7 +99,7 @@ function Radar({ active, reduced }: TimelineState) {
 						className="absolute -mt-[3px] -ml-[3px] size-[6px]"
 						style={{ left: x, top: y }}
 					>
-						<span className="absolute inset-0 rounded-full bg-[oklch(0.45_0.006_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.15)]" />
+						<span className="absolute inset-0 rounded-full bg-[var(--st-node)] shadow-[inset_0_1px_0_var(--st-hl)]" />
 						<motion.span
 							variants={ping(i)}
 							className="absolute inset-0 rounded-full bg-accent shadow-[0_0_6px_var(--accent)]"

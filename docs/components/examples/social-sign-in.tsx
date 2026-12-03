@@ -119,7 +119,7 @@ function SocialSignIn({ active, reduced }: TimelineState) {
 				{PROVIDERS.map((p, i) => (
 					<motion.div
 						key={p.name}
-						className="absolute -mt-5 -ml-5 grid size-10 place-items-center rounded-full bg-[oklch(0.25_0.005_265)] text-[16px] text-ink shadow-[inset_0_1px_0_oklch(1_0_0/0.07),0_0_0_1px_oklch(0_0_0/0.45)]"
+						className="absolute -mt-5 -ml-5 grid size-10 place-items-center rounded-full bg-[var(--st-panel)] text-[16px] text-ink shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge)]"
 						style={{ left: p.at[0], top: p.at[1] }}
 						variants={{
 							idle: { opacity: 0.55, scale: 1, transition: { duration: 0.3 } },
@@ -161,8 +161,8 @@ function SocialSignIn({ active, reduced }: TimelineState) {
 				))}
 
 				{/* The app. */}
-				<div className="absolute -mt-8 -ml-8 grid size-16 place-items-center rounded-full bg-black/45 p-1">
-					<div className="relative grid size-full place-items-center rounded-full bg-linear-to-b from-[oklch(0.31_0.006_265)] to-[oklch(0.25_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.08)]">
+				<div className="absolute -mt-8 -ml-8 grid size-16 place-items-center rounded-full bg-[var(--st-pit)] p-1">
+					<div className="relative grid size-full place-items-center rounded-full bg-linear-to-b from-[var(--st-panel-hi)] to-[var(--st-panel-lo)] shadow-[inset_0_1px_0_var(--st-hl)]">
 						<motion.span
 							className="absolute -inset-1 rounded-full shadow-[0_0_0_1.5px_var(--accent),0_0_14px_var(--accent)]"
 							variants={{

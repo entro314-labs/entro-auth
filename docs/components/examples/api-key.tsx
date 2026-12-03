@@ -87,7 +87,7 @@ function ApiKey({ active, reduced }: TimelineState) {
 
 				{/* The client holding the key. */}
 				<div
-					className="absolute -top-7 grid size-14 place-items-center rounded-[14px] bg-[oklch(0.25_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.07),0_0_0_1px_oklch(0_0_0/0.45)]"
+					className="absolute -top-7 grid size-14 place-items-center rounded-[14px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge)]"
 					style={{ left: X.client - 28 }}
 				>
 					<svg
@@ -119,7 +119,7 @@ function ApiKey({ active, reduced }: TimelineState) {
 
 				{/* The check: a spinner while the key is looked up, then the verdict on the key. */}
 				<div
-					className="absolute -top-4 flex h-8 items-center rounded-control bg-[oklch(0.22_0.004_265)] px-3 shadow-[inset_0_0_0_1px_var(--line-strong),0_6px_14px_oklch(0_0_0/0.35)]"
+					className="absolute -top-4 flex h-8 items-center rounded-control bg-[var(--st-panel)] px-3 shadow-[inset_0_0_0_1px_var(--line-strong),0_6px_14px_var(--st-drop)]"
 					style={{ left: X.chipLeft, width: X.chipRight - X.chipLeft }}
 				>
 					<motion.div
@@ -191,16 +191,16 @@ function ApiKey({ active, reduced }: TimelineState) {
 					{[0, 1, 2].map((i) => (
 						<div
 							key={i}
-							className="relative flex h-[24px] w-[110px] items-center gap-2 rounded-[5px] bg-linear-to-b from-[oklch(0.28_0.005_265)] to-[oklch(0.24_0.005_265)] px-2 shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.5)]"
+							className="relative flex h-[24px] w-[110px] items-center gap-2 rounded-[5px] bg-linear-to-b from-[var(--st-panel-hi)] to-[var(--st-panel-lo)] px-2 shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge)]"
 						>
-							<span className="relative size-1.5 rounded-full bg-[oklch(0.4_0.006_265)]">
+							<span className="relative size-1.5 rounded-full bg-[var(--st-node)]">
 								<motion.span
 									variants={fadeAt(AT.rack + i * 0.1, 0.15)}
 									className="absolute inset-0 rounded-full bg-accent shadow-[0_0_6px_var(--accent)]"
 								/>
 							</span>
-							<span className="h-2.5 flex-1 rounded-[2px] bg-[repeating-linear-gradient(90deg,oklch(0_0_0/0.45)_0_1px,transparent_1px_3px)]" />
-							<span className="size-2.5 rounded-[2px] bg-black/50" />
+							<span className="h-2.5 flex-1 rounded-[2px] bg-[repeating-linear-gradient(90deg,var(--st-edge)_0_1px,transparent_1px_3px)]" />
+							<span className="size-2.5 rounded-[2px] bg-[var(--st-pit)]" />
 						</div>
 					))}
 				</div>

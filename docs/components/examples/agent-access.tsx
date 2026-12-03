@@ -32,8 +32,8 @@ const DURATION_MS = 3600;
 
 function Node({ children, lit }: { children: ReactNode; lit: number }) {
 	return (
-		<div className="absolute -mt-7 -ml-7 grid size-14 place-items-center rounded-full bg-black/45 p-1">
-			<div className="relative grid size-full place-items-center rounded-full bg-linear-to-b from-[oklch(0.31_0.006_265)] to-[oklch(0.25_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.08)]">
+		<div className="absolute -mt-7 -ml-7 grid size-14 place-items-center rounded-full bg-[var(--st-pit)] p-1">
+			<div className="relative grid size-full place-items-center rounded-full bg-linear-to-b from-[var(--st-panel-hi)] to-[var(--st-panel-lo)] shadow-[inset_0_1px_0_var(--st-hl)]">
 				<motion.span
 					variants={fadeAt(lit, 0.2)}
 					className="absolute -inset-1 rounded-full shadow-[0_0_0_1.5px_var(--accent),0_0_12px_var(--accent)]"
@@ -122,7 +122,7 @@ function AgentAccess({ active, reduced }: TimelineState) {
 
 			{/* The approval, which becomes the agent's calls once granted. */}
 			<motion.div
-				className="absolute top-[100px] left-1/2 h-[96px] w-[260px] -translate-x-1/2 overflow-hidden rounded-[14px] bg-[oklch(0.25_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.5),0_12px_26px_oklch(0_0_0/0.45)]"
+				className="absolute top-[100px] left-1/2 h-[96px] w-[260px] -translate-x-1/2 overflow-hidden rounded-[14px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_12px_26px_var(--st-drop)]"
 				variants={{
 					idle: {
 						opacity: 0,

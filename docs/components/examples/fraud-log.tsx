@@ -47,7 +47,7 @@ function FraudLog({ active, reduced }: TimelineState) {
 			animate={active ? "active" : "idle"}
 		>
 			<div className="absolute top-5 left-1/2 w-[348px] -translate-x-1/2">
-				<div className="relative flex h-9 items-center justify-between rounded-control bg-[oklch(0.22_0.004_265)] px-3 shadow-[inset_0_0_0_1px_var(--line-strong),0_6px_14px_oklch(0_0_0/0.35)]">
+				<div className="relative flex h-9 items-center justify-between rounded-control bg-[var(--st-panel)] px-3 shadow-[inset_0_0_0_1px_var(--line-strong),0_6px_14px_var(--st-drop)]">
 					<motion.span
 						className="voice flex items-center gap-2 text-[11px] text-ink-2"
 						variants={{
@@ -115,7 +115,7 @@ function FraudLog({ active, reduced }: TimelineState) {
 							variants={riseAt(AT.first + i * AT.step, 8)}
 							className="flex items-center gap-3"
 						>
-							<span className="relative z-10 grid size-[21px] flex-none place-items-center rounded-full bg-[oklch(0.25_0.06_25)] shadow-[0_0_0_3px_var(--canvas),inset_0_0_0_1px_color-mix(in_oklch,var(--red)_55%,transparent)]">
+							<span className="relative z-10 grid size-[21px] flex-none place-items-center rounded-full bg-red-tint shadow-[0_0_0_3px_var(--canvas),inset_0_0_0_1px_color-mix(in_oklch,var(--red)_55%,transparent)]">
 								<svg
 									viewBox="0 0 10 10"
 									className="size-2"

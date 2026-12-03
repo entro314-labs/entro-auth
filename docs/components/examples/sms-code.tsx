@@ -21,10 +21,10 @@ function SmsCode({ active, reduced }: TimelineState) {
 			initial={reduced ? false : "idle"}
 			animate={active ? "active" : "idle"}
 		>
-			<div className="absolute top-4 left-1/2 h-[250px] w-[190px] -translate-x-1/2 rounded-[34px] border-[5px] border-[oklch(0.3_0.005_265)] bg-[oklch(0.17_0.004_265)] shadow-[inset_0_0_0_1px_oklch(0_0_0/0.6)] mask-[linear-gradient(#000_55%,transparent_88%)]">
+			<div className="absolute top-4 left-1/2 h-[250px] w-[190px] -translate-x-1/2 rounded-[34px] border-[5px] border-[var(--st-device)] bg-[var(--st-well)] shadow-[inset_0_0_0_1px_var(--st-edge)] mask-[linear-gradient(#000_55%,transparent_88%)]">
 				<div className="absolute top-2.5 left-1/2 h-[18px] w-[58px] -translate-x-1/2 rounded-full bg-black" />
 				{/* The lock: grey and shut, then accent with its shackle lifted. */}
-				<div className="absolute top-9 left-1/2 grid size-6 -translate-x-1/2 place-items-center rounded-full bg-[oklch(0.26_0.005_265)]">
+				<div className="absolute top-9 left-1/2 grid size-6 -translate-x-1/2 place-items-center rounded-full bg-[var(--st-panel)]">
 					<motion.span
 						variants={fadeAt(AT.unlock, 0.2)}
 						className="absolute inset-0 rounded-full bg-accent shadow-[0_0_10px_var(--accent)]"
@@ -67,7 +67,7 @@ function SmsCode({ active, reduced }: TimelineState) {
 
 			{/* The message, dropping from the top of the screen. */}
 			<motion.div
-				className="absolute top-[150px] left-1/2 flex w-[214px] -translate-x-1/2 gap-2.5 rounded-[16px] bg-[oklch(0.29_0.006_265/0.92)] p-2.5 shadow-[0_10px_24px_oklch(0_0_0/0.45),inset_0_1px_0_oklch(1_0_0/0.06)] backdrop-blur"
+				className="absolute top-[150px] left-1/2 flex w-[214px] -translate-x-1/2 gap-2.5 rounded-[16px] bg-[color-mix(in_oklch,var(--st-panel)_92%,transparent)] p-2.5 shadow-[0_10px_24px_var(--st-drop),inset_0_1px_0_var(--st-hl)] backdrop-blur"
 				variants={{
 					idle: {
 						y: -110,

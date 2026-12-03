@@ -52,7 +52,7 @@ function Node({
 			className="absolute -mt-6 -ml-6 flex flex-col items-center"
 			style={{ left: x, top: y }}
 		>
-			<div className="relative grid size-12 place-items-center rounded-full bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)]">
+			<div className="relative grid size-12 place-items-center rounded-full bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)]">
 				<motion.span
 					variants={fadeAt(lit, 0.2)}
 					className="absolute -inset-1 rounded-full shadow-[0_0_0_1.5px_var(--accent),0_0_12px_var(--accent)]"
