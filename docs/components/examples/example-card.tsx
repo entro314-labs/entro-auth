@@ -52,11 +52,12 @@ export function ExampleCard({
 		return () => observer.disconnect();
 	}, []);
 
+	// --mark-ink is set from --ink at the root, so a dark card restates it to draw the padlock in its own ink.
 	return (
 		<article
 			ref={ref}
 			{...hoverProps}
-			className="relative isolate flex flex-col overflow-hidden rounded-surface bg-canvas shadow-[inset_0_1px_0_oklch(1_0_0/0.04),inset_0_0_0_1px_var(--line)]"
+			className="relative isolate flex flex-col overflow-hidden rounded-surface bg-canvas [--mark-ink:var(--ink)] shadow-[inset_0_1px_0_oklch(1_0_0/0.04),inset_0_0_0_1px_var(--line)]"
 		>
 			<div
 				ref={stage}
