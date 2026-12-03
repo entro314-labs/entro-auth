@@ -12,7 +12,7 @@ export function getRSS() {
 		language: "en",
 		image: `${baseUrl}og.png`,
 		favicon: `${baseUrl}favicon/favicon-32x32.png`,
-		copyright: `All rights reserved ${new Date().getFullYear()}, Entro Auth Inc.`,
+		copyright: `All rights reserved ${new Date().getFullYear()}, Entro314`,
 	});
 
 	for (const page of blogs.getPages().sort((a, b) => {

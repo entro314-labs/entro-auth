@@ -6,7 +6,6 @@ export interface CommunityStats {
 	npmWeeklyHistory: number[];
 	githubStars: number;
 	contributors: number;
-	discordMembers: number;
 }
 
 export interface ContributorInfo {
@@ -83,12 +82,12 @@ async function fetchGitHubStats(): Promise<{
 }> {
 	try {
 		const [repoResponse, contributorsResponse] = await Promise.all([
-			fetch("https://api.github.com/repos/better-auth/better-auth", {
+			fetch("https://api.github.com/repos/entro314-labs/entro-auth", {
 				next: { revalidate: 3600 },
 				headers: githubHeaders,
 			}),
 			fetch(
-				"https://api.github.com/repos/better-auth/better-auth/contributors?per_page=1&anon=true",
+				"https://api.github.com/repos/entro314-labs/entro-auth/contributors?per_page=1&anon=true",
 				{
 					next: { revalidate: 3600 },
 					headers: githubHeaders,
@@ -96,10 +95,10 @@ async function fetchGitHubStats(): Promise<{
 			),
 		]);
 
-		let stars = 26000;
+		let stars = 0;
 		if (repoResponse.ok) {
 			const data = await repoResponse.json();
-			stars = data.stargazers_count || 26000;
+			stars = data.stargazers_count || 0;
 		} else {
 			console.error("Failed to fetch GitHub repo stats:", repoResponse.status);
 		}
@@ -123,7 +122,7 @@ async function fetchGitHubStats(): Promise<{
 		return { stars, contributors: contributorsCount };
 	} catch (error) {
 		console.error("Error fetching GitHub stats:", error);
-		return { stars: 26000, contributors: staticContributorsCount };
+		return { stars: 0, contributors: staticContributorsCount };
 	}
 }
 
@@ -141,7 +140,6 @@ export const getCommunityStats = unstable_cache(
 			npmWeeklyHistory,
 			githubStars: githubStats.stars,
 			contributors: githubStats.contributors,
-			discordMembers: 10000, // Discord API requires bot token, using static value
 		};
 	},
 	["community-stats"],
