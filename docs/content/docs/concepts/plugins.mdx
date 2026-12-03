@@ -113,7 +113,7 @@ To add endpoints to the server, you can pass `endpoints` which requires an objec
 
 To create an Auth Endpoint you'll need to import `createAuthEndpoint` from `@entro314labs/entro-auth`.
 
-Entro Auth wraps around another library called <Link href="https://github.com/bekacru/better-call"> Better Call </Link> to create endpoints. Better call is a simple ts web framework made by the same team behind Entro Auth.
+Entro Auth creates endpoints with `@entro314labs/entro-auth-call`, this repository's copy of <Link href="https://github.com/better-auth/better-call">Better Call</Link>, a small TypeScript web framework by the team behind Better Auth.
 
 ```ts title="plugin.ts"
 import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
@@ -154,7 +154,7 @@ Create Auth endpoints wraps around `createEndpoint` from Better Call. Inside the
 * `trustedOrigins`: This is the list of trusted origins that you specified via `options.trustedOrigins`.
 * `isTrustedOrigin`: This is a helper function that allows you to quickly check whether a given url or path is trusted based on the trusted origins configuration.
 
-For other properties, you can check the <Link href="https://github.com/bekacru/better-call">Better Call</Link> documentation and the <Link href="https://github.com/better-auth/better-auth/blob/main/packages/better-auth/src/context/create-context.ts">source code </Link>.
+For other properties, you can check the <Link href="https://github.com/better-auth/better-call">Better Call</Link> documentation and the <Link href="https://github.com/entro314-labs/entro-auth/blob/main/packages/entro-auth/src/context/create-context.ts">source code</Link>.
 
 **Rules for Endpoints**
 
@@ -735,7 +735,7 @@ const myPluginClient = () => {
 
 If you need to add additional methods or whatnot to the client, you can use the `getActions` function. This function is called with the `fetch` function from the client.
 
-Entro Auth uses <Link href="https://better-fetch.vercel.app"> Better fetch </Link> to make requests. Better Fetch is a simple fetch wrapper made by the same author of Entro Auth.
+Entro Auth makes requests with `@entro314labs/entro-auth-fetch`, this repository's copy of <Link href="https://better-fetch.vercel.app">Better Fetch</Link>, a small fetch wrapper by the author of Better Auth.
 
 ```ts title="client-plugin.ts"
 import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
@@ -813,7 +813,7 @@ const myPluginClient = {
 
 ### Fetch plugins
 
-If you need to use better fetch plugins, you can pass them to the `fetchPlugins` array. You can read more about better fetch plugins in the <Link href="https://better-fetch.vercel.app/docs/plugins">better fetch documentation</Link>.
+If you need to use fetch plugins, you can pass them to the `fetchPlugins` array. The <Link href="https://better-fetch.vercel.app/docs/plugins">Better Fetch documentation</Link> describes them; import their types from `@entro314labs/entro-auth-fetch`.
 
 ### Atom Listeners
 
