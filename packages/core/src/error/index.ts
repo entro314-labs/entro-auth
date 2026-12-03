@@ -22,6 +22,7 @@ export class APIError extends BaseAPIError {
 	declare message: string;
 	declare errorStack: BaseAPIErrorInstance["errorStack"];
 
+	// oxlint-disable-next-line no-useless-constructor -- gives APIError BaseAPIError's constructor parameters in its own type
 	constructor(...args: ConstructorParameters<typeof BaseAPIError>) {
 		super(...args);
 	}

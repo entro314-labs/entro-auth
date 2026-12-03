@@ -130,6 +130,7 @@ function getOIDCRedirectURI(
 	if (options?.redirectURI?.trim()) {
 		try {
 			// Full URL — use as-is
+			// oxlint-disable-next-line no-new -- the URL constructor tells a full URL from a path
 			new URL(options.redirectURI);
 			return options.redirectURI;
 		} catch {
@@ -643,6 +644,7 @@ export const registerSSOProvider = <O extends SSOOptions>(options: O) => {
 				let hasEntryPoint = false;
 				if (body.samlConfig.entryPoint) {
 					try {
+						// oxlint-disable-next-line no-new -- the URL constructor validates the entry point
 						new URL(body.samlConfig.entryPoint);
 						hasEntryPoint = true;
 					} catch {

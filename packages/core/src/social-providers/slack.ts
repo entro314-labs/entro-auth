@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -90,7 +90,7 @@ export const slack = (options: SlackOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<SlackProfile>(
+			const { data: profile, error } = await entroFetch<SlackProfile>(
 				userInfoEndpoint,
 				{
 					method: "POST",

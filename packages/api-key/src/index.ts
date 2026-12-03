@@ -68,48 +68,44 @@ export function apiKey(
 			: (_configurations as ApiKeyOptions | undefined)?.schema,
 	};
 
-	const configurations = [
-		...(Array.isArray(_configurations)
-			? _configurations
-			: [_configurations]
-		).map((config) => ({
-			...config,
-			apiKeyHeaders: config?.apiKeyHeaders ?? "x-api-key",
-			defaultKeyLength: config?.defaultKeyLength || 64,
-			maximumPrefixLength: config?.maximumPrefixLength ?? 32,
-			minimumPrefixLength: config?.minimumPrefixLength ?? 1,
-			maximumNameLength: config?.maximumNameLength ?? 32,
-			minimumNameLength: config?.minimumNameLength ?? 1,
-			enableMetadata: config?.enableMetadata ?? false,
-			disableKeyHashing: config?.disableKeyHashing ?? false,
-			requireName: config?.requireName ?? false,
-			storage: config?.storage ?? "database",
-			rateLimit: {
-				enabled:
-					config?.rateLimit?.enabled === undefined
-						? true
-						: config?.rateLimit?.enabled,
-				timeWindow: config?.rateLimit?.timeWindow ?? 1000 * 60 * 60 * 24,
-				maxRequests: config?.rateLimit?.maxRequests ?? 10,
-			},
-			keyExpiration: {
-				defaultExpiresIn: config?.keyExpiration?.defaultExpiresIn ?? null,
-				disableCustomExpiresTime:
-					config?.keyExpiration?.disableCustomExpiresTime ?? false,
-				maxExpiresIn: config?.keyExpiration?.maxExpiresIn ?? 365,
-				minExpiresIn: config?.keyExpiration?.minExpiresIn ?? 1,
-			},
-			startingCharactersConfig: {
-				shouldStore: config?.startingCharactersConfig?.shouldStore ?? true,
-				charactersLength:
-					config?.startingCharactersConfig?.charactersLength ?? 6,
-			},
-			enableSessionForAPIKeys: config?.enableSessionForAPIKeys ?? false,
-			fallbackToDatabase: config?.fallbackToDatabase ?? false,
-			customStorage: config?.customStorage,
-			deferUpdates: config?.deferUpdates ?? false,
-		})),
-	] as PredefinedApiKeyOptions[];
+	const configurations = (
+		Array.isArray(_configurations) ? _configurations : [_configurations]
+	).map((config) => ({
+		...config,
+		apiKeyHeaders: config?.apiKeyHeaders ?? "x-api-key",
+		defaultKeyLength: config?.defaultKeyLength || 64,
+		maximumPrefixLength: config?.maximumPrefixLength ?? 32,
+		minimumPrefixLength: config?.minimumPrefixLength ?? 1,
+		maximumNameLength: config?.maximumNameLength ?? 32,
+		minimumNameLength: config?.minimumNameLength ?? 1,
+		enableMetadata: config?.enableMetadata ?? false,
+		disableKeyHashing: config?.disableKeyHashing ?? false,
+		requireName: config?.requireName ?? false,
+		storage: config?.storage ?? "database",
+		rateLimit: {
+			enabled:
+				config?.rateLimit?.enabled === undefined
+					? true
+					: config?.rateLimit?.enabled,
+			timeWindow: config?.rateLimit?.timeWindow ?? 1000 * 60 * 60 * 24,
+			maxRequests: config?.rateLimit?.maxRequests ?? 10,
+		},
+		keyExpiration: {
+			defaultExpiresIn: config?.keyExpiration?.defaultExpiresIn ?? null,
+			disableCustomExpiresTime:
+				config?.keyExpiration?.disableCustomExpiresTime ?? false,
+			maxExpiresIn: config?.keyExpiration?.maxExpiresIn ?? 365,
+			minExpiresIn: config?.keyExpiration?.minExpiresIn ?? 1,
+		},
+		startingCharactersConfig: {
+			shouldStore: config?.startingCharactersConfig?.shouldStore ?? true,
+			charactersLength: config?.startingCharactersConfig?.charactersLength ?? 6,
+		},
+		enableSessionForAPIKeys: config?.enableSessionForAPIKeys ?? false,
+		fallbackToDatabase: config?.fallbackToDatabase ?? false,
+		customStorage: config?.customStorage,
+		deferUpdates: config?.deferUpdates ?? false,
+	})) as PredefinedApiKeyOptions[];
 
 	const schema = mergeSchema(
 		apiKeySchema({

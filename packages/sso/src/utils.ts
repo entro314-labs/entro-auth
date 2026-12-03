@@ -30,6 +30,7 @@ export function safeJsonParse<T>(
 		} catch (error) {
 			throw new Error(
 				`Failed to parse JSON: ${error instanceof Error ? error.message : "Unknown error"}`,
+				{ cause: error },
 			);
 		}
 	}

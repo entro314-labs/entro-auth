@@ -50,7 +50,7 @@ describe("redactSecondaryStorageErrors", () => {
 			const storage = redactSecondaryStorageErrors(
 				storageThatRejects((args) =>
 					ioredisReplyError(command, [
-						"entro-auth:" + args[0],
+						`entro-auth:${String(args[0])}`,
 						...args.slice(1),
 					]),
 				),
@@ -576,6 +576,7 @@ describe("redactSecondaryStorageErrors", () => {
 
 		it("replaces a frozen error that has no string message", async () => {
 			const original = Object.freeze(
+				// oxlint-disable-next-line unicorn/error-message -- the test needs an error without a message
 				Object.assign(new Error(), {
 					message: undefined,
 					command: Object.freeze({ args: Object.freeze([TOKEN]) }),

@@ -113,6 +113,7 @@ function useMobileDialog(active: boolean) {
 			if (event.key !== "Tab" || !focusableElements?.length) return;
 
 			const first = focusableElements[0];
+			// oxlint-disable-next-line unicorn/prefer-at -- NodeListOf has no at()
 			const last = focusableElements[focusableElements.length - 1];
 			if (event.shiftKey && document.activeElement === first) {
 				event.preventDefault();

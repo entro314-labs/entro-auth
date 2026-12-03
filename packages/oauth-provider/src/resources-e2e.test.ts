@@ -446,7 +446,7 @@ describe("code grant binds authorize-time `resource`", () => {
 			authorizeResource: resourceA,
 			tokenResource: resourceB,
 		});
-		// better-fetch surfaces the JSON error body verbatim on `error`. The
+		// entro-auth-fetch surfaces the JSON error body verbatim on `error`. The
 		// OAuth error envelope is `{ error, error_description }` so we read
 		// `error.error`.
 		const tokenError = result.tokens?.error as { error?: string } | null;
@@ -765,7 +765,7 @@ describe("refreshTokenTtl from oauthResource is applied at issuance", () => {
 // ────────────────────────────────────────────────────────────────────────────
 describe("repeated `resource` form parameter mints multi-resource tokens", () => {
 	it("JWT audience carries every requested resource (auth code grant)", async () => {
-		// Pre-fix, better-call's form-body parser collapsed repeated keys to
+		// Pre-fix, entro-auth-call's form-body parser collapsed repeated keys to
 		// last-write-wins, so `resource=A&resource=B` arrived in the handler
 		// as `{ resource: "B" }` and the issued JWT audience only included B.
 		// RFC 8707 §2 explicitly permits repetition and the AS SHOULD reflect every
@@ -1045,7 +1045,7 @@ describe("seed path applies identifier validation and warns on failures", () => 
 		warnSpy = vi
 			.spyOn(console, "warn")
 			.mockImplementation((...args: unknown[]) => {
-				warnMessages.push(args.map((a) => String(a)).join(" "));
+				warnMessages.push(args.map(String).join(" "));
 			});
 	});
 

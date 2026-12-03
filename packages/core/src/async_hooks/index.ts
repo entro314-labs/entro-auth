@@ -36,7 +36,9 @@ export async function getAsyncLocalStorage(): Promise<
 			return cachedAsyncLocalStorageConstructor;
 		}
 		if (typeof window !== "undefined") {
-			throw new Error("getAsyncLocalStorage is only available in server code");
+			throw new Error("getAsyncLocalStorage is only available in server code", {
+				cause: err,
+			});
 		}
 		if (!availabilityWarningLogged) {
 			availabilityWarningLogged = true;

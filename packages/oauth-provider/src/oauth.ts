@@ -198,7 +198,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 					...clientRegistrationAllowedScopes,
 					...options.clientRegistrationDefaultScopes,
 				])
-			: new Set([...options.clientRegistrationDefaultScopes]);
+			: new Set(options.clientRegistrationDefaultScopes);
 		clientRegistrationAllowedScopes = Array.from(_allowedScopes);
 	}
 
@@ -722,6 +722,7 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 					ctx.options.baseURL !== null &&
 					"allowedHosts" in ctx.options.baseURL;
 				try {
+					// oxlint-disable-next-line no-new -- the URL constructor validates the issuer; its error is rethrown
 					new URL(issuer);
 				} catch (error) {
 					if (!isDynamicBaseURLInit || issuer !== "") throw error;

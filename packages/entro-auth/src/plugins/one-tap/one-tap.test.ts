@@ -5,8 +5,8 @@ import type {
 	EntroAuthClientPlugin,
 } from "@entro314labs/entro-auth-core";
 import type { GoogleProfile } from "@entro314labs/entro-auth-core/social-providers";
-import type { BetterFetch } from "@entro314labs/entro-auth-fetch";
-import { betterFetch, createFetch } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch, createFetch } from "@entro314labs/entro-auth-fetch";
 import type { oneTap as oneTapFromSubpath } from "@entro314labs/entro-auth/plugins/one-tap";
 import { jwtVerify } from "jose";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -23,7 +23,7 @@ vi.mock("@entro314labs/entro-auth-fetch", async (importOriginal) => {
 		await importOriginal<typeof import("@entro314labs/entro-auth-fetch")>();
 	return {
 		...actual,
-		betterFetch: vi.fn(async () => ({
+		entroFetch: vi.fn(async () => ({
 			data: {
 				keys: [
 					{
@@ -151,7 +151,7 @@ describe("one-tap jwksEndpoint override", () => {
 			},
 			plugins: [oneTap()],
 		});
-		vi.mocked(betterFetch).mockClear();
+		vi.mocked(entroFetch).mockClear();
 
 		const response = await auth.handler(
 			new Request("http://localhost:3000/api/auth/one-tap/callback", {
@@ -162,7 +162,7 @@ describe("one-tap jwksEndpoint override", () => {
 		);
 
 		expect(response.status).toBe(200);
-		expect(vi.mocked(betterFetch)).toHaveBeenCalledWith(
+		expect(vi.mocked(entroFetch)).toHaveBeenCalledWith(
 			jwksEndpoint,
 			expect.anything(),
 		);
@@ -1167,8 +1167,8 @@ describe("one-tap Google profile mapping", () => {
 
 /**
  * Declaration emit previously left `getActions`'s `$fetch` parameter
- * un-annotated. With no import of `BetterFetch` in the file, emit had no
- * name to reference and inlined `import("@entro314labs/entro-auth-fetch").BetterFetch`
+ * un-annotated. With no import of `EntroFetch` in the file, emit had no
+ * name to reference and inlined `import("@entro314labs/entro-auth-fetch").EntroFetch`
  * instead, which is not assignable to `EntroAuthClientPlugin`'s
  * `getActions`. As a result, the client lost the `oneTap` action.
  *
@@ -1655,7 +1655,7 @@ describe("oneTapClient nonce", async () => {
 	});
 
 	it("fetches the nonce when the auth client throws on errors", async () => {
-		// With `throw: true`, Better Fetch resolves to the body instead of `{ data, error }`.
+		// With `throw: true`, entro-auth-fetch resolves to the body instead of `{ data, error }`.
 		const $fetch = vi.fn(async (_path: string, init?: { throw?: boolean }) =>
 			init?.throw === false
 				? { data: { nonce: "n".repeat(32) }, error: null }
@@ -1664,7 +1664,7 @@ describe("oneTapClient nonce", async () => {
 		const { oneTap: run } = oneTapClient({
 			clientId: "test-client",
 		}).getActions(
-			$fetch as unknown as BetterFetch,
+			$fetch as unknown as EntroFetch,
 			{} as ClientStore,
 			undefined,
 		);
@@ -1683,7 +1683,7 @@ describe("oneTapClient nonce", async () => {
 		const { oneTap: run } = oneTapClient({
 			clientId: "test-client",
 		}).getActions(
-			$fetch as unknown as BetterFetch,
+			$fetch as unknown as EntroFetch,
 			{} as ClientStore,
 			undefined,
 		);

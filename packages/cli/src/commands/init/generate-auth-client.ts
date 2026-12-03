@@ -30,6 +30,7 @@ export const generateAuthClientConfigCode = async ({
 						isNamedImport: false,
 					},
 				] satisfies ImportGroup[])),
+		// oxlint-disable-next-line unicorn/prefer-array-flat-map -- flatMap infers unknown[] from these tuple unions
 		...Object.values(plugins)
 			.map(({ authClient }) => (!authClient ? [] : authClient.imports))
 			.flat(),

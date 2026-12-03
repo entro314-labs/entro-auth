@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -84,7 +84,7 @@ export const roblox = (options: RobloxOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<RobloxProfile>(
+			const { data: profile, error } = await entroFetch<RobloxProfile>(
 				options.userInfoEndpoint ?? "https://apis.roblox.com/oauth/v1/userinfo",
 				{
 					headers: {

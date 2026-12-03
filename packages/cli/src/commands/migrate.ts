@@ -103,7 +103,7 @@ export async function migrateAction(opts: any) {
 			"->",
 			chalk.magenta(Object.keys(table.fields).join(", ")),
 			chalk.white("fields on"),
-			chalk.yellow(`${table.table}`),
+			chalk.yellow(table.table),
 			chalk.white("table."),
 		);
 	}

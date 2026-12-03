@@ -41,7 +41,7 @@ async function signWithUnknownKey(kid: string) {
 
 function tamperSignature(token: string) {
 	const [header, payload, signature] = token.split(".");
-	const tampered = `${signature![0] === "A" ? "B" : "A"}${signature!.slice(1)}`;
+	const tampered = `${signature!.startsWith("A") ? "B" : "A"}${signature!.slice(1)}`;
 	return `${header}.${payload}.${tampered}`;
 }
 

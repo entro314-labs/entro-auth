@@ -6,11 +6,7 @@ import { Toaster } from "sonner";
 
 export function Providers({ children }: { children: ReactNode }) {
 	return (
-		<ThemeProvider
-			attribute="class"
-			enableSystem={true}
-			disableTransitionOnChange
-		>
+		<ThemeProvider attribute="class" enableSystem disableTransitionOnChange>
 			{children}
 			<Toaster />
 		</ThemeProvider>

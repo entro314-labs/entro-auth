@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { decodeJwt } from "jose";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
@@ -139,7 +139,7 @@ export const line = (options: LineOptions) => {
 			}
 			// Fallback to UserInfo endpoint
 			if (!profile) {
-				const { data } = await betterFetch<LineUserInfo>(userInfoEndpoint, {
+				const { data } = await entroFetch<LineUserInfo>(userInfoEndpoint, {
 					headers: {
 						authorization: `Bearer ${token.accessToken}`,
 					},

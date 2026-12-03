@@ -4,8 +4,8 @@ import type {
 	EntroAuthClientPlugin,
 } from "@entro314labs/entro-auth-core";
 import type {
-	BetterFetch,
-	BetterFetchPlugin,
+	EntroFetch,
+	EntroFetchPlugin,
 } from "@entro314labs/entro-auth-fetch";
 import { getBaseURL } from "../../utils/url";
 import { PACKAGE_VERSION } from "../../version";
@@ -89,7 +89,7 @@ function clearPopupToken(): void {
  * Attaches the popup token as a bearer header when embedded (where the cookie is
  * partitioned), and clears it once the session ends so it can't be reused.
  */
-export const popupBearerFetchPlugin: BetterFetchPlugin = {
+export const popupBearerFetchPlugin: EntroFetchPlugin = {
 	id: "entro-auth-popup-bearer",
 	name: "Popup Bearer",
 	hooks: {
@@ -200,7 +200,7 @@ function waitForPopupResult(
 }
 
 interface SignInPopupDeps {
-	$fetch: BetterFetch;
+	$fetch: EntroFetch;
 	options?: EntroAuthClientOptions | undefined;
 	/** Refreshes the reactive session, as the redirect flow's atom listeners do. */
 	notifySessionSignal: () => void;
@@ -349,7 +349,7 @@ export const oauthPopupClient = () => {
 		$ERROR_CODES: OAUTH_POPUP_ERROR_CODES,
 		fetchPlugins: [popupBearerFetchPlugin],
 		getActions: (
-			$fetch: BetterFetch,
+			$fetch: EntroFetch,
 			$store: ClientStore,
 			options: EntroAuthClientOptions | undefined,
 		) => ({

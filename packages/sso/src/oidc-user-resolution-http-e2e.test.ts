@@ -54,7 +54,7 @@ function storeResponseCookies(response: Response, cookies: CookieJar): void {
 	for (const setCookie of response.headers.getSetCookie()) {
 		const separatorIndex = setCookie.indexOf(";");
 		const cookie =
-			separatorIndex < 0 ? setCookie : setCookie.slice(0, separatorIndex);
+			separatorIndex === -1 ? setCookie : setCookie.slice(0, separatorIndex);
 		const separator = cookie.indexOf("=");
 		if (separator < 1) continue;
 		const name = cookie.slice(0, separator);

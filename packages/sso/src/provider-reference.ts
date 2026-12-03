@@ -51,6 +51,7 @@ function withoutOIDCSecret(
 ): Omit<OIDCConfig, "clientSecret"> | undefined {
 	if (!configuration) return undefined;
 	const result = { ...configuration };
+	// oxlint-disable-next-line unicorn/no-immediate-mutation -- the return type omits clientSecret, so it cannot be set in the literal
 	result.clientSecret = undefined;
 	return result;
 }

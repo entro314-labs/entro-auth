@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 
 import { reddit } from "./reddit";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 const options = {
 	clientId: "reddit-app",
@@ -17,7 +17,7 @@ const options = {
 
 function profileResponse(profile: Record<string, unknown>) {
 	return { data: profile, error: null } as Awaited<
-		ReturnType<typeof betterFetch>
+		ReturnType<typeof entroFetch>
 	>;
 }
 
@@ -32,11 +32,11 @@ function formBody(body: unknown) {
  */
 describe("reddit token requests", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it("exchanges an authorization code with Basic authentication", async () => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "access-token",
 				expires_in: 3600,
@@ -52,7 +52,7 @@ describe("reddit token requests", () => {
 		});
 
 		expect(tokens?.accessToken).toBe("access-token");
-		const [url, init] = mockedBetterFetch.mock.calls[0] ?? [];
+		const [url, init] = mockedEntroFetch.mock.calls[0] ?? [];
 		expect(url).toBe("https://www.reddit.com/api/v1/access_token");
 		const headers = new Headers(init?.headers as HeadersInit | undefined);
 		expect(headers.get("accept")).toBe("text/plain");
@@ -72,7 +72,7 @@ describe("reddit token requests", () => {
 	});
 
 	it("refreshes an access token with Basic authentication", async () => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "refreshed-access-token",
 				expires_in: 3600,
@@ -84,7 +84,7 @@ describe("reddit token requests", () => {
 		const tokens = await reddit(options).refreshAccessToken("refresh-token");
 
 		expect(tokens.accessToken).toBe("refreshed-access-token");
-		const [url, init] = mockedBetterFetch.mock.calls[0] ?? [];
+		const [url, init] = mockedEntroFetch.mock.calls[0] ?? [];
 		expect(url).toBe("https://www.reddit.com/api/v1/access_token");
 		const headers = new Headers(init?.headers as HeadersInit | undefined);
 		expect(headers.get("accept")).toBe("application/json");
@@ -104,11 +104,11 @@ describe("reddit token requests", () => {
 
 describe("reddit.getUserInfo (no provider email)", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it("creates a non-routable placeholder email and never trusts oauth_client_id", async () => {
-		mockedBetterFetch.mockResolvedValue(
+		mockedEntroFetch.mockResolvedValue(
 			profileResponse({
 				id: "reddit-user-1",
 				name: "spez",
@@ -134,7 +134,7 @@ describe("reddit.getUserInfo (no provider email)", () => {
 	it("gives distinct users distinct placeholder emails", async () => {
 		const provider = reddit(options);
 
-		mockedBetterFetch.mockResolvedValue(
+		mockedEntroFetch.mockResolvedValue(
 			profileResponse({
 				id: "user-a",
 				name: "a",
@@ -146,7 +146,7 @@ describe("reddit.getUserInfo (no provider email)", () => {
 		);
 		const a = await provider.getUserInfo({ accessToken: "t-a" } as any);
 
-		mockedBetterFetch.mockResolvedValue(
+		mockedEntroFetch.mockResolvedValue(
 			profileResponse({
 				id: "user-b",
 				name: "b",
@@ -164,7 +164,7 @@ describe("reddit.getUserInfo (no provider email)", () => {
 	});
 
 	it("lets mapProfileToUser supply a real email", async () => {
-		mockedBetterFetch.mockResolvedValue(
+		mockedEntroFetch.mockResolvedValue(
 			profileResponse({
 				id: "reddit-user-2",
 				name: "mapped",

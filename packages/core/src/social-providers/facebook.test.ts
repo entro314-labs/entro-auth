@@ -2,16 +2,16 @@ import { UnsecuredJWT } from "jose";
 import { assertType, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@entro314labs/entro-auth-fetch", () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 
 import { verifyProviderIdToken } from "../oauth2/verify-id-token";
 import type { FacebookLimitedLoginProfile } from "./facebook";
 import { facebook } from "./facebook";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 const options = {
 	clientId: "fb-app",
@@ -24,13 +24,13 @@ function debugTokenResponse(data: {
 	user_id?: string;
 }) {
 	return { data: { data }, error: null } as Awaited<
-		ReturnType<typeof betterFetch>
+		ReturnType<typeof entroFetch>
 	>;
 }
 
 function profileResponse(profile: Record<string, unknown>) {
 	return { data: profile, error: null } as Awaited<
-		ReturnType<typeof betterFetch>
+		ReturnType<typeof entroFetch>
 	>;
 }
 
@@ -49,7 +49,7 @@ function mockGraphResponses(responses: {
 	debug?: ReturnType<typeof debugTokenResponse>;
 	me?: ReturnType<typeof profileResponse>;
 }) {
-	const graphFetch = vi.when(mockedBetterFetch, { onUnmatched: "throw" });
+	const graphFetch = vi.when(mockedEntroFetch, { onUnmatched: "throw" });
 	if (responses.debug) {
 		graphFetch
 			.calledWith("https://graph.facebook.com/debug_token", expect.anything())
@@ -68,7 +68,7 @@ function mockGraphResponses(responses: {
 
 describe("facebook.getUserInfo (opaque access token)", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it("returns the profile for a token bound to the configured app", async () => {
@@ -134,17 +134,17 @@ describe("facebook.getUserInfo (opaque access token)", () => {
 		const provider = facebook(options);
 		const res = await provider.getUserInfo({} as any);
 		expect(res).toBeNull();
-		expect(mockedBetterFetch).not.toHaveBeenCalled();
+		expect(mockedEntroFetch).not.toHaveBeenCalled();
 	});
 });
 
 describe("facebook userInfoEndpoint override", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it("validates the token and reads the profile next to the override", async () => {
-		const graphFetch = vi.when(mockedBetterFetch, { onUnmatched: "throw" });
+		const graphFetch = vi.when(mockedEntroFetch, { onUnmatched: "throw" });
 		graphFetch
 			.calledWith(
 				"https://emulator.example.com/graph/debug_token",
@@ -171,7 +171,7 @@ describe("facebook userInfoEndpoint override", () => {
 	});
 
 	it("resolves debug_token as a sibling when the override ends in a slash", async () => {
-		const graphFetch = vi.when(mockedBetterFetch, { onUnmatched: "throw" });
+		const graphFetch = vi.when(mockedEntroFetch, { onUnmatched: "throw" });
 		graphFetch
 			.calledWith(
 				"https://emulator.example.com/graph/debug_token",
@@ -200,7 +200,7 @@ describe("facebook userInfoEndpoint override", () => {
 
 describe("facebook custom getUserInfo on client id_token sign-in", () => {
 	const expectDebugTokenInput = (inputToken: string) =>
-		expect(mockedBetterFetch).toHaveBeenCalledWith(
+		expect(mockedEntroFetch).toHaveBeenCalledWith(
 			"https://graph.facebook.com/debug_token",
 			expect.objectContaining({
 				query: expect.objectContaining({ input_token: inputToken }),
@@ -208,7 +208,7 @@ describe("facebook custom getUserInfo on client id_token sign-in", () => {
 		);
 
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it("does not resolve identity from an access token issued to another app", async () => {

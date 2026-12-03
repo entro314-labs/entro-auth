@@ -1,13 +1,13 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { PolarProfile } from "./polar";
 import { polar } from "./polar";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 const options = { clientId: "polar-client", clientSecret: "polar-secret" };
 
 /**
@@ -15,7 +15,7 @@ const options = { clientId: "polar-client", clientSecret: "polar-secret" };
  */
 describe("Polar userinfo profiles", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it("uses the userinfo subject for account identity", async () => {
@@ -24,7 +24,7 @@ describe("Polar userinfo profiles", () => {
 			email: "user@example.com",
 			email_verified: true,
 		} satisfies PolarProfile;
-		mockedBetterFetch.mockResolvedValueOnce({ data: profile, error: null });
+		mockedEntroFetch.mockResolvedValueOnce({ data: profile, error: null });
 		const provider = polar(options);
 		const tokens = { accessToken: "polar-access-token" };
 		const result = await provider.getUserInfo(tokens);
@@ -40,7 +40,7 @@ describe("Polar userinfo profiles", () => {
 			sub: "polar-organization",
 			name: "organization-slug",
 		} satisfies PolarProfile;
-		mockedBetterFetch.mockResolvedValueOnce({ data: profile, error: null });
+		mockedEntroFetch.mockResolvedValueOnce({ data: profile, error: null });
 		const result = await polar(options).getUserInfo({ accessToken: "token" });
 
 		expect(result?.user.name).toBe("organization-slug");
@@ -53,7 +53,7 @@ describe("Polar userinfo profiles", () => {
 		"uses an empty local name when name is %s",
 		async (name) => {
 			const profile = { sub: "polar-user", name } satisfies PolarProfile;
-			mockedBetterFetch.mockResolvedValueOnce({ data: profile, error: null });
+			mockedEntroFetch.mockResolvedValueOnce({ data: profile, error: null });
 			const result = await polar(options).getUserInfo({ accessToken: "token" });
 
 			expect(result?.user.name).toBe("");
@@ -63,7 +63,7 @@ describe("Polar userinfo profiles", () => {
 
 	it("lets profile mapping supply an email for a subject-only response", async () => {
 		const profile = { sub: "polar-user" } satisfies PolarProfile;
-		mockedBetterFetch.mockResolvedValueOnce({ data: profile, error: null });
+		mockedEntroFetch.mockResolvedValueOnce({ data: profile, error: null });
 		const mapProfileToUser = vi.fn((claims: PolarProfile) => ({
 			name: "Mapped User",
 			email: `${claims.sub}@example.com`,
@@ -88,7 +88,7 @@ describe("Polar userinfo profiles", () => {
 			email: null,
 			email_verified: null,
 		} satisfies PolarProfile;
-		mockedBetterFetch.mockResolvedValueOnce({ data: profile, error: null });
+		mockedEntroFetch.mockResolvedValueOnce({ data: profile, error: null });
 		const mapProfileToUser = vi.fn(() => ({
 			name: "Mapped User",
 			email: "mapped@example.com",

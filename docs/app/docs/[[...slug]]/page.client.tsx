@@ -54,6 +54,7 @@ function useCopyButton(
 
 	useEffect(() => {
 		return () => {
+			// oxlint-disable-next-line react-hooks/exhaustive-deps -- operationRef is a counter, not a DOM ref; cleanup bumps it to cancel pending work
 			operationRef.current++;
 			if (timeoutRef.current !== null) {
 				window.clearTimeout(timeoutRef.current);

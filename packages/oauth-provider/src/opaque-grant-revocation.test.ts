@@ -235,9 +235,7 @@ describe.each(["sqlite", "postgres", "mysql"] as const)(
 					});
 				const before = new Set((await readRows()).map((row) => row.id));
 				const first = await authorize(server);
-				const [issued] = (await readRows()).filter(
-					(row) => !before.has(row.id),
-				);
+				const issued = (await readRows()).find((row) => !before.has(row.id));
 				const create = ctx.adapter.create.bind(ctx.adapter);
 				const reached = Promise.withResolvers<void>();
 				const released = Promise.withResolvers<void>();

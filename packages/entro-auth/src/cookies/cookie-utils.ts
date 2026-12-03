@@ -1,5 +1,5 @@
 function tryDecode(str: string): string {
-	if (str.indexOf("%") === -1) return str;
+	if (!str.includes("%")) return str;
 	try {
 		return decodeURIComponent(str);
 	} catch {

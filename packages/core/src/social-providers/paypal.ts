@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { decodeJwt } from "jose";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";
@@ -173,7 +173,7 @@ export const paypal = (options: PayPalOptions) => {
 			}
 
 			try {
-				const response = await betterFetch<PayPalProfile>(
+				const response = await entroFetch<PayPalProfile>(
 					appendQueryParams(
 						options.userInfoEndpoint ?? userInfoEndpoint,
 						new URLSearchParams({ schema: "paypalv1.1" }),

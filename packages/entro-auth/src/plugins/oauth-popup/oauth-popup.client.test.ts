@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { BetterFetch } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetch } from "@entro314labs/entro-auth-fetch";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSignInPopup, popupBearerFetchPlugin } from "./client";
 import { OAUTH_POPUP_MESSAGE_TYPE, POPUP_TOKEN_STORAGE_KEY } from "./constants";
@@ -62,7 +62,7 @@ function startPopup() {
 		error: null,
 	});
 	const result = createSignInPopup({
-		$fetch: $fetch as unknown as BetterFetch,
+		$fetch: $fetch as unknown as EntroFetch,
 		options: { baseURL: AUTH_ORIGIN },
 		notifySessionSignal: vi.fn(),
 	})({ provider: "google" });

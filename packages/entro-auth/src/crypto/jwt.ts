@@ -14,7 +14,7 @@ import type { SecretConfig } from "./index";
 export async function signJWT(
 	payload: any,
 	secret: string,
-	expiresIn: number = 3600,
+	expiresIn = 3600,
 ): Promise<string> {
 	const jwt = await new SignJWT(payload)
 		.setProtectedHeader({ alg: "HS256" })
@@ -91,7 +91,7 @@ export async function symmetricEncodeJWT<T extends Record<string, any>>(
 	payload: T,
 	secret: string | SecretConfig,
 	salt: string,
-	expiresIn: number = 3600,
+	expiresIn = 3600,
 ): Promise<string> {
 	const currentSecret = getCurrentSecret(secret);
 	const encryptionSecret = deriveEncryptionSecret(currentSecret, salt);

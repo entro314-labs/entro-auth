@@ -1,20 +1,20 @@
 import { assertType, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 
 import type { TwitterProfile } from "./twitter";
 import { twitter } from "./twitter";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 describe("twitter.getUserInfo", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockReset();
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				data: {
 					id: "twitter-user-1",
@@ -27,7 +27,7 @@ describe("twitter.getUserInfo", () => {
 	});
 
 	it("uses the user id for the placeholder when no confirmed email exists", async () => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: null,
 			error: { message: "Email unavailable" },
 		});
@@ -43,7 +43,7 @@ describe("twitter.getUserInfo", () => {
 	});
 
 	it("keeps a confirmed email", async () => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: { data: { confirmed_email: "user@example.com" } },
 			error: null,
 		});

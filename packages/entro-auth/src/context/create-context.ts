@@ -23,7 +23,7 @@ import type { SocialProviders } from "@entro314labs/entro-auth-core/social-provi
 import { socialProviders } from "@entro314labs/entro-auth-core/social-providers";
 import { generateId } from "@entro314labs/entro-auth-core/utils/id";
 import { findInvalidTrustedProxies } from "@entro314labs/entro-auth-core/utils/ip";
-import defu from "defu";
+import { defu } from "defu";
 import type { Entries } from "type-fest";
 import { checkEndpointConflicts } from "../api";
 import { matchesOriginPattern } from "../auth/trusted-origins";
@@ -399,9 +399,7 @@ Most of the features of Entro Auth will not work correctly.`,
 		skipOriginCheck:
 			options.advanced?.disableOriginCheck !== undefined
 				? options.advanced.disableOriginCheck
-				: isTest()
-					? true
-					: false,
+				: isTest(),
 		runInBackground:
 			options.advanced?.backgroundTasks?.handler ??
 			((p) => {

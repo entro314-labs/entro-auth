@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type {
 	OAuthProvider,
 	ProviderOptions,
@@ -84,7 +84,7 @@ export const reddit = (options: RedditOptions) => {
 				return options.getUserInfo(token);
 			}
 
-			const { data: profile, error } = await betterFetch<RedditProfile>(
+			const { data: profile, error } = await entroFetch<RedditProfile>(
 				options.userInfoEndpoint ?? "https://oauth.reddit.com/api/v1/me",
 				{
 					headers: {

@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { LinearUser } from "./linear";
 import { linear } from "./linear";
@@ -28,14 +28,14 @@ it("joins authorization scopes with commas", async () => {
 });
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 const credentials = {
 	clientId: "provider-client",
 	clientSecret: "provider-secret",
 };
-beforeEach(() => mockedBetterFetch.mockReset());
+beforeEach(() => mockedEntroFetch.mockReset());
 
 /**
  * @see https://github.com/linear/linear/blob/a983882e6ca94ad3d271d61273a50b1d660d1fdb/packages/sdk/src/schema.graphql#L49313-L49317
@@ -54,7 +54,7 @@ describe("linear viewer avatars", () => {
 				createdAt: "2026-01-01T00:00:00.000Z",
 				updatedAt: "2026-01-02T00:00:00.000Z",
 			} satisfies LinearUser;
-			mockedBetterFetch.mockResolvedValueOnce({
+			mockedEntroFetch.mockResolvedValueOnce({
 				data: { data: { viewer } },
 				error: null,
 			});
@@ -88,7 +88,7 @@ describe("linear viewer avatars", () => {
 			createdAt: "2026-01-01T00:00:00.000Z",
 			updatedAt: "2026-01-02T00:00:00.000Z",
 		} satisfies LinearUser;
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: { data: { viewer } },
 			error: null,
 		});

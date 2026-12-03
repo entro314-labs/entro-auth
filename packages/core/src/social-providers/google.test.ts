@@ -2,15 +2,15 @@ import { exportJWK, generateKeyPair, generateSecret, SignJWT } from "jose";
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 vi.mock("@entro314labs/entro-auth-fetch", () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 
 import type { GoogleProfile } from "./google";
 import { google, verifyGoogleIdToken } from "./google";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 const CLIENT_ID = "google-client-id";
 const CLIENT_SECRET = "google-client-secret";
@@ -58,7 +58,7 @@ async function encodeGoogleToken(payload: Record<string, unknown>) {
 
 describe("google hosted domain (hd) enforcement", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	describe("idToken.verifyClaims", () => {
@@ -220,7 +220,7 @@ describe("google hosted domain (hd) enforcement", () => {
 
 describe("verifyGoogleIdToken", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it("verifies an id token without requiring a kid header", async () => {
@@ -228,7 +228,7 @@ describe("verifyGoogleIdToken", () => {
 			{},
 			{ kid: null },
 		);
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: { keys: [publicJWK] },
 		} as never);
 
@@ -247,7 +247,7 @@ describe("verifyGoogleIdToken", () => {
 		const { publicJWK, token } = await createSignedGoogleToken({
 			nbf: Math.floor(Date.now() / 1000) + 5,
 		});
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: { keys: [publicJWK] },
 		} as never);
 
@@ -258,7 +258,7 @@ describe("verifyGoogleIdToken", () => {
 
 	it("reads the key set from a jwksEndpoint override", async () => {
 		const { publicJWK, token } = await createSignedGoogleToken({});
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: { keys: [publicJWK] },
 		} as never);
 
@@ -269,7 +269,7 @@ describe("verifyGoogleIdToken", () => {
 		});
 
 		expect(payload?.sub).toBe("google-user-123");
-		expect(mockedBetterFetch).toHaveBeenCalledWith(
+		expect(mockedEntroFetch).toHaveBeenCalledWith(
 			"https://emulator.example.com/certs",
 			expect.anything(),
 		);
@@ -294,7 +294,7 @@ describe("verifyGoogleIdToken", () => {
 		});
 
 		expect(payload).toBeNull();
-		expect(mockedBetterFetch).not.toHaveBeenCalled();
+		expect(mockedEntroFetch).not.toHaveBeenCalled();
 	});
 });
 

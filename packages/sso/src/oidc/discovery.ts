@@ -16,8 +16,8 @@ import {
 	classifyHost,
 	isPublicRoutableHost,
 } from "@entro314labs/entro-auth-core/utils/host";
-import type { BetterFetchOption } from "@entro314labs/entro-auth-fetch";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchOption } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { createRemoteJWKSet, customFetch } from "jose";
 import type { OIDCConfig } from "../types";
 import type {
@@ -38,7 +38,7 @@ type OIDCEndpointName =
 
 type OIDCConfigEndpointName = OIDCEndpointName | "authorizationEndpoint";
 
-type OIDCEndpointFetchOptions = Omit<BetterFetchOption, "redirect">;
+type OIDCEndpointFetchOptions = Omit<EntroFetchOption, "redirect">;
 
 function isHttpRedirectStatus(status: number): boolean {
 	return status >= 300 && status < 400;
@@ -351,7 +351,7 @@ export async function fetchOIDCEndpoint<T>(
 
 	let redirectLocation: string | null = null;
 	const { onError, ...fetchOptions } = options;
-	const response = await betterFetch<T>(endpoint, {
+	const response = await entroFetch<T>(endpoint, {
 		...fetchOptions,
 		redirect: "manual",
 		onError: async (context) => {
@@ -518,7 +518,7 @@ export async function fetchDiscoveryDocument(
 			throw error;
 		}
 
-		// betterFetch throws AbortError on timeout (not returned as response.error)
+		// entroFetch throws AbortError on timeout (not returned as response.error)
 		// Check error.name since message varies by runtime
 		if (error instanceof Error && error.name === "AbortError") {
 			throw new DiscoveryError(

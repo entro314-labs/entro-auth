@@ -1,16 +1,16 @@
-import type { BetterFetchResponse } from "@entro314labs/entro-auth-fetch";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchResponse } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { assertType, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
 import { logger } from "../env";
 import type { CloudflareOptions, CloudflareProfile } from "./cloudflare";
 import { cloudflare } from "./cloudflare";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 type CloudflareUserResponse = {
 	success: boolean;
@@ -20,7 +20,7 @@ type CloudflareUserResponse = {
 
 function userResponse(
 	profile: CloudflareProfile,
-): BetterFetchResponse<CloudflareUserResponse> {
+): EntroFetchResponse<CloudflareUserResponse> {
 	return {
 		data: {
 			success: true,
@@ -116,7 +116,7 @@ it.each([
 ] as const)(
 	"uses $name for Cloudflare refresh authentication",
 	async ({ authentication }) => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "access-token",
 				token_type: "Bearer",
@@ -131,7 +131,7 @@ it.each([
 			...authentication,
 		}).refreshAccessToken("refresh-token");
 
-		const [url, init] = mockedBetterFetch.mock.calls[0]!;
+		const [url, init] = mockedEntroFetch.mock.calls[0]!;
 		expect(url).toBe("https://dash.cloudflare.com/oauth2/token");
 		expect(
 			new Headers(init?.headers as HeadersInit | undefined).get(
@@ -149,7 +149,7 @@ it.each([
 
 describe("cloudflare.getUserInfo", () => {
 	it("maps the Cloudflare profile without redefining provider identity", async () => {
-		mockedBetterFetch.mockResolvedValueOnce(
+		mockedEntroFetch.mockResolvedValueOnce(
 			userResponse({
 				id: "cloudflare-user-1",
 				email: "user@example.com",
@@ -181,7 +181,7 @@ describe("cloudflare.getUserInfo", () => {
 	});
 
 	it("uses the email as the display name when Cloudflare omits both names", async () => {
-		mockedBetterFetch.mockResolvedValueOnce(
+		mockedEntroFetch.mockResolvedValueOnce(
 			userResponse({
 				id: "cloudflare-user-2",
 				email: "nameless@example.com",
@@ -208,7 +208,7 @@ describe("cloudflare.getUserInfo", () => {
 					status: 500,
 					statusText: "Internal Server Error",
 				},
-			} satisfies BetterFetchResponse<CloudflareUserResponse>,
+			} satisfies EntroFetchResponse<CloudflareUserResponse>,
 		},
 		{
 			name: "Cloudflare reports an error",
@@ -219,7 +219,7 @@ describe("cloudflare.getUserInfo", () => {
 					result: null,
 				},
 				error: null,
-			} satisfies BetterFetchResponse<CloudflareUserResponse>,
+			} satisfies EntroFetchResponse<CloudflareUserResponse>,
 		},
 		{
 			name: "Cloudflare omits the profile",
@@ -230,11 +230,11 @@ describe("cloudflare.getUserInfo", () => {
 					result: null,
 				},
 				error: null,
-			} satisfies BetterFetchResponse<CloudflareUserResponse>,
+			} satisfies EntroFetchResponse<CloudflareUserResponse>,
 		},
 	])("returns null when $name", async ({ response }) => {
 		const loggerError = vi.spyOn(logger, "error").mockImplementation(() => {});
-		mockedBetterFetch.mockResolvedValueOnce(response);
+		mockedEntroFetch.mockResolvedValueOnce(response);
 
 		const provider = cloudflare({
 			clientId: "cloudflare-client",

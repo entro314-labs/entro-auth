@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { decodeJwt } from "jose";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";
@@ -106,12 +106,9 @@ export const paybin = (options: PaybinOptions) => {
 			if (!token.accessToken) {
 				return null;
 			}
-			const { data: user } = await betterFetch<PaybinProfile>(
-				userInfoEndpoint,
-				{
-					headers: { Authorization: `Bearer ${token.accessToken}` },
-				},
-			);
+			const { data: user } = await entroFetch<PaybinProfile>(userInfoEndpoint, {
+				headers: { Authorization: `Bearer ${token.accessToken}` },
+			});
 			if (typeof user?.sub !== "string" || !user.sub) {
 				return null;
 			}

@@ -1,8 +1,8 @@
 import type {
 	GenerateIdFn,
 	LiteralString,
+	GenericEndpointContext,
 } from "@entro314labs/entro-auth-core";
-import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import { runWithTransaction } from "@entro314labs/entro-auth-core/context";
 import {

@@ -954,7 +954,7 @@ export const getNormalTestSuiteTests = (
 		},
 		"findMany - should find many with join and limit": async () => {
 			const users: User[] = [];
-			const sessionsByUser: Map<string, Session[]> = new Map();
+			const sessionsByUser = new Map<string, Session[]>();
 
 			for (let i = 0; i < 5; i++) {
 				const user = await adapter.create<User>({
@@ -1218,7 +1218,7 @@ export const getNormalTestSuiteTests = (
 			});
 
 			expect(result[0]!.numericField).toBeGreaterThan(
-				result[result.length - 1]!.numericField,
+				result.at(-1)!.numericField,
 			);
 			result.forEach((user) => {
 				expect(user.session.length).toBeGreaterThan(0);
@@ -2769,7 +2769,7 @@ export const getNormalTestSuiteTests = (
 				});
 				users.push(user);
 			}
-			const sessionsByUser: Map<string, Session[]> = new Map();
+			const sessionsByUser = new Map<string, Session[]>();
 			for (const user of users) {
 				sessionsByUser.set(user.id, []);
 				for (let i = 0; i < 5; i++) {
@@ -2795,8 +2795,8 @@ export const getNormalTestSuiteTests = (
 		},
 		"findMany - should be able to perform a complex limited join": async () => {
 			const users: User[] = [];
-			const sessionsByUser: Map<string, Session[]> = new Map();
-			const accountsByUser: Map<string, Account[]> = new Map();
+			const sessionsByUser = new Map<string, Session[]>();
+			const accountsByUser = new Map<string, Account[]>();
 			for (let i = 0; i < 5; i++) {
 				const user = await adapter.create<User>({
 					model: "user",
@@ -3563,9 +3563,9 @@ type TestKeys = Partial<
 	Record<keyof ReturnType<typeof getNormalTestSuiteTests>, boolean>
 >;
 
-export const enableJoinTests = getTestKeys().reduce((acc, test) => {
+export const enableJoinTests = getTestKeys().reduce<TestKeys>((acc, test) => {
 	if (test.includes("join")) {
 		acc[test as keyof TestKeys] = false;
 	}
 	return acc;
-}, {} as TestKeys);
+}, {});

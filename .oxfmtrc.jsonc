@@ -4,6 +4,8 @@
 // where they come from: Node built-ins, packages, internal aliases, parent
 // directories, then the current one. No blank lines are added between groups.
 //
+// package.json files are sorted, scripts alphabetically.
+//
 // Markdown and MDX are formatted by remark (docs), and YAML is left as it is.
 {
 	"$schema": "./node_modules/oxfmt/configuration_schema.json",
@@ -15,6 +17,10 @@
 	"trailingComma": "all",
 	"semi": true,
 	"arrowParens": "always",
+	"endOfLine": "lf",
+	"insertFinalNewline": true,
+	// Keep an object inline or multiline as its author wrote it.
+	"objectWrap": "preserve",
 	"ignorePatterns": [
 		"**/build",
 		"**/.tsc",
@@ -44,7 +50,9 @@
 			"unknown"
 		]
 	},
-	"sortPackageJson": false,
+	"sortPackageJson": {
+		"sortScripts": true
+	},
 	"overrides": [
 		{
 			"files": ["**/*.json"],

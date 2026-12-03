@@ -1,5 +1,5 @@
 import type { OAuth2Tokens } from "@entro314labs/entro-auth-core/oauth2";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type {
 	BaseOAuthProviderOptions,
 	GenericOAuthConfig,
@@ -65,7 +65,7 @@ export function hubspot(
 			return null;
 		}
 
-		const { data: profile, error } = await betterFetch<HubSpotProfile>(
+		const { data: profile, error } = await entroFetch<HubSpotProfile>(
 			"https://api.hubapi.com/oauth/v1/access-tokens/:token",
 			{
 				params: {

@@ -1,6 +1,6 @@
 "use client";
 import type { MouseEventHandler } from "react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function useCopyButton(
 	onCopy: () => void | Promise<void>,
@@ -8,7 +8,7 @@ export function useCopyButton(
 	const [checked, setChecked] = useState(false);
 	const timeoutRef = useRef<number | null>(null);
 
-	const onClick: MouseEventHandler = useEffectEvent(() => {
+	const onClick: MouseEventHandler = () => {
 		if (timeoutRef.current) window.clearTimeout(timeoutRef.current);
 		const res = Promise.resolve(onCopy());
 
@@ -18,7 +18,7 @@ export function useCopyButton(
 				setChecked(false);
 			}, 1500);
 		});
-	});
+	};
 
 	// Avoid updates after being unmounted
 	useEffect(() => {

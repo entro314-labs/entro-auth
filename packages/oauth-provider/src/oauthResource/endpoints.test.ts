@@ -840,7 +840,7 @@ describe("resource admin CRUD — signingAlgorithm validation (bug #10)", () => 
 });
 
 describe("path-param decoding for URI-valued identifiers", () => {
-	// better-call 1.3.5 does NOT decode URL path params (tryDecode is only
+	// entro-auth-call does NOT decode URL path params (tryDecode is only
 	// wired into cookie parsing). Even though the admin endpoints are
 	// SERVER_ONLY today, callers that wrap them (for example a hand-rolled
 	// HTTP exposure that forwards raw URL segments, or a UI router that

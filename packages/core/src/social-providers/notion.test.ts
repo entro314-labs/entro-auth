@@ -1,17 +1,17 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { NotionProfile } from "./notion";
 import { notion } from "./notion";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 const credentials = {
 	clientId: "provider-client",
 	clientSecret: "provider-secret",
 };
-beforeEach(() => mockedBetterFetch.mockReset());
+beforeEach(() => mockedEntroFetch.mockReset());
 
 /**
  * @see https://developers.notion.com/reference/user
@@ -30,7 +30,7 @@ describe("notion owner profiles", () => {
 				avatar_url,
 				person: { email: "owner@example.com", email_verified: true },
 			} satisfies NotionProfile;
-			mockedBetterFetch.mockResolvedValueOnce({
+			mockedEntroFetch.mockResolvedValueOnce({
 				data: { bot: { owner: { user: owner } } },
 				error: null,
 			});
@@ -59,7 +59,7 @@ describe("notion owner profiles", () => {
 			expect(provider.accountSubject({ tokens, profile: owner })).toBe(
 				"notion-owner",
 			);
-			expect(mockedBetterFetch).toHaveBeenCalledWith(
+			expect(mockedEntroFetch).toHaveBeenCalledWith(
 				"https://api.notion.com/v1/users/me",
 				expect.objectContaining({
 					headers: expect.objectContaining({ "Notion-Version": "2022-06-28" }),
@@ -73,7 +73,7 @@ describe("notion owner profiles", () => {
 			object: "user",
 			id: "notion-owner",
 		} satisfies NotionProfile;
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: { bot: { owner: { user: owner } } },
 			error: null,
 		});

@@ -106,14 +106,14 @@ export const multiSession = (options?: MultiSessionConfig | undefined) => {
 					const validSessions = sessions.filter(
 						(session) => session && session.session.expiresAt > new Date(),
 					);
-					const uniqueUserSessions = validSessions.reduce(
+					const uniqueUserSessions = validSessions.reduce<typeof validSessions>(
 						(acc, session) => {
-							if (!acc.find((s) => s.user.id === session.user.id)) {
+							if (!acc.some((s) => s.user.id === session.user.id)) {
 								acc.push(session);
 							}
 							return acc;
 						},
-						[] as typeof validSessions,
+						[],
 					);
 					return ctx.json(
 						uniqueUserSessions.map((item) => ({

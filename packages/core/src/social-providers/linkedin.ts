@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -78,7 +78,7 @@ export const linkedin = (options: LinkedInOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<LinkedInProfile>(
+			const { data: profile, error } = await entroFetch<LinkedInProfile>(
 				options.userInfoEndpoint ?? "https://api.linkedin.com/v2/userinfo",
 				{
 					method: "GET",

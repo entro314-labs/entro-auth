@@ -305,7 +305,7 @@ async function generateAction(opts: any) {
 					message: `The file ${
 						schema.fileName
 					} already exists. Do you want to ${chalk.yellow(
-						`${schema.overwrite ? "overwrite" : "append"}`,
+						schema.overwrite ? "overwrite" : "append",
 					)} the schema to the file?`,
 				},
 				{

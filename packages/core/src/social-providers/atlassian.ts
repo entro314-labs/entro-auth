@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
@@ -106,7 +106,7 @@ export const atlassian = (options: AtlassianOptions) => {
 			}
 
 			try {
-				const { data: profile } = await betterFetch<{
+				const { data: profile } = await entroFetch<{
 					account_id: string;
 					name: string;
 					email?: string | undefined;

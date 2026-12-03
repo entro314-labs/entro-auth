@@ -2,7 +2,7 @@ import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
 import { getCurrentAuthEndpointContext } from "@entro314labs/entro-auth-core/context";
 import { defineErrorCodes } from "@entro314labs/entro-auth-core/utils/error-codes";
 import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { APIError } from "../../api";
 import { isAPIError } from "../../utils/is-api-error";
 import { PACKAGE_VERSION } from "../../version";
@@ -58,7 +58,7 @@ export async function isPasswordCompromised(
 		).toUpperCase();
 		const prefix = sha1Hash.substring(0, 5);
 		const suffix = sha1Hash.substring(5);
-		const { data, error } = await betterFetch<string>(
+		const { data, error } = await entroFetch<string>(
 			`https://api.pwnedpasswords.com/range/${prefix}`,
 			{
 				headers: {

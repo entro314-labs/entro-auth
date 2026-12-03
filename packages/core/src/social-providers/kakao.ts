@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { createRemoteJWKSet, decodeJwt } from "jose";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
@@ -226,7 +226,7 @@ export const kakao = (options: KakaoOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<KakaoProfile>(
+			const { data: profile, error } = await entroFetch<KakaoProfile>(
 				options.userInfoEndpoint ?? "https://kapi.kakao.com/v2/user/me",
 				{
 					headers: {

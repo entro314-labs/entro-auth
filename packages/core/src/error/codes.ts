@@ -1,3 +1,4 @@
+// oxlint-disable-next-line import/no-empty-named-blocks -- keeps the module referenced for the augmentation below
 import type {} from "@entro314labs/entro-auth-core";
 import { defineErrorCodes } from "../utils/error-codes";
 

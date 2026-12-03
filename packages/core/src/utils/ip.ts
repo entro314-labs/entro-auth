@@ -223,14 +223,14 @@ export function normalizeIP(
  */
 function ipToBytes(ip: string): Uint8Array | null {
 	if (isIPv4(ip)) {
-		return Uint8Array.from(ip.split(".").map((octet) => Number(octet)));
+		return Uint8Array.from(ip.split(".").map(Number));
 	}
 	if (!isIPv6(ip)) {
 		return null;
 	}
 	const mapped = extractIPv4FromMapped(ip);
 	if (mapped) {
-		return Uint8Array.from(mapped.split(".").map((octet) => Number(octet)));
+		return Uint8Array.from(mapped.split(".").map(Number));
 	}
 	const groups = expandIPv6(ip);
 	const bytes = new Uint8Array(16);
@@ -284,7 +284,7 @@ function matchesCIDR(
 	}
 	let bitsRemaining = net.prefix;
 	for (let i = 0; i < ipBytes.length && bitsRemaining > 0; i++) {
-		const take = bitsRemaining >= 8 ? 8 : bitsRemaining;
+		const take = Math.min(8, bitsRemaining);
 		const mask = take === 8 ? 0xff : (0xff << (8 - take)) & 0xff;
 		if (((ipBytes[i] ?? 0) & mask) !== ((net.bytes[i] ?? 0) & mask)) {
 			return false;

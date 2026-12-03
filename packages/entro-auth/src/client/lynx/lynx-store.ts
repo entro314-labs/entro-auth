@@ -65,6 +65,7 @@ export function useStore<SomeStore extends Store>(
 			return listenKeys(store as any, keys, emitChange);
 		}
 		return store.listen(emitChange);
+		// oxlint-disable-next-line react-hooks/exhaustive-deps -- the caller passes the dependency list
 	}, deps);
 
 	const get = () => snapshotRef.current as StoreValue<SomeStore>;

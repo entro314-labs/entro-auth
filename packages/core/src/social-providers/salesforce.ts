@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
@@ -129,7 +129,7 @@ export const salesforce = (options: SalesforceOptions) => {
 			}
 
 			try {
-				const { data: user } = await betterFetch<SalesforceProfile>(
+				const { data: user } = await entroFetch<SalesforceProfile>(
 					options.userInfoEndpoint ?? userInfoEndpoint,
 					{
 						headers: {

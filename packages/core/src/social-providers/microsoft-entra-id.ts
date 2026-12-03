@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { decodeJwt, importJWK } from "jose";
 import { logger } from "../env";
 import { APIError, EntroAuthError } from "../error";
@@ -294,7 +294,7 @@ export const microsoft = (options: MicrosoftOptions) => {
 			}
 			const profilePhotoSize = options.profilePhotoSize || 48;
 			if (!options.disableProfilePhoto && token.accessToken) {
-				await betterFetch<ArrayBuffer>(
+				await entroFetch<ArrayBuffer>(
 					`https://graph.microsoft.com/v1.0/me/photos/${profilePhotoSize}x${profilePhotoSize}/$value`,
 					{
 						headers: {
@@ -329,11 +329,11 @@ export const microsoft = (options: MicrosoftOptions) => {
 			const emailVerified =
 				user.email_verified !== undefined
 					? (parseStringBoolean(user.email_verified) ?? false)
-					: user.email &&
-						  (user.verified_primary_email?.includes(user.email) ||
-								user.verified_secondary_email?.includes(user.email))
-						? true
-						: false;
+					: Boolean(
+							user.email &&
+							(user.verified_primary_email?.includes(user.email) ||
+								user.verified_secondary_email?.includes(user.email)),
+						);
 			return {
 				user: {
 					name: user.name,

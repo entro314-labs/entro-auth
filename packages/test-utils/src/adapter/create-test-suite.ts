@@ -426,7 +426,7 @@ export const createTestSuite = <
 			 */
 			const applyOptionsAndMigrate = async (
 				options: EntroAuthOptions | Partial<EntroAuthOptions>,
-				forceMigrate: boolean = false,
+				forceMigrate = false,
 			): Promise<EntroAuthOptions> => {
 				const finalOptions = deepmerge(
 					config?.defaultEntroAuthOptions || {},
@@ -633,6 +633,7 @@ export const createTestSuite = <
 			};
 
 			const additionalOptions = { ...options };
+			// oxlint-disable-next-line unicorn/no-immediate-mutation -- spreading the generic options and overriding in the literal loses their type
 			additionalOptions.disableTests = undefined;
 
 			const fullTests = tests(

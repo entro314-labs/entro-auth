@@ -1894,15 +1894,15 @@ describe("api-key", async () => {
 			});
 
 			// Filter to only named keys for comparison
-			const ascNamed = ascResult.apiKeys.filter((k) =>
+			const ascFirst = ascResult.apiKeys.find((k) =>
 				k.name?.includes("-sort-test"),
 			);
-			const descNamed = descResult.apiKeys.filter((k) =>
+			const descFirst = descResult.apiKeys.find((k) =>
 				k.name?.includes("-sort-test"),
 			);
 
-			expect(ascNamed[0]!.name).toBe("aaa-sort-test");
-			expect(descNamed[0]!.name).toBe("zzz-sort-test");
+			expect(ascFirst!.name).toBe("aaa-sort-test");
+			expect(descFirst!.name).toBe("zzz-sort-test");
 		});
 
 		it("should combine sorting with pagination", async () => {

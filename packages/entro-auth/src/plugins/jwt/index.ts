@@ -378,13 +378,13 @@ export const jwt = <O extends JwtOptions>(options?: O) => {
 								ctx.context.responseHeaders?.get(
 									"access-control-expose-headers",
 								) || "";
-							const headersSet = new Set(
-								exposedHeaders
+							const headersSet = new Set([
+								...exposedHeaders
 									.split(",")
 									.map((header) => header.trim())
 									.filter(Boolean),
-							);
-							headersSet.add("set-auth-jwt");
+								"set-auth-jwt",
+							]);
 							ctx.setHeader("set-auth-jwt", jwt);
 							ctx.setHeader(
 								"Access-Control-Expose-Headers",

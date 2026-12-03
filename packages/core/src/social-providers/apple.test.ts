@@ -13,16 +13,16 @@ import { assertType, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GenericEndpointContext } from "../types";
 
 vi.mock("@entro314labs/entro-auth-fetch", () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 
 import { verifyProviderIdToken } from "../oauth2";
 import type { AppleProfile } from "./apple";
 import { apple } from "./apple";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 async function createSignedAppleToken(payloadNonce: string) {
 	const { publicKey, privateKey } = await generateKeyPair("RS256", {
@@ -50,10 +50,10 @@ async function createSignedAppleToken(payloadNonce: string) {
 }
 
 function mockAppleJwks(publicJWK: JWK) {
-	mockedBetterFetch.mockResolvedValueOnce({
+	mockedEntroFetch.mockResolvedValueOnce({
 		data: { keys: [publicJWK] },
 		error: null,
-	} as Awaited<ReturnType<typeof betterFetch>>);
+	} as Awaited<ReturnType<typeof entroFetch>>);
 }
 
 function codeChallenge(codeVerifier: string) {
@@ -100,16 +100,16 @@ describe("apple.createAuthorizationURL", () => {
 
 describe("apple client secret signed from the key", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
-		mockedBetterFetch.mockResolvedValue({
+		mockedEntroFetch.mockReset();
+		mockedEntroFetch.mockResolvedValue({
 			data: { access_token: "access", token_type: "bearer" },
 			error: null,
-		} as Awaited<ReturnType<typeof betterFetch>>);
+		} as Awaited<ReturnType<typeof entroFetch>>);
 	});
 
 	/** The `client_secret` each token request so far was sent with. */
 	const secretsSent = () =>
-		mockedBetterFetch.mock.calls.map(([, request]) =>
+		mockedEntroFetch.mock.calls.map(([, request]) =>
 			(request?.body as URLSearchParams).get("client_secret"),
 		);
 
@@ -210,7 +210,7 @@ describe("apple client secret signed from the key", () => {
 
 describe("apple id_token verification", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it("accepts a matching raw nonce", async () => {

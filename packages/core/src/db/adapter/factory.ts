@@ -919,6 +919,7 @@ export const createAdapterFactory =
 					logger.warn(
 						`[${config.adapterName}] - You are trying to create a record with an id. This is not allowed as we handle id generation for you, unless you pass in the \`forceAllowId\` parameter. The id will be ignored.`,
 					);
+					// oxlint-disable-next-line unicorn/error-message -- the Error only captures a stack trace
 					const err = new Error();
 					const stack = err.stack
 						?.split("\n")

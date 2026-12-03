@@ -1773,8 +1773,8 @@ describe("oauth register - protected dynamic registration", async () => {
 	/**
 	 * @see https://github.com/better-auth/better-auth/issues/9012
 	 */
-	it("passes through an APIError from another copy of better-call", async () => {
-		// Stands in for an APIError from a second better-call install, which
+	it("passes through an APIError from another copy of entro-auth-call", async () => {
+		// Stands in for an APIError from a second entro-auth-call install, which
 		// fails `instanceof` against this package's copy.
 		const foreignAPIError = Object.assign(new Error("tenant suspended"), {
 			name: "APIError",

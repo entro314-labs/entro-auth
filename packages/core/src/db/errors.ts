@@ -28,7 +28,6 @@ const SQLITE_CONSTRAINT_MESSAGE_CODES = new Set([
 	"SQLITE_CONSTRAINT",
 	"PROXY_ERROR",
 ]);
-const SQLITE_UNIQUE_MESSAGE_PATTERN = /UNIQUE constraint failed/;
 
 function hasUniqueViolation(error: unknown, seen: Set<object>): boolean {
 	if (typeof error !== "object" || error === null || seen.has(error)) {
@@ -55,7 +54,7 @@ function hasUniqueViolation(error: unknown, seen: Set<object>): boolean {
 	}
 	if (typeof message !== "string") return false;
 	if (typeof code === "string" && SQLITE_CONSTRAINT_MESSAGE_CODES.has(code)) {
-		return SQLITE_UNIQUE_MESSAGE_PATTERN.test(message);
+		return message.includes("UNIQUE constraint failed");
 	}
 	// Any other driver code names the failure, and its message can echo user input.
 	if (code !== undefined && code !== null) return false;

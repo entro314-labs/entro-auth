@@ -17,7 +17,7 @@ function sanitize(input: string): string {
 
 const html = (
 	options: EntroAuthOptions,
-	code: string = "Unknown",
+	code = "Unknown",
 	description: string | null = null,
 ) => {
 	const custom = options.onAPIError?.customizeDefaultErrorPage;
@@ -401,7 +401,7 @@ export const error = createAuthEndpoint(
 		const unsanitizedDescription =
 			url.searchParams.get("error_description") || null;
 
-		const isValid = /^[\'A-Za-z0-9_-]+$/.test(unsanitizedCode || "");
+		const isValid = /^['A-Za-z0-9_-]+$/.test(unsanitizedCode || "");
 		const safeCode = isValid ? unsanitizedCode : "UNKNOWN";
 		const safeDescription = unsanitizedDescription
 			? sanitize(unsanitizedDescription)

@@ -373,7 +373,7 @@ describe("initAction", () => {
 			expect(writeFileIndices.length).toBeGreaterThan(0);
 			expect(firstInstallIndex).toBeGreaterThanOrEqual(0);
 
-			const lastWriteFileIndex = writeFileIndices[writeFileIndices.length - 1]!;
+			const lastWriteFileIndex = writeFileIndices.at(-1)!;
 			expect(lastWriteFileIndex).toBeLessThan(firstInstallIndex);
 		},
 	);

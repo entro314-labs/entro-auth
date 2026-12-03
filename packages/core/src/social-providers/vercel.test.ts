@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { CLIENT_ASSERTION_TYPE } from "../oauth2";
 import { vercel } from "./vercel";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 const clientId = "vercel-client";
 const tokenEndpoint = "https://api.vercel.com/login/oauth/token";
 const oidcAssertionType =
@@ -20,8 +20,8 @@ const callback = {
 };
 
 beforeEach(() => {
-	mockedBetterFetch.mockReset();
-	mockedBetterFetch.mockResolvedValue({
+	mockedEntroFetch.mockReset();
+	mockedEntroFetch.mockResolvedValue({
 		data: {
 			access_token: "access-token",
 			token_type: "Bearer",
@@ -38,7 +38,7 @@ describe("Vercel token endpoint authentication", () => {
 		const tokens = await provider.validateAuthorizationCode(callback);
 
 		expect(tokens.accessToken).toBe("access-token");
-		const [url, init] = mockedBetterFetch.mock.calls[0]!;
+		const [url, init] = mockedEntroFetch.mock.calls[0]!;
 		expect(url).toBe(tokenEndpoint);
 		expect(Object.fromEntries(init?.body as URLSearchParams)).toEqual({
 			grant_type: "authorization_code",
@@ -83,7 +83,7 @@ describe("Vercel token endpoint authentication", () => {
 		for (const assertion of ["first-oidc-token", "second-oidc-token"]) {
 			const tokens = await provider.validateAuthorizationCode(callback);
 			expect(tokens.accessToken).toBe("access-token");
-			const [requestUrl, init] = mockedBetterFetch.mock.lastCall!;
+			const [requestUrl, init] = mockedEntroFetch.mock.lastCall!;
 			expect(requestUrl).toBe(tokenEndpoint);
 			expect(init?.method).toBe("POST");
 			expect(Object.fromEntries(init?.body as URLSearchParams)).toEqual({
@@ -115,7 +115,7 @@ describe("Vercel token endpoint authentication", () => {
 		await expect(provider.validateAuthorizationCode(callback)).rejects.toBe(
 			error,
 		);
-		expect(mockedBetterFetch).not.toHaveBeenCalled();
+		expect(mockedEntroFetch).not.toHaveBeenCalled();
 	});
 
 	it("supports managed private key assertions through the shared strategy", async () => {
@@ -132,7 +132,7 @@ describe("Vercel token endpoint authentication", () => {
 			tokenEndpoint,
 			grantType: "authorization_code",
 		});
-		const [, init] = mockedBetterFetch.mock.calls[0]!;
+		const [, init] = mockedEntroFetch.mock.calls[0]!;
 		const body = init?.body as URLSearchParams;
 		expect(body.get("client_id")).toBe(clientId);
 		expect(body.get("client_assertion")).toBe("signed-client-assertion");
@@ -158,7 +158,7 @@ describe("Vercel token endpoint authentication", () => {
 				`Vercel ${method} token endpoint authentication cannot be combined with clientSecret`,
 			);
 			expect(getClientAssertion).not.toHaveBeenCalled();
-			expect(mockedBetterFetch).not.toHaveBeenCalled();
+			expect(mockedEntroFetch).not.toHaveBeenCalled();
 		},
 	);
 
@@ -168,7 +168,7 @@ describe("Vercel token endpoint authentication", () => {
 			expect(() => vercel({ clientId, tokenEndpointAuth: { method } })).toThrow(
 				`Vercel ${method} token endpoint authentication requires clientSecret`,
 			);
-			expect(mockedBetterFetch).not.toHaveBeenCalled();
+			expect(mockedEntroFetch).not.toHaveBeenCalled();
 		},
 	);
 
@@ -187,6 +187,6 @@ describe("Vercel token endpoint authentication", () => {
 		await expect(provider.validateAuthorizationCode(callback)).rejects.toThrow(
 			"client_assertion and client_assertion_type must both be provided",
 		);
-		expect(mockedBetterFetch).not.toHaveBeenCalled();
+		expect(mockedEntroFetch).not.toHaveBeenCalled();
 	});
 });

@@ -1435,8 +1435,9 @@ describe("lastLoginMethod", async () => {
 		});
 
 		it("should handle complex GDPR consent logic", async () => {
-			const userConsents = new Map<string, boolean>();
-			userConsents.set("test-gdpr@example.com", true);
+			const userConsents = new Map<string, boolean>([
+				["test-gdpr@example.com", true],
+			]);
 
 			const { client, cookieSetter } = await getTestInstance(
 				{

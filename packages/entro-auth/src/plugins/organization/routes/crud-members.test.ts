@@ -735,7 +735,7 @@ describe("activeMemberRole", async () => {
 			},
 		});
 
-		if (i == 0) {
+		if (i === 0) {
 			selectedUserId = user.id;
 		}
 

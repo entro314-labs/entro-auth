@@ -23,25 +23,8 @@ function mergeTableIndexes(
 }
 
 const buildAuthTables = (options: EntroAuthOptions): EntroAuthDBSchema => {
-	const pluginSchema = (options.plugins ?? []).reduce(
-		(acc, plugin) => {
-			const schema = plugin.schema;
-			if (!schema) return acc;
-			for (const [key, value] of Object.entries(schema)) {
-				acc[key] = {
-					fields: {
-						...acc[key]?.fields,
-						...value.fields,
-					},
-					indexes: mergeTableIndexes(acc[key]?.indexes, value.indexes),
-					modelName: value.modelName || key,
-					disableMigrations:
-						value.disableMigration ?? acc[key]?.disableMigrations,
-				};
-			}
-			return acc;
-		},
-		{} as Record<
+	const pluginSchema = (options.plugins ?? []).reduce<
+		Record<
 			string,
 			{
 				fields: Record<string, DBFieldAttribute>;
@@ -49,8 +32,24 @@ const buildAuthTables = (options: EntroAuthOptions): EntroAuthDBSchema => {
 				modelName: string;
 				disableMigrations?: boolean | undefined;
 			}
-		>,
-	);
+		>
+	>((acc, plugin) => {
+		const schema = plugin.schema;
+		if (!schema) return acc;
+		for (const [key, value] of Object.entries(schema)) {
+			acc[key] = {
+				fields: {
+					...acc[key]?.fields,
+					...value.fields,
+				},
+				indexes: mergeTableIndexes(acc[key]?.indexes, value.indexes),
+				modelName: value.modelName || key,
+				disableMigrations:
+					value.disableMigration ?? acc[key]?.disableMigrations,
+			};
+		}
+		return acc;
+	}, {});
 
 	const shouldAddRateLimitTable = options.rateLimit?.storage === "database";
 	const rateLimitTable = {

@@ -1,10 +1,10 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { assertType, expect, expectTypeOf, it, vi } from "vitest";
 import type { DiscordProfile } from "./discord";
 import { discord } from "./discord";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
 /**
@@ -20,7 +20,7 @@ it("accepts Discord identity profiles without optional fields", async () => {
 	};
 	const imageURL = "https://cdn.discordapp.com/embed/avatars/2.png";
 	assertType<DiscordProfile>({ ...profile, image_url: imageURL });
-	vi.mocked(betterFetch).mockResolvedValueOnce({ data: profile, error: null });
+	vi.mocked(entroFetch).mockResolvedValueOnce({ data: profile, error: null });
 	const provider = discord({
 		clientId: "discord-app",
 		disableDefaultScope: true,

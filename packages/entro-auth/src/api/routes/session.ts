@@ -50,7 +50,7 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 							content: {
 								"application/json": {
 									schema: {
-										// better-call's OpenAPI schema type doesn't yet model OAS 3.1 union `type`.
+										// entro-auth-call's OpenAPI schema type doesn't yet model OAS 3.1 union `type`.
 										type: ["object", "null"] as unknown as "object",
 										properties: {
 											session: {

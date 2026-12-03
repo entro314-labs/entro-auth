@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { EntroAuthError } from "../error";
 import type {
 	OAuthProvider,
@@ -96,7 +96,7 @@ export const vercel = (options: VercelOptions) => {
 				return options.getUserInfo(token);
 			}
 
-			const { data: profile, error } = await betterFetch<VercelProfile>(
+			const { data: profile, error } = await entroFetch<VercelProfile>(
 				options.userInfoEndpoint ??
 					"https://api.vercel.com/login/oauth/userinfo",
 				{

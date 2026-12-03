@@ -1,6 +1,6 @@
 import type { OAuth2Tokens } from "@entro314labs/entro-auth-core/oauth2";
 import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { decodeJwt } from "jose";
 import type {
 	BaseOAuthProviderOptions,
@@ -128,7 +128,7 @@ export function microsoftEntraId(
 			return tokenUserInfo;
 		}
 
-		const { data: profile, error } = await betterFetch<MicrosoftEntraIdProfile>(
+		const { data: profile, error } = await entroFetch<MicrosoftEntraIdProfile>(
 			userInfoUrl,
 			{
 				headers: {

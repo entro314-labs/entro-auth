@@ -126,6 +126,7 @@ export function createSqliteIntrospector(
 	}
 
 	async function getTables(
+		// oxlint-disable-next-line unicorn/no-object-as-default-parameter -- Kysely's DatabaseMetadataOptions requires withInternalKyselyTables
 		options: DatabaseMetadataOptions = { withInternalKyselyTables: false },
 	): Promise<TableMetadata[]> {
 		let query = systemDb

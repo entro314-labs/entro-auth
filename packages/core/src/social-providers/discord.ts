@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -161,7 +161,7 @@ export const discord = (options: DiscordOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<DiscordProfile>(
+			const { data: profile, error } = await entroFetch<DiscordProfile>(
 				options.userInfoEndpoint ?? "https://discord.com/api/users/@me",
 				{
 					headers: {
@@ -177,7 +177,7 @@ export const discord = (options: DiscordOptions) => {
 				const defaultAvatarNumber =
 					profile.discriminator === "0"
 						? Number(BigInt(profile.id) >> BigInt(22)) % 6
-						: parseInt(profile.discriminator) % 5;
+						: parseInt(profile.discriminator, 10) % 5;
 				profile.image_url = `https://cdn.discordapp.com/embed/avatars/${defaultAvatarNumber}.png`;
 			} else {
 				const format = profile.avatar.startsWith("a_") ? "gif" : "png";

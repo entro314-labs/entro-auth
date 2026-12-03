@@ -739,7 +739,7 @@ const getFullOrganizationQuerySchema = z.optional(
 			.optional(),
 		membersLimit: z
 			.number()
-			.or(z.string().transform((val) => parseInt(val)))
+			.or(z.string().transform((val) => parseInt(val, 10)))
 			.meta({
 				description:
 					"The limit of members to get. By default, it uses the membershipLimit option.",

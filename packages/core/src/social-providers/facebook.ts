@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { createRemoteJWKSet, decodeJwt } from "jose";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";
@@ -257,7 +257,7 @@ export const facebook = (options: FacebookOptions) => {
 				"picture",
 				...(options?.fields || []),
 			];
-			const { data: profile, error } = await betterFetch<FacebookGraphProfile>(
+			const { data: profile, error } = await entroFetch<FacebookGraphProfile>(
 				appendQueryParams(
 					userInfoEndpoint,
 					new URLSearchParams({ fields: fields.join(",") }),

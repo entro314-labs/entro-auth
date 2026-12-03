@@ -4,7 +4,7 @@ import type {
 	EntroAuthClientPlugin,
 } from "@entro314labs/entro-auth-core";
 import { toKebabCase } from "@entro314labs/entro-auth-core/utils/string";
-import type { BetterFetch } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetch } from "@entro314labs/entro-auth-fetch";
 import { isPayloadMethod } from "@entro314labs/entro-auth-fetch";
 import type { Atom } from "nanostores";
 import { isAtom } from "../utils/is-atom";
@@ -12,7 +12,7 @@ import type { ProxyRequest } from "./path-to-object";
 
 export function createDynamicPathProxy<T extends Record<string, any>>(
 	routes: T,
-	client: BetterFetch,
+	client: EntroFetch,
 	knownPathMethods: Record<string, "POST" | "GET">,
 	atoms: Record<string, Atom>,
 	atomListeners: EntroAuthClientPlugin["atomListeners"],

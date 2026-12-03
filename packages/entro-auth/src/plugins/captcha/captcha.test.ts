@@ -1,5 +1,5 @@
 import { runInNewContext } from "node:vm";
-import * as betterFetchModule from "@entro314labs/entro-auth-fetch";
+import * as entroFetchModule from "@entro314labs/entro-auth-fetch";
 import { checkBotId as vercelCheckBotId } from "botid/server";
 import { describe, expect, it, vi } from "vitest";
 import { getTestInstance } from "../../test-utils/test-instance";
@@ -12,15 +12,15 @@ import { CAPTCHA_VERIFY_TIMEOUT_MS } from "./constants";
 import type { CaptchaOptions } from "./types";
 
 vi.mock("@entro314labs/entro-auth-fetch", async (importOriginal) => {
-	const actual = (await importOriginal()) as typeof betterFetchModule;
+	const actual = (await importOriginal()) as typeof entroFetchModule;
 	return {
 		...actual,
-		betterFetch: vi.fn(),
+		entroFetch: vi.fn(),
 	};
 });
 
 describe("captcha", async () => {
-	const mockBetterFetch = betterFetchModule.betterFetch as ReturnType<
+	const mockEntroFetch = entroFetchModule.entroFetch as ReturnType<
 		typeof vi.fn
 	>;
 	it("Should ignore non-protected endpoints", async () => {
@@ -34,7 +34,7 @@ describe("captcha", async () => {
 			],
 		});
 
-		mockBetterFetch.mockResolvedValue({
+		mockEntroFetch.mockResolvedValue({
 			data: {
 				success: false,
 				"error-codes": ["invalid-input-response"],
@@ -125,8 +125,8 @@ describe("captcha", async () => {
 	});
 
 	it("should apply rate limits before verifying captcha tokens", async () => {
-		mockBetterFetch.mockClear();
-		mockBetterFetch.mockResolvedValue({
+		mockEntroFetch.mockClear();
+		mockEntroFetch.mockResolvedValue({
 			data: {
 				success: false,
 				"error-codes": ["invalid-input-response"],
@@ -171,7 +171,7 @@ describe("captcha", async () => {
 
 		expect(first.error?.status).toBe(403);
 		expect(second.error?.status).toBe(429);
-		expect(mockBetterFetch).toHaveBeenCalledTimes(1);
+		expect(mockEntroFetch).toHaveBeenCalledTimes(1);
 	});
 
 	it("Should return 500 if an unexpected error occurs", async () => {
@@ -184,7 +184,7 @@ describe("captcha", async () => {
 			],
 		});
 
-		mockBetterFetch.mockRejectedValue(new Error("Failed to fetch"));
+		mockEntroFetch.mockRejectedValue(new Error("Failed to fetch"));
 
 		const res = await client.signIn.email({
 			email: "test@test.com",
@@ -210,8 +210,8 @@ describe("captcha", async () => {
 		});
 
 		it("Should successfully sign in users if they passed the CAPTCHA challenge", async () => {
-			mockBetterFetch.mockClear();
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockClear();
+			mockEntroFetch.mockResolvedValue({
 				data: {
 					success: true,
 					challenge_ts: "2022-02-28T15:14:30.096Z",
@@ -237,11 +237,11 @@ describe("captcha", async () => {
 
 			expect(res.data?.user).toBeDefined();
 			// Verify the auto-detected IP was sent to the provider
-			expect(mockBetterFetch).toHaveBeenCalled();
+			expect(mockEntroFetch).toHaveBeenCalled();
 		});
 
 		it("Should return 500 if the call to /siteverify fails", async () => {
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockResolvedValue({
 				error: "Failed to fetch",
 			});
 			const res = await client.signIn.email({
@@ -262,7 +262,7 @@ describe("captcha", async () => {
 		 */
 		describe("Siteverify failures", () => {
 			it("returns a generic 403", async () => {
-				mockBetterFetch.mockResolvedValue({
+				mockEntroFetch.mockResolvedValue({
 					data: {
 						success: false,
 						"error-codes": ["invalid-input-response"],
@@ -294,7 +294,7 @@ describe("captcha", async () => {
 						}),
 					],
 				});
-				mockBetterFetch.mockResolvedValue({
+				mockEntroFetch.mockResolvedValue({
 					data: {
 						success: false,
 						"error-codes": ["invalid-input-response"],
@@ -344,8 +344,8 @@ describe("captcha", async () => {
 		});
 
 		it("Should successfully sign in users if they passed the CAPTCHA challenge", async () => {
-			mockBetterFetch.mockClear();
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockClear();
+			mockEntroFetch.mockResolvedValue({
 				data: {
 					success: true,
 					challenge_ts: "2022-02-28T15:14:30.096Z",
@@ -366,8 +366,8 @@ describe("captcha", async () => {
 			expect(res.data?.user).toBeDefined();
 
 			// Verify the auto-detected IP was sent to the provider
-			expect(mockBetterFetch).toHaveBeenCalled();
-			const fetchOptions = mockBetterFetch.mock.calls[0]![1];
+			expect(mockEntroFetch).toHaveBeenCalled();
+			const fetchOptions = mockEntroFetch.mock.calls[0]![1];
 			const body = new URLSearchParams(fetchOptions.body as string);
 			expect(body.get("remoteip")).toBe("127.0.0.1");
 		});
@@ -378,8 +378,8 @@ describe("captcha", async () => {
 		 * network address is not the visitor's.
 		 */
 		it("sends the visitor's own IPv6 address, not the network the rate limit groups it under", async () => {
-			mockBetterFetch.mockClear();
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockClear();
+			mockEntroFetch.mockResolvedValue({
 				data: {
 					success: true,
 					challenge_ts: "2022-02-28T15:14:30.096Z",
@@ -397,7 +397,7 @@ describe("captcha", async () => {
 				},
 			});
 
-			const fetchOptions = mockBetterFetch.mock.calls[0]![1];
+			const fetchOptions = mockEntroFetch.mock.calls[0]![1];
 			const body = new URLSearchParams(fetchOptions.body as string);
 			expect(body.get("remoteip")).toBe(
 				"2001:0db8:abcd:0012:0001:0002:0003:0004",
@@ -405,7 +405,7 @@ describe("captcha", async () => {
 		});
 
 		it("Should return 500 if the call to /siteverify fails", async () => {
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockResolvedValue({
 				error: "Failed to fetch",
 			});
 			const res = await client.signIn.email({
@@ -422,7 +422,7 @@ describe("captcha", async () => {
 		});
 
 		it("Should return 403 in case of a validation failure", async () => {
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockResolvedValue({
 				data: {
 					success: false,
 					"error-codes": ["invalid-input-response"],
@@ -442,7 +442,7 @@ describe("captcha", async () => {
 		});
 
 		it("Should return 403 in case of a too low score (ReCAPTCHA v3)", async () => {
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockResolvedValue({
 				data: {
 					success: true,
 					score: 0.4, // Default minScore is 0.5
@@ -476,8 +476,8 @@ describe("captcha", async () => {
 		});
 
 		it("Should successfully sign in users if they passed the CAPTCHA challenge", async () => {
-			mockBetterFetch.mockClear();
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockClear();
+			mockEntroFetch.mockResolvedValue({
 				data: {
 					success: true,
 					challenge_ts: "2022-02-28T15:14:30.096Z",
@@ -498,14 +498,14 @@ describe("captcha", async () => {
 			expect(res.data?.user).toBeDefined();
 
 			// Verify the auto-detected IP was sent to the provider
-			expect(mockBetterFetch).toHaveBeenCalled();
-			const fetchOptions = mockBetterFetch.mock.calls[0]![1];
+			expect(mockEntroFetch).toHaveBeenCalled();
+			const fetchOptions = mockEntroFetch.mock.calls[0]![1];
 			const body = new URLSearchParams(fetchOptions.body as string);
 			expect(body.get("remoteip")).toBe("127.0.0.1");
 		});
 
 		it("Should return 500 if the call to /siteverify fails", async () => {
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockResolvedValue({
 				error: "Failed to fetch",
 			});
 			const res = await client.signIn.email({
@@ -522,7 +522,7 @@ describe("captcha", async () => {
 		});
 
 		it("Should return 403 in case of a validation failure", async () => {
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockResolvedValue({
 				data: {
 					success: false,
 					"error-codes": ["invalid-input-response"],
@@ -554,8 +554,8 @@ describe("captcha", async () => {
 		});
 
 		it("Should successfully sign in users if they passed the CAPTCHA challenge", async () => {
-			mockBetterFetch.mockClear();
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockClear();
+			mockEntroFetch.mockResolvedValue({
 				data: {
 					success: true,
 					challenge_ts: "2022-02-28T15:14:30.096Z",
@@ -576,11 +576,11 @@ describe("captcha", async () => {
 			expect(res.data?.user).toBeDefined();
 
 			// Verify the auto-detected IP was sent to the provider
-			expect(mockBetterFetch).toHaveBeenCalled();
+			expect(mockEntroFetch).toHaveBeenCalled();
 		});
 
 		it("Should return 500 if the call to /siteverify fails", async () => {
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockResolvedValue({
 				error: "Failed to fetch",
 			});
 			const res = await client.signIn.email({
@@ -597,7 +597,7 @@ describe("captcha", async () => {
 		});
 
 		it("Should return 403 in case of a validation failure", async () => {
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockResolvedValue({
 				data: {
 					success: false,
 					"error-codes": ["invalid-input-response"],
@@ -632,8 +632,8 @@ describe("captcha", async () => {
 		it.each(providerConfigs)(
 			"$provider bounds the verification request with the shared timeout",
 			async (config) => {
-				mockBetterFetch.mockClear();
-				mockBetterFetch.mockResolvedValue({
+				mockEntroFetch.mockClear();
+				mockEntroFetch.mockResolvedValue({
 					data: { success: true, challenge_ts: "ts", hostname: "example.com" },
 				});
 
@@ -649,8 +649,8 @@ describe("captcha", async () => {
 					},
 				});
 
-				expect(mockBetterFetch).toHaveBeenCalled();
-				const fetchOptions = mockBetterFetch.mock.calls[0]![1];
+				expect(mockEntroFetch).toHaveBeenCalled();
+				const fetchOptions = mockEntroFetch.mock.calls[0]![1];
 				expect(fetchOptions.timeout).toBe(CAPTCHA_VERIFY_TIMEOUT_MS);
 			},
 		);
@@ -658,10 +658,10 @@ describe("captcha", async () => {
 		it.each(providerConfigs)(
 			"$provider fails closed when the provider call times out",
 			async (config) => {
-				mockBetterFetch.mockClear();
-				// betterFetch aborts on timeout, which surfaces as a thrown AbortError
+				mockEntroFetch.mockClear();
+				// entroFetch aborts on timeout, which surfaces as a thrown AbortError
 				// rather than a resolved error response.
-				mockBetterFetch.mockRejectedValue(
+				mockEntroFetch.mockRejectedValue(
 					new DOMException("The operation was aborted.", "AbortError"),
 				);
 
@@ -1207,7 +1207,7 @@ describe("captcha", async () => {
 					}),
 				],
 			});
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockResolvedValue({
 				data: { success: true, action: "signup", hostname: "myapp.com" },
 			});
 			const res = await client.signIn.email({
@@ -1240,7 +1240,7 @@ describe("captcha", async () => {
 					}),
 				],
 			});
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockResolvedValue({
 				data: { success: true, hostname: "untrusted.example" },
 			});
 			const res = await client.signIn.email({
@@ -1271,7 +1271,7 @@ describe("captcha", async () => {
 					}),
 				],
 			});
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockResolvedValue({
 				data: {
 					success: true,
 					score: 0.9,
@@ -1299,7 +1299,7 @@ describe("captcha", async () => {
 					}),
 				],
 			});
-			mockBetterFetch.mockResolvedValue({
+			mockEntroFetch.mockResolvedValue({
 				data: { success: true, action: "login", hostname: "myapp.com" },
 			});
 			const res = await client.signIn.email({

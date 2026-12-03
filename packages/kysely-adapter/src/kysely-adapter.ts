@@ -737,7 +737,7 @@ export const kyselyAdapter = (
 
 							if (sortBy?.field) {
 								b = b.orderBy(
-									`${getFieldName({ model: modelKey, field: sortBy.field })}`,
+									getFieldName({ model: modelKey, field: sortBy.field }),
 									sortBy.direction,
 								);
 							}
@@ -793,7 +793,7 @@ export const kyselyAdapter = (
 
 					if (sortBy?.field) {
 						query = query.orderBy(
-							`${getFieldName({ model: modelKey, field: sortBy.field })}`,
+							getFieldName({ model: modelKey, field: sortBy.field }),
 							sortBy.direction,
 						);
 					}
@@ -867,7 +867,7 @@ export const kyselyAdapter = (
 					if (typeof res[0]!.count === "bigint") {
 						return Number(res[0]!.count);
 					}
-					return parseInt(res[0]!.count);
+					return parseInt(res[0]!.count, 10);
 				},
 				async delete({ model, modelKey = model, where }) {
 					const { and, or } = convertWhereClause(model, modelKey, where);
@@ -1072,26 +1072,22 @@ export const kyselyAdapter = (
 			adapterName: "Kysely Adapter",
 			usePlural: config?.usePlural,
 			debugLogs: config?.debugLogs,
-			supportsBooleans:
+			supportsBooleans: !(
 				config?.type === "sqlite" ||
 				config?.type === "mssql" ||
 				config?.type === "mysql" ||
 				!config?.type
-					? false
-					: true,
-			supportsDates:
+			),
+			supportsDates: !(
 				config?.datesAsStrings ||
 				config?.type === "sqlite" ||
 				config?.type === "mssql" ||
 				!config?.type
-					? false
-					: true,
-			supportsJSON:
-				config?.type === "postgres"
-					? true // even if there is JSON support, only pg supports passing direct json, all others must stringify
-					: false,
+			),
+			// even if there is JSON support, only pg supports passing direct json, all others must stringify
+			supportsJSON: config?.type === "postgres",
 			supportsArrays: false, // Even if field supports JSON, we must pass stringified arrays to the database.
-			supportsUUIDs: config?.type === "postgres" ? true : false,
+			supportsUUIDs: config?.type === "postgres",
 			transaction: config?.transaction
 				? (cb) =>
 						db.transaction().execute((trx) => {

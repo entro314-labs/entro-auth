@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { isProxy } from "node:util/types";
-import type { BetterFetchError } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchError } from "@entro314labs/entro-auth-fetch";
 import type { ReadableAtom } from "nanostores";
 import type { Accessor } from "solid-js";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -50,7 +50,7 @@ describe("run time proxy", async () => {
 	it("every framework client should expose the real $fetch and $store", async () => {
 		// A key missing from the proxy routes silently falls through to the
 		// dynamic path handler, so `client.$fetch(...)` would issue a request
-		// to a phantom `/fetch` action instead of using the better-fetch
+		// to a phantom `/fetch` action instead of using the entro-auth-fetch
 		// instance, and `$store.atoms.session` would resolve to a path proxy
 		// instead of the session atom.
 		const clients = {
@@ -497,7 +497,7 @@ describe("type", () => {
 				};
 				session: Session;
 			} | null;
-			error: BetterFetchError | null;
+			error: EntroFetchError | null;
 			isPending: boolean;
 		}>();
 	});
@@ -847,7 +847,7 @@ describe("type", () => {
 				session: Session;
 			} | null;
 			isPending: boolean;
-			error: BetterFetchError | null;
+			error: EntroFetchError | null;
 			refetch: (
 				queryParams?: { query?: SessionQueryParams } | undefined,
 			) => void;
@@ -884,7 +884,7 @@ describe("type", () => {
 			} | null;
 			isPending: boolean;
 			isRefetching: boolean;
-			error: BetterFetchError | null;
+			error: EntroFetchError | null;
 			refetch: (
 				queryParams?: { query?: SessionQueryParams } | undefined,
 			) => Promise<void>;
@@ -922,7 +922,7 @@ describe("type", () => {
 			} | null;
 			isPending: boolean;
 			isRefetching: boolean;
-			error: BetterFetchError | null;
+			error: EntroFetchError | null;
 			refetch: (
 				queryParams?: { query?: SessionQueryParams } | undefined,
 			) => Promise<void>;
@@ -961,7 +961,7 @@ describe("type", () => {
 					} | null;
 					isPending: boolean;
 					isRefetching: boolean;
-					error: BetterFetchError | null;
+					error: EntroFetchError | null;
 					refetch: (
 						queryParams?: { query?: SessionQueryParams } | undefined,
 					) => Promise<void>;
@@ -1001,7 +1001,7 @@ describe("type", () => {
 			} | null;
 			isPending: boolean;
 			isRefetching: boolean;
-			error: BetterFetchError | null;
+			error: EntroFetchError | null;
 			refetch: (
 				queryParams?: { query?: SessionQueryParams } | undefined,
 			) => Promise<void>;

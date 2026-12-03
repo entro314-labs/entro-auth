@@ -3,11 +3,11 @@ import { refreshAccessToken } from "./refresh-access-token";
 import { fetchRefusingRedirects } from "./reject-redirects";
 
 /**
- * Exercises the real `betterFetch` (only `globalThis.fetch` is mocked) to prove
+ * Exercises the real `entroFetch` (only `globalThis.fetch` is mocked) to prove
  * the control end to end: a redirecting token endpoint is rejected and the
  * redirect is never followed to the internal host.
  */
-describe("server-side OAuth fetch refuses redirects via real betterFetch", () => {
+describe("server-side OAuth fetch refuses redirects via real entroFetch", () => {
 	const originalFetch = globalThis.fetch;
 	const mockedFetch = vi.fn() as unknown as typeof fetch &
 		ReturnType<typeof vi.fn>;
@@ -60,7 +60,7 @@ describe("server-side OAuth fetch refuses redirects via real betterFetch", () =>
 		expect(onError.mock.calls[0]?.[0].response.status).toBe(401);
 	});
 
-	it("throws the redirect-specific error when betterFetch throw mode is enabled", async () => {
+	it("throws the redirect-specific error when entroFetch throw mode is enabled", async () => {
 		mockedFetch.mockResolvedValueOnce(
 			new Response("", {
 				status: 302,

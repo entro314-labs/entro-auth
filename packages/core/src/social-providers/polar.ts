@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -74,7 +74,7 @@ export const polar = (options: PolarOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<PolarProfile>(
+			const { data: profile, error } = await entroFetch<PolarProfile>(
 				options.userInfoEndpoint ?? "https://api.polar.sh/v1/oauth2/userinfo",
 				{
 					headers: {

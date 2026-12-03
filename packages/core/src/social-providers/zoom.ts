@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -200,7 +200,7 @@ export const zoom = (userOptions: ZoomOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<ZoomProfile>(
+			const { data: profile, error } = await entroFetch<ZoomProfile>(
 				userInfoEndpoint,
 				{
 					headers: {

@@ -50,7 +50,7 @@ export async function signAccountEvent(
 	 * receiver can tell a repeat; the time and the signature are made anew,
 	 * since receivers refuse an old timestamp.
 	 */
-	id: string = `msg_${generateId(32)}`,
+	id = `msg_${generateId(32)}`,
 ): Promise<{ headers: Record<string, string>; body: string }> {
 	const hmac = createHMAC("SHA-256", "base64");
 	const key = await hmac.importKey(

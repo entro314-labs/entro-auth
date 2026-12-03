@@ -1,14 +1,14 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { SignJWT } from "jose";
 import { assertType, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PayPalProfile } from "./paypal";
 import { paypal } from "./paypal";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 const options = {
 	clientId: "paypal-client-id",
@@ -33,7 +33,7 @@ function profile(subject: string, overrides: Partial<PayPalProfile> = {}) {
 
 function userInfoResponse(data: PayPalProfile) {
 	return { data, error: null } as Awaited<
-		ReturnType<typeof betterFetch<PayPalProfile>>
+		ReturnType<typeof entroFetch<PayPalProfile>>
 	>;
 }
 
@@ -53,11 +53,11 @@ function formBody(body: unknown) {
 
 describe("paypal token requests", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it("exchanges an authorization code with Basic authentication", async () => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "access-token",
 				expires_in: 3600,
@@ -74,7 +74,7 @@ describe("paypal token requests", () => {
 		});
 
 		expect(tokens.accessToken).toBe("access-token");
-		const [url, init] = mockedBetterFetch.mock.calls[0] ?? [];
+		const [url, init] = mockedEntroFetch.mock.calls[0] ?? [];
 		expect(url).toBe("https://api-m.paypal.com/v1/oauth2/token");
 		const headers = new Headers(init?.headers as HeadersInit | undefined);
 		expect(headers.get("accept")).toBe("application/json");
@@ -95,7 +95,7 @@ describe("paypal token requests", () => {
 	});
 
 	it("refreshes an access token with Basic authentication", async () => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "refreshed-access-token",
 				expires_in: 3600,
@@ -108,7 +108,7 @@ describe("paypal token requests", () => {
 		const tokens = await paypal(options).refreshAccessToken("refresh-token");
 
 		expect(tokens.accessToken).toBe("refreshed-access-token");
-		const [url, init] = mockedBetterFetch.mock.calls[0] ?? [];
+		const [url, init] = mockedEntroFetch.mock.calls[0] ?? [];
 		expect(url).toBe("https://api-m.paypal.com/v1/oauth2/token");
 		const headers = new Headers(init?.headers as HeadersInit | undefined);
 		expect(headers.get("accept")).toBe("application/json");
@@ -129,11 +129,11 @@ describe("paypal token requests", () => {
 
 describe("paypal.getUserInfo", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it("returns user info when the id token subject matches the profile", async () => {
-		mockedBetterFetch.mockResolvedValue(
+		mockedEntroFetch.mockResolvedValue(
 			userInfoResponse(profile("paypal-user-123")),
 		);
 		const provider = paypal(options);
@@ -155,7 +155,7 @@ describe("paypal.getUserInfo", () => {
 	});
 
 	it("keeps the PayPal user id when the profile subject matches", async () => {
-		mockedBetterFetch.mockResolvedValue(
+		mockedEntroFetch.mockResolvedValue(
 			userInfoResponse(
 				profile("paypal-user-123", {
 					sub: "paypal-subject-123",
@@ -179,7 +179,7 @@ describe("paypal.getUserInfo", () => {
 	});
 
 	it("returns null when the id token subject does not match the profile", async () => {
-		mockedBetterFetch.mockResolvedValue(
+		mockedEntroFetch.mockResolvedValue(
 			userInfoResponse(profile("paypal-user-123")),
 		);
 		const provider = paypal(options);
@@ -193,7 +193,7 @@ describe("paypal.getUserInfo", () => {
 	});
 
 	it("prefers the profile subject over user_id when validating the id token", async () => {
-		mockedBetterFetch.mockResolvedValue(
+		mockedEntroFetch.mockResolvedValue(
 			userInfoResponse(
 				profile("paypal-user-123", {
 					sub: "paypal-user-456",
@@ -216,7 +216,7 @@ describe("paypal.getUserInfo", () => {
 	it("accepts PayPal user info without personal profile permissions", async () => {
 		const data = { user_id: "paypal-user", sub: "paypal-subject" };
 		assertType<PayPalProfile>(data);
-		mockedBetterFetch.mockResolvedValueOnce(userInfoResponse(data));
+		mockedEntroFetch.mockResolvedValueOnce(userInfoResponse(data));
 
 		const result = await paypal(options).getUserInfo({
 			accessToken: "paypal-access-token",

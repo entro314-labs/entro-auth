@@ -2,8 +2,10 @@ import type {
 	AuthContext,
 	EntroAuthRateLimitStorage,
 } from "@entro314labs/entro-auth-core";
-import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
-import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import {
+	BASE_ERROR_CODES,
+	EntroAuthError,
+} from "@entro314labs/entro-auth-core/error";
 import {
 	createRateLimitKey,
 	getIP,

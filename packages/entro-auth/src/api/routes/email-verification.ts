@@ -27,7 +27,7 @@ export async function createEmailVerificationToken(
 	/**
 	 * The time in seconds for the token to expire
 	 */
-	expiresIn: number = 3600,
+	expiresIn = 3600,
 	/**
 	 * Extra payload to include in the token
 	 */

@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -104,7 +104,7 @@ export const huggingface = (options: HuggingFaceOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<HuggingFaceProfile>(
+			const { data: profile, error } = await entroFetch<HuggingFaceProfile>(
 				options.userInfoEndpoint ?? "https://huggingface.co/oauth/userinfo",
 				{
 					method: "GET",

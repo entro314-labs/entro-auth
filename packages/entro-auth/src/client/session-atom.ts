@@ -1,7 +1,7 @@
 import type { EntroAuthClientOptions } from "@entro314labs/entro-auth-core";
 import type {
-	BetterFetch,
-	BetterFetchError,
+	EntroFetch,
+	EntroFetchError,
 } from "@entro314labs/entro-auth-fetch";
 import { atom, onMount, STORE_UNMOUNT_DELAY } from "nanostores";
 import type { Session, User } from "../types";
@@ -100,7 +100,7 @@ function isSessionAtomEqual(
 }
 
 export function getSessionAtom(
-	$fetch: BetterFetch,
+	$fetch: EntroFetch,
 	options?: EntroAuthClientOptions | undefined,
 ) {
 	const $signal = atom<boolean>(false);
@@ -176,10 +176,10 @@ export function getSessionAtom(
 
 			if (error) {
 				const latest = session.value;
-				const isUnauthorized = (error as BetterFetchError)?.status === 401;
+				const isUnauthorized = (error as EntroFetchError)?.status === 401;
 				session.set({
 					data: isUnauthorized ? null : latest.data,
-					error: error as BetterFetchError,
+					error: error as EntroFetchError,
 					isPending: false,
 					isRefetching: false,
 					refetch,
@@ -210,7 +210,7 @@ export function getSessionAtom(
 			const latest = session.value;
 			session.set({
 				data: latest.data,
-				error: fetchError as BetterFetchError,
+				error: fetchError as EntroFetchError,
 				isPending: false,
 				isRefetching: false,
 				refetch,

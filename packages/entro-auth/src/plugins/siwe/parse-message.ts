@@ -82,6 +82,9 @@ export function parseSiweMessage(message: string): ParsedSiweMessage {
 			case "Request ID":
 				result.requestId = value;
 				break;
+			default:
+				// Labels outside EIP-4361 are ignored.
+				break;
 		}
 	}
 

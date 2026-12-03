@@ -1,4 +1,4 @@
-import type { BetterFetchOption } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchOption } from "@entro314labs/entro-auth-fetch";
 import { EntroAuthError } from "../error";
 import type { AwaitableFunction } from "../types";
 import { appendQueryParams } from "../utils/url";
@@ -51,7 +51,7 @@ export interface PushAuthorizationRequestInput {
 	 *
 	 * @default globalThis.fetch
 	 */
-	fetch?: BetterFetchOption["customFetchImpl"];
+	fetch?: EntroFetchOption["customFetchImpl"];
 }
 
 /**

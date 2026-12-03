@@ -7,7 +7,7 @@ import type {
 import { runWithEndpointContext } from "@entro314labs/entro-auth-core/context";
 import { APIError } from "@entro314labs/entro-auth-core/error";
 import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth-core/oauth2";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import type { JWK } from "jose";
 import {
@@ -183,7 +183,7 @@ describe("oauth2", async () => {
 		fetchImpl?: ((...args: any) => any) | undefined,
 	) {
 		let location: string | null = null;
-		await betterFetch(authUrl, {
+		await entroFetch(authUrl, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -196,7 +196,7 @@ describe("oauth2", async () => {
 		let callbackURL = "";
 		let setCookieHeader = "";
 		const newHeaders = new Headers();
-		await betterFetch(location, {
+		await entroFetch(location, {
 			method: "GET",
 			customFetchImpl: fetchImpl || customFetchImpl,
 			headers,
@@ -6630,7 +6630,7 @@ describe("oauth2", async () => {
 			await client.sendVerificationEmail({
 				email: verifiedEmail,
 			});
-			await betterFetch(verificationUrl, {
+			await entroFetch(verificationUrl, {
 				customFetchImpl,
 				redirect: "manual",
 			});
