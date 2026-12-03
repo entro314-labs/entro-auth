@@ -1,10 +1,48 @@
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { exportJWK, generateKeyPair } from "jose";
 import { symmetricEncrypt } from "../../crypto";
 import type { TimeString } from "../../utils/time";
 import { sec } from "../../utils/time";
 import { DEFAULT_JWK_ALG, getJwksAdapter } from "./adapter";
-import type { Jwk, JwtOptions } from "./types";
+import type { Jwk, JwtOptions, MlDsaAlgorithm } from "./types";
+
+const ML_DSA_ALGORITHMS = [
+	"ML-DSA-44",
+	"ML-DSA-65",
+	"ML-DSA-87",
+] as const satisfies readonly MlDsaAlgorithm[];
+
+function isMlDsaAlgorithm(alg: string | undefined): alg is MlDsaAlgorithm {
+	return ML_DSA_ALGORITHMS.some((candidate) => candidate === alg);
+}
+
+/**
+ * Refuses an ML-DSA algorithm in `keyPairConfig` or `keyPairConfigs` that the
+ * runtime cannot sign with.
+ *
+ * ML-DSA runs on the runtime's Web Crypto API, which not every runtime has.
+ * Generating a throwaway key pair is the check, so a deployment finds out when
+ * it starts rather than at its first token.
+ */
+export async function assertMlDsaSupported(options?: JwtOptions | undefined) {
+	const algorithms = new Set(
+		[
+			options?.jwks?.keyPairConfig?.alg,
+			...(options?.jwks?.keyPairConfigs?.map((config) => config.alg) ?? []),
+		].filter(isMlDsaAlgorithm),
+	);
+	for (const alg of algorithms) {
+		try {
+			await generateKeyPair(alg);
+		} catch (error) {
+			throw new EntroAuthError(
+				`The JWT plugin is configured to sign with "${alg}", which this runtime's Web Crypto API does not support. ML-DSA needs Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the "webcrypto_modern_algorithms" compatibility flag.`,
+				{ cause: error },
+			);
+		}
+	}
+}
 
 /**
  * Converts an expirationTime to ISO seconds expiration time (the format of JWT exp)
