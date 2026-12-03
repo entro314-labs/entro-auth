@@ -149,6 +149,28 @@ const PROTECTED = [
 	),
 ];
 
+/**
+ * An address on somebody else's host is left as upstream wrote it, up to its
+ * query: a community package's repository or guide carries the name its
+ * author gave it, and a renamed one leads nowhere, or to whoever registers
+ * the new name. A host that stands for the reader's own application
+ * (localhost, an example domain, a made-up `better-auth.*`) is renamed with
+ * the text around it, and so is a query string, which can carry one of this
+ * library's own names.
+ */
+const ADDRESS =
+	/https?:\/\/([A-Za-z0-9.-]+)(?::\d+)?[A-Za-z0-9._~:/@!/** In the docs, hyphenated compounds name community packages. */*+,;=%-]*/g;
+const OWN_HOST =
+	/^(?:localhost|\d+\.\d+\.\d+\.\d+|(?:.+\.)?example\.(?:com|org|net)|.+\.(?:local|localhost|test|invalid|example)|.*better-auth.*)$/i;
+
+/**
+ * Addresses that count or picture the package on npm take its published
+ * name: a badge of an unscoped `entro-auth` would show whatever is one day
+ * published under it.
+ */
+const NPM_FIGURES =
+	/((?:img\.shields\.io\/npm\/[a-z]+|npm\.chart\.dev|api\.npmjs\.org\/downloads\/(?:point|range)\/[^/\s"'`]+)\/)better-auth(?![\w-])/g;
+
 /** In the docs, hyphenated compounds name community packages. */
 const PROTECTED_IN_DOCS = [
 	/(?<![\w-])(?!__Secure-|x-)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*-better-auth(?:-[A-Za-z0-9-]+)?/g,
@@ -390,7 +412,13 @@ function trackedFiles() {
 function rename(text, inDocs) {
 	const kept = [];
 	const patterns = inDocs ? [...PROTECTED, ...PROTECTED_IN_DOCS] : PROTECTED;
-	let out = text;
+	let out = text
+		.replace(NPM_FIGURES, "$1@entro314labs/entro-auth")
+		.replace(ADDRESS, (match, host) => {
+			if (OWN_HOST.test(host)) return match;
+			kept.push(match);
+			return "\u0000" + (kept.length - 1) + "\u0000";
+		});
 	for (const pattern of patterns) {
 		out = out.replace(pattern, (match) => {
 			kept.push(match);

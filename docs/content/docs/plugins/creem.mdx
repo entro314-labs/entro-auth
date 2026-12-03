@@ -11,11 +11,11 @@ The `@creem_io/entro-auth` plugin connects Creem to your Entro Auth users. It ad
 <Callout>
   This plugin is maintained by the Creem team. For bugs, issues or feature requests,
   please visit the [Creem GitHub repo](https://github.com/armitage-labs/creem).
-  The full reference lives in the [Creem documentation](https://docs.creem.io/code/sdks/entro-auth).
+  The full reference lives in the [Creem documentation](https://docs.creem.io/code/sdks/better-auth).
 </Callout>
 
 <Callout type="warn">
-  Version 2.0 changed checkout and portal redirects, error responses, and cancellation access. If you are upgrading from 1.x, follow the [2.0 migration guide](https://docs.creem.io/code/sdks/entro-auth/migration#upgrading-from-1-x).
+  Version 2.0 changed checkout and portal redirects, error responses, and cancellation access. If you are upgrading from 1.x, follow the [2.0 migration guide](https://docs.creem.io/code/sdks/better-auth/migration#upgrading-from-1-x).
 </Callout>
 
 <Card href="https://discord.gg/q3GKZs92Av" title="Get support on Creem Discord or in our in-app live-chat">
@@ -416,7 +416,7 @@ Set `metadata.referenceId` yourself so the webhooks can link the purchase to the
   Use `auth.api.hasAccessGranted` for server-side access checks. The exported `checkSubscriptionAccess` and `getActiveSubscriptions` helpers expect a raw query builder that most Entro Auth adapters don't provide, and they ignore scheduled cancellations and payment grace periods.
 </Callout>
 
-See the [Creem server API documentation](https://docs.creem.io/code/sdks/entro-auth/server) for every helper.
+See the [Creem server API documentation](https://docs.creem.io/code/sdks/better-auth/server) for every helper.
 
 ## Trial abuse prevention
 
@@ -557,9 +557,9 @@ The per-event callbacks are listed under [Event callbacks](#event-callbacks).
 
 ## Resources
 
-* [Creem Entro Auth documentation](https://docs.creem.io/code/sdks/entro-auth)
-* [2.0 migration guide](https://docs.creem.io/code/sdks/entro-auth/migration)
-* [Plugin source](https://github.com/armitage-labs/creem/tree/main/packages/integrations/entro-auth) and [issue tracker](https://github.com/armitage-labs/creem/issues)
+* [Creem Entro Auth documentation](https://docs.creem.io/code/sdks/better-auth)
+* [2.0 migration guide](https://docs.creem.io/code/sdks/better-auth/migration)
+* [Plugin source](https://github.com/armitage-labs/creem/tree/main/packages/integrations/better-auth) and [issue tracker](https://github.com/armitage-labs/creem/issues)
 * [Creem dashboard](https://creem.io/dashboard), with in-app live chat
 * [support@creem.io](mailto:support@creem.io)
 * [Creem Discord community](https://discord.gg/q3GKZs92Av)

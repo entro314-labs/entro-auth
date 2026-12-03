@@ -47,7 +47,7 @@ function renderReleaseRewrites(
 						newPackage: false,
 						referenceLabel: "CHANGELOG",
 						referenceUrl:
-							"https://github.com/better-auth/better-auth/blob/86faaee/packages/entro-auth/CHANGELOG.md",
+							"https://github.com/better-auth/better-auth/blob/86faaee/packages/better-auth/CHANGELOG.md",
 					},
 				},
 				entries: [
@@ -106,7 +106,7 @@ describe("AI release-note rewrites", () => {
 					newPackage: false,
 					referenceLabel: "CHANGELOG",
 					referenceUrl:
-						"https://github.com/better-auth/better-auth/blob/0123456789abcdef0123456789abcdef01234567/packages/entro-auth/CHANGELOG.md",
+						"https://github.com/better-auth/better-auth/blob/0123456789abcdef0123456789abcdef01234567/packages/better-auth/CHANGELOG.md",
 				},
 			},
 			entries: [
