@@ -224,7 +224,7 @@ function ApiKey({ active, reduced }: TimelineState) {
 				at={AT.verdict}
 				className="absolute bottom-5 left-1/2 -translate-x-1/2"
 			>
-				200 OK · org acme · scope read:users
+				200 OK · permission users:read
 			</Verdict>
 		</motion.div>
 	);

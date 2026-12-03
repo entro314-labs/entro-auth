@@ -23,7 +23,7 @@ const DURATION_MS = 3000;
 const ROWS: [string, string][] = [
 	["Device", "MacBook Air"],
 	["Browser", "Firefox 147"],
-	["Location", "Athens, GR"],
+	["IP address", "203.0.113.24"],
 	["Signed in", "2 min ago"],
 ];
 

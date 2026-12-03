@@ -120,7 +120,7 @@ function SmsCode({ active, reduced }: TimelineState) {
 				at={AT.verdict}
 				className="absolute bottom-5 left-1/2 -translate-x-1/2"
 			>
-				Delivered in 1.2 s · expires in 5 min
+				Code expires in 5 min
 			</Verdict>
 		</motion.div>
 	);

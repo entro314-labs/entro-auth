@@ -8,20 +8,31 @@ import { ExampleCard } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
 
-/** Attempts the rules stopped, newest last. Addresses use reserved test domains. */
-const BLOCKED: { email: string; reason: string; time: string }[] = [
+/**
+ * Sample detections from Sentinel, the Infrastructure plugin in development; each reason is one of its
+ * documented checks. Addresses use reserved test domains.
+ */
+const BLOCKED: { who: string; reason: string; time: string }[] = [
 	{
-		email: "trial+7@mailinator.test",
-		reason: "Disposable domain",
+		who: "visitor v_81c2",
+		reason: "Credential stuffing · 5 failed sign-ins",
 		time: "14:09",
 	},
-	{ email: "x9f2@tempbox.test", reason: "Burst from one IP", time: "14:10" },
 	{
-		email: "admin@yourapp.test",
-		reason: "Password in breach list",
+		who: "lee@example.test",
+		reason: "Impossible travel · New York, Tokyo 30 min later",
+		time: "14:10",
+	},
+	{
+		who: "trial+4@example.test",
+		reason: "Free-trial abuse · 4th account, one device",
 		time: "14:11",
 	},
-	{ email: "user+42@mail.test", reason: "Sub-address reuse", time: "14:12" },
+	{
+		who: "sam@example.test",
+		reason: "Compromised password · seen in breaches",
+		time: "14:12",
+	},
 ];
 /** Seconds: the line draws down while rows land one after another; the header then sums up. */
 const AT = { line: 0.15, lineFor: 1.4, first: 0.35, step: 0.3, summary: 1.85 };
@@ -34,7 +45,7 @@ function FraudLog({ active, reduced }: TimelineState) {
 			initial={reduced ? false : "idle"}
 			animate={active ? "active" : "idle"}
 		>
-			<div className="absolute top-5 left-1/2 w-[320px] -translate-x-1/2">
+			<div className="absolute top-5 left-1/2 w-[348px] -translate-x-1/2">
 				<div className="relative flex h-9 items-center justify-between rounded-control bg-[oklch(0.22_0.004_265)] px-3 shadow-[inset_0_0_0_1px_var(--line-strong),0_6px_14px_oklch(0_0_0/0.35)]">
 					<motion.span
 						className="voice flex items-center gap-2 text-[11px] text-ink-2"
@@ -67,14 +78,14 @@ function FraudLog({ active, reduced }: TimelineState) {
 								strokeDasharray="1.5 2.2"
 							/>
 						</motion.svg>
-						Watching sign-ups
+						Sentinel · watching sign-ins
 					</motion.span>
 					<motion.span
 						variants={fadeAt(AT.summary, 0.25)}
 						className="voice absolute left-3 flex items-center gap-2 text-[11px] text-ink"
 					>
 						<span className="size-1.5 rounded-full bg-red shadow-[0_0_6px_var(--red)]" />
-						4 blocked · last 3 min
+						4 blocked · sample data
 					</motion.span>
 					<span className="voice text-[11px] text-record">14:12</span>
 				</div>
@@ -99,7 +110,7 @@ function FraudLog({ active, reduced }: TimelineState) {
 				<ul className="mt-3 grid gap-2 pl-[12px]">
 					{BLOCKED.map((b, i) => (
 						<motion.li
-							key={b.email}
+							key={b.who}
 							variants={riseAt(AT.first + i * AT.step, 8)}
 							className="flex items-center gap-3"
 						>
@@ -117,9 +128,11 @@ function FraudLog({ active, reduced }: TimelineState) {
 							</span>
 							<span className="grid min-w-0 flex-1 leading-[15px]">
 								<span className="voice truncate text-[11px] text-ink">
-									{b.email}
+									{b.who}
 								</span>
-								<span className="text-[10.5px] text-ink-3">{b.reason}</span>
+								<span className="truncate text-[10.5px] text-ink-3">
+									{b.reason}
+								</span>
 							</span>
 							<span className="voice text-[10px] text-record">{b.time}</span>
 						</motion.li>
@@ -130,13 +143,13 @@ function FraudLog({ active, reduced }: TimelineState) {
 	);
 }
 
-/** The fraud-prevention study: blocked sign-ups land on a thread as the rules catch them. */
+/** The abuse-detection study: Sentinel's blocks land on a thread as its checks catch them. */
 export function FraudLogCard() {
 	return (
 		<ExampleCard
 			index="10"
-			title="Fraud and abuse"
-			description="Blocked sign-ups land one by one on a thread that draws itself down; the header then sums up the run."
+			title="Abuse detection"
+			description="Sentinel, in development for Infrastructure, logs each attempt it blocks on a thread that draws itself down. Sample data."
 			duration={DURATION_MS}
 		>
 			{(state) => <FraudLog {...state} />}

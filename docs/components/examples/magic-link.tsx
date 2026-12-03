@@ -210,7 +210,7 @@ function MagicLink({ active, reduced }: TimelineState) {
 				at={AT.badge + 0.15}
 				className="absolute bottom-5 left-1/2 -translate-x-1/2"
 			>
-				Link used once · now void
+				Single use · expires in 5 min
 			</Verdict>
 		</motion.div>
 	);
