@@ -61,7 +61,7 @@
     }
   },
   "dependencies": {
-    "jose": "^6.2.18"
+    "jose": "^6.2.19"
   },
   "devDependencies": {
     "@entro314labs/entro-auth": "workspace:*",

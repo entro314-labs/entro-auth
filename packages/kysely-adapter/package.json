@@ -61,7 +61,7 @@
     }
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261129.1",
+    "@cloudflare/workers-types": "^5.20261201.1",
     "@entro314labs/entro-auth-core": "workspace:*",
     "@types/pg": "^8.23.1",
     "kysely": "catalog:",

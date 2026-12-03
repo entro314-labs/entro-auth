@@ -82,7 +82,7 @@
   },
   "devDependencies": {
     "@capydb/drizzle": "^1.11.2",
-    "@capydb/kv": "^2.0.2",
+    "@capydb/kv": "^2.1.0",
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-test-utils": "workspace:*",
     "@types/pg": "^8.23.1",
@@ -92,7 +92,7 @@
     "@entro314labs/entro-auth": "workspace:*",
     "kysely": "catalog:",
     "pg": "^8.23.1",
-    "postgres": "^4.1.1",
+    "postgres": "^4.2.0",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   }

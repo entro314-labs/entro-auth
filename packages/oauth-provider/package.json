@@ -78,7 +78,7 @@
   },
   "dependencies": {
     "@standard-schema/spec": "^1.1.0",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "zod": "catalog:"
   },
   "devDependencies": {

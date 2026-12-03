@@ -57,9 +57,9 @@
     "auth": "./dist/index.mjs"
   },
   "dependencies": {
-    "@babel/core": "^8.1.4",
-    "@babel/preset-react": "^8.0.1",
-    "@babel/preset-typescript": "^8.0.7",
+    "@babel/core": "^8.1.5",
+    "@babel/preset-react": "^8.1.5",
+    "@babel/preset-typescript": "^8.1.5",
     "@clack/prompts": "^1.9.0",
     "@entro314labs/entro-auth": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
@@ -71,7 +71,7 @@
     "get-tsconfig": "^4.14.3",
     "jiti": "^2.7.0",
     "open": "^11.0.4",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "prompts": "^2.4.2",
     "semver": "^7.8.6",
     "yocto-spinner": "^1.2.2",

@@ -65,7 +65,7 @@
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-oauth-provider": "workspace:*",
     "@entro314labs/entro-auth": "workspace:*",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
