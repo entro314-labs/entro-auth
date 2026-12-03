@@ -1,5 +1,5 @@
 import { generateDrizzleSchema as generateWithAdapter } from "@entro314labs/entro-auth-drizzle-adapter/generate-schema";
-import prettier from "prettier";
+import { formatCode } from "../commands/init/utility/format";
 import type { SchemaGenerator } from "./types";
 
 /**
@@ -28,8 +28,8 @@ export const generateDrizzleSchema: SchemaGenerator = async ({
 		},
 	});
 	return {
-		// The adapter formats only when it can load Prettier at runtime.
-		code: code && (await prettier.format(code, { parser: "typescript" })),
+		// The adapter formats only when it can load oxfmt at runtime.
+		code: code && (await formatCode(code)),
 		fileName: path,
 		overwrite,
 		append,

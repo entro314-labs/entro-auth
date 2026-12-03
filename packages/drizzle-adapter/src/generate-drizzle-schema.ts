@@ -271,7 +271,7 @@ export const generateDrizzleSchema: SchemaGenerator = async ({
 			return dbTypeMap[databaseType];
 		}
 
-		let id: string = "";
+		let id = "";
 
 		const useNumberId = options.advanced?.database?.generateId === "serial";
 		const useUUIDs = options.advanced?.database?.generateId === "uuid";
@@ -627,20 +627,26 @@ export const generateDrizzleSchema: SchemaGenerator = async ({
 
 	let formattedCode = code;
 	try {
-		// Dynamically import prettier to avoid bringing CJS shims into globals.
-		// TypeScript's static import() would require prettier types at compile time,
-		// so we use a runtime wrapper. This won't work under strict CSP environments,
-		// but prettier formatting is best-effort (failures fall back to unformatted).
+		// oxfmt is an optional runtime dependency: import it through a runtime
+		// wrapper so the adapter neither bundles it nor needs its types. This won't
+		// work under strict CSP environments, but formatting is best-effort: when
+		// oxfmt is missing or reports errors, the code is returned unformatted.
+		// oxlint-disable-next-line typescript/no-implied-eval -- a runtime import wrapper keeps bundlers from resolving the optional oxfmt module
 		const dynamicImport = new Function(
 			"moduleName",
 			"return import(moduleName);",
 		) as (moduleName: string) => Promise<{
-			format: (input: string, options: { parser: string }) => Promise<string>;
+			format: (
+				fileName: string,
+				sourceText: string,
+				options: { printWidth: number },
+			) => Promise<{ code: string; errors: unknown[] }>;
 		}>;
-		const { format } = await dynamicImport("prettier");
-		formattedCode = await format(code, {
-			parser: "typescript",
-		});
+		const { format } = await dynamicImport("oxfmt");
+		const result = await format("schema.ts", code, { printWidth: 80 });
+		if (result.errors.length === 0) {
+			formattedCode = result.code;
+		}
 	} catch {}
 
 	return {
