@@ -6,7 +6,7 @@ description: Entro Auth plugin for Creem checkouts, subscriptions, and access co
 
 [Creem](https://creem.io) is a Merchant of Record for developers who sell software globally. Payments, subscriptions, tax compliance, chargebacks, revenue splits, payouts. All handled. You focus on your product.
 
-The `@creem_io/entro-auth` plugin connects Creem to your Entro Auth users. It adds session-aware endpoints for checkout, the customer portal, subscriptions, and transaction history. Verified webhooks keep subscription state in your database and call your own access callbacks.
+The `@creem_io/better-auth` plugin connects Creem to your Entro Auth users. It adds session-aware endpoints for checkout, the customer portal, subscriptions, and transaction history. Verified webhooks keep subscription state in your database and call your own access callbacks.
 
 <Callout>
   This plugin is maintained by the Creem team. For bugs, issues or feature requests,
@@ -39,7 +39,7 @@ The `@creem_io/entro-auth` plugin connects Creem to your Entro Auth users. It ad
     ### Install the plugin
 
     ```package-install
-    @creem_io/entro-auth
+    @creem_io/better-auth
     ```
 
     The plugin requires `@entro314labs/entro-auth` 1.5.6 or later and includes the Creem TypeScript SDK.
@@ -69,7 +69,7 @@ The `@creem_io/entro-auth` plugin connects Creem to your Entro Auth users. It ad
 
     ```ts title="auth.ts"
     import { entroAuth } from "@entro314labs/entro-auth";
-    import { creem } from "@creem_io/entro-auth";
+    import { creem } from "@creem_io/better-auth";
 
     export const auth = entroAuth({
         // ... your existing config
@@ -90,7 +90,7 @@ The `@creem_io/entro-auth` plugin connects Creem to your Entro Auth users. It ad
 
     ```ts title="auth-client.ts"
     import { createAuthClient } from "@entro314labs/entro-auth/react";
-    import { creemClient } from "@creem_io/entro-auth/client";
+    import { creemClient } from "@creem_io/better-auth/client";
 
     export const authClient = createAuthClient({
         plugins: [creemClient()],
@@ -351,7 +351,7 @@ creem({
 If you receive webhooks on your own route instead of the plugin's, verify the raw body with `validateWebhookSignature`. It returns a promise, so await it:
 
 ```ts title="app/api/webhooks/creem/route.ts"
-import { validateWebhookSignature } from "@creem_io/entro-auth/server";
+import { validateWebhookSignature } from "@creem_io/better-auth/server";
 
 export async function POST(request: Request) {
     const payload = await request.text();
@@ -378,12 +378,12 @@ Don't point Creem at both routes for the same events, or each event is processed
 
 ## Server helpers
 
-`@creem_io/entro-auth/server` exports `createCheckout`, `createPortal`, `cancelSubscription`, `retrieveSubscription`, `searchTransactions`, and `createCreemClient` for code that doesn't go through a Entro Auth endpoint. They call Creem with your API key and don't read the session. Authenticate the request and check that every customer or subscription ID belongs to the user before you pass it in.
+`@creem_io/better-auth/server` exports `createCheckout`, `createPortal`, `cancelSubscription`, `retrieveSubscription`, `searchTransactions`, and `createCreemClient` for code that doesn't go through a Entro Auth endpoint. They call Creem with your API key and don't read the session. Authenticate the request and check that every customer or subscription ID belongs to the user before you pass it in.
 
 ```ts title="actions.ts"
 "use server";
 
-import { createCheckout } from "@creem_io/entro-auth/server";
+import { createCheckout } from "@creem_io/better-auth/server";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
