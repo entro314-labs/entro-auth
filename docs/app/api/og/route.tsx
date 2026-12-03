@@ -58,10 +58,11 @@ export async function GET(req: Request) {
 			Object.fromEntries(url.searchParams),
 		);
 
-		const geist = await fetch(
-			// Served from public/ so no runtime reads a file path (Workers have no filesystem).
-			new URL("/og/Geist.ttf", url),
-		).then((res) => res.arrayBuffer());
+		// vinext embeds this font at build time (fetch of an import.meta.url asset).
+		// oxlint-disable-next-line unicorn/relative-url-style -- vinext only embeds paths that start with "."
+		const geist = await fetch(new URL("./Geist.ttf", import.meta.url)).then(
+			(res) => res.arrayBuffer(),
+		);
 
 		const trimmedHeading = allowBreakAfterUnderscore(
 			heading.length > 140 ? `${heading.substring(0, 137)}...` : heading,
