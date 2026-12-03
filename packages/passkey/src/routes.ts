@@ -400,6 +400,9 @@ export const generatePasskeyRegistrationOptions = (
 						: {}),
 				},
 				extensions: registrationExtensions,
+				...(opts.registration?.algorithms
+					? { supportedAlgorithmIDs: [...opts.registration.algorithms] }
+					: {}),
 			});
 			if (opts.registration?.hints?.length) {
 				options.hints = [...opts.registration.hints];
@@ -783,6 +786,9 @@ export const verifyPasskeyRegistration = (options: RequiredPassKeyOptions) => {
 					expectedRPID: getRpID(options, verifyBaseURL),
 					requireUserVerification:
 						options.authenticatorSelection?.userVerification === "required",
+					...(options.registration?.algorithms
+						? { supportedAlgorithmIDs: [...options.registration.algorithms] }
+						: {}),
 				}).catch((e) => {
 					ctx.context.logger.error("Failed to verify registration", e);
 					return null;
