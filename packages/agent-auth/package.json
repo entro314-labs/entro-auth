@@ -1,6 +1,9 @@
 {
   "name": "@entro314labs/entro-auth-agent-auth",
   "version": "1.8.0-rc.12",
+  "engines": {
+    "node": ">=24.7.0"
+  },
   "description": "Agent Auth Protocol server plugin for Entro Auth: agent identity, registration, and capability-based authorization",
   "type": "module",
   "license": "MIT",

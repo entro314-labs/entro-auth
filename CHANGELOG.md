@@ -21,6 +21,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 
 ### Changed
 
+- Node.js 24.7.0 or later is required on Node.js, for every package including the CLI (which required 22.12), and CI no longer runs Node.js 22. 24.7.0 is the first release whose Web Crypto API has ML-DSA.
 - The docs site documents one release line, this fork's. Upstream's site also serves its 1.6 and 1.7 docs, cloned from its release branches at build time; those are not versions of this fork, so they are not built, and `pnpm build` in `docs` no longer needs the network.
 
 - Renamed to Entro Auth. The main package is `@entro314labs/entro-auth`, scoped packages are `@entro314labs/entro-auth-*`, and the CLI is `@entro314labs/entro-auth-cli`. `betterAuth()` is `entroAuth()`, `BetterAuth*` types are `EntroAuth*`, `BETTER_AUTH_*` environment variables are `ENTRO_AUTH_*`, and the default cookie prefix is `@entro314labs/entro-auth`.
