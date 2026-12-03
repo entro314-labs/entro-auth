@@ -116,6 +116,8 @@ Open, each for the owner:
 - **The landing page's claims** are upstream's: "the most comprehensive authentication framework", "powering … the biggest consumer and enterprise apps on the planet". The demo videos and feature art are upstream's too.
 - **Pages about other vendors' packages** (Polar, Dub, Commet, Chargebee, Dodo Payments, Creem, Autumn, Convex, NestJS) carry a notice that the package is built for Better Auth; five of them name `better-auth` as a peer dependency, so they do not install beside this package. Whether to keep the pages is open. The five example pages embed upstream's examples, with the same notice.
 - **The contributors wall** shows Better Auth's contributors, named as such.
+- **`scripts/entro-rename.mjs` still makes the names this sweep repaired**, so a sync that touches those lines brings them back: a scope with an underscore (`@creem_io/better-auth`), a subpath of someone else's package (`autumn-js/better-auth`), an export or prop in camel case (`convexBetterAuthNextJs`, `useBetterAuth`), other people's titles and descriptions, and "Better-Auth" and "BetterAuth" in prose, which should come out as "Entro Auth". Not changed now: another change to the script was under way.
+- **Kept on purpose:** the SSO package's `author` field (who wrote it), and the `[better-json]` prefix of the client parser's messages (the parser's own name).
 
 ## Found by moving the remaining Clerk applications over (from 2026-11-28)
 

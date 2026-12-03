@@ -40,7 +40,7 @@ Go to your Polar Organization Settings, and create an Organization Access Token.
 POLAR_ACCESS_TOKEN=...
 ```
 
-### Configuring EntroAuth Server
+### Configuring Entro Auth Server
 
 The Polar plugin comes with a handful additional plugins which adds functionality to your stack.
 
@@ -94,16 +94,16 @@ const auth = entroAuth({
 });
 ```
 
-### Configuring EntroAuth Client
+### Configuring Entro Auth Client
 
-You will be using the EntroAuth Client to interact with the Polar functionalities.
+You will be using the Entro Auth Client to interact with the Polar functionalities.
 
 ```typescript
 import { createAuthClient } from "@entro314labs/entro-auth/react";
 import { polarClient } from "@polar-sh/better-auth/client";
 
 // This is all that is needed
-// All Polar plugins, etc. should be attached to the server-side EntroAuth config
+// All Polar plugins, etc. should be attached to the server-side Entro Auth config
 export const authClient = createAuthClient({
   plugins: [polarClient()],
 });
@@ -191,7 +191,7 @@ const auth = entroAuth({
 });
 ```
 
-When checkouts are enabled, you're able to initialize Checkout Sessions using the checkout-method on the EntroAuth Client. This will redirect the user to the Product Checkout.
+When checkouts are enabled, you're able to initialize Checkout Sessions using the checkout-method on the Entro Auth Client. This will redirect the user to the Product Checkout.
 
 ```typescript
 await authClient.checkout({
@@ -244,7 +244,7 @@ const auth = entroAuth({
 });
 ```
 
-The portal-plugin gives the EntroAuth Client a set of customer management methods, scoped under `authClient.customer`.
+The portal-plugin gives the Entro Auth Client a set of customer management methods, scoped under `authClient.customer`.
 
 ### Customer Portal Management
 
