@@ -1,5 +1,18 @@
 # @better-auth/mcp
 
+## 1.8.0-rc.13
+
+### Minor Changes
+
+- 4eb4700: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+
+### Patch Changes
+
+- Updated dependencies [f3388cb]
+- Updated dependencies [4eb4700]
+- Updated dependencies [5cf0547]
+  - @entro314labs/entro-auth-oauth-provider@1.8.0-rc.13
+
 ## 1.8.0-rc.12
 
 ### Patch Changes
