@@ -1,6 +1,7 @@
 import { PRIVATE_KEY_JWT_SIGNING_ALGORITHMS } from "@entro314labs/entro-auth-core/oauth2";
 import { APIError } from "@entro314labs/entro-auth/api";
 import type { JSONWebKeySet } from "jose";
+import { generateKeyPair } from "jose";
 import type { OAuthClient } from "./types/oauth";
 import { isRecord } from "./utils";
 
@@ -16,6 +17,57 @@ const EC_PRIVATE_KEY_JWT_ALGORITHM_BY_CURVE = {
 	(typeof PRIVATE_KEY_JWT_SIGNING_ALGORITHMS)[number]
 >;
 const OKP_PRIVATE_KEY_JWT_SIGNING_CURVES = ["Ed25519"] as const;
+/**
+ * ML-DSA (RFC 9964) parameter sets a client may sign its assertions with. An
+ * `AKP` key names one in its required `alg`. They are accepted and advertised
+ * only where {@link detectMlDsaClientAssertionSupport} found that the runtime's
+ * Web Crypto API verifies ML-DSA.
+ */
+const ML_DSA_CLIENT_ASSERTION_ALGORITHMS = [
+	"ML-DSA-44",
+	"ML-DSA-65",
+	"ML-DSA-87",
+] as const;
+export type ClientAssertionSigningAlgorithm =
+	| (typeof PRIVATE_KEY_JWT_SIGNING_ALGORITHMS)[number]
+	| (typeof ML_DSA_CLIENT_ASSERTION_ALGORITHMS)[number];
+
+let mlDsaSupport: Promise<boolean> | undefined;
+let runtimeVerifiesMlDsa = false;
+
+/**
+ * Finds out, once per process, whether this runtime's Web Crypto API has
+ * ML-DSA (Node.js 24.7.0 or later, Deno 2.8.2 or later, Cloudflare Workers with
+ * the `webcrypto_modern_algorithms` compatibility flag). Generating a throwaway
+ * key pair is the check; a runtime that cannot is answered `false`, which is
+ * the finding, not a failure. The provider's `init` runs it, so the answer is
+ * in place before the first request.
+ */
+export function detectMlDsaClientAssertionSupport(): Promise<boolean> {
+	mlDsaSupport ??= generateKeyPair("ML-DSA-44").then(
+		() => true,
+		() => false,
+	);
+	return mlDsaSupport.then((supported) => {
+		runtimeVerifiesMlDsa = supported;
+		return supported;
+	});
+}
+
+/**
+ * Algorithms the provider accepts on a `private_key_jwt` client assertion and
+ * advertises in its metadata: the core RFC 7523 set, plus ML-DSA where the
+ * runtime verifies it.
+ */
+export function getClientAssertionSigningAlgorithms(): ClientAssertionSigningAlgorithm[] {
+	return runtimeVerifiesMlDsa
+		? [
+				...PRIVATE_KEY_JWT_SIGNING_ALGORITHMS,
+				...ML_DSA_CLIENT_ASSERTION_ALGORITHMS,
+			]
+		: [...PRIVATE_KEY_JWT_SIGNING_ALGORITHMS];
+}
+
 const PRIVATE_JWK_MEMBER_NAMES = [
 	"d",
 	"p",
@@ -24,6 +76,7 @@ const PRIVATE_JWK_MEMBER_NAMES = [
 	"dq",
 	"qi",
 	"oth",
+	"priv",
 ] as const;
 
 export type PublicClientJwksValidationResult =
@@ -67,6 +120,15 @@ function isSupportedOkpSigningCurve(
 	);
 }
 
+function isMlDsaClientAssertionAlgorithm(
+	alg: unknown,
+): alg is (typeof ML_DSA_CLIENT_ASSERTION_ALGORITHMS)[number] {
+	return (
+		runtimeVerifiesMlDsa &&
+		ML_DSA_CLIENT_ASSERTION_ALGORITHMS.some((algorithm) => algorithm === alg)
+	);
+}
+
 function isSupportedPublicJwk(key: Record<string, unknown>): boolean {
 	switch (key.kty) {
 		case "RSA":
@@ -79,6 +141,11 @@ function isSupportedPublicJwk(key: Record<string, unknown>): boolean {
 			);
 		case "OKP":
 			return isSupportedOkpSigningCurve(key.crv) && hasStringMember(key, "x");
+		case "AKP":
+			// RFC 9964 §3: an AKP key is bound to one algorithm, so `alg` is required.
+			return (
+				isMlDsaClientAssertionAlgorithm(key.alg) && hasStringMember(key, "pub")
+			);
 		default:
 			return false;
 	}
@@ -90,7 +157,7 @@ function hasSupportedPrivateKeyJwtAlgorithm(
 	if (key.alg === undefined) return true;
 	if (
 		typeof key.alg !== "string" ||
-		!PRIVATE_KEY_JWT_SIGNING_ALGORITHMS.some(
+		!getClientAssertionSigningAlgorithms().some(
 			(algorithm) => algorithm === key.alg,
 		)
 	) {
@@ -107,6 +174,8 @@ function hasSupportedPrivateKeyJwtAlgorithm(
 			);
 		case "OKP":
 			return isSupportedOkpSigningCurve(key.crv) && key.alg === "EdDSA";
+		case "AKP":
+			return isMlDsaClientAssertionAlgorithm(key.alg);
 		default:
 			return false;
 	}

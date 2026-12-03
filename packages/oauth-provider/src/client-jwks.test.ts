@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { validatePublicClientJwks } from "./client-jwks";
+import {
+	detectMlDsaClientAssertionSupport,
+	validatePublicClientJwks,
+} from "./client-jwks";
+
+// The provider's init runs this; ML-DSA keys are accepted only after it.
+await detectMlDsaClientAssertionSupport();
 
 describe("validatePublicClientJwks", () => {
 	it.each([
@@ -86,6 +92,17 @@ describe("validatePublicClientJwks", () => {
 	});
 
 	it.each([
+		{ kty: "AKP", pub: "public", alg: "ML-DSA-44" },
+		{ kty: "AKP", pub: "public", alg: "ML-DSA-65" },
+		{ kty: "AKP", pub: "public", alg: "ML-DSA-87" },
+	])("accepts $alg for a public AKP key", (key) => {
+		expect(validatePublicClientJwks({ keys: [key] })).toMatchObject({
+			valid: true,
+			jwks: { keys: [key] },
+		});
+	});
+
+	it.each([
 		{ name: "missing set", jwks: undefined },
 		{
 			name: "bare key array",
@@ -119,7 +136,27 @@ describe("validatePublicClientJwks", () => {
 		},
 		{
 			name: "unsupported key type",
-			jwks: { keys: [{ kty: "AKP", alg: "ML-DSA-65", pub: "public" }] },
+			jwks: { keys: [{ kty: "LWE", alg: "ML-DSA-65", pub: "public" }] },
+		},
+		{
+			name: "AKP key without an algorithm",
+			jwks: { keys: [{ kty: "AKP", pub: "public" }] },
+		},
+		{
+			name: "AKP key with a classical algorithm",
+			jwks: { keys: [{ kty: "AKP", alg: "ES256", pub: "public" }] },
+		},
+		{
+			name: "AKP key without its public key",
+			jwks: { keys: [{ kty: "AKP", alg: "ML-DSA-65" }] },
+		},
+		{
+			name: "private AKP key",
+			jwks: {
+				keys: [
+					{ kty: "AKP", alg: "ML-DSA-65", pub: "public", priv: "private" },
+				],
+			},
 		},
 		{
 			name: "symmetric RSA algorithm",
