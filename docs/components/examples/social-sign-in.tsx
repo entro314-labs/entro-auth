@@ -9,6 +9,7 @@ import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
 import type { CardCopy } from "./example-card";
+import { Packet } from "./packet";
 import type { TimelineState } from "./use-hover-timeline";
 import { Verdict } from "./verdict";
 
@@ -58,7 +59,7 @@ const AT = {
 const DURATION_MS = 2600;
 
 function SocialSignIn({ active, reduced }: TimelineState) {
-	const chosen = PROVIDERS[CHOSEN]?.at ?? [0, 0];
+	const chosen: [number, number] = PROVIDERS[CHOSEN]?.at ?? [0, 0];
 	return (
 		<motion.div
 			className="absolute inset-0"
@@ -113,32 +114,7 @@ function SocialSignIn({ active, reduced }: TimelineState) {
 				</svg>
 
 				{/* The token, riding the chosen wire. */}
-				<motion.span
-					className="absolute -mt-[3px] -ml-[3px] size-1.5 rounded-full bg-accent shadow-[0_0_8px_2px_var(--accent)]"
-					variants={{
-						idle: {
-							x: chosen[0],
-							y: chosen[1],
-							opacity: 0,
-							transition: { duration: 0 },
-						},
-						active: {
-							x: [chosen[0], 0],
-							y: [chosen[1], 0],
-							opacity: [0, 1, 1, 0],
-							transition: {
-								delay: AT.send,
-								duration: AT.travel,
-								ease: motionTokens.ease.inOut,
-								opacity: {
-									delay: AT.send,
-									duration: AT.travel,
-									times: [0, 0.1, 0.85, 1],
-								},
-							},
-						},
-					}}
-				/>
+				<Packet from={chosen} to={[0, 0]} at={AT.send} travel={AT.travel} />
 
 				{PROVIDERS.map((p, i) => (
 					<motion.div
