@@ -76,6 +76,13 @@ export const blogCollection = defineCollections({
 	},
 });
 
+/** Terms, privacy policy and DPA, rendered at /legal/<slug>. */
+export const legalCollection = defineCollections({
+	type: "doc",
+	dir: "./content/legal",
+	schema: z.object({ title: z.string() }),
+});
+
 const generator = createGenerator({
 	cache: createFileSystemGeneratorCache(".next/fumadocs-typescript"),
 });

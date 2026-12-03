@@ -1,4 +1,4 @@
-import { ImageResponse } from "@vercel/og";
+import { ImageResponse } from "next/og";
 import * as z from "zod";
 
 export const runtime = "edge";
@@ -59,7 +59,8 @@ export async function GET(req: Request) {
 		);
 
 		const geist = await fetch(
-			new URL("../../../assets/Geist.ttf", import.meta.url),
+			// Served from public/ so no runtime reads a file path (Workers have no filesystem).
+			new URL("/og/Geist.ttf", url),
 		).then((res) => res.arrayBuffer());
 
 		const trimmedHeading = allowBreakAfterUnderscore(
