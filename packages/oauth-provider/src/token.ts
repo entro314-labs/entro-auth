@@ -499,7 +499,10 @@ async function createIdToken(
 		...ID_TOKEN_SCOPE_CLAIM_GUARDS,
 		auth_time: authTimeSec,
 		acr: authenticationContext?.acr ?? LEVEL_0_ACR,
-		amr: authenticationContext?.amr,
+		// Adapters with list columns read an omitted amr back as [].
+		amr: authenticationContext?.amr?.length
+			? authenticationContext.amr
+			: undefined,
 		...customClaims,
 		at_hash: atHash,
 		iss: getIssuer(ctx, opts),
@@ -1036,7 +1039,7 @@ async function recordConsumedAuthorizationCode(
 	>,
 ) {
 	try {
-		await ctx.context.internalAdapter.createVerificationValue({
+		const stored = await ctx.context.internalAdapter.createVerificationValue({
 			identifier: consumedAuthorizationCodeIdentifier(authorizationCodeId),
 			value: JSON.stringify({
 				clientId: query.client_id,
@@ -1045,6 +1048,11 @@ async function recordConsumedAuthorizationCode(
 			} satisfies z.infer<typeof consumedAuthorizationCodeSchema>),
 			expiresAt: consumedAuthorizationCodeExpiresAt(opts),
 		});
+		if (!stored) {
+			ctx.context.logger.error(
+				"consumed authorization code record vetoed by a verification hook; a replay of this code will not revoke its grant",
+			);
+		}
 	} catch (error) {
 		ctx.context.logger.error(
 			"failed to record consumed authorization code",
