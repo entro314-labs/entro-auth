@@ -86,7 +86,9 @@ export class AgentAuthClient {
 				? opts.directoryUrl
 				: urlMode
 					? null
-					: "https://directory.auth.entro314.com";
+					: // No directory runs yet at https://directory.auth.entro314.com, so
+						// providers are found by their URL until one does.
+						null;
 		this.allowDirectDiscovery =
 			opts.allowDirectDiscovery ?? (urlMode ? true : !this.directoryUrl);
 		this.jwtExpirySeconds = opts.jwtExpirySeconds ?? 60;

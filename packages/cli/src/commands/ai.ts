@@ -13,7 +13,8 @@ import { prompt } from "../utils/prompt";
 const PROTOCOL_URL = "https://auth.entro314.com/docs/plugins/agent-auth";
 const AGENT_CLI_PKG = "@entro314labs/entro-auth-agent-cli";
 const AGENT_PLUGIN_PKG = "@entro314labs/entro-auth-agent-auth";
-const DEFAULT_REGISTRY = "https://directory.auth.entro314.com";
+/** No directory of providers runs yet; empty means find providers by URL. */
+const DEFAULT_REGISTRY = "";
 const SKILLS_REPO = "entro314-labs/entro-auth";
 
 const jsonObjectSchema = z.record(z.string(), z.unknown());
@@ -176,7 +177,7 @@ async function setupMcp() {
 	const { registryUrl } = await ask({
 		type: "text",
 		name: "registryUrl",
-		message: "Registry URL",
+		message: "Directory URL (empty: find providers by URL)",
 		initial: DEFAULT_REGISTRY,
 	});
 
@@ -701,7 +702,8 @@ async function offerSkillInstall(skillName: string) {
 function buildMcpArgs(registry: string): string[] {
 	const args = ["-y", AGENT_CLI_PKG, "mcp"];
 	if (registry && registry !== DEFAULT_REGISTRY) {
-		args.push("--registry-url", registry);
+		// The agent CLI's flag; `--registry-url` was ignored by it.
+		args.push("--directory-url", registry);
 	}
 	return args;
 }
