@@ -234,6 +234,18 @@ A good description:
 If you're not sure whether your change needs one, a maintainer will handle
 it before merge.
 
+### Releasing
+
+All packages share one version and are released together. The steps:
+
+1. Each user-visible change carries a changeset (above).
+2. `pnpm ci:version` writes the versions and each package's `CHANGELOG.md` (changesets), and the version's section of `RELEASES.md`, which collects every package's entries once (`scripts/release-notes.mjs`). Review it and commit it as `chore: version packages <version>`.
+3. `pnpm release` runs [release-kit](https://github.com/entro314-labs/release-kit) with `release.config.json`: preflight (clean tree on an up-to-date `main`, tag free, `gh` and `npm` logged in, signing key known to GitHub) and `verify` (clean build, typecheck, lint, `typecheck:packed`) before anything changes; then a signed tag `v<version>` carrying the `RELEASES.md` section, one push of branch and tag, the license copies, `scripts/entro-publish.mjs` (new packages first; `latest`; staged for one approval on npmjs.com when npm asks for a second factor), and the GitHub release, marked as a prerelease for a prerelease version.
+
+`pnpm release -- --dry-run` prints every step and changes nothing. A run that stopped can be run again: the tag, the published versions and the GitHub release are each skipped when they exist.
+
+The `upstream` remote should not fetch tags (`git config remote.upstream.tagOpt --no-tags`): Better Auth tags the same version numbers, and its tags would collide with this repository's.
+
 ### Submitting a PR
 
 1. Open a pull request against the branch selected under [Branch Targeting](#branch-targeting).

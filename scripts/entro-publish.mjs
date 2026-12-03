@@ -20,6 +20,8 @@
  * Every release goes out as `latest`, prereleases included: `latest` is
  * what a plain install resolves, and nothing stable exists to protect. No
  * other tag is set, since `npm dist-tag add` is one approval a package too.
+ * `--tag <name>` names the tag explicitly; release-kit passes the one its
+ * preflight printed (`pnpm release` asks it for `latest`).
  *
  * Packages npm has never seen go first. When npm refuses a new name (a token
  * limited to existing packages, say), the run switches to staging before any
@@ -41,6 +43,12 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const dryRun = process.argv.includes("--dry-run");
+const tagAt = process.argv.indexOf("--tag");
+const distTag = tagAt === -1 ? "latest" : process.argv[tagAt + 1];
+if (!distTag || distTag.startsWith("-")) {
+	console.error("--tag needs a dist-tag name, as in --tag latest");
+	process.exit(1);
+}
 
 function run(command, args, options = {}) {
 	const { status } = spawnSync(command, args, { stdio: "inherit", ...options });
@@ -108,7 +116,7 @@ for (const dir of packageDirs) {
 		"publish",
 		join(destination, tarball),
 		"--tag",
-		"latest",
+		distTag,
 		"--access",
 		"public",
 		...(dryRun ? ["--dry-run"] : []),
