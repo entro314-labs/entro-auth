@@ -5,6 +5,7 @@ import { Capabilities } from "@/components/landing/capabilities";
 import { DashboardPreview } from "@/components/landing/dashboard-preview";
 import { PluginLedger } from "@/components/landing/plugin-ledger";
 import { RequestLog } from "@/components/landing/request-log";
+import { VaultDoor } from "@/components/landing/vault-door";
 import { site } from "@/lib/site";
 
 function SectionHead({
@@ -56,7 +57,9 @@ export default function HomePage() {
 							className="max-w-[460px]"
 						/>
 					</div>
-					<RequestLog />
+					<VaultDoor>
+						<RequestLog />
+					</VaultDoor>
 				</div>
 			</section>
 
