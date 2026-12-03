@@ -1,6 +1,7 @@
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type { SecondaryStorage } from "@entro314labs/entro-auth-core/db";
 import type { Where } from "@entro314labs/entro-auth-core/db/adapter";
+import { redactSecondaryStorageErrors } from "@entro314labs/entro-auth-core/db/internal";
 import { isWorkerd } from "@entro314labs/entro-auth-core/env";
 import { mapConcurrent } from "@entro314labs/entro-auth-core/utils/async";
 import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
@@ -190,7 +191,7 @@ function getStorageInstance(
 	opts: PredefinedApiKeyOptions,
 ): SecondaryStorage | null {
 	if (opts.customStorage) {
-		return opts.customStorage as SecondaryStorage;
+		return redactSecondaryStorageErrors(opts.customStorage as SecondaryStorage);
 	}
 	return ctx.context.secondaryStorage || null;
 }

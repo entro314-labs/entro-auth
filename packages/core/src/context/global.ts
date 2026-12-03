@@ -17,8 +17,9 @@ interface EntroAuthGlobal {
 	context: Record<string, AsyncLocalStorage<unknown>>;
 	/**
 	 * Schema checks keyed by adapter and schema revisions keyed by database,
-	 * shared across copies of `@entro314labs/entro-auth-core`. Absent when an older copy
-	 * created this object.
+	 * shared across copies of `@entro314labs/entro-auth-core`. Created on first use by the
+	 * schema check, so it is absent until then, including on an object an older
+	 * copy created.
 	 */
 	schemaRegistry?: SchemaRegistry;
 }
