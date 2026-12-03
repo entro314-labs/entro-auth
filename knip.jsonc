@@ -57,10 +57,6 @@
 				"nanostores!"
 			]
 		},
-		"packages/release-tooling": {
-			"entry": ["src/commands/*.ts!"],
-			"project": ["src/**/*.ts!", "test/**/*.ts!", "vitest.config.ts!"]
-		},
 		"packages/test-utils": {},
 		"packages/expo": {
 			// neverBundle externals: referenced in bundled output, not in source

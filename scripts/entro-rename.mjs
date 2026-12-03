@@ -58,9 +58,8 @@ const STRIPPED_PATHS = [
 	".github/labeler.yml",
 	".github/actionlint.yaml",
 	".github/zizmor.yml",
-	// Checks of those workflows.
-	"packages/release-tooling/test/release-workflows.test.ts",
-	"packages/release-tooling/turbo.json",
+	// Upstream's release-notes tooling, which only those workflows ran.
+	"packages/release-tooling",
 	"packages/stripe",
 	"packages/scim",
 	"packages/electron",
@@ -122,7 +121,7 @@ const MOVED_FILES = [
 
 /** Directories whose tsconfig references go with them. */
 const STRIPPED_PROJECTS =
-	/[ \t]*\{\s*"path": "(?:\.\.?\/)+(?:packages\/)?(?:stripe|scim|electron|telemetry|redis-storage|prisma-adapter|mongo-adapter|e2e|demo)\/[^"]*"\s*\},?\n/g;
+	/[ \t]*\{\s*"path": "(?:\.\.?\/)+(?:packages\/)?(?:stripe|scim|electron|telemetry|redis-storage|prisma-adapter|mongo-adapter|release-tooling|e2e|demo)\/[^"]*"\s*\},?\n/g;
 
 /** Workspace package names that disappear with STRIPPED_PATHS. */
 const STRIPPED_PACKAGES = [
@@ -133,6 +132,7 @@ const STRIPPED_PACKAGES = [
 	"@better-auth/redis-storage",
 	"@better-auth/prisma-adapter",
 	"@better-auth/mongo-adapter",
+	"@better-auth/release-tooling",
 ];
 
 /** @better-auth/* names that are not built from this monorepo. */
@@ -279,7 +279,6 @@ const NAME_ONLY_FILES = [
 	/^packages\/entro-auth\/src\/context\/init-minimal\.ts$/,
 	/^packages\/cli\/src\/commands\/init\//,
 	/^packages\/cli\/test\/(info|init|install-dependencies|upgrade)\.test\.ts$/,
-	/^packages\/release-tooling\//,
 ];
 /** Lines in those files where it is something else. */
 const NOT_A_PACKAGE = /parseGitHubRepository\(|new Command\(/;
