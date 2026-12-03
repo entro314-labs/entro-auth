@@ -1,13 +1,11 @@
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
-import {
-	DPOP_SIGNING_ALGORITHMS,
-	PRIVATE_KEY_JWT_SIGNING_ALGORITHMS,
-} from "@entro314labs/entro-auth-core/oauth2";
+import { DPOP_SIGNING_ALGORITHMS } from "@entro314labs/entro-auth-core/oauth2";
 import type {
 	JWSAlgorithms,
 	JwtOptions,
 } from "@entro314labs/entro-auth/plugins";
 import { getAcrValuesSupported } from "./authentication-context";
+import { getClientAssertionSigningAlgorithms } from "./client-jwks";
 import {
 	applyOAuthProviderMetadataExtensions,
 	assertAdvertisedAuthMethodsSupported,
@@ -83,7 +81,7 @@ export function authServerMetadata(
 				"private_key_jwt",
 			],
 		token_endpoint_auth_signing_alg_values_supported: [
-			...PRIVATE_KEY_JWT_SIGNING_ALGORITHMS,
+			...getClientAssertionSigningAlgorithms(),
 		],
 		introspection_endpoint_auth_methods_supported:
 			overrides?.endpoint_auth_methods_supported ?? [
@@ -92,7 +90,7 @@ export function authServerMetadata(
 				"private_key_jwt",
 			],
 		introspection_endpoint_auth_signing_alg_values_supported: [
-			...PRIVATE_KEY_JWT_SIGNING_ALGORITHMS,
+			...getClientAssertionSigningAlgorithms(),
 		],
 		revocation_endpoint_auth_methods_supported:
 			overrides?.endpoint_auth_methods_supported ?? [
@@ -101,7 +99,7 @@ export function authServerMetadata(
 				"private_key_jwt",
 			],
 		revocation_endpoint_auth_signing_alg_values_supported: [
-			...PRIVATE_KEY_JWT_SIGNING_ALGORITHMS,
+			...getClientAssertionSigningAlgorithms(),
 		],
 		code_challenge_methods_supported: ["S256"],
 		authorization_response_iss_parameter_supported: true,

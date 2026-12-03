@@ -1,10 +1,7 @@
 import { createHash } from "@better-auth/utils/hash";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { encodeDeterministicId } from "@entro314labs/entro-auth-core/db/internal";
-import {
-	CLIENT_ASSERTION_TYPE,
-	PRIVATE_KEY_JWT_SIGNING_ALGORITHMS,
-} from "@entro314labs/entro-auth-core/oauth2";
+import { CLIENT_ASSERTION_TYPE } from "@entro314labs/entro-auth-core/oauth2";
 import { isPublicRoutableHost } from "@entro314labs/entro-auth-core/utils/host";
 import { APIError } from "better-call";
 import type { JSONWebKeySet } from "jose";
@@ -15,7 +12,10 @@ import {
 	errors as joseErrors,
 	jwtVerify,
 } from "jose";
-import { validatePublicClientJwks } from "../client-jwks";
+import {
+	getClientAssertionSigningAlgorithms,
+	validatePublicClientJwks,
+} from "../client-jwks";
 import { getClientDiscoveries } from "../extensions";
 import { getIssuer } from "../issuer";
 import { PUSHED_AUTHORIZATION_REQUEST_PATH } from "../par";
@@ -364,7 +364,6 @@ async function loadJwks(
 function getJwksCacheKey(client: SchemaClient<Scope[]>): string {
 	return `${client.clientDiscoveryId ?? "managed"}:${client.jwksUri ?? ""}`;
 }
-const ALGORITHMS_LIST: string[] = [...PRIVATE_KEY_JWT_SIGNING_ALGORITHMS];
 
 // RFC 7519 §4.1.4 allows leeway "usually no more than a few minutes". Raising
 // this cap later is compatible; lowering it would not be.
@@ -1060,7 +1059,8 @@ export async function verifyClientAssertion(
 			error: "invalid_client",
 		});
 	}
-	if (!header.alg || !ALGORITHMS_LIST.includes(header.alg)) {
+	const algorithms: string[] = getClientAssertionSigningAlgorithms();
+	if (!header.alg || !algorithms.includes(header.alg)) {
 		throw new APIError("BAD_REQUEST", {
 			error_description: `unsupported assertion signing algorithm: ${header.alg}`,
 			error: "invalid_client",
@@ -1126,7 +1126,7 @@ export async function verifyClientAssertion(
 		issuer: clientId,
 		subject: clientId,
 		audience: acceptedAudiences,
-		algorithms: ALGORITHMS_LIST,
+		algorithms,
 		clockTolerance: getAssertionClockTolerance(opts),
 	};
 

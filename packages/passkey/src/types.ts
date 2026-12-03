@@ -91,6 +91,21 @@ export interface PasskeyRegistrationOptions {
 	 * @see https://www.w3.org/TR/webauthn-3/#enum-hints
 	 */
 	hints?: PublicKeyCredentialHint[] | undefined;
+	/**
+	 * COSE algorithm identifiers to offer for a new passkey, most preferred
+	 * first. A passkey registered with any other algorithm is refused.
+	 *
+	 * The default offers ML-DSA-44 (`-48`), a post-quantum signature, first
+	 * when the server runtime can verify it (Node.js 24.7.0 or later, Deno 2.8.2
+	 * or later), then EdDSA (`-8`), ES256 (`-7`) and RS256 (`-257`). The
+	 * authenticator picks the one it uses. A runtime without ML-DSA cannot
+	 * verify an ML-DSA passkey at sign-in, so set `[-8, -7, -257]` if sign-in
+	 * may run on one, such as Cloudflare Workers without the
+	 * `webcrypto_modern_algorithms` compatibility flag.
+	 *
+	 * @see https://www.iana.org/assignments/cose/cose.xhtml#algorithms
+	 */
+	algorithms?: readonly number[] | undefined;
 }
 
 export interface PasskeyAuthenticationOptions {

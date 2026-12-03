@@ -254,7 +254,22 @@ export type JWKOptions =
 	| {
 			alg: "RS256"; // RSA with SHA-256
 			modulusLength?: number | undefined; // Default to 2048 or higher
+	  }
+	| {
+			/**
+			 * ML-DSA (FIPS 204, RFC 9964), a post-quantum signature. Needs a runtime
+			 * whose Web Crypto API has it: Node.js 24.7.0 or later, Deno 2.8.2 or
+			 * later, or Cloudflare Workers with the `webcrypto_modern_algorithms`
+			 * compatibility flag. The plugin refuses to start on any other.
+			 */
+			alg: MlDsaAlgorithm;
+			crv?: never | undefined;
 	  };
+
+/**
+ * The ML-DSA parameter sets (RFC 9964) the plugin signs with.
+ */
+export type MlDsaAlgorithm = "ML-DSA-44" | "ML-DSA-65" | "ML-DSA-87";
 
 export type JWSAlgorithms = JWKOptions["alg"];
 

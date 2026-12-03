@@ -47,6 +47,10 @@ Apply the schema, then deploy the 1.8 packages. With the built-in Kysely adapter
 
 ## Core
 
+### Node.js 24.7.0 or later
+
+Every package, including the CLI, requires Node.js 24.7.0 or later when it runs on Node.js. Node.js 22 is no longer supported or tested. Upgrade Node.js before you upgrade Entro Auth. Bun, Deno and Cloudflare Workers are unaffected.
+
 ### Sign-up side effects run after the account is saved
 
 Entro Auth now sends the verification email for an email sign-up, or for a new social or SSO account, only after the account is saved. `onExistingUserSignUp` also runs after the sign-up's database work completes. A sign-up that rolls back no longer sends an email for an account that doesn't exist.
