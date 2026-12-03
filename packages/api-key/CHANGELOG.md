@@ -1,5 +1,9 @@
 # @better-auth/api-key
 
+## 1.8.0-rc.14
+
+No changes in this release.
+
 ## 1.8.0-rc.13
 
 ### Minor Changes

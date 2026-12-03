@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-agent-cli",
-  "version": "1.8.0-rc.13",
+  "version": "1.8.0-rc.14",
   "description": "CLI and MCP server for the Agent Auth Protocol: discover providers, connect agents and run capabilities from a terminal or an MCP client",
   "keywords": [
     "agent",

@@ -1,5 +1,13 @@
 # @better-auth/expo
 
+## 1.8.0-rc.14
+
+### Patch Changes
+
+- Updated dependencies [887fef2]
+- Updated dependencies [887fef2]
+  - @entro314labs/entro-auth-fetch@1.8.0-rc.14
+
 ## 1.8.0-rc.13
 
 ### Minor Changes

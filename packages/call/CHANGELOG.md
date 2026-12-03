@@ -1,5 +1,19 @@
 # @entro314labs/entro-auth-call
 
+## 1.8.0-rc.14
+
+### Minor Changes
+
+- 887fef2: `BetterCallError` is `EntroCallError`, the symbol that carries an `APIError`'s response headers is `Symbol.for("entro-call:api-error-headers")` (read it through the exported `kAPIErrorHeaderSymbol`), and the generated OpenAPI document's default description is "Entro Auth Open API".
+- 67f3ab7: Route paths follow rou3 1.0's patterns. A path with more than one `*`, `**`, `:name+` or `:name*` now throws when the router is created; use a regex group such as `/file-([^-]+)-([^-]+).png` to capture several parts. A bare `**` match puts its value under `params["0"]` (typed `string | undefined`); `params._` still carries it at runtime, but is now typed as an optional, deprecated `string | undefined`, so code that reads it as `string` no longer compiles.
+
+### Patch Changes
+
+- 67f3ab7: The Node.js adapter passes each `Set-Cookie` header to the response as the `Response` holds it, instead of re-splitting a comma-joined header, and no longer depends on `set-cookie-parser`.
+- Updated dependencies [887fef2]
+- Updated dependencies [887fef2]
+  - @entro314labs/entro-auth-fetch@1.8.0-rc.14
+
 ## 1.8.0-rc.13
 
 ### Minor Changes

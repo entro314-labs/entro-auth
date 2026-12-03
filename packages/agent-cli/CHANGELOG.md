@@ -1,5 +1,11 @@
 # @entro314labs/entro-auth-agent-cli
 
+## 1.8.0-rc.14
+
+### Patch Changes
+
+- @entro314labs/entro-auth-agent@1.8.0-rc.14
+
 ## 1.8.0-rc.13
 
 ### Minor Changes

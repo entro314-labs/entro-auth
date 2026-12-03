@@ -1,5 +1,17 @@
 # auth
 
+## 1.8.0-rc.14
+
+### Patch Changes
+
+- 5812277: The CLI formats the files it generates with oxfmt instead of Prettier, and no longer installs Prettier. Generated files keep the same layout. The Drizzle adapter's schema generator formats its output when oxfmt can be loaded, instead of Prettier.
+- Updated dependencies [5812277]
+- Updated dependencies [887fef2]
+- Updated dependencies [21b2cd0]
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.14
+  - @entro314labs/entro-auth@1.8.0-rc.14
+  - @entro314labs/entro-auth-core@1.8.0-rc.14
+
 ## 1.8.0-rc.13
 
 ### Minor Changes
