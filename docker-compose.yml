@@ -21,29 +21,15 @@ x-mysql-healthcheck: &mysql-healthcheck
     start_period: 30s
 
 services:
-  mongodb:
-    image: mongo:7.0.34@sha256:c1a84ab5d0c17deed1e0dba1d24bd7c76e5c7b281145fe536911939b1551754c
-    container_name: mongodb
-    ports:
-      - "27017:27017"
-    volumes:
-      - mongodb_data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
-      interval: 1s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
-
-  redis:
-    image: redis:latest
-    container_name: redis
+  valkey:
+    image: valkey/valkey:latest
+    container_name: valkey
     ports:
       - "6379:6379"
     volumes:
-      - redis_data:/data
+      - valkey_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 1s
       timeout: 5s
       retries: 10
@@ -88,19 +74,6 @@ services:
     volumes:
       - postgres-kysely2_data:/var/lib/postgresql
 
-  postgres-prisma:
-    <<: *postgres-healthcheck
-    image: postgres:latest
-    container_name: postgres-prisma
-    environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: entro_auth
-    ports:
-      - "5434:5432"
-    volumes:
-      - postgres-prisma_data:/var/lib/postgresql
-
   # Drizzle tests
   mysql:
     <<: *mysql-healthcheck
@@ -130,20 +103,6 @@ services:
     volumes:
       - mysql-kysely_data:/var/lib/mysql
 
-  mysql-prisma:
-    <<: *mysql-healthcheck
-    image: mysql:latest
-    container_name: mysql-prisma
-    environment:
-      MYSQL_ROOT_PASSWORD: root_password
-      MYSQL_DATABASE: entro_auth
-      MYSQL_USER: user
-      MYSQL_PASSWORD: password
-    ports:
-      - "3308:3306"
-    volumes:
-      - mysql-prisma_data:/var/lib/mysql
-
   mssql:
     # Pin off `:latest` (SQL Server 2025). 2025 images intermittently crash
     # during startup (Reason 0x00000002) before accepting connections.
@@ -166,13 +125,10 @@ services:
       start_period: 5s
 
 volumes:
-  mongodb_data:
-  redis_data:
+  valkey_data:
   postgres_data:
   postgres-kysely_data:
-  postgres-prisma_data:
   mysql_data:
   mssql_2022_data:
   mysql-kysely_data:
-  mysql-prisma_data:
   postgres-kysely2_data:
