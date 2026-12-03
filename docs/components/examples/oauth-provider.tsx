@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 import { EntroMark } from "@/components/brand/entro-mark";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt } from "./variants";
 import { Verdict } from "./verdict";
@@ -113,14 +113,14 @@ function OauthProvider({ active, reduced }: TimelineState) {
 }
 
 /** The OAuth-provider study: a partner app signs in with yours, through PAR, consent and a DPoP-bound token. */
-export function OauthProviderCard(copy: CardCopy) {
+export function OauthProviderCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="14"
 			title="Your own OAuth provider"
 			description="A partner app signs in with yours: a pushed request, consent, a code exchanged for tokens, and a token bound to the client's key."
 			href="/docs/plugins/oauth-provider"
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <OauthProvider {...state} />}

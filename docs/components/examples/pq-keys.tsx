@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import { Packet } from "./packet";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
@@ -124,14 +124,14 @@ function PqKeys({ active, reduced }: TimelineState) {
 }
 
 /** The post-quantum study: an ML-DSA key joins the JWKS beside EdDSA and verifiers switch one by one. */
-export function PqKeysCard(copy: CardCopy) {
+export function PqKeysCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="13"
 			title="Post-quantum signatures"
 			description="An ML-DSA key joins the key set beside EdDSA, and the services that verify your tokens switch over one at a time."
 			href="/docs/plugins/jwt#ml-dsa-44-ml-dsa-65-ml-dsa-87"
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <PqKeys {...state} />}

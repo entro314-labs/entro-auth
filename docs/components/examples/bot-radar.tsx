@@ -6,7 +6,7 @@ import type { Variants } from "motion/react";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { Verdict } from "./verdict";
 
@@ -222,13 +222,13 @@ function Reticle({ color }: { color: string }) {
 }
 
 /** The bot-detection study: a sweep lights each sign-up attempt, and the reticle locks onto the bot. */
-export function BotRadarCard(copy: CardCopy) {
+export function BotRadarCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="04"
 			title="Bot protection"
 			description="A sweep checks each sign-up attempt; the reticle settles on the one whose captcha score falls below the threshold, and it is refused."
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <Radar {...state} />}

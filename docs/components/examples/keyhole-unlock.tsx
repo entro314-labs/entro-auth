@@ -6,7 +6,7 @@ import type { Variants } from "motion/react";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { Verdict } from "./verdict";
 
@@ -170,13 +170,13 @@ function Keyhole({ active, reduced }: TimelineState) {
 }
 
 /** The password study: a password fills in, then the dial turns a quarter to unlock. */
-export function KeyholeUnlockCard(copy: CardCopy) {
+export function KeyholeUnlockCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="02"
 			title="Password unlock"
 			description="Dots arrive one at a time, then the keyhole turns a quarter and two rim lights wind in to meet it."
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <Keyhole {...state} />}

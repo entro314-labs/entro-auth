@@ -3,7 +3,16 @@ import Link from "next/link";
 import { cloneElement, isValidElement } from "react";
 import type { ReactNode } from "react";
 
-import type { CardCopy } from "@/components/examples/example-card";
+import type { CardOptions } from "@/components/examples/example-card";
+
+/** Columns a cell takes in the six-column feature grid. */
+export type Span = 2 | 3 | 4 | 6;
+
+/** One animated card in a chapter's grid, with the columns it takes. */
+export interface GridCell {
+	span: Span;
+	card: ReactNode;
+}
 
 /**
  * One chapter of the alternate landing page. The chapters follow one person through an app: signing
@@ -20,24 +29,23 @@ export interface Chapter {
 	intro: string;
 	/** The docs page that backs the chapter. */
 	href: string;
-	/** Motion studies, each with a key. The first sits beside the text, the rest below it. */
-	cards: ReactNode[];
+	/**
+	 * The chapter's cards, laid out in a six-column grid after the text cell, which takes two columns
+	 * of the first row. Each row's spans should add up to six (the first row's to four).
+	 */
+	cells: GridCell[];
 }
 
-const number = (position: number) => String(position + 1).padStart(2, "0");
-
-/** Numbers each card after its chapter ("03.1", "03.2", …). */
-function numbered(cards: ReactNode[], chapter: string, offset = 0) {
-	return cards.map((card, i) =>
-		isValidElement<CardCopy>(card)
-			? cloneElement(card, { index: `${chapter}.${i + 1 + offset}` })
-			: card,
-	);
-}
+const SPAN: Record<Span, string> = {
+	2: "col-span-2",
+	3: "col-span-3",
+	4: "col-span-4",
+	6: "col-span-6",
+};
 
 /**
- * A chapter: its text beside its lead card, then its other cards two to a row. When the other cards
- * are odd in number, the last one takes the whole row.
+ * A chapter as one feature grid: its text in the first cell, then its cards. Full-width cards put their
+ * text beside the illustration. Below 900 px every cell takes the whole row.
  */
 export function ChapterSection({
 	chapter,
@@ -47,26 +55,25 @@ export function ChapterSection({
 	/** Zero-based place in the page; the chapter's number comes from it. */
 	position: number;
 }) {
-	const n = number(position);
-	const [lead, ...rest] = chapter.cards;
+	const n = String(position + 1).padStart(2, "0");
 	return (
 		<section
 			id={chapter.id}
 			aria-labelledby={`${chapter.id}-title`}
-			className="mx-auto max-w-[1120px] scroll-mt-20 px-8 pb-20 max-[900px]:px-5 max-[900px]:pb-14"
+			className="mx-auto max-w-[1120px] scroll-mt-20 px-8 pb-16 max-[900px]:px-5 max-[900px]:pb-12"
 		>
-			<div className="grid grid-cols-[0.85fr_1.15fr] items-center gap-12 max-[900px]:grid-cols-1 max-[900px]:gap-6">
-				<div className="grid content-center gap-4">
+			<div className="grid grid-cols-6 gap-3 max-[900px]:grid-cols-1">
+				<div className="col-span-2 grid content-center gap-4 py-6 pr-4 max-[900px]:col-span-1 max-[900px]:py-2">
 					<p className="voice text-micro tracking-[0.1em] text-record uppercase">
 						{n} · {chapter.name}
 					</p>
 					<h2
 						id={`${chapter.id}-title`}
-						className="display text-[40px] max-[900px]:text-[30px]"
+						className="display text-[34px] max-[900px]:text-[28px]"
 					>
 						{chapter.title}
 					</h2>
-					<p className="text-[16px] leading-[1.6] text-ink-2">
+					<p className="text-[15px] leading-[1.6] text-ink-2">
 						{chapter.intro}
 					</p>
 					<Link
@@ -77,15 +84,20 @@ export function ChapterSection({
 						<ArrowUpRight size={14} aria-hidden="true" />
 					</Link>
 				</div>
-				<div>{numbered([lead], n)}</div>
+				{chapter.cells.map(({ span, card }, i) => (
+					<div
+						key={i}
+						className={`${SPAN[span]} min-w-0 max-[900px]:col-span-1`}
+					>
+						{isValidElement<CardOptions>(card)
+							? cloneElement(card, {
+									index: `${n}.${i + 1}`,
+									layout: span === 6 ? "split" : "stack",
+								})
+							: card}
+					</div>
+				))}
 			</div>
-			{rest.length ? (
-				<div
-					className={`mt-3 grid grid-cols-2 gap-3 max-[900px]:grid-cols-1 ${rest.length % 2 === 1 ? "[&>*:last-child]:col-span-2 max-[900px]:[&>*:last-child]:col-span-1" : ""}`}
-				>
-					{numbered(rest, n, 1)}
-				</div>
-			) : null}
 		</section>
 	);
 }

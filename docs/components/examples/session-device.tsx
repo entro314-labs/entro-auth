@@ -6,7 +6,7 @@ import { EntroMark } from "@/components/brand/entro-mark";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
 import { Verdict } from "./verdict";
@@ -119,13 +119,13 @@ function SessionDevice({ active, reduced }: TimelineState) {
 }
 
 /** The session study: a laptop opens, wakes, and its session details arrive with a revoke control. */
-export function SessionDeviceCard(copy: CardCopy) {
+export function SessionDeviceCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="05"
 			title="Session management"
 			description="The lid swings up on a spring, the screen wakes, and the device details arrive row by row beside it."
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <SessionDevice {...state} />}
