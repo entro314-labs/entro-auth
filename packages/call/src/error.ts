@@ -32,7 +32,7 @@ export function makeErrorForHideStackFrame<
 	B extends new (...args: any[]) => Error,
 >(
 	Base: B,
-	clazz: any,
+	clazz: unknown,
 ): {
 	new (
 		...args: ConstructorParameters<B>

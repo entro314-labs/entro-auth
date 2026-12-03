@@ -253,7 +253,7 @@ export function getRequest({
 }
 
 export async function setResponse(res: ServerResponse, response: Response) {
-	for (const [key, value] of response.headers as any) {
+	for (const [key, value] of response.headers) {
 		try {
 			res.setHeader(
 				key,

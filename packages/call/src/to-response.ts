@@ -1,6 +1,6 @@
 import { isAPIError } from "./utils";
 
-function isJSONSerializable(value: any) {
+function isJSONSerializable(value: unknown) {
 	if (value === undefined) {
 		return false;
 	}
@@ -14,12 +14,18 @@ function isJSONSerializable(value: any) {
 	if (Array.isArray(value)) {
 		return true;
 	}
-	if (value.buffer) {
+	// An object here (null throws below, as it always did).
+	const candidate = value as {
+		buffer?: unknown;
+		constructor?: { name?: string };
+		toJSON?: unknown;
+	};
+	if (candidate.buffer) {
 		return false;
 	}
 	return (
-		(value.constructor && value.constructor.name === "Object") ||
-		typeof value.toJSON === "function"
+		(candidate.constructor && candidate.constructor.name === "Object") ||
+		typeof candidate.toJSON === "function"
 	);
 }
 
@@ -37,7 +43,7 @@ function safeStringify(obj: unknown): string {
 		return false;
 	};
 
-	return JSON.stringify(obj, function (this: any, _key, value) {
+	return JSON.stringify(obj, function (this: object, _key, value: unknown) {
 		if (typeof value === "bigint") return value.toString();
 		if (typeof value === "object" && value !== null) {
 			if (isAncestor(value, this)) {
@@ -58,7 +64,7 @@ export type JSONResponse = {
 	_flag: "json";
 };
 
-function isJSONResponse(value: any): value is JSONResponse {
+function isJSONResponse(value: unknown): value is JSONResponse {
 	if (!value || typeof value !== "object") {
 		return false;
 	}
@@ -151,7 +157,7 @@ export function copyHeaders(
 	}
 }
 
-export function toResponse(data?: any, init?: ResponseInit): Response {
+export function toResponse(data?: unknown, init?: ResponseInit): Response {
 	if (data instanceof Response) {
 		if (init?.headers) {
 			const safeHeaders = new Headers(init.headers);
@@ -193,7 +199,7 @@ export function toResponse(data?: any, init?: ResponseInit): Response {
 			headers: init?.headers || data.headers,
 		});
 	}
-	let body = data;
+	let body: unknown = data;
 	const headers = new Headers(init?.headers);
 	stripRequestOnlyHeaders(headers);
 	if (!data) {
@@ -223,7 +229,9 @@ export function toResponse(data?: any, init?: ResponseInit): Response {
 		headers.set("Content-Type", "application/json");
 	}
 
-	return new Response(body, {
+	// Anything not handled above goes to Response as it is, which turns it into
+	// a string, as it always did.
+	return new Response(body as BodyInit | null | undefined, {
 		...init,
 		headers,
 	});

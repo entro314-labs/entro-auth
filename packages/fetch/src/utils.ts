@@ -30,9 +30,10 @@ export function detectResponseType(request: Response): ResponseType {
 	return "blob";
 }
 
-export function isJSONParsable(value: any) {
+export function isJSONParsable(value: unknown) {
 	try {
-		JSON.parse(value);
+		// JSON.parse converts its argument to a string first; String() does the same.
+		JSON.parse(String(value));
 		return true;
 	} catch {
 		return false;
@@ -40,7 +41,7 @@ export function isJSONParsable(value: any) {
 }
 
 //https://github.com/unjs/ofetch/blob/main/src/utils.ts
-export function isJSONSerializable(value: any) {
+export function isJSONSerializable(value: unknown) {
 	if (value === undefined) {
 		return false;
 	}
@@ -54,12 +55,18 @@ export function isJSONSerializable(value: any) {
 	if (Array.isArray(value)) {
 		return true;
 	}
-	if (value.buffer) {
+	// An object here (null throws below, as it always did).
+	const candidate = value as {
+		buffer?: unknown;
+		constructor?: { name?: string };
+		toJSON?: unknown;
+	};
+	if (candidate.buffer) {
 		return false;
 	}
 	return (
-		(value.constructor && value.constructor.name === "Object") ||
-		typeof value.toJSON === "function"
+		(candidate.constructor && candidate.constructor.name === "Object") ||
+		typeof candidate.toJSON === "function"
 	);
 }
 
@@ -71,7 +78,7 @@ export function jsonParse(text: string) {
 	}
 }
 
-export function isFunction(value: any): value is () => any {
+export function isFunction(value: unknown): value is () => any {
 	return typeof value === "function";
 }
 
@@ -210,7 +217,7 @@ export function getURL(url: string, options?: BetterFetchOption) {
 	return __url;
 }
 
-export function detectContentType(body: any) {
+export function detectContentType(body: unknown) {
 	if (isJSONSerializable(body)) {
 		return "application/json";
 	}
@@ -279,9 +286,9 @@ export function getTimeout(
 	};
 }
 
-export function bodyParser(data: any, responseType: ResponseType) {
+export function bodyParser(data: unknown, responseType: ResponseType) {
 	if (responseType === "json") {
-		return JSON.parse(data);
+		return JSON.parse(String(data));
 	}
 	return data;
 }
