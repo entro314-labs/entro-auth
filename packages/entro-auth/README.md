@@ -5,8 +5,8 @@
     <img src="https://github.com/better-auth/better-auth/blob/main/banner-light.png?raw=true" alt="Entro Auth Logo"/>
   </picture>
 
-  [![npm](https://img.shields.io/npm/dm/entro-auth?style=flat&colorA=000000&colorB=000000)](https://npm.chart.dev/entro-auth?primary=neutral&gray=neutral&theme=dark)
-  [![npm version](https://img.shields.io/npm/v/entro-auth.svg?style=flat&colorA=000000&colorB=000000)](https://www.npmjs.com/package/better-auth)
+  [![npm](https://img.shields.io/npm/dm/@entro314labs/entro-auth?style=flat&colorA=000000&colorB=000000)](https://npm.chart.dev/@entro314labs/entro-auth?primary=neutral&gray=neutral&theme=dark)
+  [![npm version](https://img.shields.io/npm/v/@entro314labs/entro-auth.svg?style=flat&colorA=000000&colorB=000000)](https://www.npmjs.com/package/better-auth)
   [![GitHub stars](https://img.shields.io/github/stars/better-auth/better-auth?style=flat&colorA=000000&colorB=000000)](https://github.com/better-auth/better-auth/stargazers)
 
   <p>
