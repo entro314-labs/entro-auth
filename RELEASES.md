@@ -2,6 +2,52 @@
 
 What each release of the `@entro314labs/entro-auth*` packages changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Upstream's history and this fork's differences are in each package's `CHANGELOG.md` and in `CHANGELOG.md`.
 
+## 1.8.0-rc.14
+
+### Minor Changes
+
+- 887fef2: `BetterCallError` is `EntroCallError`, the symbol that carries an `APIError`'s response headers is `Symbol.for("entro-call:api-error-headers")` (read it through the exported `kAPIErrorHeaderSymbol`), and the generated OpenAPI document's default description is "Entro Auth Open API".
+
+  Packages: `call`
+
+- 67f3ab7: Route paths follow rou3 1.0's patterns. A path with more than one `*`, `**`, `:name+` or `:name*` now throws when the router is created; use a regex group such as `/file-([^-]+)-([^-]+).png` to capture several parts. A bare `**` match puts its value under `params["0"]` (typed `string | undefined`); `params._` still carries it at runtime, but is now typed as an optional, deprecated `string | undefined`, so code that reads it as `string` no longer compiles.
+
+  Packages: `call`
+
+- 887fef2: The fetch client's exports carry Entro names: `betterFetch` is `entroFetch`, `BetterFetchError` is `EntroFetchError`, and the `BetterFetch*` types (`BetterFetchOption`, `BetterFetchPlugin`, `BetterFetchResponse`, `BetterFetch`) are `EntroFetch*`. Update imports from `@entro314labs/entro-auth-fetch`; the old names are gone.
+
+  Packages: `fetch`
+
+### Patch Changes
+
+- @entro314labs/entro-auth-agent@1.8.0-rc.14
+
+  Packages: `agent-cli`
+
+- 67f3ab7: The Node.js adapter passes each `Set-Cookie` header to the response as the `Response` holds it, instead of re-splitting a comma-joined header, and no longer depends on `set-cookie-parser`.
+
+  Packages: `call`
+
+- 5812277: The CLI formats the files it generates with oxfmt instead of Prettier, and no longer installs Prettier. Generated files keep the same layout. The Drizzle adapter's schema generator formats its output when oxfmt can be loaded, instead of Prettier.
+
+  Packages: `cli`, `drizzle-adapter`
+
+- 887fef2: The client's JSON parser prefixes its errors and warnings with `[entro-auth]` instead of `[better-json]`.
+
+  Packages: `entro-auth`
+
+- 21b2cd0: The OpenAPI reference page shows Entro Auth's padlock mark as its favicon instead of Better Auth's.
+
+  Packages: `entro-auth`
+
+- 887fef2: An "Invalid URL" error now carries the original `TypeError` as its `cause`.
+
+  Packages: `fetch`
+
+- @entro314labs/entro-auth-oauth-provider@1.8.0-rc.14
+
+  Packages: `mcp`
+
 ## 1.8.0-rc.13
 
 ### Minor Changes

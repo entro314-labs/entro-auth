@@ -1,5 +1,15 @@
 # @entro314labs/entro-auth-fetch
 
+## 1.8.0-rc.14
+
+### Minor Changes
+
+- 887fef2: The fetch client's exports carry Entro names: `betterFetch` is `entroFetch`, `BetterFetchError` is `EntroFetchError`, and the `BetterFetch*` types (`BetterFetchOption`, `BetterFetchPlugin`, `BetterFetchResponse`, `BetterFetch`) are `EntroFetch*`. Update imports from `@entro314labs/entro-auth-fetch`; the old names are gone.
+
+### Patch Changes
+
+- 887fef2: An "Invalid URL" error now carries the original `TypeError` as its `cause`.
+
 ## 1.8.0-rc.13
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-drizzle-adapter",
-  "version": "1.8.0-rc.13",
+  "version": "1.8.0-rc.14",
   "description": "Drizzle adapter for Entro Auth",
   "keywords": [
     "adapter",

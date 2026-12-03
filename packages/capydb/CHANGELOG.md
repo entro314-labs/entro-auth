@@ -1,5 +1,12 @@
 # @entro314labs/entro-auth-capydb
 
+## 1.8.0-rc.14
+
+### Patch Changes
+
+- Updated dependencies [5812277]
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.14
+
 ## 1.8.0-rc.13
 
 ### Minor Changes

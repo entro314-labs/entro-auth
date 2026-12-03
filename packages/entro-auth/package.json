@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth",
-  "version": "1.8.0-rc.13",
+  "version": "1.8.0-rc.14",
   "description": "The most comprehensive authentication framework for TypeScript.",
   "keywords": [
     "2fa",

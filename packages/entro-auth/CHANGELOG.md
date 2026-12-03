@@ -1,5 +1,24 @@
 # better-auth
 
+## 1.8.0-rc.14
+
+### Patch Changes
+
+- 887fef2: The client's JSON parser prefixes its errors and warnings with `[entro-auth]` instead of `[better-json]`.
+- 21b2cd0: The OpenAPI reference page shows Entro Auth's padlock mark as its favicon instead of Better Auth's.
+- Updated dependencies [887fef2]
+- Updated dependencies [67f3ab7]
+- Updated dependencies [67f3ab7]
+- Updated dependencies [5812277]
+- Updated dependencies [887fef2]
+- Updated dependencies [887fef2]
+  - @entro314labs/entro-auth-call@1.8.0-rc.14
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.14
+  - @entro314labs/entro-auth-fetch@1.8.0-rc.14
+  - @entro314labs/entro-auth-core@1.8.0-rc.14
+  - @entro314labs/entro-auth-kysely-adapter@1.8.0-rc.14
+  - @entro314labs/entro-auth-memory-adapter@1.8.0-rc.14
+
 ## 1.8.0-rc.13
 
 ### Minor Changes
