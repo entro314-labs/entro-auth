@@ -1,6 +1,5 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { betterFetch } from "@better-fetch/fetch";
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
@@ -8,6 +7,7 @@ import type {
 import { runWithEndpointContext } from "@entro314labs/entro-auth-core/context";
 import { APIError } from "@entro314labs/entro-auth-core/error";
 import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth-core/oauth2";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import type { JWK } from "jose";
 import {

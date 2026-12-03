@@ -1,5 +1,5 @@
+import { APIError } from "@entro314labs/entro-auth-call";
 import { createInsufficientScopeError } from "@entro314labs/entro-auth/oauth2";
-import { APIError } from "better-call";
 import type { JWTPayload } from "jose";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMcpProtectedRequestHandler } from "./handler";

@@ -993,7 +993,7 @@ describe("oauth back-channel logout", async () => {
 			});
 
 			/**
-			 * @see https://better-auth.com/docs/reference/options#wildcard-support
+			 * @see https://auth.entro314.com/docs/reference/options#wildcard-support
 			 */
 			describe("wildcard entries", () => {
 				it.each([

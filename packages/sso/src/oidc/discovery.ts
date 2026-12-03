@@ -8,8 +8,6 @@
  * @see https://openid.net/specs/openid-connect-discovery-1_0.html
  */
 
-import type { BetterFetchOption } from "@better-fetch/fetch";
-import { betterFetch } from "@better-fetch/fetch";
 import {
 	classifyResolvedHost,
 	verifyIdToken,
@@ -18,6 +16,8 @@ import {
 	classifyHost,
 	isPublicRoutableHost,
 } from "@entro314labs/entro-auth-core/utils/host";
+import type { BetterFetchOption } from "@entro314labs/entro-auth-fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { createRemoteJWKSet, customFetch } from "jose";
 import type { OIDCConfig } from "../types";
 import type {

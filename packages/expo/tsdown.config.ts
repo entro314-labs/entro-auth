@@ -5,7 +5,11 @@ export default defineConfig({
 	format: ["esm"],
 	entry: ["./src/index.ts", "./src/client.ts", "./src/plugins/index.ts"],
 	deps: {
-		neverBundle: ["better-call", "@better-fetch/fetch", "react-native"],
+		neverBundle: [
+			"@entro314labs/entro-auth-call",
+			"@entro314labs/entro-auth-fetch",
+			"react-native",
+		],
 	},
 	platform: "neutral",
 	treeshake: true,

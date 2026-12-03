@@ -1,4 +1,7 @@
-import type { CookieOptions, EndpointContext } from "better-call";
+import type {
+	CookieOptions,
+	EndpointContext,
+} from "@entro314labs/entro-auth-call";
 import type {
 	Account,
 	EntroAuthDBSchema,

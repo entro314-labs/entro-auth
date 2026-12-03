@@ -1,4 +1,4 @@
-import { createHash } from "@better-auth/utils/hash";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emailOTP } from "../../plugins/email-otp";
 import { haveIBeenPwned } from "../../plugins/haveibeenpwned";

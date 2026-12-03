@@ -1,11 +1,11 @@
 import { exportJWK, generateKeyPair, generateSecret, SignJWT } from "jose";
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
-vi.mock("@better-fetch/fetch", () => ({
+vi.mock("@entro314labs/entro-auth-fetch", () => ({
 	betterFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 
 import type { GoogleProfile } from "./google";
 import { google, verifyGoogleIdToken } from "./google";

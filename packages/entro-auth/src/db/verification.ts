@@ -1,4 +1,3 @@
-import { createHash } from "@better-auth/utils/hash";
 import type {
 	GenericEndpointContext,
 	InternalAdapter,
@@ -8,6 +7,7 @@ import {
 	encodeDeterministicId,
 	isUniqueViolation,
 } from "@entro314labs/entro-auth-core/db/internal";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import {
 	getStorageOption,
 	processIdentifier,

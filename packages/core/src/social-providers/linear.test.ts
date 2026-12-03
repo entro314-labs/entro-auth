@@ -1,4 +1,4 @@
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { LinearUser } from "./linear";
 import { linear } from "./linear";
@@ -27,7 +27,9 @@ it("joins authorization scopes with commas", async () => {
 	expect(custom.searchParams.get("scope")).toBe("write,comments:create");
 });
 
-vi.mock(import("@better-fetch/fetch"), () => ({ betterFetch: vi.fn() }));
+vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
+	betterFetch: vi.fn(),
+}));
 const mockedBetterFetch = vi.mocked(betterFetch);
 const credentials = {
 	clientId: "provider-client",

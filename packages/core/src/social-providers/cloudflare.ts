@@ -1,4 +1,4 @@
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { logger } from "../env";
 import type {
 	OAuthProvider,

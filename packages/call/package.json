@@ -1,0 +1,93 @@
+{
+  "name": "@entro314labs/entro-auth-call",
+  "version": "1.8.0-rc.11",
+  "description": "The endpoint and router toolkit Entro Auth is built on: typed endpoints, middleware, cookies and a typed client",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
+    "directory": "packages/call"
+  },
+  "keywords": [
+    "router",
+    "endpoint",
+    "typescript",
+    "entro-auth"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "vitest",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul"
+  },
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "exports": {
+    ".": {
+      "dev-source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./client": {
+      "dev-source": "./src/client.ts",
+      "types": "./dist/client.d.mts",
+      "default": "./dist/client.mjs"
+    },
+    "./error": {
+      "dev-source": "./src/error.ts",
+      "types": "./dist/error.d.mts",
+      "default": "./dist/error.mjs"
+    },
+    "./node": {
+      "dev-source": "./src/adapters/node/index.ts",
+      "types": "./dist/node.d.mts",
+      "default": "./dist/node.mjs"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "*": [
+        "./dist/index.d.mts"
+      ],
+      "client": [
+        "./dist/client.d.mts"
+      ],
+      "error": [
+        "./dist/error.d.mts"
+      ],
+      "node": [
+        "./dist/node.d.mts"
+      ]
+    }
+  },
+  "dependencies": {
+    "@entro314labs/entro-auth-fetch": "workspace:*",
+    "rou3": "^0.9.1",
+    "set-cookie-parser": "^3.1.2"
+  },
+  "peerDependencies": {
+    "zod": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "zod": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "zod": "catalog:"
+  }
+}

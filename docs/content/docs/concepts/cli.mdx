@@ -137,7 +137,7 @@ npx @entro314labs/entro-auth-cli@latest init
 
 ## Upgrade
 
-The `upgrade` command updates older `@entro314labs/entro-auth` dependencies and official `@entro314labs/entro-auth-*` packages that participate in the synchronized release train to the version of the CLI being run. It compares the minimum version allowed by each `package.json` specifier; specifiers whose minimum is the same or newer are left unchanged. Independently versioned packages, such as `@better-auth/utils`, are not changed.
+The `upgrade` command updates older `@entro314labs/entro-auth` dependencies and official `@entro314labs/entro-auth-*` packages that participate in the synchronized release train to the version of the CLI being run. It compares the minimum version allowed by each `package.json` specifier; specifiers whose minimum is the same or newer are left unchanged. Packages outside the release train are not changed.
 
 ```package-install title="Terminal"
 npx @entro314labs/entro-auth-cli@latest upgrade

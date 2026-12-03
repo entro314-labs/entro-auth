@@ -1,7 +1,7 @@
-import { base64Url } from "@better-auth/utils/base64";
-import { hex } from "@better-auth/utils/hex";
 import { logger } from "../../env";
 import type { EntroAuthOptions } from "../../types";
+import { base64Url } from "../../utils/base64";
+import { hex } from "../../utils/hex";
 import { generateId as defaultGenerateId } from "../../utils/id";
 import type { DBFieldAttribute, EntroAuthDBSchema } from "../type";
 import { initGetDefaultModelName } from "./get-default-model-name";

@@ -1,12 +1,12 @@
 // cspell:ignore AQAB
 
-import type { BetterFetch } from "@better-fetch/fetch";
-import { betterFetch, createFetch } from "@better-fetch/fetch";
 import type {
 	ClientStore,
 	EntroAuthClientPlugin,
 } from "@entro314labs/entro-auth-core";
 import type { GoogleProfile } from "@entro314labs/entro-auth-core/social-providers";
+import type { BetterFetch } from "@entro314labs/entro-auth-fetch";
+import { betterFetch, createFetch } from "@entro314labs/entro-auth-fetch";
 import type { oneTap as oneTapFromSubpath } from "@entro314labs/entro-auth/plugins/one-tap";
 import { jwtVerify } from "jose";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -18,8 +18,9 @@ import { twoFactor } from "../two-factor";
 import { oneTapClient } from "./client";
 import { oneTap } from "./index";
 
-vi.mock("@better-fetch/fetch", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("@better-fetch/fetch")>();
+vi.mock("@entro314labs/entro-auth-fetch", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("@entro314labs/entro-auth-fetch")>();
 	return {
 		...actual,
 		betterFetch: vi.fn(async () => ({
@@ -1167,7 +1168,7 @@ describe("one-tap Google profile mapping", () => {
 /**
  * Declaration emit previously left `getActions`'s `$fetch` parameter
  * un-annotated. With no import of `BetterFetch` in the file, emit had no
- * name to reference and inlined `import("@better-fetch/fetch").BetterFetch`
+ * name to reference and inlined `import("@entro314labs/entro-auth-fetch").BetterFetch`
  * instead, which is not assignable to `EntroAuthClientPlugin`'s
  * `getActions`. As a result, the client lost the `oneTap` action.
  *

@@ -1,6 +1,5 @@
 /// <reference types="@types/google.accounts" />
 
-import type { BetterFetch } from "@better-fetch/fetch";
 import type {
 	ClientFetchOption,
 	ClientStore,
@@ -8,6 +7,7 @@ import type {
 	EntroAuthClientPlugin,
 } from "@entro314labs/entro-auth-core";
 import { isSafeUrlScheme } from "@entro314labs/entro-auth-core/utils/url";
+import type { BetterFetch } from "@entro314labs/entro-auth-fetch";
 import { PACKAGE_VERSION } from "../../version";
 
 declare global {

@@ -1,4 +1,4 @@
-import type { Endpoint } from "better-call";
+import type { Endpoint } from "@entro314labs/entro-auth-call";
 import type { PrettifyDeep, UnionToIntersection } from "../types/helper";
 
 export type FilteredAPI<API> = Omit<

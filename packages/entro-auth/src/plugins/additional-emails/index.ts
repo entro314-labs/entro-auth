@@ -1,4 +1,3 @@
-import { createHash } from "@better-auth/utils/hash";
 import type {
 	AuthContext,
 	EntroAuthPlugin,
@@ -7,6 +6,7 @@ import type {
 import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import { isUniqueViolation } from "@entro314labs/entro-auth-core/db/internal";
 import { APIError } from "@entro314labs/entro-auth-core/error";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import * as z from "zod";
 import { freshSessionMiddleware, sensitiveSessionMiddleware } from "../../api";
 import { constantTimeEqual } from "../../crypto/buffer";

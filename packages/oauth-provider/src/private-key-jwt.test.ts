@@ -1,10 +1,10 @@
-import { hex } from "@better-auth/utils/hex";
 import type {
 	EntroAuthOptions,
 	GenericEndpointContext,
 } from "@entro314labs/entro-auth-core";
 import type { DBTransactionAdapter } from "@entro314labs/entro-auth-core/db/adapter";
 import { CLIENT_ASSERTION_TYPE } from "@entro314labs/entro-auth-core/oauth2";
+import { hex } from "@entro314labs/entro-auth-core/utils/hex";
 import type { MemoryDB } from "@entro314labs/entro-auth-memory-adapter";
 import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { createAuthClient } from "@entro314labs/entro-auth/client";

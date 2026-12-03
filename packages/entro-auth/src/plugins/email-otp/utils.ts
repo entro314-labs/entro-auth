@@ -1,5 +1,5 @@
-import { base64Url } from "@better-auth/utils/base64";
-import { createHash } from "@better-auth/utils/hash";
+import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 
 export function toOTPIdentifier(
 	type: "email-verification" | "sign-in" | "forget-password" | "change-email",

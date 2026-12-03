@@ -77,6 +77,23 @@
       "types": "./dist/error/index.d.mts",
       "default": "./dist/error/index.mjs"
     },
+    "./utils/password": {
+      "dev-source": {
+        "node": "./src/utils/password.node.ts",
+        "workerd": "./src/utils/password.node.ts",
+        "default": "./src/utils/password.ts"
+      },
+      "workerd": {
+        "types": "./dist/utils/password.node.d.mts",
+        "default": "./dist/utils/password.node.mjs"
+      },
+      "node": {
+        "types": "./dist/utils/password.node.d.mts",
+        "default": "./dist/utils/password.node.mjs"
+      },
+      "types": "./dist/utils/password.d.mts",
+      "default": "./dist/utils/password.mjs"
+    },
     "./utils/*": {
       "dev-source": "./src/utils/*.ts",
       "types": "./dist/utils/*.d.mts",
@@ -183,28 +200,27 @@
     }
   },
   "dependencies": {
+    "@noble/hashes": "^2.4.0",
     "@standard-schema/spec": "^1.1.0",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/utils": "catalog:",
-    "@better-fetch/fetch": "catalog:",
+    "@entro314labs/entro-auth-fetch": "workspace:*",
     "@cloudflare/workers-types": "^5.20261129.1",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/sdk-trace-base": "^2.12.1",
     "@opentelemetry/sdk-trace-node": "^2.12.1",
     "@opentelemetry/semantic-conventions": "^1.45.0",
-    "better-call": "catalog:",
+    "@entro314labs/entro-auth-call": "workspace:*",
     "jose": "^6.2.18",
     "kysely": "catalog:",
     "nanostores": "catalog:",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@better-auth/utils": "catalog:peer",
-    "@better-fetch/fetch": "catalog:",
+    "@entro314labs/entro-auth-fetch": "workspace:^",
     "@opentelemetry/api": "^1.10.0",
-    "better-call": "catalog:peer",
+    "@entro314labs/entro-auth-call": "workspace:^",
     "jose": "^6.2.18",
     "kysely": "catalog:peer",
     "nanostores": "catalog:peer"

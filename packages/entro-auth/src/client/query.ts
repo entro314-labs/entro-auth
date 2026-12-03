@@ -1,5 +1,8 @@
-import type { BetterFetch, BetterFetchError } from "@better-fetch/fetch";
 import type { ClientFetchOption } from "@entro314labs/entro-auth-core";
+import type {
+	BetterFetch,
+	BetterFetchError,
+} from "@entro314labs/entro-auth-fetch";
 import type { PreinitializedWritableAtom } from "nanostores";
 import { onMount } from "nanostores";
 import { isJsonEqual, withEquality } from "./equality";

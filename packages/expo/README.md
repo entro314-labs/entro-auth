@@ -101,6 +101,6 @@ documentation:
 
 MIT
 
-[expo integration guide]: https://www.better-auth.com/docs/integrations/expo
+[expo integration guide]: https://auth.entro314.com/docs/integrations/expo
 
-[installation guide]: https://www.better-auth.com/docs/installation
+[installation guide]: https://auth.entro314.com/docs/installation

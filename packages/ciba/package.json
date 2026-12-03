@@ -64,7 +64,6 @@
   "devDependencies": {
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-oauth-provider": "workspace:*",
-    "@better-auth/utils": "catalog:",
     "@entro314labs/entro-auth": "workspace:*",
     "jose": "^6.2.18",
     "tsdown": "catalog:"
@@ -73,6 +72,6 @@
     "@entro314labs/entro-auth-core": "workspace:^",
     "@entro314labs/entro-auth-oauth-provider": "workspace:^",
     "@entro314labs/entro-auth": "workspace:^",
-    "better-call": "catalog:peer"
+    "@entro314labs/entro-auth-call": "workspace:^"
   }
 }

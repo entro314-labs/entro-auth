@@ -109,7 +109,7 @@ describe("SchemaMismatchError", () => {
 	});
 
 	/**
-	 * @see https://www.better-auth.com/docs/guides/1-7-upgrade-guide
+	 * @see https://auth.entro314.com/docs/guides/1-7-upgrade-guide
 	 */
 	it.each(["account", "accounts", "plugin_tokens"])(
 		"does not assume the origin or index name of %s.issuer",
@@ -136,7 +136,7 @@ describe("SchemaMismatchError", () => {
 });
 
 /**
- * @see https://www.better-auth.com/docs/guide/create-a-plugin#schema
+ * @see https://auth.entro314.com/docs/guide/create-a-plugin#schema
  */
 describe("shared physical tables", () => {
 	it.each([false, true])(
@@ -229,7 +229,7 @@ describe("schema diagnostic output", () => {
 
   note: If this column came from Entro Auth 1.7.0 through 1.7.2,
         follow the upgrade guide before removing it:
-        https://www.better-auth.com/docs/guides/1-7-upgrade-guide"
+        https://auth.entro314.com/docs/guides/1-7-upgrade-guide"
 `);
 	});
 

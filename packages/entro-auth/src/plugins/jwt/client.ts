@@ -1,11 +1,11 @@
-import { base64Url } from "@better-auth/utils/base64";
-import type { BetterFetch } from "@better-fetch/fetch";
 import type {
 	ClientFetchOption,
 	ClientStore,
 	EntroAuthClientOptions,
 	EntroAuthClientPlugin,
 } from "@entro314labs/entro-auth-core";
+import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
+import type { BetterFetch } from "@entro314labs/entro-auth-fetch";
 import type { JSONWebKeySet } from "jose";
 import { onSet } from "nanostores";
 import { PACKAGE_VERSION } from "../../version";

@@ -3,7 +3,7 @@ import type {
 	EndpointContext,
 	InputContext,
 	Middleware,
-} from "better-call";
+} from "@entro314labs/entro-auth-call";
 import type { Migration } from "kysely";
 import type { AuthMiddleware } from "../api";
 import type { EntroAuthPluginDBSchema } from "../db";

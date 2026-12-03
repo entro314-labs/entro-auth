@@ -1,9 +1,12 @@
-import type { BetterFetch, CreateFetchOption } from "@better-fetch/fetch";
-import { createFetch } from "@better-fetch/fetch";
 import type {
 	ClientAtomListener,
 	EntroAuthClientOptions,
 } from "@entro314labs/entro-auth-core";
+import type {
+	BetterFetch,
+	CreateFetchOption,
+} from "@entro314labs/entro-auth-fetch";
+import { createFetch } from "@entro314labs/entro-auth-fetch";
 import { defu } from "defu";
 import type { WritableAtom } from "nanostores";
 import { getBaseURL } from "../utils/url";

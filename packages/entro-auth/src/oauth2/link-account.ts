@@ -371,7 +371,7 @@ export async function handleOAuthUserInfo(
 			) {
 				if (isDevelopment()) {
 					c.context.logger.warn(
-						`User already exist but account isn't linked to ${account.providerId}. To read more about how account linking works in Entro Auth see https://www.better-auth.com/docs/concepts/users-accounts#account-linking.`,
+						`User already exist but account isn't linked to ${account.providerId}. To read more about how account linking works in Entro Auth see https://auth.entro314.com/docs/concepts/users-accounts#account-linking.`,
 					);
 				}
 				return {

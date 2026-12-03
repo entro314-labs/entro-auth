@@ -19,7 +19,7 @@ export * from "./utils";
 
 // re-export third party types
 // @ts-expect-error
-export type * from "better-call";
+export type * from "@entro314labs/entro-auth-call";
 export type { JSONWebKeySet, JWTPayload } from "jose";
 export type * from "zod";
 // An application that exports its auth instance has the compiler write the

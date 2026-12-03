@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { BetterFetch } from "@better-fetch/fetch";
+import type { BetterFetch } from "@entro314labs/entro-auth-fetch";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSignInPopup, popupBearerFetchPlugin } from "./client";
 import { OAUTH_POPUP_MESSAGE_TYPE, POPUP_TOKEN_STORAGE_KEY } from "./constants";

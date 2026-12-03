@@ -9,7 +9,7 @@ description: The `sentinel()` plugin provides comprehensive security and abuse p
 
 ```tsx
 import { entroAuth } from "@entro314labs/entro-auth";
-import { sentinel } from "@better-auth/infra";
+import { sentinel } from "@entro314labs/entro-auth-infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -28,8 +28,8 @@ export const auth = entroAuth({
 
 | Option            | Type                   | Description                                                                                                                                                                                                          |
 | ----------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apiUrl`          | `string`               | Entro Auth infrastructure API URL. Default: `https://dash.better-auth.com`                                                                                                                                           |
-| `kvUrl`           | `string`               | Entro Auth identification infrastructure URL. Default: `https://kv.better-auth.com`                                                                                                                                  |
+| `apiUrl`          | `string`               | Entro Auth infrastructure API URL. Default: `https://dash.auth.entro314.com`                                                                                                                                         |
+| `kvUrl`           | `string`               | Entro Auth identification infrastructure URL. Default: `https://kv.auth.entro314.com`                                                                                                                                |
 | `apiKey`          | `string`               | Your API key for authentication. Falls back to `ENTRO_AUTH_API_KEY` in env.                                                                                                                                          |
 | `apiOptions`      | `object`               | Dash API HTTP options. Accepts `timeout?: number` (ms, default `3000`) and `headers?: Record<string, string>`.                                                                                                       |
 | `kvOptions`       | `object`               | KV HTTP options. Accepts `timeout?: number` (ms, default `1000`), `retry?: { attempts?: number; baseDelay?: number; maxDelay?: number }`, and `headers?: Record<string, string>`.                                    |
@@ -436,7 +436,7 @@ The client plugin handles device fingerprinting and automatic PoW challenge solv
 
 ```ts
 import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { sentinelClient } from "@better-auth/infra/client";
+import { sentinelClient } from "@entro314labs/entro-auth-infra/client";
 
 export const authClient = createAuthClient({
   plugins: [
@@ -451,7 +451,7 @@ export const authClient = createAuthClient({
 
 | Option                | Type                            | Default                                                                    | Description                                                                                                                                                                                                                     |
 | --------------------- | ------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `identifyUrl`         | `string`                        | `ENTRO_AUTH_KV_URL` or `https://kv.better-auth.com`                        | Base URL for the identify endpoint.                                                                                                                                                                                             |
+| `identifyUrl`         | `string`                        | `ENTRO_AUTH_KV_URL` or `https://kv.auth.entro314.com`                      | Base URL for the identify endpoint.                                                                                                                                                                                             |
 | `identifyOptions`     | `object`                        | `{ timeout: 1000, retry: { attempts: 2, baseDelay: 400, maxDelay: 600 } }` | Identify HTTP timeout and retry policy.                                                                                                                                                                                         |
 | `sentinelHeaders`     | `"legacy" \| "modern"`          | `"legacy"`                                                                 | Header names the client sends. `"modern"` sends only `X-Sentinel-*`. Does not have to match the server. Set this on the client when a proxy rewrites `X-Request-Id`. See [Protocol headers](#protocol-headers-sentinelheaders). |
 | `autoSolveChallenge`  | `boolean`                       | `true`                                                                     | Automatically solve PoW challenges.                                                                                                                                                                                             |
@@ -474,7 +474,7 @@ When auto-solving is enabled, the retry sends the solution on `X-PoW-Solution`, 
 
 ### Expo and React Native
 
-For **Expo** and **React Native** apps, use `sentinelNativeClient` from `@better-auth/infra/native` instead of using `@better-auth/infra/client`.
+For **Expo** and **React Native** apps, use `sentinelNativeClient` from `@entro314labs/entro-auth-infra/native` instead of using `@entro314labs/entro-auth-infra/client`.
 
 For **React Native** apps, install the following peer dependencies:
 
@@ -488,7 +488,7 @@ For **React Native** apps, install the following peer dependencies:
 
 ```ts
 import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient, sentinelNativeClient } from "@better-auth/infra/native";
+import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
 
 export const authClient = createAuthClient({
   baseURL: "https://your-api.example.com",
@@ -516,7 +516,7 @@ expo-constants expo-device expo-crypto
 ```ts
 import { createAuthClient } from "@entro314labs/entro-auth/react";
 import { expoClient } from "@entro314labs/entro-auth-expo/client";
-import { dashClient, sentinelNativeClient } from "@better-auth/infra/native";
+import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
 import * as SecureStore from "expo-secure-store";
 
 export const authClient = createAuthClient({
@@ -539,7 +539,7 @@ export const authClient = createAuthClient({
 
 | Option                | Type                            | Default                                                                    | Description                                                                                                                                                                                                                     |
 | --------------------- | ------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `identifyUrl`         | `string`                        | `ENTRO_AUTH_KV_URL`, then `https://kv.better-auth.com`                     | Identify endpoint base URL.                                                                                                                                                                                                     |
+| `identifyUrl`         | `string`                        | `ENTRO_AUTH_KV_URL`, then `https://kv.auth.entro314.com`                   | Identify endpoint base URL.                                                                                                                                                                                                     |
 | `identifyOptions`     | `object`                        | `{ timeout: 1000, retry: { attempts: 2, baseDelay: 400, maxDelay: 600 } }` | Identify HTTP timeout and retry policy.                                                                                                                                                                                         |
 | `sentinelHeaders`     | `"legacy" \| "modern"`          | `"legacy"`                                                                 | Header names the client sends. `"modern"` sends only `X-Sentinel-*`. Does not have to match the server. Set this on the client when a proxy rewrites `X-Request-Id`. See [Protocol headers](#protocol-headers-sentinelheaders). |
 | `kvTimeout`           | `number`                        | `1000`                                                                     | Deprecated alias for `identifyOptions.timeout`.                                                                                                                                                                                 |
@@ -564,7 +564,7 @@ These events are visible in the Security dashboard and included in [audit logs](
 
 ```ts
 import { entroAuth } from "@entro314labs/entro-auth";
-import { sentinel } from "@better-auth/infra";
+import { sentinel } from "@entro314labs/entro-auth-infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -654,7 +654,7 @@ Make sure your API key environment variable is set correctly.
 
 If PoW challenges aren't being solved:
 
-1. Verify the correct client plugin: `sentinelClient()` for web (`@better-auth/infra/client`), or `sentinelNativeClient()` for Expo / React Native (`@better-auth/infra/native`)
+1. Verify the correct client plugin: `sentinelClient()` for web (`@entro314labs/entro-auth-infra/client`), or `sentinelNativeClient()` for Expo / React Native (`@entro314labs/entro-auth-infra/native`)
 2. Check that `autoSolveChallenge` is `true`
 3. Ensure the client can reach the server
 4. Cross-origin, expose the challenge headers the server returns (`X-PoW-*`, plus `X-Sentinel-PoW-*` when the server is `"modern"`). Exact names, not `*`. See [Protocol headers](#protocol-headers-sentinelheaders).

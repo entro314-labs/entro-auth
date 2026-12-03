@@ -12,7 +12,7 @@ The `dash()` plugin hooks into your Entro Auth instance and automatically record
 
 ```ts
 import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@better-auth/infra";
+import { dash } from "@entro314labs/entro-auth-infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -113,7 +113,7 @@ Add `dashClient()` to your auth client:
 
 ```ts
 import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient } from "@better-auth/infra/client";
+import { dashClient } from "@entro314labs/entro-auth-infra/client";
 
 export const authClient = createAuthClient({
   plugins: [dashClient()],

@@ -1,6 +1,6 @@
-import { getWebcryptoSubtle } from "@better-auth/utils";
-import { createHash } from "@better-auth/utils/hash";
 import type { SecretConfig } from "@entro314labs/entro-auth-core";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
+import { getWebcryptoSubtle } from "@entro314labs/entro-auth-core/utils/webcrypto";
 import { xchacha20poly1305 } from "@noble/ciphers/chacha.js";
 import {
 	bytesToHex,

@@ -43,3 +43,6 @@ reissuance
 TOCTOU
 SSOOIDC
 fapi
+hmac
+HOTP
+hotp

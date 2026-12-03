@@ -20,7 +20,7 @@ Once `dash()` is active, the Entro Auth Infrastructure dashboard gives you:
 
 ```ts
 import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@better-auth/infra";
+import { dash } from "@entro314labs/entro-auth-infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -31,17 +31,17 @@ export const auth = entroAuth({
 
 ## Compatibility
 
-`@better-auth/infra` requires [Entro Auth](/docs/installation) **1.4 or later**. Actively supported `@better-auth/infra` releases start at **0.3**.
+`@entro314labs/entro-auth-infra` requires [Entro Auth](/docs/installation) **1.4 or later**. Actively supported `@entro314labs/entro-auth-infra` releases start at **0.3**.
 
-| `@better-auth/infra` | Entro Auth 1.4 | 1.5 | 1.6 | 1.7 |
-| -------------------- | -------------- | --- | --- | --- |
-| **0.3.x**            | ✓              | ✓   | ✓   | ✓   |
-| **0.4.x**            | ✓              | ✓   | ✓   | ✓   |
+| `@entro314labs/entro-auth-infra` | Entro Auth 1.4 | 1.5 | 1.6 | 1.7 |
+| -------------------------------- | -------------- | --- | --- | --- |
+| **0.3.x**                        | ✓              | ✓   | ✓   | ✓   |
+| **0.4.x**                        | ✓              | ✓   | ✓   | ✓   |
 
 Use the latest **0.4.x** release with the latest stable Entro Auth **1.7.x**.
 
 <Callout>
-  Managed directory sync (Entro Auth 1.7+) requires `@better-auth/infra`
+  Managed directory sync (Entro Auth 1.7+) requires `@entro314labs/entro-auth-infra`
   **0.4.x**.
 </Callout>
 
@@ -51,8 +51,8 @@ Use the latest **0.4.x** release with the latest stable Entro Auth **1.7.x**.
 
 | Option                 | Type     | Description                                                                                                                                                                                                             |
 | ---------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apiUrl`               | `string` | Entro Auth Infrastructure API URL. Default: `https://dash.better-auth.com`                                                                                                                                              |
-| `kvUrl`                | `string` | KV store URL. Default: `https://kv.better-auth.com`                                                                                                                                                                     |
+| `apiUrl`               | `string` | Entro Auth Infrastructure API URL. Default: `https://dash.auth.entro314.com`                                                                                                                                            |
+| `kvUrl`                | `string` | KV store URL. Default: `https://kv.auth.entro314.com`                                                                                                                                                                   |
 | `apiKey`               | `string` | Your API key for authentication. Falls back to `ENTRO_AUTH_API_KEY` in env.                                                                                                                                             |
 | `apiOptions`           | `object` | Dash API HTTP client options. Accepts `timeout?: number` (ms, default `3000`) and `headers?: Record<string, string>`.                                                                                                   |
 | `kvOptions`            | `object` | KV HTTP client options. Accepts `timeout?: number` (ms, default `1000`), `retry?: { attempts?: number; baseDelay?: number; maxDelay?: number }` (defaults `2` / `400` / `600`), and `headers?: Record<string, string>`. |
@@ -127,7 +127,7 @@ import { entroAuth } from "@entro314labs/entro-auth";
 import { organization } from "@entro314labs/entro-auth/plugins";
 import { sso } from "@entro314labs/entro-auth-sso";
 import { scim } from "@entro314labs/entro-auth-scim";
-import { dash } from "@better-auth/infra";
+import { dash } from "@entro314labs/entro-auth-infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -237,7 +237,7 @@ It is **opt-in** and adds its own tables — enable it, migrate, then configure 
 import { entroAuth } from "@entro314labs/entro-auth";
 import { organization } from "@entro314labs/entro-auth/plugins";
 import { scim } from "@entro314labs/entro-auth-scim";
-import { dash } from "@better-auth/infra";
+import { dash } from "@entro314labs/entro-auth-infra";
 
 export const auth = entroAuth({
   user: {
@@ -665,14 +665,14 @@ The client plugin provides access to audit log queries:
 
 ```ts
 import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient } from "@better-auth/infra/client";
+import { dashClient } from "@entro314labs/entro-auth-infra/client";
 
 export const authClient = createAuthClient({
   plugins: [dashClient()],
 });
 ```
 
-**Note**: For **Expo** or **React Native**, import `dashClient` from `@better-auth/infra/native` (same API) and pair it with `sentinelNativeClient` as described in [Sentinel — Expo and React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native).
+**Note**: For **Expo** or **React Native**, import `dashClient` from `@entro314labs/entro-auth-infra/native` (same API) and pair it with `sentinelNativeClient` as described in [Sentinel — Expo and React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native).
 
 ### Configuration
 

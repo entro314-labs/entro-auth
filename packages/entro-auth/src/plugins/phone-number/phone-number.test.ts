@@ -1347,7 +1347,7 @@ describe("reset password onPasswordReset callback", async () => {
 });
 
 /**
- * @see https://www.better-auth.com/docs/plugins/phone-number#sendotp
+ * @see https://auth.entro314.com/docs/plugins/phone-number#sendotp
  */
 describe("phone verification without OTP delivery configured", () => {
 	// @ts-expect-error Model configuration supplied by an untyped caller.
@@ -1463,7 +1463,7 @@ describe("phone number verification requirement", async () => {
 });
 
 /**
- * @see https://www.better-auth.com/docs/plugins/phone-number#verify-phone-number
+ * @see https://auth.entro314.com/docs/plugins/phone-number#verify-phone-number
  */
 describe("phone proof requires ownership of an unverified account", () => {
 	let otp = "";
@@ -1705,7 +1705,7 @@ describe("phone proof requires ownership of an unverified account", () => {
 });
 
 /**
- * @see https://www.better-auth.com/docs/plugins/phone-number#requireverification
+ * @see https://auth.entro314.com/docs/plugins/phone-number#requireverification
  */
 describe("sessionless phone verification after a correct password", () => {
 	let otp = "";
@@ -1817,7 +1817,7 @@ describe("sessionless phone verification after a correct password", () => {
 });
 
 /**
- * @see https://www.better-auth.com/docs/plugins/phone-number#verifyotp
+ * @see https://auth.entro314.com/docs/plugins/phone-number#verifyotp
  */
 describe("phone verification with a custom OTP provider", () => {
 	const callbackOnVerification = vi.fn();
@@ -3239,7 +3239,7 @@ describe("phone-number verification rows", () => {
 });
 
 /**
- * @see https://better-auth.com/docs/concepts/database#database-hooks
+ * @see https://auth.entro314.com/docs/concepts/database#database-hooks
  */
 describe("phone number OTP issuance vetoed by a verification hook", () => {
 	const phoneNumberValue = "+251911121314";

@@ -1,4 +1,4 @@
-import { APIError as BaseAPIError } from "better-call";
+import { APIError as BaseAPIError } from "@entro314labs/entro-auth-call";
 import { APIError } from "../error";
 
 export function isAPIError(error: unknown): error is APIError {

@@ -1,7 +1,7 @@
-import { base64 } from "@better-auth/utils/base64";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import { APIError } from "@entro314labs/entro-auth-core/error";
+import { base64 } from "@entro314labs/entro-auth-core/utils/base64";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import { parseUserOutput } from "@entro314labs/entro-auth/db";
 import type {

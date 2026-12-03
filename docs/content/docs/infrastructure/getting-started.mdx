@@ -17,10 +17,10 @@ description: This guide will help you integrate Entro Auth Infrastructure into y
   <Step>
     ## Installation
 
-    Install the `@better-auth/infra` package:
+    Install the `@entro314labs/entro-auth-infra` package:
 
     ```package-install
-    @better-auth/infra
+    @entro314labs/entro-auth-infra
     ```
   </Step>
 
@@ -50,7 +50,7 @@ Add the `dash()` plugin to your Entro Auth configuration:
 
 ```ts
 import { entroAuth } from "@entro314labs/entro-auth";
-import { dash } from "@better-auth/infra"; // [!code highlight]
+import { dash } from "@entro314labs/entro-auth-infra"; // [!code highlight]
 
 export const auth = entroAuth({
   // ... your existing Entro Auth config
@@ -66,7 +66,7 @@ If you're on **pro** plan or above, you can use the `sentinel()` plugin to enabl
 
 ```ts
 import { entroAuth } from "@entro314labs/entro-auth";
-import { dash, sentinel } from "@better-auth/infra";  // [!code highlight]
+import { dash, sentinel } from "@entro314labs/entro-auth-infra";  // [!code highlight]
 
 export const auth = entroAuth({
   plugins: [
@@ -86,7 +86,7 @@ Add the client plugins to your auth client:
 
 ```ts
 import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient, sentinelClient } from "@better-auth/infra/client";
+import { dashClient, sentinelClient } from "@entro314labs/entro-auth-infra/client";
 
 export const authClient = createAuthClient({
   plugins: [
@@ -100,11 +100,11 @@ export const authClient = createAuthClient({
 
 ### Expo and React Native
 
-For **Expo** or **React Native** clients, import from `@better-auth/infra/native` instead of `@better-auth/infra/client`. The native entry provides `dashClient` (same audit log APIs as the web client) and `sentinelNativeClient`.
+For **Expo** or **React Native** clients, import from `@entro314labs/entro-auth-infra/native` instead of `@entro314labs/entro-auth-infra/client`. The native entry provides `dashClient` (same audit log APIs as the web client) and `sentinelNativeClient`.
 
 ```ts
 import { createAuthClient } from "@entro314labs/entro-auth/client";
-import { dashClient, sentinelNativeClient } from "@better-auth/infra/native";
+import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
 
 export const authClient = createAuthClient({
   baseURL: "https://your-api.example.com",

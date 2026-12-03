@@ -1,9 +1,12 @@
-import type { BetterFetch, BetterFetchPlugin } from "@better-fetch/fetch";
 import type {
 	ClientStore,
 	EntroAuthClientOptions,
 	EntroAuthClientPlugin,
 } from "@entro314labs/entro-auth-core";
+import type {
+	BetterFetch,
+	BetterFetchPlugin,
+} from "@entro314labs/entro-auth-fetch";
 import { getBaseURL } from "../../utils/url";
 import { PACKAGE_VERSION } from "../../version";
 import type { oauthPopup } from ".";

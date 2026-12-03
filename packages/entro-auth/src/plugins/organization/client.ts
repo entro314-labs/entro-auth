@@ -1,6 +1,6 @@
-import type { BetterFetch } from "@better-fetch/fetch";
 import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
 import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
+import type { BetterFetch } from "@entro314labs/entro-auth-fetch";
 import { atom } from "nanostores";
 import { useAuthQuery } from "../../client";
 import { matchesSessionSignal } from "../../client/config";

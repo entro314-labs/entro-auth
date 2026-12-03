@@ -1,8 +1,8 @@
-import type { BetterFetchResponse } from "@better-fetch/fetch";
-import { betterFetch } from "@better-fetch/fetch";
+import type { BetterFetchResponse } from "@entro314labs/entro-auth-fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { assertType, describe, expect, expectTypeOf, it, vi } from "vitest";
 
-vi.mock(import("@better-fetch/fetch"), () => ({
+vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
 	betterFetch: vi.fn(),
 }));
 

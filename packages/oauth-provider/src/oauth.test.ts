@@ -1,3 +1,4 @@
+import { APIError } from "@entro314labs/entro-auth-call";
 import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
 import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { toNodeHandler } from "@entro314labs/entro-auth/node";
@@ -9,7 +10,6 @@ import { openAPI } from "@entro314labs/entro-auth/plugins/open-api";
 import type { Organization } from "@entro314labs/entro-auth/plugins/organization";
 import { organization } from "@entro314labs/entro-auth/plugins/organization";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import { APIError } from "better-call";
 import { createLocalJWKSet, jwtVerify } from "jose";
 import type { Listener } from "listhen";
 import { listen } from "listhen";

@@ -17,14 +17,14 @@ import {
 import type { OIDCDiscoveryDocument } from "./types";
 import { DiscoveryError } from "./types";
 
-vi.mock("@better-fetch/fetch", () => ({
+vi.mock("@entro314labs/entro-auth-fetch", () => ({
 	betterFetch: vi.fn(),
 }));
 
 const { lookupMock } = vi.hoisted(() => ({ lookupMock: vi.fn() }));
 vi.mock("node:dns/promises", () => ({ lookup: lookupMock }));
 
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 
 beforeEach(() => {
 	vi.mocked(betterFetch).mockReset();

@@ -1140,7 +1140,7 @@ describe("oauth-provider extensions", async () => {
 	});
 
 	/**
-	 * @see https://www.better-auth.com/docs/plugins/oauth-provider/reference#provider-extensions
+	 * @see https://auth.entro314.com/docs/plugins/oauth-provider/reference#provider-extensions
 	 */
 	it("keeps client discovery metadata, combines extension lists, and warns once per collision", async () => {
 		const makeExtensionPlugin = (

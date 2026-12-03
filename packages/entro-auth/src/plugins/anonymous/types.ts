@@ -1,9 +1,9 @@
+import type { EndpointContext } from "@entro314labs/entro-auth-call";
 import type {
 	AuthContext,
 	Awaitable,
 	GenericEndpointContext,
 } from "@entro314labs/entro-auth-core";
-import type { EndpointContext } from "better-call";
 import type { InferOptionSchema, Session, User } from "../../types";
 import type { schema } from "./schema";
 

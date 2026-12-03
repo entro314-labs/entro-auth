@@ -9,7 +9,7 @@
     "lint:types": "attw --profile esm-only --pack ."
   },
   "devDependencies": {
-    "@better-fetch/fetch": "catalog:",
+    "@entro314labs/entro-auth-fetch": "workspace:*",
     "@entro314labs/entro-auth": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
     "undici": "^8.14.0",

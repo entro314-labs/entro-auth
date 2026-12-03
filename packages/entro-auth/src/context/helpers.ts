@@ -1,4 +1,8 @@
 import type {
+	EndpointContext,
+	InputContext,
+} from "@entro314labs/entro-auth-call";
+import type {
 	AuthContext,
 	AwaitableFunction,
 	EntroAuthOptions,
@@ -8,7 +12,6 @@ import { redactSecondaryStorageErrors } from "@entro314labs/entro-auth-core/db/i
 import { env } from "@entro314labs/entro-auth-core/env";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { isLoopbackHost } from "@entro314labs/entro-auth-core/utils/host";
-import type { EndpointContext, InputContext } from "better-call";
 import { defu } from "defu";
 import { createCookieGetter, getCookies } from "../cookies";
 import { createInternalAdapter } from "../db";

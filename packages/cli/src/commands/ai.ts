@@ -14,7 +14,7 @@ const PROTOCOL_URL = "https://agent-auth-protocol.com";
 const AGENT_CLI_PKG = "@auth/agent-cli";
 const AGENT_PLUGIN_PKG = "@entro314labs/entro-auth-agent-auth";
 const DEFAULT_REGISTRY = "https://agent-auth.directory";
-const SKILLS_REPO = "better-auth/agent-auth";
+const SKILLS_REPO = "entro314-labs/entro-auth";
 
 const jsonObjectSchema = z.record(z.string(), z.unknown());
 
@@ -198,7 +198,7 @@ async function setupMcp() {
 
 	showNextSteps([
 		`${chalk.cyan("Docs")}    ${PROTOCOL_URL}/docs/integrate-client`,
-		`${chalk.cyan("GitHub")}  https://github.com/better-auth/agent-auth`,
+		`${chalk.cyan("GitHub")}  https://github.com/entro314-labs/entro-auth/tree/main/packages/agent-auth`,
 	]);
 
 	finish(`${chalk.bold("Done! ")}Restart your AI tool to connect.`);
@@ -423,7 +423,7 @@ async function setupCli() {
 
 	showNextSteps([
 		`${chalk.cyan("Docs")}    ${PROTOCOL_URL}/docs/integrate-client`,
-		`${chalk.cyan("GitHub")}  https://github.com/better-auth/agent-auth`,
+		`${chalk.cyan("GitHub")}  https://github.com/entro314-labs/entro-auth/tree/main/packages/agent-auth`,
 	]);
 
 	finish(`${chalk.bold("Ready. ")}Run auth-agent --help to see all commands.`);
@@ -631,7 +631,7 @@ function showServerOutro() {
 		),
 	);
 	console.log(
-		chalk.cyan("     https://www.better-auth.com/docs/concepts/database\n"),
+		chalk.cyan("     https://auth.entro314.com/docs/concepts/database\n"),
 	);
 	console.log(chalk.white("  3. Run database migrations:"));
 	console.log(chalk.cyan("     npx @entro314labs/entro-auth-cli migrate\n"));
@@ -644,7 +644,7 @@ function showServerOutro() {
 	);
 	console.log(`  ${chalk.cyan("Docs")}    ${PROTOCOL_URL}/docs/build-server`);
 	console.log(
-		`  ${chalk.cyan("GitHub")}  https://github.com/better-auth/agent-auth`,
+		`  ${chalk.cyan("GitHub")}  https://github.com/entro314-labs/entro-auth/tree/main/packages/agent-auth`,
 	);
 
 	finish(

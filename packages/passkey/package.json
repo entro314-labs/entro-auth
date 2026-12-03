@@ -72,11 +72,10 @@
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@better-auth/utils": "catalog:peer",
-    "@better-fetch/fetch": "catalog:",
+    "@entro314labs/entro-auth-fetch": "workspace:^",
     "@entro314labs/entro-auth": "workspace:^",
     "@entro314labs/entro-auth-core": "workspace:^",
-    "better-call": "catalog:peer",
+    "@entro314labs/entro-auth-call": "workspace:^",
     "nanostores": "catalog:peer"
   }
 }

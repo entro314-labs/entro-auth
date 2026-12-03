@@ -221,7 +221,7 @@ export interface ClientDiscovery {
 	 * with a known error code, or HTTP 500, 502, 503, or 504. Capped at 24
 	 * hours. Values under the default 10-minute fallback do not shorten it.
 	 *
-	 * @see https://www.better-auth.com/docs/plugins/oauth-provider/clients#private-key-jwt
+	 * @see https://auth.entro314.com/docs/plugins/oauth-provider/clients#private-key-jwt
 	 */
 	jwksStaleIfError?: number;
 	/**
@@ -342,7 +342,7 @@ export interface OAuthTokenIssueParams {
 	 * value given here, and so do the `authorization_details` of an issuance
 	 * that has details.
 	 *
-	 * @see https://www.better-auth.com/docs/plugins/oauth-provider/reference#token-response-fields
+	 * @see https://auth.entro314.com/docs/plugins/oauth-provider/reference#token-response-fields
 	 */
 	tokenResponse?: Record<string, unknown>;
 	/**
@@ -1212,7 +1212,7 @@ export interface OAuthProviderExtension {
 	 * grant, so check `grantType` or `verificationValue` to answer only your
 	 * own.
 	 *
-	 * @see https://www.better-auth.com/docs/plugins/oauth-provider/reference#token-response-fields
+	 * @see https://auth.entro314.com/docs/plugins/oauth-provider/reference#token-response-fields
 	 */
 	tokenResponseFields?: (
 		input: OAuthBeforeTokenIssuanceInput,
@@ -1614,7 +1614,7 @@ export interface OAuthOptions<
 	 * custom-validated URIs use the sector derived from the client's registered
 	 * redirect URIs, not their own host.
 	 *
-	 * @see https://www.better-auth.com/docs/plugins/oauth-provider/clients#custom-redirect-uri-validation
+	 * @see https://auth.entro314.com/docs/plugins/oauth-provider/clients#custom-redirect-uri-validation
 	 *
 	 * @param redirectUri - The redirect_uri from the authorization request
 	 * @param registeredUris - Registered redirect URIs for the client
@@ -2099,7 +2099,7 @@ export interface OAuthOptions<
 	 * `invalid_client_metadata`. The same rule applies to entries an owner adds
 	 * through `updateOAuthClient` to any client allowed to log out.
 	 *
-	 * @see https://better-auth.com/docs/plugins/oauth-provider/openid-connect#registered-clients
+	 * @see https://auth.entro314.com/docs/plugins/oauth-provider/openid-connect#registered-clients
 	 *
 	 * @default false
 	 */
@@ -2576,7 +2576,7 @@ export interface OAuthOptions<
 	 * option does not remove them, so do not return them. It runs after
 	 * `beforeTokenIssuance`, and before any token is stored.
 	 *
-	 * @see https://www.better-auth.com/docs/plugins/oauth-provider/reference#token-response-fields
+	 * @see https://auth.entro314.com/docs/plugins/oauth-provider/reference#token-response-fields
 	 *
 	 * @param info - context that may be useful when creating custom fields
 	 */

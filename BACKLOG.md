@@ -2,6 +2,38 @@
 
 Known limits that were looked at and left, with what would have to change to lift them.
 
+## Vendored upstream packages (from 2026-12-03)
+
+Three packages upstream publishes from repositories of its own are part of this one, so nothing installs them from npm any more:
+
+| Here | From | Vendored at |
+|---|---|---|
+| `packages/call` (`@entro314labs/entro-auth-call`) | [better-auth/better-call](https://github.com/better-auth/better-call) | `v1.4.6`, `40896bdf0` |
+| `packages/fetch` (`@entro314labs/entro-auth-fetch`) | [better-auth/better-fetch](https://github.com/better-auth/better-fetch), `packages/better-fetch` | `v1.3.3`, `0782fdc4f` |
+| `packages/core/src/utils/{base32,base64,binary,bytes,ecdsa,hash,hex,hmac,otp,password,password.node,random,rsa,type,webcrypto}.ts` | [better-auth/utils](https://github.com/better-auth/utils) | `v0.5.1`, `6023d122c` |
+| `skills/agent-auth-{cli,mcp,connectors}` | [better-auth/agent-auth](https://github.com/better-auth/agent-auth), `skills/` | `e89bd038d` |
+
+**Reminder: check these repositories for new commits now and then, at least at every upstream sync, and cherry-pick what fixes something.** Upstream's monorepo sync does not bring them: they live elsewhere. To see what is new:
+
+- https://github.com/better-auth/better-call/compare/40896bdf0676dda07321a42b331812ec56a09c0b...main
+- https://github.com/better-auth/better-fetch/compare/0782fdc4f8705694ce1fcde35e7a3f9e49e56e0d...main
+- https://github.com/better-auth/utils/compare/6023d122c770f02e258a941abbc6ef172f2e16b1...main
+- https://github.com/better-auth/agent-auth/compare/e89bd038d8229ef008b184a75033f2d03a6d2514...main (also the source of `packages/agent-auth`)
+
+A commit applies by path: better-call's `packages/better-call/src/` is `packages/call/src/`, better-fetch's `packages/better-fetch/src/` is `packages/fetch/src/`, utils' `src/<name>.ts` is `packages/core/src/utils/<name>.ts` (its `src/index.ts` is `webcrypto.ts`). After taking commits, move the commit in the table above and in the package's README.
+
+What differs from the vendored commit, so a pick may conflict there:
+
+- Import order: the commit hook's oxfmt sorts imports, so a picked commit's import block may conflict; take its lines and let the hook sort them.
+- Type-only imports, `noUncheckedIndexedAccess` guards (`fetch/src/utils.ts`, `core/src/utils/otp.ts`, `random.ts`), `void` on two floating `cancel()` calls in `call/src/adapters/node/request.ts`, `import * as z` in tests: what this repository's TypeScript settings and lint rules ask for.
+- `call/src/crypto.ts` carries its own `getWebcryptoSubtle`: the call package must not depend on core, which depends on it.
+- `core/src/utils/password.node.ts` encodes hex with `hex.encode` where upstream uses `Buffer`; same output.
+- `fetch/src/index.ts` also exports the types `Auth` and `StringLiteralUnion`, which inferred client types name.
+- Dropped tests: better-call's Express integration test (needs express and supertest) and its two Valibot tests; better-fetch's tests that run an h3 server. utils' cross-realm test uses `node:vm` instead of an iframe.
+- Not ported to this repository's rules: the vendored call and fetch code still has `any` (about 120) and classes (`APIError`, `BetterCallError`, `BetterFetchError`, …). Changing them touches public types and `instanceof`, so it is a change of its own.
+
+`scripts/entro-rename.mjs` maps the three names (`own`, `OWNED_PACKAGES`) in what upstream's monorepo still writes, so a sync brings `better-call` imports in as `@entro314labs/entro-auth-call`. Run on `upstream-base` on 2026-12-03, it left no import of the three packages and no better-call, better-fetch, utils or better-auth.com address in any of the 349 files that have one, except in CHANGELOGs, which are history, and the lockfile, which the sync regenerates. `upstream-renamed` was not regenerated with the new script: the next sync regenerates it anyway, and its "before" tree has to come from the new script too.
+
 ## Upstream sync (2026-12-03)
 
 `main` holds Better Auth's `next` through `84f662321` (its 1.8.0-beta.12), plus #13027, #13047 and #13048 from its `main`.

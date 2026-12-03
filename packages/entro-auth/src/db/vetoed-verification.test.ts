@@ -35,7 +35,7 @@ async function expectVerificationFailure(res: Response) {
 }
 
 /**
- * @see https://better-auth.com/docs/concepts/database#database-hooks
+ * @see https://auth.entro314.com/docs/concepts/database#database-hooks
  */
 describe("verification records vetoed by a database hook", () => {
 	it("does not send a magic link that was not stored", async () => {

@@ -1,7 +1,7 @@
-import { base64 } from "@better-auth/utils/base64";
-import { createHMAC } from "@better-auth/utils/hmac";
 import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { base64 } from "@entro314labs/entro-auth-core/utils/base64";
+import { createHMAC } from "@entro314labs/entro-auth-core/utils/hmac";
 import { generateId } from "@entro314labs/entro-auth-core/utils/id";
 import { PACKAGE_VERSION } from "../../version";
 import { outboxOf } from "../outbox";

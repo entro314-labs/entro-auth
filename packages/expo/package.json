@@ -70,14 +70,14 @@
     }
   },
   "dependencies": {
-    "@better-fetch/fetch": "catalog:",
+    "@entro314labs/entro-auth-fetch": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@better-fetch/fetch": "catalog:",
+    "@entro314labs/entro-auth-fetch": "workspace:*",
     "@entro314labs/entro-auth": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
-    "better-call": "catalog:",
+    "@entro314labs/entro-auth-call": "workspace:*",
     "expo": "~58.1.0",
     "expo-constants": "~58.0.16",
     "expo-linking": "~58.0.17",
@@ -90,7 +90,7 @@
   "peerDependencies": {
     "@entro314labs/entro-auth": "workspace:^",
     "@entro314labs/entro-auth-core": "workspace:^",
-    "better-call": "catalog:peer",
+    "@entro314labs/entro-auth-call": "workspace:^",
     "expo-constants": ">=17.0.0",
     "expo-linking": ">=7.0.0",
     "expo-network": ">=8.0.7",

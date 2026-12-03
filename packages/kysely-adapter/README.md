@@ -1,6 +1,6 @@
 # Entro Auth Kysely Adapter
 
-Kysely adapter for [Entro Auth](https://www.better-auth.com).
+Kysely adapter for [Entro Auth](https://auth.entro314.com).
 
 ## Installation
 
@@ -10,7 +10,7 @@ npm install @entro314labs/entro-auth-kysely-adapter
 
 ## Documentation
 
-For full documentation, visit [better-auth.com/docs/adapters/kysely](https://www.better-auth.com/docs/adapters/kysely).
+For full documentation, visit [auth.entro314.com/docs/adapters/kysely](https://auth.entro314.com/docs/adapters/kysely).
 
 ## License
 

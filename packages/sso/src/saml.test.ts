@@ -7,7 +7,6 @@ import {
 import type { createServer } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { inflateRawSync } from "node:zlib";
-import { betterFetch } from "@better-fetch/fetch";
 import type {
 	Account,
 	DBTransactionAdapter,
@@ -17,6 +16,7 @@ import type {
 import { entroAuth } from "@entro314labs/entro-auth";
 import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
 import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { NodeSqliteDialect } from "@entro314labs/entro-auth-kysely-adapter/node-sqlite-dialect";
 import { memoryAdapter } from "@entro314labs/entro-auth/adapters/memory";
 import { APIError } from "@entro314labs/entro-auth/api";
@@ -9937,7 +9937,7 @@ describe("SAML SSO Hardening", () => {
 });
 
 /**
- * @see https://better-auth.com/docs/concepts/database#database-hooks
+ * @see https://auth.entro314.com/docs/concepts/database#database-hooks
  */
 describe("SAML AuthnRequest vetoed by a verification hook", () => {
 	it("does not redirect to the IdP when the AuthnRequest was not stored", async () => {

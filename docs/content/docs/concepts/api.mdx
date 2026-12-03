@@ -104,7 +104,7 @@ const response = await auth.api.signInEmail({
 
 ### Error Handling
 
-When you call an API endpoint on the server, it throws an `APIError` if the request fails. Check for it with `isAPIError` rather than `instanceof APIError`: when an app resolves more than one copy of `better-call`, an `APIError` from one copy fails `instanceof` against the other.
+When you call an API endpoint on the server, it throws an `APIError` if the request fails. Check for it with `isAPIError` rather than `instanceof APIError`: when an app resolves more than one copy of `@entro314labs/entro-auth-call`, an `APIError` from one copy fails `instanceof` against the other.
 
 ```ts title="server.ts"
 import { auth } from "@/lib/auth"

@@ -6,6 +6,8 @@
     [
       "@entro314labs/entro-auth",
       "@entro314labs/entro-auth-core",
+      "@entro314labs/entro-auth-call",
+      "@entro314labs/entro-auth-fetch",
       "@entro314labs/entro-auth-cli",
       "@entro314labs/entro-auth-agent-auth",
       "@entro314labs/entro-auth-api-key",

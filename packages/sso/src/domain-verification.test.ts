@@ -1044,7 +1044,7 @@ describe("Domain verification", async () => {
 });
 
 /**
- * @see https://better-auth.com/docs/concepts/database#database-hooks
+ * @see https://auth.entro314.com/docs/concepts/database#database-hooks
  */
 describe("domain verification tokens vetoed by a verification hook", () => {
 	const veto = { active: false };

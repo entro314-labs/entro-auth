@@ -26,7 +26,7 @@ export const OAUTH_CALLBACK_ERROR_CODES = {
 } as const;
 
 const HANDLING_DOCS_URL =
-	"https://www.better-auth.com/docs/concepts/oauth#handling-providers-without-email";
+	"https://auth.entro314.com/docs/concepts/oauth#handling-providers-without-email";
 
 /**
  * Redirect the user to the OAuth error page with a machine-readable `error`

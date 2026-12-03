@@ -19,16 +19,16 @@ The SMS service offers:
 
 ## Installation
 
-The SMS service is included in `@better-auth/infra`. Install the package and set `ENTRO_AUTH_API_KEY` as described in [Getting Started](/docs/infrastructure/getting-started).
+The SMS service is included in `@entro314labs/entro-auth-infra`. Install the package and set `ENTRO_AUTH_API_KEY` as described in [Getting Started](/docs/infrastructure/getting-started).
 
 ```ts
-import { sendSMS } from "@better-auth/infra";
+import { sendSMS } from "@entro314labs/entro-auth-infra";
 ```
 
 ## Quick Start
 
 ```ts
-import { sendSMS } from "@better-auth/infra";
+import { sendSMS } from "@entro314labs/entro-auth-infra";
 
 const result = await sendSMS({
   to: "+1234567890",
@@ -46,7 +46,7 @@ These helpers return a result instead of throwing when delivery fails. Check `re
 To reuse credentials across calls:
 
 ```ts
-import { createSMSSender } from "@better-auth/infra";
+import { createSMSSender } from "@entro314labs/entro-auth-infra";
 
 const smsSender = createSMSSender({
   apiKey: process.env.ENTRO_AUTH_API_KEY,
@@ -66,7 +66,7 @@ await smsSender.send({
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
 import { phoneNumber } from "@entro314labs/entro-auth/plugins";
-import { sendSMS } from "@better-auth/infra";
+import { sendSMS } from "@entro314labs/entro-auth-infra";
 
 export const auth = entroAuth({
   plugins: [
@@ -182,7 +182,7 @@ Phone numbers must be in E.164 format:
 | Option       | Type     | Description                                                                                                  |
 | ------------ | -------- | ------------------------------------------------------------------------------------------------------------ |
 | `apiKey`     | `string` | Your API key. Falls back to `ENTRO_AUTH_API_KEY`.                                                            |
-| `apiUrl`     | `string` | Entro Auth Infrastructure API URL. Default: `https://dash.better-auth.com`                                   |
+| `apiUrl`     | `string` | Entro Auth Infrastructure API URL. Default: `https://dash.auth.entro314.com`                                 |
 | `apiOptions` | `object` | HTTP client options. Accepts `timeout?: number` (ms, default `3000`) and `headers?: Record<string, string>`. |
 | `apiTimeout` | `number` | Deprecated alias for `apiOptions.timeout`.                                                                   |
 

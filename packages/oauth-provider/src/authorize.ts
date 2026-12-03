@@ -1,3 +1,4 @@
+import { APIError } from "@entro314labs/entro-auth-call";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import {
 	defineRequestState,
@@ -16,7 +17,6 @@ import {
 	generateRandomString,
 	makeSignature,
 } from "@entro314labs/entro-auth/crypto";
-import { APIError } from "better-call";
 import {
 	getAcrValuesSupported,
 	LEVEL_0_ACR,

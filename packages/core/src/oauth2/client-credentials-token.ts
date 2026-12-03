@@ -1,4 +1,4 @@
-import type { BetterFetchOption } from "@better-fetch/fetch";
+import type { BetterFetchOption } from "@entro314labs/entro-auth-fetch";
 import type { AwaitableFunction } from "../types";
 import type { OAuth2Tokens, ProviderOptions } from "./oauth-provider";
 import { fetchRefusingRedirects } from "./reject-redirects";

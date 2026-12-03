@@ -186,7 +186,7 @@ const MAX_ACCESS_TOKEN_MAX_EXPIRES_IN = 10 * 365 * 24 * 60 * 60;
 /**
  * oAuth 2.1 provider plugin for Entro Auth.
  *
- * @see https://better-auth.com/docs/plugins/oauth-provider
+ * @see https://auth.entro314.com/docs/plugins/oauth-provider
  * @param options - The options for the oAuth Provider plugin.
  * @returns A Entro Auth plugin.
  */

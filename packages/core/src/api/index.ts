@@ -3,12 +3,12 @@ import type {
 	EndpointOptions,
 	MiddlewareHandler,
 	StrictEndpoint,
-} from "better-call";
+} from "@entro314labs/entro-auth-call";
 import {
 	createEndpoint,
 	createMiddleware,
 	kAPIErrorHeaderSymbol,
-} from "better-call";
+} from "@entro314labs/entro-auth-call";
 import { runWithEndpointContext } from "../context";
 import type { AuthContext } from "../types";
 import { isAPIError } from "../utils/is-api-error";

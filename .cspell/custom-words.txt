@@ -38,3 +38,4 @@ syns
 tion
 webauthn
 entro314labs
+clazz

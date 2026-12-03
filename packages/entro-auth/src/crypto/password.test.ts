@@ -1,4 +1,4 @@
-import { hex } from "@better-auth/utils/hex";
+import { hex } from "@entro314labs/entro-auth-core/utils/hex";
 import { scryptAsync } from "@noble/hashes/scrypt.js";
 import { describe, expect, it } from "vitest";
 import { hashPassword, verifyPassword } from "./password";

@@ -1,3 +1,5 @@
+import type { Endpoint, Middleware } from "@entro314labs/entro-auth-call";
+import { createRouter } from "@entro314labs/entro-auth-call";
 import type {
 	AuthContext,
 	Awaitable,
@@ -14,8 +16,6 @@ import {
 	createWithSpan,
 } from "@entro314labs/entro-auth-core/instrumentation";
 import { normalizePathname } from "@entro314labs/entro-auth-core/utils/url";
-import type { Endpoint, Middleware } from "better-call";
-import { createRouter } from "better-call";
 import type { OverrideMerge, UnionToIntersection } from "../types";
 import { isAPIError } from "../utils/is-api-error";
 import { originCheckMiddleware } from "./middlewares";

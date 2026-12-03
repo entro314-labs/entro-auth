@@ -1,5 +1,5 @@
-import { hex } from "@better-auth/utils/hex";
 import type { DBTransactionAdapter } from "@entro314labs/entro-auth-core/db/adapter";
+import { hex } from "@entro314labs/entro-auth-core/utils/hex";
 import { memoryAdapter } from "@entro314labs/entro-auth-memory-adapter";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAuthClient } from "../../client";

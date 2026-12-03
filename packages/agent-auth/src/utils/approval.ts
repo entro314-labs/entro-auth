@@ -1,4 +1,4 @@
-import { base64Url } from "@better-auth/utils/base64";
+import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
 /** Normalize user code: strip non-alphanumeric, uppercase, re-insert dash. */
 export function normalizeUserCode(code: string): string {
 	const stripped = code.replaceAll(/[^A-Z0-9]/gi, "").toUpperCase();

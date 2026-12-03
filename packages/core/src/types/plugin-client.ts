@@ -2,7 +2,7 @@ import type {
 	BetterFetch,
 	BetterFetchOption,
 	BetterFetchPlugin,
-} from "@better-fetch/fetch";
+} from "@entro314labs/entro-auth-fetch";
 import type { Atom, WritableAtom } from "nanostores";
 import type { LiteralString } from "./helper";
 import type { EntroAuthOptions } from "./init-options";

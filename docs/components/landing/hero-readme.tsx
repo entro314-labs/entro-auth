@@ -56,7 +56,7 @@ const aiPromptText = `Set up authentication in my project using Entro Auth (entr
 
 6. Run npx @entro314labs/entro-auth-cli migrate to apply database migrations.
 
-Refer to better-auth.com/docs for exact API and plugin syntax.`;
+Refer to auth.entro314.com/docs for exact API and plugin syntax.`;
 
 function CredentialFields() {
 	const emailText = "user@email.com";
@@ -1046,7 +1046,7 @@ function ReadmeFooter({ stats }: { stats: CommunityHeroStats }) {
 						Get Started
 					</Link>
 					<Link
-						href="https://dash.better-auth.com/sign-in"
+						href="https://dash.auth.entro314.com/sign-in"
 						className="relative inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 text-neutral-600 dark:text-neutral-300 text-xs sm:text-sm font-medium transition-colors group"
 					>
 						<span
@@ -2012,7 +2012,7 @@ export function HeroReadMe({
 											<span className="size-2 rounded-full bg-foreground/10" />
 										</div>
 										<span className="text-[10px] font-mono text-foreground/30 ml-2">
-											dash.better-auth.com
+											dash.auth.entro314.com
 										</span>
 									</div>
 									<div className="flex items-center gap-3">

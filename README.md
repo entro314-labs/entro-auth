@@ -1,10 +1,8 @@
 <div align="center">
   <p>
-    <a href="https://discord.gg/better-auth">Discord</a>
+    <a href="https://auth.entro314.com">Website</a>
     ·
-    <a href="https://better-auth.com">Website</a>
-    ·
-    <a href="https://github.com/better-auth/better-auth/issues">Issues</a>
+    <a href="https://github.com/entro314-labs/entro-auth/issues">Issues</a>
   </p>
 </div>
 
@@ -25,9 +23,9 @@ Entro Auth is a free and open source project licensed under the [MIT License](./
 You could help continuing its development by:
 
 - [Contribute to the source code](./CONTRIBUTING.md)
-- [Suggest new features and report issues](https://github.com/better-auth/better-auth/issues)
+- [Suggest new features and report issues](https://github.com/entro314-labs/entro-auth/issues)
 
 ## Security
-If you discover a security vulnerability within Entro Auth, please report it via [GitHub Security Advisories](https://github.com/better-auth/better-auth/security/advisories/new).
+If you discover a security vulnerability within Entro Auth, please report it via [GitHub Security Advisories](https://github.com/entro314-labs/entro-auth/security/advisories/new).
 
 All reports will be promptly addressed, and you'll be credited accordingly.

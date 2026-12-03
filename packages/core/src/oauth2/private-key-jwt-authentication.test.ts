@@ -1,12 +1,12 @@
-import { base64 } from "@better-auth/utils/base64";
 import { decodeJwt, exportJWK, generateKeyPair } from "jose";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { base64 } from "../utils/base64";
 
-vi.mock("@better-fetch/fetch", () => ({
+vi.mock("@entro314labs/entro-auth-fetch", () => ({
 	betterFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import type { ClientAssertionContext } from "./client-assertion";
 import {
 	CLIENT_ASSERTION_TYPE,

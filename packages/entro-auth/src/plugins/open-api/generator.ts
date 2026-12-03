@@ -1,4 +1,10 @@
 import type {
+	OpenAPIParameter as BetterCallOpenAPIParameter,
+	Endpoint,
+	EndpointOptions,
+	OpenAPISchemaType,
+} from "@entro314labs/entro-auth-call";
+import type {
 	AuthContext,
 	EntroAuthOptions,
 } from "@entro314labs/entro-auth-core";
@@ -7,12 +13,6 @@ import type {
 	DBFieldAttributeConfig,
 	DBFieldType,
 } from "@entro314labs/entro-auth-core/db";
-import type {
-	OpenAPIParameter as BetterCallOpenAPIParameter,
-	Endpoint,
-	EndpointOptions,
-	OpenAPISchemaType,
-} from "better-call";
 import * as z from "zod";
 import { getEndpoints } from "../../api";
 import { getAuthTables } from "../../db";

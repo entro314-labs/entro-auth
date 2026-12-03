@@ -1,6 +1,9 @@
+import type {
+	EndpointContext,
+	InputContext,
+} from "@entro314labs/entro-auth-call";
 import type { AsyncLocalStorage } from "@entro314labs/entro-auth-core/async_hooks";
 import { getAsyncLocalStorage } from "@entro314labs/entro-auth-core/async_hooks";
-import type { EndpointContext, InputContext } from "better-call";
 import type { AuthContext } from "../types";
 import { __getCurrentEndpointContext, __getEntroAuthGlobal } from "./global";
 

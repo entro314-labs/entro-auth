@@ -1,3 +1,4 @@
+import { APIError } from "@entro314labs/entro-auth-call";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type {
 	SchemaClient,
@@ -6,7 +7,6 @@ import type {
 import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
 import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
-import { APIError } from "better-call";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCimdClientDiscovery } from "./index";
 import type { CimdOwnedResolverOptions } from "./types";

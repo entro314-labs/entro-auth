@@ -1,9 +1,9 @@
+import type { CookieOptions } from "@entro314labs/entro-auth-call";
+import { serializeCookie } from "@entro314labs/entro-auth-call";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import type { Account } from "@entro314labs/entro-auth-core/db";
 import type { InternalLogger } from "@entro314labs/entro-auth-core/env";
 import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
-import type { CookieOptions } from "better-call";
-import { serializeCookie } from "better-call";
 import * as z from "zod";
 import { symmetricDecodeJWT, symmetricEncodeJWT } from "../crypto";
 import { parseCookies } from "./cookie-utils";

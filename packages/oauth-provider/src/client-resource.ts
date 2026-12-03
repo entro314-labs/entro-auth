@@ -1,3 +1,4 @@
+import { APIError } from "@entro314labs/entro-auth-call";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import type {
 	ResourceRequestInput,
@@ -13,7 +14,6 @@ import type {
 	EntroAuthClientPlugin,
 	EntroAuthOptions,
 } from "@entro314labs/entro-auth/types";
-import { APIError } from "better-call";
 import type { JWTPayload, JWTVerifyOptions } from "jose";
 import { getIssuerForms, validateIssuerUrl } from "./issuer";
 import { createResourceServerChallenge } from "./resource-challenge";

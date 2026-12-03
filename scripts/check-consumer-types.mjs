@@ -5,7 +5,7 @@
  *
  * The compiler has to write the instance's type down, and it can name only
  * what the application's own dependencies export. A type that reaches the
- * instance from a dependency of ours (`zod`, `better-call`,
+ * instance from a dependency of ours (`zod`, `@entro314labs/entro-auth-call`,
  * `@simplewebauthn/server`) under a name our packages do not export fails
  * there with TS2883 or TS4023. Inside this workspace every package is one
  * symlink away, so nothing here fails: it shows only against the packed

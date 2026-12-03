@@ -1,5 +1,3 @@
-import { base64Url } from "@better-auth/utils/base64";
-import { createHash } from "@better-auth/utils/hash";
 import type {
 	EntroAuthPlugin,
 	GenericEndpointContext,
@@ -13,6 +11,8 @@ import {
 	APIError,
 	BASE_ERROR_CODES,
 } from "@entro314labs/entro-auth-core/error";
+import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import * as z from "zod";
 import {
 	addOAuthServerContext,

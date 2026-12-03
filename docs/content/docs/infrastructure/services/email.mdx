@@ -19,16 +19,16 @@ The email service offers:
 
 ## Installation
 
-The email service is included in `@better-auth/infra`. Install the package and set `ENTRO_AUTH_API_KEY` as described in [Getting Started](/docs/infrastructure/getting-started).
+The email service is included in `@entro314labs/entro-auth-infra`. Install the package and set `ENTRO_AUTH_API_KEY` as described in [Getting Started](/docs/infrastructure/getting-started).
 
 ```ts
-import { sendEmail } from "@better-auth/infra";
+import { sendEmail } from "@entro314labs/entro-auth-infra";
 ```
 
 ## Quick Start
 
 ```ts
-import { sendEmail } from "@better-auth/infra";
+import { sendEmail } from "@entro314labs/entro-auth-infra";
 
 const result = await sendEmail({
   template: "verify-email",
@@ -51,7 +51,7 @@ These helpers return a result instead of throwing when delivery fails. Check `re
 To reuse credentials across calls:
 
 ```ts
-import { createEmailSender } from "@better-auth/infra";
+import { createEmailSender } from "@entro314labs/entro-auth-infra";
 
 const emailSender = createEmailSender({
   apiKey: process.env.ENTRO_AUTH_API_KEY,
@@ -74,7 +74,7 @@ await emailSender.send({
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
 import { organization } from "@entro314labs/entro-auth/plugins";
-import { sendEmail } from "@better-auth/infra";
+import { sendEmail } from "@entro314labs/entro-auth-infra";
 
 export const auth = entroAuth({
   emailAndPassword: {
@@ -396,7 +396,7 @@ await sendEmail({
 | Option       | Type     | Description                                                                                                  |
 | ------------ | -------- | ------------------------------------------------------------------------------------------------------------ |
 | `apiKey`     | `string` | Your API key. Falls back to `ENTRO_AUTH_API_KEY`.                                                            |
-| `apiUrl`     | `string` | Entro Auth Infrastructure API URL. Default: `https://dash.better-auth.com`                                   |
+| `apiUrl`     | `string` | Entro Auth Infrastructure API URL. Default: `https://dash.auth.entro314.com`                                 |
 | `apiOptions` | `object` | HTTP client options. Accepts `timeout?: number` (ms, default `3000`) and `headers?: Record<string, string>`. |
 | `apiTimeout` | `number` | Deprecated alias for `apiOptions.timeout`.                                                                   |
 
