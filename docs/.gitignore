@@ -11,3 +11,6 @@ content/_generated/**
 !content/_generated/**/.gitkeep
 .docs-sync-tmp/
 .vercel
+/dist/
+.vinext/
+.cloudflare/

@@ -1,7 +1,7 @@
 import { loader } from "fumadocs-core/source";
 import { lucideIconsPlugin } from "fumadocs-core/source/lucide-icons";
 import { toFumadocsSource } from "fumadocs-mdx/runtime/server";
-import { blogCollection, docs } from "@/.source/server";
+import { blogCollection, docs, legalCollection } from "@/.source/server";
 import type { DocsVersionId } from "./docs-versions";
 import { pageTreePlugin } from "./page-tree";
 
@@ -25,4 +25,9 @@ export function getSourceFor(versionId: DocsVersionId) {
 export const blogs = loader({
 	baseUrl: "/blog",
 	source: toFumadocsSource(blogCollection, []),
+});
+
+export const legal = loader({
+	baseUrl: "/legal",
+	source: toFumadocsSource(legalCollection, []),
 });
