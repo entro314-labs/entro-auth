@@ -39,7 +39,7 @@ async function all<T>(
  * column can hold several roles, so the database narrows by substring and the
  * list is read role by role here: "co-owner" does not hold "owner".
  */
-export async function soleOwnedOrganizations(
+async function soleOwnedOrganizations(
 	ctx: GenericEndpointContext,
 	userId: string,
 	creatorRole: string,

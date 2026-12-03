@@ -6,6 +6,7 @@
  */
 
 const HTML_TAG_RE = /<[^>]*>/g;
+// oxlint-disable-next-line no-control-regex -- matches control characters in order to strip them
 const CONTROL_CHAR_RE = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g;
 
 export function sanitizeDisplayText(text: string, maxLength: number): string {

@@ -403,12 +403,7 @@ export class AgentAuthSDKError extends Error {
 	public readonly status: number;
 	public readonly agentId?: string;
 
-	constructor(
-		code: string,
-		message: string,
-		status: number = 0,
-		agentId?: string,
-	) {
+	constructor(code: string, message: string, status = 0, agentId?: string) {
 		super(message);
 		this.name = "AgentAuthSDKError";
 		this.code = code;

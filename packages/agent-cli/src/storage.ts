@@ -64,27 +64,9 @@ function decrypt(encoded: string, secret: string): string {
 		authTagLength: AUTH_TAG_LENGTH,
 	});
 	decipher.setAuthTag(tag);
-	return decipher.update(ciphertext) + decipher.final("utf-8");
-}
-
-export interface FileStorageOptions {
-	/**
-	 * Custom directory for storing agent data.
-	 * @default ~/.agent-auth
-	 */
-	directory?: string;
-	/**
-	 * Encryption key for private keys at rest.
-	 *
-	 * When set, private keys in host identity and agent connection files
-	 * are encrypted with AES-256-GCM before writing to disk and decrypted
-	 * transparently on read.
-	 *
-	 * Set via env: `AGENT_AUTH_ENCRYPTION_KEY`.
-	 * Existing unencrypted files are read normally and re-encrypted on
-	 * next write.
-	 */
-	encryptionKey?: string;
+	return (
+		decipher.update(ciphertext, undefined, "utf-8") + decipher.final("utf-8")
+	);
 }
 
 /**
@@ -101,6 +83,12 @@ export class FileStorage implements Storage {
 	private readonly dir: string;
 	private readonly encKey: string | null;
 
+	/**
+	 * @param dir - Directory for agent data. Defaults to `~/.agent-auth`.
+	 * @param encryptionKey - Key that encrypts private keys at rest with
+	 *   AES-256-GCM (also read from `AGENT_AUTH_ENCRYPTION_KEY`). Existing
+	 *   unencrypted files are read normally and re-encrypted on next write.
+	 */
 	constructor(dir?: string, encryptionKey?: string) {
 		this.dir = dir ?? DEFAULT_DIR;
 		this.encKey =

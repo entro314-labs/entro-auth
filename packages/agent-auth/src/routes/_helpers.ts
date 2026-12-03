@@ -38,7 +38,7 @@ const constraintOperatorValueZ = z.union([
 	z.array(constraintPrimitiveZ),
 ]);
 
-export const capabilityConstraintsZ = z.record(
+const capabilityConstraintsZ = z.record(
 	z.string(),
 	z.union([
 		constraintPrimitiveZ,

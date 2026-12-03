@@ -76,6 +76,7 @@ export const agentAuth = (options?: AgentAuthOptions) => {
 		for (const cap of opts.capabilities) {
 			if (cap.location != null) {
 				try {
+					// oxlint-disable-next-line no-new -- the URL constructor validates the location and throws on bad input
 					new URL(cap.location);
 				} catch {
 					throw new Error(

@@ -26,13 +26,11 @@ function makeRoutedFetch(handler: (req: Request) => Promise<Response>) {
 }
 
 describe("discoverProvider — routes against Entro Auth default mount", () => {
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	let fetchFn: (
 		input: RequestInfo | URL,
 		init?: RequestInit,
 	) => Promise<Response>;
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	let auth: any;
+	let auth: { handler: (request: Request) => Promise<Response> };
 
 	beforeAll(async () => {
 		const t = await getTestInstance({
@@ -40,8 +38,7 @@ describe("discoverProvider — routes against Entro Auth default mount", () => {
 			// exact shape every getting-started example produces.
 			plugins: [agentAuth()],
 		});
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		auth = t.auth as any;
+		auth = t.auth;
 		fetchFn = makeRoutedFetch((req) => auth.handler(req));
 	});
 

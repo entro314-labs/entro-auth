@@ -5,10 +5,8 @@ import { agentAuthClient } from "../client";
 import { agentAuth as _agentAuth } from "../index";
 import type { AgentAuthOptions, AgentJWK } from "../types";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const agentAuth = (opts?: AgentAuthOptions): any => _agentAuth(opts);
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const agentAuthClientPlugin = (): any => agentAuthClient();
+const agentAuth = (opts?: AgentAuthOptions) => _agentAuth(opts);
+const agentAuthClientPlugin = () => agentAuthClient();
 
 const BASE = "http://localhost:3000";
 const API = `${BASE}/api/auth`;
@@ -63,8 +61,7 @@ async function json<T = unknown>(res: Response): Promise<T> {
 	return res.json() as Promise<T>;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let auth: any;
+let auth: { handler: (request: Request) => Promise<Response> };
 let sessionCookie: string;
 let hostId: string;
 let hostKeypair: { publicKey: AgentJWK; privateKey: AgentJWK };

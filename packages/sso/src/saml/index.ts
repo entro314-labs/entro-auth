@@ -1,6 +1,5 @@
 export {
 	type AlgorithmValidationOptions,
-	type ConfigAlgorithmValidationOptions,
 	DataEncryptionAlgorithm,
 	type DeprecatedAlgorithmBehavior,
 	DigestAlgorithm,

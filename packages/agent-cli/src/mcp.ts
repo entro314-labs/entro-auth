@@ -3,12 +3,13 @@ import {
 	filterTools,
 	SERVER_INSTRUCTIONS,
 	AGENT_AUTH_SKILL,
-	type ToolParameters,
 } from "@entro314labs/entro-auth-agent";
+import type { ToolParameters } from "@entro314labs/entro-auth-agent";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import * as z from "zod";
-import { createClient, type ClientConfig } from "./client.js";
+import { createClient } from "./client.js";
+import type { ClientConfig } from "./client.js";
 
 interface PropertyDescriptor {
 	type?: string;
@@ -44,7 +45,7 @@ function propToZod(prop: PropertyDescriptor): z.ZodTypeAny {
 
 	if (prop.type === "object" && prop.properties) {
 		const shape: Record<string, z.ZodType> = {};
-		const req = new Set(prop.required ?? []);
+		const req = new Set(prop.required);
 		for (const [k, v] of Object.entries(prop.properties)) {
 			let s = propToZod(v);
 			if (v.description) s = s.describe(v.description);
@@ -73,7 +74,7 @@ function jsonSchemaToZod(params: ToolParameters): z.ZodRawShape | undefined {
 	if (entries.length === 0) return undefined;
 
 	const shape: Record<string, z.ZodType> = {};
-	const requiredSet = new Set(required ?? []);
+	const requiredSet = new Set(required);
 
 	for (const [key, value] of entries) {
 		const prop = value as PropertyDescriptor;

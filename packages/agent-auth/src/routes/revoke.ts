@@ -41,8 +41,7 @@ export function revokeAgent(opts: ResolvedAgentAuthOptions) {
 				.agentSession as AgentSession | undefined;
 			const hostSession = (ctx.context as Record<string, unknown>)
 				.hostSession as HostSession | undefined;
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			const userSession = await getSessionFromCtx(ctx as any);
+			const userSession = await getSessionFromCtx(ctx);
 
 			if (!agentSession && !hostSession && !userSession) {
 				throw agentError("UNAUTHORIZED", ERR.UNAUTHORIZED_SESSION);

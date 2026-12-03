@@ -35,8 +35,7 @@ const TEST_CAPABILITIES = [
 
 // ---------- Shared test instance for basic JWT security tests ----------
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let auth: any;
+let auth: { handler: (request: Request) => Promise<Response> };
 let sessionCookie: string;
 let sharedAgentKeypair: { publicKey: AgentJWK; privateKey: AgentJWK };
 let sharedAgentId: string;
@@ -884,8 +883,7 @@ describe("Location model — middleware audience integration", () => {
 		},
 	];
 
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	let locAuth: any;
+	let locAuth: { handler: (request: Request) => Promise<Response> };
 	let locCookie: string;
 	let locHostKeypair: { publicKey: AgentJWK; privateKey: AgentJWK };
 	let locHostId: string;
@@ -1135,8 +1133,7 @@ describe("Location model — introspect audience integration", () => {
 		},
 	];
 
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
-	let introAuth: any;
+	let introAuth: { handler: (request: Request) => Promise<Response> };
 	let introCookie: string;
 	let introHostKeypair: { publicKey: AgentJWK; privateKey: AgentJWK };
 	let introHostId: string;

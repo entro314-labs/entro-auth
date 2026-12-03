@@ -310,5 +310,3 @@ export function getAgentAuthAdapter(
 		transparentReactivation,
 	};
 }
-
-export type AgentAuthAdapter = ReturnType<typeof getAgentAuthAdapter>;

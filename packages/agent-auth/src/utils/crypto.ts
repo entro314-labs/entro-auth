@@ -1,12 +1,5 @@
 import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
-import {
-	exportJWK,
-	generateKeyPair,
-	importJWK,
-	errors as joseErrors,
-	jwtVerify,
-	SignJWT,
-} from "jose";
+import { importJWK, errors as joseErrors, jwtVerify } from "jose";
 import type { AgentJWK } from "../types";
 
 const CRV_TO_ALG: Record<string, string> = {
@@ -26,22 +19,6 @@ function resolveAlgorithm(key: AgentJWK): string {
 	return "EdDSA";
 }
 
-/** Generate an Ed25519 keypair and return both keys as JWK objects. */
-export async function generateAgentKeypair(): Promise<{
-	publicKey: AgentJWK;
-	privateKey: AgentJWK;
-}> {
-	const { publicKey, privateKey } = await generateKeyPair("EdDSA", {
-		crv: "Ed25519",
-	});
-	const pubJWK = await exportJWK(publicKey);
-	const privJWK = await exportJWK(privateKey);
-	return {
-		publicKey: pubJWK as AgentJWK,
-		privateKey: privJWK as AgentJWK,
-	};
-}
-
 /** Base64url-encode a Uint8Array without padding. */
 function base64url(bytes: Uint8Array): string {
 	return base64Url.encode(bytes, { padding: false });
@@ -54,53 +31,6 @@ export async function hashRequestBody(body: string): Promise<string> {
 		new TextEncoder().encode(body),
 	);
 	return base64url(new Uint8Array(digest));
-}
-
-export interface SignAgentJWTOptions {
-	privateKey: AgentJWK;
-	/** JWT `sub` claim. */
-	subject: string;
-	/** JWT `aud` claim — the server's issuer URL. */
-	audience: string;
-	/** JWT `typ` header (§4.2/§4.5). @default "agent+jwt" */
-	typ?: "host+jwt" | "agent+jwt";
-	/** JWT `iss` claim — required for host JWTs (§4.2). */
-	issuer?: string;
-	/** Expiry in seconds from now. @default 60 */
-	expiresInSeconds?: number;
-	/** Optional capabilities to restrict this JWT to (§5.3). */
-	capabilities?: string[];
-	/** Optional DPoP-style claims. */
-	htm?: string;
-	htu?: string;
-	ath?: string;
-	/** Additional claims. */
-	additionalClaims?: Record<string, unknown>;
-}
-
-/** Sign a short-lived JWT with the given private key (§5.2 / §5.3). */
-export async function signAgentJWT(opts: SignAgentJWTOptions): Promise<string> {
-	const alg = resolveAlgorithm(opts.privateKey);
-	const key = await importJWK(opts.privateKey, alg);
-	const builder = new SignJWT({
-		...(opts.capabilities ? { capabilities: opts.capabilities } : {}),
-		...(opts.htm ? { htm: opts.htm } : {}),
-		...(opts.htu ? { htu: opts.htu } : {}),
-		...(opts.ath ? { ath: opts.ath } : {}),
-		...opts.additionalClaims,
-	})
-		.setProtectedHeader({ alg, typ: opts.typ ?? "agent+jwt" })
-		.setSubject(opts.subject)
-		.setAudience(opts.audience)
-		.setIssuedAt()
-		.setExpirationTime(`${opts.expiresInSeconds ?? 60}s`)
-		.setJti(globalThis.crypto.randomUUID());
-
-	if (opts.issuer) {
-		builder.setIssuer(opts.issuer);
-	}
-
-	return builder.sign(key);
 }
 
 export interface VerifyJWTOptions {

@@ -136,7 +136,7 @@ export class MemoryJwksCache implements JwksCacheStore {
 
 const JWKS_PREFIX = "agent-auth:jwks:";
 
-export class SecondaryStorageJwksCache implements JwksCacheStore {
+class SecondaryStorageJwksCache implements JwksCacheStore {
 	private ttlSec: number;
 
 	constructor(
