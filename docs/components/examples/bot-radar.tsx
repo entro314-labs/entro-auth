@@ -189,7 +189,7 @@ function Radar({ active, reduced }: TimelineState) {
 				tone="red"
 				className="absolute bottom-5 left-1/2 -translate-x-1/2"
 			>
-				Sign-up blocked · bot score 0.97
+				Sign-up refused · captcha score 0.2, needs 0.5
 			</Verdict>
 		</motion.div>
 	);
@@ -225,8 +225,8 @@ export function BotRadarCard() {
 	return (
 		<ExampleCard
 			index="04"
-			title="Bot detection"
-			description="A single sweep lights each attempt as it passes; the reticle travels to the bot, tightens, and the verdict lands."
+			title="Bot protection"
+			description="A sweep checks each sign-up attempt; the reticle settles on the one whose captcha score falls below the threshold, and it is refused."
 			duration={DURATION_MS}
 		>
 			{(state) => <Radar {...state} />}
