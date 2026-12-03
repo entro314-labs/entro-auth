@@ -1,16 +1,24 @@
 import type { Metadata } from "next";
+import { AdminBanCard } from "@/components/examples/admin-ban";
 import { AgentAccessCard } from "@/components/examples/agent-access";
 import { ApiKeyCard } from "@/components/examples/api-key";
 import { BotRadarCard } from "@/components/examples/bot-radar";
+import { EdgeClaimsCard } from "@/components/examples/edge-claims";
 import { FingerprintScanCard } from "@/components/examples/fingerprint-scan";
 import { FraudLogCard } from "@/components/examples/fraud-log";
 import { KeyholeUnlockCard } from "@/components/examples/keyhole-unlock";
 import { MagicLinkCard } from "@/components/examples/magic-link";
+import { McpAuthCard } from "@/components/examples/mcp-auth";
+import { OauthProviderCard } from "@/components/examples/oauth-provider";
 import { OrgRolesCard } from "@/components/examples/org-roles";
 import { OtpEntryCard } from "@/components/examples/otp-entry";
+import { PqKeysCard } from "@/components/examples/pq-keys";
 import { SessionDeviceCard } from "@/components/examples/session-device";
 import { SmsCodeCard } from "@/components/examples/sms-code";
 import { SocialSignInCard } from "@/components/examples/social-sign-in";
+import { SsoDomainCard } from "@/components/examples/sso-domain";
+import { WaitlistInviteCard } from "@/components/examples/waitlist-invite";
+import { WebhookOutboxCard } from "@/components/examples/webhook-outbox";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = createMetadata({
@@ -57,6 +65,14 @@ export default function ExamplesPage() {
 				<FraudLogCard />
 				<OrgRolesCard />
 				<AgentAccessCard />
+				<PqKeysCard />
+				<OauthProviderCard />
+				<EdgeClaimsCard />
+				<WebhookOutboxCard />
+				<SsoDomainCard />
+				<McpAuthCard />
+				<AdminBanCard />
+				<WaitlistInviteCard />
 			</div>
 		</div>
 	);
