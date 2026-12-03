@@ -22,6 +22,7 @@ import {
 	recordSessionCreatedInRequest,
 } from "./authorize";
 import { claimsRequestParameterSchema } from "./claims-request";
+import { detectMlDsaClientAssertionSupport } from "./client-jwks";
 import { consentEndpoint } from "./consent";
 import { continueEndpoint } from "./continue";
 import {
@@ -662,6 +663,8 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 			await revokeUserTokens(ctx, opts, userId);
 		},
 		init: async (ctx) => {
+			// Decides whether ML-DSA client keys are accepted and advertised.
+			await detectMlDsaClientAssertionSupport();
 			// OAuth provider performs adapter-level session lookups by id, so it
 			// currently requires DB-backed sessions whenever secondary storage is enabled.
 			if (

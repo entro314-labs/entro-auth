@@ -2,6 +2,7 @@ import type {
 	GenericEndpointContext,
 	LiteralString,
 } from "@entro314labs/entro-auth-core";
+import type { DpopSigningAlgorithm } from "@entro314labs/entro-auth-core/oauth2";
 import type { VerifiedDpopProof } from "@entro314labs/entro-auth/oauth2";
 import type { JWSAlgorithms } from "@entro314labs/entro-auth/plugins";
 import type {
@@ -3016,7 +3017,7 @@ export interface OAuthOptions<
 		 *
 		 * @default ["EdDSA", "ES256", "ES512", "PS256", "RS256"]
 		 */
-		signingAlgorithms?: JWSAlgorithms[];
+		signingAlgorithms?: DpopSigningAlgorithm[];
 		/**
 		 * Server-provided DPoP nonces (RFC 9449 §8, §9), which stop a client from
 		 * using a proof it created ahead of time (§11.2).

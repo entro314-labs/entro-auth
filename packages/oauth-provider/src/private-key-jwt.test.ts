@@ -1263,6 +1263,59 @@ describe("private_key_jwt authentication", async () => {
 	});
 
 	/**
+	 * @see https://www.rfc-editor.org/rfc/rfc9964.html
+	 */
+	it("should exchange code with an assertion signed by an ML-DSA client key", async () => {
+		const mlDsaKey = await generateKeyPair("ML-DSA-65", {
+			extractable: true,
+		});
+		const mlDsaClient = (await auth.api.adminCreateOAuthClient({
+			headers,
+			body: {
+				redirect_uris: [redirectUri],
+				application_type: "native",
+				skip_consent: true,
+				token_endpoint_auth_method: "private_key_jwt",
+				jwks: {
+					keys: [
+						{
+							...(await exportJWK(mlDsaKey.publicKey)),
+							kid: "ml-dsa-key",
+							use: "sig",
+						},
+					],
+				},
+			},
+		}))!;
+		const now = Math.floor(Date.now() / 1000);
+		const assertion = await new SignJWT({})
+			.setProtectedHeader({ alg: "ML-DSA-65", kid: "ml-dsa-key" })
+			.setIssuer(mlDsaClient.client_id)
+			.setSubject(mlDsaClient.client_id)
+			.setAudience(customIssuer)
+			.setIssuedAt(now)
+			.setExpirationTime(now + 120)
+			.setJti(crypto.randomUUID())
+			.sign(mlDsaKey.privateKey);
+		const codeVerifier = generateRandomString(32);
+		const code = await getAuthCode(mlDsaClient.client_id, codeVerifier);
+
+		const tokens = await exchangeCodeForTokens({
+			clientId: mlDsaClient.client_id,
+			code,
+			codeVerifier,
+			assertion,
+		});
+
+		expect(tokens.error).toBeNull();
+		expect(tokens.data?.access_token).toBeDefined();
+		const metadata = await auth.api.getOAuthServerConfig();
+		expect(metadata.token_endpoint_auth_signing_alg_values_supported).toContain(
+			"ML-DSA-65",
+		);
+	});
+
+	/**
 	 * @see https://www.rfc-editor.org/rfc/rfc10070#section-4
 	 */
 	it("should reject the token endpoint as a token audience", async () => {

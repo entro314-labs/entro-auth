@@ -481,6 +481,23 @@ Depending on the browser, a prompt will appear to autofill the passkey. If the u
 
 Some browsers also require the user to first interact with the input field before the autofill prompt appears.
 
+### Post-quantum passkeys
+
+When the server runtime can verify ML-DSA ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)), a post-quantum signature, the plugin offers ML-DSA-44 (COSE `-48`) first for new passkeys, then EdDSA (`-8`), ES256 (`-7`) and RS256 (`-257`). That is Node.js 24.7.0 or later and Deno 2.8.2 or later. Elsewhere it offers the classical algorithms only. The authenticator picks the algorithm.
+
+A runtime without ML-DSA cannot verify an ML-DSA passkey at sign-in. If sign-in may run on one, such as Cloudflare Workers without the `webcrypto_modern_algorithms` compatibility flag or an older Node.js, pin the classical algorithms with `registration.algorithms`. A passkey made with an algorithm outside the list is refused at registration.
+
+```ts title="auth.ts"
+passkey({
+  registration: {
+    // COSE algorithm identifiers, most preferred first.
+    algorithms: [-8, -7, -257],
+  },
+})
+```
+
+The `publicKey` column holds the key in base64: about 1.8 KB for an ML-DSA-44 passkey, against about 100 bytes for ES256. The generated schemas store it as `text` (`varchar(8000)` on MSSQL), which fits.
+
 ### Debugging
 
 To test your passkey implementation you can use [emulated authenticators](https://developer.chrome.com/docs/devtools/webauthn). This way you can test the registration and sign-in process without even owning a physical device.

@@ -106,3 +106,8 @@ domatio
 iqrealty
 entromail
 idominikos
+HKDF
+HMAC
+OAEP
+COSE
+MLKEM

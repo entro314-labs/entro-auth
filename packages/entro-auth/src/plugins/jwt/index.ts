@@ -14,7 +14,7 @@ import { createCookieCacheSigner } from "./cookie-cache";
 import { schema } from "./schema";
 import { getJwtToken, signJWT } from "./sign";
 import type { JwtOptions } from "./types";
-import { createJwk } from "./utils";
+import { assertMlDsaSupported, createJwk } from "./utils";
 import { verifyJWT as verifyJWTHelper } from "./verify";
 
 export { resolveSigningKey, signJWT } from "./sign";
@@ -71,9 +71,10 @@ export const jwt = <O extends JwtOptions>(options?: O) => {
 		id: "jwt",
 		version: PACKAGE_VERSION,
 		options: options as NoInfer<O>,
-		init(ctx) {
+		async init(ctx) {
+			await assertMlDsaSupported(options);
 			if (!options?.sessionCookieCache) {
-				return;
+				return {};
 			}
 
 			if (ctx.options.session?.cookieCache?.strategy !== "jwt") {
@@ -136,12 +137,12 @@ export const jwt = <O extends JwtOptions>(options?: O) => {
 																kty: {
 																	type: "string",
 																	description:
-																		"Key type (e.g., 'RSA', 'EC', 'OKP')",
+																		"Key type (e.g., 'RSA', 'EC', 'OKP', 'AKP')",
 																},
 																alg: {
 																	type: "string",
 																	description:
-																		"Algorithm intended for use with the key (e.g., 'EdDSA', 'RS256')",
+																		"Algorithm intended for use with the key (e.g., 'EdDSA', 'RS256', 'ML-DSA-65')",
 																},
 																use: {
 																	type: "string",
@@ -178,6 +179,12 @@ export const jwt = <O extends JwtOptions>(options?: O) => {
 																	type: "string",
 																	description:
 																		"Y coordinate for elliptic curve keys (base64url-encoded)",
+																	nullable: true,
+																},
+																pub: {
+																	type: "string",
+																	description:
+																		"Public key for ML-DSA keys (base64url-encoded)",
 																	nullable: true,
 																},
 															},
@@ -233,11 +240,17 @@ export const jwt = <O extends JwtOptions>(options?: O) => {
 							? (keyPairConfig as { crv: string }).crv
 							: undefined
 						: undefined;
+					const defaultAlg = getDefaultKeyAlg(options);
 					return ctx.json({
 						keys: keys.map((keySet) => {
+							const alg = keySet.alg ?? defaultAlg;
+							// The configured curve belongs to the primary algorithm only, not
+							// to a key minted for another one in `keyPairConfigs`.
+							const crv =
+								keySet.crv ?? (alg === defaultAlg ? defaultCrv : undefined);
 							return {
-								alg: keySet.alg ?? getDefaultKeyAlg(options),
-								crv: keySet.crv ?? defaultCrv,
+								alg,
+								...(crv ? { crv } : {}),
 								...JSON.parse(keySet.publicKey),
 								kid: keySet.id,
 							};

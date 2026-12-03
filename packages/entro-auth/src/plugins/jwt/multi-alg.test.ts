@@ -574,6 +574,31 @@ describe("keyPairConfigs[] lazy-mint", () => {
 		expect(es256.length).toBe(1);
 	});
 
+	it("publishes a key minted for keyPairConfigs without the primary key's curve", async () => {
+		const opts = {
+			jwks: {
+				disablePrivateKeyEncryption: true,
+				keyPairConfig: { alg: "EdDSA" as const, crv: "Ed25519" as const },
+				keyPairConfigs: [{ alg: "RS256" as const }],
+			},
+		} as const;
+		const { auth } = await getTestInstance({
+			plugins: [jwt(opts)],
+			logger: { level: "error" },
+		});
+		const ctx = asShim(await auth.$context);
+		await signJWT(makeSignCtx(ctx), {
+			options: opts,
+			payload: { sub: "u1", iat: Math.floor(Date.now() / 1000) },
+			signingAlgorithm: "RS256",
+		});
+
+		const jwks = await auth.api.getJwks();
+		const rsa = jwks.keys.find((key) => key.alg === "RS256");
+		expect(rsa).toMatchObject({ kty: "RSA" });
+		expect(rsa).not.toHaveProperty("crv");
+	});
+
 	it("throws enriched error naming keyPairConfig.alg + keyPairConfigs when the requested alg is not provisioned", async () => {
 		// signingAlgorithm: ES256, but it's not in keyPairConfig nor
 		// keyPairConfigs. Error must name the configured default so the
