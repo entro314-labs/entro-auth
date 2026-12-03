@@ -1,6 +1,6 @@
 import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
 import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
-import type { BetterFetch } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetch } from "@entro314labs/entro-auth-fetch";
 import { atom } from "nanostores";
 import { useAuthQuery } from "../../client";
 import { matchesSessionSignal } from "../../client/config";
@@ -150,7 +150,7 @@ export const organizationClient = <CO extends OrganizationClientOptions>(
 					: false;
 			};
 		}>,
-		getActions: ($fetch: BetterFetch, _$store, co) => ({
+		getActions: ($fetch: EntroFetch, _$store, co) => ({
 			$Infer: {
 				ActiveOrganization: {} as OrganizationReturn,
 				Organization: {} as InferOrganization<CO>,
@@ -180,7 +180,7 @@ export const organizationClient = <CO extends OrganizationClientOptions>(
 				},
 			},
 		}),
-		getAtoms: ($fetch: BetterFetch) => {
+		getAtoms: ($fetch: EntroFetch) => {
 			const listOrganizations = useAuthQuery<InferOrganization<CO>[]>(
 				$listOrg,
 				"/organization/list",
@@ -321,7 +321,7 @@ export const inferOrgAdditionalFields = <
 		]: T[K];
 	};
 
-	type Schema = O extends Object
+	type Schema = O extends object
 		? O extends Exclude<OrganizationOptions["schema"], undefined>
 			? O
 			: OrganizationPlugin extends { options: { schema: infer S } }

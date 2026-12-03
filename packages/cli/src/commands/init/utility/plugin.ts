@@ -162,7 +162,7 @@ const buildArgumentsCode = async (
 	getArguments: GetArgumentsFn,
 	functionName: string,
 ): Promise<Map<number, any>> => {
-	const argumentsCode: Map<number, any> = new Map();
+	const argumentsCode = new Map<number, any>();
 	if (!argumentOptions) return argumentsCode;
 
 	for (const argument of argumentOptions) {

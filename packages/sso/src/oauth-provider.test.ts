@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
 import { oauthProviderClient } from "@entro314labs/entro-auth-oauth-provider/client";
 import { jwt } from "@entro314labs/entro-auth/plugins";
@@ -126,7 +126,7 @@ describe("SSO sign-in during an oauth-provider authorization", async () => {
 		});
 
 		let idpRedirect = "";
-		await betterFetch(res.url, {
+		await entroFetch(res.url, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -135,7 +135,7 @@ describe("SSO sign-in during an oauth-provider authorization", async () => {
 		});
 		let callbackLocation = "";
 		headers.set("sec-fetch-mode", "navigate");
-		await betterFetch(idpRedirect, {
+		await entroFetch(idpRedirect, {
 			method: "GET",
 			customFetchImpl,
 			headers,

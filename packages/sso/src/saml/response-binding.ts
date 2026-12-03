@@ -278,10 +278,7 @@ function validateAudienceRestrictions(
 ): void {
 	const audienceGroups = getAudienceRestrictionGroups(assertion);
 
-	if (
-		audienceGroups.length === 0 ||
-		audienceGroups.every((group) => !group.length)
-	) {
+	if (audienceGroups.every((group) => !group.length)) {
 		throw new APIError("BAD_REQUEST", {
 			message: "SAML assertion is missing an AudienceRestriction",
 			code: "SAML_AUDIENCE_MISSING",

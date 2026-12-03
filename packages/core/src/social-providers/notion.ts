@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -80,7 +80,7 @@ export const notion = (options: NotionOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<{
+			const { data: profile, error } = await entroFetch<{
 				bot: {
 					owner: {
 						user: NotionProfile;

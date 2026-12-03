@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -58,7 +58,7 @@ export interface GitlabOptions extends ProviderOptions<GitlabProfile> {
 	issuer?: string | undefined;
 }
 
-const cleanDoubleSlashes = (input: string = "") => {
+const cleanDoubleSlashes = (input = "") => {
 	return input
 		.split("://")
 		.map((str) => str.replace(/\/{2,}/g, "/"))
@@ -132,7 +132,7 @@ export const gitlab = (options: GitlabOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<GitlabProfile>(
+			const { data: profile, error } = await entroFetch<GitlabProfile>(
 				options.userInfoEndpoint ?? userinfoEndpoint,
 				{ headers: { authorization: `Bearer ${token.accessToken}` } },
 			);

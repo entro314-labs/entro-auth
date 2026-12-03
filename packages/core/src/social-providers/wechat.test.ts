@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 
 import { wechat } from "./wechat";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 const options = {
 	clientId: "wx-app",
@@ -17,17 +17,17 @@ const options = {
 
 function profileResponse(profile: Record<string, unknown>) {
 	return { data: profile, error: null } as Awaited<
-		ReturnType<typeof betterFetch>
+		ReturnType<typeof entroFetch>
 	>;
 }
 
 describe("wechat.getUserInfo (no provider email)", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it("creates a non-routable placeholder email keyed to unionid", async () => {
-		mockedBetterFetch.mockResolvedValue(
+		mockedEntroFetch.mockResolvedValue(
 			profileResponse({
 				openid: "open-123",
 				unionid: "union-abc",
@@ -55,7 +55,7 @@ describe("wechat.getUserInfo (no provider email)", () => {
 	});
 
 	it("falls back to openid for the placeholder when unionid is absent", async () => {
-		mockedBetterFetch.mockResolvedValue(
+		mockedEntroFetch.mockResolvedValue(
 			profileResponse({
 				openid: "open-456",
 				nickname: "No Union",
@@ -73,7 +73,7 @@ describe("wechat.getUserInfo (no provider email)", () => {
 	});
 
 	it("lets mapProfileToUser supply a real email", async () => {
-		mockedBetterFetch.mockResolvedValue(
+		mockedEntroFetch.mockResolvedValue(
 			profileResponse({
 				openid: "open-789",
 				unionid: "union-xyz",
@@ -100,6 +100,6 @@ describe("wechat.getUserInfo (no provider email)", () => {
 		} as any);
 
 		expect(res).toBeNull();
-		expect(mockedBetterFetch).not.toHaveBeenCalled();
+		expect(mockedEntroFetch).not.toHaveBeenCalled();
 	});
 });

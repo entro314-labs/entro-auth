@@ -1,10 +1,10 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { assertType, expect, expectTypeOf, it, vi } from "vitest";
 import type { GitlabProfile } from "./gitlab";
 import { gitlab } from "./gitlab";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
 /**
@@ -55,7 +55,7 @@ it("preserves a missing GitLab avatar while leaving the local image unset", asyn
 		avatar_url: null,
 		pronouns: null,
 	};
-	vi.mocked(betterFetch).mockResolvedValueOnce({ data: profile, error: null });
+	vi.mocked(entroFetch).mockResolvedValueOnce({ data: profile, error: null });
 	const result = await gitlab({ clientId: "gitlab-app" }).getUserInfo({
 		accessToken: "access-token",
 	});

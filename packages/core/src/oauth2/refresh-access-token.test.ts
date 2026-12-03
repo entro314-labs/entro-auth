@@ -1,26 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@entro314labs/entro-auth-fetch", () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import {
 	refreshAccessToken,
 	refreshAccessTokenRequest,
 } from "./refresh-access-token";
 import { mergeScopes, parseScopeField } from "./utils";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 describe("refreshAccessToken", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it("should set accessTokenExpiresAt when expires_in is returned", async () => {
 		const now = Date.now();
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "new-access-token",
 				refresh_token: "new-refresh-token",
@@ -50,7 +50,7 @@ describe("refreshAccessToken", () => {
 	 */
 	it("should set refreshTokenExpiresAt when refresh_token_expires_in is returned", async () => {
 		const now = Date.now();
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "new-access-token",
 				refresh_token: "new-refresh-token",
@@ -77,7 +77,7 @@ describe("refreshAccessToken", () => {
 	});
 
 	it("should not set refreshTokenExpiresAt when refresh_token_expires_in is not returned", async () => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "new-access-token",
 				refresh_token: "new-refresh-token",
@@ -97,7 +97,7 @@ describe("refreshAccessToken", () => {
 	});
 
 	it("normalizes scope returned from refresh token responses", async () => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "new-access-token",
 				token_type: "Bearer",
@@ -141,7 +141,7 @@ describe("refreshAccessToken", () => {
 			},
 		},
 	])("rejects a successful status with $name", async ({ body }) => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: body,
 			error: null,
 		});
@@ -156,7 +156,7 @@ describe("refreshAccessToken", () => {
 	});
 
 	it("passes resource indicators through refresh token requests", async () => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "new-access-token",
 				token_type: "Bearer",
@@ -174,7 +174,7 @@ describe("refreshAccessToken", () => {
 			],
 		});
 
-		const [, init] = mockedBetterFetch.mock.calls[0] ?? [];
+		const [, init] = mockedEntroFetch.mock.calls[0] ?? [];
 		const body = init?.body as URLSearchParams;
 		expect(body.getAll("resource")).toEqual([
 			"https://api.example.com/resource-a",
@@ -183,7 +183,7 @@ describe("refreshAccessToken", () => {
 	});
 
 	it("drops refresh params owned by the refresh flow or unsafe object keys", async () => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "new-access-token",
 				token_type: "Bearer",
@@ -206,7 +206,7 @@ describe("refreshAccessToken", () => {
 			extraParams,
 		});
 
-		const [, init] = mockedBetterFetch.mock.calls[0] ?? [];
+		const [, init] = mockedEntroFetch.mock.calls[0] ?? [];
 		const body = init?.body as URLSearchParams;
 		expect(body.get("grant_type")).toBe("refresh_token");
 		expect(body.get("refresh_token")).toBe("old-refresh-token");

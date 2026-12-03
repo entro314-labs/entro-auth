@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -87,7 +87,7 @@ export const railway = (options: RailwayOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<RailwayProfile>(
+			const { data: profile, error } = await entroFetch<RailwayProfile>(
 				options.userInfoEndpoint ?? userinfoEndpoint,
 				{ headers: { authorization: `Bearer ${token.accessToken}` } },
 			);

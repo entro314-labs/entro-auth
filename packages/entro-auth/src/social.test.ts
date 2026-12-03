@@ -24,7 +24,7 @@ import {
 	vk,
 	zoom,
 } from "@entro314labs/entro-auth-core/social-providers";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
@@ -221,7 +221,7 @@ describe("Social Providers", async (c) => {
 		fetchImpl?: ((...args: any) => any) | undefined,
 	) {
 		let location: string | null = null;
-		await betterFetch(authUrl, {
+		await entroFetch(authUrl, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {

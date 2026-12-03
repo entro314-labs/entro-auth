@@ -57,7 +57,7 @@ export function useDocsVersions() {
 
 function getNodeLabel(node: Extract<Node, { type: "page" }>): string {
 	if (typeof node.name === "string") return node.name;
-	return node.url.split("/").filter(Boolean).at(-1) ?? "Documentation";
+	return node.url.split("/").findLast(Boolean) ?? "Documentation";
 }
 
 function collectPages(

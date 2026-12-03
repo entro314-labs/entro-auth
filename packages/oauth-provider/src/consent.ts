@@ -46,10 +46,7 @@ export async function consentEndpoint<Result>(
 	}
 	const query = new URLSearchParams(_query);
 	const originalRequestedScopes =
-		query
-			.get("scope")
-			?.split(" ")
-			.filter((scope) => scope) ?? [];
+		query.get("scope")?.split(" ").filter(Boolean) ?? [];
 	const supportedClaims = getSupportedClaims(opts);
 	const originalRequestedUserInfoClaims = getRequestedUserInfoClaims(
 		query.get("claims"),
@@ -66,7 +63,7 @@ export async function consentEndpoint<Result>(
 	// Check scopes if received (can only be equal or lesser than originally requested scopes)
 	const requestedScopes = (ctx.body.scope as string | undefined)
 		?.split(" ")
-		.filter((scope) => scope);
+		.filter(Boolean);
 	if (requestedScopes) {
 		if (!requestedScopes.every((sc) => originalRequestedScopes?.includes(sc))) {
 			throw new APIError("BAD_REQUEST", {

@@ -41,7 +41,7 @@ function createNoopTracer(noopSpan: Span): Tracer {
 		fn: F,
 	): ReturnType<F>;
 	function startActiveSpan(_name: string, ...rest: Array<unknown>): unknown {
-		const fn = rest[rest.length - 1] as (span: Span) => unknown;
+		const fn = rest.at(-1) as (span: Span) => unknown;
 		return fn(noopSpan);
 	}
 	return { startActiveSpan } as Tracer;

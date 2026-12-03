@@ -1318,7 +1318,7 @@ async function atomicVerifyOTP(
 
 	const [otpValue, attempts] = splitAtLastColon(consumed.value);
 	const allowedAttempts = opts?.allowedAttempts || 3;
-	const usedAttempts = parseInt(attempts || "0");
+	const usedAttempts = parseInt(attempts || "0", 10);
 
 	// Budget exhausted: the record stays consumed, so no further attempt can
 	// replay it.

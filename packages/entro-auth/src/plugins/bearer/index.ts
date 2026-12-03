@@ -100,9 +100,9 @@ export const bearer = (options?: BearerOptions | undefined) => {
 						}
 						const existingHeaders = (c.request?.headers ||
 							c.headers) as Headers;
-						const headers = new Headers({
-							...Object.fromEntries(existingHeaders?.entries()),
-						});
+						const headers = new Headers(
+							Object.fromEntries(existingHeaders?.entries()),
+						);
 						setRequestCookie(
 							headers,
 							c.context.authCookies.sessionToken.name,
@@ -141,13 +141,13 @@ export const bearer = (options?: BearerOptions | undefined) => {
 							ctx.context.responseHeaders?.get(
 								"access-control-expose-headers",
 							) || "";
-						const headersSet = new Set(
-							exposedHeaders
+						const headersSet = new Set([
+							...exposedHeaders
 								.split(",")
 								.map((header) => header.trim())
 								.filter(Boolean),
-						);
-						headersSet.add("set-auth-token");
+							"set-auth-token",
+						]);
 						ctx.setHeader("set-auth-token", token);
 						ctx.setHeader(
 							"Access-Control-Expose-Headers",

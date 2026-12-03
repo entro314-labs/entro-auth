@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -83,7 +83,7 @@ export const linear = (options: LinearOptions) => {
 				return options.getUserInfo(token);
 			}
 
-			const { data: profile, error } = await betterFetch<LinearProfile>(
+			const { data: profile, error } = await entroFetch<LinearProfile>(
 				options.userInfoEndpoint ?? "https://api.linear.app/graphql",
 				{
 					method: "POST",

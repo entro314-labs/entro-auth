@@ -1,5 +1,5 @@
 import type { GoogleProfile } from "@entro314labs/entro-auth-core/social-providers";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { OAuth2Server } from "oauth2-mock-server";
@@ -765,7 +765,7 @@ describe("anonymous linking through generic oauth (Expo)", async () => {
 
 		// Follow the provider redirect to obtain the callback URL (code + state).
 		let callbackLocation: string | null = null;
-		await betterFetch(signInRes.data?.url || "", {
+		await entroFetch(signInRes.data?.url || "", {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -775,7 +775,7 @@ describe("anonymous linking through generic oauth (Expo)", async () => {
 		if (!callbackLocation) throw new Error("No redirect location found");
 
 		// Return to the callback without the session cookie (Expo in-app browser).
-		await betterFetch(callbackLocation, {
+		await entroFetch(callbackLocation, {
 			method: "GET",
 			customFetchImpl,
 			headers: stripSessionCookie(anonHeaders),

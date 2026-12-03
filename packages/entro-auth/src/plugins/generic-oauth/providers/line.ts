@@ -1,5 +1,5 @@
 import type { OAuth2Tokens } from "@entro314labs/entro-auth-core/oauth2";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { decodeJwt } from "jose";
 import type {
 	BaseOAuthProviderOptions,
@@ -95,7 +95,7 @@ export function line(options: LineOptions): GenericOAuthConfig {
 		}
 
 		if (!profile) {
-			const { data, error } = await betterFetch<LineUserInfo>(userInfoUrl, {
+			const { data, error } = await entroFetch<LineUserInfo>(userInfoUrl, {
 				headers: {
 					Authorization: `Bearer ${tokens.accessToken}`,
 				},

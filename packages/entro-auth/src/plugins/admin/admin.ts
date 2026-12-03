@@ -54,7 +54,7 @@ export const admin = <O extends AdminOptions>(options?: O | undefined) => {
 	if (options?.adminRoles) {
 		const adminRoles = Array.isArray(options.adminRoles)
 			? options.adminRoles
-			: [...options.adminRoles.split(",")];
+			: options.adminRoles.split(",");
 		const invalidRoles = adminRoles.filter(
 			(role) =>
 				!Object.keys(options?.roles || defaultRoles)

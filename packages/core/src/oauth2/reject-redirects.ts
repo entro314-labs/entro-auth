@@ -1,6 +1,6 @@
 // cspell:ignore workerd
-import type { BetterFetchOption } from "@entro314labs/entro-auth-fetch";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchOption } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { EntroAuthError } from "../error";
 
 const httpRedirectStatuses = new Set([301, 302, 303, 307, 308]);
@@ -26,19 +26,19 @@ function redirectRefused(endpoint: string): EntroAuthError {
 }
 
 /**
- * betterFetch that refuses HTTP redirects on a server-side OAuth fetch.
+ * entroFetch that refuses HTTP redirects on a server-side OAuth fetch.
  *
- * Returns the betterFetch result and throws if the endpoint redirected, on both
+ * Returns the entroFetch result and throws if the endpoint redirected, on both
  * undici (real 3xx status) and spec-compliant runtimes (opaque redirect, where
  * the error status is 0). The redirect is never followed on any runtime.
  */
 export async function fetchRefusingRedirects<T>(
 	url: string,
-	options?: BetterFetchOption,
+	options?: EntroFetchOption,
 ) {
 	let redirected = false;
 	const onError = options?.onError;
-	const result = await betterFetch<T>(url, {
+	const result = await entroFetch<T>(url, {
 		...options,
 		redirect: "manual",
 		async onError(context) {

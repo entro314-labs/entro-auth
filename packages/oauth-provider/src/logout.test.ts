@@ -1073,6 +1073,7 @@ describe("oauth logout confirmation with a custom base path", async () => {
 		auth.api.oauth2EndSessionConfirmation;
 		// @ts-expect-error HTTP-scoped endpoints are excluded from generated clients.
 		client.oauth2.endSessionConfirmation;
+		// oxlint-disable-next-line no-constant-condition -- type-only check that must never run
 		if (false) {
 			// @ts-expect-error The internal confirmation action is not public logout input.
 			void client.oauth2.endSession({ action: "confirm" });

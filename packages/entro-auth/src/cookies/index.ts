@@ -671,7 +671,7 @@ export const getCookieCache = async <
 		for (const [cookieName, value] of parsedCookie.entries()) {
 			if (cookieName.startsWith(name + ".")) {
 				const parts = cookieName.split(".");
-				const indexStr = parts[parts.length - 1];
+				const indexStr = parts.at(-1);
 				const index = parseInt(indexStr || "0", 10);
 				if (!isNaN(index)) {
 					chunks.push({ index, value });

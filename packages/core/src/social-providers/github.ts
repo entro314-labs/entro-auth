@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { logger } from "../env";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
@@ -159,7 +159,7 @@ export const github = (options: GithubOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<GithubProfile>(
+			const { data: profile, error } = await entroFetch<GithubProfile>(
 				userInfoEndpoint,
 				{
 					headers: {
@@ -173,7 +173,7 @@ export const github = (options: GithubOptions) => {
 			}
 			const emails = emailEndpoint
 				? (
-						await betterFetch<
+						await entroFetch<
 							{
 								email: string;
 								primary: boolean;

@@ -41,7 +41,7 @@ export function validateClientCredentialsScopes(
 		});
 	}
 
-	const providerScopes = new Set(opts.scopes ?? []);
+	const providerScopes = new Set(opts.scopes);
 	const invalidScopes = scopes.filter(
 		(scope) => !providerScopes.has(scope) || isUserDelegatedScope(scope),
 	);

@@ -295,7 +295,7 @@ function stripLoopbackRedirectPort(uri: string): string | undefined {
 	}
 
 	const schemeSeparatorIndex = uri.indexOf("://");
-	if (schemeSeparatorIndex < 0) return undefined;
+	if (schemeSeparatorIndex === -1) return undefined;
 
 	const authorityStart = schemeSeparatorIndex + 3;
 	const authorityEndOffset = uri.slice(authorityStart).search(/[/?#]/u);
@@ -308,7 +308,7 @@ function stripLoopbackRedirectPort(uri: string): string | undefined {
 	let portStart: number;
 	if (authority.startsWith("[")) {
 		const closingBracket = authority.indexOf("]");
-		if (closingBracket < 0) return undefined;
+		if (closingBracket === -1) return undefined;
 		if (authority[closingBracket + 1] !== ":") return uri;
 
 		portStart = closingBracket + 1;
@@ -816,7 +816,7 @@ async function runBeforeAuthorization(
 	if (promptSet?.has("none")) {
 		return toClient("login_required", "authentication required");
 	}
-	const prompts = new Set(promptSet ?? []);
+	const prompts = new Set(promptSet);
 	prompts.delete("login");
 	const forced = {
 		...query,
@@ -990,7 +990,7 @@ async function validateAuthorizationRequest(
 		);
 	}
 	// Check for invalid scopes if requested from query
-	let requestedScopes = query.scope?.split(" ").filter((s) => s);
+	let requestedScopes = query.scope?.split(" ").filter(Boolean);
 	if (requestedScopes) {
 		const validScopes = new Set(client.scopes ?? opts.scopes);
 		const invalidScopes = requestedScopes.filter((scope) => {
@@ -1241,7 +1241,7 @@ async function runAuthorizationInteraction(
 	let { query } = request;
 	const { client } = request;
 	ctx.query = query;
-	const scopes = query.scope?.split(" ").filter((scope) => scope) ?? [];
+	const scopes = query.scope?.split(" ").filter(Boolean) ?? [];
 	const userInfoClaims = getRequestedUserInfoClaims(
 		query.claims,
 		getSupportedClaims(opts),

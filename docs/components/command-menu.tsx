@@ -145,7 +145,7 @@ function CommandMenuDialog() {
 			initialAiQueryHandled.current = true;
 			initialAiQueryRef.current = null;
 		}
-	}, [open]);
+	}, [open, chat]);
 
 	const handleOpenChange = useCallback(
 		(next: boolean) => {

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { OAuth2Server } from "oauth2-mock-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseSetCookieHeader } from "../../cookies";
@@ -101,7 +101,7 @@ describe("oauth popup server flow", async () => {
 		cookieSetter(cookies)({ response: startRes } as never);
 
 		let providerCallback = "";
-		await betterFetch(startRes.headers.get("location") || "", {
+		await entroFetch(startRes.headers.get("location") || "", {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -176,7 +176,7 @@ describe("oauth popup server flow", async () => {
 		const signInBody = (await signInRes.json()) as { url?: string };
 
 		let location = "";
-		await betterFetch(signInBody.url || "", {
+		await entroFetch(signInBody.url || "", {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {

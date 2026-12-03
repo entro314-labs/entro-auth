@@ -10,10 +10,7 @@ import {
 	onTestFinished,
 	vi,
 } from "vitest";
-import type {
-	BetterFetchError,
-	PreinitializedWritableAtom,
-} from "../../client";
+import type { EntroFetchError, PreinitializedWritableAtom } from "../../client";
 import { createAuthClient } from "../../client";
 import { parseSetCookieHeader } from "../../cookies";
 import { nextCookies } from "../../integrations/next-js";
@@ -62,6 +59,7 @@ describe("organization type", () => {
 		const dynamicRole = "contractor" as string;
 		const dynamicRoles = ["contractor", "reviewer"] as string[];
 
+		// oxlint-disable-next-line no-constant-condition -- type-only check that must never run
 		if (false) {
 			void auth.api.createInvitation({
 				headers: new Headers(),
@@ -3573,7 +3571,7 @@ describe("Additional Fields", async () => {
 async function getAtomValue<Result>(
 	getHook: () => PreinitializedWritableAtom<{
 		data: Result | null;
-		error: null | BetterFetchError;
+		error: null | EntroFetchError;
 		isPending: boolean;
 		isRefetching: boolean;
 		refetch: () => void;
@@ -3586,7 +3584,7 @@ async function getAtomValue<Result>(
 	// Run the hook and wait for the result
 	const res = await new Promise<{
 		data: Result | null;
-		error: null | BetterFetchError;
+		error: null | EntroFetchError;
 	}>((resolve) => {
 		const { subscribe, get } = getHook();
 		subscribe((res) => {
@@ -3602,7 +3600,7 @@ async function getAtomValue<Result>(
 	// Return the result
 	return res as
 		| { data: Result; error: null }
-		| { data: null; error: BetterFetchError };
+		| { data: null; error: EntroFetchError };
 }
 describe("organization hooks", async () => {
 	let hooksCalled: string[] = [];

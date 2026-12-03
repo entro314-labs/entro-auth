@@ -1,17 +1,17 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { SpotifyProfile } from "./spotify";
 import { spotify } from "./spotify";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 const credentials = {
 	clientId: "provider-client",
 	clientSecret: "provider-secret",
 };
-beforeEach(() => mockedBetterFetch.mockReset());
+beforeEach(() => mockedEntroFetch.mockReset());
 
 /**
  * @see https://developer.spotify.com/documentation/web-api/reference/get-current-users-profile
@@ -36,7 +36,7 @@ describe("spotify profile fields", () => {
 				email: "user@example.com",
 				images,
 			} satisfies SpotifyProfile;
-			mockedBetterFetch.mockResolvedValueOnce({ data: profile, error: null });
+			mockedEntroFetch.mockResolvedValueOnce({ data: profile, error: null });
 			const mapProfileToUser = vi.fn((claims: SpotifyProfile) => {
 				expectTypeOf(claims.display_name).toEqualTypeOf<string | null>();
 				expectTypeOf(claims.images).toEqualTypeOf<
@@ -63,7 +63,7 @@ describe("spotify profile fields", () => {
 			display_name: "Spotify User",
 			images: [],
 		} satisfies SpotifyProfile;
-		mockedBetterFetch.mockResolvedValueOnce({ data: profile, error: null });
+		mockedEntroFetch.mockResolvedValueOnce({ data: profile, error: null });
 		const provider = spotify({
 			...credentials,
 			disableDefaultScope: true,

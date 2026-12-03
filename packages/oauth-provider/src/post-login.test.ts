@@ -37,7 +37,8 @@ async function authorizeRedirect(
 	const response = await auth.handler(
 		method === "GET"
 			? new Request(`${endpoint}?${query}`, { headers })
-			: new Request(endpoint, { method, headers, body: query }),
+			: // oxlint-disable-next-line unicorn/no-invalid-fetch-options -- this branch only runs for POST
+				new Request(endpoint, { method, headers, body: query }),
 	);
 	return new URL(response.headers.get("location") ?? "", baseURL);
 }

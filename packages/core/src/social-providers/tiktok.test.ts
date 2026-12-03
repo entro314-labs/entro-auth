@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 
 import { tiktok } from "./tiktok";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 beforeEach(() => {
-	mockedBetterFetch.mockReset();
+	mockedEntroFetch.mockReset();
 });
 
 /**
@@ -20,7 +20,7 @@ beforeEach(() => {
  */
 describe("tiktok token requests", () => {
 	it("exchanges an authorization code with TikTok client credentials", async () => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "access-token",
 				refresh_token: "refresh-token",
@@ -40,7 +40,7 @@ describe("tiktok token requests", () => {
 		});
 
 		expect(tokens.accessToken).toBe("access-token");
-		const [url, init] = mockedBetterFetch.mock.calls[0] ?? [];
+		const [url, init] = mockedEntroFetch.mock.calls[0] ?? [];
 		expect(url).toBe("https://open.tiktokapis.com/v2/oauth/token/");
 		expect(init?.body).toBeInstanceOf(URLSearchParams);
 		expect(Object.fromEntries(init?.body as URLSearchParams)).toEqual({
@@ -54,7 +54,7 @@ describe("tiktok token requests", () => {
 	});
 
 	it("refreshes an access token with TikTok client credentials", async () => {
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "refreshed-access-token",
 				refresh_token: "rotated-refresh-token",
@@ -70,7 +70,7 @@ describe("tiktok token requests", () => {
 		}).refreshAccessToken("refresh-token");
 
 		expect(tokens.accessToken).toBe("refreshed-access-token");
-		const [url, init] = mockedBetterFetch.mock.calls[0] ?? [];
+		const [url, init] = mockedEntroFetch.mock.calls[0] ?? [];
 		expect(url).toBe("https://open.tiktokapis.com/v2/oauth/token/");
 		expect(init?.body).toBeInstanceOf(URLSearchParams);
 		expect(Object.fromEntries(init?.body as URLSearchParams)).toEqual({
@@ -84,7 +84,7 @@ describe("tiktok token requests", () => {
 
 describe("tiktok.getUserInfo", () => {
 	it("uses the open id for the placeholder email", async () => {
-		mockedBetterFetch.mockResolvedValue({
+		mockedEntroFetch.mockResolvedValue({
 			data: {
 				data: {
 					user: {

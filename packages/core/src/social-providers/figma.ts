@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { logger } from "../env";
 import { EntroAuthError } from "../error";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
@@ -89,7 +89,7 @@ export const figma = (options: FigmaOptions) => {
 			}
 
 			try {
-				const { data: profile } = await betterFetch<FigmaProfile>(
+				const { data: profile } = await entroFetch<FigmaProfile>(
 					options.userInfoEndpoint ?? "https://api.figma.com/v1/me",
 					{
 						headers: {

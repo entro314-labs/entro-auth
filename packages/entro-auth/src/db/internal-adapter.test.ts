@@ -845,7 +845,7 @@ describe("internal adapter test", async () => {
 		});
 
 		// The TTL should be properly rounded down
-		const lastTTL = capturedTTLs[capturedTTLs.length - 1];
+		const lastTTL = capturedTTLs.at(-1);
 		expect(lastTTL).toBeLessThanOrEqual(expectedTTL);
 		expect(lastTTL).toBeGreaterThanOrEqual(expectedTTL - 1); // Allow for 1 second of test execution time
 

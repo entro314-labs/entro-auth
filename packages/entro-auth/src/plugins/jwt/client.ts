@@ -5,7 +5,7 @@ import type {
 	EntroAuthClientPlugin,
 } from "@entro314labs/entro-auth-core";
 import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
-import type { BetterFetch } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetch } from "@entro314labs/entro-auth-fetch";
 import type { JSONWebKeySet } from "jose";
 import { onSet } from "nanostores";
 import { PACKAGE_VERSION } from "../../version";
@@ -77,7 +77,7 @@ export const jwtClient = (options?: JwtClientOptions) => {
 		generation += 1;
 	};
 
-	function actions($fetch: BetterFetch) {
+	function actions($fetch: EntroFetch) {
 		return {
 			jwks: async (fetchOptions?: ClientFetchOption) => {
 				return await $fetch<JSONWebKeySet>(jwksPath, {
@@ -171,7 +171,7 @@ export const jwtClient = (options?: JwtClientOptions) => {
 			},
 		],
 		getActions: (
-			$fetch: BetterFetch,
+			$fetch: EntroFetch,
 			$store: ClientStore,
 			_options: EntroAuthClientOptions | undefined,
 		) => {

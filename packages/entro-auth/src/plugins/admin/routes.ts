@@ -279,7 +279,7 @@ const createUserBodySchema = z.object({
 		])
 		.optional()
 		.meta({
-			description: `A string or array of strings representing the roles to apply to the new user. Eg: \"user\"`,
+			description: `A string or array of strings representing the roles to apply to the new user. Eg: "user"`,
 		}),
 	/**
 	 * extra fields for user

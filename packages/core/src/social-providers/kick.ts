@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -84,7 +84,7 @@ export const kick = (options: KickOptions) => {
 				return options.getUserInfo(token);
 			}
 
-			const { data, error } = await betterFetch<{
+			const { data, error } = await entroFetch<{
 				data: KickProfile[];
 			}>(options.userInfoEndpoint ?? "https://api.kick.com/public/v1/users", {
 				method: "GET",

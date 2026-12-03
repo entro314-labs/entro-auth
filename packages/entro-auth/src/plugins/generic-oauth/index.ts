@@ -27,7 +27,7 @@ import {
 	createDpopFetch,
 	deriveDpopKeyJkt,
 } from "@entro314labs/entro-auth-core/oauth2/dpop-client";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { JWTPayload } from "jose";
 import { createRemoteJWKSet, decodeJwt } from "jose";
 import { PACKAGE_VERSION } from "../../version";
@@ -197,12 +197,12 @@ async function fetchDiscovery(
 	headers?: Record<string, string>,
 	timeout?: number,
 ): Promise<DiscoveryDocument | null> {
-	// betterFetch's `timeout` stops at the response headers; a signal also bounds the body.
+	// entroFetch's `timeout` stops at the response headers; a signal also bounds the body.
 	const signal = timeout ? AbortSignal.timeout(timeout) : undefined;
 	let target = url;
 	for (let hop = 0; ; hop++) {
 		const redirect: { location?: string | null } = {};
-		const result = await betterFetch<DiscoveryDocument>(target, {
+		const result = await entroFetch<DiscoveryDocument>(target, {
 			method: "GET",
 			headers,
 			// Fetch forwards custom headers across cross-origin redirects, so
@@ -242,6 +242,7 @@ async function fetchDiscovery(
 		// Validate the issuer is a syntactically valid URL
 		if (result.data.issuer) {
 			try {
+				// oxlint-disable-next-line no-new -- the URL constructor validates the issuer and throws on bad input
 				new URL(result.data.issuer);
 			} catch {
 				return null;
@@ -285,7 +286,7 @@ async function fetchUserInfo(
 		return null;
 	}
 	const requestUserInfo = (scheme: "DPoP" | "Bearer") =>
-		betterFetch<{
+		entroFetch<{
 			id?: string | number | null | undefined;
 			email: string;
 			sub?: string | number | null | undefined;

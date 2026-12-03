@@ -111,7 +111,7 @@ export const initGetIdField = ({
 		const model = getDefaultModelName(customModelName ?? "id");
 		return {
 			type: useNumberId ? "number" : "string",
-			required: shouldGenerateId ? true : false,
+			required: shouldGenerateId,
 			...(shouldGenerateId
 				? {
 						defaultValue() {
@@ -177,6 +177,7 @@ export const initGetIdField = ({
 							if (uuidRegex.test(value)) {
 								return value;
 							} else {
+								// oxlint-disable-next-line unicorn/error-message -- the Error only captures a stack trace
 								const err = new Error();
 								const stack = err.stack
 									?.split("\n")

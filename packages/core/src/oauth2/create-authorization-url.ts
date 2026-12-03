@@ -115,13 +115,10 @@ export async function createAuthorizationURL({
 		params.set("code_challenge", codeChallenge);
 	}
 	if (claims) {
-		const claimsObj = claims.reduce(
-			(acc, claim) => {
-				acc[claim] = null;
-				return acc;
-			},
-			{} as Record<string, null>,
-		);
+		const claimsObj = claims.reduce<Record<string, null>>((acc, claim) => {
+			acc[claim] = null;
+			return acc;
+		}, {});
 		params.set(
 			"claims",
 			JSON.stringify({

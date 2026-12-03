@@ -3,10 +3,10 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeEach, describe, expect, it, test, vi } from "vitest";
 
 vi.mock("@entro314labs/entro-auth-fetch", () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type {
 	ClientAssertionContext,
 	OAuthProvider,
@@ -28,10 +28,10 @@ import { tiktok } from "./tiktok";
 import { wechat } from "./wechat";
 import { zoom } from "./zoom";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 beforeEach(() => {
-	mockedBetterFetch.mockReset();
+	mockedEntroFetch.mockReset();
 });
 
 const baseCallback = "https://app.example/callback";
@@ -162,7 +162,7 @@ describe("microsoft provider", () => {
 	it("sends client assertions instead of client secrets for authorization code exchange", async () => {
 		const assertion = "test-microsoft-client-assertion";
 		const getClientAssertion = vi.fn(async () => assertion);
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "access-token",
 				refresh_token: "refresh-token",
@@ -190,7 +190,7 @@ describe("microsoft provider", () => {
 			grantType: "authorization_code",
 		} satisfies ClientAssertionContext);
 
-		const [url, init] = mockedBetterFetch.mock.calls[0] ?? [];
+		const [url, init] = mockedEntroFetch.mock.calls[0] ?? [];
 		expect(url).toBe(
 			"https://login.microsoftonline.com/common/oauth2/v2.0/token",
 		);
@@ -209,7 +209,7 @@ describe("microsoft provider", () => {
 	it("sends client assertions instead of client secrets for refresh token exchange", async () => {
 		const assertion = "test-microsoft-refresh-client-assertion";
 		const getClientAssertion = vi.fn(async () => assertion);
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: {
 				access_token: "refreshed-access-token",
 				refresh_token: "refreshed-refresh-token",
@@ -233,7 +233,7 @@ describe("microsoft provider", () => {
 			grantType: "refresh_token",
 		} satisfies ClientAssertionContext);
 
-		const [url, init] = mockedBetterFetch.mock.calls[0] ?? [];
+		const [url, init] = mockedEntroFetch.mock.calls[0] ?? [];
 		expect(url).toBe(
 			"https://login.microsoftonline.com/common/oauth2/v2.0/token",
 		);
@@ -361,7 +361,7 @@ describe("kakao provider", () => {
 		});
 
 		it("sends the code verifier in the token request", async () => {
-			mockedBetterFetch.mockResolvedValueOnce({
+			mockedEntroFetch.mockResolvedValueOnce({
 				data: {
 					access_token: "access-token",
 					refresh_token: "refresh-token",
@@ -378,7 +378,7 @@ describe("kakao provider", () => {
 				redirectURI: baseCallback,
 			});
 
-			const [, init] = mockedBetterFetch.mock.calls[0] ?? [];
+			const [, init] = mockedEntroFetch.mock.calls[0] ?? [];
 			const body = init?.body as URLSearchParams;
 			expect(body.get("code_verifier")).toBe(baseVerifier);
 		});
@@ -446,7 +446,7 @@ describe("kakao provider", () => {
 
 			const userInfo = await provider.getUserInfoFromIdToken(token);
 
-			expect(mockedBetterFetch).not.toHaveBeenCalled();
+			expect(mockedEntroFetch).not.toHaveBeenCalled();
 			expect(userInfo?.user).toEqual({
 				name: "Kakao User",
 				email: "user@example.com",
@@ -664,14 +664,14 @@ describe("cognito provider", () => {
 	] as const)(
 		"reads a UserInfo email_verified %j as verified=%s",
 		async ([claim, verified]) => {
-			mockedBetterFetch.mockResolvedValueOnce({
+			mockedEntroFetch.mockResolvedValueOnce({
 				data: {
 					sub: "cognito-user",
 					email: "user@example.com",
 					email_verified: claim,
 				},
 				error: null,
-			} as Awaited<ReturnType<typeof betterFetch>>);
+			} as Awaited<ReturnType<typeof entroFetch>>);
 			const provider = cognito(cognitoConfig);
 
 			const result = await provider.getUserInfo({

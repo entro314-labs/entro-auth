@@ -118,7 +118,7 @@ function stripPort(host: string): string {
 	}
 	const firstColon = host.indexOf(":");
 	if (firstColon === -1) return host;
-	if (host.indexOf(":", firstColon + 1) !== -1) return host;
+	if (host.includes(":", firstColon + 1)) return host;
 	return host.slice(0, firstColon);
 }
 

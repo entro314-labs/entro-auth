@@ -269,7 +269,7 @@ const generateAuthImportPath = async (
 					}
 				}
 			}
-		} catch (_e) {
+		} catch {
 			// Ignore tsconfig parsing errors
 		}
 	}
@@ -776,13 +776,13 @@ export const auth = entroAuth({
 			// If "sqlite" was selected, show SQLite variant options
 			if (selectedOption === "sqlite") {
 				// Filter SQLite options based on package manager
-				const sqliteOptions = [];
-
 				// Always show better-sqlite3
-				sqliteOptions.push({
-					value: "sqlite-better-sqlite3",
-					label: "better-sqlite3",
-				});
+				const sqliteOptions = [
+					{
+						value: "sqlite-better-sqlite3",
+						label: "better-sqlite3",
+					},
+				];
 
 				// Show Bun SQLite only if using Bun as package manager or has @types/bun
 				if (pm === "bun") {

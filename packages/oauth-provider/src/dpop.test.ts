@@ -530,16 +530,13 @@ describe.each(["sqlite", "postgres"] as const)(
 				const { code, codeVerifier } = await authorizeForCode();
 				const body = await codeRequestBody(code, codeVerifier);
 
-				const challenges = await Promise.all([
-					postToken(
-						body,
-						await createDpopProof(key, { method: "POST", url: tokenEndpoint }),
-					),
-					postToken(
-						body,
-						await createDpopProof(key, { method: "POST", url: tokenEndpoint }),
-					),
+				const challengeProofs = await Promise.all([
+					createDpopProof(key, { method: "POST", url: tokenEndpoint }),
+					createDpopProof(key, { method: "POST", url: tokenEndpoint }),
 				]);
+				const challenges = await Promise.all(
+					challengeProofs.map((proof) => postToken(body, proof)),
+				);
 				expect(challenges.map((c) => c.body.error)).toEqual([
 					"use_dpop_nonce",
 					"use_dpop_nonce",
@@ -556,24 +553,13 @@ describe.each(["sqlite", "postgres"] as const)(
 						where: [{ field: "clientId", value: oauthClient.client_id }],
 					});
 				const storedBefore = await countRefreshTokens();
-				const redemptions = await Promise.all([
-					postToken(
-						body,
-						await createDpopProof(key, {
-							method: "POST",
-							url: tokenEndpoint,
-							nonce,
-						}),
-					),
-					postToken(
-						body,
-						await createDpopProof(key, {
-							method: "POST",
-							url: tokenEndpoint,
-							nonce,
-						}),
-					),
+				const redemptionProofs = await Promise.all([
+					createDpopProof(key, { method: "POST", url: tokenEndpoint, nonce }),
+					createDpopProof(key, { method: "POST", url: tokenEndpoint, nonce }),
 				]);
+				const redemptions = await Promise.all(
+					redemptionProofs.map((proof) => postToken(body, proof)),
+				);
 				const failed = redemptions.filter((r) => r.response.status !== 200);
 				expect(failed.length).toBeGreaterThanOrEqual(1);
 				expect(failed.map((r) => r.body.error)).toEqual(

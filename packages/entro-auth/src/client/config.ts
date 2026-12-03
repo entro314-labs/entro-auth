@@ -3,7 +3,7 @@ import type {
 	EntroAuthClientOptions,
 } from "@entro314labs/entro-auth-core";
 import type {
-	BetterFetch,
+	EntroFetch,
 	CreateFetchOption,
 } from "@entro314labs/entro-auth-fetch";
 import { createFetch } from "@entro314labs/entro-auth-fetch";
@@ -74,7 +74,7 @@ export type ClientFetchError = {
  * caller that did not name an error type of its own.
  */
 const createClientFetch = <Option extends CreateFetchOption>(config: Option) =>
-	createFetch(config) as BetterFetch<Option, unknown, ClientFetchError>;
+	createFetch(config) as EntroFetch<Option, unknown, ClientFetchError>;
 
 export const getClientConfig = (
 	options?: EntroAuthClientOptions | undefined,

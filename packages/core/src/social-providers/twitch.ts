@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { decodeJwt } from "jose";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
@@ -103,7 +103,7 @@ export const twitch = (options: TwitchOptions) => {
 			if (!token.accessToken) {
 				return null;
 			}
-			const { data } = await betterFetch<{ data: TwitchUser[] }>(
+			const { data } = await entroFetch<{ data: TwitchUser[] }>(
 				options.userInfoEndpoint ?? "https://api.twitch.tv/helix/users",
 				{
 					headers: {

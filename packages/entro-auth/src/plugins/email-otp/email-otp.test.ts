@@ -2692,7 +2692,7 @@ describe("race condition protection", async () => {
 
 		const wrong = await client.signIn.emailOtp({
 			email,
-			otp: "000000" === validOtp ? "111111" : "000000",
+			otp: validOtp === "000000" ? "111111" : "000000",
 		});
 		expect(wrong.error?.code).toBe("INVALID_OTP");
 
@@ -2701,7 +2701,7 @@ describe("race condition protection", async () => {
 		);
 		expect(afterWrong).not.toBeNull();
 		const [, attempts] = splitAtLastColon(afterWrong!.value);
-		expect(parseInt(attempts)).toBe(1);
+		expect(parseInt(attempts, 10)).toBe(1);
 
 		const success = await client.signIn.emailOtp({ email, otp: validOtp });
 		expect(success.data?.token).toBeDefined();
@@ -2714,7 +2714,7 @@ describe("race condition protection", async () => {
 		const email = "race-lockout@domain.com";
 		await client.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
 		const validOtp = otp;
-		const wrongOtp = "000000" === validOtp ? "111111" : "000000";
+		const wrongOtp = validOtp === "000000" ? "111111" : "000000";
 
 		// The default budget is 3 wrong tries; the next one is locked out.
 		await client.signIn.emailOtp({ email, otp: wrongOtp });

@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -152,7 +152,7 @@ export const dropbox = (options: DropboxOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<DropboxProfile>(
+			const { data: profile, error } = await entroFetch<DropboxProfile>(
 				options.userInfoEndpoint ??
 					"https://api.dropboxapi.com/2/users/get_current_account",
 				{

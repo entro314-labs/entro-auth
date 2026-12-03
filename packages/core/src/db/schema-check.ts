@@ -162,6 +162,7 @@ export function createSchemaCheck(
 						: undefined;
 					verdict = { revision: currentRevision, sequence, error };
 					if (error) throw error;
+					return undefined;
 				},
 				(error: unknown) => {
 					if (revision?.value !== currentRevision) return checkSchema();

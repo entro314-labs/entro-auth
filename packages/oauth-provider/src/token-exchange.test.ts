@@ -156,7 +156,7 @@ async function bootScenario(
 				...extraHeaders,
 			},
 		});
-		// better-fetch surfaces the OAuth error envelope verbatim on `error`.
+		// entro-auth-fetch surfaces the OAuth error envelope verbatim on `error`.
 		return {
 			data: result.data,
 			error: result.error as {

@@ -16,7 +16,7 @@ import type {
 import { entroAuth } from "@entro314labs/entro-auth";
 import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
 import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { NodeSqliteDialect } from "@entro314labs/entro-auth-kysely-adapter/node-sqlite-dialect";
 import { memoryAdapter } from "@entro314labs/entro-auth/adapters/memory";
 import { APIError } from "@entro314labs/entro-auth/api";
@@ -64,7 +64,7 @@ import type {
 	SSOProfileMappingInput,
 	SSOUserResolutionInput,
 } from "./types";
-import { normalizePem } from "./utils";
+import { normalizePem, safeJsonParse } from "./utils";
 
 /**
  * The SingleLogoutService location in `spMetadata`. An IdP addresses logout
@@ -1457,13 +1457,13 @@ describe("SAML SSO", async () => {
 			redirect: true,
 		});
 		let samlResponse: any;
-		await betterFetch(signInResponse?.url as string, {
+		await entroFetch(signInResponse?.url as string, {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
 		});
 		let redirectLocation = "";
-		await betterFetch(
+		await entroFetch(
 			"http://localhost:8081/api/sso/saml2/sp/acs/saml-provider-1",
 			{
 				method: "POST",
@@ -1566,7 +1566,7 @@ describe("SAML SSO", async () => {
 				new URL(signInResponse?.url as string).searchParams.get("RelayState") ??
 				"";
 			let samlResponse: MockSAMLResponse | undefined;
-			await betterFetch(signInResponse?.url as string, {
+			await entroFetch(signInResponse?.url as string, {
 				onSuccess: async (context) => {
 					samlResponse = (await context.data) as MockSAMLResponse;
 				},
@@ -1895,7 +1895,7 @@ describe("SAML SSO", async () => {
 			});
 
 			let samlResponse: any;
-			await betterFetch(signInResponse.response?.url as string, {
+			await entroFetch(signInResponse.response?.url as string, {
 				onSuccess: async (context) => {
 					samlResponse = await context.data;
 				},
@@ -2015,7 +2015,7 @@ describe("SAML SSO", async () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch(signInResponse?.url, {
+		await entroFetch(signInResponse?.url, {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -2085,7 +2085,7 @@ describe("SAML SSO", async () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch(signInResponse?.url, {
+		await entroFetch(signInResponse?.url, {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -2165,7 +2165,7 @@ describe("SAML SSO", async () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch(signInResponse?.url, {
+		await entroFetch(signInResponse?.url, {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -2231,7 +2231,7 @@ describe("SAML SSO", async () => {
 		// Identity Provider-initiated: Get SAML response directly from IdP
 		// The mock IdP will return test@email.com, which doesn't exist in the DB
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -2295,7 +2295,7 @@ describe("SAML SSO", async () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -2366,7 +2366,7 @@ describe("SAML SSO", async () => {
 		idpResponseUrl.searchParams.set("recipient", acsUrl);
 
 		let samlResponse: MockSAMLResponse | undefined;
-		await betterFetch(idpResponseUrl.toString(), {
+		await entroFetch(idpResponseUrl.toString(), {
 			onSuccess: async (context) => {
 				samlResponse = (await context.data) as MockSAMLResponse;
 			},
@@ -2447,7 +2447,7 @@ describe("SAML SSO", async () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -2559,7 +2559,7 @@ describe("SAML SSO", async () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -2689,7 +2689,7 @@ describe("SAML SSO", async () => {
 			idpResponseUrl.searchParams.set("nameID", nameID);
 			idpResponseUrl.searchParams.set("nameIDFormat", nameIDFormat);
 			let samlResponse: MockSAMLResponse | undefined;
-			await betterFetch(idpResponseUrl.toString(), {
+			await entroFetch(idpResponseUrl.toString(), {
 				onSuccess: async (context) => {
 					samlResponse = (await context.data) as MockSAMLResponse;
 				},
@@ -3010,7 +3010,7 @@ describe("SAML SSO", async () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -3074,7 +3074,7 @@ describe("SAML SSO", async () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -3142,7 +3142,7 @@ describe("SAML SSO", async () => {
 
 		// Unsolicited response (no prior AuthnRequest) should be rejected
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -3212,7 +3212,7 @@ describe("SAML SSO", async () => {
 		// Try to use an unsolicited response - should be rejected since allowIdpInitiated is false
 		// This proves the validation is working via the verification table fallback
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -3280,7 +3280,7 @@ describe("SAML SSO", async () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -3348,7 +3348,7 @@ describe("SAML SSO", async () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -3424,7 +3424,7 @@ describe("SAML SSO", async () => {
 		);
 		idpResponseUrl.searchParams.set("audience", audience);
 		let samlResponse: MockSAMLResponse | undefined;
-		await betterFetch(idpResponseUrl.toString(), {
+		await entroFetch(idpResponseUrl.toString(), {
 			onSuccess: async (context) => {
 				samlResponse = (await context.data) as MockSAMLResponse;
 			},
@@ -3516,7 +3516,7 @@ describe("SAML SSO", async () => {
 		expect(relayStateParam).not.toContain("http");
 
 		let samlResponse: any;
-		await betterFetch(signInResponse?.url, {
+		await entroFetch(signInResponse?.url, {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -3593,7 +3593,7 @@ describe("SAML SSO", async () => {
 		expect(relayStateParam).toBeTruthy();
 
 		let samlResponse: any;
-		await betterFetch(signInResponse?.url, {
+		await entroFetch(signInResponse?.url, {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -3669,7 +3669,7 @@ describe("SAML SSO", async () => {
 		expect(relayStateParam).toBeTruthy();
 
 		let samlResponse: any;
-		await betterFetch(signInResponse?.url, {
+		await entroFetch(signInResponse?.url, {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -3733,7 +3733,7 @@ describe("SAML SSO", async () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -3895,8 +3895,6 @@ describe("SAML SSO with custom fields", () => {
 		});
 	});
 });
-
-import { safeJsonParse } from "./utils";
 
 describe("safeJsonParse", () => {
 	it("returns object as-is when value is already an object", () => {
@@ -4133,7 +4131,7 @@ describe("SAML SSO - IdP Initiated Flow", () => {
 		let samlResponse:
 			| { samlResponse: string; entityEndpoint?: string }
 			| undefined;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = context.data as {
 					samlResponse: string;
@@ -4251,7 +4249,7 @@ describe("SAML SSO - IdP Initiated Flow", () => {
 		let samlResponse:
 			| { samlResponse: string; entityEndpoint?: string }
 			| undefined;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = context.data as {
 					samlResponse: string;
@@ -4319,7 +4317,7 @@ describe("SAML SSO - IdP Initiated Flow", () => {
 		let samlResponse:
 			| { samlResponse: string; entityEndpoint?: string }
 			| undefined;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = context.data as {
 					samlResponse: string;
@@ -4402,7 +4400,7 @@ describe("SAML SSO - IdP Initiated Flow", () => {
 		let samlResponse:
 			| { samlResponse: string; entityEndpoint?: string }
 			| undefined;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = context.data as {
 					samlResponse: string;
@@ -4485,7 +4483,7 @@ describe("SAML SSO - IdP Initiated Flow", () => {
 		let samlResponse:
 			| { samlResponse: string; entityEndpoint?: string }
 			| undefined;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = context.data as {
 					samlResponse: string;
@@ -4557,7 +4555,7 @@ describe("SAML SSO - IdP Initiated Flow", () => {
 		let samlResponse:
 			| { samlResponse: string; entityEndpoint?: string }
 			| undefined;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = context.data as {
 					samlResponse: string;
@@ -4642,7 +4640,7 @@ describe("SAML SSO - IdP Initiated Flow", () => {
 		let samlResponse:
 			| { samlResponse: string; entityEndpoint?: string }
 			| undefined;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = context.data as {
 					samlResponse: string;
@@ -4710,7 +4708,7 @@ describe("SAML SSO - IdP Initiated Flow", () => {
 		let samlResponse:
 			| { samlResponse: string; entityEndpoint?: string }
 			| undefined;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = context.data as {
 					samlResponse: string;
@@ -5342,7 +5340,7 @@ describe("SAML SSO - Assertion Replay Protection", () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -5417,7 +5415,7 @@ describe("SAML SSO - Assertion Replay Protection", () => {
 			headers,
 		});
 
-		const { data } = await betterFetch<{ samlResponse: string }>(
+		const { data } = await entroFetch<{ samlResponse: string }>(
 			"http://localhost:8081/api/sso/saml2/idp/post",
 		);
 		if (!data) throw new Error("mock IdP returned no SAML response");
@@ -5490,7 +5488,7 @@ describe("SAML SSO - Assertion Replay Protection", () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -5567,7 +5565,7 @@ describe("SAML SSO - Assertion Replay Protection", () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -5670,7 +5668,7 @@ describe("SAML SSO - Assertion Replay Protection", () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -5744,7 +5742,7 @@ describe("SAML SSO - Assertion Replay Protection", () => {
 		// that gate here so the assertion-replay tombstone is the only duplicate
 		// guard under test.
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -6098,7 +6096,7 @@ describe("SAML SSO - Single Assertion Validation", () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+		await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -6159,7 +6157,7 @@ describe("SAML SSO - Single Assertion Validation", () => {
 		});
 
 		let samlResponse1: { samlResponse: string } | undefined;
-		await betterFetch(
+		await entroFetch(
 			"http://localhost:8081/api/sso/saml2/idp/post?emailCase=mixed",
 			{
 				onSuccess: async (context) => {
@@ -6211,7 +6209,7 @@ describe("SAML SSO - Single Assertion Validation", () => {
 		expect(firstUserId).toBeDefined();
 
 		let samlResponse2: { samlResponse: string } | undefined;
-		await betterFetch(
+		await entroFetch(
 			"http://localhost:8081/api/sso/saml2/idp/post?emailCase=mixed",
 			{
 				onSuccess: async (context) => {
@@ -6987,7 +6985,7 @@ describe("SAML provisionUser should only be called for new users", async () => {
 		});
 
 		let samlResponse: any;
-		await betterFetch(response1.response?.url, {
+		await entroFetch(response1.response?.url, {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -7033,7 +7031,7 @@ describe("SAML provisionUser should only be called for new users", async () => {
 		});
 
 		let samlResponse2: any;
-		await betterFetch(response2.response?.url, {
+		await entroFetch(response2.response?.url, {
 			onSuccess: async (context) => {
 				samlResponse2 = await context.data;
 			},
@@ -7122,7 +7120,7 @@ describe("SAML provisionUserOnEveryLogin should call provisionUser on every sign
 		});
 
 		let samlResponse: any;
-		await betterFetch(response1.response?.url, {
+		await entroFetch(response1.response?.url, {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -7158,7 +7156,7 @@ describe("SAML provisionUserOnEveryLogin should call provisionUser on every sign
 		});
 
 		let samlResponse2: any;
-		await betterFetch(response2.response?.url, {
+		await entroFetch(response2.response?.url, {
 			onSuccess: async (context) => {
 				samlResponse2 = await context.data;
 			},
@@ -7239,7 +7237,7 @@ describe("SAML E2E: SP-initiated flow", () => {
 
 		// 3. Mock IdP generates a signed SAML response
 		let samlResponse: any;
-		await betterFetch(signInResponse.response.url, {
+		await entroFetch(signInResponse.response.url, {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -7351,7 +7349,7 @@ describe("SAML: a first sign-in to an account with two-factor on", () => {
 			returnHeaders: true,
 		});
 		let samlResponse: { samlResponse?: string } | undefined;
-		await betterFetch(signInResponse.response.url, {
+		await entroFetch(signInResponse.response.url, {
 			onSuccess: async (context) => {
 				samlResponse = (await context.data) as { samlResponse?: string };
 			},
@@ -7399,7 +7397,7 @@ describe("SAML user resolution HTTP", () => {
 		for (const setCookie of response.headers.getSetCookie()) {
 			const separatorIndex = setCookie.indexOf(";");
 			const cookie =
-				separatorIndex < 0 ? setCookie : setCookie.slice(0, separatorIndex);
+				separatorIndex === -1 ? setCookie : setCookie.slice(0, separatorIndex);
 			const equalsIndex = cookie.indexOf("=");
 			if (equalsIndex < 1) continue;
 			const name = cookie.slice(0, equalsIndex);
@@ -8954,7 +8952,7 @@ describe("PEM normalization", () => {
 
 		// Step 2: get SAML response from mock IdP
 		let samlResponse: any;
-		await betterFetch(signInResponse.url as string, {
+		await entroFetch(signInResponse.url as string, {
 			onSuccess: async (context) => {
 				samlResponse = await context.data;
 			},
@@ -9317,7 +9315,7 @@ describe("SAML SSO Hardening", () => {
 
 			// Get SAMLResponse from mock IdP
 			let samlResponse: any;
-			await betterFetch(signInResponse.url as string, {
+			await entroFetch(signInResponse.url as string, {
 				onSuccess: async (context) => {
 					samlResponse = await context.data;
 				},
@@ -9393,7 +9391,7 @@ describe("SAML SSO Hardening", () => {
 
 		async function getIdPInitiatedSAMLResponse(): Promise<string> {
 			let response: MockSAMLResponse | undefined;
-			await betterFetch("http://localhost:8081/api/sso/saml2/idp/post", {
+			await entroFetch("http://localhost:8081/api/sso/saml2/idp/post", {
 				onSuccess: async (context) => {
 					response = (await context.data) as MockSAMLResponse;
 				},
@@ -9553,7 +9551,7 @@ describe("SAML SSO Hardening", () => {
 			});
 
 			let samlResponse: MockSAMLResponse | undefined;
-			await betterFetch(signInResponse.url as string, {
+			await entroFetch(signInResponse.url as string, {
 				onSuccess: async (context) => {
 					samlResponse = (await context.data) as MockSAMLResponse;
 				},
@@ -9703,7 +9701,7 @@ describe("SAML SSO Hardening", () => {
 			);
 
 			let samlResponse: MockSAMLResponse | undefined;
-			await betterFetch(idpResponseUrl.toString(), {
+			await entroFetch(idpResponseUrl.toString(), {
 				onSuccess: async (context) => {
 					samlResponse = (await context.data) as MockSAMLResponse;
 				},

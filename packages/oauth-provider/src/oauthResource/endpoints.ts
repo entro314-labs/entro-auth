@@ -22,7 +22,7 @@ const clientModel = (opts: OAuthOptions<Scope[]>) =>
 /**
  * Decode a URL path-segment parameter.
  *
- * better-call's router (better-call@1.3.5) does NOT decode path params —
+ * entro-auth-call's router does NOT decode path params —
  * `tryDecode` is wired into cookie parsing only. So a raw HTTP caller hitting
  * `/admin/oauth2/resources/https%3A%2F%2Fapi.example.com` lands here with
  * `ctx.params.identifier === "https%3A%2F%2Fapi.example.com"`, which never

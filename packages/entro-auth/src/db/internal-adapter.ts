@@ -601,7 +601,7 @@ export const createInternalAdapter = (
 				where,
 			});
 			if (typeof total === "string") {
-				return parseInt(total);
+				return parseInt(total, 10);
 			}
 			return total;
 		},
@@ -1336,9 +1336,7 @@ export const createInternalAdapter = (
 						field: "email",
 					},
 				],
-				join: {
-					...(options?.includeAccounts ? { account: true } : {}),
-				},
+				join: options?.includeAccounts ? { account: true } : {},
 			});
 			if (!result) return null;
 			// The database's equality may be looser than ours: accent-insensitive

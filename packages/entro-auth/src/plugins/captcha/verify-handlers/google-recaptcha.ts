@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { middlewareResponse } from "../../../utils/middleware-response";
 import { CAPTCHA_VERIFY_TIMEOUT_MS } from "../constants";
 import { EXTERNAL_ERROR_CODES, INTERNAL_ERROR_CODES } from "../error-codes";
@@ -50,7 +50,7 @@ export const googleRecaptcha = async ({
 	expectedAction,
 	allowedHostnames,
 }: Params) => {
-	const response = await betterFetch<SiteVerifyResponse | SiteVerifyV3Response>(
+	const response = await entroFetch<SiteVerifyResponse | SiteVerifyV3Response>(
 		siteVerifyURL,
 		{
 			method: "POST",

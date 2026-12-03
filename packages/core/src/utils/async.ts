@@ -29,6 +29,7 @@ export async function mapConcurrent<T, R>(
 	if (signal?.aborted) throw signal.reason;
 
 	const raw = Math.floor(options.concurrency);
+	// oxlint-disable-next-line unicorn/prefer-math-min-max -- Math.max(NaN, 1) is NaN; the ternary clamps NaN to 1
 	const width = Math.min(n, raw >= 1 ? raw : 1);
 
 	const results = new Array<R>(n);

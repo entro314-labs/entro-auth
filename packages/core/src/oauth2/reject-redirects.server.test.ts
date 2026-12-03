@@ -11,7 +11,7 @@ import {
 } from "./validate-authorization-code";
 
 /**
- * Drives the real network stack (undici / betterFetch / jose) against a real
+ * Drives the real network stack (undici / entroFetch / jose) against a real
  * loopback server that 302-redirects to an "internal" endpoint. Proves the
  * control behaviorally: the request is rejected AND the redirect target is never
  * connected to. A mocked fetch cannot prove the second part, because there is no

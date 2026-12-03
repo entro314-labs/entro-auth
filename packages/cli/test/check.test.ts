@@ -11,7 +11,7 @@ import { cliPath } from "./utils";
 
 const execute = promisify(execFile);
 const configPath = fileURLToPath(
-	new URL("./fixtures/check-schema-auth.ts", import.meta.url),
+	new URL("fixtures/check-schema-auth.ts", import.meta.url),
 );
 
 beforeAll(() => {
@@ -29,7 +29,7 @@ describe("check", () => {
 			configPath,
 			shouldThrowOnError: true,
 		});
-		assert(auth);
+		assert.ok(auth);
 		expect((await fixtureAuth.$context).adapter.id).toBe("kysely");
 
 		const context = await auth.$context;

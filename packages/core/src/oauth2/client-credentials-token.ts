@@ -1,4 +1,4 @@
-import type { BetterFetchOption } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchOption } from "@entro314labs/entro-auth-fetch";
 import type { AwaitableFunction } from "../types";
 import type { OAuth2Tokens, ProviderOptions } from "./oauth-provider";
 import { fetchRefusingRedirects } from "./reject-redirects";
@@ -38,7 +38,7 @@ interface ClientCredentialsTokenInput extends ClientCredentialsTokenRequestInput
 	 *
 	 * @default globalThis.fetch
 	 */
-	fetch?: BetterFetchOption["customFetchImpl"];
+	fetch?: EntroFetchOption["customFetchImpl"];
 }
 
 export async function clientCredentialsTokenRequest({

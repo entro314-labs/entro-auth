@@ -103,7 +103,7 @@ export async function tryReuseOTP(
 
 	const [storedOtpValue, attempts] = splitAtLastColon(existing.value);
 	const allowedAttempts = opts.allowedAttempts || 3;
-	if (attempts && parseInt(attempts) >= allowedAttempts) return null;
+	if (attempts && parseInt(attempts, 10) >= allowedAttempts) return null;
 
 	const plainOtp = await retrieveOTP(ctx, opts, storedOtpValue);
 	if (!plainOtp) return null;

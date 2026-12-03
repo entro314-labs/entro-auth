@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -79,7 +79,7 @@ export const spotify = (options: SpotifyOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<SpotifyProfile>(
+			const { data: profile, error } = await entroFetch<SpotifyProfile>(
 				options.userInfoEndpoint ?? "https://api.spotify.com/v1/me",
 				{
 					method: "GET",

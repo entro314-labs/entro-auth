@@ -264,6 +264,7 @@ async function fetchJwks(
 			} catch {
 				// A throwing custom logger must not turn this back into a TypeError.
 			}
+			// oxlint-disable-next-line preserve-caught-error -- the fetch error is logged above and kept out of the thrown error
 			throw new Error("JWKS fetch failed");
 		}
 		throw error;
@@ -483,7 +484,7 @@ export async function verifyJwsAccessToken(
 		return jwt.payload;
 	} catch (error) {
 		if (error instanceof Error) throw error;
-		throw new Error(error as unknown as string);
+		throw new Error(error as unknown as string, { cause: error });
 	}
 }
 
@@ -502,7 +503,7 @@ async function getJwksForVerification(
 		jwtHeaders = decodeProtectedHeader(token);
 	} catch (error) {
 		if (error instanceof Error) throw error;
-		throw new Error(error as unknown as string);
+		throw new Error(error as unknown as string, { cause: error });
 	}
 
 	const kid = jwtHeaders.kid;
@@ -635,7 +636,7 @@ function verifyIntrospectionResponse(
 		) {
 			throw invalidTokenError("invalid access token");
 		}
-		throw new Error(error as unknown as string);
+		throw new Error(error as unknown as string, { cause: error });
 	}
 }
 
@@ -674,7 +675,7 @@ async function verifyAccessTokenPayload(
 					throw error;
 				}
 			} else {
-				throw new Error(error as unknown as string);
+				throw new Error(error as unknown as string, { cause: error });
 			}
 		}
 	}

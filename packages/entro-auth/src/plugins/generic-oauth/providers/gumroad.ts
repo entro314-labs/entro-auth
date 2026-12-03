@@ -1,5 +1,5 @@
 import type { OAuth2Tokens } from "@entro314labs/entro-auth-core/oauth2";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type {
 	BaseOAuthProviderOptions,
 	GenericOAuthConfig,
@@ -49,7 +49,7 @@ export function gumroad(
 	const getUserInfo = async (
 		tokens: OAuth2Tokens,
 	): Promise<GenericOAuthUserInfo | null> => {
-		const { data: profile, error } = await betterFetch<GumroadProfile>(
+		const { data: profile, error } = await entroFetch<GumroadProfile>(
 			"https://api.gumroad.com/v2/user",
 			{
 				method: "GET",

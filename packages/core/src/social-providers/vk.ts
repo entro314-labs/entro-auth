@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -95,7 +95,7 @@ export const vk = (options: VkOption) => {
 				access_token: data.accessToken,
 				client_id: options.clientId,
 			}).toString();
-			const { data: profile, error } = await betterFetch<VkProfile>(
+			const { data: profile, error } = await entroFetch<VkProfile>(
 				userInfoEndpoint,
 				{
 					method: "POST",

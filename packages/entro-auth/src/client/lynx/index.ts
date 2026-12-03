@@ -2,8 +2,8 @@ import type { EntroAuthClientOptions } from "@entro314labs/entro-auth-core";
 import type { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
 import { capitalizeFirstLetter } from "@entro314labs/entro-auth-core/utils/string";
 import type {
-	BetterFetchError,
-	BetterFetchResponse,
+	EntroFetchError,
+	EntroFetchResponse,
 } from "@entro314labs/entro-auth-fetch";
 import type { PrettifyDeep, UnionToIntersection } from "../../types/helper";
 import { getClientConfig } from "../config";
@@ -50,7 +50,7 @@ type ClientSession<Option extends EntroAuthClientOptions> =
 	InferClientAPI<Option> extends {
 		getSession: () => Promise<infer Res>;
 	}
-		? Res extends BetterFetchResponse<infer S>
+		? Res extends EntroFetchResponse<infer S>
 			? S
 			: Res
 		: never;
@@ -66,7 +66,7 @@ export type LynxAuthClient<Option extends EntroAuthClientOptions> =
 			useSession: () => {
 				data: ClientSession<Option>;
 				isPending: boolean;
-				error: BetterFetchError | null;
+				error: EntroFetchError | null;
 				refetch: (
 					queryParams?: { query?: SessionQueryParams } | undefined,
 				) => Promise<void>;

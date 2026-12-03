@@ -862,13 +862,13 @@ describe("oauth revoke - config", async () => {
 	/**
 	 * @see https://github.com/better-auth/better-auth/issues/9012
 	 */
-	it("returns 200 when the decoder rejects with an APIError from another copy of better-call", async () => {
+	it("returns 200 when the decoder rejects with an APIError from another copy of entro-auth-call", async () => {
 		const { client, oauthClient } = await createTestInstance({
 			oauthProviderConfig: {
 				formatRefreshToken: {
 					encrypt: (token) => `rt.${token}`,
 					decrypt: () => {
-						// Stands in for an APIError from a second better-call install,
+						// Stands in for an APIError from a second entro-auth-call install,
 						// which fails `instanceof` against this package's copy.
 						throw Object.assign(new Error("not a refresh token"), {
 							name: "APIError",

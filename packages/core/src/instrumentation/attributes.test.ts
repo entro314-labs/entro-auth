@@ -18,6 +18,7 @@ describe("instrumentation attributes", () => {
 		"ATTR_HTTP_RESPONSE_STATUS_CODE",
 		"ATTR_HTTP_ROUTE",
 	] as const)("%s matches the OpenTelemetry semantic convention", (name) => {
+		// oxlint-disable-next-line import/namespace -- the test indexes both namespaces by attribute name
 		expect(attributes[name]).toBe(semanticConventions[name]);
 	});
 

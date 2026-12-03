@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -173,7 +173,7 @@ export const twitter = (options: TwitterOption) => {
 				return options.getUserInfo(token);
 			}
 			const { data: profile, error: profileError } =
-				await betterFetch<TwitterProfile>(
+				await entroFetch<TwitterProfile>(
 					appendQueryParams(
 						userInfoEndpoint,
 						new URLSearchParams({ "user.fields": "profile_image_url" }),
@@ -190,7 +190,7 @@ export const twitter = (options: TwitterOption) => {
 				return null;
 			}
 
-			const { data: emailData, error: emailError } = await betterFetch<{
+			const { data: emailData, error: emailError } = await entroFetch<{
 				data: { confirmed_email: string };
 			}>(
 				appendQueryParams(

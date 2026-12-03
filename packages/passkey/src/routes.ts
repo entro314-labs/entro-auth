@@ -1278,10 +1278,10 @@ export const deletePasskey = createAuthEndpoint(
 
 const updatePassKeyBodySchema = z.object({
 	id: z.string().meta({
-		description: `The ID of the passkey which will be updated. Eg: \"passkey-id\"`,
+		description: `The ID of the passkey which will be updated. Eg: "passkey-id"`,
 	}),
 	name: z.string().trim().min(1).meta({
-		description: `The new name which the passkey will be updated to. Eg: \"my-new-passkey-name\"`,
+		description: `The new name which the passkey will be updated to. Eg: "my-new-passkey-name"`,
 	}),
 });
 

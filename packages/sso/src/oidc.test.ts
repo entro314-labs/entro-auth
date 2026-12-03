@@ -1,6 +1,6 @@
 import { APIError } from "@entro314labs/entro-auth-core/error";
 import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { organization, twoFactor } from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
@@ -84,7 +84,7 @@ describe("SSO", async () => {
 		fetchImpl?: (...args: any) => any,
 	) {
 		let location: string | null = null;
-		await betterFetch(authUrl, {
+		await entroFetch(authUrl, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -95,7 +95,7 @@ describe("SSO", async () => {
 		if (!location) throw new Error("No redirect location found");
 		const newHeaders = new Headers();
 		let callbackURL = "";
-		await betterFetch(location, {
+		await entroFetch(location, {
 			method: "GET",
 			customFetchImpl: fetchImpl || customFetchImpl,
 			headers,
@@ -416,7 +416,7 @@ describe("SSO", async () => {
 		});
 
 		let callbackLocation: string | null = null;
-		await betterFetch(res.url, {
+		await entroFetch(res.url, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -429,7 +429,7 @@ describe("SSO", async () => {
 		callbackWithoutCode.searchParams.delete("code");
 
 		let redirectLocation = "";
-		await betterFetch(callbackWithoutCode.toString(), {
+		await entroFetch(callbackWithoutCode.toString(), {
 			method: "GET",
 			customFetchImpl,
 			headers: signInHeaders,
@@ -763,7 +763,7 @@ describe("SSO disable implicit sign in", async () => {
 		fetchImpl?: (...args: any) => any,
 	) {
 		let location: string | null = null;
-		await betterFetch(authUrl, {
+		await entroFetch(authUrl, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -774,7 +774,7 @@ describe("SSO disable implicit sign in", async () => {
 		if (!location) throw new Error("No redirect location found");
 		const newHeaders = new Headers(headers);
 		let callbackURL = "";
-		await betterFetch(location, {
+		await entroFetch(location, {
 			method: "GET",
 			customFetchImpl: fetchImpl || customFetchImpl,
 			headers,
@@ -906,7 +906,7 @@ describe("provisioning", async (ctx) => {
 		fetchImpl?: (...args: any) => any,
 	) {
 		let location: string | null = null;
-		await betterFetch(authUrl, {
+		await entroFetch(authUrl, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -918,7 +918,7 @@ describe("provisioning", async (ctx) => {
 
 		let callbackURL = "";
 		const newHeaders = new Headers();
-		await betterFetch(location, {
+		await entroFetch(location, {
 			method: "GET",
 			customFetchImpl: fetchImpl || customFetchImpl,
 			headers,
@@ -1093,7 +1093,7 @@ describe("provisionUser should only be called for new users", async () => {
 
 	async function simulateOAuthFlow(authUrl: string, headers: Headers) {
 		let location: string | null = null;
-		await betterFetch(authUrl, {
+		await entroFetch(authUrl, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -1105,7 +1105,7 @@ describe("provisionUser should only be called for new users", async () => {
 
 		let callbackURL = "";
 		const newHeaders = new Headers();
-		await betterFetch(location, {
+		await entroFetch(location, {
 			method: "GET",
 			customFetchImpl,
 			headers,
@@ -1251,7 +1251,7 @@ describe("provisionUserOnEveryLogin should call provisionUser on every sign-in",
 
 	async function simulateOAuthFlow(authUrl: string, headers: Headers) {
 		let location: string | null = null;
-		await betterFetch(authUrl, {
+		await entroFetch(authUrl, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -1263,7 +1263,7 @@ describe("provisionUserOnEveryLogin should call provisionUser on every sign-in",
 
 		let callbackURL = "";
 		const newHeaders = new Headers();
-		await betterFetch(location, {
+		await entroFetch(location, {
 			method: "GET",
 			customFetchImpl,
 			headers,
@@ -1396,7 +1396,7 @@ describe("SSO shared redirectURI", async () => {
 		fetchImpl?: (...args: any) => any,
 	) {
 		let location: string | null = null;
-		await betterFetch(authUrl, {
+		await entroFetch(authUrl, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -1407,7 +1407,7 @@ describe("SSO shared redirectURI", async () => {
 		if (!location) throw new Error("No redirect location found");
 		const newHeaders = new Headers();
 		let callbackURL = "";
-		await betterFetch(location, {
+		await entroFetch(location, {
 			method: "GET",
 			customFetchImpl: fetchImpl || customFetchImpl,
 			headers,
@@ -1614,7 +1614,7 @@ describe("OIDC SSO with defaultSSO array", async () => {
 
 	async function simulateOAuthFlow(authUrl: string, headers: Headers) {
 		let location: string | null = null;
-		await betterFetch(authUrl, {
+		await entroFetch(authUrl, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -1625,7 +1625,7 @@ describe("OIDC SSO with defaultSSO array", async () => {
 		if (!location) throw new Error("No redirect location found");
 		const newHeaders = new Headers();
 		let callbackURL = "";
-		await betterFetch(location, {
+		await entroFetch(location, {
 			method: "GET",
 			customFetchImpl,
 			headers,
@@ -1848,7 +1848,7 @@ describe("OIDC SSO with private_key_jwt", async () => {
 
 	async function simulateOAuthFlow(authUrl: string, headers: Headers) {
 		let location: string | null = null;
-		await betterFetch(authUrl, {
+		await entroFetch(authUrl, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -1859,7 +1859,7 @@ describe("OIDC SSO with private_key_jwt", async () => {
 		if (!location) throw new Error("No redirect location found");
 		const newHeaders = new Headers();
 		let callbackURL = "";
-		await betterFetch(location, {
+		await entroFetch(location, {
 			method: "GET",
 			customFetchImpl,
 			headers,
@@ -2115,7 +2115,7 @@ describe("SSO OIDC UserInfo endpoint sub claim mapping", async () => {
 
 	async function simulateOAuthFlow(authUrl: string, headers: Headers) {
 		let location: string | null = null;
-		await betterFetch(authUrl, {
+		await entroFetch(authUrl, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -2126,7 +2126,7 @@ describe("SSO OIDC UserInfo endpoint sub claim mapping", async () => {
 		if (!location) throw new Error("No redirect location found");
 		const newHeaders = new Headers();
 		let callbackURL = "";
-		await betterFetch(location, {
+		await entroFetch(location, {
 			method: "GET",
 			customFetchImpl,
 			headers,
@@ -2594,7 +2594,7 @@ describe("SSO OIDC hook rejection redirect", async () => {
 		});
 
 		let location: string | null = null;
-		await betterFetch(res.url, {
+		await entroFetch(res.url, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -2603,7 +2603,7 @@ describe("SSO OIDC hook rejection redirect", async () => {
 		});
 
 		let callbackURL = "";
-		await betterFetch(location!, {
+		await entroFetch(location!, {
 			method: "GET",
 			customFetchImpl,
 			headers: signInHeaders,
@@ -2875,7 +2875,7 @@ describe("OIDC providers without an email claim", async () => {
 			fetchOptions: { throw: true, onSuccess: cookieSetter(signInHeaders) },
 		});
 		let location: string | null = null;
-		await betterFetch(res.url, {
+		await entroFetch(res.url, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -2884,7 +2884,7 @@ describe("OIDC providers without an email claim", async () => {
 		});
 		let callbackURL = "";
 		const sessionHeaders = new Headers();
-		await betterFetch(location!, {
+		await entroFetch(location!, {
 			method: "GET",
 			customFetchImpl,
 			headers: signInHeaders,
@@ -3122,7 +3122,7 @@ describe("SSO OIDC: a first sign-in to an account with two-factor on", async () 
 			fetchOptions: { throw: true, onSuccess: cookieSetter(headers) },
 		});
 		let location: string | null = null;
-		await betterFetch(started.url, {
+		await entroFetch(started.url, {
 			method: "GET",
 			redirect: "manual",
 			onError(context) {
@@ -3131,7 +3131,7 @@ describe("SSO OIDC: a first sign-in to an account with two-factor on", async () 
 		});
 		if (!location) throw new Error("No redirect location found");
 		let sentTo = "";
-		await betterFetch(location, {
+		await entroFetch(location, {
 			method: "GET",
 			customFetchImpl,
 			headers,

@@ -105,11 +105,11 @@ function reindent(code: string): string {
 			.replace(/\/\/.*$/g, "")
 			.replace(/\/\*[\s\S]*?\*\//g, "");
 
-		const opens = (withoutStrings.match(/[{\[\(]/g) || []).length;
-		const closes = (withoutStrings.match(/[}\]\)]/g) || []).length;
+		const opens = (withoutStrings.match(/[{[(]/g) || []).length;
+		const closes = (withoutStrings.match(/[}\])]/g) || []).length;
 
 		let currentLineLevel = level;
-		if (withoutStrings.match(/^[}\]\)]/)) {
+		if (/^[}\])]/.test(withoutStrings)) {
 			currentLineLevel = Math.max(0, level - 1);
 		}
 

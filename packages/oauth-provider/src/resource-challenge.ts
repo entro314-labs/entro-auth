@@ -15,6 +15,7 @@ const OAUTH_SCOPE_TOKEN_PATTERN = /^[\x21\x23-\x5b\x5d-\x7e]+$/;
 const ERROR_DESCRIPTION_EXCLUDED = /[^\x20-\x21\x23-\x5b\x5d-\x7e]+/g;
 
 function quoteAuthParam(value: string): string {
+	// oxlint-disable-next-line no-control-regex -- matches control characters in order to reject them
 	if (/[\x00-\x1f\x7f]/.test(value)) {
 		throw new TypeError("invalid WWW-Authenticate parameter");
 	}

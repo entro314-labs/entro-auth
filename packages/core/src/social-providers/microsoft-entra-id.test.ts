@@ -3,16 +3,16 @@ import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { assertType, beforeEach, describe, expect, it, test, vi } from "vitest";
 
 vi.mock("@entro314labs/entro-auth-fetch", () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 
 import { verifyProviderIdToken } from "../oauth2";
 import type { MicrosoftEntraIDProfile } from "./microsoft-entra-id";
 import { microsoft } from "./microsoft-entra-id";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 const CLIENT_ID = "ms-app";
 const CLIENT_SECRET = "ms-secret";
@@ -31,12 +31,12 @@ beforeEach(async () => {
 	publicJWK.kid = KID;
 	publicJWK.use = "sig";
 
-	mockedBetterFetch.mockReset();
+	mockedEntroFetch.mockReset();
 	// getMicrosoftPublicKey resolves the signing key from the discovery endpoint.
-	mockedBetterFetch.mockResolvedValue({
+	mockedEntroFetch.mockResolvedValue({
 		data: { keys: [publicJWK] },
 		error: null,
-	} as Awaited<ReturnType<typeof betterFetch>>);
+	} as Awaited<ReturnType<typeof entroFetch>>);
 });
 
 async function signMicrosoftToken(opts: {
@@ -242,7 +242,7 @@ describe("microsoft account subject", () => {
 		});
 
 		expect(result?.user.name).toBe("Mapped User");
-		expect(mockedBetterFetch).not.toHaveBeenCalled();
+		expect(mockedEntroFetch).not.toHaveBeenCalled();
 	});
 
 	it("does not fetch a photo when accessToken is missing and still maps the profile", async () => {
@@ -262,7 +262,7 @@ describe("microsoft account subject", () => {
 		const result = await provider.getUserInfo({ idToken });
 
 		expect(result?.user.name).toBe("Mapped User");
-		expect(mockedBetterFetch).not.toHaveBeenCalled();
+		expect(mockedEntroFetch).not.toHaveBeenCalled();
 	});
 
 	it("returns null without fetching a photo when oid is missing", async () => {
@@ -283,7 +283,7 @@ describe("microsoft account subject", () => {
 				accessToken: "ms-access-token",
 			}),
 		).resolves.toBeNull();
-		expect(mockedBetterFetch).not.toHaveBeenCalled();
+		expect(mockedEntroFetch).not.toHaveBeenCalled();
 	});
 
 	it("returns null when the oid claim is not a string", async () => {
@@ -302,7 +302,7 @@ describe("microsoft account subject", () => {
 				accessToken: "ms-access-token",
 			}),
 		).resolves.toBeNull();
-		expect(mockedBetterFetch).not.toHaveBeenCalled();
+		expect(mockedEntroFetch).not.toHaveBeenCalled();
 	});
 });
 
@@ -340,10 +340,10 @@ describe("microsoft id_token alg omission", () => {
 		ecJWK.alg = "ES256";
 		ecJWK.use = "sig";
 
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: { keys: [ecJWK] },
 			error: null,
-		} as Awaited<ReturnType<typeof betterFetch>>);
+		} as Awaited<ReturnType<typeof entroFetch>>);
 
 		const provider = microsoft({
 			clientId: CLIENT_ID,

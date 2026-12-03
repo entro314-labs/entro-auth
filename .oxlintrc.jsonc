@@ -1,0 +1,758 @@
+// cspell:ignore tsgolint isnan misrefactored
+// Linting for the repository (oxlint, type-aware through oxlint-tsgolint).
+//
+// Rules marked "off" with an issue count are on the way in: fix their issues,
+// then restore the setting noted next to them. `pnpm lint` denies warnings.
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+
+	"options": { "typeAware": true },
+
+	// Entro Auth's own rules: no-delete, no-implicit-any-let, no-named-zod-import,
+	// no-instanceof-api-error (see oxlint-plugins/entro-auth.js).
+	"jsPlugins": ["./oxlint-plugins/entro-auth.js"],
+
+	"plugins": [
+		"oxc",
+		"typescript",
+		"unicorn",
+		"react",
+		"jsx-a11y",
+		"import",
+		"promise"
+	],
+
+	"env": { "browser": true, "node": true, "es2022": true },
+
+	"ignorePatterns": [
+		"**/build",
+		"**/.tsc",
+		"**/.output",
+		"**/.contentlayer",
+		"**/.tmp",
+		"**/pages.gen.ts",
+		"**/tmp-docs-fetch",
+		"**/dev/cloudflare/drizzle"
+	],
+
+	"globals": { "React": "readonly", "JSX": "readonly", "NodeJS": "readonly" },
+
+	"settings": {
+		"react": { "version": "19.3" },
+		"jsx-a11y": {
+			"polymorphicPropName": "as",
+			"components": {},
+			"attributes": {}
+		}
+	},
+
+	"rules": {
+		// ─── Correctness ─────────────────────────────────────────────────────────
+
+		"no-const-assign": "error",
+		"no-this-before-super": "error",
+		"no-unsafe-finally": "error",
+		// 23 issues; then: "error"
+		"no-unsafe-optional-chaining": "off",
+		"no-unsafe-negation": "error",
+		"no-setter-return": "error",
+		"no-constructor-return": "error",
+		"no-obj-calls": "error",
+		"no-dupe-keys": "error",
+		"no-dupe-class-members": "error",
+		"no-duplicate-case": "error",
+		"no-fallthrough": "error",
+		"no-func-assign": "error",
+		"no-class-assign": "error",
+		"no-import-assign": "error",
+		// Off: TypeScript reports real redeclarations; this rule flags type/value
+		// pairs (`APIError`), overloads and `infer` names in conditional types.
+		"no-redeclare": "off",
+		"no-shadow-restricted-names": "error",
+		"no-ex-assign": "error",
+		"use-isnan": "error",
+		"valid-typeof": ["error", { "requireStringLiterals": true }],
+		"no-compare-neg-zero": "error",
+		"no-loss-of-precision": "error",
+		"no-self-compare": "error",
+		// `5 & 0`, `x === x`, `!foo === bar` and other always-constant/short-circuit
+		// expressions - reliably a logic bug.
+		"no-constant-binary-expression": "error",
+		// `new Promise(async (resolve) => …)` swallows rejections from the executor.
+		"no-async-promise-executor": "error",
+		// `let x;` that is declared, read, but never assigned - always undefined.
+		"no-unassigned-vars": "error",
+
+		// ─── Variables ────────────────────────────────────────────────────────────
+
+		"no-unused-vars": [
+			"warn",
+			{
+				"args": "none",
+				"varsIgnorePattern": "^_",
+				"caughtErrorsIgnorePattern": "^_",
+				"destructuredArrayIgnorePattern": "^_",
+				"ignoreRestSiblings": true
+			}
+		],
+		"no-unused-private-class-members": "error",
+		"no-empty-pattern": "warn",
+		"no-debugger": "error",
+
+		// ─── Best practices ───────────────────────────────────────────────────────
+
+		"eqeqeq": ["error", "always", { "null": "ignore" }],
+		"prefer-const": [
+			"error",
+			{ "destructuring": "all", "ignoreReadBeforeAssign": true }
+		],
+		"no-var": "error",
+		"no-empty": ["error", { "allowEmptyCatch": true }],
+		// 15 issues; then: "error"
+		"no-else-return": "off",
+		"no-array-constructor": "error",
+		// 406 issues; then: "error"
+		"no-console": "off",
+		// 12 issues; then: ["error", { "allowAsStatement": true }]
+		"no-void": "off",
+		"no-useless-concat": "error",
+		"no-useless-catch": "error",
+		"no-useless-constructor": "error",
+		// 11 issues; then: ["error", { "properties": false }]
+		"new-cap": "off",
+		"prefer-destructuring": ["off", { "array": false, "object": true }],
+		// 12 issues; then: "error"
+		"prefer-object-has-own": "off",
+		// 80 issues; then: "error"
+		"prefer-template": "off",
+		"prefer-rest-params": "error",
+		"prefer-spread": "error",
+		"prefer-promise-reject-errors": "error",
+		"radix": ["error", "as-needed"],
+		// Security / correctness
+		"no-eval": "error",
+		// `new Foo()` used only for a side effect - construct-and-discard is a smell.
+		"no-new": "error",
+		"no-extend-native": "error",
+		// Standalone expressions whose value is discarded (missing call, stray a && b()).
+		// 33 issues; then: "error"
+		"no-unused-expressions": "off",
+		"no-unneeded-ternary": "error",
+		"yoda": "error",
+		// Modern object patterns (autofixable)
+		// 307 issues; then: "error"
+		"object-shorthand": "off",
+		"prefer-object-spread": "error",
+		// Preserve the original error as `cause` when rethrowing from a catch block.
+		"preserve-caught-error": "error",
+		// Shadowing and sequential awaits: warn - legitimate cases exist.
+		// 1307 issues; then: "warn"
+		"no-shadow": "off",
+		// 590 issues; then: "warn"
+		"no-await-in-loop": "off",
+
+		// ─── OXC ─────────────────────────────────────────────────────────────────
+
+		"oxc/approx-constant": "error",
+		"oxc/misrefactored-assign-op": "error",
+		// Raised from "off": O(n²) allocations in reduce() - legitimate perf warning
+		// 12 issues; then: "warn"
+		"oxc/no-accumulating-spread": "off",
+		// Off: its suggestion rewrites `{ ...item, x }` to Object.assign(item, { x }), which mutates the
+		// mapped item (query rows, loader data).
+		"oxc/no-map-spread": "off",
+		// const enums don't survive isolatedModules / SWC / esbuild transpilation cleanly.
+		"oxc/no-const-enum": "error",
+
+		// ─── TypeScript ───────────────────────────────────────────────────────────
+
+		// 836 issues; then: "error"
+
+		"typescript/no-explicit-any": "off",
+		// 539 issues; then: "error"
+		"typescript/no-confusing-void-expression": "off",
+		// 94 issues; then: "error"
+		"typescript/no-invalid-void-type": "off",
+		"typescript/no-unsafe-declaration-merging": "error",
+		"typescript/no-extraneous-class": "error",
+		"typescript/no-import-type-side-effects": "error",
+		"typescript/no-inferrable-types": "error",
+		"typescript/no-wrapper-object-types": "error",
+		// 55 issues; then: "error"
+		"typescript/only-throw-error": "off",
+		// 1993 issues; then: "error"
+		"typescript/require-await": "off",
+		"typescript/restrict-plus-operands": "error",
+		// 43 issues; then: "error"
+		"typescript/restrict-template-expressions": "off",
+		// A `default` branch counts as handling the rest of a union.
+		"typescript/switch-exhaustiveness-check": [
+			"error",
+			{ "considerDefaultExhaustiveForUnions": true }
+		],
+		// 420 issues; then: ["error", { "default": "array-simple" }]
+		"typescript/array-type": "off",
+		"typescript/ban-ts-comment": [
+			"error",
+			{
+				"ts-ignore": true,
+				"ts-expect-error": false,
+				"ts-nocheck": false,
+				"ts-check": false
+			}
+		],
+		"typescript/ban-tslint-comment": "error",
+		"typescript/consistent-generic-constructors": "error",
+		// 78 issues; then: ["error", "record"]
+		"typescript/consistent-indexed-object-style": "off",
+		"typescript/consistent-type-assertions": "error",
+		// 236 issues; then: ["error", "interface"]
+		"typescript/consistent-type-definitions": "off",
+		"typescript/consistent-type-imports": [
+			"error",
+			{
+				"prefer": "type-imports",
+				"fixStyle": "separate-type-imports",
+				"disallowTypeAnnotations": false
+			}
+		],
+		"typescript/prefer-enum-initializers": "error",
+		"typescript/prefer-includes": "error",
+		"typescript/prefer-ts-expect-error": "error",
+		"typescript/no-confusing-non-null-assertion": "error",
+		"typescript/no-extra-non-null-assertion": "error",
+		"typescript/no-unnecessary-type-constraint": "error",
+		// `a?.b!` - non-null assertion on an optional chain that can be nullish.
+		// 144 issues; then: "error"
+		"typescript/no-non-null-asserted-optional-chain": "off",
+		// `a! ?? b` - the `!` makes the `??` fallback dead.
+		"typescript/no-non-null-asserted-nullish-coalescing": "error",
+		// enum with two members sharing the same value - almost always a copy-paste bug.
+		"typescript/no-duplicate-enum-values": "error",
+		// `new` / `constructor` signatures on interfaces used as if they construct.
+		"typescript/no-misused-new": "error",
+		// `const self = this` - use an arrow function instead.
+		"typescript/no-this-alias": "error",
+		// `{ x: 1 } as { x: 1 }` → `as const`. Autofix.
+		"typescript/prefer-as-const": "error",
+		// Lone `export {}` used only to coerce a module - redundant once real exports exist.
+		"typescript/no-useless-empty-export": "error",
+
+		// ─── TypeScript - type-aware ───────────────────────────────────────────────
+		// All rules below require oxlint-tsgolint and --type-aware mode.
+
+		// Async / Promise correctness
+		// Unhandled floating promises are runtime silent failures.
+		// ignoreVoid: true allows `void asyncFn()` as an explicit discard pattern.
+		"typescript/no-floating-promises": ["error", { "ignoreVoid": true }],
+		// Functions returning Promise should be declared async for consistent error handling.
+		// 1011 issues; then: "warn"
+		"typescript/promise-function-async": "off",
+		// 33 issues; then: "error"
+		"typescript/await-thenable": "off",
+		"typescript/no-misused-promises": ["error", { "checksVoidReturn": false }],
+		// 22 issues; then: ["warn", "error-handling-correctness-only"]
+		"typescript/return-await": "off",
+
+		// Unsafe `any` propagation - these work as a set
+		// Start no-unsafe-assignment at warn: codebases with third-party `any` types
+		// will have many violations here. Promote to error once the codebase is clean.
+		// 305 issues; then: "error"
+		"typescript/no-unsafe-argument": "off",
+		"typescript/no-unsafe-assignment": "off",
+		// 414 issues; then: "error"
+		"typescript/no-unsafe-call": "off",
+		// 868 issues; then: "error"
+		"typescript/no-unsafe-member-access": "off",
+		// 369 issues; then: "error"
+		"typescript/no-unsafe-return": "off",
+		// Stricter than no-unnecessary-type-assertion - catches `x as Foo` where
+		// Foo isn't actually assignable from x's type.
+		// 2676 issues; then: "warn"
+		"typescript/no-unsafe-type-assertion": "off",
+
+		// Type correctness bugs
+		// delete arr[0] leaves a sparse hole, doesn't shift - almost always wrong.
+		"typescript/no-array-delete": "error",
+		// for (x in arr) iterates string indices - nearly always a bug with arrays.
+		"typescript/no-for-in-array": "error",
+		// [1, 3, 2].sort() uses lexicographic order without a comparator - silent bug.
+		// 14 issues; then: ["error", { "ignoreStringArrays": true }]
+		"typescript/require-array-sort-compare": "off",
+		// `${obj}` where obj has no useful toString → "[object Object]" at runtime.
+		// Complements restrict-template-expressions for method-call paths.
+		// 55 issues; then: "error"
+		"typescript/no-base-to-string": "off",
+		// Mixed numeric/string enum members - TypeScript allows it, footgun in practice.
+		"typescript/no-mixed-enums": "error",
+		// Spreading non-iterable into array, or non-object into object.
+		// 11 issues; then: "error"
+		"typescript/no-misused-spread": "off",
+
+		// Type redundancy / dead type logic
+		// Condition always true/false given the types - logic error or type mismatch.
+		// Kept at warn: can generate noise with optional chaining and discriminated unions.
+		"typescript/no-unnecessary-condition": "off",
+		// type A = string | string - duplicate union/intersection constituent.
+		// 186 issues; then: "error"
+		"typescript/no-duplicate-type-constituents": "off",
+		// string | never, string & unknown - constituent has no effect on the type.
+		// 37 issues; then: "error"
+		"typescript/no-redundant-type-constituents": "off",
+		// String(str) where str is already string, Number(num), etc. - no-op conversion.
+		// 47 issues; then: "error"
+		"typescript/no-unnecessary-type-conversion": "off",
+		// function f<T>(x: T): T where T is used once - generic buys nothing.
+		// 69 issues; then: "warn"
+		"typescript/no-unnecessary-type-parameters": "off",
+		// x === true / x === false when x is already boolean - visual noise.
+		// 40 issues; then: "error"
+		"typescript/no-unnecessary-boolean-literal-compare": "off",
+		// `${someString}` wrapping a value that's already a string - redundant.
+		"typescript/no-unnecessary-template-expression": "error",
+		// function f(x = undefined) when x is already optional - redundant default.
+		// 17 issues; then: "error"
+		"typescript/no-useless-default-assignment": "off",
+		// These were already present (non-type-aware variant); type-aware versions
+		// catch more cases that require resolved types:
+		// 78 issues; then: "error"
+		"typescript/no-unnecessary-type-arguments": "off",
+		// 766 issues; then: "error"
+		"typescript/no-unnecessary-type-assertion": "off",
+		"typescript/no-unsafe-enum-comparison": "error",
+		// Booleans are exempt: `disabled || loading` must treat false as falsy, `??` would not.
+		// 1618 issues; then: ["error", { "ignorePrimitives": { "boolean": true } }]
+		"typescript/prefer-nullish-coalescing": "off",
+
+		// Modern patterns / DX
+		// a && a.b && a.b.c → a?.b?.c. Has autofix.
+		// 62 issues; then: "error"
+		"typescript/prefer-optional-chain": "off",
+		// arr.filter(x => pred(x))[0] → arr.find(x => pred(x)).
+		"typescript/prefer-find": "error",
+		// str.startsWith/endsWith instead of .indexOf or .slice comparisons.
+		// Type-aware version handles more cases than unicorn/prefer-string-starts-ends-with.
+		"typescript/prefer-string-starts-ends-with": "error",
+		// Enforce `export type { Foo }` when the export is only used as a type.
+		// 18 issues; then: "error"
+		"typescript/consistent-type-exports": "off",
+		// Mark calls to functions/methods annotated @deprecated - warn to avoid blocking
+		// incremental migrations on codebases with legacy APIs.
+		// 180 issues; then: "warn"
+		"typescript/no-deprecated": "off",
+		// Catch callbacks (in .catch(e => ...)) should use unknown, not assume Error.
+		// 79 issues; then: "error"
+		"typescript/use-unknown-in-catch-callback-variable": "off",
+		// Unbound method - off. React event handlers and class methods are commonly
+		// passed as callbacks; this generates too many false positives.
+		"typescript/unbound-method": "off",
+
+		// Added (oxlint 1.73) - further type-aware correctness / quality
+		// setTimeout("code") / setInterval("code") - executes strings as code.
+		"typescript/no-implied-eval": "error",
+		// `-someNonNumber` - unary minus on a non-number is almost always a bug.
+		"typescript/no-unsafe-unary-minus": "error",
+		// `void` applied to an already-void expression - no effect.
+		// 15 issues; then: "error"
+		"typescript/no-meaningless-void-operator": "off",
+		// Prefer `x!` over `x as NonNullable<T>` for non-null assertions. Autofix.
+		// 178 issues; then: "error"
+		"typescript/non-nullable-type-assertion-style": "off",
+		// `arr.reduce<T>(…)` type argument instead of casting the accumulator. Autofix.
+		"typescript/prefer-reduce-type-parameter": "error",
+		// Chainable methods should return the `this` type, not the concrete class. Autofix.
+		"typescript/prefer-return-this-type": "error",
+		// Getter and setter of the same property must have compatible types.
+		"typescript/related-getter-setter-pairs": "error",
+		// `str.match(re)` → `re.exec(str)` when capture groups aren't needed - faster.
+		// 20 issues; then: "error"
+		"typescript/prefer-regexp-exec": "off",
+		// Private fields that are never reassigned should be `readonly`.
+		// 13 issues; then: "warn"
+		"typescript/prefer-readonly": "off",
+
+		// ─── React ────────────────────────────────────────────────────────────────
+
+		"react/exhaustive-deps": "warn",
+		"react/rules-of-hooks": "error",
+		"react/forward-ref-uses-ref": "error",
+		"react/jsx-fragments": "error",
+		"react/no-children-prop": "warn",
+		"react/void-dom-elements-no-children": "error",
+		"react/no-danger-with-children": "error",
+		"react/no-danger": "off",
+		"react/jsx-no-useless-fragment": "off",
+		// 99 issues; then: ["error", { "html": false }]
+		"react/self-closing-comp": "off",
+		"react/jsx-key": "error",
+		"react/jsx-no-duplicate-props": "error",
+		"react/no-direct-mutation-state": "error",
+		"react/no-find-dom-node": "error",
+		"react/no-string-refs": "error",
+		"react/no-this-in-sfc": "error",
+		// Array index as key breaks reconciliation on reorder/insert/delete.
+		"react/no-array-index-key": "off",
+
+		// Security
+		// target="_blank" without rel="noreferrer" enables reverse tabnabbing.
+		"react/jsx-no-target-blank": "error",
+		// href="javascript:..." in JSX.
+		"react/jsx-no-script-url": "error",
+		// <iframe> without a sandbox attribute.
+		// 1 issue in docs/; then: "error"
+		"react/iframe-missing-sandbox": "off",
+		// Correctness / performance
+		// Components declared inside render remount every parent render - state loss + churn.
+		// Warn, not error: the codebase's idiomatic TanStack Table `cell`/`header` column
+		// renderers and shadcn `components={{}}` render-prop APIs are the canonical false
+		// positives for this rule (they are memoized / library-managed, not remounted).
+		// 30 issues; then: "warn"
+		"react/no-unstable-nested-components": "off",
+		// Off under React Compiler: the compiler memoizes context values automatically, so this
+		// rule only pushes contributors to hand-write the useMemo it already generates.
+		"react/jsx-no-constructed-context-values": "off",
+		// Object/array literal as a default prop - new identity every render.
+		// 1 issue in docs/; then: "error"
+		"react/no-object-type-as-default-prop": "off",
+		// <button> without an explicit type defaults to submit - accidental form posts.
+		// 17 issues; then: "error"
+		"react/button-has-type": "off",
+		// style={...} must be an object, not a string.
+		"react/style-prop-object": "error",
+		// <Foo.Bar.Baz /> namespaced components aren't supported.
+		"react/no-namespace": "error",
+		// Controlled <input checked> without onChange/readOnly warns at runtime.
+		"react/checked-requires-onchange-or-readonly": "error",
+		// class= instead of className=, unknown DOM attributes. Autofix.
+		// 19 issues; then: "error"
+		"react/no-unknown-property": "off",
+		// <Foo bool={true}> → <Foo bool>. Autofix.
+		"react/jsx-boolean-value": "error",
+		// Remove needless {"literal"} / {`x`} braces in JSX. Autofix.
+		"react/jsx-curly-brace-presence": "error",
+		// Unescaped >, ", ', } in JSX text - warn (apostrophes in prose are common).
+		// 1 issue in docs/; then: "warn"
+		"react/no-unescaped-entities": "off",
+
+		// React Compiler rules from oxlint's correctness defaults. Their issues are in
+		// docs/ components and need checking in a browser after each change.
+		// 12 issues; then: "error"
+		"react/purity": "off",
+		// 10 issues; then: "error"
+		"react/set-state-in-effect": "off",
+		// 3 issues; then: "error"
+		"react/refs": "off",
+		// 1 issue; then: "error"
+		"react/preserve-manual-memoization": "off",
+
+		// ─── JSX A11y ─────────────────────────────────────────────────────────────
+		// Same for the docs-only a11y issues below (counts are for docs/).
+		// 3 issues; then: "error"
+		"jsx-a11y/control-has-associated-label": "off",
+		// 3 issues; then: "error"
+		"jsx-a11y/prefer-tag-over-role": "off",
+		// 3 issues; then: "error"
+		"jsx-a11y/no-static-element-interactions": "off",
+		// 1 issue; then: "error"
+		"jsx-a11y/no-noninteractive-element-interactions": "off",
+
+		"jsx-a11y/no-aria-hidden-on-focusable": "error",
+		"jsx-a11y/no-redundant-roles": "error",
+		"jsx-a11y/alt-text": "error",
+		// 1 issue in docs/; then: "error"
+		"jsx-a11y/anchor-has-content": "off",
+		"jsx-a11y/anchor-is-valid": "error",
+		// 1 issue in docs/; then: "warn"
+		"jsx-a11y/click-events-have-key-events": "off",
+		"jsx-a11y/label-has-associated-control": "error",
+		// 2 issues in docs/; then: "warn"
+		"jsx-a11y/no-autofocus": "off",
+		"jsx-a11y/role-has-required-aria-props": "error",
+		"jsx-a11y/role-supports-aria-props": "error",
+		// ARIA validity - invalid attributes/roles/values are broken markup, not style.
+		"jsx-a11y/aria-props": "error",
+		"jsx-a11y/aria-proptypes": "error",
+		"jsx-a11y/aria-role": "error",
+		"jsx-a11y/aria-unsupported-elements": "error",
+		"jsx-a11y/aria-activedescendant-has-tabindex": "error",
+		// Document / element semantics
+		"jsx-a11y/html-has-lang": "error",
+		"jsx-a11y/lang": "error",
+		"jsx-a11y/heading-has-content": "error",
+		"jsx-a11y/iframe-has-title": "error",
+		"jsx-a11y/img-redundant-alt": "error",
+		"jsx-a11y/autocomplete-valid": "error",
+		"jsx-a11y/tabindex-no-positive": "error",
+		"jsx-a11y/no-distracting-elements": "error",
+		// Interaction-heavy rules: warn (more prone to false positives).
+		"jsx-a11y/media-has-caption": "warn",
+		"jsx-a11y/mouse-events-have-key-events": "warn",
+		"jsx-a11y/no-noninteractive-tabindex": "warn",
+
+		// ─── Import ───────────────────────────────────────────────────────────────
+
+		"import/consistent-type-specifier-style": ["error", "prefer-top-level"],
+		"import/default": "error",
+		"import/namespace": "error",
+		// 18 issues; then: ["error", { "maxDepth": 3 }]
+		"import/no-cycle": "off",
+		"import/no-duplicates": "error",
+		"import/no-named-as-default": "error",
+		"import/no-named-as-default-member": "error",
+		"import/no-self-import": "error",
+		// `import {} from 'x'` - empty named block is dead weight. Autofix.
+		"import/no-empty-named-blocks": "error",
+		// `export let` - mutable bindings leak reassignment across modules.
+		"import/no-mutable-exports": "error",
+
+		// ─── Promise ──────────────────────────────────────────────────────────────
+
+		// The last callback of a chain may be side-effect only.
+		"promise/always-return": ["error", { "ignoreLastCallback": true }],
+		"promise/no-callback-in-promise": "warn",
+		// `new Promise.resolve()` / `new Promise.all()` - misuse of static methods. Autofix.
+		"promise/no-new-statics": "error",
+		// `Promise.all(x)` with a non-iterable, `Promise.race()` with no args, etc.
+		"promise/valid-params": "error",
+
+		// ─── Unicorn ──────────────────────────────────────────────────────────────
+
+		// 489 issues; then: ["error", { "name": "err" }]
+
+		"unicorn/catch-error-name": "off",
+		"unicorn/consistent-assert": "error",
+		"unicorn/consistent-date-clone": "error",
+		"unicorn/consistent-empty-array-spread": "error",
+		"unicorn/consistent-existence-index-check": "error",
+		"unicorn/error-message": "error",
+		// 38 issues; then: "error"
+		"unicorn/escape-case": "off",
+		"unicorn/no-anonymous-default-export": "error",
+		"unicorn/no-console-spaces": "error",
+		// 90 issues; then: "error"
+		"unicorn/no-hex-escape": "off",
+		"unicorn/no-immediate-mutation": "error",
+		"unicorn/no-instanceof-array": "error",
+		"unicorn/no-instanceof-builtins": "error",
+		"unicorn/no-length-as-slice-end": "error",
+		"unicorn/no-object-as-default-parameter": "error",
+		// 19 issues; then: "error"
+		"unicorn/no-typeof-undefined": "off",
+		"unicorn/no-unnecessary-array-splice-count": "error",
+		"unicorn/no-useless-collection-argument": "error",
+		// 404 issues; then: "error"
+		"unicorn/numeric-separators-style": "off",
+		"unicorn/prefer-array-find": "error",
+		"unicorn/prefer-array-flat": "error",
+		"unicorn/prefer-array-flat-map": "error",
+		"unicorn/prefer-array-some": "error",
+		"unicorn/prefer-at": "error",
+		// 19 issues; then: "error"
+		"unicorn/prefer-code-point": "off",
+		"unicorn/prefer-date-now": "error",
+		"unicorn/prefer-dom-node-dataset": "error",
+		"unicorn/prefer-dom-node-text-content": "error",
+		"unicorn/prefer-global-this": "off",
+		"unicorn/prefer-includes": "error",
+		"unicorn/prefer-keyboard-event-key": "error",
+		"unicorn/prefer-math-min-max": "error",
+		"unicorn/prefer-modern-dom-apis": "error",
+		"unicorn/prefer-native-coercion-functions": "error",
+		"unicorn/prefer-node-protocol": "error",
+		// 34 issues; then: "error"
+		"unicorn/prefer-number-properties": "off",
+		"unicorn/prefer-regexp-test": "error",
+		// 19 issues; then: "error"
+		"unicorn/prefer-set-has": "off",
+		// 55 issues; then: "error"
+		"unicorn/prefer-spread": "off",
+		// 33 issues; then: "error"
+		"unicorn/prefer-string-slice": "off",
+		// 14 issues; then: "error"
+		"unicorn/prefer-type-error": "off",
+		"unicorn/relative-url-style": "error",
+		"unicorn/require-number-to-fixed-digits-argument": "error",
+		// throw "message" → throw new Error("message").
+		// 129 issues; then: "error"
+		"unicorn/throw-new-error": "off",
+		// Removes pointless trailing undefined args: f(x, undefined) → f(x).
+		// checkArguments: false avoids false positives on intentional arity padding.
+		// 156 issues; then: ["error", { "checkArguments": false }]
+		"unicorn/no-useless-undefined": "off",
+		// Reduces if/else assignment blocks to a single ternary where appropriate.
+		// 44 issues; then: "warn"
+		"unicorn/prefer-ternary": "off",
+		// x ? a : !a → logical operator form.
+		// 41 issues; then: "error"
+		"unicorn/prefer-logical-operator-over-ternary": "off",
+		// new Array(3) is ambiguous (sparse array vs. [3]) - use Array.from or literals.
+		// Off: `new Array<T>(n)` preallocates result slots on purpose, and tests
+		// build sparse arrays with it.
+		"unicorn/no-new-array": "off",
+		// process.exit() without an explicit exit code path.
+		// 77 issues; then: "error"
+		"unicorn/no-process-exit": "off",
+
+		// Correctness bugs (promoted from oxlint's default warn to error)
+		// `await` inside Promise.all([...]) / Promise.allSettled([...]) defeats concurrency.
+		"unicorn/no-await-in-promise-methods": "error",
+		// Promise.all([singlePromise]) - the wrapper is pointless.
+		"unicorn/no-single-promise-in-promise-methods": "error",
+		// fetch(url, { body }) with a GET/HEAD method - the body is silently ignored.
+		"unicorn/no-invalid-fetch-options": "error",
+		// removeEventListener with an inline function never removes the listener.
+		"unicorn/no-invalid-remove-event-listener": "error",
+		// An object with a `then` method is treated as a thenable by await - footgun.
+		"unicorn/no-thenable": "error",
+		"unicorn/no-unnecessary-await": "error",
+		// 39 issues; then: "error"
+		"unicorn/no-useless-fallback-in-spread": "off",
+		"unicorn/no-useless-length-check": "error",
+		"unicorn/no-useless-spread": "error",
+		"unicorn/prefer-set-size": "error",
+		// new Array(n).fill(referenceType) - every slot shares one reference.
+		"unicorn/no-array-fill-with-reference-type": "error",
+
+		// Modern APIs
+		// JSON.parse(JSON.stringify(x)) → structuredClone(x).
+		// Off: the JSON round-trips here are deliberate. They drop `undefined` and
+		// non-JSON values, where structuredClone keeps them or throws.
+		"unicorn/prefer-structured-clone": "off",
+		// catch (e) {} where e is unused → catch {}. Autofix.
+		"unicorn/prefer-optional-catch-binding": "error",
+		// return Promise.resolve(x) in an async function → return x.
+		"unicorn/no-useless-promise-resolve-reject": "warn",
+		"unicorn/no-useless-switch-case": "warn",
+
+		// Off: Kysely dialects implement `streamQuery` as generators that throw
+		// because the driver cannot stream, and test doubles do the same.
+		"require-yield": "off",
+
+		// ─── Entro Auth ───────────────────────────────────────────────────────────
+
+		"entro-auth/no-delete": "error",
+		"entro-auth/no-implicit-any-let": "warn",
+		"entro-auth/no-named-zod-import": "error"
+	},
+
+	"overrides": [
+		{
+			// Config files
+			"files": [
+				"*.config.{js,ts,mjs,cjs}",
+				"**/next.config.{js,ts,mjs}",
+				"**/tailwind.config.{js,ts}",
+				"**/postcss.config.{js,ts}"
+			],
+			"rules": {
+				"no-console": "off",
+				"unicorn/no-anonymous-default-export": "off",
+				// Type-aware rules that are noisy or irrelevant in config files
+				"typescript/no-floating-promises": "off",
+				"typescript/no-unsafe-assignment": "off",
+				"typescript/no-unsafe-member-access": "off"
+			}
+		},
+		{
+			// `use*` functions in the packages are nanostores atoms, Vue composables and
+			// Vitest fixtures, not React hooks; the React and Lynx clients are checked.
+			"files": ["packages/**"],
+			"rules": { "react/rules-of-hooks": "off" }
+		},
+		{
+			"files": [
+				"packages/*/src/client/react/**",
+				"packages/*/src/client/lynx/**"
+			],
+			"rules": { "react/rules-of-hooks": "error" }
+		},
+		{
+			// Library sources: Uint8Array instead of Buffer; APIError checks go
+			// through isAPIError.
+			"files": ["packages/*/src/**"],
+			"rules": {
+				"typescript/no-restricted-types": [
+					"error",
+					{
+						"types": {
+							"Buffer": {
+								"message": "Buffer is deprecated. Use `Uint8Array` instead.",
+								"fixWith": "Uint8Array"
+							}
+						}
+					}
+				],
+				"no-restricted-globals": [
+					"error",
+					{
+						"name": "Buffer",
+						"message": "Buffer is deprecated. Use `Uint8Array` instead."
+					}
+				],
+				"entro-auth/no-instanceof-api-error": "error"
+			}
+		},
+		{
+			"files": [
+				"**/*.test.*",
+				"**/*.spec.*",
+				"**/test/**",
+				"**/__tests__/**",
+				"packages/sso/**"
+			],
+			"rules": {
+				"typescript/no-restricted-types": "off",
+				"no-restricted-globals": "off"
+			}
+		},
+		{
+			"files": [
+				"**/*.test.ts",
+				"**/*.test.tsx",
+				"packages/core/src/utils/is-api-error.ts"
+			],
+			"rules": { "entro-auth/no-instanceof-api-error": "off" }
+		},
+		{
+			// Test files
+			"files": [
+				"**/*.{test,spec}.{js,jsx,ts,tsx}",
+				"**/__tests__/**",
+				"**/__mocks__/**",
+				"**/test/**",
+				"**/tests/**"
+			],
+			"rules": {
+				"typescript/no-explicit-any": "off",
+				"no-unused-vars": "off",
+				"promise/always-return": "off",
+				// Vitest fixtures take their first argument as a destructuring pattern.
+				"no-empty-pattern": "off",
+				// Test helpers take whole option objects with a default on purpose.
+				"unicorn/no-object-as-default-parameter": "off",
+				// Type-aware rules commonly violated in test utilities/mocks
+				"typescript/no-unsafe-assignment": "off",
+				"typescript/no-unsafe-member-access": "off",
+				"typescript/no-unsafe-argument": "off",
+				"typescript/no-unsafe-call": "off"
+			}
+		},
+		{
+			// Type declaration files
+			"files": ["**/*.d.ts", "**/types/**/*.ts"],
+			"rules": {
+				// "warn" once typescript/no-explicit-any is on above.
+				"typescript/no-explicit-any": "off",
+				"no-unused-vars": "off",
+				// Declaration files commonly use patterns flagged by these rules
+				"typescript/no-unnecessary-type-parameters": "off",
+				"typescript/consistent-type-definitions": "off"
+			}
+		},
+		{
+			// Generated files - skip entirely
+			"files": ["**/migrations/**", "**/__generated__/**", "**/generated/**"],
+			"rules": {}
+		}
+	]
+}

@@ -6,6 +6,7 @@ describe("APIError.from", () => {
 
 	it("should keep the cause on the error and out of the serialized body", () => {
 		const cause = new Error("Connection timeout");
+		// oxlint-disable-next-line prefer-object-spread -- Object.assign keeps the extra `detail` property past ErrorOptions' excess-property check
 		const options: ErrorOptions = Object.assign(
 			{ cause },
 			{ detail: "Private detail" },

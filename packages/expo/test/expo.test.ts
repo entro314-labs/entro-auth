@@ -711,18 +711,18 @@ describe("expo", async () => {
 		let cookieHeader: string | null | undefined;
 		let expoOriginHeader: string | null | undefined;
 		let originHeader: string | null | undefined;
-		const storage = new Map<string, string>();
-
 		// Pre-populate storage with a cookie to verify it's NOT sent
-		storage.set(
-			"entro-auth_cookie",
-			JSON.stringify({
-				"entro-auth.session_token": {
-					value: "existing-token",
-					expires: new Date(Date.now() + 1000 * 60 * 60).toISOString(),
-				},
-			}),
-		);
+		const storage = new Map<string, string>([
+			[
+				"entro-auth_cookie",
+				JSON.stringify({
+					"entro-auth.session_token": {
+						value: "existing-token",
+						expires: new Date(Date.now() + 1000 * 60 * 60).toISOString(),
+					},
+				}),
+			],
+		]);
 
 		const { client } = await getTestInstance(
 			{
@@ -778,17 +778,17 @@ describe("expo", async () => {
 	it("should send cookie and expo-origin for link-social ID token requests", async () => {
 		let cookieHeader: string | null | undefined = null;
 		let expoOriginHeader: string | null | undefined = null;
-		const storage = new Map<string, string>();
-
-		storage.set(
-			"entro-auth_cookie",
-			JSON.stringify({
-				"entro-auth.session_token": {
-					value: "existing-token",
-					expires: new Date(Date.now() + 1000 * 60 * 60).toISOString(),
-				},
-			}),
-		);
+		const storage = new Map<string, string>([
+			[
+				"entro-auth_cookie",
+				JSON.stringify({
+					"entro-auth.session_token": {
+						value: "existing-token",
+						expires: new Date(Date.now() + 1000 * 60 * 60).toISOString(),
+					},
+				}),
+			],
+		]);
 
 		const { client } = await getTestInstance(
 			{
@@ -1777,14 +1777,15 @@ describe("expo session cache hydration", async () => {
 	])(
 		"does not hydrate when session.expiresAt is %s",
 		async (_label, expiresAt) => {
-			const storage = new Map<string, string>();
-			storage.set(
-				"entro-auth_session_data",
-				JSON.stringify({
-					user: { id: "u1" },
-					session: { id: "s1", expiresAt },
-				}),
-			);
+			const storage = new Map<string, string>([
+				[
+					"entro-auth_session_data",
+					JSON.stringify({
+						user: { id: "u1" },
+						session: { id: "s1", expiresAt },
+					}),
+				],
+			]);
 
 			const { client } = await getTestInstance(
 				{ plugins: [expo()], trustedOrigins: ["entro-auth://"] },

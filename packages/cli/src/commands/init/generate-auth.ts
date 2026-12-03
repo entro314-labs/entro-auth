@@ -136,6 +136,7 @@ export const generateAuthConfigCode = async ({
 			path: "@entro314labs/entro-auth",
 			isNamedImport: false,
 		},
+		// oxlint-disable-next-line unicorn/prefer-array-flat-map -- flatMap infers unknown[] from these tuple unions
 		...Object.values(plugins)
 			.map(({ auth }) => auth.imports)
 			.flat(),

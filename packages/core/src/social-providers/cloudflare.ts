@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { logger } from "../env";
 import type {
 	OAuthProvider,
@@ -199,7 +199,7 @@ export const cloudflare = (options: CloudflareOptions) => {
 				return options.getUserInfo(token);
 			}
 
-			const { data, error } = await betterFetch<CloudflareUserResponse>(
+			const { data, error } = await entroFetch<CloudflareUserResponse>(
 				options.userInfoEndpoint ?? userEndpoint,
 				{ headers: { authorization: `Bearer ${token.accessToken}` } },
 			);

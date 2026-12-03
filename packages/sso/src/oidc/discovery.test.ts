@@ -18,16 +18,16 @@ import type { OIDCDiscoveryDocument } from "./types";
 import { DiscoveryError } from "./types";
 
 vi.mock("@entro314labs/entro-auth-fetch", () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
 const { lookupMock } = vi.hoisted(() => ({ lookupMock: vi.fn() }));
 vi.mock("node:dns/promises", () => ({ lookup: lookupMock }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 
 beforeEach(() => {
-	vi.mocked(betterFetch).mockReset();
+	vi.mocked(entroFetch).mockReset();
 	lookupMock.mockReset();
 	lookupMock.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
 });
@@ -702,11 +702,11 @@ describe("OIDC Discovery", () => {
 	});
 
 	describe("fetchDiscoveryDocument", () => {
-		const mockBetterFetch = betterFetch as ReturnType<typeof vi.fn>;
+		const mockEntroFetch = entroFetch as ReturnType<typeof vi.fn>;
 
 		it("should fetch and parse valid discovery document", async () => {
 			const expectedDoc = createMockDiscoveryDocument();
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: expectedDoc,
 				error: null,
 			});
@@ -721,14 +721,14 @@ describe("OIDC Discovery", () => {
 			);
 			expect(result.token_endpoint).toBe(expectedDoc.token_endpoint);
 			expect(result.jwks_uri).toBe(expectedDoc.jwks_uri);
-			expect(mockBetterFetch).toHaveBeenCalledWith(
+			expect(mockEntroFetch).toHaveBeenCalledWith(
 				"https://idp.example.com/.well-known/openid-configuration",
 				expect.objectContaining({ method: "GET" }),
 			);
 		});
 
 		it("should throw discovery_not_found for 404 response", async () => {
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: null,
 				error: { status: 404, message: "Not Found" },
 			});
@@ -744,11 +744,11 @@ describe("OIDC Discovery", () => {
 			);
 		});
 
-		it("should throw discovery_timeout on AbortError (betterFetch throws on timeout)", async () => {
-			// betterFetch throws AbortError when timeout fires, not response.error
+		it("should throw discovery_timeout on AbortError (entroFetch throws on timeout)", async () => {
+			// entroFetch throws AbortError when timeout fires, not response.error
 			const abortError = new Error("The operation was aborted");
 			abortError.name = "AbortError";
-			mockBetterFetch.mockRejectedValueOnce(abortError);
+			mockEntroFetch.mockRejectedValueOnce(abortError);
 
 			await expect(
 				fetchDiscoveryDocument(
@@ -764,7 +764,7 @@ describe("OIDC Discovery", () => {
 
 		it("should throw discovery_timeout on HTTP 408 response", async () => {
 			// HTTP 408 comes as response.error (server responded)
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: null,
 				error: { status: 408, statusText: "Request Timeout", message: "" },
 			});
@@ -782,7 +782,7 @@ describe("OIDC Discovery", () => {
 		});
 
 		it("should throw discovery_unexpected_error for server errors", async () => {
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: null,
 				error: { status: 500, message: "Internal Server Error" },
 			});
@@ -799,7 +799,7 @@ describe("OIDC Discovery", () => {
 		});
 
 		it("should throw discovery_invalid_json for empty response", async () => {
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: null,
 				error: null,
 			});
@@ -816,8 +816,8 @@ describe("OIDC Discovery", () => {
 		});
 
 		it("should throw discovery_invalid_json for JSON parse errors", async () => {
-			// betterFetch doesn't throw SyntaxError - it falls back to raw text
-			mockBetterFetch.mockResolvedValueOnce({
+			// entroFetch doesn't throw SyntaxError - it falls back to raw text
+			mockEntroFetch.mockResolvedValueOnce({
 				data: "<!DOCTYPE html><html>Not JSON</html>",
 				error: null,
 			});
@@ -837,7 +837,7 @@ describe("OIDC Discovery", () => {
 		});
 
 		it("should throw discovery_unexpected_error for unknown errors", async () => {
-			mockBetterFetch.mockRejectedValueOnce(new Error("Network failure"));
+			mockEntroFetch.mockRejectedValueOnce(new Error("Network failure"));
 
 			await expect(
 				fetchDiscoveryDocument(
@@ -852,7 +852,7 @@ describe("OIDC Discovery", () => {
 	});
 
 	describe("discoverOIDCConfig (integration)", () => {
-		const mockBetterFetch = betterFetch as ReturnType<typeof vi.fn>;
+		const mockEntroFetch = entroFetch as ReturnType<typeof vi.fn>;
 		const issuer = "https://idp.example.com";
 		const isTrustedOrigin = vi.fn().mockReturnValue(true);
 
@@ -864,7 +864,7 @@ describe("OIDC Discovery", () => {
 				jwks_uri: `${issuer}/.well-known/jwks.json`,
 				userinfo_endpoint: `${issuer}/userinfo`,
 			});
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: discoveryDoc,
 				error: null,
 			});
@@ -889,7 +889,7 @@ describe("OIDC Discovery", () => {
 				token_endpoint: `${issuer}/oauth2/token`,
 				jwks_uri: `${issuer}/.well-known/jwks.json`,
 			});
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: discoveryDoc,
 				error: null,
 			});
@@ -912,7 +912,7 @@ describe("OIDC Discovery", () => {
 
 		it("should use custom discovery endpoint if provided", async () => {
 			const customEndpoint = `${issuer}/custom/.well-known/openid-configuration`;
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: createMockDiscoveryDocument({ issuer }),
 				error: null,
 			});
@@ -924,7 +924,7 @@ describe("OIDC Discovery", () => {
 			});
 
 			expect(result.discoveryEndpoint).toBe(customEndpoint);
-			expect(mockBetterFetch).toHaveBeenCalledWith(
+			expect(mockEntroFetch).toHaveBeenCalledWith(
 				customEndpoint,
 				expect.any(Object),
 			);
@@ -932,7 +932,7 @@ describe("OIDC Discovery", () => {
 
 		it("should use discovery endpoint from existing config", async () => {
 			const existingEndpoint = `${issuer}/tenant/.well-known/openid-configuration`;
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: createMockDiscoveryDocument({ issuer }),
 				error: null,
 			});
@@ -946,14 +946,14 @@ describe("OIDC Discovery", () => {
 			});
 
 			expect(result.discoveryEndpoint).toBe(existingEndpoint);
-			expect(mockBetterFetch).toHaveBeenCalledWith(
+			expect(mockEntroFetch).toHaveBeenCalledWith(
 				existingEndpoint,
 				expect.any(Object),
 			);
 		});
 
 		it("should throw on issuer mismatch", async () => {
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: createMockDiscoveryDocument({
 					issuer: "https://evil.example.com",
 				}),
@@ -970,7 +970,7 @@ describe("OIDC Discovery", () => {
 		});
 
 		it("should throw on missing required fields", async () => {
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: {
 					issuer,
 					authorization_endpoint: `${issuer}/authorize`,
@@ -988,7 +988,7 @@ describe("OIDC Discovery", () => {
 		});
 
 		it("should throw discovery_not_found when endpoint doesn't exist", async () => {
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: null,
 				error: { status: 404, message: "Not Found" },
 			});
@@ -1004,7 +1004,7 @@ describe("OIDC Discovery", () => {
 
 		it("should include scopes_supported in hydrated config", async () => {
 			const scopes = ["openid", "profile", "email", "offline_access", "custom"];
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: createMockDiscoveryDocument({
 					issuer,
 					scopes_supported: scopes,
@@ -1018,7 +1018,7 @@ describe("OIDC Discovery", () => {
 		});
 
 		it("should handle discovery document without optional fields", async () => {
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: {
 					issuer,
 					authorization_endpoint: `${issuer}/authorize`,
@@ -1041,7 +1041,7 @@ describe("OIDC Discovery", () => {
 
 		it("should keep all existing config fields and only fill missing ones from discovery", async () => {
 			const discoveryDoc = createMockDiscoveryDocument({ issuer });
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: discoveryDoc,
 				error: null,
 			});
@@ -1079,7 +1079,7 @@ describe("OIDC Discovery", () => {
 		});
 
 		it("should default to client_secret_basic when IdP only supports methods we don't support", async () => {
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: {
 					issuer,
 					authorization_endpoint: `${issuer}/authorize`,
@@ -1095,7 +1095,7 @@ describe("OIDC Discovery", () => {
 		});
 
 		it("should select private_key_jwt from discovery when it is the only supported method", async () => {
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: {
 					issuer,
 					authorization_endpoint: `${issuer}/authorize`,
@@ -1119,7 +1119,7 @@ describe("OIDC Discovery", () => {
 				jwks_uri: `${issuer}/.well-known/jwks.json`,
 				userinfo_endpoint: `${issuer}/userinfo`,
 			});
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: discoveryDoc,
 				error: null,
 			});
@@ -1146,7 +1146,7 @@ describe("OIDC Discovery", () => {
 
 		it("should handle discovery document with extra unknown fields and missing optional fields", async () => {
 			// Scenario: IdP returns extra vendor-specific fields and omits all optional fields
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: {
 					// Only required fields
 					issuer,
@@ -1207,7 +1207,7 @@ describe("OIDC Discovery", () => {
 				jwks_uri: `${issuer}/.well-known/jwks.json`,
 				userinfo_endpoint: `${issuer}/userinfo`,
 			});
-			mockBetterFetch.mockResolvedValueOnce({
+			mockEntroFetch.mockResolvedValueOnce({
 				data: discoveryDoc,
 				error: null,
 			});
@@ -1245,7 +1245,7 @@ describe("ensureRuntimeDiscovery", () => {
 	const mockDiscoveryDoc = createMockDiscoveryDocument();
 
 	beforeEach(() => {
-		vi.mocked(betterFetch).mockResolvedValue({
+		vi.mocked(entroFetch).mockResolvedValue({
 			data: mockDiscoveryDoc,
 			error: null,
 		});
@@ -1264,7 +1264,7 @@ describe("ensureRuntimeDiscovery", () => {
 			isTrustedOrigin,
 		);
 		expect(result).toBe(completeConfig);
-		expect(betterFetch).not.toHaveBeenCalled();
+		expect(entroFetch).not.toHaveBeenCalled();
 	});
 
 	it("hydrates missing endpoints when discovery is needed", async () => {
@@ -1293,7 +1293,7 @@ describe("ensureRuntimeDiscovery", () => {
 	});
 
 	it("throws when discovery fails", async () => {
-		vi.mocked(betterFetch).mockResolvedValue({
+		vi.mocked(entroFetch).mockResolvedValue({
 			data: null,
 			error: { message: "Network error" },
 		});
@@ -1323,7 +1323,7 @@ describe("ensureRuntimeDiscovery", () => {
 		).rejects.toThrow(
 			expect.objectContaining({ code: "discovery_private_host" }),
 		);
-		expect(betterFetch).not.toHaveBeenCalled();
+		expect(entroFetch).not.toHaveBeenCalled();
 	});
 });
 
@@ -1495,7 +1495,7 @@ describe("resolved-address guard", () => {
 
 describe("fetchDiscoveryDocument redirect handling", () => {
 	it("disables automatic redirect following", async () => {
-		vi.mocked(betterFetch).mockResolvedValueOnce({
+		vi.mocked(entroFetch).mockResolvedValueOnce({
 			data: createMockDiscoveryDocument(),
 			error: null,
 		});
@@ -1504,7 +1504,7 @@ describe("fetchDiscoveryDocument redirect handling", () => {
 			undefined,
 			() => true,
 		);
-		expect(betterFetch).toHaveBeenCalledWith(
+		expect(entroFetch).toHaveBeenCalledWith(
 			"https://idp.example.com/.well-known/openid-configuration",
 			expect.objectContaining({ redirect: "manual" }),
 		);
@@ -1514,7 +1514,7 @@ describe("fetchDiscoveryDocument redirect handling", () => {
 	 * @see https://github.com/better-auth/better-auth/issues/10052
 	 */
 	it("rejects redirect responses after using manual redirect mode", async () => {
-		vi.mocked(betterFetch).mockResolvedValueOnce({
+		vi.mocked(entroFetch).mockResolvedValueOnce({
 			data: null,
 			error: { status: 302, statusText: "Found", message: "Found" },
 		});

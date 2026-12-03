@@ -1,18 +1,18 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { RobloxProfile } from "./roblox";
 import { roblox } from "./roblox";
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 
 describe("roblox.getUserInfo", () => {
 	it("uses the user ID in the placeholder email", async () => {
-		mockedBetterFetch.mockResolvedValue({
+		mockedEntroFetch.mockResolvedValue({
 			data: {
 				sub: "roblox-user-1",
 				preferred_username: "builderman",
@@ -40,7 +40,7 @@ describe("roblox.getUserInfo", () => {
 describe("Roblox userinfo claims", () => {
 	it("accepts a subject-only response without the profile scope", async () => {
 		const profile = { sub: "roblox-user-1" } satisfies RobloxProfile;
-		mockedBetterFetch.mockResolvedValue({ data: profile, error: null });
+		mockedEntroFetch.mockResolvedValue({ data: profile, error: null });
 		const provider = roblox({
 			clientId: "roblox-app",
 			clientSecret: "roblox-secret",
@@ -93,7 +93,7 @@ describe("Roblox userinfo claims", () => {
 				nickname: "Builderman",
 				picture,
 			} satisfies RobloxProfile;
-			mockedBetterFetch.mockResolvedValue({ data: profile, error: null });
+			mockedEntroFetch.mockResolvedValue({ data: profile, error: null });
 			const mapProfileToUser = vi.fn((rawProfile: RobloxProfile) => {
 				expect(rawProfile).toEqual(profile);
 				return {};

@@ -572,7 +572,7 @@ async function assertClientLinkedToResources(
 		model: modelName,
 		where: [{ field: "clientId", value: clientId }],
 	});
-	const linkedSet = new Set(links?.map((l) => l.resourceId) ?? []);
+	const linkedSet = new Set(links?.map((l) => l.resourceId));
 	const unlinked = resources.filter(
 		(resource) => !linkedSet.has(resource.identifier),
 	);
@@ -728,7 +728,7 @@ export async function getResource(
 
 	if (opts.cachedResources?.has(identifier)) {
 		const cached = resourceCache.get(identifier);
-		if (cached) return Object.assign({}, cached);
+		if (cached) return { ...cached };
 	}
 
 	const dbResource = await ctx.context.adapter.findOne<OAuthResource>({
@@ -737,7 +737,7 @@ export async function getResource(
 	});
 
 	if (dbResource && opts.cachedResources?.has(identifier)) {
-		resourceCache.set(identifier, Object.assign({}, dbResource));
+		resourceCache.set(identifier, { ...dbResource });
 	}
 	return dbResource;
 }

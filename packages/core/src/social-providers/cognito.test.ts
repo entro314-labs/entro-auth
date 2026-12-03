@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { exportJWK, generateKeyPair, SignJWT, UnsecuredJWT } from "jose";
 import {
 	assertType,
@@ -14,10 +14,10 @@ import type { CognitoProfile } from "./cognito";
 import { cognito } from "./cognito";
 
 vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
-	betterFetch: vi.fn(),
+	entroFetch: vi.fn(),
 }));
 
-const mockedBetterFetch = vi.mocked(betterFetch);
+const mockedEntroFetch = vi.mocked(entroFetch);
 const options = {
 	clientId: "cognito-client",
 	clientSecret: "cognito-secret",
@@ -33,7 +33,7 @@ const options = {
  */
 describe("Cognito profile verification", () => {
 	beforeEach(() => {
-		mockedBetterFetch.mockReset();
+		mockedEntroFetch.mockReset();
 	});
 
 	it.each([
@@ -50,7 +50,7 @@ describe("Cognito profile verification", () => {
 			phone_number: "+12065551212",
 			phone_number_verified: "false",
 		} satisfies CognitoProfile;
-		mockedBetterFetch.mockResolvedValueOnce({ data: profile, error: null });
+		mockedEntroFetch.mockResolvedValueOnce({ data: profile, error: null });
 		const result = await cognito(options).getUserInfo({ accessToken: "token" });
 
 		expect(result?.user.emailVerified).toBe(verified);
@@ -79,7 +79,7 @@ describe("Cognito profile verification", () => {
 
 	it("lets profile mapping supply missing attributes", async () => {
 		const profile = { sub: "cognito-user" } satisfies CognitoProfile;
-		mockedBetterFetch.mockResolvedValueOnce({ data: profile, error: null });
+		mockedEntroFetch.mockResolvedValueOnce({ data: profile, error: null });
 		const result = await cognito({
 			...options,
 			mapProfileToUser(claims) {
@@ -109,7 +109,7 @@ describe("Cognito profile verification", () => {
 			email_verified: "true",
 			"custom:department": "engineering",
 		} satisfies CognitoProfile;
-		mockedBetterFetch.mockResolvedValueOnce({ data: profile, error: null });
+		mockedEntroFetch.mockResolvedValueOnce({ data: profile, error: null });
 		const mapProfileToUser = vi.fn((claims: CognitoProfile) => {
 			expect(claims.email_verified).toBe("true");
 			return { name: "Mapped User", emailVerified: false };
@@ -164,7 +164,7 @@ it.each(["cognito-idp", "issuer-cognito-idp", "other-pool"])(
 			kid: "cognito-key",
 			alg: "RS256",
 		};
-		mockedBetterFetch.mockResolvedValueOnce({
+		mockedEntroFetch.mockResolvedValueOnce({
 			data: { keys: [publicJWK] },
 			error: null,
 		});
@@ -178,8 +178,8 @@ it.each(["cognito-idp", "issuer-cognito-idp", "other-pool"])(
 		expect(await verifyProviderIdToken(cognito(options), token)).toBe(
 			host !== "other-pool",
 		);
-		expect(mockedBetterFetch).toHaveBeenCalledOnce();
-		expect(mockedBetterFetch.mock.calls[0]?.[0]).toBe(
+		expect(mockedEntroFetch).toHaveBeenCalledOnce();
+		expect(mockedEntroFetch.mock.calls[0]?.[0]).toBe(
 			`${trustedIssuer}/.well-known/jwks.json`,
 		);
 	},

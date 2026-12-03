@@ -1,7 +1,7 @@
 import type { ClientFetchOption } from "@entro314labs/entro-auth-core";
 import type {
-	BetterFetch,
-	BetterFetchError,
+	EntroFetch,
+	EntroFetchError,
 } from "@entro314labs/entro-auth-fetch";
 import type { PreinitializedWritableAtom } from "nanostores";
 import { onMount } from "nanostores";
@@ -14,7 +14,7 @@ const isServer = () => typeof window === "undefined";
 
 export type AuthQueryState<T> = {
 	data: null | T;
-	error: null | BetterFetchError;
+	error: null | EntroFetchError;
 	isPending: boolean;
 	isRefetching: boolean;
 	refetch: (
@@ -42,12 +42,12 @@ export const useAuthQuery = <T>(
 		| PreinitializedWritableAtom<any>
 		| PreinitializedWritableAtom<any>[],
 	path: string,
-	$fetch: BetterFetch,
+	$fetch: EntroFetch,
 	options?:
 		| (
 				| ((value: {
 						data: null | T;
-						error: null | BetterFetchError;
+						error: null | EntroFetchError;
 						isPending: boolean;
 				  }) => ClientFetchOption)
 				| ClientFetchOption

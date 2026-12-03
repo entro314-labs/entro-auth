@@ -7,7 +7,7 @@ import type {
 	EntroAuthClientPlugin,
 } from "@entro314labs/entro-auth-core";
 import { isSafeUrlScheme } from "@entro314labs/entro-auth-core/utils/url";
-import type { BetterFetch } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetch } from "@entro314labs/entro-auth-fetch";
 import { PACKAGE_VERSION } from "../../version";
 
 declare global {
@@ -245,7 +245,7 @@ export const oneTapClient = (options: GoogleOneTapOptions) => {
 			},
 		],
 		getActions: (
-			$fetch: BetterFetch,
+			$fetch: EntroFetch,
 			_$store: ClientStore,
 			_options: EntroAuthClientOptions | undefined,
 		) => {

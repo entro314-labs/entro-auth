@@ -1,4 +1,4 @@
-import type { BetterFetchOption } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchOption } from "@entro314labs/entro-auth-fetch";
 import type { JWTPayload } from "jose";
 import type { AwaitableFunction } from "../types";
 import type { ProviderOptions } from "./index";
@@ -52,7 +52,7 @@ interface ValidateAuthorizationCodeInput extends AuthorizationCodeRequestInput {
 	 *
 	 * @default globalThis.fetch
 	 */
-	fetch?: BetterFetchOption["customFetchImpl"];
+	fetch?: EntroFetchOption["customFetchImpl"];
 }
 
 export async function authorizationCodeRequest({

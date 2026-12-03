@@ -3276,7 +3276,7 @@ describe("account resolution in stateless mode", async () => {
 		const accountCookieName = (await authA.$context).authCookies.accountData
 			.name;
 		const mixed: Jar = new Map(a.jar);
-		for (const key of [...mixed.keys()]) {
+		for (const key of mixed.keys()) {
 			if (key.startsWith(accountCookieName)) mixed.delete(key);
 		}
 		for (const [key, value] of b.jar) {
@@ -3324,7 +3324,7 @@ describe("account resolution in stateless mode", async () => {
 		const { jar } = await signIn(authA);
 		const accountCookieName = (await authA.$context).authCookies.accountData
 			.name;
-		for (const key of [...jar.keys()]) {
+		for (const key of jar.keys()) {
 			if (key.startsWith(accountCookieName)) jar.delete(key);
 		}
 

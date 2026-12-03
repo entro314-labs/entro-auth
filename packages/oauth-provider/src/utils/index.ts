@@ -429,7 +429,7 @@ export async function getClient(
 	const trustedClientCache = getTrustedClientCache(options);
 	const trustedClient = trustedClientCache.get(clientId);
 	if (trustedClient && !trustedClient.clientDiscoveryId) {
-		return Object.assign({}, trustedClient);
+		return { ...trustedClient };
 	}
 
 	let dbClient = await ctx.context.adapter.findOne<SchemaClient<Scope[]>>({
@@ -448,7 +448,7 @@ export async function getClient(
 		if (!dbClient) return null;
 	} else if (dbClient) {
 		if (options.cachedTrustedClients?.has(clientId)) {
-			trustedClientCache.set(clientId, Object.assign({}, dbClient));
+			trustedClientCache.set(clientId, { ...dbClient });
 		}
 		return dbClient;
 	} else {
@@ -655,7 +655,7 @@ export async function getStoredToken(
 
 /**
  * Re-reads a request's raw `application/x-www-form-urlencoded` body, keeping
- * every value of a repeated key. better-call's form-body parser keeps only the
+ * every value of a repeated key. entro-auth-call's form-body parser keeps only the
  * last one, so `resource=https://a&resource=https://b` reaches the handler as
  * `{ resource: "https://b" }`. Query strings are unaffected: the router keeps
  * repeated query keys as arrays.

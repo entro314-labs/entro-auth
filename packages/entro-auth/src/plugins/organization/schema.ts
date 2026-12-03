@@ -1,5 +1,8 @@
 import type { Prettify } from "@entro314labs/entro-auth-call";
-import type { EntroAuthPluginDBSchema } from "@entro314labs/entro-auth-core/db";
+import type {
+	EntroAuthPluginDBSchema,
+	DBFieldAttribute,
+} from "@entro314labs/entro-auth-core/db";
 import { generateId } from "@entro314labs/entro-auth-core/utils/id";
 import * as z from "zod";
 import type {
@@ -406,8 +409,6 @@ export type InvitationAsRead<T> = T extends unknown
 			[K in keyof T]: K extends "status" ? InvitationStatus | "expired" : T[K];
 		}
 	: never;
-
-import type { DBFieldAttribute } from "@entro314labs/entro-auth-core/db";
 
 type InferAdditionalFieldsOutput<
 	SchemaName extends string,

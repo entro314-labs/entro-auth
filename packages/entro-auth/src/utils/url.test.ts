@@ -73,6 +73,7 @@ describe("getBaseURL", () => {
 
 		it("should reject null bytes in X-Forwarded-Host", () => {
 			expect(() => {
+				// oxlint-disable-next-line no-new -- the test asserts that constructing the Request throws
 				new Request("http://localhost:3000/test", {
 					headers: {
 						"x-forwarded-host": "evil.com\u0000.example.com",

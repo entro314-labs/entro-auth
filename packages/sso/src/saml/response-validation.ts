@@ -15,8 +15,8 @@ function errorRedirectUrl(
 		return url.toString();
 	} catch {
 		const hashIdx = base.indexOf("#");
-		const path = hashIdx >= 0 ? base.slice(0, hashIdx) : base;
-		const hash = hashIdx >= 0 ? base.slice(hashIdx + 1) : undefined;
+		const path = hashIdx !== -1 ? base.slice(0, hashIdx) : base;
+		const hash = hashIdx !== -1 ? base.slice(hashIdx + 1) : undefined;
 		const separator = path.includes("?") ? "&" : "?";
 		const query = `error=${encodeURIComponent(error)}&error_description=${encodeURIComponent(description)}`;
 		return `${path}${separator}${query}${hash ? `#${hash}` : ""}`;

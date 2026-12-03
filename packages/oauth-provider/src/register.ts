@@ -269,7 +269,7 @@ function getRawHttpHostname(redirectUri: string): string | null {
 	const hostAndPort = authority.slice(authority.lastIndexOf("@") + 1);
 	if (hostAndPort.startsWith("[")) {
 		const bracketEnd = hostAndPort.indexOf("]");
-		return bracketEnd < 0
+		return bracketEnd === -1
 			? null
 			: hostAndPort.slice(0, bracketEnd + 1).toLowerCase();
 	}
@@ -495,13 +495,11 @@ export async function registerEndpoint(
 			);
 	const isTokenAuthorized = Boolean(tokenAuthorization);
 
-	if (
-		!(
-			session ||
-			isTokenAuthorized ||
-			opts.allowUnauthenticatedClientRegistration
-		)
-	) {
+	if (!(
+		session ||
+		isTokenAuthorized ||
+		opts.allowUnauthenticatedClientRegistration
+	)) {
 		// No session, no token, and open registration disabled. A presented but
 		// invalid token already threw above, so this is the no-credentials case:
 		// answer with a bare RFC 6750 §3.1 Bearer challenge and no error code.
@@ -1050,7 +1048,7 @@ export function assertPostLogoutRedirectOrigins(
 ) {
 	if (!postLogoutRedirectUris?.length) return;
 	const allowedOrigins = new Set(
-		allowedOriginUris.map(redirectOriginKey).filter((key) => key),
+		allowedOriginUris.map(redirectOriginKey).filter(Boolean),
 	);
 	for (const uri of postLogoutRedirectUris) {
 		const key = redirectOriginKey(uri);
@@ -1764,7 +1762,7 @@ export async function createOAuthClientEndpoint(
 		);
 	}
 	const requestedResources = settings?.admin ? metadata.resources : undefined;
-	for (const identifier of new Set(requestedResources ?? [])) {
+	for (const identifier of new Set(requestedResources)) {
 		await assertResourcePrivileges(ctx, session, opts, "link", identifier);
 	}
 	const registrationInput: CreateOAuthClientRegistrationInput = {
@@ -1859,7 +1857,8 @@ export function oauthToSchema(
 				toExpJWT(_expiresAt, Math.floor(Date.now() / 1000)) * 1000,
 			);
 			// A number too large for a Date yields an invalid date instead of throwing
-			if (Number.isNaN(expiresAt.getTime())) throw new RangeError();
+			if (Number.isNaN(expiresAt.getTime()))
+				throw new RangeError("Invalid date");
 		} catch {
 			throw new APIError("BAD_REQUEST", {
 				error: "invalid_client_metadata",

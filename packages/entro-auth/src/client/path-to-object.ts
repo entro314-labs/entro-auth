@@ -8,7 +8,7 @@ import type {
 	EntroAuthClientOptions,
 } from "@entro314labs/entro-auth-core";
 import type { SocialProviderList } from "@entro314labs/entro-auth-core/social-providers";
-import type { BetterFetchResponse } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchResponse } from "@entro314labs/entro-auth-fetch";
 import type {
 	HasRequiredKeys,
 	IsAny,
@@ -264,7 +264,7 @@ export type InferRoute<API, COpts extends EntroAuthClientOptions> =
 													FetchOptions?,
 												]
 									) => Promise<
-										BetterFetchResponse<
+										EntroFetchResponse<
 											T["options"]["metadata"] extends {
 												CUSTOM_SESSION: boolean;
 											}

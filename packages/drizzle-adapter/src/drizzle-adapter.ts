@@ -782,13 +782,10 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 								where: clause,
 								columns:
 									select?.length && select.length > 0
-										? select.reduce(
-												(acc, field) => {
-													acc[getFieldName({ model: modelKey, field })] = true;
-													return acc;
-												},
-												{} as Record<string, boolean>,
-											)
+										? select.reduce<Record<string, boolean>>((acc, field) => {
+												acc[getFieldName({ model: modelKey, field })] = true;
+												return acc;
+											}, {})
 										: undefined,
 								with: includes,
 							});
@@ -903,13 +900,10 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 								with: includes,
 								columns:
 									select?.length && select.length > 0
-										? select.reduce(
-												(acc, field) => {
-													acc[getFieldName({ model: modelKey, field })] = true;
-													return acc;
-												},
-												{} as Record<string, boolean>,
-											)
+										? select.reduce<Record<string, boolean>>((acc, field) => {
+												acc[getFieldName({ model: modelKey, field })] = true;
+												return acc;
+											}, {})
 										: undefined,
 								limit: limit ?? 100,
 								offset: offset ?? 0,
@@ -1170,7 +1164,7 @@ export const drizzleAdapter = (db: DB, config: DrizzleAdapterConfig) => {
 			adapterName: "Drizzle Adapter",
 			usePlural: config.usePlural ?? false,
 			debugLogs: config.debugLogs ?? false,
-			supportsUUIDs: config.provider === "pg" ? true : false,
+			supportsUUIDs: config.provider === "pg",
 			// All providers generate schemas where Drizzle handles JSON serialization:
 			//   - PostgreSQL: native `jsonb` column.
 			//   - MySQL: `json()` column (Drizzle stringifies the driver value).

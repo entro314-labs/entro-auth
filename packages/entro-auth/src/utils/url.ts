@@ -176,7 +176,7 @@ export function getBaseURL(
 		) {
 			try {
 				return withPath(`${fromRequestProto}://${fromRequest}`, path);
-			} catch (_error) {}
+			} catch {}
 		}
 	}
 

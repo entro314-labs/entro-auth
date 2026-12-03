@@ -231,7 +231,7 @@ export const testAdapter = async ({
 						);
 
 						const dash = "─";
-						const separator = `${dash.repeat(80)}`;
+						const separator = dash.repeat(80);
 
 						console.log(`\n${TTY_COLORS.fg.cyan}${separator}`);
 						console.log(

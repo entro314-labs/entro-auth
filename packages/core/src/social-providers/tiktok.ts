@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type {
 	OAuthProvider,
 	ProviderOptions,
@@ -209,7 +209,7 @@ export const tiktok = (options: TiktokOptions) => {
 				"display_name",
 				"username",
 			];
-			const { data: profile, error } = await betterFetch<TiktokProfile>(
+			const { data: profile, error } = await entroFetch<TiktokProfile>(
 				appendQueryParams(
 					options.userInfoEndpoint ??
 						"https://open.tiktokapis.com/v2/user/info/",

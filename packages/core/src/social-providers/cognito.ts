@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { decodeJwt, importJWK } from "jose";
 import { logger } from "../env";
 import { APIError, EntroAuthError } from "../error";
@@ -226,7 +226,7 @@ export const cognito = (options: CognitoOptions) => {
 
 			if (token.accessToken) {
 				try {
-					const { data: userInfo } = await betterFetch<CognitoProfile>(
+					const { data: userInfo } = await entroFetch<CognitoProfile>(
 						userInfoEndpoint,
 						{
 							headers: {

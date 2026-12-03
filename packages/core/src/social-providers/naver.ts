@@ -1,4 +1,4 @@
-import { betterFetch } from "@entro314labs/entro-auth-fetch";
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,
@@ -84,7 +84,7 @@ export const naver = (options: NaverOptions) => {
 			if (options.getUserInfo) {
 				return options.getUserInfo(token);
 			}
-			const { data: profile, error } = await betterFetch<NaverProfile>(
+			const { data: profile, error } = await entroFetch<NaverProfile>(
 				options.userInfoEndpoint ?? "https://openapi.naver.com/v1/nid/me",
 				{
 					headers: {

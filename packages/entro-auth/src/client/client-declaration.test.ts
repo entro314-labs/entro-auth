@@ -170,7 +170,7 @@ authClient.useSession();
 			const err = error as { stdout?: string; stderr?: string };
 			const output = `${err.stdout ?? ""}${err.stderr ?? ""}`;
 			expect(output).not.toContain("TS2742");
-			throw new Error(output);
+			throw new Error(output, { cause: error });
 		} finally {
 			cleanup();
 		}

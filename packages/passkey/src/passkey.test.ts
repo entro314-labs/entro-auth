@@ -484,7 +484,7 @@ describe("passkey", async () => {
 	/**
 	 * @see https://github.com/better-auth/better-auth/issues/9012
 	 */
-	it("should keep an APIError from another copy of better-call during registration", async () => {
+	it("should keep an APIError from another copy of entro-auth-call during registration", async () => {
 		const {
 			auth: preAuth,
 			client: preAuthClient,
@@ -527,7 +527,7 @@ describe("passkey", async () => {
 		serverMocks.verifyRegistrationResponse.mockResolvedValue(
 			mockRegistrationVerification,
 		);
-		// Stands in for an APIError from a second better-call install, such as
+		// Stands in for an APIError from a second entro-auth-call install, such as
 		// one a session hook throws, which fails `instanceof` against this copy.
 		const foreignAPIError = Object.assign(new Error("session blocked"), {
 			name: "APIError",
@@ -1555,7 +1555,7 @@ describe("passkey ceremony and identity gating", async () => {
 		const verifications = await context.adapter.findMany<Verification>({
 			model: "verification",
 		});
-		const challenge = verifications[verifications.length - 1];
+		const challenge = verifications.at(-1);
 		assert(challenge);
 		const parsed = JSON.parse(challenge.value);
 		await context.adapter.update({
@@ -1764,7 +1764,7 @@ describe("passkey expirationTime per-request", () => {
 			model: "verification",
 		});
 
-		const passkeyVerification = verifications[verifications.length - 1];
+		const passkeyVerification = verifications.at(-1);
 		assert(passkeyVerification);
 
 		const currentTime = Date.now();
@@ -1791,7 +1791,7 @@ describe("passkey expirationTime per-request", () => {
 			model: "verification",
 		});
 
-		const passkeyVerification = verifications[verifications.length - 1];
+		const passkeyVerification = verifications.at(-1);
 		assert(passkeyVerification);
 
 		const currentTime = Date.now();
@@ -1821,11 +1821,11 @@ describe("passkey user verification policy", () => {
 	) {
 		const instance = await getTestInstance({
 			plugins: [
-				passkey({
-					...(userVerification
+				passkey(
+					userVerification
 						? { authenticatorSelection: { userVerification } }
-						: {}),
-				}),
+						: {},
+				),
 			],
 		});
 		const { headers, user } = await instance.signInWithTestUser();

@@ -833,10 +833,8 @@ export const getOrgAdapter = <O extends OrganizationOptions>(
 							]
 						: []),
 				],
-				join: {
-					// In the future when `join` support is better, we can apply the `membershipLimit` here. Right now we're just querying 100.
-					...(includeTeamMembers ? { teamMember: true } : {}),
-				},
+				// In the future when `join` support is better, we can apply the `membershipLimit` here. Right now we're just querying 100.
+				join: includeTeamMembers ? { teamMember: true } : {},
 			});
 			if (!result) {
 				return null;
