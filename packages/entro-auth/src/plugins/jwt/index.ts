@@ -233,11 +233,17 @@ export const jwt = <O extends JwtOptions>(options?: O) => {
 							? (keyPairConfig as { crv: string }).crv
 							: undefined
 						: undefined;
+					const defaultAlg = getDefaultKeyAlg(options);
 					return ctx.json({
 						keys: keys.map((keySet) => {
+							const alg = keySet.alg ?? defaultAlg;
+							// The configured curve belongs to the primary algorithm only, not
+							// to a key minted for another one in `keyPairConfigs`.
+							const crv =
+								keySet.crv ?? (alg === defaultAlg ? defaultCrv : undefined);
 							return {
-								alg: keySet.alg ?? getDefaultKeyAlg(options),
-								crv: keySet.crv ?? defaultCrv,
+								alg,
+								...(crv ? { crv } : {}),
 								...JSON.parse(keySet.publicKey),
 								kid: keySet.id,
 							};
