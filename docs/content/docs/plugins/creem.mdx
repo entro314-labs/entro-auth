@@ -4,6 +4,10 @@ title: Creem
 description: Entro Auth plugin for Creem checkouts, subscriptions, and access control.
 ---
 
+<Callout type="warn">
+  `@creem_io/better-auth` is built for Better Auth and names `better-auth` as a peer dependency. It has not been tested with Entro Auth, whose package has another name.
+</Callout>
+
 [Creem](https://creem.io) is a Merchant of Record for developers who sell software globally. Payments, subscriptions, tax compliance, chargebacks, revenue splits, payouts. All handled. You focus on your product.
 
 The `@creem_io/better-auth` plugin connects Creem to your Entro Auth users. It adds session-aware endpoints for checkout, the customer portal, subscriptions, and transaction history. Verified webhooks keep subscription state in your database and call your own access callbacks.
@@ -557,7 +561,7 @@ The per-event callbacks are listed under [Event callbacks](#event-callbacks).
 
 ## Resources
 
-* [Creem Entro Auth documentation](https://docs.creem.io/code/sdks/better-auth)
+* [Creem's Better Auth documentation](https://docs.creem.io/code/sdks/better-auth)
 * [2.0 migration guide](https://docs.creem.io/code/sdks/better-auth/migration)
 * [Plugin source](https://github.com/armitage-labs/creem/tree/main/packages/integrations/better-auth) and [issue tracker](https://github.com/armitage-labs/creem/issues)
 * [Creem dashboard](https://creem.io/dashboard), with in-app live chat
