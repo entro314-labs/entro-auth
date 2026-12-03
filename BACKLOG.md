@@ -2,13 +2,30 @@
 
 Known limits that were looked at and left, with what would have to change to lift them.
 
-## Upstream sync (2026-11-26)
+## Upstream sync (2026-12-03)
 
-`main` holds Better Auth's `next` through `42ca3f251`, plus `fcd3cbf4a` (#12975) from its `main`. The next sync starts from there: rename both trees with `scripts/entro-rename.mjs` and merge the difference, since `next` carries merged forms of the fixes made on `main` and single picks conflict with each other.
+`main` holds Better Auth's `next` through `84f662321` (its 1.8.0-beta.12), plus #13027, #13047 and #13048 from its `main`.
 
-- The branches `upstream-base` and `upstream-renamed` were not moved; they still stand at the sync before this one.
+Both sync branches moved with it, which they had not at the sync before:
+
+- `upstream-base` (`4638e18fa`) is upstream as upstream names things: `next`, the seven commits of its pull requests #12864, #12912 and #12932, which were still open on 2026-12-03, and the three fixes from its `main`.
+- `upstream-renamed` (`9454cce55`) is what `scripts/entro-rename.mjs` makes of that tree.
+
+The next sync: merge upstream's `next` into `upstream-base` and pick what its `main` has that `next` has not; regenerate `upstream-renamed`; then, for each commit that is new, run the script on the tree before it and the tree after it, wrap the two trees in commits (`git commit-tree`) and `git cherry-pick -n` the second onto `main`. `main` takes no merge, since its imports are sorted differently, and single upstream commits conflict with each other, since `next` carries merged forms of what was fixed on `main`.
+
+- A commit in the scratch checkout of either branch runs upstream's hooks: install there first (`pnpm install --frozen-lockfile --ignore-scripts`), and delete `e2e/adapter/test/prisma-adapter/.tmp` before `git add -A`.
+- Where the merge into `upstream-base` conflicts, upstream's side is the one to take, except in the files of the open pull requests. Afterwards `git diff upstream/next` must list only those files: this time it also listed fourteen changesets upstream had consumed and a test block written twice.
+- An upstream test that uses the Prisma adapter is ported, not dropped: #13047 and #13048 each got a stand-in adapter that fails as Prisma's does.
+- Nothing else in `next` since `42ca3f251` was source: its one source change was #12975, here already. Left out as not this fork's: the beta.12 release itself, the Prisma generator (#13020), `CODEOWNERS` and the workflows.
+- Left for the owner, who chooses the tooling here: Node 26 as the default (#13031), pnpm's `projectScopedOptionalPeers` (#13025, which rewrites the whole lockfile) and upstream's development dependency bump (#13032).
 - Upstream's `replaceSession` (#12955) is left out on purpose: two-factor here renews the session in place.
-- The tests that need the Docker Postgres and MySQL databases were run after the sync and pass.
+- Upstream pull requests that were open on 2026-12-03 and touch code this fork ships, none taken: #13030 (a verification code another request replaced), #13012 (OAuth state consumed atomically), #12989 (the delete-account token), #12987 (tokens for banned users), #12980 (OTP attempts counted in place), #13052 and #13057 (database failures answered as 401), #13037 and #12992 (refresh tokens of the OAuth provider), #13034, #13033 and #12994 (the Drizzle adapter, whose 0.x form upstream fixes and this fork does not ship).
+
+### Addresses the rename had changed
+
+Found at this sync: the script renamed inside addresses that belong to other people. About seventy in the docs led nowhere (community packages' repositories and guides), four embedded examples pointed at `github.com/entro-auth`, an account nobody holds, and the main package's README showed npm badges for an unscoped `entro-auth`. Fixed on `main` and in the script: an address on a host that is not a placeholder is kept as upstream wrote it, up to its query, and the npm badge and download addresses take the published name.
+
+Still as upstream wrote them, by the script's own rule: the main package's README carries upstream's banner, its Discord and site links and its star count, and link texts such as `nuxt-modules/entro-auth` name a repository that is called otherwise.
 
 ## Found by moving the remaining Clerk applications over (from 2026-11-28)
 
