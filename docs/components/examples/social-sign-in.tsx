@@ -8,6 +8,7 @@ import { authenticationIcons } from "@/components/icons/authentication";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
+import type { CardCopy } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { Verdict } from "./verdict";
 
@@ -227,12 +228,13 @@ function SocialSignIn({ active, reduced }: TimelineState) {
 }
 
 /** The social sign-in study: one provider's token travels down its wire into the app. */
-export function SocialSignInCard() {
+export function SocialSignInCard(copy: CardCopy) {
 	return (
 		<ExampleCard
 			index="09"
 			title="Social sign-in"
 			description="The providers wake in a ripple; the chosen one sends its token down its wire and the app takes it in."
+			{...copy}
 			duration={DURATION_MS}
 		>
 			{(state) => <SocialSignIn {...state} />}

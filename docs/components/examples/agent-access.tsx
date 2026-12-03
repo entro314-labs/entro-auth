@@ -7,6 +7,7 @@ import { EntroMark } from "@/components/brand/entro-mark";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
+import type { CardCopy } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
 
@@ -239,12 +240,13 @@ function AgentAccess({ active, reduced }: TimelineState) {
 }
 
 /** The agent-access study: an agent asks for one capability, the person approves it, the agent runs only that. */
-export function AgentAccessCard() {
+export function AgentAccessCard(copy: CardCopy) {
 	return (
 		<ExampleCard
 			index="12"
 			title="Agent access"
 			description="An agent asks for one capability, the person approves it, and only that capability runs; anything else is refused."
+			{...copy}
 			duration={DURATION_MS}
 		>
 			{(state) => <AgentAccess {...state} />}

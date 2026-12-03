@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
+import type { CardCopy } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt } from "./variants";
 import { Verdict } from "./verdict";
@@ -82,6 +83,12 @@ function LitRidge({
 	);
 }
 
+/** With reduced motion the glow holds still instead of breathing. */
+const glowStill: Variants = {
+	idle: { opacity: 0 },
+	active: { opacity: 0.8 },
+};
+
 const glow: Variants = {
 	idle: { opacity: 0, transition: { duration: 0.3 } },
 	active: {
@@ -119,7 +126,7 @@ function Fingerprint({ active, reduced }: TimelineState) {
 			/>
 			<div className="relative -mt-4 size-[92px]">
 				<motion.div
-					variants={glow}
+					variants={reduced ? glowStill : glow}
 					className="absolute -inset-3 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklch,var(--accent)_38%,transparent),transparent)] blur-md"
 				/>
 				<div className="absolute inset-0 rounded-full bg-black/45 shadow-[0_1px_0_oklch(1_0_0/0.05)]" />
@@ -194,12 +201,13 @@ function Fingerprint({ active, reduced }: TimelineState) {
 }
 
 /** The passkey study: a fingerprint reader that lights its ridges from the core outward. */
-export function FingerprintScanCard() {
+export function FingerprintScanCard(copy: CardCopy) {
 	return (
 		<ExampleCard
 			index="01"
 			title="Passkey scan"
 			description="The ridges light from the core outward as one value runs from 0 to 1; each ridge reads its own slice of it."
+			{...copy}
 			duration={DURATION_MS}
 		>
 			{(state) => <Fingerprint {...state} />}

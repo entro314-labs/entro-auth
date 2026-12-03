@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
+import type { CardCopy } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt } from "./variants";
 import { Verdict } from "./verdict";
@@ -208,12 +209,13 @@ function OrgRoles({ active, reduced }: TimelineState) {
 }
 
 /** The organizations study: a member moves onto a role and that role's grants fill in. */
-export function OrgRolesCard() {
+export function OrgRolesCard(copy: CardCopy) {
 	return (
 		<ExampleCard
 			index="11"
 			title="Organizations and roles"
 			description="A new member slides onto their role; the column lights and its permissions fill in top to bottom."
+			{...copy}
 			duration={DURATION_MS}
 		>
 			{(state) => <OrgRoles {...state} />}

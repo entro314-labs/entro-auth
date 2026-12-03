@@ -6,6 +6,7 @@ import type { Variants } from "motion/react";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
+import type { CardCopy } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt } from "./variants";
 import { Verdict } from "./verdict";
@@ -231,12 +232,13 @@ function ApiKey({ active, reduced }: TimelineState) {
 }
 
 /** The API-key study: a request carries its key to a check, then on to the servers. */
-export function ApiKeyCard() {
+export function ApiKeyCard(copy: CardCopy) {
 	return (
 		<ExampleCard
 			index="08"
 			title="API keys"
 			description="A request leaves the client, waits at the key check while it spins, and lights the servers once the key is good."
+			{...copy}
 			duration={DURATION_MS}
 		>
 			{(state) => <ApiKey {...state} />}

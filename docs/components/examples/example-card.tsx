@@ -1,50 +1,101 @@
 "use client";
 
+import { MotionConfig } from "motion/react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useHoverTimeline } from "./use-hover-timeline";
 import type { TimelineState } from "./use-hover-timeline";
 
+/** The words around an illustration. Each study has defaults; a page can replace any of them. */
+export interface CardCopy {
+	index?: string;
+	title?: string;
+	description?: string;
+	/** Docs page for the feature; the title links to it. */
+	href?: string;
+}
+
+/** Illustrations are drawn on a stage of this size and scaled down to fit narrower cards. */
+const STAGE = { w: 480, h: 240 };
+
 /**
- * A motion study: an illustration that plays on hover (or the Play button) above its title and
- * description. The illustration is decorative and hidden from assistive tech.
+ * A motion study: an illustration that plays when it scrolls into view, on hover and on Play, above
+ * its title and description. The illustration is decorative and hidden from assistive tech.
  */
 export function ExampleCard({
 	index,
 	title,
 	description,
+	href,
 	duration,
 	children,
-}: {
-	index: string;
-	title: string;
-	description: string;
-	/** Length of the timeline in ms; the card stays active at least this long. */
+}: Required<Omit<CardCopy, "href">> & {
+	href?: string;
+	/** Length of the timeline in ms. */
 	duration: number;
 	children: (state: TimelineState) => ReactNode;
 }) {
-	const { state, run, play, hoverProps } = useHoverTimeline(duration);
+	const { ref, state, run, play, hoverProps } = useHoverTimeline(duration);
+	const stage = useRef<HTMLDivElement>(null);
+	const [scale, setScale] = useState(1);
+
+	useEffect(() => {
+		const node = stage.current;
+		if (!node || typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(([entry]) => {
+			const width = entry?.contentRect.width ?? STAGE.w;
+			setScale(Math.min(1, width / STAGE.w));
+		});
+		observer.observe(node);
+		return () => observer.disconnect();
+	}, []);
+
 	return (
 		<article
+			ref={ref}
 			{...hoverProps}
 			className="relative isolate flex flex-col overflow-hidden rounded-surface bg-canvas shadow-[inset_0_1px_0_oklch(1_0_0/0.04),inset_0_0_0_1px_var(--line)]"
 		>
 			<div
+				ref={stage}
 				aria-hidden="true"
-				className="pointer-events-none relative h-60 overflow-hidden select-none"
+				className="pointer-events-none relative overflow-hidden select-none"
+				style={{ height: STAGE.h * scale }}
 			>
 				<Backdrop active={state.active} />
-				<div key={run} className="absolute inset-0">
-					{children(state)}
+				<div
+					key={run}
+					className="absolute top-0 left-1/2 origin-top"
+					style={{
+						width: STAGE.w,
+						height: STAGE.h,
+						transform: `translateX(-50%) scale(${scale})`,
+					}}
+				>
+					{/* With reduced motion, movement is skipped and only fades remain. */}
+					<MotionConfig reducedMotion="user">{children(state)}</MotionConfig>
 				</div>
 			</div>
-			<div className="flex items-end justify-between gap-6 px-6 pb-6">
+			<div className="flex flex-1 items-end justify-between gap-6 px-6 pb-6">
 				<div className="grid gap-1.5">
 					<p className="voice text-micro tracking-[0.1em] text-record">
 						{index}
 					</p>
-					<h2 className="text-sm font-medium text-ink">{title}</h2>
-					<p className="max-w-[40ch] text-sm leading-body text-ink-2">
+					<h3 className="text-sm font-medium text-ink">
+						{href ? (
+							<Link
+								href={href}
+								className="text-ink no-underline hover:text-accent-ink"
+							>
+								{title}
+							</Link>
+						) : (
+							title
+						)}
+					</h3>
+					<p className="max-w-[44ch] text-sm leading-body text-ink-2">
 						{description}
 					</p>
 				</div>
@@ -60,7 +111,7 @@ export function ExampleCard({
 	);
 }
 
-/** A dot grid under every illustration that brightens while the card is active. */
+/** A dot grid under every illustration that brightens once the card has played. */
 function Backdrop({ active }: { active: boolean }) {
 	return (
 		<div
