@@ -9,7 +9,7 @@ By participating in this project, you agree to abide by our [Code of Conduct](CO
 1. Fork the repository and clone it locally:
 
    ```bash
-   git clone https://github.com/your-username/better-auth.git
+   git clone https://github.com/your-username/entro-auth.git
    cd entro-auth
    ```
 
@@ -126,13 +126,13 @@ We provide templates to help you get started.
 
 ### Bug Reports
 
-Use the [bug report template](https://github.com/better-auth/better-auth/issues/new?template=bug_report.yml).
+Use the [bug report template](https://github.com/entro314-labs/entro-auth/issues/new?template=bug_report.yml).
 Provide a clear description of the bug with steps to reproduce and a minimal
 reproduction.
 
 ### Feature Requests
 
-New features start with discussion. Open a [feature request](https://github.com/better-auth/better-auth/issues/new?template=feature_request.yml) describing the problem, your proposed solution, and how it would benefit the project. This gives us room to align on scope and API shape before anyone writes code.
+New features start with discussion. Open a [feature request](https://github.com/entro314-labs/entro-auth/issues/new?template=feature_request.yml) describing the problem, your proposed solution, and how it would benefit the project. This gives us room to align on scope and API shape before anyone writes code.
 
 ### Social Provider Integrations
 
@@ -154,7 +154,7 @@ over adding provider-specific code.
 
 Open a feature request before implementing a built-in social provider or
 built-in provider helper. A vendor contribution or support in another auth
-library may demonstrate demand, but does not by itself determine whether Better
+library may demonstrate demand, but does not by itself determine whether Entro
 Auth will maintain the integration.
 
 Community helpers can be developed and published independently. They may be
@@ -168,7 +168,7 @@ endpoint authentication.
 ### Security Reports
 
 Do not open a public issue for security vulnerabilities.
-Report them via [GitHub Security Advisories](https://github.com/better-auth/better-auth/security/advisories/new) instead.
+Report them via [GitHub Security Advisories](https://github.com/entro314-labs/entro-auth/security/advisories/new) instead.
 See [SECURITY.md](/SECURITY.md) for details.
 
 ## Pull Request Guidelines
