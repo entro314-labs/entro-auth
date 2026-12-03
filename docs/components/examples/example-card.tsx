@@ -67,7 +67,7 @@ export function ExampleCard({
 			>
 				<Backdrop active={state.active} />
 				<div
-					key={run}
+					key={`${run}-${state.reduced}`}
 					className="absolute top-0 left-1/2 origin-top"
 					style={{
 						width: STAGE.w,

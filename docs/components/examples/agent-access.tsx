@@ -158,7 +158,7 @@ function AgentAccess({ active, reduced }: TimelineState) {
 						<span className="voice">deploy_project</span>
 					</p>
 					<p className="mt-0.5 text-[10.5px] text-ink-3">
-						Approve here, or on another device with CIBA
+						Approve with device authorization or CIBA
 					</p>
 					<div className="mt-3 flex justify-end gap-2 text-[11px]">
 						<span className="rounded-control px-2.5 py-1 text-ink-3 shadow-[inset_0_0_0_1px_var(--line-strong)]">
