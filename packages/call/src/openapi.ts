@@ -363,8 +363,8 @@ export async function generator(
 	const res = {
 		openapi: "3.1.1",
 		info: {
-			title: "Better Auth",
-			description: "API Reference for your Better Auth Instance",
+			title: "Entro Auth",
+			description: "API Reference for your Entro Auth Instance",
 			version: "1.1.0",
 		},
 		components,
@@ -382,7 +382,7 @@ export async function generator(
 			{
 				name: "Default",
 				description:
-					"Default endpoints that are included with Better Auth by default. These endpoints are not part of any plugin.",
+					"Default endpoints that are included with Entro Auth by default. These endpoints are not part of any plugin.",
 			},
 		],
 		paths,

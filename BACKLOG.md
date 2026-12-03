@@ -29,6 +29,7 @@ What differs from the vendored commit, so a pick may conflict there:
 - `call/src/crypto.ts` carries its own `getWebcryptoSubtle`: the call package must not depend on core, which depends on it.
 - `core/src/utils/password.node.ts` encodes hex with `hex.encode` where upstream uses `Buffer`; same output.
 - `fetch/src/index.ts` also exports the types `Auth` and `StringLiteralUnion`, which inferred client types name.
+- `call/src/openapi.ts` titles the document it generates "Entro Auth", where upstream writes "Better Auth".
 - Dropped tests: better-call's Express integration test (needs express and supertest) and its two Valibot tests; better-fetch's tests that run an h3 server. utils' cross-realm test uses `node:vm` instead of an iframe.
 - Not ported to this repository's rules: the vendored call and fetch code still has `any` (about 120) and classes (`APIError`, `BetterCallError`, `BetterFetchError`, …). Changing them touches public types and `instanceof`, so it is a change of its own.
 

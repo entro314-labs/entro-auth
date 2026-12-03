@@ -7,13 +7,13 @@
 
 const API_ERROR = /^[\w.]*APIError$/;
 
-/** `x instanceof APIError`, which misses an APIError from another copy of better-call. */
+/** `x instanceof APIError`, which misses an APIError from another copy of the call package. */
 const noInstanceofApiError = {
 	meta: {
 		type: "problem",
 		messages: {
 			useIsAPIError:
-				"Use isAPIError() from entro-auth/api or @entro314labs/entro-auth-core/utils/is-api-error. instanceof misses an APIError from another copy of better-call.",
+				"Use isAPIError() from entro-auth/api or @entro314labs/entro-auth-core/utils/is-api-error. instanceof misses an APIError from another copy of @entro314labs/entro-auth-call.",
 		},
 		schema: [],
 	},

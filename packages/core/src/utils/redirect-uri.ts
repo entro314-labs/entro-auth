@@ -44,7 +44,7 @@ export function isReverseDomainPrivateUseRedirectUri(uri: URL): boolean {
  * `cursor://anysphere.cursor-mcp/oauth/callback`).
  *
  * RFC 8252 §7.1 recommends the authority-free reverse-domain form, and §8.4
- * says authorization servers SHOULD reject schemes without a period. Better
+ * says authorization servers SHOULD reject schemes without a period. Entro
  * Auth deliberately does not enforce either, because native MCP clients such
  * as Cursor register host-bearing, period-free URIs. Bare-authority forms
  * (`cursor://host`, `cursor://host?x=1`) are rejected because non-special
