@@ -96,6 +96,27 @@ Still open:
 
 Upstream has nothing on this. Kept in the `passkey`, `jwt` and `oauth-provider` plugins, it stays out of the way of the syncs.
 
+## Names left from Better Auth (swept 2026-12-03)
+
+Every line of the repository that still says Better Auth, in any spelling, was read and sorted. About 1,200 lines remain and are meant to:
+
+- **Upstream's issues, pull requests and advisories** that tests and comments cite (about 800). They live in its tracker.
+- **Other people's packages, repositories and articles** (about 300): `@polar-sh/better-auth`, `nestjs-better-auth`, the community lists, the resources page. The rename had changed 70 of them into names that do not exist (`@creem_io/entro-auth`, `convexEntroAuthNextJs`, article titles); they are as their authors wrote them again.
+- **History, licenses and notes of origin**: the changelogs, the copyright lines, "vendored from".
+- **Test fixtures** that use upstream's repository name as sample data.
+
+What was the old name in the wrong place is changed: the title of the OpenAPI document the call package generates, security and conduct reports (this repository and `labs@entro314.com`), the site's repository, npm and release links, upstream's Discord, Reddit, X and shop, the 26,000 stars and 10,000 Discord members the site fell back to, the search collection's name, the web manifest, the landing page's `npx auth init`, and the logo, which is the name in type until there is artwork.
+
+Open, each for the owner:
+
+- **None of the hosts the code now names resolves**: `auth.entro314.com` (194 places), `mcp.`, `demo.`, `dash.` and `kv.auth.entro314.com`. The CLI's `mcp` and `login` commands, every error message's docs link and the site's sign-in button lead nowhere until the DNS and the services exist. `@entro314labs/entro-auth-infra`, which the infrastructure docs install, is not on npm.
+- **The repository is private**, so the issue, advisory, source and edit links, the changelog page (it reads this repository's releases, and there are none) and `npx skills add entro314-labs/entro-auth` work only for people with access.
+- **The legal pages** name Entro314 SINGLE MEMBER P.C., Greek law and the published address, and are otherwise upstream's text about hosted services that are not offered yet. No lawyer has read them.
+- **The sales pages** (`/pricing`, `/enterprise`, `/products`, the infrastructure docs) are kept as the owner plans a service. Their prices, plans and feature claims are upstream's. The enterprise form now writes from `labs@entro314.com`, which has to be a sender Resend accepts.
+- **The landing page's claims** are upstream's: "the most comprehensive authentication framework", "powering … the biggest consumer and enterprise apps on the planet". The demo videos and feature art are upstream's too.
+- **Pages about other vendors' packages** (Polar, Dub, Commet, Chargebee, Dodo Payments, Creem, Autumn, Convex, NestJS) carry a notice that the package is built for Better Auth; five of them name `better-auth` as a peer dependency, so they do not install beside this package. Whether to keep the pages is open. The five example pages embed upstream's examples, with the same notice.
+- **The contributors wall** shows Better Auth's contributors, named as such.
+
 ## Found by moving the remaining Clerk applications over (from 2026-11-28)
 
 The owner's other applications leave Clerk one at a time. What each one finds goes here, and is fixed here where it is a fault or a gap of the library, not worked around in the application.
