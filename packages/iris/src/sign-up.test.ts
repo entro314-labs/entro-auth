@@ -1,8 +1,15 @@
 import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
-import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins";
-import { emailOTP } from "@entro314labs/entro-auth/plugins";
+import { passkey } from "@entro314labs/entro-auth-passkey";
+import type { PasskeyCeremony } from "@entro314labs/entro-auth-passkey/client";
+import { passkeyClient } from "@entro314labs/entro-auth-passkey/client";
+import {
+	emailOTPClient,
+	twoFactorClient,
+} from "@entro314labs/entro-auth/client/plugins";
+import { emailOTP, twoFactor } from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import { describe, expect, it } from "vitest";
+import { createAuthenticator } from "../../passkey/test/webauthn";
 import { cookieJar } from "./cookie-jar";
 import { signUpHandlers } from "./sign-up";
 
@@ -166,6 +173,203 @@ describe("signUpHandlers", () => {
 		await expect(handlers.onProvider?.("Google")).resolves.toBeUndefined();
 		await expect(handlers.onProvider?.("Facebook")).rejects.toThrow(
 			"Provider not found",
+		);
+	});
+});
+
+const ORIGIN = "http://localhost:3000";
+
+/**
+ * A server where an emailed code makes the account, and a client whose
+ * passkey sheet is a software authenticator.
+ */
+async function setupPasskey(user?: EntroAuthOptions["user"]) {
+	const codes: { email: string; otp: string; type: string }[] = [];
+	const authenticator = await createAuthenticator("localhost");
+	const ceremony: PasskeyCeremony = {
+		create: async (options) =>
+			authenticator.register(options.challenge, {
+				origin: ORIGIN,
+				userVerified: true,
+			}),
+		get: (options) =>
+			authenticator.assert(options.challenge, {
+				origin: ORIGIN,
+				userVerified: true,
+			}),
+	};
+	const { client, auth } = await getTestInstance(
+		{
+			baseURL: ORIGIN,
+			...(user && { user }),
+			plugins: [
+				emailOTP({
+					async sendVerificationOTP(message) {
+						codes.push(message);
+					},
+				}),
+				passkey(),
+				twoFactor(),
+			],
+		},
+		{
+			disableTestUser: true,
+			clientOptions: {
+				plugins: [
+					emailOTPClient(),
+					passkeyClient({ ceremony }),
+					twoFactorClient(),
+					cookieJar(),
+				],
+			},
+		},
+	);
+	const { internalAdapter, adapter } = await auth.$context;
+	const stored = async () =>
+		(await internalAdapter.findUserByEmail(ada.email))?.user;
+	const signedIn = async () => (await client.getSession()).data?.user.email;
+	const passkeys = async () =>
+		adapter.findMany<{ userId: string }>({ model: "passkey" });
+	const passwords = async (userId: string) =>
+		(await internalAdapter.findAccounts(userId)).filter(
+			(account) => account.providerId === "credential",
+		);
+	return {
+		client,
+		auth,
+		adapter,
+		internalAdapter,
+		codes,
+		stored,
+		signedIn,
+		passkeys,
+		passwords,
+	};
+}
+
+describe('signUpHandlers with credential: "passkey"', () => {
+	const details = { ...ada, password: "" };
+
+	it("makes the account with the emailed code and adds a passkey to it, with no password", async () => {
+		const { client, codes, stored, signedIn, passkeys, passwords } =
+			await setupPasskey({
+				additionalFields: {
+					productUpdates: { type: "boolean", defaultValue: false },
+				},
+			});
+		const handlers = signUpHandlers(client, {
+			credential: "passkey",
+			fields: ({ productUpdates }) => ({ productUpdates }),
+		});
+
+		expect(await handlers.onSubmit(details)).toEqual({ confirmEmail: "code" });
+		// Nothing exists until the address is proven.
+		expect(await stored()).toBeUndefined();
+		expect(codes).toHaveLength(1);
+		expect(codes[0]).toMatchObject({ email: ada.email, type: "sign-in" });
+
+		const wrong = codes[0]!.otp === "000000" ? "111111" : "000000";
+		await expect(handlers.onConfirmCode?.(ada.email, wrong)).rejects.toThrow(
+			"Invalid OTP",
+		);
+		expect(await stored()).toBeUndefined();
+
+		await handlers.onResendConfirmation?.(ada.email);
+		expect(codes).toHaveLength(2);
+		await handlers.onConfirmCode?.(ada.email, codes[1]!.otp);
+		const user = await stored();
+		expect(user).toMatchObject({
+			name: ada.name,
+			emailVerified: true,
+			productUpdates: true,
+		});
+		expect(await signedIn()).toBe(ada.email);
+		expect(await passwords(user!.id)).toHaveLength(0);
+		expect(await passkeys()).toHaveLength(0);
+
+		await handlers.onCreatePasskey?.();
+		expect(await passkeys()).toEqual([
+			expect.objectContaining({ userId: user!.id }),
+		]);
+		expect(await passwords(user!.id)).toHaveLength(0);
+	});
+
+	it("leaves an account that skipped the passkey with the emailed code as its way in", async () => {
+		const { client, codes, signedIn, passkeys } = await setupPasskey();
+		const handlers = signUpHandlers(client, { credential: "passkey" });
+		await handlers.onSubmit(details);
+		await handlers.onConfirmCode?.(ada.email, codes[0]!.otp);
+		// "Not now": the block goes on without calling onCreatePasskey.
+		await client.signOut();
+		expect(await signedIn()).toBeUndefined();
+		expect(await passkeys()).toHaveLength(0);
+
+		await client.emailOtp.sendVerificationOtp({
+			email: ada.email,
+			type: "sign-in",
+		});
+		await client.signIn.emailOtp({ email: ada.email, otp: codes[1]!.otp });
+		expect(await signedIn()).toBe(ada.email);
+	});
+
+	it("signs an address that has an account into it, and adds the passkey there", async () => {
+		const { client, codes, stored, passkeys } = await setupPasskey();
+		const handlers = signUpHandlers(client, { credential: "passkey" });
+		await handlers.onSubmit(details);
+		await handlers.onConfirmCode?.(ada.email, codes[0]!.otp);
+		const first = await stored();
+		await client.signOut();
+
+		await handlers.onSubmit({ ...details, name: "Somebody Else" });
+		await handlers.onConfirmCode?.(ada.email, codes[1]!.otp);
+		await handlers.onCreatePasskey?.();
+		expect(await stored()).toMatchObject({ id: first!.id, name: ada.name });
+		expect(await passkeys()).toEqual([
+			expect.objectContaining({ userId: first!.id }),
+		]);
+	});
+
+	it("tells an address whose account has two-factor on to sign in, and makes no passkey", async () => {
+		const {
+			client,
+			auth,
+			adapter,
+			internalAdapter,
+			codes,
+			signedIn,
+			passkeys,
+		} = await setupPasskey();
+		await auth.api.signUpEmail({ body: ada });
+		await client.signIn.email({ email: ada.email, password: ada.password });
+		await client.twoFactor.enable({ password: ada.password });
+		const userId = (await internalAdapter.findUserByEmail(ada.email))!.user.id;
+		// The first code of an authenticator app finishes the setup: the
+		// records are set as the server leaves them after it.
+		await adapter.update({
+			model: "twoFactor",
+			where: [{ field: "userId", value: userId }],
+			update: { verified: true },
+		});
+		await internalAdapter.updateUser(userId, { twoFactorEnabled: true });
+		await client.signOut();
+
+		const handlers = signUpHandlers(client, { credential: "passkey" });
+		await handlers.onSubmit(details);
+		await expect(
+			handlers.onConfirmCode?.(ada.email, codes[0]!.otp),
+		).rejects.toThrow("This address already has an account");
+		// The code was right, and it still opened no session.
+		expect(await signedIn()).toBeUndefined();
+		await expect(handlers.onCreatePasskey?.()).rejects.toThrow();
+		expect(await passkeys()).toHaveLength(0);
+	});
+
+	it("names the client plugin that is missing", () => {
+		const client = {
+			signIn: { social: async () => ({ data: {}, error: null }) },
+		} as unknown as Parameters<typeof signUpHandlers>[0];
+		expect(() => signUpHandlers(client, { credential: "passkey" })).toThrow(
+			"Add emailOTPClient() to the auth client's plugins.",
 		);
 	});
 });
