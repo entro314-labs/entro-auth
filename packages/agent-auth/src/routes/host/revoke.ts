@@ -41,8 +41,7 @@ export function revokeHost(opts: ResolvedAgentAuthOptions) {
 		async (ctx) => {
 			const hostSession = (ctx.context as Record<string, unknown>)
 				.hostSession as HostSession | undefined;
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			const userSession = await getSessionFromCtx(ctx as any);
+			const userSession = await getSessionFromCtx(ctx);
 
 			let targetHostId: string;
 

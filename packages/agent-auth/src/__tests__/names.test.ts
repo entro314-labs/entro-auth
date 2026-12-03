@@ -23,8 +23,7 @@ import {
  * - displayName helper produces correct fallback strings
  */
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let auth: any;
+let auth: { handler: (request: Request) => Promise<Response> };
 let sessionCookie: string;
 let client: ReturnType<typeof createTestClient>;
 

@@ -5,9 +5,8 @@ import {
 	toOpenAITools,
 	toAnthropicTools,
 	filterTools,
-	type AgentAuthTool,
-	type ToolParameters,
 } from "../tools";
+import type { AgentAuthTool, ToolParameters } from "../tools";
 
 function makeTool(
 	name: string,

@@ -1,23 +1,9 @@
-import type { SQL } from "drizzle-orm";
-import { ilike, sql } from "drizzle-orm";
+import type { ilike, SQL } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 type DrizzleColumn = Parameters<typeof ilike>[0];
 
 type DrizzleProvider = "pg" | "mysql" | "sqlite";
-
-/**
- * Case-insensitive LIKE/ILIKE for pattern matching.
- * Uses ILIKE on PostgreSQL, LOWER()+LIKE on MySQL/SQLite.
- */
-export function insensitiveIlike(
-	column: DrizzleColumn,
-	pattern: string,
-	provider: DrizzleProvider,
-): SQL {
-	return provider === "pg"
-		? ilike(column, pattern)
-		: sql`LOWER(${column}) LIKE LOWER(${pattern})`;
-}
 
 /**
  * LIKE/ILIKE with an explicit backslash escape character so callers can match a

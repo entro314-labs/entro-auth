@@ -40,8 +40,7 @@ describe("registerAgent — pre-enrolled host lookup by kid (issue 1)", () => {
 				clientOptions: { plugins: [agentAuthClientPlugin()] },
 			},
 		);
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const auth = t.auth as any;
+		const auth = t.auth;
 		const client = createTestClient((req: Request) => auth.handler(req));
 
 		const { headers } = await t.signInWithTestUser();
@@ -134,8 +133,7 @@ describe("claimAgent — pre-enrolled host lookup by kid (issue 1, claim variant
 				clientOptions: { plugins: [agentAuthClientPlugin()] },
 			},
 		);
-		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		const auth = t.auth as any;
+		const auth = t.auth;
 		const client = createTestClient((req: Request) => auth.handler(req));
 
 		const { headers } = await t.signInWithTestUser();

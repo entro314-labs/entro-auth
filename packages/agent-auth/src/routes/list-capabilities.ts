@@ -113,9 +113,7 @@ export function listCapabilities(opts: ResolvedAgentAuthOptions) {
 						.map((g) => g.capability),
 				);
 			} else if (hostSession) {
-				grantedCapabilityIds = new Set(
-					hostSession.host.defaultCapabilities ?? [],
-				);
+				grantedCapabilityIds = new Set(hostSession.host.defaultCapabilities);
 			}
 
 			// §10.6: Capability Caching — use private when response varies by auth

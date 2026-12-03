@@ -23,14 +23,10 @@ const TEST_CAPABILITIES = [
 	},
 ];
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let auth: any;
-let client: ReturnType<typeof createTestClient>;
-let sessionCookie: string;
 const events: AgentAuthEvent[] = [];
 
-beforeAll(async () => {
-	const t = await getTestInstance(
+const createInstance = () =>
+	getTestInstance(
 		{
 			plugins: [
 				agentAuth({
@@ -49,7 +45,13 @@ beforeAll(async () => {
 			clientOptions: { plugins: [agentAuthClientPlugin()] },
 		},
 	);
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+
+let auth: Awaited<ReturnType<typeof createInstance>>["auth"];
+let client: ReturnType<typeof createTestClient>;
+let sessionCookie: string;
+
+beforeAll(async () => {
+	const t = await createInstance();
 	auth = t.auth;
 	client = createTestClient((req) => auth.handler(req));
 

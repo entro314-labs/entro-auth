@@ -8,29 +8,24 @@
 	"ignore": [
 		// test utilities only imported by test files — invisible to --production
 		"packages/entro-auth/src/client/test-plugin.ts",
-		"packages/oauth-provider/src/test-utils/dpop.ts"
+		"packages/oauth-provider/src/test-utils/dpop.ts",
+		"packages/entro-auth/src/test-utils/legacy-adapter.ts",
+		"packages/agent-auth/src/__tests__/helpers.ts",
+		"packages/iris/src/cookie-jar.ts"
 	],
-	// pbcopy/xclip/clip: OS clipboard utilities shelled out from the CLI; auth: the CLI's own bin, self-invoked
-	"ignoreBinaries": [
-		"playwright",
-		"changeset",
-		"open",
-		"remark",
-		"tsx",
-		"pbcopy",
-		"xclip",
-		"clip",
-		"auth"
-	],
+	"ignoreBinaries": ["remark"],
 	// exports used only by tests — invisible to --production mode
 	"ignoreIssues": {
 		"packages/cli/src/commands/init/index.ts": ["exports"],
 		"packages/cli/src/commands/init/utility/imports.ts": ["exports"],
 		"packages/oauth-provider/src/oauth-endpoint.ts": ["exports"],
 		"packages/sso/src/saml/assertions.ts": ["exports"],
-		"packages/sso/src/oidc/discovery.ts": ["exports"]
+		"packages/sso/src/oidc/discovery.ts": ["exports"],
+		"packages/agent-auth/src/utils/capabilities.ts": ["exports"],
+		"packages/agent-auth/src/utils/constraints.ts": ["exports"],
+		"packages/agent-auth/src/utils/jti-cache.ts": ["exports"],
+		"packages/tanstack-start/src/token.ts": ["exports"]
 	},
-	"ignoreDependencies": ["@changesets/cli", "@vitest/coverage-istanbul"],
 	"rules": {
 		// @cloudflare/workers-types is a valid optional peer dep reference
 		"optionalPeerDependencies": "off",
@@ -38,6 +33,22 @@
 		"catalog": "off"
 	},
 	"workspaces": {
+		".": {
+			// release and verification scripts run from package.json and release.config.json
+			"entry": [
+				"scripts/check-consumer-types.mjs",
+				"scripts/entro-license.mjs",
+				"scripts/entro-publish.mjs",
+				"scripts/entro-rename.mjs",
+				"scripts/release-notes.mjs"
+			]
+		},
+		"packages/iris": {
+			// seam/ checks against the Iris UI checkout and resolves React, Motion and
+			// their types from it; happy-dom is the seam's test environment
+			"ignore": ["seam/**"],
+			"ignoreDependencies": ["happy-dom"]
+		},
 		"packages/*": {
 			"entry": ["src/index.ts!"],
 			"project": ["src/**/*.ts!"]
@@ -60,10 +71,7 @@
 		"packages/test-utils": {},
 		"packages/expo": {
 			// neverBundle externals: referenced in bundled output, not in source
-			"ignoreDependencies": [
-				"@entro314labs/entro-auth-fetch",
-				"@entro314labs/entro-auth-call"
-			]
+			"ignoreDependencies": ["@entro314labs/entro-auth-fetch"]
 		}
 	},
 	"vitest": {

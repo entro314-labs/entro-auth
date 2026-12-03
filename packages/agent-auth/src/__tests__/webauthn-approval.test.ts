@@ -9,8 +9,7 @@ import {
 	json,
 } from "./helpers";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const passkey = (): any => _passkey();
+const passkey = () => _passkey();
 
 const CAPABILITIES_WITH_STRENGTH = [
 	{
@@ -29,8 +28,7 @@ const CAPABILITIES_WITH_STRENGTH = [
 	},
 ];
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let auth: any;
+let auth: { handler: (request: Request) => Promise<Response> };
 let sessionCookie: string;
 let client: ReturnType<typeof createTestClient>;
 

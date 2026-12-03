@@ -1,4 +1,4 @@
-import type { AgentMode, FetchFn, ProviderConfig, ProviderInfo } from "./types";
+import type { AgentMode, FetchFn, ProviderConfig } from "./types";
 import { AgentAuthSDKError } from "./types";
 
 const WELL_KNOWN_PATH = "/.well-known/agent-configuration";
@@ -54,26 +54,6 @@ export async function discoverProvider(
 		"discovery_failed",
 		`Could not discover Agent Auth configuration at ${base}. ${lastError?.message ?? ""}`.trim(),
 	);
-}
-
-/**
- * Search a directory for providers matching an intent — §7.10.
- * Internal: used by AgentAuthClient but not part of the public API.
- */
-export async function searchProviders(
-	directoryUrl: string,
-	intent: string,
-	opts?: {
-		limit?: number;
-		fetchFn?: FetchFn;
-	},
-): Promise<ProviderInfo[]> {
-	const configs = await searchDirectoryFull(directoryUrl, intent, opts);
-	return configs.map((c) => ({
-		name: c.provider_name,
-		description: c.description,
-		issuer: c.issuer,
-	}));
 }
 
 /**
