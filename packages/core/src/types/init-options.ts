@@ -1822,7 +1822,7 @@ export type EntroAuthOptions = {
 				 */
 				errorURL?: string;
 				/**
-				 * Configure the default error page provided by Entro-Auth
+				 * Configure the default error page provided by Entro Auth
 				 * Start your dev server and go to /api/auth/error to see the error page.
 				 */
 				customizeDefaultErrorPage?: {

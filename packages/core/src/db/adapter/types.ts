@@ -36,7 +36,7 @@ export interface AdapterFactoryConfig extends Omit<
 export type AdapterFactoryCustomizeAdapterCreator = (config: {
 	options: EntroAuthOptions;
 	/**
-	 * The schema of the user's Entro-Auth instance.
+	 * The schema of the user's Entro Auth instance.
 	 */
 	schema: EntroAuthDBSchema;
 	/**

@@ -1,13 +1,13 @@
 ---
 icon: guidesCreateDatabaseAdapter
 title: Create a Database Adapter
-description: Learn how to create a custom database adapter for Entro-Auth
+description: Learn how to create a custom database adapter for Entro Auth
 ---
 
-Learn how to create a custom database adapter for Entro-Auth using `createAdapterFactory`.
+Learn how to create a custom database adapter for Entro Auth using `createAdapterFactory`.
 
 Our `createAdapterFactory` function is designed to be very flexible, and we've done our best to make it easy to understand and use.
-Our hope is to allow you to focus on writing database logic, and not have to worry about how the adapter is working with Entro-Auth.
+Our hope is to allow you to focus on writing database logic, and not have to worry about how the adapter is working with Entro Auth.
 
 Anything from custom schema configurations, custom ID generation, safe JSON parsing, key mapping, joins, and more is handled by the `createAdapterFactory` function.
 All you need to do is provide the database logic, and the `createAdapterFactory` function will handle the rest.
@@ -47,7 +47,7 @@ All you need to do is provide the database logic, and the `createAdapterFactory`
   <Step>
     ### Configure the adapter
 
-    The `config` object is mostly used to provide information about the adapter to Entro-Auth.
+    The `config` object is mostly used to provide information about the adapter to Entro Auth.
     We try to minimize the amount of code you need to write in your adapter functions, and these `config` options are used to help us do that.
 
     ```ts
@@ -408,7 +408,7 @@ The `createSchema` method allows the [Entro Auth CLI](/docs/concepts/cli) to [ge
 
 parameters:
 
-* `tables`: The tables from the user's Entro-Auth instance schema; which is expected to be generated into the schema file.
+* `tables`: The tables from the user's Entro Auth instance schema; which is expected to be generated into the schema file.
 * `file`: The file the user may have passed in to the `generate` command as the expected schema file output path.
 
 ```ts title="Example"
@@ -465,7 +465,7 @@ The `testAdapter` function handles the test lifecycle for you, including running
 
 ## Config
 
-The `config` object is used to provide information about the adapter to Entro-Auth.
+The `config` object is used to provide information about the adapter to Entro Auth.
 
 We **highly recommend** going through and reading each provided option below, as it will help you understand how to properly configure your adapter.
 
@@ -562,7 +562,7 @@ If your database only supports a specific custom ID generation, then you can use
 ### `mapKeysTransformInput`
 
 If your database uses a different key name for a given situation, you can use this option to map the keys. This is useful for databases that expect a different key name for a given situation.
-For example, MongoDB uses `_id` while in Entro-Auth we use `id`.
+For example, MongoDB uses `_id` while in Entro Auth we use `id`.
 
 Each key in the returned object represents the old key to replace.
 The value represents the new key.
@@ -578,7 +578,7 @@ mapKeysTransformInput: {
 ### `mapKeysTransformOutput`
 
 If your database uses a different key name for a given situation, you can use this option to map the keys. This is useful for databases that use a different key name for a given situation.
-For example, MongoDB uses `_id` while in Entro-Auth we use `id`.
+For example, MongoDB uses `_id` while in Entro Auth we use `id`.
 
 Each key in the returned object represents the old key to replace.
 The value represents the new key.
@@ -587,7 +587,7 @@ This can be a partial object that only transforms some keys.
 
 ```ts title="Example"
 mapKeysTransformOutput: {
-  _id: "id", // We want to replace `_id` (from MongoDB) to `id` (for Entro-Auth)
+  _id: "id", // We want to replace `_id` (from MongoDB) to `id` (for Entro Auth)
 },
 ```
 

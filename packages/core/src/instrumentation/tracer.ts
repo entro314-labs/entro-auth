@@ -8,7 +8,7 @@ const INSTRUMENTATION_SCOPE = "entro-auth";
 const INSTRUMENTATION_VERSION = import.meta.env?.ENTRO_AUTH_VERSION ?? "1.0.0";
 
 /**
- * Entro-auth uses `throw ctx.redirect(url)` for flow control (e.g. OAuth
+ * Entro Auth uses `throw ctx.redirect(url)` for flow control (e.g. OAuth
  * callbacks). These are APIErrors with 3xx status codes and should not be
  * recorded as span errors.
  */

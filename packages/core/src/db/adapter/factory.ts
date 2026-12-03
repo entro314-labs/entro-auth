@@ -106,7 +106,7 @@ export const createAdapterFactory =
 			);
 		}
 
-		// End-user's Entro-Auth instance's schema
+		// End-user's Entro Auth instance's schema
 		const schema = getAuthTables(options);
 
 		const debugLog = (...args: any[]) => {
