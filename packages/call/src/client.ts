@@ -1,6 +1,6 @@
 import type {
-	BetterFetchOption,
-	BetterFetchResponse,
+	EntroFetchOption,
+	EntroFetchResponse,
 } from "@entro314labs/entro-auth-fetch";
 import { createFetch } from "@entro314labs/entro-auth-fetch";
 import type { Endpoint } from "./endpoint";
@@ -43,7 +43,7 @@ type InferContext<T> = T extends (ctx: infer Ctx) => any
 		: never
 	: never;
 
-export interface ClientOptions extends BetterFetchOption {
+export interface ClientOptions extends EntroFetchOption {
 	baseURL?: string;
 }
 
@@ -114,19 +114,19 @@ export const createClient = <
 		OPT extends O,
 		K extends keyof OPT,
 		C extends InferContext<OPT[K]>,
-		CallOpts extends BetterFetchOption<C["body"], C["query"], C["params"]>,
+		CallOpts extends EntroFetchOption<C["body"], C["query"], C["params"]>,
 	>(
 		path: K,
 		...callOptions: HasRequired<C> extends true
 			? [
 					WithRequired<
-						BetterFetchOption<C["body"], C["query"], C["params"]>,
+						EntroFetchOption<C["body"], C["query"], C["params"]>,
 						keyof RequiredOptionKeys<C>
 					>,
 				]
 			: [CallOpts?]
 	): Promise<
-		BetterFetchResponse<
+		EntroFetchResponse<
 			Awaited<ReturnType<OPT[K] extends Endpoint ? OPT[K] : never>>,
 			unknown,
 			CallOpts["throw"] extends boolean

@@ -175,11 +175,7 @@ function getRequestBody(options: EndpointOptions): any {
 		});
 		return {
 			required:
-				options.body instanceof ZodOptional
-					? false
-					: options.body
-						? true
-						: false,
+				options.body instanceof ZodOptional ? false : Boolean(options.body),
 			content: {
 				"application/json": {
 					schema: {
@@ -419,7 +415,7 @@ export const getHTML = (
 	   	theme: ${config?.theme || "saturn"},
         metaData: {
 			title: ${config?.title || "Open API Reference"},
-			description: ${config?.description || "Better Call Open API"},
+			description: ${config?.description || "Entro Auth Open API"},
 		}
       }
       document.getElementById('api-reference').dataset.configuration =

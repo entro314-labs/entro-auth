@@ -38,7 +38,7 @@ function sectionOf(text, version) {
 	const lines = text.split("\n");
 	const start = lines.findIndex((line) => line.trim() === `## ${version}`);
 	if (start === -1) return null;
-	const end = lines.findIndex((line, i) => i > start && /^## /.test(line));
+	const end = lines.findIndex((line, i) => i > start && line.startsWith("## "));
 	return lines.slice(start + 1, end === -1 ? undefined : end).join("\n");
 }
 
@@ -60,7 +60,7 @@ function entriesOf(section) {
 			continue;
 		}
 		if (!kind) continue;
-		if (/^- /.test(line)) {
+		if (line.startsWith("- ")) {
 			flush();
 			entry = line;
 		} else if (entry !== null && (line === "" || /^\s/.test(line))) {

@@ -1,8 +1,8 @@
-import { BetterFetchError } from "./error";
+import { EntroFetchError } from "./error";
 import { initializePlugins } from "./plugins";
 import { createRetryStrategy } from "./retry";
 import type { StandardSchemaV1 } from "./standard-schema";
-import type { BetterFetchOption, BetterFetchResponse } from "./types";
+import type { EntroFetchOption, EntroFetchResponse } from "./types";
 import { getURL } from "./url";
 import {
 	detectResponseType,
@@ -16,17 +16,17 @@ import {
 	parseStandardSchema,
 } from "./utils";
 
-export const betterFetch = async <
+export const entroFetch = async <
 	TRes extends (Option["output"] extends StandardSchemaV1
 		? StandardSchemaV1.InferOutput<Option["output"]>
 		: unknown),
 	TErr = unknown,
-	Option extends BetterFetchOption = BetterFetchOption<any, any, any, TRes>,
+	Option extends EntroFetchOption = EntroFetchOption<any, any, any, TRes>,
 >(
 	url: string,
 	options?: Option,
 ): Promise<
-	BetterFetchResponse<
+	EntroFetchResponse<
 		TRes,
 		TErr,
 		Option["throw"] extends true ? true : TErr extends false ? true : false
@@ -195,7 +195,7 @@ export const betterFetch = async <
 			}
 			const delay = retryStrategy.getDelay(_retryAttempt);
 			await new Promise((resolve) => setTimeout(resolve, delay));
-			return await betterFetch(url, {
+			return await entroFetch(url, {
 				...options,
 				retryAttempt: _retryAttempt + 1,
 			});
@@ -203,7 +203,7 @@ export const betterFetch = async <
 	}
 
 	if (options?.throw) {
-		throw new BetterFetchError(
+		throw new EntroFetchError(
 			response.status,
 			response.statusText,
 			isJSONResponse ? errorObject : responseText,

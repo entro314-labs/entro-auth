@@ -142,7 +142,7 @@ describe("stateless mode account_data cookie (issue #9375)", () => {
 		expect(state).toBeTruthy();
 
 		// 2. Simulate the IdP redirect back to /callback/<provider>.
-		//    better-fetch surfaces the 302 via onError; capture set-cookie there.
+		//    entro-auth-fetch surfaces the 302 via onError; capture set-cookie there.
 		let setCookieHeader = "";
 		await client.$fetch(`/callback/${PROVIDER_ID}`, {
 			query: { state, code: "test-auth-code" },

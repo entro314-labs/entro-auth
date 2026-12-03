@@ -1,9 +1,9 @@
-import type { BetterFetchPlugin } from "../plugins";
+import type { EntroFetchPlugin } from "../plugins";
 import type { StandardSchemaV1 } from "../standard-schema";
 import type { Prettify, StringLiteralUnion } from "../type-utils";
-import type { BetterFetchOption, BetterFetchResponse } from "../types";
+import type { EntroFetchOption, EntroFetchResponse } from "../types";
 import type { FetchSchema, Schema } from "./schema";
-export type CreateFetchOption = BetterFetchOption & {
+export type CreateFetchOption = EntroFetchOption & {
 	schema?: Schema;
 	/**
 	 * Catch all error including non api errors. Like schema validation, etc.
@@ -48,7 +48,7 @@ export type InferOptions<
 > = T["headers"] extends StandardSchemaV1
 	? WithRequired<
 			Omit<
-				BetterFetchOption<
+				EntroFetchOption<
 					InferBody<T["input"]>,
 					InferQuery<T["query"]>,
 					InferParam<Key, T["params"]>,
@@ -58,18 +58,18 @@ export type InferOptions<
 			> & {
 				headers?: InferHeaders<T["headers"]>;
 			},
-			RequiredOptionKeys<T, Key> extends keyof BetterFetchOption
+			RequiredOptionKeys<T, Key> extends keyof EntroFetchOption
 				? RequiredOptionKeys<T, Key>
 				: never
 		>
 	: WithRequired<
-			BetterFetchOption<
+			EntroFetchOption<
 				InferBody<T["input"]>,
 				InferQuery<T["query"]>,
 				InferParam<Key, T["params"]>,
 				Res
 			>,
-			RequiredOptionKeys<T, Key> extends keyof BetterFetchOption
+			RequiredOptionKeys<T, Key> extends keyof EntroFetchOption
 				? RequiredOptionKeys<T, Key>
 				: never
 		>;
@@ -162,7 +162,7 @@ export type UnionToIntersection<U> = (
 	? I
 	: never;
 
-export type PluginSchema<P> = P extends BetterFetchPlugin
+export type PluginSchema<P> = P extends EntroFetchPlugin
 	? P["schema"] extends Schema
 		? P["schema"]
 		: {}
@@ -175,14 +175,14 @@ export type MergeSchema<Options extends CreateFetchOption> =
 
 export type InferPluginOptions<Options extends CreateFetchOption> =
 	Options["plugins"] extends Array<infer P>
-		? P extends BetterFetchPlugin<infer O>
+		? P extends EntroFetchPlugin<infer O>
 			? O extends Record<string, any>
 				? UnionToIntersection<O>
 				: {}
 			: {}
 		: {};
 
-export type BetterFetch<
+export type EntroFetch<
 	CreateOptions extends CreateFetchOption = CreateFetchOption,
 	DefaultRes = CreateOptions["defaultOutput"] extends StandardSchemaV1
 		? StandardSchemaV1.InferOutput<CreateOptions["defaultOutput"]>
@@ -199,14 +199,14 @@ export type BetterFetch<
 	F extends (S extends Schema ? S["schema"][K] : unknown) = S extends Schema
 		? S["schema"][K]
 		: unknown,
-	O extends Omit<BetterFetchOption, "params"> = Omit<
-		BetterFetchOption<any, any, any, Res>,
+	O extends Omit<EntroFetchOption, "params"> = Omit<
+		EntroFetchOption<any, any, any, Res>,
 		"params"
 	>,
 	PluginOptions extends Partial<InferPluginOptions<CreateOptions>> = Partial<
 		InferPluginOptions<CreateOptions>
 	>,
-	Result = BetterFetchResponse<
+	Result = EntroFetchResponse<
 		O["output"] extends StandardSchemaV1
 			? StandardSchemaV1.InferOutput<O["output"]>
 			: F extends FetchSchema

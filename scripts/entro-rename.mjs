@@ -371,7 +371,7 @@ export function scope(text, file) {
 			)
 			.join("\n");
 	}
-	if (/^docs\/content\//.test(file) && !OTHER_MEANING.test(file)) {
+	if (file.startsWith("docs/content/") && !OTHER_MEANING.test(file)) {
 		out = out.replace(/`entro-auth`/g, "`" + MAIN_PACKAGE + "`");
 	}
 	// Commands that install or look up packages, and the docs' install blocks.
@@ -616,6 +616,7 @@ export function rename(text, inDocs) {
 	for (const [pattern, replacement] of RENAMES) {
 		out = out.replace(pattern, replacement);
 	}
+	// oxlint-disable-next-line no-control-regex -- matches control characters on purpose
 	return out.replace(/\u0000(\d+)\u0000/g, (_, index) => kept[Number(index)]);
 }
 

@@ -90,7 +90,7 @@ export interface RouterConfig {
 			/**
 			 * Description
 			 *
-			 * @default "Better Call Open API Reference"
+			 * @default "Entro Auth Open API"
 			 */
 			description?: string;
 			/**
@@ -284,7 +284,7 @@ export const createRouter = <
 				return toResponse(error);
 			}
 
-			console.error(`# SERVER_ERROR: `, error);
+			console.error(`# SERVER_ERROR:`, error);
 			return new Response(null, {
 				status: 500,
 				statusText: "Internal Server Error",

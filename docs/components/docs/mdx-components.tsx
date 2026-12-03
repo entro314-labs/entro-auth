@@ -1,6 +1,6 @@
 "use client";
 
-import { EqualNot, ExternalLink, Key, LinkIcon } from "lucide-react";
+import { EqualNot, Key, LinkIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { startTransition, useState } from "react";
@@ -545,39 +545,6 @@ export function Endpoint({
 		>
 			<Method method={method || "GET"} />
 			<span className="font-mono text-sm text-muted-foreground/80">{path}</span>
-		</div>
-	);
-}
-
-// ─── ForkButton ──────────────────────────────────────────────────────────────
-
-export function ForkButton({ url }: { url: string }) {
-	return (
-		<div className="flex items-center gap-2 my-2">
-			<Link href={`https://codesandbox.io/p/github/${url}`} target="_blank">
-				<Button className="gap-2" variant="outline" size="sm">
-					<ExternalLink size={12} />
-					Open in Stackblitz
-				</Button>
-			</Link>
-			<Link href={`https://github.com/${url}`} target="_blank">
-				<Button className="gap-2" variant="secondary" size="sm">
-					<svg
-						viewBox="0 0 15 15"
-						fill="none"
-						xmlns="http://www.w3.org/2000/svg"
-						className="size-4"
-					>
-						<path
-							d="M7.49933 0.25C3.49635 0.25 0.25 3.49593 0.25 7.50024C0.25 10.703 2.32715 13.4206 5.2081 14.3797C5.57084 14.446 5.70302 14.2222 5.70302 14.0299C5.70302 13.8576 5.69679 13.4019 5.69323 12.797C3.67661 13.235 3.2535 11.825 3.2535 11.825C2.92712 10.9874 2.44043 10.7644 2.44043 10.7644C1.78599 10.3149 2.49182 10.3238 2.49182 10.3238C3.21508 10.375 3.59424 11.0711 3.59424 11.0711C4.23413 12.1788 5.30261 11.8588 5.71489 11.6732C5.78126 11.2058 5.96378 10.8862 6.16528 10.7046C4.5544 10.5209 2.85929 9.89918 2.85929 7.12104C2.85929 6.32925 3.13498 5.68257 3.60793 5.17563C3.53117 4.99226 3.28458 4.25521 3.6813 3.25691C3.6813 3.25691 4.28363 3.06196 5.68508 3.99973C6.26337 3.83906 6.8834 3.75895 7.50008 3.75583C8.1166 3.75895 8.73618 3.83906 9.31553 3.99973C10.7154 3.06196 11.3166 3.25691 11.3166 3.25691C11.7146 4.25521 11.468 4.99226 11.3912 5.17563C11.865 5.68257 12.1383 6.32925 12.1383 7.12104C12.1383 9.9063 10.4396 10.5192 8.82331 10.6985C9.07763 10.9224 9.30368 11.3636 9.30368 12.0387C9.30368 13.0021 9.29508 13.7662 9.29508 14.0299C9.29508 14.2239 9.42386 14.4496 9.79349 14.3788C12.6735 13.4179 14.75 10.7025 14.75 7.50024C14.75 3.49593 11.5036 0.25 7.49933 0.25Z"
-							fill="currentColor"
-							fillRule="evenodd"
-							clipRule="evenodd"
-						/>
-					</svg>
-					View on GitHub
-				</Button>
-			</Link>
 		</div>
 	);
 }

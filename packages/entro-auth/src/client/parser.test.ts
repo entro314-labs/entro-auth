@@ -74,7 +74,7 @@ describe("parseJSON", () => {
 		},
 	])("rejects $name in strict mode", ({ input }) => {
 		expect(() => parseJSON(input)).toThrow(
-			"[better-json] Potential prototype pollution attempt detected",
+			"[entro-auth] Potential prototype pollution attempt detected",
 		);
 	});
 

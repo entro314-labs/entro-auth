@@ -1,4 +1,4 @@
-import type { BetterFetchOption } from "./types";
+import type { EntroFetchOption } from "./types";
 
 export type typeOrTypeReturning<T> = T | (() => T);
 /**
@@ -44,7 +44,7 @@ export type Custom = {
 
 export type Auth = Bearer | Basic | Custom;
 
-export const getAuthHeader = async (options?: BetterFetchOption) => {
+export const getAuthHeader = async (options?: EntroFetchOption) => {
 	const headers: Record<string, string> = {};
 	const getValue = async (
 		value: typeOrTypeReturning<

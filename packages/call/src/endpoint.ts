@@ -11,7 +11,7 @@ import type {
 import { createInternalContext } from "./context";
 import type { CookieOptions, CookiePrefixOptions } from "./cookies";
 import type { Status, statusCodes } from "./error";
-import { APIError, BetterCallError, ValidationError } from "./error";
+import { APIError, EntroCallError, ValidationError } from "./error";
 import type { HasRequiredKeys, Prettify } from "./helper";
 import type { MiddlewareHandler } from "./middleware";
 import type { OpenAPIParameter, OpenAPISchemaType } from "./openapi";
@@ -566,15 +566,15 @@ export function createEndpoint<
 		typeof handlerOrOptions === "function" ? handlerOrOptions : handlerOrNever;
 	if (!handler) {
 		// Only reachable by a call no overload allows: options with no handler.
-		throw new BetterCallError("handler must be defined");
+		throw new EntroCallError("handler must be defined");
 	}
 
 	if ((options.method === "GET" || options.method === "HEAD") && options.body) {
-		throw new BetterCallError("Body is not allowed with GET or HEAD methods");
+		throw new EntroCallError("Body is not allowed with GET or HEAD methods");
 	}
 
 	if (path && /\/{2,}/.test(path)) {
-		throw new BetterCallError("Path cannot contain consecutive slashes");
+		throw new EntroCallError("Path cannot contain consecutive slashes");
 	}
 	type Context = InputContext<Path, Options>;
 

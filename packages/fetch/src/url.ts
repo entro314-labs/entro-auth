@@ -1,5 +1,5 @@
 import { parseMethodModifier } from "./method";
-import type { BetterFetchOption } from "./types";
+import type { EntroFetchOption } from "./types";
 
 /**
  * Matches the scheme, `//` and host at the start of a URL that names its own
@@ -59,7 +59,7 @@ function resolvePathSegment(segment: string, pathParams: Map<string, string>) {
 	return encodeURIComponent(pathParam);
 }
 
-function getPathParams(path: string, params: BetterFetchOption["params"]) {
+function getPathParams(path: string, params: EntroFetchOption["params"]) {
 	const pathParams = new Map<string, string>();
 	if (params) {
 		if (Array.isArray(params)) {
@@ -80,7 +80,7 @@ function getPathParams(path: string, params: BetterFetchOption["params"]) {
 /**
  * Replaces `:name` segments with their encoded params.
  */
-function fillPath(path: string, params: BetterFetchOption["params"]) {
+function fillPath(path: string, params: EntroFetchOption["params"]) {
 	const pathParams = getPathParams(path, params);
 	return path
 		.split("/")
@@ -90,7 +90,7 @@ function fillPath(path: string, params: BetterFetchOption["params"]) {
 
 function serializeQuery(
 	urlQuery: string | undefined,
-	query: BetterFetchOption["query"],
+	query: EntroFetchOption["query"],
 ) {
 	const queryParams = new URLSearchParams(urlQuery);
 	for (const [key, value] of Object.entries(query || {})) {
@@ -131,7 +131,7 @@ function joinURL(
 	base: string,
 	path: string,
 	urlQuery: string | undefined,
-	query: BetterFetchOption["query"],
+	query: EntroFetchOption["query"],
 ) {
 	const [baseWithoutHash] = splitOnce(base, "#");
 	const [basePath, baseQuery = ""] = splitOnce(baseWithoutHash, "?");
@@ -144,7 +144,7 @@ function joinURL(
 /**
  * Normalize URL
  */
-export function getURL(url: string, option?: BetterFetchOption) {
+export function getURL(url: string, option?: EntroFetchOption) {
 	const { baseURL, params, query } = option || {
 		query: {},
 		params: {},

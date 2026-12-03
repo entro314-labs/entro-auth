@@ -1,7 +1,7 @@
 import type { Schema } from "./create-fetch";
-import type { BetterFetchError } from "./error";
+import type { EntroFetchError } from "./error";
 import type { StandardSchemaV1 } from "./standard-schema";
-import type { BetterFetchOption } from "./types";
+import type { EntroFetchOption } from "./types";
 
 export type RequestContext<T extends Record<string, any> = any> = {
 	url: URL | string;
@@ -9,7 +9,7 @@ export type RequestContext<T extends Record<string, any> = any> = {
 	body: any;
 	method: string;
 	signal: AbortSignal;
-} & BetterFetchOption<any, any, any, T>;
+} & EntroFetchOption<any, any, any, T>;
 export type ResponseContext = {
 	response: Response;
 	request: RequestContext;
@@ -22,7 +22,7 @@ export type SuccessContext<Res = any> = {
 export type ErrorContext = {
 	response: Response;
 	request: RequestContext;
-	error: BetterFetchError & Record<string, any>;
+	error: EntroFetchError & Record<string, any>;
 };
 export interface FetchHooks<Res = any> {
 	/**
@@ -80,7 +80,7 @@ export interface FetchHooks<Res = any> {
 /**
  * A plugin that returns an id and hooks
  */
-export type BetterFetchPlugin<
+export type EntroFetchPlugin<
 	ExtraOptions extends Record<string, any> = Record<string, any>,
 > = {
 	/**
@@ -113,15 +113,15 @@ export type BetterFetchPlugin<
 	 */
 	init?: (
 		url: string,
-		options?: BetterFetchOption & ExtraOptions,
+		options?: EntroFetchOption & ExtraOptions,
 	) =>
 		| Promise<{
 				url: string;
-				options?: BetterFetchOption;
+				options?: EntroFetchOption;
 		  }>
 		| {
 				url: string;
-				options?: BetterFetchOption;
+				options?: EntroFetchOption;
 		  };
 	/**
 	 * A schema for the plugin
@@ -134,7 +134,7 @@ export type BetterFetchPlugin<
 	 * ```ts
 	 * const plugin = {
 	 *
-	 * } satisfies BetterFetchPlugin<{
+	 * } satisfies EntroFetchPlugin<{
 	 *  myCustomOptions: string;
 	 * }>
 	 * ```
@@ -144,7 +144,7 @@ export type BetterFetchPlugin<
 
 export const initializePlugins = async (
 	url: string,
-	options?: BetterFetchOption,
+	options?: EntroFetchOption,
 ) => {
 	let opts = options || {};
 	const hooks: {

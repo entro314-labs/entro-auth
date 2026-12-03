@@ -1,5 +1,5 @@
 import type { Auth } from "./auth";
-import type { BetterFetchPlugin, FetchHooks } from "./plugins";
+import type { EntroFetchPlugin, FetchHooks } from "./plugins";
 import type { RetryOptions } from "./retry";
 import type { StandardSchemaV1 } from "./standard-schema";
 import type { Prettify, StringLiteralUnion } from "./type-utils";
@@ -31,17 +31,17 @@ export type PayloadMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type NonPayloadMethod = "GET" | "HEAD" | "OPTIONS";
 export type Method = PayloadMethod | NonPayloadMethod;
 
-type BetterFetchRequestInit = Omit<RequestInit, "body" | "headers">;
-type BetterFetchOptionShape<T> = BetterFetchRequestInit & Prettify<T>;
+type EntroFetchRequestInit = Omit<RequestInit, "body" | "headers">;
+type EntroFetchOptionShape<T> = EntroFetchRequestInit & Prettify<T>;
 
-export type BetterFetchOption<
+export type EntroFetchOption<
 	Body = any,
 	Query extends Record<string, any> = any,
 	Params extends Record<string, any> | Array<string> | undefined = any,
 	Res = any,
 	ExtraOptions extends Record<string, any> = {},
 	Headers extends Record<string, string> = {},
-> = BetterFetchOptionShape<
+> = EntroFetchOptionShape<
 	ExtraOptions &
 		FetchHooks<Res> & {
 			/**
@@ -54,10 +54,9 @@ export type BetterFetchOption<
 			 */
 			customFetchImpl?: FetchEsque;
 			/**
-			 * Better fetch plugins
-			 * @see https://better-fetch.vercel.app/docs/plugins
+			 * Fetch plugins
 			 */
-			plugins?: BetterFetchPlugin[];
+			plugins?: EntroFetchPlugin[];
 			/**
 			 * Base url that will be prepended to the url passed
 			 * to the fetch function
@@ -66,7 +65,7 @@ export type BetterFetchOption<
 			/**
 			 * Throw if the request fails.
 			 *
-			 * By default better fetch responds error as a
+			 * By default entro-auth-fetch responds error as a
 			 * value. But if you like it to throw instead you
 			 * can pass throw:true here.
 			 * @default false
@@ -164,7 +163,7 @@ type Error<E> = {
 		}
 	>;
 };
-export type BetterFetchResponse<
+export type EntroFetchResponse<
 	T,
 	E extends Record<string, unknown> | unknown = unknown,
 	Throw extends boolean = false,

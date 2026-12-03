@@ -113,7 +113,7 @@ To add endpoints to the server, you can pass `endpoints` which requires an objec
 
 To create an Auth Endpoint you'll need to import `createAuthEndpoint` from `@entro314labs/entro-auth`.
 
-Entro Auth creates endpoints with `@entro314labs/entro-auth-call`, this repository's copy of <Link href="https://github.com/better-auth/better-call">Better Call</Link>, a small TypeScript web framework by the team behind Better Auth.
+Entro Auth creates endpoints with `@entro314labs/entro-auth-call`, a small TypeScript web framework for typed endpoints, middleware and routers.
 
 ```ts title="plugin.ts"
 import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
@@ -135,7 +135,7 @@ const myPlugin = () => {
 }
 ```
 
-Create Auth endpoints wraps around `createEndpoint` from Better Call. Inside the `ctx` object, it'll provide another object called `context` that give you access entro-auth specific contexts including `options`, `db`, `baseURL` and more.
+`createAuthEndpoint` wraps `createEndpoint` from `@entro314labs/entro-auth-call`. Inside the `ctx` object, it'll provide another object called `context` that give you access entro-auth specific contexts including `options`, `db`, `baseURL` and more.
 
 **Context Object**
 
@@ -154,7 +154,7 @@ Create Auth endpoints wraps around `createEndpoint` from Better Call. Inside the
 * `trustedOrigins`: This is the list of trusted origins that you specified via `options.trustedOrigins`.
 * `isTrustedOrigin`: This is a helper function that allows you to quickly check whether a given url or path is trusted based on the trusted origins configuration.
 
-For other properties, you can check the <Link href="https://github.com/better-auth/better-call">Better Call</Link> documentation and the <Link href="https://github.com/entro314-labs/entro-auth/blob/main/packages/entro-auth/src/context/create-context.ts">source code</Link>.
+For other properties, see the <Link href="https://github.com/entro314-labs/entro-auth/tree/main/packages/call">`@entro314labs/entro-auth-call`</Link> package and the <Link href="https://github.com/entro314-labs/entro-auth/blob/main/packages/entro-auth/src/context/create-context.ts">source code</Link>.
 
 **Rules for Endpoints**
 
@@ -735,12 +735,12 @@ const myPluginClient = () => {
 
 If you need to add additional methods or whatnot to the client, you can use the `getActions` function. This function is called with the `fetch` function from the client.
 
-Entro Auth makes requests with `@entro314labs/entro-auth-fetch`, this repository's copy of <Link href="https://better-fetch.vercel.app">Better Fetch</Link>, a small fetch wrapper by the author of Better Auth.
+Entro Auth makes requests with `@entro314labs/entro-auth-fetch`, a small typed wrapper around `fetch`.
 
 ```ts title="client-plugin.ts"
 import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
 import type { myPlugin } from "./plugin";
-import type { BetterFetchOption } from "@entro314labs/entro-auth-fetch";
+import type { EntroFetchOption } from "@entro314labs/entro-auth-fetch";
 
 const myPluginClient = {
     id: "my-plugin",
@@ -749,7 +749,7 @@ const myPluginClient = {
         return {
             myCustomAction: async (data: {
                 foo: string,
-            }, fetchOptions?: BetterFetchOption) => {
+            }, fetchOptions?: EntroFetchOption) => {
                 const res = $fetch("/custom/action", {
                     method: "POST",
                     body: {
@@ -774,7 +774,7 @@ const myPluginClient = {
 
 This is only useful if you want to provide `hooks` like `useSession`.
 
-Get atoms is called with the `fetch` function from better fetch, and it should return an object with the atoms. The atoms should be created using <Link href="https://github.com/nanostores/nanostores">nanostores</Link>. The atoms will be resolved by each framework's `useStore` hook provided by nanostores.
+`getAtoms` is called with the `fetch` function from `@entro314labs/entro-auth-fetch`, and it should return an object with the atoms. The atoms should be created using <Link href="https://github.com/nanostores/nanostores">nanostores</Link>. The atoms will be resolved by each framework's `useStore` hook provided by nanostores.
 
 ```ts title="client-plugin.ts"
 import { atom } from "nanostores";
@@ -813,7 +813,7 @@ const myPluginClient = {
 
 ### Fetch plugins
 
-If you need to use fetch plugins, you can pass them to the `fetchPlugins` array. The <Link href="https://better-fetch.vercel.app/docs/plugins">Better Fetch documentation</Link> describes them; import their types from `@entro314labs/entro-auth-fetch`.
+If you need to use fetch plugins, you can pass them to the `fetchPlugins` array. A fetch plugin is typed by `EntroFetchPlugin` from `@entro314labs/entro-auth-fetch`: it has an `id` and can set `hooks` (`onRequest`, `onResponse`, `onSuccess`, `onError`) and an `init` function that rewrites the URL and options before the request.
 
 ### Atom Listeners
 

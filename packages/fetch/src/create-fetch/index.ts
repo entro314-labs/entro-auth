@@ -1,17 +1,17 @@
-import { betterFetch } from "../fetch";
+import { entroFetch } from "../fetch";
 import { parseMethodModifier } from "../method";
-import type { BetterFetchPlugin } from "../plugins";
-import type { BetterFetchOption } from "../types";
+import type { EntroFetchPlugin } from "../plugins";
+import type { EntroFetchOption } from "../types";
 import { mergeHeaders, parseStandardSchema } from "../utils";
-import type { BetterFetch, CreateFetchOption } from "./types";
+import type { EntroFetch, CreateFetchOption } from "./types";
 
 export const applySchemaPlugin = (config: CreateFetchOption) =>
 	({
 		id: "apply-schema",
 		name: "Apply Schema",
 		version: "1.0.0",
-		async init(url, options: BetterFetchOption | undefined) {
-			let opts: BetterFetchOption = {
+		async init(url, options: EntroFetchOption | undefined) {
+			let opts: EntroFetchOption = {
 				...options,
 				...(config.query !== undefined && {
 					query: { ...config.query, ...options?.query },
@@ -132,12 +132,12 @@ export const applySchemaPlugin = (config: CreateFetchOption) =>
 				}),
 			};
 		},
-	}) satisfies BetterFetchPlugin;
+	}) satisfies EntroFetchPlugin;
 
 export const createFetch = <Option extends CreateFetchOption>(
 	config?: Option,
 ) => {
-	async function $fetch(url: string, options?: BetterFetchOption) {
+	async function $fetch(url: string, options?: EntroFetchOption) {
 		const opts = {
 			...config,
 			...options,
@@ -147,11 +147,11 @@ export const createFetch = <Option extends CreateFetchOption>(
 				applySchemaPlugin(config || {}),
 				...(options?.plugins || []),
 			],
-		} as BetterFetchOption;
+		} as EntroFetchOption;
 
 		if (config?.catchAllError) {
 			try {
-				return await betterFetch(url, opts);
+				return await entroFetch(url, opts);
 			} catch (error) {
 				return {
 					data: null,
@@ -165,9 +165,9 @@ export const createFetch = <Option extends CreateFetchOption>(
 				};
 			}
 		}
-		return await betterFetch(url, opts);
+		return await entroFetch(url, opts);
 	}
-	return $fetch as BetterFetch<Option>;
+	return $fetch as EntroFetch<Option>;
 };
 
 export * from "./schema";
