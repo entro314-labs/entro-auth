@@ -386,7 +386,7 @@ describe("router", () => {
 
 	it("should return numeric keys for unnamed wildcards", async () => {
 		const endpoint = createEndpoint(
-			"/file-*-*.png",
+			"/file-([^-]+)-([^-]+).png",
 			{
 				method: "GET",
 			},
@@ -468,7 +468,10 @@ describe("router", () => {
 			new Request("http://localhost/named/path/to/file.txt"),
 		);
 
-		expect(await unnamedResponse.json()).toEqual({ _: "path/to/file.txt" });
+		expect(await unnamedResponse.json()).toEqual({
+			"0": "path/to/file.txt",
+			_: "path/to/file.txt",
+		});
 		expect(await namedResponse.json()).toEqual({
 			path: "path/to/file.txt",
 		});

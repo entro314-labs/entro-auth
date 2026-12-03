@@ -794,3 +794,9 @@ Electron desktop sign-in now completes only after required two-factor verificati
 The Drizzle generator now emits non-nullable Relations v2 columns for fields whose `required` flag is omitted. Regenerating an existing schema can produce a nullability migration.
 
 **What to do:** backfill any `NULL` values in those columns before you apply the migration.
+
+### Endpoint paths follow rou3 1.0 patterns
+
+Plugin and custom endpoint paths are matched by rou3 1.0. A path with more than one `*`, `**`, `:name+` or `:name*` now throws when Entro Auth starts. A bare `**` match is in `ctx.params["0"]`; `ctx.params._` still carries it at runtime, but its type is now an optional, deprecated `string | undefined`.
+
+**What to do:** capture several parts of a path with named params (`/file-:name-:version.png`) or regex groups (`/file-([^-]+)-([^-]+).png`), and read a bare `**` match from `ctx.params["0"]`.

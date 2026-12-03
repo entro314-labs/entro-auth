@@ -1,30 +1,30 @@
 {
   "name": "@entro314labs/entro-auth-agent-cli",
   "version": "1.8.0-rc.13",
-  "engines": {
-    "node": ">=24.7.0"
-  },
   "description": "CLI and MCP server for the Agent Auth Protocol: discover providers, connect agents and run capabilities from a terminal or an MCP client",
-  "type": "module",
+  "keywords": [
+    "agent",
+    "agent-auth",
+    "cli",
+    "entro-auth",
+    "mcp"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/agent-cli"
   },
-  "keywords": [
-    "agent",
-    "agent-auth",
-    "mcp",
-    "cli",
-    "entro-auth"
-  ],
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false,
   "bin": {
     "entro-auth-agent": "./dist/index.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "tsdown",
@@ -32,9 +32,6 @@
     "lint:package": "publint run --strict --pack false",
     "typecheck": "tsc --project tsconfig.json"
   },
-  "files": [
-    "dist"
-  ],
   "dependencies": {
     "@entro314labs/entro-auth-agent": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -44,5 +41,8 @@
   "devDependencies": {
     "tsdown": "catalog:",
     "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.7.0"
   }
 }

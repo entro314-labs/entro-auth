@@ -1,41 +1,36 @@
 {
   "name": "@entro314labs/entro-auth-tanstack-start",
   "version": "1.8.0-rc.13",
-  "engines": {
-    "node": ">=24.7.0"
-  },
   "description": "Entro Auth in a TanStack Start app: the auth route, and a session token for another API during server rendering and in the browser",
-  "type": "module",
+  "keywords": [
+    "auth",
+    "entro-auth",
+    "jwt",
+    "tanstack",
+    "tanstack-start",
+    "typescript"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/tanstack-start"
   },
-  "keywords": [
-    "auth",
-    "tanstack",
-    "tanstack-start",
-    "jwt",
-    "typescript",
-    "entro-auth"
-  ],
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false,
-  "scripts": {
-    "build": "tsdown",
-    "dev": "tsdown --watch",
-    "lint:package": "publint run --strict --pack false",
-    "lint:types": "attw --profile esm-only --pack .",
-    "typecheck": "tsc --project tsconfig.json",
-    "test": "vitest",
-    "coverage": "vitest run --coverage --coverage.provider=istanbul"
-  },
   "files": [
     "dist"
   ],
+  "type": "module",
+  "sideEffects": false,
+  "typesVersions": {
+    "*": {
+      "server": [
+        "./dist/server.d.mts"
+      ],
+      "client": [
+        "./dist/client.d.mts"
+      ]
+    }
+  },
   "exports": {
     "./server": {
       "dev-source": "./src/server.ts",
@@ -48,24 +43,29 @@
       "default": "./dist/client.mjs"
     }
   },
-  "typesVersions": {
-    "*": {
-      "server": [
-        "./dist/server.d.mts"
-      ],
-      "client": [
-        "./dist/client.d.mts"
-      ]
-    }
+  "publishConfig": {
+    "access": "public"
   },
-  "peerDependencies": {
-    "@entro314labs/entro-auth": "workspace:^",
-    "@tanstack/react-start": ">=1.132.0 <2"
+  "scripts": {
+    "build": "tsdown",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "test": "vitest",
+    "typecheck": "tsc --project tsconfig.json"
   },
   "devDependencies": {
     "@entro314labs/entro-auth": "workspace:*",
     "@tanstack/react-start": "^1.170.0",
     "tsdown": "catalog:",
     "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@entro314labs/entro-auth": "workspace:^",
+    "@tanstack/react-start": ">=1.132.0 <2"
+  },
+  "engines": {
+    "node": ">=24.7.0"
   }
 }

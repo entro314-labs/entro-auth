@@ -1,45 +1,82 @@
 {
   "name": "@entro314labs/entro-auth-core",
   "version": "1.8.0-rc.13",
-  "engines": {
-    "node": ">=24.7.0"
-  },
   "description": "The most comprehensive authentication framework for TypeScript.",
-  "type": "module",
-  "license": "MIT",
+  "keywords": [
+    "auth",
+    "core",
+    "entro-auth",
+    "typescript"
+  ],
   "homepage": "https://github.com/entro314-labs/entro-auth#readme",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/core"
-  },
-  "keywords": [
-    "auth",
-    "core",
-    "typescript",
-    "entro-auth"
-  ],
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false,
-  "scripts": {
-    "build": "tsdown",
-    "dev": "tsdown --watch",
-    "lint:package": "publint run --strict --pack false",
-    "lint:types": "attw --profile esm-only --pack .",
-    "typecheck": "tsc --project tsconfig.json",
-    "test": "vitest",
-    "coverage": "vitest run --coverage --coverage.provider=istanbul"
   },
   "files": [
     "dist",
     "src",
     "!src/**/*.test.ts"
   ],
+  "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
+  "typesVersions": {
+    "*": {
+      ".": [
+        "dist/index.d.mts"
+      ],
+      "api": [
+        "dist/api/index.d.mts"
+      ],
+      "async_hooks": [
+        "dist/async_hooks/index.d.mts"
+      ],
+      "context": [
+        "dist/context/index.d.mts"
+      ],
+      "env": [
+        "dist/env/index.d.mts"
+      ],
+      "error": [
+        "dist/error/index.d.mts"
+      ],
+      "utils": [
+        "dist/utils/index.d.mts"
+      ],
+      "utils/*": [
+        "dist/utils/*.d.mts"
+      ],
+      "social-providers": [
+        "dist/social-providers/index.d.mts"
+      ],
+      "db": [
+        "dist/db/index.d.mts"
+      ],
+      "db/internal": [
+        "dist/db/internal.d.mts"
+      ],
+      "db/adapter": [
+        "dist/db/adapter/index.d.mts"
+      ],
+      "oauth2": [
+        "dist/oauth2/index.d.mts"
+      ],
+      "oauth2/dpop-client": [
+        "dist/oauth2/dpop-client.d.mts"
+      ],
+      "oauth2/internal": [
+        "dist/oauth2/internal.d.mts"
+      ],
+      "instrumentation": [
+        "dist/instrumentation/index.d.mts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "dev-source": "./src/index.ts",
@@ -147,57 +184,17 @@
       "default": "./dist/instrumentation/index.mjs"
     }
   },
-  "typesVersions": {
-    "*": {
-      ".": [
-        "dist/index.d.mts"
-      ],
-      "api": [
-        "dist/api/index.d.mts"
-      ],
-      "async_hooks": [
-        "dist/async_hooks/index.d.mts"
-      ],
-      "context": [
-        "dist/context/index.d.mts"
-      ],
-      "env": [
-        "dist/env/index.d.mts"
-      ],
-      "error": [
-        "dist/error/index.d.mts"
-      ],
-      "utils": [
-        "dist/utils/index.d.mts"
-      ],
-      "utils/*": [
-        "dist/utils/*.d.mts"
-      ],
-      "social-providers": [
-        "dist/social-providers/index.d.mts"
-      ],
-      "db": [
-        "dist/db/index.d.mts"
-      ],
-      "db/internal": [
-        "dist/db/internal.d.mts"
-      ],
-      "db/adapter": [
-        "dist/db/adapter/index.d.mts"
-      ],
-      "oauth2": [
-        "dist/oauth2/index.d.mts"
-      ],
-      "oauth2/dpop-client": [
-        "dist/oauth2/dpop-client.d.mts"
-      ],
-      "oauth2/internal": [
-        "dist/oauth2/internal.d.mts"
-      ],
-      "instrumentation": [
-        "dist/instrumentation/index.d.mts"
-      ]
-    }
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "test": "vitest",
+    "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
@@ -205,22 +202,22 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
+    "@entro314labs/entro-auth-call": "workspace:*",
     "@entro314labs/entro-auth-fetch": "workspace:*",
-    "@cloudflare/workers-types": "^5.20261129.1",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/sdk-trace-base": "^2.12.1",
     "@opentelemetry/sdk-trace-node": "^2.12.1",
     "@opentelemetry/semantic-conventions": "^1.45.0",
-    "@entro314labs/entro-auth-call": "workspace:*",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "kysely": "catalog:",
     "nanostores": "catalog:",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
+    "@entro314labs/entro-auth-call": "workspace:^",
     "@entro314labs/entro-auth-fetch": "workspace:^",
     "@opentelemetry/api": "^1.10.0",
-    "@entro314labs/entro-auth-call": "workspace:^",
     "jose": "^6.2.18",
     "kysely": "catalog:peer",
     "nanostores": "catalog:peer"
@@ -229,5 +226,8 @@
     "@opentelemetry/api": {
       "optional": true
     }
+  },
+  "engines": {
+    "node": ">=24.7.0"
   }
 }

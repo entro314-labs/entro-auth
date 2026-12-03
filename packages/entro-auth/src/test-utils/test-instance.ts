@@ -134,7 +134,12 @@ export async function getTestInstance<
 		// Kysely's MysqlDialect drives mysql2's callback API; a mysql2/promise
 		// pool never invokes those callbacks, so every query hangs.
 		const { createConnection, createPool } = await import("mysql2");
-		const admin = createConnection(mysqlServerURL).promise();
+		// The local Docker MySQL has no TLS, and mysql2 3.26 only fetches the
+		// server's RSA key for caching_sha2_password when allowed to.
+		const admin = createConnection({
+			uri: mysqlServerURL,
+			allowPublicKeyRetrieval: true,
+		}).promise();
 		try {
 			await admin.query(`CREATE DATABASE \`${mysqlDatabase}\``);
 		} finally {
@@ -142,7 +147,10 @@ export async function getTestInstance<
 		}
 		return new Kysely({
 			dialect: new MysqlDialect({
-				pool: createPool(`${mysqlServerURL}/${mysqlDatabase}`),
+				pool: createPool({
+					uri: `${mysqlServerURL}/${mysqlDatabase}`,
+					allowPublicKeyRetrieval: true,
+				}),
 			}),
 		});
 	}

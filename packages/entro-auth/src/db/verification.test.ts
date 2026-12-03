@@ -9,6 +9,7 @@ try {
 	const probe = createPool({
 		uri: "mysql://root:root_password@127.0.0.1:3306",
 		connectTimeout: 2000,
+		allowPublicKeyRetrieval: true,
 	});
 	await probe.query("SELECT 1");
 	await probe.end();

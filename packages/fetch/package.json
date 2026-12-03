@@ -1,39 +1,24 @@
 {
   "name": "@entro314labs/entro-auth-fetch",
   "version": "1.8.0-rc.13",
-  "engines": {
-    "node": ">=24.7.0"
-  },
   "description": "The fetch client Entro Auth uses: typed requests, plugins, hooks and retries",
-  "type": "module",
+  "keywords": [
+    "entro-auth",
+    "fetch",
+    "http",
+    "typescript"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/fetch"
   },
-  "keywords": [
-    "fetch",
-    "http",
-    "typescript",
-    "entro-auth"
-  ],
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false,
-  "scripts": {
-    "build": "tsdown",
-    "dev": "tsdown --watch",
-    "lint:package": "publint run --strict --pack false",
-    "lint:types": "attw --profile esm-only --pack .",
-    "typecheck": "tsc --project tsconfig.json",
-    "test": "vitest",
-    "coverage": "vitest run --coverage --coverage.provider=istanbul"
-  },
   "files": [
     "dist"
   ],
+  "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
@@ -44,6 +29,23 @@
       "default": "./dist/index.mjs"
     }
   },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "test": "vitest",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "devDependencies": {
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "zod": "catalog:"
+  },
   "peerDependencies": {
     "zod": "catalog:"
   },
@@ -52,9 +54,7 @@
       "optional": true
     }
   },
-  "devDependencies": {
-    "tsdown": "catalog:",
-    "typescript": "catalog:",
-    "zod": "catalog:"
+  "engines": {
+    "node": ">=24.7.0"
   }
 }

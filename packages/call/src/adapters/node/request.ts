@@ -3,7 +3,6 @@ import type {
 	IncomingMessage,
 	ServerResponse,
 } from "node:http";
-import * as set_cookie_parser from "set-cookie-parser";
 
 type NodeRequestWithBody = IncomingMessage & {
 	body?: unknown;
@@ -257,11 +256,7 @@ export async function setResponse(res: ServerResponse, response: Response) {
 		try {
 			res.setHeader(
 				key,
-				key === "set-cookie"
-					? set_cookie_parser.splitCookiesString(
-							response.headers.get(key) as string,
-						)
-					: value,
+				key === "set-cookie" ? response.headers.getSetCookie() : value,
 			);
 		} catch (error) {
 			res.getHeaderNames().forEach((name) => res.removeHeader(name));

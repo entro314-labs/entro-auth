@@ -1,36 +1,25 @@
 {
   "name": "@entro314labs/entro-auth-test-utils",
   "version": "1.8.0-rc.13",
-  "engines": {
-    "node": ">=24.7.0"
-  },
   "description": "Testing utilities for Entro Auth adapter development",
-  "type": "module",
-  "license": "MIT",
+  "keywords": [
+    "auth",
+    "entro-auth",
+    "testing",
+    "typescript"
+  ],
   "homepage": "https://github.com/entro314-labs/entro-auth#readme",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/test-utils"
   },
-  "keywords": [
-    "auth",
-    "testing",
-    "typescript",
-    "entro-auth"
-  ],
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false,
-  "scripts": {
-    "build": "tsdown",
-    "dev": "tsdown --watch",
-    "test": "vitest"
-  },
   "files": [
     "dist"
   ],
+  "type": "module",
+  "sideEffects": false,
   "exports": {
     "./adapter": {
       "dev-source": "./src/adapter/index.ts",
@@ -38,15 +27,26 @@
       "types": "./dist/adapter.d.mts"
     }
   },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "test": "vitest"
+  },
   "devDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
     "tsdown": "catalog:",
     "vitest": "catalog:vitest"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:^",
     "@entro314labs/entro-auth": "workspace:^",
+    "@entro314labs/entro-auth-core": "workspace:^",
     "vitest": "^4.0.0 || ^5.1.0"
+  },
+  "engines": {
+    "node": ">=24.7.0"
   }
 }

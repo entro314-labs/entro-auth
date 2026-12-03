@@ -1,48 +1,207 @@
 {
   "name": "@entro314labs/entro-auth",
   "version": "1.8.0-rc.13",
-  "engines": {
-    "node": ">=24.7.0"
-  },
   "description": "The most comprehensive authentication framework for TypeScript.",
-  "type": "module",
-  "license": "MIT",
+  "keywords": [
+    "2fa",
+    "auth",
+    "nextjs",
+    "oauth",
+    "oidc",
+    "security",
+    "social",
+    "typescript"
+  ],
   "homepage": "https://github.com/entro314-labs/entro-auth#readme",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/entro-auth"
   },
-  "keywords": [
-    "auth",
-    "oauth",
-    "oidc",
-    "2fa",
-    "social",
-    "security",
-    "typescript",
-    "nextjs"
-  ],
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false,
-  "scripts": {
-    "build": "tsdown",
-    "dev": "tsdown --watch",
-    "test": "vitest",
-    "coverage": "vitest run --coverage --coverage.provider=istanbul",
-    "lint:package": "publint run --strict --pack false",
-    "lint:types": "attw --profile esm-only --pack .",
-    "test:adapters": "vitest run --config vitest.config.adapters.ts",
-    "typecheck": "tsc --project tsconfig.json"
-  },
   "files": [
     "dist"
   ],
+  "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
+  "typesVersions": {
+    "*": {
+      "*": [
+        "./dist/index.d.mts"
+      ],
+      "minimal": [
+        "./dist/auth/minimal.d.mts"
+      ],
+      "node": [
+        "./dist/integrations/node.d.mts"
+      ],
+      "react": [
+        "./dist/client/react/index.d.mts"
+      ],
+      "vue": [
+        "./dist/client/vue/index.d.mts"
+      ],
+      "svelte": [
+        "./dist/client/svelte/index.d.mts"
+      ],
+      "social-providers": [
+        "./dist/social-providers/index.d.mts"
+      ],
+      "client": [
+        "./dist/client/index.d.mts"
+      ],
+      "client/plugins": [
+        "./dist/client/plugins/index.d.mts"
+      ],
+      "types": [
+        "./dist/types/index.d.mts"
+      ],
+      "crypto": [
+        "./dist/crypto/index.d.mts"
+      ],
+      "cookies": [
+        "./dist/cookies/index.d.mts"
+      ],
+      "cookies/utils": [
+        "./dist/cookies/cookie-utils.d.mts"
+      ],
+      "oauth2": [
+        "./dist/oauth2/index.d.mts"
+      ],
+      "oauth2/dpop-client": [
+        "./dist/oauth2/dpop-client.d.mts"
+      ],
+      "solid": [
+        "./dist/client/solid/index.d.mts"
+      ],
+      "lynx": [
+        "./dist/client/lynx/index.d.mts"
+      ],
+      "api": [
+        "./dist/api/index.d.mts"
+      ],
+      "test": [
+        "./dist/test-utils/index.d.mts"
+      ],
+      "db": [
+        "./dist/db/index.d.mts"
+      ],
+      "db/adapter": [
+        "./dist/db/adapter-kysely.d.mts"
+      ],
+      "db/adapter/minimal": [
+        "./dist/db/adapter-base.d.mts"
+      ],
+      "db/migration": [
+        "./dist/db/get-migration.d.mts"
+      ],
+      "svelte-kit": [
+        "./dist/integrations/svelte-kit.d.mts"
+      ],
+      "solid-start": [
+        "./dist/integrations/solid-start.d.mts"
+      ],
+      "next-js": [
+        "./dist/integrations/next-js.d.mts"
+      ],
+      "tanstack-start": [
+        "./dist/integrations/tanstack-start.d.mts"
+      ],
+      "tanstack-start/solid": [
+        "./dist/integrations/tanstack-start-solid.d.mts"
+      ],
+      "adapters": [
+        "./dist/adapters/index.d.mts"
+      ],
+      "adapters/drizzle": [
+        "./dist/adapters/drizzle-adapter/index.d.mts"
+      ],
+      "adapters/memory": [
+        "./dist/adapters/memory-adapter/index.d.mts"
+      ],
+      "plugins": [
+        "./dist/plugins/index.d.mts"
+      ],
+      "plugins/access": [
+        "./dist/plugins/access/index.d.mts"
+      ],
+      "plugins/admin": [
+        "./dist/plugins/admin/index.d.mts"
+      ],
+      "plugins/admin/access": [
+        "./dist/plugins/admin/access/index.d.mts"
+      ],
+      "plugins/anonymous": [
+        "./dist/plugins/anonymous/index.d.mts"
+      ],
+      "plugins/bearer": [
+        "./dist/plugins/bearer/index.d.mts"
+      ],
+      "plugins/captcha": [
+        "./dist/plugins/captcha/index.d.mts"
+      ],
+      "plugins/custom-session": [
+        "./dist/plugins/custom-session/index.d.mts"
+      ],
+      "plugins/email-otp": [
+        "./dist/plugins/email-otp/index.d.mts"
+      ],
+      "plugins/generic-oauth": [
+        "./dist/plugins/generic-oauth/index.d.mts"
+      ],
+      "plugins/haveibeenpwned": [
+        "./dist/plugins/haveibeenpwned/index.d.mts"
+      ],
+      "plugins/oauth-proxy": [
+        "./dist/plugins/oauth-proxy/index.d.mts"
+      ],
+      "plugins/one-time-token": [
+        "./dist/plugins/one-time-token/index.d.mts"
+      ],
+      "plugins/waitlist": [
+        "./dist/plugins/waitlist/index.d.mts"
+      ],
+      "plugins/one-tap": [
+        "./dist/plugins/one-tap/index.d.mts"
+      ],
+      "plugins/open-api": [
+        "./dist/plugins/open-api/index.d.mts"
+      ],
+      "plugins/jwt": [
+        "./dist/plugins/jwt/index.d.mts"
+      ],
+      "plugins/magic-link": [
+        "./dist/plugins/magic-link/index.d.mts"
+      ],
+      "plugins/multi-session": [
+        "./dist/plugins/multi-session/index.d.mts"
+      ],
+      "plugins/organization": [
+        "./dist/plugins/organization/index.d.mts"
+      ],
+      "plugins/organization/access": [
+        "./dist/plugins/organization/access/index.d.mts"
+      ],
+      "plugins/phone-number": [
+        "./dist/plugins/phone-number/index.d.mts"
+      ],
+      "plugins/two-factor": [
+        "./dist/plugins/two-factor/index.d.mts"
+      ],
+      "plugins/username": [
+        "./dist/plugins/username/index.d.mts"
+      ],
+      "plugins/siwe": [
+        "./dist/plugins/siwe/index.d.mts"
+      ],
+      "plugins/device-authorization": [
+        "./dist/plugins/device-authorization/index.d.mts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "dev-source": "./src/index.ts",
@@ -330,192 +489,30 @@
       "default": "./dist/plugins/device-authorization/index.mjs"
     }
   },
-  "typesVersions": {
-    "*": {
-      "*": [
-        "./dist/index.d.mts"
-      ],
-      "minimal": [
-        "./dist/auth/minimal.d.mts"
-      ],
-      "node": [
-        "./dist/integrations/node.d.mts"
-      ],
-      "react": [
-        "./dist/client/react/index.d.mts"
-      ],
-      "vue": [
-        "./dist/client/vue/index.d.mts"
-      ],
-      "svelte": [
-        "./dist/client/svelte/index.d.mts"
-      ],
-      "social-providers": [
-        "./dist/social-providers/index.d.mts"
-      ],
-      "client": [
-        "./dist/client/index.d.mts"
-      ],
-      "client/plugins": [
-        "./dist/client/plugins/index.d.mts"
-      ],
-      "types": [
-        "./dist/types/index.d.mts"
-      ],
-      "crypto": [
-        "./dist/crypto/index.d.mts"
-      ],
-      "cookies": [
-        "./dist/cookies/index.d.mts"
-      ],
-      "cookies/utils": [
-        "./dist/cookies/cookie-utils.d.mts"
-      ],
-      "oauth2": [
-        "./dist/oauth2/index.d.mts"
-      ],
-      "oauth2/dpop-client": [
-        "./dist/oauth2/dpop-client.d.mts"
-      ],
-      "solid": [
-        "./dist/client/solid/index.d.mts"
-      ],
-      "lynx": [
-        "./dist/client/lynx/index.d.mts"
-      ],
-      "api": [
-        "./dist/api/index.d.mts"
-      ],
-      "test": [
-        "./dist/test-utils/index.d.mts"
-      ],
-      "db": [
-        "./dist/db/index.d.mts"
-      ],
-      "db/adapter": [
-        "./dist/db/adapter-kysely.d.mts"
-      ],
-      "db/adapter/minimal": [
-        "./dist/db/adapter-base.d.mts"
-      ],
-      "db/migration": [
-        "./dist/db/get-migration.d.mts"
-      ],
-      "svelte-kit": [
-        "./dist/integrations/svelte-kit.d.mts"
-      ],
-      "solid-start": [
-        "./dist/integrations/solid-start.d.mts"
-      ],
-      "next-js": [
-        "./dist/integrations/next-js.d.mts"
-      ],
-      "tanstack-start": [
-        "./dist/integrations/tanstack-start.d.mts"
-      ],
-      "tanstack-start/solid": [
-        "./dist/integrations/tanstack-start-solid.d.mts"
-      ],
-      "adapters": [
-        "./dist/adapters/index.d.mts"
-      ],
-      "adapters/drizzle": [
-        "./dist/adapters/drizzle-adapter/index.d.mts"
-      ],
-      "adapters/memory": [
-        "./dist/adapters/memory-adapter/index.d.mts"
-      ],
-      "plugins": [
-        "./dist/plugins/index.d.mts"
-      ],
-      "plugins/access": [
-        "./dist/plugins/access/index.d.mts"
-      ],
-      "plugins/admin": [
-        "./dist/plugins/admin/index.d.mts"
-      ],
-      "plugins/admin/access": [
-        "./dist/plugins/admin/access/index.d.mts"
-      ],
-      "plugins/anonymous": [
-        "./dist/plugins/anonymous/index.d.mts"
-      ],
-      "plugins/bearer": [
-        "./dist/plugins/bearer/index.d.mts"
-      ],
-      "plugins/captcha": [
-        "./dist/plugins/captcha/index.d.mts"
-      ],
-      "plugins/custom-session": [
-        "./dist/plugins/custom-session/index.d.mts"
-      ],
-      "plugins/email-otp": [
-        "./dist/plugins/email-otp/index.d.mts"
-      ],
-      "plugins/generic-oauth": [
-        "./dist/plugins/generic-oauth/index.d.mts"
-      ],
-      "plugins/haveibeenpwned": [
-        "./dist/plugins/haveibeenpwned/index.d.mts"
-      ],
-      "plugins/oauth-proxy": [
-        "./dist/plugins/oauth-proxy/index.d.mts"
-      ],
-      "plugins/one-time-token": [
-        "./dist/plugins/one-time-token/index.d.mts"
-      ],
-      "plugins/waitlist": [
-        "./dist/plugins/waitlist/index.d.mts"
-      ],
-      "plugins/one-tap": [
-        "./dist/plugins/one-tap/index.d.mts"
-      ],
-      "plugins/open-api": [
-        "./dist/plugins/open-api/index.d.mts"
-      ],
-      "plugins/jwt": [
-        "./dist/plugins/jwt/index.d.mts"
-      ],
-      "plugins/magic-link": [
-        "./dist/plugins/magic-link/index.d.mts"
-      ],
-      "plugins/multi-session": [
-        "./dist/plugins/multi-session/index.d.mts"
-      ],
-      "plugins/organization": [
-        "./dist/plugins/organization/index.d.mts"
-      ],
-      "plugins/organization/access": [
-        "./dist/plugins/organization/access/index.d.mts"
-      ],
-      "plugins/phone-number": [
-        "./dist/plugins/phone-number/index.d.mts"
-      ],
-      "plugins/two-factor": [
-        "./dist/plugins/two-factor/index.d.mts"
-      ],
-      "plugins/username": [
-        "./dist/plugins/username/index.d.mts"
-      ],
-      "plugins/siwe": [
-        "./dist/plugins/siwe/index.d.mts"
-      ],
-      "plugins/device-authorization": [
-        "./dist/plugins/device-authorization/index.d.mts"
-      ]
-    }
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "test": "vitest",
+    "test:adapters": "vitest run --config vitest.config.adapters.ts",
+    "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
-    "@entro314labs/entro-auth-fetch": "workspace:*",
+    "@entro314labs/entro-auth-call": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-drizzle-adapter": "workspace:*",
+    "@entro314labs/entro-auth-fetch": "workspace:*",
     "@entro314labs/entro-auth-kysely-adapter": "workspace:*",
     "@entro314labs/entro-auth-memory-adapter": "workspace:*",
     "@noble/ciphers": "^2.4.0",
     "@noble/hashes": "^2.4.0",
-    "@entro314labs/entro-auth-call": "workspace:*",
     "defu": "^6.1.7",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "kysely": "catalog:",
     "nanostores": "catalog:",
     "zod": "catalog:"
@@ -533,10 +530,10 @@
     "@types/pg": "^8.23.1",
     "@types/react": "catalog:react19",
     "@types/react-dom": "catalog:react19",
-    "botid": "^1.5.13",
+    "botid": "^1.5.14",
     "happy-dom": "^21.0.4",
     "msw": "^3.0.8",
-    "next": "^16.4.6",
+    "next": "^16.5.0",
     "oauth2-mock-server": "^9.3.0",
     "react": "catalog:react19",
     "react-dom": "catalog:react19",
@@ -545,7 +542,7 @@
     "type-fest": "^6.0.3",
     "typescript": "catalog:",
     "vitest": "catalog:vitest",
-    "vue": "^3.5.46"
+    "vue": "^3.5.47"
   },
   "peerDependencies": {
     "@lynx-js/react": "*",
@@ -610,5 +607,8 @@
     "vitest": {
       "optional": true
     }
+  },
+  "engines": {
+    "node": ">=24.7.0"
   }
 }
