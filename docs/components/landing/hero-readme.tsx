@@ -804,11 +804,11 @@ function ContributorsSection({
 				<div className="flex-1 border-t border-foreground/10" />
 			</div>
 			<p className="text-[13px] text-foreground/50 dark:text-foreground/40 mb-5 leading-relaxed">
-				Built by a community of{" "}
+				Forked from Better Auth, which a community of{" "}
 				<span className="text-foreground/70 dark:text-foreground/60 font-medium tabular-nums">
 					{contributorCount}+
 				</span>{" "}
-				contributors.
+				contributors built.
 			</p>
 
 			{contributors.length > 0 && (
