@@ -1,5 +1,18 @@
 # better-auth
 
+## 1.8.0-rc.12
+
+### Patch Changes
+
+- 79ca663: Admin `updateUser` no longer rejects a user's unchanged username as already taken when the username plugin is enabled. Giving another user the acting admin's username now returns `USERNAME_IS_ALREADY_TAKEN` instead of a database error.
+- 0abf312: Sending a phone number or email OTP no longer fails with `Model "verification" not found in schema` when verification values are kept only in secondary storage. It failed with an adapter that looks a model up to choose the shape of an id; none of the adapters shipped here does, so this concerns an adapter of your own or a community one.
+- e39f5f6: The package's README shows its own version and download figures on npm. The badges named an unscoped `entro-auth`, which is not this package, and the version badge led to another package's page.
+- 4df164a: With verification kept only in secondary storage, a flow that reserves a verification value fails with the documented error that database-backed verification storage is required. An adapter that looks a model up to choose the shape of an id answered with its own error first; none of the adapters shipped here does.
+- @entro314labs/entro-auth-core@1.8.0-rc.12
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.12
+  - @entro314labs/entro-auth-kysely-adapter@1.8.0-rc.12
+  - @entro314labs/entro-auth-memory-adapter@1.8.0-rc.12
+
 ## 1.8.0-rc.11
 
 ### Patch Changes

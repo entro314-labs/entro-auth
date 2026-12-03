@@ -1,6 +1,6 @@
 {
   "name": "@entro314labs/entro-auth-iris",
-  "version": "1.8.0-rc.11",
+  "version": "1.8.0-rc.12",
   "description": "Handlers that connect an Entro Auth client to the Iris UI sign-in blocks",
   "type": "module",
   "license": "MIT",
