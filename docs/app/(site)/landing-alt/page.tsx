@@ -37,7 +37,7 @@ import { createMetadata } from "@/lib/metadata";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = createMetadata({
-	title: "Entro Auth",
+	title: "Alternate landing",
 	description: "An alternate landing page, in preview.",
 	robots: { index: false, follow: false },
 });
@@ -51,18 +51,16 @@ export const metadata: Metadata = createMetadata({
 const chapters: Chapter[] = [
 	{
 		id: "post-quantum",
-		index: "01",
 		name: "Post-quantum",
 		title: "Sign with ML-DSA today.",
 		href: "/docs/plugins/jwt#ml-dsa-44-ml-dsa-65-ml-dsa-87",
 		band: <PostQuantum />,
-		cards: [<PqKeysCard key="01.1" index="01.1" />],
+		cards: [<PqKeysCard key="01.1" />],
 		bridge:
 			"Signed tokens are also what agents carry when they act for someone.",
 	},
 	{
 		id: "agents",
-		index: "02",
 		name: "Agents and MCP",
 		title: "Give agents scoped, approved access.",
 		href: "/docs/plugins/agent-auth",
@@ -70,15 +68,13 @@ const chapters: Chapter[] = [
 		cards: [
 			<AgentAccessCard
 				key="02.1"
-				index="02.1"
 				title="Agent capabilities"
-				description="An agent asks for a capability, a person approves it here or on another device with CIBA, and your handler runs only what was granted."
+				description="An agent asks for a capability, a person approves it through device authorization or CIBA, and your handler runs only what was granted."
 				href="/docs/plugins/agent-auth"
 			/>,
-			<McpAuthCard key="02.2" index="02.2" />,
+			<McpAuthCard key="02.2" />,
 			<ApiKeyCard
 				key="02.3"
-				index="02.3"
 				title="API keys"
 				description="Keys with permissions, rate limits and expiry, for the scripts and services that call your API."
 				href="/docs/plugins/api-key"
@@ -88,7 +84,6 @@ const chapters: Chapter[] = [
 	},
 	{
 		id: "passkeys",
-		index: "03",
 		name: "Passkeys and second factors",
 		title: "Passkeys first, and a second factor that holds.",
 		intro:
@@ -105,42 +100,36 @@ const chapters: Chapter[] = [
 		cards: [
 			<FingerprintScanCard
 				key="03.1"
-				index="03.1"
 				title="Passkeys"
 				description="Sign up with a passkey and no password, or use one as the second factor. Passkeys prefer ML-DSA-44 where the server can verify it."
 				href="/docs/plugins/passkey"
 			/>,
 			<OtpEntryCard
 				key="03.2"
-				index="03.2"
 				title="Two-factor, everywhere"
 				description="Require the second factor on social sign-in, magic links and email codes too, not only on passwords."
 				href="/docs/plugins/2fa"
 			/>,
 			<KeyholeUnlockCard
 				key="03.3"
-				index="03.3"
 				title="Passwords"
 				description="Email and password when you want them, with passwords from known breaches refused through Have I Been Pwned."
 				href="/docs/authentication/email-password"
 			/>,
 			<MagicLinkCard
 				key="03.4"
-				index="03.4"
 				title="Magic links"
 				description="Sign-in links by email, used once and valid for five minutes by default."
 				href="/docs/plugins/magic-link"
 			/>,
 			<SmsCodeCard
 				key="03.5"
-				index="03.5"
 				title="Email and SMS codes"
 				description="One-time codes for sign-in and verification, sent by email or by text message."
 				href="/docs/plugins/email-otp"
 			/>,
 			<SocialSignInCard
 				key="03.6"
-				index="03.6"
 				title="Social sign-in"
 				description="Sign in with GitHub, Google, Apple and the other providers, and link them to one account."
 				href="/docs/concepts/oauth"
@@ -150,7 +139,6 @@ const chapters: Chapter[] = [
 	},
 	{
 		id: "ui",
-		index: "04",
 		name: "UI you own",
 		title: "Sign-in and account UI you own.",
 		intro:
@@ -166,19 +154,17 @@ const chapters: Chapter[] = [
 	},
 	{
 		id: "oauth-provider",
-		index: "05",
 		name: "OAuth provider",
 		title: "Your own OAuth 2.1 and OpenID provider.",
 		intro:
 			"Let other apps sign in with yours, with DPoP-bound tokens, pushed authorization requests, token exchange, CIBA, pairwise subjects and front- and back-channel logout.",
 		keys: ["oauthProvider()"],
 		href: "/docs/plugins/oauth-provider",
-		cards: [<OauthProviderCard key="05.1" index="05.1" />],
+		cards: [<OauthProviderCard key="05.1" />],
 		bridge: "Once someone is signed in, every request asks who they are.",
 	},
 	{
 		id: "edge",
-		index: "06",
 		name: "Fast at the edge",
 		title: "Sessions that answer before your routes run.",
 		intro:
@@ -191,10 +177,9 @@ const chapters: Chapter[] = [
 		],
 		href: "/docs/guides/production-patterns",
 		cards: [
-			<EdgeClaimsCard key="06.1" index="06.1" />,
+			<EdgeClaimsCard key="06.1" />,
 			<SessionDeviceCard
 				key="06.2"
-				index="06.2"
 				title="Sessions and devices"
 				description="List the devices a person is signed in on, revoke any one of them, and hold several accounts in one browser."
 				href="/docs/concepts/session-management"
@@ -205,7 +190,6 @@ const chapters: Chapter[] = [
 	},
 	{
 		id: "saas",
-		index: "07",
 		name: "SaaS building blocks",
 		title: "SaaS building blocks, built in.",
 		intro:
@@ -223,20 +207,18 @@ const chapters: Chapter[] = [
 		cards: [
 			<OrgRolesCard
 				key="07.1"
-				index="07.1"
 				title="Organizations and roles"
 				description="Roles you define in code, enforced on every route; a new member gets exactly their role's permissions."
 				href="/docs/plugins/organization"
 			/>,
-			<SsoDomainCard key="07.2" index="07.2" />,
-			<WaitlistInviteCard key="07.3" index="07.3" />,
-			<WebhookOutboxCard key="07.4" index="07.4" />,
+			<SsoDomainCard key="07.2" />,
+			<WaitlistInviteCard key="07.3" />,
+			<WebhookOutboxCard key="07.4" />,
 		],
 		bridge: "And when someone should not get in, you see it and act on it.",
 	},
 	{
 		id: "protection",
-		index: "08",
 		name: "Keep abuse out",
 		title: "Refuse the bots, act on the rest.",
 		intro:
@@ -246,15 +228,13 @@ const chapters: Chapter[] = [
 		cards: [
 			<BotRadarCard
 				key="08.1"
-				index="08.1"
 				title="Captcha"
 				description="Turnstile, reCAPTCHA, hCaptcha or CaptchaFox on the routes you choose; a reCAPTCHA v3 score under 0.5 is refused by default."
 				href="/docs/plugins/captcha"
 			/>,
-			<AdminBanCard key="08.2" index="08.2" />,
+			<AdminBanCard key="08.2" />,
 			<FraudLogCard
 				key="08.3"
-				index="08.3"
 				title="Sentinel · in development"
 				description="Credential stuffing, impossible travel and free-trial abuse, each blocked and logged. Sample data."
 				href="/docs/infrastructure/plugins/sentinel"
@@ -319,9 +299,10 @@ export default function LandingAltPage() {
 				className="mx-auto max-w-[1120px] px-8 pb-24 max-[900px]:px-5"
 			>
 				<div className="mb-2 flex items-baseline justify-between gap-4 border-b border-line pb-3">
-					<h2 className="voice text-[20px] text-ink">
-						What sets it apart, in order
-					</h2>
+					<h2 className="voice text-[20px] text-ink">The tour</h2>
+					<span className="voice text-code-sm text-ink-3 max-[600px]:hidden">
+						01–07 in the order that sets it apart
+					</span>
 					<Link
 						href="/docs/comparison"
 						className="text-label text-accent-ink no-underline"
@@ -336,6 +317,7 @@ export default function LandingAltPage() {
 				<ChapterSection
 					key={chapter.id}
 					chapter={chapter}
+					position={i}
 					next={chapters[i + 1]}
 				/>
 			))}
