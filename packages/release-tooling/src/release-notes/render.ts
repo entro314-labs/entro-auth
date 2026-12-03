@@ -76,7 +76,7 @@ export function formatReleaseBody(
 	if (minorMatch) {
 		const blogSlug = `${minorMatch[1]}-${minorMatch[2]}`;
 		lines.push(
-			`**Blog post:** [Entro Auth ${minorMatch[1]}.${minorMatch[2]}](https://better-auth.com/blog/${blogSlug})`,
+			`**Blog post:** [Entro Auth ${minorMatch[1]}.${minorMatch[2]}](https://auth.entro314.com/blog/${blogSlug})`,
 			"",
 		);
 	}
