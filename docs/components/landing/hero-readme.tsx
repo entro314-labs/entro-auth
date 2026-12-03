@@ -296,7 +296,7 @@ function InstallBlock() {
 													npx
 												</span>{" "}
 												<span className="text-neutral-700 dark:text-neutral-300">
-													skills add better-auth/skills
+													skills add entro314-labs/entro-auth
 												</span>
 											</>
 										) : (
@@ -305,7 +305,7 @@ function InstallBlock() {
 													npx
 												</span>{" "}
 												<span className="text-neutral-700 dark:text-neutral-300">
-													auth init
+													@entro314labs/entro-auth-cli init
 												</span>
 											</>
 										)}
@@ -314,7 +314,7 @@ function InstallBlock() {
 										{mode === "skills" ? (
 											<button
 												onClick={() =>
-													copy("npx skills add better-auth/skills")
+													copy("npx skills add entro314-labs/entro-auth")
 												}
 												className="text-neutral-400 dark:text-neutral-500 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors p-1"
 												aria-label="Copy command"
@@ -388,7 +388,7 @@ function InstallBlock() {
 											npx
 										</span>{" "}
 										<span className="text-neutral-700 dark:text-neutral-300">
-											auth mcp
+											@entro314labs/entro-auth-cli mcp
 										</span>
 									</code>
 									<div className="relative">

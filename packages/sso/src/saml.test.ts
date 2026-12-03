@@ -9066,7 +9066,7 @@ describe("SAML SSO Hardening", () => {
 	});
 
 	/**
-	 * Entro-auth specific: acsEndpoint provider lookup MUST fall back to the
+	 * Entro Auth specific: acsEndpoint provider lookup MUST fall back to the
 	 * database when defaultSSO is configured but no entry matches the providerId.
 	 */
 	describe("Provider lookup fallback", () => {
@@ -9180,7 +9180,7 @@ describe("SAML SSO Hardening", () => {
 	});
 
 	/**
-	 * Entro-auth specific: registration-time validation should catch config
+	 * Entro Auth specific: registration-time validation should catch config
 	 * errors early rather than failing silently at sign-in time.
 	 */
 	describe("Registration-time config validation", () => {

@@ -150,7 +150,7 @@ export interface DBAdapterFactoryConfig<
 	 *
 	 * This is useful for databases that expect a different key name for a given situation.
 	 *
-	 * For example, MongoDB uses `_id` while in Entro-Auth we use `id`.
+	 * For example, MongoDB uses `_id` while in Entro Auth we use `id`.
 	 *
 	 *
 	 * @example
@@ -171,7 +171,7 @@ export interface DBAdapterFactoryConfig<
 	 *
 	 * This is useful for databases that expect a different key name for a given situation.
 	 *
-	 * For example, MongoDB uses `_id` while in Entro-Auth we use `id`.
+	 * For example, MongoDB uses `_id` while in Entro Auth we use `id`.
 	 *
 	 * @example
 	 * Each key represents the old key to replace.
@@ -221,11 +221,11 @@ export interface DBAdapterFactoryConfig<
 				 */
 				model: string;
 				/**
-				 * The schema of the user's Entro-Auth instance.
+				 * The schema of the user's Entro Auth instance.
 				 */
 				schema: EntroAuthDBSchema;
 				/**
-				 * The options of the user's Entro-Auth instance.
+				 * The options of the user's Entro Auth instance.
 				 */
 				options: Options;
 		  }) => any)
@@ -255,11 +255,11 @@ export interface DBAdapterFactoryConfig<
 				 */
 				model: string;
 				/**
-				 * The schema of the user's Entro-Auth instance.
+				 * The schema of the user's Entro Auth instance.
 				 */
 				schema: EntroAuthDBSchema;
 				/**
-				 * The options of the user's Entro-Auth instance.
+				 * The options of the user's Entro Auth instance.
 				 */
 				options: Options;
 		  }) => any)
@@ -273,7 +273,7 @@ export interface DBAdapterFactoryConfig<
 	 *
 	 * Notes:
 	 * - If the user enabled `useNumberId` or `generateId` set to `serial`, then this option will be ignored. Unless this adapter config has `supportsNumericIds` set to `false`.
-	 * - If `generateId` is `false` in the user's Entro-Auth config, then this option will be ignored.
+	 * - If `generateId` is `false` in the user's Entro Auth config, then this option will be ignored.
 	 * - If `generateId` is a function, then it will override this option.
 	 *
 	 * @example
@@ -649,7 +649,7 @@ export interface CustomAdapter {
 				 */
 				file?: string;
 				/**
-				 * The tables from the user's Entro-Auth instance schema.
+				 * The tables from the user's Entro Auth instance schema.
 				 */
 				tables: EntroAuthDBSchema;
 		  }) => Promise<DBAdapterSchemaCreation>)

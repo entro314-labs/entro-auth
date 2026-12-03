@@ -764,10 +764,10 @@ export const auth = entroAuth({
 ### Numeric IDs
 
 If you prefer auto-incrementing numeric IDs, you can set the `advanced.database.generateId` option to `"serial"`.
-Doing this will disable Entro-Auth from generating IDs for any table, and will assume your
+Doing this will disable Entro Auth from generating IDs for any table, and will assume your
 database will generate the numeric ID automatically.
 
-When enabled, the Entro-Auth CLI will generate or migrate the schema with the `id` field as a numeric type for your database
+When enabled, the Entro Auth CLI will generate or migrate the schema with the `id` field as a numeric type for your database
 with auto-incrementing attributes associated with it.
 
 ```ts title="auth.ts"
@@ -785,20 +785,20 @@ export const auth = entroAuth({
 ```
 
 <Callout type="info">
-  Entro-Auth will continue to infer the type of the `id` field as a `string` for the database, but will
+  Entro Auth will continue to infer the type of the `id` field as a `string` for the database, but will
   automatically convert it to a numeric type when fetching or inserting data from the database.
 
-  It's likely when grabbing `id` values returned from Entro-Auth that you'll receive a string version of a number,
-  this is normal. It's also expected that all id values passed to Entro-Auth (eg via an endpoint body) is expected to be a string.
+  It's likely when grabbing `id` values returned from Entro Auth that you'll receive a string version of a number,
+  this is normal. It's also expected that all id values passed to Entro Auth (eg via an endpoint body) is expected to be a string.
 </Callout>
 
 ### UUIDs
 
 If you prefer UUIDs for the `id` field, you can set the `advanced.database.generateId` option to `"uuid"`.
-By default, Entro-Auth will generate UUIDs for the `id` field for all tables, except adapters that use `PostgreSQL` where we allow the
+By default, Entro Auth will generate UUIDs for the `id` field for all tables, except adapters that use `PostgreSQL` where we allow the
 database to generate the UUID automatically.
 
-By enabling this option, the Entro-Auth CLI will generate or migrate the schema with the `id` field as a UUID type for your database.
+By enabling this option, the Entro Auth CLI will generate or migrate the schema with the `id` field as a UUID type for your database.
 If the `uuid` type is not supported, we will generate a normal `string` type for the `id` field.
 
 ### Mixed ID Types
@@ -906,7 +906,7 @@ export const auth = entroAuth({
           // Modify the user object before it is created
           return {
             data: {
-              // Ensure to return Entro-Auth named fields, not the original field names in your database.
+              // Ensure to return Entro Auth named fields, not the original field names in your database.
               ...user,
               firstName: user.name.split(" ")[0],
               lastName: user.name.split(" ")[1],
@@ -1044,12 +1044,12 @@ Both methods ensure your database schema stays up to date with your plugins' req
 
 ## Joins
 
-Since Entro-Auth version `1.4` we've introduced database joins support.
-This allows Entro-Auth to perform multiple database queries in a single request, reducing the number of database roundtrips.
+Since Entro Auth version `1.4` we've introduced database joins support.
+This allows Entro Auth to perform multiple database queries in a single request, reducing the number of database roundtrips.
 Over 50 endpoints support joins, and we're constantly adding more.
 
 Under the hood, our adapter system supports joins natively. When joins are disabled (the default),
-Entro-Auth falls back to making multiple database queries and combining the results.
+Entro Auth falls back to making multiple database queries and combining the results.
 
 To enable joins, update your auth config with the following:
 

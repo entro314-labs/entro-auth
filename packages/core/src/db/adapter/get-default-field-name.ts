@@ -31,7 +31,7 @@ export const initGetDefaultFieldName = ({
 		model: string;
 		field: string;
 	}) => {
-		// Plugin `schema`s can't define their own `id`. Entro-auth auto provides `id` to every schema model.
+		// Plugin `schema`s can't define their own `id`. Entro Auth auto provides `id` to every schema model.
 		// Given this, we can't just check if the `field` (that being `id`) is within the schema's fields, since it is never defined.
 		// So we check if the `field` is `id` and if so, we return `id` itself. Otherwise, we return the `field` from the schema.
 		if (field === "id" || field === "_id") {
