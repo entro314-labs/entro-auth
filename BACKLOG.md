@@ -111,7 +111,7 @@ Every line of the repository that still says Better Auth, in any spelling, was r
 - **History, licenses and notes of origin**: the changelogs, the copyright lines, "vendored from".
 - **Test fixtures** that use upstream's repository name as sample data.
 
-What was the old name in the wrong place is changed: the title of the OpenAPI document the call package generates, security and conduct reports (this repository and `labs@entro314.com`), the site's repository, npm and release links, upstream's Discord, Reddit, X and shop, the 26,000 stars and 10,000 Discord members the site fell back to, the search collection's name, the web manifest, the landing page's `npx auth init`, and the logo, which is the name in type until there is artwork.
+What was the old name in the wrong place is changed: the title of the OpenAPI document the call package generates, security and conduct reports (this repository and `labs@entro314.com`), the site's repository, npm and release links, upstream's Discord, Reddit, X and shop, the 26,000 stars and 10,000 Discord members the site fell back to, the search collection's name, the web manifest, the landing page's `npx auth init`, and the logo: since 2026-12-03 the padlock mark (a shackle over the Entro314 quadrants) beside the name in type, on the site, its favicon and share image, and the OpenAPI reference page.
 
 Open, each for the owner:
 

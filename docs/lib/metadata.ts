@@ -21,6 +21,7 @@ export function createMetadata(override: Metadata): Metadata {
 		},
 		icons: {
 			icon: [{ url: "/favicon/icon.svg", type: "image/svg+xml" }],
+			apple: "/favicon/apple-touch-icon.png",
 		},
 	};
 }
