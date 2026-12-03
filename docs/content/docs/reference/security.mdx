@@ -301,6 +301,16 @@ Entro Auth prevents email enumeration on the sign-up and change-email endpoints.
 
 See [Email and Password — Email Enumeration Protection](/docs/authentication/email-password#email-enumeration-protection) for configuration details.
 
+## Post-Quantum Cryptography
+
+How Entro Auth's cryptography stands against a future quantum computer able to break today's public-key algorithms:
+
+* **Symmetric cryptography.** Encrypted data, encrypted session and state tokens, cookie signatures and password hashes use XChaCha20-Poly1305, AES-256-CBC with HMAC-SHA-512, HMAC-SHA-256 and scrypt, with 256-bit keys. Known quantum algorithms do not break these. Their strength rests on your secret: use 32 random bytes, for example `openssl rand -base64 32`.
+* **Signatures.** The [JWT plugin](/docs/plugins/jwt), and with it the OAuth provider's tokens, signs with EdDSA, ECDSA or RSA by default. These are quantum-vulnerable. It can also sign with ML-DSA ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)), a post-quantum signature, on a runtime that supports it: see [ML-DSA](/docs/plugins/jwt#ml-dsa-44-ml-dsa-65-ml-dsa-87). The OAuth provider accepts ML-DSA client keys for [`private_key_jwt`](/docs/plugins/oauth-provider/clients#private-key-jwt).
+* **Passkeys.** The [passkey plugin](/docs/plugins/passkey) offers ML-DSA-44 as its preferred algorithm when the server runtime can verify it (Node.js 24.7.0 and later, Deno 2.8.2 and later), and the classical algorithms otherwise. The authenticator decides which one a passkey uses. A server runtime without ML-DSA support cannot verify an ML-DSA passkey; `registration.algorithms` pins the classical algorithms if sign-in may run on one. See [Post-quantum passkeys](/docs/plugins/passkey#post-quantum-passkeys).
+* **SAML encrypted assertions** use RSA key transport, as chosen by the identity provider.
+* **Transport.** Data in transit is protected by TLS, which your host or proxy terminates. Choose one that offers hybrid post-quantum key exchange (X25519MLKEM768): it protects traffic recorded today from being decrypted later.
+
 ## Reporting Vulnerabilities
 
 If you discover a security vulnerability in Entro Auth, please report it via [GitHub Security Advisories](https://github.com/better-auth/better-auth/security/advisories/new). We address all reports promptly, and credits will be given for validated discoveries.

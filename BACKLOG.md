@@ -27,6 +27,42 @@ Found at this sync: the script renamed inside addresses that belong to other peo
 
 Still as upstream wrote them, by the script's own rule: the main package's README carries upstream's banner, its Discord and site links and its star count, and link texts such as `nuxt-modules/entro-auth` name a repository that is called otherwise.
 
+## Post-quantum cryptography (looked at 2026-12-03)
+
+Nothing in the fork was built for it. Where it stands, and what lifting each limit would take, in the order to take them.
+
+Where it stands:
+
+- **Symmetric: holds.** Encrypted fields and tokens (`crypto/index.ts`: XChaCha20-Poly1305, the key a SHA-256 of the secret), session and state JWE (`crypto/jwt.ts`: `dir` with A256CBC-HS512, HKDF-SHA256), cookie signatures (HMAC-SHA256), passwords (scrypt). A quantum computer at most halves the strength of a 256-bit key. The weak point is the secret itself: a short `ENTRO_AUTH_SECRET` is warned about, not refused (`context/create-context.ts`).
+- **Signatures: classical by default.** The `jwt` plugin signs with EdDSA unless told otherwise, and the OAuth provider's tokens, the JWKS and a cookie-cache JWT signed by the plugin go with it. ML-DSA is opt-in since 2026-12-03 (below). SAML responses and social ID tokens are signed with what the identity provider picks.
+- **SAML encrypted assertions: RSA key transport.** `isAssertionEncrypted` with `encPrivateKey` (`sso/src/types.ts`) decrypts with RSA-OAEP. The one place where recording now and decrypting later applies: an assertion captured today could be opened by a quantum computer later. It travels inside TLS, so post-quantum TLS on the path covers it; the identity provider chooses the algorithm.
+- **Passkeys: ML-DSA offered, first by accident, now by decision.** Since the dependency bump of 2026-11-25 (`1b6db1447`, SimpleWebAuthn 14, in every 1.8.0 rc since), `generateRegistrationOptions` puts ML-DSA-44 (COSE -48) first where the runtime can verify it. On Node 24.23 it offered `[-48, -8, -7, -257]`. Storage fits: `publicKey` is a string with no index, so `text` on MySQL and `varchar(8000)` on MSSQL; an ML-DSA-87 key is 2592 bytes, about 3.5k characters in base64.
+- **Transport is the host's.** Vercel offers X25519MLKEM768 on its HTTPS edge; Cloudflare prefers it towards origins.
+
+The landscape on 2026-12-03 (primary sources read, unless marked):
+
+- **RFC 9964** (May 2026, Proposed Standard): ML-DSA-44, -65 and -87 for JOSE (`kty: "AKP"`, `priv` is the 32-byte seed) and COSE (-48, -49, -50). Signatures 2420, 3309 and 4627 bytes; public keys 1312, 1952 and 2592.
+- **jose**: ML-DSA since 6.1.0 (2025-08-27); the repo asks `^6.2.18`. On Node 24.23, generating, signing and verifying ML-DSA-65 works, and a JWT with one claim is 4450 characters.
+- **WebCrypto**: Node from 24.7.0 (stability 1.1, OpenSSL 3.5 or later); Cloudflare Workers behind the `webcrypto_modern_algorithms` flag (2026-10-01: ML-DSA-44/65/87, ML-KEM-768/1024); Deno from 2.8.2, per SimpleWebAuthn's docs; Bun could not be checked.
+- **`@noble/post-quantum`** (pure JS, any runtime): self-audited only, no independent audit, no protection against side channels claimed.
+- **Hybrid signatures**: `draft-ietf-jose-pq-composite-sigs` (ML-DSA with ES256, Ed25519 and others) is still a draft (secondary).
+- **Passkey authenticators**: 1Password makes ML-DSA passkeys; no certified hardware authenticator lists ML-DSA, and Safari answers ES256 when asked for ML-DSA only (secondary: Corbado, the Keycloak and Mozilla trackers).
+- **Verifiers**: no PyJWT release with ML-DSA was found (a search, not its repository).
+- **Deadlines** (secondary, the primary documents not read): NIST IR 8547, final 2026-10-27, deprecates RSA and elliptic-curve algorithms after 2030 and disallows them after 2035; the EU roadmap moves high-risk use cases by the end of 2030; a US OMB memo of June 2026 asks for a FedRAMP identity provider offering ML-DSA-signed tokens by the end of 2027.
+
+Done 2026-12-03:
+
+1. **The passkey default, decided: kept.** ML-DSA-44 is still offered first where the runtime can verify it. `registration.algorithms` (`passkey/src/types.ts`) pins the list, for registration and for its check, so a deployment whose sign-in may run where ML-DSA is missing can keep to `[-8, -7, -257]`. The software authenticator in `passkey/test/webauthn.ts` makes ML-DSA-44 passkeys now; `passkey-algorithms.test.ts` registers one and signs in with it, and has a pinned list refuse one. Still untested: a real authenticator, and a passkey made on one runtime and checked on another.
+2. **ML-DSA in the `jwt` plugin, opt-in.** `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` in `JWKOptions`, each through the per-algorithm tests of `jwt.test.ts`. `init` generates a throwaway key for each ML-DSA algorithm configured and refuses to start, naming the runtimes that have it, when that fails (`assertMlDsaSupported`, `plugins/jwt/utils.ts`). The OAuth provider's resources may pin `signingAlgorithm` to ML-DSA, and `id_token_signing_alg_values_supported` lists it when configured. `ml-dsa.test.ts` covers the refusal, and a cookie-cache JWT signed with ML-DSA-65 split across cookies and read back with the session row gone. `ml-dsa.test.ts` also covers the migration path the docs recommend: an EdDSA primary key with ML-DSA-65 in `keyPairConfigs`, both published, a pinned token verified against the JWKS. That test found the JWKS gave a key minted for `keyPairConfigs` the primary key's `crv` (an RSA one too, before this work); fixed in `plugins/jwt/index.ts`, with a test in `multi-alg.test.ts`. Node.js 24.7.0, the first with ML-DSA, is the minimum since 2026-12-03 (`engines` on every published package, CI on 24 and 26), so the tests need no skip; the library still checks at startup, for Bun, Deno and Workers. The startup check works on Workers: under workerd 1.20261129 with `webcrypto_modern_algorithms`, generating an ML-DSA key succeeded at startup and in a request; without the flag it was refused. The DPoP option kept its own list (`DpopSigningAlgorithm`), so it did not widen with `JWSAlgorithms`. The largest stored key, an encrypted ML-DSA-87 private JWK, comes to about 7.2k characters, under MSSQL's `varchar(8000)` (arithmetic, not run on MSSQL).
+3. **`AKP` client keys in the OAuth provider.** `client-jwks.ts` accepts an `AKP` key that names an ML-DSA `alg` and has `pub`, and refuses one with `priv`. `getClientAssertionSigningAlgorithms()` (core's set, plus ML-DSA where the runtime verifies it) is what assertions are verified with and what the metadata advertises. The provider's `init` finds that out once per process (`detectMlDsaClientAssertionSupport`); on a runtime without ML-DSA, an `AKP` key is refused at registration and the metadata lists no ML-DSA (`client-jwks-ml-dsa-runtime.test.ts`). Core's `PRIVATE_KEY_JWT_SIGNING_ALGORITHMS`, which this library signs its own assertions with (SSO, social providers), is unchanged. A code exchange with an ML-DSA-65 assertion is in `private-key-jwt.test.ts`. CIMD documents go through the same check.
+
+Still open:
+
+1. **A short secret refused in production.** A contract change: a changeset, and the owner's call.
+2. **Watch**: composite JOSE signatures reaching an RFC; SAML signing and identity providers; PyJWT and other verifiers.
+
+Upstream has nothing on this. Kept in the `passkey`, `jwt` and `oauth-provider` plugins, it stays out of the way of the syncs.
+
 ## Found by moving the remaining Clerk applications over (from 2026-11-28)
 
 The owner's other applications leave Clerk one at a time. What each one finds goes here, and is fixed here where it is a fault or a gap of the library, not worked around in the application.
