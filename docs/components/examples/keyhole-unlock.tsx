@@ -7,6 +7,7 @@ import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
+import { Verdict } from "./verdict";
 
 /** Seconds into the timeline: the field wakes, the password fills, then the dial turns. */
 const AT = {
@@ -160,30 +161,9 @@ function Keyhole({ active, reduced }: TimelineState) {
 				</motion.div>
 			</motion.div>
 
-			<motion.p
-				className="voice relative z-10 mt-6 flex items-center gap-1.5 text-micro tracking-[0.1em] text-ink-2 uppercase"
-				variants={{
-					idle: {
-						opacity: 0,
-						y: 6,
-						filter: "blur(4px)",
-						transition: { duration: 0.15 },
-					},
-					active: {
-						opacity: 1,
-						y: 10,
-						filter: "blur(0px)",
-						transition: {
-							delay: AT.unlocked,
-							duration: 0.3,
-							ease: motionTokens.ease.enter,
-						},
-					},
-				}}
-			>
-				<span className="size-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--accent)]" />
+			<Verdict at={AT.unlocked} className="relative z-10 mt-8">
 				Unlocked · not in breach list
-			</motion.p>
+			</Verdict>
 		</motion.div>
 	);
 }

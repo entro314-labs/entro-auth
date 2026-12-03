@@ -7,6 +7,7 @@ import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
+import { Verdict } from "./verdict";
 
 /** Sign-up attempts around the scanner, in px from its centre. The one at `TARGET` is the bot. */
 const ATTEMPTS: [number, number][] = [
@@ -183,30 +184,13 @@ function Radar({ active, reduced }: TimelineState) {
 				</motion.div>
 			</div>
 
-			<motion.p
-				className="voice absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-2 text-micro tracking-[0.1em] whitespace-nowrap text-ink-2 uppercase"
-				variants={{
-					idle: {
-						opacity: 0,
-						y: 6,
-						filter: "blur(4px)",
-						transition: { duration: 0.15 },
-					},
-					active: {
-						opacity: 1,
-						y: 0,
-						filter: "blur(0px)",
-						transition: {
-							delay: AT.verdict,
-							duration: 0.3,
-							ease: motionTokens.ease.enter,
-						},
-					},
-				}}
+			<Verdict
+				at={AT.verdict}
+				tone="red"
+				className="absolute bottom-5 left-1/2 -translate-x-1/2"
 			>
-				<span className="size-1.5 rounded-full bg-red shadow-[0_0_6px_var(--red)]" />
 				Sign-up blocked · bot score 0.97
-			</motion.p>
+			</Verdict>
 		</motion.div>
 	);
 }
