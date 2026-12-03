@@ -107,10 +107,20 @@ type TrailingWildcardKey<Path extends string> =
 		? Exclude<keyof InferRouteParams<Path>, keyof InferRouteParams<Prefix>>
 		: never;
 
+/**
+ * Rou3 1.0 resolves `InferRouteParams` through a deferred conditional, so for a
+ * generic `Path` its values are not known to be strings. `Extract` keeps the
+ * literal-path shape and lets a generic `Path` satisfy `EndpointParams`.
+ */
+type RouteParamValue<Path extends string, Key> = Extract<
+	InferRouteParams<Path>[Key & keyof InferRouteParams<Path>],
+	string | undefined
+>;
+
 type RouteParams<Path extends string> = {
 	[Key in keyof InferRouteParams<Path>]: Key extends TrailingWildcardKey<Path>
-		? InferRouteParams<Path>[Key] | undefined
-		: InferRouteParams<Path>[Key];
+		? RouteParamValue<Path, Key> | undefined
+		: RouteParamValue<Path, Key>;
 };
 
 export type InferParam<Path extends string> = string extends Path

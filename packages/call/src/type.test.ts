@@ -54,11 +54,14 @@ describe("infer param", () => {
 		expectTypeOf<InferParam<"/files/*/">>().toEqualTypeOf<{
 			"0": string | undefined;
 		}>();
-		expectTypeOf<InferParam<"/file-*-*.png">>().toEqualTypeOf<{
+		expectTypeOf<InferParam<"/file-([^-]+)-([^-]+).png">>().toEqualTypeOf<{
 			"0": string;
 			"1": string;
 		}>();
-		expectTypeOf<InferParam<"/files/**">>().toEqualTypeOf<{ _: string }>();
+		expectTypeOf<InferParam<"/files/**">>().toEqualTypeOf<{
+			"0": string | undefined;
+			_?: string;
+		}>();
 		expectTypeOf<InferParam<"/files/**:path">>().toEqualTypeOf<{
 			path: string;
 		}>();

@@ -34,6 +34,7 @@ try {
 	const testPool = createPool({
 		uri: MYSQL_CONNECTION_STRING,
 		connectTimeout: 2000,
+		allowPublicKeyRetrieval: true,
 	});
 	await testPool.query("SELECT 1");
 	await testPool.end();
@@ -109,7 +110,10 @@ describe.runIf(isPostgresAvailable)(
 );
 
 describe.runIf(isMysqlAvailable)("MySQL unsafe migration guardrail", () => {
-	const pool = createPool({ uri: MYSQL_CONNECTION_STRING });
+	const pool = createPool({
+		uri: MYSQL_CONNECTION_STRING,
+		allowPublicKeyRetrieval: true,
+	});
 
 	beforeAll(async () => {
 		await pool.query("DROP TABLE IF EXISTS `populatedNoDefault`");

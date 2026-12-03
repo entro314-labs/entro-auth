@@ -1,42 +1,27 @@
 {
   "name": "@entro314labs/entro-auth-agent-auth",
   "version": "1.8.0-rc.13",
-  "engines": {
-    "node": ">=24.7.0"
-  },
   "description": "Agent Auth Protocol server plugin for Entro Auth: agent identity, registration, and capability-based authorization",
-  "type": "module",
+  "keywords": [
+    "agent",
+    "agent-auth",
+    "auth",
+    "capabilities",
+    "entro-auth",
+    "mcp",
+    "typescript"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/agent-auth"
   },
-  "keywords": [
-    "auth",
-    "agent",
-    "agent-auth",
-    "mcp",
-    "capabilities",
-    "typescript",
-    "entro-auth"
-  ],
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false,
-  "scripts": {
-    "build": "tsdown",
-    "dev": "tsdown --watch",
-    "lint:package": "publint run --strict --pack false",
-    "lint:types": "attw --profile esm-only --pack .",
-    "typecheck": "tsc --project tsconfig.json",
-    "test": "vitest",
-    "coverage": "vitest run --coverage --coverage.provider=istanbul"
-  },
   "files": [
     "dist"
   ],
+  "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
@@ -57,25 +42,40 @@
       "default": "./dist/openapi.mjs"
     }
   },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "test": "vitest",
+    "typecheck": "tsc --project tsconfig.json"
+  },
   "dependencies": {
     "@simplewebauthn/server": "^14.1.0",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@entro314labs/entro-auth": "workspace:*",
+    "@entro314labs/entro-auth-call": "workspace:*",
     "@entro314labs/entro-auth-ciba": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-mcp": "workspace:*",
     "@entro314labs/entro-auth-oauth-provider": "workspace:*",
     "@entro314labs/entro-auth-passkey": "workspace:*",
-    "@entro314labs/entro-auth-call": "workspace:*",
-    "@entro314labs/entro-auth": "workspace:*",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:^",
     "@entro314labs/entro-auth": "workspace:^",
-    "@entro314labs/entro-auth-call": "workspace:^"
+    "@entro314labs/entro-auth-call": "workspace:^",
+    "@entro314labs/entro-auth-core": "workspace:^"
+  },
+  "engines": {
+    "node": ">=24.7.0"
   }
 }

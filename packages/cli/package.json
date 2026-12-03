@@ -2,23 +2,41 @@
   "name": "@entro314labs/entro-auth-cli",
   "version": "1.8.0-rc.13",
   "description": "The CLI for Entro Auth",
-  "type": "module",
-  "license": "MIT",
-  "engines": {
-    "node": ">=24.7.0"
-  },
+  "keywords": [
+    "auth",
+    "cli",
+    "entro-auth",
+    "typescript"
+  ],
   "homepage": "https://github.com/entro314-labs/entro-auth#readme",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/cli"
   },
-  "keywords": [
-    "auth",
-    "cli",
-    "typescript",
-    "entro-auth"
+  "bin": {
+    "auth": "./dist/index.mjs",
+    "entro-auth": "./dist/index.mjs",
+    "entro-auth-cli": "./dist/index.mjs"
+  },
+  "files": [
+    "dist"
   ],
+  "type": "module",
+  "typesVersions": {
+    "*": {
+      "api": [
+        "./dist/api.d.mts"
+      ]
+    }
+  },
+  "exports": {
+    "./api": {
+      "types": "./dist/api.d.mts",
+      "default": "./dist/api.mjs"
+    }
+  },
   "publishConfig": {
     "access": "public",
     "executableFiles": [
@@ -27,39 +45,18 @@
   },
   "scripts": {
     "build": "tsdown",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul",
     "dev": "tsx ./src/index.ts",
-    "start": "node ./dist/index.mjs",
     "lint:package": "publint run --strict --pack false",
     "lint:types": "attw --profile esm-only --pack .",
-    "typecheck": "tsc --project tsconfig.json",
+    "start": "node ./dist/index.mjs",
     "test": "vitest",
-    "coverage": "vitest run --coverage --coverage.provider=istanbul"
-  },
-  "files": [
-    "dist"
-  ],
-  "exports": {
-    "./api": {
-      "types": "./dist/api.d.mts",
-      "default": "./dist/api.mjs"
-    }
-  },
-  "typesVersions": {
-    "*": {
-      "api": [
-        "./dist/api.d.mts"
-      ]
-    }
-  },
-  "bin": {
-    "entro-auth": "./dist/index.mjs",
-    "entro-auth-cli": "./dist/index.mjs",
-    "auth": "./dist/index.mjs"
+    "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
-    "@babel/core": "^8.1.4",
-    "@babel/preset-react": "^8.0.1",
-    "@babel/preset-typescript": "^8.0.7",
+    "@babel/core": "^8.1.5",
+    "@babel/preset-react": "^8.1.5",
+    "@babel/preset-typescript": "^8.1.5",
     "@clack/prompts": "^1.9.0",
     "@entro314labs/entro-auth": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
@@ -71,7 +68,7 @@
     "get-tsconfig": "^4.14.3",
     "jiti": "^2.7.0",
     "open": "^11.0.4",
-    "prettier": "^3.10.1",
+    "oxfmt": "^0.81.0",
     "prompts": "^2.4.2",
     "semver": "^7.8.6",
     "yocto-spinner": "^1.2.2",
@@ -88,5 +85,8 @@
     "tsx": "^4.23.15",
     "type-fest": "^6.0.3",
     "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.7.0"
   }
 }

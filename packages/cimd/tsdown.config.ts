@@ -1,7 +1,7 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-	dts: { build: true, incremental: true },
+	dts: { tsc: { build: true, incremental: true } },
 	format: ["esm"],
 	entry: ["./src/index.ts", "./src/node.ts"],
 	treeshake: true,

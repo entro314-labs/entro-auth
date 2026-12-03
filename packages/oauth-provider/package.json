@@ -1,43 +1,44 @@
 {
   "name": "@entro314labs/entro-auth-oauth-provider",
   "version": "1.8.0-rc.13",
-  "engines": {
-    "node": ">=24.7.0"
-  },
   "description": "An oauth provider plugin for Entro Auth",
-  "type": "module",
-  "license": "MIT",
+  "keywords": [
+    "auth",
+    "entro-auth",
+    "oauth",
+    "typescript"
+  ],
   "homepage": "https://github.com/entro314-labs/entro-auth#readme",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/entro314-labs/entro-auth.git",
     "directory": "packages/oauth-provider"
   },
-  "keywords": [
-    "auth",
-    "oauth",
-    "typescript",
-    "entro-auth"
-  ],
-  "publishConfig": {
-    "access": "public"
-  },
-  "sideEffects": false,
-  "scripts": {
-    "build": "tsdown",
-    "dev": "tsdown --watch",
-    "lint:package": "publint run --strict --pack false",
-    "lint:types": "attw --profile esm-only --pack .",
-    "typecheck": "tsc --project tsconfig.json",
-    "test": "vitest",
-    "coverage": "vitest run --coverage --coverage.provider=istanbul"
-  },
   "files": [
     "dist"
   ],
+  "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
+  "typesVersions": {
+    "*": {
+      "*": [
+        "./dist/index.d.mts"
+      ],
+      "client": [
+        "./dist/client.d.mts"
+      ],
+      "resource-client": [
+        "./dist/client-resource.d.mts"
+      ],
+      "internal": [
+        "./dist/internal.d.mts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "dev-source": "./src/index.ts",
@@ -60,38 +61,37 @@
       "default": "./dist/internal.mjs"
     }
   },
-  "typesVersions": {
-    "*": {
-      "*": [
-        "./dist/index.d.mts"
-      ],
-      "client": [
-        "./dist/client.d.mts"
-      ],
-      "resource-client": [
-        "./dist/client-resource.d.mts"
-      ],
-      "internal": [
-        "./dist/internal.d.mts"
-      ]
-    }
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "test": "vitest",
+    "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
     "@standard-schema/spec": "^1.1.0",
-    "jose": "^6.2.18",
+    "jose": "^6.2.19",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@entro314labs/entro-auth": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-memory-adapter": "workspace:*",
-    "@entro314labs/entro-auth": "workspace:*",
     "listhen": "^1.10.1",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:^",
-    "@entro314labs/entro-auth-fetch": "workspace:^",
     "@entro314labs/entro-auth": "workspace:^",
-    "@entro314labs/entro-auth-call": "workspace:^"
+    "@entro314labs/entro-auth-call": "workspace:^",
+    "@entro314labs/entro-auth-core": "workspace:^",
+    "@entro314labs/entro-auth-fetch": "workspace:^"
+  },
+  "engines": {
+    "node": ">=24.7.0"
   }
 }
