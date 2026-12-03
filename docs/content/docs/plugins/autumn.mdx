@@ -61,7 +61,7 @@ import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
     <Tabs items={["User", "Organization", "User & Organization", "Custom"]}>
       <Tab value="User">
         ```ts title="auth.ts"
-        import { autumn } from "autumn-js/entro-auth";
+        import { autumn } from "autumn-js/better-auth";
 
         export const auth = entroAuth({
           // ...
@@ -72,7 +72,7 @@ import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
 
       <Tab value="Organization">
         ```ts title="auth.ts"
-        import { autumn } from "autumn-js/entro-auth";
+        import { autumn } from "autumn-js/better-auth";
         import { organization } from "@entro314labs/entro-auth/plugins";
 
         export const auth = entroAuth({
@@ -84,7 +84,7 @@ import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
 
       <Tab value="User & Organization">
         ```ts title="auth.ts"
-        import { autumn } from "autumn-js/entro-auth";
+        import { autumn } from "autumn-js/better-auth";
         import { organization } from "@entro314labs/entro-auth/plugins";
 
         export const auth = entroAuth({
@@ -99,7 +99,7 @@ import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
 
       <Tab value="Custom">
         ```ts title="auth.ts"
-        import { autumn } from "autumn-js/entro-auth";
+        import { autumn } from "autumn-js/better-auth";
         import { organization } from "@entro314labs/entro-auth/plugins";
 
         export const auth = entroAuth({
@@ -132,7 +132,7 @@ import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
   <Step>
     ### Add `<AutumnProvider />`
 
-    In your layout file, wrap your application with the AutumnProvider component, and pass in the `useEntroAuth` to true.
+    In your layout file, wrap your application with the AutumnProvider component, and pass in the `useBetterAuth` to true.
 
     ```tsx title="app/layout.tsx"
     import { AutumnProvider } from "autumn-js/react";
@@ -145,7 +145,7 @@ import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
       return (
         <html>
           <body>
-            <AutumnProvider useEntroAuth={true}>
+            <AutumnProvider useBetterAuth={true}>
               {children}
             </AutumnProvider>
           </body>

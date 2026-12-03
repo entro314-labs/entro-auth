@@ -251,7 +251,7 @@ In this guide, we'll walk through the steps to integrate Entro Auth with [Convex
     Configure a set of helper functions for authenticated SSR, server functions, and route handlers.
 
     ```ts title="lib/auth-server.ts"
-    import { convexEntroAuthNextJs } from "@convex-dev/better-auth/nextjs";
+    import { convexBetterAuthNextJs } from "@convex-dev/better-auth/nextjs";
 
     export const {
       handler,
@@ -261,7 +261,7 @@ In this guide, we'll walk through the steps to integrate Entro Auth with [Convex
       fetchAuthQuery,
       fetchAuthMutation,
       fetchAuthAction,
-    } = convexEntroAuthNextJs({
+    } = convexBetterAuthNextJs({
       convexUrl: process.env.NEXT_PUBLIC_CONVEX_URL!,
       convexSiteUrl: process.env.NEXT_PUBLIC_CONVEX_SITE_URL!,
     });
@@ -301,7 +301,7 @@ In this guide, we'll walk through the steps to integrate Entro Auth with [Convex
     ```tsx title="components/ConvexClientProvider.tsx"
     "use client";
 
-    import { ConvexEntroAuthProvider } from "@convex-dev/better-auth/react";
+    import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
     import { ConvexReactClient } from "convex/react";
     import { authClient } from "@/lib/auth-client";
 
@@ -315,13 +315,13 @@ In this guide, we'll walk through the steps to integrate Entro Auth with [Convex
       initialToken?: string | null;
     }) {
       return (
-        <ConvexEntroAuthProvider
+        <ConvexBetterAuthProvider
           client={convex}
           authClient={authClient}
           initialToken={initialToken}
         >
           {children}
-        </ConvexEntroAuthProvider>
+        </ConvexBetterAuthProvider>
       );
     }
     ```
