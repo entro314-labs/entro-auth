@@ -15,12 +15,16 @@
  * `upstream-renamed` holds this script's output for it, so a merge only meets
  * the lines this fork changed by hand:
  *
- *   cp scripts/entro-rename.mjs /tmp/entro-rename.mjs
+ *   cp scripts/entro-rename.mjs <scratch>/entro-rename.mjs
  *   git fetch upstream && git switch upstream-renamed
  *   git rm -rq . && git checkout upstream-base -- .
- *   node /tmp/entro-rename.mjs && pnpm install --lockfile-only
+ *   node <scratch>/entro-rename.mjs && pnpm install --lockfile-only
  *   git add -A && git commit -m "chore: rename upstream <sha>"
- *   git switch main && git merge upstream-renamed
+ *
+ * `main` takes no merge of that branch: its imports are sorted differently.
+ * What is new reaches it commit by commit, each as the difference between
+ * this script's output for the tree before it and the tree after it. The
+ * steps are in BACKLOG.md under "Upstream sync".
  *
  * Left as upstream wrote them, on purpose:
  * - packages published outside this monorepo (EXTERNAL_PACKAGES) and

@@ -75,6 +75,12 @@ export interface SignUpHandlerOptions {
 	 */
 	credential?: "password" | "passkey";
 	/**
+	 * With `credential: "passkey"`: what the code step says when the address
+	 * belongs to an account that has two-factor on, in your own words and
+	 * language. English when left out.
+	 */
+	existingAccountMessage?: string;
+	/**
 	 * How a new address is confirmed, when the server has
 	 * `requireEmailVerification` on: by the `link` of `sendVerificationEmail`, or
 	 * by the `code` the `emailOTP` plugin sends on sign up. Leave it out when
@@ -146,7 +152,8 @@ function passkeyHandlers(
 				// The address has an account that asks for a second step, so no
 				// session opened and there is nothing to add a passkey to.
 				throw new Error(
-					"This address already has an account. Sign in to add a passkey.",
+					options.existingAccountMessage ??
+						"This address already has an account. Sign in to add a passkey.",
 				);
 			}
 		},

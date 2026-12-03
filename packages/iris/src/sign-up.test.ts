@@ -353,11 +353,14 @@ describe('signUpHandlers with credential: "passkey"', () => {
 		await internalAdapter.updateUser(userId, { twoFactorEnabled: true });
 		await client.signOut();
 
-		const handlers = signUpHandlers(client, { credential: "passkey" });
+		const handlers = signUpHandlers(client, {
+			credential: "passkey",
+			existingAccountMessage: "Υπάρχει ήδη λογαριασμός. Συνδεθείτε.",
+		});
 		await handlers.onSubmit(details);
 		await expect(
 			handlers.onConfirmCode?.(ada.email, codes[0]!.otp),
-		).rejects.toThrow("This address already has an account");
+		).rejects.toThrow("Υπάρχει ήδη λογαριασμός. Συνδεθείτε.");
 		// The code was right, and it still opened no session.
 		expect(await signedIn()).toBeUndefined();
 		await expect(handlers.onCreatePasskey?.()).rejects.toThrow();
