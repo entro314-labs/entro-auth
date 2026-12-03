@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 import { EntroMark } from "@/components/brand/entro-mark";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import { Packet } from "./packet";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
@@ -136,14 +136,14 @@ function WebhookOutbox({ active, reduced }: TimelineState) {
 }
 
 /** The account-events study: a webhook fails, waits in the outbox, and the retry goes through. */
-export function WebhookOutboxCard(copy: CardCopy) {
+export function WebhookOutboxCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="16"
 			title="Account events and the outbox"
 			description="A session.ended webhook is refused, waits in the outbox, and the scheduled retry lands under the same webhook-id."
 			href="/docs/plugins/account-events"
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <WebhookOutbox {...state} />}

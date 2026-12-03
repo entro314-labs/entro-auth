@@ -6,7 +6,7 @@ import type { Variants } from "motion/react";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { Verdict } from "./verdict";
 
@@ -157,13 +157,13 @@ function OtpEntry({ active, reduced }: TimelineState) {
 }
 
 /** The second-factor study: a six-digit code types itself in and the row confirms it. */
-export function OtpEntryCard(copy: CardCopy) {
+export function OtpEntryCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="03"
 			title="One-time code"
 			description="One focus ring travels the row as digits rise into their slots; a light wave across the row confirms the code."
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <OtpEntry {...state} />}

@@ -8,13 +8,15 @@ import type { ReactNode } from "react";
 import { useHoverTimeline } from "./use-hover-timeline";
 import type { TimelineState } from "./use-hover-timeline";
 
-/** The words around an illustration. Each study has defaults; a page can replace any of them. */
-export interface CardCopy {
+/** How a page presents a study: its words, and whether the text sits above the illustration or beside it. Each study has defaults; a page can replace any of them. */
+export interface CardOptions {
 	index?: string;
 	title?: string;
 	description?: string;
 	/** Docs page for the feature; the title links to it. */
 	href?: string;
+	/** "stack": text above the illustration (default). "split": text beside it, for wide grid cells. */
+	layout?: "stack" | "split";
 }
 
 /**
@@ -37,22 +39,29 @@ const STAGE_COLOURS = [
 	"[--st-dot:oklch(0_0_0/0.09)] dark:[--st-dot:oklch(1_0_0/0.09)]",
 ].join(" ");
 
-/** Illustrations are drawn on a stage of this size and scaled down to fit narrower cards. */
-const STAGE = { w: 480, h: 240 };
+/**
+ * Illustrations are drawn on a stage of this size, scaled down to the width of their cell, but never
+ * below `min`: under that the sides are cropped instead, so labels stay legible in narrow grid cells. Cells narrower
+ * than `phone` px scale freely so nothing is cropped on a phone.
+ */
+const STAGE = { w: 480, h: 240, min: 0.85, max: 1, phone: 420 };
 
 /**
- * A motion study: an illustration that plays when it scrolls into view, on hover and on Play, above
- * its title and description. The illustration is decorative and hidden from assistive tech.
+ * A motion study: an illustration that plays when it scrolls into view, on hover and on Play, with
+ * its index, title and description above it (or beside it, in the split layout). The illustration is
+ * decorative and hidden from assistive tech.
  */
 export function ExampleCard({
 	index,
 	title,
 	description,
 	href,
+	layout = "stack",
 	duration,
 	children,
-}: Required<Omit<CardCopy, "href">> & {
+}: Required<Omit<CardOptions, "href" | "layout">> & {
 	href?: string;
+	layout?: CardOptions["layout"];
 	/** Length of the timeline in ms. */
 	duration: number;
 	children: (state: TimelineState) => ReactNode;
@@ -66,45 +75,40 @@ export function ExampleCard({
 		if (!node || typeof ResizeObserver === "undefined") return;
 		const observer = new ResizeObserver(([entry]) => {
 			const width = entry?.contentRect.width ?? STAGE.w;
-			setScale(Math.min(1, width / STAGE.w));
+			// On phones the whole stage must show, so it scales freely there.
+			const fit = width / STAGE.w;
+			setScale(
+				width < STAGE.phone
+					? fit
+					: Math.min(STAGE.max, Math.max(STAGE.min, fit)),
+			);
 		});
 		observer.observe(node);
 		return () => observer.disconnect();
 	}, []);
 
+	const split = layout === "split";
 	// --mark-ink is set from --ink at the root, so a dark card restates it to draw the padlock in its own ink.
 	return (
 		<article
 			ref={ref}
 			{...hoverProps}
-			className={`relative isolate flex flex-col overflow-hidden rounded-surface bg-canvas [--mark-ink:var(--ink)] shadow-[inset_0_1px_0_var(--st-hl),inset_0_0_0_1px_var(--line)] ${STAGE_COLOURS}`}
+			className={`relative isolate grid h-full overflow-hidden rounded-surface bg-canvas [--mark-ink:var(--ink)] shadow-[inset_0_1px_0_var(--st-hl),inset_0_0_0_1px_var(--line)] ${split ? "grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] items-center max-[700px]:grid-cols-1" : "grid-rows-[auto_1fr]"} ${STAGE_COLOURS}`}
 		>
 			<div
-				ref={stage}
-				aria-hidden="true"
-				className="pointer-events-none relative overflow-hidden select-none"
-				style={{ height: STAGE.h * scale }}
+				className={`flex items-start justify-between gap-4 ${split ? "p-8 max-[700px]:p-6" : "px-6 pt-6"}`}
 			>
-				<Backdrop active={state.active} />
-				<div
-					key={`${run}-${state.reduced}`}
-					className="absolute top-0 left-1/2 origin-top"
-					style={{
-						width: STAGE.w,
-						height: STAGE.h,
-						transform: `translateX(-50%) scale(${scale})`,
-					}}
-				>
-					{/* With reduced motion, movement is skipped and only fades remain. */}
-					<MotionConfig reducedMotion="user">{children(state)}</MotionConfig>
-				</div>
-			</div>
-			<div className="flex flex-1 items-end justify-between gap-6 px-6 pb-6">
 				<div className="grid gap-1.5">
 					<p className="voice text-micro tracking-[0.1em] text-record">
 						{index}
 					</p>
-					<h3 className="text-sm font-medium text-ink">
+					<h3
+						className={
+							split
+								? "text-[17px] font-medium text-ink"
+								: "text-sm font-medium text-ink"
+						}
+					>
 						{href ? (
 							<Link
 								href={href}
@@ -123,10 +127,30 @@ export function ExampleCard({
 				<button
 					type="button"
 					onClick={play}
-					className="voice flex-none rounded-full border border-line-strong px-3 py-1.5 text-micro tracking-[0.08em] text-ink-2 uppercase transition-colors duration-fast hover:border-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+					className="voice flex-none rounded-full border border-line-strong px-2.5 py-1 text-micro tracking-[0.08em] text-ink-2 uppercase transition-colors duration-fast hover:border-ink-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
 				>
 					Play<span className="sr-only"> {title}</span>
 				</button>
+			</div>
+			<div
+				ref={stage}
+				aria-hidden="true"
+				className={`pointer-events-none relative overflow-hidden select-none ${split ? "" : "self-end"}`}
+				style={{ height: STAGE.h * scale }}
+			>
+				<Backdrop active={state.active} />
+				<div
+					key={`${run}-${state.reduced}`}
+					className="absolute top-0 left-1/2 origin-top"
+					style={{
+						width: STAGE.w,
+						height: STAGE.h,
+						transform: `translateX(-50%) scale(${scale})`,
+					}}
+				>
+					{/* With reduced motion, movement is skipped and only fades remain. */}
+					<MotionConfig reducedMotion="user">{children(state)}</MotionConfig>
+				</div>
 			</div>
 		</article>
 	);

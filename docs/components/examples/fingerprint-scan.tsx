@@ -7,7 +7,7 @@ import { useEffect } from "react";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt } from "./variants";
 import { Verdict } from "./verdict";
@@ -201,13 +201,13 @@ function Fingerprint({ active, reduced }: TimelineState) {
 }
 
 /** The passkey study: a fingerprint reader that lights its ridges from the core outward. */
-export function FingerprintScanCard(copy: CardCopy) {
+export function FingerprintScanCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="01"
 			title="Passkey scan"
 			description="The ridges light from the core outward as one value runs from 0 to 1; each ridge reads its own slice of it."
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <Fingerprint {...state} />}

@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { EntroMark } from "@/components/brand/entro-mark";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import { Packet } from "./packet";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
@@ -122,7 +122,7 @@ function AgentAccess({ active, reduced }: TimelineState) {
 
 			{/* The approval, which becomes the agent's calls once granted. */}
 			<motion.div
-				className="absolute top-[100px] left-1/2 h-[96px] w-[260px] -translate-x-1/2 overflow-hidden rounded-[14px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_12px_26px_var(--st-drop)]"
+				className="absolute top-[94px] left-1/2 h-[112px] w-[260px] -translate-x-1/2 overflow-hidden rounded-[14px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_12px_26px_var(--st-drop)]"
 				variants={{
 					idle: {
 						opacity: 0,
@@ -160,7 +160,7 @@ function AgentAccess({ active, reduced }: TimelineState) {
 					<p className="mt-0.5 text-[10.5px] text-ink-3">
 						Approve with device authorization or CIBA
 					</p>
-					<div className="mt-3 flex justify-end gap-2 text-[11px]">
+					<div className="mt-2.5 flex justify-end gap-2 text-[11px]">
 						<span className="rounded-control px-2.5 py-1 text-ink-3 shadow-[inset_0_0_0_1px_var(--line-strong)]">
 							Deny
 						</span>
@@ -224,13 +224,13 @@ function AgentAccess({ active, reduced }: TimelineState) {
 }
 
 /** The agent-access study: an agent asks for one capability, the person approves it, the agent runs only that. */
-export function AgentAccessCard(copy: CardCopy) {
+export function AgentAccessCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="12"
 			title="Agent access"
 			description="An agent asks for one capability, the person approves it, and only that capability runs; anything else is refused."
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <AgentAccess {...state} />}

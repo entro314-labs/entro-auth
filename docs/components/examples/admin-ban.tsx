@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt } from "./variants";
 import { Verdict } from "./verdict";
@@ -159,14 +159,14 @@ function AdminBan({ active, reduced }: TimelineState) {
 }
 
 /** The admin study: banning a user ends their sessions; impersonating another shows a banner. */
-export function AdminBanCard(copy: CardCopy) {
+export function AdminBanCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="19"
 			title="Admin: bans and impersonation"
 			description="Banning a user ends each of their sessions; impersonating another opens a session as them that ends with the browser or after an hour."
 			href="/docs/plugins/admin"
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <AdminBan {...state} />}

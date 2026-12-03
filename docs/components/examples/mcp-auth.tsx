@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { EntroMark } from "@/components/brand/entro-mark";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import { Packet } from "./packet";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
@@ -178,14 +178,14 @@ function McpAuth({ active, reduced }: TimelineState) {
 }
 
 /** The MCP study: a client discovers the authorization server, is known by its metadata URL, and calls a tool. */
-export function McpAuthCard(copy: CardCopy) {
+export function McpAuthCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="18"
 			title="Authorization for MCP servers"
 			description="An MCP client discovers your app from the server's metadata, is known by the URL of its metadata document, and gets a token bound to that server."
 			href="/docs/plugins/mcp"
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <McpAuth {...state} />}

@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import { Packet } from "./packet";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
@@ -118,14 +118,14 @@ function EdgeClaims({ active, reduced }: TimelineState) {
 }
 
 /** The edge study: a proxy reads the organization role from the signed cookie cache and decides. */
-export function EdgeClaimsCard(copy: CardCopy) {
+export function EdgeClaimsCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="15"
 			title="Claims in the cookie"
 			description="The signed cookie cache carries derived claims such as the organization role, so the proxy decides without asking the database."
 			href="/docs/concepts/session-management#claims-in-the-cookie-cache"
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <EdgeClaims {...state} />}

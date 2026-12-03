@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt } from "./variants";
 import { Verdict } from "./verdict";
@@ -128,13 +128,13 @@ function SmsCode({ active, reduced }: TimelineState) {
 }
 
 /** The SMS study: a one-time code arrives on a locked phone and the lock opens. */
-export function SmsCodeCard(copy: CardCopy) {
+export function SmsCodeCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="07"
 			title="SMS and email codes"
 			description="The message drops onto the lock screen on a spring, its code lights up, and the phone's lock lifts its shackle."
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <SmsCode {...state} />}

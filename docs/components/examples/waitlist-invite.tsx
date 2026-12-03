@@ -3,7 +3,7 @@
 import { motion } from "motion/react";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
 import { Verdict } from "./verdict";
@@ -135,14 +135,14 @@ function WaitlistInvite({ active, reduced }: TimelineState) {
 }
 
 /** The waitlist study: an uninvited sign-up is refused, and an invitation opens the door for one address. */
-export function WaitlistInviteCard(copy: CardCopy) {
+export function WaitlistInviteCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="20"
 			title="Waitlist and invitations"
 			description="Sign-up is closed: an uninvited attempt is refused by any method, and an invitation lets one address create its account."
 			href="/docs/plugins/waitlist"
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <WaitlistInvite {...state} />}

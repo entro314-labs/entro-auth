@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 import { EntroMark } from "@/components/brand/entro-mark";
 
 import { ExampleCard } from "./example-card";
-import type { CardCopy } from "./example-card";
+import type { CardOptions } from "./example-card";
 import { Packet } from "./packet";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
@@ -91,14 +91,14 @@ function SsoDomain({ active, reduced }: TimelineState) {
 }
 
 /** The SSO study: a work address finds its organization's verified provider and signs in through it. */
-export function SsoDomainCard(copy: CardCopy) {
+export function SsoDomainCard(options: CardOptions) {
 	return (
 		<ExampleCard
 			index="17"
 			title="Single sign-on per organization"
 			description="A work address is matched to its organization's provider, its domain proven over DNS, and the person signs in through that provider."
 			href="/docs/plugins/sso"
-			{...copy}
+			{...options}
 			duration={DURATION_MS}
 		>
 			{(state) => <SsoDomain {...state} />}

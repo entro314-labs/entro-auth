@@ -49,43 +49,73 @@ const chapters: Chapter[] = [
 		intro:
 			"Sign up with a passkey and no password, use one as the second factor, and require two-factor on social sign-in, magic links and email codes too, not only on passwords.",
 		href: "/docs/plugins/passkey",
-		cards: [
-			<FingerprintScanCard
-				key="passkey"
-				title="Passkeys"
-				description="Sign up with a passkey and no password, or use one as the second factor. Passkeys prefer ML-DSA-44 where the server can verify it."
-				href="/docs/plugins/passkey"
-			/>,
-			<OtpEntryCard
-				key="2fa"
-				title="Two-factor, everywhere"
-				description="Require the second factor on social sign-in, magic links and email codes too, not only on passwords."
-				href="/docs/plugins/2fa"
-			/>,
-			<KeyholeUnlockCard
-				key="password"
-				title="Passwords"
-				description="Email and password when you want them, with passwords from known breaches refused through Have I Been Pwned."
-				href="/docs/authentication/email-password"
-			/>,
-			<MagicLinkCard
-				key="magic-link"
-				title="Magic links"
-				description="Sign-in links by email, used once and valid for five minutes by default."
-				href="/docs/plugins/magic-link"
-			/>,
-			<SmsCodeCard
-				key="codes"
-				title="Email and SMS codes"
-				description="One-time codes for sign-in and verification, sent by email or by text message."
-				href="/docs/plugins/email-otp"
-			/>,
-			<SocialSignInCard
-				key="social"
-				title="Social sign-in"
-				description="Sign in with GitHub, Google, Apple and the other providers, and link them to one account."
-				href="/docs/concepts/oauth"
-			/>,
+		cells: [
+			{
+				span: 4,
+				card: (
+					<FingerprintScanCard
+						key="passkey"
+						title="Passkeys"
+						description="Sign up with a passkey and no password, or use one as the second factor. Passkeys prefer ML-DSA-44 where the server can verify it."
+						href="/docs/plugins/passkey"
+					/>
+				),
+			},
+			{
+				span: 2,
+				card: (
+					<OtpEntryCard
+						key="2fa"
+						title="Two-factor, everywhere"
+						description="Require the second factor on social sign-in, magic links and email codes too, not only on passwords."
+						href="/docs/plugins/2fa"
+					/>
+				),
+			},
+			{
+				span: 2,
+				card: (
+					<KeyholeUnlockCard
+						key="password"
+						title="Passwords"
+						description="Email and password when you want them, with passwords from known breaches refused through Have I Been Pwned."
+						href="/docs/authentication/email-password"
+					/>
+				),
+			},
+			{
+				span: 2,
+				card: (
+					<MagicLinkCard
+						key="magic-link"
+						title="Magic links"
+						description="Sign-in links by email, used once and valid for five minutes by default."
+						href="/docs/plugins/magic-link"
+					/>
+				),
+			},
+			{
+				span: 3,
+				card: (
+					<SmsCodeCard
+						key="codes"
+						title="Email and SMS codes"
+						description="One-time codes for sign-in and verification, sent by email or by text message."
+						href="/docs/plugins/email-otp"
+					/>
+				),
+			},
+			{
+				span: 3,
+				card: (
+					<SocialSignInCard
+						key="social"
+						title="Social sign-in"
+						description="Sign in with GitHub, Google, Apple and the other providers, and link them to one account."
+						href="/docs/concepts/oauth"
+					/>
+				),
+			},
 		],
 	},
 	{
@@ -95,14 +125,19 @@ const chapters: Chapter[] = [
 		intro:
 			"See every device a person is signed in on and revoke any one of them. The signed cookie cache carries claims such as their organization role, so code before your routes decides without a database query.",
 		href: "/docs/concepts/session-management",
-		cards: [
-			<SessionDeviceCard
-				key="sessions"
-				title="Sessions and devices"
-				description="List the devices a person is signed in on, revoke any one of them, and hold several accounts in one browser."
-				href="/docs/concepts/session-management"
-			/>,
-			<EdgeClaimsCard key="claims" />,
+		cells: [
+			{
+				span: 4,
+				card: (
+					<SessionDeviceCard
+						key="sessions"
+						title="Sessions and devices"
+						description="List the devices a person is signed in on, revoke any one of them, and hold several accounts in one browser."
+						href="/docs/concepts/session-management"
+					/>
+				),
+			},
+			{ span: 6, card: <EdgeClaimsCard key="claims" /> },
 		],
 	},
 	{
@@ -112,15 +147,20 @@ const chapters: Chapter[] = [
 		intro:
 			"Roles you define in code, enforced on every route. Each organization can sign in through its own identity provider, and sign-up can stay closed to anyone you have not invited.",
 		href: "/docs/plugins/organization",
-		cards: [
-			<OrgRolesCard
-				key="roles"
-				title="Organizations and roles"
-				description="Roles you define in code, enforced on every route; a new member gets exactly their role's permissions."
-				href="/docs/plugins/organization"
-			/>,
-			<SsoDomainCard key="sso" />,
-			<WaitlistInviteCard key="waitlist" />,
+		cells: [
+			{
+				span: 4,
+				card: (
+					<OrgRolesCard
+						key="roles"
+						title="Organizations and roles"
+						description="Roles you define in code, enforced on every route; a new member gets exactly their role's permissions."
+						href="/docs/plugins/organization"
+					/>
+				),
+			},
+			{ span: 3, card: <SsoDomainCard key="sso" /> },
+			{ span: 3, card: <WaitlistInviteCard key="waitlist" /> },
 		],
 	},
 	{
@@ -130,20 +170,30 @@ const chapters: Chapter[] = [
 		intro:
 			"Describe what your service can do. An agent asks for a capability, a person approves it, and your handler runs only inside that grant. For MCP clients, your app is the authorization server.",
 		href: "/docs/plugins/agent-auth",
-		cards: [
-			<AgentAccessCard
-				key="agent"
-				title="Agent capabilities"
-				description="An agent asks for a capability, a person approves it through device authorization or CIBA, and your handler runs only what was granted."
-				href="/docs/plugins/agent-auth"
-			/>,
-			<McpAuthCard key="mcp" />,
-			<ApiKeyCard
-				key="api-keys"
-				title="API keys"
-				description="Keys with permissions, rate limits and expiry, for the scripts and services that call your API."
-				href="/docs/plugins/api-key"
-			/>,
+		cells: [
+			{
+				span: 4,
+				card: (
+					<AgentAccessCard
+						key="agent"
+						title="Agent capabilities"
+						description="An agent asks for a capability, a person approves it through device authorization or CIBA, and your handler runs only what was granted."
+						href="/docs/plugins/agent-auth"
+					/>
+				),
+			},
+			{ span: 3, card: <McpAuthCard key="mcp" /> },
+			{
+				span: 3,
+				card: (
+					<ApiKeyCard
+						key="api-keys"
+						title="API keys"
+						description="Keys with permissions, rate limits and expiry, for the scripts and services that call your API."
+						href="/docs/plugins/api-key"
+					/>
+				),
+			},
 		],
 	},
 	{
@@ -153,10 +203,10 @@ const chapters: Chapter[] = [
 		intro:
 			"Run your own OAuth 2.1 and OpenID provider with DPoP-bound tokens and pushed authorization requests. Sign its tokens with ML-DSA beside EdDSA today, and tell the apps that trust you when a session ends.",
 		href: "/docs/plugins/oauth-provider",
-		cards: [
-			<OauthProviderCard key="oauth" />,
-			<PqKeysCard key="pq" />,
-			<WebhookOutboxCard key="webhooks" />,
+		cells: [
+			{ span: 4, card: <OauthProviderCard key="oauth" /> },
+			{ span: 3, card: <PqKeysCard key="pq" /> },
+			{ span: 3, card: <WebhookOutboxCard key="webhooks" /> },
 		],
 	},
 	{
@@ -166,20 +216,30 @@ const chapters: Chapter[] = [
 		intro:
 			"Captcha on the routes you choose, bans and impersonation for your admins, and Sentinel's abuse checks, in development for Entro Auth Infrastructure.",
 		href: "/docs/plugins/captcha",
-		cards: [
-			<BotRadarCard
-				key="captcha"
-				title="Captcha"
-				description="Turnstile, reCAPTCHA, hCaptcha or CaptchaFox on the routes you choose; a reCAPTCHA v3 score under 0.5 is refused by default."
-				href="/docs/plugins/captcha"
-			/>,
-			<AdminBanCard key="admin" />,
-			<FraudLogCard
-				key="sentinel"
-				title="Sentinel · in development"
-				description="Credential stuffing, impossible travel and free-trial abuse, each blocked and logged. Sample data."
-				href="/docs/infrastructure/plugins/sentinel"
-			/>,
+		cells: [
+			{
+				span: 4,
+				card: (
+					<BotRadarCard
+						key="captcha"
+						title="Captcha"
+						description="Turnstile, reCAPTCHA, hCaptcha or CaptchaFox on the routes you choose; a reCAPTCHA v3 score under 0.5 is refused by default."
+						href="/docs/plugins/captcha"
+					/>
+				),
+			},
+			{ span: 3, card: <AdminBanCard key="admin" /> },
+			{
+				span: 3,
+				card: (
+					<FraudLogCard
+						key="sentinel"
+						title="Sentinel · in development"
+						description="Credential stuffing, impossible travel and free-trial abuse, each blocked and logged. Sample data."
+						href="/docs/infrastructure/plugins/sentinel"
+					/>
+				),
+			},
 		],
 	},
 ];
