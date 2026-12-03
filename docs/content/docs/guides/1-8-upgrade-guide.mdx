@@ -37,10 +37,10 @@ Only the OAuth provider plugins add columns in 1.8. Every `oauthProvider()` setu
   * `accessTokenFormat` on `oauthResource`
 * `oauthDeviceAuthorization()` adds `referenceId`, `authTime`, `acr`, and `amr` on `deviceCode`.
 
-Apply the schema, then deploy the 1.8 packages. With the built-in Kysely adapter, run `npx @entro314labs/entro-auth-cli@latest migrate`. With Drizzle, Prisma, or a custom schema workflow, run `npx @entro314labs/entro-auth-cli@latest generate`, review the output, and apply it with your migration tooling. MongoDB needs no migration.
+Apply the schema, then deploy the 1.8 packages. With the built-in Kysely adapter, run `npx @entro314labs/entro-auth-cli@latest migrate`. With Drizzle or a custom schema workflow, run `npx @entro314labs/entro-auth-cli@latest generate`, review the output, and apply it with your migration tooling.
 
 <Callout type="warn">
-  With the Kysely, Prisma, or Drizzle adapter, the default schema check fails every request until the new columns exist. With Prisma or Drizzle, a regenerated client or schema deployed before the migration fails every request that reads an OAuth client, token, or device code.
+  With the Kysely or Drizzle adapter, the default schema check fails every request until the new columns exist. With Drizzle, a regenerated schema deployed before the migration fails every request that reads an OAuth client, token, or device code.
 </Callout>
 
 ***
@@ -608,7 +608,7 @@ This applies if a resource has an empty `allowedScopes`, whether you wrote `allo
 * A `resources` entry with `allowedScopes: []` makes `oauthProvider()` throw at startup.
 * `adminCreateOAuthResource` and `adminUpdateOAuthResource` reject `allowedScopes: []` with `400`. Omit the field, or pass `null`, to allow every requested scope.
 * The admin endpoints return `null` for a resource with no restriction, including a stored `[]`. Before, they returned the stored value.
-* A new resource you create or seed without `allowedScopes`, and a row re-seeded in `overwrite` mode without it, is stored as `[]`. The `merge` and `insertOnly` seed modes leave an existing row's list unchanged. This lets adapters that cannot store `null`, such as Prisma on PostgreSQL, CockroachDB, or MongoDB, persist it. You no longer need to declare `allowedScopes` on every resource, including the one `mcp()` adds. Code that reads the `oauthResource` table directly must treat `null` and `[]` alike.
+* A new resource you create or seed without `allowedScopes`, and a row re-seeded in `overwrite` mode without it, is stored as `[]`. The `merge` and `insertOnly` seed modes leave an existing row's list unchanged. This lets adapters that cannot store `null` persist it. You no longer need to declare `allowedScopes` on every resource, including the one `mcp()` adds. Code that reads the `oauthResource` table directly must treat `null` and `[]` alike.
 
 **What to do:** before the first 1.8 process starts, find the stored resources whose `allowedScopes` is empty, and set `disabled: true` on each one that relied on denying every scope, or give it real scopes. In 1.8, `adminListOAuthResources` and `adminGetOAuthResource` return `null` for a stored `[]`, so they cannot show these rows afterwards. A database query stops working too once 1.8 creates, seeds, or resets an unrestricted resource, because that row is also stored as `[]` and looks the same as a legacy deny-all row. List the rows first with the 1.7 `adminListOAuthResources` endpoint or a direct database query. Also remove the empty `allowedScopes` from your config. Use `adminUpdateOAuthResource` for a row that already exists. A `disabled: true` in your `resources` config reaches an existing row only with `resourceSeedMode: "merge"` or `"overwrite"`.
 

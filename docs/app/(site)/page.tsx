@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { Button } from "@/components/iris/button/button";
 import { PackageCommand } from "@/components/iris/package-command/package-command";
+import { AgentsBand } from "@/components/landing/agents-band";
 import { Capabilities } from "@/components/landing/capabilities";
 import { DashboardPreview } from "@/components/landing/dashboard-preview";
+import { Differentiators } from "@/components/landing/differentiators";
 import { PluginLedger } from "@/components/landing/plugin-ledger";
+import { PostQuantum } from "@/components/landing/post-quantum";
 import { RequestLog } from "@/components/landing/request-log";
 import { VaultDoor } from "@/components/landing/vault-door";
 import { site } from "@/lib/site";
@@ -62,6 +65,26 @@ export default function HomePage() {
 					</VaultDoor>
 				</div>
 			</section>
+
+			<section className="mx-auto max-w-[1120px] px-8 pb-24 max-[900px]:px-5">
+				<SectionHead
+					title="What sets it apart"
+					aside={
+						<Link
+							href="/docs/comparison"
+							className="text-label text-accent-ink no-underline"
+						>
+							Compare
+						</Link>
+					}
+				/>
+				<Differentiators />
+			</section>
+
+			<PostQuantum />
+
+			<div className="h-24 max-[900px]:h-16" aria-hidden="true" />
+			<AgentsBand />
 
 			<section
 				className="mx-auto max-w-[1120px] px-8 pb-20 max-[900px]:px-5"

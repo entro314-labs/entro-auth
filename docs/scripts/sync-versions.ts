@@ -191,6 +191,13 @@ try {
 		releaseVersionsPath,
 		`${JSON.stringify(releaseVersions, null, 2)}\n`,
 	);
+	// The changelog page falls back to RELEASES.md when the GitHub API cannot be reached at build time.
+	await writeFile(
+		join(docsRoot, "content", "_generated", "releases.json"),
+		JSON.stringify({
+			markdown: await readFile(join(repositoryRoot, "RELEASES.md"), "utf8"),
+		}),
+	);
 	console.log("[sync-versions] done");
 } finally {
 	await rm(tempRoot, { recursive: true, force: true });

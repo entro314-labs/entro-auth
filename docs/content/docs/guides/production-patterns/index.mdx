@@ -1,0 +1,18 @@
+---
+title: Production patterns
+description: Setups that came out of moving existing applications onto Entro Auth, with the pitfalls found on the way.
+---
+
+These guides describe setups that several applications needed when they moved their sign-in to Entro Auth. Each one says what problem it solves, when to use it, how to set it up with the current options, and what went wrong along the way. The reference pages they link to hold the full option lists.
+
+<Cards>
+  <Card href="/docs/guides/production-patterns/verify-tokens-in-other-services" title="Verify sessions in other services" description="Let an API in another process or language trust who is signed in, with the JWT plugin and its key set." />
+
+  <Card href="/docs/guides/production-patterns/shared-sign-in-across-apps" title="Share sign-in across applications" description="One session for several subdomains, or for a second application that reaches sign-in through a rewrite." />
+
+  <Card href="/docs/guides/production-patterns/code-first-sign-up" title="Sign up with an emailed code first" description="Accounts start by proving their address; a password is something a person adds later." />
+
+  <Card href="/docs/guides/production-patterns/static-pages-without-session-requests" title="Static pages without session requests" description="Keep anonymous visitors on public and prerendered pages from calling the auth server." />
+
+  <Card href="/docs/guides/production-patterns/cloudflare-workers" title="Cloudflare Workers checklist" description="Per-request instances, database drivers, settings and request costs for an auth server on Workers." />
+</Cards>

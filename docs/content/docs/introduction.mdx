@@ -4,18 +4,24 @@ title: Introduction
 description: Introduction to Entro Auth.
 ---
 
-Entro Auth is a framework-agnostic, universal authentication and authorization framework for TypeScript. It provides a comprehensive set of features out of the box and includes a plugin ecosystem that simplifies adding advanced functionalities. Whether you need 2FA, passkey, multi-tenancy, multi-session support, or even enterprise features like SSO, creating your own IDP, it lets you focus on building your application instead of reinventing the wheel.
+Entro Auth is an authentication and authorization framework for TypeScript. It runs inside your application, keeps users, sessions and accounts in your own database, and is framework-agnostic. It runs on Node.js, Bun, Deno and Cloudflare Workers.
 
-## Features
+Entro Auth is a fork of [Better Auth](https://github.com/better-auth/better-auth), published under the `@entro314labs` scope and licensed under MIT. The [changelog](https://github.com/entro314-labs/entro-auth/blob/main/CHANGELOG.md) lists what it adds, changes and removes compared with upstream, and the [comparison](/docs/comparison) page sets it beside hosted services, Auth.js and Better Auth.
 
-Entro Auth aims to be the most comprehensive auth library. It provides a wide range of features out of the box and allows you to extend it with plugins. Here are some of the features:
+## What it covers
+
+Each entry links to its page.
 
 <Features />
 
-...and much more!
+The core covers email and password, social sign-in, sessions, accounts and rate limiting. Everything else is a plugin, listed on the [plugins](/docs/plugins) page.
 
-***
+## Where to start
+
+* [Installation](/docs/installation) sets up the server, the database and the client.
+* [Basic usage](/docs/basic-usage) signs a user up, in and out.
+* Coming from another service: the [Clerk](/docs/guides/clerk-migration-guide), [Auth0](/docs/guides/auth0-migration-guide), [WorkOS](/docs/guides/workos-migration-guide), [Supabase Auth](/docs/guides/supabase-migration-guide) and [Auth.js](/docs/guides/next-auth-migration-guide) migration guides.
 
 ## AI resources
 
-Your auth lives in your codebase. Entro Auth fits well into agentic workflows. See [AI Resources](/docs/ai-resources) for **Ask AI** in the docs, **[LLMs.txt](https://auth.entro314.com/llms.txt)**, the **[documentation MCP server](/docs/ai-resources/mcp)** (`https://mcp.auth.entro314.com/mcp`), and **[Skills](/docs/ai-resources/skills)** for coding assistants.
+Your auth lives in your codebase. See [AI Resources](/docs/ai-resources) for **Ask AI** in the docs, **[LLMs.txt](https://auth.entro314.com/llms.txt)**, the **[documentation MCP server](/docs/ai-resources/mcp)** (`https://mcp.auth.entro314.com/mcp`), and **[Skills](/docs/ai-resources/skills)** for coding assistants.

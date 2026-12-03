@@ -5,7 +5,7 @@ description: Entro Auth plugin for Creem checkouts, subscriptions, and access co
 ---
 
 <Callout type="warn">
-  `@creem_io/better-auth` is built for Better Auth and names `better-auth` as a peer dependency. It has not been tested with Entro Auth, whose package has another name.
+  `@creem_io/better-auth` is a third-party package built for Better Auth, and it names `better-auth` as a peer dependency. Entro Auth has not tested it, and it may not install against `@entro314labs/entro-auth`.
 </Callout>
 
 [Creem](https://creem.io) is a Merchant of Record for developers who sell software globally. Payments, subscriptions, tax compliance, chargebacks, revenue splits, payouts. All handled. You focus on your product.
@@ -123,7 +123,7 @@ The `@creem_io/better-auth` plugin connects Creem to your Entro Auth users. It a
       </Tab>
     </Tabs>
 
-    `migrate` applies the schema with Entro Auth's built-in Kysely adapter. If Prisma, Drizzle, or another ORM manages your schema, `generate` writes the schema instead, and you apply it with your ORM's migration tooling.
+    `migrate` applies the schema with Entro Auth's built-in Kysely adapter. If Drizzle manages your schema, `generate` writes the Drizzle schema instead, and you apply it with Drizzle's migration tooling.
 
     See the [Schema](#schema) section for the tables and fields the plugin adds. Skip this step if you set `persistSubscriptions: false`.
   </Step>
