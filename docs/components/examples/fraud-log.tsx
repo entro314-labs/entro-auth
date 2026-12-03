@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
+import type { CardCopy } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
 
@@ -144,12 +145,13 @@ function FraudLog({ active, reduced }: TimelineState) {
 }
 
 /** The abuse-detection study: Sentinel's blocks land on a thread as its checks catch them. */
-export function FraudLogCard() {
+export function FraudLogCard(copy: CardCopy) {
 	return (
 		<ExampleCard
 			index="10"
 			title="Abuse detection"
 			description="Sentinel, in development for Infrastructure, logs each attempt it blocks on a thread that draws itself down. Sample data."
+			{...copy}
 			duration={DURATION_MS}
 		>
 			{(state) => <FraudLog {...state} />}

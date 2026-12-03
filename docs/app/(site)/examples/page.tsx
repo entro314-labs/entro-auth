@@ -35,11 +35,12 @@ export default function ExamplesPage() {
 					Motion studies
 				</h1>
 				<p className="text-[17px] leading-[1.6] text-ink-2">
-					Feature illustrations that play when you hover them. Press Play on a
-					touch screen or from the keyboard. With reduced motion turned on, each
+					Feature illustrations that play once as they scroll into view, again
+					when you hover them, and on Play. With reduced motion turned on, each
 					one shows its finished state.
 				</p>
 			</header>
+			<h2 className="sr-only">Studies</h2>
 			<div
 				data-theme="dark"
 				className="grid grid-cols-2 gap-3 rounded-[32px] bg-page p-3 text-ink max-[900px]:grid-cols-1"

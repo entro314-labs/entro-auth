@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
+import type { CardCopy } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
 import { fadeAt, riseAt } from "./variants";
 import { Verdict } from "./verdict";
@@ -217,12 +218,13 @@ function MagicLink({ active, reduced }: TimelineState) {
 }
 
 /** The magic-link study: a reader passes over the token, then the person it belongs to is drawn in. */
-export function MagicLinkCard() {
+export function MagicLinkCard(copy: CardCopy) {
 	return (
 		<ExampleCard
 			index="06"
 			title="Magic link"
 			description="A reader passes over a single-use token in a wall of noise, then the account it opens is drawn in line by line."
+			{...copy}
 			duration={DURATION_MS}
 		>
 			{(state) => <MagicLink {...state} />}
