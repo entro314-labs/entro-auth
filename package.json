@@ -10,7 +10,7 @@
   "scripts": {
     "build": "turbo build --filter=./packages/*",
     "dev": "turbo dev --filter=./packages/* --filter=!./packages/cli",
-    "clean": "turbo clean --filter=./packages/* && rm -rf node_modules",
+    "clean": "rm -rf packages/*/dist packages/*/node_modules/.cache docs/.next && rm -rf node_modules",
     "format": "oxfmt --write .",
     "format:md": "pnpm --filter docs format:md",
     "format:check": "oxfmt --check . && pnpm --filter docs format:check",
