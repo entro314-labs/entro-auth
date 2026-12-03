@@ -50,6 +50,8 @@ Both sync branches moved with it, which they had not at the sync before:
 - `upstream-base` (`4638e18fa`) is upstream as upstream names things: `next`, the seven commits of its pull requests #12864, #12912 and #12932, which were still open on 2026-12-03, and the three fixes from its `main`.
 - `upstream-renamed` (`9454cce55`) is what `scripts/entro-rename.mjs` makes of that tree.
 
+Fetch upstream without its tags (`git config remote.upstream.tagOpt --no-tags`, set on the owner's checkout 2026-12-03): it tags the same version numbers as this repository.
+
 The next sync: merge upstream's `next` into `upstream-base` and pick what its `main` has that `next` has not; regenerate `upstream-renamed`; then, for each commit that is new, run the script on the tree before it and the tree after it, wrap the two trees in commits (`git commit-tree`) and `git cherry-pick -n` the second onto `main`. `main` takes no merge, since its imports are sorted differently, and single upstream commits conflict with each other, since `next` carries merged forms of what was fixed on `main`.
 
 - A commit in the scratch checkout of either branch runs upstream's hooks: install there first (`pnpm install --frozen-lockfile --ignore-scripts`), and delete `e2e/adapter/test/prisma-adapter/.tmp` before `git add -A`.

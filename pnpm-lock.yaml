@@ -266,6 +266,9 @@ importers:
       '@changesets/cli':
         specifier: ^3.1.0
         version: 3.1.0
+      '@entro314labs/release-kit':
+        specifier: 3.0.3
+        version: 3.0.3
       '@types/bun':
         specifier: ^1.4.5
         version: 1.4.5
@@ -2478,6 +2481,11 @@ packages:
 
   '@emnapi/wasi-threads@1.2.2':
     resolution: {integrity: sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA==}
+
+  '@entro314labs/release-kit@3.0.3':
+    resolution: {integrity: sha512-JBIP+aVvVGvQHKa5Q9Eq2u9TsWj9InYg0tgkWVyZBq1N4noo3s89xzV1WQcnzQ9XAgfijWy3bnz2WzgxrY3gMA==}
+    engines: {node: '>=24'}
+    hasBin: true
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -12785,6 +12793,8 @@ snapshots:
     dependencies:
       tslib: 2.9.1
     optional: true
+
+  '@entro314labs/release-kit@3.0.3': {}
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
