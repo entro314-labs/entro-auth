@@ -1,137 +1,70 @@
 "use client";
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "fumadocs-ui/components/ui/popover";
+
 import {
 	Check,
 	ChevronDown,
 	Copy,
 	ExternalLink,
+	Link2,
 	MessageCircle,
 } from "lucide-react";
-import type { MouseEventHandler } from "react";
-import { useEffect, useRef, useState, useTransition } from "react";
-import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { useState } from "react";
+import { Button } from "@/components/iris/button/button";
+import { useCopyFeedback } from "@/components/iris/lib/use-copy-feedback";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "@/components/iris/popover/popover";
 
-function useCopyButton(
-	onCopy: () => void | Promise<void>,
-	failureMessage: string,
-): [checked: boolean, onClick: MouseEventHandler] {
-	const [checked, setChecked] = useState(false);
-	const timeoutRef = useRef<number | null>(null);
-	const operationRef = useRef(0);
+const markdownCache = new Map<string, string>();
 
-	const onClick: MouseEventHandler = () => {
-		const operation = ++operationRef.current;
-		if (timeoutRef.current !== null) {
-			window.clearTimeout(timeoutRef.current);
-			timeoutRef.current = null;
-		}
-		setChecked(false);
-		const res = Promise.resolve().then(onCopy);
-
-		void res.then(
-			() => {
-				if (operationRef.current !== operation) return;
-				setChecked(true);
-				timeoutRef.current = window.setTimeout(() => {
-					if (operationRef.current !== operation) return;
-					setChecked(false);
-					timeoutRef.current = null;
-				}, 1500);
-			},
-			(cause: unknown) => {
-				if (operationRef.current !== operation) return;
-				setChecked(false);
-				console.error(`${failureMessage}:`, cause);
-				toast.error(failureMessage);
-			},
-		);
-	};
-
-	useEffect(() => {
-		return () => {
-			// oxlint-disable-next-line react-hooks/exhaustive-deps -- operationRef is a counter, not a DOM ref; cleanup bumps it to cancel pending work
-			operationRef.current++;
-			if (timeoutRef.current !== null) {
-				window.clearTimeout(timeoutRef.current);
-			}
-		};
-	}, []);
-
-	return [checked, onClick];
-}
-
-const cache = new Map<string, string>();
-
-const tocAction =
-	"inline-flex items-center gap-1.5 px-2 py-1 text-[11px] uppercase tracking-wider whitespace-nowrap transition-all duration-200 text-foreground/60 hover:text-foreground border border-transparent hover:border-foreground/10 hover:bg-foreground/5 cursor-pointer select-none [&_svg]:size-3";
-
-function CopyMdLinkButton({ markdownUrl }: { markdownUrl: URL }) {
-	const [checked, onClick] = useCopyButton(
-		() => navigator.clipboard.writeText(markdownUrl.toString()),
-		"Failed to copy Markdown link",
-	);
-
-	return (
-		<button
-			type="button"
-			className="flex items-center gap-2.5 px-2.5 py-2 text-[12px] text-foreground/60 hover:text-foreground hover:bg-foreground/5 transition-colors duration-150 [&_svg]:size-3.5 [&_svg]:shrink-0 w-full"
-			onClick={onClick}
-		>
-			{checked ? <Check /> : <Copy />}
-			{checked ? "Copied!" : "Copy MD Link"}
-		</button>
-	);
-}
-
+/** Copies the page as Markdown (from its .md route) for pasting into an assistant. */
 export function LLMCopyButton({ markdownUrl }: { markdownUrl: string }) {
-	const [isLoading, startTransition] = useTransition();
-	const [checked, onClick] = useCopyButton(async () => {
-		const cached = cache.get(markdownUrl);
-
-		if (cached) {
-			await navigator.clipboard.writeText(cached);
-			return;
+	const [state, setState] = useState<"idle" | "loading" | "copied" | "error">(
+		"idle",
+	);
+	const copy = async () => {
+		setState("loading");
+		try {
+			let text = markdownCache.get(markdownUrl);
+			if (text === undefined) {
+				const response = await fetch(markdownUrl);
+				if (!response.ok)
+					throw new Error(`Markdown request failed: ${response.status}`);
+				text = await response.text();
+				markdownCache.set(markdownUrl, text);
+			}
+			await navigator.clipboard.writeText(text);
+			setState("copied");
+		} catch (cause) {
+			console.error("Could not copy the page as Markdown", cause);
+			setState("error");
 		}
-
-		const fetchPromise = fetch(markdownUrl).then(async (res) => {
-			if (!res.ok) throw new Error(`Failed to load Markdown: ${res.status}`);
-			const text = await res.text();
-			cache.set(markdownUrl, text);
-			return text;
-		});
-
-		startTransition(async () => {
-			await fetchPromise.catch(() => undefined);
-		});
-
-		const item = new ClipboardItem({
-			"text/plain": fetchPromise.then(
-				(text) => new Blob([text], { type: "text/plain" }),
-			),
-		});
-		await navigator.clipboard.write([item]);
-	}, "Failed to copy Markdown");
-
+		setTimeout(() => setState("idle"), 1900);
+	};
 	return (
-		<button
-			disabled={isLoading}
-			className={cn(
-				tocAction,
-				checked && "text-foreground border-foreground/10 bg-foreground/5",
-			)}
-			onClick={onClick}
+		<Button
+			variant="secondary"
+			size="sm"
+			loading={state === "loading"}
+			onClick={() => void copy()}
 		>
-			{checked ? <Check /> : <Copy />}
-			{checked ? "Copied" : "Copy MD"}
-		</button>
+			{state === "copied" ? (
+				<Check size={14} aria-hidden="true" />
+			) : (
+				<Copy size={14} aria-hidden="true" />
+			)}
+			{state === "copied"
+				? "Copied"
+				: state === "error"
+					? "Could not copy"
+					: "Copy page"}
+		</Button>
 	);
 }
 
+/** Opens the page in an assistant or on GitHub, or copies its Markdown link. */
 export function ViewOptions(props: { markdownUrl: string; githubUrl: string }) {
 	const markdownUrl = new URL(
 		props.markdownUrl,
@@ -140,36 +73,42 @@ export function ViewOptions(props: { markdownUrl: string; githubUrl: string }) {
 			: "https://auth.entro314.com",
 	);
 	const q = `Read ${markdownUrl}, I want to ask questions about it.`;
-
-	const claudeUrl = new URL("https://claude.ai/new");
-	claudeUrl.searchParams.set("q", q);
-	const claude = claudeUrl.toString();
-
-	const gptUrl = new URL("https://chatgpt.com/");
-	gptUrl.searchParams.set("hints", "search");
-	gptUrl.searchParams.set("q", q);
-	const gpt = gptUrl.toString();
-
-	const t3Url = new URL("https://t3.chat/new");
-	t3Url.searchParams.set("q", q);
-	const t3 = t3Url.toString();
-
-	const copilotUrl = new URL("https://copilot.microsoft.com/");
-	copilotUrl.searchParams.set("q", q);
-	const copilot = copilotUrl.toString();
-
-	const cursorUrl = new URL("https://cursor.com/link/prompt");
-	cursorUrl.searchParams.set("text", q);
-	const cursor = cursorUrl.toString();
+	const link = (base: string, params: Record<string, string>) => {
+		const url = new URL(base);
+		for (const [key, value] of Object.entries(params))
+			url.searchParams.set(key, value);
+		return url.toString();
+	};
+	const claude = link("https://claude.ai/new", { q });
+	const gpt = link("https://chatgpt.com/", { hints: "search", q });
+	const t3 = link("https://t3.chat/new", { q });
+	const copilot = link("https://copilot.microsoft.com/", { q });
+	const cursor = link("https://cursor.com/link/prompt", { text: q });
+	const { state, copy } = useCopyFeedback();
 
 	return (
 		<Popover>
-			<PopoverTrigger className={cn(tocAction)}>
+			<PopoverTrigger className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-button border border-line bg-surface px-3 text-label text-ink shadow-btn hover:bg-hover">
 				Open in
-				<ChevronDown />
+				<ChevronDown size={14} aria-hidden="true" className="text-ink-2" />
 			</PopoverTrigger>
-			<PopoverContent className="flex flex-col p-1 min-w-[200px]">
-				<CopyMdLinkButton markdownUrl={markdownUrl} />
+			<PopoverContent align="end" className="grid min-w-56 gap-px p-1.5">
+				<button
+					type="button"
+					onClick={() => void copy(markdownUrl.toString())}
+					className="flex cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-2 text-left text-label text-ink-2 hover:bg-hover hover:text-ink [&_svg]:size-3.5"
+				>
+					{state === "copied" ? (
+						<Check aria-hidden="true" />
+					) : (
+						<Link2 aria-hidden="true" />
+					)}
+					{state === "copied"
+						? "Copied"
+						: state === "error"
+							? "Could not copy"
+							: "Copy Markdown link"}
+				</button>
 				{[
 					{
 						title: "GitHub",
@@ -252,11 +191,11 @@ export function ViewOptions(props: { markdownUrl: string; githubUrl: string }) {
 						href={item.href}
 						rel="noreferrer noopener"
 						target="_blank"
-						className="flex items-center gap-2.5 px-2.5 py-2 text-[12px] text-foreground/60 hover:text-foreground hover:bg-foreground/5 transition-colors duration-150 [&_svg]:size-3.5 [&_svg]:shrink-0"
+						className="flex items-center gap-2.5 rounded-control px-2.5 py-2 text-label text-ink-2 no-underline hover:bg-hover hover:text-ink [&_svg]:size-3.5 [&_svg]:shrink-0"
 					>
 						{item.icon}
 						{item.title}
-						<ExternalLink className="size-3 text-foreground/30 ms-auto" />
+						<ExternalLink aria-hidden="true" className="ms-auto text-ink-3" />
 					</a>
 				))}
 			</PopoverContent>

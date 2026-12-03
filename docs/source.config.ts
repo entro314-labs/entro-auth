@@ -16,6 +16,7 @@ import packageMetadata from "../packages/entro-auth/package.json" with { type: "
 import { docsVersionSources } from "./lib/docs-version-sources";
 import type { DocsVersion } from "./lib/docs-versions";
 import { docsVersions } from "./lib/docs-versions";
+import { irisCodeTheme } from "./lib/shiki-theme";
 
 const docsPageSchema = pageSchema.extend({
 	sidebarBadge: z.string().min(1).optional(),
@@ -95,6 +96,9 @@ export default defineConfig({
 			},
 		},
 		remarkPlugins: [[remarkAutoTypeTable, { generator }]],
+		rehypeCodeOptions: {
+			themes: { light: irisCodeTheme, dark: irisCodeTheme },
+		},
 	},
 	plugins: [lastModified()],
 });

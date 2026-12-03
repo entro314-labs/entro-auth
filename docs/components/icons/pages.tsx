@@ -626,7 +626,7 @@ export const pageIcons = {
 			viewBox="0 0 256 285"
 			version="1.1"
 			xmlns="http://www.w3.org/2000/svg"
-			className="text-black dark:text-white"
+			className="text-ink"
 		>
 			<g>
 				<path
@@ -642,7 +642,7 @@ export const pageIcons = {
 			width="1em"
 			viewBox="0 0 18 18"
 			aria-hidden="true"
-			className="text-gray-950 dark:text-gray-50"
+			className="text-ink"
 		>
 			<ellipse
 				cx="8.99999"

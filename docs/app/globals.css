@@ -49,6 +49,14 @@
 	--mark-blue: #3b93cc;
 }
 
+/* Iris's code type sizes (design-system README: code 12.5/20, code-sm 12/18) as utilities. */
+@theme {
+	--text-code: 12.5px;
+	--text-code--line-height: 20px;
+	--text-code-sm: 12px;
+	--text-code-sm--line-height: 18px;
+}
+
 @theme inline {
 	--color-record: var(--record);
 	--color-mark-amber: var(--mark-amber);
@@ -95,5 +103,100 @@
 		min-height: 100dvh;
 		background: var(--page);
 		color: var(--ink);
+	}
+}
+
+/* Code: Shiki's CSS-variables theme mapped onto Iris syntax tokens (lib/shiki-theme.ts). */
+:root {
+	--shiki-foreground: var(--ink);
+	--shiki-background: var(--inset);
+	--shiki-token-constant: var(--syntax-number);
+	--shiki-token-string: var(--syntax-string);
+	--shiki-token-string-expression: var(--syntax-string);
+	--shiki-token-comment: var(--ink-3);
+	--shiki-token-keyword: var(--syntax-keyword);
+	--shiki-token-parameter: var(--syntax-property);
+	--shiki-token-function: var(--syntax-function);
+	--shiki-token-punctuation: var(--ink-2);
+	--shiki-token-link: var(--accent-ink);
+	--shiki-token-inserted: var(--green);
+	--shiki-token-deleted: var(--red);
+	--shiki-token-changed: var(--orange);
+}
+
+@layer components {
+	.code-pre {
+		margin: 0;
+		overflow-x: auto;
+		padding: 14px 0;
+		background: transparent !important;
+		font-family: var(--font-code);
+		font-size: 12.5px;
+		line-height: 20px;
+		tab-size: 2;
+	}
+	.code-pre code {
+		display: grid;
+		min-width: max-content;
+	}
+	/* MDX code is highlighted with dual themes and no default colour (fumadocs): read the colour from the variable. */
+	.code-pre span[style*="--shiki-light"] {
+		color: var(--shiki-light);
+	}
+	[data-theme="dark"] .code-pre span[style*="--shiki-dark"] {
+		color: var(--shiki-dark);
+	}
+	.code-pre .line {
+		padding: 0 16px;
+	}
+	.code-pre .line.highlighted {
+		background: var(--accent-tint);
+		box-shadow: inset 2px 0 0 var(--accent);
+	}
+	.code-pre .line.diff.add {
+		background: var(--green-tint);
+	}
+	.code-pre .line.diff.remove {
+		background: var(--red-tint);
+	}
+	.code-pre .highlighted-word {
+		border-radius: var(--radius-mark);
+		background: var(--accent-tint);
+		padding: 1px 2px;
+	}
+	.code-pre.has-focused .line:not(.focused) {
+		opacity: 0.5;
+	}
+
+	/* Steps: a numbered column in the record colour, joined by a hairline. */
+	.docs-steps {
+		counter-reset: step;
+		margin-block: 1.5rem;
+		border-left: 1px solid var(--line);
+		margin-left: 14px;
+	}
+	.docs-step {
+		counter-increment: step;
+		position: relative;
+		padding-left: 28px;
+		padding-bottom: 8px;
+	}
+	.docs-step::before {
+		content: counter(step, decimal-leading-zero);
+		position: absolute;
+		left: -15px;
+		top: 0.15rem;
+		display: grid;
+		place-items: center;
+		width: 30px;
+		height: 22px;
+		background: var(--page);
+		color: var(--record);
+		font-family: var(--font-voice);
+		font-stretch: 87.5%;
+		font-size: 12px;
+	}
+	.docs-step > :first-child {
+		margin-top: 0;
 	}
 }

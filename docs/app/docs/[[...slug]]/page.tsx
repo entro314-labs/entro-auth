@@ -1,32 +1,15 @@
 import { getBreadcrumbItems } from "fumadocs-core/breadcrumb";
-import { Accordion, Accordions } from "fumadocs-ui/components/accordion";
-import { File, Files, Folder } from "fumadocs-ui/components/files";
-import { Step, Steps } from "fumadocs-ui/components/steps";
-import { Tab, Tabs } from "fumadocs-ui/components/tabs";
-import { TypeTable } from "fumadocs-ui/components/type-table";
-import defaultMdxComponents from "fumadocs-ui/mdx";
-import {
-	DocsBody,
-	DocsDescription,
-	DocsPage,
-	DocsTitle,
-} from "fumadocs-ui/page";
-import { MilestoneIcon } from "lucide-react";
+import { findNeighbour } from "fumadocs-core/page-tree";
+import { ArrowLeft, ArrowRight, Pencil } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { APIMethod } from "@/components/api-method";
-import { Features } from "@/components/docs/features";
-import {
-	AddToCursor,
-	DatabaseTable,
-	DividerText,
-	Endpoint,
-	GenerateAppleJwt,
-	GenerateSecret,
-} from "@/components/docs/mdx-components";
-import { Callout } from "@/components/ui/callout";
+import type { ReactNode } from "react";
+import { isValidElement } from "react";
+import { getMdxComponents } from "@/components/docs/mdx";
+import { DocsToc } from "@/components/docs/toc";
+import { Prose } from "@/components/iris/prose/prose";
+import type { TocHeading } from "@/components/iris/table-of-contents/table-of-contents";
 import { docsVersionSources } from "@/lib/docs-version-sources";
-import type { DocsVersion } from "@/lib/docs-versions";
 import {
 	docsVersions,
 	resolveVersionFromSlug,
@@ -35,8 +18,16 @@ import {
 import { getMarkdownPageUrl } from "@/lib/llm-text";
 import { createMetadata } from "@/lib/metadata";
 import { getSourceFor } from "@/lib/source";
-import { cn } from "@/lib/utils";
 import { LLMCopyButton, ViewOptions } from "./page.client";
+
+/** Plain text of a heading's rendered title (it may contain inline code). */
+function textOf(node: ReactNode): string {
+	if (typeof node === "string" || typeof node === "number") return String(node);
+	if (Array.isArray(node)) return node.map(textOf).join("");
+	if (isValidElement<{ children?: ReactNode }>(node))
+		return textOf(node.props.children);
+	return "";
+}
 
 export default async function Page({
 	params,
@@ -47,156 +38,121 @@ export default async function Page({
 	const { version, relSlug } = resolveVersionFromSlug(slug ?? []);
 	const src = getSourceFor(version.id);
 	const page = src.getPage(relSlug);
+	if (!page) notFound();
 
-	if (!page) {
-		return notFound();
-	}
-
-	const { body: MDX, toc } = await page.data.load();
-
+	const { body: MDX, toc, lastModified } = await page.data.load();
+	const tree = src.getPageTree();
 	const versionSource = docsVersionSources[version.id];
 	const contentRef = versionSource.commitSha ?? versionSource.editBranch;
 	const githubBase = `https://github.com/entro314-labs/entro-auth/blob/${contentRef}/docs/content/docs`;
+	const editUrl = `https://github.com/entro314-labs/entro-auth/edit/${versionSource.editBranch}/docs/content/docs/${page.path}`;
 	const markdownUrl = getMarkdownPageUrl(page.url);
-
-	// Keep every absolute /docs link scoped to the version being viewed.
 	const scope = (href: string | undefined) => scopeDocsHref(href, version);
-	const DefaultAnchor = defaultMdxComponents.a;
-	const DefaultCard = defaultMdxComponents.Card;
+
+	const crumbs = getBreadcrumbItems(page.url, tree, { includePage: false })
+		.map((item) => textOf(item.name))
+		.filter(Boolean);
+	const headings: TocHeading[] = toc
+		.filter((item) => item.depth === 2 || item.depth === 3)
+		.map((item) => ({
+			id: item.url.slice(1),
+			text: textOf(item.title),
+			level: item.depth === 2 ? 2 : 3,
+		}));
+	const { previous, next } = findNeighbour(tree, page.url);
 
 	return (
-		<DocsPage
-			toc={toc}
-			full={false}
-			tableOfContent={{
-				style: "clerk",
-			}}
-			breadcrumb={{ enabled: false }}
-			editOnGithub={{
-				owner: "entro314-labs",
-				repo: "entro-auth",
-				sha: versionSource.editBranch,
-				path: `docs/content/docs/${page.path}`,
-			}}
-		>
-			{version.id !== "latest" ? <VersionBanner version={version} /> : null}
-			<div className="mb-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-				<div className="min-w-0">
-					<DocsTitle className="mb-0">{page.data.title}</DocsTitle>
-					{page.data.description && (
-						<DocsDescription className="mt-2 mb-0">
-							{page.data.description}
-						</DocsDescription>
-					)}
-				</div>
-				<div className="flex flex-wrap items-center gap-2 not-prose lg:shrink-0">
-					<LLMCopyButton markdownUrl={markdownUrl} />
-					<ViewOptions
-						markdownUrl={markdownUrl}
-						githubUrl={`${githubBase}/${page.path}`}
-					/>
-				</div>
-			</div>
-			<DocsBody>
-				<MDX
-					components={{
-						...defaultMdxComponents,
-						Step,
-						Steps,
-						Tab,
-						Tabs,
-						Accordion,
-						Accordions,
-						File,
-						Files,
-						Folder,
-						TypeTable,
-						APIMethod,
-						DatabaseTable,
-						AddToCursor,
-						Features,
-						Endpoint,
-						GenerateAppleJwt,
-						GenerateSecret,
-						DividerText,
-						Callout: ({
-							children,
-							type,
-							...props
-						}: {
-							children: React.ReactNode;
-							type?: "info" | "warn" | "error" | "success" | "warning";
-							[key: string]: any;
-						}) => (
-							<Callout type={type} {...props}>
-								{children}
-							</Callout>
-						),
-						HeaderLabel: ({
-							children,
-							variant = "default",
-						}: {
-							children: React.ReactNode;
-							variant?: "default" | "info" | "warning";
-						}) => {
-							const colors = {
-								default: "text-neutral-600 dark:text-neutral-300",
-								info: "text-blue-500 dark:text-blue-400",
-								warning: "text-amber-600 dark:text-amber-400",
-							};
-							return (
-								<span
-									data-header-label="true"
-									className={`text-[11px] font-semibold tracking-wide not-prose block select-none ${colors[variant]}`}
-								>
-									{children}
+		<div className="px-10 pt-10 pb-20 max-[1024px]:px-5 max-[1024px]:pt-6">
+			<DocsToc headings={headings}>
+				<article className="mx-auto min-w-0 max-w-[780px]">
+					<header className="mb-8 border-b border-line pb-6">
+						{crumbs.length > 0 ? (
+							<p className="voice mb-3 text-code-sm text-ink-3">
+								{crumbs.map((crumb, index) => (
+									<span key={crumb}>
+										{index > 0 ? (
+											<span className="px-1.5 text-line-strong">/</span>
+										) : null}
+										{crumb}
+									</span>
+								))}
+							</p>
+						) : null}
+						<h1 className="display text-[42px] max-[640px]:text-[32px]">
+							{page.data.title}
+						</h1>
+						{page.data.description &&
+						page.data.description !== page.data.title ? (
+							<p className="mt-3 max-w-[60ch] text-[17px] leading-[1.55] text-ink-2">
+								{page.data.description}
+							</p>
+						) : null}
+						<div className="mt-5 flex flex-wrap items-center gap-2">
+							<LLMCopyButton markdownUrl={markdownUrl} />
+							<ViewOptions
+								markdownUrl={markdownUrl}
+								githubUrl={`${githubBase}/${page.path}`}
+							/>
+						</div>
+					</header>
+					<Prose className="docs-prose">
+						<MDX components={getMdxComponents(scope)} />
+					</Prose>
+					<footer className="mt-14 grid gap-6">
+						<div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-sm text-ink-2">
+							<a
+								href={editUrl}
+								target="_blank"
+								rel="noreferrer"
+								className="inline-flex items-center gap-1.5 text-ink-2 no-underline hover:text-ink"
+							>
+								<Pencil size={14} aria-hidden="true" />
+								Edit this page on GitHub
+							</a>
+							{lastModified ? (
+								<span className="voice text-code-sm text-ink-3">
+									Updated {lastModified.toISOString().slice(0, 10)}
 								</span>
-							);
-						},
-						iframe: (props: React.ComponentProps<"iframe">) => (
-							<iframe
-								title="Embedded content"
-								{...props}
-								className="w-full h-[500px]"
-							/>
-						),
-						a: (props: React.ComponentProps<"a">) => (
-							<DefaultAnchor {...props} href={scope(props.href)} />
-						),
-						Card: ({ href, ...props }) => (
-							<DefaultCard href={scope(href) ?? href} {...props} />
-						),
-						Link: ({
-							href,
-							className,
-							...props
-						}: React.ComponentProps<typeof Link>) => (
-							<Link
-								href={typeof href === "string" ? (scope(href) ?? href) : href}
-								className={cn(
-									"font-medium underline underline-offset-4",
-									className,
-								)}
-								{...props}
-							/>
-						),
-					}}
-				/>
-			</DocsBody>
-		</DocsPage>
-	);
-}
-
-function VersionBanner({ version }: { version: DocsVersion }) {
-	return (
-		<div className="mb-2 flex items-center gap-3 py-2.5 text-sm text-blue-600 dark:text-blue-400 text-pretty">
-			<MilestoneIcon size={18} className="shrink-0" fill="currentColor" />
-			<p>
-				You are currently viewing documentation for{" "}
-				<span className="bg-blue-600/10 dark:bg-blue-400/15 px-1 py-0.5 rounded-lg font-medium tracking-wider">
-					{version.label}
-				</span>
-			</p>
+							) : null}
+						</div>
+						<nav
+							aria-label="Previous and next page"
+							className="grid grid-cols-2 gap-3 max-[640px]:grid-cols-1"
+						>
+							{previous ? (
+								<Link
+									href={previous.url}
+									className="group rounded-card border border-line bg-surface p-4 no-underline hover:border-line-strong"
+								>
+									<span className="voice flex items-center gap-1.5 text-code-sm text-ink-3">
+										<ArrowLeft size={13} aria-hidden="true" />
+										Previous
+									</span>
+									<span className="mt-1 block text-[15px] font-medium text-ink group-hover:text-accent-ink">
+										{previous.name}
+									</span>
+								</Link>
+							) : (
+								<span />
+							)}
+							{next ? (
+								<Link
+									href={next.url}
+									className="group rounded-card border border-line bg-surface p-4 text-right no-underline hover:border-line-strong"
+								>
+									<span className="voice flex items-center justify-end gap-1.5 text-code-sm text-ink-3">
+										Next
+										<ArrowRight size={13} aria-hidden="true" />
+									</span>
+									<span className="mt-1 block text-[15px] font-medium text-ink group-hover:text-accent-ink">
+										{next.name}
+									</span>
+								</Link>
+							) : null}
+						</nav>
+					</footer>
+				</article>
+			</DocsToc>
 		</div>
 	);
 }
