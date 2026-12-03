@@ -1,6 +1,6 @@
 # Agent Auth Plugin
 
-Vendored from [better-auth/agent-auth](https://github.com/better-auth/agent-auth) at `e89bd03` (0.6.2, 2026-07-09) and ported to this fork. The client SDK (`@auth/agent`) and CLI (`@auth/agent-cli`) are not vendored; they are upstream's packages and talk to this plugin over HTTP.
+Vendored from [better-auth/agent-auth](https://github.com/better-auth/agent-auth) at `e89bd03` (0.6.2, 2026-07-09) and ported to this fork. The client SDK and CLI, upstream's `@auth/agent` and `@auth/agent-cli`, are vendored too, as `@entro314labs/entro-auth-agent` (`packages/agent`) and `@entro314labs/entro-auth-agent-cli` (`packages/agent-cli`, command `entro-auth-agent`); they talk to this plugin over HTTP.
 
 Entro Auth plugin implementing the [Agent Auth Protocol](https://github.com/nicepkg/agent-auth-protocol) for agent-based authentication and capability authorization.
 

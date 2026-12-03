@@ -12,6 +12,8 @@ Three packages upstream publishes from repositories of its own are part of this 
 | `packages/fetch` (`@entro314labs/entro-auth-fetch`) | [better-auth/better-fetch](https://github.com/better-auth/better-fetch), `packages/better-fetch` | `v1.3.3`, `0782fdc4f` |
 | `packages/core/src/utils/{base32,base64,binary,bytes,ecdsa,hash,hex,hmac,otp,password,password.node,random,rsa,type,webcrypto}.ts` | [better-auth/utils](https://github.com/better-auth/utils) | `v0.5.1`, `6023d122c` |
 | `skills/agent-auth-{cli,mcp,connectors}` | [better-auth/agent-auth](https://github.com/better-auth/agent-auth), `skills/` | `e89bd038d` |
+| `packages/agent` (`@entro314labs/entro-auth-agent`) | better-auth/agent-auth, `packages/sdk` (`@auth/agent`) | `0.6.2`, `e89bd038d` |
+| `packages/agent-cli` (`@entro314labs/entro-auth-agent-cli`) | better-auth/agent-auth, `packages/cli` (`@auth/agent-cli`) | `0.6.2`, `e89bd038d` |
 
 **Reminder: check these repositories for new commits now and then, at least at every upstream sync, and cherry-pick what fixes something.** Upstream's monorepo sync does not bring them: they live elsewhere. To see what is new:
 
@@ -20,7 +22,7 @@ Three packages upstream publishes from repositories of its own are part of this 
 - https://github.com/better-auth/utils/compare/6023d122c770f02e258a941abbc6ef172f2e16b1...main
 - https://github.com/better-auth/agent-auth/compare/e89bd038d8229ef008b184a75033f2d03a6d2514...main (also the source of `packages/agent-auth`)
 
-A commit applies by path: better-call's `packages/better-call/src/` is `packages/call/src/`, better-fetch's `packages/better-fetch/src/` is `packages/fetch/src/`, utils' `src/<name>.ts` is `packages/core/src/utils/<name>.ts` (its `src/index.ts` is `webcrypto.ts`). After taking commits, move the commit in the table above and in the package's README.
+A commit applies by path: agent-auth's `packages/sdk/src/` is `packages/agent/src/`, its `packages/cli/src/` is `packages/agent-cli/src/`; better-call's `packages/better-call/src/` is `packages/call/src/`, better-fetch's `packages/better-fetch/src/` is `packages/fetch/src/`, utils' `src/<name>.ts` is `packages/core/src/utils/<name>.ts` (its `src/index.ts` is `webcrypto.ts`). After taking commits, move the commit in the table above and in the package's README.
 
 What differs from the vendored commit, so a pick may conflict there:
 
@@ -28,6 +30,7 @@ What differs from the vendored commit, so a pick may conflict there:
 - Type-only imports, `noUncheckedIndexedAccess` guards (`fetch/src/utils.ts`, `core/src/utils/otp.ts`, `random.ts`), `void` on two floating `cancel()` calls in `call/src/adapters/node/request.ts`, `import * as z` in tests: what this repository's TypeScript settings and lint rules ask for.
 - `call/src/crypto.ts` carries its own `getWebcryptoSubtle`: the call package must not depend on core, which depends on it.
 - `core/src/utils/password.node.ts` encodes hex with `hex.encode` where upstream uses `Buffer`; same output.
+- The agent SDK and CLI: the command is `entro-auth-agent`, the directory `https://directory.auth.entro314.com`, protocol links go to `https://auth.entro314.com/docs/plugins/agent-auth`; `noUncheckedIndexedAccess` guards, a `FetchFn` type where upstream says `typeof globalThis.fetch` (Bun's `fetch` type has `preconnect`), `directoryUrl` typed `string | null`, no `delete` on the anonymous retry's headers, the CLI's storage encrypts without `Buffer` (same bytes, same base64url), zod 4 in the MCP server. Its tests: fixtures completed to the `ProviderConfig` type, two invalid `filterTools` calls marked `@ts-expect-error`. Still to port: `AgentAuthClient` and the storage implementations are classes.
 - `fetch/src/index.ts` also exports the types `Auth` and `StringLiteralUnion`, which inferred client types name.
 - `call/src/openapi.ts` titles the document it generates "Entro Auth", where upstream writes "Better Auth".
 - Dropped tests: better-call's Express integration test (needs express and supertest) and its two Valibot tests; better-fetch's tests that run an h3 server. utils' cross-realm test uses `node:vm` instead of an iframe.

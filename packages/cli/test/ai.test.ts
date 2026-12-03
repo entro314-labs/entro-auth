@@ -33,7 +33,7 @@ describe("ai: MCP config write", () => {
 			"mcp",
 			"cursor",
 			"project",
-			"https://agent-auth.directory",
+			"https://directory.auth.entro314.com",
 			true,
 			false,
 		]);
@@ -45,7 +45,7 @@ describe("ai: MCP config write", () => {
 			"client",
 			"mcp",
 			"opencode",
-			"https://agent-auth.directory",
+			"https://directory.auth.entro314.com",
 			true,
 			false,
 		]);
@@ -92,7 +92,7 @@ describe("ai: MCP config write", () => {
 			"mcp",
 			"cursor",
 			"project",
-			"https://agent-auth.directory",
+			"https://directory.auth.entro314.com",
 			true,
 			true,
 		]);

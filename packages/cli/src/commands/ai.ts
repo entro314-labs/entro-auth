@@ -10,10 +10,10 @@ import * as z from "zod";
 import { requireInteractive } from "../utils/interactive";
 import { prompt } from "../utils/prompt";
 
-const PROTOCOL_URL = "https://agent-auth-protocol.com";
-const AGENT_CLI_PKG = "@auth/agent-cli";
+const PROTOCOL_URL = "https://auth.entro314.com/docs/plugins/agent-auth";
+const AGENT_CLI_PKG = "@entro314labs/entro-auth-agent-cli";
 const AGENT_PLUGIN_PKG = "@entro314labs/entro-auth-agent-auth";
-const DEFAULT_REGISTRY = "https://agent-auth.directory";
+const DEFAULT_REGISTRY = "https://directory.auth.entro314.com";
 const SKILLS_REPO = "entro314-labs/entro-auth";
 
 const jsonObjectSchema = z.record(z.string(), z.unknown());
@@ -197,7 +197,7 @@ async function setupMcp() {
 	await offerSkillInstall("agent-auth-mcp");
 
 	showNextSteps([
-		`${chalk.cyan("Docs")}    ${PROTOCOL_URL}/docs/integrate-client`,
+		`${chalk.cyan("Docs")}    ${PROTOCOL_URL}`,
 		`${chalk.cyan("GitHub")}  https://github.com/entro314-labs/entro-auth/tree/main/packages/agent-auth`,
 	]);
 
@@ -403,30 +403,34 @@ async function setupCli() {
 
 	console.log(chalk.bold.white("\nUsage:"));
 	console.log(chalk.gray("  # Discover a provider"));
-	console.log(chalk.cyan("  auth-agent discover https://api.example.com"));
+	console.log(
+		chalk.cyan("  entro-auth-agent discover https://api.example.com"),
+	);
 	console.log(chalk.gray("\n  # Search the registry for providers"));
-	console.log(chalk.cyan(`  auth-agent search "send email"`));
+	console.log(chalk.cyan(`  entro-auth-agent search "send email"`));
 	console.log(chalk.gray("\n  # Connect an agent with capabilities"));
 	console.log(
 		chalk.cyan(
-			"  auth-agent connect --provider <url> --capabilities <cap1> <cap2>",
+			"  entro-auth-agent connect --provider <url> --capabilities <cap1> <cap2>",
 		),
 	);
 	console.log(chalk.gray("\n  # Execute a capability"));
 	console.log(
 		chalk.cyan(
-			`  auth-agent execute <agent-id> <capability> --args '{"key":"value"}'`,
+			`  entro-auth-agent execute <agent-id> <capability> --args '{"key":"value"}'`,
 		),
 	);
 	console.log(chalk.gray("\n  # Run as MCP server"));
-	console.log(chalk.cyan(`  auth-agent mcp`));
+	console.log(chalk.cyan(`  entro-auth-agent mcp`));
 
 	showNextSteps([
-		`${chalk.cyan("Docs")}    ${PROTOCOL_URL}/docs/integrate-client`,
+		`${chalk.cyan("Docs")}    ${PROTOCOL_URL}`,
 		`${chalk.cyan("GitHub")}  https://github.com/entro314-labs/entro-auth/tree/main/packages/agent-auth`,
 	]);
 
-	finish(`${chalk.bold("Ready. ")}Run auth-agent --help to see all commands.`);
+	finish(
+		`${chalk.bold("Ready. ")}Run entro-auth-agent --help to see all commands.`,
+	);
 }
 
 // ── Server Setup ──────────────────────────────────
@@ -642,7 +646,7 @@ function showServerOutro() {
 	console.log(
 		chalk.gray("     → return auth.api.getAgentConfiguration({ headers })\n"),
 	);
-	console.log(`  ${chalk.cyan("Docs")}    ${PROTOCOL_URL}/docs/build-server`);
+	console.log(`  ${chalk.cyan("Docs")}    ${PROTOCOL_URL}`);
 	console.log(
 		`  ${chalk.cyan("GitHub")}  https://github.com/entro314-labs/entro-auth/tree/main/packages/agent-auth`,
 	);

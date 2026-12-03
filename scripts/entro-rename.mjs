@@ -443,6 +443,20 @@ const OWNED_SPECIFIER =
 const OWNED_WORKSPACE_LINE =
 	/^[ \t]*(?:- )?'?(?:better-call|@better-fetch\/fetch|@better-auth\/utils)'?(?::.*)?\n|^[ \t]*# better-call has shipped.*\n/gm;
 
+/**
+ * Upstream's Agent Auth client packages, vendored here from better-auth/agent-auth,
+ * and the hosts of its protocol site and agent directory.
+ */
+const OWNED_AGENT_NAMES = [
+	[/@auth\/agent-cli/g, NPM_SCOPE + "/entro-auth-agent-cli"],
+	[/(?<![\w-])@auth\/agent(?![\w-])/g, NPM_SCOPE + "/entro-auth-agent"],
+	[/https:\/\/agent-auth\.directory/g, "https://directory.auth.entro314.com"],
+	[
+		/https:\/\/agent-auth-protocol\.com(?:\/docs\/[a-z#-]+)?/g,
+		"https://auth.entro314.com/docs/plugins/agent-auth",
+	],
+];
+
 /** Files where an owned package's name stands for a package outside this monorepo. */
 const NOT_OWNED_FILES = [/^packages\/cli\/test\/upgrade\.test\.ts$/];
 
@@ -526,9 +540,15 @@ export function own(text, file) {
 			',\n  "references": [\n    {\n      "path": "../call/tsconfig.json"\n    },\n    {\n      "path": "../fetch/tsconfig.json"\n    }\n  ]\n}\n',
 		);
 	}
+	for (const [pattern, replacement] of OWNED_AGENT_NAMES) {
+		out = out.replace(pattern, replacement);
+	}
 	if (file === "packages/cli/src/commands/ai.ts") {
-		// The agent-auth plugin and its skills are vendored here.
+		// The agent-auth plugin, its skills and its CLI are vendored here; the
+		// CLI's command is `entro-auth-agent`, and the protocol's docs are one page.
 		out = out
+			.replace(/(?<![\w-])auth-agent(?![\w-])/g, "entro-auth-agent")
+			.replace(/\$\{PROTOCOL_URL\}\/docs\/[a-z-]+/g, "${PROTOCOL_URL}")
 			.replace('"better-auth/agent-auth"', '"' + OWN_REPOSITORY + '"')
 			.replaceAll(
 				"https://github.com/better-auth/agent-auth",
