@@ -10,7 +10,7 @@ description: Run the Iris UI sign-in, sign-up, account and organization blocks o
 | ---------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `SignIn`               | `signInHandlers`                                         | Emailed code, password (by email or username), sign-in link, passkey, single sign-on, the two-factor step |
 | `LoginCentered`        | `signInHandlers`                                         | A full-page login: passkey first, emailed code for sign in and sign up, single sign-on                    |
-| `SignupForm`           | `signUpHandlers`                                         | Create an account, confirm its address by link or code, single sign-on                                    |
+| `SignupForm`           | `signUpHandlers`                                         | Create an account, confirm its address by link or code, single sign-on, a passkey in place of a password  |
 | `ResetPassword`        | `resetPasswordHandlers`                                  | The page a reset email opens                                                                              |
 | `AccountProfile`       | `loadAccountProfile`, `accountProfileHandlers`           | Photo, name, address and its change                                                                       |
 | `AccountSecurity`      | `loadAccountSecurity`, `accountSecurityHandlers`         | Password, two-factor, passkeys, sessions, connected accounts, deleting the account                        |
@@ -192,6 +192,25 @@ signUpHandlers(authClient, {
 ```
 
 with a matching `user.additionalFields.productUpdates` on the server.
+
+### A passkey in place of a password
+
+An account can be made with no password at all. A code by email proves the address, which a passkey does not, and the session that code opens adds the passkey.
+
+```tsx
+<SignupForm
+	credential="passkey" // [!code highlight]
+	{...signUpHandlers(authClient, { credential: "passkey" })} // [!code highlight]
+	onSignUp={() => location.assign("/welcome")}
+/>
+```
+
+The form asks for a name and an address. Submitting it sends a sign-in code; typing the code signs in, which creates the account; and the block's last step offers "Create a passkey" beside "Not now". The passkey is made from that button, because a browser opens its passkey sheet only from a press. `onSignUp` is called after the step, whichever way it ends.
+
+* The server needs [`emailOTP`](/docs/plugins/email-otp) with sign up left on (no `disableSignUp`) and [`passkey`](/docs/plugins/passkey). The client needs `emailOTPClient` and `passkeyClient`. `confirmEmail` is not read in this mode, and the `fields` you map are stored when the code creates the account.
+* The step can be skipped, and a passkey is lost with its device. The emailed code is the way back in, so the sign-in page has to offer it: `signInHandlers(authClient, { methods: ["passkey", "email-code"] })`.
+* An address that already has an account is signed into that account, and the passkey is added there. Where the account has two-factor on, the code opens no session: the code step says to sign in, and nothing is added.
+* The [captcha plugin](/docs/plugins/captcha) does not cover the code request unless told to. List `/email-otp/send-verification-otp` in its `endpoints`, or anybody can have codes sent to any address.
 
 ### By invitation
 
