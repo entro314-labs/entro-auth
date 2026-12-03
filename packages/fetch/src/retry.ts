@@ -27,53 +27,41 @@ export interface RetryStrategy {
 	getDelay(attempt: number): number;
 }
 
-class LinearRetryStrategy implements RetryStrategy {
-	constructor(private options: LinearRetry) {}
-
-	shouldAttemptRetry(
-		attempt: number,
-		response: Response | null,
-	): Promise<boolean> {
-		if (this.options.shouldRetry) {
-			return Promise.resolve(
-				attempt < this.options.attempts && this.options.shouldRetry(response),
-			);
-		}
-		return Promise.resolve(attempt < this.options.attempts);
+function shouldAttemptRetry(
+	options: LinearRetry | ExponentialRetry,
+	attempt: number,
+	response: Response | null,
+): Promise<boolean> {
+	if (options.shouldRetry) {
+		return Promise.resolve(
+			attempt < options.attempts && options.shouldRetry(response),
+		);
 	}
-
-	getDelay(): number {
-		return this.options.delay;
-	}
+	return Promise.resolve(attempt < options.attempts);
 }
 
-class ExponentialRetryStrategy implements RetryStrategy {
-	constructor(private options: ExponentialRetry) {}
+function createLinearRetryStrategy(options: LinearRetry): RetryStrategy {
+	return {
+		shouldAttemptRetry: (attempt, response) =>
+			shouldAttemptRetry(options, attempt, response),
+		getDelay: () => options.delay,
+	};
+}
 
-	shouldAttemptRetry(
-		attempt: number,
-		response: Response | null,
-	): Promise<boolean> {
-		if (this.options.shouldRetry) {
-			return Promise.resolve(
-				attempt < this.options.attempts && this.options.shouldRetry(response),
-			);
-		}
-		return Promise.resolve(attempt < this.options.attempts);
-	}
-
-	getDelay(attempt: number): number {
-		const delay = Math.min(
-			this.options.maxDelay,
-			this.options.baseDelay * 2 ** attempt,
-		);
-		return delay;
-	}
+function createExponentialRetryStrategy(
+	options: ExponentialRetry,
+): RetryStrategy {
+	return {
+		shouldAttemptRetry: (attempt, response) =>
+			shouldAttemptRetry(options, attempt, response),
+		getDelay: (attempt) =>
+			Math.min(options.maxDelay, options.baseDelay * 2 ** attempt),
+	};
 }
 
 export function createRetryStrategy(options: RetryOptions): RetryStrategy {
 	if (typeof options === "number") {
-		return new LinearRetryStrategy({
+		return createLinearRetryStrategy({
 			type: "linear",
 			attempts: options,
 			delay: 1000,
@@ -82,9 +70,9 @@ export function createRetryStrategy(options: RetryOptions): RetryStrategy {
 
 	switch (options.type) {
 		case "linear":
-			return new LinearRetryStrategy(options);
+			return createLinearRetryStrategy(options);
 		case "exponential":
-			return new ExponentialRetryStrategy(options);
+			return createExponentialRetryStrategy(options);
 		default:
 			throw new Error("Invalid retry strategy");
 	}

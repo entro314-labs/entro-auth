@@ -67,7 +67,7 @@ export async function getBody(request: Request, allowedMediaTypes?: string[]) {
 
 	if (normalizedContentType.includes("multipart/form-data")) {
 		const formData = await request.formData();
-		const result: Record<string, any> = {};
+		const result: Record<string, FormDataEntryValue> = {};
 		formData.forEach((value, key) => {
 			result[key] = value;
 		});
@@ -101,9 +101,12 @@ export async function getBody(request: Request, allowedMediaTypes?: string[]) {
 	return await request.text();
 }
 
-export function isAPIError(error: any): error is APIError {
-	// oxlint-disable-next-line entro-auth/no-instanceof-api-error -- this is the package that defines APIError; the name check covers other copies
-	return error instanceof APIError || error?.name === "APIError";
+export function isAPIError(error: unknown): error is APIError {
+	return (
+		// oxlint-disable-next-line entro-auth/no-instanceof-api-error -- this is the package that defines APIError; the name check covers other copies
+		error instanceof APIError ||
+		(error as { name?: unknown } | null | undefined)?.name === "APIError"
+	);
 }
 
 export function tryDecode(str: string) {

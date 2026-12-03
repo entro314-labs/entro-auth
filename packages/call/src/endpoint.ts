@@ -554,7 +554,7 @@ export function createEndpoint<
 >(
 	pathOrOptions: Path | Options,
 	handlerOrOptions: EndpointHandler<Path, Options, R> | Options,
-	handlerOrNever?: any,
+	handlerOrNever?: EndpointHandler<Path, Options, R>,
 ): StrictEndpoint<Path, ExtractStandSchema<Options>, R> {
 	const path: string | undefined =
 		typeof pathOrOptions === "string" ? pathOrOptions : undefined;
@@ -562,8 +562,12 @@ export function createEndpoint<
 		typeof handlerOrOptions === "object"
 			? handlerOrOptions
 			: (pathOrOptions as Options);
-	const handler: EndpointHandler<Path, Options, R> =
+	const handler =
 		typeof handlerOrOptions === "function" ? handlerOrOptions : handlerOrNever;
+	if (!handler) {
+		// Only reachable by a call no overload allows: options with no handler.
+		throw new BetterCallError("handler must be defined");
+	}
 
 	if ((options.method === "GET" || options.method === "HEAD") && options.body) {
 		throw new BetterCallError("Body is not allowed with GET or HEAD methods");
@@ -645,7 +649,9 @@ export function createEndpoint<
 				code: "VALIDATION_ERROR",
 			});
 		}
-		const response = await handler(internalContext as any).catch(async (e) => {
+		const response = await handler(
+			internalContext as unknown as Parameters<typeof handler>[0],
+		).catch(async (e) => {
 			if (isAPIError(e)) {
 				const onAPIError = options.onAPIError;
 				if (onAPIError) {
