@@ -1,16 +1,55 @@
 import type { SVGProps } from "react";
 import { cn } from "@/lib/utils";
 
+/**
+ * The padlock mark: a shackle over a body split into the four quadrants of
+ * the Entro314 mark. The shackle and the top-left quadrant follow the text
+ * colour; the other three are amber and two blues, lighter in dark mode so
+ * the navy quadrant stays visible on black.
+ */
+function EntroAuthMark({ className }: { className?: string }) {
+	return (
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			viewBox="112 100 288 336"
+			className={cn("h-5 w-auto shrink-0", className)}
+			aria-hidden="true"
+		>
+			<path
+				className="fill-foreground"
+				d="M168 244V196a88 88 0 0 1 176 0v48h-40v-48a48 48 0 0 0-96 0v48z"
+			/>
+			<path
+				className="fill-foreground"
+				d="M128 272A36 36 0 0 1 164 236H250V308.83A22 22 0 0 0 234.83 324H128Z"
+			/>
+			<path
+				className="fill-[#e09a2c]"
+				d="M384 272A36 36 0 0 0 348 236H262V308.83A22 22 0 0 1 277.17 324H384Z"
+			/>
+			<path
+				className="fill-[#0a3f5e] dark:fill-[#1d6d9e]"
+				d="M128 388A36 36 0 0 0 164 424H250V351.17A22 22 0 0 1 234.83 336H128Z"
+			/>
+			<path
+				className="fill-[#0e5e8c] dark:fill-[#3b93cc]"
+				d="M384 388A36 36 0 0 1 348 424H262V351.17A22 22 0 0 0 277.17 336H384Z"
+			/>
+		</svg>
+	);
+}
+
 export const brandIcons = {
-	/** The name set in the site's pixel type. There is no drawn mark yet. */
+	/** The mark beside the name, set in the site's pixel type. */
 	entroAuthWordmark: ({ className }: { className?: string }) => (
 		<span
 			className={cn(
-				"block whitespace-nowrap text-[17px] leading-none uppercase tracking-[0.14em] text-foreground",
+				"flex items-center gap-2.5 whitespace-nowrap text-[17px] leading-none uppercase tracking-[0.14em] text-foreground",
 				className,
 			)}
 			style={{ fontFamily: "var(--font-geist-pixel-square)" }}
 		>
+			<EntroAuthMark />
 			Entro Auth
 		</span>
 	),

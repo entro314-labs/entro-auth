@@ -31,6 +31,11 @@ const specks: Array<{ top: string; left: string; size: number }> = [
 
 const ZERO_WIDTH_SPACE = "\u200b";
 
+/** The padlock mark in its dark-mode colours, for the black share image. */
+const markUri = `data:image/svg+xml;base64,${btoa(
+	'<svg xmlns="http://www.w3.org/2000/svg" width="288" height="336" viewBox="112 100 288 336"><path fill="#f7f4ec" d="M168 244V196a88 88 0 0 1 176 0v48h-40v-48a48 48 0 0 0-96 0v48z"/><path fill="#f7f4ec" d="M128 272A36 36 0 0 1 164 236H250V308.83A22 22 0 0 0 234.83 324H128Z"/><path fill="#e09a2c" d="M384 272A36 36 0 0 0 348 236H262V308.83A22 22 0 0 1 277.17 324H384Z"/><path fill="#1d6d9e" d="M128 388A36 36 0 0 0 164 424H250V351.17A22 22 0 0 1 234.83 336H128Z"/><path fill="#3b93cc" d="M384 388A36 36 0 0 1 348 424H262V351.17A22 22 0 0 0 277.17 336H384Z"/></svg>',
+)}`;
+
 /**
  * Error codes like `account_already_linked_to_different_user` have no spaces,
  * so give them a break opportunity after each `_` instead of overflowing.
@@ -100,6 +105,13 @@ export async function GET(req: Request) {
 					style={{ padding: "84px 240px 84px 96px" }}
 				>
 					<div tw="flex items-center">
+						<img
+							src={markUri}
+							width={41}
+							height={48}
+							alt=""
+							style={{ marginRight: "18px" }}
+						/>
 						<div
 							tw="flex"
 							style={{
