@@ -1,5 +1,9 @@
 # @better-auth/drizzle-adapter
 
+## 1.8.0-rc.12
+
+No changes in this release.
+
 ## 1.8.0-rc.11
 
 No changes in this release.
