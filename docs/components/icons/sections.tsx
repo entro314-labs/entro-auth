@@ -26,7 +26,7 @@ export const sectionIcons = {
 				clipRule="evenodd"
 			></path>
 			<path
-				className="fill-foreground"
+				className="fill-ink"
 				d="M18.25 3.151c-.62.073-1.23.18-1.75.336a8 8 0 0 0-.75.27v3.182l.75-.356l.008-.005a1.1 1.1 0 0 1 .492-.13q.072 0 .138.01c.175.029.315.1.354.12l.009.005l.75.356V3.15"
 			></path>
 		</svg>

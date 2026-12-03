@@ -1,235 +1,132 @@
 "use client";
 
-import type {
-	ColumnDef,
-	ColumnFiltersState,
-	SortingState,
-} from "@tanstack/react-table";
-import {
-	columnFilteringFeature,
-	createFilteredRowModel,
-	createSortedRowModel,
-	filterFn_includesString,
-	flexRender,
-	globalFilteringFeature,
-	rowSortingFeature,
-	sortFn_alphanumeric,
-	sortFn_basic,
-	sortFn_text,
-	tableFeatures,
-	useTable,
-} from "@tanstack/react-table";
-import { ArrowUpDown, Search } from "lucide-react";
-import { useState } from "react";
-import type { CommunityAdapter } from "@/lib/community-adapters-data";
+import { useMemo, useState } from "react";
+import { Avatar } from "@/components/iris/avatar/avatar";
+import { SearchField } from "@/components/iris/search-field/search-field";
+import { SortableDataTable } from "@/components/iris/sortable-data-table/sortable-data-table";
+import type { DataColumn } from "@/components/iris/sortable-data-table/sortable-data-table";
 import { communityAdapters } from "@/lib/community-adapters-data";
 
-/**
- * What the table does: sorting by a column and one search box over all of
- * them. The functions named here are the ones the automatic choice picks for
- * text columns.
- */
-const features = tableFeatures({
-	columnFilteringFeature,
-	globalFilteringFeature,
-	rowSortingFeature,
-	filteredRowModel: createFilteredRowModel(),
-	sortedRowModel: createSortedRowModel(),
-	filterFns: { includesString: filterFn_includesString },
-	sortFns: {
-		alphanumeric: sortFn_alphanumeric,
-		basic: sortFn_basic,
-		text: sortFn_text,
-	},
-});
+interface AdapterRow extends Record<string, unknown> {
+	name: string;
+	url: string;
+	database: string;
+	databaseUrl: string;
+	author: string;
+	authorUrl: string;
+	avatar: string;
+}
 
-const columns: ColumnDef<typeof features, CommunityAdapter>[] = [
-	{
-		accessorKey: "name",
-		header: ({ column }) => {
-			return (
-				<button
-					type="button"
-					className="flex items-center gap-2 font-semibold hover:text-foreground transition-colors whitespace-nowrap"
-					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-				>
-					Adapter
-					<ArrowUpDown className="h-4 w-4" />
-				</button>
-			);
-		},
-		cell: ({ row }) => {
-			return (
-				<div className="w-[260px]">
-					<a
-						href={row.original.url}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="inline-flex text-muted-foreground transition-colors hover:text-foreground"
-					>
-						<code className="text-sm font-mono tracking-tight whitespace-nowrap">
-							{row.original.name}
-						</code>
-					</a>
-				</div>
-			);
-		},
-	},
-	{
-		accessorKey: "database",
-		header: ({ column }) => {
-			return (
-				<button
-					type="button"
-					className="flex items-center gap-2 font-semibold hover:text-foreground transition-colors whitespace-nowrap"
-					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-				>
-					Database
-					<ArrowUpDown className="h-4 w-4" />
-				</button>
-			);
-		},
-		cell: ({ row }) => {
-			return (
-				<a
-					href={row.original.databaseUrl}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="text-sm text-muted-foreground hover:text-foreground transition-colors whitespace-nowrap"
-				>
-					{row.original.database}
-				</a>
-			);
-		},
-	},
-	{
-		accessorFn: (adapter) => adapter.author.name,
-		id: "author",
-		header: ({ column }) => {
-			return (
-				<button
-					type="button"
-					className="flex items-center gap-2 font-semibold hover:text-foreground transition-colors whitespace-nowrap"
-					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-				>
-					Author
-					<ArrowUpDown className="h-4 w-4" />
-				</button>
-			);
-		},
-		cell: ({ row }) => {
-			const author = row.original.author;
+const rows: AdapterRow[] = communityAdapters.map((adapter) => ({
+	name: adapter.name,
+	url: adapter.url,
+	database: adapter.database,
+	databaseUrl: adapter.databaseUrl,
+	author: adapter.author.name,
+	authorUrl: adapter.author.url,
+	avatar: adapter.author.avatar,
+}));
 
-			return (
-				<a
-					href={author.url}
-					target="_blank"
-					rel="noopener noreferrer"
-					className="flex items-center gap-2 hover:text-foreground transition-colors text-muted-foreground whitespace-nowrap"
-				>
-					<img
-						src={author.avatar}
-						alt={author.name}
-						className="rounded-full w-6 h-6 border opacity-70 m-0"
-					/>
-					<span className="text-sm">{author.name}</span>
-				</a>
-			);
-		},
+const columns: Array<DataColumn<AdapterRow>> = [
+	{
+		key: "name",
+		label: "Adapter",
+		sortable: true,
+		width: "40%",
+		render: (_, row) => (
+			<a
+				href={row.url}
+				target="_blank"
+				rel="noopener noreferrer"
+				className="voice text-xs text-accent-ink no-underline hover:underline"
+			>
+				{row.name}
+			</a>
+		),
+	},
+	{
+		key: "database",
+		label: "Database",
+		sortable: true,
+		render: (_, row) => (
+			<a
+				href={row.databaseUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				className="text-sm text-ink-2 no-underline hover:text-ink"
+			>
+				{row.database}
+			</a>
+		),
+	},
+	{
+		key: "author",
+		label: "Author",
+		sortable: true,
+		render: (_, row) => (
+			<a
+				href={row.authorUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				className="inline-flex items-center gap-2 text-sm text-ink-2 no-underline hover:text-ink"
+			>
+				<Avatar
+					name={row.author}
+					src={row.avatar}
+					size="sm"
+					aria-hidden="true"
+				/>
+				{row.author}
+			</a>
+		),
 	},
 ];
 
+/**
+ * Community database adapters from `lib/community-adapters-data.ts`, searchable by adapter, database or
+ * author and sortable by each. The packages were written for Better Auth, which the table says above the rows.
+ */
 export function CommunityAdaptersTable() {
-	const [sorting, setSorting] = useState<SortingState>([]);
-	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-	const [globalFilter, setGlobalFilter] = useState("");
-
-	const table = useTable({
-		features,
-		data: communityAdapters,
-		columns,
-		onSortingChange: setSorting,
-		onColumnFiltersChange: setColumnFilters,
-		onGlobalFilterChange: setGlobalFilter,
-		state: {
-			sorting,
-			columnFilters,
-			globalFilter,
-		},
-	});
+	const [query, setQuery] = useState("");
+	const shown = useMemo(() => {
+		const needle = query.trim().toLowerCase();
+		if (!needle) return rows;
+		return rows.filter((row) =>
+			[row.name, row.database, row.author].some((field) =>
+				field.toLowerCase().includes(needle),
+			),
+		);
+	}, [query]);
 
 	return (
-		<div className="not-prose w-full space-y-4">
-			<div className="flex items-center justify-between text-xs text-muted-foreground">
-				<p>
-					Showing {table.getRowModel().rows.length} of{" "}
-					{communityAdapters.length} adapters
+		<div className="not-prose grid gap-3">
+			<p className="max-w-[68ch] text-sm leading-body text-ink-2">
+				These are community packages written for Better Auth. They may need
+				changes to work with Entro Auth.
+			</p>
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<div className="w-full max-w-[360px]">
+					<SearchField
+						label="Search community adapters"
+						labelHidden
+						size="sm"
+						value={query}
+						onValueChange={setQuery}
+						placeholder="Search adapters, databases or authors"
+					/>
+				</div>
+				<p className="voice text-xs text-ink-2" aria-live="polite">
+					{shown.length} of {rows.length} adapters
 				</p>
 			</div>
-			<div className="relative">
-				<Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-				<input
-					type="text"
-					aria-label="Search community adapters"
-					placeholder="Search adapters, databases, or authors..."
-					value={globalFilter ?? ""}
-					onChange={(e) => setGlobalFilter(e.target.value)}
-					className="w-full rounded-lg border bg-background pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-				/>
-			</div>
-			<div className="rounded-lg border">
-				<div className="overflow-x-auto">
-					<table className="w-full min-w-[720px]">
-						<thead>
-							{table.getHeaderGroups().map((headerGroup) => (
-								<tr key={headerGroup.id} className="border-b bg-muted/50">
-									{headerGroup.headers.map((header) => (
-										<th
-											key={header.id}
-											className="px-4 py-3 text-left text-sm font-medium"
-										>
-											{header.isPlaceholder
-												? null
-												: flexRender(
-														header.column.columnDef.header,
-														header.getContext(),
-													)}
-										</th>
-									))}
-								</tr>
-							))}
-						</thead>
-						<tbody>
-							{table.getRowModel().rows?.length ? (
-								table.getRowModel().rows.map((row) => (
-									<tr
-										key={row.id}
-										className="border-b last:border-b-0 transition-colors hover:bg-muted/50"
-									>
-										{row.getAllCells().map((cell) => (
-											<td key={cell.id} className="px-4 py-3">
-												{flexRender(
-													cell.column.columnDef.cell,
-													cell.getContext(),
-												)}
-											</td>
-										))}
-									</tr>
-								))
-							) : (
-								<tr>
-									<td
-										colSpan={columns.length}
-										className="px-4 py-8 text-center text-muted-foreground"
-									>
-										No adapters found.
-									</td>
-								</tr>
-							)}
-						</tbody>
-					</table>
-				</div>
-			</div>
+			<SortableDataTable
+				rows={shown}
+				columns={columns}
+				rowKey="url"
+				caption="Community adapters"
+				emptyMessage="No adapters match your search"
+				itemName={{ one: "adapter", other: "adapters" }}
+			/>
 		</div>
 	);
 }

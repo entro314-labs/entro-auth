@@ -1,196 +1,123 @@
 "use client";
 
-import type {
-	ColumnDef,
-	ColumnFiltersState,
-	SortingState,
-} from "@tanstack/react-table";
-import {
-	columnFilteringFeature,
-	createFilteredRowModel,
-	createSortedRowModel,
-	filterFn_includesString,
-	flexRender,
-	globalFilteringFeature,
-	rowSortingFeature,
-	sortFn_alphanumeric,
-	sortFn_basic,
-	sortFn_text,
-	tableFeatures,
-	useTable,
-} from "@tanstack/react-table";
-import { ArrowUpDown, Search } from "lucide-react";
-import { useState } from "react";
-import type { CommunityPlugin } from "@/lib/community-plugins-data";
+import { useMemo, useState } from "react";
+import { Avatar } from "@/components/iris/avatar/avatar";
+import { SearchField } from "@/components/iris/search-field/search-field";
+import { SortableDataTable } from "@/components/iris/sortable-data-table/sortable-data-table";
+import type { DataColumn } from "@/components/iris/sortable-data-table/sortable-data-table";
 import { communityPlugins } from "@/lib/community-plugins-data";
 
-/**
- * What the table does: sorting by a column and one search box over all of
- * them. The functions named here are the ones the automatic choice picks for
- * text columns.
- */
-const features = tableFeatures({
-	columnFilteringFeature,
-	globalFilteringFeature,
-	rowSortingFeature,
-	filteredRowModel: createFilteredRowModel(),
-	sortedRowModel: createSortedRowModel(),
-	filterFns: { includesString: filterFn_includesString },
-	sortFns: {
-		alphanumeric: sortFn_alphanumeric,
-		basic: sortFn_basic,
-		text: sortFn_text,
-	},
-});
+interface PluginRow extends Record<string, unknown> {
+	name: string;
+	url: string;
+	description: string;
+	author: string;
+	authorUrl: string;
+	avatar: string;
+}
 
-const columns: ColumnDef<typeof features, CommunityPlugin>[] = [
+const rows: PluginRow[] = communityPlugins.map((plugin) => ({
+	name: plugin.name,
+	url: plugin.url,
+	description: plugin.description,
+	author: plugin.author.name,
+	authorUrl: `https://github.com/${plugin.author.github}`,
+	avatar: plugin.author.avatar,
+}));
+
+const columns: Array<DataColumn<PluginRow>> = [
 	{
-		accessorKey: "name",
-		header: ({ column }) => {
-			return (
-				<button
-					className="flex items-center gap-2 font-semibold hover:text-foreground transition-colors"
-					onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-				>
-					Plugin
-					<ArrowUpDown className="h-4 w-4" />
-				</button>
-			);
-		},
-		cell: ({ row }) => {
-			const author = row.original.author;
-
-			return (
-				<div className="w-[220px]">
-					<a
-						href={row.original.url}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="font-mono text-sm hover:underline text-primary"
-					>
-						{row.original.name}
-					</a>
-					<br />
-					<a
-						href={`https://github.com/${author?.github}`}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="flex items-center gap-2 hover:text-foreground transition-colors text-muted-foreground h-12"
-					>
-						<img
-							src={author?.avatar}
-							alt={author?.name}
-							className="rounded-full w-6 h-6 border opacity-70 m-0"
-						/>
-						<span className="text-sm">{author?.name}</span>
-					</a>
-				</div>
-			);
-		},
+		key: "name",
+		label: "Plugin",
+		sortable: true,
+		width: "30%",
+		render: (_, row) => (
+			<a
+				href={row.url}
+				target="_blank"
+				rel="noopener noreferrer"
+				className="voice text-xs text-accent-ink no-underline hover:underline"
+			>
+				{row.name}
+			</a>
+		),
 	},
 	{
-		accessorKey: "description",
-		header: "Description",
-		cell: ({ row }) => {
-			return (
-				<div className="text-sm text-muted-foreground">
-					{row.original.description}
-				</div>
-			);
-		},
+		key: "description",
+		label: "What it does",
+		render: (_, row) => (
+			<span className="text-sm leading-body text-ink-2">{row.description}</span>
+		),
+	},
+	{
+		key: "author",
+		label: "Author",
+		sortable: true,
+		width: "22%",
+		render: (_, row) => (
+			<a
+				href={row.authorUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				className="inline-flex items-center gap-2 text-sm text-ink-2 no-underline hover:text-ink"
+			>
+				<Avatar
+					name={row.author}
+					src={row.avatar}
+					size="sm"
+					aria-hidden="true"
+				/>
+				{row.author}
+			</a>
+		),
 	},
 ];
 
+/**
+ * Community plugins from `lib/community-plugins-data.ts`, searchable by name, description or author and
+ * sortable by plugin or author. The packages were written for Better Auth, which the table says above the rows.
+ */
 export function CommunityPluginsTable() {
-	const [sorting, setSorting] = useState<SortingState>([]);
-	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-	const [globalFilter, setGlobalFilter] = useState("");
-
-	const table = useTable({
-		features,
-		data: communityPlugins,
-		columns,
-		onSortingChange: setSorting,
-		onColumnFiltersChange: setColumnFilters,
-		onGlobalFilterChange: setGlobalFilter,
-		state: {
-			sorting,
-			columnFilters,
-			globalFilter,
-		},
-	});
+	const [query, setQuery] = useState("");
+	const shown = useMemo(() => {
+		const needle = query.trim().toLowerCase();
+		if (!needle) return rows;
+		return rows.filter((row) =>
+			[row.name, row.description, row.author].some((field) =>
+				field.toLowerCase().includes(needle),
+			),
+		);
+	}, [query]);
 
 	return (
-		<div className="w-full">
-			<div className="flex items-center justify-between text-xs text-muted-foreground">
-				<p>
-					Showing {table.getRowModel().rows.length} of {communityPlugins.length}{" "}
-					plugins
+		<div className="not-prose grid gap-3">
+			<p className="max-w-[68ch] text-sm leading-body text-ink-2">
+				These are community packages written for Better Auth. They may need
+				changes to work with Entro Auth.
+			</p>
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<div className="w-full max-w-[360px]">
+					<SearchField
+						label="Search community plugins"
+						labelHidden
+						size="sm"
+						value={query}
+						onValueChange={setQuery}
+						placeholder="Search plugins, descriptions or authors"
+					/>
+				</div>
+				<p className="voice text-xs text-ink-2" aria-live="polite">
+					{shown.length} of {rows.length} plugins
 				</p>
 			</div>
-			<div className="relative">
-				<Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-				<input
-					type="text"
-					placeholder="Search plugins, descriptions, or authors..."
-					value={globalFilter ?? ""}
-					onChange={(e) => setGlobalFilter(e.target.value)}
-					className="w-full rounded-lg border bg-background pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-				/>
-			</div>
-			<div className="rounded-lg">
-				<div className="overflow-x-auto">
-					<table className="w-full">
-						<thead>
-							{table.getHeaderGroups().map((headerGroup) => (
-								<tr key={headerGroup.id} className="border-b bg-muted/50">
-									{headerGroup.headers.map((header) => (
-										<th
-											key={header.id}
-											className="px-4 py-3 text-left text-sm font-medium"
-										>
-											{header.isPlaceholder
-												? null
-												: flexRender(
-														header.column.columnDef.header,
-														header.getContext(),
-													)}
-										</th>
-									))}
-								</tr>
-							))}
-						</thead>
-						<tbody>
-							{table.getRowModel().rows?.length ? (
-								table.getRowModel().rows.map((row) => (
-									<tr
-										key={row.id}
-										className="border-b transition-colors hover:bg-muted/50"
-									>
-										{row.getAllCells().map((cell) => (
-											<td key={cell.id} className="px-4 py-3">
-												{flexRender(
-													cell.column.columnDef.cell,
-													cell.getContext(),
-												)}
-											</td>
-										))}
-									</tr>
-								))
-							) : (
-								<tr>
-									<td
-										colSpan={columns.length}
-										className="px-4 py-8 text-center text-muted-foreground"
-									>
-										No plugins found.
-									</td>
-								</tr>
-							)}
-						</tbody>
-					</table>
-				</div>
-			</div>
+			<SortableDataTable
+				rows={shown}
+				columns={columns}
+				rowKey="url"
+				caption="Community plugins"
+				emptyMessage="No plugins match your search"
+				itemName={{ one: "plugin", other: "plugins" }}
+			/>
 		</div>
 	);
 }

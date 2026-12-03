@@ -1,8 +1,6 @@
 "use client";
 
 import type { Node, Root } from "fumadocs-core/page-tree";
-import { RootProvider } from "fumadocs-ui/provider/next";
-import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { createContext, use, useMemo } from "react";
@@ -12,10 +10,6 @@ import type {
 	VersionAvailability,
 } from "@/lib/docs-versions";
 import { getVersionFromPathname } from "@/lib/docs-versions";
-
-const SearchDialog = dynamic(() => import("@/components/search-dialog"), {
-	ssr: false,
-});
 
 export interface PageEntry {
 	name: string;
@@ -104,10 +98,6 @@ export function DocsProvider({
 	);
 
 	return (
-		<DocsNavigationContext value={navigation}>
-			<RootProvider search={{ SearchDialog }} theme={{ enabled: false }}>
-				{children}
-			</RootProvider>
-		</DocsNavigationContext>
+		<DocsNavigationContext value={navigation}>{children}</DocsNavigationContext>
 	);
 }

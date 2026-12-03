@@ -1,48 +1,54 @@
-"use client";
+import { Badge } from "@/components/iris/badge/badge";
+import type { BadgeTone } from "@/components/iris/badge/badge";
 import type { ApiMethodHttpMethod } from "@/lib/api-method";
 import { cn } from "@/lib/utils";
 
-const methodColors = {
-	GET: "text-green-600 dark:text-green-500",
-	POST: "text-yellow-600 dark:text-yellow-600",
-	PUT: "text-blue-600 dark:text-blue-400",
-	PATCH: "text-cyan-600 dark:text-cyan-400",
-	DELETE: "text-red-600 dark:text-red-400",
-} satisfies Record<ApiMethodHttpMethod, string>;
+/** Reads are green, writes neutral, replacements orange and deletions red. The accent stays for actions. */
+const methodTones = {
+	GET: "success",
+	POST: "neutral",
+	PUT: "warning",
+	PATCH: "warning",
+	DELETE: "danger",
+} satisfies Record<ApiMethodHttpMethod, BadgeTone>;
 
-function Method({ method }: { method: ApiMethodHttpMethod }) {
-	return (
-		<span
-			className={cn(
-				"text-xs font-bold font-mono uppercase",
-				methodColors[method],
-			)}
-		>
-			{method}
-		</span>
-	);
-}
-
+/**
+ * The endpoint line of an API method: the HTTP method as a small badge and the path in the technical voice, with
+ * its slashes dimmed so the segments read first.
+ */
 export function Endpoint({
 	path,
-	method,
+	method = "GET",
 	className,
 }: {
 	path: string;
-	method: ApiMethodHttpMethod;
+	method?: ApiMethodHttpMethod;
 	className?: string;
 }) {
+	const segments = path.split("/");
 	return (
 		<div
 			className={cn(
-				"relative flex items-center w-full gap-2 px-3.5 py-1 border-b border-border bg-fd-muted/80 group",
+				"not-prose flex min-w-0 items-center gap-3 border-b border-line px-4 py-3",
 				className,
 			)}
 		>
-			<Method method={method} />
-			<span className="font-mono text-[13px] text-foreground/80 font-medium">
-				{path}
-			</span>
+			<Badge
+				size="sm"
+				variant="soft"
+				tone={methodTones[method]}
+				className="voice shrink-0 tracking-[0.04em]"
+			>
+				{method}
+			</Badge>
+			<code className="voice min-w-0 truncate text-[13px] text-ink">
+				{segments.map((segment, index) => (
+					<span key={index}>
+						{index > 0 ? <span className="text-ink-3">/</span> : null}
+						{segment}
+					</span>
+				))}
+			</code>
 		</div>
 	);
 }

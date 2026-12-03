@@ -1,98 +1,49 @@
 "use client";
 
-import * as React from "react";
+import type { ReactNode } from "react";
+import { useState } from "react";
+import SegmentedControl from "@/components/iris/segmented-control/segmented-control";
 
-import { cn } from "@/lib/utils";
+type Side = "client" | "server";
 
-const provider = React.createContext<{
-	current: string | null;
-	setCurrent: (value: string | null) => void;
-}>({
-	current: null,
-	setCurrent: () => {},
-});
+const sides = [
+	{ value: "client", label: "Client" },
+	{ value: "server", label: "Server" },
+];
 
-function ApiMethodTabs({
-	className,
-	...props
-}: React.ComponentProps<"div"> & { defaultValue: string | null }) {
-	const [current, setCurrent] = React.useState<string | null>(
-		props.defaultValue || null,
-	);
+/**
+ * The client and server switch of an API method card. Both panels are rendered on the server and stay in the
+ * document; the one not chosen is hidden.
+ */
+export function ApiMethodTabs({
+	defaultValue,
+	client,
+	server,
+	aside,
+}: {
+	defaultValue: Side;
+	client: ReactNode;
+	server: ReactNode;
+	/** Shown at the right end of the switch bar, such as the link to this method. */
+	aside?: ReactNode;
+}) {
+	const [side, setSide] = useState<Side>(defaultValue);
 	return (
-		<provider.Provider value={{ current, setCurrent }}>
-			<div
-				data-slot="api-method-tabs"
-				className={cn("flex flex-col gap-2", className)}
-				{...props}
-			/>
-		</provider.Provider>
+		<>
+			<div className="flex items-center justify-between gap-3 border-b border-line bg-canvas px-3 py-2">
+				<SegmentedControl
+					size="sm"
+					label="Example"
+					options={sides}
+					value={side}
+					onValueChange={(value) =>
+						setSide(value === "server" ? "server" : "client")
+					}
+				/>
+				{aside}
+			</div>
+			<div hidden={side !== "client"}>{client}</div>
+			<div hidden={side !== "server"}>{server}</div>
+		</>
 	);
 }
-
-const useApiMethodTabs = () => {
-	return React.useContext(provider);
-};
-
-function ApiMethodTabsList({
-	className,
-	...props
-}: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="tabs-list"
-			className={cn(
-				"inline-flex justify-center items-center p-1 h-9 rounded-lg bg-muted text-muted-foreground w-fit",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
-function ApiMethodTabsTrigger({
-	className,
-	...props
-}: React.ComponentProps<"button"> & { value: string }) {
-	const { setCurrent, current } = useApiMethodTabs();
-	return (
-		<button
-			data-slot="tabs-trigger"
-			className={cn(
-				"data-[state=active]:bg-background data-[state=active]:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-				className,
-			)}
-			data-state={props.value === current ? "active" : "inactive"}
-			onClick={() => {
-				setCurrent(props.value);
-			}}
-			{...props}
-		/>
-	);
-}
-
-function ApiMethodTabsContent({
-	className,
-	...props
-}: React.ComponentProps<"div"> & { value: string }) {
-	const { current } = useApiMethodTabs();
-	return (
-		<div
-			data-slot="tabs-content"
-			className={cn(
-				"flex-1 outline-none",
-				className,
-				props.value === current && "block",
-				props.value !== current && "hidden",
-			)}
-			{...props}
-		/>
-	);
-}
-
-export {
-	ApiMethodTabs,
-	ApiMethodTabsContent,
-	ApiMethodTabsList,
-	ApiMethodTabsTrigger,
-};

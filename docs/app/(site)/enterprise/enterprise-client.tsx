@@ -1,86 +1,41 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { motion } from "framer-motion";
 import Link from "next/link";
-import { useRef } from "react";
-import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { Controller, useForm } from "react-hook-form";
 import type * as z from "zod";
-import Footer from "@/components/landing/footer";
-import { HalftoneBackground } from "@/components/landing/halftone-bg";
-import { SignatureMark } from "@/components/landing/signature-mark";
-import { Button } from "@/components/ui/button";
-import {
-	Form,
-	FormControl,
-	FormField,
-	FormItem,
-	FormLabel,
-	FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { Alert } from "@/components/iris/alert/alert";
+import { Button } from "@/components/iris/button/button";
+import { Input } from "@/components/iris/input/input";
+import { Select } from "@/components/iris/select/select";
+import { Textarea } from "@/components/iris/textarea/textarea";
+import Toast from "@/components/iris/toast/toast";
 import { contactSchema } from "@/lib/enterprise-contact";
 
-function EnterpriseHero() {
-	return (
-		<motion.div
-			initial={{ opacity: 0, y: 12 }}
-			animate={{ opacity: 1, y: 0 }}
-			transition={{ duration: 0.5, ease: "easeOut" }}
-			className="relative w-full pt-6 md:pt-10 pb-6 lg:pb-0 flex flex-col justify-center lg:h-full"
-		>
-			<div className="space-y-6">
-				<div className="space-y-2">
-					<h1 className="text-2xl md:text-3xl xl:text-4xl text-neutral-800 dark:text-neutral-200 tracking-tight leading-tight">
-						Own your auth
-						<br />
-						<span className="text-neutral-500 dark:text-neutral-400">
-							at scale.
-						</span>
-					</h1>
-					<p className="text-sm text-foreground/70 dark:text-foreground/50 leading-relaxed max-w-[260px]">
-						Keep your users on your own infrastructure with enterprise-grade
-						auth, SSO, RBAC, and dedicated support.
-					</p>
-				</div>
+type ContactValues = z.infer<typeof contactSchema>;
 
-				{/* CTA */}
-				<div className="flex items-center gap-3 pt-1">
-					<Link
-						href="/pricing"
-						className="inline-flex items-center gap-1.5 text-[12px] text-foreground/60 hover:text-foreground/80 font-mono uppercase tracking-wider transition-colors"
-					>
-						View Pricing
-						<svg
-							className="h-2.5 w-2.5 opacity-50"
-							viewBox="0 0 10 10"
-							fill="none"
-						>
-							<path
-								d="M1 9L9 1M9 1H3M9 1V7"
-								stroke="currentColor"
-								strokeWidth="1.2"
-							/>
-						</svg>
-					</Link>
-				</div>
-			</div>
-		</motion.div>
+const companySizes = ["1-10", "11-50", "51-200", "201-500", "501+"];
+const genericFailure = "Something went wrong. Please try again.";
+
+const subscribeNothing = () => () => {};
+
+/**
+ * The enterprise contact form. It posts to `/api/enterprise/contact`, maps a 422 to the email field, shows
+ * other failures inline and confirms a sent message with a toast.
+ */
+export function EnterpriseContactForm() {
+	const honeypot = useRef<HTMLInputElement>(null);
+	const [sent, setSent] = useState(false);
+	const [failure, setFailure] = useState<string | null>(null);
+	// The toast is portalled to the body so no section's stacking context can cover it; the body exists only after hydration.
+	const hydrated = useSyncExternalStore(
+		subscribeNothing,
+		() => true,
+		() => false,
 	);
-}
-
-export function EnterprisePageClient() {
-	const hpRef = useRef<HTMLInputElement>(null);
-	const form = useForm<z.infer<typeof contactSchema>>({
+	const form = useForm<ContactValues>({
 		resolver: zodResolver(contactSchema),
 		defaultValues: {
 			fullName: "",
@@ -90,246 +45,137 @@ export function EnterprisePageClient() {
 			description: "",
 		},
 	});
+	const { errors, isSubmitting } = form.formState;
 
-	const onSubmit = async (data: z.infer<typeof contactSchema>) => {
+	const onSubmit = async (data: ContactValues) => {
+		setFailure(null);
 		try {
 			const response = await fetch("/api/enterprise/contact", {
 				method: "POST",
-				body: JSON.stringify({
-					...data,
-					_hp: hpRef.current?.value,
-				}),
-				headers: {
-					"Content-Type": "application/json",
-				},
+				body: JSON.stringify({ ...data, _hp: honeypot.current?.value }),
+				headers: { "Content-Type": "application/json" },
 			});
 			if (!response.ok) {
-				const { message } = await response.json();
+				const body: unknown = await response.json().catch(() => null);
+				const message =
+					typeof body === "object" &&
+					body !== null &&
+					"message" in body &&
+					typeof body.message === "string"
+						? body.message
+						: genericFailure;
 				if (response.status === 422) {
 					form.setError("email", { message });
 					return;
 				}
-				toast.error(message || "Something went wrong. Please try again.");
+				setFailure(message);
 				return;
 			}
-			toast.success("Thank you for your interest! We'll be in touch soon.");
+			setSent(true);
 			form.reset();
 		} catch {
-			toast.error("Something went wrong. Please try again.");
+			setFailure(genericFailure);
 		}
 	};
 
 	return (
-		<div className="relative min-h-dvh pt-14 lg:pt-0">
-			<div className="relative text-foreground">
-				<div className="flex flex-col lg:flex-row">
-					{/* Left side — Enterprise hero */}
-					<div className="hidden lg:block relative w-full shrink-0 lg:w-[40%] lg:h-dvh border-b lg:border-b-0 lg:border-r border-foreground/6 overflow-clip px-5 sm:px-6 lg:px-10 lg:sticky lg:top-0">
-						<div className="hidden lg:block">
-							<HalftoneBackground />
-						</div>
-						<EnterpriseHero />
-						<div className="absolute left-10 right-6 bottom-4 z-[3]">
-							<SignatureMark />
-						</div>
-					</div>
-
-					{/* Right side — Contact form */}
-					<div className="relative w-full lg:w-[60%] overflow-x-hidden no-scrollbar flex flex-col min-h-dvh">
-						<div className="px-5 lg:p-8 lg:pt-20 space-y-8">
-							{/* Mobile header */}
-							<div className="lg:hidden relative border-b border-foreground/6 overflow-hidden -mx-5 sm:-mx-6 px-5 sm:px-6 mb-5">
-								<HalftoneBackground />
-								<div className="relative space-y-2 py-16">
-									<h1 className="text-2xl md:text-3xl xl:text-4xl text-neutral-800 dark:text-neutral-200 tracking-tight leading-tight">
-										Own your auth
-										<br />
-										<span className="text-neutral-500 dark:text-neutral-400">
-											at scale.
-										</span>
-									</h1>
-									<p className="text-sm text-foreground/70 dark:text-foreground/50 leading-relaxed">
-										Keep your users on your own infrastructure with
-										enterprise-grade auth, SSO, RBAC, and dedicated support.
-									</p>
-								</div>
-							</div>
-
-							<h2 className="flex items-center gap-3 text-sm sm:text-[15px] font-mono text-neutral-900 dark:text-neutral-100 mb-4 sm:mb-5">
-								GET IN TOUCH
-								<span className="flex-1 h-px bg-foreground/15" />
-							</h2>
-
-							{/* Contact form */}
-							<motion.div
-								initial={{ opacity: 0, y: 6 }}
-								animate={{ opacity: 1, y: 0 }}
-								transition={{ duration: 0.3, delay: 0.05 }}
-							>
-								<div className="relative overflow-hidden max-w-xl lg:mt-8">
-									<div className="py-4 sm:py-5">
-										<Form {...form}>
-											<form
-												onSubmit={form.handleSubmit(onSubmit)}
-												className="space-y-3.5"
-											>
-												{/* honeypot */}
-												<div
-													aria-hidden="true"
-													className="absolute opacity-0 pointer-events-none h-0 overflow-hidden"
-												>
-													<input
-														ref={hpRef}
-														type="text"
-														tabIndex={-1}
-														autoComplete="off"
-													/>
-												</div>
-
-												<FormField
-													control={form.control}
-													name="fullName"
-													render={({ field }) => (
-														<FormItem>
-															<FormLabel className="text-xs tracking-wider text-foreground/50 font-mono">
-																Full Name
-															</FormLabel>
-															<FormControl>
-																<Input {...field} placeholder="Your name" />
-															</FormControl>
-															<FormMessage />
-														</FormItem>
-													)}
-												/>
-
-												<FormField
-													control={form.control}
-													name="company"
-													render={({ field }) => (
-														<FormItem>
-															<FormLabel className="text-xs tracking-wider text-foreground/50 font-mono">
-																Company
-															</FormLabel>
-															<FormControl>
-																<Input {...field} placeholder="Company name" />
-															</FormControl>
-															<FormMessage />
-														</FormItem>
-													)}
-												/>
-
-												<FormField
-													control={form.control}
-													name="email"
-													render={({ field }) => (
-														<FormItem>
-															<FormLabel className="text-xs tracking-wider text-foreground/50 font-mono">
-																Company Email
-															</FormLabel>
-															<FormControl>
-																<Input
-																	{...field}
-																	type="email"
-																	placeholder="name@company.com"
-																/>
-															</FormControl>
-															<FormMessage />
-														</FormItem>
-													)}
-												/>
-
-												<FormField
-													control={form.control}
-													name="companySize"
-													render={({ field }) => (
-														<FormItem>
-															<FormLabel className="text-xs tracking-wider text-foreground/50 font-mono">
-																Company Size
-															</FormLabel>
-															<Select
-																value={field.value}
-																onValueChange={field.onChange}
-															>
-																<FormControl>
-																	<SelectTrigger>
-																		<SelectValue placeholder="Select" />
-																	</SelectTrigger>
-																</FormControl>
-																<SelectContent>
-																	<SelectItem value="1-10">1-10</SelectItem>
-																	<SelectItem value="11-50">11-50</SelectItem>
-																	<SelectItem value="51-200">51-200</SelectItem>
-																	<SelectItem value="201-500">
-																		201-500
-																	</SelectItem>
-																	<SelectItem value="501+">501+</SelectItem>
-																</SelectContent>
-															</Select>
-															<FormMessage />
-														</FormItem>
-													)}
-												/>
-
-												<FormField
-													control={form.control}
-													name="description"
-													render={({ field }) => (
-														<FormItem>
-															<FormLabel className="text-xs tracking-wider text-foreground/50 font-mono">
-																What do you need help with?
-															</FormLabel>
-															<FormControl>
-																<Textarea
-																	{...field}
-																	rows={4}
-																	placeholder="Tell us about your project and requirements..."
-																	className="min-h-[100px]"
-																/>
-															</FormControl>
-															<FormMessage />
-														</FormItem>
-													)}
-												/>
-
-												<Button
-													disabled={form.formState.isSubmitting}
-													type="submit"
-													className="w-full font-mono uppercase tracking-widest"
-												>
-													{form.formState.isSubmitting ? "Sending..." : "Send"}
-												</Button>
-											</form>
-										</Form>
-
-										<p className="mt-4 text-foreground/50 text-xs leading-relaxed">
-											By submitting, you agree to our{" "}
-											<Link
-												href="/legal/terms"
-												className="underline hover:text-foreground/55"
-											>
-												Terms of Service
-											</Link>{" "}
-											and{" "}
-											<Link
-												href="/legal/privacy"
-												className="underline hover:text-foreground/55"
-											>
-												Privacy Policy
-											</Link>
-											.
-										</p>
-									</div>
-								</div>
-							</motion.div>
-						</div>
-						<div className="mt-auto">
-							<div className="lg:hidden">
-								<Footer />
-							</div>
-						</div>
-					</div>
+		<>
+			<form
+				onSubmit={form.handleSubmit(onSubmit)}
+				className="relative grid gap-5"
+				noValidate
+			>
+				<div
+					aria-hidden="true"
+					className="pointer-events-none absolute h-0 overflow-hidden opacity-0"
+				>
+					<input ref={honeypot} type="text" tabIndex={-1} autoComplete="off" />
 				</div>
-			</div>
-		</div>
+				<div className="grid grid-cols-2 gap-5 max-[600px]:grid-cols-1">
+					<Input
+						label="Full name"
+						placeholder="Your name"
+						autoComplete="name"
+						error={errors.fullName?.message}
+						{...form.register("fullName")}
+					/>
+					<Input
+						label="Company"
+						placeholder="Company name"
+						autoComplete="organization"
+						error={errors.company?.message}
+						{...form.register("company")}
+					/>
+				</div>
+				<Input
+					label="Company email"
+					type="email"
+					placeholder="name@company.com"
+					autoComplete="email"
+					error={errors.email?.message}
+					{...form.register("email")}
+				/>
+				<Controller
+					control={form.control}
+					name="companySize"
+					render={({ field }) => (
+						<Select
+							label="Company size"
+							placeholder="Choose a size"
+							options={companySizes.map((size) => ({
+								value: size,
+								label: size,
+							}))}
+							value={field.value ?? ""}
+							onValueChange={field.onChange}
+						/>
+					)}
+				/>
+				<Textarea
+					label="What do you need help with?"
+					rows={5}
+					placeholder="Tell us about your project and requirements"
+					error={errors.description?.message}
+					{...form.register("description")}
+				/>
+				{failure ? (
+					<Alert tone="danger" title="Your message wasn’t sent">
+						{failure}
+					</Alert>
+				) : null}
+				<Button
+					type="submit"
+					variant="primary"
+					size="lg"
+					loading={isSubmitting}
+				>
+					Send message
+				</Button>
+				<p className="text-xs leading-body text-ink-2">
+					By sending this form you agree to our{" "}
+					<Link href="/legal/terms" className="text-accent-ink">
+						terms of service
+					</Link>{" "}
+					and{" "}
+					<Link href="/legal/privacy" className="text-accent-ink">
+						privacy policy
+					</Link>
+					.
+				</p>
+			</form>
+			{hydrated
+				? createPortal(
+						<div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 *:pointer-events-auto">
+							<Toast
+								open={sent}
+								onOpenChange={setSent}
+								title="Message sent"
+								description="Thanks for reaching out. We’ll be in touch soon."
+							/>
+						</div>,
+						document.body,
+					)
+				: null}
+		</>
 	);
 }

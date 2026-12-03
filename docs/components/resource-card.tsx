@@ -1,56 +1,54 @@
 import { ArrowUpRight } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/components/iris/lib/utils";
 
-interface ResourceCardProps {
-	title: string;
-	description: string;
-	href: string;
-	tags?: string[];
-	className?: string;
-}
-
+/** One external resource: title, description (trusted HTML from the docs content) and tags. */
 export function ResourceCard({
 	title,
 	description,
 	href,
 	tags,
 	className,
-}: ResourceCardProps) {
+}: {
+	title: string;
+	description: string;
+	href: string;
+	tags?: string[];
+	className?: string;
+}) {
 	return (
-		<div
+		<a
+			href={href}
+			target="_blank"
+			rel="noopener noreferrer"
 			className={cn(
-				"relative flex justify-between rounded-none flex-col group space-y-1 border transition-colors hover:bg-muted/80",
+				"group relative flex flex-col justify-between rounded-card border border-line bg-surface p-4 no-underline transition-[border-color,box-shadow] duration-fast hover:border-line-strong hover:shadow-raised",
 				className,
 			)}
 		>
 			<div>
-				<ArrowUpRight className="absolute top-3 right-3 h-4 w-4 group-hover:opacity-100 opacity-80 text-muted-foreground transition-colors group-hover:text-foreground no-underline underline-offset-0" />
-				<div className="p-4 py-0 flex items-start justify-between">
-					<a href={href} target="_blank" rel="noopener noreferrer">
-						<h3 className="font-semibold text-md tracking-tight no-underline">
-							{title}
-						</h3>
-					</a>
-				</div>
+				<ArrowUpRight
+					size={15}
+					aria-hidden="true"
+					className="absolute top-4 right-4 text-ink-3 group-hover:text-accent-ink"
+				/>
+				<h3 className="pr-6 text-[15px] font-semibold text-ink">{title}</h3>
 				<p
 					dangerouslySetInnerHTML={{ __html: description }}
-					className="p-4 py-0 text-sm md:decoration-none text-muted-foreground"
-				></p>
+					className="mt-1 text-sm leading-body text-ink-2"
+				/>
 			</div>
-			<div>
-				{tags && tags.length > 0 && (
-					<div className="py-3 border-zinc-700/80 border-t-[1.2px] flex flex-wrap items-end gap-2">
-						{tags.map((tag) => (
-							<span
-								key={tag}
-								className="inline-flex items-end underline underline-offset-2 rounded-md bg-secondary/10 px-2 py-1 text-xs font-medium text-secondary-foreground"
-							>
-								{tag}
-							</span>
-						))}
-					</div>
-				)}
-			</div>
-		</div>
+			{tags && tags.length > 0 ? (
+				<div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
+					{tags.map((tag) => (
+						<span
+							key={tag}
+							className="voice rounded-chip bg-inset px-1.5 py-0.5 text-micro text-ink-2"
+						>
+							{tag}
+						</span>
+					))}
+				</div>
+			) : null}
+		</a>
 	);
 }

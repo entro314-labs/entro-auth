@@ -1,82 +1,56 @@
 import Link from "next/link";
-import Footer from "@/components/landing/footer";
-import { HalftoneBackground } from "@/components/landing/halftone-bg";
-import { SignatureMark } from "@/components/landing/signature-mark";
+import type { ReactNode } from "react";
+import Markdown from "react-markdown";
+import type { Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import * as z from "zod";
+import { Badge } from "@/components/iris/badge/badge";
+import { Button } from "@/components/iris/button/button";
+import { Prose } from "@/components/iris/prose/prose";
 import { createMetadata } from "@/lib/metadata";
-import { ChangelogContent } from "./changelog-content";
+import { site } from "@/lib/site";
+import { ReleaseNotes } from "./release-notes";
 
 export const dynamic = "force-static";
 
-interface GitHubRelease {
-	id: number;
-	tag_name: string;
-	name: string;
-	body: string;
-	html_url: string;
+/**
+ * Every release published so far is a pre-release (the 1.8.0 betas and release candidates), so
+ * they are listed, each marked. Set this to false to list stable releases only.
+ */
+const showPrereleases = true;
+
+/** Notes with more non-empty lines than this start folded. */
+const FOLD_AFTER_LINES = 15;
+
+const releasesUrl = `${site.github}/releases`;
+
+const releaseSchema = z.object({
+	tag_name: z.string(),
+	name: z.string().nullable(),
+	body: z.string().nullable(),
+	html_url: z.string(),
+	draft: z.boolean(),
+	prerelease: z.boolean(),
+	published_at: z.string().nullable(),
+});
+
+type GitHubRelease = z.infer<typeof releaseSchema>;
+
+interface Release {
+	tag: string;
+	title: string;
+	content: string;
+	date: Date;
+	url: string;
 	prerelease: boolean;
-	published_at: string;
+	collapsible: boolean;
 }
 
-const GITHUB_USERNAME_REGEX =
-	/(?:^|[^\w.+-])@([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)(?![A-Za-z0-9-]|[./][A-Za-z])/g;
-
-function getMentionUsernames(line: string) {
-	return Array.from(
-		new Set(
-			Array.from(line.matchAll(GITHUB_USERNAME_REGEX), (match) => match[1]),
-		),
-	);
-}
-
-function getContributorAvatarLinks(usernames: string[]) {
-	return usernames
-		.map((username) => {
-			const avatarUrl = `https://github.com/${username}.png?size=48`;
-			return `[![${username}](${avatarUrl})](https://github.com/${username})`;
-		})
-		.join("");
-}
-
-function getContent(content: string) {
-	// remark-gfm has no GitHub alerts, so drop the marker and keep a plain quote.
-	const lines = content
-		.split("\n")
-		.filter((line) => !/^>\s*\[!\w+\]\s*$/.test(line.trim()));
-	let inContributorsSection = false;
-	const newContext = lines.map((line) => {
-		if (line.trim().startsWith("## ") || line.trim().startsWith("### ")) {
-			const heading = line.split("date=")[0].trim();
-			if (heading.startsWith("## ")) {
-				inContributorsSection = heading.toLowerCase().includes("contributors");
-			}
-			return heading;
-		}
-		if (inContributorsSection) {
-			const usernames = getMentionUsernames(line);
-			if (usernames.length > 0) {
-				return getContributorAvatarLinks(usernames);
-			}
-		}
-		if (line.trim().startsWith("- ")) {
-			// Older release notes put the author after "&nbsp;-&nbsp;".
-			const [mainContent, context] = line.split("&nbsp;-&nbsp;");
-			const cleanedContent = mainContent.replaceAll("&nbsp;", "");
-			const usernames = context ? getMentionUsernames(context) : [];
-			if (usernames.length === 0) {
-				return cleanedContent;
-			}
-			return `${cleanedContent} – ${getContributorAvatarLinks(usernames)}`;
-		}
-		return line;
-	});
-	return newContext.join("\n");
-}
-
-export default async function ChangelogPage() {
-	let releases: GitHubRelease[] = [];
+/** The repository's releases from the GitHub API, or null when they could not be loaded. */
+async function fetchReleases(): Promise<GitHubRelease[] | null> {
 	try {
 		const res = await fetch(
-			"https://api.github.com/repos/entro314-labs/entro-auth/releases",
+			"https://api.github.com/repos/entro314-labs/entro-auth/releases?per_page=100",
 			{
 				next: { revalidate: 3600 },
 				headers: {
@@ -87,151 +61,232 @@ export default async function ChangelogPage() {
 				},
 			},
 		);
-		if (res.ok) {
-			releases = await res.json();
-		} else {
+		if (!res.ok) {
 			console.error(`Changelog fetch failed: ${res.status}`);
+			return null;
 		}
+		return z.array(releaseSchema).parse(await res.json());
 	} catch (e) {
 		console.error("Changelog fetch failed:", e);
+		return null;
 	}
+}
 
-	const EXPANDABLE_LINE_THRESHOLD = 15;
+/**
+ * Prepares a release body for rendering: drops GitHub alert markers (remark-gfm has no alerts, so
+ * the quote stays plain) and links the commit a changeset entry starts with.
+ */
+function getContent(body: string) {
+	return body
+		.split("\n")
+		.filter((line) => !/^>\s*\[!\w+\]\s*$/.test(line.trim()))
+		.map((line) =>
+			line.replace(
+				/^(\s*- )([0-9a-f]{7,40}): /,
+				(_, bullet: string, sha: string) =>
+					`${bullet}[\`${sha}\`](${site.github}/commit/${sha}) `,
+			),
+		)
+		.join("\n");
+}
 
-	const messages = releases
-		?.filter((release) => !release.prerelease)
-		.map((release) => {
-			const content = getContent(release.body);
-			const lineCount = content
-				.split("\n")
-				.filter((l) => l.trim().length > 0).length;
-			return {
-				tag: release.tag_name,
-				title: release.name,
-				content,
-				date: new Date(release.published_at).toLocaleDateString("en-US", {
-					year: "numeric",
-					month: "short",
-					day: "numeric",
-				}),
-				url: release.html_url,
-				expandable: lineCount > EXPANDABLE_LINE_THRESHOLD,
-			};
-		});
+function toReleases(releases: GitHubRelease[]): Release[] {
+	return releases
+		.flatMap((release) => {
+			if (release.draft || release.published_at === null) return [];
+			if (release.prerelease && !showPrereleases) return [];
+			const content = getContent(release.body ?? "");
+			const lines = content.split("\n").filter((l) => l.trim().length > 0);
+			return [
+				{
+					tag: release.tag_name,
+					title: release.name || release.tag_name,
+					content,
+					date: new Date(release.published_at),
+					url: release.html_url,
+					prerelease: release.prerelease,
+					collapsible: lines.length > FOLD_AFTER_LINES,
+				},
+			];
+		})
+		.toSorted((a, b) => b.date.getTime() - a.date.getTime());
+}
+
+function formatDate(date: Date) {
+	return date.toLocaleDateString("en-US", {
+		year: "numeric",
+		month: "short",
+		day: "numeric",
+		timeZone: "UTC",
+	});
+}
+
+/** Release notes link out to GitHub, npm and commits, so every link opens in a new tab. */
+const markdownComponents: Components = {
+	a: ({ node: _node, ...props }) => (
+		<a {...props} target="_blank" rel="noopener noreferrer" />
+	),
+	hr: () => null,
+};
+
+function SectionHead({ title, aside }: { title: string; aside?: ReactNode }) {
+	return (
+		<div className="mb-2 flex items-baseline justify-between gap-4 border-b border-line pb-3">
+			<h2 className="voice text-[20px] text-ink">{title}</h2>
+			{aside}
+		</div>
+	);
+}
+
+/** What the page says when there is no list to show: the fetch failed, or nothing is published. */
+function NoReleases({ failed }: { failed: boolean }) {
+	return (
+		<div className="mt-6 grid justify-items-start gap-3 rounded-card border border-line bg-surface px-6 py-8 shadow-card">
+			<p className="voice text-xs text-record">
+				{failed ? "GET /releases failed" : "0 releases"}
+			</p>
+			<p className="text-[15px] font-medium text-ink">
+				{failed
+					? "The release notes could not be loaded"
+					: "No releases are published yet"}
+			</p>
+			<p className="max-w-[56ch] text-sm leading-body text-ink-2">
+				{failed
+					? "They come from GitHub when this page is built, and that request did not succeed. The same notes are on the repository's releases page."
+					: "Release notes appear here once a release is published on GitHub."}
+			</p>
+			<Button href={releasesUrl} variant="secondary" size="sm" className="mt-2">
+				View releases on GitHub
+			</Button>
+		</div>
+	);
+}
+
+function ReleaseEntry({ release }: { release: Release }) {
+	return (
+		<li className="border-b border-line">
+			<article className="grid grid-cols-[220px_minmax(0,1fr)] gap-12 py-12 max-[900px]:grid-cols-1 max-[900px]:gap-5 max-[900px]:py-10">
+				<header className="grid content-start justify-items-start gap-2 self-start min-[901px]:sticky min-[901px]:top-24">
+					<h3 className="voice text-[20px] leading-tight text-record">
+						{release.tag}
+					</h3>
+					{release.title !== release.tag ? (
+						<p className="text-sm font-medium text-ink">{release.title}</p>
+					) : null}
+					<time
+						dateTime={release.date.toISOString()}
+						className="voice text-xs text-ink-3"
+					>
+						{formatDate(release.date)}
+					</time>
+					{release.prerelease ? (
+						<Badge tone="neutral" size="sm">
+							Pre-release
+						</Badge>
+					) : null}
+					<Link
+						href={release.url}
+						target="_blank"
+						rel="noopener noreferrer"
+						className="mt-1 text-label text-accent-ink no-underline"
+					>
+						View on GitHub
+					</Link>
+				</header>
+				<ReleaseNotes collapsible={release.collapsible}>
+					<Prose size="sm" className="[&>:first-child]:mt-0">
+						<Markdown
+							remarkPlugins={[remarkGfm]}
+							components={markdownComponents}
+						>
+							{release.content}
+						</Markdown>
+					</Prose>
+				</ReleaseNotes>
+			</article>
+		</li>
+	);
+}
+
+export default async function ChangelogPage() {
+	const fetched = await fetchReleases();
+	const releases = fetched ? toReleases(fetched) : [];
+	const latest = releases[0];
+	const hasPrereleases = releases.some((release) => release.prerelease);
 
 	return (
-		<div className="flex flex-col lg:flex-row min-h-dvh pt-14 lg:pt-0">
-			{/* Left panel — sticky */}
-			<div className="hidden lg:block relative w-full lg:w-[30%] lg:h-dvh shrink-0 border-b lg:border-b-0 lg:border-r border-foreground/[0.06] overflow-clip px-5 sm:px-6 lg:px-10 lg:sticky lg:top-0">
-				<HalftoneBackground />
-				<div className="absolute left-10 right-6 bottom-4 z-[3]">
-					<SignatureMark compact />
+		<>
+			<section className="relative isolate -mt-16 overflow-hidden pt-16">
+				<div className="grid-paper absolute inset-0 -z-1" aria-hidden="true" />
+				<div className="mx-auto grid max-w-[1120px] justify-items-start gap-6 px-8 pt-20 pb-14 max-[900px]:px-5 max-[900px]:pt-12">
+					<p className="voice text-micro tracking-[0.1em] text-ink-2 uppercase">
+						<span className="text-record" aria-hidden="true">
+							●{" "}
+						</span>
+						Changelog
+					</p>
+					<h1 className="display max-w-[16ch] text-[64px] max-[900px]:text-[44px]">
+						All changes, fixes and updates.
+					</h1>
+					<p className="max-w-[52ch] text-[17px] leading-[1.6] text-ink-2">
+						Every release shipped to Entro Auth, straight from GitHub.
+						{hasPrereleases ? " Pre-releases are marked." : null}
+					</p>
+					<div className="flex flex-wrap gap-3">
+						<Button href={releasesUrl} variant="secondary">
+							View releases on GitHub
+						</Button>
+						<Button href={`${releasesUrl}.atom`} variant="ghost">
+							Follow the releases feed
+						</Button>
+					</div>
 				</div>
-				<div className="relative w-full pt-6 md:pt-10 pb-6 lg:pb-0 flex flex-col justify-center lg:h-full">
-					<div className="space-y-1">
-						<div className="flex items-center gap-1.5">
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="0.9em"
-								height="0.9em"
-								viewBox="0 0 24 24"
-								className="text-foreground/60"
-								aria-hidden="true"
+				{latest ? (
+					<dl className="mx-auto grid max-w-[1120px] grid-cols-3 border-t border-line px-8 max-[900px]:px-5 max-[600px]:grid-cols-1">
+						{[
+							["Latest", latest.tag],
+							["Published", formatDate(latest.date)],
+							["Releases listed", String(releases.length)],
+						].map(([term, value]) => (
+							<div
+								key={term}
+								className="grid gap-1 border-line py-4 not-first:border-l not-first:pl-6 max-[600px]:not-first:border-t max-[600px]:not-first:border-l-0 max-[600px]:not-first:pl-0"
 							>
-								<path
-									fill="currentColor"
-									d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89l.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7s-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54l.72-1.21l-3.5-2.08V8H12z"
-								/>
-							</svg>
-							<span className="text-sm text-foreground/60">Changelog</span>
-						</div>
-						<h1 className="text-2xl md:text-3xl xl:text-4xl text-neutral-800 dark:text-neutral-200 tracking-tight leading-tight">
-							All changes, fixes, and updates
-						</h1>
-						<p className="text-sm text-foreground/70 dark:text-foreground/50 leading-relaxed max-w-[240px]">
-							Every release shipped to Entro Auth, straight from GitHub.
-						</p>
-					</div>
+								<dt className="voice text-micro tracking-[0.1em] text-ink-3 uppercase">
+									{term}
+								</dt>
+								<dd className="voice text-[15px] text-ink">{value}</dd>
+							</div>
+						))}
+					</dl>
+				) : null}
+			</section>
 
-					<div className="border-t border-foreground/10 pt-4 mt-5 space-y-0">
-						<div className="flex items-baseline justify-between py-1.5 border-b border-dashed border-foreground/[0.06]">
-							<span className="text-xs text-foreground/70 dark:text-foreground/50 uppercase tracking-wider">
-								Latest
-							</span>
-							<span className="text-xs text-foreground/85 dark:text-foreground/75 font-mono">
-								{messages?.[0]?.tag ?? "\u2014"}
-							</span>
-						</div>
-					</div>
-
-					<div className="flex items-center gap-3 pt-4">
+			<section className="mx-auto max-w-[1120px] px-8 pt-16 pb-24 max-[900px]:px-5 max-[900px]:pt-12">
+				<SectionHead
+					title="Releases"
+					aside={
 						<Link
-							href="https://github.com/entro314-labs/entro-auth/releases"
+							href={releasesUrl}
 							target="_blank"
 							rel="noopener noreferrer"
-							className="inline-flex items-center gap-1.5 text-[12px] text-foreground/70 dark:text-foreground/50 hover:text-foreground/80 font-mono uppercase tracking-wider transition-colors"
+							className="text-label text-accent-ink no-underline"
 						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								viewBox="0 0 24 24"
-								className="h-3 w-3 opacity-50"
-							>
-								<path
-									fill="currentColor"
-									d="M12 2A10 10 0 0 0 2 12c0 4.42 2.87 8.17 6.84 9.5c.5.08.66-.23.66-.5v-1.69c-2.77.6-3.36-1.34-3.36-1.34c-.46-1.16-1.11-1.47-1.11-1.47c-.91-.62.07-.6.07-.6c1 .07 1.53 1.03 1.53 1.03c.87 1.52 2.34 1.07 2.91.83c.09-.65.35-1.09.63-1.34c-2.22-.25-4.55-1.11-4.55-4.92c0-1.11.38-2 1.03-2.71c-.1-.25-.45-1.29.1-2.64c0 0 .84-.27 2.75 1.02c.79-.22 1.65-.33 2.5-.33s1.71.11 2.5.33c1.91-1.29 2.75-1.02 2.75-1.02c.55 1.35.2 2.39.1 2.64c.65.71 1.03 1.6 1.03 2.71c0 3.82-2.34 4.66-4.57 4.91c.36.31.69.92.69 1.85V21c0 .27.16.59.67.5C19.14 20.16 22 16.42 22 12A10 10 0 0 0 12 2"
-								/>
-							</svg>
-							GitHub Releases
+							All on GitHub
 						</Link>
-					</div>
-				</div>
-			</div>
-
-			{/* Right panel — releases */}
-			<div className="w-full lg:w-[70%] flex flex-col">
-				{/* Mobile header */}
-				<div className="lg:hidden relative border-b border-foreground/[0.06] overflow-hidden px-5 sm:px-6">
-					<HalftoneBackground />
-					<div className="relative space-y-2 py-16">
-						<div className="flex items-center gap-1.5">
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="0.9em"
-								height="0.9em"
-								viewBox="0 0 24 24"
-								className="text-foreground/60"
-								aria-hidden="true"
-							>
-								<path
-									fill="currentColor"
-									d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89l.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7s-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54l.72-1.21l-3.5-2.08V8H12z"
-								/>
-							</svg>
-							<span className="text-sm text-foreground/60">Changelog</span>
-						</div>
-						<h1 className="text-2xl md:text-3xl xl:text-4xl text-neutral-800 dark:text-neutral-200 tracking-tight leading-tight">
-							All changes, fixes, and updates
-						</h1>
-						<p className="text-sm text-foreground/70 dark:text-foreground/50 leading-relaxed">
-							Every release shipped to Entro Auth, straight from GitHub.
-						</p>
-					</div>
-				</div>
-
-				<div className="px-5 pt-5 lg:p-8 lg:pt-20">
-					<h2 className="flex items-center gap-3 text-sm sm:text-[15px] font-mono text-neutral-900 dark:text-neutral-100">
-						CHANGELOG
-						<span className="flex-1 h-px bg-foreground/15" />
-					</h2>
-				</div>
-
-				<ChangelogContent messages={messages ?? []} />
-
-				<div className="lg:hidden">
-					<Footer />
-				</div>
-			</div>
-		</div>
+					}
+				/>
+				{releases.length > 0 ? (
+					<ol>
+						{releases.map((release) => (
+							<ReleaseEntry key={release.tag} release={release} />
+						))}
+					</ol>
+				) : (
+					<NoReleases failed={fetched === null} />
+				)}
+			</section>
+		</>
 	);
 }
 

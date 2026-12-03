@@ -1,43 +1,23 @@
-import { Link } from "lucide-react";
-import type { JSX, ReactNode } from "react";
+import { Link as LinkIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { Children, isValidElement } from "react";
+import { Code } from "@/components/docs/highlight";
+import { Badge } from "@/components/iris/badge/badge";
+import { Chip } from "@/components/iris/chip/chip";
 import type { ApiMethodOptions, ApiMethodProperty } from "@/lib/api-method";
 import { generateApiMethodExamples, parseApiMethod } from "@/lib/api-method";
-import { cn } from "@/lib/utils";
-import {
-	ApiMethodTabs,
-	ApiMethodTabsContent,
-	ApiMethodTabsList,
-	ApiMethodTabsTrigger,
-} from "./api-method-tabs";
+import { ApiMethodTabs } from "./api-method-tabs";
 import { Endpoint } from "./endpoint";
-import { Button } from "./ui/button";
-import { DynamicCodeBlock } from "./ui/dynamic-code-block";
 
-const apiMethodTabs = [
-	{
-		value: "client",
-		label: "Client",
-		icon: (
-			<>
-				<rect width="20" height="14" x="2" y="3" rx="2" />
-				<path d="M8 21h8m-4-4v4" />
-			</>
-		),
-	},
-	{
-		value: "server",
-		label: "Server",
-		icon: (
-			<>
-				<rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
-				<rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
-				<path d="M6 6h.01M6 18h.01" />
-			</>
-		),
-	},
-] as const;
+/** Flattens the highlighted code frame so it sits edge to edge inside the method card. */
+const flushCode =
+	"relative [&_figure]:my-0 [&_figure]:rounded-[0px] [&_figure]:border-0";
 
+/**
+ * Documents one Entro Auth endpoint from the TypeScript type written as its children: the endpoint line, notes,
+ * a generated client and server call, and the parameter ledger. Client and server sit behind a segmented control;
+ * `isExternalOnly` renders only the server panel.
+ */
 export function APIMethod({
 	children,
 	...options
@@ -56,130 +36,68 @@ export function APIMethod({
 	const examples = generateApiMethodExamples(definition, options);
 	const properties = definition.properties;
 
-	const serverTabContent = (
-		<div className="border shadow-sm [&_figure]:my-0 [&_figure]:border-0 [&_figure]:shadow-none [&_figure]:rounded-none [&_.fd-scroll-container]:bg-transparent">
+	const serverPanel = (
+		<>
 			{isClientOnly || isServerOnly ? null : (
 				<Endpoint method={method ?? "GET"} path={path} />
 			)}
-			{serverOnlyNote || note ? (
-				<Note>
-					{note && tsxifyBackticks(note)}
-					{serverOnlyNote ? (
-						<>
-							{note ? <br /> : null}
-							{tsxifyBackticks(serverOnlyNote)}
-						</>
-					) : null}
-				</Note>
-			) : null}
-			<div className="relative w-full">
-				<DynamicCodeBlock
-					code={examples.server}
-					lang="ts"
-					allowCopy={!isClientOnly}
-				/>
+			<Notes note={note} extra={serverOnlyNote} />
+			<div className={flushCode}>
+				<Code code={examples.server} lang="ts" />
 				{isClientOnly ? (
-					<div className="flex absolute inset-0 justify-center items-center w-full h-full rounded-lg border backdrop-brightness-50 backdrop-blur-xs border-border">
-						<span>This is a client-only endpoint</span>
-					</div>
+					<Unavailable>This is a client-only endpoint</Unavailable>
 				) : null}
 			</div>
-			{!isClientOnly ? <TypeTable properties={properties} isServer /> : null}
-		</div>
+			{!isClientOnly ? <Parameters properties={properties} isServer /> : null}
+		</>
 	);
 
 	if (isExternalOnly) {
-		return serverTabContent;
+		return (
+			<section className="not-prose my-6 overflow-hidden rounded-card border border-line bg-surface shadow-card">
+				{serverPanel}
+			</section>
+		);
 	}
 
 	const pathId = path.replaceAll("/", "-");
 
-	return (
+	const clientPanel = (
 		<>
-			<div className="relative">
-				<div
-					id={`api-method${pathId}`}
-					aria-hidden
-					className="absolute invisible -top-[100px]"
-				/>
+			{isServerOnly ? null : <Endpoint method={method ?? "GET"} path={path} />}
+			<Notes note={note} extra={clientOnlyNote} />
+			<div className={flushCode}>
+				<Code code={examples.client} lang="ts" />
+				{isServerOnly ? (
+					<Unavailable>This is a server-only endpoint</Unavailable>
+				) : null}
 			</div>
+			{!isServerOnly ? (
+				<Parameters properties={properties} isServer={false} />
+			) : null}
+		</>
+	);
+
+	return (
+		<section
+			id={`api-method${pathId}`}
+			className="not-prose group/method my-6 scroll-mt-[100px] overflow-hidden rounded-card border border-line bg-surface shadow-card"
+		>
 			<ApiMethodTabs
 				defaultValue={isServerOnly ? "server" : "client"}
-				className="gap-0 w-full"
-			>
-				<ApiMethodTabsList className="relative flex justify-start w-full p-0 bg-background hover:[&>div>a>button]:opacity-100">
-					{apiMethodTabs.map((tab) => (
-						<ApiMethodTabsTrigger
-							key={tab.value}
-							value={tab.value}
-							className="transition-all duration-150 ease-in-out max-w-[100px] data-[state=active]:bg-fd-muted/80 hover:bg-fd-secondary/70 bg-background border hover:border-primary/15 cursor-pointer data-[state=active]:border-primary/10 rounded-none dark:bg-[#050505] dark:hover:bg-[#0a0a0a] dark:data-[state=active]:bg-fd-muted/80 dark:border-white/[0.06] dark:hover:border-white/10 dark:data-[state=active]:border-white/10"
-						>
-							<svg
-								xmlns="http://www.w3.org/2000/svg"
-								width="1em"
-								height="1em"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								strokeWidth="2"
-								strokeLinecap="round"
-								strokeLinejoin="round"
-							>
-								{tab.icon}
-							</svg>
-							<span>{tab.label}</span>
-						</ApiMethodTabsTrigger>
-					))}
-					<div className="absolute right-0">
-						<a href={`#api-method${pathId}`}>
-							<Button
-								variant="ghost"
-								className="opacity-100 transition-all duration-150 ease-in-out scale-90 md:opacity-0"
-								size="icon"
-							>
-								<Link className="size-4" />
-							</Button>
-						</a>
-					</div>
-				</ApiMethodTabsList>
-				<ApiMethodTabsContent value="client">
-					<div className="border shadow-sm [&_figure]:my-0 [&_figure]:border-0 [&_figure]:shadow-none [&_figure]:rounded-none [&_.fd-scroll-container]:bg-transparent">
-						{isServerOnly ? null : (
-							<Endpoint method={method ?? "GET"} path={path} />
-						)}
-						{clientOnlyNote || note ? (
-							<Note>
-								{note && tsxifyBackticks(note)}
-								{clientOnlyNote ? (
-									<>
-										{note ? <br /> : null}
-										{tsxifyBackticks(clientOnlyNote)}
-									</>
-								) : null}
-							</Note>
-						) : null}
-						<div className="relative w-full">
-							<DynamicCodeBlock
-								code={examples.client}
-								lang="ts"
-								allowCopy={!isServerOnly}
-							/>
-							{isServerOnly ? (
-								<div className="flex absolute inset-0 justify-center items-center w-full h-full rounded-lg border backdrop-brightness-50 backdrop-blur-xs border-border">
-									<span>This is a server-only endpoint</span>
-								</div>
-							) : null}
-						</div>
-						{!isServerOnly ? (
-							<TypeTable properties={properties} isServer={false} />
-						) : null}
-					</div>
-				</ApiMethodTabsContent>
-				<ApiMethodTabsContent value="server">
-					{serverTabContent}
-				</ApiMethodTabsContent>
-			</ApiMethodTabs>
-		</>
+				client={clientPanel}
+				server={serverPanel}
+				aside={
+					<a
+						href={`#api-method${pathId}`}
+						aria-label={`Link to ${path}`}
+						className="grid size-7 place-items-center rounded-button text-ink-3 transition-[color,background-color,opacity] duration-fast hover:bg-hover hover:text-ink focus-visible:opacity-100 md:opacity-0 md:group-hover/method:opacity-100"
+					>
+						<LinkIcon size={14} aria-hidden="true" />
+					</a>
+				}
+			/>
+		</section>
 	);
 }
 
@@ -193,7 +111,40 @@ function getTextContent(node: ReactNode): string {
 		.join("");
 }
 
-function TypeTable({
+/** Covers the example of the side that cannot call this endpoint. Sits above the code frame's copy button. */
+function Unavailable({ children }: { children: ReactNode }) {
+	return (
+		<div className="absolute inset-0 z-20 grid place-items-center bg-[color-mix(in_oklab,var(--surface)_72%,transparent)] backdrop-blur-[3px]">
+			<span className="voice rounded-chip border border-line bg-surface px-3 py-1.5 text-xs text-ink-2 shadow-card">
+				{children}
+			</span>
+		</div>
+	);
+}
+
+/** The shared note and the note for this side, joined by a line break, under a small record-coloured eyebrow. */
+function Notes({ note, extra }: { note?: string; extra?: string }) {
+	if (!note && !extra) return null;
+	return (
+		<div className="border-b border-line bg-canvas px-4 py-3">
+			<p className="voice mb-1 text-micro tracking-[0.08em] text-record uppercase">
+				Notes
+			</p>
+			<p className="text-sm leading-body text-ink-2">
+				{note ? inlineCode(note) : null}
+				{extra ? (
+					<>
+						{note ? <br /> : null}
+						{inlineCode(extra)}
+					</>
+				) : null}
+			</p>
+		</div>
+	);
+}
+
+/** The parameter ledger for one side: server-only parameters are hidden on the client and client-only ones on the server. */
+function Parameters({
 	properties,
 	isServer,
 }: {
@@ -209,58 +160,21 @@ function TypeTable({
 	if (!visibleProperties.length) return null;
 
 	return (
-		<div className="mt-0">
-			<div className="flex items-center gap-2 px-3.5 py-2 border-y border-border bg-fd-muted/80">
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					width="12"
-					height="12"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					strokeWidth="2"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					className="text-muted-foreground"
-				>
-					<path d="M16 3h5v5" />
-					<path d="M8 3H3v5" />
-					<path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3" />
-					<path d="m15 9 6-6" />
-				</svg>
-				<span className="text-xs font-medium text-muted-foreground tracking-wider">
+		<div className="border-t border-line">
+			<div className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-2">
+				<p className="voice text-micro tracking-[0.08em] text-record uppercase">
 					Parameters
-				</span>
+				</p>
+				<p className="voice text-micro text-ink-3">
+					{String(visibleProperties.length).padStart(2, "0")}
+				</p>
 			</div>
 			<PropertyList properties={visibleProperties} />
 		</div>
 	);
 }
 
-function PropertyItem({ property }: { property: ApiMethodProperty }) {
-	return (
-		<div className="flex items-center gap-2 flex-wrap">
-			<code className="text-xs font-semibold text-foreground/90">
-				{property.name}
-			</code>
-			<span className="text-xs font-mono text-foreground/60 font-medium">
-				{property.type}
-				{property.nullable ? " | null" : ""}
-			</span>
-			{!property.optional && (
-				<span className="text-[10px] font-mono font-medium text-amber-600 dark:text-amber-500/80">
-					required
-				</span>
-			)}
-			{property.serverOnly && (
-				<span className="text-[10px] font-mono font-medium text-blue-600 dark:text-blue-400/80">
-					server
-				</span>
-			)}
-		</div>
-	);
-}
-
+/** Groups each `Object` property with the properties nested under its path, then renders them as ledger rows. */
 function PropertyList({
 	properties,
 	nested = false,
@@ -298,55 +212,71 @@ function PropertyList({
 	}
 
 	return (
-		<div className="divide-y divide-border">
+		<ul className={nested ? "mt-3 ml-1 border-l border-line" : "px-4 pb-1"}>
 			{groups.map((group) => (
-				<div
+				<li
 					key={`${group.property.path.join(".")}.${group.property.name}`}
-					className={cn(
-						nested ? "px-3 py-3" : "px-3.5 py-3",
-						group.children.length > 0 && "pb-3",
-					)}
+					className={
+						nested
+							? "border-b border-line py-3 pl-4 last:border-b-0 last:pb-0"
+							: "border-t border-line py-3.5"
+					}
 				>
-					<PropertyItem property={group.property} />
-					{group.property.description && (
-						<p className="mt-1 mb-0 text-sm leading-relaxed max-w-xl">
-							{tsxifyBackticks(group.property.description)}
+					<PropertyRow property={group.property} />
+					{group.property.description ? (
+						<p className="mt-1.5 max-w-[62ch] text-sm leading-body text-ink-2">
+							{inlineCode(group.property.description)}
 						</p>
-					)}
-					{group.children.length > 0 && (
-						<div className="mt-3 border rounded-md overflow-hidden">
-							<PropertyList properties={group.children} nested />
-						</div>
-					)}
-				</div>
+					) : null}
+					{group.children.length > 0 ? (
+						<PropertyList properties={group.children} nested />
+					) : null}
+				</li>
 			))}
-		</div>
+		</ul>
 	);
 }
 
-function tsxifyBackticks(input: string): JSX.Element {
-	const parts = input.split(/(`[^`]+`)/g);
-
+/** Name in the voice, type in ink-3, then the server marker and the required or optional marker at the right. */
+function PropertyRow({ property }: { property: ApiMethodProperty }) {
 	return (
-		<>
-			{parts.map((part, index) => {
-				if (part.startsWith("`") && part.endsWith("`")) {
-					const content = part.slice(1, -1);
-					return <code key={index}>{content}</code>;
-				}
-				return <span key={index}>{part}</span>;
-			})}
-		</>
-	);
-}
-
-function Note({ children }: { children: ReactNode }) {
-	return (
-		<div className="flex relative flex-col gap-2 p-3 mb-2 w-full wrap-break-word rounded-md border-b text-md text-wrap bg-fd-muted/80">
-			<span className="-mb-1 w-full text-xs select-none text-foreground/80 font-medium">
-				Notes
+		<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+			<code className="voice text-[13px] font-medium text-ink">
+				{property.name}
+			</code>
+			<span className="voice min-w-0 text-xs break-words text-ink-3">
+				{property.type}
+				{property.nullable ? " | null" : ""}
 			</span>
-			<p className="mt-0 mb-0 text-sm text-fd-muted-foreground">{children}</p>
+			<span className="ml-auto flex items-center gap-2">
+				{property.serverOnly ? (
+					<Badge size="sm" variant="soft">
+						Server only
+					</Badge>
+				) : null}
+				<span
+					className={
+						property.optional
+							? "voice text-micro tracking-[0.06em] text-ink-3 uppercase"
+							: "voice text-micro tracking-[0.06em] text-record uppercase"
+					}
+				>
+					{property.optional ? "Optional" : "Required"}
+				</span>
+			</span>
 		</div>
 	);
+}
+
+/** Renders `backtick` spans of a description or note as Iris chips. */
+function inlineCode(input: string): ReactNode {
+	return input
+		.split(/(`[^`]+`)/g)
+		.map((part, index) =>
+			part.startsWith("`") && part.endsWith("`") ? (
+				<Chip key={index}>{part.slice(1, -1)}</Chip>
+			) : (
+				<span key={index}>{part}</span>
+			),
+		);
 }

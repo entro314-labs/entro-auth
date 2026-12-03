@@ -1,5 +1,5 @@
-import { RootProvider } from "fumadocs-ui/provider/next";
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { createMetadata } from "@/lib/metadata";
 
 const description = "Latest updates, articles, and insights about Entro Auth";
@@ -30,16 +30,7 @@ export const metadata: Metadata = createMetadata({
 	},
 });
 
-export default function BlogLayout({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
-	return (
-		<RootProvider theme={{ enabled: false }}>
-			<div className="relative flex min-h-screen flex-col">
-				<main className="flex-1">{children}</main>
-			</div>
-		</RootProvider>
-	);
+/** Blog metadata and the RSS alternate; the site layout supplies the header and footer. */
+export default function BlogLayout({ children }: { children: ReactNode }) {
+	return children;
 }
