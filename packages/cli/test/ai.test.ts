@@ -33,7 +33,7 @@ describe("ai: MCP config write", () => {
 			"mcp",
 			"cursor",
 			"project",
-			"https://directory.auth.entro314.com",
+			"https://directory.example.com",
 			true,
 			false,
 		]);
@@ -45,7 +45,7 @@ describe("ai: MCP config write", () => {
 			"client",
 			"mcp",
 			"opencode",
-			"https://directory.auth.entro314.com",
+			"https://directory.example.com",
 			true,
 			false,
 		]);
@@ -73,6 +73,13 @@ describe("ai: MCP config write", () => {
 			"other-server",
 			"agent-auth",
 		]);
+		expect(config.mcpServers["agent-auth"].args).toEqual([
+			"-y",
+			"@entro314labs/entro-auth-agent-cli",
+			"mcp",
+			"--directory-url",
+			"https://directory.example.com",
+		]);
 	});
 
 	it("exits 1 without claiming success when the config cannot be written", async () => {
@@ -92,7 +99,7 @@ describe("ai: MCP config write", () => {
 			"mcp",
 			"cursor",
 			"project",
-			"https://directory.auth.entro314.com",
+			"https://directory.example.com",
 			true,
 			true,
 		]);

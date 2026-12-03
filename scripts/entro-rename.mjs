@@ -540,6 +540,11 @@ export function own(text, file) {
 			',\n  "references": [\n    {\n      "path": "../call/tsconfig.json"\n    },\n    {\n      "path": "../fetch/tsconfig.json"\n    }\n  ]\n}\n',
 		);
 	}
+	// A command that looks a vendored package up by name.
+	out = out.replace(
+		/\b((?:pnpm|yarn) why|npm ls) (better-call|@better-fetch\/fetch)(?![\w/-])/g,
+		(_, command, name) => command + " " + OWNED_PACKAGES[name],
+	);
 	for (const [pattern, replacement] of OWNED_AGENT_NAMES) {
 		out = out.replace(pattern, replacement);
 	}

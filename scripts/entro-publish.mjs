@@ -21,6 +21,11 @@
  * what a plain install resolves, and nothing stable exists to protect. No
  * other tag is set, since `npm dist-tag add` is one approval a package too.
  *
+ * Packages npm has never seen go first. When npm refuses a new name (a token
+ * limited to existing packages, say), the run switches to staging before any
+ * package that depends on it is out, so `latest` never names a version that
+ * cannot be installed.
+ *
  * Run it again after a failure: versions already on npm or already staged
  * are skipped. `--dry-run` packs and shows what would be staged.
  */
@@ -61,9 +66,22 @@ const tarballs = mkdtempSync(join(tmpdir(), "entro-release-"));
 let direct = true;
 const published = [];
 const sent = [];
-for (const dir of readdirSync("packages")) {
+const packageDirs = readdirSync("packages").filter((dir) =>
+	existsSync(`packages/${dir}/package.json`),
+);
+const isNewOnNpm = new Map(
+	packageDirs.map((dir) => {
+		const { name } = JSON.parse(
+			readFileSync(`packages/${dir}/package.json`, "utf8"),
+		);
+		return [dir, read("npm", ["view", name, "name"]) === null];
+	}),
+);
+packageDirs.sort(
+	(a, b) => Number(isNewOnNpm.get(b)) - Number(isNewOnNpm.get(a)),
+);
+for (const dir of packageDirs) {
 	const manifest = `packages/${dir}/package.json`;
-	if (!existsSync(manifest)) continue;
 	const {
 		name,
 		version,
