@@ -1,5 +1,15 @@
 # @better-auth/drizzle-adapter
 
+## 1.8.0-rc.13
+
+### Minor Changes
+
+- 4eb4700: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+
+### Patch Changes
+
+- e57df15: Error messages, the error page and the CLI link to this fork's site, `https://auth.entro314.com`, instead of better-auth.com. The CLI's `mcp` command sets up `https://mcp.auth.entro314.com/mcp`, `login` uses `https://demo.auth.entro314.com`, and `ai` installs its agent skills from `entro314-labs/entro-auth`.
+
 ## 1.8.0-rc.12
 
 No changes in this release.

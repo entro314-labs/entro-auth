@@ -1,5 +1,24 @@
 # auth
 
+## 1.8.0-rc.13
+
+### Minor Changes
+
+- 4eb4700: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+
+### Patch Changes
+
+- e57df15: Error messages, the error page and the CLI link to this fork's site, `https://auth.entro314.com`, instead of better-auth.com. The CLI's `mcp` command sets up `https://mcp.auth.entro314.com/mcp`, `login` uses `https://demo.auth.entro314.com`, and `ai` installs its agent skills from `entro314-labs/entro-auth`.
+- 8014b8a: The Agent Auth client SDK and CLI are released with Entro Auth: `@entro314labs/entro-auth-agent` (from `@auth/agent` 0.6.2) and `@entro314labs/entro-auth-agent-cli` (from `@auth/agent-cli` 0.6.2), whose command is `entro-auth-agent`. They use no directory of providers by default, so providers are found by their URL (upstream defaulted to its own directory); their links go to `https://auth.entro314.com/docs/plugins/agent-auth`. The CLI's `ai` command installs and configures them instead of upstream's packages, and passes a directory you give it as `--directory-url`, the flag the agent CLI reads (it passed `--registry-url`, which was ignored). The SDK's `fetch` option takes any function with the standard `fetch` signature (`FetchFn`), and `directoryUrl: null` turns the directory off, as the runtime already did.
+- Updated dependencies [4807a38]
+- Updated dependencies [f3388cb]
+- Updated dependencies [4eb4700]
+- Updated dependencies [e57df15]
+- Updated dependencies [e57df15]
+  - @entro314labs/entro-auth@1.8.0-rc.13
+  - @entro314labs/entro-auth-core@1.8.0-rc.13
+  - @entro314labs/entro-auth-drizzle-adapter@1.8.0-rc.13
+
 ## 1.8.0-rc.12
 
 ### Patch Changes

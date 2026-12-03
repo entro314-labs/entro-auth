@@ -1,5 +1,11 @@
 # @better-auth/i18n
 
+## 1.8.0-rc.13
+
+### Minor Changes
+
+- 4eb4700: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+
 ## 1.8.0-rc.12
 
 No changes in this release.

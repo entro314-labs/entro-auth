@@ -1,5 +1,13 @@
 # @better-auth/oauth-provider
 
+## 1.8.0-rc.13
+
+### Minor Changes
+
+- f3388cb: The JWT plugin signs with ML-DSA (`ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`, RFC 9964), a post-quantum signature, in `keyPairConfig` or `keyPairConfigs`. Its keys are published in the JWKS with `kty: "AKP"`, and an OAuth provider resource can pin its tokens to one with `signingAlgorithm`. It needs a runtime whose Web Crypto API supports ML-DSA (Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the `webcrypto_modern_algorithms` compatibility flag); on any other the plugin refuses to start.
+- 4eb4700: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+- 5cf0547: The OAuth provider accepts ML-DSA client keys for `private_key_jwt` when its runtime can verify them (Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the `webcrypto_modern_algorithms` compatibility flag): an `AKP` key in `jwks` or at `jwks_uri` that names `ML-DSA-44`, `ML-DSA-65` or `ML-DSA-87` in `alg`. On those runtimes the metadata lists the three among the endpoints' signing algorithms; on any other, nothing changes.
+
 ## 1.8.0-rc.12
 
 ### Patch Changes
