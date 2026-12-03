@@ -57,13 +57,13 @@ function AdminBan({ active, reduced }: TimelineState) {
 				<span className="text-ink-2">ends with the browser or after 1 h</span>
 			</motion.div>
 
-			<div className="absolute top-[56px] left-1/2 w-[360px] -translate-x-1/2 rounded-[12px] bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)] px-3 py-1">
+			<div className="absolute top-[56px] left-1/2 w-[360px] -translate-x-1/2 rounded-[12px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)] px-3 py-1">
 				{USERS.map((u, row) => (
 					<div
 						key={u.name}
 						className="flex h-10 items-center gap-2.5 border-b border-line text-[11.5px] last:border-b-0"
 					>
-						<span className="grid size-6 place-items-center rounded-full bg-[oklch(0.33_0.006_265)] text-[9px] font-semibold text-ink-2">
+						<span className="grid size-6 place-items-center rounded-full bg-[var(--st-node)] text-[9px] font-semibold text-ink-2">
 							{u.initials}
 						</span>
 						<span className="w-[72px] text-ink">{u.name}</span>
@@ -119,7 +119,7 @@ function AdminBan({ active, reduced }: TimelineState) {
 								</motion.span>
 								<motion.span
 									variants={fadeAt(AT.banned, 0.2)}
-									className="absolute right-0 rounded-control bg-[oklch(0.3_0.07_25)] px-2 py-0.5 text-[10.5px] text-red"
+									className="absolute right-0 rounded-control bg-red-tint px-2 py-0.5 text-[10.5px] text-red"
 								>
 									Banned
 								</motion.span>

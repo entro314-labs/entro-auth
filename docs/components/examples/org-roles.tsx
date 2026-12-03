@@ -69,7 +69,7 @@ function OrgRoles({ active, reduced }: TimelineState) {
 
 				{/* The member, travelling from the edge to the role they join. */}
 				<motion.div
-					className="absolute -top-[40px] flex h-7 items-center gap-1.5 rounded-full bg-[oklch(0.27_0.006_265)] py-1 pr-2.5 pl-1 shadow-[inset_0_1px_0_oklch(1_0_0/0.07),0_6px_14px_oklch(0_0_0/0.4)]"
+					className="absolute -top-[40px] flex h-7 items-center gap-1.5 rounded-full bg-[var(--st-panel)] py-1 pr-2.5 pl-1 shadow-[inset_0_1px_0_var(--st-hl),0_6px_14px_var(--st-drop)]"
 					style={{ left: colX + COL_W / 2, translateX: "-50%" }}
 					variants={{
 						idle: {
@@ -142,7 +142,7 @@ function OrgRoles({ active, reduced }: TimelineState) {
 									className="grid place-items-center"
 									style={{ width: COL_W }}
 								>
-									<span className="relative grid size-[18px] place-items-center rounded-[6px] bg-[oklch(0.18_0.004_265)] shadow-[inset_0_1px_2px_oklch(0_0_0/0.5)]">
+									<span className="relative grid size-[18px] place-items-center rounded-[6px] bg-[var(--st-well)] shadow-[inset_0_1px_2px_var(--st-drop)]">
 										{granted && !joining && (
 											<span className="size-1.5 rounded-full bg-ink-3/60" />
 										)}

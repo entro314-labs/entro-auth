@@ -35,7 +35,7 @@ function WaitlistInvite({ active, reduced }: TimelineState) {
 			{/* A sign-up from someone who was not invited. */}
 			<motion.div
 				variants={riseAt(AT.attempt, 4)}
-				className="absolute top-[14px] left-1/2 flex w-[340px] -translate-x-1/2 items-center justify-between rounded-[12px] bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)] px-3 py-2 text-[11px]"
+				className="absolute top-[14px] left-1/2 flex w-[340px] -translate-x-1/2 items-center justify-between rounded-[12px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)] px-3 py-2 text-[11px]"
 			>
 				<span className="text-ink-2">
 					<span className="voice text-ink">lee@example.test</span> · Continue
@@ -43,13 +43,13 @@ function WaitlistInvite({ active, reduced }: TimelineState) {
 				</span>
 				<motion.span
 					variants={fadeAt(AT.refused, 0.2)}
-					className="rounded-control bg-[oklch(0.3_0.07_25)] px-2 py-0.5 text-[10.5px] text-red"
+					className="rounded-control bg-red-tint px-2 py-0.5 text-[10.5px] text-red"
 				>
 					Not invited
 				</motion.span>
 			</motion.div>
 
-			<div className="absolute top-[62px] left-1/2 w-[340px] -translate-x-1/2 rounded-[12px] bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)] px-3 py-1.5">
+			<div className="absolute top-[62px] left-1/2 w-[340px] -translate-x-1/2 rounded-[12px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)] px-3 py-1.5">
 				<p className="voice py-1 text-[10px] text-ink-3">Asked to be invited</p>
 				{ASKED.map((email, i) => (
 					<div

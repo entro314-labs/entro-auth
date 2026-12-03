@@ -34,7 +34,7 @@ function SsoDomain({ active, reduced }: TimelineState) {
 		>
 			<div className="absolute top-[26px] left-1/2 w-[250px] -translate-x-1/2">
 				<p className="text-[10.5px] text-ink-3">Work email</p>
-				<div className="voice mt-1 flex h-8 items-center rounded-control bg-[oklch(0.2_0.004_265)] px-2.5 text-[12px] text-ink shadow-[inset_0_0_0_1px_var(--line-strong)]">
+				<div className="voice mt-1 flex h-8 items-center rounded-control bg-[var(--st-well)] px-2.5 text-[12px] text-ink shadow-[inset_0_0_0_1px_var(--line-strong)]">
 					{EMAIL.split("").map((c, i) => (
 						<motion.span key={i} variants={fadeAt(AT.type + i * AT.char, 0.05)}>
 							{c}
@@ -63,14 +63,14 @@ function SsoDomain({ active, reduced }: TimelineState) {
 				<span className="absolute top-0 left-[150px] h-px w-[180px] bg-line-strong" />
 				<Packet from={[150, 0]} to={[330, 0]} at={AT.out} travel={AT.travel} />
 				<Packet from={[330, 0]} to={[150, 0]} at={AT.back} travel={AT.travel} />
-				<div className="absolute -top-6 left-[102px] grid size-12 place-items-center rounded-full bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)]">
+				<div className="absolute -top-6 left-[102px] grid size-12 place-items-center rounded-full bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)]">
 					<motion.span
 						variants={fadeAt(AT.back + AT.travel, 0.2)}
 						className="absolute -inset-1 rounded-full shadow-[0_0_0_1.5px_var(--accent),0_0_12px_var(--accent)]"
 					/>
 					<EntroMark size={18} />
 				</div>
-				<div className="absolute -top-[22px] left-[330px] w-[118px] rounded-[12px] bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)] px-2.5 py-1.5">
+				<div className="absolute -top-[22px] left-[330px] w-[118px] rounded-[12px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)] px-2.5 py-1.5">
 					<motion.span
 						variants={fadeAt(AT.idp, 0.2)}
 						className="absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_var(--accent)]"

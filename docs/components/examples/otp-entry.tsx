@@ -88,7 +88,7 @@ function OtpEntry({ active, reduced }: TimelineState) {
 				{CODE.split("").map((d, i) => (
 					<div
 						key={i}
-						className="relative grid place-items-center rounded-control bg-[oklch(0.17_0.004_265)] shadow-[inset_0_1px_2px_oklch(0_0_0/0.5),0_1px_0_oklch(1_0_0/0.05)]"
+						className="relative grid place-items-center rounded-control bg-[var(--st-well)] shadow-[inset_0_1px_2px_var(--st-drop),0_1px_0_var(--st-hl)]"
 						style={{ width: SLOT.w, height: SLOT.h }}
 					>
 						<motion.span

@@ -60,19 +60,19 @@ function Keyhole({ active, reduced }: TimelineState) {
 			}}
 		>
 			{/* The plate the dial sits in, fading out downward. */}
-			<div className="absolute inset-x-10 top-[86px] h-40 rounded-t-[28px] bg-[oklch(0.27_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.05)] mask-[linear-gradient(#000,transparent)]" />
+			<div className="absolute inset-x-10 top-[86px] h-40 rounded-t-[28px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl)] mask-[linear-gradient(#000,transparent)]" />
 
 			{/* The dial: a well, a machined face, the keyhole. */}
-			<div className="relative z-10 mt-12 size-[76px] rounded-full bg-black/50 p-1 shadow-[0_1px_0_oklch(1_0_0/0.05)]">
-				<div className="relative size-full overflow-hidden rounded-full bg-linear-to-b from-[oklch(0.32_0.006_265)] to-[oklch(0.25_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.08)]">
+			<div className="relative z-10 mt-12 size-[76px] rounded-full bg-[var(--st-pit)] p-1 shadow-[0_1px_0_var(--st-hl)]">
+				<div className="relative size-full overflow-hidden rounded-full bg-linear-to-b from-[var(--st-panel-hi)] to-[var(--st-panel-lo)] shadow-[inset_0_1px_0_var(--st-hl)]">
 					<div className="absolute inset-0 rounded-full bg-[repeating-radial-gradient(oklch(0_0_0/0.22)_0_1px,transparent_1px_3px)]" />
-					<div className="absolute inset-[15px] rounded-full bg-linear-to-b from-[oklch(0.26_0.005_265)] to-[oklch(0.3_0.006_265)] shadow-[inset_0_1px_2px_oklch(0_0_0/0.35),0_1px_0_oklch(1_0_0/0.04)]" />
+					<div className="absolute inset-[15px] rounded-full bg-linear-to-b from-[var(--st-panel-hi)] to-[var(--st-panel-lo)] shadow-[inset_0_1px_2px_var(--st-drop),0_1px_0_var(--st-hl)]" />
 					<motion.div
-						className="absolute inset-0 grid place-items-center drop-shadow-[0_1px_0_oklch(1_0_0/0.1)]"
+						className="absolute inset-0 grid place-items-center drop-shadow-[0_1px_0_var(--st-hl)]"
 						variants={turn(0, 90)}
 					>
 						<svg viewBox="-5 -11 10 22" width={12} height={26}>
-							<path d={KEYHOLE} fill="oklch(0.16 0.004 265)" />
+							<path d={KEYHOLE} fill="var(--st-pit)" />
 						</svg>
 					</motion.div>
 					{/* Two rim highlights wind in from either side as the dial turns. */}
@@ -111,7 +111,7 @@ function Keyhole({ active, reduced }: TimelineState) {
 
 			{/* The password field below the dial. */}
 			<motion.div
-				className="relative z-10 mt-5 h-8 w-56 rounded-control bg-linear-to-b from-[oklch(0.29_0.006_265)] to-[oklch(0.26_0.005_265)] shadow-[0_2px_6px_oklch(0_0_0/0.25),inset_0_0_0_1px_oklch(0_0_0/0.3)]"
+				className="relative z-10 mt-5 h-8 w-56 rounded-control bg-linear-to-b from-[var(--st-panel-hi)] to-[var(--st-panel-lo)] shadow-[0_2px_6px_var(--st-drop),inset_0_0_0_1px_var(--st-edge)]"
 				variants={{
 					idle: { y: 0, opacity: 0.5, transition: { duration: 0.5 } },
 					active: {
@@ -138,7 +138,7 @@ function Keyhole({ active, reduced }: TimelineState) {
 					{Array.from({ length: DOTS }, (_, i) => (
 						<motion.span
 							key={i}
-							className="size-1 rounded-full bg-accent shadow-[0_1px_1px_oklch(0_0_0/0.4)]"
+							className="size-1 rounded-full bg-accent shadow-[0_1px_1px_var(--st-drop)]"
 							variants={{
 								idle: {
 									opacity: 0,

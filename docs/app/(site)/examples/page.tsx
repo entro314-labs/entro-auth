@@ -49,10 +49,7 @@ export default function ExamplesPage() {
 				</p>
 			</header>
 			<h2 className="sr-only">Studies</h2>
-			<div
-				data-theme="dark"
-				className="grid grid-cols-2 gap-3 rounded-[32px] bg-page p-3 text-ink max-[900px]:grid-cols-1"
-			>
+			<div className="grid grid-cols-2 gap-3 max-[900px]:grid-cols-1">
 				<FingerprintScanCard />
 				<KeyholeUnlockCard />
 				<OtpEntryCard />

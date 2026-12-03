@@ -23,12 +23,12 @@ function PqKeys({ active, reduced }: TimelineState) {
 			initial={reduced ? false : "idle"}
 			animate={active ? "active" : "idle"}
 		>
-			<div className="absolute top-[34px] left-[34px] w-[196px] rounded-[12px] bg-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.06),0_0_0_1px_oklch(0_0_0/0.45),0_8px_18px_oklch(0_0_0/0.35)] p-3">
+			<div className="absolute top-[34px] left-[34px] w-[196px] rounded-[12px] bg-[var(--st-panel)] shadow-[inset_0_1px_0_var(--st-hl),0_0_0_1px_var(--st-edge),0_8px_18px_var(--st-drop)] p-3">
 				<p className="voice text-[10px] tracking-[0.08em] text-ink-3 uppercase">
 					/api/auth/jwks
 				</p>
 				<div className="voice mt-2 grid gap-1.5 text-[11px]">
-					<p className="flex items-center justify-between rounded-[6px] bg-black/25 px-2 py-1.5 text-ink-2">
+					<p className="flex items-center justify-between rounded-[6px] bg-[var(--st-well)] px-2 py-1.5 text-ink-2">
 						EdDSA <span className="text-ink-3">kty OKP</span>
 					</p>
 					<motion.p
@@ -60,7 +60,7 @@ function PqKeys({ active, reduced }: TimelineState) {
 				{SERVICES.map((s, i) => (
 					<div
 						key={s}
-						className="relative flex h-6 w-[150px] items-center justify-between rounded-control bg-[oklch(0.22_0.004_265)] px-2.5 shadow-[inset_0_0_0_1px_var(--line-strong)]"
+						className="relative flex h-6 w-[150px] items-center justify-between rounded-control bg-[var(--st-panel)] px-2.5 shadow-[inset_0_0_0_1px_var(--line-strong)]"
 					>
 						<span className="text-[11px] text-ink">{s}</span>
 						<span className="voice relative h-4 w-[70px] text-right text-[10px]">

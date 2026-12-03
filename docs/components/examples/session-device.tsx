@@ -37,7 +37,7 @@ function SessionDevice({ active, reduced }: TimelineState) {
 		>
 			<div className="flex flex-col items-center perspective-[700px]">
 				<motion.div
-					className="relative h-[76px] w-[118px] origin-bottom rounded-t-[9px] border border-[oklch(0.42_0.006_265)] bg-[oklch(0.19_0.004_265)] p-[5px] shadow-[inset_0_0_0_2px_oklch(0_0_0/0.6)] transform-3d"
+					className="relative h-[76px] w-[118px] origin-bottom rounded-t-[9px] border border-[var(--st-device)] bg-[var(--st-well)] p-[5px] shadow-[inset_0_0_0_2px_var(--st-edge)] transform-3d"
 					variants={{
 						idle: {
 							rotateX: -84,
@@ -66,8 +66,8 @@ function SessionDevice({ active, reduced }: TimelineState) {
 						</motion.div>
 					</div>
 				</motion.div>
-				<div className="relative h-[7px] w-[140px] rounded-t-[2px] rounded-b-[7px] bg-linear-to-b from-[oklch(0.45_0.006_265)] to-[oklch(0.3_0.005_265)] shadow-[0_6px_14px_oklch(0_0_0/0.45)]">
-					<div className="absolute top-0 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-b-[3px] bg-[oklch(0.33_0.005_265)]" />
+				<div className="relative h-[7px] w-[140px] rounded-t-[2px] rounded-b-[7px] bg-linear-to-b from-[var(--st-device)] to-[var(--st-node)] shadow-[0_6px_14px_var(--st-drop)]">
+					<div className="absolute top-0 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-b-[3px] bg-[var(--st-node)]" />
 				</div>
 			</div>
 

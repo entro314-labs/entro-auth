@@ -129,8 +129,8 @@ function Fingerprint({ active, reduced }: TimelineState) {
 					variants={reduced ? glowStill : glow}
 					className="absolute -inset-3 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklch,var(--accent)_38%,transparent),transparent)] blur-md"
 				/>
-				<div className="absolute inset-0 rounded-full bg-black/45 shadow-[0_1px_0_oklch(1_0_0/0.05)]" />
-				<div className="absolute inset-1 rounded-full bg-linear-to-b from-[oklch(0.3_0.006_265)] to-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.08),0_2px_12px_oklch(0_0_0/0.5)]" />
+				<div className="absolute inset-0 rounded-full bg-[var(--st-pit)] shadow-[0_1px_0_var(--st-hl)]" />
+				<div className="absolute inset-1 rounded-full bg-linear-to-b from-[var(--st-panel-hi)] to-[var(--st-panel-lo)] shadow-[inset_0_1px_0_var(--st-hl),0_2px_12px_var(--st-drop)]" />
 				<motion.div
 					variants={fadeAt(0)}
 					className="absolute inset-1 rounded-full bg-linear-to-tr from-[color-mix(in_oklch,var(--accent)_24%,transparent)] to-transparent"
