@@ -12,13 +12,13 @@ You have access to Agent Auth MCP tools for interacting with Agent Auth provider
 The MCP server is part of the CLI:
 
 ```bash
-auth-agent mcp
+entro-auth-agent mcp
 ```
 
 Or with pre-configured providers:
 
 ```bash
-auth-agent mcp --url https://api.example.com
+entro-auth-agent mcp --url https://api.example.com
 ```
 
 ### Cursor / Claude Desktop configuration
@@ -26,9 +26,9 @@ auth-agent mcp --url https://api.example.com
 ```json
 {
   "mcpServers": {
-    "auth-agent": {
+    "entro-auth-agent": {
       "command": "npx",
-      "args": ["@auth/agent-cli", "mcp", "--url", "https://api.example.com"]
+      "args": ["@entro314labs/entro-auth-agent-cli", "mcp", "--url", "https://api.example.com"]
     }
   }
 }

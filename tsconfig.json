@@ -7,7 +7,13 @@
   ],
   "references": [
     {
+      "path": "./packages/agent/tsconfig.json"
+    },
+    {
       "path": "./packages/agent-auth/tsconfig.json"
+    },
+    {
+      "path": "./packages/agent-cli/tsconfig.json"
     },
     {
       "path": "./packages/api-key/tsconfig.json"

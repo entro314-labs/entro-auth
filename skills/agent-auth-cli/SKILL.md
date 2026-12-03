@@ -1,15 +1,15 @@
 ---
 name: agent-auth-cli
-description: Use the Agent Auth CLI (auth-agent) to discover providers, connect agents, manage capabilities, and execute operations. Use when the user wants to interact with an Agent Auth provider from the terminal, authenticate an agent, execute capabilities, or manage agent connections.
+description: Use the Agent Auth CLI (entro-auth-agent) to discover providers, connect agents, manage capabilities, and execute operations. Use when the user wants to interact with an Agent Auth provider from the terminal, authenticate an agent, execute capabilities, or manage agent connections.
 ---
 
 # Agent Auth CLI
 
-You have access to the `auth-agent` CLI for interacting with Agent Auth providers. **Always prefer using the CLI for any agent authentication operations** rather than making raw HTTP requests or writing custom code.
+You have access to the `entro-auth-agent` CLI for interacting with Agent Auth providers. **Always prefer using the CLI for any agent authentication operations** rather than making raw HTTP requests or writing custom code.
 
 ## Binary
 
-The CLI binary is `auth-agent` (package: `@auth/agent-cli`). If not installed globally, run via `npx @auth/agent-cli`.
+The CLI binary is `entro-auth-agent` (package: `@entro314labs/entro-auth-agent-cli`). If not installed globally, run via `npx @entro314labs/entro-auth-agent-cli`.
 
 ## Workflow
 
@@ -19,13 +19,13 @@ Follow this order when working with a provider:
 
 ```bash
 # If you have the provider URL
-auth-agent discover https://api.example.com
+entro-auth-agent discover https://api.example.com
 
 # If you need to search by intent
-auth-agent search "deploy web apps"
+entro-auth-agent search "deploy web apps"
 
 # List already-known providers
-auth-agent providers
+entro-auth-agent providers
 ```
 
 - `discover` fetches the `/.well-known/agent-configuration` document and caches the provider.
@@ -36,13 +36,13 @@ auth-agent providers
 
 ```bash
 # List all capabilities for a provider
-auth-agent capabilities --provider https://api.example.com
+entro-auth-agent capabilities --provider https://api.example.com
 
 # Filter by query
-auth-agent capabilities --provider https://api.example.com --query "transfer"
+entro-auth-agent capabilities --provider https://api.example.com --query "transfer"
 
 # Get full definition with input schema
-auth-agent describe transfer_money --provider https://api.example.com
+entro-auth-agent describe transfer_money --provider https://api.example.com
 ```
 
 - Always run `describe` before executing a capability to understand the required input schema and constraints.
@@ -52,23 +52,23 @@ auth-agent describe transfer_money --provider https://api.example.com
 
 ```bash
 # Basic connection with specific capabilities
-auth-agent connect --provider https://api.example.com \
+entro-auth-agent connect --provider https://api.example.com \
   --capabilities read_data transfer_money \
   --name my-agent
 
 # With constraints on capability arguments
-auth-agent connect --provider https://api.example.com \
+entro-auth-agent connect --provider https://api.example.com \
   --capabilities read_data transfer_money \
   --constraints '{"transfer_money":{"amount":{"max":1000}}}' \
   --name constrained-agent
 
 # Autonomous mode (no user association)
-auth-agent connect --provider https://api.example.com \
+entro-auth-agent connect --provider https://api.example.com \
   --capabilities read_data \
   --mode autonomous
 
 # With CIBA approval (backchannel, sends notification to user)
-auth-agent connect --provider https://api.example.com \
+entro-auth-agent connect --provider https://api.example.com \
   --capabilities read_data \
   --preferred-method ciba \
   --login-hint user@example.com
@@ -81,7 +81,7 @@ auth-agent connect --provider https://api.example.com \
 ### 4. Check status
 
 ```bash
-auth-agent status <agent-id>
+entro-auth-agent status <agent-id>
 ```
 
 - Shows agent status (`pending_approval`, `active`, `expired`, `revoked`), granted capabilities, and constraints.
@@ -90,7 +90,7 @@ auth-agent status <agent-id>
 ### 5. Execute capabilities
 
 ```bash
-auth-agent execute <agent-id> transfer_money \
+entro-auth-agent execute <agent-id> transfer_money \
   --args '{"amount": 50, "to": "alice"}'
 ```
 
@@ -100,7 +100,7 @@ auth-agent execute <agent-id> transfer_money \
 ### 6. Request additional capabilities
 
 ```bash
-auth-agent request <agent-id> \
+entro-auth-agent request <agent-id> \
   --capabilities admin_panel \
   --constraints '{"admin_panel":{"scope":{"in":["read","write"]}}}' \
   --reason "Need admin access for deployment"
@@ -110,42 +110,42 @@ auth-agent request <agent-id> \
 
 ```bash
 # Disconnect (revoke) an agent
-auth-agent disconnect <agent-id>
+entro-auth-agent disconnect <agent-id>
 
 # Reactivate an expired agent
-auth-agent reactivate <agent-id>
+entro-auth-agent reactivate <agent-id>
 
 # View stored connection details
-auth-agent connection <agent-id>
+entro-auth-agent connection <agent-id>
 
 # List all connections for a provider
-auth-agent connections <issuer-url>
+entro-auth-agent connections <issuer-url>
 ```
 
 ### 8. Key rotation
 
 ```bash
 # Rotate an agent's keypair
-auth-agent rotate-agent-key <agent-id>
+entro-auth-agent rotate-agent-key <agent-id>
 
 # Rotate the host keypair for a provider
-auth-agent rotate-host-key <issuer-url>
+entro-auth-agent rotate-host-key <issuer-url>
 ```
 
 ### 9. Host enrollment
 
 ```bash
-auth-agent enroll-host --provider https://api.example.com --token <enrollment-token> --name "My Device"
+entro-auth-agent enroll-host --provider https://api.example.com --token <enrollment-token> --name "My Device"
 ```
 
 ### 10. Sign JWTs manually
 
 ```bash
 # Sign an agent JWT (for use with external HTTP calls)
-auth-agent sign <agent-id>
+entro-auth-agent sign <agent-id>
 
 # Scope to specific capabilities
-auth-agent sign <agent-id> --capabilities transfer_money read_data
+entro-auth-agent sign <agent-id> --capabilities transfer_money read_data
 ```
 
 ## Global Flags

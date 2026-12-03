@@ -178,7 +178,7 @@ export const AGENT_AUTH_ERROR_CODES = {
 			"Dynamic host registration is disabled. Enable it by passing " +
 			"`allowDynamicHostRegistration: true` to `agentAuth({...})`, or " +
 			"pre-enroll your host via `POST /host/create` + `POST /host/enroll`. " +
-			"See https://agent-auth-protocol.com/docs/host#enrollment",
+			"See https://auth.entro314.com/docs/plugins/agent-auth",
 	},
 	ENROLLMENT_TOKEN_INVALID: {
 		code: "enrollment_token_invalid",

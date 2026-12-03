@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["esnext", "dom", "dom.iterable"]
+  },
+  "include": ["./src", "./package.json"],
+  "references": [
+    {
+      "path": "../entro-auth/tsconfig.json"
+    },
+    {
+      "path": "../agent-auth/tsconfig.json"
+    }
+  ]
+}

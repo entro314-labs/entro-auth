@@ -637,6 +637,25 @@ importers:
         specifier: 'catalog:'
         version: 7.0.2
 
+  packages/agent:
+    dependencies:
+      jose:
+        specifier: ^6.2.18
+        version: 6.2.18
+    devDependencies:
+      '@entro314labs/entro-auth':
+        specifier: workspace:*
+        version: link:../entro-auth
+      '@entro314labs/entro-auth-agent-auth':
+        specifier: workspace:*
+        version: link:../agent-auth
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.7(@arethetypeswrong/core@0.18.5)(oxc-resolver@11.24.2)(publint@0.3.25)(tsx@4.23.15)(typescript@7.0.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
   packages/agent-auth:
     dependencies:
       '@simplewebauthn/server':
@@ -670,6 +689,28 @@ importers:
       '@entro314labs/entro-auth-passkey':
         specifier: workspace:*
         version: link:../passkey
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.7(@arethetypeswrong/core@0.18.5)(oxc-resolver@11.24.2)(publint@0.3.25)(tsx@4.23.15)(typescript@7.0.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+
+  packages/agent-cli:
+    dependencies:
+      '@entro314labs/entro-auth-agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(supports-color@9.4.0)(zod@4.6.7)
+      commander:
+        specifier: ^15.1.0
+        version: 15.1.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
       tsdown:
         specifier: 'catalog:'
         version: 0.23.7(@arethetypeswrong/core@0.18.5)(oxc-resolver@11.24.2)(publint@0.3.25)(tsx@4.23.15)(typescript@7.0.2)
