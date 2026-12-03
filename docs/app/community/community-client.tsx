@@ -170,21 +170,26 @@ function CommunityHero({ stats }: { stats: CommunityStats }) {
 							</span>
 						</p>
 					</div>
-					<div className="flex-1 px-3 py-2.5 text-center border-r border-foreground/[0.08] bg-foreground/[0.03]">
-						<p className="text-[9px] font-mono uppercase tracking-widest text-foreground/50 dark:text-foreground/45 mb-1">
-							Stars
-						</p>
-						<p className="text-sm font-light text-foreground/80 tabular-nums">
-							{formatNumber(stats.githubStars)}
-						</p>
-					</div>
+					{stats.githubStars > 0 && (
+						<div className="flex-1 px-3 py-2.5 text-center border-r border-foreground/[0.08] bg-foreground/[0.03]">
+							<p className="text-[9px] font-mono uppercase tracking-widest text-foreground/50 dark:text-foreground/45 mb-1">
+								Stars
+							</p>
+							<p className="text-sm font-light text-foreground/80 tabular-nums">
+								{formatNumber(stats.githubStars)}
+							</p>
+						</div>
+					)}
 				</div>
 
 				{/* Principles list */}
 				<div className="border-t border-foreground/10 pt-4 space-y-0">
 					{[
 						{ label: "Framework", value: "Open source" },
-						{ label: "Contributors", value: `${stats.contributors}+` },
+						{
+							label: "Better Auth contributors",
+							value: `${stats.contributors}+`,
+						},
 						{ label: "License", value: "MIT" },
 					].map((item, i) => (
 						<motion.div
@@ -372,16 +377,18 @@ export function CommunityPageClient({ stats }: { stats: CommunityStats }) {
 										subtext="/ week"
 										index={0}
 									/>
-									<StatCard
-										icon={StarIcon}
-										label="GitHub Stars"
-										value={stats.githubStars}
-										subtext="stars"
-										index={1}
-									/>
+									{stats.githubStars > 0 && (
+										<StatCard
+											icon={StarIcon}
+											label="GitHub Stars"
+											value={stats.githubStars}
+											subtext="stars"
+											index={1}
+										/>
+									)}
 									<StatCard
 										icon={UsersIcon}
-										label="Contributors"
+										label="Better Auth Contributors"
 										value={stats.contributors}
 										subtext="people"
 										index={2}
@@ -408,55 +415,6 @@ export function CommunityPageClient({ stats }: { stats: CommunityStats }) {
 										/>
 									))}
 								</div>
-							</motion.div>
-
-							{/* Merch */}
-							<motion.div
-								initial={false}
-								animate={{ opacity: 1, y: 0 }}
-								transition={{ duration: 0.3, delay: 0.35 }}
-							>
-								<Link
-									href="https://better-merch.dev"
-									target="_blank"
-									rel="noreferrer"
-									className="flex items-center justify-between w-full px-5 py-4 border border-dashed border-foreground/20 hover:border-foreground/30 hover:bg-foreground/5 transition-all group"
-								>
-									<div className="flex items-center gap-2.5">
-										<svg
-											width="16"
-											height="16"
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											strokeWidth="1.5"
-											strokeLinecap="round"
-											strokeLinejoin="round"
-											className="text-foreground/40 group-hover:text-foreground/60 transition-colors"
-										>
-											<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-											<line x1="3" y1="6" x2="21" y2="6" />
-											<path d="M16 10a4 4 0 0 1-8 0" />
-										</svg>
-										<span className="text-xs font-mono uppercase tracking-widest text-foreground/50 group-hover:text-foreground/70 transition-colors">
-											Shop our merch collection
-										</span>
-									</div>
-									<svg
-										width="14"
-										height="14"
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										strokeWidth="1.5"
-										strokeLinecap="round"
-										strokeLinejoin="round"
-										className="text-foreground/30 group-hover:text-foreground/60 transition-colors"
-									>
-										<line x1="7" y1="17" x2="17" y2="7" />
-										<polyline points="7 7 17 7 17 17" />
-									</svg>
-								</Link>
 							</motion.div>
 						</div>
 						<div className="lg:hidden">
