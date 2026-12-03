@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import * as z from "zod";
 import { createEndpoint } from "./endpoint";
-import { APIError, BetterCallError } from "./error";
+import { APIError, EntroCallError } from "./error";
 import { createMiddleware } from "./middleware";
 
 describe("validation", (it) => {
@@ -48,7 +48,7 @@ describe("validation", (it) => {
 		expect(response.name).toBe("test-validated");
 	});
 
-	it("should throw BetterCallError if body is not allowed with GET or HEAD", async () => {
+	it("should throw EntroCallError if body is not allowed with GET or HEAD", async () => {
 		expect(() =>
 			createEndpoint(
 				"/test",
@@ -63,10 +63,10 @@ describe("validation", (it) => {
 					return ctx.body;
 				},
 			),
-		).toThrowError(BetterCallError);
+		).toThrowError(EntroCallError);
 	});
 
-	it("should throw BetterCallError if path contains consecutive slashes", async () => {
+	it("should throw EntroCallError if path contains consecutive slashes", async () => {
 		expect(() =>
 			createEndpoint(
 				"/test//path",
@@ -77,7 +77,7 @@ describe("validation", (it) => {
 					return "hello";
 				},
 			),
-		).toThrowError(BetterCallError);
+		).toThrowError(EntroCallError);
 
 		expect(() =>
 			createEndpoint(
@@ -89,7 +89,7 @@ describe("validation", (it) => {
 					return "hello";
 				},
 			),
-		).toThrowError(BetterCallError);
+		).toThrowError(EntroCallError);
 
 		expect(() =>
 			createEndpoint(
@@ -101,7 +101,7 @@ describe("validation", (it) => {
 					return "hello";
 				},
 			),
-		).toThrowError(BetterCallError);
+		).toThrowError(EntroCallError);
 	});
 });
 
@@ -379,7 +379,7 @@ describe("types", async () => {
 				},
 			);
 		} catch {
-			//should throw BetterCallError
+			//should throw EntroCallError
 		}
 	});
 });

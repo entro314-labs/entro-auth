@@ -1,7 +1,7 @@
 import { getAuthHeader } from "./auth";
 import { parseMethodModifier } from "./method";
 import type { StandardSchemaV1 } from "./standard-schema";
-import type { BetterFetchOption, FetchEsque } from "./types";
+import type { EntroFetchOption, FetchEsque } from "./types";
 
 const JSON_RE = /^application\/(?:[\w!#$%&*.^`~-]*\+)?json(;.+)?$/i;
 
@@ -82,7 +82,7 @@ export function isFunction(value: unknown): value is () => any {
 	return typeof value === "function";
 }
 
-export function getFetch(options?: BetterFetchOption): FetchEsque {
+export function getFetch(options?: EntroFetchOption): FetchEsque {
 	if (options?.customFetchImpl) {
 		return options.customFetchImpl;
 	}
@@ -137,7 +137,7 @@ export function mergeHeaders(
 	return merged;
 }
 
-export async function getHeaders(opts?: BetterFetchOption) {
+export async function getHeaders(opts?: EntroFetchOption) {
 	const headers = new Headers(
 		mergeHeaders(opts?.headers, await getAuthHeader(opts)),
 	);
@@ -152,7 +152,7 @@ export async function getHeaders(opts?: BetterFetchOption) {
 	return headers;
 }
 
-export function getURL(url: string, options?: BetterFetchOption) {
+export function getURL(url: string, options?: EntroFetchOption) {
 	const { path } = parseMethodModifier(url);
 	if (path !== url) {
 		url = `/${path}`;
@@ -177,10 +177,12 @@ export function getURL(url: string, options?: BetterFetchOption) {
 			if (!options?.baseURL) {
 				throw TypeError(
 					`Invalid URL ${url}. Are you passing in a relative url but not setting the baseURL?`,
+					{ cause: e },
 				);
 			}
 			throw TypeError(
 				`Invalid URL ${url}. Please validate that you are passing the correct input.`,
+				{ cause: e },
 			);
 		}
 		throw e;
@@ -233,7 +235,7 @@ function getMediaType(headers: Headers): string | null {
 }
 
 export function getBody(
-	options: BetterFetchOption,
+	options: EntroFetchOption,
 	headers: Headers,
 ): RequestBody {
 	const { body } = options;
@@ -252,7 +254,7 @@ export function getBody(
 	return JSON.stringify(body);
 }
 
-export function getMethod(url: string, options?: BetterFetchOption) {
+export function getMethod(url: string, options?: EntroFetchOption) {
 	if (options?.method) {
 		return options.method.toUpperCase();
 	}
@@ -266,7 +268,7 @@ export function getMethod(url: string, options?: BetterFetchOption) {
 type TimeoutHandle = ReturnType<typeof setTimeout>;
 
 export function getTimeout(
-	options?: BetterFetchOption,
+	options?: EntroFetchOption,
 	controller?: AbortController,
 ): {
 	abortTimeout: TimeoutHandle | undefined;

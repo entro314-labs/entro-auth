@@ -1,7 +1,7 @@
 import type {
-	BetterFetch,
-	BetterFetchOption,
-	BetterFetchPlugin,
+	EntroFetch,
+	EntroFetchOption,
+	EntroFetchPlugin,
 } from "@entro314labs/entro-auth-fetch";
 import type { Atom, WritableAtom } from "nanostores";
 import type { LiteralString } from "./helper";
@@ -35,14 +35,14 @@ export type ClientAtomListener = {
 };
 
 /**
- * Better-Fetch options but with additional options for the auth-client.
+ * Fetch options (`@entro314labs/entro-auth-fetch`) with additional options for the auth client.
  */
 export type ClientFetchOption<
 	Body = any,
 	Query extends Record<string, any> = any,
 	Params extends Record<string, any> | Array<string> | undefined = any,
 	Res = any,
-> = BetterFetchOption<Body, Query, Params, Res> & {
+> = EntroFetchOption<Body, Query, Params, Res> & {
 	/**
 	 * Certain endpoints, upon successful response, will trigger atom signals and thus rerendering all hooks related to that atom.
 	 *
@@ -103,7 +103,7 @@ export interface EntroAuthClientPlugin {
 	 * Custom actions
 	 */
 	getActions?: (
-		$fetch: BetterFetch,
+		$fetch: EntroFetch,
 		$store: ClientStore,
 		/**
 		 * entro-auth client options
@@ -114,16 +114,16 @@ export interface EntroAuthClientPlugin {
 	 * State atoms that'll be resolved by each framework
 	 * auth store.
 	 */
-	getAtoms?: (($fetch: BetterFetch) => Record<string, Atom<any>>) | undefined;
+	getAtoms?: (($fetch: EntroFetch) => Record<string, Atom<any>>) | undefined;
 	/**
 	 * specify path methods for server plugin inferred
 	 * endpoints to force a specific method.
 	 */
 	pathMethods?: Record<string, "POST" | "GET"> | undefined;
 	/**
-	 * Better fetch plugins
+	 * Fetch plugins
 	 */
-	fetchPlugins?: BetterFetchPlugin[] | undefined;
+	fetchPlugins?: EntroFetchPlugin[] | undefined;
 	/**
 	 * a list of recaller based on a matcher function.
 	 * The signal name needs to match a signal in this

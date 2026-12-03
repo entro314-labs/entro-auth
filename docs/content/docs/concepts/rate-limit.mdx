@@ -317,7 +317,7 @@ When a request exceeds the rate limit, Entro Auth returns the following header:
 
 * `X-Retry-After`: The number of seconds until the user can make another request.
 
-To handle rate limit errors on the client side, you can manage them either globally or on a per-request basis. Since Entro Auth clients wrap over Better Fetch, you can pass `fetchOptions` to handle rate limit errors
+To handle rate limit errors on the client side, you can manage them either globally or on a per-request basis. Since Entro Auth clients are built on `@entro314labs/entro-auth-fetch`, you can pass `fetchOptions` to handle rate limit errors
 
 **Global Handling**
 

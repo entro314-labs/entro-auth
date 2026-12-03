@@ -50,6 +50,7 @@ export function makeErrorForHideStackFrame<
 			} else {
 				super(...args);
 			}
+			// oxlint-disable-next-line unicorn/error-message -- the Error only captures a stack trace
 			const stack = new Error().stack;
 			if (stack) {
 				this.#hiddenStack = hideInternalStackFrames(
@@ -219,9 +220,6 @@ class InternalAPIError extends Error {
 				: undefined,
 		);
 		this.name = "APIError";
-		this.status = status;
-		this.headers = headers;
-		this.statusCode = statusCode;
 		// Like `Error#cause`, keep the cause readable but non-enumerable so it is never serialized.
 		if (body && "cause" in body) {
 			const { cause, ...publicBody } = body;
@@ -230,9 +228,7 @@ class InternalAPIError extends Error {
 				writable: true,
 				configurable: true,
 			});
-			return;
 		}
-		this.body = body;
 	}
 }
 
@@ -245,21 +241,17 @@ export class ValidationError extends InternalAPIError {
 			message: message,
 			code: "VALIDATION_ERROR",
 		});
-
-		this.issues = issues;
 	}
 }
 
-export class BetterCallError extends Error {
+export class EntroCallError extends Error {
 	constructor(message: string) {
 		super(message);
-		this.name = "BetterCallError";
+		this.name = "EntroCallError";
 	}
 }
 
-export const kAPIErrorHeaderSymbol = Symbol.for(
-	"better-call:api-error-headers",
-);
+export const kAPIErrorHeaderSymbol = Symbol.for("entro-call:api-error-headers");
 
 export type APIError = InstanceType<typeof InternalAPIError>;
 export const APIError = makeErrorForHideStackFrame(InternalAPIError, Error);

@@ -21,7 +21,6 @@ import {
 	DatabaseTable,
 	DividerText,
 	Endpoint,
-	ForkButton,
 	GenerateAppleJwt,
 	GenerateSecret,
 } from "@/components/docs/mdx-components";
@@ -114,7 +113,6 @@ export default async function Page({
 						TypeTable,
 						APIMethod,
 						DatabaseTable,
-						ForkButton,
 						AddToCursor,
 						Features,
 						Endpoint,

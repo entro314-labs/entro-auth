@@ -1,4 +1,4 @@
-export class BetterFetchError extends Error {
+export class EntroFetchError extends Error {
 	constructor(
 		public status: number,
 		public statusText: string,

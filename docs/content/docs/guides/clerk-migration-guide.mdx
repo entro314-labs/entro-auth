@@ -297,7 +297,6 @@ Before starting the migration process, set up Entro Auth in your project. Follow
               throw new Error(`Failed to fetch users: ${response.statusText}`);
           }
           const clerkUsersData = await response.json();
-          // biome-ignore lint/suspicious/noExplicitAny: <explanation>
           clerkUsers.push(...clerkUsersData as any);
       }
       return clerkUsers;

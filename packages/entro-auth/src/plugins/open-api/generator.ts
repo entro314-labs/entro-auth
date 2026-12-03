@@ -1,5 +1,5 @@
 import type {
-	OpenAPIParameter as BetterCallOpenAPIParameter,
+	OpenAPIParameter as CallOpenAPIParameter,
 	Endpoint,
 	EndpointOptions,
 	OpenAPISchemaType,
@@ -52,7 +52,7 @@ export type OpenAPISchema = {
 	example?: unknown;
 };
 
-export type OpenAPIParameter = Omit<BetterCallOpenAPIParameter, "schema"> & {
+export type OpenAPIParameter = Omit<CallOpenAPIParameter, "schema"> & {
 	schema?: OpenAPISchema;
 };
 
@@ -553,7 +553,7 @@ function applyUserInputFieldsToRequestBody(
 		}
 	}
 
-	const required = new Set(existingSchema?.required ?? []);
+	const required = new Set(existingSchema?.required);
 	if (path === "/sign-up/email") {
 		for (const key of inputRequired) {
 			if (properties[key] !== undefined) {

@@ -69,7 +69,7 @@ function parseISODate(value: string): Date | null {
 	return isValidDate(date) ? date : null;
 }
 
-function betterJSONParse<T = unknown>(
+function parseJSONValue<T = unknown>(
 	value: unknown,
 	options: ParseOptions = {},
 ): T {
@@ -93,7 +93,7 @@ function betterJSONParse<T = unknown>(
 
 	if (!JSON_SIGNATURE.test(trimmed)) {
 		if (strict) {
-			throw new SyntaxError("[better-json] Invalid JSON");
+			throw new SyntaxError("[entro-auth] Invalid JSON");
 		}
 		return value as T;
 	}
@@ -110,12 +110,12 @@ function betterJSONParse<T = unknown>(
 				// Decide on parsed keys, not raw text, so a plain `constructor` field passes
 				if (strict) {
 					throw new Error(
-						"[better-json] Potential prototype pollution attempt detected",
+						"[entro-auth] Potential prototype pollution attempt detected",
 					);
 				}
 				if (warnings) {
 					console.warn(
-						`[better-json] Dropping "${key}" key to prevent prototype pollution`,
+						`[entro-auth] Dropping "${key}" key to prevent prototype pollution`,
 					);
 				}
 				return undefined;
@@ -142,7 +142,7 @@ function betterJSONParse<T = unknown>(
 
 export function parseJSON<T = unknown>(
 	value: unknown,
-	options: ParseOptions = { strict: true },
+	{ strict = true, ...options }: ParseOptions = {},
 ): T {
-	return betterJSONParse<T>(value, options);
+	return parseJSONValue<T>(value, { strict, ...options });
 }

@@ -37,10 +37,10 @@ export const HIDE_METADATA = {
 } as const;
 
 /**
- * Better-call's createEndpoint re-throws APIError without exposing the headers
+ * entro-auth-call's createEndpoint re-throws APIError without exposing the headers
  * accumulated on ctx.responseHeaders (e.g. Set-Cookie from deleteSessionCookie
  * before throw). Attach them to the error via kAPIErrorHeaderSymbol — matching
- * better-call's createMiddleware contract so the outer pipeline can merge them
+ * entro-auth-call's createMiddleware contract so the outer pipeline can merge them
  * into the response.
  */
 function attachResponseHeadersToAPIError(
@@ -193,7 +193,7 @@ function withServerOnly<Options extends EndpointOptions>(
  * Prefer this over the path-less `createAuthEndpoint({ ... }, handler)` form.
  * Setting `metadata.SERVER_ONLY` makes the intent explicit at the call site and
  * keeps the endpoint off the HTTP surface even if a path is later added by
- * mistake: better-call's router skips an endpoint when its path is missing *or*
+ * mistake: entro-auth-call's router skips an endpoint when its path is missing *or*
  * when `SERVER_ONLY` is set, so the two together are defense in depth. Relying
  * on path omission alone is invisible and one keystroke away from exposure.
  *

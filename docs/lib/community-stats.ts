@@ -30,14 +30,14 @@ async function fetchNpmDownloads(): Promise<number> {
 
 		if (!response.ok) {
 			console.error("Failed to fetch NPM downloads:", response.status);
-			return 2_000_000; // Fallback value
+			return 0;
 		}
 
 		const data = await response.json();
-		return data.downloads || 2_000_000;
+		return data.downloads || 0;
 	} catch (error) {
 		console.error("Error fetching NPM downloads:", error);
-		return 2_000_000; // Fallback value
+		return 0;
 	}
 }
 
@@ -75,25 +75,21 @@ const githubHeaders = {
 	}),
 };
 
-// Fetch GitHub repository stats — repo info and contributors in parallel
+// Fetch the repository's star count. The contributor count is the static list
+// of people who committed after the fork: GitHub's contributor count for the
+// repository includes everyone in upstream's history.
 async function fetchGitHubStats(): Promise<{
 	stars: number;
 	contributors: number;
 }> {
 	try {
-		const [repoResponse, contributorsResponse] = await Promise.all([
-			fetch("https://api.github.com/repos/entro314-labs/entro-auth", {
+		const repoResponse = await fetch(
+			"https://api.github.com/repos/entro314-labs/entro-auth",
+			{
 				next: { revalidate: 3600 },
 				headers: githubHeaders,
-			}),
-			fetch(
-				"https://api.github.com/repos/entro314-labs/entro-auth/contributors?per_page=1&anon=true",
-				{
-					next: { revalidate: 3600 },
-					headers: githubHeaders,
-				},
-			),
-		]);
+			},
+		);
 
 		let stars = 0;
 		if (repoResponse.ok) {
@@ -103,23 +99,7 @@ async function fetchGitHubStats(): Promise<{
 			console.error("Failed to fetch GitHub repo stats:", repoResponse.status);
 		}
 
-		let contributorsCount = staticContributorsCount;
-		if (contributorsResponse.ok) {
-			const linkHeader = contributorsResponse.headers.get("Link");
-			if (linkHeader) {
-				const match = linkHeader.match(/page=(\d+)>; rel="last"/);
-				if (match) {
-					contributorsCount = parseInt(match[1], 10);
-				}
-			}
-		} else {
-			console.error(
-				"Failed to fetch contributors:",
-				contributorsResponse.status,
-			);
-		}
-
-		return { stars, contributors: contributorsCount };
+		return { stars, contributors: staticContributorsCount };
 	} catch (error) {
 		console.error("Error fetching GitHub stats:", error);
 		return { stars: 0, contributors: staticContributorsCount };

@@ -120,7 +120,7 @@ export function parseCookies(str: string) {
 		throw new TypeError("argument str must be a string");
 	}
 
-	const cookies: Map<string, string> = new Map();
+	const cookies = new Map<string, string>();
 
 	let index = 0;
 	while (index < str.length) {

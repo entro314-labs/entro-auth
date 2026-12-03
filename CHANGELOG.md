@@ -26,6 +26,11 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - Links in error messages, the error page, the CLI and the docs go to `https://auth.entro314.com` and its hosts (`dash.`, `kv.`, `mcp.`, `demo.`) instead of better-auth.com. The docs' infrastructure pages name the package `@entro314labs/entro-auth-infra`. The CLI's `ai` command installs its agent skills from this repository, which now carries `agent-auth-cli`, `agent-auth-mcp` and `agent-auth-connectors` from better-auth/agent-auth (`e89bd03`).
 - The Agent Auth client SDK and CLI are vendored from better-auth/agent-auth (`e89bd03`) as `@entro314labs/entro-auth-agent` and `@entro314labs/entro-auth-agent-cli` (command `entro-auth-agent`); they use no directory of providers by default and find providers by URL. The CLI's `ai` command uses them.
 - The OpenAPI reference page's favicon is Entro Auth's padlock mark instead of Better Auth's.
+- Endpoint paths follow rou3 1.0's patterns: a path with more than one `*`, `**`, `:name+` or `:name*` throws at start-up, and a bare `**` match is in `params["0"]` (`params._` is deprecated and typed optional).
+- The CLI formats the files it generates with oxfmt instead of Prettier, with the same layout, and no longer installs Prettier.
+- The Node.js adapter of `@entro314labs/entro-auth-call` sends each `Set-Cookie` header as the `Response` holds it, and no longer depends on `set-cookie-parser`.
+- The call and fetch packages' exports carry Entro names: `entroFetch`, `EntroFetchError`, `EntroFetch*` types and `EntroCallError` replace their `Better*` names.
+- The docs no longer embed upstream's example apps, and the landing page credits the people who committed to this repository instead of upstream's contributors.
 - Upstream's blog posts, GitHub workflows, `CODEOWNERS` and labeler are removed, and so is `release-tooling`, which only those workflows ran; the workflows only ran in upstream's repository.
 
 - Node.js 24.7.0 or later is required on Node.js, for every package including the CLI (which required 22.12), and CI no longer runs Node.js 22. 24.7.0 is the first release whose Web Crypto API has ML-DSA.

@@ -16,7 +16,6 @@
     "guides",
     "ai-resources",
     "reference",
-    "...",
-    "!examples"
+    "..."
   ]
 }
