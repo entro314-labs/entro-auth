@@ -8,6 +8,8 @@ import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
+import { fadeAt } from "./variants";
+import { Verdict } from "./verdict";
 
 /**
  * One ridge: an arc of an ellipse centred on the core of the print. Angles are degrees clockwise from
@@ -88,11 +90,6 @@ const glow: Variants = {
 	},
 };
 
-const fade = (delay: number, duration = 0.3): Variants => ({
-	idle: { opacity: 0, transition: { duration: 0.2 } },
-	active: { opacity: 1, transition: { delay, duration } },
-});
-
 function Fingerprint({ active, reduced }: TimelineState) {
 	const progress = useMotionValue(reduced ? 1 : 0);
 
@@ -117,7 +114,7 @@ function Fingerprint({ active, reduced }: TimelineState) {
 		>
 			{/* A column of light behind the reader. */}
 			<motion.div
-				variants={fade(0, 0.8)}
+				variants={fadeAt(0, 0.8)}
 				className="absolute inset-y-0 left-1/2 w-40 -translate-x-1/2 bg-[radial-gradient(50%_60%_at_50%_42%,color-mix(in_oklch,var(--accent)_22%,transparent),transparent)]"
 			/>
 			<div className="relative -mt-4 size-[92px]">
@@ -128,7 +125,7 @@ function Fingerprint({ active, reduced }: TimelineState) {
 				<div className="absolute inset-0 rounded-full bg-black/45 shadow-[0_1px_0_oklch(1_0_0/0.05)]" />
 				<div className="absolute inset-1 rounded-full bg-linear-to-b from-[oklch(0.3_0.006_265)] to-[oklch(0.24_0.005_265)] shadow-[inset_0_1px_0_oklch(1_0_0/0.08),0_2px_12px_oklch(0_0_0/0.5)]" />
 				<motion.div
-					variants={fade(0)}
+					variants={fadeAt(0)}
 					className="absolute inset-1 rounded-full bg-linear-to-tr from-[color-mix(in_oklch,var(--accent)_24%,transparent)] to-transparent"
 				/>
 				<svg
@@ -186,30 +183,12 @@ function Fingerprint({ active, reduced }: TimelineState) {
 					/>
 				</div>
 			</div>
-			<motion.p
-				variants={{
-					idle: {
-						opacity: 0,
-						y: 6,
-						filter: "blur(4px)",
-						transition: { duration: 0.15 },
-					},
-					active: {
-						opacity: 1,
-						y: 0,
-						filter: "blur(0px)",
-						transition: {
-							delay: 1.15,
-							duration: 0.3,
-							ease: motionTokens.ease.enter,
-						},
-					},
-				}}
-				className="voice absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 text-micro tracking-[0.1em] whitespace-nowrap text-ink-2 uppercase"
+			<Verdict
+				at={1.15}
+				className="absolute bottom-5 left-1/2 -translate-x-1/2"
 			>
-				<span className="size-1.5 rounded-full bg-accent shadow-[0_0_6px_var(--accent)]" />
 				Passkey verified
-			</motion.p>
+			</Verdict>
 		</motion.div>
 	);
 }

@@ -7,6 +7,7 @@ import { motionTokens } from "@/components/iris/lib/motion-tokens";
 
 import { ExampleCard } from "./example-card";
 import type { TimelineState } from "./use-hover-timeline";
+import { Verdict } from "./verdict";
 
 const CODE = "284913";
 /** Slot size and gap in px; the slots match Iris's OtpInput at a smaller scale. */
@@ -126,46 +127,30 @@ function OtpEntry({ active, reduced }: TimelineState) {
 				/>
 			</div>
 
-			<motion.p
-				className="voice flex items-center gap-1.5 text-micro tracking-[0.1em] text-ink-2 uppercase"
-				variants={{
-					idle: {
-						opacity: 0,
-						y: 6,
-						filter: "blur(4px)",
-						transition: { duration: 0.15 },
-					},
-					active: {
-						opacity: 1,
-						y: 0,
-						filter: "blur(0px)",
-						transition: {
-							delay: AT.verified,
-							duration: 0.3,
-							ease: motionTokens.ease.enter,
-						},
-					},
-				}}
+			<Verdict
+				at={AT.verified}
+				icon={
+					<svg viewBox="0 0 12 12" className="size-3" fill="none">
+						<circle cx={6} cy={6} r={6} fill="var(--accent)" />
+						<motion.path
+							d="M3.6 6.2 5.3 7.9 8.4 4.3"
+							stroke="var(--page)"
+							strokeWidth={1.4}
+							strokeLinecap="round"
+							strokeLinejoin="round"
+							variants={{
+								idle: { pathLength: 0, transition: { duration: 0 } },
+								active: {
+									pathLength: 1,
+									transition: { delay: AT.verified + 0.2, duration: 0.25 },
+								},
+							}}
+						/>
+					</svg>
+				}
 			>
-				<svg viewBox="0 0 12 12" className="size-3" fill="none">
-					<circle cx={6} cy={6} r={6} fill="var(--accent)" />
-					<motion.path
-						d="M3.6 6.2 5.3 7.9 8.4 4.3"
-						stroke="var(--page)"
-						strokeWidth={1.4}
-						strokeLinecap="round"
-						strokeLinejoin="round"
-						variants={{
-							idle: { pathLength: 0, transition: { duration: 0 } },
-							active: {
-								pathLength: 1,
-								transition: { delay: AT.verified + 0.2, duration: 0.25 },
-							},
-						}}
-					/>
-				</svg>
 				Second factor accepted
-			</motion.p>
+			</Verdict>
 		</motion.div>
 	);
 }
