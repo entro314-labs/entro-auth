@@ -8,7 +8,7 @@
 
 ## Entro Auth
 
-Entro Auth is a fork of [Better Auth](https://github.com/better-auth/better-auth), renamed and trimmed. It is not published to npm yet. See [CHANGELOG.md](./CHANGELOG.md) for what differs from upstream.
+Entro Auth is a fork of [Better Auth](https://github.com/better-auth/better-auth), renamed and trimmed. Its packages are published on npm under the `@entro314labs` scope; the main one is [`@entro314labs/entro-auth`](https://www.npmjs.com/package/@entro314labs/entro-auth). See [CHANGELOG.md](./CHANGELOG.md) for what differs from upstream.
 
 Entro Auth is a framework-agnostic authentication (and authorization) framework for TypeScript. It provides a comprehensive set of features out of the box and includes a plugin ecosystem that simplifies adding advanced functionalities with minimal code in a short amount of time. Whether you need 2FA, multi-tenant support, or other complex features, it lets you focus on building your actual application instead of reinventing the wheel.
 

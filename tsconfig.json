@@ -85,9 +85,6 @@
       "path": "./packages/oauth-provider/tsconfig.json"
     },
     {
-      "path": "./packages/release-tooling/tsconfig.json"
-    },
-    {
       "path": "./test/tsconfig.json"
     }
   ]

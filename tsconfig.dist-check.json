@@ -13,7 +13,6 @@
     "**/docs/**",
     "**/test/**",
     "packages/entro-auth/src/**",
-    "packages/core/src/**",
-    "packages/release-tooling/src/**"
+    "packages/core/src/**"
   ]
 }
