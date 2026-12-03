@@ -1,0 +1,1571 @@
+/* Component keyframes. Each component that needs CSS keyframes owns one section, named after its registry item, holding
+ * its @keyframes and the matching --animate-* entries (used as animate-<name>). Prefer motion/react for anything
+ * driven by state; keep CSS keyframes for loops and pure decoration. Every animation needs a reduced-motion path. */
+
+/* ── context-menu ── */
+/* Rows drop in 2px one after another; --i on each row staggers them, capped after the fifth. Inline, so --i resolves on the row. */
+@keyframes context-menu-item-in {
+	from {
+		opacity: 0;
+		transform: translateY(-2px);
+	}
+}
+@theme inline {
+	--animate-context-menu-item-in: context-menu-item-in var(--duration-standard)
+		var(--ease-enter) calc(min(var(--i, 0), 4) * 35ms) both;
+}
+
+/* ── expanding-button-group ── */
+/* A busy action's icon breathes until the work settles; reduced motion holds it dimmed instead. */
+@keyframes expanding-button-group-busy {
+	50% {
+		opacity: 0.45;
+	}
+}
+@theme {
+	--animate-expanding-button-group-busy: expanding-button-group-busy 1.1s
+		var(--ease-in-out) infinite;
+}
+
+/* ── countdown ── */
+/* The finished mark's ring: it swells and fades from the dot, then rests before the next beat. */
+@keyframes countdown-pulse {
+	from {
+		opacity: 0.5;
+		transform: scale(1);
+	}
+	70%,
+	to {
+		opacity: 0;
+		transform: scale(2.6);
+	}
+}
+@theme {
+	--animate-countdown-pulse: countdown-pulse 2s var(--ease-standard) infinite;
+}
+
+/* ── line-chart ── */
+/* While loading, the series (or a skeleton band where the lines will be) breathes; reduced motion holds it still. */
+@keyframes line-chart-breathe {
+	from {
+		opacity: 0.22;
+	}
+	to {
+		opacity: 0.45;
+	}
+}
+@theme {
+	--animate-line-chart-breathe: line-chart-breathe 1.4s var(--ease-in-out)
+		infinite alternate;
+}
+
+/* ── agent-screen ── */
+/* The recording dot in the viewer's title bar breathes while the timer runs. */
+@keyframes agent-screen-pulse {
+	0%,
+	100% {
+		opacity: 0.35;
+		transform: scale(0.8);
+	}
+	50% {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@theme {
+	--animate-agent-screen-pulse: agent-screen-pulse 1.1s var(--ease-in-out)
+		infinite;
+}
+
+/* ── loading-state ── */
+/* One grid cell brightens to a plateau and dims again; each cell sets its own duration and delay inline, so the
+ * loader's wavefront comes from the stagger. Reduced motion stops it on the dim frame. */
+@keyframes loading-state-pixel-on {
+	0%,
+	100% {
+		opacity: 0.15;
+	}
+	18%,
+	42% {
+		opacity: 1;
+	}
+	62% {
+		opacity: 0.15;
+	}
+}
+@theme {
+	--animate-loading-state-pixel-on: loading-state-pixel-on 650ms
+		var(--ease-in-out) infinite;
+}
+
+/* ── text-reveal ── */
+/* Three tracks per word: the rise settles longest, the fade finishes first, and the blur clears between them. Backwards fill holds the
+ * hidden start through each word's --reveal-delay, then lets go, so resting words keep no transform or filter layer. Reduced motion only fades. */
+@keyframes text-reveal-rise {
+	from {
+		transform: translateY(0.62em);
+	}
+}
+@keyframes text-reveal-fade {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes text-reveal-focus {
+	from {
+		filter: blur(var(--reveal-blur, 4px));
+	}
+}
+@theme {
+	--animate-text-reveal-word:
+		text-reveal-rise 0.76s var(--ease-enter) var(--reveal-delay, 0s) backwards,
+		text-reveal-fade 0.44s var(--ease-standard) var(--reveal-delay, 0s)
+			backwards,
+		text-reveal-focus 0.58s var(--ease-enter) var(--reveal-delay, 0s) backwards;
+	--animate-text-reveal-still: text-reveal-fade var(--duration-fast)
+		var(--ease-standard) backwards;
+}
+
+/* ── notification-center ── */
+/* The panel grows out of the bell: it starts a few pixels toward the trigger (--panel-x/--panel-y, set per side) and leaves faster than it arrives.
+ * Rows settle in with a short cascade keyed on their --index; `inline` keeps that var() resolving on each row. */
+@keyframes notification-center-panel-open {
+	from {
+		opacity: 0;
+		transform: translate(var(--panel-x), var(--panel-y)) scale(0.97);
+	}
+}
+@keyframes notification-center-panel-close {
+	to {
+		opacity: 0;
+		transform: translate(calc(var(--panel-x) / 2), calc(var(--panel-y) / 2))
+			scale(0.98);
+	}
+}
+@keyframes notification-center-item-in {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+}
+@theme inline {
+	--animate-notification-center-panel-open: notification-center-panel-open
+		var(--duration-standard) var(--ease-enter) both;
+	--animate-notification-center-panel-close: notification-center-panel-close
+		var(--duration-instant) var(--ease-standard) both;
+	--animate-notification-center-item-in: notification-center-item-in
+		var(--duration-standard) var(--ease-enter) calc(var(--index, 0) * 35ms) both;
+}
+
+/* ── in-view-title ── */
+/* The fallback for a server rendered title whose scripts are late: it settles every part to rest after 2.4s. */
+@keyframes in-view-title-settle {
+	to {
+		opacity: 1;
+		transform: none;
+		filter: none;
+		--wipe: 0%;
+		mask-image: none;
+	}
+}
+@theme {
+	--animate-in-view-title-settle: in-view-title-settle 0.4s var(--ease-enter)
+		2.4s forwards;
+}
+
+/* ── onboarding-checklist ── */
+/* The pending action's spinner; reduced motion holds it still. */
+@keyframes onboarding-checklist-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@theme {
+	--animate-onboarding-checklist-spin: onboarding-checklist-spin 0.7s linear
+		infinite;
+}
+
+/* ── skeleton ── */
+/* A calm, finite pulse: each block dims a beat after the one above it (--index), then rests after about 20 seconds. */
+@keyframes skeleton-pulse {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.52;
+	}
+}
+@theme inline {
+	--animate-skeleton-pulse: skeleton-pulse 1.8s var(--ease-in-out)
+		calc(var(--index, 0) * 90ms) 11 both;
+}
+
+/* ── avatar ── */
+/* Initials that stand in for a photo that failed to load fade in; reduced motion shows them at once. */
+@keyframes avatar-fallback-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@theme {
+	--animate-avatar-fallback-in: avatar-fallback-in var(--duration-standard)
+		var(--ease-enter) both;
+}
+
+/* ── select ── */
+/* The menu grows from the trigger edge: it starts a few pixels toward the trigger (--menu-x/--menu-y, set per side) and
+ * leaves faster than it arrives. The check of the chosen option pops in from a soft blur. Reduced motion only fades. */
+@keyframes select-in {
+	from {
+		opacity: 0;
+		transform: translate(var(--menu-x), var(--menu-y)) scale(0.97);
+	}
+}
+@keyframes select-out {
+	to {
+		opacity: 0;
+		transform: translate(calc(var(--menu-x) / 2), calc(var(--menu-y) / 2))
+			scale(0.98);
+	}
+}
+@keyframes select-indicator-in {
+	from {
+		opacity: 0;
+		transform: scale(0.6);
+		filter: blur(2px);
+	}
+}
+@keyframes select-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes select-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@theme {
+	--animate-select-in: select-in var(--duration-standard) var(--ease-enter) both;
+	--animate-select-out: select-out var(--duration-instant) var(--ease-standard)
+		both;
+	--animate-select-indicator-in: select-indicator-in var(--duration-standard)
+		var(--ease-enter) 40ms both;
+	--animate-select-fade-in: select-fade-in var(--duration-instant)
+		var(--ease-standard) both;
+	--animate-select-fade-out: select-fade-out var(--duration-instant)
+		var(--ease-standard) both;
+}
+
+/* ── dialog ── */
+/* Used only when DialogContent sits under a bare Base UI root (Motion animates the layers otherwise): the overlay fades while
+ * the dialog fades in and rises 8px on a spring; closing is shorter. Reduced motion only fades, instantly. */
+@keyframes dialog-overlay-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes dialog-overlay-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes dialog-content-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes dialog-content-rise-in {
+	from {
+		transform: translateY(8px) scale(0.96);
+	}
+}
+@keyframes dialog-content-out {
+	to {
+		opacity: 0;
+		transform: translateY(4px) scale(0.98);
+	}
+}
+@keyframes dialog-content-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@theme {
+	--animate-dialog-overlay-in: dialog-overlay-in var(--duration-standard)
+		var(--ease-enter) both;
+	--animate-dialog-overlay-out: dialog-overlay-out var(--duration-fast)
+		var(--ease-standard) both;
+	--animate-dialog-content-in:
+		dialog-content-fade-in var(--duration-fast) var(--ease-enter) both,
+		dialog-content-rise-in var(--duration-spring) var(--ease-spring) both;
+	--animate-dialog-content-out: dialog-content-out var(--duration-fast)
+		var(--ease-standard) both;
+	--animate-dialog-fade-in: dialog-overlay-in var(--duration-instant)
+		var(--ease-standard) both;
+	--animate-dialog-overlay-fade-out: dialog-overlay-out var(--duration-instant)
+		var(--ease-standard) both;
+	--animate-dialog-content-fade-out: dialog-content-fade-out
+		var(--duration-instant) var(--ease-standard) both;
+}
+
+/* ── drawer ── */
+/* Used only when DrawerContent sits under a bare Base UI root (Motion springs the panel otherwise). The panel slides from
+ * --drawer-from (set per side) on a critically damped curve that never overshoots its edge; on the way out the late fade
+ * lets the floating shadow leave with the panel instead of popping away at unmount. Reduced motion only fades. */
+@keyframes drawer-overlay-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes drawer-overlay-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes drawer-in {
+	from {
+		transform: var(--drawer-from);
+	}
+}
+@keyframes drawer-out {
+	65% {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+		transform: var(--drawer-from);
+	}
+}
+@keyframes drawer-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes drawer-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@theme {
+	--animate-drawer-overlay-in: drawer-overlay-in var(--duration-standard)
+		var(--ease-enter) both;
+	--animate-drawer-overlay-out: drawer-overlay-out var(--duration-fast)
+		var(--ease-standard) both;
+	--animate-drawer-in: drawer-in var(--duration-considered) var(--ease-enter)
+		both;
+	--animate-drawer-out: drawer-out var(--duration-standard) var(--ease-standard)
+		both;
+	--animate-drawer-overlay-fade-in: drawer-overlay-in var(--duration-instant)
+		linear both;
+	--animate-drawer-overlay-fade-out: drawer-overlay-out 100ms linear both;
+	--animate-drawer-fade-in: drawer-fade-in var(--duration-instant) linear both;
+	--animate-drawer-fade-out: drawer-fade-out 100ms linear both;
+}
+
+/* ── toast-stack ── */
+/* The loading spinner turns only while something is loading; the icon swap is its stop. */
+@keyframes toast-stack-spin {
+	to {
+		rotate: 360deg;
+	}
+}
+@theme {
+	--animate-toast-stack-spin: toast-stack-spin 0.8s linear infinite;
+}
+
+/* ── swipe-actions ── */
+/* The row menu fades in while it rises from its trigger, its items follow one after another (staggered by --i), and it leaves
+   faster than it arrives. Reduced motion keeps only the fades. Inline, so --i resolves on each item. */
+@keyframes swipe-actions-menu-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes swipe-actions-menu-rise-in {
+	from {
+		transform: translate(var(--menu-x), var(--menu-y)) scale(0.97);
+	}
+}
+@keyframes swipe-actions-menu-out {
+	to {
+		opacity: 0;
+		transform: translate(calc(var(--menu-x) * 0.5), calc(var(--menu-y) * 0.5))
+			scale(0.985);
+	}
+}
+@keyframes swipe-actions-menu-item-in {
+	from {
+		opacity: 0;
+		transform: translate(calc(var(--menu-x) * 0.4), calc(var(--menu-y) * 0.4));
+	}
+}
+@keyframes swipe-actions-menu-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@theme inline {
+	--animate-swipe-actions-menu-in:
+		swipe-actions-menu-fade-in var(--duration-fast) var(--ease-enter) both,
+		swipe-actions-menu-rise-in var(--duration-spring) var(--ease-spring) both;
+	--animate-swipe-actions-menu-out: swipe-actions-menu-out
+		var(--duration-instant) var(--ease-standard) both;
+	--animate-swipe-actions-menu-item-in: swipe-actions-menu-item-in
+		var(--duration-standard) var(--ease-enter) calc(min(var(--i, 0), 4) * 35ms)
+		both;
+	--animate-swipe-actions-menu-fade-in: swipe-actions-menu-fade-in
+		var(--duration-instant) linear both;
+	--animate-swipe-actions-menu-fade-out: swipe-actions-menu-fade-out
+		var(--duration-instant) linear both;
+}
+
+/* ── ridgeline ── */
+/* A new value-axis tick fades in where it lands; reduced motion shows it at once. */
+@keyframes ridgeline-tick-in {
+	from {
+		opacity: 0;
+	}
+}
+@theme {
+	--animate-ridgeline-tick-in: ridgeline-tick-in var(--duration-standard)
+		var(--ease-standard);
+}
+
+/* ── marquee ── */
+/* The track holds two runs of the content, so moving it by half its width loops without a seam. Marquee (and LogoMarquee
+ * through it) stops it under reduced motion. */
+@keyframes marquee-travel {
+	to {
+		transform: translateX(-50%);
+	}
+}
+@theme {
+	--animate-marquee-travel: marquee-travel var(--marquee-duration, 40s) linear
+		infinite;
+}
+
+/* ── user-menu ── */
+/* The sign-out spinner; reduced motion slows it rather than stopping it, so progress still reads. */
+@keyframes user-menu-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@theme {
+	--animate-user-menu-spin: user-menu-spin 0.8s linear infinite;
+}
+
+/* ── password-field ── */
+/* Switching between dots and characters resolves in place; two names with the same frames let a toggle restart it. */
+@keyframes password-field-resolve-shown {
+	from {
+		opacity: 0.35;
+		filter: blur(2px);
+	}
+}
+@keyframes password-field-resolve-hidden {
+	from {
+		opacity: 0.35;
+		filter: blur(2px);
+	}
+}
+@theme {
+	--animate-password-field-resolve-shown: password-field-resolve-shown
+		var(--duration-standard) var(--ease-enter);
+	--animate-password-field-resolve-hidden: password-field-resolve-hidden
+		var(--duration-standard) var(--ease-enter);
+}
+
+/* ── password-strength ── */
+/* Dots and characters resolve into each other; two names with the same frames let a toggle restart it. */
+@keyframes password-strength-resolve-shown {
+	from {
+		opacity: 0.35;
+		filter: blur(2px);
+	}
+}
+@keyframes password-strength-resolve-hidden {
+	from {
+		opacity: 0.35;
+		filter: blur(2px);
+	}
+}
+@theme {
+	--animate-password-strength-resolve-shown: password-strength-resolve-shown
+		var(--duration-standard) var(--ease-enter);
+	--animate-password-strength-resolve-hidden: password-strength-resolve-hidden
+		var(--duration-standard) var(--ease-enter);
+}
+
+/* ── timeline ── */
+/* The scrolling feed's bottom feather (mask height) transitions as more updates wait below; a custom property only
+ * animates once it is registered with a type. */
+@property --timeline-feather {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+
+/* ── empty-state ── */
+/* The icon settles in once when the state first appears; reduced motion shows it at rest. */
+@keyframes empty-state-icon {
+	from {
+		opacity: 0;
+		transform: scale(0.92);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@theme {
+	--animate-empty-state-icon: empty-state-icon var(--duration-considered)
+		var(--ease-enter) both;
+}
+
+/* ── file-dropzone ── */
+/* A file over the target makes it breathe, slowly, while it waits for the drop. Reduced motion holds it still. */
+@keyframes file-dropzone-breathe {
+	0%,
+	100% {
+		transform: scale(1);
+	}
+	50% {
+		transform: scale(1.012);
+	}
+}
+@theme {
+	--animate-file-dropzone-breathe: file-dropzone-breathe 2.2s var(--ease-in-out)
+		infinite;
+}
+
+/* ── shortcut-recorder ── */
+/* The recording light breathes while the recorder listens; reduced motion keeps it steady. */
+@keyframes shortcut-recorder-breathe {
+	50% {
+		opacity: 0.35;
+	}
+}
+@theme {
+	--animate-shortcut-recorder-breathe: shortcut-recorder-breathe 1.4s
+		var(--ease-in-out) infinite;
+}
+
+/* ── shared ── */
+/* Generic keyframes still referenced by name from other items' inline styles and arbitrary animate-[…] values
+ * (agent-screen, approval-card, chat-panel, context-cards, diff-table, fine-tune-card, flowchart, loading-state,
+ * action-button, button, confirm-morph, hero-relay). New code should use an item section instead. */
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes fade-up {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+@keyframes pop-in {
+	from {
+		opacity: 0;
+		transform: scale(0.95);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes shimmer-text {
+	from {
+		background-position: 150% center;
+	}
+	to {
+		background-position: -50% center;
+	}
+}
+
+/* ── prompt-bar ── */
+/* Menus and attachment chips pop in from 95 %; the dictation bars bounce while listening, each offset by an inline delay. */
+@keyframes prompt-bar-pop-in {
+	from {
+		opacity: 0;
+		transform: scale(0.95);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@keyframes prompt-bar-eq-bounce {
+	0%,
+	100% {
+		transform: scaleY(0.35);
+	}
+	50% {
+		transform: scaleY(1);
+	}
+}
+@theme {
+	--animate-prompt-bar-menu-in: prompt-bar-pop-in 180ms var(--ease-out-strong)
+		both;
+	--animate-prompt-bar-chip-in: prompt-bar-pop-in 200ms var(--ease-out-strong)
+		both;
+	--animate-prompt-bar-eq: prompt-bar-eq-bounce 900ms var(--ease-in-out)
+		infinite;
+}
+
+/* ── recommendation-card ── */
+/* The recommendation text fades in each time a different option is promoted. */
+@keyframes recommendation-card-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@theme {
+	--animate-recommendation-card-body-in: recommendation-card-fade-in 180ms
+		var(--ease-standard) both;
+}
+
+/* ── records-table ── */
+/* Calculating cells pulse; popovers and pickers pop in from 95 %; the advanced settings rise 8px into place. */
+@keyframes records-table-pulse {
+	0%,
+	100% {
+		opacity: 0.35;
+		transform: scale(0.8);
+	}
+	50% {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@keyframes records-table-pop-in {
+	from {
+		opacity: 0;
+		transform: scale(0.95);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@keyframes records-table-fade-up {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+@theme {
+	--animate-records-table-pulse: records-table-pulse 1.1s var(--ease-in-out)
+		infinite;
+	--animate-records-table-picker-in: records-table-pop-in 140ms
+		var(--ease-out-strong) both;
+	--animate-records-table-popover-in: records-table-pop-in 160ms
+		var(--ease-out-strong) both;
+	--animate-records-table-settings-in: records-table-fade-up 160ms
+		var(--ease-out-strong) both;
+}
+
+/* ── search-list ── */
+/* The clear button, results and empty state fade in as the query changes. */
+@keyframes search-list-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@theme {
+	--animate-search-list-clear-in: search-list-fade-in 150ms var(--ease-standard)
+		both;
+	--animate-search-list-row-in: search-list-fade-in 200ms var(--ease-standard)
+		both;
+	--animate-search-list-empty-in: search-list-fade-in 250ms var(--ease-standard)
+		both;
+}
+
+/* ── selection-actions ── */
+/* The bar pops in under the selection. */
+@keyframes selection-actions-pop-in {
+	from {
+		opacity: 0;
+		transform: scale(0.95);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@theme {
+	--animate-selection-actions-bar-in: selection-actions-pop-in 220ms
+		var(--ease-out-strong) both;
+}
+
+/* ── sidebar-nav ── */
+/* The workspace menu pops in below its trigger. */
+@keyframes sidebar-nav-pop-in {
+	from {
+		opacity: 0;
+		transform: scale(0.95);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@theme {
+	--animate-sidebar-nav-menu-in: sidebar-nav-pop-in 180ms var(--ease-out-strong)
+		both;
+}
+
+/* ── streaming-text ── */
+/* Citation chips pop in, the streaming caret fades in, and follow-ups rise in one after another (inline delay). */
+@keyframes streaming-text-pop-in {
+	from {
+		opacity: 0;
+		transform: scale(0.95);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@keyframes streaming-text-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes streaming-text-fade-up {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+@theme {
+	--animate-streaming-text-cite-in: streaming-text-pop-in 250ms
+		var(--ease-out-strong) both;
+	--animate-streaming-text-caret-in: streaming-text-fade-in 150ms
+		var(--ease-standard) both;
+	--animate-streaming-text-follow-up-in: streaming-text-fade-up 350ms
+		var(--ease-out-strong) both;
+}
+
+/* ── task-rows ── */
+/* Rows and detail lines rise in staggered (inline delay); badges pop, pills fade, the active ring and retry glyph turn. */
+@keyframes task-rows-fade-up {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+@keyframes task-rows-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes task-rows-pop-in {
+	from {
+		opacity: 0;
+		transform: scale(0.95);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@keyframes task-rows-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@theme {
+	--animate-task-rows-row-in: task-rows-fade-up 450ms var(--ease-out-strong)
+		both;
+	--animate-task-rows-detail-in: task-rows-fade-up 300ms var(--ease-out-strong)
+		both;
+	--animate-task-rows-pill-in: task-rows-fade-in 200ms var(--ease-standard) both;
+	--animate-task-rows-badge-in: task-rows-pop-in 300ms var(--ease-out-strong)
+		both;
+	--animate-task-rows-ring: task-rows-spin 1.1s linear infinite;
+	--animate-task-rows-retry: task-rows-spin 1.2s linear infinite;
+}
+
+/* ── thinking-state ── */
+/* The working label shimmers; the settled label and "more" note fade in; trace rows rise in staggered (inline delay). */
+@keyframes thinking-state-shimmer {
+	from {
+		background-position: 150% center;
+	}
+	to {
+		background-position: -50% center;
+	}
+}
+@keyframes thinking-state-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes thinking-state-fade-up {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+@keyframes thinking-state-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@theme {
+	--animate-thinking-state-shimmer: thinking-state-shimmer 1.4s linear infinite;
+	--animate-thinking-state-done-in: thinking-state-fade-in 350ms
+		var(--ease-standard) both;
+	--animate-thinking-state-more-in: thinking-state-fade-in 300ms
+		var(--ease-standard) both;
+	--animate-thinking-state-query-in: thinking-state-fade-up 300ms
+		var(--ease-out-strong) both;
+	--animate-thinking-state-row-in: thinking-state-fade-up 320ms
+		var(--ease-out-strong) both;
+	--animate-thinking-state-spin: thinking-state-spin 700ms linear infinite;
+}
+
+/* ── tool-chips ── */
+/* Tool rows rise in; file chips pop in staggered (inline delay) and the "more" link follows; the diff preview pops in. */
+@keyframes tool-chips-fade-up {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+@keyframes tool-chips-fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes tool-chips-pop-in {
+	from {
+		opacity: 0;
+		transform: scale(0.95);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@theme {
+	--animate-tool-chips-row-in: tool-chips-fade-up 300ms var(--ease-out-strong)
+		both;
+	--animate-tool-chips-chip-in: tool-chips-pop-in 250ms var(--ease-out-strong)
+		both;
+	--animate-tool-chips-more-in: tool-chips-fade-in 300ms var(--ease-standard)
+		both;
+	--animate-tool-chips-preview-in: tool-chips-pop-in 160ms
+		var(--ease-out-strong) both;
+}
+
+/* ── shimmer ── */
+/* A highlight band sweeps across the label, right to left, on a loop. */
+@keyframes shimmer-sweep {
+	from {
+		background-position: 150% center;
+	}
+	to {
+		background-position: -50% center;
+	}
+}
+@theme {
+	--animate-shimmer-sweep: shimmer-sweep 1.8s linear infinite;
+}
+
+/* ── stream-text ── */
+/* The caret blinks once the text settles; it holds solid while streaming, and reduced motion keeps it solid. */
+@keyframes stream-text-caret-blink {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0;
+	}
+}
+@theme {
+	--animate-stream-text-caret-blink: stream-text-caret-blink 1s step-end
+		infinite;
+}
+
+/* ── chat-thread ── */
+/* The typing indicator's dots lift and brighten one after another (each dot sets its own delay); reduced motion holds them still. */
+@keyframes chat-thread-breathe {
+	0%,
+	60%,
+	100% {
+		opacity: 0.35;
+		transform: translateY(0);
+	}
+	30% {
+		opacity: 1;
+		transform: translateY(-3px);
+	}
+}
+@theme {
+	--animate-chat-thread-breathe: chat-thread-breathe 1.2s var(--ease-in-out)
+		infinite;
+}
+
+/* ── sortable-data-table ── */
+/* On a phone, the fade off the pinned select-all cell follows the header strip's scroll (animation-timeline: scroll()). */
+@keyframes sortable-data-table-strip-fade {
+	to {
+		opacity: 1;
+	}
+}
+@theme {
+	--animate-sortable-data-table-strip-fade: sortable-data-table-strip-fade
+		linear both;
+}
+
+/* ── page-header ── */
+/* A new issue or update arrives lit and settles to the page, so it is easy to find without a lasting marker. */
+@keyframes page-header-arrived {
+	0%,
+	35% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+	}
+}
+@theme {
+	--animate-page-header-arrived: page-header-arrived 1.8s var(--ease-standard)
+		both;
+}
+
+/* ── level-bars ── */
+/* The fallback for server rendered bars whose scripts are late: it raises every bar after 2.4s. */
+@keyframes level-bars-settle {
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@theme {
+	--animate-level-bars-settle: level-bars-settle 0.36s var(--ease-enter) 2.4s
+		forwards;
+}
+
+/* ── section-header ── */
+/* The fallback for server rendered marks whose scripts are late: it draws the arc after 2.4s. */
+@keyframes section-header-settle {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+@theme {
+	--animate-section-header-settle: section-header-settle 0.8s var(--ease-enter)
+		2.4s forwards;
+}
+
+/* ── photo-prints ── */
+/* The fallback for server rendered prints whose scripts are late: it settles each print at its own tilt after 2.4s. */
+@keyframes photo-prints-settle {
+	to {
+		opacity: 1;
+		transform: rotate(var(--print-tilt, 0deg));
+	}
+}
+@theme {
+	--animate-photo-prints-settle: photo-prints-settle 0.6s var(--ease-enter) 2.4s
+		forwards;
+}
+
+/* ── cta-section ── */
+/* The fallback for the horizon variant when scripts are late: it draws the arc and raises the dot after 2.4s. */
+@keyframes cta-section-settle {
+	to {
+		opacity: 1;
+		transform: none;
+		stroke-dashoffset: 0;
+	}
+}
+@theme {
+	--animate-cta-section-settle: cta-section-settle 0.8s var(--ease-enter) 2.4s
+		forwards;
+}
+
+/* ── level-dial ── */
+/* The arc draws itself once on load. The settle is the fallback for a server rendered needle whose scripts are late:
+   it turns the needle to the chosen level (--level-dial-to) after 2.4s. */
+@keyframes level-dial-draw {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+@keyframes level-dial-settle {
+	to {
+		transform: rotate(var(--level-dial-to, 0deg));
+	}
+}
+@theme {
+	--animate-level-dial-draw: level-dial-draw 1.2s var(--ease-enter) 0.15s
+		forwards;
+	--animate-level-dial-settle: level-dial-settle 0.6s var(--ease-enter) 2.4s
+		forwards;
+}
+
+/* ── signal-line ── */
+/* The line is uncovered once from left to right, then the whole mark breathes slowly, starting and ending at full strength. */
+@keyframes signal-line-draw {
+	from {
+		transform: scaleX(0);
+	}
+}
+@keyframes signal-line-breathe {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.6;
+	}
+}
+@theme {
+	--animate-signal-line-draw: signal-line-draw 1.6s var(--ease-enter) 0.3s
+		backwards;
+	--animate-signal-line-breathe: signal-line-breathe 5s var(--ease-in-out) 2s
+		infinite;
+}
+
+/* ── wave-divider ── */
+/* Each strip holds its swell twice, so sliding it by half its width loops without a seam. Layers set their own duration and direction. */
+@keyframes wave-divider-drift {
+	to {
+		transform: translateX(-50%);
+	}
+}
+@theme {
+	--animate-wave-divider-drift: wave-divider-drift 36s linear infinite;
+}
+
+/* ── compatibility-score ── */
+/* The fallback for a server rendered score whose scripts are late: it closes the ring and fills every bar after 2.4s. */
+@keyframes compatibility-score-settle {
+	to {
+		opacity: 1;
+		transform: none;
+		stroke-dashoffset: var(--compatibility-score-offset, 0);
+	}
+}
+@theme {
+	--animate-compatibility-score-settle: compatibility-score-settle 0.6s
+		var(--ease-enter) 2.4s forwards;
+}
+
+/* ── path-diagram ── */
+/* The fallback for server rendered connectors whose scripts are late: it draws every segment after 2.4s. */
+@keyframes path-diagram-settle {
+	to {
+		transform: none;
+	}
+}
+@theme {
+	--animate-path-diagram-settle: path-diagram-settle 0.4s var(--ease-enter) 2.4s
+		forwards;
+}
+
+/* ── terminal ── */
+/* The fallback for a server rendered transcript whose scripts are late: it shows every line after 2.4s. */
+@keyframes terminal-settle {
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+/* The caret after the latest command. It only blinks while the transcript plays, which ends on its own. */
+@keyframes terminal-caret {
+	50% {
+		opacity: 0;
+	}
+}
+@theme {
+	--animate-terminal-settle: terminal-settle 0.24s var(--ease-enter) 2.4s
+		forwards;
+	--animate-terminal-caret: terminal-caret 1s steps(1, end) infinite;
+}
+
+/* ── progress-ring ── */
+/* The indeterminate arc turning around its track. It composes with the ring's resting -90° rotate. */
+@keyframes progress-ring-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@theme {
+	--animate-progress-ring-spin: progress-ring-spin 1s linear infinite;
+}
+
+/* ── kanban-board ── */
+/* The ring on a card whose move is still being saved; reduced motion holds it still. */
+@keyframes kanban-board-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@theme {
+	--animate-kanban-board-spin: kanban-board-spin 0.8s linear infinite;
+}
+
+/* ── scroll-fade ── */
+/* Each edge of a ScrollFade container is a mask gradient whose size a scroll timeline drives: the near edge grows in over
+ * the first --scroll-fade-buffer of scroll, the far edge shrinks away over the last. Registered properties so they animate. */
+@property --scroll-fade-start {
+	syntax: "<length>";
+	inherits: true;
+	initial-value: 0px;
+}
+@property --scroll-fade-end {
+	syntax: "<length>";
+	inherits: true;
+	initial-value: 48px;
+}
+@keyframes scroll-fade-start-in {
+	to {
+		--scroll-fade-start: var(--scroll-fade-size);
+	}
+}
+@keyframes scroll-fade-end-out {
+	to {
+		--scroll-fade-end: 0px;
+	}
+}
+@utility scroll-fade-y {
+	--scroll-fade-size: 48px;
+	--scroll-fade-buffer: 2rem;
+	mask-image:
+		linear-gradient(to top, transparent, black 90%),
+		linear-gradient(to bottom, transparent, black),
+		linear-gradient(black, black);
+	mask-size:
+		100% var(--scroll-fade-start),
+		100% var(--scroll-fade-end),
+		100% 100%;
+	mask-position:
+		0 0,
+		0 100%,
+		0 0;
+	mask-repeat: no-repeat;
+	mask-composite: exclude;
+	animation-name: scroll-fade-start-in, scroll-fade-end-out;
+	animation-timing-function: linear;
+	animation-fill-mode: both;
+	animation-timeline: scroll(self), scroll(self);
+	animation-range:
+		0 var(--scroll-fade-buffer),
+		calc(100% - var(--scroll-fade-buffer)) 100%;
+}
+@utility scroll-fade-x {
+	--scroll-fade-size: 48px;
+	--scroll-fade-buffer: 2rem;
+	mask-image:
+		linear-gradient(to left, transparent, black 90%),
+		linear-gradient(to right, transparent, black), linear-gradient(black, black);
+	mask-size:
+		var(--scroll-fade-start) 100%,
+		var(--scroll-fade-end) 100%,
+		100% 100%;
+	mask-position:
+		0 0,
+		100% 0,
+		0 0;
+	mask-repeat: no-repeat;
+	mask-composite: exclude;
+	animation-name: scroll-fade-start-in, scroll-fade-end-out;
+	animation-timing-function: linear;
+	animation-fill-mode: both;
+	animation-timeline: scroll(self inline), scroll(self inline);
+	animation-range:
+		0 var(--scroll-fade-buffer),
+		calc(100% - var(--scroll-fade-buffer)) 100%;
+}
+
+/* ── wheel-picker ── */
+/* Structural styles of the wheel picker engine (core.tsx), ported with it: the 3D ring, the faded ends and the
+ * highlight band. Colours and radii come from wheel-picker.tsx. */
+[data-rwp-wrapper] ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+[data-rwp-wrapper] li {
+	margin: 0;
+	padding: 0;
+}
+
+[data-rwp-wrapper] {
+	position: relative;
+	overflow: hidden;
+	display: flex;
+	width: 100%;
+	align-items: stretch;
+	justify-content: space-between;
+	perspective: 2000px;
+	user-select: none;
+}
+
+[data-rwp] {
+	position: relative;
+	overflow: hidden;
+	flex: 1;
+	cursor: default;
+	mask-image: linear-gradient(
+		to bottom,
+		transparent 0%,
+		black 20%,
+		black 80%,
+		transparent 100%
+	);
+}
+
+[data-rwp]:focus-visible {
+	outline: none;
+}
+
+[data-rwp-highlight-wrapper] {
+	position: absolute;
+	overflow: hidden;
+	top: 50%;
+	width: 100%;
+	transform: translateY(-50%);
+	font-size: 1rem;
+	font-weight: 500;
+}
+
+[data-rwp-highlight-list] {
+	position: absolute;
+	width: 100%;
+}
+
+[data-rwp-options] {
+	position: absolute;
+	top: 50%;
+	left: 0;
+	display: block;
+	width: 100%;
+	height: 0;
+	margin: 0 auto;
+	-webkit-font-smoothing: subpixel-antialiased;
+	will-change: transform;
+	backface-visibility: hidden;
+	transform-style: preserve-3d;
+}
+
+[data-rwp-option] {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	-webkit-font-smoothing: subpixel-antialiased;
+	will-change: visibility;
+	font-size: 0.875rem;
+}
+
+[data-rwp-option],
+[data-rwp-highlight-item] {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+[data-rwp-option][data-disabled],
+[data-rwp-highlight-item][data-disabled] {
+	pointer-events: none;
+}
+
+/* ── spinner ── */
+/* Bars fade in turn (opacity only, so it also serves reduced motion); dots rise and brighten; breathe replaces both
+ * turning and rising under reduced motion. */
+@keyframes spinner-bar {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0.15;
+	}
+}
+@keyframes spinner-dot {
+	0%,
+	80%,
+	100% {
+		opacity: 0.35;
+		transform: translateY(0);
+	}
+	40% {
+		opacity: 1;
+		transform: translateY(-40%);
+	}
+}
+@keyframes spinner-breathe {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.35;
+	}
+}
+@theme {
+	--animate-spinner-bar: spinner-bar 0.8s linear infinite;
+	--animate-spinner-dot: spinner-dot 1s var(--ease-in-out-strong) infinite;
+	--animate-spinner-breathe: spinner-breathe 1.6s var(--ease-in-out) infinite;
+}
+
+/* ── indicator ── */
+/* A ring of the dot's own colour that grows and fades, for something live. Not rendered under reduced motion. */
+@keyframes indicator-pulse {
+	from {
+		opacity: 0.55;
+		transform: scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: scale(2.6);
+	}
+}
+@theme {
+	--animate-indicator-pulse: indicator-pulse 1.8s var(--ease-out-strong)
+		infinite;
+}
+
+/* ── prose ── */
+/* Typesetting for rendered Markdown and article markup (the Prose component). Plain elements below the root get the
+ * system's type, colours and rhythm; :where() keeps every rule at zero specificity so a class on an element wins, and
+ * anything inside .not-prose is left alone. Sizes are in em, so the root's font size scales the whole block. */
+@utility iris-prose {
+	color: var(--ink);
+	overflow-wrap: break-word;
+	&
+		:where(p, ul, ol, blockquote, pre, table, figure, dl):not(
+			:where(.not-prose, .not-prose *)
+		) {
+		margin-block: 1.1em;
+	}
+	& :where(h1, h2, h3, h4):not(:where(.not-prose, .not-prose *)) {
+		margin-bottom: 0.5em;
+		font-weight: 600;
+		color: var(--ink);
+		text-wrap: balance;
+	}
+	& :where(h1):not(:where(.not-prose, .not-prose *)) {
+		margin-top: 0;
+		font-size: 1.75em;
+		line-height: 1.2;
+		letter-spacing: -0.025em;
+	}
+	& :where(h2):not(:where(.not-prose, .not-prose *)) {
+		margin-top: 1.8em;
+		font-size: 1.35em;
+		line-height: 1.3;
+		letter-spacing: -0.02em;
+	}
+	& :where(h3):not(:where(.not-prose, .not-prose *)) {
+		margin-top: 1.5em;
+		font-size: 1.125em;
+		line-height: 1.4;
+		letter-spacing: -0.01em;
+	}
+	& :where(h4):not(:where(.not-prose, .not-prose *)) {
+		margin-top: 1.4em;
+		font-size: 1em;
+	}
+	& :where(a):not(:where(.not-prose, .not-prose *)) {
+		color: var(--accent-ink);
+		text-decoration: underline;
+		text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+		text-underline-offset: 0.2em;
+		transition: text-decoration-color var(--duration-fast) var(--ease-standard);
+	}
+	& :where(a:hover):not(:where(.not-prose, .not-prose *)) {
+		text-decoration-color: currentColor;
+	}
+	& :where(strong, b):not(:where(.not-prose, .not-prose *)) {
+		font-weight: 600;
+	}
+	& :where(mark):not(:where(.not-prose, .not-prose *)) {
+		border-radius: 3px;
+		background: var(--accent-tint);
+		padding-inline: 0.15em;
+		color: inherit;
+	}
+	& :where(:not(pre) > code):not(:where(.not-prose, .not-prose *)) {
+		border-radius: var(--radius-chip);
+		background: var(--inset);
+		padding: 0.1em 0.35em;
+		font-family: var(--font-code);
+		font-size: 0.875em;
+	}
+	& :where(kbd):not(:where(.not-prose, .not-prose *)) {
+		border: 1px solid var(--line);
+		border-bottom-width: 2px;
+		border-radius: var(--radius-chip);
+		background: var(--surface);
+		padding-inline: 0.4em;
+		font-family: var(--font-body);
+		font-size: 0.8em;
+	}
+	& :where(ul, ol):not(:where(.not-prose, .not-prose *)) {
+		padding-left: 1.4em;
+	}
+	& :where(ul):not(:where(.not-prose, .not-prose *)) {
+		list-style: disc;
+	}
+	& :where(ol):not(:where(.not-prose, .not-prose *)) {
+		list-style: decimal;
+	}
+	& :where(li):not(:where(.not-prose, .not-prose *)) {
+		margin-block: 0.35em;
+	}
+	& :where(li)::marker {
+		color: var(--ink-3);
+	}
+	& :where(li > ul, li > ol, li > p):not(:where(.not-prose, .not-prose *)) {
+		margin-block: 0.35em;
+	}
+	& :where(blockquote):not(:where(.not-prose, .not-prose *)) {
+		border-left: 2px solid var(--line-strong);
+		padding-left: 1em;
+		color: var(--ink-2);
+	}
+	& :where(pre):not(:where(.not-prose, .not-prose *)) {
+		overflow-x: auto;
+		border-radius: var(--radius-card);
+		background: var(--inset);
+		padding: 0.75rem 1rem;
+		font-family: var(--font-code);
+		font-size: 0.8125em;
+		line-height: 1.65;
+	}
+	& :where(hr):not(:where(.not-prose, .not-prose *)) {
+		margin-block: 2em;
+		border: 0;
+		border-top: 1px solid var(--line);
+	}
+	& :where(img, video):not(:where(.not-prose, .not-prose *)) {
+		max-width: 100%;
+		border-radius: var(--radius-card);
+	}
+	& :where(figcaption):not(:where(.not-prose, .not-prose *)) {
+		margin-top: 0.6em;
+		font-size: 0.875em;
+		color: var(--ink-2);
+	}
+	& :where(table):not(:where(.not-prose, .not-prose *)) {
+		width: 100%;
+		border-collapse: collapse;
+		font-size: 0.875em;
+		font-variant-numeric: tabular-nums;
+	}
+	& :where(th, td):not(:where(.not-prose, .not-prose *)) {
+		border-bottom: 1px solid var(--line-soft);
+		padding: 0.5rem 0.75rem;
+		text-align: left;
+	}
+	& :where(th):not(:where(.not-prose, .not-prose *)) {
+		border-bottom-color: var(--line);
+		font-weight: 500;
+		color: var(--ink-2);
+	}
+	/* Last, so it outranks the element rules above at equal specificity: the block sits flush in its container. */
+	& > :where(:first-child) {
+		margin-top: 0;
+	}
+	& > :where(:last-child) {
+		margin-bottom: 0;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		& :where(a) {
+			transition: none;
+		}
+	}
+}
+
+/* ── circular-text ── */
+/* One slow counter-clockwise turn per --ct-duration; CircularText drops it under reduced motion. */
+@keyframes circular-text-spin {
+	to {
+		transform: rotate(-360deg);
+	}
+}
+@theme {
+	--animate-circular-text-spin: circular-text-spin var(--ct-duration, 16s)
+		linear infinite;
+}
+
+/* ── progress ── */
+/* An indeterminate Progress: a segment enters from the left edge and leaves past the right, easing in and out. Reduced
+ * motion uses spinner-breathe instead. */
+@keyframes progress-sweep {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(250%);
+	}
+}
+@theme {
+	--animate-progress-sweep: progress-sweep 1.4s var(--ease-in-out-strong)
+		infinite;
+}
