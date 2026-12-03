@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
+import { AgentAccessCard } from "@/components/examples/agent-access";
+import { ApiKeyCard } from "@/components/examples/api-key";
 import { BotRadarCard } from "@/components/examples/bot-radar";
 import { FingerprintScanCard } from "@/components/examples/fingerprint-scan";
+import { FraudLogCard } from "@/components/examples/fraud-log";
 import { KeyholeUnlockCard } from "@/components/examples/keyhole-unlock";
+import { MagicLinkCard } from "@/components/examples/magic-link";
+import { OrgRolesCard } from "@/components/examples/org-roles";
 import { OtpEntryCard } from "@/components/examples/otp-entry";
+import { SessionDeviceCard } from "@/components/examples/session-device";
+import { SmsCodeCard } from "@/components/examples/sms-code";
+import { SocialSignInCard } from "@/components/examples/social-sign-in";
 import { createMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = createMetadata({
@@ -40,6 +48,14 @@ export default function ExamplesPage() {
 				<KeyholeUnlockCard />
 				<OtpEntryCard />
 				<BotRadarCard />
+				<SessionDeviceCard />
+				<MagicLinkCard />
+				<SmsCodeCard />
+				<ApiKeyCard />
+				<SocialSignInCard />
+				<FraudLogCard />
+				<OrgRolesCard />
+				<AgentAccessCard />
 			</div>
 		</div>
 	);
