@@ -63,30 +63,87 @@ export type CeremonyOptions = {
 	userVerified: boolean;
 };
 
-/**
- * A software authenticator for one credential under `rpID`. It produces
- * structurally valid `none` attestations and ES256 assertions (WebAuthn L3
- * 7.1 and 7.2), with a counter that increases on every assertion.
- */
-export async function createAuthenticator(rpID: string) {
+function isKeyPair(value: unknown): value is CryptoKeyPair {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"privateKey" in value &&
+		"publicKey" in value
+	);
+}
+
+async function createKey(algorithm: "ES256" | "ML-DSA-44") {
+	if (algorithm === "ES256") {
+		const keyPair = await webcrypto.subtle.generateKey(
+			{ name: "ECDSA", namedCurve: "P-256" },
+			true,
+			["sign", "verify"],
+		);
+		const jwk = await webcrypto.subtle.exportKey("jwk", keyPair.publicKey);
+		return {
+			// RFC 9053 §7.1.1: an EC2 key (1: 2) for ES256 (3: -7) on P-256 (-1: 1).
+			cosePublicKey: new Map<number, CborValue>([
+				[1, 2],
+				[3, -7],
+				[-1, 1],
+				[-2, fromBase64Url(jwk.x!)],
+				[-3, fromBase64Url(jwk.y!)],
+			]),
+			sign: async (data: Uint8Array<ArrayBuffer>) =>
+				derSignature(
+					new Uint8Array(
+						await webcrypto.subtle.sign(
+							{ name: "ECDSA", hash: "SHA-256" },
+							keyPair.privateKey,
+							data,
+						),
+					),
+				),
+		};
+	}
 	const keyPair = await webcrypto.subtle.generateKey(
-		{ name: "ECDSA", namedCurve: "P-256" },
+		{ name: "ML-DSA-44" },
 		true,
 		["sign", "verify"],
 	);
+	if (!isKeyPair(keyPair)) throw new Error("ML-DSA-44 made no key pair");
 	const jwk = await webcrypto.subtle.exportKey("jwk", keyPair.publicKey);
+	if (!("pub" in jwk) || typeof jwk.pub !== "string") {
+		throw new Error("ML-DSA-44 public key exported without pub");
+	}
+	return {
+		// RFC 9964 §4: an AKP key (1: 7) for ML-DSA-44 (3: -48), raw public key in -1.
+		cosePublicKey: new Map<number, CborValue>([
+			[1, 7],
+			[3, -48],
+			[-1, fromBase64Url(jwk.pub)],
+		]),
+		sign: async (data: Uint8Array<ArrayBuffer>) =>
+			new Uint8Array(
+				await webcrypto.subtle.sign(
+					{ name: "ML-DSA-44" },
+					keyPair.privateKey,
+					data,
+				),
+			),
+	};
+}
+
+/**
+ * A software authenticator for one credential under `rpID`. It produces
+ * structurally valid `none` attestations and assertions (WebAuthn L3 7.1 and
+ * 7.2) with an ES256 or ML-DSA-44 key, with a counter that increases on every
+ * assertion.
+ */
+export async function createAuthenticator(
+	rpID: string,
+	algorithm: "ES256" | "ML-DSA-44" = "ES256",
+) {
+	const key = await createKey(algorithm);
 	const credentialId = webcrypto.getRandomValues(new Uint8Array(16));
 	const id = toBase64Url(credentialId);
 	const rpIdHash = sha256(new TextEncoder().encode(rpID));
-	const cosePublicKey = encodeCbor(
-		new Map<number, CborValue>([
-			[1, 2],
-			[3, -7],
-			[-1, 1],
-			[-2, fromBase64Url(jwk.x!)],
-			[-3, fromBase64Url(jwk.y!)],
-		]),
-	);
+	const cosePublicKey = encodeCbor(key.cosePublicKey);
 	let counter = 0;
 
 	const register = (
@@ -148,13 +205,7 @@ export async function createAuthenticator(rpID: string) {
 			ceremony.origin,
 		);
 		const signed = new Uint8Array([...authData, ...sha256(clientData)]);
-		const rawSignature = new Uint8Array(
-			await webcrypto.subtle.sign(
-				{ name: "ECDSA", hash: "SHA-256" },
-				keyPair.privateKey,
-				signed,
-			),
-		);
+		const signature = await key.sign(signed);
 		return {
 			id,
 			rawId: id,
@@ -162,7 +213,7 @@ export async function createAuthenticator(rpID: string) {
 			response: {
 				clientDataJSON: toBase64Url(clientData),
 				authenticatorData: toBase64Url(authData),
-				signature: toBase64Url(derSignature(rawSignature)),
+				signature: toBase64Url(signature),
 			},
 			clientExtensionResults: {},
 		};
