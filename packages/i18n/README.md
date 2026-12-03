@@ -1,6 +1,6 @@
 # Entro Auth i18n Plugin
 
-Internationalization plugin for [Entro Auth](https://www.better-auth.com) — translate error messages based on the detected locale.
+Internationalization plugin for [Entro Auth](https://auth.entro314.com) — translate error messages based on the detected locale.
 
 ## Installation
 
@@ -114,7 +114,7 @@ export const auth = entroAuth({
 
 ## Documentation
 
-For full documentation, visit [better-auth.com/docs/plugins/i18n](https://www.better-auth.com/docs/plugins/i18n).
+For full documentation, visit [auth.entro314.com/docs/plugins/i18n](https://auth.entro314.com/docs/plugins/i18n).
 
 ## License
 

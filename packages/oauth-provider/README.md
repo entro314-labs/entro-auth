@@ -1,6 +1,6 @@
 # Entro Auth OAuth Provider Plugin
 
-OAuth provider plugin for [Entro Auth](https://www.better-auth.com) — turn your application into an OAuth 2.0 provider.
+OAuth provider plugin for [Entro Auth](https://auth.entro314.com) — turn your application into an OAuth 2.0 provider.
 
 ## Installation
 
@@ -10,7 +10,7 @@ npm install @entro314labs/entro-auth-oauth-provider
 
 ## Documentation
 
-For full documentation, visit [better-auth.com/docs/plugins/oauth-provider](https://www.better-auth.com/docs/plugins/oauth-provider).
+For full documentation, visit [auth.entro314.com/docs/plugins/oauth-provider](https://auth.entro314.com/docs/plugins/oauth-provider).
 
 ## License
 

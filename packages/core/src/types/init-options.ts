@@ -1,5 +1,5 @@
+import type { CookieOptions } from "@entro314labs/entro-auth-call";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
-import type { CookieOptions } from "better-call";
 import type {
 	Dialect,
 	Kysely,
@@ -313,7 +313,7 @@ export type EntroAuthAdvancedOptions = {
 				 * @example ["cf-connecting-ip"]
 				 *
 				 * @default ["x-forwarded-for"]
-				 * @link https://www.better-auth.com/docs/concepts/rate-limit#connecting-ip-address
+				 * @link https://auth.entro314.com/docs/concepts/rate-limit#connecting-ip-address
 				 */
 				ipAddressHeaders?: string[];
 				/**
@@ -1474,8 +1474,8 @@ export type EntroAuthOptions = {
 	 * ```ts
 	 * trustedOrigins: async (request) => {
 	 *   return [
-	 *    "https://better-auth.com",
-	 *    "https://*.better-auth.com",
+	 *    "https://auth.entro314.com",
+	 *    "https://*.auth.entro314.com",
 	 *    request.headers.get("x-custom-origin")
 	 *   ];
 	 * }

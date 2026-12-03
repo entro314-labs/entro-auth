@@ -64,7 +64,10 @@
 		"packages/test-utils": {},
 		"packages/expo": {
 			// neverBundle externals: referenced in bundled output, not in source
-			"ignoreDependencies": ["@better-fetch/fetch", "better-call"]
+			"ignoreDependencies": [
+				"@entro314labs/entro-auth-fetch",
+				"@entro314labs/entro-auth-call"
+			]
 		}
 	},
 	"vitest": {

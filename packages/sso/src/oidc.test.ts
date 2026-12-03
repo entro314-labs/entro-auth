@@ -1,6 +1,6 @@
-import { betterFetch } from "@better-fetch/fetch";
 import { APIError } from "@entro314labs/entro-auth-core/error";
 import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { createAuthClient } from "@entro314labs/entro-auth/client";
 import { organization, twoFactor } from "@entro314labs/entro-auth/plugins";
 import { getTestInstance } from "@entro314labs/entro-auth/test";

@@ -2,11 +2,11 @@ import type { JWK } from "jose";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { assertType, beforeEach, describe, expect, it, test, vi } from "vitest";
 
-vi.mock("@better-fetch/fetch", () => ({
+vi.mock("@entro314labs/entro-auth-fetch", () => ({
 	betterFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 
 import { verifyProviderIdToken } from "../oauth2";
 import type { MicrosoftEntraIDProfile } from "./microsoft-entra-id";

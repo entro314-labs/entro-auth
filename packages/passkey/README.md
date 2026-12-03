@@ -47,7 +47,7 @@ export const authClient = createAuthClient({
 
 ## Documentation
 
-For more information, visit the [Entro Auth Passkey documentation](https://better-auth.com/docs/plugins/passkey).
+For more information, visit the [Entro Auth Passkey documentation](https://auth.entro314.com/docs/plugins/passkey).
 
 ## License
 

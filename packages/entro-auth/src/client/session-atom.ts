@@ -1,5 +1,8 @@
-import type { BetterFetch, BetterFetchError } from "@better-fetch/fetch";
 import type { EntroAuthClientOptions } from "@entro314labs/entro-auth-core";
+import type {
+	BetterFetch,
+	BetterFetchError,
+} from "@entro314labs/entro-auth-fetch";
 import { atom, onMount, STORE_UNMOUNT_DELAY } from "nanostores";
 import type { Session, User } from "../types";
 import { isJsonEqual, withEquality } from "./equality";

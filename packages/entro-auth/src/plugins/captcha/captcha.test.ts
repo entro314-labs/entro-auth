@@ -1,5 +1,5 @@
 import { runInNewContext } from "node:vm";
-import * as betterFetchModule from "@better-fetch/fetch";
+import * as betterFetchModule from "@entro314labs/entro-auth-fetch";
 import { checkBotId as vercelCheckBotId } from "botid/server";
 import { describe, expect, it, vi } from "vitest";
 import { getTestInstance } from "../../test-utils/test-instance";
@@ -11,7 +11,7 @@ import { CAPTCHA_CHALLENGE_PATH, readCaptchaChallengeMessage } from "./client";
 import { CAPTCHA_VERIFY_TIMEOUT_MS } from "./constants";
 import type { CaptchaOptions } from "./types";
 
-vi.mock("@better-fetch/fetch", async (importOriginal) => {
+vi.mock("@entro314labs/entro-auth-fetch", async (importOriginal) => {
 	const actual = (await importOriginal()) as typeof betterFetchModule;
 	return {
 		...actual,

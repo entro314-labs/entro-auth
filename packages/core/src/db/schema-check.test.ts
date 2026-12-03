@@ -25,7 +25,7 @@ const issuerDrift: SchemaFinding = {
 };
 
 /**
- * @see https://www.better-auth.com/docs/concepts/database#programmatic-migrations
+ * @see https://auth.entro314.com/docs/concepts/database#programmatic-migrations
  */
 describe("createSchemaCheck", () => {
 	/**

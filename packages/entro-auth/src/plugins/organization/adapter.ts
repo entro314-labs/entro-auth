@@ -1,5 +1,3 @@
-import { base64Url } from "@better-auth/utils/base64";
-import { createHash } from "@better-auth/utils/hash";
 import type {
 	AuthContext,
 	GenericEndpointContext,
@@ -13,7 +11,9 @@ import type {
 	WhereOperator,
 } from "@entro314labs/entro-auth-core/db/adapter";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
 import { filterOutputFields } from "@entro314labs/entro-auth-core/utils/db";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import { parseJSON } from "../../client/parser";
 import type { InferAdditionalFieldsFromPluginOptions } from "../../db";
 import type { Session, User } from "../../types";

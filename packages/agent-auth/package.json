@@ -63,13 +63,12 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@better-auth/utils": "catalog:",
     "@entro314labs/entro-auth-ciba": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-mcp": "workspace:*",
     "@entro314labs/entro-auth-oauth-provider": "workspace:*",
     "@entro314labs/entro-auth-passkey": "workspace:*",
-    "better-call": "catalog:",
+    "@entro314labs/entro-auth-call": "workspace:*",
     "@entro314labs/entro-auth": "workspace:*",
     "tsdown": "catalog:",
     "typescript": "catalog:"
@@ -77,6 +76,6 @@
   "peerDependencies": {
     "@entro314labs/entro-auth-core": "workspace:^",
     "@entro314labs/entro-auth": "workspace:^",
-    "better-call": "catalog:peer"
+    "@entro314labs/entro-auth-call": "workspace:^"
   }
 }

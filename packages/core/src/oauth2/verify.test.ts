@@ -1,4 +1,4 @@
-import { APIError } from "better-call";
+import { APIError } from "@entro314labs/entro-auth-call";
 import type { JWK } from "jose";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import {
@@ -11,6 +11,7 @@ import {
 	vi,
 } from "vitest";
 import { logger } from "../env";
+import { isAPIError } from "../utils/is-api-error";
 import {
 	createInsufficientScopeError,
 	isInsufficientScopeError,
@@ -112,7 +113,9 @@ describe("verifyBearerToken", () => {
 			await promise;
 			expect.unreachable();
 		} catch (error) {
-			expect(error).toBeInstanceOf(APIError);
+			// Some tests reset the module graph and import verify again, which loads a
+			// second copy of the call package; isAPIError accepts either copy.
+			expect(isAPIError(error)).toBe(true);
 			expect(error).toMatchObject({
 				status: "UNAUTHORIZED",
 				statusCode: 401,

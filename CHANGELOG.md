@@ -22,6 +22,10 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 
 ### Changed
 
+- `better-call`, `@better-fetch/fetch` and `@better-auth/utils` are vendored into this repository: `@entro314labs/entro-auth-call` (from better-call 1.4.6), `@entro314labs/entro-auth-fetch` (from @better-fetch/fetch 1.3.3) and `@entro314labs/entro-auth-core/utils/*` (from @better-auth/utils 0.5.1). They are released with the other packages. An application that imports `better-call` or `@better-fetch/fetch` itself has to import the new names: an `APIError` from `better-call` is not the class the library throws now.
+- Links in error messages, the error page, the CLI and the docs go to `https://auth.entro314.com` and its hosts (`dash.`, `kv.`, `mcp.`, `demo.`) instead of better-auth.com. The docs' infrastructure pages name the package `@entro314labs/entro-auth-infra`. The CLI's `ai` command installs its agent skills from this repository, which now carries `agent-auth-cli`, `agent-auth-mcp` and `agent-auth-connectors` from better-auth/agent-auth (`e89bd03`).
+- Upstream's blog posts, GitHub workflows, `CODEOWNERS` and labeler are removed; the workflows only ran in upstream's repository.
+
 - Node.js 24.7.0 or later is required on Node.js, for every package including the CLI (which required 22.12), and CI no longer runs Node.js 22. 24.7.0 is the first release whose Web Crypto API has ML-DSA.
 - The docs site documents one release line, this fork's. Upstream's site also serves its 1.6 and 1.7 docs, cloned from its release branches at build time; those are not versions of this fork, so they are not built, and `pnpm build` in `docs` no longer needs the network.
 

@@ -1,5 +1,4 @@
-import { base64 } from "@better-auth/utils/base64";
-import { createHash } from "@better-auth/utils/hash";
+import type { OpenAPIParameter } from "@entro314labs/entro-auth-call";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import {
@@ -10,6 +9,8 @@ import {
 	APIError,
 	BASE_ERROR_CODES,
 } from "@entro314labs/entro-auth-core/error";
+import { base64 } from "@entro314labs/entro-auth-core/utils/base64";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
 import {
 	freshSessionMiddleware,
@@ -33,7 +34,6 @@ import {
 	verifyAuthenticationResponse,
 	verifyRegistrationResponse,
 } from "@simplewebauthn/server";
-import type { OpenAPIParameter } from "better-call";
 import * as z from "zod";
 import { PASSKEY_ERROR_CODES } from "./error-codes";
 import {
@@ -1154,7 +1154,7 @@ export const verifyPasskeyAuthentication = (options: RequiredPassKeyOptions) =>
  * **client:**
  * `authClient.passkey.listUserPasskeys`
  *
- * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/passkey#api-method-passkey-list-user-passkeys)
+ * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/passkey#api-method-passkey-list-user-passkeys)
  */
 export const listPasskeys = createAuthEndpoint(
 	"/passkey/list-user-passkeys",
@@ -1221,7 +1221,7 @@ const deletePasskeyBodySchema = z.object({
  * **client:**
  * `authClient.passkey.deletePasskey`
  *
- * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/passkey#api-method-passkey-delete-passkey)
+ * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/passkey#api-method-passkey-delete-passkey)
  */
 export const deletePasskey = createAuthEndpoint(
 	"/passkey/delete-passkey",
@@ -1298,7 +1298,7 @@ const updatePassKeyBodySchema = z.object({
  * **client:**
  * `authClient.passkey.updatePasskey`
  *
- * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/passkey#api-method-passkey-update-passkey)
+ * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/passkey#api-method-passkey-update-passkey)
  */
 export const updatePasskey = createAuthEndpoint(
 	"/passkey/update-passkey",

@@ -1,5 +1,5 @@
-import type { BetterFetchPlugin } from "@better-fetch/fetch";
 import { isSafeUrlScheme } from "@entro314labs/entro-auth-core/utils/url";
+import type { BetterFetchPlugin } from "@entro314labs/entro-auth-fetch";
 
 export const redirectPlugin = {
 	id: "redirect",

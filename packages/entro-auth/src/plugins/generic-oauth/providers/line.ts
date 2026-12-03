@@ -1,5 +1,5 @@
-import { betterFetch } from "@better-fetch/fetch";
 import type { OAuth2Tokens } from "@entro314labs/entro-auth-core/oauth2";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { decodeJwt } from "jose";
 import type {
 	BaseOAuthProviderOptions,

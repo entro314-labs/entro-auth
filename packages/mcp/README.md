@@ -1,10 +1,10 @@
 # @entro314labs/entro-auth-mcp
 
-Model Context Protocol (MCP) plugin for [Entro Auth](https://www.better-auth.com).
+Model Context Protocol (MCP) plugin for [Entro Auth](https://auth.entro314.com).
 
 `mcp()` turns your Entro Auth app into an OAuth 2.1 authorization server and
 protected resource for MCP clients, built on
-[`@entro314labs/entro-auth-oauth-provider`](https://www.better-auth.com/docs/plugins/oauth-provider).
+[`@entro314labs/entro-auth-oauth-provider`](https://auth.entro314.com/docs/plugins/oauth-provider).
 It serves RFC 9728 protected resource metadata and binds issued tokens to the
 configured resource. Compose it with `cimd()` for the MCP 2026-07-28 Client ID
 Metadata Document flow, which pins CIMD draft-00 through an explicit metadata
@@ -42,4 +42,4 @@ export const auth = entroAuth({
 });
 ```
 
-See the [MCP plugin documentation](https://www.better-auth.com/docs/plugins/mcp).
+See the [MCP plugin documentation](https://auth.entro314.com/docs/plugins/mcp).

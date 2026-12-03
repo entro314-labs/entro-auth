@@ -1,3 +1,4 @@
+import { APIError } from "@entro314labs/entro-auth-call";
 import type {
 	AuthContext,
 	GenericEndpointContext,
@@ -9,7 +10,6 @@ import {
 	stripAccessTokenAuthorizationScheme,
 } from "@entro314labs/entro-auth/oauth2";
 import type { User } from "@entro314labs/entro-auth/types";
-import { APIError } from "better-call";
 import type { JWTPayload } from "jose";
 import { resolveAccessTokenClaims } from "./claims";
 import {

@@ -1,3 +1,4 @@
+import { APIError } from "@entro314labs/entro-auth-call";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
 import type {
@@ -16,7 +17,6 @@ import {
 	registerClientMetadataDocument,
 	resolveMetadataDocumentClientLists,
 } from "@entro314labs/entro-auth-oauth-provider/internal";
-import { APIError } from "better-call";
 import type { CimdMetadataResolverOptions, CimdOptions } from "./types";
 import {
 	validateCimdMetadata,

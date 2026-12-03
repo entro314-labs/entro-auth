@@ -1,5 +1,5 @@
-import { base32 } from "@better-auth/utils/base32";
-import { createOTP } from "@better-auth/utils/otp";
+import { base32 } from "@entro314labs/entro-auth-core/utils/base32";
+import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { convertSetCookieToCookie } from "../../test-utils/headers";
 import { getTestInstance } from "../../test-utils/test-instance";

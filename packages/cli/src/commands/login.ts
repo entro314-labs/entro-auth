@@ -10,7 +10,7 @@ import { Command } from "commander";
 import open from "open";
 import yoctoSpinner from "yocto-spinner";
 
-const DEMO_URL = "https://demo.better-auth.com";
+const DEMO_URL = "https://demo.auth.entro314.com";
 const TOKEN_FILE = path.join(os.homedir(), ".entro-auth", "token.json");
 // Login reports progress, not a result, so all of its output stays off stdout.
 const stderr = {

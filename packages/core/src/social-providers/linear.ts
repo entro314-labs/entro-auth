@@ -1,4 +1,4 @@
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import type { OAuthProvider, ProviderOptions } from "../oauth2";
 import {
 	createAuthorizationURL,

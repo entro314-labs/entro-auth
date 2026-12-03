@@ -122,7 +122,7 @@ export const createOrgRole = <O extends OrganizationOptions>(options: O) => {
 			if (!ac) {
 				ctx.context.logger.error(
 					`[Dynamic Access Control] The organization plugin is missing a pre-defined ac instance.`,
-					`\nPlease refer to the documentation here: https://better-auth.com/docs/plugins/organization#dynamic-access-control`,
+					`\nPlease refer to the documentation here: https://auth.entro314.com/docs/plugins/organization#dynamic-access-control`,
 				);
 				throw APIError.from(
 					"NOT_IMPLEMENTED",
@@ -898,7 +898,7 @@ export const updateOrgRole = <O extends OrganizationOptions>(options: O) => {
 			if (!ac) {
 				ctx.context.logger.error(
 					`[Dynamic Access Control] The organization plugin is missing a pre-defined ac instance.`,
-					`\nPlease refer to the documentation here: https://better-auth.com/docs/plugins/organization#dynamic-access-control`,
+					`\nPlease refer to the documentation here: https://auth.entro314.com/docs/plugins/organization#dynamic-access-control`,
 				);
 				throw APIError.from(
 					"NOT_IMPLEMENTED",

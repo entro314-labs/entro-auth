@@ -1,9 +1,11 @@
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { SpotifyProfile } from "./spotify";
 import { spotify } from "./spotify";
 
-vi.mock(import("@better-fetch/fetch"), () => ({ betterFetch: vi.fn() }));
+vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
+	betterFetch: vi.fn(),
+}));
 const mockedBetterFetch = vi.mocked(betterFetch);
 const credentials = {
 	clientId: "provider-client",

@@ -3,5 +3,13 @@
   "compilerOptions": {
     "lib": ["esnext", "dom", "dom.iterable"],
     "types": ["node"]
-  }
+  },
+  "references": [
+    {
+      "path": "../call/tsconfig.json"
+    },
+    {
+      "path": "../fetch/tsconfig.json"
+    }
+  ]
 }

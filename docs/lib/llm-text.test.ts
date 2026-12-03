@@ -17,10 +17,10 @@ describe("LLM routes", () => {
 	it("keeps the root index focused on discovery", () => {
 		const content = getRootLLMsIndex(docsVersions);
 
-		expect(content).toContain("https://better-auth.com/docs/llms.txt");
+		expect(content).toContain("https://auth.entro314.com/docs/llms.txt");
 		// One version: no index of an older or a beta line is advertised.
 		expect(content).not.toMatch(/\/docs\/[^/]+\/llms\.txt/);
-		expect(content).toContain("https://mcp.better-auth.com/mcp");
+		expect(content).toContain("https://mcp.auth.entro314.com/mcp");
 		expect(content).not.toContain("/llms.txt/docs/");
 	});
 
@@ -35,9 +35,9 @@ describe("LLM routes", () => {
 		expect(
 			getMarkdownPageUrl(
 				"/docs/introduction",
-				new URL("https://better-auth.com"),
+				new URL("https://auth.entro314.com"),
 			),
-		).toBe("https://better-auth.com/docs/introduction.md");
+		).toBe("https://auth.entro314.com/docs/introduction.md");
 		expect(getMarkdownPageUrl("/llms.txt")).toBe("/llms.txt");
 	});
 
@@ -173,6 +173,6 @@ interface ListUsers {}
 
 		expect(content).toContain("# Documentation Page Not Found");
 		expect(content).toContain("/docs/missing.md");
-		expect(content).toContain("https://better-auth.com/docs/llms.txt");
+		expect(content).toContain("https://auth.entro314.com/docs/llms.txt");
 	});
 });

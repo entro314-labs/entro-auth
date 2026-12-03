@@ -26,18 +26,41 @@
  * this script's output for the tree before it and the tree after it. The
  * steps are in BACKLOG.md under "Upstream sync".
  *
+ * Made this fork's own by `own` (see OWNED_PACKAGES and OWN_SITE):
+ * - better-call, @better-fetch/fetch and @better-auth/utils, which upstream
+ *   publishes from other repositories, are vendored here as
+ *   @entro314labs/entro-auth-call, @entro314labs/entro-auth-fetch and
+ *   @entro314labs/entro-auth-core/utils/*; imports and dependencies follow
+ * - addresses on better-auth.com and its service hosts point at this fork's
+ *   site, auth.entro314.com, and its hosts under it
+ *
  * Left as upstream wrote them, on purpose:
  * - packages published outside this monorepo (EXTERNAL_PACKAGES) and
  *   community packages such as @scope/better-auth or better-auth-harmony
- * - links to upstream's site, repository, npm page and social accounts
- * - history (UNTOUCHED_FILES); the CI workflows keep their
- *   `better-auth/better-auth` repository guards, so they do not run here
+ * - upstream's repository, npm page and social accounts
+ * - history (UNTOUCHED_FILES)
+ *
+ * Imported by another script, it runs nothing and exports its steps.
  */
 import { execFileSync } from "node:child_process";
 import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { posix } from "node:path";
+import { pathToFileURL } from "node:url";
 
 /** Paths this fork does not ship. */
 const STRIPPED_PATHS = [
+	// Upstream's company news and its GitHub automation, which is guarded to
+	// run in upstream's repository only.
+	"docs/content/blogs",
+	".github/workflows",
+	".github/actions",
+	".github/CODEOWNERS",
+	".github/labeler.yml",
+	".github/actionlint.yaml",
+	".github/zizmor.yml",
+	// Checks of those workflows.
+	"packages/release-tooling/test/release-workflows.test.ts",
+	"packages/release-tooling/turbo.json",
 	"packages/stripe",
 	"packages/scim",
 	"packages/electron",
@@ -113,10 +136,10 @@ const STRIPPED_PACKAGES = [
 ];
 
 /** @better-auth/* names that are not built from this monorepo. */
-const EXTERNAL_PACKAGES = ["utils", "infra", "cli", "jwt"];
+const EXTERNAL_PACKAGES = ["utils", "cli", "jwt"];
 
 /** Files whose content stays as upstream wrote it. */
-const UNTOUCHED_FILES = [
+export const UNTOUCHED_FILES = [
 	/(^|\/)CHANGELOG\.md$/,
 	/^pnpm-lock\.yaml$/,
 	/(^|\/)LICENSE(\.md)?$/,
@@ -282,7 +305,7 @@ const INSTALL_COMMAND =
 /** A bare package name among the words of a command. */
 const AS_A_WORD = /(?<![\w@/.-])entro-auth(?![\w./-])/g;
 
-function scope(text, file) {
+export function scope(text, file) {
 	let out = text
 		// @entro-auth/<name>, also with the slash escaped in a regex literal.
 		.replace(
@@ -405,6 +428,135 @@ function scope(text, file) {
 	return out;
 }
 
+/**
+ * Packages upstream publishes from repositories of its own, vendored here.
+ * `@better-auth/utils/<name>` became `@entro314labs/entro-auth-core/utils/<name>`,
+ * its root entry `@entro314labs/entro-auth-core/utils/webcrypto`.
+ */
+const OWNED_PACKAGES = {
+	"better-call": NPM_SCOPE + "/entro-auth-call",
+	"@better-fetch/fetch": NPM_SCOPE + "/entro-auth-fetch",
+};
+const CORE_UTILS = NPM_SCOPE + "/entro-auth-core/utils/";
+const OWNED_SPECIFIER =
+	/(["'`])(better-call|@better-fetch\/fetch|@better-auth\/utils)(\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*)?\1/g;
+/** Lines of pnpm-workspace.yaml that pin the vendored packages. */
+const OWNED_WORKSPACE_LINE =
+	/^[ \t]*(?:- )?'?(?:better-call|@better-fetch\/fetch|@better-auth\/utils)'?(?::.*)?\n|^[ \t]*# better-call has shipped.*\n/gm;
+
+/** Files where an owned package's name stands for a package outside this monorepo. */
+const NOT_OWNED_FILES = [/^packages\/cli\/test\/upgrade\.test\.ts$/];
+
+/** Where the CLI's `ai` command installs agent skills from and links to. */
+const OWN_REPOSITORY = "entro314-labs/entro-auth";
+
+/** This fork's site, which takes the place of better-auth.com. */
+const OWN_SITE = "auth.entro314.com";
+
+/** A module specifier of a vendored package, as this fork names it. */
+function ownSpecifier(name, subpath, file) {
+	if (name !== "@better-auth/utils")
+		return OWNED_PACKAGES[name] + (subpath ?? "");
+	const entry = subpath ? subpath.slice(1) : "webcrypto";
+	if (!file.startsWith("packages/core/src/")) return CORE_UTILS + entry;
+	// Inside the core package the utilities are its own modules.
+	const relative = posix.relative(
+		posix.dirname(file),
+		"packages/core/src/utils/" + entry,
+	);
+	return relative.startsWith(".") ? relative : "./" + relative;
+}
+
+/** Points a package.json at the vendored packages. */
+function ownDependencies(text, file) {
+	let section = null;
+	const out = text
+		.split("\n")
+		.filter((line) => !/^\s*"@better-auth\/utils": "[^"]*",?$/.test(line))
+		.map((line) => {
+			const opening =
+				/^\s*"(dependencies|devDependencies|peerDependencies|optionalDependencies)": \{/.exec(
+					line,
+				);
+			if (opening) {
+				section = opening[1];
+				return line;
+			}
+			if (/^\s*\},?$/.test(line)) section = null;
+			return line.replace(
+				/^(\s*)"(better-call|@better-fetch\/fetch)": "[^"]*"(,?)$/,
+				(_, indent, name, comma) =>
+					indent +
+					'"' +
+					OWNED_PACKAGES[name] +
+					'": "workspace:' +
+					(section === "peerDependencies" ? "^" : "*") +
+					'"' +
+					comma,
+			);
+		})
+		.join("\n")
+		// An entry that was last in its object leaves a trailing comma behind.
+		.replace(/,(\n[ \t]*\})/g, "$1");
+	if (
+		file === "packages/core/package.json" &&
+		!out.includes('"@noble/hashes"')
+	) {
+		// The utilities hash with @noble/hashes.
+		return out.replace(
+			/^(\s*)"dependencies": \{\n/m,
+			(opening, indent) => opening + indent + '  "@noble/hashes": "^2.4.0",\n',
+		);
+	}
+	return out;
+}
+
+/**
+ * The steps that make this fork independent of upstream's other packages and
+ * site; runs after `rename` and `scope`.
+ */
+export function own(text, file) {
+	let out = text;
+	if (/(^|\/)package\.json$/.test(file)) out = ownDependencies(out, file);
+	if (file === "pnpm-workspace.yaml")
+		out = out.replace(OWNED_WORKSPACE_LINE, "");
+	if (file === "packages/core/tsconfig.json" && !out.includes("../call/")) {
+		// The core package's types name the vendored packages' types.
+		out = out.replace(
+			/\n\}\n?$/,
+			',\n  "references": [\n    {\n      "path": "../call/tsconfig.json"\n    },\n    {\n      "path": "../fetch/tsconfig.json"\n    }\n  ]\n}\n',
+		);
+	}
+	if (file === "packages/cli/src/commands/ai.ts") {
+		// The agent-auth plugin and its skills are vendored here.
+		out = out
+			.replace('"better-auth/agent-auth"', '"' + OWN_REPOSITORY + '"')
+			.replaceAll(
+				"https://github.com/better-auth/agent-auth",
+				"https://github.com/" +
+					OWN_REPOSITORY +
+					"/tree/main/packages/agent-auth",
+			);
+	}
+	if (!NOT_OWNED_FILES.some((pattern) => pattern.test(file))) {
+		out = out.replace(
+			OWNED_SPECIFIER,
+			(_, quote, name, subpath) =>
+				quote + ownSpecifier(name, subpath, file) + quote,
+		);
+	}
+	return (
+		out
+			// A host under better-auth.com (dash., kv., mcp., *.) is kept as a host
+			// under OWN_SITE; mailboxes (`@better-auth.com`) are left alone.
+			.replace(
+				/(?<![\w@.*-])((?:(?:[a-z0-9-]+|\*)\.)*)better-auth\.com/g,
+				(_, hosts) =>
+					hosts === "" || hosts === "www." ? OWN_SITE : hosts + OWN_SITE,
+			)
+	);
+}
+
 function git(...args) {
 	return execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });
 }
@@ -413,7 +565,7 @@ function trackedFiles() {
 	return git("ls-files", "-z").split("\0").filter(Boolean);
 }
 
-function rename(text, inDocs) {
+export function rename(text, inDocs) {
 	const kept = [];
 	const patterns = inDocs ? [...PROTECTED, ...PROTECTED_IN_DOCS] : PROTECTED;
 	let out = text
@@ -471,96 +623,109 @@ function renameChangeset(text) {
 	return "---\n" + lines.join("\n") + "\n---\n" + text.slice(match[0].length);
 }
 
-// cspell:ignore unmatch
-for (const path of STRIPPED_PATHS) {
-	// Forced: the sync recipe stages upstream's tree first, and git will not
-	// otherwise remove a file whose staged content differs from HEAD.
-	git("rm", "-r", "-q", "-f", "--ignore-unmatch", "--", path);
-}
-for (const [from, to] of MOVED_FILES) {
-	if (!trackedFiles().includes(from)) continue;
-	git("rm", "-q", "-f", "--ignore-unmatch", "--", to);
-	git("mv", from, to);
-}
-const mainPackageFiles = trackedFiles().filter((file) =>
-	file.startsWith("packages/better-auth/"),
-);
-if (mainPackageFiles.length > 0) {
-	// The target can already hold untracked build output, where moving the
-	// whole directory would nest it. Move its entries one by one instead.
-	mkdirSync("packages/entro-auth", { recursive: true });
-	for (const entry of new Set(
-		mainPackageFiles.map((file) => file.split("/")[2]),
-	)) {
-		git("mv", "packages/better-auth/" + entry, "packages/entro-auth/" + entry);
+function main() {
+	// cspell:ignore unmatch
+	for (const path of STRIPPED_PATHS) {
+		// Forced: the sync recipe stages upstream's tree first, and git will not
+		// otherwise remove a file whose staged content differs from HEAD.
+		git("rm", "-r", "-q", "-f", "--ignore-unmatch", "--", path);
 	}
+	for (const [from, to] of MOVED_FILES) {
+		if (!trackedFiles().includes(from)) continue;
+		git("rm", "-q", "-f", "--ignore-unmatch", "--", to);
+		git("mv", from, to);
+	}
+	const mainPackageFiles = trackedFiles().filter((file) =>
+		file.startsWith("packages/better-auth/"),
+	);
+	if (mainPackageFiles.length > 0) {
+		// The target can already hold untracked build output, where moving the
+		// whole directory would nest it. Move its entries one by one instead.
+		mkdirSync("packages/entro-auth", { recursive: true });
+		for (const entry of new Set(
+			mainPackageFiles.map((file) => file.split("/")[2]),
+		)) {
+			git(
+				"mv",
+				"packages/better-auth/" + entry,
+				"packages/entro-auth/" + entry,
+			);
+		}
+	}
+
+	let changed = 0;
+	for (const file of trackedFiles()) {
+		if (UNTOUCHED_FILES.some((pattern) => pattern.test(file))) continue;
+		if (lstatSync(file).isSymbolicLink()) continue;
+		const buffer = readFileSync(file);
+		if (buffer.includes(0)) continue;
+		const before = buffer.toString("utf8");
+		let after = before;
+		if (/^\.changeset\/.+\.md$/.test(file)) {
+			after = renameChangeset(after);
+			if (after === null) {
+				git("rm", "-q", "-f", "--", file);
+				changed++;
+				continue;
+			}
+		}
+		if (/(^|\/)package\.json$/.test(file)) {
+			after = dropStrippedDependencies(after);
+		}
+		if (/(^|\/)tsconfig[^/]*\.json$/.test(file)) {
+			after = after.replace(STRIPPED_PROJECTS, "");
+		}
+		if (file === ".cspell/custom-words.txt" && !/^entro$/m.test(after)) {
+			after = after.replace(/\n*$/, "\nentro\n");
+		}
+		if (file === ".cspell/custom-words.txt" && !/^entro314labs$/m.test(after)) {
+			after = after.replace(/\n*$/, "\nentro314labs\n");
+		}
+		if (file === "packages/drizzle-adapter/src/drizzle-adapter.ts") {
+			// Moved up one directory by MOVED_FILES.
+			after = after.replaceAll(' from "../', ' from "./');
+		}
+		if (file === ".changeset/pre.json") {
+			// Prerelease mode lists every package's starting version.
+			after = dropStrippedDependencies(after).replace(
+				/^(\s*)"auth":/m,
+				'$1"@entro-auth/cli":',
+			);
+		}
+		if (file === "packages/cli/test/get-config.test.ts") {
+			// These fixtures only need some adapter to load a config through.
+			after = after
+				.replaceAll(
+					'import {prismaAdapter} from "better-auth/adapters/prisma";',
+					'import {drizzleAdapter} from "better-auth/adapters/drizzle";',
+				)
+				.replaceAll("prismaAdapter(", "drizzleAdapter(")
+				.replaceAll("PrismaClient", "DbClient")
+				.replaceAll("prismaDbClient", "dbClient");
+		}
+		if (file === "packages/cli/package.json") {
+			after = after.replace('"name": "auth"', '"name": "@entro-auth/cli"');
+		}
+		if (file === ".changeset/config.json") {
+			after = after.replace(/^\s*"auth",\n/m, (line) =>
+				line.replace('"auth"', '"@entro-auth/cli"'),
+			);
+			for (const name of STRIPPED_PACKAGES) {
+				after = after.replace(new RegExp('^\\s*"' + name + '",?\\n', "m"), "");
+			}
+		}
+		after = own(scope(rename(after, file.startsWith("docs/")), file), file);
+		if (after !== before) {
+			writeFileSync(file, after);
+			changed++;
+		}
+	}
+	console.log("entro-rename: " + changed + " files changed");
 }
 
-let changed = 0;
-for (const file of trackedFiles()) {
-	if (UNTOUCHED_FILES.some((pattern) => pattern.test(file))) continue;
-	if (lstatSync(file).isSymbolicLink()) continue;
-	const buffer = readFileSync(file);
-	if (buffer.includes(0)) continue;
-	const before = buffer.toString("utf8");
-	let after = before;
-	if (/^\.changeset\/.+\.md$/.test(file)) {
-		after = renameChangeset(after);
-		if (after === null) {
-			git("rm", "-q", "-f", "--", file);
-			changed++;
-			continue;
-		}
-	}
-	if (/(^|\/)package\.json$/.test(file)) {
-		after = dropStrippedDependencies(after);
-	}
-	if (/(^|\/)tsconfig[^/]*\.json$/.test(file)) {
-		after = after.replace(STRIPPED_PROJECTS, "");
-	}
-	if (file === ".cspell/custom-words.txt" && !/^entro$/m.test(after)) {
-		after = after.replace(/\n*$/, "\nentro\n");
-	}
-	if (file === ".cspell/custom-words.txt" && !/^entro314labs$/m.test(after)) {
-		after = after.replace(/\n*$/, "\nentro314labs\n");
-	}
-	if (file === "packages/drizzle-adapter/src/drizzle-adapter.ts") {
-		// Moved up one directory by MOVED_FILES.
-		after = after.replaceAll(' from "../', ' from "./');
-	}
-	if (file === ".changeset/pre.json") {
-		// Prerelease mode lists every package's starting version.
-		after = dropStrippedDependencies(after).replace(
-			/^(\s*)"auth":/m,
-			'$1"@entro-auth/cli":',
-		);
-	}
-	if (file === "packages/cli/test/get-config.test.ts") {
-		// These fixtures only need some adapter to load a config through.
-		after = after
-			.replaceAll(
-				'import {prismaAdapter} from "better-auth/adapters/prisma";',
-				'import {drizzleAdapter} from "better-auth/adapters/drizzle";',
-			)
-			.replaceAll("prismaAdapter(", "drizzleAdapter(")
-			.replaceAll("PrismaClient", "DbClient")
-			.replaceAll("prismaDbClient", "dbClient");
-	}
-	if (file === "packages/cli/package.json") {
-		after = after.replace('"name": "auth"', '"name": "@entro-auth/cli"');
-	}
-	if (file === ".changeset/config.json") {
-		after = after.replace(/^\s*"auth",\n/m, (line) =>
-			line.replace('"auth"', '"@entro-auth/cli"'),
-		);
-		for (const name of STRIPPED_PACKAGES) {
-			after = after.replace(new RegExp('^\\s*"' + name + '",?\\n', "m"), "");
-		}
-	}
-	after = scope(rename(after, file.startsWith("docs/")), file);
-	if (after !== before) {
-		writeFileSync(file, after);
-		changed++;
-	}
+if (
+	process.argv[1] &&
+	import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+	main();
 }
-console.log("entro-rename: " + changed + " files changed");

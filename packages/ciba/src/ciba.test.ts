@@ -1,7 +1,7 @@
-import { base64Url } from "@better-auth/utils/base64";
-import { createHash } from "@better-auth/utils/hash";
 import { getAuthTables } from "@entro314labs/entro-auth-core/db";
 import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
+import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import type {
 	OAuthActorClaim,
 	OAuthAuthenticationContext,

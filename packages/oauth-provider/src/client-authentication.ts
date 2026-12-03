@@ -1,6 +1,6 @@
+import { APIError } from "@entro314labs/entro-auth-call";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { decodeBasicCredentials } from "@entro314labs/entro-auth-core/oauth2";
-import { APIError } from "better-call";
 import {
 	getExtensionClientAuthenticationStrategy,
 	isExtensionTokenEndpointAuthMethod,

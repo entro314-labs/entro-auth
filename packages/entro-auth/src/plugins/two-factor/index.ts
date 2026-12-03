@@ -1,5 +1,3 @@
-import { createHMAC } from "@better-auth/utils/hmac";
-import { createOTP } from "@better-auth/utils/otp";
 import type {
 	EntroAuthPlugin,
 	GenericEndpointContext,
@@ -16,6 +14,8 @@ import {
 	getImplicitAccountLink,
 	setPendingSecondFactorUser,
 } from "@entro314labs/entro-auth-core/utils/auth-completion";
+import { createHMAC } from "@entro314labs/entro-auth-core/utils/hmac";
+import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
 import { appendQueryParams } from "@entro314labs/entro-auth-core/utils/url";
 import * as z from "zod";
 import {
@@ -308,7 +308,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 			 * **client:**
 			 * `authClient.twoFactor.enable`
 			 *
-			 * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/2fa#api-method-two-factor-enable)
+			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/2fa#api-method-two-factor-enable)
 			 */
 			enableTwoFactor: createAuthEndpoint(
 				"/two-factor/enable",
@@ -657,7 +657,7 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 			 * **client:**
 			 * `authClient.twoFactor.disable`
 			 *
-			 * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/2fa#api-method-two-factor-disable)
+			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/2fa#api-method-two-factor-disable)
 			 */
 			disableTwoFactor: createAuthEndpoint(
 				"/two-factor/disable",

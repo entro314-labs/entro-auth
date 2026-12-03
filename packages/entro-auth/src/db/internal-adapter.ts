@@ -1,4 +1,3 @@
-import { createHash } from "@better-auth/utils/hash";
 import type {
 	AuthContext,
 	EntroAuthOptions,
@@ -26,6 +25,7 @@ import {
 	BASE_ERROR_CODES,
 	EntroAuthError,
 } from "@entro314labs/entro-auth-core/error";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import { generateId } from "@entro314labs/entro-auth-core/utils/id";
 import { getIP } from "@entro314labs/entro-auth-core/utils/ip";
 import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";

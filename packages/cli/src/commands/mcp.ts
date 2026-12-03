@@ -2,7 +2,7 @@ import { execSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { base64 } from "@better-auth/utils/base64";
+import { base64 } from "@entro314labs/entro-auth-core/utils/base64";
 import chalk from "chalk";
 import { Command } from "commander";
 
@@ -14,7 +14,7 @@ interface MCPOptions {
 	manual?: boolean;
 }
 
-const REMOTE_MCP_URL = "https://mcp.better-auth.com/mcp";
+const REMOTE_MCP_URL = "https://mcp.auth.entro314.com/mcp";
 
 async function mcpAction(options: MCPOptions) {
 	if (options.cursor) {

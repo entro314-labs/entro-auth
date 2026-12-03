@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { passkey } from ".";
 
 /**
- * @see https://better-auth.com/docs/concepts/database#database-hooks
+ * @see https://auth.entro314.com/docs/concepts/database#database-hooks
  */
 describe("passkey challenges vetoed by a verification hook", () => {
 	async function setup() {

@@ -23,7 +23,7 @@ export const metadata: Metadata = createMetadata({
 			"application/rss+xml": [
 				{
 					title: "Entro Auth Blog",
-					url: "https://better-auth.com/blog/rss.xml",
+					url: "https://auth.entro314.com/blog/rss.xml",
 				},
 			],
 		},

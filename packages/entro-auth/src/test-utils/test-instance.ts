@@ -1,11 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
-import type { SuccessContext } from "@better-fetch/fetch";
 import type {
 	Awaitable,
 	EntroAuthClientOptions,
 	EntroAuthOptions,
 } from "@entro314labs/entro-auth-core";
+import type { SuccessContext } from "@entro314labs/entro-auth-fetch";
 import { sql } from "kysely";
 import { afterAll } from "vitest";
 import { entroAuth } from "../auth/full";

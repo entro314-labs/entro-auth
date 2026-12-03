@@ -1,4 +1,4 @@
-import { APIError } from "better-call";
+import { APIError } from "@entro314labs/entro-auth-call";
 import type {
 	JSONWebKeySet,
 	JWTPayload,

@@ -1,10 +1,10 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 
-vi.mock(import("@better-fetch/fetch"), () => ({
+vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
 	betterFetch: vi.fn(),
 }));
 
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import type { RobloxProfile } from "./roblox";
 import { roblox } from "./roblox";
 

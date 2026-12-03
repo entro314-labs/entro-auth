@@ -1,9 +1,11 @@
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { assertType, expect, expectTypeOf, it, vi } from "vitest";
 import type { GitlabProfile } from "./gitlab";
 import { gitlab } from "./gitlab";
 
-vi.mock(import("@better-fetch/fetch"), () => ({ betterFetch: vi.fn() }));
+vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
+	betterFetch: vi.fn(),
+}));
 
 /**
  * @see https://docs.gitlab.com/api/users/#retrieve-the-current-user

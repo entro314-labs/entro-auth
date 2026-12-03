@@ -155,7 +155,7 @@ export interface CimdMetadataResolverOptions {
 	 * Accepts a number of seconds or a duration string (e.g. `"6h"`), at most
 	 * 24 hours.
 	 *
-	 * @see https://www.better-auth.com/docs/plugins/cimd#transient-refresh-failures
+	 * @see https://auth.entro314.com/docs/plugins/cimd#transient-refresh-failures
 	 * @see https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-6.1
 	 */
 	metadataStaleIfError?: number | string;

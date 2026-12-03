@@ -1,3 +1,4 @@
+import { APIError } from "@entro314labs/entro-auth-call";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import { isAPIError } from "@entro314labs/entro-auth-core/utils/is-api-error";
@@ -9,7 +10,6 @@ import type {
 } from "@entro314labs/entro-auth-oauth-provider";
 import { getExtensionClientMetadataFields } from "@entro314labs/entro-auth-oauth-provider/internal";
 import { toExpJWT } from "@entro314labs/entro-auth/plugins";
-import { APIError } from "better-call";
 import type { MetadataDocumentResponseCacheHeaders } from "./client-store";
 import {
 	assertClientIdUrlFetchable,

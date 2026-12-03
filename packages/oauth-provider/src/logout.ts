@@ -1,4 +1,4 @@
-import { createHash } from "@better-auth/utils/hash";
+import { APIError } from "@entro314labs/entro-auth-call";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import {
 	defineRequestState,
@@ -6,13 +6,13 @@ import {
 	hasRequestState,
 } from "@entro314labs/entro-auth-core/context";
 import { isBrowserFetchRequest } from "@entro314labs/entro-auth-core/utils/fetch-metadata";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import { INSECURE_REDIRECT_URI_MESSAGE } from "@entro314labs/entro-auth-core/utils/redirect-uri";
 import { deleteSessionCookie } from "@entro314labs/entro-auth/cookies";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import { getJwks } from "@entro314labs/entro-auth/oauth2";
 import { resolveSigningKey, signJWT } from "@entro314labs/entro-auth/plugins";
 import type { Session } from "@entro314labs/entro-auth/types";
-import { APIError } from "better-call";
 import type { JWTPayload } from "jose";
 import { compactVerify, createLocalJWKSet, decodeJwt } from "jose";
 import type { OAuthRedirectResult } from "./authorize";

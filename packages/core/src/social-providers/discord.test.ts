@@ -1,9 +1,11 @@
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { assertType, expect, expectTypeOf, it, vi } from "vitest";
 import type { DiscordProfile } from "./discord";
 import { discord } from "./discord";
 
-vi.mock(import("@better-fetch/fetch"), () => ({ betterFetch: vi.fn() }));
+vi.mock(import("@entro314labs/entro-auth-fetch"), () => ({
+	betterFetch: vi.fn(),
+}));
 
 /**
  * @see https://docs.discord.com/developers/resources/user#user-object

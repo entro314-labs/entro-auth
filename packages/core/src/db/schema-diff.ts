@@ -161,7 +161,7 @@ export function formatSchemaFinding(
 		case "unexpected-required-column": {
 			const issuer =
 				finding.column === "issuer"
-					? " If this column came from Entro Auth 1.7.0 through 1.7.2, follow the upgrade guide before removing it: https://www.better-auth.com/docs/guides/1-7-upgrade-guide"
+					? " If this column came from Entro Auth 1.7.0 through 1.7.2, follow the upgrade guide before removing it: https://auth.entro314.com/docs/guides/1-7-upgrade-guide"
 					: "";
 			return `Column "${finding.column}" on table "${finding.table}" is required but Entro Auth never writes it, so every insert into "${finding.table}" fails. ${relaxHint[source]}${issuer}`;
 		}
@@ -236,7 +236,7 @@ function formatSchemaMismatch(
 		sections.push(
 			"  note: If this column came from Entro Auth 1.7.0 through 1.7.2,\n" +
 				"        follow the upgrade guide before removing it:\n" +
-				"        https://www.better-auth.com/docs/guides/1-7-upgrade-guide",
+				"        https://auth.entro314.com/docs/guides/1-7-upgrade-guide",
 		);
 	}
 	return sections.join("\n\n");

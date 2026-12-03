@@ -1,5 +1,4 @@
 import { DatabaseSync } from "node:sqlite";
-import { betterFetch } from "@better-fetch/fetch";
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { runWithEndpointContext } from "@entro314labs/entro-auth-core/context";
 import { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
@@ -25,6 +24,7 @@ import {
 	vk,
 	zoom,
 } from "@entro314labs/entro-auth-core/social-providers";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";

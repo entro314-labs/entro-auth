@@ -60,7 +60,6 @@
     "@babel/core": "^8.1.4",
     "@babel/preset-react": "^8.0.1",
     "@babel/preset-typescript": "^8.0.7",
-    "@better-auth/utils": "catalog:",
     "@clack/prompts": "^1.9.0",
     "@entro314labs/entro-auth": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",

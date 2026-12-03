@@ -1,4 +1,4 @@
-import { base64Url } from "@better-auth/utils/base64";
+import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
 import {
 	exportJWK,
 	generateKeyPair,

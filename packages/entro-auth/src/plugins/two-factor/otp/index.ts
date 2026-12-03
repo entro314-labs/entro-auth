@@ -463,7 +463,7 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 			 * **client:**
 			 * `authClient.twoFactor.sendOtp`
 			 *
-			 * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/2fa#api-method-two-factor-send-otp)
+			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/2fa#api-method-two-factor-send-otp)
 			 */
 			sendTwoFactorOTP: send2FaOTP,
 			/**
@@ -479,7 +479,7 @@ export const otp2fa = (options?: OTPOptions | undefined) => {
 			 * **client:**
 			 * `authClient.twoFactor.verifyOtp`
 			 *
-			 * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/2fa#api-method-two-factor-verify-otp)
+			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/2fa#api-method-two-factor-verify-otp)
 			 */
 			verifyTwoFactorOTP: verifyOTP,
 		},

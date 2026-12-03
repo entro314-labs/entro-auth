@@ -70,7 +70,7 @@
     }
   },
   "devDependencies": {
-    "better-call": "catalog:",
+    "@entro314labs/entro-auth-call": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth": "workspace:*",
     "@entro314labs/entro-auth-api-key": "workspace:*",
@@ -80,7 +80,7 @@
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "better-call": "catalog:peer",
+    "@entro314labs/entro-auth-call": "workspace:^",
     "@entro314labs/entro-auth-core": "workspace:^",
     "@entro314labs/entro-auth": "workspace:^"
   }

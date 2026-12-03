@@ -1,4 +1,4 @@
-import type { BetterFetchOption } from "@better-fetch/fetch";
+import type { BetterFetchOption } from "@entro314labs/entro-auth-fetch";
 import { EntroAuthError } from "../error";
 import type { AwaitableFunction } from "../types";
 import { appendQueryParams } from "../utils/url";

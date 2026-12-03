@@ -1,8 +1,8 @@
-import { createHash } from "@better-auth/utils/hash";
-import { betterFetch } from "@better-fetch/fetch";
 import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
 import { getCurrentAuthEndpointContext } from "@entro314labs/entro-auth-core/context";
 import { defineErrorCodes } from "@entro314labs/entro-auth-core/utils/error-codes";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { APIError } from "../../api";
 import { isAPIError } from "../../utils/is-api-error";
 import { PACKAGE_VERSION } from "../../version";

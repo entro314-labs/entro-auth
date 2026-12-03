@@ -35,7 +35,7 @@ export function InferAuth<O extends { options: EntroAuthOptions }>() {
 	return {} as O["options"];
 }
 
-export type * from "@better-fetch/fetch";
+export type * from "@entro314labs/entro-auth-fetch";
 //#region Necessary re-exports
 export type * from "@entro314labs/entro-auth-core/db";
 export type { DBPrimitive } from "@entro314labs/entro-auth-core/db";

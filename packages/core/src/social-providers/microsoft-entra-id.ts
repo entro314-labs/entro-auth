@@ -1,5 +1,4 @@
-import { base64 } from "@better-auth/utils/base64";
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { decodeJwt, importJWK } from "jose";
 import { logger } from "../env";
 import { APIError, EntroAuthError } from "../error";
@@ -17,6 +16,7 @@ import {
 	validateAuthorizationCode,
 } from "../oauth2";
 import { fetchRefusingRedirects } from "../oauth2/reject-redirects";
+import { base64 } from "../utils/base64";
 
 /**
  * Microsoft's fixed tenant id for personal (consumer) Microsoft accounts. Every

@@ -1,6 +1,4 @@
-import { base64Url } from "@better-auth/utils/base64";
-import { binary } from "@better-auth/utils/binary";
-import { createHMAC } from "@better-auth/utils/hmac";
+import type { CookieOptions } from "@entro314labs/entro-auth-call";
 import type {
 	Awaitable,
 	CookieCachePayload,
@@ -11,9 +9,11 @@ import type {
 } from "@entro314labs/entro-auth-core";
 import { env, isProduction } from "@entro314labs/entro-auth-core/env";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
+import { binary } from "@entro314labs/entro-auth-core/utils/binary";
 import { filterOutputFields } from "@entro314labs/entro-auth-core/utils/db";
+import { createHMAC } from "@entro314labs/entro-auth-core/utils/hmac";
 import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
-import type { CookieOptions } from "better-call";
 import type { JSONWebKeySet, JWTPayload } from "jose";
 import { shouldBindAccountCookieToSessionUser } from "../context/store-capabilities";
 import {

@@ -1,9 +1,9 @@
+import { kAPIErrorHeaderSymbol } from "@entro314labs/entro-auth-call";
 import {
 	createAuthEndpoint,
 	createAuthMiddleware,
 } from "@entro314labs/entro-auth-core/api";
 import { APIError } from "@entro314labs/entro-auth-core/error";
-import { kAPIErrorHeaderSymbol } from "better-call";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import { init } from "../context/init";

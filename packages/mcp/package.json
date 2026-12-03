@@ -66,12 +66,12 @@
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/server": "2.4.0",
     "@entro314labs/entro-auth": "workspace:*",
-    "better-call": "catalog:",
+    "@entro314labs/entro-auth-call": "workspace:*",
     "tsdown": "catalog:"
   },
   "peerDependencies": {
     "@entro314labs/entro-auth-core": "workspace:^",
     "@entro314labs/entro-auth": "workspace:^",
-    "better-call": "catalog:peer"
+    "@entro314labs/entro-auth-call": "workspace:^"
   }
 }

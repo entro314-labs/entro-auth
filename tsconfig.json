@@ -28,7 +28,13 @@
       "path": "./packages/cimd/tsconfig.json"
     },
     {
+      "path": "./packages/call/tsconfig.json"
+    },
+    {
       "path": "./packages/core/tsconfig.json"
+    },
+    {
+      "path": "./packages/fetch/tsconfig.json"
     },
     {
       "path": "./packages/expo/tsconfig.json"

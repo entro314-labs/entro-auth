@@ -1,4 +1,3 @@
-import { betterFetch } from "@better-fetch/fetch";
 import type {
 	AuthContext,
 	EntroAuthPlugin,
@@ -28,6 +27,7 @@ import {
 	createDpopFetch,
 	deriveDpopKeyJkt,
 } from "@entro314labs/entro-auth-core/oauth2/dpop-client";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import type { JWTPayload } from "jose";
 import { createRemoteJWKSet, decodeJwt } from "jose";
 import { PACKAGE_VERSION } from "../../version";

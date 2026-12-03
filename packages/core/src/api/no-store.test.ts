@@ -1,4 +1,4 @@
-import { APIError, kAPIErrorHeaderSymbol } from "better-call";
+import { APIError, kAPIErrorHeaderSymbol } from "@entro314labs/entro-auth-call";
 import { describe, expect, it } from "vitest";
 import { createAuthEndpoint } from "./index";
 

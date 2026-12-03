@@ -137,7 +137,7 @@ New features start with discussion. Open a [feature request](https://github.com/
 ### Social Provider Integrations
 
 New social providers that can be supported by the
-[Generic OAuth plugin](https://www.better-auth.com/docs/plugins/generic-oauth)
+[Generic OAuth plugin](https://auth.entro314.com/docs/plugins/generic-oauth)
 default to a community-maintained helper. Entro Auth prioritizes extensibility
 over maintaining the details of every provider integration.
 Adding a provider to this repository is an ongoing maintenance commitment and
@@ -159,7 +159,7 @@ Auth will maintain the integration.
 
 Community helpers can be developed and published independently. They may be
 submitted for listing in the
-[Other Social Providers](https://www.better-auth.com/docs/authentication/other-social-providers#community-provider-helpers)
+[Other Social Providers](https://auth.entro314.com/docs/authentication/other-social-providers#community-provider-helpers)
 documentation. A listing must identify the package, repository, documentation,
 maintainer, supported Entro Auth versions, and relevant tests. Helpers must use
 Entro Auth's public APIs and document their callback URL, scopes, and token

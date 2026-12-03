@@ -1,13 +1,13 @@
 import type {
-	BetterFetchError,
-	BetterFetchResponse,
-} from "@better-fetch/fetch";
-import type {
 	ClientFetchOption,
 	EntroAuthClientOptions,
 } from "@entro314labs/entro-auth-core";
 import type { BASE_ERROR_CODES } from "@entro314labs/entro-auth-core/error";
 import { capitalizeFirstLetter } from "@entro314labs/entro-auth-core/utils/string";
+import type {
+	BetterFetchError,
+	BetterFetchResponse,
+} from "@entro314labs/entro-auth-fetch";
 import type { DeepReadonly, Ref, WatchSource } from "vue";
 import type { PrettifyDeep, UnionToIntersection } from "../../types/helper";
 import { trimTrailingSlashes } from "../../utils/url";
@@ -214,7 +214,7 @@ export function createAuthClient<Option extends EntroAuthClientOptions>(
 	return proxy as VueAuthClient<Option>;
 }
 
-export type * from "@better-fetch/fetch";
+export type * from "@entro314labs/entro-auth-fetch";
 export type * from "nanostores";
 export type * from "../../types/helper";
 export type { UnionToIntersection } from "../../types/helper";

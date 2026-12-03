@@ -506,15 +506,14 @@
     }
   },
   "dependencies": {
-    "@better-auth/utils": "catalog:",
-    "@better-fetch/fetch": "catalog:",
+    "@entro314labs/entro-auth-fetch": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-drizzle-adapter": "workspace:*",
     "@entro314labs/entro-auth-kysely-adapter": "workspace:*",
     "@entro314labs/entro-auth-memory-adapter": "workspace:*",
     "@noble/ciphers": "^2.4.0",
     "@noble/hashes": "^2.4.0",
-    "better-call": "catalog:",
+    "@entro314labs/entro-auth-call": "workspace:*",
     "defu": "^6.1.7",
     "jose": "^6.2.18",
     "kysely": "catalog:",

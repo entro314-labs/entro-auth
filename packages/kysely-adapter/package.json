@@ -52,7 +52,6 @@
     }
   },
   "peerDependencies": {
-    "@better-auth/utils": "catalog:peer",
     "@entro314labs/entro-auth-core": "workspace:^",
     "kysely": "catalog:"
   },
@@ -62,7 +61,6 @@
     }
   },
   "devDependencies": {
-    "@better-auth/utils": "catalog:",
     "@cloudflare/workers-types": "^5.20261129.1",
     "@entro314labs/entro-auth-core": "workspace:*",
     "@types/pg": "^8.23.1",

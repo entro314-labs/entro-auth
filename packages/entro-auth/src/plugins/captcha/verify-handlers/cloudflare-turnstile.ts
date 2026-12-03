@@ -1,5 +1,5 @@
-import { betterFetch } from "@better-fetch/fetch";
 import type { InternalLogger } from "@entro314labs/entro-auth-core/env";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { middlewareResponse } from "../../../utils/middleware-response";
 import { CAPTCHA_VERIFY_TIMEOUT_MS } from "../constants";
 import { EXTERNAL_ERROR_CODES, INTERNAL_ERROR_CODES } from "../error-codes";

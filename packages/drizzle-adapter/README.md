@@ -1,6 +1,6 @@
 # Entro Auth Drizzle Adapter
 
-Drizzle ORM adapter for [Entro Auth](https://www.better-auth.com).
+Drizzle ORM adapter for [Entro Auth](https://auth.entro314.com).
 
 ## Installation
 
@@ -10,7 +10,7 @@ npm install @entro314labs/entro-auth-drizzle-adapter
 
 ## Documentation
 
-For full documentation, visit [better-auth.com/docs/adapters/drizzle](https://www.better-auth.com/docs/adapters/drizzle).
+For full documentation, visit [auth.entro314.com/docs/adapters/drizzle](https://auth.entro314.com/docs/adapters/drizzle).
 
 ## License
 

@@ -1,11 +1,11 @@
-import { base64Url } from "@better-auth/utils/base64";
-import { createHash } from "@better-auth/utils/hash";
 import type {
 	EntroAuthPlugin,
 	HookEndpointContext,
 } from "@entro314labs/entro-auth-core";
 import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
+import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import { getIP } from "@entro314labs/entro-auth-core/utils/ip";
 import { APIError } from "@entro314labs/entro-auth/api";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
@@ -289,7 +289,7 @@ export function apiKey(
 			 * **client:**
 			 * `authClient.apiKey.create`
 			 *
-			 * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/api-key#api-method-api-key-create)
+			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/api-key#api-method-api-key-create)
 			 */
 			createApiKey: routes.createApiKey,
 			/**
@@ -302,7 +302,7 @@ export function apiKey(
 			 * **server:**
 			 * `auth.api.verifyApiKey`
 			 *
-			 * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/api-key#api-method-api-key-verify)
+			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/api-key#api-method-api-key-verify)
 			 */
 			verifyApiKey: routes.verifyApiKey,
 			/**
@@ -318,7 +318,7 @@ export function apiKey(
 			 * **client:**
 			 * `authClient.apiKey.get`
 			 *
-			 * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/api-key#api-method-api-key-get)
+			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/api-key#api-method-api-key-get)
 			 */
 			getApiKey: routes.getApiKey,
 			/**
@@ -334,7 +334,7 @@ export function apiKey(
 			 * **client:**
 			 * `authClient.apiKey.update`
 			 *
-			 * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/api-key#api-method-api-key-update)
+			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/api-key#api-method-api-key-update)
 			 */
 			updateApiKey: routes.updateApiKey,
 			/**
@@ -350,7 +350,7 @@ export function apiKey(
 			 * **client:**
 			 * `authClient.apiKey.delete`
 			 *
-			 * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/api-key#api-method-api-key-delete)
+			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/api-key#api-method-api-key-delete)
 			 */
 			deleteApiKey: routes.deleteApiKey,
 			/**
@@ -366,7 +366,7 @@ export function apiKey(
 			 * **client:**
 			 * `authClient.apiKey.list`
 			 *
-			 * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/api-key#api-method-api-key-list)
+			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/api-key#api-method-api-key-list)
 			 */
 			listApiKeys: routes.listApiKeys,
 			/**
@@ -379,7 +379,7 @@ export function apiKey(
 			 * **server:**
 			 * `auth.api.deleteAllExpiredApiKeys`
 			 *
-			 * @see [Read our docs to learn more.](https://better-auth.com/docs/plugins/api-key#api-method-api-key-delete-all-expired-api-keys)
+			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/api-key#api-method-api-key-delete-all-expired-api-keys)
 			 */
 			deleteAllExpiredApiKeys: routes.deleteAllExpiredApiKeys,
 		},

@@ -1,4 +1,4 @@
-import { base64Url } from "@better-auth/utils/base64";
+import { base64Url } from "../utils/base64";
 import type { OAuth2Tokens } from "./oauth-provider";
 
 /**

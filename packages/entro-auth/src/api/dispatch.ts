@@ -1,4 +1,13 @@
 import type {
+	Endpoint,
+	EndpointContext,
+	InputContext,
+} from "@entro314labs/entro-auth-call";
+import {
+	kAPIErrorHeaderSymbol,
+	toResponse,
+} from "@entro314labs/entro-auth-call";
+import type {
 	AuthContext,
 	HookEndpointContext,
 } from "@entro314labs/entro-auth-core";
@@ -14,8 +23,6 @@ import {
 	createWithSpan,
 } from "@entro314labs/entro-auth-core/instrumentation";
 import { getInternalAuthCompletion } from "@entro314labs/entro-auth-core/utils/auth-completion";
-import type { Endpoint, EndpointContext, InputContext } from "better-call";
-import { kAPIErrorHeaderSymbol, toResponse } from "better-call";
 import { createDefu } from "defu";
 import { isAPIError } from "../utils/is-api-error";
 import { isRequestLike } from "../utils/url";

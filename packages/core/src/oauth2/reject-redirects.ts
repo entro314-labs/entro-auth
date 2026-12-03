@@ -1,6 +1,6 @@
 // cspell:ignore workerd
-import type { BetterFetchOption } from "@better-fetch/fetch";
-import { betterFetch } from "@better-fetch/fetch";
+import type { BetterFetchOption } from "@entro314labs/entro-auth-fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { EntroAuthError } from "../error";
 
 const httpRedirectStatuses = new Set([301, 302, 303, 307, 308]);

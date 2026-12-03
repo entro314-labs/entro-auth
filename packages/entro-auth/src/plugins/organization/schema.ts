@@ -1,6 +1,6 @@
+import type { Prettify } from "@entro314labs/entro-auth-call";
 import type { EntroAuthPluginDBSchema } from "@entro314labs/entro-auth-core/db";
 import { generateId } from "@entro314labs/entro-auth-core/utils/id";
-import type { Prettify } from "better-call";
 import * as z from "zod";
 import type {
 	FieldAttributeToObject,

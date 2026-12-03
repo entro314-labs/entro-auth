@@ -82,7 +82,7 @@
     "@entro314labs/entro-auth-oauth-provider": "workspace:*",
     "@types/body-parser": "^2.2.0",
     "@types/express": "^5.0.6",
-    "better-call": "catalog:",
+    "@entro314labs/entro-auth-call": "workspace:*",
     "body-parser": "^2.4.0",
     "express": "^5.3.0",
     "kysely": "catalog:",
@@ -90,10 +90,9 @@
     "tsdown": "catalog:"
   },
   "peerDependencies": {
-    "@better-auth/utils": "catalog:peer",
-    "@better-fetch/fetch": "catalog:",
+    "@entro314labs/entro-auth-fetch": "workspace:^",
     "@entro314labs/entro-auth": "workspace:^",
     "@entro314labs/entro-auth-core": "workspace:^",
-    "better-call": "catalog:peer"
+    "@entro314labs/entro-auth-call": "workspace:^"
   }
 }

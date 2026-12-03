@@ -1,3 +1,9 @@
+import type {
+	Endpoint,
+	EndpointContext,
+	EndpointOptions,
+	InputContext,
+} from "@entro314labs/entro-auth-call";
 import type { AuthContext } from "@entro314labs/entro-auth-core";
 import type { RequestStateWeakMap } from "@entro314labs/entro-auth-core/context";
 import {
@@ -5,12 +11,6 @@ import {
 	runWithRequestState,
 } from "@entro314labs/entro-auth-core/context";
 import { APIError, EntroAuthError } from "@entro314labs/entro-auth-core/error";
-import type {
-	Endpoint,
-	EndpointContext,
-	EndpointOptions,
-	InputContext,
-} from "better-call";
 import {
 	pickSource,
 	resolveDynamicTrustedProxyHeaders,

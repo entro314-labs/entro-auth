@@ -56,7 +56,6 @@
   },
   "peerDependencies": {
     "@entro314labs/entro-auth-core": "workspace:^",
-    "@better-auth/utils": "catalog:peer",
     "drizzle-orm": ">=1.0.0-rc.6 <2.0.0"
   },
   "peerDependenciesMeta": {
@@ -66,7 +65,6 @@
   },
   "devDependencies": {
     "@entro314labs/entro-auth-core": "workspace:*",
-    "@better-auth/utils": "catalog:",
     "drizzle-orm": "1.0.0-rc.6",
     "tsdown": "catalog:",
     "typescript": "catalog:"

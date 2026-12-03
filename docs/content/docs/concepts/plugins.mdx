@@ -348,7 +348,7 @@ after: [
 
 You can add middleware to the server by passing a `middlewares` array. This array should contain middleware objects, each with a `path` and a `middleware` property. Unlike hooks, middleware only runs on `api` requests from a client. If the endpoint is invoked directly, the middleware will not run.
 
-The `path` can be either a string or a path matcher, using the same path-matching system as `better-call`.
+The `path` can be either a string or a path matcher, using the same path-matching system as `@entro314labs/entro-auth-call`.
 
 If you throw an `APIError` from the middleware or return a `Response` object, the request will be stopped, and the response will be sent to the client.
 
@@ -740,7 +740,7 @@ Entro Auth uses <Link href="https://better-fetch.vercel.app"> Better fetch </Lin
 ```ts title="client-plugin.ts"
 import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
 import type { myPlugin } from "./plugin";
-import type { BetterFetchOption } from "@better-fetch/fetch";
+import type { BetterFetchOption } from "@entro314labs/entro-auth-fetch";
 
 const myPluginClient = {
     id: "my-plugin",

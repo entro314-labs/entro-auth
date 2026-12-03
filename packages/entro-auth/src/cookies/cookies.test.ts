@@ -1,12 +1,12 @@
-import { base64Url } from "@better-auth/utils/base64";
-import { createHMAC } from "@better-auth/utils/hmac";
+import { serializeCookie } from "@entro314labs/entro-auth-call";
 import type { EntroAuthOptions } from "@entro314labs/entro-auth-core";
 import type { AuthEndpointContext } from "@entro314labs/entro-auth-core/context";
 import { runWithEndpointContext } from "@entro314labs/entro-auth-core/context";
 import { createLogger } from "@entro314labs/entro-auth-core/env";
 import type { GoogleProfile } from "@entro314labs/entro-auth-core/social-providers";
+import { base64Url } from "@entro314labs/entro-auth-core/utils/base64";
+import { createHMAC } from "@entro314labs/entro-auth-core/utils/hmac";
 import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
-import { serializeCookie } from "better-call";
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";

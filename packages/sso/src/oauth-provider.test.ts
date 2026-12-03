@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { betterFetch } from "@better-fetch/fetch";
+import { betterFetch } from "@entro314labs/entro-auth-fetch";
 import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
 import { oauthProviderClient } from "@entro314labs/entro-auth-oauth-provider/client";
 import { jwt } from "@entro314labs/entro-auth/plugins";

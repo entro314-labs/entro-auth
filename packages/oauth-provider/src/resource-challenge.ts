@@ -1,3 +1,4 @@
+import { APIError } from "@entro314labs/entro-auth-call";
 import { isAPIError, NO_STORE_HEADERS } from "@entro314labs/entro-auth/api";
 import type { ResourceRequestInput } from "@entro314labs/entro-auth/oauth2";
 import {
@@ -6,7 +7,6 @@ import {
 	isInsufficientScopeError,
 	parseAccessTokenAuthorization,
 } from "@entro314labs/entro-auth/oauth2";
-import { APIError } from "better-call";
 import { withExposedHeaders } from "./dpop";
 import { challengeHeaders } from "./utils";
 

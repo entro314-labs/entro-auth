@@ -47,12 +47,10 @@
     }
   },
   "peerDependencies": {
-    "@entro314labs/entro-auth-core": "workspace:^",
-    "@better-auth/utils": "catalog:peer"
+    "@entro314labs/entro-auth-core": "workspace:^"
   },
   "devDependencies": {
     "@entro314labs/entro-auth-core": "workspace:*",
-    "@better-auth/utils": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:"
   }
