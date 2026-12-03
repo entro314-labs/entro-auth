@@ -288,6 +288,36 @@ describe("jwt", async () => {
 				alg: "RS256",
 			},
 		},
+		{
+			keyPairConfig: {
+				alg: "ML-DSA-44",
+			},
+			expectedOutcome: {
+				ec: "AKP",
+				length: 1750,
+				alg: "ML-DSA-44",
+			},
+		},
+		{
+			keyPairConfig: {
+				alg: "ML-DSA-65",
+			},
+			expectedOutcome: {
+				ec: "AKP",
+				length: 2603,
+				alg: "ML-DSA-65",
+			},
+		},
+		{
+			keyPairConfig: {
+				alg: "ML-DSA-87",
+			},
+			expectedOutcome: {
+				ec: "AKP",
+				length: 3456,
+				alg: "ML-DSA-87",
+			},
+		},
 	];
 
 	for (const algorithm of algorithmsToTest) {
@@ -327,6 +357,7 @@ describe("jwt", async () => {
 						if (key.x) expect(key.x).toHaveLength(expectedOutcome.length);
 						if (key.y) expect(key.y).toHaveLength(expectedOutcome.length);
 						if (key.n) expect(key.n).toHaveLength(expectedOutcome.length);
+						if (key.pub) expect(key.pub).toHaveLength(expectedOutcome.length);
 					}
 
 					// Functional test (JWKS)
@@ -341,6 +372,8 @@ describe("jwt", async () => {
 						expect(jwks.keys.at(0)?.y).toHaveLength(expectedOutcome.length);
 					if (jwks.keys.at(0)?.n)
 						expect(jwks?.keys.at(0)?.n).toHaveLength(expectedOutcome.length);
+					if (jwks.keys.at(0)?.pub)
+						expect(jwks?.keys.at(0)?.pub).toHaveLength(expectedOutcome.length);
 				});
 
 				const client = createAuthClient({
@@ -442,6 +475,15 @@ describe.for([
 	},
 	{
 		alg: "RS256",
+	},
+	{
+		alg: "ML-DSA-44",
+	},
+	{
+		alg: "ML-DSA-65",
+	},
+	{
+		alg: "ML-DSA-87",
 	},
 ] as JWKOptions[])("signJWT - alg: $alg", async (keyPairConfig) => {
 	const { auth } = await getTestInstance({

@@ -546,6 +546,24 @@ jwt({
 
 * No additional properties
 
+#### ML-DSA-44, ML-DSA-65, ML-DSA-87
+
+ML-DSA ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)) is a post-quantum signature. The JWKS publishes these keys with `kty: "AKP"`.
+
+* No additional properties
+* Needs a runtime whose Web Crypto API supports ML-DSA: Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the `webcrypto_modern_algorithms` compatibility flag. On any other runtime the plugin refuses to start.
+* Every service that verifies the tokens needs an ML-DSA-capable JOSE library as well. To move them one at a time, keep a classical `keyPairConfig` and add ML-DSA to `keyPairConfigs`: both keys are published, and an OAuth protected resource can pin its tokens to ML-DSA with `signingAlgorithm`.
+* Tokens are large: an ML-DSA-65 signature alone is 3309 bytes, so a token is over 4 KB. With `sessionCookieCache`, the cookie is split across several cookies.
+
+```ts title="auth.ts"
+jwt({
+  jwks: {
+    keyPairConfig: { alg: "EdDSA" },
+    keyPairConfigs: [{ alg: "ML-DSA-65" }],
+  }
+})
+```
+
 ### Disable private key encryption
 
 By default, the private key is encrypted using AES256 GCM. You can disable this by setting the `disablePrivateKeyEncryption` option to `true`.

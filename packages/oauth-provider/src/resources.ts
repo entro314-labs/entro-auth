@@ -31,6 +31,9 @@ export const JWS_ALGORITHMS = [
 	"ES512",
 	"PS256",
 	"RS256",
+	"ML-DSA-44",
+	"ML-DSA-65",
+	"ML-DSA-87",
 ] as const;
 // Type-level guard: fails the typecheck if `JWS_ALGORITHMS` drifts from the
 // `JWSAlgorithms` union in the jwt plugin. Two-way assignment ensures the
