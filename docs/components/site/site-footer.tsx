@@ -24,7 +24,6 @@ export function SiteFooter() {
 				{
 					title: "Resources",
 					links: [
-						{ label: "Blog", href: "/blog" },
 						{ label: "Community", href: "/community" },
 						{ label: "AI resources", href: "/docs/ai-resources" },
 						{ label: "llms.txt", href: "/llms.txt" },

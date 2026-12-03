@@ -10,8 +10,7 @@ export const site = {
 /** The main navigation, shared by the header and the footer. */
 export const mainNav = [
 	{ value: "docs", label: "Docs", href: "/docs/introduction" },
+	{ value: "plugins", label: "Plugins", href: "/docs/plugins" },
 	{ value: "changelog", label: "Changelog", href: "/changelog" },
-	{ value: "blog", label: "Blog", href: "/blog" },
 	{ value: "community", label: "Community", href: "/community" },
-	{ value: "pricing", label: "Pricing", href: "/pricing" },
 ] as const;

@@ -1,26 +1,83 @@
-/** What Entro Auth covers out of the box, as written on the introduction page. */
+import Link from "next/link";
+
+/**
+ * What Entro Auth covers, as listed on the introduction page. Each entry links
+ * to the page that documents it; keep the descriptions to what that page and
+ * the code say.
+ */
 const features = [
-	["Framework agnostic", "Support for most popular frameworks"],
-	[
-		"Email and password",
-		"Built-in support for secure email and password authentication",
-	],
-	["Account and session management", "Manage user accounts and sessions"],
-	["Built-in rate limiter", "Rate limiting with custom rules"],
-	[
-		"Automatic database management",
-		"Automatic database management and migrations",
-	],
-	["Social sign-on", "Multiple social sign-on providers"],
-	[
-		"Organization and access control",
-		"Manage organizations and access control",
-	],
-	[
-		"Two-factor authentication",
-		"Secure your users with two-factor authentication",
-	],
-	["Plugin ecosystem", "Even more capabilities with plugins"],
+	{
+		title: "Sign-in methods",
+		description:
+			"Email and password, 36 social providers, passkeys, magic links, emailed and phone codes, Sign In With Ethereum, usernames and anonymous sessions.",
+		href: "/docs/authentication/email-password",
+	},
+	{
+		title: "Two-factor across sign-in methods",
+		description:
+			"The second step holds back emailed codes, magic links, social and SSO providers, One Tap, Sign In With Ethereum and phone codes, not only passwords. A passkey can be the second factor.",
+		href: "/docs/plugins/2fa",
+	},
+	{
+		title: "Organizations and SSO",
+		description:
+			"Organizations, teams, members, roles and invitations, and each organization can connect its own OIDC or SAML 2.0 identity provider.",
+		href: "/docs/plugins/organization",
+	},
+	{
+		title: "OAuth 2.1 and OpenID Connect provider",
+		description:
+			"Other apps sign in with yours: DPoP, pushed authorization requests, RFC 8693 token exchange, CIBA, client ID metadata documents and MCP clients.",
+		href: "/docs/plugins/oauth-provider",
+	},
+	{
+		title: "Agent auth",
+		description:
+			"Agents register, request capabilities, are approved by the user through device authorization or CIBA, and call capabilities with short-lived signed JWTs. An OpenAPI 3.x spec can supply the capabilities.",
+		href: "/docs/plugins/agent-auth",
+	},
+	{
+		title: "Post-quantum signatures",
+		description:
+			"The JWT plugin signs with ML-DSA-44, ML-DSA-65 or ML-DSA-87 where the runtime's Web Crypto API has ML-DSA, and publishes the keys in its JWKS.",
+		href: "/docs/plugins/jwt",
+	},
+	{
+		title: "Your database, your schema",
+		description:
+			"Users, sessions and accounts are rows in your database, through the built-in Kysely adapter, Drizzle ORM v1 or CapyDB. The CLI generates or applies the schema.",
+		href: "/docs/concepts/database",
+	},
+	{
+		title: "Work that follows an auth event",
+		description:
+			"Database hooks run your code on each write. The outbox retries work that failed after the response, and account events tell another service when a session ends or an account is deleted.",
+		href: "/docs/plugins/outbox",
+	},
+	{
+		title: "Sessions read without a query",
+		description:
+			"The cookie cache carries the session, the user and claims you derive from them. The session hint lets a page that is the same for everyone skip the session request for visitors with no session.",
+		href: "/docs/plugins/session-hint",
+	},
+	{
+		title: "Cloudflare Workers",
+		description:
+			"perRequest opens a database connection, builds the auth instance on it, runs the request and closes the connection, since Workers do not share a socket between requests.",
+		href: "/docs/guides/cloudflare",
+	},
+	{
+		title: "Iris UI blocks",
+		description:
+			"Handlers that run the Iris UI sign-in, sign-up, password reset, account and organization blocks on an Entro Auth client.",
+		href: "/docs/integrations/iris-ui",
+	},
+	{
+		title: "EU eID and identity checks",
+		description:
+			"Sign in with an EU eID, and verify a signed-in user's identity, through OpsisID.",
+		href: "/docs/plugins/opsisid",
+	},
 ] as const;
 
 /** The feature ledger on the introduction page: numbered rows in two columns where the content column allows. */
@@ -28,7 +85,7 @@ export function Features() {
 	return (
 		<div className="not-prose @container my-8">
 			<ol className="grid grid-cols-1 gap-x-10 border-t border-line @[560px]:grid-cols-2">
-				{features.map(([title, description], i) => (
+				{features.map(({ title, description, href }, i) => (
 					<li
 						key={title}
 						className="grid grid-cols-[36px_1fr] items-baseline gap-x-2 border-b border-line py-4"
@@ -37,9 +94,12 @@ export function Features() {
 							{String(i + 1).padStart(2, "0")}
 						</span>
 						<span>
-							<span className="block text-[15px] font-medium text-ink">
+							<Link
+								href={href}
+								className="block text-[15px] font-medium text-ink underline-offset-4 hover:underline"
+							>
 								{title}
-							</span>
+							</Link>
 							<span className="mt-1 block text-sm leading-body text-ink-2">
 								{description}
 							</span>
