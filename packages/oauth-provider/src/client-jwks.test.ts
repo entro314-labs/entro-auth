@@ -246,6 +246,41 @@ describe("validatePublicClientJwks", () => {
 	});
 
 	/**
+	 * @see https://www.rfc-editor.org/rfc/rfc7517#section-5
+	 */
+	it("skips keys it cannot use and keeps the rest", () => {
+		const rsaKey = { kty: "RSA", n: "public-modulus", e: "AQAB" };
+		expect(
+			validatePublicClientJwks({
+				keys: [
+					// ML-DSA keys are usable here where the runtime verifies them, so
+					// the unusable keys are an unsupported EC curve and Ed448.
+					{ kty: "EC", crv: "secp256k1", x: "public-x", y: "public-y" },
+					{ kty: "OKP", crv: "Ed448", x: "public-x" },
+					rsaKey,
+				],
+			}),
+		).toEqual({
+			valid: true,
+			jwks: { keys: [rsaKey] },
+		});
+	});
+
+	it("rejects a set when any key carries private key material", () => {
+		expect(
+			validatePublicClientJwks({
+				keys: [
+					{ kty: "RSA", n: "public-modulus", e: "AQAB" },
+					{ kty: "OKP", crv: "Ed448", x: "public-x", d: "private" },
+				],
+			}),
+		).toMatchObject({
+			valid: false,
+			error: "jwks must contain only public asymmetric keys",
+		});
+	});
+
+	/**
 	 * @see https://www.rfc-editor.org/rfc/rfc9964#section-3.1
 	 */
 	it("rejects an AKP key carrying its private seed as private key material", () => {
