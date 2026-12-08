@@ -1,0 +1,676 @@
+---
+icon: integrationsExpo
+sidebarTitle: "Expo"
+title: Ενσωμάτωση Expo
+description: Ενσωματώστε το Entro Auth με το Expo.
+---
+
+Το Expo είναι ένα δημοφιλές framework για τη δημιουργία εφαρμογών πολλαπλών πλατφορμών με React Native. Το Entro Auth υποστηρίζει τόσο τις native όσο και τις web εφαρμογές Expo.
+
+<Callout type="info">
+  Το `@entro314labs/entro-auth-expo` αναπτύσσεται και δοκιμάζεται με το **Expo SDK 58** (React Native 0.88). Τα εύρη των peer dependencies του είναι ευρύτερα, ώστε να εγκαθίσταται και σε παλαιότερο project: `expo-constants >=17`, `expo-linking >=7`, `expo-network >=8.0.7`, `expo-secure-store >=12.5` και `expo-web-browser >=14`. Ένα SDK παλαιότερο από το 58 δεν δοκιμάζεται εδώ.
+</Callout>
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ## Ρύθμιση backend του Entro Auth \[#configure-a-entro-auth-backend]
+
+    Πριν χρησιμοποιήσετε το Entro Auth με το Expo, βεβαιωθείτε ότι έχετε ρυθμίσει ένα backend του Entro Auth. Μπορείτε είτε να χρησιμοποιήσετε ξεχωριστό διακομιστή είτε να αξιοποιήσετε τη νέα δυνατότητα [API Routes](https://docs.expo.dev/router/reference/api-routes) του Expo για να φιλοξενήσετε το instance του Entro Auth.
+
+    Για να ξεκινήσετε, δείτε τον οδηγό [εγκατάστασης](/docs/installation) για τη ρύθμιση του Entro Auth στον διακομιστή σας. Αν προτιμάτε, δείτε το [πλήρες παράδειγμα](https://github.com/better-auth/examples/tree/main/expo-example).
+
+    Για να φιλοξενήσετε το instance του Entro Auth με τη νέα δυνατότητα API routes του Expo, μπορείτε να δημιουργήσετε ένα νέο API route στην εφαρμογή Expo και να προσαρτήσετε σε αυτό τον handler του Entro Auth.
+
+    ```ts title="app/api/auth/[...auth]+api.ts"
+    import { auth } from "@/lib/auth"; // import Entro Auth handler
+
+    const handler = auth.handler;
+    export { handler as GET, handler as POST }; // export handler for both GET and POST requests
+    ```
+  </Step>
+
+  <Step>
+    ## Εγκατάσταση εξαρτήσεων διακομιστή \[#install-server-dependencies]
+
+    Εγκαταστήστε τόσο το πακέτο Entro Auth όσο και το plugin Expo στην εφαρμογή του διακομιστή σας.
+
+    ```package-install
+    @entro314labs/entro-auth @entro314labs/entro-auth-expo
+    ```
+
+    <Callout type="info">
+      Αν χρησιμοποιείτε τα API Routes του Expo, μπορείτε αντί γι' αυτό να ακολουθήσετε το παρακάτω βήμα.
+    </Callout>
+  </Step>
+
+  <Step>
+    ## Εγκατάσταση εξαρτήσεων client \[#install-client-dependencies]
+
+    * Πρέπει επίσης να εγκαταστήσετε τόσο το πακέτο Entro Auth όσο και το plugin Expo στην εφαρμογή Expo σας.
+
+    ```package-install
+    @entro314labs/entro-auth @entro314labs/entro-auth-expo
+    ```
+
+    * Χρειάζεται επίσης να εγκαταστήσετε το `expo-network` για τον εντοπισμό της κατάστασης δικτύου.
+
+    ```package-install
+    expo-network
+    ```
+
+    * <small className="text-xs">(Προαιρετικό)</small> Αν χρησιμοποιείτε το προεπιλεγμένο template του Expo, αυτές οι εξαρτήσεις περιλαμβάνονται ήδη, οπότε μπορείτε να παραλείψετε αυτό το βήμα. Διαφορετικά, αν σκοπεύετε να χρησιμοποιήσετε τους παρόχους κοινωνικών δικτύων μας (π.χ. Google, Apple), η εφαρμογή Expo σας χρειάζεται μερικές επιπλέον εξαρτήσεις.
+
+    ```package-install
+    expo-linking expo-web-browser expo-constants
+
+    ```
+  </Step>
+
+  <Step>
+    ## Προσθήκη του plugin Expo στον διακομιστή σας \[#add-the-expo-plugin-on-your-server]
+
+    Προσθέστε το plugin Expo στον διακομιστή Entro Auth.
+
+    ```ts title="lib/auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { expo } from "@entro314labs/entro-auth-expo";
+
+    export const auth = entroAuth({
+        plugins: [expo()],
+        emailAndPassword: { 
+            enabled: true, // Enable authentication using email and password.
+          }, 
+    });
+    ```
+  </Step>
+
+  <Step>
+    ## Αρχικοποίηση του client του Entro Auth \[#initialize-entro-auth-client]
+
+    Για να αρχικοποιήσετε το Entro Auth στην εφαρμογή Expo σας, πρέπει να καλέσετε το `createAuthClient` με το base URL του backend του Entro Auth. Φροντίστε να κάνετε import τον client από το `/react`.
+
+    Βεβαιωθείτε ότι έχετε εγκαταστήσει το πακέτο `expo-secure-store` στην εφαρμογή Expo σας. Χρησιμοποιείται για την ασφαλή αποθήκευση των δεδομένων συνεδρίας και των cookies.
+
+    ```package-install
+    expo-secure-store
+    ```
+
+    Πρέπει επίσης να κάνετε import το plugin client από το `@entro314labs/entro-auth-expo/client` και να το περάσετε στον πίνακα `plugins` κατά την αρχικοποίηση του client ελέγχου ταυτότητας.
+
+    Αυτό είναι σημαντικό επειδή:
+
+    * **Υποστήριξη σύνδεσης μέσω παρόχων κοινωνικών δικτύων:** ενεργοποιεί τις ροές σύνδεσης μέσω παρόχων χειριζόμενο τα URL εξουσιοδότησης και τα callbacks μέσα στον web browser του Expo.
+    * **Ασφαλής διαχείριση cookies:** αποθηκεύει τα cookies με ασφάλεια και τα προσθέτει αυτόματα στα headers των αιτημάτων ελέγχου ταυτότητας.
+
+    ```ts title="lib/auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { expoClient } from "@entro314labs/entro-auth-expo/client";
+    import * as SecureStore from "expo-secure-store";
+
+    export const authClient = createAuthClient({
+        baseURL: "http://localhost:8081", // Base URL of your Entro Auth backend.
+        plugins: [
+            expoClient({
+                scheme: "myapp",
+                storagePrefix: "myapp",
+                storage: SecureStore,
+            })
+        ]
+    });
+    ```
+
+    <Callout>
+      Αν έχετε αλλάξει την προεπιλεγμένη διαδρομή από `/api/auth`, φροντίστε να συμπεριλάβετε το πλήρες URL, μαζί με τη διαδρομή.
+    </Callout>
+  </Step>
+
+  <Step>
+    ## Scheme και αξιόπιστα origins \[#scheme-and-trusted-origins]
+
+    Το Entro Auth χρησιμοποιεί deep links για να ανακατευθύνει τους χρήστες πίσω στην εφαρμογή σας μετά τον έλεγχο ταυτότητας. Για να το ενεργοποιήσετε, πρέπει να προσθέσετε το scheme της εφαρμογής σας στη λίστα `trustedOrigins` της διαμόρφωσης του Entro Auth.
+
+    Πρώτα, βεβαιωθείτε ότι έχετε ορίσει ένα scheme στο αρχείο `app.json`.
+
+    ```json title="app.json"
+    {
+        "expo": {
+            "scheme": "myapp"
+        }
+    }
+    ```
+
+    Στη συνέχεια, ενημερώστε τη διαμόρφωση του Entro Auth ώστε να περιλαμβάνει το scheme στη λίστα `trustedOrigins`.
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        trustedOrigins: ["myapp://"]
+    })
+    ```
+
+    Αν έχετε πολλά schemes ή χρειάζεται να υποστηρίξετε deep linking με διάφορες διαδρομές, μπορείτε να χρησιμοποιήσετε συγκεκριμένα μοτίβα ή wildcards:
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        trustedOrigins: [
+            // Basic scheme
+            "myapp://", 
+            
+            // Production & staging schemes
+            "myapp-prod://",
+            "myapp-staging://",
+            
+            // Wildcard support for all paths following the scheme
+            "myapp://*"
+        ]
+    })
+    ```
+
+    ### Λειτουργία ανάπτυξης \[#development-mode]
+
+    Κατά την ανάπτυξη, το Expo χρησιμοποιεί το scheme `exp://` με την τοπική διεύθυνση IP της συσκευής σας. Για να το υποστηρίξετε, μπορείτε να χρησιμοποιήσετε wildcards που ταιριάζουν με συνηθισμένα εύρη τοπικών διευθύνσεων IP:
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        trustedOrigins: [
+            "myapp://",
+            
+            // Development mode - Expo's exp:// scheme with local IP ranges
+            ...(process.env.NODE_ENV === "development" ? [
+                "exp://",                      // Trust any host of the exp:// scheme
+                "exp://**",                    // Trust all Expo URLs (wildcard matching)
+                "exp://192.168.*.*:*/**",      // Trust 192.168.x.x IP range with any port and path
+            ] : [])
+        ]
+    })
+    ```
+
+    Για περισσότερες πληροφορίες σχετικά με τα αξιόπιστα origins, δείτε την [τεκμηρίωση για τα αξιόπιστα origins](/docs/reference/options#trustedorigins).
+
+    <Callout type="warn">
+      Τα μοτίβα wildcard για το `exp://` πρέπει να χρησιμοποιούνται μόνο κατά την ανάπτυξη. Στην παραγωγή, χρησιμοποιήστε το συγκεκριμένο scheme της εφαρμογής σας (π.χ. `myapp://`).
+    </Callout>
+
+    Το proxy εξουσιοδότησης ανακατευθύνει μόνο στο endpoint εξουσιοδότησης ενός ρυθμισμένου παρόχου κοινωνικού δικτύου ή γενικού παρόχου OAuth, ή ενός παρόχου SSO σε αξιόπιστο origin. Για να συνδεθείτε μέσω ενός παρόχου ταυτότητας SSO, προσθέστε το origin του στο `trustedOrigins`.
+  </Step>
+
+  <Step>
+    ## Ρύθμιση του Metro Bundler \[#configure-metro-bundler]
+
+    Το Entro Auth βασίζεται στα exports του `package.json` για την επίλυση των modules του. Από το **Expo SDK 53** και μετά, η υποστήριξη των package exports είναι ενεργή από προεπιλογή στο Metro, οπότε **δεν χρειάζεται επιπλέον ρύθμιση του Metro**.
+
+    Αν έχετε προσαρμοσμένο `metro.config.js`, βεβαιωθείτε ότι δεν απενεργοποιείτε τα package exports:
+
+    ```js title="metro.config.js"
+    const { getDefaultConfig } = require("expo/metro-config");
+
+    const config = getDefaultConfig(__dirname);
+
+    // Do NOT set this to false — Entro Auth requires package exports
+    // config.resolver.unstable_enablePackageExports = false;
+
+    module.exports = config;
+    ```
+
+    Μην ξεχάσετε να καθαρίσετε την cache αφού κάνετε αλλαγές στη διαμόρφωση του Metro.
+
+    ```bash
+    npx expo start --clear
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Έλεγχος ταυτότητας χρηστών \[#authenticating-users]
+
+Με το Entro Auth αρχικοποιημένο, μπορείτε πλέον να χρησιμοποιήσετε το `authClient` για τον έλεγχο ταυτότητας των χρηστών στην εφαρμογή Expo σας.
+
+<Tabs items={["sign-in", "sign-up"]}>
+  <Tab value="sign-in">
+    ```tsx title="app/sign-in.tsx"
+    import { useState } from "react"; 
+    import { View, TextInput, Button } from "react-native";
+    import { authClient } from "@/lib/auth-client";
+
+    export default function SignIn() {
+        const [email, setEmail] = useState("");
+        const [password, setPassword] = useState("");
+
+        const handleLogin = async () => {
+            await authClient.signIn.email({
+                email,
+                password,
+            })
+        };
+
+        return (
+            <View>
+                <TextInput
+                    placeholder="Email"
+                    value={email}
+                    onChangeText={setEmail}
+                />
+                <TextInput
+                    placeholder="Password"
+                    value={password}
+                    onChangeText={setPassword}
+                />
+                <Button title="Login" onPress={handleLogin} />
+            </View>
+        );
+    }
+    ```
+  </Tab>
+
+  <Tab value="sign-up">
+    ```tsx title="app/sign-up.tsx"
+    import { useState } from "react";
+    import { View, TextInput, Button } from "react-native";
+    import { authClient } from "@/lib/auth-client";
+
+    export default function SignUp() {
+        const [email, setEmail] = useState("");
+        const [name, setName] = useState("");
+        const [password, setPassword] = useState("");
+
+        const handleLogin = async () => {
+            await authClient.signUp.email({
+                    email,
+                    password,
+                    name
+            })
+        };
+
+        return (
+            <View>
+                <TextInput
+                    placeholder="Name"
+                    value={name}
+                    onChangeText={setName}
+                />
+                <TextInput
+                    placeholder="Email"
+                    value={email}
+                    onChangeText={setEmail}
+                />
+                <TextInput
+                    placeholder="Password"
+                    value={password}
+                    onChangeText={setPassword}
+                />
+                <Button title="Login" onPress={handleLogin} />
+            </View>
+        );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+#### Σύνδεση μέσω παρόχων κοινωνικών δικτύων \[#social-sign-in]
+
+Για σύνδεση μέσω παρόχων κοινωνικών δικτύων, μπορείτε να χρησιμοποιήσετε τη μέθοδο `authClient.signIn.social` με το όνομα του παρόχου και ένα callback URL. Όταν περνάτε μια σχετική διαδρομή όπως «/dashboard», το plugin Expo τη μετατρέπει αυτόματα σε deep link με το `Linking.createURL`.
+
+Όταν αναβαθμίζετε το backend ελέγχου ταυτότητας σε αναγνωριστικά επαλήθευσης με πρόθεμα σκοπού ή σε κλειδιά state-cookie ανά σκοπό, επανεκκινήστε τις εκκρεμείς συνδέσεις μέσω παρόχων που βασίζονται σε ανακατεύθυνση. Ακολουθήστε τις οδηγίες μετάβασης για την [αποθήκευση επαληθεύσεων](/docs/reference/options#verification) και το [state-cookie](/docs/reference/options#storestatestrategy). Αυτές οι αλλαγές μορφής δεν απαιτούν νέα διαμόρφωση του client Expo και δεν επηρεάζουν τη native [σύνδεση με ID token](#idtoken-sign-in), που δεν χρησιμοποιεί state ανακατεύθυνσης.
+
+```tsx title="app/social-sign-in.tsx"
+import { Button } from "react-native";
+import { router } from "expo-router";
+import { authClient } from "@/lib/auth-client";
+
+export default function SocialSignIn() {
+    const handleLogin = async () => {
+        const { error } = await authClient.signIn.social({
+            provider: "google",
+            callbackURL: "/dashboard" // [!code highlight]
+        })
+        if (error) {
+            // handle error
+            return;
+        }
+        router.replace("/dashboard"); // [!code highlight]
+    };
+    return <Button title="Login with Google" onPress={handleLogin} />;
+}
+```
+
+<Callout type="info">
+  Σε native (iOS/Android), το `signIn.social` δεν κάνει πλοήγηση αυτόματα. Χειριστείτε την πλοήγηση μόνοι σας αφού ολοκληρωθεί. Σημειώστε ότι η [συμπεριφορά του υποκείμενου browser διαφέρει ανά πλατφόρμα](https://docs.expo.dev/versions/latest/sdk/webbrowser/#webbrowseropenauthsessionasyncurl-redirecturl-options).
+</Callout>
+
+Όταν ο λογαριασμός έχει ενεργό τον [έλεγχο ταυτότητας δύο παραγόντων](/docs/plugins/2fa), η σύνδεση κρατείται σε αναμονή για το δεύτερο βήμα. Το `signIn.social` τότε επιστρέφει `twoFactorRedirect: true` και `twoFactorMethods` στα δεδομένα του, όπως και μια σύνδεση με κωδικό πρόσβασης· εμφανίστε την οθόνη του κωδικού και καλέστε το `twoFactor.verifyTotp` (ή τη μέθοδο που χρησιμοποιεί ο λογαριασμός):
+
+```tsx
+const { data, error } = await authClient.signIn.social({
+    provider: "google",
+    callbackURL: "/dashboard",
+});
+if (data?.twoFactorRedirect) {
+    router.push("/two-factor");
+}
+```
+
+Όταν ο διακομιστής απορρίπτει τη σύνδεση μετά τη σελίδα του παρόχου, στέλνει τον browser στο `errorCallbackURL` με την αιτία στο `error`. Ορίστε εκεί μια διεύθυνση της εφαρμογής, ίδια με το `callbackURL` ή κάτω από αυτό, και τα `signIn.social` και `linkSocial` επιστρέφουν αυτή την αιτία ως `error` στα δεδομένα τους, καθώς και το `errorDescription` όταν ο διακομιστής έδωσε περιγραφή:
+
+```tsx
+const { data } = await authClient.signIn.social({
+    provider: "google",
+    callbackURL: "/dashboard",
+    errorCallbackURL: "/dashboard",
+});
+if (data?.error === "PROVIDER_NOT_LINKED") {
+    // the account has two-factor on, and this provider is not linked to it yet
+}
+```
+
+Χωρίς `errorCallbackURL` της εφαρμογής, η άρνηση καταλήγει στη σελίδα σφάλματος του ίδιου του διακομιστή στον browser του συστήματος, και η εφαρμογή μαθαίνει μόνο ότι δεν επέστρεψε συνεδρία.
+
+#### Σύνδεση με ID token \[#idtoken-sign-in]
+
+Αν θέλετε να κάνετε το αίτημα στον πάροχο από την κινητή συσκευή και στη συνέχεια να επαληθεύσετε το ID token στον διακομιστή, μπορείτε να χρησιμοποιήσετε τη μέθοδο `authClient.signIn.social` με την επιλογή `idToken`.
+
+```tsx title="app/social-sign-in.tsx"
+import { Button } from "react-native";
+
+export default function SocialSignIn() {
+    const handleLogin = async () => {
+        await authClient.signIn.social({
+            provider: "google", // only google, apple and facebook are supported for idToken signIn
+            idToken: {
+                token: "...", // ID token from provider
+                nonce: "...", // nonce from provider (optional)
+            }
+            callbackURL: "/dashboard" // this will be converted to a deep link (eg. `myapp://dashboard`) on native
+        })
+    };
+    return <Button title="Login with Google" onPress={handleLogin} />;
+}
+```
+
+<Accordions>
+  <Accordion title="Παράδειγμα: Σύνδεση με Google μέσω του `@react-native-google-signin/google-signin`">
+    Αυτό το παράδειγμα δείχνει πώς να υλοποιήσετε τη σύνδεση με Google χρησιμοποιώντας ένα idToken. Δεν χρειάζεται επιπλέον ρύθμιση στο Entro Auth. Ωστόσο, επειδή αυτή η προσέγγιση χρησιμοποιεί native κώδικα, θα χρειαστεί να ρυθμίσετε το Expo ώστε να λαμβάνει το idToken.
+
+    Ακολουθήστε τον [οδηγό ελέγχου ταυτότητας Google του Expo](https://docs.expo.dev/guides/google-authentication/) για να ρυθμίσετε το `@react-native-google-signin/google-signin` και, στη συνέχεια, περάστε το idToken στο Entro Auth:
+
+    ```tsx title="app/sign-in.tsx"
+    import {
+      GoogleSignin,
+      GoogleSigninButton,
+      isSuccessResponse,
+    } from "@react-native-google-signin/google-signin";
+    import { View } from "react-native";
+    import { router } from "expo-router";
+    import { authClient } from "@/lib/auth-client";
+
+    GoogleSignin.configure({
+      webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+      iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+    });
+
+    export default function GoogleSignIn() {
+      const handleGoogle = async () => {
+        await GoogleSignin.hasPlayServices();
+        const response = await GoogleSignin.signIn();
+
+        if (isSuccessResponse(response) && response.data.idToken) {
+          const { error } = await authClient.signIn.social({
+            provider: "google",
+            idToken: { token: response.data.idToken },
+          });
+          if (!error) {
+            router.replace("/dashboard");
+          }
+        }
+      };
+
+      return (
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          <GoogleSigninButton onPress={handleGoogle} />
+        </View>
+      );
+    }
+    ```
+  </Accordion>
+</Accordions>
+
+### Συνεδρία \[#session]
+
+Το Entro Auth παρέχει το hook `useSession` για πρόσβαση στη συνεδρία του τρέχοντος χρήστη στην εφαρμογή σας.
+
+```tsx title="app/index.tsx"
+import { Text } from "react-native";
+import { authClient } from "@/lib/auth-client";
+
+export default function Index() {
+    const { data: session } = authClient.useSession();
+
+    return <Text>Welcome, {session?.user.name}</Text>;
+}
+```
+
+Σε native, τα δεδομένα συνεδρίας αποθηκεύονται προσωρινά στο SecureStore. Έτσι δεν χρειάζεται ένδειξη φόρτωσης όταν η εφαρμογή φορτώνεται ξανά. Μπορείτε να απενεργοποιήσετε αυτή τη συμπεριφορά περνώντας την επιλογή `disableCache` στον client.
+
+### Αιτήματα με έλεγχο ταυτότητας προς τον διακομιστή σας \[#making-authenticated-requests-to-your-server]
+
+Για να κάνετε αιτήματα με έλεγχο ταυτότητας προς τον διακομιστή σας που απαιτούν τη συνεδρία του χρήστη, πρέπει να ανακτήσετε το cookie συνεδρίας από το `SecureStore` και να το προσθέσετε χειροκίνητα στα headers του αιτήματος.
+
+```tsx
+import { authClient } from "@/lib/auth-client";
+
+const makeAuthenticatedRequest = async () => {
+  const cookies = await authClient.getCookie(); // [!code highlight]
+  const headers = {
+    "Cookie": cookies, // [!code highlight]
+  };
+  const response = await fetch("http://localhost:8081/api/secure-endpoint", { 
+    headers,
+    // 'include' can interfere with the cookies we just set manually in the headers
+    credentials: "omit" // [!code highlight]
+  });
+  const data = await response.json();
+  return data;
+};
+```
+
+Αν ο διακομιστής σας δέχεται header `Authorization` αντί για cookie, προσθέστε του το [plugin bearer](/docs/plugins/bearer) και στείλτε τη συνεδρία ως bearer token. Το `getBearerToken` επιστρέφει το υπογεγραμμένο token συνεδρίας από το `SecureStore`, ή `null` όταν δεν υπάρχει σύνδεση, οπότε υπάρχει μία συνεδρία και ένα σημείο όπου φυλάσσεται:
+
+```tsx
+import { authClient } from "@/lib/auth-client";
+
+const makeAuthenticatedRequest = async () => {
+  const token = await authClient.getBearerToken(); // [!code highlight]
+  const response = await fetch("http://localhost:8081/api/secure-endpoint", {
+    headers: token ? { Authorization: `Bearer ${token}` } : {}, // [!code highlight]
+    credentials: "omit"
+  });
+  return response.json();
+};
+```
+
+**Παράδειγμα: Χρήση με TRPC**
+
+```tsx title="lib/trpc-provider.tsx"
+//...other imports
+import { authClient } from "@/lib/auth-client"; // [!code highlight]
+
+export const api = createTRPCReact<AppRouter>();
+
+export function TRPCProvider(props: { children: React.ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient());
+  const [trpcClient] = useState(() =>
+    api.createClient({
+      links: [
+        httpBatchLink({
+          //...your other options
+          async headers() {
+            const headers = new Map<string, string>(); // [!code highlight]
+            const cookies = await authClient.getCookie(); // [!code highlight]
+            if (cookies) { // [!code highlight]
+              headers.set("Cookie", cookies); // [!code highlight]
+            } // [!code highlight]
+            return Object.fromEntries(headers); // [!code highlight]
+          },
+        }),
+      ],
+    }),
+  );
+
+  return (
+    <api.Provider client={trpcClient} queryClient={queryClient}>
+      <QueryClientProvider client={queryClient}>
+        {props.children}
+      </QueryClientProvider>
+    </api.Provider>
+  );
+}
+```
+
+### Πέρασμα ελέγχου για bots \[#passing-a-bot-check]
+
+Ένας διακομιστής που ζητά captcha κατά τη σύνδεση το ζητά και από την εφαρμογή. Το [plugin Captcha](/docs/plugins/captcha#native-apps) μπορεί να σερβίρει μια σελίδα που εκτελεί το Cloudflare Turnstile για ένα web view· η εφαρμογή στέλνει το token που λαμβάνει στο header `x-captcha-response`.
+
+### Αποστολή της γλώσσας της εφαρμογής \[#sending-the-apps-language]
+
+Ένας browser ενημερώνει τον διακομιστή για τις γλώσσες που διαβάζει ο χρήστης του μέσω του `Accept-Language`. Τα αιτήματα μιας native εφαρμογής δεν μεταφέρουν τη γλώσσα που επιλέχθηκε στην εφαρμογή, εκτός αν τη στείλετε. Δύο σημεία στον διακομιστή διαβάζουν αυτό το header: το [plugin i18n](/docs/plugins/i18n), με τη στρατηγική `header`, για τα μηνύματα σφάλματος, και τα δικά σας email callbacks, για τη γλώσσα του email.
+
+Στείλτε το με κάθε αίτημα ορίζοντάς το στα `fetchOptions` του client:
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import { getLocales } from "expo-localization";
+import * as SecureStore from "expo-secure-store";
+
+export const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    fetchOptions: {
+        headers: {
+            "Accept-Language": getLocales()[0]?.languageTag ?? "en", // [!code highlight]
+        },
+    },
+    plugins: [expoClient({ scheme: "myapp", storage: SecureStore })],
+});
+```
+
+Αυτή είναι η γλώσσα της συσκευής κατά την εκκίνηση της εφαρμογής. Αν ο χρήστης επιλέξει γλώσσα μέσα στην εφαρμογή, στείλτε τη με την κλήση· ένα header που δίνεται σε μία κλήση αντικαθιστά αυτό του client:
+
+```ts
+await authClient.signIn.email(
+    { email, password },
+    { headers: { "Accept-Language": appLanguage } }, // [!code highlight]
+);
+```
+
+Στον διακομιστή, ένα email callback τη διαβάζει από το αίτημα για το οποίο κλήθηκε:
+
+```ts title="auth.ts"
+emailOTP({
+    async sendVerificationOTP({ email, otp, type }, ctx) {
+        const language = ctx?.headers?.get("accept-language") ?? "en"; // [!code highlight]
+        await sendCodeEmail({ email, otp, type, language });
+    },
+})
+```
+
+## Επιλογές \[#options]
+
+### Client Expo \[#expo-client]
+
+**storage**: ο αποθηκευτικός χώρος, συμβατός με το SecureStore, που χρησιμοποιείται για την προσωρινή αποθήκευση δεδομένων συνεδρίας και cookies.
+Χρησιμοποιήστε το ίδιο instance αποθήκευσης σε όλους τους clients που έχουν πρόσβαση στα ίδια αποθηκευμένα δεδομένα.
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import * as SecureStore from "expo-secure-store";
+
+const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    plugins: [
+        expoClient({
+            storage: SecureStore,
+            // ...
+        })
+    ],
+});
+```
+
+**scheme**: το scheme χρησιμοποιείται για το deep link πίσω στην εφαρμογή σας αφού ένας χρήστης ολοκληρώσει τον έλεγχο ταυτότητας μέσω παρόχων OAuth. Από προεπιλογή, το Entro Auth προσπαθεί να διαβάσει το scheme από το αρχείο `app.json`. Αν χρειάζεται να το παρακάμψετε, μπορείτε να περάσετε την επιλογή scheme στον client.
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+
+const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    plugins: [
+        expoClient({
+            scheme: "myapp",
+            // ...
+        }),
+    ],
+});
+```
+
+**disableCache**: Από προεπιλογή, ο client αποθηκεύει προσωρινά τα δεδομένα συνεδρίας στο SecureStore. Μπορείτε να απενεργοποιήσετε αυτή τη συμπεριφορά περνώντας την επιλογή `disableCache` στον client.
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+
+const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    plugins: [
+        expoClient({
+            disableCache: true,
+            // ...
+        }),
+    ],
+});
+```
+
+**cookiePrefix**: Πρόθεμα ή προθέματα για τα ονόματα των cookies του διακομιστή, που προσδιορίζουν ποια cookies ανήκουν στο entro-auth. Αυτό αποτρέπει την ατέρμονη επανάληψη ανάκτησης όταν ορίζονται cookies τρίτων. Μπορεί να είναι ένα string ή ένας πίνακας από strings για να ταιριάζει με πολλά προθέματα. Η προεπιλογή είναι `"entro-auth"`.
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import * as SecureStore from "expo-secure-store";
+
+const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    plugins: [
+        expoClient({
+            storage: SecureStore,
+            // Single prefix
+            cookiePrefix: "entro-auth"
+        })
+    ]
+});
+```
+
+Μπορείτε επίσης να δώσετε πολλά προθέματα ώστε να ταιριάζουν cookies από διαφορετικά συστήματα ελέγχου ταυτότητας:
+
+```ts title="lib/auth-client.ts"
+const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    plugins: [
+        expoClient({
+            storage: SecureStore,
+            // Multiple prefixes
+            cookiePrefix: ["entro-auth", "my-app", "custom-auth"]
+        })
+    ]
+});
+```
+
+<Callout type="info">
+  **Σημαντικό:** Αν χρησιμοποιείτε plugins όπως το passkey με προσαρμοσμένη επιλογή `webAuthnChallengeCookie`, φροντίστε να συμπεριλάβετε το πρόθεμα του cookie στον πίνακα `cookiePrefix`. Για παράδειγμα, αν ορίσετε `webAuthnChallengeCookie: "my-app-passkey"`, συμπεριλάβετε το `"my-app"` στο `cookiePrefix`. Δείτε την [τεκμηρίωση του plugin Passkey](/docs/plugins/passkey#the-challenge-cookie) για περισσότερες λεπτομέρειες.
+</Callout>
+
+### Διακομιστές Expo \[#expo-servers]
+
+Επιλογές του plugin διακομιστή:
+
+**disableOriginOverride**: Παρακάμπτει το origin για τα API routes του Expo (προεπιλογή: false). Ενεργοποιήστε το αν αντιμετωπίζετε προβλήματα CORS με το origin στα API routes του Expo.

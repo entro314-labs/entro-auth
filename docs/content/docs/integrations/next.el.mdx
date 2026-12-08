@@ -1,0 +1,409 @@
+---
+icon: integrationsNext
+sidebarTitle: "Next"
+title: Ενσωμάτωση με Next.js
+description: Ενσωματώστε το Entro Auth στο Next.js.
+---
+
+Το Entro Auth ενσωματώνεται εύκολα στο Next.js. Πριν ξεκινήσετε, βεβαιωθείτε ότι έχετε ρυθμίσει ένα instance του Entro Auth. Αν δεν το έχετε κάνει ακόμη, δείτε την [εγκατάσταση](/docs/installation).
+
+### Δημιουργία διαδρομής API \[#create-api-route]
+
+Πρέπει να προσαρτήσουμε τον handler σε μια διαδρομή API. Δημιουργήστε ένα αρχείο διαδρομής μέσα στον φάκελο `/api/auth/[...all]` και προσθέστε τον παρακάτω κώδικα:
+
+```ts title="api/auth/[...all]/route.ts"
+import { auth } from "@/lib/auth";
+import { toNextJsHandler } from "@entro314labs/entro-auth/next-js";
+
+export const { GET, POST } = toNextJsHandler(auth);
+```
+
+<Callout type="info">
+  Μπορείτε να αλλάξετε τη διαδρομή στη ρύθμιση του entro-auth, αλλά συνιστάται να την αφήσετε ως `/api/auth/[...all]`
+</Callout>
+
+Για τις διαδρομές του `pages`, πρέπει να χρησιμοποιήσετε το `toNodeHandler` αντί για το `toNextJsHandler` και να ορίσετε το `bodyParser` σε `false` στο αντικείμενο `config`. Ακολουθεί ένα παράδειγμα:
+
+```ts title="pages/api/auth/[...all].ts"
+import { toNodeHandler } from "@entro314labs/entro-auth/node"
+import { auth } from "@/lib/auth"
+
+// Disallow body parsing, we will parse it manually
+export const config = { api: { bodyParser: false } }
+
+export default toNodeHandler(auth.handler)
+```
+
+## Δημιουργία client \[#create-a-client]
+
+Δημιουργήστε ένα instance του client. Μπορείτε να δώσετε στο αρχείο όποιο όνομα θέλετε. Εδώ δημιουργούμε το αρχείο `auth-client.ts` μέσα στον φάκελο `lib/`.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react" // make sure to import from entro-auth/react
+
+export const authClient =  createAuthClient({
+    //you can pass client configuration here
+})
+```
+
+Αφού δημιουργήσετε τον client, μπορείτε να τον χρησιμοποιήσετε για εγγραφή, σύνδεση και άλλες ενέργειες.
+Ορισμένες από τις ενέργειες είναι reactive. Ο client χρησιμοποιεί το [nano-store](https://github.com/nanostores/nanostores) για να αποθηκεύει την κατάσταση και να αποδίδει ξανά τα components όταν η κατάσταση αλλάζει.
+
+Ο client κάνει τα αιτήματά του με το `@entro314labs/entro-auth-fetch`. Μπορείτε να περάσετε τη ρύθμιση του fetch στον client.
+
+## RSC και Server Actions \[#rsc-and-server-actions]
+
+Το αντικείμενο `api` που εξάγει το instance ελέγχου ταυτότητας περιέχει όλες τις ενέργειες που μπορείτε να εκτελέσετε στον διακομιστή. Κάθε endpoint που ορίζεται μέσα στο Entro Auth μπορεί να κληθεί ως συνάρτηση, συμπεριλαμβανομένων των endpoints των plugins.
+
+**Παράδειγμα: Λήψη της συνεδρίας σε server action**
+
+```tsx title="server.ts"
+import { auth } from "@/lib/auth"
+import { headers } from "next/headers"
+
+const someAuthenticatedAction = async () => {
+    "use server";
+    const session = await auth.api.getSession({
+        headers: await headers()
+    })
+};
+```
+
+**Παράδειγμα: Λήψη της συνεδρίας σε RSC**
+
+```tsx
+import { auth } from "@/lib/auth"
+import { headers } from "next/headers"
+
+export async function ServerComponent() {
+    const session = await auth.api.getSession({
+        headers: await headers()
+    })
+    if(!session) {
+        return <div>Not authenticated</div>
+    }
+    return (
+        <div>
+            <h1>Welcome {session.user.name}</h1>
+        </div>
+    )
+}
+```
+
+<Callout type="warn">Επειδή τα RSC δεν μπορούν να ορίσουν cookies, το [cookie cache](/docs/concepts/session-management#cookie-cache) δεν ανανεώνεται μέχρι ο client να αλληλεπιδράσει με τον διακομιστή μέσω Server Actions ή Route Handlers.</Callout>
+
+### Cookies σε Server Actions \[#server-action-cookies]
+
+Όταν καλείτε μια συνάρτηση που πρέπει να ορίσει cookies, όπως το `signOut`, μέσα σε ένα server action, τα cookies δεν ορίζονται. Αυτό συμβαίνει επειδή τα server actions πρέπει να χρησιμοποιούν τη βοηθητική συνάρτηση `cookies` του Next.js για να ορίσουν cookies.
+
+Για να το απλοποιήσετε, μπορείτε να χρησιμοποιήσετε το plugin `nextCookies`, το οποίο ορίζει αυτόματα τα cookies για εσάς κάθε φορά που η απόκριση περιέχει κεφαλίδα `Set-Cookie`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { nextCookies } from "@entro314labs/entro-auth/next-js";
+
+export const auth = entroAuth({
+    //...your config
+    plugins: [nextCookies()] // make sure this is the last plugin in the array // [!code highlight]
+})
+```
+
+Πλέον, όταν καλείτε συναρτήσεις που ορίζουν cookies, τα cookies ορίζονται αυτόματα.
+
+```ts
+"use server";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth"
+
+export const signOut = async () => {
+    await auth.api.signOut({
+        headers: await headers()
+    })
+}
+```
+
+## Προστασία με έλεγχο ταυτότητας \[#auth-protection]
+
+Στο proxy/middleware του Next.js, συνιστάται να ελέγχετε μόνο αν υπάρχει cookie συνεδρίας για να χειριστείτε την ανακατεύθυνση, ώστε να μην μπλοκάρετε τα αιτήματα με κλήσεις στο API ή στη βάση δεδομένων.
+
+### Next.js 16+ (Proxy) \[#nextjs-16-proxy]
+
+Το Next.js 16 αντικαθιστά το «middleware» με το «proxy». Μπορείτε να χρησιμοποιήσετε το runtime του Node.js για πλήρη επικύρωση της συνεδρίας με ελέγχους στη βάση δεδομένων:
+
+```ts title="proxy.ts"
+import { NextRequest, NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+
+export async function proxy(request: NextRequest) {
+    const session = await auth.api.getSession({
+        headers: await headers()
+    })
+
+    if(!session) {
+        return NextResponse.redirect(new URL("/sign-in", request.url));
+    }
+
+    return NextResponse.next();
+}
+
+export const config = {
+  matcher: ["/dashboard"], // Specify the routes the middleware applies to
+};
+```
+
+Για ελέγχους μόνο του cookie (ταχύτερους αλλά λιγότερο ασφαλείς), χρησιμοποιήστε το `getSessionCookie`:
+
+```ts title="proxy.ts"
+import { NextRequest, NextResponse } from "next/server";
+import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+
+export async function proxy(request: NextRequest) {
+	const sessionCookie = getSessionCookie(request);
+
+    // THIS IS NOT SECURE!
+    // This is the recommended approach to optimistically redirect users
+    // We recommend handling auth checks in each page/route
+	if (!sessionCookie) {
+		return NextResponse.redirect(new URL("/", request.url));
+	}
+
+	return NextResponse.next();
+}
+
+export const config = {
+	matcher: ["/dashboard"], // Specify the routes the middleware applies to
+};
+```
+
+<Callout type="info">
+  **Μετάβαση από το middleware:** Μετονομάστε το `middleware.ts` → `proxy.ts` και τη συνάρτηση `middleware` → `proxy`. Όλες οι μέθοδοι του Entro Auth λειτουργούν ακριβώς με τον ίδιο τρόπο.
+</Callout>
+
+### Next.js 15.2.0+ (middleware με runtime Node.js) \[#nextjs-1520-nodejs-runtime-middleware]
+
+Από το Next.js 15.2.0, μπορείτε να χρησιμοποιήσετε το runtime του Node.js στο middleware για πλήρη επικύρωση της συνεδρίας με ελέγχους στη βάση δεδομένων:
+
+```ts title="middleware.ts"
+import { NextRequest, NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+
+export async function middleware(request: NextRequest) {
+    const session = await auth.api.getSession({
+        headers: await headers()
+    })
+    
+    if(!session) {
+        return NextResponse.redirect(new URL("/sign-in", request.url));
+    }
+
+    return NextResponse.next();
+}
+
+export const config = {
+  runtime: "nodejs", // Required for auth.api calls
+  matcher: ["/dashboard"], // Specify the routes the middleware applies to
+};
+```
+
+<Callout type="warn">
+  Το runtime του Node.js στο middleware είναι πειραματικό στις εκδόσεις του Next.js πριν από τη 16. Σκεφτείτε να αναβαθμίσετε σε Next.js 16+ για σταθερή υποστήριξη του proxy.
+</Callout>
+
+### Next.js 13-15.1.x (middleware με Edge Runtime) \[#nextjs-13-151x-edge-runtime-middleware]
+
+Στις παλαιότερες εκδόσεις του Next.js, το middleware τρέχει στο Edge Runtime και δεν μπορεί να κάνει κλήσεις στη βάση δεδομένων. Χρησιμοποιήστε ελέγχους βάσει cookie για αισιόδοξες (optimistic) ανακατευθύνσεις:
+
+<Callout type="warn">
+  Η συνάρτηση <code>getSessionCookie()</code> δεν λαμβάνει αυτόματα υπόψη τη ρύθμιση ελέγχου ταυτότητας που ορίζεται στο <code>auth.ts</code>. Επομένως, αν έχετε προσαρμόσει το όνομα ή το πρόθεμα του cookie, πρέπει να βεβαιωθείτε ότι η ρύθμιση στο <code>getSessionCookie()</code> ταιριάζει με τη ρύθμιση που ορίζεται στο <code>auth.ts</code> σας.
+</Callout>
+
+#### Για την έκδοση `15.1.7` του Next.js και παλαιότερες \[#for-nextjs-release-1517-and-below]
+
+Αν χρειάζεστε ολόκληρο το αντικείμενο της συνεδρίας, πρέπει να το ανακτήσετε από τη διαδρομή API `/api/auth/get-session`. Επειδή το middleware του Next.js δεν υποστηρίζει την απευθείας εκτέλεση APIs του Node.js, πρέπει να κάνετε ένα αίτημα HTTP.
+
+<Callout>
+  Το παράδειγμα χρησιμοποιεί το `entroFetch` από το `@entro314labs/entro-auth-fetch`, αλλά μπορείτε να χρησιμοποιήσετε οποιαδήποτε βιβλιοθήκη fetch.
+</Callout>
+
+```ts title="middleware.ts"
+import { entroFetch } from "@entro314labs/entro-auth-fetch";
+import type { auth } from "@/lib/auth";
+import { NextRequest, NextResponse } from "next/server";
+
+type Session = typeof auth.$Infer.Session;
+
+export async function middleware(request: NextRequest) {
+	const { data: session } = await entroFetch<Session>("/api/auth/get-session", {
+		baseURL: request.nextUrl.origin,
+		headers: {
+			cookie: request.headers.get("cookie") || "", // Forward the cookies from the request
+		},
+	});
+
+	if (!session) {
+		return NextResponse.redirect(new URL("/sign-in", request.url));
+	}
+
+	return NextResponse.next();
+}
+
+export const config = {
+	matcher: ["/dashboard"], // Apply middleware to specific routes
+};
+```
+
+#### Για την έκδοση `15.2.0` του Next.js και νεότερες \[#for-nextjs-release-1520-and-above]
+
+Από το Next.js 15.2.0, μπορείτε να χρησιμοποιήσετε το runtime του Node.js στο middleware για πλήρη επικύρωση της συνεδρίας με ελέγχους στη βάση δεδομένων:
+
+<Callout type="warn">
+  Μπορείτε να ανατρέξετε στην [τεκμηρίωση του Next.js](https://nextjs.org/docs/app/building-your-application/routing/middleware#runtime) για περισσότερες πληροφορίες σχετικά με τη ρύθμιση του runtime και τον τρόπο ενεργοποίησής του.
+  Να είστε προσεκτικοί όταν χρησιμοποιείτε το νέο runtime. Είναι πειραματική λειτουργία και ενδέχεται να δεχτεί αλλαγές που σπάνε τη συμβατότητα.
+</Callout>
+
+```ts title="middleware.ts"
+import { NextRequest, NextResponse } from "next/server";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
+
+export async function middleware(request: NextRequest) {
+    const session = await auth.api.getSession({
+        headers: await headers()
+    })
+
+    if(!session) {
+        return NextResponse.redirect(new URL("/sign-in", request.url));
+    }
+
+    return NextResponse.next();
+}
+
+export const config = {
+  runtime: "nodejs",
+  matcher: ["/dashboard"], // Apply middleware to specific routes
+};
+```
+
+#### Έλεγχοι βάσει cookie (συνιστώνται για όλες τις εκδόσεις) \[#cookie-based-checks-recommended-for-all-versions]
+
+```ts title="middleware.ts"
+import { NextRequest, NextResponse } from "next/server";
+import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+
+export async function middleware(request: NextRequest) {
+	const sessionCookie = getSessionCookie(request);
+
+    // THIS IS NOT SECURE!
+    // This is the recommended approach to optimistically redirect users
+    // We recommend handling auth checks in each page/route
+	if (!sessionCookie) {
+		return NextResponse.redirect(new URL("/", request.url));
+	}
+
+	return NextResponse.next();
+}
+
+export const config = {
+	matcher: ["/dashboard"], // Specify the routes the middleware applies to
+};
+```
+
+<Callout type="warn">
+  **Προειδοποίηση ασφαλείας:** Η συνάρτηση `getSessionCookie` ελέγχει μόνο αν
+  υπάρχει cookie συνεδρίας· **δεν** το επικυρώνει. Είναι επικίνδυνο να βασίζεστε
+  μόνο σε αυτόν τον έλεγχο για την ασφάλεια, καθώς οποιοσδήποτε μπορεί να δημιουργήσει
+  χειροκίνητα ένα cookie για να τον παρακάμψει. Πρέπει πάντα να επικυρώνετε τη συνεδρία
+  στον διακομιστή σας για κάθε προστατευμένη ενέργεια ή σελίδα.
+</Callout>
+
+<Callout type="info">
+  Αν έχετε προσαρμοσμένο όνομα ή πρόθεμα cookie, μπορείτε να τα περάσετε στη συνάρτηση `getSessionCookie`.
+
+  ```ts
+  const sessionCookie = getSessionCookie(request, {
+      cookieName: "my_session_cookie",
+      cookiePrefix: "my_prefix"
+  });
+  ```
+</Callout>
+
+Εναλλακτικά, μπορείτε να χρησιμοποιήσετε τη βοηθητική συνάρτηση `getCookieCache` για να λάβετε το αντικείμενο της συνεδρίας από το cookie cache.
+
+```ts title="middleware.ts"
+import { getCookieCache } from "@entro314labs/entro-auth/cookies";
+
+export async function middleware(request: NextRequest) {
+	const session = await getCookieCache(request);
+	if (!session) {
+		return NextResponse.redirect(new URL("/sign-in", request.url));
+	}
+	return NextResponse.next();
+}
+```
+
+### Πώς να χειριστείτε τους ελέγχους ταυτότητας σε κάθε σελίδα/διαδρομή \[#how-to-handle-auth-checks-in-each-pageroute]
+
+Σε αυτό το παράδειγμα, χρησιμοποιούμε τη συνάρτηση `auth.api.getSession` μέσα σε ένα server component για να λάβουμε το αντικείμενο της συνεδρίας
+και στη συνέχεια ελέγχουμε αν η συνεδρία είναι έγκυρη. Αν δεν είναι, ανακατευθύνουμε τον χρήστη στη σελίδα σύνδεσης.
+
+```tsx title="app/dashboard/page.tsx"
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+
+export default async function DashboardPage() {
+    const session = await auth.api.getSession({
+        headers: await headers()
+    })
+
+    if(!session) {
+        redirect("/sign-in")
+    }
+
+    return <h1>Welcome {session.user.name}</h1>
+}
+```
+
+Έναν route handler τον καλεί το `fetch`, δεν τον ανοίγει ένας άνθρωπος, οπότε απαντά με `401` αντί να κάνει ανακατεύθυνση. Ένα `fetch` που ανακατευθύνεται ακολουθεί την ανακατεύθυνση και λαμβάνει το HTML της σελίδας σύνδεσης με `200`, το οποίο ο καλών προσπαθεί στη συνέχεια να αναλύσει ως το JSON που περιμένει.
+
+```ts title="app/api/projects/route.ts"
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
+
+export async function GET() {
+    const session = await auth.api.getSession({
+        headers: await headers()
+    })
+
+    if(!session) {
+        return Response.json({ error: "Sign in to continue." }, { status: 401 })
+    }
+
+    return Response.json(await listProjects(session.user.id))
+}
+```
+
+<Callout type="warn">
+  Αν η εφαρμογή σας δημιουργεί το instance ελέγχου ταυτότητας κατά την πρώτη χρήση (για παράδειγμα, για να διαβάσει το μυστικό μόνο όταν χρειαστεί), διαβάστε το `await headers()` πριν από την κλήση που το δημιουργεί. Η ανάγνωση των κεφαλίδων είναι αυτό που δείχνει στο Next.js ότι η σελίδα ανήκει σε ένα αίτημα. Χωρίς αυτήν, το `next build` μπορεί να κάνει prerender τη σελίδα και να δημιουργήσει το instance κατά το build, όπου οι ρυθμίσεις του δεν είναι διαθέσιμες.
+</Callout>
+
+## Συμβατότητα με το Next.js 16 \[#nextjs-16-compatibility]
+
+Το Entro Auth είναι πλήρως συμβατό με το Next.js 16. Η κύρια αλλαγή είναι ότι το «middleware» ονομάζεται πλέον «proxy». Δείτε την ενότητα [Προστασία με έλεγχο ταυτότητας](#auth-protection) παραπάνω για παραδείγματα proxy στο Next.js 16+.
+
+### Οδηγός μετάβασης \[#migration-guide]
+
+Χρησιμοποιήστε το codemod του Next.js για αυτόματη μετάβαση:
+
+```bash
+npx @next/codemod@canary middleware-to-proxy .
+```
+
+Ή χειροκίνητα:
+
+* Μετονομάστε το `middleware.ts` → `proxy.ts`
+* Αλλάξτε το όνομα της συνάρτησης: `middleware` → `proxy`
+
+Όλες οι μέθοδοι του Entro Auth λειτουργούν ακριβώς με τον ίδιο τρόπο. Δείτε τον [οδηγό μετάβασης του Next.js](https://nextjs.org/docs/app/api-reference/file-conventions/proxy#migration-to-proxy) για λεπτομέρειες.

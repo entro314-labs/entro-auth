@@ -1,0 +1,109 @@
+---
+icon: integrationsEffect
+sidebarTitle: "Effect"
+title: Ενσωμάτωση με Effect
+description: Ενσωματώστε το Entro Auth σε έναν HTTP διακομιστή Effect.
+---
+
+Το Entro Auth χρησιμοποιεί τα Web Standard αντικείμενα `Request` και `Response`. Το Effect 4 μπορεί να προσαρτήσει το `auth.handler` με το `HttpEffect.fromWebHandler`.
+
+Πριν ξεκινήσετε, [ρυθμίστε ένα instance του Entro Auth](/docs/installation).
+
+## Εγκατάσταση του Effect \[#install-effect]
+
+```package-install
+effect
+```
+
+Αν ξεκινάτε νέο project Effect, ακολουθήστε τον [οδηγό εγκατάστασης του Effect](https://effect.website/docs/v4/getting-started/installation#javascript-runtimes).
+
+## Προσάρτηση του handler ελέγχου ταυτότητας \[#mount-the-auth-handler]
+
+Το παρακάτω παράδειγμα τρέχει σε Node.js. Δείτε τον [οδηγό Effect Platform](https://effect.website/docs/v4/platform/introduction) για να χρησιμοποιήσετε άλλο runtime.
+
+```package-install
+@effect/platform-node
+```
+
+```ts title="src/index.ts"
+import { createServer } from "node:http";
+import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
+import { Layer } from "effect";
+import { HttpEffect, HttpRouter, HttpServerResponse } from "effect/http";
+import { auth } from "./auth.ts";
+
+const homeRoute = HttpRouter.add(
+  "GET",
+  "/",
+  HttpServerResponse.text("Hello Entro Auth"),
+);
+
+const authRoutes = HttpRouter.add( // [!code highlight]
+  "*", // [!code highlight]
+  "/api/auth/*", // Match your Entro Auth basePath. // [!code highlight]
+  HttpEffect.fromWebHandler(auth.handler), // [!code highlight]
+); // [!code highlight]
+
+const routes = Layer.mergeAll(homeRoute, authRoutes);
+
+const server = HttpRouter.serve(routes).pipe(
+  Layer.provide(NodeHttpServer.layer(createServer, { port: 3000 })),
+);
+
+Layer.launch(server).pipe(NodeRuntime.runMain);
+```
+
+## Αιτήματα από άλλο origin \[#cross-origin-requests]
+
+Αν το frontend σας τρέχει σε διαφορετικό origin, επιτρέψτε το τόσο στο CORS middleware του διακομιστή Effect όσο και στα `trustedOrigins` του Entro Auth. Το middleware εφαρμόζεται σε κάθε διαδρομή, οπότε αναφέρετε μόνο τα origins που χρειάζονται πρόσβαση στα cookies.
+
+```ts title="src/auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  trustedOrigins: ["http://localhost:5173"], // [!code highlight]
+});
+```
+
+```ts title="src/index.ts"
+import { HttpMiddleware } from "effect/http";
+
+const server = HttpRouter.serve(routes, {
+  middleware: HttpMiddleware.cors({
+    allowedOrigins: ["http://localhost:5173"], // [!code highlight]
+    credentials: true,
+  }),
+}).pipe(
+  Layer.provide(NodeHttpServer.layer(createServer, { port: 3000 })),
+);
+```
+
+Για cookies μεταξύ διαφορετικών ιστοτόπων, δείτε τα [Cookies](/docs/concepts/cookies).
+
+## Προστασία των διαδρομών της εφαρμογής \[#protect-application-routes]
+
+Μπορείτε να προστατέψετε τους πόρους της εφαρμογής σας ελέγχοντας τη συνεδρία με το Entro Auth:
+
+```ts title="src/index.ts"
+import { Effect } from "effect";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
+
+const profileRoute = HttpRouter.add(
+  "GET",
+  "/profile",
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const session = yield* Effect.tryPromise(() =>
+      auth.api.getSession({ headers: request.headers }),
+    );
+
+    if (!session) {
+      return HttpServerResponse.empty({ status: 401 });
+    }
+
+    return yield* HttpServerResponse.json(session.user);
+  }),
+);
+
+const routes = Layer.mergeAll(homeRoute, authRoutes, profileRoute);
+```

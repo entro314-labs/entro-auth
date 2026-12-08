@@ -1,0 +1,109 @@
+---
+icon: integrationsEffect
+sidebarTitle: "Effect"
+title: Integracja z Effect
+description: Zintegruj Entro Auth z serwerem HTTP Effect.
+---
+
+Entro Auth używa standardowych webowych obiektów `Request` i `Response`. Effect 4 może podłączyć `auth.handler` za pomocą `HttpEffect.fromWebHandler`.
+
+Zanim zaczniesz, [skonfiguruj instancję Entro Auth](/docs/installation).
+
+## Zainstaluj Effect \[#install-effect]
+
+```package-install
+effect
+```
+
+Jeśli zaczynasz nowy projekt Effect, skorzystaj z [przewodnika instalacji Effect](https://effect.website/docs/v4/getting-started/installation#javascript-runtimes).
+
+## Podłącz handler auth \[#mount-the-auth-handler]
+
+Poniższy przykład działa na Node.js. Aby użyć innego środowiska uruchomieniowego, zajrzyj do [przewodnika po Effect Platform](https://effect.website/docs/v4/platform/introduction).
+
+```package-install
+@effect/platform-node
+```
+
+```ts title="src/index.ts"
+import { createServer } from "node:http";
+import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
+import { Layer } from "effect";
+import { HttpEffect, HttpRouter, HttpServerResponse } from "effect/http";
+import { auth } from "./auth.ts";
+
+const homeRoute = HttpRouter.add(
+  "GET",
+  "/",
+  HttpServerResponse.text("Hello Entro Auth"),
+);
+
+const authRoutes = HttpRouter.add( // [!code highlight]
+  "*", // [!code highlight]
+  "/api/auth/*", // Match your Entro Auth basePath. // [!code highlight]
+  HttpEffect.fromWebHandler(auth.handler), // [!code highlight]
+); // [!code highlight]
+
+const routes = Layer.mergeAll(homeRoute, authRoutes);
+
+const server = HttpRouter.serve(routes).pipe(
+  Layer.provide(NodeHttpServer.layer(createServer, { port: 3000 })),
+);
+
+Layer.launch(server).pipe(NodeRuntime.runMain);
+```
+
+## Żądania z innych originów \[#cross-origin-requests]
+
+Jeśli twój frontend działa pod innym originem, zezwól na niego zarówno w middleware CORS serwera Effect, jak i w `trustedOrigins` w Entro Auth. Middleware działa na każdej trasie, więc wpisz tylko te originy, które potrzebują dostępu do plików cookie.
+
+```ts title="src/auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  trustedOrigins: ["http://localhost:5173"], // [!code highlight]
+});
+```
+
+```ts title="src/index.ts"
+import { HttpMiddleware } from "effect/http";
+
+const server = HttpRouter.serve(routes, {
+  middleware: HttpMiddleware.cors({
+    allowedOrigins: ["http://localhost:5173"], // [!code highlight]
+    credentials: true,
+  }),
+}).pipe(
+  Layer.provide(NodeHttpServer.layer(createServer, { port: 3000 })),
+);
+```
+
+Pliki cookie między witrynami opisuje strona [Pliki cookie](/docs/concepts/cookies).
+
+## Chroń trasy aplikacji \[#protect-application-routes]
+
+Zasoby aplikacji możesz chronić, sprawdzając sesję za pomocą Entro Auth:
+
+```ts title="src/index.ts"
+import { Effect } from "effect";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
+
+const profileRoute = HttpRouter.add(
+  "GET",
+  "/profile",
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const session = yield* Effect.tryPromise(() =>
+      auth.api.getSession({ headers: request.headers }),
+    );
+
+    if (!session) {
+      return HttpServerResponse.empty({ status: 401 });
+    }
+
+    return yield* HttpServerResponse.json(session.user);
+  }),
+);
+
+const routes = Layer.mergeAll(homeRoute, authRoutes, profileRoute);
+```

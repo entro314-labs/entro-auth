@@ -1,0 +1,19 @@
+---
+icon: integrationsSolidStart
+sidebarTitle: "SolidStart"
+title: Ενσωμάτωση με SolidStart
+description: Ενσωματώστε το Entro Auth στο SolidStart.
+---
+
+Πριν ξεκινήσετε, βεβαιωθείτε ότι έχετε ρυθμίσει ένα instance του Entro Auth. Αν δεν το έχετε κάνει ακόμη, δείτε την [εγκατάσταση](/docs/installation).
+
+### Προσάρτηση του handler \[#mount-the-handler]
+
+Πρέπει να προσαρτήσουμε τον handler στον διακομιστή του SolidStart. Τοποθετήστε τον παρακάτω κώδικα στο αρχείο `[...auth].ts` μέσα στον φάκελο `/routes/api/auth`.
+
+```ts title="[...auth].ts"
+import { auth } from "~/lib/auth";
+import { toSolidStartHandler } from "@entro314labs/entro-auth/solid-start";
+
+export const { GET, POST } = toSolidStartHandler(auth);
+```

@@ -1,0 +1,435 @@
+---
+sidebarTitle: "Iris UI"
+title: Ενσωμάτωση Iris UI
+description: Χρησιμοποιήστε τα blocks σύνδεσης, εγγραφής, λογαριασμού και οργανισμού του Iris UI με έναν client του Entro Auth.
+---
+
+Το [Iris UI](https://irisui.dev) είναι ένα registry components: αντιγράφετε τα blocks του στην εφαρμογή σας. Τα blocks ελέγχου ταυτότητας δέχονται ασύγχρονους handlers και δεν γνωρίζουν τίποτα για το backend. Το `@entro314labs/entro-auth-iris` είναι το άλλο μισό: οι handlers που καλούν έναν client του Entro Auth.
+
+| Block                  | Handlers                                                 | Τι καλύπτει                                                                                                                                  |
+| ---------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SignIn`               | `signInHandlers`                                         | Κωδικός μέσω email, κωδικός πρόσβασης (με email ή όνομα χρήστη), σύνδεσμος σύνδεσης, κλειδί πρόσβασης (passkey), single sign-on, το βήμα 2FA |
+| `LoginCentered`        | `signInHandlers`                                         | Σύνδεση σε πλήρη σελίδα: πρώτα κλειδί πρόσβασης, κωδικός μέσω email για σύνδεση και εγγραφή, single sign-on                                  |
+| `SignupForm`           | `signUpHandlers`                                         | Δημιουργία λογαριασμού, επιβεβαίωση της διεύθυνσης με σύνδεσμο ή κωδικό, single sign-on, κλειδί πρόσβασης στη θέση κωδικού πρόσβασης         |
+| `ResetPassword`        | `resetPasswordHandlers`                                  | Η σελίδα που ανοίγει ένα email επαναφοράς                                                                                                    |
+| `AccountProfile`       | `loadAccountProfile`, `accountProfileHandlers`           | Φωτογραφία, όνομα, διεύθυνση email και αλλαγή της                                                                                            |
+| `AccountSecurity`      | `loadAccountSecurity`, `accountSecurityHandlers`         | Κωδικός πρόσβασης, 2FA, κλειδιά πρόσβασης, συνεδρίες, συνδεδεμένοι λογαριασμοί, διαγραφή του λογαριασμού                                     |
+| `OrganizationMembers`  | `loadOrganizationMembers`, `organizationMembersHandlers` | Μέλη, ρόλοι, προσκλήσεις                                                                                                                     |
+| `OrganizationSwitcher` | `loadOrganizations`, `organizationSwitcherHandlers`      | Ο ενεργός οργανισμός και η αλλαγή του                                                                                                        |
+
+## Εγκατάσταση \[#installation]
+
+Προσθέστε τα blocks με το CLI του shadcn και τους handlers από το npm:
+
+```bash
+npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/login-centered.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-profile.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json https://irisui.dev/r/organization-switcher.json
+```
+
+```package-install
+@entro314labs/entro-auth-iris
+```
+
+## Σύνδεση \[#sign-in]
+
+Δηλώστε τις μεθόδους που έχει ρυθμίσει ο διακομιστής σας. Το block προσφέρει αυτές και καμία άλλη.
+
+```tsx title="app/sign-in/page.tsx"
+"use client";
+
+import { signInHandlers } from "@entro314labs/entro-auth-iris";
+import { SignIn } from "@/components/iris/blocks/sign-in/sign-in";
+import { authClient } from "@/lib/auth-client";
+
+const handlers = signInHandlers(authClient, {
+	methods: ["password", "email-code", "social"], // [!code highlight]
+	resetPasswordURL: "/reset-password",
+	callbackURL: "/dashboard",
+	errorCallbackURL: "/sign-in",
+});
+
+export default function SignInPage() {
+	return (
+		<SignIn
+			{...handlers}
+			providers={["Google", "Facebook"]}
+			labels={{ title: "Sign in to Acme", member: "Acme member" }}
+			onSignIn={() => location.assign("/dashboard")}
+		/>
+	);
+}
+```
+
+Κάθε μέθοδος χρειάζεται το plugin της στον διακομιστή και το plugin της στον client:
+
+| Μέθοδος                     | Διακομιστής                             | Client                                            |
+| --------------------------- | --------------------------------------- | ------------------------------------------------- |
+| `email-code`                | [`emailOTP`](/docs/plugins/email-otp)   | `emailOTPClient`                                  |
+| `password`                  | `emailAndPassword: { enabled: true }`   | κανένα                                            |
+| `password`, με όνομα χρήστη | [`username`](/docs/plugins/username)    | `usernameClient` και `username` στο block         |
+| `magic-link`                | [`magicLink`](/docs/plugins/magic-link) | `magicLinkClient`                                 |
+| `passkey`                   | [`passkey`](/docs/plugins/passkey)      | `passkeyClient`                                   |
+| `social`                    | `socialProviders`                       | κανένα· περάστε στο block τους ίδιους `providers` |
+
+<Callout type="info">
+  Όταν μια σύνδεση απορρίπτεται, για παράδειγμα λόγω λάθος κωδικού πρόσβασης, τα blocks δείχνουν το μήνυμα του ίδιου του διακομιστή και όχι κάποιο από τα `labels` τους. Για να μεταφράσετε ό,τι διαβάζουν οι χρήστες, μεταφράστε και τα δύο: τα `labels` και τα μηνύματα του διακομιστή με το [plugin i18n](/docs/plugins/i18n).
+</Callout>
+
+Τα `SignIn` και `SignupForm` είναι κάρτες με δικό τους τίτλο. Τοποθετήστε τα σε μια σελίδα· μέσα σε ένα `DialogContent` του Iris, που έχει επίσης τίτλο και πλαίσιο, φαίνονται σαν κάρτα μέσα σε κάρτα.
+
+<Callout type="info">
+  Οι μέθοδοι πρέπει να δηλωθούν ρητά. Ένας client ελέγχου ταυτότητας απαντά για οποιοδήποτε plugin, εγκατεστημένο ή όχι, οπότε οι handlers δεν μπορούν να τον ρωτήσουν ποια χρησιμοποιείτε.
+</Callout>
+
+### Σύνδεση σε πλήρη σελίδα \[#a-full-page-login]
+
+Το `LoginCentered` είναι η ίδια σύνδεση ως ολόκληρη σελίδα, με πρώτο το κλειδί πρόσβασης. Δέχεται τους ίδιους handlers για τις μεθόδους που διαθέτει, `passkey`, `email-code` και `social`:
+
+```tsx
+<LoginCentered
+	fullScreen
+	{...signInHandlers(authClient, { methods: ["passkey", "email-code", "social"] })}
+	providers={["Google", "Facebook"]}
+	labels={{ brand: "Acme", title: "Sign in to Acme", welcome: "Welcome to Acme" }}
+	onSignIn={() => location.assign("/dashboard")}
+/>
+```
+
+Η εγγραφή του είναι μια σύνδεση με κωδικό μέσω email για μια νέα διεύθυνση: το plugin `emailOTP` δημιουργεί τον λογαριασμό, εκτός αν έχει οριστεί το `disableSignUp`. Ένας λογαριασμός που δημιουργείται έτσι δεν έχει ακόμη 2FA, οπότε δεν του ζητείται δεύτερο βήμα.
+
+### Έλεγχος ταυτότητας δύο παραγόντων \[#two-factor]
+
+Με το plugin [`twoFactor`](/docs/plugins/2fa) και το `twoFactorClient`, μια σύνδεση σε λογαριασμό με ενεργό 2FA απαντάται με δεύτερο βήμα, όποιος τρόπος σύνδεσης κι αν χρησιμοποιήθηκε. Το block το ανοίγει και προσφέρει ό,τι έχει ο λογαριασμός: ένα κλειδί πρόσβασης, όπως ένα κλειδί ασφαλείας (με `passkey({ secondFactor: true })` και `passkeyClient`), την εφαρμογή authenticator, έναν απεσταλμένο κωδικό (όταν έχει οριστεί το `otpOptions.sendOTP`) και έναν εφεδρικό κωδικό όταν ο λογαριασμός έχει τέτοιους (δημιουργούνται μαζί με τη ρύθμιση μιας εφαρμογής authenticator ή ενός κλειδιού πρόσβασης). Το κλειδί πρόσβασης προσφέρεται πρώτο. Με το `passkey({ secondFactor: true })`, μια σύνδεση με κλειδί πρόσβασης σε τέτοιον λογαριασμό απορρίπτεται, εκτός αν το κλειδί πρόσβασης έλεγξε PIN, δακτυλικό αποτύπωμα ή πρόσωπο· το block δείχνει το μήνυμα του διακομιστή, που παραπέμπει στον κωδικό πρόσβασης. Ένας λογαριασμός με ενεργό 2FA μπορεί επομένως να συνδεθεί και με αυτές τις άλλες μεθόδους, οπότε παραλείψτε όσες δεν θέλετε να λειτουργούν ως παράκαμψη.
+
+Μια σύνδεση που φεύγει από τη σελίδα δεν μπορεί να απαντήσει στο block: το single sign-on και ο σύνδεσμος σύνδεσης. Για έναν λογαριασμό με ενεργό 2FA, ο διακομιστής στέλνει τον browser πίσω στο `callbackURL` με `twoFactorRedirect=true` και τα βήματα που μπορεί να κάνει ο λογαριασμός, χωρίς συνεδρία. Αυτή η σελίδα πρέπει να είναι προσβάσιμη χωρίς σύνδεση. Το `secondFactorFromRedirect` διαβάζει τη διεύθυνση και επιστρέφει ό,τι θα επέστρεφε ένας handler:
+
+```tsx
+import { secondFactorFromRedirect } from "@entro314labs/entro-auth-iris";
+
+const owed = secondFactorFromRedirect(window.location.href);
+// { secondFactor: ["totp", "otp"] }, or undefined when the sign in went through
+```
+
+Περάστε το στο block ως `resume` και ανοίγει στο δεύτερο βήμα, παραλείποντας το πεδίο email. Το `method` δηλώνει πώς έγινε το πρώτο βήμα, και το αναφέρει στη συνέχεια το `onSignIn`· παραλείψτε το όταν η σελίδα δεν μπορεί να το ξέρει.
+
+```tsx
+<SignIn {...handlers} resume={owed} onSignIn={() => router.push("/dashboard")} />
+```
+
+Το `resume` διαβάζεται όταν το block αποδίδεται για πρώτη φορά, οπότε η διεύθυνση πρέπει να είναι διαθέσιμη ως τότε: από τα `searchParams` σε ένα server component ή από το `window.location` σε ένα component που αποδίδεται μόνο στον browser. Χρειάζεται μια έκδοση του block που έχει αυτό το prop· ένα παλαιότερο αντίγραφο του `sign-in` το αγνοεί και δείχνει το πεδίο email.
+
+Ένας πάροχος που δεν είναι συνδεδεμένος με λογαριασμό με ενεργό 2FA δεν επιστρέφει με αυτόν τον τρόπο: η σύνδεση αυτή απορρίπτεται και η διεύθυνση περιέχει `error=PROVIDER_NOT_LINKED`. Δείτε την ενότητα [Πάροχος που δεν έχει συνδεθεί ακόμη](/docs/plugins/2fa#a-provider-that-is-not-linked-yet).
+
+Ένα απορριφθέν single sign-on καταλήγει στο `errorCallbackURL` με την αιτία στο `error`: `PROVIDER_NOT_LINKED`, `account_not_linked` (υπάρχει λογαριασμός με αυτή τη διεύθυνση και ο πάροχος δεν επιτρέπεται να συνδεθεί με αυτόν μέσω σύνδεσης) ή ό,τι είπε ο ίδιος ο πάροχος. Ορίστε εκεί τη σελίδα σύνδεσής σας και εξηγήστε την αιτία με δικά σας λόγια· χωρίς αυτή την επιλογή, ο browser καταλήγει στη σελίδα σφάλματος του ίδιου του διακομιστή. Το `signUpHandlers` δέχεται την ίδια επιλογή.
+
+<Callout type="warn">
+  Μην ορίσετε `twoFactorPage` στο `twoFactorClient`. Ο client θα έστελνε τον browser εκεί, μακριά από το δεύτερο βήμα του ίδιου του block.
+</Callout>
+
+### Ξεχάσατε τον κωδικό πρόσβασης \[#forgot-password]
+
+Το `resetPasswordURL` προσθέτει το «Forgot password?» στο βήμα του κωδικού πρόσβασης. Ορίστε το `emailAndPassword.sendResetPassword` στον διακομιστή· ο σύνδεσμος που στέλνει οδηγεί στη σελίδα επαναφοράς σας με ένα `token`:
+
+```tsx title="app/reset-password/page.tsx"
+"use client";
+
+import { resetPasswordHandlers } from "@entro314labs/entro-auth-iris";
+import { ResetPassword } from "@/components/iris/blocks/reset-password/reset-password";
+import { authClient } from "@/lib/auth-client";
+
+export default function ResetPasswordPage() {
+	const token = new URLSearchParams(location.search).get("token");
+	return (
+		<ResetPassword
+			{...resetPasswordHandlers(authClient, token)}
+			onSignIn={() => location.assign("/sign-in")}
+		/>
+	);
+}
+```
+
+Ένας σύνδεσμος που έχει ήδη χρησιμοποιηθεί ή έχει λήξει φτάνει χωρίς token, και το block το αναφέρει.
+
+## Εγγραφή \[#sign-up]
+
+```tsx title="app/sign-up/page.tsx"
+"use client";
+
+import { signUpHandlers } from "@entro314labs/entro-auth-iris";
+import { SignupForm } from "@/components/iris/blocks/signup-form/signup-form";
+import { authClient } from "@/lib/auth-client";
+
+const handlers = signUpHandlers(authClient, {
+	confirmEmail: "code", // [!code highlight]
+	social: true,
+	callbackURL: "/welcome",
+	errorCallbackURL: "/sign-up",
+});
+
+export default function SignUpPage() {
+	return (
+		<SignupForm
+			{...handlers}
+			providers={["Google", "Facebook"]}
+			onSignUp={() => location.assign("/welcome")}
+		/>
+	);
+}
+```
+
+Το `confirmEmail` ορίζει πώς επιβεβαιώνεται μια νέα διεύθυνση όταν ο διακομιστής έχει ενεργό το `requireEmailVerification`. Παραλείψτε το όταν οι λογαριασμοί είναι έτοιμοι αμέσως.
+
+* `"code"`: το plugin [`emailOTP`](/docs/plugins/email-otp) με `sendVerificationOnSignUp` και `overrideDefaultEmailVerification`. Το block ζητά τον κωδικό.
+* `"link"`: `emailVerification.sendVerificationEmail` με `sendOnSignUp`. Το block λέει πού στάλθηκε ο σύνδεσμος.
+
+Το `onSignUp` καλείται μόλις ο λογαριασμός είναι έτοιμος. Το αν ο χρήστης είναι ήδη συνδεδεμένος τότε το αποφασίζει ο διακομιστής: χωρίς `requireEmailVerification` ένας νέος λογαριασμός συνδέεται αμέσως, ενώ με αυτό η επιβεβαίωση της διεύθυνσης οδηγεί σε σύνδεση μόνο όταν είναι ενεργό το `emailVerification.autoSignInAfterVerification`. Διαφορετικά, στείλτε τον χρήστη να συνδεθεί.
+
+Η φόρμα συλλέγει επίσης μια επιλογή για ενημερώσεις προϊόντος. Αποθηκεύεται μόνο όταν την αντιστοιχίσετε σε ένα πεδίο χρήστη:
+
+```ts
+signUpHandlers(authClient, {
+	fields: ({ productUpdates }) => ({ productUpdates }),
+});
+```
+
+με αντίστοιχο `user.additionalFields.productUpdates` στον διακομιστή.
+
+### Κλειδί πρόσβασης (passkey) στη θέση κωδικού πρόσβασης \[#a-passkey-in-place-of-a-password]
+
+Ένας λογαριασμός μπορεί να δημιουργηθεί χωρίς κανέναν κωδικό πρόσβασης. Ένας κωδικός μέσω email αποδεικνύει τη διεύθυνση, κάτι που ένα κλειδί πρόσβασης δεν κάνει, και η συνεδρία που ανοίγει αυτός ο κωδικός προσθέτει το κλειδί πρόσβασης.
+
+```tsx
+<SignupForm
+	credential="passkey" // [!code highlight]
+	{...signUpHandlers(authClient, { credential: "passkey" })} // [!code highlight]
+	onSignUp={() => location.assign("/welcome")}
+/>
+```
+
+Η φόρμα ζητά όνομα και διεύθυνση. Η υποβολή της στέλνει έναν κωδικό σύνδεσης· η πληκτρολόγηση του κωδικού συνδέει τον χρήστη, κάτι που δημιουργεί τον λογαριασμό· και το τελευταίο βήμα του block προσφέρει το «Create a passkey» δίπλα στο «Not now». Το κλειδί πρόσβασης δημιουργείται από αυτό το κουμπί, επειδή ένας browser ανοίγει το παράθυρο κλειδιών πρόσβασης μόνο μετά από πάτημα. Το `onSignUp` καλείται μετά το βήμα, όπως κι αν τελειώσει.
+
+* Ο διακομιστής χρειάζεται το [`emailOTP`](/docs/plugins/email-otp) με την εγγραφή ενεργή (χωρίς `disableSignUp`) και το [`passkey`](/docs/plugins/passkey). Ο client χρειάζεται τα `emailOTPClient` και `passkeyClient`. Το `confirmEmail` δεν διαβάζεται σε αυτή τη λειτουργία, και τα `fields` που αντιστοιχίζετε αποθηκεύονται όταν ο κωδικός δημιουργεί τον λογαριασμό.
+* Το βήμα μπορεί να παραλειφθεί, και ένα κλειδί πρόσβασης χάνεται μαζί με τη συσκευή του. Ο κωδικός μέσω email είναι ο τρόπος επιστροφής, οπότε η σελίδα σύνδεσης πρέπει να τον προσφέρει: `signInHandlers(authClient, { methods: ["passkey", "email-code"] })`.
+* Μια διεύθυνση που έχει ήδη λογαριασμό συνδέεται σε αυτόν τον λογαριασμό, και το κλειδί πρόσβασης προστίθεται εκεί. Όταν ο λογαριασμός έχει ενεργό 2FA, ο κωδικός δεν ανοίγει συνεδρία: το βήμα του κωδικού ζητά από τον χρήστη να συνδεθεί και δεν προστίθεται τίποτα. Αυτή η πρόταση είναι στα αγγλικά, εκτός αν περάσετε το `existingAccountMessage`.
+* Το [plugin captcha](/docs/plugins/captcha) δεν καλύπτει το αίτημα κωδικού, εκτός αν του το ζητήσετε. Προσθέστε το `/email-otp/send-verification-otp` στα `endpoints` του, αλλιώς οποιοσδήποτε μπορεί να στέλνει κωδικούς σε οποιαδήποτε διεύθυνση.
+
+### Με πρόσκληση \[#by-invitation]
+
+Με το plugin [`waitlist`](/docs/plugins/waitlist) στον διακομιστή και το `waitlistClient` στον client, η εγγραφή είναι κλειστή για όσους δεν έχουν πρόσκληση. Το block `Waitlist` είναι η σελίδα στην οποία στέλνονται αντί γι' αυτό:
+
+```tsx
+import { waitlistHandlers } from "@entro314labs/entro-auth-iris";
+import { Waitlist } from "@/components/iris/waitlist";
+
+<Waitlist
+    {...waitlistHandlers(authClient)}
+    onSignIn={() => router.push("/sign-in")}
+/>
+```
+
+Ο σύνδεσμος που στέλνει με email το `sendInvitation` σας οδηγεί σε μια σελίδα που ανοίγει την πρόσκληση και δείχνει την εγγραφή, ξεκινώντας με τη διεύθυνση που προσκλήθηκε:
+
+```tsx
+import { openInvitation, signUpHandlers } from "@entro314labs/entro-auth-iris";
+
+const token = new URLSearchParams(location.search).get("token") ?? "";
+const { email } = await openInvitation(authClient, token); // throws for a token that no longer works
+
+<SignupForm email={email} {...signUpHandlers(authClient)} />
+```
+
+Χωρίς ανοιγμένη πρόσκληση, το `SignupForm` δείχνει την άρνηση του διακομιστή πάνω από το κουμπί του. Το `SignIn` με κωδικό μέσω email λειτουργεί επίσης στη σελίδα της πρόσκλησης: η πρώτη σύνδεσή του για τη διεύθυνση που προσκλήθηκε δημιουργεί τον λογαριασμό.
+
+## Προφίλ λογαριασμού \[#account-profile]
+
+Το `loadAccountProfile(authClient)` επιστρέφει το όνομα, τη διεύθυνση, τη φωτογραφία και το αν η διεύθυνση είναι επαληθευμένη· το `accountProfileHandlers(authClient, { changeEmail: true, callbackURL, onChange })` αποθηκεύει ένα νέο όνομα και ζητά μια νέα διεύθυνση. Χρησιμοποιήστε τα όπως η σελίδα ασφάλειας παρακάτω. Το `changeEmail` χρειάζεται το `user.changeEmail.enabled` στον διακομιστή· η διεύθυνση αλλάζει μόλις ανοιχτεί ο σύνδεσμος επιβεβαίωσής της, οπότε το block συνεχίζει να δείχνει την παλιά μέχρι τότε.
+
+Ο διακομιστής ελέγχου ταυτότητας αποθηκεύει μια φωτογραφία ως URL και τη μεταφέρει στο cookie της συνεδρίας. Για να μπορούν οι χρήστες να αλλάζουν τη δική τους, περάστε το `uploadPhoto`, που αποθηκεύει το αρχείο εκεί όπου κρατάτε τα αρχεία σας και επιστρέφει το URL από το οποίο σερβίρεται:
+
+```ts
+accountProfileHandlers(authClient, {
+	uploadPhoto: async (file) => {
+		const body = new FormData();
+		body.set("file", file);
+		const response = await fetch("/api/avatar", { method: "POST", body });
+		if (!response.ok) throw new Error("That photo could not be stored.");
+		return (await response.json()).url;
+	},
+	onChange: reload,
+});
+```
+
+Ένα URL `data:` απορρίπτεται: δεν θα χωρούσε στο cookie.
+
+## Ασφάλεια λογαριασμού \[#account-security]
+
+Το block σχεδιάζει τα δεδομένα που του δίνονται, οπότε η σελίδα τα φορτώνει, και τα φορτώνει ξανά μετά από κάθε αλλαγή:
+
+```tsx title="app/account/security/page.tsx"
+"use client";
+
+import type { AccountSecurityData, AccountSecurityOptions } from "@entro314labs/entro-auth-iris";
+import { accountSecurityHandlers, loadAccountSecurity } from "@entro314labs/entro-auth-iris";
+import { useCallback, useEffect, useState } from "react";
+import { AccountSecurity } from "@/components/iris/blocks/account-security/account-security";
+import { authClient } from "@/lib/auth-client";
+
+const sections: AccountSecurityOptions["sections"] = [
+	"password",
+	"two-factor",
+	"sessions",
+	"connections",
+];
+
+export default function SecurityPage() {
+	const [data, setData] = useState<AccountSecurityData>({});
+	const reload = useCallback(() => {
+		void loadAccountSecurity(authClient, { sections }).then(setData);
+	}, []);
+	useEffect(reload, [reload]);
+
+	return (
+		<AccountSecurity
+			{...data}
+			{...accountSecurityHandlers(authClient, { sections, onChange: reload })}
+			providers={["Google", "Facebook"]}
+		/>
+	);
+}
+```
+
+| Ενότητα          | Διακομιστής                               | Client                                                                          |
+| ---------------- | ----------------------------------------- | ------------------------------------------------------------------------------- |
+| `password`       | `emailAndPassword: { enabled: true }`     | κανένα                                                                          |
+| `two-factor`     | [`twoFactor`](/docs/plugins/2fa)          | `twoFactorClient`                                                               |
+| `passkeys`       | [`passkey`](/docs/plugins/passkey)        | `passkeyClient`                                                                 |
+| `sessions`       | κανένα                                    | κανένα                                                                          |
+| `connections`    | `socialProviders`                         | κανένα· περάστε στο block τους ίδιους `providers`                               |
+| `delete-account` | `user: { deleteUser: { enabled: true } }` | κανένα· `organizationClient` όταν ο διακομιστής έχει `confirmSoleOwnerDeletion` |
+
+Το 2FA ενεργοποιείται με τον πρώτο κωδικό από την εφαρμογή authenticator. Το block δείχνει τη διεύθυνση ρύθμισης ως QR code, το ίδιο κλειδί για πληκτρολόγηση και τους εφεδρικούς κωδικούς. Ένας λογαριασμός που έχει ήδη ενεργό 2FA κρατά τους κωδικούς που έχει αποθηκεύσει: το `enable` δεν επιστρέφει κανέναν, και το block αναφέρει ότι οι αποθηκευμένοι κωδικοί εξακολουθούν να ισχύουν.
+
+Για να προσφέρετε και κλειδί πρόσβασης ως δεύτερο βήμα, δηλώστε τις μεθόδους. Χρειάζεται το `passkey({ secondFactor: true })` στον διακομιστή και το `passkeyClient`:
+
+```tsx
+const options: AccountSecurityOptions = {
+	sections,
+	twoFactorMethods: ["totp", "passkey"],
+};
+```
+
+Η σύνδεση ενός παρόχου μεταφέρει τον χρήστη στη σελίδα του παρόχου και επιστρέφει στο `callbackURL`. Όταν ο λογαριασμός του παρόχου δεν μπορεί να συνδεθεί, επιστρέφει στο `errorCallbackURL` με την αιτία στο `error`: `email_does_not_match` (διαφορετική διεύθυνση από αυτή του λογαριασμού) ή `account_already_linked_to_different_user`. Ορίστε και για τα δύο τη σελίδα στην οποία βρίσκεται το block, και εξηγήστε εκεί την αιτία:
+
+```tsx
+const options: AccountSecurityOptions = {
+	sections,
+	callbackURL: "/account/security",
+	errorCallbackURL: "/account/security",
+};
+```
+
+Περάστε τις ίδιες επιλογές στο `loadAccountSecurity` και στο `accountSecurityHandlers`. Το block τότε ρωτά ποιο δεύτερο βήμα να ενεργοποιηθεί. Το κλειδί πρόσβασης προσφέρεται μόνο σε λογαριασμό που έχει ήδη ένα· η ρύθμισή του δείχνει τους εφεδρικούς κωδικούς και ένα κουμπί που εκτελεί τη διαδικασία του κλειδιού πρόσβασης, και το 2FA ενεργοποιείται μόλις χρησιμοποιηθεί το κλειδί πρόσβασης. Οι συνεδρίες ονομάζονται από το user agent τους («Chrome on macOS»), με τη διεύθυνση και την ημερομηνία της τελευταίας χρήσης τους· το `formatDate` αλλάζει πώς εμφανίζεται η ημερομηνία και το `formatDevice` πώς εμφανίζεται το όνομα: δέχεται το `browser` και το `system`, καθένα από τα οποία λείπει όταν δεν ήταν δυνατό να προσδιοριστεί, και επιστρέφει το κείμενο που θα εμφανιστεί.
+
+### Διαγραφή του λογαριασμού \[#deleting-the-account]
+
+Δηλώστε την ενότητα `delete-account` και το block αποκτά μια τελευταία ενότητα, με κόκκινο περίγραμμα, με ένα κουμπί. Ζητά επιβεβαίωση πριν από τη διαγραφή, και τη ζητά δεύτερη φορά όταν ο διακομιστής κρατά σε αναμονή τη διαγραφή του μοναδικού ιδιοκτήτη ενός οργανισμού ([`confirmSoleOwnerDeletion`](/docs/plugins/organization#when-the-only-owner-deletes-their-account)): εμφανίζονται οι οργανισμοί, ο χρήστης πληκτρολογεί μια φράση για να συνεχίσει, και ο handler καταγράφει την αποδοχή και διαγράφει.
+
+```tsx
+const options: AccountSecurityOptions = {
+	sections: [...sections, "delete-account"],
+	// The session is gone with the account: go somewhere that needs none.
+	onAccountDeleted: () => window.location.assign("/"),
+	// Only where the server confirms a deletion by email: where its link lands.
+	deletedCallbackURL: "/goodbye",
+};
+```
+
+Σε μια συνεδρία που συνδέθηκε πριν από πολύ καιρό ζητείται πρώτα το «is it you?», όπως για κάθε άλλη αλλαγή. Όταν ο διακομιστής στέλνει σύνδεσμο επιβεβαίωσης (`sendDeleteAccountVerification`), το block αναφέρει ότι ο σύνδεσμος είναι καθ' οδόν και ότι ο λογαριασμός διαγράφεται όταν ανοιχτεί. Χρειάζεται τρέχον αντίγραφο του block και του `lib/auth-flow`.
+
+## Μέλη οργανισμού \[#organization-members]
+
+Με το plugin [`organization`](/docs/plugins/organization) και το `organizationClient`, το block δείχνει τον ενεργό οργανισμό του χρήστη:
+
+```tsx title="app/organization/members/page.tsx"
+"use client";
+
+import type { OrganizationMembersData } from "@entro314labs/entro-auth-iris";
+import {
+	loadOrganizationMembers,
+	organizationMembersHandlers,
+} from "@entro314labs/entro-auth-iris";
+import { useCallback, useEffect, useState } from "react";
+import { OrganizationMembers } from "@/components/iris/blocks/organization-members/organization-members";
+import { authClient } from "@/lib/auth-client";
+
+export default function MembersPage() {
+	const [data, setData] = useState<OrganizationMembersData>({ members: [] });
+	const reload = useCallback(() => {
+		void loadOrganizationMembers(authClient, { invitations: true }).then(setData);
+	}, []);
+	useEffect(reload, [reload]);
+
+	const mine = data.members.find((member) => member.you);
+	const manages = mine?.role === "owner" || mine?.role === "admin";
+
+	return (
+		<OrganizationMembers
+			{...data}
+			{...(manages
+				? organizationMembersHandlers(authClient, { onChange: reload })
+				: {})}
+		/>
+	);
+}
+```
+
+Χωρίς τους handlers, το block είναι μια απλή λίστα, που είναι αυτό που πρέπει να βλέπει ένα μέλος. Ο διακομιστής ελέγχει κάθε αλλαγή με βάση τον ρόλο του χρήστη σε κάθε περίπτωση. Περάστε `invitations: true` μόνο για χρήστες που επιτρέπεται να διαβάζουν προσκλήσεις, και `organizationId` για να δείξετε άλλον οργανισμό από τον ενεργό. Με προσαρμοσμένους ρόλους, περάστε στο block τους `roles` σας.
+
+### Αλλαγή οργανισμού \[#switching-organization]
+
+Το `loadOrganizations(authClient)` επιστρέφει τους οργανισμούς του χρήστη και αυτόν στον οποίο βρίσκεται η συνεδρία του· το `organizationSwitcherHandlers(authClient, { onChange })` τον αλλάζει. Η σελίδα μελών παραπάνω ακολουθεί, αφού δείχνει τον ενεργό οργανισμό.
+
+```tsx
+<OrganizationSwitcher
+	{...data}
+	{...organizationSwitcherHandlers(authClient, { onChange: reload })}
+	personal
+/>
+```
+
+Το `personal` προσφέρει τη συνεδρία εκτός οποιουδήποτε οργανισμού. Όταν ο διακομιστής αρνείται μια αλλαγή, επειδή ο χρήστης δεν είναι πλέον μέλος, βγάζει επίσης τη συνεδρία από τον οργανισμό της, οπότε το `onChange` καλείται και μετά από άρνηση.
+
+## Σφάλματα \[#errors]
+
+Ένας handler πετά το μήνυμα του διακομιστή ως `Error`, και το block το δείχνει δίπλα στο πεδίο στο οποίο αφορά. Για να αναδιατυπώσετε ή να μεταφράσετε τα μηνύματα, χρησιμοποιήστε το [plugin i18n](/docs/plugins/i18n) στον διακομιστή, και τα `labels` των blocks για τα δικά τους κείμενα.
+
+### Αλλαγές που απαιτούν πρόσφατη σύνδεση \[#changes-that-need-a-recent-sign-in]
+
+Ο διακομιστής αρνείται ορισμένες αλλαγές από μια συνεδρία που συνδέθηκε νωρίτερα από το `session.freshAge` (μία ημέρα από προεπιλογή): σύνδεση ή αποσύνδεση ενός παρόχου, προσθήκη κλειδιού πρόσβασης, διαχείριση του 2FA χωρίς κωδικό πρόσβασης, και αλλαγή διεύθυνσης που δεν επιβεβαιώνει η τρέχουσα διεύθυνση. Απαντά με `SESSION_NOT_FRESH`.
+
+Το block `AccountSecurity` το χειρίζεται επί τόπου. Το `loadAccountSecurity` του λέει πώς μπορεί ο λογαριασμός να αποδείξει ποιος κάνει το αίτημα (`identityWays`), και το `accountSecurityHandlers` του δίνει το `onConfirmIdentity`. Το block ανοίγει το «First, is it you?» πάνω από τη σελίδα και, μόλις απαντηθεί, επαναλαμβάνει την αλλαγή, ώστε κανείς να μη χρειάζεται να αποσυνδεθεί και να ξεκινήσει από την αρχή:
+
+| Ο λογαριασμός                        | Τι ζητείται                                                                                                     |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Έχει κωδικό πρόσβασης, 2FA ανενεργό  | Ο κωδικός πρόσβασης (`renewSession`) ή κωδικός μέσω email όταν ορίσετε το `emailCode`                           |
+| 2FA ενεργό                           | Ένα κλειδί πρόσβασης όταν έχει και το προσφέρετε, ο κωδικός της εφαρμογής authenticator, ένας εφεδρικός κωδικός |
+| Χωρίς κωδικό πρόσβασης και χωρίς 2FA | Κωδικός μέσω email όταν ορίσετε το `emailCode`· χωρίς αυτό, το block δείχνει την άρνηση                         |
+
+Σε έναν λογαριασμό με ενεργό 2FA δεν ζητείται ποτέ εδώ ο κωδικός πρόσβασης: ο διακομιστής δέχεται το δεύτερο βήμα του και τίποτα λιγότερο. Χρειάζεται τρέχον αντίγραφο του block και του `lib/auth-flow`: ένα αντίγραφο από πριν το block αποκτήσει τη δυνατότητα να ρωτά δείχνει την άρνηση όπως πριν, και ένα αντίγραφο από πριν από το `email-code` δεν περνά πλέον τον έλεγχο τύπων με τα δεδομένα του `loadAccountSecurity`.
+
+Ένας λογαριασμός που δημιουργήθηκε μέσω παρόχου ή με κλειδί πρόσβασης δεν έχει κωδικό πρόσβασης να δώσει. Ορίστε το `emailCode` ώστε να μπορεί να απαντήσει με κωδικό που στέλνεται στη δική του διεύθυνση: ο διακομιστής χρειάζεται το plugin `emailOTP` και ο client το `emailOTPClient`. Οι handlers τότε δίνουν επίσης στο block το `onSendIdentityCode`, και ο κωδικός στέλνεται όταν τον ζητήσει ο χρήστης, όχι όταν ανοίξει η ερώτηση.
+
+```ts
+const options = { sections: ["passkeys", "connections"], emailCode: true };
+```
+
+Για να χειριστείτε την άρνηση με δικό σας τρόπο, περάστε το `onSessionNotFresh`. Ο handler τότε το καλεί, το block δεν ρωτά, και το μήνυμα του διακομιστή εμφανίζεται όπως κάθε άλλο:
+
+```tsx
+const options: AccountSecurityOptions = {
+	sections,
+	onChange: reload,
+	onSessionNotFresh: () => router.push("/sign-in?return=/account/security"),
+};
+```
+
+Το `accountProfileHandlers` δέχεται την ίδια επιλογή για το «Change email». Η ανάγνωση της σελίδας δεν απαιτεί πρόσφατη σύνδεση: η ενότητα `sessions` τις παραθέτει με βάση το id τους, χωρίς τα tokens τους.

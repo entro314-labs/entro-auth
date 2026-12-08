@@ -1,0 +1,183 @@
+---
+icon: integrationsHono
+sidebarTitle: "Hono"
+title: Ενσωμάτωση με Hono
+description: Ενσωματώστε το Entro Auth στο Hono.
+---
+
+Τόσο το Hono όσο και το Entro Auth χρησιμοποιούν τα Web Standard APIs `Request` και `Response`, οπότε μπορείτε να προσαρτήσετε το Entro Auth απευθείας σε μια εφαρμογή Hono χωρίς adapter.
+
+Πριν ξεκινήσετε, βεβαιωθείτε ότι έχετε ρυθμίσει ένα instance του Entro Auth. Αν όχι, ακολουθήστε τον [οδηγό εγκατάστασης](/docs/installation).
+
+## Ρύθμιση \[#setup]
+
+### Δημιουργία εφαρμογής Hono \[#create-a-hono-app]
+
+Αν ξεκινάτε νέο project, δημιουργήστε μια εφαρμογή Hono και επιλέξτε το template για το runtime ή την πλατφόρμα σας:
+
+```package-install
+npx create-hono@latest
+```
+
+Αν έχετε ήδη εφαρμογή Hono, μπορείτε να παραλείψετε αυτό το βήμα. Δείτε την [τεκμηρίωση του create-hono](https://hono.dev/docs/guides/create-hono) για τα διαθέσιμα templates και επιλογές, ή τους [οδηγούς Getting Started](https://hono.dev/docs/getting-started/basic) του Hono για ρύθμιση και deployment ανά runtime.
+
+### Προσάρτηση του handler ελέγχου ταυτότητας \[#mount-the-auth-handler]
+
+Προσθέστε την επισημασμένη διαδρομή στην υπάρχουσα εφαρμογή Hono σας:
+
+```ts title="src/index.ts"
+import { Hono } from "hono";
+import { auth } from "./auth";
+
+const app = new Hono();
+
+app.all("/api/auth/*", (c) => auth.handler(c.req.raw)); // [!code highlight]
+
+export default app;
+```
+
+Αυτό είναι όλο όσο χρειάζεται για να συνδέσετε το Entro Auth με το Hono!
+
+Αν χρησιμοποιείτε άλλο runtime, κρατήστε το υπάρχον entry point σας και προσθέστε την ίδια διαδρομή `app.all()`.
+
+Το `app.all()` προωθεί κάθε HTTP μέθοδο στο Entro Auth χρησιμοποιώντας το ακατέργαστο Web Standard `Request` από το `c.req.raw`. Το Entro Auth ελέγχει τη μέθοδο και επιστρέφει ένα `Response`, το οποίο το Hono στέλνει απευθείας. Καταχωρίστε τη διαδρομή ελέγχου ταυτότητας πριν από οποιοδήποτε catch-all route που θα μπορούσε να χειριστεί πρώτο το αίτημα.
+
+<Callout type="info">
+  Η διαδρομή Hono που προκύπτει πρέπει να αντιστοιχεί στο `basePath` του Entro Auth,
+  που από προεπιλογή είναι `/api/auth`. Αν η εφαρμογή σας χρησιμοποιεί ήδη
+  `new Hono().basePath("/api")`, προσαρτήστε το Entro Auth στο `/auth/*`:
+
+  ```ts
+  const app = new Hono().basePath("/api");
+
+  app.all("/auth/*", (c) => auth.handler(c.req.raw));
+  ```
+</Callout>
+
+### Πρόσθετη ρύθμιση \[#additional-configuration]
+
+#### Cloudflare Workers \[#cloudflare-workers]
+
+Δείτε τον [οδηγό για το Cloudflare](/docs/guides/cloudflare) για τη ρύθμιση των Workers που χρειάζεται το Entro Auth.
+
+## CORS \[#cors]
+
+Για να επιτρέψετε αιτήματα ελέγχου ταυτότητας από άλλα origins, καταχωρίστε το [CORS middleware](https://hono.dev/docs/middleware/builtin/cors) του Hono πριν από τη διαδρομή του Entro Auth:
+
+```ts title="src/index.ts"
+import { Hono } from "hono";
+import { cors } from "hono/cors"; // [!code highlight]
+import { auth } from "./auth";
+
+const app = new Hono();
+
+app.use( // [!code highlight]
+	"/api/auth/*", // [!code highlight]
+	cors({ // [!code highlight]
+		origin: "http://localhost:3001", // [!code highlight]
+		credentials: true, // [!code highlight]
+	}), // [!code highlight]
+); // [!code highlight]
+
+app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
+
+export default app;
+```
+
+Προσθέστε το ίδιο origin στη ρύθμιση `trustedOrigins` του Entro Auth:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+	trustedOrigins: ["http://localhost:3001"], // [!code highlight]
+});
+```
+
+Όταν το `credentials` είναι ενεργοποιημένο, ορίστε ένα συγκεκριμένο CORS origin αντί για `*` και προσθέστε το ίδιο origin στα `trustedOrigins` του Entro Auth. Δείτε τα [Cookies](/docs/concepts/cookies) για τη συμπεριφορά των cookies μεταξύ διαφορετικών domains και subdomains.
+
+## Middleware \[#middleware]
+
+Μπορείτε επίσης να χρησιμοποιήσετε ένα δικό σας middleware ώστε η τρέχουσα συνεδρία να είναι διαθέσιμη μέσω του context του Hono:
+
+```ts title="src/session-middleware.ts"
+import { createMiddleware } from "hono/factory";
+import { auth } from "./auth";
+
+type Env = {
+	Variables: {
+		session: typeof auth.$Infer.Session | null;
+	};
+};
+
+export const sessionMiddleware = createMiddleware<Env>(async (c, next) => {
+	const session = await auth.api.getSession({
+		headers: c.req.raw.headers,
+	});
+
+	c.set("session", session);
+
+	await next();
+});
+```
+
+Προσθέστε το middleware σε κάθε διαδρομή που χρειάζεται πρόσβαση στην τρέχουσα συνεδρία:
+
+```ts title="src/index.ts"
+import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { sessionMiddleware } from "./session-middleware";
+
+const app = new Hono();
+
+app.get("/hello", sessionMiddleware, (c) => {
+	const session = c.get("session");
+
+	if (!session) {
+		throw new HTTPException(401);
+	}
+
+	return c.json({ message: `Hello, ${session.user.name}.` });
+});
+
+export default app;
+```
+
+Αυτό το παράδειγμα εφαρμόζει το middleware σε μία μόνο διαδρομή. Για άλλα μοτίβα, δείτε τον [οδηγό για τα Middleware](https://hono.dev/docs/guides/middleware) του Hono.
+
+## Hono RPC \[#hono-rpc]
+
+Ο client του Entro Auth χρησιμοποιεί από προεπιλογή `credentials: "include"`. Αν χρησιμοποιείτε το Hono RPC για να καλείτε διαδρομές Hono που απαιτούν έλεγχο ταυτότητας από άλλο origin, ρυθμίστε και τον RPC client ώστε να στέλνει credentials:
+
+<Tabs items={["Client", "Server"]}>
+  <Tab value="Client">
+    ```ts title="src/client.ts"
+    import { hc } from "hono/client";
+    import type { AppType } from "./server";
+
+    const client = hc<AppType>("http://localhost:8787", {
+        init: { // [!code highlight]
+            credentials: "include", // [!code highlight]
+        }, // [!code highlight]
+    });
+
+    const response = await client.hello.$get();
+    ```
+  </Tab>
+
+  <Tab value="Server">
+    ```ts title="src/server.ts"
+    import { Hono } from "hono";
+
+    // Assume this route requires an authenticated session. // [!code highlight]
+    const app = new Hono().get("/hello", (c) => {
+        return c.json({ message: "Hello!" });
+    });
+
+    export type AppType = typeof app;
+    export default app;
+    ```
+  </Tab>
+</Tabs>
+
+Αυτή η ρύθμιση απαιτείται μόνο για αιτήματα από άλλο origin. Για περισσότερες πληροφορίες, δείτε τον [οδηγό για τα RPC cookies](https://hono.dev/docs/guides/rpc#cookies) του Hono.

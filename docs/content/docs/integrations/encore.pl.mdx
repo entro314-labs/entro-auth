@@ -1,0 +1,144 @@
+---
+icon: integrationsEncore
+sidebarTitle: "Encore"
+title: Integracja z Encore
+description: Zintegruj Entro Auth z Encore.
+---
+
+Entro Auth możesz zintegrować ze swoją aplikacją [Encore](https://encore.dev) (frameworkiem TypeScript typu open source z automatyzacją infrastruktury i obserwowalnością).
+
+Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. Jeśli jeszcze tego nie zrobiłeś, zajrzyj do [instalacji](/docs/installation).
+
+### Pierwsze kroki \[#getting-started]
+
+Zainstaluj CLI Encore i utwórz nową aplikację. Powstanie szkielet projektu TypeScript z wymaganą strukturą:
+
+```bash title="Terminal"
+brew install encoredev/tap/encore # if you don't have Encore installed
+encore app create my-app --example=ts/hello-world
+cd my-app
+npm install @entro314labs/entro-auth
+```
+
+### Podłącz handler \[#mount-the-handler]
+
+Aby obsługiwać żądania auth, podłącz Entro Auth do endpointu catch-all za pomocą `api.raw()` z Encore:
+
+```ts title="auth/handler.ts"
+import { api } from "encore.dev/api";
+import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { auth } from "./auth"; // Your Entro Auth instance
+
+export const authHandler = api.raw(
+  { expose: true, path: "/api/auth/*path", method: "*" },
+  toNodeHandler(auth)
+);
+```
+
+<Callout>
+  `api.raw()` w Encore udostępnia typy żądania i odpowiedzi Node.js. Używamy `toNodeHandler` z `@entro314labs/entro-auth/node`, aby połączyć je z handlerem Web API Entro Auth.
+</Callout>
+
+### CORS \[#cors]
+
+Jeśli twój frontend działa pod innym originem, skonfiguruj CORS w pliku `encore.app` tak, aby dane uwierzytelniające (pliki cookie) mogły być wysyłane z żądaniami:
+
+```json title="encore.app"
+{
+  "id": "your-app",
+  "global_cors": {
+    "allow_origins_with_credentials": ["http://localhost:3000"]
+  }
+}
+```
+
+### Zaufane originy \[#trusted-origins]
+
+Żądania z innego originu są domyślnie blokowane. Dodaj zaufane originy do konfiguracji Entro Auth:
+
+```ts title="auth/auth.ts"
+export const auth = entroAuth({
+  trustedOrigins: ["http://localhost:3000", "https://your-app.com"],
+  // ... rest of config
+});
+```
+
+### Lokalne środowisko deweloperskie \[#local-development]
+
+Uruchom aplikację za pomocą CLI Encore. Upewnij się, że działa Docker, bo Encore używa go do zarządzania lokalną infrastrukturą:
+
+```bash title="Terminal"
+encore run
+```
+
+<Callout type="tip">
+  Otwórz lokalny panel pod adresem `localhost:9400`, aby zobaczyć ślady (traces) wszystkich żądań, w tym wykonanie handlera auth i walidację sesji. Przydaje się to przy debugowaniu problemów z uwierzytelnianiem.
+</Callout>
+
+### Ochrona endpointów \[#protecting-endpoints]
+
+Encore ma wbudowany wzorzec handlera auth do ochrony endpointów. Utwórz handler auth, który weryfikuje sesje Entro Auth:
+
+```ts title="auth/gateway.ts"
+import { APIError, Gateway, Header } from "encore.dev/api";
+import { authHandler } from "encore.dev/auth";
+import { auth } from "./auth";
+
+interface AuthParams {
+  authorization: Header<"Authorization">;
+  cookie: Header<"Cookie">;
+}
+
+interface AuthData {
+  userID: string;
+  email: string;
+  name: string;
+}
+
+const handler = authHandler(async (params: AuthParams): Promise<AuthData> => {
+  const headers = new Headers();
+  if (params.authorization) {
+    headers.set("Authorization", params.authorization);
+  }
+  if (params.cookie) {
+    headers.set("Cookie", params.cookie);
+  }
+
+  const session = await auth.api.getSession({ headers });
+
+  if (!session?.user) {
+    throw APIError.unauthenticated("invalid session");
+  }
+
+  return {
+    userID: session.user.id,
+    email: session.user.email,
+    name: session.user.name,
+  };
+});
+
+export const gateway = new Gateway({ authHandler: handler });
+```
+
+Następnie zabezpiecz dowolny endpoint za pomocą `auth: true`:
+
+```ts
+import { api } from "encore.dev/api";
+import { getAuthData } from "~encore/auth";
+
+export const getProfile = api(
+  { expose: true, auth: true, method: "GET", path: "/profile" },
+  async () => {
+    const authData = getAuthData()!;
+    return { id: authData.userID, email: authData.email };
+  }
+);
+```
+
+<Callout type="tip">
+  Jeśli chcesz zarządzać plikami cookie sesji bezpośrednio w endpointach Encore, zajrzyj do [obsługi typowanych plików cookie](https://encore.dev/docs/ts/primitives/cookies) w Encore.
+</Callout>
+
+### Dowiedz się więcej \[#learn-more]
+
+Pełny przewodnik, obejmujący konfigurację bazy danych i wdrożenie, znajdziesz w [samouczku Better Auth od Encore](https://encore.dev/blog/betterauth-tutorial).

@@ -1,0 +1,435 @@
+---
+sidebarTitle: "Iris UI"
+title: Integracja z Iris UI
+description: Uruchom bloki Iris UI do logowania, rejestracji, konta i organizacji na kliencie Entro Auth.
+---
+
+[Iris UI](https://irisui.dev) to rejestr komponentów: kopiujesz jego bloki do swojej aplikacji. Jego bloki uwierzytelniania przyjmują asynchroniczne handlery i nic nie wiedzą o backendzie. `@entro314labs/entro-auth-iris` to druga połowa: handlery, które wywołują klienta Entro Auth.
+
+| Blok                   | Handlery                                                 | Co obejmuje                                                                                                             |
+| ---------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `SignIn`               | `signInHandlers`                                         | Kod wysłany e-mailem, hasło (po adresie e-mail lub nazwie użytkownika), link do logowania, klucz dostępu, SSO, krok 2FA |
+| `LoginCentered`        | `signInHandlers`                                         | Logowanie na całą stronę: najpierw klucz dostępu, kod wysłany e-mailem do logowania i rejestracji, SSO                  |
+| `SignupForm`           | `signUpHandlers`                                         | Utworzenie konta, potwierdzenie adresu linkiem lub kodem, SSO, klucz dostępu zamiast hasła                              |
+| `ResetPassword`        | `resetPasswordHandlers`                                  | Strona, którą otwiera e-mail z resetem hasła                                                                            |
+| `AccountProfile`       | `loadAccountProfile`, `accountProfileHandlers`           | Zdjęcie, imię i nazwisko, adres e-mail i jego zmiana                                                                    |
+| `AccountSecurity`      | `loadAccountSecurity`, `accountSecurityHandlers`         | Hasło, 2FA, klucze dostępu, sesje, połączone konta, usuwanie konta                                                      |
+| `OrganizationMembers`  | `loadOrganizationMembers`, `organizationMembersHandlers` | Członkowie, role, zaproszenia                                                                                           |
+| `OrganizationSwitcher` | `loadOrganizations`, `organizationSwitcherHandlers`      | Aktywna organizacja i jej przełączanie                                                                                  |
+
+## Instalacja \[#installation]
+
+Dodaj bloki za pomocą CLI shadcn, a handlery z npm:
+
+```bash
+npx shadcn@latest add https://irisui.dev/r/sign-in.json https://irisui.dev/r/login-centered.json https://irisui.dev/r/signup-form.json https://irisui.dev/r/reset-password.json https://irisui.dev/r/account-profile.json https://irisui.dev/r/account-security.json https://irisui.dev/r/organization-members.json https://irisui.dev/r/organization-switcher.json
+```
+
+```package-install
+@entro314labs/entro-auth-iris
+```
+
+## Logowanie \[#sign-in]
+
+Wymień metody, które skonfigurowałeś na serwerze. Blok oferuje te i żadne inne.
+
+```tsx title="app/sign-in/page.tsx"
+"use client";
+
+import { signInHandlers } from "@entro314labs/entro-auth-iris";
+import { SignIn } from "@/components/iris/blocks/sign-in/sign-in";
+import { authClient } from "@/lib/auth-client";
+
+const handlers = signInHandlers(authClient, {
+	methods: ["password", "email-code", "social"], // [!code highlight]
+	resetPasswordURL: "/reset-password",
+	callbackURL: "/dashboard",
+	errorCallbackURL: "/sign-in",
+});
+
+export default function SignInPage() {
+	return (
+		<SignIn
+			{...handlers}
+			providers={["Google", "Facebook"]}
+			labels={{ title: "Sign in to Acme", member: "Acme member" }}
+			onSignIn={() => location.assign("/dashboard")}
+		/>
+	);
+}
+```
+
+Każda metoda potrzebuje swojej wtyczki serwerowej i swojej wtyczki klienckiej:
+
+| Metoda                            | Serwer                                  | Klient                                    |
+| --------------------------------- | --------------------------------------- | ----------------------------------------- |
+| `email-code`                      | [`emailOTP`](/docs/plugins/email-otp)   | `emailOTPClient`                          |
+| `password`                        | `emailAndPassword: { enabled: true }`   | brak                                      |
+| `password`, po nazwie użytkownika | [`username`](/docs/plugins/username)    | `usernameClient` oraz `username` na bloku |
+| `magic-link`                      | [`magicLink`](/docs/plugins/magic-link) | `magicLinkClient`                         |
+| `passkey`                         | [`passkey`](/docs/plugins/passkey)      | `passkeyClient`                           |
+| `social`                          | `socialProviders`                       | brak; przekaż blokowi te same `providers` |
+
+<Callout type="info">
+  Przy odrzuconym logowaniu, na przykład z powodu złego hasła, bloki pokazują komunikat samego serwera, a nie któryś ze swoich `labels`. Aby przetłumaczyć to, co czytają użytkownicy, przetłumacz jedno i drugie: `labels` oraz komunikaty serwera za pomocą [wtyczki i18n](/docs/plugins/i18n).
+</Callout>
+
+`SignIn` i `SignupForm` to karty z własnym tytułem. Umieść je na stronie; wewnątrz `DialogContent` z Iris, który też ma tytuł i ramkę, wyglądają jak karta w karcie.
+
+<Callout type="info">
+  Metody trzeba wymienić. Klient auth odpowiada dla każdej wtyczki, zainstalowanej czy nie, więc handlery nie mogą go zapytać, których używasz.
+</Callout>
+
+### Logowanie na całą stronę \[#a-full-page-login]
+
+`LoginCentered` to to samo logowanie jako cała strona, z kluczem dostępu na pierwszym miejscu. Przyjmuje te same handlery dla metod, które ma: `passkey`, `email-code` i `social`:
+
+```tsx
+<LoginCentered
+	fullScreen
+	{...signInHandlers(authClient, { methods: ["passkey", "email-code", "social"] })}
+	providers={["Google", "Facebook"]}
+	labels={{ brand: "Acme", title: "Sign in to Acme", welcome: "Welcome to Acme" }}
+	onSignIn={() => location.assign("/dashboard")}
+/>
+```
+
+Rejestracja jest tu logowaniem kodem wysłanym e-mailem na nowy adres: wtyczka `emailOTP` tworzy konto, chyba że ustawiono `disableSignUp`. Konto utworzone w ten sposób nie ma jeszcze 2FA, więc nie jest pytane o drugi krok.
+
+### Uwierzytelnianie dwuskładnikowe \[#two-factor]
+
+Z wtyczką [`twoFactor`](/docs/plugins/2fa) i `twoFactorClient` logowanie do konta z włączonym 2FA dostaje w odpowiedzi drugi krok, niezależnie od tego, jaką drogą się logowano. Blok go otwiera i oferuje to, co ma konto: klucz dostępu, na przykład klucz bezpieczeństwa (z `passkey({ secondFactor: true })` i `passkeyClient`), aplikację uwierzytelniającą, wysłany kod (gdy ustawiono `otpOptions.sendOTP`) oraz kod zapasowy, jeśli konto jakieś ma (dostaje się je razem z konfiguracją aplikacji uwierzytelniającej lub klucza dostępu). Klucz dostępu jest oferowany jako pierwszy. Z `passkey({ secondFactor: true })` logowanie kluczem dostępu do takiego konta zostaje odrzucone, chyba że klucz sprawdził PIN, odcisk palca lub twarz; blok pokazuje wtedy komunikat serwera, który odsyła do hasła. Konto z włączonym 2FA może więc nadal wejść tymi innymi metodami, dlatego pomiń te, których nie chcesz jako drogi obejścia.
+
+Logowanie, które opuszcza stronę, nie może odpowiedzieć blokowi: dotyczy to SSO i linku do logowania. Dla konta z włączonym 2FA serwer odsyła przeglądarkę na `callbackURL` z `twoFactorRedirect=true` i krokami, które konto może wykonać, bez sesji. Ta strona musi być dostępna dla niezalogowanych. `secondFactorFromRedirect` odczytuje adres i zwraca to, co zwróciłby handler:
+
+```tsx
+import { secondFactorFromRedirect } from "@entro314labs/entro-auth-iris";
+
+const owed = secondFactorFromRedirect(window.location.href);
+// { secondFactor: ["totp", "otp"] }, or undefined when the sign in went through
+```
+
+Przekaż to blokowi jako `resume`, a otworzy się on na drugim kroku, z pominięciem pola e-mail. `method` to sposób, w jaki wykonano pierwszy krok, który potem zgłasza `onSignIn`; pomiń go, gdy strona nie może tego ustalić.
+
+```tsx
+<SignIn {...handlers} resume={owed} onSignIn={() => router.push("/dashboard")} />
+```
+
+`resume` jest odczytywany przy pierwszym renderowaniu bloku, więc miej adres do tego czasu: z `searchParams` w komponencie serwerowym albo z `window.location` w komponencie renderowanym tylko w przeglądarce. Wymaga wersji bloku, która ma ten prop; starsza kopia `sign-in` go ignoruje i pokazuje pole e-mail.
+
+Dostawca, który nie jest powiązany z kontem z włączonym 2FA, nie wraca tą drogą: takie logowanie zostaje odrzucone, a adres zawiera `error=PROVIDER_NOT_LINKED`. Zobacz [Dostawca, który nie jest jeszcze powiązany](/docs/plugins/2fa#a-provider-that-is-not-linked-yet).
+
+Odrzucone SSO trafia na `errorCallbackURL` z powodem w `error`: `PROVIDER_NOT_LINKED`, `account_not_linked` (konto z tym adresem istnieje, a dostawcy nie wolno do niego dołączyć przez logowanie) albo to, co powiedział sam dostawca. Wskaż tam swoją stronę logowania i opisz powód własnymi słowami; bez tej opcji przeglądarka trafia na stronę błędu samego serwera. `signUpHandlers` przyjmuje tę samą opcję.
+
+<Callout type="warn">
+  Nie ustawiaj `twoFactorPage` w `twoFactorClient`. Klient przeniósłby tam przeglądarkę, z dala od drugiego kroku samego bloku.
+</Callout>
+
+### Nie pamiętasz hasła \[#forgot-password]
+
+`resetPasswordURL` dodaje „Forgot password?” do kroku z hasłem. Ustaw `emailAndPassword.sendResetPassword` na serwerze; wysłany przez niego link trafia na twoją stronę resetu z parametrem `token`:
+
+```tsx title="app/reset-password/page.tsx"
+"use client";
+
+import { resetPasswordHandlers } from "@entro314labs/entro-auth-iris";
+import { ResetPassword } from "@/components/iris/blocks/reset-password/reset-password";
+import { authClient } from "@/lib/auth-client";
+
+export default function ResetPasswordPage() {
+	const token = new URLSearchParams(location.search).get("token");
+	return (
+		<ResetPassword
+			{...resetPasswordHandlers(authClient, token)}
+			onSignIn={() => location.assign("/sign-in")}
+		/>
+	);
+}
+```
+
+Link, który został już użyty lub wygasł, przychodzi bez tokenu, a blok o tym informuje.
+
+## Rejestracja \[#sign-up]
+
+```tsx title="app/sign-up/page.tsx"
+"use client";
+
+import { signUpHandlers } from "@entro314labs/entro-auth-iris";
+import { SignupForm } from "@/components/iris/blocks/signup-form/signup-form";
+import { authClient } from "@/lib/auth-client";
+
+const handlers = signUpHandlers(authClient, {
+	confirmEmail: "code", // [!code highlight]
+	social: true,
+	callbackURL: "/welcome",
+	errorCallbackURL: "/sign-up",
+});
+
+export default function SignUpPage() {
+	return (
+		<SignupForm
+			{...handlers}
+			providers={["Google", "Facebook"]}
+			onSignUp={() => location.assign("/welcome")}
+		/>
+	);
+}
+```
+
+`confirmEmail` określa, jak potwierdzany jest nowy adres, gdy serwer ma włączone `requireEmailVerification`. Pomiń tę opcję, gdy konta są gotowe od razu.
+
+* `"code"`: wtyczka [`emailOTP`](/docs/plugins/email-otp) z `sendVerificationOnSignUp` i `overrideDefaultEmailVerification`. Blok prosi o kod.
+* `"link"`: `emailVerification.sendVerificationEmail` z `sendOnSignUp`. Blok informuje, dokąd poszedł link.
+
+`onSignUp` jest wywoływany, gdy konto jest gotowe. To, czy osoba jest już wtedy zalogowana, zależy od serwera: bez `requireEmailVerification` nowe konto jest logowane od razu, a z nim potwierdzenie adresu loguje tylko wtedy, gdy włączone jest `emailVerification.autoSignInAfterVerification`. W przeciwnym razie odeślij użytkownika do logowania.
+
+Formularz zbiera też zgodę na informacje o produkcie. Jest ona zapisywana tylko wtedy, gdy zmapujesz ją na pole użytkownika:
+
+```ts
+signUpHandlers(authClient, {
+	fields: ({ productUpdates }) => ({ productUpdates }),
+});
+```
+
+z odpowiadającym mu `user.additionalFields.productUpdates` na serwerze.
+
+### Klucz dostępu zamiast hasła \[#a-passkey-in-place-of-a-password]
+
+Konto można utworzyć w ogóle bez hasła. Kod wysłany e-mailem potwierdza adres, czego klucz dostępu nie robi, a sesja otwarta tym kodem dodaje klucz dostępu.
+
+```tsx
+<SignupForm
+	credential="passkey" // [!code highlight]
+	{...signUpHandlers(authClient, { credential: "passkey" })} // [!code highlight]
+	onSignUp={() => location.assign("/welcome")}
+/>
+```
+
+Formularz prosi o imię i adres. Wysłanie go wysyła kod logowania; wpisanie kodu loguje, co tworzy konto; a ostatni krok bloku oferuje „Create a passkey” obok „Not now”. Klucz dostępu jest tworzony z tego przycisku, bo przeglądarka otwiera swoje okno kluczy dostępu tylko po naciśnięciu. `onSignUp` jest wywoływany po tym kroku, niezależnie od tego, jak się zakończy.
+
+* Serwer potrzebuje wtyczki [`emailOTP`](/docs/plugins/email-otp) z pozostawioną włączoną rejestracją (bez `disableSignUp`) oraz wtyczki [`passkey`](/docs/plugins/passkey). Klient potrzebuje `emailOTPClient` i `passkeyClient`. W tym trybie `confirmEmail` nie jest odczytywane, a zmapowane przez ciebie `fields` są zapisywane, gdy kod tworzy konto.
+* Krok można pominąć, a klucz dostępu przepada razem z urządzeniem. Kod wysłany e-mailem jest drogą powrotu, więc strona logowania musi go oferować: `signInHandlers(authClient, { methods: ["passkey", "email-code"] })`.
+* Adres, który ma już konto, zostaje zalogowany do tego konta, a klucz dostępu jest dodawany tam. Gdy konto ma włączone 2FA, kod nie otwiera sesji: krok z kodem mówi, żeby się zalogować, i nic nie zostaje dodane. To zdanie jest po angielsku, chyba że przekażesz `existingAccountMessage`.
+* [Wtyczka captcha](/docs/plugins/captcha) nie obejmuje żądania kodu, jeśli jej tego nie wskażesz. Dodaj `/email-otp/send-verification-otp` do jej `endpoints`, bo inaczej każdy może zlecić wysyłanie kodów na dowolny adres.
+
+### Na zaproszenie \[#by-invitation]
+
+Z wtyczką [`waitlist`](/docs/plugins/waitlist) na serwerze i `waitlistClient` na kliencie rejestracja jest zamknięta dla osób bez zaproszenia. Blok `Waitlist` to strona, na którą są one zamiast tego kierowane:
+
+```tsx
+import { waitlistHandlers } from "@entro314labs/entro-auth-iris";
+import { Waitlist } from "@/components/iris/waitlist";
+
+<Waitlist
+    {...waitlistHandlers(authClient)}
+    onSignIn={() => router.push("/sign-in")}
+/>
+```
+
+Link, który wysyła e-mailem twoje `sendInvitation`, prowadzi do strony, która otwiera zaproszenie i pokazuje rejestrację, zaczynając od zaproszonego adresu:
+
+```tsx
+import { openInvitation, signUpHandlers } from "@entro314labs/entro-auth-iris";
+
+const token = new URLSearchParams(location.search).get("token") ?? "";
+const { email } = await openInvitation(authClient, token); // throws for a token that no longer works
+
+<SignupForm email={email} {...signUpHandlers(authClient)} />
+```
+
+Bez otwartego zaproszenia `SignupForm` pokazuje odmowę serwera nad swoim przyciskiem. `SignIn` z kodem wysłanym e-mailem też działa na stronie zaproszenia: pierwsze logowanie zaproszonego adresu tworzy konto.
+
+## Profil konta \[#account-profile]
+
+`loadAccountProfile(authClient)` zwraca imię i nazwisko, adres, zdjęcie oraz informację, czy adres jest zweryfikowany; `accountProfileHandlers(authClient, { changeEmail: true, callbackURL, onChange })` zapisuje nowe imię i nazwisko oraz prosi o nowy adres. Używaj ich tak, jak robi to strona bezpieczeństwa poniżej. `changeEmail` wymaga `user.changeEmail.enabled` na serwerze; adres zmienia się po otwarciu linku potwierdzającego, więc do tego czasu blok nadal pokazuje stary.
+
+Serwer auth przechowuje zdjęcie jako URL i przenosi je w pliku cookie sesji. Aby umożliwić użytkownikom zmianę zdjęcia, przekaż `uploadPhoto`, które zapisuje plik tam, gdzie trzymasz pliki, i zwraca URL, pod którym jest on serwowany:
+
+```ts
+accountProfileHandlers(authClient, {
+	uploadPhoto: async (file) => {
+		const body = new FormData();
+		body.set("file", file);
+		const response = await fetch("/api/avatar", { method: "POST", body });
+		if (!response.ok) throw new Error("That photo could not be stored.");
+		return (await response.json()).url;
+	},
+	onChange: reload,
+});
+```
+
+URL `data:` jest odrzucany: nie zmieściłby się w pliku cookie.
+
+## Bezpieczeństwo konta \[#account-security]
+
+Blok rysuje dane, które dostaje, więc strona je ładuje i ładuje ponownie po każdej zmianie:
+
+```tsx title="app/account/security/page.tsx"
+"use client";
+
+import type { AccountSecurityData, AccountSecurityOptions } from "@entro314labs/entro-auth-iris";
+import { accountSecurityHandlers, loadAccountSecurity } from "@entro314labs/entro-auth-iris";
+import { useCallback, useEffect, useState } from "react";
+import { AccountSecurity } from "@/components/iris/blocks/account-security/account-security";
+import { authClient } from "@/lib/auth-client";
+
+const sections: AccountSecurityOptions["sections"] = [
+	"password",
+	"two-factor",
+	"sessions",
+	"connections",
+];
+
+export default function SecurityPage() {
+	const [data, setData] = useState<AccountSecurityData>({});
+	const reload = useCallback(() => {
+		void loadAccountSecurity(authClient, { sections }).then(setData);
+	}, []);
+	useEffect(reload, [reload]);
+
+	return (
+		<AccountSecurity
+			{...data}
+			{...accountSecurityHandlers(authClient, { sections, onChange: reload })}
+			providers={["Google", "Facebook"]}
+		/>
+	);
+}
+```
+
+| Sekcja           | Serwer                                    | Klient                                                               |
+| ---------------- | ----------------------------------------- | -------------------------------------------------------------------- |
+| `password`       | `emailAndPassword: { enabled: true }`     | brak                                                                 |
+| `two-factor`     | [`twoFactor`](/docs/plugins/2fa)          | `twoFactorClient`                                                    |
+| `passkeys`       | [`passkey`](/docs/plugins/passkey)        | `passkeyClient`                                                      |
+| `sessions`       | brak                                      | brak                                                                 |
+| `connections`    | `socialProviders`                         | brak; przekaż blokowi te same `providers`                            |
+| `delete-account` | `user: { deleteUser: { enabled: true } }` | brak; `organizationClient`, gdy serwer ma `confirmSoleOwnerDeletion` |
+
+2FA włącza pierwszy kod z aplikacji uwierzytelniającej. Blok pokazuje adres konfiguracji jako kod QR, ten sam klucz do wpisania ręcznie oraz kody zapasowe. Konto, które ma już włączone 2FA, zachowuje zapisane kody: `enable` nie zwraca żadnych, a blok informuje, że zapisane kody nadal działają.
+
+Aby oferować także klucz dostępu jako drugi krok, wymień metody. Wymaga to `passkey({ secondFactor: true })` na serwerze i `passkeyClient`:
+
+```tsx
+const options: AccountSecurityOptions = {
+	sections,
+	twoFactorMethods: ["totp", "passkey"],
+};
+```
+
+Łączenie dostawcy przechodzi na stronę dostawcy i wraca na `callbackURL`. Gdy konta u dostawcy nie da się połączyć, wraca na `errorCallbackURL` z powodem w `error`: `email_does_not_match` (inny adres niż adres konta) lub `account_already_linked_to_different_user`. Wskaż w obu przypadkach stronę, na której jest blok, i opisz tam powód:
+
+```tsx
+const options: AccountSecurityOptions = {
+	sections,
+	callbackURL: "/account/security",
+	errorCallbackURL: "/account/security",
+};
+```
+
+Przekaż te same opcje do `loadAccountSecurity` i `accountSecurityHandlers`. Blok zapyta wtedy, który drugi krok włączyć. Klucz dostępu jest oferowany tylko kontu, które go ma; jego konfiguracja pokazuje kody zapasowe i przycisk uruchamiający ceremonię klucza dostępu, a 2FA jest włączone, gdy klucz zostanie użyty. Sesje są nazywane na podstawie ich user agenta („Chrome on macOS”), z adresem i datą ostatniego użycia; `formatDate` zmienia sposób wyświetlania daty, a `formatDevice` nazwy: dostaje `browser` i `system` (każdego z nich może brakować, gdy nie dało się go ustalić) i zwraca słowa do wyświetlenia.
+
+### Usuwanie konta \[#deleting-the-account]
+
+Wymień sekcję `delete-account`, a blok dostanie ostatnią sekcję, oddzieloną czerwoną linią, z jednym przyciskiem. Pyta on przed usunięciem, a drugi raz pyta wtedy, gdy serwer wstrzymuje usunięcie jedynego właściciela organizacji ([`confirmSoleOwnerDeletion`](/docs/plugins/organization#when-the-only-owner-deletes-their-account)): organizacje są wymienione, osoba wpisuje frazę, aby kontynuować, a handler zapisuje potwierdzenie i usuwa konto.
+
+```tsx
+const options: AccountSecurityOptions = {
+	sections: [...sections, "delete-account"],
+	// The session is gone with the account: go somewhere that needs none.
+	onAccountDeleted: () => window.location.assign("/"),
+	// Only where the server confirms a deletion by email: where its link lands.
+	deletedCallbackURL: "/goodbye",
+};
+```
+
+Sesja, która zalogowała się zbyt dawno temu, najpierw dostaje pytanie „czy to ty?”, tak jak przy każdej innej zmianie. Gdy serwer wysyła link potwierdzający (`sendDeleteAccountVerification`), blok informuje, że link jest w drodze, a konto zostanie usunięte po jego otwarciu. Wymaga to aktualnej kopii bloku i `lib/auth-flow`.
+
+## Członkowie organizacji \[#organization-members]
+
+Z wtyczką [`organization`](/docs/plugins/organization) i `organizationClient` blok pokazuje aktywną organizację danej osoby:
+
+```tsx title="app/organization/members/page.tsx"
+"use client";
+
+import type { OrganizationMembersData } from "@entro314labs/entro-auth-iris";
+import {
+	loadOrganizationMembers,
+	organizationMembersHandlers,
+} from "@entro314labs/entro-auth-iris";
+import { useCallback, useEffect, useState } from "react";
+import { OrganizationMembers } from "@/components/iris/blocks/organization-members/organization-members";
+import { authClient } from "@/lib/auth-client";
+
+export default function MembersPage() {
+	const [data, setData] = useState<OrganizationMembersData>({ members: [] });
+	const reload = useCallback(() => {
+		void loadOrganizationMembers(authClient, { invitations: true }).then(setData);
+	}, []);
+	useEffect(reload, [reload]);
+
+	const mine = data.members.find((member) => member.you);
+	const manages = mine?.role === "owner" || mine?.role === "admin";
+
+	return (
+		<OrganizationMembers
+			{...data}
+			{...(manages
+				? organizationMembersHandlers(authClient, { onChange: reload })
+				: {})}
+		/>
+	);
+}
+```
+
+Bez handlerów blok jest zwykłą listą, i to właśnie powinien widzieć członek. Serwer i tak sprawdza każdą zmianę względem roli danej osoby. Przekazuj `invitations: true` tylko dla osób, które mogą czytać zaproszenia, a `organizationId`, aby pokazać organizację inną niż aktywna. Przy własnych rolach przekaż blokowi swoje `roles`.
+
+### Przełączanie organizacji \[#switching-organization]
+
+`loadOrganizations(authClient)` zwraca organizacje danej osoby i tę, w której jest jej sesja; `organizationSwitcherHandlers(authClient, { onChange })` ją przełącza. Strona członków powyżej podąża za tą zmianą, bo pokazuje aktywną organizację.
+
+```tsx
+<OrganizationSwitcher
+	{...data}
+	{...organizationSwitcherHandlers(authClient, { onChange: reload })}
+	personal
+/>
+```
+
+`personal` oferuje sesję poza jakąkolwiek organizacją. Gdy serwer odmawia przełączenia, bo osoba nie jest już członkiem, wyprowadza też sesję z jej organizacji, dlatego `onChange` jest wywoływany również po odmowie.
+
+## Błędy \[#errors]
+
+Handler rzuca komunikat serwera jako `Error`, a blok pokazuje go obok pola, którego dotyczy. Aby zmienić brzmienie komunikatów lub je przetłumaczyć, użyj [wtyczki i18n](/docs/plugins/i18n) na serwerze, a dla własnych słów bloków ich `labels`.
+
+### Zmiany wymagające niedawnego logowania \[#changes-that-need-a-recent-sign-in]
+
+Serwer odrzuca niektóre zmiany z sesji, która zalogowała się dawniej niż `session.freshAge` (domyślnie jeden dzień): łączenie lub odłączanie dostawcy, dodawanie klucza dostępu, zarządzanie 2FA bez hasła oraz zmianę adresu, której obecny adres nie potwierdza. Odpowiada wtedy `SESSION_NOT_FRESH`.
+
+Blok `AccountSecurity` obsługuje to na miejscu. `loadAccountSecurity` mówi mu, jak konto może udowodnić, kto pyta (`identityWays`), a `accountSecurityHandlers` daje mu `onConfirmIdentity`. Blok otwiera nad stroną „First, is it you?”, a po odpowiedzi ponawia zmianę, więc nikt nie musi się wylogowywać i zaczynać od nowa:
+
+| Konto                   | O co jest pytane                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------- |
+| Ma hasło, 2FA wyłączone | Hasło (`renewSession`) albo kod wysłany e-mailem, gdy ustawisz `emailCode`                          |
+| 2FA włączone            | Klucz dostępu, gdy konto go ma, a ty go oferujesz, kod z aplikacji uwierzytelniającej, kod zapasowy |
+| Bez hasła i bez 2FA     | Kod wysłany e-mailem, gdy ustawisz `emailCode`; bez tego blok pokazuje odmowę                       |
+
+Konto z włączonym 2FA nigdy nie jest tu pytane o hasło: serwer przyjmuje jego drugi krok i nic mniej. Wymaga to aktualnej kopii bloku i `lib/auth-flow`: kopia sprzed czasu, gdy blok umiał pytać, pokazuje odmowę jak wcześniej, a kopia sprzed `email-code` nie przechodzi już sprawdzania typów z danymi z `loadAccountSecurity`.
+
+Konto utworzone przez dostawcę lub kluczem dostępu nie ma hasła, które mogłoby podać. Ustaw `emailCode`, aby mogło odpowiedzieć kodem wysłanym na własny adres: serwer potrzebuje wtyczki `emailOTP`, a klient `emailOTPClient`. Handlery dają wtedy blokowi także `onSendIdentityCode`, a kod jest wysyłany, gdy osoba o niego poprosi, a nie w chwili otwarcia pytania.
+
+```ts
+const options = { sections: ["passkeys", "connections"], emailCode: true };
+```
+
+Aby obsłużyć odmowę po swojemu, przekaż `onSessionNotFresh`. Handler wywoła wtedy tę funkcję, blok nie zapyta, a komunikat serwera pojawi się jak każdy inny:
+
+```tsx
+const options: AccountSecurityOptions = {
+	sections,
+	onChange: reload,
+	onSessionNotFresh: () => router.push("/sign-in?return=/account/security"),
+};
+```
+
+`accountProfileHandlers` przyjmuje tę samą opcję dla „Change email”. Odczyt strony nie wymaga niedawnego logowania: sekcja `sessions` wymienia sesje według id, bez ich tokenów.
