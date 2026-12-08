@@ -40,7 +40,8 @@ export default async function Page({
 	const page = src.getPage(relSlug);
 	if (!page) notFound();
 
-	const { body: MDX, toc, lastModified } = await page.data.load();
+	const { body: MDX, toc } = await page.data.load();
+	const { lastModified } = page.data;
 	const tree = src.getPageTree();
 	const versionSource = docsVersionSources[version.id];
 	const contentRef = versionSource.commitSha ?? versionSource.editBranch;

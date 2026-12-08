@@ -12,7 +12,7 @@
     "@entro314labs/entro-auth": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
     "@entro314labs/entro-auth-fetch": "workspace:*",
-    "undici": "^8.14.0",
+    "undici": "^8.14.1",
     "vitest": "catalog:vitest"
   }
 }

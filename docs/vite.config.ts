@@ -11,7 +11,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
 	plugins: [
 		// Compiles the content collections before vinext's React Server Components pass sees them.
-		fumadocsMdx({ outDir: ".source" }),
+		fumadocsMdx(),
 		vinext({
 			cache: { cdn: staticAssetsAdapter() },
 			prerender: { routes: "*" },

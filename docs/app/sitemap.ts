@@ -43,17 +43,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 		},
 	];
 
-	const docPages: MetadataRoute.Sitemap = await Promise.all(
-		source.getPages().map(async (page) => {
-			const { lastModified } = await page.data.load();
-			return {
-				url: `${BASE_URL}${page.url}`,
-				lastModified: lastModified ? new Date(lastModified) : new Date(),
-				changeFrequency: "weekly",
-				priority: 0.7,
-			};
-		}),
-	);
+	const docPages: MetadataRoute.Sitemap = source.getPages().map((page) => ({
+		url: `${BASE_URL}${page.url}`,
+		lastModified: page.data.lastModified ?? new Date(),
+		changeFrequency: "weekly",
+		priority: 0.7,
+	}));
 
 	const blogPages: MetadataRoute.Sitemap = blogs.getPages().map((page) => ({
 		url: `${BASE_URL}${page.url.replace("/blogs/", "/blog/")}`,

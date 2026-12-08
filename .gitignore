@@ -16,7 +16,6 @@ lerna-debug.log*
 
 # Generated docs source
 
-docs/.source/
 landing/.source/
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
