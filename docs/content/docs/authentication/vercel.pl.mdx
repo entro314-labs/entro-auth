@@ -72,7 +72,7 @@ Strategia `custom` w całości odpowiada za uwierzytelnianie klienta: musi ustaw
 
 W aplikacji wdrożonej na Vercel używaj jej tokenu OIDC workloadu zamiast długotrwałego client secret:
 
-1. W ustawieniach **Authentication** swojej aplikacji Vercel włącz **OpenID Connect (`oidc_token`)** i skonfiguruj zaufanego wystawcę (issuer) oraz claimy. Dopasuj issuer i audience do tokenu wdrożenia i ogranicz dostęp do właściwego zespołu, projektu i środowisk. Zobacz [przewodnik Vercel po uwierzytelnianiu klienta przez OIDC](https://vercel.com/docs/sign-in-with-vercel/authorization-server-api#authenticate-with-an-oidc-token) oraz [opis claimów OIDC](https://vercel.com/docs/oidc/reference).
+1. W ustawieniach **Authentication** swojej aplikacji Vercel włącz **OpenID Connect (`oidc_token`)** i skonfiguruj zaufanego wystawcę (issuer) oraz claimy. Dopasuj wystawcę i odbiorcę (audience) do tokenu wdrożenia i ogranicz dostęp do właściwego zespołu, projektu i środowisk. Zobacz [przewodnik Vercel po uwierzytelnianiu klienta przez OIDC](https://vercel.com/docs/sign-in-with-vercel/authorization-server-api#authenticate-with-an-oidc-token) oraz [opis claimów OIDC](https://vercel.com/docs/oidc/reference).
 2. Zainstaluj `@vercel/oidc` w swojej aplikacji.
 3. Skonfiguruj asynchroniczny hook żądania tokenu:
 

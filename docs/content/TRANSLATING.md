@@ -182,6 +182,7 @@ permission names) stay in English, because the provider's own UI is in English.
 | timing attack                        | επίθεση χρονισμού (timing attack)                 | atak czasowy (timing attack)                            |
 | incremental authorization            | σταδιακή εξουσιοδότηση                            | autoryzacja przyrostowa                                 |
 | eventual consistency                 | τελική συνέπεια (eventual consistency)            | spójność ostateczna (eventual consistency)              |
+| database transaction                 | συναλλαγή (transaction)                           | transakcja                                              |
 | issuer / audience (token)            | issuer / audience (EN)                            | wystawca (issuer) / odbiorca (audience)                 |
 | workspace                            | workspace (EN)                                    | przestrzeń robocza (workspace)                          |
 | clock skew                           | απόκλιση ρολογιού                                 | rozbieżność zegarów                                     |

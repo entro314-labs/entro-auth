@@ -72,7 +72,7 @@ await authClient.signIn.social({
 
 * Domyślne zakresy to `openid profile email`. W razie potrzeby zmień je w opcjach dostawcy.
 * Sprawdź, czy redirect URI dokładnie odpowiada wartości skonfigurowanej w LINE Developers Console.
-* Weryfikacja ID tokenu LINE korzysta z oficjalnego endpointu i zgodnie ze specyfikacją sprawdza audience oraz opcjonalny nonce.
+* Weryfikacja ID tokenu LINE korzysta z oficjalnego endpointu i zgodnie ze specyfikacją sprawdza odbiorcę (audience) oraz opcjonalny nonce.
 
 Projektujesz przycisk logowania? Postępuj zgodnie z [wytycznymi](https://developers.line.biz/en/docs/line-login/login-button/) LINE dotyczącymi przycisków.
 
