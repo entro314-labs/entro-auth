@@ -121,7 +121,7 @@ describe("oauth metadata", async () => {
 			userinfo_endpoint: `${baseURL}/oauth2/userinfo`,
 			subject_types_supported: ["public"],
 			acr_values_supported: ["0"],
-			id_token_signing_alg_values_supported: ["EdDSA"],
+			id_token_signing_alg_values_supported: ["ML-DSA-65", "EdDSA"],
 			end_session_endpoint: `${baseURL}/oauth2/end-session`,
 			prompt_values_supported: [
 				"login",

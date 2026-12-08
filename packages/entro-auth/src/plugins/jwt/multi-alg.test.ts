@@ -449,7 +449,12 @@ describe("jwks.alg / jwks.crv persistence after createJwk", () => {
 		// signing pins. This test pins the schema contract so the failure
 		// mode is "test fails because column is missing" rather than the
 		// cryptic `signJWT: no key with alg "X" found` runtime error.
-		const opts = { jwks: { disablePrivateKeyEncryption: true } } as const;
+		const opts = {
+			jwks: {
+				keyPairConfig: { alg: "EdDSA" },
+				disablePrivateKeyEncryption: true,
+			},
+		} as const;
 		const { auth } = await getTestInstance({
 			plugins: [jwt(opts)],
 			logger: { level: "error" },

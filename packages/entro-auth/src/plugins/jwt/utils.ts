@@ -4,7 +4,7 @@ import { exportJWK, generateKeyPair } from "jose";
 import { symmetricEncrypt } from "../../crypto";
 import type { TimeString } from "../../utils/time";
 import { sec } from "../../utils/time";
-import { DEFAULT_JWK_ALG, getJwksAdapter } from "./adapter";
+import { CLASSICAL_JWK_ALG, getDefaultKeyAlg, getJwksAdapter } from "./adapter";
 import type { Jwk, JwtOptions, MlDsaAlgorithm } from "./types";
 
 const ML_DSA_ALGORITHMS = [
@@ -69,10 +69,12 @@ export function toExpJWT(
 export async function generateExportedKeyPair(
 	options?: JwtOptions | undefined,
 ) {
-	const { alg, ...cfg } = options?.jwks?.keyPairConfig ?? {
-		alg: DEFAULT_JWK_ALG,
-		crv: "Ed25519",
-	};
+	const defaultAlg = getDefaultKeyAlg(options);
+	const { alg, ...cfg } =
+		options?.jwks?.keyPairConfig ??
+		(defaultAlg === CLASSICAL_JWK_ALG
+			? { alg: defaultAlg, crv: "Ed25519" }
+			: { alg: defaultAlg });
 	const { publicKey, privateKey } = await generateKeyPair(alg, {
 		...cfg,
 		extractable: true,

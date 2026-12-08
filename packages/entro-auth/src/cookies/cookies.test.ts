@@ -1184,7 +1184,12 @@ describe("Cookie Cache Field Filtering", () => {
 					strategy: "jwt",
 				},
 			},
-			plugins: [jwt({ sessionCookieCache: true })],
+			plugins: [
+				jwt({
+					sessionCookieCache: true,
+					jwks: { keyPairConfig: { alg: "EdDSA" } },
+				}),
+			],
 		});
 
 		const headers = new Headers();
@@ -1414,7 +1419,12 @@ describe("Cookie Cache Field Filtering", () => {
 					strategy: "jwt",
 				},
 			},
-			plugins: [jwt({ sessionCookieCache: true })],
+			plugins: [
+				jwt({
+					sessionCookieCache: true,
+					jwks: { keyPairConfig: { alg: "EdDSA" } },
+				}),
+			],
 		});
 
 		const headers = new Headers();
@@ -1585,7 +1595,12 @@ describe("Cookie Chunking", () => {
 					strategy: "jwt",
 				},
 			},
-			plugins: [jwt({ sessionCookieCache: true })],
+			plugins: [
+				jwt({
+					sessionCookieCache: true,
+					jwks: { keyPairConfig: { alg: "EdDSA" } },
+				}),
+			],
 		});
 
 		const headers = new Headers();

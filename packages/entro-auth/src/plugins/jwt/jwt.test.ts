@@ -192,7 +192,7 @@ describe("jwt", async () => {
 		const jwks = await client.jwks();
 
 		expect(jwks.data?.keys).length.above(0);
-		expect(jwks.data?.keys[0]!.alg).toBe("EdDSA");
+		expect(jwks.data?.keys[0]!.alg).toBe("ML-DSA-65");
 	});
 
 	it("Signed tokens can be validated with the JWKS", async () => {

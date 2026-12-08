@@ -31,7 +31,8 @@ export interface JwtOptions {
 				 *
 				 * @see https://github.com/panva/jose/blob/main/src/runtime/node/generate.ts
 				 *
-				 * @default { alg: 'EdDSA', crv: 'Ed25519' }
+				 * @default { alg: 'ML-DSA-65' } where the runtime's Web Crypto API has
+				 * ML-DSA, otherwise { alg: 'EdDSA', crv: 'Ed25519' }
 				 */
 				keyPairConfig?: JWKOptions | undefined;
 				/**
