@@ -21,4 +21,4 @@ export const auth = entroAuth({
 
 Then migrate your database to add the `session.dbscPublicKey` field: run `npx @entro314labs/entro-auth-cli@latest migrate` with the built-in database adapter, or `npx @entro314labs/entro-auth-cli@latest generate` and your ORM's migration with Prisma or Drizzle.
 
-Only Chrome on Windows and macOS binds sessions today. Other browsers keep ordinary sessions. See the [documentation](https://auth.entro314.com/docs/plugins/dbsc) for browser support, deployment requirements, and limits.
+As of December 2026, Chrome on Windows and macOS binds sessions; browsers that do not implement the protocol keep ordinary sessions. See the [documentation](https://auth.entro314.com/docs/plugins/dbsc) for browser support, deployment requirements, and limits.

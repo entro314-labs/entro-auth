@@ -60,11 +60,13 @@ Kept as this fork has it: upstream's ML-DSA JWT keys (#13098) and its passkey `s
 - **No `session.create.before` hook.** Upstream clears a copied key on a session created from another; nothing here creates a session from another session's fields.
 - **Multi-session revoke and sign-out read sessions only when a plugin sets `validateSession`.** Without one they delete as before, so apps without such a plugin pay no extra query.
 
+The alternative, upstream's #12491 (experimental, read at `2aab793a5`), keeps a `dbscBinding` table whose id is the `session_identifier` and enforces through an opt-in `enforce` before-hook, with no change to core. A table id would survive renewal too, but a before-hook does not see the lookups by token outside `getSession` (sign-out, multi-session, one-time tokens, admin, OAuth logout), which is why #12420 and its core hook were taken.
+
 Left:
 
 - **Upstream's Playwright spec** (`e2e/integration/dbsc`, a real Chrome against an HTTPS server) is not ported: this repository has no `e2e/` workspace. The unit tests drive the protocol with a key pair standing in for Chrome, so Chrome's own behavior (when it registers, refreshes, defers requests) is not checked here.
 - **A registration offer made before a renewal names the old token**, so a session renewed within the five minutes before its browser registers stays unbound until it ends.
-- **Browser support** is Chrome on Windows (145+) and macOS (147+, rolled out gradually) as of December 2026. Every other browser keeps ordinary sessions; the docs say so.
+- **Browser support** is Chrome on Windows (145+, Chrome's announcement) and macOS (147+, rolled out gradually; secondary sources) as of December 2026. Browsers that do not implement the protocol keep ordinary sessions; the docs say so. Which other browsers or platforms ship it was not checked against a primary source.
 - **Unsupported configurations** (refused at start-up, as upstream): `crossSubDomainCookies` and partitioned cookies.
 - **Lookups left without the check** because they reuse no session from a cookie a thief could copy, or run behind a lookup that already checked: `revokeSession` and the admin plugin's revoke (they run for an accepted session), the two-factor before-hook and `renewSessionAfterChange`'s fallback (same), `isLinkSessionLive` in `oauth2/link-account.ts` (checks that the session which started a link still lives), and the OAuth provider's post-login lookup in `oauth.ts` (reads the session this response just issued).
 

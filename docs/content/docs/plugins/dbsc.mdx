@@ -23,9 +23,9 @@ Before you turn it on, check its requirements, costs, and limits:
 
 Few browsers bind sessions yet. As of December 2026:
 
-* Chrome supports Device Bound Session Credentials on Windows from Chrome 145 ([announcement](https://developer.chrome.com/blog/dbsc-windows-announcement)) and on macOS from Chrome 147. Google turns the feature on gradually, so some users on those versions do not have it yet.
-* Chrome on Linux, Android, and iOS, Firefox, and Safari do not bind sessions.
-* Devices without secure key storage, such as a Windows machine without a TPM, do not bind sessions either.
+* Chrome on Windows supports Device Bound Session Credentials from Chrome 145 ([Chrome's announcement](https://developer.chrome.com/blog/dbsc-windows-announcement)).
+* Chrome on macOS supports it from Chrome 147, as [reported by Scott Helme](https://scotthelme.co.uk/device-bound-session-credentials-lands-in-chrome-on-macos/). Google turns the feature on gradually, so some users on supported versions do not have it yet.
+* The plugin offers registration to every browser. Any other browser, or Chrome on another platform, binds a session only once it implements the protocol, and only on a device that can keep the key in secure hardware.
 
 In every browser without support, sessions stay unbound and work exactly as they do without the plugin. The plugin protects only the share of your users whose browser binds their session, so treat it as extra protection, not as a control every session passes.
 
