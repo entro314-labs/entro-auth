@@ -10,6 +10,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import * as z from "zod";
 import { createClient } from "./client.js";
 import type { ClientConfig } from "./client.js";
+import { PACKAGE_VERSION } from "./version.js";
 
 interface PropertyDescriptor {
 	type?: string;
@@ -102,7 +103,7 @@ export async function startMcpServer(config: ClientConfig): Promise<void> {
 	}
 
 	const server = new McpServer(
-		{ name: "entro-auth-agent", version: "0.1.0" },
+		{ name: "entro-auth-agent", version: PACKAGE_VERSION },
 		{ instructions: SERVER_INSTRUCTIONS },
 	);
 
