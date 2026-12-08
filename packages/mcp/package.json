@@ -56,14 +56,14 @@
   },
   "dependencies": {
     "@entro314labs/entro-auth-oauth-provider": "workspace:^",
-    "jose": "^6.2.19"
+    "jose": "^6.3.1"
   },
   "devDependencies": {
     "@entro314labs/entro-auth": "workspace:*",
     "@entro314labs/entro-auth-call": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
-    "@modelcontextprotocol/client": "2.4.0",
-    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/server": "2.5.0",
     "tsdown": "catalog:"
   },
   "peerDependencies": {

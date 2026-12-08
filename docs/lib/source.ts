@@ -1,9 +1,67 @@
 import { loader } from "fumadocs-core/source";
 import { lucideIconsPlugin } from "fumadocs-core/source/lucide-icons";
-import { toFumadocsSource } from "fumadocs-mdx/runtime/server";
-import { blogCollection, docs, legalCollection } from "@/.source/server";
+import { pageSchema } from "fumadocs-core/source/schema";
+import { defineCollections, defineDocs } from "fumadocs-mdx/macro";
+import * as z from "zod";
 import type { DocsVersionId } from "./docs-versions";
 import { pageTreePlugin } from "./page-tree";
+
+// Collections are fumadocs-mdx macros: the bundler plugin reads each call statically, so every call is a
+// top-level const with its options written inline and `dir`/`async`/`lastModified` as literals.
+// MDX options shared by all of them are in `source.config.ts`.
+
+const docs = defineDocs({
+	dir: "content/docs",
+	docs: {
+		schema: pageSchema.extend({
+			sidebarBadge: z.string().min(1).optional(),
+			sidebarTitle: z.string().min(1).optional(),
+		}),
+		postprocess: {
+			includeProcessedMarkdown: { mdxAsPlaceholder: ["APIMethod"] },
+		},
+		async: true,
+		lastModified: true,
+	},
+});
+
+// Blog posts and legal pages render `body` and `toc` without `load()`, so they are bundled upfront.
+const blogCollection = defineCollections({
+	type: "doc",
+	dir: "content/blogs",
+	async: false,
+	schema: z.object({
+		title: z.string(),
+		description: z.string(),
+		date: z.coerce.date(),
+		draft: z.boolean().optional(),
+		author: z
+			.object({
+				name: z.string(),
+				avatar: z.string(),
+				twitter: z.string().optional(),
+			})
+			.optional(),
+		image: z
+			.union([
+				z.string(),
+				z.object({
+					light: z.string(),
+					dark: z.string(),
+				}),
+			])
+			.optional(),
+		tags: z.array(z.string()).optional(),
+	}),
+});
+
+/** Terms, privacy policy and DPA, rendered at /legal/<slug>. */
+const legalCollection = defineCollections({
+	type: "doc",
+	dir: "content/legal",
+	async: false,
+	schema: z.object({ title: z.string() }),
+});
 
 const docsPlugins = [pageTreePlugin(), lucideIconsPlugin()];
 
@@ -24,10 +82,10 @@ export function getSourceFor(versionId: DocsVersionId) {
 
 export const blogs = loader({
 	baseUrl: "/blog",
-	source: toFumadocsSource(blogCollection, []),
+	source: blogCollection.toFumadocsSource(),
 });
 
 export const legal = loader({
 	baseUrl: "/legal",
-	source: toFumadocsSource(legalCollection, []),
+	source: legalCollection.toFumadocsSource(),
 });

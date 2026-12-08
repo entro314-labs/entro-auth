@@ -90,7 +90,5 @@ const nextConfig = {
 	},
 };
 
-const withMDX = createMDX({
-	contentDirBasePath: "/content/docs",
-});
+const withMDX = createMDX();
 export default withMDX(nextConfig);
