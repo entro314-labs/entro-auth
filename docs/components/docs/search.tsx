@@ -6,10 +6,13 @@ import { AlignLeft, FileText, Hash, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { createContext, use, useEffect, useMemo, useState } from "react";
-import { usePages } from "@/app/docs/provider";
+import { usePages } from "@/components/docs/provider";
+import { useChrome, useLang } from "@/components/i18n-provider";
 import { CommandPalette } from "@/components/iris/command-palette/command-palette";
 import type { CommandItem } from "@/components/iris/command-palette/command-palette";
 import { cn } from "@/components/iris/lib/utils";
+import { localizePath } from "@/lib/i18n";
+import { searchIndexSource } from "@/lib/search-index";
 
 const SearchContext = createContext<{
 	open: boolean;
@@ -56,6 +59,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
 /** A field-shaped button that opens search. */
 export function SearchTrigger({ className }: { className?: string }) {
 	const { setOpen } = useSearchDialog();
+	const { search: t } = useChrome();
 	return (
 		<button
 			type="button"
@@ -66,7 +70,7 @@ export function SearchTrigger({ className }: { className?: string }) {
 			)}
 		>
 			<Search size={15} aria-hidden="true" className="shrink-0 text-ink-2" />
-			<span className="flex-1 text-left max-[760px]:sr-only">Search docs</span>
+			<span className="flex-1 text-left max-[760px]:sr-only">{t.trigger}</span>
 			<kbd className="voice rounded-chip border border-line bg-surface px-1.5 text-micro text-ink-2 max-[760px]:hidden">
 				⌘K
 			</kbd>
@@ -98,23 +102,26 @@ function SearchDialog({
 }) {
 	const router = useRouter();
 	const pages = usePages();
+	const lang = useLang();
+	const { search: t } = useChrome();
 	const { search, setSearch, query } = useDocsSearch({
 		type: "static",
-		from:
-			process.env.NODE_ENV === "production"
-				? "/_next/static/search-index.json"
-				: "/search-index.json",
+		...searchIndexSource(lang, process.env.NODE_ENV === "production"),
 	});
+	const starterUrls = useMemo(
+		() => starters.map((url) => localizePath(url, lang)),
+		[lang],
+	);
 
 	const items = useMemo<CommandItem[]>(() => {
 		if (search.trim() === "" || query.data === "empty") {
 			return pages
-				.filter((page) => starters.includes(page.url))
+				.filter((page) => starterUrls.includes(page.url))
 				.map((page) => ({
 					id: page.url,
 					label: page.name,
 					description: page.url,
-					group: "Start here",
+					group: t.startHere,
 					icon: kindIcon.page,
 				}));
 		}
@@ -125,14 +132,14 @@ function SearchDialog({
 			description: record.breadcrumbs?.slice(1).join(" / ") || record.url,
 			group:
 				record.type === "page"
-					? "Pages"
+					? t.pages
 					: record.type === "heading"
-						? "Sections"
-						: "Content",
+						? t.sections
+						: t.content,
 			icon: kindIcon[record.type],
 			keywords: [record.url],
 		}));
-	}, [pages, query.data, search]);
+	}, [pages, query.data, search, starterUrls, t]);
 
 	const urls = useMemo(() => {
 		const map = new Map<string, string>();
@@ -146,7 +153,7 @@ function SearchDialog({
 			<Dialog.Portal>
 				<Dialog.Backdrop className="fixed inset-0 z-90 bg-scrim transition-opacity duration-fast data-ending-style:opacity-0 data-starting-style:opacity-0" />
 				<Dialog.Popup
-					aria-label="Search documentation"
+					aria-label={t.dialog}
 					className="fixed top-[12vh] left-1/2 z-90 w-[min(640px,calc(100vw-24px))] -translate-x-1/2 transition-[opacity,transform] duration-fast ease-enter data-ending-style:opacity-0 data-starting-style:translate-y-[-6px] data-starting-style:opacity-0"
 				>
 					<CommandPalette
@@ -156,19 +163,20 @@ function SearchDialog({
 						items={items}
 						query={search}
 						onQueryChange={setSearch}
-						placeholder="Search the docs"
-						label="Search results"
+						placeholder={t.placeholder}
+						label={t.results}
 						onClose={() => onOpenChange(false)}
 						onSelect={(item) => {
 							onOpenChange(false);
 							router.push(urls.get(item.id) ?? item.id);
 						}}
 						labels={{
-							emptyTitle: query.isLoading ? "Searching" : "No matches",
-							emptyHint: query.isLoading
-								? "Loading the index."
-								: "Try another word, or browse the sidebar.",
-							group: "Results",
+							emptyTitle: query.isLoading ? t.searching : t.noMatches,
+							emptyHint: query.isLoading ? t.loading : t.tryAnother,
+							group: t.group,
+							clear: t.clear,
+							close: t.close,
+							results: t.results,
 						}}
 					/>
 				</Dialog.Popup>

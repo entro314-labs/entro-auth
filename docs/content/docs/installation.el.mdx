@@ -1,0 +1,552 @@
+---
+icon: installation
+title: Εγκατάσταση
+description: Μάθετε πώς να ρυθμίσετε το Entro Auth στο project σας.
+---
+
+<Steps>
+  <Step>
+    ### Εγκατάσταση του πακέτου \[#install-the-package]
+
+    Ξεκινήστε προσθέτοντας το Entro Auth στο project σας:
+
+    ```package-install
+    @entro314labs/entro-auth
+    ```
+
+    <Callout type="info">
+      Αν ο client και ο διακομιστής σας είναι ξεχωριστά, εγκαταστήστε το Entro Auth και στα δύο μέρη του project σας.
+    </Callout>
+
+    Σε Node.js, το Entro Auth απαιτεί την έκδοση 24.7.0 ή νεότερη. Είναι η πρώτη έκδοση της οποίας το Web Crypto API περιλαμβάνει το ML-DSA, τη μετα-κβαντική υπογραφή που μπορούν να χρησιμοποιήσουν τα plugins [JWT](/docs/plugins/jwt#ml-dsa-44-ml-dsa-65-ml-dsa-87) και [passkey](/docs/plugins/passkey#post-quantum-passkeys).
+  </Step>
+
+  <Step>
+    ### Ορισμός μεταβλητών περιβάλλοντος \[#set-environment-variables]
+
+    Δημιουργήστε ένα αρχείο `.env` στη ρίζα του project σας και προσθέστε τις παρακάτω μεταβλητές περιβάλλοντος:
+
+    1. **Μυστικό κλειδί**
+
+    Μια μυστική τιμή που χρησιμοποιείται για κρυπτογράφηση και hashing. Πρέπει να έχει τουλάχιστον 32 χαρακτήρες και να έχει δημιουργηθεί με υψηλή εντροπία. Πατήστε το παρακάτω κουμπί για να δημιουργήσετε μία. Μπορείτε επίσης να τη δημιουργήσετε με την εντολή `openssl rand -base64 32`.
+
+    ```txt title=".env"
+    ENTRO_AUTH_SECRET=
+    ```
+
+    <GenerateSecret />
+
+    <Callout type="info">
+      Χρειάζεται να αλλάξετε το μυστικό σας αργότερα; Με τη μεταβλητή `ENTRO_AUTH_SECRETS` (στον πληθυντικό) μπορείτε να περάσετε σε νέο μυστικό χωρίς να ακυρώσετε τα υπάρχοντα δεδομένα. Δείτε την [επιλογή `secrets`](/docs/reference/options#secrets) για λεπτομέρειες.
+    </Callout>
+
+    2. **Ορισμός του base URL**
+
+    ```txt title=".env"
+    ENTRO_AUTH_URL=http://localhost:3000 # Base URL of your app
+    ```
+  </Step>
+
+  <Step>
+    ### Δημιουργία instance του Entro Auth \[#create-a-entro-auth-instance]
+
+    Δημιουργήστε ένα αρχείο με όνομα `auth.ts` σε μία από αυτές τις θέσεις:
+
+    * Ρίζα του project
+    * Φάκελος `lib/`
+    * Φάκελος `utils/`
+
+    Μπορείτε επίσης να τοποθετήσετε οποιονδήποτε από αυτούς τους φακέλους μέσα στον φάκελο `src/`, `app/` ή `server/` (π.χ. `src/lib/auth.ts`, `app/lib/auth.ts`).
+
+    Σε αυτό το αρχείο, κάντε import το Entro Auth και δημιουργήστε το instance ελέγχου ταυτότητας. Φροντίστε να κάνετε export το instance με όνομα μεταβλητής `auth` ή ως `default` export.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+
+    export const auth = entroAuth({
+      //...
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Ρύθμιση βάσης δεδομένων \[#configure-database]
+
+    Το Entro Auth χρειάζεται μια βάση δεδομένων για να αποθηκεύει τα δεδομένα των χρηστών.
+    Μπορείτε εύκολα να το ρυθμίσετε ώστε να χρησιμοποιεί SQLite, PostgreSQL, MySQL και άλλες!
+
+    <Callout>
+      Αν δεν ρυθμίσετε βάση δεδομένων, το Entro Auth μπορεί επίσης να λειτουργήσει χωρίς κατάσταση (stateless). Δείτε τη [Διαχείριση συνεδριών χωρίς κατάσταση](/docs/concepts/session-management#stateless-session-management) για περισσότερες πληροφορίες. Σημειώστε ότι τα περισσότερα plugins χρειάζονται βάση δεδομένων.
+    </Callout>
+
+    <Tabs items={["sqlite", "postgres", "mysql"]}>
+      <Tab value="sqlite">
+        ```ts title="auth.ts"
+        import { entroAuth } from "@entro314labs/entro-auth";
+        import Database from "better-sqlite3";
+
+        export const auth = entroAuth({
+            database: new Database("./sqlite.db"),
+        })
+        ```
+      </Tab>
+
+      <Tab value="postgres">
+        ```ts title="auth.ts"
+        import { entroAuth } from "@entro314labs/entro-auth";
+        import { Pool } from "pg";
+
+        export const auth = entroAuth({
+            database: new Pool({
+                // connection options
+            }),
+        })
+        ```
+      </Tab>
+
+      <Tab value="mysql">
+        ```ts title="auth.ts"
+        import { entroAuth } from "@entro314labs/entro-auth";
+        import { createPool } from "mysql2/promise";
+
+        export const auth = entroAuth({
+            database: createPool({
+                // connection options
+            }),
+        })
+        ```
+      </Tab>
+    </Tabs>
+
+    Εναλλακτικά, αν προτιμάτε ORM, μπορείτε να χρησιμοποιήσετε έναν από τους ενσωματωμένους adapters.
+
+    <Tabs items={["drizzle", "capydb"]}>
+      <Tab value="drizzle">
+        ```ts title="auth.ts"
+        import { entroAuth } from "@entro314labs/entro-auth";
+        import { drizzleAdapter } from "@entro314labs/entro-auth/adapters/drizzle";
+        import { db } from "@/db"; // your drizzle instance
+        import * as schema from "@/db/auth-schema";
+
+        export const auth = entroAuth({
+            database: drizzleAdapter(db, {
+                provider: "pg", // or "mysql", "sqlite"
+                schema,
+            }),
+        });
+        ```
+      </Tab>
+
+      <Tab value="capydb">
+        ```ts title="auth.ts"
+        import { entroAuth } from "@entro314labs/entro-auth";
+        import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
+        import { db } from "@/db"; // createDb() from @capydb/drizzle
+        import * as schema from "@/db/auth-schema";
+
+        export const auth = entroAuth({
+            database: capydbAdapter(db, { schema }),
+        });
+        ```
+
+        Δείτε τον [οδηγό του adapter CapyDB](/docs/adapters/capydb) για row-level
+        security και αποθήκευση K/V.
+      </Tab>
+    </Tabs>
+
+    Αν η βάση δεδομένων σας δεν αναφέρεται παραπάνω, δείτε τις άλλες
+    [βάσεις δεδομένων](/docs/adapters/other-relational-databases) που υποστηρίζουμε
+    ή χρησιμοποιήστε ένα από τα υποστηριζόμενα ORM.
+
+    <Callout>
+      Αν χρησιμοποιείτε adapter βάσης δεδομένων (Drizzle, CapyDB ή adapter της κοινότητας),
+      σκεφτείτε να κάνετε import το `entroAuth` από το `@entro314labs/entro-auth/minimal` αντί για το `@entro314labs/entro-auth`, για μικρότερο bundle.
+      Δείτε τη [Βελτιστοποίηση μεγέθους bundle](/docs/guides/optimizing-for-performance#bundle-size-optimization) για περισσότερες πληροφορίες.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Δημιουργία πινάκων βάσης δεδομένων \[#create-database-tables]
+
+    Το Entro Auth περιλαμβάνει ένα εργαλείο CLI που βοηθά στη διαχείριση του σχήματος που χρειάζεται η βιβλιοθήκη.
+
+    * **Generate**: Αυτή η εντολή δημιουργεί ένα σχήμα ORM ή ένα αρχείο SQL migration.
+
+    <Callout>
+      Αν χρησιμοποιείτε Kysely, μπορείτε να εφαρμόσετε το migration απευθείας με την εντολή `migrate` παρακάτω. Χρησιμοποιήστε το `generate` μόνο αν σκοπεύετε να εφαρμόσετε το migration χειροκίνητα.
+    </Callout>
+
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest generate
+    ```
+
+    * **Migrate**: Αυτή η εντολή δημιουργεί τους απαιτούμενους πίνακες απευθείας στη βάση δεδομένων. (Διαθέσιμη μόνο για τον ενσωματωμένο adapter Kysely)
+
+      ```package-install
+      npx @entro314labs/entro-auth-cli@latest migrate
+      ```
+
+    Δείτε την [τεκμηρίωση του CLI](/docs/concepts/cli) για περισσότερες πληροφορίες.
+
+    <Callout>
+      Αν προτιμάτε να δημιουργήσετε το σχήμα χειροκίνητα, θα βρείτε το βασικό σχήμα που απαιτείται στην [ενότητα για τη βάση δεδομένων](/docs/concepts/database#core-schema).
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Μέθοδοι ελέγχου ταυτότητας \[#authentication-methods]
+
+    Ρυθμίστε τις μεθόδους ελέγχου ταυτότητας που θέλετε να χρησιμοποιήσετε. Το Entro Auth υποστηρίζει ενσωματωμένα email/κωδικό πρόσβασης και σύνδεση μέσω παρόχων κοινωνικών δικτύων.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+
+    export const auth = entroAuth({
+      //...other options // [!code highlight]
+      emailAndPassword: { // [!code highlight]
+        enabled: true, // [!code highlight]
+      }, // [!code highlight]
+      socialProviders: { // [!code highlight]
+        github: { // [!code highlight]
+          clientId: process.env.GITHUB_CLIENT_ID as string, // [!code highlight]
+          clientSecret: process.env.GITHUB_CLIENT_SECRET as string, // [!code highlight]
+        }, // [!code highlight]
+      }, // [!code highlight]
+    });
+    ```
+
+    <Callout type="info">
+      Μέσω plugins μπορείτε να χρησιμοποιήσετε ακόμη περισσότερες μεθόδους ελέγχου ταυτότητας, όπως [passkey](/docs/plugins/passkey), [username](/docs/plugins/username), [magic link](/docs/plugins/magic-link) και άλλες.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Προσάρτηση του handler \[#mount-handler]
+
+    Για να χειριστείτε τα αιτήματα API, χρειάζεται να ρυθμίσετε έναν route handler στον διακομιστή σας.
+
+    Δημιουργήστε ένα νέο αρχείο ή μια διαδρομή στον catch-all route handler που προβλέπει το framework σας. Αυτή η διαδρομή πρέπει να χειρίζεται τα αιτήματα για το path `/api/auth/*` (εκτός αν έχετε ρυθμίσει διαφορετικό base path).
+
+    <Callout>
+      Το Entro Auth υποστηρίζει κάθε backend framework με τυπικά αντικείμενα Request και Response
+      και προσφέρει βοηθητικές συναρτήσεις για τα δημοφιλή frameworks.
+    </Callout>
+
+    <Tabs items={["next-js-app-router", "next-js-pages-router", "nuxt", "svelte-kit", "react-router", "solid-start", "hono", "cloudflare-workers", "express", "elysia", "tanstack-start", "expo"]} defaultValue="next-js-app-router">
+      <Tab value="next-js-app-router">
+        ```ts title="/app/api/auth/[...all]/route.ts"
+        import { auth } from "@/lib/auth"; // path to your auth file
+        import { toNextJsHandler } from "@entro314labs/entro-auth/next-js";
+
+        export const { POST, GET } = toNextJsHandler(auth);
+        ```
+      </Tab>
+
+      <Tab value="next-js-pages-router">
+        ```ts title="/pages/api/auth/[...all].ts"
+        import { auth } from "@/lib/auth"; // path to your auth file
+        import { toNodeHandler } from "@entro314labs/entro-auth/node";
+
+        // Disallow body parsing, we will parse it manually
+        export const config = { api: { bodyParser: false } };
+        export default toNodeHandler(auth.handler);
+        ```
+      </Tab>
+
+      <Tab value="nuxt">
+        ```ts title="/server/api/auth/[...all].ts"
+        import { auth } from "~/utils/auth"; // path to your auth file
+
+        export default defineEventHandler((event) => {
+            return auth.handler(toWebRequest(event));
+        });
+        ```
+      </Tab>
+
+      <Tab value="svelte-kit">
+        ```ts title="hooks.server.ts"
+        import { auth } from "#lib/auth.js"; // SvelteKit 2: "$lib/auth"
+        import { svelteKitHandler } from "@entro314labs/entro-auth/svelte-kit";
+        import { building } from "$app/env"; // SvelteKit 2: "$app/environment"
+
+        export async function handle({ event, resolve }) {
+            return svelteKitHandler({ event, resolve, auth, building });
+        }
+        ```
+      </Tab>
+
+      <Tab value="react-router">
+        ```ts title="/app/routes/api.auth.$.ts"
+        import { auth } from '~/lib/auth.server' // Adjust the path as necessary
+        import type { LoaderFunctionArgs, ActionFunctionArgs } from "react-router" // or "@remix-run/node"
+
+        export async function loader({ request }: LoaderFunctionArgs) {
+            return auth.handler(request)
+        }
+
+        export async function action({ request }: ActionFunctionArgs) {
+            return auth.handler(request)
+        }
+        ```
+      </Tab>
+
+      <Tab value="solid-start">
+        ```ts title="/routes/api/auth/*all.ts"
+        import { auth } from "~/lib/auth"; // path to your auth file
+        import { toSolidStartHandler } from "@entro314labs/entro-auth/solid-start";
+
+        export const { GET, POST } = toSolidStartHandler(auth);
+        ```
+      </Tab>
+
+      <Tab value="hono">
+        ```ts title="src/index.ts"
+        import { Hono } from "hono";
+        import { auth } from "./auth"; // path to your auth file
+
+        const app = new Hono();
+
+        app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
+
+        export default app;
+        ```
+
+        Δείτε τον [οδηγό για το Hono](/docs/integrations/hono) για άλλα runtimes και CORS.
+      </Tab>
+
+      <Tab value="cloudflare-workers">
+        ```ts title="src/index.ts"
+        import { auth } from "./auth"; // path to your auth file
+
+        export default {
+            async fetch(request: Request) {
+                const url = new URL(request.url);
+
+                // Handle auth routes
+                if (url.pathname.startsWith("/api/auth")) {
+                    return auth.handler(request);
+                }
+
+                // Handle other routes
+                return new Response("Not found", { status: 404 });
+            },
+        };
+        ```
+
+        <Callout type="info">
+          Δείτε τον [οδηγό για το Cloudflare](/docs/guides/cloudflare) για τις ρυθμίσεις που αφορούν το Cloudflare.
+        </Callout>
+      </Tab>
+
+      <Tab value="express">
+        <Callout type="warn">
+          Το ExpressJS v5 απαιτεί ονομασμένα wildcards. Χρησιμοποιήστε `/api/auth/*splat` αντί για `/api/auth/*`. Δείτε τον [οδηγό μετάβασης στο Express v5](https://expressjs.com/en/guide/migrating-5.html) για λεπτομέρειες.
+        </Callout>
+
+        ```ts title="server.ts"
+        import express from "express";
+        import { toNodeHandler } from "@entro314labs/entro-auth/node";
+        import { auth } from "./auth";
+
+        const app = express();
+        const port = 8000;
+
+        app.all("/api/auth/*", toNodeHandler(auth)); // For ExpressJS v4
+        // app.all("/api/auth/*splat", toNodeHandler(auth)); For ExpressJS v5
+
+        // Mount body-parsing middleware after the Entro Auth handler.
+        app.use(express.json());
+
+        app.listen(port, () => {
+            console.log(`Entro Auth app listening on port ${port}`);
+        });
+        ```
+
+        Το ίδιο λειτουργεί και με οποιοδήποτε άλλο framework διακομιστή Node, όπως express, fastify, hapi κ.λπ., αλλά μπορεί να χρειαστούν κάποιες αλλαγές. Δείτε τον [οδηγό για το fastify](/docs/integrations/fastify). Σημειώστε ότι το CommonJS (cjs) δεν υποστηρίζεται.
+      </Tab>
+
+      <Tab value="astro">
+        ```ts title="/pages/api/auth/[...all].ts"
+        import type { APIRoute } from "astro";
+        import { auth } from "@/auth"; // path to your auth file
+
+        export const GET: APIRoute = async (ctx) => {
+            return auth.handler(ctx.request);
+        };
+
+        export const POST: APIRoute = async (ctx) => {
+            return auth.handler(ctx.request);
+        };
+        ```
+      </Tab>
+
+      <Tab value="elysia">
+        ```ts
+        import { Elysia, Context } from "elysia";
+        import { auth } from "./auth";
+
+        const entroAuthView = (context: Context) => {
+            const ENTRO_AUTH_ACCEPT_METHODS = ["POST", "GET"]
+            // validate request method
+            if(ENTRO_AUTH_ACCEPT_METHODS.includes(context.request.method)) {
+                return auth.handler(context.request);
+            } else {
+                context.error(405)
+            }
+        }
+
+        const app = new Elysia().all("/api/auth/*", entroAuthView).listen(3000);
+
+        console.log(
+        `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`
+        );
+        ```
+      </Tab>
+
+      <Tab value="tanstack-start">
+        ```ts title="src/routes/api/auth/$.ts"
+        import { auth } from '@/lib/auth'
+        import { createFileRoute } from '@tanstack/react-router'
+
+        export const Route = createFileRoute('/api/auth/$')({
+            server: {
+                handlers: {
+                    GET: async ({ request }:{ request: Request }) => {
+                        return await auth.handler(request)
+                    },
+                    POST: async ({ request }:{ request: Request }) => {
+                        return await auth.handler(request)
+                    },
+                },
+            },
+        })
+        ```
+
+        <Callout type="info">
+          Όταν καλείτε συναρτήσεις που πρέπει να ορίσουν cookies (όπως `signInEmail` ή `signUpEmail`), πρέπει να χειριστείτε τον ορισμό των cookies για το TanStack Start. Το Entro Auth παρέχει το plugin `tanstackStartCookies`, που το κάνει αυτόματα για εσάς.
+
+          Για React (TanStack Start με React):
+
+          ```ts title="src/lib/auth.ts"
+          import { entroAuth } from "@entro314labs/entro-auth";
+          import { tanstackStartCookies } from "@entro314labs/entro-auth/tanstack-start";
+
+          export const auth = entroAuth({
+              //...your config
+              plugins: [tanstackStartCookies()] // make sure this is the last plugin in the array
+          })
+          ```
+
+          Για Solid.js (TanStack Start με Solid):
+
+          ```ts title="src/lib/auth.ts"
+          import { entroAuth } from "@entro314labs/entro-auth";
+          import { tanstackStartCookies } from "@entro314labs/entro-auth/tanstack-start/solid";
+
+          export const auth = entroAuth({
+              //...your config
+              plugins: [tanstackStartCookies()] // make sure this is the last plugin in the array
+          })
+          ```
+
+          Πλέον, όταν καλείτε συναρτήσεις που ορίζουν cookies, αυτά ορίζονται αυτόματα μέσω του μηχανισμού cookies του TanStack Start.
+        </Callout>
+      </Tab>
+
+      <Tab value="expo">
+        ```ts title="app/api/auth/[...auth]+api.ts"
+        import { auth } from "@/lib/auth"; // path to your auth file
+
+        const handler = auth.handler;
+        export { handler as GET, handler as POST };
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step>
+    ### Δημιουργία instance του client \[#create-client-instance]
+
+    Η βιβλιοθήκη του client σάς βοηθά να επικοινωνείτε με τον διακομιστή ελέγχου ταυτότητας. Το Entro Auth έρχεται με client για όλα τα δημοφιλή web frameworks, καθώς και για vanilla JavaScript.
+
+    1. Κάντε import το `createAuthClient` από το πακέτο του framework σας (π.χ. "@entro314labs/entro-auth/react" για React).
+    2. Καλέστε τη συνάρτηση για να δημιουργήσετε τον client σας.
+    3. Περάστε το base URL του διακομιστή ελέγχου ταυτότητας. (Αν ο διακομιστής τρέχει στο ίδιο domain με τον client, μπορείτε να παραλείψετε αυτό το βήμα.)
+
+    <Callout type="info">
+      Αν χρησιμοποιείτε base path διαφορετικό από το `/api/auth`, φροντίστε να περάσετε
+      ολόκληρο το URL μαζί με το path. (π.χ.
+      `http://localhost:3000/custom-path/auth`)
+    </Callout>
+
+    <Tabs
+      items={["react", "vue", "svelte", "solid",
+  "vanilla"]}
+      defaultValue="react"
+    >
+      <Tab value="vanilla">
+        ```ts title="lib/auth-client.ts"
+        import { createAuthClient } from "@entro314labs/entro-auth/client"
+        export const authClient = createAuthClient({
+            /** The base URL of the server (optional if you're using the same domain) */ // [!code highlight]
+            baseURL: "http://localhost:3000" // [!code highlight]
+        })
+        ```
+      </Tab>
+
+      <Tab value="react" title="lib/auth-client.ts">
+        ```ts title="lib/auth-client.ts"
+        import { createAuthClient } from "@entro314labs/entro-auth/react"
+        export const authClient = createAuthClient({
+            /** The base URL of the server (optional if you're using the same domain) */ // [!code highlight]
+            baseURL: "http://localhost:3000" // [!code highlight]
+        })
+        ```
+      </Tab>
+
+      <Tab value="vue" title="lib/auth-client.ts">
+        ```ts title="lib/auth-client.ts"
+        import { createAuthClient } from "@entro314labs/entro-auth/vue"
+        export const authClient = createAuthClient({
+            /** The base URL of the server (optional if you're using the same domain) */ // [!code highlight]
+            baseURL: "http://localhost:3000" // [!code highlight]
+        })
+        ```
+      </Tab>
+
+      <Tab value="svelte" title="lib/auth-client.ts">
+        ```ts title="lib/auth-client.ts"
+        import { createAuthClient } from "@entro314labs/entro-auth/svelte"
+        export const authClient = createAuthClient({
+            /** The base URL of the server (optional if you're using the same domain) */ // [!code highlight]
+            baseURL: "http://localhost:3000" // [!code highlight]
+        })
+        ```
+      </Tab>
+
+      <Tab value="solid" title="lib/auth-client.ts">
+        ```ts title="lib/auth-client.ts"
+        import { createAuthClient } from "@entro314labs/entro-auth/solid"
+        export const authClient = createAuthClient({
+            /** The base URL of the server (optional if you're using the same domain) */ // [!code highlight]
+            baseURL: "http://localhost:3000" // [!code highlight]
+        })
+        ```
+      </Tab>
+    </Tabs>
+
+    <Callout type="info">
+      Συμβουλή: Μπορείτε επίσης να κάνετε export συγκεκριμένες μεθόδους, αν προτιμάτε:
+    </Callout>
+
+    ```ts
+    export const { signIn, signUp, useSession } = createAuthClient()
+    ```
+  </Step>
+
+  <Step>
+    ### 🎉 Αυτό ήταν! \[#-thats-it]
+
+    Αυτό ήταν! Είστε έτοιμοι να χρησιμοποιήσετε το entro-auth στην εφαρμογή σας. Συνεχίστε στη [βασική χρήση](/docs/basic-usage) για να μάθετε πώς συνδέετε χρήστες με το instance ελέγχου ταυτότητας.
+  </Step>
+</Steps>

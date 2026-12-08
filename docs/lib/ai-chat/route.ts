@@ -3,6 +3,7 @@ import * as z from "zod";
 import { llmPageProps } from "@/components/llm-page-props";
 import { getChatErrorMessage } from "@/lib/ai-chat/error";
 import { prepareChatStep } from "@/lib/ai-chat/step";
+import { i18n } from "@/lib/i18n";
 import { getLLMText } from "@/lib/llm-text";
 import { source } from "@/lib/source";
 import { checkRateLimit, getClientIP } from "./rate-limit";
@@ -11,7 +12,7 @@ import { checkRateLimit, getClientIP } from "./rate-limit";
 const chatModel = "moonshotai/kimi-k2.5";
 
 function buildDocsIndex(): string {
-	const pages = source.getPages();
+	const pages = source.getPages(i18n.defaultLanguage);
 	const lines: string[] = [];
 
 	for (const page of pages) {
@@ -44,7 +45,7 @@ let cachedSearchIndex: SearchEntry[] | null = null;
 async function getSearchIndex(): Promise<SearchEntry[]> {
 	if (cachedSearchIndex) return cachedSearchIndex;
 
-	const pages = source.getPages();
+	const pages = source.getPages(i18n.defaultLanguage);
 	const entries: SearchEntry[] = [];
 
 	await Promise.all(

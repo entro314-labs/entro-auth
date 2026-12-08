@@ -22,6 +22,8 @@ describe("LLM routes", () => {
 		expect(content).not.toMatch(/\/docs\/[^/]+\/llms\.txt/);
 		expect(content).toContain("https://mcp.auth.entro314.com/mcp");
 		expect(content).not.toContain("/llms.txt/docs/");
+		expect(content).toContain("https://auth.entro314.com/el/docs/llms.txt");
+		expect(content).toContain("https://auth.entro314.com/pl/docs/llms.txt");
 	});
 
 	it("maps documentation pages to Markdown endpoints", () => {
@@ -39,6 +41,10 @@ describe("LLM routes", () => {
 			),
 		).toBe("https://auth.entro314.com/docs/introduction.md");
 		expect(getMarkdownPageUrl("/llms.txt")).toBe("/llms.txt");
+		expect(getMarkdownPageUrl("/el/docs/introduction")).toBe(
+			"/el/docs/introduction.md",
+		);
+		expect(getMarkdownPageUrl("/pl/pricing")).toBe("/pl/pricing");
 	});
 
 	it("redirects legacy Markdown paths to canonical endpoints", () => {

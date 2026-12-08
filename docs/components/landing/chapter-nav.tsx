@@ -13,7 +13,14 @@ export interface ChapterNavItem {
  * Sticky horizontal wayfinder that tracks the chapter currently in view and lets evaluators jump
  * straight to any part of the lifecycle or to the live components.
  */
-export function ChapterNav({ items }: { items: readonly ChapterNavItem[] }) {
+export function ChapterNav({
+	items,
+	label,
+}: {
+	items: readonly ChapterNavItem[];
+	/** Names the navigation landmark. */
+	label: string;
+}) {
 	const [activeId, setActiveId] = useState(items[0]?.id ?? "");
 
 	useEffect(() => {
@@ -41,7 +48,7 @@ export function ChapterNav({ items }: { items: readonly ChapterNavItem[] }) {
 
 	return (
 		<nav
-			aria-label="Page chapters"
+			aria-label={label}
 			className="sticky top-16 z-10 border-y border-line bg-page/85 backdrop-blur-md"
 		>
 			<div className="scrollbar-none mx-auto flex max-w-[1120px] items-center gap-1 overflow-x-auto px-8 py-2 max-[900px]:px-5 [&::-webkit-scrollbar]:hidden">

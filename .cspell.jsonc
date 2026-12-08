@@ -112,6 +112,12 @@
 		// locale translation files contain non-English text that CSpell doesn't recognize
 		"packages/i18n/src/locales/**",
 		// vendored Iris UI: upstream code with demo names and British spellings
-		"docs/components/iris/**"
+		"docs/components/iris/**",
+		// the docs site's Greek and Polish translations and the translation guide's term tables
+		"docs/content/docs/**/*.el.mdx",
+		"docs/content/docs/**/*.pl.mdx",
+		"docs/lib/dictionaries/el.ts",
+		"docs/lib/dictionaries/pl.ts",
+		"docs/content/TRANSLATING.md"
 	]
 }

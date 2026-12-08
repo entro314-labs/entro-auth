@@ -1,6 +1,5 @@
 import { Link as LinkIcon } from "lucide-react";
 import type { MDXComponents } from "mdx/types";
-import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { APIMethod } from "@/components/api-method";
 import { CommunityAdaptersTable } from "@/components/community-adapters-table";
@@ -17,6 +16,7 @@ import {
 import { Alert } from "@/components/iris/alert/alert";
 import type { AlertTone } from "@/components/iris/alert/alert";
 import { cn } from "@/components/iris/lib/utils";
+import { Link } from "@/components/locale-link";
 import { Resource } from "@/components/resource-section";
 import { CodeFrame } from "./code";
 import {

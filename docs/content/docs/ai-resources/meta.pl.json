@@ -1,0 +1,6 @@
+{
+  "title": "Zasoby AI",
+  "icon": "aiResources",
+  "pagesIndex": "index",
+  "pages": ["mcp", "skills", "[llmsTxt][LLMs.txt](/llms.txt)", "..."]
+}

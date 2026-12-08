@@ -14,10 +14,11 @@ describe("versioned Markdown links", () => {
 		expect(
 			scopeMarkdownLinks(
 				'[/docs/plugins/scim](/docs/plugins/scim "See [setup](/docs/plugins/scim)")',
-				version16,
+				latestVersion,
+				"el",
 			),
 		).toBe(
-			'[/docs/plugins/scim](/docs/1.6/plugins/scim "See [setup](/docs/plugins/scim)")',
+			'[/docs/plugins/scim](/el/docs/plugins/scim "See [setup](/docs/plugins/scim)")',
 		);
 	});
 
@@ -26,5 +27,21 @@ describe("versioned Markdown links", () => {
 			'Use `[Username](/docs/plugins/username)` as shown below.\n\n```mdx\n<Link href="/docs/introduction" />\n```';
 
 		expect(scopeMarkdownLinks(content, latestVersion)).toBe(content);
+	});
+
+	it("keeps the links of a translated page in its language", () => {
+		const content =
+			'Ξεκινήστε από την [εγκατάσταση](/docs/installation#usage).\n\n[intro]: /docs/introduction\n\n<Card href="/docs/basic-usage" />\n\n[GitHub](https://github.com) [llms](/llms.txt) [top](#top)';
+
+		expect(scopeMarkdownLinks(content, latestVersion, "el")).toBe(
+			'Ξεκινήστε από την [εγκατάσταση](/el/docs/installation#usage).\n\n[intro]: /el/docs/introduction\n\n<Card href="/el/docs/basic-usage" />\n\n[GitHub](https://github.com) [llms](/llms.txt) [top](#top)',
+		);
+	});
+
+	it("leaves code untouched on translated pages", () => {
+		const content =
+			'Użyj `[Username](/docs/plugins/username)`.\n\n```mdx\n<Link href="/docs/introduction" />\n```';
+
+		expect(scopeMarkdownLinks(content, latestVersion, "pl")).toBe(content);
 	});
 });

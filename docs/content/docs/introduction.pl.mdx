@@ -1,0 +1,29 @@
+---
+icon: introduction
+title: Wprowadzenie
+description: Wprowadzenie do Entro Auth.
+---
+
+Entro Auth to uwierzytelnianie i autoryzacja, które działają wewnątrz twojej aplikacji TypeScript, na twojej własnej bazie danych. Jedno wywołanie `entroAuth()` daje ci logowanie i sesje; wtyczki dodają uwierzytelnianie dwuskładnikowe, klucze dostępu (passkeys), organizacje, dostawcę OAuth 2.1 i OpenID Connect, firmowe SSO, zweryfikowaną tożsamość z UE przez OpsisID oraz uwierzytelnianie agentów AI. Opcje, które przekazujesz na serwerze, kształtują metody i typy klienta.
+
+Działa na Node.js 24.7 i nowszym, Bun, Deno i Cloudflare Workers, a od razu po instalacji ma wzmocnione ustawienia domyślne: tokeny dostawców OAuth są szyfrowane w spoczynku, reset hasła kończy wszystkie sesje i cofa zgody OAuth, a `jwt()` tworzy postkwantowe klucze ML-DSA-65 tam, gdzie obsługuje je Web Crypto danego środowiska uruchomieniowego.
+
+Entro Auth to fork [Better Auth](https://github.com/better-auth/better-auth), publikowany w zakresie `@entro314labs` na licencji MIT. [Lista zmian](https://github.com/entro314-labs/entro-auth/blob/main/CHANGELOG.md) opisuje, co dodaje, zmienia i usuwa w porównaniu z projektem bazowym, a strona [porównania](/docs/comparison) zestawia go z usługami hostowanymi, Auth.js i Better Auth.
+
+## Co obejmuje \[#what-it-covers]
+
+Każda pozycja prowadzi do swojej strony.
+
+<Features />
+
+Rdzeń obejmuje logowanie e-mailem i hasłem, logowanie przez dostawców społecznościowych, sesje, konta i limity żądań (rate limit). Wszystko inne to wtyczki, wymienione na stronie [wtyczek](/docs/plugins).
+
+## Od czego zacząć \[#where-to-start]
+
+* [Instalacja](/docs/installation) konfiguruje serwer, bazę danych i klienta.
+* [Podstawowe użycie](/docs/basic-usage) pokazuje rejestrację, logowanie i wylogowanie użytkownika.
+* Przechodzisz z innej usługi: przewodniki migracji z [Clerk](/docs/guides/clerk-migration-guide), [Auth0](/docs/guides/auth0-migration-guide), [WorkOS](/docs/guides/workos-migration-guide), [Supabase Auth](/docs/guides/supabase-migration-guide) i [Auth.js](/docs/guides/next-auth-migration-guide).
+
+## Zasoby AI \[#ai-resources]
+
+Twoje uwierzytelnianie żyje w twoim kodzie. Na stronie [Zasoby AI](/docs/ai-resources) znajdziesz **Zapytaj AI** w dokumentacji, **[LLMs.txt](https://auth.entro314.com/llms.txt)**, **[serwer MCP dokumentacji](/docs/ai-resources/mcp)** (`https://mcp.auth.entro314.com/mcp`) oraz **[Skills](/docs/ai-resources/skills)** dla asystentów programowania.

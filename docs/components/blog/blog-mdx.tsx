@@ -1,9 +1,9 @@
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
-import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { CodeFrame } from "@/components/docs/code";
 import { cn } from "@/components/iris/lib/utils";
+import { Link } from "@/components/locale-link";
 import { BlogTweet } from "@/components/mdx/tweet";
 
 type CalloutType = "info" | "warn" | "warning" | "error" | "success" | "none";

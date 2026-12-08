@@ -1,0 +1,509 @@
+---
+icon: basicUsage
+title: Podstawowe użycie
+description: Pierwsze kroki z Entro Auth
+---
+
+Entro Auth ma wbudowaną obsługę uwierzytelniania przez:
+
+* **E-mail i hasło**
+* **Dostawców społecznościowych (Google, GitHub, Apple i innych)**
+
+Możesz go też łatwo rozszerzyć wtyczkami, takimi jak: [nazwa użytkownika](/docs/plugins/username), [magic link](/docs/plugins/magic-link), [klucz dostępu (passkey)](/docs/plugins/passkey), [kod jednorazowy e-mailem](/docs/plugins/email-otp) i inne.
+
+## E-mail i hasło \[#email--password]
+
+Aby włączyć uwierzytelnianie e-mailem i hasłem:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    emailAndPassword: {    // [!code highlight]
+        enabled: true // [!code highlight]
+    } // [!code highlight]
+})
+```
+
+### Rejestracja \[#sign-up]
+
+Aby zarejestrować użytkownika, wywołaj metodę klienta `signUp.email` z danymi użytkownika.
+
+```ts title="sign-up.ts"
+import { authClient } from "@/lib/auth-client"; //import the auth client // [!code highlight]
+
+const { data, error } = await authClient.signUp.email({
+        email, // user email address
+        password, // user password -> min 8 characters by default
+        name, // user display name
+        image, // User image URL (optional)
+        callbackURL: "/dashboard" // A URL to redirect to after the user verifies their email (optional)
+    }, {
+        onRequest: (ctx) => {
+            //show loading
+        },
+        onSuccess: (ctx) => {
+            //redirect to the dashboard or sign in page
+        },
+        onError: (ctx) => {
+            // display the error message
+            alert(ctx.error.message);
+        },
+});
+```
+
+Domyślnie użytkownicy są automatycznie logowani po udanej rejestracji. Aby to wyłączyć, ustaw `autoSignIn` na `false`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    emailAndPassword: {
+    	enabled: true,
+    	autoSignIn: false //defaults to true // [!code highlight]
+  },
+})
+```
+
+### Logowanie \[#sign-in]
+
+Aby zalogować użytkownika, użyj funkcji `signIn.email` udostępnianej przez klienta.
+
+```ts title="sign-in"
+const { data, error } = await authClient.signIn.email({
+        /**
+         * The user email
+         */
+        email,
+        /**
+         * The user password
+         */
+        password,
+        /**
+         * A URL to redirect to after the user verifies their email (optional)
+         */
+        callbackURL: "/dashboard",
+        /**
+         * remember the user session after the browser is closed. 
+         * @default true
+         */
+        rememberMe: false
+}, {
+    //callbacks
+})
+```
+
+<Callout type="warn">
+  Metody klienta zawsze wywołuj po stronie klienta. Nie wywołuj ich z serwera.
+</Callout>
+
+### Uwierzytelnianie po stronie serwera \[#server-side-authentication]
+
+Aby uwierzytelnić użytkownika na serwerze, użyj metod `auth.api`.
+
+```ts title="server.ts"
+import { auth } from "./auth"; // path to your Entro Auth server instance
+
+const response = await auth.api.signInEmail({
+    body: {
+        email,
+        password
+    },
+    asResponse: true // returns a response object instead of data
+});
+```
+
+<Callout>
+  Jeśli serwer nie może zwrócić obiektu odpowiedzi, musisz ręcznie odczytać i ustawić pliki cookie. Dla frameworków takich jak Next.js udostępniamy jednak [wtyczkę](/docs/integrations/next#server-action-cookies), która robi to automatycznie.
+</Callout>
+
+## Logowanie przez dostawców społecznościowych \[#social-sign-on]
+
+Entro Auth obsługuje wielu dostawców społecznościowych, m.in. Google, GitHub, Apple i Discord. Aby korzystać z dostawcy społecznościowego, skonfiguruj potrzebnych dostawców w opcji `socialProviders` obiektu `auth`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    socialProviders: { // [!code highlight]
+        github: { // [!code highlight]
+            clientId: process.env.GITHUB_CLIENT_ID!, // [!code highlight]
+            clientSecret: process.env.GITHUB_CLIENT_SECRET!, // [!code highlight]
+        } // [!code highlight]
+    }, // [!code highlight]
+})
+```
+
+### Logowanie użytkownika przez dostawcę \[#sign-in-with-social-providers]
+
+Aby zalogować się przez dostawcę społecznościowego, wywołaj `signIn.social`. Funkcja przyjmuje obiekt z następującymi właściwościami:
+
+```ts title="sign-in.ts"
+import { authClient } from "@/lib/auth-client"; //import the auth client // [!code highlight]
+
+await authClient.signIn.social({
+    /**
+     * The social provider ID
+     * @example "github", "google", "apple"
+     */
+    provider: "github",
+    /**
+     * A URL to redirect after the user authenticates with the provider
+     * @default "/"
+     */
+    callbackURL: "/dashboard", 
+    /**
+     * A URL to redirect if an error occurs during the sign in process
+     */
+    errorCallbackURL: "/error",
+    /**
+     * A URL to redirect if the user is newly registered
+     */
+    newUserCallbackURL: "/welcome",
+    /**
+     * disable the automatic redirect to the provider. 
+     * @default false
+     */
+    disableRedirect: true,
+});
+```
+
+Możesz też uwierzytelnić użytkownika za pomocą `idToken` lub `accessToken` od dostawcy społecznościowego, zamiast przekierowywać go na stronę dostawcy. Szczegóły znajdziesz w dokumentacji dostawców społecznościowych.
+
+## Wylogowanie \[#signout]
+
+Aby wylogować użytkownika, użyj funkcji `signOut` udostępnianej przez klienta.
+
+```ts title="user-card.tsx"
+await authClient.signOut();
+```
+
+Możesz przekazać `fetchOptions`, aby przekierować użytkownika w onSuccess.
+
+```ts title="user-card.tsx" 
+await authClient.signOut({
+  fetchOptions: {
+    onSuccess: () => {
+      router.push("/login"); // redirect to login page
+    },
+  },
+});
+```
+
+## Sesja \[#session]
+
+Gdy użytkownik jest zalogowany, zwykle potrzebujesz dostępu do jego sesji. Entro Auth pozwala łatwo odczytać dane sesji zarówno po stronie serwera, jak i klienta.
+
+### Po stronie klienta \[#client-side]
+
+#### Hook useSession \[#use-session]
+
+Entro Auth udostępnia hook `useSession`, który ułatwia dostęp do danych sesji po stronie klienta. Hook jest zbudowany na nanostore i działa w każdym obsługiwanym frameworku oraz w kliencie vanilla, więc każda zmiana sesji (np. wylogowanie) od razu pojawia się w twoim UI.
+
+<Tabs items={["React", "Vue","Svelte", "Solid", "Vanilla"]} defaultValue="react">
+  <Tab value="React">
+    ```tsx title="user.tsx"
+    import { authClient } from "@/lib/auth-client" // import the auth client // [!code highlight] 
+
+    export function User(){
+
+        const { // [!code highlight]
+            data: session, // [!code highlight]
+            isPending, //loading state // [!code highlight]
+            error, //error object // [!code highlight]
+            refetch //refetch the session
+        } = authClient.useSession() // [!code highlight]
+
+        return (
+            //...
+        )
+    }
+    ```
+  </Tab>
+
+  <Tab value="Vue">
+    ```vue title="index.vue"
+    <script setup lang="ts">
+    import { authClient } from "~/lib/auth-client" // [!code highlight]
+
+    const session = authClient.useSession() // [!code highlight]
+    </script>
+
+    <template>
+        <div>
+            <div>
+                <pre>{{ session.data }}</pre>
+                <button v-if="session.data" @click="authClient.signOut()">
+                    Sign out
+                </button>
+            </div>
+        </div>
+    </template>
+    ```
+  </Tab>
+
+  <Tab value="Svelte">
+    ```svelte title="user.svelte"
+    <script lang="ts">
+    import { authClient } from "$lib/auth-client"; // [!code highlight]
+
+    const session = authClient.useSession(); // [!code highlight]
+    </script>
+    <p>
+        {$session.data?.user.email}
+    </p>
+    ```
+  </Tab>
+
+  <Tab value="Vanilla">
+    ```ts title="auth-client.ts"
+    import { authClient } from "~/lib/auth-client"; //import the auth client
+
+    authClient.useSession.subscribe((value)=>{
+        //do something with the session //
+    }) 
+    ```
+  </Tab>
+
+  <Tab value="Solid">
+    ```tsx title="user.tsx"
+    import { authClient } from "~/lib/auth-client"; // [!code highlight]
+
+    export default function Home() {
+        const session = authClient.useSession() // [!code highlight]
+        return (
+            <pre>{JSON.stringify(session(), null, 2)}</pre>
+        );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+#### Metoda getSession \[#get-session]
+
+Jeśli nie chcesz używać hooka, możesz skorzystać z metody `getSession` udostępnianej przez klienta.
+
+```ts title="user.tsx"
+import { authClient } from "@/lib/auth-client" // import the auth client // [!code highlight]
+
+const { data: session, error } = await authClient.getSession()
+```
+
+Możesz jej też używać z bibliotekami do pobierania danych po stronie klienta, takimi jak [TanStack Query](https://tanstack.com/query/latest).
+
+### Po stronie serwera \[#server-side]
+
+Serwer udostępnia obiekt `session`, przez który masz dostęp do danych sesji. Metoda `getSession` wymaga przekazania obiektu nagłówków żądania.
+
+**Przykład: popularne frameworki**
+
+<Tabs items={["Next.js", "Nuxt", "Svelte", "Astro", "Hono", "TanStack"]}>
+  <Tab value="Next.js">
+    ```ts title="server.ts"
+    import { auth } from "./auth"; // path to your Entro Auth server instance
+    import { headers } from "next/headers";
+
+    const session = await auth.api.getSession({
+        headers: await headers() // you need to pass the headers object.
+    })
+    ```
+  </Tab>
+
+  <Tab value="react-router">
+    ```ts title="route.ts"
+    import { auth } from "lib/auth"; // path to your Entro Auth server instance
+
+    export async function loader({ request }: LoaderFunctionArgs) {
+        const session = await auth.api.getSession({
+            headers: request.headers
+        })
+
+        return json({ session })
+    }
+    ```
+  </Tab>
+
+  <Tab value="Astro">
+    ```astro title="index.astro"
+    ---
+    import { auth } from "./auth";
+
+    const session = await auth.api.getSession({
+        headers: Astro.request.headers,
+    });
+    ---
+    <!-- Your Astro Template -->
+    ```
+  </Tab>
+
+  <Tab value="Svelte">
+    ```ts title="+page.ts"
+    import { auth } from "./auth";
+
+    export async function load({ request }) {
+        const session = await auth.api.getSession({
+            headers: request.headers
+        })
+        return {
+            props: {
+                session
+            }
+        }
+    }
+    ```
+  </Tab>
+
+  <Tab value="Hono">
+    ```ts title="index.ts"
+    import { auth } from "./auth";
+
+    const app = new Hono();
+
+    app.get("/path", async (c) => {
+        const session = await auth.api.getSession({
+            headers: c.req.raw.headers
+        })
+    });
+    ```
+  </Tab>
+
+  <Tab value="Nuxt">
+    ```ts title="server/session.ts"
+    import { auth } from "~/utils/auth";
+
+    export default defineEventHandler(async (event) => {
+        const session = await auth.api.getSession({
+            headers: event.headers,
+        })
+    });
+    ```
+  </Tab>
+
+  <Tab value="TanStack">
+    ```ts title="app/routes/api/index.ts"
+    import { auth } from "./auth";
+    import { createAPIFileRoute } from "@tanstack/start/api";
+
+    export const APIRoute = createAPIFileRoute("/api/$")({
+        GET: async ({ request }) => {
+            const session = await auth.api.getSession({
+                headers: request.headers
+            })
+        },
+    });
+    ```
+  </Tab>
+</Tabs>
+
+<Callout>
+  Więcej szczegółów znajdziesz w dokumentacji [zarządzania sesjami](/docs/concepts/session-management).
+</Callout>
+
+## Korzystanie z wtyczek \[#using-plugins]
+
+Jedną z wyróżniających cech Entro Auth jest ekosystem wtyczek. Pozwala dodawać złożone funkcje związane z uwierzytelnianiem kilkoma linijkami kodu.
+
+Poniżej znajdziesz przykład dodania uwierzytelniania dwuskładnikowego za pomocą wtyczki 2FA.
+
+<Steps>
+  <Step>
+    ### Konfiguracja serwera \[#server-configuration]
+
+    Aby dodać wtyczkę, zaimportuj ją i przekaż do opcji `plugins` instancji auth. Na przykład uwierzytelnianie dwuskładnikowe dodasz takim kodem:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { twoFactor } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        //...rest of the options
+        plugins: [ // [!code highlight]
+            twoFactor() // [!code highlight]
+        ] // [!code highlight]
+    })
+    ```
+
+    Teraz trasy i metody związane z uwierzytelnianiem dwuskładnikowym będą dostępne na serwerze.
+  </Step>
+
+  <Step>
+    ### Migracja bazy danych \[#migrate-database]
+
+    Po dodaniu wtyczki musisz dodać wymagane tabele do bazy danych. Możesz to zrobić poleceniem `migrate` albo poleceniem `generate`, które utworzy schemat, a migrację przeprowadzisz ręcznie.
+
+    Generowanie schematu:
+
+    ```bash title="terminal"
+    npx @entro314labs/entro-auth-cli generate
+    ```
+
+    Polecenie `migrate`:
+
+    ```bash title="terminal"
+    npx @entro314labs/entro-auth-cli migrate
+    ```
+
+    <Callout>
+      Jeśli wolisz dodać schemat ręcznie, wymagany schemat znajdziesz w dokumentacji [wtyczki 2FA](/docs/plugins/2fa#schema).
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Konfiguracja klienta \[#client-configuration]
+
+    Gdy serwer jest gotowy, dodaj wtyczkę do klienta. W tym celu zaimportuj wtyczkę i przekaż ją do opcji `plugins` klienta auth. Na przykład uwierzytelnianie dwuskładnikowe dodasz takim kodem:
+
+    ```ts title="auth-client.ts"  
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+
+    const authClient = createAuthClient({
+        plugins: [ // [!code highlight]
+            twoFactorClient({ // [!code highlight]
+                twoFactorPage: "/two-factor" // the page to redirect if a user needs to verify 2nd factor // [!code highlight]
+            }) // [!code highlight]
+        ] // [!code highlight]
+    })
+    ```
+
+    Teraz metody związane z uwierzytelnianiem dwuskładnikowym będą dostępne w kliencie.
+
+    ```ts title="profile.ts"
+    import { authClient } from "./auth-client"
+
+    const enableTwoFactor = async() => {
+        const data = await authClient.twoFactor.enable({
+            password // the user password is required
+        }) // this will enable two factor
+    }
+
+    const disableTwoFactor = async() => {
+        const data = await authClient.twoFactor.disable({
+            password // the user password is required
+        }) // this will disable two factor
+    }
+
+    const signInWith2Factor = async() => {
+        const data = await authClient.signIn.email({
+            //...
+        })
+        //if the user has two factor enabled, it will redirect to the two factor page
+    }
+
+    const verifyTOTP = async() => {
+        const data = await authClient.twoFactor.verifyTotp({
+            code: "123456", // the code entered by the user 
+            /**
+             * If the device is trusted, the user won't
+             * need to pass 2FA again on the same device
+             */
+            trustDevice: true
+        })
+    }
+    ```
+  </Step>
+
+  <Step>
+    Następny krok: przeczytaj <Link href="/docs/plugins/2fa">dokumentację wtyczki 2FA</Link>.
+  </Step>
+</Steps>

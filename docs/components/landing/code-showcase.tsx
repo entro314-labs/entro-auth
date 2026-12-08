@@ -21,7 +21,14 @@ export interface CodeShowcaseTab {
  * Interactive tab switcher for server-rendered Shiki code blocks (`auth.ts`, `proxy.ts`, and
  * copy-in Iris UI handlers). Receives pre-rendered panels from a Server Component.
  */
-export function CodeShowcase({ tabs }: { tabs: readonly CodeShowcaseTab[] }) {
+export function CodeShowcase({
+	tabs,
+	label,
+}: {
+	tabs: readonly CodeShowcaseTab[];
+	/** Names the tab list. */
+	label: string;
+}) {
 	return (
 		<Tabs
 			defaultValue={tabs[0]?.id ?? "auth"}
@@ -29,7 +36,7 @@ export function CodeShowcase({ tabs }: { tabs: readonly CodeShowcaseTab[] }) {
 			className="min-w-0"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<TabsList aria-label="Code examples">
+				<TabsList aria-label={label}>
 					{tabs.map((tab) => (
 						<TabsTrigger key={tab.id} value={tab.id}>
 							<span className="voice text-code-sm">{tab.label}</span>
