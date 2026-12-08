@@ -369,7 +369,14 @@ function getJwksCacheKey(client: SchemaClient<Scope[]>): string {
 // this cap later is compatible; lowering it would not be.
 const MAX_ASSERTION_CLOCK_TOLERANCE_SECONDS = 60;
 
-function getAssertionClockTolerance(opts: OAuthOptions<Scope[]>): number {
+/**
+ * The `assertionClockTolerance` option, bounded, in seconds.
+ *
+ * @internal
+ */
+export function getAssertionClockTolerance(
+	opts: OAuthOptions<Scope[]>,
+): number {
 	const value = opts.assertionClockTolerance;
 	if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
 		return 0;
@@ -973,46 +980,67 @@ async function consumeAssertion(
 		});
 	}
 
-	// Consume the jti with a single insert keyed by a digest of the namespaced
-	// identifier, encoded so the configured id strategy keeps it. The primary key is the atomic gate on every adapter (SQL
-	// primary key, MongoDB `_id`), so concurrent requests across workers cannot
-	// both pass. A duplicate-key failure means the jti was already used (replay);
-	// any other failure is surfaced unchanged.
-	const jtiDigest = await createHash("SHA-256").digest(
-		new TextEncoder().encode(`${namespace}:${payload.jti}`),
+	const firstUse = await consumeSingleUseKey(
+		ctx,
+		`${namespace}:${payload.jti}`,
+		new Date((payload.exp + clockTolerance) * 1000),
 	);
-	const jtiId = encodeDeterministicId(
-		new Uint8Array(jtiDigest).slice(0, 24),
+	if (!firstUse) {
+		throw new APIError("BAD_REQUEST", {
+			error_description: "client assertion jti has already been used",
+			error: "invalid_client",
+		});
+	}
+}
+
+/**
+ * Records `key` as used, once, and resolves `false` when it was already
+ * recorded. Backs the single-use `jti` of client assertions and of ID-JAG
+ * authorization grants.
+ *
+ * The record is a single insert keyed by a digest of `key`, encoded so the
+ * configured id strategy keeps it. The primary key is the atomic gate on every
+ * adapter (SQL primary key, MongoDB `_id`), so concurrent requests across
+ * workers cannot both pass. A duplicate-key failure means the key was already
+ * used; any other failure is surfaced unchanged. `expiresAt` marks when the
+ * row may be removed: the credential it guards must be rejected as expired by
+ * then.
+ *
+ * @internal
+ */
+export async function consumeSingleUseKey(
+	ctx: GenericEndpointContext,
+	key: string,
+	expiresAt: Date,
+): Promise<boolean> {
+	const digest = await createHash("SHA-256").digest(
+		new TextEncoder().encode(key),
+	);
+	const id = encodeDeterministicId(
+		new Uint8Array(digest).slice(0, 24),
 		ctx.context.options,
 		{ adapter: ctx.context.adapter, model: "oauthClientAssertion" },
 	);
 	try {
 		await ctx.context.adapter.create({
 			model: "oauthClientAssertion",
-			data: {
-				id: jtiId,
-				expiresAt: new Date((payload.exp + clockTolerance) * 1000),
-			},
+			data: { id, expiresAt },
 			forceAllowId: true,
 		});
+		return true;
 	} catch (createErr) {
 		let alreadyUsed = false;
 		try {
 			alreadyUsed = Boolean(
 				await ctx.context.adapter.findOne({
 					model: "oauthClientAssertion",
-					where: [{ field: "id", value: jtiId }],
+					where: [{ field: "id", value: id }],
 				}),
 			);
 		} catch {
 			// Lookup failed, so a replay cannot be confirmed; surface the insert error.
 		}
-		if (alreadyUsed) {
-			throw new APIError("BAD_REQUEST", {
-				error_description: "client assertion jti has already been used",
-				error: "invalid_client",
-			});
-		}
+		if (alreadyUsed) return false;
 		throw createErr;
 	}
 }
