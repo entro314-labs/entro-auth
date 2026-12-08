@@ -1,0 +1,838 @@
+import type { AuthContext } from "@entro314labs/entro-auth-core";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { createAuthorizationURL } from "@entro314labs/entro-auth/oauth2";
+import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+import type { JWTPayload } from "jose";
+import {
+	decodeJwt,
+	decodeProtectedHeader,
+	exportJWK,
+	generateKeyPair,
+	SignJWT,
+} from "jose";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { OAuthIdJagIssuanceOptions } from "./id-jag";
+import {
+	ID_JAG_GRANT_PROFILE,
+	ID_JAG_JWT_TYPE,
+	ID_JAG_TOKEN_TYPE,
+	ID_TOKEN_TYPE,
+	JWT_BEARER_GRANT_TYPE,
+} from "./id-jag";
+import type { OAuthTrustedIdJagIssuer } from "./id-jag-grant";
+import { oauthIdentityAssertionGrant } from "./id-jag-grant";
+import { oauthProvider } from "./oauth";
+import {
+	ACCESS_TOKEN_TYPE,
+	oauthTokenExchange,
+	TOKEN_EXCHANGE_GRANT_TYPE,
+} from "./token-exchange";
+import type { OAuthOptions, Scope } from "./types";
+
+// Plain HTTP: the test instance reads its session cookie by its unprefixed name.
+const idpIssuer = "http://idp.example.com";
+const rasIssuer = "http://ras.example.com";
+const otherIssuer = "https://other-ras.example.com";
+const mcp = "https://mcp.example.com";
+const redirectUri = "https://agent.example.com/callback";
+const providerId = "acme-idp";
+
+type TokenResponse = {
+	access_token: string;
+	token_type: string;
+	issued_token_type?: string;
+	refresh_token?: string;
+	id_token?: string;
+	expires_in: number;
+	scope: string;
+};
+type OAuthError = { error?: string; error_description?: string } | null;
+
+/** Posts a form to an instance's endpoint through its own handler. */
+function formPoster(client: {
+	$fetch: <T>(
+		path: string,
+		init: {
+			method: string;
+			body: URLSearchParams;
+			headers: Record<string, string>;
+		},
+	) => Promise<{ data: T | null; error: unknown }>;
+}) {
+	return async <T>(path: string, body: Record<string, string | string[]>) => {
+		const form = new URLSearchParams();
+		for (const [key, value] of Object.entries(body)) {
+			for (const v of [value].flat()) form.append(key, v);
+		}
+		const result = await client.$fetch<T>(path, {
+			method: "POST",
+			body: form,
+			headers: { "content-type": "application/x-www-form-urlencoded" },
+		});
+		return { data: result.data, error: result.error as OAuthError };
+	};
+}
+
+/** Routes the authorization server's outbound requests to the given handlers. */
+function routeFetch(routes: Record<string, () => Promise<Response>>) {
+	const realFetch = globalThis.fetch;
+	return vi
+		.spyOn(globalThis, "fetch")
+		.mockImplementation(async (input, init) => {
+			const url =
+				typeof input === "string"
+					? input
+					: input instanceof URL
+						? input.href
+						: input.url;
+			const route = routes[url];
+			return route ? route() : realFetch(input, init);
+		});
+}
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+/**
+ * An identity provider issues ID-JAGs for the resource authorization server
+ * (RAS). Each boot serves the IdP's keys at its own URL, since key sets are
+ * cached by URL across tests.
+ */
+async function boot({
+	idJag = {},
+	trusted = {},
+	linkUser = true,
+}: {
+	idJag?: Partial<OAuthIdJagIssuanceOptions>;
+	trusted?: Partial<OAuthTrustedIdJagIssuer>;
+	linkUser?: boolean;
+} = {}) {
+	const clientIds: Record<string, string> = {};
+	const idpOptions = {
+		loginPage: "/login",
+		consentPage: "/consent",
+		scopes: ["openid", "profile", "email"],
+	} as OAuthOptions<Scope[]>;
+	const idp = await getTestInstance({
+		baseURL: idpIssuer,
+		plugins: [
+			jwt({
+				jwt: { issuer: idpIssuer },
+				jwks: { keyPairConfig: { alg: "ES256" } },
+			}),
+			oauthProvider(idpOptions),
+			oauthTokenExchange({
+				idJag: {
+					audiences: [
+						{ issuer: rasIssuer, resources: [mcp], clientIds },
+						{ issuer: otherIssuer },
+					],
+					...idJag,
+				},
+			}),
+		],
+	});
+	const jwksUri = `${idpIssuer}/keys/${generateRandomString(12)}`;
+	const rasOptions = {
+		loginPage: "/login",
+		consentPage: "/consent",
+		scopes: ["openid", "profile", "email", "offline_access", "read", "write"],
+		resources: [mcp],
+		clientPrivileges: () => true,
+	} as OAuthOptions<Scope[]>;
+	const ras = await getTestInstance({
+		baseURL: rasIssuer,
+		plugins: [
+			jwt({ jwt: { issuer: rasIssuer } }),
+			oauthProvider(rasOptions),
+			oauthIdentityAssertionGrant({
+				trustedIssuers: [
+					{ issuer: idpIssuer, jwksUri, providerId, ...trusted },
+				],
+			}),
+		],
+	});
+	const fetchSpy = routeFetch({
+		[jwksUri]: () =>
+			idp.auth.handler(new Request(`${idpIssuer}/api/auth/jwks`)),
+	});
+
+	const idpHeaders = (await idp.signInWithTestUser()).headers;
+	const agent = await idp.auth.api.adminCreateOAuthClient({
+		headers: idpHeaders,
+		body: {
+			token_endpoint_auth_method: "client_secret_post",
+			redirect_uris: [redirectUri],
+			grant_types: ["authorization_code", TOKEN_EXCHANGE_GRANT_TYPE],
+			scope: "openid profile email",
+			skip_consent: true,
+		},
+	});
+	const rasHeaders = (await ras.signInWithTestUser()).headers;
+	const createRasClient = () =>
+		ras.auth.api.adminCreateOAuthClient({
+			headers: rasHeaders,
+			body: {
+				token_endpoint_auth_method: "client_secret_post",
+				grant_types: [JWT_BEARER_GRANT_TYPE],
+				scope: "read write",
+				resources: [mcp],
+			},
+		});
+	const rasAgent = await createRasClient();
+	clientIds[agent.client_id] = rasAgent.client_id;
+
+	const idpContext = (await idp.auth.$context) as unknown as AuthContext;
+	const rasContext = (await ras.auth.$context) as unknown as AuthContext;
+	const idpUser = (await idpContext.internalAdapter.findUserByEmail(
+		idp.testUser.email,
+	))!.user;
+	const rasUser = (await rasContext.internalAdapter.findUserByEmail(
+		ras.testUser.email,
+	))!.user;
+	if (linkUser) {
+		await rasContext.internalAdapter.linkAccount({
+			userId: rasUser.id,
+			providerId,
+			accountId: idpUser.id,
+		});
+	}
+
+	const postIdp = formPoster(idp.client);
+	const postRas = formPoster(ras.client);
+
+	/** Signs the IdP user in to the agent and returns its ID token. */
+	const idToken = async () => {
+		const codeVerifier = generateRandomString(32);
+		const url = await createAuthorizationURL({
+			id: "agent",
+			options: {
+				clientId: agent.client_id,
+				clientSecret: agent.client_secret,
+				redirectURI: redirectUri,
+			},
+			redirectURI: "",
+			authorizationEndpoint: `${idpIssuer}/api/auth/oauth2/authorize`,
+			state: "state",
+			scopes: ["openid"],
+			codeVerifier,
+		});
+		let location = "";
+		await idp.client.$fetch(url.toString(), {
+			headers: idpHeaders,
+			onError(context) {
+				location = context.response.headers.get("Location") ?? "";
+			},
+		});
+		const code = new URL(location).searchParams.get("code")!;
+		const { data } = await postIdp<TokenResponse>("/oauth2/token", {
+			grant_type: "authorization_code",
+			code,
+			code_verifier: codeVerifier,
+			redirect_uri: redirectUri,
+			client_id: agent.client_id,
+			client_secret: agent.client_secret!,
+		});
+		return data!;
+	};
+
+	/** The agent trades an ID token for an ID-JAG at the IdP. */
+	const requestIdJag = async (extra: Record<string, string | string[]> = {}) =>
+		postIdp<TokenResponse>("/oauth2/token", {
+			grant_type: TOKEN_EXCHANGE_GRANT_TYPE,
+			requested_token_type: ID_JAG_TOKEN_TYPE,
+			client_id: agent.client_id,
+			client_secret: agent.client_secret!,
+			subject_token: (await idToken()).id_token!,
+			subject_token_type: ID_TOKEN_TYPE,
+			audience: rasIssuer,
+			resource: mcp,
+			scope: "read",
+			...extra,
+		});
+
+	/** A client of the RAS presents an ID-JAG there. */
+	const redeem = (
+		assertion: string,
+		client: { client_id: string; client_secret?: string } = rasAgent,
+		extra: Record<string, string> = {},
+	) =>
+		postRas<TokenResponse>("/oauth2/token", {
+			grant_type: JWT_BEARER_GRANT_TYPE,
+			assertion,
+			client_id: client.client_id,
+			client_secret: client.client_secret!,
+			...extra,
+		});
+
+	return {
+		idp,
+		ras,
+		agent,
+		clientIds,
+		rasAgent,
+		idpUser,
+		rasUser,
+		idpContext,
+		rasContext,
+		createRasClient,
+		fetchSpy,
+		jwksUri,
+		postIdp,
+		idToken,
+		requestIdJag,
+		redeem,
+	};
+}
+
+/** A key pair this test signs its own ID-JAGs with, served at a fresh URL. */
+async function craftingIssuer() {
+	const issuer = "https://crafted-idp.example.com";
+	const jwksUri = `${issuer}/keys/${generateRandomString(12)}`;
+	const { publicKey, privateKey } = await generateKeyPair("ES256");
+	const jwk = { ...(await exportJWK(publicKey)), kid: "crafted", alg: "ES256" };
+	const sign = (
+		claims: JWTPayload,
+		header: { typ?: string } = { typ: ID_JAG_JWT_TYPE },
+	) =>
+		new SignJWT(claims)
+			.setProtectedHeader({ alg: "ES256", kid: "crafted", ...header })
+			.sign(privateKey);
+	return {
+		issuer,
+		jwksUri,
+		route: { [jwksUri]: async () => Response.json({ keys: [jwk] }) },
+		sign,
+	};
+}
+
+/**
+ * @see https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/
+ */
+describe("ID-JAG", () => {
+	it("issues an ID-JAG at the IdP and redeems it for an access token at the RAS", async () => {
+		const { requestIdJag, redeem, idpUser, rasUser, rasAgent } = await boot();
+		const { data: issued, error: issueError } = await requestIdJag();
+		expect(issueError).toBeNull();
+		expect(issued).toMatchObject({
+			issued_token_type: ID_JAG_TOKEN_TYPE,
+			token_type: "N_A",
+			expires_in: 300,
+			scope: "read",
+		});
+		expect(issued?.refresh_token).toBeUndefined();
+		expect(decodeProtectedHeader(issued!.access_token)).toMatchObject({
+			typ: ID_JAG_JWT_TYPE,
+			alg: "ES256",
+		});
+		const idJag = decodeJwt(issued!.access_token);
+		expect(idJag).toMatchObject({
+			iss: idpIssuer,
+			sub: idpUser.id,
+			aud: rasIssuer,
+			client_id: rasAgent.client_id,
+			resource: mcp,
+			scope: "read",
+		});
+		expect(idJag.jti).toEqual(expect.any(String));
+		expect(idJag.exp! - idJag.iat!).toBe(300);
+		// The IdP asserts only a verified address.
+		expect(idJag.email).toBeUndefined();
+
+		const { data: token, error } = await redeem(issued!.access_token);
+		expect(error).toBeNull();
+		expect(token).toMatchObject({ token_type: "Bearer", scope: "read" });
+		expect(token?.refresh_token).toBeUndefined();
+		expect(token?.id_token).toBeUndefined();
+		expect(decodeJwt(token!.access_token)).toMatchObject({
+			iss: rasIssuer,
+			sub: rasUser.id,
+			aud: mcp,
+			client_id: rasAgent.client_id,
+			scope: "read",
+		});
+	});
+
+	it("advertises each side only where it is configured", async () => {
+		const { idp, ras } = await boot();
+		const idpMetadata = await idp.auth.api.getOAuthServerConfig();
+		const rasMetadata = await ras.auth.api.getOAuthServerConfig();
+		expect(idpMetadata).toMatchObject({
+			identity_chaining_requested_token_types_supported: [ID_JAG_TOKEN_TYPE],
+		});
+		expect(idpMetadata).not.toHaveProperty(
+			"authorization_grant_profiles_supported",
+		);
+		expect(idpMetadata.grant_types_supported).not.toContain(
+			JWT_BEARER_GRANT_TYPE,
+		);
+		expect(rasMetadata).toMatchObject({
+			authorization_grant_profiles_supported: [ID_JAG_GRANT_PROFILE],
+		});
+		expect(rasMetadata.grant_types_supported).toContain(JWT_BEARER_GRANT_TYPE);
+		expect(rasMetadata).not.toHaveProperty(
+			"identity_chaining_requested_token_types_supported",
+		);
+	});
+
+	it("keeps refusing ID-JAG requests when idJag is not configured", async () => {
+		const idp = await getTestInstance({
+			baseURL: idpIssuer,
+			plugins: [
+				jwt({ jwt: { issuer: idpIssuer } }),
+				oauthProvider({
+					loginPage: "/login",
+					consentPage: "/consent",
+				} as OAuthOptions<Scope[]>),
+				oauthTokenExchange(),
+			],
+		});
+		const headers = (await idp.signInWithTestUser()).headers;
+		const agent = await idp.auth.api.adminCreateOAuthClient({
+			headers,
+			body: {
+				token_endpoint_auth_method: "client_secret_post",
+				grant_types: [TOKEN_EXCHANGE_GRANT_TYPE],
+			},
+		});
+		const { error } = await formPoster(idp.client)<TokenResponse>(
+			"/oauth2/token",
+			{
+				grant_type: TOKEN_EXCHANGE_GRANT_TYPE,
+				requested_token_type: ID_JAG_TOKEN_TYPE,
+				client_id: agent.client_id,
+				client_secret: agent.client_secret!,
+				subject_token: "an-access-token",
+				subject_token_type: ACCESS_TOKEN_TYPE,
+				audience: rasIssuer,
+			},
+		);
+		expect(error).toMatchObject({
+			error: "invalid_request",
+			error_description: "requested_token_type is not supported",
+		});
+		const metadata = await idp.auth.api.getOAuthServerConfig();
+		expect(metadata).not.toHaveProperty(
+			"identity_chaining_requested_token_types_supported",
+		);
+	});
+
+	describe("issuing", () => {
+		it("rejects an audience it has no trust relationship with", async () => {
+			const { requestIdJag } = await boot();
+			const { error } = await requestIdJag({
+				audience: "https://unknown.example.com",
+			});
+			expect(error).toMatchObject({ error: "invalid_target" });
+		});
+
+		it("rejects more than one audience", async () => {
+			const { requestIdJag } = await boot();
+			const { error } = await requestIdJag({
+				audience: [rasIssuer, otherIssuer],
+			});
+			expect(error).toMatchObject({
+				error: "invalid_request",
+				error_description: "exactly one audience is allowed",
+			});
+		});
+
+		it("rejects a resource the audience does not govern", async () => {
+			const { requestIdJag } = await boot();
+			const { error } = await requestIdJag({
+				resource: "https://api.elsewhere.example.com",
+			});
+			expect(error).toMatchObject({
+				error: "invalid_target",
+				error_description:
+					"resource https://api.elsewhere.example.com is not governed by the audience",
+			});
+		});
+
+		it("refuses with access_denied when the policy denies", async () => {
+			const allowIssuance = vi.fn(() => false);
+			const { requestIdJag, rasAgent } = await boot({
+				idJag: { allowIssuance },
+			});
+			const { error } = await requestIdJag();
+			expect(error).toMatchObject({
+				error: "access_denied",
+				error_description: "ID-JAG issuance denied by policy",
+			});
+			expect(allowIssuance).toHaveBeenCalledWith(
+				expect.objectContaining({
+					audience: rasIssuer,
+					clientId: rasAgent.client_id,
+					resources: [mcp],
+					scopes: ["read"],
+				}),
+			);
+		});
+
+		it("names the client's ID at the audience, or its own without a map", async () => {
+			const { requestIdJag, agent, clientIds } = await boot();
+			const { data } = await requestIdJag({
+				audience: otherIssuer,
+				resource: [],
+			});
+			expect(decodeJwt(data!.access_token)).toMatchObject({
+				aud: otherIssuer,
+				client_id: agent.client_id,
+			});
+			delete clientIds[agent.client_id];
+			const { error } = await requestIdJag();
+			expect(error).toMatchObject({
+				error: "access_denied",
+				error_description: "client is not registered with the audience",
+			});
+		});
+
+		it("refuses an access token as the subject token", async () => {
+			const { postIdp, agent, idToken } = await boot();
+			const { access_token } = await idToken();
+			const { error } = await postIdp<TokenResponse>("/oauth2/token", {
+				grant_type: TOKEN_EXCHANGE_GRANT_TYPE,
+				requested_token_type: ID_JAG_TOKEN_TYPE,
+				client_id: agent.client_id,
+				client_secret: agent.client_secret!,
+				subject_token: access_token,
+				subject_token_type: ID_TOKEN_TYPE,
+				audience: rasIssuer,
+			});
+			expect(error).toMatchObject({ error: "invalid_request" });
+		});
+
+		it("refuses another client's ID token", async () => {
+			const { postIdp, idp, idToken } = await boot();
+			const headers = (await idp.signInWithTestUser()).headers;
+			const stranger = await idp.auth.api.adminCreateOAuthClient({
+				headers,
+				body: {
+					token_endpoint_auth_method: "client_secret_post",
+					grant_types: [TOKEN_EXCHANGE_GRANT_TYPE],
+				},
+			});
+			const { error } = await postIdp<TokenResponse>("/oauth2/token", {
+				grant_type: TOKEN_EXCHANGE_GRANT_TYPE,
+				requested_token_type: ID_JAG_TOKEN_TYPE,
+				client_id: stranger.client_id,
+				client_secret: stranger.client_secret!,
+				subject_token: (await idToken()).id_token!,
+				subject_token_type: ID_TOKEN_TYPE,
+				audience: otherIssuer,
+			});
+			expect(error).toMatchObject({
+				error: "invalid_request",
+				error_description: "subject_token is invalid",
+			});
+		});
+	});
+
+	describe("redeeming", () => {
+		it("accepts each ID-JAG once", async () => {
+			const { requestIdJag, redeem } = await boot();
+			const { data } = await requestIdJag();
+			expect((await redeem(data!.access_token)).error).toBeNull();
+			const { error } = await redeem(data!.access_token);
+			expect(error).toMatchObject({
+				error: "invalid_grant",
+				error_description: "the ID-JAG has already been used",
+			});
+		});
+
+		it("rejects an ID-JAG issued for another authorization server", async () => {
+			const { requestIdJag, redeem } = await boot();
+			const { data } = await requestIdJag({
+				audience: otherIssuer,
+				resource: [],
+			});
+			const { error } = await redeem(data!.access_token);
+			expect(error).toMatchObject({
+				error: "invalid_grant",
+				error_description: "the ID-JAG is invalid",
+			});
+		});
+
+		it("rejects an ID-JAG presented by another client", async () => {
+			const { requestIdJag, redeem, createRasClient } = await boot();
+			const { data } = await requestIdJag();
+			const other = await createRasClient();
+			const { error } = await redeem(data!.access_token, other);
+			expect(error).toMatchObject({
+				error: "invalid_grant",
+				error_description: "the ID-JAG was issued for another client",
+			});
+		});
+
+		it("refuses a subject that is not linked to a user", async () => {
+			const { requestIdJag, redeem } = await boot({ linkUser: false });
+			const { data } = await requestIdJag();
+			const { error } = await redeem(data!.access_token);
+			expect(error).toMatchObject({
+				error: "access_denied",
+				error_description: "the ID-JAG subject is not linked to a user",
+			});
+		});
+
+		it("links a user by verified email only when the issuer is trusted for it", async () => {
+			for (const trustEmail of [false, true]) {
+				const {
+					requestIdJag,
+					redeem,
+					idpContext,
+					idpUser,
+					rasContext,
+					rasUser,
+				} = await boot({ linkUser: false, trusted: { trustEmail } });
+				await idpContext.internalAdapter.updateUser(idpUser.id, {
+					emailVerified: true,
+				});
+				const { data } = await requestIdJag();
+				expect(decodeJwt(data!.access_token)).toMatchObject({
+					email: idpUser.email,
+					email_verified: true,
+				});
+				const { data: token, error } = await redeem(data!.access_token);
+				if (!trustEmail) {
+					expect(error).toMatchObject({ error: "access_denied" });
+					continue;
+				}
+				expect(error).toBeNull();
+				expect(decodeJwt(token!.access_token).sub).toBe(rasUser.id);
+				const accounts = await rasContext.internalAdapter.findAccounts(
+					rasUser.id,
+				);
+				expect(accounts).toContainEqual(
+					expect.objectContaining({ providerId, accountId: idpUser.id }),
+				);
+			}
+		});
+
+		it("finds the issuer's keys through its metadata", async () => {
+			const { idp, requestIdJag, ras, rasAgent } = await boot({
+				trusted: { jwksUri: undefined },
+			});
+			vi.restoreAllMocks();
+			const metadata = await idp.auth.api.getOAuthServerConfig();
+			const fetchSpy = routeFetch({
+				[`${idpIssuer}/.well-known/oauth-authorization-server`]: async () =>
+					Response.json(metadata),
+				[metadata.jwks_uri!]: () =>
+					idp.auth.handler(new Request(metadata.jwks_uri!)),
+			});
+			const { data } = await requestIdJag();
+			const { error } = await formPoster(ras.client)<TokenResponse>(
+				"/oauth2/token",
+				{
+					grant_type: JWT_BEARER_GRANT_TYPE,
+					assertion: data!.access_token,
+					client_id: rasAgent.client_id,
+					client_secret: rasAgent.client_secret!,
+				},
+			);
+			expect(error).toBeNull();
+			expect(fetchSpy).toHaveBeenCalledWith(
+				`${idpIssuer}/.well-known/oauth-authorization-server`,
+				expect.anything(),
+			);
+		});
+
+		describe("checks on the ID-JAG itself", () => {
+			async function bootCrafted() {
+				const crafted = await craftingIssuer();
+				const booted = await boot({
+					trusted: { issuer: crafted.issuer, jwksUri: crafted.jwksUri },
+				});
+				vi.restoreAllMocks();
+				const fetchSpy = routeFetch(crafted.route);
+				await booted.rasContext.internalAdapter.linkAccount({
+					userId: booted.rasUser.id,
+					providerId,
+					accountId: "crafted-user",
+				});
+				const now = Math.floor(Date.now() / 1000);
+				const claims = {
+					iss: crafted.issuer,
+					sub: "crafted-user",
+					aud: rasIssuer,
+					client_id: booted.rasAgent.client_id,
+					jti: generateRandomString(16),
+					iat: now,
+					exp: now + 120,
+					resource: mcp,
+					scope: "read",
+				};
+				return { ...booted, crafted, claims, fetchSpy };
+			}
+
+			it("accepts a well-formed ID-JAG", async () => {
+				const { crafted, claims, redeem } = await bootCrafted();
+				const { error } = await redeem(await crafted.sign(claims));
+				expect(error).toBeNull();
+			});
+
+			it("rejects an expired ID-JAG", async () => {
+				const { crafted, claims, redeem } = await bootCrafted();
+				const { error } = await redeem(
+					await crafted.sign({
+						...claims,
+						iat: claims.iat - 600,
+						exp: claims.iat - 400,
+					}),
+				);
+				expect(error).toMatchObject({
+					error: "invalid_grant",
+					error_description: "the ID-JAG has expired",
+				});
+			});
+
+			it("rejects a lifetime longer than maxLifetime", async () => {
+				const { crafted, claims, redeem } = await bootCrafted();
+				const { error } = await redeem(
+					await crafted.sign({ ...claims, exp: claims.iat + 3600 }),
+				);
+				expect(error).toMatchObject({
+					error: "invalid_grant",
+					error_description: "the ID-JAG lifetime exceeds 300 seconds",
+				});
+			});
+
+			it("rejects a JWT that is not typed as an ID-JAG", async () => {
+				const { crafted, claims, redeem } = await bootCrafted();
+				const { error } = await redeem(
+					await crafted.sign(claims, { typ: "JWT" }),
+				);
+				expect(error).toMatchObject({
+					error: "invalid_grant",
+					error_description: "assertion is not an ID-JAG",
+				});
+			});
+
+			it("rejects an untrusted issuer without fetching anything", async () => {
+				const { crafted, claims, redeem, fetchSpy } = await bootCrafted();
+				const { error } = await redeem(
+					await crafted.sign({ ...claims, iss: "https://evil.example.com" }),
+				);
+				expect(error).toMatchObject({
+					error: "invalid_grant",
+					error_description: "the ID-JAG issuer is not trusted",
+				});
+				expect(fetchSpy).not.toHaveBeenCalled();
+			});
+
+			it("rejects an audience list naming another server too", async () => {
+				const { crafted, claims, redeem } = await bootCrafted();
+				const { error } = await redeem(
+					await crafted.sign({ ...claims, aud: [rasIssuer, otherIssuer] }),
+				);
+				expect(error).toMatchObject({
+					error: "invalid_grant",
+					error_description:
+						"the ID-JAG must name only this server as its audience",
+				});
+			});
+
+			it("rejects a sender-constrained ID-JAG it cannot verify", async () => {
+				const { crafted, claims, redeem } = await bootCrafted();
+				const { error } = await redeem(
+					await crafted.sign({ ...claims, cnf: { jkt: "thumbprint" } }),
+				);
+				expect(error).toMatchObject({
+					error: "invalid_grant",
+					error_description: "the ID-JAG cnf claim is not supported",
+				});
+			});
+
+			it("rejects a resource this server does not serve", async () => {
+				const { crafted, claims, redeem } = await bootCrafted();
+				const { error } = await redeem(
+					await crafted.sign({
+						...claims,
+						resource: "https://elsewhere.example.com",
+					}),
+				);
+				expect(error).toMatchObject({
+					error: "invalid_grant",
+					error_description:
+						"the ID-JAG resource https://elsewhere.example.com is not served here",
+				});
+			});
+
+			it("never grants openid or offline_access", async () => {
+				const { crafted, claims, redeem } = await bootCrafted();
+				const { data, error } = await redeem(
+					await crafted.sign({
+						...claims,
+						scope: "openid offline_access read",
+					}),
+				);
+				expect(error).toBeNull();
+				expect(data).toMatchObject({ scope: "read" });
+				expect(data?.refresh_token).toBeUndefined();
+				expect(data?.id_token).toBeUndefined();
+			});
+
+			it("requires the configured tenant", async () => {
+				const crafted = await craftingIssuer();
+				const booted = await boot({
+					trusted: {
+						issuer: crafted.issuer,
+						jwksUri: crafted.jwksUri,
+						tenant: "acme",
+					},
+				});
+				vi.restoreAllMocks();
+				routeFetch(crafted.route);
+				await booted.rasContext.internalAdapter.linkAccount({
+					userId: booted.rasUser.id,
+					providerId,
+					accountId: "crafted-user",
+				});
+				const now = Math.floor(Date.now() / 1000);
+				const claims = {
+					iss: crafted.issuer,
+					sub: "crafted-user",
+					aud: rasIssuer,
+					client_id: booted.rasAgent.client_id,
+					iat: now,
+					exp: now + 120,
+				};
+				const other = await booted.redeem(
+					await crafted.sign({
+						...claims,
+						jti: generateRandomString(16),
+						tenant: "globex",
+					}),
+				);
+				expect(other.error).toMatchObject({
+					error: "invalid_grant",
+					error_description: "the ID-JAG is for another tenant",
+				});
+				const own = await booted.redeem(
+					await crafted.sign({
+						...claims,
+						jti: generateRandomString(16),
+						tenant: "acme",
+					}),
+				);
+				expect(own.error).toBeNull();
+			});
+		});
+	});
+
+	it("rejects invalid options at setup", () => {
+		expect(() => oauthIdentityAssertionGrant({ trustedIssuers: [] })).toThrow(
+			"trustedIssuers cannot be empty",
+		);
+		expect(() => oauthTokenExchange({ idJag: { audiences: [] } })).toThrow(
+			"idJag.audiences cannot be empty",
+		);
+		expect(() =>
+			oauthTokenExchange({
+				idJag: { audiences: [{ issuer: rasIssuer }], expiresIn: 0 },
+			}),
+		).toThrow("idJag.expiresIn must be a positive integer");
+	});
+});

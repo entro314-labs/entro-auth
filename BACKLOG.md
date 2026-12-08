@@ -644,3 +644,14 @@ Nami (Next.js and Expo, raw postgres-js, an MCP server) was rebuilt on Entro Aut
 ### Not exercised
 
 - Google and Apple with real credentials, a phone or simulator, Claude.ai itself, and a transaction pooler.
+
+## Cross-app access (ID-JAG, 2026-12-08)
+
+`oauthTokenExchange({ idJag })` and `oauthIdentityAssertionGrant()` follow draft-ietf-oauth-identity-assertion-authz-grant-06. Left out, and refused rather than ignored where a request or grant carries them:
+
+- Subject tokens other than this server's own ID tokens: refresh tokens and SAML assertions (`urn:ietf:params:oauth:token-type:refresh_token`, `saml2`). A client whose ID token has expired signs the user in again.
+- An ID token of a client with pairwise subjects: its `sub` cannot be traced back to the user. Supporting it needs a lookup from pairwise subject to user, or the session (`sid`) the token names.
+- The ID-JAG's `sub` is always the user's ID. The draft wants the subject the IdP would give the target authorization server as a relying party (§5.2), which for a pairwise relying party differs; it needs a link from each audience to its client registration here.
+- Sender-constrained ID-JAGs (`cnf`, the `jwt-dpop` grant, §9.11), `authorization_details`, `act` and `actor_token`: neither side issues them, and the accepting side refuses an ID-JAG that carries them. Without `cnf`, the accepting side requires client authentication.
+- `sub_id` and `aud_sub` are not used to find the user, and no user is created for an unknown subject (just-in-time provisioning).
+- `id_jag_signing_alg_values_supported` is not published: it must list RS256, which the JWT plugin signs with only when configured.

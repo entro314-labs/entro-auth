@@ -12,7 +12,8 @@ export type BuiltInGrantType =
 	| "client_credentials"
 	| "refresh_token";
 // | "urn:ietf:params:oauth:grant-type:device_code"  // specified in oAuth2.1 but not yet implemented
-// | "urn:ietf:params:oauth:grant-type:jwt-bearer"   // unspecified in oAuth2.1
+// "urn:ietf:params:oauth:grant-type:jwt-bearer" is an extension grant, served
+// for ID-JAGs only by the oauthIdentityAssertionGrant() companion plugin.
 // | "urn:ietf:params:oauth:grant-type:saml2-bearer" // unspecified in oAuth2.1
 
 export type GrantType = BuiltInGrantType | (string & {});

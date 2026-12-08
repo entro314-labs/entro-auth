@@ -8,6 +8,7 @@
     "tokens",
     "resource-server",
     "openid-connect",
+    "cross-app-access",
     "reference",
     "..."
   ]
