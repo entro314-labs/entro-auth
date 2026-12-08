@@ -3,7 +3,7 @@ import { getCurrentAuthEndpointContext } from "@entro314labs/entro-auth-core/con
 import { base64 } from "@entro314labs/entro-auth-core/utils/base64";
 import type { JWTPayload } from "jose";
 import { decodeJwt, errors, importJWK, jwtVerify } from "jose";
-import { getDefaultKeyAlg, getJwksAdapter } from "./adapter";
+import { getJwksAdapter, getStoredKeyAlg } from "./adapter";
 import type { JwtOptions } from "./types";
 
 /**
@@ -60,7 +60,7 @@ export async function verifyJWT<T extends JWTPayload = JWTPayload>(
 	const audience = options?.jwt?.audience ?? baseURLOrigin;
 	try {
 		const publicKey = JSON.parse(key.publicKey);
-		const alg = key.alg ?? getDefaultKeyAlg(options);
+		const alg = key.alg ?? getStoredKeyAlg(options);
 		const cryptoKey = await importJWK(publicKey, alg);
 
 		if (!issuer || !audience) {

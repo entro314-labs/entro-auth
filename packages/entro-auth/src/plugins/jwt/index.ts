@@ -9,7 +9,7 @@ import * as z from "zod";
 import { APIError, sessionMiddleware } from "../../api";
 import { mergeSchema } from "../../db/schema";
 import { PACKAGE_VERSION } from "../../version";
-import { getDefaultKeyAlg, getJwksAdapter } from "./adapter";
+import { getJwksAdapter, getStoredKeyAlg, probeMlDsa } from "./adapter";
 import { createCookieCacheSigner } from "./cookie-cache";
 import { schema } from "./schema";
 import { getJwtToken, signJWT } from "./sign";
@@ -17,6 +17,7 @@ import type { JwtOptions } from "./types";
 import { assertMlDsaSupported, createJwk } from "./utils";
 import { verifyJWT as verifyJWTHelper } from "./verify";
 
+export { getDefaultKeyAlg, getSigningAlgorithms } from "./adapter";
 export { resolveSigningKey, signJWT } from "./sign";
 export type * from "./types";
 export { createJwk, generateExportedKeyPair, toExpJWT } from "./utils";
@@ -73,6 +74,12 @@ export const jwt = <O extends JwtOptions>(options?: O) => {
 		options: options as NoInfer<O>,
 		async init(ctx) {
 			await assertMlDsaSupported(options);
+			const hasMlDsa = await probeMlDsa();
+			if (!hasMlDsa && !options?.jwks?.keyPairConfig && !options?.jwt?.sign) {
+				ctx.logger.warn(
+					'[entro-auth] This runtime\'s Web Crypto API has no ML-DSA, so the JWT plugin signs new keys with EdDSA instead of ML-DSA-65. ML-DSA needs Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the "webcrypto_modern_algorithms" compatibility flag. Set jwks.keyPairConfig to choose the algorithm explicitly.',
+				);
+			}
 			if (!options?.sessionCookieCache) {
 				return {};
 			}
@@ -240,7 +247,7 @@ export const jwt = <O extends JwtOptions>(options?: O) => {
 							? (keyPairConfig as { crv: string }).crv
 							: undefined
 						: undefined;
-					const defaultAlg = getDefaultKeyAlg(options);
+					const defaultAlg = getStoredKeyAlg(options);
 					return ctx.json({
 						keys: keys.map((keySet) => {
 							const alg = keySet.alg ?? defaultAlg;

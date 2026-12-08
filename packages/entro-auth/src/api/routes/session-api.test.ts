@@ -1267,7 +1267,12 @@ describe("cookie cache with JWT strategy backed by JWKS", async () => {
 				refreshCache: false,
 			},
 		},
-		plugins: [jwt({ sessionCookieCache: true })],
+		plugins: [
+			jwt({
+				sessionCookieCache: true,
+				jwks: { keyPairConfig: { alg: "EdDSA" } },
+			}),
+		],
 	});
 	const ctx = await auth.$context;
 
@@ -1531,6 +1536,7 @@ describe("cookie cache with JWT strategy backed by JWKS", async () => {
 				jwt({
 					sessionCookieCache: true,
 					jwks: {
+						keyPairConfig: { alg: "EdDSA" },
 						rotationInterval: 1,
 						gracePeriod: 60,
 					},

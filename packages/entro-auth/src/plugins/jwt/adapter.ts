@@ -4,19 +4,84 @@ import type {
 } from "@entro314labs/entro-auth-core";
 import { getCurrentAdapter } from "@entro314labs/entro-auth-core/context";
 import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
+import { generateKeyPair } from "jose";
 import type { Jwk, JwtOptions } from "./types";
 
 /**
- * Algorithm of the key the plugin generates when `jwks.keyPairConfig` is unset.
+ * The classical algorithm: new keys use it on a runtime without ML-DSA, and
+ * stored keys saved before the `alg` column existed were generated with it.
  */
-export const DEFAULT_JWK_ALG = "EdDSA";
+export const CLASSICAL_JWK_ALG = "EdDSA";
 
 /**
- * Algorithm for new keys, and for stored keys saved before the `alg` column
- * existed.
+ * The post-quantum algorithm new keys use by default where the runtime's Web
+ * Crypto API has ML-DSA.
+ */
+const POST_QUANTUM_JWK_ALG = "ML-DSA-65";
+
+let runtimeHasMlDsa: boolean | undefined;
+
+/**
+ * Finds out once per process whether this runtime's Web Crypto API can
+ * generate ML-DSA keys. The plugin awaits it in `init`, so the default
+ * algorithm is known before the first request.
+ */
+export async function probeMlDsa() {
+	if (runtimeHasMlDsa === undefined) {
+		// A runtime without ML-DSA rejects the key generation; that rejection is
+		// the answer, and `init` warns when it moves the default to EdDSA.
+		runtimeHasMlDsa = await generateKeyPair(POST_QUANTUM_JWK_ALG).then(
+			() => true,
+			() => false,
+		);
+	}
+	return runtimeHasMlDsa;
+}
+
+/** Whether the probe found ML-DSA. `false` until `probeMlDsa` has run. */
+export function runtimeSupportsMlDsa() {
+	return runtimeHasMlDsa === true;
+}
+
+/**
+ * Algorithm for new keys and for tokens signed without a pinned algorithm:
+ * `jwks.keyPairConfig.alg` when set, otherwise ML-DSA-65 where the runtime has
+ * it and EdDSA where it does not.
  */
 export function getDefaultKeyAlg(options?: JwtOptions | undefined) {
-	return options?.jwks?.keyPairConfig?.alg ?? DEFAULT_JWK_ALG;
+	return (
+		options?.jwks?.keyPairConfig?.alg ??
+		(runtimeHasMlDsa ? POST_QUANTUM_JWK_ALG : CLASSICAL_JWK_ALG)
+	);
+}
+
+/**
+ * Algorithm of a stored key whose `alg` column is empty. Such keys predate
+ * the column and were generated with `keyPairConfig.alg`, or with EdDSA when
+ * it was unset, whatever the default for new keys is now.
+ */
+export function getStoredKeyAlg(options?: JwtOptions | undefined) {
+	return options?.jwks?.keyPairConfig?.alg ?? CLASSICAL_JWK_ALG;
+}
+
+/**
+ * Every algorithm tokens may be signed with, for discovery metadata. With the
+ * default algorithm, EdDSA stays listed beside ML-DSA-65: a key generated
+ * before the default changed keeps signing until it rotates, and a process
+ * on a runtime without ML-DSA signs with EdDSA.
+ */
+export function getSigningAlgorithms(options?: JwtOptions | undefined) {
+	const primary = getDefaultKeyAlg(options);
+	const defaulted = !options?.jwks?.keyPairConfig?.alg;
+	return Array.from(
+		new Set([
+			primary,
+			...(defaulted && primary !== CLASSICAL_JWK_ALG
+				? [CLASSICAL_JWK_ALG]
+				: []),
+			...(options?.jwks?.keyPairConfigs?.map((config) => config.alg) ?? []),
+		]),
+	);
 }
 
 export const getJwksAdapter = (
@@ -101,7 +166,7 @@ export const getJwksAdapter = (
 						model: "jwks",
 					});
 			if (!candidates) return undefined;
-			const configAlg = getDefaultKeyAlg(options);
+			const configAlg = getStoredKeyAlg(options);
 			const now = new Date();
 			return candidates
 				.filter((k) => k.alg === alg || (k.alg == null && configAlg === alg))

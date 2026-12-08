@@ -6068,6 +6068,7 @@ describe("at_hash in id tokens", async () => {
 		baseURL: authServerBaseUrl,
 		plugins: [
 			jwt({
+				jwks: { keyPairConfig: { alg: "EdDSA" } },
 				jwt: {
 					issuer: authServerBaseUrl,
 				},

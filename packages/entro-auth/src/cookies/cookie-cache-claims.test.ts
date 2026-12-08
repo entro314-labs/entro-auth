@@ -35,7 +35,13 @@ describe("cookie cache claims", async () => {
 					},
 				},
 			},
-			plugins: [organization(), jwt({ sessionCookieCache: true })],
+			plugins: [
+				organization(),
+				jwt({
+					sessionCookieCache: true,
+					jwks: { keyPairConfig: { alg: "EdDSA" } },
+				}),
+			],
 		},
 		{ clientOptions: { plugins: [organizationClient()] } },
 	);

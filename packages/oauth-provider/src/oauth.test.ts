@@ -3460,7 +3460,7 @@ describe("oauth - config", () => {
 				const jwks = await authorizationServer.api.getJwks();
 				const jwkSet = createLocalJWKSet(jwks);
 				const checkSignature = await jwtVerify(tokens.data?.idToken!, jwkSet, {
-					algorithms: ["EdDSA"],
+					algorithms: ["ML-DSA-65"],
 				});
 				expect(checkSignature).toBeDefined();
 			}

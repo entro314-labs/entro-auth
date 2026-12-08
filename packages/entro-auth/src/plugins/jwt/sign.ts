@@ -3,7 +3,12 @@ import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
 import type { JWTPayload } from "jose";
 import { importJWK, SignJWT } from "jose";
 import { symmetricDecrypt } from "../../crypto";
-import { getDefaultKeyAlg, getJwksAdapter } from "./adapter";
+import {
+	getDefaultKeyAlg,
+	getJwksAdapter,
+	getStoredKeyAlg,
+	runtimeSupportsMlDsa,
+} from "./adapter";
 import type { JWSAlgorithms, JwtOptions, ResolvedSigningKey } from "./types";
 import { createJwk, toExpJWT } from "./utils";
 
@@ -128,7 +133,7 @@ export async function resolveSigningKey(
 			// the same fallback adapter.getLatestKeyByAlg uses so a pinned
 			// (kid, alg) pair where the row matches the configured default
 			// algorithm doesn't spuriously throw.
-			const configAlg = getDefaultKeyAlg(options);
+			const configAlg = getStoredKeyAlg(options);
 			const effectiveAlg = key.alg ?? configAlg;
 			if (effectiveAlg !== overrides.signingAlgorithm) {
 				throw new EntroAuthError(
@@ -207,7 +212,13 @@ export async function resolveSigningKey(
 				latest?.alg !== undefined &&
 				latest.alg !== primaryAlg &&
 				options?.jwks?.keyPairConfigs?.some((c) => c.alg === latest.alg);
-			key = mintedForPinning ? undefined : latest;
+			// A process on a runtime without ML-DSA cannot sign with an ML-DSA
+			// key another process minted; it mints its own primary key instead.
+			const unusableHere =
+				!options?.adapter?.getJwks &&
+				latest?.alg?.startsWith("ML-DSA-") === true &&
+				!runtimeSupportsMlDsa();
+			key = mintedForPinning || unusableHere ? undefined : latest;
 		}
 	}
 
@@ -237,7 +248,7 @@ export async function resolveSigningKey(
 				);
 			})
 		: key.privateKey;
-	const alg = key.alg ?? getDefaultKeyAlg(options);
+	const alg = key.alg ?? getStoredKeyAlg(options);
 	const privateKey = await importJWK(JSON.parse(privateWebKey), alg);
 	return { alg, kid: key.id, privateKey };
 }
