@@ -3129,6 +3129,15 @@ async function handleRefreshTokenGrant(
 				resources: resources ?? refreshToken.resources,
 			});
 		}
+		// A replay is answered with the family's revocation only when it carries a
+		// proof from the token's key; a token that leaked without the key cannot
+		// tear down the grant. Resource policy is left out so a resource changed
+		// since issuance cannot block reuse detection.
+		await resolveDpopTokenBinding(ctx, opts, {
+			client,
+			grantIssuance: { dpopBoundAccessTokensRequired: false },
+			refreshToken,
+		});
 		await invalidateRefreshFamily(
 			ctx,
 			opts,
