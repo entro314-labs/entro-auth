@@ -560,10 +560,10 @@ export const deleteOrganization = <O extends OrganizationOptions>(
 			const disableOrganizationDeletion =
 				ctx.context.orgOptions.disableOrganizationDeletion;
 			if (disableOrganizationDeletion) {
-				throw APIError.from("NOT_FOUND", {
-					message: "Organization deletion is disabled",
-					code: "ORGANIZATION_DELETION_DISABLED",
-				});
+				throw APIError.from(
+					"NOT_FOUND",
+					ORGANIZATION_ERROR_CODES.ORGANIZATION_DELETION_DISABLED,
+				);
 			}
 			const session = await ctx.context.getSession(ctx);
 			if (!session) {

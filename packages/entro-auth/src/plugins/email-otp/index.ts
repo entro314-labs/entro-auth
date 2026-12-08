@@ -29,6 +29,7 @@ declare module "@entro314labs/entro-auth-core" {
 	}
 }
 
+export { EMAIL_OTP_ERROR_CODES } from "./error-codes";
 export type { EmailOTPOptions } from "./types";
 
 export const emailOTP = (options: EmailOTPOptions) => {

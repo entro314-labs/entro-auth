@@ -102,6 +102,8 @@ export const sv: TranslationDictionary = {
 		"För många misslyckade försök. Ditt konto är tillfälligt låst. Försök igen senare.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Inloggningssteget är inte längre giltigt. Logga in igen.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"Det gick inte att ogiltigförklara tvåfaktorsutmaningen",
 	SECOND_FACTOR_REQUIRED:
 		"Det här kontot har tvåstegsverifiering aktiverad. Bekräfta i stället med en kod från det andra steget.",
 	PROVIDER_NOT_LINKED:
@@ -114,6 +116,8 @@ export const sv: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "Organisationen finns redan",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "Organisationens slug är redan upptagen",
 	ORGANIZATION_NOT_FOUND: "Organisationen hittades inte",
+	ORGANIZATION_DELETION_DISABLED:
+		"Borttagning av organisationer är inaktiverad",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
 		"Användaren är inte medlem i organisationen",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
@@ -367,6 +371,7 @@ export const sv: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "Namnlängden är antingen för stor eller för liten.",
 	METADATA_DISABLED: "Metadata är inaktiverat.",
 	RATE_LIMIT_EXCEEDED: "Anropsgränsen har överskridits.",
+	RATE_LIMITED: "Anropsgränsen har överskridits.",
 	NO_VALUES_TO_UPDATE: "Inga värden att uppdatera.",
 	KEY_DISABLED_EXPIRATION:
 		"Anpassade utgångsvärden för nycklar är inaktiverade.",
@@ -464,4 +469,21 @@ export const sv: TranslationDictionary = {
 		"Identitetsleverantören skickade varken användar-ID eller e-postadress",
 	SSO_PROFILE_MAPPING_FAILED: "Det gick inte att mappa SSO-profilen",
 	SSO_USER_RESOLUTION_FAILED: "Det gick inte att fastställa SSO-användaren",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce måste returnera en ERC-4361-nonce: 8–250 alfanumeriska tecken.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"Obehörig: SIWE-meddelandet matchar inte förväntad nonce, domän, adress eller kedje-ID",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"Obehörig: ogiltig eller utgången nonce",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED: "Obehörig: SIWE-meddelandet har gått ut",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"Obehörig: SIWE-meddelandet är inte giltigt ännu",
+	// DBSC plugin
+	INVALID_REGISTRATION: "Ogiltig registrering av enhetsbunden session",
+	SESSION_ALREADY_BOUND: "Sessionen är redan bunden till en enhet",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "OpsisID kunde inte nås eller avvisade begäran",
+	WEBHOOK_NOT_CONFIGURED: "Ingen webhookhemlighet för OpsisID är konfigurerad",
+	INVALID_WEBHOOK_SIGNATURE: "OpsisID-webhookens signatur är ogiltig",
 };

@@ -1,6 +1,9 @@
 import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth-core";
 import { PACKAGE_VERSION } from "../../version";
 import type { DeviceAuthorizationGrant, deviceAuthorization } from ".";
+import { DEVICE_AUTHORIZATION_ERROR_CODES } from "./error-codes";
+
+export { DEVICE_AUTHORIZATION_ERROR_CODES } from "./error-codes";
 
 export const deviceAuthorizationClient = <
 	Grant extends DeviceAuthorizationGrant | undefined = undefined,
@@ -16,5 +19,6 @@ export const deviceAuthorizationClient = <
 			"/device/approve": "POST",
 			"/device/deny": "POST",
 		},
+		$ERROR_CODES: DEVICE_AUTHORIZATION_ERROR_CODES,
 	} satisfies EntroAuthClientPlugin;
 };

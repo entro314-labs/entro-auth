@@ -108,6 +108,8 @@ export const el: TranslationDictionary = {
 		"Πάρα πολλές αποτυχημένες προσπάθειες. Ο λογαριασμός σας κλειδώθηκε προσωρινά. Δοκιμάστε ξανά αργότερα.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Το βήμα σύνδεσης δεν ισχύει πια. Συνδεθείτε ξανά.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"Δεν ήταν δυνατή η ακύρωση της πρόκλησης ελέγχου δύο παραγόντων",
 	SECOND_FACTOR_REQUIRED:
 		"Ο λογαριασμός έχει ενεργή την επαλήθευση δύο βημάτων. Επιβεβαιώστε με κωδικό του δεύτερου βήματος.",
 	PROVIDER_NOT_LINKED:
@@ -120,6 +122,8 @@ export const el: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "Ο οργανισμός υπάρχει ήδη",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "Το slug του οργανισμού χρησιμοποιείται ήδη",
 	ORGANIZATION_NOT_FOUND: "Δεν βρέθηκε ο οργανισμός",
+	ORGANIZATION_DELETION_DISABLED:
+		"Η διαγραφή οργανισμών είναι απενεργοποιημένη",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
 		"Ο χρήστης δεν είναι μέλος του οργανισμού",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
@@ -382,6 +386,7 @@ export const el: TranslationDictionary = {
 		"Το μήκος του ονόματος είναι είτε πολύ μεγάλο είτε πολύ μικρό.",
 	METADATA_DISABLED: "Τα μεταδεδομένα είναι απενεργοποιημένα.",
 	RATE_LIMIT_EXCEEDED: "Ξεπεράστηκε το όριο αιτημάτων.",
+	RATE_LIMITED: "Ξεπεράστηκε το όριο αιτημάτων.",
 	NO_VALUES_TO_UPDATE: "Δεν υπάρχουν τιμές για ενημέρωση.",
 	KEY_DISABLED_EXPIRATION:
 		"Οι προσαρμοσμένες τιμές λήξης κλειδιών είναι απενεργοποιημένες.",
@@ -479,4 +484,23 @@ export const el: TranslationDictionary = {
 		"Ο πάροχος ταυτότητας δεν έστειλε αναγνωριστικό χρήστη ή διεύθυνση email",
 	SSO_PROFILE_MAPPING_FAILED: "Δεν ήταν δυνατή η αντιστοίχιση του προφίλ SSO",
 	SSO_USER_RESOLUTION_FAILED: "Δεν ήταν δυνατός ο προσδιορισμός του χρήστη SSO",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"Το SIWE getNonce πρέπει να επιστρέφει nonce ERC-4361: 8–250 αλφαριθμητικοί χαρακτήρες.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"Μη εξουσιοδοτημένο: Το μήνυμα SIWE δεν αντιστοιχεί στο αναμενόμενο nonce, τομέα, διεύθυνση ή chain ID",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"Μη εξουσιοδοτημένο: Μη έγκυρο ή ληγμένο nonce",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED:
+		"Μη εξουσιοδοτημένο: Το μήνυμα SIWE έχει λήξει",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"Μη εξουσιοδοτημένο: Το μήνυμα SIWE δεν είναι ακόμη έγκυρο",
+	// DBSC plugin
+	INVALID_REGISTRATION: "Μη έγκυρη καταχώριση συνεδρίας δεμένης με συσκευή",
+	SESSION_ALREADY_BOUND: "Η συνεδρία είναι ήδη δεμένη με μια συσκευή",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "Το OpsisID δεν ήταν προσβάσιμο ή απέρριψε το αίτημα",
+	WEBHOOK_NOT_CONFIGURED: "Δεν έχει οριστεί μυστικό webhook του OpsisID",
+	INVALID_WEBHOOK_SIGNATURE:
+		"Η υπογραφή του webhook του OpsisID δεν είναι έγκυρη",
 };

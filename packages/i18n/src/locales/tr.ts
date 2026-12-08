@@ -103,6 +103,8 @@ export const tr: TranslationDictionary = {
 		"Çok fazla başarısız deneme. Hesabınız geçici olarak kilitlendi. Daha sonra tekrar deneyin.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Oturum açma adımı artık geçerli değil. Yeniden oturum açın.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"İki faktörlü doğrulama isteği geçersiz kılınamadı",
 	SECOND_FACTOR_REQUIRED:
 		"Bu hesapta iki adımlı doğrulama etkin. Bunun yerine ikinci adımın koduyla onaylayın.",
 	PROVIDER_NOT_LINKED:
@@ -115,6 +117,7 @@ export const tr: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "Kuruluş zaten mevcut",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "Kuruluş slug'ı zaten kullanılıyor",
 	ORGANIZATION_NOT_FOUND: "Kuruluş bulunamadı",
+	ORGANIZATION_DELETION_DISABLED: "Organizasyon silme devre dışı",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "Kullanıcı kuruluşun üyesi değil",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
 		"Bu kuruluşu güncelleme izniniz yok",
@@ -357,6 +360,7 @@ export const tr: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "Ad uzunluğu çok büyük veya çok küçük.",
 	METADATA_DISABLED: "Meta veriler devre dışı.",
 	RATE_LIMIT_EXCEEDED: "İstek sınırı aşıldı.",
+	RATE_LIMITED: "İstek sınırı aşıldı.",
 	NO_VALUES_TO_UPDATE: "Güncellenecek değer yok.",
 	KEY_DISABLED_EXPIRATION:
 		"Anahtarlar için özel süre sonu değerleri devre dışı.",
@@ -450,4 +454,22 @@ export const tr: TranslationDictionary = {
 		"Kimlik sağlayıcı bir kullanıcı kimliği veya e-posta adresi göndermedi",
 	SSO_PROFILE_MAPPING_FAILED: "SSO profili eşlenemedi",
 	SSO_USER_RESOLUTION_FAILED: "SSO kullanıcısı belirlenemedi",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce bir ERC-4361 nonce döndürmelidir: 8–250 alfanümerik karakter.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"Yetkisiz: SIWE mesajı beklenen nonce, alan adı, adres veya zincir kimliğiyle eşleşmiyor",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"Yetkisiz: Geçersiz veya süresi dolmuş nonce",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED: "Yetkisiz: SIWE mesajının süresi doldu",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"Yetkisiz: SIWE mesajı henüz geçerli değil",
+	// DBSC plugin
+	INVALID_REGISTRATION: "Geçersiz cihaza bağlı oturum kaydı",
+	SESSION_ALREADY_BOUND: "Oturum zaten bir cihaza bağlı",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "OpsisID'ye ulaşılamadı veya istek reddedildi",
+	WEBHOOK_NOT_CONFIGURED:
+		"Yapılandırılmış bir OpsisID webhook gizli anahtarı yok",
+	INVALID_WEBHOOK_SIGNATURE: "OpsisID webhook imzası geçersiz",
 };

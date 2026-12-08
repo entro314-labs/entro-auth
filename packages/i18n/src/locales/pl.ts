@@ -106,6 +106,8 @@ export const pl: TranslationDictionary = {
 		"Zbyt wiele nieudanych prób. Twoje konto jest tymczasowo zablokowane. Spróbuj ponownie później.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Krok logowania nie jest już ważny. Zaloguj się ponownie.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"Nie udało się unieważnić wyzwania uwierzytelniania dwuskładnikowego",
 	SECOND_FACTOR_REQUIRED:
 		"To konto ma włączoną weryfikację dwuetapową. Potwierdź kodem z drugiego etapu.",
 	PROVIDER_NOT_LINKED:
@@ -118,6 +120,7 @@ export const pl: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "Organizacja już istnieje",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "Slug organizacji jest już zajęty",
 	ORGANIZATION_NOT_FOUND: "Organizacja nie znaleziona",
+	ORGANIZATION_DELETION_DISABLED: "Usuwanie organizacji jest wyłączone",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
 		"Użytkownik nie jest członkiem organizacji",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
@@ -385,6 +388,7 @@ export const pl: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "Długość nazwy jest za duża albo za mała.",
 	METADATA_DISABLED: "Metadane są wyłączone.",
 	RATE_LIMIT_EXCEEDED: "Przekroczono limit żądań.",
+	RATE_LIMITED: "Przekroczono limit żądań.",
 	NO_VALUES_TO_UPDATE: "Brak wartości do aktualizacji.",
 	KEY_DISABLED_EXPIRATION:
 		"Niestandardowe wartości wygaśnięcia klucza są wyłączone.",
@@ -480,4 +484,23 @@ export const pl: TranslationDictionary = {
 		"Dostawca tożsamości nie przesłał identyfikatora użytkownika ani adresu e-mail",
 	SSO_PROFILE_MAPPING_FAILED: "Nie udało się zmapować profilu SSO",
 	SSO_USER_RESOLUTION_FAILED: "Nie udało się ustalić użytkownika SSO",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce musi zwracać nonce ERC-4361: od 8 do 250 znaków alfanumerycznych.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"Brak autoryzacji: wiadomość SIWE nie odpowiada oczekiwanemu nonce, domenie, adresowi ani identyfikatorowi łańcucha",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"Brak autoryzacji: nieprawidłowy lub wygasły nonce",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED: "Brak autoryzacji: wiadomość SIWE wygasła",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"Brak autoryzacji: wiadomość SIWE nie jest jeszcze ważna",
+	// DBSC plugin
+	INVALID_REGISTRATION:
+		"Nieprawidłowa rejestracja sesji powiązanej z urządzeniem",
+	SESSION_ALREADY_BOUND: "Sesja jest już powiązana z urządzeniem",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE:
+		"Nie udało się połączyć z OpsisID lub odrzucił on żądanie",
+	WEBHOOK_NOT_CONFIGURED: "Nie skonfigurowano sekretu webhooka OpsisID",
+	INVALID_WEBHOOK_SIGNATURE: "Podpis webhooka OpsisID jest nieprawidłowy",
 };

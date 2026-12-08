@@ -99,6 +99,8 @@ export const en: TranslationDictionary = {
 	ACCOUNT_TEMPORARILY_LOCKED:
 		"Too many failed verification attempts. Your account is temporarily locked. Please try again later.",
 	INVALID_TWO_FACTOR_COOKIE: "Invalid two factor cookie",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"Failed to invalidate two-factor challenge",
 	SECOND_FACTOR_REQUIRED:
 		"This account has two-factor on. Check a code from its second step instead.",
 	PROVIDER_NOT_LINKED:
@@ -111,6 +113,7 @@ export const en: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "Organization already exists",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "Organization slug already taken",
 	ORGANIZATION_NOT_FOUND: "Organization not found",
+	ORGANIZATION_DELETION_DISABLED: "Organization deletion is disabled",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
 		"User is not a member of the organization",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
@@ -358,6 +361,7 @@ export const en: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "The name length is either too large or too small.",
 	METADATA_DISABLED: "Metadata is disabled.",
 	RATE_LIMIT_EXCEEDED: "Rate limit exceeded.",
+	RATE_LIMITED: "Rate limit exceeded.",
 	NO_VALUES_TO_UPDATE: "No values to update.",
 	KEY_DISABLED_EXPIRATION: "Custom key expiration values are disabled.",
 	INVALID_API_KEY: "Invalid API key.",
@@ -451,4 +455,21 @@ export const en: TranslationDictionary = {
 		"The identity provider did not send a user ID or an email address",
 	SSO_PROFILE_MAPPING_FAILED: "Unable to map the SSO profile",
 	SSO_USER_RESOLUTION_FAILED: "Unable to resolve the SSO user",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce must return an ERC-4361 nonce: 8-250 alphanumeric characters.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"Unauthorized: SIWE message does not match the expected nonce, domain, address, or chain ID",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"Unauthorized: Invalid or expired nonce",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED: "Unauthorized: SIWE message has expired",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"Unauthorized: SIWE message is not yet valid",
+	// DBSC plugin
+	INVALID_REGISTRATION: "Invalid device-bound session registration",
+	SESSION_ALREADY_BOUND: "Session is already bound to a device",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "OpsisID could not be reached or refused the request",
+	WEBHOOK_NOT_CONFIGURED: "No OpsisID webhook secret is configured",
+	INVALID_WEBHOOK_SIGNATURE: "The OpsisID webhook signature is invalid",
 };

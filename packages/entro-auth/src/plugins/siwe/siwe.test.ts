@@ -190,6 +190,9 @@ describe("siwe", async () => {
 		expect(error).toBeDefined();
 		expect(error?.status).toBe(500);
 		expect(error?.code).toBe("SIWE_INVALID_NONCE");
+		expect(error?.message).toBe(
+			"SIWE getNonce must return an ERC-4361 nonce: 8-250 alphanumeric characters.",
+		);
 	});
 
 	it("should reject verification if nonce is missing", async () => {

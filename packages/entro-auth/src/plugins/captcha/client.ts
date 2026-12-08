@@ -5,7 +5,7 @@
  * here reaches the server plugin's code.
  */
 
-export { EXTERNAL_ERROR_CODES as CAPTCHA_ERROR_CODES } from "./error-codes";
+export { CAPTCHA_ERROR_CODES } from "./error-codes";
 export { CAPTCHA_RESPONSE_HEADER } from "./response-header";
 export type {
 	CaptchaWidget,

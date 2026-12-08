@@ -97,6 +97,8 @@ export const bn: TranslationDictionary = {
 	ACCOUNT_TEMPORARILY_LOCKED:
 		"যাচাইকরণের অনেক বেশি ব্যর্থ চেষ্টা। আপনার অ্যাকাউন্ট সাময়িকভাবে লক করা হয়েছে। পরে আবার চেষ্টা করুন।",
 	INVALID_TWO_FACTOR_COOKIE: "সাইন-ইন ধাপটি আর বৈধ নয়। আবার সাইন ইন করুন।",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"দ্বি-স্তরীয় যাচাইয়ের চ্যালেঞ্জ অকার্যকর করা যায়নি",
 	SECOND_FACTOR_REQUIRED:
 		"এই অ্যাকাউন্টে দুই-ধাপ যাচাইকরণ চালু আছে। এর বদলে দ্বিতীয় ধাপের কোড দিয়ে নিশ্চিত করুন।",
 	PROVIDER_NOT_LINKED:
@@ -109,6 +111,7 @@ export const bn: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "সংস্থা ইতিমধ্যে বিদ্যমান",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "সংস্থার স্লাগ ইতিমধ্যে ব্যবহৃত হচ্ছে",
 	ORGANIZATION_NOT_FOUND: "সংস্থা পাওয়া যায়নি",
+	ORGANIZATION_DELETION_DISABLED: "সংস্থা মুছে ফেলা নিষ্ক্রিয় করা আছে",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "ব্যবহারকারী সংস্থার সদস্য নন",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
 		"আপনার এই সংস্থা আপডেট করার অনুমতি নেই",
@@ -343,6 +346,7 @@ export const bn: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "নামের দৈর্ঘ্য হয় অনেক বড়, নয়তো অনেক ছোট।",
 	METADATA_DISABLED: "metadata বন্ধ আছে।",
 	RATE_LIMIT_EXCEEDED: "রেট লিমিট ছাড়িয়ে গেছে।",
+	RATE_LIMITED: "রেট লিমিট ছাড়িয়ে গেছে।",
 	NO_VALUES_TO_UPDATE: "আপডেট করার মতো কোনো মান নেই।",
 	KEY_DISABLED_EXPIRATION: "কী-এর মেয়াদের কাস্টম মান বন্ধ আছে।",
 	INVALID_API_KEY: "অবৈধ API কী।",
@@ -427,4 +431,19 @@ export const bn: TranslationDictionary = {
 	MISSING_USER_INFO: "আইডেন্টিটি প্রদানকারী কোনো ব্যবহারকারী আইডি বা ইমেইল ঠিকানা পাঠায়নি",
 	SSO_PROFILE_MAPPING_FAILED: "SSO প্রোফাইল ম্যাপ করা যায়নি",
 	SSO_USER_RESOLUTION_FAILED: "SSO ব্যবহারকারী নির্ধারণ করা যায়নি",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce-কে একটি ERC-4361 nonce ফেরত দিতে হবে: ৮–২৫০টি বর্ণসংখ্যাসূচক অক্ষর।",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"অননুমোদিত: SIWE বার্তাটি প্রত্যাশিত nonce, ডোমেইন, ঠিকানা বা চেইন আইডির সাথে মেলে না",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE: "অননুমোদিত: অবৈধ বা মেয়াদোত্তীর্ণ nonce",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED: "অননুমোদিত: SIWE বার্তার মেয়াদ শেষ হয়ে গেছে",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID: "অননুমোদিত: SIWE বার্তাটি এখনও বৈধ নয়",
+	// DBSC plugin
+	INVALID_REGISTRATION: "ডিভাইসের সাথে যুক্ত সেশনের অবৈধ নিবন্ধন",
+	SESSION_ALREADY_BOUND: "সেশনটি ইতিমধ্যে একটি ডিভাইসের সাথে যুক্ত",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "OpsisID-এ পৌঁছানো যায়নি অথবা এটি অনুরোধ প্রত্যাখ্যান করেছে",
+	WEBHOOK_NOT_CONFIGURED: "কোনো OpsisID webhook সিক্রেট কনফিগার করা নেই",
+	INVALID_WEBHOOK_SIGNATURE: "OpsisID webhook স্বাক্ষরটি অবৈধ",
 };

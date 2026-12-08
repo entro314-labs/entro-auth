@@ -180,10 +180,10 @@ export async function verifyTwoFactor(ctx: GenericEndpointContext) {
 						);
 					} catch {
 						expireCookie(ctx, twoFactorCookie);
-						throw APIError.from("INTERNAL_SERVER_ERROR", {
-							message: "Failed to invalidate two-factor challenge",
-							code: "FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE",
-						});
+						throw APIError.from(
+							"INTERNAL_SERVER_ERROR",
+							TWO_FACTOR_ERROR_CODES.FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE,
+						);
 					}
 					expireCookie(ctx, twoFactorCookie);
 					throw APIError.from(

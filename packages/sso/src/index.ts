@@ -9,6 +9,7 @@ import {
 } from "@entro314labs/entro-auth/api";
 import { XMLValidator } from "fast-xml-parser";
 import { SAML_SESSION_BY_ID_PREFIX } from "./constants";
+import { SSO_ERROR_CODES } from "./error-codes";
 import { assignOrganizationByDomain } from "./linking";
 import {
 	requestDomainVerification,
@@ -30,6 +31,7 @@ import {
 	sloEndpoint,
 	spMetadata,
 } from "./routes/sso";
+import { SAML_ERROR_CODES } from "./saml/error-codes";
 import { saml } from "./samlify";
 
 export {
@@ -174,6 +176,7 @@ export type SSOPlugin<O extends SSOOptions> = {
 		SSOProvider: InferSSOProvider<O>;
 	};
 	options: NoInfer<O>;
+	$ERROR_CODES: typeof SSO_ERROR_CODES & typeof SAML_ERROR_CODES;
 };
 
 /**
@@ -338,6 +341,7 @@ export function sso<
 		SSOProvider: InferSSOProvider<O>;
 	};
 	options: NoInfer<O>;
+	$ERROR_CODES: typeof SSO_ERROR_CODES & typeof SAML_ERROR_CODES;
 };
 
 export function sso<O extends SSOOptions>(
@@ -351,6 +355,7 @@ export function sso<O extends SSOOptions>(
 		SSOProvider: InferSSOProvider<O>;
 	};
 	options: NoInfer<O>;
+	$ERROR_CODES: typeof SSO_ERROR_CODES & typeof SAML_ERROR_CODES;
 };
 
 export function sso<O extends SSOOptions>(
@@ -561,6 +566,7 @@ export function sso<O extends SSOOptions>(
 			SSOProvider: {} as InferSSOProvider<O>,
 		},
 		options: options as NoInfer<O>,
+		$ERROR_CODES: { ...SSO_ERROR_CODES, ...SAML_ERROR_CODES },
 	} satisfies EntroAuthPlugin;
 }
 export { SSO_ERROR_CODES } from "./error-codes";

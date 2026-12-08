@@ -108,6 +108,8 @@ export const de: TranslationDictionary = {
 		"Zu viele fehlgeschlagene Versuche. Ihr Konto ist vorübergehend gesperrt. Bitte versuchen Sie es später erneut.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Der Anmeldeschritt ist nicht mehr gültig. Bitte melden Sie sich erneut an.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"Die Zwei-Faktor-Anfrage konnte nicht ungültig gemacht werden",
 	SECOND_FACTOR_REQUIRED:
 		"Für dieses Konto ist die Zwei-Faktor-Authentifizierung aktiviert. Bestätigen Sie stattdessen mit einem Code des zweiten Schritts.",
 	PROVIDER_NOT_LINKED:
@@ -120,6 +122,8 @@ export const de: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "Organisation existiert bereits",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "Organisations-Slug bereits vergeben",
 	ORGANIZATION_NOT_FOUND: "Organisation nicht gefunden",
+	ORGANIZATION_DELETION_DISABLED:
+		"Das Löschen von Organisationen ist deaktiviert",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
 		"Benutzer ist kein Mitglied der Organisation",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
@@ -382,6 +386,7 @@ export const de: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "Die Namenslänge ist entweder zu groß oder zu klein.",
 	METADATA_DISABLED: "Metadaten sind deaktiviert.",
 	RATE_LIMIT_EXCEEDED: "Anfragelimit überschritten.",
+	RATE_LIMITED: "Anfragelimit überschritten.",
 	NO_VALUES_TO_UPDATE: "Keine Werte zum Aktualisieren.",
 	KEY_DISABLED_EXPIRATION:
 		"Benutzerdefinierte Ablaufwerte für Schlüssel sind deaktiviert.",
@@ -482,4 +487,24 @@ export const de: TranslationDictionary = {
 		"Der Identitätsanbieter hat weder eine Benutzer-ID noch eine E-Mail-Adresse gesendet",
 	SSO_PROFILE_MAPPING_FAILED: "Das SSO-Profil konnte nicht zugeordnet werden",
 	SSO_USER_RESOLUTION_FAILED: "Der SSO-Benutzer konnte nicht ermittelt werden",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce muss eine ERC-4361-Nonce zurückgeben: 8–250 alphanumerische Zeichen.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"Nicht autorisiert: Die SIWE-Nachricht stimmt nicht mit der erwarteten Nonce, Domain, Adresse oder Chain-ID überein",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"Nicht autorisiert: Ungültige oder abgelaufene Nonce",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED:
+		"Nicht autorisiert: Die SIWE-Nachricht ist abgelaufen",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"Nicht autorisiert: Die SIWE-Nachricht ist noch nicht gültig",
+	// DBSC plugin
+	INVALID_REGISTRATION:
+		"Ungültige Registrierung einer gerätegebundenen Sitzung",
+	SESSION_ALREADY_BOUND: "Die Sitzung ist bereits an ein Gerät gebunden",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE:
+		"OpsisID war nicht erreichbar oder hat die Anfrage abgelehnt",
+	WEBHOOK_NOT_CONFIGURED: "Es ist kein OpsisID-Webhook-Geheimnis konfiguriert",
+	INVALID_WEBHOOK_SIGNATURE: "Die OpsisID-Webhook-Signatur ist ungültig",
 };

@@ -37,9 +37,17 @@ export interface MultiSessionConfig {
 	maximumSessions?: number | undefined;
 }
 
-import { MULTI_SESSION_ERROR_CODES as ERROR_CODES } from "./error-codes";
+import { MULTI_SESSION_ERROR_CODES } from "./error-codes";
 
-export { MULTI_SESSION_ERROR_CODES as ERROR_CODES } from "./error-codes";
+export { MULTI_SESSION_ERROR_CODES } from "./error-codes";
+
+/**
+ * The multi-session plugin's error codes.
+ *
+ * @deprecated Import `MULTI_SESSION_ERROR_CODES` instead, the name every plugin
+ * exports its codes under.
+ */
+export const ERROR_CODES = MULTI_SESSION_ERROR_CODES;
 
 const setActiveSessionBodySchema = z.object({
 	sessionToken: z.string().meta({
@@ -205,7 +213,7 @@ export const multiSession = (options?: MultiSessionConfig | undefined) => {
 					if (!sessionCookie) {
 						throw APIError.from(
 							"UNAUTHORIZED",
-							ERROR_CODES.INVALID_SESSION_TOKEN,
+							MULTI_SESSION_ERROR_CODES.INVALID_SESSION_TOKEN,
 						);
 					}
 					// The signed cookie value is the authoritative token; act on it, not
@@ -222,13 +230,13 @@ export const multiSession = (options?: MultiSessionConfig | undefined) => {
 						});
 						throw APIError.from(
 							"UNAUTHORIZED",
-							ERROR_CODES.INVALID_SESSION_TOKEN,
+							MULTI_SESSION_ERROR_CODES.INVALID_SESSION_TOKEN,
 						);
 					}
 					if (!(await isSessionAccepted(ctx, session))) {
 						throw APIError.from(
 							"UNAUTHORIZED",
-							ERROR_CODES.INVALID_SESSION_TOKEN,
+							MULTI_SESSION_ERROR_CODES.INVALID_SESSION_TOKEN,
 						);
 					}
 					await setSessionCookie(ctx, session);
@@ -295,7 +303,7 @@ export const multiSession = (options?: MultiSessionConfig | undefined) => {
 					if (!sessionCookie) {
 						throw APIError.from(
 							"UNAUTHORIZED",
-							ERROR_CODES.INVALID_SESSION_TOKEN,
+							MULTI_SESSION_ERROR_CODES.INVALID_SESSION_TOKEN,
 						);
 					}
 
@@ -308,7 +316,7 @@ export const multiSession = (options?: MultiSessionConfig | undefined) => {
 						if (revoked && !(await isSessionAccepted(ctx, revoked))) {
 							throw APIError.from(
 								"UNAUTHORIZED",
-								ERROR_CODES.INVALID_SESSION_TOKEN,
+								MULTI_SESSION_ERROR_CODES.INVALID_SESSION_TOKEN,
 							);
 						}
 					}
@@ -492,6 +500,6 @@ export const multiSession = (options?: MultiSessionConfig | undefined) => {
 			],
 		},
 		options,
-		$ERROR_CODES: ERROR_CODES,
+		$ERROR_CODES: MULTI_SESSION_ERROR_CODES,
 	} satisfies EntroAuthPlugin;
 };

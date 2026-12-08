@@ -103,6 +103,8 @@ export const ko: TranslationDictionary = {
 		"인증 실패 횟수가 너무 많습니다. 계정이 일시적으로 잠겼습니다. 나중에 다시 시도해 주세요.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"로그인 단계가 더 이상 유효하지 않습니다. 다시 로그인해 주세요.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"2단계 인증 요청을 무효화하지 못했습니다",
 	SECOND_FACTOR_REQUIRED:
 		"이 계정은 2단계 인증이 사용 설정되어 있습니다. 대신 두 번째 단계의 코드로 확인해 주세요.",
 	PROVIDER_NOT_LINKED:
@@ -115,6 +117,7 @@ export const ko: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "조직이 이미 존재합니다",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "조직 슬러그가 이미 사용 중입니다",
 	ORGANIZATION_NOT_FOUND: "조직을 찾을 수 없습니다",
+	ORGANIZATION_DELETION_DISABLED: "조직 삭제가 비활성화되어 있습니다",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "사용자가 조직의 멤버가 아닙니다",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
 		"이 조직을 업데이트할 권한이 없습니다",
@@ -349,6 +352,7 @@ export const ko: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "이름 길이가 너무 길거나 너무 짧습니다.",
 	METADATA_DISABLED: "metadata가 사용 중지되어 있습니다.",
 	RATE_LIMIT_EXCEEDED: "속도 제한을 초과했습니다.",
+	RATE_LIMITED: "속도 제한을 초과했습니다.",
 	NO_VALUES_TO_UPDATE: "업데이트할 값이 없습니다.",
 	KEY_DISABLED_EXPIRATION: "사용자 지정 키 만료 값이 사용 중지되어 있습니다.",
 	INVALID_API_KEY: "유효하지 않은 API 키입니다.",
@@ -433,4 +437,21 @@ export const ko: TranslationDictionary = {
 	MISSING_USER_INFO: "ID 공급자가 사용자 ID나 이메일 주소를 보내지 않았습니다",
 	SSO_PROFILE_MAPPING_FAILED: "SSO 프로필을 매핑할 수 없습니다",
 	SSO_USER_RESOLUTION_FAILED: "SSO 사용자를 확인할 수 없습니다",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce는 ERC-4361 nonce(영숫자 8~250자)를 반환해야 합니다.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"권한 없음: SIWE 메시지가 예상한 nonce, 도메인, 주소 또는 체인 ID와 일치하지 않습니다",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"권한 없음: nonce가 유효하지 않거나 만료되었습니다",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED: "권한 없음: SIWE 메시지가 만료되었습니다",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"권한 없음: SIWE 메시지가 아직 유효하지 않습니다",
+	// DBSC plugin
+	INVALID_REGISTRATION: "기기에 연결된 세션 등록이 유효하지 않습니다",
+	SESSION_ALREADY_BOUND: "세션이 이미 기기에 연결되어 있습니다",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "OpsisID에 연결할 수 없거나 요청이 거부되었습니다",
+	WEBHOOK_NOT_CONFIGURED: "OpsisID 웹훅 시크릿이 설정되지 않았습니다",
+	INVALID_WEBHOOK_SIGNATURE: "OpsisID 웹훅 서명이 유효하지 않습니다",
 };

@@ -16,6 +16,7 @@ import {
 import { schema } from "./schema";
 import type { PhoneNumberOptions, UserWithPhoneNumber } from "./types";
 
+export { PHONE_NUMBER_ERROR_CODES } from "./error-codes";
 export type { PhoneNumberOptions, UserWithPhoneNumber };
 
 declare module "@entro314labs/entro-auth-core" {

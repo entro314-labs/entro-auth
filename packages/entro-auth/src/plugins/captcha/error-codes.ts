@@ -1,7 +1,7 @@
-// These error codes are returned by the API
 import { defineErrorCodes } from "@entro314labs/entro-auth-core/utils/error-codes";
 
-export const EXTERNAL_ERROR_CODES = defineErrorCodes({
+/** The codes the captcha plugin answers a request with. */
+export const CAPTCHA_ERROR_CODES = defineErrorCodes({
 	VERIFICATION_FAILED: "Captcha verification failed",
 	MISSING_RESPONSE: "Missing CAPTCHA response",
 	UNKNOWN_ERROR: "Something went wrong",
