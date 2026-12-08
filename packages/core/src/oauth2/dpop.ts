@@ -15,6 +15,7 @@ import {
 	deriveDpopAth,
 	normalizeDpopHtu,
 } from "./dpop-protocol";
+import { hasPrivateJwkMember } from "./jwk";
 
 export type {
 	AccessTokenAuthorization,
@@ -44,18 +45,6 @@ const DPOP_NONCE_TIMESTAMP_BYTES = 8;
 const DPOP_NONCE_MAC_BYTES = 32;
 const DPOP_NONCE_KEY_SALT = new TextEncoder().encode("entro-auth:dpop-nonce");
 const DPOP_NONCE_KEY_INFO = new TextEncoder().encode("v1");
-
-const JWK_PRIVATE_FIELDS = new Set([
-	"d",
-	"p",
-	"q",
-	"dp",
-	"dq",
-	"qi",
-	"oth",
-	"k",
-	"priv",
-]);
 
 /**
  * `use_dpop_nonce` means the proof was otherwise valid but lacked a current
@@ -502,13 +491,11 @@ function assertPublicJwk(jwk: JWK | undefined): asserts jwk is JWK {
 			"DPoP proof jwk must be asymmetric",
 		);
 	}
-	for (const field of JWK_PRIVATE_FIELDS) {
-		if (field in jwk) {
-			throw createDpopProofError(
-				"invalid_dpop_proof",
-				"DPoP proof jwk must not contain private key material",
-			);
-		}
+	if (hasPrivateJwkMember(jwk)) {
+		throw createDpopProofError(
+			"invalid_dpop_proof",
+			"DPoP proof jwk must not contain private key material",
+		);
 	}
 }
 
