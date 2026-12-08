@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/locale-link";
 
 /**
  * What Entro Auth covers, as listed on the introduction page. Each entry links

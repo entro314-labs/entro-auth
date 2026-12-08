@@ -3,6 +3,8 @@ import remarkMdx from "remark-mdx";
 import { visit } from "unist-util-visit";
 import type { DocsVersion } from "./docs-versions.ts";
 import { scopeDocsHref } from "./docs-versions.ts";
+import type { Lang } from "./i18n.ts";
+import { i18n } from "./i18n.ts";
 
 type Replacement = {
 	start: number;
@@ -31,17 +33,22 @@ function addReplacement(
 	});
 }
 
+/**
+ * Rewrite the internal links of a Markdown/MDX document so they stay in a docs version and language
+ * (see `scopeDocsHref`), editing only the link targets so the rest of the text is unchanged.
+ */
 export function scopeMarkdownLinks(
 	content: string,
 	version: DocsVersion,
+	lang: Lang = i18n.defaultLanguage,
 ): string {
-	if (version.id === "latest") return content;
+	if (version.id === "latest" && lang === i18n.defaultLanguage) return content;
 
 	const tree = parser.parse(content);
 	const replacements: Replacement[] = [];
 
 	visit(tree, ["link", "definition"] as const, (node) => {
-		const scopedHref = scopeDocsHref(node.url, version);
+		const scopedHref = scopeDocsHref(node.url, version, lang);
 		const start = node.position?.start.offset;
 		const end = node.position?.end.offset;
 		if (
@@ -78,7 +85,7 @@ export function scopeMarkdownLinks(
 				continue;
 			}
 
-			const scopedHref = scopeDocsHref(attribute.value, version);
+			const scopedHref = scopeDocsHref(attribute.value, version, lang);
 			const start = attribute.position?.start.offset;
 			const end = attribute.position?.end.offset;
 			if (

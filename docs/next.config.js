@@ -3,6 +3,8 @@ import { createMDX } from "fumadocs-mdx/next";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
 	experimental: {
+		// Two root layouts (English and the prefixed languages) leave no single one for unmatched addresses.
+		globalNotFound: true,
 		optimizePackageImports: [
 			"lucide-react",
 			"@radix-ui/react-tabs",
@@ -36,6 +38,22 @@ const nextConfig = {
 				source: "/docs",
 				destination: "/docs/introduction",
 				permanent: false,
+			},
+			{
+				source: "/:lang(el|pl)/docs",
+				destination: "/:lang/docs/introduction",
+				permanent: false,
+			},
+			// English has no prefix; a link that adds one goes to the page itself.
+			{
+				source: "/en",
+				destination: "/",
+				permanent: true,
+			},
+			{
+				source: "/en/:path*",
+				destination: "/:path*",
+				permanent: true,
 			},
 			// Legacy query string based redirects
 			{

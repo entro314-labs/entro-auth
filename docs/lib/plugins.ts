@@ -1,4 +1,5 @@
 import { communityPlugins } from "@/lib/community-plugins-data";
+import { i18n } from "@/lib/i18n";
 import { source } from "@/lib/source";
 
 export interface Plugin {
@@ -237,7 +238,7 @@ export const categories = [
 ] as const;
 
 export function getOfficialPlugins(): Plugin[] {
-	const pages = source.getPages();
+	const pages = source.getPages(i18n.defaultLanguage);
 	return pages
 		.filter(
 			(page) =>

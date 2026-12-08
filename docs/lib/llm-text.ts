@@ -4,7 +4,15 @@ import { llms } from "fumadocs-core/source";
 import type { ApiMethodOptions } from "./api-method";
 import { generateApiMethodExamples, parseApiMethod } from "./api-method";
 import type { DocsVersion } from "./docs-versions";
-import { getVersionById } from "./docs-versions";
+import { getVersionById, latestVersion } from "./docs-versions";
+import type { Lang } from "./i18n";
+import {
+	i18n,
+	isFallbackPage,
+	languageInfo,
+	prefixedLanguages,
+	splitLangPath,
+} from "./i18n";
 import { scopeMarkdownLinks } from "./markdown-links";
 import type { source } from "./source";
 
@@ -61,23 +69,30 @@ export function apiMethodMarkdown(
 	return sections.join("\n\n");
 }
 
+/**
+ * A docs page as Markdown for assistants: title, canonical URL, description and content, with links kept in the
+ * page's version and language. A page shown in English under another language says so first.
+ */
 export async function getLLMText(
 	docPage: InferPageType<typeof source>,
 	version?: DocsVersion,
 ): Promise<string> {
 	// The page must come from getPage() with `llmPageProps` (components/llm-page-props.ts), so <APIMethod> renders its Markdown form.
 	const renderedContent = await docPage.data.getText("processed");
-	const processedContent =
-		version && version.id !== "latest"
-			? scopeMarkdownLinks(renderedContent, version)
-			: renderedContent;
+	const lang = pageLang(docPage);
+	const processedContent = version
+		? scopeMarkdownLinks(renderedContent, version, lang)
+		: renderedContent;
+	const fallbackNote = isFallbackPage(docPage.path, lang)
+		? `> This page is not translated into ${languageInfo[lang].name} yet; the English text follows. English page: ${new URL(splitLangPath(docPage.url).path, productionUrl)}\n\n`
+		: "";
 
 	const versionNote =
 		version && version.id !== "latest"
 			? `> You are reading Entro Auth documentation for \`${version.label}\`. This is not the current stable release. APIs may differ from the latest stable version.\n\n`
 			: "";
 
-	return `${versionNote}# ${docPage.data.title} (${docPage.url})
+	return `${versionNote}${fallbackNote}# ${docPage.data.title} (${docPage.url})
 
 ${docPage.data.description || ""}
 
@@ -91,12 +106,23 @@ export function getLLMsIndexTitle(version?: DocsVersion): string {
 		: "Entro Auth Documentation";
 }
 
+/** The language of a page from the docs loader (English without i18n). */
+function pageLang(page: { locale?: string }): Lang {
+	return (
+		i18n.languages.find((lang) => lang === page.locale) ?? i18n.defaultLanguage
+	);
+}
+
 export function getDocsLLMsIndexUrl(
 	version: DocsVersion,
 	baseUrl?: URL,
+	lang: Lang = i18n.defaultLanguage,
 ): string {
+	const prefix = lang === i18n.defaultLanguage ? "" : `/${lang}`;
 	const path =
-		version.id === "latest" ? "/docs/llms.txt" : `/docs/${version.id}/llms.txt`;
+		version.id === "latest"
+			? `${prefix}/docs/llms.txt`
+			: `${prefix}/docs/${version.id}/llms.txt`;
 	return baseUrl ? new URL(path, baseUrl).toString() : path;
 }
 
@@ -105,6 +131,12 @@ export function getRootLLMsIndex(versions: readonly DocsVersion[]): string {
 		.map(
 			(version) =>
 				`- [${version.label}](${getDocsLLMsIndexUrl(version, productionUrl)}): Documentation for the ${version.releaseLine}.x release line.`,
+		)
+		.join("\n");
+	const languageLinks = prefixedLanguages
+		.map(
+			(lang) =>
+				`- [${languageInfo[lang].name}](${getDocsLLMsIndexUrl(latestVersion, productionUrl, lang)}): Translated pages (\`${lang}\`).`,
 		)
 		.join("\n");
 
@@ -121,11 +153,17 @@ Use the documentation version that matches the Entro Auth version installed in t
 
 ## Versions
 
-${versionLinks}`;
+${versionLinks}
+
+## Languages
+
+The documentation is written in English. These indexes list the pages translated into another language; a page that is not translated yet is served in English at the same address.
+
+${languageLinks}`;
 }
 
 export function getMarkdownPageUrl(url: string, baseUrl?: URL): string {
-	if (!docsPathPattern.test(url)) return url;
+	if (!docsPathPattern.test(splitLangPath(url).path)) return url;
 	const parsed = new URL(url, productionUrl);
 	const pathname = parsed.pathname.replace(/\/+$/, "");
 	const markdownUrl = `${pathname}.md${parsed.search}${parsed.hash}`;
@@ -170,14 +208,49 @@ function withMarkdownPageUrls(node: Node): Node {
 	};
 }
 
+/** Drop the pages of a tree that are shown in English under another language, and folders left empty. */
+function onlyTranslated(
+	nodes: Node[],
+	isTranslated: (node: Item) => boolean,
+): Node[] {
+	return nodes.flatMap((node): Node[] => {
+		if (node.type === "separator") return [node];
+		if (node.type === "page") return isTranslated(node) ? [node] : [];
+		const index =
+			node.index && isTranslated(node.index) ? node.index : undefined;
+		const children = onlyTranslated(node.children, isTranslated);
+		if (!index && !children.some((child) => child.type !== "separator"))
+			return [];
+		return [{ ...node, index, children }];
+	});
+}
+
+/**
+ * The `llms.txt` index of a docs version in a language. Other languages list only their translated pages,
+ * since the untranslated ones are the English pages the English index already lists.
+ */
 export function getLLMsIndex(
 	loader: typeof source,
 	version?: DocsVersion,
+	lang: Lang = i18n.defaultLanguage,
 ): string {
 	const formatter = llms(loader);
-	const pageTree = loader.getPageTree();
-	const body = pageTree.children
-		.map((node) => formatter.indexNode(withMarkdownPageUrls(node)))
+	const pageTree = loader.getPageTree(lang);
+	// The page tree is built without references to its pages (`noRef`), so pages are matched by URL.
+	const translatedUrls = new Set(
+		loader
+			.getPages(lang)
+			.filter((page) => !isFallbackPage(page.path, lang))
+			.map((page) => page.url),
+	);
+	const nodes =
+		lang === i18n.defaultLanguage
+			? pageTree.children
+			: onlyTranslated(pageTree.children, (node) =>
+					translatedUrls.has(node.url),
+				);
+	const body = nodes
+		.map((node) => formatter.indexNode(withMarkdownPageUrls(node), lang))
 		.join("\n");
 	const sections = [
 		`# ${getLLMsIndexTitle(version)}`,
@@ -188,6 +261,12 @@ export function getLLMsIndex(
 		sections.push(
 			"",
 			`This index covers the Entro Auth ${version.releaseLine}.x documentation.`,
+		);
+	}
+	if (lang !== i18n.defaultLanguage) {
+		sections.push(
+			"",
+			`It lists the pages translated into ${languageInfo[lang].name} (\`${lang}\`). Every other page is in English: [English index](${getDocsLLMsIndexUrl(version ?? latestVersion, productionUrl)}).`,
 		);
 	}
 	sections.push("", "## Documentation", "", body);

@@ -1,57 +1,76 @@
 import type { MetadataRoute } from "next";
+import {
+	getAlternates,
+	i18n,
+	isFallbackPage,
+	siteOrigin,
+	splitLangPath,
+} from "@/lib/i18n";
 import { blogs, source } from "@/lib/source";
 
-const BASE_URL = "https://auth.entro314.com";
+/** Site pages that exist in every language, with how often they change and their weight. */
+const sitePages: ReadonlyArray<{
+	path: string;
+	changeFrequency: "daily" | "weekly";
+	priority: number;
+}> = [
+	{ path: "/", changeFrequency: "daily", priority: 1.0 },
+	{ path: "/blog", changeFrequency: "weekly", priority: 0.8 },
+	{ path: "/changelog", changeFrequency: "weekly", priority: 0.8 },
+	{ path: "/community", changeFrequency: "weekly", priority: 0.8 },
+	{ path: "/enterprise", changeFrequency: "weekly", priority: 0.8 },
+	{ path: "/pricing", changeFrequency: "weekly", priority: 0.8 },
+];
 
+/**
+ * Every site page in every language, every English docs page, and the docs pages translated into Greek and
+ * Polish. A docs page shown in English under another language is left out: its canonical URL is the English page.
+ */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-	const basePages: MetadataRoute.Sitemap = [
-		{
-			url: BASE_URL,
-			lastModified: new Date(),
-			changeFrequency: "daily",
-			priority: 1.0,
-		},
-		{
-			url: `${BASE_URL}/blog`,
-			lastModified: new Date(),
-			changeFrequency: "weekly",
-			priority: 0.8,
-		},
-		{
-			url: `${BASE_URL}/changelog`,
-			lastModified: new Date(),
-			changeFrequency: "weekly",
-			priority: 0.8,
-		},
-		{
-			url: `${BASE_URL}/community`,
-			lastModified: new Date(),
-			changeFrequency: "weekly",
-			priority: 0.8,
-		},
-		{
-			url: `${BASE_URL}/enterprise`,
-			lastModified: new Date(),
-			changeFrequency: "weekly",
-			priority: 0.8,
-		},
-		{
-			url: `${BASE_URL}/pricing`,
-			lastModified: new Date(),
-			changeFrequency: "weekly",
-			priority: 0.8,
-		},
-	];
+	const basePages: MetadataRoute.Sitemap = i18n.languages.flatMap((lang) =>
+		sitePages.map((page) => {
+			const { canonical, languages } = getAlternates(page.path, lang);
+			return {
+				url: canonical,
+				lastModified: new Date(),
+				changeFrequency: page.changeFrequency,
+				priority: page.priority,
+				alternates: { languages },
+			};
+		}),
+	);
 
-	const docPages: MetadataRoute.Sitemap = source.getPages().map((page) => ({
-		url: `${BASE_URL}${page.url}`,
-		lastModified: page.data.lastModified ?? new Date(),
-		changeFrequency: "weekly",
-		priority: 0.7,
-	}));
+	const translated = new Map<string, (typeof i18n.languages)[number][]>();
+	for (const lang of i18n.languages) {
+		for (const page of source.getPages(lang)) {
+			if (isFallbackPage(page.path, lang)) continue;
+			const path = splitLangPath(page.url).path;
+			translated.set(path, [...(translated.get(path) ?? []), lang]);
+		}
+	}
+	const docPages: MetadataRoute.Sitemap = i18n.languages.flatMap((lang) =>
+		source
+			.getPages(lang)
+			.filter((page) => !isFallbackPage(page.path, lang))
+			.map((page) => {
+				const path = splitLangPath(page.url).path;
+				const { canonical, languages } = getAlternates(
+					path,
+					lang,
+					translated.get(path),
+				);
+				return {
+					url: canonical,
+					lastModified: page.data.lastModified ?? new Date(),
+					changeFrequency: "weekly" as const,
+					priority: 0.7,
+					alternates: { languages },
+				};
+			}),
+	);
 
 	const blogPages: MetadataRoute.Sitemap = blogs.getPages().map((page) => ({
-		url: `${BASE_URL}${page.url.replace("/blogs/", "/blog/")}`,
+		url: `${siteOrigin}${page.url.replace("/blogs/", "/blog/")}`,
 		lastModified: page.data.date ? new Date(page.data.date) : new Date(),
 		changeFrequency: "monthly",
 		priority: 0.6,

@@ -1,3 +1,6 @@
+import type { Lang } from "./i18n.ts";
+import { i18n, localizeHref } from "./i18n.ts";
+
 export interface DocsVersionConfig {
 	/**
 	 * Display label shown in switcher (e.g. "Latest", "Beta")
@@ -149,14 +152,23 @@ export function stripVersionPrefix(
 }
 
 /**
- * Rewrite an absolute `/docs/...` link so it stays within the active version.
+ * Rewrite an absolute internal link so it stays within the active version and language.
  *
- * - Non-`/docs` links (anchors, external, /blog, etc.) pass through untouched.
- * - On latest, this is a no-op.
- * - Links that already target one of the currently-registered versions are
- *   preserved so authors can link across versions explicitly when needed.
+ * - `/docs/...` links get the version segment (none on latest), then every internal link gets the
+ *   language prefix (none in English), so `/docs/installation` on a Greek page is `/el/docs/installation`.
+ * - Anchors, external links, API and file routes pass through untouched.
+ * - Links that already target one of the currently-registered versions, or name a language, are
+ *   preserved so authors can link across versions and languages explicitly when needed.
  */
 export function scopeDocsHref(
+	href: string | undefined,
+	version: DocsVersion,
+	lang: Lang = i18n.defaultLanguage,
+): string | undefined {
+	return localizeHref(scopeDocsVersion(href, version), lang);
+}
+
+function scopeDocsVersion(
 	href: string | undefined,
 	version: DocsVersion,
 ): string | undefined {

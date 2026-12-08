@@ -4,6 +4,7 @@ import { pageSchema } from "fumadocs-core/source/schema";
 import { defineCollections, defineDocs } from "fumadocs-mdx/macro";
 import * as z from "zod";
 import type { DocsVersionId } from "./docs-versions";
+import { i18n } from "./i18n";
 import { pageTreePlugin } from "./page-tree";
 
 // Collections are fumadocs-mdx macros: the bundler plugin reads each call statically, so every call is a
@@ -62,9 +63,14 @@ const legalCollection = defineCollections({
 
 const docsPlugins = [pageTreePlugin(), lucideIconsPlugin()];
 
+/**
+ * The docs in every language. A translation is a sibling file (`page.el.mdx`, `meta.el.json`); a page without
+ * one is served from the English file under the other language's URL (`/el/docs/...`), see `isFallbackPage`.
+ */
 export const source = loader({
 	baseUrl: "/docs",
 	source: docs.toFumadocsSource(),
+	i18n,
 	pageTree: { noRef: true },
 	plugins: docsPlugins,
 });

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { AgentTrace } from "@/components/iris/agent-trace/agent-trace";
@@ -8,6 +7,7 @@ import { SignIn } from "@/components/iris/blocks/sign-in/sign-in";
 import { PermissionsMatrix } from "@/components/iris/permissions-matrix/permissions-matrix";
 import type { PermissionGrants } from "@/components/iris/permissions-matrix/permissions-matrix";
 import { Terminal } from "@/components/iris/terminal/terminal";
+import { Link } from "@/components/locale-link";
 
 const roles = [
 	{ id: "owner", label: "Owner" },

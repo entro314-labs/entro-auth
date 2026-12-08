@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import * as z from "zod";
+import { prefixedLanguages } from "../lib/i18n.ts";
 
 const metaSchema = z.object({
 	pages: z.array(z.string()),
@@ -11,6 +12,31 @@ const contentDirectories = process.argv.slice(2);
 if (contentDirectories.length === 0) contentDirectories.push("content/docs");
 
 const errors: string[] = [];
+
+/** A translation file (`page.el.mdx`, `meta.pl.json`); it belongs to the English file beside it. */
+const translationPattern = new RegExp(
+	`\\.(${prefixedLanguages.join("|")})\\.(mdx|json)$`,
+);
+
+/** A separator's label is translated; every other entry must match the English list exactly. */
+function comparableEntry(entry: string) {
+	return entry.startsWith("---") ? "---" : entry;
+}
+
+/** Each `meta.<lang>.json` replaces `meta.json` for its language, so it must list the same pages in the same order. */
+function validateTranslatedMeta(directory: string, pages: string[]) {
+	for (const lang of prefixedLanguages) {
+		const path = join(directory, `meta.${lang}.json`);
+		if (!existsSync(path)) continue;
+		const translated = metaSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+		const expected = pages.map(comparableEntry).join("\n");
+		if (translated.pages.map(comparableEntry).join("\n") !== expected) {
+			errors.push(
+				`${path}: pages differ from meta.json (only separator labels may be translated)`,
+			);
+		}
+	}
+}
 
 function isNavigationSyntax(entry: string) {
 	return (
@@ -44,6 +70,7 @@ function validateDirectory(directory: string) {
 
 	const meta = metaSchema.parse(JSON.parse(readFileSync(metaPath, "utf8")));
 	const pages = meta.pages;
+	validateTranslatedMeta(directory, pages);
 	const paths = pages.filter((entry) => !isNavigationSyntax(entry));
 	const mentioned = new Set(paths.map(getEntryPath));
 	const excluded = new Set(
@@ -62,6 +89,7 @@ function validateDirectory(directory: string) {
 
 	for (const item of readdirSync(directory, { withFileTypes: true })) {
 		if (item.name === "meta.json" || item.name === ".gitkeep") continue;
+		if (translationPattern.test(item.name)) continue;
 		const name = item.isDirectory()
 			? item.name
 			: item.name.replace(/\.mdx$/, "");

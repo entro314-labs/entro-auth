@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useChrome } from "@/components/i18n-provider";
 import { TableOfContents } from "@/components/iris/table-of-contents/table-of-contents";
 import type { TocHeading } from "@/components/iris/table-of-contents/table-of-contents";
 
@@ -12,9 +13,10 @@ export function DocsToc({
 	headings: TocHeading[];
 	children: ReactNode;
 }) {
+	const { docs: t } = useChrome();
 	if (headings.length === 0) return <>{children}</>;
 	return (
-		<TableOfContents headings={headings} label="On this page">
+		<TableOfContents headings={headings} label={t.onThisPage}>
 			{children}
 		</TableOfContents>
 	);

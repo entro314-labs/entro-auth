@@ -1,6 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { Link } from "@/components/locale-link";
 
 /**
  * One chapter of the landing page. Every chapter aligns cleanly to a two-column axis with zero
@@ -48,8 +48,11 @@ function ChipList({ chips }: { chips: readonly string[] }) {
 /** Renders a the landing page chapter in either `"pair"` or `"quadrant"` geometry. */
 export function LandingChapterSection({
 	chapter,
+	readDocs,
 }: {
 	chapter: LandingChapter;
+	/** The label of the link to the chapter's docs page. */
+	readDocs: string;
 }) {
 	const bandClass = chapter.tinted
 		? "scroll-mt-32 border-y border-line bg-surface/55 py-24 dark:bg-canvas/40 max-[900px]:py-16"
@@ -85,7 +88,7 @@ export function LandingChapterSection({
 									href={chapter.href}
 									className="flex w-fit items-center gap-1 text-label text-accent-ink no-underline hover:underline"
 								>
-									Read the docs
+									{readDocs}
 									<ArrowUpRight size={14} aria-hidden="true" />
 								</Link>
 							</div>
@@ -118,7 +121,7 @@ export function LandingChapterSection({
 									href={chapter.href}
 									className="flex w-fit items-center gap-1 text-label text-accent-ink no-underline hover:underline"
 								>
-									Read the docs
+									{readDocs}
 									<ArrowUpRight size={14} aria-hidden="true" />
 								</Link>
 							</div>

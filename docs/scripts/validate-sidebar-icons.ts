@@ -12,6 +12,7 @@ import { pageIcons as pageIconRegistry } from "../components/icons/pages.tsx";
 import { pluginIcons } from "../components/icons/plugins.tsx";
 import { sectionIcons as sectionIconRegistry } from "../components/icons/sections.tsx";
 import { docsVersionSources } from "../lib/docs-version-sources.ts";
+import { prefixedLanguages } from "../lib/i18n.ts";
 
 const sectionMetaSchema = z.object({
 	title: z.string(),
@@ -56,11 +57,17 @@ function renderIcon(key: string, source: string) {
 	return renderToStaticMarkup(createElement(Icons[key]));
 }
 
+/** Translations (`page.el.mdx`, `meta.pl.json`) repeat the English file's icon, so they are not counted again. */
+const translationPattern = new RegExp(
+	`\\.(${prefixedLanguages.join("|")})\\.(mdx|json)$`,
+);
+
 function getFiles(directory: string, fileName: string): string[] {
 	const files: string[] = [];
 	for (const item of readdirSync(directory, { withFileTypes: true })) {
 		const path = join(directory, item.name);
 		if (item.isDirectory()) files.push(...getFiles(path, fileName));
+		else if (translationPattern.test(item.name)) continue;
 		else if (item.name === fileName || item.name.endsWith(fileName)) {
 			files.push(path);
 		}

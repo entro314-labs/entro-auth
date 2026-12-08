@@ -1,9 +1,9 @@
 "use client";
 
 import { MotionConfig } from "motion/react";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { Link } from "@/components/locale-link";
 
 import { useHoverTimeline } from "./use-hover-timeline";
 import type { TimelineState } from "./use-hover-timeline";

@@ -7,11 +7,18 @@ import remarkMdx from "remark-mdx";
 import { visit } from "unist-util-visit";
 import { docsVersionSources } from "../lib/docs-version-sources.ts";
 import { docsVersions, versionedDocsHref } from "../lib/docs-versions.ts";
+import type { Lang } from "../lib/i18n.ts";
+import { i18n, localizePath, prefixedLanguages } from "../lib/i18n.ts";
 import { scopeMarkdownLinks } from "../lib/markdown-links.ts";
 
 const routeEntries: NonNullable<PopulateParams[string]> = [];
+const localizedRouteEntries: NonNullable<PopulateParams[string]> = [];
 const files: FileObject[] = [];
 const markdownParser = remark().use(remarkMdx);
+/** A translation file's language suffix: `introduction.el.mdx`. */
+const translationPattern = new RegExp(
+	`\\.(${prefixedLanguages.join("|")})(?=\\.mdx$)`,
+);
 
 interface MarkdownNode {
 	type: string;
@@ -44,7 +51,10 @@ function getHeadingIds(content: string) {
 	const headings: string[] = [];
 	const tree = markdownParser.parse(content);
 	visit(tree, "heading", (node) => {
-		headings.push(slug(getNodeText(node)));
+		// A translated heading keeps its English anchor as `## Text [#anchor]` (content/TRANSLATING.md).
+		const text = getNodeText(node);
+		const customId = /\s*\[#([^\]]+)\]\s*$/.exec(text);
+		headings.push(customId?.[1] ?? slug(text));
 	});
 	visit(tree, ["mdxJsxFlowElement", "mdxJsxTextElement"] as const, (node) => {
 		if (!node.name || !/^h[1-6]$/.test(node.name)) return;
@@ -87,29 +97,47 @@ for (const version of docsVersions) {
 			`${contentDirectory}: no MDX files found. Run sync-versions first.`,
 		);
 	}
+	/** Heading ids of each page in each language, by its slug; English fills in for untranslated pages. */
+	const pages = new Map<string, Map<Lang, string[]>>();
 	for (const filePath of mdxFiles) {
+		const translation = translationPattern.exec(filePath);
+		const lang: Lang =
+			prefixedLanguages.find((code) => code === translation?.[1]) ??
+			i18n.defaultLanguage;
 		const segments = relative(contentDirectory, filePath)
+			.replace(translationPattern, "")
 			.replace(/\.mdx$/, "")
 			.split(/[\\/]/);
 		if (segments[0] === "examples") continue;
 		if (segments.at(-1) === "index") segments.pop();
 
 		const canonicalUrl = `/docs/${segments.join("/")}`.replace(/\/$/, "");
-		const url = versionedDocsHref(canonicalUrl, version);
+		const url = localizePath(versionedDocsHref(canonicalUrl, version), lang);
 		const rawContent = readFileSync(filePath, "utf8");
-		const versionedContent =
-			version.id !== "latest"
-				? scopeMarkdownLinks(rawContent, version)
-				: rawContent;
-		const content = normalizeTrailingSlashAnchors(versionedContent);
-
-		routeEntries.push({
-			value: {
-				slug: version.id !== "latest" ? [version.id, ...segments] : segments,
-			},
-			hashes: getHeadingIds(rawContent),
-		});
+		const content = normalizeTrailingSlashAnchors(
+			scopeMarkdownLinks(rawContent, version, lang),
+		);
+		const slug = version.id !== "latest" ? [version.id, ...segments] : segments;
+		const key = slug.join("/");
+		const byLang = pages.get(key) ?? new Map<Lang, string[]>();
+		byLang.set(lang, getHeadingIds(rawContent));
+		pages.set(key, byLang);
+		if (lang === i18n.defaultLanguage) {
+			routeEntries.push({ value: { slug }, hashes: byLang.get(lang) });
+		}
 		files.push({ path: filePath, content, url });
+	}
+	// Every page exists in every language: translated, or the English page with a notice.
+	for (const [key, byLang] of pages) {
+		const english = byLang.get(i18n.defaultLanguage);
+		if (!english)
+			throw new Error(`docs/${key}: a translation without an English page`);
+		for (const lang of prefixedLanguages) {
+			localizedRouteEntries.push({
+				value: { lang, slug: key === "" ? [] : key.split("/") },
+				hashes: byLang.get(lang) ?? english,
+			});
+		}
 	}
 }
 
@@ -117,7 +145,24 @@ const scanned = await scanURLs({
 	preset: "next",
 	cwd: process.cwd(),
 	populate: {
-		"docs/[[...slug]]": routeEntries,
+		"(en)/docs/[[...slug]]": routeEntries,
+		"[lang]/docs/[[...slug]]": localizedRouteEntries,
+		...Object.fromEntries(
+			[
+				"[lang]",
+				"[lang]/(site)",
+				"[lang]/(site)/blog",
+				"[lang]/(site)/changelog",
+				"[lang]/(site)/community",
+				"[lang]/(site)/enterprise",
+				"[lang]/(site)/legal",
+				"[lang]/(site)/pricing",
+				"[lang]/(site)/products",
+			].map((route) => [
+				route,
+				prefixedLanguages.map((lang) => ({ value: { lang } })),
+			]),
+		),
 	},
 });
 
@@ -133,6 +178,7 @@ printErrors(
 		checkRelativePaths: "as-url",
 		whitelist: (url) =>
 			url === "/docs" ||
+			prefixedLanguages.some((lang) => url === `/${lang}/docs`) ||
 			url === "/dashboard" ||
 			url === "/llms.txt" ||
 			url.startsWith("chrome://"),

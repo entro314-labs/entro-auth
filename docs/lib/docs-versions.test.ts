@@ -43,4 +43,23 @@ describe("documentation versions", () => {
 			"/docs/plugins/username",
 		);
 	});
+
+	it("keeps links in the language being read", () => {
+		expect(scopeDocsHref("/docs/plugins/username", latestVersion, "el")).toBe(
+			"/el/docs/plugins/username",
+		);
+		expect(scopeDocsHref("/docs#install", latestVersion, "pl")).toBe(
+			"/pl/docs#install",
+		);
+		expect(scopeDocsHref("/pricing", latestVersion, "pl")).toBe("/pl/pricing");
+		// Anchors, external links, the shared llms.txt and explicit cross-language links stay as written.
+		expect(scopeDocsHref("#usage", latestVersion, "el")).toBe("#usage");
+		expect(scopeDocsHref("https://example.com", latestVersion, "el")).toBe(
+			"https://example.com",
+		);
+		expect(scopeDocsHref("/llms.txt", latestVersion, "el")).toBe("/llms.txt");
+		expect(scopeDocsHref("/pl/docs/basic-usage", latestVersion, "el")).toBe(
+			"/pl/docs/basic-usage",
+		);
+	});
 });

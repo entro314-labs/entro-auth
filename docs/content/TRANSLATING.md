@@ -1,0 +1,162 @@
+# Translating the docs
+
+The docs site is served in English (default, no URL prefix), Greek (`/el/...`) and Polish (`/pl/...`). This file is the
+contract every translation follows. English stays the source of truth: change the English page first, then its
+translations.
+
+## Files
+
+Translations are sibling files next to the English one, named with the language code before the extension:
+
+| English                         | Greek                              | Polish                             |
+| ------------------------------- | ---------------------------------- | ---------------------------------- |
+| `content/docs/installation.mdx` | `content/docs/installation.el.mdx` | `content/docs/installation.pl.mdx` |
+| `content/docs/plugins/2fa.mdx`  | `content/docs/plugins/2fa.el.mdx`  | `content/docs/plugins/2fa.pl.mdx`  |
+| `content/docs/meta.json`        | `content/docs/meta.el.json`        | `content/docs/meta.pl.json`        |
+
+* Never rename or move a file in a translation. The slug, and so the URL, comes from the English file name.
+* A `meta.<lang>.json` **replaces** `meta.json` for that language, it does not merge. Copy the whole English file
+  (`title`, `icon`, `root`, `pagesIndex`, `pages`) and translate only `title` and the separator labels
+  (`"---Social Sign-On---"` becomes `"---Logowanie przez dostawców---"`). Keep every page entry, link entry,
+  `"..."` and `"!index"` exactly as in English, in the same order. When the English `pages` list changes,
+  update every `meta.<lang>.json` beside it.
+* Frontmatter: translate `title` and `description` (and `sidebarTitle` when the page has one). Keep every other key
+  as it is.
+
+## How a missing translation is shown
+
+Every docs page exists in every language. When `page.<lang>.mdx` does not exist, `/<lang>/docs/<page>` shows the
+English content with a notice in the reader's language ("This page is not translated yet") and a link to the English
+page. The sidebar, breadcrumbs, previous/next links, search and links inside the page still stay in the reader's
+language. Such a page is not listed in the sitemap or the language's `llms.txt`, its canonical URL is the English
+page and its hreflang alternates name English only.
+
+So a page can be translated on its own, at any time, and nothing has to be done to "enable" it: adding the file is
+enough.
+
+## What never gets translated
+
+* Code: code blocks, inline code, file names, paths, imports, shell commands, JSON/YAML keys and values.
+  Comments inside code blocks also stay in English, so the code matches the English page and the packages.
+* API names: `entroAuth()`, `authClient.signIn.email()`, plugin functions (`twoFactor()`, `organization()`),
+  option keys (`emailAndPassword`, `trustedOrigins`), types, endpoint paths (`/api/auth/sign-in/email`), hook names.
+* Package names and CLI commands: `@entro314labs/entro-auth`, `npx @entro314labs/entro-auth-cli@latest migrate`.
+* Error codes (`INVALID_EMAIL_OR_PASSWORD`), HTTP methods and status codes, environment variable names
+  (`ENTRO_AUTH_SECRET`).
+* Product and brand names: Entro Auth, Entro Auth Infrastructure, Iris UI, OpsisID, CapyDB, Drizzle, Prisma, Next.js,
+  Cloudflare Workers, GitHub, and so on.
+* MDX component names and their props (`<Tabs items={...}>`, `<Callout type="warn">`, `<Step>`). Translate the
+  text a component shows (a `<Tab value="...">` label that is prose, callout bodies), never the attribute names.
+* Standards and protocol names: OAuth 2.1, OpenID Connect, SAML, PKCE, JWT, JWKS, WebAuthn, CSRF, SSO, RBAC, SCIM.
+
+## Links and headings
+
+* Write internal links exactly as in English: `[the CLI](/docs/concepts/cli)`. Do not add `/el` or `/pl`; the site
+  keeps links in the reader's language when it renders the page, the `.md` copy and the `llms.txt` index.
+* Keep every heading's English anchor, so links to `#section` work in every language and from English fallback
+  pages. Write the English slug after the translated heading:
+
+  ```mdx
+  ## Konfiguracja bazy danych [#configure-database]
+  ```
+
+  The slug is the one the English heading produces (lower case, spaces to `-`, punctuation dropped). Headings
+  inside `<Step>` blocks follow the same rule.
+
+## Tone
+
+* **Greek: plural of politeness** (`εσείς`: "Εγκαταστήστε το πακέτο", "Μπορείτε να…"). Greek developer documentation
+  and product UI (operating systems, cloud consoles, the large documentation sites) address the reader in the polite
+  plural; the singular reads as casual or as a direct translation. Use the imperative for steps and present tense for
+  descriptions; keep sentences short.
+* **Polish: second person singular, without capitals** ("Zainstaluj pakiet", "możesz", "twoja aplikacja"). Current
+  Polish developer documentation and developer tools speak to the reader directly with "ty"; the formal "Pan/Pani" is
+  stiff in technical text and impersonal forms ("należy zainstalować") make step lists hard to follow. Do not
+  capitalise "Ty/Twój" (that is letter style, not documentation style).
+* Both: neutral and factual, no marketing tone. Translate meaning, not word order. Prefer the term developers in that
+  language actually use, even when it is the English word (see the table).
+* Greek: use Greek quotation marks « » for prose quotes, keep `code` in backticks. Polish: use „ ” for prose quotes.
+* Numbers: Greek `10.000` and `0,5`; Polish `10 000` (non-breaking space) and `0,5`. Prices stay in US dollars and
+  keep the dollar notation (`$0.001`, `$20`), as they are written on the invoice. Inside code nothing changes.
+
+## Terminology
+
+Use these terms consistently. "(EN)" means keep the English word, written in Latin script; inflect it only where the
+language needs to (Polish: `tokenu`, `endpointu`; Greek keeps English words indeclinable with the neuter article:
+`το token`, `τα tokens`).
+
+| English                       | Greek (el)                                | Polish (pl)                                     |
+| ----------------------------- | ----------------------------------------- | ----------------------------------------------- |
+| authentication                | έλεγχος ταυτότητας                        | uwierzytelnianie                                |
+| authorization                 | εξουσιοδότηση                             | autoryzacja                                     |
+| session                       | συνεδρία                                  | sesja                                           |
+| sign in (noun / verb)         | σύνδεση / συνδεθείτε                      | logowanie / zaloguj się                         |
+| sign up (noun / verb)         | εγγραφή / εγγραφείτε                      | rejestracja / zarejestruj się                   |
+| sign out                      | αποσύνδεση                                | wylogowanie                                     |
+| user / account                | χρήστης / λογαριασμός                     | użytkownik / konto                              |
+| password                      | κωδικός πρόσβασης                         | hasło                                           |
+| passkey                       | κλειδί πρόσβασης (passkey)                | klucz dostępu (passkey)                         |
+| two-factor authentication     | έλεγχος ταυτότητας δύο παραγόντων (2FA)   | uwierzytelnianie dwuskładnikowe (2FA)           |
+| one-time code / OTP           | κωδικός μίας χρήσης (OTP)                 | kod jednorazowy (OTP)                           |
+| magic link                    | magic link (EN)                           | magic link (EN)                                 |
+| social sign-in                | σύνδεση μέσω παρόχων (κοινωνικών δικτύων) | logowanie przez dostawców społecznościowych     |
+| organization                  | οργανισμός                                | organizacja                                     |
+| team / member / role          | ομάδα / μέλος / ρόλος                     | zespół / członek / rola                         |
+| permission                    | δικαίωμα                                  | uprawnienie                                     |
+| invitation                    | πρόσκληση                                 | zaproszenie                                     |
+| provider                      | πάροχος                                   | dostawca                                        |
+| identity provider             | πάροχος ταυτότητας                        | dostawca tożsamości                             |
+| plugin                        | plugin (EN), πληθ. τα plugins             | wtyczka                                         |
+| adapter                       | adapter (EN)                              | adapter                                         |
+| database / schema / table     | βάση δεδομένων / σχήμα / πίνακας          | baza danych / schemat / tabela                  |
+| migration                     | migration (EN), «εκτελέστε τα migrations» | migracja                                        |
+| token / access token          | token (EN) / access token (EN)            | token / token dostępu                           |
+| API key                       | κλειδί API                                | klucz API                                       |
+| secret                        | μυστικό (secret)                          | sekret                                          |
+| endpoint                      | endpoint (EN)                             | endpoint                                        |
+| route / route handler         | διαδρομή / route handler (EN)             | trasa / route handler (EN)                      |
+| middleware                    | middleware (EN)                           | middleware (EN)                                 |
+| client (auth client)          | client (EN)                               | klient                                          |
+| server                        | διακομιστής                               | serwer                                          |
+| cookie                        | cookie (EN)                               | plik cookie                                     |
+| hook                          | hook (EN)                                 | hook                                            |
+| callback URL                  | callback URL (EN)                         | adres callback (callback URL)                   |
+| redirect                      | ανακατεύθυνση                             | przekierowanie                                  |
+| rate limit                    | όριο αιτημάτων (rate limit)               | limit żądań (rate limit)                        |
+| environment variable          | μεταβλητή περιβάλλοντος                   | zmienna środowiskowa                            |
+| email verification            | επαλήθευση email                          | weryfikacja adresu e-mail                       |
+| framework                     | framework (EN)                            | framework                                       |
+| documentation / docs          | τεκμηρίωση                                | dokumentacja                                    |
+| self-hosted                   | αυτοφιλοξενούμενο (self-hosted)           | self-hosted (we własnej infrastrukturze)        |
+| dashboard                     | dashboard (EN)                            | panel                                           |
+| audit log                     | audit log (EN)                            | log audytu                                      |
+| log drain                     | log drain (EN)                            | przekazywanie logów (log drain)                 |
+| security detection            | ανίχνευση απειλών                         | wykrywanie zagrożeń                             |
+| directory sync                | συγχρονισμός καταλόγων                    | synchronizacja katalogów                        |
+| self-service SSO              | SSO με αυτοεξυπηρέτηση                    | samoobsługowe SSO                               |
+| transactional email           | email συναλλαγών                          | e-mail transakcyjny                             |
+| plan (pricing)                | πακέτο                                    | plan                                            |
+| custom (pricing)              | κατά συμφωνία                             | indywidualnie                                   |
+| post-quantum                  | μετα-κβαντικός                            | postkwantowy                                    |
+| impersonation                 | ανάληψη ταυτότητας χρήστη                 | podszywanie się pod użytkownika (impersonation) |
+| claim (in a token or cookie)  | claim (EN)                                | claim                                           |
+| changelog / release           | αρχείο αλλαγών / έκδοση                   | lista zmian / wydanie                           |
+| pre-release                   | προέκδοση                                 | wersja przedpremierowa                          |
+| guide                         | οδηγός                                    | przewodnik                                      |
+| instance, base URL, base path | instance, base URL, base path (EN)        | instancja, base URL, base path (EN)             |
+
+When a term is missing here, look at how the already translated pages say it, then add it to this table in the same
+change.
+
+## Checks before committing
+
+From `docs/`:
+
+```bash
+node scripts/validate-meta.ts content/docs
+node scripts/validate-links.ts
+pnpm vitest run
+```
+
+`validate-meta` checks that every `meta.<lang>.json` lists the same pages as `meta.json`; `validate-links` checks the
+links and `[#anchor]` headings of translated pages as well as English ones.

@@ -7,10 +7,10 @@ export const site = {
 	companyUrl: "https://entro314.com",
 } as const;
 
-/** The main navigation, shared by the header and the footer. */
+/** The main navigation of the header; the labels are in each dictionary under `header.nav`. */
 export const mainNav = [
-	{ value: "docs", label: "Docs", href: "/docs/introduction" },
-	{ value: "plugins", label: "Plugins", href: "/docs/plugins" },
-	{ value: "changelog", label: "Changelog", href: "/changelog" },
-	{ value: "community", label: "Community", href: "/community" },
+	{ value: "docs", href: "/docs/introduction" },
+	{ value: "plugins", href: "/docs/plugins" },
+	{ value: "changelog", href: "/changelog" },
+	{ value: "community", href: "/community" },
 ] as const;

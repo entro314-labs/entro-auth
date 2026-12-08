@@ -2,13 +2,14 @@
 
 import type { Folder, Item, Node, Root } from "fumadocs-core/page-tree";
 import { ChevronRight } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
-import { usePageTree } from "@/app/docs/provider";
+import { usePageTree } from "@/components/docs/provider";
+import { useChrome } from "@/components/i18n-provider";
 import { Badge } from "@/components/iris/badge/badge";
 import { cn } from "@/components/iris/lib/utils";
+import { Link } from "@/components/locale-link";
 
 interface Section {
 	id: string;
@@ -18,13 +19,13 @@ interface Section {
 }
 
 /** Root pages form the first section ("Get started"); each root folder is a section of its own. */
-function getSections(tree: Root): Section[] {
+function getSections(tree: Root, rootName: string): Section[] {
 	const loose = tree.children.filter((node) => node.type !== "folder");
 	const sections: Section[] = [];
 	if (loose.length > 0)
 		sections.push({
 			id: "root",
-			name: tree.name ?? "Get started",
+			name: tree.name ?? rootName,
 			children: loose,
 		});
 	for (const node of tree.children) {
@@ -56,7 +57,8 @@ function contains(node: Node | Section, pathname: string): boolean {
 export function DocsSidebar({ onNavigate }: { onNavigate?: () => void }) {
 	const tree = usePageTree();
 	const pathname = usePathname() ?? "/docs";
-	const sections = getSections(tree);
+	const { docs: t } = useChrome();
+	const sections = getSections(tree, t.getStarted);
 	const ref = useRef<HTMLElement>(null);
 
 	// Bring the current page into view when the sidebar first renders.
@@ -67,7 +69,7 @@ export function DocsSidebar({ onNavigate }: { onNavigate?: () => void }) {
 	}, []);
 
 	return (
-		<nav ref={ref} aria-label="Documentation" className="grid gap-1 pb-10">
+		<nav ref={ref} aria-label={t.navigation} className="grid gap-1 pb-10">
 			{sections.map((section, index) => (
 				<SidebarSection
 					key={section.id}
@@ -209,6 +211,7 @@ function FolderNode({
 		if (active) setOpen(true);
 	}, [active]);
 	const children = folder.children.filter((node) => node !== folder.index);
+	const { docs: t } = useChrome();
 	return (
 		<div>
 			<div className="flex items-center">
@@ -229,7 +232,7 @@ function FolderNode({
 					type="button"
 					aria-expanded={open}
 					aria-controls={id}
-					aria-label={open ? "Collapse" : "Expand"}
+					aria-label={open ? t.collapse : t.expand}
 					onClick={() => setOpen((value) => !value)}
 					className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-control text-ink-3 hover:bg-hover hover:text-ink"
 				>

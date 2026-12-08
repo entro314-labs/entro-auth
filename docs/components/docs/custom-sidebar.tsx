@@ -6,10 +6,10 @@ import type {
 	Separator as PageTreeSeparator,
 } from "fumadocs-core/page-tree";
 import { useSearchContext } from "fumadocs-ui/contexts/search";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { FC, ReactNode } from "react";
 import { useState } from "react";
+import { Link } from "@/components/locale-link";
 
 // ─── Item ───────────────────────────────────────────────────────────────────
 
