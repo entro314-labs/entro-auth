@@ -19,6 +19,7 @@
       "@entro314labs/entro-auth-tanstack-start",
       "@entro314labs/entro-auth-iris",
       "@entro314labs/entro-auth-cimd",
+      "@entro314labs/entro-auth-dbsc",
       "@entro314labs/entro-auth-drizzle-adapter",
       "@entro314labs/entro-auth-expo",
       "@entro314labs/entro-auth-i18n",
