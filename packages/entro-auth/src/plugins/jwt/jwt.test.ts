@@ -286,13 +286,18 @@ describe("jwt", async () => {
 				alg: "ES512",
 			},
 		},
+		/**
+		 * `n` lengths are the base64url form of a 3072-bit modulus.
+		 *
+		 * @see https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57pt1r5.pdf
+		 */
 		{
 			keyPairConfig: {
 				alg: "PS256",
 			},
 			expectedOutcome: {
 				ec: "RSA",
-				length: 342,
+				length: 512,
 				alg: "PS256",
 			},
 		},
@@ -302,7 +307,7 @@ describe("jwt", async () => {
 			},
 			expectedOutcome: {
 				ec: "RSA",
-				length: 342,
+				length: 512,
 				alg: "RS256",
 			},
 		},
@@ -1365,4 +1370,22 @@ describe("jwt - a token that could not be checked is not a token that was refuse
 			expect.stringMatching(/issuer.*https:\/\/elsewhere\.example\//),
 		);
 	});
+});
+
+/**
+ * @see https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57pt1r5.pdf
+ */
+it.each<[JWKOptions, number]>([
+	[{ alg: "RS256" }, 3072],
+	[{ alg: "PS256", modulusLength: undefined }, 3072],
+	[{ alg: "RS256", modulusLength: 2048 }, 2048],
+])("generates %o with a %i-bit modulus", async (keyPairConfig, bits) => {
+	const { publicWebKey } = await generateExportedKeyPair({
+		jwks: {
+			keyPairConfig,
+		},
+	});
+	expect(Buffer.from(publicWebKey.n ?? "", "base64url").byteLength * 8).toBe(
+		bits,
+	);
 });
