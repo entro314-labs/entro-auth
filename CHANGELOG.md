@@ -22,6 +22,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - Core utils: `createOTP` takes `hash: "SHA-256" | "SHA-512"` beside the default SHA-1, for codes and the authenticator URL's `algorithm`; other names throw. From better-auth/utils 0.5.2.
 - Core utils: `rsa.generateSigningKeyPair` and `rsa.importKey(jwk, "sign" | "verify")` give the RSA-PSS keys `rsa.sign` and `rsa.verify` need, and RSA keys can be 3072 bits. From better-auth/utils 0.5.2.
 - Core utils: `@entro314labs/entro-auth-core/utils/ml-kem`, post-quantum key encapsulation (ML-KEM-768, ML-KEM-1024) on the runtime's Web Crypto API. From better-auth/utils 0.5.3.
+- Core utils: `@entro314labs/entro-auth-core/utils/ml-dsa`, post-quantum signatures (ML-DSA-44, -65, -87) with `AKP` JWK import, on the runtime's Web Crypto API. From better-auth/utils 0.5.3.
 
 ### Changed
 
