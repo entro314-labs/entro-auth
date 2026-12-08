@@ -191,7 +191,7 @@ export const jwt = <O extends JwtOptions>(options?: O) => {
 																pub: {
 																	type: "string",
 																	description:
-																		"Public key for ML-DSA keys (base64url-encoded)",
+																		"Public key for AKP keys such as ML-DSA (base64url-encoded)",
 																	nullable: true,
 																},
 															},

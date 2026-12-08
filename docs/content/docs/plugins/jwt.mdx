@@ -498,6 +498,8 @@ jwt({
 })
 ```
 
+With an ML-DSA key, each cookie cache value is larger than one 4 KB cookie, so Entro Auth splits it across several `session_data` cookies. With `ML-DSA-87` the `Cookie` request header grows to about 7.4 KB, close to the 8 KB per-header limit some proxies apply by default. To keep the cookie smaller, leave `sessionCookieCache` off and set `session.cookieCache.strategy` to `"compact"` or `"jwe"`.
+
 ### Algorithm of the Key Pair
 
 The algorithm used for the generation of the key pair. The default is **ML-DSA-65** on a runtime that supports [ML-DSA](#ml-dsa-44-ml-dsa-65-ml-dsa-87), and **EdDSA** with the **Ed25519** curve elsewhere, with a warning at start-up. Set `keyPairConfig` to choose one yourself. Below are the available options:
@@ -515,16 +517,26 @@ jwt({
 
 #### EdDSA
 
-* **Default Curve**: `Ed25519`
 * **Optional Property**: `crv`
-  * Available options: `Ed25519`, `Ed448`
+  * Available options: `Ed25519`
   * Default: `Ed25519`
 
 #### ES256
 
+* ECDSA with the P-256 curve
 * No additional properties
 
-#### RSA256
+#### ES384
+
+* ECDSA with the P-384 curve
+* No additional properties
+
+#### ES512
+
+* ECDSA with the P-521 curve
+* No additional properties
+
+#### RS256
 
 * **Optional Property**: `modulusLength`
   * Expects a number
@@ -536,14 +548,9 @@ jwt({
   * Expects a number
   * Default: `2048`
 
-#### ECDH-ES
+#### ML-DSA-44, ML-DSA-65, ML-DSA-87
 
-* **Optional Property**: `crv`
-  * Available options: `P-256`, `P-384`, `P-521`
-  * Default: `P-256`
-
-#### ES512
-
+* ML-DSA post-quantum signatures (FIPS 204), published in the JWKS as `AKP` keys (RFC 9964)
 * No additional properties
 
 #### ML-DSA-44, ML-DSA-65, ML-DSA-87
@@ -565,6 +572,23 @@ jwt({
   }
 })
 ```
+
+The three parameter sets go from smallest to strongest. Deployments that follow NSA CNSA 2.0 or the Australian ISM should use `ML-DSA-87`.
+
+ML-DSA keys and signatures are larger than classical ones. The example `/token` sizes depend on the payload, which includes the full session user by default or the claims you return from `definePayload`.
+
+| `alg`       | Public key in the JWKS | Signature | JWT from `/token` |
+| ----------- | ---------------------- | --------- | ----------------- |
+| `EdDSA`     | 0.1 KB                 | 0.1 KB    | 0.6 KB            |
+| `ML-DSA-44` | 1.8 KB                 | 3.2 KB    | 3.8 KB            |
+| `ML-DSA-65` | 2.6 KB                 | 4.4 KB    | 4.9 KB            |
+| `ML-DSA-87` | 3.5 KB                 | 6.2 KB    | 6.7 KB            |
+
+When the [OAuth provider](/docs/plugins/oauth-provider) signs ID tokens with an ML-DSA key, it computes the `at_hash` claim with SHAKE256, as the [OpenID Connect Token Hash Algorithms draft](https://openid.net/specs/openid-connect-token-hash-algorithms-1_0.html#section-2) specifies. Relying parties that check `at_hash` must support that digest.
+
+<Callout>
+  Some JWKS libraries reject the whole key set when it contains a key type they don't recognize, which also stops them from verifying tokens signed by your other keys. Before you add an ML-DSA key, check that the services verifying your tokens accept `AKP` keys.
+</Callout>
 
 ### Disable private key encryption
 
