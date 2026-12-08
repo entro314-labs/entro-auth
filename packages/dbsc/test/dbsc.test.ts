@@ -9,7 +9,8 @@ import { getTestInstance } from "@entro314labs/entro-auth/test";
 import type { CryptoKey, JWK } from "jose";
 import { CompactSign, exportJWK, generateKeyPair } from "jose";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dbsc } from "../src";
+import { DBSC_ERROR_CODES, dbsc } from "../src";
+import * as clientEntry from "../src/client";
 
 const BASE = "http://localhost:3000/api/auth";
 const ORIGIN = "http://localhost:3000";
@@ -905,5 +906,13 @@ describe("dbsc", () => {
 				},
 			}),
 		).rejects.toThrow(/crossSubDomainCookies/);
+	});
+});
+
+describe("dbsc error codes", () => {
+	it("are exported from the client entry and carried by both plugins", () => {
+		expect(clientEntry.DBSC_ERROR_CODES).toBe(DBSC_ERROR_CODES);
+		expect(clientEntry.dbscClient().$ERROR_CODES).toBe(DBSC_ERROR_CODES);
+		expect(dbsc().$ERROR_CODES).toBe(DBSC_ERROR_CODES);
 	});
 });
