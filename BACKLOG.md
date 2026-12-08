@@ -52,6 +52,10 @@ Taken, each as its own commit renamed by the script: projectScopedOptionalPeers 
 
 Kept as this fork has it: upstream's ML-DSA JWT keys (#13098) and its passkey `supportedAlgorithmIDs` and SimpleWebAuthn 14 (#13123, #13125) duplicate what is here; the validation of the algorithm list was ported onto this fork's `registration.algorithms`. Superseded by this repository's own bumps: #13032, #13089. Not this fork's: release commits, CI, the `@better-auth/utils` bumps (vendored here, see "Vendored upstream packages").
 
+Upstream's OAuth provider token series, open pull requests by gustavovalverde, ported in order as one commit each:
+
+- #12653 (head `09709a32d`, a draft upstream): `auth.api.signJWT` takes `header` (`typ` and `cty` only), `signingKeyId` and `signingAlgorithm`. The algorithm list is this fork's, ML-DSA and ES384 included, with a typecheck guard against drift from `JWSAlgorithms`; the changeset is `minor` (new API) where upstream's is `patch`.
+
 ## Device bound sessions (ported 2026-12-08)
 
 `packages/dbsc` and the `validateSession` plugin option come from upstream's pull request #12420, read at `38b038ab0` while it was still open. Where this fork differs from it:
