@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { admin } from "../plugins/admin";
 import { organization } from "../plugins/organization";
 import { getTestInstance } from "../test-utils/test-instance";
 
@@ -158,5 +159,50 @@ describe("auth.api.$asUser", async () => {
 			{ method: "GET" },
 		);
 		expect(response.status).toBe(401);
+	});
+});
+
+describe("auth.api.$asUser and validateSession", () => {
+	it("refuses a banned user until the ban expires", async () => {
+		const { auth, db, signInWithTestUser } = await getTestInstance({
+			plugins: [admin()],
+		});
+		const { user } = await signInWithTestUser();
+		await db.update({
+			model: "user",
+			where: [{ field: "id", value: user.id }],
+			update: { banned: true, banExpires: new Date(Date.now() + 60_000) },
+		});
+		const error = await rejection(auth.api.$asUser(user.id).getSession({}));
+		expect(error.body?.code).toBe("UNAUTHORIZED");
+
+		await db.update({
+			model: "user",
+			where: [{ field: "id", value: user.id }],
+			update: { banExpires: new Date(Date.now() - 60_000) },
+		});
+		const session = await auth.api.$asUser(user.id).getSession({});
+		expect(session?.user.id).toBe(user.id);
+	});
+
+	it("refuses a user any plugin's validateSession rejects", async () => {
+		const rejected = new Set<string>();
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [
+				{
+					id: "test-session-gate",
+					validateSession: ({ session }) => !rejected.has(session.userId),
+				},
+			],
+		});
+		const { user } = await signInWithTestUser();
+		expect((await auth.api.$asUser(user.id).getSession({}))?.user.id).toBe(
+			user.id,
+		);
+		rejected.add(user.id);
+		const error = await rejection(
+			auth.api.$asUser(user.id).updateUser({ body: { name: "No" } }),
+		);
+		expect(error.body?.code).toBe("UNAUTHORIZED");
 	});
 });

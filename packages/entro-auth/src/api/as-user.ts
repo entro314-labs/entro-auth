@@ -1,4 +1,5 @@
 import type { AuthContext } from "@entro314labs/entro-auth-core";
+import { createAuthMiddleware } from "@entro314labs/entro-auth-core/api";
 import {
 	APIError,
 	BASE_ERROR_CODES,
@@ -8,6 +9,7 @@ import { getSessionDefaultFields } from "../db/schema";
 import type { ActorSession } from "../utils/actor-session";
 import { getActor, registerActor, releaseActor } from "../utils/actor-session";
 import { getDate } from "../utils/date";
+import { isSessionAccepted } from "./routes/session";
 
 /**
  * The actor a call was given by `$asUser`, read from the `context` it passes
@@ -59,6 +61,22 @@ async function createActor(
 	return actor;
 }
 
+/**
+ * Puts an actor's session through every plugin's `validateSession`, as a
+ * session read from a cookie is, before its call runs: a plugin that rejects
+ * the user's sessions (the admin plugin, for a banned user) rejects the actor
+ * too. Refused as a request without a session is, with `UNAUTHORIZED`.
+ */
+const acceptActor = createAuthMiddleware(async (ctx) => {
+	const actor = ctx.context.session;
+	if (!actor || !(await isSessionAccepted(ctx, actor))) {
+		throw APIError.from("UNAUTHORIZED", {
+			message: "Unauthorized",
+			code: "UNAUTHORIZED",
+		});
+	}
+});
+
 type APIMethod = (input?: Record<string, unknown>) => Promise<unknown>;
 
 function isAPIMethod(value: unknown): value is APIMethod {
@@ -80,8 +98,16 @@ export function withAsUser(
 		for (const [key, method] of Object.entries(api)) {
 			if (!isAPIMethod(method)) continue;
 			view[key] = async (input) => {
-				const actor = await createActor(await authContext, userId);
+				const ctx = await authContext;
+				const actor = await createActor(ctx, userId);
 				try {
+					// Run as the dispatcher runs a hook: the input carries the context.
+					const gate = {
+						headers:
+							input?.headers instanceof Headers ? input.headers : new Headers(),
+						context: { ...ctx, session: actor },
+					};
+					await acceptActor(gate);
 					return await method({
 						...input,
 						context: { session: actor },
