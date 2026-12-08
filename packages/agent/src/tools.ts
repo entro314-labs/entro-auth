@@ -954,9 +954,9 @@ export interface AISDKToolsOptions {
  *
  * ```ts
  * import { generateText, jsonSchema } from "ai";
- * import { AgentAuthClient, getAgentAuthTools, toAISDKTools } from "@entro314labs/entro-auth-agent";
+ * import { createAgentAuthClient, getAgentAuthTools, toAISDKTools } from "@entro314labs/entro-auth-agent";
  *
- * const client = new AgentAuthClient();
+ * const client = createAgentAuthClient();
  * const tools = await toAISDKTools(getAgentAuthTools(client));
  *
  * const { text } = await generateText({

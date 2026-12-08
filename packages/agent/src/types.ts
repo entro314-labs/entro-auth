@@ -323,11 +323,11 @@ export interface ProviderInfo {
 	issuer?: string;
 }
 
-/** Options for creating the AgentAuthClient. */
+/** Options for `createAgentAuthClient`. */
 export interface AgentAuthClientOptions {
 	/**
 	 * Pluggable storage backend.
-	 * @default MemoryStorage
+	 * @default createMemoryStorage()
 	 */
 	storage?: Storage;
 	/**

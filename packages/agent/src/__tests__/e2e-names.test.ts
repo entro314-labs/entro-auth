@@ -30,8 +30,9 @@ describe("E2E: local agent names", () => {
 		}
 	});
 
-	it("AgentAuthClient produces the expected agent name", async () => {
-		const { AgentAuthClient, MemoryStorage } = await import("../index");
+	it("createAgentAuthClient produces the expected agent name", async () => {
+		const { createAgentAuthClient, createMemoryStorage } =
+			await import("../index");
 
 		const hostName = detectHostName();
 		const tool = detectTool();
@@ -80,7 +81,7 @@ describe("E2E: local agent names", () => {
 		};
 
 		// Pre-populate a provider config so we skip discovery
-		const storage = new MemoryStorage();
+		const storage = createMemoryStorage();
 		await storage.setProviderConfig("http://localhost:9999", {
 			version: "1.0",
 			issuer: "http://localhost:9999",
@@ -95,7 +96,7 @@ describe("E2E: local agent names", () => {
 			},
 		});
 
-		const clientWithStorage = new AgentAuthClient({
+		const clientWithStorage = createAgentAuthClient({
 			storage,
 			directoryUrl: null,
 			allowDirectDiscovery: true,
