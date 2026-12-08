@@ -41,6 +41,14 @@ What differs from the vendored commit, so a pick may conflict there:
 
 `scripts/entro-rename.mjs` maps the three names (`own`, `OWNED_PACKAGES`) in what upstream's monorepo still writes, so a sync brings `better-call` imports in as `@entro314labs/entro-auth-call`. Run on `upstream-base` on 2026-12-03, it left no import of the three packages and no better-call, better-fetch, utils or better-auth.com address in any of the 349 files that have one, except in CHANGELOGs, which are history, and the lockfile, which the sync regenerates. `upstream-renamed` was not regenerated with the new script: the next sync regenerates it anyway, and its "before" tree has to come from the new script too.
 
+## Upstream sync (2026-12-08)
+
+`main` holds Better Auth's `next` through `d29ccd3e7` (its 1.8.0-beta.13) and its `main` through `cbc23e279`. `upstream-base` is at `1408c3056` (next merged, the open pull requests #12864, #12912 and #12932 kept, main's ten newer commits picked); `upstream-renamed` is at `b74c4e726`, recorded with `git commit-tree` because the renamed tree names this fork's vendored fetch package, which upstream's tree lacks, so its workspace cannot install and its hooks cannot run.
+
+Taken, each as its own commit renamed by the script: projectScopedOptionalPeers (#13025), Node 26 as the default (#13031), community plugin docs (#13062, #13118, #13130, #13141, #13142), DPoP proof checked before refresh-token reuse detection (#13091, with the onTokenRevoked test), the CIMD Node transport fix (#13092), pre-1.7 keys keep their algorithm (#13094, through a `getKeyAlg` that falls back to this fork's `getStoredKeyAlg`), no configured `crv` on RSA keys in the JWKS (#13095), AKP private seeds refused in DPoP and client JWKs (#13127), ES384 and the SHAKE256/SHA-384 `at_hash` digests (#13098, without its ML-DSA half), per-client ID token signing algorithms (#13128, advertising this fork's ML-DSA-65 default), haveibeenpwned outside a request (#13136), vue SSR (#12866), revocation auth method `none` (#13135), the `at_hash` table refactor (#13143), 3072-bit RSA by default (#13145) and skipping unusable client JWKs (#13146, its tests adapted to this fork's ML-DSA client keys and issuer audience).
+
+Kept as this fork has it: upstream's ML-DSA JWT keys (#13098) and its passkey `supportedAlgorithmIDs` and SimpleWebAuthn 14 (#13123, #13125) duplicate what is here; the validation of the algorithm list was ported onto this fork's `registration.algorithms`. Superseded by this repository's own bumps: #13032, #13089. Not this fork's: release commits, CI, the `@better-auth/utils` bumps (vendored here, see "Vendored upstream packages").
+
 ## Upstream sync (2026-12-03)
 
 `main` holds Better Auth's `next` through `84f662321` (its 1.8.0-beta.12), plus #13027, #13047 and #13048 from its `main`.
