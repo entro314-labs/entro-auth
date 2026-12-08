@@ -1,0 +1,67 @@
+---
+icon: authenticationPolar
+title: Polar
+description: Konfiguracja i użycie dostawcy Polar.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Polar \[#get-your-polar-credentials]
+
+    Do logowania przez Polar musisz utworzyć klienta OAuth 2.0. Dane uwierzytelniające uzyskasz w [Polar User Settings](https://polar.sh/dashboard/account/developer).
+
+    1. Przejdź do [Polar User Settings](https://polar.sh/settings#oauth)
+
+    2. Kliknij „Create OAuth Client”
+
+    3. Wypełnij wymagane pola:
+       * **Application Name**: nazwa wyświetlana użytkownikom podczas autoryzacji
+       * **Client Type**: wybierz typ klienta odpowiedni dla twojej aplikacji
+       * **Redirect URIs**: w środowisku lokalnym ustaw `http://localhost:3000/api/auth/callback/polar`. W środowisku produkcyjnym ustaw `https://yourdomain.com/api/auth/callback/polar`. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj redirect URI.
+       * **Scopes**: wybierz uprawnienia potrzebne twojej aplikacji (domyślnie openid, profile i email)
+       * **Homepage URL**: główny adres URL twojej aplikacji
+
+    4. Opcjonalnie dodaj:
+       * logo aplikacji
+       * adres URL regulaminu
+       * adres URL polityki prywatności
+
+    5. Po utworzeniu klienta skopiuj Client ID i Client Secret do zmiennych środowiskowych. Przechowuj te dane uwierzytelniające w bezpiecznym miejscu.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            polar: { // [!code highlight]
+                clientId: process.env.POLAR_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.POLAR_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Polar \[#sign-in-with-polar]
+
+    Aby zalogować się przez Polar, użyj funkcji `signIn.social` udostępnianej przez klienta i ustaw `provider` na `polar`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient = createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "polar"
+        })
+    }
+    ```
+  </Step>
+</Steps>

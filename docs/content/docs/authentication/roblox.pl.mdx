@@ -1,0 +1,57 @@
+---
+icon: authenticationRoblox
+title: Roblox
+description: Konfiguracja i użycie dostawcy Roblox.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Roblox \[#get-your-roblox-credentials]
+
+    Dane uwierzytelniające Roblox uzyskasz w [Roblox Creator Hub](https://create.roblox.com/dashboard/credentials?activeTab=OAuthTab).
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/roblox`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+
+    <Callout type="info">
+      API Roblox nie udostępnia adresów e-mail. Entro Auth tworzy na podstawie stałego claimu `sub` użytkownika nieroutowalny adres `{sub}@roblox.placeholder.invalid`.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"  
+    import { entroAuth } from "@entro314labs/entro-auth" 
+
+    export const auth = entroAuth({
+        socialProviders: {
+            roblox: { // [!code highlight]
+                clientId: process.env.ROBLOX_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.ROBLOX_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Roblox \[#sign-in-with-roblox]
+
+    Aby zalogować się przez Roblox, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `roblox`.
+
+    ```ts title="auth-client.ts"  
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "roblox"
+        })
+    }
+    ```
+  </Step>
+</Steps>

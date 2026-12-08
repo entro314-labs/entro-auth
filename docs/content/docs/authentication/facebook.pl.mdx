@@ -1,0 +1,121 @@
+---
+icon: authenticationFacebook
+title: Facebook
+description: Konfiguracja i użycie dostawcy Facebook.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Facebook \[#get-your-facebook-credentials]
+
+    Do logowania przez Facebook potrzebujesz client ID i client secret. Uzyskasz je w [Facebook Developer Portal](https://developers.facebook.com/).
+    Wybierz swoją aplikację, przejdź do **App Settings > Basic** i znajdź następujące wartości:
+
+    * **App ID**: to twój `clientId`
+    * **App Secret**: to twój `clientSecret`.
+
+    <Callout type="warn">
+      Nie ujawniaj `clientSecret` w kodzie po stronie klienta (np. w aplikacjach frontendowych), ponieważ to poufna informacja.
+    </Callout>
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/facebook`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"  
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            facebook: { // [!code highlight]
+                clientId: process.env.FACEBOOK_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.FACEBOOK_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    <Callout>
+      EntroAuth obsługuje też Facebook Login for Business. Wystarczy, że oprócz `clientId` i `clientSecret`
+      podasz `configId` widoczny w **Facebook Login For Business > Configurations**. Pamiętaj, że aplikacja musi być typu Business, a ponieważ EntroAuth oczekuje adresu e-mail i identyfikatora konta, konfiguracja musi być typu „User access token”. Typ „System-user access token” nie jest obsługiwany.
+    </Callout>
+
+    <Callout>
+      Facebook może nie zwrócić `email` nawet wtedy, gdy uprawnienie zostało przyznane (konta tylko z numerem telefonu, wycofana zgoda albo adresy oznaczone przez Metę jako nieprawidłowe). Zalecane rozwiązanie awaryjne z `mapProfileToUser` opisuje sekcja [Dostawcy bez adresu e-mail](/docs/concepts/oauth#handling-providers-without-email).
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Logowanie przez Facebook \[#sign-in-with-facebook]
+
+    Aby zalogować się przez Facebook, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `facebook`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient = createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "facebook"
+        })
+    }
+    ```
+  </Step>
+</Steps>
+
+## Dodatkowa konfiguracja \[#additional-configuration]
+
+### Zakresy \[#scopes]
+
+Domyślnie Facebook udostępnia podstawowe informacje o użytkowniku. Jeśli potrzebujesz dodatkowych uprawnień, podaj zakresy (scopes) w konfiguracji auth:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    socialProviders: {
+        facebook: {
+            clientId: process.env.FACEBOOK_CLIENT_ID as string,
+            clientSecret: process.env.FACEBOOK_CLIENT_SECRET as string,
+            scopes: ["email", "public_profile", "user_friends"], // Overwrites permissions
+            fields: ["user_friends"], // Extending list of fields
+        },
+    },
+})
+```
+
+Dodatkowe opcje:
+
+* `scopes`: dostęp do podstawowych informacji o koncie (nadpisuje wartości domyślne).
+  * Domyślnie: `"email", "public_profile"`
+* `fields`: rozszerza listę pól pobieranych z profilu użytkownika Facebooka (przypisanie).
+  * Domyślnie: `"id", "name", "email", "picture"`
+
+### Logowanie przez Facebook za pomocą ID tokenu lub tokenu dostępu \[#sign-in-with-facebook-with-id-or-access-token]
+
+Aby zalogować się przez Facebook za pomocą ID tokenu, przekaż go do funkcji `signIn.social`.
+
+Przydaje się to, gdy masz ID token z Facebooka po stronie klienta i chcesz go użyć do zalogowania na serwerze.
+
+<Callout>
+  Jeśli przekażesz ID token, nie nastąpi przekierowanie, a użytkownik zostanie zalogowany bezpośrednio.
+</Callout>
+
+W przypadku Limited Login przekaż `idToken.token`. Jeśli masz tylko `accessToken`, przekaż razem `idToken.accessToken` i `idToken.token` z powodu [#1183](https://github.com/better-auth/better-auth/issues/1183).
+
+```ts title="auth-client.ts"
+const data = await authClient.signIn.social({
+    provider: "facebook",
+    idToken: {  // [!code highlight]
+        ...(platform === 'ios' ?  // [!code highlight]
+            { token: idToken }  // [!code highlight]
+            : { token: accessToken, accessToken: accessToken }), // [!code highlight]
+    },
+})
+```
+
+Pełną listę dostępnych uprawnień znajdziesz w [Permissions Reference](https://developers.facebook.com/docs/permissions).

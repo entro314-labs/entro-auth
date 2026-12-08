@@ -1,0 +1,129 @@
+---
+icon: authenticationLine
+title: LINE
+description: Konfiguracja i użycie dostawcy LINE.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające LINE \[#get-your-line-credentials]
+
+    1. Utwórz kanał w LINE Developers Console.
+    2. Zanotuj Channel ID (client_id) i Channel secret (client_secret).
+    3. W ustawieniach kanału dodaj swój redirect URI, np. `http://localhost:3000/api/auth/callback/line` dla środowiska lokalnego.
+    4. Włącz wymagane zakresy (scopes): co najmniej `openid`; dodaj `profile` i `email`, jeśli potrzebujesz imienia i nazwiska, awatara i adresu e-mail.
+
+    Szczegóły znajdziesz w [dokumentacji LINE Login v2.1](https://developers.line.biz/en/reference/line-login/#issue-access-token).
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Dodaj dane uwierzytelniające LINE do `socialProviders.line` w konfiguracji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+
+    export const auth = entroAuth({
+      socialProviders: {
+        line: {
+          clientId: process.env.LINE_CLIENT_ID as string,
+          clientSecret: process.env.LINE_CLIENT_SECRET as string,
+          // redirectURI: "https://your.app/api/auth/callback/line", // uncomment to use a custom redirect URI
+          // scope: ["custom"], // uncomment to add additional scopes
+          // disableDefaultScope: true, // uncomment to replace default scopes [`openid`, `profile`, `email`]
+        },
+      },
+    });
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Logowanie przez LINE \[#sign-in-with-line]
+
+Użyj metody klienta `signIn.social` z `provider: "line"`.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+const authClient = createAuthClient();
+
+async function signInWithLINE() {
+  const res = await authClient.signIn.social({ provider: "line" });
+}
+```
+
+### Logowanie przez LINE za pomocą ID tokenu (opcjonalnie) \[#sign-in-with-line-using-id-token-optional]
+
+Jeśli uzyskujesz ID token LINE po stronie klienta, możesz zalogować się bezpośrednio, bez przekierowania.
+
+```ts title="auth-client.ts"
+await authClient.signIn.social({
+  provider: "line",
+  idToken: {
+    token: "<LINE_ID_TOKEN>",
+    accessToken: "<LINE_ACCESS_TOKEN>",
+  },
+});
+```
+
+### Uwagi \[#notes]
+
+* Domyślne zakresy to `openid profile email`. W razie potrzeby zmień je w opcjach dostawcy.
+* Sprawdź, czy redirect URI dokładnie odpowiada wartości skonfigurowanej w LINE Developers Console.
+* Weryfikacja ID tokenu LINE korzysta z oficjalnego endpointu i zgodnie ze specyfikacją sprawdza audience oraz opcjonalny nonce.
+
+Projektujesz przycisk logowania? Postępuj zgodnie z [wytycznymi](https://developers.line.biz/en/docs/line-login/login-button/) LINE dotyczącymi przycisków.
+
+## Obsługa wielu kanałów \[#multi-channel-support]
+
+LINE wymaga osobnych kanałów OAuth dla różnych krajów (Japonia, Tajlandia, Tajwan itd.), z których każdy ma własny `clientId` i `clientSecret`. Standardowa konfiguracja `socialProviders.line` obsługuje tylko jeden kanał.
+
+Aby obsłużyć wiele krajów lub kanałów, użyj [wtyczki Generic OAuth](/docs/plugins/generic-oauth) z funkcją pomocniczą `line()`. Pozwala ona skonfigurować wielu dostawców LINE z różnymi wartościami `providerId`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { genericOAuth, line } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    genericOAuth({
+      config: [
+        // Japan channel
+        line({
+          providerId: "line-jp",
+          clientId: process.env.LINE_JP_CLIENT_ID,
+          clientSecret: process.env.LINE_JP_CLIENT_SECRET,
+        }),
+        // Thailand channel
+        line({
+          providerId: "line-th",
+          clientId: process.env.LINE_TH_CLIENT_ID,
+          clientSecret: process.env.LINE_TH_CLIENT_SECRET,
+        }),
+        // Taiwan channel
+        line({
+          providerId: "line-tw",
+          clientId: process.env.LINE_TW_CLIENT_ID,
+          clientSecret: process.env.LINE_TW_CLIENT_SECRET,
+        }),
+      ],
+    }),
+  ],
+});
+```
+
+Podczas logowania wskaż kanał, podając odpowiedni `providerId` (np. `"line-jp"`, `"line-th"`, `"line-tw"`):
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+
+const authClient = createAuthClient();
+
+// Sign in with Japan channel
+await authClient.signIn.social({ provider: "line-jp" });
+
+// Sign in with Thailand channel
+await authClient.signIn.social({ provider: "line-th" });
+```

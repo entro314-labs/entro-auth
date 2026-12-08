@@ -1,0 +1,65 @@
+---
+icon: authenticationFigma
+title: Figma
+description: Ρύθμιση και χρήση του παρόχου Figma.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων \[#get-your-credentials]
+
+    1. Συνδεθείτε στον λογαριασμό σας στο Figma και μεταβείτε στη [σελίδα Developer Apps](https://www.figma.com/developers/apps)
+    2. Κάντε κλικ στο «Create new app»
+    3. Συμπληρώστε τα στοιχεία της εφαρμογής (όνομα, περιγραφή κ.λπ.)
+    4. Ορίστε το redirect URI (π.χ. `https://yourdomain.com/api/auth/callback/figma`)
+    5. Σημειώστε το Client ID και το Client Secret
+
+    <Callout type="info">
+      Το προεπιλεγμένο scope είναι το `current_user:read`. Για επιπλέον scopes, όπως το `file_content:read`, δείτε την [τεκμηρίωση της Figma για τα OAuth scopes](https://developers.figma.com/docs/rest-api/scopes).
+    </Callout>
+
+    Βεβαιωθείτε ότι το redirect URI ταιριάζει με το callback URL της εφαρμογής σας. Αν αλλάξετε το base path των routes ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URI.
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            figma: { // [!code highlight]
+                clientId: process.env.FIGMA_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.FIGMA_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Σύνδεση μέσω Figma \[#sign-in-with-figma]
+
+    Για να συνδεθείτε μέσω Figma, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+    * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `figma`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "figma"
+        })
+    }
+    ```
+
+    <Callout type="info">
+      Για περισσότερες πληροφορίες σχετικά με τα OAuth scopes και τις δυνατότητες του API της Figma, δείτε την [επίσημη τεκμηρίωση του Figma API](https://www.figma.com/developers/api).
+    </Callout>
+  </Step>
+</Steps>

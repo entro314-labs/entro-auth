@@ -1,0 +1,86 @@
+---
+icon: authenticationNotion
+title: Notion
+description: Ρύθμιση και χρήση του παρόχου Notion.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων Notion \[#get-your-notion-credentials]
+
+    Για να χρησιμοποιήσετε το Notion ως πάροχο κοινωνικού δικτύου, χρειάζεστε τα διαπιστευτήρια OAuth του Notion. Μπορείτε να τα πάρετε δημιουργώντας ένα νέο integration στο [Notion Developers Portal](https://www.notion.so/my-integrations).
+
+    Στις ρυθμίσεις του integration στο Notion > OAuth Domain & URIs, ορίστε το redirect URL σε `http://localhost:3000/api/auth/callback/notion` για τοπική ανάπτυξη. Σε παραγωγή, ορίστε το redirect URL στο domain της εφαρμογής σας, π.χ. `https://example.com/api/auth/callback/notion`. Αν αλλάξετε το base path των routes ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URL.
+
+    <Callout>
+      Βεβαιωθείτε ότι το integration σας στο Notion έχει ενεργοποιημένες τις κατάλληλες δυνατότητες (capabilities). Για τον έλεγχο ταυτότητας χρηστών χρειάζεστε τη δυνατότητα «Read user information including email addresses».
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, περάστε τα `clientId` και `clientSecret` στο `socialProviders.notion` της ρύθμισης ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"   
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            notion: { // [!code highlight]
+                clientId: process.env.NOTION_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.NOTION_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Σύνδεση μέσω Notion \[#sign-in-with-notion]
+
+Για να συνδεθείτε μέσω Notion, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+* `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `notion`.
+
+```ts title="auth-client.ts"  
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+const authClient =  createAuthClient()
+
+const signIn = async () => {
+    const data = await authClient.signIn.social({
+        provider: "notion"
+    })
+}
+```
+
+### Τύποι integrations του Notion \[#notion-integration-types]
+
+Το Notion υποστηρίζει διάφορους τύπους integrations. Όταν δημιουργείτε το integration σας, μπορείτε να επιλέξετε ανάμεσα σε:
+
+* **Δημόσια integrations (public)**: Μπορούν να εγκατασταθούν σε οποιοδήποτε workspace του Notion
+* **Εσωτερικά integrations (internal)**: Περιορίζονται στο δικό σας workspace
+
+Στις περισσότερες περιπτώσεις ελέγχου ταυτότητας θα θέλετε να δημιουργήσετε ένα δημόσιο integration, ώστε να μπορούν να συνδέονται χρήστες από διαφορετικά workspaces.
+
+### Αίτημα επιπλέον scopes του Notion \[#requesting-additional-notion-scopes]
+
+Αν η εφαρμογή σας χρειάζεται επιπλέον δυνατότητες του Notion αφού ο χρήστης έχει ήδη εγγραφεί, μπορείτε να τις ζητήσετε με τη μέθοδο `linkSocial`, με τον ίδιο πάροχο Notion και επιπλέον scopes.
+
+```ts title="auth-client.ts"
+const requestNotionAccess = async () => {
+    await authClient.linkSocial({
+        provider: "notion",
+        // Notion automatically provides access based on integration capabilities
+    });
+};
+
+// Example usage in a React component
+return <button onClick={requestNotionAccess}>Connect Notion Workspace</button>;
+```
+
+<Callout>
+  Μετά τον έλεγχο ταυτότητας, μπορείτε να χρησιμοποιήσετε το access token για να αλληλεπιδράσετε με το Notion API και να διαβάζετε ή να γράφετε σελίδες, βάσεις δεδομένων και άλλο περιεχόμενο στο οποίο ο χρήστης έχει δώσει πρόσβαση.
+</Callout>

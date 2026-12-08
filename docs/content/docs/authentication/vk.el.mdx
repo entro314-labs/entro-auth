@@ -1,0 +1,53 @@
+---
+icon: authenticationVK
+title: VK
+description: Πάροχος VK ID
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων VK ID \[#get-your-vk-id-credentials]
+
+    Για τη σύνδεση μέσω VK ID χρειάζεστε ένα client ID και ένα client secret. Μπορείτε να τα πάρετε από το [VK ID Developer Portal](https://id.vk.com/about/business/go/docs).
+
+    Για τοπική ανάπτυξη, ορίστε το redirect URL σε `http://localhost:3000/api/auth/callback/vk`. Σε παραγωγή, ορίστε το στο URL της εφαρμογής σας. Αν αλλάξετε το base path των routes ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URL.
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+
+    export const auth = entroAuth({
+      socialProviders: {
+        vk: { // [!code highlight]
+          clientId: process.env.VK_CLIENT_ID as string, // [!code highlight]
+          clientSecret: process.env.VK_CLIENT_SECRET as string, // [!code highlight]
+        },
+      },
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Σύνδεση μέσω VK \[#sign-in-with-vk]
+
+    Για να συνδεθείτε μέσω VK, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+    * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `vk`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    const authClient = createAuthClient();
+
+    const signIn = async () => {
+      const data = await authClient.signIn.social({
+        provider: "vk",
+      });
+    };
+    ```
+  </Step>
+</Steps>

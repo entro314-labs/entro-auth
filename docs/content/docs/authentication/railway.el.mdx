@@ -1,0 +1,115 @@
+---
+icon: authenticationRailway
+title: Railway
+description: Ρύθμιση και χρήση του παρόχου Railway.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων Railway \[#get-your-railway-credentials]
+
+    Για τη σύνδεση μέσω Railway χρειάζεστε ένα client ID και ένα client secret. Μπορείτε να τα πάρετε από τις [Railway Developer Settings](https://railway.com/workspace/developer).
+
+    1. Μεταβείτε στις Developer Settings του λογαριασμού σας στο Railway
+    2. Πατήστε «Create OAuth App»
+    3. Ορίστε το Application Type σε «Web Application»
+    4. Για τοπική ανάπτυξη, ορίστε το redirect URL σε `http://localhost:3000/api/auth/callback/railway`. Σε παραγωγή, ορίστε το στο URL της εφαρμογής σας.
+
+    Φυλάξτε με ασφάλεια το client ID και το client secret. Αν αλλάξετε το base path των routes ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URL.
+
+    <Callout type="info">
+      Το Railway χρησιμοποιεί PKCE (Proof Key for Code Exchange) για αυξημένη ασφάλεια. Το Entro Auth το χειρίζεται αυτόματα.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            railway: { // [!code highlight]
+                clientId: process.env.RAILWAY_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.RAILWAY_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Σύνδεση μέσω Railway \[#sign-in-with-railway]
+
+Για να συνδεθείτε μέσω Railway, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+* `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `railway`.
+
+```ts title="auth-client.ts"  
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+const authClient = createAuthClient()
+
+const signIn = async () => {
+    const data = await authClient.signIn.social({
+        provider: "railway"
+    })
+}
+```
+
+## Επιλογές \[#options]
+
+Για την πλήρη λίστα επιλογών που υποστηρίζουν όλοι οι πάροχοι κοινωνικών δικτύων, δείτε τις [Επιλογές παρόχων](/docs/concepts/oauth#provider-options).
+
+### Διαθέσιμα scopes \[#available-scopes]
+
+Το OAuth του Railway υποστηρίζει τα εξής scopes:
+
+| Scope              | Περιγραφή                                                                       |
+| ------------------ | ------------------------------------------------------------------------------- |
+| `openid`           | Απαιτείται σε όλα τα αιτήματα (περιλαμβάνεται από προεπιλογή)                   |
+| `email`            | Πρόσβαση στο email του χρήστη (περιλαμβάνεται από προεπιλογή)                   |
+| `profile`          | Πρόσβαση στο όνομα και τη φωτογραφία του χρήστη (περιλαμβάνεται από προεπιλογή) |
+| `offline_access`   | Λήψη refresh tokens για μακροχρόνια πρόσβαση                                    |
+| `workspace:viewer` | Πρόσβαση viewer στα workspaces που επιλέγει ο χρήστης                           |
+| `workspace:member` | Πρόσβαση member στα workspaces που επιλέγει ο χρήστης                           |
+| `workspace:admin`  | Πρόσβαση admin στα workspaces που επιλέγει ο χρήστης                            |
+| `project:viewer`   | Πρόσβαση viewer στα projects που επιλέγει ο χρήστης                             |
+| `project:member`   | Πρόσβαση member στα projects που επιλέγει ο χρήστης                             |
+
+Όταν ζητάτε scopes για workspaces ή projects, οι χρήστες επιλέγουν στην οθόνη συγκατάθεσης (consent screen) ποια συγκεκριμένα workspaces ή projects θα μοιραστούν.
+
+Μπορείτε να ορίσετε επιπλέον scopes κατά τη ρύθμιση του παρόχου:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    socialProviders: {
+        railway: {
+            clientId: process.env.RAILWAY_CLIENT_ID as string,
+            clientSecret: process.env.RAILWAY_CLIENT_SECRET as string,
+            scope: ["workspace:viewer", "project:viewer"], // [!code highlight]
+        },
+    },
+})
+```
+
+<Callout type="warn">
+  Όταν ζητάτε το scope `offline_access`, το Railway απαιτεί να έχει οριστεί `prompt=consent` στο authorization URL:
+
+  ```ts
+  railway: {
+      clientId: process.env.RAILWAY_CLIENT_ID as string,
+      clientSecret: process.env.RAILWAY_CLIENT_SECRET as string,
+      scope: ["offline_access"],
+      prompt: "consent", // [!code highlight]
+  }
+  ```
+</Callout>
+
+Για περισσότερες πληροφορίες σχετικά με την υλοποίηση OAuth του Railway, δείτε την [επίσημη τεκμηρίωση του Railway](https://docs.railway.com/reference/oauth/login-with-railway).

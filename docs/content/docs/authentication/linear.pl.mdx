@@ -1,0 +1,82 @@
+---
+icon: authenticationLinear
+title: Linear
+description: Konfiguracja i użycie dostawcy Linear.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Linear \[#get-your-linear-credentials]
+
+    Do logowania przez Linear potrzebujesz client ID i client secret. Uzyskasz je w [Linear Developer Portal](https://linear.app/settings/api).
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/linear`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+
+    Podczas tworzenia aplikacji OAuth w Linear musisz określić wymagane zakresy (scopes). Domyślny zakres to `read`, ale w razie potrzeby możesz poprosić o dodatkowe zakresy, np. `write`.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            linear: { // [!code highlight]
+                clientId: process.env.LINEAR_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.LINEAR_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Linear \[#sign-in-with-linear]
+
+    Aby zalogować się przez Linear, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `linear`.
+
+    ```ts title="auth-client.ts"  
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient = createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "linear"
+        })
+    }
+    ```
+  </Step>
+
+  <Step>
+    ### Dostępne zakresy \[#available-scopes]
+
+    Linear OAuth obsługuje następujące zakresy:
+
+    * `read` (domyślny): dostęp do odczytu konta użytkownika
+    * `write`: dostęp do zapisu na koncie użytkownika
+    * `issues:create`: pozwala tworzyć nowe zgłoszenia (issues) i ich załączniki
+    * `comments:create`: pozwala dodawać nowe komentarze do zgłoszeń
+    * `timeSchedule:write`: pozwala tworzyć i modyfikować harmonogramy (time schedules)
+    * `admin`: pełny dostęp do endpointów na poziomie administratora (używaj ostrożnie)
+
+    Dodatkowe zakresy możesz podać podczas konfigurowania dostawcy:
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        socialProviders: {
+            linear: {
+                clientId: process.env.LINEAR_CLIENT_ID as string,
+                clientSecret: process.env.LINEAR_CLIENT_SECRET as string,
+                scope: ["read", "write"] // [!code highlight]
+            },
+        },
+    })
+    ```
+  </Step>
+</Steps>

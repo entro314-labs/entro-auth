@@ -1,0 +1,53 @@
+---
+icon: authenticationNaver
+title: Naver
+description: Ρύθμιση και χρήση του παρόχου Naver.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων Naver \[#get-your-naver-credentials]
+
+    Για τη σύνδεση μέσω Naver χρειάζεστε ένα client ID και ένα client secret. Μπορείτε να τα πάρετε από το [Naver Developers](https://developers.naver.com/).
+
+    Για τοπική ανάπτυξη, ορίστε το redirect URL σε `http://localhost:3000/api/auth/callback/naver`. Σε παραγωγή, ορίστε το στο URL της εφαρμογής σας. Αν αλλάξετε το base path των routes ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URL.
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            naver: { // [!code highlight]
+                clientId: process.env.NAVER_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.NAVER_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        }
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Σύνδεση μέσω Naver \[#sign-in-with-naver]
+
+    Για να συνδεθείτε μέσω Naver, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+    * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `naver`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "naver"
+        })
+    }
+    ```
+  </Step>
+</Steps>

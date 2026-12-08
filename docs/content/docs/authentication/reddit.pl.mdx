@@ -1,0 +1,88 @@
+---
+icon: authenticationReddit
+title: Reddit
+description: Konfiguracja i użycie dostawcy Reddit.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Reddit \[#get-your-reddit-credentials]
+
+    Do logowania przez Reddit potrzebujesz client ID i client secret. Uzyskasz je w [Reddit Developer Portal](https://www.reddit.com/prefs/apps).
+
+    1. Kliknij „Create App” lub „Create Another App”
+    2. Jako typ aplikacji wybierz „web app”
+    3. W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/reddit`
+    4. W środowisku produkcyjnym ustaw go na domenę swojej aplikacji (np. `https://example.com/api/auth/callback/reddit`)
+    5. Po utworzeniu aplikacji otrzymasz client ID (pod nazwą aplikacji) i client secret
+
+    Jeśli zmienisz base path tras uwierzytelniania, pamiętaj, aby odpowiednio zaktualizować adres przekierowania.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            reddit: {
+                clientId: process.env.REDDIT_CLIENT_ID as string,
+                clientSecret: process.env.REDDIT_CLIENT_SECRET as string,
+            },
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Reddit \[#sign-in-with-reddit]
+
+    Aby zalogować się przez Reddit, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `reddit`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient = createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "reddit"
+        })
+    }
+    ```
+  </Step>
+</Steps>
+
+## Dodatkowa konfiguracja \[#additional-configuration]
+
+### Zakresy \[#scopes]
+
+Domyślnie Reddit udostępnia podstawowe informacje o użytkowniku. Jeśli potrzebujesz dodatkowych uprawnień, podaj zakresy (scopes) w konfiguracji auth:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    socialProviders: {
+        reddit: {
+            clientId: process.env.REDDIT_CLIENT_ID as string,
+            clientSecret: process.env.REDDIT_CLIENT_SECRET as string,
+            duration: "permanent",
+            scope: ["read", "submit"] // Add required scopes
+        },
+    },
+})
+```
+
+Najczęściej używane zakresy Reddit:
+
+* `identity`: dostęp do podstawowych informacji o koncie
+* `read`: dostęp do postów i komentarzy
+* `submit`: publikowanie postów i komentarzy
+* `subscribe`: zarządzanie subskrypcjami subredditów
+* `history`: dostęp do historii głosowania
+
+Pełną listę dostępnych zakresów znajdziesz w [dokumentacji Reddit OAuth2](https://www.reddit.com/dev/api/oauth).

@@ -1,0 +1,53 @@
+---
+icon: authenticationVK
+title: VK
+description: Dostawca VK ID
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające VK ID \[#get-your-vk-id-credentials]
+
+    Do logowania przez VK ID potrzebujesz client ID i client secret. Uzyskasz je w [VK ID Developer Portal](https://id.vk.com/about/business/go/docs).
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/vk`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+
+    export const auth = entroAuth({
+      socialProviders: {
+        vk: { // [!code highlight]
+          clientId: process.env.VK_CLIENT_ID as string, // [!code highlight]
+          clientSecret: process.env.VK_CLIENT_SECRET as string, // [!code highlight]
+        },
+      },
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez VK \[#sign-in-with-vk]
+
+    Aby zalogować się przez VK, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `vk`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    const authClient = createAuthClient();
+
+    const signIn = async () => {
+      const data = await authClient.signIn.social({
+        provider: "vk",
+      });
+    };
+    ```
+  </Step>
+</Steps>

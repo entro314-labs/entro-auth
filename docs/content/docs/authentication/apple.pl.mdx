@@ -1,0 +1,240 @@
+---
+icon: authenticationApple
+title: Apple
+description: Konfiguracja i użycie dostawcy Apple.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające OAuth \[#get-your-oauth-credentials]
+
+    Do logowania przez Apple potrzebujesz client ID, Team ID, Key ID i klucza prywatnego. Uzyskasz je w [Apple Developer Portal](https://developer.apple.com/account/resources/authkeys/list), a następnie użyjesz ich do wygenerowania client secret w postaci JWT.
+
+    Aby mieć dostęp do portalu deweloperskiego i wygenerować te dane uwierzytelniające, potrzebujesz aktywnego **konta Apple Developer**.
+
+    Zanim cokolwiek utworzysz, sprawdź dwie rzeczy:
+
+    * **Zespół (team).** App ID, Services ID i klucz muszą należeć do zespołu, który jest właścicielem bundle ID twojej aplikacji. Jeśli twoje konto Apple należy do kilku zespołów, najpierw przełącz się na ten zespół w menu zespołów w portalu. Services ID lub klucz utworzony w innym zespole spowoduje błąd przy logowaniu.
+    * **Klucz.** Z pliku `.p8` nie wynika, jakiego rodzaju jest to klucz. Klucz App Store Connect API, klucz APNs i klucz Sign in with Apple wyglądają na dysku tak samo. Rozróżnia je tylko strona **Keys** w portalu, więc nie używaj ponownie pliku `.p8`, który już masz, chyba że ta strona pokazuje, że ma włączone Sign in with Apple.
+
+    Wykonaj poniższe kroki, aby skonfigurować App ID i Service ID oraz wygenerować klucz potrzebny do client secret:
+
+    1. **Przejdź do Certificates, Identifiers & Profiles:**
+       W Apple Developer Portal otwórz sekcję „Certificates, Identifiers & Profiles”.
+
+    2. **Utwórz App ID:**
+       * Przejdź do karty `Identifiers`.
+       * Kliknij ikonę `+` obok Identifiers.
+       * Wybierz `App IDs`, a następnie kliknij `Continue`.
+       * Jako typ wybierz `App`, a następnie kliknij `Continue`.
+       * **Description:** wpisz nazwę aplikacji (np. „My Awesome App”). Ta nazwa może być wyświetlana użytkownikom podczas logowania.
+       * **Bundle ID:** ustaw bundle ID. Zalecany format to odwrócona nazwa domeny (np. `com.yourcompany.yourapp`). Sufiks taki jak `.ai` (od app identifier) może pomóc w uporządkowaniu, ale nie jest wymagany (np. `com.yourcompany.yourapp.ai`).
+       * Przewiń w dół do sekcji **Capabilities**. Zaznacz pole wyboru `Sign In with Apple`.
+       * Kliknij `Continue`, a następnie `Register`.
+
+    3. **Utwórz Service ID:**
+       * Wróć do karty `Identifiers`.
+       * Kliknij ikonę `+`.
+       * Wybierz `Service IDs`, a następnie kliknij `Continue`.
+       * **Description:** wpisz opis tej usługi (np. ponownie nazwę aplikacji).
+       * **Identifier:** ustaw unikalny identyfikator usługi. Użyj formatu odwróconej domeny, innego niż App ID (np. `com.yourcompany.yourapp.si`, gdzie `.si` oznacza service identifier – to konwencja porządkowa, a nie wymóg). **Ten Service ID będzie twoim `clientId`.**
+       * Kliknij `Continue`, a następnie `Register`.
+
+    4. **Skonfiguruj Service ID:**
+       * Znajdź właśnie utworzony Service ID na liście `Identifiers` i kliknij go.
+       * Zaznacz funkcję `Sign In with Apple`, a następnie kliknij `Configure`.
+       * W polu **Primary App ID** wybierz utworzony wcześniej App ID (np. `com.yourcompany.yourapp.ai`). Sign In with Apple musi być włączone dla Service ID z głównym App ID, zanim portal pozwoli zapisać domeny i adresy zwrotne (return URLs).
+       * W polu **Domains and Subdomains** wpisz wszystkie domeny główne, których będziesz używać z Sign In with Apple (np. `example.com`, `anotherdomain.com`).
+       * W polu **Return URLs** wpisz callback URL: `https://yourdomain.com/api/auth/callback/apple`. Dodaj wszystkie potrzebne adresy zwrotne.
+       * Dodaj każdy host, na którym będziesz testować, nie tylko produkcyjny: domenę stagingową albo domenę tunelu HTTPS, którego używasz podczas developmentu. Apple odrzuca `localhost` i zwykłe HTTP.
+       * Kliknij `Next`, a następnie `Done`.
+       * Kliknij `Continue`, a następnie `Save`.
+
+    5. **Utwórz klucz do client secret:**
+       * Przejdź do karty `Keys`.
+       * Kliknij ikonę `+`, aby utworzyć nowy klucz.
+       * **Key Name:** wpisz nazwę klucza (np. „Sign In with Apple Key”).
+       * Przewiń w dół i zaznacz pole wyboru `Sign In with Apple`.
+       * Kliknij przycisk `Configure` obok `Sign In with Apple`.
+       * Wybierz utworzony wcześniej **Primary App ID**.
+       * Kliknij `Save`, następnie `Continue`, a potem `Register`.
+       * **Pobierz klucz:** od razu pobierz plik klucza `.p8`. **Ten plik można pobrać tylko raz.** Zanotuj Key ID (widoczny na stronie Keys po utworzeniu klucza) oraz swój Team ID (dostępny w ustawieniach konta Apple Developer).
+       * Przechowuj plik `.p8` poza repozytorium, z prawem odczytu tylko dla siebie (na przykład `chmod 600 AuthKey_<KEY_ID>.p8`), a jego kopię trzymaj w menedżerze sekretów. Nigdy go nie commituj.
+
+    6. **Wygeneruj client secret (JWT):**
+       Apple wymaga tokenu JSON Web Token (JWT) generowanego dynamicznie przy użyciu pobranego klucza `.p8`, Key ID i twojego Team ID. Ten JWT pełni rolę twojego `clientSecret`.
+
+       Przekaż Entro Auth klucz, Key ID i Team ID jako `signingKey`, tak jak w [przykładzie poniżej](#configure-the-provider), a Entro Auth sam podpisze client secret. Możesz też wygenerować go ręcznie zgodnie z [dokumentacją Apple](https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret), a następnie przekazać wygenerowany JWT jako `clientSecret`.
+
+       **Uwaga:** Apple odrzuca JWT z client secret, których termin ważności wypada później niż 15 777 000 sekund (sześć miesięcy) od teraz. Z `signingKey` nowy sekret jest podpisywany, zanim wygaśnie poprzedni; `clientSecret` wygenerowany samodzielnie musisz wymienić przed jego wygaśnięciem.
+  </Step>
+
+  <Step>
+    Implementacja OAuth w Apple wymaga jako `clientSecret` tokenu JWT (JSON Web Token) zamiast współdzielonego sekretu w postaci ciągu znaków.
+
+    Zgodnie z [dokumentacją Apple](https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret) takie tokeny JWT:
+
+    * nie mogą wygasać później niż 15 777 000 sekund (sześć miesięcy) od teraz,
+    * muszą być podpisane kryptograficznie twoim kluczem prywatnym.
+
+    Z `signingKey` (poniżej) Entro Auth podpisuje ten JWT za ciebie, więc nie potrzebujesz dodatkowego pakietu. Bibliotekę JWT, taką jak `jose`, instaluj tylko wtedy, gdy podpisujesz sekret samodzielnie i przekazujesz go jako `clientSecret`.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, dodaj go do opcji `socialProviders` instancji auth.
+
+    Musisz też dodać `https://appleid.apple.com` do tablicy `trustedOrigins` w konfiguracji instancji auth, aby umożliwić komunikację z serwerami uwierzytelniania Apple.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            apple: { // [!code highlight]
+                clientId: process.env.APPLE_CLIENT_ID as string, // [!code highlight]
+                // Entro Auth signs the client secret from the key, and signs
+                // a new one before the last one ends.
+                signingKey: { // [!code highlight]
+                    teamId: process.env.APPLE_TEAM_ID as string, // [!code highlight]
+                    keyId: process.env.APPLE_KEY_ID as string, // [!code highlight]
+                    privateKey: process.env.APPLE_PRIVATE_KEY as string, // the contents of the .p8 file // [!code highlight]
+                }, // [!code highlight]
+                // Optional: makes the bundle ID the only accepted ID-token audience.
+                // To accept both, see "Native apps and the ID token audience" below.
+                appBundleIdentifier: process.env.APPLE_APP_BUNDLE_IDENTIFIER as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+        // Add appleid.apple.com to trustedOrigins for Sign In with Apple flows
+        trustedOrigins: ["https://appleid.apple.com"], // [!code highlight]
+    })
+    ```
+
+    Ustaw zmienne środowiskowe w środowisku hosta lub w menedżerze sekretów: `APPLE_CLIENT_ID` (Service ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID` i `APPLE_PRIVATE_KEY`. `APPLE_PRIVATE_KEY` zawiera treść pliku `.p8`. Gdy klucz jest podany jako `signingKey.privateKey`, jego znaki nowej linii mogą być zapisane jako sekwencje `\n`, bo w takiej postaci wiele hostów przechowuje wartości wielowierszowe; Entro Auth przed podpisaniem zamienia je z powrotem na znaki nowej linii. Wczytuj wartość z pliku zamiast ją wklejać, a sam plik `.p8` trzymaj poza repozytorium.
+
+    #### Aplikacje natywne i odbiorca (audience) ID tokenu \[#native-apps-and-the-id-token-audience]
+
+    Natywna aplikacja iOS, która korzysta z systemowego arkusza logowania Apple (sign-in sheet), otrzymuje ID token, którego `aud` to bundle ID aplikacji, a nie Service ID. Gdy ten token zostanie przekazany do `signIn.social` (lub `linkSocial`) jako `idToken`, Entro Auth sprawdza jego `aud` względem jednego źródła, w tej kolejności:
+
+    1. `audience`, jeśli jest ustawione;
+    2. w przeciwnym razie `appBundleIdentifier`, i wtedy **tylko** bundle ID;
+    3. w przeciwnym razie każda pozycja z `clientId`.
+
+    Token, którego `aud` nie zostanie zaakceptowany, kończy się błędem `JWTClaimValidationFailed: unexpected "aud" claim value`.
+
+    To sprawdzenie dotyczy tylko logowania ID tokenem. Nie ma wpływu na przepływ z przekierowaniem: jego callback odczytuje ID token zwrócony przy wymianie kodu w Apple bez tego sprawdzania odbiorcy. Dlatego samo ustawienie `appBundleIdentifier` zachowuje działające przekierowanie w aplikacji webowej, ale sprawia, że ID tokeny wydane dla Service ID przestają przechodzić weryfikację.
+
+    Aby akceptować oba, podaj razem Service ID i bundle ID, z Service ID na pierwszym miejscu, bo URL autoryzacji i podpisany client secret korzystają z pierwszej pozycji `clientId`:
+
+    ```ts title="auth.ts"
+    apple: {
+        clientId: [
+            process.env.APPLE_CLIENT_ID as string, // Service ID, e.g. com.example.web
+            process.env.APPLE_APP_BUNDLE_IDENTIFIER as string, // bundle ID, e.g. com.example.app
+        ],
+        signingKey: { /* ... */ },
+    },
+    ```
+
+    Możesz też zostawić w `clientId` sam Service ID i ustawić `audience: [serviceId, bundleId]`. Gdy odbiorca musi zależeć od żądania (na przykład od nagłówka `x-platform`), użyj własnego callbacku [`verifyIdToken`](/docs/concepts/oauth#verifyidtoken) – jako trzeci argument otrzymuje on kontekst żądania.
+
+    <Callout type="warn">
+      Apple przekazuje imię i nazwisko użytkownika tylko przy pierwszej autoryzacji. Adres e-mail jest zawarty w kolejnych ID tokenach, ale w przypadku kont Work & School może być pusty.
+    </Callout>
+  </Step>
+</Steps>
+
+<Callout type="warn">
+  **Ograniczenia dotyczące localhost i połączeń bez TLS**
+
+  Logowanie przez Apple **nie** obsługuje `localhost` ani adresów bez HTTPS. Podczas developmentu:
+
+  * nie możesz użyć `http://localhost` jako adresu zwrotnego (return URL),
+  * musisz użyć domeny z ważnym certyfikatem HTTPS/TLS.
+
+  To ograniczenie wynika z wymagań bezpieczeństwa Apple i nie da się go obejść.
+</Callout>
+
+## Użycie \[#usage]
+
+### Logowanie przez Apple \[#sign-in-with-apple]
+
+Aby zalogować się przez Apple, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+* `provider`: dostawca, którego chcesz użyć. Ustaw go na `apple`.
+
+```ts title="auth-client.ts"  /
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+const authClient =  createAuthClient()
+
+const signIn = async () => {
+    const data = await authClient.signIn.social({
+        provider: "apple"
+    })
+}
+```
+
+### Logowanie przez Apple za pomocą ID tokenu \[#sign-in-with-apple-with-id-token]
+
+Aby zalogować się przez Apple za pomocą ID tokenu, przekaż go do funkcji `signIn.social`.
+
+Przydaje się to, gdy masz ID token od Apple po stronie klienta i chcesz go użyć do zalogowania użytkownika na serwerze.
+
+<Callout>
+  Jeśli przekażesz ID token, nie nastąpi żadne przekierowanie, a użytkownik zostanie zalogowany od razu.
+</Callout>
+
+```ts title="auth-client.ts"
+await authClient.signIn.social({
+    provider: "apple",
+    idToken: {
+        token: // Apple ID Token,
+        nonce: // Nonce (optional)
+        accessToken: // Access Token (optional)
+    }
+})
+```
+
+## Sprawdź konfigurację \[#verify-your-setup]
+
+Wykonaj te sprawdzenia po kolei. Każde z nich potwierdza tylko swoją część, więc nie uznawaj konfiguracji za działającą, dopóki nie przejdzie ostatnie.
+
+1. **Dostawca jest skonfigurowany.** `POST /api/auth/sign-in/social` z treścią `{"provider": "apple", "disableRedirect": true}` zwraca `url`. 404 `PROVIDER_NOT_FOUND` oznacza, że działający serwer nie wczytał dostawcy; błąd `CLIENT_ID_AND_SECRET_REQUIRED` w logu serwera oznacza, że nie ustawiono ani `clientSecret`, ani `signingKey`. Jeśli twój UI już przy budowaniu decyduje, które przyciski pokazać, po zmianie zmiennych środowiskowych dostawcy wdróż aplikację ponownie.
+2. **URL autoryzacji.** `url` zaczyna się od `https://appleid.apple.com/auth/authorize`, jego `client_id` to twój Service ID, a `redirect_uri` to `<baseURL>/api/auth/callback/apple`. To potwierdza, co wysyła serwer, ale nie to, że Apple to zaakceptuje.
+3. **Strona Apple.** Otwórz `url` w przeglądarce. Pojawia się strona logowania Apple, a nie `invalid_client`. To potwierdza, że Service ID i jego adres zwrotny są zarejestrowane. Nie potwierdza to klucza: client secret jest używany dopiero przy wymianie kodu, po zalogowaniu się użytkownika.
+4. **Prawdziwe logowanie.** Zaloguj się kontem Apple i trafisz na swój `callbackURL` z aktywną sesją. Dopiero to potwierdza klucz prywatny, Team ID i Key ID. Wymaga wdrożonej domeny z HTTPS albo domeny tunelu zarejestrowanej w Service ID.
+5. **Aplikacje natywne.** Logowanie ID tokenem z buildu na urządzeniu zwraca sesję. To potwierdza, że bundle ID jest akceptowanym odbiorcą.
+
+## Rozwiązywanie problemów \[#troubleshooting]
+
+| Objaw                                                                              | Przyczyna                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_client` na stronie Apple                                                  | `clientId` nie jest Service ID albo `redirect_uri` nie jest dla niego zarejestrowany jako adres zwrotny.                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Portal nie pozwala zapisać domen ani adresów zwrotnych                             | Sign In with Apple nie jest włączone dla Service ID z głównym App ID.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Adres zwrotny odrzucony                                                            | `localhost` albo zwykłe HTTP. Użyj domeny z HTTPS albo domeny tunelu.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `invalid_code` po przejściu przez stronę Apple                                     | Prawdopodobnie zły klucz, Team ID lub Key ID, klucz z innego zespołu albo plik `.p8`, który nie jest kluczem Sign in with Apple. Wniosek wynika z analizy ścieżki kodu i nie został potwierdzony testami.                                                                                                                                                                                                                                                                                                                    |
+| `JWTClaimValidationFailed: unexpected "aud" claim value` przy logowaniu ID tokenem | `aud` tokenu (w przypadku natywnego arkusza jest to bundle ID) nie jest akceptowanym odbiorcą. Zobacz [Aplikacje natywne i odbiorca (audience) ID tokenu](#native-apps-and-the-id-token-audience).                                                                                                                                                                                                                                                                                                                           |
+| Logowanie przez Apple nie trafia do istniejącego konta użytkownika                 | Użytkownik, który wybierze **Hide My Email**, udostępnia prywatny adres przekazujący (private relay), który nie będzie pasował do konta założonego na jego prawdziwy adres e-mail. Spodziewaj się nowego użytkownika albo błędu `signup_disabled`, gdy ustawiono `disableImplicitSignUp`. Nie potwierdzono tego testami; sprawdź, zanim obiecasz, że logowanie przez Apple trafia do istniejących kont. Zamiast tego użytkownicy mogą [połączyć konto Apple](/docs/concepts/oauth#link-account) z poziomu zalogowanej sesji. |
+
+## Przycisk logowania \[#sign-in-button]
+
+Postępuj zgodnie z wytycznymi Apple [Human Interface Guidelines for Sign in with Apple](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple), dostosowując je do swojego design systemu:
+
+* Używaj oficjalnych plików logo z zasobów projektowych Apple. Nie rysuj logo samodzielnie, nie przycinaj go i nie zmieniaj jego koloru.
+* Używaj wyłącznie zatwierdzonego tytułu: „Sign in with Apple”, „Sign up with Apple” lub „Continue with Apple”.
+* Logo i tytuł mają być oba czarne albo oba białe, na czarnym lub białym przycisku: biały na ciemnym tle; czarny albo biały z obramowaniem na jasnym.
+* Tam, gdzie wytyczne na to pozwalają, dopasuj przycisk do pozostałych przycisków, np. krojem pisma, zaokrągleniem narożników i odstępem wokół logo.
+* Nie rób przycisku Apple mniejszego ani mniej widocznego niż inne przyciski logowania.
+
+Wytyczne Apple się zmieniają; przeczytaj je ponownie, zanim wdrożysz nowy przycisk.
+
+<Callout type="info">
+  **Wytyczna App Store 4.8.** Aplikacja iOS, która oferuje logowanie przez zewnętrzny serwis, np. Google, musi też oferować równoważną opcję, taką jak Sign in with Apple. Aktualne brzmienie i wyjątki znajdziesz w [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/#login-services). Nie potwierdzono, czy App Review akceptuje w aplikacji natywnej przepływ Apple w przeglądarce zamiast natywnego arkusza; sprawdź to, zanim zaczniesz na tym polegać.
+</Callout>
+
+## Generowanie client secret Apple (JWT) \[#generate-apple-client-secret-jwt]
+
+Jeśli korzystasz z JWT wygenerowanego wcześniej generatorem z tej sekcji albo samodzielnie przez `jose` w swojej konfiguracji, użyj zamiast tego `signingKey`, tak jak w [przykładzie powyżej](#configure-the-provider). Entro Auth podpisuje client secret z twojego Client ID, Team ID, Key ID i klucza prywatnego, gdy jest potrzebny, przechowuje go przez dobę i podpisuje kolejny, zanim ten wygaśnie, więc nie musisz kopiować żadnego tokenu do konfiguracji ani go odnawiać.
+
+Możesz też nadal wygenerować JWT z client secret ręcznie zgodnie z [dokumentacją Apple](https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret), a następnie przekazać go jako `clientSecret`. Jeśli wybierzesz to podejście, pamiętaj, aby wymienić go przed wygaśnięciem.

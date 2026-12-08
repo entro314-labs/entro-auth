@@ -1,0 +1,72 @@
+---
+icon: authenticationTikTok
+title: TikTok
+description: Konfiguracja i użycie dostawcy TikTok.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające TikTok \[#get-your-tiktok-credentials]
+
+    Aby zintegrować się z TikTok, musisz uzyskać dane uwierzytelniające API. W tym celu utwórz aplikację w [TikTok Developer Portal](https://developers.tiktok.com/apps).
+
+    Wykonaj następujące kroki:
+
+    1. Załóż konto w TikTok Developer Portal
+    2. Utwórz nową aplikację
+    3. Skonfiguruj środowisko sandbox do testów
+    4. Skonfiguruj adres przekierowania (redirect URL), który musi używać HTTPS
+    5. Zanotuj Client Secret i Client Key
+
+    <Callout type="info">
+      * API TikTok nie działa z localhost. Do testów lokalnych potrzebujesz publicznej domeny w adresie przekierowania i HTTPS. Możesz do tego użyć [NGROK](https://ngrok.com/) lub podobnego narzędzia.
+      * Do testów musisz używać [trybu Sandbox](https://developers.tiktok.com/blog/introducing-sandbox), który włączysz w TikTok Developer Portal.
+      * Domyślny zakres (scope) to `user.info.profile`. Informacje o dodatkowych zakresach znajdziesz w dokumentacji [dostępnych zakresów](https://developers.tiktok.com/doc/tiktok-api-scopes/).
+    </Callout>
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na prawidłową domenę z HTTPS. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+
+    <Callout type="info">
+      * API TikTok nie udostępnia adresów e-mail. Entro Auth tworzy na podstawie stałego `open_id` użytkownika nieroutowalny adres `{open_id}@tiktok.placeholder.invalid`.
+      * Przed użyciem produkcyjnym musisz uzyskać od TikTok zatwierdzenie zakresów, z których zamierzasz korzystać.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            tiktok: { // [!code highlight]
+                clientSecret: process.env.TIKTOK_CLIENT_SECRET as string, // [!code highlight]
+                clientKey: process.env.TIKTOK_CLIENT_KEY as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez TikTok \[#sign-in-with-tiktok]
+
+    Aby zalogować się przez TikTok, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `tiktok`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "tiktok"
+        })
+    }
+    ```
+  </Step>
+</Steps>

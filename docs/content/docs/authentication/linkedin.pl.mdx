@@ -1,0 +1,65 @@
+---
+icon: authenticationLinkedIn
+title: LinkedIn
+description: Dostawca LinkedIn
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające LinkedIn \[#get-your-linkedin-credentials]
+
+    Do logowania przez LinkedIn potrzebujesz client ID i client secret. Uzyskasz je w [LinkedIn Developer Portal](https://www.linkedin.com/developers/).
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/linkedin`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+  </Step>
+
+  <Callout type="info">
+    W portalu LinkedIn, w sekcji produktów, potrzebujesz produktu **Sign In with LinkedIn using OpenID Connect**.
+  </Callout>
+
+  Przydatne przewodniki:
+  [Authorization Code Flow (3-legged OAuth) (nieaktualny)](https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow)
+  [Przewodnik po Sign In with LinkedIn using OpenID Connect](https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin-v2?context=linkedin%2Fconsumer%2Fcontext)
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            linkedin: { // [!code highlight]
+                clientId: process.env.LINKEDIN_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.LINKEDIN_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    <Callout>
+      Claimy `email` i `email_verified` w LinkedIn są [opisane w dokumentacji jako opcjonalne](https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin-v2) i mogą nie występować, gdy z kontem użytkownika nie jest powiązany żaden potwierdzony adres e-mail. Zalecane rozwiązanie awaryjne z `mapProfileToUser` opisuje sekcja [Dostawcy bez adresu e-mail](/docs/concepts/oauth#handling-providers-without-email).
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Logowanie przez LinkedIn \[#sign-in-with-linkedin]
+
+    Aby zalogować się przez LinkedIn, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `linkedin`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "linkedin"
+        })
+    }
+    ```
+  </Step>
+</Steps>

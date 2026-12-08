@@ -1,0 +1,119 @@
+---
+icon: authenticationPayPal
+title: PayPal
+description: Konfiguracja i użycie dostawcy PayPal.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające PayPal \[#get-your-paypal-credentials]
+
+    Aby zintegrować się z PayPal, uzyskaj dane uwierzytelniające API, tworząc aplikację w [PayPal Developer Portal](https://developer.paypal.com/dashboard).
+
+    Wykonaj następujące kroki:
+
+    1. Załóż konto w PayPal Developer Portal
+    2. Utwórz nową aplikację ([oficjalna dokumentacja](https://developer.paypal.com/developer/applications/))
+    3. Skonfiguruj Log in with PayPal w sekcji „Other features”
+    4. Ustaw Return URL (adres przekierowania)
+    5. Skonfiguruj uprawnienia do informacji o użytkowniku
+    6. Zanotuj Client ID i Client Secret
+
+    <Callout type="info">
+      * PayPal ma dwa środowiska: Sandbox (do testów) i Live (produkcyjne)
+      * Do testów utwórz testowe konta sandbox w Developer Dashboard w sekcji „Sandbox” → „Accounts”
+      * W trybie sandbox nie możesz testować na swoim prawdziwym koncie PayPal – musisz używać wygenerowanych kont testowych
+      * Return URL w ustawieniach aplikacji PayPal musi dokładnie odpowiadać twojemu redirect URI
+      * PayPal API nie działa z localhost. Do testów lokalnych potrzebujesz publicznej domeny dla adresu przekierowania i HTTPS. Możesz do tego użyć [NGROK](https://ngrok.com/) lub innego podobnego narzędzia.
+    </Callout>
+
+    Skonfiguruj „Log in with PayPal” w ustawieniach aplikacji:
+
+    1. Przejdź do swojej aplikacji w Developer Dashboard
+    2. W sekcji „Other features” zaznacz „Log in with PayPal”
+    3. Kliknij „Advanced Settings”
+    4. Wpisz swój Return URL
+    5. Wybierz informacje o użytkowniku, do których chcesz mieć dostęp (e-mail, imię i nazwisko itd.)
+    6. Wpisz adresy URL polityki prywatności (Privacy Policy) i umowy z użytkownikiem (User Agreement)
+
+    <Callout type="info">
+      * PayPal nie używa tradycyjnych zakresów (scopes) OAuth2 w adresie URL autoryzacji. Zamiast tego konfigurujesz uprawnienia bezpośrednio w Developer Dashboard
+      * Aplikacje w środowisku Live PayPal musi sprawdzić i zatwierdzić przed uruchomieniem, co zwykle trwa kilka tygodni
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            paypal: { // [!code highlight]
+                clientId: process.env.PAYPAL_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.PAYPAL_CLIENT_SECRET as string, // [!code highlight]
+                environment: "sandbox", // or "live" for production //, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    #### Opcje \[#options]
+
+    Dostawca PayPal przyjmuje następujące opcje:
+
+    * `environment`: `'sandbox' | 'live'` – środowisko PayPal, którego chcesz użyć (domyślnie: `'sandbox'`)
+    * `requestShippingAddress`: `boolean` – czy żądać informacji o adresie dostawy (domyślnie: `false`)
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        socialProviders: {
+            paypal: {
+                clientId: process.env.PAYPAL_CLIENT_ID as string,
+                clientSecret: process.env.PAYPAL_CLIENT_SECRET as string,
+                environment: "live", // Use "live" for production
+                requestShippingAddress: true, // Request address info
+            },
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez PayPal \[#sign-in-with-paypal]
+
+    Aby zalogować się przez PayPal, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `paypal`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "paypal"
+        })
+    }
+    ```
+
+    ### Dodatkowe opcje: \[#additional-options]
+
+    * `environment`: środowisko PayPal, którego chcesz użyć.
+      * Domyślnie: `"sandbox"`
+      * Możliwe wartości: `"sandbox"` | `"live"`
+    * `requestShippingAddress`: czy żądać informacji o adresie dostawy.
+      * Domyślnie: `false`
+    * `scope`: dodatkowe zakresy do zażądania (łączone z domyślnymi uprawnieniami).
+      * Domyślnie: konfigurowane w PayPal Developer Dashboard
+      * Uwaga: PayPal nie używa tradycyjnych zakresów OAuth2 – uprawnienia ustawia się w Dashboard
+        Więcej szczegółów znajdziesz w [Scopes Reference](https://developer.paypal.com/docs/log-in-with-paypal/integrate/reference/#scope-attributes)
+    * `mapProfileToUser`: własna funkcja mapująca dane profilu PayPal na obiekt użytkownika.
+    * `getUserInfo`: własna funkcja pobierająca informacje o użytkowniku.
+      Więcej szczegółów znajdziesz w [User Reference](https://developer.paypal.com/docs/api/identity/v1/#userinfo_get)
+    * `verifyIdToken`: własna funkcja weryfikująca ID token.
+  </Step>
+</Steps>

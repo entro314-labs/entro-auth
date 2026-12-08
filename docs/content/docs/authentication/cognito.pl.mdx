@@ -1,0 +1,111 @@
+---
+icon: authenticationCognito
+title: Cognito
+description: Konfiguracja i użycie dostawcy Amazon Cognito.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Cognito \[#get-your-cognito-credentials]
+
+    Aby zintegrować się z Cognito, skonfiguruj **User Pool** i **App client** w [Amazon Cognito Console](https://console.aws.amazon.com/cognito/).
+
+    Wykonaj te kroki:
+
+    1. Przejdź do **Cognito Console** i utwórz **User Pool**.
+    2. W sekcji **App clients** utwórz nowego **App client** (zanotuj Client ID oraz Client Secret, jeśli jest włączony).
+    3. Przejdź do **Domain** i ustaw domenę Cognito Hosted UI (np. `your-app.auth.us-east-1.amazoncognito.com`).
+    4. W **App client settings** włącz:
+       * Allowed OAuth flows: `Authorization code grant`
+       * Allowed OAuth scopes: `openid`, `profile`, `email`
+    5. Dodaj swój callback URL (np. `http://localhost:3000/api/auth/callback/cognito`).
+
+    <Callout type="info">
+      * **User Pool jest wymagany** do uwierzytelniania przez Cognito.
+      * Upewnij się, że callback URL dokładnie odpowiada temu, który konfigurujesz w Cognito.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Skonfiguruj klucz `cognito` w obiekcie `socialProviders` swojej instancji `auth`.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+
+    export const auth = entroAuth({
+      socialProviders: {
+        cognito: {
+          clientId: process.env.COGNITO_CLIENT_ID as string, // [!code highlight]
+          clientSecret: process.env.COGNITO_CLIENT_SECRET as string, // [!code highlight]
+          domain: process.env.COGNITO_DOMAIN as string, // e.g. "your-app.auth.us-east-1.amazoncognito.com" [!code highlight]
+          region: process.env.COGNITO_REGION as string, // e.g. "us-east-1" [!code highlight]
+          userPoolId: process.env.COGNITO_USERPOOL_ID as string, // [!code highlight]
+          identityProvider: "Google", // optional: skip the hosted UI picker [!code highlight]
+        },
+      },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Cognito \[#sign-in-with-cognito]
+
+    Aby zalogować się przez Cognito, użyj funkcji `signIn.social` klienta.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+
+    const authClient = createAuthClient()
+
+    const signIn = async () => {
+      const data = await authClient.signIn.social({
+        provider: "cognito"
+      })
+    }
+    ```
+
+    Aby nadpisać wstępnie wybranego dostawcę tożsamości dla pojedynczego wywołania (na przykład, aby wyrenderować
+    przycisk „Sign in with Okta”, który pomija selektor Cognito), przekaż
+    klucz `identity_provider` w `additionalParams`:
+
+    ```ts
+    await authClient.signIn.social({
+      provider: "cognito",
+      additionalParams: { identity_provider: "Okta" },
+    })
+    ```
+
+    ### Dodatkowe opcje: \[#additional-options]
+
+    * `scope`: dodatkowe zakresy (scopes) OAuth2, o które chcesz poprosić (łączone z domyślnymi uprawnieniami).
+      * Domyślnie: `"openid" "profile" "email"`
+      * Popularne zakresy Cognito:
+        * `openid`: wymagany do uwierzytelniania OpenID Connect
+        * `profile`: dostęp do podstawowych informacji profilu
+        * `email`: dostęp do adresu e-mail użytkownika
+        * `phone`: dostęp do numeru telefonu użytkownika
+        * `aws.cognito.signin.user.admin`: daje dostęp do API specyficznych dla Cognito
+
+    * Uwaga: zakresy musisz skonfigurować w ustawieniach App Client w Cognito. [Dostępne zakresy](https://docs.aws.amazon.com/cognito/latest/developerguide/token-endpoint.html#token-endpoint-userinfo)
+
+    * `getUserInfo`: własna funkcja do pobierania informacji o użytkowniku z endpointu Cognito UserInfo.
+
+    * `identityProvider`: wstępnie wybiera dostawcę tożsamości skonfigurowanego w Cognito, aby pominąć selektor w hosted UI. Prawidłowe wartości to `"COGNITO"`, nazwa dostawcy SAML/OIDC skonfigurowanego w User Pool albo jedna z wartości `"Google"`, `"Facebook"`, `"LoginWithAmazon"`, `"SignInWithApple"`. Nadpisania dla pojedynczego wywołania przez `additionalParams.identity_provider` mają pierwszeństwo.
+
+    * `refreshAccessToken`: własna funkcja do odświeżania tokenów. Otrzymuje zapisany refresh token.
+
+    ### Refresh tokeny \[#refresh-tokens]
+
+    Cognito zwraca refresh token po udanym authorization code grant. Późniejsze wymiany refresh tokenu (refresh token grant) zwracają nowe tokeny dostępu i ID tokeny. Cognito zwraca nowy refresh token tylko wtedy, gdy w kliencie aplikacji (app client) włączona jest rotacja refresh tokenów; w przeciwnym razie pierwotny refresh token pozostaje ważny, a Entro Auth nadal go używa.
+
+    `auth.api.getAccessToken` automatycznie odświeża wygasły token dostępu, gdy konto dostawcy ma refresh token i znane `accessTokenExpiresAt`. Zwraca ważny token dostępu i ID token. Jeśli potrzebujesz refresh tokenu w odpowiedzi, użyj zamiast tego endpointu `/refresh-token`.
+
+    W konfiguracjach bez bazy danych Entro Auth przechowuje dane konta dostawcy, w tym tokeny OAuth, w zaszyfrowanym pliku cookie `account_data`, gdy włączone jest `storeAccountCookie`. Odpowiedzi z odświeżonym tokenem ustawiają zaktualizowany plik cookie, więc kod wywołujący po stronie serwera musi przekazać zwrócony nagłówek `Set-Cookie` do przeglądarki. Tokeny JWT z Cognito mogą być duże; Entro Auth dzieli zbyt duże pliki cookie konta na fragmenty, ale przeglądarki i proxy nadal mogą egzekwować limity łącznego rozmiaru nagłówków. Przy dużych tokenach lub w przepływach produkcyjnych, które wymagają trwałego przechowywania tokenów, przechowuj dane kont w bazie danych.
+
+    <Callout type="info">
+      Więcej informacji o zakresach i możliwościach API Amazon Cognito znajdziesz w [oficjalnej dokumentacji](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools-define-resource-servers.html?utm_source).
+    </Callout>
+  </Step>
+</Steps>

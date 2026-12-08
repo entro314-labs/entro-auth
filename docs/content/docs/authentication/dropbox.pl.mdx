@@ -1,0 +1,55 @@
+---
+icon: authenticationDropbox
+title: Dropbox
+description: Konfiguracja i użycie dostawcy Dropbox.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Dropbox \[#get-your-dropbox-credentials]
+
+    Do logowania przez Dropbox potrzebujesz client ID i client secret. Uzyskasz je w [Dropbox Developer Portal](https://www.dropbox.com/developers). W App Console możesz włączyć dla aplikacji opcję „Implicit Grant & PKCE”.
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/dropbox`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+  </Step>
+
+  Jeśli chcesz dokładniej poznać uwierzytelnianie w Dropbox, zajrzyj do [oficjalnej dokumentacji](https://developers.dropbox.com/oauth-guide).
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            dropbox: { // [!code highlight]
+                clientId: process.env.DROPBOX_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.DROPBOX_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Dropbox \[#sign-in-with-dropbox]
+
+    Aby zalogować się przez Dropbox, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `dropbox`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "dropbox"
+        })
+    }
+    ```
+  </Step>
+</Steps>

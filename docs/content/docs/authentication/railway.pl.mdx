@@ -1,0 +1,115 @@
+---
+icon: authenticationRailway
+title: Railway
+description: Konfiguracja i użycie dostawcy Railway.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Railway \[#get-your-railway-credentials]
+
+    Do logowania przez Railway potrzebujesz client ID i client secret. Uzyskasz je w [Railway Developer Settings](https://railway.com/workspace/developer).
+
+    1. Przejdź do Developer Settings swojego konta Railway
+    2. Kliknij „Create OAuth App”
+    3. Ustaw Application Type na „Web Application”
+    4. W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/railway`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji.
+
+    Przechowuj client ID i client secret w bezpiecznym miejscu. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+
+    <Callout type="info">
+      Railway używa PKCE (Proof Key for Code Exchange), aby zwiększyć bezpieczeństwo. Entro Auth obsługuje to automatycznie.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            railway: { // [!code highlight]
+                clientId: process.env.RAILWAY_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.RAILWAY_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Logowanie przez Railway \[#sign-in-with-railway]
+
+Aby zalogować się przez Railway, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+* `provider`: dostawca, którego chcesz użyć. Ustaw go na `railway`.
+
+```ts title="auth-client.ts"  
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+const authClient = createAuthClient()
+
+const signIn = async () => {
+    const data = await authClient.signIn.social({
+        provider: "railway"
+    })
+}
+```
+
+## Opcje \[#options]
+
+Pełną listę opcji obsługiwanych przez wszystkich dostawców społecznościowych znajdziesz w sekcji [Opcje dostawców](/docs/concepts/oauth#provider-options).
+
+### Dostępne zakresy \[#available-scopes]
+
+Railway OAuth obsługuje następujące zakresy (scopes):
+
+| Zakres             | Opis                                                                           |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `openid`           | Wymagany we wszystkich żądaniach (domyślnie uwzględniony)                      |
+| `email`            | Dostęp do adresu e-mail użytkownika (domyślnie uwzględniony)                   |
+| `profile`          | Dostęp do imienia i nazwiska oraz zdjęcia użytkownika (domyślnie uwzględniony) |
+| `offline_access`   | Otrzymywanie refresh tokenów do długotrwałego dostępu                          |
+| `workspace:viewer` | Dostęp z rolą viewer do przestrzeni roboczych wybranych przez użytkownika      |
+| `workspace:member` | Dostęp z rolą member do przestrzeni roboczych wybranych przez użytkownika      |
+| `workspace:admin`  | Dostęp z rolą admin do przestrzeni roboczych wybranych przez użytkownika       |
+| `project:viewer`   | Dostęp z rolą viewer do projektów wybranych przez użytkownika                  |
+| `project:member`   | Dostęp z rolą member do projektów wybranych przez użytkownika                  |
+
+Gdy żądasz zakresów dla przestrzeni roboczych lub projektów, użytkownicy wybierają na ekranie zgody (consent screen), które konkretnie przestrzenie robocze lub projekty udostępnić.
+
+Dodatkowe zakresy możesz podać podczas konfiguracji dostawcy:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    socialProviders: {
+        railway: {
+            clientId: process.env.RAILWAY_CLIENT_ID as string,
+            clientSecret: process.env.RAILWAY_CLIENT_SECRET as string,
+            scope: ["workspace:viewer", "project:viewer"], // [!code highlight]
+        },
+    },
+})
+```
+
+<Callout type="warn">
+  Gdy żądasz zakresu `offline_access`, Railway wymaga ustawienia `prompt=consent` w adresie URL autoryzacji:
+
+  ```ts
+  railway: {
+      clientId: process.env.RAILWAY_CLIENT_ID as string,
+      clientSecret: process.env.RAILWAY_CLIENT_SECRET as string,
+      scope: ["offline_access"],
+      prompt: "consent", // [!code highlight]
+  }
+  ```
+</Callout>
+
+Więcej informacji o implementacji OAuth w Railway znajdziesz w [oficjalnej dokumentacji Railway](https://docs.railway.com/reference/oauth/login-with-railway).

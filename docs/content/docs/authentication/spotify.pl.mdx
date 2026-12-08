@@ -1,0 +1,66 @@
+---
+icon: authenticationSpotify
+title: Spotify
+description: Konfiguracja i użycie dostawcy Spotify.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Spotify \[#get-your-spotify-credentials]
+
+    Do logowania przez Spotify potrzebujesz client ID i client secret. Uzyskasz je w [Spotify Developer Portal](https://developer.spotify.com/dashboard/applications).
+
+    **Ważne:** Spotify nie obsługuje już `localhost` jako redirect URI. W środowisku lokalnym musisz używać `127.0.0.1`.
+
+    W Spotify Dashboard ustaw adres przekierowania (redirect URL) na `http://127.0.0.1:3000/api/auth/callback/spotify`.
+
+    W związku z tym otwieraj lokalną aplikację pod adresem `http://127.0.0.1:3000` (a nie `localhost:3000`), aby adres w przeglądarce dokładnie odpowiadał redirect URI.
+
+    W środowisku produkcyjnym ustaw go na adres swojej aplikacji (musi używać HTTPS). Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    Upewnij się też, że zmienne środowiskowe używają właściwego adresu IP loopback, zgodnego z redirect URI. Zaktualizuj plik `.env`:
+
+    ```bash title=".env"
+    ENTRO_AUTH_URL=http://127.0.0.1:3000
+    ```
+
+    ```ts title="auth.ts"  
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        
+        socialProviders: {
+            spotify: { // [!code highlight]
+                clientId: process.env.SPOTIFY_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.SPOTIFY_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Spotify \[#sign-in-with-spotify]
+
+    Aby zalogować się przez Spotify, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `spotify`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "spotify"
+        })
+    }
+    ```
+  </Step>
+</Steps>

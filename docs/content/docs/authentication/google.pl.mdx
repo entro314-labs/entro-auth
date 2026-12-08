@@ -1,0 +1,321 @@
+---
+icon: authenticationGoogle
+title: Google
+description: Konfiguracja i użycie dostawcy Google.
+---
+
+<Steps>
+  <Step>
+    ### Skonfiguruj ekran zgody \[#set-up-the-consent-screen]
+
+    Zanim utworzysz klienta, skonfiguruj ekran zgody (consent screen) w [Google Cloud Console](https://console.cloud.google.com/) → **Google Auth Platform**. Sprawdź, czy jesteś we właściwym projekcie, a w przypadku projektu należącego do organizacji – także we właściwej organizacji.
+
+    1. **Branding:** nazwa aplikacji, adres e-mail wsparcia, strona główna, adresy URL polityki prywatności i warunków korzystania z usługi oraz autoryzowane domeny. Zweryfikuj każdą autoryzowaną domenę w [Google Search Console](https://search.google.com/search-console). Podany tu URL polityki prywatności musi być tym samym, do którego linkuje twoja strona logowania (zobacz [Przycisk logowania](#sign-in-button)).
+    2. **Audience:**
+       * Wybierz **External** dla aplikacji, do której może się zalogować każdy. **Internal** (dostępne dla projektów należących do organizacji) ogranicza logowanie do kont tej organizacji.
+       * Opublikuj aplikację, tak aby miała status **In production**. Według dokumentacji Google, gdy status to **Testing**, mogą się logować tylko wskazani przez ciebie użytkownicy testowi; zanim zaczniesz polegać na konfiguracji w trybie Testing, sprawdź aktualne limity na stronie Audience.
+    3. **Data access:** `openid`, `email` (`.../auth/userinfo.email`) i `profile` (`.../auth/userinfo.profile`). Te zakresy (scopes) nie są wrażliwe, więc logowanie, które prosi tylko o nie, nie wymaga weryfikacji Google przewidzianej dla wrażliwych zakresów.
+
+    <Callout type="info">
+      CLI `gcloud` nie potrafi utworzyć tego ekranu zgody ani klienta OAuth typu Web: `gcloud iam oauth-clients` tworzy klientów Workforce Identity Federation, których strona logowania Google nie akceptuje. Użyj konsoli.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Google \[#get-your-google-credentials]
+
+    Aby używać Google jako dostawcy społecznościowego, potrzebujesz danych uwierzytelniających Google. Uzyskasz je, tworząc nowy projekt w [Google Cloud Console](https://console.cloud.google.com/apis/dashboard).
+
+    W Google Cloud Console > Credentials > Authorized redirect URIs ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/google` w środowisku lokalnym. W środowisku produkcyjnym ustaw go na adres domeny swojej aplikacji, np. `https://example.com/api/auth/callback/google`. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+
+    <Callout type="info">
+      **Tworzenie danych uwierzytelniających Google OAuth**
+
+      Jeśli nie masz jeszcze danych uwierzytelniających OAuth, wykonaj te kroki:
+
+      1. Otwórz **Google Cloud Console** → **Google Auth Platform** → **Clients** (dostępne też przez **APIs & Services** → **Credentials**)
+      2. Kliknij **Create client** (lub **Create Credentials** → **OAuth client ID**)
+      3. Wybierz **Web application**
+      4. Dodaj swoje redirect URI:
+         * `http://localhost:3000/api/auth/callback/google` (dla środowiska lokalnego)
+         * `https://your-domain.com/api/auth/callback/google` (dla środowiska produkcyjnego)
+      5. Skopiuj **Client ID** i **Client Secret** do zmiennych środowiskowych. Zamiast ręcznie kopiować sekret, możesz pobrać plik JSON klienta; trzymaj go poza repozytorium.
+
+      Te kroki pozwalają uniknąć typowych problemów, takich jak `redirect_uri_mismatch`.
+    </Callout>
+
+    Redirect URI musi dokładnie odpowiadać temu, co wysyła serwer, łącznie ze schematem i portem. Jeśli twój serwer deweloperski działa na `http://localhost:5173`, zarejestruj `http://localhost:5173/api/auth/callback/google`, a nie port 3000. Ten sam origin dodaj w sekcji **Authorized JavaScript origins**. Może minąć kilka minut, zanim Google zacznie akceptować nowo dodany URI.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, przekaż `clientId` i `clientSecret` do `socialProviders.google` w konfiguracji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        baseURL: process.env.ENTRO_AUTH_URL, // [!code highlight]
+        socialProviders: {
+            google: { // [!code highlight]
+                clientId: process.env.GOOGLE_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.GOOGLE_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    <Callout type="warn">
+      **Ważne: ustaw base URL**
+
+      Musisz skonfigurować `baseURL`, aby uniknąć błędów `redirect_uri_mismatch`. Entro Auth używa go do zbudowania callback URL OAuth wysyłanego do Google.
+
+      **Opcja 1: zmienna środowiskowa (zalecane)**
+
+      Dodaj do pliku `.env`:
+
+      ```dotenv
+      ENTRO_AUTH_URL=https://your-domain.com
+      ```
+
+      **Opcja 2: jawna konfiguracja**
+
+      Przekaż `baseURL` bezpośrednio w konfiguracji auth, jak pokazano powyżej.
+      Bez tego callback URL może domyślnie wskazywać na `localhost`, przez co logowanie przez Google OAuth nie zadziała w środowisku produkcyjnym.
+    </Callout>
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Logowanie przez Google \[#sign-in-with-google]
+
+Aby zalogować się przez Google, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+* `provider`: dostawca, którego chcesz użyć. Ustaw go na `google`.
+
+```ts title="auth-client.ts"  /
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+const authClient = createAuthClient();
+
+const signIn = async () => {
+  const data = await authClient.signIn.social({
+    provider: "google",
+  });
+};
+```
+
+### Logowanie przez Google za pomocą ID tokenu \[#sign-in-with-google-with-id-token]
+
+Aby zalogować się przez Google za pomocą ID tokenu, przekaż go do funkcji `signIn.social`.
+
+Przydaje się to, gdy masz ID token od Google po stronie klienta i chcesz go użyć do zalogowania użytkownika na serwerze.
+
+<Callout>
+  Jeśli przekażesz ID token, nie nastąpi żadne przekierowanie, a użytkownik
+  zostanie zalogowany od razu.
+</Callout>
+
+```ts title="auth-client.ts"
+const data = await authClient.signIn.social({
+    provider: "google",
+    idToken: {
+        token: // Google ID Token,
+        accessToken: // Google Access Token
+    }
+})
+```
+
+<Callout>
+  Jeśli chcesz używać Google One Tap, skorzystaj z przewodnika [wtyczki One
+  Tap](/docs/plugins/one-tap).
+</Callout>
+
+### Logowanie na wielu platformach (web, iOS, Android) \[#cross-platform-sign-in-web-ios-android]
+
+Google wydaje osobny Client ID dla każdej platformy w tym samym projekcie Google Cloud. Przekaż tablicę do `clientId`, aby akceptować ID tokeny z każdej z nich. Zasady tej opcji, wspólne dla wszystkich dostawców, opisuje sekcja [clientId](/docs/concepts/oauth#clientid).
+
+```ts title="auth.ts"
+socialProviders: {
+    google: {
+        clientId: [ // [!code highlight]
+            process.env.GOOGLE_WEB_CLIENT_ID as string, // [!code highlight]
+            process.env.GOOGLE_IOS_CLIENT_ID as string, // [!code highlight]
+            process.env.GOOGLE_ANDROID_CLIENT_ID as string, // [!code highlight]
+        ], // [!code highlight]
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+    },
+}
+```
+
+Twoja aplikacja mobilna loguje użytkownika przez natywny SDK Google i przekazuje dalej ID token:
+
+```ts title="Mobile app"
+const { idToken, accessToken } = await GoogleSignin.signIn();
+
+await authClient.signIn.social({
+    provider: "google",
+    idToken: { token: idToken, accessToken },
+});
+```
+
+Każda platforma natywna potrzebuje własnego klienta OAuth w **tym samym** projekcie Google Cloud co klient webowy:
+
+* **Android:** jeden klient Android na każdy certyfikat, którym podpisujesz wydawane buildy, każdy z nazwą pakietu (Gradle `applicationId`) i odciskiem SHA-1 certyfikatu:
+  * **klucz Play App Signing** – dla buildów instalowanych z Google Play. Jego SHA-1 znajdziesz w Play Console → twoja aplikacja → **Test and release** → **App integrity** → **App signing**;
+  * **klucz przesyłania (upload key)** – dla buildów instalowanych bezpośrednio (wypisze go `keytool -list -v -keystore <upload.keystore> -alias <alias>`);
+  * **klucz debugowania (debug key)** – dla środowiska lokalnego (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`).
+* **iOS:** klient iOS z bundle ID twojej aplikacji. Dodaj jego odwrócony client ID jako schemat URL w aplikacji.
+
+To, który client ID trafi do `aud` tokenu, zależy od konfiguracji natywnego SDK (na Androidzie jest to zwykle client ID klienta webowego przekazany jako server client ID). Nie zostało to potwierdzone dla każdej konfiguracji: zanim zawęzisz listę `clientId`, zdekoduj jeden prawdziwy token i sprawdź jego `aud`.
+
+<Callout type="info">
+  Tablica rozszerza tylko weryfikację odbiorcy (audience) ID tokenu. Przepływ authorization code nadal używa pierwszej pozycji w połączeniu z jednym `clientSecret` i `redirectURI`, więc w ramach jednego bloku dostawcy nie mogą się one różnić między platformami.
+</Callout>
+
+### Ograniczenie logowania do Google Workspace \[#restrict-sign-in-to-google-workspace]
+
+Ustaw `hd` w dostawcy Google, aby wymagać zweryfikowanego claimu hosted domain z Google Workspace. Google otrzymuje tę wartość także jako podpowiedź przy wyborze konta, ale to Entro Auth egzekwuje claim zwrócony w ID tokenie lub profilu, po tym jak Google podpisze odpowiedź.
+
+```ts title="auth.ts"
+socialProviders: {
+    google: {
+        clientId: process.env.GOOGLE_CLIENT_ID as string,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+        hd: "company.com", // [!code highlight]
+    },
+}
+```
+
+Ustaw `hd: "*"`, aby dopuścić dowolną domenę hostowaną w Google Workspace. Gdy `hd` jest skonfigurowane, tokeny bez claimu `hd` są odrzucane.
+
+<Callout type="warn">
+  Własny callback `getUserInfo` zastępuje wbudowane w dostawcę Google sprawdzanie `hd`
+  na ścieżce callbacku. Zweryfikuj claim na podstawie zaufanej odpowiedzi dostawcy i zwróć `null`,
+  gdy go brakuje lub nie pasuje. Bezpośrednie logowanie ID tokenem korzysta ze ścieżki
+  weryfikacji ID tokenu dostawcy, a Google One Tap egzekwuje skonfigurowane `hd` osobno.
+</Callout>
+
+### Zawsze pytaj o wybór konta \[#always-ask-to-select-an-account]
+
+Jeśli chcesz zawsze prosić użytkownika o wybór konta, przekaż do dostawcy parametr `prompt` ustawiony na `select_account`.
+
+```ts
+socialProviders: {
+    google: {
+        prompt: "select_account", // [!code highlight]
+        clientId: process.env.GOOGLE_CLIENT_ID as string,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+    },
+}
+```
+
+### Żądanie dodatkowych zakresów Google \[#requesting-additional-google-scopes]
+
+Jeśli twoja aplikacja potrzebuje dodatkowych zakresów (scopes) Google po tym, jak użytkownik już się zarejestrował (np. dla Google Drive, Gmaila lub innych usług Google), możesz o nie poprosić metodą `linkSocial` z tym samym dostawcą Google.
+
+```tsx title="auth-client.ts"
+const requestGoogleDriveAccess = async () => {
+  await authClient.linkSocial({
+    provider: "google",
+    scopes: ["https://www.googleapis.com/auth/drive.file"],
+  });
+};
+
+// Example usage in a React component
+return (
+  <button onClick={requestGoogleDriveAccess}>
+    Add Google Drive Permissions
+  </button>
+);
+```
+
+Uruchomi to nowy przepływ OAuth, który prosi o dodatkowe zakresy. Po jego zakończeniu konto będzie miało w bazie danych nowy zakres, a token dostępu da ci dostęp do żądanych API Google.
+
+<Callout>
+  Upewnij się, że używasz Entro Auth w wersji 1.2.7 lub nowszej, aby uniknąć błędów „Social
+  account already linked” przy żądaniu dodatkowych zakresów od tego samego
+  dostawcy.
+</Callout>
+
+### Wyłączanie autoryzacji przyrostowej \[#disable-incremental-authorization]
+
+Domyślnie Entro Auth wysyła `include_granted_scopes=true` do endpointu autoryzacji Google, więc nowo wydawane tokeny dostępu obejmują, oprócz zakresów żądanych w bieżącym przepływie, także zakresy z wcześniejszych zgód. Ustaw `includeGrantedScopes: false`, jeśli każdy przepływ OAuth ma żądać tylko własnych zakresów.
+
+```ts
+socialProviders: {
+    google: {
+        clientId: process.env.GOOGLE_CLIENT_ID as string,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+        includeGrantedScopes: false, // [!code highlight]
+    },
+}
+```
+
+Parametr `additionalParams.include_granted_scopes` przekazany przy wywołaniu nadal podlega ogólnym regułom pierwszeństwa parametrów OAuth i może nadpisać tę domyślną wartość dostawcy dla pojedynczego przepływu.
+
+Szczegóły działania tego parametru opisuje dokumentacja Google [Incremental authorization](https://developers.google.com/identity/protocols/oauth2/web-server#incrementalAuth).
+
+### Zawsze otrzymuj refresh token \[#always-get-refresh-token]
+
+Google wydaje refresh token tylko wtedy, gdy użytkownik po raz pierwszy wyraża zgodę na dostęp twojej aplikacji.
+Jeśli użytkownik już autoryzował twoją aplikację, kolejne przepływy OAuth zwrócą tylko token dostępu, bez refresh tokenu.
+
+Aby zawsze otrzymywać refresh token, ustaw w opcjach dostawcy `accessType` na `offline`, a `prompt` na `select_account consent`.
+
+```ts
+socialProviders: {
+    google: {
+        clientId: process.env.GOOGLE_CLIENT_ID as string,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+        accessType: "offline", // [!code highlight]
+        prompt: "select_account consent", // [!code highlight]
+    },
+}
+```
+
+<Callout>
+  **Cofanie dostępu:** jeśli chcesz uzyskać nowy refresh token dla użytkownika, który
+  już autoryzował twoją aplikację, musi on cofnąć jej dostęp w ustawieniach
+  swojego konta Google, a następnie autoryzować ją ponownie.
+</Callout>
+
+### Ograniczenie do domeny Google Workspace \[#restricting-to-a-google-workspace-domain]
+
+Aby ograniczyć logowanie do kont z konkretnej domeny Google Workspace, przekaż
+parametr `hd` przy wywołaniu. Odpowiada on parametrowi `hd` adresu URL autoryzacji Google
+i jest ustalany osobno dla każdego żądania:
+
+```ts
+await authClient.signIn.social({
+  provider: "google",
+  additionalParams: { hd: "example.com" },
+});
+```
+
+Możesz też ustawić `hd` na poziomie konfiguracji dostawcy, jeśli ograniczenie jest stałe
+dla twojej aplikacji.
+
+## Sprawdź konfigurację \[#verify-your-setup]
+
+Wykonaj te sprawdzenia po kolei. Każde z nich potwierdza tylko swoją część, więc nie uznawaj konfiguracji za działającą, dopóki nie przejdzie ostatnie.
+
+1. **Dostawca jest skonfigurowany.** `POST /api/auth/sign-in/social` z treścią `{"provider": "google", "disableRedirect": true}` zwraca `url`, a nie 404 `PROVIDER_NOT_FOUND`. Jeśli twój UI już przy budowaniu decyduje, które przyciski pokazać, po zmianie zmiennych środowiskowych dostawcy wdróż aplikację ponownie.
+2. **URL autoryzacji.** `url` zawiera twój `client_id` i `redirect_uri=<baseURL>/api/auth/callback/google`. To potwierdza, co wysyła serwer, ale nie to, że Google to zaakceptuje.
+3. **Strona Google.** Otwórz `url` w przeglądarce. Pojawia się strona logowania Google, a nie `redirect_uri_mismatch`. To potwierdza, że client ID i redirect URI są zarejestrowane. Niezgodność ujawnia się właśnie tutaj, na etapie autoryzacji: sprawdź `baseURL`, port i to, czy URI nie został dodany zaledwie kilka minut temu.
+4. **Prawdziwe logowanie.** Zaloguj się kontem Google i trafisz na swój `callbackURL` z aktywną sesją. Dopiero to potwierdza client secret, który jest używany tylko przy wymianie kodu, po zalogowaniu się użytkownika.
+5. **Status publikacji.** Sprawdź stronę Audience. Logowanie, które działa, gdy aplikacja ma status **Testing**, może działać tylko dla wskazanych użytkowników testowych.
+
+## Przycisk logowania \[#sign-in-button]
+
+Postępuj zgodnie z wytycznymi Google [Sign in with Google branding guidelines](https://developers.google.com/identity/branding-guidelines), dostosowując je do swojego design systemu:
+
+* Używaj oficjalnego logo „G” w standardowych kolorach z zasobów Google, bez modyfikacji: nie zmieniaj jego rozmiaru, kolorów ani marginesów i nie używaj monochromatycznego ani przerysowanego „G”.
+* Używaj zatwierdzonego tytułu: „Sign in with Google”, „Sign up with Google” lub „Continue with Google”.
+* Użyj jednego z motywów Google: jasnego, ciemnego lub neutralnego. Możesz skalować przycisk lub dopasować jego styl do swojej aplikacji, o ile „G” zachowuje swój rozmiar, margines i kolory.
+* Przycisk Google powinien być co najmniej tak samo widoczny jak pozostałe opcje logowania przez zewnętrzne serwisy, mieć mniej więcej ten sam rozmiar i wagę wizualną.
+
+Obok przycisku umieść linki do polityki prywatności i warunków korzystania z usługi. URL polityki prywatności musi być taki sam jak na stronie **Branding** ekranu zgody.
+
+Wytyczne Google się zmieniają; przeczytaj je ponownie, zanim wdrożysz nowy przycisk.

@@ -1,0 +1,121 @@
+---
+icon: authenticationFacebook
+title: Facebook
+description: Ρύθμιση και χρήση του παρόχου Facebook.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων Facebook \[#get-your-facebook-credentials]
+
+    Για τη σύνδεση μέσω Facebook χρειάζεστε ένα client ID και ένα client secret. Μπορείτε να τα πάρετε από το [Facebook Developer Portal](https://developers.facebook.com/).
+    Επιλέξτε την εφαρμογή σας, μεταβείτε στο **App Settings > Basic** και εντοπίστε τα εξής:
+
+    * **App ID**: Αυτό είναι το `clientId` σας
+    * **App Secret**: Αυτό είναι το `clientSecret` σας.
+
+    <Callout type="warn">
+      Μην εκθέτετε το `clientSecret` σε κώδικα που τρέχει στον client (π.χ. εφαρμογές frontend), επειδή πρόκειται για ευαίσθητη πληροφορία.
+    </Callout>
+
+    Για τοπική ανάπτυξη, ορίστε το redirect URL σε `http://localhost:3000/api/auth/callback/facebook`. Σε παραγωγή, ορίστε το στο URL της εφαρμογής σας. Αν αλλάξετε το base path των routes ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URL.
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"  
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            facebook: { // [!code highlight]
+                clientId: process.env.FACEBOOK_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.FACEBOOK_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    <Callout>
+      Το Entro Auth υποστηρίζει επίσης το Facebook Login for Business. Το μόνο που χρειάζεται
+      είναι να δώσετε το `configId`, όπως εμφανίζεται στο **Facebook Login For Business > Configurations**, μαζί με το `clientId` και το `clientSecret`. Σημειώστε ότι η εφαρμογή πρέπει να είναι τύπου Business και, επειδή το Entro Auth χρειάζεται διεύθυνση email και account id, η ρύθμιση πρέπει να είναι τύπου «User access token». Το «System-user access token» δεν υποστηρίζεται.
+    </Callout>
+
+    <Callout>
+      Το Facebook μπορεί να μην επιστρέψει το `email` ακόμη κι αν έχει δοθεί το δικαίωμα (λογαριασμοί μόνο με τηλέφωνο, ανακληθείσα συγκατάθεση ή διευθύνσεις που η Meta έχει επισημάνει ως μη έγκυρες). Δείτε την ενότητα [Πάροχοι χωρίς email](/docs/concepts/oauth#handling-providers-without-email) για την προτεινόμενη εναλλακτική λύση με `mapProfileToUser`.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Σύνδεση μέσω Facebook \[#sign-in-with-facebook]
+
+    Για να συνδεθείτε μέσω Facebook, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+    * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `facebook`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient = createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "facebook"
+        })
+    }
+    ```
+  </Step>
+</Steps>
+
+## Πρόσθετες ρυθμίσεις \[#additional-configuration]
+
+### Scopes \[#scopes]
+
+Από προεπιλογή, το Facebook παρέχει τα βασικά στοιχεία του χρήστη. Αν χρειάζεστε επιπλέον δικαιώματα, μπορείτε να ορίσετε scopes στη ρύθμιση ελέγχου ταυτότητας:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    socialProviders: {
+        facebook: {
+            clientId: process.env.FACEBOOK_CLIENT_ID as string,
+            clientSecret: process.env.FACEBOOK_CLIENT_SECRET as string,
+            scopes: ["email", "public_profile", "user_friends"], // Overwrites permissions
+            fields: ["user_friends"], // Extending list of fields
+        },
+    },
+})
+```
+
+Πρόσθετες επιλογές:
+
+* `scopes`: Πρόσβαση στα βασικά στοιχεία του λογαριασμού (αντικαθιστά την προεπιλογή).
+  * Προεπιλογή: `"email", "public_profile"`
+* `fields`: Επεκτείνει τη λίστα πεδίων που ανακτώνται από το προφίλ χρήστη του Facebook (τα πεδία προστίθενται στα προεπιλεγμένα).
+  * Προεπιλογή: `"id", "name", "email", "picture"`
+
+### Σύνδεση μέσω Facebook με ID token ή access token \[#sign-in-with-facebook-with-id-or-access-token]
+
+Για να συνδεθείτε μέσω Facebook με ID token, χρησιμοποιήστε τη συνάρτηση `signIn.social` και περάστε της το ID token.
+
+Αυτό είναι χρήσιμο όταν έχετε ήδη το ID token του Facebook στον client και θέλετε να το χρησιμοποιήσετε για σύνδεση στον διακομιστή.
+
+<Callout>
+  Αν δοθεί ID token, δεν γίνεται ανακατεύθυνση και ο χρήστης συνδέεται απευθείας.
+</Callout>
+
+Για το limited login πρέπει να περάσετε το `idToken.token`. Αν έχετε μόνο `accessToken`, πρέπει να περάσετε μαζί το `idToken.accessToken` και το `idToken.token`, λόγω του [#1183](https://github.com/better-auth/better-auth/issues/1183).
+
+```ts title="auth-client.ts"
+const data = await authClient.signIn.social({
+    provider: "facebook",
+    idToken: {  // [!code highlight]
+        ...(platform === 'ios' ?  // [!code highlight]
+            { token: idToken }  // [!code highlight]
+            : { token: accessToken, accessToken: accessToken }), // [!code highlight]
+    },
+})
+```
+
+Για την πλήρη λίστα διαθέσιμων δικαιωμάτων, δείτε την [αναφορά δικαιωμάτων (Permissions Reference)](https://developers.facebook.com/docs/permissions).
