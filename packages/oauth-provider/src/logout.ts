@@ -8,6 +8,7 @@ import {
 import { isBrowserFetchRequest } from "@entro314labs/entro-auth-core/utils/fetch-metadata";
 import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import { INSECURE_REDIRECT_URI_MESSAGE } from "@entro314labs/entro-auth-core/utils/redirect-uri";
+import { isSessionAccepted } from "@entro314labs/entro-auth/api";
 import { deleteSessionCookie } from "@entro314labs/entro-auth/cookies";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import { getJwks } from "@entro314labs/entro-auth/oauth2";
@@ -776,7 +777,9 @@ async function getCurrentBrowserSession(
 
 	try {
 		const result = await ctx.context.internalAdapter.findSession(token);
-		return result ? { session: result.session } : null;
+		// A session a plugin rejects is not this browser's session to end.
+		if (!result || !(await isSessionAccepted(ctx, result))) return null;
+		return { session: result.session };
 	} catch (error) {
 		ctx.context.logger.error(
 			"Failed to read the current logout session",
@@ -1075,6 +1078,8 @@ async function completeConfirmedLogout(
 	const redirect = await getConfirmedLogoutRedirect(ctx, opts, state);
 	if (!currentSession) {
 		clearLogoutConfirmationState(ctx);
+		// Clears cookies of a session a plugin rejected; the session is kept.
+		deleteSessionCookie(ctx);
 		if (redirect.uri) return handleRedirect(ctx, redirect.uri);
 		return isBrowserNavigation(ctx)
 			? logoutSuccessPage(
