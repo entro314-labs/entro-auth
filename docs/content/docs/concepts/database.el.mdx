@@ -1,0 +1,1076 @@
+---
+icon: conceptsDatabase
+title: Βάση δεδομένων
+description: Μάθετε για τους adapters βάσεων δεδομένων, τα migrations, τη δευτερεύουσα αποθήκευση με Redis, το βασικό σχήμα (user, session, account, verification), τους προσαρμοσμένους πίνακες, την επέκταση σχημάτων, τη δημιουργία ID, τα hooks βάσης δεδομένων και τα σχήματα των plugins.
+---
+
+## Adapters \[#adapters]
+
+Το Entro Auth συνδέεται σε μια βάση δεδομένων για να αποθηκεύει δεδομένα. Η βάση δεδομένων χρησιμοποιείται για την αποθήκευση δεδομένων όπως χρήστες, συνεδρίες και άλλα. Τα plugins μπορούν επίσης να ορίζουν δικούς τους πίνακες στη βάση δεδομένων για να αποθηκεύουν δεδομένα.
+
+Για να συνδέσετε το Entro Auth με μια βάση δεδομένων, περάστε ένα υποστηριζόμενο instance βάσης δεδομένων στην επιλογή database. Περισσότερα για τους υποστηριζόμενους adapters βάσεων δεδομένων θα βρείτε στην τεκμηρίωση [Άλλες σχεσιακές βάσεις δεδομένων](/docs/adapters/other-relational-databases).
+
+<Callout type="info">
+  Το Entro Auth λειτουργεί και χωρίς βάση δεδομένων. Για περισσότερες λεπτομέρειες, δείτε τη [Διαχείριση συνεδριών χωρίς κατάσταση](/docs/concepts/session-management#stateless-session-management).
+</Callout>
+
+## CLI \[#cli]
+
+Το Entro Auth συνοδεύεται από ένα εργαλείο CLI για τη διαχείριση των migrations της βάσης δεδομένων και τη δημιουργία του σχήματος.
+
+### Εκτέλεση migrations \[#running-migrations]
+
+Το CLI ελέγχει τη βάση δεδομένων σας και σας προτείνει να προσθέσετε τους πίνακες που λείπουν ή να ενημερώσετε τους υπάρχοντες με νέες στήλες. Αυτό υποστηρίζεται μόνο για τον ενσωματωμένο adapter Kysely. Για άλλους adapters, μπορείτε να χρησιμοποιήσετε την εντολή `generate` για να δημιουργήσετε το σχήμα και να χειριστείτε το migration μέσω του ORM σας.
+
+```package-install
+npx @entro314labs/entro-auth-cli@latest migrate
+```
+
+<Callout type="info">
+  Για χρήστες της PostgreSQL: Η εντολή migrate υποστηρίζει και σχήματα εκτός του προεπιλεγμένου. Εντοπίζει αυτόματα τη ρύθμιση `search_path` και δημιουργεί τους πίνακες στο σωστό σχήμα. Δείτε τον [adapter PostgreSQL](/docs/adapters/postgresql#use-a-non-default-schema) για λεπτομέρειες.
+</Callout>
+
+### Δημιουργία σχήματος \[#generating-schema]
+
+Το Entro Auth παρέχει επίσης την εντολή `generate` για τη δημιουργία του σχήματος που απαιτεί. Αν χρησιμοποιείτε τον adapter Drizzle, η εντολή δημιουργεί το κατάλληλο σχήμα για το Drizzle. Αν χρησιμοποιείτε τον ενσωματωμένο adapter Kysely, δημιουργεί ένα αρχείο SQL που μπορείτε να εκτελέσετε απευθείας στη βάση δεδομένων σας.
+
+```package-install
+npx @entro314labs/entro-auth-cli@latest generate
+```
+
+Δείτε την τεκμηρίωση του [CLI](/docs/concepts/cli) για περισσότερες πληροφορίες σχετικά με το CLI.
+
+<Callout>
+  Αν προτιμάτε να προσθέσετε τους πίνακες χειροκίνητα, μπορείτε να το κάνετε κι αυτό. Το βασικό
+  σχήμα που απαιτεί το Entro Auth περιγράφεται παρακάτω, ενώ το επιπλέον σχήμα που
+  απαιτούν τα plugins θα το βρείτε στην τεκμηρίωση κάθε plugin.
+</Callout>
+
+### Migrations μέσω κώδικα \[#programmatic-migrations]
+
+Σε περιβάλλοντα όπου το CLI δεν είναι διαθέσιμο (π.χ. Cloudflare Workers, serverless functions), μπορείτε να εκτελέσετε τα migrations μέσω κώδικα με τη `getMigrations` από το `@entro314labs/entro-auth/db/migration`.
+
+```typescript
+import { getMigrations } from "@entro314labs/entro-auth/db/migration";
+import { auth } from "./auth";
+
+const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
+
+await runMigrations();
+```
+
+<Callout type="warn">
+  Η `getMigrations` λειτουργεί μόνο με τον ενσωματωμένο adapter Kysely (SQLite/D1, PostgreSQL, MySQL, MSSQL). **Δεν** λειτουργεί με τον adapter Drizzle ή με άλλους adapters ORM. Σε αυτές τις περιπτώσεις, δημιουργήστε το σχήμα με το CLI και εφαρμόστε το με το εργαλείο migrations του ORM σας.
+</Callout>
+
+<Accordions>
+  <Accordion id="cloudflare-d1-example" title="Παράδειγμα: Cloudflare D1">
+    Στο [Cloudflare D1](https://developers.cloudflare.com/d1/) μπορείτε να εκτελέσετε ερωτήματα (queries) μόνο μέσα από ένα Cloudflare Worker, οπότε το CLI δεν έχει άμεση πρόσβαση σε αυτό. Αντί γι' αυτό, μπορείτε να εκτελέσετε τα migrations μέσω κώδικα από ένα endpoint:
+
+    ```typescript title="auth.ts"
+    import { env } from "cloudflare:workers";
+    import { entroAuth } from "@entro314labs/entro-auth";
+
+    export const auth = entroAuth({
+      database: env.DB,
+      // ... rest of config
+    });
+    ```
+
+    ```typescript title="src/index.ts"
+    import { Hono } from "hono";
+    import { auth } from "./auth";
+    import { getMigrations } from "@entro314labs/entro-auth/db/migration";
+
+    const app = new Hono();
+
+    // Protect or remove this endpoint in production
+    app.post("/migrate", async (c) => {
+      try {
+        const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
+
+        if (toBeCreated.length === 0 && toBeAdded.length === 0) {
+          return c.json({ message: "No migrations needed" });
+        }
+
+        await runMigrations();
+        return c.json({
+          message: "Migrations completed successfully",
+          created: toBeCreated.map((t) => t.table),
+          added: toBeAdded.map((t) => t.table),
+        });
+      } catch (error) {
+        return c.json(
+          { error: error instanceof Error ? error.message : "Migration failed" },
+          500,
+        );
+      }
+    });
+
+    app.on(["POST", "GET"], "/api/auth/*", (c) => {
+      return auth.handler(c.req.raw);
+    });
+
+    export default app;
+    ```
+
+    <Callout type="info">
+      Αν χρησιμοποιείτε το Cloudflare D1 με το Drizzle, χρησιμοποιήστε το [`cloudflare:workers`](https://developers.cloudflare.com/workers/runtime-apis/bindings/) για πρόσβαση στο `env` και ακολουθήστε τον [οδηγό Drizzle με Cloudflare D1](https://orm.drizzle.team/docs/guides/d1-http-with-drizzle-kit).
+    </Callout>
+  </Accordion>
+</Accordions>
+
+## Επικύρωση σχήματος \[#schema-validation]
+
+Την πρώτη φορά που χρησιμοποιείται το instance ελέγχου ταυτότητας, το Entro Auth ελέγχει ότι η βάση δεδομένων σας έχει τους πίνακες και τις στήλες που χρειάζεται. Αν δεν ταιριάζουν, τα αιτήματα αποτυγχάνουν με ένα σφάλμα που εξηγεί πώς να το διορθώσετε. Για να κάνετε τον έλεγχο εκ των προτέρων, εκτελέστε [`npx @entro314labs/entro-auth-cli@latest check schema`](/docs/concepts/cli#schema).
+
+Στο Drizzle ο έλεγχος γίνεται με βάση τον ορισμό του σχήματός σας, οπότε δεν μπορεί να διαπιστώσει αν έχουν εφαρμοστεί τα migrations.
+
+Για να απενεργοποιήσετε την επικύρωση κατά την εκτέλεση, ορίστε το `advanced.database.validateSchema` σε `false`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+	advanced: {
+		database: {
+			validateSchema: false, // [!code highlight]
+		},
+	},
+});
+```
+
+## Δευτερεύουσα αποθήκευση \[#secondary-storage]
+
+Η δευτερεύουσα αποθήκευση (secondary storage) στο Entro Auth σάς επιτρέπει να χρησιμοποιείτε αποθήκες key-value για τη διαχείριση δεδομένων συνεδριών, εγγραφών επαλήθευσης, μετρητών ορίου αιτημάτων (rate limit) και άλλων βραχύβιων δεδομένων ελέγχου ταυτότητας. Αυτό είναι χρήσιμο όταν θέλετε να μεταφέρετε την αποθήκευση εγγραφών με μεγάλο φόρτο σε αποθήκευση υψηλών επιδόσεων ή ακόμη και στη μνήμη RAM.
+
+### Υλοποίηση \[#implementation]
+
+Για να χρησιμοποιήσετε δευτερεύουσα αποθήκευση, υλοποιήστε το interface `SecondaryStorage`:
+
+```typescript
+interface SecondaryStorage {
+  get: (key: string) => Promise<unknown>;
+  getAndDelete: (key: string) => Promise<unknown>;
+  increment: (key: string, ttl: number) => Promise<number>;
+  set: (key: string, value: string, ttl?: number) => Promise<void>;
+  delete: (key: string) => Promise<void>;
+}
+```
+
+Έπειτα, περάστε την υλοποίησή σας στη συνάρτηση `entroAuth`:
+
+```typescript title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+entroAuth({
+  // ... other options
+  secondaryStorage: {
+    // Your implementation here
+  },
+});
+```
+
+### Αποθήκευση σε Redis \[#redis-storage]
+
+Για να αποθηκεύετε τα δευτερεύοντα δεδομένα σε Redis, υλοποιήστε το `SecondaryStorage` πάνω στον δικό σας Redis client. Τα παρακάτω παραδείγματα χρησιμοποιούν node-redis και Upstash Redis.
+
+<Tabs items={["node-redis", "Upstash Redis"]}>
+  <Tab value="node-redis">
+    Αν χρησιμοποιείτε Redis 7 ή νεότερο, μπορείτε να υλοποιήσετε τη δευτερεύουσα αποθήκευση με το
+    [node-redis](https://github.com/redis/node-redis):
+
+    ```package-install
+    redis
+    ```
+
+    ```typescript title="auth.ts"
+    import { entroAuth, type SecondaryStorage } from "@entro314labs/entro-auth";
+    import { createClient } from "redis";
+
+    const redis = createClient();
+    await redis.connect();
+
+    const redisSecondaryStorage: SecondaryStorage = {
+      get(key) {
+        return redis.get(key);
+      },
+
+      getAndDelete(key) {
+        return redis.getDel(key);
+      },
+
+      async increment(key, ttl) {
+        if (!Number.isInteger(ttl) || ttl <= 0) {
+          throw new TypeError("Redis increment TTL must be a positive integer");
+        }
+
+        const [value] = await redis
+          .multi()
+          .incr(key)
+          .expire(key, ttl, "NX")
+          .execTyped();
+
+        return value;
+      },
+
+      async set(key, value, ttl) {
+        if (ttl) await redis.set(key, value, { EX: ttl });
+        else await redis.set(key, value);
+      },
+
+      async delete(key) {
+        await redis.del(key);
+      },
+    };
+
+    export const auth = entroAuth({
+      // ... other options
+      secondaryStorage: redisSecondaryStorage,
+    });
+    ```
+  </Tab>
+
+  <Tab value="Upstash Redis">
+    Εγκαταστήστε τον client του Upstash Redis:
+
+    ```package-install
+    @upstash/redis
+    ```
+
+    Ορίστε τις `UPSTASH_REDIS_REST_URL` και `UPSTASH_REDIS_REST_TOKEN` στο περιβάλλον σας.
+    Δείτε τον [οδηγό του Upstash Redis TypeScript SDK](https://upstash.com/docs/redis/sdks/ts/getstarted)
+    για επιπλέον επιλογές ρύθμισης.
+
+    ```typescript title="auth.ts"
+    import { Redis } from "@upstash/redis";
+    import { entroAuth, type SecondaryStorage } from "@entro314labs/entro-auth";
+
+    const redis = Redis.fromEnv();
+
+    const redisSecondaryStorage: SecondaryStorage = {
+      get(key) {
+        return redis.get(key);
+      },
+
+      getAndDelete(key) {
+        return redis.getdel(key);
+      },
+
+      async increment(key, ttl) {
+        if (!Number.isInteger(ttl) || ttl <= 0) {
+          throw new TypeError("Redis increment TTL must be a positive integer");
+        }
+
+        const [value] = await redis
+          .multi()
+          .incr(key)
+          .expire(key, ttl, "NX")
+          .exec();
+
+        return value;
+      },
+
+      async set(key, value, ttl) {
+        if (ttl) {
+          await redis.set(key, value, { ex: ttl });
+        } else {
+          await redis.set(key, value);
+        }
+      },
+
+      async delete(key) {
+        await redis.del(key);
+      },
+    };
+
+    export const auth = entroAuth({
+      // ... other options
+      secondaryStorage: redisSecondaryStorage,
+    });
+    ```
+  </Tab>
+</Tabs>
+
+Προσθέστε ένα πρόθεμα στα κλειδιά που γράφει η δευτερεύουσα αποθήκευσή σας, για να αποφύγετε συγκρούσεις με άλλες
+εφαρμογές που μοιράζονται την ίδια βάση δεδομένων Redis.
+
+## Βασικό σχήμα \[#core-schema]
+
+Το Entro Auth απαιτεί να υπάρχουν οι παρακάτω πίνακες στη βάση δεδομένων. Οι τύποι δίνονται σε μορφή `typescript`. Μπορείτε να χρησιμοποιήσετε τους αντίστοιχους τύπους της βάσης δεδομένων σας.
+
+### Χρήστης \[#user]
+
+Όνομα πίνακα: `user`
+
+export const userTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε χρήστη",
+		isPrimaryKey: true,
+	},
+	{
+		name: "name",
+		type: "string",
+		description: "Το εμφανιζόμενο όνομα που έχει επιλέξει ο χρήστης",
+	},
+	{
+		name: "email",
+		type: "string",
+		description: "Η διεύθυνση email του χρήστη για επικοινωνία και σύνδεση",
+		isUnique: true,
+	},
+	{
+		name: "emailVerified",
+		type: "boolean",
+		description: "Αν το email του χρήστη έχει επαληθευτεί",
+	},
+	{
+		name: "image",
+		type: "string",
+		description: "Το URL της εικόνας του χρήστη",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Χρονοσήμανση της δημιουργίας του λογαριασμού χρήστη",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		description: "Χρονοσήμανση της τελευταίας ενημέρωσης των στοιχείων του χρήστη",
+	},
+];
+
+<DatabaseTable name="user" fields={userTableFields} />
+
+### Συνεδρία \[#session]
+
+Όνομα πίνακα: `session`
+
+export const sessionTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε συνεδρία",
+		isPrimaryKey: true,
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "Το ID του χρήστη",
+		isForeignKey: true,
+		isIndexed: true,
+		references: { model: "user", field: "id", onDelete: "cascade" },
+	},
+	{
+		name: "token",
+		type: "string",
+		description: "Το μοναδικό token της συνεδρίας",
+		isUnique: true,
+	},
+	{
+		name: "expiresAt",
+		type: "Date",
+		description: "Η χρονική στιγμή λήξης της συνεδρίας",
+	},
+	{
+		name: "ipAddress",
+		type: "string",
+		description: "Η διεύθυνση IP της συσκευής",
+		isOptional: true,
+	},
+	{
+		name: "userAgent",
+		type: "string",
+		description: "Τα στοιχεία user agent της συσκευής",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Χρονοσήμανση της δημιουργίας της συνεδρίας",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		description: "Χρονοσήμανση της ενημέρωσης της συνεδρίας",
+	},
+];
+
+<DatabaseTable name="session" fields={sessionTableFields} />
+
+### Λογαριασμός \[#account]
+
+Όνομα πίνακα: `account`
+
+Ένας λογαριασμός αντιπροσωπεύει μία μέθοδο ελέγχου ταυτότητας που είναι συνδεδεμένη με έναν χρήστη. Το Entro Auth αναγνωρίζει την ταυτότητα στην πλευρά του παρόχου από το ζεύγος `providerId` και `accountId`, ενώ το `id` προσδιορίζει την τοπική γραμμή του λογαριασμού. Χρησιμοποιήστε το `id` όταν ένα API λογαριασμού ζητά `accountId`.
+
+export const accountTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό της τοπικής εγγραφής λογαριασμού",
+		isPrimaryKey: true,
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "Το ID του χρήστη",
+		isForeignKey: true,
+		isIndexed: true,
+		references: { model: "user", field: "id", onDelete: "cascade" },
+	},
+	{
+		name: "accountId",
+		type: "string",
+		description: "Το σταθερό αναγνωριστικό λογαριασμού που αποδίδει ο πάροχος",
+	},
+	{
+		name: "providerId",
+		type: "string",
+		description: "Η ρύθμιση παρόχου που χρησιμοποιείται για τον έλεγχο ταυτότητας του λογαριασμού",
+	},
+	{
+		name: "accessToken",
+		type: "string",
+		description: "Το access token του λογαριασμού. Το επιστρέφει ο πάροχος",
+		isOptional: true,
+	},
+	{
+		name: "refreshToken",
+		type: "string",
+		description: "Το refresh token του λογαριασμού. Το επιστρέφει ο πάροχος",
+		isOptional: true,
+	},
+	{
+		name: "accessTokenExpiresAt",
+		type: "Date",
+		description: "Η χρονική στιγμή λήξης του access token",
+		isOptional: true,
+	},
+	{
+		name: "refreshTokenExpiresAt",
+		type: "Date",
+		description: "Η χρονική στιγμή λήξης του refresh token",
+		isOptional: true,
+	},
+	{
+		name: "scope",
+		type: "string",
+		description: "Το scope του λογαριασμού. Το επιστρέφει ο πάροχος",
+		isOptional: true,
+	},
+	{
+		name: "idToken",
+		type: "string",
+		description: "Το ID token που επιστρέφει ο πάροχος",
+		isOptional: true,
+	},
+	{
+		name: "password",
+		type: "string",
+		description:
+			"Ο κωδικός πρόσβασης του λογαριασμού. Χρησιμοποιείται κυρίως για έλεγχο ταυτότητας με email και κωδικό πρόσβασης",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Χρονοσήμανση της δημιουργίας του λογαριασμού",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		description: "Χρονοσήμανση της ενημέρωσης του λογαριασμού",
+	},
+];
+
+<DatabaseTable name="account" fields={accountTableFields} />
+
+Οι λογαριασμοί διαπιστευτηρίων (credential) χρησιμοποιούν το provider ID `credential` και ως `accountId` το σταθερό `id` του χρήστη στον οποίο ανήκει ο λογαριασμός.
+
+### Επαλήθευση \[#verification]
+
+Όνομα πίνακα: `verification`
+
+export const verificationTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε επαλήθευση",
+		isPrimaryKey: true,
+	},
+	{
+		name: "identifier",
+		type: "string",
+		description: "Το αναγνωριστικό του αιτήματος επαλήθευσης",
+		isIndexed: true,
+	},
+	{
+		name: "value",
+		type: "string",
+		description: "Η τιμή προς επαλήθευση",
+	},
+	{
+		name: "expiresAt",
+		type: "Date",
+		description: "Η χρονική στιγμή λήξης του αιτήματος επαλήθευσης",
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Χρονοσήμανση της δημιουργίας του αιτήματος επαλήθευσης",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		description: "Χρονοσήμανση της ενημέρωσης του αιτήματος επαλήθευσης",
+	},
+];
+
+<DatabaseTable name="verification" fields={verificationTableFields} />
+
+## Προσαρμοσμένοι πίνακες \[#custom-tables]
+
+Το Entro Auth σάς επιτρέπει να προσαρμόσετε τα ονόματα των πινάκων και των στηλών του βασικού σχήματος. Μπορείτε επίσης να επεκτείνετε το βασικό σχήμα προσθέτοντας επιπλέον πεδία στους πίνακες user και session.
+
+### Προσαρμοσμένα ονόματα πινάκων \[#custom-table-names]
+
+Μπορείτε να προσαρμόσετε τα ονόματα πινάκων και στηλών του βασικού σχήματος με τις ιδιότητες `modelName` και `fields` στη ρύθμιση του auth:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+  user: {
+    modelName: "users",
+    fields: {
+      name: "full_name",
+      email: "email_address",
+    },
+  },
+  session: {
+    modelName: "user_sessions",
+    fields: {
+      userId: "user_id",
+    },
+  },
+});
+```
+
+<Callout>
+  Ο συμπερασμός τύπων στον κώδικά σας εξακολουθεί να χρησιμοποιεί τα αρχικά ονόματα πεδίων (π.χ.
+  `user.name`, όχι `user.full_name`).
+</Callout>
+
+Για να προσαρμόσετε τα ονόματα πινάκων και στηλών των plugins, χρησιμοποιήστε την ιδιότητα `schema` στη ρύθμιση του plugin:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { twoFactor } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    twoFactor({
+      schema: {
+        user: {
+          fields: {
+            twoFactorEnabled: "two_factor_enabled",
+            secret: "two_factor_secret",
+          },
+        },
+      },
+    }),
+  ],
+});
+```
+
+### Επέκταση του βασικού σχήματος \[#extending-core-schema]
+
+Το Entro Auth παρέχει έναν τρόπο με ασφάλεια τύπων για την επέκταση των σχημάτων `user` και `session`. Μπορείτε να προσθέσετε προσαρμοσμένα πεδία στη ρύθμιση του auth και το CLI ενημερώνει αυτόματα το σχήμα της βάσης δεδομένων. Τα επιπλέον πεδία συμπεραίνονται σωστά σε συναρτήσεις όπως οι `useSession` και `signUp.email`, καθώς και σε άλλα endpoints που χειρίζονται αντικείμενα χρήστη ή συνεδρίας.
+
+Για να προσθέσετε προσαρμοσμένα πεδία, χρησιμοποιήστε την ιδιότητα `additionalFields` στο αντικείμενο `user` ή `session` της ρύθμισης του auth. Το αντικείμενο `additionalFields` έχει ως κλειδιά τα ονόματα των πεδίων και κάθε τιμή του είναι ένα αντικείμενο `FieldAttributes` που περιέχει:
+
+* `type`: Ο τύπος δεδομένων του πεδίου (π.χ. «string», «number», «boolean»).
+* `required`: Ένα boolean που δηλώνει αν το πεδίο είναι υποχρεωτικό.
+* `defaultValue`: Η προεπιλεγμένη τιμή του πεδίου (σημείωση: ισχύει μόνο στο επίπεδο της JavaScript· στη βάση δεδομένων το πεδίο είναι προαιρετικό).
+* `input`: Αν το Entro Auth δέχεται το πεδίο κατά τη δημιουργία ή την ενημέρωση μιας εγγραφής (προεπιλογή: `true`). Για τα πεδία χρήστη, αυτό περιλαμβάνει τιμές από την είσοδο του API και από το `mapProfileToUser`. Ορίστε το σε `false` για πεδία που ελέγχει ο διακομιστής, όπως το `role`.
+* `returned`: Αν το Entro Auth συμπεριλαμβάνει το αποθηκευμένο πεδίο στο σώμα των αποκρίσεων (προεπιλογή: `true`). Αυτό δεν επηρεάζει το αν η είσοδος μπορεί να γράψει το πεδίο.
+
+Το `type` μπορεί επίσης να είναι λίστα από literals, όπως το `role` στο παρακάτω παράδειγμα. Τότε ο τύπος του πεδίου είναι ένα από αυτά, και ένα αίτημα που του δίνει οποιαδήποτε άλλη τιμή απαντάται με 400 `VALIDATION_ERROR`. Η βάση δεδομένων δεν ενημερώνεται γι' αυτό: το migration και το σχήμα Kysely δημιουργούν μια απλή στήλη κειμένου, και το σχήμα Drizzle ένα `enum` που επηρεάζει μόνο τον τύπο (`mysqlEnum` στη MySQL, το οποίο η βάση δεδομένων επιβάλλει). Για έναν περιορισμό `CHECK`, προσθέστε τον σε δικό σας migration.
+
+Ακολουθεί ένα παράδειγμα επέκτασης του σχήματος χρήστη με επιπλέον πεδία:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  user: {
+    additionalFields: {
+      role: {
+        type: ["user", "admin"],
+        required: false,
+        defaultValue: "user",
+        input: false, // don't allow user to set role
+      },
+      lang: {
+        type: "string",
+        required: false,
+        defaultValue: "en",
+      },
+    },
+  },
+});
+```
+
+Τώρα μπορείτε να χρησιμοποιήσετε τα επιπλέον πεδία στη λογική της εφαρμογής σας.
+
+```ts
+//on signup
+const res = await auth.api.signUpEmail({
+	body: {
+		email: 'test@example.com',
+		password: 'password',
+		name: 'John Doe',
+		lang: 'fr',
+	},
+});
+
+//user object
+res.user.role; // > "user"
+res.user.lang; // > "fr"
+```
+
+<Callout>
+  Δείτε την τεκμηρίωση
+  [TypeScript](/docs/concepts/typescript#inferring-additional-fields-on-client)
+  για περισσότερες πληροφορίες σχετικά με τον συμπερασμό των επιπλέον πεδίων στην
+  πλευρά του client.
+</Callout>
+
+Για τα `user.additionalFields`, τα `input` και `returned` είναι ανεξάρτητα:
+
+| Ρύθμιση                             | Συμπεριφορά εισόδου                                                                                                                                                                                                                               | Συμπεριφορά απόκρισης                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `{ input: true, returned: true }`   | Η είσοδος του API και η αντιστοίχιση του προφίλ του παρόχου μπορούν να δώσουν τιμή στο πεδίο.                                                                                                                                                     | Το αποθηκευμένο πεδίο συμπεριλαμβάνεται. |
+| `{ input: true, returned: false }`  | Η είσοδος του API και η αντιστοίχιση του προφίλ του παρόχου μπορούν να δώσουν τιμή στο πεδίο.                                                                                                                                                     | Το αποθηκευμένο πεδίο παραλείπεται.      |
+| `{ input: false, returned: true }`  | Η είσοδος του API και η αντιστοίχιση του προφίλ του παρόχου δεν μπορούν να δώσουν τιμή στο πεδίο. Ένα ρυθμισμένο `defaultValue` μπορεί να το αρχικοποιήσει· διαφορετικά, χρησιμοποιήστε μια εγγραφή στη βάση δεδομένων από την ίδια την εφαρμογή. | Το αποθηκευμένο πεδίο συμπεριλαμβάνεται. |
+| `{ input: false, returned: false }` | Η είσοδος του API και η αντιστοίχιση του προφίλ του παρόχου δεν μπορούν να δώσουν τιμή στο πεδίο. Ένα ρυθμισμένο `defaultValue` μπορεί να το αρχικοποιήσει· διαφορετικά, χρησιμοποιήστε μια εγγραφή στη βάση δεδομένων από την ίδια την εφαρμογή. | Το αποθηκευμένο πεδίο παραλείπεται.      |
+
+Αν χρησιμοποιείτε πάροχο κοινωνικού δικτύου ή OAuth, το `mapProfileToUser` μπορεί να συμπληρώσει επιπλέον πεδία από το προφίλ του παρόχου, εφόσον τα πεδία αυτά επιτρέπουν είσοδο. Ο mapper εκτελείται στον διακομιστή σας, αλλά το Entro Auth εξακολουθεί να θεωρεί την τιμή που επιστρέφει ως είσοδο από τον πάροχο. Τα πεδία με `input: false` παραμένουν υπό τον έλεγχο του διακομιστή, οι τιμές του παρόχου για αυτά αγνοούνται και οι ρυθμισμένες τιμές `defaultValue` εξακολουθούν να εφαρμόζονται όταν το OAuth δημιουργεί χρήστη. Δείτε τα [πεδία που ελέγχει ο διακομιστής και τα claims εξουσιοδότησης](/docs/concepts/oauth#server-owned-fields-and-authorization-claims) για ασφαλείς τρόπους χειρισμού.
+
+**Παράδειγμα: Αντιστοίχιση προφίλ σε χρήστη για τα `firstName` και `lastName`**
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  socialProviders: {
+    github: {
+      clientId: "YOUR_GITHUB_CLIENT_ID",
+      clientSecret: "YOUR_GITHUB_CLIENT_SECRET",
+      mapProfileToUser: (profile) => {
+        return {
+          firstName: profile.name.split(" ")[0],
+          lastName: profile.name.split(" ")[1],
+        };
+      },
+    },
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      mapProfileToUser: (profile) => {
+        return {
+          firstName: profile.given_name,
+          lastName: profile.family_name,
+        };
+      },
+    },
+  },
+});
+```
+
+### Δημιουργία ID \[#id-generation]
+
+Από προεπιλογή, το Entro Auth δημιουργεί μοναδικά ID για χρήστες, συνεδρίες και άλλες οντότητες.
+Μπορείτε να προσαρμόσετε τη δημιουργία ID με την επιλογή `advanced.database.generateId`.
+
+#### Επιλογή 1: Τα ID δημιουργούνται από τη βάση δεδομένων \[#option-1-let-database-generate-ids]
+
+Αν ορίσετε το `generateId` σε `false`, όλη η δημιουργία ID γίνεται από τη βάση δεδομένων σας: (εκτός όταν το `generateId` είναι `serial` και σε ορισμένες περιπτώσεις όπου το `generateId` είναι `uuid`)
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./db";
+
+export const auth = entroAuth({
+  database: db,
+  advanced: {
+    database: {
+      generateId: false, // "serial" for auto-incrementing numeric IDs
+    },
+  },
+});
+```
+
+#### Επιλογή 2: Προσαρμοσμένη συνάρτηση δημιουργίας ID \[#option-2-custom-id-generation-function]
+
+Χρησιμοποιήστε μια συνάρτηση για τη δημιουργία των ID. Μπορείτε να επιστρέψετε `false` ή `undefined` από τη συνάρτηση, ώστε η βάση δεδομένων να δημιουργεί το ID για συγκεκριμένα μοντέλα:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./db";
+
+export const auth = entroAuth({
+  database: db,
+  advanced: {
+    database: {
+      generateId: (options) => {
+        // Let database auto-generate for specific models
+        if (options.model === "user" || options.model === "users") {
+          return false; // Let database generate ID
+        }
+        // Generate UUIDs for other tables
+        return crypto.randomUUID();
+      },
+    },
+  },
+});
+```
+
+<Callout type="info">
+  **Σημαντικό**: Αν η συνάρτηση `generateId` επιστρέψει `false` ή `undefined`, τη δημιουργία ID για το συγκεκριμένο μοντέλο αναλαμβάνει η βάση δεδομένων. Η ρύθμιση `generateId: false` (χωρίς συνάρτηση) απενεργοποιεί τη δημιουργία ID για **όλους** τους πίνακες.
+</Callout>
+
+#### Επιλογή 3: Ενιαία προσαρμοσμένη γεννήτρια ID \[#option-3-consistent-custom-id-generator]
+
+Δημιουργήστε τον ίδιο τύπο ID για όλους τους πίνακες:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./db";
+
+export const auth = entroAuth({
+  database: db,
+  advanced: {
+    database: {
+      generateId: () => crypto.randomUUID(),
+    },
+  },
+});
+```
+
+### Αριθμητικά ID \[#numeric-ids]
+
+Αν προτιμάτε αριθμητικά ID με αυτόματη αύξηση, ορίστε την επιλογή `advanced.database.generateId` σε `"serial"`.
+Έτσι το Entro Auth δεν δημιουργεί ID για κανέναν πίνακα και θεωρεί ότι η
+βάση δεδομένων σας δημιουργεί αυτόματα το αριθμητικό ID.
+
+Όταν η επιλογή είναι ενεργή, το CLI του Entro Auth δημιουργεί ή κάνει migrate το σχήμα με το πεδίο `id` ως αριθμητικό τύπο της βάσης δεδομένων σας,
+με τα αντίστοιχα χαρακτηριστικά αυτόματης αύξησης.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./db";
+
+export const auth = entroAuth({
+  database: db,
+  advanced: {
+    database: {
+      generateId: "serial",
+    },
+  },
+});
+```
+
+<Callout type="info">
+  Το Entro Auth εξακολουθεί να συμπεραίνει τον τύπο του πεδίου `id` ως `string` για τη βάση δεδομένων, αλλά
+  τον μετατρέπει αυτόματα σε αριθμητικό τύπο όταν διαβάζει ή εισάγει δεδομένα στη βάση δεδομένων.
+
+  Είναι πιθανό οι τιμές `id` που επιστρέφει το Entro Auth να είναι αριθμοί σε μορφή string,
+  και αυτό είναι φυσιολογικό. Επίσης, όλες οι τιμές id που περνάτε στο Entro Auth (π.χ. μέσω του σώματος ενός endpoint) πρέπει να είναι strings.
+</Callout>
+
+### UUID \[#uuids]
+
+Αν προτιμάτε UUID για το πεδίο `id`, ορίστε την επιλογή `advanced.database.generateId` σε `"uuid"`.
+Από προεπιλογή, το Entro Auth δημιουργεί UUID για το πεδίο `id` σε όλους τους πίνακες, εκτός από τους adapters που χρησιμοποιούν `PostgreSQL`, όπου αφήνουμε τη
+βάση δεδομένων να δημιουργεί αυτόματα το UUID.
+
+Με αυτή την επιλογή, το CLI του Entro Auth δημιουργεί ή κάνει migrate το σχήμα με το πεδίο `id` ως τύπο UUID της βάσης δεδομένων σας.
+Αν ο τύπος `uuid` δεν υποστηρίζεται, δημιουργούμε έναν κανονικό τύπο `string` για το πεδίο `id`.
+
+### Μεικτοί τύποι ID \[#mixed-id-types]
+
+Αν χρειάζεστε διαφορετικούς τύπους ID ανά πίνακα (π.χ. ακέραια ID για τους χρήστες, UUID strings για συνεδρίες/λογαριασμούς/επαληθεύσεις), χρησιμοποιήστε μια συνάρτηση callback `generateId`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./db";
+
+export const auth = entroAuth({
+  database: db,
+  user: {
+    modelName: "users", // PostgreSQL: id serial primary key
+  },
+  session: {
+    modelName: "session", // PostgreSQL: id text primary key
+  },
+  advanced: {
+    database: {
+      // Do NOT set useNumberId - it's global and affects all tables
+      generateId: (options) => {
+        if (options.model === "user" || options.model === "users") {
+          return false; // Let PostgreSQL serial generate it
+        }
+        return crypto.randomUUID(); // UUIDs for session, account, verification
+      },
+    },
+  },
+});
+```
+
+Αυτή η ρύθμιση σάς επιτρέπει να:
+
+* Χρησιμοποιείτε την αυτόματη αύξηση της βάσης δεδομένων (serial, auto_increment κ.λπ.) για τον πίνακα users
+* Δημιουργείτε UUID για όλους τους άλλους πίνακες (session, account, verification)
+* Διατηρείτε τη συμβατότητα με υπάρχοντα σχήματα που χρησιμοποιούν διαφορετικούς τύπους ID
+
+<Callout type="info">
+  **Περίπτωση χρήσης**: Αυτό είναι ιδιαίτερα χρήσιμο κατά τη μετάβαση από άλλους παρόχους ελέγχου ταυτότητας (όπως το Clerk), όταν έχετε υπάρχοντες χρήστες με ακέραια ID αλλά θέλετε UUID strings για τους νέους πίνακες.
+</Callout>
+
+### Hooks βάσης δεδομένων \[#database-hooks]
+
+Τα hooks βάσης δεδομένων σάς επιτρέπουν να ορίσετε προσαρμοσμένη λογική που εκτελείται κατά τον κύκλο ζωής των βασικών λειτουργιών της βάσης δεδομένων στο Entro Auth. Μπορείτε να δημιουργήσετε hooks για τα εξής μοντέλα: **user**, **session**, **account** και **verification**.
+
+<Callout type="warn">
+  Τα επιπλέον πεδία υποστηρίζονται, αλλά ο πλήρης συμπερασμός τύπων για αυτά δεν υποστηρίζεται ακόμη.
+  Σχεδιάζεται βελτιωμένη υποστήριξη τύπων.
+</Callout>
+
+Υπάρχουν δύο τύποι hooks που μπορείτε να ορίσετε:
+
+#### 1. Hook πριν από τη λειτουργία (before) \[#1-before-hook]
+
+* **Σκοπός**: Αυτό το hook καλείται πριν από τη δημιουργία, την ενημέρωση ή τη διαγραφή της αντίστοιχης οντότητας (user, session, account ή verification).
+* **Συμπεριφορά**: Αν το hook επιστρέψει `false`, η λειτουργία ακυρώνεται. Αν επιστρέψει ένα αντικείμενο δεδομένων, αυτό αντικαθιστά το αρχικό payload. Με έναν adapter που επαναλαμβάνει τις συναλλαγές (transactions), ένα before hook μπορεί να εκτελεστεί περισσότερες από μία φορές για την ίδια λειτουργία: όταν η βάση δεδομένων ακυρώνει τη συναλλαγή λόγω ταυτόχρονης εγγραφής, ο adapter την εκτελεί ξανά. Για την αποστολή emails και τις κλήσεις σε άλλες υπηρεσίες, χρησιμοποιήστε ένα after hook. Όταν ακυρώνεται μια εγγραφή στο `verification` που αποθηκεύει κωδικό, σύνδεσμο ή token, όπως η δημιουργία στην πρώτη αποστολή ή η ενημέρωση που αντικαθιστά τον κωδικό σε επαναλαμβανόμενη αποστολή, τα endpoints που θα τον έδιναν αποτυγχάνουν αντ' αυτού με `FAILED_TO_CREATE_VERIFICATION`. Μερικά endpoints το χειρίζονται διαφορετικά:
+  * Τα endpoints των οποίων η απάντηση δεν αποκαλύπτει αν υπάρχει λογαριασμός, όπως η επαναφορά κωδικού πρόσβασης και τα αιτήματα επαναφοράς μέσω email OTP και αριθμού τηλεφώνου, δεν στέλνουν τίποτα και επιστρέφουν τη συνηθισμένη τους απάντηση.
+  * Το endpoint εξουσιοδότησης OAuth ανακατευθύνει στον client με `error=server_error`.
+  * Οι προαιρετικές εγγραφές, όπως μια αξιόπιστη συσκευή ή η κεφαλίδα (header) `set-ott` κατά τη σύνδεση, παραλείπονται και η σύνδεση εξακολουθεί να πετυχαίνει.
+
+Ένα before hook μπορεί επίσης να απορρίψει τη λειτουργία με δικό του σφάλμα. Κάντε throw ένα `APIError`: το αίτημα απαντάται με αυτό και η εγγραφή δεν αποθηκεύεται. Στο `session.create.before` αυτό απορρίπτει μια σύνδεση με όποιον τρόπο κι αν συνδέθηκε το άτομο (κωδικός πρόσβασης, κωδικός μίας χρήσης, πάροχος), οπότε είναι το κατάλληλο σημείο για έναν κανόνα που ανήκει στην εφαρμογή σας, όπως ένας λογαριασμός σε αναστολή:
+
+```typescript title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { APIError } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          if (await isSuspended(session.userId)) {
+            throw new APIError("FORBIDDEN", {
+              code: "ACCOUNT_SUSPENDED",
+              message: "This account is suspended",
+            });
+          }
+        },
+      },
+    },
+  },
+});
+```
+
+Η σύνδεση απαντά με 403 με αυτόν τον κωδικό και το μήνυμα, και μετά δεν υπάρχει καμία συνεδρία. Η επιστροφή `false` από αυτό το hook επίσης απορρίπτει τη σύνδεση, με την απάντηση της ίδιας της βιβλιοθήκης: 401 `FAILED_TO_CREATE_SESSION`.
+
+#### 2. Hook μετά τη λειτουργία (after) \[#2-after-hook]
+
+Ένα after hook εκτελείται όταν η εγγραφή έχει ήδη γίνει, οπότε αν αποτύχει η εργασία μέσα σε αυτό, δεν μπορεί να αναιρέσει την εγγραφή. Για εργασία που δεν πρέπει να χαθεί, καταγράψτε την με το [plugin outbox](/docs/plugins/outbox) και αφήστε έναν handler να την εκτελέσει, με επαναλήψεις.
+
+* **Σκοπός**: Αυτό το hook καλείται μετά τη δημιουργία ή την ενημέρωση της αντίστοιχης οντότητας.
+* **Συμπεριφορά**: Μπορείτε να εκτελέσετε επιπλέον ενέργειες ή τροποποιήσεις αφού η οντότητα δημιουργηθεί ή ενημερωθεί με επιτυχία. Όταν η λειτουργία είναι μέρος μιας συναλλαγής, το hook εκτελείται μετά το commit της και παραλείπεται αν γίνει rollback. Αν οι συναλλαγές δεν είναι ενεργοποιημένες για τον adapter της βάσης δεδομένων σας, το hook εκτελείται και όταν αποτύχει ένα μεταγενέστερο βήμα του ίδιου αιτήματος, επειδή η αλλαγή στη βάση δεδομένων έχει ήδη εφαρμοστεί.
+
+**Παράδειγμα χρήσης**
+
+```typescript title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user, ctx) => {
+          // Modify the user object before it is created
+          return {
+            data: {
+              // Ensure to return Entro Auth named fields, not the original field names in your database.
+              ...user,
+              firstName: user.name.split(" ")[0],
+              lastName: user.name.split(" ")[1],
+            },
+          };
+        },
+        after: async (user) => {
+          //perform additional actions, like creating a stripe customer
+        },
+      },
+      delete: {
+        before: async (user, ctx) => {
+          console.log(`User ${user.email} is being deleted`);
+          if (user.email.includes("admin")) {
+            return false; // Abort deletion
+          }
+
+          return true; // Allow deletion
+        },
+        after: async (user) => {
+          console.log(`User ${user.email} has been deleted`);
+        },
+      },
+    },
+    session: {
+      delete: {
+        before: async (session, ctx) => {
+          console.log(`Session ${session.token} is being deleted`);
+          if (session.userId === "admin-user-id") {
+            return false; // Abort deletion
+          }
+          return true; // Allow deletion
+        },
+        after: async (session) => {
+          console.log(`Session ${session.token} has been deleted`);
+        },
+      },
+    },
+  },
+});
+```
+
+#### Ρίψη σφαλμάτων \[#throwing-errors]
+
+Αν θέλετε να σταματήσετε την εκτέλεση του hook βάσης δεδομένων, μπορείτε να κάνετε throw σφάλματα με την κλάση `APIError`, την οποία κάνετε import από το `@entro314labs/entro-auth/api`.
+
+```typescript title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { APIError } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user, ctx) => {
+          if (user.isAgreedToTerms === false) {
+            // Your special condition.
+            // Send the API error.
+            throw new APIError("BAD_REQUEST", {
+              message: "User must agree to the TOS before signing up.",
+            });
+          }
+          return {
+            data: user,
+          };
+        },
+      },
+    },
+  },
+});
+```
+
+#### Χρήση του αντικειμένου context \[#using-the-context-object]
+
+Το αντικείμενο context (`ctx`), που περνά ως δεύτερο όρισμα στο hook, περιέχει χρήσιμες πληροφορίες. Στα hooks `update`, περιλαμβάνει την τρέχουσα `session`, την οποία μπορείτε να χρησιμοποιήσετε για πρόσβαση στα στοιχεία του συνδεδεμένου χρήστη.
+
+```typescript title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  databaseHooks: {
+    user: {
+      update: {
+        before: async (data, ctx) => {
+          // You can access the session from the context object.
+          if (ctx.context.session) {
+            console.log(
+              "User update initiated by:",
+              ctx.context.session.userId
+            );
+          }
+          return { data };
+        },
+      },
+    },
+  },
+});
+```
+
+Όπως και τα κανονικά hooks, τα hooks βάσης δεδομένων παρέχουν επίσης ένα αντικείμενο `ctx` με διάφορες χρήσιμες ιδιότητες. Μάθετε περισσότερα στην [τεκμηρίωση των hooks](/docs/concepts/hooks#ctx).
+
+### Ανάγνωση πινάκων μέσω του adapter \[#reading-tables-through-the-adapter]
+
+Ο δικός σας κώδικας μπορεί να διαβάζει τους πίνακες της βιβλιοθήκης με τον adapter που χρησιμοποιεί το instance, από το `(await auth.$context).adapter` ή από το `ctx.context.adapter` μέσα σε ένα hook:
+
+```ts
+const { adapter } = await auth.$context;
+
+const pending = await adapter.count({
+  model: "invitation",
+  where: [
+    { field: "organizationId", value: organizationId },
+    { field: "status", value: "pending" },
+    { field: "expiresAt", value: new Date(), operator: "gt" },
+  ],
+});
+```
+
+Η `findMany` επιστρέφει έως 100 γραμμές, εκτός αν η κλήση περνά `limit` (το [`advanced.database.defaultFindManyLimit`](/docs/reference/options#advanced) αλλάζει την προεπιλογή). Μια λίστα που διαβάζεται χωρίς όριο και στη συνέχεια φιλτράρεται ή μετριέται στον κώδικά σας είναι λάθος από την 101η γραμμή και μετά, χωρίς κανένα σφάλμα. Μετρήστε με `count` και ένα `where`, και σελιδοποιήστε μια λίστα με `limit` και `offset`.
+
+## Σχήμα των plugins \[#plugins-schema]
+
+Τα plugins μπορούν να ορίζουν δικούς τους πίνακες στη βάση δεδομένων για να αποθηκεύουν επιπλέον δεδομένα. Μπορούν επίσης να προσθέτουν στήλες στους βασικούς πίνακες για τον ίδιο σκοπό. Για παράδειγμα, το plugin ελέγχου ταυτότητας δύο παραγόντων προσθέτει τις εξής στήλες στον πίνακα `user`:
+
+* `twoFactorEnabled`: Αν ο έλεγχος ταυτότητας δύο παραγόντων είναι ενεργοποιημένος για τον χρήστη.
+* `twoFactorSecret`: Το μυστικό κλειδί που χρησιμοποιείται για τη δημιουργία κωδικών TOTP.
+* `twoFactorBackupCodes`: Κρυπτογραφημένοι εφεδρικοί κωδικοί για την ανάκτηση του λογαριασμού.
+
+Για να προσθέσετε νέους πίνακες και στήλες στη βάση δεδομένων σας, έχετε δύο επιλογές:
+
+`CLI`: Χρησιμοποιήστε την εντολή migrate ή generate. Αυτές οι εντολές σαρώνουν τη βάση δεδομένων σας και σας καθοδηγούν στην προσθήκη των πινάκων ή των στηλών που λείπουν.
+`Manual Method`: Ακολουθήστε τις οδηγίες στην τεκμηρίωση του plugin για να προσθέσετε χειροκίνητα πίνακες και στήλες.
+
+Και οι δύο μέθοδοι διασφαλίζουν ότι το σχήμα της βάσης δεδομένων σας παραμένει ενημερωμένο με τις απαιτήσεις των plugins σας.
+
+## Συνενώσεις (joins) \[#joins]
+
+Από την έκδοση `1.4` του Entro Auth υποστηρίζονται joins στη βάση δεδομένων.
+Έτσι το Entro Auth μπορεί να εκτελεί πολλαπλά ερωτήματα στη βάση δεδομένων σε ένα μόνο αίτημα, μειώνοντας τον αριθμό των κύκλων επικοινωνίας με τη βάση δεδομένων.
+Πάνω από 50 endpoints υποστηρίζουν joins, και προσθέτουμε συνεχώς περισσότερα.
+
+Εσωτερικά, το σύστημα adapters υποστηρίζει εγγενώς τα joins. Όταν τα joins είναι απενεργοποιημένα (η προεπιλογή),
+το Entro Auth εκτελεί πολλαπλά ερωτήματα στη βάση δεδομένων και συνδυάζει τα αποτελέσματα.
+
+Για να ενεργοποιήσετε τα joins, ενημερώστε τη ρύθμιση του auth ως εξής:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  advanced: {
+    database: {
+      joins: true,
+    },
+  },
+});
+```
+
+Βεβαιωθείτε ότι το σχήμα DrizzleORM σας περιλαμβάνει τις απαραίτητες σχέσεις — εκτελέστε τις εντολές CLI migrate ή generate για να το διατηρείτε ενημερωμένο.
+
+Διαβάστε την τεκμηρίωση για τα joins του adapter σας:
+
+* [DrizzleORM](/docs/adapters/drizzle#joins)
+* [SQLite](/docs/adapters/sqlite#joins)
+* [MySQL](/docs/adapters/mysql#joins)
+* [PostgreSQL](/docs/adapters/postgresql#joins)
+* [MSSQL](/docs/adapters/mssql#joins)

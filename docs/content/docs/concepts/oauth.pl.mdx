@@ -1,0 +1,1000 @@
+---
+icon: conceptsOAuth
+title: OAuth
+description: Dowiedz się, jak skonfigurować społecznościowych dostawców OAuth, logować użytkowników i łączyć konta, żądać zakresów, przekazywać dodatkowe dane, odświeżać tokeny dostępu, mapować profile i dostosowywać opcje dostawców.
+---
+
+Entro Auth ma wbudowaną obsługę OAuth 2.0 i OpenID Connect. Dzięki temu możesz uwierzytelniać użytkowników przez popularnych dostawców OAuth, takich jak Google, Facebook, GitHub i wielu innych.
+
+Jeśli potrzebny ci dostawca nie jest obsługiwany bezpośrednio, możesz użyć [wtyczki Generic OAuth](/docs/plugins/generic-oauth) do własnych integracji.
+
+<Callout>
+  Ta strona opisuje logowanie użytkowników przez innego dostawcę. Aby połączyć każdą organizację z jej własnym dostawcą tożsamości OIDC lub SAML, użyj [SSO](/docs/plugins/sso). Aby inne aplikacje mogły logować się przez twoją aplikację, użyj wtyczki [OAuth Provider](/docs/plugins/oauth-provider).
+</Callout>
+
+## Konfiguracja dostawców społecznościowych \[#configuring-social-providers]
+
+Aby włączyć dostawcę społecznościowego, musisz podać `clientId` i `clientSecret` tego dostawcy.
+
+Oto przykład konfiguracji Google jako dostawcy:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+    },
+  },
+});
+```
+
+## Użycie \[#usage]
+
+### Logowanie \[#sign-in]
+
+Aby zalogować się przez dostawcę społecznościowego, użyj funkcji `signIn.social` z `authClient` albo `auth.api` po stronie serwera.
+
+```ts
+// client-side usage
+await authClient.signIn.social({
+  provider: "google", // or any other provider id
+})
+```
+
+```ts
+// server-side usage
+await auth.api.signInSocial({
+  body: {
+    provider: "google", // or any other provider id
+  },
+});
+```
+
+### Łączenie konta \[#link-account]
+
+Aby połączyć konto z dostawcą społecznościowym, użyj funkcji `linkAccount` z `authClient` albo `auth.api` po stronie serwera.
+
+```ts
+await authClient.linkSocial({
+  provider: "google", // or any other provider id
+})
+```
+
+Użycie po stronie serwera:
+
+```ts
+await auth.api.linkSocialAccount({
+  body: {
+    provider: "google", // or any other provider id
+  },
+  headers: await headers() // headers containing the user's session token
+});
+```
+
+### Walidacja danych użytkownika z OAuth \[#validate-oauth-user-info]
+
+Użyj [`user.validateUserInfo`](/docs/concepts/users-accounts#callbacks), aby odrzucić tożsamość OAuth, zanim Entro Auth utworzy użytkownika, połączy nowe konto albo ponownie zaloguje powracającego użytkownika. Callback otrzymuje zmapowany obiekt `user`, a w `source.oauth` identyfikator dostawcy i surowy profil zwrócony przez dostawcę.
+
+Uruchamia się, gdy tożsamość OAuth jest zakładana po raz pierwszy (`create-user` ze zwykłego callbacku, logowania tokenem ID, One Tap lub OAuth Proxy), gdy łączone jest nowe konto (`link-account`), i ponownie przy każdym logowaniu istniejącego użytkownika OAuth (`sign-in`). Przy akcji `sign-in` obiekt `user` zawiera *aktualny* adres e-mail od dostawcy, więc sprawdzenie domeny odrzuci użytkownika, którego adres e-mail u dostawcy przeniesiono później do niedozwolonej domeny. Działa to także w konfiguracjach bezstanowych (stateless), bo callback uruchamia się w tych samych miejscach niezależnie od bazy danych.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  user: {
+    validateUserInfo: ({ user, source }) => {
+      if (source.oauth?.providerId !== "google") return;
+
+      if (!user.email?.endsWith("@example.com")) {
+        return {
+          error: "email_not_allowed",
+          errorDescription: "Use your example.com email to sign in",
+        };
+      }
+    },
+  },
+  socialProviders: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID!,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+    },
+  },
+});
+```
+
+### Pobieranie tokenu dostępu \[#get-access-token]
+
+Użyj `getAccessToken`, aby pobrać token dostępu połączonego konta. Każde żądanie tokenu lub profilu od dostawcy musi jawnie wskazać konto: przekaż `id` rekordu konta Entro Auth jako `accountId` albo przekaż `useAccountCookie: true`, aby wybrać konto na podstawie jego podpisanego pliku cookie. `providerId` nigdy nie służy do wyboru konta, a żądanie bez żadnego z obsługiwanych selektorów jest nieprawidłowe.
+
+Identyfikator rekordu konta znajdziesz w `listAccounts`. Jeśli token dostępu tego konta wygasł, Entro Auth odświeży go przed zwróceniem.
+
+```ts
+const { data: accounts, error } = await authClient.listAccounts();
+
+if (error) {
+  throw new Error(error.message);
+}
+
+const account = accounts?.find((account) => account.providerId === "google");
+
+if (!account) {
+  throw new Error("Google account is not linked");
+}
+
+const { accessToken } = await authClient.getAccessToken({
+  accountId: account.id,
+})
+```
+
+Gdy włączona jest opcja [`account.storeAccountCookie`](/docs/reference/options#storeaccountcookie), jawnie wybierz konto na podstawie podpisanego pliku cookie:
+
+```ts
+const { accessToken } = await authClient.getAccessToken({
+  useAccountCookie: true,
+});
+```
+
+Po stronie serwera przekaż ten sam identyfikator rekordu konta. Zaufane wywołanie serwerowe może też podać `userId`, gdy nie zawiera nagłówków sesji.
+
+```ts
+await auth.api.getAccessToken({
+  body: {
+    accountId: account.id,
+  },
+  headers: await headers(), // headers containing the user's session token
+});
+```
+
+### Odświeżanie tokenu dostępu \[#refresh-access-token]
+
+Użyj `refreshToken`, gdy musisz od razu odświeżyć token dostępu wybranego konta. Obowiązuje tu ten sam kontrakt jawnego selektora co w `getAccessToken`.
+
+```ts
+const tokens = await authClient.refreshToken({
+  accountId: account.id,
+});
+```
+
+Aby zamiast tego użyć podpisanego pliku cookie konta:
+
+```ts
+await auth.api.refreshToken({
+  body: {
+    useAccountCookie: true,
+  },
+  headers: await headers(),
+});
+```
+
+### Pobieranie informacji o koncie od dostawcy \[#get-account-info-provided-by-the-provider]
+
+Użyj `accountInfo`, aby pobrać od dostawcy aktualne dane profilu połączonego konta. Przekaż `id` rekordu konta Entro Auth, a nie identyfikator podmiotu (subject) u dostawcy.
+
+Odpowiedź rozdziela dane tożsamości i dane profilu. `account` zawiera wybrany rekord Entro Auth i jego klucz dostawcy, `user` zawiera zmienne pola profilu, a `data` surową odpowiedź dostawcy.
+
+```ts
+const info = await authClient.accountInfo({
+  query: { accountId: account.id },
+});
+
+console.log(info.data?.account.accountId);
+console.log(info.data?.user.email);
+```
+
+Gdy konto ma zostać wybrane na podstawie podpisanego pliku cookie konta:
+
+```ts
+const info = await authClient.accountInfo({
+  query: { useAccountCookie: true },
+});
+```
+
+Po stronie serwera:
+
+```ts
+await auth.api.accountInfo({
+  query: {
+    accountId: account.id,
+  },
+  headers: await headers(), // headers containing the user's session token
+});
+```
+
+### Żądanie dodatkowych zakresów \[#requesting-additional-scopes]
+
+Czasem twoja aplikacja potrzebuje dodatkowych zakresów (scope) OAuth już po rejestracji użytkownika (np. aby mieć dostęp do repozytoriów GitHub lub do Google Drive). Użytkownicy mogą nie chcieć od razu przyznawać szerokich uprawnień i wolą zacząć od minimalnych, a dodatkowy dostęp przyznawać w miarę potrzeby.
+
+Dodatkowych zakresów możesz zażądać metodą `linkSocial` z tym samym dostawcą. Uruchomi to nowy przepływ OAuth, który żąda dodatkowych zakresów i zachowuje istniejące połączenie z kontem. Sesja nie musi być do tego świeża, a przepływ musi wrócić z kontem, które jest już połączone: inne konto zostanie odrzucone z błędem [`account_does_not_match`](/docs/reference/errors/account_does_not_match).
+
+```ts
+const requestAdditionalScopes = async () => {
+    await authClient.linkSocial({
+        provider: "google",
+        scopes: ["https://www.googleapis.com/auth/drive.file"],
+    });
+};
+```
+
+<Callout>
+  Upewnij się, że używasz Entro Auth w wersji 1.2.7 lub nowszej. Wcześniejsze wersje (np. 1.2.2) mogą zgłaszać błąd „Social account already linked” przy próbie połączenia z istniejącym dostawcą w celu uzyskania dodatkowych zakresów.
+</Callout>
+
+### Dostosowywanie adresu URL autoryzacji \[#customizing-the-authorization-url]
+
+Aby przekazać dodatkowe parametry zapytania do endpointu autoryzacji dostawcy, podaj `additionalParams` przy wywołaniu `signIn.social` lub `linkSocial`. Wartości są stosowane po tym, jak framework zapisze stan OAuth, wyzwanie PKCE i `redirect_uri`; zarezerwowane klucze `state`, `client_id`, `redirect_uri`, `response_type`, `code_challenge`, `code_challenge_method` i `scope` są odrzucane z kodem 400, aby wywołujący nie mógł zerwać powiązania z callbackiem.
+
+```ts
+await authClient.signIn.social({
+  provider: "cognito",
+  additionalParams: {
+    identity_provider: "Google", // skip the Cognito hosted-UI picker
+  },
+});
+
+await authClient.linkSocial({
+  provider: "google",
+  loginHint: "user@example.com",
+  additionalParams: {
+    access_type: "offline",
+    prompt: "consent",
+  },
+});
+```
+
+Własne, wbudowane parametry zapytania dostawcy (na przykład `include_granted_scopes=true` w Google, `config_id` w Facebooku czy `identity_provider` w Cognito, gdy jest ustawiony przez `identityProvider`) są scalane z `additionalParams` podanymi przy wywołaniu; przy kolizji kluczy wygrywa wartość z wywołania.
+
+### Przekazywanie dodatkowych danych przez przepływ OAuth \[#passing-additional-data-through-oauth-flow]
+
+Entro Auth pozwala przekazywać dodatkowe dane przez przepływ OAuth bez zapisywania ich w bazie danych. Przydaje się to np. do śledzenia kodów polecających, źródeł ruchu w analityce lub innych tymczasowych danych, które mają zostać przetworzone podczas uwierzytelniania, ale nie zapisane na stałe.
+
+Rozpoczynając logowanie OAuth lub łączenie konta, przekaż dodatkowe dane:
+
+```ts
+// Client-side: Sign in with additional data
+await authClient.signIn.social({
+  provider: "google",
+  additionalData: {
+    referralCode: "ABC123",
+    source: "landing-page",
+  },
+});
+
+// Client-side: Link account with additional data
+await authClient.linkSocial({
+  provider: "google",
+  additionalData: {
+    referralCode: "ABC123",
+  },
+});
+
+// Server-side: Sign in with additional data
+await auth.api.signInSocial({
+  body: {
+    provider: "google",
+    additionalData: {
+      referralCode: "ABC123",
+      source: "admin-panel",
+    },
+  },
+});
+```
+
+#### Dostęp do dodatkowych danych w hookach \[#accessing-additional-data-in-hooks]
+
+Dodatkowe dane są dostępne w twoich hookach podczas callbacku OAuth przez `getOAuthState`.
+
+<Callout>
+  Zwykle działa to dla ścieżek callbacku OAuth, takich jak `/callback/:id`.
+</Callout>
+
+Przykład z hookiem after:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware, getOAuthState } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+  // Other configurations...
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      // Additional data is only available during OAuth callback
+      if (ctx.path === "/callback/:id") {
+        const additionalData = await getOAuthState<{
+          referralCode?: string;
+          source?: string;
+        }>();
+
+        if (additionalData) {
+          // IMPORTANT: Validate and sanitize the data before using it
+          // This data comes from the client and should not be trusted
+
+          // Example: Validate and process referral code
+          if (additionalData.referralCode) {
+            const isValidFormat = /^[A-Z0-9]{6}$/.test(additionalData.referralCode);
+            if (isValidFormat) {
+              // Verify the referral code exists in your database
+              const referral = await db.referrals.findByCode(additionalData.referralCode);
+              if (referral) {
+                // Safe to use the verified referral
+                await db.referrals.incrementUsage(referral.id);
+              }
+            }
+          }
+
+          // Track analytics (low-risk usage)
+          if (additionalData.source) {
+            await analytics.track("oauth_signin", {
+              source: additionalData.source,
+              userId: ctx.context.session?.user.id,
+            });
+          }
+        }
+      }
+    }),
+  },
+});
+```
+
+Przykład z hookiem bazy danych:
+
+```ts title="auth.ts"
+ // You can also access additional data in database hooks
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user, ctx) => {
+          if (ctx.path === "/callback/:id") {
+            const additionalData = await getOAuthState<{ referredFrom?: string }>();
+            if (additionalData?.referredFrom) {
+              return {
+                data: {
+                  referredFrom: additionalData.referredFrom,
+                },
+              };
+            }
+          }
+        },
+      },
+    },
+  },
+```
+
+<Callout>
+  Domyślnie stan OAuth zawiera następujące dane:
+
+  * `callbackURL` - adres callback przepływu OAuth
+  * `codeVerifier` - weryfikator kodu (code verifier) przepływu OAuth
+  * `errorURL` - adres URL błędu przepływu OAuth
+  * `newUserURL` - adres URL dla nowego użytkownika w przepływie OAuth
+  * `link` - dane łączenia w przepływie OAuth (e-mail i identyfikator użytkownika)
+  * `requestSignUp` - czy przepływ OAuth ma zażądać rejestracji
+  * `expiresAt` - czas wygaśnięcia stanu OAuth
+  * `serverContext` - wartości ustawione przez serwer, które przetrwają przekierowanie (zobacz [Przekazywanie zaufanych danych z serwera](#passing-server-trusted-data))
+  * `[key: string]` - przekazane przez ciebie `additionalData`. Pochodzą one od klienta, więc traktuj je jako niezaufane.
+</Callout>
+
+#### Przekazywanie zaufanych danych z serwera \[#passing-server-trusted-data]
+
+`additionalData` pochodzi od klienta, więc przed użyciem w callbacku trzeba je zwalidować. Gdy wtyczka (lub twój własny hook `before`) musi przenieść przez przekierowanie dane wyznaczone na serwerze, użyj `addOAuthServerContext`. Funkcja zapisuje je w miejscu dostępnym tylko dla serwera, którego klient nie może wypełnić, a wartości można odczytać w callbacku pod `serverContext`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import {
+  addOAuthServerContext,
+  createAuthMiddleware,
+  getOAuthState,
+} from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      // Social and generic OAuth providers both sign in here.
+      if (ctx.path === "/sign-in/social") {
+        // Derived on the server, so it is safe to trust on the callback.
+        await addOAuthServerContext({ tenantId: ctx.context.tenantId });
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/callback/:id") {
+        const tenantId = (await getOAuthState())?.serverContext?.tenantId;
+        // Safe to use without re-validation: the client could not set this.
+      }
+    }),
+  },
+});
+```
+
+## Obsługa dostawców bez adresu e-mail \[#handling-providers-without-email]
+
+Entro Auth wymaga obecnie adresu e-mail w każdym rekordzie użytkownika. Większość dostawców zwraca go przy zakresie `email`, ale kilku może go z uzasadnionych powodów pominąć. W takim przypadku przepływ OAuth kończy się błędem `error=email_not_found` (lub `error=email_is_missing` we wtyczce Generic OAuth).
+
+Poniższa tabela pokazuje dla każdego z tych dostawców, kiedy może brakować `email`, którego stabilnego identyfikatora możesz użyć zastępczo w `mapProfileToUser` i na ile można ufać sygnałowi `email_verified` od dostawcy.
+
+| Dostawca           | Kiedy może brakować `email`                                                                                                                                                    | Stabilny identyfikator zastępczy                 | Wiarygodność `email_verified`                                                                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Apple              | Adres e-mail może być pusty dla kont Work & School. Jest dołączany w kolejnych tokenach tożsamości                                                                             | `profile.sub` (stały w obrębie Apple Team)       | Może mieć wartość false dla kont Work & School                                                                                                                       |
+| Discord            | Konta tylko z numerem telefonu; nie przyznano zakresu `email`                                                                                                                  | `profile.id` (snowflake)                         | Wysoka (osobne pole `verified`)                                                                                                                                      |
+| Facebook           | Na koncie nie ma prawidłowego adresu e-mail, nawet gdy przyznano uprawnienie `email`                                                                                           | `profile.id` (w obrębie aplikacji)               | Nieznana: Graph API nie udostępnia flagi weryfikacji dla pojedynczego adresu e-mail                                                                                  |
+| GitHub             | Użytkownik ustawił adres e-mail jako prywatny; GitHub App nie ma uprawnienia „Email addresses”                                                                                 | `profile.id` (liczbowy)                          | Wysoka                                                                                                                                                               |
+| Kakao              | Zakres `account_email` nie jest żądany, nie jest włączony dla aplikacji albo użytkownik go nie przyznał                                                                        | `profile.id` (liczbowy)                          | Wysoka                                                                                                                                                               |
+| LinkedIn           | Członek nie ma potwierdzonego adresu e-mail; nie przyznano zakresu `email`                                                                                                     | `profile.sub` (osobny dla każdej aplikacji)      | Wysoka, gdy adres jest obecny                                                                                                                                        |
+| Microsoft Entra ID | Użytkownicy zarządzani bez atrybutu `mail`, chyba że `email` skonfigurowano jako [opcjonalny claim](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims) | `profile.oid` (stały w obrębie `profile.tid`)    | **Żadna**: Microsoft [wyraźnie ostrzega](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference), by nigdy nie używać go do autoryzacji |
+| Roblox             | Domyślny przepływ profilu Roblox nie zwraca adresu e-mail; Entro Auth tworzy z `profile.sub` nieroutowalny adres zastępczy                                                     | `profile.sub` (identyfikator użytkownika Roblox) | Nieznana w domyślnym przepływie profilu                                                                                                                              |
+
+### Tworzenie zastępczego adresu e-mail w `mapProfileToUser` \[#create-a-placeholder-email-with-mapprofiletouser]
+
+Gdy pole `email` ma wartość null lub go brakuje, użyj zastępczo stabilnego identyfikatora dostawcy:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  socialProviders: {
+    discord: {
+      clientId: process.env.DISCORD_CLIENT_ID!,
+      clientSecret: process.env.DISCORD_CLIENT_SECRET!,
+      mapProfileToUser: (profile) => ({
+        email: profile.email ?? `${profile.id}@discord.placeholder.invalid`,
+      }),
+    },
+    apple: {
+      clientId: process.env.APPLE_CLIENT_ID!,
+      clientSecret: process.env.APPLE_CLIENT_SECRET!,
+      mapProfileToUser: (profile) => ({
+        email: profile.email ?? `${profile.sub}@apple.placeholder.invalid`,
+      }),
+    },
+    microsoft: {
+      clientId: process.env.MICROSOFT_CLIENT_ID!,
+      clientSecret: process.env.MICROSOFT_CLIENT_SECRET!,
+      mapProfileToUser: (profile) => ({
+        email: profile.email ?? `${profile.oid}@entra.placeholder.invalid`,
+      }),
+    },
+  },
+});
+```
+
+<Callout type="warn">
+  Zastępcze adresy e-mail nie są adresami kontaktowymi. Wtyczki wysyłające wiadomości (reset hasła, magic link, weryfikacja adresu e-mail, zaproszenia do organizacji) nie mogą na nie niczego dostarczyć. Użyj domeny, którą kontrolujesz, lub zarezerwowanej domeny `.invalid`, aby żadna prawdziwa skrzynka nigdy nie dostała wiadomości przez pomyłkę.
+</Callout>
+
+### Uwagi dotyczące poszczególnych dostawców \[#provider-specific-notes]
+
+* **Apple**: zwraca imię i nazwisko użytkownika tylko przy pierwszej autoryzacji. Adres e-mail jest dołączany w kolejnych tokenach tożsamości, choć konta Work & School mogą mieć pusty adres. `email_verified` i `is_private_email` mogą być wartościami logicznymi albo ciągami `"true"` i `"false"`. W razie potrzeby podaj zastępczy adres e-mail przez `mapProfileToUser`.
+* **GitHub**: zakres `user:email` jest żądany domyślnie. Dla prywatnych adresów `/user` nadal zwraca `null`; główny zweryfikowany adres jest dostępny pod [`/user/emails`](https://docs.github.com/en/rest/users/emails).
+* **Microsoft Entra ID**: ponieważ `email` może być zmieniany w obrębie dzierżawy (tenant) i nigdy nie jest weryfikowany, jako kotwicy tożsamości używaj `profile.oid` (niezmienny, stały w obrębie dzierżawy), a `email` traktuj wyłącznie jako atrybut profilu. [Wytyczne Microsoftu dotyczące walidacji claimów](https://learn.microsoft.com/en-us/entra/identity-platform/claims-validation) wyraźnie ostrzegają, by nigdy nie używać `email`, `preferred_username` ani `unique_name` przy decyzjach o autoryzacji.
+* **Facebook**: ponieważ nie ma flagi weryfikacji dla pojedynczego adresu, traktuj każdy adres e-mail z Facebooka jako niezweryfikowany, chyba że przeprowadzasz własną weryfikację.
+
+Entro Auth rozpoznaje powracające konto OAuth po stabilnym kluczu `(providerId, accountId)`, ale połączony użytkownik Entro Auth nadal wymaga adresu e-mail. Obsługa użytkowników bez adresu e-mail jest śledzona w [#9124](https://github.com/better-auth/better-auth/issues/9124).
+
+## Opcje dostawcy \[#provider-options]
+
+### clientId \[#clientid]
+
+Client ID OAuth 2.0 wydany przez dostawcę.
+
+W przypadku dostawców, którzy weryfikują tokeny ID na podstawie odbiorcy (audience) (Google, Apple, Microsoft Entra, Facebook, Cognito), możesz przekazać tablicę, aby akceptować tokeny wydane dla dowolnego ze skonfigurowanych klientów. Pierwszy element jest używany, gdy Entro Auth prowadzi przepływ kodu autoryzacji; przy weryfikacji claimu `aud` tokenu ID akceptowane są wszystkie elementy. Umożliwia to logowanie na wielu platformach (Web, iOS, Android) z jedną konfiguracją backendu, w której natywne SDK każdej platformy wydaje tokeny pod własnym Client ID.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    google: {
+      clientId: [
+        process.env.GOOGLE_WEB_CLIENT_ID as string,
+        process.env.GOOGLE_IOS_CLIENT_ID as string,
+        process.env.GOOGLE_ANDROID_CLIENT_ID as string,
+      ],
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+    },
+  },
+});
+```
+
+Wszystkie Client ID muszą należeć do tego samego projektu u dostawcy, aby zgoda była współdzielona. Dostawcy, którzy nie weryfikują tokenów ID na podstawie odbiorcy, akceptują tylko pojedynczy ciąg znaków.
+
+### scope \[#scope]
+
+Zakres żądania dostępu. Na przykład `email` lub `profile`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      scope: ["email", "profile"],
+    },
+  },
+});
+```
+
+### redirectURI \[#redirecturi]
+
+Własny adres URI przekierowania dla dostawcy. Domyślnie używany jest `/api/auth/callback/${providerName}`
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      redirectURI: "https://your-app.com/auth/callback",
+    },
+  },
+});
+```
+
+### authorizationEndpoint, tokenEndpoint, userInfoEndpoint, jwksEndpoint \[#authorizationendpoint-tokenendpoint-userinfoendpoint-jwksendpoint]
+
+Skieruj wbudowanego dostawcę na inny serwer, na przykład lokalny emulator OAuth, serwer mock lub środowisko sandbox. Bez tych opcji każdy dostawca używa własnych endpointów produkcyjnych.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      authorizationEndpoint: "http://localhost:3000/o/oauth2/v2/auth",
+      tokenEndpoint: "http://localhost:3000/oauth2/token",
+      userInfoEndpoint: "http://localhost:3000/oauth2/v2/userinfo",
+      jwksEndpoint: "http://localhost:3000/oauth2/v3/certs",
+    },
+  },
+});
+```
+
+Wszystkie cztery opcje są opcjonalne:
+
+* `authorizationEndpoint`: adres URL, od którego zaczyna się logowanie.
+* `tokenEndpoint`: adres URL wymiany kodu autoryzacji i żądań odświeżenia. Gdy dostawca podpisuje asercję klienta (`private_key_jwt`), jej odbiorcą (audience) jest ten adres URL.
+* `userInfoEndpoint`: adres URL zwracający profil użytkownika.
+* `jwksEndpoint`: adres URL zestawu kluczy, którym weryfikowane są tokeny ID.
+
+<Callout type="warn">
+  Entro Auth wysyła twój client secret i kod autoryzacji do `tokenEndpoint`, a token dostępu użytkownika do `userInfoEndpoint`. Token dostępu trafia też do sprawdzenia `debug_token` Facebooka. Kieruj te opcje tylko na serwery, które prowadzisz lub którym ufasz, i nigdy nie buduj ich adresów z danych od użytkownika.
+</Callout>
+
+Dostawca ignoruje opcję, gdy nie ma odpowiadającego jej kroku. Google, Apple i Microsoft Entra ID odczytują profil z tokenu ID, więc ignorują `userInfoEndpoint`. Tylko Apple, Cognito, Facebook, Google, Kakao i Microsoft Entra ID weryfikują tokeny ID za pomocą zestawu kluczy, więc tylko one odczytują `jwksEndpoint`.
+
+Jeśli adres URL endpointu ma już ciąg zapytania (query string), Entro Auth go zachowuje i dopisuje po nim własne parametry.
+
+#### Wystawca tokenu ID \[#id-token-issuer]
+
+`jwksEndpoint` zmienia źródło kluczy podpisujących. Nie zmienia tego, kto może być wystawcą (issuer). Entro Auth nadal wymaga w tokenie ID wystawcy właściwego dla dostawcy i twojego client ID. Emulator musi więc wystawiać tokeny ID z wystawcą dostawcy, na przykład `https://accounts.google.com` dla Google.
+
+Microsoft Entra ID tworzy wystawcę z `authority` i `tenantId`. Aby akceptować tokeny ID z emulatora, który używa własnego wystawcy, ustaw `authority` na emulator, zamiast polegać wyłącznie na `jwksEndpoint`.
+
+#### Zachowanie poszczególnych dostawców \[#provider-specific-behavior]
+
+* **GitHub:** Gdy profil nie zawiera adresu e-mail, Entro Auth pobiera listę adresów ze ścieżki `/emails` obok endpointu użytkownika. To zapytanie jest wykonywane tylko wtedy, gdy ścieżka twojego `userInfoEndpoint` kończy się na `/user`, na przykład `https://ghe.example.com/api/v3/user`. Dla innych ścieżek adres e-mail pochodzi wyłącznie z odpowiedzi z profilem.
+* **Facebook:** Przed odczytaniem profilu Entro Auth sprawdza token dostępu w endpoincie `debug_token`. Gdy ustawisz `userInfoEndpoint`, to sprawdzenie używa ścieżki `debug_token` obok niego, na przykład `https://emulator.example.com/graph/debug_token` dla `https://emulator.example.com/graph/me`.
+* **Microsoft Entra ID:** Zdjęcie profilowe pochodzi z Microsoft Graph i nie korzysta z `userInfoEndpoint`. Ustaw `disableProfilePhoto: true`, gdy testujesz bez Microsoft Graph.
+* **Cloudflare:** `userInfoEndpoint` musi zwracać odpowiedź o kształcie odpowiedzi `/user` Cloudflare, czyli obiekt z `success`, `errors` i `result`, a nie płaski profil OpenID Connect.
+* **LINE:** LINE weryfikuje tokeny ID własnym endpointem weryfikacji, a nie zestawem kluczy, więc `jwksEndpoint` nie ma tu znaczenia.
+* **WeChat:** WeChat odświeża tokeny pod innym adresem URL niż ten do wymiany kodu. Ustaw `refreshTokenEndpoint` dla żądania odświeżenia, a `tokenEndpoint` dla wymiany kodu.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    wechat: {
+      clientId: "YOUR_WECHAT_APP_ID",
+      clientSecret: "YOUR_WECHAT_APP_SECRET",
+      tokenEndpoint: "http://localhost:3000/sns/oauth2/access_token",
+      refreshTokenEndpoint: "http://localhost:3000/sns/oauth2/refresh_token",
+      userInfoEndpoint: "http://localhost:3000/sns/userinfo",
+    },
+  },
+});
+```
+
+### disableSignUp \[#disablesignup]
+
+Wyłącza rejestrację nowych użytkowników.
+
+### disableIdTokenSignIn \[#disableidtokensignin]
+
+Wyłącza logowanie za pomocą tokenu ID. Domyślnie jest ono włączone dla niektórych dostawców, takich jak Google i Apple.
+
+### verifyIdToken \[#verifyidtoken]
+
+Własna funkcja do weryfikacji tokenu ID. Otrzymuje token, opcjonalny nonce oraz kontekst endpointu żądania, dzięki czemu możesz uzależnić działanie od nagłówków lub innych danych żądania.
+
+<Callout type="warn">
+  Podanie `verifyIdToken` **zastępuje** wbudowaną weryfikację dostawcy (podpis, wystawca, odbiorca oraz kontrole czasu `exp`, `nbf` i `iat`, które dopuszczają 30 sekund rozbieżności zegara). Twój callback musi sam wykonać te kontrole, łącznie z tolerancją zegara. Nagłówki podawane przez klienta, takie jak `x-platform`, kontroluje atakujący — używaj ich tylko do wyboru odbiorcy (lub innego claimu), względem którego weryfikujesz token, a nie jako samodzielnego dowodu tożsamości.
+</Callout>
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createRemoteJWKSet, jwtVerify } from "jose";
+
+const appleJwks = createRemoteJWKSet(
+  new URL("https://appleid.apple.com/auth/keys"),
+);
+
+export const auth = entroAuth({
+  socialProviders: {
+    apple: {
+      clientId: "YOUR_APPLE_CLIENT_ID",
+      clientSecret: "YOUR_APPLE_CLIENT_SECRET",
+      verifyIdToken: async (token, nonce, ctx) => {
+        // Select audience from the request, then cryptographically verify.
+        const audience =
+          ctx?.headers?.get("x-platform") === "ios"
+            ? process.env.APPLE_APP_BUNDLE_IDENTIFIER!
+            : process.env.APPLE_CLIENT_ID!;
+        try {
+          const { payload } = await jwtVerify(token, appleJwks, {
+            issuer: "https://appleid.apple.com",
+            audience,
+            maxTokenAge: "1h",
+            clockTolerance: 30,
+          });
+          if (nonce && payload.nonce !== nonce) {
+            return false;
+          }
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    },
+  },
+});
+```
+
+### requireIssuedIdTokenNonce \[#requireissuedidtokennonce]
+
+Wiąże każdy token ID przesłany przez klienta z jednym żądaniem. Gdy opcja jest włączona, `signIn.social` i `linkSocial` z `idToken` wymagają nonce'a z `POST /id-token/nonce`. Każdy nonce działa raz i wygasa po pięciu minutach. Claim `nonce` tokenu musi się z nim zgadzać. Bez tej opcji serwer nie ma zapisu nonce'ów używanych przez klienta, więc nie odróżni świeżego tokenu od użytego ponownie.
+
+Włącz ją tylko wtedy, gdy każdy klient przesyłający tokeny ID dla tego dostawcy może przekazać nonce do SDK dostawcy. Klienci, którzy nie wysyłają nonce'a albo wysyłają taki, którego serwer nie wydał, otrzymują `400 INVALID_ID_TOKEN_NONCE`.
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+  socialProviders: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID!,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      requireIssuedIdTokenNonce: true,
+    },
+  },
+});
+```
+
+Pobierz nonce przed rozpoczęciem logowania u dostawcy, przekaż go do SDK dostawcy, a następnie wyślij go razem z tokenem ID:
+
+```ts title="client.ts"
+const { data } = await authClient.idToken.nonce({ provider: "google" });
+
+// Pass data.nonce to the provider's SDK, e.g. Google's `nonce` option,
+// then submit the ID token it returns.
+await authClient.signIn.social({
+  provider: "google",
+  idToken: { token: idTokenFromProvider, nonce: data.nonce },
+});
+```
+
+* **Apple:** Apple zaleca przekazanie do Apple skrótu SHA-256 nonce'a w postaci szesnastkowej, a do Entro Auth surowego nonce'a. Wbudowana weryfikacja akceptuje w claimie zarówno surową wartość, jak i jej skrót. Własna funkcja `verifyIdToken` dla Apple musi sama wykonać to samo porównanie.
+* **Google One Tap:** zawsze wymaga nonce'a i nie czyta tej opcji. Zobacz [Nonce](/docs/plugins/one-tap#nonce).
+* **Facebook:** nonce zawierają tylko tokeny ID z Limited Login. Nieprzezroczyste tokeny dostępu Graph są odrzucane, gdy oczekiwany jest nonce.
+* **Własna funkcja `verifyIdToken`:** Entro Auth zużywa wydany nonce i przekazuje go do twojej funkcji, więc twoja funkcja nadal musi porównać go z claimem `nonce` tokenu i odrzucać tokeny, które nie mogą go zawierać.
+
+### overrideUserInfoOnSignIn \[#overrideuserinfoonsignin]
+
+Wartość logiczna określająca, czy przy logowaniu nadpisywać dane użytkownika w bazie danych. Domyślnie ma wartość `false`, co oznacza, że dane użytkownika nie są nadpisywane podczas logowania. Jeśli chcesz aktualizować dane użytkownika przy każdym logowaniu, ustaw ją na `true`.
+
+### requireEmailVerification \[#requireemailverification]
+
+Wymaga, aby adres e-mail od tego dostawcy był zweryfikowany, zanim zostanie utworzona sesja. Domyślnie `false`.
+
+Gdy dostawca zgłasza adres e-mail jako niezweryfikowany, Entro Auth nadal tworzy lub łączy użytkownika i konto, ale nie wydaje sesji. Callback OAuth przekierowuje z `?error=email_not_verified`, a logowanie tokenem ID zwraca `403` z kodem błędu `EMAIL_NOT_VERIFIED`. E-mail weryfikacyjny jest wysyłany (ponownie) zgodnie z ustawieniami `emailVerification`: `sendOnSignUp` obejmuje nowych użytkowników, a `sendOnSignIn` powracających. Skonfiguruj `emailVerification.sendVerificationEmail` i pozostaw włączone `sendOnSignUp`, aby zablokowani użytkownicy zawsze otrzymali link weryfikacyjny.
+
+Ta blokada sprawdza stan weryfikacji lokalnego użytkownika, a nie claim dostawcy przy każdym żądaniu. Użytkownik zweryfikowany już inną metodą (np. e-mailem i hasłem) zachowuje dostęp, nawet jeśli dostawca później zgłosi adres e-mail jako niezweryfikowany.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  socialProviders: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID!,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      requireEmailVerification: true,
+    },
+  },
+});
+```
+
+Tę opcję włącza się osobno dla każdego dostawcy i nie zależy ona od `emailAndPassword.requireEmailVerification`: włączenie weryfikacji dla e-maila i hasła nie blokuje logowania przez dostawców społecznościowych.
+
+<Callout type="warn">
+  Włączaj ją tylko dla dostawców, którzy zgłaszają wiarygodny sygnał `email_verified`. Kilku dostawców zawsze zgłasza adres e-mail jako niezweryfikowany (albo nigdy go nie zwraca), więc włączenie tej opcji u nich zablokuje każde logowanie. Zobacz [Obsługa dostawców bez adresu e-mail](/docs/concepts/oauth#handling-providers-without-email).
+</Callout>
+
+### mapProfileToUser \[#mapprofiletouser]
+
+Użyj `mapProfileToUser`, aby zmienić domyślne mapowanie użytkownika lub wypełnić dodatkowe pola użytkownika danymi z profilu dostawcy.
+
+Entro Auth traktuje wartość zwracaną przez tę funkcję jako dane wejściowe od dostawcy, mimo że funkcja działa na twoim serwerze. Stosuje reguły wejścia z `user.additionalFields` podczas rejestracji przez OAuth, nadpisywania profilu przy logowaniu i synchronizacji profilu przy łączeniu konta. Zmapowane pola, które dopuszczają dane wejściowe, są parsowane i zapisywane, a zmapowane wartości pól oznaczonych `input: false` są ignorowane.
+
+Mapowanie profilu nie może zmienić tożsamości konta u dostawcy. Wbudowani dostawcy wyznaczają tożsamość na podstawie udokumentowanego, niezmiennego pola profilu. Dostawcy Generic OAuth używają `accountSubject`, gdy domyślne pole `sub` lub `id` nie jest właściwym identyfikatorem.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      mapProfileToUser: (profile) => {
+        return {
+          firstName: profile.given_name,
+          lastName: profile.family_name,
+        };
+      },
+    },
+  },
+});
+```
+
+<Callout type="info">
+  Zadeklaruj mapowane pola w [opcji](/docs/concepts/database#extending-core-schema)
+  `user.additionalFields` i dopuść te pola jako dane wejściowe. Ta sama zasada
+  dotyczy konfiguracji uwierzytelniania bezstanowego.
+</Callout>
+
+#### Pola należące do serwera i claimy autoryzacyjne \[#server-owned-fields-and-authorization-claims]
+
+Pola istotne dla bezpieczeństwa, takie jak role, blokady kont, wewnętrzne flagi czy członkostwo w organizacjach, zostaw z `input: false`. Nie włączaj danych wejściowych tylko po to, by `mapProfileToUser` mogło zapisać claim dostawcy, bo to samo ustawienie pozwala też ogólnym żądaniom rejestracji i aktualizacji użytkownika ustawiać to pole.
+
+`input` i `returned` sterują osobnymi kierunkami. Na przykład `{ input: false, returned: true }` definiuje należące do serwera pole, które można odczytać. Nie mogą go ustawić dane wejściowe API ani `mapProfileToUser`, ale Entro Auth dołącza jego zapisaną wartość do odpowiedzi.
+
+#### Stabilny identyfikator dostawcy \[#the-providers-stable-id]
+
+Nie przechowuj własnego identyfikatora osoby u dostawcy (identyfikatora użytkownika GitHub, `sub` z Google) w polu użytkownika. Pole, które może wypełnić `mapProfileToUser`, może też nadpisać `/update-user`, a pola oznaczonego `input: false` mapper nigdy nie wypełni: wartości po prostu nie będzie, bez żadnego błędu. Identyfikator jest już zapisany tam, gdzie żądanie nie może go zmienić, jako `accountId` [konta](/docs/concepts/users-accounts#accounts) tej osoby dla danego `providerId`. Odczytaj go na serwerze:
+
+```ts
+const accounts = await auth.api.listUserAccounts({ headers });
+const github = accounts.find((account) => account.providerId === "github");
+const githubId = github?.accountId;
+```
+
+Lista dozwolonych oparta na identyfikatorze u dostawcy („tylko to konto GitHub może wejść”) porównuje właśnie z tą wartością. Bez bazy danych konto jest przenoszone w podpisanym pliku cookie i `listUserAccounts` odczytuje je stamtąd.
+
+Jeśli claim dostawcy decyduje o tym, kto może się zalogować, egzekwuj tę regułę, zanim Entro Auth zakończy logowanie OAuth. Nie odkładaj sprawdzenia na czas po zalogowaniu, bo Entro Auth mógł już wydać ważną sesję. Jeśli istnieje opcja konkretnego dostawcy, wybierz ją, na przykład [opcję `hd`](/docs/authentication/google#restrict-sign-in-to-google-workspace) dostawcy Google dla domeny Google Workspace. W przepływach, które wywołują [`getUserInfo`](/docs/concepts/oauth#getuserinfo), własna implementacja może zweryfikować odpowiedź dostawcy i zwrócić `null`, gdy reguła nie jest spełniona. Skonfiguruj równoważne egzekwowanie dla osobnych ścieżek logowania, które nie wywołują `getUserInfo`.
+
+Jeśli musisz też zapisać zweryfikowany claim, zostaw pole z `input: false` i zapisuj je warstwą bazy danych swojej aplikacji. `defaultValue` używaj tylko dla stałej wartości, która dotyczy każdego użytkownika tworzonego w tej konfiguracji uwierzytelniania, a nie dla wartości wyprowadzonej z profilu dostawcy.
+
+### getAccountFields \[#getaccountfields]
+
+Użyj `getAccountFields`, aby zapisać własne wartości na koncie dostawcy, na przykład adres e-mail zgłaszany przez dostawcę albo dzierżawę (tenant), z której zalogował się użytkownik. Dodaj do `account.additionalFields` kolumnę dla każdej wartości, a następnie zwróć wartości z hooka. Po dodaniu pola uruchom `npx @entro314labs/entro-auth-cli@latest migrate`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  account: {
+    additionalFields: {
+      providerEmail: {
+        type: "string",
+        required: false,
+      },
+    },
+  },
+  socialProviders: {
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      getAccountFields: async (tokens, userInfo) => {
+        return {
+          providerEmail: userInfo.email,
+        };
+      },
+    },
+  },
+});
+```
+
+Hook otrzymuje tokeny dostawcy i znormalizowane informacje o użytkowniku. Uruchamia się tylko wtedy, gdy go ustawisz, po tym jak Entro Auth zweryfikuje odpowiedź dostawcy, więc dostawca bez `getAccountFields` działa tak jak wcześniej.
+
+Entro Auth zapisuje zwrócone wartości, gdy tworzy konto i gdy je aktualizuje:
+
+* Nowy użytkownik się loguje albo istniejący użytkownik loguje się przez danego dostawcę po raz pierwszy.
+* Zalogowany użytkownik łączy konto dostawcy.
+* Użytkownik, który ma już połączone konto, loguje się ponownie albo ponownie je łączy. Przy logowaniu Entro Auth aktualizuje wartości tylko wtedy, gdy [`updateAccountOnSignIn`](/docs/reference/options#updateaccountonsignin) nie ma wartości `false`.
+
+Dotyczy to przepływu z przekierowaniem oraz logowania i łączenia tokenem ID. W przypadku tokenu ID argument `tokens` zawiera tylko to, co wysłał klient: `idToken`, a także `accessToken` i `refreshToken`, jeśli klient je dołączy. Logowanie przez One Tap i wtyczkę OAuth Proxy nie wywołuje hooka.
+
+Entro Auth ignoruje następujące zwrócone wartości:
+
+* Klucze, które nie są zadeklarowane w `account.additionalFields` ani przez wtyczkę.
+* Pola oznaczone `input: false`.
+* Wartości `undefined`. Zapisana wartość pozostaje bez zmian.
+* Własne kolumny konta Entro Auth: `id`, `userId`, `providerId`, `accountId`, `accessToken`, `refreshToken`, `idToken`, `accessTokenExpiresAt`, `refreshTokenExpiresAt`, `scope`, `password`, `createdAt` i `updatedAt`. Zwrócona wartość nigdy nie może przepiąć konta ani zastąpić jego tokenów.
+
+Zwróć `null` jako cały wynik, aby niczego nie zapisywać. Wartość `null` dla klucza jest zapisywana jako `null` i zastępuje zapisaną wartość.
+
+Wartości przechodzą przez `validator.input` i `transform.input` danego pola. Wartość, która nie przejdzie walidacji, przerywa logowanie lub łączenie błędem walidacji, nawet gdy `updateAccountOnSignIn` ma wartość `false` i wartość nie jest zapisywana. W przepływie z przekierowaniem użytkownik trafia na twój adres URL błędu z `error=VALIDATION_ERROR`.
+
+Entro Auth traktuje zwrócone wartości jako dane wejściowe od dostawcy, tak jak wartości z `mapProfileToUser`. Pola istotne dla bezpieczeństwa, takie jak role czy wewnętrzne flagi, zostaw z `input: false`, aby claim dostawcy nie mógł ich ustawić. Nie kopiuj niezweryfikowanego claimu dostawcy do pola, któremu twoja aplikacja ufa przy autoryzacji. Zobacz [pola należące do serwera i claimy autoryzacyjne](/docs/concepts/oauth#server-owned-fields-and-authorization-claims).
+
+### refreshAccessToken \[#refreshaccesstoken]
+
+Własna funkcja do odświeżania tokenu. Ta możliwość jest obsługiwana tylko dla wbudowanych dostawców społecznościowych (Google, Facebook, GitHub itd.) i obecnie nie jest obsługiwana dla własnych dostawców OAuth skonfigurowanych przez wtyczkę Generic OAuth. Dla wbudowanych dostawców możesz w razie potrzeby podać własną funkcję odświeżania tokenu.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      refreshAccessToken: async (token) => {
+        return {
+          accessToken: "new-access-token",
+          refreshToken: "new-refresh-token",
+        };
+      },
+    },
+  },
+});
+```
+
+### clientKey \[#clientkey]
+
+Klucz klienta twojej aplikacji. Używa go dostawca społecznościowy TikTok zamiast `clientId`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    tiktok: {
+      clientKey: "YOUR_TIKTOK_CLIENT_KEY",
+      clientSecret: "YOUR_TIKTOK_CLIENT_SECRET",
+    },
+  },
+});
+```
+
+### getUserInfo \[#getuserinfo]
+
+Własna funkcja do pobierania informacji o użytkowniku od dostawcy. Pozwala zastąpić domyślny proces pobierania tych informacji.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      getUserInfo: async (token) => {
+        // Custom implementation to get user info
+        const response = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
+          headers: {
+            Authorization: `Bearer ${token.accessToken}`,
+          },
+        });
+        const profile = await response.json();
+        return {
+          user: {
+            name: profile.name,
+            email: profile.email,
+            image: profile.picture,
+            emailVerified: profile.verified_email,
+          },
+          data: profile,
+        };
+      },
+    },
+  },
+});
+```
+
+### disableImplicitSignUp \[#disableimplicitsignup]
+
+Wyłącza niejawną rejestrację nowych użytkowników. Gdy ta opcja ma dla dostawcy wartość true, logowanie trzeba wywołać z `requestSignUp` ustawionym na true, aby utworzyć nowych użytkowników.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      disableImplicitSignUp: true,
+    },
+  },
+});
+```
+
+### prompt \[#prompt]
+
+Wartość prompt używana w żądaniu kodu autoryzacji. Steruje zachowaniem przepływu uwierzytelniania.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      prompt: "select_account", // or "consent", "login", "none", "select_account+consent"
+    },
+  },
+});
+```
+
+### responseMode \[#responsemode]
+
+Tryb odpowiedzi (response mode) używany w żądaniu kodu autoryzacji. Określa, w jaki sposób zwracana jest odpowiedź autoryzacji.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      responseMode: "query", // or "form_post"
+    },
+  },
+});
+```
+
+### disableDefaultScope \[#disabledefaultscope]
+
+Usuwa domyślne zakresy dostawcy. Domyślnie dostawcy dołączają pewne zakresy, takie jak `email` i `profile`. Ustaw tę opcję na `true`, aby usunąć te domyślne zakresy i używać tylko zakresów, które podasz.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  // Other configurations...
+  socialProviders: {
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      disableDefaultScope: true,
+      scope: ["https://www.googleapis.com/auth/userinfo.email"], // Only this scope will be used
+    },
+  },
+});
+```
+
+### Inne opcje konfiguracji dostawców \[#other-provider-configurations]
+
+Każdy dostawca może mieć dodatkowe opcje; szczegóły znajdziesz w dokumentacji konkretnego dostawcy.

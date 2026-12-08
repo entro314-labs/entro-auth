@@ -1,0 +1,216 @@
+---
+icon: adaptersPostgreSQL
+title: PostgreSQL
+description: Ενσωματώστε το Entro Auth με PostgreSQL.
+---
+
+Η PostgreSQL είναι ένα ισχυρό σύστημα διαχείρισης σχεσιακών βάσεων δεδομένων ανοιχτού κώδικα, γνωστό για τις προηγμένες δυνατότητές του, την επεκτασιμότητά του και την υποστήριξη σύνθετων ερωτημάτων και μεγάλων συνόλων δεδομένων.
+Διαβάστε περισσότερα για την [PostgreSQL](https://www.postgresql.org/).
+
+## Παράδειγμα χρήσης \[#example-usage]
+
+Βεβαιωθείτε ότι έχετε εγκαταστήσει και ρυθμίσει την PostgreSQL.
+Στη συνέχεια, μπορείτε να τη συνδέσετε απευθείας στο Entro Auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { Pool } from "pg";
+
+export const auth = entroAuth({
+  database: new Pool({
+    connectionString: "postgres://user:password@localhost:5432/database",
+  }),
+});
+```
+
+<Callout>
+  Για περισσότερες πληροφορίες, διαβάστε την τεκμηρίωση του Kysely για το
+  [PostgresDialect](https://kysely-org.github.io/kysely-apidoc/classes/PostgresDialect.html).
+</Callout>
+
+## Δημιουργία σχήματος και migration \[#schema-generation--migration]
+
+Το [CLI του Entro Auth](/docs/concepts/cli) σάς επιτρέπει να δημιουργήσετε το σχήμα της βάσης δεδομένων σας
+ή να εκτελέσετε τα migrations του, με βάση τη ρύθμιση του Entro Auth και τα plugins σας.
+
+<table>
+  <thead>
+    <tr className="border-b">
+      <th>
+        <p className="font-bold text-[16px] mb-1">Δημιουργία σχήματος PostgreSQL</p>
+      </th>
+
+      <th>
+        <p className="font-bold text-[16px] mb-1">Migration σχήματος PostgreSQL</p>
+      </th>
+    </tr>
+  </thead>
+
+  <tbody>
+    <tr className="h-10">
+      <td>✅ Υποστηρίζεται</td>
+      <td>✅ Υποστηρίζεται</td>
+    </tr>
+  </tbody>
+</table>
+
+<Tabs items={["migrate", "generate"]}>
+  <Tab value="migrate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest migrate
+    ```
+  </Tab>
+
+  <Tab value="generate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest generate
+    ```
+  </Tab>
+</Tabs>
+
+## Joins \[#joins]
+
+Τα joins της βάσης δεδομένων είναι χρήσιμα όταν το Entro Auth χρειάζεται να φέρει σχετικά δεδομένα από πολλούς πίνακες σε ένα μόνο ερώτημα (query).
+Endpoints όπως τα `/get-session`, `/get-full-organization` και πολλά άλλα ωφελούνται σημαντικά από αυτή τη δυνατότητα,
+με βελτίωση επιδόσεων της τάξης του 2x έως 3x ή και περισσότερο, ανάλογα με την καθυστέρηση (latency) της βάσης δεδομένων.
+
+Η διάλεκτος (dialect) PostgreSQL του Kysely υποστηρίζει joins χωρίς επιπλέον ρυθμίσεις από την έκδοση `1.4.0`.
+Για να ενεργοποιήσετε αυτή τη δυνατότητα, ορίστε το `advanced.database.joins` σε `true` στη ρύθμιση ελέγχου ταυτότητας.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  advanced: {
+    database: {
+      joins: true,
+    },
+  },
+});
+```
+
+## Χρήση σχήματος διαφορετικού από το προεπιλεγμένο \[#use-a-non-default-schema]
+
+Η PostgreSQL χρησιμοποιεί από προεπιλογή το σχήμα `public`. Μπορείτε να επιλέξετε ρητά άλλο σχήμα με το `database.schemaName` ή να ρυθμίσετε το `search_path` της PostgreSQL.
+
+Όταν έχουν ρυθμιστεί και τα δύο, το Entro Auth χρησιμοποιεί το `database.schemaName`. Τα υπόλοιπα ερωτήματα χωρίς προσδιορισμό σχήματος συνεχίζουν να χρησιμοποιούν το `search_path` της σύνδεσης.
+
+### Ορισμός του `database.schemaName` \[#set-databaseschemaname]
+
+<Tabs items={["Kysely dialect", "Kysely instance"]}>
+  <Tab value="Kysely dialect">
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { PostgresDialect } from "kysely";
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+      database: {
+        dialect: new PostgresDialect({
+          pool: new Pool({
+            connectionString: "postgres://user:password@localhost:5432/database",
+          }),
+        }),
+        type: "postgres",
+        schemaName: "auth", // [!code highlight]
+      },
+    });
+    ```
+  </Tab>
+
+  <Tab value="Kysely instance">
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { db } from "./database";
+
+    export const auth = entroAuth({
+      database: {
+        db,
+        type: "postgres",
+        schemaName: "auth", // [!code highlight]
+      },
+    });
+    ```
+  </Tab>
+</Tabs>
+
+Το σχήμα ισχύει για τα ερωτήματα κατά την εκτέλεση και για τα migrations του CLI. Η εντολή `npx @entro314labs/entro-auth-cli@latest migrate` το δημιουργεί όταν χρειάζεται και αγνοεί πίνακες με το ίδιο όνομα σε άλλα σχήματα.
+
+Η εντολή `npx @entro314labs/entro-auth-cli@latest generate` ξεκινά το migration που δημιουργεί με τη δημιουργία του σχήματος:
+
+```sql
+create schema if not exists "auth";
+```
+
+Όλες οι επόμενες εντολές χρησιμοποιούν ονόματα πινάκων με προσδιορισμό σχήματος, όπως `"auth"."user"`.
+
+Ο ρόλος PostgreSQL που χρησιμοποιεί το Entro Auth πρέπει να μπορεί να δημιουργήσει το σχήμα και τους πίνακές του. Διαφορετικά, δημιουργήστε το σχήμα και δώστε πρόσβαση σε αυτόν τον ρόλο πριν εκτελέσετε την εντολή `npx @entro314labs/entro-auth-cli@latest migrate`.
+
+### Ορισμός του `search_path` \[#set-search_path]
+
+Χρησιμοποιήστε αντί γι' αυτό το `search_path` της PostgreSQL όταν περνάτε απευθείας ένα `pg.Pool` ή όταν όλα τα ερωτήματα χωρίς προσδιορισμό σχήματος στη σύνδεση πρέπει να χρησιμοποιούν το ίδιο σχήμα.
+
+Όταν χρησιμοποιείτε το `search_path`, το CLI του Entro Auth περιμένει ότι το σχήμα υπάρχει ήδη. Δημιουργήστε το και δώστε πρόσβαση στον ρόλο της σύνδεσης πριν εκτελέσετε την εντολή `npx @entro314labs/entro-auth-cli@latest migrate`.
+
+<Tabs items={["Pool options", "Connection string"]}>
+  <Tab value="Pool options">
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+      database: new Pool({
+        connectionString: "postgres://user:password@localhost:5432/database",
+        options: "-c search_path=auth",
+      }),
+    });
+    ```
+  </Tab>
+
+  <Tab value="Connection string">
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+      database: new Pool({
+        connectionString: "postgres://user:password@localhost:5432/database?options=-c%20search_path%3Dauth",
+      }),
+    });
+    ```
+  </Tab>
+</Tabs>
+
+Για να γίνει το σχήμα προεπιλογή όταν ένας ρόλος PostgreSQL συνδέεται σε συγκεκριμένη βάση δεδομένων:
+
+```sql
+ALTER ROLE your_role IN DATABASE your_database
+SET search_path TO auth;
+```
+
+Συνδεθείτε ξανά μετά την αλλαγή αυτής της προεπιλογής. Εκτελέστε `SHOW search_path` για να επαληθεύσετε την ενεργή τιμή.
+
+## Κοινή χρήση ενός client που επιστρέφει τα timestamps ως συμβολοσειρές \[#share-a-client-that-returns-timestamps-as-strings]
+
+Το Entro Auth στέλνει αντικείμενα `Date` στην PostgreSQL και περιμένει να τα λάβει πίσω. Ένας client ρυθμισμένος να επιστρέφει τα timestamps ως κείμενο, όπως ένας client postgres-js με τύπο `timestamptz` που περνά τις τιμές αυτούσιες, προκαλεί σφάλμα όταν λαμβάνει ένα `Date` και επιστρέφει συμβολοσειρές, οπότε η εγγραφή αποτυγχάνει με `FAILED_TO_CREATE_USER`. Ορίστε το `datesAsStrings` για να μοιραστείτε αυτόν τον client: τότε το Entro Auth στέλνει συμβολοσειρές ISO 8601 και μετατρέπει σε ημερομηνίες τις συμβολοσειρές που διαβάζει.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./database"; // a Kysely instance over your own client
+
+export const auth = entroAuth({
+  database: {
+    db,
+    type: "postgres",
+    datesAsStrings: true, // [!code highlight]
+  },
+});
+```
+
+Η επιλογή αφορά τις μορφές αντικειμένου του `database` (ένα instance του Kysely ή μια διάλεκτο). Ένα pool `pg` που περνάτε απευθείας διατηρεί τον δικό του χειρισμό ημερομηνιών και δεν χρειάζεται τίποτα.
+
+## Επιπλέον πληροφορίες \[#additional-information]
+
+Η PostgreSQL υποστηρίζεται εσωτερικά μέσω του adapter [Kysely](https://kysely.dev/), οπότε υποστηρίζεται και κάθε βάση δεδομένων που υποστηρίζει το Kysely. (<Link href="/docs/adapters/other-relational-databases">Διαβάστε περισσότερα εδώ</Link>)
+
+Αν αναζητάτε βελτιώσεις επιδόσεων ή συμβουλές, δείτε τον οδηγό μας για <Link href="/docs/guides/optimizing-for-performance">βελτιστοποιήσεις επιδόσεων</Link>.

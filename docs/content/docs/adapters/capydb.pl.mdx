@@ -1,0 +1,116 @@
+---
+icon: adaptersPostgreSQL
+sidebarTitle: "CapyDB"
+title: Adapter CapyDB
+description: Uruchom Entro Auth na komórce CapyDB, z row-level security i magazynem K/V.
+---
+
+[CapyDB](https://capydb.dev) to zarządzany Postgres z poolerem w trybie transakcyjnym, komórkami skalowanymi do zera (scale-to-zero) i magazynem K/V obok każdej komórki. Adapter CapyDB to [adapter Drizzle](/docs/adapters/drizzle) działający na kliencie `@capydb/drizzle`, z trzema dodatkami:
+
+* Każde zapytanie auth może działać wewnątrz transakcji, która niesie kontekst row-level security.
+* Odczyty są ponawiane, gdy połączenie zostało zerwane przez wstrzymanie komórki w trybie scale-to-zero.
+* `capydbKvStorage` przechowuje sesje i liczniki limitu żądań w CapyDB K/V.
+
+## Instalacja \[#installation]
+
+```package-install
+@entro314labs/entro-auth-capydb @capydb/drizzle drizzle-orm@rc postgres
+```
+
+Adapter bazy danych i [magazyn K/V](#kv-storage) to dwa punkty wejścia jednego pakietu i żaden z nich nie potrzebuje drugiego. Zainstaluj to, czego potrzebuje ten, którego używasz: trzy powyższe pakiety dla adaptera, `@capydb/kv` i `@upstash/redis` dla magazynu. Projekt, który używa tylko CapyDB K/V obok innej bazy danych, instaluje `@entro314labs/entro-auth-capydb` wyłącznie z tymi dwoma pakietami.
+
+## Przykład użycia \[#example-usage]
+
+```ts title="auth.ts"
+import { createDb } from "@capydb/drizzle";
+import { capydbAdapter } from "@entro314labs/entro-auth-capydb";
+import { entroAuth } from "@entro314labs/entro-auth";
+import * as schema from "./auth-schema";
+
+const db = createDb({ relations: schema.authRelations }); // [!code highlight]
+
+export const auth = entroAuth({
+  database: capydbAdapter(db, { schema }), // [!code highlight]
+  //... the rest of your config
+});
+```
+
+`createDb()` odczytuje `CAPYDB_DATABASE_URL` lub `DATABASE_URL` i stosuje domyślne ustawienia klienta bezpieczne dla poolera. Adapter przyjmuje opcje adaptera Drizzle z wyjątkiem `provider` i `transaction`, które ustawia sam.
+
+Zaimportuj `entroAuth` z `@entro314labs/entro-auth/minimal`, aby nie dołączać do paczki Kysely, którego ten adapter nie używa.
+
+<Callout type="warn">
+  W Cloudflare Workers nie twórz klienta i instancji auth w zasięgu modułu, jak powyżej: Worker nie może używać połączenia z jednego żądania w innym, więc taka konfiguracja zawodzi, gdy tylko dwa żądania się nałożą. Twórz oba dla każdego żądania za pomocą `perRequest`, jak pokazuje [przewodnik po Cloudflare](/docs/guides/cloudflare#database-connections).
+</Callout>
+
+## Generowanie schematu i migracja \[#schema-generation--migration]
+
+Wygeneruj schemat Drizzle za pomocą CLI Entro Auth, a następnie utwórz i zastosuj migrację przez `drizzle-kit` z użyciem **bezpośredniego** adresu URL (`DATABASE_DIRECT_URL`). Migracje nie działają przez endpoint z pulą połączeń.
+
+Twój `auth.ts` może importować `./auth-schema`, zanim ten plik powstanie: CLI rozpoznaje import pliku, który ma zapisać, i generuje go. Tabele trafiają do schematu `public` pod nazwami `user`, `session`, `account` i `verification`; użyj [`modelName`](/docs/concepts/database#custom-table-names), gdy twoja aplikacja ma własne tabele o tych nazwach.
+
+```package-install
+npx @entro314labs/entro-auth-cli@latest generate
+```
+
+## Row-level security \[#row-level-security]
+
+Jeśli tabele auth mają włączone row-level security, wskaż adapterowi, w jakim kontekście mają działać jego zapytania. Każda operacja działa wtedy we własnej transakcji z tym kontekstem ustawionym przez `set_config(..., true)`, więc kontekst nie może przetrwać dłużej niż transakcja na endpoincie z pulą połączeń. Transakcja, którą Entro Auth otwiera sam, stanowi jeden taki blok.
+
+Dla polityk, które odczytują `auth.jwt()` lub `auth.uid()` (bazy danych przekonwertowane poleceniem `capydb migrate rls --mode supabase-compat`), podaj claimy:
+
+```ts title="auth.ts"
+capydbAdapter(db, {
+  schema,
+  rls: { claims: { app_role: "system" } }, // [!code highlight]
+});
+```
+
+Dla polityk, które odczytują ustawienia `app.*`, podaj kontekst:
+
+```ts title="auth.ts"
+capydbAdapter(db, {
+  schema,
+  rls: { context: { role: "service" } }, // [!code highlight]
+});
+```
+
+Obie opcje przyjmują też funkcję, wywoływaną ponownie przy każdej operacji.
+
+Adapter nie tworzy polityk. Dodaj polityki, które pozwalają temu kontekstowi odczytywać i zapisywać tabele auth, na przykład:
+
+```sql
+create policy auth_system on "session"
+  using (auth.jwt() ->> 'app_role' = 'system')
+  with check (auth.jwt() ->> 'app_role' = 'system');
+```
+
+<Callout type="warn">
+  Wywołuj Entro Auth poza własnymi blokami `withAuthContext` i
+  `withSupabaseJwtClaims`. `@capydb/drizzle` odrzuca blok otwarty
+  wewnątrz innego, ponieważ przy jednym połączeniu z puli na instancję wewnętrzny
+  blok czekałby w nieskończoność na połączenie, które trzyma blok zewnętrzny.
+</Callout>
+
+## Scale-to-zero \[#scale-to-zero]
+
+Połączenie, które było otwarte w chwili wstrzymania komórki, zawodzi przy następnej instrukcji. Adapter ponawia odczyty (`findOne`, `findMany`, `count`) przez `retryOnPause`. Nie ponawia zapisów: zapis może zostać zastosowany, zanim połączenie zostanie zerwane, a ponowne wykonanie zastosowałoby go dwukrotnie. Zapis, który trafi na wstrzymanie, przekazuje błąd wywołującemu.
+
+## Magazyn K/V \[#kv-storage]
+
+`capydbKvStorage` to [pamięć pomocnicza (secondary storage)](/docs/concepts/database#secondary-storage) oparta na CapyDB K/V. Wymaga `@capydb/kv` i `@upstash/redis` i działa z dowolnym adapterem bazy danych, nie tylko z adapterem CapyDB.
+
+```package-install
+@capydb/kv @upstash/redis
+```
+
+```ts title="auth.ts"
+import { capydbKvStorage } from "@entro314labs/entro-auth-capydb/kv";
+
+export const auth = entroAuth({
+  secondaryStorage: capydbKvStorage(), // [!code highlight]
+  //... the rest of your config
+});
+```
+
+Wywołany bez argumentów tworzy klienta na podstawie `CAPYKV_REST_URL` i `CAPYKV_REST_TOKEN`. Przekaż `client`, aby użyć własnego klienta, i `keyPrefix`, aby zmienić prefiks kluczy `entro-auth:`.

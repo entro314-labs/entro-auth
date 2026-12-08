@@ -1,0 +1,1075 @@
+---
+icon: conceptsDatabase
+title: Baza danych
+description: Dowiedz się więcej o adapterach baz danych, migracjach, pamięci pomocniczej (secondary storage) z Redisem, schemacie podstawowym (user, session, account, verification), własnych tabelach, rozszerzaniu schematów, generowaniu ID, hookach bazy danych i schematach wtyczek.
+---
+
+## Adaptery \[#adapters]
+
+Entro Auth łączy się z bazą danych, aby przechowywać dane. Baza danych służy do przechowywania m.in. użytkowników i sesji. Wtyczki mogą też definiować własne tabele w bazie danych do przechowywania swoich danych.
+
+Połączenie z bazą danych przekazujesz do Entro Auth, podając instancję obsługiwanej bazy danych w opcjach bazy danych. Więcej o obsługiwanych adapterach baz danych dowiesz się z dokumentacji [Inne relacyjne bazy danych](/docs/adapters/other-relational-databases).
+
+<Callout type="info">
+  Entro Auth działa też bez żadnej bazy danych. Więcej szczegółów znajdziesz w sekcji [Bezstanowe zarządzanie sesjami](/docs/concepts/session-management#stateless-session-management).
+</Callout>
+
+## CLI \[#cli]
+
+Entro Auth zawiera narzędzie CLI do zarządzania migracjami bazy danych i generowania schematu.
+
+### Uruchamianie migracji \[#running-migrations]
+
+CLI sprawdza twoją bazę danych i proponuje dodanie brakujących tabel albo uzupełnienie istniejących o nowe kolumny. Działa to tylko z wbudowanym adapterem Kysely. W przypadku innych adapterów możesz użyć polecenia `generate`, aby utworzyć schemat, a migrację przeprowadzić za pomocą swojego ORM-a.
+
+```package-install
+npx @entro314labs/entro-auth-cli@latest migrate
+```
+
+<Callout type="info">
+  Dla użytkowników PostgreSQL: polecenie migrate obsługuje schematy inne niż domyślny. Automatycznie wykrywa twoją konfigurację `search_path` i tworzy tabele we właściwym schemacie. Szczegóły znajdziesz w opisie [adaptera PostgreSQL](/docs/adapters/postgresql#use-a-non-default-schema).
+</Callout>
+
+### Generowanie schematu \[#generating-schema]
+
+Entro Auth udostępnia też polecenie `generate`, które generuje schemat wymagany przez Entro Auth. Jeśli używasz adaptera Drizzle, to polecenie wygeneruje schemat odpowiedni dla Drizzle. Jeśli używasz wbudowanego adaptera Kysely, wygeneruje plik SQL, który możesz uruchomić bezpośrednio na swojej bazie danych.
+
+```package-install
+npx @entro314labs/entro-auth-cli@latest generate
+```
+
+Więcej informacji o CLI znajdziesz w dokumentacji [CLI](/docs/concepts/cli).
+
+<Callout>
+  Jeśli wolisz dodać tabele ręcznie, również możesz to zrobić. Schemat podstawowy
+  wymagany przez Entro Auth jest opisany poniżej, a dodatkowy schemat wymagany
+  przez wtyczki znajdziesz w dokumentacji poszczególnych wtyczek.
+</Callout>
+
+### Migracje programowe \[#programmatic-migrations]
+
+W środowiskach, w których CLI nie jest dostępne (np. Cloudflare Workers, funkcje serverless), możesz uruchamiać migracje programowo za pomocą `getMigrations` z `@entro314labs/entro-auth/db/migration`.
+
+```typescript
+import { getMigrations } from "@entro314labs/entro-auth/db/migration";
+import { auth } from "./auth";
+
+const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
+
+await runMigrations();
+```
+
+<Callout type="warn">
+  `getMigrations` działa tylko z wbudowanym adapterem Kysely (SQLite/D1, PostgreSQL, MySQL, MSSQL). **Nie** działa z adapterem Drizzle ani z innymi adapterami ORM. W ich przypadku wygeneruj schemat za pomocą CLI i zastosuj go narzędziem do migracji swojego ORM-a.
+</Callout>
+
+<Accordions>
+  <Accordion id="cloudflare-d1-example" title="Przykład: Cloudflare D1">
+    [Cloudflare D1](https://developers.cloudflare.com/d1/) można odpytywać tylko z poziomu Cloudflare Workera, więc CLI nie ma do niej bezpośredniego dostępu. Zamiast tego możesz uruchomić migracje programowe przez endpoint:
+
+    ```typescript title="auth.ts"
+    import { env } from "cloudflare:workers";
+    import { entroAuth } from "@entro314labs/entro-auth";
+
+    export const auth = entroAuth({
+      database: env.DB,
+      // ... rest of config
+    });
+    ```
+
+    ```typescript title="src/index.ts"
+    import { Hono } from "hono";
+    import { auth } from "./auth";
+    import { getMigrations } from "@entro314labs/entro-auth/db/migration";
+
+    const app = new Hono();
+
+    // Protect or remove this endpoint in production
+    app.post("/migrate", async (c) => {
+      try {
+        const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
+
+        if (toBeCreated.length === 0 && toBeAdded.length === 0) {
+          return c.json({ message: "No migrations needed" });
+        }
+
+        await runMigrations();
+        return c.json({
+          message: "Migrations completed successfully",
+          created: toBeCreated.map((t) => t.table),
+          added: toBeAdded.map((t) => t.table),
+        });
+      } catch (error) {
+        return c.json(
+          { error: error instanceof Error ? error.message : "Migration failed" },
+          500,
+        );
+      }
+    });
+
+    app.on(["POST", "GET"], "/api/auth/*", (c) => {
+      return auth.handler(c.req.raw);
+    });
+
+    export default app;
+    ```
+
+    <Callout type="info">
+      Jeśli używasz Cloudflare D1 z Drizzle, użyj [`cloudflare:workers`](https://developers.cloudflare.com/workers/runtime-apis/bindings/), aby uzyskać dostęp do `env`, i postępuj zgodnie z [przewodnikiem Drizzle z Cloudflare D1](https://orm.drizzle.team/docs/guides/d1-http-with-drizzle-kit).
+    </Callout>
+  </Accordion>
+</Accordions>
+
+## Walidacja schematu \[#schema-validation]
+
+Przy pierwszym użyciu instancji auth Entro Auth sprawdza, czy twoja baza danych ma potrzebne tabele i kolumny. Jeśli się nie zgadzają, żądania kończą się błędem, który wyjaśnia, jak to naprawić. Aby sprawdzić to zawczasu, uruchom [`npx @entro314labs/entro-auth-cli@latest check schema`](/docs/concepts/cli#schema).
+
+W przypadku Drizzle sprawdzana jest definicja twojego schematu, więc kontrola nie może stwierdzić, czy migracje zostały zastosowane.
+
+Aby wyłączyć walidację w czasie działania, ustaw `advanced.database.validateSchema` na `false`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+	advanced: {
+		database: {
+			validateSchema: false, // [!code highlight]
+		},
+	},
+});
+```
+
+## Pamięć pomocnicza \[#secondary-storage]
+
+Pamięć pomocnicza (secondary storage) w Entro Auth pozwala używać magazynów klucz-wartość do zarządzania danymi sesji, rekordami weryfikacji, licznikami limitu żądań (rate limit) i innymi krótkotrwałymi danymi uwierzytelniania. Przydaje się to, gdy chcesz przenieść przechowywanie intensywnie używanych rekordów do wydajnego magazynu albo nawet do pamięci RAM.
+
+### Implementacja \[#implementation]
+
+Aby korzystać z pamięci pomocniczej, zaimplementuj interfejs `SecondaryStorage`:
+
+```typescript
+interface SecondaryStorage {
+  get: (key: string) => Promise<unknown>;
+  getAndDelete: (key: string) => Promise<unknown>;
+  increment: (key: string, ttl: number) => Promise<number>;
+  set: (key: string, value: string, ttl?: number) => Promise<void>;
+  delete: (key: string) => Promise<void>;
+}
+```
+
+Następnie przekaż swoją implementację do funkcji `entroAuth`:
+
+```typescript title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+entroAuth({
+  // ... other options
+  secondaryStorage: {
+    // Your implementation here
+  },
+});
+```
+
+### Przechowywanie w Redisie \[#redis-storage]
+
+Aby przechowywać dane pomocnicze w Redisie, zaimplementuj `SecondaryStorage` na własnym kliencie Redis. Poniższe przykłady używają node-redis i Upstash Redis.
+
+<Tabs items={["node-redis", "Upstash Redis"]}>
+  <Tab value="node-redis">
+    Jeśli używasz Redisa 7 lub nowszego, możesz zaimplementować pamięć pomocniczą za pomocą
+    [node-redis](https://github.com/redis/node-redis):
+
+    ```package-install
+    redis
+    ```
+
+    ```typescript title="auth.ts"
+    import { entroAuth, type SecondaryStorage } from "@entro314labs/entro-auth";
+    import { createClient } from "redis";
+
+    const redis = createClient();
+    await redis.connect();
+
+    const redisSecondaryStorage: SecondaryStorage = {
+      get(key) {
+        return redis.get(key);
+      },
+
+      getAndDelete(key) {
+        return redis.getDel(key);
+      },
+
+      async increment(key, ttl) {
+        if (!Number.isInteger(ttl) || ttl <= 0) {
+          throw new TypeError("Redis increment TTL must be a positive integer");
+        }
+
+        const [value] = await redis
+          .multi()
+          .incr(key)
+          .expire(key, ttl, "NX")
+          .execTyped();
+
+        return value;
+      },
+
+      async set(key, value, ttl) {
+        if (ttl) await redis.set(key, value, { EX: ttl });
+        else await redis.set(key, value);
+      },
+
+      async delete(key) {
+        await redis.del(key);
+      },
+    };
+
+    export const auth = entroAuth({
+      // ... other options
+      secondaryStorage: redisSecondaryStorage,
+    });
+    ```
+  </Tab>
+
+  <Tab value="Upstash Redis">
+    Zainstaluj klienta Upstash Redis:
+
+    ```package-install
+    @upstash/redis
+    ```
+
+    Ustaw `UPSTASH_REDIS_REST_URL` i `UPSTASH_REDIS_REST_TOKEN` w swoim środowisku.
+    Dodatkowe opcje konfiguracji znajdziesz w
+    [przewodniku po Upstash Redis TypeScript SDK](https://upstash.com/docs/redis/sdks/ts/getstarted).
+
+    ```typescript title="auth.ts"
+    import { Redis } from "@upstash/redis";
+    import { entroAuth, type SecondaryStorage } from "@entro314labs/entro-auth";
+
+    const redis = Redis.fromEnv();
+
+    const redisSecondaryStorage: SecondaryStorage = {
+      get(key) {
+        return redis.get(key);
+      },
+
+      getAndDelete(key) {
+        return redis.getdel(key);
+      },
+
+      async increment(key, ttl) {
+        if (!Number.isInteger(ttl) || ttl <= 0) {
+          throw new TypeError("Redis increment TTL must be a positive integer");
+        }
+
+        const [value] = await redis
+          .multi()
+          .incr(key)
+          .expire(key, ttl, "NX")
+          .exec();
+
+        return value;
+      },
+
+      async set(key, value, ttl) {
+        if (ttl) {
+          await redis.set(key, value, { ex: ttl });
+        } else {
+          await redis.set(key, value);
+        }
+      },
+
+      async delete(key) {
+        await redis.del(key);
+      },
+    };
+
+    export const auth = entroAuth({
+      // ... other options
+      secondaryStorage: redisSecondaryStorage,
+    });
+    ```
+  </Tab>
+</Tabs>
+
+Dodaj prefiks do kluczy zapisywanych przez pamięć pomocniczą, aby uniknąć kolizji z innymi
+aplikacjami korzystającymi z tej samej bazy danych Redis.
+
+## Schemat podstawowy \[#core-schema]
+
+Entro Auth wymaga, aby w bazie danych istniały poniższe tabele. Typy są podane w formacie `typescript`. W swojej bazie danych możesz użyć odpowiadających im typów.
+
+### Użytkownik \[#user]
+
+Nazwa tabeli: `user`
+
+export const userTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdego użytkownika",
+		isPrimaryKey: true,
+	},
+	{
+		name: "name",
+		type: "string",
+		description: "Wybrana przez użytkownika nazwa wyświetlana",
+	},
+	{
+		name: "email",
+		type: "string",
+		description: "Adres e-mail użytkownika używany do komunikacji i logowania",
+		isUnique: true,
+	},
+	{
+		name: "emailVerified",
+		type: "boolean",
+		description: "Czy adres e-mail użytkownika jest zweryfikowany",
+	},
+	{
+		name: "image",
+		type: "string",
+		description: "URL obrazu użytkownika",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu utworzenia konta użytkownika",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		description: "Znacznik czasu ostatniej aktualizacji danych użytkownika",
+	},
+];
+
+<DatabaseTable name="user" fields={userTableFields} />
+
+### Sesja \[#session]
+
+Nazwa tabeli: `session`
+
+export const sessionTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdej sesji",
+		isPrimaryKey: true,
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "ID użytkownika",
+		isForeignKey: true,
+		isIndexed: true,
+		references: { model: "user", field: "id", onDelete: "cascade" },
+	},
+	{
+		name: "token",
+		type: "string",
+		description: "Unikalny token sesji",
+		isUnique: true,
+	},
+	{
+		name: "expiresAt",
+		type: "Date",
+		description: "Czas wygaśnięcia sesji",
+	},
+	{
+		name: "ipAddress",
+		type: "string",
+		description: "Adres IP urządzenia",
+		isOptional: true,
+	},
+	{
+		name: "userAgent",
+		type: "string",
+		description: "Informacje o user agencie urządzenia",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu utworzenia sesji",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		description: "Znacznik czasu aktualizacji sesji",
+	},
+];
+
+<DatabaseTable name="session" fields={sessionTableFields} />
+
+### Konto \[#account]
+
+Nazwa tabeli: `account`
+
+Konto reprezentuje jedną metodę uwierzytelniania powiązaną z użytkownikiem. Entro Auth rozpoznaje tożsamość po stronie dostawcy po parze `providerId` i `accountId`, a `id` identyfikuje lokalny wiersz konta. Gdy API kont prosi o `accountId`, podaj `id`.
+
+export const accountTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator lokalnego rekordu konta",
+		isPrimaryKey: true,
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "ID użytkownika",
+		isForeignKey: true,
+		isIndexed: true,
+		references: { model: "user", field: "id", onDelete: "cascade" },
+	},
+	{
+		name: "accountId",
+		type: "string",
+		description: "Stały identyfikator konta nadany przez dostawcę",
+	},
+	{
+		name: "providerId",
+		type: "string",
+		description: "Konfiguracja dostawcy użyta do uwierzytelnienia konta",
+	},
+	{
+		name: "accessToken",
+		type: "string",
+		description: "Token dostępu konta. Zwracany przez dostawcę",
+		isOptional: true,
+	},
+	{
+		name: "refreshToken",
+		type: "string",
+		description: "Token odświeżania (refresh token) konta. Zwracany przez dostawcę",
+		isOptional: true,
+	},
+	{
+		name: "accessTokenExpiresAt",
+		type: "Date",
+		description: "Czas wygaśnięcia tokenu dostępu",
+		isOptional: true,
+	},
+	{
+		name: "refreshTokenExpiresAt",
+		type: "Date",
+		description: "Czas wygaśnięcia tokenu odświeżania",
+		isOptional: true,
+	},
+	{
+		name: "scope",
+		type: "string",
+		description: "Zakres (scope) konta. Zwracany przez dostawcę",
+		isOptional: true,
+	},
+	{
+		name: "idToken",
+		type: "string",
+		description: "Token ID zwrócony przez dostawcę",
+		isOptional: true,
+	},
+	{
+		name: "password",
+		type: "string",
+		description:
+			"Hasło konta. Używane głównie przy uwierzytelnianiu e-mailem i hasłem",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu utworzenia konta",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		description: "Znacznik czasu aktualizacji konta",
+	},
+];
+
+<DatabaseTable name="account" fields={accountTableFields} />
+
+Konta z poświadczeniami (credential account) używają ID dostawcy `credential`, a jako `accountId` stałego `id` powiązanego użytkownika.
+
+### Weryfikacja \[#verification]
+
+Nazwa tabeli: `verification`
+
+export const verificationTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdej weryfikacji",
+		isPrimaryKey: true,
+	},
+	{
+		name: "identifier",
+		type: "string",
+		description: "Identyfikator żądania weryfikacji",
+		isIndexed: true,
+	},
+	{
+		name: "value",
+		type: "string",
+		description: "Wartość do zweryfikowania",
+	},
+	{
+		name: "expiresAt",
+		type: "Date",
+		description: "Czas wygaśnięcia żądania weryfikacji",
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu utworzenia żądania weryfikacji",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		description: "Znacznik czasu aktualizacji żądania weryfikacji",
+	},
+];
+
+<DatabaseTable name="verification" fields={verificationTableFields} />
+
+## Własne tabele \[#custom-tables]
+
+Entro Auth pozwala dostosować nazwy tabel i kolumn schematu podstawowego. Możesz też rozszerzyć schemat podstawowy, dodając dodatkowe pola do tabel użytkowników i sesji.
+
+### Własne nazwy tabel \[#custom-table-names]
+
+Nazwy tabel i kolumn schematu podstawowego możesz dostosować za pomocą właściwości `modelName` i `fields` w konfiguracji auth:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+  user: {
+    modelName: "users",
+    fields: {
+      name: "full_name",
+      email: "email_address",
+    },
+  },
+  session: {
+    modelName: "user_sessions",
+    fields: {
+      userId: "user_id",
+    },
+  },
+});
+```
+
+<Callout>
+  Wnioskowanie typów w twoim kodzie nadal będzie używać oryginalnych nazw pól (np.
+  `user.name`, a nie `user.full_name`).
+</Callout>
+
+Aby dostosować nazwy tabel i kolumn dla wtyczek, możesz użyć właściwości `schema` w konfiguracji wtyczki:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { twoFactor } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    twoFactor({
+      schema: {
+        user: {
+          fields: {
+            twoFactorEnabled: "two_factor_enabled",
+            secret: "two_factor_secret",
+          },
+        },
+      },
+    }),
+  ],
+});
+```
+
+### Rozszerzanie schematu podstawowego \[#extending-core-schema]
+
+Entro Auth zapewnia bezpieczny typowo sposób rozszerzania schematów `user` i `session`. Możesz dodać własne pola do konfiguracji auth, a CLI automatycznie zaktualizuje schemat bazy danych. Te dodatkowe pola będą poprawnie wnioskowane w funkcjach takich jak `useSession`, `signUp.email` i w innych endpointach, które działają na obiektach użytkownika lub sesji.
+
+Aby dodać własne pola, użyj właściwości `additionalFields` w obiekcie `user` lub `session` konfiguracji auth. Obiekt `additionalFields` używa nazw pól jako kluczy, a każda wartość jest obiektem `FieldAttributes`, który zawiera:
+
+* `type`: typ danych pola (np. „string”, „number”, „boolean”).
+* `required`: wartość logiczna określająca, czy pole jest obowiązkowe.
+* `defaultValue`: domyślna wartość pola (uwaga: dotyczy to tylko warstwy JavaScript; w bazie danych pole będzie opcjonalne).
+* `input`: czy Entro Auth przyjmuje pole przy tworzeniu lub aktualizacji rekordu (domyślnie: `true`). W przypadku pól użytkownika obejmuje to wartości z danych wejściowych API i z `mapProfileToUser`. Ustaw tę opcję na `false` dla pól należących do serwera, takich jak `role`.
+* `returned`: czy Entro Auth umieszcza zapisane pole w treści odpowiedzi (domyślnie: `true`). Nie wpływa to na to, czy dane wejściowe mogą zapisać to pole.
+
+`type` może też być listą literałów, tak jak `role` w poniższym przykładzie. Pole ma wtedy typ jednego z nich, a żądanie, które ustawia je na cokolwiek innego, dostaje odpowiedź 400 `VALIDATION_ERROR`. Baza danych nic o tym nie wie: migracja i schemat Kysely tworzą zwykłą kolumnę tekstową, a schemat Drizzle `enum`, który ją tylko typuje (`mysqlEnum` w MySQL, który baza danych faktycznie wymusza). Jeśli potrzebujesz ograniczenia `CHECK`, dodaj je we własnej migracji.
+
+Oto przykład rozszerzenia schematu użytkownika o dodatkowe pola:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  user: {
+    additionalFields: {
+      role: {
+        type: ["user", "admin"],
+        required: false,
+        defaultValue: "user",
+        input: false, // don't allow user to set role
+      },
+      lang: {
+        type: "string",
+        required: false,
+        defaultValue: "en",
+      },
+    },
+  },
+});
+```
+
+Teraz możesz korzystać z dodatkowych pól w logice swojej aplikacji.
+
+```ts
+//on signup
+const res = await auth.api.signUpEmail({
+	body: {
+		email: 'test@example.com',
+		password: 'password',
+		name: 'John Doe',
+		lang: 'fr',
+	},
+});
+
+//user object
+res.user.role; // > "user"
+res.user.lang; // > "fr"
+```
+
+<Callout>
+  Więcej informacji o tym, jak wnioskować dodatkowe pola po stronie klienta,
+  znajdziesz w dokumentacji
+  [TypeScript](/docs/concepts/typescript#inferring-additional-fields-on-client).
+</Callout>
+
+W przypadku `user.additionalFields` opcje `input` i `returned` są od siebie niezależne:
+
+| Konfiguracja                        | Zachowanie danych wejściowych                                                                                                                                                                           | Zachowanie odpowiedzi        |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `{ input: true, returned: true }`   | Dane wejściowe API i mapowanie profilu dostawcy mogą ustawić to pole.                                                                                                                                   | Zapisane pole jest zwracane. |
+| `{ input: true, returned: false }`  | Dane wejściowe API i mapowanie profilu dostawcy mogą ustawić to pole.                                                                                                                                   | Zapisane pole jest pomijane. |
+| `{ input: false, returned: true }`  | Dane wejściowe API i mapowanie profilu dostawcy nie mogą ustawić tego pola. Może je zainicjować skonfigurowana wartość `defaultValue`; w przeciwnym razie zapisz je w bazie danych z poziomu aplikacji. | Zapisane pole jest zwracane. |
+| `{ input: false, returned: false }` | Dane wejściowe API i mapowanie profilu dostawcy nie mogą ustawić tego pola. Może je zainicjować skonfigurowana wartość `defaultValue`; w przeciwnym razie zapisz je w bazie danych z poziomu aplikacji. | Zapisane pole jest pomijane. |
+
+Jeśli używasz dostawcy społecznościowego lub OAuth, `mapProfileToUser` może wypełnić dodatkowe pola danymi z profilu dostawcy, o ile te pola dopuszczają dane wejściowe. Funkcja mapująca działa na twoim serwerze, ale Entro Auth nadal traktuje zwracaną przez nią wartość jako dane wejściowe od dostawcy. Pola oznaczone `input: false` pozostają polami należącymi do serwera, wartości dostawcy dla tych pól są ignorowane, a skonfigurowane wartości `defaultValue` nadal są stosowane, gdy OAuth tworzy użytkownika. Bezpieczne wzorce obsługi opisuje sekcja [pola należące do serwera i claimy autoryzacyjne](/docs/concepts/oauth#server-owned-fields-and-authorization-claims).
+
+**Przykład: mapowanie profilu na użytkownika dla `firstName` i `lastName`**
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  socialProviders: {
+    github: {
+      clientId: "YOUR_GITHUB_CLIENT_ID",
+      clientSecret: "YOUR_GITHUB_CLIENT_SECRET",
+      mapProfileToUser: (profile) => {
+        return {
+          firstName: profile.name.split(" ")[0],
+          lastName: profile.name.split(" ")[1],
+        };
+      },
+    },
+    google: {
+      clientId: "YOUR_GOOGLE_CLIENT_ID",
+      clientSecret: "YOUR_GOOGLE_CLIENT_SECRET",
+      mapProfileToUser: (profile) => {
+        return {
+          firstName: profile.given_name,
+          lastName: profile.family_name,
+        };
+      },
+    },
+  },
+});
+```
+
+### Generowanie ID \[#id-generation]
+
+Entro Auth domyślnie generuje unikalne ID dla użytkowników, sesji i innych encji.
+Sposób generowania ID możesz dostosować opcją `advanced.database.generateId`.
+
+#### Opcja 1: ID generuje baza danych \[#option-1-let-database-generate-ids]
+
+Ustawienie `generateId` na `false` pozwala bazie danych obsługiwać całe generowanie ID (z wyjątkiem sytuacji, gdy `generateId` ma wartość `serial`, i niektórych przypadków, gdy `generateId` ma wartość `uuid`):
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./db";
+
+export const auth = entroAuth({
+  database: db,
+  advanced: {
+    database: {
+      generateId: false, // "serial" for auto-incrementing numeric IDs
+    },
+  },
+});
+```
+
+#### Opcja 2: własna funkcja generująca ID \[#option-2-custom-id-generation-function]
+
+Użyj funkcji do generowania ID. Możesz zwrócić z niej `false` lub `undefined`, aby dla wybranych modeli ID wygenerowała baza danych:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./db";
+
+export const auth = entroAuth({
+  database: db,
+  advanced: {
+    database: {
+      generateId: (options) => {
+        // Let database auto-generate for specific models
+        if (options.model === "user" || options.model === "users") {
+          return false; // Let database generate ID
+        }
+        // Generate UUIDs for other tables
+        return crypto.randomUUID();
+      },
+    },
+  },
+});
+```
+
+<Callout type="info">
+  **Ważne**: zwrócenie `false` lub `undefined` z funkcji `generateId` pozwala bazie danych obsłużyć generowanie ID dla danego modelu. Ustawienie `generateId: false` (bez funkcji) wyłącza generowanie ID dla **wszystkich** tabel.
+</Callout>
+
+#### Opcja 3: spójny własny generator ID \[#option-3-consistent-custom-id-generator]
+
+Generuj ten sam typ ID dla wszystkich tabel:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./db";
+
+export const auth = entroAuth({
+  database: db,
+  advanced: {
+    database: {
+      generateId: () => crypto.randomUUID(),
+    },
+  },
+});
+```
+
+### Numeryczne ID \[#numeric-ids]
+
+Jeśli wolisz automatycznie zwiększane numeryczne ID, możesz ustawić opcję `advanced.database.generateId` na `"serial"`.
+Wtedy Entro Auth nie będzie generować ID dla żadnej tabeli i przyjmie, że twoja
+baza danych automatycznie generuje numeryczne ID.
+
+Gdy ta opcja jest włączona, CLI Entro Auth wygeneruje lub zmigruje schemat z polem `id` typu numerycznego dla twojej bazy danych
+z powiązanymi atrybutami autoinkrementacji.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./db";
+
+export const auth = entroAuth({
+  database: db,
+  advanced: {
+    database: {
+      generateId: "serial",
+    },
+  },
+});
+```
+
+<Callout type="info">
+  Entro Auth nadal będzie wnioskować typ pola `id` jako `string` dla bazy danych, ale
+  automatycznie przekonwertuje go na typ numeryczny przy pobieraniu danych z bazy lub wstawianiu ich do niej.
+
+  Wartości `id` zwracane przez Entro Auth najpewniej otrzymasz jako liczbę zapisaną w postaci ciągu znaków
+  i jest to normalne. Oczekuje się też, że wszystkie wartości id przekazywane do Entro Auth (np. w treści żądania do endpointu) będą ciągami znaków.
+</Callout>
+
+### UUID \[#uuids]
+
+Jeśli wolisz UUID dla pola `id`, możesz ustawić opcję `advanced.database.generateId` na `"uuid"`.
+Domyślnie Entro Auth wygeneruje UUID dla pola `id` we wszystkich tabelach, z wyjątkiem adapterów korzystających z `PostgreSQL`, gdzie pozwalamy
+bazie danych generować UUID automatycznie.
+
+Po włączeniu tej opcji CLI Entro Auth wygeneruje lub zmigruje schemat z polem `id` typu UUID dla twojej bazy danych.
+Jeśli typ `uuid` nie jest obsługiwany, wygenerujemy dla pola `id` zwykły typ `string`.
+
+### Mieszane typy ID \[#mixed-id-types]
+
+Jeśli potrzebujesz różnych typów ID w różnych tabelach (np. liczbowych ID dla użytkowników i UUID w postaci ciągów znaków dla sesji/kont/weryfikacji), użyj funkcji callback `generateId`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./db";
+
+export const auth = entroAuth({
+  database: db,
+  user: {
+    modelName: "users", // PostgreSQL: id serial primary key
+  },
+  session: {
+    modelName: "session", // PostgreSQL: id text primary key
+  },
+  advanced: {
+    database: {
+      // Do NOT set useNumberId - it's global and affects all tables
+      generateId: (options) => {
+        if (options.model === "user" || options.model === "users") {
+          return false; // Let PostgreSQL serial generate it
+        }
+        return crypto.randomUUID(); // UUIDs for session, account, verification
+      },
+    },
+  },
+});
+```
+
+Ta konfiguracja pozwala:
+
+* Używać autoinkrementacji bazy danych (serial, auto_increment itp.) dla tabeli users
+* Generować UUID dla wszystkich pozostałych tabel (session, account, verification)
+* Zachować zgodność z istniejącymi schematami, które używają różnych typów ID
+
+<Callout type="info">
+  **Zastosowanie**: jest to szczególnie przydatne przy migracji z innych dostawców uwierzytelniania (np. Clerk), gdy masz istniejących użytkowników z liczbowymi ID, ale dla nowych tabel chcesz UUID w postaci ciągów znaków.
+</Callout>
+
+### Hooki bazy danych \[#database-hooks]
+
+Hooki bazy danych pozwalają zdefiniować własną logikę wykonywaną w cyklu życia podstawowych operacji na bazie danych w Entro Auth. Możesz tworzyć hooki dla następujących modeli: **user**, **session**, **account** i **verification**.
+
+<Callout type="warn">
+  Dodatkowe pola są obsługiwane, ale pełne wnioskowanie typów dla tych pól nie jest jeszcze dostępne.
+  Lepsza obsługa typów jest planowana.
+</Callout>
+
+Możesz zdefiniować dwa rodzaje hooków:
+
+#### 1. Hook before \[#1-before-hook]
+
+* **Cel**: ten hook jest wywoływany przed utworzeniem, aktualizacją lub usunięciem danej encji (user, session, account lub verification).
+* **Działanie**: jeśli hook zwróci `false`, operacja zostanie przerwana. Jeśli zwróci obiekt z danymi, zastąpi on oryginalny payload. Z adapterem, który ponawia transakcje, hook before może zostać uruchomiony więcej niż raz dla jednej operacji: gdy baza danych przerwie transakcję z powodu współbieżnego zapisu, adapter uruchamia ją ponownie. E-maile wysyłaj i inne usługi wywołuj więc z hooka after. Gdy zostanie przerwany zapis `verification`, który przechowuje kod, link lub token, na przykład utworzenie przy pierwszym wysłaniu albo aktualizacja, która zastępuje kod przy ponownym wysłaniu, endpointy, które miałyby go przekazać, kończą się zamiast tego błędem `FAILED_TO_CREATE_VERIFICATION`. Kilka endpointów obsługuje to inaczej:
+  * Endpointy, których odpowiedź nie zdradza, czy konto istnieje, takie jak reset hasła oraz żądania resetu przez kod jednorazowy e-mailem i numer telefonu, niczego nie wysyłają i zwracają swoją zwykłą odpowiedź.
+  * Endpoint autoryzacji OAuth przekierowuje do klienta z `error=server_error`.
+  * Rekordy opcjonalne, takie jak zaufane urządzenie czy nagłówek `set-ott` przy logowaniu, są pomijane, a logowanie i tak się udaje.
+
+Hook before może też odmówić z własnym błędem. Rzuć `APIError`, a żądanie dostanie go jako odpowiedź i rekord nie zostanie zapisany. W `session.create.before` odmawia to logowania niezależnie od tego, jak dana osoba się loguje (hasło, kod, dostawca), dlatego to właściwe miejsce na regułę, za którą odpowiada twoja aplikacja, na przykład zawieszone konto:
+
+```typescript title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { APIError } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          if (await isSuspended(session.userId)) {
+            throw new APIError("FORBIDDEN", {
+              code: "ACCOUNT_SUSPENDED",
+              message: "This account is suspended",
+            });
+          }
+        },
+      },
+    },
+  },
+});
+```
+
+Logowanie kończy się odpowiedzią 403 z tym kodem i komunikatem, a potem nie istnieje żadna sesja. Zwrócenie `false` z tego hooka również odmawia logowania, ale z odpowiedzią samej biblioteki: 401 `FAILED_TO_CREATE_SESSION`.
+
+#### 2. Hook after \[#2-after-hook]
+
+Hook after uruchamia się, gdy zapis już nastąpił, więc praca, która się w nim nie powiedzie, nie może cofnąć zapisu. Pracę, której nie wolno utracić, zarejestruj za pomocą [wtyczki outbox](/docs/plugins/outbox) i pozwól, by wykonał ją handler, z ponowieniami.
+
+* **Cel**: ten hook jest wywoływany po utworzeniu lub aktualizacji danej encji.
+* **Działanie**: możesz wykonać dodatkowe akcje lub modyfikacje po pomyślnym utworzeniu lub zaktualizowaniu encji. Gdy operacja jest częścią transakcji, hook uruchamia się po jej zatwierdzeniu i jest pomijany, jeśli zostanie ona wycofana. Jeśli transakcje nie są włączone dla twojego adaptera bazy danych, hook uruchamia się również wtedy, gdy późniejszy krok tego samego żądania się nie powiedzie, bo zmiana w bazie danych została już zastosowana.
+
+**Przykład użycia**
+
+```typescript title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user, ctx) => {
+          // Modify the user object before it is created
+          return {
+            data: {
+              // Ensure to return Entro Auth named fields, not the original field names in your database.
+              ...user,
+              firstName: user.name.split(" ")[0],
+              lastName: user.name.split(" ")[1],
+            },
+          };
+        },
+        after: async (user) => {
+          //perform additional actions, like creating a stripe customer
+        },
+      },
+      delete: {
+        before: async (user, ctx) => {
+          console.log(`User ${user.email} is being deleted`);
+          if (user.email.includes("admin")) {
+            return false; // Abort deletion
+          }
+
+          return true; // Allow deletion
+        },
+        after: async (user) => {
+          console.log(`User ${user.email} has been deleted`);
+        },
+      },
+    },
+    session: {
+      delete: {
+        before: async (session, ctx) => {
+          console.log(`Session ${session.token} is being deleted`);
+          if (session.userId === "admin-user-id") {
+            return false; // Abort deletion
+          }
+          return true; // Allow deletion
+        },
+        after: async (session) => {
+          console.log(`Session ${session.token} has been deleted`);
+        },
+      },
+    },
+  },
+});
+```
+
+#### Rzucanie błędów \[#throwing-errors]
+
+Jeśli chcesz zatrzymać dalsze wykonywanie hooka bazy danych, możesz rzucać błędy za pomocą klasy `APIError` importowanej z `@entro314labs/entro-auth/api`.
+
+```typescript title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { APIError } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user, ctx) => {
+          if (user.isAgreedToTerms === false) {
+            // Your special condition.
+            // Send the API error.
+            throw new APIError("BAD_REQUEST", {
+              message: "User must agree to the TOS before signing up.",
+            });
+          }
+          return {
+            data: user,
+          };
+        },
+      },
+    },
+  },
+});
+```
+
+#### Korzystanie z obiektu kontekstu \[#using-the-context-object]
+
+Obiekt kontekstu (`ctx`), przekazywany do hooka jako drugi argument, zawiera przydatne informacje. W hookach `update` obejmuje on bieżącą sesję (`session`), dzięki której masz dostęp do danych zalogowanego użytkownika.
+
+```typescript title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  databaseHooks: {
+    user: {
+      update: {
+        before: async (data, ctx) => {
+          // You can access the session from the context object.
+          if (ctx.context.session) {
+            console.log(
+              "User update initiated by:",
+              ctx.context.session.userId
+            );
+          }
+          return { data };
+        },
+      },
+    },
+  },
+});
+```
+
+Podobnie jak standardowe hooki, hooki bazy danych również udostępniają obiekt `ctx` z wieloma przydatnymi właściwościami. Więcej informacji znajdziesz w [dokumentacji hooków](/docs/concepts/hooks#ctx).
+
+### Odczytywanie tabel przez adapter \[#reading-tables-through-the-adapter]
+
+Twój własny kod może odczytywać tabele biblioteki za pomocą adaptera, którego używa instancja: z `(await auth.$context).adapter` albo, w hooku, z `ctx.context.adapter`:
+
+```ts
+const { adapter } = await auth.$context;
+
+const pending = await adapter.count({
+  model: "invitation",
+  where: [
+    { field: "organizationId", value: organizationId },
+    { field: "status", value: "pending" },
+    { field: "expiresAt", value: new Date(), operator: "gt" },
+  ],
+});
+```
+
+`findMany` zwraca najwyżej 100 wierszy, chyba że wywołanie przekazuje `limit` ([`advanced.database.defaultFindManyLimit`](/docs/reference/options#advanced) zmienia wartość domyślną). Lista odczytana bez limitu, a potem filtrowana lub zliczana w twoim kodzie, jest błędna od 101. wiersza, i to bez żadnego błędu. Zliczaj za pomocą `count` z `where`, a listę stronicuj za pomocą `limit` i `offset`.
+
+## Schemat wtyczek \[#plugins-schema]
+
+Wtyczki mogą definiować w bazie danych własne tabele do przechowywania dodatkowych danych. Mogą też dodawać kolumny do tabel podstawowych, aby przechowywać dodatkowe dane. Na przykład wtyczka uwierzytelniania dwuskładnikowego dodaje do tabeli `user` następujące kolumny:
+
+* `twoFactorEnabled`: czy uwierzytelnianie dwuskładnikowe jest włączone dla użytkownika.
+* `twoFactorSecret`: klucz tajny używany do generowania kodów TOTP.
+* `twoFactorBackupCodes`: zaszyfrowane kody zapasowe do odzyskiwania konta.
+
+Aby dodać nowe tabele i kolumny do bazy danych, masz dwie możliwości:
+
+`CLI`: użyj polecenia migrate lub generate. Te polecenia przeskanują twoją bazę danych i przeprowadzą cię przez dodanie brakujących tabel lub kolumn.
+`Manual Method`: postępuj zgodnie z instrukcjami w dokumentacji wtyczki, aby ręcznie dodać tabele i kolumny.
+
+Obie metody zapewniają, że schemat bazy danych pozostaje zgodny z wymaganiami twoich wtyczek.
+
+## Złączenia (joins) \[#joins]
+
+Od wersji `1.4` Entro Auth obsługuje złączenia (joins) w bazie danych.
+Dzięki temu Entro Auth może wykonać wiele zapytań do bazy danych w ramach jednego żądania, co zmniejsza liczbę odwołań do bazy danych.
+Złączenia obsługuje ponad 50 endpointów, a stale dodajemy kolejne.
+
+Pod spodem nasz system adapterów natywnie obsługuje złączenia. Gdy złączenia są wyłączone (domyślnie),
+Entro Auth wykonuje kilka zapytań do bazy danych i łączy ich wyniki.
+
+Aby włączyć złączenia, zaktualizuj konfigurację auth w następujący sposób:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  advanced: {
+    database: {
+      joins: true,
+    },
+  },
+});
+```
+
+Upewnij się, że twój schemat DrizzleORM zawiera niezbędne relacje. Aby go zaktualizować, uruchom nasze polecenia CLI migrate lub generate.
+
+Przeczytaj dokumentację dotyczącą złączeń dla swojego adaptera:
+
+* [DrizzleORM](/docs/adapters/drizzle#joins)
+* [SQLite](/docs/adapters/sqlite#joins)
+* [MySQL](/docs/adapters/mysql#joins)
+* [PostgreSQL](/docs/adapters/postgresql#joins)
+* [MSSQL](/docs/adapters/mssql#joins)

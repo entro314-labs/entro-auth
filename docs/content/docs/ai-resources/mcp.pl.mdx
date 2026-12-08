@@ -1,0 +1,81 @@
+---
+icon: aiResourcesMCP
+title: MCP
+description: Podłącz dokumentację Entro Auth do klientów obsługujących MCP przez zdalny serwer MCP z dokumentacją.
+---
+
+Entro Auth udostępnia **zdalny serwer MCP**, który oferuje wyszukiwanie w dokumentacji, przykłady i pomoc w konfiguracji każdemu klientowi obsługującemu MCP (Cursor, Codex, Claude Code, Open Code i innym).
+
+**Endpoint:** `https://mcp.auth.entro314.com/mcp`
+
+To coś innego niż [wtyczka MCP](/docs/plugins/mcp), która dodaje do twojej aplikacji *uwierzytelnianie dostawcy MCP*. Powyższy serwer służy do **korzystania** z dokumentacji Entro Auth w edytorze lub agencie.
+
+## Korzystanie z CLI \[#using-the-cli]
+
+Uruchom [CLI Entro Auth](/docs/concepts/cli) i wybierz swojego klienta:
+
+```bash title="terminal"
+npx @entro314labs/entro-auth-cli@latest mcp
+```
+
+Bez flag polecenie wyświetla listę obsługiwanych celów. Cel możesz też podać bezpośrednio:
+
+<Tabs items={["Cursor", "Codex", "Claude Code", "Open Code", "Manual"]}>
+  <Tab value="Cursor">
+    ```bash title="terminal"
+    npx @entro314labs/entro-auth-cli@latest mcp --cursor
+    ```
+
+    To polecenie otwiera Cursor przez deeplink, dzięki czemu serwer zostaje dodany do twojej konfiguracji MCP.
+
+    Możesz też użyć przycisku instalacji jednym kliknięciem na tej stronie:
+
+    <AddToCursor />
+  </Tab>
+
+  <Tab value="Codex">
+    ```bash title="terminal"
+    npx @entro314labs/entro-auth-cli@latest mcp --codex
+    ```
+
+    To polecenie uruchamia `codex mcp add` z adresem URL Entro Auth. Codex zapisuje serwer w swojej konfiguracji MCP, którą na tym samym komputerze współdzielą aplikacja desktopowa ChatGPT, Codex CLI i rozszerzenie Codex do IDE.
+
+    Uruchom `codex mcp list`, aby sprawdzić połączenie. ChatGPT w przeglądarce nie odczytuje lokalnej konfiguracji Codex; do czatów w wersji webowej użyj wtyczki ChatGPT.
+  </Tab>
+
+  <Tab value="Claude Code">
+    ```bash title="terminal"
+    npx @entro314labs/entro-auth-cli@latest mcp --claude-code
+    ```
+
+    To polecenie uruchamia `claude mcp add` z adresem URL Entro Auth. Jeśli to się nie uda, CLI wypisze dokładne polecenie, które możesz uruchomić samodzielnie.
+  </Tab>
+
+  <Tab value="Open Code">
+    ```bash title="terminal"
+    npx @entro314labs/entro-auth-cli@latest mcp --open-code
+    ```
+
+    To polecenie dopisuje wpis `entro-auth` do pliku `opencode.json` w bieżącym katalogu (transport zdalny, URL podany wyżej).
+  </Tab>
+
+  <Tab value="Manual">
+    ```bash title="terminal"
+    npx @entro314labs/entro-auth-cli@latest mcp --manual
+    ```
+
+    Zapisuje plik `mcp.json` w bieżącym katalogu roboczym albo scala go z istniejącym, z taką zawartością:
+
+    ```json
+    {
+      "entro-auth": {
+        "url": "https://mcp.auth.entro314.com/mcp"
+      }
+    }
+    ```
+
+    W **Cursorze** możesz dodać ten sam wpis `entro-auth` do konfiguracji MCP (zwykle `~/.cursor/mcp.json` dla użytkownika lub `.cursor/mcp.json` dla projektu) w formacie, którego twoja wersja Cursora oczekuje dla serwerów HTTP (`url` dla zdalnego MCP).
+
+    Po zmianach uruchom ponownie lub przeładuj MCP w swoim kliencie.
+  </Tab>
+</Tabs>

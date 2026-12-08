@@ -1,0 +1,696 @@
+---
+icon: conceptsSessionManagement
+sidebarTitle: "Sesje"
+title: Zarządzanie sesjami
+description: Dowiedz się, jak Entro Auth zarządza sesjami, w tym o wygasaniu sesji, ich świeżości, strategiach cookie cache, pamięci pomocniczej, sesjach bezstanowych i dostosowywaniu odpowiedzi sesji.
+---
+
+Entro Auth zarządza sesjami w tradycyjny sposób, oparty na plikach cookie. Sesja jest zapisana w pliku cookie i wysyłana do serwera przy każdym żądaniu. Serwer weryfikuje sesję i, jeśli jest ważna, zwraca dane użytkownika.
+
+Główny plik cookie `session_token` pozostaje identyfikatorem sesji po stronie serwera. Jeśli włączysz `session.cookieCache`, Entro Auth zapisuje dodatkowo osobny plik cookie `session_data` z krótkotrwale buforowanymi danymi sesji. Ten plik cookie pamięci podręcznej nie ma nic wspólnego z endpointem `/token` wtyczki JWT ani z nagłówkiem `set-auth-jwt`, który ona zwraca.
+
+## Tabela sesji \[#session-table]
+
+Tabela sesji przechowuje dane sesji. Ma następujące pola:
+
+* `id`: unikalny identyfikator sesji.
+* `token`: token sesji, używany również jako plik cookie sesji.
+* `userId`: ID użytkownika.
+* `expiresAt`: data wygaśnięcia sesji.
+* `ipAddress`: adres IP użytkownika.
+* `userAgent`: user agent użytkownika. Zawiera wartość nagłówka user agent z żądania.
+
+## Wygasanie sesji \[#session-expiration]
+
+Domyślnie sesja wygasa po 7 dniach. Za każdym razem, gdy sesja jest używana i minie czas `updateAge`, data wygaśnięcia sesji jest jednak przesuwana na bieżący czas plus wartość `expiresIn`.
+
+Obie wartości, `expiresIn` i `updateAge`, możesz zmienić, przekazując obiekt `session` do konfiguracji `auth`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    //... other config options
+    session: {
+        expiresIn: 60 * 60 * 24 * 7, // 7 days
+        updateAge: 60 * 60 * 24 // 1 day (every 1 day the session expiration is updated)
+    }
+})
+```
+
+### Wyłączanie odświeżania sesji \[#disable-session-refresh]
+
+Możesz wyłączyć odświeżanie sesji, aby sesja nie była aktualizowana bez względu na opcję `updateAge`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    //... other config options
+    session: {
+        disableSessionRefresh: true
+    }
+})
+```
+
+### Odroczone odświeżanie sesji \[#defer-session-refresh]
+
+Domyślnie `GET /get-session` zapisuje dane w bazie, aby odświeżyć sesję. Może to sprawiać problemy w konfiguracjach z replikami do odczytu, w których żądania GET trafiają do replik tylko do odczytu.
+
+Po włączeniu tej opcji GET tylko odczytuje dane i zwraca `needsRefresh: true`, gdy sesję trzeba odświeżyć. Klient sam wywołuje wtedy POST, który wykonuje odświeżenie.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    session: {
+        deferSessionRefresh: true
+    }
+})
+```
+
+## Świeżość sesji \[#session-freshness]
+
+Niektóre endpointy Entro Auth wymagają, aby sesja była **świeża**. Sesja jest uznawana za świeżą, jeśli jej `createdAt` mieści się w limicie `freshAge`. Domyślnie `freshAge` wynosi **1 dzień** (60 \* 60 \* 24).
+
+Wartość `freshAge` możesz dostosować, przekazując obiekt `session` w konfiguracji `auth`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    //... other config options
+    session: {
+        freshAge: 60 * 5 // 5 minutes (the session is fresh if created within the last 5 minutes)
+    }
+})
+```
+
+Aby **wyłączyć sprawdzanie świeżości**, ustaw `freshAge` na `0`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    //... other config options
+    session: {
+        freshAge: 0 // Disable freshness check
+    }
+})
+```
+
+### Przywracanie świeżości sesji \[#making-a-session-fresh-again]
+
+Na sesję zbyt starą dla takiego endpointu serwer odpowiada `SESSION_NOT_FRESH` (403). Użytkownik nie musi się wylogowywać i logować ponownie: potwierdza jeszcze raz swoją tożsamość, a jego bieżąca sesja zostaje odnowiona. Dostaje nowy token i od tej chwili jest uznawana za świeżą, ale pozostaje tą samą sesją, z tym samym id i tą samą datą wygaśnięcia, więc wszystko, co w niej wydano, nadal jest ważne.
+
+Za pomocą hasła:
+
+<APIMethod path="/renew-session" method="POST" requireSession>
+  ```ts
+  type renewSession = {
+      /**
+       * The password of the account that is signed in.
+       */
+      password: string = "secure-password"
+  }
+  ```
+</APIMethod>
+
+Inne sposoby odnowienia:
+
+* Konto bez hasła używa kodu wysłanego na swój adres, za pomocą [wtyczki Email OTP](/docs/plugins/email-otp#renew-the-session-with-otp).
+* Konto z włączonym [uwierzytelnianiem dwuskładnikowym](/docs/plugins/2fa#checking-a-code-while-signed-in) sprawdza kod swojego drugiego kroku. Oba powyższe endpointy odrzucają takie konto z kodem `SECOND_FACTOR_REQUIRED` (403), ponieważ jeden składnik nie może zastępować dwóch.
+
+Plik cookie zostaje ustawiony na nowy token, a odpowiedź zawiera go w polu `token`. Stary token przestaje działać, więc klient, który sam przechowuje token, na przykład korzystający z [wtyczki bearer](/docs/plugins/bearer), zapisuje nowy. Na błędne hasło serwer odpowiada `INVALID_PASSWORD` (400) i nie zmienia sesji. Endpoint ma taki sam limit żądań jak logowanie.
+
+## Zarządzanie sesjami \[#session-management]
+
+Entro Auth udostępnia zestaw funkcji do zarządzania sesjami.
+
+### Pobieranie sesji \[#get-session]
+
+Funkcja `getSession` pobiera bieżącą aktywną sesję.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+const { data: session } = await authClient.getSession()
+```
+
+Jak dostosować odpowiedź sesji, dowiesz się z sekcji [Dostosowywanie odpowiedzi sesji](#customizing-session-response).
+
+### Używanie sesji \[#use-session]
+
+Akcja `useSession` daje reaktywny dostęp do bieżącej sesji.
+
+```ts title="auth-client.ts"
+import { authClient } from "@/lib/auth-client"
+
+const { data: session } = authClient.useSession()
+```
+
+### Lista sesji \[#list-sessions]
+
+Funkcja `listSessions` zwraca listę aktywnych sesji użytkownika.
+
+```ts title="auth-client.ts"
+import { authClient } from "@/lib/auth-client"
+
+const sessions = await authClient.listSessions()
+```
+
+Każdy wpis zawiera token sesji, dlatego `listSessions` wymaga [świeżej sesji](#session-freshness).
+
+### Lista urządzeń \[#list-devices]
+
+Na ekranie, który pokazuje, gdzie konto jest zalogowane, użyj `listDevices`. Funkcja zwraca te same aktywne sesje, ale bez ich tokenów, więc może ją wywołać każda aktywna sesja. Każdy wpis zawiera `id` sesji, informację, czy jest to sesja bieżąca (`current`), oraz jej `userAgent`, `ipAddress`, `createdAt`, `updatedAt` i `expiresAt`.
+
+```ts title="auth-client.ts"
+import { authClient } from "@/lib/auth-client"
+
+const { data: devices } = await authClient.listDevices()
+```
+
+### Unieważnianie sesji \[#revoke-session]
+
+Gdy użytkownik wyloguje się z urządzenia, sesja jest automatycznie kończona. Możesz jednak także ręcznie zakończyć sesję z dowolnego urządzenia, na którym użytkownik jest zalogowany.
+
+Aby zakończyć sesję, użyj funkcji `revokeSession`. Przekaż `id` sesji, takie jak zwraca `listDevices`, albo jej token.
+
+```ts title="auth-client.ts"
+import { authClient } from "@/lib/auth-client"
+
+await authClient.revokeSession({
+    id: "session-id"
+})
+
+await authClient.revokeSession({
+    token: "session-token"
+})
+```
+
+Unieważnienie nie wymaga świeżej sesji: odbiera ono tylko dostęp, a właściciel konta musi móc od razu wylogować obcą osobę.
+
+### Unieważnianie pozostałych sesji \[#revoke-other-sessions]
+
+Aby unieważnić wszystkie sesje oprócz bieżącej, możesz użyć funkcji `revokeOtherSessions`.
+
+```ts title="auth-client.ts"
+import { authClient } from "@/lib/auth-client"
+
+await authClient.revokeOtherSessions()
+```
+
+### Unieważnianie wszystkich sesji \[#revoke-all-sessions]
+
+Aby unieważnić wszystkie sesje, możesz użyć funkcji `revokeSessions`.
+
+```ts title="auth-client.ts"
+import { authClient } from "@/lib/auth-client"
+
+await authClient.revokeSessions()
+```
+
+### Aktualizowanie sesji \[#update-session]
+
+Jeśli masz skonfigurowane w sesji [dodatkowe pola](/docs/concepts/database#extending-core-schema), możesz je aktualizować za pomocą funkcji `updateSession`.
+
+```ts title="auth-client.ts"
+import { authClient } from "@/lib/auth-client"
+
+await authClient.updateSession({
+    theme: "dark",
+    language: "en",
+})
+```
+
+Podstawowych pól sesji (`token`, `userId`, `expiresAt`, `createdAt`, `updatedAt`, `ipAddress`, `userAgent`) nie można aktualizować przez ten endpoint. Dozwolone są tylko własne dodatkowe pola.
+
+Na serwerze:
+
+```ts title="server.ts"
+await auth.api.updateSession({
+    body: {
+        theme: "dark",
+    },
+    headers: await headers() // headers containing the user's session token
+});
+```
+
+### Unieważnianie sesji przy zmianie hasła \[#revoking-sessions-on-password-change]
+
+Możesz unieważnić wszystkie sesje, gdy użytkownik zmienia hasło, przekazując `revokeOtherSessions` z wartością true do funkcji `changePassword`.
+
+```ts title="auth.ts"
+import { authClient } from "@/lib/auth-client"
+
+await authClient.changePassword({
+    newPassword: newPassword,
+    currentPassword: currentPassword,
+    revokeOtherSessions: true,
+})
+```
+
+W przypadku sesji przechowywanych w bazie danych zmiana hasła i unieważnienie sesji odbywają się w jednej transakcji, jeśli twój adapter ma włączone transakcje, a sesje są unieważniane jako pierwsze. Jeśli unieważnienie się nie powiedzie, żądanie zwraca błąd, a obecne hasło pozostaje bez zmian. Bez transakcji błąd podczas zapisywania nowego hasła pozostawia obecne hasło bez zmian, ale sesje są już unieważnione. Przy [pamięci pomocniczej (secondary storage)](/docs/concepts/database#secondary-storage) sesje są z niej usuwane po zatwierdzeniu transakcji. Błąd na tym etapie jest logowany, nowe hasło zostaje zachowane, a te sesje mogą pozostać ważne aż do wygaśnięcia.
+
+## Buforowanie sesji \[#session-caching]
+
+### Cookie cache \[#cookie-cache]
+
+Odpytywanie bazy danych przy każdym wywołaniu `useSession` lub `getSession` nie jest idealne, zwłaszcza gdy sesje rzadko się zmieniają. Cookie cache rozwiązuje ten problem, przechowując dane sesji w krótkotrwałym, podpisanym pliku cookie — podobnie jak tokeny dostępu JWT używane razem z tokenami odświeżania.
+
+Gdy cookie cache jest włączony, serwer może sprawdzić ważność sesji na podstawie samego pliku cookie, zamiast za każdym razem odpytywać bazę danych. Plik cookie jest podpisany, co zapobiega jego modyfikacji, a krótki `maxAge` sprawia, że dane sesji są regularnie odświeżane.
+
+Aby włączyć cookie cache, wystarczy ustawić `session.cookieCache` w konfiguracji auth:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    session: {
+        cookieCache: {
+            enabled: true,
+            maxAge: 5 * 60 // Cache duration in seconds (5 minutes)
+        }
+    }
+});
+```
+
+<Callout type="info">
+  **Uwagi**
+
+  Gdy `cookieCache` jest włączony, unieważniona sesja może nadal przechodzić odczyty z pamięci podręcznej na innych urządzeniach. Jeśli natychmiastowe unieważnienie jest kluczowe, wyłącz `cookieCache` albo przekazuj `disableCookieCache: true` przy operacjach wrażliwych.
+</Callout>
+
+Przy magazynie sesji po stronie serwera rejestracja klucza dostępu (passkey), zatwierdzanie kodu urządzenia, włączanie uwierzytelniania dwuskładnikowego, łączenie kont społecznościowych, zaproszenia do organizacji i zmiany numeru telefonu zawsze sprawdzają sesję w magazynie, nawet gdy cookie cache jest włączony.
+
+#### Strategie cookie cache \[#cookie-cache-strategies]
+
+Entro Auth obsługuje trzy różne strategie kodowania cookie cache:
+
+* **`compact`** (domyślna): używa kodowania base64url z podpisem HMAC-SHA256. Najbardziej zwarty format, bez narzutu specyfikacji JWT. Najlepsza pod względem wydajności i rozmiaru.
+* **`jwt`**: standardowy JWT. Domyślnie używa HMAC-SHA256 (HS256) z twoim sekretem Entro Auth. Podpisany, ale nie zaszyfrowany — każdy może go odczytać, ale nikt nie może go zmodyfikować. Jeśli potrzebujesz plików cookie pamięci podręcznej sesji, które weryfikuje się względem JWKS wtyczki JWT, zainstaluj wtyczkę `jwt()` z opcją `sessionCookieCache: true`, aby zamiast tego używać jej asymetrycznych kluczy podpisujących.
+* **`jwe`**: używa JWE (JSON Web Encryption) z A256CBC-HS512 i wyprowadzaniem kluczy HKDF. W pełni zaszyfrowane tokeny — nie da się ich ani odczytać, ani zmodyfikować. Najbezpieczniejsza, ale daje największy rozmiar.
+
+**Porównanie:**
+
+| Strategia | Rozmiar     | Bezpieczeństwo           | Czytelny | Interoperacyjny | Zastosowanie                             |
+| --------- | ----------- | ------------------------ | -------- | --------------- | ---------------------------------------- |
+| `compact` | Najmniejszy | Dobre (podpisany)        | Tak      | Nie             | Krytyczna wydajność, użycie wewnętrzne   |
+| `jwt`     | Średni      | Dobre (podpisany)        | Tak      | Tak             | Zgodność z JWT, integracje zewnętrzne    |
+| `jwe`     | Największy  | Najlepsze (zaszyfrowany) | Nie      | Tak             | Dane wrażliwe, maksymalne bezpieczeństwo |
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    session: {
+        cookieCache: {
+            enabled: true,
+            maxAge: 5 * 60,
+            strategy: "compact" // or "jwt" or "jwe"
+        }
+    }
+});
+```
+
+**Uwaga:** wszystkie strategie są bezpieczne kryptograficznie i zapobiegają modyfikacji. Różnią się głównie rozmiarem, czytelnością i zgodnością ze specyfikacją JWT.
+
+**Kiedy której używać:**
+
+* **Użyj `compact`**, gdy potrzebujesz maksymalnej wydajności i najmniejszego rozmiaru pliku cookie. To najlepszy wybór dla większości aplikacji, w których pliki cookie są używane wyłącznie wewnętrznie przez Entro Auth.
+* **Użyj `jwt`**, gdy potrzebujesz zgodności z JWT dla systemów zewnętrznych albo chcesz standardowych tokenów JWT, które mogą weryfikować narzędzia firm trzecich. Tokeny można odczytać (JSON zakodowany w base64), ale nie da się ich zmodyfikować. Włącz `sessionCookieCache` we wtyczce JWT, jeśli chcesz, aby JWT z cookie cache był weryfikowany względem jej JWKS zamiast współdzielonego sekretu.
+* **Użyj `jwe`**, gdy potrzebujesz maksymalnego bezpieczeństwa i chcesz ukryć dane sesji przed klientem. Tokeny są w pełni zaszyfrowane i nie da się ich odczytać bez tajnego klucza. Używaj tej strategii przy danych wrażliwych lub wymaganiach zgodności z przepisami.
+
+### Tokeny JWT cookie cache oparte na JWKS \[#jwks-backed-cookie-cache-jwts]
+
+Jeśli chcesz, aby plik cookie `session_data` można było weryfikować przez endpoint JWKS wtyczki JWT zamiast współdzielonego sekretu, włącz wtyczkę JWT i jawnie wybierz podpisywanie oparte na JWKS:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { jwt } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [jwt({
+        sessionCookieCache: true
+    })],
+    session: {
+        cookieCache: {
+            enabled: true,
+            strategy: "jwt"
+        }
+    }
+})
+```
+
+Dotyczy to tylko pliku cookie `session_data`. Główny plik cookie `session_token` pozostaje nieprzejrzystym identyfikatorem sesji i nie jest udostępniany przez JWKS. Tokeny JWT cookie cache mają też inny profil tokenu niż tokeny z endpointu `/token` wtyczki JWT, więc tych tokenów nie można stosować zamiennie.
+
+Jeśli przy pobieraniu sesji chcesz pominąć cookie cache, możesz przekazać `disableCookieCache:true`. Wymusi to pobranie sesji przez serwer z bazy danych, a także odświeży cookie cache.
+
+```ts title="auth-client.ts"
+import { authClient } from "@/lib/auth-client"
+
+const session = await authClient.getSession({ query: {
+    disableCookieCache: true
+}})
+```
+
+albo na serwerze
+
+```ts title="server.ts"
+await auth.api.getSession({
+    query: {
+        disableCookieCache: true,
+    }, 
+    headers: await headers() // headers containing the user's session token
+});
+```
+
+## Sesje w pamięci pomocniczej \[#sessions-in-secondary-storage]
+
+Domyślnie, jeśli w konfiguracji auth podasz [pamięć pomocniczą (secondary storage)](/docs/concepts/database#secondary-storage), sesja będzie przechowywana w pamięci pomocniczej.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+
+entroAuth({
+  // ... other options
+  secondaryStorage: {
+    // Your implementation here
+  },
+});
+```
+
+### Przechowywanie sesji w bazie danych \[#storing-sessions-in-the-database]
+
+Domyślnie Entro Auth przechowuje sesje w bazie danych, ale jeśli podasz pamięć pomocniczą,
+Entro Auth będzie przechowywać sesje w pamięci pomocniczej zamiast w bazie danych.
+
+Ustaw `storeSessionInDatabase: true`, aby przechowywać sesje zarówno w bazie danych, jak i w pamięci pomocniczej.
+Wyszukiwanie po tokenie sesji najpierw sprawdza pamięć pomocniczą, a dla brakujących wpisów sięga do bazy danych, chyba że włączona jest opcja `preserveSessionInDatabase`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    secondaryStorage: { /** your secondary storage implementation here */ },
+    session: { // [!code highlight]
+        storeSessionInDatabase: true, // [!code highlight]
+    } // [!code highlight]
+});
+```
+
+### Zachowywanie sesji \[#preserving-sessions]
+
+Unieważniona sesja zostaje usunięta z pamięci pomocniczej, ale jeśli włączysz `preserveSessionInDatabase`,
+wiersz sesji zostanie zachowany w bazie danych zamiast usunięty. Zachowany wiersz jest oznaczany jako zakończony (jego `expiresAt` zostaje ustawione na czas unieważnienia), więc nigdy nie zostanie przywrócony jako aktywna sesja, a każdy powiązany z nim token (na przykład tokeny dostępu OAuth Provider) jest traktowany jako zakończony.
+
+Przydaje się to, jeśli chcesz śledzić unieważnione sesje.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    secondaryStorage: { /** your secondary storage implementation here */ },
+    session: { // [!code highlight]
+        preserveSessionInDatabase: true, // [!code highlight]
+    } // [!code highlight]
+});
+```
+
+## Bezstanowe zarządzanie sesjami \[#stateless-session-management]
+
+Entro Auth obsługuje bezstanowe (stateless) zarządzanie sesjami bez żadnej bazy danych. Oznacza to, że dane sesji są przechowywane w podpisanym lub zaszyfrowanym pliku cookie, a serwer nigdy nie odpytuje bazy danych, aby zweryfikować sesję — po prostu weryfikuje podpis pliku cookie i sprawdza, czy nie wygasł.
+
+### Podstawowa konfiguracja bezstanowa \[#basic-stateless-setup]
+
+Jeśli nie przekażesz konfiguracji bazy danych, Entro Auth automatycznie włączy tryb bezstanowy.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    // No database configuration
+    socialProviders: {
+        google: {
+            clientId: process.env.GOOGLE_CLIENT_ID,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+        },
+    },
+});
+```
+
+Aby ręcznie włączyć tryb bezstanowy, skonfiguruj `cookieCache` i `account` z następującymi opcjami:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    session: {
+        cookieCache: {
+            enabled: true,
+            maxAge: 7 * 24 * 60 * 60, // 7 days cache duration
+            strategy: "jwe", // can be "jwe", "jwt" or "compact"
+            refreshCache: true, // Enable stateless refresh
+        },
+    },
+    account: {
+        storeStateStrategy: "cookie",
+        storeAccountCookie: true, // Store provider account data after OAuth flow in an encrypted cookie
+    }
+});
+```
+
+<Callout type="info">
+  Jeśli nie podasz bazy danych, domyślnie dostarczamy za ciebie powyższą konfigurację.
+</Callout>
+
+W bezstanowych przepływach OAuth `storeAccountCookie` zapisuje dane konta u dostawcy, w tym materiał tokenów OAuth, w zaszyfrowanym pliku cookie `account_data`. `getAccessToken({ useAccountCookie: true })` może odświeżyć wygasłe tokeny dostępu dostawcy, gdy plik cookie konta zawiera token odświeżania i znaną datę wygaśnięcia tokenu dostępu. Odpowiedzi na odświeżenie tokenu ustawiają zaktualizowany plik cookie konta, więc integracje po stronie serwera muszą przekazać zwrócony nagłówek `Set-Cookie` do przeglądarki.
+
+`listAccounts` odczytuje ten sam plik cookie, gdy nie ma bazy danych: zwraca konto u dostawcy, przez które przeglądarka się zalogowała, bez jego tokenów, niezależnie od tego, która instancja serwera otrzyma żądanie. Jego `accountId` to identyfikator, jaki dana osoba ma u dostawcy, i właśnie tę wartość warto sprawdzać, gdy dostęp zależy od tego, kim ta osoba jest u dostawcy. `unlinkAccount` bez bazy danych nie ma czego usunąć i odpowiada `ACCOUNT_NOT_FOUND`; wylogowanie czyści plik cookie.
+
+Entro Auth dzieli zbyt duże pliki cookie konta na części, ale przeglądarki i proxy nadal mogą narzucać limity łącznego rozmiaru plików cookie lub nagłówków. Używaj przechowywania kont w bazie danych dla dostawców, którzy wydają duże tokeny JWT, oraz dla przepływów produkcyjnych, które wymagają trwałego przechowywania tokenów.
+
+### Jak działa `refreshCache` \[#understanding-refreshcache]
+
+Opcja `refreshCache` steruje automatycznym odświeżaniem pliku cookie **przed jego wygaśnięciem** bez odpytywania jakiejkolwiek bazy danych:
+
+* **`false`** (domyślnie): brak automatycznego odświeżania. Gdy cookie cache wygaśnie (osiągnie `maxAge`), Entro Auth spróbuje pobrać sesję z bazy danych, jeśli jest dostępna.
+* **`true`**: włącza automatyczne odświeżanie z ustawieniami domyślnymi. Odświeża, gdy upłynie 80% `maxAge` (zostaje 20% czasu).
+* **`object`**: własna konfiguracja odświeżania z właściwością `updateAge`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    session: {
+        cookieCache: {
+            enabled: true,
+            maxAge: 300, // 5 minutes
+            refreshCache: {
+                updateAge: 60 // Refresh when 60 seconds remain before expiry
+            }
+        }
+    }
+});
+```
+
+### Claimy w cookie cache \[#claims-in-the-cookie-cache]
+
+Cookie cache przenosi sesję i użytkownika. `claims` dodaje to, co z nich wyprowadzasz, na przykład rolę danej osoby w jej aktywnej organizacji, dzięki czemu kod uruchamiany przed twoimi trasami może podejmować decyzje bez bazy danych:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt, organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+    session: {
+        cookieCache: {
+            enabled: true,
+            strategy: "jwt",
+            maxAge: 60,
+            async claims(session, user, ctx) { // [!code highlight]
+                const organizationId = session.activeOrganizationId;
+                if (typeof organizationId !== "string") return {};
+                const member = await ctx.context.adapter.findOne<{ role: string }>({
+                    model: "member",
+                    where: [
+                        { field: "organizationId", value: organizationId },
+                        { field: "userId", value: user.id },
+                    ],
+                });
+                return { org: { id: organizationId, role: member?.role } };
+            },
+        },
+    },
+    plugins: [organization(), jwt({ sessionCookieCache: true })],
+});
+```
+
+Odczytasz je za pomocą `getCookieCache`, który nie wysyła żadnego żądania ani zapytania. Ze strategią `jwt` i `jwt({ sessionCookieCache: true })` potrzebuje on tylko twoich kluczy publicznych; z `compact` lub `jwe` potrzebuje sekretu.
+
+```ts title="proxy.ts"
+import { getCookieCache } from "@entro314labs/entro-auth/cookies";
+
+const cached = await getCookieCache(request, {
+    strategy: "jwt",
+    jwt: { jwks, issuer: "https://app.example.com" }, // the keys served at /api/auth/jwks
+});
+
+if (cached?.claims?.org) {
+    // signed in, in an organization, with a role
+}
+```
+
+Claimy są obliczane przy każdym zapisie pamięci podręcznej: przy logowaniu, gdy sesja się zmienia (na przykład przy przełączeniu organizacji), oraz gdy wygasła pamięć podręczna jest ponownie wypełniana z bazy danych. Między dwoma zapisami plik cookie mówi to, co było prawdą w chwili pierwszego z nich.
+
+<Callout type="warn">
+  `maxAge` określa, jak bardzo nieaktualny może być claim i jak długo unieważniona sesja lub zmieniona rola nadal przechodzi sprawdzenie, które czyta tylko plik cookie. Ustaw go na krótko, a wszystko, co musi być aktualne, niech wywołuje `auth.api.getSession`. Gdy `getCookieCache` zwraca `null`, pamięć podręczna wygasła: przejdź wtedy na `getSession`, które czyta bazę danych i ponownie zapisuje pamięć podręczną.
+</Callout>
+
+### Wersjonowanie sesji bezstanowych \[#versioning-stateless-sessions]
+
+Jedną z największych wad sesji bezstanowych jest to, że nie da się ich łatwo unieważnić. Aby rozwiązać ten problem w Entro Auth, gdy chcesz unieważnić wszystkie sesje, możesz zmienić wersję cookie cache i ponownie wdrożyć aplikację.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    session: {
+        cookieCache: {
+            version: "2", // [!code highlight] Change the version to invalidate all sessions
+        }
+    }
+});
+```
+
+<Callout type="warning">
+  Spowoduje to unieważnienie wszystkich sesji, które nie pasują do nowej wersji.
+</Callout>
+
+### Tryb bezstanowy z pamięcią pomocniczą \[#stateless-with-secondary-storage]
+
+Możesz połączyć sesje bezstanowe z pamięcią pomocniczą (Redis itp.), aby uzyskać zalety obu podejść:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { redis } from "./redis"
+
+export const auth = entroAuth({
+    // No primary database needed
+    secondaryStorage: {
+        get: async (key) => await redis.get(key),
+        set: async (key, value, ttl) => await redis.set(key, value, "EX", ttl),
+        delete: async (key) => await redis.del(key)
+    },
+    session: {
+        cookieCache: {
+            maxAge: 5 * 60, // [!code highlight] 5 minutes (short-lived cookie)
+            refreshCache: false // [!code highlight] Disable stateless refresh
+        }
+    }
+});
+```
+
+Ta konfiguracja:
+
+* Używa plików cookie do weryfikacji sesji (bez zapytań do bazy danych)
+* Używa Redisa do przechowywania danych sesji i odświeżania cookie cache przed wygaśnięciem
+* Pozwala unieważniać sesje w pamięci pomocniczej, a cookie cache zostanie unieważniony przy odświeżeniu
+
+## Dostosowywanie odpowiedzi sesji \[#customizing-session-response]
+
+Gdy wywołujesz `getSession` lub `useSession`, dane sesji są zwracane jako obiekty `user` i `session`. Tę odpowiedź możesz dostosować za pomocą wtyczki `customSession`.
+
+```ts title="auth.ts"
+import { customSession } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+    plugins: [
+        customSession(async ({ user, session }) => {
+            const roles = findUserRoles(session.session.userId);
+            return {
+                roles,
+                user: {
+                    ...user,
+                    newField: "newField",
+                },
+                session
+            };
+        }),
+    ],
+});
+```
+
+To doda `roles` i `user.newField` do odpowiedzi sesji.
+
+**Wnioskowanie typów po stronie klienta**
+
+```ts title="auth-client.ts"
+import { customSessionClient } from "@entro314labs/entro-auth/client/plugins";
+import type { auth } from "@/lib/auth"; // Import the auth instance as a type
+
+const authClient = createAuthClient({
+    plugins: [customSessionClient<typeof auth>()],
+});
+
+const { data } = authClient.useSession();
+const { data: sessionData } = await authClient.getSession();
+// data.roles
+// data.user.newField
+```
+
+### Zastrzeżenia dotyczące dostosowywania odpowiedzi sesji \[#caveats-on-customizing-session-response]
+
+1. Typ obiektu `session` przekazywanego do callbacku nie uwzględnia pól dodanych przez wtyczki.
+
+Możesz to jednak obejść, wydzielając opcje auth do osobnej zmiennej i przekazując je do wtyczki, aby pola były wnioskowane.
+
+```ts
+import { entroAuth, EntroAuthOptions } from "@entro314labs/entro-auth";
+
+const options = {
+  //...config options
+  plugins: [
+    //...plugins 
+  ]
+} satisfies EntroAuthOptions;
+
+export const auth = entroAuth({
+    ...options,
+    plugins: [
+        ...(options.plugins ?? []),
+        customSession(async ({ user, session }, ctx) => {
+            // now both user and session will infer the fields added by plugins and your custom fields
+            return {
+                user,
+                session
+            }
+        }, options), // pass options here  // [!code highlight]
+    ]
+})
+```
+
+2. Gdy kod serwera i klienta znajduje się w osobnych projektach lub repozytoriach i nie możesz zaimportować instancji `auth` jako referencji typu, wnioskowanie typów dla własnych pól sesji nie zadziała po stronie klienta.
+3. Buforowanie sesji, w tym w pamięci pomocniczej lub w cookie cache, nie obejmuje własnych pól. Twoja funkcja dostosowująca sesję jest wywoływana przy każdym pobraniu sesji.
+
+**Modyfikowanie endpointu list-device-sessions**
+Endpoint `/multi-session/list-device-sessions` z wtyczki [multi-session](/docs/plugins/multi-session) służy do wyświetlania listy urządzeń, na których użytkownik jest zalogowany.
+
+Możesz modyfikować odpowiedź tego endpointu, przekazując opcję `shouldMutateListDeviceSessionsEndpoint` do wtyczki `customSession`.
+
+Domyślnie nie modyfikujemy odpowiedzi tego endpointu.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { customSession } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+    plugins: [
+        customSession(async ({ user, session }, ctx) => {
+            return {
+                user,
+                session
+            }
+        }, {}, { shouldMutateListDeviceSessionsEndpoint: true }), // [!code highlight]
+    ],
+});
+```

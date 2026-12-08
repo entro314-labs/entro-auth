@@ -1,0 +1,266 @@
+---
+icon: conceptsEmail
+title: E-mail
+description: Dowiedz się, jak skonfigurować weryfikację adresu e-mail, wymagać zweryfikowanego adresu przy logowaniu, automatycznie logować użytkownika po weryfikacji, obsługiwać callbacki po weryfikacji i wdrożyć e-maile do resetowania hasła.
+---
+
+E-mail to kluczowy element Entro Auth, wymagany od wszystkich użytkowników bez względu na metodę uwierzytelniania. Entro Auth od razu zapewnia uwierzytelnianie e-mailem i hasłem oraz wiele narzędzi, które pomagają zarządzać weryfikacją adresu e-mail, resetowaniem hasła i nie tylko.
+
+## Własny dostawca poczty e-mail \[#bring-your-own-email-provider]
+
+Entro Auth współpracuje z dowolnym dostawcą e-maili transakcyjnych, dzięki czemu masz pełną kontrolę nad tym, jak dostarczane są e-maile związane z uwierzytelnianiem. Aby wysyłać e-maile, zacznij od skonfigurowania wybranego dostawcy.
+
+Możesz na przykład rozważyć jednego z tych dostawców:
+
+* [Resend](https://resend.com/better-auth)
+* [Groundmail](https://docs.groundmail.dev/guides/better-auth)
+* [Mailtrap](https://docs.mailtrap.io/guides/integrations/better-auth)
+* [Wraps](https://wraps.dev/docs/guides/better-auth)
+* [eusend](https://eusend.dev/docs/integrations/better-auth)
+* [Sendora](https://sendora.se/docs/sending)
+
+## Weryfikacja adresu e-mail \[#email-verification]
+
+Weryfikacja adresu e-mail to funkcja bezpieczeństwa, która zapewnia, że użytkownicy podają prawidłowy adres e-mail. Pomaga zapobiegać spamowi i nadużyciom, potwierdzając, że adres e-mail należy do użytkownika. W tym przewodniku dowiesz się krok po kroku, jak wdrożyć w swojej aplikacji weryfikację adresu e-mail opartą na tokenie.
+Jeśli chcesz używać weryfikacji adresu e-mail opartej na kodzie OTP, zajrzyj do przewodnika [Weryfikacja OTP](/docs/plugins/email-otp).
+
+### Dodawanie weryfikacji adresu e-mail do aplikacji \[#adding-email-verification-to-your-app]
+
+Aby włączyć weryfikację adresu e-mail, musisz przekazać funkcję, która wysyła e-mail weryfikacyjny z linkiem.
+
+* **sendVerificationEmail**: ta funkcja jest wywoływana, gdy rozpoczyna się weryfikacja adresu e-mail. Przyjmuje obiekt danych z następującymi właściwościami:
+  * `user`: obiekt użytkownika zawierający adres e-mail.
+  * `url`: adres URL weryfikacji, który użytkownik musi kliknąć, aby zweryfikować swój adres e-mail.
+  * `token`: token weryfikacyjny służący do dokończenia weryfikacji adresu e-mail, przydatny, gdy implementujesz własny adres URL weryfikacji.
+
+oraz obiekt `request` jako drugi parametr.
+
+Podczas rejestracji Entro Auth wywołuje `sendVerificationEmail` po zapisaniu nowego konta, więc rejestracja, która zostanie wycofana, nie wysyła e-maila. Żądanie może jednak zakończyć się błędem już po wysłaniu e-maila, jeśli konto pozostanie zapisane, na przykład przy adapterze bez transakcji albo gdy hook `after` dla `session` zgłosi wyjątek. Jeśli funkcja zgłosi wyjątek, rejestracja i tak się powiedzie, a błąd zostanie zapisany w logu. Aby odrzucić rejestrację, użyj [hooka bazy danych](/docs/concepts/database#database-hooks) `user.create.before`.
+
+```ts title="auth.ts"
+import { entroAuth } from '@entro314labs/entro-auth';
+import { sendEmail } from './email'; // your email sending function
+
+export const auth = entroAuth({
+    emailVerification: {
+        sendVerificationEmail: async ({ user, url, token }, request) => {
+            void sendEmail({
+                to: user.email,
+                subject: 'Verify your email address',
+                text: `Click the link to verify your email: ${url}`
+            })
+        }
+    }
+})
+```
+
+<Callout type="warn">
+  Nie czekaj (await) na wysłanie e-maila, aby zapobiec
+  atakom czasowym (timing attacks). Na platformach serverless użyj `waitUntil` lub podobnego mechanizmu, aby mieć pewność, że e-mail zostanie wysłany.
+</Callout>
+
+### Wywoływanie weryfikacji adresu e-mail \[#triggering-email-verification]
+
+Weryfikację adresu e-mail możesz rozpocząć na kilka sposobów:
+
+#### 1. Podczas rejestracji \[#1-during-sign-up]
+
+Aby automatycznie wysyłać e-mail weryfikacyjny przy rejestracji, ustaw `emailVerification.sendOnSignUp` na `true`.
+
+```ts title="auth.ts"
+import { entroAuth } from '@entro314labs/entro-auth';
+
+export const auth = entroAuth({
+    emailVerification: {
+        sendOnSignUp: true
+    }
+})
+```
+
+Dzięki temu e-mail weryfikacyjny jest wysyłany, gdy użytkownik się rejestruje. Przy logowaniu przez dostawców społecznościowych status weryfikacji adresu e-mail jest odczytywany z SSO.
+
+<Callout>
+  Gdy `sendOnSignUp` jest włączone, a użytkownik loguje się przez SSO, które nie potwierdza, że adres e-mail jest zweryfikowany, Entro Auth wyśle e-mail weryfikacyjny, ale weryfikacja nie będzie wymagana do zalogowania, nawet jeśli `requireEmailVerification` jest włączone.
+</Callout>
+
+#### 2. Wymaganie weryfikacji adresu e-mail \[#2-require-email-verification]
+
+Jeśli włączysz wymaganie weryfikacji adresu e-mail, użytkownicy muszą zweryfikować swój adres, zanim będą mogli się zalogować. Logowanie z niezweryfikowanym adresem e-mail jest odrzucane, a `sendVerificationEmail` jest wywoływane ponownie tylko wtedy, gdy `emailVerification.sendOnSignIn` ma wartość `true`.
+
+<Callout>
+  Działa to tylko wtedy, gdy masz zaimplementowane `sendVerificationEmail`, `sendOnSignIn` jest ustawione na true, a użytkownik próbuje zalogować się e-mailem i hasłem.
+</Callout>
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { sendEmail } from './email'; // your email sending function
+
+export const auth = entroAuth({
+  emailVerification: {
+    sendVerificationEmail: async ({ user, url }) => {
+      void sendEmail({
+        to: user.email,
+        subject: "Verify your email address",
+        text: `Click the link to verify your email: ${url}`,
+      });
+    },
+    sendOnSignIn: true,
+  },
+  emailAndPassword: {
+    requireEmailVerification: true,
+  },
+});
+```
+
+Jeśli użytkownik spróbuje się zalogować bez zweryfikowania adresu e-mail, możesz obsłużyć błąd i wyświetlić mu komunikat.
+
+```ts title="auth-client.ts"
+await authClient.signIn.email({
+    email: "email@example.com",
+    password: "password"
+}, {
+    onError: (ctx) => {
+        // Handle the error
+        if(ctx.error.status === 403) {
+            alert("Please verify your email address")
+        }
+        //you can also show the original error message
+        alert(ctx.error.message)
+    }
+})
+```
+
+#### 3. Ręcznie \[#3-manually]
+
+Weryfikację adresu e-mail możesz też uruchomić ręcznie, wywołując `sendVerificationEmail`.
+
+```ts
+await authClient.sendVerificationEmail({
+    email: "user@email.com",
+    callbackURL: "/" // The redirect URL after verification
+})
+```
+
+### Weryfikowanie adresu e-mail \[#verifying-the-email]
+
+Gdy użytkownik kliknie podany adres URL weryfikacji, jego adres e-mail zostanie automatycznie zweryfikowany, a użytkownik zostanie przekierowany do `callbackURL`.
+
+Przy ręcznej weryfikacji możesz wysłać użytkownikowi własny link z `token` i wywołać funkcję `verifyEmail`.
+
+```ts
+await authClient.verifyEmail({
+    query: {
+        token: "" // Pass the token here
+    }
+})
+```
+
+### Automatyczne logowanie po weryfikacji \[#auto-sign-in-after-verification]
+
+Aby automatycznie zalogować użytkownika po pomyślnej weryfikacji adresu e-mail, ustaw opcję `autoSignInAfterVerification` na `true`:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+
+const auth = entroAuth({
+    //...your other options
+    emailVerification: {
+        autoSignInAfterVerification: true
+    }
+})
+```
+
+### Callback przed weryfikacją adresu e-mail \[#callback-before-email-verification]
+
+Za pomocą callbacku `beforeEmailVerification` możesz uruchomić własny kod tuż przed oznaczeniem adresu e-mail użytkownika jako zweryfikowanego. Przydaje się to do walidacji, wstępnych sprawdzeń albo przygotowania danych przed zakończeniem weryfikacji.
+
+```ts title="auth.ts"
+import { entroAuth } from '@entro314labs/entro-auth';
+
+export const auth = entroAuth({
+    emailVerification: {
+        async beforeEmailVerification(user, request) {
+            // Run pre-verification logic
+            console.log(`About to verify ${user.email}`);
+        }
+    }
+})
+```
+
+### Callback po pomyślnej weryfikacji adresu e-mail \[#callback-after-successful-email-verification]
+
+Za pomocą callbacku `afterEmailVerification` możesz uruchomić własny kod zaraz po tym, jak użytkownik zweryfikuje swój adres e-mail. Przydaje się to do wywołania dowolnych efektów ubocznych, takich jak przyznanie dostępu do specjalnych funkcji albo zapisanie zdarzenia w logu.
+
+Funkcja `afterEmailVerification` uruchamia się automatycznie po potwierdzeniu adresu e-mail użytkownika i otrzymuje obiekt `user` oraz szczegóły `request`, dzięki czemu możesz wykonać działania dla tego konkretnego użytkownika.
+
+Tak możesz to skonfigurować:
+
+```ts title="auth.ts"
+import { entroAuth } from '@entro314labs/entro-auth';
+
+export const auth = entroAuth({
+    emailVerification: {
+        async afterEmailVerification(user, request) {
+            // Your custom logic here, e.g., grant access to premium features
+            console.log(`${user.email} has been successfully verified!`);
+        }
+    }
+})
+```
+
+### Callback przy próbie ponownej rejestracji \[#callback-on-duplicate-sign-up-attempt]
+
+Callback `onExistingUserSignUp` jest wywoływany, gdy ktoś próbuje zarejestrować się adresem e-mail, który już istnieje. Przydaje się do powiadomienia istniejącego użytkownika, że ktoś próbował zarejestrować się jego adresem e-mail.
+
+Uruchamia się po zakończeniu operacji na bazie danych wykonywanych w ramach żądania rejestracji. Jeśli zgłosi wyjątek, błąd zostanie zapisany w logu, a żądanie i tak zwróci ogólną odpowiedź.
+
+<Callout>
+  Ten callback jest wywoływany tylko wtedy, gdy zamiast błędu duplikatu adresu e-mail włączona jest ogólna odpowiedź dla duplikatu (syntetyczny użytkownik), czyli gdy `emailAndPassword.requireEmailVerification` ma wartość `true` albo `emailAndPassword.autoSignIn` ma wartość `false`.
+</Callout>
+
+```ts title="auth.ts"
+import { entroAuth } from '@entro314labs/entro-auth';
+
+export const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+        requireEmailVerification: true,
+        onExistingUserSignUp: async ({ user }, request) => {
+            // Notify the existing user about the sign-up attempt
+            console.log(`Someone tried to sign up with ${user.email}`);
+        }
+    }
+})
+```
+
+## E-mail do resetowania hasła \[#password-reset-email]
+
+Reset hasła pozwala użytkownikom zresetować hasło, jeśli je zapomną. Entro Auth zapewnia prosty sposób na wdrożenie resetowania hasła.
+
+Aby włączyć resetowanie hasła, przekaż funkcję, która wysyła e-mail do resetowania hasła z linkiem.
+
+```ts title="auth.ts"
+import { entroAuth } from '@entro314labs/entro-auth';
+import { sendEmail } from './email'; // your email sending function
+
+export const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+        sendResetPassword: async ({ user, url, token }, request) => {
+            void sendEmail({
+                to: user.email,
+                subject: 'Reset your password',
+                text: `Click the link to reset your password: ${url}`
+            })
+        }
+    }
+})
+```
+
+<Callout type="warn">
+  Nie czekaj (await) na wysłanie e-maila, aby zapobiec
+  atakom czasowym (timing attacks). Na platformach serverless użyj `waitUntil` lub podobnego mechanizmu, aby mieć pewność, że e-mail zostanie wysłany.
+</Callout>
+
+Więcej szczegółów o wdrażaniu resetowania hasła w aplikacji znajdziesz w przewodniku [E-mail i hasło](/docs/authentication/email-password#request-password-reset).
+Możesz też zajrzeć do przewodnika [Weryfikacja OTP](/docs/plugins/email-otp#reset-password-with-otp), aby dowiedzieć się, jak wdrożyć w aplikacji resetowanie hasła za pomocą kodu OTP.

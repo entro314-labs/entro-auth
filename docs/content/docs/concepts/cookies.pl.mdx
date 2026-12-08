@@ -1,0 +1,213 @@
+---
+icon: conceptsCookies
+title: Pliki cookie
+description: Dowiedz się, jak Entro Auth korzysta z plików cookie, w tym o prefiksach plików cookie, własnych atrybutach, współdzieleniu między subdomenami, bezpiecznych plikach cookie i obsłudze Safari ITP za pomocą proxy.
+---
+
+Pliki cookie służą do przechowywania danych, takich jak tokeny sesji, dane sesji, stan OAuth i inne.
+
+* Główny plik cookie `session_token` pozostaje nieprzezroczystym identyfikatorem sesji podpisanym sekretem.
+* Plik cookie `session_data` istnieje tylko wtedy, gdy włączone jest `session.cookieCache`, a jego kodowanie zależy od skonfigurowanej strategii:
+  * `compact`: base64url + HMAC z sekretem Entro Auth
+  * `jwt`: domyślnie HS256 albo podpis asymetryczny, gdy we wtyczce JWT włączone jest `sessionCookieCache`
+  * `jwe`: szyfrowany sekretem Entro Auth
+
+Jeśli do rotacji używasz [wersjonowanych sekretów](/docs/reference/options#secrets), dane plików cookie oparte na sekrecie (w tym podpisane pliki cookie i szyfrowane pamięci podręczne sesji JWE) automatycznie korzystają z bieżącego klucza i, tam gdzie to możliwe, pozostają zgodne z poprzednimi kluczami.
+
+### Prefiks plików cookie \[#cookie-prefix]
+
+Domyślnie pliki cookie Entro Auth mają format `${prefix}.${cookie_name}`. Domyślny prefiks to „entro-auth”. Możesz go zmienić, ustawiając `cookiePrefix` w obiekcie `advanced` opcji auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    advanced: {
+        cookiePrefix: "my-app"
+    }
+})
+```
+
+### Własne pliki cookie \[#custom-cookies]
+
+Wszystkie pliki cookie mają atrybut `httpOnly`. Kiedy dostają atrybut `Secure`, opisuje sekcja [Bezpieczne pliki cookie](#secure-cookies).
+
+Jeśli chcesz ustawić własne nazwy i atrybuty plików cookie, ustaw `cookies` w obiekcie `advanced` opcji auth.
+
+Domyślnie Entro Auth używa następujących plików cookie:
+
+* `session_token` do przechowywania tokenu sesji
+* `session_data` do przechowywania danych sesji, jeśli włączone jest cookie cache
+* `dont_remember` do przechowywania flagi, gdy `rememberMe` jest wyłączone
+
+Wtyczki też mogą przechowywać dane w plikach cookie. Na przykład wtyczka uwierzytelniania dwuskładnikowego używa pliku cookie `two_factor` do przechowywania stanu uwierzytelniania dwuskładnikowego.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    advanced: {
+        cookies: {
+            session_token: {
+                name: "custom_session_token",
+                attributes: {
+                    // Set custom cookie attributes
+                }
+            },
+        }
+    }
+})
+```
+
+### Pliki cookie między subdomenami \[#cross-subdomain-cookies]
+
+Czasem trzeba współdzielić pliki cookie między subdomenami.
+Na przykład jeśli uwierzytelniasz się na `auth.example.com`, możesz chcieć mieć dostęp do tej samej sesji na `app.example.com`.
+
+<Callout type="warn">
+  Atrybut `domain` określa, które domeny mają dostęp do pliku cookie. Ustawienie go na domenę główną (np. `example.com`) udostępnia plik cookie wszystkim subdomenom. Ze względów bezpieczeństwa stosuj się do tych zasad:
+
+  1. Włączaj pliki cookie między subdomenami tylko wtedy, gdy to konieczne
+  2. Ustaw domenę na najwęższy potrzebny zakres (np. `app.example.com` zamiast `.example.com`)
+  3. Uważaj na niezaufane subdomeny, które mogłyby uzyskać dostęp do tych plików cookie
+  4. Rozważ osobne domeny dla niezaufanych usług (np. `status.company.com` i `app.company.com`)
+</Callout>
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    advanced: {
+        crossSubDomainCookies: {
+            enabled: true,
+            domain: "app.example.com", // your domain
+        },
+    },
+    trustedOrigins: [
+        'https://example.com',
+        'https://app1.example.com',
+        'https://app2.example.com',
+    ],
+})
+```
+
+### Bezpieczne pliki cookie \[#secure-cookies]
+
+Entro Auth decyduje, czy pliki cookie dostają atrybut `Secure` i prefiks nazwy `__Secure-`, w tej kolejności:
+
+1. Jeśli ustawione jest `advanced.useSecureCookies`, używana jest jego wartość.
+2. W przeciwnym razie, przy dynamicznej konfiguracji `baseURL` z `protocol` równym `"https"` lub `"http"`, pliki cookie są bezpieczne tylko dla `"https"`.
+3. W przeciwnym razie, gdy znany jest base URL (z opcji `baseURL` lub ze zmiennej środowiskowej, takiej jak `ENTRO_AUTH_URL`), pliki cookie są bezpieczne, jeśli zaczyna się on od `https://`.
+4. W przeciwnym razie (brak base URL albo dynamiczna konfiguracja z `protocol: "auto"` lub bez protokołu) pliki cookie są bezpieczne, gdy `NODE_ENV` ma wartość `production`.
+
+Aby pliki cookie były zawsze bezpieczne, ustaw `useSecureCookies` na `true` w obiekcie `advanced` opcji auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    advanced: {
+        useSecureCookies: true
+    }
+})
+```
+
+## Safari, ITP i konfiguracje między domenami \[#safari-itp-and-cross-domain-setups]
+
+Safari ma funkcję prywatności o nazwie Intelligent Tracking Prevention (ITP), która blokuje pliki cookie stron trzecich.
+
+Jeśli twoje API Entro Auth jest hostowane w innej domenie niż frontend, Safari może całkowicie blokować pliki cookie uwierzytelniania.
+
+Przykład, który nie działa w Safari:
+
+```
+Frontend: https://app.domainB.com
+API:      https://domainA.com
+```
+
+Jeśli twój frontend wysyła takie żądanie:
+
+```ts
+fetch("https://domainA.com/api/auth/get-session", {
+  credentials: "include"
+})
+```
+
+Safari traktuje `domainA.com` jako stronę trzecią i blokuje jej pliki cookie. Może to sprawić, że sesje nie są zachowywane,
+`Set-Cookie` jest ignorowany, użytkownicy wyglądają na wylogowanych zaraz po zalogowaniu albo uwierzytelnianie działa w Chrome, ale nie w Safari.
+
+Są dwa rozwiązania tego problemu:
+
+1. Użycie reverse proxy, które przekazuje żądanie do API.
+2. Użycie wspólnej domeny nadrzędnej.
+
+### Użycie reverse proxy \[#using-a-reverse-proxy]
+
+Zamiast wywoływać API bezpośrednio, możesz przekazywać żądania przez tę samą domenę, w której działa frontend.
+
+Na przykład zamiast wywoływać:
+
+```
+https://domainA.com/api/auth/*
+```
+
+możesz wywołać:
+
+```
+https://app.domainB.com/api/auth/*
+```
+
+Następnie skonfiguruj dostawcę hostingu tak, aby przekazywał żądanie do właściwego serwera API.
+
+Dzięki temu Safari traktuje żądanie jako pochodzące od pierwszej strony (first-party), więc pliki cookie działają poprawnie.
+
+#### Przykład z Netlify \[#example-with-netlify]
+
+```toml title="netlify.toml"
+[[redirects]]
+  from = "/api/*"
+  to = "https://domainA.com/api/:splat"
+  status = 200
+  force = true
+```
+
+#### Przykład z Vercel \[#example-with-vercel]
+
+```ts title="vercel.json"
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://domainA.com/api/:path*"
+    }
+  ]
+}
+```
+
+### Użycie wspólnej domeny nadrzędnej \[#using-a-shared-parent-domain]
+
+Możesz też użyć wspólnej domeny nadrzędnej, aby pliki cookie mogły być współdzielone między subdomenami:
+
+```
+https://app.example.com
+https://api.example.com
+```
+
+Następnie włącz pliki cookie między subdomenami, podając domenę:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    advanced: {
+        crossSubDomainCookies: {
+            enabled: true,
+            domain: "example.com",
+        },
+    },
+})
+```
+
+Więcej o plikach cookie między subdomenami przeczytasz w [dokumentacji powyżej](#cross-subdomain-cookies).
+
+Dzięki temu Safari nie traktuje API jako strony trzeciej.

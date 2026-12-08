@@ -1,0 +1,376 @@
+---
+icon: conceptsRateLimit
+title: Όριο αιτημάτων
+description: Μάθετε πώς να ρυθμίσετε το όριο αιτημάτων (rate limit) στο Entro Auth, με εντοπισμό της διεύθυνσης IP, υποστήριξη IPv6, προσαρμοσμένα χρονικά παράθυρα, επιλογές αποθήκευσης, χειρισμό σφαλμάτων και κανόνες ανά endpoint.
+---
+
+Το Entro Auth περιλαμβάνει ενσωματωμένο μηχανισμό ορίου αιτημάτων (rate limiter), που βοηθά στη διαχείριση της κίνησης και στην αποτροπή καταχρήσεων. Από προεπιλογή, σε λειτουργία παραγωγής, ο μηχανισμός έχει τις εξής ρυθμίσεις:
+
+* Παράθυρο: 10 δευτερόλεπτα
+* Μέγιστος αριθμός αιτημάτων: 100 αιτήματα
+
+<Callout type="warning">
+  Τα αιτήματα από την πλευρά του διακομιστή μέσω του `auth.api` δεν επηρεάζονται από το όριο αιτημάτων. Τα όρια ισχύουν μόνο για αιτήματα που ξεκινούν από τον client.
+</Callout>
+
+Μπορείτε να προσαρμόσετε εύκολα αυτές τις ρυθμίσεις, περνώντας το αντικείμενο rateLimit στη συνάρτηση entroAuth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    rateLimit: {
+        window: 10, // time window in seconds
+        max: 100, // max requests in the window
+    },
+})
+```
+
+Σε λειτουργία ανάπτυξης, το όριο αιτημάτων είναι απενεργοποιημένο από προεπιλογή. Για να το ενεργοποιήσετε, ορίστε το `enabled` σε `true`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    rateLimit: {
+        enabled: true,
+        //...other options
+    },
+})
+```
+
+Εκτός από τις προεπιλεγμένες ρυθμίσεις, το Entro Auth ορίζει προσαρμοσμένους κανόνες για συγκεκριμένες διαδρομές. Για παράδειγμα:
+
+* `/sign-in/email`: Περιορίζεται σε 3 αιτήματα μέσα σε 10 δευτερόλεπτα.
+
+Επιπλέον, και τα plugins ορίζουν προσαρμοσμένους κανόνες για συγκεκριμένες διαδρομές. Για παράδειγμα, το plugin `twoFactor` έχει τους εξής προσαρμοσμένους κανόνες:
+
+* `/two-factor/*`: Περιορίζεται σε 3 αιτήματα μέσα σε 10 δευτερόλεπτα.
+
+Αυτοί οι προσαρμοσμένοι κανόνες προστατεύουν τις ευαίσθητες λειτουργίες με αυστηρότερα όρια.
+
+## Ρύθμιση του ορίου αιτημάτων \[#configuring-rate-limit]
+
+### Η διεύθυνση IP του client \[#connecting-ip-address]
+
+Το Entro Auth μετρά τα αιτήματα ανά διεύθυνση IP του client. Από προεπιλογή, διαβάζει τη διεύθυνση από την κεφαλίδα `X-Forwarded-For`. Οι clients μπορούν να στείλουν οι ίδιοι αυτή την κεφαλίδα, γι' αυτό ρυθμίστε το Entro Auth ανάλογα με τον τρόπο που φτάνουν τα αιτήματα στον διακομιστή σας:
+
+| Πώς φτάνουν τα αιτήματα στον διακομιστή σας                  | Τι να ορίσετε                                                                 |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| Ένα proxy βάζει τη διεύθυνση του client σε δική του κεφαλίδα | `ipAddressHeaders` μόνο με αυτή την κεφαλίδα                                  |
+| Τα proxies προσθέτουν διευθύνσεις στο `X-Forwarded-For`      | `trustedProxies` με τις διευθύνσεις των proxies σας                           |
+| Οι clients συνδέονται απευθείας                              | `ipAddressHeaders: []` ή μια κεφαλίδα που ορίζει ο κώδικας του διακομιστή σας |
+
+<Callout type="warning">
+  Όταν χρησιμοποιείτε proxy, βεβαιωθείτε ότι οι clients μπορούν να φτάσουν στον διακομιστή σας μόνο μέσω αυτού.
+</Callout>
+
+#### Ένα proxy ορίζει τη διεύθυνση του client \[#a-proxy-sets-the-client-address]
+
+Δηλώστε μόνο την κεφαλίδα που ορίζει το proxy σας. Το proxy πρέπει να αντικαθιστά κάθε τιμή που έστειλε ο client. Οποιαδήποτε άλλη κεφαλίδα της λίστας μπορεί να την ορίσει ο client.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    advanced: {
+        ipAddress: {
+            // Replace this with the header your proxy sets.
+            ipAddressHeaders: ["cf-connecting-ip"],
+        },
+    },
+})
+```
+
+Πίσω από το Cloudflare, το plugin `cloudflare` του `@entro314labs/entro-auth-cloudflare` το ρυθμίζει αυτό για εσάς. Δείτε τον [οδηγό για το Cloudflare](/docs/guides/cloudflare#client-ip).
+
+#### Τα proxies προσθέτουν στο `X-Forwarded-For` \[#proxies-add-to-x-forwarded-for]
+
+Δηλώστε τις ακριβείς διευθύνσεις των proxies σας. Το Entro Auth παραλείπει αυτές τις διευθύνσεις στην κεφαλίδα και χρησιμοποιεί τη διεύθυνση του client. Μη χρησιμοποιείτε ένα ευρύ εύρος διευθύνσεων που περιλαμβάνει και clients.
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    advanced: {
+        ipAddress: {
+            trustedProxies: ["192.0.2.10", "10.0.0.0/24"],
+        },
+    },
+})
+```
+
+#### Οι clients συνδέονται απευθείας \[#clients-connect-directly]
+
+Το Entro Auth δεν μπορεί να διαβάσει τη διεύθυνση της σύνδεσης. Αν ορίσετε `ipAddressHeaders: []`, όλοι οι clients μοιράζονται έναν μετρητή για κάθε διαδρομή.
+
+Για να μετράτε κάθε client ξεχωριστά, ορίστε μια κεφαλίδα στον κώδικα του διακομιστή σας και δηλώστε τη στο `ipAddressHeaders`. Αυτό είναι ασφαλές, επειδή ο κώδικάς σας αντικαθιστά κάθε τιμή που έστειλε ο client:
+
+```ts title="server.ts"
+import express from "express";
+import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { auth } from "./auth";
+
+const app = express();
+const authHandler = toNodeHandler(auth);
+
+// Express v4 route. For Express v5, use "/api/auth/*splat" instead.
+app.all("/api/auth/*", (req, res) => {
+    // Replace any value that the client sent.
+    // Also set ipAddressHeaders: ["x-client-ip"] in your auth config.
+    req.headers["x-client-ip"] = req.socket.remoteAddress ?? "";
+    return authHandler(req, res);
+});
+```
+
+#### Όταν δεν βρεθεί διεύθυνση \[#when-no-address-is-found]
+
+Ορισμένα αιτήματα δεν έχουν έγκυρη διεύθυνση. Για παράδειγμα, το `X-Forwarded-For` μπορεί να περιέχει πολλές διευθύνσεις ενώ το `trustedProxies` δεν έχει οριστεί. Αυτά τα αιτήματα μοιράζονται έναν μετρητή για κάθε διαδρομή, και το Entro Auth καταγράφει μια προειδοποίηση την πρώτη φορά που συμβαίνει αυτό.
+
+Σε ανάπτυξη και δοκιμές, το Entro Auth χρησιμοποιεί στη θέση της το `127.0.0.1`.
+
+Η ρύθμιση `advanced.ipAddress.disableIpTracking: true` απενεργοποιεί τον μηχανισμό ορίου αιτημάτων για κάθε αίτημα HTTP, όχι μόνο για τα αιτήματα χωρίς διεύθυνση. Επιπλέον, το Entro Auth σταματά να καταγράφει τη διεύθυνση του client στις νέες συνεδρίες.
+
+#### Υποστήριξη διευθύνσεων IPv6 \[#ipv6-address-support]
+
+Το Entro Auth κανονικοποιεί αυτόματα τις διευθύνσεις IPv6, για να αποτρέπει επιθέσεις παράκαμψης όπου οι επιτιθέμενοι χρησιμοποιούν διαφορετικές αναπαραστάσεις της ίδιας διεύθυνσης IPv6 (π.χ. `2001:db8::1` και `2001:0db8:0000:0000:0000:0000:0000:0001`). Έτσι, όλες οι αναπαραστάσεις της ίδιας διεύθυνσης IPv6 αντιμετωπίζονται ως η ίδια διεύθυνση για το όριο αιτημάτων.
+
+Επιπλέον, οι διευθύνσεις IPv6 που αντιστοιχίζονται σε IPv4 (π.χ. `::ffff:192.0.2.1`) μετατρέπονται αυτόματα στη μορφή IPv4 τους (`192.0.2.1`), ώστε οι επιτιθέμενοι να μην μπορούν να παρακάμψουν τα όρια εναλλάσσοντας αναπαραστάσεις IPv4 και IPv6.
+
+#### Όριο αιτημάτων ανά υποδίκτυο IPv6 \[#ipv6-subnet-rate-limiting]
+
+Από προεπιλογή, οι διευθύνσεις IPv6 περιορίζονται ανά υποδίκτυο `/64` και όχι ανά μεμονωμένη διεύθυνση. Οι πάροχοι Internet (ISP) και οι πάροχοι cloud εκχωρούν προθέματα IPv6 (συνήθως `/64` για οικιακούς χρήστες, σύμφωνα με το [RFC 6177](https://datatracker.ietf.org/doc/html/rfc6177)) και όχι μεμονωμένες διευθύνσεις. Έτσι, ένας μετρητής ανά διεύθυνση θα επέτρεπε σε έναν client να εναλλάσσει 2^64 διευθύνσεις προέλευσης χωρίς να εξαντλήσει ποτέ το όριο.
+
+Μπορείτε να αλλάξετε το μήκος προθέματος με την επιλογή `ipv6Subnet`, αν η εγκατάστασή σας χρειάζεται διαφορετικό όριο εκχώρησης:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    //...other options
+    advanced: {
+        ipAddress: {
+            ipv6Subnet: 56, // Rate limit by /56 subnet (residential ISP allocation)
+        },
+    },
+    rateLimit: {
+        enabled: true,
+        window: 60,
+        max: 100,
+    },
+})
+```
+
+Συνήθη μήκη προθέματος IPv6:
+
+* `128`: Μεμονωμένη διεύθυνση IPv6. Η πιο αυστηρή επιλογή. Είναι ασφαλής μόνο όταν ελέγχετε το δίκτυο και είστε βέβαιοι ότι κάθε διεύθυνση αντιστοιχεί σε διαφορετικό client.
+* `64` (προεπιλογή): Υποδίκτυο /64. Τυπική εκχώρηση για οικιακές ή επαγγελματικές συνδέσεις.
+* `56`: Υποδίκτυο /56. Εκχώρηση οικιακού ISP σύμφωνα με το [RFC 6177](https://datatracker.ietf.org/doc/html/rfc6177).
+* `48`: Υποδίκτυο /48. Εκχώρηση μεγαλύτερου δικτύου.
+* `32`: Υποδίκτυο /32. Εκχώρηση σε επίπεδο ISP.
+
+Γίνεται δεκτό οποιοδήποτε ακέραιο μήκος προθέματος από `0` έως `128`· οι παραπάνω τιμές είναι οι πιο συνηθισμένες.
+
+<Callout type="info">
+  Η ρύθμιση υποδικτύου IPv6 επηρεάζει μόνο τις διευθύνσεις IPv6. Οι διευθύνσεις IPv4 περιορίζονται πάντα μεμονωμένα.
+</Callout>
+
+### Χρονικό παράθυρο ορίου αιτημάτων \[#rate-limit-window]
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other options
+    rateLimit: {
+        window: 60, // time window in seconds
+        max: 100, // max requests in the window
+    },
+})
+```
+
+Μπορείτε επίσης να περάσετε προσαρμοσμένους κανόνες για συγκεκριμένες διαδρομές.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other options
+    rateLimit: {
+        window: 60, // time window in seconds
+        max: 100, // max requests in the window
+        customRules: {
+            "/sign-in/email": {
+                window: 10,
+                max: 3,
+            },
+            "/two-factor/*": async (request)=> {
+                // custom function to return rate limit window and max
+                return {
+                    window: 10,
+                    max: 3,
+                }
+            }
+        },
+    },
+})
+```
+
+Αν θέλετε να απενεργοποιήσετε το όριο αιτημάτων για μια συγκεκριμένη διαδρομή, ορίστε την σε `false` ή επιστρέψτε `false` από τη συνάρτηση του προσαρμοσμένου κανόνα.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other options
+    rateLimit: {
+        customRules: {
+            "/get-session": false,
+        },
+    },
+})
+```
+
+### Αποθήκευση \[#storage]
+
+Από προεπιλογή, τα δεδομένα του ορίου αιτημάτων αποθηκεύονται στη μνήμη, κάτι που συχνά δεν είναι κατάλληλο, ιδιαίτερα σε περιβάλλοντα serverless. Γι' αυτό μπορείτε να αποθηκεύσετε τα δεδομένα του ορίου αιτημάτων σε βάση δεδομένων, σε δευτερεύουσα αποθήκευση ή σε προσαρμοσμένη αποθήκευση.
+
+**Με βάση δεδομένων**
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other options
+    rateLimit: {
+        storage: "database",
+        modelName: "rateLimit", //optional by default "rateLimit" is used
+    },
+})
+```
+
+Εκτός παραγωγής, το όριο αιτημάτων είναι απενεργοποιημένο, εκτός αν το `enabled` είναι `true`. Έτσι, ένας πίνακας που λείπει δεν γίνεται αντιληπτός όσο αναπτύσσετε την εφαρμογή. Ορίστε μία φορά `enabled: true` για να το δοκιμάσετε.
+
+Εκτελέστε το `migrate` για να δημιουργήσετε τον πίνακα του ορίου αιτημάτων στη βάση δεδομένων σας:
+
+```package-install
+npx @entro314labs/entro-auth-cli@latest migrate
+```
+
+<Callout type="info">
+  Η εντολή `migrate` λειτουργεί μόνο αν χρησιμοποιείτε τον ενσωματωμένο adapter Kysely. Αν χρησιμοποιείτε Drizzle ή άλλο ORM, εκτελέστε πρώτα το `npx @entro314labs/entro-auth-cli@latest generate` και στη συνέχεια εφαρμόστε το σχήμα με το εργαλείο migrations του ORM σας. Για περισσότερες πληροφορίες, δείτε το [Entro Auth CLI](/docs/concepts/cli).
+</Callout>
+
+**Με δευτερεύουσα αποθήκευση**
+
+Αν έχετε ρυθμίσει [δευτερεύουσα αποθήκευση (secondary storage)](/docs/concepts/database#secondary-storage), μπορείτε να τη χρησιμοποιήσετε για τα δεδομένα του ορίου αιτημάτων.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other options
+    rateLimit: {
+		storage: "secondary-storage"
+    },
+})
+```
+
+**Προσαρμοσμένη αποθήκευση**
+
+Αν καμία από τις παραπάνω λύσεις δεν ταιριάζει στην περίπτωσή σας, μπορείτε να υλοποιήσετε ένα `customStorage`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other options
+    rateLimit: {
+        customStorage: {
+            consume: async (key, rule) => {
+                // atomically record one request for `key`
+                // rule.window is in seconds, rule.max is the request limit
+                return {
+                    allowed: true,
+                    retryAfter: null,
+                };
+            },
+        },
+    },
+})
+```
+
+Το `customStorage.consume` πρέπει να ελέγχει και να αυξάνει τον μετρητή σε μία ενιαία λειτουργία. Το Entro Auth δεν δέχεται πλέον ξεχωριστές μεθόδους `get` και `set` για το όριο αιτημάτων, επειδή αυτή η μορφή μπορεί να αφήσει ταυτόχρονα αιτήματα να περάσουν με τον ίδιο παρωχημένο μετρητή.
+
+## Χειρισμός σφαλμάτων ορίου αιτημάτων \[#handling-rate-limit-errors]
+
+Όταν ένα αίτημα υπερβαίνει το όριο αιτημάτων, το Entro Auth επιστρέφει την εξής κεφαλίδα:
+
+* `X-Retry-After`: Ο αριθμός των δευτερολέπτων μέχρι ο χρήστης να μπορεί να στείλει νέο αίτημα.
+
+Μπορείτε να χειριστείτε τα σφάλματα ορίου αιτημάτων στην πλευρά του client είτε καθολικά είτε ανά αίτημα. Επειδή οι clients του Entro Auth βασίζονται στο `@entro314labs/entro-auth-fetch`, μπορείτε να περάσετε `fetchOptions` για να χειριστείτε τα σφάλματα ορίου αιτημάτων.
+
+**Καθολικός χειρισμός**
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+
+export const authClient = createAuthClient({
+    fetchOptions: {
+        onError: async (context) => {
+            const { response } = context;
+            if (response.status === 429) {
+                const retryAfter = response.headers.get("X-Retry-After");
+                console.log(`Rate limit exceeded. Retry after ${retryAfter} seconds`);
+            }
+        },
+    }
+})
+```
+
+**Χειρισμός ανά αίτημα**
+
+```ts title="auth-client.ts"
+import { authClient } from "./auth-client";
+
+await authClient.signIn.email({
+    fetchOptions: {
+        onError: async (context) => {
+            const { response } = context;
+            if (response.status === 429) {
+                const retryAfter = response.headers.get("X-Retry-After");
+                console.log(`Rate limit exceeded. Retry after ${retryAfter} seconds`);
+            }
+        },
+    }
+})
+```
+
+### Σχήμα \[#schema]
+
+Αν αποθηκεύετε τα δεδομένα του ορίου αιτημάτων σε βάση δεδομένων, χρειάζεστε αυτό το σχήμα:
+
+Όνομα πίνακα: `rateLimit`
+
+export const rateLimitTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "ID στη βάση δεδομένων",
+		isPrimaryKey: true,
+	},
+	{
+		name: "key",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε κλειδί ορίου αιτημάτων",
+		isUnique: true,
+	},
+	{
+		name: "count",
+		type: "integer",
+		description: "Αριθμός αιτημάτων στο τρέχον παράθυρο",
+	},
+	{
+		name: "lastRequest",
+		type: "bigint",
+		description: "Χρονική σήμανση του αιτήματος που άνοιξε το τρέχον παράθυρο (epoch ms)",
+	},
+];
+
+<DatabaseTable name="rateLimit" fields={rateLimitTableFields} />

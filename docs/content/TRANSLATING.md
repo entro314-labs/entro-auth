@@ -153,38 +153,91 @@ language needs to (Polish: `tokenu`, `endpointu`; Greek keeps English words inde
 
 Terms added with the integrations and infrastructure pages:
 
-| English                           | Greek (el)                              | Polish (pl)                                   |
-| --------------------------------- | --------------------------------------- | --------------------------------------------- |
-| credential stuffing               | επιθέσεις credential stuffing           | ataki credential stuffing                     |
-| impossible travel                 | αδύνατη μετακίνηση (impossible travel)  | niemożliwa podróż (impossible travel)         |
-| disposable email                  | email μίας χρήσης                       | jednorazowy adres e-mail                      |
-| abuse protection                  | προστασία από κατάχρηση                 | ochrona przed nadużyciami                     |
-| bot                               | bot (EN), πληθ. τα bots                 | bot                                           |
-| challenge (bot, proof-of-work)    | πρόκληση (challenge)                    | wyzwanie (challenge)                          |
-| allowlist / blocklist             | λίστα επιτρεπόμενων / λίστα αποκλεισμού | lista dozwolonych / lista blokowanych         |
-| fingerprint                       | αποτύπωμα (fingerprint)                 | odcisk (fingerprint)                          |
-| threshold                         | κατώφλι                                 | próg                                          |
-| template (email, SMS)             | πρότυπο                                 | szablon                                       |
-| sender / recipient                | αποστολέας / παραλήπτης                 | nadawca / odbiorca                            |
-| activity tracking                 | παρακολούθηση δραστηριότητας            | śledzenie aktywności                          |
-| analytics                         | αναλυτικά στοιχεία                      | analityka                                     |
-| event (audit, tracking)           | συμβάν                                  | zdarzenie                                     |
-| provisioning                      | provisioning (EN)                       | aprowizacja (provisioning)                    |
-| projection (directory sync)       | προβολή (projection)                    | projekcja (projection)                        |
-| membership                        | ιδιότητα μέλους                         | członkostwo                                   |
-| credentials                       | διαπιστευτήρια                          | poświadczenia; w CORS: dane uwierzytelniające |
-| deprecated                        | παρωχημένο                              | przestarzały                                  |
-| header (HTTP)                     | κεφαλίδα                                | nagłówek                                      |
-| request / response                | αίτημα / απόκριση                       | żądanie / odpowiedź                           |
-| origin / trusted origins          | origin (EN) / αξιόπιστα origins         | origin / zaufane originy                      |
-| runtime                           | runtime (EN)                            | środowisko uruchomieniowe                     |
-| mount (a handler)                 | προσάρτηση / προσαρτήστε                | podłącz (handler)                             |
-| helper (function)                 | βοηθητική συνάρτηση                     | funkcja pomocnicza                            |
-| Server Components, Server Actions | Server Components, Server Actions (EN)  | Server Components, Server Actions (EN)        |
-| deep link                         | deep link (EN)                          | deep link                                     |
-| "X Integration" (page title)      | Ενσωμάτωση με X                         | Integracja z X                                |
-| Getting Started / Next Steps      | Πρώτα βήματα / Επόμενα βήματα           | Pierwsze kroki / Dalsze kroki                 |
-| Overview / Quick Start            | Επισκόπηση / Γρήγορη εκκίνηση           | Przegląd / Szybki start                       |
+| English                                                         | Greek (el)                              | Polish (pl)                                   |
+| --------------------------------------------------------------- | --------------------------------------- | --------------------------------------------- |
+| credential stuffing                                             | επιθέσεις credential stuffing           | ataki credential stuffing                     |
+| impossible travel                                               | αδύνατη μετακίνηση (impossible travel)  | niemożliwa podróż (impossible travel)         |
+| disposable email                                                | email μίας χρήσης                       | jednorazowy adres e-mail                      |
+| abuse protection                                                | προστασία από κατάχρηση                 | ochrona przed nadużyciami                     |
+| bot                                                             | bot (EN), πληθ. τα bots                 | bot                                           |
+| challenge (bot, proof-of-work)                                  | πρόκληση (challenge)                    | wyzwanie (challenge)                          |
+| allowlist / blocklist                                           | λίστα επιτρεπόμενων / λίστα αποκλεισμού | lista dozwolonych / lista blokowanych         |
+| fingerprint                                                     | αποτύπωμα (fingerprint)                 | odcisk (fingerprint)                          |
+| threshold                                                       | κατώφλι                                 | próg                                          |
+| template (email, SMS)                                           | πρότυπο                                 | szablon                                       |
+| sender / recipient                                              | αποστολέας / παραλήπτης                 | nadawca / odbiorca                            |
+| activity tracking                                               | παρακολούθηση δραστηριότητας            | śledzenie aktywności                          |
+| analytics                                                       | αναλυτικά στοιχεία                      | analityka                                     |
+| event (audit, tracking)                                         | συμβάν                                  | zdarzenie                                     |
+| provisioning                                                    | provisioning (EN)                       | aprowizacja (provisioning)                    |
+| projection (directory sync)                                     | προβολή (projection)                    | projekcja (projection)                        |
+| membership                                                      | ιδιότητα μέλους                         | członkostwo                                   |
+| credentials                                                     | διαπιστευτήρια                          | poświadczenia; w CORS: dane uwierzytelniające |
+| deprecated                                                      | παρωχημένο                              | przestarzały                                  |
+| header (HTTP)                                                   | κεφαλίδα                                | nagłówek                                      |
+| request / response                                              | αίτημα / απόκριση                       | żądanie / odpowiedź                           |
+| origin / trusted origins                                        | origin (EN) / αξιόπιστα origins         | origin / zaufane originy                      |
+| runtime                                                         | runtime (EN)                            | środowisko uruchomieniowe                     |
+| mount (a handler)                                               | προσάρτηση / προσαρτήστε                | podłącz (handler)                             |
+| helper (function)                                               | βοηθητική συνάρτηση                     | funkcja pomocnicza                            |
+| Server Components, Server Actions                               | Server Components, Server Actions (EN)  | Server Components, Server Actions (EN)        |
+| deep link                                                       | deep link (EN)                          | deep link                                     |
+| "X Integration" (page title)                                    | Ενσωμάτωση με X                         | Integracja z X                                |
+| Getting Started / Next Steps                                    | Πρώτα βήματα / Επόμενα βήματα           | Pierwsze kroki / Dalsze kroki                 |
+| Overview / Quick Start                                          | Επισκόπηση / Γρήγορη εκκίνηση           | Przegląd / Szybki start                       |
+| Terms added with the concepts, adapters and AI resources pages: |
+
+| English                     | Greek (el)                                       | Polish (pl)                                  |
+| --------------------------- | ------------------------------------------------ | -------------------------------------------- |
+| request / response          | αίτημα / απόκριση                                | żądanie / odpowiedź                          |
+| header (HTTP)               | κεφαλίδα (header)                                | nagłówek                                     |
+| query (database)            | ερώτημα (query)                                  | zapytanie                                    |
+| query parameter             | παράμετρος query (query parameter)               | parametr zapytania                           |
+| field / column / model      | πεδίο / στήλη / μοντέλο                          | pole / kolumna / model                       |
+| primary key / foreign key   | πρωτεύον κλειδί / ξένο κλειδί                    | klucz główny / klucz obcy                    |
+| index (database)            | ευρετήριο (index)                                | indeks                                       |
+| transaction (database)      | συναλλαγή (transaction)                          | transakcja                                   |
+| connection pool             | connection pool (EN)                             | pula połączeń                                |
+| dialect                     | διάλεκτος (dialect)                              | dialekt                                      |
+| secondary storage           | δευτερεύουσα αποθήκευση (secondary storage)      | pamięć pomocnicza (secondary storage)        |
+| cache / cookie cache        | cache (EN) / cookie cache (EN)                   | pamięć podręczna (cache) / cookie cache (EN) |
+| refresh token / ID token    | refresh token (EN) / ID token (EN)               | token odświeżania (refresh token) / token ID |
+| scope (OAuth)               | scope (EN), πληθ. τα scopes                      | zakres (scope)                               |
+| consent                     | συναίνεση                                        | zgoda                                        |
+| client ID / client secret   | client ID / client secret (EN)                   | client ID / client secret (EN)               |
+| account linking             | σύνδεση λογαριασμών                              | łączenie kont                                |
+| revoke (a session or token) | ανάκληση / ανακαλέστε                            | unieważnienie / unieważnij                   |
+| expiration / expires        | λήξη / λήγει                                     | wygaśnięcie / wygasa                         |
+| stateless                   | χωρίς κατάσταση (stateless)                      | bezstanowy (stateless)                       |
+| hash / hashing (passwords)  | hash (EN) / κατακερματισμός                      | hash / hashowanie                            |
+| type inference / infer      | συμπερασμός τύπων / συμπεραίνεται                | wnioskowanie typów / jest wnioskowany        |
+| type-safe                   | με ασφάλεια τύπων                                | bezpieczny typowo                            |
+| callback (function)         | callback (EN)                                    | callback                                     |
+| payload                     | payload (EN)                                     | payload                                      |
+| IP address / user agent     | διεύθυνση IP / user agent (EN)                   | adres IP / user agent (EN)                   |
+| MCP server                  | διακομιστής MCP                                  | serwer MCP                                   |
+| skill (AI agent)            | skill (EN), πληθ. τα skills                      | skill (EN), lm. skille                       |
+| prompt (AI)                 | prompt (EN)                                      | prompt                                       |
+| additional fields           | επιπλέον πεδία                                   | dodatkowe pola                               |
+| fresh session / freshness   | πρόσφατη συνεδρία (fresh)                        | świeża sesja / świeżość sesji                |
+| flow (OAuth, redirect)      | ροή                                              | przepływ                                     |
+| issuer                      | εκδότης (issuer)                                 | wystawca (issuer)                            |
+| trusted origins             | αξιόπιστες προελεύσεις (trusted origins)         | zaufane źródła (trusted origins)             |
+| unlink (an account)         | κατάργηση σύνδεσης                               | odłączanie / odłącz                          |
+| server-owned field          | πεδίο που ελέγχει ο διακομιστής                  | pole należące do serwera                     |
+| placeholder email           | placeholder email (EN)                           | zastępczy adres e-mail                       |
+| before / after hook         | before / after hook (EN)                         | hook before / hook after, lm. hooki          |
+| join (database)             | join (EN), πληθ. τα joins                        | złączenie (join)                             |
+| driver (database)           | driver (EN)                                      | sterownik                                    |
+| timestamp                   | χρονοσήμανση; timestamp (EN) for the column type | znacznik czasu                               |
+| timing attack               | επίθεση χρονισμού (timing attack)                | atak czasowy (timing attack)                 |
+| clients (software, plural)  | clients (EN)                                     | klienty (people or peers: klienci)           |
+| credential account          | λογαριασμός διαπιστευτηρίων (credential account) | konto z poświadczeniami (credential account) |
+| tenant                      | tenant (EN)                                      | dzierżawa (tenant)                           |
+| proxy                       | proxy (EN), πληθ. τα proxies                     | proxy                                        |
+
+Greek: `client`, `adapter` and `agent` take the masculine article (`ο client`, `τον adapter`), as the first translated pages
+do; other English loanwords take the neuter.
 
 When a term is missing here, look at how the already translated pages say it, then add it to this table in the same
 change.
