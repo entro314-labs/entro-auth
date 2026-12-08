@@ -116,3 +116,8 @@ npmjs
 wght
 wdth
 opsz
+decapsulation
+decapsulates
+FIPS
+MLDSA
+SPKI
