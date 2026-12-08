@@ -1316,6 +1316,105 @@ describe("private_key_jwt authentication", async () => {
 	});
 
 	/**
+	 * @see https://www.rfc-editor.org/rfc/rfc7517#section-5
+	 */
+	it("verifies with a jwks_uri key when the set also holds keys it cannot use", async () => {
+		const clientId = "https://mixed-keys.example.com/client.json";
+		// This fork takes the issuer as the assertion audience (RFC 10070), not the token endpoint.
+		const audience = "https://mixed-keys-provider.example.com/api/auth";
+		const { publicKey, privateKey } = await generateKeyPair("RS256", {
+			extractable: true,
+		});
+		const rsaJwk = await exportJWK(publicKey);
+		const provider = await createDiscoveredClientVerifier({
+			baseURL: new URL(audience).origin,
+			clientId,
+			clientDiscoveryId: "mixed-keys-discovery",
+			fetchClientMetadataResource: vi.fn().mockResolvedValue(
+				Response.json({
+					keys: [
+						{
+							kty: "EC",
+							crv: "secp256k1",
+							x: "public-x",
+							y: "public-y",
+							kid: "k1",
+						},
+						{ ...rsaJwk, kid: "rsa", alg: "RS256" },
+					],
+				}),
+			),
+			jwksUri: "https://mixed-keys.example.com/jwks.json",
+		});
+		const assertion = await signDiscoveredClientAssertion({
+			audience,
+			clientId,
+			key: privateKey,
+			keyId: "rsa",
+		});
+
+		await expect(
+			verifyClientAssertion(
+				provider.ctx,
+				provider.opts,
+				assertion,
+				CLIENT_ASSERTION_TYPE,
+				clientId,
+				audience,
+			),
+		).resolves.toMatchObject({ clientId });
+	});
+
+	/**
+	 * @see https://www.rfc-editor.org/rfc/rfc7517#section-5
+	 */
+	it("verifies with an inline jwks key when the set also holds keys it cannot use", async () => {
+		const mixedClient = (await auth.api.adminCreateOAuthClient({
+			headers,
+			body: {
+				redirect_uris: [redirectUri],
+				application_type: "native",
+				skip_consent: true,
+				token_endpoint_auth_method: "private_key_jwt",
+				jwks: {
+					keys: [
+						{
+							kty: "RSA",
+							n: rsaPublicJwk.n,
+						},
+						{
+							...rsaPublicJwk,
+							alg: "RS256",
+						},
+					],
+				},
+			},
+		}))!;
+		const codeVerifier = generateRandomString(32);
+		const code = await getAuthCode(mixedClient.client_id, codeVerifier);
+		const now = Math.floor(Date.now() / 1000);
+		// Without a kid, both RSA keys are candidates unless the unusable one is skipped.
+		const assertion = await new SignJWT({})
+			.setProtectedHeader({ alg: "RS256" })
+			.setIssuer(mixedClient.client_id)
+			.setSubject(mixedClient.client_id)
+			.setAudience(customIssuer)
+			.setIssuedAt(now)
+			.setExpirationTime(now + 120)
+			.setJti(crypto.randomUUID())
+			.sign(rsaPrivateKey);
+
+		const tokens = await exchangeCodeForTokens({
+			clientId: mixedClient.client_id,
+			code,
+			codeVerifier,
+			assertion,
+		});
+
+		expect(tokens.data?.access_token).toBeDefined();
+	});
+
+	/**
 	 * @see https://www.rfc-editor.org/rfc/rfc10070#section-4
 	 */
 	it("should reject the token endpoint as a token audience", async () => {

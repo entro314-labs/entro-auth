@@ -11,6 +11,7 @@ import { INSECURE_REDIRECT_URI_MESSAGE } from "@entro314labs/entro-auth-core/uti
 import { deleteSessionCookie } from "@entro314labs/entro-auth/cookies";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import { getJwks } from "@entro314labs/entro-auth/oauth2";
+import type { JWSAlgorithms } from "@entro314labs/entro-auth/plugins";
 import { resolveSigningKey, signJWT } from "@entro314labs/entro-auth/plugins";
 import type { Session } from "@entro314labs/entro-auth/types";
 import type { JWTPayload } from "jose";
@@ -102,6 +103,7 @@ async function signLogoutToken(
 	ctx: GenericEndpointContext,
 	options: Parameters<typeof signJWT>[1]["options"],
 	resolvedKey: Awaited<ReturnType<typeof resolveSigningKey>>,
+	signingAlgorithm: JWSAlgorithms | undefined,
 	claims: {
 		iss: string;
 		aud: string;
@@ -121,7 +123,9 @@ async function signLogoutToken(
 			},
 		},
 		header: { typ: LOGOUT_TOKEN_JWT_TYP },
-		resolvedKey: resolvedKey ?? undefined,
+		// A client's registered algorithm selects its own key.
+		resolvedKey: signingAlgorithm ? undefined : (resolvedKey ?? undefined),
+		signingAlgorithm,
 	});
 }
 
@@ -379,6 +383,9 @@ async function deliverBackchannelLogoutTokens(
 					ctx,
 					jwtPluginOptions,
 					resolvedKey,
+					client.idTokenSignedResponseAlg === "HS256"
+						? undefined
+						: (client.idTokenSignedResponseAlg ?? undefined),
 					{
 						iss: plan.issuer,
 						aud: client.clientId,

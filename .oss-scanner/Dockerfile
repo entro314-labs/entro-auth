@@ -10,7 +10,7 @@ ENV CI=true \
     PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
     TURBO_TELEMETRY_DISABLED=1
 
-RUN corepack enable
+RUN npm install -g pnpm
 
 WORKDIR /src
 COPY . .

@@ -6,7 +6,7 @@ import { symmetricDecrypt } from "../../crypto";
 import {
 	getDefaultKeyAlg,
 	getJwksAdapter,
-	getStoredKeyAlg,
+	getKeyAlg,
 	runtimeSupportsMlDsa,
 } from "./adapter";
 import type { JWSAlgorithms, JwtOptions, ResolvedSigningKey } from "./types";
@@ -129,15 +129,13 @@ export async function resolveSigningKey(
 		}
 		if (overrides.signingAlgorithm !== undefined) {
 			// Legacy rows persisted before the `alg` column existed have
-			// `alg: null` and inherit `keyPairConfig.alg` per schema.ts. Mirror
-			// the same fallback adapter.getLatestKeyByAlg uses so a pinned
-			// (kid, alg) pair where the row matches the configured default
-			// algorithm doesn't spuriously throw.
-			const configAlg = getStoredKeyAlg(options);
-			const effectiveAlg = key.alg ?? configAlg;
-			if (effectiveAlg !== overrides.signingAlgorithm) {
+			// `alg: null`. Mirror the lookup adapter.getLatestKeyByAlg uses so
+			// a pinned (kid, alg) pair matching the row's own key doesn't
+			// spuriously throw.
+			const keyAlg = getKeyAlg(key, options);
+			if (keyAlg !== overrides.signingAlgorithm) {
 				throw new EntroAuthError(
-					`signJWT: signingKeyId "${overrides.signingKeyId}" has alg "${key.alg ?? `unset (inherits keyPairConfig.alg "${configAlg}")`}" but signingAlgorithm was set to "${overrides.signingAlgorithm}".`,
+					`signJWT: signingKeyId "${overrides.signingKeyId}" has alg "${keyAlg}" but signingAlgorithm was set to "${overrides.signingAlgorithm}".`,
 				);
 			}
 		}
@@ -207,16 +205,17 @@ export async function resolveSigningKey(
 			// through mints the primary key below. A custom `getJwks` keyring
 			// is operator-managed and may never return a minted key, so it
 			// keeps reusing its newest key.
+			const latestAlg = latest ? getKeyAlg(latest, options) : undefined;
 			const mintedForPinning =
 				!options?.adapter?.getJwks &&
-				latest?.alg !== undefined &&
-				latest.alg !== primaryAlg &&
-				options?.jwks?.keyPairConfigs?.some((c) => c.alg === latest.alg);
+				latestAlg !== undefined &&
+				latestAlg !== primaryAlg &&
+				options?.jwks?.keyPairConfigs?.some((c) => c.alg === latestAlg);
 			// A process on a runtime without ML-DSA cannot sign with an ML-DSA
 			// key another process minted; it mints its own primary key instead.
 			const unusableHere =
 				!options?.adapter?.getJwks &&
-				latest?.alg?.startsWith("ML-DSA-") === true &&
+				latestAlg?.startsWith("ML-DSA-") === true &&
 				!runtimeSupportsMlDsa();
 			key = mintedForPinning || unusableHere ? undefined : latest;
 		}
@@ -248,7 +247,7 @@ export async function resolveSigningKey(
 				);
 			})
 		: key.privateKey;
-	const alg = key.alg ?? getStoredKeyAlg(options);
+	const alg = getKeyAlg(key, options);
 	const privateKey = await importJWK(JSON.parse(privateWebKey), alg);
 	return { alg, kid: key.id, privateKey };
 }
