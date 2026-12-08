@@ -1,4 +1,4 @@
-import { randomBytes, scrypt } from "node:crypto";
+import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { hex } from "./hex";
 
 const config = {
@@ -43,5 +43,10 @@ export async function verifyPassword(
 		throw new Error("Invalid password hash");
 	}
 	const targetKey = await generateKey(password, salt);
-	return hex.encode(targetKey) === key;
+	const actual = new TextEncoder().encode(hex.encode(targetKey));
+	const expected = new TextEncoder().encode(key);
+	if (actual.byteLength !== expected.byteLength) {
+		return false;
+	}
+	return timingSafeEqual(actual, expected);
 }
