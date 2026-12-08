@@ -5,39 +5,9 @@ import {
 } from "@entro314labs/entro-auth-core/error";
 import { generateId } from "@entro314labs/entro-auth-core/utils/id";
 import { getSessionDefaultFields } from "../db/schema";
-import type { Session, User } from "../types";
+import type { ActorSession } from "../utils/actor-session";
+import { getActor, registerActor, releaseActor } from "../utils/actor-session";
 import { getDate } from "../utils/date";
-
-/** The session a call made through `auth.api.$asUser` runs under. */
-export type ActorSession = {
-	session: Session & Record<string, unknown>;
-	user: User & Record<string, unknown>;
-};
-
-/**
- * The actor sessions of the calls running now, by token.
- *
- * Only {@link withAsUser} adds to it, and only for as long as its call runs.
- * The token is random and never stored, so a request cannot name one: an HTTP
- * request cannot make itself an actor. It is keyed by the token, not the
- * object, because the context a call runs in can be copied on its way.
- */
-const actors = new Map<string, ActorSession>();
-
-/**
- * Whether a session is one that `$asUser` made for a call, in which no person
- * signed in.
- *
- * Endpoints that need proof that a person is present (a fresh session, or the
- * session read again from the store) refuse it.
- */
-export function isActorSession(session: object): boolean {
-	return (
-		"token" in session &&
-		typeof session.token === "string" &&
-		actors.has(session.token)
-	);
-}
 
 /**
  * The actor a call was given by `$asUser`, read from the `context` it passes
@@ -52,7 +22,7 @@ export function readActor(context: unknown): ActorSession | null {
 	const session = actor.session;
 	if (typeof session !== "object" || session === null) return null;
 	if (!("token" in session) || typeof session.token !== "string") return null;
-	const known = actors.get(session.token);
+	const known = getActor(session.token);
 	// The very object $asUser made, not one that names its token.
 	return known === actor ? known : null;
 }
@@ -85,7 +55,7 @@ async function createActor(
 		},
 		user,
 	};
-	actors.set(actor.session.token, actor);
+	registerActor(actor);
 	return actor;
 }
 
@@ -117,7 +87,7 @@ export function withAsUser(
 						context: { session: actor },
 					});
 				} finally {
-					actors.delete(actor.session.token);
+					releaseActor(actor);
 				}
 			};
 		}

@@ -24,6 +24,7 @@ import {
 } from "../crypto/jwt";
 import { parseUserOutput } from "../db/schema";
 import type { Session, User } from "../types";
+import { isActorSession } from "../utils/actor-session";
 import { getDate } from "../utils/date";
 import { isPromise } from "../utils/is-promise";
 import { sec } from "../utils/time";
@@ -163,6 +164,11 @@ export async function setCookieCache(
 	dontRememberMe: boolean,
 ) {
 	if (!ctx.context.options.session?.cookieCache?.enabled) {
+		return;
+	}
+	// The session of a call made through `auth.api.$asUser` lives for that
+	// call only, and no person signed in to it: it never goes into a cookie.
+	if (isActorSession(session.session)) {
 		return;
 	}
 
@@ -369,6 +375,11 @@ export async function setSessionCookie(
 	dontRememberMe?: boolean | undefined,
 	overrides?: Partial<CookieOptions> | undefined,
 ) {
+	// The session of a call made through `auth.api.$asUser` lives for that
+	// call only, and no person signed in to it: it never goes into a cookie.
+	if (isActorSession(session.session)) {
+		return;
+	}
 	const dontRememberMeCookie = await ctx.getSignedCookie(
 		ctx.context.authCookies.dontRememberToken.name,
 		ctx.context.secret,

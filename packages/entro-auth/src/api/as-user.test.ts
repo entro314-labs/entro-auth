@@ -108,6 +108,31 @@ describe("auth.api.$asUser", async () => {
 		expect(own?.session.userId).toBe(user.id);
 	});
 
+	it("never sets a cookie for the session it acts in", async () => {
+		const { headers: answered } = await auth.api
+			.$asUser(user.id)
+			.updateUser({ body: { name: "Renamed" }, returnHeaders: true });
+		expect(answered.getSetCookie()).toEqual([]);
+		const own = await auth.api.getSession({ headers });
+		expect(own?.user.name).toBe("Renamed");
+	});
+
+	it("keeps a change to the current session for that call only", async () => {
+		const { headers: answered, response } = await auth.api
+			.$asUser(user.id)
+			.setActiveOrganization({
+				body: { organizationId: created.id },
+				returnHeaders: true,
+			});
+		expect(response?.id).toBe(created.id);
+		expect(answered.getSetCookie()).toEqual([]);
+		const next = await auth.api.$asUser(user.id).getSession({});
+		expect(next?.session.activeOrganizationId ?? null).toBeNull();
+		const organizations = await auth.api.$asUser(user.id).listOrganizations();
+		// @ts-expect-error: the answer keeps the endpoint's type
+		expect(organizations[0]?.notAField).toBeUndefined();
+	});
+
 	it("refuses an unknown user", async () => {
 		const error = await rejection(
 			auth.api.$asUser("missing-user").listOrganizations(),

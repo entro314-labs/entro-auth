@@ -25,10 +25,10 @@ import {
 import { getSessionQuerySchema } from "../../cookies/session-store";
 import { parseSessionOutput, parseUserOutput } from "../../db";
 import type { Prettify, Session, User } from "../../types";
+import { isActorSession } from "../../utils/actor-session";
 import { getDate } from "../../utils/date";
 import { isAPIError } from "../../utils/is-api-error";
 import { checkPassword } from "../../utils/password";
-import { isActorSession } from "../as-user";
 import { getShouldSkipSessionRefresh } from "../state/should-session-refresh";
 
 export const getSession = <Option extends EntroAuthOptions>() =>
