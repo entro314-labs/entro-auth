@@ -1,11 +1,12 @@
 import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import type { GenerateKeyPairOptions } from "jose";
 import { exportJWK, generateKeyPair } from "jose";
 import { symmetricEncrypt } from "../../crypto";
 import type { TimeString } from "../../utils/time";
 import { sec } from "../../utils/time";
 import { CLASSICAL_JWK_ALG, getDefaultKeyAlg, getJwksAdapter } from "./adapter";
-import type { Jwk, JwtOptions, MlDsaAlgorithm } from "./types";
+import type { JWKOptions, Jwk, JwtOptions, MlDsaAlgorithm } from "./types";
 
 const ML_DSA_ALGORITHMS = [
 	"ML-DSA-44",
@@ -70,13 +71,16 @@ export async function generateExportedKeyPair(
 	options?: JwtOptions | undefined,
 ) {
 	const defaultAlg = getDefaultKeyAlg(options);
-	const { alg, ...cfg } =
+	const keyPairConfig: JWKOptions & GenerateKeyPairOptions =
 		options?.jwks?.keyPairConfig ??
 		(defaultAlg === CLASSICAL_JWK_ALG
 			? { alg: defaultAlg, crv: "Ed25519" }
 			: { alg: defaultAlg });
+	const { alg, ...cfg } = keyPairConfig;
 	const { publicKey, privateKey } = await generateKeyPair(alg, {
 		...cfg,
+		// 128-bit security. 2048-bit keys give 112.
+		modulusLength: keyPairConfig.modulusLength ?? 3072,
 		extractable: true,
 	});
 

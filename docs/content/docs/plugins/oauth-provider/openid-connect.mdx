@@ -46,7 +46,7 @@ oauthProvider({
 
 Every value in `scopes_supported` must also be in `scopes`, or the plugin fails at startup. `claims_supported` replaces the default list (`sub`, `iss`, `aud`, `exp`, `iat`, `sid`, `scope`, `azp`, plus the `profile` and `email` claims when those scopes are configured), so repeat the defaults you still want. List every claim your custom claim functions add, so clients know to expect it. Clients can request through `claims.userinfo` only the names in this list.
 
-`token_endpoint_auth_methods_supported` replaces the derived list in both discovery documents, so list every method you want clients to see. Unset, `none` appears only when `allowUnauthenticatedClientRegistration` is `true` or an extension contributes client discovery. A provider that keeps registration protected but accepts public clients you create yourself would otherwise omit `none`, and clients that follow [RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414#section-2) would conclude that public clients are unsupported. Include `none` to say otherwise. Every listed method must be one the server supports, including methods that a companion plugin adds through `extendOAuthProvider`. The list cannot be empty or repeat a method, or the plugin fails at startup. An unsupported method throws when discovery metadata is built. The option changes only what discovery advertises: it does not change which clients the token endpoint accepts, it does not open `/oauth2/register`, and it leaves the introspection and revocation lists unchanged.
+`token_endpoint_auth_methods_supported` replaces the derived list in both discovery documents, so list every method you want clients to see. Unset, `none` appears only when `allowUnauthenticatedClientRegistration` is `true` or an extension contributes client discovery. A provider that keeps registration protected but accepts public clients you create yourself would otherwise omit `none`, and clients that follow [RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414#section-2) would conclude that public clients are unsupported. Include `none` to say otherwise. Every listed method must be one the server supports, including methods that a companion plugin adds through `extendOAuthProvider`. The list cannot be empty or repeat a method, or the plugin fails at startup. An unsupported method throws when discovery metadata is built. The option changes only what discovery advertises: it does not change which clients the token endpoint accepts, it does not open `/oauth2/register`, and it leaves the introspection list unchanged. The revocation list includes `none` exactly when this list does.
 
 Entro Auth advertises `acr_values_supported` from `authenticationContext.acrValuesSupported`, which defaults to `["0"]`. In OIDC Core, `"0"` means the authentication did not meet ISO/IEC 29115 level 1. To assert other classes, see [Authentication context](#authentication-context).
 
@@ -72,6 +72,20 @@ When an extension also contributes claims, see [Claim precedence](/docs/plugins/
 By default, ID tokens carry `acr: "0"`, meaning the authentication did not meet ISO/IEC 29115 level 1 ([OIDC Core §2](https://openid.net/specs/openid-connect-core-1_0.html#IDToken)), and no `amr`. To assert other values, see [Authentication context](#authentication-context).
 
 With `disableJwtPlugin: true`, ID tokens are signed with `HS256` using the client secret, so public clients get no ID token. See [Without the JWT plugin](/docs/plugins/oauth-provider/tokens#without-the-jwt-plugin). The OpenID configuration then omits `jwks_uri`, because there are no keys to publish, and lists `["HS256"]` in `id_token_signing_alg_values_supported`. [OIDC Discovery §3](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderMetadata) marks `jwks_uri` as required.
+
+## ID token signing algorithm
+
+ID tokens are signed with the JWT plugin's primary key, set by `jwks.keyPairConfig.alg` (EdDSA by default). A client can choose another algorithm with `id_token_signed_response_alg` ([OIDC Registration §2](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata)) through dynamic registration, `adminCreateOAuthClient`, or a client update. The value must appear in `id_token_signing_alg_values_supported`, which lists the primary algorithm and every algorithm in `jwks.keyPairConfigs`. Other values return `invalid_client_metadata`.
+
+```ts title="auth.ts"
+jwt({
+  jwks: {
+    keyPairConfigs: [{ alg: "RS256" }], // [!code highlight]
+  },
+})
+```
+
+The provider creates a key for an additional algorithm the first time it signs with it. A client's registered algorithm signs its ID tokens and back-channel logout tokens, and `at_hash` uses the digest for that algorithm. A custom `jwt.sign` callback receives the algorithm as `signingAlgorithm` in its third argument and must sign with it. Clients that omit the field keep the primary key.
 
 ## Authentication context
 

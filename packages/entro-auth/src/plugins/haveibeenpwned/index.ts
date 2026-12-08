@@ -1,5 +1,5 @@
 import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
-import { getCurrentAuthEndpointContext } from "@entro314labs/entro-auth-core/context";
+import { tryGetCurrentAuthEndpointContext } from "@entro314labs/entro-auth-core/context";
 import { defineErrorCodes } from "@entro314labs/entro-auth-core/utils/error-codes";
 import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import { entroFetch } from "@entro314labs/entro-auth-fetch";
@@ -139,8 +139,8 @@ export const haveIBeenPwned = (options?: HaveIBeenPwnedOptions | undefined) => {
 						async hash(password) {
 							if (options?.enabled === false) return originalHash(password);
 
-							const c = getCurrentAuthEndpointContext();
-							if (!c.path || !paths.includes(c.path)) {
+							const c = tryGetCurrentAuthEndpointContext();
+							if (!c?.path || !paths.includes(c.path)) {
 								return originalHash(password);
 							}
 							await rejectCompromisedPassword(

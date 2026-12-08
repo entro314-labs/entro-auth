@@ -4,8 +4,9 @@ import type {
 } from "@entro314labs/entro-auth-core";
 import { getCurrentAdapter } from "@entro314labs/entro-auth-core/context";
 import type { DBAdapter } from "@entro314labs/entro-auth-core/db/adapter";
+import type { JWK } from "jose";
 import { generateKeyPair } from "jose";
-import type { Jwk, JwtOptions } from "./types";
+import type { JWSAlgorithms, Jwk, JwtOptions } from "./types";
 
 /**
  * The classical algorithm: new keys use it on a runtime without ML-DSA, and
@@ -62,6 +63,33 @@ export function getDefaultKeyAlg(options?: JwtOptions | undefined) {
  */
 export function getStoredKeyAlg(options?: JwtOptions | undefined) {
 	return options?.jwks?.keyPairConfig?.alg ?? CLASSICAL_JWK_ALG;
+}
+
+const ALG_BY_CURVE: Record<string, JWSAlgorithms> = {
+	Ed25519: "EdDSA",
+	"P-256": "ES256",
+	"P-384": "ES384",
+	"P-521": "ES512",
+};
+
+/**
+ * Algorithm a stored key signs with. Rows saved before the `alg` column carry
+ * it in the key itself, except RSA keys, which fit both RS256 and PS256 and
+ * fall back to {@link getStoredKeyAlg}.
+ */
+export function getKeyAlg(key: Jwk, options?: JwtOptions | undefined) {
+	if (key.alg) return key.alg;
+	const jwk: JWK = JSON.parse(key.publicKey);
+	if (
+		jwk.kty === "AKP" &&
+		(jwk.alg === "ML-DSA-44" ||
+			jwk.alg === "ML-DSA-65" ||
+			jwk.alg === "ML-DSA-87")
+	) {
+		return jwk.alg;
+	}
+	const curveAlg = jwk.crv ? ALG_BY_CURVE[jwk.crv] : undefined;
+	return curveAlg ?? getStoredKeyAlg(options);
 }
 
 /**
@@ -166,10 +194,9 @@ export const getJwksAdapter = (
 						model: "jwks",
 					});
 			if (!candidates) return undefined;
-			const configAlg = getStoredKeyAlg(options);
 			const now = new Date();
 			return candidates
-				.filter((k) => k.alg === alg || (k.alg == null && configAlg === alg))
+				.filter((k) => getKeyAlg(k, options) === alg)
 				.filter((k) => !k.expiresAt || k.expiresAt > now)
 				.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
 		},

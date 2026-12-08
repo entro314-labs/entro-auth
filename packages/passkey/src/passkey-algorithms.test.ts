@@ -102,3 +102,30 @@ describe("passkey algorithms", () => {
 		expect(added.error).toBeNull();
 	});
 });
+
+/**
+ * @see https://github.com/better-auth/better-auth/pull/13123
+ */
+describe("passkey registration.algorithms validation", () => {
+	it.for([
+		{ name: "an empty list", algorithms: [], message: "must list one or more" },
+		{
+			name: "an unknown algorithm",
+			algorithms: [-8, 12345],
+			message: "unsupported: 12345",
+		},
+		{
+			name: "a repeated algorithm",
+			algorithms: [-8, -7, -8],
+			message: "must not repeat",
+		},
+	])("refuses $name when the plugin is created", ({ algorithms, message }) => {
+		expect(() => passkey({ registration: { algorithms } })).toThrow(message);
+	});
+
+	it("accepts ES384, which the verifier supports but the default list leaves out", () => {
+		expect(() =>
+			passkey({ registration: { algorithms: [-35, -7] } }),
+		).not.toThrow();
+	});
+});

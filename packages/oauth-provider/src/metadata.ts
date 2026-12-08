@@ -29,6 +29,23 @@ import type {
 } from "./types/oauth";
 import { getAuthEndpointUrl, getJwtPlugin } from "./utils";
 
+/**
+ * Algorithms the provider can sign ID tokens with: the JWT plugin's primary
+ * `keyPairConfig.alg` plus every algorithm in `keyPairConfigs`, whose keys are
+ * created on first use. Without the JWT plugin, ID tokens use HS256 with the
+ * client secret.
+ */
+export function getIdTokenSigningAlgorithms(
+	opts: OAuthOptions<Scope[]>,
+	jwtPluginOptions: JwtOptions | undefined,
+): JWSAlgorithms[] | ["HS256"] {
+	if (opts.disableJwtPlugin) return ["HS256"];
+	// Every algorithm the plugin can sign with: the primary algorithm, EdDSA
+	// beside a defaulted ML-DSA-65, and every alg declared in keyPairConfigs[]
+	// (lazy-minted on demand for per-resource and per-client pins).
+	return getSigningAlgorithms(jwtPluginOptions) as JWSAlgorithms[];
+}
+
 export function authServerMetadata(
 	ctx: GenericEndpointContext,
 	opts?: JwtOptions,
@@ -47,6 +64,15 @@ export function authServerMetadata(
 	// Back-channel logout requires a verifiable Logout Token, which depends on
 	// the JWT plugin's JWKS. Advertise support only when the plugin is enabled.
 	const backchannelSupported = !overrides?.jwt_disabled;
+	const tokenEndpointAuthMethods: TokenEndpointAuthMethod[] =
+		overrides?.token_endpoint_auth_methods_supported ?? [
+			...(overrides?.public_client_supported
+				? (["none"] satisfies TokenEndpointAuthMethod[])
+				: []),
+			"client_secret_basic",
+			"client_secret_post",
+			"private_key_jwt",
+		];
 	const metadata: AuthServerMetadata = {
 		scopes_supported: overrides?.scopes_supported,
 		issuer: validateIssuerUrl(opts?.jwt?.issuer ?? baseURL),
@@ -72,15 +98,7 @@ export function authServerMetadata(
 			"client_credentials",
 			"refresh_token",
 		],
-		token_endpoint_auth_methods_supported:
-			overrides?.token_endpoint_auth_methods_supported ?? [
-				...(overrides?.public_client_supported
-					? (["none"] satisfies TokenEndpointAuthMethod[])
-					: []),
-				"client_secret_basic",
-				"client_secret_post",
-				"private_key_jwt",
-			],
+		token_endpoint_auth_methods_supported: tokenEndpointAuthMethods,
 		token_endpoint_auth_signing_alg_values_supported: [
 			...getClientAssertionSigningAlgorithms(),
 		],
@@ -93,12 +111,16 @@ export function authServerMetadata(
 		introspection_endpoint_auth_signing_alg_values_supported: [
 			...getClientAssertionSigningAlgorithms(),
 		],
-		revocation_endpoint_auth_methods_supported:
-			overrides?.endpoint_auth_methods_supported ?? [
+		revocation_endpoint_auth_methods_supported: [
+			...(tokenEndpointAuthMethods.includes("none")
+				? (["none"] satisfies TokenEndpointAuthMethod[])
+				: []),
+			...(overrides?.endpoint_auth_methods_supported ?? [
 				"client_secret_basic",
 				"client_secret_post",
 				"private_key_jwt",
-			],
+			]),
+		],
 		revocation_endpoint_auth_signing_alg_values_supported: [
 			...getClientAssertionSigningAlgorithms(),
 		],
@@ -201,13 +223,10 @@ export function oidcServerMetadata(
 			? ["public", "pairwise"]
 			: ["public"],
 		acr_values_supported: getAcrValuesSupported(opts),
-		id_token_signing_alg_values_supported: (() => {
-			if (opts.disableJwtPlugin) return ["HS256" as const];
-			// Every algorithm the plugin can sign with: the primary algorithm,
-			// EdDSA beside a defaulted ML-DSA-65, and every alg declared in
-			// keyPairConfigs[] (lazy-minted on demand for per-resource pins).
-			return getSigningAlgorithms(jwtPluginOptions) as JWSAlgorithms[];
-		})(),
+		id_token_signing_alg_values_supported: getIdTokenSigningAlgorithms(
+			opts,
+			jwtPluginOptions,
+		),
 		end_session_endpoint: getAuthEndpointUrl(ctx, "/oauth2/end-session"),
 		request_parameter_supported: false,
 		request_uri_parameter_supported: false,

@@ -46,3 +46,5 @@ fapi
 hmac
 HOTP
 hotp
+cnsa
+eddsa

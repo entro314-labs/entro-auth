@@ -18,7 +18,7 @@ import {
 } from "@entro314labs/entro-auth/plugins";
 import type { Session, User } from "@entro314labs/entro-auth/types";
 import type { JWTPayload } from "jose";
-import { base64url, decodeProtectedHeader, SignJWT } from "jose";
+import { decodeProtectedHeader, SignJWT } from "jose";
 import type * as z from "zod";
 import {
 	LEVEL_0_ACR,
@@ -61,6 +61,7 @@ import {
 import type { ResolvedResourcePolicy } from "./resources";
 import { resolveResourcePolicy } from "./resources";
 import { getSupportedClaims, STANDARD_CLAIM_NAMES } from "./standard-claims";
+import { computeTokenHash, resolveTokenHashDigest } from "./token-hash";
 import {
 	authorizationCodeGrantId,
 	DEFAULT_ACCESS_TOKEN_EXPIRES_IN,
@@ -419,31 +420,6 @@ async function createJwtAccessToken(
 }
 
 /**
- * Computes an OIDC hash (at_hash, c_hash) per OIDC Core §3.1.3.6.
- * Hashes the token, takes the left half, and base64url-encodes it.
- */
-async function computeOidcHash(
-	token: string,
-	signingAlg: string,
-): Promise<string> {
-	let hashAlg: string;
-	if (signingAlg === "EdDSA") {
-		hashAlg = "SHA-512";
-	} else if (signingAlg.endsWith("384")) {
-		hashAlg = "SHA-384";
-	} else if (signingAlg.endsWith("512")) {
-		hashAlg = "SHA-512";
-	} else {
-		hashAlg = "SHA-256";
-	}
-
-	const digest = new Uint8Array(
-		await crypto.subtle.digest(hashAlg, new TextEncoder().encode(token)),
-	);
-	return base64url.encode(digest.slice(0, digest.length / 2));
-}
-
-/**
  * Creates a user id token in code_authorization with scope of 'openid'
  * and hybrid/implicit (not yet implemented) flows
  */
@@ -482,18 +458,32 @@ async function createIdToken(
 		? undefined
 		: getJwtPlugin(ctx.context).options;
 
+	// Registration accepts only algorithms the JWT plugin is configured for.
+	// Rows without a selection read back as null.
+	const registeredAlg = client.idTokenSignedResponseAlg ?? undefined;
+	const clientSigningAlg =
+		opts.disableJwtPlugin || registeredAlg === "HS256"
+			? undefined
+			: registeredAlg;
+
 	// Resolve the signing key once: used for both at_hash and signing
 	const resolvedKey =
 		!opts.disableJwtPlugin && !jwtPluginOptions?.jwt?.sign
-			? await resolveSigningKey(ctx, jwtPluginOptions)
+			? await resolveSigningKey(
+					ctx,
+					jwtPluginOptions,
+					clientSigningAlg ? { signingAlgorithm: clientSigningAlg } : undefined,
+				)
 			: undefined;
 
 	// For custom signer, alg is guaranteed set by JWT plugin init validation
 	const signingAlg = opts.disableJwtPlugin
 		? "HS256"
-		: (resolvedKey?.alg ?? jwtPluginOptions?.jwks?.keyPairConfig?.alg!);
+		: (resolvedKey?.alg ??
+			clientSigningAlg ??
+			jwtPluginOptions?.jwks?.keyPairConfig?.alg!);
 	const atHash = accessToken
-		? await computeOidcHash(accessToken, signingAlg)
+		? await computeTokenHash(accessToken, resolveTokenHashDigest(signingAlg))
 		: undefined;
 
 	const emitSid = Boolean(
@@ -547,6 +537,7 @@ async function createIdToken(
 				options: jwtPluginOptions,
 				payload,
 				resolvedKey: resolvedKey ?? undefined,
+				signingAlgorithm: clientSigningAlg,
 			});
 
 	// When using a custom jwt.sign callback, validate that the actual
@@ -557,8 +548,8 @@ async function createIdToken(
 			throw new APIError("INTERNAL_SERVER_ERROR", {
 				error_description:
 					`ID token signed with "${header.alg}" but at_hash was computed ` +
-					`for "${signingAlg}". Ensure jwt.sign uses the algorithm ` +
-					`declared in keyPairConfig.alg.`,
+					`for "${signingAlg}". Ensure jwt.sign uses the requested ` +
+					`signingAlgorithm, or keyPairConfig.alg when none is requested.`,
 				error: "server_error",
 			});
 		}
@@ -3129,6 +3120,15 @@ async function handleRefreshTokenGrant(
 				resources: resources ?? refreshToken.resources,
 			});
 		}
+		// A replay is answered with the family's revocation only when it carries a
+		// proof from the token's key; a token that leaked without the key cannot
+		// tear down the grant. Resource policy is left out so a resource changed
+		// since issuance cannot block reuse detection.
+		await resolveDpopTokenBinding(ctx, opts, {
+			client,
+			grantIssuance: { dpopBoundAccessTokensRequired: false },
+			refreshToken,
+		});
 		await invalidateRefreshFamily(
 			ctx,
 			opts,
