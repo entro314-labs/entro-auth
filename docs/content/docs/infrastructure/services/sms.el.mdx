@@ -1,0 +1,235 @@
+---
+icon: infrastructureServicesSMS
+sidebarTitle: "SMS"
+title: Υπηρεσία SMS
+description: Το Entro Auth Infrastructure παρέχει μια διαχειριζόμενη υπηρεσία SMS για την αποστολή κωδικών OTP για επαλήθευση τηλεφώνου και έλεγχο ταυτότητας δύο παραγόντων. Στείλτε κωδικούς επαλήθευσης χωρίς να διαχειρίζεστε παρόχους SMS.
+---
+
+## Επισκόπηση \[#overview]
+
+Η υπηρεσία SMS προσφέρει:
+
+* Έτοιμα πρότυπα για επαλήθευση τηλεφώνου, έλεγχο ταυτότητας δύο παραγόντων και OTP σύνδεσης
+* Αριθμούς τηλεφώνου σε μορφή E.164
+* Διαχειριζόμενη παράδοση
+
+<Callout type="warn">
+  Καλείτε τα `sendSMS` και `createSMSSender` μόνο από κώδικα διακομιστή. Κάνουν έλεγχο ταυτότητας με το κλειδί API του Infrastructure. Η παράδοση SMS προορίζεται μόνο για ροές ελέγχου ταυτότητας.
+</Callout>
+
+## Εγκατάσταση \[#installation]
+
+Η υπηρεσία SMS περιλαμβάνεται στο `@entro314labs/entro-auth-infra`. Εγκαταστήστε το πακέτο και ορίστε το `ENTRO_AUTH_API_KEY` όπως περιγράφεται στο [Πρώτα βήματα](/docs/infrastructure/getting-started).
+
+```ts
+import { sendSMS } from "@entro314labs/entro-auth-infra";
+```
+
+## Γρήγορη εκκίνηση \[#quick-start]
+
+```ts
+import { sendSMS } from "@entro314labs/entro-auth-infra";
+
+const result = await sendSMS({
+  to: "+1234567890",
+  code: "123456",
+  template: "phone-verification",
+});
+
+if (!result.success) {
+  console.error("Failed to send SMS:", result.error);
+}
+```
+
+Αυτές οι βοηθητικές συναρτήσεις επιστρέφουν ένα αποτέλεσμα αντί να προκαλούν εξαίρεση όταν αποτυγχάνει η παράδοση. Ελέγξτε το `result.success` όταν ο καλών χρειάζεται να ξέρει αν το μήνυμα στάλθηκε.
+
+Για να επαναχρησιμοποιήσετε τα διαπιστευτήρια σε πολλές κλήσεις:
+
+```ts
+import { createSMSSender } from "@entro314labs/entro-auth-infra";
+
+const smsSender = createSMSSender({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+});
+
+await smsSender.send({
+  to: "+1234567890",
+  code: "123456",
+  template: "two-factor",
+});
+```
+
+## Χρήση με το Entro Auth \[#use-with-entro-auth]
+
+Το `dash()` δεν στέλνει SMS για εσάς. Περάστε το `sendSMS` στο callback του plugin που ήδη λαμβάνει τον κωδικό OTP, όπως το [`phoneNumber.sendOTP`](/docs/plugins/phone-number). Κρατήστε το `sendOTP` `async` και κάντε `await` την αποστολή:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { phoneNumber } from "@entro314labs/entro-auth/plugins";
+import { sendSMS } from "@entro314labs/entro-auth-infra";
+
+export const auth = entroAuth({
+  plugins: [
+    phoneNumber({
+      sendOTP: async ({ phoneNumber, code }) => {
+        const result = await sendSMS({
+          to: phoneNumber,
+          code,
+          template: "phone-verification",
+        });
+        if (!result.success) {
+          console.error("Failed to send SMS:", result.error);
+        }
+      },
+    }),
+  ],
+});
+```
+
+<Callout type="info">
+  Σε serverless περιβάλλον, ορίστε το [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks) στο `waitUntil` της πλατφόρμας σας. Τότε το Entro Auth περνά το promise του `sendOTP` στον handler, ώστε η απόκριση HTTP να μην περιμένει την παράδοση.
+</Callout>
+
+## Διαθέσιμα πρότυπα \[#available-templates]
+
+### phone-verification \[#phone-verification]
+
+Στέλνει έναν κωδικό για την επαλήθευση αριθμού τηλεφώνου.
+
+```ts
+await sendSMS({
+  to: "+1234567890",
+  code: "123456",
+  template: "phone-verification",
+});
+```
+
+**Παράδειγμα μηνύματος:**
+
+> Your verification code is 123456. It expires in 10 minutes.
+
+### two-factor \[#two-factor]
+
+Στέλνει έναν κωδικό ελέγχου ταυτότητας δύο παραγόντων.
+
+```ts
+await sendSMS({
+  to: "+1234567890",
+  code: "123456",
+  template: "two-factor",
+});
+```
+
+**Παράδειγμα μηνύματος:**
+
+> Your two-factor authentication code is 123456. Do not share this code with anyone.
+
+### sign-in-otp \[#sign-in-otp]
+
+Στέλνει έναν κωδικό μίας χρήσης για σύνδεση χωρίς κωδικό πρόσβασης.
+
+```ts
+await sendSMS({
+  to: "+1234567890",
+  code: "123456",
+  template: "sign-in-otp",
+});
+```
+
+**Παράδειγμα μηνύματος:**
+
+> Your sign-in code is 123456. It expires in 10 minutes.
+
+### Προεπιλογή (χωρίς πρότυπο) \[#default-no-template]
+
+Αν δεν ορίσετε πρότυπο, στέλνεται ένα γενικό μήνυμα επαλήθευσης:
+
+```ts
+await sendSMS({
+  to: "+1234567890",
+  code: "123456",
+});
+```
+
+**Παράδειγμα μηνύματος:**
+
+> Your verification code is 123456.
+
+## Μορφή αριθμού τηλεφώνου \[#phone-number-format]
+
+Οι αριθμοί τηλεφώνου πρέπει να είναι σε μορφή E.164:
+
+```
++[country code][number]
+```
+
+**Παραδείγματα:**
+
+* ΗΠΑ: `+14155551234`
+* Ηνωμένο Βασίλειο: `+447911123456`
+* Γερμανία: `+4915112345678`
+* Ιαπωνία: `+819012345678`
+
+**Συνηθισμένα λάθη:**
+
+* Λείπει το πρόθεμα `+`: `14155551234` ❌
+* Περιέχει κενά: `+1 415 555 1234` ❌
+* Περιέχει παύλες: `+1-415-555-1234` ❌
+* Περιέχει παρενθέσεις: `+1 (415) 555-1234` ❌
+
+## Ρύθμιση \[#configuration]
+
+| Επιλογή      | Τύπος    | Περιγραφή                                                                                                            |
+| ------------ | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `apiKey`     | `string` | Το κλειδί API σας. Αν λείπει, χρησιμοποιείται το `ENTRO_AUTH_API_KEY`.                                               |
+| `apiUrl`     | `string` | Το URL του API του Entro Auth Infrastructure. Προεπιλογή: `https://dash.auth.entro314.com`                           |
+| `apiOptions` | `object` | Επιλογές του HTTP client. Δέχεται `timeout?: number` (ms, προεπιλογή `3000`) και `headers?: Record<string, string>`. |
+| `apiTimeout` | `number` | Παρωχημένο ψευδώνυμο του `apiOptions.timeout`.                                                                       |
+
+Περάστε αυτό το αντικείμενο στο `createSMSSender` ή ως δεύτερο όρισμα στο `sendSMS`. Αν παραλείψετε το `apiKey` ή το `apiUrl`, ο client διαβάζει τα `ENTRO_AUTH_API_KEY` και `ENTRO_AUTH_API_URL`.
+
+## Αναφορά API \[#api-reference]
+
+### sendSMS \[#sendsms]
+
+```ts
+async function sendSMS(
+  options: SendSMSOptions,
+  config?: SMSConfig
+): Promise<SendSMSResult>
+```
+
+| Ιδιότητα   | Τύπος           | Υποχρεωτικό | Περιγραφή                                                                                                                                                                                                          |
+| ---------- | --------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `to`       | `string`        | Ναι         | Αριθμός τηλεφώνου σε μορφή E.164                                                                                                                                                                                   |
+| `code`     | `string`        | Ναι         | Ο κωδικός OTP που θα σταλεί                                                                                                                                                                                        |
+| `template` | `SMSTemplateId` | Όχι         | `phone-verification`, `two-factor` ή `sign-in-otp`. Παραλείψτε το για γενικό μήνυμα επαλήθευσης.                                                                                                                   |
+| `clientIp` | `string`        | Όχι         | Η IP του τελικού χρήστη για τα όρια κατάχρησης. Παραλείψτε την στα callbacks του Entro Auth. Αν στέλνετε εκτός αιτήματος, περάστε μόνο μια IP που προσδιόρισε ο διακομιστής σας, ποτέ μια τιμή που έδωσε ο client. |
+
+### createSMSSender \[#createsmssender]
+
+```ts
+const smsSender = createSMSSender(config?: SMSConfig);
+
+await smsSender.send(options);
+```
+
+### Αποτελέσματα \[#results]
+
+```ts
+interface SendSMSResult {
+  success: boolean;
+  messageId?: string;
+  error?: string;
+}
+```
+
+Αντιμετωπίστε το `error` ως αδιαφανή συμβολοσειρά.
+
+## Απαιτήσεις πακέτου \[#plan-requirements]
+
+| Λειτουργία     | Starter | Pro | Business | Enterprise |
+| -------------- | ------- | --- | -------- | ---------- |
+| SMS συναλλαγών | -       | Ναι | Ναι      | Ναι        |
+
+Τα SMS συναλλαγών είναι διαθέσιμα στα πακέτα Pro και ανώτερα.

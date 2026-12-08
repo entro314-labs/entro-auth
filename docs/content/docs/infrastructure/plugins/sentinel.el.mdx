@@ -1,0 +1,668 @@
+---
+icon: infrastructurePluginsSentinel
+sidebarTitle: "Sentinel"
+title: Plugin ασφαλείας (sentinel)
+description: Το plugin `sentinel()` παρέχει ολοκληρωμένη ασφάλεια και προστασία από κατάχρηση για το σύστημα ελέγχου ταυτότητάς σας. Ανιχνεύει και αποτρέπει διάφορους τύπους επιθέσεων, όπως επιθέσεις credential stuffing, αδύνατη μετακίνηση (impossible travel), κατάχρηση δωρεάν δοκιμαστικής περιόδου και άλλους.
+---
+
+## Εγκατάσταση \[#installation]
+
+```tsx
+import { entroAuth } from "@entro314labs/entro-auth";
+import { sentinel } from "@entro314labs/entro-auth-infra";
+
+export const auth = entroAuth({
+  plugins: [
+    sentinel({
+      security: {
+        // Configure security features here
+      },
+    }),
+  ],
+});
+```
+
+## Επιλογές ρύθμισης \[#configuration-options]
+
+### SentinelOptions \[#sentineloptions]
+
+| Επιλογή           | Τύπος                  | Περιγραφή                                                                                                                                                                                                                                                             |
+| ----------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apiUrl`          | `string`               | Το URL του API της υποδομής Entro Auth. Προεπιλογή: `https://dash.auth.entro314.com`                                                                                                                                                                                  |
+| `kvUrl`           | `string`               | Το URL της υποδομής αναγνώρισης του Entro Auth. Προεπιλογή: `https://kv.auth.entro314.com`                                                                                                                                                                            |
+| `apiKey`          | `string`               | Το κλειδί API σας για τον έλεγχο ταυτότητας. Αν λείπει, χρησιμοποιείται το `ENTRO_AUTH_API_KEY` από το περιβάλλον.                                                                                                                                                    |
+| `apiOptions`      | `object`               | Επιλογές HTTP για το Dash API. Δέχεται `timeout?: number` (ms, προεπιλογή `3000`) και `headers?: Record<string, string>`.                                                                                                                                             |
+| `kvOptions`       | `object`               | Επιλογές HTTP για το KV. Δέχεται `timeout?: number` (ms, προεπιλογή `1000`), `retry?: { attempts?: number; baseDelay?: number; maxDelay?: number }` και `headers?: Record<string, string>`.                                                                           |
+| `apiTimeout`      | `number`               | Παρωχημένο ψευδώνυμο του `apiOptions.timeout`.                                                                                                                                                                                                                        |
+| `kvTimeout`       | `number`               | Παρωχημένο ψευδώνυμο του `kvOptions.timeout`.                                                                                                                                                                                                                         |
+| `sentinelHeaders` | `"legacy" \| "modern"` | Οι κεφαλίδες πρόκλησης PoW που γράφει ο διακομιστής. Το `"modern"` γράφει επιπλέον τις `X-Sentinel-PoW-*` και δεν αλλάζει την ανάγνωση του identify. Δεν χρειάζεται να ταιριάζει με τον client. Δείτε τις [Κεφαλίδες πρωτοκόλλου](#protocol-headers-sentinelheaders). |
+| `security`        | `SecurityOptions`      | Ρύθμιση των λειτουργιών ασφαλείας.                                                                                                                                                                                                                                    |
+
+### SecurityOptions \[#securityoptions]
+
+```ts
+interface SecurityOptions {
+  unknownDeviceNotification?: boolean;
+  credentialStuffing?: CredentialStuffingConfig;
+  impossibleTravel?: ImpossibleTravelConfig;
+  geoBlocking?: GeoBlockingConfig;
+  botBlocking?: boolean | { action: SecurityAction };
+  suspiciousIpBlocking?: boolean | { action: SecurityAction };
+  velocity?: VelocityConfig;
+  freeTrialAbuse?: FreeTrialAbuseConfig;
+  compromisedPassword?: CompromisedPasswordConfig;
+  emailValidation?: EmailValidationConfig;
+  emailNormalization?: { enabled?: boolean };
+  staleUsers?: StaleUsersConfig;
+  challengeDifficulty?: number;
+}
+
+type SecurityAction = "log" | "challenge" | "block";
+```
+
+## Λειτουργίες ασφαλείας \[#security-features]
+
+### Προστασία από επιθέσεις credential stuffing \[#credential-stuffing-protection]
+
+Ανιχνεύει και μπλοκάρει επιθέσεις credential stuffing παρακολουθώντας τις αποτυχημένες απόπειρες σύνδεσης ανά επισκέπτη.
+
+```ts
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  security: {
+    credentialStuffing: {
+      enabled: true,
+      action: "challenge", // optional default action; thresholds still drive challenge vs block
+      thresholds: {
+        challenge: 3,  // Issue PoW challenge after 3 failures
+        block: 5,      // Block after 5 failures
+      },
+      windowSeconds: 3600,     // 1 hour window
+      cooldownSeconds: 900,    // 15 minute cooldown after block
+    },
+  },
+}),
+```
+
+**Πώς λειτουργεί:**
+
+1. Παρακολουθεί τις αποτυχημένες απόπειρες σύνδεσης ανά αναγνωριστικό επισκέπτη (visitor ID)
+2. Μόλις φτάσει το κατώφλι πρόκλησης, εκδίδει μια πρόκληση (challenge) Proof-of-Work
+3. Μόλις φτάσει το κατώφλι αποκλεισμού, αποκλείει τον επισκέπτη εντελώς
+4. Μηδενίζει αυτόματα τις αποτυχημένες απόπειρες μετά από επιτυχή σύνδεση
+
+### Ανίχνευση αδύνατης μετακίνησης (impossible travel) \[#impossible-travel-detection]
+
+Ανιχνεύει συνδέσεις από γεωγραφικά απομακρυσμένες τοποθεσίες σε αδύνατα σύντομο χρονικό διάστημα.
+
+```ts
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  security: {
+    impossibleTravel: {
+      enabled: true,
+      maxSpeedKmh: 1000,    // Max realistic travel speed
+      action: "challenge",  // "log", "challenge", or "block"
+    },
+  },
+}),
+```
+
+**Παράδειγμα:** Αν ένας χρήστης συνδεθεί από τη Νέα Υόρκη και 30 λεπτά αργότερα από το Τόκιο, η σύνδεση επισημαίνεται ως αδύνατη μετακίνηση (θα απαιτούσε ταχύτητα μεγαλύτερη από 1.000 km/h).
+
+### Αποτροπή κατάχρησης δωρεάν δοκιμαστικής περιόδου \[#free-trial-abuse-prevention]
+
+Εμποδίζει τους χρήστες να δημιουργούν πολλούς λογαριασμούς για να εκμεταλλεύονται τις δωρεάν δοκιμαστικές περιόδους, με χρήση αποτυπώματος (fingerprint) συσκευής.
+
+```ts
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  security: {
+    freeTrialAbuse: {
+      enabled: true,
+      thresholds: {
+        challenge: 2,
+        block: 3,
+      },
+      maxAccountsPerVisitor: 3,
+      retentionSeconds: 90 * 24 * 60 * 60, // optional; default 90 days
+      action: "block",
+    },
+  },
+}),
+```
+
+**Πώς λειτουργεί:**
+
+1. Παρακολουθεί τις δημιουργίες λογαριασμών ανά αποτύπωμα επισκέπτη
+2. Όταν ξεπεραστεί το κατώφλι, μπλοκάρει τη δημιουργία νέων λογαριασμών
+3. Χρήσιμο για την αποτροπή κατάχρησης του δωρεάν πακέτου
+
+Το `retentionSeconds` καθορίζει πόσο διατηρούνται τα κλειδιά του μητρώου εγγραφών ανά επισκέπτη (κυλιόμενο παράθυρο). Η προεπιλογή είναι 90 ημέρες· η πλατφόρμα περιορίζει τις τιμές μεταξύ 1 και 365 ημερών.
+
+### Ανίχνευση παραβιασμένων κωδικών πρόσβασης \[#compromised-password-detection]
+
+Ελέγχει τους κωδικούς πρόσβασης στη βάση δεδομένων του HaveIBeenPwned για να εντοπίσει διαπιστευτήρια που έχουν διαρρεύσει.
+
+```ts
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  security: {
+    compromisedPassword: {
+      enabled: true,
+      action: "block",      // "log", "challenge", or "block"
+      minBreachCount: 1,    // Minimum breaches to trigger
+    },
+  },
+}),
+```
+
+**Ιδιωτικότητα:** Χρησιμοποιεί k-anonymity: στο API στέλνονται μόνο οι πρώτοι 5 χαρακτήρες του hash του κωδικού πρόσβασης, ποτέ ολόκληρος ο κωδικός.
+
+### Παρακολούθηση ανενεργών λογαριασμών \[#stale-account-monitoring]
+
+Ανιχνεύει πότε αδρανείς λογαριασμοί γίνονται ξαφνικά ενεργοί, κάτι που μπορεί να υποδηλώνει κατάληψη λογαριασμού.
+
+```ts
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  security: {
+    staleUsers: {
+      enabled: true,
+      staleDays: 90,           // Account considered stale after 90 days
+      action: "log",           // "log", "challenge", or "block"
+      notifyUser: true,        // Send email to user
+      notifyAdmin: true,       // Send email to admin
+      adminEmail: "admin@yourapp.com",
+    },
+  },
+}),
+```
+
+**Οι ειδοποιήσεις περιλαμβάνουν:**
+
+* Ώρα και τοποθεσία σύνδεσης
+* Ημέρες από την τελευταία δραστηριότητα
+* Πληροφορίες συσκευής
+
+### Γεωγραφικός αποκλεισμός \[#geo-blocking]
+
+Αποκλείστε ή στείλτε πρόκληση σε χρήστες από συγκεκριμένες χώρες.
+
+```ts
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  security: {
+    geoBlocking: {
+      allowList: ["US", "CA", "GB"],  // Only allow these countries
+      // OR
+      denyList: ["XX", "YY"],          // Block these countries
+      action: "block",                  // "challenge" or "block"
+    },
+  },
+}),
+```
+
+Χρησιμοποιήστε κωδικούς χωρών ISO 3166-1 alpha-2.
+
+### Αποκλεισμός bots \[#bot-blocking]
+
+Ανιχνεύστε και αποκλείστε αυτοματοποιημένη κίνηση από bots.
+
+```ts
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  security: {
+    botBlocking: true,
+    // OR with custom action
+    botBlocking: {
+      action: "challenge",  // "log", "challenge", or "block"
+    },
+  },
+}),
+```
+
+### Ανίχνευση ύποπτων IP \[#suspicious-ip-detection]
+
+Αποκλείστε αιτήματα από γνωστές κακόβουλες διευθύνσεις IP.
+
+```ts
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  security: {
+    suspiciousIpBlocking: true,
+    // OR with custom action
+    suspiciousIpBlocking: {
+      action: "block",
+    },
+  },
+}),
+```
+
+### Ταχύτητα / Όριο αιτημάτων \[#velocity--rate-limiting]
+
+Περιορίστε τον ρυθμό διάφορων λειτουργιών.
+
+```ts
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  security: {
+    velocity: {
+      enabled: true,
+      thresholds: {
+        challenge: 10,
+        block: 20,
+      },
+      maxSignupsPerVisitor: 5,
+      maxPasswordResetsPerIp: 10,
+      maxSignInsPerIp: 50,
+      windowSeconds: 3600,
+      action: "challenge",
+    },
+  },
+}),
+```
+
+### Επικύρωση email \[#email-validation]
+
+Αποκλείστε διευθύνσεις email μίας χρήσης και επικυρώστε τους τομείς (domains) email.
+
+```ts
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  security: {
+    emailValidation: {
+      enabled: true,
+      strictness: "medium",  // "low", "medium", or "high"
+      action: "block",
+      domainAllowlist: ["company.com", "partner.org"], // always allow these domains
+    },
+  },
+}),
+```
+
+**Επίπεδα αυστηρότητας:**
+
+* `low` - Αποκλείει μόνο γνωστούς τομείς email μίας χρήσης
+* `medium` - Ελέγχει επιπλέον για έγκυρες εγγραφές MX
+* `high` - Πρόσθετοι ευρετικοί έλεγχοι
+
+Το `domainAllowlist` παραλείπει τους ελέγχους email μίας χρήσης και τους ευρετικούς ελέγχους για τους τομείς της λίστας (ακριβής αντιστοίχιση τομέα).
+
+### Κανονικοποίηση email \[#email-normalization]
+
+Το Sentinel μπορεί να κανονικοποιεί τις διευθύνσεις email πριν από την εγγραφή και τη σύνδεση, ώστε τα ψευδώνυμα και οι ιδιαιτερότητες των παρόχων να μη δημιουργούν διπλότυπους λογαριασμούς ή συνδέσεις που δεν ταιριάζουν. Η κανονικοποίηση περιλαμβάνει μετατροπή σε πεζά, αφαίρεση των ετικετών plus-addressing στους συνηθισμένους παρόχους (για παράδειγμα `user+tag@gmail.com` → `user@gmail.com`), αφαίρεση των τελειών σε διευθύνσεις τύπου Gmail και αντιστοίχιση του `googlemail.com` σε `gmail.com`.
+
+Χρησιμοποιήστε το `security.emailNormalization` όταν θέλετε να το ελέγχετε ξεχωριστά από την επικύρωση τομέων μίας χρήσης (`emailValidation`):
+
+```ts
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  security: {
+    emailValidation: {
+      enabled: false, // skip disposable / MX checks
+    },
+    emailNormalization: {
+      enabled: true, // still normalize for deduplication and consistent sign-in
+    },
+  },
+}),
+```
+
+## Κεφαλίδες πρωτοκόλλου (`sentinelHeaders`) \[#protocol-headers-sentinelheaders]
+
+Το Sentinel μεταφέρει την ταυτότητα του επισκέπτη και τις προκλήσεις PoW μέσω κεφαλίδων HTTP. Το `sentinelHeaders` επιλέγει τα ονόματα που γράφουν τα `sentinel()`, `sentinelClient()` και `sentinelNativeClient()`. Προεπιλογή: `"legacy"`. Οι ρυθμίσεις του διακομιστή και του client είναι ανεξάρτητες.
+
+| Ρόλος                   | `"legacy"` (προεπιλογή) | `"modern"`                 |
+| ----------------------- | ----------------------- | -------------------------- |
+| Αναγνωριστικό αιτήματος | `X-Request-Id`          | `X-Sentinel-Request-Id`    |
+| Αναγνωριστικό επισκέπτη | `X-Visitor-Id`          | `X-Sentinel-Visitor-Id`    |
+| Πρόκληση PoW            | `X-PoW-Challenge`       | `X-Sentinel-PoW-Challenge` |
+| Αιτία PoW               | `X-PoW-Reason`          | `X-Sentinel-PoW-Reason`    |
+| Λύση PoW                | `X-PoW-Solution`        | `X-Sentinel-PoW-Solution`  |
+
+Οι clients γράφουν μόνο αυτή την οικογένεια. Το αναγνωριστικό αιτήματος στέλνεται μόνο αφού πετύχει το identify.
+
+Ένας διακομιστής `"modern"` εξακολουθεί να στέλνει τις `X-PoW-Challenge` και `X-PoW-Reason`, και στέλνει επιπλέον τις `X-Sentinel-PoW-Challenge` και `X-Sentinel-PoW-Reason`, ώστε ένας παλαιότερος client να μπορεί να διαβάσει την πρόκληση. Αυτό δεν αλλάζει την ανάγνωση του identify ή της λύσης PoW. Ένας διακομιστής `"legacy"` στέλνει μόνο τις `X-PoW-*`.
+
+Το αναγνωριστικό επισκέπτη, η πρόκληση PoW, η αιτία PoW και η λύση PoW διαβάζονται πρώτα από τις `X-Sentinel-*` και μετά από το παλαιό όνομα. Το αναγνωριστικό αιτήματος του identify είναι αυστηρότερο: το `X-Sentinel-Request-Id` υπερισχύει ακόμη κι όταν η επιλογή του διακομιστή είναι `"legacy"`. Το `X-Request-Id` χρησιμοποιείται μόνο όταν υπάρχει το `X-Visitor-Id` και δεν υπάρχει το `X-Sentinel-Visitor-Id`. Ένα σκέτο `X-Request-Id` αγνοείται. Το ίδιο ισχύει για ένα `X-Request-Id` δίπλα σε `X-Sentinel-Visitor-Id` όταν λείπει το `X-Sentinel-Request-Id`. Ο διακομιστής τότε χειρίζεται το αίτημα ως μη αναγνωρισμένο.
+
+Αυτό αφορά μόνο clients με `sentinelHeaders: "modern"`, επειδή οι legacy clients δεν στέλνουν ποτέ `X-Sentinel-Request-Id`. Όταν ένας modern client στέλνει `X-Sentinel-Visitor-Id` χωρίς `X-Sentinel-Request-Id`, ο διακομιστής δεν μπορεί να ξέρει τον λόγο. Συνήθως ο client το παρέλειψε επειδή το identify δεν έχει πετύχει ακόμη. Ένα proxy ή CDN που απορρίπτει την κεφαλίδα έχει το ίδιο αποτέλεσμα. Αν τα αιτήματα ενός modern client εξακολουθούν να φτάνουν χωρίς `X-Sentinel-Request-Id` αφού πετύχει το identify, ελέγξτε ότι κάθε proxy και CDN μπροστά από τον διακομιστή σας την προωθεί.
+
+<Callout type="warn">
+  Proxies όπως το Envoy συχνά ορίζουν ή αντικαθιστούν το `X-Request-Id`, και ο διακομιστής δεν μπορεί να το ξεχωρίσει από την τιμή ενός legacy client. Αφήστε το εισερχόμενο `X-Request-Id` αμετάβλητο και μην προσθέτετε ένα όταν ο client το παρέλειψε. Αν το proxy το αντικαθιστά, ορίστε `sentinelHeaders: "modern"` στα `sentinelClient()` και `sentinelNativeClient()`. Η επιλογή του διακομιστή δεν το διορθώνει, και η προώθηση του αναγνωριστικού του proxy δεν είναι υποκατάστατο.
+
+  Μέχρι κάθε client να στέλνει `X-Sentinel-*`, περνάτε το `X-Request-Id` του client (χωρίς να το αντικαθιστάτε), το `X-Visitor-Id` και το `X-PoW-Solution`, καθώς και τα `X-Sentinel-Request-Id`, `X-Sentinel-Visitor-Id` και `X-Sentinel-PoW-Solution`. Ένα legacy `X-Request-Id` μετράει μόνο όταν υπάρχει και το `X-Visitor-Id`. Μην αφαιρείτε τις `X-PoW-*` ή `X-Sentinel-PoW-*` από την απόκριση και μην αντιγράφετε αναγνωριστικό του proxy στο `X-Sentinel-Request-Id`. Οι clients ίδιου origin και οι native clients δεν χρησιμοποιούν την παρακάτω λίστα CORS. Μην απενεργοποιείτε τους ελέγχους ασφαλείας για να παρακάμψετε ένα `X-Request-Id` που έχει ξαναγραφτεί.
+</Callout>
+
+```ts title="auth-client.ts"
+sentinelClient({
+  // When a proxy rewrites X-Request-Id. Independent of the server option.
+  sentinelHeaders: "modern",
+  autoSolveChallenge: true,
+})
+```
+
+```ts title="auth-client.native.ts"
+sentinelNativeClient({
+  sentinelHeaders: "modern",
+  autoSolveChallenge: true,
+})
+```
+
+```ts title="auth.ts"
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  // Optional. Dual-writes challenge headers. Does not change identify reads.
+  sentinelHeaders: "modern",
+})
+```
+
+### CORS μεταξύ διαφορετικών origins \[#cross-origin-cors]
+
+Οι εφαρμογές browser ίδιου origin και οι native clients δεν χρειάζονται CORS για αυτές τις κεφαλίδες. Οι clients browser από διαφορετικό origin χρειάζονται: δηλώστε τα **ακριβή** ονόματα. Τα `Access-Control-Allow-Headers: *` και `Access-Control-Expose-Headers: *` δεν ισχύουν για αιτήματα με διαπιστευτήρια.
+
+Επιτρέψτε τις κεφαλίδες αιτήματος που στέλνουν οι clients σας και εκθέστε (expose) τις κεφαλίδες πρόκλησης που επιστρέφει ο διακομιστής σας. Ο browser μπορεί να διαβάσει μόνο τα ονόματα που εκτίθενται, και ένας διακομιστής `"legacy"` δεν στέλνει `X-Sentinel-PoW-*`.
+
+| Ποιος γράφει           | Επιτρέπονται στο preflight (αίτημα)                                         | Εκτίθενται στην απόκριση                                                               |
+| ---------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Legacy client          | `X-Request-Id`, `X-Visitor-Id`, `X-PoW-Solution`                            | —                                                                                      |
+| Modern client          | `X-Sentinel-Request-Id`, `X-Sentinel-Visitor-Id`, `X-Sentinel-PoW-Solution` | —                                                                                      |
+| Διακομιστής `"legacy"` | —                                                                           | `X-PoW-Challenge`, `X-PoW-Reason`                                                      |
+| Διακομιστής `"modern"` | —                                                                           | `X-PoW-Challenge`, `X-PoW-Reason`, `X-Sentinel-PoW-Challenge`, `X-Sentinel-PoW-Reason` |
+
+Όσο κάποιος client browser ή ο διακομιστής είναι ακόμη `"legacy"`, επιτρέψτε και εκθέστε και τις δύο οικογένειες. Μια λίστα επιτρεπόμενων μόνο με modern ονόματα αφήνει έξω τους legacy clients browser. Αν εκθέσετε μόνο τις `X-Sentinel-PoW-*`, οι προκλήσεις ενός διακομιστή `"legacy"` μένουν κρυφές.
+
+Όταν κάθε client browser στέλνει μόνο `X-Sentinel-*`, μπορείτε να αφαιρέσετε τα legacy ονόματα από το `allowedHeaders`. Αφαιρέστε τα `X-PoW-Challenge` και `X-PoW-Reason` από το `exposedHeaders` μόνο όταν ο διακομιστής είναι `"modern"` και τα `X-Sentinel-PoW-Challenge` και `X-Sentinel-PoW-Reason` εκτίθενται ήδη.
+
+```ts
+{
+  // Your real app origin only — not "*"
+  // Both families while any browser client or the server is still "legacy".
+  origin: "https://app.example.com",
+  credentials: true,
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "X-Request-Id",
+    "X-Visitor-Id",
+    "X-PoW-Solution",
+    "X-Sentinel-Request-Id",
+    "X-Sentinel-Visitor-Id",
+    "X-Sentinel-PoW-Solution",
+  ],
+  exposedHeaders: [
+    "X-PoW-Challenge",
+    "X-PoW-Reason",
+    "X-Sentinel-PoW-Challenge",
+    "X-Sentinel-PoW-Reason",
+  ],
+}
+```
+
+<Callout type="warn">
+  Περιορίστε το CORS σε origins που ελέγχετε (δείτε τα [αξιόπιστα origins](/docs/reference/security#trusted-origins)). Μη χρησιμοποιείτε `origin: "*"` με αιτήματα με διαπιστευτήρια και μην απενεργοποιείτε τους ελέγχους origin ή CSRF για να περάσουν αυτές οι κεφαλίδες.
+</Callout>
+
+## Προκλήσεις Proof-of-Work \[#proof-of-work-challenges]
+
+Όταν ένας έλεγχος ασφαλείας καταλήγει σε ενέργεια «challenge», το Sentinel εκδίδει μια πρόκληση Proof-of-Work (PoW) που πρέπει να λύσει ο client.
+
+### Πώς λειτουργεί το PoW \[#how-pow-works]
+
+1. Ο διακομιστής εκδίδει μια κρυπτογραφική πρόκληση
+2. Ο client πρέπει να βρει μια λύση που ικανοποιεί τις απαιτήσεις δυσκολίας
+3. Η εύρεση της λύσης είναι υπολογιστικά ακριβή, αλλά η επαλήθευση είναι γρήγορη
+4. Αποτρέπει τις αυτοματοποιημένες επιθέσεις, ενώ αφήνει τους νόμιμους χρήστες να περάσουν
+
+### Δυσκολία πρόκλησης \[#challenge-difficulty]
+
+```ts
+sentinel({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  security: {
+    challengeDifficulty: 18,  // Default difficulty level
+  },
+}),
+```
+
+Μεγαλύτερη δυσκολία = περισσότεροι υπολογισμοί = πιο αργά για τους επιτιθέμενους.
+
+## Ενσωμάτωση στον client \[#client-integration]
+
+### sentinelClient() \[#sentinelclient]
+
+Το plugin του client χειρίζεται τη λήψη αποτυπώματος (fingerprint) της συσκευής και την αυτόματη επίλυση των προκλήσεων PoW.
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { sentinelClient } from "@entro314labs/entro-auth-infra/client";
+
+export const authClient = createAuthClient({
+  plugins: [
+    sentinelClient({
+      autoSolveChallenge: true,
+    }),
+  ],
+});
+```
+
+### Ρύθμιση \[#configuration]
+
+| Επιλογή               | Τύπος                           | Προεπιλογή                                                                 | Περιγραφή                                                                                                                                                                                                                                                                     |
+| --------------------- | ------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `identifyUrl`         | `string`                        | `ENTRO_AUTH_KV_URL` ή `https://kv.auth.entro314.com`                       | Το base URL του endpoint identify.                                                                                                                                                                                                                                            |
+| `identifyOptions`     | `object`                        | `{ timeout: 1000, retry: { attempts: 2, baseDelay: 400, maxDelay: 600 } }` | Χρονικό όριο HTTP και πολιτική επαναλήψεων για το identify.                                                                                                                                                                                                                   |
+| `sentinelHeaders`     | `"legacy" \| "modern"`          | `"legacy"`                                                                 | Τα ονόματα κεφαλίδων που στέλνει ο client. Το `"modern"` στέλνει μόνο `X-Sentinel-*`. Δεν χρειάζεται να ταιριάζει με τον διακομιστή. Ορίστε το στον client όταν ένα proxy ξαναγράφει το `X-Request-Id`. Δείτε τις [Κεφαλίδες πρωτοκόλλου](#protocol-headers-sentinelheaders). |
+| `autoSolveChallenge`  | `boolean`                       | `true`                                                                     | Αυτόματη επίλυση των προκλήσεων PoW.                                                                                                                                                                                                                                          |
+| `kvTimeout`           | `number`                        | `1000`                                                                     | Παρωχημένο ψευδώνυμο του `identifyOptions.timeout`.                                                                                                                                                                                                                           |
+| `onChallengeReceived` | `(reason: string) => void`      | —                                                                          | Καλείται όταν λαμβάνεται μια πρόκληση PoW.                                                                                                                                                                                                                                    |
+| `onChallengeSolved`   | `(solveTimeMs: number) => void` | —                                                                          | Καλείται μετά από επιτυχή επίλυση.                                                                                                                                                                                                                                            |
+| `onChallengeFailed`   | `(error: Error) => void`        | —                                                                          | Καλείται αν η επίλυση αποτύχει.                                                                                                                                                                                                                                               |
+
+### Αποτύπωμα browser (fingerprinting) \[#browser-fingerprinting]
+
+Ο client στέλνει ένα αναγνωριστικό επισκέπτη σε κάθε αίτημα, και ένα αναγνωριστικό αιτήματος αφού πετύχει το identify ([ονόματα κεφαλίδων](#protocol-headers-sentinelheaders)). Οι έλεγχοι ασφαλείας χρησιμοποιούν το αναγνωριστικό επισκέπτη που είναι αποθηκευμένο μαζί με την εγγραφή του identify, όχι μόνο την κεφαλίδα επισκέπτη. Αυτή την εγγραφή χρησιμοποιεί το Sentinel για:
+
+* Την ανίχνευση επιθέσεων credential stuffing
+* Την αποτροπή κατάχρησης δωρεάν δοκιμαστικής περιόδου
+* Την παρακολούθηση συσκευών
+
+### Κεφαλίδα λύσης PoW \[#pow-solution-header]
+
+Όταν η αυτόματη επίλυση είναι ενεργή, η επανάληψη του αιτήματος στέλνει τη λύση στην `X-PoW-Solution` ή στην `X-Sentinel-PoW-Solution` όταν ο client χρησιμοποιεί `"modern"`. Ο διακομιστής δέχεται οποιοδήποτε από τα δύο ονόματα.
+
+### Expo και React Native \[#expo-and-react-native]
+
+Για εφαρμογές **Expo** και **React Native**, χρησιμοποιήστε το `sentinelNativeClient` από το `@entro314labs/entro-auth-infra/native` αντί για το `@entro314labs/entro-auth-infra/client`.
+
+Για εφαρμογές **React Native**, εγκαταστήστε τις παρακάτω peer dependencies:
+
+```package-install
+@react-native-async-storage/async-storage react-native-get-random-values
+```
+
+Το `@react-native-async-storage/async-storage` είναι προαιρετικό. Αν δεν είναι εγκατεστημένο, ο client χρησιμοποιεί ένα αναγνωριστικό επισκέπτη στη μνήμη, που ισχύει μόνο για τη συγκεκριμένη συνεδρία. Για παραγωγή, εγκαταστήστε το ή περάστε ένα δικό σας `storage` (για παράδειγμα ένα secure store).
+
+#### Παράδειγμα \[#example]
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
+
+export const authClient = createAuthClient({
+  baseURL: "https://your-api.example.com",
+  plugins: [
+    dashClient(),
+    sentinelNativeClient({
+      autoSolveChallenge: true,
+    }),
+  ],
+});
+```
+
+Για εφαρμογές **Expo**, εγκαταστήστε τα παρακάτω πακέτα για πληρέστερα δεδομένα ταυτότητας της native συσκευής.
+
+<Callout type="info">
+  **Expo:** Ακολουθήστε την [ενσωμάτωση Expo](/docs/integrations/expo) πριν προσθέσετε plugins υποδομής.
+</Callout>
+
+```package-install
+expo-constants expo-device expo-crypto
+```
+
+#### Παράδειγμα \[#example-1]
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
+import * as SecureStore from "expo-secure-store";
+
+export const authClient = createAuthClient({
+  baseURL: "https://your-api.example.com",
+  plugins: [
+    expoClient({
+      scheme: "myapp",
+      storagePrefix: "myapp",
+      storage: SecureStore,
+    }),
+    dashClient(),
+    sentinelNativeClient({
+      autoSolveChallenge: true,
+    }),
+  ],
+});
+```
+
+#### Επιλογές του `sentinelNativeClient` \[#sentinelnativeclient-options]
+
+| Επιλογή               | Τύπος                           | Προεπιλογή                                                                 | Περιγραφή                                                                                                                                                                                                                                                                     |
+| --------------------- | ------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `identifyUrl`         | `string`                        | `ENTRO_AUTH_KV_URL`, μετά `https://kv.auth.entro314.com`                   | Το base URL του endpoint identify.                                                                                                                                                                                                                                            |
+| `identifyOptions`     | `object`                        | `{ timeout: 1000, retry: { attempts: 2, baseDelay: 400, maxDelay: 600 } }` | Χρονικό όριο HTTP και πολιτική επαναλήψεων για το identify.                                                                                                                                                                                                                   |
+| `sentinelHeaders`     | `"legacy" \| "modern"`          | `"legacy"`                                                                 | Τα ονόματα κεφαλίδων που στέλνει ο client. Το `"modern"` στέλνει μόνο `X-Sentinel-*`. Δεν χρειάζεται να ταιριάζει με τον διακομιστή. Ορίστε το στον client όταν ένα proxy ξαναγράφει το `X-Request-Id`. Δείτε τις [Κεφαλίδες πρωτοκόλλου](#protocol-headers-sentinelheaders). |
+| `kvTimeout`           | `number`                        | `1000`                                                                     | Παρωχημένο ψευδώνυμο του `identifyOptions.timeout`.                                                                                                                                                                                                                           |
+| `autoSolveChallenge`  | `boolean`                       | `true`                                                                     | Σε απόκριση `423` με κεφαλίδα πρόκλησης PoW, λύνει την πρόκληση και επαναλαμβάνει το αίτημα μία φορά με την κεφαλίδα λύσης.                                                                                                                                                   |
+| `onChallengeReceived` | `(reason: string) => void`      | —                                                                          | Καλείται όταν λαμβάνεται μια πρόκληση PoW.                                                                                                                                                                                                                                    |
+| `onChallengeSolved`   | `(solveTimeMs: number) => void` | —                                                                          | Καλείται μετά από επιτυχή επίλυση.                                                                                                                                                                                                                                            |
+| `onChallengeFailed`   | `(error: Error) => void`        | —                                                                          | Καλείται αν η επίλυση αποτύχει.                                                                                                                                                                                                                                               |
+| `storage`             | `{ getItem, setItem }`          | Το Async Storage, όταν είναι εγκατεστημένο                                 | Μόνιμος ασύγχρονος χώρος αποθήκευσης για σταθερό αναγνωριστικό επισκέπτη ανά εγκατάσταση.                                                                                                                                                                                     |
+
+## Συμβάντα ασφαλείας \[#security-events]
+
+Το Sentinel καταγράφει τη δραστηριότητα ασφαλείας ως συμβάντα audit:
+
+| Τύπος συμβάντος   | Περιγραφή                                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `security_check`  | Ένα συμβάν ανά προστατευόμενη ενέργεια χρήστη. Το `eventData.outcome` είναι `passed`, `challenged` ή `blocked`. Περιλαμβάνει τα `evaluatedChecks`, `triggeredBy` και `reason`. |
+| `security_signal` | Ενημερωτική λεπτομέρεια ανίχνευσης για το dashboard Security. Δεν μετράει στη χρήση ασφαλείας.                                                                                 |
+
+Αυτά τα συμβάντα εμφανίζονται στο dashboard Security και περιλαμβάνονται στα [audit logs](/docs/infrastructure/plugins/audit-logs).
+
+## Πλήρες παράδειγμα \[#complete-example]
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { sentinel } from "@entro314labs/entro-auth-infra";
+
+export const auth = entroAuth({
+  plugins: [
+    sentinel({
+      apiKey: process.env.ENTRO_AUTH_API_KEY,
+      security: {
+        // Core protections
+        credentialStuffing: {
+          enabled: true,
+          thresholds: { challenge: 3, block: 5 },
+        },
+        compromisedPassword: {
+          enabled: true,
+          action: "block",
+        },
+        emailValidation: {
+          enabled: true,
+          strictness: "medium",
+          action: "block",
+        },
+        
+        // Location-based
+        impossibleTravel: {
+          enabled: true,
+          action: "challenge",
+        },
+        geoBlocking: {
+          denyList: ["XX"],
+          action: "block",
+        },
+        
+        // Abuse prevention
+        freeTrialAbuse: {
+          enabled: true,
+          maxAccountsPerVisitor: 3,
+          action: "block",
+        },
+        velocity: {
+          enabled: true,
+          maxSignupsPerVisitor: 5,
+          action: "challenge",
+        },
+        
+        // Bot protection
+        botBlocking: { action: "challenge" },
+        suspiciousIpBlocking: { action: "block" },
+        
+        // Account monitoring
+        staleUsers: {
+          enabled: true,
+          staleDays: 90,
+          notifyUser: true,
+          notifyAdmin: true,
+          adminEmail: "security@yourapp.com",
+        },
+      },
+    }),
+  ],
+});
+```
+
+## Βέλτιστες πρακτικές \[#best-practices]
+
+1. **Ξεκινήστε με καταγραφή** - Ορίστε αρχικά τις ενέργειες σε «log», για να κατανοήσετε τα μοτίβα κίνησής σας πριν αρχίσετε να αποκλείετε.
+
+2. **Ρυθμίστε τα κατώφλια** - Κάθε εφαρμογή είναι διαφορετική. Παρακολουθείτε τα ψευδώς θετικά και προσαρμόζετε τα κατώφλια ανάλογα.
+
+3. **Χρησιμοποιήστε προκλήσεις πριν από αποκλεισμούς** - Οι προκλήσεις αφήνουν τους νόμιμους χρήστες να περάσουν, ενώ σταματούν τις αυτοματοποιημένες επιθέσεις.
+
+4. **Ενεργοποιήστε την αυτόματη επίλυση στον client** - Χρησιμοποιήστε `sentinelClient({ autoSolveChallenge: true })` στον browser ή `sentinelNativeClient({ autoSolveChallenge: true })` σε Expo / React Native.
+
+5. **Παρακολουθείτε τα συμβάντα ασφαλείας** - Ελέγχετε τακτικά το dashboard Security για να εντοπίζετε μοτίβα επιθέσεων.
+
+6. **Ρυθμίστε ειδοποιήσεις διαχειριστή** - Ενεργοποιήστε το `notifyAdmin` για κρίσιμα συμβάντα, όπως η επανενεργοποίηση ανενεργών λογαριασμών.
+
+## Αντιμετώπιση προβλημάτων \[#troubleshooting]
+
+### Προειδοποίηση για κλειδί API που λείπει \[#missing-api-key-warning]
+
+```
+[Sentinel] Missing ENTRO_AUTH_API_KEY. Security checks may fall back to allow mode.
+```
+
+Βεβαιωθείτε ότι η μεταβλητή περιβάλλοντος του κλειδιού API σας έχει οριστεί σωστά.
+
+### Οι προκλήσεις δεν λειτουργούν \[#challenges-not-working]
+
+Αν οι προκλήσεις PoW δεν λύνονται:
+
+1. Επαληθεύστε ότι χρησιμοποιείτε το σωστό plugin client: `sentinelClient()` για web (`@entro314labs/entro-auth-infra/client`) ή `sentinelNativeClient()` για Expo / React Native (`@entro314labs/entro-auth-infra/native`)
+2. Ελέγξτε ότι το `autoSolveChallenge` είναι `true`
+3. Βεβαιωθείτε ότι ο client μπορεί να φτάσει τον διακομιστή
+4. Σε σενάρια cross-origin, εκθέστε τις κεφαλίδες πρόκλησης που επιστρέφει ο διακομιστής (`X-PoW-*`, καθώς και `X-Sentinel-PoW-*` όταν ο διακομιστής είναι `"modern"`). Ακριβή ονόματα, όχι `*`. Δείτε τις [Κεφαλίδες πρωτοκόλλου](#protocol-headers-sentinelheaders).
+
+### Υψηλό ποσοστό ψευδώς θετικών \[#high-false-positive-rate]
+
+Αν αποκλείονται νόμιμοι χρήστες:
+
+1. Αυξήστε τα κατώφλια
+2. Αλλάξτε την ενέργεια από «block» σε «challenge»
+3. Ελέγξτε τα συμβάντα ασφαλείας για να εντοπίσετε μοτίβα

@@ -1,0 +1,47 @@
+---
+icon: infrastructureIntroduction
+sidebarTitle: "Εισαγωγή"
+title: Entro Auth Infrastructure
+description: Dashboard, ασφάλεια και διαχειριζόμενες υπηρεσίες επιπέδου enterprise για το Entro Auth.
+---
+
+Το Entro Auth Infrastructure είναι μια υπηρεσία επί πληρωμή που επεκτείνει το σύστημα ελέγχου ταυτότητάς σας με dashboard διαχείρισης,
+προστασία από κατάχρηση, αποστολή μηνυμάτων συναλλαγών και λειτουργίες enterprise, χωρίς να διαχειρίζεστε επιπλέον υποδομή.
+
+## Βασικές λειτουργίες \[#key-features]
+
+<Cards>
+  <Card title="Dashboard" description="Διαχειριστείτε χρήστες, οργανισμούς και συνεδρίες και δείτε αναλυτικά στοιχεία από ένα ενιαίο περιβάλλον." />
+
+  <Card title="Ασφάλεια" description="Προστασία από επιθέσεις credential stuffing, bots, email μίας χρήσης και αδύνατη μετακίνηση (impossible travel)." />
+
+  <Card title="Email & SMS" description="Στείλτε email επαλήθευσης, επαναφοράς κωδικού πρόσβασης και κωδικούς OTP με έτοιμα πρότυπα." />
+
+  <Card title="Enterprise" description="SSO/SAML, συγχρονισμός καταλόγων (SCIM), log drains και πρόσβαση στο dashboard βάσει ρόλων." />
+</Cards>
+
+Για να ξεκινήσετε, χρειάζεστε μόνο ένα plugin:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { dash } from "@entro314labs/entro-auth-infra";
+import { sentinel } from "@entro314labs/entro-auth-infra";
+
+export const auth = entroAuth({
+  plugins: [dash()],
+});
+```
+
+Δείτε τον οδηγό [Πρώτα βήματα](/docs/infrastructure/getting-started) για περισσότερες λεπτομέρειες.
+
+## Επόμενα βήματα \[#next-steps]
+
+<Cards>
+  <Card href="/docs/infrastructure/getting-started" title="Πρώτα βήματα" description="Εγκαταστήστε και ρυθμίστε το πακέτο του Infrastructure." />
+
+  <Card href="/docs/infrastructure/plugins/dashboard" title="Dashboard" description="Ρυθμίστε αναλυτικά στοιχεία, παρακολούθηση δραστηριότητας και APIs διαχείρισης." />
+
+  <Card href="/docs/infrastructure/plugins/audit-logs" title="Audit logs" description="Καταγράψτε και αναζητήστε συμβάντα ελέγχου ταυτότητας." />
+
+  <Card href="/docs/infrastructure/plugins/sentinel" title="Sentinel" description="Ενεργοποιήστε την προστασία από κατάχρηση και τους ελέγχους ασφαλείας." />
+</Cards>

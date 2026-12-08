@@ -1,0 +1,137 @@
+---
+icon: infrastructureGettingStarted
+title: Pierwsze kroki
+description: Ten przewodnik pomoże ci zintegrować Entro Auth Infrastructure z twoją aplikacją.
+---
+
+<Steps>
+  <Step>
+    ## Wymagania wstępne \[#prerequisites]
+
+    Zanim zaczniesz, upewnij się, że masz:
+
+    1. Działającą instalację [Entro Auth](/docs/installation)
+    2. Konto i klucz API z panelu [Entro Auth Infrastructure](/dashboard)
+  </Step>
+
+  <Step>
+    ## Instalacja \[#installation]
+
+    Zainstaluj pakiet `@entro314labs/entro-auth-infra`:
+
+    ```package-install
+    @entro314labs/entro-auth-infra
+    ```
+  </Step>
+
+  <Step>
+    ## Zmienne środowiskowe \[#environment-variables]
+
+    Gdy otrzymasz klucz API z panelu infrastruktury,
+    dodaj zmienną środowiskową `ENTRO_AUTH_API_KEY` do zmiennych środowiskowych swojego środowiska produkcyjnego.
+
+    ```dotenv
+    # Required: Your Entro Auth Infrastructure API key
+    ENTRO_AUTH_API_KEY=your_api_key_here
+    ```
+
+    <Callout>
+      Klucz API otrzymasz po zarejestrowaniu się i utworzeniu nowego projektu w
+      [panelu Entro Auth Infrastructure](/dashboard).
+    </Callout>
+  </Step>
+</Steps>
+
+## Konfiguracja serwera \[#server-setup]
+
+### Podstawowa konfiguracja \[#basic-configuration]
+
+Dodaj wtyczkę `dash()` do konfiguracji Entro Auth:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { dash } from "@entro314labs/entro-auth-infra"; // [!code highlight]
+
+export const auth = entroAuth({
+  // ... your existing Entro Auth config
+  plugins: [
+    dash({ // [!code highlight]
+      apiKey: process.env.ENTRO_AUTH_API_KEY, // [!code highlight]
+    }), // [!code highlight]
+  ],
+});
+```
+
+Jeśli masz plan **pro** lub wyższy, możesz użyć wtyczki `sentinel()`, aby włączyć kontrole bezpieczeństwa, ochronę przed nadużyciami i inne funkcje:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { dash, sentinel } from "@entro314labs/entro-auth-infra";  // [!code highlight]
+
+export const auth = entroAuth({
+  plugins: [
+    dash({ /* ... */ }),
+    sentinel({ // [!code highlight]
+      apiKey: process.env.ENTRO_AUTH_API_KEY, // [!code highlight]
+    }) // [!code highlight]
+  ],
+});
+```
+
+## Konfiguracja klienta \[#client-setup]
+
+### Podstawowa konfiguracja klienta \[#basic-client-configuration]
+
+Dodaj wtyczki klienckie do klienta auth:
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { dashClient, sentinelClient } from "@entro314labs/entro-auth-infra/client";
+
+export const authClient = createAuthClient({
+  plugins: [
+    dashClient(),
+    sentinelClient({
+      autoSolveChallenge: true, // Automatically solve PoW challenges
+    }),
+  ],
+});
+```
+
+### Expo i React Native \[#expo-and-react-native]
+
+W przypadku klientów **Expo** lub **React Native** importuj z `@entro314labs/entro-auth-infra/native` zamiast z `@entro314labs/entro-auth-infra/client`. Wejście native udostępnia `dashClient` (te same API logów audytu co klient webowy) oraz `sentinelNativeClient`.
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
+
+export const authClient = createAuthClient({
+  baseURL: "https://your-api.example.com",
+  plugins: [
+    dashClient(),
+    sentinelNativeClient({
+      autoSolveChallenge: true,
+    }),
+  ],
+});
+```
+
+Więcej szczegółów znajdziesz w sekcji [Sentinel — Expo i React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native).
+
+### Przegląd wtyczek \[#plugin-overview]
+
+* **`dash()`** - Włącza śledzenie analityki, logi audytu, API administracyjne panelu i nie tylko
+* **`sentinel()`** - Włącza kontrole bezpieczeństwa i ochronę przed nadużyciami
+
+Każdej z tych wtyczek możesz używać osobno, ale dopiero obie razem dają pełne możliwości Entro Auth Infrastructure.
+
+## Dalsze kroki \[#next-steps]
+
+Masz już podstawową konfigurację, więc poznaj te tematy:
+
+* [Panel](/docs/infrastructure/plugins/dashboard) - Analityka, śledzenie aktywności i API administracyjne
+* [Logi audytu](/docs/infrastructure/plugins/audit-logs) - Śledzenie i przeszukiwanie zdarzeń uwierzytelniania
+* [Sentinel](/docs/infrastructure/plugins/sentinel) - Konfiguracja zaawansowanych zabezpieczeń
+* [Usługa e-mail](/docs/infrastructure/services/email) - Konfiguracja e-maili transakcyjnych
+* [Usługa SMS](/docs/infrastructure/services/sms) - Włączenie weryfikacji przez SMS

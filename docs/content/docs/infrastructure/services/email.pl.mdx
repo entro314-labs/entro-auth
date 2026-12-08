@@ -1,0 +1,498 @@
+---
+icon: infrastructureServicesEmail
+sidebarTitle: "E-mail"
+title: Usługa e-mail
+description: Entro Auth Infrastructure udostępnia zarządzaną usługę e-maili transakcyjnych z gotowymi szablonami dla typowych procesów uwierzytelniania. Wysyłaj e-maile weryfikacyjne, wiadomości do resetu hasła, zaproszenia i inne wiadomości bez utrzymywania infrastruktury pocztowej.
+---
+
+## Przegląd \[#overview]
+
+Usługa e-mail oferuje:
+
+* Gotowe szablony dla typowych procesów uwierzytelniania
+* Identyfikatory szablonów i zmienne z bezpiecznymi typami
+* Zarządzane dostarczanie
+
+<Callout type="warn">
+  Wywołuj `sendEmail`, `sendBulkEmails` i `createEmailSender` wyłącznie w kodzie serwera. Uwierzytelniają się one twoim kluczem API Infrastructure.
+</Callout>
+
+## Instalacja \[#installation]
+
+Usługa e-mail jest częścią pakietu `@entro314labs/entro-auth-infra`. Zainstaluj pakiet i ustaw `ENTRO_AUTH_API_KEY` zgodnie z opisem w przewodniku [Pierwsze kroki](/docs/infrastructure/getting-started).
+
+```ts
+import { sendEmail } from "@entro314labs/entro-auth-infra";
+```
+
+## Szybki start \[#quick-start]
+
+```ts
+import { sendEmail } from "@entro314labs/entro-auth-infra";
+
+const result = await sendEmail({
+  template: "verify-email",
+  to: "user@example.com",
+  variables: {
+    verificationUrl: "https://yourapp.com/verify?token=abc123",
+    userEmail: "user@example.com",
+    userName: "John",
+    appName: "Your App",
+  },
+});
+
+if (!result.success) {
+  console.error("Failed to send email:", result.error);
+}
+```
+
+Te funkcje pomocnicze zwracają wynik zamiast rzucać wyjątek, gdy dostarczenie się nie powiedzie. Sprawdzaj `result.success`, gdy kod wywołujący musi wiedzieć, czy e-mail został wysłany.
+
+Aby używać tych samych danych uwierzytelniających w wielu wywołaniach:
+
+```ts
+import { createEmailSender } from "@entro314labs/entro-auth-infra";
+
+const emailSender = createEmailSender({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+});
+
+await emailSender.send({
+  template: "reset-password",
+  to: "user@example.com",
+  variables: {
+    resetLink: "https://yourapp.com/reset?token=xyz",
+    userEmail: "user@example.com",
+  },
+});
+```
+
+## Użycie z Entro Auth \[#use-with-entro-auth]
+
+`dash()` nie wysyła tych e-maili za ciebie. Przekaż `sendEmail` do callbacków e-mail Entro Auth. Pozostaw callbacki jako `async` i czekaj na wysyłkę przez `await`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+import { sendEmail } from "@entro314labs/entro-auth-infra";
+
+export const auth = entroAuth({
+  emailAndPassword: {
+    enabled: true,
+    async sendResetPassword({ user, url }) {
+      const result = await sendEmail({
+        template: "reset-password",
+        to: user.email,
+        variables: {
+          resetLink: url,
+          userEmail: user.email,
+          userName: user.name,
+          appName: "Your App",
+        },
+      });
+      if (!result.success) {
+        console.error("Failed to send email:", result.error);
+      }
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    async sendVerificationEmail({ user, url }) {
+      const result = await sendEmail({
+        template: "verify-email",
+        to: user.email,
+        variables: {
+          verificationUrl: url,
+          userEmail: user.email,
+          userName: user.name,
+          appName: "Your App",
+        },
+      });
+      if (!result.success) {
+        console.error("Failed to send email:", result.error);
+      }
+    },
+  },
+  plugins: [
+    organization({
+      async sendInvitationEmail(data) {
+        const inviteLink = `https://yourapp.com/accept-invitation/${data.id}`;
+        const result = await sendEmail({
+          template: "invitation",
+          to: data.email,
+          variables: {
+            inviteLink,
+            inviterName: data.inviter.user.name,
+            inviterEmail: data.inviter.user.email,
+            organizationName: data.organization.name,
+            role: data.role,
+            appName: "Your App",
+          },
+        });
+        if (!result.success) {
+          console.error("Failed to send email:", result.error);
+        }
+      },
+    }),
+  ],
+});
+```
+
+<Callout type="info">
+  W środowisku serverless ustaw [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks) na `waitUntil` swojej platformy. Entro Auth przekazuje wtedy promise tego callbacku do handlera przy resecie hasła, weryfikacji po rejestracji i zaproszeniach, więc odpowiedź HTTP nie czeka na dostarczenie.
+</Callout>
+
+<Callout type="warn">
+  `/send-verification-email` czeka na `sendVerificationEmail` i nie korzysta z `backgroundTasks`. To żądanie czeka na dostarczenie. W żadnym z tych callbacków nie wywołuj wysyłki z `void`: Entro Auth może śledzić tylko promise zwrócony przez callback.
+</Callout>
+
+## Dostępne szablony \[#available-templates]
+
+### verify-email \[#verify-email]
+
+Wysyła nowym użytkownikom link do weryfikacji adresu e-mail.
+
+```ts
+await sendEmail({
+  template: "verify-email",
+  to: "user@example.com",
+  variables: {
+    verificationUrl: "https://yourapp.com/verify?token=abc",
+    userEmail: "user@example.com",
+    verificationCode: "123456",        // Optional: for code-based verification
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    expirationMinutes: "60",           // Optional
+  },
+});
+```
+
+### reset-password \[#reset-password]
+
+Wysyła link do resetu hasła.
+
+```ts
+await sendEmail({
+  template: "reset-password",
+  to: "user@example.com",
+  variables: {
+    resetLink: "https://yourapp.com/reset?token=xyz",
+    userEmail: "user@example.com",
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    expirationMinutes: "60",           // Optional
+  },
+});
+```
+
+### change-email \[#change-email]
+
+Potwierdza prośbę o zmianę adresu e-mail.
+
+```ts
+await sendEmail({
+  template: "change-email",
+  to: "newemail@example.com",
+  variables: {
+    confirmationLink: "https://yourapp.com/confirm-email?token=abc",
+    newEmail: "newemail@example.com",
+    currentEmail: "oldemail@example.com",
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    expirationMinutes: "60",           // Optional
+  },
+});
+```
+
+### sign-in-otp \[#sign-in-otp]
+
+Wysyła kod jednorazowy do logowania bez hasła.
+
+```ts
+await sendEmail({
+  template: "sign-in-otp",
+  to: "user@example.com",
+  variables: {
+    otpCode: "123456",
+    userEmail: "user@example.com",
+    appName: "Your App",               // Optional
+    expirationMinutes: "10",           // Optional
+  },
+});
+```
+
+### verify-email-otp \[#verify-email-otp]
+
+Wysyła kod OTP do weryfikacji adresu e-mail.
+
+```ts
+await sendEmail({
+  template: "verify-email-otp",
+  to: "user@example.com",
+  variables: {
+    otpCode: "123456",
+    userEmail: "user@example.com",
+    appName: "Your App",               // Optional
+    expirationMinutes: "10",           // Optional
+  },
+});
+```
+
+### reset-password-otp \[#reset-password-otp]
+
+Wysyła kod OTP do resetu hasła.
+
+```ts
+await sendEmail({
+  template: "reset-password-otp",
+  to: "user@example.com",
+  variables: {
+    otpCode: "123456",
+    userEmail: "user@example.com",
+    appName: "Your App",               // Optional
+    expirationMinutes: "10",           // Optional
+  },
+});
+```
+
+### magic-link \[#magic-link]
+
+Wysyła magic link do uwierzytelniania bez hasła.
+
+```ts
+await sendEmail({
+  template: "magic-link",
+  to: "user@example.com",
+  variables: {
+    magicLink: "https://yourapp.com/auth/magic?token=abc",
+    userEmail: "user@example.com",
+    appName: "Your App",               // Optional
+    expirationMinutes: "15",           // Optional
+  },
+});
+```
+
+### two-factor \[#two-factor]
+
+Wysyła kod uwierzytelniania dwuskładnikowego.
+
+```ts
+await sendEmail({
+  template: "two-factor",
+  to: "user@example.com",
+  variables: {
+    otpCode: "123456",
+    userEmail: "user@example.com",
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    expirationMinutes: "5",            // Optional
+  },
+});
+```
+
+### invitation \[#invitation]
+
+Wysyła zaproszenie do organizacji.
+
+```ts
+await sendEmail({
+  template: "invitation",
+  to: "newmember@example.com",
+  variables: {
+    inviteLink: "https://yourapp.com/invite?token=abc",
+    inviterName: "John Smith",
+    inviterEmail: "john@company.com",
+    organizationName: "Acme Corp",
+    role: "Member",
+    appName: "Your App",               // Optional
+    expirationDays: "7",               // Optional
+  },
+});
+```
+
+### application-invite \[#application-invite]
+
+Wysyła zaproszenie na poziomie aplikacji (zaprasza użytkowników na platformę).
+
+```ts
+await sendEmail({
+  template: "application-invite",
+  to: "newuser@example.com",
+  variables: {
+    inviteLink: "https://yourapp.com/join?token=abc",
+    inviterName: "John Smith",
+    inviterEmail: "john@company.com",
+    inviteeEmail: "newuser@example.com",
+    appName: "Your App",               // Optional
+    expirationDays: "7",               // Optional
+  },
+});
+```
+
+### delete-account \[#delete-account]
+
+Wysyła potwierdzenie usunięcia konta.
+
+```ts
+await sendEmail({
+  template: "delete-account",
+  to: "user@example.com",
+  variables: {
+    deletionLink: "https://yourapp.com/confirm-delete?token=abc",
+    userEmail: "user@example.com",
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    expirationMinutes: "60",           // Optional
+  },
+});
+```
+
+### stale-account-user \[#stale-account-user]
+
+Powiadamia użytkownika, że ktoś użył jego od dawna nieaktywnego konta.
+
+```ts
+await sendEmail({
+  template: "stale-account-user",
+  to: "user@example.com",
+  variables: {
+    userEmail: "user@example.com",
+    daysSinceLastActive: "90",
+    loginTime: "February 20, 2026, 3:45 PM UTC",
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    loginLocation: "New York, US",     // Optional
+    loginDevice: "Chrome on Windows",  // Optional
+    loginIp: "192.168.1.1",            // Optional
+  },
+});
+```
+
+### stale-account-admin \[#stale-account-admin]
+
+Powiadamia administratora o ponownym użyciu od dawna nieaktywnego konta.
+
+```ts
+await sendEmail({
+  template: "stale-account-admin",
+  to: "admin@yourapp.com",
+  variables: {
+    userEmail: "user@example.com",
+    userId: "user_123",
+    adminEmail: "admin@yourapp.com",
+    daysSinceLastActive: "90",
+    loginTime: "February 20, 2026, 3:45 PM UTC",
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    loginLocation: "New York, US",     // Optional
+    loginDevice: "Chrome on Windows",  // Optional
+    loginIp: "192.168.1.1",            // Optional
+  },
+});
+```
+
+## Konfiguracja \[#configuration]
+
+| Opcja        | Typ      | Opis                                                                                                             |
+| ------------ | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `apiKey`     | `string` | Twój klucz API. Domyślnie używana jest wartość `ENTRO_AUTH_API_KEY`.                                             |
+| `apiUrl`     | `string` | URL API Entro Auth Infrastructure. Domyślnie: `https://dash.auth.entro314.com`                                   |
+| `apiOptions` | `object` | Opcje klienta HTTP. Przyjmuje `timeout?: number` (ms, domyślnie `3000`) oraz `headers?: Record<string, string>`. |
+| `apiTimeout` | `number` | Przestarzały alias dla `apiOptions.timeout`.                                                                     |
+
+Przekaż ten obiekt do `createEmailSender` albo jako drugi argument do `sendEmail` / `sendBulkEmails`. Jeśli pominiesz `apiKey` lub `apiUrl`, klient odczyta `ENTRO_AUTH_API_KEY` i `ENTRO_AUTH_API_URL`.
+
+## Dokumentacja API \[#api-reference]
+
+### sendEmail \[#sendemail]
+
+```ts
+async function sendEmail<T extends EmailTemplateId>(
+  options: SendEmailOptions<T>,
+  config?: EmailConfig
+): Promise<SendEmailResult>
+```
+
+| Właściwość  | Typ                         | Wymagane | Opis                                                                                                                                                                                                                                                          |
+| ----------- | --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `template`  | `EmailTemplateId`           | Tak      | Szablon do wysłania. Typy zmiennych wynikają z tego ID.                                                                                                                                                                                                       |
+| `to`        | `string`                    | Tak      | Adres e-mail odbiorcy.                                                                                                                                                                                                                                        |
+| `variables` | `EmailTemplateVariables<T>` | Tak      | Zmienne szablonu. Pola wymagane i opcjonalne zależą od `template`.                                                                                                                                                                                            |
+| `subject`   | `string`                    | Nie      | Nadpisuje temat. Gdy go pominiesz, używany jest domyślny temat szablonu.                                                                                                                                                                                      |
+| `clientIp`  | `string`                    | Nie      | Adres IP użytkownika końcowego na potrzeby limitów chroniących przed nadużyciami. Pomiń go w callbackach Entro Auth. Jeśli wysyłasz wiadomość poza żądaniem, przekaż wyłącznie adres IP ustalony przez twój serwer — nigdy wartość dostarczoną przez klienta. |
+
+### createEmailSender \[#createemailsender]
+
+```ts
+const emailSender = createEmailSender(config?: EmailConfig);
+
+await emailSender.send(options);
+await emailSender.sendBulk(options);
+const templates = await emailSender.getTemplates();
+```
+
+`getTemplates()` zwraca listę szablonów dostępnych w twoim projekcie. Jeśli żądanie się nie powiedzie, zwraca pustą tablicę.
+
+### sendBulkEmails \[#sendbulkemails]
+
+```ts
+async function sendBulkEmails<T extends EmailTemplateId>(
+  options: SendBulkEmailsOptions<T>,
+  config?: EmailConfig
+): Promise<SendBulkEmailsResult>
+```
+
+```ts
+const result = await sendBulkEmails({
+  template: "reset-password",
+  emails: [
+    {
+      to: "user1@example.com",
+      variables: {
+        resetLink: "https://yourapp.com/reset?token=one",
+        userEmail: "user1@example.com",
+      },
+    },
+    {
+      to: "user2@example.com",
+      variables: {
+        resetLink: "https://yourapp.com/reset?token=two",
+        userEmail: "user2@example.com",
+      },
+    },
+  ],
+});
+```
+
+| Właściwość  | Typ                                                            | Wymagane | Opis                                                                     |
+| ----------- | -------------------------------------------------------------- | -------- | ------------------------------------------------------------------------ |
+| `template`  | `EmailTemplateId`                                              | Tak      | Szablon używany dla każdego e-maila.                                     |
+| `emails`    | `Array<{ to: string; variables?: EmailTemplateVariables<T> }>` | Tak      | Odbiorcy. `variables` podane dla odbiorcy nadpisują wspólne `variables`. |
+| `subject`   | `string`                                                       | Nie      | Nadpisanie tematu, wspólne dla wszystkich e-maili.                       |
+| `variables` | `Record<string, string>`                                       | Nie      | Wspólne zmienne stosowane do każdego e-maila.                            |
+| `clientIp`  | `string`                                                       | Nie      | Te same zasady co w [`sendEmail`](#sendemail).                           |
+
+### Wyniki \[#results]
+
+```ts
+interface SendEmailResult {
+  success: boolean;
+  messageId?: string;
+  error?: string;
+}
+
+interface SendBulkEmailsResult {
+  success: boolean;
+  failures?: Record<string, { error?: string; messageId?: string }[]>;
+}
+```
+
+Traktuj `error` jako nieprzezroczysty ciąg znaków. Kluczami w `failures` przy wysyłce masowej są adresy odbiorców.
+
+## Wymagania dotyczące planu \[#plan-requirements]
+
+| Funkcja             | Starter | Pro | Business | Enterprise |
+| ------------------- | ------- | --- | -------- | ---------- |
+| E-mail transakcyjny | -       | Tak | Tak      | Tak        |
+
+E-mail transakcyjny jest dostępny w planie Pro i wyższych.

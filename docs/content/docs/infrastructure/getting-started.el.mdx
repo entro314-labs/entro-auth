@@ -1,0 +1,137 @@
+---
+icon: infrastructureGettingStarted
+title: Πρώτα βήματα
+description: Αυτός ο οδηγός σας βοηθά να ενσωματώσετε το Entro Auth Infrastructure στην εφαρμογή σας.
+---
+
+<Steps>
+  <Step>
+    ## Προαπαιτούμενα \[#prerequisites]
+
+    Πριν ξεκινήσετε, βεβαιωθείτε ότι έχετε:
+
+    1. Μια λειτουργική εγκατάσταση του [Entro Auth](/docs/installation)
+    2. Λογαριασμό και κλειδί API από το dashboard του [Entro Auth Infrastructure](/dashboard)
+  </Step>
+
+  <Step>
+    ## Εγκατάσταση \[#installation]
+
+    Εγκαταστήστε το πακέτο `@entro314labs/entro-auth-infra`:
+
+    ```package-install
+    @entro314labs/entro-auth-infra
+    ```
+  </Step>
+
+  <Step>
+    ## Μεταβλητές περιβάλλοντος \[#environment-variables]
+
+    Αφού πάρετε το κλειδί API από το dashboard του Infrastructure,
+    προσθέστε τη μεταβλητή περιβάλλοντος `ENTRO_AUTH_API_KEY` στις μεταβλητές περιβάλλοντος του production.
+
+    ```dotenv
+    # Required: Your Entro Auth Infrastructure API key
+    ENTRO_AUTH_API_KEY=your_api_key_here
+    ```
+
+    <Callout>
+      Μπορείτε να πάρετε το κλειδί API σας αν εγγραφείτε και δημιουργήσετε ένα νέο project στο
+      [dashboard του Entro Auth Infrastructure](/dashboard).
+    </Callout>
+  </Step>
+</Steps>
+
+## Ρύθμιση διακομιστή \[#server-setup]
+
+### Βασική ρύθμιση \[#basic-configuration]
+
+Προσθέστε το plugin `dash()` στη ρύθμιση του Entro Auth:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { dash } from "@entro314labs/entro-auth-infra"; // [!code highlight]
+
+export const auth = entroAuth({
+  // ... your existing Entro Auth config
+  plugins: [
+    dash({ // [!code highlight]
+      apiKey: process.env.ENTRO_AUTH_API_KEY, // [!code highlight]
+    }), // [!code highlight]
+  ],
+});
+```
+
+Αν έχετε πακέτο **pro** ή ανώτερο, μπορείτε να χρησιμοποιήσετε το plugin `sentinel()` για να ενεργοποιήσετε ελέγχους ασφαλείας, προστασία από κατάχρηση και άλλα:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { dash, sentinel } from "@entro314labs/entro-auth-infra";  // [!code highlight]
+
+export const auth = entroAuth({
+  plugins: [
+    dash({ /* ... */ }),
+    sentinel({ // [!code highlight]
+      apiKey: process.env.ENTRO_AUTH_API_KEY, // [!code highlight]
+    }) // [!code highlight]
+  ],
+});
+```
+
+## Ρύθμιση client \[#client-setup]
+
+### Βασική ρύθμιση client \[#basic-client-configuration]
+
+Προσθέστε τα client plugins στον auth client σας:
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { dashClient, sentinelClient } from "@entro314labs/entro-auth-infra/client";
+
+export const authClient = createAuthClient({
+  plugins: [
+    dashClient(),
+    sentinelClient({
+      autoSolveChallenge: true, // Automatically solve PoW challenges
+    }),
+  ],
+});
+```
+
+### Expo και React Native \[#expo-and-react-native]
+
+Για clients **Expo** ή **React Native**, κάντε import από το `@entro314labs/entro-auth-infra/native` αντί για το `@entro314labs/entro-auth-infra/client`. Το native entry point παρέχει το `dashClient` (με τα ίδια APIs για audit logs όπως ο web client) και το `sentinelNativeClient`.
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { dashClient, sentinelNativeClient } from "@entro314labs/entro-auth-infra/native";
+
+export const authClient = createAuthClient({
+  baseURL: "https://your-api.example.com",
+  plugins: [
+    dashClient(),
+    sentinelNativeClient({
+      autoSolveChallenge: true,
+    }),
+  ],
+});
+```
+
+Δείτε το [Sentinel — Expo και React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native) για περισσότερες λεπτομέρειες.
+
+### Επισκόπηση plugins \[#plugin-overview]
+
+* **`dash()`** - Ενεργοποιεί την παρακολούθηση αναλυτικών στοιχείων, την καταγραφή audit logs, τα APIs διαχείρισης του dashboard και άλλα
+* **`sentinel()`** - Ενεργοποιεί ελέγχους ασφαλείας και προστασία από κατάχρηση
+
+Μπορείτε να χρησιμοποιήσετε κάθε plugin ανεξάρτητα, αλλά μαζί προσφέρουν την πλήρη εμπειρία του Entro Auth Infrastructure.
+
+## Επόμενα βήματα \[#next-steps]
+
+Τώρα που έχετε τη βασική ρύθμιση, εξερευνήστε τα παρακάτω θέματα:
+
+* [Dashboard](/docs/infrastructure/plugins/dashboard) - Αναλυτικά στοιχεία, παρακολούθηση δραστηριότητας και APIs διαχείρισης
+* [Audit logs](/docs/infrastructure/plugins/audit-logs) - Καταγραφή και αναζήτηση συμβάντων ελέγχου ταυτότητας
+* [Sentinel](/docs/infrastructure/plugins/sentinel) - Ρύθμιση προηγμένης ασφάλειας
+* [Υπηρεσία email](/docs/infrastructure/services/email) - Ρύθμιση email συναλλαγών
+* [Υπηρεσία SMS](/docs/infrastructure/services/sms) - Ενεργοποίηση επαλήθευσης μέσω SMS

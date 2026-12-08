@@ -1,0 +1,47 @@
+---
+icon: infrastructureIntroduction
+sidebarTitle: "Wprowadzenie"
+title: Entro Auth Infrastructure
+description: Panel, bezpieczeństwo i usługi zarządzane dla Entro Auth, przygotowane z myślą o firmach.
+---
+
+Entro Auth Infrastructure to płatna usługa, która rozszerza twój system uwierzytelniania o panel do zarządzania,
+ochronę przed nadużyciami, wiadomości transakcyjne i funkcje dla firm, bez utrzymywania dodatkowej infrastruktury.
+
+## Najważniejsze funkcje \[#key-features]
+
+<Cards>
+  <Card title="Panel" description="Zarządzaj użytkownikami, organizacjami i sesjami oraz przeglądaj analitykę w jednym interfejsie." />
+
+  <Card title="Bezpieczeństwo" description="Chroń się przed atakami credential stuffing, botami, jednorazowymi adresami e-mail i niemożliwą podróżą (impossible travel)." />
+
+  <Card title="E-mail i SMS" description="Wysyłaj e-maile weryfikacyjne, wiadomości do resetu hasła i kody OTP z gotowymi szablonami." />
+
+  <Card title="Dla firm" description="SSO/SAML, synchronizacja katalogów (SCIM), przekazywanie logów (log drains) i dostęp do panelu oparty na rolach." />
+</Cards>
+
+Do startu wystarczy ci jedna wtyczka:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { dash } from "@entro314labs/entro-auth-infra";
+import { sentinel } from "@entro314labs/entro-auth-infra";
+
+export const auth = entroAuth({
+  plugins: [dash()],
+});
+```
+
+Więcej szczegółów znajdziesz w przewodniku [Pierwsze kroki](/docs/infrastructure/getting-started).
+
+## Dalsze kroki \[#next-steps]
+
+<Cards>
+  <Card href="/docs/infrastructure/getting-started" title="Pierwsze kroki" description="Zainstaluj i skonfiguruj pakiet infrastruktury." />
+
+  <Card href="/docs/infrastructure/plugins/dashboard" title="Panel" description="Skonfiguruj analitykę, śledzenie aktywności i API administracyjne." />
+
+  <Card href="/docs/infrastructure/plugins/audit-logs" title="Logi audytu" description="Śledź i przeszukuj zdarzenia uwierzytelniania." />
+
+  <Card href="/docs/infrastructure/plugins/sentinel" title="Sentinel" description="Włącz ochronę przed nadużyciami i kontrole bezpieczeństwa." />
+</Cards>

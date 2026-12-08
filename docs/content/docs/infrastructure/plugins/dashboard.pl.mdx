@@ -1,0 +1,744 @@
+---
+icon: infrastructurePluginsDashboard
+title: Panel
+description: Wtyczka `dash()` łączy twoją instancję Entro Auth z Entro Auth Infrastructure i włącza analitykę, monitorowanie aktywności, rejestrowanie zdarzeń oraz API panelu administracyjnego.
+---
+
+Wtyczka Dashboard to główne połączenie między twoją instancją Entro Auth a Entro Auth Infrastructure. Dostarcza panelowi webowemu dane w czasie rzeczywistym, śledzi aktywność użytkowników i udostępnia API administracyjne.
+
+## Co daje wtyczka Dashboard \[#what-the-dashboard-plugin-enables]
+
+Gdy `dash()` jest aktywna, panel Entro Auth Infrastructure daje ci:
+
+* **Zarządzanie użytkownikami** — przeglądanie, wyszukiwanie, blokowanie i usuwanie użytkowników
+* **Monitorowanie sesji** — podgląd aktywnych sesji i ich unieważnianie
+* **Przegląd organizacji** — zarządzanie organizacjami i ich członkami
+* **Analityka** — śledzenie rejestracji, logowań i aktywnych użytkowników w czasie
+* **Logi audytu** — przeszukiwanie historii zdarzeń ([dowiedz się więcej](/docs/infrastructure/plugins/audit-logs))
+
+## Instalacja \[#installation]
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { dash } from "@entro314labs/entro-auth-infra";
+
+export const auth = entroAuth({
+  plugins: [
+    dash(),
+  ],
+});
+```
+
+## Zgodność \[#compatibility]
+
+`@entro314labs/entro-auth-infra` wymaga [Entro Auth](/docs/installation) **w wersji 1.4 lub nowszej**. Aktywnie wspierane wydania `@entro314labs/entro-auth-infra` zaczynają się od **0.3**.
+
+| `@entro314labs/entro-auth-infra` | Entro Auth 1.4 | 1.5 | 1.6 | 1.7 |
+| -------------------------------- | -------------- | --- | --- | --- |
+| **0.3.x**                        | ✓              | ✓   | ✓   | ✓   |
+| **0.4.x**                        | ✓              | ✓   | ✓   | ✓   |
+
+Używaj najnowszego wydania **0.4.x** z najnowszą stabilną wersją Entro Auth **1.7.x**.
+
+<Callout>
+  Zarządzana synchronizacja katalogów (Entro Auth 1.7+) wymaga `@entro314labs/entro-auth-infra`
+  **0.4.x**.
+</Callout>
+
+## Opcje konfiguracji \[#configuration-options]
+
+### DashOptions \[#dashoptions]
+
+| Opcja                  | Typ      | Opis                                                                                                                                                                                                                            |
+| ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apiUrl`               | `string` | URL API Entro Auth Infrastructure. Domyślnie: `https://dash.auth.entro314.com`                                                                                                                                                  |
+| `kvUrl`                | `string` | URL magazynu KV. Domyślnie: `https://kv.auth.entro314.com`                                                                                                                                                                      |
+| `apiKey`               | `string` | Twój klucz API do uwierzytelniania. Jeśli go nie podasz, używana jest zmienna środowiskowa `ENTRO_AUTH_API_KEY`.                                                                                                                |
+| `apiOptions`           | `object` | Opcje klienta HTTP dla API Dash. Przyjmuje `timeout?: number` (ms, domyślnie `3000`) oraz `headers?: Record<string, string>`.                                                                                                   |
+| `kvOptions`            | `object` | Opcje klienta HTTP dla KV. Przyjmuje `timeout?: number` (ms, domyślnie `1000`), `retry?: { attempts?: number; baseDelay?: number; maxDelay?: number }` (domyślnie `2` / `400` / `600`) oraz `headers?: Record<string, string>`. |
+| `apiTimeout`           | `number` | Przestarzały alias dla `apiOptions.timeout`.                                                                                                                                                                                    |
+| `kvTimeout`            | `number` | Przestarzały alias dla `kvOptions.timeout`.                                                                                                                                                                                     |
+| `activityTracking`     | `object` | Konfiguracja śledzenia aktywności.                                                                                                                                                                                              |
+| `managedDirectorySync` | `object` | Opcje warstwy sterowania (control plane) zarządzanej synchronizacji katalogów.                                                                                                                                                  |
+
+### Śledzenie aktywności \[#activity-tracking]
+
+Śledź, kiedy użytkownicy byli ostatnio aktywni w twojej aplikacji. Po włączeniu pole `lastActiveAt` jest automatycznie aktualizowane przy aktywności użytkownika.
+
+```ts
+dash({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  activityTracking: {
+    enabled: true,
+    updateInterval: 300000,  // Update interval in ms (default: 5 minutes)
+  },
+}),
+```
+
+#### Zmiany w schemacie \[#schema-changes]
+
+Gdy śledzenie aktywności jest włączone, wtyczka dodaje pole do schematu użytkownika:
+
+```ts
+user: {
+  fields: {
+    lastActiveAt: {
+      type: "date",
+    },
+  },
+}
+```
+
+<Callout type="warning">
+  Włączenie śledzenia aktywności wymaga migracji bazy danych dla pola użytkownika `lastActiveAt`. Uruchom migrację, zanim zaczniesz polegać na danych o aktywności.
+</Callout>
+
+```package-install
+npx @entro314labs/entro-auth-cli@latest migrate
+```
+
+Jeśli twoja aplikacja generuje schemat osobno, uruchom `npx @entro314labs/entro-auth-cli@latest generate` i zastosuj wygenerowaną migrację wybranym narzędziem.
+
+## Zarządzana synchronizacja katalogów \[#managed-directory-sync]
+
+<Callout type="warn">
+  Ta sekcja wymaga wtyczki SCIM. Entro Auth jej nie dostarcza: pakiet `scim` został usunięty z tego forka, a to repozytorium nie zawiera pakietu `@entro314labs/entro-auth-scim`.
+</Callout>
+
+Zarządzana synchronizacja katalogów to część po stronie panelu, uzupełniająca połączenia zarządzane przez wtyczkę SCIM. Używaj jej, gdy każda organizacja (tenant) ma dostawać połączenie katalogowe z panelu — bez wpisywania każdego tenanta na sztywno w konfiguracji aplikacji.
+
+W Entro Auth 1.7 SCIM obsługuje trzy tryby połączeń:
+
+* statyczne połączenia zdefiniowane w kodzie
+* weryfikację w czasie działania, za którą odpowiada aplikacja
+* połączenia w czasie działania zarządzane przez wtyczkę, przez `managedConnections`
+
+Zarządzana synchronizacja katalogów jest zbudowana dla tego trzeciego trybu. Odpowiedzialność jest wyraźnie podzielona:
+
+| Warstwa                          | Odpowiada za                                                                                          |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `scim({ managedConnections })`   | Protokół SCIM, katalog poświadczeń, aprowizację (provisioning) użytkowników i grup                    |
+| `dash({ managedDirectorySync })` | Cykl życia połączenia dla każdej organizacji, API panelu i projekcję (projection) do twojej aplikacji |
+
+Gdy warstwa sterowania jest włączona, możesz dołożyć opcjonalne zachowania: projekcję użytkowników na członkostwa w organizacjach i sparowanie katalogu z SSO do logowania oraz mapowanie atrybutów SCIM na pola niestandardowe.
+
+### Włączanie zarządzanej synchronizacji katalogów \[#enable-managed-directory-sync]
+
+Potrzebujesz wtyczek [organization](/docs/plugins/organization), SCIM i `dash`. SCIM musi używać `managedConnections`, aby Infrastructure mogła rezerwować i wydawać poświadczenia dla każdego tenanta.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+import { sso } from "@entro314labs/entro-auth-sso";
+import { scim } from "@entro314labs/entro-auth-scim";
+import { dash } from "@entro314labs/entro-auth-infra";
+
+export const auth = entroAuth({
+  plugins: [
+    organization(),
+    sso({}),
+    scim({
+      connections: [],
+      managedConnections: {
+        credentialHashSecret: process.env.SCIM_CREDENTIAL_HASH_SECRET!,
+      },
+    }),
+    dash({
+      apiKey: process.env.ENTRO_AUTH_API_KEY,
+      managedDirectorySync: {
+        enabled: true,
+      },
+    }),
+  ],
+});
+```
+
+<Callout type="warn">
+  Włączenie `managedDirectorySync` dodaje tabele rezerwacji. Uruchom migrację, zanim zaczniesz tworzyć katalogi z panelu.
+</Callout>
+
+```package-install
+npx @entro314labs/entro-auth-cli@latest migrate
+```
+
+Jeśli twoja aplikacja generuje schemat osobno, uruchom `npx @entro314labs/entro-auth-cli@latest generate` i zastosuj wygenerowaną migrację wybranym narzędziem.
+
+Po konfiguracji twórz katalogi i zarządzaj nimi w panelu Infrastructure (albo przez [endpointy synchronizacji katalogów](#directory-sync)).
+
+### Projekcja członkostwa \[#membership-projection]
+
+Projekcja członkostwa to zwykle następny krok po podłączeniu katalogu: gdy SCIM aprowizuje lub dezaktywuje użytkownika, dash uzgadnia tego użytkownika z organizacją, do której należy katalog.
+
+Jest **domyślnie włączona** zawsze, gdy działa zarządzana synchronizacja katalogów.
+
+```ts
+dash({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+  managedDirectorySync: {
+    enabled: true,
+    membershipProjection: {
+      enabled: true,
+      role: "member", // role only when projection creates the membership
+    },
+  },
+})
+```
+
+| Opcja                          | Typ       | Opis                                                                                        |
+| ------------------------------ | --------- | ------------------------------------------------------------------------------------------- |
+| `membershipProjection.enabled` | `boolean` | Instaluje SCIM `projection.reconcileUser` dla członkostwa w organizacji. Domyślnie: `true`. |
+| `membershipProjection.role`    | `string`  | Rola przypisywana, gdy projekcja **tworzy** członkostwo. Domyślnie: `"member"`.             |
+
+Działanie:
+
+* Aktywni użytkownicy katalogu są dodawani do organizacji (lub powiązywani, jeśli już są jej członkami).
+* Dezaktywowanym użytkownikom usuwane są członkostwa należące do katalogu.
+* Pochodzenie (provenance) zapisuje, czy członkostwo zostało **utworzone** przez katalog, czy tylko **zaobserwowane** (już istniało). Projekcja zmienia wyłącznie członkostwa, które do niej należą.
+
+Wyłącz ją tylko wtedy, gdy SCIM ma aprowizować użytkowników bez ruszania członkostwa w organizacjach:
+
+```ts
+membershipProjection: {
+  enabled: false,
+}
+```
+
+### Parowanie z SSO \[#sso-pairing]
+
+Parowanie z SSO łączy zarządzany katalog z dostawcą SSO, dzięki czemu aprowizowany użytkownik może zalogować się tą samą tożsamością, którą zarządza katalog.
+
+Jest **domyślnie włączone**. Potrzebujesz go tylko wtedy, gdy katalogi są tworzone jako **sparowane** z SSO.
+
+```ts
+plugins: [
+  sso({}),
+  dash({
+    apiKey: process.env.ENTRO_AUTH_API_KEY,
+    managedDirectorySync: {
+      enabled: true,
+      ssoPairing: true,
+    },
+  }),
+]
+```
+
+| Opcja        | Typ       | Opis                                                |
+| ------------ | --------- | --------------------------------------------------- |
+| `ssoPairing` | `boolean` | Instaluje hooki parowania z SSO. Domyślnie: `true`. |
+
+Uwagi:
+
+* Sparowane logowanie ustala użytkownika Entro Auth na podstawie zewnętrznego identyfikatora SCIM skonfigurowanego w katalogu.
+* Ustaw `ssoPairing: false`, gdy potrzebujesz tylko aprowizacji i nigdy nie tworzysz sparowanych katalogów.
+
+### Projekcja pól \[#field-projection]
+
+Projekcja pól mapuje atrybuty SCIM User na pola Entro Auth podczas uzgadniania (reconcile) synchronizacji katalogów. Mapowania konfiguruje się **osobno dla każdego połączenia katalogowego** w panelu Infrastructure (albo przez endpointy mapowania pól).
+
+Jest **opcjonalna (opt-in)** i dodaje własne tabele — włącz ją, wykonaj migrację, a potem skonfiguruj mapowania.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+import { scim } from "@entro314labs/entro-auth-scim";
+import { dash } from "@entro314labs/entro-auth-infra";
+
+export const auth = entroAuth({
+  user: {
+    additionalFields: {
+      employeeId: { type: "string", required: false },
+      department: { type: "string", required: false },
+    },
+  },
+  plugins: [
+    organization({
+      schema: {
+        member: {
+          additionalFields: {
+            title: { type: "string", required: false },
+            costCenter: { type: "string", required: false },
+          },
+        },
+      },
+    }),
+    scim({
+      connections: [],
+      managedConnections: {
+        credentialHashSecret: process.env.SCIM_CREDENTIAL_HASH_SECRET!,
+      },
+    }),
+    dash({
+      apiKey: process.env.ENTRO_AUTH_API_KEY,
+      managedDirectorySync: {
+        enabled: true,
+        fieldProjection: {
+          enabled: true,
+        },
+      },
+    }),
+  ],
+});
+```
+
+1. Zadeklaruj pola `user` / `member`, które chcesz wypełniać (jak powyżej).
+2. Uruchom migracje dla tabel mapowania pól.
+3. W panelu Infrastructure otwórz połączenie katalogowe i zmapuj ścieżki SCIM → pola docelowe.
+
+| Opcja                     | Typ       | Opis                                                                                      |
+| ------------------------- | --------- | ----------------------------------------------------------------------------------------- |
+| `fieldProjection.enabled` | `boolean` | Dodaje schemat mapowania pól i projektuje pola przy uzgadnianiu SCIM. Domyślnie: `false`. |
+
+#### Pola obsługujące projekcję \[#projectable-fields]
+
+| Encja    | Dozwolone pola docelowe                                                               | Pola niedozwolone                                                                                                                                                     |
+| -------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user`   | Zapisywalne `user.additionalFields` oraz pole podstawowe z listy dozwolonych: `image` | Pola tożsamości zarządzane przez SCIM (`email`, `name`); klucze wrażliwe (`role`, `password`, pola blokady, sekrety 2FA); pola z `input: false` lub pola referencyjne |
+| `member` | Wyłącznie zapisywalne `organization.schema.member.additionalFields`                   | Klucze należące do członkostwa (`role`, identyfikatory użytkownika i organizacji). Mapowania dla członków wymagają projekcji członkostwa (domyślnie włączonej)        |
+
+Projekcję pól członka otrzymują wyłącznie członkostwa **utworzone przez katalog** (`ownership: "created"`). Członkostwa zaobserwowane pozostają bez zmian.
+
+#### Katalog atrybutów SCIM \[#scim-attribute-catalog]
+
+Mapowania odczytują dane z wyselekcjonowanego katalogu atrybutów SCIM **User**:
+
+| Ścieżka                                                                                               | Typowe zastosowanie                           |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `userName`                                                                                            | Login / nazwa użytkownika                     |
+| `primaryEmail` / `emails.primary`                                                                     | Dodatkowe pola w formie adresu e-mail         |
+| `displayName`                                                                                         | Nazwa wyświetlana                             |
+| `externalId`                                                                                          | Stały identyfikator z IdP                     |
+| `name.formatted` / `name.givenName` / `name.familyName`                                               | Części imienia i nazwiska                     |
+| `title`                                                                                               | Stanowisko                                    |
+| `userType`                                                                                            | Klasyfikacja użytkownika                      |
+| `preferredLanguage` / `locale` / `timezone`                                                           | Preferencje regionalne                        |
+| `photos.primary`                                                                                      | URL awatara → często mapowany na `user.image` |
+| `enterprise.employeeNumber`                                                                           | Identyfikator pracownika                      |
+| `enterprise.costCenter` / `enterprise.organization` / `enterprise.division` / `enterprise.department` | Atrybuty rozszerzenia enterprise              |
+
+Wartości są odczytywane jako ciągi znaków z zapisanego wiersza użytkownika SCIM, a następnie konwertowane na typ pola Entro Auth (`string`, `number`, `boolean` lub `date`).
+
+#### Tryby projekcji \[#projection-modes]
+
+Każde połączenie przechowuje tryb dla każdej encji (`user` i `member`). Domyślny tryb to **`create-only`**.
+
+| Tryb          | Działanie                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `create-only` | Przy pierwszej aprowizacji wypełnia puste pola docelowe (oraz wartości, które nadal odpowiadają statycznej wartości domyślnej schematu). Gdy wszystkie użyteczne zmapowane pola docelowe są ustawione, projekcja dla tego wiersza zostaje zamrożona, więc późniejsze zmiany operatora są zachowywane. Opóźnione atrybuty SCIM mogą jeszcze trafić do wiersza aż do zamrożenia. |
+| `reconcile`   | Nadpisuje zmapowane pola przy każdym uzgadnianiu SCIM, dopóki katalog jest właścicielem profilu / członkostwa. Używaj, gdy IdP ma pozostać źródłem prawdy dla tych pól.                                                                                                                                                                                                        |
+
+### Opis opcji \[#options-reference]
+
+Pełny kształt `managedDirectorySync`:
+
+| Opcja                          | Typ       | Opis                                                                        |
+| ------------------------------ | --------- | --------------------------------------------------------------------------- |
+| `enabled`                      | `boolean` | Włącza warstwę sterowania oraz tabele rezerwacji / API. Domyślnie: `false`. |
+| `ssoPairing`                   | `boolean` | Hooki parowania z SSO dla sparowanych katalogów. Domyślnie: `true`.         |
+| `membershipProjection`         | `object`  | Projekcja SCIM → członkostwo w organizacji.                                 |
+| `membershipProjection.enabled` | `boolean` | Domyślnie: `true`.                                                          |
+| `membershipProjection.role`    | `string`  | Rola, gdy projekcja tworzy członkostwo. Domyślnie: `"member"`.              |
+| `fieldProjection`              | `object`  | Opcjonalna (opt-in) projekcja SCIM → pola niestandardowe.                   |
+| `fieldProjection.enabled`      | `boolean` | Domyślnie: `false`.                                                         |
+
+### Schemat bazy danych \[#database-schema]
+
+Gdy `managedDirectorySync.enabled` ma wartość `true`, wtyczka dash dodaje poniższe modele. Entro Auth dostarcza główne pole `id` dla każdego modelu. Niektóre tabele są instalowane tylko po włączeniu opcjonalnej funkcji.
+
+#### `directorySyncConnection` \[#directorysyncconnection]
+
+Zawsze obecna, gdy zarządzana synchronizacja katalogów jest włączona. Przechowuje organizację zarządzanego katalogu, połączenie SCIM, parowanie z SSO, cykl życia i stan wycofania z użycia.
+
+| Kolumna                 | Typ       | Ograniczenia                    | Opis                                              |
+| ----------------------- | --------- | ------------------------------- | ------------------------------------------------- |
+| `organizationId`        | `string`  | Wymagane, indeksowane           | Organizacja, do której należy katalog.            |
+| `providerId`            | `string`  | Wymagane                        | Identyfikator dostawcy SSO.                       |
+| `aliasKey`              | `string`  | Wymagane, unikalne, ukryte      | Wewnętrzny alias katalogu.                        |
+| `provisioningDomainId`  | `string`  | Wymagane, unikalne              | Domena aprowizacji SCIM.                          |
+| `activeOrganizationKey` | `string`  | Wymagane, unikalne, ukryte      | Klucz aktywnej organizacji do uzgadniania.        |
+| `connectionId`          | `string`  | Opcjonalne, unikalne            | Identyfikator zarządzanego połączenia SCIM.       |
+| `creationRequestId`     | `string`  | Wymagane, unikalne, ukryte      | Niezmienna wartość korelacji własności.           |
+| `status`                | `string`  | Wymagane                        | Bieżący status cyklu życia katalogu.              |
+| `revision`              | `number`  | Wymagane, domyślnie `0`, ukryte | Rewizja zmian używana do kontroli współbieżności. |
+| `createdAt`             | `date`    | Wymagane                        | Znacznik czasu utworzenia.                        |
+| `createdByActorId`      | `string`  | Wymagane                        | Podmiot, który utworzył katalog.                  |
+| `updatedAt`             | `date`    | Wymagane                        | Znacznik czasu ostatniej aktualizacji.            |
+| `lastActorId`           | `string`  | Wymagane                        | Podmiot odpowiedzialny za ostatnią zmianę.        |
+| `ssoProviderId`         | `string`  | Opcjonalne                      | ID sparowanego dostawcy SSO.                      |
+| `ssoProviderRecordId`   | `string`  | Opcjonalne, indeksowane         | Rekord sparowanego dostawcy SSO.                  |
+| `activeSsoProviderKey`  | `string`  | Wymagane, unikalne, ukryte      | Klucz aktywnego dostawcy SSO.                     |
+| `serializedSsoPairing`  | `string`  | Opcjonalne, ukryte              | Zserializowane metadane parowania z SSO.          |
+| `pairingEnforced`       | `boolean` | Wymagane, domyślnie `false`     | Czy wymóg parowania z SSO jest egzekwowany.       |
+| `unpairedAt`            | `date`    | Opcjonalne                      | Moment rozparowania katalogu.                     |
+| `unpairedBy`            | `string`  | Opcjonalne                      | Podmiot, który usunął parowanie.                  |
+| `decommissionStartedAt` | `date`    | Opcjonalne                      | Moment rozpoczęcia wycofywania z użycia.          |
+| `decommissionedAt`      | `date`    | Opcjonalne                      | Moment zakończenia wycofywania z użycia.          |
+| `lastError`             | `string`  | Opcjonalne, ukryte              | Najnowszy błąd uzgadniania.                       |
+
+#### `directorySyncMembershipProvenance` \[#directorysyncmembershipprovenance]
+
+Zawsze obecna, gdy zarządzana synchronizacja katalogów jest włączona. Śledzi członkostwa w organizacjach utworzone lub zarządzane przez projekcję członkostwa.
+
+| Kolumna                | Typ      | Ograniczenia               | Opis                                                |
+| ---------------------- | -------- | -------------------------- | --------------------------------------------------- |
+| `membershipKey`        | `string` | Wymagane, unikalne, ukryte | Stały klucz projektowanego członkostwa.             |
+| `organizationId`       | `string` | Wymagane, indeksowane      | Organizacja, w której jest członkostwo.             |
+| `userId`               | `string` | Wymagane, indeksowane      | Użytkownik Entro Auth, który otrzymuje członkostwo. |
+| `memberId`             | `string` | Wymagane, unikalne         | Identyfikator rekordu `member` organizacji.         |
+| `ownership`            | `string` | Wymagane, ukryte           | `created` lub `observed`.                           |
+| `provisioningDomainId` | `string` | Wymagane, indeksowane      | Domena aprowizacji SCIM, która je utworzyła.        |
+| `createdAt`            | `date`   | Wymagane                   | Znacznik czasu utworzenia.                          |
+| `updatedAt`            | `date`   | Wymagane                   | Znacznik czasu ostatniej aktualizacji.              |
+
+#### `directorySyncFieldMapping` \[#directorysyncfieldmapping]
+
+Tylko gdy `fieldProjection.enabled` ma wartość `true`. Mapowanie atrybutów SCIM (i/lub statycznych wartości domyślnych) na pola Entro Auth, osobno dla każdego połączenia.
+
+| Kolumna                | Typ       | Ograniczenia               | Opis                                                  |
+| ---------------------- | --------- | -------------------------- | ----------------------------------------------------- |
+| `mappingKey`           | `string`  | Wymagane, unikalne, ukryte | Stały klucz wiersza mapowania.                        |
+| `provisioningDomainId` | `string`  | Wymagane, indeksowane      | Domena aprowizacji SCIM.                              |
+| `organizationId`       | `string`  | Wymagane, indeksowane      | Organizacja, do której należy katalog.                |
+| `entity`               | `string`  | Wymagane                   | Encja docelowa (`user` lub `member`).                 |
+| `targetField`          | `string`  | Wymagane                   | Nazwa pola Entro Auth w tej encji.                    |
+| `scimSource`           | `string`  | Opcjonalne                 | Zasób SCIM dla `scimPath` (domyślnie wynika z encji). |
+| `scimPath`             | `string`  | Opcjonalne                 | Ścieżka atrybutu SCIM z listy dozwolonych.            |
+| `defaultValue`         | `string`  | Opcjonalne                 | Wartość zastępcza, gdy wartość SCIM jest pusta.       |
+| `enabled`              | `boolean` | Wymagane, domyślnie `true` | Czy mapowanie jest stosowane w czasie działania.      |
+| `createdAt`            | `date`    | Wymagane                   | Znacznik czasu utworzenia.                            |
+| `updatedAt`            | `date`    | Wymagane                   | Znacznik czasu ostatniej aktualizacji.                |
+| `createdByActorId`     | `string`  | Wymagane                   | Podmiot, który utworzył mapowanie.                    |
+| `lastActorId`          | `string`  | Wymagane                   | Podmiot odpowiedzialny za ostatnią zmianę.            |
+
+#### `directorySyncFieldProjectionMode` \[#directorysyncfieldprojectionmode]
+
+Tylko gdy `fieldProjection.enabled` ma wartość `true`. Sposób zapisu dla każdego połączenia i każdej encji (`create-only` lub `reconcile`).
+
+| Kolumna                | Typ      | Ograniczenia                      | Opis                                       |
+| ---------------------- | -------- | --------------------------------- | ------------------------------------------ |
+| `modeKey`              | `string` | Wymagane, unikalne, ukryte        | Stały klucz wiersza trybu.                 |
+| `provisioningDomainId` | `string` | Wymagane, indeksowane             | Domena aprowizacji SCIM.                   |
+| `organizationId`       | `string` | Wymagane, indeksowane             | Organizacja, do której należy katalog.     |
+| `entity`               | `string` | Wymagane                          | Encja, której dotyczy tryb.                |
+| `mode`                 | `string` | Wymagane, domyślnie `create-only` | Tryb projekcji.                            |
+| `createdAt`            | `date`   | Wymagane                          | Znacznik czasu utworzenia.                 |
+| `updatedAt`            | `date`   | Wymagane                          | Znacznik czasu ostatniej aktualizacji.     |
+| `lastActorId`          | `string` | Wymagane                          | Podmiot odpowiedzialny za ostatnią zmianę. |
+
+#### `directorySyncFieldProvenance` \[#directorysyncfieldprovenance]
+
+Tylko gdy `fieldProjection.enabled` ma wartość `true`. Oznacza, że pola create-only zostały zastosowane dla danej kombinacji domeny aprowizacji, encji i wiersza docelowego.
+
+| Kolumna                | Typ      | Ograniczenia               | Opis                                                           |
+| ---------------------- | -------- | -------------------------- | -------------------------------------------------------------- |
+| `provenanceKey`        | `string` | Wymagane, unikalne, ukryte | Stały klucz wiersza pochodzenia.                               |
+| `provisioningDomainId` | `string` | Wymagane, indeksowane      | Domena aprowizacji SCIM.                                       |
+| `entity`               | `string` | Wymagane                   | Encja, której dotyczyła projekcja.                             |
+| `targetId`             | `string` | Wymagane, indeksowane      | Klucz główny projektowanego wiersza (`userId`, `memberId`, …). |
+| `appliedAt`            | `date`   | Wymagane                   | Moment zamrożenia pól create-only.                             |
+| `createdAt`            | `date`   | Wymagane                   | Znacznik czasu utworzenia.                                     |
+| `updatedAt`            | `date`   | Wymagane                   | Znacznik czasu ostatniej aktualizacji.                         |
+
+Pełny model SCIM i wskazówki dotyczące migracji znajdziesz w dokumentacji wtyczki SCIM oraz w [przewodniku aktualizacji do 1.7](/docs/guides/1-7-upgrade-guide).
+
+## Śledzenie zdarzeń \[#event-tracking]
+
+Wtyczka dash automatycznie śledzi następujące zdarzenia:
+
+### Zdarzenia użytkownika \[#user-events]
+
+| Zdarzenie                  | Kiedy występuje                                   |
+| -------------------------- | ------------------------------------------------- |
+| `user_created`             | Rejestracja nowego użytkownika                    |
+| `profile_updated`          | Użytkownik aktualizuje swój profil                |
+| `profile_image_updated`    | Użytkownik zmienia awatar                         |
+| `email_verified`           | Zakończono weryfikację adresu e-mail              |
+| `email_changed`            | Zmieniono adres e-mail użytkownika                |
+| `user_banned`              | Użytkownik zostaje zablokowany                    |
+| `user_unbanned`            | Użytkownik zostaje odblokowany                    |
+| `user_role_updated`        | Zmieniono rolę użytkownika na poziomie aplikacji  |
+| `user_deleted`             | Usunięto konto użytkownika                        |
+| `anonymous_user_converted` | Anonimowy gość powiązany ze stałym kontem         |
+| `two_factor_enabled`       | Włączono uwierzytelnianie dwuskładnikowe          |
+| `two_factor_disabled`      | Wyłączono uwierzytelnianie dwuskładnikowe         |
+| `two_factor_verified`      | Weryfikacja dwuskładnikowa zakończona powodzeniem |
+
+### Zdarzenia sesji \[#session-events]
+
+| Zdarzenie                   | Kiedy występuje                                       |
+| --------------------------- | ----------------------------------------------------- |
+| `user_signed_in`            | Udane logowanie                                       |
+| `user_signed_out`           | Użytkownik się wylogowuje                             |
+| `user_sign_in_failed`       | Nieudana próba logowania                              |
+| `session_created`           | Utworzono nową sesję                                  |
+| `session_revoked`           | Unieważniono pojedynczą sesję                         |
+| `all_sessions_revoked`      | Unieważniono wszystkie sesje                          |
+| `user_impersonated`         | Administrator zaczyna podszywać się pod użytkownika   |
+| `user_impersonated_stopped` | Administrator przestaje podszywać się pod użytkownika |
+
+### Zdarzenia konta \[#account-events]
+
+| Zdarzenie          | Kiedy występuje                 |
+| ------------------ | ------------------------------- |
+| `account_linked`   | Powiązano konto społecznościowe |
+| `account_unlinked` | Odłączono konto społecznościowe |
+| `password_changed` | Zaktualizowano hasło            |
+
+### Zdarzenia weryfikacji \[#verification-events]
+
+| Zdarzenie                  | Kiedy występuje              |
+| -------------------------- | ---------------------------- |
+| `password_reset_requested` | Rozpoczęto reset hasła       |
+| `password_reset_completed` | Zakończono reset hasła       |
+| `email_verification_sent`  | Wysłano e-mail weryfikacyjny |
+
+### Zdarzenia organizacji \[#organization-events]
+
+Jeśli używasz wtyczki organization, śledzone są również te zdarzenia:
+
+| Zdarzenie                             | Kiedy występuje                  |
+| ------------------------------------- | -------------------------------- |
+| `organization_created`                | Utworzono nową organizację       |
+| `organization_updated`                | Zmieniono ustawienia organizacji |
+| `organization_deleted`                | Usunięto organizację             |
+| `organization_member_added`           | Dodano członka do organizacji    |
+| `organization_member_removed`         | Usunięto członka z organizacji   |
+| `organization_member_role_updated`    | Zmieniono rolę członka           |
+| `organization_member_invited`         | Wysłano zaproszenie              |
+| `organization_member_invite_accepted` | Zaakceptowano zaproszenie        |
+| `organization_member_invite_rejected` | Odrzucono zaproszenie            |
+| `organization_member_invite_canceled` | Anulowano zaproszenie            |
+| `organization_team_created`           | Utworzono zespół                 |
+| `organization_team_updated`           | Zaktualizowano zespół            |
+| `organization_team_deleted`           | Usunięto zespół                  |
+| `organization_team_member_added`      | Dodano członka do zespołu        |
+| `organization_team_member_removed`    | Usunięto członka z zespołu       |
+
+## Endpointy panelu \[#dashboard-endpoints]
+
+Wtyczka dash rejestruje na potrzeby panelu wiele endpointów administracyjnych:
+
+### Konfiguracja \[#config]
+
+| Endpoint         | Metoda | Opis                                                   |
+| ---------------- | ------ | ------------------------------------------------------ |
+| `/dash/config`   | GET    | Konfiguracja uwierzytelniania i informacje o wtyczkach |
+| `/dash/validate` | GET    | Sprawdzenie połączenia z panelem                       |
+
+### Zarządzanie użytkownikami \[#user-management]
+
+| Endpoint                              | Metoda | Opis                                         |
+| ------------------------------------- | ------ | -------------------------------------------- |
+| `/dash/list-users`                    | GET    | Lista użytkowników ze stronicowaniem         |
+| `/dash/export-users`                  | GET    | Eksport użytkowników                         |
+| `/dash/user`                          | GET    | Szczegóły użytkownika                        |
+| `/dash/user-organizations`            | GET    | Lista organizacji użytkownika                |
+| `/dash/create-user`                   | POST   | Utworzenie użytkownika                       |
+| `/dash/update-user`                   | POST   | Aktualizacja użytkownika                     |
+| `/dash/delete-user`                   | POST   | Usunięcie użytkownika                        |
+| `/dash/delete-many-users`             | POST   | Usunięcie wielu użytkowników                 |
+| `/dash/ban-user`                      | POST   | Zablokowanie użytkownika                     |
+| `/dash/ban-many-users`                | POST   | Zablokowanie wielu użytkowników              |
+| `/dash/unban-user`                    | POST   | Odblokowanie użytkownika                     |
+| `/dash/set-user-role`                 | POST   | Ustawienie `user.role` na poziomie aplikacji |
+| `/dash/set-password`                  | POST   | Ustawienie hasła użytkownika                 |
+| `/dash/unlink-account`                | POST   | Odłączenie konta                             |
+| `/dash/impersonate-user`              | GET    | Podszycie się pod użytkownika                |
+| `/dash/send-verification-email`       | POST   | Wysłanie e-maila weryfikacyjnego             |
+| `/dash/send-many-verification-emails` | POST   | Zbiorcze wysłanie e-maili weryfikacyjnych    |
+| `/dash/send-reset-password-email`     | POST   | Wysłanie e-maila resetu hasła                |
+
+### Zarządzanie sesjami \[#session-management]
+
+| Endpoint                     | Metoda | Opis                                       |
+| ---------------------------- | ------ | ------------------------------------------ |
+| `/dash/sessions/revoke`      | POST   | Unieważnienie pojedynczej sesji            |
+| `/dash/sessions/revoke-all`  | POST   | Unieważnienie wszystkich sesji użytkownika |
+| `/dash/sessions/revoke-many` | POST   | Unieważnienie wielu sesji                  |
+
+### Zarządzanie organizacjami \[#organization-management]
+
+| Endpoint                                | Metoda | Opis                                        |
+| --------------------------------------- | ------ | ------------------------------------------- |
+| `/dash/list-organizations`              | GET    | Lista organizacji                           |
+| `/dash/export-organizations`            | GET    | Eksport organizacji                         |
+| `/dash/organization/options`            | GET    | Opcje wtyczki organization                  |
+| `/dash/organization/:id`                | GET    | Szczegóły organizacji                       |
+| `/dash/organization/create`             | POST   | Utworzenie organizacji                      |
+| `/dash/organization/update`             | POST   | Aktualizacja organizacji                    |
+| `/dash/organization/delete`             | POST   | Usunięcie organizacji                       |
+| `/dash/organization/delete-many`        | POST   | Usunięcie wielu organizacji                 |
+| `/dash/organization/:id/members`        | GET    | Lista członków                              |
+| `/dash/organization/add-member`         | POST   | Dodanie członka                             |
+| `/dash/organization/remove-member`      | POST   | Usunięcie członka                           |
+| `/dash/organization/update-member-role` | POST   | Aktualizacja tylko roli członka             |
+| `/dash/organization/update-member`      | POST   | Aktualizacja roli członka i dodatkowych pól |
+
+### Zarządzanie zespołami \[#team-management]
+
+| Endpoint                                          | Metoda | Opis                      |
+| ------------------------------------------------- | ------ | ------------------------- |
+| `/dash/organization/:id/teams`                    | GET    | Lista zespołów            |
+| `/dash/organization/create-team`                  | POST   | Utworzenie zespołu        |
+| `/dash/organization/update-team`                  | POST   | Aktualizacja zespołu      |
+| `/dash/organization/delete-team`                  | POST   | Usunięcie zespołu         |
+| `/dash/organization/:orgId/teams/:teamId/members` | GET    | Lista członków zespołu    |
+| `/dash/organization/add-team-member`              | POST   | Dodanie członka zespołu   |
+| `/dash/organization/remove-team-member`           | POST   | Usunięcie członka zespołu |
+
+### Zarządzanie zaproszeniami \[#invitation-management]
+
+| Endpoint                                 | Metoda | Opis                                         |
+| ---------------------------------------- | ------ | -------------------------------------------- |
+| `/dash/organization/:id/invitations`     | GET    | Lista zaproszeń                              |
+| `/dash/organization/invite-member`       | POST   | Wysłanie zaproszenia                         |
+| `/dash/organization/cancel-invitation`   | POST   | Anulowanie zaproszenia                       |
+| `/dash/organization/resend-invitation`   | POST   | Ponowne wysłanie zaproszenia                 |
+| `/dash/organization/check-user-by-email` | POST   | Sprawdzenie użytkownika po adresie e-mail    |
+| `/dash/accept-invitation`                | GET    | Akceptacja zaproszenia                       |
+| `/dash/complete-invitation`              | POST   | Dokończenie zaproszenia                      |
+| `/dash/complete-invitation-handoff`      | GET    | Przekazanie zaproszenia (handoff)            |
+| `/dash/complete-invitation-social`       | GET    | Zaproszenie przez dostawcę społecznościowego |
+| `/dash/check-user-exists`                | POST   | Sprawdzenie, czy użytkownik istnieje         |
+
+### Zarządzanie SSO \[#sso-management]
+
+| Endpoint                                                         | Metoda | Opis                                  |
+| ---------------------------------------------------------------- | ------ | ------------------------------------- |
+| `/dash/sso/connection-count`                                     | GET    | Liczba połączeń SSO w całym projekcie |
+| `/dash/organization/:id/sso-providers`                           | GET    | Lista dostawców SSO                   |
+| `/dash/organization/:id/sso-provider/create`                     | POST   | Utworzenie dostawcy SSO               |
+| `/dash/organization/:id/sso-provider/update`                     | POST   | Aktualizacja dostawcy SSO             |
+| `/dash/organization/:id/sso-provider/delete`                     | POST   | Usunięcie dostawcy SSO                |
+| `/dash/organization/:id/sso-provider/request-verification-token` | POST   | Żądanie tokenu weryfikacji domeny     |
+| `/dash/organization/:id/sso-provider/verify-domain`              | POST   | Weryfikacja domeny                    |
+| `/dash/organization/:id/sso-provider/mark-domain-verified`       | POST   | Oznaczenie domeny jako zweryfikowanej |
+
+### Synchronizacja katalogów \[#directory-sync]
+
+| Endpoint                                                                          | Metoda | Opis                                              |
+| --------------------------------------------------------------------------------- | ------ | ------------------------------------------------- |
+| `/dash/directory-sync/connection-count`                                           | GET    | Liczba połączeń katalogowych w całym projekcie    |
+| `/dash/organization/:id/directories`                                              | GET    | Lista katalogów                                   |
+| `/dash/organization/directory/create`                                             | POST   | Utworzenie starszego katalogu                     |
+| `/dash/organization/directory/delete`                                             | POST   | Usunięcie starszego katalogu                      |
+| `/dash/organization/directory/regenerate-token`                                   | POST   | Ponowne wygenerowanie starszego tokenu SCIM       |
+| `/dash/organization/:id/directories`                                              | POST   | Utworzenie zarządzanego katalogu                  |
+| `/dash/organization/:id/directories/:providerId`                                  | GET    | Pobranie zarządzanego katalogu                    |
+| `/dash/organization/:id/directories/:providerId/credentials/rotate`               | POST   | Rotacja poświadczenia zarządzanego katalogu       |
+| `/dash/organization/:id/directories/:providerId/credentials/:credentialId/revoke` | POST   | Unieważnienie poświadczenia zarządzanego katalogu |
+| `/dash/organization/:id/directories/:providerId/events`                           | GET    | Lista zdarzeń zarządzanego katalogu               |
+| `/dash/organization/:id/directories/:providerId/decommission`                     | POST   | Wycofanie zarządzanego katalogu z użycia          |
+| `/dash/organization/:id/directories/:providerId/unpair`                           | POST   | Rozparowanie zarządzanego katalogu z SSO          |
+| `/dash/organization/:id/directory-field-mapping-options`                          | GET    | Katalog mapowania pól                             |
+| `/dash/organization/:id/directories/:providerId/field-mappings`                   | GET    | Pobranie mapowań pól i trybów                     |
+| `/dash/organization/:id/directories/:providerId/field-mappings`                   | PUT    | Zastąpienie mapowań pól i trybów                  |
+
+### Zdarzenia i logi audytu \[#events--audit-logs]
+
+| Endpoint                 | Metoda | Opis                                                            |
+| ------------------------ | ------ | --------------------------------------------------------------- |
+| `/events/list`           | GET    | Zdarzenia bieżącego użytkownika                                 |
+| `/events/audit-logs`     | GET    | Logi audytu bieżącego użytkownika (`getAuditLogs`)              |
+| `/events/all-audit-logs` | GET    | Logi audytu dla administratorów organizacji (`getAllAuditLogs`) |
+| `/events/types`          | GET    | Lista znanych typów zdarzeń                                     |
+
+### Analityka \[#analytics]
+
+| Endpoint                    | Metoda | Opis                    |
+| --------------------------- | ------ | ----------------------- |
+| `/dash/user-stats`          | GET    | Statystyki użytkowników |
+| `/dash/user-graph-data`     | GET    | Dane do wykresów        |
+| `/dash/user-retention-data` | GET    | Dane o retencji         |
+
+### Zarządzanie uwierzytelnianiem dwuskładnikowym \[#two-factor-management]
+
+| Endpoint                          | Metoda | Opis                                  |
+| --------------------------------- | ------ | ------------------------------------- |
+| `/dash/enable-two-factor`         | POST   | Włączenie 2FA dla użytkownika         |
+| `/dash/complete-two-factor-setup` | POST   | Dokończenie konfiguracji 2FA          |
+| `/dash/disable-two-factor`        | POST   | Wyłączenie 2FA dla użytkownika        |
+| `/dash/view-two-factor-totp-uri`  | POST   | Pobranie URI TOTP                     |
+| `/dash/view-backup-codes`         | POST   | Podgląd kodów zapasowych              |
+| `/dash/generate-backup-codes`     | POST   | Wygenerowanie nowych kodów zapasowych |
+
+## Integracja z klientem \[#client-integration]
+
+### dashClient() \[#dashclient]
+
+Wtyczka klienta daje dostęp do zapytań o logi audytu:
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { dashClient } from "@entro314labs/entro-auth-infra/client";
+
+export const authClient = createAuthClient({
+  plugins: [dashClient()],
+});
+```
+
+**Uwaga**: W **Expo** lub **React Native** importuj `dashClient` z `@entro314labs/entro-auth-infra/native` (to samo API) i używaj jej razem z `sentinelNativeClient`, jak opisano w sekcji [Sentinel — Expo i React Native](/docs/infrastructure/plugins/sentinel#expo-and-react-native).
+
+### Konfiguracja \[#configuration]
+
+```ts
+dashClient({
+  resolveUserId: ({ userId, user, session }) => {
+    return userId || user?.id || session?.user?.id;
+  },
+}),
+```
+
+### Pobieranie logów audytu bieżącego użytkownika \[#get-the-current-users-audit-logs]
+
+Zwraca zdarzenia audytu **bieżącego użytkownika** albo zdarzenia w zakresie organizacji, gdy jako jej członek przekażesz `organizationId`.
+
+#### Podstawowe zapytanie \[#basic-query]
+
+```ts
+const session = await authClient.getSession();
+
+const logs = await authClient.dash.getAuditLogs({
+  session: session.data,
+  limit: 50,
+  offset: 0,
+});
+
+// Access the data
+console.log(logs.data?.events);  // Array of audit log events
+console.log(logs.data?.total);   // Total count
+console.log(logs.data?.limit);   // Page size
+console.log(logs.data?.offset);  // Current offset
+```
+
+Więcej informacji znajdziesz w sekcji [Pobieranie logów audytu bieżącego użytkownika](/docs/infrastructure/plugins/audit-logs#get-current-users-audit-logs).
+
+### Pobieranie wszystkich logów audytu \[#get-all-audit-logs]
+
+Zwraca wszystkie zdarzenia audytu dla organizacji, w których bieżący użytkownik ma uprawnienia **admin** lub **owner**. Do sprawdzania ról wymaga [wtyczki organization](/docs/plugins/organization).
+
+#### Podstawowe zapytanie \[#basic-query-1]
+
+```ts
+const session = await authClient.getSession();
+
+const activity = await authClient.dash.getAllAuditLogs({
+  session: session.data,
+  limit: 50,
+  offset: 0,
+});
+
+console.log(activity.data?.events);
+console.log(activity.data?.total);
+```
+
+Więcej informacji znajdziesz w sekcji [Pobieranie wszystkich logów audytu](/docs/infrastructure/plugins/audit-logs#get-all-audit-logs).
+
+## Dobre praktyki \[#best-practices]
+
+1. **Zawsze ustawiaj klucz API** — bez niego wtyczka nie może komunikować się z API infrastruktury.
+
+2. **Rozważnie korzystaj ze śledzenia aktywności** — interwał aktualizacji wpływa na liczbę zapisów do bazy danych. W aplikacjach o dużym ruchu rozważ dłuższy interwał.
+
+3. **Pilnuj okresu przechowywania logów audytu** — różne plany mają różne okresy przechowywania. Sprawdź limity swojego planu.
+
+4. **Zabezpiecz swoje endpointy** — endpointy panelu wymagają uwierzytelnienia. Upewnij się, że użytkownicy twojego panelu mają odpowiednie uprawnienia.
