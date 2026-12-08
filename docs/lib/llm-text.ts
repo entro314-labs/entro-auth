@@ -1,14 +1,8 @@
-import type { PlaceholderData } from "fumadocs-core/mdx-plugins/remark-llms.runtime";
-import { renderPlaceholder } from "fumadocs-core/mdx-plugins/remark-llms.runtime";
 import type { Item, Node } from "fumadocs-core/page-tree";
 import type { InferPageType } from "fumadocs-core/source";
 import { llms } from "fumadocs-core/source";
-import * as z from "zod";
-import {
-	apiMethodHttpMethods,
-	generateApiMethodExamples,
-	parseApiMethod,
-} from "./api-method";
+import type { ApiMethodOptions } from "./api-method";
+import { generateApiMethodExamples, parseApiMethod } from "./api-method";
 import type { DocsVersion } from "./docs-versions";
 import { getVersionById } from "./docs-versions";
 import { scopeMarkdownLinks } from "./markdown-links";
@@ -18,41 +12,6 @@ const docsPathPattern = /^\/docs(?:\/|$)/;
 const productionUrl = new URL("https://auth.entro314.com");
 const llmsDescription =
 	"The most comprehensive authentication framework for TypeScript";
-const expressionValueSchema = z.object({ value: z.string() });
-const expressionStringSchema = expressionValueSchema.transform(({ value }) =>
-	z.string().parse(JSON.parse(value)),
-);
-const expressionBooleanSchema = expressionValueSchema.transform(({ value }) =>
-	z.boolean().parse(JSON.parse(value)),
-);
-const stringAttributeSchema = z.union([z.string(), expressionStringSchema]);
-const markerAttributeSchema = z
-	.union([z.null(), z.boolean(), expressionBooleanSchema])
-	.optional()
-	.transform((value) => value === null || value === true);
-const apiMethodAttributesSchema = z.object({
-	path: stringAttributeSchema.pipe(z.string().startsWith("/")),
-	method: stringAttributeSchema
-		.pipe(z.enum(apiMethodHttpMethods))
-		.optional()
-		.default("GET"),
-	isServerOnly: markerAttributeSchema,
-	isClientOnly: markerAttributeSchema,
-	isExternalOnly: markerAttributeSchema,
-	noResult: markerAttributeSchema,
-	requireSession: markerAttributeSchema,
-	requireHeaders: markerAttributeSchema,
-	requireBearerToken: markerAttributeSchema,
-	headersComment: stringAttributeSchema.optional(),
-	note: stringAttributeSchema.optional(),
-	clientOnlyNote: stringAttributeSchema.optional(),
-	serverOnlyNote: stringAttributeSchema.optional(),
-	resultVariable: stringAttributeSchema.optional(),
-	forceAsBody: markerAttributeSchema,
-	forceAsParam: markerAttributeSchema,
-	forceAsQuery: markerAttributeSchema,
-});
-
 function unwrapCodeBlock(markdown: string): string {
 	const lines = markdown.trim().split("\n");
 	if (lines[0]?.startsWith("```") && lines.at(-1)?.trim() === "```") {
@@ -65,17 +24,21 @@ function formatNote(note: string | undefined): string {
 	return note ? `> **Note:** ${note}\n\n` : "";
 }
 
-export function renderApiMethodMarkdown({
-	attributes,
-	children,
-}: PlaceholderData): string {
-	const options = apiMethodAttributesSchema.parse(attributes);
+/**
+ * The Markdown form of an `<APIMethod>`: the endpoint line, notes, client and server calls and the type definition.
+ * `source` is the type definition written as the element's children, with or without its code fence.
+ */
+export function apiMethodMarkdown(
+	props: ApiMethodOptions,
+	source: string,
+): string {
+	const options = { ...props, method: props.method ?? "GET" };
 	const sections = [`**Endpoint:** \`${options.method} ${options.path}\``];
 	if (options.note) sections.push(formatNote(options.note).trimEnd());
 
-	const definition = parseApiMethod(unwrapCodeBlock(children));
+	const definition = parseApiMethod(unwrapCodeBlock(source));
 	if (!definition.functionName) {
-		if (children.trim()) sections.push(children.trim());
+		if (source.trim()) sections.push(source.trim());
 		return sections.join("\n\n");
 	}
 
@@ -102,10 +65,8 @@ export async function getLLMText(
 	docPage: InferPageType<typeof source>,
 	version?: DocsVersion,
 ): Promise<string> {
-	const mdContent = await docPage.data.getText("processed");
-	const renderedContent = await renderPlaceholder(mdContent, {
-		APIMethod: renderApiMethodMarkdown,
-	});
+	// The page must come from getPage() with `llmPageProps` (components/llm-page-props.ts), so <APIMethod> renders its Markdown form.
+	const renderedContent = await docPage.data.getText("processed");
 	const processedContent =
 		version && version.id !== "latest"
 			? scopeMarkdownLinks(renderedContent, version)

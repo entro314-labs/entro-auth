@@ -17,9 +17,6 @@ const docs = defineDocs({
 			sidebarBadge: z.string().min(1).optional(),
 			sidebarTitle: z.string().min(1).optional(),
 		}),
-		postprocess: {
-			includeProcessedMarkdown: { mdxAsPlaceholder: ["APIMethod"] },
-		},
 		async: true,
 		lastModified: true,
 	},

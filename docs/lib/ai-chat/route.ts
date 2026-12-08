@@ -1,5 +1,6 @@
 import { convertToModelMessages, stepCountIs, streamText, tool } from "ai";
 import * as z from "zod";
+import { llmPageProps } from "@/components/llm-page-props";
 import { getChatErrorMessage } from "@/lib/ai-chat/error";
 import { prepareChatStep } from "@/lib/ai-chat/step";
 import { getLLMText } from "@/lib/llm-text";
@@ -351,7 +352,7 @@ export async function POST(req: Request) {
 					}),
 					execute: async ({ slug }) => {
 						const slugParts = slug.split("/");
-						const page = source.getPage(slugParts);
+						const page = source.getPage(slugParts, { props: llmPageProps });
 						if (!page) {
 							return {
 								error: `Documentation page not found for slug: ${slug}`,

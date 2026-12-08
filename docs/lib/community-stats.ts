@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import * as z from "zod";
 import staticContributors from "./contributors-data.json";
 
 export interface CommunityStats {
@@ -20,6 +21,12 @@ export function getContributors(): ContributorInfo[] {
 
 const staticContributorsCount = staticContributors.length;
 
+const npmPointSchema = z.object({ downloads: z.number() });
+const npmRangeSchema = z.object({
+	downloads: z.array(z.object({ day: z.string(), downloads: z.number() })),
+});
+const githubRepoSchema = z.object({ stargazers_count: z.number() });
+
 // Fetch NPM download stats for the last week
 async function fetchNpmDownloads(): Promise<number> {
 	try {
@@ -33,8 +40,12 @@ async function fetchNpmDownloads(): Promise<number> {
 			return 0;
 		}
 
-		const data = await response.json();
-		return data.downloads || 0;
+		const data = npmPointSchema.safeParse(await response.json());
+		if (!data.success) {
+			console.error("Unexpected NPM downloads response:", data.error.message);
+			return 0;
+		}
+		return data.data.downloads;
 	} catch (error) {
 		console.error("Error fetching NPM downloads:", error);
 		return 0;
@@ -53,8 +64,12 @@ async function fetchNpmWeeklyHistory(): Promise<number[]> {
 			{ next: { revalidate: 3600 } },
 		);
 		if (!response.ok) return [];
-		const data = await response.json();
-		const downloads: { day: string; downloads: number }[] = data.downloads;
+		const data = npmRangeSchema.safeParse(await response.json());
+		if (!data.success) {
+			console.error("Unexpected NPM download history:", data.error.message);
+			return [];
+		}
+		const downloads = data.data.downloads;
 		// Aggregate daily into weekly buckets
 		const weeks: number[] = [];
 		for (let i = 0; i < downloads.length; i += 7) {
@@ -93,8 +108,10 @@ async function fetchGitHubStats(): Promise<{
 
 		let stars = 0;
 		if (repoResponse.ok) {
-			const data = await repoResponse.json();
-			stars = data.stargazers_count || 0;
+			const data = githubRepoSchema.safeParse(await repoResponse.json());
+			if (data.success) stars = data.data.stargazers_count;
+			else
+				console.error("Unexpected GitHub repo response:", data.error.message);
 		} else {
 			console.error("Failed to fetch GitHub repo stats:", repoResponse.status);
 		}
