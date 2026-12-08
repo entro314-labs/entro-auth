@@ -3,7 +3,7 @@
 # Build environment for Anthropic's OSS Scanner.
 # Network access is only available during this build, so every dependency the
 # scanner needs to run tests offline must be installed here.
-FROM node:24-trixie
+FROM node:26-trixie
 
 # CI skips lefthook git hook installation and keeps vitest out of watch mode.
 ENV CI=true \
