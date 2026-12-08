@@ -1,0 +1,79 @@
+{
+  "name": "@entro314labs/entro-auth-dbsc",
+  "version": "1.8.0-rc.14",
+  "description": "Device Bound Session Credentials (DBSC) plugin for Entro Auth",
+  "keywords": [
+    "auth",
+    "dbsc",
+    "device-bound-sessions",
+    "entro-auth",
+    "typescript"
+  ],
+  "homepage": "https://github.com/entro314-labs/entro-auth#readme",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/entro314-labs/entro-auth.git",
+    "directory": "packages/dbsc"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
+  "typesVersions": {
+    "*": {
+      "*": [
+        "./dist/index.d.mts"
+      ],
+      "client": [
+        "./dist/client.d.mts"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "dev-source": "./src/index.ts",
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
+    },
+    "./client": {
+      "dev-source": "./src/client.ts",
+      "types": "./dist/client.d.mts",
+      "default": "./dist/client.mjs"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "coverage": "vitest run --coverage --coverage.provider=istanbul",
+    "dev": "tsdown --watch",
+    "lint:package": "publint run --strict --pack false",
+    "lint:types": "attw --profile esm-only --pack .",
+    "test": "vitest",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "jose": "^6.3.1",
+    "tldts": "^7.6.6"
+  },
+  "devDependencies": {
+    "@entro314labs/entro-auth": "workspace:*",
+    "@entro314labs/entro-auth-call": "workspace:*",
+    "@entro314labs/entro-auth-core": "workspace:*",
+    "tsdown": "catalog:"
+  },
+  "peerDependencies": {
+    "@entro314labs/entro-auth": "workspace:^",
+    "@entro314labs/entro-auth-call": "workspace:^",
+    "@entro314labs/entro-auth-core": "workspace:^"
+  },
+  "engines": {
+    "node": ">=24.7.0"
+  }
+}
