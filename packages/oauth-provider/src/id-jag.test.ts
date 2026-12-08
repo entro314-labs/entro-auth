@@ -1,6 +1,7 @@
 import type { AuthContext } from "@entro314labs/entro-auth-core";
 import { generateRandomString } from "@entro314labs/entro-auth/crypto";
 import { createAuthorizationURL } from "@entro314labs/entro-auth/oauth2";
+import type { JwtOptions } from "@entro314labs/entro-auth/plugins";
 import { jwt } from "@entro314labs/entro-auth/plugins/jwt";
 import { getTestInstance } from "@entro314labs/entro-auth/test";
 import type { JWTPayload } from "jose";
@@ -104,10 +105,13 @@ async function boot({
 	idJag = {},
 	trusted = {},
 	linkUser = true,
+	idpKeys = { keyPairConfig: { alg: "ES256" } },
 }: {
 	idJag?: Partial<OAuthIdJagIssuanceOptions>;
 	trusted?: Partial<OAuthTrustedIdJagIssuer>;
 	linkUser?: boolean;
+	/** `null` leaves the JWT plugin's default algorithm. */
+	idpKeys?: JwtOptions["jwks"] | null;
 } = {}) {
 	const clientIds: Record<string, string> = {};
 	const idpOptions = {
@@ -120,7 +124,7 @@ async function boot({
 		plugins: [
 			jwt({
 				jwt: { issuer: idpIssuer },
-				jwks: { keyPairConfig: { alg: "ES256" } },
+				jwks: idpKeys ?? undefined,
 			}),
 			oauthProvider(idpOptions),
 			oauthTokenExchange({
@@ -353,6 +357,25 @@ describe("ID-JAG", () => {
 			client_id: rasAgent.client_id,
 			scope: "read",
 		});
+	});
+
+	it("signs with the JWT plugin's default algorithm, which the RAS accepts", async () => {
+		const { requestIdJag, redeem } = await boot({ idpKeys: null });
+		const { data } = await requestIdJag();
+		const { alg } = decodeProtectedHeader(data!.access_token);
+		expect(["ML-DSA-65", "EdDSA"]).toContain(alg);
+		expect((await redeem(data!.access_token)).error).toBeNull();
+	});
+
+	it("signs with RS256 when configured, as the draft requires servers to accept", async () => {
+		const { requestIdJag, redeem } = await boot({
+			idpKeys: { keyPairConfigs: [{ alg: "RS256" }] },
+			idJag: { signingAlgorithm: "RS256" },
+		});
+		const { data, error } = await requestIdJag();
+		expect(error).toBeNull();
+		expect(decodeProtectedHeader(data!.access_token).alg).toBe("RS256");
+		expect((await redeem(data!.access_token)).error).toBeNull();
 	});
 
 	it("advertises each side only where it is configured", async () => {
@@ -772,6 +795,73 @@ describe("ID-JAG", () => {
 				expect(data).toMatchObject({ scope: "read" });
 				expect(data?.refresh_token).toBeUndefined();
 				expect(data?.id_token).toBeUndefined();
+			});
+
+			it("tolerates an IdP clock a little ahead, not a future grant", async () => {
+				const { crafted, claims, redeem } = await bootCrafted();
+				const ahead = await redeem(
+					await crafted.sign({
+						...claims,
+						iat: claims.iat + 2,
+						exp: claims.exp + 2,
+					}),
+				);
+				expect(ahead.error).toBeNull();
+				const future = await redeem(
+					await crafted.sign({
+						...claims,
+						jti: generateRandomString(16),
+						iat: claims.iat + 600,
+						exp: claims.iat + 720,
+					}),
+				);
+				expect(future.error).toMatchObject({
+					error: "invalid_grant",
+					error_description: "the ID-JAG was issued in the future",
+				});
+			});
+
+			it("matches by email unless the IdP says it is unverified", async () => {
+				const crafted = await craftingIssuer();
+				const booted = await boot({
+					linkUser: false,
+					trusted: {
+						issuer: crafted.issuer,
+						jwksUri: crafted.jwksUri,
+						trustEmail: true,
+					},
+				});
+				vi.restoreAllMocks();
+				routeFetch(crafted.route);
+				const now = Math.floor(Date.now() / 1000);
+				const claims = {
+					iss: crafted.issuer,
+					aud: rasIssuer,
+					client_id: booted.rasAgent.client_id,
+					iat: now,
+					exp: now + 120,
+					resource: mcp,
+					email: booted.rasUser.email,
+				};
+				const unverified = await booted.redeem(
+					await crafted.sign({
+						...claims,
+						sub: "unverified-user",
+						jti: generateRandomString(16),
+						email_verified: false,
+					}),
+				);
+				expect(unverified.error).toMatchObject({ error: "access_denied" });
+				// The draft defines no email_verified claim; the option is the trust.
+				const { data, error } = await booted.redeem(
+					await crafted.sign({
+						...claims,
+						sub: "email-user",
+						jti: generateRandomString(16),
+					}),
+				);
+				expect(error).toBeNull();
+				expect(decodeJwt(data!.access_token).sub).toBe(booted.rasUser.id);
 			});
 
 			it("requires the configured tenant", async () => {

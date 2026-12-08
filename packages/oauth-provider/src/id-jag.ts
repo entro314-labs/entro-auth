@@ -124,11 +124,15 @@ export interface OAuthIdJagIssuanceOptions {
 	expiresIn?: number;
 	/**
 	 * Algorithm of the JWT plugin key that signs ID-JAGs. The key comes from
-	 * `jwks.keyPairConfig` or `jwks.keyPairConfigs`. The draft makes RS256
-	 * mandatory to implement, so set `"RS256"` when an authorization server
-	 * you issue for accepts nothing else.
+	 * `jwks.keyPairConfig` or `jwks.keyPairConfigs`, which must list it.
 	 *
-	 * @default the JWT plugin's `keyPairConfig.alg`
+	 * Without it, ID-JAGs are signed like ID tokens: with `keyPairConfig.alg`,
+	 * or by default ML-DSA-65 where the runtime has ML-DSA and EdDSA where it
+	 * does not. The draft makes only RS256 mandatory to implement, so most
+	 * authorization servers outside this library expect it: set `"RS256"` and
+	 * add `{ alg: "RS256" }` to `jwks.keyPairConfigs`.
+	 *
+	 * @default the JWT plugin's signing algorithm for ID tokens
 	 */
 	signingAlgorithm?: JWSAlgorithms;
 }

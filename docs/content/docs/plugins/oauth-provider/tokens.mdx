@@ -7,7 +7,7 @@ description: Control which tokens the provider issues, for which APIs, and for h
 
 ## Token endpoint
 
-`POST /oauth2/token` supports the `authorization_code`, `client_credentials`, and `refresh_token` grants. Companion plugins add the [device code](#device-code-grant), [token exchange](#token-exchange), and [CIBA (Client-Initiated Backchannel Authentication)](/docs/plugins/ciba) grants. A confidential client must authenticate with the method it registered, using one of the methods from [RFC 6749 §2.3.1](https://datatracker.ietf.org/doc/html/rfc6749#section-2.3.1) and [OIDC Core §9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication):
+`POST /oauth2/token` supports the `authorization_code`, `client_credentials`, and `refresh_token` grants. Companion plugins add the [device code](#device-code-grant), [token exchange](#token-exchange), [JWT bearer for ID-JAGs](/docs/plugins/oauth-provider/cross-app-access), and [CIBA (Client-Initiated Backchannel Authentication)](/docs/plugins/ciba) grants. A confidential client must authenticate with the method it registered, using one of the methods from [RFC 6749 §2.3.1](https://datatracker.ietf.org/doc/html/rfc6749#section-2.3.1) and [OIDC Core §9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication):
 
 | Method                | How the client authenticates                                                                         |
 | --------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -1222,7 +1222,7 @@ A token exchange fails with one of these errors:
   * The actor token is bound to a key the request does not prove, by a binding other than DPoP.
   * The subject token's `may_act` names no actor, does not match the actor, or the request has no actor.
   * The `act` chain would exceed `delegation.maxDepth`.
-  * `requested_token_type` is unsupported.
+  * `requested_token_type` is unsupported. With [ID-JAG issuance](/docs/plugins/oauth-provider/cross-app-access#issue-id-jags), an ID-JAG request has its own errors.
   * The request sends neither `resource` nor `audience`.
   * The user has no stored consent for the client that covers the request.
   * The client exchanges its own token bound by a non-DPoP `cnf`, such as an mTLS certificate, and its client authentication does not return that same `confirmation`.

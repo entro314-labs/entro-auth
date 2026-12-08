@@ -61,17 +61,17 @@ export interface OAuthTrustedIdJagIssuer {
 	/**
 	 * JWS algorithms accepted on this issuer's ID-JAGs.
 	 *
-	 * @default ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA", "Ed25519"]
+	 * @default ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA", "Ed25519", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]
 	 */
 	algorithms?: string[];
 	/**
 	 * Whether this identity provider is trusted to assert users' email
 	 * addresses. When an ID-JAG's `sub` is not linked to a user yet, an
-	 * ID-JAG with `email` and `email_verified: true` then signs in the user
-	 * with that email address, and links the account so later grants match by
-	 * `sub`. Enable it only for an identity provider that controls the email
-	 * domains its users have: anyone who can set an address there can act as
-	 * the user who has it here.
+	 * ID-JAG with `email` then signs in the user with that email address,
+	 * unless it also carries `email_verified: false`, and links the account so
+	 * later grants match by `sub`. Enable it only for an identity provider
+	 * that controls the email domains its users have: anyone who can set an
+	 * address there can act as the user who has it here.
 	 *
 	 * @default false
 	 */
@@ -104,7 +104,15 @@ const DEFAULT_ALGORITHMS = [
 	"ES512",
 	"EdDSA",
 	"Ed25519",
+	// Verified where the runtime's Web Crypto API has ML-DSA.
+	"ML-DSA-44",
+	"ML-DSA-65",
+	"ML-DSA-87",
 ];
+
+// How far ahead of this server's clock an ID-JAG's `iat` may be, beside
+// `assertionClockTolerance`, so a slightly fast IdP clock is not refused.
+const IAT_LEEWAY_SECONDS = 60;
 
 // Neither is granted through an ID-JAG: there is no sign-in to describe in an
 // ID token, and the client asks the identity provider again instead of
@@ -254,7 +262,7 @@ async function resolveUser(
 		!owner &&
 		trusted.trustEmail &&
 		typeof claims.email === "string" &&
-		claims.email_verified === true
+		claims.email_verified !== false
 	) {
 		const found = await internalAdapter.findUserByEmail(
 			claims.email.toLowerCase(),
@@ -362,7 +370,10 @@ async function verifyIdJag(
 	if (exp - iat > maxLifetime) {
 		invalidGrant(`the ID-JAG lifetime exceeds ${maxLifetime} seconds`);
 	}
-	if (iat > Math.floor(Date.now() / 1000) + clockTolerance) {
+	if (
+		iat >
+		Math.floor(Date.now() / 1000) + clockTolerance + IAT_LEEWAY_SECONDS
+	) {
 		invalidGrant("the ID-JAG was issued in the future");
 	}
 	if (trusted.tenant !== undefined && claims.tenant !== trusted.tenant) {
