@@ -1,0 +1,22 @@
+---
+title: no_callback_url
+description: W żądaniu nie znaleziono adresu callback (callback URL).
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd występuje w przepływie OAuth, gdy żądanie dociera do endpointu `/api/auth/callback`,
+ale dane `state` nie zawierają adresu callback.
+Entro Auth zapisuje metadane w `state` na początku przepływu, w tym informację, dokąd przekierować po
+udanym logowaniu/połączeniu konta. Jeśli w chwili callbacku tego adresu brakuje, nie możemy bezpiecznie kontynuować.
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* Przepływ OAuth nie został rozpoczęty przez API Entro Auth, więc dane `state` nigdy nie zawierały adresu callback.
+* Reverse proxy, CDN lub middleware zmieniło przepływ, przez co aplikacja odczytuje inny lub pusty `state`.
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Rozpocznij przepływ przez Entro Auth \[#start-the-flow-through-entro-auth]
+
+* Zawsze inicjuj OAuth za pomocą wbudowanych metod Entro Auth, aby `state` był generowany z potrzebnymi polami.

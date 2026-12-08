@@ -1,0 +1,35 @@
+---
+title: unable_to_create_session
+description: Podczas uwierzytelniania nie udało się utworzyć sesji.
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd występuje, gdy Entro Auth nie zdoła utworzyć sesji po udanym kroku uwierzytelniania. Sesja jest potrzebna, aby użytkownik pozostał zalogowany, więc niepowodzenie jej utworzenia kończy się tym błędem.
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* Błąd zapisu do bazy danych przy tworzeniu rekordu sesji.
+* Błędna konfiguracja magazynu sesji.
+* Problemy z połączeniem z bazą danych lub przekroczenia limitu czasu.
+* Nieprawidłowe lub brakujące pola związane z sesją.
+* Błędy we własnych hookach lub adapterach, które wpływają na tworzenie sesji.
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Sprawdź bazę danych i magazyn sesji \[#verify-database-and-session-storage]
+
+* Upewnij się, że baza danych lub magazyn sesji jest poprawnie skonfigurowany i osiągalny.
+* Sprawdź, czy nie występują błędy połączenia lub przekroczenia limitu czasu.
+
+### Sprawdź schemat i migracje \[#check-schema-and-migrations]
+
+* Upewnij się, że tabele/kolekcje związane z sesjami istnieją i są aktualne.
+
+### Przejrzyj konfigurację \[#review-configuration]
+
+* Sprawdź konfigurację Entro Auth dotyczącą obsługi sesji.
+
+### Sprawdź logi \[#inspect-logs]
+
+* Poszukaj w logach serwera błędów z momentu tworzenia sesji.

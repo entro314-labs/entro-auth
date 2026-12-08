@@ -1,0 +1,34 @@
+---
+title: email_doesn't_match
+description: Adres e-mail nie pasuje do adresu e-mail konta.
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd pojawia się tylko przy łączeniu kont OAuth. Występuje, gdy zalogowany użytkownik próbuje
+połączyć konto dostawcy OAuth, ale adres e-mail zwrócony przez dostawcę nie pasuje do adresu e-mail
+aktualnie uwierzytelnionego użytkownika (ani do adresu, którego oczekujesz dla tego użytkownika). Aby zapobiec
+przypadkowemu połączeniu z cudzym kontem lub przejęciu konta, Entro Auth blokuje połączenie, gdy adresy
+e-mail się nie zgadzają.
+
+Nie występuje przy zwykłym logowaniu przez OAuth; dotyczy wyłącznie przepływu łączenia kont.
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* Użytkownik jest zalogowany u dostawcy na inny adres e-mail (np. służbowy zamiast prywatnego).
+* Dostawca zwraca niezweryfikowany lub dodatkowy adres e-mail, inny niż adres konta w aplikacji.
+* Różnice w normalizacji adresów e-mail (wielkość liter, kropki/aliasy w Gmailu) powodują niezgodność.
+* Adres e-mail użytkownika zmienił się w twojej aplikacji lub u dostawcy od czasu utworzenia pierwotnego konta.
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Poproś użytkownika o ujednolicenie tożsamości \[#ask-the-user-to-align-identities]
+
+* Poproś użytkownika, aby przełączył się na właściwe konto u dostawcy, które używa tego samego adresu e-mail co jego konto w aplikacji.
+* Możesz też zmienić adres e-mail konta w aplikacji na właściwy (jeśli twój produkt na to pozwala) i ponowić łączenie.
+
+### Debugowanie lokalne \[#debug-locally]
+
+* Zaloguj adres e-mail bieżącego użytkownika w aplikacji oraz adres e-mail zwrócony w profilu od dostawcy.
+* Sprawdź, czy adres e-mail od dostawcy jest zweryfikowany/główny i czy stosowana jest jakaś normalizacja.
+* Ustal, które dane uwierzytelniające dostawcy (dev/staging/prod) są używane i czy zwrócona tożsamość jest tą oczekiwaną.

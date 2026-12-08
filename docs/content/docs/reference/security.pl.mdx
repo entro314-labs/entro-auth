@@ -1,0 +1,320 @@
+---
+icon: referenceSecurity
+title: Bezpieczeństwo
+description: Funkcje bezpieczeństwa Entro Auth.
+---
+
+Na tej stronie znajdziesz informacje o funkcjach bezpieczeństwa Entro Auth.
+
+## Hashowanie haseł \[#password-hashing]
+
+Entro Auth domyślnie hashuje hasła algorytmem `scrypt`. Algorytm ten celowo wymaga dużo pamięci (memory-hard) i mocy obliczeniowej CPU, dzięki czemu jest odporny na ataki brute-force. Funkcję hashowania haseł możesz dostosować, ustawiając opcję `password` w konfiguracji. Opcja ta powinna zawierać funkcję `hash`, która hashuje hasła, oraz funkcję `verify`, która je weryfikuje.
+
+## Rotacja sekretów \[#secret-rotation]
+
+Entro Auth obsługuje niedestrukcyjną rotację `ENTRO_AUTH_SECRET` w ramach tego samego formatu szyfrowania i przeznaczenia. Gdy skonfigurujesz wersjonowane sekrety przez opcję `secrets` lub zmienną środowiskową `ENTRO_AUTH_SECRETS`, wszystkie nowo zaszyfrowane dane zawierają identyfikator wersji klucza. Odszyfrowywanie wyszukuje klucz bezpośrednio po wersji, bez próbnego odszyfrowywania kolejnymi kluczami.
+
+W ramach tego samego przeznaczenia szyfrowania starsze dane zaszyfrowane przed rotacją (format bare-hex) nadal można odszyfrować, używając pierwotnego `ENTRO_AUTH_SECRET` jako klucza zapasowego. Zwykła rotacja kluczy nie wymaga migracji bazy danych ani przestoju. Dane są leniwie szyfrowane ponownie bieżącym kluczem przy ich następnym zapisie.
+
+Przejście ze współdzielonych kluczy szyfrowania na klucze przypisane do przeznaczenia zmienia format oczekujących plików cookie stanu OAuth i SAML oraz payloadów OAuth Proxy. Zachowanie pierwotnego sekretu nie chroni tych oczekujących przepływów. Zaktualizuj jednocześnie wszystkie serwery, których to dotyczy, i rozpocznij od nowa przepływy logowania i łączenia kont, które zaczęły się przed przełączeniem. Zobacz [wskazówki dotyczące aktualizacji plików cookie stanu](/docs/reference/options#storestatestrategy) i [instrukcje aktualizacji OAuth Proxy](/docs/plugins/oauth-proxy#upgrading-existing-deployments).
+
+Szczegóły konfiguracji znajdziesz w opisie [opcji `secrets`](/docs/reference/options#secrets).
+
+## Zarządzanie sesjami \[#session-management]
+
+### Wygasanie sesji \[#session-expiration]
+
+Entro Auth chroni dane użytkowników dzięki bezpiecznemu zarządzaniu sesjami. Sesje są przechowywane w bazie danych albo w pamięci pomocniczej (secondary storage), jeśli jest skonfigurowana, co zapobiega nieuprawnionemu dostępowi. Domyślnie sesje wygasają po 7 dniach, ale możesz zmienić tę wartość w konfiguracji. Dodatkowo przy każdym użyciu sesji, jeśli osiągnie ona próg `updateAge` (domyślnie 1 dzień), data wygaśnięcia zostaje przedłużona.
+
+### Unieważnianie sesji \[#session-revocation]
+
+Entro Auth pozwala unieważniać sesje, aby zwiększyć bezpieczeństwo. Gdy sesja zostanie unieważniona, użytkownik zostaje wylogowany i traci dostęp do aplikacji. Zalogowany użytkownik może też unieważnić własne sesje, aby wylogować się na innych urządzeniach lub w innych przeglądarkach.
+
+### Skopiowane pliki cookie sesji \[#copied-session-cookies]
+
+Złośliwe oprogramowanie na urządzeniu użytkownika może skopiować plik cookie sesji i używać go z innego komputera, dopóki sesja nie wygaśnie lub nie zostanie unieważniona. W przeglądarkach, które to obsługują, [wtyczka Device Bound Sessions](/docs/plugins/dbsc) wiąże każdą sesję z urządzeniem, na którym nastąpiło logowanie. Gdy sesja jest powiązana, skopiowany plik cookie sesji przestaje działać na innych komputerach. Skopiowany powiązany plik cookie działa tylko do momentu wygaśnięcia, czyli przez `boundCookieMaxAge` sekund, domyślnie 10 minut. Według stanu na grudzień 2026 sesje wiąże Chrome w systemach Windows i macOS, a inne przeglądarki zachowują zwykłe sesje; zobacz [obsługę przeglądarek](/docs/plugins/dbsc#browser-support) i [ograniczenia](/docs/plugins/dbsc#limits) wtyczki.
+
+Więcej szczegółów znajdziesz w dokumentacji [zarządzania sesjami](/docs/concepts/session-management).
+
+## Ochrona przed CSRF \[#csrf-protection]
+
+Entro Auth ma kilka zabezpieczeń chroniących przed atakami Cross-Site Request Forgery (CSRF):
+
+1. **Unikanie prostych żądań**
+   Więcej szczegółów znajdziesz w [Avoiding simple requests](https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/CSRF#avoiding_simple_requests). Domyślnie Entro Auth wymaga dla operacji zmieniających stan żądań innych niż proste (non-simple), zwykle przez wymaganie niestandardowego nagłówka albo nagłówka `Content-Type` o wartości `application/json`.
+
+   Niektóre trasy celowo akceptują żądania `application/x-www-form-urlencoded` na potrzeby progressive enhancement lub interoperacyjności protokołów, w tym przepływy logowania i rejestracji e-mailem oraz niektóre endpointy typu callback/token. Takie trasy opierają się na dodatkowych zabezpieczeniach, takich jak walidacja originu, sprawdzanie Fetch Metadata tam, gdzie ma zastosowanie, oraz walidacja state lub nonce właściwa dla danego protokołu.
+
+2. **Walidacja originu**
+   Nagłówek `Origin` każdego żądania jest sprawdzany, aby potwierdzić, że żądanie pochodzi z twojej aplikacji lub z innego jawnie zaufanego źródła. Żądania z niezaufanych originów są odrzucane. Domyślnie Entro Auth ufa base URL twojej aplikacji, ale dodatkowe zaufane originy możesz wskazać w opcji konfiguracji `trustedOrigins`.
+
+   Wysłanie formularza w ramach tego samego originu ze strony z `Referrer-Policy: no-referrer` może zawierać `Origin: null`. Gdy `Sec-Fetch-Site` potwierdza, że żądanie pochodzi z tego samego originu, Entro Auth sprawdza zamiast tego origin URL żądania względem `trustedOrigins`. Żądania bez takiego potwierdzenia w Fetch Metadata oraz żądania kierowane do niezaufanego originu nadal są odrzucane.
+
+3. **Bezpieczne ustawienia plików cookie**
+   Pliki cookie sesji domyślnie mają atrybut `SameSite=Lax`, dzięki czemu przeglądarki nie wysyłają ich z większością żądań cross-site. Możesz zmienić to zachowanie za pomocą opcji `defaultCookieAttributes`.
+
+4. **Ochrona Fetch Metadata przed CSRF przy pierwszym logowaniu**
+   Entro Auth używa też [nagłówków Fetch Metadata](https://developer.mozilla.org/en-US/docs/Web/Security/Attacks/CSRF#fetch_metadata) (`Sec-Fetch-Site`, `Sec-Fetch-Mode`, `Sec-Fetch-Dest`), aby zapewnić dodatkową ochronę przed CSRF właśnie w **scenariuszach pierwszego logowania**, gdy klient nie ma jeszcze żadnych plików cookie.
+
+   Ta ochrona dotyczy tras, które przeglądarka może wywołać jako **proste żądanie**: tras logowania i rejestracji e-mailem, które akceptują wysyłanie formularzy na potrzeby wzorców progressive enhancement, oraz tras, które nie przyjmują treści żądania, takich jak logowanie anonimowe.
+
+   Gdy takie żądanie dotrze **bez** żadnych plików cookie:
+
+   * Jeśli przeglądarka wskazuje **nawigację cross-site** (na przykład `Sec-Fetch-Site: cross-site` i `Sec-Fetch-Mode: navigate`), Entro Auth **blokuje** żądanie jako potencjalny atak login CSRF.
+
+   * W przeciwnym razie, jeśli żądanie zawiera nagłówek `Origin` lub `Referer`, Entro Auth sprawdza go względem konfiguracji `trustedOrigins` i odrzuca niezaufane originy. Dzieje się tak niezależnie od tego, czy klient wysyła nagłówki Fetch Metadata.
+
+   * Dopiero gdy żądanie nie zawiera **ani** nagłówków Fetch Metadata, **ani** nagłówka `Origin`/`Referer` (co jest typowe dla klientów innych niż przeglądarki), Entro Auth przechodzi w tryb liberalny, aby nie odrzucać komunikacji serwer–serwer ani natywnych klientów.
+
+   Ten mechanizm zapewnia nowoczesnym przeglądarkom silniejszą ochronę przed atakami CSRF przy pierwszym logowaniu **bez tokenów CSRF i bez JavaScriptu po stronie klienta**, a przy tym bezproblemowo współpracuje ze wzorcami progressive enhancement.
+
+   <Callout type="info">
+     Klienci HTTP inni niż przeglądarki (aplikacje mobilne, komunikacja serwer–serwer), którzy wysyłają nagłówek `Origin` lub `Referer`, muszą używać wartości wymienionej w `trustedOrigins`, ponieważ Entro Auth sprawdza go zawsze, gdy jest obecny. Nie dotyczy to klientów, którzy nie wysyłają nagłówka origin ani Fetch Metadata (co jest typowe dla narzędzi innych niż przeglądarki).
+   </Callout>
+
+5. **Brak mutacji w żądaniach GET (z dodatkowymi zabezpieczeniami)**
+   Żądania `GET` są traktowane jako tylko do odczytu i nie powinny zmieniać stanu aplikacji. Gdy żądanie `GET` musi wykonać mutację — np. podczas callbacków OAuth — Entro Auth stosuje dodatkowe zabezpieczenia, w tym walidację parametrów `nonce` i `state`, aby potwierdzić autentyczność żądania.
+
+6. **Twoje własne trasy, które wywołują `auth.api`**
+   Te sprawdzenia działają tylko dla żądań, które docierają do `auth.handler`. Bezpośrednie wywołanie `auth.api` je pomija, nawet jeśli przekażesz nagłówki przeglądarki. Pomija też sprawdzanie `trustedOrigins` dla `callbackURL`, `errorCallbackURL`, `newUserCallbackURL` i `redirectTo`, więc sam waliduj każdą z tych wartości, którą twoja trasa pobiera z żądania. Jeśli twoja własna trasa zmienia stan w odpowiedzi na żądanie przeglądarki uwierzytelnione plikiem cookie, odrzucaj je, chyba że jego `Origin` jest zaufany:
+
+   ```ts
+   const origin = request.headers.get("origin");
+   const context = await auth.$context;
+   if (!origin || !context.isTrustedOrigin(origin)) {
+     return new Response(null, { status: 403 });
+   }
+   ```
+
+   `isTrustedOrigin` sprawdza originy ustalone przy starcie. Jeśli twoja funkcja `trustedOrigins` dodaje originy na podstawie żądania, uwzględnij je w sprawdzeniu albo przekaż żądanie do `auth.handler`, jeśli endpoint ma trasę HTTP.
+
+### Wyłączanie zabezpieczeń \[#disabling-security-checks]
+
+Entro Auth udostępnia dwie osobne opcje wyłączające zabezpieczenia. Każda z nich odpowiada za inny aspekt bezpieczeństwa:
+
+#### `disableCSRFCheck` \[#disablecsrfcheck]
+
+Wyłącza **całą ochronę CSRF**, w tym:
+
+* Walidację nagłówka origin, gdy obecne są pliki cookie
+* Sprawdzanie Fetch Metadata (`Sec-Fetch-Site`, `Sec-Fetch-Mode`, `Sec-Fetch-Dest`)
+* Blokowanie nawigacji cross-site w scenariuszach pierwszego logowania
+
+```typescript
+{
+  advanced: {
+    disableCSRFCheck: true
+  }
+}
+```
+
+<Callout type="warning">
+  Wyłączenie ochrony CSRF pozwala żądaniom z dowolnego originu używać plików cookie i wykonywać działania w imieniu użytkowników. Naraża to twoją aplikację na ataki CSRF.
+</Callout>
+
+#### `disableOriginCheck` \[#disableorigincheck]
+
+Wyłącza **walidację URL** względem `trustedOrigins`, w tym:
+
+* Walidację `callbackURL`
+* Walidację `redirectTo`
+* Walidację `errorCallbackURL`
+* Walidację `newUserCallbackURL`
+
+```typescript
+{
+  advanced: {
+    disableOriginCheck: true
+  }
+}
+```
+
+<Callout type="warning">
+  Wyłączenie sprawdzania originu pozwala używać dowolnego URL w przekierowaniach i callbackach. Naraża to twoją aplikację na podatności typu open redirect.
+</Callout>
+
+<Callout type="info">
+  Gdy `disableOriginCheck` nie jest ustawione, domyślnie ma wartość `true`, dopóki `NODE_ENV` ma wartość `test`. Test twoich własnych `trustedOrigins` przejdzie więc niezależnie od konfiguracji. Ustaw `disableOriginCheck: false` w konfiguracji budowanej przez twoje testy, aby faktycznie sprawdzały tę walidację.
+</Callout>
+
+<Callout type="info">
+  Ze względu na zgodność wsteczną `disableOriginCheck: true` wyłącza także ochronę CSRF. Obecnie nie da się wyłączyć samej walidacji URL bez wpływu na ochronę CSRF - przy użyciu tej opcji oba sprawdzenia są wyłączane razem.
+</Callout>
+
+#### Podsumowanie \[#summary]
+
+| Opcja                | Co wyłącza                                                                 |
+| -------------------- | -------------------------------------------------------------------------- |
+| `disableCSRFCheck`   | Tylko ochronę CSRF (walidacja nagłówka origin, sprawdzanie Fetch Metadata) |
+| `disableOriginCheck` | Walidację URL ORAZ ochronę CSRF (ze względu na zgodność wsteczną)          |
+
+## Stan OAuth i PKCE \[#oauth-state-and-pkce]
+
+Aby zabezpieczyć przepływy OAuth, Entro Auth przechowuje state OAuth i PKCE (Proof Key for Code Exchange) zgodnie ze skonfigurowaną strategią przechowywania stanu. Domyślnie payload stanu jest zapisywany w magazynie weryfikacji, a wartość state jest dodatkowo utrwalana w podpisanym pliku cookie na potrzeby walidacji. Gdy `storeStateStrategy` ma wartość `cookie`, cały payload stanu jest szyfrowany do krótkotrwałego pliku cookie zamiast tworzenia rekordu weryfikacji.
+
+State pomaga zapobiegać atakom CSRF, a PKCE chroni przed wstrzyknięciem kodu autoryzacji (code injection). Po przetworzeniu callbacku OAuth Entro Auth unieważnia odpowiedni plik cookie, a jeśli używany jest magazyn weryfikacji, usuwa zapisany rekord weryfikacji.
+
+## Pliki cookie \[#cookies]
+
+Entro Auth nadaje plikom cookie atrybut `Secure` i prefiks `__Secure-`, gdy `advanced.useSecureCookies` ma wartość `true` albo, gdy ta opcja nie jest ustawiona, gdy base URL (z opcji `baseURL` lub ze zmiennej środowiskowej takiej jak `ENTRO_AUTH_URL`) używa `https`. Gdy nie ma base URL do sprawdzenia (nie jest ustawiony albo jest to dynamiczny `baseURL` z `protocol: "auto"`), pliki cookie są bezpieczne, gdy `NODE_ENV` ma wartość `production`. Pełną kolejność opisuje sekcja [Bezpieczne pliki cookie](/docs/concepts/cookies#secure-cookies). Bezpieczne pliki cookie są wysyłane tylko przez połączenia HTTPS. Domyślnie mają też atrybut `sameSite` ustawiony na `lax`, aby zapobiegać atakom cross-site request forgery. Włączony jest również atrybut `httpOnly`, aby JavaScript po stronie klienta nie miał dostępu do pliku cookie.
+
+Aby współdzielić pliki cookie między subdomenami, ustaw w konfiguracji opcję `crossSubDomainCookies`. Pozwala ona współdzielić pliki cookie między subdomenami, co zapewnia płynne uwierzytelnianie w wielu subdomenach.
+
+### Dostosowywanie plików cookie \[#customizing-cookies]
+
+Możesz dostosować nazwy plików cookie, aby zmniejszyć ryzyko ataków typu fingerprinting, i w razie potrzeby ustawić konkretne opcje plików cookie, by mieć nad nimi większą kontrolę. Więcej informacji znajdziesz w [opcjach plików cookie](/docs/concepts/cookies).
+
+Wtyczki również mogą ustawiać własne opcje plików cookie, dopasowane do konkretnych wymagań bezpieczeństwa. Jeśli używasz Entro Auth w środowiskach innych niż przeglądarka, wtyczki dają też sposoby na bezpieczne zarządzanie plikami cookie w takich kontekstach.
+
+## Limity żądań \[#rate-limiting]
+
+Entro Auth ma wbudowane limity żądań (rate limit), które chronią przed atakami brute-force. Limity są domyślnie stosowane do wszystkich tras, a wybrane trasy podlegają ostrzejszym limitom ze względu na potencjalne ryzyko.
+
+## Nagłówki adresu IP \[#ip-address-headers]
+
+Entro Auth używa adresów IP klientów do limitów żądań i monitorowania bezpieczeństwa. Domyślnie odczytuje adres z nagłówka `X-Forwarded-For`. Klienci mogą sami ustawić ten nagłówek. Limity per klient działają tylko w jednej z tych konfiguracji:
+
+* Twoje proxy lub kod serwera ustawia adres w nagłówku przy każdym żądaniu i zastępuje każdą wartość wysłaną przez klienta.
+* Twoje proxy dopisują adres do `X-Forwarded-For`, a ty wymieniasz je w `trustedProxies`.
+
+[Adres IP połączenia](/docs/concepts/rate-limit#connecting-ip-address) wyjaśnia, jak skonfigurować każdy z tych wariantów.
+
+## Zaufane nagłówki proxy \[#trusted-proxy-headers]
+
+Jeśli twoja aplikacja działa za reverse proxy lub load balancerem, Entro Auth może wyznaczyć base URL z nagłówków `X-Forwarded-Host` i `X-Forwarded-Proto` przychodzącego żądania. Przydaje się to, gdy aplikacja jest dostępna pod wieloma domenami (np. `example.com` i `app.example.dev`) i nie chcesz na sztywno wpisywać jednego `baseURL` w konfiguracji.
+
+Gdy włączone jest `trustedProxyHeaders`, a w konfiguracji (ani w zmiennych środowiskowych) nie ustawiono `baseURL`, Entro Auth buduje base URL dla każdego żądania na podstawie przekazanych nagłówków. Dzięki temu callbacki OAuth, linki weryfikacji adresu e-mail i przekierowania automatycznie używają tej domeny, z której użytkownik otworzył aplikację.
+
+```typescript
+{
+  advanced: {
+    trustedProxyHeaders: true
+  }
+}
+```
+
+<Callout type="warning">
+  Włączaj tę opcję tylko wtedy, gdy ufasz nagłówkom proxy docierającym do twojej aplikacji. Twoje reverse proxy lub load balancer musi poprawnie ustawiać `X-Forwarded-Host` i `X-Forwarded-Proto`, a użytkownicy końcowi nie mogą mieć możliwości bezpośredniego ustawiania tych nagłówków. Jeśli niezaufani klienci mogą podrobić te nagłówki, mogą manipulować przekierowaniami i adresami callback.
+</Callout>
+
+Gdy opcja jest włączona, base URL jest ustalany według następującej kolejności:
+
+1. Statyczny `baseURL` z konfiguracji (jeśli jest ustawiony, nagłówki proxy są ignorowane)
+2. Zmienne środowiskowe (`ENTRO_AUTH_URL`, `NEXT_PUBLIC_ENTRO_AUTH_URL` itd.)
+3. Nagłówki `X-Forwarded-Host` + `X-Forwarded-Proto` (gdy `trustedProxyHeaders` ma wartość `true`)
+4. Origin URL żądania jako ostateczna wartość zapasowa
+
+Jeśli udostępniasz aplikację pod wieloma zatwierdzonymi domenami, zwykle zechcesz:
+
+* **Pominąć `baseURL`** w konfiguracji, aby był wyznaczany dla każdego żądania z nagłówków proxy
+* Ustawić **`trustedOrigins`** na listę dozwolonych zatwierdzonych domen (patrz niżej)
+* Pozostawić `crossSubDomainCookies` wyłączone — pliki cookie są domyślnie przypisane tylko do hosta (host-only), więc każda domena ma własną, niezależną sesję
+
+## Zaufane originy \[#trusted-origins]
+
+Zaufane originy zapobiegają atakom CSRF i blokują otwarte przekierowania (open redirect). Listę zaufanych originów ustawiasz w opcji konfiguracji `trustedOrigins`. Żądania z originów spoza tej listy są automatycznie blokowane.
+
+Względne adresy callback i przekierowań obsługują standardową składnię ścieżki, zapytania i fragmentu, ale muszą zaczynać się od pojedynczego `/`. Entro Auth odrzuca URL-e względne względem protokołu (`//...`), ukośniki wsteczne, znaki sterujące i zakodowane separatory ścieżki w ścieżce.
+
+### Podstawowe użycie \[#basic-usage]
+
+Najprostsze użycie to wskazanie dokładnych originów. Oto przykładowa konfiguracja zaufanych originów:
+
+```typescript
+{
+  trustedOrigins: [
+    "https://example.com",
+    "https://app.example.com",
+    "http://localhost:3000"
+  ]
+}
+```
+
+<Callout type="warning">
+  Nie zostawiaj originu localhost na liście zaufanych originów produkcyjnej instancji auth.
+</Callout>
+
+### Originy z wildcardami \[#wildcard-origins]
+
+Entro Auth obsługuje wzorce z wildcardami w zaufanych originach, dzięki czemu jednym wpisem możesz zaufać wielu subdomenom:
+
+```typescript
+{
+  trustedOrigins: [
+    "*.example.com",             // Trust all subdomains of example.com (any protocol)
+    "https://*.example.com",     // Trust only HTTPS subdomains of example.com
+    "http://*.dev.example.com"   // Trust all HTTP subdomains of dev.example.com
+  ]
+}
+```
+
+#### Wildcardy z określonym protokołem \[#protocol-specific-wildcards]
+
+Gdy używasz wzorca z wildcardem z prefiksem protokołu (np. `https://`):
+
+* Protokół musi pasować dokładnie
+* Domena może mieć dowolną subdomenę w miejscu `*`
+* Żądania z innym protokołem zostaną odrzucone, nawet jeśli domena pasuje
+
+#### Wildcardy bez określonego protokołu \[#protocol-agnostic-wildcards]
+
+Gdy używasz wzorca z wildcardem bez prefiksu protokołu (np. `*.example.com`):
+
+* Akceptowany jest dowolny protokół (http, https itd.)
+* Domena musi pasować do wzorca z wildcardem
+
+### Niestandardowe schematy \[#custom-schemes]
+
+Zaufane originy obsługują też niestandardowe schematy dla aplikacji mobilnych i rozszerzeń przeglądarki:
+
+```typescript
+{
+  trustedOrigins: [
+    "myapp://",                               // Mobile app scheme
+    "chrome-extension://YOUR_EXTENSION_ID",   // Browser extension
+    "exp://**",                               // Trust all Expo development URLs
+    "exp://10.0.0.*:*/**",                    // Trust 10.0.0.x IP range with any port
+  ]
+}
+```
+
+### Dynamiczna lista originów \[#dynamic-origin-list]
+
+Listę zaufanych originów możesz też ustawiać dynamicznie, przekazując funkcję, która ją zwraca:
+
+```typescript
+{
+  trustedOrigins: async (request) => {
+    const trustedOrigins = await queryTrustedDomains();
+    return trustedOrigins;
+  }
+}
+```
+
+<Callout>
+  **Ważne**: Ta funkcja jest wywoływana dla każdego przychodzącego żądania, więc uważaj, jeśli zdecydujesz się dynamicznie pobierać listę zaufanych domen.
+</Callout>
+
+## Wychodzące żądania OAuth \[#outbound-oauth-requests]
+
+Podczas logowania Entro Auth wysyła po stronie serwera żądania do endpointów dostawców OAuth i OIDC: wymiany tokenu, odświeżenia tokenu, introspekcji tokenu i pobrania zestawu kluczy (JWKS). Te żądania nie podążają za przekierowaniami HTTP. Dostawca zgodny ze specyfikacją odpowiada na tych endpointach bezpośrednio i nigdy nie przekierowuje, więc standardowe integracje nie są tym dotknięte. Odmowa podążania za przekierowaniami nie pozwala endpointowi dostawcy skierować żądania wysyłanego przez serwer na niezamierzony adres wewnętrzny.
+
+## Ochrona przed enumeracją adresów e-mail \[#email-enumeration-protection]
+
+Entro Auth zapobiega enumeracji adresów e-mail na endpointach rejestracji i zmiany adresu e-mail. Gdy włączone jest `requireEmailVerification` albo `autoSignIn` ma wartość `false`, endpoint rejestracji zwraca tę samą odpowiedź `200` niezależnie od tego, czy adres e-mail jest już zarejestrowany, zgodnie z [dobrymi praktykami uwierzytelniania OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#authentication-and-error-messages). Ataki czasowe są ograniczane przez symulowanie hashowania hasła przy próbach ponownej rejestracji tego samego adresu.
+
+Szczegóły konfiguracji znajdziesz w sekcji [E-mail i hasło — ochrona przed enumeracją adresów e-mail](/docs/authentication/email-password#email-enumeration-protection).
+
+## Kryptografia postkwantowa \[#post-quantum-cryptography]
+
+Jak kryptografia Entro Auth wypada wobec przyszłego komputera kwantowego, zdolnego złamać dzisiejsze algorytmy klucza publicznego:
+
+* **Kryptografia symetryczna.** Zaszyfrowane dane, zaszyfrowane tokeny sesji i stanu, podpisy plików cookie oraz hashe haseł używają XChaCha20-Poly1305, AES-256-CBC z HMAC-SHA-512, HMAC-SHA-256 i scrypt, z kluczami 256-bitowymi. Znane algorytmy kwantowe ich nie łamią. Ich siła zależy od twojego sekretu: użyj 32 losowych bajtów, na przykład `openssl rand -base64 32`.
+* **Podpisy.** [Wtyczka JWT](/docs/plugins/jwt), a wraz z nią tokeny dostawcy OAuth, domyślnie podpisuje algorytmem ML-DSA-65 ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)), czyli podpisem postkwantowym, w środowisku uruchomieniowym, które go obsługuje: Node.js 24.7.0 lub nowszym, Deno 2.8.2 lub nowszym albo Cloudflare Workers z flagą zgodności `webcrypto_modern_algorithms`. W innych środowiskach wraca do EdDSA i zapisuje ostrzeżenie w logach. Wdrożenie, które ma już klucz EdDSA, podpisuje nim dalej, dopóki nie wygasisz tego klucza. EdDSA, ECDSA i RSA, które nadal możesz wybrać, są podatne na ataki kwantowe. Zobacz [ML-DSA](/docs/plugins/jwt#ml-dsa-44-ml-dsa-65-ml-dsa-87). Dostawca OAuth akceptuje klucze klienta ML-DSA dla [`private_key_jwt`](/docs/plugins/oauth-provider/clients#private-key-jwt).
+* **Klucze dostępu (passkeys).** [Wtyczka passkey](/docs/plugins/passkey) proponuje ML-DSA-44 jako preferowany algorytm, gdy środowisko uruchomieniowe serwera potrafi go zweryfikować (Node.js 24.7.0 i nowszy, Deno 2.8.2 i nowszy), a w przeciwnym razie algorytmy klasyczne. O tym, którego algorytmu używa klucz dostępu, decyduje authenticator. Środowisko uruchomieniowe serwera bez obsługi ML-DSA nie zweryfikuje klucza dostępu ML-DSA; jeśli logowanie może działać w takim środowisku, `registration.algorithms` ogranicza wybór do algorytmów klasycznych. Zobacz [Postkwantowe klucze dostępu](/docs/plugins/passkey#post-quantum-passkeys).
+* **Zaszyfrowane asercje SAML** używają transportu klucza RSA, zgodnie z wyborem dostawcy tożsamości.
+* **Transport.** Dane przesyłane przez sieć chroni TLS, który terminuje twój hosting lub proxy. Wybierz taki, który oferuje hybrydową postkwantową wymianę kluczy (X25519MLKEM768): chroni ona ruch nagrany dziś przed odszyfrowaniem w przyszłości.
+
+## Zgłaszanie podatności \[#reporting-vulnerabilities]
+
+Jeśli odkryjesz podatność bezpieczeństwa w Entro Auth, zgłoś ją przez [GitHub Security Advisories](https://github.com/entro314-labs/entro-auth/security/advisories/new). Odpowiadamy na wszystkie zgłoszenia niezwłocznie, a za potwierdzone odkrycia przyznajemy uznanie.

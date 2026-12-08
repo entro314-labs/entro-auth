@@ -1,0 +1,32 @@
+---
+title: signup_disabled
+description: Błąd wyłączonej rejestracji
+---
+
+Ten błąd występuje, gdy wyłączysz rejestrację w konfiguracji dostawcy OAuth, a użytkownik spróbuje zarejestrować się przez tego dostawcę.
+
+## Jak naprawić \[#how-to-fix]
+
+Jeśli używasz opcji `disableSignUp` w trybie bezstanowym (stateless), zobaczysz ten błąd. Rozważ zamiast tego obsłużenie tego przypadku za pomocą hooków bazy danych.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { APIError } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user, ctx) => {
+          const isAllowedToSignUp = await isAllowedToSignUp(user, ctx); // [!code highlight] // check if the user is allowed to sign up
+          if (!isAllowedToSignUp) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Signup is disabled",
+			});
+          },
+        },
+      },
+	},
+  }
+});
+```

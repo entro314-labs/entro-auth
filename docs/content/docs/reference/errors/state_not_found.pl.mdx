@@ -1,0 +1,61 @@
+---
+title: state_not_found
+description: W żądaniu nie znaleziono parametru state.
+---
+
+## Co to jest? \[#what-is-it]
+
+Podczas callbacku OAuth Entro Auth oczekuje, że przychodzące żądanie zawiera wartość `state`.
+Ten `state` jest generowany na początku przepływu OAuth i wysyłany do dostawcy. Gdy
+dostawca przekierowuje z powrotem do twojej aplikacji, powinien dołączyć tę samą wartość `state` do żądania callbacku.
+Jeśli w żądaniu callbacku (query ani body) w ogóle nie ma `state`,
+nie możemy zweryfikować przepływu i żądanie zostaje odrzucone.
+
+Ta kontrola chroni przed atakami CSRF i replay, upewniając się, że callback należy do tej samej sesji przeglądarki,
+która rozpoczęła przepływ.
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* Nastąpiło bezpośrednie wejście na `/api/auth/callback` bez wcześniejszego rozpoczęcia przepływu OAuth.
+* Reverse proxy, CDN lub rewrite usunęły parametry query lub body z żądania callbacku.
+* Dostawca OAuth nie otrzymał `state` w żądaniu authorize (własny/ręczny przepływ nadpisujący parametry).
+* Callback URL zarejestrowany u dostawcy nie odpowiada twojej faktycznej trasie callbacku, co powoduje pośrednie
+  przekierowanie, które gubi parametry query lub body.
+* Przez routing frameworka lub middleware callback trafił do innej trasy/handlera niż oczekiwano, a
+  handler nie odczytuje tego query lub body, które myślisz.
+* Na urządzeniu mobilnym, w WebView albo przy przekazaniu przez deep link otworzył się nowy kontekst, który zgubił pierwotny query string.
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Rozpoczynaj przepływ przez API Entro Auth \[#start-the-flow-via-entro-auth-apis]
+
+Zawsze inicjuj OAuth przez Entro Auth, abyśmy mogli poprawnie wygenerować i wysłać `state`. Unikaj ręcznego wywoływania
+endpointów callbacku i samodzielnego budowania adresów authorize, chyba że w pełni odwzorowujesz parametry Entro Auth.
+
+### Sprawdź callback URL i metodę \[#verify-the-callback-url-and-method]
+
+* Upewnij się, że callback URL skonfigurowany u dostawcy dokładnie odpowiada trasie `/api/auth/callback` w twojej aplikacji (łącznie
+  z protokołem i domeną).
+* Większość dostawców przekierowuje metodą GET z parametrami zapytania. Jeśli masz własne handlery lub metody, upewnij się, że
+  handler odczytuje query/body zgodnie z przekierowaniem twojego dostawcy.
+
+### Sprawdź proxy, rewrite'y i middleware \[#check-proxies-rewrites-and-middleware]
+
+* Upewnij się, że reverse proxy (Vercel, Cloudflare, Nginx) i rewrite'y na poziomie aplikacji zachowują cały query
+  string (łącznie ze `state`).
+* Jeśli masz middleware, które przekierowuje lub przepisuje ścieżkę callbacku, upewnij się, że przekazuje parametry query i body bez zmian.
+
+### Debugowanie lokalne \[#debug-locally]
+
+W DevTools przeglądarki → Network sprawdź żądanie callbacku:
+
+* Upewnij się, że callback URL zawiera `?state=...` (albo że treść żądania zawiera `state`, jeśli go tam oczekujesz).
+* Sprawdź, czy żądanie authorize zostało wcześniej wysłane z tej samej sesji i czy przed przekierowaniem z powrotem
+  istnieje plik cookie `state`.
+* Podczas lokalnego debugowania loguj pola query/body żądania w handlerze callbacku, aby potwierdzić, co faktycznie
+  dociera do serwera.
+
+### Przypadki brzegowe do rozważenia \[#edge-cases-to-consider]
+
+* Domeny preview i produkcyjne mogą zachowywać się inaczej, jeśli występują dodatkowe przekierowania lub rewrite'y.
+* Środowiska mobilne/WebView i deep linki mogą gubić lub zmieniać parametry zapytania podczas przekazania.

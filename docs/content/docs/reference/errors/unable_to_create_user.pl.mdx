@@ -1,0 +1,41 @@
+---
+title: unable_to_create_user
+description: Podczas uwierzytelniania nie udało się utworzyć użytkownika.
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd występuje, gdy Entro Auth nie zdoła utworzyć nowego użytkownika w trakcie uwierzytelniania. Zwykle zdarza się to w przepływach rejestracji przez OAuth lub SSO, gdy powinien powstać nowy rekord użytkownika, ale operacja kończy się niepowodzeniem.
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* Błąd zapisu do bazy danych z powodu problemów z połączeniem, przekroczenia limitu czasu lub błędów transakcji.
+* Brakujące lub nieprawidłowe wymagane pola w schemacie użytkownika.
+* Naruszenie ograniczenia unikalności (np. adres e-mail już istnieje).
+* Niezgodność między schematem twojej bazy danych a schematem oczekiwanym przez Entro Auth.
+* Błędy zgłaszane we własnych hookach bazy danych (np. `user.create`).
+* Źle skonfigurowane adaptery lub klienty bazy danych.
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Sprawdź połączenie z bazą danych \[#verify-database-connectivity]
+
+* Upewnij się, że baza danych jest osiągalna i poprawnie skonfigurowana.
+* Sprawdź, czy nie występują problemy z pulą połączeń, przekroczenia limitu czasu lub nieudane zapytania.
+
+### Sprawdź schemat i ograniczenia \[#validate-schema-and-constraints]
+
+* Upewnij się, że wszystkie wymagane pola użytkownika są obecne i mają poprawne typy.
+* Sprawdź ograniczenia unikalności (np. konflikty adresów e-mail).
+
+### Uruchom migracje \[#run-migrations]
+
+* Upewnij się, że schemat bazy danych jest zgodny z bieżącą wersją Entro Auth.
+
+### Przejrzyj własne hooki \[#review-custom-hooks]
+
+* Jeśli używasz `databaseHooks.user.create`, upewnij się, że nie zgłasza błędów ani nie zwraca nieprawidłowych danych.
+
+### Sprawdź logi \[#inspect-logs]
+
+* Sprawdź w logach serwera szczegółowe komunikaty o błędach z momentu tworzenia użytkownika.

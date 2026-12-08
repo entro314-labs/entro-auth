@@ -1,0 +1,64 @@
+---
+title: account_already_linked_to_different_user
+description: Konto jest już połączone z innym użytkownikiem.
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd występuje w przepływie OAuth, gdy próbujesz połączyć konto dostawcy OAuth
+z aktualnie uwierzytelnionym użytkownikiem, ale to samo konto dostawcy jest już połączone
+z innym użytkownikiem w twoim projekcie. Aby zapobiec przejęciu konta, Entro Auth blokuje
+połączenie i zgłasza ten błąd.
+
+Taka sytuacja jest możliwa tylko w przepływie OAuth (np. Google, GitHub itd.). Same przepływy
+e-mail/hasło jej nie wywołują.
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Typowe rozwiązania \[#typical-resolutions]
+
+* Zaloguj się jako użytkownik, który ma już połączonego dostawcę, odłącz dostawcę od tego konta,
+  a potem połącz go z właściwym kontem.
+* Jeśli oba konta należą do tej samej osoby i chcesz mieć jednego użytkownika, scal konta: wybierz
+  użytkownika głównego, przenieś sesje i połączone konta z użytkownika dodatkowego na głównego, a potem
+  dezaktywuj lub usuń użytkownika dodatkowego.
+
+### Najczęstsze przyczyny \[#common-causes]
+
+* To konto dostawcy zostało już wcześniej użyte do logowania lub rejestracji innego użytkownika w tym samym projekcie.
+* Masz dwóch lokalnych użytkowników (np. utworzonych przez e-mail/hasło albo magic link), z których jeden
+  ma już połączonego tego dostawcę; teraz próbujesz połączyć tego samego dostawcę z drugim.
+* Środowiska testowe/podglądowe (preview) współdzielą tę samą konfigurację dostawcy OAuth i bazę danych; konto
+  dostawcy jest już połączone z innym rekordem użytkownika.
+* Migracja danych albo ręczne zmiany w bazie danych pozostawiły nieaktualne połączenie wskazujące na niewłaściwego użytkownika.
+* Opierasz decyzję o łączeniu na zgodności adresu e-mail, ale faktycznym kluczem konta są `providerId` i
+  `accountId`. Jeśli ta tożsamość należy do innego użytkownika, łączenie zostanie zablokowane.
+
+### Bezpieczniejsze wzorce i zapobieganie \[#safer-patterns-and-prevention]
+
+* Unikaj automatycznego łączenia dostawcy z aktualnie zalogowanym użytkownikiem, jeśli nie potwierdzisz
+  wprost z użytkownikiem, że to jego konto.
+* Jeśli udostępniasz interfejs „Połącz konto”, jasno komunikuj, który użytkownik otrzyma połączenie i co zrobić,
+  jeśli dostawca jest już połączony gdzie indziej.
+* Rozważ wyłączenie łączenia dla dostawców, których chcesz używać tylko do logowania, aby uniknąć przypadkowego łączenia krzyżowego.
+
+### Debugowanie lokalne \[#debug-locally]
+
+* Sprawdź tabelę `account` w bazie danych. Każdy wiersz wskazuje na `userId`, a jego kluczem są
+  `providerId` i `accountId`. W przypadku dostawców OpenID Connect `accountId` to zweryfikowany identyfikator podmiotu (subject).
+* Ustal, który użytkownik jest obecnie właścicielem połączenia z dostawcą, i zdecyduj, czy je odłączyć, scalić konta, czy zostawić bez zmian.
+* Upewnij się, że aplikacja łączy się z oczekiwaną bazą danych i środowiskiem (dev/staging/prod), aby uniknąć pomyłek
+  wynikających ze współdzielonych danych uwierzytelniających lub źle skonfigurowanych zmiennych środowiskowych.
+
+### Kwestie związane z dostawcą \[#provider-considerations]
+
+* Upewnij się, że żądasz od dostawcy stabilnych identyfikatorów użytkownika, np. przez zakres (scope) OpenID Connect `openid`,
+  aby `accountId` pozostawał spójny między sesjami.
+* Po zmianie projektu/tenanta u dostawcy identyfikatory mogą się różnić; upewnij się, że łączysz konto przy użyciu
+  właściwych danych uwierzytelniających dostawcy dla danego środowiska.
+
+<Callout type="info">
+  Ten błąd to zabezpieczenie. Zapobiega dołączeniu tożsamości OAuth, która należy już do jednego użytkownika,
+  do innego użytkownika bez wyraźnej akcji. Jeśli scalenie jest zamierzone i uzasadnione, przeprowadź
+  kontrolowane scalenie albo przepływ „odłącz, a potem połącz” zamiast obchodzić tę kontrolę.
+</Callout>

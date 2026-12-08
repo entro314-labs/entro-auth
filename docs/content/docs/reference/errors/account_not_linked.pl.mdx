@@ -1,0 +1,35 @@
+---
+title: account_not_linked
+description: Konto dostawcy nie jest połączone z bieżącym użytkownikiem i nie może zostać połączone automatycznie.
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd występuje w przepływie OAuth, gdy konto dostawcy nie jest połączone z bieżącym lub dopasowanym użytkownikiem i przy obecnej konfiguracji nie może zostać połączone automatycznie (na przykład dlatego, że dostawca nie jest zaufany, łączenie kont jest wyłączone albo niejawne łączenie jest wyłączone), nawet jeśli istnieje pasujący użytkownik.
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* Użytkownik zarejestrował się wcześniej przez innego dostawcę lub inną metodą.
+* Łączenie kont nie jest włączone ani skonfigurowane.
+* Adres e-mail od dostawcy nie pasuje do żadnego istniejącego użytkownika.
+* Reguły łączenia (np. zaufani dostawcy) uniemożliwiają automatyczne połączenie.
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Włącz lub skonfiguruj łączenie kont \[#enable-or-configure-account-linking]
+
+* Upewnij się, że łączenie kont jest włączone w konfiguracji auth.
+* W razie potrzeby dodaj dostawców do `account.accountLinking.trustedProviders`.
+
+### Sprawdź dopasowanie tożsamości użytkownika \[#verify-user-identity-matching]
+
+* Upewnij się, że dostawca zwraca zweryfikowany adres e-mail, który pasuje do istniejącego użytkownika.
+* Upewnij się, że pasujący istniejący użytkownik ma `emailVerified: true`, zwłaszcza jeśli jego wiersz został wstawiony ręcznie.
+
+### Poproś użytkownika o działanie \[#prompt-user-action]
+
+* Poproś użytkowników, aby zalogowali się przez pierwotnie połączonego dostawcę lub pierwotną metodą.
+
+### Sprawdź spójność konfiguracji \[#review-configuration-consistency]
+
+* Upewnij się, że konfiguracje środowisk są spójne we wszystkich wdrożeniach.

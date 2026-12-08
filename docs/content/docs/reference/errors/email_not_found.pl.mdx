@@ -1,0 +1,38 @@
+---
+title: email_not_found
+description: Dostawca nie zwrócił adresu e-mail.
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd występuje w przepływie OAuth, gdy dostawca nie zwraca adresu e-mail użytkownika.
+Entro Auth używa adresu e-mail od dostawcy, aby zidentyfikować lub utworzyć konto użytkownika. Jeśli dostawca pominie
+adres e-mail (albo zwróci go jako pusty/undefined), nie możemy kontynuować i żądanie zostaje odrzucone.
+
+Ten błąd może wystąpić tylko przy dostawcach OAuth. Nie pojawia się w przepływach innych niż OAuth.
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* Brakujące lub niewystarczające zakresy (scopes) w konfiguracji dostawcy (np. brak żądania `email`).
+* Adres e-mail użytkownika jest prywatny lub domyślnie nieudostępniany (np. prywatny e-mail w GitHubie).
+* Dostawca zwraca adres e-mail tylko przez osobny endpoint, a zakres lub wywołanie API, które go pobiera, nie zostało włączone
+  (np. `user:email` w GitHubie).
+* Błędna konfiguracja projektu lub tenanta u dostawcy (ekran zgody, czyli consent screen, zgoda administratora, ograniczone claimy/atrybuty).
+* Używanie w różnych środowiskach (preview/staging/prod) różnych danych uwierzytelniających, które nie żądają tych samych zakresów.
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Żądaj właściwych zakresów \[#request-the-correct-scopes]
+
+* Upewnij się, że konfiguracja dostawcy żąda zakresów związanych z adresem e-mail.
+
+### Sprawdź ustawienia aplikacji/panelu dostawcy \[#verify-provider-appdashboard-settings]
+
+* W panelu dostawcy upewnij się, że aplikacja ma uprawnienie do żądania adresu e-mail, a ekran zgody na to pozwala.
+
+### Debugowanie lokalne \[#debug-locally]
+
+* Sprawdź wychodzące żądanie authorize, aby potwierdzić, że zakresy zawierają `email` tam, gdzie jest to wymagane.
+* Sprawdź dane callbacku (query, claimy `id_token`, odpowiedź userinfo), aby zobaczyć, czy jest w nich claim z adresem e-mail.
+* Zaloguj obiekt profilu dostawcy odebrany przez handler callbacku, aby sprawdzić, czy `email` jest obecny.
+* Sprawdź, których danych uwierzytelniających dostawcy z którego środowiska używasz i czy zakresy różnią się między środowiskami.

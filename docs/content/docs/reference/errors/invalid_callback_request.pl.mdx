@@ -1,0 +1,47 @@
+---
+title: invalid_callback_request
+description: Żądanie callbacku jest nieprawidłowe.
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd jest zgłaszany podczas callbacku OAuth, gdy przychodzącego żądania nie da się sparsować albo brakuje w nim
+wymaganych pól.
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* Parametry zapytania lub treści żądania zostały usunięte przez reverse proxy, CDN albo rewrite we frameworku.
+* Podwójne lub niepoprawne kodowanie URL parametrów powoduje błąd parsowania.
+* Niezgodny callback URL u dostawcy wywołuje pośrednie przekierowanie, które gubi parametry.
+* Middleware lub grupowanie tras kieruje żądanie do innego handlera niż zamierzony.
+* Bardzo długie adresy URL zostają obcięte przez pośrednika (rzadkie, ale możliwe przy niektórych proxy).
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Sprawdź metodę i parametry callbacku \[#verify-callback-method-and-parameters]
+
+* Upewnij się, że dostawca jest skonfigurowany do używania metody, której oczekuje twoja trasa (zwykle GET z parametrami zapytania w przepływie Authorization Code).
+* Upewnij się, że callback zawiera wymagane parametry (np. `code` i `state` w standardowych przepływach OAuth).
+
+### Zachowaj query/body w infrastrukturze \[#preserve-querybody-through-infrastructure]
+
+* Sprawdź, czy reverse proxy (Vercel, Cloudflare, Nginx) i rewrite'y w aplikacji przekazują cały query string i treść żądania bez zmian.
+* Jeśli middleware przechwytuje lub przepisuje callback, upewnij się, że przekazuje wszystkie parametry bez modyfikacji.
+
+### Debugowanie lokalne \[#debug-locally]
+
+* W DevTools → Network sprawdź żądanie callbacku i upewnij się, że parametry są obecne i poprawnie sformatowane.
+* Porównaj dane uwierzytelniające w dev/staging/prod, aby upewnić się, że różnice między środowiskami nie prowadzą do innych przepływów lub endpointów.
+
+### Przypadki brzegowe do rozważenia \[#edge-cases-to-consider]
+
+* Przepływy na urządzeniach mobilnych, w WebView albo przez deep link mogą gubić parametry zapytania przy przekazaniu.
+* Niektórzy dostawcy mogą zwracać parametry we fragmencie adresu; twój serwer nie otrzymuje fragmentów, więc upewnij się, że dostawca używa query/body dla callbacków po stronie serwera.
+* Wielokrotne przekierowania (w tym HTTP → HTTPS) mogą gubić parametry, jeśli nie są poprawnie skonfigurowane.
+
+<Callout type="info">
+  Parametry callbacku są zwykle obsługiwane automatycznie przez Entro Auth. Jeśli pojawia się ten błąd, często
+  oznacza to ręczne wejście na trasę `/api/auth/callback`, proxy/przekierowanie, które usunęło parametry,
+  albo niezgodność w integracji. Sprawdź ponownie ustawienia dostawcy i rewrite'y w infrastrukturze, aby
+  upewnić się, że całe żądanie dociera do callbacku w niezmienionej postaci.
+</Callout>

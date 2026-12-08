@@ -1,0 +1,47 @@
+---
+title: oauth_provider_not_found
+description: Nie znaleziono dostawcy OAuth.
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd występuje, gdy Entro Auth nie może ustalić dostawcy dla ścieżki callbacku, ponieważ brakuje w niej
+segmentu dostawcy albo nie skonfigurowano dostawcy o takim id.
+
+Entro Auth oczekuje, że trasa callbacku ma postać `/api/auth/callback/<provider>`.
+Jeśli brakuje segmentu `<provider>` (np. żądanie trafia na `/api/auth/callback`),
+nie możemy ustalić, która integracja powinna obsłużyć callback, i
+żądanie zostaje odrzucone.
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* Bezpośrednie wejście na `/api/auth/callback` bez końcowego segmentu dostawcy.
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Użyj właściwej postaci trasy callbacku \[#use-the-correct-callback-route-shape]
+
+* Upewnij się, że twoja aplikacja udostępnia trasę callbacku w rodzaju `/api/auth/callback/[provider]` (zależnie od frameworka).
+* Rozpoczynając przepływ OAuth, upewnij się, że redirect URI zawiera segment dostawcy, aby dostawca
+  wracał na `/api/auth/callback/<provider>`.
+
+### Skonfiguruj infrastrukturę tak, by zachowywała ścieżkę \[#configure-infrastructure-to-preserve-the-path]
+
+* Sprawdź rewrite'y w proxy/CDN (Vercel, Cloudflare, Nginx), aby upewnić się, że nie usuwają ostatniego segmentu ścieżki.
+* Ujednolić obsługę końcowego ukośnika we wszystkich środowiskach, aby ścieżka `/api/auth/callback/<provider>` była zachowywana.
+
+### Unikaj ręcznego wchodzenia na bazową trasę callbacku \[#avoid-manual-access-to-the-base-callback-route]
+
+* Nie wchodź bezpośrednio na `/api/auth/callback`; zawsze rozpoczynaj OAuth przez API Entro Auth, które generują
+  właściwy callback URL dla danego dostawcy.
+
+## Debugowanie lokalne \[#debug-locally]
+
+* Sprawdź URL żądania odebranego przez serwer, aby potwierdzić, że segment `<provider>` jest obecny.
+* Loguj parametry routera/ścieżki w handlerze callbacku, aby sprawdzić wartość dostawcy.
+* Porównaj konfiguracje środowisk (trasy, basePath, rewrite'y), aby upewnić się, że wszędzie używana jest ta sama struktura ścieżek.
+
+## Przypadki brzegowe do rozważenia \[#edge-cases-to-consider]
+
+* Normalizacja końcowego ukośnika może zmienić routing, jeśli twój framework traktuje `/callback/google/` inaczej
+  niż `/callback/google`. Skonfiguruj spójne zachowanie.

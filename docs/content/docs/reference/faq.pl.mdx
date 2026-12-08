@@ -1,0 +1,255 @@
+---
+icon: referenceFAQ
+title: FAQ
+description: Najczęściej zadawane pytania o Entro Auth.
+---
+
+Ta strona zawiera najczęściej zadawane pytania, typowe problemy i inne przydatne informacje o Entro Auth.
+
+<Accordions>
+  <Accordion id="auth-client-not-working" title="Klient auth nie działa">
+    Jeśli napotykasz błędy związane z `createAuthClient`, upewnij się, że używasz właściwej ścieżki importu, bo zależy ona od środowiska.
+
+    Jeśli używasz klienta auth we froncie w React, musisz go importować z `/react`:
+
+    ```ts title="component.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    ```
+
+    Natomiast jeśli używasz klienta auth w middleware Next.js, server actions, server components lub czymkolwiek innym po stronie serwera, najpewniej musisz go importować z `/client`:
+
+    ```ts title="server.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    ```
+  </Accordion>
+
+  <Accordion id="getsession-not-working" title="getSession nie działa">
+    Jeśli wywołujesz `authClient.getSession` w środowisku serwerowym (np. w server component Next.js), to nie zadziała, bo nie ma on dostępu do plików cookie. Zamiast tego możesz użyć `auth.api.getSession` i przekazać mu nagłówki żądania.
+
+    ```tsx title="server.tsx"
+    import { auth } from "./auth";
+    import { headers } from "next/headers";
+
+    const session = await auth.api.getSession({
+        headers: await headers()
+    })
+    ```
+
+    Jeśli z innych powodów potrzebujesz klienta auth na serwerze, nadal możesz przekazać mu nagłówki żądania:
+
+    ```tsx title="server.tsx"
+    import { authClient } from "./auth-client";
+    import { headers } from "next/headers";
+
+    const session = await authClient.getSession({
+        fetchOptions:{
+          headers: await headers()
+        }
+    })
+    ```
+  </Accordion>
+
+  <Accordion id="corporate-proxy-configuration" title="Jak skonfigurować firmowe proxy dla żądań wysyłanych z serwera">
+    Jeśli musisz skonfigurować firmowe proxy dla żądań wychodzących z Entro Auth (np. żądań do dostawców OAuth), możesz użyć ProxyAgent z undici, aby ustawić globalne proxy dla fetch.
+
+    ```typescript title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { ProxyAgent, setGlobalDispatcher } from "undici";
+
+    const proxyAgent = new ProxyAgent("http://your-proxy.example.com:8080");
+    setGlobalDispatcher(proxyAgent);
+
+    export const auth = entroAuth({
+      // your configuration
+    });
+    ```
+
+    Ponieważ Entro Auth działa po stronie serwera, masz pełną kontrolę nad działaniem fetch w Node.js przez globalny dispatcher undici. Dzięki temu wszystkie żądania wychodzące z Entro Auth przechodzą przez twoje firmowe proxy.
+
+    <Callout type="info">
+      Więcej o ProxyAgent z undici przeczytasz w [dokumentacji undici](https://github.com/nodejs/undici/blob/main/docs/docs/api/ProxyAgent.md).
+    </Callout>
+  </Accordion>
+
+  <Accordion id="adding-custom-fields-to-the-users-table" title="Dodawanie własnych pól do tabeli użytkowników">
+    Entro Auth pozwala rozszerzać schematy użytkownika i sesji w sposób bezpieczny typowo. Zajrzyj do naszej dokumentacji o <Link href="/docs/concepts/database#extending-core-schema">rozszerzaniu schematu rdzenia</Link>.
+  </Accordion>
+
+  <Accordion id="difference-between-getsession-and-usesession" title="Różnica między getSession a useSession">
+    `useSession` i `getSession` służą do zasadniczo różnych rzeczy, w zależności od sytuacji.
+
+    `useSession` to hook, więc może wywoływać ponowne renderowanie przy każdej zmianie danych sesji.
+
+    Jeśli masz interfejs, który musi się zmieniać w zależności od danych użytkownika lub sesji, możesz użyć tego hooka.
+
+    <Callout type="warn">
+      Ze względów wydajnościowych nie używaj tego hooka w pliku `layout.tsx`.
+      Zalecamy korzystanie z RSC i pobieranie danych sesji przez serwerową instancję auth
+      za pomocą `auth.api.getSession`.
+    </Callout>
+
+    `getSession` zwraca promise zawierający dane i błąd.
+
+    We wszystkich pozostałych sytuacjach, w których nie powinno się używać `useSession`, używaj `getSession`.
+
+    <Callout type="info">
+      `getSession` jest dostępne zarówno w serwerowej, jak i klienckiej instancji auth,
+      a nie tylko w tej drugiej.
+    </Callout>
+  </Accordion>
+
+  <Accordion id="common-typescript-errors" title="Typowe błędy TypeScript">
+    Jeśli pojawiają się błędy TypeScript, upewnij się, że w tsconfig opcja `strict` jest ustawiona na `true`:
+
+    ```json title="tsconfig.json"
+    {
+      "compilerOptions": {
+        "strict": true,
+      }
+    }
+    ```
+
+    Jeśli nie możesz ustawić strict na true, możesz włączyć strictNullChecks:
+
+    ```json title="tsconfig.json"
+    {
+      "compilerOptions": {
+        "strictNullChecks": true,
+      }
+    }
+    ```
+
+    Więcej dowiesz się z naszej <Link href="/docs/concepts/typescript#typescript-config">dokumentacji TypeScript</Link>.
+  </Accordion>
+
+  <Accordion id="can-i-remove-name-image-or-email-fields-from-the-user-table" title="Czy mogę usunąć pola `name`, `image` lub `email` z tabeli użytkowników?">
+    Obecnie nie możesz usunąć pól `name`, `image` ani `email` z tabeli użytkowników.
+
+    Planujemy w przyszłości zwiększyć możliwości dostosowania w tym zakresie, ale na razie tych pól nie da się usunąć.
+  </Accordion>
+
+  <Accordion id="dual-module-hazard-issue" title="Problem podwójnego modułu (dual module hazard)">
+    Jeśli widzisz błędy takie jak:
+
+    ```
+    No request state found. Please make sure you are calling this function within a `runWithRequestState` callback.
+    ```
+
+    Zwykle przyczyną jest **dual module hazard**, czyli sytuacja, w której w drzewie zależności istnieje kilka wersji `@entro314labs/entro-auth` lub `@entro314labs/entro-auth-core`. Najczęściej zdarza się to po aktualizacji do v1.4+, zwłaszcza w Cloudflare Workers, Nuxt albo przy korzystaniu z wtyczek takich jak `oauthProvider`.
+
+    ### Jak zdiagnozować \[#how-to-diagnose]
+
+    Sprawdź, czy masz zduplikowane wersje pakietów Entro Auth:
+
+    ```bash
+    # For pnpm users
+    pnpm why @entro314labs/entro-auth-core
+    pnpm why @entro314labs/entro-auth
+
+    # For npm users
+    npm ls @entro314labs/entro-auth-core
+    npm ls @entro314labs/entro-auth
+
+    # For yarn users
+    yarn why @entro314labs/entro-auth-core
+    yarn why @entro314labs/entro-auth
+    ```
+
+    Jeśli na liście widzisz kilka wersji, masz do czynienia z dual module hazard.
+
+    ### Jak naprawić \[#how-to-fix]
+
+    #### Podstawowe kroki \[#basic-steps]
+
+    Zacznij od upewnienia się, że twoje zależności są czyste, a wszystkie pakiety Entro Auth mają zgodne wersje.
+
+    <Callout type="tip">
+      **Czysta reinstalacja:**
+
+      ```bash
+      # Remove node_modules and lockfile
+      rm -rf node_modules
+      rm pnpm-lock.yaml # or package-lock.json or yarn.lock
+
+      # Reinstall dependencies
+      pnpm install # or npm install or yarn install
+      ```
+
+      Sprawdź swój `package.json` i upewnij się, że wszystkie pakiety związane z Entro Auth (`@entro314labs/entro-auth`, `@entro314labs/entro-auth-core`, `@entro314labs/entro-auth-oauth-provider` itd.) używają zgodnych wersji.
+    </Callout>
+
+    #### Problemy z rozwiązywaniem zależności w menedżerze pakietów \[#package-manager-resolution-issues]
+
+    Jeśli używasz Yarn v1 (Classic) lub potencjalnie innych menedżerów pakietów, takich jak pnpm v9, może być konieczne wymuszenie, aby `@entro314labs/entro-auth-call` był rozwiązywany do jednej instancji.
+
+    <Callout type="warn">
+      **Dla użytkowników Yarn v1 / pnpm v9:**
+
+      Zainstaluj ręcznie `@entro314labs/entro-auth-call` i dodaj go zarówno do `dependencies`, jak i do `resolutions`, aby wymusić jego przeniesienie (hoisting) na najwyższy poziom.
+
+      `@entro314labs/entro-auth-call` jest wydawany razem z pozostałymi pakietami Entro Auth, więc użyj dokładnie tej samej wersji co twój `@entro314labs/entro-auth`. Na przykład z `@entro314labs/entro-auth` 1.8.0:
+
+      ```json title="package.json"
+      {
+        "dependencies": {
+          "@entro314labs/entro-auth-call": "1.8.0",
+          // ... other dependencies
+        },
+        "resolutions": {
+          "@entro314labs/entro-auth-call": "1.8.0"
+        }
+      }
+      ```
+
+      Następnie ponownie zainstaluj zależności:
+
+      ```bash
+      yarn install # or pnpm install
+      ```
+
+      Uwaga: Yarn v3 i pnpm v10 zazwyczaj nie mają tego problemu.
+    </Callout>
+
+    <Callout type="error">
+      **Ważne:** Upewnij się, że `@entro314labs/entro-auth` i powiązane pakiety są zainstalowane w `dependencies`, a nie w `devDependencies`.
+    </Callout>
+
+    #### Problemy z rozwiązywaniem modułów w bundlerze \[#bundler-resolution-issues]
+
+    To problem na poziomie bundlera, w którym ten sam moduł zostaje rozwiązany do różnych instancji. Celem jest sprawienie, by bundler rozwiązywał moduł do tej samej instancji.
+
+    <Callout type="info">
+      **Dla użytkowników Next.js:**
+
+      Dodaj `@entro314labs/entro-auth` do `serverExternalPackages` w swoim `next.config.js`:
+
+      ```ts title="next.config.js"
+      const config = {
+        serverExternalPackages: ['@entro314labs/entro-auth']
+      };
+      ```
+    </Callout>
+
+    <Callout type="info">
+      **Dla użytkowników Cloudflare Workers:**
+
+      Włącz zgodność z Node.js w swoim Workerze. Zobacz [przewodnik Cloudflare](/docs/guides/cloudflare#nodejs-compatibility).
+    </Callout>
+
+    #### Sprawdź poprawkę \[#verify-the-fix]
+
+    Uruchom ponownie polecenia diagnostyczne, aby potwierdzić, że każdy pakiet występuje tylko w jednej wersji:
+
+    ```bash
+    pnpm why @entro314labs/entro-auth-core
+    pnpm why @entro314labs/entro-auth
+    pnpm why @entro314labs/entro-auth-call
+    ```
+
+    Dla każdego pakietu powinna być widoczna tylko jedna wersja.
+
+    <Callout type="info">
+      Powiązane zgłoszenia: [#6613](https://github.com/better-auth/better-auth/issues/6613), [yjs#438](https://github.com/yjs/yjs/issues/438)
+    </Callout>
+  </Accordion>
+</Accordions>

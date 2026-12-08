@@ -1,0 +1,108 @@
+---
+icon: referenceInstrumentation
+sidebarTitle: "Instrumentacja"
+title: Instrumentacja (eksperymentalna)
+description: Rozproszone śledzenie (distributed tracing) dla Entro Auth
+---
+
+<Callout type="warning">
+  Instrumentacja OpenTelemetry jest eksperymentalna i może się zmienić w przyszłych wydaniach. API i struktura spanów mogą ulec zmianie.
+</Callout>
+
+Entro Auth jest instrumentowany przez [OpenTelemetry](https://opentelemetry.io/) na potrzeby rozproszonego śledzenia (distributed tracing). Spany są emitowane dla endpointów, hooków, operacji na bazie danych i cyklu życia wtyczek.
+Celem tej instrumentacji jest lepszy wgląd w zachowanie twojej instancji Entro Auth, co pomaga debugować problemy i optymalizować wydajność.
+
+## Konfiguracja \[#setup]
+
+Entro Auth tworzy spany za pomocą API OpenTelemetry. Aby ślady (traces) były zbierane i eksportowane, musisz w swojej aplikacji skonfigurować co najmniej **TracerProvider** i **SpanExporter**.
+
+Instrukcje konfiguracji znajdziesz w oficjalnej dokumentacji OpenTelemetry:
+
+* **[Node.js getting started](https://opentelemetry.io/docs/languages/js/getting-started/nodejs/)** – podstawowa konfiguracja dla aplikacji Node.js
+
+## Wyłączanie instrumentacji \[#disable-instrumentation]
+
+Aby Entro Auth nie tworzył spanów OpenTelemetry, ustaw `experimental.instrumentation.enabled` na `false`:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  experimental: {
+    instrumentation: {
+      enabled: false,
+    },
+  },
+});
+```
+
+Instrumentacja jest domyślnie włączona. Jej wyłączenie dotyczy tylko tej instancji auth; spany z twojej aplikacji i innych bibliotek pozostają bez zmian.
+
+## Obsługiwane spany \[#supported-spans]
+
+Entro Auth obsługuje następujące spany:
+
+### Spany endpointów \[#endpoint-spans]
+
+| Nazwa spanu        | Opis                                         | Kiedy jest emitowany                              |
+| ------------------ | -------------------------------------------- | ------------------------------------------------- |
+| `{METHOD} {route}` | Span nadrzędny dla endpointu auth            | Każde wywołanie API auth (np. `GET /get-session`) |
+| `handler {route}`  | Span obejmujący wykonanie handlera endpointu | Wewnątrz każdego endpointu, wokół handlera        |
+
+**Atrybuty:**
+
+* `http.route` - **szablon trasy** (niska kardynalność)
+* `entro_auth.operation_id` - identyfikator operacji (np. `getSession`)
+
+Obsługiwane są następujące globalne hooki:
+
+| Nazwa spanu                    | Opis                             | Kiedy jest emitowany                      |
+| ------------------------------ | -------------------------------- | ----------------------------------------- |
+| `hook before {route} {source}` | Hook „before” dla endpointu auth | Gdy dla trasy uruchamia się hook `before` |
+| `hook after {route} {source}`  | Hook „after” dla endpointu auth  | Gdy dla trasy uruchamia się hook `after`  |
+
+* **Atrybuty:**
+  * `entro_auth.hook.type` - typ hooka (np. `before` lub `after`)
+  * `entro_auth.context` - kontekst wykonania: `"user"` dla hooków globalnych, `"plugin:{pluginId}"` dla hooków zarejestrowanych przez wtyczki
+  * `http.route` - **szablon trasy** (niska kardynalność)
+  * `entro_auth.operation_id` - identyfikator operacji (np. `getSession`)
+
+Obsługiwane są również middleware:
+
+| Nazwa spanu                     | Opis                         | Kiedy jest emitowany                   |
+| ------------------------------- | ---------------------------- | -------------------------------------- |
+| `onRequest {pluginId}`          | Hook `onRequest` wtyczki     | Przed obsługą żądania                  |
+| `onResponse {pluginId}`         | Hook `onResponse` wtyczki    | Po wygenerowaniu odpowiedzi            |
+| `middleware {route} {pluginId}` | Wykonanie middleware wtyczki | Gdy dla trasy uruchamia się middleware |
+
+**Atrybuty:**
+
+* `entro_auth.hook.type` - typ hooka: `"onRequest"`, `"onResponse"` lub `"middleware"`
+* `entro_auth.context` - kontekst wykonania: `"plugin:{pluginId}"` (np. `plugin:bearer`, `plugin:test-plugin`)
+* `http.route` - **szablon trasy** (niska kardynalność), tylko w spanach middleware
+* `http.response.status_code` - kod statusu odpowiedzi HTTP (tylko onResponse)
+
+### Spany bazy danych \[#database-spans]
+
+| Nazwa spanu              | Opis                              | Kiedy jest emitowany                               |
+| ------------------------ | --------------------------------- | -------------------------------------------------- |
+| `db {operation} {model}` | Span dla operacji na bazie danych | Wszystkie operacje adaptera (create, findOne itd.) |
+
+* **Operacje:** `create`, `findOne`, `findMany`, `update`, `updateMany`, `delete`, `deleteMany`, `consumeOne`, `incrementOne`, `count`
+* **Modele:** modele rdzenia to `user`, `account`, `session`, `verification`, a do tego modele definiowane przez wtyczki (np. `organization`, `rateLimit`).
+* **Atrybuty:**
+  * `db.operation.name` - nazwa operacji na bazie danych (np. `create`)
+  * `db.collection.name` - nazwa kolekcji/modelu w bazie danych (np. `user`)
+
+Dodatkowo, jeśli zdefiniowano hooki bazy danych, emitowane są dla nich również następujące spany:
+
+| Nazwa spanu                     | Opis                                   | Kiedy jest emitowany                              |
+| ------------------------------- | -------------------------------------- | ------------------------------------------------- |
+| `db {operation}.before {model}` | Hook „before” dla create/update/delete | Gdy uruchamia się hook „before” z `databaseHooks` |
+| `db {operation}.after {model}`  | Hook „after” dla create/update/delete  | Gdy uruchamia się hook „after” z `databaseHooks`  |
+
+* **Operacje:** `create`, `update`, `updateMany`, `delete` (używane zarówno dla pojedynczego usunięcia, jak i dla wywołań `deleteMany`)
+* **Atrybuty:**
+  * `entro_auth.hook.type` - typ hooka (np. `create.before`, `create.after`, `update.before`)
+  * `entro_auth.context` - kontekst wykonania: `"user"` lub `"plugin:{pluginId}"`
+  * `db.collection.name` - nazwa kolekcji/modelu w bazie danych (np. `user`)

@@ -1,0 +1,255 @@
+---
+icon: referenceFAQ
+title: Συχνές ερωτήσεις
+description: Συχνές ερωτήσεις για το Entro Auth.
+---
+
+Αυτή η σελίδα περιέχει συχνές ερωτήσεις, συνηθισμένα προβλήματα και άλλες χρήσιμες πληροφορίες για το Entro Auth.
+
+<Accordions>
+  <Accordion id="auth-client-not-working" title="Ο auth client δεν λειτουργεί">
+    Όταν συναντάτε σφάλματα που σχετίζονται με το `createAuthClient`, βεβαιωθείτε ότι χρησιμοποιείτε το σωστό import path, καθώς διαφέρει ανάλογα με το περιβάλλον.
+
+    Αν χρησιμοποιείτε τον auth client σε front-end React, πρέπει να τον κάνετε import από το `/react`:
+
+    ```ts title="component.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    ```
+
+    Αντίθετα, αν χρησιμοποιείτε τον auth client σε middleware του Next.js, σε server actions, σε server components ή σε οτιδήποτε τρέχει στον διακομιστή, μάλλον θα πρέπει να τον κάνετε import από το `/client`:
+
+    ```ts title="server.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    ```
+  </Accordion>
+
+  <Accordion id="getsession-not-working" title="Το getSession δεν λειτουργεί">
+    Αν καλέσετε το `authClient.getSession` σε περιβάλλον διακομιστή (π.χ. σε server component του Next.js), δεν λειτουργεί, επειδή δεν έχει πρόσβαση στα cookies. Μπορείτε να χρησιμοποιήσετε αντί γι' αυτό το `auth.api.getSession` και να του περάσετε τα headers του αιτήματος.
+
+    ```tsx title="server.tsx"
+    import { auth } from "./auth";
+    import { headers } from "next/headers";
+
+    const session = await auth.api.getSession({
+        headers: await headers()
+    })
+    ```
+
+    Αν χρειάζεται να χρησιμοποιήσετε τον auth client στον διακομιστή για άλλους σκοπούς, μπορείτε και πάλι να του περάσετε τα headers του αιτήματος:
+
+    ```tsx title="server.tsx"
+    import { authClient } from "./auth-client";
+    import { headers } from "next/headers";
+
+    const session = await authClient.getSession({
+        fetchOptions:{
+          headers: await headers()
+        }
+    })
+    ```
+  </Accordion>
+
+  <Accordion id="corporate-proxy-configuration" title="Ρύθμιση εταιρικού proxy για αιτήματα από τον διακομιστή">
+    Αν χρειάζεται να ρυθμίσετε εταιρικό proxy για τα εξερχόμενα αιτήματα του Entro Auth (π.χ. αιτήματα προς παρόχους OAuth), μπορείτε να χρησιμοποιήσετε το ProxyAgent του undici για να ορίσετε ένα καθολικό proxy για το fetch.
+
+    ```typescript title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { ProxyAgent, setGlobalDispatcher } from "undici";
+
+    const proxyAgent = new ProxyAgent("http://your-proxy.example.com:8080");
+    setGlobalDispatcher(proxyAgent);
+
+    export const auth = entroAuth({
+      // your configuration
+    });
+    ```
+
+    Επειδή το Entro Auth τρέχει στον διακομιστή, έχετε πλήρη έλεγχο της συμπεριφοράς του fetch του Node.js μέσω του καθολικού dispatcher του undici. Με αυτόν τον τρόπο, όλα τα εξερχόμενα αιτήματα του Entro Auth περνούν από το εταιρικό σας proxy.
+
+    <Callout type="info">
+      Μάθετε περισσότερα για το ProxyAgent του undici στην [τεκμηρίωση του undici](https://github.com/nodejs/undici/blob/main/docs/docs/api/ProxyAgent.md).
+    </Callout>
+  </Accordion>
+
+  <Accordion id="adding-custom-fields-to-the-users-table" title="Προσθήκη προσαρμοσμένων πεδίων στον πίνακα χρηστών">
+    Το Entro Auth προσφέρει έναν type-safe τρόπο για να επεκτείνετε τα σχήματα του χρήστη και της συνεδρίας· δείτε την τεκμηρίωσή μας για την <Link href="/docs/concepts/database#extending-core-schema">επέκταση του βασικού σχήματος</Link>.
+  </Accordion>
+
+  <Accordion id="difference-between-getsession-and-usesession" title="Διαφορά ανάμεσα σε getSession και useSession">
+    Το `useSession` και το `getSession` χρησιμοποιούνται με θεμελιωδώς διαφορετικό τρόπο, ανάλογα με την περίσταση.
+
+    Το `useSession` είναι hook, που σημαίνει ότι μπορεί να προκαλεί re-render κάθε φορά που αλλάζουν τα δεδομένα της συνεδρίας.
+
+    Αν έχετε UI που πρέπει να αλλάζει ανάλογα με τα δεδομένα του χρήστη ή της συνεδρίας, μπορείτε να χρησιμοποιήσετε αυτό το hook.
+
+    <Callout type="warn">
+      Για λόγους απόδοσης, μη χρησιμοποιείτε αυτό το hook στο αρχείο `layout.tsx`. Προτείνουμε
+      να χρησιμοποιείτε RSC και το auth instance του διακομιστή για να παίρνετε τα δεδομένα της συνεδρίας
+      μέσω του `auth.api.getSession`.
+    </Callout>
+
+    Το `getSession` επιστρέφει ένα promise που περιέχει τα δεδομένα και το σφάλμα.
+
+    Σε όλες τις άλλες περιπτώσεις, όπου δεν πρέπει να χρησιμοποιήσετε το `useSession`, χρησιμοποιήστε το `getSession`.
+
+    <Callout type="info">
+      Το `getSession` είναι διαθέσιμο τόσο στο auth instance του διακομιστή όσο και σε αυτό του client.
+      Όχι μόνο στο δεύτερο.
+    </Callout>
+  </Accordion>
+
+  <Accordion id="common-typescript-errors" title="Συνήθη σφάλματα TypeScript">
+    Αν αντιμετωπίζετε σφάλματα TypeScript, βεβαιωθείτε ότι το tsconfig σας έχει το `strict` ορισμένο σε `true`:
+
+    ```json title="tsconfig.json"
+    {
+      "compilerOptions": {
+        "strict": true,
+      }
+    }
+    ```
+
+    Αν δεν μπορείτε να ορίσετε το strict σε true, μπορείτε να ενεργοποιήσετε το strictNullChecks:
+
+    ```json title="tsconfig.json"
+    {
+      "compilerOptions": {
+        "strictNullChecks": true,
+      }
+    }
+    ```
+
+    Μπορείτε να μάθετε περισσότερα στην <Link href="/docs/concepts/typescript#typescript-config">τεκμηρίωση για το TypeScript</Link>.
+  </Accordion>
+
+  <Accordion id="can-i-remove-name-image-or-email-fields-from-the-user-table" title="Μπορώ να αφαιρέσω τα πεδία `name`, `image` ή `email` από τον πίνακα χρηστών;">
+    Προς το παρόν δεν μπορείτε να αφαιρέσετε τα πεδία `name`, `image` ή `email` από τον πίνακα χρηστών.
+
+    Σχεδιάζουμε να προσφέρουμε περισσότερες δυνατότητες προσαρμογής σε αυτό στο μέλλον, αλλά για την ώρα δεν μπορείτε να αφαιρέσετε αυτά τα πεδία.
+  </Accordion>
+
+  <Accordion id="dual-module-hazard-issue" title="Πρόβλημα dual module hazard">
+    Αν συναντάτε σφάλματα όπως:
+
+    ```
+    No request state found. Please make sure you are calling this function within a `runWithRequestState` callback.
+    ```
+
+    Αυτό συνήθως οφείλεται σε **dual module hazard**, δηλαδή όταν υπάρχουν πολλές εκδόσεις του `@entro314labs/entro-auth` ή του `@entro314labs/entro-auth-core` στο δέντρο εξαρτήσεών σας. Συμβαίνει συχνά μετά από αναβάθμιση στην v1.4+, ειδικά σε Cloudflare Workers, Nuxt ή όταν χρησιμοποιείτε plugins όπως το `oauthProvider`.
+
+    ### Διάγνωση \[#how-to-diagnose]
+
+    Ελέγξτε αν έχετε διπλές εκδόσεις των πακέτων του Entro Auth:
+
+    ```bash
+    # For pnpm users
+    pnpm why @entro314labs/entro-auth-core
+    pnpm why @entro314labs/entro-auth
+
+    # For npm users
+    npm ls @entro314labs/entro-auth-core
+    npm ls @entro314labs/entro-auth
+
+    # For yarn users
+    yarn why @entro314labs/entro-auth-core
+    yarn why @entro314labs/entro-auth
+    ```
+
+    Αν βλέπετε να εμφανίζονται πολλές εκδόσεις, έχετε dual module hazard.
+
+    ### Διόρθωση \[#how-to-fix]
+
+    #### Βασικά βήματα \[#basic-steps]
+
+    Ξεκινήστε βεβαιώνοντας ότι οι εξαρτήσεις σας είναι καθαρές και ότι όλα τα πακέτα του Entro Auth χρησιμοποιούν συμβατές εκδόσεις.
+
+    <Callout type="tip">
+      **Καθαρή επανεγκατάσταση:**
+
+      ```bash
+      # Remove node_modules and lockfile
+      rm -rf node_modules
+      rm pnpm-lock.yaml # or package-lock.json or yarn.lock
+
+      # Reinstall dependencies
+      pnpm install # or npm install or yarn install
+      ```
+
+      Ελέγξτε το `package.json` σας και βεβαιωθείτε ότι όλα τα πακέτα που σχετίζονται με το Entro Auth (`@entro314labs/entro-auth`, `@entro314labs/entro-auth-core`, `@entro314labs/entro-auth-oauth-provider` κ.λπ.) χρησιμοποιούν συμβατές εκδόσεις.
+    </Callout>
+
+    #### Προβλήματα επίλυσης στον package manager \[#package-manager-resolution-issues]
+
+    Αν χρησιμοποιείτε Yarn v1 (Classic) ή ενδεχομένως άλλους package managers όπως το pnpm v9, ίσως χρειαστεί να αναγκάσετε το `@entro314labs/entro-auth-call` να επιλύεται σε ένα μόνο instance.
+
+    <Callout type="warn">
+      **Για χρήστες Yarn v1 / pnpm v9:**
+
+      Εγκαταστήστε χειροκίνητα το `@entro314labs/entro-auth-call` και προσθέστε το τόσο στα `dependencies` όσο και στα `resolutions`, ώστε να ανυψωθεί (hoisting) στο ανώτερο επίπεδο.
+
+      Το `@entro314labs/entro-auth-call` κυκλοφορεί μαζί με τα υπόλοιπα πακέτα του Entro Auth, οπότε χρησιμοποιήστε ακριβώς την έκδοση του `@entro314labs/entro-auth` σας. Για παράδειγμα, με το `@entro314labs/entro-auth` 1.8.0:
+
+      ```json title="package.json"
+      {
+        "dependencies": {
+          "@entro314labs/entro-auth-call": "1.8.0",
+          // ... other dependencies
+        },
+        "resolutions": {
+          "@entro314labs/entro-auth-call": "1.8.0"
+        }
+      }
+      ```
+
+      Στη συνέχεια εγκαταστήστε ξανά τις εξαρτήσεις σας:
+
+      ```bash
+      yarn install # or pnpm install
+      ```
+
+      Σημείωση: Το Yarn v3 και το pnpm v10 συνήθως δεν έχουν αυτό το πρόβλημα.
+    </Callout>
+
+    <Callout type="error">
+      **Σημαντικό:** Εγκαταστήστε το `@entro314labs/entro-auth` και τα σχετικά πακέτα στα `dependencies`, όχι στα `devDependencies`.
+    </Callout>
+
+    #### Προβλήματα επίλυσης στον bundler \[#bundler-resolution-issues]
+
+    Πρόκειται για πρόβλημα σε επίπεδο bundler, όπου το ίδιο module επιλύεται σε διαφορετικά instances. Ο στόχος είναι ο bundler σας να επιλύει το module στο ίδιο instance.
+
+    <Callout type="info">
+      **Για χρήστες Next.js:**
+
+      Προσθέστε το `@entro314labs/entro-auth` στο `serverExternalPackages` στο `next.config.js` σας:
+
+      ```ts title="next.config.js"
+      const config = {
+        serverExternalPackages: ['@entro314labs/entro-auth']
+      };
+      ```
+    </Callout>
+
+    <Callout type="info">
+      **Για χρήστες Cloudflare Workers:**
+
+      Ενεργοποιήστε τη συμβατότητα με Node.js στο Worker σας. Δείτε τον [οδηγό για το Cloudflare](/docs/guides/cloudflare#nodejs-compatibility).
+    </Callout>
+
+    #### Επαλήθευση της διόρθωσης \[#verify-the-fix]
+
+    Εκτελέστε ξανά τις εντολές διάγνωσης για να επιβεβαιώσετε ότι υπάρχει μόνο μία έκδοση από κάθε πακέτο:
+
+    ```bash
+    pnpm why @entro314labs/entro-auth-core
+    pnpm why @entro314labs/entro-auth
+    pnpm why @entro314labs/entro-auth-call
+    ```
+
+    Θα πρέπει να βλέπετε μόνο μία έκδοση για κάθε πακέτο.
+
+    <Callout type="info">
+      Σχετικά issues: [#6613](https://github.com/better-auth/better-auth/issues/6613), [yjs#438](https://github.com/yjs/yjs/issues/438)
+    </Callout>
+  </Accordion>
+</Accordions>

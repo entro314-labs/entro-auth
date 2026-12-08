@@ -1,0 +1,12 @@
+---
+title: invalid_code
+description: Podany kod uwierzytelniający jest nieprawidłowy lub wygasł.
+---
+
+Ten błąd występuje, gdy kod uwierzytelniający jest nieprawidłowy, wygasł albo nie da się go zweryfikować.
+
+## Jak naprawić \[#how-to-fix]
+
+* Rozpocznij przepływ uwierzytelniania od nowa, aby wygenerować nowy kod
+* Upewnij się, że kod jest używany tylko raz i w okresie swojej ważności
+* Sprawdź, czy do endpointu callbacku wysyłany jest właściwy kod
