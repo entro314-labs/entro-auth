@@ -116,3 +116,6 @@ npmjs
 wght
 wdth
 opsz
+decapsulation
+decapsulates
+FIPS
