@@ -153,51 +153,54 @@ language needs to (Polish: `tokenu`, `endpointu`; Greek keeps English words inde
 
 Terms added with the concepts, adapters and AI resources pages:
 
-| English                     | Greek (el)                                  | Polish (pl)                                  |
-| --------------------------- | ------------------------------------------- | -------------------------------------------- |
-| request / response          | αίτημα / απόκριση                           | żądanie / odpowiedź                          |
-| header (HTTP)               | κεφαλίδα (header)                           | nagłówek                                     |
-| query (database)            | ερώτημα (query)                             | zapytanie                                    |
-| query parameter             | παράμετρος query (query parameter)          | parametr zapytania                           |
-| field / column / model      | πεδίο / στήλη / μοντέλο                     | pole / kolumna / model                       |
-| primary key / foreign key   | πρωτεύον κλειδί / ξένο κλειδί               | klucz główny / klucz obcy                    |
-| index (database)            | ευρετήριο (index)                           | indeks                                       |
-| transaction (database)      | συναλλαγή (transaction)                     | transakcja                                   |
-| connection pool             | connection pool (EN)                        | pula połączeń                                |
-| dialect                     | διάλεκτος (dialect)                         | dialekt                                      |
-| secondary storage           | δευτερεύουσα αποθήκευση (secondary storage) | pamięć pomocnicza (secondary storage)        |
-| cache / cookie cache        | cache (EN) / cookie cache (EN)              | pamięć podręczna (cache) / cookie cache (EN) |
-| refresh token / ID token    | refresh token (EN) / ID token (EN)          | token odświeżania (refresh token) / token ID |
-| scope (OAuth)               | scope (EN), πληθ. τα scopes                 | zakres (scope)                               |
-| consent                     | συναίνεση                                   | zgoda                                        |
-| client ID / client secret   | client ID / client secret (EN)              | client ID / client secret (EN)               |
-| account linking             | σύνδεση λογαριασμών                         | łączenie kont                                |
-| revoke (a session or token) | ανάκληση / ανακαλέστε                       | unieważnienie / unieważnij                   |
-| expiration / expires        | λήξη / λήγει                                | wygaśnięcie / wygasa                         |
-| stateless                   | χωρίς κατάσταση (stateless)                 | bezstanowy (stateless)                       |
-| hash / hashing (passwords)  | hash (EN) / κατακερματισμός                 | hash / hashowanie                            |
-| type inference / infer      | συμπερασμός τύπων / συμπεραίνεται           | wnioskowanie typów / jest wnioskowany        |
-| type-safe                   | με ασφάλεια τύπων                           | bezpieczny typowo                            |
-| callback (function)         | callback (EN)                               | callback                                     |
-| payload                     | payload (EN)                                | payload                                      |
-| IP address / user agent     | διεύθυνση IP / user agent (EN)              | adres IP / user agent (EN)                   |
-| MCP server                  | διακομιστής MCP                             | serwer MCP                                   |
-| skill (AI agent)            | skill (EN), πληθ. τα skills                 | skill (EN), lm. skille                       |
-| prompt (AI)                 | prompt (EN)                                 | prompt                                       |
-| additional fields           | επιπλέον πεδία                              | dodatkowe pola                               |
-| fresh session / freshness   | πρόσφατη συνεδρία (fresh)                   | świeża sesja / świeżość sesji                |
-| flow (OAuth, redirect)      | ροή                                         | przepływ                                     |
-| issuer                      | εκδότης (issuer)                            | wystawca (issuer)                            |
-| trusted origins             | αξιόπιστες προελεύσεις (trusted origins)    | zaufane źródła (trusted origins)             |
-| unlink (an account)         | κατάργηση σύνδεσης                          | odłączanie / odłącz                          |
-| server-owned field          | πεδίο που ελέγχει ο διακομιστής             | pole należące do serwera                     |
-| placeholder email           | placeholder email (EN)                      | zastępczy adres e-mail                       |
-| before / after hook         | before / after hook (EN)                    | hook before / hook after, lm. hooki          |
-| join (database)             | join (EN), πληθ. τα joins                   | złączenie (join)                             |
-| driver (database)           | driver (EN)                                 | sterownik                                    |
-| timestamp                   | χρονοσήμανση                                | znacznik czasu                               |
-| timing attack               | επίθεση χρονισμού (timing attack)           | atak czasowy (timing attack)                 |
-| clients (software, plural)  | clients (EN)                                | klienty (people or peers: klienci)           |
+| English                     | Greek (el)                                       | Polish (pl)                                  |
+| --------------------------- | ------------------------------------------------ | -------------------------------------------- |
+| request / response          | αίτημα / απόκριση                                | żądanie / odpowiedź                          |
+| header (HTTP)               | κεφαλίδα (header)                                | nagłówek                                     |
+| query (database)            | ερώτημα (query)                                  | zapytanie                                    |
+| query parameter             | παράμετρος query (query parameter)               | parametr zapytania                           |
+| field / column / model      | πεδίο / στήλη / μοντέλο                          | pole / kolumna / model                       |
+| primary key / foreign key   | πρωτεύον κλειδί / ξένο κλειδί                    | klucz główny / klucz obcy                    |
+| index (database)            | ευρετήριο (index)                                | indeks                                       |
+| transaction (database)      | συναλλαγή (transaction)                          | transakcja                                   |
+| connection pool             | connection pool (EN)                             | pula połączeń                                |
+| dialect                     | διάλεκτος (dialect)                              | dialekt                                      |
+| secondary storage           | δευτερεύουσα αποθήκευση (secondary storage)      | pamięć pomocnicza (secondary storage)        |
+| cache / cookie cache        | cache (EN) / cookie cache (EN)                   | pamięć podręczna (cache) / cookie cache (EN) |
+| refresh token / ID token    | refresh token (EN) / ID token (EN)               | token odświeżania (refresh token) / token ID |
+| scope (OAuth)               | scope (EN), πληθ. τα scopes                      | zakres (scope)                               |
+| consent                     | συναίνεση                                        | zgoda                                        |
+| client ID / client secret   | client ID / client secret (EN)                   | client ID / client secret (EN)               |
+| account linking             | σύνδεση λογαριασμών                              | łączenie kont                                |
+| revoke (a session or token) | ανάκληση / ανακαλέστε                            | unieważnienie / unieważnij                   |
+| expiration / expires        | λήξη / λήγει                                     | wygaśnięcie / wygasa                         |
+| stateless                   | χωρίς κατάσταση (stateless)                      | bezstanowy (stateless)                       |
+| hash / hashing (passwords)  | hash (EN) / κατακερματισμός                      | hash / hashowanie                            |
+| type inference / infer      | συμπερασμός τύπων / συμπεραίνεται                | wnioskowanie typów / jest wnioskowany        |
+| type-safe                   | με ασφάλεια τύπων                                | bezpieczny typowo                            |
+| callback (function)         | callback (EN)                                    | callback                                     |
+| payload                     | payload (EN)                                     | payload                                      |
+| IP address / user agent     | διεύθυνση IP / user agent (EN)                   | adres IP / user agent (EN)                   |
+| MCP server                  | διακομιστής MCP                                  | serwer MCP                                   |
+| skill (AI agent)            | skill (EN), πληθ. τα skills                      | skill (EN), lm. skille                       |
+| prompt (AI)                 | prompt (EN)                                      | prompt                                       |
+| additional fields           | επιπλέον πεδία                                   | dodatkowe pola                               |
+| fresh session / freshness   | πρόσφατη συνεδρία (fresh)                        | świeża sesja / świeżość sesji                |
+| flow (OAuth, redirect)      | ροή                                              | przepływ                                     |
+| issuer                      | εκδότης (issuer)                                 | wystawca (issuer)                            |
+| trusted origins             | αξιόπιστες προελεύσεις (trusted origins)         | zaufane źródła (trusted origins)             |
+| unlink (an account)         | κατάργηση σύνδεσης                               | odłączanie / odłącz                          |
+| server-owned field          | πεδίο που ελέγχει ο διακομιστής                  | pole należące do serwera                     |
+| placeholder email           | placeholder email (EN)                           | zastępczy adres e-mail                       |
+| before / after hook         | before / after hook (EN)                         | hook before / hook after, lm. hooki          |
+| join (database)             | join (EN), πληθ. τα joins                        | złączenie (join)                             |
+| driver (database)           | driver (EN)                                      | sterownik                                    |
+| timestamp                   | χρονοσήμανση; timestamp (EN) for the column type | znacznik czasu                               |
+| timing attack               | επίθεση χρονισμού (timing attack)                | atak czasowy (timing attack)                 |
+| clients (software, plural)  | clients (EN)                                     | klienty (people or peers: klienci)           |
+| credential account          | λογαριασμός διαπιστευτηρίων (credential account) | konto z poświadczeniami (credential account) |
+| tenant                      | tenant (EN)                                      | dzierżawa (tenant)                           |
+| proxy                       | proxy (EN), πληθ. τα proxies                     | proxy                                        |
 
 Greek: `client`, `adapter` and `agent` take the masculine article (`ο client`, `τον adapter`), as the first translated pages
 do; other English loanwords take the neuter.
