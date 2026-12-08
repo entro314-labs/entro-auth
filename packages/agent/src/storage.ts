@@ -6,58 +6,60 @@ import type {
 } from "./types";
 
 /**
- * In-memory storage. Suitable for short-lived processes, tests,
+ * Creates an in-memory storage. Suitable for short-lived processes, tests,
  * and environments where persistence isn't needed.
  * All data is lost when the process exits.
  */
-export class MemoryStorage implements Storage {
-	private host: HostIdentity | null = null;
-	private agents = new Map<string, AgentConnection>();
-	private providers = new Map<string, ProviderConfig>();
+export function createMemoryStorage(): Storage {
+	let host: HostIdentity | null = null;
+	const agents = new Map<string, AgentConnection>();
+	const providers = new Map<string, ProviderConfig>();
 
-	async getHostIdentity(): Promise<HostIdentity | null> {
-		return this.host;
-	}
+	return {
+		async getHostIdentity(): Promise<HostIdentity | null> {
+			return host;
+		},
 
-	async setHostIdentity(host: HostIdentity): Promise<void> {
-		this.host = host;
-	}
+		async setHostIdentity(identity: HostIdentity): Promise<void> {
+			host = identity;
+		},
 
-	async deleteHostIdentity(): Promise<void> {
-		this.host = null;
-	}
+		async deleteHostIdentity(): Promise<void> {
+			host = null;
+		},
 
-	async getAgentConnection(agentId: string): Promise<AgentConnection | null> {
-		return this.agents.get(agentId) ?? null;
-	}
+		async getAgentConnection(agentId: string): Promise<AgentConnection | null> {
+			return agents.get(agentId) ?? null;
+		},
 
-	async setAgentConnection(
-		agentId: string,
-		conn: AgentConnection,
-	): Promise<void> {
-		this.agents.set(agentId, conn);
-	}
+		async setAgentConnection(
+			agentId: string,
+			conn: AgentConnection,
+		): Promise<void> {
+			agents.set(agentId, conn);
+		},
 
-	async deleteAgentConnection(agentId: string): Promise<void> {
-		this.agents.delete(agentId);
-	}
+		async deleteAgentConnection(agentId: string): Promise<void> {
+			agents.delete(agentId);
+		},
 
-	async listAgentConnections(): Promise<AgentConnection[]> {
-		return [...this.agents.values()];
-	}
+		async listAgentConnections(): Promise<AgentConnection[]> {
+			return [...agents.values()];
+		},
 
-	async getProviderConfig(issuer: string): Promise<ProviderConfig | null> {
-		return this.providers.get(issuer) ?? null;
-	}
+		async getProviderConfig(issuer: string): Promise<ProviderConfig | null> {
+			return providers.get(issuer) ?? null;
+		},
 
-	async setProviderConfig(
-		issuer: string,
-		config: ProviderConfig,
-	): Promise<void> {
-		this.providers.set(issuer, config);
-	}
+		async setProviderConfig(
+			issuer: string,
+			config: ProviderConfig,
+		): Promise<void> {
+			providers.set(issuer, config);
+		},
 
-	async listProviderConfigs(): Promise<ProviderConfig[]> {
-		return [...this.providers.values()];
-	}
+		async listProviderConfigs(): Promise<ProviderConfig[]> {
+			return [...providers.values()];
+		},
+	};
 }

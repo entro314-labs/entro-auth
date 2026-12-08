@@ -70,7 +70,7 @@ function decrypt(encoded: string, secret: string): string {
 }
 
 /**
- * File-based storage that persists data to disk as JSON files.
+ * Creates a file-based storage that persists data to disk as JSON files.
  * Data is stored in ~/.agent-auth/ by default, organized as:
  *   host.json              — single host identity (shared across providers)
  *   agents/<agent-id>.json
@@ -78,40 +78,36 @@ function decrypt(encoded: string, secret: string): string {
  *
  * Private keys are encrypted at rest when an encryption key is provided.
  * Files containing secrets are written with mode 0o600.
+ *
+ * @param dir - Directory for agent data. Defaults to `~/.agent-auth`.
+ * @param encryptionKey - Key that encrypts private keys at rest with
+ *   AES-256-GCM (also read from `AGENT_AUTH_ENCRYPTION_KEY`). Existing
+ *   unencrypted files are read normally and re-encrypted on next write.
  */
-export class FileStorage implements Storage {
-	private readonly dir: string;
-	private readonly encKey: string | null;
+export function createFileStorage(
+	dir?: string,
+	encryptionKey?: string,
+): Storage {
+	const baseDir = dir ?? DEFAULT_DIR;
+	const encKey = encryptionKey ?? process.env.AGENT_AUTH_ENCRYPTION_KEY ?? null;
+	for (const sub of ["agents", "providers"]) {
+		fs.mkdirSync(path.join(baseDir, sub), { recursive: true });
+	}
+	fs.mkdirSync(baseDir, { recursive: true });
 
-	/**
-	 * @param dir - Directory for agent data. Defaults to `~/.agent-auth`.
-	 * @param encryptionKey - Key that encrypts private keys at rest with
-	 *   AES-256-GCM (also read from `AGENT_AUTH_ENCRYPTION_KEY`). Existing
-	 *   unencrypted files are read normally and re-encrypted on next write.
-	 */
-	constructor(dir?: string, encryptionKey?: string) {
-		this.dir = dir ?? DEFAULT_DIR;
-		this.encKey =
-			encryptionKey ?? process.env.AGENT_AUTH_ENCRYPTION_KEY ?? null;
-		for (const sub of ["agents", "providers"]) {
-			fs.mkdirSync(path.join(this.dir, sub), { recursive: true });
-		}
-		fs.mkdirSync(this.dir, { recursive: true });
-
-		if (!this.encKey) {
-			const hint =
-				"Set AGENT_AUTH_ENCRYPTION_KEY or pass encryptionKey to FileStorage.";
-			process.stderr.write(
-				`[agent-auth] WARNING: Private keys will be stored unencrypted. ${hint}\n`,
-			);
-		}
+	if (!encKey) {
+		const hint =
+			"Set AGENT_AUTH_ENCRYPTION_KEY or pass encryptionKey to createFileStorage.";
+		process.stderr.write(
+			`[agent-auth] WARNING: Private keys will be stored unencrypted. ${hint}\n`,
+		);
 	}
 
-	private encode(key: string): string {
+	function encode(key: string): string {
 		return encodeURIComponent(key).replace(/%/g, "_");
 	}
 
-	private readJSON<T>(filePath: string): T | null {
+	function readJSON<T>(filePath: string): T | null {
 		try {
 			return JSON.parse(fs.readFileSync(filePath, "utf-8")) as T;
 		} catch {
@@ -119,7 +115,7 @@ export class FileStorage implements Storage {
 		}
 	}
 
-	private writeJSON(filePath: string, data: unknown, secret = false): void {
+	function writeJSON(filePath: string, data: unknown, secret = false): void {
 		const tmpPath = `${filePath}.${Date.now()}.tmp`;
 		fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), {
 			encoding: "utf-8",
@@ -128,7 +124,7 @@ export class FileStorage implements Storage {
 		fs.renameSync(tmpPath, filePath);
 	}
 
-	private deleteFile(filePath: string): void {
+	function deleteFile(filePath: string): void {
 		try {
 			fs.unlinkSync(filePath);
 		} catch {
@@ -136,136 +132,134 @@ export class FileStorage implements Storage {
 		}
 	}
 
-	private listDir(dir: string): string[] {
+	function listDir(dirPath: string): string[] {
 		try {
-			return fs.readdirSync(dir).filter((f) => f.endsWith(".json"));
+			return fs.readdirSync(dirPath).filter((f) => f.endsWith(".json"));
 		} catch {
 			return [];
 		}
 	}
 
-	private encryptKeypair(keypair: unknown): unknown {
-		if (!this.encKey) return keypair;
-		return { __encrypted: encrypt(JSON.stringify(keypair), this.encKey) };
+	function encryptKeypair(keypair: unknown): unknown {
+		if (!encKey) return keypair;
+		return { __encrypted: encrypt(JSON.stringify(keypair), encKey) };
 	}
 
-	private decryptKeypair<T>(stored: unknown): T {
+	function decryptKeypair<T>(stored: unknown): T {
 		if (stored && typeof stored === "object" && "__encrypted" in stored) {
-			if (!this.encKey) {
+			if (!encKey) {
 				throw new Error(
 					"Private key is encrypted but no AGENT_AUTH_ENCRYPTION_KEY is set.",
 				);
 			}
 			const raw = (stored as { __encrypted: string }).__encrypted;
-			return JSON.parse(decrypt(raw, this.encKey)) as T;
+			return JSON.parse(decrypt(raw, encKey)) as T;
 		}
 		return stored as T;
 	}
 
-	// ─── Host Identity ──────────────────────────────────────────
+	const hostPath = path.join(baseDir, "host.json");
 
-	private get hostPath(): string {
-		return path.join(this.dir, "host.json");
-	}
+	return {
+		// ─── Host Identity ──────────────────────────────────────────
 
-	async getHostIdentity(): Promise<HostIdentity | null> {
-		const stored = this.readJSON<{
-			keypair: unknown;
-			createdAt: number;
-		}>(this.hostPath);
-		if (!stored) return null;
-		return {
-			...stored,
-			keypair: this.decryptKeypair(stored.keypair),
-		} as HostIdentity;
-	}
+		async getHostIdentity(): Promise<HostIdentity | null> {
+			const stored = readJSON<{
+				keypair: unknown;
+				createdAt: number;
+			}>(hostPath);
+			if (!stored) return null;
+			return {
+				...stored,
+				keypair: decryptKeypair(stored.keypair),
+			} as HostIdentity;
+		},
 
-	async setHostIdentity(host: HostIdentity): Promise<void> {
-		this.writeJSON(
-			this.hostPath,
-			{ ...host, keypair: this.encryptKeypair(host.keypair) },
-			true,
-		);
-	}
-
-	async deleteHostIdentity(): Promise<void> {
-		this.deleteFile(this.hostPath);
-	}
-
-	// ─── Agent Connection ───────────────────────────────────────
-
-	async getAgentConnection(agentId: string): Promise<AgentConnection | null> {
-		const stored = this.readJSON<AgentConnection & { agentKeypair: unknown }>(
-			path.join(this.dir, "agents", `${this.encode(agentId)}.json`),
-		);
-		if (!stored) return null;
-		return {
-			...stored,
-			agentKeypair: this.decryptKeypair(stored.agentKeypair),
-		} as AgentConnection;
-	}
-
-	async setAgentConnection(
-		agentId: string,
-		conn: AgentConnection,
-	): Promise<void> {
-		this.writeJSON(
-			path.join(this.dir, "agents", `${this.encode(agentId)}.json`),
-			{ ...conn, agentKeypair: this.encryptKeypair(conn.agentKeypair) },
-			true,
-		);
-	}
-
-	async deleteAgentConnection(agentId: string): Promise<void> {
-		this.deleteFile(
-			path.join(this.dir, "agents", `${this.encode(agentId)}.json`),
-		);
-	}
-
-	async listAgentConnections(): Promise<AgentConnection[]> {
-		const files = this.listDir(path.join(this.dir, "agents"));
-		const result: AgentConnection[] = [];
-		for (const file of files) {
-			const stored = this.readJSON<AgentConnection & { agentKeypair: unknown }>(
-				path.join(this.dir, "agents", file),
+		async setHostIdentity(host: HostIdentity): Promise<void> {
+			writeJSON(
+				hostPath,
+				{ ...host, keypair: encryptKeypair(host.keypair) },
+				true,
 			);
-			if (stored) {
-				result.push({
-					...stored,
-					agentKeypair: this.decryptKeypair(stored.agentKeypair),
-				} as AgentConnection);
+		},
+
+		async deleteHostIdentity(): Promise<void> {
+			deleteFile(hostPath);
+		},
+
+		// ─── Agent Connection ───────────────────────────────────────
+
+		async getAgentConnection(agentId: string): Promise<AgentConnection | null> {
+			const stored = readJSON<AgentConnection & { agentKeypair: unknown }>(
+				path.join(baseDir, "agents", `${encode(agentId)}.json`),
+			);
+			if (!stored) return null;
+			return {
+				...stored,
+				agentKeypair: decryptKeypair(stored.agentKeypair),
+			} as AgentConnection;
+		},
+
+		async setAgentConnection(
+			agentId: string,
+			conn: AgentConnection,
+		): Promise<void> {
+			writeJSON(
+				path.join(baseDir, "agents", `${encode(agentId)}.json`),
+				{ ...conn, agentKeypair: encryptKeypair(conn.agentKeypair) },
+				true,
+			);
+		},
+
+		async deleteAgentConnection(agentId: string): Promise<void> {
+			deleteFile(path.join(baseDir, "agents", `${encode(agentId)}.json`));
+		},
+
+		async listAgentConnections(): Promise<AgentConnection[]> {
+			const files = listDir(path.join(baseDir, "agents"));
+			const result: AgentConnection[] = [];
+			for (const file of files) {
+				const stored = readJSON<AgentConnection & { agentKeypair: unknown }>(
+					path.join(baseDir, "agents", file),
+				);
+				if (stored) {
+					result.push({
+						...stored,
+						agentKeypair: decryptKeypair(stored.agentKeypair),
+					} as AgentConnection);
+				}
 			}
-		}
-		return result;
-	}
+			return result;
+		},
 
-	// ─── Provider Config ────────────────────────────────────────
+		// ─── Provider Config ────────────────────────────────────────
 
-	async getProviderConfig(issuer: string): Promise<ProviderConfig | null> {
-		return this.readJSON(
-			path.join(this.dir, "providers", `${this.encode(issuer)}.json`),
-		);
-	}
-
-	async setProviderConfig(
-		issuer: string,
-		config: ProviderConfig,
-	): Promise<void> {
-		this.writeJSON(
-			path.join(this.dir, "providers", `${this.encode(issuer)}.json`),
-			config,
-		);
-	}
-
-	async listProviderConfigs(): Promise<ProviderConfig[]> {
-		const files = this.listDir(path.join(this.dir, "providers"));
-		const result: ProviderConfig[] = [];
-		for (const file of files) {
-			const config = this.readJSON<ProviderConfig>(
-				path.join(this.dir, "providers", file),
+		async getProviderConfig(issuer: string): Promise<ProviderConfig | null> {
+			return readJSON(
+				path.join(baseDir, "providers", `${encode(issuer)}.json`),
 			);
-			if (config) result.push(config);
-		}
-		return result;
-	}
+		},
+
+		async setProviderConfig(
+			issuer: string,
+			config: ProviderConfig,
+		): Promise<void> {
+			writeJSON(
+				path.join(baseDir, "providers", `${encode(issuer)}.json`),
+				config,
+			);
+		},
+
+		async listProviderConfigs(): Promise<ProviderConfig[]> {
+			const files = listDir(path.join(baseDir, "providers"));
+			const result: ProviderConfig[] = [];
+			for (const file of files) {
+				const config = readJSON<ProviderConfig>(
+					path.join(baseDir, "providers", file),
+				);
+				if (config) result.push(config);
+			}
+			return result;
+		},
+	};
 }

@@ -1,14 +1,13 @@
 import { generateKeypair, signAgentJWT, signHostJWT } from "./crypto";
 import {
-	discoverProvider,
+	discoverProvider as discoverProviderConfig,
 	lookupByUrl,
 	searchDirectoryFull,
 } from "./discovery";
 import { detectHostName, detectTool } from "./host-name";
 import { matchQueryScored } from "./search";
-import { MemoryStorage } from "./storage";
+import { createMemoryStorage } from "./storage";
 import type {
-	FetchFn,
 	AgentAuthClientOptions,
 	AgentConnection,
 	AgentMode,
@@ -31,7 +30,6 @@ import type {
 	RegisterResponse,
 	RequestCapabilityResponse,
 	StatusResponse,
-	Storage,
 } from "./types";
 import { AgentAuthSDKError } from "./types";
 
@@ -54,134 +52,39 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 /**
- * Agent Auth SDK client — §7.
+ * Agent Auth SDK client — §7, created by {@link createAgentAuthClient}.
  *
  * Manages host identities, agent connections, JWT signing,
  * discovery, registration, approval flows, and capability execution.
  */
-export class AgentAuthClient {
-	private readonly storage: Storage;
-	private readonly fetchFn: FetchFn;
-	private readonly directoryUrl: string | null;
-	private readonly allowDirectDiscovery: boolean;
-	private readonly jwtExpirySeconds: number;
-	private readonly hostName: string;
-	private readonly onApprovalRequired:
-		| ((info: ApprovalInfo) => void | Promise<void>)
-		| null;
-	private readonly onApprovalStatusChange:
-		| ((status: AgentStatus) => void | Promise<void>)
-		| null;
-	private readonly approvalTimeoutMs: number;
-	private readonly abortController: AbortController;
-	private readonly urls: string[] | null;
-
-	constructor(opts: AgentAuthClientOptions = {}) {
-		this.storage = opts.storage ?? new MemoryStorage();
-		this.fetchFn = opts.fetch ?? globalThis.fetch.bind(globalThis);
-		const urlMode = (opts.urls?.length ?? 0) > 0;
-		this.urls = urlMode ? opts.urls! : null;
-		this.directoryUrl =
-			opts.directoryUrl !== undefined
-				? opts.directoryUrl
-				: urlMode
-					? null
-					: // No directory runs yet at https://directory.auth.entro314.com, so
-						// providers are found by their URL until one does.
-						null;
-		this.allowDirectDiscovery =
-			opts.allowDirectDiscovery ?? (urlMode ? true : !this.directoryUrl);
-		this.jwtExpirySeconds = opts.jwtExpirySeconds ?? 60;
-		this.hostName = opts.hostName ?? detectHostName();
-		this.onApprovalRequired = opts.onApprovalRequired ?? null;
-		this.onApprovalStatusChange = opts.onApprovalStatusChange ?? null;
-		this.approvalTimeoutMs = opts.approvalTimeoutMs ?? 300_000;
-		this.abortController = new AbortController();
-
-		if (opts.providers) {
-			for (const p of opts.providers) {
-				void this.storage.setProviderConfig(p.issuer, p);
-			}
-		}
-	}
-
+export interface AgentAuthClient {
 	/**
 	 * Initialize the client — discovers any URLs passed via the `urls`
 	 * option. Call this once after construction when using URL-only mode.
 	 * Returns the discovered provider configs (failures are logged, not thrown).
 	 */
-	async init(): Promise<ProviderConfig[]> {
-		if (!this.urls?.length) return [];
-		const results = await Promise.allSettled(
-			this.urls.map((url) => this.discoverProvider(url)),
-		);
-		const configs: ProviderConfig[] = [];
-		for (const r of results) {
-			if (r.status === "fulfilled") {
-				configs.push(r.value);
-			}
-		}
-		return configs;
-	}
-
+	init(): Promise<ProviderConfig[]>;
 	/**
 	 * Whether the client is in URL-only mode (no directory).
 	 */
-	get isUrlMode(): boolean {
-		return this.urls !== null && this.urls.length > 0;
-	}
-
+	readonly isUrlMode: boolean;
 	/**
 	 * Cancel all in-flight polling loops (approval, async execution)
 	 * and prevent new ones from starting. Call this when tearing down
 	 * the client (e.g. MCP server shutdown, process exit).
 	 */
-	destroy(): void {
-		this.abortController.abort(
-			new AgentAuthSDKError("client_destroyed", "Client was destroyed."),
-		);
-	}
-
-	// ─── Discovery (§7.1) ───────────────────────────────────────
-
+	destroy(): void;
 	/**
 	 * List providers — §7.1.1.
 	 * Returns all providers the client has discovered or been pre-configured with.
 	 */
-	async listProviders(): Promise<ProviderInfo[]> {
-		const configs = await this.storage.listProviderConfigs();
-		return configs.map((c) => ({
-			name: c.provider_name,
-			description: c.description,
-			issuer: c.issuer,
-		}));
-	}
-
+	listProviders(): Promise<ProviderInfo[]>;
 	/**
 	 * Search the directory for providers by intent — §7.1.2.
 	 * Results are automatically cached so the providers can be used
 	 * immediately (e.g. with `connectAgent` or `listCapabilities`).
 	 */
-	async searchProviders(intent: string): Promise<ProviderInfo[]> {
-		if (!this.directoryUrl) {
-			throw new AgentAuthSDKError(
-				"no_directory",
-				"No directory URL configured. Set directoryUrl in client options.",
-			);
-		}
-		const configs = await searchDirectoryFull(this.directoryUrl, intent, {
-			fetchFn: this.fetchFn,
-		});
-		for (const config of configs) {
-			await this.storage.setProviderConfig(config.issuer, config);
-		}
-		return configs.map((c) => ({
-			name: c.provider_name,
-			description: c.description,
-			issuer: c.issuer,
-		}));
-	}
-
+	searchProviders(intent: string): Promise<ProviderInfo[]>;
 	/**
 	 * Discover a provider from a service URL — §7.1.3.
 	 * Fetches and caches the discovery document.
@@ -193,165 +96,27 @@ export class AgentAuthClient {
 	 * When direct discovery is allowed, tries the `.well-known` endpoint
 	 * first and falls back to directory lookup on failure.
 	 */
-	async discoverProvider(url: string): Promise<ProviderConfig> {
-		if (!this.allowDirectDiscovery) {
-			if (!this.directoryUrl) {
-				throw new AgentAuthSDKError(
-					"direct_discovery_blocked",
-					"Direct discovery is disabled and no directory URL is configured.",
-				);
-			}
-			const config = await lookupByUrl(this.directoryUrl, url, {
-				fetchFn: this.fetchFn,
-			});
-			if (config) {
-				await this.storage.setProviderConfig(config.issuer, config);
-				return config;
-			}
-			throw new AgentAuthSDKError(
-				"provider_not_in_directory",
-				`Provider at "${url}" was not found in the directory. Direct discovery is disabled when a directory URL is configured. Set allowDirectDiscovery: true to override.`,
-			);
-		}
-
-		try {
-			const config = await discoverProvider(url, this.fetchFn);
-			await this.storage.setProviderConfig(config.issuer, config);
-			return config;
-		} catch (originalError) {
-			if (this.directoryUrl) {
-				const config = await lookupByUrl(this.directoryUrl, url, {
-					fetchFn: this.fetchFn,
-				});
-				if (config) {
-					await this.storage.setProviderConfig(config.issuer, config);
-					return config;
-				}
-			}
-			throw originalError;
-		}
-	}
-
-	// ─── Capabilities (§7.2) ────────────────────────────────────
-
+	discoverProvider(url: string): Promise<ProviderConfig>;
 	/**
 	 * List capabilities — §7.2.
 	 */
-	async listCapabilities(opts: {
+	listCapabilities(opts: {
 		provider: string;
 		query?: string;
 		agentId?: string;
 		cursor?: string;
 		limit?: number;
-	}): Promise<CapabilitiesResponse> {
-		const config = await this.resolveConfig(opts.provider);
-		const url = new URL(
-			this.resolveEndpoint(config, "capabilities", "/capability/list"),
-		);
-		if (opts.query) url.searchParams.set("query", opts.query);
-		if (opts.cursor) url.searchParams.set("cursor", opts.cursor);
-		if (opts.limit != null) url.searchParams.set("limit", String(opts.limit));
-
-		const headers: Record<string, string> = {
-			accept: "application/json",
-		};
-
-		if (opts.agentId) {
-			const token = await this.signJwt({ agentId: opts.agentId });
-			headers.authorization = `Bearer ${token.token}`;
-		} else {
-			const host = await this.storage.getHostIdentity();
-			if (host) {
-				const hostJWT = await signHostJWT({
-					hostKeypair: host.keypair,
-					audience: config.issuer,
-				});
-				headers.authorization = `Bearer ${hostJWT}`;
-			}
-		}
-
-		let res = await this.fetchFn(url.toString(), { method: "GET", headers });
-		if (
-			!res.ok &&
-			res.status === 401 &&
-			!opts.agentId &&
-			headers.authorization
-		) {
-			const { authorization: _authorization, ...anonymous } = headers;
-			res = await this.fetchFn(url.toString(), {
-				method: "GET",
-				headers: anonymous,
-			});
-		}
-		if (!res.ok) {
-			throw await this.toError(res);
-		}
-		const result = (await res.json()) as CapabilitiesResponse;
-
-		if (result.capabilities.length > 0) {
-			const existing = config.capabilities ?? [];
-			const byName = new Map(existing.map((c) => [c.name, c]));
-			for (const cap of result.capabilities) {
-				byName.set(cap.name, cap);
-			}
-			config.capabilities = [...byName.values()];
-			await this.storage.setProviderConfig(config.issuer, config);
-		}
-
-		return result;
-	}
-
-	private async loadAllCapabilities(provider: string): Promise<void> {
-		let cursor: string | undefined;
-		do {
-			const page = await this.listCapabilities({
-				provider,
-				cursor,
-				limit: 200,
-			});
-			cursor = page.has_more ? (page.next_cursor ?? undefined) : undefined;
-		} while (cursor);
-	}
-
+	}): Promise<CapabilitiesResponse>;
 	/**
 	 * Describe a single capability — returns the full definition
 	 * including input schema. Use when the agent needs to look up
 	 * a schema mid-session.
 	 */
-	async describeCapability(opts: {
+	describeCapability(opts: {
 		provider: string;
 		name: string;
 		agentId?: string;
-	}): Promise<Capability> {
-		const config = await this.resolveConfig(opts.provider);
-		const url = new URL(
-			this.resolveEndpoint(
-				config,
-				"describe_capability",
-				"/capability/describe",
-			),
-		);
-		url.searchParams.set("name", opts.name);
-
-		const headers: Record<string, string> = { accept: "application/json" };
-
-		if (opts.agentId) {
-			const token = await this.signJwt({ agentId: opts.agentId });
-			headers.authorization = `Bearer ${token.token}`;
-		}
-
-		const res = await this.fetchFn(url.toString(), {
-			method: "GET",
-			headers,
-		});
-
-		if (!res.ok) {
-			throw await this.toError(res);
-		}
-
-		return (await res.json()) as Capability;
-	}
-
+	}): Promise<Capability>;
 	/**
 	 * Unified capability search — searches local cache first, then the
 	 * directory if configured. Returns a flat, ranked list of capabilities
@@ -362,13 +127,430 @@ export class AgentAuthClient {
 	 *  2. Relevance score (name hits weighted higher than description)
 	 *  3. Provider familiarity as tiebreaker (connected > cached > directory)
 	 */
-	async search(
+	search(
+		query: string,
+		opts?: { limit?: number },
+	): Promise<CapabilitySearchResult[]>;
+	/**
+	 * Connect an agent to a service — §7.3.
+	 *
+	 * Generates a new agent keypair, registers the agent on the server
+	 * via host JWT, handles approval if needed, and stores the connection.
+	 */
+	connectAgent(opts: {
+		provider: string;
+		capabilities?: CapabilityRequestItem[];
+		mode?: AgentMode;
+		reason?: string;
+		preferredMethod?: string;
+		loginHint?: string;
+		bindingMessage?: string;
+		name?: string;
+		/**
+		 * Force the approval flow even if the agent would otherwise
+		 * be auto-approved. Use this to switch the linked account:
+		 * the existing host→user binding is reset during approval.
+		 */
+		forceApproval?: boolean;
+		/**
+		 * Per-call abort signal. When aborted, the approval polling
+		 * loop exits immediately. Combined with the client-level
+		 * abort controller.
+		 */
+		signal?: AbortSignal;
+	}): Promise<{
+		agentId: string;
+		hostId: string;
+		status: AgentStatus;
+		capabilityGrants: CapabilityGrant[];
+	}>;
+	/**
+	 * Sign an agent JWT — §7.4.
+	 * Returns a short-lived token for authenticating capability execution.
+	 */
+	signJwt(opts: {
+		agentId: string;
+		capabilities?: string[];
+		/**
+		 * Override the JWT `aud` claim (§4.3).
+		 *
+		 * For execution requests, set this to the resolved location URL.
+		 * For non-execution requests (status, listing), omit to use issuer.
+		 */
+		audience?: string;
+		/** HTTP method for DPoP request binding (§5.3). */
+		htm?: string;
+		/** HTTP target URI for DPoP request binding (§5.3). */
+		htu?: string;
+		/** Access token hash for DPoP request binding (§5.3). */
+		ath?: string;
+	}): Promise<{ token: string; expiresAt: number; expires_in: number }>;
+	/**
+	 * Request additional capabilities — §7.5.
+	 */
+	requestCapability(opts: {
+		agentId: string;
+		capabilities: CapabilityRequestItem[];
+		reason?: string;
+		preferredMethod?: string;
+		loginHint?: string;
+		bindingMessage?: string;
+		signal?: AbortSignal;
+	}): Promise<{
+		granted: string[];
+		pending: string[];
+		denied: string[];
+	}>;
+	/**
+	 * Disconnect (revoke) an agent — §7.6.
+	 * Revokes on the server and removes the local connection.
+	 */
+	disconnectAgent(agentId: string): Promise<void>;
+	/**
+	 * Reactivate an expired agent — §7.7.
+	 */
+	reactivateAgent(
+		agentId: string,
+		opts?: { signal?: AbortSignal },
+	): Promise<{
+		agentId: string;
+		status: AgentStatus;
+		capabilityGrants: CapabilityGrant[];
+	}>;
+	/**
+	 * Check agent status — §7.8.
+	 */
+	agentStatus(agentId: string): Promise<StatusResponse>;
+	/**
+	 * Execute a capability through the server's execute endpoint — §7.9.
+	 *
+	 * Signs a scoped agent JWT and sends `capability` + `arguments`
+	 * to `POST /capabilities/execute`. The server validates the JWT,
+	 * checks grants, executes the capability, and returns the result.
+	 *
+	 * For async responses, polls the `status_url` until completion.
+	 */
+	executeCapability(opts: {
+		agentId: string;
+		capability: string;
+		arguments?: Record<string, unknown>;
+	}): Promise<ExecuteCapabilityResponse>;
+	/**
+	 * Execute multiple capabilities in a single request.
+	 *
+	 * Signs one JWT scoped to all unique capabilities, groups requests
+	 * by execute location, and sends a batch to each. Falls back to
+	 * parallel individual calls if the server returns 404/405.
+	 */
+	batchExecuteCapabilities(opts: {
+		agentId: string;
+		requests: BatchExecuteRequest[];
+	}): Promise<BatchExecuteResponse>;
+	/**
+	 * Rotate an agent's keypair — §6.8.
+	 * Generates a new keypair, sends the new public key signed with the
+	 * current key, then updates the local connection.
+	 */
+	rotateAgentKey(agentId: string): Promise<{
+		agentId: string;
+		status: AgentStatus;
+	}>;
+	/**
+	 * Rotate the host's keypair for a given provider — §6.9.
+	 * Generates a new keypair, sends it signed with the current key,
+	 * then updates the local host identity.
+	 */
+	rotateHostKey(issuer: string): Promise<{
+		hostId: string;
+		status: string;
+	}>;
+	/**
+	 * Enroll a host using a one-time enrollment token.
+	 * Used when the host was pre-registered without a public key
+	 * (e.g. via server dashboard) and needs to submit its key.
+	 */
+	enrollHost(opts: {
+		provider: string;
+		enrollmentToken: string;
+		name?: string;
+	}): Promise<EnrollHostResponse>;
+	/**
+	 * Claim an autonomous agent — §3.4.
+	 *
+	 * Initiates a claim on the target autonomous agent and triggers
+	 * an approval flow. When the user approves, the autonomous agent
+	 * is claimed and its resources transfer to the approving user.
+	 *
+	 * The returned `agentId` is the autonomous agent itself, now
+	 * owned by the approving user.
+	 */
+	claimAgent(opts: {
+		provider: string;
+		agentId: string;
+		preferredMethod?: string;
+		loginHint?: string;
+		bindingMessage?: string;
+		signal?: AbortSignal;
+	}): Promise<{
+		agentId: string;
+		hostId: string;
+		status: AgentStatus;
+		capabilityGrants: CapabilityGrant[];
+	}>;
+	/**
+	 * Get a stored agent connection.
+	 */
+	getConnection(agentId: string): Promise<AgentConnection | null>;
+	/**
+	 * Resolve and return a cached provider config by issuer, name, or URL.
+	 * Triggers discovery if the provider is a URL and not yet cached.
+	 */
+	getProviderConfig(provider: string): Promise<ProviderConfig>;
+}
+
+/**
+ * Creates an Agent Auth SDK client — §7.
+ *
+ * Manages host identities, agent connections, JWT signing,
+ * discovery, registration, approval flows, and capability execution.
+ * State lives in the closure; the returned object's methods can be
+ * destructured or passed as callbacks.
+ */
+export function createAgentAuthClient(
+	opts: AgentAuthClientOptions = {},
+): AgentAuthClient {
+	const storage = opts.storage ?? createMemoryStorage();
+	const fetchFn = opts.fetch ?? globalThis.fetch.bind(globalThis);
+	const urlMode = (opts.urls?.length ?? 0) > 0;
+	const urls = urlMode ? opts.urls! : null;
+	const directoryUrl =
+		opts.directoryUrl !== undefined
+			? opts.directoryUrl
+			: urlMode
+				? null
+				: // No directory runs yet at https://directory.auth.entro314.com, so
+					// providers are found by their URL until one does.
+					null;
+	const allowDirectDiscovery =
+		opts.allowDirectDiscovery ?? (urlMode ? true : !directoryUrl);
+	const jwtExpirySeconds = opts.jwtExpirySeconds ?? 60;
+	const hostName = opts.hostName ?? detectHostName();
+	const onApprovalRequired = opts.onApprovalRequired ?? null;
+	const onApprovalStatusChange = opts.onApprovalStatusChange ?? null;
+	const approvalTimeoutMs = opts.approvalTimeoutMs ?? 300_000;
+	const abortController = new AbortController();
+
+	if (opts.providers) {
+		for (const p of opts.providers) {
+			void storage.setProviderConfig(p.issuer, p);
+		}
+	}
+
+	async function init(): Promise<ProviderConfig[]> {
+		if (!urls?.length) return [];
+		const results = await Promise.allSettled(
+			urls.map((url) => discoverProvider(url)),
+		);
+		const configs: ProviderConfig[] = [];
+		for (const r of results) {
+			if (r.status === "fulfilled") {
+				configs.push(r.value);
+			}
+		}
+		return configs;
+	}
+
+	function destroy(): void {
+		abortController.abort(
+			new AgentAuthSDKError("client_destroyed", "Client was destroyed."),
+		);
+	}
+
+	// ─── Discovery (§7.1) ───────────────────────────────────────
+
+	async function listProviders(): Promise<ProviderInfo[]> {
+		const configs = await storage.listProviderConfigs();
+		return configs.map((c) => ({
+			name: c.provider_name,
+			description: c.description,
+			issuer: c.issuer,
+		}));
+	}
+
+	async function searchProviders(intent: string): Promise<ProviderInfo[]> {
+		if (!directoryUrl) {
+			throw new AgentAuthSDKError(
+				"no_directory",
+				"No directory URL configured. Set directoryUrl in client options.",
+			);
+		}
+		const configs = await searchDirectoryFull(directoryUrl, intent, {
+			fetchFn: fetchFn,
+		});
+		for (const config of configs) {
+			await storage.setProviderConfig(config.issuer, config);
+		}
+		return configs.map((c) => ({
+			name: c.provider_name,
+			description: c.description,
+			issuer: c.issuer,
+		}));
+	}
+
+	async function discoverProvider(url: string): Promise<ProviderConfig> {
+		if (!allowDirectDiscovery) {
+			if (!directoryUrl) {
+				throw new AgentAuthSDKError(
+					"direct_discovery_blocked",
+					"Direct discovery is disabled and no directory URL is configured.",
+				);
+			}
+			const config = await lookupByUrl(directoryUrl, url, {
+				fetchFn: fetchFn,
+			});
+			if (config) {
+				await storage.setProviderConfig(config.issuer, config);
+				return config;
+			}
+			throw new AgentAuthSDKError(
+				"provider_not_in_directory",
+				`Provider at "${url}" was not found in the directory. Direct discovery is disabled when a directory URL is configured. Set allowDirectDiscovery: true to override.`,
+			);
+		}
+
+		try {
+			const config = await discoverProviderConfig(url, fetchFn);
+			await storage.setProviderConfig(config.issuer, config);
+			return config;
+		} catch (originalError) {
+			if (directoryUrl) {
+				const config = await lookupByUrl(directoryUrl, url, {
+					fetchFn: fetchFn,
+				});
+				if (config) {
+					await storage.setProviderConfig(config.issuer, config);
+					return config;
+				}
+			}
+			throw originalError;
+		}
+	}
+
+	// ─── Capabilities (§7.2) ────────────────────────────────────
+
+	async function listCapabilities(opts: {
+		provider: string;
+		query?: string;
+		agentId?: string;
+		cursor?: string;
+		limit?: number;
+	}): Promise<CapabilitiesResponse> {
+		const config = await resolveConfig(opts.provider);
+		const url = new URL(
+			resolveEndpoint(config, "capabilities", "/capability/list"),
+		);
+		if (opts.query) url.searchParams.set("query", opts.query);
+		if (opts.cursor) url.searchParams.set("cursor", opts.cursor);
+		if (opts.limit != null) url.searchParams.set("limit", String(opts.limit));
+
+		const headers: Record<string, string> = {
+			accept: "application/json",
+		};
+
+		if (opts.agentId) {
+			const token = await signJwt({ agentId: opts.agentId });
+			headers.authorization = `Bearer ${token.token}`;
+		} else {
+			const host = await storage.getHostIdentity();
+			if (host) {
+				const hostJWT = await signHostJWT({
+					hostKeypair: host.keypair,
+					audience: config.issuer,
+				});
+				headers.authorization = `Bearer ${hostJWT}`;
+			}
+		}
+
+		let res = await fetchFn(url.toString(), { method: "GET", headers });
+		if (
+			!res.ok &&
+			res.status === 401 &&
+			!opts.agentId &&
+			headers.authorization
+		) {
+			const { authorization: _authorization, ...anonymous } = headers;
+			res = await fetchFn(url.toString(), {
+				method: "GET",
+				headers: anonymous,
+			});
+		}
+		if (!res.ok) {
+			throw await toError(res);
+		}
+		const result = (await res.json()) as CapabilitiesResponse;
+
+		if (result.capabilities.length > 0) {
+			const existing = config.capabilities ?? [];
+			const byName = new Map(existing.map((c) => [c.name, c]));
+			for (const cap of result.capabilities) {
+				byName.set(cap.name, cap);
+			}
+			config.capabilities = [...byName.values()];
+			await storage.setProviderConfig(config.issuer, config);
+		}
+
+		return result;
+	}
+
+	async function loadAllCapabilities(provider: string): Promise<void> {
+		let cursor: string | undefined;
+		do {
+			const page = await listCapabilities({
+				provider,
+				cursor,
+				limit: 200,
+			});
+			cursor = page.has_more ? (page.next_cursor ?? undefined) : undefined;
+		} while (cursor);
+	}
+
+	async function describeCapability(opts: {
+		provider: string;
+		name: string;
+		agentId?: string;
+	}): Promise<Capability> {
+		const config = await resolveConfig(opts.provider);
+		const url = new URL(
+			resolveEndpoint(config, "describe_capability", "/capability/describe"),
+		);
+		url.searchParams.set("name", opts.name);
+
+		const headers: Record<string, string> = { accept: "application/json" };
+
+		if (opts.agentId) {
+			const token = await signJwt({ agentId: opts.agentId });
+			headers.authorization = `Bearer ${token.token}`;
+		}
+
+		const res = await fetchFn(url.toString(), {
+			method: "GET",
+			headers,
+		});
+
+		if (!res.ok) {
+			throw await toError(res);
+		}
+
+		return (await res.json()) as Capability;
+	}
+
+	async function search(
 		query: string,
 		opts?: { limit?: number },
 	): Promise<CapabilitySearchResult[]> {
 		const limit = opts?.limit ?? 5;
 		const connectedIssuers = new Set(
-			(await this.storage.listAgentConnections()).map((c) => c.issuer),
+			(await storage.listAgentConnections()).map((c) => c.issuer),
 		);
 		const scored: Array<{ cap: CapabilitySearchResult; boost: number }> = [];
 
@@ -397,16 +579,16 @@ export class AgentAuthClient {
 			}
 		};
 
-		const cachedConfigs = await this.storage.listProviderConfigs();
+		const cachedConfigs = await storage.listProviderConfigs();
 
 		const needsCaps = cachedConfigs.filter((c) => !c.capabilities?.length);
 		if (needsCaps.length > 0) {
 			await Promise.allSettled(
 				needsCaps.map((config) =>
-					this.loadAllCapabilities(config.issuer).catch(() => {}),
+					loadAllCapabilities(config.issuer).catch(() => {}),
 				),
 			);
-			const refreshed = await this.storage.listProviderConfigs();
+			const refreshed = await storage.listProviderConfigs();
 			for (const config of refreshed) {
 				scoreConfig(config, "cache");
 			}
@@ -416,32 +598,32 @@ export class AgentAuthClient {
 			}
 		}
 
-		if (this.directoryUrl) {
+		if (directoryUrl) {
 			try {
 				const directoryConfigs = await searchDirectoryFull(
-					this.directoryUrl,
+					directoryUrl,
 					query,
 					{
-						fetchFn: this.fetchFn,
+						fetchFn: fetchFn,
 					},
 				);
 				const cachedIssuers = new Set(
-					(await this.storage.listProviderConfigs()).map((c) => c.issuer),
+					(await storage.listProviderConfigs()).map((c) => c.issuer),
 				);
 				const newConfigs = directoryConfigs.filter(
 					(c) => !cachedIssuers.has(c.issuer),
 				);
 				for (const config of newConfigs) {
-					await this.storage.setProviderConfig(config.issuer, config);
+					await storage.setProviderConfig(config.issuer, config);
 				}
 				if (newConfigs.length > 0) {
 					await Promise.allSettled(
 						newConfigs.map((config) =>
-							this.loadAllCapabilities(config.issuer).catch(() => {}),
+							loadAllCapabilities(config.issuer).catch(() => {}),
 						),
 					);
 					for (const config of newConfigs) {
-						const updated = await this.storage.getProviderConfig(config.issuer);
+						const updated = await storage.getProviderConfig(config.issuer);
 						if (updated) scoreConfig(updated, "directory");
 					}
 				}
@@ -467,13 +649,7 @@ export class AgentAuthClient {
 
 	// ─── Connection (§7.3) ──────────────────────────────────────
 
-	/**
-	 * Connect an agent to a service — §7.3.
-	 *
-	 * Generates a new agent keypair, registers the agent on the server
-	 * via host JWT, handles approval if needed, and stores the connection.
-	 */
-	async connectAgent(opts: {
+	async function connectAgent(opts: {
 		provider: string;
 		capabilities?: CapabilityRequestItem[];
 		mode?: AgentMode;
@@ -500,17 +676,14 @@ export class AgentAuthClient {
 		status: AgentStatus;
 		capabilityGrants: CapabilityGrant[];
 	}> {
-		const config = await this.resolveConfig(opts.provider);
+		const config = await resolveConfig(opts.provider);
 
-		const { regBody, host, agentKeypair } = await this.registerAgent(
-			config,
-			opts,
-		);
+		const { regBody, host, agentKeypair } = await registerAgent(config, opts);
 
 		const connection: AgentConnection = {
 			agentId: regBody.agent_id,
 			hostId: regBody.host_id,
-			hostName: this.hostName,
+			hostName: hostName,
 			providerName: config.provider_name,
 			issuer: config.issuer,
 			mode: regBody.mode,
@@ -519,11 +692,11 @@ export class AgentAuthClient {
 			createdAt: Date.now(),
 		};
 
-		await this.storage.setAgentConnection(regBody.agent_id, connection);
+		await storage.setAgentConnection(regBody.agent_id, connection);
 
 		if (regBody.status === "pending" && regBody.approval) {
 			try {
-				const finalStatus = await this.waitForApproval(
+				const finalStatus = await waitForApproval(
 					config,
 					host,
 					regBody.agent_id,
@@ -532,7 +705,7 @@ export class AgentAuthClient {
 				);
 
 				connection.capabilityGrants = finalStatus.agent_capability_grants;
-				await this.storage.setAgentConnection(regBody.agent_id, connection);
+				await storage.setAgentConnection(regBody.agent_id, connection);
 
 				return {
 					agentId: regBody.agent_id,
@@ -568,11 +741,7 @@ export class AgentAuthClient {
 
 	// ─── JWT Signing (§7.4) ─────────────────────────────────────
 
-	/**
-	 * Sign an agent JWT — §7.4.
-	 * Returns a short-lived token for authenticating capability execution.
-	 */
-	async signJwt(opts: {
+	async function signJwt(opts: {
 		agentId: string;
 		capabilities?: string[];
 		/**
@@ -589,7 +758,7 @@ export class AgentAuthClient {
 		/** Access token hash for DPoP request binding (§5.3). */
 		ath?: string;
 	}): Promise<{ token: string; expiresAt: number; expires_in: number }> {
-		const conn = await this.storage.getAgentConnection(opts.agentId);
+		const conn = await storage.getAgentConnection(opts.agentId);
 		if (!conn) {
 			throw new AgentAuthSDKError(
 				"agent_not_found",
@@ -621,22 +790,19 @@ export class AgentAuthClient {
 			htm: opts.htm,
 			htu: opts.htu,
 			ath: opts.ath,
-			expiresInSeconds: this.jwtExpirySeconds,
+			expiresInSeconds: jwtExpirySeconds,
 		});
 
 		return {
 			token,
-			expiresAt: Math.floor(Date.now() / 1000) + this.jwtExpirySeconds,
-			expires_in: this.jwtExpirySeconds,
+			expiresAt: Math.floor(Date.now() / 1000) + jwtExpirySeconds,
+			expires_in: jwtExpirySeconds,
 		};
 	}
 
 	// ─── Capability Escalation (§7.5) ───────────────────────────
 
-	/**
-	 * Request additional capabilities — §7.5.
-	 */
-	async requestCapability(opts: {
+	async function requestCapability(opts: {
 		agentId: string;
 		capabilities: CapabilityRequestItem[];
 		reason?: string;
@@ -649,11 +815,11 @@ export class AgentAuthClient {
 		pending: string[];
 		denied: string[];
 	}> {
-		const conn = await this.requireConnection(opts.agentId);
-		const config = await this.requireConfig(conn.issuer);
+		const conn = await requireConnection(opts.agentId);
+		const config = await requireConfig(conn.issuer);
 
-		const token = await this.signJwt({ agentId: opts.agentId });
-		const url = this.resolveEndpoint(
+		const token = await signJwt({ agentId: opts.agentId });
+		const url = resolveEndpoint(
 			config,
 			"request_capability",
 			"/agent/request-capability",
@@ -667,7 +833,7 @@ export class AgentAuthClient {
 		if (opts.loginHint) body.login_hint = opts.loginHint;
 		if (opts.bindingMessage) body.binding_message = opts.bindingMessage;
 
-		const res = await this.fetchFn(url, {
+		const res = await fetchFn(url, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -677,16 +843,16 @@ export class AgentAuthClient {
 		});
 
 		if (!res.ok) {
-			throw await this.toError(res, conn.issuer);
+			throw await toError(res, conn.issuer);
 		}
 
 		const resBody = (await res.json()) as RequestCapabilityResponse;
 
 		if (resBody.status === "pending" && resBody.approval) {
-			const host = await this.storage.getHostIdentity();
+			const host = await storage.getHostIdentity();
 			if (host) {
 				try {
-					const finalStatus = await this.waitForApproval(
+					const finalStatus = await waitForApproval(
 						config,
 						host,
 						opts.agentId,
@@ -694,7 +860,7 @@ export class AgentAuthClient {
 						{ signal: opts.signal },
 					);
 					conn.capabilityGrants = finalStatus.agent_capability_grants;
-					await this.storage.setAgentConnection(opts.agentId, conn);
+					await storage.setAgentConnection(opts.agentId, conn);
 				} catch (err) {
 					if (
 						err instanceof AgentAuthSDKError &&
@@ -714,10 +880,10 @@ export class AgentAuthClient {
 			}
 		} else {
 			conn.capabilityGrants = resBody.agent_capability_grants;
-			await this.storage.setAgentConnection(opts.agentId, conn);
+			await storage.setAgentConnection(opts.agentId, conn);
 		}
 
-		const finalConn = await this.storage.getAgentConnection(opts.agentId);
+		const finalConn = await storage.getAgentConnection(opts.agentId);
 		const grants =
 			finalConn?.capabilityGrants ?? resBody.agent_capability_grants;
 
@@ -736,14 +902,10 @@ export class AgentAuthClient {
 
 	// ─── Disconnect (§7.6) ──────────────────────────────────────
 
-	/**
-	 * Disconnect (revoke) an agent — §7.6.
-	 * Revokes on the server and removes the local connection.
-	 */
-	async disconnectAgent(agentId: string): Promise<void> {
-		const conn = await this.requireConnection(agentId);
-		const config = await this.requireConfig(conn.issuer);
-		const host = await this.storage.getHostIdentity();
+	async function disconnectAgent(agentId: string): Promise<void> {
+		const conn = await requireConnection(agentId);
+		const config = await requireConfig(conn.issuer);
+		const host = await storage.getHostIdentity();
 
 		if (host) {
 			const hostJWT = await signHostJWT({
@@ -751,10 +913,10 @@ export class AgentAuthClient {
 				audience: config.issuer,
 			});
 
-			const url = this.resolveEndpoint(config, "revoke", "/agent/revoke");
+			const url = resolveEndpoint(config, "revoke", "/agent/revoke");
 
 			try {
-				await this.fetchFn(url, {
+				await fetchFn(url, {
 					method: "POST",
 					headers: {
 						"content-type": "application/json",
@@ -767,15 +929,12 @@ export class AgentAuthClient {
 			}
 		}
 
-		await this.storage.deleteAgentConnection(agentId);
+		await storage.deleteAgentConnection(agentId);
 	}
 
 	// ─── Reactivate (§7.7) ──────────────────────────────────────
 
-	/**
-	 * Reactivate an expired agent — §7.7.
-	 */
-	async reactivateAgent(
+	async function reactivateAgent(
 		agentId: string,
 		opts?: { signal?: AbortSignal },
 	): Promise<{
@@ -783,18 +942,18 @@ export class AgentAuthClient {
 		status: AgentStatus;
 		capabilityGrants: CapabilityGrant[];
 	}> {
-		const conn = await this.requireConnection(agentId);
-		const config = await this.requireConfig(conn.issuer);
-		const host = await this.requireHost();
+		const conn = await requireConnection(agentId);
+		const config = await requireConfig(conn.issuer);
+		const host = await requireHost();
 
 		const hostJWT = await signHostJWT({
 			hostKeypair: host.keypair,
 			audience: config.issuer,
 		});
 
-		const url = this.resolveEndpoint(config, "reactivate", "/agent/reactivate");
+		const url = resolveEndpoint(config, "reactivate", "/agent/reactivate");
 
-		const res = await this.fetchFn(url, {
+		const res = await fetchFn(url, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -804,14 +963,14 @@ export class AgentAuthClient {
 		});
 
 		if (!res.ok) {
-			throw await this.toError(res);
+			throw await toError(res);
 		}
 
 		const body = (await res.json()) as RegisterResponse;
 
 		if (body.status === "pending" && body.approval) {
 			try {
-				const finalStatus = await this.waitForApproval(
+				const finalStatus = await waitForApproval(
 					config,
 					host,
 					agentId,
@@ -822,7 +981,7 @@ export class AgentAuthClient {
 				);
 
 				conn.capabilityGrants = finalStatus.agent_capability_grants;
-				await this.storage.setAgentConnection(agentId, conn);
+				await storage.setAgentConnection(agentId, conn);
 
 				return {
 					agentId,
@@ -848,7 +1007,7 @@ export class AgentAuthClient {
 		}
 
 		conn.capabilityGrants = body.agent_capability_grants;
-		await this.storage.setAgentConnection(agentId, conn);
+		await storage.setAgentConnection(agentId, conn);
 
 		return {
 			agentId,
@@ -859,25 +1018,20 @@ export class AgentAuthClient {
 
 	// ─── Status (§7.8) ──────────────────────────────────────────
 
-	/**
-	 * Check agent status — §7.8.
-	 */
-	async agentStatus(agentId: string): Promise<StatusResponse> {
-		const conn = await this.requireConnection(agentId);
-		const config = await this.requireConfig(conn.issuer);
-		const host = await this.requireHost();
+	async function agentStatus(agentId: string): Promise<StatusResponse> {
+		const conn = await requireConnection(agentId);
+		const config = await requireConfig(conn.issuer);
+		const host = await requireHost();
 
 		const hostJWT = await signHostJWT({
 			hostKeypair: host.keypair,
 			audience: config.issuer,
 		});
 
-		const url = new URL(
-			this.resolveEndpoint(config, "status", "/agent/status"),
-		);
+		const url = new URL(resolveEndpoint(config, "status", "/agent/status"));
 		url.searchParams.set("agent_id", agentId);
 
-		const res = await this.fetchFn(url.toString(), {
+		const res = await fetchFn(url.toString(), {
 			method: "GET",
 			headers: {
 				accept: "application/json",
@@ -886,45 +1040,36 @@ export class AgentAuthClient {
 		});
 
 		if (!res.ok) {
-			throw await this.toError(res);
+			throw await toError(res);
 		}
 
 		const status = (await res.json()) as StatusResponse;
 
 		conn.capabilityGrants = status.agent_capability_grants;
-		await this.storage.setAgentConnection(agentId, conn);
+		await storage.setAgentConnection(agentId, conn);
 
 		return status;
 	}
 
 	// ─── Execute Capability (§7.9) ──────────────────────────────
 
-	/**
-	 * Execute a capability through the server's execute endpoint — §7.9.
-	 *
-	 * Signs a scoped agent JWT and sends `capability` + `arguments`
-	 * to `POST /capabilities/execute`. The server validates the JWT,
-	 * checks grants, executes the capability, and returns the result.
-	 *
-	 * For async responses, polls the `status_url` until completion.
-	 */
-	async executeCapability(opts: {
+	async function executeCapability(opts: {
 		agentId: string;
 		capability: string;
 		arguments?: Record<string, unknown>;
 	}): Promise<ExecuteCapabilityResponse> {
-		const conn = await this.requireConnection(opts.agentId);
-		const config = await this.requireConfig(conn.issuer);
+		const conn = await requireConnection(opts.agentId);
+		const config = await requireConfig(conn.issuer);
 
-		const capLocation = this.resolveCapabilityLocationFromConfig(
+		const capLocation = resolveCapabilityLocationFromConfig(
 			config,
 			opts.capability,
 		);
-		const executeLocation = this.resolveExecuteLocation(config, capLocation);
+		const executeLocation = resolveExecuteLocation(config, capLocation);
 
 		let token: { token: string; expiresAt: number; expires_in: number };
 		try {
-			token = await this.signJwt({
+			token = await signJwt({
 				agentId: opts.agentId,
 				capabilities: [opts.capability],
 				audience: executeLocation,
@@ -935,11 +1080,11 @@ export class AgentAuthClient {
 				err.code === "capability_not_granted"
 			) {
 				try {
-					await this.agentStatus(opts.agentId);
+					await agentStatus(opts.agentId);
 				} catch {
 					throw err;
 				}
-				token = await this.signJwt({
+				token = await signJwt({
 					agentId: opts.agentId,
 					capabilities: [opts.capability],
 					audience: executeLocation,
@@ -949,7 +1094,7 @@ export class AgentAuthClient {
 			}
 		}
 
-		const res = await this.fetchFn(executeLocation, {
+		const res = await fetchFn(executeLocation, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -962,13 +1107,13 @@ export class AgentAuthClient {
 		});
 
 		if (!res.ok) {
-			throw await this.toError(res);
+			throw await toError(res);
 		}
 
 		const body = (await res.json()) as ExecuteCapabilityResponse;
 
 		if (body.status === "pending" && body.status_url) {
-			return this.pollAsyncResult(body.status_url, token.token);
+			return pollAsyncResult(body.status_url, token.token);
 		}
 
 		return body;
@@ -976,14 +1121,7 @@ export class AgentAuthClient {
 
 	// ─── Batch Execute Capabilities ────────────────────────────
 
-	/**
-	 * Execute multiple capabilities in a single request.
-	 *
-	 * Signs one JWT scoped to all unique capabilities, groups requests
-	 * by execute location, and sends a batch to each. Falls back to
-	 * parallel individual calls if the server returns 404/405.
-	 */
-	async batchExecuteCapabilities(opts: {
+	async function batchExecuteCapabilities(opts: {
 		agentId: string;
 		requests: BatchExecuteRequest[];
 	}): Promise<BatchExecuteResponse> {
@@ -991,8 +1129,8 @@ export class AgentAuthClient {
 			return { responses: [] };
 		}
 
-		const conn = await this.requireConnection(opts.agentId);
-		const config = await this.requireConfig(conn.issuer);
+		const conn = await requireConnection(opts.agentId);
+		const config = await requireConfig(conn.issuer);
 
 		const normalizedRequests = opts.requests.map((r, i) => ({
 			...r,
@@ -1009,11 +1147,11 @@ export class AgentAuthClient {
 		>();
 
 		for (const req of normalizedRequests) {
-			const capLocation = this.resolveCapabilityLocationFromConfig(
+			const capLocation = resolveCapabilityLocationFromConfig(
 				config,
 				req.capability,
 			);
-			const executeLocation = this.resolveExecuteLocation(config, capLocation);
+			const executeLocation = resolveExecuteLocation(config, capLocation);
 			const group = locationGroups.get(executeLocation) ?? [];
 			group.push(req);
 			locationGroups.set(executeLocation, group);
@@ -1024,18 +1162,18 @@ export class AgentAuthClient {
 		for (const [location, groupRequests] of locationGroups) {
 			const groupCaps = [...new Set(groupRequests.map((r) => r.capability))];
 
-			const token = await this.signJwt({
+			const token = await signJwt({
 				agentId: opts.agentId,
 				capabilities: groupCaps,
 				audience: location,
 			});
 
-			const batchEndpoint = this.resolveBatchEndpoint(config, location);
+			const batchEndpoint = resolveBatchEndpoint(config, location);
 
 			let useFallback = false;
 
 			try {
-				const res = await this.fetchFn(batchEndpoint, {
+				const res = await fetchFn(batchEndpoint, {
 					method: "POST",
 					headers: {
 						"content-type": "application/json",
@@ -1047,7 +1185,7 @@ export class AgentAuthClient {
 				if (res.status === 404 || res.status === 405) {
 					useFallback = true;
 				} else if (!res.ok) {
-					throw await this.toError(res);
+					throw await toError(res);
 				} else {
 					const body = (await res.json()) as BatchExecuteResponse;
 					allResponses.push(...body.responses);
@@ -1067,7 +1205,7 @@ export class AgentAuthClient {
 			if (useFallback) {
 				const results = await Promise.allSettled(
 					groupRequests.map(async (req) => {
-						const result = await this.executeCapability({
+						const result = await executeCapability({
 							agentId: opts.agentId,
 							capability: req.capability,
 							arguments: req.arguments,
@@ -1108,23 +1246,18 @@ export class AgentAuthClient {
 
 	// ─── Agent Key Rotation (§6.8) ──────────────────────────────
 
-	/**
-	 * Rotate an agent's keypair — §6.8.
-	 * Generates a new keypair, sends the new public key signed with the
-	 * current key, then updates the local connection.
-	 */
-	async rotateAgentKey(agentId: string): Promise<{
+	async function rotateAgentKey(agentId: string): Promise<{
 		agentId: string;
 		status: AgentStatus;
 	}> {
-		const conn = await this.requireConnection(agentId);
-		const config = await this.requireConfig(conn.issuer);
+		const conn = await requireConnection(agentId);
+		const config = await requireConfig(conn.issuer);
 		const newKeypair = await generateKeypair();
 
-		const token = await this.signJwt({ agentId });
-		const url = this.resolveEndpoint(config, "rotate_key", "/agent/rotate-key");
+		const token = await signJwt({ agentId });
+		const url = resolveEndpoint(config, "rotate_key", "/agent/rotate-key");
 
-		const res = await this.fetchFn(url, {
+		const res = await fetchFn(url, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -1134,7 +1267,7 @@ export class AgentAuthClient {
 		});
 
 		if (!res.ok) {
-			throw await this.toError(res);
+			throw await toError(res);
 		}
 
 		const body = (await res.json()) as {
@@ -1143,24 +1276,19 @@ export class AgentAuthClient {
 		};
 
 		conn.agentKeypair = newKeypair;
-		await this.storage.setAgentConnection(agentId, conn);
+		await storage.setAgentConnection(agentId, conn);
 
 		return { agentId: body.agent_id, status: body.status };
 	}
 
 	// ─── Host Key Rotation (§6.9) ───────────────────────────────
 
-	/**
-	 * Rotate the host's keypair for a given provider — §6.9.
-	 * Generates a new keypair, sends it signed with the current key,
-	 * then updates the local host identity.
-	 */
-	async rotateHostKey(issuer: string): Promise<{
+	async function rotateHostKey(issuer: string): Promise<{
 		hostId: string;
 		status: string;
 	}> {
-		const config = await this.requireConfig(issuer);
-		const host = await this.requireHost();
+		const config = await requireConfig(issuer);
+		const host = await requireHost();
 		const newKeypair = await generateKeypair();
 
 		const hostJWT = await signHostJWT({
@@ -1168,13 +1296,9 @@ export class AgentAuthClient {
 			audience: config.issuer,
 		});
 
-		const url = this.resolveEndpoint(
-			config,
-			"rotate_host_key",
-			"/host/rotate-key",
-		);
+		const url = resolveEndpoint(config, "rotate_host_key", "/host/rotate-key");
 
-		const res = await this.fetchFn(url, {
+		const res = await fetchFn(url, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -1184,68 +1308,53 @@ export class AgentAuthClient {
 		});
 
 		if (!res.ok) {
-			throw await this.toError(res);
+			throw await toError(res);
 		}
 
 		const body = (await res.json()) as { host_id: string; status: string };
 
 		host.keypair = newKeypair;
-		await this.storage.setHostIdentity(host);
+		await storage.setHostIdentity(host);
 
 		return { hostId: body.host_id, status: body.status };
 	}
 
 	// ─── Host Enrollment ────────────────────────────────────────
 
-	/**
-	 * Enroll a host using a one-time enrollment token.
-	 * Used when the host was pre-registered without a public key
-	 * (e.g. via server dashboard) and needs to submit its key.
-	 */
-	async enrollHost(opts: {
+	async function enrollHost(opts: {
 		provider: string;
 		enrollmentToken: string;
 		name?: string;
 	}): Promise<EnrollHostResponse> {
-		const config = await this.resolveConfig(opts.provider);
-		const host = await this.resolveHost();
+		const config = await resolveConfig(opts.provider);
+		const host = await resolveHost();
 
 		const url = `${config.issuer}/host/enroll`;
 
-		const res = await this.fetchFn(url, {
+		const res = await fetchFn(url, {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({
 				token: opts.enrollmentToken,
 				public_key: host.keypair.publicKey,
-				name: opts.name ?? this.hostName,
+				name: opts.name ?? hostName,
 			}),
 		});
 
 		if (!res.ok) {
-			throw await this.toError(res);
+			throw await toError(res);
 		}
 
 		const body = (await res.json()) as EnrollHostResponse;
 
-		await this.storage.setHostIdentity(host);
+		await storage.setHostIdentity(host);
 
 		return body;
 	}
 
 	// ─── Claim Autonomous Agent ─────────────────────────────────
 
-	/**
-	 * Claim an autonomous agent — §3.4.
-	 *
-	 * Initiates a claim on the target autonomous agent and triggers
-	 * an approval flow. When the user approves, the autonomous agent
-	 * is claimed and its resources transfer to the approving user.
-	 *
-	 * The returned `agentId` is the autonomous agent itself, now
-	 * owned by the approving user.
-	 */
-	async claimAgent(opts: {
+	async function claimAgent(opts: {
 		provider: string;
 		agentId: string;
 		preferredMethod?: string;
@@ -1258,16 +1367,16 @@ export class AgentAuthClient {
 		status: AgentStatus;
 		capabilityGrants: CapabilityGrant[];
 	}> {
-		const config = await this.resolveConfig(opts.provider);
-		const host = await this.resolveHost();
+		const config = await resolveConfig(opts.provider);
+		const host = await resolveHost();
 
 		const hostJWT = await signHostJWT({
 			hostKeypair: host.keypair,
 			audience: config.issuer,
-			hostName: this.hostName,
+			hostName: hostName,
 		});
 
-		const claimUrl = this.resolveEndpoint(config, "claim", "/agent/claim");
+		const claimUrl = resolveEndpoint(config, "claim", "/agent/claim");
 
 		const body: Record<string, string> = {
 			agent_id: opts.agentId,
@@ -1276,7 +1385,7 @@ export class AgentAuthClient {
 		if (opts.loginHint) body.login_hint = opts.loginHint;
 		if (opts.bindingMessage) body.binding_message = opts.bindingMessage;
 
-		const res = await this.fetchFn(claimUrl, {
+		const res = await fetchFn(claimUrl, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -1286,7 +1395,7 @@ export class AgentAuthClient {
 		});
 
 		if (!res.ok) {
-			throw await this.toError(res, config.issuer);
+			throw await toError(res, config.issuer);
 		}
 
 		const claimBody = (await res.json()) as RegisterResponse;
@@ -1294,7 +1403,7 @@ export class AgentAuthClient {
 		const connection: AgentConnection = {
 			agentId: claimBody.agent_id,
 			hostId: claimBody.host_id,
-			hostName: this.hostName,
+			hostName: hostName,
 			providerName: config.provider_name,
 			issuer: config.issuer,
 			mode: claimBody.mode as AgentMode,
@@ -1303,11 +1412,11 @@ export class AgentAuthClient {
 			createdAt: Date.now(),
 		};
 
-		await this.storage.setAgentConnection(claimBody.agent_id, connection);
+		await storage.setAgentConnection(claimBody.agent_id, connection);
 
 		if (claimBody.approval) {
 			try {
-				const finalStatus = await this.waitForApproval(
+				const finalStatus = await waitForApproval(
 					config,
 					host,
 					claimBody.agent_id,
@@ -1316,7 +1425,7 @@ export class AgentAuthClient {
 				);
 
 				connection.capabilityGrants = finalStatus.agent_capability_grants;
-				await this.storage.setAgentConnection(claimBody.agent_id, connection);
+				await storage.setAgentConnection(claimBody.agent_id, connection);
 
 				return {
 					agentId: claimBody.agent_id,
@@ -1352,36 +1461,31 @@ export class AgentAuthClient {
 
 	// ─── Agent Connection Accessors ─────────────────────────────
 
-	/**
-	 * Get a stored agent connection.
-	 */
-	async getConnection(agentId: string): Promise<AgentConnection | null> {
-		return this.storage.getAgentConnection(agentId);
+	async function getConnection(
+		agentId: string,
+	): Promise<AgentConnection | null> {
+		return storage.getAgentConnection(agentId);
 	}
 
-	/**
-	 * Resolve and return a cached provider config by issuer, name, or URL.
-	 * Triggers discovery if the provider is a URL and not yet cached.
-	 */
-	async getProviderConfig(provider: string): Promise<ProviderConfig> {
-		return this.resolveConfig(provider);
+	async function getProviderConfig(provider: string): Promise<ProviderConfig> {
+		return resolveConfig(provider);
 	}
 
 	// ─── Internals ──────────────────────────────────────────────
 
-	private resolveAgentName(): string {
+	function resolveAgentName(): string {
 		const tool = detectTool();
 		if (tool) {
-			return `${tool.name} on ${this.hostName}`;
+			return `${tool.name} on ${hostName}`;
 		}
-		return `AI Agent on ${this.hostName}`;
+		return `AI Agent on ${hostName}`;
 	}
 
-	private async resolveConfig(providerOrUrl: string): Promise<ProviderConfig> {
-		const byIssuer = await this.storage.getProviderConfig(providerOrUrl);
+	async function resolveConfig(providerOrUrl: string): Promise<ProviderConfig> {
+		const byIssuer = await storage.getProviderConfig(providerOrUrl);
 		if (byIssuer) return byIssuer;
 
-		const all = await this.storage.listProviderConfigs();
+		const all = await storage.listProviderConfigs();
 		const byName = all.find((c) => c.provider_name === providerOrUrl);
 		if (byName) return byName;
 
@@ -1389,7 +1493,7 @@ export class AgentAuthClient {
 			providerOrUrl.startsWith("http://") ||
 			providerOrUrl.startsWith("https://")
 		) {
-			return this.discoverProvider(providerOrUrl);
+			return discoverProvider(providerOrUrl);
 		}
 
 		throw new AgentAuthSDKError(
@@ -1403,7 +1507,7 @@ export class AgentAuthClient {
 	 * If a 401 is returned and we have a stale host ID, reset it and retry
 	 * once so dynamic host registration can succeed with a fresh identity.
 	 */
-	private async registerAgent(
+	async function registerAgent(
 		config: ProviderConfig,
 		opts: {
 			capabilities?: CapabilityRequestItem[];
@@ -1420,15 +1524,11 @@ export class AgentAuthClient {
 		host: HostIdentity;
 		agentKeypair: Keypair;
 	}> {
-		const registerUrl = this.resolveEndpoint(
-			config,
-			"register",
-			"/agent/register",
-		);
+		const registerUrl = resolveEndpoint(config, "register", "/agent/register");
 
 		const buildBody = () => {
 			const body: Record<string, CapabilityRequestItem[] | string | boolean> = {
-				name: opts.name ?? this.resolveAgentName(),
+				name: opts.name ?? resolveAgentName(),
 				mode: opts.mode ?? "delegated",
 			};
 			if (opts.capabilities) body.capabilities = opts.capabilities;
@@ -1436,7 +1536,7 @@ export class AgentAuthClient {
 			if (opts.preferredMethod) body.preferred_method = opts.preferredMethod;
 			if (opts.loginHint) body.login_hint = opts.loginHint;
 			if (opts.bindingMessage) body.binding_message = opts.bindingMessage;
-			body.host_name = this.hostName;
+			body.host_name = hostName;
 			if (opts.forceApproval) body.force_approval = true;
 			return body;
 		};
@@ -1447,10 +1547,10 @@ export class AgentAuthClient {
 				hostKeypair: host.keypair,
 				audience: config.issuer,
 				agentPublicKey: agentKeypair.publicKey,
-				hostName: this.hostName,
+				hostName: hostName,
 			});
 
-			const res = await this.fetchFn(registerUrl, {
+			const res = await fetchFn(registerUrl, {
 				method: "POST",
 				headers: {
 					"content-type": "application/json",
@@ -1462,28 +1562,28 @@ export class AgentAuthClient {
 			return { res, agentKeypair };
 		};
 
-		const host = await this.resolveHost();
+		const host = await resolveHost();
 		const { res, agentKeypair } = await attempt(host);
 
 		if (!res.ok) {
-			throw await this.toError(res, config.issuer);
+			throw await toError(res, config.issuer);
 		}
 
 		const regBody = (await res.json()) as RegisterResponse;
 		return { regBody, host, agentKeypair };
 	}
 
-	private async resolveHost(): Promise<HostIdentity> {
-		let host = await this.storage.getHostIdentity();
+	async function resolveHost(): Promise<HostIdentity> {
+		let host = await storage.getHostIdentity();
 		if (!host) {
 			const keypair = await generateKeypair();
 			host = { keypair, createdAt: Date.now() };
-			await this.storage.setHostIdentity(host);
+			await storage.setHostIdentity(host);
 		}
 		return host;
 	}
 
-	private resolveEndpoint(
+	function resolveEndpoint(
 		config: ProviderConfig,
 		key: string,
 		fallback: string,
@@ -1500,13 +1600,13 @@ export class AgentAuthClient {
 	 * Priority: capability `location` > provider `default_location`
 	 * > `{issuer}{endpoints.execute}`.
 	 */
-	private resolveExecuteLocation(
+	function resolveExecuteLocation(
 		config: ProviderConfig,
 		capabilityLocation?: string,
 	): string {
 		if (capabilityLocation) return capabilityLocation;
 		if (config.default_location) return config.default_location;
-		return this.resolveEndpoint(config, "execute", "/capability/execute");
+		return resolveEndpoint(config, "execute", "/capability/execute");
 	}
 
 	/**
@@ -1514,7 +1614,7 @@ export class AgentAuthClient {
 	 * config. Returns `undefined` if the capability has no custom location
 	 * — the caller falls back to `default_location`.
 	 */
-	private resolveCapabilityLocationFromConfig(
+	function resolveCapabilityLocationFromConfig(
 		config: ProviderConfig,
 		capabilityName: string,
 	): string | undefined {
@@ -1532,36 +1632,36 @@ export class AgentAuthClient {
 	 * otherwise derives it from the execute location by replacing
 	 * the path suffix.
 	 */
-	private resolveBatchEndpoint(
+	function resolveBatchEndpoint(
 		config: ProviderConfig,
 		executeLocation: string,
 	): string {
 		if (config.endpoints.batch_execute) {
-			return this.resolveEndpoint(
+			return resolveEndpoint(
 				config,
 				"batch_execute",
 				"/capability/batch-execute",
 			);
 		}
-		return this.resolveEndpoint(
+		return resolveEndpoint(
 			config,
 			"batch_execute",
 			"/capability/batch-execute",
 		);
 	}
 
-	private async waitForApproval(
+	async function waitForApproval(
 		config: ProviderConfig,
 		host: HostIdentity,
 		agentId: string,
 		approval: ApprovalInfo,
 		opts?: { signal?: AbortSignal },
 	): Promise<StatusResponse> {
-		if (this.onApprovalRequired) {
-			await this.onApprovalRequired(approval);
+		if (onApprovalRequired) {
+			await onApprovalRequired(approval);
 		}
 
-		const signals = [this.abortController.signal];
+		const signals = [abortController.signal];
 		if (opts?.signal) signals.push(opts.signal);
 		const [onlySignal] = signals;
 		const signal =
@@ -1571,7 +1671,7 @@ export class AgentAuthClient {
 
 		if (approval.notification_url) {
 			try {
-				return await this.waitForApprovalSSE(
+				return await waitForApprovalSSE(
 					config,
 					host,
 					agentId,
@@ -1586,17 +1686,17 @@ export class AgentAuthClient {
 			}
 		}
 
-		return this.pollForApproval(config, host, agentId, approval, signal);
+		return pollForApproval(config, host, agentId, approval, signal);
 	}
 
-	private async waitForApprovalSSE(
+	async function waitForApprovalSSE(
 		config: ProviderConfig,
 		host: HostIdentity,
 		agentId: string,
 		notificationUrl: string,
 		signal: AbortSignal,
 	): Promise<StatusResponse> {
-		const deadline = Date.now() + this.approvalTimeoutMs;
+		const deadline = Date.now() + approvalTimeoutMs;
 
 		return new Promise<StatusResponse>((resolve, reject) => {
 			if (signal.aborted) {
@@ -1635,8 +1735,8 @@ export class AgentAuthClient {
 				try {
 					const data = JSON.parse(event.data) as StatusResponse;
 
-					if (this.onApprovalStatusChange) {
-						await this.onApprovalStatusChange(data.status);
+					if (onApprovalStatusChange) {
+						await onApprovalStatusChange(data.status);
 					}
 
 					if (data.status === "active" || data.status === "claimed") {
@@ -1673,7 +1773,7 @@ export class AgentAuthClient {
 		});
 	}
 
-	private async pollForApproval(
+	async function pollForApproval(
 		config: ProviderConfig,
 		host: HostIdentity,
 		agentId: string,
@@ -1683,7 +1783,7 @@ export class AgentAuthClient {
 		const interval = (approval.interval ?? 5) * 1000;
 		const deadline =
 			Date.now() +
-			Math.min((approval.expires_in ?? 300) * 1000, this.approvalTimeoutMs);
+			Math.min((approval.expires_in ?? 300) * 1000, approvalTimeoutMs);
 
 		while (Date.now() < deadline) {
 			await sleep(interval, signal);
@@ -1694,12 +1794,10 @@ export class AgentAuthClient {
 					audience: config.issuer,
 				});
 
-				const url = new URL(
-					this.resolveEndpoint(config, "status", "/agent/status"),
-				);
+				const url = new URL(resolveEndpoint(config, "status", "/agent/status"));
 				url.searchParams.set("agent_id", agentId);
 
-				const res = await this.fetchFn(url.toString(), {
+				const res = await fetchFn(url.toString(), {
 					method: "GET",
 					headers: {
 						accept: "application/json",
@@ -1712,8 +1810,8 @@ export class AgentAuthClient {
 
 				const status = (await res.json()) as StatusResponse;
 
-				if (this.onApprovalStatusChange) {
-					await this.onApprovalStatusChange(status.status);
+				if (onApprovalStatusChange) {
+					await onApprovalStatusChange(status.status);
 				}
 
 				if (status.status === "active" || status.status === "claimed")
@@ -1733,18 +1831,18 @@ export class AgentAuthClient {
 		throw new AgentAuthSDKError("approval_timeout", "Approval timed out.");
 	}
 
-	private async pollAsyncResult(
+	async function pollAsyncResult(
 		statusUrl: string,
 		token: string,
 	): Promise<ExecuteCapabilityResponse> {
-		const signal = this.abortController.signal;
+		const signal = abortController.signal;
 		const maxAttempts = 60;
 		let interval = 2000;
 
 		for (let i = 0; i < maxAttempts; i++) {
 			await sleep(interval, signal);
 
-			const res = await this.fetchFn(statusUrl, {
+			const res = await fetchFn(statusUrl, {
 				method: "GET",
 				headers: {
 					accept: "application/json",
@@ -1754,7 +1852,7 @@ export class AgentAuthClient {
 			});
 
 			if (!res.ok) {
-				throw await this.toError(res);
+				throw await toError(res);
 			}
 
 			const body = (await res.json()) as ExecuteCapabilityResponse;
@@ -1775,8 +1873,8 @@ export class AgentAuthClient {
 		);
 	}
 
-	private async requireConnection(agentId: string): Promise<AgentConnection> {
-		const conn = await this.storage.getAgentConnection(agentId);
+	async function requireConnection(agentId: string): Promise<AgentConnection> {
+		const conn = await storage.getAgentConnection(agentId);
 		if (!conn) {
 			throw new AgentAuthSDKError(
 				"agent_not_found",
@@ -1786,8 +1884,8 @@ export class AgentAuthClient {
 		return conn;
 	}
 
-	private async requireConfig(issuer: string): Promise<ProviderConfig> {
-		const config = await this.storage.getProviderConfig(issuer);
+	async function requireConfig(issuer: string): Promise<ProviderConfig> {
+		const config = await storage.getProviderConfig(issuer);
 		if (!config) {
 			throw new AgentAuthSDKError(
 				"provider_not_found",
@@ -1797,8 +1895,8 @@ export class AgentAuthClient {
 		return config;
 	}
 
-	private async requireHost(): Promise<HostIdentity> {
-		const host = await this.storage.getHostIdentity();
+	async function requireHost(): Promise<HostIdentity> {
+		const host = await storage.getHostIdentity();
 		if (!host) {
 			throw new AgentAuthSDKError(
 				"host_not_found",
@@ -1808,7 +1906,7 @@ export class AgentAuthClient {
 		return host;
 	}
 
-	private async toError(
+	async function toError(
 		res: Response,
 		issuer?: string,
 	): Promise<AgentAuthSDKError> {
@@ -1817,7 +1915,7 @@ export class AgentAuthClient {
 			const err = AgentAuthSDKError.fromResponse(body, res.status);
 
 			if (err.code === "invalid_capabilities" && issuer) {
-				const hint = await this.getAvailableCapabilityHint(issuer);
+				const hint = await getAvailableCapabilityHint(issuer);
 				if (hint) {
 					return new AgentAuthSDKError(
 						err.code,
@@ -1837,11 +1935,11 @@ export class AgentAuthClient {
 		}
 	}
 
-	private async getAvailableCapabilityHint(
+	async function getAvailableCapabilityHint(
 		issuer: string,
 	): Promise<string | null> {
 		try {
-			const config = await this.storage.getProviderConfig(issuer);
+			const config = await storage.getProviderConfig(issuer);
 			if (config?.capabilities && config.capabilities.length > 0) {
 				const names = config.capabilities.map((c) => c.name);
 				return `Available capabilities: ${names.join(", ")}`;
@@ -1851,4 +1949,32 @@ export class AgentAuthClient {
 		}
 		return "Call list_capabilities to see available capabilities for this provider.";
 	}
+
+	return {
+		init,
+		get isUrlMode() {
+			return urls !== null && urls.length > 0;
+		},
+		destroy,
+		listProviders,
+		searchProviders,
+		discoverProvider,
+		listCapabilities,
+		describeCapability,
+		search,
+		connectAgent,
+		signJwt,
+		requestCapability,
+		disconnectAgent,
+		reactivateAgent,
+		agentStatus,
+		executeCapability,
+		batchExecuteCapabilities,
+		rotateAgentKey,
+		rotateHostKey,
+		enrollHost,
+		claimAgent,
+		getConnection,
+		getProviderConfig,
+	};
 }
