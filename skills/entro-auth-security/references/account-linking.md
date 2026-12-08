@@ -39,7 +39,6 @@ import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
 	account: {
-		encryptOAuthTokens: true,
 		accountLinking: {
 			disableImplicitLinking: true,
 		},

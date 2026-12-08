@@ -449,7 +449,7 @@ describe("revoke sessions on password reset", async () => {
 		});
 	});
 
-	it("should not revoke other sessions by default", async () => {
+	it("revokes other sessions by default", async () => {
 		const { client, testUser, signInWithTestUser } = await getTestInstance(
 			{
 				emailAndPassword: {
@@ -458,6 +458,47 @@ describe("revoke sessions on password reset", async () => {
 						token = url.split("?")[0]!.split("/").pop() || "";
 						await mockSendEmail();
 					},
+				},
+			},
+			{
+				testWith: "sqlite",
+			},
+		);
+
+		const { runWithUser } = await signInWithTestUser();
+
+		await client.requestPasswordReset({
+			email: testUser.email,
+			redirectTo: "http://localhost:3000",
+		});
+
+		await client.resetPassword(
+			{
+				newPassword: "new-password",
+			},
+			{
+				query: {
+					token,
+				},
+			},
+		);
+
+		await runWithUser(async () => {
+			const sessionAttempt = await client.getSession();
+			expect(sessionAttempt.data).toBeNull();
+		});
+	});
+
+	it("keeps other sessions when revokeSessionsOnPasswordReset is false", async () => {
+		const { client, testUser, signInWithTestUser } = await getTestInstance(
+			{
+				emailAndPassword: {
+					enabled: true,
+					async sendResetPassword({ url }) {
+						token = url.split("?")[0]!.split("/").pop() || "";
+						await mockSendEmail();
+					},
+					revokeSessionsOnPasswordReset: false,
 				},
 			},
 			{

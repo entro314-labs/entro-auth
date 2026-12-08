@@ -2,35 +2,50 @@ import type { AuthContext, LiteralString } from "@entro314labs/entro-auth-core";
 import { symmetricDecrypt, symmetricEncrypt } from "../crypto";
 
 /**
- * Check if a string looks like encrypted data
+ * Whether provider tokens are stored encrypted: on unless
+ * `account.encryptOAuthTokens` is `false`.
  */
-function isLikelyEncrypted(token: string): boolean {
-	if (token.startsWith("$ba$")) return true;
-	return token.length % 2 === 0 && /^[0-9a-f]+$/i.test(token);
+function encryptsOAuthTokens(ctx: AuthContext) {
+	return ctx.options.account?.encryptOAuthTokens !== false;
 }
 
-export function decryptOAuthToken<T extends string | null | undefined>(
+/** An envelope written with versioned secrets: `$ba$<version>$<hex>`. */
+function isEnvelope(token: string) {
+	return token.startsWith("$ba$");
+}
+
+/**
+ * Bare-hex ciphertext carries a 24-byte nonce and a 16-byte tag before at
+ * least one byte of data, so anything shorter, or not hex, is a plain token.
+ */
+function mayBeBareCiphertext(token: string) {
+	return (
+		token.length >= 82 && token.length % 2 === 0 && /^[0-9a-f]+$/i.test(token)
+	);
+}
+
+export async function decryptOAuthToken<T extends string | null | undefined>(
 	token: T,
 	ctx: AuthContext,
-) {
-	if (!token) return token;
-	if (ctx.options.account?.encryptOAuthTokens) {
-		if (!isLikelyEncrypted(token)) {
-			return token;
-		}
-		return symmetricDecrypt({
-			key: ctx.secretConfig,
-			data: token,
-		});
+): Promise<T | string> {
+	if (!token || !encryptsOAuthTokens(ctx)) return token;
+	if (isEnvelope(token)) {
+		return symmetricDecrypt({ key: ctx.secretConfig, data: token });
 	}
-	return token;
+	if (!mayBeBareCiphertext(token)) return token;
+	// A token stored before encryption was on can itself be long hex. The
+	// authentication tag makes decrypting a plain token fail rather than
+	// return a wrong value, so a failure here means the token is plain.
+	return symmetricDecrypt({ key: ctx.secretConfig, data: token }).catch(
+		() => token,
+	);
 }
 
 export function setTokenUtil(
 	token: string | null | undefined,
 	ctx: AuthContext,
 ) {
-	if (ctx.options.account?.encryptOAuthTokens && token) {
+	if (encryptsOAuthTokens(ctx) && token) {
 		return symmetricEncrypt({
 			key: ctx.secretConfig,
 			data: token,

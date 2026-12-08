@@ -222,6 +222,7 @@ describe("oauth-proxy", async () => {
 				],
 				socialProviders,
 				account: {
+					encryptOAuthTokens: false,
 					accountLinking: { allowDifferentEmails: true },
 				},
 			});
@@ -369,6 +370,7 @@ describe("oauth-proxy", async () => {
 				plugins: [oAuthProxy({ productionURL: "http://localhost:3000" })],
 				socialProviders,
 				account: {
+					encryptOAuthTokens: false,
 					accountLinking: { allowDifferentEmails: true },
 				},
 			});

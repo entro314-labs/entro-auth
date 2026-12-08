@@ -61,7 +61,7 @@ The receiver records `sid` with the session it opens, and ends that session when
 
 ### A changed password
 
-There is no event for a password change. Set `emailAndPassword.revokeSessionsOnPasswordReset` and a reset ends every session of the person, which sends one `session.ended` for each.
+There is no event for a password change. With `emailAndPassword.revokeSessionsOnPasswordReset` on, as it is by default, a reset ends every session of the person, which sends one `session.ended` for each.
 
 ## Verifying a delivery
 

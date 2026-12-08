@@ -232,7 +232,7 @@ describe("SSO OIDC user resolution HTTP", () => {
 			},
 			onTestFinished,
 			{
-				account: { storeAccountCookie: true },
+				account: { storeAccountCookie: true, encryptOAuthTokens: false },
 				user: {
 					validateUserInfo({ source }: { source: { action: string } }) {
 						validationActions.push(source.action);
@@ -516,7 +516,7 @@ describe("SSO OIDC user resolution HTTP", () => {
 			},
 			onTestFinished,
 			{
-				account: { storeAccountCookie: true },
+				account: { storeAccountCookie: true, encryptOAuthTokens: false },
 				emailVerification: {
 					sendOnSignUp: true,
 					sendVerificationEmail,
