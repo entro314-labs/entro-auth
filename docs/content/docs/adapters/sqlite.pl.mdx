@@ -1,0 +1,137 @@
+---
+icon: adaptersSQLite
+title: SQLite
+description: Zintegruj Entro Auth z SQLite.
+---
+
+SQLite to lekki, bezserwerowy i samodzielny silnik bazy danych SQL, powszechnie używany w aplikacjach do lokalnego przechowywania danych.
+Więcej przeczytasz [tutaj.](https://www.sqlite.org/)
+
+## Przykład użycia \[#example-usage]
+
+Entro Auth obsługuje kilka sterowników SQLite. Wybierz ten, który najlepiej pasuje do twojego środowiska:
+
+### Better-SQLite3 (zalecany) \[#better-sqlite3-recommended]
+
+Najpopularniejszy i najstabilniejszy sterownik SQLite dla Node.js:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import Database from "better-sqlite3";
+
+export const auth = entroAuth({
+  database: new Database("database.sqlite"),
+});
+```
+
+<Callout>
+  Więcej informacji znajdziesz w dokumentacji Kysely dotyczącej
+  [SqliteDialect](https://kysely-org.github.io/kysely-apidoc/classes/SqliteDialect.html).
+</Callout>
+
+### Wbudowane SQLite w Node.js (Release Candidate) \[#nodejs-built-in-sqlite-release-candidate]
+
+<Callout type="info">
+  Moduł `node:sqlite` ma status **Release Candidate** od Node.js 24.15.0. Wymaga Node.js 22.5.0 lub nowszego, a od Node.js 22.13.0 / 23.4.0 nie potrzebuje już flagi `--experimental-sqlite`.
+</Callout>
+
+Od Node.js 22.5.0 możesz korzystać z wbudowanego modułu [SQLite](https://nodejs.org/api/sqlite.html):
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { DatabaseSync } from "node:sqlite";
+
+export const auth = entroAuth({
+  database: new DatabaseSync("database.sqlite"),
+});
+```
+
+Aby uruchomić aplikację z SQLite z Node.js:
+
+```bash
+node your-app.js
+```
+
+### Wbudowane SQLite w Bun \[#bun-built-in-sqlite]
+
+<Callout type="warning">
+  Uruchamiaj polecenia CLI przez `bunx` z flagą `--bun`, aby uniknąć błędów typów związanych z rozpoznawaniem modułu `bun:sqlite`, np.: `bunx --bun @entro314labs/entro-auth-cli@latest generate`
+</Callout>
+
+W Bun możesz też użyć wbudowanego modułu [SQLite](https://bun.com/docs/api/sqlite), który działa podobnie jak wersja z Node.js:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { Database } from "bun:sqlite";
+
+export const auth = entroAuth({
+  database: new Database("database.sqlite"),
+});
+```
+
+## Generowanie schematu i migracja \[#schema-generation--migration]
+
+[CLI Entro Auth](/docs/concepts/cli) pozwala wygenerować lub zmigrować
+schemat bazy danych na podstawie konfiguracji Entro Auth i wtyczek.
+
+<table>
+  <thead>
+    <tr className="border-b">
+      <th>
+        <p className="font-bold text-[16px] mb-1">Generowanie schematu SQLite</p>
+      </th>
+
+      <th>
+        <p className="font-bold text-[16px] mb-1">Migracja schematu SQLite</p>
+      </th>
+    </tr>
+  </thead>
+
+  <tbody>
+    <tr className="h-10">
+      <td>✅ Obsługiwane</td>
+      <td>✅ Obsługiwane</td>
+    </tr>
+  </tbody>
+</table>
+
+<Tabs items={["migrate", "generate"]}>
+  <Tab value="migrate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest migrate
+    ```
+  </Tab>
+
+  <Tab value="generate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest generate
+    ```
+  </Tab>
+</Tabs>
+
+## Złączenia (joins) \[#joins]
+
+Złączenia w bazie danych przydają się, gdy Entro Auth musi pobrać powiązane dane z kilku tabel w jednym zapytaniu.
+Endpointy takie jak `/get-session`, `/get-full-organization` i wiele innych mocno na tym zyskują:
+w zależności od opóźnień bazy danych wydajność rośnie nawet 2–3-krotnie.
+
+Dialekt SQLite w Kysely obsługuje złączenia od razu, począwszy od wersji `1.4.0`.
+Aby włączyć tę funkcję, ustaw `advanced.database.joins` na `true` w konfiguracji auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  advanced: {
+    database: {
+      joins: true,
+    },
+  },
+});
+```
+
+## Dodatkowe informacje \[#additional-information]
+
+SQLite jest obsługiwany pod spodem przez adapter [Kysely](https://kysely.dev/), więc każda baza danych obsługiwana przez Kysely również będzie działać. (<Link href="/docs/adapters/other-relational-databases">Przeczytaj więcej</Link>)
+
+Jeśli szukasz sposobów na poprawę wydajności lub wskazówek, zajrzyj do naszego przewodnika po <Link href="/docs/guides/optimizing-for-performance">optymalizacji wydajności</Link>.

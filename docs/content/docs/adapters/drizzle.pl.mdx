@@ -1,0 +1,258 @@
+---
+icon: adaptersDrizzle
+sidebarTitle: "Drizzle"
+title: Adapter Drizzle ORM
+description: Zintegruj Entro Auth z Drizzle ORM.
+---
+
+Drizzle ORM to rozbudowany i elastyczny ORM dla Node.js i TypeScriptu. Zapewnia proste i intuicyjne API do pracy z bazami danych i obsługuje wiele z nich, w tym MySQL, PostgreSQL, SQLite i inne.
+
+Zanim zaczniesz, upewnij się, że masz zainstalowany i skonfigurowany Drizzle. Więcej informacji znajdziesz w [dokumentacji Drizzle](https://orm.drizzle.team/docs/overview/)
+
+<Callout type="info">
+  Adapter wymaga Drizzle ORM v1 (`drizzle-orm@1.0.0-rc.6` lub nowszego) i
+  jego API Relations v2. Drizzle 0.x nie jest obsługiwany.
+</Callout>
+
+## Instalacja \[#installation]
+
+Aby używać adaptera Drizzle, zainstaluj pakiet `@entro314labs/entro-auth-drizzle-adapter`:
+
+```package-install
+@entro314labs/entro-auth-drizzle-adapter
+```
+
+## Przykład użycia \[#example-usage]
+
+Adaptera Drizzle możesz użyć do połączenia z bazą danych w następujący sposób.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { drizzleAdapter } from "@entro314labs/entro-auth-drizzle-adapter";
+import { db } from "./database.ts";
+import * as schema from "./auth-schema.ts";
+
+export const auth = entroAuth({
+  database: drizzleAdapter(db, { // [!code highlight]
+    provider: "sqlite", // or "pg" or "mysql" // [!code highlight]
+    schema, // [!code highlight]
+  }), // [!code highlight]
+  //... the rest of your config
+});
+```
+
+Wygenerowany schemat eksportuje `authRelations`, czyli
+[część relacji (relations part)](https://orm.drizzle.team/docs/relations-v2#relations-parts).
+Przekaż ją do Drizzle, po własnych relacjach aplikacji, jeśli takie masz:
+
+```ts title="database.ts"
+import { authRelations } from "./auth-schema.ts";
+import { relations } from "./app-schema.ts";
+
+export const db = drizzle({
+  client,
+  relations: { ...relations, ...authRelations }, // [!code highlight]
+});
+```
+
+## Generowanie schematu i migracja \[#schema-generation--migration]
+
+[CLI Entro Auth](/docs/concepts/cli) pozwala wygenerować lub zmigrować
+schemat bazy danych na podstawie konfiguracji Entro Auth i wtyczek.
+
+Aby wygenerować schemat wymagany przez Entro Auth, uruchom następujące polecenie:
+
+```package-install
+npx @entro314labs/entro-auth-cli@latest generate
+```
+
+Aby wygenerować i zastosować migrację, uruchom następujące polecenia:
+
+<Tabs items={["generate", "migrate"]}>
+  <Tab value="generate">
+    ```package-install
+    npx drizzle-kit generate # generate the migration file
+    ```
+  </Tab>
+
+  <Tab value="migrate">
+    ```package-install
+    npx drizzle-kit migrate # apply the migration
+    ```
+  </Tab>
+</Tabs>
+
+## Złączenia (joins) \[#joins]
+
+Złączenia w bazie danych przydają się, gdy Entro Auth musi pobrać powiązane dane z kilku tabel w jednym zapytaniu.
+Endpointy takie jak `/get-session`, `/get-full-organization` i wiele innych mocno na tym zyskują:
+w zależności od opóźnień bazy danych wydajność rośnie nawet 2–3-krotnie.
+
+Adapter Drizzle obsługuje złączenia od razu, począwszy od wersji `1.4.0`.
+Aby włączyć tę funkcję, ustaw `advanced.database.joins` na `true` w konfiguracji auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  advanced: {
+    database: {
+      joins: true,
+    },
+  },
+});
+```
+
+<Callout type="warn">
+  Złączenia korzystają z relacji, z którymi utworzono instancję Drizzle. Upewnij się, że wygenerowane
+  `authRelations` są przekazane do `drizzle()`, jak pokazano wyżej. Jeśli twój plik schematu
+  nie eksportuje `authRelations`, uruchom `npx @entro314labs/entro-auth-cli@latest generate`, aby
+  wygenerować go ponownie.
+</Callout>
+
+Gdy tabela ma kilka kluczy obcych wskazujących na tę samą tabelę, CLI nadaje każdej
+relacji osobny klucz, nazwany od klucza obcego:
+
+```ts title="auth-schema.ts"
+export const authRelations = defineRelationsPart({ users, tests }, (r) => ({
+  users: {
+    testsByUserId: r.many.tests({ from: r.users.id, to: r.tests.userId }),
+    testsByManagerId: r.many.tests({ from: r.users.id, to: r.tests.managerId }),
+  },
+  tests: {
+    user: r.one.users({ from: r.tests.userId, to: r.users.id }),
+    ManagerIdUser: r.one.users({ from: r.tests.managerId, to: r.users.id }),
+  },
+}));
+```
+
+Nie zostawiaj jednocześnie aliasu w liczbie pojedynczej i mnogiej dla tego samego klucza obcego (na
+przykład `user` i `users`). Drizzle traktuje je jako osobne relacje
+i nie potrafi wywnioskować, której relacji odwrotnej ma użyć złączenie.
+
+## Zmiana nazw tabel \[#modifying-table-names]
+
+Adapter Drizzle oczekuje, że zdefiniowany przez ciebie schemat będzie zgodny z nazwami tabel. Jeśli na przykład twój schemat Drizzle mapuje tabelę `user` na `users`, musisz ręcznie przekazać schemat i zmapować go na tabelę użytkowników.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./drizzle";
+import { drizzleAdapter } from "@entro314labs/entro-auth-drizzle-adapter";
+import { schema } from "./schema";
+
+export const auth = entroAuth({
+  database: drizzleAdapter(db, {
+    provider: "sqlite", // or "pg" or "mysql"
+    schema: { // [!code highlight]
+      ...schema, // [!code highlight]
+      user: schema.users, // [!code highlight]
+    }, // [!code highlight]
+  }),
+});
+```
+
+Możesz zmienić wartości przekazywanego schematu, jak w przykładzie powyżej,
+albo bezpośrednio ustawić właściwość `modelName` w konfiguracji auth.
+Na przykład:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  database: drizzleAdapter(db, {
+    provider: "sqlite", // or "pg" or "mysql"
+    schema,
+  }),
+  user: {
+    modelName: "users", // [!code highlight]
+  }
+});
+```
+
+## Zmiana nazw pól \[#modifying-field-names]
+
+Nazwy pól mapujemy na podstawie właściwości, które przekazujesz w schemacie Drizzle.
+Jeśli na przykład chcesz zmienić pole `email` na `email_address`,
+wystarczy zmienić schemat Drizzle na:
+
+```ts
+export const user = mysqlTable("user", {
+  // Changed field name without changing the schema property name
+  // This allows drizzle & entro-auth to still use the original field name,
+  // while your DB uses the modified field name
+  email: varchar("email_address", { length: 255 }).notNull().unique(), // [!code highlight]
+  // ... others
+});
+```
+
+Możesz zmienić schemat Drizzle, jak w przykładzie powyżej,
+albo bezpośrednio ustawić właściwość `fields` w konfiguracji auth.
+Na przykład:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  database: drizzleAdapter(db, {
+    provider: "sqlite", // or "pg" or "mysql"
+    schema,
+  }),
+  user: {
+    fields: {
+      email: "email_address", // [!code highlight]
+    }
+  }
+});
+```
+
+## Kolumny z datami \[#date-columns]
+
+Schemat generowany przez CLI zapisuje daty w trybie dat Drizzle, np. `timestamp()` w PostgreSQL i MySQL oraz `integer({ mode: "timestamp_ms" })` w SQLite. Działają też kolumny dat przechowujące ciągi znaków: `timestamp({ mode: "string" })`, `datetime({ mode: "string" })` w MySQL i `text()` w SQLite.
+
+W kolumnie tekstowej Entro Auth zapisuje datę w UTC: w formacie ISO 8601 (`2026-01-16T16:50:54.888Z`) albo `2026-01-16 16:50:54.888` w MySQL. Wartość bez strefy czasowej odczytuje jako UTC. W PostgreSQL `timestamp({ mode: "string", withTimezone: true })` przechowuje bezwzględny moment w czasie, a zwracane wartości zawierają przesunięcie, więc ich odczyt nie zależy od tej reguły.
+
+## Nazwy tabel w liczbie mnogiej \[#using-plural-table-names]
+
+Jeśli wszystkie twoje tabele mają nazwy w liczbie mnogiej, wystarczy przekazać opcję `usePlural`:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  database: drizzleAdapter(db, {
+    ...
+    usePlural: true, // [!code highlight]
+  }),
+});
+```
+
+## Własna przestrzeń nazw schematu \[#custom-schema-namespace]
+
+Jeśli używasz PostgreSQL i chcesz wygenerować schemat we własnej przestrzeni nazw (schema namespace),
+przekaż opcję `schemaName` do adaptera Drizzle.
+
+```ts
+export const auth = entroAuth({
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schemaName: "auth", // [!code highlight]
+  }),
+});
+```
+
+CLI Entro Auth wygeneruje wtedy schemat, który wygląda mniej więcej tak:
+
+```bash
+npx @entro314labs/entro-auth-cli@latest generate
+```
+
+```ts
+export const authSchema = pgSchema("auth");
+
+export const user = authSchema.table("user", {...});
+export const session = authSchema.table("session", {...});
+```
+
+## Dodatkowe informacje \[#additional-information]
+
+* Jeśli szukasz sposobów na poprawę wydajności lub wskazówek, zajrzyj do naszego przewodnika po <Link href="/docs/guides/optimizing-for-performance">optymalizacji wydajności</Link>.

@@ -1,0 +1,110 @@
+---
+icon: adaptersMySQL
+title: MySQL
+description: Zintegruj Entro Auth z MySQL.
+---
+
+MySQL to popularny system zarządzania relacyjnymi bazami danych (RDBMS) o otwartym kodzie źródłowym, powszechnie używany do budowy aplikacji webowych i innego oprogramowania. Zapewnia elastyczną i skalowalną bazę danych, która pozwala wydajnie zapisywać i odczytywać dane.
+Więcej przeczytasz tutaj: [MySQL](https://www.mysql.com/).
+
+## Przykład użycia \[#example-usage]
+
+Upewnij się, że masz zainstalowany i skonfigurowany MySQL.
+Następnie możesz podłączyć go bezpośrednio do Entro Auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createPool } from "mysql2/promise";
+
+export const auth = entroAuth({
+  database: createPool({
+    host: "localhost",
+    user: "root",
+    password: "password",
+    database: "database",
+    timezone: "Z", // Important to ensure consistent timezone values
+  }),
+});
+```
+
+<Callout>
+  Więcej informacji znajdziesz w dokumentacji Kysely dotyczącej
+  [MySQLDialect](https://kysely-org.github.io/kysely-apidoc/classes/MysqlDialect.html).
+</Callout>
+
+<Callout type="warn">
+  Adapter Kysely zakłada, że sterownik MySQL zwraca dla `UPDATE` liczbę
+  „dopasowanych wierszy” (mysql2 domyślnie włącza flagę klienta `CLIENT_FOUND_ROWS`
+  — nie wyłączaj jej). Jeśli z niej zrezygnujesz — na przykład przekazując
+  `flags: '-FOUND_ROWS'` do `createPool` — MySQL wraca do liczenia
+  „zmienionych wierszy”. Idempotentny `UPDATE` (nowa wartość równa obecnej)
+  zwraca wtedy zero zmienionych wierszy, a `adapter.update`, `incrementOne` i
+  `updateMany` potraktują to jako brak trafienia, mimo że warunek został spełniony.
+</Callout>
+
+## Generowanie schematu i migracja \[#schema-generation--migration]
+
+[CLI Entro Auth](/docs/concepts/cli) pozwala wygenerować lub zmigrować
+schemat bazy danych na podstawie konfiguracji Entro Auth i wtyczek.
+
+<table>
+  <thead>
+    <tr className="border-b">
+      <th>
+        <p className="font-bold text-[16px] mb-1">Generowanie schematu MySQL</p>
+      </th>
+
+      <th>
+        <p className="font-bold text-[16px] mb-1">Migracja schematu MySQL</p>
+      </th>
+    </tr>
+  </thead>
+
+  <tbody>
+    <tr className="h-10">
+      <td>✅ Obsługiwane</td>
+      <td>✅ Obsługiwane</td>
+    </tr>
+  </tbody>
+</table>
+
+<Tabs items={["migrate", "generate"]}>
+  <Tab value="migrate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest migrate
+    ```
+  </Tab>
+
+  <Tab value="generate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest generate
+    ```
+  </Tab>
+</Tabs>
+
+## Złączenia (joins) \[#joins]
+
+Złączenia w bazie danych przydają się, gdy Entro Auth musi pobrać powiązane dane z kilku tabel w jednym zapytaniu.
+Endpointy takie jak `/get-session`, `/get-full-organization` i wiele innych mocno na tym zyskują:
+w zależności od opóźnień bazy danych wydajność rośnie nawet 2–3-krotnie.
+
+Dialekt MySQL w Kysely obsługuje złączenia od razu, począwszy od wersji `1.4.0`.
+Aby włączyć tę funkcję, ustaw `advanced.database.joins` na `true` w konfiguracji auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  advanced: {
+    database: {
+      joins: true,
+    },
+  },
+});
+```
+
+## Dodatkowe informacje \[#additional-information]
+
+MySQL jest obsługiwany pod spodem przez adapter [Kysely](https://kysely.dev/), więc każda baza danych obsługiwana przez Kysely również będzie działać. (<Link href="/docs/adapters/other-relational-databases">Przeczytaj więcej</Link>)
+
+Jeśli szukasz sposobów na poprawę wydajności lub wskazówek, zajrzyj do naszego przewodnika po <Link href="/docs/guides/optimizing-for-performance">optymalizacji wydajności</Link>.

@@ -1,0 +1,132 @@
+---
+icon: adaptersMSSQL
+title: MS SQL
+description: Zintegruj Entro Auth z MS SQL.
+---
+
+Microsoft SQL Server to system zarządzania relacyjnymi bazami danych rozwijany przez Microsoft, zaprojektowany do przechowywania danych, zarządzania nimi i ich analizy w skali przedsiębiorstwa, z solidnymi funkcjami bezpieczeństwa i skalowalności.
+Więcej przeczytasz o [Microsoft SQL Server](https://en.wikipedia.org/wiki/Microsoft_SQL_Server).
+
+## Przykład użycia \[#example-usage]
+
+Upewnij się, że masz zainstalowany i skonfigurowany MS SQL.
+Następnie możesz podłączyć go bezpośrednio do Entro Auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { MssqlDialect } from "kysely";
+import * as Tedious from 'tedious'
+import * as Tarn from 'tarn'
+
+const dialect = new MssqlDialect({
+  tarn: {
+    ...Tarn,
+    options: {
+      min: 0,
+      max: 10,
+    },
+  },
+  tedious: {
+    ...Tedious,
+    connectionFactory: () => new Tedious.Connection({
+      authentication: {
+        options: {
+          password: 'password',
+          userName: 'username',
+        },
+        type: 'default',
+      },
+      options: {
+        database: 'some_db',
+        port: 1433,
+        trustServerCertificate: true,
+      },
+      server: 'localhost',
+    }),
+  },
+  TYPES: {
+		...Tedious.TYPES,
+		DateTime: Tedious.TYPES.DateTime2,
+	},
+})
+
+export const auth = entroAuth({
+  database: {
+    dialect,
+    type: "mssql"
+  }
+});
+
+
+```
+
+<Callout>
+  Więcej informacji znajdziesz w dokumentacji Kysely dotyczącej [MssqlDialect](https://kysely-org.github.io/kysely-apidoc/classes/MssqlDialect.html).
+</Callout>
+
+## Generowanie schematu i migracja \[#schema-generation--migration]
+
+[CLI Entro Auth](/docs/concepts/cli) pozwala wygenerować lub zmigrować
+schemat bazy danych na podstawie konfiguracji Entro Auth i wtyczek.
+
+<table>
+  <thead>
+    <tr className="border-b">
+      <th>
+        <p className="font-bold text-[16px] mb-1">Generowanie schematu MS SQL</p>
+      </th>
+
+      <th>
+        <p className="font-bold text-[16px] mb-1">Migracja schematu MS SQL</p>
+      </th>
+    </tr>
+  </thead>
+
+  <tbody>
+    <tr className="h-10">
+      <td>✅ Obsługiwane</td>
+      <td>✅ Obsługiwane</td>
+    </tr>
+  </tbody>
+</table>
+
+<Tabs items={["migrate", "generate"]}>
+  <Tab value="migrate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest migrate
+    ```
+  </Tab>
+
+  <Tab value="generate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest generate
+    ```
+  </Tab>
+</Tabs>
+
+## Złączenia (joins) \[#joins]
+
+Złączenia w bazie danych przydają się, gdy Entro Auth musi pobrać powiązane dane z kilku tabel w jednym zapytaniu.
+Endpointy takie jak `/get-session`, `/get-full-organization` i wiele innych mocno na tym zyskują:
+w zależności od opóźnień bazy danych wydajność rośnie nawet 2–3-krotnie.
+
+Dialekt MS SQL w Kysely obsługuje złączenia od razu, począwszy od wersji `1.4.0`.
+Aby włączyć tę funkcję, ustaw `advanced.database.joins` na `true` w konfiguracji auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  advanced: {
+    database: {
+      joins: true,
+    },
+  },
+});
+```
+
+## Dodatkowe informacje \[#additional-information]
+
+MS SQL jest obsługiwany pod spodem przez adapter [Kysely](https://kysely.dev/), więc każda baza danych obsługiwana przez Kysely również będzie działać. (<Link href="/docs/adapters/other-relational-databases">Przeczytaj więcej</Link>)
+
+Jeśli szukasz sposobów na poprawę wydajności lub wskazówek, zajrzyj do naszego przewodnika po <Link href="/docs/guides/optimizing-for-performance">optymalizacji wydajności</Link>.

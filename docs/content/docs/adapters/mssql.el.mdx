@@ -1,0 +1,132 @@
+---
+icon: adaptersMSSQL
+title: MS SQL
+description: Ενσωματώστε το Entro Auth με MS SQL.
+---
+
+Ο Microsoft SQL Server είναι ένα σύστημα διαχείρισης σχεσιακών βάσεων δεδομένων που αναπτύσσει η Microsoft. Είναι σχεδιασμένος για αποθήκευση, διαχείριση και ανάλυση δεδομένων σε επίπεδο επιχείρησης, με ισχυρές δυνατότητες ασφάλειας και κλιμάκωσης.
+Διαβάστε περισσότερα για τον [Microsoft SQL Server](https://en.wikipedia.org/wiki/Microsoft_SQL_Server).
+
+## Παράδειγμα χρήσης \[#example-usage]
+
+Βεβαιωθείτε ότι έχετε εγκαταστήσει και ρυθμίσει τον MS SQL.
+Στη συνέχεια, μπορείτε να τον συνδέσετε απευθείας στο Entro Auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { MssqlDialect } from "kysely";
+import * as Tedious from 'tedious'
+import * as Tarn from 'tarn'
+
+const dialect = new MssqlDialect({
+  tarn: {
+    ...Tarn,
+    options: {
+      min: 0,
+      max: 10,
+    },
+  },
+  tedious: {
+    ...Tedious,
+    connectionFactory: () => new Tedious.Connection({
+      authentication: {
+        options: {
+          password: 'password',
+          userName: 'username',
+        },
+        type: 'default',
+      },
+      options: {
+        database: 'some_db',
+        port: 1433,
+        trustServerCertificate: true,
+      },
+      server: 'localhost',
+    }),
+  },
+  TYPES: {
+		...Tedious.TYPES,
+		DateTime: Tedious.TYPES.DateTime2,
+	},
+})
+
+export const auth = entroAuth({
+  database: {
+    dialect,
+    type: "mssql"
+  }
+});
+
+
+```
+
+<Callout>
+  Για περισσότερες πληροφορίες, διαβάστε την τεκμηρίωση του Kysely για το [MssqlDialect](https://kysely-org.github.io/kysely-apidoc/classes/MssqlDialect.html).
+</Callout>
+
+## Δημιουργία σχήματος και migration \[#schema-generation--migration]
+
+Το [CLI του Entro Auth](/docs/concepts/cli) σάς επιτρέπει να δημιουργήσετε το σχήμα της βάσης δεδομένων σας
+ή να εκτελέσετε τα migrations του, με βάση τη ρύθμιση του Entro Auth και τα plugins σας.
+
+<table>
+  <thead>
+    <tr className="border-b">
+      <th>
+        <p className="font-bold text-[16px] mb-1">Δημιουργία σχήματος MS SQL</p>
+      </th>
+
+      <th>
+        <p className="font-bold text-[16px] mb-1">Migration σχήματος MS SQL</p>
+      </th>
+    </tr>
+  </thead>
+
+  <tbody>
+    <tr className="h-10">
+      <td>✅ Υποστηρίζεται</td>
+      <td>✅ Υποστηρίζεται</td>
+    </tr>
+  </tbody>
+</table>
+
+<Tabs items={["migrate", "generate"]}>
+  <Tab value="migrate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest migrate
+    ```
+  </Tab>
+
+  <Tab value="generate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest generate
+    ```
+  </Tab>
+</Tabs>
+
+## Joins \[#joins]
+
+Τα joins της βάσης δεδομένων είναι χρήσιμα όταν το Entro Auth χρειάζεται να φέρει σχετικά δεδομένα από πολλούς πίνακες σε ένα μόνο ερώτημα (query).
+Endpoints όπως τα `/get-session`, `/get-full-organization` και πολλά άλλα ωφελούνται σημαντικά από αυτή τη δυνατότητα,
+με βελτίωση επιδόσεων της τάξης του 2x έως 3x ή και περισσότερο, ανάλογα με την καθυστέρηση (latency) της βάσης δεδομένων.
+
+Η διάλεκτος (dialect) MS SQL του Kysely υποστηρίζει joins χωρίς επιπλέον ρυθμίσεις από την έκδοση `1.4.0`.
+Για να ενεργοποιήσετε αυτή τη δυνατότητα, ορίστε το `advanced.database.joins` σε `true` στη ρύθμιση ελέγχου ταυτότητας.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  advanced: {
+    database: {
+      joins: true,
+    },
+  },
+});
+```
+
+## Επιπλέον πληροφορίες \[#additional-information]
+
+Ο MS SQL υποστηρίζεται εσωτερικά μέσω του adapter [Kysely](https://kysely.dev/), οπότε υποστηρίζεται και κάθε βάση δεδομένων που υποστηρίζει το Kysely. (<Link href="/docs/adapters/other-relational-databases">Διαβάστε περισσότερα εδώ</Link>)
+
+Αν αναζητάτε βελτιώσεις επιδόσεων ή συμβουλές, δείτε τον οδηγό μας για <Link href="/docs/guides/optimizing-for-performance">βελτιστοποιήσεις επιδόσεων</Link>.

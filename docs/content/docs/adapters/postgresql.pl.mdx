@@ -1,0 +1,216 @@
+---
+icon: adaptersPostgreSQL
+title: PostgreSQL
+description: Zintegruj Entro Auth z PostgreSQL.
+---
+
+PostgreSQL to rozbudowany system zarządzania relacyjnymi bazami danych o otwartym kodzie źródłowym, znany z zaawansowanych funkcji, rozszerzalności oraz obsługi złożonych zapytań i dużych zbiorów danych.
+Więcej przeczytasz o [PostgreSQL](https://www.postgresql.org/).
+
+## Przykład użycia \[#example-usage]
+
+Upewnij się, że masz zainstalowany i skonfigurowany PostgreSQL.
+Następnie możesz podłączyć go bezpośrednio do Entro Auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { Pool } from "pg";
+
+export const auth = entroAuth({
+  database: new Pool({
+    connectionString: "postgres://user:password@localhost:5432/database",
+  }),
+});
+```
+
+<Callout>
+  Więcej informacji znajdziesz w dokumentacji Kysely dotyczącej
+  [PostgresDialect](https://kysely-org.github.io/kysely-apidoc/classes/PostgresDialect.html).
+</Callout>
+
+## Generowanie schematu i migracja \[#schema-generation--migration]
+
+[CLI Entro Auth](/docs/concepts/cli) pozwala wygenerować lub zmigrować
+schemat bazy danych na podstawie konfiguracji Entro Auth i wtyczek.
+
+<table>
+  <thead>
+    <tr className="border-b">
+      <th>
+        <p className="font-bold text-[16px] mb-1">Generowanie schematu PostgreSQL</p>
+      </th>
+
+      <th>
+        <p className="font-bold text-[16px] mb-1">Migracja schematu PostgreSQL</p>
+      </th>
+    </tr>
+  </thead>
+
+  <tbody>
+    <tr className="h-10">
+      <td>✅ Obsługiwane</td>
+      <td>✅ Obsługiwane</td>
+    </tr>
+  </tbody>
+</table>
+
+<Tabs items={["migrate", "generate"]}>
+  <Tab value="migrate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest migrate
+    ```
+  </Tab>
+
+  <Tab value="generate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli@latest generate
+    ```
+  </Tab>
+</Tabs>
+
+## Złączenia (joins) \[#joins]
+
+Złączenia w bazie danych przydają się, gdy Entro Auth musi pobrać powiązane dane z kilku tabel w jednym zapytaniu.
+Endpointy takie jak `/get-session`, `/get-full-organization` i wiele innych mocno na tym zyskują:
+w zależności od opóźnień bazy danych wydajność rośnie nawet 2–3-krotnie.
+
+Dialekt PostgreSQL w Kysely obsługuje złączenia od razu, począwszy od wersji `1.4.0`.
+Aby włączyć tę funkcję, ustaw `advanced.database.joins` na `true` w konfiguracji auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  advanced: {
+    database: {
+      joins: true,
+    },
+  },
+});
+```
+
+## Użyj schematu innego niż domyślny \[#use-a-non-default-schema]
+
+PostgreSQL domyślnie używa schematu `public`. Inny schemat możesz wskazać jawnie przez `database.schemaName` albo skonfigurować `search_path` w PostgreSQL.
+
+Gdy skonfigurujesz oba, Entro Auth używa `database.schemaName`. Pozostałe zapytania bez kwalifikatora schematu nadal korzystają z `search_path` połączenia.
+
+### Ustaw `database.schemaName` \[#set-databaseschemaname]
+
+<Tabs items={["Kysely dialect", "Kysely instance"]}>
+  <Tab value="Kysely dialect">
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { PostgresDialect } from "kysely";
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+      database: {
+        dialect: new PostgresDialect({
+          pool: new Pool({
+            connectionString: "postgres://user:password@localhost:5432/database",
+          }),
+        }),
+        type: "postgres",
+        schemaName: "auth", // [!code highlight]
+      },
+    });
+    ```
+  </Tab>
+
+  <Tab value="Kysely instance">
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { db } from "./database";
+
+    export const auth = entroAuth({
+      database: {
+        db,
+        type: "postgres",
+        schemaName: "auth", // [!code highlight]
+      },
+    });
+    ```
+  </Tab>
+</Tabs>
+
+Schemat dotyczy zapytań w czasie działania aplikacji i migracji z CLI. `npx @entro314labs/entro-auth-cli@latest migrate` tworzy go w razie potrzeby i ignoruje tabele o tych samych nazwach w innych schematach.
+
+`npx @entro314labs/entro-auth-cli@latest generate` zaczyna wygenerowaną migrację od utworzenia schematu:
+
+```sql
+create schema if not exists "auth";
+```
+
+Wszystkie kolejne instrukcje używają nazw tabel poprzedzonych nazwą schematu, takich jak `"auth"."user"`.
+
+Rola PostgreSQL, której używa Entro Auth, musi mieć uprawnienia do utworzenia schematu i jego tabel. W przeciwnym razie utwórz schemat i nadaj tej roli dostęp przed uruchomieniem `npx @entro314labs/entro-auth-cli@latest migrate`.
+
+### Ustaw `search_path` \[#set-search_path]
+
+Użyj zamiast tego `search_path` z PostgreSQL, gdy przekazujesz bezpośrednio `pg.Pool` albo gdy wszystkie zapytania bez kwalifikatora schematu w danym połączeniu mają korzystać z tego samego schematu.
+
+Przy `search_path` CLI Entro Auth zakłada, że schemat już istnieje. Utwórz go i nadaj dostęp roli używanej w połączeniu przed uruchomieniem `npx @entro314labs/entro-auth-cli@latest migrate`.
+
+<Tabs items={["Pool options", "Connection string"]}>
+  <Tab value="Pool options">
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+      database: new Pool({
+        connectionString: "postgres://user:password@localhost:5432/database",
+        options: "-c search_path=auth",
+      }),
+    });
+    ```
+  </Tab>
+
+  <Tab value="Connection string">
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { Pool } from "pg";
+
+    export const auth = entroAuth({
+      database: new Pool({
+        connectionString: "postgres://user:password@localhost:5432/database?options=-c%20search_path%3Dauth",
+      }),
+    });
+    ```
+  </Tab>
+</Tabs>
+
+Aby schemat był domyślny, gdy dana rola PostgreSQL łączy się z konkretną bazą danych:
+
+```sql
+ALTER ROLE your_role IN DATABASE your_database
+SET search_path TO auth;
+```
+
+Po zmianie tego ustawienia domyślnego połącz się ponownie. Uruchom `SHOW search_path`, aby sprawdzić aktywną wartość.
+
+## Współdziel klienta, który zwraca znaczniki czasu jako tekst \[#share-a-client-that-returns-timestamps-as-strings]
+
+Entro Auth wysyła do PostgreSQL obiekty `Date` i oczekuje, że takie same wrócą. Klient skonfigurowany tak, by przekazywał znaczniki czasu jako tekst, na przykład klient postgres-js z przepuszczającym typem `timestamptz`, rzuca błąd przy obiekcie `Date` i zwraca ciągi znaków, więc rejestracja kończy się błędem `FAILED_TO_CREATE_USER`. Ustaw `datesAsStrings`, aby współdzielić takiego klienta: Entro Auth wysyła wtedy ciągi w formacie ISO 8601, a odczytane ciągi zamienia z powrotem na daty.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { db } from "./database"; // a Kysely instance over your own client
+
+export const auth = entroAuth({
+  database: {
+    db,
+    type: "postgres",
+    datesAsStrings: true, // [!code highlight]
+  },
+});
+```
+
+Ta opcja dotyczy obiektowych form `database` (instancji Kysely albo dialektu). Pula `pg` przekazana bezpośrednio sama obsługuje daty i niczego nie potrzebuje.
+
+## Dodatkowe informacje \[#additional-information]
+
+PostgreSQL jest obsługiwany pod spodem przez adapter [Kysely](https://kysely.dev/), więc każda baza danych obsługiwana przez Kysely również będzie działać. (<Link href="/docs/adapters/other-relational-databases">Przeczytaj więcej</Link>)
+
+Jeśli szukasz sposobów na poprawę wydajności lub wskazówek, zajrzyj do naszego przewodnika po <Link href="/docs/guides/optimizing-for-performance">optymalizacji wydajności</Link>.
