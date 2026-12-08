@@ -45,7 +45,7 @@ async function setup(
 	{
 		revokeSessions = true,
 		memory = false,
-	}: { revokeSessions?: boolean; memory?: boolean } = {},
+	}: { revokeSessions?: boolean | "unset"; memory?: boolean } = {},
 ) {
 	const sent = { resetToken: "", otp: "" };
 	const { auth, client, signInWithTestUser, sessionSetter, testUser } =
@@ -57,7 +57,9 @@ async function setup(
 				...(memory ? { database: memoryAdapter(memoryTables()) } : {}),
 				emailAndPassword: {
 					enabled: true,
-					revokeSessionsOnPasswordReset: revokeSessions,
+					...(revokeSessions === "unset"
+						? {}
+						: { revokeSessionsOnPasswordReset: revokeSessions }),
 					async sendResetPassword({ token }) {
 						sent.resetToken = token;
 					},
@@ -348,6 +350,16 @@ describe("oauth-provider - a password reset keeps the grants when asked to", asy
 
 		expect(await isActive(server, grant.access_token)).toBe(true);
 		expect(await refreshStatus(server, grant.refresh_token!)).toBe(200);
+	});
+
+	it("revokes them when revokeSessionsOnPasswordReset is left unset", async () => {
+		const server = await setup({}, { revokeSessions: "unset" });
+		const grant = await authorize(server);
+
+		await resetPassword(server);
+
+		expect(await isActive(server, grant.access_token)).toBe(false);
+		expect(await refreshStatus(server, grant.refresh_token!)).toBe(400);
 	});
 });
 

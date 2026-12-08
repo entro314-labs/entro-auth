@@ -19,7 +19,7 @@ Details are in two reference files:
 4. `advanced.disableCSRFCheck` and `advanced.disableOriginCheck` not set (or `false`).
 5. Cookies come out `Secure` (an `https://` `baseURL` does it). `crossSubDomainCookies` only if you need it, with the narrowest `domain`.
 6. Rate limiting: a shared `storage` on serverless or with several instances, and a client IP header that clients cannot forge.
-7. `account.encryptOAuthTokens: true` when you keep provider tokens.
+7. `account.encryptOAuthTokens` left on (the default), unless you encrypt provider tokens yourself. Keep old secrets in `secrets` when you rotate, or stored tokens can't be decrypted.
 8. Account linking left at its defaults unless you have a reason. Never list a provider in `trustedProviders` that does not verify email addresses.
 9. Your own routes that call `auth.api` check the request origin and validate redirect URLs themselves.
 10. Check: `npx @entro314labs/entro-auth-cli@latest info` prints the resolved configuration with secrets redacted.

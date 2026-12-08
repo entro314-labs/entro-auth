@@ -656,7 +656,8 @@ export const oauthProvider = <O extends OAuthOptions<Scope[]>>(options: O) => {
 		async onPasswordReset({ userId }, ctx) {
 			if (opts.revokeGrantsOnPasswordReset === false) return;
 			if (
-				!ctx.context.options.emailAndPassword?.revokeSessionsOnPasswordReset
+				ctx.context.options.emailAndPassword?.revokeSessionsOnPasswordReset ===
+				false
 			) {
 				return;
 			}

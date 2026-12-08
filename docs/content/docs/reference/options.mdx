@@ -323,7 +323,7 @@ export const auth = entroAuth({
 * `sendResetPassword`: Function to send reset password email
 * `onPasswordReset`: Callback triggered after a user's password is reset. It runs after the new password is saved and, when `revokeSessionsOnPasswordReset` is enabled, after sessions are revoked
 * `allowSetPassword`: Serve `POST /set-password`, which gives an account without a password its first one from a fresh session. See [Set Password](/docs/concepts/users-accounts#set-password) (default: `false`)
-* `revokeSessionsOnPasswordReset`: Revoke all of the user's sessions when resetting the password. For database sessions, revocation and the password change run in one transaction when transactions are enabled for the adapter. Secondary-storage sessions are removed after commit, on a best-effort basis (default: `false`)
+* `revokeSessionsOnPasswordReset`: Revoke all of the user's sessions when resetting the password. For database sessions, revocation and the password change run in one transaction when transactions are enabled for the adapter. Secondary-storage sessions are removed after commit, on a best-effort basis. With the OAuth provider plugin, the user's OAuth tokens are revoked too. Set it to `false` to keep other sessions (default: `true`)
 * `resetPasswordTokenExpiresIn`: Number of seconds the reset password token is valid for (default: `3600` seconds)
 * `onExistingUserSignUp`: Callback triggered when someone signs up with an already-registered email. Only called when `requireEmailVerification` is `true` or `autoSignIn` is `false` (default: `undefined`).
 * `customSyntheticUser`: Function to build a custom synthetic user for email enumeration protection. Use when plugins add fields to the user table. See [email enumeration protection](/docs/authentication/email-password#plugins-that-add-user-fields).
@@ -511,7 +511,7 @@ export const auth = entroAuth({
 
 ### `encryptOAuthTokens`
 
-Encrypt OAuth tokens before storing them in the database. Default: `false`.
+Encrypt OAuth tokens with your secret before storing them in the database. Tokens stored in plain text before it was on are still read. Set it to `false` if you encrypt them yourself in `databaseHooks`. Default: `true`.
 
 ### `updateAccountOnSignIn`
 

@@ -88,7 +88,7 @@ After verifying, such a user signs in with neither password (`INVALID_EMAIL_OR_P
        void sendEmail({ to: user.email, subject: "Reset your password", text: url });
      },
      resetPasswordTokenExpiresIn: 3600, // seconds, default
-     revokeSessionsOnPasswordReset: true, // default false
+     revokeSessionsOnPasswordReset: true, // default; false keeps other sessions
      onPasswordReset: async ({ user }, request) => { /* audit, notify */ },
    },
    ```

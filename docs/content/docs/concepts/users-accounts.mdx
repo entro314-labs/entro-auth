@@ -515,14 +515,14 @@ const googleAccount = accounts?.find((account) => account.providerId === "google
 
 ### Token Encryption
 
-Entro Auth doesn’t encrypt OAuth tokens by default. To store them encrypted, set [`account.encryptOAuthTokens`](/docs/reference/options#encryptoauthtokens) to `true`. Entro Auth then encrypts the `accessToken`, `refreshToken` and `idToken` with your secret before it writes an account, and decrypts them when it reads them back, for example in `getAccessToken`.
+Entro Auth encrypts OAuth tokens by default. It encrypts the `accessToken`, `refreshToken` and `idToken` with your secret before it writes an account, and decrypts them when it reads them back, for example in `getAccessToken`. Tokens stored in plain text before encryption was on are still read as they are. [`account.encryptOAuthTokens`](/docs/reference/options#encryptoauthtokens) turns it off:
 
 ```ts title="auth.ts"
 import { entroAuth } from "@entro314labs/entro-auth";
 
 export const auth = entroAuth({
     account: {
-        encryptOAuthTokens: true, // [!code highlight]
+        encryptOAuthTokens: false, // [!code highlight]
     },
 });
 ```
@@ -531,7 +531,7 @@ export const auth = entroAuth({
   Don't combine `encryptOAuthTokens` with your own encryption in `databaseHooks`. The tokens are already encrypted when the hook receives them, so the hook would encrypt them a second time. Entro Auth's own reads, such as `getAccessToken`, can't remove your outer layer, so they would fail or return unusable tokens.
 </Callout>
 
-If you need your own encryption scheme instead, leave `encryptOAuthTokens` off and encrypt the tokens in `databaseHooks` before they're saved to your database:
+If you need your own encryption scheme instead, set `encryptOAuthTokens` to `false` and encrypt the tokens in `databaseHooks` before they're saved to your database:
 
 ```ts
 import { entroAuth } from "@entro314labs/entro-auth";

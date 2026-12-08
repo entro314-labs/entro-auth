@@ -1811,6 +1811,7 @@ describe("account", async () => {
 			},
 			account: {
 				storeAccountCookie: false,
+				encryptOAuthTokens: false,
 			},
 		});
 
@@ -1967,6 +1968,7 @@ describe("account", async () => {
 			},
 			account: {
 				storeAccountCookie: true,
+				encryptOAuthTokens: false,
 			},
 		});
 		const ctx = await auth.$context;
@@ -2148,6 +2150,7 @@ describe("account", async () => {
 			},
 			account: {
 				storeAccountCookie: true,
+				encryptOAuthTokens: false,
 			},
 		});
 		const authContext = await auth.$context;
@@ -2436,6 +2439,7 @@ describe("account", async () => {
 			secret: "entro-auth.secret",
 			account: {
 				storeAccountCookie: true,
+				encryptOAuthTokens: false,
 			},
 			socialProviders: {
 				google: {
@@ -3445,6 +3449,7 @@ describe("provider getAccountFields", async () => {
 				},
 			},
 			account: {
+				encryptOAuthTokens: false,
 				accountLinking: { allowDifferentEmails: true },
 				additionalFields,
 				updateAccountOnSignIn: options.updateAccountOnSignIn,

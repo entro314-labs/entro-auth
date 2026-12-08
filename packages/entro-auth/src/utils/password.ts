@@ -54,7 +54,10 @@ export async function resetCredentialPassword(
 ) {
 	await runWithTransaction(ctx.context.adapter, async () => {
 		await consumeResetToken?.();
-		if (ctx.context.options.emailAndPassword?.revokeSessionsOnPasswordReset) {
+		if (
+			ctx.context.options.emailAndPassword?.revokeSessionsOnPasswordReset !==
+			false
+		) {
 			await ctx.context.internalAdapter.deleteUserSessions(userId);
 		}
 		const account =

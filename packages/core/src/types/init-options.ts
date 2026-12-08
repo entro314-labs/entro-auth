@@ -921,8 +921,9 @@ export type EntroAuthOptions = {
 				 * password. For sessions stored in the database, revocation and
 				 * the password change run in one transaction when transactions are
 				 * enabled for the adapter. Sessions in secondary storage are
-				 * removed after commit, on a best-effort basis.
-				 * @default false
+				 * removed after commit, on a best-effort basis. Set it to `false` to
+				 * keep the user's other sessions.
+				 * @default true
 				 */
 				revokeSessionsOnPasswordReset?: boolean;
 				/**
@@ -1392,7 +1393,9 @@ export type EntroAuthOptions = {
 				 * - Database breaches and unauthorized access to raw token data
 				 * - Internal threats from database administrators or compromised credentials
 				 * - Token exposure in database backups and logs
-				 * @default false
+				 *
+				 * Tokens stored in plain text before it was on are still read.
+				 * @default true
 				 */
 				encryptOAuthTokens?: boolean;
 				/**

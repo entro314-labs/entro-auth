@@ -28,7 +28,7 @@ On Cloudflare Workers set secrets with `npx wrangler secret put ENTRO_AUTH_SECRE
 | `trustedOrigins` | the base URL | Array, wildcard patterns, custom schemes, or `async (request) => string[]`. |
 | `database` | none (stateless) | Driver, Kysely dialect config `{ dialect, type }`, or adapter. |
 | `secondaryStorage` | none | `SecondaryStorage` implementation. |
-| `emailAndPassword.enabled` | `false` | Also `minPasswordLength` (8), `maxPasswordLength` (128), `requireEmailVerification`, `sendResetPassword`, `revokeSessionsOnPasswordReset` (`false`). |
+| `emailAndPassword.enabled` | `false` | Also `minPasswordLength` (8), `maxPasswordLength` (128), `requireEmailVerification`, `sendResetPassword`, `revokeSessionsOnPasswordReset` (`true`). |
 | `emailVerification` | | `sendVerificationEmail`, `sendOnSignUp`, `autoSignInAfterVerification`, `expiresIn` (3600 s). |
 | `socialProviders` | | Per provider `clientId`, `clientSecret`, optional `redirectURI`, `scope`, `mapProfileToUser`, `disableSignUp`. |
 | `plugins` | | Server plugins. |
@@ -54,7 +54,7 @@ On Cloudflare Workers set secrets with `npx wrangler secret put ENTRO_AUTH_SECRE
 
 ## account
 - `accountLinking.enabled` (`true`), `trustedProviders`, `allowDifferentEmails`, `disableImplicitLinking` (`false`; when `true`, a same-email provider sign-in is refused with `account_not_linked`), `updateUserInfoOnLink` (`false`).
-- `encryptOAuthTokens` (`false`). Turn it on when provider tokens are stored.
+- `encryptOAuthTokens` (`true`). Turn it off only if you encrypt provider tokens yourself in `databaseHooks`.
 - `storeStateStrategy`: `"database"` when a database or secondary storage exists, `"cookie"` otherwise.
 - `storeAccountCookie`: `false`, `true` automatically without a database.
 

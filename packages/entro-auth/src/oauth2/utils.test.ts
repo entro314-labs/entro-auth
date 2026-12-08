@@ -16,6 +16,37 @@ function createMockContext(encryptOAuthTokens: boolean): AuthContext {
 	} as unknown as AuthContext;
 }
 
+/** A context whose options leave `account.encryptOAuthTokens` unset. */
+function createDefaultContext(): AuthContext {
+	return {
+		secret: "test-secret-key-for-encryption",
+		secretConfig: "test-secret-key-for-encryption",
+		options: { account: {} },
+	} as unknown as AuthContext;
+}
+
+describe("OAuth token encryption by default", () => {
+	it("stores provider tokens encrypted when encryptOAuthTokens is unset", async () => {
+		const ctx = createDefaultContext();
+		const stored = await setTokenUtil("ya29.a0ARW5m7hQ_some_oauth_token", ctx);
+		expect(stored).not.toBe("ya29.a0ARW5m7hQ_some_oauth_token");
+		expect(await decryptOAuthToken(stored, ctx)).toBe(
+			"ya29.a0ARW5m7hQ_some_oauth_token",
+		);
+	});
+
+	it("stores provider tokens as given when encryptOAuthTokens is false", async () => {
+		const ctx = createMockContext(false);
+		expect(await setTokenUtil("ya29.plain", ctx)).toBe("ya29.plain");
+	});
+
+	it("reads a long hex token stored before encryption was on", async () => {
+		const ctx = createDefaultContext();
+		const legacy = "ab".repeat(48);
+		expect(await decryptOAuthToken(legacy, ctx)).toBe(legacy);
+	});
+});
+
 describe("decryptOAuthToken", () => {
 	it("should return empty token as-is", async () => {
 		const ctx = createMockContext(true);

@@ -451,6 +451,7 @@ describe("oauth2", async () => {
 			},
 			account: {
 				storeAccountCookie: true,
+				encryptOAuthTokens: false,
 			},
 			plugins: [
 				genericOAuth({
@@ -551,6 +552,7 @@ describe("oauth2", async () => {
 			account: {
 				storeStateStrategy: "cookie" as const,
 				storeAccountCookie: true,
+				encryptOAuthTokens: false,
 			},
 			plugins: [
 				genericOAuth({
