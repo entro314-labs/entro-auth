@@ -6,6 +6,7 @@ import {
 } from "@/lib/llm-text";
 import { createNegotiatedMarkdownResponse } from "@/lib/markdown-response";
 import { getSourceFor } from "@/lib/source";
+import { llmPageProps } from "@/components/llm-page-props";
 
 export const dynamic = "force-static";
 
@@ -15,7 +16,9 @@ export async function GET(
 ) {
 	const slug = (await params).slug ?? [];
 	const { version, relSlug } = resolveVersionFromSlug(slug);
-	const page = getSourceFor(version.id).getPage(relSlug);
+	const page = getSourceFor(version.id).getPage(relSlug, {
+		props: llmPageProps,
+	});
 
 	if (!page) {
 		const requestedPath = `/docs${slug.length > 0 ? `/${slug.join("/")}` : ""}.md`;

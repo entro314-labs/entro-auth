@@ -5,7 +5,6 @@ const nextConfig = {
 	experimental: {
 		optimizePackageImports: [
 			"lucide-react",
-			"framer-motion",
 			"@radix-ui/react-tabs",
 			"@radix-ui/react-scroll-area",
 			"@radix-ui/react-popover",

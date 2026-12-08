@@ -1,3 +1,4 @@
+import { asMarkdown } from "fumadocs-core/server";
 import { Link as LinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Children, isValidElement } from "react";
@@ -6,6 +7,7 @@ import { Badge } from "@/components/iris/badge/badge";
 import { Chip } from "@/components/iris/chip/chip";
 import type { ApiMethodOptions, ApiMethodProperty } from "@/lib/api-method";
 import { generateApiMethodExamples, parseApiMethod } from "@/lib/api-method";
+import { apiMethodMarkdown } from "@/lib/llm-text";
 import { ApiMethodTabs } from "./api-method-tabs";
 import { Endpoint } from "./endpoint";
 
@@ -22,6 +24,8 @@ export function APIMethod({
 	children,
 	...options
 }: ApiMethodOptions & { children: ReactNode }) {
+	if (asMarkdown()) return apiMethodMarkdown(options, getTextContent(children));
+
 	const {
 		path,
 		method,

@@ -158,8 +158,6 @@ const statusTone = {
 	warning: "[--tone:var(--orange)]",
 	danger: "[--tone:var(--red)]",
 } as const;
-/** Read once when the module loads, so rendering stays pure. */
-const CURRENT_YEAR = new Date().getFullYear();
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function FooterLink({
@@ -399,7 +397,8 @@ export const SiteFooter = forwardRef<HTMLElement, SiteFooterProps>(
 			socials = exampleSocials,
 			newsletter = DEFAULT_NEWSLETTER,
 			status = DEFAULT_STATUS,
-			year = CURRENT_YEAR,
+			// Read at render: at module scope a Worker's clock reads 0 (1970).
+			year = new Date().getFullYear(),
 			onNavigate,
 			labels: givenLabels,
 			className,

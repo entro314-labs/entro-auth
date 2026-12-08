@@ -6,7 +6,7 @@ import {
 	getLLMsIndexTitle,
 	getMarkdownPageUrl,
 	getRootLLMsIndex,
-	renderApiMethodMarkdown,
+	apiMethodMarkdown,
 } from "./llm-text";
 
 describe("LLM routes", () => {
@@ -59,24 +59,21 @@ describe("LLM routes", () => {
 		expect(getLegacyMarkdownTarget(["docs", "introduction.txt"])).toBeNull();
 	});
 
-	it("renders API method placeholders with all endpoint metadata", () => {
-		const markdown = renderApiMethodMarkdown({
-			name: "APIMethod",
-			attributes: {
+	it("renders the Markdown form of an API method with all endpoint metadata", () => {
+		const markdown = apiMethodMarkdown(
+			{
 				path: "/admin/list-users",
 				method: "GET",
-				requireHeaders: null,
+				requireHeaders: true,
 				headersComment: "Forward the request headers.",
-				resultVariable: {
-					value: '"users"',
-				},
+				resultVariable: "users",
 			},
-			children: `\`\`\`ts
+			`\`\`\`ts
 type listUsers = {
   limit?: number = 100
 }
 \`\`\``,
-		});
+		);
 
 		expect(markdown).toContain("**Endpoint:** `GET /admin/list-users`");
 		expect(markdown).toContain("const { data: users, error } =");
@@ -86,62 +83,58 @@ type listUsers = {
 	});
 
 	it("omits unavailable API method examples", () => {
-		const markdown = renderApiMethodMarkdown({
-			name: "APIMethod",
-			attributes: {
+		const markdown = apiMethodMarkdown(
+			{
 				path: "/api-key/verify",
 				method: "POST",
-				isServerOnly: null,
+				isServerOnly: true,
 			},
-			children: `\`\`\`ts
+			`\`\`\`ts
 type verifyApiKey = {
   key: string = "secret"
 }
 \`\`\``,
-		});
+		);
 
 		expect(markdown).not.toContain("### Client Side");
 		expect(markdown).toContain("### Server Side");
 	});
 
 	it("renders PATCH API methods", () => {
-		const markdown = renderApiMethodMarkdown({
-			name: "APIMethod",
-			attributes: {
+		const markdown = apiMethodMarkdown(
+			{
 				path: "/scim/v2/Users/:id",
 				method: "PATCH",
 			},
-			children: `\`\`\`ts
+			`\`\`\`ts
 type patchUser = {
   id: string = "user-id"
 }
 \`\`\``,
-		});
+		);
 
 		expect(markdown).toContain("**Endpoint:** `PATCH /scim/v2/Users/:id`");
 	});
 
-	it("supports explicit boolean marker attributes", () => {
+	it("supports explicit boolean props", () => {
 		const children = `\`\`\`ts
 type getSession = {
 }
 \`\`\``;
-		const withSession = renderApiMethodMarkdown({
-			name: "APIMethod",
-			attributes: {
+		const withSession = apiMethodMarkdown(
+			{
 				path: "/get-session",
-				requireSession: { value: "true" },
+				requireSession: true,
 			},
 			children,
-		});
-		const withoutSession = renderApiMethodMarkdown({
-			name: "APIMethod",
-			attributes: {
+		);
+		const withoutSession = apiMethodMarkdown(
+			{
 				path: "/get-session",
-				requireSession: { value: "false" },
+				requireSession: false,
 			},
 			children,
-		});
+		);
 
 		expect(withSession).toContain("This endpoint requires session cookies.");
 		expect(withoutSession).not.toContain(
@@ -150,17 +143,16 @@ type getSession = {
 	});
 
 	it("preserves endpoint metadata when the type definition is invalid", () => {
-		const markdown = renderApiMethodMarkdown({
-			name: "APIMethod",
-			attributes: {
+		const markdown = apiMethodMarkdown(
+			{
 				path: "/admin/list-users",
 				method: "GET",
 				note: "Requires administrator access.",
 			},
-			children: `\`\`\`ts
+			`\`\`\`ts
 interface ListUsers {}
 \`\`\``,
-		});
+		);
 
 		expect(markdown).toContain("**Endpoint:** `GET /admin/list-users`");
 		expect(markdown).toContain("> **Note:** Requires administrator access.");
