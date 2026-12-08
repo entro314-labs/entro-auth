@@ -8,6 +8,7 @@ import {
 	EntroAuthError,
 } from "@entro314labs/entro-auth-core/error";
 import { getEndpoints, router } from "../api";
+import { withAsUser } from "../api/as-user";
 import {
 	getTrustedOrigins,
 	getTrustedProviders,
@@ -32,6 +33,7 @@ export const createEntroAuth = <Options extends EntroAuthOptions>(
 		return ctx;
 	});
 	const { api } = getEndpoints(authContext, options);
+	withAsUser(api, authContext);
 	const errorCodes = options.plugins?.reduce((acc, plugin) => {
 		if (plugin.$ERROR_CODES) {
 			return {
