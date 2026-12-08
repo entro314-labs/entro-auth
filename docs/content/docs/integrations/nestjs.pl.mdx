@@ -1,0 +1,101 @@
+---
+icon: integrationsNestJS
+sidebarTitle: "NestJS"
+title: Integracja z NestJS
+description: Zintegruj Entro Auth z NestJS.
+---
+
+<Callout type="warn">
+  `@thallesp/nestjs-better-auth` to zewnętrzny pakiet stworzony dla Better Auth, który wskazuje `better-auth` jako zależność peer. Entro Auth go nie testował i pakiet może się nie zainstalować z `@entro314labs/entro-auth`.
+</Callout>
+
+Ten przewodnik pokazuje, jak zintegrować Entro Auth z [NestJS](https://nestjs.com/).
+
+Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. Jeśli jeszcze tego nie zrobiłeś, zajrzyj do [instalacji](/docs/installation).
+
+<Callout type="info">
+  Integracja z NestJS jest **utrzymywana przez społeczność**. Jeśli napotkasz problemy, zgłoś je w [nestjs-better-auth](https://github.com/ThallesP/nestjs-better-auth).
+</Callout>
+
+## Instalacja \[#installation]
+
+Zainstaluj bibliotekę integracji z NestJS:
+
+```package-install
+@thallesp/nestjs-better-auth
+```
+
+## Podstawowa konfiguracja \[#basic-setup]
+
+<Callout type="warn">
+  Biblioteka ma obecnie obsługę Fastify w wersji beta. Jeśli napotkasz z nią problemy, zgłoś je w [nestjs-better-auth](https://github.com/ThallesP/nestjs-better-auth).
+</Callout>
+
+### 1. Wyłącz parser treści żądania \[#1-disable-body-parser]
+
+Wyłącz wbudowany w NestJS parser treści żądania (body parser), aby Entro Auth mógł obsłużyć surową treść żądania:
+
+```ts title="main.ts"
+import { NestFactory } from "@nestjs/core";
+import { AppModule } from "./app.module";
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, {
+    bodyParser: false, // Required for Entro Auth
+  });
+  await app.listen(process.env.PORT ?? 3000);
+}
+bootstrap();
+```
+
+### 2. Zaimportuj AuthModule \[#2-import-authmodule]
+
+Zaimportuj `AuthModule` w swoim module głównym:
+
+```ts title="app.module.ts"
+import { Module } from '@nestjs/common';
+import { AuthModule } from '@thallesp/nestjs-better-auth';
+import { auth } from "./auth"; // Your Entro Auth instance
+
+@Module({
+  imports: [
+    AuthModule.forRoot({ auth }),
+  ],
+})
+export class AppModule {}
+```
+
+### 3. Ochrona tras \[#3-route-protection]
+
+**Domyślnie globalnie**: ten moduł rejestruje `AuthGuard` globalnie. Wszystkie trasy są chronione, chyba że jawnie zezwolisz na dostęp.
+
+Użyj dekoratora `Session`, aby uzyskać dostęp do sesji użytkownika:
+
+```ts title="user.controller.ts"
+import { Controller, Get } from '@nestjs/common';
+import { Session, UserSession, AllowAnonymous, OptionalAuth } from '@thallesp/nestjs-better-auth';
+
+@Controller('users')
+export class UserController {
+  @Get('me')
+  async getProfile(@Session() session: UserSession) {
+    return { user: session.user };
+  }
+
+  @Get('public')
+  @AllowAnonymous() // Allow anonymous access
+  async getPublic() {
+    return { message: 'Public route' };
+  }
+
+  @Get('optional')
+  @OptionalAuth() // Authentication is optional
+  async getOptional(@Session() session: UserSession) {
+    return { authenticated: !!session };
+  }
+}
+```
+
+## Pełna dokumentacja \[#full-documentation]
+
+Pełną dokumentację, obejmującą dekoratory, hooki, globalne guardy i zaawansowaną konfigurację, znajdziesz w [repozytorium nestjs-better-auth](https://github.com/thallesp/nestjs-better-auth).

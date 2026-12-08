@@ -1,0 +1,86 @@
+---
+icon: integrationsExpress
+sidebarTitle: "Express"
+title: Ενσωμάτωση με Express
+description: Ενσωματώστε το Entro Auth στο Express.
+---
+
+Αυτός ο οδηγός σας δείχνει πώς να ενσωματώσετε το Entro Auth στο [express.js](https://expressjs.com/).
+
+Πριν ξεκινήσετε, βεβαιωθείτε ότι έχετε ρυθμίσει ένα instance του Entro Auth. Αν δεν το έχετε κάνει ακόμη, δείτε την [εγκατάσταση](/docs/installation).
+
+<Callout>
+  Σημειώστε ότι το CommonJS (cjs) δεν υποστηρίζεται. Χρησιμοποιήστε ECMAScript Modules (ESM), ορίζοντας `"type": "module"` στο `package.json` σας ή ρυθμίζοντας το `tsconfig.json` σας ώστε να χρησιμοποιεί ES modules.
+</Callout>
+
+### Προσάρτηση του handler \[#mount-the-handler]
+
+Για να μπορεί το Entro Auth να χειρίζεται αιτήματα, πρέπει να προσαρτήσουμε τον handler σε μια διαδρομή API. Δημιουργήστε ένα catch-all route που χειρίζεται όλα τα αιτήματα προς το `/api/auth/*` στην περίπτωση του ExpressJS v4 ή προς το `/api/auth/*splat` στην περίπτωση του ExpressJS v5 (ή προς οποιαδήποτε άλλη διαδρομή έχετε ορίσει στις επιλογές του Entro Auth).
+
+<Callout type="warn">
+  Προσαρτήστε τον handler του Entro Auth πριν από middleware ανάλυσης του body, όπως το
+  `express.json()`. Οι body parsers καταναλώνουν το stream του εισερχόμενου αιτήματος πριν
+  περάσουν τον έλεγχο στον επόμενο handler.
+</Callout>
+
+```ts title="server.ts"
+import express from "express";
+import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { auth } from "./auth";
+
+const app = express();
+const port = 3005;
+
+app.all("/api/auth/*", toNodeHandler(auth)); // For ExpressJS v4
+// app.all("/api/auth/*splat", toNodeHandler(auth)); For ExpressJS v5 
+
+// Mount body-parsing middleware after the Entro Auth handler.
+app.use(express.json());
+
+app.listen(port, () => {
+	console.log(`Example app listening on port ${port}`);
+});
+```
+
+Αφού ολοκληρώσετε τη ρύθμιση, ξεκινήστε τον διακομιστή σας. Το Entro Auth θα είναι έτοιμο για χρήση. Μπορείτε να στείλετε ένα αίτημα `GET` στο endpoint `/ok` (`/api/auth/ok`) για να επιβεβαιώσετε ότι ο διακομιστής τρέχει.
+
+### Ρύθμιση του CORS \[#cors-configuration]
+
+Για να προσθέσετε υποστήριξη CORS (Cross-Origin Resource Sharing) στον διακομιστή Express σας κατά την ενσωμάτωση του Entro Auth, μπορείτε να χρησιμοποιήσετε το middleware `cors`. Παρακάτω υπάρχει ένα ενημερωμένο παράδειγμα που δείχνει πώς ρυθμίζετε το CORS για τον διακομιστή σας:
+
+```ts
+import express from "express";
+import cors from "cors"; // Import the CORS middleware
+import { toNodeHandler, fromNodeHeaders } from "@entro314labs/entro-auth/node";
+import { auth } from "./auth";
+
+const app = express();
+const port = 3005;
+
+// Configure CORS middleware
+app.use(
+  cors({
+    origin: "http://your-frontend-domain.com", // Replace with your frontend's origin
+    methods: ["GET", "POST", "PUT", "DELETE"], // Specify allowed HTTP methods
+    credentials: true, // Allow credentials (cookies, authorization headers, etc.)
+  })
+);
+```
+
+### Λήψη της συνεδρίας του χρήστη \[#getting-the-user-session]
+
+Για να πάρετε τη συνεδρία του χρήστη, μπορείτε να χρησιμοποιήσετε τη μέθοδο `getSession` που παρέχει το αντικείμενο `auth`. Αυτή η μέθοδος απαιτεί να περάσετε τα headers του αιτήματος σε συγκεκριμένη μορφή. Για να το απλοποιήσει, το Entro Auth παρέχει τη βοηθητική συνάρτηση `fromNodeHeaders`, η οποία μετατρέπει τα headers ενός αιτήματος Node.js στη μορφή που περιμένει το Entro Auth (ένα αντικείμενο `Headers`).
+
+Ακολουθεί ένα παράδειγμα χρήσης του `getSession` σε μια διαδρομή του Express:
+
+```ts title="server.ts"
+import { fromNodeHeaders } from "@entro314labs/entro-auth/node";
+import { auth } from "./auth"; // Your Entro Auth instance
+
+app.get("/api/me", async (req, res) => {
+ 	const session = await auth.api.getSession({
+      headers: fromNodeHeaders(req.headers),
+    });
+	return res.json(session);
+});
+```

@@ -1,0 +1,498 @@
+---
+icon: infrastructureServicesEmail
+sidebarTitle: "Email"
+title: Υπηρεσία email
+description: Το Entro Auth Infrastructure παρέχει μια διαχειριζόμενη υπηρεσία email συναλλαγών με έτοιμα πρότυπα για τις συνηθισμένες ροές ελέγχου ταυτότητας. Στείλτε email επαλήθευσης, επαναφοράς κωδικού πρόσβασης, προσκλήσεις και άλλα χωρίς να διαχειρίζεστε υποδομή email.
+---
+
+## Επισκόπηση \[#overview]
+
+Η υπηρεσία email προσφέρει:
+
+* Έτοιμα πρότυπα για τις συνηθισμένες ροές ελέγχου ταυτότητας
+* IDs προτύπων και μεταβλητές με ασφάλεια τύπων
+* Διαχειριζόμενη παράδοση
+
+<Callout type="warn">
+  Καλείτε τα `sendEmail`, `sendBulkEmails` και `createEmailSender` μόνο από κώδικα διακομιστή. Κάνουν έλεγχο ταυτότητας με το κλειδί API του Infrastructure.
+</Callout>
+
+## Εγκατάσταση \[#installation]
+
+Η υπηρεσία email περιλαμβάνεται στο `@entro314labs/entro-auth-infra`. Εγκαταστήστε το πακέτο και ορίστε το `ENTRO_AUTH_API_KEY` όπως περιγράφεται στο [Πρώτα βήματα](/docs/infrastructure/getting-started).
+
+```ts
+import { sendEmail } from "@entro314labs/entro-auth-infra";
+```
+
+## Γρήγορη εκκίνηση \[#quick-start]
+
+```ts
+import { sendEmail } from "@entro314labs/entro-auth-infra";
+
+const result = await sendEmail({
+  template: "verify-email",
+  to: "user@example.com",
+  variables: {
+    verificationUrl: "https://yourapp.com/verify?token=abc123",
+    userEmail: "user@example.com",
+    userName: "John",
+    appName: "Your App",
+  },
+});
+
+if (!result.success) {
+  console.error("Failed to send email:", result.error);
+}
+```
+
+Αυτές οι βοηθητικές συναρτήσεις επιστρέφουν ένα αποτέλεσμα αντί να προκαλούν εξαίρεση όταν αποτυγχάνει η παράδοση. Ελέγξτε το `result.success` όταν ο καλών χρειάζεται να ξέρει αν το email στάλθηκε.
+
+Για να επαναχρησιμοποιήσετε τα διαπιστευτήρια σε πολλές κλήσεις:
+
+```ts
+import { createEmailSender } from "@entro314labs/entro-auth-infra";
+
+const emailSender = createEmailSender({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+});
+
+await emailSender.send({
+  template: "reset-password",
+  to: "user@example.com",
+  variables: {
+    resetLink: "https://yourapp.com/reset?token=xyz",
+    userEmail: "user@example.com",
+  },
+});
+```
+
+## Χρήση με το Entro Auth \[#use-with-entro-auth]
+
+Το `dash()` δεν στέλνει αυτά τα email για εσάς. Περάστε το `sendEmail` στα callbacks email του Entro Auth. Κρατήστε τα callbacks `async` και κάντε `await` την αποστολή:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+import { sendEmail } from "@entro314labs/entro-auth-infra";
+
+export const auth = entroAuth({
+  emailAndPassword: {
+    enabled: true,
+    async sendResetPassword({ user, url }) {
+      const result = await sendEmail({
+        template: "reset-password",
+        to: user.email,
+        variables: {
+          resetLink: url,
+          userEmail: user.email,
+          userName: user.name,
+          appName: "Your App",
+        },
+      });
+      if (!result.success) {
+        console.error("Failed to send email:", result.error);
+      }
+    },
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    async sendVerificationEmail({ user, url }) {
+      const result = await sendEmail({
+        template: "verify-email",
+        to: user.email,
+        variables: {
+          verificationUrl: url,
+          userEmail: user.email,
+          userName: user.name,
+          appName: "Your App",
+        },
+      });
+      if (!result.success) {
+        console.error("Failed to send email:", result.error);
+      }
+    },
+  },
+  plugins: [
+    organization({
+      async sendInvitationEmail(data) {
+        const inviteLink = `https://yourapp.com/accept-invitation/${data.id}`;
+        const result = await sendEmail({
+          template: "invitation",
+          to: data.email,
+          variables: {
+            inviteLink,
+            inviterName: data.inviter.user.name,
+            inviterEmail: data.inviter.user.email,
+            organizationName: data.organization.name,
+            role: data.role,
+            appName: "Your App",
+          },
+        });
+        if (!result.success) {
+          console.error("Failed to send email:", result.error);
+        }
+      },
+    }),
+  ],
+});
+```
+
+<Callout type="info">
+  Σε serverless περιβάλλον, ορίστε το [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks) στο `waitUntil` της πλατφόρμας σας. Τότε το Entro Auth περνά το promise αυτού του callback στον handler κατά την επαναφορά κωδικού πρόσβασης, την επαλήθευση κατά την εγγραφή και τις προσκλήσεις, ώστε η απόκριση HTTP να μην περιμένει την παράδοση.
+</Callout>
+
+<Callout type="warn">
+  Το `/send-verification-email` περιμένει το `sendVerificationEmail` και δεν χρησιμοποιεί τα `backgroundTasks`. Αυτό το αίτημα περιμένει την παράδοση. Μην κάνετε `void` την αποστολή σε κανένα από αυτά τα callbacks: το Entro Auth μπορεί να παρακολουθήσει μόνο ένα promise που επιστρέφει το callback.
+</Callout>
+
+## Διαθέσιμα πρότυπα \[#available-templates]
+
+### verify-email \[#verify-email]
+
+Στέλνει έναν σύνδεσμο επαλήθευσης email σε νέους χρήστες.
+
+```ts
+await sendEmail({
+  template: "verify-email",
+  to: "user@example.com",
+  variables: {
+    verificationUrl: "https://yourapp.com/verify?token=abc",
+    userEmail: "user@example.com",
+    verificationCode: "123456",        // Optional: for code-based verification
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    expirationMinutes: "60",           // Optional
+  },
+});
+```
+
+### reset-password \[#reset-password]
+
+Στέλνει έναν σύνδεσμο επαναφοράς κωδικού πρόσβασης.
+
+```ts
+await sendEmail({
+  template: "reset-password",
+  to: "user@example.com",
+  variables: {
+    resetLink: "https://yourapp.com/reset?token=xyz",
+    userEmail: "user@example.com",
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    expirationMinutes: "60",           // Optional
+  },
+});
+```
+
+### change-email \[#change-email]
+
+Επιβεβαιώνει ένα αίτημα αλλαγής διεύθυνσης email.
+
+```ts
+await sendEmail({
+  template: "change-email",
+  to: "newemail@example.com",
+  variables: {
+    confirmationLink: "https://yourapp.com/confirm-email?token=abc",
+    newEmail: "newemail@example.com",
+    currentEmail: "oldemail@example.com",
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    expirationMinutes: "60",           // Optional
+  },
+});
+```
+
+### sign-in-otp \[#sign-in-otp]
+
+Στέλνει έναν κωδικό μίας χρήσης για σύνδεση χωρίς κωδικό πρόσβασης.
+
+```ts
+await sendEmail({
+  template: "sign-in-otp",
+  to: "user@example.com",
+  variables: {
+    otpCode: "123456",
+    userEmail: "user@example.com",
+    appName: "Your App",               // Optional
+    expirationMinutes: "10",           // Optional
+  },
+});
+```
+
+### verify-email-otp \[#verify-email-otp]
+
+Στέλνει έναν κωδικό OTP για επαλήθευση email.
+
+```ts
+await sendEmail({
+  template: "verify-email-otp",
+  to: "user@example.com",
+  variables: {
+    otpCode: "123456",
+    userEmail: "user@example.com",
+    appName: "Your App",               // Optional
+    expirationMinutes: "10",           // Optional
+  },
+});
+```
+
+### reset-password-otp \[#reset-password-otp]
+
+Στέλνει έναν κωδικό OTP για επαναφορά κωδικού πρόσβασης.
+
+```ts
+await sendEmail({
+  template: "reset-password-otp",
+  to: "user@example.com",
+  variables: {
+    otpCode: "123456",
+    userEmail: "user@example.com",
+    appName: "Your App",               // Optional
+    expirationMinutes: "10",           // Optional
+  },
+});
+```
+
+### magic-link \[#magic-link]
+
+Στέλνει ένα magic link για έλεγχο ταυτότητας χωρίς κωδικό πρόσβασης.
+
+```ts
+await sendEmail({
+  template: "magic-link",
+  to: "user@example.com",
+  variables: {
+    magicLink: "https://yourapp.com/auth/magic?token=abc",
+    userEmail: "user@example.com",
+    appName: "Your App",               // Optional
+    expirationMinutes: "15",           // Optional
+  },
+});
+```
+
+### two-factor \[#two-factor]
+
+Στέλνει έναν κωδικό ελέγχου ταυτότητας δύο παραγόντων.
+
+```ts
+await sendEmail({
+  template: "two-factor",
+  to: "user@example.com",
+  variables: {
+    otpCode: "123456",
+    userEmail: "user@example.com",
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    expirationMinutes: "5",            // Optional
+  },
+});
+```
+
+### invitation \[#invitation]
+
+Στέλνει μια πρόσκληση σε οργανισμό.
+
+```ts
+await sendEmail({
+  template: "invitation",
+  to: "newmember@example.com",
+  variables: {
+    inviteLink: "https://yourapp.com/invite?token=abc",
+    inviterName: "John Smith",
+    inviterEmail: "john@company.com",
+    organizationName: "Acme Corp",
+    role: "Member",
+    appName: "Your App",               // Optional
+    expirationDays: "7",               // Optional
+  },
+});
+```
+
+### application-invite \[#application-invite]
+
+Στέλνει μια πρόσκληση σε επίπεδο εφαρμογής (πρόσκληση χρηστών στην πλατφόρμα).
+
+```ts
+await sendEmail({
+  template: "application-invite",
+  to: "newuser@example.com",
+  variables: {
+    inviteLink: "https://yourapp.com/join?token=abc",
+    inviterName: "John Smith",
+    inviterEmail: "john@company.com",
+    inviteeEmail: "newuser@example.com",
+    appName: "Your App",               // Optional
+    expirationDays: "7",               // Optional
+  },
+});
+```
+
+### delete-account \[#delete-account]
+
+Στέλνει επιβεβαίωση διαγραφής λογαριασμού.
+
+```ts
+await sendEmail({
+  template: "delete-account",
+  to: "user@example.com",
+  variables: {
+    deletionLink: "https://yourapp.com/confirm-delete?token=abc",
+    userEmail: "user@example.com",
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    expirationMinutes: "60",           // Optional
+  },
+});
+```
+
+### stale-account-user \[#stale-account-user]
+
+Ειδοποιεί έναν χρήστη ότι έγινε πρόσβαση στον ανενεργό λογαριασμό του.
+
+```ts
+await sendEmail({
+  template: "stale-account-user",
+  to: "user@example.com",
+  variables: {
+    userEmail: "user@example.com",
+    daysSinceLastActive: "90",
+    loginTime: "February 20, 2026, 3:45 PM UTC",
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    loginLocation: "New York, US",     // Optional
+    loginDevice: "Chrome on Windows",  // Optional
+    loginIp: "192.168.1.1",            // Optional
+  },
+});
+```
+
+### stale-account-admin \[#stale-account-admin]
+
+Ειδοποιεί έναν διαχειριστή για την επανενεργοποίηση ενός ανενεργού λογαριασμού.
+
+```ts
+await sendEmail({
+  template: "stale-account-admin",
+  to: "admin@yourapp.com",
+  variables: {
+    userEmail: "user@example.com",
+    userId: "user_123",
+    adminEmail: "admin@yourapp.com",
+    daysSinceLastActive: "90",
+    loginTime: "February 20, 2026, 3:45 PM UTC",
+    userName: "John",                   // Optional
+    appName: "Your App",               // Optional
+    loginLocation: "New York, US",     // Optional
+    loginDevice: "Chrome on Windows",  // Optional
+    loginIp: "192.168.1.1",            // Optional
+  },
+});
+```
+
+## Ρύθμιση \[#configuration]
+
+| Επιλογή      | Τύπος    | Περιγραφή                                                                                                            |
+| ------------ | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `apiKey`     | `string` | Το κλειδί API σας. Αν λείπει, χρησιμοποιείται το `ENTRO_AUTH_API_KEY`.                                               |
+| `apiUrl`     | `string` | Το URL του API του Entro Auth Infrastructure. Προεπιλογή: `https://dash.auth.entro314.com`                           |
+| `apiOptions` | `object` | Επιλογές του HTTP client. Δέχεται `timeout?: number` (ms, προεπιλογή `3000`) και `headers?: Record<string, string>`. |
+| `apiTimeout` | `number` | Παρωχημένο ψευδώνυμο του `apiOptions.timeout`.                                                                       |
+
+Περάστε αυτό το αντικείμενο στο `createEmailSender` ή ως δεύτερο όρισμα στο `sendEmail` / `sendBulkEmails`. Αν παραλείψετε το `apiKey` ή το `apiUrl`, ο client διαβάζει τα `ENTRO_AUTH_API_KEY` και `ENTRO_AUTH_API_URL`.
+
+## Αναφορά API \[#api-reference]
+
+### sendEmail \[#sendemail]
+
+```ts
+async function sendEmail<T extends EmailTemplateId>(
+  options: SendEmailOptions<T>,
+  config?: EmailConfig
+): Promise<SendEmailResult>
+```
+
+| Ιδιότητα    | Τύπος                       | Υποχρεωτικό | Περιγραφή                                                                                                                                                                                                          |
+| ----------- | --------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `template`  | `EmailTemplateId`           | Ναι         | Το πρότυπο που θα σταλεί. Οι τύποι των μεταβλητών προκύπτουν από αυτό το ID.                                                                                                                                       |
+| `to`        | `string`                    | Ναι         | Η διεύθυνση email του παραλήπτη.                                                                                                                                                                                   |
+| `variables` | `EmailTemplateVariables<T>` | Ναι         | Οι μεταβλητές του προτύπου. Τα υποχρεωτικά και τα προαιρετικά πεδία εξαρτώνται από το `template`.                                                                                                                  |
+| `subject`   | `string`                    | Όχι         | Παράκαμψη του θέματος. Αν παραλειφθεί, χρησιμοποιείται το προεπιλεγμένο θέμα του προτύπου.                                                                                                                         |
+| `clientIp`  | `string`                    | Όχι         | Η IP του τελικού χρήστη για τα όρια κατάχρησης. Παραλείψτε την στα callbacks του Entro Auth. Αν στέλνετε εκτός αιτήματος, περάστε μόνο μια IP που προσδιόρισε ο διακομιστής σας, ποτέ μια τιμή που έδωσε ο client. |
+
+### createEmailSender \[#createemailsender]
+
+```ts
+const emailSender = createEmailSender(config?: EmailConfig);
+
+await emailSender.send(options);
+await emailSender.sendBulk(options);
+const templates = await emailSender.getTemplates();
+```
+
+Το `getTemplates()` παραθέτει τα πρότυπα που είναι διαθέσιμα στο project σας. Επιστρέφει κενό πίνακα αν το αίτημα αποτύχει.
+
+### sendBulkEmails \[#sendbulkemails]
+
+```ts
+async function sendBulkEmails<T extends EmailTemplateId>(
+  options: SendBulkEmailsOptions<T>,
+  config?: EmailConfig
+): Promise<SendBulkEmailsResult>
+```
+
+```ts
+const result = await sendBulkEmails({
+  template: "reset-password",
+  emails: [
+    {
+      to: "user1@example.com",
+      variables: {
+        resetLink: "https://yourapp.com/reset?token=one",
+        userEmail: "user1@example.com",
+      },
+    },
+    {
+      to: "user2@example.com",
+      variables: {
+        resetLink: "https://yourapp.com/reset?token=two",
+        userEmail: "user2@example.com",
+      },
+    },
+  ],
+});
+```
+
+| Ιδιότητα    | Τύπος                                                          | Υποχρεωτικό | Περιγραφή                                                                        |
+| ----------- | -------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------- |
+| `template`  | `EmailTemplateId`                                              | Ναι         | Το πρότυπο που χρησιμοποιείται για κάθε email.                                   |
+| `emails`    | `Array<{ to: string; variables?: EmailTemplateVariables<T> }>` | Ναι         | Οι παραλήπτες. Οι `variables` κάθε παραλήπτη υπερισχύουν των κοινών `variables`. |
+| `subject`   | `string`                                                       | Όχι         | Παράκαμψη του θέματος, κοινή για όλα τα email.                                   |
+| `variables` | `Record<string, string>`                                       | Όχι         | Κοινές μεταβλητές που εφαρμόζονται σε κάθε email.                                |
+| `clientIp`  | `string`                                                       | Όχι         | Ίδιοι κανόνες με το [`sendEmail`](#sendemail).                                   |
+
+### Αποτελέσματα \[#results]
+
+```ts
+interface SendEmailResult {
+  success: boolean;
+  messageId?: string;
+  error?: string;
+}
+
+interface SendBulkEmailsResult {
+  success: boolean;
+  failures?: Record<string, { error?: string; messageId?: string }[]>;
+}
+```
+
+Αντιμετωπίστε το `error` ως αδιαφανή συμβολοσειρά. Το `failures` της μαζικής αποστολής έχει ως κλειδιά τις διευθύνσεις των παραληπτών.
+
+## Απαιτήσεις πακέτου \[#plan-requirements]
+
+| Λειτουργία       | Starter | Pro | Business | Enterprise |
+| ---------------- | ------- | --- | -------- | ---------- |
+| Email συναλλαγών | -       | Ναι | Ναι      | Ναι        |
+
+Τα email συναλλαγών είναι διαθέσιμα στα πακέτα Pro και ανώτερα.

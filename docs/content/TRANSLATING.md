@@ -151,6 +151,41 @@ language needs to (Polish: `tokenu`, `endpointu`; Greek keeps English words inde
 | guide                         | οδηγός                                    | przewodnik                                      |
 | instance, base URL, base path | instance, base URL, base path (EN)        | instancja, base URL, base path (EN)             |
 
+Terms added with the integrations and infrastructure pages:
+
+| English                           | Greek (el)                              | Polish (pl)                                   |
+| --------------------------------- | --------------------------------------- | --------------------------------------------- |
+| credential stuffing               | επιθέσεις credential stuffing           | ataki credential stuffing                     |
+| impossible travel                 | αδύνατη μετακίνηση (impossible travel)  | niemożliwa podróż (impossible travel)         |
+| disposable email                  | email μίας χρήσης                       | jednorazowy adres e-mail                      |
+| abuse protection                  | προστασία από κατάχρηση                 | ochrona przed nadużyciami                     |
+| bot                               | bot (EN), πληθ. τα bots                 | bot                                           |
+| challenge (bot, proof-of-work)    | πρόκληση (challenge)                    | wyzwanie (challenge)                          |
+| allowlist / blocklist             | λίστα επιτρεπόμενων / λίστα αποκλεισμού | lista dozwolonych / lista blokowanych         |
+| fingerprint                       | αποτύπωμα (fingerprint)                 | odcisk (fingerprint)                          |
+| threshold                         | κατώφλι                                 | próg                                          |
+| template (email, SMS)             | πρότυπο                                 | szablon                                       |
+| sender / recipient                | αποστολέας / παραλήπτης                 | nadawca / odbiorca                            |
+| activity tracking                 | παρακολούθηση δραστηριότητας            | śledzenie aktywności                          |
+| analytics                         | αναλυτικά στοιχεία                      | analityka                                     |
+| event (audit, tracking)           | συμβάν                                  | zdarzenie                                     |
+| provisioning                      | provisioning (EN)                       | aprowizacja (provisioning)                    |
+| projection (directory sync)       | προβολή (projection)                    | projekcja (projection)                        |
+| membership                        | ιδιότητα μέλους                         | członkostwo                                   |
+| credentials                       | διαπιστευτήρια                          | poświadczenia; w CORS: dane uwierzytelniające |
+| deprecated                        | παρωχημένο                              | przestarzały                                  |
+| header (HTTP)                     | κεφαλίδα                                | nagłówek                                      |
+| request / response                | αίτημα / απόκριση                       | żądanie / odpowiedź                           |
+| origin / trusted origins          | origin (EN) / αξιόπιστα origins         | origin / zaufane originy                      |
+| runtime                           | runtime (EN)                            | środowisko uruchomieniowe                     |
+| mount (a handler)                 | προσάρτηση / προσαρτήστε                | podłącz (handler)                             |
+| helper (function)                 | βοηθητική συνάρτηση                     | funkcja pomocnicza                            |
+| Server Components, Server Actions | Server Components, Server Actions (EN)  | Server Components, Server Actions (EN)        |
+| deep link                         | deep link (EN)                          | deep link                                     |
+| "X Integration" (page title)      | Ενσωμάτωση με X                         | Integracja z X                                |
+| Getting Started / Next Steps      | Πρώτα βήματα / Επόμενα βήματα           | Pierwsze kroki / Dalsze kroki                 |
+| Overview / Quick Start            | Επισκόπηση / Γρήγορη εκκίνηση           | Przegląd / Szybki start                       |
+
 When a term is missing here, look at how the already translated pages say it, then add it to this table in the same
 change.
 

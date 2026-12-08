@@ -1,0 +1,214 @@
+---
+icon: integrationsLynx
+sidebarTitle: "Lynx"
+title: Integracja z Lynx
+description: Zintegruj Entro Auth z wieloplatformowym frameworkiem Lynx.
+---
+
+Ten przewodnik opisuje użycie Entro Auth z [Lynx](https://lynxjs.org), wieloplatformowym frameworkiem renderującym, który pozwala tworzyć aplikacje na Androida, iOS i web z wydajnością natywnego renderowania.
+
+Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. Jeśli jeszcze tego nie zrobiłeś, zajrzyj do [instalacji](/docs/installation).
+
+## Instalacja \[#installation]
+
+Zainstaluj Entro Auth i zależność Lynx React:
+
+```package-install
+@entro314labs/entro-auth @lynx-js/react
+```
+
+## Utwórz instancję klienta \[#create-client-instance]
+
+Zaimportuj `createAuthClient` z `@entro314labs/entro-auth/lynx`, aby utworzyć instancję klienta:
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/lynx"
+
+export const authClient = createAuthClient({
+    baseURL: "http://localhost:3000" // The base URL of your auth server
+})
+```
+
+## Użycie \[#usage]
+
+Klient Lynx udostępnia to samo API co pozostałe klienty Entro Auth, ze zoptymalizowaną integracją z reaktywnym systemem Lynx.
+
+### Metody uwierzytelniania \[#authentication-methods]
+
+```ts
+import { authClient } from "./lib/auth-client"
+
+// Sign in with email and password
+await authClient.signIn.email({
+    email: "test@user.com",
+    password: "password1234"
+})
+
+// Sign up
+await authClient.signUp.email({
+    email: "test@user.com", 
+    password: "password1234",
+    name: "John Doe"
+})
+
+// Sign out
+await authClient.signOut()
+```
+
+### Hooki \[#hooks]
+
+Klient Lynx zawiera reaktywne hooki, które płynnie współpracują z systemem komponentów Lynx:
+
+#### useSession \[#usesession]
+
+```tsx title="components/user.tsx"
+import { authClient } from "../lib/auth-client"
+
+export function User() {
+    const {
+        data: session,
+        isPending, // loading state
+        error // error object 
+    } = authClient.useSession()
+
+    if (isPending) return <div>Loading...</div>
+    if (error) return <div>Error: {error.message}</div>
+
+    return (
+        <div>
+            {session ? (
+                <div>
+                    <p>Welcome, {session.user.name}!</p>
+                    <button onClick={() => authClient.signOut()}>
+                        Sign Out
+                    </button>
+                </div>
+            ) : (
+                <button onClick={() => authClient.signIn.social({
+                    provider: 'github'
+                })}>
+                    Sign In with GitHub
+                </button>
+            )}
+        </div>
+    )
+}
+```
+
+### Integracja ze store \[#store-integration]
+
+Klient Lynx używa [nanostores](https://github.com/nanostores/nanostores) do zarządzania stanem i udostępnia hook `useStore` do odczytu reaktywnego stanu:
+
+```tsx title="components/session-info.tsx"
+import { useStore } from "@entro314labs/entro-auth/lynx"
+import { authClient } from "../lib/auth-client"
+
+export function SessionInfo() {
+    // Access the session store directly
+    const session = useStore(authClient.$store.session)
+    
+    return (
+        <div>
+            {session && (
+                <pre>{JSON.stringify(session, null, 2)}</pre>
+            )}
+        </div>
+    )
+}
+```
+
+### Zaawansowane użycie store \[#advanced-store-usage]
+
+Możesz używać store z obserwowaniem wybranych kluczy, aby ograniczyć ponowne renderowanie:
+
+```tsx title="components/optimized-user.tsx"
+import { useStore } from "@entro314labs/entro-auth/lynx"
+import { authClient } from "../lib/auth-client"
+
+export function OptimizedUser() {
+    // Only re-render when specific keys change
+    const session = useStore(authClient.$store.session, {
+        keys: ['user.name', 'user.email'] // Only watch these specific keys
+    })
+    
+    return (
+        <div>
+            {session?.user && (
+                <div>
+                    <h2>{session.user.name}</h2>
+                    <p>{session.user.email}</p>
+                </div>
+            )}
+        </div>
+    )
+}
+```
+
+## Obsługa wtyczek \[#plugin-support]
+
+Klient Lynx obsługuje wszystkie wtyczki Entro Auth:
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/lynx"
+import { magicLinkClient } from "@entro314labs/entro-auth/client/plugins"
+
+const authClient = createAuthClient({
+    plugins: [
+        magicLinkClient()
+    ]
+})
+
+// Use plugin methods
+await authClient.signIn.magicLink({
+    email: "test@email.com"
+})
+```
+
+## Obsługa błędów \[#error-handling]
+
+Błędy obsługujesz tak samo jak w innych klientach Entro Auth:
+
+```tsx title="components/login-form.tsx"
+import { authClient } from "../lib/auth-client"
+
+export function LoginForm() {
+    const signIn = async (email: string, password: string) => {
+        const { data, error } = await authClient.signIn.email({
+            email,
+            password
+        })
+        
+        if (error) {
+            console.error('Login failed:', error.message)
+            return
+        }
+        
+        console.log('Login successful:', data)
+    }
+    
+    return (
+        <form onSubmit={(e) => {
+            e.preventDefault()
+            const formData = new FormData(e.target)
+            signIn(formData.get('email'), formData.get('password'))
+        }}>
+            <input name="email" type="email" placeholder="Email" />
+            <input name="password" type="password" placeholder="Password" />
+            <button type="submit">Sign In</button>
+        </form>
+    )
+}
+```
+
+## Funkcje \[#features]
+
+Klient Lynx zapewnia:
+
+* **Obsługę wielu platform**: działa na Androidzie, iOS i w webie
+* **Zoptymalizowaną wydajność**: zbudowany specjalnie dla reaktywnego systemu Lynx
+* **Integrację z nanostores**: używa nanostores do wydajnego zarządzania stanem
+* **Selektywne renderowanie**: obserwuj wybrane klucze store, aby ograniczyć zbędne aktualizacje
+* **Pełną zgodność z API**: wszystkie metody i wtyczki Entro Auth działają bez zmian
+* **Obsługę TypeScriptu**: pełne bezpieczeństwo typów dzięki inferencji TypeScriptu
+
+Integracja z Lynx zachowuje wszystkie funkcje i zalety Entro Auth, a jednocześnie zapewnia optymalną wydajność i wygodę pracy programisty w wieloplatformowym ekosystemie Lynx.

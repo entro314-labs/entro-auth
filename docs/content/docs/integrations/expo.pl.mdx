@@ -1,0 +1,676 @@
+---
+icon: integrationsExpo
+sidebarTitle: "Expo"
+title: Integracja z Expo
+description: Zintegruj Entro Auth z Expo.
+---
+
+Expo to popularny framework do tworzenia wieloplatformowych aplikacji w React Native. Entro Auth obsługuje zarówno natywne, jak i webowe aplikacje Expo.
+
+<Callout type="info">
+  `@entro314labs/entro-auth-expo` jest rozwijany i testowany z **Expo SDK 58** (React Native 0.88). Jego zakresy peer dependencies są szersze, więc instaluje się też w starszym projekcie: `expo-constants >=17`, `expo-linking >=7`, `expo-network >=8.0.7`, `expo-secure-store >=12.5` i `expo-web-browser >=14`. SDK starsze niż 58 nie jest tutaj testowane.
+</Callout>
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ## Skonfiguruj backend Entro Auth \[#configure-a-entro-auth-backend]
+
+    Zanim użyjesz Entro Auth z Expo, upewnij się, że masz skonfigurowany backend Entro Auth. Możesz użyć osobnego serwera albo skorzystać z nowej funkcji [API Routes](https://docs.expo.dev/router/reference/api-routes) w Expo, aby hostować w niej swoją instancję Entro Auth.
+
+    Na początek zajrzyj do naszego przewodnika [instalacji](/docs/installation), który opisuje konfigurację Entro Auth na serwerze. Jeśli wolisz, zobacz [pełny przykład](https://github.com/better-auth/examples/tree/main/expo-example).
+
+    Aby hostować instancję Entro Auth za pomocą nowej funkcji API Routes w Expo, utwórz nową trasę API w swojej aplikacji Expo i podłącz do niej handler Entro Auth.
+
+    ```ts title="app/api/auth/[...auth]+api.ts"
+    import { auth } from "@/lib/auth"; // import Entro Auth handler
+
+    const handler = auth.handler;
+    export { handler as GET, handler as POST }; // export handler for both GET and POST requests
+    ```
+  </Step>
+
+  <Step>
+    ## Zainstaluj zależności serwera \[#install-server-dependencies]
+
+    Zainstaluj w swojej aplikacji serwerowej zarówno pakiet Entro Auth, jak i wtyczkę Expo.
+
+    ```package-install
+    @entro314labs/entro-auth @entro314labs/entro-auth-expo
+    ```
+
+    <Callout type="info">
+      Jeśli używasz API Routes w Expo, możesz zamiast tego wykonać poniższy krok.
+    </Callout>
+  </Step>
+
+  <Step>
+    ## Zainstaluj zależności klienta \[#install-client-dependencies]
+
+    * Musisz też zainstalować w swojej aplikacji Expo zarówno pakiet Entro Auth, jak i wtyczkę Expo.
+
+    ```package-install
+    @entro314labs/entro-auth @entro314labs/entro-auth-expo
+    ```
+
+    * Musisz też zainstalować `expo-network` do wykrywania stanu sieci.
+
+    ```package-install
+    expo-network
+    ```
+
+    * <small className="text-xs">(Opcjonalnie)</small> Jeśli używasz domyślnego szablonu Expo, te zależności są już dołączone, więc możesz pominąć ten krok. W przeciwnym razie, jeśli planujesz korzystać z naszych dostawców społecznościowych (np. Google, Apple), twoja aplikacja Expo potrzebuje kilku dodatkowych zależności.
+
+    ```package-install
+    expo-linking expo-web-browser expo-constants
+
+    ```
+  </Step>
+
+  <Step>
+    ## Dodaj wtyczkę Expo na serwerze \[#add-the-expo-plugin-on-your-server]
+
+    Dodaj wtyczkę Expo do swojego serwera Entro Auth.
+
+    ```ts title="lib/auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { expo } from "@entro314labs/entro-auth-expo";
+
+    export const auth = entroAuth({
+        plugins: [expo()],
+        emailAndPassword: { 
+            enabled: true, // Enable authentication using email and password.
+          }, 
+    });
+    ```
+  </Step>
+
+  <Step>
+    ## Zainicjuj klienta Entro Auth \[#initialize-entro-auth-client]
+
+    Aby zainicjować Entro Auth w aplikacji Expo, wywołaj `createAuthClient` z bazowym URL-em swojego backendu Entro Auth. Pamiętaj, aby zaimportować klienta z `/react`.
+
+    Upewnij się, że zainstalowałeś w aplikacji Expo pakiet `expo-secure-store`. Służy on do bezpiecznego przechowywania danych sesji i plików cookie.
+
+    ```package-install
+    expo-secure-store
+    ```
+
+    Musisz też zaimportować wtyczkę kliencką z `@entro314labs/entro-auth-expo/client` i przekazać ją do tablicy `plugins` podczas inicjalizacji klienta auth.
+
+    Jest to ważne, ponieważ:
+
+    * **Obsługa logowania przez dostawców społecznościowych:** umożliwia przepływy logowania przez dostawców społecznościowych, obsługując adresy URL autoryzacji i callbacki w przeglądarce Expo.
+    * **Bezpieczne zarządzanie plikami cookie:** bezpiecznie przechowuje pliki cookie i automatycznie dodaje je do nagłówków żądań uwierzytelniania.
+
+    ```ts title="lib/auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { expoClient } from "@entro314labs/entro-auth-expo/client";
+    import * as SecureStore from "expo-secure-store";
+
+    export const authClient = createAuthClient({
+        baseURL: "http://localhost:8081", // Base URL of your Entro Auth backend.
+        plugins: [
+            expoClient({
+                scheme: "myapp",
+                storagePrefix: "myapp",
+                storage: SecureStore,
+            })
+        ]
+    });
+    ```
+
+    <Callout>
+      Jeśli zmieniłeś domyślną ścieżkę `/api/auth`, podaj pełny URL razem ze ścieżką.
+    </Callout>
+  </Step>
+
+  <Step>
+    ## Schemat URL i zaufane originy \[#scheme-and-trusted-origins]
+
+    Entro Auth używa deep linków, aby po uwierzytelnieniu przekierować użytkowników z powrotem do aplikacji. Aby to umożliwić, dodaj schemat URL (scheme) swojej aplikacji do listy `trustedOrigins` w konfiguracji Entro Auth.
+
+    Najpierw upewnij się, że masz zdefiniowany schemat w pliku `app.json`.
+
+    ```json title="app.json"
+    {
+        "expo": {
+            "scheme": "myapp"
+        }
+    }
+    ```
+
+    Następnie zaktualizuj konfigurację Entro Auth, aby dodać schemat do listy `trustedOrigins`.
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        trustedOrigins: ["myapp://"]
+    })
+    ```
+
+    Jeśli masz kilka schematów albo musisz obsługiwać deep linki z różnymi ścieżkami, możesz użyć konkretnych wzorców lub symboli wieloznacznych:
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        trustedOrigins: [
+            // Basic scheme
+            "myapp://", 
+            
+            // Production & staging schemes
+            "myapp-prod://",
+            "myapp-staging://",
+            
+            // Wildcard support for all paths following the scheme
+            "myapp://*"
+        ]
+    })
+    ```
+
+    ### Tryb deweloperski \[#development-mode]
+
+    Podczas developmentu Expo używa schematu `exp://` z lokalnym adresem IP twojego urządzenia. Aby to obsłużyć, możesz użyć symboli wieloznacznych pasujących do typowych lokalnych zakresów adresów IP:
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        trustedOrigins: [
+            "myapp://",
+            
+            // Development mode - Expo's exp:// scheme with local IP ranges
+            ...(process.env.NODE_ENV === "development" ? [
+                "exp://",                      // Trust any host of the exp:// scheme
+                "exp://**",                    // Trust all Expo URLs (wildcard matching)
+                "exp://192.168.*.*:*/**",      // Trust 192.168.x.x IP range with any port and path
+            ] : [])
+        ]
+    })
+    ```
+
+    Więcej informacji o zaufanych originach znajdziesz w [dokumentacji zaufanych originów](/docs/reference/options#trustedorigins).
+
+    <Callout type="warn">
+      Wzorców z symbolami wieloznacznymi dla `exp://` używaj tylko w trybie deweloperskim. Na produkcji używaj konkretnego schematu swojej aplikacji (np. `myapp://`).
+    </Callout>
+
+    Proxy autoryzacji przekierowuje tylko do endpointu autoryzacji skonfigurowanego dostawcy społecznościowego lub generycznego dostawcy OAuth albo dostawcy SSO na zaufanym originie. Aby logować się przez dostawcę tożsamości SSO, dodaj jego origin do `trustedOrigins`.
+  </Step>
+
+  <Step>
+    ## Skonfiguruj Metro Bundler \[#configure-metro-bundler]
+
+    Entro Auth korzysta z pola exports w `package.json` do rozwiązywania swoich modułów. Od **Expo SDK 53** obsługa package exports jest w Metro domyślnie włączona, więc **żadna dodatkowa konfiguracja Metro nie jest potrzebna**.
+
+    Jeśli masz własny `metro.config.js`, upewnij się, że nie wyłączasz package exports:
+
+    ```js title="metro.config.js"
+    const { getDefaultConfig } = require("expo/metro-config");
+
+    const config = getDefaultConfig(__dirname);
+
+    // Do NOT set this to false — Entro Auth requires package exports
+    // config.resolver.unstable_enablePackageExports = false;
+
+    module.exports = config;
+    ```
+
+    Po zmianach w konfiguracji Metro nie zapomnij wyczyścić pamięci podręcznej.
+
+    ```bash
+    npx expo start --clear
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Uwierzytelnianie użytkowników \[#authenticating-users]
+
+Po zainicjowaniu Entro Auth możesz używać `authClient` do uwierzytelniania użytkowników w aplikacji Expo.
+
+<Tabs items={["sign-in", "sign-up"]}>
+  <Tab value="sign-in">
+    ```tsx title="app/sign-in.tsx"
+    import { useState } from "react"; 
+    import { View, TextInput, Button } from "react-native";
+    import { authClient } from "@/lib/auth-client";
+
+    export default function SignIn() {
+        const [email, setEmail] = useState("");
+        const [password, setPassword] = useState("");
+
+        const handleLogin = async () => {
+            await authClient.signIn.email({
+                email,
+                password,
+            })
+        };
+
+        return (
+            <View>
+                <TextInput
+                    placeholder="Email"
+                    value={email}
+                    onChangeText={setEmail}
+                />
+                <TextInput
+                    placeholder="Password"
+                    value={password}
+                    onChangeText={setPassword}
+                />
+                <Button title="Login" onPress={handleLogin} />
+            </View>
+        );
+    }
+    ```
+  </Tab>
+
+  <Tab value="sign-up">
+    ```tsx title="app/sign-up.tsx"
+    import { useState } from "react";
+    import { View, TextInput, Button } from "react-native";
+    import { authClient } from "@/lib/auth-client";
+
+    export default function SignUp() {
+        const [email, setEmail] = useState("");
+        const [name, setName] = useState("");
+        const [password, setPassword] = useState("");
+
+        const handleLogin = async () => {
+            await authClient.signUp.email({
+                    email,
+                    password,
+                    name
+            })
+        };
+
+        return (
+            <View>
+                <TextInput
+                    placeholder="Name"
+                    value={name}
+                    onChangeText={setName}
+                />
+                <TextInput
+                    placeholder="Email"
+                    value={email}
+                    onChangeText={setEmail}
+                />
+                <TextInput
+                    placeholder="Password"
+                    value={password}
+                    onChangeText={setPassword}
+                />
+                <Button title="Login" onPress={handleLogin} />
+            </View>
+        );
+    }
+    ```
+  </Tab>
+</Tabs>
+
+#### Logowanie przez dostawców społecznościowych \[#social-sign-in]
+
+Do logowania przez dostawców społecznościowych możesz użyć metody `authClient.signIn.social` z nazwą dostawcy i adresem callback. Gdy przekażesz ścieżkę względną, taką jak „/dashboard”, wtyczka Expo automatycznie zamieni ją na deep link za pomocą `Linking.createURL`.
+
+Gdy aktualizujesz backend auth do identyfikatorów weryfikacji z prefiksem celu lub kluczy pliku cookie stanu przypisanych do celu, rozpocznij od nowa oczekujące logowania przez dostawców społecznościowych oparte na przekierowaniu. Postępuj zgodnie ze wskazówkami dotyczącymi przejścia dla [przechowywania weryfikacji](/docs/reference/options#verification) i [pliku cookie stanu](/docs/reference/options#storestatestrategy). Te zmiany formatu nie wymagają nowej konfiguracji klienta Expo i nie wpływają na natywne [logowanie tokenem ID](#idtoken-sign-in), które nie używa stanu przekierowania.
+
+```tsx title="app/social-sign-in.tsx"
+import { Button } from "react-native";
+import { router } from "expo-router";
+import { authClient } from "@/lib/auth-client";
+
+export default function SocialSignIn() {
+    const handleLogin = async () => {
+        const { error } = await authClient.signIn.social({
+            provider: "google",
+            callbackURL: "/dashboard" // [!code highlight]
+        })
+        if (error) {
+            // handle error
+            return;
+        }
+        router.replace("/dashboard"); // [!code highlight]
+    };
+    return <Button title="Login with Google" onPress={handleLogin} />;
+}
+```
+
+<Callout type="info">
+  Na platformach natywnych (iOS/Android) `signIn.social` nie nawiguje automatycznie. Obsłuż nawigację samodzielnie, gdy metoda się zakończy. Pamiętaj, że [zachowanie przeglądarki pod spodem różni się w zależności od platformy](https://docs.expo.dev/versions/latest/sdk/webbrowser/#webbrowseropenauthsessionasyncurl-redirecturl-options).
+</Callout>
+
+Gdy konto ma włączone [uwierzytelnianie dwuskładnikowe](/docs/plugins/2fa), logowanie jest wstrzymywane do drugiego kroku. `signIn.social` zwraca wtedy w danych `twoFactorRedirect: true` i `twoFactorMethods`, tak samo jak logowanie hasłem; pokaż ekran z kodem i wywołaj `twoFactor.verifyTotp` (lub metodę, której używa konto):
+
+```tsx
+const { data, error } = await authClient.signIn.social({
+    provider: "google",
+    callbackURL: "/dashboard",
+});
+if (data?.twoFactorRedirect) {
+    router.push("/two-factor");
+}
+```
+
+Gdy serwer odrzuci logowanie po stronie dostawcy, przekierowuje przeglądarkę na `errorCallbackURL` z powodem w `error`. Wskaż tam adres aplikacji, taki sam jak `callbackURL` lub pod nim, a `signIn.social` i `linkSocial` zwrócą ten powód jako `error` w swoich danych oraz `errorDescription`, jeśli serwer go podał:
+
+```tsx
+const { data } = await authClient.signIn.social({
+    provider: "google",
+    callbackURL: "/dashboard",
+    errorCallbackURL: "/dashboard",
+});
+if (data?.error === "PROVIDER_NOT_LINKED") {
+    // the account has two-factor on, and this provider is not linked to it yet
+}
+```
+
+Bez `errorCallbackURL` wskazującego na aplikację odmowa trafia na stronę błędu samego serwera w przeglądarce systemowej, a aplikacja dowiaduje się tylko, że nie wróciła żadna sesja.
+
+#### Logowanie tokenem ID \[#idtoken-sign-in]
+
+Jeśli chcesz wykonać żądanie do dostawcy na urządzeniu mobilnym, a następnie zweryfikować token ID na serwerze, możesz użyć metody `authClient.signIn.social` z opcją `idToken`.
+
+```tsx title="app/social-sign-in.tsx"
+import { Button } from "react-native";
+
+export default function SocialSignIn() {
+    const handleLogin = async () => {
+        await authClient.signIn.social({
+            provider: "google", // only google, apple and facebook are supported for idToken signIn
+            idToken: {
+                token: "...", // ID token from provider
+                nonce: "...", // nonce from provider (optional)
+            }
+            callbackURL: "/dashboard" // this will be converted to a deep link (eg. `myapp://dashboard`) on native
+        })
+    };
+    return <Button title="Login with Google" onPress={handleLogin} />;
+}
+```
+
+<Accordions>
+  <Accordion title="Przykład: Google Sign-In z `@react-native-google-signin/google-signin`">
+    Ten przykład pokazuje, jak zaimplementować Google Sign-In przy użyciu idToken. W Entro Auth nie jest potrzebna żadna dodatkowa konfiguracja. Ponieważ jednak to podejście korzysta z kodu natywnego, musisz skonfigurować Expo tak, aby uzyskać idToken.
+
+    Skonfiguruj `@react-native-google-signin/google-signin` zgodnie z [przewodnikiem Expo po uwierzytelnianiu Google](https://docs.expo.dev/guides/google-authentication/), a następnie przekaż idToken do Entro Auth:
+
+    ```tsx title="app/sign-in.tsx"
+    import {
+      GoogleSignin,
+      GoogleSigninButton,
+      isSuccessResponse,
+    } from "@react-native-google-signin/google-signin";
+    import { View } from "react-native";
+    import { router } from "expo-router";
+    import { authClient } from "@/lib/auth-client";
+
+    GoogleSignin.configure({
+      webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+      iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
+    });
+
+    export default function GoogleSignIn() {
+      const handleGoogle = async () => {
+        await GoogleSignin.hasPlayServices();
+        const response = await GoogleSignin.signIn();
+
+        if (isSuccessResponse(response) && response.data.idToken) {
+          const { error } = await authClient.signIn.social({
+            provider: "google",
+            idToken: { token: response.data.idToken },
+          });
+          if (!error) {
+            router.replace("/dashboard");
+          }
+        }
+      };
+
+      return (
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          <GoogleSigninButton onPress={handleGoogle} />
+        </View>
+      );
+    }
+    ```
+  </Accordion>
+</Accordions>
+
+### Sesja \[#session]
+
+Entro Auth udostępnia hook `useSession`, który daje dostęp do sesji bieżącego użytkownika w twojej aplikacji.
+
+```tsx title="app/index.tsx"
+import { Text } from "react-native";
+import { authClient } from "@/lib/auth-client";
+
+export default function Index() {
+    const { data: session } = authClient.useSession();
+
+    return <Text>Welcome, {session?.user.name}</Text>;
+}
+```
+
+Na platformach natywnych dane sesji są buforowane w SecureStore. Dzięki temu po ponownym załadowaniu aplikacji nie potrzebujesz wskaźnika ładowania. Możesz wyłączyć to zachowanie, przekazując klientowi opcję `disableCache`.
+
+### Uwierzytelnione żądania do twojego serwera \[#making-authenticated-requests-to-your-server]
+
+Aby wysyłać do swojego serwera uwierzytelnione żądania, które wymagają sesji użytkownika, musisz pobrać plik cookie sesji z `SecureStore` i ręcznie dodać go do nagłówków żądania.
+
+```tsx
+import { authClient } from "@/lib/auth-client";
+
+const makeAuthenticatedRequest = async () => {
+  const cookies = await authClient.getCookie(); // [!code highlight]
+  const headers = {
+    "Cookie": cookies, // [!code highlight]
+  };
+  const response = await fetch("http://localhost:8081/api/secure-endpoint", { 
+    headers,
+    // 'include' can interfere with the cookies we just set manually in the headers
+    credentials: "omit" // [!code highlight]
+  });
+  const data = await response.json();
+  return data;
+};
+```
+
+Jeśli twój serwer przyjmuje nagłówek `Authorization` zamiast pliku cookie, dodaj do niego [wtyczkę bearer](/docs/plugins/bearer) i wysyłaj sesję jako token bearer. `getBearerToken` zwraca podpisany token sesji z `SecureStore` albo `null`, gdy użytkownik jest wylogowany, więc istnieje jedna sesja i jedno miejsce, w którym jest przechowywana:
+
+```tsx
+import { authClient } from "@/lib/auth-client";
+
+const makeAuthenticatedRequest = async () => {
+  const token = await authClient.getBearerToken(); // [!code highlight]
+  const response = await fetch("http://localhost:8081/api/secure-endpoint", {
+    headers: token ? { Authorization: `Bearer ${token}` } : {}, // [!code highlight]
+    credentials: "omit"
+  });
+  return response.json();
+};
+```
+
+**Przykład: użycie z TRPC**
+
+```tsx title="lib/trpc-provider.tsx"
+//...other imports
+import { authClient } from "@/lib/auth-client"; // [!code highlight]
+
+export const api = createTRPCReact<AppRouter>();
+
+export function TRPCProvider(props: { children: React.ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient());
+  const [trpcClient] = useState(() =>
+    api.createClient({
+      links: [
+        httpBatchLink({
+          //...your other options
+          async headers() {
+            const headers = new Map<string, string>(); // [!code highlight]
+            const cookies = await authClient.getCookie(); // [!code highlight]
+            if (cookies) { // [!code highlight]
+              headers.set("Cookie", cookies); // [!code highlight]
+            } // [!code highlight]
+            return Object.fromEntries(headers); // [!code highlight]
+          },
+        }),
+      ],
+    }),
+  );
+
+  return (
+    <api.Provider client={trpcClient} queryClient={queryClient}>
+      <QueryClientProvider client={queryClient}>
+        {props.children}
+      </QueryClientProvider>
+    </api.Provider>
+  );
+}
+```
+
+### Przechodzenie weryfikacji botów \[#passing-a-bot-check]
+
+Serwer, który wymaga captchy przy logowaniu, wymaga jej także od aplikacji. [Wtyczka Captcha](/docs/plugins/captcha#native-apps) może serwować stronę uruchamiającą Cloudflare Turnstile w web view; aplikacja wysyła otrzymany token w nagłówku `x-captcha-response`.
+
+### Przekazywanie języka aplikacji \[#sending-the-apps-language]
+
+Przeglądarka informuje serwer, jakie języki zna jej użytkownik, za pomocą `Accept-Language`. Żądania aplikacji natywnej nie niosą języka wybranego w aplikacji, chyba że go wyślesz. Na serwerze ten nagłówek odczytują dwa elementy: [wtyczka i18n](/docs/plugins/i18n) ze strategią `header` dla komunikatów błędów oraz twoje własne callbacki e-mail dla języka wiadomości.
+
+Wysyłaj go z każdym żądaniem, ustawiając go w `fetchOptions` klienta:
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import { getLocales } from "expo-localization";
+import * as SecureStore from "expo-secure-store";
+
+export const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    fetchOptions: {
+        headers: {
+            "Accept-Language": getLocales()[0]?.languageTag ?? "en", // [!code highlight]
+        },
+    },
+    plugins: [expoClient({ scheme: "myapp", storage: SecureStore })],
+});
+```
+
+To język urządzenia w chwili uruchomienia aplikacji. Jeśli użytkownik wybierze język w aplikacji, wyślij go zamiast tego z wywołaniem; nagłówek przekazany do pojedynczego wywołania zastępuje nagłówek klienta:
+
+```ts
+await authClient.signIn.email(
+    { email, password },
+    { headers: { "Accept-Language": appLanguage } }, // [!code highlight]
+);
+```
+
+Na serwerze callback e-mail odczytuje go z żądania, dla którego został wywołany:
+
+```ts title="auth.ts"
+emailOTP({
+    async sendVerificationOTP({ email, otp, type }, ctx) {
+        const language = ctx?.headers?.get("accept-language") ?? "en"; // [!code highlight]
+        await sendCodeEmail({ email, otp, type, language });
+    },
+})
+```
+
+## Opcje \[#options]
+
+### Klient Expo \[#expo-client]
+
+**storage**: magazyn zgodny z SecureStore, używany do buforowania danych sesji i plików cookie.
+Używaj tej samej instancji magazynu we wszystkich klientach, które korzystają z tych samych zapisanych danych.
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import * as SecureStore from "expo-secure-store";
+
+const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    plugins: [
+        expoClient({
+            storage: SecureStore,
+            // ...
+        })
+    ],
+});
+```
+
+**scheme**: schemat służy do powrotu przez deep link do aplikacji po uwierzytelnieniu użytkownika przez dostawców OAuth. Domyślnie Entro Auth próbuje odczytać schemat z pliku `app.json`. Jeśli musisz go nadpisać, możesz przekazać klientowi opcję scheme.
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+
+const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    plugins: [
+        expoClient({
+            scheme: "myapp",
+            // ...
+        }),
+    ],
+});
+```
+
+**disableCache**: domyślnie klient buforuje dane sesji w SecureStore. Możesz wyłączyć to zachowanie, przekazując klientowi opcję `disableCache`.
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+
+const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    plugins: [
+        expoClient({
+            disableCache: true,
+            // ...
+        }),
+    ],
+});
+```
+
+**cookiePrefix**: prefiks (lub prefiksy) nazw plików cookie serwera, który pozwala rozpoznać, które pliki cookie należą do entro-auth. Zapobiega to nieskończonemu ponownemu pobieraniu, gdy ustawiane są pliki cookie stron trzecich. Może to być pojedynczy ciąg znaków lub tablica ciągów, aby dopasować wiele prefiksów. Domyślnie `"entro-auth"`.
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import * as SecureStore from "expo-secure-store";
+
+const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    plugins: [
+        expoClient({
+            storage: SecureStore,
+            // Single prefix
+            cookiePrefix: "entro-auth"
+        })
+    ]
+});
+```
+
+Możesz też podać kilka prefiksów, aby dopasować pliki cookie z różnych systemów uwierzytelniania:
+
+```ts title="lib/auth-client.ts"
+const authClient = createAuthClient({
+    baseURL: "http://localhost:8081",
+    plugins: [
+        expoClient({
+            storage: SecureStore,
+            // Multiple prefixes
+            cookiePrefix: ["entro-auth", "my-app", "custom-auth"]
+        })
+    ]
+});
+```
+
+<Callout type="info">
+  **Ważne:** jeśli używasz wtyczek takich jak passkey z własną opcją `webAuthnChallengeCookie`, pamiętaj, aby dodać prefiks tego pliku cookie do tablicy `cookiePrefix`. Jeśli na przykład ustawisz `webAuthnChallengeCookie: "my-app-passkey"`, dodaj `"my-app"` do `cookiePrefix`. Więcej szczegółów znajdziesz w [dokumentacji wtyczki Passkey](/docs/plugins/passkey#the-challenge-cookie).
+</Callout>
+
+### Serwery Expo \[#expo-servers]
+
+Opcje wtyczki serwerowej:
+
+**disableOriginOverride**: nadpisuje origin dla tras API w Expo (domyślnie: false). Włącz tę opcję, jeśli masz problemy z originem CORS w trasach API Expo.

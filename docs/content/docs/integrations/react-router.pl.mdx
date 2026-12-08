@@ -1,0 +1,392 @@
+---
+icon: integrationsReactRouter
+sidebarTitle: "React Router v7"
+title: Integracja z React Router v7
+description: Zintegruj Entro Auth z React Router v7 (wcześniej Remix).
+---
+
+Entro Auth łatwo zintegrujesz z React Router v7. Ten przewodnik pokazuje, jak to zrobić.
+
+<Callout type="info">
+  React Router v7 jest następcą Remiksa. Jeśli używasz Remix v2, główna różnica polega na zmianie importów z `@remix-run/*` na `react-router`. API pozostaje takie samo.
+</Callout>
+
+Możesz zacząć od kroków z [instalacji](/docs/installation) albo skorzystać z tego przewodnika, aby zrobić to w stylu React Routera.
+
+Jeśli masz już za sobą kroki instalacji, możesz pominąć pierwszy krok.
+
+## Utwórz instancję auth \[#create-auth-instance]
+
+Utwórz plik o nazwie `auth.server.ts` w jednym z tych miejsc:
+
+* Katalog główny projektu
+* Folder `lib/`
+* Folder `utils/`
+
+Każdy z tych folderów możesz też umieścić w folderze `app/` (np. `app/lib/auth.server.ts`).
+
+W tym pliku zaimportuj Entro Auth i utwórz swoją instancję.
+
+<Callout type="warn">
+  Pamiętaj, aby wyeksportować instancję auth jako zmienną o nazwie `auth` albo jako eksport `default`.
+</Callout>
+
+```ts title="app/lib/auth.server.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { Pool } from "pg"
+
+export const auth = entroAuth({
+    database: new Pool({
+        connectionString: process.env.DATABASE_URL,
+    }),
+})
+```
+
+## Utwórz trasę API \[#create-api-route]
+
+Musisz podłączyć handler do trasy API. Utwórz plik trasy zasobu (resource route) `api.auth.$.ts` w katalogu `app/routes/` i dodaj do niego następujący kod:
+
+### React Router v7 \[#react-router-v7]
+
+```ts title="app/routes/api.auth.$.ts"
+import { auth } from '~/lib/auth.server' // Adjust the path as necessary
+import type { Route } from "./+types/api.auth.$"
+
+export async function loader({ request }: Route.LoaderArgs) {
+    return auth.handler(request)
+}
+
+export async function action({ request }: Route.ActionArgs) {
+    return auth.handler(request)
+}
+```
+
+Pliki w `app/routes/` stają się trasami tylko wtedy, gdy `app/routes.ts` używa [`flatRoutes()`](https://reactrouter.com/how-to/file-route-conventions). W przeciwnym razie zarejestruj tam trasę zasobu:
+
+```ts title="app/routes.ts"
+import { type RouteConfig, index, route } from "@react-router/dev/routes"
+
+export default [
+    index("routes/home.tsx"),
+    route("api/auth/*", "routes/api.auth.$.ts"),
+] satisfies RouteConfig
+```
+
+### Remix v2 (starsza wersja) \[#remix-v2-legacy]
+
+Jeśli nadal używasz Remix v2, zaimportuj typy argumentów z `@remix-run/node`:
+
+```ts title="app/routes/api.auth.$.ts"
+import { auth } from '~/lib/auth.server' // Adjust the path as necessary
+import type { LoaderFunctionArgs, ActionFunctionArgs } from "@remix-run/node"
+
+export async function loader({ request }: LoaderFunctionArgs) {
+    return auth.handler(request)
+}
+
+export async function action({ request }: ActionFunctionArgs) {
+    return auth.handler(request)
+}
+```
+
+<Callout type="info">
+  Ścieżkę możesz zmienić w konfiguracji entro-auth, ale zalecamy pozostawienie jej jako `routes/api.auth.$.ts`
+</Callout>
+
+## Utwórz klienta \[#create-a-client]
+
+Utwórz instancję klienta. W tym przykładzie tworzymy plik `auth-client.ts` w katalogu `lib/`.
+
+```ts title="app/lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react" // make sure to import from entro-auth/react
+
+export const authClient = createAuthClient({
+    //you can pass client configuration here
+})
+```
+
+Po utworzeniu klienta możesz go używać do rejestracji, logowania i innych działań.
+
+### Przykład użycia \[#example-usage]
+
+### Rejestracja \[#sign-up]
+
+#### React Router v7 \[#react-router-v7-1]
+
+```ts title="app/routes/signup.tsx"
+import { Form } from "react-router"
+import { useState } from "react"
+import { authClient } from "~/lib/auth-client"
+
+export default function SignUp() {
+  const [email, setEmail] = useState("")
+  const [name, setName] = useState("")
+  const [password, setPassword] = useState("")
+
+  const signUp = async () => {
+    await authClient.signUp.email(
+      {
+        email,
+        password,
+        name,
+      },
+      {
+        onRequest: (ctx) => {
+          // show loading state
+        },
+        onSuccess: (ctx) => {
+          // redirect to home
+        },
+        onError: (ctx) => {
+          alert(ctx.error)
+        },
+      },
+    )
+  }
+
+  return (
+    <div>
+      <h2>
+        Sign Up
+      </h2>
+      <Form
+        onSubmit={signUp}
+      >
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name"
+        />
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Email"
+        />
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Password"
+        />
+        <button
+          type="submit"
+        >
+          Sign Up
+        </button>
+      </Form>
+    </div>
+  )
+}
+```
+
+#### Remix v2 (starsza wersja) \[#remix-v2-legacy-1]
+
+```ts title="app/routes/signup.tsx"
+import { Form } from "@remix-run/react"
+import { useState } from "react"
+import { authClient } from "~/lib/auth-client"
+
+export default function SignUp() {
+  const [email, setEmail] = useState("")
+  const [name, setName] = useState("")
+  const [password, setPassword] = useState("")
+
+  const signUp = async () => {
+    await authClient.signUp.email(
+      {
+        email,
+        password,
+        name,
+      },
+      {
+        onRequest: (ctx) => {
+          // show loading state
+        },
+        onSuccess: (ctx) => {
+          // redirect to home
+        },
+        onError: (ctx) => {
+          alert(ctx.error)
+        },
+      },
+    )
+  }
+
+  return (
+    <div>
+      <h2>
+        Sign Up
+      </h2>
+      <Form
+        onSubmit={signUp}
+      >
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name"
+        />
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Email"
+        />
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Password"
+        />
+        <button
+          type="submit"
+        >
+          Sign Up
+        </button>
+      </Form>
+    </div>
+  )
+}
+```
+
+### Logowanie \[#sign-in]
+
+#### React Router v7 \[#react-router-v7-2]
+
+```ts title="app/routes/signin.tsx"
+import { Form } from "react-router"
+import { useState } from "react"
+import { authClient } from "~/lib/auth-client"
+
+export default function SignIn() {
+  const [email, setEmail] = useState("")
+  const [name, setName] = useState("")
+  const [password, setPassword] = useState("")
+
+  const signIn = async () => {
+    await authClient.signIn.email(
+      {
+        email,
+        password,
+      },
+      {
+        onRequest: (ctx) => {
+          // show loading state
+        },
+        onSuccess: (ctx) => {
+          // redirect to home
+        },
+        onError: (ctx) => {
+          alert(ctx.error)
+        },
+      },
+    )
+  }
+
+  return (
+    <div>
+      <h2>
+        Sign In
+      </h2>
+      <Form
+        onSubmit={signIn}
+      >
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name"
+        />
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Email"
+        />
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Password"
+        />
+        <button
+          type="submit"
+        >
+          Sign In
+        </button>
+      </Form>
+    </div>
+  )
+}
+```
+
+### Remix v2 (starsza wersja) \[#remix-v2-legacy-2]
+
+```ts title="app/routes/signin.tsx"
+import { Form } from "@remix-run/react"
+import { useState } from "react"
+import { authClient } from "~/lib/auth-client"
+
+export default function SignIn() {
+  const [email, setEmail] = useState("")
+  const [name, setName] = useState("")
+  const [password, setPassword] = useState("")
+
+  const signIn = async () => {
+    await authClient.signIn.email(
+      {
+        email,
+        password,
+      },
+      {
+        onRequest: (ctx) => {
+          // show loading state
+        },
+        onSuccess: (ctx) => {
+          // redirect to home
+        },
+        onError: (ctx) => {
+          alert(ctx.error)
+        },
+      },
+    )
+  }
+
+  return (
+    <div>
+      <h2>
+        Sign In
+      </h2>
+      <Form
+        onSubmit={signIn}
+      >
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name"
+        />
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="Email"
+        />
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Password"
+        />
+        <button
+          type="submit"
+        >
+          Sign In
+        </button>
+      </Form>
+    </div>
+  )
+}
+```

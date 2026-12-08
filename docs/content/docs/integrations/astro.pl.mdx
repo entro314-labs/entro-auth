@@ -1,0 +1,143 @@
+---
+icon: integrationsAstro
+sidebarTitle: "Astro"
+title: Integracja z Astro
+description: Zintegruj Entro Auth z Astro.
+---
+
+Entro Auth ma pełnoprawne wsparcie dla Astro. Ten przewodnik pokazuje, jak zintegrować Entro Auth z Astro.
+
+Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. Jeśli jeszcze tego nie zrobiłeś, zajrzyj do [instalacji](/docs/installation).
+
+### Podłącz handler \[#mount-the-handler]
+
+Aby Entro Auth mógł obsługiwać żądania, musisz podłączyć handler do trasy API typu catch-all. Utwórz w `/pages/api/auth` plik o nazwie `[...all].ts` i dodaj do niego następujący kod:
+
+```ts title="pages/api/auth/[...all].ts"
+import { auth } from "~/auth";
+import type { APIRoute } from "astro";
+
+export const ALL: APIRoute = async (ctx) => {
+	// If you want to use rate limiting, make sure to set the 'x-forwarded-for' header to the request headers from the context
+	// ctx.request.headers.set("x-forwarded-for", ctx.clientAddress);
+	return auth.handler(ctx.request);
+};
+```
+
+<Callout>
+  Ścieżkę możesz zmienić w konfiguracji entro-auth, ale zalecamy pozostawienie jej jako `/api/auth/[...all]`
+</Callout>
+
+## Utwórz klienta \[#create-a-client]
+
+Astro obsługuje wiele frameworków frontendowych, więc możesz łatwo zaimportować klienta odpowiedniego dla frameworka, którego używasz.
+
+Jeśli nie używasz żadnego frameworka frontendowego, nadal możesz zaimportować klienta vanilla.
+
+<Tabs
+  items={[ "vanilla", "react", "vue", "svelte", "solid",
+  ]}
+  defaultValue="react"
+>
+  <Tab value="vanilla">
+    ```ts title="lib/auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    export const authClient =  createAuthClient()
+    ```
+  </Tab>
+
+  <Tab value="react" title="lib/auth-client.ts">
+    ```ts title="lib/auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react"
+    export const authClient =  createAuthClient()
+    ```
+  </Tab>
+
+  <Tab value="vue" title="lib/auth-client.ts">
+    ```ts title="lib/auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/vue"
+    export const authClient =  createAuthClient()
+    ```
+  </Tab>
+
+  <Tab value="svelte" title="lib/auth-client.ts">
+    ```ts title="lib/auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/svelte"
+    export const authClient =  createAuthClient()
+    ```
+  </Tab>
+
+  <Tab value="solid" title="lib/auth-client.ts">
+    ```ts title="lib/auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/solid"
+    export const authClient =  createAuthClient()
+    ```
+  </Tab>
+</Tabs>
+
+## Middleware auth \[#auth-middleware]
+
+### Typy Astro Locals \[#astro-locals-types]
+
+Aby mieć typy dla Astro locals, ustaw je w pliku `env.d.ts`.
+
+```ts title="env.d.ts"
+
+/// <reference path="../.astro/types.d.ts" />
+
+declare namespace App {
+    // Note: 'import {} from ""' syntax does not work in .d.ts files.
+    interface Locals {
+        user: import("@entro314labs/entro-auth").User | null;
+        session: import("@entro314labs/entro-auth").Session | null;
+    }
+}
+```
+
+### Middleware \[#middleware]
+
+Aby chronić trasy, możesz w middleware sprawdzić metodą `getSession`, czy użytkownik jest uwierzytelniony, i ustawić dane użytkownika oraz sesji w Astro locals z typami zdefiniowanymi wcześniej. Zacznij od utworzenia pliku `middleware.ts` w katalogu głównym projektu i postępuj według poniższego przykładu:
+
+```ts title="middleware.ts"
+import { auth } from "@/auth";
+import { defineMiddleware } from "astro:middleware";
+
+export const onRequest = defineMiddleware(async (context, next) => {
+    const isAuthed = await auth.api
+        .getSession({
+            headers: context.request.headers,
+        })
+
+    if (isAuthed) {
+        context.locals.user = isAuthed.user;
+        context.locals.session = isAuthed.session;
+    } else {
+        context.locals.user = null;
+        context.locals.session = null;
+    }
+
+    return next();
+});
+```
+
+### Pobieranie sesji na serwerze w pliku `.astro` \[#getting-session-on-the-server-inside-astro-file]
+
+Możesz użyć `Astro.locals`, aby sprawdzić, czy użytkownik ma sesję, i pobrać jego dane po stronie serwera. Oto przykład pobrania sesji w pliku `.astro`:
+
+```astro
+---
+import { UserCard } from "@/components/user-card";
+
+const session = () => {
+    if (Astro.locals.session) {
+        return Astro.locals.session;
+    } else {
+        // Redirect to login page if the user is not authenticated
+        return Astro.redirect("/login");
+    }
+}
+
+---
+
+<UserCard initialSession={session} />
+```

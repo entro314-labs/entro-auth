@@ -1,0 +1,94 @@
+---
+icon: integrationsElysia
+sidebarTitle: "Elysia"
+title: Integracja z Elysia
+description: Zintegruj Entro Auth z Elysia.
+---
+
+Ten przewodnik zakłada, że używasz Elysia z serwerem Bun.
+
+Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. Jeśli jeszcze tego nie zrobiłeś, zajrzyj do [instalacji](/docs/installation).
+
+### Podłącz handler \[#mount-the-handler]
+
+Musisz podłączyć handler do endpointu Elysia.
+
+```ts
+import { Elysia } from "elysia";
+import { auth } from "./auth";
+
+const app = new Elysia().mount(auth.handler).listen(3000);
+
+console.log(
+  `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
+);
+```
+
+### CORS \[#cors]
+
+Aby skonfigurować CORS, możesz użyć wtyczki `cors` z `@elysiajs/cors`.
+
+```ts
+import { Elysia } from "elysia";
+import { cors } from "@elysiajs/cors";
+
+import { auth } from "./auth";
+
+const app = new Elysia()
+  .use(
+    cors({
+      origin: "http://localhost:3001",
+      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+      credentials: true,
+      allowedHeaders: ["Content-Type", "Authorization"],
+    }),
+  )
+  .mount(auth.handler)
+  .listen(3000);
+
+console.log(
+  `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
+);
+```
+
+### Makro \[#macro]
+
+Możesz użyć [makra](https://elysiajs.com/patterns/macro.html#macro) z [resolve](https://elysiajs.com/essential/handler.html#resolve), aby udostępnić informacje o sesji i użytkowniku, zanim żądanie trafi do widoku.
+
+```ts
+import { Elysia } from "elysia";
+import { auth } from "./auth";
+
+// user middleware (compute user and session and pass to routes)
+const entroAuth = new Elysia({ name: "entro-auth" })
+  .mount(auth.handler)
+  .macro({
+    auth: {
+      async resolve({ status, request: { headers } }) {
+        const session = await auth.api.getSession({
+          headers,
+        });
+
+        if (!session) return status(401);
+
+        return {
+          user: session.user,
+          session: session.session,
+        };
+      },
+    },
+  });
+
+const app = new Elysia()
+  .use(entroAuth)
+  .get("/user", ({ user }) => user, {
+    auth: true,
+  })
+  .listen(3000);
+
+console.log(
+  `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
+);
+```
+
+Dzięki temu masz dostęp do obiektów `user` i `session` we wszystkich swoich trasach.

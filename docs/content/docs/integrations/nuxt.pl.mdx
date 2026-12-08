@@ -1,0 +1,163 @@
+---
+icon: integrationsNuxt
+sidebarTitle: "Nuxt"
+title: Integracja z Nuxt
+description: Zintegruj Entro Auth z Nuxt.
+---
+
+Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. Jeśli jeszcze tego nie zrobiłeś, zajrzyj do [instalacji](/docs/installation).
+
+## Podłącz handler \[#mount-the-handler]
+
+Podłącz handler Entro Auth do trasy catch-all w Nitro. Utwórz plik `server/api/auth/[...all].ts`:
+
+```ts title="server/api/auth/[...all].ts"
+import { auth } from "~~/lib/auth"; // import your auth config
+
+export default defineEventHandler((event) => {
+	return auth.handler(toWebRequest(event));
+});
+```
+
+<Callout type="info">
+  Ścieżkę podłączenia możesz zmienić w konfiguracji Entro Auth, ale zalecamy pozostawienie jej jako `/api/auth/[...all]`.
+</Callout>
+
+## Utwórz klienta \[#create-a-client]
+
+Utwórz klienta auth z `@entro314labs/entro-auth/vue`, aby `useSession` zwracał refy Vue:
+
+```ts title="lib/auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/vue";
+
+export const authClient = createAuthClient();
+export const { signIn, signUp, signOut, useSession } = authClient;
+```
+
+## Użyj sesji \[#use-the-session]
+
+Wywołaj `authClient.useSession(useFetch)` wewnątrz `setup()` strony, aby załadować sesję na serwerze i zhydratować ją po stronie klienta. Przekaż `useFetch` z Nuxt, aby żądanie zostało wykonane z przychodzącymi plikami cookie, a payload został ponownie użyty podczas hydratacji:
+
+```vue title="app/pages/index.vue"
+<script setup lang="ts">
+import { authClient } from "~~/lib/auth-client";
+
+const { data: session } = await authClient.useSession(useFetch);
+</script>
+
+<template>
+	<div v-if="session">
+		<p>Welcome, {{ session.user.name }}</p>
+		<button @click="authClient.signOut()">Sign out</button>
+	</div>
+	<button v-else @click="authClient.signIn.social({ provider: 'github' })">
+		Continue with GitHub
+	</button>
+</template>
+```
+
+W widżetach działających tylko po stronie klienta, takich jak popovery czy menu, wywołaj `authClient.useSession()` bez argumentu. Zwraca on reaktywny ref, który aktualizuje się przy logowaniu i wylogowaniu.
+
+## Chroń strony \[#protect-pages]
+
+Utwórz nazwany middleware trasy i włącz go na wybranych stronach przez `definePageMeta`:
+
+```ts title="app/middleware/auth.ts"
+import { authClient } from "~~/lib/auth-client";
+
+export default defineNuxtRouteMiddleware(async (to) => {
+	const { data: session } = await authClient.useSession(useFetch);
+	if (!session.value) {
+		return navigateTo({ path: "/login", query: { redirect: to.fullPath } });
+	}
+});
+```
+
+```vue title="app/pages/dashboard.vue"
+<script setup lang="ts">
+definePageMeta({ middleware: "auth" });
+</script>
+```
+
+Zmień nazwę pliku na `app/middleware/auth.global.ts`, aby uruchamiał się na każdej trasie. Zawsze zwracaj (`return`) wywołanie `navigateTo(...)`, bo wywołanie go bez `return` nic nie robi.
+
+## Chroń trasy serwerowe \[#protect-server-routes]
+
+Wywołaj `auth.api.getSession` z przychodzącymi `event.headers` i zabezpiecz trasę za pomocą `createError`:
+
+```ts title="server/api/me.get.ts"
+import { auth } from "~~/lib/auth";
+
+export default defineEventHandler(async (event) => {
+	const session = await auth.api.getSession({ headers: event.headers });
+	if (!session?.user) {
+		throw createError({ statusCode: 401, statusMessage: "Unauthorized" });
+	}
+	return { user: session.user };
+});
+```
+
+Jeśli chcesz użyć tego w wielu trasach, przenieś sprawdzenie do własnego helpera w `server/utils/`.
+
+## Używaj klienta podczas SSR \[#use-the-client-during-ssr]
+
+Poza `useSession(useFetch)` akcje `authClient` domyślnie nie przekazują plików cookie podczas SSR, więc zwracają wynik jak dla nieuwierzytelnionego użytkownika. Możesz to rozwiązać na dwa sposoby:
+
+**Sposób A: wywołuj je tylko po stronie klienta.** Opakuj komponent korzystający z nich w `<ClientOnly>` albo zabezpiecz wywołanie warunkiem `import.meta.client`:
+
+```vue
+<script setup lang="ts">
+import { authClient } from "~~/lib/auth-client";
+
+const accounts = ref<Awaited<ReturnType<typeof authClient.listAccounts>>["data"]>();
+
+onMounted(async () => {
+	const { data } = await authClient.listAccounts();
+	accounts.value = data;
+});
+</script>
+```
+
+**Sposób B: utwórz klienta o zasięgu żądania, który przekazuje pliki cookie podczas SSR.** Dodaj composable `useAuth` i połącz go z `useAsyncData`:
+
+```ts title="app/composables/useAuth.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/vue";
+
+export function useAuth() {
+	const url = useRequestURL();
+	const headers = import.meta.server ? useRequestHeaders(["cookie"]) : undefined;
+	return createAuthClient({
+		baseURL: url.origin,
+		fetchOptions: { headers },
+	});
+}
+```
+
+```vue title="app/pages/settings.vue"
+<script setup lang="ts">
+const { data: accounts } = await useAsyncData("accounts", () =>
+	useAuth().listAccounts().then((res) => res.data),
+);
+</script>
+```
+
+## Ponowne użycie z warstwą Nuxt \[#reuse-with-a-nuxt-layer]
+
+Jeśli chcesz używać tej samej konfiguracji auth w wielu aplikacjach Nuxt (na przykład w stronie marketingowej i panelu), wydziel `lib/auth.ts`, `server/`, `app/middleware/` i `app/composables/` do [warstwy Nuxt](https://nuxt.com/docs/4.x/getting-started/layers) i rozszerzaj ją w każdej aplikacji:
+
+```ts title="nuxt.config.ts"
+export default defineNuxtConfig({
+	extends: ["./layers/auth"],
+});
+```
+
+## Zasoby i przykłady \[#resources--examples]
+
+{/* cspell:disable */}
+
+* [`nuxt-modules/better-auth`](https://github.com/nuxt-modules/better-auth)
+* [`atinux/nuxthub-better-auth`](https://github.com/atinux/nuxthub-better-auth)
+* [`leamsigc/nuxt-better-auth-drizzle`](https://github.com/leamsigc/nuxt-better-auth-drizzle)
+* [`nuxtone/nuxt-one`](https://github.com/nuxtone/nuxt-one)
+
+{/* cspell:enable */}

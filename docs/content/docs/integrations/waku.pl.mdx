@@ -1,0 +1,314 @@
+---
+icon: integrationsWaku
+sidebarTitle: "Waku"
+title: Integracja z Waku
+description: Zintegruj Entro Auth z Waku.
+---
+
+Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. Jeśli jeszcze jej nie masz, zajrzyj do [instalacji](/docs/installation). Przykłady na tej stronie korzystają z API Waku `1.0.0-rc.4`.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ## Podepnij handler \[#mount-the-handler]
+
+    Utwórz trasę API catch-all w `src/pages/_api/api/auth/[...route].ts`:
+
+    ```ts title="src/pages/_api/api/auth/[...route].ts"
+    import { auth } from "../../../../auth" // Adjust the path as necessary
+
+    export default function handler(request: Request): Promise<Response> {
+      return auth.handler(request)
+    }
+    ```
+
+    <Callout type="info">
+      Jeśli zmienisz `basePath`, przenieś tę trasę odpowiednio i zaktualizuj sprawdzanie `/api/` w interceptorze sesji poniżej.
+    </Callout>
+  </Step>
+
+  <Step>
+    ## Utwórz klienta \[#create-a-client]
+
+    Utwórz klienta za pomocą `@entro314labs/entro-auth/react`:
+
+    ```ts title="src/lib/auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react"
+
+    export const authClient = createAuthClient()
+    ```
+  </Step>
+
+  <Step>
+    ## Zbieraj pliki cookie z kodu serwerowego \[#collect-cookies-from-server-code]
+
+    Server Actions i komponenty serwerowe nie mogą ustawiać plików cookie w odpowiedzi Waku. Dodaj wtyczkę, która zbiera pliki cookie ustawiane przez Entro Auth, oraz funkcję pomocniczą `getSession()`, która je odczytuje, aby strony renderowane później w tym samym żądaniu widziały zmianę:
+
+    ```ts title="src/auth.ts"
+    import { entroAuth, type EntroAuthPlugin } from "@entro314labs/entro-auth"
+    import { createAuthMiddleware } from "@entro314labs/entro-auth/api"
+    import { applySetCookies } from "@entro314labs/entro-auth/cookies"
+    import { getContext } from "hono/context-storage"
+
+    export const auth = entroAuth({
+      //...your config
+      plugins: [wakuCookies()] // make sure this is the last plugin in the array // [!code highlight]
+    })
+
+    type Session = typeof auth.$Infer.Session
+
+    export type AuthEnv = {
+      Variables: {
+        entroAuthSetCookie: string[]
+        sessionPromise?: Promise<Session | null>
+      }
+    }
+
+    function wakuCookies() {
+      return {
+        id: "waku-cookies",
+        hooks: {
+          after: [
+            {
+              matcher: () => true,
+              handler: createAuthMiddleware(async (ctx) => {
+                // Requests to the auth handler set cookies on their own response
+                if ("_flag" in ctx && ctx._flag === "router") return
+                const setCookies = ctx.context.responseHeaders?.getSetCookie() ?? []
+                if (!setCookies.length) return
+                const c = getContext<AuthEnv>()
+                // A single request can make several auth calls
+                c.set("entroAuthSetCookie", [...c.var.entroAuthSetCookie, ...setCookies])
+                // The cookies changed, so the next read fetches the session again
+                c.set("sessionPromise", undefined)
+              }),
+            },
+          ],
+        },
+      } satisfies EntroAuthPlugin
+    }
+
+    /**
+     * Returns the current session, fetched once per request until cookies change.
+     * Cookies set earlier in the request take precedence over the incoming ones.
+     */
+    export function getSession() {
+      const c = getContext<AuthEnv>()
+      if (c.var.sessionPromise) return c.var.sessionPromise
+      const headers = new Headers(c.req.raw.headers)
+      applySetCookies(headers, c.var.entroAuthSetCookie)
+      const sessionPromise = auth.api.getSession({ headers })
+      c.set("sessionPromise", sessionPromise)
+      return sessionPromise
+    }
+    ```
+  </Step>
+
+  <Step>
+    ## Zapisz pliki cookie w odpowiedzi \[#write-cookies-to-the-response]
+
+    Waku automatycznie ładuje pliki z `src/middleware`. To middleware zapewnia wtyczce kontekst żądania i dodaje zebrane pliki cookie, gdy obiekt `Response` Waku już istnieje:
+
+    ```ts title="src/middleware/auth.ts"
+    import { every } from "hono/combine"
+    import { contextStorage } from "hono/context-storage"
+    import { createMiddleware } from "hono/factory"
+    import type { AuthEnv } from "../auth"
+
+    const authMiddleware = () =>
+      every(
+        contextStorage(),
+        createMiddleware<AuthEnv>(async (c, next) => {
+          c.set("entroAuthSetCookie", [])
+          await next()
+          for (const cookie of c.var.entroAuthSetCookie) {
+            c.header("set-cookie", cookie, { append: true })
+          }
+        }),
+      )
+
+    export default authMiddleware
+    ```
+  </Step>
+
+  <Step>
+    ## Ustal sesję przed renderowaniem \[#resolve-the-session-before-rendering]
+
+    Waku strumieniuje odpowiedzi komponentów serwerowych, więc nagłówki są wysyłane, zanim komponenty skończą się renderować. [Pamięć podręczna w pliku cookie](/docs/concepts/session-management#cookie-cache) lub odświeżenie ważności wewnątrz layoutu albo strony straciłyby swoje pliki cookie. Ustal sesję w interceptorze handlera, zanim zacznie się renderowanie:
+
+    ```ts title="src/pages/_interceptors/session.ts"
+    import { tryGetContext } from "hono/context-storage"
+    import { getRequest, type HandlerInterceptor } from "waku/router/server"
+    import { getSession } from "../../auth"
+
+    const sessionInterceptor: HandlerInterceptor = async (next) => {
+      // Static renders at build time have no Hono context, and no session.
+      if (!tryGetContext()) return next()
+      // API routes are not streamed. Under `/api/auth`, a refreshed session
+      // cookie would also override the one sign-out expires.
+      const { pathname } = new URL(getRequest().url)
+      if (pathname.startsWith("/api/")) return next()
+      await getSession()
+      return next()
+    }
+
+    export default sessionInterceptor
+    ```
+  </Step>
+
+  <Step>
+    ## Odczytaj sesję \[#read-the-session]
+
+    Wywołuj `getSession()` na stronach, w Server Actions i w trasach API. Strony, które odczytują sesję, muszą używać `render: "dynamic"`:
+
+    ```tsx title="src/pages/dashboard.tsx"
+    import { unstable_redirect as redirect } from "waku/router/server"
+    import { getSession } from "../auth"
+
+    export default async function DashboardPage() {
+      const session = await getSession()
+
+      if (!session) {
+        redirect("/sign-in")
+      }
+
+      return (
+        <div>
+          <h1>Welcome {session.user.name}</h1>
+        </div>
+      )
+    }
+
+    export const getConfig = async () => {
+      return { render: "dynamic" } as const
+    }
+    ```
+
+    <Callout type="warn">
+      Waku renderuje layouty trasy i jej stronę niezależnie od siebie, więc przekierowanie w layoucie nie powstrzyma renderowania strony pod nim. Sprawdzaj sesję na każdej stronie, w każdej Server Action i w każdej trasie API, które zwracają chronione dane.
+    </Callout>
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Logowanie po stronie klienta \[#sign-in-from-the-client]
+
+Loguj użytkowników przez `authClient`, aby żądanie przechodziło przez handler auth i jego [limit żądań (rate limit)](/docs/concepts/rate-limit):
+
+```tsx title="src/components/sign-in-form.tsx"
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "waku"
+import { authClient } from "../lib/auth-client"
+
+export function SignInForm() {
+  const router = useRouter()
+  const [error, setError] = useState<string>()
+  return (
+    <form
+      onSubmit={async (event) => {
+        event.preventDefault()
+        const form = new FormData(event.currentTarget)
+        const { error } = await authClient.signIn.email({
+          email: String(form.get("email")),
+          password: String(form.get("password")),
+        })
+        if (error) return setError(error.message)
+        router.push("/dashboard")
+      }}
+    >
+      <input name="email" type="email" />
+      <input name="password" type="password" />
+      <button type="submit">Sign in</button>
+      {error && <p>{error}</p>}
+    </form>
+  )
+}
+```
+
+### Wylogowanie w Server Action \[#sign-out-from-a-server-action]
+
+Wywołuj endpointy przez `auth.api` z nagłówkami żądania. Middleware dodaje ustawione przez nie pliki cookie do odpowiedzi, a strony renderowane później w tym samym żądaniu widzą zmianę:
+
+```ts title="src/actions.ts"
+"use server"
+
+import { getRequest, unstable_redirect as redirect } from "waku/router/server"
+import { auth } from "./auth"
+
+export async function signOut() {
+  await auth.api.signOut({ headers: getRequest().headers })
+  redirect("/sign-in")
+}
+```
+
+Użyj jej jako akcji formularza, na przykład `<form action={signOut}>`. Wywołania przez `auth.api` pomijają limit żądań, więc logowanie i rejestrację zostaw po stronie klienta.
+
+### Optymistyczne przekierowanie w middleware \[#redirect-optimistically-in-middleware]
+
+Aby przekierować przed renderowaniem, sprawdź w middleware plik cookie sesji. Nawigacja po stronie klienta wysyła żądanie do `/RSC/R/dashboard.txt` zamiast `/dashboard`, więc dopasuj trasę i zbuduj przekierowanie za pomocą funkcji pomocniczych routera Waku:
+
+```ts title="src/middleware/redirect.ts"
+import type { MiddlewareHandler } from "hono"
+import { getSessionCookie } from "@entro314labs/entro-auth/cookies"
+import {
+  unstable_formatRouterRequest as formatRouterRequest,
+  unstable_parseRouterRequest as parseRouterRequest,
+} from "waku/router/server"
+
+const redirectMiddleware = (): MiddlewareHandler => {
+  return async (c, next) => {
+    const route = parseRouterRequest(c.req.raw)
+    const isProtected =
+      route?.type === "route" &&
+      (route.path === "/dashboard" || route.path.startsWith("/dashboard/"))
+    // Only checks that the cookie exists. Pages still verify the session.
+    if (isProtected && !getSessionCookie(c.req.raw)) {
+      const location = formatRouterRequest(c.req.raw, "/sign-in")
+      if (location) {
+        // 303, so a form posted without JavaScript is not resent
+        return c.redirect(location.pathname + location.search, 303)
+      }
+    }
+    await next()
+  }
+}
+
+export default redirectMiddleware
+```
+
+W środowisku produkcyjnym strony renderowane jako `static` są serwowane, zanim uruchomi się middleware, więc chronione strony muszą używać `render: "dynamic"`.
+
+<Callout type="info">
+  `getSessionCookie` nie odczytuje twojej konfiguracji auth. Jeśli używasz własnej nazwy lub prefiksu pliku cookie, przekaż te same wartości:
+
+  ```ts
+  const sessionCookie = getSessionCookie(request, {
+    cookieName: "my_session_cookie",
+    cookiePrefix: "my_prefix",
+  })
+  ```
+</Callout>
+
+### Pokazywanie sesji na stronach statycznych \[#show-the-session-on-static-pages]
+
+Aby strona pozostała statyczna, przenieś interfejs zależny od sesji do leniwego, dynamicznego [slice'a](https://waku.gg/#slices) i wyrenderuj go za pomocą `<Slice id="account-menu" lazy fallback={<span />} />`. Strona jest budowana raz, a slice jest renderowany przy każdym żądaniu:
+
+```tsx title="src/pages/_slices/account-menu.tsx"
+import { getSession } from "../../auth"
+
+export default async function AccountMenu() {
+  const session = await getSession()
+  if (!session) {
+    return <a href="/sign-in">Sign in</a>
+  }
+  return <a href="/dashboard">{session.user.name}</a>
+}
+
+export const getConfig = async () => {
+  return { render: "dynamic" } as const
+}
+```

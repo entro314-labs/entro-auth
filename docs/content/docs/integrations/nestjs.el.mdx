@@ -1,0 +1,101 @@
+---
+icon: integrationsNestJS
+sidebarTitle: "NestJS"
+title: Ενσωμάτωση με NestJS
+description: Ενσωματώστε το Entro Auth στο NestJS.
+---
+
+<Callout type="warn">
+  Το `@thallesp/nestjs-better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `@entro314labs/entro-auth`.
+</Callout>
+
+Αυτός ο οδηγός σας δείχνει πώς να ενσωματώσετε το Entro Auth στο [NestJS](https://nestjs.com/).
+
+Πριν ξεκινήσετε, βεβαιωθείτε ότι έχετε ρυθμίσει ένα instance του Entro Auth. Αν δεν το έχετε κάνει ακόμη, δείτε την [εγκατάσταση](/docs/installation).
+
+<Callout type="info">
+  Η ενσωμάτωση με το NestJS **συντηρείται από την κοινότητα**. Αν αντιμετωπίσετε προβλήματα, αναφέρετέ τα στο [nestjs-better-auth](https://github.com/ThallesP/nestjs-better-auth).
+</Callout>
+
+## Εγκατάσταση \[#installation]
+
+Εγκαταστήστε τη βιβλιοθήκη ενσωμάτωσης για το NestJS:
+
+```package-install
+@thallesp/nestjs-better-auth
+```
+
+## Βασική ρύθμιση \[#basic-setup]
+
+<Callout type="warn">
+  Προς το παρόν η βιβλιοθήκη υποστηρίζει το Fastify σε beta μορφή. Αν αντιμετωπίσετε προβλήματα, ανοίξτε ένα issue στο [nestjs-better-auth](https://github.com/ThallesP/nestjs-better-auth).
+</Callout>
+
+### 1. Απενεργοποίηση του body parser \[#1-disable-body-parser]
+
+Απενεργοποιήστε τον ενσωματωμένο body parser του NestJS, ώστε το Entro Auth να χειρίζεται το ακατέργαστο body του αιτήματος:
+
+```ts title="main.ts"
+import { NestFactory } from "@nestjs/core";
+import { AppModule } from "./app.module";
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, {
+    bodyParser: false, // Required for Entro Auth
+  });
+  await app.listen(process.env.PORT ?? 3000);
+}
+bootstrap();
+```
+
+### 2. Import του AuthModule \[#2-import-authmodule]
+
+Κάντε import το `AuthModule` στο root module σας:
+
+```ts title="app.module.ts"
+import { Module } from '@nestjs/common';
+import { AuthModule } from '@thallesp/nestjs-better-auth';
+import { auth } from "./auth"; // Your Entro Auth instance
+
+@Module({
+  imports: [
+    AuthModule.forRoot({ auth }),
+  ],
+})
+export class AppModule {}
+```
+
+### 3. Προστασία διαδρομών \[#3-route-protection]
+
+**Καθολικά από προεπιλογή**: Αυτό το module καταχωρίζει καθολικά ένα `AuthGuard`. Όλες οι διαδρομές προστατεύονται, εκτός αν επιτρέψετε ρητά την πρόσβαση.
+
+Χρησιμοποιήστε τον decorator `Session` για πρόσβαση στη συνεδρία του χρήστη:
+
+```ts title="user.controller.ts"
+import { Controller, Get } from '@nestjs/common';
+import { Session, UserSession, AllowAnonymous, OptionalAuth } from '@thallesp/nestjs-better-auth';
+
+@Controller('users')
+export class UserController {
+  @Get('me')
+  async getProfile(@Session() session: UserSession) {
+    return { user: session.user };
+  }
+
+  @Get('public')
+  @AllowAnonymous() // Allow anonymous access
+  async getPublic() {
+    return { message: 'Public route' };
+  }
+
+  @Get('optional')
+  @OptionalAuth() // Authentication is optional
+  async getOptional(@Session() session: UserSession) {
+    return { authenticated: !!session };
+  }
+}
+```
+
+## Πλήρης τεκμηρίωση \[#full-documentation]
+
+Για αναλυτική τεκμηρίωση που καλύπτει decorators, hooks, global guards και προχωρημένες ρυθμίσεις, επισκεφθείτε το [αποθετήριο nestjs-better-auth](https://github.com/thallesp/nestjs-better-auth).

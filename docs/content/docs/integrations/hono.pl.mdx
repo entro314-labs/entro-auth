@@ -1,0 +1,183 @@
+---
+icon: integrationsHono
+sidebarTitle: "Hono"
+title: Integracja z Hono
+description: Zintegruj Entro Auth z Hono.
+---
+
+Zarówno Hono, jak i Entro Auth używają standardowych webowych API `Request` i `Response`, więc możesz podłączyć Entro Auth bezpośrednio w aplikacji Hono, bez adaptera.
+
+Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. Jeśli nie, skorzystaj z [przewodnika instalacji](/docs/installation).
+
+## Konfiguracja \[#setup]
+
+### Utwórz aplikację Hono \[#create-a-hono-app]
+
+Jeśli zaczynasz nowy projekt, utwórz aplikację Hono i wybierz szablon dla swojego środowiska uruchomieniowego lub platformy:
+
+```package-install
+npx create-hono@latest
+```
+
+Jeśli masz już aplikację Hono, możesz pominąć ten krok. Dostępne szablony i opcje opisuje [dokumentacja create-hono](https://hono.dev/docs/guides/create-hono), a konfigurację i wdrożenie dla poszczególnych środowisk uruchomieniowych – [przewodniki Getting Started](https://hono.dev/docs/getting-started/basic) Hono.
+
+### Podłącz handler auth \[#mount-the-auth-handler]
+
+Dodaj wyróżnioną trasę do swojej istniejącej aplikacji Hono:
+
+```ts title="src/index.ts"
+import { Hono } from "hono";
+import { auth } from "./auth";
+
+const app = new Hono();
+
+app.all("/api/auth/*", (c) => auth.handler(c.req.raw)); // [!code highlight]
+
+export default app;
+```
+
+To wszystko, czego potrzebujesz, aby połączyć Entro Auth z Hono!
+
+Jeśli używasz innego środowiska uruchomieniowego, zachowaj swój dotychczasowy punkt wejścia i dodaj tę samą trasę `app.all()`.
+
+`app.all()` przekazuje do Entro Auth każdą metodę HTTP, używając surowego, standardowego webowego `Request` z `c.req.raw`. Entro Auth sprawdza metodę i zwraca `Response`, który Hono wysyła bezpośrednio. Zarejestruj trasę auth przed każdą trasą catch-all, która mogłaby obsłużyć żądanie wcześniej.
+
+<Callout type="info">
+  Wynikowa trasa Hono musi odpowiadać `basePath` twojego Entro Auth, który
+  domyślnie wynosi `/api/auth`. Jeśli twoja aplikacja używa już
+  `new Hono().basePath("/api")`, podłącz Entro Auth pod `/auth/*`:
+
+  ```ts
+  const app = new Hono().basePath("/api");
+
+  app.all("/auth/*", (c) => auth.handler(c.req.raw));
+  ```
+</Callout>
+
+### Dodatkowa konfiguracja \[#additional-configuration]
+
+#### Cloudflare Workers \[#cloudflare-workers]
+
+Konfigurację Workers, której potrzebuje Entro Auth, opisuje [przewodnik po Cloudflare](/docs/guides/cloudflare).
+
+## CORS \[#cors]
+
+Aby zezwolić na żądania uwierzytelniania z innych originów, zarejestruj [middleware CORS](https://hono.dev/docs/middleware/builtin/cors) Hono przed trasą Entro Auth:
+
+```ts title="src/index.ts"
+import { Hono } from "hono";
+import { cors } from "hono/cors"; // [!code highlight]
+import { auth } from "./auth";
+
+const app = new Hono();
+
+app.use( // [!code highlight]
+	"/api/auth/*", // [!code highlight]
+	cors({ // [!code highlight]
+		origin: "http://localhost:3001", // [!code highlight]
+		credentials: true, // [!code highlight]
+	}), // [!code highlight]
+); // [!code highlight]
+
+app.all("/api/auth/*", (c) => auth.handler(c.req.raw));
+
+export default app;
+```
+
+Dodaj ten sam origin do konfiguracji `trustedOrigins` w Entro Auth:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+	trustedOrigins: ["http://localhost:3001"], // [!code highlight]
+});
+```
+
+Gdy włączone jest `credentials`, skonfiguruj jawny origin CORS zamiast `*` i dodaj ten sam origin do `trustedOrigins` w Entro Auth. Zachowanie plików cookie między domenami i subdomenami opisuje strona [Pliki cookie](/docs/concepts/cookies).
+
+## Middleware \[#middleware]
+
+Możesz też użyć własnego middleware, aby udostępnić bieżącą sesję przez kontekst Hono:
+
+```ts title="src/session-middleware.ts"
+import { createMiddleware } from "hono/factory";
+import { auth } from "./auth";
+
+type Env = {
+	Variables: {
+		session: typeof auth.$Infer.Session | null;
+	};
+};
+
+export const sessionMiddleware = createMiddleware<Env>(async (c, next) => {
+	const session = await auth.api.getSession({
+		headers: c.req.raw.headers,
+	});
+
+	c.set("session", session);
+
+	await next();
+});
+```
+
+Dodaj middleware do każdej trasy, która potrzebuje dostępu do bieżącej sesji:
+
+```ts title="src/index.ts"
+import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { sessionMiddleware } from "./session-middleware";
+
+const app = new Hono();
+
+app.get("/hello", sessionMiddleware, (c) => {
+	const session = c.get("session");
+
+	if (!session) {
+		throw new HTTPException(401);
+	}
+
+	return c.json({ message: `Hello, ${session.user.name}.` });
+});
+
+export default app;
+```
+
+Ten przykład stosuje middleware do pojedynczej trasy. Inne wzorce opisuje [przewodnik po middleware](https://hono.dev/docs/guides/middleware) Hono.
+
+## Hono RPC \[#hono-rpc]
+
+Klient Entro Auth domyślnie używa `credentials: "include"`. Jeśli wywołujesz uwierzytelnione trasy Hono z innego originu przez Hono RPC, skonfiguruj klienta RPC tak, aby również dołączał dane uwierzytelniające (credentials):
+
+<Tabs items={["Client", "Server"]}>
+  <Tab value="Client">
+    ```ts title="src/client.ts"
+    import { hc } from "hono/client";
+    import type { AppType } from "./server";
+
+    const client = hc<AppType>("http://localhost:8787", {
+        init: { // [!code highlight]
+            credentials: "include", // [!code highlight]
+        }, // [!code highlight]
+    });
+
+    const response = await client.hello.$get();
+    ```
+  </Tab>
+
+  <Tab value="Server">
+    ```ts title="src/server.ts"
+    import { Hono } from "hono";
+
+    // Assume this route requires an authenticated session. // [!code highlight]
+    const app = new Hono().get("/hello", (c) => {
+        return c.json({ message: "Hello!" });
+    });
+
+    export type AppType = typeof app;
+    export default app;
+    ```
+  </Tab>
+</Tabs>
+
+Ta konfiguracja jest potrzebna tylko dla żądań z innych originów. Więcej informacji znajdziesz w [przewodniku po plikach cookie w RPC](https://hono.dev/docs/guides/rpc#cookies) Hono.

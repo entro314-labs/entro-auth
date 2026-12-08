@@ -1,0 +1,143 @@
+---
+icon: integrationsNitro
+sidebarTitle: "Nitro"
+title: Integracja z Nitro
+description: Zintegruj Entro Auth z Nitro.
+---
+
+Entro Auth możesz zintegrować ze swoją [aplikacją Nitro](https://nitro.build/) (frameworkiem open source do budowania serwerów webowych).
+
+Ten przewodnik pomoże ci zintegrować Entro Auth z aplikacją Nitro w kilku prostych krokach.
+
+## Utwórz nową aplikację Nitro \[#create-a-new-nitro-application]
+
+Zacznij od wygenerowania szkieletu nowej aplikacji Nitro poniższym poleceniem:
+
+```bash title="Terminal"
+npx create-nitro-app
+```
+
+To polecenie utworzy katalog `nitro-app` i zainstaluje wszystkie zależności. Teraz możesz otworzyć katalog `nitro-app` w edytorze kodu.
+
+### Konfiguracja bazy danych \[#database-setup]
+
+<Callout>
+  Ten przewodnik używa SQLite przez `better-sqlite3` z wbudowanym adapterem Kysely Entro Auth. SQLite w lokalnym pliku nie nadaje się na produkcję: tam użyj produkcyjnej bazy danych, takiej jak PostgreSQL. Zobacz [Adaptery](/docs/adapters/postgresql).
+</Callout>
+
+Zainstaluj sterownik SQLite:
+
+```package-install
+better-sqlite3
+```
+
+### Zainstaluj i skonfiguruj Entro Auth \[#install--configure-entro-auth]
+
+Wykonaj kroki 1 i 2 z [przewodnika instalacji](/docs/installation), aby zainstalować Entro Auth w aplikacji Nitro i ustawić zmienne środowiskowe.
+
+Następnie utwórz instancję Entro Auth w pliku `server/utils/auth.ts`.
+
+```ts title="server/utils/auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import Database from "better-sqlite3";
+
+export default entroAuth({
+  database: new Database("database.sqlite"),
+  emailAndPassword: { enabled: true },
+});
+```
+
+### Utwórz tabele w bazie danych \[#create-the-database-tables]
+
+Użyj CLI Entro Auth, aby utworzyć tabele, których potrzebuje Entro Auth:
+
+```bash title="Terminal"
+npx @entro314labs/entro-auth-cli@latest migrate --config server/utils/auth.ts
+```
+
+<Callout>
+  Flaga `--config` wskazuje ścieżkę do pliku, w którym utworzyłeś instancję Entro Auth.
+</Callout>
+
+## Podłącz handler \[#mount-the-handler]
+
+Teraz możesz podłączyć handler Entro Auth w aplikacji Nitro. W tym celu dodaj następujący kod do pliku `server/api/auth/[...all].ts`:
+
+```ts title="server/api/auth/[...all].ts"
+import auth from "~/server/utils/auth";
+
+export default auth;
+```
+
+<Callout>
+  To jest trasa [catch-all](https://nitro.build/guide/routing#catch-all-route), która obsłuży wszystkie żądania do `/api/auth/*`.
+</Callout>
+
+### CORS \[#cors]
+
+CORS dla aplikacji Nitro możesz skonfigurować za pomocą [reguły trasy](https://nitro.build/docs/routing#cors) w `nitro.config.ts`:
+
+```ts title="nitro.config.ts"
+import { defineConfig } from "nitro";
+
+export default defineConfig({
+  routeRules: {
+    "/api/auth/**": {
+      cors: {
+        origin: ["http://localhost:3000"],
+        credentials: true,
+      },
+    },
+  },
+});
+```
+
+<Callout>
+  Jeśli używasz sesji opartych na plikach cookie, ustaw `credentials: true` i wpisz w `origin` dokładne originy swojego frontendu. Originu z symbolem wieloznacznym (`cors: true`) nie można łączyć z credentials. Jeśli używasz wyłącznie tokenów bearer, `credentials` nie jest wymagane. Dbaj o to, aby konfiguracja była zgodna z twoją aplikacją frontendową.
+</Callout>
+
+Więcej o CORS przeczytasz w [dokumentacji Nitro](https://nitro.build/docs/routing#cors).
+
+### Ochrona tras (guard) i middleware \[#auth-guardmiddleware]
+
+Możesz dodać do aplikacji Nitro mechanizm ochrony (auth guard), który zabezpieczy trasy wymagające uwierzytelnienia. W tym celu utwórz nowy plik `server/utils/require-auth.ts` i dodaj do niego następujący kod:
+
+```ts title="server/utils/require-auth.ts"
+import { defineHandler, HTTPError } from "nitro";
+import auth from "~/server/utils/auth.ts";
+
+/**
+ * Middleware used to require authentication for a route.
+ *
+ * Can be extended to check for specific roles or permissions.
+ */
+export default defineHandler(async (event) => {
+  const session = await auth.api.getSession({
+    headers: event.req.headers,
+  });
+
+  if (!session) {
+    throw HTTPError.status(401, "Unauthorized");
+  }
+
+  // You can save the session to the event context for later use
+  event.context.auth = session;
+});
+
+```
+
+Teraz możesz użyć [handlera zdarzeń w składni obiektowej](https://h3.dev/guide/basics/handler#object-syntax), aby zastosować middleware do wybranych tras:
+
+```ts title="server/api/secret.get.ts"
+import { defineHandler } from "nitro";
+import requireAuth from "~/server/utils/require-auth.ts";
+
+export default defineHandler({
+  middleware: [requireAuth],
+  handler: () =>
+    Response.json(
+      { message: "Secret data" },
+      { status: 201, statusText: "Secret data" },
+    ),
+});
+```

@@ -1,0 +1,336 @@
+---
+icon: infrastructurePluginsAuditLogs
+title: Logi audytu
+description: Śledź i przeszukuj zdarzenia uwierzytelniania w całej aplikacji dzięki automatycznym logom audytu.
+---
+
+Entro Auth Infrastructure automatycznie zbiera logi audytu zdarzeń uwierzytelniania w twojej aplikacji. Po dodaniu wtyczki `dash()` zdarzenia są śledzone bez żadnej dodatkowej konfiguracji.
+
+## Jak zbierane są logi audytu \[#how-audit-logs-are-collected]
+
+Wtyczka `dash()` podpina się pod instancję Entro Auth i automatycznie zapisuje zdarzenia w chwili, gdy zachodzą. Nie musisz niczego instrumentować ręcznie — rejestracje, logowania, zmiany hasła i inne zdarzenia są zapisywane same.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { dash } from "@entro314labs/entro-auth-infra";
+
+export const auth = entroAuth({
+  plugins: [
+    dash(),
+  ],
+});
+```
+
+To wszystko. Gdy wtyczka `dash()` jest aktywna, logi audytu są zbierane automatycznie.
+
+## Śledzone zdarzenia \[#tracked-events]
+
+<Tabs items={["User", "Session", "Account", "Verification", "Organization", "Security"]}>
+  <Tab value="User">
+    | Zdarzenie                  | Kiedy występuje                                       |
+    | -------------------------- | ----------------------------------------------------- |
+    | `user_created`             | Rejestracja nowego użytkownika                        |
+    | `profile_updated`          | Użytkownik aktualizuje swój profil                    |
+    | `profile_image_updated`    | Użytkownik zmienia awatar                             |
+    | `email_verified`           | Zakończono weryfikację adresu e-mail                  |
+    | `email_changed`            | Zmieniono adres e-mail użytkownika                    |
+    | `user_banned`              | Użytkownik zostaje zablokowany                        |
+    | `user_unbanned`            | Użytkownik zostaje odblokowany                        |
+    | `user_role_updated`        | Zmieniono rolę użytkownika na poziomie aplikacji      |
+    | `user_deleted`             | Usunięto konto użytkownika                            |
+    | `anonymous_user_converted` | Anonimowy gość został powiązany ze stałym kontem      |
+    | `two_factor_enabled`       | Włączono uwierzytelnianie dwuskładnikowe              |
+    | `two_factor_disabled`      | Wyłączono uwierzytelnianie dwuskładnikowe             |
+    | `two_factor_verified`      | Weryfikacja dwuskładnikowa zakończyła się powodzeniem |
+  </Tab>
+
+  <Tab value="Session">
+    | Zdarzenie                   | Kiedy występuje                                       |
+    | --------------------------- | ----------------------------------------------------- |
+    | `user_signed_in`            | Udane logowanie                                       |
+    | `user_signed_out`           | Użytkownik się wylogowuje                             |
+    | `user_sign_in_failed`       | Nieudana próba logowania                              |
+    | `session_created`           | Utworzono nową sesję                                  |
+    | `session_revoked`           | Unieważniono pojedynczą sesję                         |
+    | `all_sessions_revoked`      | Unieważniono wszystkie sesje                          |
+    | `user_impersonated`         | Administrator zaczyna podszywać się pod użytkownika   |
+    | `user_impersonated_stopped` | Administrator przestaje podszywać się pod użytkownika |
+  </Tab>
+
+  <Tab value="Account">
+    | Zdarzenie          | Kiedy występuje                 |
+    | ------------------ | ------------------------------- |
+    | `account_linked`   | Powiązano konto społecznościowe |
+    | `account_unlinked` | Odłączono konto społecznościowe |
+    | `password_changed` | Zaktualizowano hasło            |
+  </Tab>
+
+  <Tab value="Verification">
+    | Zdarzenie                  | Kiedy występuje              |
+    | -------------------------- | ---------------------------- |
+    | `password_reset_requested` | Rozpoczęto reset hasła       |
+    | `password_reset_completed` | Zakończono reset hasła       |
+    | `email_verification_sent`  | Wysłano e-mail weryfikacyjny |
+  </Tab>
+
+  <Tab value="Organization">
+    Śledzone, gdy używasz [wtyczki organizacji](/docs/plugins/organization).
+
+    | Zdarzenie                             | Kiedy występuje                  |
+    | ------------------------------------- | -------------------------------- |
+    | `organization_created`                | Utworzono nową organizację       |
+    | `organization_updated`                | Zmieniono ustawienia organizacji |
+    | `organization_deleted`                | Usunięto organizację             |
+    | `organization_member_added`           | Dodano członka do organizacji    |
+    | `organization_member_removed`         | Usunięto członka z organizacji   |
+    | `organization_member_role_updated`    | Zmieniono rolę członka           |
+    | `organization_member_invited`         | Wysłano zaproszenie              |
+    | `organization_member_invite_accepted` | Zaakceptowano zaproszenie        |
+    | `organization_member_invite_rejected` | Odrzucono zaproszenie            |
+    | `organization_member_invite_canceled` | Anulowano zaproszenie            |
+    | `organization_team_created`           | Utworzono zespół                 |
+    | `organization_team_updated`           | Zaktualizowano zespół            |
+    | `organization_team_deleted`           | Usunięto zespół                  |
+    | `organization_team_member_added`      | Dodano członka do zespołu        |
+    | `organization_team_member_removed`    | Usunięto członka z zespołu       |
+  </Tab>
+
+  <Tab value="Security">
+    Śledzone, gdy używasz wtyczki [Sentinel](/docs/infrastructure/plugins/sentinel).
+
+    | Zdarzenie         | Kiedy występuje                                                                                                                                                                 |
+    | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | `security_check`  | Jedno zdarzenie na każdą chronioną akcję użytkownika. `eventData.outcome` ma wartość `passed`, `challenged` lub `blocked`. Zawiera `evaluatedChecks`, `triggeredBy` i `reason`. |
+    | `security_signal` | Informacyjny szczegół wykrycia dla widoku Security w panelu. Nie wlicza się do wykorzystania funkcji bezpieczeństwa.                                                            |
+  </Tab>
+</Tabs>
+
+## Pobieranie logów audytu \[#fetching-audit-logs]
+
+### Konfiguracja klienta \[#client-setup]
+
+Dodaj `dashClient()` do klienta auth:
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { dashClient } from "@entro314labs/entro-auth-infra/client";
+
+export const authClient = createAuthClient({
+  plugins: [dashClient()],
+});
+```
+
+### Pobieranie logów audytu bieżącego użytkownika \[#get-current-users-audit-logs]
+
+Zwraca zdarzenia audytu **bieżącego użytkownika**. Używaj tego do pokazywania aktywności użytkownikom końcowym oraz w widokach organizacji, w których wywołujący jest zwykłym członkiem.
+
+#### Parametry zapytania \[#query-parameters]
+
+| Parametr         | Typ      | Opis                                               |
+| ---------------- | -------- | -------------------------------------------------- |
+| `limit`          | `number` | Liczba wyników na stronę (maks. 100, domyślnie 50) |
+| `offset`         | `number` | Przesunięcie paginacji (domyślnie 0)               |
+| `organizationId` | `string` | Filtr według organizacji                           |
+| `identifier`     | `string` | Filtr według identyfikatora                        |
+| `eventType`      | `string` | Filtr według typu zdarzenia                        |
+| `userId`         | `string` | Filtr według ID użytkownika                        |
+| `user`           | `object` | Obiekt użytkownika z ID                            |
+| `session`        | `object` | Obiekt sesji z użytkownikiem                       |
+
+#### Podstawowe zapytanie \[#basic-query]
+
+```ts
+const session = await authClient.getSession();
+
+const logs = await authClient.dash.getAuditLogs({
+  session: session.data,
+  limit: 50,
+  offset: 0,
+});
+
+logs.data?.events;  // Array of audit log events
+logs.data?.total;   // Total count
+logs.data?.limit;   // Page size
+logs.data?.offset;  // Current offset
+```
+
+#### Filtrowanie według typu zdarzenia \[#filter-by-event-type]
+
+Zwraca logi audytu logowań bieżącego użytkownika.
+
+```ts
+const signIns = await authClient.dash.getAuditLogs({
+  session: session.data,
+  eventType: "user_signed_in",
+});
+```
+
+#### Filtrowanie według organizacji \[#filter-by-organization]
+
+Zwraca logi audytu bieżącego użytkownika ograniczone do wskazanej organizacji.
+
+```ts
+const orgLogs = await authClient.dash.getAuditLogs({
+  session: session.data,
+  organizationId: "org_123",
+});
+```
+
+#### Łączenie filtrów \[#combined-filters]
+
+Możesz łączyć filtry, aby zawęzić wyniki (np. wszystkie zdarzenia logowania bieżącego użytkownika w konkretnej organizacji).
+
+```ts
+const orgSignIns = await authClient.dash.getAuditLogs({
+  session: session.data,
+  organizationId: "org_123",
+  eventType: "user_signed_in",
+});
+```
+
+Możesz też ograniczyć wyniki do konkretnego identyfikatora (np. wszystkie zdarzenia bieżącego użytkownika dla konkretnej organizacji i adresu e-mail).
+
+```ts
+const orgSignIns = await authClient.dash.getAuditLogs({
+  session: session.data,
+  organizationId: "org_123",
+  identifier: "user@example.com",
+});
+```
+
+> **Uwaga**: identyfikator to unikalna wartość zdarzenia, na przykład adres e-mail, nazwa użytkownika itp.
+
+#### Paginacja \[#pagination]
+
+Wyniki są stronicowane. Jeśli potrzebujesz więcej niż jednej strony, przechodź przez kolejne strony wyników za pomocą parametrów `limit` i `offset`:
+
+```ts
+async function fetchAllUserAuditLogEvents(session: unknown) {
+  const limit = 100;
+  let offset = 0;
+  const allEvents = [];
+
+  while (true) {
+    const result = await authClient.dash.getAuditLogs({
+      session: session.data,
+      limit,
+      offset,
+    });
+    
+    const events = result.data?.events ?? [];
+    allEvents.push(...events);
+
+    if (events.length < limit) break;
+    offset += limit;
+  }
+
+  return allEvents;
+}
+```
+
+### Pobieranie wszystkich logów audytu \[#get-all-audit-logs]
+
+Zwraca wszystkie zdarzenia audytu z organizacji, w których bieżący użytkownik ma dostęp **admin** lub **owner**. Używaj tego w panelach administracyjnych, które pokazują aktywność we wszystkich zarządzanych przez ciebie organizacjach.
+Musisz używać [wtyczki organizacji](/docs/plugins/organization), aby można było sprawdzić role członków.
+
+#### Parametry zapytania \[#query-parameters-1]
+
+| Parametr         | Typ      | Opis                                                                                                                         |
+| ---------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `limit`          | `number` | Liczba wyników na stronę (maks. `100`, domyślnie `50`)                                                                       |
+| `offset`         | `number` | Przesunięcie paginacji (domyślnie `0`)                                                                                       |
+| `organizationId` | `string` | Ogranicza wyniki do jednej organizacji (musisz być jej właścicielem lub administratorem)                                     |
+| `userId`         | `string` | Ogranicza wyniki do aktywności jednego użytkownika w organizacjach, którymi administrujesz jako właściciel lub administrator |
+| `eventType`      | `string` | Filtr według typu zdarzenia                                                                                                  |
+| `identifier`     | `string` | Dopasowuje `eventData.identifier` (tożsamość aktora w zakresie organizacji)                                                  |
+| `session`        | `object` | Obiekt sesji z użytkownikiem                                                                                                 |
+
+#### Podstawowe zapytanie \[#basic-query-1]
+
+```ts
+const session = await authClient.getSession();
+
+const activity = await authClient.dash.getAllAuditLogs({
+  session: session.data,
+  limit: 50,
+  offset: 0,
+});
+
+activity.data?.events;
+activity.data?.total;
+activity.data?.limit;
+activity.data?.offset;
+```
+
+#### Filtrowanie według organizacji \[#filter-by-organization-1]
+
+Zwraca wszystkie zdarzenia audytu wskazanej organizacji:
+
+```ts
+const orgActivity = await authClient.dash.getAllAuditLogs({
+  session: session.data,
+  organizationId: "org_123",
+});
+```
+
+#### Filtrowanie według użytkownika \[#filter-by-user]
+
+Zwraca wszystkie zdarzenia audytu wskazanego użytkownika we wszystkich organizacjach:
+
+```ts
+const userActivity = await authClient.dash.getAllAuditLogs({
+  session: session.data,
+  userId: "user_456",
+});
+```
+
+#### Filtrowanie według typu zdarzenia \[#filter-by-event-type-1]
+
+Zwraca wszystkie zdarzenia audytu danego typu ze wszystkich organizacji:
+
+```ts
+const events = await authClient.dash.getAllAuditLogs({
+  session: session.data,
+  eventType: "organization_member_invited",
+});
+```
+
+#### Łączenie filtrów \[#combined-filters-1]
+
+Możesz łączyć filtry, aby zawęzić wyniki (np. wszystkie zdarzenia audytu danego typu w konkretnej organizacji).
+
+```ts
+const orgEvents = await authClient.dash.getAllAuditLogs({
+  session: session.data,
+  organizationId: "org_123",
+  eventType: "organization_member_invited",
+});
+```
+
+#### Paginacja \[#pagination-1]
+
+Wyniki są stronicowane. Jeśli potrzebujesz więcej niż jednej strony, przechodź przez kolejne strony wyników za pomocą parametrów `limit` i `offset`:
+
+```ts
+async function fetchAllAuditLogs(session: unknown) {
+  const limit = 100;
+  let offset = 0;
+  const allEvents = [];
+
+  while (true) {
+    const result = await authClient.dash.getAllAuditLogs({
+      session: session.data,
+      limit,
+      offset,
+    });
+    
+    const events = result.data?.events ?? [];
+    allEvents.push(...events);
+
+    if (events.length < limit) break;
+    offset += limit;
+  }
+
+  return allEvents;
+}
+```

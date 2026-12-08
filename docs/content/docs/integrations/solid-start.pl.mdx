@@ -1,0 +1,19 @@
+---
+icon: integrationsSolidStart
+sidebarTitle: "SolidStart"
+title: Integracja z SolidStart
+description: Zintegruj Entro Auth z SolidStart.
+---
+
+Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. Jeśli jeszcze tego nie zrobiłeś, zajrzyj do [instalacji](/docs/installation).
+
+### Podłącz handler \[#mount-the-handler]
+
+Musisz podłączyć handler do serwera SolidStart. Umieść poniższy kod w pliku `[...auth].ts` w folderze `/routes/api/auth`.
+
+```ts title="[...auth].ts"
+import { auth } from "~/lib/auth";
+import { toSolidStartHandler } from "@entro314labs/entro-auth/solid-start";
+
+export const { GET, POST } = toSolidStartHandler(auth);
+```

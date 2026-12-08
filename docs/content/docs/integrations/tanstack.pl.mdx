@@ -1,0 +1,293 @@
+---
+icon: integrationsTanStack
+sidebarTitle: "TanStack Start"
+title: Integracja z TanStack Start
+description: Zintegruj Entro Auth z TanStack Start.
+---
+
+Ten przewodnik po integracji zakłada, że używasz TanStack Start.
+
+Zanim zaczniesz, upewnij się, że masz skonfigurowaną instancję Entro Auth. Jeśli jeszcze jej nie masz, zajrzyj do [instalacji](/docs/installation).
+
+## Szybki start \[#quick-start]
+
+Nowy projekt TanStack Start ze zintegrowanym Entro Auth utworzysz poniższym poleceniem. To CLI tworzy projekt z instancją auth skonfigurowaną z wtyczką i z podłączonymi handlerami.
+
+```package-install
+npm create @tanstack/start
+
+◇  What add-ons would you like for your project?
+│  Entro Auth
+```
+
+## Użycie \[#usage]
+
+### Podepnij handler \[#mount-the-handler]
+
+Handler trzeba podłączyć pod endpoint API / Server Route w TanStack.
+Utwórz nowy plik: `/src/routes/api/auth/$.ts`
+
+```ts title="src/routes/api/auth/$.ts"
+import { auth } from '@/lib/auth'
+import { createFileRoute } from '@tanstack/react-router'
+
+export const Route = createFileRoute('/api/auth/$')({
+    server: {
+        handlers: {
+            GET: async ({ request }:{ request: Request }) => {
+                return await auth.handler(request)
+            },
+            POST: async ({ request }:{ request: Request }) => {
+                return await auth.handler(request)
+            },
+        },
+    },
+})
+```
+
+### Wskazówki \[#usage-tips]
+
+* Do obsługi uwierzytelniania zalecamy SDK klienta lub `authClient`, a nie Server Actions z `auth.api`.
+* Gdy na serwerze wywołujesz funkcje, które muszą ustawić pliki cookie (np. `signOut`), w TanStack Start musisz obsłużyć ustawianie plików cookie. Entro Auth udostępnia wtyczkę `tanstackStartCookies`, która robi to automatycznie.
+
+<Tabs items={["React", "Solid"]}>
+  <Tab value="React">
+    ```ts title="src/lib/auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { tanstackStartCookies } from "@entro314labs/entro-auth/tanstack-start";
+
+    export const auth = entroAuth({
+        //...your config
+        plugins: [tanstackStartCookies()] // make sure this is the last plugin in the array
+    })
+    ```
+
+    Teraz, gdy wywołasz funkcje ustawiające pliki cookie, zostaną one ustawione automatycznie przez mechanizm obsługi cookie w TanStack Start.
+
+    ```ts title="src/lib/auth.functions.ts"
+    import { createServerFn } from "@tanstack/react-start";
+    import { getRequestHeaders } from "@tanstack/react-start/server";
+    import { auth } from "@/lib/auth"
+
+    export const signOut = createServerFn({ method: "POST" }).handler(async () => {
+        await auth.api.signOut({
+            headers: getRequestHeaders()
+        })
+    })
+    ```
+  </Tab>
+
+  <Tab value="Solid">
+    ```ts title="src/lib/auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { tanstackStartCookies } from "@entro314labs/entro-auth/tanstack-start/solid";
+
+    export const auth = entroAuth({
+        //...your config
+        plugins: [tanstackStartCookies()] // make sure this is the last plugin in the array
+    })
+    ```
+
+    Teraz, gdy wywołasz funkcje ustawiające pliki cookie, zostaną one ustawione automatycznie przez mechanizm obsługi cookie w TanStack Start.
+
+    ```ts title="src/lib/auth.functions.ts"
+    import { createServerFn } from "@tanstack/solid-start";
+    import { getRequestHeaders } from "@tanstack/solid-start/server";
+    import { auth } from "@/lib/auth"
+
+    export const signOut = createServerFn({ method: "POST" }).handler(async () => {
+        await auth.api.signOut({
+            headers: getRequestHeaders()
+        })
+    })
+    ```
+  </Tab>
+</Tabs>
+
+### Ochrona zasobów \[#protecting-resources]
+
+Aby chronić zasoby wymagające uwierzytelnienia, użyj `beforeLoad` z funkcją serwerową. Dzięki temu uwierzytelnienie jest sprawdzane przy każdej nawigacji, także przy nawigacji po stronie klienta przez komponenty `<Link>`.
+
+Najpierw utwórz po stronie serwera funkcje pomocnicze, które sprawdzają sesję:
+
+```ts title="src/lib/auth.functions.ts"
+import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeaders } from "@tanstack/react-start/server";
+import { auth } from "@/lib/auth";
+
+export const getSession = createServerFn({ method: "GET" }).handler(async () => {
+    const headers = getRequestHeaders();
+    const session = await auth.api.getSession({ headers });
+
+    return session;
+});
+
+export const ensureSession = createServerFn({ method: "GET" }).handler(async () => {
+    const headers = getRequestHeaders();
+    const session = await auth.api.getSession({ headers });
+
+    if (!session) {
+        throw new Error("Unauthorized");
+    }
+
+    return session;
+});
+```
+
+#### Ochrona tras \[#protecting-routes]
+
+Użyj `beforeLoad` w definicjach tras:
+
+```tsx title="src/routes/dashboard.tsx"
+import { createFileRoute, redirect } from '@tanstack/react-router'
+import { getSession } from '@/lib/auth.functions'
+
+export const Route = createFileRoute('/dashboard')({
+  beforeLoad: async () => {
+    const session = await getSession();
+
+    if (!session) {
+      throw redirect({ to: "/login" });
+    }
+
+    return { user: session.user };
+  },
+  component: Dashboard,
+})
+
+function Dashboard() {
+  const { user } = Route.useRouteContext();
+  
+  return <div>Welcome, {user.name}!</div>
+}
+```
+
+#### Ochrona wielu tras (layout) \[#protecting-multiple-routes-layout]
+
+Aby chronić wiele tras, użyj trasy layoutu bez ścieżki (pathless):
+
+```tsx title="src/routes/_protected.tsx"
+import { createFileRoute, redirect, Outlet } from '@tanstack/react-router'
+import { getSession } from '@/lib/auth.functions'
+
+export const Route = createFileRoute('/_protected')({
+  beforeLoad: async ({ location }) => {
+    const session = await getSession();
+
+    if (!session) {
+      throw redirect({
+        to: "/login",
+        search: { redirect: location.href },
+      });
+    }
+
+    return { user: session.user };
+  },
+  component: () => <Outlet />,
+})
+```
+
+Następnie zagnieźdź chronione trasy pod `_protected`:
+
+<Files>
+  <Folder name="src" defaultOpen>
+    <Folder name="routes" defaultOpen>
+      <Folder name="_protected" defaultOpen>
+        <File name="dashboard.tsx" />
+
+        <File name="settings.tsx" />
+      </Folder>
+
+      <File name="_protected.tsx" />
+
+      <File name="login.tsx" />
+    </Folder>
+  </Folder>
+</Files>
+
+#### Ochrona funkcji serwerowych \[#protecting-server-functions]
+
+Do ochrony funkcji serwerowych użyj funkcji pomocniczej `ensureSession`:
+
+```ts title="src/lib/posts.functions.ts"
+import { createServerFn } from "@tanstack/react-start";
+import { ensureSession } from "./auth.functions";
+
+export const createPost = createServerFn({ method: "POST" })
+  .inputValidator((data: { title: string }) => data)
+  .handler(async ({ data }) => {
+    const session = await ensureSession();
+    const post = await db.posts.create({
+      title: data.title,
+      authorId: session.user.id,
+    });
+    
+    return post;
+  });
+```
+
+## Pakiet integracyjny \[#the-integration-package]
+
+`@entro314labs/entro-auth-tanstack-start` dodaje do powyższego dwie rzeczy: handlery trasy auth dla serwera, który tworzy instancję auth dla każdego żądania, oraz token sesji do wywoływania innego API, zarówno podczas renderowania strony na serwerze, jak i w przeglądarce.
+
+```package-install
+@entro314labs/entro-auth-tanstack-start
+```
+
+Oba przyjmują funkcję `withAuth`, która wykonuje pracę z instancją auth. Przy jednej instancji dla całego serwera jest to `(run) => run(auth)`. W Cloudflare Workers jest to wartość zwracana przez [`perRequest`](/docs/guides/cloudflare#database-connections).
+
+### Trasa auth \[#the-auth-route]
+
+```ts title="src/routes/api/auth/$.ts"
+import { authHandlers } from "@entro314labs/entro-auth-tanstack-start/server";
+import { createFileRoute } from "@tanstack/react-router";
+import { withAuth } from "@/lib/auth";
+
+export const Route = createFileRoute("/api/auth/$")({
+  server: { handlers: authHandlers(withAuth) },
+});
+```
+
+### Token sesji dla innego API \[#a-session-token-for-another-api]
+
+Gdy twoje dane pochodzą z osobnej usługi, ta usługa nie widzi pliku cookie sesji. [Wtyczka JWT](/docs/plugins/jwt) podpisuje krótkotrwały token, który usługa może zweryfikować. Aplikacja TanStack Start potrzebuje tego tokenu w dwóch miejscach: w przeglądarce i na serwerze, który renderuje pierwszą stronę, a podpisywanie go na serwerze przy każdym wyświetleniu strony za każdym razem kosztuje odwołanie do bazy danych.
+
+`tokenStore` pyta `/token` raz w przeglądarce i przechowuje odpowiedź, w pamięci i w pliku cookie, aż do chwili tuż przed jej wygaśnięciem. `sessionToken` odczytuje token z tego pliku cookie podczas renderowania strony i podpisuje nowy tylko wtedy, gdy żądanie go nie zawiera. Odwiedzający bez pliku cookie sesji nie generuje kosztów po żadnej stronie.
+
+```ts title="src/lib/session-token.ts"
+import { tokenStore } from "@entro314labs/entro-auth-tanstack-start/client";
+import { sessionToken } from "@entro314labs/entro-auth-tanstack-start/server";
+import { createIsomorphicFn } from "@tanstack/react-start";
+import { withAuth } from "@/lib/auth";
+import { authClient } from "@/lib/auth-client";
+
+export const tokens = tokenStore(authClient);
+const serverToken = sessionToken(withAuth);
+
+/** The token to send as `Authorization: Bearer`, or null when nobody is signed in. */
+export const getSessionToken = createIsomorphicFn()
+  .server(() => serverToken())
+  .client(() => tokens.get());
+```
+
+Serwer potrzebuje wtyczki `jwt`, a klient `jwtClient`. Trzymaj `createIsomorphicFn` we własnym pliku: kompilator Start rozdziela kod serwera i przeglądarki w twoim kodzie źródłowym, a nie wewnątrz pakietu.
+
+Wywołaj `tokens.forget()`, gdy użytkownik się zaloguje lub wyloguje, aby następne żądanie zapytało ponownie:
+
+```tsx
+const session = authClient.useSession();
+const userId = session.data?.user.id ?? null;
+
+useEffect(() => {
+  tokens.forget();
+  void queryClient.invalidateQueries();
+}, [userId]);
+```
+
+Na pierwszej stronie po przeładowaniu nic się nie zmieniło, więc pomiń to wykonanie, gdy `tokens.keptSubject()` jest null albo jest równe użytkownikowi, który okazuje się zalogowany.
+
+<Callout type="info">
+  Ten pakiet nie weryfikuje tokenu w pliku cookie, po żadnej stronie. Weryfikuje go API, które go otrzymuje. JavaScript na twojej stronie może odczytać ten plik cookie; mógłby też poprosić `/token` o ten sam token.
+</Callout>
+
+Token przeżywa sesję i użytkownika, dla którego został podpisany, o swój czas życia, domyślnie 15 minut. Zobacz [czego token ci nie mówi](/docs/plugins/jwt#what-a-token-does-not-tell-you).

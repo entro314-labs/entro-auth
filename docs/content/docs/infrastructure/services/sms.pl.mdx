@@ -1,0 +1,235 @@
+---
+icon: infrastructureServicesSMS
+sidebarTitle: "SMS"
+title: Usługa SMS
+description: Entro Auth Infrastructure udostępnia zarządzaną usługę SMS do wysyłania kodów OTP przy weryfikacji numeru telefonu i uwierzytelnianiu dwuskładnikowym. Wysyłaj kody weryfikacyjne bez zarządzania dostawcami SMS.
+---
+
+## Przegląd \[#overview]
+
+Usługa SMS oferuje:
+
+* Gotowe szablony do weryfikacji numeru telefonu, uwierzytelniania dwuskładnikowego i logowania kodem OTP
+* Numery telefonów w formacie E.164
+* Zarządzane dostarczanie
+
+<Callout type="warn">
+  Wywołuj `sendSMS` i `createSMSSender` wyłącznie w kodzie serwera. Uwierzytelniają się one twoim kluczem API Infrastructure. Wysyłka SMS jest przeznaczona wyłącznie do procesów uwierzytelniania.
+</Callout>
+
+## Instalacja \[#installation]
+
+Usługa SMS jest częścią pakietu `@entro314labs/entro-auth-infra`. Zainstaluj pakiet i ustaw `ENTRO_AUTH_API_KEY` zgodnie z opisem w przewodniku [Pierwsze kroki](/docs/infrastructure/getting-started).
+
+```ts
+import { sendSMS } from "@entro314labs/entro-auth-infra";
+```
+
+## Szybki start \[#quick-start]
+
+```ts
+import { sendSMS } from "@entro314labs/entro-auth-infra";
+
+const result = await sendSMS({
+  to: "+1234567890",
+  code: "123456",
+  template: "phone-verification",
+});
+
+if (!result.success) {
+  console.error("Failed to send SMS:", result.error);
+}
+```
+
+Te funkcje pomocnicze zwracają wynik zamiast rzucać wyjątek, gdy dostarczenie się nie powiedzie. Sprawdzaj `result.success`, gdy kod wywołujący musi wiedzieć, czy wiadomość została wysłana.
+
+Aby używać tych samych danych uwierzytelniających w wielu wywołaniach:
+
+```ts
+import { createSMSSender } from "@entro314labs/entro-auth-infra";
+
+const smsSender = createSMSSender({
+  apiKey: process.env.ENTRO_AUTH_API_KEY,
+});
+
+await smsSender.send({
+  to: "+1234567890",
+  code: "123456",
+  template: "two-factor",
+});
+```
+
+## Użycie z Entro Auth \[#use-with-entro-auth]
+
+`dash()` nie wysyła SMS-ów za ciebie. Przekaż `sendSMS` do callbacku wtyczki, który już otrzymuje kod OTP, np. [`phoneNumber.sendOTP`](/docs/plugins/phone-number). Pozostaw `sendOTP` jako `async` i czekaj na wysyłkę przez `await`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { phoneNumber } from "@entro314labs/entro-auth/plugins";
+import { sendSMS } from "@entro314labs/entro-auth-infra";
+
+export const auth = entroAuth({
+  plugins: [
+    phoneNumber({
+      sendOTP: async ({ phoneNumber, code }) => {
+        const result = await sendSMS({
+          to: phoneNumber,
+          code,
+          template: "phone-verification",
+        });
+        if (!result.success) {
+          console.error("Failed to send SMS:", result.error);
+        }
+      },
+    }),
+  ],
+});
+```
+
+<Callout type="info">
+  W środowisku serverless ustaw [`advanced.backgroundTasks.handler`](/docs/reference/options#backgroundtasks) na `waitUntil` swojej platformy. Entro Auth przekazuje wtedy promise z `sendOTP` do handlera, więc odpowiedź HTTP nie czeka na dostarczenie.
+</Callout>
+
+## Dostępne szablony \[#available-templates]
+
+### phone-verification \[#phone-verification]
+
+Wysyła kod do weryfikacji numeru telefonu.
+
+```ts
+await sendSMS({
+  to: "+1234567890",
+  code: "123456",
+  template: "phone-verification",
+});
+```
+
+**Przykładowa wiadomość:**
+
+> Your verification code is 123456. It expires in 10 minutes.
+
+### two-factor \[#two-factor]
+
+Wysyła kod uwierzytelniania dwuskładnikowego.
+
+```ts
+await sendSMS({
+  to: "+1234567890",
+  code: "123456",
+  template: "two-factor",
+});
+```
+
+**Przykładowa wiadomość:**
+
+> Your two-factor authentication code is 123456. Do not share this code with anyone.
+
+### sign-in-otp \[#sign-in-otp]
+
+Wysyła kod jednorazowy do logowania bez hasła.
+
+```ts
+await sendSMS({
+  to: "+1234567890",
+  code: "123456",
+  template: "sign-in-otp",
+});
+```
+
+**Przykładowa wiadomość:**
+
+> Your sign-in code is 123456. It expires in 10 minutes.
+
+### Domyślnie (bez szablonu) \[#default-no-template]
+
+Jeśli nie podasz szablonu, wysyłana jest ogólna wiadomość weryfikacyjna:
+
+```ts
+await sendSMS({
+  to: "+1234567890",
+  code: "123456",
+});
+```
+
+**Przykładowa wiadomość:**
+
+> Your verification code is 123456.
+
+## Format numeru telefonu \[#phone-number-format]
+
+Numery telefonów muszą być w formacie E.164:
+
+```
++[country code][number]
+```
+
+**Przykłady:**
+
+* USA: `+14155551234`
+* Wielka Brytania: `+447911123456`
+* Niemcy: `+4915112345678`
+* Japonia: `+819012345678`
+
+**Częste błędy:**
+
+* Brak prefiksu `+`: `14155551234` ❌
+* Spacje: `+1 415 555 1234` ❌
+* Myślniki: `+1-415-555-1234` ❌
+* Nawiasy: `+1 (415) 555-1234` ❌
+
+## Konfiguracja \[#configuration]
+
+| Opcja        | Typ      | Opis                                                                                                             |
+| ------------ | -------- | ---------------------------------------------------------------------------------------------------------------- |
+| `apiKey`     | `string` | Twój klucz API. Domyślnie używana jest wartość `ENTRO_AUTH_API_KEY`.                                             |
+| `apiUrl`     | `string` | URL API Entro Auth Infrastructure. Domyślnie: `https://dash.auth.entro314.com`                                   |
+| `apiOptions` | `object` | Opcje klienta HTTP. Przyjmuje `timeout?: number` (ms, domyślnie `3000`) oraz `headers?: Record<string, string>`. |
+| `apiTimeout` | `number` | Przestarzały alias dla `apiOptions.timeout`.                                                                     |
+
+Przekaż ten obiekt do `createSMSSender` albo jako drugi argument do `sendSMS`. Jeśli pominiesz `apiKey` lub `apiUrl`, klient odczyta `ENTRO_AUTH_API_KEY` i `ENTRO_AUTH_API_URL`.
+
+## Dokumentacja API \[#api-reference]
+
+### sendSMS \[#sendsms]
+
+```ts
+async function sendSMS(
+  options: SendSMSOptions,
+  config?: SMSConfig
+): Promise<SendSMSResult>
+```
+
+| Właściwość | Typ             | Wymagane | Opis                                                                                                                                                                                                                                                          |
+| ---------- | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `to`       | `string`        | Tak      | Numer telefonu w formacie E.164                                                                                                                                                                                                                               |
+| `code`     | `string`        | Tak      | Kod OTP do wysłania                                                                                                                                                                                                                                           |
+| `template` | `SMSTemplateId` | Nie      | `phone-verification`, `two-factor` lub `sign-in-otp`. Pomiń, aby wysłać ogólną wiadomość weryfikacyjną.                                                                                                                                                       |
+| `clientIp` | `string`        | Nie      | Adres IP użytkownika końcowego na potrzeby limitów chroniących przed nadużyciami. Pomiń go w callbackach Entro Auth. Jeśli wysyłasz wiadomość poza żądaniem, przekaż wyłącznie adres IP ustalony przez twój serwer — nigdy wartość dostarczoną przez klienta. |
+
+### createSMSSender \[#createsmssender]
+
+```ts
+const smsSender = createSMSSender(config?: SMSConfig);
+
+await smsSender.send(options);
+```
+
+### Wyniki \[#results]
+
+```ts
+interface SendSMSResult {
+  success: boolean;
+  messageId?: string;
+  error?: string;
+}
+```
+
+Traktuj `error` jako nieprzezroczysty ciąg znaków.
+
+## Wymagania dotyczące planu \[#plan-requirements]
+
+| Funkcja          | Starter | Pro | Business | Enterprise |
+| ---------------- | ------- | --- | -------- | ---------- |
+| SMS transakcyjne | -       | Tak | Tak      | Tak        |
+
+SMS-y transakcyjne są dostępne w planie Pro i wyższych.
