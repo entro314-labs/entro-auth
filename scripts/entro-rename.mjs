@@ -146,6 +146,9 @@ export const UNTOUCHED_FILES = [
 	/^docs\/content\/(blogs|changelogs)\//,
 	/^docs\/public\//,
 	/^scripts\/entro-rename\.mjs$/,
+	// Other people's videos and articles about Better Auth, under the titles
+	// their authors gave them; the page's introduction is written by hand.
+	/^docs\/content\/docs\/reference\/resources\.mdx$/,
 ];
 
 /** Cookie and key names in the docs that belong to this library, not to a community package. */
@@ -169,7 +172,8 @@ const PROTECTED = [
 	/(?:x|twitter)\.com\/better_auth/g,
 	/reddit\.com\/r\/better_auth/g,
 	/@better_auth\b/g,
-	/@(?!better-auth(?:-test)?\/)[a-z0-9-]+\/better-auth[a-z0-9-]*/g,
+	// A community package under its author's scope; npm scopes may hold `.`, `_` and `~` (`@creem_io/better-auth`).
+	/@(?!better-auth(?:-test)?\/)[a-z0-9._~-]+\/better-auth[a-z0-9-]*/g,
 	new RegExp(
 		"@better-auth/(?:" + EXTERNAL_PACKAGES.join("|") + ")(?![a-z0-9-])",
 		"g",
@@ -198,6 +202,13 @@ const OWN_HOST =
 const NPM_FIGURES =
 	/((?:img\.shields\.io\/npm\/[a-z]+|npm\.chart\.dev|api\.npmjs\.org\/downloads\/(?:point|range)\/[^/\s"'`]+)\/)better-auth(?![\w-])/g;
 
+/**
+ * Exports of community packages that carry the name in camel case. They are
+ * listed by name: a pattern would also catch this library's own functions
+ * and the docs' sample code, which are renamed.
+ */
+const THIRD_PARTY_EXPORTS = ["convexBetterAuthNextJs", "useBetterAuth"];
+
 /** In the docs, hyphenated compounds name community packages. */
 const PROTECTED_IN_DOCS = [
 	/(?<![\w-])(?!__Secure-|x-)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*-better-auth(?:-[A-Za-z0-9-]+)?/g,
@@ -207,6 +218,10 @@ const PROTECTED_IN_DOCS = [
 			")(?![a-z0-9-]))[a-z0-9-]+",
 		"g",
 	),
+	// A subpath of somebody else's package (`autumn-js/better-auth`,
+	// `@convex-dev/better-auth` without its scope); not a path in this repository.
+	/(?<![\w@/.~-])(?!(?:packages|src|docs|apps|example|examples|node_modules|dist|better-auth)\/)[a-z0-9][a-z0-9._-]*\/better-auth(?![\w-])/g,
+	new RegExp("\\b(?:" + THIRD_PARTY_EXPORTS.join("|") + ")\\b", "g"),
 ];
 
 /** The upstream CLI is published as `auth`; this fork's is `@entro-auth/cli`. */
@@ -589,6 +604,38 @@ function trackedFiles() {
 	return git("ls-files", "-z").split("\0").filter(Boolean);
 }
 
+/**
+ * In the docs' prose, "Better-Auth" and "BetterAuth" are the product's name
+ * spelled loosely: they become "Better Auth", which RENAMES turns into
+ * "Entro Auth". Code (fenced blocks, inline code) and identifiers that only
+ * start with the name (`BetterAuthPlugin`, `<BetterAuthLogo>`) keep their
+ * spelling, so RENAMES gives them their camel-case form.
+ */
+function proseName(text) {
+	let fenced = false;
+	return text
+		.split("\n")
+		.map((line) => {
+			if (/^\s*(?:```|~~~)/.test(line)) {
+				fenced = !fenced;
+				return line;
+			}
+			if (fenced) return line;
+			return line
+				.split("`")
+				.map((part, index) =>
+					index % 2 === 1
+						? part
+						: part.replace(
+								/(?<![<{.\w-])(?:Better-Auth|BetterAuth)(?![\w-])/g,
+								"Better Auth",
+							),
+				)
+				.join("`");
+		})
+		.join("\n");
+}
+
 export function rename(text, inDocs) {
 	const kept = [];
 	const patterns = inDocs ? [...PROTECTED, ...PROTECTED_IN_DOCS] : PROTECTED;
@@ -605,6 +652,7 @@ export function rename(text, inDocs) {
 			return "\u0000" + (kept.length - 1) + "\u0000";
 		});
 	}
+	if (inDocs) out = proseName(out);
 	out = out.replace(CLI_COMMAND, (_, runner, offset) => {
 		// Inside a regex literal the slash of the scoped name has to be escaped.
 		const line = out.slice(out.lastIndexOf("\n", offset) + 1, offset);
