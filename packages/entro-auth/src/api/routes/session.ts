@@ -25,6 +25,7 @@ import {
 import { getSessionQuerySchema } from "../../cookies/session-store";
 import { parseSessionOutput, parseUserOutput } from "../../db";
 import type { Prettify, Session, User } from "../../types";
+import { isActorSession } from "../../utils/actor-session";
 import { getDate } from "../../utils/date";
 import { isAPIError } from "../../utils/is-api-error";
 import { checkPassword } from "../../utils/password";
@@ -102,6 +103,18 @@ export const getSession = <Option extends EntroAuthOptions>() =>
 		} | null> => {
 			ctx.setHeader("cache-control", "no-store");
 			ctx.setHeader("pragma", "no-cache");
+			// A call made through `auth.api.$asUser` has no cookie: its session
+			// is the actor's.
+			const actor = ctx.context.session;
+			if (actor && isActorSession(actor.session)) {
+				return ctx.json({
+					session: parseSessionOutput(ctx.context.options, actor.session),
+					user: parseUserOutput(ctx.context.options, actor.user),
+				} as {
+					session: Session<Option["session"], Option["plugins"]>;
+					user: User<Option["user"], Option["plugins"]>;
+				});
+			}
 			// Hooks may read the session only when this request returns one.
 			ctx.context.session = null;
 
@@ -579,6 +592,11 @@ export const getAuthoritativeSessionFromCtx = async <
 >(
 	ctx: GenericEndpointContext,
 ) => {
+	// No person signed in to the session of a call made through
+	// `auth.api.$asUser`, so it cannot authorize sensitive work.
+	if (ctx.context.session && isActorSession(ctx.context.session.session)) {
+		throw APIError.from("FORBIDDEN", BASE_ERROR_CODES.SESSION_NOT_FRESH);
+	}
 	if (!isStateful(ctx)) {
 		return getSessionFromCtx<U, S>(ctx);
 	}
@@ -673,6 +691,11 @@ export function assertFreshSession(
 	const freshAge = ctx.context.sessionConfig.freshAge * 1000;
 	if (freshAge === 0) {
 		return;
+	}
+	// The session of a call made through `auth.api.$asUser` is new, but no
+	// person signed in to it.
+	if (isActorSession(session)) {
+		throw APIError.from("FORBIDDEN", BASE_ERROR_CODES.SESSION_NOT_FRESH);
 	}
 	if (Date.now() - new Date(session.createdAt).getTime() >= freshAge) {
 		throw APIError.from("FORBIDDEN", BASE_ERROR_CODES.SESSION_NOT_FRESH);

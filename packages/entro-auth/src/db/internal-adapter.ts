@@ -30,6 +30,7 @@ import { generateId } from "@entro314labs/entro-auth-core/utils/id";
 import { getIP } from "@entro314labs/entro-auth-core/utils/ip";
 import { safeJSONParse } from "@entro314labs/entro-auth-core/utils/json";
 import type { Account, Session, User, Verification } from "../types";
+import { getActor } from "../utils/actor-session";
 import { getDate } from "../utils/date";
 import {
 	assertValidUserInfo,
@@ -788,6 +789,10 @@ export const createInternalAdapter = (
 			session: Session & Record<string, any>;
 			user: User & Record<string, any>;
 		} | null> => {
+			// The session of a call made through `auth.api.$asUser` is not
+			// stored, and exists while its call runs.
+			const actor = getActor(token);
+			if (actor) return actor;
 			if (secondaryStorage) {
 				const sessionStringified = await secondaryStorage.get(token);
 				// When preserveSessionInDatabase is enabled, revoked sessions
@@ -975,6 +980,14 @@ export const createInternalAdapter = (
 			sessionToken: string,
 			session: Partial<Session> & Record<string, any>,
 		) => {
+			// The session of a call made through `auth.api.$asUser` is not
+			// stored: a change to it holds for the rest of that call only.
+			const actor = getActor(sessionToken);
+			if (actor) {
+				const { id: _id, token: _token, userId: _userId, ...changes } = session;
+				Object.assign(actor.session, changes);
+				return actor.session;
+			}
 			const updatedSession = await updateWithHooks<Session>(
 				session,
 				[{ field: "token", value: sessionToken }],

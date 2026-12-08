@@ -387,6 +387,18 @@ describe("dbsc", () => {
 		expect(await getSession(browser)).not.toBeNull();
 	});
 
+	it("lets auth.api.$asUser act for a user, with the cookie cache on", async () => {
+		const { auth, signInWithTestUser } = await getTestInstance({
+			plugins: [dbsc()],
+			session: { cookieCache: { enabled: true, maxAge: 300 } },
+		});
+		const { user } = await signInWithTestUser();
+		// The in-memory session has no key and was made just now, which sends
+		// the check to the store: the call's own session is found there.
+		const session = await auth.api.$asUser(user.id).getSession({});
+		expect(session?.user.id).toBe(user.id);
+	});
+
 	it("keeps serving an unbound session from the cookie cache", async () => {
 		const { signIn, getSession } = await setup({
 			session: { cookieCache: { enabled: true, maxAge: 300 } },

@@ -26,6 +26,7 @@ const SERVER_ONLY_ENDPOINTS = [
 	"findOrCreateUser",
 	"addMember",
 	"viewBackupCodes",
+	"verifyTwoFactorCode",
 	"generateTOTP",
 	"createVerificationOTP",
 	"getVerificationOTP",

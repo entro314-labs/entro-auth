@@ -102,6 +102,30 @@ const response = await auth.api.signInEmail({
 })
 ```
 
+### Calling as a User Without Request Headers
+
+Endpoints that act for the signed-in user need the request's headers, which carry the session cookie. A call without them is refused with `Headers is required`, or with `UNAUTHORIZED` when the headers carry no session, as before.
+
+Server code that acts for a user who is not making the request, such as an agent, a queue worker or a scheduled job, can ask for that explicitly with `auth.api.$asUser(userId)`. It returns the same methods, and each runs as that user without request headers:
+
+```ts title="agent.ts"
+import { auth } from "@/lib/auth"
+
+const asUser = auth.api.$asUser(userId)
+
+const organizations = await asUser.listOrganizations()
+const session = await asUser.getSession({}) // the user it acts as
+```
+
+* **Only from your server.** There is no HTTP route for it, and nothing a request sends can make a call run as a user. Pass a `userId` your code has decided on, never one taken from a request body.
+* **The endpoint's own checks still run** against the user: organization membership and roles, ownership of an API key, and so on. A user who is not a member of an organization is refused as they would be signed in.
+* **No session is written.** Each call gets a session for the user that lives in memory for that call only. No session hook runs, nothing shows up in the user's session list, and none of the user's own sessions is used or changed. So the session has no active organization: pass `organizationId` where an endpoint takes one. A change an endpoint makes to the current session, such as `setActiveOrganization`, holds for the rest of that call only, and no session cookie is set for it, even when you ask for the response headers.
+* **Nothing that needs a person.** Endpoints that ask for a [fresh session](/docs/concepts/session-management#session-freshness), or read the session again from the store before a sensitive change (changing the password or email, revoking sessions, deleting the user, turning two-factor on or off, checking a two-factor code), refuse it with `SESSION_NOT_FRESH` (403). To check a second-step code in a flow without a session, use [`verifyTwoFactorCode`](/docs/plugins/2fa#checking-a-code-without-a-session).
+* **Plugins that reject sessions reject it too.** Before the call runs, its session goes through every plugin's `validateSession`, as a session read from a cookie does: a user banned with the [admin plugin](/docs/plugins/admin) is refused with `UNAUTHORIZED` (401) until the ban expires.
+* An unknown `userId` is refused with `USER_NOT_FOUND` (404).
+
+You can still pass `headers`, for example to forward the client's IP address and user agent. With a [dynamic `baseURL`](/docs/reference/options#baseurl) that has no `fallback`, pass them, as for any `auth.api` call.
+
 ### Error Handling
 
 When you call an API endpoint on the server, it throws an `APIError` if the request fails. Check for it with `isAPIError` rather than `instanceof APIError`: when an app resolves more than one copy of `@entro314labs/entro-auth-call`, an `APIError` from one copy fails `instanceof` against the other.

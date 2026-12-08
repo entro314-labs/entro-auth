@@ -526,6 +526,50 @@ Turning 2FA on or off renews the session the same way: `enable` when it turns 2F
 
 Checking a code is the only way an account with 2FA on makes its session fresh again. The endpoints that renew one for a single factor, [`/renew-session`](/docs/concepts/session-management#making-a-session-fresh-again) (a password) and `/email-otp/renew-session` (an emailed code), refuse an account with 2FA on with `SECOND_FACTOR_REQUIRED` (403).
 
+### Checking a Code Without a Session
+
+The verify endpoints above work from the two-factor cookie that a browser sign-in sets, or from a signed-in session. A sign-in that your server runs for a native app or a CLI has neither. For it, call `verifyTwoFactorCode` on the server, with a code from the authenticator app or a backup code:
+
+<APIMethod path="/two-factor/verify-two-factor-code" method="POST" isServerOnly forceAsBody>
+  ```ts
+  type verifyTwoFactorCode = {
+      /**
+       * The user whose first factor, such as the password, you have already checked.
+       */
+      userId: string = "user-id"
+      /**
+       * The code from the authenticator app, or a backup code.
+       */
+      code: string = "012345"
+      /**
+       * What the code is.
+       */
+      method: "totp" | "backup_code" = "totp"
+  }
+  ```
+</APIMethod>
+
+It trusts the `userId` you pass and checks only the second step, so check the first factor before you call it. On success it answers `{ status: true }` and creates no session and sets no cookie: what your flow issues next is up to it.
+
+It follows the same rules as the second step of a browser sign-in:
+
+* Two-factor has to be on for the account, read from the database. An authenticator app counts once its setup was finished.
+* A wrong code counts toward the account's [lockout](#options), which every way of checking a code shares, and a right one clears the count.
+* A backup code that is accepted is spent. Of two calls with the same code at the same moment, one is refused.
+* It turns nothing on or off, so it can be called while another change to the account's two-factor is under way.
+
+On failure it throws an `APIError` with one of these codes:
+
+* `INVALID_CODE` or `INVALID_BACKUP_CODE` (401): the code is wrong.
+* `ACCOUNT_TEMPORARILY_LOCKED` (429): too many wrong codes in a row.
+* `TWO_FACTOR_NOT_ENABLED` (400): the account has two-factor off, or there is no such user. The two are answered alike.
+* `TOTP_NOT_ENABLED` or `BACKUP_CODES_NOT_ENABLED` (400): the account has no authenticator app, or no backup codes.
+* `TOTP_NOT_CONFIGURED` (400): `totpOptions.disable` is set.
+
+It is not reachable over HTTP, so the plugin's rate limit, which is per path, does not apply to it, and nor does the cap of attempts a browser sign-in has, which belongs to the challenge in its cookie. The account's lockout is the limit. Cap the attempts each sign-in of your own flow allows. Sent codes (`otp`) and passkeys are not covered: a sent code belongs to a challenge, and a passkey answers a challenge of its own.
+
+[`auth.api.$asUser`](/docs/concepts/api#calling-as-a-user-without-request-headers) cannot stand in for it: a code check there is refused, since checking a code renews the current session.
+
 ### Trusted Devices
 
 You can mark a device as trusted by passing `trustDevice` to `verifyTotp` or `verifyOtp`.

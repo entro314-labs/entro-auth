@@ -38,6 +38,22 @@ declare module "@entro314labs/entro-auth-core" {
 	}
 }
 
+/**
+ * Whether a user is banned now: `banned` is set and the ban has no
+ * `banExpires` or one that lies ahead. The same rule decides sign-in.
+ */
+function isBanned(user: Record<string, unknown>): boolean {
+	if (user.banned !== true) return false;
+	if (
+		user.banExpires instanceof Date ||
+		typeof user.banExpires === "string" ||
+		typeof user.banExpires === "number"
+	) {
+		return new Date(user.banExpires).getTime() >= Date.now();
+	}
+	return true;
+}
+
 export const admin = <O extends AdminOptions>(options?: O | undefined) => {
 	const opts = {
 		...(options || {}),
@@ -126,6 +142,17 @@ export const admin = <O extends AdminOptions>(options?: O | undefined) => {
 					},
 				},
 			};
+		},
+		/**
+		 * A banned user's sessions stop working at their next lookup: one read
+		 * from the database, a cookie-cache copy that carries the ban, and the
+		 * session of a call made through `auth.api.$asUser`. It reads the user
+		 * the session came with, so it costs no query; a cookie-cache copy
+		 * written before the ban holds until it expires
+		 * (`session.cookieCache.maxAge`), as for a revoked session.
+		 */
+		validateSession({ user }) {
+			return !isBanned(user);
 		},
 		hooks: {
 			after: [

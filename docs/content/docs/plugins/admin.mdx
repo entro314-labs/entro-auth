@@ -320,6 +320,8 @@ Bans a user, preventing them from signing in and revokes all of their existing s
   ```
 </APIMethod>
 
+A banned user's sessions also stop working at their next lookup, whether the ban was set here or written to the user another way: the plugin's `validateSession` refuses the session of a user whose ban has not expired, the same rule sign-in uses. That covers a session read from the database and a call made through [`auth.api.$asUser`](/docs/concepts/api#calling-as-a-user-without-request-headers). It checks the copy of the user that comes with the session, so it costs no query: with the [cookie cache](/docs/concepts/session-management#cookie-cache) on, a cached copy written before the ban is accepted until it expires (`session.cookieCache.maxAge`), as a revoked session is.
+
 ### Unban User
 
 Removes the ban from a user, allowing them to sign in again.
