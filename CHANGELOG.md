@@ -20,6 +20,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - Post-quantum signatures (ML-DSA, RFC 9964), where the runtime's Web Crypto API has them (Node.js 24.7.0 or later, Deno 2.8.2 or later, Cloudflare Workers with `webcrypto_modern_algorithms`). The JWT plugin signs with `ML-DSA-65` by default and with `ML-DSA-44` or `ML-DSA-87` when configured; where the runtime lacks ML-DSA, the default falls back to EdDSA with a warning and an explicit ML-DSA configuration refuses to start. The OAuth provider accepts and advertises ML-DSA client keys for `private_key_jwt` on a runtime that verifies them. The passkey plugin keeps offering ML-DSA-44 first where it can be verified, and `registration.algorithms` pins the list. The security reference has a post-quantum section.
 - `@entro314labs/entro-auth-opsisid`: sign in with an EU eID and verify a signed-in user's identity through OpsisID. `opsisidSignIn` is a Generic OAuth provider for OpsisID's OpenID Connect provider; the `opsisid()` plugin verifies a signed-in user (`/opsisid/verify`) with a pushed authorization request that names the user, keeps each result in an `opsisidVerification` table, and records a reviewer's later decision from OpsisID's signed webhook (`/opsisid/webhook`).
 - Core utils: `createOTP` takes `hash: "SHA-256" | "SHA-512"` beside the default SHA-1, for codes and the authenticator URL's `algorithm`; other names throw. From better-auth/utils 0.5.2.
+- Core utils: `rsa.generateSigningKeyPair` and `rsa.importKey(jwk, "sign" | "verify")` give the RSA-PSS keys `rsa.sign` and `rsa.verify` need, and RSA keys can be 3072 bits. From better-auth/utils 0.5.2.
 
 ### Changed
 
@@ -65,6 +66,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - Drizzle adapter: a joined `findMany` without a filter works on drizzle-orm 1.0.0-rc.6, which rejects the `where: undefined` the adapter used to pass.
 - Drizzle schema generator: a field without `required` is `NOT NULL`, a unique field no longer also gets a separate unique index, and a foreign key to a table with `disableMigration` no longer emits a reference to a table that is not in the file. Upstream has these fixes only in its Drizzle 0.x generator.
 - Core utils: `verifyPassword` (`@entro314labs/entro-auth-core/utils/password`) compares the derived key in constant time. From better-auth/utils 0.5.2.
+- Core utils: `rsa.importKey` keeps a JWK's `ext: false`, so the imported key is non-extractable. From better-auth/utils 0.5.2.
 
 ### Removed
 
