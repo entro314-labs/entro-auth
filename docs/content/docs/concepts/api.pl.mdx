@@ -1,0 +1,149 @@
+---
+icon: conceptsAPI
+title: API
+description: Dowiedz się, jak wywoływać endpointy API Entro Auth na serwerze, przekazywać body, nagłówki i parametry zapytania, odczytywać nagłówki odpowiedzi i obsługiwać błędy.
+---
+
+Gdy tworzysz nową instancję Entro Auth, udostępnia ona obiekt `api`. Ten obiekt zawiera wszystkie endpointy istniejące w twojej instancji Entro Auth. Możesz go używać do pracy z Entro Auth po stronie serwera.
+
+Każdy endpoint dodany do Entro Auth, czy to przez wtyczki, czy przez rdzeń, jest dostępny przez obiekt `api`.
+
+## Wywoływanie endpointów API na serwerze \[#calling-api-endpoints-on-the-server]
+
+Aby wywołać endpoint API na serwerze, zaimportuj swoją instancję `auth` i wywołaj endpoint przez obiekt `api`.
+
+```ts title="server.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { headers } from "next/headers";
+
+export const auth = entroAuth({
+    //...
+})
+
+// calling get session on the server
+await auth.api.getSession({
+    headers: await headers() // some endpoints might require headers
+})
+```
+
+### Body, nagłówki, zapytanie \[#body-headers-query]
+
+W przeciwieństwie do klienta serwer wymaga przekazania wartości jako obiektu z kluczem `body` dla treści żądania, `headers` dla nagłówków i `query` dla parametrów zapytania.
+
+```ts title="server.ts"
+import { auth } from "@/lib/auth"
+
+await auth.api.getSession({
+    headers: await headers() // headers containing the user's session token
+})
+
+await auth.api.signInEmail({
+    body: {
+        email: "john@doe.com",
+        password: "password"
+    },
+    headers: await headers() // optional but would be useful to get the user IP, user agent, etc.
+})
+
+await auth.api.verifyEmail({
+    query: {
+        token: "my_token"
+    }
+})
+```
+
+<Callout>
+  Endpointy API Entro Auth są zbudowane na `@entro314labs/entro-auth-call`: niewielkim frameworku webowym, który pozwala wywoływać endpointy REST API tak, jakby były zwykłymi funkcjami, a nam ułatwia wnioskowanie typów klienta z serwera.
+</Callout>
+
+### Pobieranie `headers` i obiektu `Response` \[#getting-headers-and-response-object]
+
+Gdy wywołujesz endpoint API na serwerze, zwraca on bezpośrednio zwykły obiekt lub tablicę JavaScriptu, bo to po prostu zwykłe wywołanie funkcji.
+
+Czasem jednak potrzebujesz zamiast tego `headers` albo obiektu `Response`, na przykład gdy chcesz odczytać pliki cookie lub nagłówki.
+
+#### Pobieranie `headers` \[#getting-headers]
+
+Aby otrzymać `headers`, przekaż do endpointu opcję `returnHeaders`.
+
+```ts title="server.ts"
+import { auth } from "@/lib/auth"
+
+const { headers, response } = await auth.api.signUpEmail({
+	returnHeaders: true,
+	body: {
+		email: "john@doe.com",
+		password: "password",
+		name: "John Doe",
+	},
+});
+```
+
+`headers` będzie obiektem `Headers`, z którego możesz odczytać pliki cookie lub nagłówki.
+
+```ts
+const cookies = headers.getSetCookie();
+const customHeader = headers.get("x-custom-header");
+```
+
+#### Pobieranie obiektu `Response` \[#getting-response-object]
+
+Aby otrzymać obiekt `Response`, przekaż do endpointu opcję `asResponse`.
+
+```ts title="server.ts"
+import { auth } from "@/lib/auth"
+
+const response = await auth.api.signInEmail({
+    body: {
+        email: "",
+        password: ""
+    },
+    asResponse: true
+})
+```
+
+### Wywołanie w imieniu użytkownika bez nagłówków żądania \[#calling-as-a-user-without-request-headers]
+
+Endpointy działające w imieniu zalogowanego użytkownika potrzebują nagłówków żądania, bo to w nich jest plik cookie sesji. Wywołanie bez nich zostaje odrzucone z błędem `Headers is required`, a gdy nagłówki nie zawierają sesji, jak dotąd z błędem `UNAUTHORIZED`.
+
+Kod serwera, który działa w imieniu użytkownika niewysyłającego żądania, na przykład agent, worker kolejki albo zadanie cykliczne, może o to jawnie poprosić przez `auth.api.$asUser(userId)`. Zwraca to te same metody, a każda z nich działa jako ten użytkownik bez nagłówków żądania:
+
+```ts title="agent.ts"
+import { auth } from "@/lib/auth"
+
+const asUser = auth.api.$asUser(userId)
+
+const organizations = await asUser.listOrganizations()
+const session = await asUser.getSession({}) // the user it acts as
+```
+
+* **Tylko z twojego serwera.** Nie ma do tego trasy HTTP i nic, co wyśle żądanie, nie sprawi, że wywołanie zostanie wykonane jako użytkownik. Przekazuj `userId` wybrany przez twój kod, nigdy wzięty z body żądania.
+* **Własne sprawdzenia endpointu nadal działają** wobec tego użytkownika: członkostwo i role w organizacji, własność klucza API i tak dalej. Użytkownik, który nie jest członkiem organizacji, zostaje odrzucony tak samo, jak gdyby był zalogowany.
+* **Żadna sesja nie jest zapisywana.** Każde wywołanie dostaje sesję użytkownika, która istnieje w pamięci tylko na czas tego wywołania. Nie uruchamia się żaden hook sesji, nic nie pojawia się na liście sesji użytkownika, a żadna z jego własnych sesji nie jest używana ani zmieniana. Dlatego sesja nie ma aktywnej organizacji: przekaż `organizationId` tam, gdzie endpoint go przyjmuje. Zmiana, jaką endpoint wprowadza w bieżącej sesji, taka jak `setActiveOrganization`, obowiązuje tylko do końca tego wywołania i nie jest dla niej ustawiany plik cookie sesji, nawet gdy prosisz o nagłówki odpowiedzi.
+* **Nic, co wymaga obecności człowieka.** Endpointy, które wymagają [świeżej sesji](/docs/concepts/session-management#session-freshness) albo przed wrażliwą zmianą (zmianą hasła lub adresu e-mail, unieważnieniem sesji, usunięciem użytkownika, włączeniem lub wyłączeniem uwierzytelniania dwuskładnikowego, sprawdzeniem kodu drugiego składnika) ponownie odczytują sesję z magazynu, odrzucają takie wywołanie z błędem `SESSION_NOT_FRESH` (403). Aby sprawdzić kod drugiego kroku w przepływie bez sesji, użyj [`verifyTwoFactorCode`](/docs/plugins/2fa#checking-a-code-without-a-session).
+* **Wtyczki, które odrzucają sesje, odrzucają też tę.** Przed wykonaniem wywołania jego sesja przechodzi przez `validateSession` każdej wtyczki, tak jak sesja odczytana z pliku cookie: użytkownik zablokowany [wtyczką admin](/docs/plugins/admin) jest odrzucany z błędem `UNAUTHORIZED` (401), dopóki blokada nie wygaśnie.
+* Nieznany `userId` zostaje odrzucony z błędem `USER_NOT_FOUND` (404).
+
+Nadal możesz przekazać `headers`, na przykład aby przekazać dalej adres IP i user agent klienta. Przy [dynamicznym `baseURL`](/docs/reference/options#baseurl) bez `fallback` przekaż je, jak w przypadku każdego wywołania `auth.api`.
+
+### Obsługa błędów \[#error-handling]
+
+Gdy wywołujesz endpoint API na serwerze, w razie niepowodzenia żądania rzuca on `APIError`. Sprawdzaj go przez `isAPIError` zamiast `instanceof APIError`: gdy aplikacja rozwiązuje więcej niż jedną kopię `@entro314labs/entro-auth-call`, `APIError` z jednej kopii nie przechodzi testu `instanceof` względem drugiej.
+
+```ts title="server.ts"
+import { auth } from "@/lib/auth"
+import { isAPIError } from "@entro314labs/entro-auth/api";
+
+try {
+    await auth.api.signInEmail({
+        body: {
+            email: "",
+            password: ""
+        }
+    })
+} catch (error) {
+    if (isAPIError(error)) {
+        console.log(error.message, error.status)
+    }
+}
+```

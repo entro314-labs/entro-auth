@@ -1,0 +1,152 @@
+---
+icon: conceptsTypeScript
+title: TypeScript
+description: Poznaj konfigurację TypeScriptu dla Entro Auth, w tym tryb ścisły, wnioskowanie typów sesji i użytkowników, definiowanie dodatkowych pól i wnioskowanie dodatkowych pól po stronie klienta.
+---
+
+Entro Auth jest projektowany jako bezpieczny typowo. Zarówno klient, jak i serwer są napisane w TypeScripcie, dzięki czemu możesz łatwo wnioskować typy.
+
+## Konfiguracja TypeScriptu \[#typescript-config]
+
+### Tryb ścisły \[#strict-mode]
+
+Entro Auth jest przystosowany do pracy w trybie ścisłym (strict mode) TypeScriptu. Zalecamy włączenie trybu ścisłego w pliku konfiguracyjnym TypeScriptu:
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "strict": true
+  }
+}
+```
+
+Jeśli nie możesz ustawić `strict` na `true`, włącz `strictNullChecks`:
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "strictNullChecks": true,
+  }
+}
+```
+
+Gdy `strict` ma wartość `true`, `strictNullChecks` też jest włączone. Jeśli jawnie ustawisz `strictNullChecks` na `false`, mogą wystąpić problemy z wnioskowaniem typów.
+
+<Callout type="warn">
+  Jeśli wnioskowanie typów przekracza maksymalną długość, jaką kompilator jest w stanie zserializować,
+  upewnij się, że stosujesz się do powyższych wskazówek, a także że opcje `declaration` i `composite` nie są włączone.
+</Callout>
+
+### Eksportowanie instancji z pakietu \[#exporting-the-instance-from-a-package]
+
+Pakiet, który eksportuje swoją instancję auth i jest budowany z `declaration: true` (jak często bywa ze współdzielonym pakietem w monorepo), potrzebuje tylko tych pakietów Entro Auth, od których już zależy. Kompilator zapisuje typ instancji w pliku deklaracji pakietu, a każda nazwa w tym typie jest eksportowana przez te pakiety.
+Jeśli budowanie kończy się błędem TS2883 (`The inferred type of 'auth' cannot be named without a reference to …`) lub TS4023, oznacza to, że typ z jednej z naszych zależności trafił do instancji pod nazwą, której nie eksportujemy. To błąd po naszej stronie. Dopóki nie zostanie naprawiony, dodanie pakietu wskazanego w komunikacie (np. `zod`) do twoich zależności pozwala ukończyć budowanie.
+
+## Wnioskowanie typów \[#inferring-types]
+
+Zarówno SDK klienta, jak i serwer udostępniają typy, które możesz wywnioskować za pomocą właściwości `$Infer`. Wtyczki mogą rozszerzać typy bazowe, takie jak `User` i `Session`, a `$Infer` pozwala wywnioskować te typy. Wtyczki mogą też dostarczać dodatkowe typy, które również da się wywnioskować przez `$Infer`.
+
+```ts title="auth-client.ts" 
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+
+const authClient = createAuthClient()
+
+export type Session = typeof authClient.$Infer.Session
+```
+
+Typ `Session` zawiera właściwości `session` i `user`. Właściwość user odpowiada typowi obiektu użytkownika, a właściwość `session` typowi obiektu `session`.
+
+Typy możesz też wnioskować po stronie serwera.
+
+```ts title="auth.ts" 
+import { entroAuth } from "@entro314labs/entro-auth"
+import Database from "better-sqlite3"
+
+export const auth = entroAuth({
+    database: new Database("database.db")
+})
+
+type Session = typeof auth.$Infer.Session
+```
+
+## Dodatkowe pola \[#additional-fields]
+
+Entro Auth pozwala dodawać dodatkowe pola do obiektów użytkownika i sesji. Wszystkie dodatkowe pola są poprawnie wnioskowane i dostępne zarówno po stronie serwera, jak i klienta.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import Database from "better-sqlite3"
+
+export const auth = entroAuth({
+    database: new Database("database.db"),
+    user: {
+       additionalFields: {
+          role: {
+              type: "string",
+              input: false
+            } 
+        }
+    }
+   
+})
+
+type Session = typeof auth.$Infer.Session
+```
+
+W powyższym przykładzie dodaliśmy pole `role` do obiektu użytkownika. To pole jest teraz dostępne w typie `Session`.
+
+### Właściwość `input` \[#the-input-property]
+
+Właściwość `input` w konfiguracji dodatkowego pola określa, czy pole ma być częścią danych wejściowych od użytkownika. Domyślnie ma wartość `true`, co oznacza, że pole będzie częścią danych wejściowych podczas operacji takich jak rejestracja.
+
+Aby pole nie było częścią danych wejściowych od użytkownika, musisz jawnie ustawić `input: false`:
+
+```ts
+additionalFields: {
+    role: {
+        type: "string",
+        input: false
+    }
+}
+```
+
+Gdy `input` ma wartość `false`, pole jest wyłączone z danych wejściowych, więc użytkownicy nie mogą przekazać dla niego wartości.
+
+Domyślnie dodatkowe pola są częścią danych wejściowych od użytkownika, co bez należytej ostrożności może prowadzić do luk bezpieczeństwa. Dla pól, których użytkownik nie powinien ustawiać, takich jak `role`, koniecznie ustaw w konfiguracji `input: false`.
+
+### Wnioskowanie dodatkowych pól po stronie klienta \[#inferring-additional-fields-on-client]
+
+Aby zapewnić poprawne wnioskowanie typów dodatkowych pól po stronie klienta, musisz poinformować klienta o tych polach. Są na to dwa sposoby, zależnie od struktury projektu:
+
+1. Monorepo lub pojedynczy projekt
+
+Jeśli kod serwera i klienta znajduje się w tym samym projekcie, możesz użyć wtyczki `inferAdditionalFields`, aby automatycznie wywnioskować dodatkowe pola z konfiguracji serwera.
+
+```ts title="auth-client.ts"
+import { inferAdditionalFields } from "@entro314labs/entro-auth/client/plugins";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import type { auth } from "@/lib/auth"; // Import the auth instance as a type
+
+export const authClient = createAuthClient({
+  plugins: [inferAdditionalFields<typeof auth>()],
+});
+```
+
+2. Osobne projekty klienta i serwera
+
+Jeśli klient i serwer są w osobnych projektach, musisz ręcznie wskazać dodatkowe pola przy tworzeniu klienta auth.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { inferAdditionalFields } from "@entro314labs/entro-auth/client/plugins";
+
+export const authClient = createAuthClient({
+  plugins: [inferAdditionalFields({
+      user: {
+        role: {
+          type: "string"
+        }
+      }
+  })],
+});
+```

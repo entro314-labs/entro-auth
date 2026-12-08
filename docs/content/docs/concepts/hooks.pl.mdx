@@ -1,0 +1,328 @@
+---
+icon: conceptsHooks
+title: Hooki
+description: Dowiedz się, jak używać hooków before i after, aby dostosować działanie endpointów, modyfikować żądania i odpowiedzi, obsługiwać pliki cookie, rzucać błędy, korzystać z kontekstu auth i uruchamiać zadania w tle.
+---
+
+Hooki w Entro Auth pozwalają „podpiąć się” pod cykl życia żądania i wykonać własną logikę. Dają możliwość dostosowania działania Entro Auth bez pisania pełnej wtyczki.
+
+<Callout>
+  Jeśli potrzebujesz własnych zmian w działaniu endpointu, zdecydowanie zalecamy użycie hooków zamiast tworzenia kolejnego endpointu poza Entro Auth.
+</Callout>
+
+## Hooki before \[#before-hooks]
+
+**Hooki before** działają *przed* wykonaniem endpointu. Używaj ich do modyfikowania żądań, wstępnej walidacji danych lub wcześniejszego zwrócenia odpowiedzi.
+
+### Przykład: ograniczenie domeny adresu e-mail \[#example-enforce-email-domain-restriction]
+
+Ten hook sprawia, że użytkownicy mogą się zarejestrować tylko wtedy, gdy ich adres e-mail kończy się na `@example.com`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware, APIError } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+    hooks: {
+        before: createAuthMiddleware(async (ctx) => {
+            if (ctx.path !== "/sign-up/email") {
+                return;
+            }
+            if (!ctx.body?.email.endsWith("@example.com")) {
+                throw new APIError("BAD_REQUEST", {
+                    message: "Email must end with @example.com",
+                });
+            }
+        }),
+    },
+});
+```
+
+### Przykład: modyfikacja kontekstu żądania \[#example-modify-request-context]
+
+Aby zmienić kontekst żądania przed dalszym przetwarzaniem:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+    hooks: {
+        before: createAuthMiddleware(async (ctx) => {
+            if (ctx.path === "/sign-up/email") {
+                return {
+                    context: {
+                        ...ctx,
+                        body: {
+                            ...ctx.body,
+                            name: "John Doe",
+                        },
+                    }
+                };
+            }
+        }),
+    },
+});
+```
+
+## Hooki after \[#after-hooks]
+
+**Hooki after** działają *po* wykonaniu endpointu. Używaj ich do modyfikowania odpowiedzi.
+
+### Przykład: powiadomienie na twoim kanale o rejestracji nowego użytkownika \[#example-send-a-notification-to-your-channel-when-a-new-user-is-registered]
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { sendMessage } from "@/lib/notification"
+
+export const auth = entroAuth({
+    hooks: {
+        after: createAuthMiddleware(async (ctx) => {
+            if(ctx.path.startsWith("/sign-up")){
+                const newSession = ctx.context.newSession;
+                if(newSession){
+                    sendMessage({
+                        type: "user-register",
+                        name: newSession.user.name,
+                    })
+                }
+            }
+        }),
+    },
+});
+```
+
+### Przykład: obsługa wielu endpointów w jednym hooku \[#example-handling-multiple-endpoints-in-a-single-hook]
+
+Ponieważ `before` i `after` przyjmują po jednym wywołaniu `createAuthMiddleware`, użyj warunków na `ctx.path`, aby obsłużyć wiele endpointów w tym samym hooku:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+    hooks: {
+        after: createAuthMiddleware(async (ctx) => {
+            if (ctx.path === "/reset-password") {
+                // Auto-login user after password reset
+            }
+            if (ctx.path.startsWith("/sign-up")) {
+                // Send welcome notification after signup
+            }
+            if (ctx.path === "/sign-in/email") {
+                // Track login analytics
+            }
+        }),
+    },
+});
+```
+
+<Callout>
+  Każdy hook (`before` / `after`) przyjmuje jedną funkcję middleware, a nie tablicę. Aby uruchamiać logikę dla różnych endpointów, rozgałęź ją według `ctx.path` wewnątrz tej jednej funkcji.
+</Callout>
+
+## Ctx \[#ctx]
+
+Gdy wywołujesz `createAuthMiddleware`, przekazywany jest obiekt `ctx` z wieloma przydatnymi właściwościami. Wśród nich są:
+
+* **Ścieżka:** `ctx.path` zwraca ścieżkę bieżącego endpointu.
+* **Body:** `ctx.body` zawiera sparsowaną treść żądania (dostępne dla żądań POST).
+* **Nagłówki:** `ctx.headers` daje dostęp do nagłówków żądania.
+* **Żądanie:** `ctx.request` daje dostęp do obiektu żądania (może nie istnieć w endpointach dostępnych tylko na serwerze).
+* **Parametry zapytania:** `ctx.query` daje dostęp do parametrów zapytania.
+* **Kontekst**: `ctx.context` to kontekst związany z auth, przydatny do odczytu nowej sesji, konfiguracji plików cookie auth, hashowania haseł, konfiguracji...
+
+i inne.
+
+### Żądanie i odpowiedź \[#request-response]
+
+Te narzędzia pozwalają odczytać informacje o żądaniu i wysłać odpowiedź z hooka.
+
+#### Odpowiedzi JSON \[#json-responses]
+
+Użyj `ctx.json`, aby wysłać odpowiedź JSON:
+
+```ts
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+const hook = createAuthMiddleware(async (ctx) => {
+    return ctx.json({
+        message: "Hello World",
+    });
+});
+```
+
+#### Przekierowania \[#redirects]
+
+Użyj `ctx.redirect`, aby przekierować użytkowników:
+
+```ts
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+const hook = createAuthMiddleware(async (ctx) => {
+    throw ctx.redirect("/sign-up/name");
+});
+```
+
+#### Pliki cookie \[#cookies]
+
+* Ustawianie plików cookie: `ctx.setCookie` lub `ctx.setSignedCookie`.
+* Odczyt plików cookie: `ctx.getCookie` lub `ctx.getSignedCookie`.
+
+Przykład:
+
+```ts
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+const hook = createAuthMiddleware(async (ctx) => {
+    ctx.setCookie("my-cookie", "value");
+    await ctx.setSignedCookie("my-signed-cookie", "value", ctx.context.secret, {
+        maxAge: 1000,
+    });
+
+    const cookie = ctx.getCookie("my-cookie");
+    const signedCookie = await ctx.getSignedCookie("my-signed-cookie", ctx.context.secret);
+});
+```
+
+#### Błędy \[#errors]
+
+Rzucaj błędy za pomocą `APIError` z określonym kodem statusu i komunikatem:
+
+```ts
+import { createAuthMiddleware, APIError } from "@entro314labs/entro-auth/api";
+
+const hook = createAuthMiddleware(async (ctx) => {
+    throw new APIError("BAD_REQUEST", {
+        message: "Invalid request",
+    });
+});
+```
+
+### Kontekst \[#context]
+
+Obiekt `ctx` zawiera wewnątrz kolejny obiekt `context`, przeznaczony na dane kontekstu związane z auth. Należą do nich m.in. nowo utworzona sesja w hooku after, konfiguracja plików cookie i funkcja hashująca hasła.
+
+#### Nowa sesja \[#new-session]
+
+Sesja nowo utworzona po wykonaniu endpointu. Istnieje tylko w hooku after. Hooki after wtyczek na trasach logowania danymi uwierzytelniającymi działają po sprawdzeniu [uwierzytelniania dwuskładnikowego](/docs/plugins/2fa), więc `newSession` ma wartość `null`, dopóki drugi składnik oczekuje na weryfikację. `hooks.after` najwyższego poziomu działa przed hookami wtyczek, więc nadal widzi tę oczekującą sesję.
+
+```ts title="auth.ts"
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+createAuthMiddleware(async (ctx) => {
+    const newSession = ctx.context.newSession
+});
+```
+
+#### Wartość zwrócona \[#returned]
+
+Wartość zwrócona przez hook jest przekazywana do następnego hooka w łańcuchu.
+
+```ts title="auth.ts"
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+createAuthMiddleware(async (ctx) => {
+    const returned = ctx.context.returned; //this could be a successful response or an APIError
+});
+```
+
+#### Nagłówki odpowiedzi \[#response-headers]
+
+Nagłówki odpowiedzi dodane przez endpointy i hooki, które działają przed tym hookiem.
+
+```ts title="auth.ts"
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+createAuthMiddleware(async (ctx) => {
+    const responseHeaders = ctx.context.responseHeaders;
+});
+```
+
+#### Predefiniowane pliki cookie auth \[#predefined-auth-cookies]
+
+Dostęp do predefiniowanych właściwości plików cookie EntroAuth:
+
+```ts title="auth.ts"
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+createAuthMiddleware(async (ctx) => {
+    const cookieName = ctx.context.authCookies.sessionToken.name;
+});
+```
+
+#### Sekret \[#secret]
+
+Do `secret` twojej instancji auth masz dostęp przez `ctx.context.secret`
+
+#### Hasło \[#password]
+
+Obiekt password udostępnia `hash` i `verify`
+
+* `ctx.context.password.hash`: pozwala zahashować podane hasło.
+* `ctx.context.password.verify`: pozwala zweryfikować podane `password` względem `hash`.
+
+#### Adapter \[#adapter]
+
+Adapter udostępnia metody adaptera używane przez Entro Auth, m.in. `findOne`, `findMany`, `create`, `delete`, `update` i `updateMany`. Zwykle lepiej używać właściwej instancji `db` z twojego ORM-a niż tego adaptera.
+
+#### Adapter wewnętrzny \[#internal-adapter]
+
+To wywołania do twojej bazy danych, które wykonują określone operacje: `createUser`, `createSession`, `updateSession`...
+
+Może się przydać zamiast bezpośredniego korzystania z bazy danych, bo daje dostęp do `databaseHooks`, poprawnej obsługi `secondaryStorage` i tak dalej. Jeśli wykonujesz zapytanie podobne do którejś z operacji tego adaptera wewnętrznego, warto się mu przyjrzeć.
+
+#### generateId \[#generateid]
+
+Za pomocą `ctx.context.generateId` możesz generować identyfikatory do różnych celów.
+
+#### runInBackground \[#runinbackground]
+
+Planuje zadanie do wykonania po wysłaniu odpowiedzi. Używaj go do operacji typu „uruchom i zapomnij” (sprzątanie, analityka, aktualizacje liczników limitu żądań). Handler skonfigurujesz w [advanced.backgroundTasks](/docs/reference/options#backgroundtasks).
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path.startsWith("/sign-up")) {
+        const newSession = ctx.context.newSession;
+        if (newSession) {
+          ctx.context.runInBackground(sendAnalyticsEvent(newSession.user.id));
+        }
+      }
+    }),
+  },
+});
+```
+
+#### runInBackgroundOrAwait \[#runinbackgroundorawait]
+
+Odkłada zadanie na później, gdy skonfigurowany jest handler, a w przeciwnym razie czeka na jego zakończenie. Używaj go do operacji, które muszą się zakończyć (np. wysyłanie e-maili), ale zyskują na tym, że nie blokują odpowiedzi, gdy handler istnieje. Handler skonfigurujesz w [advanced.backgroundTasks](/docs/reference/options#backgroundtasks).
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path.startsWith("/sign-up")) {
+        const newSession = ctx.context.newSession;
+        if (newSession) {
+          await ctx.context.runInBackgroundOrAwait(
+            sendWelcomeEmail(newSession.user)
+          );
+        }
+      }
+    }),
+  },
+});
+```
+
+## Hooki wielokrotnego użytku \[#reusable-hooks]
+
+Jeśli chcesz używać hooka w wielu endpointach, rozważ utworzenie wtyczki. Więcej znajdziesz w [dokumentacji wtyczek](/docs/concepts/plugins).

@@ -1,0 +1,764 @@
+---
+icon: conceptsUsersAccounts
+sidebarTitle: "Χρήστες & λογαριασμοί"
+title: Χρήστες και λογαριασμοί
+description: Μάθετε πώς να διαχειρίζεστε χρήστες και λογαριασμούς, όπως την ενημέρωση των στοιχείων του χρήστη, την αλλαγή email και κωδικών πρόσβασης, τη διαγραφή χρηστών με επαλήθευση, την κρυπτογράφηση των tokens και τη σύνδεση λογαριασμών και την κατάργηση της σύνδεσής τους.
+---
+
+Πέρα από τον έλεγχο ταυτότητας των χρηστών, το Entro Auth παρέχει επίσης ένα σύνολο μεθόδων για τη διαχείρισή τους. Σε αυτές περιλαμβάνονται η ενημέρωση των στοιχείων του χρήστη, η αλλαγή κωδικών πρόσβασης και άλλες.
+
+Ο πίνακας χρηστών αποθηκεύει τα δεδομένα ελέγχου ταυτότητας του χρήστη. [Πατήστε εδώ για να δείτε το σχήμα](/docs/concepts/database#user).
+
+Ο πίνακας χρηστών μπορεί να επεκταθεί με [επιπλέον πεδία](/docs/concepts/database#extending-core-schema) ή από plugins, ώστε να αποθηκεύει επιπλέον δεδομένα.
+
+## Ενημέρωση χρήστη \[#update-user]
+
+### Ενημέρωση στοιχείων χρήστη \[#update-user-information]
+
+Για να ενημερώσετε τα στοιχεία ενός χρήστη, μπορείτε να χρησιμοποιήσετε τη συνάρτηση `updateUser` που παρέχει ο client. Η συνάρτηση `updateUser` δέχεται ένα αντικείμενο με τις παρακάτω ιδιότητες:
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.updateUser({
+    image: "https://example.com/image.jpg",
+    name: "John Doe",
+})
+```
+
+Το `name` είναι ένα ενιαίο string, που ορίζεται κατά την εγγραφή ή από το προφίλ ενός παρόχου. Μια εφαρμογή που κρατά το όνομα ενός ατόμου στον δικό της πίνακα, για παράδειγμα ως όνομα και επώνυμο, έχει δύο αντίγραφα, και το αντίγραφο εδώ μένει παρωχημένο όταν αλλάζει το άλλο. Μπορείτε να το αφήσετε όπως είναι: τίποτα στη σύνδεση δεν εξαρτάται από αυτό. Διαβάζεται εκεί όπου εμφανίζεται ένα όνομα για λογαριασμό σας: στις λίστες μελών του plugin organization, ως ετικέτα ενός νέου κλειδιού πρόσβασης (passkey) και ως τα claims `name`, `given_name` και `family_name` του παρόχου OAuth. Αν χρησιμοποιείτε κάποιο από αυτά, γράψτε ξανά το όνομα με το `updateUser` όταν αλλάζει το δικό σας αντίγραφο.
+
+#### Ποιες διευθύνσεις μπορεί να έχει μια εικόνα \[#which-addresses-a-picture-may-have]
+
+Το `image` είναι μια διεύθυνση, και από προεπιλογή ένας συνδεδεμένος χρήστης μπορεί να ορίσει τη δική του σε οποιαδήποτε. Μια σελίδα που την εμφανίζει μέσω ενός βελτιστοποιητή εικόνων με λίστα επιτρεπόμενων hosts (όπως το `next/image`) χαλάει τότε στον πρώτο host που δεν περιλαμβάνεται στη λίστα. Το `user.imageValidator` δέχεται ένα [Standard Schema](https://standardschema.dev), στο οποίο δίνεται η διεύθυνση:
+
+```ts title="auth.ts"
+import * as z from "zod";
+
+export const auth = entroAuth({
+    user: {
+        imageValidator: z
+            .string()
+            .startsWith("https://images.example.com/", "Pictures come from our own host"),
+    },
+});
+```
+
+* Ένα αίτημα που ορίζει μια εικόνα που απορρίπτεται (`updateUser`, εγγραφή) λαμβάνει απόκριση 400 `VALIDATION_ERROR` με το μήνυμα του σχήματος.
+* Μια εικόνα από πάροχο που απορρίπτεται παραλείπεται και η σύνδεση συνεχίζεται, αφού ο χρήστης δεν επέλεξε αυτή τη διεύθυνση. Για να κρατήσετε τις εικόνες των παρόχων, αποδεχτείτε τους hosts τους στο σχήμα.
+* Η αφαίρεση μιας εικόνας επιτρέπεται πάντα. Το σχήμα δεν μπορεί να είναι ασύγχρονο.
+
+Ο έλεγχος γίνεται στο σημείο όπου γράφεται η εγγραφή του χρήστη στη βάση, οπότε καλύπτει επίσης τα plugins και το admin API.
+
+Η βιβλιοθήκη αποθηκεύει τη διεύθυνση και τίποτα άλλο: δεν φιλοξενεί εικόνες. Η εικόνα ενός παρόχου έρχεται με τη σύνδεση μέσω του παρόχου. Για έναν χρήστη χωρίς τέτοια σύνδεση, η μεταφόρτωση ενός αρχείου και η μεταβίβαση της διεύθυνσής του στο `updateUser` είναι αρμοδιότητα της εφαρμογής σας.
+
+### Αλλαγή email \[#change-email]
+
+Για να επιτρέψετε στους χρήστες να αλλάζουν το email τους, ενεργοποιήστε πρώτα τη λειτουργία `changeEmail`, η οποία είναι απενεργοποιημένη από προεπιλογή. Ορίστε το `changeEmail.enabled` σε `true`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { sendEmail } from './email'; // your email sending function
+
+export const auth = entroAuth({
+    user: {
+        changeEmail: {
+            enabled: true,
+        }
+    },
+    emailVerification: {
+        // Required to send the verification email
+        sendVerificationEmail: async ({ user, url, token }) => {
+            void sendEmail({
+                to: user.email,
+            })
+        }
+    }
+})
+```
+
+<Callout type="warn">
+  Μην κάνετε await την αποστολή του email, ώστε να αποτρέψετε
+  επιθέσεις χρονισμού (timing attacks). Σε πλατφόρμες serverless, χρησιμοποιήστε το `waitUntil` ή κάτι αντίστοιχο για να διασφαλίσετε ότι το email θα σταλεί.
+</Callout>
+
+Από προεπιλογή, όταν ένας χρήστης ζητά να αλλάξει το email του, αποστέλλεται email επαλήθευσης στη **νέα** διεύθυνση email.
+Το email ενημερώνεται μόνο αφού ο χρήστης επαληθεύσει τη νέα διεύθυνση.
+
+Ένας σύνδεσμος αλλαγής email λειτουργεί μόνο για τον λογαριασμό που τον ζήτησε και δεν συνδέει τον χρήστη. Το νέο email επισημαίνεται ως επαληθευμένο μόνο αν το τρέχον email ήταν επαληθευμένο.
+
+#### Επιβεβαίωση μέσω του τρέχοντος email \[#confirming-with-current-email]
+
+Για μεγαλύτερη ασφάλεια, μπορείτε να ζητάτε από τους χρήστες να επιβεβαιώνουν την αλλαγή μέσω του **τρέχοντος** email τους πριν
+σταλεί το email επαλήθευσης στη νέα διεύθυνση. Για να το κάνετε αυτό, ορίστε τη συνάρτηση `sendChangeEmailConfirmation`.
+
+Χωρίς αυτήν, η συνεδρία είναι η μόνη απόδειξη ότι το αίτημα προέρχεται από τον κάτοχο, οπότε το `changeEmail` χρειάζεται [πρόσφατη συνεδρία](/docs/concepts/session-management#session-freshness): μια συνεδρία που συνδέθηκε πριν από περισσότερο χρόνο από το `session.freshAge` απορρίπτεται με `SESSION_NOT_FRESH` (403). Όταν επιβεβαιώνει η τρέχουσα διεύθυνση, το αίτημα μπορεί να το υποβάλει οποιαδήποτε ενεργή συνεδρία.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { sendEmail } from './email'; // your email sending function
+
+export const auth = entroAuth({
+    user: {
+        changeEmail: {
+            enabled: true,
+            sendChangeEmailConfirmation: async ({ user, newEmail, url, token }, request) => { 
+                void sendEmail({
+                    to: user.email, // Sent to the CURRENT email
+                    subject: 'Approve email change',
+                    text: `Click the link to approve the change to ${newEmail}: ${url}`
+                })
+            }
+        }
+    },
+    // ...
+})
+```
+
+#### Ενημέρωση χωρίς επαλήθευση \[#updating-without-verification]
+
+Αν θέλετε να επιτρέψετε στους χρήστες να ενημερώνουν το email τους αμέσως χωρίς επαλήθευση (μόνο αν το τρέχον email τους ΔΕΝ είναι επαληθευμένο), μπορείτε να ενεργοποιήσετε το `updateEmailWithoutVerification`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    user: {
+        changeEmail: {
+            enabled: true,
+            updateEmailWithoutVerification: true
+        }
+    }
+})
+```
+
+<Callout type="warn">
+  Αν το `updateEmailWithoutVerification` είναι false (προεπιλογή), το email δεν θα ενημερωθεί μέχρι να επαληθευτεί το νέο email, ακόμη και αν το τρέχον email δεν είναι επαληθευμένο.
+</Callout>
+
+#### Χρήση στον client \[#client-usage]
+
+Χρησιμοποιήστε τη συνάρτηση `changeEmail` στον client για να ξεκινήσετε τη διαδικασία.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.changeEmail({
+    newEmail: "new-email@email.com",
+    callbackURL: "/dashboard", // to redirect after verification
+});
+```
+
+### Αλλαγή κωδικού πρόσβασης \[#change-password]
+
+Ο κωδικός πρόσβασης ενός χρήστη δεν αποθηκεύεται στον πίνακα χρηστών, αλλά στον πίνακα λογαριασμών. Για να αλλάξετε τον κωδικό πρόσβασης ενός χρήστη, μπορείτε να χρησιμοποιήσετε μία από τις παρακάτω προσεγγίσεις:
+
+<APIMethod path="/change-password" method="POST" requireSession>
+  ```ts
+  type changePassword = {
+      /**
+       * The new password to set 
+       */
+      newPassword: string = "newpassword1234"
+      /**
+       * The current user password 
+       */
+      currentPassword: string = "oldpassword1234"
+      /**
+       * When set to true, all other active sessions for this user will be invalidated
+       */
+      revokeOtherSessions?: boolean = true
+  }
+  ```
+</APIMethod>
+
+### Ορισμός κωδικού πρόσβασης \[#set-password]
+
+Αν ένας χρήστης εγγράφηκε μέσω OAuth ή άλλων παρόχων, δεν θα έχει κωδικό πρόσβασης ούτε λογαριασμό διαπιστευτηρίων (credential account). Σε αυτή την περίπτωση, μπορείτε να χρησιμοποιήσετε την ενέργεια `setPassword` για να ορίσετε κωδικό πρόσβασης για τον χρήστη. Για λόγους ασφαλείας, αυτή η συνάρτηση μπορεί να κληθεί μόνο από τον διακομιστή. Ελέγχει μόνο ότι η συνεδρία είναι ενεργή, όχι ότι είναι [πρόσφατη](/docs/concepts/session-management#session-freshness), οπότε ελέγξτε μόνοι σας αν είναι πρόσφατη πριν την καλέσετε (δείτε τη σημείωση στην ενότητα [Χειροκίνητη σύνδεση λογαριασμών](#manually-linking-accounts)). Συνιστούμε οι χρήστες να περνούν από μια ροή «ξέχασα τον κωδικό πρόσβασης» για να ορίσουν κωδικό πρόσβασης στον λογαριασμό τους.
+
+```ts title="set-password.ts"
+import { auth } from "@/lib/auth"
+
+await auth.api.setPassword({
+    body: {
+        newPassword: "new-password",
+    },
+    headers: await headers() // headers containing the user's session token
+});
+```
+
+Για να το προσφέρετε σε μια οθόνη λογαριασμού χωρίς δική σας διαδρομή, ενεργοποιήστε το `emailAndPassword.allowSetPassword`. Τότε το `POST /set-password` κάνει το ίδιο από το πρόγραμμα περιήγησης, για μια συνεδρία που είναι [πρόσφατη](/docs/concepts/session-management#session-freshness):
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+        allowSetPassword: true, // [!code highlight]
+    },
+});
+```
+
+```ts title="set-password.ts"
+const { error } = await authClient.setInitialPassword({
+    newPassword: "new-password",
+});
+```
+
+* Ένας λογαριασμός που έχει ήδη κωδικό πρόσβασης απαντά με `PASSWORD_ALREADY_SET`. Η αλλαγή ενός υπάρχοντος κωδικού γίνεται με το `changePassword`, που ζητά τον παλιό κωδικό.
+* Μια συνεδρία παλαιότερη από το `session.freshAge` λαμβάνει απόκριση 403 `SESSION_NOT_FRESH`: ζητήστε πρώτα από τον χρήστη να συνδεθεί ξανά. Όπου το `freshAge` είναι 0, καμία συνεδρία δεν χρειάζεται ποτέ να είναι πρόσφατη, οπότε μια συνεδρία οποιασδήποτε ηλικίας μπορεί να ορίσει τον κωδικό πρόσβασης. Σε αυτή την περίπτωση, αφήστε την επιλογή απενεργοποιημένη.
+* Ο κωδικός πρόσβασης υπόκειται στα όρια μήκους, στον έλεγχο [Have I Been Pwned](/docs/plugins/have-i-been-pwned) και στο όριο αιτημάτων (rate limit) των υπόλοιπων διαδρομών κωδικού πρόσβασης.
+
+Χωρίς την επιλογή, η διαδρομή δεν υπάρχει.
+
+### Επαλήθευση κωδικού πρόσβασης \[#verify-password]
+
+Η συνάρτηση `verifyPassword` σας επιτρέπει να επαληθεύσετε τον τρέχοντα κωδικό πρόσβασης ενός χρήστη. Είναι χρήσιμη για την επιβεβαίωση της ταυτότητας του χρήστη πριν από ευαίσθητες ενέργειες, όπως η ενημέρωση των ρυθμίσεων ασφαλείας. Αυτή η συνάρτηση μπορεί να κληθεί μόνο από τον διακομιστή.
+
+```ts title="verify-password.ts"
+import { auth } from "@/lib/auth"
+
+await auth.api.verifyPassword({
+    body: {
+        password: "user-password" // required
+    },
+    headers: await headers() // headers containing the user's session token
+});
+```
+
+<Callout type="info">
+  Για χρήστες OAuth που δεν έχουν κωδικό πρόσβασης, εξετάστε το ενδεχόμενο να χρησιμοποιήσετε επαλήθευση email ή ελέγχους πρόσφατης συνεδρίας για τις ευαίσθητες ενέργειες.
+</Callout>
+
+## Διαγραφή χρήστη \[#delete-user]
+
+Το Entro Auth παρέχει ένα βοηθητικό εργαλείο για την οριστική διαγραφή (hard delete) ενός χρήστη από τη βάση δεδομένων σας. Είναι απενεργοποιημένο από προεπιλογή, αλλά μπορείτε να το ενεργοποιήσετε εύκολα περνώντας `enabled:true`
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other config
+    user: {
+        deleteUser: { // [!code highlight]
+            enabled: true // [!code highlight]
+        } // [!code highlight]
+    }
+})
+```
+
+Μόλις ενεργοποιηθεί, μπορείτε να καλέσετε το `authClient.deleteUser` για να διαγράψετε οριστικά τα δεδομένα του χρήστη από τη βάση δεδομένων σας.
+
+### Προσθήκη επαλήθευσης πριν από τη διαγραφή \[#adding-verification-before-deletion]
+
+Για μεγαλύτερη ασφάλεια, πιθανότατα θα θέλετε να επιβεβαιώσετε την πρόθεση του χρήστη πριν διαγράψετε τον λογαριασμό του. Μια συνηθισμένη προσέγγιση είναι η αποστολή ενός email επαλήθευσης. Το Entro Auth παρέχει για αυτόν τον σκοπό το βοηθητικό `sendDeleteAccountVerification`.
+Αυτό χρειάζεται ιδιαίτερα αν έχετε ρυθμίσει OAuth και θέλετε οι χρήστες να μπορούν να διαγράφουν τον λογαριασμό τους χωρίς να τους αναγκάζετε να συνδεθούν ξανά για να αποκτήσουν πρόσφατη συνεδρία.
+
+Δείτε πώς να το ρυθμίσετε:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    user: {
+        deleteUser: {
+            enabled: true,
+            sendDeleteAccountVerification: async (
+                {
+                    user,   // The user object
+                    url, // The auto-generated URL for deletion
+                    token  // The verification token  (can be used to generate custom URL)
+                },
+                request  // The original request object (optional)
+            ) => {
+                // Your email sending logic here
+                // Example: sendEmail(data.user.email, "Verify Deletion", data.url);
+            },
+        },
+    },
+});
+```
+
+**Πώς λειτουργεί η επαλήθευση μέσω callback:**
+
+* **Callback URL**: Το URL που παρέχεται στο `sendDeleteAccountVerification` είναι ένας προδημιουργημένος σύνδεσμος που διαγράφει τα δεδομένα του χρήστη όταν τον ανοίξει κανείς.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.deleteUser({
+    callbackURL: "/goodbye" // you can provide a callback URL to redirect after deletion
+});
+```
+
+* **Έλεγχος ταυτότητας**: Ο χρήστης πρέπει να είναι συνδεδεμένος στον λογαριασμό που προσπαθεί να διαγράψει.
+  Αν δεν είναι συνδεδεμένος, η διαδικασία διαγραφής θα αποτύχει.
+
+Αν έχετε στείλει δικό σας URL, μπορείτε να χρησιμοποιήσετε τη μέθοδο `deleteUser` με το token για να διαγράψετε τον χρήστη.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.deleteUser({
+    token
+});
+```
+
+Με το plugin organization, η διαγραφή ενός λογαριασμού μπορεί να αφήσει έναν οργανισμό χωρίς κάτοχο. Δείτε την ενότητα [Όταν ο μοναδικός κάτοχος διαγράφει τον λογαριασμό του](/docs/plugins/organization#when-the-only-owner-deletes-their-account).
+
+### Απαιτήσεις ελέγχου ταυτότητας \[#authentication-requirements]
+
+Για να διαγραφεί ένας χρήστης, πρέπει να πληροί μία από τις παρακάτω προϋποθέσεις:
+
+1. Έγκυρος κωδικός πρόσβασης
+
+Αν ο χρήστης έχει κωδικό πρόσβασης, μπορεί να διαγράψει τον λογαριασμό του δίνοντας τον κωδικό.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.deleteUser({
+    password: "password"
+});
+```
+
+2. Πρόσφατη συνεδρία
+
+Ο χρήστης πρέπει να έχει `fresh` token συνεδρίας, δηλαδή να έχει συνδεθεί πρόσφατα. Αυτό ελέγχεται όταν δεν δίνεται κωδικός πρόσβασης. Μια συνεδρία που δεν είναι πρόσφατη απορρίπτεται με `SESSION_NOT_FRESH` (403), την απόκριση που δίνει κάθε endpoint που χρειάζεται πρόσφατη συνεδρία.
+
+<Callout type="warn">
+  Από προεπιλογή, το `session.freshAge` έχει τιμή `60 * 60 * 24` (1 ημέρα). Μπορείτε να αλλάξετε αυτή την τιμή περνώντας το αντικείμενο `session` στις ρυθμίσεις του `auth`. Αν οριστεί σε `0`, ο έλεγχος πρόσφατης συνεδρίας απενεργοποιείται. Συνιστάται να μην απενεργοποιείτε αυτόν τον έλεγχο αν δεν χρησιμοποιείτε επαλήθευση email για τη διαγραφή του λογαριασμού.
+</Callout>
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.deleteUser();
+```
+
+3. Ενεργοποιημένη επαλήθευση email (απαραίτητη για χρήστες OAuth)
+
+Επειδή οι χρήστες OAuth δεν έχουν κωδικό πρόσβασης, πρέπει να σταλεί email επαλήθευσης για να επιβεβαιωθεί η πρόθεση του χρήστη να διαγράψει τον λογαριασμό του. Αν έχετε ήδη προσθέσει το callback `sendDeleteAccountVerification`, αρκεί να καλέσετε τη μέθοδο `deleteUser` χωρίς άλλες πληροφορίες.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.deleteUser();
+```
+
+4. Αν έχετε δική σας σελίδα διαγραφής λογαριασμού και στείλατε αυτό το URL μέσω του callback `sendDeleteAccountVerification`.
+   Τότε πρέπει να καλέσετε τη μέθοδο `deleteUser` με το token για να ολοκληρωθεί η διαγραφή.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.deleteUser({
+    token
+});
+```
+
+### Callbacks \[#callbacks]
+
+**validateUserInfo**: Ένα σημείο ελέγχου που αποφασίζει ποιες ταυτότητες δέχεται το Entro Auth. Εκτελείται λίγο πριν δημιουργηθεί ένας χρήστης (`create-user`) ή συνδεθεί ένας νέος λογαριασμός παρόχου (`link-account`), για κάθε μέθοδο ελέγχου ταυτότητας (OAuth, OIDC SSO, SAML SSO, email/κωδικός πρόσβασης, magic link, email OTP, ανώνυμη σύνδεση, SIWE, αριθμός τηλεφώνου και χρήστες που δημιουργεί ένας διαχειριστής), συμπεριλαμβανομένων των ρυθμίσεων χωρίς κατάσταση (stateless) και χωρίς μόνιμη βάση δεδομένων. Έτσι η πολιτική βρίσκεται σε ένα σημείο αντί για κάθε πάροχο χωριστά.
+
+Εκτελείται επίσης όταν ένας υπάρχων χρήστης **OAuth ή SSO** συνδέεται ξανά (`sign-in`), και τότε λαμβάνει το *τρέχον* email και προφίλ από τον πάροχο αντί για την αποθηκευμένη εγγραφή. Έτσι μια πολιτική domain ή οργανισμού μπορεί να απορρίψει έναν χρήστη του οποίου η ταυτότητα στον πάροχο βγήκε εκτός ορίων (για παράδειγμα, ένα email που δεν ανήκει πια στο επιτρεπόμενο domain). Οι επαναλαμβανόμενες συνδέσεις που δεν γίνονται μέσω παρόχου δεν ελέγχονται ξανά, επειδή η αποθηκευμένη εγγραφή τους δεν έχει αλλάξει από τότε που την έλεγξε το `create-user`. Για να τις μπλοκάρετε, χρησιμοποιήστε τις λειτουργίες αποκλεισμού (ban) του plugin admin ή ένα hook `databaseHooks.session.create.before`.
+
+Το `source.action` είναι `"create-user"`, `"link-account"` ή `"sign-in"`, και το `source.method` είναι η μέθοδος ελέγχου ταυτότητας. Για OAuth, το `source.oauth` περιέχει το id του παρόχου και το ακατέργαστο προφίλ του παρόχου. Για OIDC και SAML SSO, το `source.sso` περιέχει το id του παρόχου SSO και τα ακατέργαστα claims του παρόχου ή τα attributes του assertion.
+
+Μην επιστρέψετε τίποτα για να επιτρέψετε τη δημιουργία (provisioning). Επιστρέψτε ένα αντικείμενο με `error` για να την απορρίψετε: οι ροές μέσω προγράμματος περιήγησης/ανακατεύθυνσης στέλνουν την απόρριψη στο ρυθμισμένο URL σφάλματος, ενώ οι προγραμματιστικές ροές επιστρέφουν σφάλμα API `403`. Μη βάζετε ευαίσθητες πληροφορίες στο `errorDescription`, επειδή επιστρέφεται στον client.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    user: {
+        validateUserInfo: ({ user, source }) => {
+            if (!user.email?.endsWith("@example.com")) {
+                return {
+                    error: "email_not_allowed",
+                    errorDescription: "Use your example.com email to sign in",
+                };
+            }
+
+            if (
+                source.oauth?.providerId === "company-oauth" &&
+                source.oauth?.profile?.hd !== "example.com"
+            ) {
+                return {
+                    error: "invalid_organization",
+                    errorDescription: "Use your company OAuth account",
+                };
+            }
+        },
+    },
+});
+```
+
+<Callout type="info">
+  Το `validateUserInfo` είναι το σημείο ελέγχου πολιτικής υψηλού επιπέδου. Το χαμηλότερου επιπέδου `databaseHooks.user.create.before` εξακολουθεί να εκτελείται μετά, για τη διαμόρφωση των δεδομένων, και μπορεί επίσης να ακυρώσει την εγγραφή στη βάση. Χρησιμοποιήστε το όταν χρειάζεται να τροποποιήσετε τα δεδομένα της εγγραφής αντί να αποδεχτείτε ή να απορρίψετε την ταυτότητα.
+</Callout>
+
+**beforeDelete**: Αυτό το callback καλείται πριν διαγραφεί ο χρήστης. Μπορείτε να το χρησιμοποιήσετε για να κάνετε οποιονδήποτε καθαρισμό ή πρόσθετους ελέγχους πριν από τη διαγραφή του χρήστη.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    user: {
+        deleteUser: {
+            enabled: true,
+            beforeDelete: async (user) => {
+                // Perform any cleanup or additional checks here
+            },
+        },
+    },
+});
+```
+
+Μπορείτε επίσης να κάνετε throw ένα `APIError` για να διακόψετε τη διαδικασία διαγραφής.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { APIError } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+    user: {
+        deleteUser: {
+            enabled: true,
+            beforeDelete: async (user, request) => {
+                if (user.email.includes("admin")) {
+                    throw new APIError("BAD_REQUEST", {
+                        message: "Admin accounts can't be deleted",
+                    });
+                }
+            },
+        },
+    },
+});
+```
+
+**afterDelete**: Αυτό το callback καλείται αφού διαγραφεί ο χρήστης. Μπορείτε να το χρησιμοποιήσετε για να κάνετε οποιονδήποτε καθαρισμό ή πρόσθετες ενέργειες μετά τη διαγραφή του χρήστη.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    user: {
+        deleteUser: {
+            enabled: true,
+            afterDelete: async (user, request) => {
+                // Perform any cleanup or additional actions here
+            },
+        },
+    },
+});
+```
+
+<Callout type="warn">
+  Το `beforeDelete` και η διαγραφή είναι δύο ξεχωριστά βήματα: πρώτα εκτελείται το callback σας και μετά η βιβλιοθήκη κάνει τη διαγραφή μέσω της δικής της σύνδεσης με τη βάση. Αν η διαγραφή αποτύχει αφού το callback σας έχει αφαιρέσει τις δικές σας γραμμές, ο χρήστης διατηρεί έναν τρόπο σύνδεσης του οποίου τα δεδομένα εφαρμογής έχουν χαθεί, και καμία δική σας συναλλαγή (transaction) δεν μπορεί να καλύψει και τα δύο. Περιορίστε το `beforeDelete` σε ελέγχους και σε εργασίες που είναι ασφαλές να έχουν γίνει αν ο λογαριασμός παραμείνει. Κάντε το δικό σας μέρος της αφαίρεσης αφού ο λογαριασμός έχει διαγραφεί, από το `afterDelete` ή από ένα hook `databaseHooks.user.delete.after`, και όπου η εργασία δεν πρέπει να χαθεί, καταγράψτε την με το [plugin outbox](/docs/plugins/outbox), ώστε μια αποτυχία να επιχειρείται ξανά.
+</Callout>
+
+## Χρήστες από κώδικα διακομιστή \[#users-from-server-code]
+
+Ο δικός σας κώδικας διακομιστή μπορεί να διαβάζει τον κατάλογο χρηστών και να δημιουργεί λογαριασμούς μέσω του `auth.api`, χωρίς το plugin admin και χωρίς να αγγίζει απευθείας τον adapter. Αυτές οι κλήσεις δεν έχουν διαδρομή HTTP: ένα πρόγραμμα περιήγησης δεν μπορεί να τις κάνει, οπότε δεν ζητούν συνεδρία, και ο κώδικάς σας αποφασίζει ποιος μπορεί να τις καλεί.
+
+```ts title="server.ts"
+const user = await auth.api.findUserById({ body: { userId } });
+const sameUser = await auth.api.findUserByEmail({ body: { email } });
+
+const where = [{ field: "plan", value: "team" }];
+const { total } = await auth.api.countUsers({ body: { where } });
+const page = await auth.api.findUsers({
+    body: { where, limit: 50, offset: 0, sortBy: { field: "email", direction: "asc" } },
+});
+```
+
+Τα `findUserById` και `findUserByEmail` επιστρέφουν `null` όταν δεν βρεθεί χρήστης. Το `where` δέχεται τις συνθήκες του adapter (`field`, `value` και προαιρετικά `operator`, `connector`, `mode`). Το `findUsers` χωρίς `limit` επιστρέφει έως 100 γραμμές, την προεπιλογή του adapter. Για μέτρηση χρησιμοποιήστε το `countUsers`, όχι το μήκος μιας λίστας. Οι χρήστες επιστρέφονται όπως παντού αλλού, χωρίς τα πεδία που έχουν σημανθεί με `returned: false`.
+
+### Εύρεση ή δημιουργία βάσει διεύθυνσης \[#find-or-create-by-address]
+
+Ο κώδικας που μαθαίνει για ένα άτομο από εξωτερική πηγή (ένα webhook πληρωμής, μια εισαγωγή δεδομένων) χρειάζεται «τον λογαριασμό με αυτή τη διεύθυνση, που δημιουργείται αν δεν υπάρχει», και συχνά ειδοποιείται δύο φορές ταυτόχρονα:
+
+```ts title="webhook.ts"
+const { user, created } = await auth.api.findOrCreateUser({
+    body: { email: buyer.email, name: buyer.name, data: { plan: "team" } },
+});
+```
+
+* Δύο κλήσεις για την ίδια νέα διεύθυνση παίρνουν και οι δύο τον ίδιο λογαριασμό. Η κλήση της οποίας το insert έχασε διαβάζει τη γραμμή της κλήσης που κέρδισε και απαντά `created: false`.
+* Η κλήση δεν επαληθεύει τη διεύθυνση. Ένας νέος λογαριασμός είναι μη επαληθευμένος, και ο χρήστης αποδεικνύει τη διεύθυνση την πρώτη φορά που συνδέεται με έναν κωδικό ή έναν σύνδεσμο. Τα `name`, `image` και `data` χρησιμοποιούνται μόνο για νέο λογαριασμό.
+* Ό,τι αποφασίζει ποιος μπορεί να έχει λογαριασμό αποφασίζει και εδώ: το `validateUserInfo` (που λαμβάνει `method: "server"`) και ένα hook `user.create.before`. Μια απόρριψή τους γίνεται throw ως έχει. Ένα hook μπορεί να αναγνωρίσει αυτή την κλήση από το `ctx.operationId === "findOrCreateUser"`. Το plugin waitlist την αφήνει να περάσει, κλειστό ή όχι, όπως και το `createUser` ενός διαχειριστή: η δημιουργία λογαριασμού από τον διακομιστή σας δεν είναι εγγραφή κάποιου χρήστη.
+* Καλέστε το εκτός δικής σας συναλλαγής (transaction) βάσης δεδομένων. Σε PostgreSQL, μετά από ένα insert που έχασε, δεν μπορείτε πλέον να διαβάσετε από τη συναλλαγή στην οποία εκτελέστηκε.
+
+## Λογαριασμοί \[#accounts]
+
+Το Entro Auth υποστηρίζει πολλές μεθόδους ελέγχου ταυτότητας μέσω παρόχων, όπως email και κωδικός πρόσβασης, Google ή ένας εταιρικός πάροχος ταυτότητας. Κάθε μέθοδος που συνδέεται με έναν χρήστη αποθηκεύεται ως λογαριασμός.
+
+Ένας λογαριασμός έχει ένα τοπικό ID εγγραφής και μια ταυτότητα παρόχου. Το `id` προσδιορίζει την εγγραφή λογαριασμού του Entro Auth και είναι η τιμή που περνάτε ως `accountId` στα APIs διαχείρισης λογαριασμών. Το ζεύγος `providerId` και `accountId` προσδιορίζει τον εξωτερικό λογαριασμό: το `providerId` ονομάζει τη ρύθμιση του παρόχου και το `accountId` είναι το σταθερό αναγνωριστικό που έδωσε αυτός ο πάροχος. Δείτε το [σχήμα λογαριασμού](/docs/concepts/database#account) για το πλήρες σύνολο πεδίων.
+
+Το `accountId` είναι η τιμή στην οποία μπορείτε να βασιστείτε όταν η εφαρμογή σας χρειάζεται το id που δίνει ο ίδιος ο πάροχος σε ένα άτομο. Δείτε [το σταθερό ID του παρόχου](/docs/concepts/oauth#the-providers-stable-id).
+
+### Λίστα λογαριασμών χρήστη \[#list-user-accounts]
+
+Χρησιμοποιήστε το `listAccounts` για να ανακτήσετε κάθε μέθοδο ελέγχου ταυτότητας που είναι συνδεδεμένη με τον τρέχοντα χρήστη. Κρατήστε το `id` που επιστρέφεται όταν χρειάζεται να καταργήσετε τη σύνδεση του λογαριασμού ή να καλέσετε άλλο API για συγκεκριμένο λογαριασμό.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+const { data: accounts, error } = await authClient.listAccounts();
+
+if (error) {
+    throw new Error(error.message);
+}
+
+const googleAccount = accounts?.find((account) => account.providerId === "google");
+```
+
+### Κρυπτογράφηση tokens \[#token-encryption]
+
+Το Entro Auth κρυπτογραφεί τα OAuth tokens από προεπιλογή. Κρυπτογραφεί τα `accessToken`, `refreshToken` και `idToken` με το μυστικό (secret) σας πριν γράψει έναν λογαριασμό και τα αποκρυπτογραφεί όταν τα διαβάζει ξανά, για παράδειγμα στο `getAccessToken`. Τα tokens που αποθηκεύτηκαν ως απλό κείμενο πριν ενεργοποιηθεί η κρυπτογράφηση εξακολουθούν να διαβάζονται όπως είναι. Το [`account.encryptOAuthTokens`](/docs/reference/options#encryptoauthtokens) την απενεργοποιεί:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    account: {
+        encryptOAuthTokens: false, // [!code highlight]
+    },
+});
+```
+
+<Callout type="warn">
+  Μη συνδυάζετε το `encryptOAuthTokens` με δική σας κρυπτογράφηση στα `databaseHooks`. Τα tokens είναι ήδη κρυπτογραφημένα όταν τα λαμβάνει το hook, οπότε το hook θα τα κρυπτογραφούσε δεύτερη φορά. Οι αναγνώσεις του ίδιου του Entro Auth, όπως το `getAccessToken`, δεν μπορούν να αφαιρέσουν το δικό σας εξωτερικό επίπεδο, οπότε θα αποτύγχαναν ή θα επέστρεφαν άχρηστα tokens.
+</Callout>
+
+Αν χρειάζεστε αντί γι' αυτό το δικό σας σχήμα κρυπτογράφησης, ορίστε το `encryptOAuthTokens` σε `false` και κρυπτογραφήστε τα tokens στα `databaseHooks` πριν αποθηκευτούν στη βάση δεδομένων σας:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    databaseHooks: {
+        account: {
+            create: {
+                before(account, context) {
+                    const withEncryptedTokens = { ...account };
+                    if (account.accessToken) {
+                        const encryptedAccessToken = encrypt(account.accessToken)  // [!code highlight]
+                        withEncryptedTokens.accessToken = encryptedAccessToken;
+                    }
+                    if (account.refreshToken) {
+                        const encryptedRefreshToken = encrypt(account.refreshToken); // [!code highlight]
+                        withEncryptedTokens.refreshToken = encryptedRefreshToken;
+                    }
+                    return {
+                        data: withEncryptedTokens
+                    }
+                },
+            }
+        }
+    }
+})
+```
+
+Στη συνέχεια, κάθε φορά που ανακτάτε τον λογαριασμό, φροντίστε να αποκρυπτογραφείτε τα tokens πριν τα χρησιμοποιήσετε. Με αυτή τη ρύθμιση, οι αναγνώσεις tokens του ίδιου του Entro Auth, όπως το `getAccessToken`, επιστρέφουν την αποθηκευμένη τιμή όπως είναι.
+
+### Σύνδεση λογαριασμών \[#account-linking]
+
+Η σύνδεση λογαριασμών είναι [ενεργοποιημένη από προεπιλογή](/docs/reference/options#accountlinking) και επιτρέπει στους χρήστες να συσχετίζουν πολλές μεθόδους ελέγχου ταυτότητας με έναν μόνο λογαριασμό. Με το Entro Auth, οι χρήστες μπορούν να συνδέσουν επιπλέον παρόχους κοινωνικών δικτύων ή παρόχους OAuth στους υπάρχοντες λογαριασμούς τους, αν ο πάροχος επιβεβαιώνει ότι το email του χρήστη είναι επαληθευμένο.
+
+Αν η σύνδεση λογαριασμών είναι απενεργοποιημένη, κανένας λογαριασμός δεν μπορεί να συνδεθεί, ανεξάρτητα από τον πάροχο ή την κατάσταση επαλήθευσης του email.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    account: {
+        accountLinking: {
+            enabled: false, 
+        }
+    },
+});
+```
+
+#### Αναγκαστική σύνδεση \[#forced-linking]
+
+Μπορείτε να ορίσετε μια λίστα «αξιόπιστων παρόχων». Όταν ένας χρήστης συνδέεται μέσω αξιόπιστου παρόχου, ο λογαριασμός του συνδέεται αυτόματα, ακόμη και αν ο πάροχος δεν επιβεβαιώνει την κατάσταση επαλήθευσης του email. Χρησιμοποιήστε το με προσοχή, καθώς μπορεί να αυξήσει τον κίνδυνο κατάληψης λογαριασμού.
+
+Η εμπιστοσύνη σε έναν πάροχο δεν παρακάμπτει τον έλεγχο στον τοπικό λογαριασμό: το `accountLinking.requireLocalEmailVerified` (προεπιλογή `true`) εξακολουθεί να ισχύει, οπότε η σύνδεση μέσω του παρόχου αντιστοιχίζεται μόνο σε υπάρχοντα χρήστη του οποίου το δικό email είναι επαληθευμένο. Διαφορετικά αποτυγχάνει με [`account_not_linked`](/docs/reference/errors/account_not_linked).
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    account: {
+        accountLinking: {
+            enabled: true,
+            trustedProviders: ["google", "github"]
+        }
+    },
+});
+```
+
+#### Απενεργοποίηση σιωπηρής σύνδεσης \[#disable-implicit-linking]
+
+Από προεπιλογή, όταν ένας χρήστης συνδέεται μέσω παρόχου OAuth του οποίου το email ταιριάζει με υπάρχοντα χρήστη (και είτε ο πάροχος έχει επαληθεύσει το email είτε βρίσκεται στο `trustedProviders`, και το email του υπάρχοντος χρήστη είναι επαληθευμένο), το Entro Auth συνδέει αυτόματα τον λογαριασμό OAuth με αυτόν τον χρήστη. Ορίστε `disableImplicitLinking: true` για να το απενεργοποιήσετε. Με αυτή την επιλογή ενεργοποιημένη:
+
+* Οι συνδέσεις OAuth με το ίδιο email για υπάρχοντα χρήστη απορρίπτονται με το σφάλμα [`account_not_linked`](/docs/reference/errors/account_not_linked) αντί να συνδέονται σιωπηλά με τον λογαριασμό, ακόμη και όταν ο πάροχος βρίσκεται στο `trustedProviders` ή το email είναι επαληθευμένο.
+* Οι νέοι χρήστες (χωρίς υπάρχοντα χρήστη με αυτό το email) μπορούν ακόμη να εγγραφούν μέσω OAuth.
+* Ένας χρήστης που έχει ήδη ταυτοποιηθεί μπορεί ακόμη να συνδέσει παρόχους ρητά μέσω του [`linkSocial()`](#manually-linking-accounts).
+
+Χρησιμοποιήστε το όταν θέλετε οι χρήστες να επιβεβαιώνουν τη σύνδεση λογαριασμών από μια σελίδα ρυθμίσεων και όχι σιωπηρά κατά τη σύνδεσή τους.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    account: {
+        accountLinking: {
+            disableImplicitLinking: true,
+        }
+    },
+});
+```
+
+#### Χειροκίνητη σύνδεση λογαριασμών \[#manually-linking-accounts]
+
+Οι χρήστες που είναι ήδη συνδεδεμένοι μπορούν να συνδέσουν χειροκίνητα τον λογαριασμό τους με επιπλέον παρόχους κοινωνικών δικτύων ή με λογαριασμούς διαπιστευτηρίων.
+
+Η σύνδεση ενός παρόχου κοινωνικού δικτύου προσθέτει έναν τρόπο σύνδεσης, οπότε το `linkSocial` χρειάζεται [πρόσφατη συνεδρία](/docs/concepts/session-management#session-freshness), όπως και η κατάργηση σύνδεσης. Μια συνεδρία που συνδέθηκε πριν από περισσότερο χρόνο από το `session.freshAge` απορρίπτεται με `SESSION_NOT_FRESH` (403). Ζητήστε από τον χρήστη να συνδεθεί ξανά και δοκιμάστε πάλι.
+
+Μία περίπτωση επιτρέπεται από συνεδρία οποιασδήποτε ηλικίας: η επιστροφή σε πάροχο που είναι ήδη συνδεδεμένος, που είναι ο τρόπος να ζητηθούν περισσότερα scopes. Δεν προσθέτει τίποτα, επειδή η σύνδεση είναι δεσμευμένη σε αυτόν τον λογαριασμό. Αν ο πάροχος επιστρέψει με διαφορετικό λογαριασμό ή αν η σύνδεση του λογαριασμού καταργήθηκε στο μεταξύ, το callback απορρίπτει το αίτημα με `account_does_not_match` και δεν αλλάζει τίποτα. Ένας χρήστης με δύο συνδεδεμένους λογαριασμούς του ίδιου παρόχου, καθώς και μια σύνδεση που γίνεται με `idToken`, εξακολουθούν να χρειάζονται πρόσφατη συνεδρία.
+
+* **Σύνδεση λογαριασμών κοινωνικών δικτύων:** Χρησιμοποιήστε τη μέθοδο `linkSocial` στον client για να συνδέσετε έναν πάροχο κοινωνικού δικτύου με τον λογαριασμό του χρήστη.
+
+  ```ts
+  import { authClient } from "@/lib/auth-client"
+
+  await authClient.linkSocial({
+      provider: "google", // Provider to link
+      callbackURL: "/callback" // Callback URL after linking completes
+  });
+  ```
+
+  Με αποθήκευση συνεδριών στην πλευρά του διακομιστή, η συνεδρία που ξεκίνησε τη σύνδεση πρέπει να είναι ακόμη ενεργή όταν ο πάροχος κάνει την ανακατεύθυνση πίσω.
+
+  Μπορείτε επίσης να ζητήσετε συγκεκριμένα scopes κατά τη σύνδεση ενός λογαριασμού κοινωνικού δικτύου, τα οποία μπορεί να διαφέρουν από τα scopes που χρησιμοποιήθηκαν στον αρχικό έλεγχο ταυτότητας:
+
+  ```ts
+  import { authClient } from "@/lib/auth-client"
+
+  await authClient.linkSocial({
+      provider: "google",
+      callbackURL: "/callback",
+      scopes: ["https://www.googleapis.com/auth/drive.readonly"] // Request additional scopes
+  });
+  ```
+
+  <Callout type="info">
+    Τα scopes που μόλις εκχωρήθηκαν συγχωνεύονται στο `account.scope`, οπότε οι προηγούμενες εκχωρήσεις διατηρούνται στη σταδιακή εξουσιοδότηση. Ο εκ νέου έλεγχος ταυτότητας κατά τη σύνδεση και οι αποκρίσεις refresh token δεν τροποποιούν το `account.scope`. Τα επιπλέον scopes ζητούνται μέσω του `linkSocial`. Για πάροχο που είναι ήδη συνδεδεμένος, αυτό δεν χρειάζεται πρόσφατη συνεδρία.
+  </Callout>
+
+  Μπορείτε επίσης να συνδέσετε λογαριασμούς απευθείας με ID tokens, χωρίς ανακατεύθυνση στη ροή OAuth του παρόχου:
+
+  ```ts
+  import { authClient } from "@/lib/auth-client"
+
+  await authClient.linkSocial({
+      provider: "google",
+      idToken: {
+          token: "id_token_from_provider",
+          nonce: "nonce_used_for_token", // Optional
+          accessToken: "access_token", // Optional, may be required by some providers
+          refreshToken: "refresh_token" // Optional
+      }
+  });
+  ```
+
+  Αυτό είναι χρήσιμο όταν έχετε ήδη έγκυρα tokens από τον πάροχο, για παράδειγμα:
+
+  * Μετά από σύνδεση με ένα native SDK
+  * Όταν χρησιμοποιείτε μια εφαρμογή για κινητά που χειρίζεται τον έλεγχο ταυτότητας
+  * Όταν υλοποιείτε δικές σας ροές OAuth
+
+  Το ID token πρέπει να είναι έγκυρο και ο πάροχος πρέπει να υποστηρίζει επαλήθευση ID token.
+
+  Αν θέλετε οι χρήστες σας να μπορούν να συνδέουν έναν λογαριασμό κοινωνικού δικτύου με διεύθυνση email διαφορετική από αυτή του χρήστη, ή αν θέλετε να χρησιμοποιήσετε πάροχο που δεν επιστρέφει διευθύνσεις email, θα πρέπει να το ενεργοποιήσετε στις ρυθμίσεις σύνδεσης λογαριασμών.
+
+  ```ts title="auth.ts"
+  import { entroAuth } from "@entro314labs/entro-auth";
+
+  export const auth = entroAuth({
+      account: {
+          accountLinking: {
+              allowDifferentEmails: true
+          }
+      },
+  });
+  ```
+
+  Από προεπιλογή, η σύνδεση ενός λογαριασμού αφήνει ανέγγιχτο το υπάρχον προφίλ του χρήστη. Ενεργοποιήστε το `updateUserInfoOnLink` για να αντιγράφεται το προφίλ του παρόχου στον χρήστη κάθε φορά που συνδέεται ένας λογαριασμός. Τα πεδία που συγχρονίζονται είναι τα ίδια με αυτά που αποθηκεύονται κατά την εγγραφή (`name`, `image` και όσα πεδία με επιτρεπόμενη είσοδο προσθέτει το `mapProfileToUser` σας). Τα `email` και `emailVerified` του χρήστη δεν αλλάζουν ποτέ κατά τη σύνδεση λογαριασμού, οπότε η σύνδεση ενός παρόχου δεν μπορεί να αλλάξει την ταυτότητα του λογαριασμού.
+
+  ```ts title="auth.ts"
+  import { entroAuth } from "@entro314labs/entro-auth";
+
+  export const auth = entroAuth({
+      account: {
+          accountLinking: {
+              updateUserInfoOnLink: true
+          }
+      },
+  });
+  ```
+
+* **Σύνδεση λογαριασμών διαπιστευτηρίων:** Για να συνδέσουν έναν λογαριασμό διαπιστευτηρίων (π.χ. email και κωδικό πρόσβασης), οι χρήστες μπορούν να ξεκινήσουν μια ροή «ξέχασα τον κωδικό πρόσβασης», ή μπορείτε να καλέσετε τη μέθοδο `setPassword` στον διακομιστή.
+
+  ```ts title="set-password.ts"
+  import { auth } from "@/lib/auth"
+
+  await auth.api.setPassword({
+    body: {
+        newPassword: "new-password", // required
+    },
+    headers: await headers() // headers containing the user's session token
+  });
+  ```
+
+<Callout>
+  Το `setPassword` δεν μπορεί να κληθεί από τον client για λόγους ασφαλείας: μια συνεδρία μόνη της θα αρκούσε για να προστεθεί κωδικός πρόσβασης σε λογαριασμό που δεν έχει. Για να το προσφέρετε σε μια οθόνη λογαριασμού, ενεργοποιήστε το [`emailAndPassword.allowSetPassword`](#set-password), που το διαθέτει μέσω HTTP για πρόσφατη συνεδρία, ή καλέστε το από δική σας διαδρομή που ελέγχει πρώτα ότι η συνεδρία συνδέθηκε πρόσφατα ή ζητά άλλη απόδειξη.
+</Callout>
+
+### Κατάργηση σύνδεσης λογαριασμών \[#account-unlinking]
+
+Καταργήστε τη σύνδεση ενός λογαριασμού περνώντας το `id` της εγγραφής λογαριασμού του Entro Auth, το οποίο μπορείτε να πάρετε από το `listAccounts`.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+const { data: accounts, error } = await authClient.listAccounts();
+
+if (error) {
+    throw new Error(error.message);
+}
+
+const account = accounts?.find((account) => account.providerId === "google");
+
+if (account) {
+    await authClient.unlinkAccount({
+        accountId: account.id,
+    });
+}
+```
+
+Αν ο λογαριασμός δεν υπάρχει ή δεν ανήκει στον τρέχοντα χρήστη, το Entro Auth επιστρέφει σφάλμα. Το Entro Auth εμποδίζει επίσης έναν χρήστη να καταργήσει τη σύνδεση του μοναδικού του λογαριασμού, εκτός αν το `allowUnlinkingAll` είναι `true`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    account: {
+        accountLinking: {
+            allowUnlinkingAll: true
+        }
+    },
+});
+```

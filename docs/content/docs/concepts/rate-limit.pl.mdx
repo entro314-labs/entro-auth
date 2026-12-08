@@ -1,0 +1,388 @@
+---
+icon: conceptsRateLimit
+title: Limit żądań
+description: Dowiedz się, jak skonfigurować limit żądań (rate limiting) w Entro Auth, w tym wykrywanie adresu IP, obsługę IPv6, własne okna limitu, miejsca przechowywania danych, obsługę błędów i reguły dla poszczególnych endpointów.
+---
+
+Entro Auth ma wbudowany mechanizm ograniczania liczby żądań (rate limiter), który pomaga kontrolować ruch i zapobiegać nadużyciom. Domyślnie w trybie produkcyjnym rate limiter ma takie ustawienia:
+
+* Okno: 10 sekund
+* Maksymalna liczba żądań: 100 żądań
+
+<Callout type="warning">
+  Limit żądań nie obejmuje żądań wykonywanych po stronie serwera przez `auth.api`. Limity dotyczą tylko żądań wysyłanych przez klienta.
+</Callout>
+
+Możesz łatwo dostosować te ustawienia, przekazując obiekt rateLimit do funkcji entroAuth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    rateLimit: {
+        window: 10, // time window in seconds
+        max: 100, // max requests in the window
+    },
+})
+```
+
+W trybie deweloperskim limit żądań jest domyślnie wyłączony. Aby go włączyć, ustaw `enabled` na `true`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    rateLimit: {
+        enabled: true,
+        //...other options
+    },
+})
+```
+
+Oprócz ustawień domyślnych Entro Auth stosuje własne reguły dla określonych ścieżek. Na przykład:
+
+* `/sign-in/email`: limit 3 żądań w ciągu 10 sekund.
+
+Także wtyczki definiują własne reguły dla określonych ścieżek. Na przykład wtyczka `twoFactor` ma takie reguły:
+
+* `/two-factor/*`: limit 3 żądań w ciągu 10 sekund.
+
+Dzięki tym regułom wrażliwe operacje są chronione ostrzejszymi limitami.
+
+## Konfiguracja limitu żądań \[#configuring-rate-limit]
+
+### Adres IP klienta \[#connecting-ip-address]
+
+Entro Auth zlicza żądania osobno dla każdego adresu IP klienta. Domyślnie odczytuje adres
+z nagłówka `X-Forwarded-For`. Klienci mogą sami wysłać ten nagłówek, więc skonfiguruj
+Entro Auth zgodnie z tym, jak żądania docierają do twojego serwera:
+
+| Jak żądania docierają do twojego serwera           | Co ustawić                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------------------ |
+| Proxy umieszcza adres klienta we własnym nagłówku  | `ipAddressHeaders` tylko z tym nagłówkiem                                |
+| Serwery proxy dopisują adresy do `X-Forwarded-For` | `trustedProxies` z adresami twoich serwerów proxy                        |
+| Klienci łączą się bezpośrednio                     | `ipAddressHeaders: []` albo nagłówek ustawiany przez kod twojego serwera |
+
+<Callout type="warning">
+  Jeśli używasz proxy, upewnij się, że klienci mogą dotrzeć do twojego serwera tylko
+  przez nie.
+</Callout>
+
+#### Proxy ustawia adres klienta \[#a-proxy-sets-the-client-address]
+
+Podaj tylko nagłówek, który ustawia twoje proxy. Proxy musi zastępować każdą wartość
+wysłaną przez klienta. Każdy inny nagłówek z listy klient mógłby ustawić sam.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    advanced: {
+        ipAddress: {
+            // Replace this with the header your proxy sets.
+            ipAddressHeaders: ["cf-connecting-ip"],
+        },
+    },
+})
+```
+
+Za Cloudflare zrobi to za ciebie wtyczka `cloudflare` z pakietu `@entro314labs/entro-auth-cloudflare`. Zobacz [przewodnik po Cloudflare](/docs/guides/cloudflare#client-ip).
+
+#### Serwery proxy dopisują do `X-Forwarded-For` \[#proxies-add-to-x-forwarded-for]
+
+Podaj dokładne adresy swoich serwerów proxy. Entro Auth pomija te adresy w nagłówku
+i używa adresu klienta. Nie używaj szerokiego zakresu, który obejmuje też klientów.
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    advanced: {
+        ipAddress: {
+            trustedProxies: ["192.0.2.10", "10.0.0.0/24"],
+        },
+    },
+})
+```
+
+#### Klienci łączą się bezpośrednio \[#clients-connect-directly]
+
+Entro Auth nie może odczytać adresu połączenia. Jeśli ustawisz `ipAddressHeaders: []`,
+wszyscy klienci współdzielą jeden licznik dla każdej ścieżki.
+
+Aby liczyć każdego klienta osobno, ustaw nagłówek w kodzie swojego serwera i dodaj go do
+`ipAddressHeaders`. To bezpieczne, bo twój kod zastępuje każdą wartość wysłaną przez
+klienta:
+
+```ts title="server.ts"
+import express from "express";
+import { toNodeHandler } from "@entro314labs/entro-auth/node";
+import { auth } from "./auth";
+
+const app = express();
+const authHandler = toNodeHandler(auth);
+
+// Express v4 route. For Express v5, use "/api/auth/*splat" instead.
+app.all("/api/auth/*", (req, res) => {
+    // Replace any value that the client sent.
+    // Also set ipAddressHeaders: ["x-client-ip"] in your auth config.
+    req.headers["x-client-ip"] = req.socket.remoteAddress ?? "";
+    return authHandler(req, res);
+});
+```
+
+#### Gdy nie ma adresu \[#when-no-address-is-found]
+
+Niektóre żądania nie mają prawidłowego adresu. Na przykład `X-Forwarded-For` może zawierać
+kilka adresów, gdy `trustedProxies` nie jest ustawione. Takie żądania współdzielą jeden
+licznik dla każdej ścieżki, a Entro Auth za pierwszym razem zapisuje w logu ostrzeżenie.
+
+W środowisku deweloperskim i testowym Entro Auth używa w takim przypadku adresu `127.0.0.1`.
+
+Ustawienie `advanced.ipAddress.disableIpTracking: true` wyłącza rate limiter dla
+każdego żądania HTTP, a nie tylko dla żądań bez adresu. Entro Auth przestaje też
+zapisywać adres klienta w nowych sesjach.
+
+#### Obsługa adresów IPv6 \[#ipv6-address-support]
+
+Entro Auth automatycznie normalizuje adresy IPv6, aby zapobiec atakom polegającym na obejściu limitu, w których atakujący używa różnych zapisów tego samego adresu IPv6 (np. `2001:db8::1` i `2001:0db8:0000:0000:0000:0000:0000:0001`). Dzięki temu na potrzeby limitu żądań wszystkie zapisy tego samego adresu IPv6 są traktowane jako ten sam adres.
+
+Dodatkowo adresy IPv6 mapowane z IPv4 (np. `::ffff:192.0.2.1`) są automatycznie zamieniane na postać IPv4 (`192.0.2.1`), aby atakujący nie mogli obejść limitów, przełączając się między zapisem IPv4 a IPv6.
+
+#### Limit żądań dla podsieci IPv6 \[#ipv6-subnet-rate-limiting]
+
+Domyślnie adresy IPv6 są limitowane według podsieci `/64`, a nie według pojedynczego adresu. Dostawcy internetu i chmury przydzielają prefiksy IPv6 (zwykle `/64` dla użytkowników domowych zgodnie z [RFC 6177](https://datatracker.ietf.org/doc/html/rfc6177)), a nie pojedyncze adresy, więc licznik dla każdego adresu osobno pozwoliłby jednemu klientowi przechodzić przez 2^64 adresów źródłowych bez wyczerpania limitu.
+
+Jeśli twoje wdrożenie wymaga innej granicy przydziału, możesz zmienić długość prefiksu opcją `ipv6Subnet`:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    //...other options
+    advanced: {
+        ipAddress: {
+            ipv6Subnet: 56, // Rate limit by /56 subnet (residential ISP allocation)
+        },
+    },
+    rateLimit: {
+        enabled: true,
+        window: 60,
+        max: 100,
+    },
+})
+```
+
+Typowe długości prefiksu IPv6:
+
+* `128`: pojedynczy adres IPv6. Najbardziej restrykcyjna. Bezpieczna tylko wtedy, gdy kontrolujesz sieć i masz pewność, że każdy adres odpowiada innemu klientowi.
+* `64` (domyślnie): podsieć /64. Typowy przydział dla domu lub firmy.
+* `56`: podsieć /56. Przydział domowego dostawcy internetu zgodnie z [RFC 6177](https://datatracker.ietf.org/doc/html/rfc6177).
+* `48`: podsieć /48. Przydział dla większej sieci.
+* `32`: podsieć /32. Przydział na poziomie dostawcy internetu.
+
+Akceptowana jest każda całkowita długość prefiksu od `0` do `128`; powyższe wartości są najczęstsze.
+
+<Callout type="info">
+  Konfiguracja podsieci IPv6 dotyczy tylko adresów IPv6. Adresy IPv4 są zawsze limitowane pojedynczo.
+</Callout>
+
+### Okno limitu żądań \[#rate-limit-window]
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other options
+    rateLimit: {
+        window: 60, // time window in seconds
+        max: 100, // max requests in the window
+    },
+})
+```
+
+Możesz też przekazać własne reguły dla określonych ścieżek.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other options
+    rateLimit: {
+        window: 60, // time window in seconds
+        max: 100, // max requests in the window
+        customRules: {
+            "/sign-in/email": {
+                window: 10,
+                max: 3,
+            },
+            "/two-factor/*": async (request)=> {
+                // custom function to return rate limit window and max
+                return {
+                    window: 10,
+                    max: 3,
+                }
+            }
+        },
+    },
+})
+```
+
+Jeśli chcesz wyłączyć limit żądań dla określonej ścieżki, ustaw dla niej `false` albo zwróć `false` z funkcji własnej reguły.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other options
+    rateLimit: {
+        customRules: {
+            "/get-session": false,
+        },
+    },
+})
+```
+
+### Przechowywanie danych \[#storage]
+
+Domyślnie dane limitu żądań są przechowywane w pamięci, co w wielu przypadkach może się nie sprawdzić, zwłaszcza w środowiskach serverless. Dlatego do przechowywania danych limitu żądań możesz użyć bazy danych, pamięci pomocniczej (secondary storage) albo własnego magazynu.
+
+**Baza danych**
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other options
+    rateLimit: {
+        storage: "database",
+        modelName: "rateLimit", //optional by default "rateLimit" is used
+    },
+})
+```
+
+Poza środowiskiem produkcyjnym limit żądań jest wyłączony, chyba że `enabled` ma wartość `true`, więc podczas pracy nad aplikacją nie zauważysz brakującej tabeli. Ustaw raz `enabled: true`, aby to sprawdzić.
+
+Pamiętaj, aby uruchomić `migrate` i utworzyć w bazie danych tabelę limitu żądań:
+
+```package-install
+npx @entro314labs/entro-auth-cli@latest migrate
+```
+
+<Callout type="info">
+  Polecenie `migrate` działa tylko z wbudowanym adapterem Kysely. Jeśli używasz Drizzle lub innego ORM-a, najpierw uruchom `npx @entro314labs/entro-auth-cli@latest generate`, a potem zastosuj schemat narzędziem do migracji swojego ORM-a. Więcej informacji znajdziesz w opisie [CLI Entro Auth](/docs/concepts/cli).
+</Callout>
+
+**Pamięć pomocnicza (secondary storage)**
+
+Jeśli masz skonfigurowaną [pamięć pomocniczą (secondary storage)](/docs/concepts/database#secondary-storage), możesz w niej przechowywać dane limitu żądań.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other options
+    rateLimit: {
+		storage: "secondary-storage"
+    },
+})
+```
+
+**Własny magazyn**
+
+Jeśli żadne z powyższych rozwiązań nie pasuje do twojego przypadku, możesz zaimplementować `customStorage`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    //...other options
+    rateLimit: {
+        customStorage: {
+            consume: async (key, rule) => {
+                // atomically record one request for `key`
+                // rule.window is in seconds, rule.max is the request limit
+                return {
+                    allowed: true,
+                    retryAfter: null,
+                };
+            },
+        },
+    },
+})
+```
+
+`customStorage.consume` musi sprawdzać i zwiększać licznik w jednej operacji. Entro Auth nie akceptuje już osobnych metod `get` i `set` do limitu żądań, bo przy takim kształcie współbieżne żądania mogą przejść na podstawie tego samego nieaktualnego licznika.
+
+## Obsługa błędów limitu żądań \[#handling-rate-limit-errors]
+
+Gdy żądanie przekroczy limit, Entro Auth zwraca następujący nagłówek:
+
+* `X-Retry-After`: liczba sekund, po których użytkownik może wysłać kolejne żądanie.
+
+Błędy limitu żądań po stronie klienta możesz obsługiwać globalnie albo osobno dla każdego żądania. Klienty Entro Auth są zbudowane na `@entro314labs/entro-auth-fetch`, więc do obsługi błędów limitu żądań możesz przekazać `fetchOptions`.
+
+**Obsługa globalna**
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+
+export const authClient = createAuthClient({
+    fetchOptions: {
+        onError: async (context) => {
+            const { response } = context;
+            if (response.status === 429) {
+                const retryAfter = response.headers.get("X-Retry-After");
+                console.log(`Rate limit exceeded. Retry after ${retryAfter} seconds`);
+            }
+        },
+    }
+})
+```
+
+**Obsługa dla pojedynczego żądania**
+
+```ts title="auth-client.ts"
+import { authClient } from "./auth-client";
+
+await authClient.signIn.email({
+    fetchOptions: {
+        onError: async (context) => {
+            const { response } = context;
+            if (response.status === 429) {
+                const retryAfter = response.headers.get("X-Retry-After");
+                console.log(`Rate limit exceeded. Retry after ${retryAfter} seconds`);
+            }
+        },
+    }
+})
+```
+
+### Schemat \[#schema]
+
+Jeśli przechowujesz dane limitu żądań w bazie danych, potrzebujesz tego schematu:
+
+Nazwa tabeli: `rateLimit`
+
+export const rateLimitTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "ID w bazie danych",
+		isPrimaryKey: true,
+	},
+	{
+		name: "key",
+		type: "string",
+		description: "Unikalny identyfikator każdego klucza limitu żądań",
+		isUnique: true,
+	},
+	{
+		name: "count",
+		type: "integer",
+		description: "Liczba żądań wykonanych w bieżącym oknie",
+	},
+	{
+		name: "lastRequest",
+		type: "bigint",
+		description: "Znacznik czasu żądania, które otworzyło bieżące okno (epoch ms)",
+	},
+];
+
+<DatabaseTable name="rateLimit" fields={rateLimitTableFields} />

@@ -1,0 +1,213 @@
+---
+icon: conceptsCLI
+title: CLI
+description: Poznaj polecenia CLI Entro Auth do generowania, migrowania i sprawdzania schematów bazy danych, tworzenia pierwszych administratorów, inicjalizowania projektów, generowania kluczy tajnych i zbierania informacji diagnostycznych.
+---
+
+Entro Auth ma wbudowane CLI, które pomaga zarządzać schematami bazy danych i je sprawdzać, tworzyć pierwszych administratorów, inicjalizować projekt, generować klucz tajny dla aplikacji i zbierać informacje diagnostyczne o twojej konfiguracji.
+
+## Generate \[#generate]
+
+Polecenie `generate` tworzy schemat wymagany przez Entro Auth. Jeśli używasz adaptera Drizzle, to polecenie generuje plik schematu Drizzle. Jeśli używasz wbudowanego adaptera Kysely, generuje plik SQL, który możesz uruchomić bezpośrednio na bazie danych. Ten plik zawiera tylko to, czego brakuje w twojej bazie danych: polecenie odczytuje bazę danych, aby porównać ją z twoim schematem, więc baza danych z konfiguracji auth musi być dostępna, gdy je uruchamiasz.
+
+```package-install title="Terminal"
+npx @entro314labs/entro-auth-cli@latest generate
+```
+
+### Opcje \[#options]
+
+* `-c, --cwd` - katalog roboczy. Domyślnie bieżący katalog.
+* `--output` - miejsce zapisu wygenerowanego schematu. Domyślnie Drizzle zapisuje `./auth-schema.ts`, a Kysely zapisuje w `./entro-auth_migrations/` plik SQL nazwany według bieżącego czasu. Jeśli `--output` wskazuje istniejący katalog, plik jest zapisywany w nim.
+* `--config` - ścieżka do pliku konfiguracyjnego Entro Auth. Domyślnie CLI szuka pliku auth.ts w **./**, **./utils**, **./lib** lub w dowolnym z tych katalogów wewnątrz katalogu `src`.
+* `-y, --yes` - pomija prośbę o potwierdzenie i od razu generuje schemat.
+* `--adapter` - generator schematu, którego chcesz użyć: `drizzle` lub `kysely`.
+* `--dialect` - docelowy dostawca bazy danych. Jest wymagany z `--adapter drizzle`.
+* `--if-not-exists` - zapisuje instrukcje, które można uruchomić ponownie: `IF NOT EXISTS` przy każdej tabeli, kolumnie i indeksie. Tylko dla wbudowanego adaptera Kysely na PostgreSQL; inne bazy danych nie potrafią dodać kolumny tylko wtedy, gdy jej brakuje. Plik nadal zawiera tylko to, czego brakuje w bazie danych, na którą go nakierujesz, więc uruchom polecenie na pustej bazie danych, aby otrzymać cały schemat w jednym pliku, który można uruchamiać wielokrotnie.
+
+### Generowanie bez połączenia z bazą danych \[#generate-without-a-database-connection]
+
+Drizzle może wygenerować schemat bez użycia skonfigurowanego adaptera bazy danych. CLI nadal wczytuje twoją konfigurację, aby uwzględnić wtyczki i dostosowania schematu.
+
+```package-install title="Terminal"
+npx @entro314labs/entro-auth-cli@latest generate --adapter drizzle --dialect postgresql
+```
+
+export const schemaGeneratorOptions = {
+  adapter: {
+    description: "Generator schematu. Kysely nadal wymaga skonfigurowanej bazy danych.",
+    type: '"drizzle" | "kysely"',
+    required: false,
+  },
+  dialect: {
+    description: 'Dostawca (provider) Drizzle. Wartość "postgresql" jest mapowana na "pg".',
+    type: '"postgresql" | "mysql" | "sqlite"',
+    required: false,
+  },
+}
+
+<TypeTable type={schemaGeneratorOptions} />
+
+<Callout type="info">
+  Kysely odczytuje strukturę skonfigurowanej bazy danych, więc `--dialect` nie ma wpływu przy `--adapter kysely`.
+</Callout>
+
+Jeśli pominiesz `--adapter`, CLI użyje adaptera skonfigurowanego w pliku konfiguracyjnym Entro Auth. Samo przekazanie `--dialect` nie ma żadnego efektu.
+
+## Migrate \[#migrate]
+
+Polecenie migrate stosuje schemat Entro Auth bezpośrednio w bazie danych. Jest dostępne, jeśli używasz wbudowanego adaptera Kysely. W przypadku innych adapterów musisz zastosować schemat narzędziem do migracji swojego ORM-a.
+
+```package-install title="Terminal"
+npx @entro314labs/entro-auth-cli@latest migrate
+```
+
+### Opcje \[#options-1]
+
+* `--config` - ścieżka do pliku konfiguracyjnego Entro Auth. Domyślnie CLI szuka pliku auth.ts w **./**, **./utils**, **./lib** lub w dowolnym z tych katalogów wewnątrz katalogu `src`.
+* `--yes` - pomija prośbę o potwierdzenie i od razu stosuje schemat.
+
+<Callout type="info">
+  **Używasz PostgreSQL z niedomyślnym schematem?**
+
+  Ustaw `database.schemaName`, aby jawnie wybrać schemat. W przeciwnym razie polecenie migrate używa `search_path` połączenia. Szczegóły konfiguracji znajdziesz w [dokumentacji adaptera PostgreSQL](/docs/adapters/postgresql#use-a-non-default-schema).
+</Callout>
+
+## Check \[#check]
+
+Polecenie `check` uruchamia wszystkie dostępne sprawdzenia. Uruchamiaj je zawsze, gdy chcesz zweryfikować konfigurację Entro Auth, ręcznie albo w automatyzacji:
+
+```bash title="Terminal"
+npx @entro314labs/entro-auth-cli@latest check --config ./src/auth.ts
+```
+
+### Schemat \[#schema]
+
+Polecenie `check schema` sprawdza, czy skonfigurowany schemat pomieści to, co zapisuje Entro Auth. Nie tworzy plików schematu ani nie stosuje migracji.
+
+```bash title="Terminal"
+npx @entro314labs/entro-auth-cli@latest check schema --config ./src/auth.ts
+```
+
+Sprawdzenie schematu odczytuje działającą bazę danych w przypadku Kysely, a skonfigurowany obiekt schematu w przypadku Drizzle. Sprawdzenie dla Drizzle nie potwierdza, że migracje zostały zastosowane w bazie danych. Jeśli walidacja nie jest dostępna dla twojego adaptera, polecenie kończy się błędem, zamiast po cichu ją pominąć. Działa też wtedy, gdy walidacja w czasie działania jest wyłączona przez `advanced.database.validateSchema: false`.
+
+### Opcje \[#options-2]
+
+Zarówno `check`, jak i `check schema` przyjmują:
+
+* `-c, --cwd` - katalog roboczy. Domyślnie bieżący katalog.
+* `--config` - ścieżka do pliku konfiguracyjnego Entro Auth. Domyślnie CLI przeszukuje zwykłe lokalizacje konfiguracji.
+
+## Create Admin \[#create-admin]
+
+Polecenie `create-admin` tworzy pierwszego administratora przez skonfigurowaną instancję Entro Auth. Wymaga wtyczki Admin i trwałej bazy danych, a do tego korzysta z tej samej serwerowej ścieżki `auth.api.createUser` co wtyczka Admin, więc hasła są hashowane, a hooki bazy danych nadal się uruchamiają.
+
+```package-install title="Terminal"
+npx @entro314labs/entro-auth-cli@latest create-admin --email admin@example.com --name "Admin" --role admin
+```
+
+Jeśli użytkownicy już istnieją, polecenie prosi o potwierdzenie. Użyj `--force` lub `--yes`, aby je pominąć.
+
+### Opcje \[#options-3]
+
+* `--email` - adres e-mail administratora.
+* `--password` - hasło administratora. Jeśli je pominiesz, CLI o nie zapyta.
+* `--name` - nazwa administratora. Domyślnie `Admin`.
+* `--role` - rola do przypisania. Domyślnie `admin`.
+* `--data` - dodatkowe pola użytkownika jako obiekt JSON.
+* `--no-email-verified` - tworzy administratora z niezweryfikowanym adresem e-mail. Domyślnie CLI oznacza adres e-mail administratora jako zweryfikowany.
+* `--config` - ścieżka do pliku konfiguracyjnego Entro Auth.
+* `--force` - tworzy administratora nawet wtedy, gdy użytkownicy już istnieją.
+* `--yes` - pomija prośbę o potwierdzenie, gdy użytkownicy już istnieją.
+
+## Init \[#init]
+
+Polecenie `init` konfiguruje Entro Auth w twoim projekcie.
+
+Jeśli projekt ma już plik konfiguracyjny auth w jednej ze zwykłych lokalizacji, `init` zostawia ten plik bez zmian i pomija kroki dotyczące bazy danych, e-maila i hasła oraz dostawców społecznościowych, bo służą one tylko do utworzenia nowej konfiguracji. Bazę danych, metody logowania i dostawców dodaj ręcznie do istniejącej konfiguracji.
+
+```package-install title="Terminal"
+npx @entro314labs/entro-auth-cli@latest init
+```
+
+### Opcje \[#options-4]
+
+* `-c, --cwd` - katalog roboczy. Domyślnie bieżący katalog.
+* `--package-manager` - menedżer pakietów używany do instalacji: `npm`, `pnpm`, `yarn` lub `bun`. Domyślnie menedżer pakietów wykryty w katalogu roboczym.
+* `--config` - akceptowana, ale `init` jeszcze jej nie odczytuje: szuka istniejącej konfiguracji auth w zwykłych lokalizacjach.
+
+## Upgrade \[#upgrade]
+
+Polecenie `upgrade` aktualizuje starsze zależności `@entro314labs/entro-auth` i oficjalne pakiety `@entro314labs/entro-auth-*`, które biorą udział w zsynchronizowanym cyklu wydań, do wersji uruchomionego CLI. Porównuje minimalną wersję dopuszczaną przez każdy specyfikator w `package.json`; specyfikatory, których minimum jest takie samo lub nowsze, pozostają bez zmian. Pakiety spoza cyklu wydań nie są zmieniane.
+
+```package-install title="Terminal"
+npx @entro314labs/entro-auth-cli@latest upgrade
+```
+
+### Opcje \[#options-5]
+
+* `--cwd` - katalog projektu zawierający `package.json` do zaktualizowania. Domyślnie bieżący katalog.
+* `--yes` - pomija prośbę o potwierdzenie i od razu instaluje aktualizacje.
+
+## Info \[#info]
+
+Polecenie `info` wyświetla informacje diagnostyczne o twojej konfiguracji Entro Auth i środowisku. Przydaje się do debugowania i do udostępniania, gdy szukasz pomocy.
+
+```package-install title="Terminal"
+npx @entro314labs/entro-auth-cli@latest info
+```
+
+### Wynik \[#output]
+
+Polecenie wyświetla:
+
+* **System**: system operacyjny, CPU, pamięć, wersja Node.js
+* **Menedżer pakietów**: wykryty menedżer i jego wersja
+* **Entro Auth**: wersja i konfiguracja (dane wrażliwe są automatycznie ukrywane)
+* **Frameworki**: wykryte frameworki (Next.js, React, Vue itp.)
+* **Bazy danych**: klienty baz danych i ORM-y (Drizzle, Kysely itp.)
+
+### Opcje \[#options-6]
+
+* `--config` - ścieżka do pliku konfiguracyjnego Entro Auth
+* `--json` - wynik w formacie JSON do udostępnienia lub użycia w programie
+
+### Przykłady \[#examples]
+
+```bash
+# Basic usage
+npx @entro314labs/entro-auth-cli@latest info
+
+# Custom config path
+npx @entro314labs/entro-auth-cli@latest info --config ./config/auth.ts
+
+# JSON output
+npx @entro314labs/entro-auth-cli@latest info --json > auth-info.json
+```
+
+Dane wrażliwe, takie jak sekrety, klucze API i adresy URL baz danych, są automatycznie zastępowane przez `[REDACTED]`, dzięki czemu wynik można bezpiecznie udostępnić.
+
+## Secret \[#secret]
+
+CLI pozwala też wygenerować klucz tajny dla twojej instancji Entro Auth.
+
+```package-install title="Terminal"
+npx @entro314labs/entro-auth-cli@latest secret
+```
+
+## Skrypty i CI \[#scripts-and-ci]
+
+Bez interaktywnego terminala, na przykład w CI, CLI nie może o nic zapytać. Zamiast tego przekaż odpowiedzi jako flagi, na przykład `--yes` do potwierdzenia:
+
+```package-install title="Terminal"
+npx @entro314labs/entro-auth-cli@latest migrate --yes
+```
+
+Gdy polecenie nie może kontynuować, kończy się błędem i podaje, czego potrzebuje, na przykład flagi albo terminala.
+
+## Typowe problemy \[#common-issues]
+
+**Error: Cannot find module X**
+
+CLI samo rozwiązuje większość importów: aliasy ścieżek z `tsconfig.json`, importy podścieżek z `package.json` (w tym `#lib` w SvelteKit 3) oraz zaślepione wirtualne moduły frameworków (`$env/*`, `$app/*`, `cloudflare:workers`, zasoby Vite takie jak `?raw`). W SvelteKit 2 najpierw uruchom `svelte-kit sync`, aby istniał plik `.svelte-kit/tsconfig.json` i rozwiązywał się alias `$lib`.
+
+Niektórych typów modułów nie da się wczytać poza ich bundlerem (np. komponentów `.svelte` lub `import.meta.glob`). Nie dopuszczaj ich do grafu importów pliku konfiguracyjnego.

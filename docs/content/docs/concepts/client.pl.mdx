@@ -1,0 +1,545 @@
+---
+icon: conceptsClient
+title: Klient
+description: Dowiedz się, jak skonfigurować klienta Entro Auth dla Reacta, Vue, Svelte i innych frameworków, korzystać z hooków, konfigurować opcje fetch, obsługiwać błędy i rozszerzać klienta wtyczkami klienckimi.
+---
+
+Entro Auth oferuje bibliotekę kliencką zgodną z popularnymi frameworkami frontendowymi, takimi jak React, Vue, Svelte i inne. Ta biblioteka zawiera zestaw funkcji do komunikacji z serwerem Entro Auth. Biblioteka kliencka każdego frameworka jest zbudowana na podstawowej bibliotece klienckiej niezależnej od frameworka, dzięki czemu wszystkie metody i hooki są dostępne w ten sam sposób we wszystkich bibliotekach klienckich.
+
+## Instalacja \[#installation]
+
+Jeśli nie masz jeszcze zainstalowanego entro-auth, zainstaluj go.
+
+```package-install
+npm i @entro314labs/entro-auth
+```
+
+## Utwórz instancję klienta \[#create-client-instance]
+
+Zaimportuj `createAuthClient` z pakietu dla swojego frameworka (np. „@entro314labs/entro-auth/react” dla Reacta). Wywołaj tę funkcję, aby utworzyć klienta. Przekaż bazowy URL swojego serwera auth. Jeśli serwer auth działa w tej samej domenie co klient, możesz pominąć ten krok.
+
+<Callout type="info">
+  Jeśli twój serwer auth używa ścieżki bazowej innej niż `/api/auth`, możesz przekazać pełny URL razem ze ścieżką (np. `http://localhost:3000/custom-path/auth`) albo osobno użyć opcji `basePath`.
+</Callout>
+
+<Tabs
+  items={["react", "vue", "svelte", "solid", 
+  "vanilla"]}
+  defaultValue="react"
+>
+  <Tab value="vanilla">
+    ```ts title="lib/auth-client.ts" 
+    import { createAuthClient } from "@entro314labs/entro-auth/client" // [!code highlight]
+    export const authClient = createAuthClient({
+        baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
+    })
+    ```
+  </Tab>
+
+  <Tab value="react" title="lib/auth-client.ts">
+    ```ts title="lib/auth-client.ts"  
+    import { createAuthClient } from "@entro314labs/entro-auth/react" // [!code highlight]
+    export const authClient = createAuthClient({
+        baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
+    })
+    ```
+  </Tab>
+
+  <Tab value="vue" title="lib/auth-client.ts">
+    ```ts title="lib/auth-client.ts" 
+    import { createAuthClient } from "@entro314labs/entro-auth/vue" // [!code highlight]
+    export const authClient = createAuthClient({
+        baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
+    })
+    ```
+  </Tab>
+
+  <Tab value="svelte" title="lib/auth-client.ts">
+    ```ts title="lib/auth-client.ts" 
+    import { createAuthClient } from "@entro314labs/entro-auth/svelte" // [!code highlight]
+    export const authClient = createAuthClient({
+        baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
+    })
+    ```
+  </Tab>
+
+  <Tab value="solid" title="lib/auth-client.ts">
+    ```ts title="lib/auth-client.ts" 
+    import { createAuthClient } from "@entro314labs/entro-auth/solid" // [!code highlight]
+    export const authClient = createAuthClient({
+        baseURL: "http://localhost:3000" // The base URL of your auth server // [!code highlight]
+    })
+    ```
+  </Tab>
+</Tabs>
+
+## Użycie \[#usage]
+
+Po utworzeniu instancji klienta możesz używać go do komunikacji z serwerem Entro Auth. Klient domyślnie udostępnia zestaw funkcji, które możesz rozszerzać wtyczkami.
+
+**Przykład: logowanie**
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+const authClient = createAuthClient()
+
+await authClient.signIn.email({
+    email: "test@user.com",
+    password: "password1234"
+})
+```
+
+### Hooki \[#hooks]
+
+Oprócz standardowych metod klient udostępnia hooki, które ułatwiają dostęp do różnych danych reaktywnych. Każdy hook jest dostępny w obiekcie głównym klienta, a nazwy wszystkich hooków zaczynają się od `use`.
+
+**Przykład: useSession**
+
+<Tabs items={["React", "Vue","Svelte", "Solid"]} defaultValue="react">
+  <Tab value="React">
+    ```tsx title="user.tsx"
+    //make sure you're using the react client
+    import { createAuthClient } from "@entro314labs/entro-auth/react"
+    const { useSession } = createAuthClient() // [!code highlight]
+
+    export function User() {
+        const {
+            data: session,
+            isPending, //loading state
+            error, //error object 
+            refetch //refetch the session
+        } = useSession()
+        return (
+            //...
+        )
+    }
+    ```
+  </Tab>
+
+  <Tab value="Vue">
+    ```vue title="user.vue"
+    <script lang="ts" setup>
+    import { authClient } from '@/lib/auth-client'
+    const session = authClient.useSession()
+    </script>
+    <template>
+        <div>
+            <button v-if="!session.data" @click="() => authClient.signIn.social({
+                provider: 'github'
+            })">
+                Continue with GitHub
+            </button>
+            <div>
+                <pre>{{ session.data }}</pre>
+                <button v-if="session.data" @click="authClient.signOut()">
+                    Sign out
+                </button>
+            </div>
+        </div>
+    </template>
+    ```
+  </Tab>
+
+  <Tab value="Svelte">
+    ```svelte title="user.svelte"
+    <script lang="ts">
+    import { authClient } from "$lib/auth-client";
+    const session = authClient.useSession();
+    </script>
+
+    <div
+        style="display: flex; flex-direction: column; gap: 10px; border-radius: 10px; border: 1px solid #4B453F; padding: 20px; margin-top: 10px;"
+    >
+        <div>
+        {#if $session.data}
+            <div>
+            <p>
+                {$session.data.user.name}
+            </p>
+            <p>
+                {$session.data.user.email}
+            </p>
+            <button
+                onclick={async () => {
+                await authClient.signOut();
+                }}
+            >
+                Signout
+            </button>
+            </div>
+        {:else}
+            <button
+            onclick={async () => {
+                await authClient.signIn.social({
+                provider: "github",
+                });
+            }}
+            >
+            Continue with GitHub
+            </button>
+        {/if}
+        </div>
+    </div>
+    ```
+  </Tab>
+
+  <Tab value="Solid">
+    ```tsx title="user.tsx"
+    import { authClient } from "~/lib/auth-client";
+    import { Show } from 'solid-js';
+
+    export default function Home() {
+        const session = authClient.useSession()
+        return (
+            <Show
+                when={session()}
+                fallback={<button onClick={toggle}>Log in</button>}
+            >
+                <button onClick={toggle}>Log out</button>
+            </Show>
+        ); 
+    }
+    ```
+  </Tab>
+</Tabs>
+
+### Opcje fetch \[#fetch-options]
+
+Klient wysyła żądania za pomocą `@entro314labs/entro-auth-fetch`.
+
+`@entro314labs/entro-auth-fetch` to nakładka na natywne API fetch, która ułatwia wysyłanie żądań.
+
+Dowolne domyślne opcje fetch możesz przekazać klientowi, podając obiekt `fetchOptions` w `createAuthClient`.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+
+const authClient = createAuthClient({
+    fetchOptions: {
+        // any option of the fetch package
+    },
+})
+```
+
+### Wyłączanie domyślnych wtyczek fetch \[#disabling-default-fetch-plugins]
+
+Klient auth zawiera domyślne wtyczki fetch, które obsługują zachowania specyficzne dla przeglądarki, takie jak automatyczne przekierowania. W środowiskach innych niż przeglądarka (np. React Native/Expo) możesz je wyłączyć, ustawiając `disableDefaultFetchPlugins` na `true`:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+
+const authClient = createAuthClient({
+    disableDefaultFetchPlugins: true,
+})
+```
+
+Opcje fetch możesz też przekazać do większości funkcji klienta: jako drugi argument albo jako właściwość w obiekcie.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.signIn.email({
+    email: "email@email.com",
+    password: "password1234",
+}, {
+    onSuccess(ctx) {
+            //      
+    }
+})
+
+//or
+
+await authClient.signIn.email({
+    email: "email@email.com",
+    password: "password1234",
+    fetchOptions: {
+        onSuccess(ctx) {
+            //      
+        }
+    },
+})
+```
+
+### Opcje sesji \[#session-options]
+
+Za pomocą opcji `sessionOptions` możesz skonfigurować, jak klient pobiera i odświeża sesję.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+
+const authClient = createAuthClient({
+    sessionOptions: {
+        refetchInterval: 0,
+        refetchOnWindowFocus: true,
+        refetchWhenOffline: false,
+    }
+})
+```
+
+export const clientSessionOptionsType = {
+  refetchInterval: {
+    description: "Interwał odpytywania w sekundach. Ustaw 0, aby go wyłączyć",
+    type: "number",
+    default: "0",
+  },
+  refetchOnWindowFocus: {
+    description: "Automatyczne ponowne pobieranie sesji, gdy użytkownik wraca do okna/karty",
+    type: "boolean",
+    default: "true",
+  },
+  refetchWhenOffline: {
+    description: "Czy pobierać sesję ponownie, gdy urządzenie nie ma dostępu do internetu",
+    type: "boolean",
+    default: "false",
+  },
+}
+
+<TypeTable type={clientSessionOptionsType} />
+
+### Wyłącz domyślne wtyczki fetch \[#disable-default-fetch-plugins]
+
+Klient zawiera domyślną wtyczkę przekierowań, która obsługuje przekierowania związane z uwierzytelnianiem. Jeśli musisz wyłączyć to zachowanie, ustaw `disableDefaultFetchPlugins` na `true`.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+
+const authClient = createAuthClient({
+    disableDefaultFetchPlugins: true
+})
+```
+
+### Wyłączanie ponownego renderowania hooków \[#disabling-hook-rerenders]
+
+Niektóre endpointy po udanej odpowiedzi wyzwalają sygnały atomów i powodują ponowne renderowanie hooków takich jak `useSession`.
+Dzięki temu twój interfejs nadąża za zmianami stanu uwierzytelniania.
+
+Zdarzają się jednak sytuacje, w których chcesz wywołać endpoint bez ponownego renderowania hooków.
+Na przykład gdy aktualizujesz preferencje użytkownika, które nie wpływają na sesję, albo gdy chcesz samodzielnie decydować, kiedy hooki się aktualizują.
+
+Ponowne renderowanie hooków możesz wyłączyć dla konkretnego wywołania endpointu, ustawiając `disableSignal: true` w opcjach fetch:
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+// As the second argument
+await authClient.updateUser({
+    name: "New Name"
+}, {
+    disableSignal: true
+})
+
+// Or within fetchOptions
+await authClient.updateUser({
+    name: "New Name",
+    fetchOptions: {
+        disableSignal: true
+    }
+})
+```
+
+Gdy `disableSignal` ma wartość `true`, wywołanie endpointu zakończy się powodzeniem,
+ale hooki takie jak `useSession` nie wyrenderują się automatycznie ponownie. W razie potrzeby możesz ręcznie wywołać ponowne pobranie:
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+const { refetch } = authClient.useSession()
+
+await authClient.updateUser({
+    name: "New Name"
+}, {
+    disableSignal: true,
+    onSuccess() {
+        // Manually refetch session if needed
+        refetch()
+    }
+})
+```
+
+### Obsługa błędów \[#handling-errors]
+
+Większość funkcji klienta zwraca obiekt odpowiedzi z następującymi właściwościami:
+
+* `data`: dane odpowiedzi.
+* `error`: obiekt błędu, jeśli wystąpił błąd.
+
+Obiekt błędu zawiera następujące właściwości:
+
+* `message`: komunikat błędu (np. „Invalid email or password”).
+* `status`: kod statusu HTTP.
+* `statusText`: tekst statusu HTTP.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+const { data, error } = await authClient.signIn.email({
+    email: "email@email.com",
+    password: "password1234"
+})
+if (error) {
+    //handle error
+}
+```
+
+Jeśli akcja przyjmuje opcję `fetchOptions`, możesz przekazać callback `onError` do obsługi błędów.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.signIn.email({
+    email: "email@email.com",
+    password: "password1234",
+}, {
+    onError(ctx) {
+        //handle error
+    }
+})
+
+//or
+await authClient.signIn.email({
+    email: "email@email.com",
+    password: "password1234",
+    fetchOptions: {
+        onError(ctx) {
+            //handle error
+        }
+    }
+})
+```
+
+Hooki takie jak `useSession` również zwracają obiekt błędu, jeśli pobranie sesji się nie powiodło. Dodatkowo zwracają właściwość `isPending`, która wskazuje, czy żądanie wciąż trwa.
+
+```ts
+import { useSession } from "@/lib/auth-client"
+
+const { data, error, isPending } = useSession()
+if (error) {
+    //handle error
+}
+```
+
+#### Kody błędów \[#error-codes]
+
+Instancja klienta zawiera obiekt $ERROR_CODES ze wszystkimi kodami błędów zwracanymi przez serwer. Możesz go użyć do tłumaczenia błędów lub do własnych komunikatów o błędach.
+
+```ts title="auth-client.ts"
+const authClient = createAuthClient();
+
+type ErrorTypes = Partial<
+	Record<
+		keyof typeof authClient.$ERROR_CODES,
+		{
+			en: string;
+			es: string;
+		}
+	>
+>;
+
+const errorCodes = {
+	USER_ALREADY_EXISTS: {
+		en: "user already registered",
+		es: "usuario ya registrado",
+	},
+} satisfies ErrorTypes;
+
+const getErrorMessage = (code: string, lang: "en" | "es") => {
+	if (code in errorCodes) {
+		return errorCodes[code as keyof typeof errorCodes][lang];
+	}
+	return "";
+};
+
+
+const { error } = await authClient.signUp.email({
+	email: "user@email.com",
+	password: "password",
+	name: "User",
+});
+if(error?.code){
+    alert(getErrorMessage(error.code, "en"));
+}
+```
+
+#### Błędy `$fetch` \[#errors-of-fetch]
+
+`authClient.$fetch` wywołuje bezpośrednio ścieżkę twojego serwera auth, na przykład endpoint wtyczki, która nie ma wtyczki klienckiej. Zwracany przez niego `error` zawiera `code` i `message` z serwera obok `status` i `statusText`, tak jak w metodach z typami. Wywołanie, które oczekuje innego kształtu, podaje go jawnie:
+
+```ts
+const { data, error } = await authClient.$fetch<{ status: boolean }>("/my-plugin/hello");
+if (error?.code === "NOT_ALLOWED") {
+    // ...
+}
+
+// An endpoint with an error body of its own
+await authClient.$fetch<Data, { reason: string }>("/my-plugin/other");
+```
+
+### Hydratacja SSR \[#ssr-hydration]
+
+We frameworkach SSR, takich jak Next.js, Nuxt czy SvelteKit, `useSession` pobiera sesję po stronie klienta, co powoduje mignięcie stanu ładowania. Przekaż sesję pobraną na serwerze do `hydrateSession` i użyj jej jako wartości zastępczej, aby pierwsze renderowanie miało dane zarówno na serwerze, jak i na kliencie:
+
+```tsx title="page.tsx (server component)"
+import { auth } from "@/lib/auth"
+import { headers } from "next/headers"
+import { SessionCard } from "./session-card"
+
+export default async function Page() {
+    const session = await auth.api.getSession({
+        headers: await headers(),
+    })
+    return <SessionCard initialSession={session} />
+}
+```
+
+```tsx title="session-card.tsx (client component)"
+"use client"
+
+import { authClient } from "@/lib/auth-client"
+
+type Props = {
+    initialSession: typeof authClient.$Infer.Session | null
+}
+
+export function SessionCard({ initialSession }: Props) {
+    authClient.hydrateSession(initialSession)
+    const { data, isPending, isRefetching } = authClient.useSession()
+    const session = isPending && !isRefetching ? initialSession : data
+
+    if (!session) return <p>Not signed in</p>
+    return <pre>{JSON.stringify(session, null, 2)}</pre>
+}
+```
+
+<Callout>
+  * Działa tylko pierwsze wywołanie `hydrateSession` z wartością inną niż null.
+  * Przekazanie `null` jest bezpieczne. Zostanie zignorowane, a `useSession` pobierze sesję jak zwykle.
+</Callout>
+
+W Reakcie hooki zapytań auth, takie jak `useSession` i `useListOrganizations`, podczas renderowania na serwerze i hydratacji zwracają swój początkowy stan oczekiwania, a potem aktualizują się do bieżącego stanu klienta. Dzięki temu strumieniowane komponenty pozostają zgodne ze swoim HTML-em z serwera, nawet jeśli inny komponent już pobrał lub zhydratował to zapytanie. Nadal używaj sesji pobranej na serwerze jako wartości zastępczej, tak jak pokazano wyżej, aby wyświetlić ją podczas hydratacji. Własne store'y wtyczek, które nie używają `useAuthQuery`, zachowują dotychczasowe zachowanie migawek (snapshotów).
+
+### Wtyczki \[#plugins]
+
+Klienta możesz rozszerzać wtyczkami, aby dodać nowe możliwości. Wtyczki mogą dodawać do klienta nowe funkcje albo modyfikować istniejące.
+
+**Przykład: wtyczka Magic Link**
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { magicLinkClient } from "@entro314labs/entro-auth/client/plugins"
+
+const authClient = createAuthClient({
+    plugins: [
+        magicLinkClient()
+    ]
+})
+```
+
+Po dodaniu wtyczki możesz korzystać z nowych funkcji, które ona udostępnia.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.signIn.magicLink({
+    email: "test@email.com"
+})
+```

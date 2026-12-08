@@ -1,0 +1,213 @@
+---
+icon: conceptsCookies
+title: Cookies
+description: Μάθετε πώς χρησιμοποιεί τα cookies το Entro Auth, όπως τα προθέματα cookies, τα προσαρμοσμένα χαρακτηριστικά cookies, την κοινή χρήση μεταξύ subdomains, τα ασφαλή cookies και την αντιμετώπιση του ITP του Safari με proxies.
+---
+
+Τα cookies χρησιμοποιούνται για την αποθήκευση δεδομένων όπως τα tokens συνεδρίας, τα δεδομένα συνεδρίας, η κατάσταση (state) του OAuth και άλλα.
+
+* Το κύριο cookie `session_token` παραμένει ένα αδιαφανές αναγνωριστικό συνεδρίας, υπογεγραμμένο με το μυστικό.
+* Το cookie `session_data` υπάρχει μόνο όταν είναι ενεργοποιημένο το `session.cookieCache`, και η κωδικοποίησή του εξαρτάται από τη στρατηγική που έχετε ρυθμίσει:
+  * `compact`: base64url + HMAC με το μυστικό του Entro Auth σας
+  * `jwt`: HS256 από προεπιλογή, ή ασύμμετρη υπογραφή όταν το `sessionCookieCache` είναι ενεργοποιημένο στο plugin JWT
+  * `jwe`: κρυπτογραφημένο με το μυστικό του Entro Auth σας
+
+Αν χρησιμοποιείτε [μυστικά με εκδόσεις](/docs/reference/options#secrets) για την εναλλαγή τους (rotation), τα δεδομένα των cookies που βασίζονται στο μυστικό (μαζί με τα υπογεγραμμένα cookies και τα κρυπτογραφημένα JWE cache συνεδρίας) χρησιμοποιούν αυτόματα το τρέχον κλειδί και παραμένουν συμβατά με τα προηγούμενα κλειδιά, όπου αυτό υποστηρίζεται.
+
+### Πρόθεμα cookies \[#cookie-prefix]
+
+Από προεπιλογή, τα cookies του Entro Auth έχουν τη μορφή `${prefix}.${cookie_name}`. Το προεπιλεγμένο πρόθεμα είναι «entro-auth». Μπορείτε να αλλάξετε το πρόθεμα ορίζοντας το `cookiePrefix` στο αντικείμενο `advanced` των επιλογών ελέγχου ταυτότητας.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    advanced: {
+        cookiePrefix: "my-app"
+    }
+})
+```
+
+### Προσαρμοσμένα cookies \[#custom-cookies]
+
+Όλα τα cookies είναι `httpOnly`. Το πότε παίρνουν το χαρακτηριστικό `Secure` περιγράφεται στην ενότητα [Ασφαλή cookies](#secure-cookies).
+
+Αν θέλετε να ορίσετε προσαρμοσμένα ονόματα και χαρακτηριστικά για τα cookies, ορίστε το `cookies` στο αντικείμενο `advanced` των επιλογών ελέγχου ταυτότητας.
+
+Από προεπιλογή, το Entro Auth χρησιμοποιεί τα εξής cookies:
+
+* `session_token` για την αποθήκευση του token συνεδρίας
+* `session_data` για την αποθήκευση των δεδομένων συνεδρίας, αν είναι ενεργοποιημένο το cookie cache
+* `dont_remember` για την αποθήκευση της σημαίας όταν το `rememberMe` είναι απενεργοποιημένο
+
+Τα plugins μπορούν επίσης να χρησιμοποιούν cookies για την αποθήκευση δεδομένων. Για παράδειγμα, το plugin ελέγχου ταυτότητας δύο παραγόντων χρησιμοποιεί το cookie `two_factor` για να αποθηκεύει την κατάσταση του ελέγχου ταυτότητας δύο παραγόντων.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    advanced: {
+        cookies: {
+            session_token: {
+                name: "custom_session_token",
+                attributes: {
+                    // Set custom cookie attributes
+                }
+            },
+        }
+    }
+})
+```
+
+### Cookies μεταξύ subdomains \[#cross-subdomain-cookies]
+
+Μερικές φορές μπορεί να χρειαστεί να μοιράζεστε cookies μεταξύ subdomains.
+Για παράδειγμα, αν ο έλεγχος ταυτότητας γίνεται στο `auth.example.com`, μπορεί να θέλετε να έχετε πρόσβαση στην ίδια συνεδρία και στο `app.example.com`.
+
+<Callout type="warn">
+  Το χαρακτηριστικό `domain` ελέγχει ποια domains έχουν πρόσβαση στο cookie. Αν το ορίσετε στο κύριο domain σας (π.χ. `example.com`), το cookie γίνεται προσβάσιμο από όλα τα subdomains. Για λόγους ασφαλείας, ακολουθήστε τις εξής οδηγίες:
+
+  1. Ενεργοποιήστε τα cookies μεταξύ subdomains μόνο αν είναι απαραίτητο
+  2. Ορίστε το domain στο πιο συγκεκριμένο εύρος που χρειάζεστε (π.χ. `app.example.com` αντί για `.example.com`)
+  3. Προσέχετε τα μη αξιόπιστα subdomains που θα μπορούσαν να έχουν πρόσβαση σε αυτά τα cookies
+  4. Εξετάστε το ενδεχόμενο να χρησιμοποιείτε ξεχωριστά domains για μη αξιόπιστες υπηρεσίες (π.χ. `status.company.com` έναντι `app.company.com`)
+</Callout>
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    advanced: {
+        crossSubDomainCookies: {
+            enabled: true,
+            domain: "app.example.com", // your domain
+        },
+    },
+    trustedOrigins: [
+        'https://example.com',
+        'https://app1.example.com',
+        'https://app2.example.com',
+    ],
+})
+```
+
+### Ασφαλή cookies \[#secure-cookies]
+
+Το Entro Auth αποφασίζει αν τα cookies θα πάρουν το χαρακτηριστικό `Secure` και το πρόθεμα ονόματος `__Secure-` με την εξής σειρά:
+
+1. Αν έχει οριστεί το `advanced.useSecureCookies`, χρησιμοποιείται η τιμή του.
+2. Διαφορετικά, με δυναμική ρύθμιση `baseURL` της οποίας το `protocol` είναι `"https"` ή `"http"`, τα cookies είναι ασφαλή μόνο για `"https"`.
+3. Διαφορετικά, όταν είναι γνωστό ένα base URL (από την επιλογή `baseURL` ή από μια μεταβλητή περιβάλλοντος όπως η `ENTRO_AUTH_URL`), τα cookies είναι ασφαλή όταν αυτό ξεκινά με `https://`.
+4. Διαφορετικά (χωρίς base URL, ή με δυναμική ρύθμιση με `protocol: "auto"` ή χωρίς protocol), τα cookies είναι ασφαλή όταν το `NODE_ENV` είναι `production`.
+
+Για να είναι τα cookies πάντα ασφαλή, ορίστε το `useSecureCookies` σε `true` στο αντικείμενο `advanced` των επιλογών ελέγχου ταυτότητας.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    advanced: {
+        useSecureCookies: true
+    }
+})
+```
+
+## Safari, ITP και ρυθμίσεις με διαφορετικά domains \[#safari-itp-and-cross-domain-setups]
+
+Το Safari περιλαμβάνει μια λειτουργία προστασίας της ιδιωτικότητας, την Intelligent Tracking Prevention (ITP), η οποία μπλοκάρει τα cookies τρίτων (third-party cookies).
+
+Αν το API του Entro Auth φιλοξενείται σε διαφορετικό domain από το frontend σας, το Safari μπορεί να μπλοκάρει εντελώς τα cookies ελέγχου ταυτότητας.
+
+Παράδειγμα που δεν λειτουργεί στο Safari:
+
+```
+Frontend: https://app.domainB.com
+API:      https://domainA.com
+```
+
+Αν το frontend σας κάνει ένα αίτημα όπως:
+
+```ts
+fetch("https://domainA.com/api/auth/get-session", {
+  credentials: "include"
+})
+```
+
+Το Safari αντιμετωπίζει το `domainA.com` ως τρίτο μέρος (third-party) και μπλοκάρει τα cookies του. Αυτό μπορεί να έχει ως αποτέλεσμα συνεδρίες που δεν διατηρούνται,
+κεφαλίδες `Set-Cookie` που αγνοούνται, χρήστες που εμφανίζονται αποσυνδεδεμένοι μετά τη σύνδεση ή έλεγχο ταυτότητας που λειτουργεί στο Chrome αλλά αποτυγχάνει στο Safari.
+
+Υπάρχουν δύο λύσεις για αυτό:
+
+1. Χρήση reverse proxy που προωθεί το αίτημα στο API.
+2. Χρήση κοινού γονικού domain.
+
+### Χρήση reverse proxy \[#using-a-reverse-proxy]
+
+Αντί να καλείτε απευθείας το API σας, μπορείτε να το περάσετε μέσω proxy από το ίδιο domain με το frontend σας.
+
+Για παράδειγμα, αντί να καλείτε:
+
+```
+https://domainA.com/api/auth/*
+```
+
+μπορείτε να καλείτε:
+
+```
+https://app.domainB.com/api/auth/*
+```
+
+Στη συνέχεια, ρυθμίστε τον πάροχο φιλοξενίας σας ώστε να προωθεί το αίτημα μέσω proxy στον πραγματικό διακομιστή του API σας.
+
+Έτσι το Safari βλέπει το αίτημα ως αίτημα πρώτου μέρους (first-party) και τα cookies λειτουργούν σωστά.
+
+#### Παράδειγμα με Netlify \[#example-with-netlify]
+
+```toml title="netlify.toml"
+[[redirects]]
+  from = "/api/*"
+  to = "https://domainA.com/api/:splat"
+  status = 200
+  force = true
+```
+
+#### Παράδειγμα με Vercel \[#example-with-vercel]
+
+```ts title="vercel.json"
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://domainA.com/api/:path*"
+    }
+  ]
+}
+```
+
+### Χρήση κοινού γονικού domain \[#using-a-shared-parent-domain]
+
+Μπορείτε επίσης να χρησιμοποιήσετε ένα κοινό γονικό domain, ώστε τα cookies να μοιράζονται μεταξύ subdomains:
+
+```
+https://app.example.com
+https://api.example.com
+```
+
+Στη συνέχεια, ενεργοποιήστε τα cookies μεταξύ subdomains με αυτό το domain:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    advanced: {
+        crossSubDomainCookies: {
+            enabled: true,
+            domain: "example.com",
+        },
+    },
+})
+```
+
+Μάθετε περισσότερα για τα cookies μεταξύ subdomains στην [παραπάνω τεκμηρίωση](#cross-subdomain-cookies).
+
+Έτσι το Safari δεν αντιμετωπίζει το API ως τρίτο μέρος.

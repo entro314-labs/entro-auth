@@ -1,0 +1,264 @@
+---
+icon: conceptsEmail
+title: Email
+description: Μάθετε πώς να ρυθμίσετε την επαλήθευση email, να απαιτείτε επαληθευμένο email για τη σύνδεση, να συνδέετε αυτόματα τον χρήστη μετά την επαλήθευση, να χειρίζεστε callbacks μετά την επαλήθευση και να υλοποιείτε email επαναφοράς κωδικού πρόσβασης.
+---
+
+Το email είναι βασικό μέρος του Entro Auth και απαιτείται για όλους τους χρήστες, ανεξάρτητα από τη μέθοδο ελέγχου ταυτότητας. Το Entro Auth παρέχει έτοιμο έλεγχο ταυτότητας με email και κωδικό πρόσβασης, καθώς και πολλά βοηθητικά εργαλεία για τη διαχείριση της επαλήθευσης email, της επαναφοράς κωδικού πρόσβασης και άλλων λειτουργιών.
+
+## Χρησιμοποιήστε τον δικό σας πάροχο email \[#bring-your-own-email-provider]
+
+Το Entro Auth λειτουργεί με οποιονδήποτε πάροχο email συναλλαγών και σας δίνει πλήρη έλεγχο στον τρόπο που αποστέλλονται τα email ελέγχου ταυτότητας. Για να στέλνετε email, ρυθμίστε πρώτα τον πάροχο της προτίμησής σας.
+
+Για παράδειγμα, μπορείτε να εξετάσετε τους εξής παρόχους email:
+
+* [Resend](https://resend.com/better-auth)
+* [Groundmail](https://docs.groundmail.dev/guides/better-auth)
+* [Mailtrap](https://docs.mailtrap.io/guides/integrations/better-auth)
+* [Wraps](https://wraps.dev/docs/guides/better-auth)
+* [eusend](https://eusend.dev/docs/integrations/better-auth)
+* [Sendora](https://sendora.se/docs/sending)
+
+## Επαλήθευση email \[#email-verification]
+
+Η επαλήθευση email είναι μια λειτουργία ασφάλειας που διασφαλίζει ότι οι χρήστες δίνουν έγκυρη διεύθυνση email. Βοηθά στην αποτροπή του spam και των καταχρήσεων, επιβεβαιώνοντας ότι η διεύθυνση email ανήκει στον χρήστη. Σε αυτόν τον οδηγό θα δείτε βήμα προς βήμα πώς να υλοποιήσετε επαλήθευση email με token στην εφαρμογή σας.
+Για επαλήθευση email με OTP, δείτε τον οδηγό [Επαλήθευση με OTP](/docs/plugins/email-otp).
+
+### Προσθήκη επαλήθευσης email στην εφαρμογή σας \[#adding-email-verification-to-your-app]
+
+Για να ενεργοποιήσετε την επαλήθευση email, περάστε μια συνάρτηση που στέλνει email επαλήθευσης με έναν σύνδεσμο.
+
+* **sendVerificationEmail**: Αυτή η συνάρτηση καλείται όταν ξεκινά η επαλήθευση email. Δέχεται ένα αντικείμενο δεδομένων με τις εξής ιδιότητες:
+  * `user`: Το αντικείμενο του χρήστη, που περιέχει τη διεύθυνση email.
+  * `url`: Το URL επαλήθευσης στο οποίο πρέπει να κάνει κλικ ο χρήστης για να επαληθεύσει το email του.
+  * `token`: Το token επαλήθευσης που ολοκληρώνει την επαλήθευση του email, για χρήση όταν υλοποιείτε δικό σας URL επαλήθευσης.
+
+και ένα αντικείμενο `request` ως δεύτερη παράμετρο.
+
+Κατά την εγγραφή, το Entro Auth καλεί το `sendVerificationEmail` αφού αποθηκευτεί ο νέος λογαριασμός, οπότε μια εγγραφή που αναιρείται (rollback) δεν στέλνει email. Ένα αίτημα μπορεί ακόμη να αποτύχει μετά την αποστολή του email, αν ο λογαριασμός παραμένει αποθηκευμένος, για παράδειγμα σε adapter χωρίς συναλλαγές (transactions) ή όταν ένα hook `after` του `session` προκαλεί σφάλμα. Αν η συνάρτηση προκαλέσει σφάλμα, η εγγραφή ολοκληρώνεται κανονικά και το σφάλμα καταγράφεται. Για να απορρίψετε μια εγγραφή, χρησιμοποιήστε ένα [hook βάσης δεδομένων](/docs/concepts/database#database-hooks) `user.create.before`.
+
+```ts title="auth.ts"
+import { entroAuth } from '@entro314labs/entro-auth';
+import { sendEmail } from './email'; // your email sending function
+
+export const auth = entroAuth({
+    emailVerification: {
+        sendVerificationEmail: async ({ user, url, token }, request) => {
+            void sendEmail({
+                to: user.email,
+                subject: 'Verify your email address',
+                text: `Click the link to verify your email: ${url}`
+            })
+        }
+    }
+})
+```
+
+<Callout type="warn">
+  Μην περιμένετε (await) την αποστολή του email, ώστε να αποφύγετε επιθέσεις χρονισμού (timing attacks). Σε πλατφόρμες serverless, χρησιμοποιήστε το `waitUntil` ή κάτι αντίστοιχο για να βεβαιωθείτε ότι το email θα σταλεί.
+</Callout>
+
+### Έναρξη της επαλήθευσης email \[#triggering-email-verification]
+
+Μπορείτε να ξεκινήσετε την επαλήθευση email με διάφορους τρόπους:
+
+#### 1. Κατά την εγγραφή \[#1-during-sign-up]
+
+Για να στέλνεται αυτόματα email επαλήθευσης κατά την εγγραφή, ορίστε το `emailVerification.sendOnSignUp` σε `true`.
+
+```ts title="auth.ts"
+import { entroAuth } from '@entro314labs/entro-auth';
+
+export const auth = entroAuth({
+    emailVerification: {
+        sendOnSignUp: true
+    }
+})
+```
+
+Έτσι στέλνεται email επαλήθευσης όταν εγγράφεται ένας χρήστης. Για τις συνδέσεις μέσω παρόχων κοινωνικών δικτύων, η κατάσταση επαλήθευσης του email διαβάζεται από τον πάροχο SSO.
+
+<Callout>
+  Με ενεργό το `sendOnSignUp`, όταν ο χρήστης συνδέεται μέσω SSO που δεν δηλώνει το email ως επαληθευμένο, το Entro Auth στέλνει email επαλήθευσης. Η επαλήθευση όμως δεν απαιτείται για τη σύνδεση, ακόμη κι αν είναι ενεργό το `requireEmailVerification`.
+</Callout>
+
+#### 2. Υποχρεωτική επαλήθευση email \[#2-require-email-verification]
+
+Αν ενεργοποιήσετε την υποχρεωτική επαλήθευση email, οι χρήστες πρέπει να επαληθεύσουν το email τους πριν μπορέσουν να συνδεθούν. Μια σύνδεση με μη επαληθευμένο email απορρίπτεται, και το `sendVerificationEmail` καλείται ξανά μόνο όταν το `emailVerification.sendOnSignIn` είναι `true`.
+
+<Callout>
+  Αυτό λειτουργεί μόνο αν έχετε υλοποιήσει το `sendVerificationEmail`, αν το `sendOnSignIn` έχει οριστεί σε true και αν ο χρήστης προσπαθεί να συνδεθεί με email και κωδικό πρόσβασης.
+</Callout>
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { sendEmail } from './email'; // your email sending function
+
+export const auth = entroAuth({
+  emailVerification: {
+    sendVerificationEmail: async ({ user, url }) => {
+      void sendEmail({
+        to: user.email,
+        subject: "Verify your email address",
+        text: `Click the link to verify your email: ${url}`,
+      });
+    },
+    sendOnSignIn: true,
+  },
+  emailAndPassword: {
+    requireEmailVerification: true,
+  },
+});
+```
+
+Αν ένας χρήστης προσπαθήσει να συνδεθεί χωρίς να έχει επαληθεύσει το email του, μπορείτε να χειριστείτε το σφάλμα και να εμφανίσετε ένα μήνυμα στον χρήστη.
+
+```ts title="auth-client.ts"
+await authClient.signIn.email({
+    email: "email@example.com",
+    password: "password"
+}, {
+    onError: (ctx) => {
+        // Handle the error
+        if(ctx.error.status === 403) {
+            alert("Please verify your email address")
+        }
+        //you can also show the original error message
+        alert(ctx.error.message)
+    }
+})
+```
+
+#### 3. Χειροκίνητα \[#3-manually]
+
+Μπορείτε επίσης να ξεκινήσετε χειροκίνητα την επαλήθευση email, καλώντας το `sendVerificationEmail`.
+
+```ts
+await authClient.sendVerificationEmail({
+    email: "user@email.com",
+    callbackURL: "/" // The redirect URL after verification
+})
+```
+
+### Επαλήθευση του email \[#verifying-the-email]
+
+Όταν ο χρήστης κάνει κλικ στο URL επαλήθευσης που του στάλθηκε, το email του επαληθεύεται αυτόματα και ο χρήστης ανακατευθύνεται στο `callbackURL`.
+
+Για χειροκίνητη επαλήθευση, μπορείτε να στείλετε στον χρήστη έναν δικό σας σύνδεσμο με το `token` και να καλέσετε τη συνάρτηση `verifyEmail`.
+
+```ts
+await authClient.verifyEmail({
+    query: {
+        token: "" // Pass the token here
+    }
+})
+```
+
+### Αυτόματη σύνδεση μετά την επαλήθευση \[#auto-sign-in-after-verification]
+
+Για να συνδέεται αυτόματα ο χρήστης αφού επαληθεύσει επιτυχώς το email του, ορίστε την επιλογή `autoSignInAfterVerification` σε `true`:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+
+const auth = entroAuth({
+    //...your other options
+    emailVerification: {
+        autoSignInAfterVerification: true
+    }
+})
+```
+
+### Callback πριν από την επαλήθευση email \[#callback-before-email-verification]
+
+Με το callback `beforeEmailVerification` μπορείτε να εκτελέσετε δικό σας κώδικα ακριβώς πριν σημειωθεί το email ενός χρήστη ως επαληθευμένο. Είναι χρήσιμο για επικύρωση, προκαταρκτικούς ελέγχους ή προετοιμασία δεδομένων πριν ολοκληρωθεί η επαλήθευση.
+
+```ts title="auth.ts"
+import { entroAuth } from '@entro314labs/entro-auth';
+
+export const auth = entroAuth({
+    emailVerification: {
+        async beforeEmailVerification(user, request) {
+            // Run pre-verification logic
+            console.log(`About to verify ${user.email}`);
+        }
+    }
+})
+```
+
+### Callback μετά την επιτυχή επαλήθευση email \[#callback-after-successful-email-verification]
+
+Με το callback `afterEmailVerification` μπορείτε να εκτελέσετε δικό σας κώδικα αμέσως μόλις ένας χρήστης επαληθεύσει το email του. Είναι χρήσιμο για ενέργειες που θέλετε να ακολουθούν την επαλήθευση, όπως η παροχή πρόσβασης σε ειδικές λειτουργίες ή η καταγραφή του συμβάντος.
+
+Η συνάρτηση `afterEmailVerification` εκτελείται αυτόματα όταν επιβεβαιώνεται το email ενός χρήστη. Λαμβάνει το αντικείμενο `user` και τα στοιχεία του `request`, ώστε να εκτελέσετε ενέργειες για τον συγκεκριμένο χρήστη.
+
+Δείτε πώς να το ρυθμίσετε:
+
+```ts title="auth.ts"
+import { entroAuth } from '@entro314labs/entro-auth';
+
+export const auth = entroAuth({
+    emailVerification: {
+        async afterEmailVerification(user, request) {
+            // Your custom logic here, e.g., grant access to premium features
+            console.log(`${user.email} has been successfully verified!`);
+        }
+    }
+})
+```
+
+### Callback σε απόπειρα διπλής εγγραφής \[#callback-on-duplicate-sign-up-attempt]
+
+Το callback `onExistingUserSignUp` καλείται όταν κάποιος προσπαθεί να εγγραφεί με email που υπάρχει ήδη. Είναι χρήσιμο για να ειδοποιήσετε τον υπάρχοντα χρήστη ότι κάποιος προσπάθησε να εγγραφεί με τη διεύθυνση email του.
+
+Εκτελείται αφού ολοκληρωθούν οι εργασίες του αιτήματος εγγραφής στη βάση δεδομένων. Αν προκαλέσει σφάλμα, το σφάλμα καταγράφεται και το αίτημα επιστρέφει κανονικά τη γενική απόκριση.
+
+<Callout>
+  Αυτό το callback καλείται μόνο όταν είναι ενεργή η γενική απόκριση για διπλότυπα (συνθετικός χρήστης) αντί για σφάλμα διπλότυπου email, δηλαδή όταν το `emailAndPassword.requireEmailVerification` είναι `true` ή το `emailAndPassword.autoSignIn` είναι `false`.
+</Callout>
+
+```ts title="auth.ts"
+import { entroAuth } from '@entro314labs/entro-auth';
+
+export const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+        requireEmailVerification: true,
+        onExistingUserSignUp: async ({ user }, request) => {
+            // Notify the existing user about the sign-up attempt
+            console.log(`Someone tried to sign up with ${user.email}`);
+        }
+    }
+})
+```
+
+## Email επαναφοράς κωδικού πρόσβασης \[#password-reset-email]
+
+Η επαναφορά κωδικού πρόσβασης επιτρέπει στους χρήστες να ορίσουν νέο κωδικό πρόσβασης αν ξεχάσουν τον τρέχοντα. Το Entro Auth παρέχει έναν απλό τρόπο για να υλοποιήσετε την επαναφορά κωδικού πρόσβασης.
+
+Για να ενεργοποιήσετε την επαναφορά κωδικού πρόσβασης, περάστε μια συνάρτηση που στέλνει email επαναφοράς κωδικού πρόσβασης με έναν σύνδεσμο.
+
+```ts title="auth.ts"
+import { entroAuth } from '@entro314labs/entro-auth';
+import { sendEmail } from './email'; // your email sending function
+
+export const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+        sendResetPassword: async ({ user, url, token }, request) => {
+            void sendEmail({
+                to: user.email,
+                subject: 'Reset your password',
+                text: `Click the link to reset your password: ${url}`
+            })
+        }
+    }
+})
+```
+
+<Callout type="warn">
+  Μην περιμένετε (await) την αποστολή του email, ώστε να αποφύγετε επιθέσεις χρονισμού (timing attacks). Σε πλατφόρμες serverless, χρησιμοποιήστε το `waitUntil` ή κάτι αντίστοιχο για να βεβαιωθείτε ότι το email θα σταλεί.
+</Callout>
+
+Δείτε τον οδηγό [Email και κωδικός πρόσβασης](/docs/authentication/email-password#request-password-reset) για περισσότερες λεπτομέρειες σχετικά με την υλοποίηση της επαναφοράς κωδικού πρόσβασης στην εφαρμογή σας.
+Μπορείτε επίσης να δείτε τον οδηγό [Επαλήθευση με OTP](/docs/plugins/email-otp#reset-password-with-otp) για το πώς να υλοποιήσετε επαναφορά κωδικού πρόσβασης με OTP στην εφαρμογή σας.
