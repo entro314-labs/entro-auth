@@ -52,6 +52,22 @@ Taken, each as its own commit renamed by the script: projectScopedOptionalPeers 
 
 Kept as this fork has it: upstream's ML-DSA JWT keys (#13098) and its passkey `supportedAlgorithmIDs` and SimpleWebAuthn 14 (#13123, #13125) duplicate what is here; the validation of the algorithm list was ported onto this fork's `registration.algorithms`. Superseded by this repository's own bumps: #13032, #13089. Not this fork's: release commits, CI, the `@better-auth/utils` bumps (vendored here, see "Vendored upstream packages").
 
+## Device bound sessions (ported 2026-12-08)
+
+`packages/dbsc` and the `validateSession` plugin option come from upstream's pull request #12420, read at `38b038ab0` while it was still open. Where this fork differs from it:
+
+- **Renewal keeps the binding.** Upstream replaces a session when two-factor changes and clears the key on the new one. Here `internalAdapter.renewSession` gives the same session a new token, so the `session_identifier` Chrome sends with every refresh names the user and the session id beside the token, encrypted with a key derived for `dbsc:session-identifier`. A refresh looks the token up first and, when the session was renewed, lists the user's sessions and takes the one with that id. Chrome keeps the identifier it got at registration, so every refresh after a renewal pays that list read. Lifting it would need a lookup of a session by id that secondary storage does not have.
+- **No `session.create.before` hook.** Upstream clears a copied key on a session created from another; nothing here creates a session from another session's fields.
+- **Multi-session revoke and sign-out read sessions only when a plugin sets `validateSession`.** Without one they delete as before, so apps without such a plugin pay no extra query.
+
+Left:
+
+- **Upstream's Playwright spec** (`e2e/integration/dbsc`, a real Chrome against an HTTPS server) is not ported: this repository has no `e2e/` workspace. The unit tests drive the protocol with a key pair standing in for Chrome, so Chrome's own behavior (when it registers, refreshes, defers requests) is not checked here.
+- **A registration offer made before a renewal names the old token**, so a session renewed within the five minutes before its browser registers stays unbound until it ends.
+- **Browser support** is Chrome on Windows (145+) and macOS (147+, rolled out gradually) as of December 2026. Every other browser keeps ordinary sessions; the docs say so.
+- **Unsupported configurations** (refused at start-up, as upstream): `crossSubDomainCookies` and partitioned cookies.
+- **Lookups left without the check** because they reuse no session from a cookie a thief could copy, or run behind a lookup that already checked: `revokeSession` and the admin plugin's revoke (they run for an accepted session), the two-factor before-hook and `renewSessionAfterChange`'s fallback (same), `isLinkSessionLive` in `oauth2/link-account.ts` (checks that the session which started a link still lives), and the OAuth provider's post-login lookup in `oauth.ts` (reads the session this response just issued).
+
 ## Upstream sync (2026-12-03)
 
 `main` holds Better Auth's `next` through `84f662321` (its 1.8.0-beta.12), plus #13027, #13047 and #13048 from its `main`.
