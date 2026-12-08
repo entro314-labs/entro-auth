@@ -52,6 +52,13 @@ Taken, each as its own commit renamed by the script: projectScopedOptionalPeers 
 
 Kept as this fork has it: upstream's ML-DSA JWT keys (#13098) and its passkey `supportedAlgorithmIDs` and SimpleWebAuthn 14 (#13123, #13125) duplicate what is here; the validation of the algorithm list was ported onto this fork's `registration.algorithms`. Superseded by this repository's own bumps: #13032, #13089. Not this fork's: release commits, CI, the `@better-auth/utils` bumps (vendored here, see "Vendored upstream packages").
 
+## Headless and agent server calls (ported 2026-12-08)
+
+Two open upstream pull requests, ported onto this fork's code rather than applied:
+
+- **`auth.api.$asUser(userId)`** (#11619, read at `39f4c6897`). It loosens the contract that a session endpoint called from the server needs request headers, so it is an opt-in by name: a call without headers and without `$asUser` is refused as before, and only the methods `$asUser` returns type `headers` as optional. Upstream borrowed the user's first active session, or wrote a new one when there was none; here each call gets a session that lives in memory for that call only (`api/as-user.ts`), so no session row, hook or device of the user's is touched. The actor is known by its token while its call runs, never by anything a request sends. Endpoints that need a person to be present refuse it with `SESSION_NOT_FRESH`: `getAuthoritativeSessionFromCtx` (sensitive changes, two-factor checks and changes) and `assertFreshSession`. `getSession` answers the actor. Known limits: rules applied when a session is created (the admin plugin's ban) do not run, which the docs say; the actor has no active organization, and changes an endpoint makes to the current session are not kept.
+- **`auth.api.verifyTwoFactorCode`** (#12674, a draft, read at `c8f568e6f`). Nothing here covered a second-step check with neither a session nor the challenge cookie: "Checking a Code While Signed In" needs a session and renews it, and `$asUser` refuses code checks. Added server-only (`plugins/two-factor/verify-code.ts`) on the sign-in path's rules: two-factor read from the database, an app counts once its setup was finished, the account lockout counts and clears, a backup code is spent by a write guarded on the codes read. It takes no claim, as the sign-in step takes none: it turns nothing on or off. It has no HTTP route, so the per-path rate limit does not reach it, and the per-challenge attempt cap belongs to the cookie; the lockout is its limit and the docs tell a flow to cap its own attempts. Sent codes and passkeys are not covered.
+
 ## Upstream sync (2026-12-03)
 
 `main` holds Better Auth's `next` through `84f662321` (its 1.8.0-beta.12), plus #13027, #13047 and #13048 from its `main`.
