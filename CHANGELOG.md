@@ -52,6 +52,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 
 - The Drizzle adapter requires Drizzle ORM v1 (`drizzle-orm@1.0.0-rc.6` or later) and its Relations v2 API. `@entro314labs/entro-auth-drizzle-adapter` is now what upstream ships as `@better-auth/drizzle-adapter/relations-v2`; the Drizzle 0.x adapter and the `/relations-v2` entry point are gone. Generated schemas export `authRelations`, which has to be passed to `drizzle()`.
 - `generate` and `init` write Drizzle schemas with the adapter's own generator, so both produce the v1 format.
+- `oauthProviderResourceClient(auth)` checks tokens against the OAuth provider's records when the provider runs in the same process with a static `baseURL`: opaque tokens verify without `remoteVerify`, tokens of an ended session, a disabled client or a deleted resource fail, and the result is the token's introspection response. `jwksUrl`, `jwks.remoteUrl` and `remoteVerify` keep their modes. See the 1.8 upgrade guide.
 
 ### Fixed
 
