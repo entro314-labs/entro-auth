@@ -602,8 +602,9 @@ export const schema = {
 		},
 	},
 	/**
-	 * Single-use record for `private_key_jwt` client assertion `jti` values. The
-	 * row id is a digest of the per-client assertion identifier, so a replayed or
+	 * Single-use record for `private_key_jwt` client assertion `jti` values and
+	 * for the `jti` of ID-JAG authorization grants. The row id is a digest of the
+	 * namespaced identifier, so a replayed or
 	 * concurrent assertion collides on the primary key and the insert fails
 	 * atomically on every adapter (SQL primary key, MongoDB `_id`), including
 	 * across multiple server processes.

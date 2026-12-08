@@ -429,7 +429,11 @@ export interface OAuthTokenResponse {
 	access_token: string;
 	expires_in: number;
 	expires_at: number;
-	token_type: TokenType;
+	/**
+	 * `"N_A"` when `access_token` holds something other than an access token,
+	 * such as an ID-JAG from token exchange (RFC 8693 §2.2.1).
+	 */
+	token_type: TokenType | "N_A";
 	refresh_token: string | undefined;
 	scope: string;
 	id_token: string | undefined;

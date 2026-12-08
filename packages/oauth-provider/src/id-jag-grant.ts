@@ -1,0 +1,562 @@
+import type {
+	AuthContext,
+	GenericEndpointContext,
+} from "@entro314labs/entro-auth-core";
+import { EntroAuthError } from "@entro314labs/entro-auth-core/error";
+import { getJwks } from "@entro314labs/entro-auth/oauth2";
+import type { User } from "@entro314labs/entro-auth/types";
+import type { JWTPayload } from "jose";
+import {
+	createLocalJWKSet,
+	decodeJwt,
+	decodeProtectedHeader,
+	errors as joseErrors,
+	jwtVerify,
+} from "jose";
+import { extendOAuthProvider } from "./extensions";
+import {
+	ID_JAG_GRANT_PROFILE,
+	ID_JAG_JWT_TYPE,
+	JWT_BEARER_GRANT_TYPE,
+} from "./id-jag";
+import { getAcceptedIssuers, getIssuer } from "./issuer";
+import { getResource, resolveResourcePolicy } from "./resources";
+import type {
+	OAuthExtensionGrantHandlerInput,
+	OAuthProviderExtension,
+	OAuthTokenResponse,
+} from "./types";
+import { isRecord, parseScopes, tokenError } from "./utils";
+import {
+	consumeSingleUseKey,
+	getAssertionClockTolerance,
+} from "./utils/client-assertion";
+
+/** An identity provider whose ID-JAGs this server accepts. */
+export interface OAuthTrustedIdJagIssuer {
+	/**
+	 * The identity provider's issuer identifier. An ID-JAG's `iss` must equal
+	 * it exactly.
+	 */
+	issuer: string;
+	/**
+	 * URL of the identity provider's JWK Set. Without it, the `jwks_uri` is
+	 * read from the issuer's authorization server metadata (RFC 8414), or else
+	 * its OpenID Connect discovery document, whose `issuer` must equal
+	 * {@link OAuthTrustedIdJagIssuer.issuer}.
+	 */
+	jwksUri?: string;
+	/**
+	 * The `providerId` of the accounts that link users to this identity
+	 * provider, such as the ID of the SSO or OAuth provider they sign in with.
+	 * An ID-JAG's `sub` is looked up as the `accountId` of an account with
+	 * this `providerId`.
+	 */
+	providerId: string;
+	/**
+	 * For an issuer that serves several tenants: the tenant this server trusts.
+	 * An ID-JAG must carry it as `tenant`.
+	 */
+	tenant?: string;
+	/**
+	 * JWS algorithms accepted on this issuer's ID-JAGs.
+	 *
+	 * @default ["RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512", "EdDSA", "Ed25519", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"]
+	 */
+	algorithms?: string[];
+	/**
+	 * Whether this identity provider is trusted to assert users' email
+	 * addresses. When an ID-JAG's `sub` is not linked to a user yet, an
+	 * ID-JAG with `email` then signs in the user with that email address,
+	 * unless it also carries `email_verified: false`, and links the account so
+	 * later grants match by `sub`. Enable it only for an identity provider
+	 * that controls the email domains its users have: anyone who can set an
+	 * address there can act as the user who has it here.
+	 *
+	 * @default false
+	 */
+	trustEmail?: boolean;
+}
+
+/** Settings for accepting ID-JAGs with the JWT bearer grant. */
+export interface OAuthIdentityAssertionGrantOptions {
+	/** The identity providers whose ID-JAGs this server accepts. */
+	trustedIssuers: OAuthTrustedIdJagIssuer[];
+	/**
+	 * Longest lifetime, `exp` minus `iat`, accepted on an ID-JAG, in seconds.
+	 * Each ID-JAG is accepted once, and its `jti` is remembered until it
+	 * expires.
+	 *
+	 * @default 300
+	 */
+	maxLifetime?: number;
+}
+
+const DEFAULT_ALGORITHMS = [
+	"RS256",
+	"RS384",
+	"RS512",
+	"PS256",
+	"PS384",
+	"PS512",
+	"ES256",
+	"ES384",
+	"ES512",
+	"EdDSA",
+	"Ed25519",
+	// Verified where the runtime's Web Crypto API has ML-DSA.
+	"ML-DSA-44",
+	"ML-DSA-65",
+	"ML-DSA-87",
+];
+
+// How far ahead of this server's clock an ID-JAG's `iat` may be, beside
+// `assertionClockTolerance`, so a slightly fast IdP clock is not refused.
+const IAT_LEEWAY_SECONDS = 60;
+
+// Neither is granted through an ID-JAG: there is no sign-in to describe in an
+// ID token, and the client asks the identity provider again instead of
+// refreshing (draft §4.4.4).
+const NON_GRANTABLE_SCOPES = new Set(["openid", "offline_access"]);
+
+// Claims this server does not implement. Ignoring one would grant more than
+// the identity provider meant, so the ID-JAG is refused instead.
+const UNSUPPORTED_CLAIMS = ["cnf", "act", "authorization_details"];
+
+const MAX_ASSERTION_LENGTH = 16 * 1024;
+const DISCOVERY_TTL_MS = 60 * 60 * 1000;
+const DISCOVERY_TIMEOUT_MS = 5_000;
+
+function invalidGrant(description: string): never {
+	tokenError("BAD_REQUEST", "invalid_grant", description);
+}
+
+function accessDenied(description: string): never {
+	tokenError("BAD_REQUEST", "access_denied", description);
+}
+
+/** RFC 8414 §3.1 and OpenID Connect Discovery §4 metadata URLs of `issuer`. */
+function metadataUrls(issuer: string): string[] {
+	const url = new URL(issuer);
+	const path = url.pathname.replace(/\/$/, "");
+	return [
+		`${url.origin}/.well-known/oauth-authorization-server${path}`,
+		`${url.origin}${path}/.well-known/openid-configuration`,
+	];
+}
+
+async function fetchMetadata(url: string): Promise<unknown> {
+	const controller = new AbortController();
+	const timeout = setTimeout(() => controller.abort(), DISCOVERY_TIMEOUT_MS);
+	try {
+		const response = await fetch(url, {
+			headers: { accept: "application/json" },
+			// Not "error": Workers rejects it. The status check refuses redirects.
+			redirect: "manual",
+			signal: controller.signal,
+		});
+		if (response.status !== 200) return undefined;
+		return await response.json();
+	} catch {
+		return undefined;
+	} finally {
+		clearTimeout(timeout);
+	}
+}
+
+/**
+ * Finds the `jwks_uri` of a trusted issuer from its metadata, whose `issuer`
+ * must equal the configured one (RFC 8414 §3.3).
+ */
+async function discoverJwksUri(issuer: string): Promise<string> {
+	for (const url of metadataUrls(issuer)) {
+		const metadata = await fetchMetadata(url);
+		if (!isRecord(metadata) || metadata.issuer !== issuer) continue;
+		const jwksUri = metadata.jwks_uri;
+		if (typeof jwksUri === "string" && URL.canParse(jwksUri)) return jwksUri;
+	}
+	tokenError(
+		"INTERNAL_SERVER_ERROR",
+		"server_error",
+		"the ID-JAG issuer's keys could not be found",
+	);
+}
+
+function validateOptions(options: OAuthIdentityAssertionGrantOptions) {
+	const prefix = "oauthIdentityAssertionGrant";
+	if (!options.trustedIssuers.length) {
+		throw new EntroAuthError(`${prefix}: trustedIssuers cannot be empty`);
+	}
+	const seen = new Set<string>();
+	for (const trusted of options.trustedIssuers) {
+		if (!URL.canParse(trusted.issuer)) {
+			throw new EntroAuthError(
+				`${prefix}: trusted issuer must be a URL: ${trusted.issuer}`,
+			);
+		}
+		if (seen.has(trusted.issuer)) {
+			throw new EntroAuthError(
+				`${prefix}: trustedIssuers lists ${trusted.issuer} more than once`,
+			);
+		}
+		seen.add(trusted.issuer);
+		if (trusted.jwksUri !== undefined && !URL.canParse(trusted.jwksUri)) {
+			throw new EntroAuthError(
+				`${prefix}: jwksUri must be a URL: ${trusted.jwksUri}`,
+			);
+		}
+		if (!trusted.providerId.trim()) {
+			throw new EntroAuthError(
+				`${prefix}: providerId of ${trusted.issuer} cannot be empty`,
+			);
+		}
+		if (trusted.algorithms?.length === 0) {
+			throw new EntroAuthError(
+				`${prefix}: algorithms of ${trusted.issuer} cannot be empty`,
+			);
+		}
+	}
+	const maxLifetime = options.maxLifetime ?? 300;
+	if (!Number.isInteger(maxLifetime) || maxLifetime <= 0) {
+		throw new EntroAuthError(
+			`${prefix}: maxLifetime must be a positive integer`,
+		);
+	}
+}
+
+/** Every value of a parameter the token route may collect into an array. */
+function parameterValues(value: unknown): unknown[] {
+	return [value].flat().filter((entry) => entry != null);
+}
+
+/** The `resource` claim as a list, or `undefined` without one. */
+function claimedResources(resource: unknown): string[] | undefined {
+	if (resource === undefined) return undefined;
+	const list = [resource].flat();
+	if (
+		list.length === 0 ||
+		!list.every((entry): entry is string => typeof entry === "string")
+	) {
+		invalidGrant("the ID-JAG resource claim is invalid");
+	}
+	return list;
+}
+
+/**
+ * Finds the local user an ID-JAG names: the owner of the account linking its
+ * `sub` to the issuer, or with `trustEmail`, the user with its verified
+ * email address, whose account is then linked.
+ */
+async function resolveUser(
+	ctx: GenericEndpointContext,
+	trusted: OAuthTrustedIdJagIssuer,
+	claims: JWTPayload & { sub: string },
+): Promise<User> {
+	const { internalAdapter } = ctx.context;
+	const owner = await internalAdapter.findAccountOwnerByKey({
+		providerId: trusted.providerId,
+		accountId: claims.sub,
+	});
+	if (owner?.kind === "owned") return owner.user;
+	if (
+		!owner &&
+		trusted.trustEmail &&
+		typeof claims.email === "string" &&
+		claims.email_verified !== false
+	) {
+		const found = await internalAdapter.findUserByEmail(
+			claims.email.toLowerCase(),
+			{ includeAccounts: true },
+		);
+		// A user linked to another subject at this issuer is someone else there.
+		if (
+			found &&
+			!found.accounts.some(
+				(account) => account.providerId === trusted.providerId,
+			)
+		) {
+			await internalAdapter.linkAccount({
+				userId: found.user.id,
+				providerId: trusted.providerId,
+				accountId: claims.sub,
+			});
+			return found.user;
+		}
+	}
+	accessDenied("the ID-JAG subject is not linked to a user");
+}
+
+/**
+ * Verifies an ID-JAG (draft §4.4.1): its `typ`, a trusted `iss`, the
+ * signature with that issuer's keys, `aud` naming only this server, the
+ * time claims, and the claims this server does not implement.
+ */
+async function verifyIdJag(
+	ctx: GenericEndpointContext,
+	opts: OAuthExtensionGrantHandlerInput["opts"],
+	options: OAuthIdentityAssertionGrantOptions,
+	assertion: string,
+	resolveJwksUri: (trusted: OAuthTrustedIdJagIssuer) => Promise<string>,
+) {
+	let typ: unknown;
+	let iss: unknown;
+	try {
+		typ = decodeProtectedHeader(assertion).typ;
+		iss = decodeJwt(assertion).iss;
+	} catch {
+		invalidGrant("assertion is not a JWT");
+	}
+	if (
+		typeof typ !== "string" ||
+		typ.toLowerCase().replace(/^application\//, "") !== ID_JAG_JWT_TYPE
+	) {
+		invalidGrant("assertion is not an ID-JAG");
+	}
+	// Matched before anything is fetched, so an untrusted token reaches no URL.
+	const trusted = options.trustedIssuers.find(
+		(candidate) => candidate.issuer === iss,
+	);
+	if (!trusted) invalidGrant("the ID-JAG issuer is not trusted");
+	// Draft §9.4: an ID-JAG this server issued itself is not a cross-domain grant.
+	if (getAcceptedIssuers(ctx.context, opts).includes(trusted.issuer)) {
+		invalidGrant("the ID-JAG issuer is not trusted");
+	}
+	const clockTolerance = getAssertionClockTolerance(opts);
+	const jwks = await getJwks(assertion, {
+		jwksFetch: await resolveJwksUri(trusted),
+	});
+	let claims: JWTPayload;
+	try {
+		({ payload: claims } = await jwtVerify(assertion, createLocalJWKSet(jwks), {
+			issuer: trusted.issuer,
+			audience: getIssuer(ctx, opts),
+			typ: ID_JAG_JWT_TYPE,
+			algorithms: trusted.algorithms ?? DEFAULT_ALGORITHMS,
+			requiredClaims: ["sub", "jti", "exp", "iat", "client_id"],
+			clockTolerance,
+		}));
+	} catch (error) {
+		if (error instanceof joseErrors.JWTExpired) {
+			invalidGrant("the ID-JAG has expired");
+		}
+		if (
+			error instanceof joseErrors.JOSEError &&
+			error.code !== joseErrors.JWKSTimeout.code &&
+			error.code !== joseErrors.JWKSInvalid.code &&
+			error.code !== joseErrors.JWKSMultipleMatchingKeys.code
+		) {
+			invalidGrant("the ID-JAG is invalid");
+		}
+		throw error;
+	}
+	// jose accepts an audience list that includes this server; the draft
+	// allows only this server.
+	if (Array.isArray(claims.aud) && claims.aud.length !== 1) {
+		invalidGrant("the ID-JAG must name only this server as its audience");
+	}
+	const { sub, jti, exp, iat } = claims;
+	if (
+		typeof sub !== "string" ||
+		!sub ||
+		typeof jti !== "string" ||
+		!jti ||
+		typeof exp !== "number" ||
+		typeof iat !== "number" ||
+		typeof claims.client_id !== "string"
+	) {
+		invalidGrant("the ID-JAG is invalid");
+	}
+	const maxLifetime = options.maxLifetime ?? 300;
+	if (exp - iat > maxLifetime) {
+		invalidGrant(`the ID-JAG lifetime exceeds ${maxLifetime} seconds`);
+	}
+	if (
+		iat >
+		Math.floor(Date.now() / 1000) + clockTolerance + IAT_LEEWAY_SECONDS
+	) {
+		invalidGrant("the ID-JAG was issued in the future");
+	}
+	if (trusted.tenant !== undefined && claims.tenant !== trusted.tenant) {
+		invalidGrant("the ID-JAG is for another tenant");
+	}
+	const unsupported = UNSUPPORTED_CLAIMS.find(
+		(claim) => claims[claim] !== undefined,
+	);
+	if (unsupported) {
+		invalidGrant(`the ID-JAG ${unsupported} claim is not supported`);
+	}
+	const verified: JWTPayload & {
+		sub: string;
+		jti: string;
+		exp: number;
+		client_id: string;
+	} = { ...claims, sub, jti, exp, client_id: claims.client_id };
+	return { trusted, claims: verified, clockTolerance };
+}
+
+async function redeemIdJag(
+	input: OAuthExtensionGrantHandlerInput,
+	options: OAuthIdentityAssertionGrantOptions,
+	resolveJwksUri: (trusted: OAuthTrustedIdJagIssuer) => Promise<string>,
+): Promise<OAuthTokenResponse> {
+	const { ctx, opts, provider } = input;
+	const body = (ctx.body ?? {}) as Record<string, unknown>;
+	const assertion = body.assertion;
+	if (typeof assertion !== "string" || !assertion) {
+		tokenError("BAD_REQUEST", "invalid_request", "assertion is required");
+	}
+	if (assertion.length > MAX_ASSERTION_LENGTH) {
+		invalidGrant("the ID-JAG is invalid");
+	}
+	// Only an authenticated client: this server binds no ID-JAG to a key, so
+	// client authentication is what stops a copied grant (draft §4.4).
+	const { client, confirmation } = await provider.authenticateClient();
+	const { trusted, claims, clockTolerance } = await verifyIdJag(
+		ctx,
+		opts,
+		options,
+		assertion,
+		resolveJwksUri,
+	);
+	if (claims.client_id !== client.clientId) {
+		invalidGrant("the ID-JAG was issued for another client");
+	}
+
+	// Each resource the identity provider granted must be one this server
+	// governs, or the grant was not meant for it.
+	const claimed = claimedResources(claims.resource);
+	for (const identifier of claimed ?? []) {
+		const resource = await getResource(ctx, opts, identifier);
+		if (!resource || resource.disabled) {
+			invalidGrant(`the ID-JAG resource ${identifier} is not served here`);
+		}
+	}
+	// A `resource` in the request narrows the grant to some of its resources.
+	const requested = parameterValues(body.resource).filter(
+		(resource): resource is string => typeof resource === "string",
+	);
+	if (claimed && requested.some((resource) => !claimed.includes(resource))) {
+		tokenError(
+			"BAD_REQUEST",
+			"invalid_target",
+			"the ID-JAG does not grant the requested resource",
+		);
+	}
+	const resources = requested.length ? requested : (claimed ?? []);
+
+	// The identity provider's grant, narrowed by the request and by what this
+	// server and the client allow.
+	const requestedScopes =
+		typeof body.scope === "string" && body.scope.trim()
+			? new Set(parseScopes(body.scope))
+			: undefined;
+	const scopes = [
+		...new Set(
+			parseScopes(typeof claims.scope === "string" ? claims.scope : ""),
+		),
+	].filter(
+		(scope) =>
+			!NON_GRANTABLE_SCOPES.has(scope) &&
+			(!requestedScopes || requestedScopes.has(scope)) &&
+			(!client.scopes || client.scopes.includes(scope)) &&
+			(!opts.scopes || opts.scopes.includes(scope)),
+	);
+	const { effectiveScopes } = await resolveResourcePolicy(ctx, opts, {
+		resource: resources.length ? resources : undefined,
+		clientId: client.clientId,
+		requestedScopes: scopes,
+	});
+
+	const user = await resolveUser(ctx, trusted, claims);
+	const binding = await provider.resolveConfirmation({
+		client,
+		scopes: effectiveScopes,
+		resources,
+		confirmation,
+	});
+	return provider.issueTokens({
+		client,
+		user,
+		scopes: effectiveScopes,
+		resources: resources.length ? resources : undefined,
+		idToken: false,
+		confirmation: binding,
+		// Spent only once every check and `beforeTokenIssuance` accepted it.
+		consumeCredential: async () => {
+			const firstUse = await consumeSingleUseKey(
+				ctx,
+				`${ID_JAG_GRANT_PROFILE}:${trusted.issuer}:${claims.jti}`,
+				new Date((claims.exp + clockTolerance) * 1000),
+			);
+			if (!firstUse) invalidGrant("the ID-JAG has already been used");
+		},
+	});
+}
+
+/**
+ * Accepts Identity Assertion JWT Authorization Grants (ID-JAGs) at the token
+ * endpoint with the RFC 7523 JWT bearer grant
+ * (`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`). An identity
+ * provider in `trustedIssuers` issues an ID-JAG to a client for a user; the
+ * client presents it here and gets an access token for that user without a
+ * browser redirect. This is the authorization server side of MCP's
+ * Enterprise-Managed Authorization.
+ *
+ * The client must authenticate and be registered for the JWT bearer grant,
+ * and the ID-JAG must name it as `client_id`. Each ID-JAG is accepted once.
+ * The user is the owner of the account linking the ID-JAG's `sub` to the
+ * issuer's `providerId`. The access token carries the granted scopes the
+ * client and resources allow, never `openid` or `offline_access`, and comes
+ * without a refresh token or ID token.
+ *
+ * @see https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/
+ *
+ * @example
+ * ```ts
+ * const auth = entroAuth({
+ *   plugins: [
+ *     jwt(),
+ *     oauthProvider({ ... }),
+ *     oauthIdentityAssertionGrant({
+ *       trustedIssuers: [
+ *         { issuer: "https://idp.example.com", providerId: "acme-sso" },
+ *       ],
+ *     }),
+ *   ],
+ * });
+ * ```
+ */
+export function oauthIdentityAssertionGrant(
+	options: OAuthIdentityAssertionGrantOptions,
+) {
+	validateOptions(options);
+	// Discovered key set URLs, per issuer, for an hour.
+	const discovered = new Map<string, { jwksUri: string; at: number }>();
+	const resolveJwksUri = async (trusted: OAuthTrustedIdJagIssuer) => {
+		if (trusted.jwksUri) return trusted.jwksUri;
+		const cached = discovered.get(trusted.issuer);
+		if (cached && Date.now() - cached.at < DISCOVERY_TTL_MS) {
+			return cached.jwksUri;
+		}
+		const jwksUri = await discoverJwksUri(trusted.issuer);
+		discovered.set(trusted.issuer, { jwksUri, at: Date.now() });
+		return jwksUri;
+	};
+	const extension: OAuthProviderExtension = {
+		name: "oauth-identity-assertion-grant",
+		grants: {
+			[JWT_BEARER_GRANT_TYPE]: (input) =>
+				redeemIdJag(input, options, resolveJwksUri),
+		},
+		// Draft §7.2. Trusted issuers stay private (§9.7).
+		metadata: () => ({
+			authorization_grant_profiles_supported: [ID_JAG_GRANT_PROFILE],
+		}),
+	};
+	return {
+		id: "oauth-identity-assertion-grant",
+		init(ctx: AuthContext) {
+			extendOAuthProvider(ctx, extension);
+		},
+	};
+}

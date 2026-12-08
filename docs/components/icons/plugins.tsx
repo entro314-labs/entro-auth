@@ -226,6 +226,7 @@ export const pluginIcons = {
 	pluginsOAuthProviderTokens: () => <Ticket className="size-4" />,
 	pluginsOAuthProviderResourceServer: () => <ShieldCheck className="size-4" />,
 	pluginsOAuthProviderOpenIDConnect: () => <IdCard className="size-4" />,
+	pluginsOAuthProviderCrossAppAccess: () => <KeyRound className="size-4" />,
 	pluginsOAuthProviderReference: () => <Book className="size-4" />,
 	pluginsSSO: () => (
 		<svg

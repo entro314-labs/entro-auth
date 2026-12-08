@@ -6,12 +6,19 @@ import type { User } from "@entro314labs/entro-auth/types";
 import type { JWTPayload } from "jose";
 import { getDpopProofJwt } from "./dpop";
 import { extendOAuthProvider } from "./extensions";
+import type { OAuthIdJagIssuanceOptions } from "./id-jag";
+import {
+	ID_JAG_TOKEN_TYPE,
+	issueIdJag,
+	validateIdJagIssuanceOptions,
+} from "./id-jag";
 import { getAcceptedIssuers } from "./issuer";
 import { resolveResourcePolicy } from "./resources";
 import { resolveIssuanceConfirmation, sameConfirmation } from "./token";
 import type {
 	OAuthActorClaim,
 	OAuthExtensionGrantHandlerInput,
+	OAuthProviderExtension,
 	OAuthTokenResponse,
 	SchemaClient,
 	Scope,
@@ -119,6 +126,16 @@ export interface OAuthTokenExchangeOptions {
 	 * @default false
 	 */
 	publicClients?: false | "dpop-bound";
+	/**
+	 * Issue Identity Assertion JWT Authorization Grants (ID-JAGs): a confidential
+	 * client trades an ID token this server issued to it for a short-lived
+	 * grant it presents at another authorization server, with
+	 * `requested_token_type=urn:ietf:params:oauth:token-type:id-jag`. Requires
+	 * the JWT plugin, whose keys sign the grants. Off by default.
+	 *
+	 * @see https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/
+	 */
+	idJag?: OAuthIdJagIssuanceOptions;
 }
 
 // Names the authorization server owns inside the current actor's `act` entry.
@@ -562,6 +579,9 @@ async function exchangeToken(
  * delegation: the issued token names the actor in `act`, nesting any earlier
  * actors from the subject token, and honors the subject token's `may_act`.
  *
+ * With `idJag`, a client can also trade an ID token for an ID-JAG to one of
+ * the configured authorization servers.
+ *
  * @example
  * ```ts
  * const auth = entroAuth({
@@ -576,16 +596,38 @@ export function oauthTokenExchange(options: OAuthTokenExchangeOptions = {}) {
 			"oauthTokenExchange: delegation.maxDepth must be a non-negative integer",
 		);
 	}
-	const extension = {
+	const idJag = options.idJag;
+	if (idJag) validateIdJagIssuanceOptions(idJag);
+	const extension: OAuthProviderExtension = {
 		name: "oauth-token-exchange",
 		grants: {
 			[TOKEN_EXCHANGE_GRANT_TYPE]: (input: OAuthExtensionGrantHandlerInput) =>
-				exchangeToken(input, options, maxDepth),
+				idJag && input.ctx.body?.requested_token_type === ID_JAG_TOKEN_TYPE
+					? issueIdJag(input, idJag)
+					: exchangeToken(input, options, maxDepth),
 		},
+		// draft-ietf-oauth-identity-assertion-authz-grant §7.1
+		...(idJag
+			? {
+					metadata: () => ({
+						identity_chaining_requested_token_types_supported: [
+							ID_JAG_TOKEN_TYPE,
+						],
+					}),
+				}
+			: {}),
 	};
 	return {
 		id: "oauth-token-exchange",
 		init(ctx: AuthContext) {
+			if (idJag) {
+				const provider = ctx.getPlugin("oauth-provider");
+				if (provider?.options.disableJwtPlugin || !ctx.getPlugin("jwt")) {
+					throw new EntroAuthError(
+						"oauthTokenExchange: idJag requires the jwt plugin, whose keys sign ID-JAGs",
+					);
+				}
+			}
 			extendOAuthProvider(ctx, extension);
 		},
 	};

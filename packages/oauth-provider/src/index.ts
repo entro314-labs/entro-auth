@@ -4,6 +4,21 @@ export {
 	oauthDeviceAuthorization,
 } from "./device-code";
 export { extendOAuthProvider } from "./extensions";
+export {
+	ID_JAG_GRANT_PROFILE,
+	ID_JAG_JWT_TYPE,
+	ID_JAG_TOKEN_TYPE,
+	ID_TOKEN_TYPE,
+	JWT_BEARER_GRANT_TYPE,
+	type OAuthIdJagAudience,
+	type OAuthIdJagIssuanceOptions,
+	type OAuthIdJagIssuanceRequest,
+} from "./id-jag";
+export {
+	type OAuthIdentityAssertionGrantOptions,
+	type OAuthTrustedIdJagIssuer,
+	oauthIdentityAssertionGrant,
+} from "./id-jag-grant";
 export { getIssuer } from "./issuer";
 export {
 	authServerMetadata,
