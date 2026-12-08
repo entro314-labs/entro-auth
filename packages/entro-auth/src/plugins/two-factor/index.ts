@@ -56,6 +56,7 @@ import type {
 	UserWithTwoFactor,
 } from "./types";
 import { renewSessionAfterChange } from "./utils";
+import { verifyTwoFactorCodeEndpoint } from "./verify-code";
 import {
 	discardUnfinishedEnrollment,
 	secondSteps,
@@ -295,6 +296,25 @@ export const twoFactor = <O extends TwoFactorOptions>(options?: O) => {
 			...totp.endpoints,
 			...otp.endpoints,
 			...backupCode.endpoints,
+			/**
+			 * A server-only check of a code from the authenticator app, or a
+			 * backup code, for a user whose first factor the caller has checked,
+			 * in a flow that has no session and no two-factor cookie. It creates
+			 * no session and sets no cookie. Wrong codes count toward the
+			 * account's lockout, and a backup code is spent.
+			 *
+			 * ### API Methods
+			 *
+			 * **server:**
+			 * `auth.api.verifyTwoFactorCode`
+			 *
+			 * @see [Read our docs to learn more.](https://auth.entro314.com/docs/plugins/2fa#checking-a-code-without-a-session)
+			 */
+			verifyTwoFactorCode: verifyTwoFactorCodeEndpoint(
+				opts.twoFactorTable,
+				options?.totpOptions,
+				backupCodeOptions,
+			),
 			/**
 			 * ### Endpoint
 			 *

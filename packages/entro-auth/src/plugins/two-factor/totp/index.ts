@@ -7,7 +7,7 @@ import { base32 } from "@entro314labs/entro-auth-core/utils/base32";
 import { createOTP } from "@entro314labs/entro-auth-core/utils/otp";
 import * as z from "zod";
 import { assertFreshSession, sessionMiddleware } from "../../../api";
-import type { SymmetricDecryptOptions } from "../../../crypto";
+import type { SecretConfig, SymmetricDecryptOptions } from "../../../crypto";
 import { symmetricDecrypt } from "../../../crypto";
 import { parseUserOutput } from "../../../db/schema";
 import { shouldRequirePassword } from "../../../utils/password";
@@ -78,6 +78,24 @@ async function decryptTOTPSecret(options: SymmetricDecryptOptions) {
 		return secret;
 	}
 	return base32.decode(secret.slice(BASE32_PREFIX.length).toUpperCase());
+}
+
+/**
+ * Checks a code from an authenticator app against an account's two-factor
+ * row. It does not count the attempt toward the account's lockout: callers
+ * do that.
+ */
+export async function verifyTOTPCode(
+	key: SecretConfig | string,
+	twoFactor: TwoFactorTable,
+	code: string,
+	options?: Pick<TOTPOptions, "digits" | "period"> | undefined,
+): Promise<boolean> {
+	const secret = await decryptTOTPSecret({ key, data: twoFactor.secret });
+	return createOTP(secret, {
+		period: options?.period || 30,
+		digits: options?.digits || 6,
+	}).verify(code);
 }
 
 const generateTOTPBodySchema = z.object({
@@ -329,14 +347,12 @@ export const totp2fa = (options?: TOTPOptions | undefined) => {
 				: null;
 			let status: boolean;
 			try {
-				const decrypted = await decryptTOTPSecret({
-					key: ctx.context.secretConfig,
-					data: twoFactor.secret,
-				});
-				status = await createOTP(decrypted, {
-					period: opts.period,
-					digits: opts.digits,
-				}).verify(ctx.body.code);
+				status = await verifyTOTPCode(
+					ctx.context.secretConfig,
+					twoFactor,
+					ctx.body.code,
+					opts,
+				);
 			} catch (error) {
 				// A server error before the code is checked must not spend the slot.
 				await attempt?.restore();

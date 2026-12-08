@@ -1,3 +1,4 @@
+import type { GenericEndpointContext } from "@entro314labs/entro-auth-core";
 import { createAuthEndpoint } from "@entro314labs/entro-auth-core/api";
 import {
 	APIError,
@@ -148,6 +149,40 @@ export async function getBackupCodes(
 	}
 
 	return safeJSONParse<string[]>(backupCodes);
+}
+
+/**
+ * Stores the backup codes left after one was used. The write is guarded on the
+ * codes that were read before the check, so of two uses of the same code at
+ * the same moment only one succeeds: the other is refused with `CONFLICT`.
+ */
+export async function storeRemainingBackupCodes(
+	ctx: GenericEndpointContext,
+	twoFactorTable: string,
+	twoFactor: TwoFactorTable,
+	remainingCodes: string[],
+	options?: BackupCodeOptions | undefined,
+): Promise<void> {
+	const updated = await ctx.context.adapter.incrementOne({
+		model: twoFactorTable,
+		where: [
+			{ field: "id", value: twoFactor.id },
+			{ field: "backupCodes", value: twoFactor.backupCodes },
+		],
+		increment: {},
+		set: {
+			backupCodes: await encodeBackupCodes(
+				remainingCodes,
+				ctx.context.secretConfig,
+				options,
+			),
+		},
+	});
+	if (!updated) {
+		throw APIError.fromStatus("CONFLICT", {
+			message: "Failed to verify backup code. Please try again.",
+		});
+	}
 }
 
 const verifyBackupCodeBodySchema = z.object({
@@ -382,34 +417,13 @@ export const backupCode2fa = (opts: BackupCodeOptions) => {
 							TWO_FACTOR_ERROR_CODES.INVALID_BACKUP_CODE,
 						);
 					}
-					const updatedBackupCodes = await encodeBackupCodes(
+					await storeRemainingBackupCodes(
+						ctx,
+						twoFactorTable,
+						twoFactor,
 						validate.updated,
-						ctx.context.secretConfig,
 						opts,
 					);
-
-					const updated = await ctx.context.adapter.incrementOne({
-						model: twoFactorTable,
-						where: [
-							{
-								field: "id",
-								value: twoFactor.id,
-							},
-							{
-								field: "backupCodes",
-								value: twoFactor.backupCodes,
-							},
-						],
-						increment: {},
-						set: {
-							backupCodes: updatedBackupCodes,
-						},
-					});
-					if (!updated) {
-						throw APIError.fromStatus("CONFLICT", {
-							message: "Failed to verify backup code. Please try again.",
-						});
-					}
 
 					await resetTwoFactorFailures(ctx, twoFactorTable, twoFactor);
 					if (!ctx.body.disableSession) {
