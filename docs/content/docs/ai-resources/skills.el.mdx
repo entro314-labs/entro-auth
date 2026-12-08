@@ -1,0 +1,41 @@
+---
+icon: aiResourcesSkills
+title: Skills
+description: Εγκαταστήστε τα agent skills του Entro Auth, ώστε ο βοηθός προγραμματισμού σας να ακολουθεί τις συμβάσεις και τα μοτίβα της βιβλιοθήκης.
+---
+
+Τα [agent skills](https://agentskills.io) είναι αρχεία οδηγιών (`SKILL.md`) που μαθαίνουν σε έναν coding agent πώς να ρυθμίσει και να χρησιμοποιήσει το Entro Auth: ποιες επιλογές να χρησιμοποιήσει, τι να ελέγξει και πού να ψάξει στην τεκμηρίωση. Τα skills του Entro Auth βρίσκονται στον κατάλογο `skills/` του αποθετηρίου του Entro Auth και ακολουθούν τις εκδόσεις της βιβλιοθήκης.
+
+## Εγκατάσταση \[#install]
+
+Με το [CLI `skills`](https://www.npmjs.com/package/skills):
+
+```bash title="terminal"
+npx skills add entro314-labs/entro-auth
+```
+
+Προσθέστε `--list` για να δείτε τα skills χωρίς να τα εγκαταστήσετε ή `--skill <name>` για να εγκαταστήσετε ένα συγκεκριμένο.
+
+Στο Claude Code, το αποθετήριο είναι επίσης ένα plugin marketplace:
+
+```text title="Claude Code"
+/plugin marketplace add entro314-labs/entro-auth
+/plugin install entro-auth-skills@entro-auth
+```
+
+Μετά την εγκατάσταση, επανεκκινήστε τον agent ή επαναφορτώστε τα skills του.
+
+## Skills που περιλαμβάνονται \[#included-skills]
+
+| Skill                           | Καλύπτει                                                                                                                                                                            |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entro-auth-setup`              | Προσθήκη του Entro Auth σε ένα project: adapter, σχήμα, route handler, client, πρώτη μέθοδος σύνδεσης                                                                               |
+| `entro-auth-best-practices`     | Καθημερινή διαμόρφωση: επιλογές, συνεδρίες, plugins, adapters, `auth.api`, hooks, εξήγηση κωδικών σφάλματος                                                                         |
+| `entro-auth-email-password`     | Email και κωδικός πρόσβασης, επαλήθευση, επαναφορά κωδικού πρόσβασης, email OTP, έλεγχοι για παραβιασμένους κωδικούς πρόσβασης                                                      |
+| `entro-auth-social-providers`   | Σύνδεση μέσω παρόχων κοινωνικών δικτύων και σύνδεση λογαριασμών· ρύθμιση Google και Sign in with Apple από τον διαχειριστή της εφαρμογής· branding των κουμπιών και νομικές σελίδες |
+| `entro-auth-two-factor`         | Έλεγχος ταυτότητας δύο παραγόντων: TOTP, OTP, εφεδρικοί κωδικοί, το δεύτερο βήμα σύνδεσης, step-up, κλείδωμα                                                                        |
+| `entro-auth-organization`       | Οργανισμοί, μέλη, προσκλήσεις, ομάδες, ρόλοι και έλεγχος πρόσβασης                                                                                                                  |
+| `entro-auth-security`           | Θωράκιση για παραγωγή: μυστικό, origins, cookies, πρόσφατες (fresh) συνεδρίες, όρια αιτημάτων, κρυπτογράφηση tokens                                                                 |
+| `entro-auth-migrate-from-clerk` | Μεταφορά μιας εφαρμογής σε παραγωγή από το Clerk χωρίς απώλεια χρηστών: αξιολόγηση, αρχικό γέμισμα δεδομένων (seeding), runbook για τη μετάβαση                                     |
+
+Κάθε skill αναφέρει την έκδοση για την οποία γράφτηκε. Όταν η εγκατεστημένη έκδοσή σας διαφέρει, ο agent πρέπει να προτιμά τους τύπους που περιλαμβάνονται στο `node_modules/@entro314labs/entro-auth`.

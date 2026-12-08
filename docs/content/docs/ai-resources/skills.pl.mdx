@@ -1,0 +1,41 @@
+---
+icon: aiResourcesSkills
+title: Skille
+description: Zainstaluj skille agentowe Entro Auth, aby twój asystent programowania stosował konwencje i wzorce biblioteki.
+---
+
+[Skille agentowe](https://agentskills.io) to pliki z instrukcjami (`SKILL.md`), które uczą agenta programistycznego, jak skonfigurować Entro Auth i z niego korzystać: jakich opcji używać, co sprawdzać i gdzie szukać w dokumentacji. Skille Entro Auth znajdują się w katalogu `skills/` repozytorium Entro Auth i są wersjonowane razem z biblioteką.
+
+## Instalacja \[#install]
+
+Za pomocą [CLI `skills`](https://www.npmjs.com/package/skills):
+
+```bash title="terminal"
+npx skills add entro314-labs/entro-auth
+```
+
+Dodaj `--list`, aby zobaczyć listę skilli bez instalowania, albo `--skill <name>`, aby zainstalować jeden z nich.
+
+W Claude Code repozytorium jest też marketplace'em wtyczek:
+
+```text title="Claude Code"
+/plugin marketplace add entro314-labs/entro-auth
+/plugin install entro-auth-skills@entro-auth
+```
+
+Po instalacji uruchom agenta ponownie albo przeładuj jego skille.
+
+## Dołączone skille \[#included-skills]
+
+| Skill                           | Zakres                                                                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `entro-auth-setup`              | Dodanie Entro Auth do projektu: adapter, schemat, route handler, klient, pierwsza metoda logowania                                                                 |
+| `entro-auth-best-practices`     | Codzienna konfiguracja: opcje, sesje, wtyczki, adaptery, `auth.api`, hooki, wyjaśnianie kodów błędów                                                               |
+| `entro-auth-email-password`     | E-mail i hasło, weryfikacja, reset hasła, kody jednorazowe (OTP) e-mailem, sprawdzanie haseł, które wyciekły                                                       |
+| `entro-auth-social-providers`   | Logowanie przez dostawców społecznościowych i łączenie kont; konfiguracja Google i Sign in with Apple po stronie operatora; oznakowanie przycisków i strony prawne |
+| `entro-auth-two-factor`         | Uwierzytelnianie dwuskładnikowe: TOTP, OTP, kody zapasowe, drugi krok logowania, step-up, blokada                                                                  |
+| `entro-auth-organization`       | Organizacje, członkowie, zaproszenia, zespoły, role i kontrola dostępu                                                                                             |
+| `entro-auth-security`           | Zabezpieczenie wdrożenia produkcyjnego: sekret, originy, pliki cookie, świeże sesje, limity żądań, szyfrowanie tokenów                                             |
+| `entro-auth-migrate-from-clerk` | Przeniesienie produkcyjnej aplikacji z Clerk bez utraty użytkowników: ocena, zasilenie bazy danymi, plan przełączenia (runbook)                                    |
+
+Każdy skill podaje wersję, dla której został napisany. Gdy zainstalowana u ciebie wersja jest inna, agent powinien kierować się typami dostarczonymi w `node_modules/@entro314labs/entro-auth`.

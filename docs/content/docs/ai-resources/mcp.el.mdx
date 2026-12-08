@@ -1,0 +1,81 @@
+---
+icon: aiResourcesMCP
+title: MCP
+description: Συνδέστε την τεκμηρίωση του Entro Auth σε clients με υποστήριξη MCP μέσω του απομακρυσμένου διακομιστή MCP της τεκμηρίωσης.
+---
+
+Το Entro Auth φιλοξενεί έναν **απομακρυσμένο διακομιστή MCP** που προσφέρει αναζήτηση στην τεκμηρίωση, παραδείγματα και βοήθεια ρύθμισης σε κάθε client με υποστήριξη MCP (Cursor, Codex, Claude Code, Open Code και άλλους).
+
+**Endpoint:** `https://mcp.auth.entro314.com/mcp`
+
+Ο διακομιστής αυτός είναι ξεχωριστός από το [plugin MCP](/docs/plugins/mcp), που κάνει την εφαρμογή σας *πάροχο ελέγχου ταυτότητας για MCP*. Ο παραπάνω διακομιστής χρησιμεύει για να **χρησιμοποιείτε** την τεκμηρίωση του Entro Auth μέσα στον editor ή στον agent σας.
+
+## Χρήση του CLI \[#using-the-cli]
+
+Εκτελέστε το [CLI του Entro Auth](/docs/concepts/cli) και επιλέξτε τον client σας:
+
+```bash title="terminal"
+npx @entro314labs/entro-auth-cli@latest mcp
+```
+
+Χωρίς flags, η εντολή εμφανίζει τους υποστηριζόμενους στόχους. Μπορείτε να περάσετε έναν στόχο απευθείας:
+
+<Tabs items={["Cursor", "Codex", "Claude Code", "Open Code", "Manual"]}>
+  <Tab value="Cursor">
+    ```bash title="terminal"
+    npx @entro314labs/entro-auth-cli@latest mcp --cursor
+    ```
+
+    Ανοίγει το Cursor με ένα deeplink, ώστε ο διακομιστής να προστεθεί στη διαμόρφωση MCP σας.
+
+    Μπορείτε επίσης να χρησιμοποιήσετε το κουμπί ενός κλικ σε αυτόν τον ιστότοπο:
+
+    <AddToCursor />
+  </Tab>
+
+  <Tab value="Codex">
+    ```bash title="terminal"
+    npx @entro314labs/entro-auth-cli@latest mcp --codex
+    ```
+
+    Εκτελεί το `codex mcp add` με το URL του Entro Auth. Το Codex αποθηκεύει τον διακομιστή στη διαμόρφωση MCP του, την οποία μοιράζονται το ChatGPT desktop, το Codex CLI και η επέκταση Codex IDE στον ίδιο υπολογιστή.
+
+    Εκτελέστε `codex mcp list` για να επαληθεύσετε τη σύνδεση. Το ChatGPT στο web δεν διαβάζει την τοπική διαμόρφωση του Codex· για συνομιλίες στο web, χρησιμοποιήστε ένα plugin του ChatGPT.
+  </Tab>
+
+  <Tab value="Claude Code">
+    ```bash title="terminal"
+    npx @entro314labs/entro-auth-cli@latest mcp --claude-code
+    ```
+
+    Εκτελεί το `claude mcp add` με το URL του Entro Auth. Αν αποτύχει, το CLI εμφανίζει την ακριβή εντολή, για να την εκτελέσετε μόνοι σας.
+  </Tab>
+
+  <Tab value="Open Code">
+    ```bash title="terminal"
+    npx @entro314labs/entro-auth-cli@latest mcp --open-code
+    ```
+
+    Προσθέτει μια καταχώριση `entro-auth` στο `opencode.json` του τρέχοντος καταλόγου (απομακρυσμένο transport, το παραπάνω URL).
+  </Tab>
+
+  <Tab value="Manual">
+    ```bash title="terminal"
+    npx @entro314labs/entro-auth-cli@latest mcp --manual
+    ```
+
+    Γράφει ή συμπληρώνει το `mcp.json` στον τρέχοντα κατάλογο εργασίας με:
+
+    ```json
+    {
+      "entro-auth": {
+        "url": "https://mcp.auth.entro314.com/mcp"
+      }
+    }
+    ```
+
+    Για το **Cursor**, μπορείτε να προσθέσετε την ίδια καταχώριση `entro-auth` στη διαμόρφωση MCP, συνήθως `~/.cursor/mcp.json` (χρήστη) ή `.cursor/mcp.json` (project), με τη μορφή που περιμένει η έκδοση του Cursor σας για διακομιστές HTTP (`url` για απομακρυσμένο MCP).
+
+    Μετά τις αλλαγές, επανεκκινήστε ή επαναφορτώστε το MCP στον client σας.
+  </Tab>
+</Tabs>
