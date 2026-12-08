@@ -61,7 +61,7 @@ export function getDefaultKeyAlg(options?: JwtOptions | undefined) {
  * the column and were generated with `keyPairConfig.alg`, or with EdDSA when
  * it was unset, whatever the default for new keys is now.
  */
-export function getStoredKeyAlg(options?: JwtOptions | undefined) {
+function getStoredKeyAlg(options?: JwtOptions | undefined) {
 	return options?.jwks?.keyPairConfig?.alg ?? CLASSICAL_JWK_ALG;
 }
 
