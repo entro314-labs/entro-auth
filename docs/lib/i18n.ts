@@ -57,6 +57,8 @@ const sharedPrefixes = [
 	"/sitemap.xml",
 	"/robots.txt",
 	"/favicon",
+	// Redirects to the hosted Infrastructure dashboard (next.config.js), so it has no language.
+	"/dashboard",
 ];
 
 function isLocalizablePath(path: string): boolean {

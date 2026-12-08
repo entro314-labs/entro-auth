@@ -50,6 +50,7 @@ describe("language paths", () => {
 			"/favicon/icon.svg",
 			"/blog/rss.xml",
 			"/_next/static/x.js",
+			"/dashboard",
 		]) {
 			expect(localizePath(path, "el")).toBe(path);
 		}
