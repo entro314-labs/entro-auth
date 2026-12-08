@@ -60,6 +60,8 @@ linkWorkspacePackages: true
 
 autoDedupe: true
 
+projectScopedOptionalPeers: true
+
 lockfile:
   includeResolutionSettings: true
 
