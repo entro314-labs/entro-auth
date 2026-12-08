@@ -9,12 +9,7 @@ import * as z from "zod";
 import { APIError, sessionMiddleware } from "../../api";
 import { mergeSchema } from "../../db/schema";
 import { PACKAGE_VERSION } from "../../version";
-import {
-	getJwksAdapter,
-	getKeyAlg,
-	getStoredKeyAlg,
-	probeMlDsa,
-} from "./adapter";
+import { getJwksAdapter, getKeyAlg, probeMlDsa } from "./adapter";
 import { createCookieCacheSigner } from "./cookie-cache";
 import { schema } from "./schema";
 import { getJwtToken, signJWT } from "./sign";
@@ -246,23 +241,10 @@ export const jwt = <O extends JwtOptions>(options?: O) => {
 						return key.expiresAt.getTime() + gracePeriod > now;
 					});
 
-					const keyPairConfig = options?.jwks?.keyPairConfig;
-					const defaultCrv = keyPairConfig
-						? "crv" in keyPairConfig
-							? (keyPairConfig as { crv: string }).crv
-							: undefined
-						: undefined;
-					const defaultAlg = getStoredKeyAlg(options);
 					return ctx.json({
 						keys: keys.map((keySet) => {
-							const alg = getKeyAlg(keySet, options);
-							// The configured curve belongs to the primary algorithm only, not
-							// to a key minted for another one in `keyPairConfigs`.
-							const crv =
-								keySet.crv ?? (alg === defaultAlg ? defaultCrv : undefined);
 							return {
-								alg,
-								...(crv ? { crv } : {}),
+								alg: getKeyAlg(keySet, options),
 								...JSON.parse(keySet.publicKey),
 								kid: keySet.id,
 							};
