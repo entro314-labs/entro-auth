@@ -1,0 +1,29 @@
+---
+icon: introduction
+title: Εισαγωγή
+description: Εισαγωγή στο Entro Auth.
+---
+
+Το Entro Auth είναι έλεγχος ταυτότητας και εξουσιοδότηση που τρέχει μέσα στην εφαρμογή σας TypeScript, πάνω στη δική σας βάση δεδομένων. Μία κλήση `entroAuth()` σας δίνει σύνδεση και συνεδρίες. Τα plugins προσθέτουν έλεγχο ταυτότητας δύο παραγόντων, κλειδιά πρόσβασης (passkeys), οργανισμούς, πάροχο OAuth 2.1 και OpenID Connect, enterprise SSO, επαληθευμένη ταυτότητα ΕΕ μέσω του OpsisID και έλεγχο ταυτότητας για AI agents. Οι επιλογές που περνάτε στον διακομιστή διαμορφώνουν τις μεθόδους και τους τύπους του client.
+
+Τρέχει σε Node.js 24.7 και νεότερες εκδόσεις, Bun, Deno και Cloudflare Workers, και έρχεται με θωρακισμένες προεπιλογές: τα tokens των παρόχων OAuth αποθηκεύονται κρυπτογραφημένα, η επαναφορά κωδικού πρόσβασης τερματίζει κάθε συνεδρία και ανακαλεί τις εξουσιοδοτήσεις OAuth, και το `jwt()` δημιουργεί μετα-κβαντικά κλειδιά ML-DSA-65 όπου τα υποστηρίζει το Web Crypto του runtime.
+
+Το Entro Auth είναι fork του [Better Auth](https://github.com/better-auth/better-auth), δημοσιεύεται στο scope `@entro314labs` και διατίθεται με άδεια MIT. Το [ιστορικό αλλαγών](https://github.com/entro314-labs/entro-auth/blob/main/CHANGELOG.md) καταγράφει τι προσθέτει, αλλάζει και αφαιρεί σε σχέση με το αρχικό project, και η σελίδα [σύγκρισης](/docs/comparison) το τοποθετεί δίπλα σε φιλοξενούμενες υπηρεσίες, στο Auth.js και στο Better Auth.
+
+## Τι καλύπτει \[#what-it-covers]
+
+Κάθε στοιχείο οδηγεί στη σελίδα του.
+
+<Features />
+
+Ο πυρήνας καλύπτει email και κωδικό πρόσβασης, σύνδεση μέσω παρόχων κοινωνικών δικτύων, συνεδρίες, λογαριασμούς και όρια αιτημάτων. Όλα τα υπόλοιπα είναι plugins, που παρατίθενται στη σελίδα [plugins](/docs/plugins).
+
+## Από πού να ξεκινήσετε \[#where-to-start]
+
+* Η [Εγκατάσταση](/docs/installation) ρυθμίζει τον διακομιστή, τη βάση δεδομένων και τον client.
+* Η [Βασική χρήση](/docs/basic-usage) δείχνει την εγγραφή, τη σύνδεση και την αποσύνδεση ενός χρήστη.
+* Αν έρχεστε από άλλη υπηρεσία: οι οδηγοί μετάβασης από [Clerk](/docs/guides/clerk-migration-guide), [Auth0](/docs/guides/auth0-migration-guide), [WorkOS](/docs/guides/workos-migration-guide), [Supabase Auth](/docs/guides/supabase-migration-guide) και [Auth.js](/docs/guides/next-auth-migration-guide).
+
+## Πόροι AI \[#ai-resources]
+
+Ο έλεγχος ταυτότητάς σας ζει στον κώδικά σας. Δείτε τους [Πόρους AI](/docs/ai-resources) για το **Ρωτήστε το AI** στην τεκμηρίωση, το **[LLMs.txt](https://auth.entro314.com/llms.txt)**, τον **[διακομιστή MCP της τεκμηρίωσης](/docs/ai-resources/mcp)** (`https://mcp.auth.entro314.com/mcp`) και τα **[Skills](/docs/ai-resources/skills)** για βοηθούς προγραμματισμού.

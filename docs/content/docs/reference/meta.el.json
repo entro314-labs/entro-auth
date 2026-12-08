@@ -1,0 +1,14 @@
+{
+  "title": "Αναφορά",
+  "icon": "reference",
+  "pages": [
+    "options",
+    "errors",
+    "contributing",
+    "resources",
+    "security",
+    "instrumentation",
+    "faq",
+    "..."
+  ]
+}

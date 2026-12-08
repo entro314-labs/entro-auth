@@ -1,0 +1,14 @@
+{
+  "title": "Dokumentacja referencyjna",
+  "icon": "reference",
+  "pages": [
+    "options",
+    "errors",
+    "contributing",
+    "resources",
+    "security",
+    "instrumentation",
+    "faq",
+    "..."
+  ]
+}

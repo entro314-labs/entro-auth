@@ -1,0 +1,17 @@
+{
+  "title": "Bazy danych",
+  "icon": "databases",
+  "pages": [
+    "mysql",
+    "sqlite",
+    "postgresql",
+    "mssql",
+    "other-relational-databases",
+    "---Adaptery---",
+    "drizzle",
+    "capydb",
+    "---Inne---",
+    "community-adapters",
+    "..."
+  ]
+}

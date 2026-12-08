@@ -1,0 +1,17 @@
+{
+  "title": "Βάσεις δεδομένων",
+  "icon": "databases",
+  "pages": [
+    "mysql",
+    "sqlite",
+    "postgresql",
+    "mssql",
+    "other-relational-databases",
+    "---Adapters---",
+    "drizzle",
+    "capydb",
+    "---Άλλα---",
+    "community-adapters",
+    "..."
+  ]
+}
