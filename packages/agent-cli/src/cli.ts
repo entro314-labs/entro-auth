@@ -4,6 +4,7 @@ import type {
 } from "@entro314labs/entro-auth-agent";
 import { Command } from "commander";
 import { createClient, getClientConfig } from "./client.js";
+import { PACKAGE_VERSION } from "./version.js";
 
 function json<T>(data: T): void {
 	console.log(JSON.stringify(data, null, 2));
@@ -46,7 +47,7 @@ export function buildCli(): Command {
 	program
 		.name("entro-auth-agent")
 		.description("CLI for the Agent Auth Protocol")
-		.version("0.1.0")
+		.version(PACKAGE_VERSION)
 		.option(
 			"--storage-dir <path>",
 			"storage directory",

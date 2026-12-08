@@ -241,8 +241,11 @@ All packages share one version and are released together. The steps:
 1. Each user-visible change carries a changeset (above).
 2. `pnpm ci:version` writes the versions and each package's `CHANGELOG.md` (changesets), and the version's section of `RELEASES.md`, which collects every package's entries once (`scripts/release-notes.mjs`). Review it and commit it as `chore: version packages <version>`.
 3. `pnpm release` runs [release-kit](https://github.com/entro314-labs/release-kit) with `release.config.json`: preflight (clean tree on an up-to-date `main`, tag free, `gh` and `npm` logged in, signing key known to GitHub) and `verify` (build, typecheck, lint, `typecheck:packed`) before anything changes; then a signed tag `v<version>` carrying the `RELEASES.md` section, one push of branch and tag, the license copies, `scripts/entro-publish.mjs` (new packages first; `latest`; staged for one approval on npmjs.com when npm asks for a second factor), and the GitHub release, marked as a prerelease for a prerelease version.
+4. Check that the published packages report the new version: `npx @entro314labs/entro-auth-cli@<version> --version` and `npx @entro314labs/entro-auth-agent-cli@<version> --version` must both print it.
 
-`pnpm release -- --dry-run` prints every step and changes nothing. A run that stopped can be run again: the tag, the published versions and the GitHub release are each skipped when they exist.
+Never hard-code a version a package reports at runtime (a CLI's `--version`, an MCP server's info, a plugin's `version`). Read it from the package's `package.json` through its `src/version.ts`, so the version bump in step 2 updates it with every release.
+
+`pnpm release --dry-run` prints every step and changes nothing. A run that stopped can be run again: the tag, the published versions and the GitHub release are each skipped when they exist.
 
 The `upstream` remote should not fetch tags (`git config remote.upstream.tagOpt --no-tags`): Better Auth tags the same version numbers, and its tags would collide with this repository's.
 
