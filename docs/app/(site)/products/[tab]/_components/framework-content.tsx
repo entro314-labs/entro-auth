@@ -5,12 +5,15 @@ import { Button } from "@/components/iris/button/button";
 import { PackageCommand } from "@/components/iris/package-command/package-command";
 import { site } from "@/lib/site";
 
-const example = `import { entroAuth } from "@entro314labs/entro-auth"
+const example = `import { DatabaseSync } from "node:sqlite"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { jwt, organization, twoFactor } from "@entro314labs/entro-auth/plugins"
+import { passkey } from "@entro314labs/entro-auth-passkey"
 
 export const auth = entroAuth({
-    emailAndPassword: {
-        enabled: true
-    }
+	database: new DatabaseSync("auth.db"),
+	emailAndPassword: { enabled: true },
+	plugins: [jwt(), twoFactor(), organization(), passkey({ secondFactor: true })],
 })`;
 
 const included = [
@@ -28,39 +31,39 @@ const groups: ReadonlyArray<{
 	items: ReadonlyArray<readonly [string, string | null]>;
 }> = [
 	{
-		title: "Authentication",
+		title: "Sign-in and UI",
 		swatch: "bg-ink",
 		items: [
-			["Email and password", "/docs/authentication/email-password"],
-			["Social sign-in (OAuth)", "/docs/concepts/oauth"],
-			["Magic link and OTP", "/docs/plugins/magic-link"],
-			["Passkeys (WebAuthn)", "/docs/plugins/passkey"],
-			["Multi-factor authentication", "/docs/plugins/2fa"],
-			["Anonymous sessions", "/docs/plugins/anonymous"],
+			["Passkeys and WebAuthn", "/docs/plugins/passkey"],
+			["Two-factor on every path", "/docs/plugins/2fa"],
+			["Passwords, magic links and OTP", "/docs/authentication/email-password"],
+			["36 social providers", "/docs/concepts/oauth"],
+			["EU eID with OpsisID", "/docs/plugins/opsisid"],
+			["Iris UI blocks and handlers", "/docs/integrations/iris-ui"],
 		],
 	},
 	{
-		title: "Authorization",
+		title: "Identity, SSO and Agents",
 		swatch: "bg-mark-amber",
 		items: [
-			["Role-based access control", "/docs/plugins/admin"],
-			["Organizations and teams", "/docs/plugins/organization"],
-			["Admin management", "/docs/plugins/admin"],
-			["Session management", "/docs/concepts/session-management"],
-			["Account linking", "/docs/concepts/users-accounts"],
-			["Impersonation", "/docs/plugins/admin"],
+			["Organizations, teams and RBAC", "/docs/plugins/organization"],
+			["SAML and OIDC enterprise SSO", "/docs/plugins/sso"],
+			["OAuth 2.1 and OIDC provider", "/docs/plugins/oauth-provider"],
+			["CIBA and Client ID Metadata", "/docs/plugins/ciba"],
+			["Agent Auth Protocol", "/docs/plugins/agent-auth"],
+			["MCP server authorization", "/docs/plugins/mcp"],
 		],
 	},
 	{
-		title: "Platform",
+		title: "Hardened and Edge-Ready",
 		swatch: "bg-mark-deep",
 		items: [
-			["Framework agnostic", null],
-			["Database adapters", "/docs/concepts/database"],
-			["TypeScript-first", "/docs/concepts/typescript"],
-			["Edge runtime support", null],
-			["Rate limiting", "/docs/concepts/rate-limit"],
-			["CSRF protection", "/docs/reference/security"],
+			["Post-quantum ML-DSA-65 JWTs", "/docs/plugins/jwt"],
+			["Encrypted tokens and CSRF checks", "/docs/reference/security"],
+			["Cookie cache with derived claims", "/docs/concepts/session-management"],
+			["Drizzle v1 and CapyDB with RLS", "/docs/adapters/drizzle"],
+			["Cloudflare Workers support", "/docs/guides/cloudflare"],
+			["Outbox, webhooks and i18n", "/docs/plugins/outbox"],
 		],
 	},
 ];
@@ -81,9 +84,9 @@ export function FrameworkContent() {
 						The framework, free and open source.
 					</h1>
 					<p className="max-w-[46ch] text-[17px] leading-[1.6] text-ink-2">
-						A comprehensive, framework-agnostic authentication library for
-						TypeScript. Everything you need to build production-ready auth,
-						under the MIT license.
+						Hardened authentication for TypeScript with post-quantum signatures,
+						EU eID and agent auth, running on Node.js 24.7+, Bun, Deno and
+						Cloudflare Workers under the MIT license.
 					</p>
 					<div className="flex flex-wrap gap-3">
 						<Button href="/docs/introduction" variant="primary" size="lg">

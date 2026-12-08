@@ -15,9 +15,10 @@ export function SiteFooter() {
 				{
 					title: "Product",
 					links: [
+						{ label: "Framework", href: "/products/framework" },
 						{ label: "Introduction", href: "/docs/introduction" },
 						{ label: "Installation", href: "/docs/installation" },
-						{ label: "Plugins", href: "/docs/concepts/plugins" },
+						{ label: "Plugins", href: "/docs/plugins" },
 						{ label: "Changelog", href: "/changelog" },
 					],
 				},

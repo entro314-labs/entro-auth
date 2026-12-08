@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { AgentTrace } from "@/components/iris/agent-trace/agent-trace";
@@ -51,12 +52,12 @@ function Quadrant({
 			<header className="flex items-center gap-3 border-b border-line pb-4">
 				<span className="voice text-code text-record">{index}</span>
 				<span className={`size-3 rounded-[3px] ${swatch}`} aria-hidden="true" />
-				<a
+				<Link
 					href={href}
 					className="text-label font-semibold text-ink no-underline hover:text-accent-ink"
 				>
 					{label}
-				</a>
+				</Link>
 				<span className="voice ml-auto truncate text-code-sm text-ink-3 max-[500px]:hidden">
 					{path}
 				</span>
@@ -86,6 +87,20 @@ export function Capabilities() {
 						demoCode="314159"
 						labels={{ title: "Sign in to Acme" }}
 					/>
+					<p className="mt-3 text-center text-xs text-ink-3">
+						Built with an{" "}
+						<Link
+							href="/docs/integrations/iris-ui"
+							className="text-accent-ink no-underline hover:underline"
+						>
+							Iris UI block
+						</Link>{" "}
+						and{" "}
+						<code className="voice text-[11px]">
+							@entro314labs/entro-auth-iris
+						</code>
+						.
+					</p>
 				</div>
 			</Quadrant>
 			<Quadrant

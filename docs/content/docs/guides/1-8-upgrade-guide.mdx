@@ -37,10 +37,10 @@ Only the OAuth provider plugins add columns in 1.8. Every `oauthProvider()` setu
   * `accessTokenFormat` on `oauthResource`
 * `oauthDeviceAuthorization()` adds `referenceId`, `authTime`, `acr`, and `amr` on `deviceCode`.
 
-Apply the schema, then deploy the 1.8 packages. With the built-in Kysely adapter, run `npx @entro314labs/entro-auth-cli@latest migrate`. With Drizzle, Prisma, or a custom schema workflow, run `npx @entro314labs/entro-auth-cli@latest generate`, review the output, and apply it with your migration tooling. MongoDB needs no migration.
+Apply the schema, then deploy the 1.8 packages. With the built-in Kysely adapter, run `npx @entro314labs/entro-auth-cli@latest migrate`. With Drizzle, CapyDB, or a custom schema workflow, run `npx @entro314labs/entro-auth-cli@latest generate`, review the output, and apply it with your migration tooling.
 
 <Callout type="warn">
-  With the Kysely, Prisma, or Drizzle adapter, the default schema check fails every request until the new columns exist. With Prisma or Drizzle, a regenerated client or schema deployed before the migration fails every request that reads an OAuth client, token, or device code.
+  With the Kysely, Drizzle, or CapyDB adapter, the default schema check fails every request until the new columns exist. With Drizzle or CapyDB, a regenerated schema deployed before the migration fails every request that reads an OAuth client, token, or device code.
 </Callout>
 
 ***
@@ -50,6 +50,34 @@ Apply the schema, then deploy the 1.8 packages. With the built-in Kysely adapter
 ### Node.js 24.7.0 or later
 
 Every package, including the CLI, requires Node.js 24.7.0 or later when it runs on Node.js. Node.js 22 is no longer supported or tested. Upgrade Node.js before you upgrade Entro Auth. Bun, Deno and Cloudflare Workers are unaffected.
+
+### A password reset ends every session
+
+`emailAndPassword.revokeSessionsOnPasswordReset` now defaults to `true`. A password reset revokes all of the user's sessions, so a device signed in with the old password is signed out. With the OAuth provider plugin, the reset also revokes the user's OAuth tokens: see [A password reset revokes the user's tokens](#a-password-reset-revokes-the-users-tokens).
+
+**What to do:** to keep other sessions across a reset, set `revokeSessionsOnPasswordReset: false`. See [Revoking sessions on password reset](/docs/authentication/email-password#revoking-sessions-on-password-reset).
+
+### OAuth tokens are encrypted at rest
+
+`account.encryptOAuthTokens` now defaults to `true`. The access, refresh and ID tokens Entro Auth stores for a linked account are encrypted with your secret before they're written, and decrypted when Entro Auth reads them, for example in `getAccessToken`. Tokens stored in plain text before the upgrade are still read as they are, and are encrypted the next time they're written.
+
+* Code that reads the `account` table directly, or a `databaseHooks` hook that receives an account, sees ciphertext. Use `getAccessToken`, which decrypts them.
+* Change your secret only with the old one kept in `secrets`. Tokens encrypted with a secret that's gone can't be decrypted, so the provider rejects them and the user has to sign in with it again.
+* With `account.storeAccountCookie`, the encrypted tokens make the account cookie larger, and it may be split across several cookies.
+
+**What to do:** nothing, unless you encrypt tokens yourself in `databaseHooks`: then set `encryptOAuthTokens: false` so they aren't encrypted twice. See [Token encryption](/docs/concepts/users-accounts#token-encryption).
+
+### JWTs are signed with ML-DSA-65
+
+The [JWT plugin](/docs/plugins/jwt) now signs with ML-DSA-65, a post-quantum signature, on a runtime whose Web Crypto API has ML-DSA: Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the `webcrypto_modern_algorithms` compatibility flag. Elsewhere, Bun included, it signs with EdDSA and logs a warning at start-up. A `keyPairConfig` you set is used as before. This reaches every token the plugin signs, including the OAuth provider's ID tokens and JWT access tokens.
+
+* A deployment that already has an EdDSA key keeps signing with it: the default applies to the keys the plugin creates, and a key created without `rotationInterval` never expires. To move it, set `expiresAt` on that key's row in the `jwks` table: once the time passes, the plugin creates an ML-DSA-65 key, and the JWKS keeps publishing the old key for `gracePeriod` (30 days by default) so the tokens it signed still verify.
+* The discovery document lists `ML-DSA-65` and `EdDSA` in `id_token_signing_alg_values_supported`.
+* Every service that verifies the tokens needs a JOSE library that supports ML-DSA ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)), such as `jose` on one of the runtimes above.
+* An ML-DSA-65 token is over 4 KB. A JWT session cookie cache is split across several cookies, and a token sent in a header may hit a proxy's header size limit.
+* A process without ML-DSA support ignores an ML-DSA key another process created and creates its own EdDSA key.
+
+**What to do:** if a verifier can't handle ML-DSA yet, pin the classical algorithm with `jwt({ jwks: { keyPairConfig: { alg: "EdDSA" } } })`. To move verifiers over one at a time, keep that pin and add `keyPairConfigs: [{ alg: "ML-DSA-65" }]`. See [ML-DSA](/docs/plugins/jwt#ml-dsa-44-ml-dsa-65-ml-dsa-87).
 
 ### Sign-up side effects run after the account is saved
 
@@ -357,12 +385,12 @@ The second request can wait up to 5 seconds for the first to store its response.
 
 ### A password reset revokes the user's tokens
 
-When `emailAndPassword.revokeSessionsOnPasswordReset` is on, a password reset now also revokes every access and refresh token stored for the user, including `offline_access` grants that no session holds. It runs for `/reset-password`, `/email-otp/reset-password`, and `/phone-number/reset-password`, and for a user with no live session. Before, an `offline_access` refresh token kept working after the reset.
+When `emailAndPassword.revokeSessionsOnPasswordReset` is on, which is now the default, a password reset also revokes every access and refresh token stored for the user, including `offline_access` grants that no session holds. It runs for `/reset-password`, `/email-otp/reset-password`, and `/phone-number/reset-password`, and for a user with no live session. Before, an `offline_access` refresh token kept working after the reset.
 
 * A client that refreshes after a reset gets `400 invalid_grant` and must start a new authorization request.
 * Signing out and revoking all sessions still keep `offline_access` grants.
 * With `revocableJwtAccessTokens: true`, the JWT access tokens of those grants are revoked too. Otherwise they stay valid until they expire, or until the session they carry as `sid` ends, which the reset does. A JWT issued without a refresh token has no stored record, so only that session rule applies to it.
-* A reset on a deployment that leaves `revokeSessionsOnPasswordReset` off revokes nothing.
+* A reset on a deployment that sets `revokeSessionsOnPasswordReset: false` revokes nothing.
 
 **What to do:** if agents or other long-lived clients must survive a reset, set `revokeGrantsOnPasswordReset: false`. See [Password reset](/docs/plugins/oauth-provider/openid-connect#password-reset).
 
