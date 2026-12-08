@@ -703,6 +703,7 @@ These provider features are new or opt-in, and need no action when you upgrade:
 * A callback for each revoked grant or access token, with `onTokenRevoked`. Use it to pass revocations to other services instead of matching verification identifiers in `databaseHooks.verification`. It does not report ended sessions, disabled or deleted clients, deleted resources, deleted consent, or password-reset grant revocation. See [Revocations it does not report](/docs/plugins/oauth-provider/tokens#revocations-it-does-not-report).
 * RP-initiated logout for registered clients, with `clientRegistrationEnableEndSession`.
 * [Opaque access tokens for a resource](/docs/plugins/oauth-provider/tokens#access-token-format), with `accessTokenFormat: "opaque"`, or for every resource that does not set a format, with `resourceDefaults`.
+* [A separate signing key for JWT access tokens](/docs/plugins/oauth-provider/tokens#access-token-signing), with `resourceDefaults: { signingAlgorithm, signingKeyId }`. JWT access tokens require a named resource and the JWT plugin.
 * [`beforeTokenIssuance`](/docs/plugins/oauth-provider/tokens#refuse-token-issuance), to refuse tokens for any grant before they are stored. Extensions can set it too. A grant that consumes a one-time credential passes `consumeCredential` to `issueTokens`, so a `beforeTokenIssuance` refusal keeps the credential.
 * `verifyResourceRequest()`, `issueAuthorizationCode()`, and `validateAuthorizationRequest()` on the provider API, for plugin endpoints served by the auth server.
 * An [authorization policy](/docs/plugins/oauth-provider/sign-in-flow#authorization-policy), with `beforeAuthorization`, that can force a new sign-in or refuse a request, including a pushed one, before sign-in and consent.
@@ -740,6 +741,24 @@ When the OAuth provider runs in the same process, `requireMcpAuth` now checks ea
 If `jwt.issuer`, or your `baseURL`, has a trailing slash, an uppercase host, or a default port, the `iss` of new tokens changes. A verifier that pins the old value must update. See [Tokens carry the discovery issuer](#tokens-carry-the-discovery-issuer) under the identity provider changes.
 
 Without an `issuer` option, `requireMcpAuth` now expects the provider's issuer, which follows `jwt.issuer`. Before, it expected the base URL, so with a custom `jwt.issuer` it rejected every token unless you passed `issuer`. You can remove an `issuer` option that repeats `jwt.issuer`. When it checks a signature against keys fetched from a URL, which is a `jwksUrl` or the JWT plugin's `jwks.remoteUrl` with no OAuth provider in the same process, and you pass no `issuer`, it expects the discovery issuer alone, and a token that carries the issuer as configured is rejected.
+
+### The resource client checks tokens against the provider's records
+
+`oauthProviderResourceClient(auth)` now checks each token against the provider's records when `auth` runs the OAuth provider with a static `baseURL`. Setting `jwksUrl`, `jwks.remoteUrl` in the JWT plugin, or `remoteVerify` keeps the corresponding verification mode. This applies to `verifyAccessTokenRequest` and `verifyBearerToken`. Before, it verified JWT access tokens by signature alone, so these requests change:
+
+* A JWT access token now fails with `401 invalid_token` when its associated session ends, its client is disabled, or its resource is deleted. Checking individual JWT access tokens for revocation requires `revocableJwtAccessTokens: true`. Each verification reads your database.
+* An opaque access token from the same provider now verifies without `remoteVerify`.
+* The result is the token's introspection response. It adds `active: true`, `client_id`, and `token_type` to the token's claims. A JWT's `sub` is still the subject the token carries. An opaque token's `sub` is the one `/oauth2/introspect` returns, which is the pairwise subject for a pairwise client.
+* DPoP proofs are recorded where your auth instance keeps verification values, in secondary storage or the database, so a replayed proof fails at every instance that shares that store.
+* When the provider sets `dpop.nonce.required: true`, a DPoP request without a current nonce now fails with `401 use_dpop_nonce` and a fresh `DPoP-Nonce`.
+
+**What to do:** expect the extra database reads. If a route must keep signature-only checks, pass `jwksUrl`, such as `${baseURL}/jwks`. This is close to the old behavior but not the same: the keys are fetched over HTTP from that URL instead of read in-process, opaque tokens are rejected, and only the normalized discovery issuer is accepted, so a token issued before 1.8 that carries the issuer as configured fails unless you pass both forms in `verifyOptions.issuer`. To keep a route without nonces while the provider requires them, pass `dpop: { nonce: { required: false } }`. Code that compares the whole result must expect the introspection fields.
+
+### The resource client and `requireMcpAuth` require `typ: at+jwt` for signature checks
+
+When `oauthProviderResourceClient` checks a JWT access token by its signature, it now defaults `verifyOptions.typ` to `at+jwt`. That includes `jwksUrl`, the JWT plugin's `jwks.remoteUrl`, `remoteVerify` without `force`, a dynamic `baseURL`, and a client created without `auth`. `requireMcpAuth` also requires it when verifying by signature. A JWT without that header type now fails with `401 invalid_token`, even when its signature, `iss`, and `aud` match. `verifyAccessTokenRequest` and `verifyBearerToken` from `@entro314labs/entro-auth/oauth2` are unchanged and check `typ` only when you pass it.
+
+**What to do:** nothing for tokens your provider issues. If the resource client verifies tokens from another issuer that does not set `typ: at+jwt`, pass that issuer's value as `verifyOptions.typ`. `requireMcpAuth` has no override; verify such tokens with `verifyAccessTokenRequest` from `@entro314labs/entro-auth/oauth2` instead.
 
 ### `authorization_details_types_supported` is a list
 

@@ -25,6 +25,8 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - Core utils: `rsa.generateSigningKeyPair` and `rsa.importKey(jwk, "sign" | "verify")` give the RSA-PSS keys `rsa.sign` and `rsa.verify` need, and RSA keys can be 3072 bits. From better-auth/utils 0.5.2.
 - Core utils: `@entro314labs/entro-auth-core/utils/ml-kem`, post-quantum key encapsulation (ML-KEM-768, ML-KEM-1024) on the runtime's Web Crypto API. From better-auth/utils 0.5.3.
 - Core utils: `@entro314labs/entro-auth-core/utils/ml-dsa`, post-quantum signatures (ML-DSA-44, -65, -87) with `AKP` JWK import, on the runtime's Web Crypto API. From better-auth/utils 0.5.3.
+- `auth.api.signJWT` takes `header` (`typ` and `cty` only), `signingKeyId` and `signingAlgorithm`, so server code can sign a typed token or pick the signing key without copying the JWT plugin's key selection. `alg` and `kid` still come from the key, and any other header member is refused with a 400 error.
+- OAuth provider `resourceDefaults.signingAlgorithm` and `resourceDefaults.signingKeyId` sign JWT access tokens with a different algorithm or key from ID tokens, for every resource that does not pin its own. A resource that sets either field replaces both defaults.
 
 ### Changed
 
@@ -50,6 +52,8 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 
 - The Drizzle adapter requires Drizzle ORM v1 (`drizzle-orm@1.0.0-rc.6` or later) and its Relations v2 API. `@entro314labs/entro-auth-drizzle-adapter` is now what upstream ships as `@better-auth/drizzle-adapter/relations-v2`; the Drizzle 0.x adapter and the `/relations-v2` entry point are gone. Generated schemas export `authRelations`, which has to be passed to `drizzle()`.
 - `generate` and `init` write Drizzle schemas with the adapter's own generator, so both produce the v1 format.
+- `oauthProviderResourceClient(auth)` checks tokens against the OAuth provider's records when the provider runs in the same process with a static `baseURL`: opaque tokens verify without `remoteVerify`, tokens of an ended session, a disabled client or a deleted resource fail, and the result is the token's introspection response. `jwksUrl`, `jwks.remoteUrl` and `remoteVerify` keep their modes. See the 1.8 upgrade guide.
+- The OAuth provider's resource client defaults `verifyOptions.typ` to `at+jwt` when it verifies a JWT by signature, and `requireMcpAuth` requires it, so a session JWT signed with the same keys no longer passes as an access token. Pass `verifyOptions.typ` to accept another issuer's value.
 
 ### Fixed
 
