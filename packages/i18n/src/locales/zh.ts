@@ -93,6 +93,7 @@ export const zh: TranslationDictionary = {
 	ACCOUNT_TEMPORARILY_LOCKED:
 		"验证失败次数过多，您的账户已被暂时锁定，请稍后再试",
 	INVALID_TWO_FACTOR_COOKIE: "登录步骤已失效，请重新登录",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE: "无法使双因素验证质询失效",
 	SECOND_FACTOR_REQUIRED: "此账户已启用两步验证，请改用第二步的验证码进行确认",
 	PROVIDER_NOT_LINKED:
 		"此登录方式尚未关联到该账户。请用其他方式登录，然后在账户中关联",
@@ -102,6 +103,7 @@ export const zh: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "组织已存在",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "组织 slug 已被占用",
 	ORGANIZATION_NOT_FOUND: "组织未找到",
+	ORGANIZATION_DELETION_DISABLED: "已禁用删除组织",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "用户不是该组织的成员",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION: "您无权更新此组织",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION: "您无权删除此组织",
@@ -309,6 +311,7 @@ export const zh: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "名称长度过长或过短",
 	METADATA_DISABLED: "metadata 已停用",
 	RATE_LIMIT_EXCEEDED: "已超出速率限制",
+	RATE_LIMITED: "已超出速率限制",
 	NO_VALUES_TO_UPDATE: "没有可更新的值",
 	KEY_DISABLED_EXPIRATION: "已停用自定义密钥过期时间",
 	INVALID_API_KEY: "API 密钥无效",
@@ -383,4 +386,19 @@ export const zh: TranslationDictionary = {
 	MISSING_USER_INFO: "身份提供商未发送用户 ID 或邮箱地址",
 	SSO_PROFILE_MAPPING_FAILED: "无法映射 SSO 个人资料",
 	SSO_USER_RESOLUTION_FAILED: "无法确定 SSO 用户",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce 必须返回 ERC-4361 nonce：8–250 个字母数字字符。",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"未授权：SIWE 消息与预期的 nonce、域名、地址或链 ID 不匹配",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE: "未授权：nonce 无效或已过期",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED: "未授权：SIWE 消息已过期",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID: "未授权：SIWE 消息尚未生效",
+	// DBSC plugin
+	INVALID_REGISTRATION: "设备绑定会话的注册无效",
+	SESSION_ALREADY_BOUND: "会话已绑定到设备",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "无法连接 OpsisID，或其拒绝了请求",
+	WEBHOOK_NOT_CONFIGURED: "未配置 OpsisID webhook 密钥",
+	INVALID_WEBHOOK_SIGNATURE: "OpsisID webhook 签名无效",
 };

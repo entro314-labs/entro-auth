@@ -280,3 +280,4 @@ export {
 	redeemDeviceCode,
 } from "./routes";
 export type { DeviceCode } from "./schema";
+export { DEVICE_AUTHORIZATION_ERROR_CODES } from "./error-codes";

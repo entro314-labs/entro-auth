@@ -16,7 +16,7 @@ import {
 	Providers,
 	siteVerifyMap,
 } from "./constants";
-import { EXTERNAL_ERROR_CODES, INTERNAL_ERROR_CODES } from "./error-codes";
+import { CAPTCHA_ERROR_CODES, INTERNAL_ERROR_CODES } from "./error-codes";
 import type { CaptchaOptions } from "./types";
 
 declare module "@entro314labs/entro-auth-core" {
@@ -29,6 +29,7 @@ declare module "@entro314labs/entro-auth-core" {
 
 import * as verifyHandlers from "./verify-handlers";
 
+export { CAPTCHA_ERROR_CODES } from "./error-codes";
 export type * from "./types";
 
 const normalizeEndpointPath = (pathname: string, basePath: string) => {
@@ -49,7 +50,7 @@ export const captcha = (options: CaptchaOptions) =>
 	({
 		id: "captcha",
 		version: PACKAGE_VERSION,
-		$ERROR_CODES: EXTERNAL_ERROR_CODES,
+		$ERROR_CODES: CAPTCHA_ERROR_CODES,
 		onRequest: async (request, ctx) => {
 			try {
 				const endpoints = options.endpoints?.length
@@ -105,8 +106,8 @@ export const captcha = (options: CaptchaOptions) =>
 
 				if (!captchaResponse) {
 					return middlewareResponse({
-						message: EXTERNAL_ERROR_CODES.MISSING_RESPONSE.message,
-						code: EXTERNAL_ERROR_CODES.MISSING_RESPONSE.code,
+						message: CAPTCHA_ERROR_CODES.MISSING_RESPONSE.message,
+						code: CAPTCHA_ERROR_CODES.MISSING_RESPONSE.code,
 						status: 400,
 					});
 				}
@@ -162,8 +163,8 @@ export const captcha = (options: CaptchaOptions) =>
 				});
 
 				return middlewareResponse({
-					message: EXTERNAL_ERROR_CODES.UNKNOWN_ERROR.message,
-					code: EXTERNAL_ERROR_CODES.UNKNOWN_ERROR.code,
+					message: CAPTCHA_ERROR_CODES.UNKNOWN_ERROR.message,
+					code: CAPTCHA_ERROR_CODES.UNKNOWN_ERROR.code,
 					status: 500,
 				});
 			}

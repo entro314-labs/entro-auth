@@ -1,11 +1,13 @@
 import type { EntroAuthPlugin } from "@entro314labs/entro-auth-core";
 import { tryGetCurrentAuthEndpointContext } from "@entro314labs/entro-auth-core/context";
-import { defineErrorCodes } from "@entro314labs/entro-auth-core/utils/error-codes";
 import { createHash } from "@entro314labs/entro-auth-core/utils/hash";
 import { entroFetch } from "@entro314labs/entro-auth-fetch";
 import { APIError } from "../../api";
 import { isAPIError } from "../../utils/is-api-error";
 import { PACKAGE_VERSION } from "../../version";
+import { HAVE_I_BEEN_PWNED_ERROR_CODES } from "./error-codes";
+
+export { HAVE_I_BEEN_PWNED_ERROR_CODES } from "./error-codes";
 
 declare module "@entro314labs/entro-auth-core" {
 	interface EntroAuthPluginRegistry<AuthOptions, Options> {
@@ -14,11 +16,6 @@ declare module "@entro314labs/entro-auth-core" {
 		};
 	}
 }
-
-const ERROR_CODES = defineErrorCodes({
-	PASSWORD_COMPROMISED:
-		"The password you entered has been compromised. Please choose a different password.",
-});
 
 function getPasswordCompromiseCount(response: string, hashSuffix: string) {
 	const matchingEntryPrefix = `${hashSuffix.toUpperCase()}:`;
@@ -90,8 +87,10 @@ async function rejectCompromisedPassword(
 	const compromised = await isPasswordCompromised(password);
 	if (compromised) {
 		throw APIError.from("BAD_REQUEST", {
-			message: customMessage || ERROR_CODES.PASSWORD_COMPROMISED.message,
-			code: ERROR_CODES.PASSWORD_COMPROMISED.code,
+			message:
+				customMessage ||
+				HAVE_I_BEEN_PWNED_ERROR_CODES.PASSWORD_COMPROMISED.message,
+			code: HAVE_I_BEEN_PWNED_ERROR_CODES.PASSWORD_COMPROMISED.code,
 		});
 	}
 }
@@ -154,6 +153,6 @@ export const haveIBeenPwned = (options?: HaveIBeenPwnedOptions | undefined) => {
 			};
 		},
 		options,
-		$ERROR_CODES: ERROR_CODES,
+		$ERROR_CODES: HAVE_I_BEEN_PWNED_ERROR_CODES,
 	} satisfies EntroAuthPlugin;
 };

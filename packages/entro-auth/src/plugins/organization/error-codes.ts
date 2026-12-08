@@ -8,6 +8,7 @@ export const ORGANIZATION_ERROR_CODES = defineErrorCodes({
 	ORGANIZATION_ALREADY_EXISTS: "Organization already exists",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "Organization slug already taken",
 	ORGANIZATION_NOT_FOUND: "Organization not found",
+	ORGANIZATION_DELETION_DISABLED: "Organization deletion is disabled",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
 		"User is not a member of the organization",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:

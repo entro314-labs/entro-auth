@@ -103,6 +103,8 @@ export const id: TranslationDictionary = {
 	ACCOUNT_TEMPORARILY_LOCKED:
 		"Terlalu banyak percobaan gagal. Akun Anda dikunci sementara. Coba lagi nanti.",
 	INVALID_TWO_FACTOR_COOKIE: "Langkah masuk tidak lagi berlaku. Masuk lagi.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"Gagal membatalkan tantangan dua faktor",
 	SECOND_FACTOR_REQUIRED:
 		"Akun ini mengaktifkan verifikasi dua langkah. Konfirmasikan dengan kode dari langkah kedua.",
 	PROVIDER_NOT_LINKED:
@@ -115,6 +117,7 @@ export const id: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "Organisasi sudah ada",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "Slug organisasi sudah digunakan",
 	ORGANIZATION_NOT_FOUND: "Organisasi tidak ditemukan",
+	ORGANIZATION_DELETION_DISABLED: "Penghapusan organisasi dinonaktifkan",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "Pengguna bukan anggota organisasi",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
 		"Anda tidak diizinkan memperbarui organisasi ini",
@@ -372,6 +375,7 @@ export const id: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "Panjang nama terlalu besar atau terlalu kecil.",
 	METADATA_DISABLED: "metadata dinonaktifkan.",
 	RATE_LIMIT_EXCEEDED: "Batas permintaan terlampaui.",
+	RATE_LIMITED: "Batas permintaan terlampaui.",
 	NO_VALUES_TO_UPDATE: "Tidak ada nilai untuk diperbarui.",
 	KEY_DISABLED_EXPIRATION:
 		"Nilai kedaluwarsa kustom untuk kunci dinonaktifkan.",
@@ -466,4 +470,22 @@ export const id: TranslationDictionary = {
 		"Penyedia identitas tidak mengirimkan ID pengguna atau alamat email",
 	SSO_PROFILE_MAPPING_FAILED: "Profil SSO tidak dapat dipetakan",
 	SSO_USER_RESOLUTION_FAILED: "Pengguna SSO tidak dapat ditentukan",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce harus mengembalikan nonce ERC-4361: 8–250 karakter alfanumerik.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"Tidak sah: pesan SIWE tidak cocok dengan nonce, domain, alamat, atau ID chain yang diharapkan",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"Tidak sah: nonce tidak valid atau kedaluwarsa",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED: "Tidak sah: pesan SIWE telah kedaluwarsa",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"Tidak sah: pesan SIWE belum berlaku",
+	// DBSC plugin
+	INVALID_REGISTRATION: "Pendaftaran sesi terikat perangkat tidak valid",
+	SESSION_ALREADY_BOUND: "Sesi sudah terikat ke perangkat",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "OpsisID tidak dapat dihubungi atau menolak permintaan",
+	WEBHOOK_NOT_CONFIGURED:
+		"Tidak ada rahasia webhook OpsisID yang dikonfigurasi",
+	INVALID_WEBHOOK_SIGNATURE: "Tanda tangan webhook OpsisID tidak valid",
 };

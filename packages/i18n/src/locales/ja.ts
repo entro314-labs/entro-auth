@@ -106,6 +106,8 @@ export const ja: TranslationDictionary = {
 		"認証の失敗が多すぎます。アカウントは一時的にロックされています。しばらくしてからもう一度お試しください。",
 	INVALID_TWO_FACTOR_COOKIE:
 		"ログインの手順が無効になりました。もう一度ログインしてください。",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"二要素認証のチャレンジを無効化できませんでした",
 	SECOND_FACTOR_REQUIRED:
 		"このアカウントは 2 段階認証が有効です。代わりに 2 段階目のコードで確認してください。",
 	PROVIDER_NOT_LINKED:
@@ -118,6 +120,7 @@ export const ja: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "組織はすでに存在します",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "組織のスラッグはすでに使用されています",
 	ORGANIZATION_NOT_FOUND: "組織が見つかりません",
+	ORGANIZATION_DELETION_DISABLED: "組織の削除は無効になっています",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
 		"ユーザーは組織のメンバーではありません",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
@@ -362,6 +365,7 @@ export const ja: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "名前の長さが長すぎるか、短すぎます。",
 	METADATA_DISABLED: "metadata は無効になっています。",
 	RATE_LIMIT_EXCEEDED: "レート制限を超えました。",
+	RATE_LIMITED: "レート制限を超えました。",
 	NO_VALUES_TO_UPDATE: "更新する値がありません。",
 	KEY_DISABLED_EXPIRATION: "キーの有効期限のカスタム値は無効になっています。",
 	INVALID_API_KEY: "API キーが無効です。",
@@ -458,4 +462,22 @@ export const ja: TranslationDictionary = {
 		"ID プロバイダーからユーザー ID もメールアドレスも送信されませんでした",
 	SSO_PROFILE_MAPPING_FAILED: "SSO プロフィールをマッピングできませんでした",
 	SSO_USER_RESOLUTION_FAILED: "SSO ユーザーを特定できませんでした",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce は ERC-4361 の nonce（8〜250 文字の英数字）を返す必要があります。",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"認証されていません: SIWE メッセージが想定された nonce、ドメイン、アドレス、またはチェーン ID と一致しません",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"認証されていません: nonce が無効か期限切れです",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED:
+		"認証されていません: SIWE メッセージの有効期限が切れています",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"認証されていません: SIWE メッセージはまだ有効ではありません",
+	// DBSC plugin
+	INVALID_REGISTRATION: "デバイスに紐付いたセッションの登録が無効です",
+	SESSION_ALREADY_BOUND: "セッションはすでにデバイスに紐付けられています",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "OpsisID に接続できないか、リクエストが拒否されました",
+	WEBHOOK_NOT_CONFIGURED: "OpsisID の Webhook シークレットが設定されていません",
+	INVALID_WEBHOOK_SIGNATURE: "OpsisID の Webhook 署名が無効です",
 };

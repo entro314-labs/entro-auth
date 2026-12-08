@@ -101,6 +101,8 @@ export const fa: TranslationDictionary = {
 	ACCOUNT_TEMPORARILY_LOCKED:
 		"تعداد تلاش‌های ناموفق بیش از حد است. حساب شما موقتاً قفل شده است. بعداً دوباره تلاش کنید.",
 	INVALID_TWO_FACTOR_COOKIE: "مرحله ورود دیگر معتبر نیست. دوباره وارد شوید.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"باطل کردن چالش احراز هویت دومرحله‌ای ممکن نشد",
 	SECOND_FACTOR_REQUIRED:
 		"تأیید دومرحله‌ای برای این حساب فعال است. به‌جای آن با کدی از مرحله دوم تأیید کنید.",
 	PROVIDER_NOT_LINKED:
@@ -113,6 +115,7 @@ export const fa: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "سازمان از قبل وجود دارد",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "اسلاگ سازمان قبلاً گرفته شده است",
 	ORGANIZATION_NOT_FOUND: "سازمان یافت نشد",
+	ORGANIZATION_DELETION_DISABLED: "حذف سازمان غیرفعال است",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "کاربر عضو سازمان نیست",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
 		"شما مجاز به به‌روزرسانی این سازمان نیستید",
@@ -351,6 +354,7 @@ export const fa: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "طول نام خیلی بزرگ یا خیلی کوچک است.",
 	METADATA_DISABLED: "metadata غیرفعال است.",
 	RATE_LIMIT_EXCEEDED: "تعداد درخواست‌ها از سقف مجاز فراتر رفته است.",
+	RATE_LIMITED: "تعداد درخواست‌ها از سقف مجاز فراتر رفته است.",
 	NO_VALUES_TO_UPDATE: "مقداری برای به‌روزرسانی وجود ندارد.",
 	KEY_DISABLED_EXPIRATION: "مقادیر سفارشی انقضای کلید غیرفعال است.",
 	INVALID_API_KEY: "کلید API نامعتبر است.",
@@ -438,4 +442,19 @@ export const fa: TranslationDictionary = {
 	MISSING_USER_INFO: "ارائه‌دهندهٔ هویت شناسهٔ کاربر یا نشانی ایمیل نفرستاد",
 	SSO_PROFILE_MAPPING_FAILED: "نگاشت نمایهٔ SSO ممکن نشد",
 	SSO_USER_RESOLUTION_FAILED: "تعیین کاربر SSO ممکن نشد",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce باید یک nonce مطابق ERC-4361 برگرداند: ۸ تا ۲۵۰ نویسهٔ حرفی‌عددی.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"غیرمجاز: پیام SIWE با nonce، دامنه، نشانی یا شناسهٔ زنجیرهٔ مورد انتظار مطابقت ندارد",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE: "غیرمجاز: nonce نامعتبر یا منقضی‌شده",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED: "غیرمجاز: پیام SIWE منقضی شده است",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID: "غیرمجاز: پیام SIWE هنوز معتبر نیست",
+	// DBSC plugin
+	INVALID_REGISTRATION: "ثبت نشست وابسته به دستگاه نامعتبر است",
+	SESSION_ALREADY_BOUND: "نشست از قبل به یک دستگاه وابسته است",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "دسترسی به OpsisID ممکن نشد یا درخواست را رد کرد",
+	WEBHOOK_NOT_CONFIGURED: "هیچ رمز webhook برای OpsisID پیکربندی نشده است",
+	INVALID_WEBHOOK_SIGNATURE: "امضای webhook مربوط به OpsisID نامعتبر است",
 };

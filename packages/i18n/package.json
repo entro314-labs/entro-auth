@@ -72,6 +72,8 @@
     "@entro314labs/entro-auth-call": "workspace:*",
     "@entro314labs/entro-auth-ciba": "workspace:*",
     "@entro314labs/entro-auth-core": "workspace:*",
+    "@entro314labs/entro-auth-dbsc": "workspace:*",
+    "@entro314labs/entro-auth-opsisid": "workspace:*",
     "@entro314labs/entro-auth-passkey": "workspace:*",
     "@entro314labs/entro-auth-sso": "workspace:*",
     "tsdown": "catalog:"

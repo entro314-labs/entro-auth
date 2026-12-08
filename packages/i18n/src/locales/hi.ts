@@ -97,6 +97,8 @@ export const hi: TranslationDictionary = {
 	ACCOUNT_TEMPORARILY_LOCKED:
 		"सत्यापन के बहुत अधिक असफल प्रयास। आपका खाता अस्थायी रूप से लॉक है। बाद में पुनः प्रयास करें।",
 	INVALID_TWO_FACTOR_COOKIE: "साइन-इन का चरण अब मान्य नहीं है। फिर से साइन इन करें।",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"दो-कारक चुनौती को अमान्य नहीं किया जा सका",
 	SECOND_FACTOR_REQUIRED:
 		"इस खाते में दो-चरणीय सत्यापन चालू है। इसके बजाय दूसरे चरण के कोड से पुष्टि करें।",
 	PROVIDER_NOT_LINKED:
@@ -109,6 +111,7 @@ export const hi: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "संगठन पहले से मौजूद है",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "संगठन का स्लग पहले से लिया जा चुका है",
 	ORGANIZATION_NOT_FOUND: "संगठन नहीं मिला",
+	ORGANIZATION_DELETION_DISABLED: "संगठन हटाना अक्षम है",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "उपयोगकर्ता संगठन का सदस्य नहीं है",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
 		"आपको इस संगठन को अपडेट करने की अनुमति नहीं है",
@@ -350,6 +353,7 @@ export const hi: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "नाम की लंबाई या तो बहुत बड़ी है या बहुत छोटी।",
 	METADATA_DISABLED: "metadata अक्षम है।",
 	RATE_LIMIT_EXCEEDED: "दर सीमा पार हो गई है।",
+	RATE_LIMITED: "दर सीमा पार हो गई है।",
 	NO_VALUES_TO_UPDATE: "अपडेट करने के लिए कोई मान नहीं है।",
 	KEY_DISABLED_EXPIRATION: "कुंजी की समय-सीमा के कस्टम मान अक्षम हैं।",
 	INVALID_API_KEY: "अमान्य API कुंजी।",
@@ -436,4 +440,20 @@ export const hi: TranslationDictionary = {
 	MISSING_USER_INFO: "पहचान प्रदाता ने उपयोगकर्ता आईडी या ईमेल पता नहीं भेजा",
 	SSO_PROFILE_MAPPING_FAILED: "SSO प्रोफ़ाइल मैप नहीं हो सकी",
 	SSO_USER_RESOLUTION_FAILED: "SSO उपयोगकर्ता निर्धारित नहीं हो सका",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce को ERC-4361 nonce लौटाना होगा: 8–250 अक्षरांकीय वर्ण।",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"अनधिकृत: SIWE संदेश अपेक्षित nonce, डोमेन, पते या चेन ID से मेल नहीं खाता",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE: "अनधिकृत: अमान्य या समाप्त nonce",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED: "अनधिकृत: SIWE संदेश की अवधि समाप्त हो गई है",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID: "अनधिकृत: SIWE संदेश अभी मान्य नहीं है",
+	// DBSC plugin
+	INVALID_REGISTRATION: "डिवाइस से बंधे सत्र का अमान्य पंजीकरण",
+	SESSION_ALREADY_BOUND: "सत्र पहले से किसी डिवाइस से बंधा है",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE:
+		"OpsisID तक पहुँचा नहीं जा सका या उसने अनुरोध अस्वीकार कर दिया",
+	WEBHOOK_NOT_CONFIGURED: "कोई OpsisID webhook सीक्रेट कॉन्फ़िगर नहीं है",
+	INVALID_WEBHOOK_SIGNATURE: "OpsisID webhook हस्ताक्षर अमान्य है",
 };

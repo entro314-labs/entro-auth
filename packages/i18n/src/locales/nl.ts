@@ -104,6 +104,8 @@ export const nl: TranslationDictionary = {
 		"Te veel mislukte pogingen. Je account is tijdelijk vergrendeld. Probeer het later opnieuw.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"De aanmeldstap is niet meer geldig. Meld je opnieuw aan.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"Kan de tweefactoruitdaging niet ongeldig maken",
 	SECOND_FACTOR_REQUIRED:
 		"Dit account heeft tweestapsverificatie ingeschakeld. Bevestig in plaats daarvan met een code van de tweede stap.",
 	PROVIDER_NOT_LINKED:
@@ -116,6 +118,8 @@ export const nl: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "Organisatie bestaat al",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "Organisatieslug is al in gebruik",
 	ORGANIZATION_NOT_FOUND: "Organisatie niet gevonden",
+	ORGANIZATION_DELETION_DISABLED:
+		"Het verwijderen van organisaties is uitgeschakeld",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
 		"Gebruiker is geen lid van de organisatie",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
@@ -364,6 +368,7 @@ export const nl: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "De lengte van de naam is te groot of te klein.",
 	METADATA_DISABLED: "Metadata is uitgeschakeld.",
 	RATE_LIMIT_EXCEEDED: "Verzoeklimiet overschreden.",
+	RATE_LIMITED: "Verzoeklimiet overschreden.",
 	NO_VALUES_TO_UPDATE: "Geen waarden om bij te werken.",
 	KEY_DISABLED_EXPIRATION:
 		"Aangepaste verloopwaarden voor sleutels zijn uitgeschakeld.",
@@ -464,4 +469,24 @@ export const nl: TranslationDictionary = {
 		"De identiteitsprovider heeft geen gebruikers-ID of e-mailadres gestuurd",
 	SSO_PROFILE_MAPPING_FAILED: "Het SSO-profiel kon niet worden toegewezen",
 	SSO_USER_RESOLUTION_FAILED: "De SSO-gebruiker kon niet worden bepaald",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce moet een ERC-4361-nonce teruggeven: 8–250 alfanumerieke tekens.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"Niet geautoriseerd: het SIWE-bericht komt niet overeen met de verwachte nonce, het domein, het adres of de chain-ID",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"Niet geautoriseerd: ongeldige of verlopen nonce",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED:
+		"Niet geautoriseerd: het SIWE-bericht is verlopen",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"Niet geautoriseerd: het SIWE-bericht is nog niet geldig",
+	// DBSC plugin
+	INVALID_REGISTRATION: "Ongeldige registratie van apparaatgebonden sessie",
+	SESSION_ALREADY_BOUND: "De sessie is al aan een apparaat gebonden",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE:
+		"OpsisID was niet bereikbaar of heeft het verzoek geweigerd",
+	WEBHOOK_NOT_CONFIGURED: "Er is geen OpsisID-webhookgeheim ingesteld",
+	INVALID_WEBHOOK_SIGNATURE:
+		"De handtekening van de OpsisID-webhook is ongeldig",
 };

@@ -432,4 +432,5 @@ export const anonymous = (options?: AnonymousOptions | undefined) => {
 	} satisfies EntroAuthPlugin;
 };
 
+export { ANONYMOUS_ERROR_CODES } from "./error-codes";
 export type * from "./types";

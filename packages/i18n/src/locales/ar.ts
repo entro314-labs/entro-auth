@@ -100,6 +100,8 @@ export const ar: TranslationDictionary = {
 		"محاولات تحقق فاشلة كثيرة جداً. تم قفل حسابك مؤقتاً. حاول مرة أخرى لاحقاً.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"خطوة تسجيل الدخول لم تعد صالحة. سجّل الدخول مرة أخرى.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"تعذّر إبطال تحدي المصادقة الثنائية",
 	SECOND_FACTOR_REQUIRED:
 		"هذا الحساب مفعّل عليه التحقق بخطوتين. أكّد برمز من الخطوة الثانية بدلاً من ذلك.",
 	PROVIDER_NOT_LINKED:
@@ -112,6 +114,7 @@ export const ar: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "المؤسسة موجودة بالفعل",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "slug المؤسسة محجوز بالفعل",
 	ORGANIZATION_NOT_FOUND: "المؤسسة غير موجودة",
+	ORGANIZATION_DELETION_DISABLED: "حذف المؤسسات معطّل",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "المستخدم ليس عضواً في المؤسسة",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
 		"غير مسموح لك بتحديث هذه المؤسسة",
@@ -344,6 +347,7 @@ export const ar: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "طول الاسم كبير جداً أو صغير جداً.",
 	METADATA_DISABLED: "metadata معطّل.",
 	RATE_LIMIT_EXCEEDED: "تم تجاوز حد معدّل الطلبات.",
+	RATE_LIMITED: "تم تجاوز حد معدّل الطلبات.",
 	NO_VALUES_TO_UPDATE: "لا توجد قيم للتحديث.",
 	KEY_DISABLED_EXPIRATION: "القيم المخصصة لانتهاء صلاحية المفتاح معطّلة.",
 	INVALID_API_KEY: "مفتاح API غير صالح.",
@@ -427,4 +431,20 @@ export const ar: TranslationDictionary = {
 	MISSING_USER_INFO: "لم يرسل مزود الهوية معرّف مستخدم أو عنوان بريد إلكتروني",
 	SSO_PROFILE_MAPPING_FAILED: "تعذّر ربط بيانات ملف SSO",
 	SSO_USER_RESOLUTION_FAILED: "تعذّر تحديد مستخدم SSO",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"يجب أن تُرجع SIWE getNonce قيمة nonce وفق ERC-4361: من 8 إلى 250 حرفًا أبجديًا رقميًا.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"غير مصرّح: رسالة SIWE لا تطابق قيمة nonce أو النطاق أو العنوان أو معرّف السلسلة المتوقع",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"غير مصرّح: قيمة nonce غير صالحة أو منتهية الصلاحية",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED: "غير مصرّح: انتهت صلاحية رسالة SIWE",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID: "غير مصرّح: رسالة SIWE غير صالحة بعد",
+	// DBSC plugin
+	INVALID_REGISTRATION: "تسجيل جلسة مرتبطة بالجهاز غير صالح",
+	SESSION_ALREADY_BOUND: "الجلسة مرتبطة بجهاز بالفعل",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "تعذّر الوصول إلى OpsisID أو رفض الطلب",
+	WEBHOOK_NOT_CONFIGURED: "لم يتم تكوين سرّ webhook لـ OpsisID",
+	INVALID_WEBHOOK_SIGNATURE: "توقيع webhook الخاص بـ OpsisID غير صالح",
 };

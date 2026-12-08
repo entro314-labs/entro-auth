@@ -15,6 +15,7 @@ import type { InferOptionSchema, User } from "../../types";
 import { toChecksumAddress } from "../../utils/hashing";
 import { isAPIError } from "../../utils/is-api-error";
 import { PACKAGE_VERSION } from "../../version";
+import { SIWE_ERROR_CODES } from "./error-codes";
 import { normalizeSiweDomain, parseSiweMessage } from "./parse-message";
 import type { WalletAddressSchema } from "./schema";
 import { schema } from "./schema";
@@ -32,6 +33,8 @@ declare module "@entro314labs/entro-auth-core" {
 		};
 	}
 }
+
+export { SIWE_ERROR_CODES } from "./error-codes";
 
 export interface SIWEPluginOptions {
 	domain: string;
@@ -76,9 +79,9 @@ export const siwe = (options: SIWEPluginOptions) => {
 				const nonce = await options.getNonce();
 				if (!isValidSiweNonce(nonce)) {
 					throw APIError.fromStatus("INTERNAL_SERVER_ERROR", {
-						message: `SIWE getNonce must return an ERC-4361 nonce: 8-${SIWE_NONCE_MAX_LENGTH} alphanumeric characters.`,
+						message: SIWE_ERROR_CODES.SIWE_INVALID_NONCE.message,
 						status: 500,
-						code: "SIWE_INVALID_NONCE",
+						code: SIWE_ERROR_CODES.SIWE_INVALID_NONCE.code,
 					});
 				}
 
@@ -144,9 +147,9 @@ export const siwe = (options: SIWEPluginOptions) => {
 						if (!isValidSiweNonce(parsedMessage.nonce)) {
 							throw APIError.fromStatus("UNAUTHORIZED", {
 								message:
-									"Unauthorized: SIWE message does not match the expected nonce, domain, address, or chain ID",
+									SIWE_ERROR_CODES.UNAUTHORIZED_SIWE_MESSAGE_MISMATCH.message,
 								status: 401,
-								code: "UNAUTHORIZED_SIWE_MESSAGE_MISMATCH",
+								code: SIWE_ERROR_CODES.UNAUTHORIZED_SIWE_MESSAGE_MISMATCH.code,
 							});
 						}
 
@@ -162,9 +165,12 @@ export const siwe = (options: SIWEPluginOptions) => {
 
 						if (!verification) {
 							throw APIError.fromStatus("UNAUTHORIZED", {
-								message: "Unauthorized: Invalid or expired nonce",
+								message:
+									SIWE_ERROR_CODES.UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE
+										.message,
 								status: 401,
-								code: "UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE",
+								code: SIWE_ERROR_CODES.UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE
+									.code,
 							});
 						}
 
@@ -199,9 +205,9 @@ export const siwe = (options: SIWEPluginOptions) => {
 						) {
 							throw APIError.fromStatus("UNAUTHORIZED", {
 								message:
-									"Unauthorized: SIWE message does not match the expected nonce, domain, address, or chain ID",
+									SIWE_ERROR_CODES.UNAUTHORIZED_SIWE_MESSAGE_MISMATCH.message,
 								status: 401,
-								code: "UNAUTHORIZED_SIWE_MESSAGE_MISMATCH",
+								code: SIWE_ERROR_CODES.UNAUTHORIZED_SIWE_MESSAGE_MISMATCH.code,
 							});
 						}
 
@@ -210,9 +216,10 @@ export const siwe = (options: SIWEPluginOptions) => {
 							const expiresAt = Date.parse(parsedMessage.expirationTime);
 							if (!Number.isNaN(expiresAt) && now >= expiresAt) {
 								throw APIError.fromStatus("UNAUTHORIZED", {
-									message: "Unauthorized: SIWE message has expired",
+									message:
+										SIWE_ERROR_CODES.UNAUTHORIZED_SIWE_MESSAGE_EXPIRED.message,
 									status: 401,
-									code: "UNAUTHORIZED_SIWE_MESSAGE_EXPIRED",
+									code: SIWE_ERROR_CODES.UNAUTHORIZED_SIWE_MESSAGE_EXPIRED.code,
 								});
 							}
 						}
@@ -220,9 +227,12 @@ export const siwe = (options: SIWEPluginOptions) => {
 							const notBefore = Date.parse(parsedMessage.notBefore);
 							if (!Number.isNaN(notBefore) && now < notBefore) {
 								throw APIError.fromStatus("UNAUTHORIZED", {
-									message: "Unauthorized: SIWE message is not yet valid",
+									message:
+										SIWE_ERROR_CODES.UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID
+											.message,
 									status: 401,
-									code: "UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID",
+									code: SIWE_ERROR_CODES.UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID
+										.code,
 								});
 							}
 						}
@@ -475,5 +485,6 @@ export const siwe = (options: SIWEPluginOptions) => {
 			),
 		},
 		options,
+		$ERROR_CODES: SIWE_ERROR_CODES,
 	} satisfies EntroAuthPlugin;
 };

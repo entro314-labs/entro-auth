@@ -101,6 +101,8 @@ export const vi: TranslationDictionary = {
 		"Quá nhiều lần thử không thành công. Tài khoản của bạn tạm thời bị khóa. Vui lòng thử lại sau.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Bước đăng nhập không còn hợp lệ. Hãy đăng nhập lại.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"Không thể vô hiệu hóa yêu cầu xác thực hai yếu tố",
 	SECOND_FACTOR_REQUIRED:
 		"Tài khoản này đã bật xác minh hai bước. Hãy xác nhận bằng mã của bước thứ hai.",
 	PROVIDER_NOT_LINKED:
@@ -113,6 +115,7 @@ export const vi: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "Tổ chức đã tồn tại",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "Slug của tổ chức đã được sử dụng",
 	ORGANIZATION_NOT_FOUND: "Không tìm thấy tổ chức",
+	ORGANIZATION_DELETION_DISABLED: "Tính năng xóa tổ chức đã bị tắt",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
 		"Người dùng không phải là thành viên của tổ chức",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
@@ -360,6 +363,7 @@ export const vi: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "Độ dài tên quá lớn hoặc quá nhỏ.",
 	METADATA_DISABLED: "metadata đã bị tắt.",
 	RATE_LIMIT_EXCEEDED: "Đã vượt quá giới hạn tần suất.",
+	RATE_LIMITED: "Đã vượt quá giới hạn tần suất.",
 	NO_VALUES_TO_UPDATE: "Không có giá trị nào để cập nhật.",
 	KEY_DISABLED_EXPIRATION: "Giá trị hết hạn tùy chỉnh cho khóa đã bị tắt.",
 	INVALID_API_KEY: "Khóa API không hợp lệ.",
@@ -453,4 +457,23 @@ export const vi: TranslationDictionary = {
 		"Nhà cung cấp danh tính không gửi ID người dùng hoặc địa chỉ email",
 	SSO_PROFILE_MAPPING_FAILED: "Không thể ánh xạ hồ sơ SSO",
 	SSO_USER_RESOLUTION_FAILED: "Không thể xác định người dùng SSO",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce phải trả về một nonce ERC-4361: 8–250 ký tự chữ và số.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"Không được phép: Thông điệp SIWE không khớp với nonce, tên miền, địa chỉ hoặc chain ID mong đợi",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"Không được phép: Nonce không hợp lệ hoặc đã hết hạn",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED:
+		"Không được phép: Thông điệp SIWE đã hết hạn",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"Không được phép: Thông điệp SIWE chưa có hiệu lực",
+	// DBSC plugin
+	INVALID_REGISTRATION: "Đăng ký phiên gắn với thiết bị không hợp lệ",
+	SESSION_ALREADY_BOUND: "Phiên đã được gắn với một thiết bị",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE:
+		"Không thể kết nối tới OpsisID hoặc OpsisID đã từ chối yêu cầu",
+	WEBHOOK_NOT_CONFIGURED: "Chưa cấu hình khóa bí mật webhook của OpsisID",
+	INVALID_WEBHOOK_SIGNATURE: "Chữ ký webhook của OpsisID không hợp lệ",
 };

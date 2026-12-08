@@ -15,6 +15,9 @@ export * from "../../plugins/captcha/client";
 export * from "../../plugins/custom-session/client";
 export * from "../../plugins/device-authorization/client";
 export * from "../../plugins/email-otp/client";
+// Plugins with no client plugin: their codes, for a client to compare against.
+export { GENERIC_OAUTH_ERROR_CODES } from "../../plugins/generic-oauth/error-codes";
+export { HAVE_I_BEEN_PWNED_ERROR_CODES } from "../../plugins/haveibeenpwned/error-codes";
 export * from "../../plugins/jwt/client";
 export * from "../../plugins/last-login-method/client";
 export * from "../../plugins/session-hint/client";

@@ -96,6 +96,8 @@ export const th: TranslationDictionary = {
 	ACCOUNT_TEMPORARILY_LOCKED:
 		"ยืนยันไม่สำเร็จหลายครั้งเกินไป บัญชีของคุณถูกล็อกชั่วคราว กรุณาลองอีกครั้งในภายหลัง",
 	INVALID_TWO_FACTOR_COOKIE: "ขั้นตอนการเข้าสู่ระบบใช้ไม่ได้แล้ว กรุณาเข้าสู่ระบบอีกครั้ง",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"ไม่สามารถทำให้คำขอยืนยันสองขั้นตอนเป็นโมฆะได้",
 	SECOND_FACTOR_REQUIRED:
 		"บัญชีนี้เปิดใช้การยืนยันสองขั้นตอน กรุณายืนยันด้วยรหัสของขั้นตอนที่สองแทน",
 	PROVIDER_NOT_LINKED:
@@ -108,6 +110,7 @@ export const th: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "องค์กรมีอยู่แล้ว",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "slug ขององค์กรถูกใช้ไปแล้ว",
 	ORGANIZATION_NOT_FOUND: "ไม่พบองค์กร",
+	ORGANIZATION_DELETION_DISABLED: "การลบองค์กรถูกปิดใช้งาน",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION: "ผู้ใช้ไม่ได้เป็นสมาชิกขององค์กร",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION: "คุณไม่ได้รับอนุญาตให้อัปเดตองค์กรนี้",
 	YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_ORGANIZATION: "คุณไม่ได้รับอนุญาตให้ลบองค์กรนี้",
@@ -326,6 +329,7 @@ export const th: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "ความยาวของชื่อมากเกินไปหรือน้อยเกินไป",
 	METADATA_DISABLED: "metadata ถูกปิดใช้งาน",
 	RATE_LIMIT_EXCEEDED: "เกินขีดจำกัดอัตราคำขอแล้ว",
+	RATE_LIMITED: "เกินขีดจำกัดอัตราคำขอแล้ว",
 	NO_VALUES_TO_UPDATE: "ไม่มีค่าให้อัปเดต",
 	KEY_DISABLED_EXPIRATION: "การกำหนดวันหมดอายุของคีย์แบบกำหนดเองถูกปิดใช้งาน",
 	INVALID_API_KEY: "คีย์ API ไม่ถูกต้อง",
@@ -406,4 +410,19 @@ export const th: TranslationDictionary = {
 	MISSING_USER_INFO: "ผู้ให้บริการข้อมูลประจำตัวไม่ได้ส่งรหัสผู้ใช้หรือที่อยู่อีเมลมา",
 	SSO_PROFILE_MAPPING_FAILED: "ไม่สามารถจับคู่โปรไฟล์ SSO ได้",
 	SSO_USER_RESOLUTION_FAILED: "ไม่สามารถระบุผู้ใช้ SSO ได้",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce ต้องส่งคืน nonce ตาม ERC-4361: ตัวอักษรและตัวเลข 8–250 ตัว",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"ไม่ได้รับอนุญาต: ข้อความ SIWE ไม่ตรงกับ nonce, โดเมน, ที่อยู่ หรือ chain ID ที่คาดไว้",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE: "ไม่ได้รับอนุญาต: nonce ไม่ถูกต้องหรือหมดอายุ",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED: "ไม่ได้รับอนุญาต: ข้อความ SIWE หมดอายุแล้ว",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID: "ไม่ได้รับอนุญาต: ข้อความ SIWE ยังไม่มีผล",
+	// DBSC plugin
+	INVALID_REGISTRATION: "การลงทะเบียนเซสชันที่ผูกกับอุปกรณ์ไม่ถูกต้อง",
+	SESSION_ALREADY_BOUND: "เซสชันถูกผูกกับอุปกรณ์อยู่แล้ว",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "ไม่สามารถติดต่อ OpsisID ได้หรือ OpsisID ปฏิเสธคำขอ",
+	WEBHOOK_NOT_CONFIGURED: "ไม่ได้กำหนดค่าความลับของ webhook ของ OpsisID",
+	INVALID_WEBHOOK_SIGNATURE: "ลายเซ็น webhook ของ OpsisID ไม่ถูกต้อง",
 };

@@ -1,7 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import * as clientEntry from "./client";
 import { SSO_ERROR_CODES } from "./error-codes";
+import { sso } from "./index";
 import { SAML_ERROR_CODES } from "./saml/error-codes";
 
 /**
@@ -163,5 +165,13 @@ describe("the codes the SSO plugin answers with", () => {
 			(code) => code in SAML_ERROR_CODES,
 		);
 		expect(shared).toEqual([]);
+	});
+
+	it("exports them from the client entry, and both plugins carry them", () => {
+		expect(clientEntry.SSO_ERROR_CODES).toBe(SSO_ERROR_CODES);
+		expect(clientEntry.SAML_ERROR_CODES).toBe(SAML_ERROR_CODES);
+		const all = { ...SSO_ERROR_CODES, ...SAML_ERROR_CODES };
+		expect(clientEntry.ssoClient().$ERROR_CODES).toEqual(all);
+		expect(sso().$ERROR_CODES).toEqual(all);
 	});
 });

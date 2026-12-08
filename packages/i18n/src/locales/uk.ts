@@ -103,6 +103,8 @@ export const uk: TranslationDictionary = {
 	ACCOUNT_TEMPORARILY_LOCKED:
 		"Забагато невдалих спроб. Ваш обліковий запис тимчасово заблоковано. Спробуйте пізніше.",
 	INVALID_TWO_FACTOR_COOKIE: "Крок входу більше не дійсний. Увійдіть знову.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"Не вдалося анулювати запит двофакторної перевірки",
 	SECOND_FACTOR_REQUIRED:
 		"Для цього облікового запису ввімкнено двофакторну автентифікацію. Підтвердьте дію кодом другого кроку.",
 	PROVIDER_NOT_LINKED:
@@ -115,6 +117,7 @@ export const uk: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "Організація вже існує",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "Slug організації вже зайнято",
 	ORGANIZATION_NOT_FOUND: "Організацію не знайдено",
+	ORGANIZATION_DELETION_DISABLED: "Видалення організацій вимкнено",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
 		"Користувач не є учасником організації",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
@@ -374,6 +377,7 @@ export const uk: TranslationDictionary = {
 	INVALID_NAME_LENGTH: "Довжина назви занадто велика або занадто мала.",
 	METADATA_DISABLED: "Поле metadata вимкнено.",
 	RATE_LIMIT_EXCEEDED: "Перевищено ліміт запитів.",
+	RATE_LIMITED: "Перевищено ліміт запитів.",
 	NO_VALUES_TO_UPDATE: "Немає значень для оновлення.",
 	KEY_DISABLED_EXPIRATION: "Довільні значення терміну дії ключа вимкнено.",
 	INVALID_API_KEY: "Недійсний API-ключ.",
@@ -465,4 +469,22 @@ export const uk: TranslationDictionary = {
 		"Провайдер ідентичності не надіслав ідентифікатор користувача або адресу електронної пошти",
 	SSO_PROFILE_MAPPING_FAILED: "Не вдалося зіставити профіль SSO",
 	SSO_USER_RESOLUTION_FAILED: "Не вдалося визначити користувача SSO",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce має повертати nonce ERC-4361: від 8 до 250 буквено-цифрових символів.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"Не авторизовано: повідомлення SIWE не відповідає очікуваному nonce, домену, адресі або ID мережі",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"Не авторизовано: недійсний або прострочений nonce",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED:
+		"Не авторизовано: термін дії повідомлення SIWE минув",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"Не авторизовано: повідомлення SIWE ще не дійсне",
+	// DBSC plugin
+	INVALID_REGISTRATION: "Недійсна реєстрація сеансу, прив'язаного до пристрою",
+	SESSION_ALREADY_BOUND: "Сеанс уже прив'язано до пристрою",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE: "OpsisID недоступний або відхилив запит",
+	WEBHOOK_NOT_CONFIGURED: "Секрет вебхука OpsisID не налаштовано",
+	INVALID_WEBHOOK_SIGNATURE: "Підпис вебхука OpsisID недійсний",
 };

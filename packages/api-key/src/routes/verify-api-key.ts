@@ -295,7 +295,7 @@ async function consumeRateLimit(
 	if (decision.type === "deny") {
 		throw new APIError("TOO_MANY_REQUESTS", {
 			message: decision.message,
-			code: "RATE_LIMITED" as const,
+			code: ERROR_CODES.RATE_LIMITED.code,
 			details: { tryAgainIn: decision.tryAgainIn },
 		});
 	}
@@ -465,7 +465,7 @@ function applyRateLimitToSnapshot(
 		case "deny":
 			throw new APIError("TOO_MANY_REQUESTS", {
 				message: decision.message,
-				code: "RATE_LIMITED" as const,
+				code: ERROR_CODES.RATE_LIMITED.code,
 				details: { tryAgainIn: decision.tryAgainIn },
 			});
 		case "skip":

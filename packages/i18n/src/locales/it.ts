@@ -105,6 +105,8 @@ export const it: TranslationDictionary = {
 		"Troppi tentativi non riusciti. Il tuo account è temporaneamente bloccato. Riprova più tardi.",
 	INVALID_TWO_FACTOR_COOKIE:
 		"Il passaggio di accesso non è più valido. Accedi di nuovo.",
+	FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE:
+		"Impossibile invalidare la verifica a due fattori",
 	SECOND_FACTOR_REQUIRED:
 		"Questo account ha la verifica in due passaggi attiva. Conferma invece con un codice del secondo passaggio.",
 	PROVIDER_NOT_LINKED:
@@ -117,6 +119,8 @@ export const it: TranslationDictionary = {
 	ORGANIZATION_ALREADY_EXISTS: "L'organizzazione esiste già",
 	ORGANIZATION_SLUG_ALREADY_TAKEN: "Slug dell'organizzazione già in uso",
 	ORGANIZATION_NOT_FOUND: "Organizzazione non trovata",
+	ORGANIZATION_DELETION_DISABLED:
+		"L'eliminazione delle organizzazioni è disattivata",
 	USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION:
 		"L'utente non è membro dell'organizzazione",
 	YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION:
@@ -379,6 +383,7 @@ export const it: TranslationDictionary = {
 		"La lunghezza del nome è troppo grande o troppo piccola.",
 	METADATA_DISABLED: "metadata è disattivato.",
 	RATE_LIMIT_EXCEEDED: "Limite di richieste superato.",
+	RATE_LIMITED: "Limite di richieste superato.",
 	NO_VALUES_TO_UPDATE: "Nessun valore da aggiornare.",
 	KEY_DISABLED_EXPIRATION:
 		"I valori di scadenza personalizzati delle chiavi sono disattivati.",
@@ -477,4 +482,24 @@ export const it: TranslationDictionary = {
 		"Il provider di identità non ha inviato un ID utente né un indirizzo email",
 	SSO_PROFILE_MAPPING_FAILED: "Impossibile mappare il profilo SSO",
 	SSO_USER_RESOLUTION_FAILED: "Impossibile determinare l'utente SSO",
+	// SIWE plugin
+	SIWE_INVALID_NONCE:
+		"SIWE getNonce deve restituire un nonce ERC-4361: da 8 a 250 caratteri alfanumerici.",
+	UNAUTHORIZED_SIWE_MESSAGE_MISMATCH:
+		"Non autorizzato: il messaggio SIWE non corrisponde al nonce, al dominio, all'indirizzo o all'ID della catena previsti",
+	UNAUTHORIZED_INVALID_OR_EXPIRED_NONCE:
+		"Non autorizzato: nonce non valido o scaduto",
+	UNAUTHORIZED_SIWE_MESSAGE_EXPIRED:
+		"Non autorizzato: il messaggio SIWE è scaduto",
+	UNAUTHORIZED_SIWE_MESSAGE_NOT_YET_VALID:
+		"Non autorizzato: il messaggio SIWE non è ancora valido",
+	// DBSC plugin
+	INVALID_REGISTRATION:
+		"Registrazione della sessione legata al dispositivo non valida",
+	SESSION_ALREADY_BOUND: "La sessione è già legata a un dispositivo",
+	// OpsisID plugin
+	OPSISID_UNAVAILABLE:
+		"OpsisID non è raggiungibile o ha rifiutato la richiesta",
+	WEBHOOK_NOT_CONFIGURED: "Nessun segreto webhook di OpsisID configurato",
+	INVALID_WEBHOOK_SIGNATURE: "La firma del webhook di OpsisID non è valida",
 };

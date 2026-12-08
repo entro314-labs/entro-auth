@@ -47,6 +47,31 @@ We recommend keeping the auth-client and your normal auth instance in separate f
   </Folder>
 </Files>
 
+### A plugin's error codes
+
+Every plugin that answers with error codes exports them as `<PLUGIN>_ERROR_CODES`, under the same name from its server entry point and from its client entry point (a package with no client entry point, such as CIBA, exports them from its server entry only). Each entry maps a code to `{ code, message }`, where `message` is the English text the server sends. Compare an error's `code` against it, or key your own messages by it:
+
+```ts title="auth-client.ts"
+// From the client entry point: no server code comes with it.
+import { TWO_FACTOR_ERROR_CODES } from "@entro314labs/entro-auth/client/plugins";
+import { PASSKEY_ERROR_CODES } from "@entro314labs/entro-auth-passkey/client";
+
+const { error } = await authClient.twoFactor.verifyTotp({ code });
+if (error?.code === TWO_FACTOR_ERROR_CODES.INVALID_CODE.code) {
+    // ...
+}
+```
+
+```ts title="server.ts"
+// The same objects from the server entry points.
+import { ORGANIZATION_ERROR_CODES } from "@entro314labs/entro-auth/plugins/organization";
+import { SSO_ERROR_CODES } from "@entro314labs/entro-auth-sso";
+```
+
+A client plugin also carries its codes as `$ERROR_CODES`, and the type of `authClient.$ERROR_CODES` lists the codes of every client plugin you added, with the core's. A plugin with no client plugin (generic OAuth, Have I Been Pwned) still exports its codes from `@entro314labs/entro-auth/client/plugins`. The [i18n plugin](/docs/plugins/i18n)'s packs translate these codes. The agent auth plugin's `AGENT_AUTH_ERROR_CODES` are the exception: its errors carry the protocol's lowercase `error` field rather than a `code`, and are not translated.
+
+The multi-session plugin's codes were exported as `ERROR_CODES`. That name still works and is deprecated: import `MULTI_SESSION_ERROR_CODES`.
+
 ## Creating a Plugin
 
 To get started, you'll need a server plugin.

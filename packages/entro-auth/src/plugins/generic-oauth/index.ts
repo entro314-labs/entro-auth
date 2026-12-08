@@ -38,6 +38,7 @@ import type {
 	GenericOAuthUserInfo,
 } from "./types";
 
+export { GENERIC_OAUTH_ERROR_CODES } from "./error-codes";
 export * from "./providers";
 export type {
 	GenericOAuthConfig,
