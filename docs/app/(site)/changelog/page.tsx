@@ -7,6 +7,7 @@ import * as z from "zod";
 import { Badge } from "@/components/iris/badge/badge";
 import { Button } from "@/components/iris/button/button";
 import { Prose } from "@/components/iris/prose/prose";
+import releasesFile from "@/content/_generated/releases.json" with { type: "json" };
 import { createMetadata } from "@/lib/metadata";
 import { site } from "@/lib/site";
 import { ReleaseNotes } from "./release-notes";
@@ -40,7 +41,8 @@ interface Release {
 	tag: string;
 	title: string;
 	content: string;
-	date: Date;
+	/** Missing for entries read from RELEASES.md, which records no dates. */
+	date?: Date;
 	url: string;
 	prerelease: boolean;
 	collapsible: boolean;
@@ -109,7 +111,32 @@ function toReleases(releases: GitHubRelease[]): Release[] {
 				},
 			];
 		})
-		.toSorted((a, b) => b.date.getTime() - a.date.getTime());
+		.toSorted((a, b) => (b.date?.getTime() ?? 0) - (a.date?.getTime() ?? 0));
+}
+
+/**
+ * The releases from RELEASES.md (written by scripts/release-notes.mjs at each release, copied into the build by
+ * scripts/sync-versions.ts), newest first, for when the GitHub API cannot be reached.
+ */
+function fromReleasesFile(markdown: string): Release[] {
+	return markdown
+		.split(/^## /m)
+		.slice(1)
+		.map((section) => {
+			const newline = section.indexOf("\n");
+			const version = section.slice(0, newline).trim();
+			const content = getContent(section.slice(newline + 1).trim());
+			const lines = content.split("\n").filter((l) => l.trim().length > 0);
+			return {
+				tag: `v${version}`,
+				title: `v${version}`,
+				content,
+				url: `${releasesUrl}/tag/v${version}`,
+				prerelease: version.includes("-"),
+				collapsible: lines.length > FOLD_AFTER_LINES,
+			};
+		})
+		.filter((release) => showPrereleases || !release.prerelease);
 }
 
 function formatDate(date: Date) {
@@ -173,12 +200,14 @@ function ReleaseEntry({ release }: { release: Release }) {
 					{release.title !== release.tag ? (
 						<p className="text-sm font-medium text-ink">{release.title}</p>
 					) : null}
-					<time
-						dateTime={release.date.toISOString()}
-						className="voice text-xs text-ink-3"
-					>
-						{formatDate(release.date)}
-					</time>
+					{release.date ? (
+						<time
+							dateTime={release.date.toISOString()}
+							className="voice text-xs text-ink-3"
+						>
+							{formatDate(release.date)}
+						</time>
+					) : null}
 					{release.prerelease ? (
 						<Badge tone="neutral" size="sm">
 							Pre-release
@@ -210,7 +239,9 @@ function ReleaseEntry({ release }: { release: Release }) {
 
 export default async function ChangelogPage() {
 	const fetched = await fetchReleases();
-	const releases = fetched ? toReleases(fetched) : [];
+	const releases = fetched
+		? toReleases(fetched)
+		: fromReleasesFile(releasesFile.markdown);
 	const latest = releases[0];
 	const hasPrereleases = releases.some((release) => release.prerelease);
 
@@ -245,7 +276,10 @@ export default async function ChangelogPage() {
 					<dl className="mx-auto grid max-w-[1120px] grid-cols-3 border-t border-line px-8 max-[900px]:px-5 max-[600px]:grid-cols-1">
 						{[
 							["Latest", latest.tag],
-							["Published", formatDate(latest.date)],
+							[
+								"Published",
+								latest.date ? formatDate(latest.date) : "See RELEASES.md",
+							],
 							["Releases listed", String(releases.length)],
 						].map(([term, value]) => (
 							<div

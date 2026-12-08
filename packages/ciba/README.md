@@ -1,35 +1,57 @@
 # @entro314labs/entro-auth-ciba
 
-OpenID Connect Client-Initiated Backchannel Authentication (CIBA) for `@entro314labs/entro-auth-oauth-provider`.
+Client-Initiated Backchannel Authentication (CIBA) for Entro Auth. A client names a user, your server sends that user a link, the user approves on their own device, and the client collects tokens. The client never redirects the user and never sees their credentials. Use it for an agent or backend job that needs a person's approval, a support tool, or a terminal that should not collect credentials.
 
-- Adds `POST /oauth2/bc-authorize` for decoupled authentication where the user approves on their own device.
-- Supports the `poll` and `ping` delivery modes, plus server-side completion via `completeCibaRequest`.
-- Requires `oauthProvider()` and `jwt()`.
+The plugin extends [`@entro314labs/entro-auth-oauth-provider`](https://auth.entro314.com/docs/plugins/oauth-provider) and requires `oauthProvider()` and `jwt()`. It supports the poll and ping delivery modes.
+
+## Install
 
 ```bash
-pnpm add @entro314labs/entro-auth-ciba
+npm install @entro314labs/entro-auth @entro314labs/entro-auth-oauth-provider @entro314labs/entro-auth-ciba
 ```
 
+## Example
+
+Add `ciba()` after `oauthProvider()` and `jwt()`. `sendNotification` sends the user the link, and `resultPage` is where they land after deciding.
+
 ```ts
+// auth.ts
 import { entroAuth } from "@entro314labs/entro-auth";
 import { jwt } from "@entro314labs/entro-auth/plugins";
-import { ciba } from "@entro314labs/entro-auth-ciba";
 import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { ciba } from "@entro314labs/entro-auth-ciba";
 
 export const auth = entroAuth({
+  disabledPaths: ["/token"],
   plugins: [
-    jwt(),
+    jwt({ disableSettingJwtHeader: true }),
     oauthProvider({
-      loginPage: "/sign-in",
+      loginPage: "/login",
       consentPage: "/consent",
+      scopes: ["openid", "profile", "email"],
     }),
     ciba({
-      sendNotification: async ({ user, approvalUrl }) => {
-        // send the approval link to the user's device
+      resultPage: "/ciba",
+      sendNotification: async ({ user, clientName, bindingMessage, url }) => {
+        if (!url) return; // absent only with approvalPage: false
+        // sendEmail is your own mail function.
+        await sendEmail({
+          to: user.email,
+          subject: `${clientName ?? "An application"} wants to act for you`,
+          text: `${bindingMessage ?? ""}\nReview the request: ${url}`,
+        });
       },
     }),
   ],
 });
 ```
 
-Documentation: [CIBA plugin](https://auth.entro314.com/docs/plugins/ciba).
+The plugin adds a `cibaRequest` model. Run `npx @entro314labs/entro-auth-cli@latest migrate`, or `generate` and apply the schema with your ORM.
+
+## Documentation
+
+[CIBA plugin](https://auth.entro314.com/docs/plugins/ciba): registering clients, requesting tokens, ping mode, the consent and result pages, options, errors and current limitations.
+
+## License
+
+MIT
