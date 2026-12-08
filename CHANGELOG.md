@@ -21,6 +21,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - `@entro314labs/entro-auth-opsisid`: sign in with an EU eID and verify a signed-in user's identity through OpsisID. `opsisidSignIn` is a Generic OAuth provider for OpsisID's OpenID Connect provider; the `opsisid()` plugin verifies a signed-in user (`/opsisid/verify`) with a pushed authorization request that names the user, keeps each result in an `opsisidVerification` table, and records a reviewer's later decision from OpsisID's signed webhook (`/opsisid/webhook`).
 - Core utils: `createOTP` takes `hash: "SHA-256" | "SHA-512"` beside the default SHA-1, for codes and the authenticator URL's `algorithm`; other names throw. From better-auth/utils 0.5.2.
 - Core utils: `rsa.generateSigningKeyPair` and `rsa.importKey(jwk, "sign" | "verify")` give the RSA-PSS keys `rsa.sign` and `rsa.verify` need, and RSA keys can be 3072 bits. From better-auth/utils 0.5.2.
+- Core utils: `@entro314labs/entro-auth-core/utils/ml-kem`, post-quantum key encapsulation (ML-KEM-768, ML-KEM-1024) on the runtime's Web Crypto API. From better-auth/utils 0.5.3.
 
 ### Changed
 
