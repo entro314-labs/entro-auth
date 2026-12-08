@@ -347,7 +347,7 @@ entroAuth({
 })
 ```
 
-The OAuth provider requires both `typ: "at+jwt"` and the `azp` claim on JWT access tokens. This also applies when `requireMcpAuth` checks tokens against the provider in the same process. For signature verification on a resource server, pass `typ: "at+jwt"` in its verification options. See [JWT or opaque tokens](/docs/plugins/oauth-provider/resource-server#jwt-or-opaque-tokens).
+The OAuth provider requires both `typ: "at+jwt"` and the `azp` claim on JWT access tokens. This also applies when `requireMcpAuth` or `oauthProviderResourceClient(auth)` checks tokens against the provider in the same process, and both require `typ: "at+jwt"` when they verify by signature. A resource server that calls `verifyAccessTokenRequest` from `@entro314labs/entro-auth/oauth2` directly should pass `typ: "at+jwt"` in its verification options. See [JWT or opaque tokens](/docs/plugins/oauth-provider/resource-server#jwt-or-opaque-tokens).
 
 ### Remote JWKS Url
 
