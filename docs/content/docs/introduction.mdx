@@ -4,15 +4,15 @@ title: Introduction
 description: Introduction to Entro Auth.
 ---
 
-Entro Auth is a framework-agnostic, universal authentication and authorization framework for TypeScript. It provides a comprehensive set of features out of the box and includes a plugin ecosystem that simplifies adding advanced functionalities. Whether you need 2FA, passkey, multi-tenancy, multi-session support, or even enterprise features like SSO, creating your own IDP, it lets you focus on building your application instead of reinventing the wheel.
+Entro Auth is authentication and authorization that runs inside your TypeScript app, against your own database. One `entroAuth()` call gives you sign-in and sessions; plugins add two-factor, passkeys, organizations, an OAuth 2.1 and OpenID Connect provider, enterprise SSO, verified EU identity through OpsisID and auth for AI agents. The options you pass on the server shape the client's methods and types.
+
+It runs on Node.js 24.7 and later, Bun, Deno and Cloudflare Workers, and ships hardened defaults out of the box: OAuth provider tokens are encrypted at rest, a password reset ends every session and revokes OAuth grants, and `jwt()` creates post-quantum ML-DSA-65 keys where the runtime's Web Crypto supports them.
 
 ## Features
 
-Entro Auth aims to be the most comprehensive auth library. It provides a wide range of features out of the box and allows you to extend it with plugins. Here are some of the features:
+Here is what Entro Auth covers across the core library and its first-party plugins:
 
 <Features />
-
-...and much more!
 
 ***
 

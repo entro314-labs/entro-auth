@@ -1,31 +1,35 @@
 ---
 icon: comparison
 title: Comparison
-description: Comparison of Entro Auth versus other auth libraries and services.
+description: How Entro Auth compares to hosted auth services, minimal TypeScript auth libraries and upstream Better Auth.
 ---
 
-> <p className="text-orange-400 dark:text-orange-200">Comparison is the thief of joy.</p>
+Entro Auth runs inside your TypeScript app and stores users, sessions, keys and organizations in your own database. Every package in the monorepo—including the router (`entro-auth-call`), fetch client (`entro-auth-fetch`) and Web Crypto utilities—ships at one lockstep version.
 
-Here are some key reasons why you may want to use Entro Auth instead of other auth libraries and services.
+## vs Hosted Auth Services (Clerk, Auth0, WorkOS, Supabase Auth)
 
-### vs Other Auth Libraries
+* **Your database is the source of truth.** Join auth tables with your application tables in SQL instead of reconciling asynchronous user webhooks. When another service needs to react to auth writes, use [`databaseHooks`](/docs/concepts/hooks), [`outbox`](/docs/plugins/outbox) or [`accountEvents`](/docs/plugins/account-events).
+* **No per-MAU pricing or feature gates.** Organizations, SAML and OIDC SSO, passkeys, two-factor and an OAuth 2.1 / OIDC provider ship under the MIT license without tier limits.
+* **Zero auth requests on static pages.** Combine [`sessionHint`](/docs/plugins/session-hint) with derived claims in the [cookie cache](/docs/concepts/session-management) so anonymous visitors never hit `/api/auth` and proxies read roles without a database query.
+* **UI you own.** [`@entro314labs/entro-auth-iris`](/docs/integrations/iris-ui) wires typed handlers into copy-paste Iris UI blocks for sign-in, sign-up, passkeys, account security and organizations, paired with 237 localized server error messages via [`i18n`](/docs/plugins/i18n).
 
-* **Framework agnostic** - Works with any framework, not just specific ones
-* **Advanced features built-in** - 2FA, multi-tenancy, multi-session, rate limiting, and many more
-* **Plugin system** - Extend functionality without forking or complex workarounds
-* **Full control** - Customize auth flows exactly how you want
-* **Flexible deployment** - Run alongside your app or as a standalone self-hosted auth server
+Moving off a hosted provider: see the migration guides for [Clerk](/docs/guides/clerk-migration-guide), [Auth0](/docs/guides/auth0-migration-guide), [WorkOS](/docs/guides/workos-migration-guide) and [Supabase](/docs/guides/supabase-migration-guide).
 
-### vs Managed Auth Services
+## vs Minimal Auth Libraries and Rolling Your Own (Auth.js, Custom Sessions)
 
-* **Keep your data** - Users stay in your database, not a third-party service
-* **No per-user costs** - Scale without worrying about auth billing
-* **Single source of truth** - All user data in one place
-* **Self-host anywhere** - Deploy on your own infrastructure with full control
+* **Schema and migrations included.** [`@entro314labs/entro-auth-cli`](/docs/concepts/cli) applies tables directly on Kysely or generates Drizzle v1 and SQL schemas for your own migration runner.
+* **End-to-end inferred types.** The plugins and additional fields configured on the server determine the methods and return types on the client.
+* **Security closed at the seams.** Password resets revoke all sessions and OAuth grants by default, provider tokens are encrypted at rest, two-factor holds across every sign-in vector (including passkeys as a second factor), and sensitive mutations require a fresh session.
+* **Identity provider and agent protocols built in.** Issue tokens to your own apps, partners, MCP servers and AI agents with [`oauthProvider`](/docs/plugins/oauth-provider) (DPoP, PAR, token exchange, front- and back-channel logout), [`ciba`](/docs/plugins/ciba), [`cimd`](/docs/plugins/cimd), [`mcp`](/docs/plugins/mcp) and [`agentAuth`](/docs/plugins/agent-auth) without deploying a separate identity server.
 
-### vs Rolling Your Own
+Moving from Auth.js / NextAuth.js: see the [Auth.js migration guide](/docs/guides/next-auth-migration-guide).
 
-* **Security handled** - Battle-tested auth flows and security practices
-* **Focus on your product** - Spend time on features that matter to your business
-* **Plugin extensibility** - Add custom features without starting from scratch
-* **Production ready** - Works embedded in your app or as a dedicated auth server
+## vs Upstream Better Auth
+
+Entro Auth is forked from Better Auth and stays close enough to sync fixes while diverging on defaults, cryptography, packaging and production packages:
+
+* **Post-quantum signatures by default.** [`jwt()`](/docs/plugins/jwt) creates ML-DSA-65 keys (RFC 9964) by default on Node.js 24.7+, Deno 2.8.2+ and Cloudflare Workers (falling back to EdDSA with a warning elsewhere); [`oauthProvider()`](/docs/plugins/oauth-provider) accepts ML-DSA `AKP` client keys; and [`passkey()`](/docs/plugins/passkey) offers ML-DSA-44 first.
+* **Hardened defaults.** `account.encryptOAuthTokens` and `emailAndPassword.revokeSessionsOnPasswordReset` (including OAuth `offline_access` grants) default to `true`, two-factor holds across every sign-in method, and sensitive account mutations require a fresh session. See the [security reference](/docs/reference/security) and [1.8 upgrade guide](/docs/guides/1-8-upgrade-guide).
+* **One dependency tree.** `entro-auth-call`, `entro-auth-fetch`, the Web Crypto utilities and the Agent Auth SDK and CLI are vendored in this repository and released together at one version.
+* **Modern database adapters.** Ships [Drizzle ORM v1](/docs/adapters/drizzle) (Relations v2) and [CapyDB](/docs/adapters/capydb) (with transaction-scoped row-level security and K/V storage) alongside the built-in Kysely adapter; Prisma and MongoDB adapters are dropped.
+* **First-party packages and plugins.** Adds [OpsisID](/docs/plugins/opsisid) (EU eID sign-in and KYC verification), [Iris UI handlers](/docs/integrations/iris-ui), [Cloudflare Workers helpers](/docs/guides/cloudflare) (`perRequest` and `CF-Connecting-IP`), TanStack Start session-token helpers, [`outbox`](/docs/plugins/outbox), [`accountEvents`](/docs/plugins/account-events), [`additionalEmails`](/docs/plugins/additional-emails), [`waitlist`](/docs/plugins/waitlist) and [`sessionHint`](/docs/plugins/session-hint).

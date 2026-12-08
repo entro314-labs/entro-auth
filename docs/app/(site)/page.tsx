@@ -23,6 +23,37 @@ function SectionHead({
 	);
 }
 
+const defaults = [
+	{
+		swatch: "bg-ink",
+		title: "Post-quantum JWTs",
+		description:
+			"jwt() creates ML-DSA-65 keys (RFC 9964) where Web Crypto supports them, oauthProvider() accepts ML-DSA client keys, and passkeys offer ML-DSA-44 first.",
+		href: "/docs/plugins/jwt",
+	},
+	{
+		swatch: "bg-mark-amber",
+		title: "Hardened defaults",
+		description:
+			"Provider tokens are encrypted at rest with your secret, a password reset ends sessions and OAuth grants, and sensitive actions require a fresh session.",
+		href: "/docs/reference/security",
+	},
+	{
+		swatch: "bg-mark-deep",
+		title: "Two-factor everywhere",
+		description:
+			"Passwords, magic links, sent codes, social providers, SSO and One Tap all stop at the second step, with authenticator apps, codes or a passkey.",
+		href: "/docs/plugins/2fa",
+	},
+	{
+		swatch: "bg-mark-blue",
+		title: "Verified EU identity",
+		description:
+			"Sign in with a national eID and verify signed-in users for AML or age checks through OpsisID over PKCE and pushed requests.",
+		href: "/docs/plugins/opsisid",
+	},
+] as const;
+
 export default function HomePage() {
 	return (
 		<>
@@ -39,10 +70,11 @@ export default function HomePage() {
 						<h1 className="display text-[76px] max-[900px]:text-[48px]">
 							Auth that lives in your app.
 						</h1>
-						<p className="max-w-[46ch] text-[17px] leading-[1.6] text-ink-2">
-							Sign-in, sessions, organizations and agent access as a TypeScript
-							library. It runs on your server and keeps every record in your
-							database.
+						<p className="max-w-[48ch] text-[17px] leading-[1.6] text-ink-2">
+							Sign-in, sessions, organizations, EU eID and agent access in your
+							TypeScript app, on your database. Safe when you change nothing:
+							OAuth tokens encrypted at rest, sessions revoked on password
+							reset, and post-quantum ML-DSA-65 JWTs by default.
 						</p>
 						<div className="flex flex-wrap items-center gap-3">
 							<Button href="/docs/installation" variant="primary" size="lg">
@@ -60,6 +92,51 @@ export default function HomePage() {
 					<VaultDoor>
 						<RequestLog />
 					</VaultDoor>
+				</div>
+			</section>
+
+			<section
+				className="mx-auto max-w-[1120px] px-8 pb-20 max-[900px]:px-5"
+				aria-labelledby="defaults"
+			>
+				<SectionHead
+					title="Safe when you change nothing"
+					aside={
+						<Link
+							href="/docs/reference/security"
+							className="text-label text-accent-ink no-underline"
+						>
+							Security reference
+						</Link>
+					}
+				/>
+				<h2 id="defaults" className="sr-only">
+					Safe when you change nothing
+				</h2>
+				<div className="grid grid-cols-4 gap-3 max-[900px]:grid-cols-2 max-[560px]:grid-cols-1">
+					{defaults.map((item, index) => (
+						<Link
+							key={item.title}
+							href={item.href}
+							className="group grid content-start gap-3 rounded-surface bg-surface p-5 text-ink no-underline shadow-card transition-shadow duration-fast hover:shadow-raised"
+						>
+							<header className="flex items-center gap-2.5 border-b border-line pb-3">
+								<span className="voice text-xs text-record">
+									{String(index + 1).padStart(2, "0")}
+								</span>
+								<span
+									className={`size-3 rounded-[3px] ${item.swatch}`}
+									aria-hidden="true"
+								/>
+								<span className="text-label font-semibold text-ink group-hover:text-accent-ink">
+									{item.title}
+								</span>
+							</header>
+							<p className="text-sm leading-body text-ink-2">
+								{item.description}
+							</p>
+						</Link>
+					))}
 				</div>
 			</section>
 

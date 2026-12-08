@@ -12,7 +12,7 @@ export const metadata: Metadata = createMetadata({
 		default: "Entro Auth",
 	},
 	description:
-		"Authentication for TypeScript: sign-in, sessions, organizations and agent access, running in your app.",
+		"Authentication for TypeScript: hardened defaults, post-quantum signatures, EU eID and agent auth, running in your app on your database.",
 });
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -7,7 +7,7 @@ import type { LogLine } from "@/components/iris/log-stream/log-stream";
 const at = (seconds: number) =>
 	new Date(Date.UTC(2026, 11, 3, 14, 2, seconds)).toISOString();
 
-/** An example of what an auth server sees: sign-ins, a held two-factor step, a refusal, a passkey, an invite. */
+/** An example of what an auth server sees: sign-ins, 2FA, ML-DSA JWTs, encrypted tokens, OpsisID and passkeys. */
 const lines: LogLine[] = [
 	{
 		id: "1",
@@ -33,16 +33,16 @@ const lines: LogLine[] = [
 	{
 		id: "4",
 		time: at(9),
-		level: "debug",
-		message: "set-cookie entro-auth.session_token · HttpOnly · SameSite=Lax",
+		level: "info",
+		message: "jwks · signed token with ML-DSA-65",
 		requestId: "req_9Kd4",
 	},
 	{
 		id: "5",
-		time: at(9),
-		level: "info",
-		message: "session created · expires in 7 d",
-		requestId: "req_9Kd4",
+		time: at(16),
+		level: "debug",
+		message: "account · provider tokens encrypted at rest",
+		requestId: "req_4Vb7",
 	},
 	{
 		id: "6",
@@ -76,7 +76,7 @@ const lines: LogLine[] = [
 		id: "10",
 		time: at(40),
 		level: "info",
-		message: "POST /organization/invite-member 200 · 33 ms",
+		message: "POST /opsisid/verify 200 · PAR pushed",
 		requestId: "req_3Wn6",
 	},
 ];
