@@ -106,8 +106,10 @@
 	}
 }
 
-/* Code: Shiki's CSS-variables theme mapped onto Iris syntax tokens (lib/shiki-theme.ts). */
-:root {
+/* Code: Shiki's CSS-variables theme mapped onto Iris syntax tokens (lib/shiki-theme.ts). Declared on every
+   [data-theme] element too, so a section that switches theme (the dark post-quantum band) recomputes them. */
+:root,
+[data-theme] {
 	--shiki-foreground: var(--ink);
 	--shiki-background: var(--inset);
 	--shiki-token-constant: var(--syntax-number);

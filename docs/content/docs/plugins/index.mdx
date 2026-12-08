@@ -1,47 +1,35 @@
 ---
 title: Plugins
-description: Browse all Entro Auth plugins — authentication, authorization, identity provider, enterprise, security and utilities.
+description: Browse all Entro Auth plugins — authentication, authorization, OAuth and OIDC providers, enterprise, and utilities.
 ---
 
-Entro Auth ships first-party plugins inside `@entro314labs/entro-auth/plugins` and as standalone `@entro314labs/entro-auth-*` packages released at the same version.
+Plugins add features to Entro Auth. The ones below are first-party: they ship in `@entro314labs/entro-auth` or in an `@entro314labs/entro-auth-*` package from this repository. Pages for third-party packages built for Better Auth are listed separately at the end.
 
 ## Authentication
 
-| Plugin                                               | Description                                                                   |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------- |
-| [Two-Factor Authentication](/docs/plugins/2fa)       | Enforce a second step (TOTP, OTP, backup codes or passkey) across every path  |
-| [Passkey](/docs/plugins/passkey)                     | WebAuthn passkeys for sign-in or as a second factor, offering ML-DSA-44 first |
-| [Magic Link](/docs/plugins/magic-link)               | Passwordless email magic link authentication                                  |
-| [Email OTP](/docs/plugins/email-otp)                 | Email-based one-time codes for sign-in, verification and password reset       |
-| [Phone Number](/docs/plugins/phone-number)           | Verified phone number sign-in and password reset                              |
-| [Anonymous](/docs/plugins/anonymous)                 | Anonymous/guest session support                                               |
-| [Username](/docs/plugins/username)                   | Username-based authentication                                                 |
-| [One Tap](/docs/plugins/one-tap)                     | Google One Tap sign-in with server-issued nonces                              |
-| [Sign In With Ethereum](/docs/plugins/siwe)          | Ethereum wallet authentication                                                |
-| [Generic OAuth](/docs/plugins/generic-oauth)         | Authenticate users with any OAuth 2.0 or OIDC provider                        |
-| [Multi Session](/docs/plugins/multi-session)         | Multiple concurrent sessions in one browser                                   |
-| [Last Login Method](/docs/plugins/last-login-method) | Track the last authentication method used                                     |
-| [Additional Emails](/docs/plugins/additional-emails) | Store additional verified email addresses on an account                       |
-| [Session Hint](/docs/plugins/session-hint)           | Let static and cached pages skip `/get-session` when signed out               |
+| Plugin                                         | Description                                                                     |
+| ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| [Two-Factor Authentication](/docs/plugins/2fa) | Enhance your app's security with two-factor authentication                      |
+| [Username](/docs/plugins/username)             | Username-based authentication                                                   |
+| [Anonymous](/docs/plugins/anonymous)           | Anonymous/guest session support                                                 |
+| [Phone Number](/docs/plugins/phone-number)     | Phone number authentication                                                     |
+| [Magic Link](/docs/plugins/magic-link)         | Passwordless email magic link authentication                                    |
+| [Email OTP](/docs/plugins/email-otp)           | Email-based one-time password authentication                                    |
+| [Passkey](/docs/plugins/passkey)               | WebAuthn/passkey authentication                                                 |
+| [Generic OAuth](/docs/plugins/generic-oauth)   | Authenticate users with any OAuth provider                                      |
+| [OpsisID](/docs/plugins/opsisid)               | Sign in with an EU eID, and verify a signed-in user's identity, through OpsisID |
+| [One Tap](/docs/plugins/one-tap)               | Google One Tap sign-in                                                          |
+| [Sign In With Ethereum](/docs/plugins/siwe)    | Ethereum wallet authentication                                                  |
 
 ## Authorization
 
-| Plugin                                     | Description                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------ |
-| [Admin](/docs/plugins/admin)               | Administrative user management, roles, bans and impersonation      |
-| [Organization](/docs/plugins/organization) | Organizations, teams, roles, invitations and access control        |
-| [Waitlist](/docs/plugins/waitlist)         | Close sign-up to uninvited addresses and manage an invitation list |
-
-## API and tokens
-
-| Plugin                                                    | Description                                                              |
-| --------------------------------------------------------- | ------------------------------------------------------------------------ |
-| [Agent Auth](/docs/plugins/agent-auth) <small>New</small> | Discovery, registration and capability-based authorization for AI agents |
-| [API Key](/docs/plugins/api-key)                          | API key generation with permissions, rate limits and expiry              |
-| [JWT](/docs/plugins/jwt)                                  | Post-quantum ML-DSA-65 JWT signing by default and a JWKS endpoint        |
-| [Bearer](/docs/plugins/bearer)                            | Bearer token authentication for API requests                             |
-| [One-Time Token](/docs/plugins/one-time-token)            | Generate and verify single-use tokens                                    |
-| [OAuth Proxy](/docs/plugins/oauth-proxy)                  | OAuth sign-in for development and preview deployments                    |
+| Plugin                                             | Description                                                                               |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [Admin](/docs/plugins/admin)                       | Administrative functions for user management                                              |
+| [Agent Auth](/docs/plugins/agent-auth)             | Agent identity, registration, discovery, and capability-based authorization for AI agents |
+| [API Key](/docs/plugins/api-key)                   | API key generation and management                                                         |
+| [Organization](/docs/plugins/organization)         | Organization, team, and member management                                                 |
+| [Waitlist and Invitations](/docs/plugins/waitlist) | Close sign-up to people who were not invited, and keep the list of those who asked to be  |
 
 ## OAuth and OIDC providers
 
@@ -53,41 +41,46 @@ Entro Auth ships first-party plugins inside `@entro314labs/entro-auth/plugins` a
 | [CIBA](/docs/plugins/ciba)                                 | Let a client ask a known user to approve access on their own device |
 | [CIMD](/docs/plugins/cimd)                                 | Identify OAuth clients by a metadata document URL                   |
 
-## Enterprise and identity
+## Enterprise
 
-| Plugin                           | Description                                                                   |
-| -------------------------------- | ----------------------------------------------------------------------------- |
-| [SSO](/docs/plugins/sso)         | Single Sign-On with OIDC and SAML 2.0, provisioning and domain verification   |
-| [OpsisID](/docs/plugins/opsisid) | Sign in with an EU eID and verify signed-in users through OpsisID (PAR, PKCE) |
+| Plugin                   | Description                                                             |
+| ------------------------ | ----------------------------------------------------------------------- |
+| [SSO](/docs/plugins/sso) | Connect each organization to its own OIDC or SAML 2.0 identity provider |
 
-## Security and utilities
+## Utility
 
-| Plugin                                               | Description                                                                 |
-| ---------------------------------------------------- | --------------------------------------------------------------------------- |
-| [Captcha](/docs/plugins/captcha)                     | Captcha checks (Turnstile, reCAPTCHA, hCaptcha, CaptchaFox) and native page |
-| [Have I Been Pwned](/docs/plugins/have-i-been-pwned) | Check passwords against known breaches                                      |
-| [i18n](/docs/plugins/i18n)                           | Translate 237 core and plugin error messages into the user's language       |
-| [Outbox](/docs/plugins/outbox)                       | Persist and retry post-write side effects after the response                |
-| [Account Events](/docs/plugins/account-events)       | Post signed Standard Webhooks when a session ends or an account is deleted  |
-| [Open API](/docs/plugins/open-api)                   | OpenAPI reference generation                                                |
-| [Test Utils](/docs/plugins/test-utils)               | Testing utilities for integration and E2E testing                           |
-
-## Third-party plugins (Better Auth ecosystem)
-
-<Callout type="warn">
-  The vendor packages below are maintained by their authors for `better-auth` and declare `better-auth` as a peer dependency. They have not been tested against `@entro314labs/entro-auth`.
-</Callout>
-
-| Plugin                                      | Description                                     |
-| ------------------------------------------- | ----------------------------------------------- |
-| [Polar](/docs/plugins/polar)                | Payments and checkouts with Polar               |
-| [Autumn Billing](/docs/plugins/autumn)      | Billing integration with Autumn                 |
-| [Creem](/docs/plugins/creem)                | Payments and subscriptions with Creem           |
-| [Dodo Payments](/docs/plugins/dodopayments) | Payments with Dodo                              |
-| [Commet](/docs/plugins/commet)              | Billing, subscriptions and usage-based pricing  |
-| [Chargebee](/docs/plugins/chargebee)        | Subscriptions and billing with Chargebee        |
-| [Dub](/docs/plugins/dub)                    | Lead tracking using Dub links and OAuth linking |
+| Plugin                                               | Description                                                                                     |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [Bearer](/docs/plugins/bearer)                       | Bearer token authentication for API requests                                                    |
+| [Captcha](/docs/plugins/captcha)                     | Captcha verification for auth flows                                                             |
+| [Have I Been Pwned](/docs/plugins/have-i-been-pwned) | Check passwords against known breaches                                                          |
+| [i18n](/docs/plugins/i18n)                           | Internationalization for error messages                                                         |
+| [Last Login Method](/docs/plugins/last-login-method) | Track the last authentication method used                                                       |
+| [Multi Session](/docs/plugins/multi-session)         | Multiple concurrent sessions per user                                                           |
+| [OAuth Proxy](/docs/plugins/oauth-proxy)             | OAuth sign-in for development and preview deployments                                           |
+| [One-Time Token](/docs/plugins/one-time-token)       | Generate and verify single-use tokens                                                           |
+| [Session Hint](/docs/plugins/session-hint)           | Let a page that is the same for everyone know whether asking for the session is worth a request |
+| [Account Events](/docs/plugins/account-events)       | Tell another service when a session ends or an account is deleted                               |
+| [Outbox](/docs/plugins/outbox)                       | Work that follows something the library did, kept until it is done                              |
+| [Additional Emails](/docs/plugins/additional-emails) | More verified addresses on an account than the one it signs in with                             |
+| [Open API](/docs/plugins/open-api)                   | OpenAPI reference generation                                                                    |
+| [JWT](/docs/plugins/jwt)                             | Authenticate users with JWT tokens in services that can't use the session                       |
+| [Test Utils](/docs/plugins/test-utils)               | Testing utilities for integration and E2E testing                                               |
 
 ## Community plugins
 
-Looking for more? Check out [community plugins](/docs/plugins/community-plugins).
+Community packages, written for Better Auth, are listed on [community plugins](/docs/plugins/community-plugins).
+
+## Third-party (Better Auth)
+
+These packages are published and maintained by their vendors for Better Auth, not for Entro Auth. Entro Auth has not tested them, and they may not install against `@entro314labs/entro-auth`. Each page says what the package declares.
+
+| Package                                     | Description                                     |
+| ------------------------------------------- | ----------------------------------------------- |
+| [Polar](/docs/plugins/polar)                | Payments and checkouts with Polar               |
+| [Autumn Billing](/docs/plugins/autumn)      | Billing integration with Autumn                 |
+| [Dodo Payments](/docs/plugins/dodopayments) | Payments with Dodo                              |
+| [Creem](/docs/plugins/creem)                | Payments and subscriptions with Creem           |
+| [Chargebee](/docs/plugins/chargebee)        | Subscriptions and payments with Chargebee       |
+| [Commet](/docs/plugins/commet)              | Billing, subscriptions and usage-based pricing  |
+| [Dub](/docs/plugins/dub)                    | Lead tracking using Dub links and OAuth linking |

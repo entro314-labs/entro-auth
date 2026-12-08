@@ -44,17 +44,17 @@
     "open-api",
     "jwt",
     "test-utils",
-    "---Payments---",
+    "---Community---",
+    "community-plugins",
+    "...",
+    "---Third-party (Better Auth)---",
     "polar",
     "autumn",
     "dodopayments",
     "creem",
     "chargebee",
     "commet",
-    "---Others---",
     "dub",
-    "community-plugins",
-    "...",
     "!index"
   ]
 }

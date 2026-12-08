@@ -8,14 +8,22 @@ Entro Auth is authentication and authorization that runs inside your TypeScript 
 
 It runs on Node.js 24.7 and later, Bun, Deno and Cloudflare Workers, and ships hardened defaults out of the box: OAuth provider tokens are encrypted at rest, a password reset ends every session and revokes OAuth grants, and `jwt()` creates post-quantum ML-DSA-65 keys where the runtime's Web Crypto supports them.
 
-## Features
+Entro Auth is a fork of [Better Auth](https://github.com/better-auth/better-auth), published under the `@entro314labs` scope and licensed under MIT. The [changelog](https://github.com/entro314-labs/entro-auth/blob/main/CHANGELOG.md) lists what it adds, changes and removes compared with upstream, and the [comparison](/docs/comparison) page sets it beside hosted services, Auth.js and Better Auth.
 
-Here is what Entro Auth covers across the core library and its first-party plugins:
+## What it covers
+
+Each entry links to its page.
 
 <Features />
 
-***
+The core covers email and password, social sign-in, sessions, accounts and rate limiting. Everything else is a plugin, listed on the [plugins](/docs/plugins) page.
+
+## Where to start
+
+* [Installation](/docs/installation) sets up the server, the database and the client.
+* [Basic usage](/docs/basic-usage) signs a user up, in and out.
+* Coming from another service: the [Clerk](/docs/guides/clerk-migration-guide), [Auth0](/docs/guides/auth0-migration-guide), [WorkOS](/docs/guides/workos-migration-guide), [Supabase Auth](/docs/guides/supabase-migration-guide) and [Auth.js](/docs/guides/next-auth-migration-guide) migration guides.
 
 ## AI resources
 
-Your auth lives in your codebase. Entro Auth fits well into agentic workflows. See [AI Resources](/docs/ai-resources) for **Ask AI** in the docs, **[LLMs.txt](https://auth.entro314.com/llms.txt)**, the **[documentation MCP server](/docs/ai-resources/mcp)** (`https://mcp.auth.entro314.com/mcp`), and **[Skills](/docs/ai-resources/skills)** for coding assistants.
+Your auth lives in your codebase. See [AI Resources](/docs/ai-resources) for **Ask AI** in the docs, **[LLMs.txt](https://auth.entro314.com/llms.txt)**, the **[documentation MCP server](/docs/ai-resources/mcp)** (`https://mcp.auth.entro314.com/mcp`), and **[Skills](/docs/ai-resources/skills)** for coding assistants.
