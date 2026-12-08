@@ -60,8 +60,14 @@ enough.
   ## Konfiguracja bazy danych [#configure-database]
   ```
 
-  The slug is the one the English heading produces (lower case, spaces to `-`, punctuation dropped). Headings
-  inside `<Step>` blocks follow the same rule.
+  The slug is the id the English heading has on the site, made by github-slugger: lower case, every character that
+  is not a letter, digit, space, `-` or `_` removed, then **each** space replaced by `-` (spaces are not merged).
+  So "Email & Password" is `email--password` (the `&` goes, its two spaces stay) and "🎉 That's it!" is `-thats-it`.
+  When in doubt, open the English page and copy the heading's `id`. Headings inside `<Step>` blocks follow the
+  same rule.
+
+  The Markdown formatter that runs on commit writes the anchor as `\[#configure-database]`. That is expected: the
+  page still renders the heading text without it and uses `configure-database` as the id.
 
 ## Tone
 
@@ -153,6 +159,7 @@ change.
 From `docs/`:
 
 ```bash
+pnpm sync-versions   # validate-links reads the synced copy in content/_generated; without this it checks stale files
 node scripts/validate-meta.ts content/docs
 node scripts/validate-links.ts
 pnpm vitest run

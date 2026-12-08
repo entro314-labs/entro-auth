@@ -1,7 +1,6 @@
 "use client";
 
 import { Check, Languages } from "lucide-react";
-import NextLink from "next/link";
 import { usePathname } from "next/navigation";
 import { useChrome, useLang } from "@/components/i18n-provider";
 import { cn } from "@/components/iris/lib/utils";
@@ -12,7 +11,10 @@ import {
 } from "@/components/iris/popover/popover";
 import { i18n, languageInfo, switchLanguagePath } from "@/lib/i18n";
 
-/** Links to the current page in every language, each named in its own language. */
+/**
+ * Links to the current page in every language, each named in its own language. Plain anchors: English and the
+ * prefixed languages have separate root layouts, so switching loads the whole document anyway.
+ */
 function LanguageLinks({ className }: { className?: string }) {
 	const pathname = usePathname() ?? "/";
 	const lang = useLang();
@@ -22,7 +24,7 @@ function LanguageLinks({ className }: { className?: string }) {
 				const current = target === lang;
 				return (
 					<li key={target}>
-						<NextLink
+						<a
 							href={switchLanguagePath(pathname, target)}
 							hrefLang={languageInfo[target].tag}
 							lang={languageInfo[target].tag}
@@ -36,7 +38,7 @@ function LanguageLinks({ className }: { className?: string }) {
 						>
 							<span className="flex-1">{languageInfo[target].name}</span>
 							{current ? <Check size={14} aria-hidden="true" /> : null}
-						</NextLink>
+						</a>
 					</li>
 				);
 			})}
