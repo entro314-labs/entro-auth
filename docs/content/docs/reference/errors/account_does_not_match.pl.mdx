@@ -1,0 +1,33 @@
+---
+title: account_does_not_match
+description: Dostawca zwrócił inne konto niż to, które zostało połączone.
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd występuje w przepływie OAuth, gdy zalogowany użytkownik wraca do dostawcy, który jest
+już połączony z jego kontem, zwykle po to, by przyznać dodatkowe zakresy (scopes), a dostawca zwraca
+inne konto niż to połączone.
+
+Połączenie dostawcy zwykle wymaga sesji, w której użytkownik zalogował się niedawno. Powrót do dostawcy,
+który jest już połączony, tego nie wymaga, bo nie może z tego wyniknąć nic nowego: przepływ jest powiązany
+z kontem, które było połączone w chwili jego rozpoczęcia. Inne konto byłoby nową drogą dostępu do konta
+użytkownika, dodaną z sesji w dowolnym wieku, więc Entro Auth je odrzuca i niczego nie zmienia.
+
+Ten sam błąd jest zwracany, gdy połączone konto zostało odłączone w czasie, gdy użytkownik był u dostawcy.
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Najczęstsze przyczyny \[#common-causes]
+
+* Użytkownik jest zalogowany u dostawcy na inne konto niż to, które połączył, a dostawca
+  wybrał je bez pytania.
+* Użytkownik wybrał inne konto w oknie wyboru konta u dostawcy.
+* Konto zostało odłączone w innej karcie, gdy ten przepływ był otwarty.
+
+### Typowe rozwiązania \[#typical-resolutions]
+
+* Poproś użytkownika, aby wybrał konto, które połączył. Przekazanie do `linkSocial` parametru `loginHint`
+  z adresem połączonego konta sprawia, że większość dostawców wybiera je domyślnie.
+* Aby połączyć drugie konto tego samego dostawcy, poproś użytkownika, by najpierw zalogował się ponownie, tak aby sesja
+  była świeża, i dopiero wtedy wywołaj `linkSocial`.

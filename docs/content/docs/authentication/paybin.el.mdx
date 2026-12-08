@@ -1,0 +1,99 @@
+---
+icon: authenticationPaybin
+title: Paybin
+description: Ρύθμιση και χρήση του παρόχου Paybin.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων Paybin \[#get-your-paybin-credentials]
+
+    Για τη σύνδεση μέσω Paybin πρέπει να δημιουργήσετε έναν OAuth 2.0 Client μέσω της εφαρμογής Paybin Portfolio.
+
+    1. Συνδεθείτε στο [Paybin Portfolio](https://portfolio.paybin.io)
+
+    2. Μεταβείτε στην ενότητα Developer Settings ή OAuth Applications
+
+    3. Πατήστε «Create OAuth Application» ή «New Application»
+
+    4. Συμπληρώστε τα υποχρεωτικά πεδία:
+       * **Application Name**: Το όνομα που βλέπουν οι χρήστες κατά την εξουσιοδότηση
+       * **Redirect URIs**: Για τοπική ανάπτυξη, ορίστε το σε `http://localhost:3000/api/auth/callback/paybin`. Σε παραγωγή, ορίστε το σε `https://yourdomain.com/api/auth/callback/paybin`. Αν αλλάξετε το base path των routes ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URI.
+
+    5. Μετά τη δημιουργία, αντιγράψτε το Client ID και το Client Secret στις μεταβλητές περιβάλλοντος. Φυλάξτε αυτά τα διαπιστευτήρια με ασφάλεια.
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            paybin: { // [!code highlight]
+                clientId: process.env.PAYBIN_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.PAYBIN_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Σύνδεση μέσω Paybin \[#sign-in-with-paybin]
+
+    Για να συνδεθείτε μέσω Paybin, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client, με `provider` την τιμή `paybin`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient = createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "paybin"
+        })
+    }
+    ```
+  </Step>
+</Steps>
+
+## Πρόσθετες ρυθμίσεις \[#additional-configuration]
+
+### Scopes \[#scopes]
+
+Από προεπιλογή, ο πάροχος Paybin ζητά τα εξής scopes: `openid`, `email` και `profile`. Μπορείτε να προσαρμόσετε τα scopes ανάλογα με τις ανάγκες της εφαρμογής σας.
+
+Για την πλήρη λίστα των διαθέσιμων scopes και την περιγραφή τους, δείτε την [τεκμηρίωση OIDC scopes του Paybin](https://developers.paybin.io/knowledge-center/oidc#available-scopes).
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    socialProviders: {
+        paybin: {
+            clientId: process.env.PAYBIN_CLIENT_ID as string,
+            clientSecret: process.env.PAYBIN_CLIENT_SECRET as string,
+            scope: ["openid", "email", "profile", "phone"], // [!code highlight]
+        },
+    },
+})
+```
+
+### Αντιστοίχιση προφίλ χρήστη \[#user-profile-mapping]
+
+Χρησιμοποιήστε το [`mapProfileToUser`](/docs/concepts/oauth#mapprofiletouser) για να προσαρμόσετε τα πεδία του προφίλ.
+
+### Σύνδεση με ID token \[#id-token-sign-in]
+
+Όταν χρησιμοποιείτε προσαρμοσμένο `verifyIdToken` με το προεπιλεγμένο `getUserInfo`, περάστε τόσο το ID token όσο και το access token.
+
+```ts title="auth-client.ts"
+await authClient.signIn.social({
+    provider: "paybin",
+    idToken: {
+        token: idToken,
+        accessToken, // [!code highlight]
+    },
+})
+```

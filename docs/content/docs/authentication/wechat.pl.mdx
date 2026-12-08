@@ -1,0 +1,80 @@
+---
+icon: authenticationWeChat
+title: WeChat
+description: Konfiguracja i użycie dostawcy WeChat.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające WeChat \[#get-your-wechat-credentials]
+
+    Do logowania przez WeChat musisz zarejestrować aplikację typu Website Application na [WeChat Open Platform](https://open.weixin.qq.com/), ustawić `Authorization Callback Domain` na domenę, pod którą działa Entro Auth, i uzyskać App ID oraz App Secret.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            wechat: { // [!code highlight]
+                clientId: process.env.WECHAT_CLIENT_ID, // [!code highlight]
+                clientSecret: process.env.WECHAT_CLIENT_SECRET, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    #### Konfiguracja opcjonalna \[#optional-configuration]
+
+    Dostawcę WeChat możesz dostosować za pomocą dodatkowych opcji:
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        socialProviders: {
+            wechat: {
+                clientId: process.env.WECHAT_CLIENT_ID,
+                clientSecret: process.env.WECHAT_CLIENT_SECRET,
+                // Optional: Set UI language for the WeChat login page
+                lang: "cn", // or "en" for English
+                // Optional: Use custom scopes
+                scope: [], // "snsapi_login" for web QR code login.
+            },
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez WeChat \[#sign-in-with-wechat]
+
+    Aby zalogować się przez WeChat, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `wechat`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient = createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "wechat"
+        })
+    }
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Obsługiwane platformy \[#platform-support]
+
+Dostawca WeChat obsługuje obecnie typ platformy Website Application, który umożliwia aplikacjom webowym logowanie przez kod QR WeChat.
+
+### Uwagi dla deweloperów \[#development-notes]
+
+* Domena adresu przekierowania musi być zgodna z domeną skonfigurowaną w WeChat Open Platform

@@ -1,0 +1,82 @@
+---
+icon: authenticationDiscord
+title: Discord
+description: Ρύθμιση και χρήση του παρόχου Discord.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων Discord \[#get-your-discord-credentials]
+
+    Για τη σύνδεση μέσω Discord χρειάζεστε ένα client ID και ένα client secret. Μπορείτε να τα πάρετε από το [Discord Developer Portal](https://discord.com/developers/applications).
+
+    Για τοπική ανάπτυξη, ορίστε το redirect URL σε `http://localhost:3000/api/auth/callback/discord`. Σε παραγωγή, ορίστε το στο URL της εφαρμογής σας. Αν αλλάξετε το base path των routes ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URL.
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts" 
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({ 
+        socialProviders: {
+            discord: { // [!code highlight]
+                clientId: process.env.DISCORD_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.DISCORD_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    <Callout>
+      Το Discord επιστρέφει `email: null` για λογαριασμούς που έχουν μόνο αριθμό τηλεφώνου, ακόμη κι αν έχει δοθεί το scope `email`. Δείτε την ενότητα [Πάροχοι χωρίς email](/docs/concepts/oauth#handling-providers-without-email) για την προτεινόμενη εναλλακτική λύση με `mapProfileToUser`.
+    </Callout>
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Σύνδεση μέσω Discord \[#sign-in-with-discord]
+
+Για να συνδεθείτε μέσω Discord, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+* `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `discord`.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+
+const authClient = createAuthClient()
+
+const signIn = async () => {
+    const data = await authClient.signIn.social({
+        provider: "discord"
+    })
+}
+```
+
+## Επιλογές \[#options]
+
+Για την πλήρη λίστα επιλογών που υποστηρίζουν όλοι οι πάροχοι κοινωνικών δικτύων, δείτε τις [Επιλογές παρόχων](/docs/concepts/oauth#provider-options).
+
+### Δικαιώματα bot (προαιρετικό) \[#bot-permissions-optional]
+
+Αν χρησιμοποιείτε το scope `bot` με το Discord OAuth, μπορείτε να ορίσετε τα δικαιώματα του bot με την επιλογή `permissions`. Η τιμή μπορεί να είναι είτε bitwise συνδυασμός (π.χ. `2048 | 16384` για Send Messages και Embed Links) είτε η τιμή ενός συγκεκριμένου δικαιώματος (π.χ. `16384` για Embed Links).
+
+```ts title="auth.ts" 
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({ 
+    socialProviders: {
+        discord: {
+            clientId: process.env.DISCORD_CLIENT_ID as string,
+            clientSecret: process.env.DISCORD_CLIENT_SECRET as string,
+            permissions: 2048 | 16384, // Send Messages + Embed Links // [!code highlight]
+        }, 
+    },
+})
+```
+
+**Σημείωση:** Η παράμετρος `permissions` λειτουργεί μόνο όταν τα OAuth2 scopes σας περιλαμβάνουν το scope `bot`. Διαβάστε περισσότερα για τα [δικαιώματα bot του Discord](https://discord.com/developers/docs/topics/permissions).

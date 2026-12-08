@@ -1,0 +1,81 @@
+---
+icon: authenticationZoom
+title: Zoom
+description: Ρύθμιση και χρήση του παρόχου Zoom.
+---
+
+<Steps>
+  <Step>
+    ### Δημιουργία εφαρμογής Zoom στο Marketplace \[#create-a-zoom-app-from-marketplace]
+
+    1. Μεταβείτε στο [Zoom Marketplace](https://marketplace.zoom.us).
+
+    2. Τοποθετήστε τον δείκτη του ποντικιού πάνω στο κουμπί `Develop` και επιλέξτε `Build App`
+
+    3. Επιλέξτε `General App` και κάντε κλικ στο `Create`
+  </Step>
+
+  <Step>
+    ### Ρύθμιση της εφαρμογής Zoom \[#configure-your-zoom-app]
+
+    Βεβαιωθείτε ότι βρίσκεστε στην ενότητα `Basic Information` των ρυθμίσεων της εφαρμογής σας.
+
+    1. Στο `Select how the app is managed`, επιλέξτε `User-managed`
+
+    2. Στο `App Credentials`, αντιγράψτε το `Client ID` και το `Client Secret` και φυλάξτε τα σε ασφαλές σημείο
+
+    3. Στο `OAuth Information` -> `OAuth Redirect URL`, προσθέστε το callback URL σας. Για παράδειγμα:
+
+       ```
+       http://localhost:3000/api/auth/callback/zoom
+       ```
+
+       <Callout>
+         Σε παραγωγή, ορίστε το στο URL της εφαρμογής σας. Αν αλλάξετε το base path των routes
+         ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URL.
+       </Callout>
+
+    Μεταβείτε στην ενότητα `Scopes` και:
+
+    1. Κάντε κλικ στο κουμπί `Add Scopes`
+    2. Αναζητήστε το `user:read:user` (View a user) και επιλέξτε το
+    3. Προσθέστε όσα άλλα scopes χρειάζεται η εφαρμογή σας και κάντε κλικ στο `Done`
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+      socialProviders: {
+        zoom: { // [!code highlight]
+          clientId: process.env.ZOOM_CLIENT_ID as string, // [!code highlight]
+          clientSecret: process.env.ZOOM_CLIENT_SECRET as string, // [!code highlight]
+        }, // [!code highlight]
+      },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Σύνδεση μέσω Zoom \[#sign-in-with-zoom]
+
+    Για να συνδεθείτε μέσω Zoom, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client.
+    Ως πάροχο πρέπει να ορίσετε το `zoom`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+      const data = await authClient.signIn.social({
+        provider: "zoom"
+      })
+    }
+    ```
+  </Step>
+</Steps>

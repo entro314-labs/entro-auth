@@ -1,0 +1,65 @@
+---
+icon: authenticationAtlassian
+title: Atlassian
+description: Konfiguracja i użycie dostawcy Atlassian.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające \[#get-your-credentials]
+
+    1. Zaloguj się na swoje konto Atlassian i przejdź do [Atlassian Developer Console](https://developer.atlassian.com/console/myapps/)
+    2. Kliknij „Create new app”
+    3. Uzupełnij dane aplikacji
+    4. Skonfiguruj redirect URI (np. `https://yourdomain.com/api/auth/callback/atlassian`)
+    5. Zanotuj Client ID i Client Secret
+
+    <Callout type="info">
+      * Domyślne zakresy (scopes) to `read:jira-user` i `offline_access`. Informacje o dodatkowych zakresach znajdziesz w [dokumentacji OAuth Atlassian](https://developer.atlassian.com/cloud/confluence/oauth-2-3lo-apps/).
+    </Callout>
+
+    Upewnij się, że redirect URI odpowiada adresowi callback (callback URL) twojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj redirect URI.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            atlassian: { // [!code highlight]
+                clientId: process.env.ATLASSIAN_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.ATLASSIAN_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Atlassian \[#sign-in-with-atlassian]
+
+    Aby zalogować się przez Atlassian, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `atlassian`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "atlassian"
+        })
+    }
+    ```
+
+    <Callout type="info">
+      Więcej informacji o zakresach OAuth i możliwościach API Atlassian znajdziesz w [oficjalnej dokumentacji aplikacji Atlassian OAuth 2.0 (3LO)](https://developer.atlassian.com/cloud/confluence/oauth-2-3lo-apps/).
+    </Callout>
+  </Step>
+</Steps>

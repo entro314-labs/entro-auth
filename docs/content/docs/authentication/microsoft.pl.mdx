@@ -1,0 +1,149 @@
+---
+icon: authenticationMicrosoft
+title: Microsoft
+description: Konfiguracja i użycie dostawcy Microsoft.
+---
+
+Włączenie OAuth z Microsoft Azure Entra ID (dawniej Active Directory) pozwala twoim użytkownikom logować się i rejestrować w twojej aplikacji za pomocą konta Microsoft.
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Microsoft \[#get-your-microsoft-credentials]
+
+    Aby używać Microsoft jako dostawcy społecznościowego, potrzebujesz danych uwierzytelniających Microsoft. W tym celu wygeneruj Client ID w panelu Microsoft Entra ID, a w przypadku klientów poufnych (confidential clients) skonfiguruj Client Secret albo dane uwierzytelniające typu client assertion.
+
+    Ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/microsoft` w środowisku lokalnym. W środowisku produkcyjnym zmień go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+
+    Więcej informacji znajdziesz w [dokumentacji Microsoft Entra ID](https://docs.microsoft.com/en-us/azure/active-directory/develop/quickstart-register-app).
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, przekaż do `socialProviders.microsoft` w konfiguracji auth `clientId` oraz, w przypadku klientów poufnych, `clientSecret` albo `clientAssertion`.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            microsoft: { // [!code highlight]
+                clientId: process.env.MICROSOFT_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.MICROSOFT_CLIENT_SECRET as string, // [!code highlight]
+                // Optional
+                tenantId: 'common', // [!code highlight]                
+                authority: "https://login.microsoftonline.com", // Authentication authority URL // [!code highlight]
+                prompt: "select_account", // Forces account selection // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    **Authority URL**: użyj domyślnego `https://login.microsoftonline.com` w standardowych scenariuszach Entra ID lub `https://<tenant-id>.ciamlogin.com` w scenariuszach CIAM (Customer Identity and Access Management).
+
+    **Asercje klienta (client assertions)**: użyj `clientAssertion` zamiast `clientSecret`, gdy twoja aplikacja Microsoft Entra ID jest skonfigurowana pod `private_key_jwt` lub workload identity federation. Callback otrzymuje kontekst żądania tokenu i musi zwrócić asercję JWT. Nie łącz `clientAssertion` z `clientSecret`.
+
+    ```ts title="auth.ts"
+    import { getVercelOidcToken } from "@vercel/oidc"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            microsoft: {
+                clientId: process.env.MICROSOFT_CLIENT_ID as string,
+                tenantId: process.env.MICROSOFT_TENANT_ID as string,
+                clientAssertion: async () => getVercelOidcToken(),
+            },
+        },
+    })
+    ```
+
+    Możesz też podpisywać asercje RFC 7523 kluczem prywatnym za pomocą wbudowanej funkcji pomocniczej:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth/oauth2"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            microsoft: {
+                clientId: process.env.MICROSOFT_CLIENT_ID as string,
+                tenantId: process.env.MICROSOFT_TENANT_ID as string,
+                clientAssertion: createPrivateKeyJwtClientAssertionGetter({
+                    privateKeyPem: process.env.MICROSOFT_PRIVATE_KEY_PEM as string,
+                    kid: process.env.MICROSOFT_PRIVATE_KEY_ID,
+                    algorithm: "RS256",
+                }),
+            },
+        },
+    })
+    ```
+
+    <Callout type="warn">
+      Entra domyślnie nie emituje claimu `email` dla użytkowników zarządzanych (managed users), a jego wartość [może zmieniać tenant i Microsoft nigdy jej nie weryfikuje](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference); nie wolno jej używać do decyzji autoryzacyjnych. Dla użytkowników zarządzanych żądaj `email` jako [claimu opcjonalnego](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims), a jako stabilnej kotwicy tożsamości używaj `profile.oid` (oraz `profile.tid`, gdy łączysz dane między tenantami). Rozwiązanie awaryjne z `mapProfileToUser` opisuje sekcja [Dostawcy bez adresu e-mail](/docs/concepts/oauth#handling-providers-without-email).
+    </Callout>
+  </Step>
+</Steps>
+
+## Identyfikatory kont \[#account-identifiers]
+
+Entro Auth używa zweryfikowanego claimu `oid` z Microsoft Entra jako identyfikatora konta nadawanego przez dostawcę. `mapProfileToUser` może mapować lokalne pola użytkownika, ale nie może zastąpić tego identyfikatora.
+
+<Callout type="warn">
+  Aktualizacja z Entro Auth 1.6 wymaga jednorazowej migracji istniejących wierszy kont Microsoft z `sub` na `oid`. Zanim przyjmiesz ruch produkcyjny na wersji 1.7, wykonaj kroki z sekcji [Migracja identyfikatorów kont Microsoft](/docs/guides/1-7-upgrade-guide#migrate-microsoft-account-identifiers).
+</Callout>
+
+## Duże zdjęcia profilowe ⚠️ \[#large-profile-images-️]
+
+Microsoft zwraca zdjęcia profilowe jako ciągi zakodowane w base64, które mogą przekraczać limity rozmiaru nagłówków HTTP i powodować błędy żądań.
+
+Aby to obejść, użyj funkcji `mapProfileToUser` i prześlij zdjęcie do własnego magazynu albo całkowicie je usuń:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  socialProviders: {
+    microsoft: {
+      mapProfileToUser: (profile) => {
+        const imgURL = uploadImageToStorage(profile.picture);
+
+        return {
+          image: imgURL, // or `null` to discard the image
+        };
+      },
+    },
+  },
+});
+```
+
+## Logowanie przez Microsoft \[#sign-in-with-microsoft]
+
+Aby zalogować się przez Microsoft, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+* `provider`: dostawca, którego chcesz użyć. Ustaw go na `microsoft`.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+
+const authClient = createAuthClient();
+
+const signIn = async () => {
+  const data = await authClient.signIn.social({
+    provider: "microsoft",
+    callbackURL: "/dashboard", // The URL to redirect to after the sign in
+  });
+};
+```
+
+### Wstępny wybór domeny organizacji \[#preselecting-an-organizational-domain]
+
+Aby pominąć wybór konta w przypadku użytkowników, o których wiesz, że należą do danego tenanta lub
+domeny, przekaż przy wywołaniu parametr Microsoftu `domain_hint`:
+
+```ts
+await authClient.signIn.social({
+  provider: "microsoft",
+  additionalParams: { domain_hint: "contoso.com" },
+});
+```

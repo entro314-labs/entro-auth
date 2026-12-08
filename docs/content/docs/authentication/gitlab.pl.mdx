@@ -1,0 +1,80 @@
+---
+icon: authenticationGitLab
+title: GitLab
+description: Konfiguracja i użycie dostawcy GitLab.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające GitLab \[#get-your-gitlab-credentials]
+
+    Do logowania przez GitLab potrzebujesz client ID i client secret. Szczegóły znajdziesz w [dokumentacji OAuth GitLab](https://docs.gitlab.com/ee/api/oauth2.html).
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/gitlab`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            gitlab: { // [!code highlight]
+                clientId: process.env.GITLAB_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.GITLAB_CLIENT_SECRET as string, // [!code highlight]
+                issuer: process.env.GITLAB_ISSUER as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    #### Opcje konfiguracji \[#configuration-options]
+
+    * `clientId`: Client ID twojej aplikacji GitLab
+    * `clientSecret`: Client Secret twojej aplikacji GitLab
+    * `issuer`: (opcjonalnie) adres URL twojej instancji GitLab. Użyj tej opcji dla serwerów GitLab self-hosted (we własnej infrastrukturze).
+      * Domyślnie: `"https://gitlab.com"` (GitLab.com)
+      * Przykład: `"https://gitlab.company.com"`
+
+    <Callout type="info">
+      Opcja `issuer` przydaje się, gdy korzystasz z instancji GitLab w wersji self-hosted. Jeśli używasz GitLab.com, możesz ją pominąć, ponieważ jej domyślna wartość to `https://gitlab.com`.
+    </Callout>
+
+    #### Przykład z GitLab w wersji self-hosted \[#example-with-self-hosted-gitlab]
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        socialProviders: {
+            gitlab: {
+                clientId: process.env.GITLAB_CLIENT_ID as string,
+                clientSecret: process.env.GITLAB_CLIENT_SECRET as string,
+                issuer: "https://gitlab.company.com", // Your self-hosted GitLab URL // [!code highlight]
+            },
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez GitLab \[#sign-in-with-gitlab]
+
+    Aby zalogować się przez GitLab, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `gitlab`.
+
+    ```ts title="auth-client.ts"  
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "gitlab"
+        })
+    }
+    ```
+  </Step>
+</Steps>

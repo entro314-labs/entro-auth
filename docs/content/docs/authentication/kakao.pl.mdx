@@ -1,0 +1,122 @@
+---
+icon: authenticationKakao
+title: Kakao
+description: Konfiguracja i użycie dostawcy Kakao.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Kakao \[#get-your-kakao-credentials]
+
+    Do logowania przez Kakao potrzebujesz [klucza REST API](https://developers.kakao.com/docs/en/app-setting/app#rest-api-key) i [client secret](https://developers.kakao.com/docs/en/app-setting/app#client-secret). Użyj klucza REST API jako `clientId`. Kakao domyślnie włącza client secret, więc musisz skonfigurować `clientSecret`. Oba uzyskasz w [Kakao Developer Portal](https://developers.kakao.com).
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/kakao`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            kakao: { // [!code highlight]
+                clientId: process.env.KAKAO_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.KAKAO_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        }
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Kakao \[#sign-in-with-kakao]
+
+    Aby zalogować się przez Kakao, użyj funkcji `signIn.social` udostępnianej przez klienta.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "kakao" // [!code highlight]
+        })
+    }
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Logowanie przez Kakao za pomocą ID tokenu \[#sign-in-with-kakao-using-id-token]
+
+Jeśli twoja aplikacja loguje użytkowników przez natywne SDK Kakao (Android, iOS lub Flutter), możesz przekazać ID token do `signIn.social` i zalogować się bez przekierowania.
+
+1. Włącz [OpenID Connect](https://developers.kakao.com/docs/en/kakaologin/prerequisite#kakao-login-oidc) w konsoli Kakao Developers.
+2. ID tokeny z SDK są wydawane dla klucza aplikacji, którym zainicjowano SDK, więc dodaj natywny klucz aplikacji (native app key) do `clientId`. Klucz REST API zostaw na pierwszym miejscu, ponieważ przepływ z przekierowaniem używa pierwszego klucza.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    socialProviders: {
+        kakao: {
+            clientId: [
+                process.env.KAKAO_REST_API_KEY as string, // [!code highlight]
+                process.env.KAKAO_NATIVE_APP_KEY as string, // [!code highlight]
+            ],
+            clientSecret: process.env.KAKAO_CLIENT_SECRET as string,
+        },
+    }
+})
+```
+
+```ts title="auth-client.ts"
+const data = await authClient.signIn.social({
+    provider: "kakao",
+    idToken: {
+        token: kakaoIdToken, // ID token from the Kakao SDK
+    },
+})
+```
+
+Użytkownik jest tworzony na podstawie claimów ID tokenu (`sub`, `nickname`, `picture` i `email`). ID token nie zawiera statusu weryfikacji adresu e-mail, więc `emailVerified` ma wartość `false`, a istniejący użytkownik z tym samym adresem e-mail zostanie połączony tylko wtedy, gdy Kakao należy do [zaufanych dostawców](/docs/concepts/users-accounts#forced-linking).
+
+## Opcje \[#options]
+
+### Zakresy \[#scopes]
+
+Domyślne zakresy (scopes) to `account_email`, `profile_image` i `profile_nickname`. Pobieranie `account_email` jest dostępne dla **Biz Apps** i **aplikacji testowych**. Więcej szczegółów znajdziesz w [dokumentacji Kakao Login](https://developers.kakao.com/docs/en/kakaologin/utilize#scope-user).
+
+Jeśli twoja aplikacja ma włączone OpenID Connect, dodaj `openid` do `scope`, aby otrzymywać ID token także w przepływie z przekierowaniem.
+
+Jeśli twoja aplikacja nie może skonfigurować `account_email`, ustaw `disableDefaultScope` na `true` i wymień w `scope` zakresy, których nadal potrzebujesz.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    socialProviders: {
+        kakao: {
+            clientId: process.env.KAKAO_CLIENT_ID as string,
+            clientSecret: process.env.KAKAO_CLIENT_SECRET as string,
+            disableDefaultScope: true, // [!code highlight]
+            scope: ["profile_image", "profile_nickname"], // [!code highlight]
+        },
+    }
+})
+```
+
+## Rozwiązywanie problemów \[#troubleshooting]
+
+### Błąd `KOE205` \[#koe205-error]
+
+Kakao zwraca `KOE205`, gdy żądanie autoryzacji zawiera zakres, który nie jest włączony dla twojej aplikacji. Włącz ten zakres w konsoli Kakao Developers albo zmień żądane zakresy, jak pokazano w sekcji [Zakresy](#scopes).
+
+### Błąd `email_not_found` \[#email_not_found-error]
+
+Kakao nie zwraca adresu e-mail, gdy nie zażądano `account_email` lub użytkownik nie wyraził na to zgody. Z tego samego powodu logowanie za pomocą ID tokenu kończy się błędem `USER_EMAIL_NOT_FOUND`. Dodaj rozwiązanie awaryjne z `mapProfileToUser`, jak opisano w sekcji [Dostawcy bez adresu e-mail](/docs/concepts/oauth#handling-providers-without-email).

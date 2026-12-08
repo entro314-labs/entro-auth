@@ -1,0 +1,88 @@
+---
+icon: authenticationReddit
+title: Reddit
+description: Ρύθμιση και χρήση του παρόχου Reddit.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων Reddit \[#get-your-reddit-credentials]
+
+    Για τη σύνδεση μέσω Reddit χρειάζεστε ένα client ID και ένα client secret. Μπορείτε να τα πάρετε από το [Reddit Developer Portal](https://www.reddit.com/prefs/apps).
+
+    1. Κάντε κλικ στο «Create App» ή στο «Create Another App»
+    2. Επιλέξτε «web app» ως τύπο εφαρμογής
+    3. Για τοπική ανάπτυξη, ορίστε το redirect URL σε `http://localhost:3000/api/auth/callback/reddit`
+    4. Σε παραγωγή, ορίστε το στο domain της εφαρμογής σας (π.χ. `https://example.com/api/auth/callback/reddit`)
+    5. Αφού δημιουργήσετε την εφαρμογή, θα πάρετε το client ID (κάτω από το όνομα της εφαρμογής) και το client secret
+
+    Αν αλλάξετε το base path των routes ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URL.
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            reddit: {
+                clientId: process.env.REDDIT_CLIENT_ID as string,
+                clientSecret: process.env.REDDIT_CLIENT_SECRET as string,
+            },
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Σύνδεση μέσω Reddit \[#sign-in-with-reddit]
+
+    Για να συνδεθείτε μέσω Reddit, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+    * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `reddit`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient = createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "reddit"
+        })
+    }
+    ```
+  </Step>
+</Steps>
+
+## Πρόσθετες ρυθμίσεις \[#additional-configuration]
+
+### Scopes \[#scopes]
+
+Από προεπιλογή, το Reddit παρέχει βασικές πληροφορίες χρήστη. Αν χρειάζεστε επιπλέον δικαιώματα, μπορείτε να ορίσετε scopes στις ρυθμίσεις ελέγχου ταυτότητας:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    socialProviders: {
+        reddit: {
+            clientId: process.env.REDDIT_CLIENT_ID as string,
+            clientSecret: process.env.REDDIT_CLIENT_SECRET as string,
+            duration: "permanent",
+            scope: ["read", "submit"] // Add required scopes
+        },
+    },
+})
+```
+
+Συνήθη scopes του Reddit:
+
+* `identity`: Πρόσβαση στις βασικές πληροφορίες του λογαριασμού
+* `read`: Πρόσβαση σε αναρτήσεις και σχόλια
+* `submit`: Υποβολή αναρτήσεων και σχολίων
+* `subscribe`: Διαχείριση συνδρομών σε subreddits
+* `history`: Πρόσβαση στο ιστορικό ψήφων
+
+Για την πλήρη λίστα των διαθέσιμων scopes, δείτε την [τεκμηρίωση OAuth2 του Reddit](https://www.reddit.com/dev/api/oauth).

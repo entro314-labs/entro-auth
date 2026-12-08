@@ -1,0 +1,213 @@
+---
+icon: authenticationVercel
+title: Vercel
+description: Konfiguracja i użycie dostawcy Vercel.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Vercel \[#get-your-vercel-credentials]
+
+    Aby korzystać z Sign in with Vercel, [utwórz aplikację Vercel (Vercel App)](https://vercel.com/docs/sign-in-with-vercel/manage-from-dashboard) i uzyskaj jej client ID. Domyślna konfiguracja wymaga też client secret. Aplikacje wdrożone na Vercel mogą zamiast tego używać [uwierzytelniania klienta przez OIDC](#oidc-client-authentication) bez client secret.
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/vercel`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+
+    <Callout type="info">
+      Vercel wymaga PKCE (Proof Key for Code Exchange), aby zwiększyć bezpieczeństwo. Entro Auth obsługuje to automatycznie.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts" 
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({ 
+        socialProviders: {
+            vercel: { // [!code highlight]
+                clientId: process.env.VERCEL_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.VERCEL_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Logowanie przez Vercel \[#sign-in-with-vercel]
+
+Aby zalogować się przez Vercel, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+* `provider`: dostawca, którego chcesz użyć. Ustaw go na `vercel`.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+const authClient = createAuthClient()
+
+const signIn = async () => {
+    const data = await authClient.signIn.social({
+        provider: "vercel"
+    })
+}
+```
+
+## Opcje \[#options]
+
+Aby korzystać z Sign in with Vercel w domyślnej konfiguracji, potrzebujesz client ID i client secret. Uzyskasz je w [Vercel Dashboard](https://vercel.com/dashboard), [tworząc aplikację Vercel](https://vercel.com/docs/sign-in-with-vercel/manage-from-dashboard). Aplikacje wdrożone na Vercel mogą zamiast tego używać [uwierzytelniania klienta przez OIDC](#oidc-client-authentication) bez client secret.
+
+Pełną listę opcji obsługiwanych przez wszystkich dostawców społecznościowych znajdziesz w sekcji [Opcje dostawców](/docs/concepts/oauth#provider-options).
+
+### Uwierzytelnianie przy endpoincie tokenu \[#token-endpoint-authentication]
+
+Opcją `tokenEndpointAuth` wybierasz, jak aplikacja uwierzytelnia się przy wymianie kodu autoryzacji. Przyjmuje ona wspólne strategie uwierzytelniania OAuth: `client_secret_basic`, `client_secret_post`, `none`, `private_key_jwt` i `custom`. Włącz odpowiadającą metodę w swojej aplikacji Vercel. Jeśli opcja zostanie pominięta, Entro Auth wysyła `clientSecret` w treści żądania, o ile jest skonfigurowany.
+
+Strategia `custom` w całości odpowiada za uwierzytelnianie klienta: musi ustawić `client_id` oraz wymagane parametry lub nagłówki z danymi uwierzytelniającymi. Entro Auth nadal obsługuje kod autoryzacji, redirect URI, PKCE, odpowiedź z tokenem i profil użytkownika. Hook działa na serwerze przy każdej wymianie; nie zmienia adresu callback w przeglądarce.
+
+#### Uwierzytelnianie klienta przez OIDC \[#oidc-client-authentication]
+
+W aplikacji wdrożonej na Vercel używaj jej tokenu OIDC workloadu zamiast długotrwałego client secret:
+
+1. W ustawieniach **Authentication** swojej aplikacji Vercel włącz **OpenID Connect (`oidc_token`)** i skonfiguruj zaufanego wystawcę (issuer) oraz claimy. Dopasuj wystawcę i odbiorcę (audience) do tokenu wdrożenia i ogranicz dostęp do właściwego zespołu, projektu i środowisk. Zobacz [przewodnik Vercel po uwierzytelnianiu klienta przez OIDC](https://vercel.com/docs/sign-in-with-vercel/authorization-server-api#authenticate-with-an-oidc-token) oraz [opis claimów OIDC](https://vercel.com/docs/oidc/reference).
+2. Zainstaluj `@vercel/oidc` w swojej aplikacji.
+3. Skonfiguruj asynchroniczny hook żądania tokenu:
+
+```ts title="auth.ts"
+import { getVercelOidcToken } from "@vercel/oidc"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+const clientId = process.env.VERCEL_CLIENT_ID as string
+
+export const auth = entroAuth({
+    socialProviders: {
+        vercel: {
+            clientId,
+            tokenEndpointAuth: {
+                method: "custom",
+                async customizeRequest({ body }) {
+                    const token = await getVercelOidcToken()
+                    body.set("client_id", clientId)
+                    body.set("client_assertion", token)
+                    body.set(
+                        "client_assertion_type",
+                        "urn:vercel:params:oauth:client-assertion-type:oidc-bearer",
+                    )
+                },
+            },
+        },
+    },
+})
+```
+
+Pobieraj token OIDC wewnątrz hooka, aby każda wymiana używała aktualnego tokenu. Nie zapisuj tokenu podczas inicjalizacji modułu ani nie przekazuj go jako `clientSecret`. Jeśli hook zgłosi wyjątek, Entro Auth przerwie wymianę. Aby używać tej metody w środowisku lokalnym, również potrzebujesz ważnego tokenu workloadu i pasującej konfiguracji zaufania.
+
+<Callout type="info">
+  Gdy używasz [OAuth Proxy](/docs/plugins/oauth-proxy) z `productionURL`, logowania z wdrożeń preview wymieniają kod autoryzacji na wdrożeniu produkcyjnym. Token OIDC identyfikuje więc to wdrożenie produkcyjne. Skonfiguruj zaufanie dla jego zespołu, projektu i środowiska `production`; jeśli ufasz tylko `preview`, te wymiany zostaną odrzucone.
+</Callout>
+
+W ten sposób uwierzytelniasz workload swojej aplikacji. Osoba, która się loguje, nadal przechodzi zwykły przepływ Sign in with Vercel, a Entro Auth nadal potrzebuje swojego sekretu sesji.
+
+#### Uwierzytelnianie klienta przez private key JWT \[#private-key-jwt-client-authentication]
+
+Włącz `private_key_jwt` w swojej aplikacji Vercel i skonfiguruj jej **JWKS URL**. Przy każdej wymianie tokenu Entro Auth wywołuje `getClientAssertion` z client ID, endpointem tokenu i typem grantu. W tej strategii pomiń `clientSecret`. Zobacz [przewodnik Vercel po private key JWT](https://vercel.com/docs/sign-in-with-vercel/authorization-server-api#authenticate-with-a-jwt-assertion).
+
+W aplikacji działającej na Vercel [Vercel KMS](https://vercel.com/docs/kms) może podpisywać asercje bez przechowywania klucza prywatnego we wdrożeniu:
+
+1. Utwórz wystawcę (issuer) KMS w ustawieniach **Key Management** swojego zespołu.
+2. Dodaj [project grant](https://vercel.com/docs/kms/concepts/project-grants) dla właściwego projektu i środowisk.
+3. Ustaw JWKS URL aplikacji Vercel na `https://kms.vercel.com/<issuerId>/jwks.json` i zainstaluj `@vercel/kms`.
+4. Podpisuj nową asercję wewnątrz `getClientAssertion`:
+
+```ts title="auth.ts"
+import { signJWT } from "@vercel/kms"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    socialProviders: {
+        vercel: {
+            clientId: process.env.VERCEL_CLIENT_ID as string,
+            tokenEndpointAuth: {
+                method: "private_key_jwt",
+                async getClientAssertion({ clientId, tokenEndpoint }) {
+                    const { token } = await signJWT({
+                        issuerId: process.env.VERCEL_KMS_ISSUER_ID as string,
+                        claims: {
+                            iss: clientId,
+                            sub: clientId,
+                            aud: tokenEndpoint,
+                            jti: crypto.randomUUID(),
+                        },
+                        ttl: 60,
+                    })
+                    return token
+                },
+            },
+        },
+    },
+})
+```
+
+[KMS](https://vercel.com/docs/kms/ts-sdk-reference#signjwt) używa bieżącego tokenu OIDC wdrożenia do autoryzacji podpisywania i ustawia w JWT `kid`, `iat`, `nbf` oraz `exp`. Wywołuj go wewnątrz callbacku, gdzie dostępny jest kontekst żądania. Claimy `iss` i `sub` muszą zawierać client ID OAuth, a nie adres URL wystawcy KMS. Ustaw czas życia na najwyżej 60 sekund. Zobacz [przykład asercji z KMS w dokumentacji Vercel](https://vercel.com/docs/sign-in-with-vercel/authorization-server-api#sign-the-assertion-with-vercel-kms).
+
+Jeśli zarządzasz własnym kluczem podpisującym, użyj zamiast tego funkcji `createPrivateKeyJwtClientAssertionGetter` z Entro Auth. Ta funkcja pomocnicza przyjmuje lokalny materiał klucza; nie wywołuje KMS. Ustaw `expiresIn: 60`, aby nadpisać domyślne 120 sekund, i ustaw `kid` na identyfikator odpowiadającego klucza publicznego w twoim JWKS:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth"
+import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth/oauth2"
+
+const getClientAssertion = createPrivateKeyJwtClientAssertionGetter({
+    privateKeyPem: process.env.VERCEL_APP_PRIVATE_KEY as string,
+    algorithm: "RS256",
+    kid: process.env.VERCEL_APP_KEY_ID as string,
+    expiresIn: 60,
+})
+
+export const auth = entroAuth({
+    socialProviders: {
+        vercel: {
+            clientId: process.env.VERCEL_CLIENT_ID as string,
+            tokenEndpointAuth: {
+                method: "private_key_jwt",
+                getClientAssertion,
+            },
+        },
+    },
+})
+```
+
+Zawsze dołączaj pasujący `kid`; Vercel go wymaga, gdy JWKS zawiera więcej niż jeden klucz. Klucze prywatne trzymaj na serwerze, a w JWKS publikuj tylko klucze publiczne.
+
+### Dostępne zakresy \[#available-scopes]
+
+Vercel obsługuje następujące zakresy (scopes) OpenID Connect:
+
+* `openid` (domyślnie): zwraca unikalny identyfikator użytkownika w ID tokenie
+* `email`: zwraca adres e-mail użytkownika
+* `profile`: zwraca informacje z profilu użytkownika (imię i nazwisko, zdjęcie)
+* `offline_access`: zwraca refresh token do dostępu offline
+
+Zakresy konfiguruje się w aplikacji Vercel, więc nie musisz przekazywać dostawcy parametru `scope` – wygodniej go pominąć.
+
+Jeśli jednak przekażesz parametr `scope`, zażądasz podzbioru skonfigurowanych zakresów:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    socialProviders: {
+        vercel: {
+            clientId: process.env.VERCEL_CLIENT_ID as string,
+            clientSecret: process.env.VERCEL_CLIENT_SECRET as string,
+            scope: ["openid", "email", "profile"], // [!code highlight]
+        },
+    },
+})
+```
+
+<Callout type="info">
+  Więcej informacji o zakresach i możliwościach API Vercel znajdziesz w [oficjalnej dokumentacji Vercel](https://vercel.com/docs/sign-in-with-vercel).
+</Callout>

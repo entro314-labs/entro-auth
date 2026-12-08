@@ -1,0 +1,82 @@
+---
+icon: authenticationDiscord
+title: Discord
+description: Konfiguracja i użycie dostawcy Discord.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Discord \[#get-your-discord-credentials]
+
+    Do logowania przez Discord potrzebujesz client ID i client secret. Uzyskasz je w [Discord Developer Portal](https://discord.com/developers/applications).
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/discord`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts" 
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({ 
+        socialProviders: {
+            discord: { // [!code highlight]
+                clientId: process.env.DISCORD_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.DISCORD_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    <Callout>
+      Discord zwraca `email: null` dla kont powiązanych wyłącznie z numerem telefonu, nawet gdy przyznano zakres (scope) `email`. Zalecane rozwiązanie awaryjne z `mapProfileToUser` opisuje sekcja [Dostawcy bez adresu e-mail](/docs/concepts/oauth#handling-providers-without-email).
+    </Callout>
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Logowanie przez Discord \[#sign-in-with-discord]
+
+Aby zalogować się przez Discord, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+* `provider`: dostawca, którego chcesz użyć. Ustaw go na `discord`.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+
+const authClient = createAuthClient()
+
+const signIn = async () => {
+    const data = await authClient.signIn.social({
+        provider: "discord"
+    })
+}
+```
+
+## Opcje \[#options]
+
+Pełną listę opcji obsługiwanych przez wszystkich dostawców społecznościowych znajdziesz w sekcji [Opcje dostawców](/docs/concepts/oauth#provider-options).
+
+### Uprawnienia bota (opcjonalnie) \[#bot-permissions-optional]
+
+Jeśli używasz zakresu `bot` w Discord OAuth, możesz określić uprawnienia bota za pomocą opcji `permissions`. Może to być wartość bitowa (np. `2048 | 16384` dla Send Messages i Embed Links) albo wartość pojedynczego uprawnienia (np. `16384` dla Embed Links).
+
+```ts title="auth.ts" 
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({ 
+    socialProviders: {
+        discord: {
+            clientId: process.env.DISCORD_CLIENT_ID as string,
+            clientSecret: process.env.DISCORD_CLIENT_SECRET as string,
+            permissions: 2048 | 16384, // Send Messages + Embed Links // [!code highlight]
+        }, 
+    },
+})
+```
+
+**Uwaga:** parametr `permissions` działa tylko wtedy, gdy wśród zakresów OAuth2 jest zakres `bot`. Więcej informacji znajdziesz w opisie [uprawnień botów Discord](https://discord.com/developers/docs/topics/permissions).

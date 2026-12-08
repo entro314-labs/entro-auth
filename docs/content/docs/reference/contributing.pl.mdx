@@ -1,0 +1,200 @@
+---
+icon: referenceContributing
+sidebarTitle: "Współtworzenie"
+title: Współtworzenie EntroAuth
+description: Zwięzły przewodnik po współtworzeniu EntroAuth
+---
+
+Dziękujemy za zainteresowanie współtworzeniem Entro Auth! Ten przewodnik w skrócie opisuje, jak wnieść swój wkład w Entro Auth.
+
+## Pierwsze kroki \[#getting-started]
+
+Zanim zaczniesz, zajrzyj do kilku ważnych zasobów:
+
+* Przejrzyj istniejące <Link href="https://github.com/entro314-labs/entro-auth/issues">zgłoszenia (issues)</Link> i <Link href="https://github.com/entro314-labs/entro-auth/pulls">pull requesty</Link>
+
+## Przygotowanie środowiska deweloperskiego \[#development-setup]
+
+Aby zacząć pracę nad projektem:
+
+<Callout type="warn">
+  Upewnij się, że masz zainstalowany <Link href="https://nodejs.org/en/download">Node.JS</Link>{" "}
+  (najlepiej w wersji LTS).
+</Callout>
+
+<Steps>
+  <Step>
+    ### 1. Utwórz fork repozytorium \[#1-fork-the-repository]
+
+    Wejdź na [https://github.com/entro314-labs/entro-auth](https://github.com/entro314-labs/entro-auth)
+
+    Kliknij przycisk „Fork” w prawym górnym rogu.
+  </Step>
+
+  <Step>
+    ### 2. Sklonuj swój fork \[#2-clone-your-fork]
+
+    ```bash
+    # Replace YOUR-USERNAME with your GitHub username
+    git clone https://github.com/YOUR-USERNAME/entro-auth.git
+    cd entro-auth
+    ```
+  </Step>
+
+  <Step>
+    ### 3. Zainstaluj zależności \[#3-install-dependencies]
+
+    Upewnij się, że masz zainstalowany <Link href="https://pnpm.io/installation">pnpm</Link>!
+
+    ```bash
+    pnpm install
+    ```
+  </Step>
+
+  <Step>
+    ### 4. Przygotuj pliki ENV \[#4-prepare-env-files]
+
+    Skopiuj przykładowy plik env, aby utworzyć nowy plik `.env`.
+
+    ```bash
+    cp -n ./docs/.env.example ./docs/.env
+    ```
+  </Step>
+</Steps>
+
+## Wprowadzanie zmian \[#making-changes]
+
+Gdy już wiesz, co chcesz wnieść do projektu, możesz zacząć wprowadzać zmiany. Oto kroki na początek:
+
+<Steps>
+  <Step>
+    ### 1. Utwórz nową gałąź \[#1-create-a-new-branch]
+
+    ```bash
+    # Add upstream remote (if not already added)
+    git remote add upstream https://github.com/entro314-labs/entro-auth.git
+
+    # Make sure you're on main
+    git checkout main
+
+    # Pull latest changes
+    git pull upstream main
+
+    # Create and switch to a new branch
+    git checkout -b feature/your-feature-name
+    ```
+  </Step>
+
+  <Step>
+    ### 2. Uruchom serwer deweloperski \[#2-start-development-server]
+
+    Uruchom serwer deweloperski:
+
+    ```bash
+    pnpm dev
+    ```
+
+    Aby uruchomić serwer dokumentacji:
+
+    ```bash
+    pnpm -F docs dev
+    ```
+  </Step>
+
+  <Step>
+    ### 3. Wprowadź zmiany \[#3-make-your-changes]
+
+    * Wprowadź zmiany w kodzie.
+
+    * W razie potrzeby napisz testy. (Więcej o <Link href="/docs/reference/contributing#testing">testowaniu</Link>)
+
+    * Zaktualizuj dokumentację. (Więcej o <Link href="/docs/reference/contributing#documentation">dokumentowaniu</Link>)
+  </Step>
+</Steps>
+
+### Zgłoszenia i poprawki błędów \[#issues-and-bug-fixes]
+
+* Szukaj w [zgłoszeniach na GitHubie](https://github.com/entro314-labs/entro-auth/issues) zadań oznaczonych etykietą `good first issue`
+* Zgłaszając błąd, podaj kroki pozwalające go odtworzyć i oczekiwane zachowanie
+* Skomentuj zgłoszenie, nad którym chcesz pracować, aby uniknąć dublowania pracy
+
+### Integracje z frameworkami \[#framework-integrations]
+
+Chętnie przyjmujemy kontrybucje dodające obsługę kolejnych frameworków:
+
+* W miarę możliwości stawiaj na rozwiązania niezależne od frameworka
+* Utrzymuj integracje minimalne i łatwe w utrzymaniu
+* Wszystkie integracje znajdują się obecnie w głównym pakiecie
+
+### Integracje z dostawcami społecznościowymi \[#social-provider-integrations]
+
+Zanim zaproponujesz wbudowanego dostawcę społecznościowego albo helper dostawcy, zapoznaj się z [zasadami dodawania dostawców społecznościowych](https://github.com/entro314-labs/entro-auth/blob/main/CONTRIBUTING.md#social-provider-integrations).
+
+Helpery społeczności możesz rozwijać niezależnie, korzystając z [wtyczki Generic OAuth](/docs/plugins/generic-oauth), a potem zgłosić je do umieszczenia w sekcji [Inni dostawcy społecznościowi](/docs/authentication/other-social-providers#community-provider-helpers).
+
+### Tworzenie wtyczek \[#plugin-development]
+
+* Wtyczki rdzenia: najpierw otwórz zgłoszenie, aby omówić swój pomysł
+* Wtyczki społeczności: możesz je rozwijać niezależnie
+* Trzymaj się naszych wytycznych dotyczących architektury wtyczek
+
+### Dokumentacja \[#documentation]
+
+* Poprawiaj literówki i błędy
+* Dodawaj przykłady i doprecyzowuj istniejące treści
+* Dbaj o to, by dokumentacja nadążała za zmianami w kodzie
+
+## Testowanie \[#testing]
+
+Do testów używamy Vitest. Umieszczaj pliki testów obok plików źródłowych, które testują:
+
+```ts
+import { describe, it, expect } from "vitest";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+
+describe("Feature", () => {
+    it("should work as expected", async () => {
+        const { client } = await getTestInstance();
+        // Test code here
+        expect(result).toBeDefined();
+    });
+});
+```
+
+### Korzystanie z helpera instancji testowej \[#using-the-test-instance-helper]
+
+Helper instancji testowej ma teraz lepszą obsługę kontekstu asynchronicznego do zarządzania sesjami użytkowników:
+
+```ts
+const { client, runWithUser, signInWithTestUser } = await getTestInstance();
+
+// Run tests with a specific user context
+await runWithUser("user@example.com", "password", async (headers) => {
+    // All client calls within this block will use the user's session
+    const response = await client.getSession();
+    // headers are automatically applied
+});
+
+// Or use the test user with async context
+const { runWithDefaultUser } = await signInWithTestUser();
+await runWithDefaultUser(async (headers) => {
+    // Code here runs with the test user's session context
+});
+```
+
+### Dobre praktyki testowania \[#testing-best-practices]
+
+* Pisz czytelne opisy commitów
+* Aktualizuj dokumentację, aby odzwierciedlała twoje zmiany
+* Dodawaj testy dla nowych funkcji
+* Trzymaj się naszych standardów kodowania
+* Każdy pull request powinien dotyczyć jednej zmiany
+
+## Potrzebujesz pomocy? \[#need-help]
+
+Nie wahaj się prosić o pomoc! Możesz:
+
+* Otworzyć <Link href="https://github.com/entro314-labs/entro-auth/issues">zgłoszenie</Link> z pytaniem
+* Skontaktować się z opiekunami projektu
+
+Dziękujemy za współtworzenie Entro Auth!

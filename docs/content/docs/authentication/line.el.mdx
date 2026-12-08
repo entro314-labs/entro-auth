@@ -1,0 +1,129 @@
+---
+icon: authenticationLine
+title: LINE
+description: Ρύθμιση και χρήση του παρόχου LINE.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων LINE \[#get-your-line-credentials]
+
+    1. Δημιουργήστε ένα channel στο LINE Developers Console.
+    2. Σημειώστε το Channel ID (client_id) και το Channel secret (client_secret).
+    3. Στις ρυθμίσεις του channel, προσθέστε το Redirect URI σας, π.χ. `http://localhost:3000/api/auth/callback/line` για τοπική ανάπτυξη.
+    4. Ενεργοποιήστε τα απαιτούμενα scopes (τουλάχιστον το `openid`· προσθέστε τα `profile` και `email` αν χρειάζεστε όνομα, avatar και email).
+
+    Για λεπτομέρειες, δείτε την [αναφορά του LINE Login v2.1](https://developers.line.biz/en/reference/line-login/#issue-access-token).
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Προσθέστε τα διαπιστευτήρια LINE στο `socialProviders.line` της ρύθμισης ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+
+    export const auth = entroAuth({
+      socialProviders: {
+        line: {
+          clientId: process.env.LINE_CLIENT_ID as string,
+          clientSecret: process.env.LINE_CLIENT_SECRET as string,
+          // redirectURI: "https://your.app/api/auth/callback/line", // uncomment to use a custom redirect URI
+          // scope: ["custom"], // uncomment to add additional scopes
+          // disableDefaultScope: true, // uncomment to replace default scopes [`openid`, `profile`, `email`]
+        },
+      },
+    });
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Σύνδεση μέσω LINE \[#sign-in-with-line]
+
+Χρησιμοποιήστε το `signIn.social` του client με `provider: "line"`.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+const authClient = createAuthClient();
+
+async function signInWithLINE() {
+  const res = await authClient.signIn.social({ provider: "line" });
+}
+```
+
+### Σύνδεση μέσω LINE με ID token (προαιρετικά) \[#sign-in-with-line-using-id-token-optional]
+
+Αν έχετε το ID token του LINE στον client, μπορείτε να συνδεθείτε απευθείας χωρίς ανακατεύθυνση.
+
+```ts title="auth-client.ts"
+await authClient.signIn.social({
+  provider: "line",
+  idToken: {
+    token: "<LINE_ID_TOKEN>",
+    accessToken: "<LINE_ACCESS_TOKEN>",
+  },
+});
+```
+
+### Σημειώσεις \[#notes]
+
+* Τα προεπιλεγμένα scopes περιλαμβάνουν τα `openid profile email`. Προσαρμόστε τα όπως χρειάζεται μέσω των επιλογών του παρόχου.
+* Βεβαιωθείτε ότι το redirect URI ταιριάζει ακριβώς με την τιμή που έχει ρυθμιστεί στο LINE Developers Console.
+* Η επαλήθευση του ID token του LINE χρησιμοποιεί το επίσημο endpoint και ελέγχει το audience και, προαιρετικά, το nonce σύμφωνα με την προδιαγραφή.
+
+Σχεδιάζετε κουμπί σύνδεσης; Ακολουθήστε τις [οδηγίες](https://developers.line.biz/en/docs/line-login/login-button/) του LINE για τα κουμπιά.
+
+## Υποστήριξη πολλαπλών channels \[#multi-channel-support]
+
+Το LINE απαιτεί ξεχωριστά OAuth channels για διαφορετικές χώρες (Ιαπωνία, Ταϊλάνδη, Ταϊβάν κ.λπ.), το καθένα με δικό του `clientId` και `clientSecret`. Η τυπική ρύθμιση `socialProviders.line` υποστηρίζει μόνο ένα channel.
+
+Για να υποστηρίξετε πολλές χώρες ή channels, χρησιμοποιήστε το [plugin Generic OAuth](/docs/plugins/generic-oauth) με τη συνάρτηση helper `line()`. Έτσι μπορείτε να ρυθμίσετε πολλούς παρόχους LINE με διαφορετικά `providerId`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { genericOAuth, line } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    genericOAuth({
+      config: [
+        // Japan channel
+        line({
+          providerId: "line-jp",
+          clientId: process.env.LINE_JP_CLIENT_ID,
+          clientSecret: process.env.LINE_JP_CLIENT_SECRET,
+        }),
+        // Thailand channel
+        line({
+          providerId: "line-th",
+          clientId: process.env.LINE_TH_CLIENT_ID,
+          clientSecret: process.env.LINE_TH_CLIENT_SECRET,
+        }),
+        // Taiwan channel
+        line({
+          providerId: "line-tw",
+          clientId: process.env.LINE_TW_CLIENT_ID,
+          clientSecret: process.env.LINE_TW_CLIENT_SECRET,
+        }),
+      ],
+    }),
+  ],
+});
+```
+
+Κατά τη σύνδεση, χρησιμοποιήστε το κατάλληλο `providerId` (π.χ. `"line-jp"`, `"line-th"`, `"line-tw"`) για να ορίσετε ποιο channel θα χρησιμοποιηθεί:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+
+const authClient = createAuthClient();
+
+// Sign in with Japan channel
+await authClient.signIn.social({ provider: "line-jp" });
+
+// Sign in with Thailand channel
+await authClient.signIn.social({ provider: "line-th" });
+```

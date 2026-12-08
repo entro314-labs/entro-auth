@@ -1,0 +1,53 @@
+---
+icon: authenticationHuggingFace
+title: Hugging Face
+description: Konfiguracja i użycie dostawcy Hugging Face.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Hugging Face \[#get-your-hugging-face-credentials]
+
+    Do logowania przez Hugging Face potrzebujesz client ID i client secret. Szczegóły znajdziesz w [dokumentacji OAuth Hugging Face](https://huggingface.co/docs/hub/oauth). Upewnij się, że aplikacja OAuth utworzona w Hugging Face ma zakres (scope) „email”.
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/huggingface`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            huggingface: { // [!code highlight]
+                clientId: process.env.HUGGINGFACE_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.HUGGINGFACE_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Hugging Face \[#sign-in-with-hugging-face]
+
+    Aby zalogować się przez Hugging Face, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `huggingface`.
+
+    ```ts title="auth-client.ts"  
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "huggingface"
+        })
+    }
+    ```
+  </Step>
+</Steps>

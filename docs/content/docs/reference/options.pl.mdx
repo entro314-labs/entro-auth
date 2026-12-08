@@ -1,0 +1,977 @@
+---
+icon: referenceOptions
+title: Opcje
+description: Dokumentacja opcji konfiguracyjnych Entro Auth.
+---
+
+Lista wszystkich dostępnych opcji konfiguracji Entro Auth. Zobacz [Opcje Entro Auth](https://github.com/entro314-labs/entro-auth/blob/main/packages/core/src/types/init-options.ts).
+
+## `appName` \[#appname]
+
+Nazwa twojej aplikacji. Domyślnie `"Entro Auth"`.
+
+Służy jako nazwa wyświetlana tam, gdzie trzeba zidentyfikować twoją aplikację — na przykład gdy użytkownicy konfigurują uwierzytelnianie dwuskładnikowe w aplikacji uwierzytelniającej (np. Google Authenticator), `appName` pojawia się jako nazwa wystawcy (issuer) we wpisie TOTP. Każda wtyczka może to nadpisać (np. [opcja `issuer` wtyczki 2FA](/docs/plugins/2fa#issuer)).
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	appName: "My App",
+})
+```
+
+## `baseURL` \[#baseurl]
+
+Bazowy URL (base URL) Entro Auth. Zwykle jest to główny URL, pod którym działa serwer twojej aplikacji. Możesz go skonfigurować jako:
+
+* statyczny ciąg znaków dla wdrożeń z jedną domeną
+* obiekt do dynamicznego ustalania adresu dla każdego żądania spośród wielu dozwolonych hostów
+
+Jeśli w ciągu baseURL podasz ścieżkę, będzie ona miała pierwszeństwo przed ścieżką domyślną.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	baseURL: "https://example.com",
+})
+```
+
+Jeśli nie ustawisz go jawnie, system sprawdzi zmienną środowiskową `ENTRO_AUTH_URL`. Jeśli i ona nie jest ustawiona, adres zostanie wywnioskowany z przychodzącego żądania.
+
+<Callout type="warn">
+  Poleganie na wnioskowaniu adresu z żądania nie jest zalecane. Ze względów bezpieczeństwa i stabilności zawsze ustawiaj `baseURL` jawnie w konfiguracji albo przez zmienną środowiskową `ENTRO_AUTH_URL`.
+</Callout>
+
+### Dynamiczny base URL \[#dynamic-base-url]
+
+Użyj formy obiektowej, gdy twoja aplikacja jest dostępna pod wieloma domenami, np. we wdrożeniach podglądowych (preview), w środowiskach dla gałęzi albo na wielu hostach produkcyjnych. Entro Auth ustala host z nagłówka `Host`, a następnie z URL żądania, sprawdza go względem `allowedHosts` i na podstawie dopasowania buduje base URL dla danego żądania. Przekazane (forwarded) nagłówki hosta i protokołu są ignorowane, chyba że jawnie ustawisz `advanced.trustedProxyHeaders: true`.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: [
+			"myapp.com",
+			"www.myapp.com",
+			"*.vercel.app",
+		],
+		protocol: "https",
+		fallback: "https://myapp.com",
+	},
+})
+```
+
+* `allowedHosts`: Lista akceptowanych wzorców hostów. Obsługuje dokładne dopasowania (`myapp.com`), wildcardy (`*.vercel.app`, `preview-*.myapp.com`) i wildcardy portów (`localhost:*`). Wpisy są automatycznie dodawane do [`trustedOrigins`](#trustedorigins) (wpisy localhost dostają zarówno `http`, jak i `https`)
+* `protocol`: Protokół używany do budowania URL. `"http"`, `"https"` lub `"auto"` (domyślnie). `"auto"` używa `x-forwarded-proto` tylko wtedy, gdy `advanced.trustedProxyHeaders` ma wartość `true`, potem URL żądania, potem HTTP dla lokalnych hostów loopback, a w pozostałych przypadkach HTTPS. Wpływa też na flagę `Secure` pliku cookie: `"https"` → secure, `"http"` → bez secure, `"auto"` lub brak ustawienia → `NODE_ENV === "production"`. Możesz to nadpisać przez `advanced.useSecureCookies`
+* `fallback`: URL używany, gdy host żądania jest niedostępny albo przychodzący host nie pasuje. Bez niego nieustalone lub nieznane hosty powodują rzucenie błędu. Jego origin również jest dodawany do `trustedOrigins`
+
+<Callout type="warn">
+  Używaj `fallback` ostrożnie. Może ukryć błędną konfigurację wdrożenia lub proxy, która w przeciwnym razie od razu dałaby o sobie znać błędem.
+</Callout>
+
+Gdy włączone jest `crossSubDomainCookies`, domena plików cookie jest wyznaczana z ustalonego hosta żądania, chyba że jawnie ustawisz `domain`.
+
+Wzorce wdrożeń i kompletne przykłady znajdziesz w [przewodniku po dynamicznym base URL](/docs/guides/dynamic-base-url).
+
+## `basePath` \[#basepath]
+
+Bazowa ścieżka (base path) Entro Auth. Zwykle jest to ścieżka, pod którą zamontowane są trasy Entro Auth. Zostanie nadpisana, jeśli `baseURL` zawiera ścieżkę.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	basePath: "/api/auth",
+})
+```
+
+Domyślnie: `/api/auth`
+
+## `trustedOrigins` \[#trustedorigins]
+
+Domyślnie Entro Auth ufa base URL twojej aplikacji (czyli [`baseURL`](#baseurl)). Za pomocą tej opcji możesz wskazać dodatkowe zaufane originy (trusted origins). Wartością może być statyczna tablica originów, funkcja zwracająca originy dynamicznie albo wzorce z wildcardami, które pasują do wielu domen.
+
+### Statyczne originy \[#static-origins]
+
+Możesz podać statyczną tablicę originów:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	trustedOrigins: ["http://localhost:3000", "https://example.com"],
+})
+```
+
+### Dynamiczne originy \[#dynamic-origins]
+
+Możesz podać funkcję, która dynamicznie zwraca originy:
+
+```ts
+export const auth = entroAuth({
+	trustedOrigins: async (request) => {
+		// request is undefined at initialization and on some auth.api calls
+		if (!request) {
+			return ["https://my-frontend.com"];
+		}
+		// Dynamic logic based on the request
+		return ["https://dynamic-origin.com"];
+	}
+})
+```
+
+<Callout type="info">
+  Gdy `request` ma wartość `undefined`, zwracaj swoje domyślne zaufane originy. Entro Auth wywołuje funkcję bez żądania w tych przypadkach:
+
+  * **Podczas inicjalizacji.** Entro Auth wywołuje funkcję raz, przy starcie.
+  * **Przy bezpośrednim wywołaniu `auth.api` ze statycznym `baseURL`** (ciąg znaków albo brak ustawienia). Takie wywołania używają originów ustalonych podczas inicjalizacji.
+  * **Przy bezpośrednim wywołaniu `auth.api` z [dynamicznym `baseURL`](#dynamic-base-url)**, które nie przekazuje ani `request`, ani `headers` z `Host` lub `X-Forwarded-Host`. Wywołanie używa wtedy twojego URL `fallback`. Bez `fallback` wywołanie rzuca błąd.
+
+  W pozostałych przypadkach funkcja otrzymuje `Request`:
+
+  * **Żądanie do handlera auth.** Funkcja otrzymuje przychodzący `Request`.
+  * **Bezpośrednie wywołanie `auth.api` z dynamicznym `baseURL`.** Funkcja otrzymuje przekazany przez ciebie `request`. Jeśli zamiast tego przekażesz `headers`, Entro Auth zbuduje z nich `Request`. Nagłówki muszą zawierać `Host` albo `X-Forwarded-Host`, gdy włączone jest `advanced.trustedProxyHeaders`.
+  * **Bezpośrednie wywołanie `auth.api` ze statycznym `baseURL` do endpointu z własnym sprawdzaniem CSRF**, np. logowania i rejestracji e-mailem. To sprawdzenie może ponownie wywołać funkcję z przekazanym przez ciebie `request`.
+</Callout>
+
+### Obsługa wildcardów \[#wildcard-support]
+
+W zaufanych originach możesz używać wzorców z wildcardami:
+
+```ts
+export const auth = entroAuth({
+	trustedOrigins: [
+		"https://*.example.com", // trust all HTTPS subdomains of example.com
+		"http://*.dev.example.com" // trust all HTTP subdomains of dev.example.com
+	]
+})
+```
+
+#### Składnia wzorców \[#pattern-syntax]
+
+| Wzorzec | Opis                                                        |
+| ------- | ----------------------------------------------------------- |
+| `?`     | Pasuje do dokładnie jednego znaku (z wyjątkiem `/`)         |
+| `*`     | Pasuje do zera lub więcej znaków, nie przechodząc przez `/` |
+| `**`    | Pasuje do zera lub więcej znaków, łącznie z `/`             |
+
+#### Przykłady wzorców \[#pattern-examples]
+
+| Wzorzec                  | Pasuje                                                                                   | Nie pasuje                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `http://*.example.com`   | `http://api.example.com`<br />`http://app.example.com`<br />`http://api.app.example.com` | `https://api.example.com`<br />`http://example.com` |
+| `https://**.example.com` | `https://api.example.com`<br />`https://api.app.example.com`                             | `http://api.example.com`                            |
+| `https://example.com`    | `https://example.com`<br />`https://example.com/path`                                    | `https://api.example.com`<br />`http://example.com` |
+| `exp://192.168.*.*:*/**` | `exp://192.168.1.100:8081/path`<br />`exp://192.168.50.200:19000/auth/callback`          | `exp://10.0.0.29:8081/path`                         |
+| `myapp://`               | Wszystkie URL-e zaczynające się od `myapp://`                                            | -                                                   |
+
+<Callout type="info">
+  **Uwagi**
+
+  * Dla URL-i `http://` i `https://` wzorce dopasowują cały origin. Ścieżki i query stringi są ignorowane.
+  * Dla niestandardowych schematów (np. `exp://` lub `myapp://`) wzorzec z wildcardem dopasowuje host i ścieżkę osobno, a URL z danymi użytkownika (user info) nigdy nie pasuje. `myapp://*` ufa każdemu hostowi i każdej ścieżce `myapp://`. Wildcard schematu, taki jak `*://example.com`, nie pasuje do niestandardowych schematów. Wzorzec bez wildcardu dopasowuje schemat i authority: wpis bez hosta, taki jak `myapp://` lub `exp://`, ufa każdemu hostowi tego schematu, a wpis z hostem, taki jak `myapp://callback`, musi dokładnie pasować do tego hosta (więc nie spełnia go `myapp://callback.attacker.tld`).
+  * Separatorem jest `/` (ukośnik). Oznacza to, że `http://*.example.com` pasuje zarówno do `http://api.example.com`, jak i do `http://api.app.example.com`.
+  * Host z wildcardem złożony wyłącznie z cyfr, kropek i wildcardów, taki jak `192.168.*.*`, pasuje tylko do adresów IPv4 z tego zakresu.
+</Callout>
+
+## `secret` \[#secret]
+
+Sekret używany do szyfrowania, podpisywania i hashowania.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	secret: "your-secret-key",
+})
+```
+
+Domyślnie Entro Auth szuka następujących zmiennych środowiskowych:
+
+* `process.env.ENTRO_AUTH_SECRET`
+* `process.env.AUTH_SECRET`
+
+Jeśli żadna z nich nie jest ustawiona, Entro Auth używa wbudowanego sekretu domyślnego. Ten domyślny sekret jest akceptowany tylko poza środowiskiem produkcyjnym: gdy `NODE_ENV` ma wartość `production`, Entro Auth odmawia uruchomienia z nim i rzuca błąd z prośbą o ustawienie `ENTRO_AUTH_SECRET` lub przekazanie `secret`.
+
+Dobry sekret możesz wygenerować tym poleceniem:
+
+```bash
+openssl rand -base64 32
+```
+
+## `secrets` \[#secrets]
+
+Wersjonowane sekrety do niedestrukcyjnej rotacji sekretów w ramach tego samego formatu szyfrowania i przeznaczenia. Po ich ustawieniu zaszyfrowane dane używają formatu koperty (envelope), który zawiera wersję klucza. Dzięki temu możesz rotować sekrety bez unieważniania danych zaszyfrowanych dla danego przeznaczenia, dopóki ich klucz pozostaje w konfiguracji.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	secrets: [
+		{ version: 2, value: "new-secret-key" },
+		{ version: 1, value: "old-secret-key" },
+	],
+})
+```
+
+* Pierwszy wpis to **bieżący** klucz, używany do całego nowego szyfrowania.
+* Pozostałe wpisy służą **tylko do odszyfrowywania** (poprzednie rotacje).
+* Wersje są liczbami całkowitymi. Luki są dozwolone (np. `1, 3` po unieważnieniu wersji 2).
+
+Możesz to też ustawić przez zmienną środowiskową `ENTRO_AUTH_SECRETS`:
+
+```txt title=".env"
+ENTRO_AUTH_SECRETS=2:new-secret-base64,1:old-secret-base64
+```
+
+Gdy ustawione jest `secrets`, `secret` (w liczbie pojedynczej) służy tylko jako zapasowy klucz do odszyfrowywania starszych danych, które powstały przed wprowadzeniem formatu koperty, w ramach tego samego przeznaczenia szyfrowania. Podczas migracji obie opcje mogą współistnieć. Pozostawienie go nie chroni oczekujących plików cookie stanu OAuth lub SAML ani payloadów OAuth Proxy przy przejściu ze współdzielonych kluczy na klucze przypisane do przeznaczenia. Wymagania dotyczące przełączenia opisuje [dokumentacja bezpieczeństwa](/docs/reference/security#secret-rotation).
+
+## `database` \[#database]
+
+Konfiguracja bazy danych Entro Auth.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	database: {
+		dialect: "postgres",
+		type: "postgres",
+		casing: "camel"
+	},
+})
+```
+
+Entro Auth obsługuje różne konfiguracje baz danych, m.in. [PostgreSQL](/docs/adapters/postgresql), [MySQL](/docs/adapters/mysql) i [SQLite](/docs/adapters/sqlite).
+
+Więcej przeczytasz w dokumentacji [baz danych](/docs/concepts/database).
+
+## `secondaryStorage` \[#secondarystorage]
+
+Konfiguracja pamięci pomocniczej (secondary storage), w której przechowywane są dane sesji, rekordy weryfikacji i dane limitów żądań.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+	// ... other options
+    secondaryStorage: {
+    	// Your implementation here
+    },
+})
+```
+
+Więcej przeczytasz w dokumentacji [pamięci pomocniczej](/docs/concepts/database#secondary-storage).
+
+## `emailVerification` \[#emailverification]
+
+Konfiguracja weryfikacji adresu e-mail.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	emailVerification: {
+		sendVerificationEmail: async ({ user, url, token }) => {
+			// Send verification email to user
+		},
+		sendOnSignUp: true,
+		autoSignInAfterVerification: true,
+		expiresIn: 3600 // 1 hour
+	},
+})
+```
+
+* `sendVerificationEmail`: Funkcja wysyłająca e-mail weryfikacyjny
+* `sendOnSignUp`: Automatycznie wysyła e-mail weryfikacyjny po rejestracji. `true` zawsze wysyła, `false` nigdy nie wysyła, `undefined` działa zgodnie z `requireEmailVerification` (domyślnie: `undefined`)
+* `sendOnSignIn`: Automatycznie wysyła e-mail weryfikacyjny przy logowaniu, gdy adres e-mail użytkownika nie jest zweryfikowany (domyślnie: `false`)
+* `autoSignInAfterVerification`: Automatycznie loguje użytkownika po zweryfikowaniu adresu e-mail
+* `expiresIn`: Liczba sekund, przez którą token weryfikacyjny jest ważny (domyślnie: `3600` sekund)
+
+## `emailAndPassword` \[#emailandpassword]
+
+Konfiguracja uwierzytelniania e-mailem i hasłem.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	emailAndPassword: {
+		enabled: true,
+		disableSignUp: false,
+		requireEmailVerification: true,
+		minPasswordLength: 8,
+		maxPasswordLength: 128,
+		autoSignIn: true,
+		sendResetPassword: async ({ user, url, token }) => {
+			// Send reset password email
+		},
+		resetPasswordTokenExpiresIn: 3600, // 1 hour
+		password: {
+			hash: async (password) => {
+				// Custom password hashing
+				return hashedPassword;
+			},
+			verify: async ({ hash, password }) => {
+				// Custom password verification
+				return isValid;
+			}
+		}
+	},
+})
+```
+
+* `enabled`: Włącza uwierzytelnianie e-mailem i hasłem (domyślnie: `false`)
+* `disableSignUp`: Wyłącza rejestrację e-mailem i hasłem (domyślnie: `false`)
+* `requireEmailVerification`: Wymaga weryfikacji adresu e-mail, zanim będzie można utworzyć sesję
+* `minPasswordLength`: Minimalna długość hasła (domyślnie: `8`)
+* `maxPasswordLength`: Maksymalna długość hasła (domyślnie: `128`)
+* `autoSignIn`: Automatycznie loguje użytkownika po rejestracji
+* `sendResetPassword`: Funkcja wysyłająca e-mail do resetowania hasła
+* `onPasswordReset`: Callback wywoływany po zresetowaniu hasła użytkownika. Uruchamia się po zapisaniu nowego hasła oraz, gdy włączone jest `revokeSessionsOnPasswordReset`, po unieważnieniu sesji
+* `allowSetPassword`: Udostępnia `POST /set-password`, który ze świeżej sesji nadaje kontu bez hasła jego pierwsze hasło. Zobacz [Ustawianie hasła](/docs/concepts/users-accounts#set-password) (domyślnie: `false`)
+* `revokeSessionsOnPasswordReset`: Unieważnia wszystkie sesje użytkownika przy resetowaniu hasła. W przypadku sesji w bazie danych unieważnienie i zmiana hasła wykonują się w jednej transakcji, jeśli adapter ma włączone transakcje. Sesje w pamięci pomocniczej są usuwane po zatwierdzeniu transakcji, w miarę możliwości (best effort). Z wtyczką dostawcy OAuth unieważniane są też tokeny OAuth użytkownika. Ustaw na `false`, aby zachować pozostałe sesje (domyślnie: `true`)
+* `resetPasswordTokenExpiresIn`: Liczba sekund, przez którą token resetowania hasła jest ważny (domyślnie: `3600` sekund)
+* `onExistingUserSignUp`: Callback wywoływany, gdy ktoś rejestruje się adresem e-mail, który jest już zarejestrowany. Wywoływany tylko wtedy, gdy `requireEmailVerification` ma wartość `true` lub `autoSignIn` ma wartość `false` (domyślnie: `undefined`).
+* `customSyntheticUser`: Funkcja budująca własnego syntetycznego użytkownika na potrzeby ochrony przed enumeracją adresów e-mail. Użyj jej, gdy wtyczki dodają pola do tabeli użytkowników. Zobacz [ochronę przed enumeracją adresów e-mail](/docs/authentication/email-password#plugins-that-add-user-fields).
+* `password`: Własne funkcje hashowania i weryfikacji haseł
+
+## `socialProviders` \[#socialproviders]
+
+Konfiguracja dostawców logowania społecznościowego.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	socialProviders: {
+		google: {
+			clientId: "your-client-id",
+			clientSecret: "your-client-secret",
+			redirectURI: "https://example.com/api/auth/callback/google"
+		},
+		github: {
+			clientId: "your-client-id",
+			clientSecret: "your-client-secret",
+			redirectURI: "https://example.com/api/auth/callback/github"
+		}
+	},
+})
+```
+
+* `clientId`: OAuth client ID od dostawcy
+* `clientSecret`: OAuth client secret od dostawcy
+* `clientKey`: Klucz klienta (używany przez niektórych dostawców, np. TikTok, zamiast clientId) (opcjonalne)
+* `redirectURI`: Własny redirect URI dla callbacku OAuth (opcjonalne)
+* `scope`: Dodatkowe zakresy (scopes) OAuth, o które prosi aplikacja (opcjonalne)
+* `mapProfileToUser`: Własna funkcja mapująca profil od dostawcy na użytkownika (opcjonalne)
+* `getAccountFields`: Własna funkcja zwracająca wartości pól zadeklarowanych w `account.additionalFields`. Entro Auth zapisuje je na koncie dostawcy, gdy je tworzy lub łączy, i aktualizuje przy logowaniu, dopóki `account.updateAccountOnSignIn` nie ma wartości `false` (opcjonalne)
+* `disableSignUp`: Wyłącza rejestrację nowych użytkowników (opcjonalne)
+* `disableImplicitSignUp`: Wyłącza niejawną rejestrację nowych użytkowników (opcjonalne)
+* `overrideUserInfoOnSignIn`: Przy logowaniu nadpisuje dane użytkownika danymi od dostawcy (opcjonalne)
+* `requireEmailVerification`: Wymaga, aby adres e-mail od tego dostawcy był zweryfikowany, zanim zostanie utworzona sesja. Włączane osobno dla każdego dostawcy i niezależne od `emailAndPassword.requireEmailVerification`. Włączaj tylko dla dostawców, którzy zgłaszają wiarygodny sygnał `email_verified` (opcjonalne)
+* `prompt`: Wartość prompt używana w żądaniu kodu autoryzacji (`"select_account"`, `"consent"`, `"login"`, `"none"`, `"select_account consent"`) (opcjonalne)
+* `responseMode`: Używany tryb odpowiedzi (response mode) (`"query"`, `"form_post"`) (opcjonalne)
+* `getUserInfo`: Własna funkcja pobierająca dane użytkownika od dostawcy (opcjonalne)
+* `refreshAccessToken`: Własna funkcja odświeżająca token. Otrzymuje zapisany refresh token i zwraca nowe tokeny OAuth. (opcjonalne)
+* `verifyIdToken`: Własna funkcja weryfikująca ID token. Otrzymuje `(token, nonce?, ctx?)`, gdzie `ctx` to kontekst endpointu żądania (opcjonalny). Po ustawieniu zastępuje wbudowaną weryfikację dostawcy.
+* `disableIdTokenSignIn`: Wyłącza logowanie ID tokenem wysłanym z klienta (opcjonalne)
+* `disableDefaultScope`: Wyłącza domyślne zakresy dostawcy (opcjonalne)
+* `authorizationEndpoint`: Własny URL endpointu autoryzacji dla emulatorów, lokalnych serwerów OAuth lub środowisk sandbox (opcjonalne)
+* `tokenEndpoint`: Własny URL endpointu tokenów dla emulatorów, lokalnych serwerów OAuth lub środowisk sandbox (opcjonalne)
+* `userInfoEndpoint`: Własny URL endpointu user info dla emulatorów, lokalnych serwerów OAuth lub środowisk sandbox. Odczytują go tylko dostawcy, którzy pobierają profil z endpointu user info (opcjonalne)
+* `jwksEndpoint`: Własny URL endpointu JWKS dla emulatorów, lokalnych serwerów OAuth lub środowisk sandbox. Odczytują go tylko dostawcy, którzy weryfikują ID tokeny za pomocą zestawu kluczy (opcjonalne)
+* `refreshTokenEndpoint`: Własny URL endpointu odświeżania tokenów, tylko dla WeChat (opcjonalne)
+
+## `plugins` \[#plugins]
+
+Lista wtyczek Entro Auth.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { emailOTP } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+	plugins: [
+		emailOTP({
+			sendVerificationOTP: async ({ email, otp, type }) => {
+				// Send OTP to user's email
+			}
+		})
+	],
+})
+```
+
+## `user` \[#user]
+
+Opcje konfiguracji użytkownika.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	user: {
+		modelName: "users",
+		fields: {
+			email: "emailAddress",
+			name: "fullName"
+		},
+		additionalFields: {
+			customField: {
+				type: "string",
+			}
+		},
+		changeEmail: {
+			enabled: true,
+			sendChangeEmailConfirmation: async ({ user, newEmail, url, token }) => {
+				// Send change email confirmation to the old email
+			},
+			updateEmailWithoutVerification: false // Update email without verification if user is not verified
+		},
+		deleteUser: {
+			enabled: true,
+			sendDeleteAccountVerification: async ({ user, url, token }) => {
+				// Send delete account verification
+			},
+			beforeDelete: async (user) => {
+				// Perform actions before user deletion
+			},
+			afterDelete: async (user) => {
+				// Perform cleanup after user deletion
+			}
+		}
+	},
+})
+```
+
+* `modelName`: Nazwa modelu użytkownika (domyślnie: `"user"`)
+* `fields`: Mapuje pola na inne nazwy kolumn
+* `additionalFields`: Dodatkowe pola tabeli użytkowników
+* `imageValidator`: Standard Schema, który decyduje, jakie adresy może mieć zdjęcie profilowe. Zobacz [jakie adresy może mieć zdjęcie](/docs/concepts/users-accounts#which-addresses-a-picture-may-have).
+* `changeEmail`: Konfiguracja zmiany adresu e-mail
+* `deleteUser`: Konfiguracja usuwania użytkownika
+
+## `session` \[#session]
+
+Opcje konfiguracji sesji.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	session: {
+		modelName: "sessions",
+		fields: {
+			userId: "user_id"
+		},
+		expiresIn: 604800, // 7 days
+		updateAge: 86400, // 1 day
+		disableSessionRefresh: true, // Disable session refresh so that the session is not updated regardless of the `updateAge` option. (default: `false`)
+		additionalFields: { // Additional fields for the session table
+			customField: {
+				type: "string",
+			}
+		},
+		storeSessionInDatabase: true, // Store session in database when secondary storage is provided (default: `false`)
+		preserveSessionInDatabase: false, // Preserve session records in database when deleted from secondary storage (default: `false`)
+		cookieCache: {
+			enabled: true, // Enable caching session in cookie (default: `false`)	
+			maxAge: 300, // 5 minutes
+			strategy: "jwt"
+		}
+	},
+})
+```
+
+* `modelName`: Nazwa modelu sesji (domyślnie: `"session"`)
+* `fields`: Mapuje pola na inne nazwy kolumn
+* `expiresIn`: Czas wygaśnięcia tokenu sesji w sekundach (domyślnie: `604800` - 7 dni)
+* `updateAge`: Jak często sesja ma być odświeżana, w sekundach (domyślnie: `86400` - 1 dzień)
+* `additionalFields`: Dodatkowe pola tabeli sesji
+* `storeSessionInDatabase`: Zapisuje sesję w bazie danych, gdy skonfigurowana jest pamięć pomocnicza (domyślnie: `false`)
+* `preserveSessionInDatabase`: Zachowuje rekordy sesji w bazie danych po ich usunięciu z pamięci pomocniczej (domyślnie: `false`)
+* `cookieCache`: Włącza buforowanie sesji w pliku cookie
+
+## `account` \[#account]
+
+Opcje konfiguracji kont.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	account: {
+		modelName: "accounts",
+		fields: {
+			userId: "user_id"
+		},
+		encryptOAuthTokens: true, // Encrypt OAuth tokens before storing them in the database
+		storeStateStrategy: "database", // Store OAuth state payload in verification storage
+		storeAccountCookie: true, // Store provider account data after OAuth flow in an encrypted cookie (useful for database-less flows)
+		accountLinking: {
+			enabled: true,
+			trustedProviders: ["google", "github", "email-password"], // or async (request) => ["google", "github"]
+			allowDifferentEmails: false
+		}
+	},
+})
+```
+
+* `modelName`: Nazwa modelu konta
+* `fields`: Mapuje pola na inne nazwy kolumn
+
+### `encryptOAuthTokens` \[#encryptoauthtokens]
+
+Szyfruje tokeny OAuth twoim sekretem przed zapisaniem ich w bazie danych. Tokeny zapisane jawnym tekstem, zanim opcja została włączona, nadal są odczytywane. Ustaw ją na `false`, jeśli szyfrujesz je samodzielnie w `databaseHooks`. Domyślnie: `true`.
+
+### `updateAccountOnSignIn` \[#updateaccountonsignin]
+
+Jeśli opcja jest włączona (true), dane konta użytkownika (accessToken, idToken, refreshToken itd.)
+będą przy logowaniu aktualizowane najnowszymi danymi od dostawcy.
+
+### `storeStateStrategy` \[#storestatestrategy]
+
+Określa, gdzie przechowywane są dane stanu (state) OAuth w trakcie przepływu uwierzytelniania.
+
+* `"cookie"`: Przechowuje payload stanu w zaszyfrowanym pliku cookie. Dzięki temu stan OAuth nie wymaga przechowywania po stronie serwera, a początek przepływu nie wymaga zapisu do bazy danych.
+* `"database"`: Przechowuje payload stanu w magazynie/tabeli weryfikacji, przy rozpoczęciu przepływu ustawia podpisany plik cookie stanu, a w żądaniu callbacku OAuth sprawdza zapisany stan względem podpisanego pliku cookie wysłanego przez przeglądarkę.
+
+Domyślnie `"database"`, gdy skonfigurowana jest baza danych lub `secondaryStorage`, a `"cookie"` tylko wtedy, gdy nie ma żadnego z nich (konfiguracja w pełni bezstanowa). Z `secondaryStorage` stan OAuth jest tam zapisywany automatycznie; nie musisz już ustawiać tego ręcznie.
+
+Zaszyfrowany plik cookie to dane uwierzytelniające „w locie”, a nie trwały format przechowywania. Przy aktualizacji z wydania, które szyfrowało ten plik cookie bezpośrednio za pomocą `ENTRO_AUTH_SECRET`, do wydania, które wyprowadza klucz przypisany do przeznaczenia, zaktualizuj jednocześnie wszystkie węzły obsługujące tę samą bazę auth. Przepływy logowania OAuth, łączenia kont i logowania SAML opartego na plikach cookie, rozpoczęte przed przełączeniem, trzeba rozpocząć od nowa. Mieszane wersje mogą zwracać [`state_invalid`](/docs/reference/errors/state_invalid), a Entro Auth nie wraca do poprzedniego współdzielonego klucza.
+
+### `storeAccountCookie` \[#storeaccountcookie]
+
+Przechowuje dane konta dostawcy po przepływie OAuth w zaszyfrowanym pliku cookie. Przydaje się w przepływach bez bazy danych, w których materiał tokenów OAuth, taki jak tokeny dostępu, refresh tokeny, ID tokeny, zakresy i czas wygaśnięcia tokenów, musi być dostępny bez tabeli kont.
+
+* Domyślnie: `false`
+* Automatycznie ustawiane na `true`, jeśli nie podano bazy danych
+
+Plik cookie konta ma maksymalny czas życia pięciu minut i jest odświeżany, gdy Entro Auth zapisuje zaktualizowane dane konta dostawcy, np. po tym, jak `getAccessToken` lub `/refresh-token` odświeży tokeny dostawcy. Jeśli dzieje się to w kodzie po stronie serwera, przekaż zwrócony nagłówek `Set-Cookie` do przeglądarki, aby odświeżony plik cookie konta został zachowany.
+
+Przekaż `useAccountCookie: true` do `getAccessToken`, `refreshToken` lub `accountInfo`, gdy konto ma zostać wybrane na podstawie podpisanego pliku cookie. Te API wymagają jawnego `accountId` lub `useAccountCookie: true`; pominięcie obu selektorów jest nieprawidłowe.
+
+Entro Auth dzieli zbyt duże pliki cookie konta na części, ale przeglądarki i proxy mogą nadal narzucać limity łącznego rozmiaru plików cookie lub nagłówków. Dla dostawców wydających duże tokeny JWT oraz dla produkcyjnych przepływów, które potrzebują trwałego przechowywania tokenów, wybierz przechowywanie kont w bazie danych.
+
+Gdy ta opcja jest włączona, możesz odczytać odszyfrowany plik cookie konta w hookach lub middleware za pomocą `getAccountCookie` z `@entro314labs/entro-auth/cookies`:
+
+```ts
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { getAccountCookie } from "@entro314labs/entro-auth/cookies";
+
+const hook = createAuthMiddleware(async (ctx) => {
+	const account = await getAccountCookie(ctx);
+});
+```
+
+### `accountLinking` \[#accountlinking]
+
+Konfiguracja łączenia kont.
+
+* `enabled`: Włącza łączenie kont (domyślnie: `true`)
+* `disableImplicitLinking`: Wyłącza automatyczne łączenie kont przy logowaniu OAuth. Gdy ma wartość `true`, logowanie OAuth istniejącego użytkownika z tym samym adresem e-mail jest odrzucane z błędem `account_not_linked` zamiast niejawnego połączenia kont (nawet dla zweryfikowanych adresów e-mail lub `trustedProviders`). Nowi użytkownicy nadal mogą zarejestrować się przez OAuth, a uwierzytelnieni użytkownicy nadal mogą jawnie połączyć dostawców przez `linkSocial()`. (domyślnie: `false`)
+* `trustedProviders`: Lista zaufanych dostawców. Może to być statyczna tablica albo asynchroniczna funkcja, która zwraca dostawców dynamicznie na podstawie żądania (podobnie jak `trustedOrigins`)
+* `allowDifferentEmails`: Pozwala użytkownikom łączyć konta z różnymi adresami e-mail
+* `allowUnlinkingAll`: Pozwala użytkownikom odłączyć wszystkie konta
+* `updateUserInfoOnLink`: Przy łączeniu kopiuje profil od dostawcy (`name`, `image` i wszystkie pola z `mapProfileToUser`) do lokalnego użytkownika. Lokalne `email` i `emailVerified` nigdy nie są zmieniane. (domyślnie: `false`)
+
+## `verification` \[#verification]
+
+Opcje konfiguracji weryfikacji.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	secondaryStorage: {
+		// your Redis or KV implementation
+	},
+	verification: {
+		disableCleanup: false,
+		storeIdentifier: "hashed",
+		storeInDatabase: false
+	},
+})
+```
+
+* `modelName`: Nazwa modelu tabeli weryfikacji
+* `fields`: Mapuje pola na inne nazwy kolumn
+* `disableCleanup`: Wyłącza usuwanie wygasłych wierszy weryfikacji z bazy danych. Bez tej opcji wyszukiwanie weryfikacji, które trafi na wygasły wiersz, usuwa wygasłe wiersze dla tego identyfikatora. Raz na minutę na instancję serwera wyszukiwanie lub zużycie wartości jednorazowej usuwa też wszystkie wygasłe wiersze. Te usunięcia wykonują się po zatwierdzeniu otaczającej transakcji, więc inne wyszukiwanie w tej samej transakcji nadal może zwrócić wygasły wiersz. Wartość, której można użyć tylko raz, odczytuj za pomocą `consumeVerificationValue`.
+* `storeIdentifier`: Sposób przechowywania identyfikatorów weryfikacji, takich jak tokeny i klucze OTP. Obsługuje `"plain"`, `"hashed"` lub własną funkcję hashującą. Możesz też użyć `{ default, overrides }`, aby stosować różne strategie dla różnych prefiksów identyfikatorów.
+* `storeInDatabase`: Zapisuje rekordy weryfikacji w bazie danych nawet wtedy, gdy skonfigurowano `secondaryStorage`. Domyślnie `false`.
+
+Przy użyciu `storeIdentifier.overrides` identyfikatory Magic Link zaczynają się od `magic-link:`, a identyfikatory stanu OAuth i relay state SAML przechowywanych w bazie danych zaczynają się od `auth-state:`. Nadpisania (overrides) dopasowują te prefiksy, zanim identyfikator zostanie zapisany lub zahashowany. Prefiksy są używane w magazynie weryfikacji; token wysyłany w Magic Linku oraz state wysyłany do dostawcy OAuth lub dostawcy tożsamości SAML pozostają bez zmian.
+
+Własne funkcje hashujące dla `storeIdentifier` powinny hashować cały identyfikator, łącznie z prefiksem przeznaczenia. Usunięcie prefiksu może sprawić, że niepowiązane wartości weryfikacji będą współdzielić klucz w magazynie, co przerwie oczekujące logowania.
+
+Przed aktualizacją dostosuj nadpisania dotyczące tych przepływów do nowych prefiksów. Jeśli twoja integracja z magazynem bezpośrednio analizuje identyfikatory weryfikacji, uwzględnij tę samą zmianę. Serwery współdzielące magazyn weryfikacji aktualizuj jednocześnie. Wcześniej wydanych Magic Linków nie da się użyć, a logowania OAuth lub SAML korzystające ze stanu wygenerowanego przez Entro Auth trzeba rozpocząć od nowa, jeśli zaczęły się przed aktualizacją, niezależnie od tego, czy ich stan jest przechowywany w bazie danych, czy w pliku cookie. Nie jest wymagana zmiana schematu tabeli weryfikacji ani migracja istniejących użytkowników/kont.
+
+Jeśli skonfigurowano `secondaryStorage`, rekordy weryfikacji są domyślnie przechowywane właśnie tam. Dotyczy to przepływów korzystających ze wspólnej warstwy weryfikacji Entro Auth, w tym przepływów OTP i przepływów w stylu magic link.
+
+## `rateLimit` \[#ratelimit]
+
+Konfiguracja limitów żądań (rate limit).
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	rateLimit: {
+		enabled: true,
+		window: 10,
+		max: 100,
+		customRules: {
+			"/example/path": {
+				window: 10,
+				max: 100
+			}
+		},
+		storage: "memory",
+		modelName: "rateLimit"
+	}
+})
+```
+
+* `enabled`: Włącza limity żądań (domyślnie: `true` w środowisku produkcyjnym, `false` w środowisku deweloperskim)
+* `window`: Okno czasowe dla limitów żądań. Wartość podaje się w sekundach. (domyślnie: `10`)
+* `max`: Domyślna maksymalna liczba żądań dozwolonych w oknie. (domyślnie: `100`)
+* `customRules`: Własne reguły limitów żądań dla wybranych ścieżek.
+* `storage`: Konfiguracja przechowywania. Jeśli przekazano pamięć pomocniczą, dane limitów żądań będą przechowywane w pamięci pomocniczej. (opcje: `"memory", "database", "secondary-storage"`, domyślnie: `"memory"`)
+* `modelName`: Nazwa tabeli dla limitów żądań, jeśli do przechowywania używana jest baza danych. (domyślnie: `"rateLimit"`)
+
+## `advanced` \[#advanced]
+
+Zaawansowane opcje konfiguracji.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	advanced: {
+		ipAddress: {
+			ipAddressHeaders: ["cf-connecting-ip"],
+			disableIpTracking: false
+		},
+		useSecureCookies: true,
+		disableCSRFCheck: false,
+		disableOriginCheck: false,
+		crossSubDomainCookies: {
+			enabled: true,
+			additionalCookies: ["custom_cookie"],
+			domain: "example.com"
+		},
+		cookies: {
+			session_token: {
+				name: "custom_session_token",
+				attributes: {
+					httpOnly: true,
+					secure: true
+				}
+			}
+		},
+		defaultCookieAttributes: {
+			httpOnly: true,
+			secure: true
+		},
+		// OAuth state configuration has been moved to account option
+		// Use account.storeStateStrategy and account.skipStateCookieCheck instead
+		cookiePrefix: "myapp",
+		database: {
+			// Use your own custom ID generator,
+			// disable generating IDS so your database will generate them,
+			// or use "serial" to use your database's auto-incrementing ID, or "uuid" to use a random UUID.
+			generateId: (((options: {
+				model: LiteralUnion<Models, string>;
+				size?: number;
+			}) => {
+				return "my-super-unique-id";
+			})) | false | "serial" | "uuid",
+			defaultFindManyLimit: 100,
+			joins: false,
+			validateSchema: true,
+		},
+		backgroundTasks: {
+			handler: (promise) => { /* e.g. waitUntil(promise) */ }
+		},
+		skipTrailingSlashes: true
+	},
+})
+```
+
+* `ipAddress`: Konfiguracja adresów IP na potrzeby limitów żądań i śledzenia sesji
+  * `disableIpTracking`: Wyłącza śledzenie adresów IP. Wyłącza to również wbudowany limit żądań dla żądań HTTP.
+  * `ipAddressHeaders`: Nazwy nagłówków, z których odczytywany jest adres IP klienta. Używany jest pierwszy nagłówek z prawidłowym adresem. Domyślnie `["x-forwarded-for"]`. Wymieniaj tylko nagłówki, które twoje proxy lub kod serwera ustawia przy każdym żądaniu. Nagłówek musi zastępować każdą wartość wysłaną przez klienta. Jeśli twoje proxy zamiast tego dopisują wartości do nagłówka, wymień je w `trustedProxies`. Zobacz [Adres IP połączenia](/docs/concepts/rate-limit#connecting-ip-address).
+  * `trustedProxies`: Adresy IP lub zakresy CIDR twoich reverse proxy. Entro Auth odczytuje przekazane adresy od prawej do lewej. Pomija te proxy i jako IP klienta używa pierwszego innego adresu.
+* `useSecureCookies`: Domyślnie pliki cookie są bezpieczne (secure) w środowiskach produkcyjnych. Ustaw na `true`, aby wymusić atrybut `Secure` plików cookie we wszystkich środowiskach.
+* `disableCSRFCheck`: Wyłącza całą ochronę CSRF, w tym walidację nagłówka origin i sprawdzanie Fetch Metadata (⚠️ ryzyko bezpieczeństwa)
+* `disableOriginCheck`: Wyłącza walidację URL dla `callbackURL`, `redirectTo` i innych adresów przekierowań (⚠️ ryzyko bezpieczeństwa)
+* `crossSubDomainCookies`: Konfiguruje współdzielenie plików cookie między subdomenami
+* `cookies`: Dostosowuje nazwy i atrybuty plików cookie
+* `defaultCookieAttributes`: Domyślne atrybuty wszystkich plików cookie
+* `cookiePrefix`: Prefiks plików cookie
+* `database`: Opcje konfiguracji bazy danych
+* `backgroundTasks`: Konfiguruje obsługę zadań w tle dla odroczonych operacji
+* `skipTrailingSlashes`: Pomija walidację końcowego ukośnika przy dopasowywaniu tras. (domyślnie: `false`)
+* Opcje konfiguracji stanu OAuth (`storeStateStrategy`, `skipStateCookieCheck`) są teraz częścią opcji `account`
+
+<h3 id="advanced-database"><code>database</code></h3>
+
+Ustaw własne strategie generowania ID, zapytań findMany i joinów w bazie danych.
+
+* `generateId`: Określa, jak generowane są ID rekordów. Przyjmuje własną funkcję, `false`, `"serial"` lub `"uuid"` (domyślnie: [losowy ciąg base62](https://github.com/entro314-labs/entro-auth/blob/main/packages/core/src/utils/id.ts)). Więcej informacji znajdziesz w [dokumentacji bazy danych](/docs/concepts/database#id-generation).
+* `defaultFindManyLimit`: Domyślna maksymalna liczba rekordów zwracanych przez metodę adaptera `findMany`. (domyślnie: `100`)
+* `joins`: Włącza joiny w bazie danych dla adapterów, które je obsługują. Gdy są wyłączone (domyślnie), powiązane dane są pobierane osobnymi zapytaniami. Więcej informacji znajdziesz w [dokumentacji bazy danych](/docs/concepts/database#joins). (domyślnie: `false`)
+* `validateSchema`: Przed pierwszym żądaniem porównuje schemat z tabelami, do których zapisuje Entro Auth, i zgłasza każdą różnicę wraz ze sposobem jej poprawienia. Więcej informacji znajdziesz w [dokumentacji bazy danych](/docs/concepts/database#schema-validation). (domyślnie: `true` poza środowiskiem produkcyjnym)
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+	advanced: {
+		database: {
+			generateId: "uuid",
+			defaultFindManyLimit: 50,
+			joins: true,
+		},
+	},
+});
+```
+
+### `backgroundTasks` \[#backgroundtasks]
+
+Konfiguruje obsługę zadań w tle dla odroczonych operacji. Zadania w tle pozwalają wykonywać operacje niekrytyczne (takie jak sprzątanie, analityka, ochrona przed atakami czasowymi czy aktualizacja liczników limitów żądań) już po wysłaniu odpowiedzi. Może to znacznie skrócić czas odpowiedzi na platformach serverless.
+
+Przykłady to `waitUntil` z `@vercel/functions` na Vercelu albo `waitUntil` z `cloudflare:workers` w Cloudflare Workers. Szczegóły znajdziesz w przykładach poniżej.
+
+<Callout type="warn">
+  Włączenie tej opcji wprowadza spójność ostateczną (eventual consistency): odpowiedź zwraca optymistyczne dane, zanim baza danych zostanie zaktualizowana. Włączaj ją tylko wtedy, gdy twoja aplikacja akceptuje ten kompromis w zamian za mniejsze opóźnienia.
+</Callout>
+
+<Tabs items={["Vercel", "Cloudflare Workers"]}>
+  <Tab value="Vercel">
+    ```ts
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { waitUntil } from "@vercel/functions";
+
+    export const auth = entroAuth({
+      advanced: {
+        backgroundTasks: {
+          handler: waitUntil,
+        },
+      },
+    });
+    ```
+  </Tab>
+
+  <Tab value="Cloudflare Workers">
+    ```ts
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { waitUntil } from "cloudflare:workers";
+
+    export const auth = entroAuth({
+      advanced: {
+        backgroundTasks: {
+          handler: waitUntil,
+        },
+      },
+    });
+    ```
+  </Tab>
+</Tabs>
+
+## `logger` \[#logger]
+
+Konfiguracja loggera Entro Auth.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	logger: {
+		disabled: false,
+		disableColors: false,
+		level: "warn",
+		log: (level, message, ...args) => {
+			// Custom logging implementation
+			console.log(`[${level}] ${message}`, ...args);
+		}
+	}
+})
+```
+
+Konfiguracja loggera pozwala dostosować sposób, w jaki Entro Auth zapisuje logi. Obsługuje następujące opcje:
+
+* `disabled`: Wyłącza wszystkie logi, gdy ma wartość `true` (domyślnie: `false`)
+* `disableColors`: Wyłącza kolory w domyślnej implementacji loggera (domyślnie: zależnie od obsługi kolorów w terminalu)
+* `level`: Minimalny wyświetlany poziom logów (domyślnie: `"warn"`)
+  * `"debug"`: Pokazuje wszystkie logi, w tym informacje debugowania
+  * `"info"`: Pokazuje wszystkie logi z wyjątkiem informacji debugowania
+  * `"warn"`: Pokazuje ostrzeżenia i błędy
+  * `"error"`: Pokazuje tylko błędy
+* `log`: Własna funkcja logująca, która otrzymuje:
+  * `level`: Poziom logu
+  * `message`: Treść logu
+  * `...args`: Dodatkowe argumenty przekazane do loggera
+
+Przykład z własną obsługą logów:
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	logger: {
+		level: "info",
+		log: (level, message, ...args) => {
+			// Send logs to a custom logging service
+			myLoggingService.log({
+				level,
+				message,
+				metadata: args,
+				timestamp: new Date().toISOString()
+			});
+		}
+	}
+})
+```
+
+## `databaseHooks` \[#databasehooks]
+
+Hooki cyklu życia bazy danych dla podstawowych operacji.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	databaseHooks: {
+		user: {
+			create: {
+				before: async (user) => {
+					// Modify user data before creation
+					return { data: { ...user, customField: "value" } };
+				},
+				after: async (user) => {
+					// Perform actions after user creation
+				}
+			},
+			update: {
+				before: async (userData) => {
+					// Modify user data before update
+					return { data: { ...userData, updatedAt: new Date() } };
+				},
+				after: async (user) => {
+					// Perform actions after user update
+				}
+			}
+		},
+		session: {
+			// Session hooks
+		},
+		account: {
+			// Account hooks
+		},
+		verification: {
+			// Verification hooks
+		}
+	},
+})
+```
+
+## `onAPIError` \[#onapierror]
+
+Konfiguracja obsługi błędów API.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	onAPIError: {
+		throw: true,
+		onError: (error, ctx) => {
+			// Custom error handling
+			console.error("Auth error:", error);
+		},
+		errorURL: "/auth/error",
+		customizeDefaultErrorPage: {
+			colors: {
+				background: "#ffffff",
+				foreground: "#000000",
+				primary: "#0070f3",
+				primaryForeground: "#ffffff",
+				mutedForeground: "#666666",
+				border: "#e0e0e0",
+				destructive: "#ef4444",
+				titleBorder: "#0070f3",
+				titleColor: "#000000",
+				gridColor: "#f0f0f0",
+				cardBackground: "#ffffff",
+				cornerBorder: "#0070f3"
+			},
+			size: {
+				radiusSm: "0.25rem",
+				radiusMd: "0.5rem",
+				radiusLg: "1rem",
+				textSm: "0.875rem",
+				text2xl: "1.5rem",
+				text4xl: "2.25rem",
+				text6xl: "3.75rem"
+			},
+			font: {
+				defaultFamily: "system-ui, sans-serif",
+				monoFamily: "monospace"
+			},
+			disableTitleBorder: false,
+			disableCornerDecorations: false,
+			disableBackgroundGrid: false
+		}
+	},
+})
+```
+
+* `throw`: Rzuca błąd w razie błędu API (domyślnie: `false`)
+* `onError`: Własny handler błędów
+* `errorURL`: URL, na który następuje przekierowanie w razie błędu (domyślnie: `/api/auth/error`)
+* `customizeDefaultErrorPage`: Konfiguruje domyślną stronę błędu udostępnianą przez Entro Auth. Uruchom serwer deweloperski i przejdź do `/api/auth/error`, aby zobaczyć stronę błędu.
+  * `colors`: Dostosowuje schemat kolorów strony błędu
+    * `background`: Kolor tła
+    * `foreground`: Kolor pierwszego planu/tekstu
+    * `primary`: Główny kolor akcentu
+    * `primaryForeground`: Kolor tekstu na tle w kolorze głównym
+    * `mutedForeground`: Kolor wyciszonego tekstu
+    * `border`: Kolor obramowania
+    * `destructive`: Kolor błędów/akcji destrukcyjnych
+    * `titleBorder`: Kolor obramowania tytułu
+    * `titleColor`: Kolor tekstu tytułu
+    * `gridColor`: Kolor siatki w tle
+    * `cardBackground`: Kolor tła karty
+    * `cornerBorder`: Kolor obramowania ozdobnych narożników
+  * `size`: Dostosowuje rozmiary i odstępy
+    * `radiusSm`: Mały promień zaokrąglenia
+    * `radiusMd`: Średni promień zaokrąglenia
+    * `radiusLg`: Duży promień zaokrąglenia
+    * `textSm`: Mały rozmiar tekstu
+    * `text2xl`: Rozmiar tekstu 2xl
+    * `text4xl`: Rozmiar tekstu 4xl
+    * `text6xl`: Rozmiar tekstu 6xl
+  * `font`: Dostosowuje rodziny czcionek
+    * `defaultFamily`: Domyślna rodzina czcionek
+    * `monoFamily`: Rodzina czcionek o stałej szerokości
+  * `disableTitleBorder`: Wyłącza obramowanie wokół tytułu (domyślnie: `false`)
+  * `disableCornerDecorations`: Wyłącza ozdobne narożniki (domyślnie: `false`)
+  * `disableBackgroundGrid`: Wyłącza wzór siatki w tle (domyślnie: `false`)
+
+## `hooks` \[#hooks]
+
+Hooki cyklu życia żądania.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+	hooks: {
+		before: createAuthMiddleware(async (ctx) => {
+			// Execute before processing the request
+			console.log("Request path:", ctx.path);
+		}),
+		after: createAuthMiddleware(async (ctx) => {
+			// Execute after processing the request
+			console.log("Response:", ctx.context.returned);
+		})
+	},
+})
+```
+
+Więcej szczegółów i przykładów znajdziesz w [dokumentacji hooków](/docs/concepts/hooks).
+
+## `disabledPaths` \[#disabledpaths]
+
+Wyłącza wybrane ścieżki auth.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+export const auth = entroAuth({
+	disabledPaths: ["/sign-up/email", "/sign-in/email"],
+})
+```

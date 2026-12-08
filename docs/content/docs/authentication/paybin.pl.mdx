@@ -1,0 +1,99 @@
+---
+icon: authenticationPaybin
+title: Paybin
+description: Konfiguracja i użycie dostawcy Paybin.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Paybin \[#get-your-paybin-credentials]
+
+    Aby korzystać z logowania przez Paybin, utwórz klienta OAuth 2.0 w aplikacji Paybin Portfolio.
+
+    1. Zaloguj się do [Paybin Portfolio](https://portfolio.paybin.io)
+
+    2. Przejdź do sekcji Developer Settings lub OAuth Applications
+
+    3. Kliknij „Create OAuth Application” lub „New Application”
+
+    4. Wypełnij wymagane pola:
+       * **Application Name**: nazwa wyświetlana użytkownikom podczas autoryzacji
+       * **Redirect URIs**: w środowisku lokalnym ustaw `http://localhost:3000/api/auth/callback/paybin`. W środowisku produkcyjnym ustaw `https://yourdomain.com/api/auth/callback/paybin`. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj redirect URI.
+
+    5. Po utworzeniu aplikacji skopiuj Client ID i Client Secret do zmiennych środowiskowych. Przechowuj te dane uwierzytelniające w bezpiecznym miejscu.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            paybin: { // [!code highlight]
+                clientId: process.env.PAYBIN_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.PAYBIN_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Paybin \[#sign-in-with-paybin]
+
+    Aby zalogować się przez Paybin, użyj funkcji `signIn.social` udostępnianej przez klienta i ustaw `provider` na `paybin`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient = createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "paybin"
+        })
+    }
+    ```
+  </Step>
+</Steps>
+
+## Dodatkowa konfiguracja \[#additional-configuration]
+
+### Zakresy \[#scopes]
+
+Domyślnie dostawca Paybin żąda następujących zakresów (scopes): `openid`, `email` i `profile`. Możesz dostosować zakresy do potrzeb swojej aplikacji.
+
+Pełną listę dostępnych zakresów wraz z opisami znajdziesz w [dokumentacji zakresów OIDC Paybin](https://developers.paybin.io/knowledge-center/oidc#available-scopes).
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    socialProviders: {
+        paybin: {
+            clientId: process.env.PAYBIN_CLIENT_ID as string,
+            clientSecret: process.env.PAYBIN_CLIENT_SECRET as string,
+            scope: ["openid", "email", "profile", "phone"], // [!code highlight]
+        },
+    },
+})
+```
+
+### Mapowanie profilu użytkownika \[#user-profile-mapping]
+
+Użyj [`mapProfileToUser`](/docs/concepts/oauth#mapprofiletouser), aby dostosować pola profilu.
+
+### Logowanie za pomocą ID tokenu \[#id-token-sign-in]
+
+Jeśli używasz własnej funkcji `verifyIdToken` z domyślnym `getUserInfo`, przekaż zarówno ID token, jak i token dostępu.
+
+```ts title="auth-client.ts"
+await authClient.signIn.social({
+    provider: "paybin",
+    idToken: {
+        token: idToken,
+        accessToken, // [!code highlight]
+    },
+})
+```

@@ -1,0 +1,80 @@
+---
+icon: authenticationGitLab
+title: GitLab
+description: Ρύθμιση και χρήση του παρόχου GitLab.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων GitLab \[#get-your-gitlab-credentials]
+
+    Για τη σύνδεση μέσω GitLab χρειάζεστε ένα client ID και ένα client secret. [Τεκμηρίωση OAuth του GitLab](https://docs.gitlab.com/ee/api/oauth2.html).
+
+    Για τοπική ανάπτυξη, ορίστε το redirect URL σε `http://localhost:3000/api/auth/callback/gitlab`. Σε παραγωγή, ορίστε το στο URL της εφαρμογής σας. Αν αλλάξετε το base path των routes ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URL.
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            gitlab: { // [!code highlight]
+                clientId: process.env.GITLAB_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.GITLAB_CLIENT_SECRET as string, // [!code highlight]
+                issuer: process.env.GITLAB_ISSUER as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    #### Επιλογές ρύθμισης \[#configuration-options]
+
+    * `clientId`: Το Client ID της εφαρμογής σας στο GitLab
+    * `clientSecret`: Το Client Secret της εφαρμογής σας στο GitLab
+    * `issuer`: (Προαιρετικό) Το URL του instance GitLab σας. Χρησιμοποιήστε το για αυτοφιλοξενούμενους (self-hosted) διακομιστές GitLab.
+      * Προεπιλογή: `"https://gitlab.com"` (GitLab.com)
+      * Παράδειγμα: `"https://gitlab.company.com"`
+
+    <Callout type="info">
+      Η επιλογή `issuer` είναι χρήσιμη όταν χρησιμοποιείτε αυτοφιλοξενούμενο instance του GitLab. Αν χρησιμοποιείτε το GitLab.com, μπορείτε να την παραλείψετε, αφού η προεπιλεγμένη τιμή της είναι `https://gitlab.com`.
+    </Callout>
+
+    #### Παράδειγμα με αυτοφιλοξενούμενο GitLab \[#example-with-self-hosted-gitlab]
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        socialProviders: {
+            gitlab: {
+                clientId: process.env.GITLAB_CLIENT_ID as string,
+                clientSecret: process.env.GITLAB_CLIENT_SECRET as string,
+                issuer: "https://gitlab.company.com", // Your self-hosted GitLab URL // [!code highlight]
+            },
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Σύνδεση μέσω GitLab \[#sign-in-with-gitlab]
+
+    Για να συνδεθείτε μέσω GitLab, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+    * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `gitlab`.
+
+    ```ts title="auth-client.ts"  
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "gitlab"
+        })
+    }
+    ```
+  </Step>
+</Steps>

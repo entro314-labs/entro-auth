@@ -1,0 +1,240 @@
+---
+icon: authenticationApple
+title: Apple
+description: Ρύθμιση και χρήση του παρόχου Apple.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων OAuth \[#get-your-oauth-credentials]
+
+    Για τη σύνδεση μέσω Apple χρειάζεστε ένα client ID, ένα Team ID, ένα Key ID και ένα ιδιωτικό κλειδί. Μπορείτε να τα πάρετε από το [Apple Developer Portal](https://developer.apple.com/account/resources/authkeys/list) και στη συνέχεια να τα χρησιμοποιήσετε για να δημιουργήσετε το JWT του client secret.
+
+    Χρειάζεστε ενεργό **Apple Developer account** για να έχετε πρόσβαση στο developer portal και να δημιουργήσετε αυτά τα διαπιστευτήρια.
+
+    Πριν δημιουργήσετε οτιδήποτε, ελέγξτε δύο πράγματα:
+
+    * **Την ομάδα.** Το App ID, το Services ID και το κλειδί πρέπει να ανήκουν όλα στην ομάδα στην οποία ανήκει το bundle ID της εφαρμογής σας. Αν ο λογαριασμός σας στην Apple είναι μέλος σε περισσότερες ομάδες, επιλέξτε πρώτα αυτή την ομάδα από το μενού ομάδων του portal. Ένα Services ID ή κλειδί που δημιουργήθηκε σε άλλη ομάδα αποτυγχάνει κατά τη σύνδεση.
+    * **Το κλειδί.** Ένα αρχείο `.p8` δεν δείχνει τι είδους κλειδί είναι. Ένα κλειδί API του App Store Connect, ένα κλειδί APNs και ένα κλειδί Sign in with Apple φαίνονται ίδια στον δίσκο. Μόνο η σελίδα **Keys** του portal τα ξεχωρίζει, γι' αυτό μην επαναχρησιμοποιήσετε ένα `.p8` που ήδη έχετε, εκτός αν αυτή η σελίδα δείχνει ότι έχει ενεργοποιημένο το Sign in with Apple.
+
+    Ακολουθήστε τα παρακάτω βήματα για να ρυθμίσετε το App ID και το Service ID και να δημιουργήσετε το κλειδί που χρειάζεται για το client secret:
+
+    1. **Μεταβείτε στο Certificates, Identifiers & Profiles:**
+       Στο Apple Developer Portal, μεταβείτε στην ενότητα «Certificates, Identifiers & Profiles».
+
+    2. **Δημιουργήστε ένα App ID:**
+       * Μεταβείτε στην καρτέλα `Identifiers`.
+       * Κάντε κλικ στο εικονίδιο `+` δίπλα στο Identifiers.
+       * Επιλέξτε `App IDs` και κάντε κλικ στο `Continue`.
+       * Επιλέξτε `App` ως τύπο και κάντε κλικ στο `Continue`.
+       * **Description:** Εισαγάγετε ένα όνομα για την εφαρμογή σας (π.χ. «My Awesome App»). Αυτό το όνομα μπορεί να εμφανίζεται στους χρήστες όταν συνδέονται.
+       * **Bundle ID:** Ορίστε ένα bundle ID. Η προτεινόμενη μορφή είναι ένα αντεστραμμένο όνομα τομέα (π.χ. `com.yourcompany.yourapp`). Μια κατάληξη όπως `.ai` (για app identifier) βοηθά στην οργάνωση, αλλά δεν είναι υποχρεωτική (π.χ. `com.yourcompany.yourapp.ai`).
+       * Κάντε κύλιση προς τα κάτω στο **Capabilities**. Επιλέξτε το πλαίσιο `Sign In with Apple`.
+       * Κάντε κλικ στο `Continue` και μετά στο `Register`.
+
+    3. **Δημιουργήστε ένα Service ID:**
+       * Επιστρέψτε στην καρτέλα `Identifiers`.
+       * Κάντε κλικ στο εικονίδιο `+`.
+       * Επιλέξτε `Service IDs` και κάντε κλικ στο `Continue`.
+       * **Description:** Εισαγάγετε μια περιγραφή για αυτή την υπηρεσία (π.χ. ξανά το όνομα της εφαρμογής σας).
+       * **Identifier:** Ορίστε ένα μοναδικό αναγνωριστικό για την υπηρεσία. Χρησιμοποιήστε μορφή αντεστραμμένου τομέα, διαφορετική από το App ID (π.χ. `com.yourcompany.yourapp.si`, όπου το `.si` σημαίνει service identifier· αυτό είναι για δική σας οργάνωση και δεν είναι υποχρεωτικό). **Αυτό το Service ID θα είναι το `clientId` σας.**
+       * Κάντε κλικ στο `Continue` και μετά στο `Register`.
+
+    4. **Ρυθμίστε το Service ID:**
+       * Βρείτε το Service ID που μόλις δημιουργήσατε στη λίστα `Identifiers` και κάντε κλικ σε αυτό.
+       * Επιλέξτε τη δυνατότητα `Sign In with Apple` και κάντε κλικ στο `Configure`.
+       * Στο **Primary App ID**, επιλέξτε το App ID που δημιουργήσατε νωρίτερα (π.χ. `com.yourcompany.yourapp.ai`). Το Sign In with Apple πρέπει να είναι ενεργοποιημένο για το Service ID με ένα primary App ID, πριν το portal σας επιτρέψει να αποθηκεύσετε domains και return URLs.
+       * Στο **Domains and Subdomains**, καταχωρίστε όλα τα root domains που θα χρησιμοποιήσετε για το Sign In with Apple (π.χ. `example.com`, `anotherdomain.com`).
+       * Στο **Return URLs**, εισαγάγετε το callback URL. `https://yourdomain.com/api/auth/callback/apple`. Προσθέστε όλα τα return URLs που χρειάζεστε.
+       * Προσθέστε κάθε host στον οποίο θα κάνετε δοκιμές, όχι μόνο τον host παραγωγής: ένα staging domain ή το domain ενός HTTPS tunnel που χρησιμοποιείτε κατά την ανάπτυξη. Η Apple δεν δέχεται το `localhost` και το απλό HTTP.
+       * Κάντε κλικ στο `Next` και μετά στο `Done`.
+       * Κάντε κλικ στο `Continue` και μετά στο `Save`.
+
+    5. **Δημιουργήστε ένα Client Secret Key:**
+       * Μεταβείτε στην καρτέλα `Keys`.
+       * Κάντε κλικ στο εικονίδιο `+` για να δημιουργήσετε νέο κλειδί.
+       * **Key Name:** Εισαγάγετε ένα όνομα για το κλειδί (π.χ. «Sign In with Apple Key»).
+       * Κάντε κύλιση προς τα κάτω και επιλέξτε το πλαίσιο `Sign In with Apple`.
+       * Κάντε κλικ στο κουμπί `Configure` δίπλα στο `Sign In with Apple`.
+       * Επιλέξτε το **Primary App ID** που δημιουργήσατε νωρίτερα.
+       * Κάντε κλικ στο `Save`, μετά στο `Continue` και μετά στο `Register`.
+       * **Κατεβάστε το κλειδί:** Κατεβάστε αμέσως το αρχείο κλειδιού `.p8`. **Το αρχείο αυτό μπορεί να ληφθεί μόνο μία φορά.** Σημειώστε το Key ID (διαθέσιμο στη σελίδα Keys μετά τη δημιουργία) και το Team ID σας (διαθέσιμο στις ρυθμίσεις του Apple Developer Account σας).
+       * Αποθηκεύστε το αρχείο `.p8` έξω από το repository σας, με δικαίωμα ανάγνωσης μόνο για εσάς (για παράδειγμα `chmod 600 AuthKey_<KEY_ID>.p8`), και κρατήστε ένα αντίγραφο στον secret manager σας. Μην το κάνετε ποτέ commit.
+
+    6. **Δημιουργήστε το Client Secret (JWT):**
+       Η Apple απαιτεί ένα JSON Web Token (JWT) που δημιουργείται δυναμικά με το κλειδί `.p8` που κατεβάσατε, το Key ID και το Team ID σας. Αυτό το JWT χρησιμεύει ως το `clientSecret` σας.
+
+       Δώστε στο Entro Auth το κλειδί, το Key ID και το Team ID ως `signingKey`, όπως στο [παράδειγμα παρακάτω](#configure-the-provider), και θα υπογράφει μόνο του το client secret. Μπορείτε επίσης να το δημιουργήσετε χειροκίνητα ακολουθώντας την [τεκμηρίωση της Apple](https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret) και να περάσετε το JWT που δημιουργήθηκε ως `clientSecret`.
+
+       **Σημείωση:** Η Apple απορρίπτει JWT client secrets που λήγουν περισσότερο από 15.777.000 δευτερόλεπτα (έξι μήνες) στο μέλλον. Με το `signingKey` υπογράφεται νέο secret πριν λήξει το προηγούμενο· ένα `clientSecret` που δημιουργήσατε μόνοι σας πρέπει να αντικατασταθεί πριν λήξει.
+  </Step>
+
+  <Step>
+    Η υλοποίηση OAuth της Apple απαιτεί ως `clientSecret` ένα JWT (JSON Web Token) αντί για ένα κοινόχρηστο secret string.
+
+    Σύμφωνα με την [τεκμηρίωση της Apple](https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret), αυτά τα JWT:
+
+    * Δεν μπορούν να λήγουν περισσότερο από 15.777.000 δευτερόλεπτα (έξι μήνες) στο μέλλον
+    * Πρέπει να είναι κρυπτογραφικά υπογεγραμμένα με το ιδιωτικό σας κλειδί
+
+    Με το `signingKey` (παρακάτω), το Entro Auth υπογράφει αυτό το JWT για εσάς, οπότε δεν χρειάζεται επιπλέον πακέτο. Εγκαταστήστε μια βιβλιοθήκη JWT, όπως το `jose`, μόνο αν υπογράφετε το secret μόνοι σας και το περνάτε ως `clientSecret`.
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, προσθέστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    Πρέπει επίσης να προσθέσετε το `https://appleid.apple.com` στον πίνακα `trustedOrigins` στις ρυθμίσεις του instance ελέγχου ταυτότητας, ώστε να επιτρέπεται η επικοινωνία με τους διακομιστές ελέγχου ταυτότητας της Apple.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            apple: { // [!code highlight]
+                clientId: process.env.APPLE_CLIENT_ID as string, // [!code highlight]
+                // Entro Auth signs the client secret from the key, and signs
+                // a new one before the last one ends.
+                signingKey: { // [!code highlight]
+                    teamId: process.env.APPLE_TEAM_ID as string, // [!code highlight]
+                    keyId: process.env.APPLE_KEY_ID as string, // [!code highlight]
+                    privateKey: process.env.APPLE_PRIVATE_KEY as string, // the contents of the .p8 file // [!code highlight]
+                }, // [!code highlight]
+                // Optional: makes the bundle ID the only accepted ID-token audience.
+                // To accept both, see "Native apps and the ID token audience" below.
+                appBundleIdentifier: process.env.APPLE_APP_BUNDLE_IDENTIFIER as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+        // Add appleid.apple.com to trustedOrigins for Sign In with Apple flows
+        trustedOrigins: ["https://appleid.apple.com"], // [!code highlight]
+    })
+    ```
+
+    Ορίστε τις μεταβλητές περιβάλλοντος στο περιβάλλον του host σας ή στον secret manager: `APPLE_CLIENT_ID` (το Service ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID` και `APPLE_PRIVATE_KEY`. Το `APPLE_PRIVATE_KEY` περιέχει τα περιεχόμενα του αρχείου `.p8`. Όταν το κλειδί δίνεται ως `signingKey.privateKey`, οι αλλαγές γραμμής του μπορούν να γραφτούν ως escaped ακολουθίες `\n`, όπως αποθηκεύουν πολλοί hosts τις τιμές πολλών γραμμών· το Entro Auth τις μετατρέπει ξανά σε αλλαγές γραμμής πριν από την υπογραφή. Φορτώστε την τιμή από το αρχείο αντί να την επικολλήσετε, και κρατήστε το ίδιο το `.p8` έξω από το repository.
+
+    #### Native εφαρμογές και το audience του ID token \[#native-apps-and-the-id-token-audience]
+
+    Μια native εφαρμογή iOS που χρησιμοποιεί το sign-in sheet της Apple λαμβάνει ένα ID token με `aud` το bundle ID της εφαρμογής, όχι το Service ID. Όταν αυτό το token περνά στο `signIn.social` (ή στο `linkSocial`) ως `idToken`, το Entro Auth ελέγχει το `aud` του έναντι μίας μόνο πηγής, με την εξής σειρά:
+
+    1. το `audience`, όταν έχει οριστεί·
+    2. διαφορετικά το `appBundleIdentifier`, και τότε **μόνο** το bundle ID·
+    3. διαφορετικά κάθε στοιχείο του `clientId`.
+
+    Ένα token του οποίου το `aud` δεν γίνεται δεκτό αποτυγχάνει με `JWTClaimValidationFailed: unexpected "aud" claim value`.
+
+    Ο έλεγχος αυτός αφορά μόνο τη σύνδεση με ID token. Η ροή ανακατεύθυνσης δεν επηρεάζεται: το callback της διαβάζει το ID token που επιστρέφει η ανταλλαγή κωδικού της Apple χωρίς αυτόν τον έλεγχο audience. Έτσι, αν ορίσετε μόνο το `appBundleIdentifier`, η ανακατεύθυνση στο web συνεχίζει να λειτουργεί, αλλά τα ID tokens που εκδόθηκαν για το Service ID δεν επαληθεύονται πλέον.
+
+    Για να γίνονται δεκτά και τα δύο, δηλώστε μαζί το Service ID και το bundle ID, με πρώτο το Service ID, επειδή το authorization URL και το υπογεγραμμένο client secret χρησιμοποιούν το πρώτο στοιχείο του `clientId`:
+
+    ```ts title="auth.ts"
+    apple: {
+        clientId: [
+            process.env.APPLE_CLIENT_ID as string, // Service ID, e.g. com.example.web
+            process.env.APPLE_APP_BUNDLE_IDENTIFIER as string, // bundle ID, e.g. com.example.app
+        ],
+        signingKey: { /* ... */ },
+    },
+    ```
+
+    Εναλλακτικά, κρατήστε το `clientId` ως το Service ID και ορίστε `audience: [serviceId, bundleId]`. Όταν το audience πρέπει να εξαρτάται από το αίτημα (για παράδειγμα, από την ανάγνωση ενός header `x-platform`), χρησιμοποιήστε ένα δικό σας callback [`verifyIdToken`](/docs/concepts/oauth#verifyidtoken) — λαμβάνει το context του αιτήματος ως τρίτο όρισμα.
+
+    <Callout type="warn">
+      Η Apple δίνει το όνομα του χρήστη μόνο στην πρώτη εξουσιοδότηση. Το email περιλαμβάνεται στα επόμενα ID tokens, αλλά μπορεί να είναι κενό για λογαριασμούς Work & School.
+    </Callout>
+  </Step>
+</Steps>
+
+<Callout type="warn">
+  **Περιορισμοί για localhost και σύνδεση χωρίς TLS**
+
+  Το Apple Sign In **δεν** υποστηρίζει `localhost` ή URLs χωρίς HTTPS. Κατά την ανάπτυξη:
+
+  * Δεν μπορείτε να χρησιμοποιήσετε το `http://localhost` ως return URL
+  * Πρέπει να χρησιμοποιήσετε domain με έγκυρο πιστοποιητικό HTTPS/TLS
+
+  Ο περιορισμός αυτός επιβάλλεται από τις απαιτήσεις ασφαλείας της Apple και δεν μπορεί να παρακαμφθεί.
+</Callout>
+
+## Χρήση \[#usage]
+
+### Σύνδεση μέσω Apple \[#sign-in-with-apple]
+
+Για να συνδεθείτε μέσω Apple, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+* `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `apple`.
+
+```ts title="auth-client.ts"  /
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+const authClient =  createAuthClient()
+
+const signIn = async () => {
+    const data = await authClient.signIn.social({
+        provider: "apple"
+    })
+}
+```
+
+### Σύνδεση μέσω Apple με ID token \[#sign-in-with-apple-with-id-token]
+
+Για να συνδεθείτε μέσω Apple με το ID token, χρησιμοποιήστε τη συνάρτηση `signIn.social` και περάστε της το ID token.
+
+Αυτό είναι χρήσιμο όταν έχετε το ID token της Apple στον client και θέλετε να το χρησιμοποιήσετε για σύνδεση στον διακομιστή.
+
+<Callout>
+  Αν δοθεί ID token, δεν γίνεται ανακατεύθυνση και ο χρήστης συνδέεται απευθείας.
+</Callout>
+
+```ts title="auth-client.ts"
+await authClient.signIn.social({
+    provider: "apple",
+    idToken: {
+        token: // Apple ID Token,
+        nonce: // Nonce (optional)
+        accessToken: // Access Token (optional)
+    }
+})
+```
+
+## Επαλήθευση της ρύθμισης \[#verify-your-setup]
+
+Εκτελέστε αυτούς τους ελέγχους με τη σειρά. Κάθε έλεγχος αποδεικνύει μόνο το δικό του κομμάτι, γι' αυτό μη θεωρήσετε ότι η ρύθμιση λειτουργεί μέχρι να περάσει και ο τελευταίος.
+
+1. **Ο πάροχος είναι ρυθμισμένος.** Το `POST /api/auth/sign-in/social` με σώμα `{"provider": "apple", "disableRedirect": true}` επιστρέφει ένα `url`. Ένα 404 `PROVIDER_NOT_FOUND` σημαίνει ότι ο διακομιστής που τρέχει δεν φόρτωσε τον πάροχο· ένα σφάλμα `CLIENT_ID_AND_SECRET_REQUIRED` στο log του διακομιστή σημαίνει ότι δεν έχει οριστεί ούτε `clientSecret` ούτε `signingKey`. Αν το UI σας αποφασίζει κατά το build ποια κουμπιά θα εμφανίσει, κάντε ξανά deploy αφού αλλάξετε τις μεταβλητές περιβάλλοντος του παρόχου.
+2. **Το authorization URL.** Το `url` ξεκινά με `https://appleid.apple.com/auth/authorize`, το `client_id` του είναι το Service ID σας και το `redirect_uri` του είναι `<baseURL>/api/auth/callback/apple`. Αυτό αποδεικνύει τι στέλνει ο διακομιστής, όχι ότι η Apple το δέχεται.
+3. **Η σελίδα της Apple.** Ανοίξτε το `url` σε έναν browser. Εμφανίζεται η σελίδα σύνδεσης της Apple, όχι `invalid_client`. Αυτό αποδεικνύει ότι το Service ID και το return URL του είναι καταχωρισμένα. Δεν αποδεικνύει το κλειδί: το client secret χρησιμοποιείται μόνο στην ανταλλαγή κωδικού, αφού συνδεθεί ο χρήστης.
+4. **Μια πραγματική σύνδεση.** Συνδεθείτε με έναν λογαριασμό Apple και καταλήξτε στο `callbackURL` σας με συνεδρία. Μόνο αυτό αποδεικνύει ότι το ιδιωτικό κλειδί, το Team ID και το Key ID είναι σωστά. Χρειάζεται ένα HTTPS domain σε deployment ή ένα tunnel domain καταχωρισμένο στο Service ID.
+5. **Native εφαρμογές.** Μια σύνδεση με ID token από build σε συσκευή επιστρέφει συνεδρία. Αυτό αποδεικνύει ότι το bundle ID είναι αποδεκτό audience.
+
+## Αντιμετώπιση προβλημάτων \[#troubleshooting]
+
+| Σύμπτωμα                                                                        | Αιτία                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `invalid_client` στη σελίδα της Apple                                           | Το `clientId` δεν είναι το Service ID ή το `redirect_uri` δεν είναι καταχωρισμένο ως return URL γι' αυτό.                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Το portal δεν αποθηκεύει domains ή return URLs                                  | Το Sign In with Apple δεν είναι ενεργοποιημένο για το Service ID με ένα primary App ID.                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Το return URL απορρίπτεται                                                      | `localhost` ή απλό HTTP. Χρησιμοποιήστε ένα HTTPS domain ή ένα tunnel domain.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `invalid_code` μετά τη σελίδα της Apple                                         | Πιθανότατα λάθος κλειδί, Team ID ή Key ID, κλειδί από άλλη ομάδα ή ένα `.p8` που δεν είναι κλειδί Sign in with Apple. Αυτό συνάγεται από τη διαδρομή του κώδικα και δεν έχει επιβεβαιωθεί με δοκιμές.                                                                                                                                                                                                                                                                                                              |
+| `JWTClaimValidationFailed: unexpected "aud" claim value` σε σύνδεση με ID token | Το `aud` του token (το bundle ID στο native sheet) δεν είναι αποδεκτό audience. Δείτε την ενότητα [Native εφαρμογές και το audience του ID token](#native-apps-and-the-id-token-audience).                                                                                                                                                                                                                                                                                                                         |
+| Μια σύνδεση μέσω Apple δεν καταλήγει στον υπάρχοντα λογαριασμό του χρήστη       | Ένας χρήστης που επιλέγει **Hide My Email** μοιράζεται μια ιδιωτική διεύθυνση αναμετάδοσης, η οποία δεν ταιριάζει με λογαριασμό που δημιουργήθηκε με το πραγματικό του email. Αναμένετε νέο χρήστη ή `signup_disabled` όταν έχει οριστεί το `disableImplicitSignUp`. Δεν έχει επιβεβαιωθεί με δοκιμές· ελέγξτε το πριν υποσχεθείτε ότι η σύνδεση μέσω Apple φτάνει σε υπάρχοντες λογαριασμούς. Εναλλακτικά, οι χρήστες μπορούν να [συνδέσουν το Apple](/docs/concepts/oauth#link-account) από μια ενεργή συνεδρία. |
+
+## Κουμπί σύνδεσης \[#sign-in-button]
+
+Ακολουθήστε τις [Human Interface Guidelines for Sign in with Apple](https://developer.apple.com/design/human-interface-guidelines/sign-in-with-apple) της Apple, προσαρμοσμένες στο design system σας:
+
+* Χρησιμοποιήστε τα επίσημα αρχεία λογοτύπου από τους πόρους σχεδίασης της Apple. Μη σχεδιάζετε, μην περικόπτετε και μην αλλάζετε το χρώμα του λογοτύπου.
+* Χρησιμοποιήστε μόνο εγκεκριμένο τίτλο: «Sign in with Apple», «Sign up with Apple» ή «Continue with Apple».
+* Κρατήστε το λογότυπο και τον τίτλο είτε και τα δύο μαύρα είτε και τα δύο λευκά, σε μαύρο ή λευκό κουμπί: λευκό σε σκούρο φόντο· μαύρο, ή λευκό με περίγραμμα, σε ανοιχτό φόντο.
+* Ταιριάξτε το με τα υπόλοιπα κουμπιά σας όπου το επιτρέπουν οι οδηγίες, για παράδειγμα στη γραμματοσειρά, στην ακτίνα των γωνιών και στο περιθώριο του λογοτύπου.
+* Μην κάνετε το κουμπί της Apple μικρότερο ή λιγότερο εμφανές από τα άλλα κουμπιά σύνδεσης.
+
+Οι οδηγίες της Apple αλλάζουν· διαβάστε τις ξανά πριν κυκλοφορήσετε ένα νέο κουμπί.
+
+<Callout type="info">
+  **Οδηγία 4.8 του App Store.** Μια εφαρμογή iOS που προσφέρει στη σύνδεση login από τρίτους, όπως το Google, πρέπει να προσφέρει και μια ισοδύναμη επιλογή, όπως το Sign in with Apple. Δείτε τις [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/#login-services) για την τρέχουσα διατύπωση και τις εξαιρέσεις. Δεν είναι επιβεβαιωμένο αν το App Review δέχεται μια ροή Apple μέσω browser μέσα σε native εφαρμογή, αντί για το native sheet· ελέγξτε το πριν βασιστείτε σε αυτό.
+</Callout>
+
+## Δημιουργία του Apple Client Secret (JWT) \[#generate-apple-client-secret-jwt]
+
+Αν χρησιμοποιούσατε παλαιότερα τη γεννήτρια που υπήρχε σε αυτή την ενότητα ή δημιουργούσατε το JWT μόνοι σας με το `jose` στις ρυθμίσεις σας, χρησιμοποιήστε πλέον το `signingKey` όπως στο [παράδειγμα παραπάνω](#configure-the-provider). Το Entro Auth υπογράφει το client secret από το Client ID, το Team ID, το Key ID και το ιδιωτικό σας κλειδί όταν χρειάζεται, το κρατά για μία ημέρα και υπογράφει νέο πριν λήξει, οπότε δεν υπάρχει token να αντιγράψετε στη ρύθμισή σας ούτε να ανανεώσετε.
+
+Εναλλακτικά, μπορείτε ακόμη να δημιουργήσετε χειροκίνητα το JWT του client secret ακολουθώντας την [τεκμηρίωση της Apple](https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret) και να περάσετε το JWT που δημιουργήθηκε ως `clientSecret`. Αν επιλέξετε αυτή την προσέγγιση, θυμηθείτε να το αντικαταστήσετε πριν λήξει.

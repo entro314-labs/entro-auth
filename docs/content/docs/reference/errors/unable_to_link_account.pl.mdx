@@ -1,0 +1,38 @@
+---
+title: unable_to_link_account
+description: Nie udało się połączyć konta.
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd występuje wyłącznie w przepływie OAuth, przy próbie połączenia konta dostawcy z
+aktualnie uwierzytelnionym użytkownikiem. Entro Auth blokuje tę operację, jeśli:
+
+1. Operacja na bazie danych tworząca/aktualizująca połączone konto się nie powiedzie.
+2. Dostawca nie jest uznawany za zaufany do łączenia na podstawie twojej konfiguracji auth
+   (`account.accountLinking.trustedProviders`).
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* Dostawca nie jest wymieniony w `account.accountLinking.trustedProviders`.
+* Konfiguracja różni się między środowiskami (dev/staging/prod), więc w jednym z nich dostawca wydaje się niezaufany.
+* Zapis do bazy danych nie powiódł się z powodu ograniczenia unikalności, naruszenia klucza obcego albo problemów z transakcją/połączeniem.
+* Wyścig (race condition) przy równoczesnym łączeniu tego samego dostawcy spowodował konflikt.
+* Oczekujące migracje albo niezgodny schemat między usługami spowodowały niepowodzenie zapisu.
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Zezwól na łączenie dla właściwego dostawcy \[#allow-linking-for-the-intended-provider]
+
+* Dodaj id dostawcy (np. `github`, `google`) do `account.accountLinking.trustedProviders` w konfiguracji auth.
+* Upewnij się, że używasz poprawnego id/sluga dostawcy, którego oczekuje twoja integracja.
+
+### Popraw niezawodność bazy danych i ograniczenia \[#fix-database-reliability-and-constraints]
+
+* Uruchom oczekujące migracje i upewnij się, że schemat odpowiada bieżącej wersji Entro Auth.
+* Zbadaj błędy bazy danych (zakleszczenia, przekroczenia limitu czasu, limity puli połączeń) i w razie potrzeby ponów operację.
+
+### Sprawdź konfigurację środowisk \[#verify-environment-configuration]
+
+* Upewnij się, że we wszystkich środowiskach wdrożona jest ta sama konfiguracja auth, a zmienne środowiskowe są ładowane zgodnie z oczekiwaniami.
+* Sprawdź dokładnie, czy w czasie działania widoczna jest zamierzona lista `trustedProviders`.

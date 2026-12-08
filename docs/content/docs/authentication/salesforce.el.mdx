@@ -1,0 +1,163 @@
+---
+icon: authenticationSalesforce
+title: Salesforce
+description: Ρύθμιση και χρήση του παρόχου Salesforce.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων Salesforce \[#get-your-salesforce-credentials]
+
+    1. Συνδεθείτε στο Salesforce org σας (Production ή Developer Edition)
+    2. Μεταβείτε στο **Setup > App Manager**
+    3. Πατήστε **New Connected App**
+    4. Συμπληρώστε τα βασικά στοιχεία:
+       * Connected App Name: Το όνομα της εφαρμογής σας
+       * API Name: Δημιουργείται αυτόματα από το όνομα της εφαρμογής
+       * Contact Email: Η διεύθυνση email σας
+    5. Ενεργοποιήστε τις ρυθμίσεις OAuth:
+       * Επιλέξτε **Enable OAuth Settings**
+       * Ορίστε το **Callback URL** στο redirect URI σας (π.χ. `http://localhost:3000/api/auth/callback/salesforce` για την ανάπτυξη)
+       * Επιλέξτε τα απαιτούμενα OAuth scopes:
+         * Access your basic information (id)
+         * Access your identity URL service (openid)
+         * Access your email address (email)
+         * Perform requests on your behalf at any time (refresh_token, offline_access)
+    6. Ενεργοποιήστε το **Require Proof Key for Code Exchange (PKCE)** (απαιτείται)
+    7. Αποθηκεύστε και σημειώστε το **Consumer Key** (Client ID) και το **Consumer Secret** (Client Secret)
+
+    <Callout type="info">
+      * Κατά την ανάπτυξη μπορείτε να χρησιμοποιείτε URLs `http://localhost:3000`, αλλά σε παραγωγή απαιτείται HTTPS
+      * Το callback URL πρέπει να ταιριάζει ακριβώς με αυτό που έχει ρυθμιστεί στο Entro Auth
+      * Το PKCE (Proof Key for Code Exchange) απαιτείται από το Salesforce και ο πάροχος το χειρίζεται αυτόματα
+    </Callout>
+
+    <Callout type="warning">
+      Για δοκιμές σε sandbox, μπορείτε να δημιουργήσετε το Connected App στο sandbox org σας ή να χρησιμοποιήσετε το ίδιο Connected App ορίζοντας `environment: "sandbox"` στη ρύθμιση του παρόχου.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            salesforce: { // [!code highlight]
+                clientId: process.env.SALESFORCE_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.SALESFORCE_CLIENT_SECRET as string, // [!code highlight]
+                environment: "production", // or "sandbox" // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    #### Επιλογές ρύθμισης \[#configuration-options]
+
+    * `clientId`: Το Consumer Key του Connected App σας
+    * `clientSecret`: Το Consumer Secret του Connected App σας
+    * `environment`: `"production"` (προεπιλογή) ή `"sandbox"`
+    * `loginUrl`: Προσαρμοσμένο URL του My Domain (χωρίς `https://`) - υπερισχύει της ρύθμισης environment
+    * `redirectURI`: Αντικαθιστά το αυτόματα παραγόμενο redirect URI, αν χρειάζεται
+
+    #### Προχωρημένες ρυθμίσεις \[#advanced-configuration]
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        socialProviders: {
+            salesforce: {
+                clientId: process.env.SALESFORCE_CLIENT_ID as string,
+                clientSecret: process.env.SALESFORCE_CLIENT_SECRET as string,
+                environment: "sandbox", // [!code highlight]
+                loginUrl: "my-company.my.salesforce.com", // Custom My Domain // [!code highlight]
+                redirectURI: "http://localhost:3000/api/auth/callback/salesforce", // Override if needed // [!code highlight]
+            },
+        },
+    })
+    ```
+
+    <Callout type="info">
+      * Χρησιμοποιήστε `environment: "sandbox"` για δοκιμές με sandbox orgs του Salesforce
+      * Η επιλογή `loginUrl` είναι χρήσιμη για οργανισμούς με ενεργοποιημένο το My Domain
+      * Η επιλογή `redirectURI` βοηθά στην επίλυση σφαλμάτων ασυμφωνίας του redirect URI
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Μεταβλητές περιβάλλοντος \[#environment-variables]
+
+    Προσθέστε τις εξής μεταβλητές περιβάλλοντος στο αρχείο `.env.local`:
+
+    ```bash title=".env.local"
+    SALESFORCE_CLIENT_ID=your_consumer_key_here
+    SALESFORCE_CLIENT_SECRET=your_consumer_secret_here
+    ENTRO_AUTH_URL=http://localhost:3000 # Important for redirect URI generation
+    ```
+
+    Για παραγωγή:
+
+    ```bash title=".env"
+    SALESFORCE_CLIENT_ID=your_consumer_key_here
+    SALESFORCE_CLIENT_SECRET=your_consumer_secret_here
+    ENTRO_AUTH_URL=https://yourdomain.com
+    ```
+  </Step>
+
+  <Step>
+    ### Σύνδεση μέσω Salesforce \[#sign-in-with-salesforce]
+
+    Για να συνδεθείτε μέσω Salesforce, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+    * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `salesforce`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient = createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "salesforce"
+        })
+    }
+    ```
+  </Step>
+
+  <Step>
+    ### Αντιμετώπιση προβλημάτων \[#troubleshooting]
+
+    #### Σφάλμα ασυμφωνίας redirect URI \[#redirect-uri-mismatch-error]
+
+    Αν εμφανιστεί σφάλμα `redirect_uri_mismatch`:
+
+    1. **Ελέγξτε το Callback URL**: Βεβαιωθείτε ότι το Callback URL στο Connected App του Salesforce ταιριάζει ακριβώς με το callback URL του Entro Auth
+    2. **Πρωτόκολλο**: Βεβαιωθείτε ότι χρησιμοποιείτε το ίδιο πρωτόκολλο (`http://` ή `https://`)
+    3. **Θύρα**: Ελέγξτε ότι ο αριθμός θύρας ταιριάζει (π.χ. `:3000`)
+    4. **Αντικατάσταση αν χρειάζεται**: Χρησιμοποιήστε την επιλογή `redirectURI` για να ορίσετε ρητά το redirect URI
+
+    ```ts
+    salesforce: {
+        clientId: process.env.SALESFORCE_CLIENT_ID as string,
+        clientSecret: process.env.SALESFORCE_CLIENT_SECRET as string,
+        redirectURI: "http://localhost:3000/api/auth/callback/salesforce", // [!code highlight]
+    }
+    ```
+
+    #### Προβλήματα περιβάλλοντος \[#environment-issues]
+
+    * **Production**: Χρησιμοποιήστε `environment: "production"` (προεπιλογή) με `login.salesforce.com`
+    * **Sandbox**: Χρησιμοποιήστε `environment: "sandbox"` με `test.salesforce.com`
+    * **My Domain**: Χρησιμοποιήστε `loginUrl: "yourcompany.my.salesforce.com"` για προσαρμοσμένα domains
+
+    #### Απαιτήσεις PKCE \[#pkce-requirements]
+
+    Το Salesforce απαιτεί PKCE (Proof Key for Code Exchange), το οποίο αυτός ο πάροχος χειρίζεται αυτόματα. Βεβαιωθείτε ότι το PKCE είναι ενεργοποιημένο στις ρυθμίσεις του Connected App σας.
+
+    <Callout type="info">
+      Τα scopes που ζητούνται από προεπιλογή είναι τα `openid`, `email` και `profile`. Ο πάροχος προσθέτει αυτόματα το scope `id` για πρόσβαση στα βασικά στοιχεία του χρήστη.
+    </Callout>
+  </Step>
+</Steps>

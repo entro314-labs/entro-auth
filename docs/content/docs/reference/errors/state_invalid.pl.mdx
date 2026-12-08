@@ -1,0 +1,56 @@
+---
+title: state_invalid
+description: Nie udało się odszyfrować ani sparsować stanu OAuth podczas callbacku.
+---
+
+## Co to jest? \[#what-is-it]
+
+Gdy używasz strategii przechowywania stanu w **cookie** (`account.storeStateStrategy: "cookie"`), Entro Auth szyfruje
+wszystkie dane stanu OAuth w pliku cookie. Podczas callbacku ten plik cookie jest odszyfrowywany i parsowany. Błąd `state_invalid`
+oznacza, że plik cookie istnieje, ale nie udało się go odszyfrować albo odszyfrowanej zawartości nie udało się sparsować jako poprawnego JSON.
+
+Ten błąd dotyczy wyłącznie strategii cookie. W domyślnej strategii bazy danych problemy ze stanem objawiają się innymi
+kodami (na przykład `state_mismatch`), zależnie od tego, co zawiodło.
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* **Rotacja sekretu w trakcie przepływu.** `ENTRO_AUTH_SECRET` został zmieniony między rozpoczęciem przepływu OAuth a callbackiem,
+  więc klucz deszyfrujący nie pasuje już do tego, którym zaszyfrowano plik cookie.
+* **Wartość cookie uszkodzona w drodze.** Proxy, CDN lub middleware zmodyfikowało albo obcięło wartość cookie podczas
+  przekierowania.
+* **Niepoprawny plik cookie.** Plik cookie został ręcznie zmieniony albo zamiast niego odczytano inny plik cookie o kolidującej
+  nazwie.
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Unikaj rotacji sekretów w trakcie aktywnych przepływów \[#avoid-rotating-secrets-during-active-flows]
+
+Wdrażaj zmiany sekretów w okresach małego ruchu. Jeśli musisz zmienić sekrety, rozważ, czy przez okres przejściowy
+nie używać jednocześnie starego i nowego sekretu, aby rozpoczęte przepływy mogły się zakończyć.
+
+### Sprawdź proxy i middleware \[#check-proxies-and-middleware]
+
+Upewnij się, że reverse proxy, CDN-y i middleware przed twoją aplikacją zachowują pełną, niezmienioną
+wartość cookie. Szukaj przepisywania cookie, obcinania wartości albo problemów z kodowaniem URL.
+
+### Sprawdź nazwy i wartości plików cookie \[#verify-cookie-names-and-values]
+
+W DevTools przeglądarki (Application, a następnie Cookies) upewnij się, że plik cookie `entro-auth.oauth_state` jest ustawiany
+przed przekierowaniem i nadal istnieje (bez zmian), gdy przychodzi callback.
+
+### Przełącz się na strategię bazy danych \[#switch-to-the-database-strategy]
+
+Jeśli problemy z plikami cookie nie ustępują, przełącz się na domyślną strategię bazy danych, która nie wymaga odszyfrowywania
+pliku cookie ze stanem:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	account: {
+		storeStateStrategy: "database",
+	},
+});
+```
+
+***
+
+Przegląd wszystkich błędów związanych ze stanem i ich przyczyn znajdziesz na stronie [state_mismatch](/docs/reference/errors/state_mismatch).

@@ -1,0 +1,200 @@
+---
+icon: referenceContributing
+sidebarTitle: "Συνεισφορά"
+title: Συνεισφορά στο EntroAuth
+description: Σύντομος οδηγός για να συνεισφέρετε στο EntroAuth
+---
+
+Σας ευχαριστούμε για το ενδιαφέρον σας να συνεισφέρετε στο Entro Auth! Αυτός είναι ένας σύντομος οδηγός συνεισφοράς στο Entro Auth.
+
+## Πρώτα βήματα \[#getting-started]
+
+Πριν ξεκινήσετε, ορίστε μερικοί σημαντικοί πόροι:
+
+* Ρίξτε μια ματιά στα υπάρχοντα <Link href="https://github.com/entro314-labs/entro-auth/issues">issues</Link> και <Link href="https://github.com/entro314-labs/entro-auth/pulls">pull requests</Link>
+
+## Ρύθμιση περιβάλλοντος ανάπτυξης \[#development-setup]
+
+Για να ξεκινήσετε την ανάπτυξη:
+
+<Callout type="warn">
+  Βεβαιωθείτε ότι έχετε εγκατεστημένο το <Link href="https://nodejs.org/en/download">Node.JS</Link>{" "}
+  (κατά προτίμηση σε έκδοση LTS).
+</Callout>
+
+<Steps>
+  <Step>
+    ### 1. Κάντε fork το αποθετήριο \[#1-fork-the-repository]
+
+    Επισκεφθείτε το [https://github.com/entro314-labs/entro-auth](https://github.com/entro314-labs/entro-auth)
+
+    Πατήστε το κουμπί «Fork» επάνω δεξιά.
+  </Step>
+
+  <Step>
+    ### 2. Κάντε clone το fork σας \[#2-clone-your-fork]
+
+    ```bash
+    # Replace YOUR-USERNAME with your GitHub username
+    git clone https://github.com/YOUR-USERNAME/entro-auth.git
+    cd entro-auth
+    ```
+  </Step>
+
+  <Step>
+    ### 3. Εγκαταστήστε τις εξαρτήσεις \[#3-install-dependencies]
+
+    Βεβαιωθείτε ότι έχετε εγκατεστημένο το <Link href="https://pnpm.io/installation">pnpm</Link>!
+
+    ```bash
+    pnpm install
+    ```
+  </Step>
+
+  <Step>
+    ### 4. Προετοιμάστε τα αρχεία ENV \[#4-prepare-env-files]
+
+    Αντιγράψτε το παράδειγμα αρχείου env για να δημιουργήσετε το νέο σας αρχείο `.env`.
+
+    ```bash
+    cp -n ./docs/.env.example ./docs/.env
+    ```
+  </Step>
+</Steps>
+
+## Πραγματοποίηση αλλαγών \[#making-changes]
+
+Μόλις αποφασίσετε τι θέλετε να συνεισφέρετε, μπορείτε να ξεκινήσετε τις αλλαγές. Ακολουθούν μερικά βήματα για να ξεκινήσετε:
+
+<Steps>
+  <Step>
+    ### 1. Δημιουργήστε νέο branch \[#1-create-a-new-branch]
+
+    ```bash
+    # Add upstream remote (if not already added)
+    git remote add upstream https://github.com/entro314-labs/entro-auth.git
+
+    # Make sure you're on main
+    git checkout main
+
+    # Pull latest changes
+    git pull upstream main
+
+    # Create and switch to a new branch
+    git checkout -b feature/your-feature-name
+    ```
+  </Step>
+
+  <Step>
+    ### 2. Ξεκινήστε τον διακομιστή ανάπτυξης \[#2-start-development-server]
+
+    Ξεκινήστε τον διακομιστή ανάπτυξης:
+
+    ```bash
+    pnpm dev
+    ```
+
+    Για να ξεκινήσετε τον διακομιστή της τεκμηρίωσης:
+
+    ```bash
+    pnpm -F docs dev
+    ```
+  </Step>
+
+  <Step>
+    ### 3. Κάντε τις αλλαγές σας \[#3-make-your-changes]
+
+    * Κάντε τις αλλαγές σας στον κώδικα.
+
+    * Γράψτε tests αν χρειάζεται. (Διαβάστε περισσότερα για τα <Link href="/docs/reference/contributing#testing">tests</Link>)
+
+    * Ενημερώστε την τεκμηρίωση. (Διαβάστε περισσότερα για τη <Link href="/docs/reference/contributing#documentation">συγγραφή τεκμηρίωσης</Link>)
+  </Step>
+</Steps>
+
+### Issues και διορθώσεις σφαλμάτων \[#issues-and-bug-fixes]
+
+* Δείτε τα [GitHub issues](https://github.com/entro314-labs/entro-auth/issues) μας για εργασίες με την ετικέτα `good first issue`
+* Όταν αναφέρετε σφάλματα, συμπεριλάβετε βήματα αναπαραγωγής και την αναμενόμενη συμπεριφορά
+* Σχολιάστε στα issues στα οποία θέλετε να δουλέψετε, ώστε να αποφεύγεται η διπλή δουλειά
+
+### Ενσωματώσεις με frameworks \[#framework-integrations]
+
+Είναι ευπρόσδεκτες οι συνεισφορές που προσθέτουν υποστήριξη για περισσότερα frameworks:
+
+* Εστιάστε σε λύσεις ανεξάρτητες από framework όπου είναι δυνατό
+* Κρατήστε τις ενσωματώσεις μικρές και εύκολες στη συντήρηση
+* Όλες οι ενσωματώσεις βρίσκονται προς το παρόν στο κύριο πακέτο
+
+### Ενσωματώσεις παρόχων κοινωνικών δικτύων \[#social-provider-integrations]
+
+Διαβάστε την [πολιτική συνεισφοράς για παρόχους κοινωνικών δικτύων](https://github.com/entro314-labs/entro-auth/blob/main/CONTRIBUTING.md#social-provider-integrations) πριν προτείνετε έναν ενσωματωμένο πάροχο κοινωνικού δικτύου ή έναν βοηθό παρόχου.
+
+Οι βοηθοί της κοινότητας μπορούν να αναπτυχθούν ανεξάρτητα με το [plugin Generic OAuth](/docs/plugins/generic-oauth) και να υποβληθούν για καταχώριση στους [Άλλους παρόχους κοινωνικών δικτύων](/docs/authentication/other-social-providers#community-provider-helpers).
+
+### Ανάπτυξη plugins \[#plugin-development]
+
+* Για core plugins: Ανοίξτε πρώτα ένα issue για να συζητήσουμε την ιδέα σας
+* Για plugins της κοινότητας: Μπορείτε να τα αναπτύξετε ανεξάρτητα
+* Ακολουθήστε τις οδηγίες μας για την αρχιτεκτονική των plugins
+
+### Τεκμηρίωση \[#documentation]
+
+* Διορθώστε τυπογραφικά λάθη και σφάλματα
+* Προσθέστε παραδείγματα και κάντε πιο σαφές το υπάρχον περιεχόμενο
+* Βεβαιωθείτε ότι η τεκμηρίωση συμβαδίζει με τις αλλαγές στον κώδικα
+
+## Tests \[#testing]
+
+Χρησιμοποιούμε το Vitest για τα tests. Τοποθετήστε τα αρχεία των tests δίπλα στα αρχεία πηγαίου κώδικα που ελέγχουν:
+
+```ts
+import { describe, it, expect } from "vitest";
+import { getTestInstance } from "@entro314labs/entro-auth/test";
+
+describe("Feature", () => {
+    it("should work as expected", async () => {
+        const { client } = await getTestInstance();
+        // Test code here
+        expect(result).toBeDefined();
+    });
+});
+```
+
+### Χρήση του βοηθού test instance \[#using-the-test-instance-helper]
+
+Ο βοηθός test instance περιλαμβάνει πλέον βελτιωμένη υποστήριξη async context για τη διαχείριση των συνεδριών χρηστών:
+
+```ts
+const { client, runWithUser, signInWithTestUser } = await getTestInstance();
+
+// Run tests with a specific user context
+await runWithUser("user@example.com", "password", async (headers) => {
+    // All client calls within this block will use the user's session
+    const response = await client.getSession();
+    // headers are automatically applied
+});
+
+// Or use the test user with async context
+const { runWithDefaultUser } = await signInWithTestUser();
+await runWithDefaultUser(async (headers) => {
+    // Code here runs with the test user's session context
+});
+```
+
+### Βέλτιστες πρακτικές \[#testing-best-practices]
+
+* Γράφετε σαφή μηνύματα commit
+* Ενημερώστε την τεκμηρίωση ώστε να αντικατοπτρίζει τις αλλαγές σας
+* Προσθέστε tests για νέες λειτουργίες
+* Ακολουθήστε τα πρότυπα κώδικα του project
+* Κάθε pull request να αφορά μία μόνο αλλαγή
+
+## Χρειάζεστε βοήθεια; \[#need-help]
+
+Μη διστάσετε να ζητήσετε βοήθεια! Μπορείτε να:
+
+* Ανοίξετε ένα <Link href="https://github.com/entro314-labs/entro-auth/issues">issue</Link> με τις ερωτήσεις σας
+* Επικοινωνήσετε με τους maintainers του project
+
+Σας ευχαριστούμε που συνεισφέρετε στο Entro Auth!

@@ -1,0 +1,31 @@
+---
+title: unable_to_get_user_info
+description: W żądaniu nie znaleziono informacji o użytkowniku.
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd występuje wyłącznie na endpoincie `/api/auth/callback` w przepływie OAuth. Po wymianie
+kodu autoryzacji na tokeny Entro Auth pobiera od dostawcy profil użytkownika. Jeśli
+odpowiedź dostawcy jest niepoprawna, pusta albo brakuje w niej wymaganych pól (takich jak id lub e-mail, gdy są potrzebne),
+nie da się z niej uzyskać przydatnych informacji o użytkowniku i żądanie zostaje odrzucone.
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* Brakujące lub niewystarczające zakresy (scopes), przez co dostawca nie zwraca danych profilu.
+* Dostawca zwrócił błąd albo pusty obiekt profilu w odpowiedzi na żądanie userinfo.
+* Wymiana tokenów się powiodła, ale żądanie userinfo nie (błąd sieci, 401/403, nieprawidłowy token).
+* Niezgodność konfiguracji dostawcy lub środowiska (niewłaściwy klient/tenant), skutkująca nieoczekiwanymi lub minimalnymi claimami.
+* Chwilowa awaria dostawcy albo limit żądań (rate limit).
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Żądaj właściwych danych \[#request-the-right-data]
+
+* Rozpoczynaj przepływ OAuth metodami Entro Auth, aby używane były właściwe zakresy i parametry.
+* Upewnij się, że aplikacja u dostawcy jest skonfigurowana tak, by zwracała podstawowe dane profilu potrzebne twojej aplikacji.
+
+### Sprawdź konfigurację i środowisko \[#verify-configuration-and-environment]
+
+* Upewnij się, że dane uwierzytelniające klienta i callback URL odpowiadają środowisku, które testujesz (dev/staging/prod).
+* Jeśli dostawca obsługuje różne tryby odpowiedzi lub endpointy, upewnij się, że pasują do używanej integracji.

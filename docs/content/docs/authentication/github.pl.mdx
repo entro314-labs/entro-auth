@@ -1,0 +1,80 @@
+---
+icon: authenticationGitHub
+title: GitHub
+description: Konfiguracja i użycie dostawcy GitHub.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające GitHub \[#get-your-github-credentials]
+
+    Do logowania przez GitHub potrzebujesz client ID i client secret. Uzyskasz je w [GitHub Developer Portal](https://github.com/settings/developers).
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/github`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+
+    Ważne: w aplikacji GitHub MUSISZ uwzględnić zakres user:email. Szczegóły znajdziesz poniżej.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            github: { // [!code highlight]
+                clientId: process.env.GITHUB_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.GITHUB_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez GitHub \[#sign-in-with-github]
+
+    Aby zalogować się przez GitHub, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `github`.
+
+    ```ts title="auth-client.ts"  
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "github"
+        })
+    }
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Konfiguracja aplikacji GitHub \[#setting-up-your-github-app]
+
+GitHub ma dwa typy aplikacji: GitHub Apps i OAuth Apps.
+
+W przypadku OAuth Apps nie musisz robić nic szczególnego (wystarczy wykonać powyższe kroki). W przypadku GitHub Apps musisz dodać jeszcze jedną rzecz – pozwolić aplikacji odczytywać adres e-mail użytkownika:
+
+1. Po utworzeniu aplikacji przejdź do *Permissions and Events* > *Account Permissions* > *Email Addresses* i wybierz „Read-Only”
+
+2. Zapisz zmiany.
+
+To wszystko! Teraz możesz skopiować Client ID i Client Secret swojej aplikacji!
+
+<Callout>
+  Jeśli pojawia się błąd `email_not_found`, najczęściej przyczyną jest jedno z dwojga: (a) utworzono GitHub App bez uprawnienia „Email addresses: Read-only” albo (b) użytkownik ustawił swój główny adres e-mail jako prywatny i wtedy `GET /user` zwraca `email: null`. Zalecane rozwiązanie awaryjne z `mapProfileToUser` opisuje sekcja [Dostawcy bez adresu e-mail](/docs/concepts/oauth#handling-providers-without-email); prywatne adresy użytkownika są też dostępne przez [`/user/emails`](https://docs.github.com/en/rest/users/emails).
+</Callout>
+
+### Dlaczego nie mam refresh tokenu? \[#why-dont-i-have-a-refresh-token]
+
+GitHub nie wydaje refresh tokenów dla OAuth Apps. W przypadku zwykłych OAuth Apps
+GitHub wydaje tokeny dostępu, które pozostają ważne bezterminowo, chyba że użytkownik lub aplikacja je unieważni
+albo nie będą używane przez rok.
+Refresh token nie jest potrzebny, ponieważ token dostępu nie wygasa po krótkim czasie, jak w Google czy Discord.

@@ -1,0 +1,53 @@
+---
+icon: authenticationKick
+title: Kick
+description: Ρύθμιση και χρήση του παρόχου Kick.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων Kick \[#get-your-kick-credentials]
+
+    Για τη σύνδεση μέσω Kick χρειάζεστε ένα client ID και ένα client secret. Μπορείτε να τα πάρετε από το [Kick Developer Portal](https://kick.com/settings/developer).
+
+    Για τοπική ανάπτυξη, ορίστε το redirect URL σε `http://localhost:3000/api/auth/callback/kick`. Σε παραγωγή, ορίστε το στο URL της εφαρμογής σας. Αν αλλάξετε το base path των routes ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URL.
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"  
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            kick: { // [!code highlight]
+                clientId: process.env.KICK_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.KICK_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        }
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Σύνδεση μέσω Kick \[#sign-in-with-kick]
+
+    Για να συνδεθείτε μέσω Kick, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+    * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `kick`.
+
+    ```ts title="auth-client.ts"  
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "kick"
+        })
+    }
+    ```
+  </Step>
+</Steps>

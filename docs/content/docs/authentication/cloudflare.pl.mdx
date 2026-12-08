@@ -1,0 +1,208 @@
+---
+icon: authenticationCloudflare
+sidebarBadge: "New"
+title: Cloudflare
+description: Konfiguracja i użycie dostawcy Cloudflare.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Cloudflare \[#get-your-cloudflare-credentials]
+
+    Aby używać Cloudflare jako dostawcy społecznościowego, utwórz klienta OAuth w [panelu Cloudflare](https://dash.cloudflare.com/?to=/:account/oauth-clients).
+
+    1. Wybierz swoje konto w panelu Cloudflare
+    2. Przejdź do **Manage Account** > **OAuth clients**
+    3. Wybierz **Create client**
+    4. Użyj przepływu Authorization Code z typem odpowiedzi `code`
+    5. Ustaw **Token Authentication Method** na `client_secret_basic`
+    6. W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/cloudflare`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji, na przykład `https://example.com/api/auth/callback/cloudflare`
+    7. Wybierz **User Details Read** jako wymagany zakres (scope), a następnie dowolne inne zakresy API Cloudflare, których potrzebuje twoja aplikacja
+    8. Przechowuj client ID i client secret w bezpiecznym miejscu
+
+    Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, przekaż `clientId` i `clientSecret` do `socialProviders.cloudflare` w konfiguracji auth. Dostawca domyślnie żąda zakresu `user-details.read`, dzięki czemu Entro Auth może odczytać dane profilu użytkownika z endpointu `/user` API Cloudflare (`https://api.cloudflare.com/client/v4/user`).
+
+    <Callout>
+      Endpoint OIDC `userinfo` Cloudflare zwraca tylko claim `sub`, dlatego dostawca odczytuje adres e-mail oraz imię i nazwisko użytkownika z endpointu `/user` API Cloudflare. Wymaga to przyznania zakresu `user-details.read` twojemu klientowi OAuth.
+    </Callout>
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            cloudflare: { // [!code highlight]
+                clientId: process.env.CLOUDFLARE_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.CLOUDFLARE_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Logowanie przez Cloudflare \[#sign-in-with-cloudflare]
+
+Aby zalogować się przez Cloudflare, użyj funkcji `signIn.social` udostępnianej przez klienta. Ustaw `provider` na `cloudflare`.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+const { data, error } = await authClient.signIn.social({
+    provider: "cloudflare"
+})
+```
+
+## Opcje \[#options]
+
+Pełną listę opcji obsługiwanych przez wszystkich dostawców społecznościowych znajdziesz w sekcji [Opcje dostawców](/docs/concepts/oauth#provider-options).
+
+### Zakresy \[#scopes]
+
+Nazwy zakresów OAuth Cloudflare odpowiadają nazwom uprawnień tokenów API Cloudflare. Wybierz zakresy potrzebne twojej aplikacji podczas tworzenia klienta OAuth. Entro Auth nie ogranicza zakresów Cloudflare, o które możesz prosić; przekaż dowolne identyfikatory zakresów skonfigurowane w twoim kliencie OAuth Cloudflare.
+
+Dostawca domyślnie żąda zakresu `user-details.read`. Skonfiguruj go w kliencie OAuth Cloudflare jako zakres wymagany, ponieważ Entro Auth potrzebuje go do odczytania adresu e-mail użytkownika z endpointu `/user`. Jeśli jest opcjonalny, użytkownik może go odrzucić i logowanie nie zostanie dokończone.
+
+Aby zażądać dodatkowych zakresów API Cloudflare, wybierz je w swoim kliencie OAuth Cloudflare i dodaj ich dokładne identyfikatory w opcji `scope`.
+
+Na przykład:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    socialProviders: {
+        cloudflare: {
+            clientId: process.env.CLOUDFLARE_CLIENT_ID as string,
+            clientSecret: process.env.CLOUDFLARE_CLIENT_SECRET as string,
+            scope: [ // [!code highlight]
+                "workers-platform.read", // [!code highlight]
+            ], // [!code highlight]
+        },
+    },
+})
+```
+
+<Callout type="warn">
+  Żądanie autoryzacji nie może zawierać zakresów, których brakuje w konfiguracji klienta OAuth Cloudflare. Według dokumentacji Cloudflare dokładne identyfikatory zakresów OAuth można pobrać z `GET https://api.cloudflare.com/client/v4/oauth/scopes`.
+</Callout>
+
+### Metoda uwierzytelniania przy endpoincie tokenu \[#token-authentication-method]
+
+Metodę uwierzytelniania skonfigurujesz opcją `tokenEndpointAuth`. Gdy ustawiony jest `clientSecret`, domyślnie jest to `client_secret_basic`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    socialProviders: {
+        cloudflare: {
+            clientId: process.env.CLOUDFLARE_CLIENT_ID as string,
+            clientSecret: process.env.CLOUDFLARE_CLIENT_SECRET as string,
+            // tokenEndpointAuth: { method: "client_secret_basic" }, // default // [!code highlight]
+        },
+    },
+})
+```
+
+Jeśli twój klient OAuth Cloudflare jest skonfigurowany z `client_secret_post`, ustaw `tokenEndpointAuth` na `{ method: "client_secret_post" }`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    socialProviders: {
+        cloudflare: {
+            clientId: process.env.CLOUDFLARE_CLIENT_ID as string,
+            clientSecret: process.env.CLOUDFLARE_CLIENT_SECRET as string,
+            tokenEndpointAuth: { method: "client_secret_post" }, // [!code highlight]
+        },
+    },
+})
+```
+
+### Klienci bez sekretu \[#clients-without-a-secret]
+
+[Wytyczne Cloudflare dotyczące przepływów OAuth](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/#choose-a-flow) wymagają, aby klienci, którzy nie mogą bezpiecznie przechowywać sekretu (np. aplikacje przeglądarkowe, mobilne, desktopowe lub CLI), używali przepływu Authorization Code z PKCE (`S256`) i `token_endpoint_auth_method` ustawionym na `none`. W przypadku takiego klienta pomiń `clientSecret` i ustaw `tokenEndpointAuth` na `{ method: "none" }`. Entro Auth dostarcza challenge i verifier PKCE w trakcie przepływu autoryzacji.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    socialProviders: {
+        cloudflare: {
+            clientId: process.env.CLOUDFLARE_CLIENT_ID as string,
+            tokenEndpointAuth: { method: "none" }, // [!code highlight]
+        },
+    },
+})
+```
+
+<Callout type="info">
+  Jeśli używasz `tokenEndpointAuthMethod: "..."`, zastąp to przez `tokenEndpointAuth: { method: "..." }`.
+</Callout>
+
+### Widoczność klienta \[#client-visibility]
+
+[Widoczność klienta](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/#private-and-public-clients) w Cloudflare nie zależy od uwierzytelniania przy endpoincie tokenu. Nowi klienci OAuth są prywatni, więc autoryzować ich mogą tylko członkowie nadrzędnego konta Cloudflare. Aby dowolny użytkownik Cloudflare mógł autoryzować twoją aplikację, zmień klienta na publicznego.
+
+Zmiana na publicznego wymaga nazwy klienta, logo, adresu URL klienta, zakresów i weryfikacji domeny klienta rekordem DNS TXT. Jest nieodwracalna. Widoczność publiczna nie decyduje o tym, czy klient używa sekretu; metodę uwierzytelniania przy endpoincie tokenu wybierz na podstawie tego, czy aplikacja może bezpiecznie przechowywać sekret.
+
+### Refresh tokeny \[#refresh-tokens]
+
+Domyślna konfiguracja wystarcza do logowania użytkowników. Jeśli twoja aplikacja potrzebuje długotrwałego dostępu do API Cloudflare, skonfiguruj klienta OAuth z typami grantów `authorization_code` i `refresh_token`, a następnie jawnie zażądaj zakresu `offline_access`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+    socialProviders: {
+        cloudflare: {
+            clientId: process.env.CLOUDFLARE_CLIENT_ID as string,
+            clientSecret: process.env.CLOUDFLARE_CLIENT_SECRET as string,
+            scope: ["offline_access"], // [!code highlight]
+        },
+    },
+})
+```
+
+Jeśli dostęp do Cloudflare jest potrzebny tylko podczas logowania, nie włączaj `offline_access` domyślnie.
+
+### Profil i weryfikacja adresu e-mail \[#profile-and-email-verification]
+
+Dostawca odczytuje profil użytkownika z endpointu `/user` API Cloudflare. Endpoint zwraca `id` i `email` użytkownika oraz opcjonalne pola `first_name` i `last_name`. Wyświetlana nazwa jest składana z dostępnych pól imienia i nazwiska, a gdy obu brakuje, używany jest adres e-mail. Cloudflare nie udostępnia zdjęcia profilowego, więc `image` pozostaje puste.
+
+Endpoint `/user` Cloudflare nie udostępnia statusu weryfikacji adresu e-mail, więc adres e-mail konta jest domyślnie traktowany jako niezweryfikowany (`emailVerified: false`). Jeśli twoja aplikacja weryfikuje adres e-mail innym zaufanym mechanizmem, zwróć ten wynik z `mapProfileToUser`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { verifyEmailOwnership } from "@/lib/email-verification"
+
+export const auth = entroAuth({
+    socialProviders: {
+        cloudflare: {
+            clientId: process.env.CLOUDFLARE_CLIENT_ID as string,
+            clientSecret: process.env.CLOUDFLARE_CLIENT_SECRET as string,
+            mapProfileToUser: async (profile) => {
+                // Verify the user's email through a trusted mechanism.
+                const emailVerified = await verifyEmailOwnership(profile.email)
+                return { emailVerified }
+            },
+        },
+    },
+})
+```
+
+<Callout type="warn">
+  Odczyt profilu wymaga zakresu `user-details.read`. Jeśli nie jest on przyznany twojemu klientowi OAuth Cloudflare, żądanie do `/user` kończy się błędem i logowanie nie zostanie dokończone.
+</Callout>
+
+Więcej informacji o OAuth w Cloudflare znajdziesz w [dokumentacji OAuth Cloudflare](https://developers.cloudflare.com/fundamentals/oauth/).

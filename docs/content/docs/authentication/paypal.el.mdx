@@ -1,0 +1,119 @@
+---
+icon: authenticationPayPal
+title: PayPal
+description: Ρύθμιση και χρήση του παρόχου PayPal.
+---
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων PayPal \[#get-your-paypal-credentials]
+
+    Για την ενσωμάτωση με το PayPal χρειάζεστε διαπιστευτήρια API, τα οποία παίρνετε δημιουργώντας μια εφαρμογή στο [PayPal Developer Portal](https://developer.paypal.com/dashboard).
+
+    Ακολουθήστε τα εξής βήματα:
+
+    1. Δημιουργήστε λογαριασμό στο PayPal Developer Portal
+    2. Δημιουργήστε μια νέα εφαρμογή ([επίσημη τεκμηρίωση](https://developer.paypal.com/developer/applications/))
+    3. Ρυθμίστε το Log in with PayPal στην ενότητα «Other features»
+    4. Ορίστε το Return URL (redirect URL)
+    5. Ρυθμίστε τα δικαιώματα πρόσβασης στα στοιχεία του χρήστη
+    6. Σημειώστε το Client ID και το Client Secret
+
+    <Callout type="info">
+      * Το PayPal έχει δύο περιβάλλοντα: Sandbox (για δοκιμές) και Live (για παραγωγή)
+      * Για δοκιμές, δημιουργήστε δοκιμαστικούς λογαριασμούς sandbox στο Developer Dashboard, στο «Sandbox» → «Accounts»
+      * Δεν μπορείτε να χρησιμοποιήσετε τον πραγματικό σας λογαριασμό PayPal για δοκιμές σε λειτουργία sandbox - πρέπει να χρησιμοποιήσετε τους δοκιμαστικούς λογαριασμούς που δημιουργήθηκαν
+      * Το Return URL στις ρυθμίσεις της εφαρμογής σας στο PayPal πρέπει να ταιριάζει ακριβώς με το redirect URI σας
+      * Το API του PayPal δεν λειτουργεί με localhost. Για το redirect URL χρειάζεστε δημόσιο domain και HTTPS για τις τοπικές δοκιμές. Μπορείτε να χρησιμοποιήσετε το [NGROK](https://ngrok.com/) ή κάποιο παρόμοιο εργαλείο.
+    </Callout>
+
+    Βεβαιωθείτε ότι έχετε ρυθμίσει το «Log in with PayPal» στις ρυθμίσεις της εφαρμογής σας:
+
+    1. Ανοίξτε την εφαρμογή σας στο Developer Dashboard
+    2. Στην ενότητα «Other features», επιλέξτε «Log in with PayPal»
+    3. Πατήστε «Advanced Settings»
+    4. Εισαγάγετε το Return URL
+    5. Επιλέξτε τα στοιχεία χρήστη στα οποία θέλετε πρόσβαση (email, όνομα κ.λπ.)
+    6. Εισαγάγετε τα URLs της πολιτικής απορρήτου (Privacy Policy) και των όρων χρήσης (User Agreement)
+
+    <Callout type="info">
+      * Το PayPal δεν χρησιμοποιεί τα συνηθισμένα OAuth2 scopes στο authorization URL. Αντί γι' αυτό, ρυθμίζετε τα δικαιώματα απευθείας στο Developer Dashboard
+      * Για εφαρμογές Live, το PayPal πρέπει να ελέγξει και να εγκρίνει την εφαρμογή σας πριν τεθεί σε λειτουργία, κάτι που συνήθως διαρκεί μερικές εβδομάδες
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, κάντε import τον πάροχο και περάστε τον στην επιλογή `socialProviders` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            paypal: { // [!code highlight]
+                clientId: process.env.PAYPAL_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.PAYPAL_CLIENT_SECRET as string, // [!code highlight]
+                environment: "sandbox", // or "live" for production //, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    #### Επιλογές \[#options]
+
+    Ο πάροχος PayPal δέχεται τις εξής επιλογές:
+
+    * `environment`: `'sandbox' | 'live'` - Το περιβάλλον PayPal που θα χρησιμοποιηθεί (προεπιλογή: `'sandbox'`)
+    * `requestShippingAddress`: `boolean` - Αν θα ζητούνται στοιχεία διεύθυνσης αποστολής (προεπιλογή: `false`)
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+        socialProviders: {
+            paypal: {
+                clientId: process.env.PAYPAL_CLIENT_ID as string,
+                clientSecret: process.env.PAYPAL_CLIENT_SECRET as string,
+                environment: "live", // Use "live" for production
+                requestShippingAddress: true, // Request address info
+            },
+        },
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Σύνδεση μέσω PayPal \[#sign-in-with-paypal]
+
+    Για να συνδεθείτε μέσω PayPal, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+    * `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `paypal`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "paypal"
+        })
+    }
+    ```
+
+    ### Πρόσθετες επιλογές: \[#additional-options]
+
+    * `environment`: Το περιβάλλον PayPal που θα χρησιμοποιηθεί.
+      * Προεπιλογή: `"sandbox"`
+      * Τιμές: `"sandbox"` | `"live"`
+    * `requestShippingAddress`: Αν θα ζητούνται στοιχεία διεύθυνσης αποστολής.
+      * Προεπιλογή: `false`
+    * `scope`: Επιπλέον scopes που θα ζητηθούν (σε συνδυασμό με τα προεπιλεγμένα δικαιώματα).
+      * Προεπιλογή: Ρυθμίζεται στο PayPal Developer Dashboard
+      * Σημείωση: Το PayPal δεν χρησιμοποιεί τα συνηθισμένα OAuth2 scopes - τα δικαιώματα ορίζονται στο Dashboard
+        Για περισσότερες λεπτομέρειες, δείτε την [αναφορά scopes](https://developer.paypal.com/docs/log-in-with-paypal/integrate/reference/#scope-attributes)
+    * `mapProfileToUser`: Προσαρμοσμένη συνάρτηση που αντιστοιχίζει τα δεδομένα προφίλ του PayPal στο αντικείμενο χρήστη.
+    * `getUserInfo`: Προσαρμοσμένη συνάρτηση για την ανάκτηση των στοιχείων του χρήστη.
+      Για περισσότερες λεπτομέρειες, δείτε την [αναφορά User](https://developer.paypal.com/docs/api/identity/v1/#userinfo_get)
+    * `verifyIdToken`: Προσαρμοσμένη συνάρτηση επαλήθευσης του ID token.
+  </Step>
+</Steps>

@@ -1,0 +1,86 @@
+---
+icon: authenticationNotion
+title: Notion
+description: Konfiguracja i użycie dostawcy Notion.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Notion \[#get-your-notion-credentials]
+
+    Aby używać Notion jako dostawcy społecznościowego, potrzebujesz danych uwierzytelniających OAuth z Notion. Uzyskasz je, tworząc nową integrację w [Notion Developers Portal](https://www.notion.so/my-integrations).
+
+    W ustawieniach integracji Notion > OAuth Domain & URIs ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/notion` w środowisku lokalnym. W środowisku produkcyjnym ustaw go na domenę swojej aplikacji, np. `https://example.com/api/auth/callback/notion`. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+
+    <Callout>
+      Upewnij się, że twoja integracja Notion ma włączone odpowiednie uprawnienia (capabilities). Do uwierzytelniania użytkowników potrzebujesz uprawnienia „Read user information including email addresses”.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, przekaż `clientId` i `clientSecret` do `socialProviders.notion` w konfiguracji auth.
+
+    ```ts title="auth.ts"   
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            notion: { // [!code highlight]
+                clientId: process.env.NOTION_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.NOTION_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Logowanie przez Notion \[#sign-in-with-notion]
+
+Aby zalogować się przez Notion, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+* `provider`: dostawca, którego chcesz użyć. Ustaw go na `notion`.
+
+```ts title="auth-client.ts"  
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+const authClient =  createAuthClient()
+
+const signIn = async () => {
+    const data = await authClient.signIn.social({
+        provider: "notion"
+    })
+}
+```
+
+### Typy integracji Notion \[#notion-integration-types]
+
+Notion obsługuje różne typy integracji. Podczas tworzenia integracji możesz wybrać:
+
+* **Integracje publiczne** (Public integrations): może je zainstalować dowolna przestrzeń robocza (workspace) Notion
+* **Integracje wewnętrzne** (Internal integrations): ograniczone do twojej własnej przestrzeni roboczej
+
+W większości scenariuszy uwierzytelniania warto utworzyć integrację publiczną, aby mogli się logować użytkownicy z różnych przestrzeni roboczych.
+
+### Żądanie dodatkowych zakresów Notion \[#requesting-additional-notion-scopes]
+
+Jeśli twoja aplikacja potrzebuje dodatkowych uprawnień Notion już po rejestracji użytkownika, możesz o nie poprosić metodą `linkSocial`, podając tego samego dostawcę Notion i dodatkowe zakresy (scopes).
+
+```ts title="auth-client.ts"
+const requestNotionAccess = async () => {
+    await authClient.linkSocial({
+        provider: "notion",
+        // Notion automatically provides access based on integration capabilities
+    });
+};
+
+// Example usage in a React component
+return <button onClick={requestNotionAccess}>Connect Notion Workspace</button>;
+```
+
+<Callout>
+  Po uwierzytelnieniu możesz używać tokenu dostępu do pracy z Notion API, czyli do odczytu i zapisu stron, baz danych oraz innych treści, do których użytkownik przyznał dostęp.
+</Callout>

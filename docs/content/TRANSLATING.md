@@ -242,6 +242,51 @@ do; other English loanwords take the neuter.
 When a term is missing here, look at how the already translated pages say it, then add it to this table in the same
 change.
 
+### Terms from the authentication and reference pages
+
+Social sign-in providers, error pages, options and security. Provider console labels (menu items, button names,
+permission names) stay in English, because the provider's own UI is in English.
+
+| English                              | Greek (el)                                        | Polish (pl)                                             |
+| ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------- |
+| client ID / client secret            | client ID / client secret (EN)                    | client ID / client secret (EN)                          |
+| credentials                          | διαπιστευτήρια                                    | dane uwierzytelniające                                  |
+| scope                                | scope (EN), πληθ. τα scopes                       | zakres (scope)                                          |
+| redirect URI / redirect URL          | redirect URI / redirect URL (EN)                  | redirect URI (EN) / adres przekierowania (redirect URL) |
+| ID token / refresh token             | ID token / refresh token (EN)                     | ID token / refresh token (EN)                           |
+| consent screen                       | οθόνη συγκατάθεσης (consent screen)               | ekran zgody (consent screen)                            |
+| account linking                      | διασύνδεση λογαριασμών                            | łączenie kont                                           |
+| request / response                   | αίτημα / απόκριση                                 | żądanie / odpowiedź                                     |
+| flow (OAuth)                         | ροή                                               | przepływ                                                |
+| callback (noun)                      | callback (EN)                                     | callback (EN)                                           |
+| query parameters                     | παράμετροι query                                  | parametry zapytania                                     |
+| deployment                           | deployment (EN)                                   | wdrożenie                                               |
+| origin / trusted origins             | origin (EN) / αξιόπιστα origins (trusted origins) | origin (EN) / zaufane originy (trusted origins)         |
+| password reset                       | επαναφορά κωδικού πρόσβασης                       | resetowanie hasła                                       |
+| secondary storage                    | δευτερεύουσα αποθήκευση (secondary storage)       | pamięć pomocnicza (secondary storage)                   |
+| verification record                  | εγγραφή επαλήθευσης                               | rekord weryfikacji                                      |
+| verification storage                 | χώρος αποθήκευσης επαληθεύσεων                    | magazyn weryfikacji                                     |
+| email enumeration                    | απαρίθμηση email                                  | enumeracja adresów e-mail                               |
+| timing attack                        | επίθεση χρονισμού (timing attack)                 | atak czasowy (timing attack)                            |
+| incremental authorization            | σταδιακή εξουσιοδότηση                            | autoryzacja przyrostowa                                 |
+| eventual consistency                 | τελική συνέπεια (eventual consistency)            | spójność ostateczna (eventual consistency)              |
+| database transaction                 | συναλλαγή (transaction)                           | transakcja                                              |
+| issuer / audience (token)            | issuer / audience (EN)                            | wystawca (issuer) / odbiorca (audience)                 |
+| workspace                            | workspace (EN)                                    | przestrzeń robocza (workspace)                          |
+| clock skew                           | απόκλιση ρολογιού                                 | rozbieżność zegarów                                     |
+| instrumentation / tracing / span     | instrumentation / tracing / span (EN)             | instrumentacja / śledzenie (tracing) / span             |
+| logging (writing logs)               | καταγραφή (logging)                               | zapisywanie logów (not "logowanie", which is sign-in)   |
+| issue / pull request                 | issue / pull request (EN)                         | zgłoszenie (issue) / pull request                       |
+| optional / default (in option lists) | προαιρετικό / προεπιλογή                          | opcjonalne / domyślnie                                  |
+| Configure the provider (heading)     | Ρύθμιση του παρόχου                               | Skonfiguruj dostawcę                                    |
+| Sign In with X (heading)             | Σύνδεση μέσω X                                    | Logowanie przez X                                       |
+| What is it? (error pages)            | Τι είναι;                                         | Co to jest?                                             |
+| Common causes / How to resolve       | Συνήθεις αιτίες / Επίλυση                         | Najczęstsze przyczyny / Jak rozwiązać                   |
+| How to fix / Debug locally           | Διόρθωση / Τοπικός εντοπισμός σφαλμάτων           | Jak naprawić / Debugowanie lokalne                      |
+
+Error-code pages keep the error code as their title (`state_mismatch`); the error messages quoted on them
+("verification not found") stay in English, since they are the strings readers search for in their logs.
+
 ## Checks before committing
 
 From `docs/`:

@@ -1,0 +1,53 @@
+---
+icon: authenticationKick
+title: Kick
+description: Konfiguracja i użycie dostawcy Kick.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Kick \[#get-your-kick-credentials]
+
+    Do logowania przez Kick potrzebujesz client ID i client secret. Uzyskasz je w [Kick Developer Portal](https://kick.com/settings/developer).
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/kick`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"  
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            kick: { // [!code highlight]
+                clientId: process.env.KICK_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.KICK_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        }
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Kick \[#sign-in-with-kick]
+
+    Aby zalogować się przez Kick, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `kick`.
+
+    ```ts title="auth-client.ts"  
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "kick"
+        })
+    }
+    ```
+  </Step>
+</Steps>

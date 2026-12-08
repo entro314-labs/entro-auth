@@ -1,0 +1,38 @@
+---
+title: no_code
+description: W żądaniu nie znaleziono kodu (code).
+---
+
+## Co to jest? \[#what-is-it]
+
+Ten błąd występuje podczas callbacku OAuth, gdy w żądaniu brakuje kodu autoryzacji (authorization code).
+W przepływie Authorization Code dostawca przekierowuje z powrotem na trasę `/api/auth/callback` z
+parametrem `code` (i zwykle `state`). Bez `code` Entro Auth nie może wymienić go na tokeny,
+więc żądanie zostaje odrzucone.
+
+## Najczęstsze przyczyny \[#common-causes]
+
+* Przepływ OAuth nie został poprawnie rozpoczęty (zły response type albo własny URL bez wymaganych parametrów).
+* Dostawca zwrócił błąd zamiast kodu (np. użytkownik anulował zgodę), więc obecne są tylko `error`/`error_description`.
+* Parametry zapytania zostały usunięte przez reverse proxy, CDN albo rewrite we frameworku.
+* Niezgodny callback URL u dostawcy spowodował pośrednie przekierowanie, które zgubiło parametry zapytania.
+* Na urządzeniu mobilnym, w WebView albo przy przekazaniu przez deep link otworzył się nowy kontekst, który zgubił query string.
+* Używasz trybu odpowiedzi (response mode), którego twój handler nie odczytuje (np. treść form_post zamiast parametrów zapytania).
+
+## Jak rozwiązać \[#how-to-resolve]
+
+### Użyj standardowego przepływu Authorization Code \[#use-the-standard-authorization-code-flow]
+
+* Rozpoczynaj przepływ przez Entro Auth, aby dostawca otrzymał poprawne parametry, a aplikacja oczekiwała `code`.
+* W ustawieniach dostawcy upewnij się, że aplikacja jest skonfigurowana dla Authorization Code (z PKCE, jeśli ma zastosowanie).
+
+### Sprawdź callback URL i przekazywanie parametrów \[#verify-callback-url-and-parameter-delivery]
+
+* Upewnij się, że redirect URI skonfigurowany u dostawcy dokładnie odpowiada trasie `/api/auth/callback` (protokół, host, ścieżka).
+* Upewnij się, że infrastruktura (proxy, rewrite'y, middleware) zachowuje cały query string i nie przekierowuje w sposób, który gubi parametry.
+
+## Debugowanie lokalne \[#debug-locally]
+
+* W DevTools → Network sprawdź żądanie callbacku i zobacz, czy są w nim parametry `code` lub `error`.
+* W trakcie developmentu loguj surowe query/body odebrane przez handler callbacku, aby zobaczyć, co dokładnie dotarło.
+* Porównaj dane uwierzytelniające i redirect URI w środowiskach dev/staging/prod, aby upewnić się, że są spójne.

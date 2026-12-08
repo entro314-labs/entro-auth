@@ -1,0 +1,149 @@
+---
+icon: authenticationMicrosoft
+title: Microsoft
+description: Ρύθμιση και χρήση του παρόχου Microsoft.
+---
+
+Με την ενεργοποίηση του OAuth μέσω Microsoft Azure Entra ID (παλαιότερα Active Directory), οι χρήστες σας μπορούν να συνδέονται και να εγγράφονται στην εφαρμογή σας με τον λογαριασμό τους Microsoft.
+
+<Steps>
+  <Step>
+    ### Λήψη των διαπιστευτηρίων Microsoft \[#get-your-microsoft-credentials]
+
+    Για να χρησιμοποιήσετε το Microsoft ως πάροχο κοινωνικού δικτύου, χρειάζεστε τα διαπιστευτήρια Microsoft. Αυτό σημαίνει ότι δημιουργείτε ένα Client ID στο dashboard του Microsoft Entra ID και, για confidential clients, ρυθμίζετε είτε ένα Client Secret είτε ένα διαπιστευτήριο client assertion.
+
+    Για τοπική ανάπτυξη, ορίστε το redirect URL σε `http://localhost:3000/api/auth/callback/microsoft`. Σε παραγωγή, αλλάξτε το στο URL της εφαρμογής σας. Αν αλλάξετε το base path των routes ελέγχου ταυτότητας, ενημερώστε ανάλογα και το redirect URL.
+
+    Για περισσότερες πληροφορίες, δείτε την [τεκμηρίωση του Microsoft Entra ID](https://docs.microsoft.com/en-us/azure/active-directory/develop/quickstart-register-app).
+  </Step>
+
+  <Step>
+    ### Ρύθμιση του παρόχου \[#configure-the-provider]
+
+    Για να ρυθμίσετε τον πάροχο, περάστε το `clientId` και, για confidential clients, είτε το `clientSecret` είτε το `clientAssertion` στο `socialProviders.microsoft` των ρυθμίσεων ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            microsoft: { // [!code highlight]
+                clientId: process.env.MICROSOFT_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.MICROSOFT_CLIENT_SECRET as string, // [!code highlight]
+                // Optional
+                tenantId: 'common', // [!code highlight]                
+                authority: "https://login.microsoftonline.com", // Authentication authority URL // [!code highlight]
+                prompt: "select_account", // Forces account selection // [!code highlight]
+            }, // [!code highlight]
+        },
+    })
+    ```
+
+    **Authority URL**: Χρησιμοποιήστε την προεπιλογή `https://login.microsoftonline.com` για τα συνήθη σενάρια Entra ID ή το `https://<tenant-id>.ciamlogin.com` για σενάρια CIAM (Customer Identity and Access Management).
+
+    **Client assertions**: Χρησιμοποιήστε το `clientAssertion` αντί για το `clientSecret` όταν η εφαρμογή σας στο Microsoft Entra ID είναι ρυθμισμένη για `private_key_jwt` ή για workload identity federation. Το callback λαμβάνει το context του αιτήματος token και πρέπει να επιστρέφει ένα JWT assertion. Μη συνδυάζετε το `clientAssertion` με το `clientSecret`.
+
+    ```ts title="auth.ts"
+    import { getVercelOidcToken } from "@vercel/oidc"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            microsoft: {
+                clientId: process.env.MICROSOFT_CLIENT_ID as string,
+                tenantId: process.env.MICROSOFT_TENANT_ID as string,
+                clientAssertion: async () => getVercelOidcToken(),
+            },
+        },
+    })
+    ```
+
+    Μπορείτε επίσης να υπογράφετε assertions RFC 7523 από ιδιωτικό κλειδί με τον ενσωματωμένο helper:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth/oauth2"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            microsoft: {
+                clientId: process.env.MICROSOFT_CLIENT_ID as string,
+                tenantId: process.env.MICROSOFT_TENANT_ID as string,
+                clientAssertion: createPrivateKeyJwtClientAssertionGetter({
+                    privateKeyPem: process.env.MICROSOFT_PRIVATE_KEY_PEM as string,
+                    kid: process.env.MICROSOFT_PRIVATE_KEY_ID,
+                    algorithm: "RS256",
+                }),
+            },
+        },
+    })
+    ```
+
+    <Callout type="warn">
+      Το Entra δεν εκδίδει από προεπιλογή το claim `email` για managed users, και η τιμή του [μπορεί να αλλάξει από τον tenant και δεν επαληθεύεται ποτέ από τη Microsoft](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference)· δεν πρέπει να χρησιμοποιείται για αποφάσεις εξουσιοδότησης. Ζητήστε το `email` ως [optional claim](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims) για managed users και χρησιμοποιήστε το `profile.oid` (μαζί με το `profile.tid` όταν συσχετίζετε δεδομένα μεταξύ tenants) ως σταθερό αναγνωριστικό ταυτότητας. Δείτε την ενότητα [Πάροχοι χωρίς email](/docs/concepts/oauth#handling-providers-without-email) για την εναλλακτική λύση με `mapProfileToUser`.
+    </Callout>
+  </Step>
+</Steps>
+
+## Αναγνωριστικά λογαριασμών \[#account-identifiers]
+
+Το Entro Auth χρησιμοποιεί το επαληθευμένο claim `oid` του Microsoft Entra ως αναγνωριστικό λογαριασμού που ανήκει στον πάροχο. Το `mapProfileToUser` μπορεί να αντιστοιχίσει πεδία του τοπικού χρήστη, αλλά δεν μπορεί να αντικαταστήσει αυτό το αναγνωριστικό.
+
+<Callout type="warn">
+  Η αναβάθμιση από το Entro Auth 1.6 απαιτεί ένα εφάπαξ migration των υπαρχουσών εγγραφών λογαριασμών Microsoft από `sub` σε `oid`. Ακολουθήστε την ενότητα [Migration των αναγνωριστικών λογαριασμών Microsoft](/docs/guides/1-7-upgrade-guide#migrate-microsoft-account-identifiers) πριν δεχτείτε κίνηση παραγωγής στην 1.7.
+</Callout>
+
+## Μεγάλες εικόνες προφίλ ⚠️ \[#large-profile-images-️]
+
+Η Microsoft επιστρέφει τις εικόνες προφίλ ως strings κωδικοποιημένα σε base64, τα οποία μπορεί να ξεπερνούν τα όρια μεγέθους των HTTP headers και να προκαλούν αποτυχία των αιτημάτων.
+
+Για να το παρακάμψετε, χρησιμοποιήστε τη συνάρτηση `mapProfileToUser` είτε για να ανεβάσετε την εικόνα στη δική σας αποθήκευση είτε για να την αφαιρέσετε εντελώς:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  socialProviders: {
+    microsoft: {
+      mapProfileToUser: (profile) => {
+        const imgURL = uploadImageToStorage(profile.picture);
+
+        return {
+          image: imgURL, // or `null` to discard the image
+        };
+      },
+    },
+  },
+});
+```
+
+## Σύνδεση μέσω Microsoft \[#sign-in-with-microsoft]
+
+Για να συνδεθείτε μέσω Microsoft, χρησιμοποιήστε τη συνάρτηση `signIn.social` του client. Η συνάρτηση `signIn` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+* `provider`: Ο πάροχος που θα χρησιμοποιηθεί. Πρέπει να έχει την τιμή `microsoft`.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+
+const authClient = createAuthClient();
+
+const signIn = async () => {
+  const data = await authClient.signIn.social({
+    provider: "microsoft",
+    callbackURL: "/dashboard", // The URL to redirect to after the sign in
+  });
+};
+```
+
+### Προεπιλογή domain οργανισμού \[#preselecting-an-organizational-domain]
+
+Για να παραλείψετε την επιλογή λογαριασμού για χρήστες που γνωρίζετε ότι ανήκουν σε συγκεκριμένο tenant ή
+domain, προωθήστε την παράμετρο `domain_hint` της Microsoft στην κλήση:
+
+```ts
+await authClient.signIn.social({
+  provider: "microsoft",
+  additionalParams: { domain_hint: "contoso.com" },
+});
+```

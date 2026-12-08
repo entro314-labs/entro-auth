@@ -1,0 +1,224 @@
+---
+title: state_mismatch
+description: Weryfikacja stanu (state) podczas callbacku OAuth nie powiodła się. Strona opisuje wszystkie kody błędów związane ze stanem i ich przyczyny.
+---
+
+## Co to jest? \[#what-is-it]
+
+Gdy rozpoczyna się przepływ OAuth lub SSO, Entro Auth generuje unikalną wartość `state` i zapisuje ją, aby można ją było
+zweryfikować, gdy dostawca przekieruje z powrotem. Chroni to przed atakami CSRF i replay, upewniając się, że callback
+faktycznie należy do tej samej sesji przeglądarki, która go rozpoczęła.
+
+Entro Auth obsługuje dwie strategie przechowywania stanu: **database** (domyślną) i **cookie**, a każda
+z nich może zawieść na swój sposób. Ta strona opisuje każdy kod błędu związany ze stanem, to, kiedy się pojawia, i jak go naprawić.
+
+***
+
+## Kody błędów w skrócie \[#error-codes-at-a-glance]
+
+| Kod                       | Komunikat                             | Strategia | Znaczenie                                                                                                    |
+| ------------------------- | ------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------ |
+| `state_mismatch`          | verification not found                | Database  | Rekord weryfikacji dla tego stanu nie istnieje w bazie danych ani w pamięci pomocniczej (secondary storage). |
+| `state_mismatch`          | auth state cookie not found           | Cookie    | Zaszyfrowany plik cookie ze stanem nie został odesłany z żądaniem callbacku.                                 |
+| `state_mismatch`          | request expired                       | Obie      | Dane stanu zostały znalezione, ale ich znacznik czasu `expiresAt` jest w przeszłości.                        |
+| `state_invalid`           | Failed to decrypt or parse auth state | Cookie    | Plik cookie ze stanem istnieje, ale nie da się go odszyfrować ani sparsować (np. zmienił się sekret).        |
+| `state_security_mismatch` | State not persisted correctly         | Database  | Brakuje podpisanego pliku cookie ze stanem albo nie zgadza się on ze stanem z callback URL.                  |
+| `state_generation_error`  | Unable to create verification         | Database  | Nie udało się zapisać rekordu weryfikacji przy rozpoczynaniu przepływu.                                      |
+
+***
+
+## `state_mismatch` - verification not found (strategia database) \[#state_mismatch---verification-not-found-database-strategy]
+
+To **najczęściej zgłaszany** błąd stanu. Oznacza, że wartość state, która wróciła od dostawcy OAuth,
+posłużyła do wyszukania rekordu weryfikacji w bazie danych, ale nie znaleziono pasującego rekordu.
+
+### Najczęstsze przyczyny \[#common-causes]
+
+1. **Użytkownik zbyt długo pozostawał na stronie logowania dostawcy.** Rekord weryfikacji wygasa po 10 minutach.
+   Po jego wygaśnięciu każde inne wywołanie `findVerificationValue` (z weryfikacji OTP, magic linków, 2FA itd.) uruchamia
+   sprzątanie w tle, które usuwa wszystkie wygasłe rekordy, w tym ten.
+
+2. **Callback URL został załadowany dwukrotnie.** Po udanym wyszukaniu rekord weryfikacji jest natychmiast
+   usuwany. Jeśli przeglądarka odświeży stronę, użytkownik naciśnie przycisk wstecz albo pętla przekierowań ponownie odtworzy callback,
+   drugie żądanie niczego nie znajdzie.
+
+3. **Pamięć pomocnicza (Redis / KV) bez awaryjnego użycia bazy danych.** Gdy skonfigurowano `secondaryStorage`,
+   rekordy weryfikacji są domyślnie przechowywane w niej, a baza danych jest pomijana. Jeśli klucz zostanie usunięty
+   (wygaśnięcie TTL, brak pamięci, restart serwera), a `verification.storeInDatabase` nie jest jawnie ustawione na `true`,
+   wyszukiwanie zwraca `null` bez sprawdzania bazy danych.
+
+4. **Wdrożenie wieloinstancyjne bez współdzielonego stanu.** Funkcje serverless lub kilka kontenerów, z których każdy
+   używa własnego SQLite w pamięci, nie współdzielą rekordów weryfikacji. Instancja, która utworzyła
+   rekord, może nie być tą, która odbierze callback.
+
+5. **Zmiana ustawień przechowywania identyfikatora w trakcie przepływu.** Zmiana `verification.storeIdentifier` albo
+   własnej funkcji hashującej identyfikator między utworzeniem rekordu a callbackiem może sprawić, że zapisany rekord stanie się nieosiągalny.
+   Wbudowana strategia `"hashed"` używa SHA-256 bez sekretu, więc zmiana `ENTRO_AUTH_SECRET`
+   nie zmienia hasha identyfikatora.
+
+6. **Dostawca OAuth zmienił parametr state.** Niektórzy dostawcy kodują jako URL, obcinają lub w inny sposób
+   modyfikują parametr zapytania `state` podczas przekierowania, co powoduje niezgodność przy wyszukiwaniu.
+
+7. **Brak tabeli weryfikacji.** Jeśli migracje bazy danych nie zostały uruchomione albo tabela `verification` została
+   usunięta, zapytanie niczego nie zwraca.
+
+### Jak naprawić \[#how-to-fix]
+
+* Upewnij się, że twoja baza danych (lub Redis) jest **współdzielona przez wszystkie instancje** aplikacji.
+* Jeśli używasz `secondaryStorage`, ustaw `verification.storeInDatabase: true` jako zabezpieczenie awaryjne albo upewnij się, że
+  warstwa przechowywania jest niezawodna, a TTL wystarczający.
+* Utrzymuj spójne ustawienia przechowywania identyfikatora i własne funkcje hashujące we wszystkich instancjach i aktywnych przepływach.
+* Jeśli użytkownikom regularnie kończy się czas, rozważ przejście na strategię `"cookie"`, która nie zależy
+  od wyszukiwania w bazie danych.
+
+***
+
+## `state_mismatch` - auth state cookie not found (strategia cookie) \[#state_mismatch---auth-state-cookie-not-found-cookie-strategy]
+
+Gdy `storeStateStrategy` ma wartość `"cookie"`, wszystkie dane stanu są szyfrowane w pliku cookie. Ten błąd oznacza, że
+pliku cookie nie było w żądaniu callbacku.
+
+### Najczęstsze przyczyny \[#common-causes-1]
+
+* Przeglądarka zablokowała lub usunęła plik cookie (ograniczenia plików cookie stron trzecich, Safari ITP, tryb incognito).
+* Domena/ścieżka pliku cookie nie pasuje do trasy callbacku (np. domeny preview `.vercel.app` są traktowane
+  jako publiczne sufiksy i nie mogą współdzielić plików cookie między subdomenami).
+* Reverse proxy lub CDN usunęło nagłówek `Cookie`.
+* Użytkownik rozpoczął przepływ w jednej karcie, a zakończył w innej (inny magazyn plików cookie).
+
+### Jak naprawić \[#how-to-fix-1]
+
+* Używaj **stabilnej, własnej domeny** i unikaj subdomen preview `.vercel.app`.
+* Upewnij się, że domena pliku cookie oraz atrybuty `SameSite` / `Secure` są poprawne dla twojego wdrożenia.
+* Sprawdź w DevTools → Application → Cookies, czy plik cookie istnieje przed przekierowaniem i po nim.
+
+***
+
+## `state_mismatch` - request expired \[#state_mismatch---request-expired]
+
+Dane stanu zostały pomyślnie pobrane (z bazy danych albo z pliku cookie), ale zapisany w nich
+znacznik czasu `expiresAt` już minął. Dane stanu są ważne przez 10 minut od utworzenia.
+
+### Najczęstsze przyczyny \[#common-causes-2]
+
+* Użytkownikowi po prostu zajęło to zbyt długo (zostawił otwartą kartę dostawcy, wolna sieć, monit MFA).
+* Rozbieżność zegarów między serwerem, który wygenerował stan, a serwerem, który go weryfikuje.
+
+### Jak naprawić \[#how-to-fix-2]
+
+* Upewnij się, że na wszystkich instancjach serwera **włączony jest NTP**, aby zegary pozostawały zsynchronizowane.
+* Jeśli twoi użytkownicy regularnie potrzebują więcej niż 10 minut (np. firmowe SSO z procesami zatwierdzania),
+  ten limit czasu nie jest obecnie konfigurowalny. Rozważ zgłoszenie prośby o nową funkcję.
+
+***
+
+## `state_invalid` - failed to decrypt or parse (strategia cookie) \[#state_invalid---failed-to-decrypt-or-parse-cookie-strategy]
+
+Zaszyfrowany plik cookie ze stanem istnieje, ale nie da się go odszyfrować albo nie da się sparsować odszyfrowanego JSON.
+
+### Najczęstsze przyczyny \[#common-causes-3]
+
+* `ENTRO_AUTH_SECRET` został zmieniony (rotacja) między rozpoczęciem przepływu a callbackiem, więc klucz deszyfrujący
+  już nie pasuje.
+* Wartość pliku cookie została uszkodzona w drodze (przepisywanie przez proxy, problemy z kodowaniem URL).
+
+### Jak naprawić \[#how-to-fix-3]
+
+* Unikaj rotacji sekretów w trakcie aktywnych przepływów użytkowników. Wdrażaj zmiany sekretów w okresach małego ruchu.
+* Upewnij się, że proxy i middleware nie modyfikują wartości plików cookie.
+
+***
+
+## `state_security_mismatch` - state not persisted correctly (strategia database) \[#state_security_mismatch---state-not-persisted-correctly-database-strategy]
+
+Po znalezieniu rekordu weryfikacji w bazie danych Entro Auth sprawdza też, czy został odesłany **podpisany plik cookie
+ze stanem** i czy jego wartość zgadza się ze stanem z callback URL. To druga warstwa
+ochrony przed CSRF. Ten błąd oznacza, że brakuje pliku cookie albo jego wartość się nie zgadza.
+
+### Najczęstsze przyczyny \[#common-causes-4]
+
+* Podpisany plik cookie wygasł (jego `maxAge` to 5 minut, mniej niż 10 minut ważności rekordu w bazie danych).
+* Ograniczenia plików cookie stron trzecich lub polityka `SameSite` uniemożliwiły wysłanie pliku cookie.
+* Callbacki POST między originami (częste u dostawców tożsamości SAML) nie wysyłają plików cookie `SameSite=Lax`.
+* Niezgodność domeny preview i produkcyjnej.
+* Użytkownik otworzył kilka kart logowania. Każda nadpisuje plik cookie ze stanem, więc ważna jest tylko ostatnia.
+* **OAuth Proxy z różnymi sekretami:** Gdy używasz [wtyczki OAuth Proxy](/docs/plugins/oauth-proxy) do logowania w środowisku deweloperskim lub preview, różne wartości `ENTRO_AUTH_SECRET` na produkcyjnym serwerze callbacku i we wdrożeniu deweloperskim lub preview wymagają współdzielonego `secret` proxy. Bez niego hook before proxy nie może odszyfrować pakietu stanu, przez co uruchamia się zwykły handler callbacku i kończy się błędem. Udostępniaj sekret proxy tylko kodowi i środowiskom, którym ufasz w kwestii uwierzytelniania użytkowników we wszystkich uczestniczących wdrożeniach, łącznie z produkcyjnym.
+
+### Jak naprawić \[#how-to-fix-4]
+
+* Używaj **stabilnej, własnej domeny** i sprawdź atrybuty plików cookie.
+* W przepływach SAML Entro Auth już wewnętrznie ustawia `skipStateCookieCheck`.
+* Jeśli wymaga tego twoje wdrożenie, możesz pominąć tę kontrolę:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	account: {
+		skipStateCookieCheck: true,
+	},
+});
+```
+
+<Callout type="warn">
+  Pominięcie sprawdzania pliku cookie ze stanem usuwa jedną warstwę ochrony przed CSRF. Włączaj to tylko wtedy, gdy rozumiesz
+  konsekwencje dla bezpieczeństwa i masz inne zabezpieczenia (np. twoja infrastruktura gwarantuje
+  callbacki z tego samego originu).
+</Callout>
+
+***
+
+## `state_generation_error` - unable to create verification \[#state_generation_error---unable-to-create-verification]
+
+Ten błąd jest zgłaszany na **początku** przepływu OAuth (a nie podczas callbacku). Oznacza, że
+nie udało się zapisać rekordu weryfikacji w bazie danych.
+
+### Najczęstsze przyczyny \[#common-causes-5]
+
+* Tabela `verification` nie istnieje, bo migracje nie zostały uruchomione.
+* Połączenie z bazą danych nie powiodło się lub przekroczyło limit czasu.
+* Hook bazy danych lub wtyczka odrzuciły zapis.
+
+### Jak naprawić \[#how-to-fix-5]
+
+* Uruchom `npx @entro314labs/entro-auth-cli migrate`, aby upewnić się, że wszystkie tabele istnieją.
+* Sprawdź połączenie z bazą danych i dane uwierzytelniające.
+* Przejrzyj `databaseHooks` na modelu `verification`, które mogą blokować zapis.
+
+***
+
+## Najczęstsze przyczyny i rozwiązania \[#common-causes-and-fixes]
+
+Poniższa tabela pokazuje, jak często każda z przyczyn występuje w środowisku produkcyjnym, jaki kod błędu
+wywołuje i co z nią zrobić.
+
+| Prawdopodobieństwo | Przyczyna                                                                           | Kod błędu                                                         | Rozwiązanie                                                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Bardzo wysokie** | Plik cookie zablokowany lub brakujący (Safari ITP, różne domeny, domeny preview)    | `state_security_mismatch` lub `state_mismatch` (strategia cookie) | Używaj stabilnej, własnej domeny; sprawdź atrybuty `SameSite` / `Secure`                                                              |
+| **Bardzo wysokie** | OAuth Proxy: różne sekrety na produkcji i w preview                                 | `state_security_mismatch` lub `state_mismatch`                    | Skonfiguruj współdzielony `secret` proxy tylko między [zaufanymi uczestniczącymi wdrożeniami](/docs/plugins/oauth-proxy#installation) |
+| **Wysokie**        | Ponowne odtworzenie callback URL (odświeżenie, przycisk wstecz, pętla przekierowań) | `state_mismatch` (DB)                                             | Upewnij się, że twoja strona błędu/przekierowania nie wywołuje ponownie callbacku                                                     |
+| **Wysokie**        | Użytkownik zbyt długo (>10 min) pozostawał na stronie dostawcy                      | `state_mismatch` (DB) lub request expired                         | Poinformuj użytkowników, by spróbowali ponownie; rozważ przejście na strategię cookie                                                 |
+| **Wysokie**        | Wiele kart / równoczesne próby logowania                                            | `state_security_mismatch`                                         | Ważny jest tylko plik cookie z ostatnio otwartej karty; wcześniejsze karty zakończą się błędem                                        |
+| **Średnie**        | Klucz w pamięci pomocniczej (Redis) usunięty bez awaryjnego użycia bazy danych      | `state_mismatch` (DB)                                             | Ustaw `verification.storeInDatabase: true` albo zapewnij trwałość danych w Redis                                                      |
+| **Średnie**        | Serverless / wiele instancji bez współdzielonej bazy danych                         | `state_mismatch` (DB)                                             | Użyj współdzielonej bazy danych lub zewnętrznego magazynu dostępnego dla wszystkich instancji                                         |
+| **Średnie**        | Podpisany plik cookie wygasł (5 min), gdy rekord w bazie jest nadal ważny (10 min)  | `state_security_mismatch`                                         | Plik cookie ma krótszy TTL niż rekord w bazie danych; użytkownicy między 5. a 10. minutą trafią na ten błąd                           |
+| **Niskie**         | Sekret podpisywania lub szyfrowania plików cookie zmieniony w trakcie przepływu     | `state_invalid` (cookie) lub `state_security_mismatch` (database) | Utrzymuj spójne klucze plików cookie w trakcie aktywnych przepływów; rozpocznij przerwane logowania od nowa                           |
+| **Niskie**         | Dostawca OAuth zmienił parametr state                                               | `state_mismatch` (DB)                                             | Sprawdź, czy dostawca zachowuje `state` bez zmian; poszukaj problemów z kodowaniem URL                                                |
+| **Niskie**         | Brak tabeli weryfikacji / nieuruchomiona migracja                                   | `state_generation_error`                                          | Uruchom `npx @entro314labs/entro-auth-cli migrate`                                                                                    |
+| **Bardzo niskie**  | Rozbieżność zegarów między instancjami serwera                                      | request expired                                                   | Włącz NTP na wszystkich serwerach                                                                                                     |
+
+***
+
+## Lista kontrolna debugowania \[#debugging-checklist]
+
+1. **Sprawdź kod błędu.** Parametr zapytania `error` na twojej stronie błędu podaje dokładny kod
+   (`state_mismatch`, `state_security_mismatch`, `state_invalid` lub `state_generation_error`).
+2. **Otwórz DevTools → Application → Cookies.** Upewnij się, że plik cookie ze stanem (`entro-auth.state` lub
+   `entro-auth.oauth_state`) jest ustawiony przed przekierowaniem i nadal obecny, gdy przychodzi callback.
+3. **Sprawdź callback URL.** Upewnij się, że parametr zapytania `state` jest obecny i niezmieniony.
+4. **Sprawdź logi serwera.** Obiekt `details` w błędzie zawiera wartość `state`. W przypadku
+   stanu przechowywanego w bazie danych identyfikator weryfikacji to `auth-state:${state}` przed zastosowaniem
+   [`verification.storeIdentifier`](/docs/reference/options#verification). Wyszukaj wynikowy
+   identyfikator w skonfigurowanym magazynie weryfikacji, aby sprawdzić, czy rekord istnieje, wygasł, czy
+   został już usunięty. Wbudowana strategia `"hashed"` zapisuje skrót SHA-256 całego identyfikatora z prefiksem
+   jako base64url bez dopełnienia (padding).
+5. **Sprawdź swoje wdrożenie.** Upewnij się, że wszystkie instancje współdzielą tę samą bazę danych i sekret, a
+   konfiguracja domeny i plików cookie jest spójna.

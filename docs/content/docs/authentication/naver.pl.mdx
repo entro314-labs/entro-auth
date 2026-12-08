@@ -1,0 +1,53 @@
+---
+icon: authenticationNaver
+title: Naver
+description: Konfiguracja i użycie dostawcy Naver.
+---
+
+<Steps>
+  <Step>
+    ### Uzyskaj dane uwierzytelniające Naver \[#get-your-naver-credentials]
+
+    Do logowania przez Naver potrzebujesz client ID i client secret. Uzyskasz je w [Naver Developers](https://developers.naver.com/).
+
+    W środowisku lokalnym ustaw adres przekierowania (redirect URL) na `http://localhost:3000/api/auth/callback/naver`. W środowisku produkcyjnym ustaw go na adres swojej aplikacji. Jeśli zmienisz base path tras uwierzytelniania, odpowiednio zaktualizuj adres przekierowania.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj dostawcę \[#configure-the-provider]
+
+    Aby skonfigurować dostawcę, zaimportuj go i przekaż do opcji `socialProviders` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+
+    export const auth = entroAuth({
+        socialProviders: {
+            naver: { // [!code highlight]
+                clientId: process.env.NAVER_CLIENT_ID as string, // [!code highlight]
+                clientSecret: process.env.NAVER_CLIENT_SECRET as string, // [!code highlight]
+            }, // [!code highlight]
+        }
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie przez Naver \[#sign-in-with-naver]
+
+    Aby zalogować się przez Naver, użyj funkcji `signIn.social` udostępnianej przez klienta. Funkcja `signIn` przyjmuje obiekt z następującymi właściwościami:
+
+    * `provider`: dostawca, którego chcesz użyć. Ustaw go na `naver`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    const authClient =  createAuthClient()
+
+    const signIn = async () => {
+        const data = await authClient.signIn.social({
+            provider: "naver"
+        })
+    }
+    ```
+  </Step>
+</Steps>
