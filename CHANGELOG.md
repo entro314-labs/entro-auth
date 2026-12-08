@@ -26,6 +26,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - Core utils: `@entro314labs/entro-auth-core/utils/ml-kem`, post-quantum key encapsulation (ML-KEM-768, ML-KEM-1024) on the runtime's Web Crypto API. From better-auth/utils 0.5.3.
 - Core utils: `@entro314labs/entro-auth-core/utils/ml-dsa`, post-quantum signatures (ML-DSA-44, -65, -87) with `AKP` JWK import, on the runtime's Web Crypto API. From better-auth/utils 0.5.3.
 - `auth.api.signJWT` takes `header` (`typ` and `cty` only), `signingKeyId` and `signingAlgorithm`, so server code can sign a typed token or pick the signing key without copying the JWT plugin's key selection. `alg` and `kid` still come from the key, and any other header member is refused with a 400 error.
+- OAuth provider `resourceDefaults.signingAlgorithm` and `resourceDefaults.signingKeyId` sign JWT access tokens with a different algorithm or key from ID tokens, for every resource that does not pin its own. A resource that sets either field replaces both defaults.
 
 ### Changed
 

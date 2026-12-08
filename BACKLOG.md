@@ -55,6 +55,7 @@ Kept as this fork has it: upstream's ML-DSA JWT keys (#13098) and its passkey `s
 Upstream's OAuth provider token series, open pull requests by gustavovalverde, ported in order as one commit each:
 
 - #12653 (head `09709a32d`, a draft upstream): `auth.api.signJWT` takes `header` (`typ` and `cty` only), `signingKeyId` and `signingAlgorithm`. The algorithm list is this fork's, ML-DSA and ES384 included, with a typecheck guard against drift from `JWSAlgorithms`; the changeset is `minor` (new API) where upstream's is `patch`.
+- #12757 (head `74a4683e7`): `resourceDefaults.signingAlgorithm` and `signingKeyId` sign JWT access tokens for every resource without its own pin, as a pair, and leave ID tokens on their key. Not taken: its narrowing of `id_token_signing_alg_values_supported` to the primary algorithm (and that changeset), because here the list also validates `id_token_signed_response_alg` at registration (#13128), so it keeps every `keyPairConfigs` algorithm; `id-token-signing-algs.test.ts` asserts that list and that ID tokens stay on the primary algorithm after a pinned resource minted another key.
 
 ## Device bound sessions (ported 2026-12-08)
 
