@@ -63,6 +63,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - Agent Auth: creating the plugin starts no timer, so an auth instance can be created at module scope on Cloudflare Workers. The in-memory replay cache drops expired entries as new ones arrive.
 - Drizzle adapter: a joined `findMany` without a filter works on drizzle-orm 1.0.0-rc.6, which rejects the `where: undefined` the adapter used to pass.
 - Drizzle schema generator: a field without `required` is `NOT NULL`, a unique field no longer also gets a separate unique index, and a foreign key to a table with `disableMigration` no longer emits a reference to a table that is not in the file. Upstream has these fixes only in its Drizzle 0.x generator.
+- Core utils: `verifyPassword` (`@entro314labs/entro-auth-core/utils/password`) compares the derived key in constant time. From better-auth/utils 0.5.2.
 
 ### Removed
 
