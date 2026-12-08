@@ -1,8 +1,20 @@
 import { base32 } from "./base32";
+import { constantTimeEqual } from "./compare";
 import { createHMAC } from "./hmac";
 
 const defaultPeriod = 30;
 const defaultDigits = 6;
+/**
+ * Web Crypto hash names mapped to the Key Uri Format `algorithm` values.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc6238#section-1.2
+ */
+const otpauthAlgorithms = {
+	"SHA-1": "SHA1",
+	"SHA-256": "SHA256",
+	"SHA-512": "SHA512",
+} as const;
+const defaultHash = "SHA-1";
 const hmac = createHMAC("SHA-1");
 
 /**
@@ -10,19 +22,6 @@ const hmac = createHMAC("SHA-1");
  * A `CryptoKey` only exposes its bytes when extractable and fixes its own hash.
  */
 type OTPSecret = string | Uint8Array | ArrayBuffer;
-
-/**
- * loops over `expected.length` so timing never depends on input length
- *
- * @internal
- */
-function constantTimeEqualOTP(input: string, expected: string): boolean {
-	let difference = input.length ^ expected.length;
-	for (let i = 0; i < expected.length; i++) {
-		difference |= input.charCodeAt(i) ^ expected.charCodeAt(i);
-	}
-	return difference === 0;
-}
 
 async function generateHOTP(
 	key: CryptoKey,
@@ -96,7 +95,7 @@ async function verifyTOTP(
 			counter: counter + i,
 			digits,
 		});
-		matched = constantTimeEqualOTP(otp, generatedOTP) || matched;
+		matched = constantTimeEqual(otp, generatedOTP) || matched;
 	}
 	return matched;
 }
@@ -110,12 +109,14 @@ function generateQRCode({
 	secret,
 	digits = defaultDigits,
 	period = defaultPeriod,
+	hash = defaultHash,
 }: {
 	issuer: string;
 	account: string;
 	secret: OTPSecret;
 	digits?: number;
 	period?: number;
+	hash?: keyof typeof otpauthAlgorithms;
 }) {
 	const encodedIssuer = encodeURIComponent(issuer);
 	const encodedAccountName = encodeURIComponent(account);
@@ -133,37 +134,59 @@ function generateQRCode({
 	if (period !== undefined) {
 		params.set("period", period.toString());
 	}
+	if (hash !== defaultHash) {
+		params.set("algorithm", otpauthAlgorithms[hash]);
+	}
 	return `${baseURI}?${params.toString()}`;
 }
 
 /**
  * Strings are used as UTF-8 bytes.
  * Decode encoded secrets, such as Base32, before passing them in.
+ *
+ * `hash` is HMAC-SHA-1 by default (RFC 4226); RFC 6238 also allows SHA-256 and
+ * SHA-512 for `hotp`, `totp`, `verify` and `url`, and any other name
+ * throws a `TypeError`. Not every authenticator app honors the URL's
+ * `algorithm` parameter, so keep SHA-1 unless you control which apps scan the
+ * code. Use a secret at least as long as the hash output: 20, 32 or 64 bytes.
  */
 export const createOTP = (
 	secret: OTPSecret,
 	opts?: {
 		digits?: number;
 		period?: number;
+		hash?: keyof typeof otpauthAlgorithms;
 	},
 ) => {
 	const digits = opts?.digits ?? defaultDigits;
 	const period = opts?.period ?? defaultPeriod;
+	const hash = opts?.hash ?? defaultHash;
+	if (!Object.prototype.hasOwnProperty.call(otpauthAlgorithms, hash)) {
+		throw new TypeError(`Unsupported OTP hash: ${hash}`);
+	}
+	const { importKey } = createHMAC(hash);
 	return {
 		hotp: async (counter: number) => {
-			const key = await hmac.importKey(secret, "sign");
+			const key = await importKey(secret, "sign");
 			return generateHOTP(key, { counter, digits });
 		},
 		totp: async () => {
-			const key = await hmac.importKey(secret, "sign");
+			const key = await importKey(secret, "sign");
 			return generateTOTP(key, { digits, period });
 		},
 		verify: async (otp: string, options?: { window?: number }) => {
-			const key = await hmac.importKey(secret, "sign");
+			const key = await importKey(secret, "sign");
 			return verifyTOTP(otp, { key, digits, period, ...options });
 		},
 		url: (issuer: string, account: string) => {
-			return generateQRCode({ issuer, account, secret, digits, period });
+			return generateQRCode({
+				issuer,
+				account,
+				secret,
+				digits,
+				period,
+				hash,
+			});
 		},
 	};
 };
