@@ -1,7 +1,8 @@
-export { AgentAuthClient } from "./client";
-export { MemoryStorage } from "./storage";
+export type { AgentAuthClient } from "./client";
+export { createAgentAuthClient } from "./client";
+export { createMemoryStorage } from "./storage";
 export type { KVStorageOptions, KVStore } from "./kv-storage";
-export { KVStorage } from "./kv-storage";
+export { createKVStorage } from "./kv-storage";
 export { generateKeypair, signHostJWT, signAgentJWT } from "./crypto";
 export { discoverProvider } from "./discovery";
 export { detectHostName, detectTool } from "./host-name";

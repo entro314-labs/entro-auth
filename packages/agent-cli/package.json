@@ -30,6 +30,7 @@
     "build": "tsdown",
     "dev": "tsdown --watch",
     "lint:package": "publint run --strict --pack false",
+    "test": "vitest",
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {

@@ -37,6 +37,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - The CLI formats the files it generates with oxfmt instead of Prettier, with the same layout, and no longer installs Prettier.
 - The Node.js adapter of `@entro314labs/entro-auth-call` sends each `Set-Cookie` header as the `Response` holds it, and no longer depends on `set-cookie-parser`.
 - The call and fetch packages' exports carry Entro names: `entroFetch`, `EntroFetchError`, `EntroFetch*` types and `EntroCallError` replace their `Better*` names.
+- The Agent Auth SDK and CLI create their client and storages with factory functions instead of classes: `createAgentAuthClient`, `createMemoryStorage`, `createKVStorage` and the CLI's `createFileStorage` replace `new AgentAuthClient`, `new MemoryStorage`, `new KVStorage` and `new FileStorage`. `AgentAuthClient` is the client's type.
 - The docs no longer embed upstream's example apps, and the landing page credits the people who committed to this repository instead of upstream's contributors.
 - Upstream's blog posts, GitHub workflows, `CODEOWNERS` and labeler are removed, and so is `release-tooling`, which only those workflows ran; the workflows only ran in upstream's repository.
 
@@ -62,6 +63,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - Agent Auth: enabling the plugin no longer removes the device authorization plugin's `/device/code` route. Its own device route was registered under the same endpoint name (`deviceCode`); it is now `agentDeviceCode` on `auth.api`, at the same `/agent/device/code` path.
 - CLI `init`: an auth config the project already has is left as it is, and the database, email and password, and provider steps are skipped. Upstream writes a newly generated config over it.
 - CLI `init`: no longer ends by offering to open upstream's hosted onboarding page.
+- Agent Auth CLI: provider configs from `AGENT_AUTH_PROVIDERS` or `AGENT_AUTH_PROVIDERS_FILE` are checked against the `ProviderConfig` type; one that does not match is ignored with a warning instead of reaching the client unchecked.
 - CLI `init`: TanStack Start and SolidStart are recognized by their current package names (`@tanstack/react-start`, `@tanstack/solid-start`, `@solidjs/start`). TanStack Start with Solid gets a Solid route and client. A Next.js handler under `pages/` mounts `toNodeHandler` with the body parser off, where upstream writes the App Router handler.
 - Docs: the sidebar icon check matches this fork's pages. Its snapshot was upstream's, taken before this fork removed pages, so `validate:docs` always failed.
 - Agent Auth: creating the plugin starts no timer, so an auth instance can be created at module scope on Cloudflare Workers. The in-memory replay cache drops expired entries as new ones arrive.
