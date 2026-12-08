@@ -58,7 +58,7 @@ export async function discoverProvider(
 
 /**
  * Search the directory and return full ProviderConfig objects.
- * Internal: used by AgentAuthClient but not part of the public API.
+ * Internal: used by createAgentAuthClient but not part of the public API.
  */
 export async function searchDirectoryFull(
 	directoryUrl: string,
@@ -130,7 +130,7 @@ function extractHostname(input: string): string | null {
 
 /**
  * Look up a provider from the directory by URL or domain.
- * Internal: used by AgentAuthClient but not part of the public API.
+ * Internal: used by createAgentAuthClient but not part of the public API.
  */
 export async function lookupByUrl(
 	directoryUrl: string,

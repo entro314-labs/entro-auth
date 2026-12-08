@@ -33,6 +33,7 @@ Based on upstream's `next` branch at `19e30f1a7` (Better Auth 1.8.0-beta.11), wi
 - The CLI formats the files it generates with oxfmt instead of Prettier, with the same layout, and no longer installs Prettier.
 - The Node.js adapter of `@entro314labs/entro-auth-call` sends each `Set-Cookie` header as the `Response` holds it, and no longer depends on `set-cookie-parser`.
 - The call and fetch packages' exports carry Entro names: `entroFetch`, `EntroFetchError`, `EntroFetch*` types and `EntroCallError` replace their `Better*` names.
+- The Agent Auth SDK and CLI create their client and storages with factory functions instead of classes: `createAgentAuthClient`, `createMemoryStorage`, `createKVStorage` and the CLI's `createFileStorage` replace `new AgentAuthClient`, `new MemoryStorage`, `new KVStorage` and `new FileStorage`. `AgentAuthClient` is the client's type.
 - The docs no longer embed upstream's example apps, and the landing page credits the people who committed to this repository instead of upstream's contributors.
 - Upstream's blog posts, GitHub workflows, `CODEOWNERS` and labeler are removed, and so is `release-tooling`, which only those workflows ran; the workflows only ran in upstream's repository.
 

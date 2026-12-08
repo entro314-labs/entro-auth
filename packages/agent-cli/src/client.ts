@@ -1,7 +1,8 @@
 import { exec } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { AgentAuthClient } from "@entro314labs/entro-auth-agent";
-import { FileStorage } from "./storage.js";
+import type { AgentAuthClient } from "@entro314labs/entro-auth-agent";
+import { createAgentAuthClient } from "@entro314labs/entro-auth-agent";
+import { createFileStorage } from "./storage.js";
 
 export interface ClientConfig {
 	storageDir?: string;
@@ -23,9 +24,9 @@ function openBrowser(url: string): void {
 }
 
 export function createClient(config: ClientConfig = {}): AgentAuthClient {
-	const storage = new FileStorage(config.storageDir);
+	const storage = createFileStorage(config.storageDir);
 	const urlMode = (config.urls?.length ?? 0) > 0;
-	return new AgentAuthClient({
+	return createAgentAuthClient({
 		storage,
 		urls: config.urls,
 		directoryUrl: urlMode
