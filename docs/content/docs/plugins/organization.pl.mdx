@@ -1,0 +1,2673 @@
+---
+icon: pluginsOrganization
+title: Organizacja
+description: Wtyczka organization pozwala zarządzać członkami i zespołami twojej organizacji.
+---
+
+Organizacje upraszczają zarządzanie dostępem i uprawnieniami użytkowników. Przypisuj role i uprawnienia, aby usprawnić zarządzanie projektami, koordynację zespołów i współpracę z partnerami.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji **auth** \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { organization } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            organization() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać do bazy danych potrzebne pola i tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać pola ręcznie, zobacz sekcję [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { organizationClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            organizationClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+Po zainstalowaniu wtyczki możesz zacząć używać wtyczki organization do zarządzania członkami i zespołami organizacji. Wtyczka klienta udostępnia metody w przestrzeni nazw `organization`, a serwerowe `api` udostępnia endpointy potrzebne do zarządzania organizacją i ułatwia wywoływanie tych funkcji we własnym backendzie.
+
+## Organizacja \[#organization]
+
+### Tworzenie organizacji \[#create-an-organization]
+
+<APIMethod path="/organization/create" method="POST" requireSession>
+  ```ts
+  const metadata = { someKey: "someValue" };
+
+  type createOrganization = {
+    /**
+    * The organization name.
+    */
+    name: string = "My Organization"
+    /**
+    * The organization slug.
+    */
+    slug: string = "my-org"
+    /**
+    * The organization logo.
+    */
+    logo?: string | null = "https://example.com/logo.png"
+    /**
+    * The metadata of the organization.
+    */
+    metadata?: Record<string, any>
+    /**
+    * The user ID of the organization creator.
+    * @serverOnly - This is ignored if session headers are provided.
+    */
+    userId?: string = "some_user_id"
+    /**
+    * Whether to keep the current active organization active after creating a new one.
+    */
+    keepCurrentActiveOrganization?: boolean = false
+  }
+  ```
+</APIMethod>
+
+<Callout type="warn">
+  **Parametry wzajemnie wykluczające się**
+
+  Parametru `userId` i nagłówków sesji nie można używać razem:
+
+  * **Z nagłówkami sesji:** organizacja jest tworzona dla uwierzytelnionego użytkownika sesji. Pole `userId` jest **po cichu ignorowane**.
+  * **Bez nagłówków sesji (tylko po stronie serwera):** organizacja jest tworzona dla użytkownika wskazanego przez `userId`.
+
+  **Dla administratorów:** aby utworzyć organizację w imieniu innego użytkownika, musisz wywołać API po stronie serwera **bez** przekazywania nagłówków sesji.
+</Callout>
+
+Slugi są unikalne. Jeśli slug jest już zajęty, utworzenie organizacji kończy się błędem `ORGANIZATION_ALREADY_EXISTS` (400). Slug możesz wcześniej sprawdzić za pomocą [`checkSlug`](#check-if-organization-slug-is-taken).
+
+#### Ograniczanie, kto może tworzyć organizacje \[#restrict-who-can-create-an-organization]
+
+Domyślnie każdy użytkownik może utworzyć organizację. Aby to ograniczyć, ustaw opcję `allowUserToCreateOrganization` na funkcję zwracającą wartość logiczną albo bezpośrednio na `true` lub `false`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+const auth = entroAuth({
+  //...
+  plugins: [
+    organization({
+      allowUserToCreateOrganization: async (user) => { // [!code highlight]
+        const subscription = await getSubscription(user.id); // [!code highlight]
+        return subscription.plan === "pro"; // [!code highlight]
+      }, // [!code highlight]
+    }),
+  ],
+});
+```
+
+#### Sprawdzanie, czy slug organizacji jest zajęty \[#check-if-organization-slug-is-taken]
+
+Aby sprawdzić, czy slug organizacji jest zajęty, możesz użyć funkcji `checkSlug` udostępnianej przez klienta. Funkcja przyjmuje obiekt z następującymi właściwościami:
+
+<APIMethod path="/organization/check-slug" method="POST">
+  ```ts
+  type checkOrganizationSlug = {
+      /**
+       * The organization slug to check.  
+       */
+      slug: string = "my-org"
+  }
+  ```
+</APIMethod>
+
+### Hooki organizacji \[#organization-hooks]
+
+Operacje na organizacjach możesz dostosować za pomocą `organizationHooks`, które są uruchamiane przed różnymi działaniami związanymi z organizacją i po nich.
+
+#### Hooki tworzenia organizacji i zarządzania nią \[#organization-creation-and-management-hooks]
+
+Kontroluj operacje w cyklu życia organizacji:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      organizationHooks: {
+        // Organization creation hooks
+        beforeCreateOrganization: async ({ organization, user }) => {
+          // Run custom logic before organization is created
+          // Optionally modify the organization data
+          return {
+            data: {
+              ...organization,
+              metadata: {
+                customField: "value",
+              },
+            },
+          };
+        },
+
+        afterCreateOrganization: async ({ organization, member, user }) => {
+          // Run custom logic after organization is created
+          // e.g., create default resources, send notifications
+          await setupDefaultResources(organization.id);
+        },
+
+        // Organization update hooks
+        beforeUpdateOrganization: async ({ organization, user, member }) => {
+          // Validate updates, apply business rules
+          return {
+            data: {
+              ...organization,
+              name: organization.name?.toLowerCase(),
+            },
+          };
+        },
+
+        afterUpdateOrganization: async ({ organization, user, member }) => {
+          // Sync changes to external systems
+          await syncOrganizationToExternalSystems(organization);
+        },
+      },
+    }),
+  ],
+});
+```
+
+Przy tworzeniu organizacji biblioteka najpierw zapisuje wszystko (organizację, członkostwo jej twórcy oraz, przy włączonych zespołach, zespół domyślny), a następnie uruchamia hooki after w kolejności tego, co ogłaszają: `afterCreateOrganization`, `afterAddMember`, `afterCreateTeam`. Aplikacja, która odzwierciedla te dane we własnych tabelach, może więc w wierszu członka odwołać się do wiersza organizacji.
+
+#### Hooki członków \[#member-hooks]
+
+Kontroluj operacje na członkach w organizacjach.
+
+`beforeAddMember` i `afterAddMember` są uruchamiane, gdy członek zostaje dodany przez `addMember` oraz gdy twórca zostaje dodany do nowej organizacji. **Nie** są uruchamiane, gdy użytkownik dołącza, akceptując zaproszenie; w tej ścieżce użyj `beforeAcceptInvitation` i `afterAcceptInvitation` (zobacz [Hooki zaproszeń](#invitation-hooks)).
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      organizationHooks: {
+        // Before a member is added to an organization
+        beforeAddMember: async ({ member, user, organization }) => {
+          // Custom validation or modification
+          console.log(`Adding ${user.email} to ${organization.name}`);
+
+          // Optionally modify member data
+          return {
+            data: {
+              ...member,
+              role: "custom-role", // Override the role
+            },
+          };
+        },
+
+        // After a member is added
+        afterAddMember: async ({ member, user, organization }) => {
+          // Send welcome email, create default resources, etc.
+          await sendWelcomeEmail(user.email, organization.name);
+        },
+
+        // Before a member is removed
+        beforeRemoveMember: async ({ member, user, organization }) => {
+          // Cleanup user's resources, send notification, etc.
+          await cleanupUserResources(user.id, organization.id);
+        },
+
+        // After a member is removed
+        afterRemoveMember: async ({ member, user, organization }) => {
+          await logMemberRemoval(user.id, organization.id);
+        },
+
+        // Before updating a member's role
+        beforeUpdateMemberRole: async ({
+          member,
+          newRole,
+          user,
+          organization,
+        }) => {
+          // Validate role change permissions
+          if (newRole === "owner" && !hasOwnerUpgradePermission(user)) {
+            throw new Error("Cannot upgrade to owner role");
+          }
+
+          // Optionally modify the role
+          return {
+            data: {
+              role: newRole,
+            },
+          };
+        },
+
+        // After updating a member's role
+        afterUpdateMemberRole: async ({
+          member,
+          previousRole,
+          user,
+          organization,
+        }) => {
+          await logRoleChange(user.id, previousRole, member.role);
+        },
+      },
+    }),
+  ],
+});
+```
+
+#### Hooki zaproszeń \[#invitation-hooks]
+
+Kontroluj cykl życia zaproszeń:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      organizationHooks: {
+        // Before creating an invitation
+        beforeCreateInvitation: async ({
+          invitation,
+          inviter,
+          organization,
+        }) => {
+          // Custom validation or expiration logic
+          const customExpiration = new Date(
+            Date.now() + 1000 * 60 * 60 * 24 * 7
+          ); // 7 days
+
+          return {
+            data: {
+              ...invitation,
+              expiresAt: customExpiration,
+            },
+          };
+        },
+
+        // After creating an invitation
+        afterCreateInvitation: async ({
+          invitation,
+          inviter,
+          organization,
+        }) => {
+          // Send custom invitation email, track metrics, etc.
+          await sendCustomInvitationEmail(invitation, organization);
+        },
+
+        // Before accepting an invitation
+        beforeAcceptInvitation: async ({ invitation, user, organization }) => {
+          // Additional validation before acceptance
+          await validateUserEligibility(user, organization);
+        },
+
+        // After accepting an invitation
+        afterAcceptInvitation: async ({
+          invitation,
+          member,
+          user,
+          organization,
+        }) => {
+          // Setup user account, assign default resources
+          await setupNewMemberResources(user, organization);
+        },
+
+        // Before/after rejecting invitations
+        beforeRejectInvitation: async ({ invitation, user, organization }) => {
+          // Log rejection reason, send notification to inviter
+        },
+
+        afterRejectInvitation: async ({ invitation, user, organization }) => {
+          await notifyInviterOfRejection(invitation.inviterId, user.email);
+        },
+
+        // Before/after cancelling invitations
+        beforeCancelInvitation: async ({
+          invitation,
+          cancelledBy,
+          organization,
+        }) => {
+          // Verify cancellation permissions
+        },
+
+        afterCancelInvitation: async ({
+          invitation,
+          cancelledBy,
+          organization,
+        }) => {
+          await logInvitationCancellation(invitation.id, cancelledBy.id);
+        },
+      },
+    }),
+  ],
+});
+```
+
+#### Hooki zespołów \[#team-hooks]
+
+Kontroluj operacje na zespołach (gdy zespoły są włączone):
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      teams: { enabled: true },
+      organizationHooks: {
+        // Before creating a team
+        beforeCreateTeam: async ({ team, user, organization }) => {
+          // Validate team name, apply naming conventions
+          return {
+            data: {
+              ...team,
+              name: team.name.toLowerCase().replace(/\s+/g, "-"),
+            },
+          };
+        },
+
+        // After creating a team
+        afterCreateTeam: async ({ team, user, organization }) => {
+          // Create default team resources, channels, etc.
+          await createDefaultTeamResources(team.id);
+        },
+
+        // Before updating a team
+        beforeUpdateTeam: async ({ team, updates, user, organization }) => {
+          // Validate updates, apply business rules
+          return {
+            data: {
+              ...updates,
+              name: updates.name?.toLowerCase(),
+            },
+          };
+        },
+
+        // After updating a team
+        afterUpdateTeam: async ({ team, user, organization }) => {
+          await syncTeamChangesToExternalSystems(team);
+        },
+
+        // Before deleting a team
+        beforeDeleteTeam: async ({ team, user, organization }) => {
+          // Backup team data, notify members
+          await backupTeamData(team.id);
+        },
+
+        // After deleting a team
+        afterDeleteTeam: async ({ team, user, organization }) => {
+          await cleanupTeamResources(team.id);
+        },
+
+        // Team member operations
+        beforeAddTeamMember: async ({
+          teamMember,
+          team,
+          user,
+          organization,
+        }) => {
+          // Validate team membership limits, permissions
+          const memberCount = await getTeamMemberCount(team.id);
+          if (memberCount >= 10) {
+            throw new Error("Team is full");
+          }
+        },
+
+        afterAddTeamMember: async ({
+          teamMember,
+          team,
+          user,
+          organization,
+        }) => {
+          await grantTeamAccess(user.id, team.id);
+        },
+
+        beforeRemoveTeamMember: async ({
+          teamMember,
+          team,
+          user,
+          organization,
+        }) => {
+          // Backup user's team-specific data
+          await backupTeamMemberData(user.id, team.id);
+        },
+
+        afterRemoveTeamMember: async ({
+          teamMember,
+          team,
+          user,
+          organization,
+        }) => {
+          await revokeTeamAccess(user.id, team.id);
+        },
+      },
+    }),
+  ],
+});
+```
+
+#### Obsługa błędów w hookach \[#hook-error-handling]
+
+Wszystkie hooki obsługują błędy. Rzucenie błędu w hooku `before` uniemożliwi wykonanie operacji:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+import { APIError } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      organizationHooks: {
+        // Runs for addMember and organization creation, not for accepted
+        // invitations: add the same check to beforeAcceptInvitation.
+        beforeAddMember: async ({ member, user, organization }) => {
+          // Check if user has pending violations
+          const violations = await checkUserViolations(user.id);
+          if (violations.length > 0) {
+            throw new APIError("BAD_REQUEST", {
+              message:
+                "User has pending violations and cannot join organizations",
+            });
+          }
+        },
+
+        beforeCreateTeam: async ({ team, user, organization }) => {
+          // Validate team name uniqueness
+          const existingTeam = await findTeamByName(team.name, organization.id);
+          if (existingTeam) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Team name already exists in this organization",
+            });
+          }
+        },
+      },
+    }),
+  ],
+});
+```
+
+### Lista organizacji użytkownika \[#list-users-organizations]
+
+Aby pobrać listę organizacji, do których należy użytkownik, możesz użyć hooka `useListOrganizations`. Zapewnia on reaktywny sposób pobierania organizacji, których użytkownik jest członkiem.
+
+<Tabs items={["React", "Vue", "Svelte"]} default="React">
+  <Tab value="React">
+    ```tsx title="client.tsx"
+    import { authClient } from "@/lib/auth-client"
+
+    function App(){
+    const { data: organizations } = authClient.useListOrganizations()
+    return (
+      <div>
+        {organizations.map((org) => (
+          <p>{org.name}</p>
+        ))}
+      </div>)
+    }
+    ```
+  </Tab>
+
+  <Tab value="Svelte">
+    ```svelte title="page.svelte"
+    <script lang="ts">
+      import { authClient } from "$lib/auth-client";
+      const organizations = authClient.useListOrganizations();
+    </script>
+
+    <h1>Organizations</h1>
+
+    {#if $organizations.isPending}
+
+      <p>Loading...</p>
+    {:else if !$organizations.data?.length}
+      <p>No organizations found.</p>
+    {:else}
+      <ul>
+        {#each $organizations.data as organization}
+          <li>{organization.name}</li>
+        {/each}
+      </ul>
+    {/if}
+    ```
+  </Tab>
+
+  <Tab value="Vue">
+    ```vue title="organization.vue"
+    <script lang="ts">;
+    export default {
+        setup() {
+            const organizations = authClient.useListOrganizations()
+            return { organizations };
+        }
+    };
+    </script>
+
+    <template>
+        <div>
+            <h1>Organizations</h1>
+            <div v-if="organizations.isPending">Loading...</div>
+            <div v-else-if="organizations.data === null">No organizations found.</div>
+            <ul v-else>
+                <li v-for="organization in organizations.data" :key="organization.id">
+                    {{ organization.name }}
+                </li>
+            </ul>
+        </div>
+    </template>
+    ```
+  </Tab>
+</Tabs>
+
+Jeśli nie chcesz używać hooka, możesz zamiast tego wywołać `organization.list`.
+
+<APIMethod path="/organization/list" method="GET" requireSession>
+  ```ts
+  type listOrganizations = {
+  }
+  ```
+</APIMethod>
+
+### Aktywna organizacja \[#active-organization]
+
+Aktywna organizacja to przestrzeń robocza, w której użytkownik aktualnie pracuje. Domyślnie po zalogowaniu użytkownika aktywna organizacja ma wartość `null`. Aktywną organizację możesz ustawić w sesji użytkownika.
+
+<Callout type="info">
+  Nie zawsze chcesz przechowywać aktywną organizację w sesji.
+  Aktywną organizacją możesz zarządzać wyłącznie po stronie klienta. Na przykład
+  różne karty mogą mieć różne aktywne organizacje.
+</Callout>
+
+#### Ustawianie aktywnej organizacji \[#set-active-organization]
+
+Aktywną organizację ustawisz, wywołując funkcję `organization.setActive`. Ustawia ona aktywną organizację w sesji użytkownika.
+
+<Callout>
+  W niektórych aplikacjach możesz potrzebować możliwości wyczyszczenia aktywnej
+  organizacji. W takim przypadku wywołaj ten endpoint z `organizationId`
+  ustawionym na `null`.
+</Callout>
+
+<APIMethod path="/organization/set-active" method="POST" requireSession>
+  ```ts
+  type setActiveOrganization = {
+      /**
+       * The organization ID to set as active. It can be null to unset the active organization.  
+       */
+      organizationId?: string | null = "org-id"
+      /**
+       * The organization slug to set as active. It can be null to unset the active organization if organizationId is not provided.  
+       */
+      organizationSlug?: string = "org-slug"
+  }
+  ```
+</APIMethod>
+
+Aby automatycznie ustawiać aktywną organizację przy tworzeniu sesji, możesz użyć [hooków bazy danych](/docs/concepts/database#database-hooks). Musisz zaimplementować logikę, która ustali, którą organizację ustawić jako początkową aktywną organizację.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          // Implement your custom logic to set initial active organization
+          const organization = await getInitialOrganization(session.userId);
+          return {
+            data: {
+              ...session,
+              activeOrganizationId: organization?.id,
+            },
+          };
+        },
+      },
+    },
+  },
+});
+```
+
+#### Używanie aktywnej organizacji \[#use-active-organization]
+
+Aby pobrać aktywną organizację użytkownika, możesz wywołać hook `useActiveOrganization`. Zwraca on aktywną organizację użytkownika. Za każdym razem, gdy aktywna organizacja się zmienia, hook ponownie się przelicza i zwraca nową aktywną organizację.
+
+<Tabs items={['React', 'Vue', 'Svelte']}>
+  <Tab value="React">
+    ```tsx title="client.tsx"
+    import { authClient } from "@/lib/auth-client"
+
+    function App(){
+        const { data: activeOrganization } = authClient.useActiveOrganization()
+        return (
+            <div>
+                {activeOrganization ? <p>{activeOrganization.name}</p> : null}
+            </div>
+        )
+    }
+    ```
+  </Tab>
+
+  <Tab value="Svelte">
+    ```tsx title="client.tsx"
+    <script lang="ts">
+    import { authClient } from "$lib/auth-client";
+    const activeOrganization = authClient.useActiveOrganization();
+    </script>
+
+    <h2>Active Organization</h2>
+
+    {#if $activeOrganization.isPending}
+    <p>Loading...</p>
+    {:else if $activeOrganization.data === null}
+    <p>No active organization found.</p>
+    {:else}
+    <p>{$activeOrganization.data.name}</p>
+    {/if}
+    ```
+  </Tab>
+
+  <Tab value="Vue">
+    ```vue title="organization.vue"
+    <script lang="ts">;
+    export default {
+        setup() {
+            const activeOrganization = authClient.useActiveOrganization();
+            return { activeOrganization };
+        }
+    };
+    </script>
+
+    <template>
+        <div>
+            <h2>Active organization</h2>
+            <div v-if="activeOrganization.isPending">Loading...</div>
+            <div v-else-if="activeOrganization.data === null">No active organization.</div>
+            <div v-else>
+                {{ activeOrganization.data.name }}
+            </div>
+        </div>
+    </template>
+    ```
+  </Tab>
+</Tabs>
+
+### Pobieranie organizacji \[#get-organization]
+
+Aby pobrać metadane organizacji bez członków i zaproszeń, użyj `getOrganization`.
+Domyślnie, jeśli nie przekażesz żadnych właściwości, używana jest aktywna organizacja.
+
+Używaj tej metody zamiast `getFullOrganization`, gdy potrzebujesz tylko pól takich jak `id`, `name`, `slug`, `logo` i `metadata`.
+
+<APIMethod path="/organization/get-organization" method="GET" requireSession>
+  ```ts
+  type getOrganization = {
+      /**
+       * The organization ID to get. By default, it will use the active organization.  
+       */
+      organizationId?: string = "org-id"
+      /**
+       * The organization slug to get.  
+       */
+      organizationSlug?: string = "org-slug"
+  }
+  ```
+</APIMethod>
+
+### Pobieranie pełnych danych organizacji \[#get-full-organization]
+
+Aby pobrać pełne dane organizacji, możesz użyć funkcji `getFullOrganization`.
+Domyślnie, jeśli nie przekażesz żadnych właściwości, używana jest aktywna organizacja.
+
+<APIMethod path="/organization/get-full-organization" method="GET" requireSession>
+  ```ts
+  type getFullOrganization = {
+      /**
+       * The organization ID to get. By default, it will use the active organization.  
+       */
+      organizationId?: string = "org-id"
+      /**
+       * The organization slug to get.  
+       */
+      organizationSlug?: string = "org-slug"
+      /**
+       * The limit of members to get. By default, it uses the membershipLimit option which defaults to 100.
+       */
+      membersLimit?: number = 100
+  }
+  ```
+</APIMethod>
+
+Tablica `invitations` podlega tej samej regule co [lista zaproszeń](#list-invitations) i jest pusta dla członków, którzy nie mogą ich wyświetlać.
+
+### Aktualizowanie organizacji \[#update-organization]
+
+Aby zaktualizować dane organizacji, możesz użyć `organization.update`
+
+<APIMethod path="/organization/update" method="POST" requireSession>
+  ```ts
+  type updateOrganization = {
+      /**
+       * A partial list of data to update the organization. 
+       */
+      data: {
+          /**
+           * The name of the organization. 
+           */
+          name?: string = "updated-name"
+          /**
+           * The slug of the organization. 
+           */
+          slug?: string = "updated-slug"
+          /**
+           * The logo of the organization.
+           */
+          logo?: string | null = "new-logo.url"
+          /**
+           * The metadata of the organization. 
+           */
+          metadata?: Record<string, any> = { customerId: "test" }
+      }
+      /**
+       * The organization ID. to update.
+       */
+      organizationId?: string = "org-id"
+  }
+  ```
+</APIMethod>
+
+### Usuwanie organizacji \[#delete-organization]
+
+Aby usunąć organizację należącą do użytkownika, możesz użyć `organization.delete`
+
+<APIMethod path="/organization/delete" method="POST" requireSession>
+  ```ts
+  type deleteOrganization = {
+      /*
+      * The organization ID to delete.
+      */
+      organizationId: string = "org-id"
+  }
+  ```
+</APIMethod>
+
+Jeśli użytkownik ma w danej organizacji wymagane uprawnienia (domyślnie: rola owner), wszyscy członkowie, zaproszenia i dane organizacji zostaną usunięte.
+
+Sposób obsługi usuwania organizacji możesz skonfigurować opcją `organizationDeletion`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+const auth = entroAuth({
+  plugins: [
+    organization({
+      disableOrganizationDeletion: true, //to disable it altogether
+      organizationHooks: {
+        beforeDeleteOrganization: async (data, ctx) => {
+          // a callback to run before deleting org
+          // `ctx` is the endpoint context (e.g. `ctx?.request`)
+        },
+        afterDeleteOrganization: async (data, ctx) => {
+          // a callback to run after deleting org
+        },
+      },
+    }),
+  ],
+});
+```
+
+## Zaproszenia \[#invitations]
+
+Aby dodać członka do organizacji, najpierw trzeba wysłać użytkownikowi zaproszenie. Użytkownik otrzyma e-mail lub SMS z linkiem zaproszenia. Gdy zaakceptuje zaproszenie, zostanie dodany do organizacji.
+
+### Konfiguracja e-maila z zaproszeniem \[#setup-invitation-email]
+
+Aby zaproszenia członków działały, najpierw przekaż `sendInvitationEmail` do instancji `@entro314labs/entro-auth`. Ta funkcja odpowiada za wysłanie użytkownikowi e-maila z zaproszeniem.
+
+Musisz zbudować link zaproszenia i wysłać go użytkownikowi. Link powinien zawierać ID zaproszenia, które zostanie użyte w funkcji acceptInvitation, gdy użytkownik go kliknie.
+
+<Callout type="warn">
+  `sendInvitationEmail`, która rzuci błąd, powoduje niepowodzenie zaproszenia: żądanie odpowiada 500 `INVITATION_EMAIL_NOT_SENT`, nic nie zostaje zapisane, a `afterCreateInvitation` nie jest uruchamiany. Nieudane ponowne wysłanie pozostawia zaproszenie i jego datę bez zmian. Dotyczy to sytuacji, w której na wysyłkę się czeka, co jest zachowaniem domyślnym. Przy [`advanced.backgroundTasks`](/docs/reference/options#advanced) odpowiedź na żądanie przychodzi przed zakończeniem wysyłki: zaproszenie zostaje zapisane, błąd jest tylko zapisywany w logach, a aplikacja, która informuje zapraszającego „wysłano”, powinna sprawdzić rejestr własnego dostawcy poczty.
+</Callout>
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+import { sendOrganizationInvitation } from "./email";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      async sendInvitationEmail(data) {
+        const inviteLink = `https://example.com/accept-invitation/${data.id}`;
+        sendOrganizationInvitation({
+          email: data.email,
+          invitedByUsername: data.inviter.user.name,
+          invitedByEmail: data.inviter.user.email,
+          teamName: data.organization.name,
+          inviteLink,
+        });
+      },
+    }),
+  ],
+});
+```
+
+### Wysyłanie zaproszenia \[#send-invitation]
+
+Aby zaprosić użytkowników do organizacji, możesz użyć funkcji `invite` udostępnianej przez klienta. Funkcja `invite` przyjmuje obiekt z następującymi właściwościami:
+
+<APIMethod path="/organization/invite-member" method="POST" requireSession>
+  ```ts
+  type createInvitation = {
+      /**
+       * The email address of the user to invite.  
+       */
+      email: string = "example@gmail.com"
+      /**
+       * The role(s) to assign to the user. It can be `admin`, `member`, `owner`
+       */
+      role: string | string[] = "member"
+      /**
+       * The organization ID to invite the user to. Defaults to the active organization.  
+       */
+      organizationId?: string = "org-id"
+      /**
+       * Resend the invitation email, if the user is already invited.  
+       */
+      resend?: boolean = true
+      /**
+       * The team ID to invite the user to.  
+       */
+      teamId?: string = "team-id"
+  }
+  ```
+</APIMethod>
+
+<Callout>
+  * Jeśli użytkownik jest już członkiem organizacji, żądanie kończy się błędem
+    `USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION` (400).
+  * Jeśli użytkownik jest już zaproszony do organizacji, zaproszenie nie zostanie wysłane
+    ponownie, chyba że `resend` ma wartość `true`.
+  * Jeśli `cancelPendingInvitationsOnReInvite` ma wartość `true`, dotychczasowe zaproszenie
+    zostanie anulowane, gdy użytkownik jest już zaproszony do organizacji i wysyłane jest nowe
+    zaproszenie.
+</Callout>
+
+### Akceptowanie zaproszenia \[#accept-invitation]
+
+Gdy użytkownik otrzyma e-mail z zaproszeniem, może kliknąć link zaproszenia, aby je zaakceptować. Link zaproszenia powinien zawierać ID zaproszenia, które posłuży do jego akceptacji.
+
+Pamiętaj, aby wywołać funkcję `acceptInvitation` dopiero po zalogowaniu użytkownika.
+
+Zaproszenie, które wygasło lub nie oczekuje już na odpowiedź (zostało zaakceptowane, odrzucone lub anulowane), jest odrzucane z błędem `INVITATION_NOT_FOUND` (400).
+
+Akceptacja zaproszenia nie uruchamia hooków `beforeAddMember` ani `afterAddMember`. Zamiast nich użyj `beforeAcceptInvitation` i `afterAcceptInvitation`.
+
+<APIMethod path="/organization/accept-invitation" method="POST" requireSession>
+  ```ts
+  type acceptInvitation = {
+      /**
+       * The ID of the invitation to accept.  
+       */
+      invitationId: string = "invitation-id"
+  }
+  ```
+</APIMethod>
+
+#### Wymóg weryfikacji adresu e-mail \[#email-verification-requirement]
+
+Domyślnie akceptacja zaproszenia wymaga ID zaproszenia z linku w e-mailu oraz sesji zalogowanego użytkownika, którego adres e-mail zgadza się z zaproszeniem. Gdy Entro Auth używa wbudowanych, nieprzezroczystych ID zaproszeń, w tym domyślnego generatora lub `advanced.database.generateId: "uuid"`, to wystarcza w zwykłym przepływie zaproszeń wysyłanych e-mailem. Jeśli ID zaproszeń są kontrolowane z zewnątrz lub przewidywalne, na przykład przy `advanced.database.generateId: "serial"` / `false` albo własnym generowaniu ID, Entro Auth dodatkowo wymaga zweryfikowanego adresu e-mail, chyba że jawnie ustawisz `requireEmailVerificationOnInvitation` na `false`.
+
+Ustaw `requireEmailVerificationOnInvitation` na `true`, aby przyjąć bardziej rygorystyczne podejście. Jest to zalecane, gdy ID zaproszeń mogą być widoczne poza skrzynką zaproszonego użytkownika, gdy twoja aplikacja udostępnia członkom listy zaproszeń organizacji, gdy używasz własnego sposobu dostarczania zaproszeń albo gdy dozwolone są sesje e-mail/hasło bez weryfikacji, a członkostwo w organizacji jest wrażliwe. Wymaganie zweryfikowanego adresu e-mail przed logowaniem daje ten sam dowód własności wcześniej w przepływie.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      requireEmailVerificationOnInvitation: true, // [!code highlight]
+      async sendInvitationEmail(data) {
+        // ... your email sending logic
+      },
+    }),
+  ],
+});
+```
+
+### Anulowanie zaproszenia \[#cancel-invitation]
+
+Jeśli użytkownik wysłał zaproszenie, możesz go anulować tą metodą.
+
+Jeśli szukasz sposobu, w jaki użytkownik może odrzucić zaproszenie, znajdziesz go w [sekcji o odrzucaniu zaproszeń](#reject-invitation).
+
+<APIMethod path="/organization/cancel-invitation" method="POST" noResult requireSession>
+  ```ts
+  type cancelInvitation = {
+      /**
+       * The ID of the invitation to cancel.  
+       */
+      invitationId: string = "invitation-id"
+  }
+  ```
+</APIMethod>
+
+### Odrzucanie zaproszenia \[#reject-invitation]
+
+Jeśli ten użytkownik otrzymał zaproszenie, ale chce je odrzucić, ta metoda pozwala mu to zrobić.
+
+<APIMethod path="/organization/reject-invitation" method="POST" noResult requireSession>
+  ```ts
+  type rejectInvitation = {
+      /**
+       * The ID of the invitation to reject.  
+       */
+      invitationId: string = "invitation-id"
+  }
+  ```
+</APIMethod>
+
+<Callout type="info">
+  Odrzucanie zaproszeń podlega tej samej zasadzie weryfikacji adresu e-mail co akceptowanie
+  zaproszeń po ID.
+</Callout>
+
+### Pobieranie zaproszenia \[#get-invitation]
+
+Aby pobrać zaproszenie, możesz użyć funkcji `organization.getInvitation` udostępnianej przez klienta. ID zaproszenia musisz przekazać jako parametr zapytania.
+
+<APIMethod path="/organization/get-invitation" method="GET" requireSession>
+  ```ts
+  type getInvitation = {
+      /**
+       * The ID of the invitation to get.  
+       */
+      id: string = "invitation-id"
+  }
+  ```
+</APIMethod>
+
+<Callout type="info">
+  Pobieranie zaproszenia po ID podlega tej samej zasadzie weryfikacji adresu e-mail co
+  akceptowanie zaproszeń po ID.
+</Callout>
+
+### Lista zaproszeń \[#list-invitations]
+
+Aby pobrać listę wszystkich zaproszeń danej organizacji, możesz użyć funkcji `listInvitations` udostępnianej przez klienta.
+
+<APIMethod path="/organization/list-invitations" method="GET" requireSession>
+  ```ts
+  type listInvitations = {
+      /**
+       * An optional ID of the organization to list invitations for. If not provided, will default to the user's active organization. 
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+Zaproszenia mogą wyświetlać tylko członkowie, których rola ma uprawnienie `invitation` `create`. Pozostali członkowie otrzymują `403`. Zaproszenia do roli twórcy są widoczne tylko dla członków, którzy ją mają.
+
+Lista pokazuje widok wywołującego, a nie pełny widok organizacji: członek bez roli twórcy otrzymuje ją bez zaproszeń do tej roli i nic w odpowiedzi tego nie sygnalizuje. Nie licz na jej podstawie miejsc (seats). Licz je na serwerze, za pomocą adaptera i warunku `where` (zobacz [Odczytywanie tabel przez adapter](/docs/concepts/database#reading-tables-through-the-adapter)).
+
+Oczekujące zaproszenie, którego `expiresAt` już minął, jest wyświetlane ze statusem `"expired"`, tutaj i w `getFullOrganization`. Status ten jest ustalany przy odczycie listy: zapisany status pozostaje `"pending"`, ponieważ nic nie czyści tabeli. Twoje własne zapytanie do tabeli zaproszeń musi samo porównywać `expiresAt`.
+
+Odpowiedź zawiera ID zaproszeń. Traktuj je jak linki zaproszeń, którymi można wykonać działanie. Jeśli użytkownicy, którzy mogą wyświetlać zaproszenia organizacji, nie powinni móc używać tych ID w niezweryfikowanych sesjach odbiorców, włącz `requireEmailVerificationOnInvitation` lub dodaj wokół tego endpointu sprawdzanie uprawnień na poziomie aplikacji.
+
+### Lista zaproszeń użytkownika \[#list-user-invitations]
+
+Aby pobrać listę wszystkich zaproszeń danego użytkownika, możesz użyć funkcji `listUserInvitations` udostępnianej przez klienta.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+const invitations = await authClient.organization.listUserInvitations();
+```
+
+Wywołania `listUserInvitations` po stronie klienta wymagają zweryfikowanego adresu e-mail użytkownika sesji. Ten endpoint wylicza ID oczekujących zaproszeń na podstawie adresu e-mail z sesji, więc samo dopasowanie ciągu adresu e-mail nie jest wystarczającym dowodem własności.
+
+Zwracane są tylko zaproszenia, które nadal można zaakceptować: oczekujące i takie, których `expiresAt` jeszcze nie minął.
+
+Na serwerze możesz przekazać adres e-mail użytkownika jako parametr zapytania.
+
+```ts title="list-user-invitations.ts"
+const invitations = await auth.api.listUserInvitations({
+  query: {
+    email: "user@example.com",
+  },
+});
+```
+
+<Callout type="warn">
+  Parametr zapytania `email` jest dostępny tylko na serwerze, do pobierania
+  zaproszeń konkretnego użytkownika.
+</Callout>
+
+## Członkowie \[#members]
+
+### Lista członków \[#list-members]
+
+Aby pobrać listę wszystkich członków organizacji, możesz użyć funkcji `listMembers`.
+
+<APIMethod path="/organization/list-members" method="GET" requireSession>
+  ```ts
+  type listMembers = {
+      /**
+       * An optional organization ID to list members for. If not provided, will default to the user's active organization.
+       */
+      organizationId?: string = "organization-id"
+      /**
+       * The limit of members to return.
+       */
+      limit?: number = 100
+      /**
+       * The offset to start from.
+       */
+      offset?: number = 0
+      /**
+       * The field to sort by.
+       */
+      sortBy?: string = "createdAt"
+      /**
+       * The direction to sort by.
+       */
+      sortDirection?: "asc" | "desc" = "desc"
+      /**
+       * The field to filter by.
+       */
+      filterField?: string = "createdAt"
+      /**
+       * The operator to filter by.
+       */
+      filterOperator?: "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "in" | "not_in" | "contains" | "starts_with" | "ends_with" = "eq"
+      /**
+       * The value to filter by.
+       */
+      filterValue?: string | number | boolean | string[] | number[] = "value"
+  }
+  ```
+</APIMethod>
+
+### Usuwanie członka \[#remove-member]
+
+Aby usunąć członka, możesz użyć `organization.removeMember`
+
+<APIMethod path="/organization/remove-member" method="POST" requireSession>
+  ```ts
+  type removeMember = {
+      /**
+       * The ID or email of the member to remove. 
+       */
+      memberIdOrEmail: string = "user@example.com"
+      /**
+       * The ID of the organization to remove the member from. If not provided, the active organization will be used. 
+       */
+      organizationId?: string = "org-id"
+  }
+  ```
+</APIMethod>
+
+### Aktualizowanie roli członka \[#update-member-role]
+
+Aby zaktualizować rolę członka w organizacji, możesz użyć `organization.updateMemberRole`. Jeśli użytkownik ma uprawnienie do aktualizowania roli członka, rola zostanie zaktualizowana.
+
+<APIMethod path="/organization/update-member-role" method="POST" noResult requireSession>
+  ```ts
+  type updateMemberRole = {
+      /**
+       * The new role to be applied. This can be a string or array of strings representing the roles. 
+       */
+      role: string | string[] = ["admin", "sale"]
+      /**
+       * The member id to apply the role update to. 
+       */
+      memberId: string = "member-id"
+      /**
+       * An optional organization ID which the member is a part of to apply the role update. If not provided, you must provide session headers to get the active organization. 
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+### Pobieranie aktywnego członka \[#get-active-member]
+
+Aby pobrać bieżącego członka aktywnej organizacji, możesz użyć funkcji `organization.getActiveMember`. Zwraca ona dane członkostwa użytkownika w jego aktywnej organizacji.
+
+<APIMethod path="/organization/get-active-member" method="GET" requireSession resultVariable="member">
+  ```ts
+  type getActiveMember = {
+  }
+  ```
+</APIMethod>
+
+### Pobieranie roli aktywnego członka \[#get-active-member-role]
+
+Aby pobrać rolę bieżącego członka aktywnej organizacji, możesz użyć funkcji `organization.getActiveMemberRole`. Zwraca ona rolę użytkownika jako członka jego aktywnej organizacji.
+
+<APIMethod path="/organization/get-active-member-role" method="GET" requireSession resultVariable="{ role }">
+  ```ts
+  type getActiveMemberRole = {
+  }
+  ```
+</APIMethod>
+
+### Dodawanie członka \[#add-member]
+
+Jeśli chcesz dodać członka bezpośrednio do organizacji bez wysyłania zaproszenia, możesz użyć funkcji `addMember`, którą można wywołać tylko na serwerze.
+
+<APIMethod path="/organization/add-member" method="POST" isServerOnly>
+  ```ts
+  type addMember = {
+      /**
+       * The ID of the user to add as a member.
+       */
+      userId: string = "user-id"
+      /**
+       * The role(s) to assign to the new member. 
+       */
+      role: string | string[] = ["admin", "sale"]
+      /**
+       * An optional organization ID to pass. If not provided, will default to the user's active organization. 
+       */
+      organizationId?: string = "org-id"
+      /**
+       * An optional team ID to add the member to. 
+       */
+      teamId?: string = "team-id"
+  }
+  ```
+</APIMethod>
+
+### Opuszczanie organizacji \[#leave-organization]
+
+Aby opuścić organizację, możesz użyć funkcji `organization.leave`. Usuwa ona bieżącego użytkownika z organizacji.
+
+<APIMethod path="/organization/leave" method="POST" requireSession noResult>
+  ```ts
+  type leaveOrganization = {
+      /**
+       * The organization ID for the member to leave. 
+       */
+      organizationId: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+### Gdy jedyny właściciel usuwa swoje konto \[#when-the-only-owner-deletes-their-account]
+
+Opuszczenie organizacji, usunięcie z niej i degradacja są odrzucane dla jedynego posiadacza roli twórcy. Usunięcie konta nie jest odrzucane: usuwa członkostwo razem ze wszystkim innym i pozostawia organizację bez nikogo, kto mógłby nią zarządzać. Włącz `confirmSoleOwnerDeletion`, aby wstrzymać takie usunięcie, dopóki osobie nie zostanie pokazane, co ono oznacza:
+
+```ts title="auth.ts"
+organization({
+    confirmSoleOwnerDeletion: true, // [!code highlight]
+})
+```
+
+`deleteUser` odpowiada wtedy dla takiego konta kodem 409, z listą organizacji w treści odpowiedzi:
+
+```json
+{
+    "code": "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION",
+    "message": "You are the only owner of an organization. Confirm that it can be left without an owner before deleting your account",
+    "organizations": [{ "id": "org-id", "name": "Acme", "slug": "acme" }]
+}
+```
+
+Pokaż je i zapisz odpowiedź dla każdej organizacji, którą osoba akceptuje pozostawić:
+
+```ts title="delete-account.ts"
+const { error } = await authClient.deleteUser({ password });
+if (error?.code === "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION") {
+    // ask: hand each organization to someone, delete it, or leave it without an owner
+    await authClient.organization.acknowledgeSoleOwnerDeletion({
+        organizationIds: accepted,
+    });
+    await authClient.deleteUser({ password });
+}
+```
+
+* Potwierdzenie wskazuje konkretne organizacje. O organizację, której osoba stanie się jedynym właścicielem już po potwierdzeniu, zostanie zapytana ponownie.
+* Przy [weryfikacji przed usunięciem](/docs/concepts/users-accounts#adding-verification-before-deletion) pytanie pada przed wysłaniem wiadomości. Link z e-maila sprawdza ponownie i, jeśli lista w międzyczasie się wydłużyła, odpowiada tym samym kodem 409 w formacie JSON, bez przekierowania.
+* Potwierdzenie jest ważne tak długo jak link do usunięcia konta (`deleteTokenExpiresIn`, domyślnie jeden dzień).
+* Reguła obejmuje `deleteUser` i jego link. `removeUser` wywołane przez administratora oraz `internalAdapter.deleteUser` nie są wstrzymywane: to działania twojej własnej aplikacji.
+
+Organizacja pozostaje bez zmian, bez właściciela. Nic nie jest przenoszone ani usuwane w imieniu tej osoby.
+
+Usunięcie konta, z tą opcją lub bez niej, usuwa też oczekujące zaproszenia wysłane z tego konta: `inviterId` zaproszenia odwołuje się do użytkownika. Zaproszone osoby przekonają się, że ich link już nie działa. Poproś innego członka, aby wysłał zaproszenia ponownie, albo najpierw je anuluj, aby nikt nie czekał na próżno.
+
+## Kontrola dostępu \[#access-control]
+
+Wtyczka organization zapewnia bardzo elastyczny system kontroli dostępu. Możesz kontrolować dostęp użytkownika na podstawie roli, jaką ma w organizacji, i definiować własne zestawy uprawnień zależne od roli użytkownika.
+
+### Role \[#roles]
+
+Domyślnie w organizacji istnieją trzy role:
+
+`owner`: domyślnie użytkownik, który utworzył organizację. Właściciel ma pełną kontrolę nad organizacją i może wykonać dowolne działanie.
+
+`admin`: użytkownicy z rolą admin mają pełną kontrolę nad organizacją, z wyjątkiem usunięcia organizacji lub zmiany właściciela.
+
+`member`: użytkownicy z rolą member mają ograniczoną kontrolę nad organizacją. Mogą jedynie odczytywać dane organizacji i nie mają uprawnień do tworzenia, aktualizowania ani usuwania zasobów.
+
+<Callout>
+  Użytkownik może mieć wiele ról. Wiele ról jest zapisywanych jako ciąg znaków rozdzielony
+  przecinkami (",").
+</Callout>
+
+### Uprawnienia \[#permissions]
+
+Domyślnie istnieje pięć zasobów, z których każdy ma od dwóch do czterech akcji.
+
+**organization**:
+
+`update` `delete`
+
+**member**:
+
+`create` `update` `delete`
+
+**invitation**:
+
+`create` `cancel`
+
+**team**:
+
+`create` `update` `delete`
+
+**ac**:
+
+`create` `read` `update` `delete`
+
+Właściciel ma pełną kontrolę nad wszystkimi zasobami i akcjami. Administrator ma pełną kontrolę nad wszystkimi zasobami z wyjątkiem usunięcia organizacji lub zmiany właściciela. Członek nie ma kontroli nad żadną z tych akcji poza odczytem danych; ma tylko `ac: ["read"]`, co pozwala członkom widzieć role organizacji.
+
+### Uprawnienia niestandardowe \[#custom-permissions]
+
+Wtyczka zapewnia prosty sposób definiowania własnego zestawu uprawnień dla każdej roli.
+
+<Steps>
+  <Step>
+    #### Utwórz kontrolę dostępu \[#create-access-control]
+
+    Najpierw utwórz kontroler dostępu, wywołując funkcję `createAccessControl` i przekazując jej obiekt deklaracji (statement). Obiekt deklaracji powinien mieć nazwę zasobu jako klucz i tablicę akcji jako wartość.
+
+    ```ts title="permissions.ts"
+    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+
+    /**
+     * make sure to use `as const` so typescript can infer the type correctly
+     */
+    const statement = { // [!code highlight]
+        project: ["create", "share", "update", "delete"], // [!code highlight]
+    } as const; // [!code highlight]
+
+    const ac = createAccessControl(statement); // [!code highlight]
+    ```
+
+    <Callout type="warning">
+      Aby utrzymać mały rozmiar paczki (bundle), importuj z `@entro314labs/entro-auth/plugins/access` zamiast z `@entro314labs/entro-auth/plugins`.
+    </Callout>
+  </Step>
+
+  <Step>
+    #### Utwórz role \[#create-roles]
+
+    Po utworzeniu kontrolera dostępu możesz tworzyć role ze zdefiniowanymi uprawnieniami.
+
+    ```ts title="permissions.ts"
+    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+
+    const statement = {
+        project: ["create", "share", "update", "delete"],
+    } as const;
+
+    const ac = createAccessControl(statement);
+
+    const member = ac.newRole({ // [!code highlight]
+        project: ["create"], // [!code highlight]
+    }); // [!code highlight]
+
+    const admin = ac.newRole({ // [!code highlight]
+        project: ["create", "update"], // [!code highlight]
+    }); // [!code highlight]
+
+    const owner = ac.newRole({ // [!code highlight]
+        project: ["create", "update", "delete"], // [!code highlight]
+    }); // [!code highlight]
+
+    const myCustomRole = ac.newRole({ // [!code highlight]
+        project: ["create", "update", "delete"], // [!code highlight]
+        organization: ["update"], // [!code highlight]
+    }); // [!code highlight]
+    ```
+
+    Gdy tworzysz niestandardowe role dla istniejących ról, predefiniowane uprawnienia tych ról zostaną nadpisane. Aby dodać istniejące uprawnienia do niestandardowej roli, zaimportuj `defaultStatements` i scal je z nową deklaracją, a zestawy uprawnień ról scal z rolami domyślnymi.
+
+    ```ts title="permissions.ts"
+    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { defaultStatements, adminAc } from '@entro314labs/entro-auth/plugins/organization/access'
+
+    const statement = {
+        ...defaultStatements, // [!code highlight]
+        project: ["create", "share", "update", "delete"],
+    } as const;
+
+    const ac = createAccessControl(statement);
+
+    const admin = ac.newRole({
+        project: ["create", "update"],
+        ...adminAc.statements, // [!code highlight]
+    });
+    ```
+  </Step>
+
+  <Step>
+    #### Przekaż role do wtyczki \[#pass-roles-to-the-plugin]
+
+    Po utworzeniu ról możesz przekazać je do wtyczki organization zarówno po stronie klienta, jak i serwera.
+
+    <Callout type="warn">
+      Na serwerze `roles` zastępuje role domyślne: rola, którą pominiesz, na przykład `owner`, `admin` lub `member`, nie otrzymuje żadnych uprawnień przy sprawdzaniu uprawnień. Wtyczka klienta natomiast scala twoje `roles` z domyślnymi, więc sprawdzenia po stronie klienta, takie jak `checkRolePermission`, mogą nadal przyznać uprawnienia roli domyślnej, których serwer odmawia. Przekaż ten sam, pełny zestaw ról, w tym `owner`, `admin` i `member`, do obu wtyczek.
+    </Callout>
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { organization } from "@entro314labs/entro-auth/plugins"
+    import { ac, owner, admin, member } from "@/auth/permissions"
+
+    export const auth = entroAuth({
+        plugins: [
+            organization({
+                ac,
+                roles: {
+                    owner,
+                    admin,
+                    member,
+                    myCustomRole
+                }
+            }),
+        ],
+    });
+    ```
+
+    Kontroler dostępu i role musisz też przekazać do wtyczki klienta.
+
+    ```ts title="auth-client"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { organizationClient } from "@entro314labs/entro-auth/client/plugins"
+    import { ac, owner, admin, member, myCustomRole } from "@/auth/permissions"
+
+    export const authClient = createAuthClient({
+        plugins: [
+            organizationClient({
+                ac,
+                roles: {
+                    owner,
+                    admin,
+                    member,
+                    myCustomRole
+                }
+            })
+      ]
+    })
+    ```
+  </Step>
+</Steps>
+
+### Używanie kontroli dostępu \[#access-control-usage]
+
+**Sprawdzanie uprawnień (Has Permission)**:
+
+Do sprawdzenia uprawnień użytkownika możesz użyć akcji `hasPermission` udostępnianej przez `api`.
+
+```ts title="has-permission.ts"
+import { auth } from "@/lib/auth"
+
+await auth.api.hasPermission({
+  headers: await headers(),
+  body: {
+    permissions: {
+      project: ["create"], // This must match the structure in your access control
+    },
+  },
+});
+
+// You can also check multiple resource permissions at the same time
+await auth.api.hasPermission({
+  headers: await headers(),
+  body: {
+    permissions: {
+      project: ["create"], // This must match the structure in your access control
+      sale: ["create"],
+    },
+  },
+});
+```
+
+Jeśli chcesz sprawdzić uprawnienia użytkownika po stronie klienta, pytając serwer, możesz użyć funkcji `hasPermission` udostępnianej przez klienta.
+
+```ts title="auth-client.ts"
+const canCreateProject = await authClient.organization.hasPermission({
+  permissions: {
+    project: ["create"],
+  },
+});
+
+// You can also check multiple resource permissions at the same time
+const canCreateProjectAndCreateSale =
+  await authClient.organization.hasPermission({
+    permissions: {
+      project: ["create"],
+      sale: ["create"],
+    },
+  });
+```
+
+**Sprawdzanie uprawnień roli (Check Role Permission)**:
+
+Gdy masz już zdefiniowane role i uprawnienia, możesz uniknąć sprawdzania uprawnień na serwerze, używając funkcji `checkRolePermission` udostępnianej przez klienta.
+
+```ts title="auth-client.ts"
+import { authClient } from "@/lib/auth-client"
+
+const canCreateProject = authClient.organization.checkRolePermission({
+  permissions: {
+    organization: ["delete"],
+  },
+  role: "admin",
+});
+
+// You can also check multiple resource permissions at the same time
+const canCreateProjectAndCreateSale =
+  authClient.organization.checkRolePermission({
+    permissions: {
+      organization: ["delete"],
+      member: ["delete"],
+    },
+    role: "admin",
+  });
+```
+
+<Callout type="warn">
+  Nie uwzględnia to żadnych ról dynamicznych, ponieważ wszystko działa synchronicznie po stronie klienta.
+  Aby uwzględnić sprawdzanie ról i uprawnień dynamicznych, użyj API [hasPermission](#access-control-usage).
+</Callout>
+
+***
+
+## Dynamiczna kontrola dostępu \[#dynamic-access-control]
+
+Dynamiczna kontrola dostępu pozwala tworzyć role dla organizacji w czasie działania aplikacji. Odbywa się to przez zapisywanie
+utworzonych ról i uprawnień powiązanych z organizacją w tabeli bazy danych.
+
+### Włączanie dynamicznej kontroli dostępu \[#enabling-dynamic-access-control]
+
+Aby włączyć dynamiczną kontrolę dostępu, przekaż do wtyczek serwera i klienta opcję konfiguracji `dynamicAccessControl` z `enabled` ustawionym na `true`.
+
+Upewnij się, że we wtyczce auth na serwerze masz wcześniej zdefiniowaną instancję `ac`.
+To ważne, ponieważ na jej podstawie wnioskowane są uprawnienia dostępne do użycia.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+import { ac } from "@/auth/permissions";
+
+export const auth = entroAuth({
+    plugins: [
+        organization({ // [!code highlight]
+            ac, // Must be defined in order for dynamic access control to work // [!code highlight]
+            dynamicAccessControl: { // [!code highlight]
+              enabled: true, // [!code highlight]
+            }, // [!code highlight]
+        }) // [!code highlight]
+    ]
+})
+```
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
+
+export const authClient = createAuthClient({
+    plugins: [
+        organizationClient({ // [!code highlight]
+            dynamicAccessControl: { // [!code highlight]
+              enabled: true, // [!code highlight]
+            }, // [!code highlight]
+        }) // [!code highlight]
+    ]
+})
+```
+
+<Callout>
+  Wymaga to uruchomienia migracji, aby dodać do bazy danych nową tabelę `organizationRole`.
+</Callout>
+
+<Callout type="warn">
+  Funkcja `authClient.organization.checkRolePermission` nie uwzględnia żadnych ról dynamicznych, ponieważ wszystko działa synchronicznie po stronie klienta.
+  Aby uwzględnić sprawdzanie ról dynamicznych, użyj API [hasPermission](#access-control-usage).
+</Callout>
+
+### Tworzenie roli \[#creating-a-role]
+
+Aby utworzyć nową rolę dla organizacji w czasie działania aplikacji, możesz użyć funkcji `createRole`.
+
+Nową rolę mogą tworzyć tylko użytkownicy z rolami, które zawierają zasób `ac` z uprawnieniem `create`.
+Domyślnie mają je tylko role `admin` i `owner`. Nie możesz też dodawać uprawnień, do których
+twoja bieżąca rola w tej organizacji nie ma już dostępu.
+
+<APIMethod path="/organization/create-role" method="POST" requireSession noResult>
+  ```ts
+  // To use custom resources or permissions,
+  // make sure they are defined in the `ac` instance of your organization config.
+  const permission = {
+    project: ["create", "update", "delete"]
+  }
+
+  type createOrgRole = {
+      /**
+       * A unique name of the role to create.
+       */
+      role: string = "my-unique-role"
+      /**
+       * The permissions to assign to the role.
+       */
+      permission?: Record<string, string[]> = permission,
+      /**
+       * The organization ID which the role will be created in. Defaults to the active organization.
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+Teraz możesz swobodnie wywoływać [`updateMemberRole`](#update-member-role), aby przypisać członkowi nowo utworzoną rolę.
+
+### Usuwanie roli \[#deleting-a-role]
+
+Aby usunąć rolę, użyj funkcji `deleteRole` i przekaż parametr `roleName` lub `roleId` razem
+z parametrem `organizationId`.
+
+<APIMethod path="/organization/delete-role" method="POST" requireSession noResult>
+  ```ts
+  type deleteOrgRole = {
+      /**
+       * The name of the role to delete. Alternatively, you can pass a `roleId` parameter instead.
+       */
+      roleName?: string = "my-role"
+      /**
+       * The id of the role to delete. Alternatively, you can pass a `roleName` parameter instead.
+       */
+      roleId?: string = "role-id"
+      /**
+       * The organization ID which the role will be deleted in. Defaults to the active organization.
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+### Lista ról \[#listing-roles]
+
+Aby pobrać listę ról, możesz użyć funkcji `listOrgRoles`.
+Aby członek mógł wyświetlić listę ról, potrzebny jest zasób `ac` z uprawnieniem `read`.
+
+<APIMethod path="/organization/list-roles" method="GET" requireSession resultVariable="roles">
+  ```ts
+  type listOrgRoles = {
+      /**
+       * The organization ID which the roles are under to list. Defaults to the user's active organization. 
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+### Pobieranie konkretnej roli \[#getting-a-specific-role]
+
+Aby pobrać konkretną rolę, możesz użyć funkcji `getOrgRole` i przekazać parametr `roleName` lub `roleId`.
+Aby członek mógł pobrać rolę, potrzebny jest zasób `ac` z uprawnieniem `read`.
+
+<APIMethod path="/organization/get-role" method="GET" requireSession resultVariable="role">
+  ```ts
+  type getOrgRole = {
+      /**
+       * The name of the role to get. Alternatively, you can pass a `roleId` parameter instead.
+       */
+      roleName?: string = "my-role"
+      /**
+       * The id of the role to get. Alternatively, you can pass a `roleName` parameter instead.
+       */
+      roleId?: string = "role-id"
+      /**
+       * The organization ID from which the role will be retrieved. Defaults to the active organization.
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+### Aktualizowanie roli \[#updating-a-role]
+
+Aby zaktualizować rolę, możesz użyć funkcji `updateOrgRole` i przekazać parametr `roleName` lub `roleId`.
+
+<APIMethod path="/organization/update-role" method="POST" requireSession resultVariable="updatedRole">
+  ```ts
+  type updateOrgRole = {
+      /**
+       * The name of the role to update. Alternatively, you can pass a `roleId` parameter instead.
+       */
+      roleName?: string = "my-role"
+      /**
+       * The id of the role to update. Alternatively, you can pass a `roleName` parameter instead.
+       */
+      roleId?: string = "role-id"
+      /**
+       * The organization ID which the role will be updated in. Defaults to the active organization.
+       */
+      organizationId?: string = "organization-id"
+      /**
+       * The data which will be updated
+      */
+      data: {
+        /**
+         * Optionally update the permissions of the role.
+         */
+        permission?: Record<string, string[]> = { project: ["create", "update", "delete"] }
+        /**
+         * Optionally update the name of the role.
+         */
+        roleName?: string = "my-new-role"
+      }
+  }
+  ```
+</APIMethod>
+
+### Opcje konfiguracji \[#configuration-options]
+
+Poniżej znajduje się lista opcji, które można przekazać w obiekcie `dynamicAccessControl`.
+
+#### `enabled` \[#enabled]
+
+Ta opcja włącza lub wyłącza dynamiczną kontrolę dostępu. Domyślnie jest wyłączona.
+
+```ts
+organization({
+  dynamicAccessControl: {
+    enabled: true // [!code highlight]
+  }
+})
+```
+
+#### `maximumRolesPerOrganization` \[#maximumrolesperorganization]
+
+Ta opcja ogranicza liczbę ról, które można utworzyć dla organizacji.
+
+Domyślnie maksymalna liczba ról, które można utworzyć dla organizacji, jest nieograniczona.
+
+```ts
+organization({
+  dynamicAccessControl: {
+    maximumRolesPerOrganization: 10 // [!code highlight]
+  }
+})
+```
+
+Możesz też przekazać funkcję zwracającą liczbę.
+
+```ts
+organization({
+  dynamicAccessControl: {
+    maximumRolesPerOrganization: async (organizationId) => { // [!code highlight]
+      const organization = await getOrganization(organizationId); // [!code highlight]
+      return organization.plan === "pro" ? 100 : 10; // [!code highlight]
+    } // [!code highlight]
+  }
+})
+```
+
+### Dodatkowe pola \[#additional-fields]
+
+Aby dodać dodatkowe pola do tabeli `organizationRole`, możesz przekazać opcję konfiguracji `additionalFields` do wtyczki `organization`.
+
+```ts
+organization({
+  schema: {
+    organizationRole: {
+      additionalFields: {
+        // Role colors!
+        color: {
+          type: "string",
+          defaultValue: "#ffffff",
+        },
+        //... other fields
+      },
+    },
+  },
+})
+```
+
+Następnie, jeśli jeszcze nie używasz `inferOrgAdditionalFields` do wnioskowania dodatkowych pól, możesz go do tego użyć.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { organizationClient, inferOrgAdditionalFields } from "@entro314labs/entro-auth/client/plugins"
+import type { auth } from "@/lib/auth" // import the auth object type only
+
+export const authClient = createAuthClient({
+    plugins: [
+        organizationClient({
+            schema: inferOrgAdditionalFields<typeof auth>()
+        })
+    ]
+})
+```
+
+W przeciwnym razie możesz przekazać wartości schematu bezpośrednio, tak samo jak we wtyczce organization na serwerze.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { organizationClient } from "@entro314labs/entro-auth/client/plugins"
+
+export const authClient = createAuthClient({
+    plugins: [
+        organizationClient({
+            schema: {
+                organizationRole: {
+                    additionalFields: {
+                        color: {
+                            type: "string",
+                            defaultValue: "#ffffff",
+                        }
+                    }
+                }
+            }
+        })
+    ]
+})
+```
+
+***
+
+## Zespoły \[#teams]
+
+Zespoły pozwalają grupować członków w ramach organizacji. Funkcja zespołów zapewnia dodatkową strukturę organizacji i może służyć do zarządzania uprawnieniami na bardziej szczegółowym poziomie.
+
+### Włączanie zespołów \[#enabling-teams]
+
+Aby włączyć zespoły, przekaż opcję konfiguracji `teams` do wtyczek serwera i klienta:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      teams: {
+        enabled: true,
+        maximumTeams: 10, // Optional: limit teams per organization
+        allowRemovingAllTeams: false, // Optional: prevent removing the last team
+      },
+    }),
+  ],
+});
+```
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
+
+export const authClient = createAuthClient({
+  plugins: [
+    organizationClient({
+      teams: {
+        enabled: true,
+      },
+    }),
+  ],
+});
+```
+
+### Zarządzanie zespołami \[#managing-teams]
+
+#### Tworzenie zespołu \[#create-team]
+
+Utwórz nowy zespół w organizacji:
+
+<APIMethod path="/organization/create-team" method="POST">
+  ```ts
+  type createTeam = {
+      /**
+       * The name of the team. 
+       */
+      name: string = "my-team"
+      /**
+       * The organization ID which the team will be created in. Defaults to the active organization. 
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+#### Lista zespołów \[#list-teams]
+
+Pobierz wszystkie zespoły w organizacji:
+
+<APIMethod path="/organization/list-teams" method="GET" requireSession>
+  ```ts
+  type listOrganizationTeams = {
+      /**
+      * The organization ID which the teams are under to list. Defaults to the user's active organization. 
+      */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+#### Aktualizowanie zespołu \[#update-team]
+
+Zaktualizuj dane zespołu:
+
+<APIMethod path="/organization/update-team" method="POST" requireSession>
+  ```ts
+  type updateTeam = {
+      /**
+       * The ID of the team to be updated. 
+       */
+      teamId: string = "team-id"
+      /**
+       * A partial object containing options for you to update.
+       */
+      data: {
+          /**
+           * The name of the team to be updated.
+           */
+          name?: string = "My new team name"
+          /**
+           * The organization ID which the team falls under.
+           */
+          organizationId?: string = "My new organization ID for this team"
+          /**
+           * The timestamp of when the team was created.
+           */
+          createdAt?: Date = new Date()
+          /**
+           * The timestamp of when the team was last updated.
+           */
+          updatedAt?: Date = new Date()
+      }
+  }
+  ```
+</APIMethod>
+
+#### Usuwanie zespołu \[#remove-team]
+
+Usuń zespół z organizacji:
+
+<APIMethod path="/organization/remove-team" method="POST">
+  ```ts
+  type removeTeam = {
+      /**
+       * The team ID of the team to remove. 
+       */
+      teamId: string = "team-id"
+      /**
+       * The organization ID which the team falls under. If not provided, it will default to the user's active organization. 
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+#### Ustawianie aktywnego zespołu \[#set-active-team]
+
+Ustawia wskazany zespół jako bieżący aktywny zespół w bieżącej aktywnej organizacji. Jeśli `teamId` ma wartość `null`, bieżący aktywny zespół zostaje wyczyszczony.
+
+<APIMethod path="/organization/set-active-team" method="POST" requireSession>
+  ```ts
+  type setActiveTeam = {
+      /**
+       * The team ID of the team to set as the current active team.
+       * The team must belong to the current active organization.
+       */
+      teamId?: string | null = "team-id"
+  }
+  ```
+</APIMethod>
+
+#### Lista zespołów użytkownika \[#list-user-teams]
+
+Wyświetla wszystkie zespoły, do których należy użytkownik. Domyślnie dotyczy bieżącego użytkownika i zwraca zespoły ze wszystkich organizacji, do których użytkownik należy.
+
+* Przekaż `userId`, aby wyświetlić zespoły innego członka. Wymaga to uprawnienia `member:update` w docelowej organizacji.
+* Przekaż `organizationId`, aby ograniczyć wynik do jednej organizacji bez przełączania aktywnej organizacji sesji. Gdy go pominiesz, zapytania o innego użytkownika używają aktywnej organizacji sesji.
+
+<APIMethod path="/organization/list-user-teams" method="GET" requireSession>
+  ```ts
+  type listUserTeams = {
+    /**
+     * The user ID to list teams for. Defaults to the current session user.
+     */
+    userId?: string
+    /**
+     * The organization ID to scope the team list to. When omitted on a self-query, teams are returned across every organization the user belongs to. When querying another user, falls back to the session's active organization.
+     */
+    organizationId?: string
+  }
+  ```
+</APIMethod>
+
+#### Lista członków zespołu \[#list-team-members]
+
+Wyświetla członków wskazanego zespołu.
+
+<APIMethod path="/organization/list-team-members" method="POST" forceAsQuery requireSession>
+  ```ts
+  type listTeamMembers = {
+      /**
+       * The team whose members we should return. If this is not provided the members of the current active team get returned.
+       */
+      teamId?: string = "team-id"
+  }
+  ```
+</APIMethod>
+
+#### Dodawanie członka zespołu \[#add-team-member]
+
+Dodaj członka do zespołu.
+
+<APIMethod path="/organization/add-team-member" method="POST" requireSession>
+  ```ts
+  type addTeamMember = {
+      /**
+       * The team the user should be a member of.
+       */
+      teamId: string = "team-id"
+      /**
+       * The user ID which represents the user to be added as a member.
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+#### Usuwanie członka zespołu \[#remove-team-member]
+
+Usuń członka z zespołu.
+
+<APIMethod path="/organization/remove-team-member" method="POST" requireSession>
+  ```ts
+  type removeTeamMember = {
+      /**
+       * The team the user should be removed from.
+       */
+      teamId: string = "team-id"
+      /**
+       * The user which should be removed from the team.
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+### Uprawnienia zespołów \[#team-permissions]
+
+Zespoły korzystają z systemu uprawnień organizacji. Do zarządzania zespołami użytkownicy potrzebują następujących uprawnień:
+
+* `team:create` - tworzenie nowych zespołów
+* `team:update` - aktualizowanie danych zespołów
+* `team:delete` - usuwanie zespołów
+
+Domyślnie:
+
+* Właściciele i administratorzy organizacji mogą zarządzać zespołami
+* Zwykli członkowie nie mogą tworzyć, aktualizować ani usuwać zespołów
+
+### Opcje konfiguracji zespołów \[#team-configuration-options]
+
+Funkcja zespołów obsługuje kilka opcji konfiguracji:
+
+* `maximumTeams`: ogranicza liczbę zespołów w organizacji
+
+  ```ts
+  teams: {
+    enabled: true,
+    maximumTeams: 10 // Fixed number
+    // OR
+    maximumTeams: async ({ organizationId, session }, ctx) => {
+      // Dynamic limit based on organization plan
+      const plan = await getPlan(organizationId)
+      return plan === 'pro' ? 20 : 5
+    },
+    maximumMembersPerTeam: 10 // Fixed number
+    // OR
+    maximumMembersPerTeam: async ({ teamId, session, organizationId }, ctx) => {
+      // Dynamic limit based on team plan
+      const plan = await getPlan(organizationId, teamId)
+      return plan === 'pro' ? 50 : 10
+    },
+  }
+  ```
+
+  `maximumMembersPerTeam` jest egzekwowane przy akceptowaniu zaproszeń do zespołu, przy dodawaniu istniejącego członka organizacji do zespołu oraz przy dodawaniu nowego członka organizacji z `teamId`.
+
+* `allowRemovingAllTeams`: określa, czy można usunąć ostatni zespół. Domyślnie (`false`) usunięcie zespołu kończy się błędem `UNABLE_TO_REMOVE_LAST_TEAM` (400), gdy jest to jedyny zespół organizacji. Ustaw na `true`, aby zezwolić na usunięcie wszystkich zespołów.
+  ```ts
+  teams: {
+    enabled: true,
+    allowRemovingAllTeams: false // Prevent removing the last team
+  }
+  ```
+
+* `defaultTeam`: gdy zespoły są włączone, utworzenie organizacji tworzy też zespół nazwany tak jak organizacja i dodaje do niego twórcę. Ustaw `defaultTeam.enabled` na `false`, aby to pominąć, albo przekaż `defaultTeam.customCreateDefaultTeam`, aby samodzielnie utworzyć zespół. Ta funkcja otrzymuje nową organizację i kontekst endpointu i musi zwrócić utworzony zespół.
+  ```ts
+  teams: {
+    enabled: true,
+    defaultTeam: {
+      enabled: true, // default
+      customCreateDefaultTeam: async (organization, ctx) => {
+        return await createTeamForOrganization(organization);
+      },
+    },
+  }
+  ```
+
+### Członkowie zespołów \[#team-members]
+
+Zapraszając członków do organizacji, możesz wskazać zespół:
+
+```ts
+await authClient.organization.inviteMember({
+  email: "user@example.com",
+  role: "member",
+  teamId: "team-id",
+});
+```
+
+Zaproszony członek zostanie dodany do wskazanego zespołu po zaakceptowaniu zaproszenia.
+
+### Schemat bazy danych \[#database-schema]
+
+Gdy zespoły są włączone, do bazy danych dodawane są nowe tabele `team` i `teamMember`.
+
+Nazwa tabeli: `team`
+
+export const teamsFeatureTeamTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdego zespołu",
+		isPrimaryKey: true,
+	},
+	{
+		name: "name",
+		type: "string",
+		description: "Nazwa zespołu",
+	},
+	{
+		name: "memberCount",
+		type: "number",
+		description: "Trwały licznik członków używany do egzekwowania pojemności zespołu",
+	},
+	{
+		name: "organizationId",
+		type: "string",
+		description: "ID organizacji",
+		isForeignKey: true,
+		references: { model: "organization", field: "id" },
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu utworzenia zespołu",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		isOptional: true,
+		description: "Znacznik czasu utworzenia zespołu",
+	},
+];
+
+<DatabaseTable name="team" fields={teamsFeatureTeamTableFields} />
+
+Nazwa tabeli: `teamMember`
+
+export const teamsFeatureTeamMemberTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdego członka zespołu",
+		isPrimaryKey: true,
+	},
+	{
+		name: "teamId",
+		type: "string",
+		description: "Unikalny identyfikator każdego zespołu",
+		isForeignKey: true,
+		references: { model: "team", field: "id" },
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "ID użytkownika",
+		isForeignKey: true,
+		references: { model: "user", field: "id" },
+	},
+	{
+		name: "membershipKey",
+		type: "string",
+		description: "Wewnętrzny unikalny klucz pary członkostwa zespołu i użytkownika",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu utworzenia członka zespołu",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="teamMember" fields={teamsFeatureTeamMemberTableFields} />
+
+## Schemat \[#schema]
+
+Wtyczka organization dodaje do bazy danych następujące tabele:
+
+### Organizacja \[#organization-1]
+
+Nazwa tabeli: `organization`
+
+export const organizationTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdej organizacji",
+		isPrimaryKey: true,
+	},
+	{
+		name: "name",
+		type: "string",
+		description: "Nazwa organizacji",
+	},
+	{
+		name: "slug",
+		type: "string",
+		description: "Slug organizacji",
+		isUnique: true,
+	},
+	{
+		name: "logo",
+		type: "string",
+		description: "Logo organizacji",
+		isOptional: true,
+	},
+	{
+		name: "metadata",
+		type: "string",
+		description: "Dodatkowe metadane organizacji",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu utworzenia organizacji",
+	},
+];
+
+<DatabaseTable name="organization" fields={organizationTableFields} />
+
+### Członek \[#member]
+
+Nazwa tabeli: `member`
+
+export const memberTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdego członka",
+		isPrimaryKey: true,
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "ID użytkownika",
+		isForeignKey: true,
+		references: { model: "user", field: "id" },
+	},
+	{
+		name: "organizationId",
+		type: "string",
+		description: "ID organizacji",
+		isForeignKey: true,
+		references: { model: "organization", field: "id" },
+	},
+	{
+		name: "role",
+		type: "string",
+		description: "Rola użytkownika w organizacji",
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu dodania członka do organizacji",
+	},
+];
+
+<DatabaseTable name="member" fields={memberTableFields} />
+
+### Zaproszenie \[#invitation]
+
+Nazwa tabeli: `invitation`
+
+export const invitationTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdego zaproszenia",
+		isPrimaryKey: true,
+	},
+	{
+		name: "email",
+		type: "string",
+		description: "Adres e-mail użytkownika",
+	},
+	{
+		name: "inviterId",
+		type: "string",
+		description: "ID zapraszającego",
+		isForeignKey: true,
+		references: { model: "user", field: "id" },
+	},
+	{
+		name: "organizationId",
+		type: "string",
+		description: "ID organizacji",
+		isForeignKey: true,
+		references: { model: "organization", field: "id" },
+	},
+	{
+		name: "role",
+		type: "string",
+		description: "Rola użytkownika w organizacji",
+		isOptional: true,
+	},
+	{
+		name: "status",
+		type: "string",
+		description:
+			"Status zaproszenia: pending, accepted, rejected lub canceled. Zaproszenie, które wygasło, pozostaje tu w stanie pending i jest wyświetlane jako expired",
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu utworzenia zaproszenia",
+	},
+	{
+		name: "expiresAt",
+		type: "Date",
+		description: "Znacznik czasu wygaśnięcia zaproszenia",
+	},
+];
+
+<DatabaseTable name="invitation" fields={invitationTableFields} />
+
+Jeśli zespoły są włączone, musisz dodać do tabeli zaproszeń następujące pola:
+
+export const invitationTeamIdFields = [
+	{
+		name: "teamId",
+		type: "string",
+		description: "ID zespołu",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="invitation" fields={invitationTeamIdFields} />
+
+### Sesja \[#session]
+
+Nazwa tabeli: `session`
+
+Musisz dodać do tabeli sesji dwa dodatkowe pola, w których zapisywane są ID aktywnej organizacji i ID aktywnego zespołu.
+
+export const sessionActiveOrganizationFields = [
+	{
+		name: "activeOrganizationId",
+		type: "string",
+		description: "ID aktywnej organizacji",
+		isOptional: true,
+	},
+	{
+		name: "activeTeamId",
+		type: "string",
+		description: "ID aktywnego zespołu",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="session" fields={sessionActiveOrganizationFields} />
+
+### Rola organizacji (opcjonalnie) \[#organization-role-optional]
+
+Nazwa tabeli: `organizationRole`
+
+export const organizationRoleTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdej roli organizacji",
+	},
+	{
+		name: "organizationId",
+		type: "string",
+		description: "ID organizacji",
+		isForeignKey: true,
+		references: { model: "organization", field: "id" },
+	},
+	{
+		name: "role",
+		type: "string",
+		description: "Nazwa roli",
+	},
+	{
+		name: "permission",
+		type: "string",
+		description: "Uprawnienie roli",
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu utworzenia roli organizacji",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		description: "Znacznik czasu aktualizacji roli organizacji",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="organizationRole" fields={organizationRoleTableFields} />
+
+### Zespoły (opcjonalnie) \[#teams-optional]
+
+Nazwa tabeli: `team`
+
+export const optionalTeamTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdego zespołu",
+		isPrimaryKey: true,
+	},
+	{
+		name: "name",
+		type: "string",
+		description: "Nazwa zespołu",
+	},
+	{
+		name: "memberCount",
+		type: "number",
+		description: "Trwały licznik członków używany do egzekwowania pojemności zespołu",
+	},
+	{
+		name: "organizationId",
+		type: "string",
+		description: "ID organizacji",
+		isForeignKey: true,
+		references: { model: "organization", field: "id" },
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu utworzenia zespołu",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		isOptional: true,
+		description: "Znacznik czasu utworzenia zespołu",
+	},
+];
+
+<DatabaseTable name="team" fields={optionalTeamTableFields} />
+
+Nazwa tabeli: `teamMember`
+
+export const teamsFeatureTeamTableFields0 = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdego członka zespołu",
+		isPrimaryKey: true,
+	},
+	{
+		name: "teamId",
+		type: "string",
+		description: "Unikalny identyfikator każdego zespołu",
+		isForeignKey: true,
+		references: { model: "team", field: "id" },
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "ID użytkownika",
+		isForeignKey: true,
+		references: { model: "user", field: "id" },
+	},
+	{
+		name: "membershipKey",
+		type: "string",
+		description: "Wewnętrzny unikalny klucz pary członkostwa zespołu i użytkownika",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu utworzenia członka zespołu",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="teamMember" fields={teamsFeatureTeamTableFields0} />
+
+Nazwa tabeli: `invitation`
+
+export const teamsFeatureTeamTableFields1 = [
+	{
+		name: "teamId",
+		type: "string",
+		description: "ID zespołu",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="invitation" fields={teamsFeatureTeamTableFields1} />
+
+### Dostosowywanie schematu \[#customizing-the-schema]
+
+Aby zmienić nazwę tabeli lub pola schematu, możesz przekazać opcję `schema` do wtyczki organization.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+const auth = entroAuth({
+  plugins: [
+    organization({
+      schema: {
+        organization: {
+          modelName: "organizations", //map the organization table to organizations
+          fields: {
+            name: "title", //map the name field to title
+          },
+          additionalFields: {
+            // Add a new field to the organization table
+            myCustomField: {
+              type: "string",
+              input: true,
+              required: false,
+            },
+          },
+        },
+      },
+    }),
+  ],
+});
+```
+
+#### Dodatkowe pola \[#additional-fields-1]
+
+Począwszy od [Entro Auth v1.3](https://github.com/better-auth/better-auth/releases/tag/v1.3.0), możesz łatwo dodawać własne pola do tabel `organization`, `invitation`, `member` i `team`.
+
+Gdy dodasz do modelu dodatkowe pola, odpowiednie endpointy API automatycznie zaczną przyjmować i zwracać te nowe właściwości. Jeśli na przykład dodasz własne pole do tabeli `organization`, endpoint `createOrganization` w razie potrzeby uwzględni to pole w payloadach żądania i odpowiedzi.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+const auth = entroAuth({
+  plugins: [
+    organization({
+      schema: {
+        organization: {
+          additionalFields: {
+            myCustomField: {
+              // [!code highlight]
+              type: "string", // [!code highlight]
+              input: true, // [!code highlight]
+              required: false, // [!code highlight]
+            }, // [!code highlight]
+          },
+        },
+      },
+    }),
+  ],
+});
+```
+
+Do wnioskowania dodatkowych pól możesz użyć funkcji `inferOrgAdditionalFields`. Wnioskuje ona dodatkowe pola na podstawie typu obiektu auth.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import {
+  inferOrgAdditionalFields,
+  organizationClient,
+} from "@entro314labs/entro-auth/client/plugins";
+import type { auth } from "@/lib/auth" // import the auth object type only
+
+const client = createAuthClient({
+  plugins: [
+    organizationClient({
+      schema: inferOrgAdditionalFields<typeof auth>(),
+    }),
+  ],
+});
+```
+
+Jeśli nie możesz zaimportować typu obiektu auth, możesz użyć funkcji `inferOrgAdditionalFields` bez parametru generycznego. Wnioskuje ona wtedy dodatkowe pola na podstawie obiektu schematu.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import {
+  inferOrgAdditionalFields,
+  organizationClient,
+} from "@entro314labs/entro-auth/client/plugins";
+
+const client = createAuthClient({
+  plugins: [
+    organizationClient({
+      schema: inferOrgAdditionalFields({
+        organization: {
+          // [!code highlight]
+          additionalFields: {
+            newField: {
+              // [!code highlight]
+              type: "string", // [!code highlight]
+            }, // [!code highlight]
+          },
+        },
+      }),
+    }),
+  ],
+});
+```
+
+#### Przykład użycia \[#example-usage]
+
+```ts
+await client.organization.create({
+  name: "Test",
+  slug: "test",
+  newField: "123", //this should be allowed
+  //@ts-expect-error - this field is not available
+  unavailableField: "123", //this should be not allowed
+});
+```
+
+## Opcje \[#options]
+
+**allowUserToCreateOrganization**: `boolean` | `((user: User) => Promise<boolean> | boolean)` - funkcja określająca, czy użytkownik może utworzyć organizację. Domyślnie `true`. Możesz ustawić `false`, aby uniemożliwić użytkownikom tworzenie organizacji.
+
+**organizationLimit**: `number` | `((user: User) => Promise<boolean> | boolean)` - maksymalna liczba organizacji dozwolona dla użytkownika. Domyślnie `unlimited`. Możesz ustawić dowolną liczbę albo funkcję zwracającą wartość logiczną. **Jeśli podasz funkcję, powinna ona zwrócić `true`, gdy użytkownik osiągnął limit organizacji (blokując tworzenie kolejnych), lub `false`, gdy limitu nie osiągnął (pozwalając tworzyć kolejne).**
+
+**creatorRole**: `admin | owner` - rola użytkownika, który tworzy organizację. Domyślnie `owner`. Możesz ustawić `admin`.
+
+**confirmSoleOwnerDeletion**: `boolean` - wstrzymuje usunięcie konta, które jest jedynym posiadaczem roli twórcy w organizacji, dopóki osoba tego nie potwierdzi. Zobacz [Gdy jedyny właściciel usuwa swoje konto](#when-the-only-owner-deletes-their-account). Domyślnie: `false`.
+
+**membershipLimit**: `number` | `((user: User, organization: Organization) => Promise<number> | number)` - maksymalna liczba członków dozwolona w organizacji. Domyślnie `100`. Możesz ustawić dowolną liczbę albo funkcję zwracającą limit.
+
+**sendInvitationEmail**: `async (data) => Promise<void>` - funkcja wysyłająca użytkownikowi e-mail z zaproszeniem.
+
+**invitationExpiresIn** : `number` - czas ważności linku zaproszenia w sekundach. Domyślnie 48 godzin (2 dni).
+
+**cancelPendingInvitationsOnReInvite**: `boolean` - czy anulować oczekujące zaproszenia, jeśli użytkownik jest już zaproszony do organizacji. Domyślnie `false`.
+
+**invitationLimit**: `number` | `(({ user, organization, member }, ctx) => Promise<number> | number)` - maksymalna liczba oczekujących zaproszeń, jaką może mieć organizacja. Po jej osiągnięciu `inviteMember` kończy się błędem `INVITATION_LIMIT_REACHED` (403). Domyślnie `100`. Możesz ustawić liczbę albo funkcję zwracającą limit jako liczbę; funkcja otrzymuje zapraszającego użytkownika, organizację i członkostwo zapraszającego.
+
+**requireEmailVerificationOnInvitation**: `boolean | undefined` - czy wymagać weryfikacji adresu e-mail przed wywołaniami odbiorcy zaproszenia, które przekazują ID zaproszenia (`acceptInvitation`, `rejectInvitation`, `getInvitation`). Gdy opcja nie jest ustawiona, Entro Auth zachowuje zwykły przepływ zaproszeń wysyłanych e-mailem dla wbudowanych, nieprzezroczystych ID zaproszeń, w tym domyślnego generatora i `advanced.database.generateId: "uuid"`. Weryfikacji wymaga dla ID zaproszeń kontrolowanych z zewnątrz lub przewidywalnych, takich jak `advanced.database.generateId: "serial"` / `false` albo własne generowanie ID. Ustaw tę opcję na `true`, gdy ID zaproszeń mogą być widoczne poza skrzynką zaproszonego użytkownika, gdy listy zaproszeń organizacji są dostępne dla członków albo gdy chcesz, aby zweryfikowany adres e-mail był dowodem własności przy działaniach na zaproszeniach po ID. `listUserInvitations` po stronie klienta zawsze wymaga zweryfikowanego adresu e-mail sesji, ponieważ wylicza ID zaproszeń na podstawie adresu e-mail z sesji.

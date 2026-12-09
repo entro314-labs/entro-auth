@@ -1,0 +1,2673 @@
+---
+icon: pluginsOrganization
+title: Οργανισμός
+description: Το plugin organization σάς επιτρέπει να διαχειρίζεστε τα μέλη και τις ομάδες του οργανισμού σας.
+---
+
+Οι οργανισμοί απλοποιούν τη διαχείριση της πρόσβασης και των δικαιωμάτων των χρηστών. Αναθέστε ρόλους και δικαιώματα για να οργανώσετε πιο εύκολα τη διαχείριση έργων, τον συντονισμό ομάδων και τις συνεργασίες.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στη ρύθμιση ελέγχου ταυτότητας \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { organization } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            organization() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations \[#migrate-the-database]
+
+    Εκτελέστε το migration ή δημιουργήστε το σχήμα για να προσθέσετε στη βάση δεδομένων τα απαραίτητα πεδία και πίνακες.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τα πεδία χειροκίνητα, δείτε την ενότητα [Σχήμα](#schema).
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { organizationClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            organizationClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+Αφού εγκαταστήσετε το plugin, μπορείτε να αρχίσετε να το χρησιμοποιείτε για να διαχειρίζεστε τα μέλη και τις ομάδες του οργανισμού σας. Το plugin του client παρέχει μεθόδους στο namespace `organization`, ενώ το `api` του διακομιστή παρέχει τα endpoints που χρειάζεστε για τη διαχείριση του οργανισμού και έναν απλούστερο τρόπο να καλείτε τις συναρτήσεις από το δικό σας backend.
+
+## Οργανισμός \[#organization]
+
+### Δημιουργία οργανισμού \[#create-an-organization]
+
+<APIMethod path="/organization/create" method="POST" requireSession>
+  ```ts
+  const metadata = { someKey: "someValue" };
+
+  type createOrganization = {
+    /**
+    * The organization name.
+    */
+    name: string = "My Organization"
+    /**
+    * The organization slug.
+    */
+    slug: string = "my-org"
+    /**
+    * The organization logo.
+    */
+    logo?: string | null = "https://example.com/logo.png"
+    /**
+    * The metadata of the organization.
+    */
+    metadata?: Record<string, any>
+    /**
+    * The user ID of the organization creator.
+    * @serverOnly - This is ignored if session headers are provided.
+    */
+    userId?: string = "some_user_id"
+    /**
+    * Whether to keep the current active organization active after creating a new one.
+    */
+    keepCurrentActiveOrganization?: boolean = false
+  }
+  ```
+</APIMethod>
+
+<Callout type="warn">
+  **Αμοιβαία αποκλειόμενες παράμετροι**
+
+  Το `userId` και οι κεφαλίδες συνεδρίας δεν μπορούν να χρησιμοποιηθούν μαζί:
+
+  * **Με κεφαλίδες συνεδρίας:** Ο οργανισμός δημιουργείται για τον χρήστη της συνεδρίας που έχει περάσει τον έλεγχο ταυτότητας. Το πεδίο `userId` **αγνοείται σιωπηλά**.
+  * **Χωρίς κεφαλίδες συνεδρίας (μόνο στην πλευρά του διακομιστή):** Ο οργανισμός δημιουργείται για τον χρήστη που ορίζει το `userId`.
+
+  **Για διαχειριστές:** Για να δημιουργήσετε έναν οργανισμό εκ μέρους άλλου χρήστη, πρέπει να κάνετε την κλήση API στην πλευρά του διακομιστή **χωρίς** να περάσετε κεφαλίδες συνεδρίας.
+</Callout>
+
+Τα slugs είναι μοναδικά. Αν το slug χρησιμοποιείται ήδη, η δημιουργία του οργανισμού αποτυγχάνει με `ORGANIZATION_ALREADY_EXISTS` (400). Μπορείτε να ελέγξετε πρώτα ένα slug με το [`checkSlug`](#check-if-organization-slug-is-taken).
+
+#### Περιορισμός του ποιος μπορεί να δημιουργήσει οργανισμό \[#restrict-who-can-create-an-organization]
+
+Από προεπιλογή, οποιοσδήποτε χρήστης μπορεί να δημιουργήσει οργανισμό. Για να το περιορίσετε, ορίστε την επιλογή `allowUserToCreateOrganization` σε μια συνάρτηση που επιστρέφει boolean ή απευθείας σε `true` ή `false`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+const auth = entroAuth({
+  //...
+  plugins: [
+    organization({
+      allowUserToCreateOrganization: async (user) => { // [!code highlight]
+        const subscription = await getSubscription(user.id); // [!code highlight]
+        return subscription.plan === "pro"; // [!code highlight]
+      }, // [!code highlight]
+    }),
+  ],
+});
+```
+
+#### Έλεγχος αν το slug ενός οργανισμού χρησιμοποιείται ήδη \[#check-if-organization-slug-is-taken]
+
+Για να ελέγξετε αν το slug ενός οργανισμού χρησιμοποιείται ήδη, χρησιμοποιήστε τη συνάρτηση `checkSlug` του client. Η συνάρτηση δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+<APIMethod path="/organization/check-slug" method="POST">
+  ```ts
+  type checkOrganizationSlug = {
+      /**
+       * The organization slug to check.  
+       */
+      slug: string = "my-org"
+  }
+  ```
+</APIMethod>
+
+### Hooks οργανισμού \[#organization-hooks]
+
+Μπορείτε να προσαρμόσετε τις λειτουργίες των οργανισμών με τα `organizationHooks`, που εκτελούνται πριν και μετά από διάφορες ενέργειες που αφορούν τους οργανισμούς.
+
+#### Hooks δημιουργίας και διαχείρισης οργανισμού \[#organization-creation-and-management-hooks]
+
+Ελέγξτε τις λειτουργίες του κύκλου ζωής ενός οργανισμού:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      organizationHooks: {
+        // Organization creation hooks
+        beforeCreateOrganization: async ({ organization, user }) => {
+          // Run custom logic before organization is created
+          // Optionally modify the organization data
+          return {
+            data: {
+              ...organization,
+              metadata: {
+                customField: "value",
+              },
+            },
+          };
+        },
+
+        afterCreateOrganization: async ({ organization, member, user }) => {
+          // Run custom logic after organization is created
+          // e.g., create default resources, send notifications
+          await setupDefaultResources(organization.id);
+        },
+
+        // Organization update hooks
+        beforeUpdateOrganization: async ({ organization, user, member }) => {
+          // Validate updates, apply business rules
+          return {
+            data: {
+              ...organization,
+              name: organization.name?.toLowerCase(),
+            },
+          };
+        },
+
+        afterUpdateOrganization: async ({ organization, user, member }) => {
+          // Sync changes to external systems
+          await syncOrganizationToExternalSystems(organization);
+        },
+      },
+    }),
+  ],
+});
+```
+
+Όταν δημιουργείται ένας οργανισμός, η βιβλιοθήκη γράφει πρώτα τα πάντα (τον οργανισμό, την ιδιότητα μέλους του δημιουργού του και, αν οι ομάδες είναι ενεργές, την προεπιλεγμένη ομάδα) και έπειτα εκτελεί τα after hooks με τη σειρά αυτού που ανακοινώνουν: `afterCreateOrganization`, `afterAddMember`, `afterCreateTeam`. Μια εφαρμογή που αντιγράφει αυτά τα δεδομένα σε δικούς της πίνακες μπορεί έτσι να αφήσει τη γραμμή του μέλους να παραπέμπει στη γραμμή του οργανισμού.
+
+#### Hooks μελών \[#member-hooks]
+
+Ελέγξτε τις λειτουργίες των μελών μέσα στους οργανισμούς.
+
+Τα `beforeAddMember` και `afterAddMember` εκτελούνται όταν προστίθεται ένα μέλος με το `addMember` και όταν ο δημιουργός προστίθεται σε έναν νέο οργανισμό. **Δεν** εκτελούνται όταν ένας χρήστης γίνεται μέλος αποδεχόμενος μια πρόσκληση· για αυτή τη διαδρομή χρησιμοποιήστε τα `beforeAcceptInvitation` και `afterAcceptInvitation` (δείτε τα [Hooks προσκλήσεων](#invitation-hooks)).
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      organizationHooks: {
+        // Before a member is added to an organization
+        beforeAddMember: async ({ member, user, organization }) => {
+          // Custom validation or modification
+          console.log(`Adding ${user.email} to ${organization.name}`);
+
+          // Optionally modify member data
+          return {
+            data: {
+              ...member,
+              role: "custom-role", // Override the role
+            },
+          };
+        },
+
+        // After a member is added
+        afterAddMember: async ({ member, user, organization }) => {
+          // Send welcome email, create default resources, etc.
+          await sendWelcomeEmail(user.email, organization.name);
+        },
+
+        // Before a member is removed
+        beforeRemoveMember: async ({ member, user, organization }) => {
+          // Cleanup user's resources, send notification, etc.
+          await cleanupUserResources(user.id, organization.id);
+        },
+
+        // After a member is removed
+        afterRemoveMember: async ({ member, user, organization }) => {
+          await logMemberRemoval(user.id, organization.id);
+        },
+
+        // Before updating a member's role
+        beforeUpdateMemberRole: async ({
+          member,
+          newRole,
+          user,
+          organization,
+        }) => {
+          // Validate role change permissions
+          if (newRole === "owner" && !hasOwnerUpgradePermission(user)) {
+            throw new Error("Cannot upgrade to owner role");
+          }
+
+          // Optionally modify the role
+          return {
+            data: {
+              role: newRole,
+            },
+          };
+        },
+
+        // After updating a member's role
+        afterUpdateMemberRole: async ({
+          member,
+          previousRole,
+          user,
+          organization,
+        }) => {
+          await logRoleChange(user.id, previousRole, member.role);
+        },
+      },
+    }),
+  ],
+});
+```
+
+#### Hooks προσκλήσεων \[#invitation-hooks]
+
+Ελέγξτε τον κύκλο ζωής των προσκλήσεων:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      organizationHooks: {
+        // Before creating an invitation
+        beforeCreateInvitation: async ({
+          invitation,
+          inviter,
+          organization,
+        }) => {
+          // Custom validation or expiration logic
+          const customExpiration = new Date(
+            Date.now() + 1000 * 60 * 60 * 24 * 7
+          ); // 7 days
+
+          return {
+            data: {
+              ...invitation,
+              expiresAt: customExpiration,
+            },
+          };
+        },
+
+        // After creating an invitation
+        afterCreateInvitation: async ({
+          invitation,
+          inviter,
+          organization,
+        }) => {
+          // Send custom invitation email, track metrics, etc.
+          await sendCustomInvitationEmail(invitation, organization);
+        },
+
+        // Before accepting an invitation
+        beforeAcceptInvitation: async ({ invitation, user, organization }) => {
+          // Additional validation before acceptance
+          await validateUserEligibility(user, organization);
+        },
+
+        // After accepting an invitation
+        afterAcceptInvitation: async ({
+          invitation,
+          member,
+          user,
+          organization,
+        }) => {
+          // Setup user account, assign default resources
+          await setupNewMemberResources(user, organization);
+        },
+
+        // Before/after rejecting invitations
+        beforeRejectInvitation: async ({ invitation, user, organization }) => {
+          // Log rejection reason, send notification to inviter
+        },
+
+        afterRejectInvitation: async ({ invitation, user, organization }) => {
+          await notifyInviterOfRejection(invitation.inviterId, user.email);
+        },
+
+        // Before/after cancelling invitations
+        beforeCancelInvitation: async ({
+          invitation,
+          cancelledBy,
+          organization,
+        }) => {
+          // Verify cancellation permissions
+        },
+
+        afterCancelInvitation: async ({
+          invitation,
+          cancelledBy,
+          organization,
+        }) => {
+          await logInvitationCancellation(invitation.id, cancelledBy.id);
+        },
+      },
+    }),
+  ],
+});
+```
+
+#### Hooks ομάδων \[#team-hooks]
+
+Ελέγξτε τις λειτουργίες των ομάδων (όταν οι ομάδες είναι ενεργές):
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      teams: { enabled: true },
+      organizationHooks: {
+        // Before creating a team
+        beforeCreateTeam: async ({ team, user, organization }) => {
+          // Validate team name, apply naming conventions
+          return {
+            data: {
+              ...team,
+              name: team.name.toLowerCase().replace(/\s+/g, "-"),
+            },
+          };
+        },
+
+        // After creating a team
+        afterCreateTeam: async ({ team, user, organization }) => {
+          // Create default team resources, channels, etc.
+          await createDefaultTeamResources(team.id);
+        },
+
+        // Before updating a team
+        beforeUpdateTeam: async ({ team, updates, user, organization }) => {
+          // Validate updates, apply business rules
+          return {
+            data: {
+              ...updates,
+              name: updates.name?.toLowerCase(),
+            },
+          };
+        },
+
+        // After updating a team
+        afterUpdateTeam: async ({ team, user, organization }) => {
+          await syncTeamChangesToExternalSystems(team);
+        },
+
+        // Before deleting a team
+        beforeDeleteTeam: async ({ team, user, organization }) => {
+          // Backup team data, notify members
+          await backupTeamData(team.id);
+        },
+
+        // After deleting a team
+        afterDeleteTeam: async ({ team, user, organization }) => {
+          await cleanupTeamResources(team.id);
+        },
+
+        // Team member operations
+        beforeAddTeamMember: async ({
+          teamMember,
+          team,
+          user,
+          organization,
+        }) => {
+          // Validate team membership limits, permissions
+          const memberCount = await getTeamMemberCount(team.id);
+          if (memberCount >= 10) {
+            throw new Error("Team is full");
+          }
+        },
+
+        afterAddTeamMember: async ({
+          teamMember,
+          team,
+          user,
+          organization,
+        }) => {
+          await grantTeamAccess(user.id, team.id);
+        },
+
+        beforeRemoveTeamMember: async ({
+          teamMember,
+          team,
+          user,
+          organization,
+        }) => {
+          // Backup user's team-specific data
+          await backupTeamMemberData(user.id, team.id);
+        },
+
+        afterRemoveTeamMember: async ({
+          teamMember,
+          team,
+          user,
+          organization,
+        }) => {
+          await revokeTeamAccess(user.id, team.id);
+        },
+      },
+    }),
+  ],
+});
+```
+
+#### Χειρισμός σφαλμάτων στα hooks \[#hook-error-handling]
+
+Όλα τα hooks υποστηρίζουν χειρισμό σφαλμάτων. Αν ένα hook `before` πετάξει σφάλμα, η λειτουργία δεν συνεχίζεται:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+import { APIError } from "@entro314labs/entro-auth/api";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      organizationHooks: {
+        // Runs for addMember and organization creation, not for accepted
+        // invitations: add the same check to beforeAcceptInvitation.
+        beforeAddMember: async ({ member, user, organization }) => {
+          // Check if user has pending violations
+          const violations = await checkUserViolations(user.id);
+          if (violations.length > 0) {
+            throw new APIError("BAD_REQUEST", {
+              message:
+                "User has pending violations and cannot join organizations",
+            });
+          }
+        },
+
+        beforeCreateTeam: async ({ team, user, organization }) => {
+          // Validate team name uniqueness
+          const existingTeam = await findTeamByName(team.name, organization.id);
+          if (existingTeam) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Team name already exists in this organization",
+            });
+          }
+        },
+      },
+    }),
+  ],
+});
+```
+
+### Λίστα οργανισμών του χρήστη \[#list-users-organizations]
+
+Για να εμφανίσετε τους οργανισμούς στους οποίους ο χρήστης είναι μέλος, χρησιμοποιήστε το hook `useListOrganizations`. Παρέχει έναν reactive τρόπο να λαμβάνετε τους οργανισμούς στους οποίους ο χρήστης είναι μέλος.
+
+<Tabs items={["React", "Vue", "Svelte"]} default="React">
+  <Tab value="React">
+    ```tsx title="client.tsx"
+    import { authClient } from "@/lib/auth-client"
+
+    function App(){
+    const { data: organizations } = authClient.useListOrganizations()
+    return (
+      <div>
+        {organizations.map((org) => (
+          <p>{org.name}</p>
+        ))}
+      </div>)
+    }
+    ```
+  </Tab>
+
+  <Tab value="Svelte">
+    ```svelte title="page.svelte"
+    <script lang="ts">
+      import { authClient } from "$lib/auth-client";
+      const organizations = authClient.useListOrganizations();
+    </script>
+
+    <h1>Organizations</h1>
+
+    {#if $organizations.isPending}
+
+      <p>Loading...</p>
+    {:else if !$organizations.data?.length}
+      <p>No organizations found.</p>
+    {:else}
+      <ul>
+        {#each $organizations.data as organization}
+          <li>{organization.name}</li>
+        {/each}
+      </ul>
+    {/if}
+    ```
+  </Tab>
+
+  <Tab value="Vue">
+    ```vue title="organization.vue"
+    <script lang="ts">;
+    export default {
+        setup() {
+            const organizations = authClient.useListOrganizations()
+            return { organizations };
+        }
+    };
+    </script>
+
+    <template>
+        <div>
+            <h1>Organizations</h1>
+            <div v-if="organizations.isPending">Loading...</div>
+            <div v-else-if="organizations.data === null">No organizations found.</div>
+            <ul v-else>
+                <li v-for="organization in organizations.data" :key="organization.id">
+                    {{ organization.name }}
+                </li>
+            </ul>
+        </div>
+    </template>
+    ```
+  </Tab>
+</Tabs>
+
+Εναλλακτικά, αν δεν θέλετε να χρησιμοποιήσετε hook, μπορείτε να καλέσετε το `organization.list`.
+
+<APIMethod path="/organization/list" method="GET" requireSession>
+  ```ts
+  type listOrganizations = {
+  }
+  ```
+</APIMethod>
+
+### Ενεργός οργανισμός \[#active-organization]
+
+Ο ενεργός οργανισμός είναι το workspace στο οποίο εργάζεται αυτή τη στιγμή ο χρήστης. Από προεπιλογή, όταν ο χρήστης συνδέεται, ο ενεργός οργανισμός ορίζεται σε `null`. Μπορείτε να ορίσετε τον ενεργό οργανισμό στη συνεδρία του χρήστη.
+
+<Callout type="info">
+  Δεν θέλετε πάντα να διατηρείται ο ενεργός οργανισμός στη συνεδρία.
+  Μπορείτε να διαχειρίζεστε τον ενεργό οργανισμό μόνο στην πλευρά του client. Για παράδειγμα,
+  διαφορετικές καρτέλες μπορούν να έχουν διαφορετικούς ενεργούς οργανισμούς.
+</Callout>
+
+#### Ορισμός ενεργού οργανισμού \[#set-active-organization]
+
+Μπορείτε να ορίσετε τον ενεργό οργανισμό καλώντας τη συνάρτηση `organization.setActive`. Αυτή ορίζει τον ενεργό οργανισμό στη συνεδρία του χρήστη.
+
+<Callout>
+  Σε ορισμένες εφαρμογές μπορεί να θέλετε να καταργείτε τον ορισμό του ενεργού
+  οργανισμού. Σε αυτή την περίπτωση, καλέστε αυτό το endpoint με το `organizationId`
+  ορισμένο σε `null`.
+</Callout>
+
+<APIMethod path="/organization/set-active" method="POST" requireSession>
+  ```ts
+  type setActiveOrganization = {
+      /**
+       * The organization ID to set as active. It can be null to unset the active organization.  
+       */
+      organizationId?: string | null = "org-id"
+      /**
+       * The organization slug to set as active. It can be null to unset the active organization if organizationId is not provided.  
+       */
+      organizationSlug?: string = "org-slug"
+  }
+  ```
+</APIMethod>
+
+Για να ορίζεται αυτόματα ενεργός οργανισμός όταν δημιουργείται μια συνεδρία, μπορείτε να χρησιμοποιήσετε τα [database hooks](/docs/concepts/database#database-hooks). Θα χρειαστεί να υλοποιήσετε λογική που αποφασίζει ποιος οργανισμός ορίζεται ως αρχικός ενεργός οργανισμός.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => {
+          // Implement your custom logic to set initial active organization
+          const organization = await getInitialOrganization(session.userId);
+          return {
+            data: {
+              ...session,
+              activeOrganizationId: organization?.id,
+            },
+          };
+        },
+      },
+    },
+  },
+});
+```
+
+#### Χρήση του ενεργού οργανισμού \[#use-active-organization]
+
+Για να λάβετε τον ενεργό οργανισμό του χρήστη, καλέστε το hook `useActiveOrganization`. Επιστρέφει τον ενεργό οργανισμό του χρήστη. Κάθε φορά που αλλάζει ο ενεργός οργανισμός, το hook υπολογίζεται ξανά και επιστρέφει τον νέο ενεργό οργανισμό.
+
+<Tabs items={['React', 'Vue', 'Svelte']}>
+  <Tab value="React">
+    ```tsx title="client.tsx"
+    import { authClient } from "@/lib/auth-client"
+
+    function App(){
+        const { data: activeOrganization } = authClient.useActiveOrganization()
+        return (
+            <div>
+                {activeOrganization ? <p>{activeOrganization.name}</p> : null}
+            </div>
+        )
+    }
+    ```
+  </Tab>
+
+  <Tab value="Svelte">
+    ```tsx title="client.tsx"
+    <script lang="ts">
+    import { authClient } from "$lib/auth-client";
+    const activeOrganization = authClient.useActiveOrganization();
+    </script>
+
+    <h2>Active Organization</h2>
+
+    {#if $activeOrganization.isPending}
+    <p>Loading...</p>
+    {:else if $activeOrganization.data === null}
+    <p>No active organization found.</p>
+    {:else}
+    <p>{$activeOrganization.data.name}</p>
+    {/if}
+    ```
+  </Tab>
+
+  <Tab value="Vue">
+    ```vue title="organization.vue"
+    <script lang="ts">;
+    export default {
+        setup() {
+            const activeOrganization = authClient.useActiveOrganization();
+            return { activeOrganization };
+        }
+    };
+    </script>
+
+    <template>
+        <div>
+            <h2>Active organization</h2>
+            <div v-if="activeOrganization.isPending">Loading...</div>
+            <div v-else-if="activeOrganization.data === null">No active organization.</div>
+            <div v-else>
+                {{ activeOrganization.data.name }}
+            </div>
+        </div>
+    </template>
+    ```
+  </Tab>
+</Tabs>
+
+### Λήψη οργανισμού \[#get-organization]
+
+Για να λάβετε τα μεταδεδομένα ενός οργανισμού χωρίς μέλη ή προσκλήσεις, χρησιμοποιήστε το `getOrganization`.
+Αν δεν περάσετε καμία ιδιότητα, χρησιμοποιείται από προεπιλογή ο ενεργός οργανισμός.
+
+Προτιμήστε το αντί για το `getFullOrganization` όταν χρειάζεστε μόνο πεδία όπως `id`, `name`, `slug`, `logo` και `metadata`.
+
+<APIMethod path="/organization/get-organization" method="GET" requireSession>
+  ```ts
+  type getOrganization = {
+      /**
+       * The organization ID to get. By default, it will use the active organization.  
+       */
+      organizationId?: string = "org-id"
+      /**
+       * The organization slug to get.  
+       */
+      organizationSlug?: string = "org-slug"
+  }
+  ```
+</APIMethod>
+
+### Λήψη πλήρους οργανισμού \[#get-full-organization]
+
+Για να λάβετε όλα τα στοιχεία ενός οργανισμού, χρησιμοποιήστε τη συνάρτηση `getFullOrganization`.
+Αν δεν περάσετε καμία ιδιότητα, χρησιμοποιείται από προεπιλογή ο ενεργός οργανισμός.
+
+<APIMethod path="/organization/get-full-organization" method="GET" requireSession>
+  ```ts
+  type getFullOrganization = {
+      /**
+       * The organization ID to get. By default, it will use the active organization.  
+       */
+      organizationId?: string = "org-id"
+      /**
+       * The organization slug to get.  
+       */
+      organizationSlug?: string = "org-slug"
+      /**
+       * The limit of members to get. By default, it uses the membershipLimit option which defaults to 100.
+       */
+      membersLimit?: number = 100
+  }
+  ```
+</APIMethod>
+
+Η λίστα `invitations` ακολουθεί τον ίδιο κανόνα με τη [λίστα προσκλήσεων](#list-invitations) και είναι κενός για τα μέλη που δεν μπορούν να τις εμφανίσουν.
+
+### Ενημέρωση οργανισμού \[#update-organization]
+
+Για να ενημερώσετε τα στοιχεία ενός οργανισμού, χρησιμοποιήστε το `organization.update`
+
+<APIMethod path="/organization/update" method="POST" requireSession>
+  ```ts
+  type updateOrganization = {
+      /**
+       * A partial list of data to update the organization. 
+       */
+      data: {
+          /**
+           * The name of the organization. 
+           */
+          name?: string = "updated-name"
+          /**
+           * The slug of the organization. 
+           */
+          slug?: string = "updated-slug"
+          /**
+           * The logo of the organization.
+           */
+          logo?: string | null = "new-logo.url"
+          /**
+           * The metadata of the organization. 
+           */
+          metadata?: Record<string, any> = { customerId: "test" }
+      }
+      /**
+       * The organization ID. to update.
+       */
+      organizationId?: string = "org-id"
+  }
+  ```
+</APIMethod>
+
+### Διαγραφή οργανισμού \[#delete-organization]
+
+Για να διαγράψετε έναν οργανισμό που ανήκει στον χρήστη, χρησιμοποιήστε το `organization.delete`
+
+<APIMethod path="/organization/delete" method="POST" requireSession>
+  ```ts
+  type deleteOrganization = {
+      /*
+      * The organization ID to delete.
+      */
+      organizationId: string = "org-id"
+  }
+  ```
+</APIMethod>
+
+Αν ο χρήστης έχει τα απαραίτητα δικαιώματα στον συγκεκριμένο οργανισμό (από προεπιλογή: ρόλος κατόχου), διαγράφονται όλα τα μέλη, οι προσκλήσεις και τα στοιχεία του οργανισμού.
+
+Μπορείτε να ρυθμίσετε πώς γίνεται η διαγραφή οργανισμών μέσω της επιλογής `organizationDeletion`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+const auth = entroAuth({
+  plugins: [
+    organization({
+      disableOrganizationDeletion: true, //to disable it altogether
+      organizationHooks: {
+        beforeDeleteOrganization: async (data, ctx) => {
+          // a callback to run before deleting org
+          // `ctx` is the endpoint context (e.g. `ctx?.request`)
+        },
+        afterDeleteOrganization: async (data, ctx) => {
+          // a callback to run after deleting org
+        },
+      },
+    }),
+  ],
+});
+```
+
+## Προσκλήσεις \[#invitations]
+
+Για να προσθέσετε ένα μέλος σε έναν οργανισμό, πρέπει πρώτα να στείλετε μια πρόσκληση στον χρήστη. Ο χρήστης λαμβάνει ένα email ή SMS με τον σύνδεσμο της πρόσκλησης. Μόλις αποδεχτεί την πρόσκληση, προστίθεται στον οργανισμό.
+
+### Ρύθμιση του email πρόσκλησης \[#setup-invitation-email]
+
+Για να λειτουργούν οι προσκλήσεις μελών, πρέπει πρώτα να δώσετε τη συνάρτηση `sendInvitationEmail` στο instance του `@entro314labs/entro-auth`. Η συνάρτηση αυτή στέλνει το email της πρόσκλησης στον χρήστη.
+
+Θα χρειαστεί να δημιουργήσετε και να στείλετε στον χρήστη τον σύνδεσμο της πρόσκλησης. Ο σύνδεσμος πρέπει να περιέχει το ID της πρόσκλησης, το οποίο χρησιμοποιείται με τη συνάρτηση acceptInvitation όταν ο χρήστης κάνει κλικ σε αυτόν.
+
+<Callout type="warn">
+  Αν η `sendInvitationEmail` πετάξει σφάλμα, η πρόσκληση αποτυγχάνει: το αίτημα απαντά με 500 `INVITATION_EMAIL_NOT_SENT`, δεν αποθηκεύεται τίποτα και το `afterCreateInvitation` δεν εκτελείται. Μια αποτυχημένη επαναποστολή αφήνει την πρόσκληση και την ημερομηνία της όπως ήταν. Αυτό ισχύει όταν η αποστολή γίνεται με await, που είναι η προεπιλογή. Με το [`advanced.backgroundTasks`](/docs/reference/options#advanced) το αίτημα απαντάται πριν τελειώσει η αποστολή: η πρόσκληση αποθηκεύεται, μια αποτυχία απλώς καταγράφεται στα logs, και μια εφαρμογή που λέει στον αποστολέα της πρόσκλησης «στάλθηκε» πρέπει να ελέγχει το αρχείο του δικού της παρόχου email.
+</Callout>
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+import { sendOrganizationInvitation } from "./email";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      async sendInvitationEmail(data) {
+        const inviteLink = `https://example.com/accept-invitation/${data.id}`;
+        sendOrganizationInvitation({
+          email: data.email,
+          invitedByUsername: data.inviter.user.name,
+          invitedByEmail: data.inviter.user.email,
+          teamName: data.organization.name,
+          inviteLink,
+        });
+      },
+    }),
+  ],
+});
+```
+
+### Αποστολή πρόσκλησης \[#send-invitation]
+
+Για να προσκαλέσετε χρήστες σε έναν οργανισμό, χρησιμοποιήστε τη συνάρτηση `invite` του client. Η συνάρτηση `invite` δέχεται ένα αντικείμενο με τις εξής ιδιότητες:
+
+<APIMethod path="/organization/invite-member" method="POST" requireSession>
+  ```ts
+  type createInvitation = {
+      /**
+       * The email address of the user to invite.  
+       */
+      email: string = "example@gmail.com"
+      /**
+       * The role(s) to assign to the user. It can be `admin`, `member`, `owner`
+       */
+      role: string | string[] = "member"
+      /**
+       * The organization ID to invite the user to. Defaults to the active organization.  
+       */
+      organizationId?: string = "org-id"
+      /**
+       * Resend the invitation email, if the user is already invited.  
+       */
+      resend?: boolean = true
+      /**
+       * The team ID to invite the user to.  
+       */
+      teamId?: string = "team-id"
+  }
+  ```
+</APIMethod>
+
+<Callout>
+  * Αν ο χρήστης είναι ήδη μέλος του οργανισμού, το αίτημα αποτυγχάνει με
+    `USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION` (400).
+  * Αν ο χρήστης έχει ήδη προσκληθεί στον οργανισμό, η πρόσκληση δεν στέλνεται
+    ξανά, εκτός αν το `resend` είναι `true`.
+  * Αν το `cancelPendingInvitationsOnReInvite` είναι `true`, η πρόσκληση
+    ακυρώνεται όταν ο χρήστης έχει ήδη προσκληθεί στον οργανισμό και στέλνεται
+    νέα πρόσκληση.
+</Callout>
+
+### Αποδοχή πρόσκλησης \[#accept-invitation]
+
+Όταν ένας χρήστης λάβει ένα email πρόσκλησης, μπορεί να κάνει κλικ στον σύνδεσμο για να αποδεχτεί την πρόσκληση. Ο σύνδεσμος πρέπει να περιέχει το ID της πρόσκλησης, το οποίο χρησιμοποιείται για την αποδοχή της.
+
+Βεβαιωθείτε ότι καλείτε τη συνάρτηση `acceptInvitation` αφού συνδεθεί ο χρήστης.
+
+Μια πρόσκληση που έχει λήξει ή δεν εκκρεμεί πλέον (έχει ήδη γίνει αποδεκτή, απορριφθεί ή ακυρωθεί) απορρίπτεται με `INVITATION_NOT_FOUND` (400).
+
+Η αποδοχή μιας πρόσκλησης δεν εκτελεί τα hooks `beforeAddMember` και `afterAddMember`. Χρησιμοποιήστε αντί γι' αυτά τα `beforeAcceptInvitation` και `afterAcceptInvitation`.
+
+<APIMethod path="/organization/accept-invitation" method="POST" requireSession>
+  ```ts
+  type acceptInvitation = {
+      /**
+       * The ID of the invitation to accept.  
+       */
+      invitationId: string = "invitation-id"
+  }
+  ```
+</APIMethod>
+
+#### Απαίτηση επαλήθευσης email \[#email-verification-requirement]
+
+Από προεπιλογή, η αποδοχή μιας πρόσκλησης απαιτεί το ID της πρόσκλησης από τον σύνδεσμο του email και μια συνεδρία συνδεδεμένου χρήστη της οποίας το email ταιριάζει με την πρόσκληση. Όταν το Entro Auth χρησιμοποιεί τα ενσωματωμένα αδιαφανή IDs προσκλήσεων, είτε με την προεπιλεγμένη γεννήτρια είτε με `advanced.database.generateId: "uuid"`, αυτό αρκεί για τη συνηθισμένη ροή πρόσκλησης μέσω email. Αν τα IDs των προσκλήσεων ελέγχονται εξωτερικά ή είναι προβλέψιμα, όπως με `advanced.database.generateId: "serial"` / `false` ή με δική σας δημιουργία IDs, το Entro Auth απαιτεί επιπλέον επαληθευμένο email, εκτός αν ορίσετε ρητά το `requireEmailVerificationOnInvitation` σε `false`.
+
+Ορίστε το `requireEmailVerificationOnInvitation` σε `true` για αυστηρότερη πολιτική. Συνιστάται όταν τα IDs των προσκλήσεων μπορεί να είναι ορατά εκτός του γραμματοκιβωτίου του προσκεκλημένου χρήστη, όταν η εφαρμογή σας εμφανίζει τις λίστες προσκλήσεων του οργανισμού στα μέλη, όταν χρησιμοποιείτε δικό σας τρόπο παράδοσης προσκλήσεων ή όταν επιτρέπονται συνεδρίες email/κωδικού πρόσβασης χωρίς επαλήθευση και η ιδιότητα μέλους στον οργανισμό είναι ευαίσθητη. Αν απαιτείτε επαληθευμένο email πριν από τη σύνδεση, έχετε την ίδια απόδειξη κατοχής νωρίτερα στη ροή.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      requireEmailVerificationOnInvitation: true, // [!code highlight]
+      async sendInvitationEmail(data) {
+        // ... your email sending logic
+      },
+    }),
+  ],
+});
+```
+
+### Ακύρωση πρόσκλησης \[#cancel-invitation]
+
+Αν ένας χρήστης έχει στείλει μια πρόσκληση, μπορείτε να την ακυρώσετε με αυτή τη μέθοδο.
+
+Αν ψάχνετε πώς ένας χρήστης απορρίπτει μια πρόσκληση, δείτε την [ενότητα απόρριψης πρόσκλησης](#reject-invitation).
+
+<APIMethod path="/organization/cancel-invitation" method="POST" noResult requireSession>
+  ```ts
+  type cancelInvitation = {
+      /**
+       * The ID of the invitation to cancel.  
+       */
+      invitationId: string = "invitation-id"
+  }
+  ```
+</APIMethod>
+
+### Απόρριψη πρόσκλησης \[#reject-invitation]
+
+Αν ο χρήστης έχει λάβει μια πρόσκληση αλλά δεν θέλει να την αποδεχτεί, αυτή η μέθοδος του επιτρέπει να την απορρίψει.
+
+<APIMethod path="/organization/reject-invitation" method="POST" noResult requireSession>
+  ```ts
+  type rejectInvitation = {
+      /**
+       * The ID of the invitation to reject.  
+       */
+      invitationId: string = "invitation-id"
+  }
+  ```
+</APIMethod>
+
+<Callout type="info">
+  Η απόρριψη προσκλήσεων ακολουθεί την ίδια πολιτική επαλήθευσης email με την
+  αποδοχή προσκλήσεων μέσω ID.
+</Callout>
+
+### Λήψη πρόσκλησης \[#get-invitation]
+
+Για να λάβετε μια πρόσκληση, χρησιμοποιήστε τη συνάρτηση `organization.getInvitation` του client. Πρέπει να δώσετε το ID της πρόσκλησης ως παράμετρο query.
+
+<APIMethod path="/organization/get-invitation" method="GET" requireSession>
+  ```ts
+  type getInvitation = {
+      /**
+       * The ID of the invitation to get.  
+       */
+      id: string = "invitation-id"
+  }
+  ```
+</APIMethod>
+
+<Callout type="info">
+  Η λήψη μιας πρόσκλησης μέσω ID ακολουθεί την ίδια πολιτική επαλήθευσης email
+  με την αποδοχή προσκλήσεων μέσω ID.
+</Callout>
+
+### Λίστα προσκλήσεων \[#list-invitations]
+
+Για να εμφανίσετε όλες τις προσκλήσεις ενός οργανισμού, χρησιμοποιήστε τη συνάρτηση `listInvitations` του client.
+
+<APIMethod path="/organization/list-invitations" method="GET" requireSession>
+  ```ts
+  type listInvitations = {
+      /**
+       * An optional ID of the organization to list invitations for. If not provided, will default to the user's active organization. 
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+Μόνο τα μέλη των οποίων ο ρόλος έχει το δικαίωμα `create` στο `invitation` μπορούν να εμφανίζουν τις προσκλήσεις. Τα υπόλοιπα μέλη λαμβάνουν `403`. Οι προσκλήσεις για τον ρόλο του δημιουργού εμφανίζονται μόνο σε μέλη που έχουν αυτόν τον ρόλο.
+
+Η λίστα είναι η εικόνα που βλέπει αυτός που καλεί το endpoint, όχι η πλήρης εικόνα του οργανισμού: ένα μέλος χωρίς τον ρόλο του δημιουργού τη λαμβάνει χωρίς τις προσκλήσεις για αυτόν τον ρόλο, και τίποτα στην απόκριση δεν το δηλώνει. Μη μετράτε θέσεις (seats) από αυτήν. Μετρήστε στον διακομιστή, με τον adapter και ένα `where` (δείτε [Ανάγνωση πινάκων μέσω του adapter](/docs/concepts/database#reading-tables-through-the-adapter)).
+
+Μια εκκρεμής πρόσκληση της οποίας το `expiresAt` έχει περάσει εμφανίζεται με την κατάσταση `"expired"`, εδώ και στο `getFullOrganization`. Αυτό υπολογίζεται κατά την ανάγνωση της λίστας: η αποθηκευμένη κατάσταση παραμένει `"pending"`, αφού τίποτα δεν καθαρίζει τον πίνακα. Ένα δικό σας ερώτημα (query) στον πίνακα των προσκλήσεων πρέπει να συγκρίνει μόνο του το `expiresAt`.
+
+Η απόκριση περιέχει τα IDs των προσκλήσεων. Αντιμετωπίστε αυτά τα IDs σαν συνδέσμους πρόσκλησης με τους οποίους μπορεί κανείς να ενεργήσει. Αν οι χρήστες που μπορούν να εμφανίζουν τις προσκλήσεις του οργανισμού δεν πρέπει να μπορούν να χρησιμοποιούν αυτά τα IDs με συνεδρίες παραληπτών χωρίς επαλήθευση, ενεργοποιήστε το `requireEmailVerificationOnInvitation` ή προσθέστε ελέγχους δικαιωμάτων σε επίπεδο εφαρμογής γύρω από αυτό το endpoint.
+
+### Λίστα προσκλήσεων χρήστη \[#list-user-invitations]
+
+Για να εμφανίσετε όλες τις προσκλήσεις ενός χρήστη, χρησιμοποιήστε τη συνάρτηση `listUserInvitations` του client.
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+const invitations = await authClient.organization.listUserInvitations();
+```
+
+Οι κλήσεις του `listUserInvitations` από την πλευρά του client απαιτούν το email του χρήστη της συνεδρίας να είναι επαληθευμένο. Αυτό το endpoint απαριθμεί τα IDs των εκκρεμών προσκλήσεων με βάση το email της συνεδρίας, οπότε η απλή αντιστοίχιση του κειμένου του email δεν αποτελεί επαρκή απόδειξη κατοχής.
+
+Επιστρέφονται μόνο οι προσκλήσεις που μπορούν ακόμη να γίνουν αποδεκτές: όσες εκκρεμούν και δεν έχουν ξεπεράσει το `expiresAt` τους.
+
+Στον διακομιστή, μπορείτε να περάσετε τη διεύθυνση email του χρήστη ως παράμετρο query.
+
+```ts title="list-user-invitations.ts"
+const invitations = await auth.api.listUserInvitations({
+  query: {
+    email: "user@example.com",
+  },
+});
+```
+
+<Callout type="warn">
+  Η παράμετρος query `email` είναι διαθέσιμη μόνο στον διακομιστή, για την αναζήτηση
+  των προσκλήσεων ενός συγκεκριμένου χρήστη.
+</Callout>
+
+## Μέλη \[#members]
+
+### Λίστα μελών \[#list-members]
+
+Για να εμφανίσετε όλα τα μέλη ενός οργανισμού, χρησιμοποιήστε τη συνάρτηση `listMembers`.
+
+<APIMethod path="/organization/list-members" method="GET" requireSession>
+  ```ts
+  type listMembers = {
+      /**
+       * An optional organization ID to list members for. If not provided, will default to the user's active organization.
+       */
+      organizationId?: string = "organization-id"
+      /**
+       * The limit of members to return.
+       */
+      limit?: number = 100
+      /**
+       * The offset to start from.
+       */
+      offset?: number = 0
+      /**
+       * The field to sort by.
+       */
+      sortBy?: string = "createdAt"
+      /**
+       * The direction to sort by.
+       */
+      sortDirection?: "asc" | "desc" = "desc"
+      /**
+       * The field to filter by.
+       */
+      filterField?: string = "createdAt"
+      /**
+       * The operator to filter by.
+       */
+      filterOperator?: "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "in" | "not_in" | "contains" | "starts_with" | "ends_with" = "eq"
+      /**
+       * The value to filter by.
+       */
+      filterValue?: string | number | boolean | string[] | number[] = "value"
+  }
+  ```
+</APIMethod>
+
+### Αφαίρεση μέλους \[#remove-member]
+
+Για να αφαιρέσετε ένα μέλος, χρησιμοποιήστε το `organization.removeMember`
+
+<APIMethod path="/organization/remove-member" method="POST" requireSession>
+  ```ts
+  type removeMember = {
+      /**
+       * The ID or email of the member to remove. 
+       */
+      memberIdOrEmail: string = "user@example.com"
+      /**
+       * The ID of the organization to remove the member from. If not provided, the active organization will be used. 
+       */
+      organizationId?: string = "org-id"
+  }
+  ```
+</APIMethod>
+
+### Ενημέρωση ρόλου μέλους \[#update-member-role]
+
+Για να ενημερώσετε τον ρόλο ενός μέλους σε έναν οργανισμό, χρησιμοποιήστε το `organization.updateMemberRole`. Αν ο χρήστης έχει το δικαίωμα να ενημερώσει τον ρόλο του μέλους, ο ρόλος ενημερώνεται.
+
+<APIMethod path="/organization/update-member-role" method="POST" noResult requireSession>
+  ```ts
+  type updateMemberRole = {
+      /**
+       * The new role to be applied. This can be a string or array of strings representing the roles. 
+       */
+      role: string | string[] = ["admin", "sale"]
+      /**
+       * The member id to apply the role update to. 
+       */
+      memberId: string = "member-id"
+      /**
+       * An optional organization ID which the member is a part of to apply the role update. If not provided, you must provide session headers to get the active organization. 
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+### Λήψη ενεργού μέλους \[#get-active-member]
+
+Για να λάβετε το τρέχον μέλος του ενεργού οργανισμού, χρησιμοποιήστε τη συνάρτηση `organization.getActiveMember`. Η συνάρτηση επιστρέφει τα στοιχεία μέλους του χρήστη στον ενεργό του οργανισμό.
+
+<APIMethod path="/organization/get-active-member" method="GET" requireSession resultVariable="member">
+  ```ts
+  type getActiveMember = {
+  }
+  ```
+</APIMethod>
+
+### Λήψη ρόλου ενεργού μέλους \[#get-active-member-role]
+
+Για να λάβετε τον ρόλο του τρέχοντος μέλους στον ενεργό οργανισμό, χρησιμοποιήστε τη συνάρτηση `organization.getActiveMemberRole`. Η συνάρτηση επιστρέφει τον ρόλο μέλους του χρήστη στον ενεργό του οργανισμό.
+
+<APIMethod path="/organization/get-active-member-role" method="GET" requireSession resultVariable="{ role }">
+  ```ts
+  type getActiveMemberRole = {
+  }
+  ```
+</APIMethod>
+
+### Προσθήκη μέλους \[#add-member]
+
+Αν θέλετε να προσθέσετε ένα μέλος απευθείας σε έναν οργανισμό χωρίς να στείλετε πρόσκληση, χρησιμοποιήστε τη συνάρτηση `addMember`, η οποία καλείται μόνο στον διακομιστή.
+
+<APIMethod path="/organization/add-member" method="POST" isServerOnly>
+  ```ts
+  type addMember = {
+      /**
+       * The ID of the user to add as a member.
+       */
+      userId: string = "user-id"
+      /**
+       * The role(s) to assign to the new member. 
+       */
+      role: string | string[] = ["admin", "sale"]
+      /**
+       * An optional organization ID to pass. If not provided, will default to the user's active organization. 
+       */
+      organizationId?: string = "org-id"
+      /**
+       * An optional team ID to add the member to. 
+       */
+      teamId?: string = "team-id"
+  }
+  ```
+</APIMethod>
+
+### Αποχώρηση από οργανισμό \[#leave-organization]
+
+Για να αποχωρήσετε από έναν οργανισμό, χρησιμοποιήστε τη συνάρτηση `organization.leave`. Η συνάρτηση αφαιρεί τον τρέχοντα χρήστη από τον οργανισμό.
+
+<APIMethod path="/organization/leave" method="POST" requireSession noResult>
+  ```ts
+  type leaveOrganization = {
+      /**
+       * The organization ID for the member to leave. 
+       */
+      organizationId: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+### Όταν ο μοναδικός κάτοχος διαγράφει τον λογαριασμό του \[#when-the-only-owner-deletes-their-account]
+
+Η αποχώρηση, η αφαίρεση και ο υποβιβασμός απορρίπτονται για τον μοναδικό κάτοχο του ρόλου του δημιουργού. Η διαγραφή του λογαριασμού όχι: αφαιρεί την ιδιότητα μέλους μαζί με όλα τα υπόλοιπα και αφήνει τον οργανισμό χωρίς κανέναν που να μπορεί να τον διαχειριστεί. Ενεργοποιήστε το `confirmSoleOwnerDeletion` για να παγώνει αυτή η διαγραφή μέχρι να δει το άτομο τι συνεπάγεται:
+
+```ts title="auth.ts"
+organization({
+    confirmSoleOwnerDeletion: true, // [!code highlight]
+})
+```
+
+Τότε το `deleteUser` απαντά με 409 για έναν τέτοιο λογαριασμό, με τους οργανισμούς στο σώμα της απόκρισης:
+
+```json
+{
+    "code": "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION",
+    "message": "You are the only owner of an organization. Confirm that it can be left without an owner before deleting your account",
+    "organizations": [{ "id": "org-id", "name": "Acme", "slug": "acme" }]
+}
+```
+
+Εμφανίστε τους και καταγράψτε την απάντηση για καθέναν που το άτομο δέχεται να αφήσει πίσω του:
+
+```ts title="delete-account.ts"
+const { error } = await authClient.deleteUser({ password });
+if (error?.code === "YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION") {
+    // ask: hand each organization to someone, delete it, or leave it without an owner
+    await authClient.organization.acknowledgeSoleOwnerDeletion({
+        organizationIds: accepted,
+    });
+    await authClient.deleteUser({ password });
+}
+```
+
+* Μια επιβεβαίωση κατονομάζει συγκεκριμένους οργανισμούς. Για έναν οργανισμό του οποίου το άτομο γίνεται μοναδικός κάτοχος μετά την επιβεβαίωση, η ερώτηση γίνεται ξανά.
+* Με την [επαλήθευση πριν από τη διαγραφή](/docs/concepts/users-accounts#adding-verification-before-deletion), η ερώτηση γίνεται πριν σταλεί το email. Ο σύνδεσμος του email ελέγχει ξανά και, αν η λίστα έχει μεγαλώσει στο μεταξύ, απαντά με το ίδιο 409 σε JSON, χωρίς ανακατεύθυνση.
+* Η επιβεβαίωση ισχύει όσο και ένας σύνδεσμος διαγραφής (`deleteTokenExpiresIn`, μία ημέρα από προεπιλογή).
+* Ο κανόνας καλύπτει το `deleteUser` και τον σύνδεσμό του. Τα `removeUser` ενός διαχειριστή και `internalAdapter.deleteUser` δεν παγώνουν: είναι ενέργειες της δικής σας εφαρμογής.
+
+Ο οργανισμός μένει όπως είναι, χωρίς κάτοχο. Τίποτα δεν μεταβιβάζεται ή διαγράφεται για λογαριασμό του ατόμου.
+
+Η διαγραφή ενός λογαριασμού, με ή χωρίς αυτή την επιλογή, διαγράφει επίσης τις εκκρεμείς προσκλήσεις που έστειλε ο λογαριασμός: το `inviterId` της πρόσκλησης παραπέμπει στον χρήστη. Όσοι προσκλήθηκαν θα διαπιστώσουν ότι ο σύνδεσμός τους δεν λειτουργεί πλέον. Ζητήστε από άλλο μέλος να τις στείλει ξανά ή ακυρώστε τες πρώτα, ώστε να μην περιμένει κανείς.
+
+## Έλεγχος πρόσβασης \[#access-control]
+
+Το plugin organization παρέχει ένα πολύ ευέλικτο σύστημα ελέγχου πρόσβασης. Μπορείτε να ελέγχετε την πρόσβαση του χρήστη με βάση τον ρόλο του στον οργανισμό και να ορίζετε το δικό σας σύνολο δικαιωμάτων ανάλογα με τον ρόλο του χρήστη.
+
+### Ρόλοι \[#roles]
+
+Από προεπιλογή, ένας οργανισμός έχει τρεις ρόλους:
+
+`owner`: Από προεπιλογή, ο χρήστης που δημιούργησε τον οργανισμό. Ο κάτοχος έχει πλήρη έλεγχο του οργανισμού και μπορεί να εκτελέσει οποιαδήποτε ενέργεια.
+
+`admin`: Οι χρήστες με τον ρόλο του διαχειριστή έχουν πλήρη έλεγχο του οργανισμού, εκτός από τη διαγραφή του οργανισμού και την αλλαγή του κατόχου.
+
+`member`: Οι χρήστες με τον ρόλο του μέλους έχουν περιορισμένο έλεγχο του οργανισμού. Μπορούν μόνο να διαβάζουν τα δεδομένα του οργανισμού και δεν έχουν δικαίωμα να δημιουργούν, να ενημερώνουν ή να διαγράφουν πόρους.
+
+<Callout>
+  Ένας χρήστης μπορεί να έχει πολλούς ρόλους. Οι πολλαπλοί ρόλοι αποθηκεύονται ως
+  συμβολοσειρά, χωρισμένοι με κόμμα («,»).
+</Callout>
+
+### Δικαιώματα \[#permissions]
+
+Από προεπιλογή, υπάρχουν πέντε πόροι, καθένας με δύο έως τέσσερις ενέργειες.
+
+**organization**:
+
+`update` `delete`
+
+**member**:
+
+`create` `update` `delete`
+
+**invitation**:
+
+`create` `cancel`
+
+**team**:
+
+`create` `update` `delete`
+
+**ac**:
+
+`create` `read` `update` `delete`
+
+Ο κάτοχος έχει πλήρη έλεγχο σε όλους τους πόρους και τις ενέργειες. Ο διαχειριστής έχει πλήρη έλεγχο σε όλους τους πόρους, εκτός από τη διαγραφή του οργανισμού και την αλλαγή του κατόχου. Το μέλος δεν μπορεί να εκτελέσει καμία από αυτές τις ενέργειες πέρα από την ανάγνωση των δεδομένων· έχει μόνο το `ac: ["read"]`, που επιτρέπει στα μέλη να βλέπουν τους ρόλους του οργανισμού.
+
+### Προσαρμοσμένα δικαιώματα \[#custom-permissions]
+
+Το plugin παρέχει έναν εύκολο τρόπο να ορίσετε το δικό σας σύνολο δικαιωμάτων για κάθε ρόλο.
+
+<Steps>
+  <Step>
+    #### Δημιουργία ελέγχου πρόσβασης \[#create-access-control]
+
+    Πρώτα πρέπει να δημιουργήσετε έναν access controller καλώντας τη συνάρτηση `createAccessControl` και περνώντας της το αντικείμενο statement. Το αντικείμενο statement πρέπει να έχει ως κλειδί το όνομα του πόρου και ως τιμή ένα array με τις ενέργειες.
+
+    ```ts title="permissions.ts"
+    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+
+    /**
+     * make sure to use `as const` so typescript can infer the type correctly
+     */
+    const statement = { // [!code highlight]
+        project: ["create", "share", "update", "delete"], // [!code highlight]
+    } as const; // [!code highlight]
+
+    const ac = createAccessControl(statement); // [!code highlight]
+    ```
+
+    <Callout type="warning">
+      Για να διατηρείτε μικρό το μέγεθος του bundle, κάντε import από το `@entro314labs/entro-auth/plugins/access` αντί για το `@entro314labs/entro-auth/plugins`.
+    </Callout>
+  </Step>
+
+  <Step>
+    #### Δημιουργία ρόλων \[#create-roles]
+
+    Αφού δημιουργήσετε τον access controller, μπορείτε να δημιουργήσετε ρόλους με τα δικαιώματα που έχετε ορίσει.
+
+    ```ts title="permissions.ts"
+    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+
+    const statement = {
+        project: ["create", "share", "update", "delete"],
+    } as const;
+
+    const ac = createAccessControl(statement);
+
+    const member = ac.newRole({ // [!code highlight]
+        project: ["create"], // [!code highlight]
+    }); // [!code highlight]
+
+    const admin = ac.newRole({ // [!code highlight]
+        project: ["create", "update"], // [!code highlight]
+    }); // [!code highlight]
+
+    const owner = ac.newRole({ // [!code highlight]
+        project: ["create", "update", "delete"], // [!code highlight]
+    }); // [!code highlight]
+
+    const myCustomRole = ac.newRole({ // [!code highlight]
+        project: ["create", "update", "delete"], // [!code highlight]
+        organization: ["update"], // [!code highlight]
+    }); // [!code highlight]
+    ```
+
+    Όταν δημιουργείτε προσαρμοσμένους ρόλους για ρόλους που ήδη υπάρχουν, τα προκαθορισμένα δικαιώματα αυτών των ρόλων αντικαθίστανται. Για να προσθέσετε τα υπάρχοντα δικαιώματα στον προσαρμοσμένο ρόλο, πρέπει να κάνετε import το `defaultStatements` και να το συγχωνεύσετε με το νέο σας statement, καθώς και να συγχωνεύσετε το σύνολο δικαιωμάτων των ρόλων με τους προεπιλεγμένους ρόλους.
+
+    ```ts title="permissions.ts"
+    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { defaultStatements, adminAc } from '@entro314labs/entro-auth/plugins/organization/access'
+
+    const statement = {
+        ...defaultStatements, // [!code highlight]
+        project: ["create", "share", "update", "delete"],
+    } as const;
+
+    const ac = createAccessControl(statement);
+
+    const admin = ac.newRole({
+        project: ["create", "update"],
+        ...adminAc.statements, // [!code highlight]
+    });
+    ```
+  </Step>
+
+  <Step>
+    #### Μεταβίβαση των ρόλων στο plugin \[#pass-roles-to-the-plugin]
+
+    Αφού δημιουργήσετε τους ρόλους, μπορείτε να τους περάσετε στο plugin organization τόσο στον client όσο και στον διακομιστή.
+
+    <Callout type="warn">
+      Στον διακομιστή, το `roles` αντικαθιστά τους προεπιλεγμένους ρόλους: ένας ρόλος που παραλείπετε, όπως `owner`, `admin` ή `member`, δεν έχει κανένα δικαίωμα στους ελέγχους δικαιωμάτων. Το plugin του client, αντίθετα, συγχωνεύει τα δικά σας `roles` πάνω στους προεπιλεγμένους, οπότε οι έλεγχοι στην πλευρά του client, όπως το `checkRolePermission`, μπορεί να εξακολουθούν να δίνουν δικαιώματα ενός προεπιλεγμένου ρόλου που ο διακομιστής αρνείται. Περάστε το ίδιο πλήρες σύνολο ρόλων, μαζί με τους `owner`, `admin` και `member`, και στα δύο plugins.
+    </Callout>
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { organization } from "@entro314labs/entro-auth/plugins"
+    import { ac, owner, admin, member } from "@/auth/permissions"
+
+    export const auth = entroAuth({
+        plugins: [
+            organization({
+                ac,
+                roles: {
+                    owner,
+                    admin,
+                    member,
+                    myCustomRole
+                }
+            }),
+        ],
+    });
+    ```
+
+    Πρέπει επίσης να περάσετε τον access controller και τους ρόλους στο plugin του client.
+
+    ```ts title="auth-client"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { organizationClient } from "@entro314labs/entro-auth/client/plugins"
+    import { ac, owner, admin, member, myCustomRole } from "@/auth/permissions"
+
+    export const authClient = createAuthClient({
+        plugins: [
+            organizationClient({
+                ac,
+                roles: {
+                    owner,
+                    admin,
+                    member,
+                    myCustomRole
+                }
+            })
+      ]
+    })
+    ```
+  </Step>
+</Steps>
+
+### Χρήση του ελέγχου πρόσβασης \[#access-control-usage]
+
+**Έλεγχος δικαιώματος (hasPermission)**:
+
+Μπορείτε να χρησιμοποιήσετε την ενέργεια `hasPermission` του `api` για να ελέγξετε τα δικαιώματα του χρήστη.
+
+```ts title="has-permission.ts"
+import { auth } from "@/lib/auth"
+
+await auth.api.hasPermission({
+  headers: await headers(),
+  body: {
+    permissions: {
+      project: ["create"], // This must match the structure in your access control
+    },
+  },
+});
+
+// You can also check multiple resource permissions at the same time
+await auth.api.hasPermission({
+  headers: await headers(),
+  body: {
+    permissions: {
+      project: ["create"], // This must match the structure in your access control
+      sale: ["create"],
+    },
+  },
+});
+```
+
+Αν θέλετε να ελέγξετε από τον client τα δικαιώματα του χρήστη μέσω του διακομιστή, χρησιμοποιήστε τη συνάρτηση `hasPermission` του client.
+
+```ts title="auth-client.ts"
+const canCreateProject = await authClient.organization.hasPermission({
+  permissions: {
+    project: ["create"],
+  },
+});
+
+// You can also check multiple resource permissions at the same time
+const canCreateProjectAndCreateSale =
+  await authClient.organization.hasPermission({
+    permissions: {
+      project: ["create"],
+      sale: ["create"],
+    },
+  });
+```
+
+**Έλεγχος δικαιώματος ρόλου (checkRolePermission)**:
+
+Αφού ορίσετε τους ρόλους και τα δικαιώματα, μπορείτε να χρησιμοποιήσετε τη συνάρτηση `checkRolePermission` του client, ώστε να μη χρειάζεται να ελέγχετε τα δικαιώματα μέσω του διακομιστή.
+
+```ts title="auth-client.ts"
+import { authClient } from "@/lib/auth-client"
+
+const canCreateProject = authClient.organization.checkRolePermission({
+  permissions: {
+    organization: ["delete"],
+  },
+  role: "admin",
+});
+
+// You can also check multiple resource permissions at the same time
+const canCreateProjectAndCreateSale =
+  authClient.organization.checkRolePermission({
+    permissions: {
+      organization: ["delete"],
+      member: ["delete"],
+    },
+    role: "admin",
+  });
+```
+
+<Callout type="warn">
+  Αυτός ο έλεγχος δεν περιλαμβάνει δυναμικούς ρόλους, αφού όλα εκτελούνται σύγχρονα στην πλευρά του client.
+  Χρησιμοποιήστε τα APIs [hasPermission](#access-control-usage) για να συμπεριλάβετε ελέγχους για δυναμικούς ρόλους και δικαιώματα.
+</Callout>
+
+***
+
+## Δυναμικός έλεγχος πρόσβασης \[#dynamic-access-control]
+
+Ο δυναμικός έλεγχος πρόσβασης σάς επιτρέπει να δημιουργείτε ρόλους για τους οργανισμούς κατά την εκτέλεση. Αυτό επιτυγχάνεται με την αποθήκευση
+των ρόλων και των δικαιωμάτων που δημιουργούνται για έναν οργανισμό σε έναν πίνακα της βάσης δεδομένων.
+
+### Ενεργοποίηση του δυναμικού ελέγχου πρόσβασης \[#enabling-dynamic-access-control]
+
+Για να ενεργοποιήσετε τον δυναμικό έλεγχο πρόσβασης, περάστε την επιλογή ρύθμισης `dynamicAccessControl` με το `enabled` ορισμένο σε `true` και στο plugin του διακομιστή και στο plugin του client.
+
+Βεβαιωθείτε ότι έχετε ορίσει εκ των προτέρων ένα instance `ac` στο plugin του διακομιστή.
+Αυτό είναι σημαντικό, γιατί από αυτό συμπεραίνονται τα δικαιώματα που είναι διαθέσιμα προς χρήση.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+import { ac } from "@/auth/permissions";
+
+export const auth = entroAuth({
+    plugins: [
+        organization({ // [!code highlight]
+            ac, // Must be defined in order for dynamic access control to work // [!code highlight]
+            dynamicAccessControl: { // [!code highlight]
+              enabled: true, // [!code highlight]
+            }, // [!code highlight]
+        }) // [!code highlight]
+    ]
+})
+```
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
+
+export const authClient = createAuthClient({
+    plugins: [
+        organizationClient({ // [!code highlight]
+            dynamicAccessControl: { // [!code highlight]
+              enabled: true, // [!code highlight]
+            }, // [!code highlight]
+        }) // [!code highlight]
+    ]
+})
+```
+
+<Callout>
+  Για αυτό πρέπει να εκτελέσετε τα migrations, ώστε να προστεθεί στη βάση δεδομένων ο νέος πίνακας `organizationRole`.
+</Callout>
+
+<Callout type="warn">
+  Η συνάρτηση `authClient.organization.checkRolePermission` δεν περιλαμβάνει δυναμικούς ρόλους, αφού όλα εκτελούνται σύγχρονα στην πλευρά του client.
+  Χρησιμοποιήστε τα APIs [hasPermission](#access-control-usage) για να συμπεριλάβετε ελέγχους για δυναμικούς ρόλους.
+</Callout>
+
+### Δημιουργία ρόλου \[#creating-a-role]
+
+Για να δημιουργήσετε έναν νέο ρόλο για έναν οργανισμό κατά την εκτέλεση, χρησιμοποιήστε τη συνάρτηση `createRole`.
+
+Νέο ρόλο μπορούν να δημιουργήσουν μόνο χρήστες με ρόλους που περιέχουν τον πόρο `ac` με το δικαίωμα `create`.
+Από προεπιλογή, αυτό το δικαίωμα το έχουν μόνο οι ρόλοι `admin` και `owner`. Επίσης, δεν μπορείτε να προσθέσετε δικαιώματα
+στα οποία ο τρέχων ρόλος σας σε αυτόν τον οργανισμό δεν έχει ήδη πρόσβαση.
+
+<APIMethod path="/organization/create-role" method="POST" requireSession noResult>
+  ```ts
+  // To use custom resources or permissions,
+  // make sure they are defined in the `ac` instance of your organization config.
+  const permission = {
+    project: ["create", "update", "delete"]
+  }
+
+  type createOrgRole = {
+      /**
+       * A unique name of the role to create.
+       */
+      role: string = "my-unique-role"
+      /**
+       * The permissions to assign to the role.
+       */
+      permission?: Record<string, string[]> = permission,
+      /**
+       * The organization ID which the role will be created in. Defaults to the active organization.
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+Τώρα μπορείτε να καλείτε ελεύθερα το [`updateMemberRole`](#update-member-role) για να αναθέσετε σε ένα μέλος τον ρόλο που μόλις δημιουργήσατε.
+
+### Διαγραφή ρόλου \[#deleting-a-role]
+
+Για να διαγράψετε έναν ρόλο, χρησιμοποιήστε τη συνάρτηση `deleteRole` και δώστε είτε την παράμετρο `roleName` είτε την `roleId`, μαζί
+με την παράμετρο `organizationId`.
+
+<APIMethod path="/organization/delete-role" method="POST" requireSession noResult>
+  ```ts
+  type deleteOrgRole = {
+      /**
+       * The name of the role to delete. Alternatively, you can pass a `roleId` parameter instead.
+       */
+      roleName?: string = "my-role"
+      /**
+       * The id of the role to delete. Alternatively, you can pass a `roleName` parameter instead.
+       */
+      roleId?: string = "role-id"
+      /**
+       * The organization ID which the role will be deleted in. Defaults to the active organization.
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+### Λίστα ρόλων \[#listing-roles]
+
+Για να εμφανίσετε τους ρόλους, χρησιμοποιήστε τη συνάρτηση `listOrgRoles`.
+Για να μπορεί το μέλος να εμφανίζει τους ρόλους, χρειάζεται τον πόρο `ac` με το δικαίωμα `read`.
+
+<APIMethod path="/organization/list-roles" method="GET" requireSession resultVariable="roles">
+  ```ts
+  type listOrgRoles = {
+      /**
+       * The organization ID which the roles are under to list. Defaults to the user's active organization. 
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+### Λήψη συγκεκριμένου ρόλου \[#getting-a-specific-role]
+
+Για να λάβετε έναν συγκεκριμένο ρόλο, χρησιμοποιήστε τη συνάρτηση `getOrgRole` και περάστε είτε την παράμετρο `roleName` είτε την `roleId`.
+Για να μπορεί το μέλος να λαμβάνει έναν ρόλο, χρειάζεται τον πόρο `ac` με το δικαίωμα `read`.
+
+<APIMethod path="/organization/get-role" method="GET" requireSession resultVariable="role">
+  ```ts
+  type getOrgRole = {
+      /**
+       * The name of the role to get. Alternatively, you can pass a `roleId` parameter instead.
+       */
+      roleName?: string = "my-role"
+      /**
+       * The id of the role to get. Alternatively, you can pass a `roleName` parameter instead.
+       */
+      roleId?: string = "role-id"
+      /**
+       * The organization ID from which the role will be retrieved. Defaults to the active organization.
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+### Ενημέρωση ρόλου \[#updating-a-role]
+
+Για να ενημερώσετε έναν ρόλο, χρησιμοποιήστε τη συνάρτηση `updateOrgRole` και περάστε είτε την παράμετρο `roleName` είτε την `roleId`.
+
+<APIMethod path="/organization/update-role" method="POST" requireSession resultVariable="updatedRole">
+  ```ts
+  type updateOrgRole = {
+      /**
+       * The name of the role to update. Alternatively, you can pass a `roleId` parameter instead.
+       */
+      roleName?: string = "my-role"
+      /**
+       * The id of the role to update. Alternatively, you can pass a `roleName` parameter instead.
+       */
+      roleId?: string = "role-id"
+      /**
+       * The organization ID which the role will be updated in. Defaults to the active organization.
+       */
+      organizationId?: string = "organization-id"
+      /**
+       * The data which will be updated
+      */
+      data: {
+        /**
+         * Optionally update the permissions of the role.
+         */
+        permission?: Record<string, string[]> = { project: ["create", "update", "delete"] }
+        /**
+         * Optionally update the name of the role.
+         */
+        roleName?: string = "my-new-role"
+      }
+  }
+  ```
+</APIMethod>
+
+### Επιλογές ρύθμισης \[#configuration-options]
+
+Ακολουθεί η λίστα των επιλογών που μπορείτε να περάσετε στο αντικείμενο `dynamicAccessControl`.
+
+#### `enabled` \[#enabled]
+
+Η επιλογή αυτή ενεργοποιεί ή απενεργοποιεί τον δυναμικό έλεγχο πρόσβασης. Από προεπιλογή είναι απενεργοποιημένος.
+
+```ts
+organization({
+  dynamicAccessControl: {
+    enabled: true // [!code highlight]
+  }
+})
+```
+
+#### `maximumRolesPerOrganization` \[#maximumrolesperorganization]
+
+Η επιλογή αυτή περιορίζει τον αριθμό των ρόλων που μπορούν να δημιουργηθούν για έναν οργανισμό.
+
+Από προεπιλογή, ο αριθμός των ρόλων που μπορούν να δημιουργηθούν για έναν οργανισμό είναι απεριόριστος.
+
+```ts
+organization({
+  dynamicAccessControl: {
+    maximumRolesPerOrganization: 10 // [!code highlight]
+  }
+})
+```
+
+Μπορείτε επίσης να περάσετε μια συνάρτηση που επιστρέφει αριθμό.
+
+```ts
+organization({
+  dynamicAccessControl: {
+    maximumRolesPerOrganization: async (organizationId) => { // [!code highlight]
+      const organization = await getOrganization(organizationId); // [!code highlight]
+      return organization.plan === "pro" ? 100 : 10; // [!code highlight]
+    } // [!code highlight]
+  }
+})
+```
+
+### Επιπλέον πεδία \[#additional-fields]
+
+Για να προσθέσετε επιπλέον πεδία στον πίνακα `organizationRole`, περάστε την επιλογή ρύθμισης `additionalFields` στο plugin `organization`.
+
+```ts
+organization({
+  schema: {
+    organizationRole: {
+      additionalFields: {
+        // Role colors!
+        color: {
+          type: "string",
+          defaultValue: "#ffffff",
+        },
+        //... other fields
+      },
+    },
+  },
+})
+```
+
+Έπειτα, αν δεν χρησιμοποιείτε ήδη το `inferOrgAdditionalFields` για τον συμπερασμό των επιπλέον πεδίων, μπορείτε να το χρησιμοποιήσετε για αυτόν τον σκοπό.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { organizationClient, inferOrgAdditionalFields } from "@entro314labs/entro-auth/client/plugins"
+import type { auth } from "@/lib/auth" // import the auth object type only
+
+export const authClient = createAuthClient({
+    plugins: [
+        organizationClient({
+            schema: inferOrgAdditionalFields<typeof auth>()
+        })
+    ]
+})
+```
+
+Διαφορετικά, μπορείτε να περάσετε απευθείας τις τιμές του σχήματος, με τον ίδιο τρόπο που το κάνετε στο plugin organization στον διακομιστή.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { organizationClient } from "@entro314labs/entro-auth/client/plugins"
+
+export const authClient = createAuthClient({
+    plugins: [
+        organizationClient({
+            schema: {
+                organizationRole: {
+                    additionalFields: {
+                        color: {
+                            type: "string",
+                            defaultValue: "#ffffff",
+                        }
+                    }
+                }
+            }
+        })
+    ]
+})
+```
+
+***
+
+## Ομάδες \[#teams]
+
+Οι ομάδες σάς επιτρέπουν να ομαδοποιείτε τα μέλη μέσα σε έναν οργανισμό. Η λειτουργία των ομάδων προσθέτει δομή στον οργανισμό και μπορεί να χρησιμοποιηθεί για πιο λεπτομερή διαχείριση των δικαιωμάτων.
+
+### Ενεργοποίηση των ομάδων \[#enabling-teams]
+
+Για να ενεργοποιήσετε τις ομάδες, περάστε την επιλογή ρύθμισης `teams` και στο plugin του διακομιστή και στο plugin του client:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    organization({
+      teams: {
+        enabled: true,
+        maximumTeams: 10, // Optional: limit teams per organization
+        allowRemovingAllTeams: false, // Optional: prevent removing the last team
+      },
+    }),
+  ],
+});
+```
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { organizationClient } from "@entro314labs/entro-auth/client/plugins";
+
+export const authClient = createAuthClient({
+  plugins: [
+    organizationClient({
+      teams: {
+        enabled: true,
+      },
+    }),
+  ],
+});
+```
+
+### Διαχείριση ομάδων \[#managing-teams]
+
+#### Δημιουργία ομάδας \[#create-team]
+
+Δημιουργήστε μια νέα ομάδα μέσα σε έναν οργανισμό:
+
+<APIMethod path="/organization/create-team" method="POST">
+  ```ts
+  type createTeam = {
+      /**
+       * The name of the team. 
+       */
+      name: string = "my-team"
+      /**
+       * The organization ID which the team will be created in. Defaults to the active organization. 
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+#### Λίστα ομάδων \[#list-teams]
+
+Λάβετε όλες τις ομάδες ενός οργανισμού:
+
+<APIMethod path="/organization/list-teams" method="GET" requireSession>
+  ```ts
+  type listOrganizationTeams = {
+      /**
+      * The organization ID which the teams are under to list. Defaults to the user's active organization. 
+      */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+#### Ενημέρωση ομάδας \[#update-team]
+
+Ενημερώστε τα στοιχεία μιας ομάδας:
+
+<APIMethod path="/organization/update-team" method="POST" requireSession>
+  ```ts
+  type updateTeam = {
+      /**
+       * The ID of the team to be updated. 
+       */
+      teamId: string = "team-id"
+      /**
+       * A partial object containing options for you to update.
+       */
+      data: {
+          /**
+           * The name of the team to be updated.
+           */
+          name?: string = "My new team name"
+          /**
+           * The organization ID which the team falls under.
+           */
+          organizationId?: string = "My new organization ID for this team"
+          /**
+           * The timestamp of when the team was created.
+           */
+          createdAt?: Date = new Date()
+          /**
+           * The timestamp of when the team was last updated.
+           */
+          updatedAt?: Date = new Date()
+      }
+  }
+  ```
+</APIMethod>
+
+#### Αφαίρεση ομάδας \[#remove-team]
+
+Διαγράψτε μια ομάδα από έναν οργανισμό:
+
+<APIMethod path="/organization/remove-team" method="POST">
+  ```ts
+  type removeTeam = {
+      /**
+       * The team ID of the team to remove. 
+       */
+      teamId: string = "team-id"
+      /**
+       * The organization ID which the team falls under. If not provided, it will default to the user's active organization. 
+       */
+      organizationId?: string = "organization-id"
+  }
+  ```
+</APIMethod>
+
+#### Ορισμός ενεργής ομάδας \[#set-active-team]
+
+Ορίζει τη δεδομένη ομάδα ως τρέχουσα ενεργή ομάδα του τρέχοντος ενεργού οργανισμού. Αν το `teamId` είναι `null`, καταργείται ο ορισμός της τρέχουσας ενεργής ομάδας.
+
+<APIMethod path="/organization/set-active-team" method="POST" requireSession>
+  ```ts
+  type setActiveTeam = {
+      /**
+       * The team ID of the team to set as the current active team.
+       * The team must belong to the current active organization.
+       */
+      teamId?: string | null = "team-id"
+  }
+  ```
+</APIMethod>
+
+#### Λίστα ομάδων χρήστη \[#list-user-teams]
+
+Εμφανίζει όλες τις ομάδες στις οποίες ανήκει ένας χρήστης. Από προεπιλογή αφορά τον τρέχοντα χρήστη και επιστρέφει τις ομάδες από κάθε οργανισμό στον οποίο ανήκει.
+
+* Περάστε το `userId` για να εμφανίσετε τις ομάδες άλλου μέλους. Αυτό απαιτεί το δικαίωμα `member:update` στον οργανισμό-στόχο.
+* Περάστε το `organizationId` για να περιορίσετε το αποτέλεσμα σε έναν μόνο οργανισμό, χωρίς να αλλάξετε τον ενεργό οργανισμό της συνεδρίας. Αν παραλειφθεί, οι αναζητήσεις για άλλον χρήστη χρησιμοποιούν τον ενεργό οργανισμό της συνεδρίας.
+
+<APIMethod path="/organization/list-user-teams" method="GET" requireSession>
+  ```ts
+  type listUserTeams = {
+    /**
+     * The user ID to list teams for. Defaults to the current session user.
+     */
+    userId?: string
+    /**
+     * The organization ID to scope the team list to. When omitted on a self-query, teams are returned across every organization the user belongs to. When querying another user, falls back to the session's active organization.
+     */
+    organizationId?: string
+  }
+  ```
+</APIMethod>
+
+#### Λίστα μελών ομάδας \[#list-team-members]
+
+Εμφανίζει τα μέλη της δεδομένης ομάδας.
+
+<APIMethod path="/organization/list-team-members" method="POST" forceAsQuery requireSession>
+  ```ts
+  type listTeamMembers = {
+      /**
+       * The team whose members we should return. If this is not provided the members of the current active team get returned.
+       */
+      teamId?: string = "team-id"
+  }
+  ```
+</APIMethod>
+
+#### Προσθήκη μέλους σε ομάδα \[#add-team-member]
+
+Προσθέτει ένα μέλος σε μια ομάδα.
+
+<APIMethod path="/organization/add-team-member" method="POST" requireSession>
+  ```ts
+  type addTeamMember = {
+      /**
+       * The team the user should be a member of.
+       */
+      teamId: string = "team-id"
+      /**
+       * The user ID which represents the user to be added as a member.
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+#### Αφαίρεση μέλους από ομάδα \[#remove-team-member]
+
+Αφαιρεί ένα μέλος από μια ομάδα.
+
+<APIMethod path="/organization/remove-team-member" method="POST" requireSession>
+  ```ts
+  type removeTeamMember = {
+      /**
+       * The team the user should be removed from.
+       */
+      teamId: string = "team-id"
+      /**
+       * The user which should be removed from the team.
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+### Δικαιώματα ομάδων \[#team-permissions]
+
+Οι ομάδες ακολουθούν το σύστημα δικαιωμάτων του οργανισμού. Για να διαχειρίζονται ομάδες, οι χρήστες χρειάζονται τα εξής δικαιώματα:
+
+* `team:create` - Δημιουργία νέων ομάδων
+* `team:update` - Ενημέρωση των στοιχείων μιας ομάδας
+* `team:delete` - Αφαίρεση ομάδων
+
+Από προεπιλογή:
+
+* Οι κάτοχοι και οι διαχειριστές του οργανισμού μπορούν να διαχειρίζονται ομάδες
+* Τα απλά μέλη δεν μπορούν να δημιουργούν, να ενημερώνουν ή να διαγράφουν ομάδες
+
+### Επιλογές ρύθμισης ομάδων \[#team-configuration-options]
+
+Η λειτουργία των ομάδων υποστηρίζει αρκετές επιλογές ρύθμισης:
+
+* `maximumTeams`: Περιορίζει τον αριθμό των ομάδων ανά οργανισμό
+
+  ```ts
+  teams: {
+    enabled: true,
+    maximumTeams: 10 // Fixed number
+    // OR
+    maximumTeams: async ({ organizationId, session }, ctx) => {
+      // Dynamic limit based on organization plan
+      const plan = await getPlan(organizationId)
+      return plan === 'pro' ? 20 : 5
+    },
+    maximumMembersPerTeam: 10 // Fixed number
+    // OR
+    maximumMembersPerTeam: async ({ teamId, session, organizationId }, ctx) => {
+      // Dynamic limit based on team plan
+      const plan = await getPlan(organizationId, teamId)
+      return plan === 'pro' ? 50 : 10
+    },
+  }
+  ```
+
+  Το `maximumMembersPerTeam` εφαρμόζεται κατά την αποδοχή προσκλήσεων σε ομάδες, κατά την προσθήκη ενός υπάρχοντος μέλους του οργανισμού σε μια ομάδα και κατά την προσθήκη ενός νέου μέλους του οργανισμού με `teamId`.
+
+* `allowRemovingAllTeams`: Καθορίζει αν μπορεί να αφαιρεθεί η τελευταία ομάδα. Από προεπιλογή (`false`), η αφαίρεση μιας ομάδας αποτυγχάνει με `UNABLE_TO_REMOVE_LAST_TEAM` (400) όταν είναι η μοναδική ομάδα του οργανισμού. Ορίστε το σε `true` για να επιτρέπεται η αφαίρεση όλων των ομάδων.
+  ```ts
+  teams: {
+    enabled: true,
+    allowRemovingAllTeams: false // Prevent removing the last team
+  }
+  ```
+
+* `defaultTeam`: Όταν οι ομάδες είναι ενεργές, η δημιουργία ενός οργανισμού δημιουργεί επίσης μια ομάδα με το όνομα του οργανισμού και προσθέτει σε αυτήν τον δημιουργό. Ορίστε το `defaultTeam.enabled` σε `false` για να παραλείπεται αυτό ή περάστε το `defaultTeam.customCreateDefaultTeam` για να δημιουργείτε την ομάδα μόνοι σας. Η συνάρτηση αυτή λαμβάνει τον νέο οργανισμό και το context του endpoint και πρέπει να επιστρέφει την ομάδα που δημιουργήθηκε.
+  ```ts
+  teams: {
+    enabled: true,
+    defaultTeam: {
+      enabled: true, // default
+      customCreateDefaultTeam: async (organization, ctx) => {
+        return await createTeamForOrganization(organization);
+      },
+    },
+  }
+  ```
+
+### Μέλη ομάδας \[#team-members]
+
+Όταν προσκαλείτε μέλη σε έναν οργανισμό, μπορείτε να ορίσετε μια ομάδα:
+
+```ts
+await authClient.organization.inviteMember({
+  email: "user@example.com",
+  role: "member",
+  teamId: "team-id",
+});
+```
+
+Το προσκεκλημένο μέλος προστίθεται στην καθορισμένη ομάδα μόλις αποδεχτεί την πρόσκληση.
+
+### Σχήμα βάσης δεδομένων \[#database-schema]
+
+Όταν οι ομάδες είναι ενεργές, προστίθενται στη βάση δεδομένων οι νέοι πίνακες `team` και `teamMember`.
+
+Όνομα πίνακα: `team`
+
+export const teamsFeatureTeamTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε ομάδα",
+		isPrimaryKey: true,
+	},
+	{
+		name: "name",
+		type: "string",
+		description: "Το όνομα της ομάδας",
+	},
+	{
+		name: "memberCount",
+		type: "number",
+		description: "Μόνιμα αποθηκευμένο πλήθος μελών, που χρησιμοποιείται για την επιβολή της χωρητικότητας της ομάδας",
+	},
+	{
+		name: "organizationId",
+		type: "string",
+		description: "Το ID του οργανισμού",
+		isForeignKey: true,
+		references: { model: "organization", field: "id" },
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Χρονοσήμανση της δημιουργίας της ομάδας",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		isOptional: true,
+		description: "Χρονοσήμανση της δημιουργίας της ομάδας",
+	},
+];
+
+<DatabaseTable name="team" fields={teamsFeatureTeamTableFields} />
+
+Όνομα πίνακα: `teamMember`
+
+export const teamsFeatureTeamMemberTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε μέλος ομάδας",
+		isPrimaryKey: true,
+	},
+	{
+		name: "teamId",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε ομάδα",
+		isForeignKey: true,
+		references: { model: "team", field: "id" },
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "Το ID του χρήστη",
+		isForeignKey: true,
+		references: { model: "user", field: "id" },
+	},
+	{
+		name: "membershipKey",
+		type: "string",
+		description: "Εσωτερικό μοναδικό κλειδί για το ζεύγος ομάδας και χρήστη της ιδιότητας μέλους",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Χρονοσήμανση της δημιουργίας του μέλους ομάδας",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="teamMember" fields={teamsFeatureTeamMemberTableFields} />
+
+## Σχήμα \[#schema]
+
+Το plugin organization προσθέτει τους εξής πίνακες στη βάση δεδομένων:
+
+### Οργανισμός \[#organization-1]
+
+Όνομα πίνακα: `organization`
+
+export const organizationTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε οργανισμό",
+		isPrimaryKey: true,
+	},
+	{
+		name: "name",
+		type: "string",
+		description: "Το όνομα του οργανισμού",
+	},
+	{
+		name: "slug",
+		type: "string",
+		description: "Το slug του οργανισμού",
+		isUnique: true,
+	},
+	{
+		name: "logo",
+		type: "string",
+		description: "Το λογότυπο του οργανισμού",
+		isOptional: true,
+	},
+	{
+		name: "metadata",
+		type: "string",
+		description: "Επιπλέον μεταδεδομένα του οργανισμού",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Χρονοσήμανση της δημιουργίας του οργανισμού",
+	},
+];
+
+<DatabaseTable name="organization" fields={organizationTableFields} />
+
+### Μέλος \[#member]
+
+Όνομα πίνακα: `member`
+
+export const memberTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε μέλος",
+		isPrimaryKey: true,
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "Το ID του χρήστη",
+		isForeignKey: true,
+		references: { model: "user", field: "id" },
+	},
+	{
+		name: "organizationId",
+		type: "string",
+		description: "Το ID του οργανισμού",
+		isForeignKey: true,
+		references: { model: "organization", field: "id" },
+	},
+	{
+		name: "role",
+		type: "string",
+		description: "Ο ρόλος του χρήστη στον οργανισμό",
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Χρονοσήμανση της προσθήκης του μέλους στον οργανισμό",
+	},
+];
+
+<DatabaseTable name="member" fields={memberTableFields} />
+
+### Πρόσκληση \[#invitation]
+
+Όνομα πίνακα: `invitation`
+
+export const invitationTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε πρόσκληση",
+		isPrimaryKey: true,
+	},
+	{
+		name: "email",
+		type: "string",
+		description: "Η διεύθυνση email του χρήστη",
+	},
+	{
+		name: "inviterId",
+		type: "string",
+		description: "Το ID του αποστολέα της πρόσκλησης",
+		isForeignKey: true,
+		references: { model: "user", field: "id" },
+	},
+	{
+		name: "organizationId",
+		type: "string",
+		description: "Το ID του οργανισμού",
+		isForeignKey: true,
+		references: { model: "organization", field: "id" },
+	},
+	{
+		name: "role",
+		type: "string",
+		description: "Ο ρόλος του χρήστη στον οργανισμό",
+		isOptional: true,
+	},
+	{
+		name: "status",
+		type: "string",
+		description:
+			"Η κατάσταση της πρόσκλησης: pending, accepted, rejected ή canceled. Μια πρόσκληση που έχει λήξει παραμένει εδώ pending και εμφανίζεται στις λίστες ως expired",
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Χρονοσήμανση της δημιουργίας της πρόσκλησης",
+	},
+	{
+		name: "expiresAt",
+		type: "Date",
+		description: "Χρονοσήμανση της λήξης της πρόσκλησης",
+	},
+];
+
+<DatabaseTable name="invitation" fields={invitationTableFields} />
+
+Αν οι ομάδες είναι ενεργές, πρέπει να προσθέσετε τα εξής πεδία στον πίνακα των προσκλήσεων:
+
+export const invitationTeamIdFields = [
+	{
+		name: "teamId",
+		type: "string",
+		description: "Το ID της ομάδας",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="invitation" fields={invitationTeamIdFields} />
+
+### Συνεδρία \[#session]
+
+Όνομα πίνακα: `session`
+
+Πρέπει να προσθέσετε δύο ακόμη πεδία στον πίνακα των συνεδριών για να αποθηκεύονται το ID του ενεργού οργανισμού και το ID της ενεργής ομάδας.
+
+export const sessionActiveOrganizationFields = [
+	{
+		name: "activeOrganizationId",
+		type: "string",
+		description: "Το ID του ενεργού οργανισμού",
+		isOptional: true,
+	},
+	{
+		name: "activeTeamId",
+		type: "string",
+		description: "Το ID της ενεργής ομάδας",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="session" fields={sessionActiveOrganizationFields} />
+
+### Ρόλος οργανισμού (προαιρετικό) \[#organization-role-optional]
+
+Όνομα πίνακα: `organizationRole`
+
+export const organizationRoleTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε ρόλο οργανισμού",
+	},
+	{
+		name: "organizationId",
+		type: "string",
+		description: "Το ID του οργανισμού",
+		isForeignKey: true,
+		references: { model: "organization", field: "id" },
+	},
+	{
+		name: "role",
+		type: "string",
+		description: "Το όνομα του ρόλου",
+	},
+	{
+		name: "permission",
+		type: "string",
+		description: "Τα δικαιώματα του ρόλου",
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Χρονοσήμανση της δημιουργίας του ρόλου οργανισμού",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		description: "Χρονοσήμανση της ενημέρωσης του ρόλου οργανισμού",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="organizationRole" fields={organizationRoleTableFields} />
+
+### Ομάδες (προαιρετικό) \[#teams-optional]
+
+Όνομα πίνακα: `team`
+
+export const optionalTeamTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε ομάδα",
+		isPrimaryKey: true,
+	},
+	{
+		name: "name",
+		type: "string",
+		description: "Το όνομα της ομάδας",
+	},
+	{
+		name: "memberCount",
+		type: "number",
+		description: "Μόνιμα αποθηκευμένο πλήθος μελών, που χρησιμοποιείται για την επιβολή της χωρητικότητας της ομάδας",
+	},
+	{
+		name: "organizationId",
+		type: "string",
+		description: "Το ID του οργανισμού",
+		isForeignKey: true,
+		references: { model: "organization", field: "id" },
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Χρονοσήμανση της δημιουργίας της ομάδας",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		isOptional: true,
+		description: "Χρονοσήμανση της δημιουργίας της ομάδας",
+	},
+];
+
+<DatabaseTable name="team" fields={optionalTeamTableFields} />
+
+Όνομα πίνακα: `teamMember`
+
+export const teamsFeatureTeamTableFields0 = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε μέλος ομάδας",
+		isPrimaryKey: true,
+	},
+	{
+		name: "teamId",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε ομάδα",
+		isForeignKey: true,
+		references: { model: "team", field: "id" },
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "Το ID του χρήστη",
+		isForeignKey: true,
+		references: { model: "user", field: "id" },
+	},
+	{
+		name: "membershipKey",
+		type: "string",
+		description: "Εσωτερικό μοναδικό κλειδί για το ζεύγος ομάδας και χρήστη της ιδιότητας μέλους",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Χρονοσήμανση της δημιουργίας του μέλους ομάδας",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="teamMember" fields={teamsFeatureTeamTableFields0} />
+
+Όνομα πίνακα: `invitation`
+
+export const teamsFeatureTeamTableFields1 = [
+	{
+		name: "teamId",
+		type: "string",
+		description: "Το ID της ομάδας",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="invitation" fields={teamsFeatureTeamTableFields1} />
+
+### Προσαρμογή του σχήματος \[#customizing-the-schema]
+
+Για να αλλάξετε το όνομα ενός πίνακα ή τα πεδία του σχήματος, περάστε την επιλογή `schema` στο plugin organization.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+const auth = entroAuth({
+  plugins: [
+    organization({
+      schema: {
+        organization: {
+          modelName: "organizations", //map the organization table to organizations
+          fields: {
+            name: "title", //map the name field to title
+          },
+          additionalFields: {
+            // Add a new field to the organization table
+            myCustomField: {
+              type: "string",
+              input: true,
+              required: false,
+            },
+          },
+        },
+      },
+    }),
+  ],
+});
+```
+
+#### Επιπλέον πεδία \[#additional-fields-1]
+
+Από το [Entro Auth v1.3](https://github.com/better-auth/better-auth/releases/tag/v1.3.0) και μετά, μπορείτε εύκολα να προσθέσετε δικά σας πεδία στους πίνακες `organization`, `invitation`, `member` και `team`.
+
+Όταν προσθέτετε επιπλέον πεδία σε ένα μοντέλο, τα σχετικά endpoints του API δέχονται και επιστρέφουν αυτόματα τις νέες ιδιότητες. Για παράδειγμα, αν προσθέσετε ένα δικό σας πεδίο στον πίνακα `organization`, το endpoint `createOrganization` συμπεριλαμβάνει αυτό το πεδίο στα payloads του αιτήματος και της απόκρισης, όπου χρειάζεται.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { organization } from "@entro314labs/entro-auth/plugins";
+
+const auth = entroAuth({
+  plugins: [
+    organization({
+      schema: {
+        organization: {
+          additionalFields: {
+            myCustomField: {
+              // [!code highlight]
+              type: "string", // [!code highlight]
+              input: true, // [!code highlight]
+              required: false, // [!code highlight]
+            }, // [!code highlight]
+          },
+        },
+      },
+    }),
+  ],
+});
+```
+
+Για τον συμπερασμό των επιπλέον πεδίων, χρησιμοποιήστε τη συνάρτηση `inferOrgAdditionalFields`. Η συνάρτηση συμπεραίνει τα επιπλέον πεδία από τον τύπο του αντικειμένου auth.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import {
+  inferOrgAdditionalFields,
+  organizationClient,
+} from "@entro314labs/entro-auth/client/plugins";
+import type { auth } from "@/lib/auth" // import the auth object type only
+
+const client = createAuthClient({
+  plugins: [
+    organizationClient({
+      schema: inferOrgAdditionalFields<typeof auth>(),
+    }),
+  ],
+});
+```
+
+Αν δεν μπορείτε να κάνετε import τον τύπο του αντικειμένου auth, χρησιμοποιήστε τη συνάρτηση `inferOrgAdditionalFields` χωρίς το generic. Τότε η συνάρτηση συμπεραίνει τα επιπλέον πεδία από το αντικείμενο του σχήματος.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import {
+  inferOrgAdditionalFields,
+  organizationClient,
+} from "@entro314labs/entro-auth/client/plugins";
+
+const client = createAuthClient({
+  plugins: [
+    organizationClient({
+      schema: inferOrgAdditionalFields({
+        organization: {
+          // [!code highlight]
+          additionalFields: {
+            newField: {
+              // [!code highlight]
+              type: "string", // [!code highlight]
+            }, // [!code highlight]
+          },
+        },
+      }),
+    }),
+  ],
+});
+```
+
+#### Παράδειγμα χρήσης \[#example-usage]
+
+```ts
+await client.organization.create({
+  name: "Test",
+  slug: "test",
+  newField: "123", //this should be allowed
+  //@ts-expect-error - this field is not available
+  unavailableField: "123", //this should be not allowed
+});
+```
+
+## Επιλογές \[#options]
+
+**allowUserToCreateOrganization**: `boolean` | `((user: User) => Promise<boolean> | boolean)` - Συνάρτηση που καθορίζει αν ένας χρήστης μπορεί να δημιουργήσει οργανισμό. Από προεπιλογή είναι `true`. Μπορείτε να το ορίσετε σε `false` για να μην επιτρέπεται στους χρήστες να δημιουργούν οργανισμούς.
+
+**organizationLimit**: `number` | `((user: User) => Promise<boolean> | boolean)` - Ο μέγιστος αριθμός οργανισμών που επιτρέπεται σε έναν χρήστη. Από προεπιλογή είναι `unlimited`. Μπορείτε να το ορίσετε σε όποιον αριθμό θέλετε ή σε μια συνάρτηση που επιστρέφει boolean. **Αν δώσετε συνάρτηση, πρέπει να επιστρέφει `true` αν ο χρήστης έχει φτάσει το όριο οργανισμών του (οπότε δεν μπορεί να δημιουργήσει άλλους) ή `false` αν δεν το έχει φτάσει (οπότε μπορεί να δημιουργήσει κι άλλους).**
+
+**creatorRole**: `admin | owner` - Ο ρόλος του χρήστη που δημιουργεί τον οργανισμό. Από προεπιλογή είναι `owner`. Μπορείτε να τον ορίσετε σε `admin`.
+
+**confirmSoleOwnerDeletion**: `boolean` - Παγώνει τη διαγραφή ενός λογαριασμού που είναι ο μοναδικός κάτοχος του ρόλου του δημιουργού σε έναν οργανισμό, μέχρι να την επιβεβαιώσει το άτομο. Δείτε [Όταν ο μοναδικός κάτοχος διαγράφει τον λογαριασμό του](#when-the-only-owner-deletes-their-account). Προεπιλογή: `false`.
+
+**membershipLimit**: `number` | `((user: User, organization: Organization) => Promise<number> | number)` - Ο μέγιστος αριθμός μελών που επιτρέπεται σε έναν οργανισμό. Από προεπιλογή είναι `100`. Μπορείτε να το ορίσετε σε όποιον αριθμό θέλετε ή σε μια συνάρτηση που επιστρέφει τον αριθμό του ορίου.
+
+**sendInvitationEmail**: `async (data) => Promise<void>` - Συνάρτηση που στέλνει ένα email πρόσκλησης στον χρήστη.
+
+**invitationExpiresIn** : `number` - Για πόσα δευτερόλεπτα ισχύει ο σύνδεσμος της πρόσκλησης. Από προεπιλογή, 48 ώρες (2 ημέρες).
+
+**cancelPendingInvitationsOnReInvite**: `boolean` - Αν ακυρώνονται οι εκκρεμείς προσκλήσεις όταν ο χρήστης έχει ήδη προσκληθεί στον οργανισμό. Από προεπιλογή είναι `false`.
+
+**invitationLimit**: `number` | `(({ user, organization, member }, ctx) => Promise<number> | number)` - Ο μέγιστος αριθμός εκκρεμών προσκλήσεων που μπορεί να έχει ένας οργανισμός. Όταν συμπληρωθεί, το `inviteMember` αποτυγχάνει με `INVITATION_LIMIT_REACHED` (403). Από προεπιλογή είναι `100`. Μπορείτε να το ορίσετε σε έναν αριθμό ή σε μια συνάρτηση που επιστρέφει το όριο ως αριθμό· η συνάρτηση λαμβάνει τον χρήστη που στέλνει την πρόσκληση, τον οργανισμό και την ιδιότητα μέλους του αποστολέα.
+
+**requireEmailVerificationOnInvitation**: `boolean | undefined` - Αν απαιτείται επαλήθευση email πριν από τις κλήσεις του παραλήπτη που φέρουν ID πρόσκλησης (`acceptInvitation`, `rejectInvitation`, `getInvitation`). Όταν δεν ορίζεται, το Entro Auth διατηρεί τη συνηθισμένη ροή πρόσκλησης μέσω email για τα ενσωματωμένα αδιαφανή IDs προσκλήσεων, είτε με την προεπιλεγμένη γεννήτρια είτε με `advanced.database.generateId: "uuid"`. Απαιτεί επαλήθευση για IDs προσκλήσεων που ελέγχονται εξωτερικά ή είναι προβλέψιμα, όπως με `advanced.database.generateId: "serial"` / `false` ή με δική σας δημιουργία IDs. Ορίστε την επιλογή σε `true` όταν τα IDs των προσκλήσεων μπορεί να είναι ορατά εκτός του γραμματοκιβωτίου του προσκεκλημένου χρήστη, όταν οι λίστες προσκλήσεων του οργανισμού είναι ορατές στα μέλη ή όταν θέλετε το επαληθευμένο email να αποτελεί την απόδειξη κατοχής για τις ενέργειες σε προσκλήσεις μέσω ID. Το `listUserInvitations` από την πλευρά του client απαιτεί πάντα επαληθευμένο email συνεδρίας, γιατί απαριθμεί τα IDs των προσκλήσεων με βάση το email της συνεδρίας.
