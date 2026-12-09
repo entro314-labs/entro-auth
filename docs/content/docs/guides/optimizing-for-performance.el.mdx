@@ -1,0 +1,205 @@
+---
+icon: guidesOptimizingForPerformance
+sidebarTitle: "Βελτιστοποίηση απόδοσης"
+title: Βελτιστοποίηση της απόδοσης
+description: Οδηγός για τη βελτιστοποίηση της απόδοσης της εφαρμογής σας με το Entro Auth.
+---
+
+Σε αυτόν τον οδηγό θα δούμε μερικούς τρόπους με τους οποίους μπορείτε να βελτιστοποιήσετε την εφαρμογή σας, ώστε το Entro Auth να αποδίδει καλύτερα.
+
+## Caching \[#caching]
+
+Το caching είναι μια ισχυρή τεχνική που μπορεί να βελτιώσει σημαντικά την απόδοση της εφαρμογής σας με το Entro Auth, μειώνοντας τον αριθμό των ερωτημάτων στη βάση δεδομένων και επιταχύνοντας τις αποκρίσεις.
+
+### Cookie cache \[#cookie-cache]
+
+Δεν είναι ιδανικό να καλείται η βάση δεδομένων κάθε φορά που εκτελείται το `useSession` ή το `getSession`, ειδικά αν οι συνεδρίες δεν αλλάζουν συχνά. Το cookie cache το λύνει αυτό αποθηκεύοντας τα δεδομένα της συνεδρίας σε ένα βραχύβιο, υπογεγραμμένο cookie, με τρόπο παρόμοιο με τη χρήση των access tokens JWT μαζί με refresh tokens.
+
+Για να ενεργοποιήσετε το cookie cache, ορίστε απλώς το `session.cookieCache` στη διαμόρφωση του auth:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  session: {
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60, // Cache duration in seconds
+    },
+  },
+});
+```
+
+Διαβάστε περισσότερα για το [cookie cache](/docs/concepts/session-management#cookie-cache).
+
+### Caching στο framework \[#framework-caching]
+
+Ακολουθούν παραδείγματα caching σε διάφορα frameworks και περιβάλλοντα:
+
+<Tabs items={["Next", "react-router", "SolidStart", "TanStack Query"]}>
+  <Tab value="Next">
+    Από το Next v15 και μετά, μπορούμε να χρησιμοποιήσουμε την οδηγία `"use cache"` για να αποθηκεύσουμε στην cache την απόκριση μιας συνάρτησης διακομιστή.
+
+    ```ts
+    export async function getUsers() {
+        'use cache' // [!code highlight]
+        const { users } = await auth.api.listUsers();
+        return users
+    }
+    ```
+
+    Μάθετε περισσότερα για την <Link href="https://nextjs.org/docs/app/api-reference/directives/use-cache">οδηγία use cache του NextJS</Link>.
+  </Tab>
+
+  <Tab value="react-router">
+    Στο React Router v7 χρησιμοποιείτε κεφαλίδες HTTP `Cache-Control` στη συνάρτηση loader για να αποθηκεύσετε τις αποκρίσεις στην cache. Πρέπει επίσης να εξαγάγετε μια συνάρτηση headers που στέλνει αυτές τις κεφαλίδες. Ένα παράδειγμα:
+
+    ```ts
+    import { data } from 'react-router';
+    import type { Route } from './+types/your-route-name';
+
+    export const loader = async ({ request }: Route.LoaderArgs) => {
+      const { users } = await auth.api.listUsers();
+      
+      return data(users, {
+        headers: {
+          'Cache-Control': 'max-age=3600', // Cache for 1 hour
+        },
+      });
+    };
+
+    export function headers({ loaderHeaders }: Route.HeadersArgs) {
+      return loaderHeaders;
+    }
+    ```
+  </Tab>
+
+  <Tab value="SolidStart">
+    Στο SolidStart μπορείτε να χρησιμοποιήσετε τη συνάρτηση `query` για να αποθηκεύσετε δεδομένα στην cache. Ένα παράδειγμα:
+
+    ```tsx
+    const getUsers = query(
+        async () => (await auth.api.listUsers()).users,
+        "getUsers"
+    );
+    ```
+
+    Μάθετε περισσότερα για τη <Link href="https://docs.solidjs.com/solid-router/reference/data-apis/query">συνάρτηση `query`</Link> του SolidStart.
+  </Tab>
+
+  <Tab value="TanStack Query">
+    Με το TanStack Query μπορείτε να χρησιμοποιήσετε το hook `useQuery` για να αποθηκεύσετε δεδομένα στην cache. Ένα παράδειγμα:
+
+    ```ts
+    import { useQuery } from '@tanstack/react-query';
+
+    const fetchUsers = async () => {
+        const { users } = await auth.api.listUsers();
+        return users;
+    };
+
+    export default function Users() {
+        const { data: users, isLoading } = useQuery('users', fetchUsers, {
+            staleTime: 1000 * 60 * 15, // Cache for 15 minutes
+        });
+
+        if (isLoading) return <div>Loading...</div>;
+
+        return (
+            <ul>
+                {users.map(user => (
+                    <li key={user.id}>{user.name}</li>
+                ))}
+            </ul>
+        );
+    }
+    ```
+
+    Μάθετε περισσότερα για το <Link href="https://tanstack.com/query">TanStack Query</Link>.
+  </Tab>
+</Tabs>
+
+## Εργασίες στο παρασκήνιο \[#background-tasks]
+
+Σε πλατφόρμες serverless (Vercel, Cloudflare Workers), μπορείτε να βελτιώσετε τους χρόνους απόκρισης αναβάλλοντας τη μη κρίσιμη δουλειά (καθαρισμό, αναλυτικά στοιχεία, ενημερώσεις του ορίου αιτημάτων, αποστολή email) ώστε να εκτελείται αφού σταλεί η απόκριση. Ρυθμίστε το [`advanced.backgroundTasks`](/docs/reference/options#backgroundtasks) και χρησιμοποιήστε το `ctx.context.runInBackground` ή το `ctx.context.runInBackgroundOrAwait` στα hooks.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { waitUntil } from "@vercel/functions";
+
+export const auth = entroAuth({
+  advanced: {
+    backgroundTasks: { handler: waitUntil },
+  },
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-up/email") {
+        ctx.context.runInBackground(logSignUp(ctx.context.newSession?.user.id));
+      }
+    }),
+  },
+});
+```
+
+Δείτε την [τεκμηρίωση του Context](/docs/concepts/hooks#runinbackground) για περισσότερα παραδείγματα.
+
+## Βελτιστοποιήσεις SSR \[#ssr-optimizations]
+
+Αν χρησιμοποιείτε framework που υποστηρίζει απόδοση στην πλευρά του διακομιστή (server-side rendering), συνήθως είναι καλύτερο να ανακτάτε εκ των προτέρων τη συνεδρία του χρήστη στον διακομιστή και να τη χρησιμοποιείτε ως fallback στον client.
+
+```ts
+const session = await auth.api.getSession({
+  headers: await headers(),
+});
+//then pass the session to the client
+```
+
+## Βελτιστοποιήσεις της βάσης δεδομένων \[#database-optimizations]
+
+Η βελτιστοποίηση της απόδοσης της βάσης δεδομένων είναι απαραίτητη για να αξιοποιήσετε στο έπακρο το Entro Auth.
+
+#### Προτεινόμενα πεδία για ευρετήρια \[#recommended-fields-to-index]
+
+| Πίνακας       | Πεδία                      | Plugin       |
+| ------------- | -------------------------- | ------------ |
+| users         | `email`                    |              |
+| accounts      | `userId`                   |              |
+| sessions      | `userId`, `token`          |              |
+| verifications | `identifier`               |              |
+| invitations   | `email`, `organizationId`  | organization |
+| members       | `userId`, `organizationId` | organization |
+| organizations | `slug`                     | organization |
+| passkey       | `userId`                   | passkey      |
+| twoFactor     | `secret`                   | twoFactor    |
+
+<Callout>
+  Σκοπεύουμε να προσθέσουμε στο μέλλον υποστήριξη ευρετηρίων (indexes) στο εργαλείο δημιουργίας σχήματος.
+</Callout>
+
+## Βελτιστοποίηση του μεγέθους του bundle \[#bundle-size-optimization]
+
+Αν χρησιμοποιείτε adapter ORM όπως το Drizzle, μπορείτε να μειώσετε το μέγεθος του bundle χρησιμοποιώντας το `@entro314labs/entro-auth/minimal` αντί για το `@entro314labs/entro-auth`. Αυτή η έκδοση δεν περιλαμβάνει το Kysely, που χρειάζεται μόνο όταν χρησιμοποιείτε άμεσες συνδέσεις με τη βάση δεδομένων.
+
+### Χρήση \[#usage]
+
+Απλώς κάντε import από το `@entro314labs/entro-auth/minimal` αντί για το `@entro314labs/entro-auth`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth/minimal"; // [!code highlight]
+import { drizzleAdapter } from "@entro314labs/entro-auth/adapters/drizzle";
+import { db } from "./database";
+
+export const auth = entroAuth({
+  database: drizzleAdapter(db, {
+    provider: "pg", // or "mysql", "sqlite"
+  }),
+});
+```
+
+<Callout type="warning">
+  **Περιορισμοί:**
+
+  * Οι άμεσες συνδέσεις με τη βάση δεδομένων δεν υποστηρίζονται (πρέπει να χρησιμοποιήσετε adapter)
+  * Τα ενσωματωμένα migrations δεν υποστηρίζονται. Χρησιμοποιήστε εξωτερικά εργαλεία migration (ή το `@entro314labs/entro-auth`, αν χρειάζεστε ενσωματωμένη υποστήριξη migrations)
+</Callout>

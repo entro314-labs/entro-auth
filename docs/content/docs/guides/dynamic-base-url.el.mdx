@@ -1,0 +1,156 @@
+---
+icon: guidesDynamicBaseURL
+title: Δυναμικό base URL
+description: Ρυθμίστε το Entro Auth για preview deployments, πολλαπλά domains και επίλυση του URL ανά αίτημα.
+---
+
+Χρησιμοποιήστε δυναμικό base URL όταν η εφαρμογή σας εξυπηρετείται από περισσότερα από ένα hostnames, όπως:
+
+* προσαρμοσμένα domains, π.χ. `myapp.com` και `www.myapp.com`
+* preview deployments, π.χ. `my-app-abc123.vercel.app`
+* περιβάλλοντα ανά branch, π.χ. `feature-branch.myapp.com`
+
+Η ίδια η ρύθμιση γίνεται στην [επιλογή `baseURL`](/docs/reference/options#baseurl). Αυτός ο οδηγός εξηγεί πότε να τη χρησιμοποιήσετε και πώς να τη δομήσετε με ασφάλεια.
+
+## Βασική ρύθμιση \[#basic-setup]
+
+Ορίστε το `baseURL` ως αντικείμενο με μια λίστα επιτρεπόμενων `allowedHosts`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: [
+			"myapp.com",
+			"www.myapp.com",
+			"*.vercel.app",
+		],
+	},
+})
+```
+
+Όταν φτάνει ένα αίτημα, το Entro Auth εξάγει τον host από την κεφαλίδα `x-forwarded-host`, την κεφαλίδα `host` ή το URL του αιτήματος (με αυτή τη σειρά), τον ελέγχει απέναντι στο `allowedHosts` και χρησιμοποιεί την τιμή που ταίριαξε για να δημιουργήσει το base URL του συγκεκριμένου αιτήματος.
+
+## Συνήθεις διατάξεις deployment \[#common-deployment-patterns]
+
+### Deployment στο Vercel \[#vercel-deployment]
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: [
+			"myapp.com",
+			"www.myapp.com",
+			"*.vercel.app",
+		],
+	},
+})
+```
+
+### Ανάπτυξη + παραγωγή \[#development--production]
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: [
+			"localhost:3000",
+			"localhost:5173",
+			"myapp.com",
+			"*.vercel.app",
+		],
+		protocol: process.env.NODE_ENV === "development" ? "http" : "https",
+	},
+})
+```
+
+### Πολλαπλά domains παραγωγής \[#multiple-production-domains]
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: [
+			"myapp.com",
+			"myapp.co.uk",
+			"myapp.eu",
+		],
+		protocol: "https",
+	},
+})
+```
+
+## Επιλογή fallback \[#choosing-a-fallback]
+
+Από προεπιλογή, το Entro Auth πετά σφάλμα αν ο εισερχόμενος host δεν ταιριάζει με το `allowedHosts`. Αυτή είναι συνήθως η ασφαλέστερη προεπιλογή, επειδή αποκαλύπτει αμέσως λάθη στο proxy ή στο deployment.
+
+Αν χρειάζεστε fallback, ορίστε το ρητά:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: ["myapp.com", "*.vercel.app"],
+		fallback: "https://myapp.com",
+	},
+})
+```
+
+Χρησιμοποιήστε το μόνο όταν η επιστροφή σε ένα κανονικό (canonical) domain είναι σαφώς προτιμότερη από την αποτυχία του αιτήματος.
+
+## Cookies σε υποτομείς \[#cookies-across-subdomains]
+
+Αν πρέπει να μοιράζεστε cookies ανάμεσα σε υποτομείς (subdomains), μπορείτε να ενεργοποιήσετε το `crossSubDomainCookies` και να συνεχίσετε να χρησιμοποιείτε δυναμικό base URL. Το Entro Auth παράγει το domain του cookie από τον host που επιλύθηκε, εκτός αν ορίσετε ρητά το `domain`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: [
+			"auth.example1.com",
+			"auth.example2.com",
+		],
+		protocol: "https",
+	},
+	advanced: {
+		crossSubDomainCookies: {
+			enabled: true,
+		},
+	},
+})
+```
+
+Αν θέλετε αντί γι' αυτό να επιβάλετε ένα κοινό γονικό domain, ορίστε το απευθείας:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: ["auth.example1.com", "auth.example2.com"],
+		protocol: "https",
+	},
+	advanced: {
+		crossSubDomainCookies: {
+			enabled: true,
+			domain: ".example.com",
+		},
+	},
+})
+```
+
+Για την πλήρη συμπεριφορά των cookies, δείτε τα [Cookies](/docs/concepts/cookies#cross-subdomain-cookies).
+
+## Μοντέλο ασφάλειας \[#security-model]
+
+Το δυναμικό base URL χρησιμοποιεί μοντέλο λίστας επιτρεπόμενων:
+
+1. Γίνονται δεκτοί μόνο οι hosts που αναφέρονται στο `allowedHosts`
+2. Οι κεφαλίδες `x-forwarded-host` και `host` καθαρίζονται και ελέγχονται πριν χρησιμοποιηθούν
+3. Οι άγνωστοι hosts προκαλούν σφάλμα, εκτός αν δώσετε `fallback`
+4. Τα `allowedHosts` προστίθενται αυτόματα στα [`trustedOrigins`](/docs/reference/options#trustedorigins) (οι καταχωρίσεις localhost παίρνουν και `http` και `https`)
+
+Έτσι η υποστήριξη πολλαπλών domains παραμένει ρητή, αντί να βασίζεται σε αυθαίρετες κεφαλίδες ή σε συμπεριφορά που εξαρτάται από την πλατφόρμα.
+
+## Αναφορά \[#reference]
+
+Για την ακριβή μορφή της επιλογής και τη συμπεριφορά κάθε ιδιότητας, δείτε το [`baseURL` στην αναφορά επιλογών](/docs/reference/options#baseurl).

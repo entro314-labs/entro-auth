@@ -1,0 +1,156 @@
+---
+icon: guidesDynamicBaseURL
+title: Dynamiczny base URL
+description: Skonfiguruj Entro Auth dla wdrożeń preview, wielu domen i ustalania URL osobno dla każdego żądania.
+---
+
+Używaj dynamicznego base URL, gdy twoja aplikacja jest serwowana pod więcej niż jedną nazwą hosta, na przykład:
+
+* własne domeny, takie jak `myapp.com` i `www.myapp.com`
+* wdrożenia preview, takie jak `my-app-abc123.vercel.app`
+* środowiska dla gałęzi, takie jak `feature-branch.myapp.com`
+
+Sama konfiguracja znajduje się w [opcji `baseURL`](/docs/reference/options#baseurl). Ten przewodnik pokazuje, kiedy jej używać i jak bezpiecznie ją zorganizować.
+
+## Podstawowa konfiguracja \[#basic-setup]
+
+Skonfiguruj `baseURL` jako obiekt z listą dozwolonych hostów `allowedHosts`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: [
+			"myapp.com",
+			"www.myapp.com",
+			"*.vercel.app",
+		],
+	},
+})
+```
+
+Gdy przychodzi żądanie, Entro Auth odczytuje host z nagłówka `x-forwarded-host`, nagłówka `host` lub z URL żądania (w tej kolejności), sprawdza go względem `allowedHosts` i na podstawie dopasowanej wartości buduje base URL dla tego żądania.
+
+## Typowe wzorce wdrożeń \[#common-deployment-patterns]
+
+### Wdrożenie na Vercel \[#vercel-deployment]
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: [
+			"myapp.com",
+			"www.myapp.com",
+			"*.vercel.app",
+		],
+	},
+})
+```
+
+### Środowisko deweloperskie + produkcja \[#development--production]
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: [
+			"localhost:3000",
+			"localhost:5173",
+			"myapp.com",
+			"*.vercel.app",
+		],
+		protocol: process.env.NODE_ENV === "development" ? "http" : "https",
+	},
+})
+```
+
+### Wiele domen produkcyjnych \[#multiple-production-domains]
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: [
+			"myapp.com",
+			"myapp.co.uk",
+			"myapp.eu",
+		],
+		protocol: "https",
+	},
+})
+```
+
+## Wybór wartości zastępczej \[#choosing-a-fallback]
+
+Domyślnie Entro Auth zgłasza błąd, jeśli host żądania nie pasuje do `allowedHosts`. Zwykle to bezpieczniejsze ustawienie domyślne, ponieważ od razu ujawnia błędy w konfiguracji proxy lub wdrożenia.
+
+Jeśli potrzebujesz wartości zastępczej (fallback), ustaw ją jawnie:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: ["myapp.com", "*.vercel.app"],
+		fallback: "https://myapp.com",
+	},
+})
+```
+
+Używaj jej tylko wtedy, gdy powrót do kanonicznej domeny jest wyraźnie lepszy niż odrzucenie żądania.
+
+## Pliki cookie w subdomenach \[#cookies-across-subdomains]
+
+Jeśli chcesz współdzielić pliki cookie między subdomenami, możesz włączyć `crossSubDomainCookies`, nadal korzystając z dynamicznego base URL. Entro Auth wyznaczy domenę plików cookie na podstawie ustalonego hosta, chyba że jawnie ustawisz `domain`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: [
+			"auth.example1.com",
+			"auth.example2.com",
+		],
+		protocol: "https",
+	},
+	advanced: {
+		crossSubDomainCookies: {
+			enabled: true,
+		},
+	},
+})
+```
+
+Jeśli zamiast tego chcesz wymusić wspólną domenę nadrzędną, ustaw ją bezpośrednio:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+
+export const auth = entroAuth({
+	baseURL: {
+		allowedHosts: ["auth.example1.com", "auth.example2.com"],
+		protocol: "https",
+	},
+	advanced: {
+		crossSubDomainCookies: {
+			enabled: true,
+			domain: ".example.com",
+		},
+	},
+})
+```
+
+Pełny opis działania plików cookie znajdziesz na stronie [Pliki cookie](/docs/concepts/cookies#cross-subdomain-cookies).
+
+## Model bezpieczeństwa \[#security-model]
+
+Dynamiczny base URL opiera się na liście dozwolonych:
+
+1. Akceptowane są tylko hosty wymienione w `allowedHosts`
+2. Nagłówki `x-forwarded-host` i `host` są oczyszczane i walidowane przed użyciem
+3. Nieznany host powoduje błąd, chyba że podasz `fallback`
+4. Hosty z `allowedHosts` są automatycznie dodawane do [`trustedOrigins`](/docs/reference/options#trustedorigins) (wpisy localhost dostają zarówno `http`, jak i `https`)
+
+Dzięki temu obsługa wielu domen pozostaje jawna i nie polega na dowolnych nagłówkach ani na zachowaniu specyficznym dla platformy.
+
+## Dokumentacja referencyjna \[#reference]
+
+Dokładny kształt opcji i działanie poszczególnych właściwości opisuje [`baseURL` w dokumentacji referencyjnej opcji](/docs/reference/options#baseurl).

@@ -1,0 +1,205 @@
+---
+icon: guidesOptimizingForPerformance
+sidebarTitle: "Optymalizacja wydajności"
+title: Optymalizacja wydajności
+description: Przewodnik po optymalizacji wydajności aplikacji z Entro Auth.
+---
+
+W tym przewodniku omówimy kilka sposobów na to, by twoja aplikacja z Entro Auth działała wydajniej.
+
+## Buforowanie \[#caching]
+
+Buforowanie (caching) to skuteczna technika, która może znacząco poprawić wydajność aplikacji z Entro Auth: ogranicza liczbę zapytań do bazy danych i skraca czas odpowiedzi.
+
+### Cookie cache \[#cookie-cache]
+
+Odpytywanie bazy danych przy każdym wywołaniu `useSession` lub `getSession` nie jest idealne, zwłaszcza gdy sesje rzadko się zmieniają. Cookie cache rozwiązuje ten problem, przechowując dane sesji w krótkotrwałym, podpisanym pliku cookie, podobnie jak tokeny dostępu JWT używane razem z refresh tokenami.
+
+Aby włączyć cookie cache, wystarczy ustawić `session.cookieCache` w konfiguracji auth:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  session: {
+    cookieCache: {
+      enabled: true,
+      maxAge: 5 * 60, // Cache duration in seconds
+    },
+  },
+});
+```
+
+Więcej o [cookie cache](/docs/concepts/session-management#cookie-cache) przeczytasz w dokumentacji sesji.
+
+### Buforowanie we frameworkach \[#framework-caching]
+
+Oto przykłady buforowania w różnych frameworkach i środowiskach:
+
+<Tabs items={["Next", "react-router", "SolidStart", "TanStack Query"]}>
+  <Tab value="Next">
+    Od Next v15 możesz użyć dyrektywy `"use cache"`, aby buforować odpowiedź funkcji serwerowej.
+
+    ```ts
+    export async function getUsers() {
+        'use cache' // [!code highlight]
+        const { users } = await auth.api.listUsers();
+        return users
+    }
+    ```
+
+    Więcej o <Link href="https://nextjs.org/docs/app/api-reference/directives/use-cache">dyrektywie use cache w NextJS</Link>.
+  </Tab>
+
+  <Tab value="react-router">
+    W React Router v7 do buforowania odpowiedzi używasz nagłówków HTTP `Cache-Control` w funkcji loader. Musisz też wyeksportować funkcję headers, która wyśle te nagłówki. Oto przykład:
+
+    ```ts
+    import { data } from 'react-router';
+    import type { Route } from './+types/your-route-name';
+
+    export const loader = async ({ request }: Route.LoaderArgs) => {
+      const { users } = await auth.api.listUsers();
+      
+      return data(users, {
+        headers: {
+          'Cache-Control': 'max-age=3600', // Cache for 1 hour
+        },
+      });
+    };
+
+    export function headers({ loaderHeaders }: Route.HeadersArgs) {
+      return loaderHeaders;
+    }
+    ```
+  </Tab>
+
+  <Tab value="SolidStart">
+    W SolidStart możesz buforować dane za pomocą funkcji `query`. Oto przykład:
+
+    ```tsx
+    const getUsers = query(
+        async () => (await auth.api.listUsers()).users,
+        "getUsers"
+    );
+    ```
+
+    Więcej o <Link href="https://docs.solidjs.com/solid-router/reference/data-apis/query">funkcji `query`</Link> w SolidStart.
+  </Tab>
+
+  <Tab value="TanStack Query">
+    W TanStack Query możesz buforować dane za pomocą hooka `useQuery`. Oto przykład:
+
+    ```ts
+    import { useQuery } from '@tanstack/react-query';
+
+    const fetchUsers = async () => {
+        const { users } = await auth.api.listUsers();
+        return users;
+    };
+
+    export default function Users() {
+        const { data: users, isLoading } = useQuery('users', fetchUsers, {
+            staleTime: 1000 * 60 * 15, // Cache for 15 minutes
+        });
+
+        if (isLoading) return <div>Loading...</div>;
+
+        return (
+            <ul>
+                {users.map(user => (
+                    <li key={user.id}>{user.name}</li>
+                ))}
+            </ul>
+        );
+    }
+    ```
+
+    Więcej o <Link href="https://tanstack.com/query">TanStack Query</Link>.
+  </Tab>
+</Tabs>
+
+## Zadania w tle \[#background-tasks]
+
+Na platformach serverless (Vercel, Cloudflare Workers) możesz skrócić czas odpowiedzi, odkładając mniej istotną pracę (czyszczenie, analitykę, aktualizacje limitów żądań, wysyłkę e-maili) na moment po wysłaniu odpowiedzi. Skonfiguruj [`advanced.backgroundTasks`](/docs/reference/options#backgroundtasks) i używaj w hookach `ctx.context.runInBackground` lub `ctx.context.runInBackgroundOrAwait`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+import { waitUntil } from "@vercel/functions";
+
+export const auth = entroAuth({
+  advanced: {
+    backgroundTasks: { handler: waitUntil },
+  },
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/sign-up/email") {
+        ctx.context.runInBackground(logSignUp(ctx.context.newSession?.user.id));
+      }
+    }),
+  },
+});
+```
+
+Więcej przykładów znajdziesz w [dokumentacji kontekstu](/docs/concepts/hooks#runinbackground).
+
+## Optymalizacje SSR \[#ssr-optimizations]
+
+Jeśli używasz frameworka, który obsługuje renderowanie po stronie serwera, zwykle najlepiej jest pobrać sesję użytkownika z wyprzedzeniem na serwerze i użyć jej na kliencie jako wartości zastępczej (fallback).
+
+```ts
+const session = await auth.api.getSession({
+  headers: await headers(),
+});
+//then pass the session to the client
+```
+
+## Optymalizacje bazy danych \[#database-optimizations]
+
+Optymalizacja wydajności bazy danych jest kluczowa, aby w pełni wykorzystać Entro Auth.
+
+#### Zalecane pola do indeksowania \[#recommended-fields-to-index]
+
+| Tabela        | Pola                       | Wtyczka      |
+| ------------- | -------------------------- | ------------ |
+| users         | `email`                    |              |
+| accounts      | `userId`                   |              |
+| sessions      | `userId`, `token`          |              |
+| verifications | `identifier`               |              |
+| invitations   | `email`, `organizationId`  | organization |
+| members       | `userId`, `organizationId` | organization |
+| organizations | `slug`                     | organization |
+| passkey       | `userId`                   | passkey      |
+| twoFactor     | `secret`                   | twoFactor    |
+
+<Callout>
+  Planujemy w przyszłości dodać obsługę indeksów do naszego narzędzia do generowania schematu.
+</Callout>
+
+## Optymalizacja rozmiaru bundla \[#bundle-size-optimization]
+
+Jeśli używasz adaptera ORM, takiego jak Drizzle, możesz zmniejszyć rozmiar bundla, importując `@entro314labs/entro-auth/minimal` zamiast `@entro314labs/entro-auth`. Ta wersja nie zawiera Kysely, który jest potrzebny tylko przy bezpośrednich połączeniach z bazą danych.
+
+### Użycie \[#usage]
+
+Po prostu importuj z `@entro314labs/entro-auth/minimal` zamiast z `@entro314labs/entro-auth`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth/minimal"; // [!code highlight]
+import { drizzleAdapter } from "@entro314labs/entro-auth/adapters/drizzle";
+import { db } from "./database";
+
+export const auth = entroAuth({
+  database: drizzleAdapter(db, {
+    provider: "pg", // or "mysql", "sqlite"
+  }),
+});
+```
+
+<Callout type="warning">
+  **Ograniczenia:**
+
+  * Bezpośrednie połączenia z bazą danych nie są obsługiwane (musisz użyć adaptera)
+  * Wbudowane migracje nie są obsługiwane. Użyj zewnętrznych narzędzi do migracji (albo `@entro314labs/entro-auth`, jeśli potrzebujesz wbudowanej obsługi migracji)
+</Callout>

@@ -1,0 +1,251 @@
+---
+icon: guidesYourFirstPlugin
+sidebarTitle: "Tworzenie pierwszej wtyczki"
+title: Tworzenie pierwszej wtyczki
+description: Przewodnik krok po kroku po tworzeniu pierwszej wtyczki Entro Auth.
+---
+
+W tym przewodniku przeprowadzimy cię krok po kroku przez tworzenie pierwszej wtyczki Entro Auth.
+
+<Callout type="warn">
+  Ten przewodnik zakłada, że masz już <Link href="/docs/installation">skonfigurowane podstawy</Link> Entro Auth i chcesz utworzyć swoją pierwszą wtyczkę.
+</Callout>
+
+<Steps>
+  <Step>
+    ## Zaplanuj swój pomysł \[#plan-your-idea]
+
+    Zanim zaczniesz, musisz wiedzieć, jaką wtyczkę chcesz utworzyć.
+
+    W tym przewodniku utworzymy **wtyczkę urodzinową** (birthday plugin), która przechowuje daty urodzenia użytkowników.
+  </Step>
+
+  <Step>
+    ## Najpierw wtyczka serwerowa \[#server-plugin-first]
+
+    Wtyczki Entro Auth działają w parach: <Link href="/docs/concepts/plugins#create-a-server-plugin">wtyczka serwerowa</Link> i <Link href="/docs/concepts/plugins#creating-a-client-plugin">wtyczka klienta</Link>.
+    Wtyczka serwerowa stanowi fundament twojego systemu uwierzytelniania, a wtyczka klienta udostępnia wygodne API frontendowe do komunikacji z twoją implementacją po stronie serwera.
+
+    <Callout>
+      Więcej o wtyczkach serwerowych i klienckich przeczytasz w naszej <Link href="/docs/concepts/plugins#creating-a-plugin">dokumentacji</Link>.
+    </Callout>
+
+    ### Utwórz wtyczkę serwerową \[#creating-the-server-plugin]
+
+    Znajdź odpowiednie miejsce na folder wtyczki urodzinowej i utwórz w nim plik `index.ts`.
+
+    <Files>
+      <Folder name="birthday-plugin" defaultOpen>
+        <File name="index.ts" />
+      </Folder>
+    </Files>
+
+    W pliku `index.ts` wyeksportujemy funkcję, która reprezentuje naszą wtyczkę serwerową.
+    To właśnie ją dodamy później do listy wtyczek w pliku `auth.ts`.
+
+    ```ts title="index.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+
+    export const birthdayPlugin = () =>
+      ({
+        id: "birthdayPlugin",
+      } satisfies EntroAuthPlugin);
+
+    ```
+
+    Choć jeszcze nic nie robi, formalnie masz już swoją pierwszą wtyczkę. Gratulacje! 🎉
+
+    <Callout type="info">
+      Publikujesz wtyczkę wielokrotnego użytku? <Link href="/docs/concepts/plugins#register-a-plugin-type">Zarejestruj jej typ serwerowy</Link>, aby `getPlugin()` mogło wywnioskować jej dokładny typ zwracany.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Zdefiniuj schemat \[#defining-a-schema]
+
+    Aby zapisać datę urodzenia każdego użytkownika, musimy utworzyć schemat na bazie modelu `user`.
+
+    Schemat zdefiniowany w tym miejscu pozwala też <Link href="/docs/concepts/cli">CLI Entro Auth</Link> wygenerować schematy potrzebne do aktualizacji bazy danych.
+
+    <Callout type="info">
+      Więcej o <Link href="/docs/concepts/plugins#schema">schematach wtyczek dowiesz się tutaj</Link>.
+    </Callout>
+
+    ```ts title="index.ts"
+    //...
+    export const birthdayPlugin = () =>
+      ({
+        id: "birthdayPlugin",
+        schema: {// [!code highlight]
+          user: {// [!code highlight]
+            fields: {// [!code highlight]
+              birthday: {// [!code highlight]
+                type: "date", // string, number, boolean, date // [!code highlight]
+                required: true, // if the field should be required on a new record. (default: false) // [!code highlight]
+                unique: false, // if the field should be unique. (default: false) // [!code highlight]
+              },// [!code highlight]
+            },// [!code highlight]
+          },// [!code highlight]
+        },
+      } satisfies EntroAuthPlugin);
+    ```
+  </Step>
+
+  <Step>
+    ### Logika autoryzacji \[#authorization-logic]
+
+    Na potrzeby tego przykładu skonfigurujemy logikę uwierzytelniania, która sprawdza, czy rejestrujący się użytkownik ma więcej niż 5 lat.
+    Ten sam mechanizm możesz jednak zastosować na przykład do sprawdzania, czy użytkownik zaakceptował regulamin (TOS), albo do czegoś podobnego.
+
+    W tym celu użyjemy <Link href="/docs/concepts/plugins#hooks">hooków</Link>, które pozwalają uruchomić kod przed (`before`) lub po (`after`) wykonaniu akcji.
+
+    ```ts title="index.ts"
+    export const birthdayPlugin = () => ({
+        //...
+        // In our case, we want to write authorization logic,
+        // meaning we want to intercept it `before` hand.
+        hooks: {
+          before: [
+            {
+              matcher: (context) => /* ... */,
+              handler: createAuthMiddleware(async (ctx) => {
+                //...
+              }),
+            },
+          ],
+        },
+    } satisfies EntroAuthPlugin)
+    ```
+
+    W naszym przypadku chcemy dopasować każde żądanie kierowane na ścieżkę rejestracji:
+
+    ```ts title="Before hook"
+    {
+      matcher: (context) => context.path.startsWith("/sign-up/email"),
+      //...
+    }
+    ```
+
+    Jako logikę napiszemy poniższy kod, który sprawdza, czy data urodzenia użytkownika oznacza, że ma on więcej niż 5 lat.
+
+    ```ts title="Imports"
+    import { createAuthMiddleware, APIError } from "@entro314labs/entro-auth/api";
+    ```
+
+    ```ts title="Before hook"
+    {
+      //...
+      handler: createAuthMiddleware(async (ctx) => {
+        const { birthday } = ctx.body;
+        if(!(birthday instanceof Date)) {
+          throw new APIError("BAD_REQUEST", { message: "Birthday must be of type Date." });
+        }
+
+        const today = new Date();
+        const fiveYearsAgo = new Date(today.setFullYear(today.getFullYear() - 5));
+
+        if(birthday >= fiveYearsAgo) {
+          throw new APIError("BAD_REQUEST", { message: "User must be above 5 years old." });
+        }
+
+        return { context: ctx };
+      }),
+    }
+    ```
+
+    **Autoryzowano!** 🔒
+
+    Mamy już kod, który dopuszcza tylko użytkowników powyżej 5 lat!
+  </Step>
+
+  <Step>
+    ## Wtyczka klienta \[#client-plugin]
+
+    Jesteśmy blisko mety! 🏁
+
+    Skoro mamy już wtyczkę serwerową, kolejnym krokiem jest przygotowanie wtyczki klienta.
+    Ta wtyczka nie udostępnia wielu frontendowych API, więc nie ma tu dużo do zrobienia!
+
+    Najpierw utwórz plik `client.ts`:
+
+    <Files>
+      <Folder name="birthday-plugin" defaultOpen>
+        <File name="index.ts" />
+
+        <File name="client.ts" />
+      </Folder>
+    </Files>
+
+    Następnie dodaj poniższy kod:
+
+    ```ts title="client.ts"
+    import type { EntroAuthClientPlugin } from "@entro314labs/entro-auth/client";
+    import type { birthdayPlugin } from "./index"; // make sure to import the server plugin as a type // [!code highlight]
+
+    type BirthdayPlugin = typeof birthdayPlugin;
+
+    export const birthdayClientPlugin = () => {
+      return {
+        id: "birthdayPlugin",
+        $InferServerPlugin: {} as ReturnType<BirthdayPlugin>,
+      } satisfies EntroAuthClientPlugin;
+    };
+    ```
+
+    Dzięki temu wtyczka klienta może wnioskować typy zdefiniowane przez schemat we wtyczce serwerowej.
+
+    I to wszystko! Tyle wystarczy, by przygotować kliencką wtyczkę urodzinową. 🎂
+  </Step>
+
+  <Step>
+    ## Zainicjuj swoją wtyczkę! \[#initiate-your-plugin]
+
+    Obie wtyczki, `client` i `server`, są gotowe. Ostatni krok to zaimportowanie ich odpowiednio do plików `auth-client.ts` i `server.ts`, aby zainicjować wtyczkę.
+
+    ### Inicjalizacja na serwerze \[#server-initiation]
+
+    ```ts title="server.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { birthdayPlugin } from "./birthday-plugin";// [!code highlight]
+     
+    export const auth = entroAuth({
+        plugins: [
+          birthdayPlugin(),// [!code highlight]
+        ]
+    });
+    ```
+
+    ### Inicjalizacja na kliencie \[#client-initiation]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { birthdayClientPlugin } from "./birthday-plugin/client";// [!code highlight]
+     
+    const authClient = createAuthClient({
+        plugins: [
+          birthdayClientPlugin()// [!code highlight]
+        ]
+    });
+    ```
+
+    ### No tak, schematy! \[#oh-yeah-the-schemas]
+
+    Nie zapomnij dodać pola `birthday` do modelu tabeli `user`!
+
+    Możesz też użyć <Link href="/docs/concepts/cli#generate">polecenia CLI</Link> `generate`:
+
+    ```bash
+    npx @entro314labs/entro-auth-cli@latest generate
+    ```
+  </Step>
+</Steps>
+
+## Podsumowanie \[#wrapping-up]
+
+Gratulacje! Udało ci się utworzyć swoją pierwszą wtyczkę Entro Auth.
+Gorąco polecamy zajrzeć do <Link href="/docs/concepts/plugins">dokumentacji wtyczek</Link>, aby dowiedzieć się więcej.
+
+Jeśli masz wtyczkę, którą chcesz udostępnić społeczności, daj nam znać przez
+<Link href="https://github.com/entro314-labs/entro-auth/pulls">pull request</Link>,
+a być może dodamy ją do listy <Link href="/docs/plugins/community-plugins">wtyczek społeczności</Link>!
