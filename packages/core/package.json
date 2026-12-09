@@ -202,7 +202,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261207.1",
+    "@cloudflare/workers-types": "^5.20261208.1",
     "@entro314labs/entro-auth-call": "workspace:*",
     "@entro314labs/entro-auth-fetch": "workspace:*",
     "@opentelemetry/api": "^1.10.0",

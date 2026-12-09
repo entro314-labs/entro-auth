@@ -530,7 +530,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "catalog:react19",
     "@types/react-dom": "catalog:react19",
-    "botid": "^1.5.14",
+    "botid": "^1.5.15",
     "happy-dom": "^21.0.4",
     "msw": "^3.0.10",
     "next": "^16.5.1",
