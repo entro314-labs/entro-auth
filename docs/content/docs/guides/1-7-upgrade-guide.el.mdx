@@ -101,7 +101,7 @@ SELECT "providerId", "accountId", count(*) FROM account GROUP BY 1, 2 HAVING cou
   <Step>
     #### Χαλάρωση του περιορισμού \[#relax-the-constraint]
 
-    Σταματήστε προσωρινά τον έλεγχο ταυτότητας και τις εγγραφές στο παρασκήνιο κατά την αλλαγή (cutover), ώστε κανένα instance να μη γράφει λογαριασμούς όσο λείπει το ευρετήριο. Αφαιρέστε το ευρετήριο του issuer και μετά κάντε τη στήλη nullable ή αφαιρέστε την.
+    Σταματήστε προσωρινά τον έλεγχο ταυτότητας και τις εγγραφές στο παρασκήνιο κατά την αλλαγή συστήματος (cutover), ώστε κανένα instance να μη γράφει λογαριασμούς όσο λείπει το ευρετήριο. Αφαιρέστε το ευρετήριο του issuer και μετά κάντε τη στήλη nullable ή αφαιρέστε την.
 
     <Callout type="warn">
       Αφαιρέστε το ευρετήριο πριν από τη στήλη. Η MySQL διατηρεί ένα ευρετήριο του οποίου η στήλη εξαφανίζεται και το ξαναχτίζει στις υπόλοιπες στήλες, μετατρέποντας το σύνθετο μοναδικό ευρετήριο σε περιορισμό μοναδικότητας μόνο στο `accountId`. Αυτό απορρίπτει έναν χρήστη που έχει το ίδιο account ID σε δύο παρόχους.
@@ -218,9 +218,9 @@ SELECT "providerId", "accountId", count(*) FROM account GROUP BY 1, 2 HAVING cou
 * Αφαιρέστε τα `issuer` και `requireIssuerValidation`· η επικύρωση του εκδότη γίνεται πλέον αυτόματα.
 * Τα `authorizationUrlParams` και `tokenUrlParams` δέχονται πλέον μόνο απλά αντικείμενα με τιμές συμβολοσειράς.
 
-### Τα identity tokens περνούν από έναν μόνο verifier \[#identity-tokens-go-through-one-verifier]
+### Τα identity tokens περνούν από έναν μόνο επαληθευτή (verifier) \[#identity-tokens-go-through-one-verifier]
 
-Μέχρι τώρα κάθε πάροχος επαλήθευε τα δικά του identity tokens. Τώρα υπάρχει ένας verifier, και κάθε πάροχος δηλώνει μια διαμόρφωση `idToken`: κλειδιά, εκδότη (issuer) και audience.
+Μέχρι τώρα κάθε πάροχος επαλήθευε τα δικά του identity tokens. Τώρα υπάρχει ένας επαληθευτής, και κάθε πάροχος δηλώνει μια διαμόρφωση `idToken`: κλειδιά, εκδότη (issuer) και audience.
 
 **Τι πρέπει να κάνετε:** ένας προσαρμοσμένος πάροχος πρέπει να αντικαταστήσει τη μέθοδο `verifyIdToken` με μια διαμόρφωση `idToken`. Το PayPal δεν δέχεται πλέον σύνδεση με identity token· χρησιμοποιεί στη θέση του το access token του. Αλλάξτε τη σύνδεση PayPal με identity token στη ροή ανακατεύθυνσης. Οι επιλογές των ενσωματωμένων παρόχων δεν αλλάζουν.
 
@@ -306,7 +306,7 @@ const cookie = await authClient.getCookie();
 4. Αφαιρέστε τις διπλές γραμμές `oauthClientResource` για τα ίδια `clientId` και `resourceId` πριν προσθέσετε το σύνθετο μοναδικό ευρετήριο.
 5. Αφαιρέστε τις στήλες `type` και `public`, που έχουν καταργηθεί, μετά τη συμπλήρωση των δεδομένων (backfill).
 
-Αντικαταστήστε τις σκέτες λίστες (arrays) JWK στη διαμόρφωση των clients και στα payloads καταχώρισης με αντικείμενα JWK Set: το `jwks: [key]` γίνεται `jwks: { keys: [key] }`. Αφαιρέστε την επιλογή `oauthProvider.silenceWarnings`.
+Αντικαταστήστε τα σκέτα arrays JWK στη διαμόρφωση των clients και στα payloads καταχώρισης με αντικείμενα JWK Set: το `jwks: [key]` γίνεται `jwks: { keys: [key] }`. Αφαιρέστε την επιλογή `oauthProvider.silenceWarnings`.
 
 ### Οι προστατευμένοι πόροι αντικαθιστούν τη λίστα audiences \[#protected-resources-replace-the-audience-list]
 
