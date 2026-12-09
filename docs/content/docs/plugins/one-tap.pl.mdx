@@ -1,0 +1,289 @@
+---
+icon: pluginsOneTap
+title: One Tap
+description: Wtyczka One Tap dla Entro Auth
+---
+
+Wtyczka One Tap pozwala użytkownikom logować się jednym dotknięciem przez API Google One Tap. Wtyczka upraszcza integrację One Tap z twoją aplikacją i obsługuje za ciebie logikę po stronie klienta i serwera.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę serwera \[#add-the-server-plugin]
+
+    Dodaj wtyczkę One Tap do konfiguracji auth:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { oneTap } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            oneTap({
+              clientId: process.env.GOOGLE_CLIENT_ID as string, // [!code highlight]
+            }),
+        ]
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    Dodaj wtyczkę klienta i określ, dokąd użytkownik ma zostać przekierowany po zalogowaniu lub gdy potrzebna jest dodatkowa weryfikacja (np. 2FA).
+
+    ```ts
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { oneTapClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+      plugins: [
+        oneTapClient({
+          clientId: "YOUR_CLIENT_ID",
+          // Optional client configuration:
+          autoSelect: false,
+          cancelOnTapOutside: true,
+          context: "signin",
+          additionalOptions: {
+            // Any extra options for the Google initialize method
+          },
+          // Configure prompt behavior and exponential backoff:
+          promptOptions: {
+            baseDelay: 1000,   // Base delay in ms (default: 1000)
+            maxAttempts: 5     // Maximum number of attempts before triggering onPromptNotification (default: 5)
+          }
+        })
+      ]
+    });
+    ```
+  </Step>
+</Steps>
+
+### Użycie \[#usage]
+
+#### Tryb okna (domyślny) \[#prompt-mode-default]
+
+Aby wyświetlić okno One Tap, wywołaj metodę oneTap w kliencie auth:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+await authClient.oneTap(); // [!code highlight]
+```
+
+#### Tryb przycisku \[#button-mode]
+
+Aby zamiast automatycznego okna wyrenderować przycisk „Sign In with Google”, użyj opcji `button`:
+
+<Tabs items={["Vanilla JS", "React Ref"]}>
+  <Tab value="Vanilla JS">
+    ```tsx
+    // In your component
+    <div id="google-signin-button"></div>
+
+    // Call oneTap with button configuration
+    await authClient.oneTap({
+      button: {
+        container: "#google-signin-button", // CSS selector or HTMLElement
+        config: {
+          theme: "outline",
+          size: "large",
+          type: "standard",
+          text: "signin_with"
+        }
+      }
+    });
+    ```
+  </Tab>
+
+  <Tab value="React Ref">
+    ```tsx
+    import { useEffect, useRef } from "react";
+
+    function SignInButton() {
+      const buttonRef = useRef<HTMLDivElement>(null);
+
+      useEffect(() => {
+        if (buttonRef.current) {
+          authClient.oneTap({
+            button: {
+              container: buttonRef.current,
+              config: {
+                theme: "filled_blue",
+                size: "large"
+              }
+            }
+          });
+        }
+      }, []);
+
+      return <div ref={buttonRef}></div>;
+    }
+    ```
+  </Tab>
+</Tabs>
+
+##### Wybór konta przez FedCM \[#fedcm-account-chooser]
+
+Domyślnie kliknięcie przycisku otwiera wyskakujące okno logowania Google. Ustaw `fedCM: true`, aby zamiast tego otworzyć nad twoją stroną własne okno wyboru konta przeglądarki, bez nowego okna. To [przepływ przycisku FedCM](https://developers.google.com/identity/gsi/web/guides/fedcm-migration) Google:
+
+```ts
+await authClient.oneTap({
+  button: {
+    container: "#google-signin-button",
+    fedCM: true, // [!code highlight]
+  },
+});
+```
+
+Przy `autoSelect: true` powracający użytkownik, który jest zalogowany w Google, zostaje zalogowany bez wyświetlania okna wyboru konta.
+
+Przepływ przycisku FedCM działa w Chrome 125+ na komputerach i Chrome 128+ na Androidzie. Inne przeglądarki otwierają wyskakujące okno, więc nie musisz samodzielnie wykrywać obsługi.
+
+### Dostosowywanie przekierowania \[#customizing-redirect-behavior]
+
+Domyślnie po udanym logowaniu wtyczka wykonuje pełne przekierowanie (hard redirect) użytkownika na `/`. Możesz to zmienić w następujący sposób:
+
+#### Unikanie pełnego przekierowania \[#avoiding-a-hard-redirect]
+
+Przekaż fetchOptions z callbackiem onSuccess, aby obsłużyć odpowiedź logowania bez przeładowania strony:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+await authClient.oneTap({
+  fetchOptions: {
+    onSuccess: () => {
+      // For example, use a router to navigate without a full reload:
+      router.push("/dashboard");
+    }
+  }
+});
+```
+
+#### Własny adres callback \[#specifying-a-custom-callback-url]
+
+Aby po logowaniu wykonać pełne przekierowanie na inną stronę, użyj opcji callbackURL:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+await authClient.oneTap({
+  callbackURL: "/dashboard"
+});
+```
+
+#### Obsługa zamknięcia okna z wykładniczym wydłużaniem odstępów \[#handling-prompt-dismissals-with-exponential-backoff]
+
+Jeśli okno zostanie zamknięte bez zalogowania, wtyczka ponownie wyświetla okno One Tap, wydłużając odstępy wykładniczo (exponential backoff) zgodnie ze skonfigurowanymi promptOptions. Okno, które twoja aplikacja zamyka przez `google.accounts.id.cancel()`, nie jest wyświetlane ponownie.
+
+Pominięte okno nie jest wyświetlane ponownie. Google nie podaje, dlaczego okno zostało pominięte, a po zamknięciu go przez użytkownika wstrzymuje je na okres karencji, którego ponowne próby nie skrócą.
+
+Aby śledzić te momenty, wtyczka przekazuje do `prompt()` Google listener, więc Google Identity Services zapisuje w logach ostrzeżenie o migracji do FedCM dotyczące metod statusu interfejsu okna. Google zapisuje je dla każdego listenera, nawet takiego, który nie wywołuje żadnej z tych metod. Przy FedCM wtyczka wywołuje tylko metody, które FedCM obsługuje, więc możesz zignorować to ostrzeżenie.
+
+Gdy okno zostanie pominięte albo zostanie osiągnięta maksymalna liczba prób bez udanego logowania, możesz użyć callbacku onPromptNotification, aby otrzymać powiadomienie i wyrenderować alternatywny interfejs (np. tradycyjny przycisk Google Sign-In), dzięki któremu użytkownicy mogą ręcznie rozpocząć proces od nowa:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+await authClient.oneTap({
+  onPromptNotification: (notification) => {
+    console.warn("Prompt was dismissed or skipped. Consider displaying an alternative sign-in option.", notification);
+    // Render your alternative UI here
+  }
+});
+```
+
+### Opcje klienta \[#client-options]
+
+* `clientId`: client ID dla twojego API Google One Tap.
+* `autoSelect`: automatycznie wybiera konto, jeśli użytkownik jest już zalogowany. Domyślnie false.
+* `cancelOnTapOutside`: zamyka okno One Tap, gdy użytkownik dotknie poza nim. Przy aktywnym FedCM ta opcja może nie działać, ponieważ zamykaniem okna zarządza przeglądarka. Domyślnie true.
+* `uxMode`: tryb przepływu Google One Tap. Może to być „popup” lub „redirect”. Domyślnie „popup”.
+* `context`: kontekst, w którym ma być używane API One Tap. Może to być „signin”, „signup” lub „use”. Domyślnie „signin”.
+* `additionalOptions`: dodatkowe opcje przekazywane do metody initialize Google zgodnie z [dokumentacją Google Identity Services](https://developers.google.com/identity/gsi/web/reference/js-reference#google.accounts.id.prompt). Ustawiony tu `nonce` jest ignorowany; klient używa nonce wydanego przez serwer. Zobacz [Nonce](#nonce).
+* `promptOptions`: konfiguracja zachowania okna i wykładniczego wydłużania odstępów:
+  * `baseDelay`: bazowe opóźnienie ponownych prób w milisekundach. Domyślnie 1000.
+  * `maxAttempts`: maksymalna liczba prób wyświetlenia okna przed wywołaniem callbacku `onPromptNotification`. Domyślnie 5.
+  * `fedCM`: gdy jest włączona, przy wylogowaniu wywołuje [`navigator.credentials.preventSilentAccess()`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/preventSilentAccess), aby wyczyścić stan danych uwierzytelniających FedCM w przeglądarce. Samym FedCM zarządza biblioteka Google Identity Services i nie da się go wyłączyć. Domyślnie true.
+
+### Opcje trybu przycisku \[#button-mode-options]
+
+W trybie przycisku przekaż do akcji `oneTap` obiekt `button` z następującymi właściwościami:
+
+* `container`: element HTML lub selektor CSS, w którym ma zostać wyrenderowany przycisk (wymagane)
+* `config`: opcje konfiguracji przycisku (opcjonalne):
+  * `type`: typ przycisku – `"standard"` (domyślnie) lub `"icon"` (tylko ikona)
+  * `theme`: motyw przycisku – `"outline"` (domyślnie), `"filled_blue"` lub `"filled_black"`
+  * `size`: rozmiar przycisku – `"large"` (domyślnie), `"medium"` lub `"small"`
+  * `text`: tekst przycisku – `"signin_with"` (domyślnie), `"signup_with"`, `"continue_with"` lub `"signin"`
+  * `shape`: kształt przycisku – `"rectangular"` (domyślnie), `"pill"`, `"circle"` lub `"square"`
+  * `logo_alignment`: wyrównanie logo Google – `"left"` (domyślnie) lub `"center"` (tylko dla przycisku standardowego)
+  * `width`: minimalna szerokość przycisku w pikselach (maks. 400)
+  * `locale`: wyświetla przycisk w języku o podanym kodzie (np. `"zh_CN"`)
+* `fedCM`: po kliknięciu przycisku otwiera okno wyboru konta FedCM przeglądarki zamiast wyskakującego okna Google. Zobacz [Wybór konta przez FedCM](#fedcm-account-chooser). Domyślnie false.
+
+### Opcje serwera \[#server-options]
+
+* `disableSignUp`: wyłącza rejestrację, pozwalając logować się tylko istniejącym użytkownikom. Domyślnie false.
+* `clientId`: client ID Google do weryfikacji odbiorcy (audience) ID tokenu. Wymagane, chyba że skonfigurowano `socialProviders.google.clientId`.
+
+<Callout type="info">
+  **Ograniczenie do domeny Google Workspace (`hd`)**
+
+  Callback One Tap stosuje ograniczenie domeny hostowanej z
+  `socialProviders.google.hd`, tak samo jak standardowe logowanie przez Google:
+  gdy `hd` jest ustawione na domenę, token, w którym brakuje claimu `hd`
+  lub który nie pasuje, zostaje odrzucony. Ustaw `hd: "*"`, aby dopuścić dowolną
+  domenę hostowaną Google Workspace i nadal odrzucać tokeny bez claimu `hd`.
+
+  Ta wartość jest odczytywana z `socialProviders.google`, więc ograniczenie
+  działa tylko wtedy, gdy skonfigurujesz dostawcę Google. Jeśli skonfigurujesz
+  One Tap tylko przez `oneTap({ clientId })`, bez `socialProviders.google`,
+  żadne ograniczenie domeny hostowanej nie jest stosowane. Aby ograniczyć
+  logowanie przez One Tap do domeny Workspace, skonfiguruj `socialProviders.google` z `hd`.
+</Callout>
+
+<Callout type="info">
+  **Mapowanie profilu Google na twojego użytkownika**
+
+  Gdy skonfigurowano `socialProviders.google`, One Tap tworzy użytkownika za pomocą jego `mapProfileToUser` lub `getUserInfo`, tak jak standardowe logowanie przez Google. Dodatkowe zmapowane pole, na przykład imię z `given_name`, jest zapisywane tylko wtedy, gdy jest zadeklarowane w `user.additionalFields` i nie jest oznaczone jako `input: false`. Konto jest zawsze identyfikowane przez `sub` zweryfikowanego tokenu.
+
+  Z `overrideUserInfoOnSignIn` powracający użytkownik jest aktualizowany na podstawie zmapowanego profilu przy każdym logowaniu przez One Tap.
+
+  Przy samym `oneTap({ clientId })`, bez `socialProviders.google`, One Tap używa claimów `name`, `email`, `email_verified` i `picture` z tokenu.
+</Callout>
+
+### Nonce \[#nonce]
+
+Każde logowanie przez One Tap jest powiązane z jednorazowym nonce z serwera. `authClient.oneTap()` obsługuje to za ciebie: przed każdym wyświetleniem okna i wyrenderowaniem przycisku wywołuje `POST /one-tap/nonce`, przekazuje nonce do Google i odsyła go razem z ID tokenem. Tryb przycisku pobiera nowy nonce po każdej próbie logowania oraz zanim bieżący wygaśnie.
+
+Callback przyjmuje token tylko wtedy, gdy jego claim `nonce` pasuje do nonce, który serwer wydał w ciągu ostatnich pięciu minut i który nie został jeszcze użyty:
+
+* Callback bez nonce kończy się błędem `400`.
+* Nieznany, wygasły lub już użyty nonce kończy się błędem `400 INVALID_ID_TOKEN_NONCE`.
+* Token, którego claim `nonce` różni się od nonce, jest odrzucany jako nieprawidłowy ID token.
+
+Jeśli wywołujesz `/one-tap/callback` bez dołączonego klienta, najpierw pobierz nonce i przekaż go do Google:
+
+```ts title="custom-one-tap.ts"
+const { nonce } = await fetch("/api/auth/one-tap/nonce", {
+  method: "POST",
+}).then((res) => res.json());
+
+google.accounts.id.initialize({
+  client_id: "YOUR_CLIENT_ID",
+  nonce,
+  callback: ({ credential }) =>
+    fetch("/api/auth/one-tap/callback", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ idToken: credential, nonce }),
+    }),
+});
+```
+
+### Authorized JavaScript origins \[#authorized-javascript-origins]
+
+Upewnij się, że w Google Cloud Console skonfigurowano Authorized JavaScript origins (np. [http://localhost:3000](http://localhost:3000), [https://example.com](https://example.com)) dla twojego Client ID. To wymagany krok dla API Google One Tap, które nie będzie działać poprawnie, dopóki twoje originy nie zostaną prawidłowo ustawione.

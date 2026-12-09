@@ -1,0 +1,653 @@
+---
+icon: pluginsOAuthProviderSignInFlow
+sidebarTitle: "Logowanie i zgoda"
+title: Ekrany logowania i zgody
+description: Zbuduj ekrany logowania, zgody i konta, na które przekierowuje endpoint autoryzacji.
+---
+
+Gdy klient wysyła użytkownika do `/oauth2/authorize`, Entro Auth przeprowadza go przez strony, które hostujesz: logowanie, opcjonalne kroki konta i zgodę.
+
+## Jak działa przekierowanie \[#how-the-redirect-works]
+
+Aby nikt nie mógł zmienić parametrów autoryzacji, gdy użytkownik przechodzi przez twoje strony, każde przekierowanie niesie oryginalne parametry jako podpisane zapytanie. Twoje strony odsyłają je jako `oauth_query`, a Entro Auth weryfikuje je przed wznowieniem. Zapytanie, które zostało zmienione albo wygasło, kończy się błędem `invalid_signature`. Na przykład zapytanie z innym `redirect_uri` kończy się błędem. Podpis obejmuje każdy parametr autoryzacji, także niestandardowe, i wygasa po `codeExpiresIn` (domyślnie 10 minut).
+
+Wtyczka `oauthProviderClient` dodaje `oauth_query` do żądania innego niż GET i DELETE tylko wtedy, gdy adres URL strony niesie podpisane zapytanie OAuth. Obsługuje treści w postaci obiektu JSON i danych zakodowanych jako formularz, a każdą inną treść, na przykład `FormData`, zostawia bez zmian. Jeśli wywołujesz endpointy w inny sposób albo wysyłasz inny rodzaj treści, wyślij podpisane zapytanie samodzielnie. Własne parametry strony mogą znajdować się w tym samym adresie URL, ale nie umieszczaj ich w `oauth_query`.
+
+Endpoint autoryzacji wykonuje te kroki po kolei i zatrzymuje się na pierwszym, który wymaga udziału użytkownika:
+
+1. [`beforeAuthorization`](#authorization-policy) odrzuca żądanie albo prosi o ponowne zalogowanie.
+2. Brak sesji, sesja starsza niż `max_age` albo `prompt=login`: przekierowanie do `loginPage`. `prompt=create` przekierowuje zamiast tego na [stronę rejestracji](#sign-up-account-screen).
+3. `prompt=select_account` albo `selectAccount.shouldRedirect` zwraca `true`: przekierowanie na [stronę wyboru konta](#select-account-screen).
+4. `signup.shouldRedirect` zwraca `true` albo ścieżkę: przekierowanie na [stronę rejestracji](#sign-up-account-screen).
+5. `postLogin.shouldRedirect` zwraca `true`: przekierowanie na [stronę po zalogowaniu](#post-login-screen).
+6. `prompt=consent` albo klient nie ma `skip_consent`, a zapisana zgoda nie obejmuje żądanych zakresów, claimów i zasobów: przekierowanie do `consentPage`.
+7. Przekierowanie na `redirect_uri` klienta z kodem autoryzacji.
+
+Przy `prompt=none` każdy krok, który wymaga udziału użytkownika, zamiast przekierowania zwraca klientowi błąd, na przykład `login_required` lub `consent_required`.
+
+Gdy Entro Auth zwaliduje żądanie, callbacki `shouldRedirect` w `signup`, `selectAccount` i `postLogin` oraz `postLogin.consentReferenceId` otrzymują jego kopię jako `URLSearchParams` w `query`. Parametr dodany przez klienta odczytasz przez `query.get`, a parametr powtarzalny przez `query.getAll`, na przykład `query.getAll("resource")` dla [zasobów](/docs/plugins/oauth-provider/tokens#resources), których dotyczy żądanie.
+
+Entro Auth stosuje też do żądania autoryzacji te zasady ([OAuth 2.1 §4.1.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-13#section-4.1.1)):
+
+* `response_type` musi mieć wartość `code`, a PKCE akceptuje tylko `S256` ([RFC 7636 §4.2](https://datatracker.ietf.org/doc/html/rfc7636#section-4.2)).
+* `state` jest opcjonalny i odsyłany z powrotem, jeśli został wysłany. Klienty powinny go mimo to wysyłać ([RFC 6749 §10.12](https://datatracker.ietf.org/doc/html/rfc6749#section-10.12)).
+* Każda odpowiedź, udana i z błędem, zawiera `iss` ([RFC 9207 §2](https://datatracker.ietf.org/doc/html/rfc9207#section-2)).
+* `resource` ogranicza tokeny do jednego serwera zasobów ([RFC 8707 §2](https://datatracker.ietf.org/doc/html/rfc8707#section-2)). Zobacz [Zasoby](/docs/plugins/oauth-provider/tokens#resources).
+
+## Zasady autoryzacji \[#authorization-policy]
+
+Niektóre żądania wymagają czegoś więcej niż zalogowanego użytkownika, zanim dostawca będzie mógł kontynuować. Na przykład klient może poprosić o silniejsze logowanie przez `acr_values`, które OIDC Core traktuje jako preferencję, a nie wymóg. Aby egzekwować własne zasady dla każdego żądania autoryzacji, ustaw `beforeAuthorization`. Dostawca wywołuje go po zwalidowaniu żądania, przy pierwszej wizycie i przy każdej kolejnej, na przykład tej po zalogowaniu:
+
+```ts title="auth.ts"
+import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+
+const MFA = "urn:example:acr:mfa";
+
+oauthProvider({
+  loginPage: "/sign-in",
+  consentPage: "/consent",
+  beforeAuthorization: ({ query, session }) => { // [!code highlight]
+    const wantsMfa = query.acr_values?.split(" ").includes(MFA); // [!code highlight]
+    // `twoFactorVerified` is a session field your app sets after the second factor.
+    if (wantsMfa && session?.session.twoFactorVerified !== true) { // [!code highlight]
+      return { prompt: "login" }; // [!code highlight]
+    } // [!code highlight]
+  }, // [!code highlight]
+})
+```
+
+Dane wejściowe zawierają żądanie, klienta i sesję:
+
+* `query` to kopia zwalidowanego żądania autoryzacji, po tym jak dostawca rozwiąże `request_uri`. Zawiera parametry dodane przez klienta. Nigdy nie zawiera danych uwierzytelniających klienta ani `request_uri`.
+* `pushed` ma wartość `true` tylko wtedy, gdy żądanie zapisał własny [`/oauth2/par`](#pushed-authorization-requests) twojego serwera. Żądanie zwrócone przez twój `requestUriResolver` zgłasza `false` przy każdej wizycie, nawet jeśli resolver odczytuje przesłane żądania z twojego własnego magazynu. Tak samo jest przy każdym wywołaniu `issueAuthorizationCode`.
+* `client` to rejestracja klienta.
+* `session` to sesja użytkownika przy tej wizycie albo `null` przed zalogowaniem.
+* `headers` i `ctx` należą do obsługiwanego żądania: wizyty na `/oauth2/authorize` albo endpointu wtyczki, który wywołuje `issueAuthorizationCode`.
+
+Hook podejmuje decyzję na jeden z trzech sposobów:
+
+* Nie zwraca nic, aby kontynuować przez [kroki opisane wyżej](#how-the-redirect-works).
+* Zwraca `{ prompt: "login" }`, aby wysłać użytkownika do `loginPage`, nawet gdy jest zalogowany. Dostawca traktuje żądanie tak, jakby klient wysłał `prompt=login`. Przy `prompt=none` klient otrzymuje zamiast tego `login_required`.
+* Rzuca `APIError` z `error` OAuth, aby odrzucić żądanie.
+
+Hook działa ponownie po zalogowaniu użytkownika. Zwracaj `{ prompt: "login" }` tylko wtedy, gdy sesja nie spełnia twojej zasady, tak jak w przykładzie. W przeciwnym razie użytkownik po każdym zalogowaniu ponownie trafi na stronę logowania. Twoja strona logowania musi też pozwolić użytkownikowi spełnić zasadę, na przykład prosząc o drugi składnik.
+
+Aby odrzucić żądanie, rzuć `APIError` z `error` i `error_description`:
+
+```ts
+import { APIError } from "@entro314labs/entro-auth/api";
+
+throw new APIError("BAD_REQUEST", {
+  error: "interaction_required",
+  error_description: "this client requires a managed device",
+});
+```
+
+Dostawca przekierowuje na zwalidowany `redirect_uri` z `error`, `error_description` i `iss` w zapytaniu. Jeśli klient wysłał `state`, dostawca odsyła go z powrotem. Odmowa nie wydaje kodu i nie zużywa żądania, które dostawca wczytał z `/oauth2/par`. Jeśli używasz `requestUriResolver`, to twój resolver decyduje, czy jego URI można użyć ponownie. Użyj błędu z [OIDC Core §3.1.2.6](https://openid.net/specs/openid-connect-core-1_0.html#AuthError) lub [RFC 6749 §4.1.2.1](https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2.1), na przykład `login_required`, `interaction_required`, `consent_required` lub `access_denied`. Gdy użytkownik w ogóle nie może spełnić wymogu uwierzytelniania, informuje o tym klienta `unmet_authentication_requirements` z [OpenID Connect Unmet Authentication Requirements 1.0](https://openid.net/specs/openid-connect-unmet-authentication-requirements-1_0.html). Każdy inny błąd, na przykład przekierowanie rzucone przez `ctx.redirect`, przechodzi bez zmian.
+
+Wtyczka zarejestrowana jako [rozszerzenie dostawcy](/docs/plugins/oauth-provider/reference#provider-extensions) także może ustawić `beforeAuthorization`. Hooki rozszerzeń działają najpierw, w kolejności rejestracji, a potem twój. Działa każdy hook, chyba że któryś rzuci błąd. Hook, który rzuci błąd, kończy żądanie, nawet gdy inny poprosił o zalogowanie.
+
+Hook działa też dla kodów, które endpoint wtyczki wydaje przez [`issueAuthorizationCode`](#issue-codes-from-your-own-endpoint), z `pushed: false`, więc wtyczka nie może pominąć twoich zasad. Tam rzucony błąd OAuth powoduje niepowodzenie wywołania z tym błędem. `{ prompt: "login" }` zawsze kończy je błędem `login_required`, nawet gdy endpoint zalogował użytkownika w tym samym żądaniu. Na `/oauth2/authorize` hook działa ponownie po zalogowaniu i decyduje na podstawie nowej sesji. Endpoint wtyczki uruchamia hook raz, z przekazaną przez ciebie sesją, więc zasady `{ prompt: "login" }` nie da się tam nigdy spełnić.
+
+Hook nie działa dla kodów urządzeń, żądań [CIBA](/docs/plugins/ciba) ani innych żądań interakcji z rozszerzeń, które także zatwierdzają strony dostawcy.
+
+## Żądania autoryzacji przesyłane wcześniej \[#pushed-authorization-requests]
+
+Zwykłe żądanie autoryzacji niesie parametry w adresie URL przeglądarki, gdzie użytkownik, rozszerzenia przeglądarki i logi mogą je odczytać lub zmienić. Żądanie autoryzacji przesłane wcześniej (pushed authorization request, PAR) przenosi je do bezpośredniego wywołania od klienta do twojego serwera ([RFC 9126](https://datatracker.ietf.org/doc/html/rfc9126)). Przeglądarka niesie wtedy tylko krótkotrwałe odwołanie.
+
+Aby obsługiwać ten endpoint, ustaw `pushedAuthorizationRequests.enabled`. Endpoint wymaga też grantu `authorization_code`, który `grantTypes` domyślnie zawiera:
+
+```ts title="auth.ts"
+oauthProvider({
+  pushedAuthorizationRequests: {
+    enabled: true, // [!code highlight]
+  },
+})
+```
+
+Discovery ogłasza wtedy `pushed_authorization_request_endpoint`. Klient korzysta z niego w trzech krokach:
+
+1. Klient wysyła parametry autoryzacji do `/oauth2/par` jako POST zakodowany jako formularz. Uwierzytelnia się tak samo jak na endpoincie tokenu. Asercja `private_key_jwt` wskazuje wystawcę jako swojego odbiorcę. Klient publiczny wysyła tylko `client_id`.
+2. Serwer odpowiada `201` z `request_uri` i `expires_in`.
+3. Klient wysyła użytkownika do `/oauth2/authorize` tylko z `client_id` i `request_uri`.
+
+Endpoint PAR sprawdza parametry tak, jak zrobiłby to endpoint autoryzacji. Niezarejestrowany `redirect_uri`, nieznany zakres albo brak PKCE u klienta, który go wymaga, kończy się błędem JSON już przy przesłaniu, zanim użytkownik zobaczy jakąkolwiek stronę. Przesłane żądanie, które zawiera `request_uri`, kończy się błędem `invalid_request`.
+
+Każdy `request_uri` ma te ograniczenia ([RFC 9126 §4](https://datatracker.ietf.org/doc/html/rfc9126#section-4)):
+
+* Klient musi wysłać użytkownika do endpointu autoryzacji w ciągu `expiresIn` sekund, domyślnie `60`. Wartość musi być mniejsza niż `600`, czyli limit ustalony przez FAPI 2.0.
+* Wydaje jeden kod autoryzacji. Do tego czasu użytkownik może przeładować adres URL autoryzacji. Ekrany logowania, zgody i pozostałe wznawiają działanie z [podpisanego zapytania](#how-the-redirect-works).
+* Po pierwszej wizycie na endpoincie autoryzacji pozostaje ważny przez `codeExpiresIn`, czyli czas życia podpisanego zapytania. Logowanie, które trwa dłużej niż `expiresIn`, i tak się zakończy. Kolejne przekierowania podczas logowania i zgody nie przedłużają tego terminu.
+* Jeśli zapisanie żądania przy pierwszej wizycie się nie powiedzie, `request_uri` może zostać zużyty. Klient przesyła wtedy żądanie ponownie. Niepowodzenie zapisu kodu autoryzacji pozostawia `request_uri` gotowy do użycia.
+* Po wydaniu kodu `request_uri` kończy się błędem `invalid_request_uri`. Ponowne kontynuowanie tego samego żądania, na przykład przez dwukrotne wysłanie formularza logowania, wysyła `invalid_request_uri` na redirect URI klienta.
+* Działa tylko z `client_id`, który go przesłał. Endpoint autoryzacji odrzuca go, gdy przedstawi go inny klient.
+
+Endpoint autoryzacji używa wyłącznie przesłanych parametrów. Ignoruje każdy inny parametr dodany do adresu URL autoryzacji poza `client_id`.
+
+### Powiązanie kodu z kluczem DPoP \[#bind-the-code-to-a-dpop-key]
+
+Klient może wysłać dowód `DPoP` razem z przesłaniem. Jego `htm` musi mieć wartość `POST`, a `htu` musi być pełnym publicznym adresem URL `/oauth2/par`. Za proxy ustaw `baseURL` na publiczny adres URL, aby serwer sprawdzał tę samą wartość. Serwer wiąże wtedy kod autoryzacji z tym kluczem ([RFC 9449 §10.1](https://datatracker.ietf.org/doc/html/rfc9449#section-10.1)). Żądanie tokenu musi nieść dowód podpisany tym samym kluczem. Przesłany `dpop_jkt`, który wskazuje inny klucz, kończy się błędem `invalid_dpop_proof`. Zobacz [DPoP](/docs/plugins/oauth-provider/tokens#dpop).
+
+### Wymaganie przesyłanych żądań \[#require-pushed-requests]
+
+Zasada wymagania nie pozwala klientom rozpoczynać autoryzacji z parametrami w adresie URL. Aby wymagać PAR od każdego klienta, ustaw `required: true`:
+
+```ts title="auth.ts"
+oauthProvider({
+  pushedAuthorizationRequests: {
+    enabled: true,
+    required: true, // [!code highlight]
+  },
+})
+```
+
+Aby wymagać go od jednego klienta, zarejestruj klienta z `require_pushed_authorization_requests: true` ([RFC 9126 §6](https://datatracker.ietf.org/doc/html/rfc9126#section-6)). Klient może ustawić to sobie sam przez dynamiczną rejestrację, ponieważ ogranicza to tylko jego. Rejestracja kończy się błędem `invalid_client_metadata`, chyba że serwer obsługuje `/oauth2/par` albo ustawisz `requestUriResolver`, ponieważ w przeciwnym razie klient nigdy nie mógłby rozpocząć autoryzacji.
+
+Żądanie autoryzacji bez `request_uri` kończy się wtedy błędem `invalid_request` z opisem `pushed authorization request is required`. Przy `required: true` discovery ogłasza też `require_pushed_authorization_requests: true`. Ekrany logowania, zgody i pozostałe nadal działają, ponieważ wznawiają działanie z podpisanego zapytania.
+
+Zasada dotyczy `/oauth2/authorize`. Nie dotyczy kodów, które twój własny endpoint wydaje przez `issueAuthorizationCode`. Zobacz [Wydawanie kodów z własnego endpointu](#issue-codes-from-your-own-endpoint).
+
+### Rozwiązywanie własnych URI żądań \[#resolve-your-own-request-uris]
+
+`requestUriResolver` rozwiązuje wartości `request_uri`, które wydaje twój własny endpoint. Gdy ustawisz obie opcje PAR, endpoint autoryzacji najpierw wyszukuje wartości wydane przez `/oauth2/par`, a dla każdej innej wartości wywołuje twój resolver, także dla takiej, która wygasła albo już wydała swój kod. Dla wartości, których nie wydałeś, zwróć `null`. Dla tych wartości endpoint autoryzacji wywołuje twój resolver przy każdej wizycie, także przy przeładowaniu. Żądanie zwrócone przez twój resolver liczy się jako przesłane w ramach zasady wymagania.
+
+Twój resolver musi egzekwować to samo co wbudowany endpoint: każda wartość szybko wygasa, przestaje działać po wydaniu kodu i działa tylko dla klienta, który ją przesłał. Aby powiązać kod z kluczem DPoP ze swojego endpointu, wywołaj tam [`verifyDpopProof`](/docs/plugins/oauth-provider/tokens#nonces-on-your-own-endpoints) i zapisz `jkt` dowodu jako `dpop_jkt` razem z żądaniem.
+
+## Wydawanie kodów z własnego endpointu \[#issue-codes-from-your-own-endpoint]
+
+Endpoint wtyczki może dokończyć autoryzację zalogowanego użytkownika i sam zwrócić kod autoryzacji, zamiast wysyłać użytkownika przez `/oauth2/authorize`. Przykładem jest aplikacja natywna, która loguje użytkownika własnym interfejsem. Wywołaj `issueAuthorizationCode` w API dostawcy z parametrami żądania klienta i sesją użytkownika:
+
+```ts title="code-issuer-plugin.ts"
+import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
+import { createAuthEndpoint, sessionMiddleware } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+
+export const codeIssuer = () =>
+  ({
+    id: "code-issuer",
+    endpoints: {
+      issueCode: createAuthEndpoint(
+        "/app/authorize",
+        { method: "POST", use: [sessionMiddleware] },
+        async (ctx) => {
+          const provider = getOAuthProviderApi(
+            ctx,
+            ctx.context.getPlugin("oauth-provider")!.options,
+          );
+          const { code } = await provider.issueAuthorizationCode({
+            query: ctx.body,
+            session: ctx.context.session,
+          });
+          return ctx.json({ authorization_code: code });
+        },
+      ),
+    },
+  }) satisfies EntroAuthPlugin;
+```
+
+Klient wysyła to żądanie bezpośrednio, więc dostawca obsługuje je tak, jak `/oauth2/par` obsługuje przesłane żądanie:
+
+* Klient poufny musi wysłać dane uwierzytelniające, których używa na endpoincie tokenu, w treści żądania albo w nagłówku `Authorization`. Dostawca odczytuje je z żądania, które otrzymał twój endpoint, a nie z `query`. Bez tego sprawdzenia każdy, kto skopiuje żądania klienta, mógłby rozpocząć autoryzację w jego imieniu. Dostawca nie zapisuje danych uwierzytelniających w przechowywanym żądaniu. `client_id`, który wskazuje innego klienta, kończy się błędem `invalid_client`.
+* Klient publiczny, jak większość aplikacji natywnych, jest identyfikowany samym `client_id`. Nie ma danych uwierzytelniających, więc jego `client_id` nie dowodzi, która aplikacja wysłała żądanie.
+* Dowód `DPoP` w żądaniu wiąże kod ze swoim kluczem ([RFC 9449 §10](https://datatracker.ietf.org/doc/html/rfc9449#section-10)). Klient musi wtedy wykazać ten sam klucz na endpoincie tokenu. `dpop_jkt`, który wskazuje inny klucz, kończy się błędem `invalid_dpop_proof`, a dowód pozostaje gotowy do użycia w poprawionym żądaniu. Jeśli twój endpoint już wywołał `verifyDpopProof` dla tego żądania, dostawca używa tego wyniku zamiast ponownie weryfikować dowód, a `jti` dowodu jest już zużyte, więc przy niezgodności potrzebny jest nowy dowód.
+* Gdy `dpop.nonce.required` jest włączone, dowód bez aktualnego nonce kończy się błędem `use_dpop_nonce` przed uwierzytelnieniem klienta. Ponowna próba klienta może wtedy użyć tej samej jednorazowej asercji klienta.
+
+Jeśli twój endpoint przyjmuje treści `application/x-www-form-urlencoded`, ustaw `cloneRequest: true` w jego opcjach. Uwierzytelnianie klienta ponownie odczytuje surową treść formularza.
+
+Niektóre endpointy wymagają kilku żądań, na przykład logowanie, które zwraca uchwyt (handle) odsyłany przez klienta w następnym żądaniu. Uchwyt już wskazuje klienta, więc żądanie, które wydaje kod, może pominąć `client_id`. Ustaw `client_id` i `dpop_jkt` w `query` na podstawie stanu zapisanego razem z uchwytem:
+
+```ts
+const { handle, ...request } = ctx.body;
+const pending = await findPendingSignIn(handle); // your own storage
+if (!pending) throw new APIError("BAD_REQUEST", { error: "invalid_session" });
+
+const { code } = await provider.issueAuthorizationCode({
+  query: { ...request, client_id: pending.clientId, dpop_jkt: pending.dpopJkt },
+  session: ctx.context.session,
+});
+```
+
+Żądanie jest wtedy uwierzytelniane jako zapisany klient. `client_id`, dane uwierzytelniające Basic albo asercja klienta dla innego klienta kończą się błędem `invalid_client`, a dowód DPoP z innego klucza błędem `invalid_dpop_proof`. Żądanie bez dowodu i tak dostaje kod powiązany z zapisanym kluczem, więc wykorzystać go może tylko żądanie tokenu z dowodem z tego klucza. Odrzuć nieznany lub wygasły uchwyt przed wywołaniem, ponieważ bez zapisanego klienta żądanie jest uwierzytelniane jako ten klient, którego wskazuje. Nie umieszczaj uchwytu w `query`, ponieważ dostawca zapisuje zapytanie razem z kodem. Aby odnaleźć swój rekord, gdy klient wykorzysta kod, przekaż jego ID wewnątrz obiektu jako [`serverContext`](#carry-your-own-state-to-the-token-request). Wcześniejsze żądania przepływu wiążą się z tym samym klientem i kluczem przez [`clientId` w `authenticateClient`](/docs/plugins/oauth-provider/reference#provider-extensions) i [`expectedJkt` w `verifyDpopProof`](/docs/plugins/oauth-provider/tokens#bind-later-requests-to-a-dpop-key).
+
+Dostawca sprawdza wtedy żądanie tak jak `/oauth2/authorize`: klienta, zakresy, claimy, zasoby i PKCE. Przekazana sesja to konto, dla którego jest kod, więc wybór konta nie jest uruchamiany. Kod zostaje wydany tylko wtedy, gdy klient ma `skip_consent` albo użytkownik już zgodził się na wszystko, o co prosi żądanie. Każdy krok, który pokazałby stronę, kończy się zamiast tego błędem 400:
+
+* `consent_required`: użytkownik nie wyraził zgody na żądanie.
+* `login_required`: sesja wygasła. Zwracany także wtedy, gdy żądanie prosi o ponowne logowanie przez `prompt=login` albo `max_age`, od którego sesja jest starsza, a twój endpoint nie zalogował użytkownika w tym żądaniu.
+* `interaction_required`: żądanie ma `prompt` inny niż `none` lub `login` albo `signup.shouldRedirect` lub `postLogin.shouldRedirect` zwraca przekierowanie.
+* Błąd, który rzuca [`beforeAuthorization`](#authorization-policy), albo `login_required`, gdy prosi on o zalogowanie.
+* `access_denied`: sesja nie może spełnić wymaganego (essential) `acr`, który wskazuje żądanie.
+
+Wyślij użytkownika do `/oauth2/authorize`, jeśli zalogowanie, wyrażenie zgody albo dokończenie innej interakcji może spełnić żądanie. Jeśli twoja zasada odrzuca żądanie całkowicie, zwróć klientowi jej błąd. Błędy walidacji żądania, na przykład `invalid_client` lub `invalid_scope`, oznaczają, że samo żądanie jest nieprawidłowe, tak jak na `/oauth2/authorize`. Błędy rzucane przez twoje własne hooki, na przykład z `consentReferenceId`, przechodzą bez zmian.
+
+Przekaż same parametry żądania. `request_uri` kończy się błędem `invalid_request`, także taki z `/oauth2/par`. To odwołanie służy do kroku przeglądarkowego `/oauth2/authorize`. Obiekt `request` kończy się błędem `request_not_supported`.
+
+[Zasada wymagania PAR](#require-pushed-requests) nie ma tu zastosowania, niezależnie od tego, czy ustawisz ją dla każdego klienta, czy klient zarejestrował ją sam. Zasada trzyma parametry autoryzacji z dala od adresu URL przeglądarki. Twój endpoint otrzymuje je w bezpośrednim żądaniu uwierzytelnionym przez klienta, tak jak `/oauth2/par`.
+
+`redirect_uri` jest opcjonalny. Gdy żądanie go zawiera, musi być zarejestrowany dla klienta, a `redirectURL` w wyniku niesie kod, `state` i `iss`. Bez niego żądanie tokenu także musi pominąć `redirect_uri` ([RFC 6749 §4.1.3](https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.3)). Kod wygasa po `codeExpiresIn` i można go wykorzystać na endpoincie tokenu tylko raz, tak jak kod z `/oauth2/authorize`.
+
+Twój endpoint musi uwierzytelnić użytkownika, zanim wywoła `issueAuthorizationCode`. Metoda ufa przekazanej sesji.
+
+Klient wysyła `prompt=login` lub `max_age=0`, aby wymagać ponownego logowania, nawet gdy użytkownik jest już zalogowany ([OIDC Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). Aby przyjmować takie żądania, twój endpoint sprawdza dane uwierzytelniające użytkownika i tworzy sesję w tym samym żądaniu, które wywołuje `issueAuthorizationCode`, na przykład przez `ctx.context.internalAdapter.createSession(user.id)`, a potem `setSessionCookie(ctx, { session, user })` zaimportowane z `@entro314labs/entro-auth/cookies`. Następnie przekazuje `{ session, user }` do `issueAuthorizationCode`, a jako `query` tylko parametry żądania autoryzacji. Bez takiej sesji opis błędu to `the request requires a new sign-in`. Dostawca zapisuje każdą sesję utworzoną podczas żądania i przyjmuje żądanie tylko dla jednej z nich. Sesja z wcześniejszego żądania się nie liczy, nawet gdy to żądanie ją odświeża. Sesja utworzona wewnątrz transakcji bazy danych liczy się po zatwierdzeniu transakcji. `auth_time` kodu to czas utworzenia nowej sesji.
+
+Utworzenie sesji jest tym, co dostawca traktuje jako ponowne logowanie. Twórz ją dopiero wtedy, gdy twój endpoint zweryfikował w tym żądaniu dane uwierzytelniające użytkownika.
+
+### Sprawdzenie klienta przed danymi uwierzytelniającymi użytkownika \[#check-the-client-before-the-users-credentials]
+
+Endpoint, który sprawdza hasło lub inne dane uwierzytelniające, powinien najpierw potwierdzić, który klient pyta. W przeciwnym razie żądanie w imieniu innego klienta albo z innego klucza DPoP mogłoby nadal ustalić, czy hasło jest poprawne. Najpierw wywołaj `challengeDpopNonce`, `authenticateClient` i `verifyDpopProof`, potem sprawdź dane uwierzytelniające użytkownika, a następnie wywołaj `issueAuthorizationCode` w tym samym żądaniu. Gdy `dpop.nonce.required` jest włączone, `challengeDpopNonce` odpowiada na dowód bez aktualnego nonce błędem `use_dpop_nonce`, zanim uwierzytelnianie klienta zużyje jednorazową asercję klienta:
+
+```ts
+await provider.challengeDpopNonce();
+const { clientId } = await provider.authenticateClient({
+  clientId: pending.clientId,
+  // A public client sends no credentials. A confidential client still must.
+  requireCredentials: false,
+});
+await provider.verifyDpopProof({ expectedJkt: pending.dpopJkt });
+
+const user = await verifyPassword(ctx.body); // your own check, throws on failure
+const session = await ctx.context.internalAdapter.createSession(user.id);
+const { code } = await provider.issueAuthorizationCode({
+  query: { ...pending.query, client_id: clientId },
+  session: { session, user },
+});
+```
+
+`issueAuthorizationCode` korzysta z tego, co te wywołania udowodniły w tym żądaniu, zamiast sprawdzać ponownie. Drugie sprawdzenie odrzuciłoby asercję `private_key_jwt` albo dowód DPoP jako odtworzone ponownie. Metoda nadal wymaga zgodności:
+
+* `client_id` w `query` musi wskazywać klienta, którego zwróciło `authenticateClient`. W przeciwnym razie wywołanie kończy się błędem `invalid_client`.
+* `dpop_jkt` w `query` musi wskazywać klucz dowodu zweryfikowanego przez `verifyDpopProof`. W przeciwnym razie wywołanie kończy się błędem `invalid_dpop_proof`. Bez `dpop_jkt` kod jest wiązany z kluczem tego dowodu.
+
+Liczą się tylko wyniki, które dostawca wytworzył w tym samym żądaniu, więc twój kod nie może przekazać klienta ani dowodu, który nigdy nie został sprawdzony.
+
+### Walidacja żądania przed zalogowaniem użytkownika \[#validate-the-request-before-the-user-signs-in]
+
+Endpoint, który loguje użytkownika w kilku żądaniach, powinien sprawdzić żądanie autoryzacji już w pierwszym z nich. W przeciwnym razie błąd żądania, na przykład nieznany zakres, pojawi się dopiero po tym, jak użytkownik wpisze swoje dane uwierzytelniające. Wywołaj `validateAuthorizationRequest` z parametrami żądania klienta:
+
+```ts
+const { query, client } = await provider.validateAuthorizationRequest({
+  query: ctx.body,
+});
+// Store `query` with the handle you return, then pass it to
+// issueAuthorizationCode on the last request.
+```
+
+Metoda wykonuje te same sprawdzenia żądania co `/oauth2/authorize` i `issueAuthorizationCode`: klienta, `response_type`, `redirect_uri`, jeśli jest obecny, zakresy, claimy, zasoby i PKCE. Nieprawidłowe żądanie kończy się błędem 400 z kodem, który `/oauth2/authorize` zgłasza dla tego samego żądania, na przykład `invalid_scope` lub `invalid_target`. Metoda nigdy nie przekierowuje, nie wydaje kodu, nie zapisuje przesłanego żądania i nie rejestruje dowodu DPoP. Wyszukanie klienta i zasobów może jednak zapisywać dane, tak jak w `/oauth2/authorize`: klient odkryty z dokumentu metadanych client ID zostaje zapisany i dla niego uruchamiane jest `onClientCreated`. Metoda nie wymaga sesji.
+
+Metoda nie uruchamia [`beforeAuthorization`](#authorization-policy), ponieważ ta zasada patrzy zarówno na sesję, jak i na żądanie. Na endpoincie wtyczki zasada działa wewnątrz `issueAuthorizationCode`, po tym jak twój endpoint sprawdzi dane uwierzytelniające użytkownika, więc odmowa może nadejść później niż na `/oauth2/authorize`.
+
+Żądanie musi wskazywać swojego klienta przez `client_id`. `request_uri` kończy się błędem `invalid_request`, a obiekt `request` błędem `request_not_supported`, tak jak przy `issueAuthorizationCode`.
+
+Wynik zawiera dwie wartości:
+
+* `query`: żądanie po walidacji, z domyślnymi zakresami klienta uzupełnionymi, gdy żądanie nie wskazało żadnego. Dane uwierzytelniające klienta, takie jak `client_secret`, są pomijane. Przekaż je bez zmian do `issueAuthorizationCode`.
+* `client`: pola, które strona logowania może pokazać, na przykład `name` i `icon`, oraz `tokenEndpointAuthMethod` i `applicationType`. Pełną rejestrację pobierzesz przez `getClient`.
+
+Wynik ma charakter wyłącznie informacyjny. `validateAuthorizationRequest` nie uwierzytelnia klienta, więc twój endpoint nadal musi uwierzytelnić klienta poufnego, na przykład przez [`authenticateClient`](/docs/plugins/oauth-provider/reference#provider-extensions). `issueAuthorizationCode` sprawdza żądanie ponownie w ostatnim żądaniu, razem z sesją, zgodą, `prompt`, `max_age` i `beforeAuthorization`.
+
+### Zgłaszanie sposobu zalogowania użytkownika \[#report-how-the-user-signed-in]
+
+Twój endpoint wie, które metody sprawdził, na przykład hasło i kod jednorazowy. Przekaż je jako `amr`, używając wartości z [RFC 8176](https://datatracker.ietf.org/doc/html/rfc8176), aby claim `amr` w ID tokenie je wymieniał. Wymieniaj tylko metody, które twój serwer zweryfikował w tym przepływie. Nigdy nie kopiuj wartości `amr` z żądania klienta, ponieważ ID token przedstawia je klientowi jako własne oświadczenie dostawcy:
+
+```ts
+const { code } = await provider.issueAuthorizationCode({
+  query,
+  session,
+  amr: ["pwd", "otp"],
+});
+```
+
+Gdy skonfigurujesz [`authenticationContext.resolve`](/docs/plugins/oauth-provider/openid-connect#authentication-context), resolver otrzymuje te wartości jako `amr`, a jego wynik określa `acr` i `amr` kodu. Zwróć otrzymane `amr`, aby je zachować. Bez resolvera kod niesie przekazane przez ciebie metody i żadnego `acr` poza domyślnym `"0"`. Tak samo działają `issueTokens` i [`completeCibaRequest`](/docs/plugins/ciba#decide-from-your-own-app), które także zapisują przekazane `amr` bez wywoływania resolvera.
+
+Metody trafiają tylko do ID tokenu, nigdy do tokenu dostępu, więc dla żądania bez zakresu `openid` są ignorowane. `auth_time` kodu zawsze pochodzi z czasu utworzenia sesji, więc twój endpoint nie może zgłosić wcześniejszego logowania, niż dowodzi sesja.
+
+### Przenoszenie własnego stanu do żądania tokenu \[#carry-your-own-state-to-the-token-request]
+
+Endpoint, który prowadzi własny rekord dla przepływu, może potrzebować tego rekordu ponownie, gdy klient wykorzystuje kod. Na przykład endpoint, który daje klientowi uchwyt, może zwrócić nowy uchwyt razem z tokenami. Przekaż potrzebne wartości jako `serverContext`:
+
+```ts
+const { code } = await provider.issueAuthorizationCode({
+  query: { ...request, client_id: pending.clientId, dpop_jkt: pending.dpopJkt },
+  session: ctx.context.session,
+  serverContext: { signInId: pending.id },
+});
+```
+
+Dostawca zapisuje te wartości razem z kodem. Gdy klient wykorzystuje kod, [`customTokenResponseFields`](/docs/plugins/oauth-provider/tokens#custom-token-response-fields) otrzymuje je jako `verificationValue.serverContext`:
+
+```ts title="auth.ts"
+oauthProvider({
+  customTokenResponseFields: async ({ grantType, verificationValue }) => {
+    const signInId = verificationValue?.serverContext?.signInId;
+    if (grantType !== "authorization_code" || typeof signInId !== "string") {
+      return {};
+    }
+    return { handle: await renewSignInHandle(signInId) }; // your own storage
+  },
+})
+```
+
+`serverContext` ustawia tylko twój serwer, z tą samą gwarancją co `serverContext` w [stanie OAuth Entro Auth](/docs/concepts/oauth#passing-server-trusted-data): żądanie nie może go ustawić. Kod z `/oauth2/authorize` go nie ma, a dostawca nigdy nie kopiuje do niego parametrów żądania klienta. Ustawiaj go tylko z wartości ustalonych przez twój serwer, aby callback mógł ufać temu, co odczytuje. Dostawca trzyma te wartości oddzielnie od pól, które zapisuje razem z kodem. Klucz taki jak `userId` lub `query` nic nie zmienia w kodzie ani w tokenach, które wydaje.
+
+Callback działa dla każdego kodu wykorzystywanego przez klienta, niezależnie od endpointu, który go wydał. Gdy `serverContext` ustawia więcej niż jeden endpoint, zagnieźdź wartości każdego endpointu pod jego własnym kluczem, aby callback odczytywał tylko wartości zapisane przez dany endpoint. Wtyczka instalowana przez inne aplikacje powinna używać jako klucza swojego ID wtyczki, jak w `serverContext: { "my-plugin": { signInId } }`.
+
+`customTokenResponseFields` twojej aplikacji to jedyne miejsce, które odczytuje `serverContext`. Wtyczka nie ma do tego własnego callbacku, więc musi udokumentować swój klucz, a aplikacja odczytuje ten klucz w `customTokenResponseFields` i zwraca pola do dodania.
+
+Wartość musi być obiektem JSON. Callback odczytuje ją z powrotem w postaci JSON. Na przykład `Date` wewnątrz niej przychodzi jako ciąg znaków. Każda inna wartość kończy się błędem 500 `server_error` i kod nie zostaje wydany. Dostawca zapisuje te wartości jako zwykły JSON razem z kodem. Zapisuj odwołanie, na przykład ID rekordu, a nie sekret czy dane osobowe. Żądania odświeżenia nie otrzymują tych wartości.
+
+## Strona logowania \[#login-page]
+
+Aby wysyłać użytkowników na swoją stronę logowania, ustaw `loginPage`. Gdy żądanie logowania niesie `oauth_query` i tworzy sesję, wtyczka kontynuuje przepływ autoryzacji. Logowania, które wracają przez callback dostawcy, kontynuują go tylko przez `/sign-in/social` oraz, dla dostawców OIDC, `/sign-in/sso`; logowania SAML i generic OAuth kończą się na `callbackURL`. Z `oauthProviderClient` twoja strona nie potrzebuje żadnego kodu OAuth.
+
+Logowanie może zakończyć się bez sesji: konto z włączonym uwierzytelnianiem dwuskładnikowym jest zatrzymywane na drugim kroku, a callback dostawcy trafia wtedy na `callbackURL` z `twoFactorRedirect=true`. Ta strona jest twoja i nie niesie już podpisanego zapytania, więc drugi krok nie może go wysłać. Wtyczka przechowuje żądanie na tę okazję: gdy callback dostawcy kończy się bez sesji, żądanie, z którym wrócił, trafia na dziesięć minut do podpisanego pliku cookie, a następne żądanie tej przeglądarki, które utworzy sesję, kontynuuje autoryzację i usuwa plik cookie. Drugi krok następujący po haśle lub kodzie na samej stronie logowania niesie `oauth_query` tak jak każde inne żądanie tej strony.
+
+```ts title="auth.ts"
+oauthProvider({
+  loginPage: "/sign-in", // [!code highlight]
+})
+```
+
+## Strona zgody \[#consent-page]
+
+Aby prosić użytkowników o zatwierdzenie klienta, ustaw `consentPage`. Klient z `skip_consent: true` pomija tę stronę. Żądanie z `prompt=consent` i tak ją pokazuje. Zatwierdzenia urządzeń z `oauthDeviceAuthorization()` i żądania [CIBA (Client-Initiated Backchannel Authentication)](/docs/plugins/ciba) zawsze ją pokazują.
+
+```ts title="auth.ts"
+oauthProvider({
+  consentPage: "/consent", // [!code highlight]
+})
+```
+
+Aby móc ufać zapytaniu zgody, zweryfikuj je na serwerze, zanim wyrenderujesz stronę. Zapytanie zawiera `client_id`, `scope` oraz, jeśli zażądano, `claims`. Poniższa funkcja pomocnicza zachowuje tylko podpisane parametry, więc własne parametry twojej strony nie psują podpisu. Odczytuje sekret dostawcy z `auth.$context`, więc uruchamiaj ją tylko na serwerze.
+
+```ts title="consent-query.ts"
+import { verifyOAuthQueryParams } from "@entro314labs/entro-auth-oauth-provider";
+import { auth } from "@/lib/auth";
+
+export async function getVerifiedConsentQuery(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const signed = new Set(["sig", "ba_param", ...params.getAll("ba_param")]);
+  const query = new URLSearchParams(
+    [...params].filter(([key]) => signed.has(key)),
+  ).toString();
+  const { secret } = await auth.$context;
+  if (!(await verifyOAuthQueryParams(query, secret))) return null;
+  return new URLSearchParams(query);
+}
+```
+
+Jeśli funkcja pomocnicza zwróci `null`, zwróć odpowiedź z błędem. Sprawdzenie odrzuca tylko zapytania, które zostały zmienione albo wygasły. Nie dowodzi, że klient istnieje, że użytkownik jest zalogowany ani że zakresy są prawidłowe.
+
+Aby pokazać, który klient pyta, wczytaj go przez podpisany `client_id`. Wywołanie rzuca błąd 401 bez sesji i błąd 404 dla nieznanych lub wyłączonych klientów.
+
+```ts title="consent-page.ts"
+const client = await auth.api.getOAuthClientPublic({
+  query: { client_id: query.get("client_id")! },
+  headers: request.headers,
+});
+```
+
+W przypadku każdego klienta, którego nie utworzył administrator, nazwę, logo i linki wybrała osoba, która go zarejestrowała. Dotyczy to klientów zarejestrowanych dynamicznie i klientów [CIMD](/docs/plugins/cimd), a także klientów utworzonych przez dowolnego zalogowanego użytkownika przez `createOAuthClient`, gdy [`clientPrivileges`](/docs/plugins/oauth-provider/clients#client-crud-privileges) nie jest ustawione. Traktuj `client_name`, `logo_uri`, `client_uri`, `tos_uri` i `policy_uri` jako twierdzenia klienta o sobie samym ([RFC 7591 §5](https://datatracker.ietf.org/doc/html/rfc7591#section-5)). Klient może skopiować nazwę lub logo znanej aplikacji, więc żadne z nich nie dowodzi, kim jest klient.
+
+Na stronie zgody:
+
+* Pokaż host podpisanego `redirect_uri`, aby użytkownik widział, dokąd trafia odpowiedź. Aplikacja natywna może używać schematu prywatnego, takiego jak `com.example.app:/callback`, który nie ma hosta, więc w takim przypadku pokaż cały URI.
+* Gdy `client_id` jest adresem URL HTTPS, jak w przypadku klienta CIMD, pokaż też jego host. Użytkownik może wtedy sprawdzić, czy żądanie pochodzi od aplikacji, której się spodziewa ([CIMD draft-03 §10.6](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-10.6)).
+* Pokazuj `client_name` i `client_uri` jako tekst podany przez klienta, na przykład „Acme Notes twierdzi, że to acme.example”, i nie używaj ich do oznaczania klienta jako zweryfikowanego. W przypadku klienta CIMD `client_uri` musi mieć ten sam origin co `client_id` tylko wtedy, gdy `originBoundFields` go obejmuje. Nawet wtedy wspólny origin wiąże link z hostem `client_id`, ale nie poręcza za to, kto go prowadzi. Pokazuj oznaczenie weryfikacji tylko dla klientów, których sam sprawdziłeś, na przykład tych z twojej własnej listy dozwolonych.
+* Renderuj `client_uri`, `tos_uri` i `policy_uri` jako linki tylko wtedy, gdy zaczynają się od `https:`. W przeciwnym razie pokaż wartość jako zwykły tekst albo ją pomiń.
+* Nie umieszczaj `logo_uri` w tagu `<img>`. Entro Auth nigdy nie pobiera logo ani go nie przekazuje przez proxy, a obraz linkowany bezpośrednio (hotlinking) pozwala klientowi zmienić go po weryfikacji, serwować go użytkownikowi inaczej niż tobie i dowiedzieć się, kiedy użytkownik otwiera stronę. Pomiń logo albo pobierz je samodzielnie i serwuj z serwera, któremu ufasz. Pobranie używa adresu URL wybranego przez klienta, więc w momencie nawiązywania połączenia odrzucaj adresy prywatne i wewnętrzne, nie podążaj za przekierowaniami i ogranicz rozmiar odpowiedzi. Sprawdź, czy wynik jest prawidłowym obrazem, na który pozwala twoja polityka bezpieczeństwa treści (CSP). [CIMD draft-03 §10.9](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-10.9) wymaga tego od serwera, który pokazuje logo klienta CIMD.
+
+Następnie pokaż nazwy z żądanego `scope` i `claims.userinfo` i wywołaj `oauth2.consent` z wyborem użytkownika.
+
+Zatwierdzenia urządzeń i żądania CIBA nie niosą `redirect_uri`. W przypadku klienta, którego nie utworzył administrator, strona nie ma wtedy hosta do pokazania obok nazwy wybranej przez klienta. Oznacz tę nazwę i logo jako podane przez klienta, a nie jako tożsamość klienta. Zapytania zatwierdzenia urządzenia i CIBA niosą inne pola do pokazania:
+
+* Zapytanie zatwierdzenia urządzenia niesie też `user_code`. Pokaż go, aby użytkownik mógł sprawdzić, czy zgadza się z kodem na jego urządzeniu.
+* Zapytanie żądania CIBA niesie `binding_message` klienta, jeśli klient go wysłał.
+* Oba zapytania niosą każdy żądany `resource`, czyli API, dla którego jest token. Pokaż każdy z nich. Zobacz [Wymagania bezpieczeństwa w produkcji](/docs/plugins/device-authorization#production-security-requirements).
+
+<APIMethod path="/oauth2/consent" method="POST" requireSession>
+  ```ts
+  type oauth2Consent = {
+      /**
+       * Accept or deny the request.
+       */
+      accept: boolean
+      /**
+       * Space-separated accepted scopes, a subset of the requested ones. Defaults to all requested scopes.
+       */
+      scope?: string
+      /**
+       * Accepted OIDC claims request object. Defaults to all requested claims.
+       */
+      claims?: string | Record<string, unknown>
+      /**
+       * The reference the user chose, such as an organization ID. `postLogin.consentReferenceId` receives it as `consent.referenceId` and decides whether to accept it. Without that callback, accepting with it fails with `invalid_request`. A denied consent ignores it.
+       */
+      reference_id?: string
+      /**
+       * The signed query of the current page. The client plugin sends it for you.
+       */
+      oauth_query?: string
+  }
+  ```
+</APIMethod>
+
+Odpowiedź to `{ redirect: true, url }`. Domyślnie klient auth wysyła przeglądarkę pod `url`. Jeśli wywołujesz endpoint w inny sposób, wyślij przeglądarkę pod `url` samodzielnie.
+
+Przy `accept: false` użytkownik wraca do klienta z `access_denied`, a każda wcześniej udzielona zgoda pozostaje bez zmian. To przekierowanie następuje tylko wtedy, gdy klient jest włączony, a `redirect_uri` nadal jest dla niego ważny. Jeśli klient został wyłączony lub usunięty albo `redirect_uri` nie przechodzi już walidacji redirect URI, `url` wskazuje zamiast tego stronę błędu serwera. Walidacja kończy się niepowodzeniem, gdy URI usunięto z rejestracji klienta przy domyślnej zasadzie albo gdy `allowInsecureRedirectUri` lub `validateRedirectUri` już go nie akceptuje. Gdy użytkownik odrzuci zatwierdzenie urządzenia, wraca na stronę weryfikacji urządzenia zamiast do klienta. Gdy użytkownik odrzuci żądanie CIBA, trafia na `resultPage`. Oba adresy URL niosą `status=denied`. Aby usunąć zgodę, zobacz [Zarządzanie zgodami](#manage-consents).
+
+### Zapisana zgoda \[#stored-consent]
+
+Gdy użytkownik zaakceptuje, Entro Auth zapisuje zgodę dla tego użytkownika, klienta i [referencji zgody](#post-login-screen). Zapisana zgoda zawiera zakresy, zasoby i claimy UserInfo, które użytkownik zatwierdził dla klienta i których nie wycofał. Każda akceptacja ją aktualizuje:
+
+* Zakresy i claimy UserInfo, które użytkownik akceptuje, są dodawane.
+* Zakresy i claimy UserInfo, które strona zaproponowała, a użytkownik pominął, są usuwane.
+* Zasoby wskazane w żądaniu są dodawane. Strona nie może odrzucić zasobu.
+* Wszystko inne pozostaje, także to, co użytkownik zatwierdził na wcześniejszej stronie, a czego ta strona nie proponowała.
+
+Klient nie może zmniejszyć zapisanej zgody, prosząc o mniej. Na przykład użytkownik zatwierdza `openid offline_access` dla jednego urządzenia, a potem `openid` dla drugiego urządzenia tego samego klienta. Zgoda zachowuje oba zakresy. Tylko użytkownik może wycofać dostęp: odrzucając zakres lub claim, który proponuje strona zgody, zawężając zgodę przez `updateOAuthConsent` albo ją usuwając. Zobacz [Zarządzanie zgodami](#manage-consents).
+
+W przypadku żądania autoryzacji strona zgody pojawia się ponownie tylko wtedy, gdy zapisana zgoda go nie obejmuje albo gdy żądanie wysyła `prompt=consent`. Przy `prompt=none` żądanie nieobjęte zapisaną zgodą dostaje zamiast tego `consent_required`. Klient z `skip_consent` pomija stronę, chyba że żądanie wysyła `prompt=consent`. Zatwierdzenia urządzeń i zatwierdzenia CIBA z linku pokazują stronę za każdym razem. Gdy dwie akceptacje dla tego samego klienta i referencji nadejdą w tej samej chwili, zapisana zgoda zachowuje to, co dodała każda z nich. Jeśli inne zapisy ciągle zmieniają zgodę, gdy akceptacja lub `updateOAuthConsent` ją zapisuje, żądanie po pięciu próbach kończy się błędem `503` i `temporarily_unavailable`. Ponów je.
+
+## Ekran rejestracji konta \[#sign-up-account-screen]
+
+Aby wysyłać żądania `prompt=create` ([OpenID Connect Prompt Create](https://openid.net/specs/openid-connect-prompt-create-1_0.html)) na osobną stronę rejestracji, ustaw `signup.page`. Bez tego Entro Auth przekierowuje do `loginPage`.
+
+```ts title="auth.ts"
+oauthProvider({
+  signup: {
+    page: "/sign-up", // [!code highlight]
+  },
+})
+```
+
+Aby zatrzymać zalogowanych użytkowników na dodatkowych krokach rejestracji, dodaj `shouldRedirect`. Otrzymuje `headers`, `user`, `session`, `scopes` i `query`. Zwróć `true`, aby przekierować na `page`, ścieżkę, aby przekierować pod nią, albo `false`, aby kontynuować.
+
+```ts title="auth.ts"
+oauthProvider({
+  signup: {
+    page: "/sign-up",
+    shouldRedirect: async ({ user }) => { // [!code highlight]
+      return user.onboarded ? false : "/setup";
+    },
+  },
+})
+```
+
+Po zakończeniu rejestracji wywołaj `authClient.oauth2.continue({ created: true })`. Klient auth wysyła wtedy przeglądarkę do następnego kroku. Zobacz [Endpoint kontynuacji](#continue-endpoint).
+
+## Ekran wyboru konta \[#select-account-screen]
+
+Aby obsługiwać `prompt=select_account` ([OIDC Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)), ustaw `selectAccount`. `shouldRedirect` otrzymuje `headers`, `user`, `session`, `scopes` i `query`. Zwraca `true`, aby przekierować na `page`. Bez `selectAccount.page` ten prompt zwraca błąd. Ten przykład używa [wtyczki multi-session](/docs/plugins/multi-session) i pyta za każdym razem, gdy zalogowana jest więcej niż jedna sesja:
+
+```ts title="auth.ts"
+oauthProvider({
+  selectAccount: {
+    page: "/select-account", // [!code highlight]
+    shouldRedirect: async ({ headers }) => { // [!code highlight]
+      const sessions = await auth.api.listDeviceSessions({ headers });
+      return sessions.length > 1;
+    },
+  },
+})
+```
+
+Gdy użytkownik wybierze konto, wznów przepływ:
+
+```ts title="select-account.ts"
+await authClient.multiSession.setActive({ sessionToken });
+await authClient.oauth2.continue({ selected: true });
+```
+
+## Ekran po zalogowaniu \[#post-login-screen]
+
+Aby dodać krok po zalogowaniu i przed zgodą, na przykład wybór organizacji, ustaw `postLogin` z `page` i tymi callbackami:
+
+* `shouldRedirect` otrzymuje `headers`, `user`, `session`, `scopes`, `query` i `isContinuation`. Zwraca `true`, aby przekierować na `page`.
+* `consentReferenceId` otrzymuje `user`, `session`, `scopes`, `query` oraz, gdy użytkownik zaakceptuje, `consent`. Do tego czasu `scopes` zawiera żądane zakresy. Gdy użytkownik zaakceptuje, zawiera zakresy, które zaakceptował. Callback zwraca wybór użytkownika, na przykład ID organizacji. Entro Auth zapisuje zgodę osobno dla każdej referencji. Gdy `consentReferenceId` zwraca `undefined` lub pusty ciąg znaków, obowiązuje zgoda udzielona bez referencji.
+
+```ts title="auth.ts"
+oauthProvider({
+  postLogin: {
+    page: "/select-organization", // [!code highlight]
+    shouldRedirect: async ({ session, headers, isContinuation }) => { // [!code highlight]
+      const orgs = await auth.api.listOrganizations({ headers });
+      if (!orgs.some((org) => org.id === session.activeOrganizationId)) {
+        return true;
+      }
+      return !isContinuation && orgs.length > 1;
+    },
+    consentReferenceId: ({ session }) => // [!code highlight]
+      session.activeOrganizationId as string | undefined,
+  },
+})
+```
+
+Gdy użytkownik wraca z twojej strony, `shouldRedirect` działa ponownie z `isContinuation: true`. Pytaj użytkowników z kilkoma organizacjami przy każdej nowej autoryzacji. Przy kontynuacji zwróć `false`, gdy aktywna organizacja jest jedną z tych, do których użytkownik należy. `isContinuation` nie dowodzi, że dokonano wyboru, więc zawsze sprawdzaj sesję.
+
+```ts title="select-organization.ts"
+await authClient.organization.setActive({ organizationId });
+await authClient.oauth2.continue({ postLogin: true });
+```
+
+Zatwierdzenia urządzeń z `oauthDeviceAuthorization()` i żądania CIBA zatwierdzane na stronach dostawcy także przechodzą przez ten krok. Tokeny dla tych żądań niosą `referenceId` wybrane w tym kroku. [`completeCibaRequest`](/docs/plugins/ciba#decide-from-your-own-app) pomija ten krok. Tokeny dla zatwierdzanych przez nie żądań nie niosą `referenceId`.
+
+Jeśli niektóre zakresy wymagają referencji, rzuć `APIError` z `consentReferenceId`, gdy żadna nie jest ustawiona. Entro Auth nie sprawdza tego za ciebie. Jak referencje trafiają do claimów tokenów, opisują sekcje [Organizacje](/docs/plugins/oauth-provider/clients#organizations) i [Claim referencji zgody](/docs/plugins/oauth-provider/tokens#consent-reference-claim).
+
+### Organizacja z żądania lub ze strony zgody \[#organization-from-the-request-or-the-consent-page]
+
+Klient może wskazać potrzebną organizację w żądaniu autoryzacji, na przykład `organization=org_123`, a `consentReferenceId` odczytuje ją z `query`. Twoja strona zgody może zamiast tego pozwolić użytkownikowi wybrać organizację i wysłać ją jako `reference_id` do `/oauth2/consent`. `consentReferenceId` otrzymuje ten wybór jako `consent.referenceId`. Żadna z tych wartości nie pochodzi z twojego serwera, więc przed jej zwróceniem sprawdź, czy użytkownik należy do organizacji.
+
+`consent` jest ustawione tylko wtedy, gdy użytkownik zaakceptuje. Do tego czasu zwracaj `undefined`, dopóki żadna organizacja nie jest znana. Strona zgody może wtedy zapytać.
+
+Żądanie autoryzacji od klienta z `skip_consent` nie dostaje strony zgody, chyba że wysyła `prompt=consent`. Gdy takie żądanie nie wskazuje żadnej organizacji, odrzuć je z `invalid_request`.
+
+Żądanie może nieść niestandardowy parametr, taki jak `organization`, więcej niż raz. Odrzuć żądanie, którego organizacje się nie zgadzają.
+
+```ts title="auth.ts"
+// Clients created with `skip_consent` skip the consent page on authorization requests.
+const skipConsentClientIds = new Set(["internal-dashboard"]);
+
+oauthProvider({
+  scopes: ["openid", "profile", "email", "read:organization"],
+  postLogin: {
+    page: "/select-organization",
+    shouldRedirect: () => false, // the consent page asks instead
+    consentReferenceId: async ({ user, scopes, query, consent }) => {
+      if (!scopes.includes("read:organization")) return undefined;
+
+      // The request and the consent page must agree on one organization.
+      const named = new Set(
+        [...query.getAll("organization"), consent?.referenceId].filter(Boolean),
+      );
+      if (named.size > 1) {
+        throw new APIError("BAD_REQUEST", { error: "invalid_request" });
+      }
+      const [organizationId] = named;
+      const skipsConsent = skipConsentClientIds.has(query.get("client_id") ?? "");
+      // Not chosen yet: let the consent page ask.
+      if (!organizationId && !consent && !skipsConsent) return undefined;
+
+      // A `skip_consent` client, or a user who accepted without picking, named none.
+      if (!organizationId) {
+        throw new APIError("BAD_REQUEST", { error: "invalid_request" });
+      }
+      // `isMember` stands for your own membership lookup.
+      if (!(await isMember(user.id, organizationId))) {
+        throw new APIError("FORBIDDEN", { error: "access_denied" });
+      }
+      return organizationId;
+    },
+  },
+})
+```
+
+Twoja strona zgody musi pokazywać zatwierdzaną organizację: tę wskazaną w żądaniu albo tę wybraną przez użytkownika. Wyślij wybór użytkownika jako `reference_id`:
+
+```ts title="consent-page.ts"
+await authClient.oauth2.consent({
+  accept: true,
+  reference_id: pickedOrganizationId, // the organization the user picked
+});
+```
+
+## Endpoint kontynuacji \[#continue-endpoint]
+
+Aby wznowić autoryzację ze strony konta, wywołaj ten endpoint z flagą odpowiadającą tej stronie. Entro Auth ponownie wykonuje kroki autoryzacji i odpowiada `{ redirect: true, url }`. `url` może wskazywać inną stronę konta, stronę zgody albo `redirect_uri` klienta. Domyślnie klient auth wysyła tam przeglądarkę. Wybór konta nie jest uruchamiany ponownie: działa tylko przy samym żądaniu do `/oauth2/authorize`.
+
+Bez flagi lub podpisanego zapytania wywołanie zwraca błąd 400 `invalid_request`. Wywołuj go ze strony, na którą przekierował Entro Auth, gdzie adres URL nadal niesie podpisane zapytanie. Bez `oauthProviderClient` wyślij to zapytanie jako `oauth_query`.
+
+<APIMethod path="/oauth2/continue" method="POST" requireSession>
+  ```ts
+  type oauth2Continue = {
+      /**
+       * Confirms an account was selected on the select account page.
+       */
+      selected?: boolean
+      /**
+       * Confirms an account was registered on the sign-up page.
+       */
+      created?: boolean
+      /**
+       * Resumes after the post login page. `postLogin.shouldRedirect` runs again with `isContinuation: true`.
+       */
+      postLogin?: boolean
+      /**
+       * The signed query of the current page. The client plugin sends it for you.
+       */
+      oauth_query?: string
+  }
+  ```
+</APIMethod>
+
+## Zarządzanie zgodami \[#manage-consents]
+
+Aby pozwolić użytkownikom wyświetlać i zmieniać ich zgody, użyj tych endpointów. Każdy wymaga sesji i zwraca lub zmienia tylko zgody zalogowanego użytkownika.
+
+| Metoda serwera       | Ścieżka                  | Metoda | Dane wejściowe                     |
+| -------------------- | ------------------------ | ------ | ---------------------------------- |
+| `getOAuthConsent`    | `/oauth2/get-consent`    | `GET`  | parametr zapytania `id`            |
+| `getOAuthConsents`   | `/oauth2/get-consents`   | `GET`  | brak                               |
+| `updateOAuthConsent` | `/oauth2/update-consent` | `POST` | treść `{ id, update: { scopes } }` |
+| `deleteOAuthConsent` | `/oauth2/delete-consent` | `POST` | treść `{ id }`                     |
+
+Dwie pierwsze akceptacje w tej samej chwili mogą każda zapisać wiersz dla tego samego klienta i tej samej referencji zgody. Te endpointy traktują takie wiersze jako jedną zgodę. `getOAuthConsents` wymienia je raz. `getOAuthConsent` i `updateOAuthConsent` zwracają najstarszy wiersz z zakresami, zasobami i claimami UserInfo ich wszystkich, więc jego `id` może się różnić od wysłanego. `deleteOAuthConsent` usuwa je wszystkie.
+
+`updateOAuthConsent` zastępuje zakresy zgody tymi, które wysyłasz, a muszą one być dozwolone dla klienta. Późniejsze żądanie o usunięty zakres ponownie pokazuje stronę zgody. Zawężenie nie unieważnia już wydanych tokenów: zachowują swoje zakresy, dopóki nie wygasną lub nie zostaną unieważnione. Aby unieważnić tokeny wydane na podstawie zgody, usuń ją.
+
+Usunięcie zgody unieważnia refresh tokeny i nieprzezroczyste tokeny dostępu wydane na jej podstawie. Tokeny dostępu JWT pozostają ważne do wygaśnięcia, chyba że unieważni je [`revocableJwtAccessTokens`](/docs/plugins/oauth-provider/tokens#revoke-the-access-tokens-of-a-grant). Tokeny, które użytkownik ma dla tego samego klienta w ramach innej referencji zgody, pozostają ważne. Zobacz [Unieważnianie tokenów razem ze zgodą](/docs/plugins/oauth-provider/tokens#revoke-tokens-with-a-consent).
+
+Gdy użytkownik usunie zgodę, następne żądanie autoryzacji klienta w ramach tej referencji zgody ponownie pokazuje stronę zgody. Przy `prompt=none` dostaje zamiast tego `consent_required`. Klient z `skip_consent` nie jest pytany, więc nadal może dostawać nowe tokeny. Aby zatrzymać takiego klienta, wyłącz go lub usuń.
+
+Oczekujący kod autoryzacji podąża za zgodą. Tak samo zatwierdzony [kod urządzenia](/docs/plugins/device-authorization#approve-the-device) i żądanie [CIBA](/docs/plugins/ciba#approvals-follow-the-consent) zatwierdzone przez użytkownika z linku. Wykorzystanie każdego z nich wymaga zapisanej zgody dla jego użytkownika, klienta i referencji zgody, która nadal obejmuje jego zakresy i zasoby. W przypadku kodu autoryzacji zgoda musi też obejmować jego claimy UserInfo. Gdy użytkownik usunie zgodę albo zawęzi ją poniżej tego, co zatwierdzono, wykorzystanie kończy się błędem `invalid_grant`. Późniejsze zatwierdzenie dla tego samego klienta i referencji zgody [dodaje do zgody](#stored-consent), więc kod pozostaje ważny. Jeśli na tej późniejszej stronie zgody użytkownik odrzuci jeden z zakresów lub claimów kodu, zgoda przestaje obejmować kod i jego wykorzystanie kończy się tak samo.
+
+Jeśli użytkownik usunie zgodę, a potem ponownie zatwierdzi ten sam dostęp dla tego samego klienta i referencji zgody, kod znów jest ważny. Wykorzystanie pomija to sprawdzenie, dopóki klient jest skonfigurowany z `skip_consent`, nawet jeśli istnieje zapisana zgoda. Wykorzystanie, które przeszło to sprawdzenie tuż przed usunięciem zgody, może się jeszcze zakończyć, a wydane przez nie tokeny pozostają ważne. Żądanie CIBA zatwierdzone przez [`completeCibaRequest`](/docs/plugins/ciba#decide-from-your-own-app) nie zapisuje zgody, więc nie jest sprawdzane.
+
+```ts title="consents.ts"
+const { error } = await authClient.oauth2.updateConsent({
+  id: consentId,
+  update: { scopes: ["openid", "profile"] },
+});
+
+if (error) {
+  // A scope the client is not allowed to use returns a 400 invalid_request error.
+}
+```

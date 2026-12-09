@@ -1,0 +1,263 @@
+---
+icon: pluginsSIWE
+sidebarTitle: "Logowanie przez Ethereum"
+title: Logowanie przez Ethereum (SIWE)
+description: Wtyczka logowania przez Ethereum dla Entro Auth
+---
+
+Wtyczka Sign in with Ethereum (SIWE) pozwala użytkownikom uwierzytelniać się portfelami (wallet) Ethereum zgodnie ze [standardem ERC-4361](https://eips.ethereum.org/EIPS/eip-4361). Wtyczka daje swobodę: możesz zaimplementować własną logikę weryfikacji wiadomości i generowania nonce.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę serwera \[#add-the-server-plugin]
+
+    Dodaj wtyczkę SIWE do konfiguracji auth:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { siwe } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            siwe({
+                domain: "example.com",
+                emailDomainName: "example.com", // optional
+                anonymous: false, // optional, default is true
+                getNonce: async () => {
+                    // Return an ERC-4361 nonce: 8-250 alphanumeric characters
+                    return "A1b2C3d4E5f6G7h8J";
+                },
+                verifyMessage: async (args) => {
+                    // Implement your SIWE message verification logic here
+                    // This should verify the signature against the message
+                    return true; // return true if signature is valid
+                },
+                ensLookup: async (args) => {
+                    // Optional: Implement ENS lookup for user names and avatars
+                    return {
+                        name: "user.eth",
+                        avatar: "https://example.com/avatar.png"
+                    };
+                },
+            }),
+        ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać do bazy danych potrzebne pola i tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać pola ręcznie, zobacz sekcję [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { siweClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+    plugins: [
+        siweClient() // [!code highlight]
+    ]
+    });
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Generowanie nonce \[#generate-a-nonce]
+
+Zanim poprosisz portfel o podpis, wydaj nonce dla danej próby logowania. Nonce nie jest powiązany z adresem portfela ani z Chain ID, ponieważ jednoetapowe przepływy portfela mogą nie znać żadnej z tych wartości, dopóki portfel nie podpisze wiadomości SIWE.
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const { data, error } = await authClient.siwe.nonce();
+
+if (data) {
+  console.log("Nonce:", data.nonce);
+}
+```
+
+### Logowanie przez Ethereum \[#sign-in-with-ethereum]
+
+Po wygenerowaniu nonce i utworzeniu wiadomości SIWE zweryfikuj podpis, aby uwierzytelnić użytkownika:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const { data, error } = await authClient.siwe.verify({
+  message: "Your ERC-4361 SIWE message string",
+  signature: "0x...", // The signature from the user's wallet
+  email: "user@example.com", // optional, required if anonymous is false
+});
+
+if (data) {
+  console.log("Authentication successful:", data.user);
+}
+```
+
+<Callout type="warning">
+  `message` musi być poprawną wiadomością [ERC-4361](https://eips.ethereum.org/EIPS/eip-4361) (taką tworzy każdy standardowy klient SIWE). Zanim zaakceptuje podpis, wtyczka parsuje wiadomość, zużywa pasujący **nonce** wydany przez serwer, wyprowadza **adres** i **Chain ID** z podpisanej wiadomości, wymaga, aby podpisana **domena** odpowiadała skonfigurowanej `domain`, i respektuje granice `Expiration Time` / `Not Before` z wiadomości. Samo odzyskanie adresu z podpisu **nie** wystarcza: to powiązanie gwarantuje, że podpis zostanie zaakceptowany tylko razem z wiadomością, dla której powstał, powiązaną z bieżącym nonce wydanym przez serwer. Jeśli którekolwiek podpisane pole jest nieprawidłowe, weryfikacja kończy się błędem 401 (`UNAUTHORIZED_SIWE_MESSAGE_MISMATCH`).
+</Callout>
+
+<Callout type="warning">
+  Podpis SIWE dowodzi kontroli nad portfelem, a nie własności adresu `email`, który przekazujesz. Wtyczka zapisuje ten adres e-mail jako niezweryfikowany i wiąże go z nowym kontem tylko wtedy, gdy nie jest jeszcze używany. Gdy `anonymous` ma wartość `false`, a podany adres e-mail należy już do innego konta, nowe konto portfela otrzymuje zamiast niego adres wyprowadzony z portfela, więc logowanie nie może przypiąć adresu e-mail należącego do innego konta.
+</Callout>
+
+### Wiadomości dla konkretnego łańcucha \[#chain-specific-messages]
+
+Wybór łańcucha należy do wiadomości ERC-4361, a nie do treści żądania weryfikacji. Wygeneruj nonce, zbuduj wiadomość SIWE z adresem portfela i docelowym Chain ID, poproś portfel o podpisanie dokładnie tej wiadomości, a następnie zweryfikuj podpisaną wiadomość:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const nonce = await authClient.siwe.nonce();
+
+const { data, error } = await authClient.siwe.verify({
+  // The signed ERC-4361 message contains the wallet address,
+  // Chain ID: 137, and Nonce: nonce.data?.nonce.
+  message,
+  signature,
+});
+```
+
+<Callout type="warning">
+  Podpisana wiadomość SIWE musi zawierać dodatni Chain ID. Weryfikacja wyprowadza tożsamość portfela z tego podpisanego Chain ID i kończy się błędem 401, jeśli w wiadomości brakuje poprawnego Chain ID.
+</Callout>
+
+## Opcje konfiguracji \[#configuration-options]
+
+### Opcje serwera \[#server-options]
+
+Wtyczka SIWE przyjmuje następujące opcje konfiguracji:
+
+* **domain**: nazwa domeny twojej aplikacji (wymagana do generowania wiadomości SIWE)
+* **emailDomainName**: własna domena e-mail dla adresów wyprowadzanych z portfela. Jeśli jej nie podasz, wtyczka używa `{walletAddress}@siwe.placeholder.invalid`
+* **anonymous**: czy zezwalać na anonimowe logowanie bez adresu e-mail. Domyślnie `true`
+* **getNonce**: funkcja generująca globalnie unikalny nonce dla każdej próby logowania. Musisz ją zaimplementować tak, aby zwracała bezpieczny kryptograficznie nonce ERC-4361: od 8 do 250 znaków alfanumerycznych. Musi zwracać `Promise<string>`
+* **verifyMessage**: funkcja weryfikująca podpis wiadomości SIWE. Wystarczy, że sprawdzi podpis dla podanego adresu przez odzyskanie adresu z podpisu (signature recovery) (np. `verifyMessage` z viem) i zwróci `Promise<boolean>`: wtyczka niezależnie sprawdza nonce, domenę, adres, Chain ID i granice czasowe wiadomości, zanim utworzy sesję
+* **ensLookup**: opcjonalna funkcja wyszukująca nazwy i awatary ENS dla adresów Ethereum
+
+### Opcje klienta \[#client-options]
+
+Wtyczka klienta SIWE nie wymaga żadnych opcji konfiguracji:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { siweClient } from "@entro314labs/entro-auth/client/plugins";
+
+export const authClient = createAuthClient({
+  plugins: [
+    siweClient(),
+  ],
+});
+```
+
+## Schemat \[#schema]
+
+Wtyczka SIWE dodaje tabelę `walletAddress`, w której przechowuje powiązania użytkowników z portfelami:
+
+| Pole      | Typ     | Opis                                        |
+| --------- | ------- | ------------------------------------------- |
+| id        | string  | Klucz główny                                |
+| userId    | string  | Odwołanie do user.id                        |
+| address   | string  | Adres portfela Ethereum                     |
+| chainId   | number  | Chain ID (np. 1 dla sieci głównej Ethereum) |
+| isPrimary | boolean | Czy to główny portfel użytkownika           |
+| createdAt | date    | Znacznik czasu utworzenia                   |
+
+## Przykładowa implementacja \[#example-implementation]
+
+Oto kompletny przykład implementacji uwierzytelniania SIWE:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { siwe } from "@entro314labs/entro-auth/plugins";
+import { generateRandomString } from "@entro314labs/entro-auth/crypto";
+import { verifyMessage, createPublicClient, http } from "viem";
+import { mainnet } from "viem/chains";
+
+export const auth = entroAuth({
+  database: {
+    // your database configuration
+  },
+  plugins: [
+    siwe({
+      domain: "myapp.com",
+      emailDomainName: "myapp.com",
+      anonymous: false,
+      getNonce: async () => {
+        // Generate a cryptographically secure random nonce
+        return generateRandomString(32, "a-z", "A-Z", "0-9");
+      },
+      verifyMessage: async ({ message, signature, address }) => {
+        try {
+          // Verify the signature using viem (recommended)
+          const isValid = await verifyMessage({
+            address: address as `0x${string}`,
+            message,
+            signature: signature as `0x${string}`,
+          });
+          return isValid;
+        } catch (error) {
+          console.error("SIWE verification failed:", error);
+          return false;
+        }
+      },
+      ensLookup: async ({ walletAddress }) => {
+        try {
+          // Optional: lookup ENS name and avatar using viem
+          // You can use viem's ENS utilities here
+          const client = createPublicClient({
+            chain: mainnet,
+            transport: http(),
+          });
+
+          const ensName = await client.getEnsName({
+            address: walletAddress as `0x${string}`,
+          });
+
+          const ensAvatar = ensName
+            ? await client.getEnsAvatar({
+                name: ensName,
+              })
+            : null;
+
+          return {
+            name: ensName || walletAddress,
+            avatar: ensAvatar || "",
+          };
+        } catch {
+          return {
+            name: walletAddress,
+            avatar: "",
+          };
+        }
+      },
+    }),
+  ],
+});
+```

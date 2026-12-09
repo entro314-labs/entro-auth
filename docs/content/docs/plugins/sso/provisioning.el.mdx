@@ -1,0 +1,297 @@
+---
+icon: pluginsSSOProvisioning
+sidebarTitle: "Χρήστες και οργανισμοί"
+title: Χρήστες και οργανισμοί SSO
+description: Ελέγξτε πώς οι ταυτότητες SSO αντιστοιχίζονται σε χρήστες, εκτελέστε κώδικα provisioning και προσθέστε χρήστες σε οργανισμούς.
+---
+
+Κάθε σύνδεση μέσω SSO καταλήγει σε έναν χρήστη του Entro Auth.
+
+## Πώς αντιστοιχίζονται οι χρήστες SSO \[#how-sso-users-are-matched]
+
+Το Entro Auth αποθηκεύει κάθε ταυτότητα SSO ως `account` με κλειδί το ID του παρόχου και το claim `sub` του OIDC ή το `NameID` του SAML. Μόνο αυτό το ζεύγος προσδιορίζει το πρόσωπο, όχι το email ([OIDC Core §5.7](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability), [SAML Core §2.2.3](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)). Ένας πάροχος μπορεί να δηλώσει οποιαδήποτε διεύθυνση email. Το Entro Auth συνδέει λογαριασμούς βάσει email μόνο όταν περνούν οι παρακάτω έλεγχοι.
+
+* **Υπάρχων λογαριασμός.** Συνδέεται ο χρήστης στον οποίο ανήκει ο λογαριασμός.
+* **Νέος λογαριασμός, χωρίς χρήστη με αυτό το email.** Δημιουργείται νέος χρήστης με `emailVerified: false`. Για να απορρίπτετε χρήστες για τους οποίους δεν έχετε κάνει provisioning, χρησιμοποιήστε το [`resolveUser`](#resolve-sso-users) με `{ action: "reject" }`.
+* **Νέος λογαριασμός, υπάρχει ήδη χρήστης με αυτό το email.** Το Entro Auth συνδέει τον λογαριασμό στις εξής περιπτώσεις:
+
+  * Το [`resolveUser`](#resolve-sso-users) επιστρέφει `link`. Ο λογαριασμός συνδέεται με τον χρήστη του `userId` που ορίζει.
+  * Ισχύουν όλα τα παρακάτω. Ο λογαριασμός συνδέεται με τον χρήστη που έχει αυτό το email.
+    * Το [domain του παρόχου είναι επαληθευμένο](/docs/plugins/sso/domain-verification#enable-domain-verification). Ένας πάροχος [`defaultSSO`](/docs/plugins/sso#configure-providers-in-code) θεωρείται επαληθευμένος μόνο όταν το `domainVerification.enabled` είναι `true`.
+    * Το domain του email είναι ένα από τα domains του παρόχου ή subdomain κάποιου από αυτά. Για παράδειγμα, το `user@eng.acme.com` ταιριάζει με πάροχο για το `acme.com`.
+    * Το email του υπάρχοντος χρήστη είναι επαληθευμένο. Το `account.accountLinking.requireLocalEmailVerified: false` παραλείπει αυτόν τον έλεγχο. Κρατήστε την προεπιλογή: χωρίς αυτήν, κάποιος που δημιουργεί λογαριασμό με το email ενός άλλου προσώπου πριν από εκείνο μπορεί να πετύχει ώστε η μεταγενέστερη σύνδεση SSO εκείνου του προσώπου να συνδεθεί με τον λογαριασμό που ελέγχει ο ίδιος.
+    * Η σύνδεση λογαριασμών είναι ενεργή: το `account.accountLinking.enabled` δεν είναι `false` και το `account.accountLinking.disableImplicitLinking` δεν είναι `true`.
+  * Η παρωχημένη επιλογή `trustEmailVerified` είναι ενεργή και ο IdP αναφέρει το email ως επαληθευμένο. Ο λογαριασμός συνδέεται με τον χρήστη που έχει αυτό το email χωρίς επαλήθευση domain. Το email του υπάρχοντος χρήστη πρέπει και πάλι να είναι επαληθευμένο και η σύνδεση λογαριασμών πρέπει να είναι ενεργή.
+
+  Σε κάθε άλλη περίπτωση η σύνδεση αποτυγχάνει. Το OIDC κάνει ανακατεύθυνση με `error=account not linked` και το SAML με `error=account_not_linked`. Για να επιτρέψετε τη σύνδεση, καλύψτε μία από τις παραπάνω περιπτώσεις. Για παράδειγμα, επαληθεύστε το domain του παρόχου όταν οι υπόλοιπες συνθήκες αυτής της περίπτωσης ισχύουν ήδη, ή επιστρέψτε `link` από το `resolveUser`.
+
+Το `account.accountLinking.trustedProviders` δεν ισχύει για παρόχους SSO, και η εγγραφή απορρίπτει ένα `providerId` που περιλαμβάνεται εκεί. Όποιος εγγράφει έναν πάροχο SSO επιλέγει και το ID του. Γι' αυτό η εμπιστοσύνη προέρχεται μόνο από ένα επαληθευμένο domain.
+
+<Callout type="warn">
+  Η παρωχημένη επιλογή `trustEmailVerified` εμπιστεύεται το claim `email_verified` του IdP ή το αντιστοιχισμένο attribute. Οποιοσδήποτε μπορεί να εγγράψει πάροχο μπορεί τότε να δηλώσει οποιαδήποτε διεύθυνση email και να καταλάβει τον λογαριασμό της. Χρησιμοποιήστε αντί γι' αυτήν την επαλήθευση domain ή το `resolveUser`.
+</Callout>
+
+### Αποκλεισμός νέων χρηστών \[#block-new-users]
+
+Για να απενεργοποιήσετε την έμμεση εγγραφή μέσω SSO, ορίστε `disableImplicitSignUp: true`. Μια σύνδεση που θα δημιουργούσε χρήστη αποτυγχάνει τότε με `error=signup disabled` (SAML: `error=signup_disabled`). Για να επιτρέψετε την είσοδο σε έναν τέτοιο χρήστη, δημιουργήστε τον χρήστη εσείς και επιστρέψτε `link` από το [`resolveUser`](#resolve-sso-users).
+
+Το SAML αγνοεί το `requestSignUp`, αλλά μια σύνδεση OIDC εξακολουθεί να δημιουργεί τον χρήστη όταν το `signIn.sso` καλείται με `requestSignUp: true`. Οποιοσδήποτε client μπορεί να στείλει αυτή τη σημαία. Για το OIDC, το `disableImplicitSignUp` αλλάζει μόνο την προεπιλογή. Για να απορρίπτετε χρήστες για τους οποίους δεν έχετε κάνει provisioning, επιστρέψτε `{ action: "reject" }` από το `resolveUser`.
+
+```ts title="auth.ts"
+sso({
+  disableImplicitSignUp: true, // [!code highlight]
+});
+```
+
+### Ενημέρωση προφίλ κατά τη σύνδεση \[#update-profiles-on-sign-in]
+
+Το Entro Auth ορίζει το προφίλ του χρήστη μόνο όταν δημιουργεί τον χρήστη. Για να ανανεώνεται το προφίλ σε κάθε σύνδεση, ορίστε `overrideUserInfo: true` σε έναν πάροχο OIDC. Κάθε σύνδεση αντικαθιστά τότε τα `name`, `email`, `image` και τα αντιστοιχισμένα επιπλέον πεδία του χρήστη με τις τιμές του IdP, μετά το `mapProfileToUser` όταν έχει οριστεί. Ενεργοποιήστε το μόνο για IdPs που ελέγχουν τις διευθύνσεις email των χρηστών τους.
+
+* Ένα email που άλλαξε αποθηκεύεται ως μη επαληθευμένο, εκτός αν η παρωχημένη επιλογή `trustEmailVerified` είναι ενεργή και ο IdP αναφέρει την ίδια διεύθυνση ως επαληθευμένη. Ένα email από το `mapProfileToUser` που διαφέρει από εκείνο του IdP είναι πάντα μη επαληθευμένο.
+* Ορίστε το ανά πάροχο στο σώμα της εγγραφής. Για να ισχύει για κάθε πάροχο που εγγράφεται στη συνέχεια, ορίστε `defaultOverrideUserInfo: true` στο plugin.
+* Οι συνδέσεις SAML ενημερώνουν το προφίλ μόνο όταν το `resolveUser` επιστρέφει `profile: "update"`.
+
+## Πάροχοι χωρίς email \[#providers-without-an-email]
+
+Το Entro Auth χρειάζεται ένα email για να βρει, να συνδέσει και να δημιουργήσει τον χρήστη. Διαβάζει το email από το `mapping` του παρόχου. Για το OIDC, η προεπιλογή είναι το claim `email`. Για το SAML, το Entro Auth παίρνει το πρώτο από τα παρακάτω που υπάρχει:
+
+1. Το attribute `samlConfig.mapping.email`, με προεπιλογή `email`.
+2. Το `NameID`, μόνο όταν το `Format` του είναι `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress`.
+3. Όταν το `samlConfig.mapping.email` δεν έχει οριστεί, το attribute `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`, `mail` ή `urn:oid:0.9.2342.19200300.100.1.3`, με αυτή τη σειρά.
+
+Ένα `NameID` με οποιοδήποτε άλλο `Format`, ή χωρίς `Format`, δεν χρησιμοποιείται ως email, ακόμη κι αν η τιμή του μοιάζει με διεύθυνση email. Τα persistent και transient NameIDs είναι αδιαφανή, και ένα unspecified NameID είναι συχνά ένα όνομα χρήστη που οι χρήστες μπορούν να αλλάξουν. Για να δέσετε το email σε ένα attribute που ελέγχει ο διαχειριστής του IdP σας, ορίστε το `samlConfig.mapping.email`.
+
+Όταν δεν βρεθεί email, η σύνδεση αποτυγχάνει. Το OIDC κάνει ανακατεύθυνση με `error=invalid_provider&error_description=missing_user_info` και το SAML με `error=missing_user_info`. Για το SAML, το log του διακομιστή αναφέρει το `NameID` Format που έστειλε ο IdP και τα attributes που περιλάμβανε. Πολλοί IdPs στέλνουν από προεπιλογή το email ως `unspecified` NameID χωρίς attributes. Για να το διορθώσετε, ρυθμίστε τον IdP ώστε να στέλνει ένα attribute `email` ή το Format `emailAddress`, ή ορίστε το `samlConfig.mapping.email` στο attribute που στέλνει.
+
+Για να συνδέετε χρήστες από πάροχο που δεν στέλνει email, επιστρέψτε ένα από το `mapProfileToUser`. Εκτελείται σε κάθε σύνδεση OIDC και SAML, αφού εφαρμοστεί το `mapping` και πριν από την αναζήτηση του χρήστη:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
+import { sso } from "@entro314labs/entro-auth-sso";
+
+export const auth = entroAuth({
+    plugins: [
+        sso({
+            mapProfileToUser: ({ providerId, accountKey, providerUser }) => ({
+                email:
+                    providerUser.email ??
+                    createPlaceholderEmail({
+                        identifier: accountKey.accountId,
+                        namespace: providerId,
+                    }),
+            }),
+        }),
+    ],
+});
+```
+
+<Callout type="warn">
+  Το email που επιστρέφεται καθορίζει με ποιον υπάρχοντα χρήστη συνδέεται ένας νέος λογαριασμός, όπως περιγράφει η ενότητα [Πώς αντιστοιχίζονται οι χρήστες SSO](#how-sso-users-are-matched). Ένα μη επαληθευμένο email εξακολουθεί να συνδέεται με υπάρχοντα χρήστη όταν το email ανήκει σε ένα από τα επαληθευμένα domains του παρόχου. Επιστρέφετε μόνο διευθύνσεις για τις οποίες εγγυάται ο πάροχος, ή ένα placeholder από το `createPlaceholderEmail`. Ένα placeholder βρίσκεται στο δεσμευμένο domain `.invalid`, το οποίο δεν ταιριάζει ποτέ με επαληθευμένο domain.
+</Callout>
+
+Το callback λαμβάνει τα `protocol`, `providerId`, `accountKey` και `providerUser`, καθώς και τα `providerClaims` και `verifiedIdTokenClaims` για το OIDC ή τα `providerAttributes`, `nameID` και `nameIDFormat` για το SAML. Το `providerUser.emailVerified` είναι `false`, εκτός αν η παρωχημένη επιλογή `trustEmailVerified` είναι ενεργή.
+
+Μπορεί να επιστρέψει `email`, `name` και `image`. Ένα email που διαφέρει από εκείνο του παρόχου πρέπει να είναι διεύθυνση email. Ένα πεδίο που παραλείπετε διατηρεί την τιμή του παρόχου. Τα υπόλοιπα κλειδιά αγνοούνται. Για να ορίσετε επιπλέον πεδία χρήστη, χρησιμοποιήστε το `mapping.extraFields` ή το `provisionUser`. Αυτή η σύνδεση δεν σημειώνει ποτέ ως επαληθευμένο ένα email που επιστρέφεται και διαφέρει από εκείνο του παρόχου. Το callback δεν μπορεί να επιστρέψει `emailVerified`. Το αποθηκευμένο email είναι επαληθευμένο μόνο όταν ο πάροχος το δηλώνει ως τέτοιο με ενεργή την παρωχημένη επιλογή `trustEmailVerified`. Η επαλήθευση domain επιτρέπει σε ένα μη επαληθευμένο email να συνδεθεί με υπάρχοντα χρήστη· δεν σημειώνει το email ως επαληθευμένο. Η ταυτότητα του λογαριασμού παραμένει πάντα το claim `sub` ή το `NameID` του παρόχου.
+
+Για να απορρίψετε το email που έστειλε ο πάροχος, επιστρέψτε `email: null`. Η σύνδεση αποτυγχάνει τότε με `missing_user_info`.
+
+Οι αντιστοιχισμένες τιμές αντικαθιστούν τις τιμές του παρόχου στο `providerUser` για το `resolveUser`, στο `userInfo` για το `provisionUser` και στο `userInfo` για ένα `getRole` του OIDC. Οι αρχικές τιμές του παρόχου παραμένουν στα `providerClaims`, `verifiedIdTokenClaims` ή `providerAttributes`.
+
+Η σύνδεση κάνει ανακατεύθυνση με `error=SSO_PROFILE_MAPPING_FAILED` όταν το callback κάνει οτιδήποτε από τα εξής:
+
+* Πετάει σφάλμα.
+* Επιστρέφει τιμή που δεν είναι αντικείμενο, όπως `undefined` ή έναν πίνακα.
+* Ορίζει το `email` σε κάτι άλλο από string, `null` ή `undefined`, ή σε string που διαφέρει από το email του παρόχου και δεν είναι διεύθυνση email.
+* Ορίζει το `name` ή το `image` σε κάτι άλλο από string ή `undefined`.
+
+Το `createPlaceholderEmail` δημιουργεί το `<identifier>@<namespace>.placeholder.invalid` και πετάει σφάλμα όταν το αποτέλεσμα δεν είναι έγκυρη διεύθυνση email. Η σύνδεση αποτυγχάνει τότε με `error=SSO_PROFILE_MAPPING_FAILED`. Το παράδειγμα λειτουργεί όταν ισχύουν και τα δύο παρακάτω:
+
+* Το ID του παρόχου περιέχει μόνο γράμματα, ψηφία και παύλες και ξεκινά με γράμμα ή ψηφίο.
+* Το subject περιέχει μόνο γράμματα, ψηφία, `_`, `+` και `-`.
+
+Πολλές persistent τιμές `NameID` του SAML είναι σε Base64 και περιέχουν `/` ή `=`. Κωδικοποιήστε σε hex μια τιμή που μπορεί να περιέχει άλλους χαρακτήρες. Τα emails συγκρίνονται χωρίς διάκριση πεζών-κεφαλαίων, οπότε κωδικοποιήστε σε hex και τα subjects που μπορεί να διαφέρουν μόνο ως προς τα πεζά και τα κεφαλαία. Τα placeholder emails δεν μπορούν να λάβουν αλληλογραφία. Δείτε την ενότητα [Χειρισμός παρόχων χωρίς email](/docs/concepts/oauth#handling-providers-without-email).
+
+Το email που επιστρέφεται αντικαθιστά το αποθηκευμένο όταν το `resolveUser` επιστρέφει `link` με `profile: "update"`. Χωρίς αυτή την απόφαση, το αντικαθιστά σε κάθε σύνδεση μέσω παρόχου OIDC με [`overrideUserInfo`](#update-profiles-on-sign-in). Αν ο πάροχος σταματήσει να στέλνει το email, ένα placeholder αντικαθιστά τότε την πραγματική διεύθυνση του χρήστη.
+
+### Χρήση NameID με τιμή email \[#use-an-email-valued-nameid]
+
+Όταν δεν μπορείτε να αλλάξετε τις ρυθμίσεις ενός IdP, μπορείτε να χρησιμοποιήσετε ως email το `unspecified` `NameID` του που έχει τιμή email. Κάντε το μόνο για παρόχους των οποίων ο IdP ορίζει το `NameID` από ένα email που ελέγχει ο διαχειριστής του. Αν οι χρήστες μπορούν να αλλάξουν την τιμή, όπως ένα όνομα χρήστη, ένας χρήστης θα μπορούσε να την ορίσει στη διεύθυνση άλλου προσώπου. Καταγράψτε αυτούς τους παρόχους με βάση το ID τους:
+
+```ts title="auth.ts"
+// Providers whose NameID is an admin-controlled email.
+const NAME_ID_EMAIL_PROVIDERS = new Set(["acme"]);
+const UNSPECIFIED_NAME_ID_FORMATS = [
+    undefined,
+    "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+    "urn:oasis:names:tc:SAML:1.0:nameid-format:unspecified",
+];
+
+sso({
+    mapProfileToUser: (input) =>
+        input.protocol === "saml" &&
+        NAME_ID_EMAIL_PROVIDERS.has(input.providerId) &&
+        !input.providerUser.email &&
+        UNSPECIFIED_NAME_ID_FORMATS.includes(input.nameIDFormat) &&
+        input.nameID.includes("@")
+            ? { email: input.nameID }
+            : {},
+});
+```
+
+Το email από το `NameID` αποθηκεύεται ως μη επαληθευμένο. Ένα `NameID` χωρίς `@` παραλείπεται, οπότε η σύνδεση αποτυγχάνει με `error=missing_user_info`. Μια τιμή με `@` που δεν είναι διεύθυνση email αποτυγχάνει με `error=SSO_PROFILE_MAPPING_FAILED`.
+
+## Επίλυση χρηστών SSO \[#resolve-sso-users]
+
+Για να αντιστοιχίσετε μια ταυτότητα OIDC ή SAML σε υπάρχοντα χρήστη του Entro Auth αντί να βασίζεστε στην αντιστοίχιση βάσει email, χρησιμοποιήστε το `resolveUser`. Ο resolver εκτελείται σε κάθε σύνδεση SSO, αφού το Entro Auth επαληθεύσει την ταυτότητα του πρωτοκόλλου.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { sso } from "@entro314labs/entro-auth-sso";
+import {
+    findProvisionedUserByAccountKey,
+    validateOIDCClaims,
+    validateSAMLAttributes,
+} from "@/lib/provisioning";
+
+const auth = entroAuth({
+    plugins: [
+        sso({
+            resolveUser: async (input, context) => {
+                if (input.providerId !== "workforce") {
+                    return { action: "continue" };
+                }
+
+                if (input.protocol === "oidc") {
+                    await validateOIDCClaims(input.verifiedIdTokenClaims);
+                } else {
+                    await validateSAMLAttributes(input.providerAttributes);
+                }
+
+                const provisionedUser = await findProvisionedUserByAccountKey({
+                    providerId: input.providerId,
+                    issuer: input.accountKey.issuer,
+                    subject: input.accountKey.accountId,
+                    database: context.database,
+                });
+
+                if (!provisionedUser) {
+                    return {
+                        action: "reject",
+                        code: "PROVISIONED_USER_NOT_FOUND",
+                    };
+                }
+
+                return {
+                    action: "link",
+                    userId: provisionedUser.userId,
+                    profile: "preserve",
+                };
+            },
+        }),
+    ],
+});
+```
+
+Ο resolver σας λαμβάνει τα `input` και `context`. Το `input.protocol` είναι `"oidc"` ή `"saml"`, και το `input.providerId` είναι το ID του παρόχου. Το `input` περιέχει επίσης:
+
+* `accountKey.issuer`: το `iss` του ID token για το OIDC ή το entity ID του IdP για το SAML.
+* `accountKey.accountId`: το `sub` του ID token για το OIDC ή το υπογεγραμμένο `NameID` για το SAML. Η αντιστοίχιση του `NameID` κάνει διάκριση πεζών-κεφαλαίων.
+* `providerUser`: το κανονικοποιημένο προφίλ, μετά το [`mapProfileToUser`](#providers-without-an-email) όταν έχει οριστεί.
+* `verifiedIdTokenClaims` (μόνο OIDC): ολόκληρο το επαληθευμένο payload του ID token.
+* `providerClaims` (μόνο OIDC): τα claims του UserInfo ή τα claims του ID token όταν δεν υπάρχει endpoint UserInfo.
+* `providerAttributes` (μόνο SAML): τα επαληθευμένα attributes του assertion. Τα attributes με πολλές τιμές παραμένουν πίνακες.
+* `providerReference`: αδιαφανές και προσωρινό. Μην το αποθηκεύετε ποτέ ως δέσμευση tenant ή χρήστη.
+
+Τα πεδία προφίλ, τα claims και τα attributes μπορεί να χρειάζονται ακόμη επικύρωση πριν τα χρησιμοποιήσετε για εξουσιοδότηση. Το `findProvisionedUserByAccountKey` είναι δική σας συνάρτηση σε αυτό το παράδειγμα. Πρέπει να επιλύει την ακριβή τριάδα παρόχου, issuer και subject μέσω του adapter `context.database`, που λειτουργεί εντός της συναλλαγής. Μην καταφεύγετε σε αντιστοίχιση διεύθυνσης email όταν το ακριβές subject για το οποίο έγινε provisioning δεν υπάρχει.
+
+Ο resolver σας επιστρέφει μία από τρεις αποφάσεις:
+
+* Το `{ action: "continue" }` συνεχίζει την κανονική συμπεριφορά της σύνδεσης SSO.
+* Το `{ action: "link", userId, profile }` συνδέει τον συγκεκριμένο λογαριασμό SSO με αυτόν τον χρήστη. Χρησιμοποιήστε `profile: "preserve"` για να διατηρήσετε το τοπικό προφίλ ή `profile: "update"` για να το ενημερώσετε από το προφίλ του παρόχου.
+* Το `{ action: "reject", code, message? }` απορρίπτει τη σύνδεση με σφάλμα που ορίζει η εφαρμογή. Δεν δημιουργείται λογαριασμός ούτε συνεδρία.
+
+Μετά από απόρριψη, ο browser μεταβαίνει στο πρώτο από τα παρακάτω που έχει οριστεί:
+
+1. Το `errorCallbackURL` που περάστηκε στο `signIn.sso()`.
+2. Το `onAPIError.errorURL`.
+3. Το `{baseURL}/error`.
+
+Οι συνδέσεις SAML τύπου IdP-initiated μεταβαίνουν αντί γι' αυτό στον [προορισμό σύνδεσης](/docs/plugins/sso/saml#acs-and-callback-urls). Η ανακατεύθυνση φέρει το `error` με τιμή το `code` και, όταν το δίνετε, το `error_description` με τιμή το `message`. Διαβάστε τα στη σελίδα προορισμού για να δείξετε στον χρήστη γιατί απέτυχε η σύνδεση.
+
+Αν ο resolver πετάξει σφάλμα ή επιστρέψει μη έγκυρη απόφαση, η σύνδεση αποτυγχάνει με `error=SSO_USER_RESOLUTION_FAILED`. Το log του διακομιστή αναφέρει ποιο από τα δύο συνέβη.
+
+<Callout type="warn">
+  Το `resolveUser` απαιτεί:
+
+  * adapter βάσης δεδομένων με εγγενείς συναλλαγές (transactions) και υποστήριξη async context
+  * ID token σε κάθε σύνδεση OIDC
+  * με δευτερεύουσα αποθήκευση (secondary storage), `session.storeSessionInDatabase: true` και το `session.preserveSessionInDatabase` απενεργοποιημένο
+</Callout>
+
+Μια νέα απόπειρα σύνδεσης μπορεί να καλέσει ξανά τον resolver, οπότε κρατήστε τον ταυτοδύναμο (idempotent). Οι εγγραφές που γίνονται μέσω του `context.database` κατά την επίλυση, τη σύνδεση του λογαριασμού και τη δημιουργία της συνεδρίας γίνονται commit ή αναιρούνται (rollback) μαζί, και τα cookies της συνεδρίας ορίζονται μόνο μετά το commit. Οι κλήσεις δικτύου, οι άλλες εξωτερικές παρενέργειες και τα hooks μετά το commit δεν αναιρούνται.
+
+## Provisioning χρηστών \[#user-provisioning]
+
+Για να εκτελείτε δικό σας κώδικα όταν μια σύνδεση SSO δημιουργεί χρήστη, ορίστε το `provisionUser`. Λαμβάνει `{ user, userInfo, token, provider }` και δεν επιστρέφει τίποτα. Για να εκτελείται και σε κάθε επόμενη σύνδεση SSO, ορίστε `provisionUserOnEveryLogin: true` δίπλα στο `provisionUser`. Εκτελείται πριν από το [provisioning οργανισμών](#organization-provisioning).
+
+Το `userInfo` περιέχει το αντιστοιχισμένο προφίλ, μαζί με τυχόν `mapping.extraFields`. Το `token` περιέχει τα tokens του OIDC και είναι `undefined` για το SAML.
+
+```ts title="auth.ts"
+sso({
+  provisionUser: async ({ user, userInfo }) => {
+    await upsertProfile(user.id, {
+      department: userInfo.department, // from mapping.extraFields
+    });
+  },
+});
+```
+
+Αν το `provisionUser` πετάξει σφάλμα, η απόκριση της σύνδεσης αποτυγχάνει, αλλά ο χρήστης παραμένει δημιουργημένος. Χωρίς το `provisionUserOnEveryLogin`, το callback δεν εκτελείται ξανά για αυτόν τον χρήστη. Γι' αυτό, πιάνετε τα σφάλματα από κλήσεις από τις οποίες δεν εξαρτάται η σύνδεση. Με το `provisionUserOnEveryLogin`, κάντε το callback ταυτοδύναμο (idempotent).
+
+## Σύνδεση παρόχου με οργανισμό \[#link-a-provider-to-an-organization]
+
+Για να προσθέτετε σε έναν οργανισμό τους χρήστες που συνδέονται μέσω ενός παρόχου, περάστε το `organizationId` όταν εγγράφετε τον πάροχο. Όταν το καλείτε από μια διαδρομή στην οποία φτάνει ένας browser με το cookie της συνεδρίας του, [ελέγξτε πρώτα το `Origin` της](/docs/reference/security#csrf-protection).
+
+```ts title="register-provider.ts"
+await auth.api.registerSSOProvider({
+  body: {
+    providerId: "acme",
+    issuer: "https://idp.acme.com",
+    domain: "acme.com",
+    organizationId: "org_acme", // [!code highlight]
+    samlConfig: { /* ... */ },
+  },
+  headers: request.headers,
+});
+```
+
+Ο καλών πρέπει να είναι μέλος του οργανισμού, αλλιώς η κλήση επιστρέφει `400`. Με το plugin οργανισμού, ο καλών πρέπει επίσης να είναι `owner` ή `admin` του οργανισμού, αλλιώς επιστρέφει `403`. Οι κάτοχοι και οι διαχειριστές μπορούν στη συνέχεια να εμφανίζουν, να ενημερώνουν και να διαγράφουν τον πάροχο. Χωρίς το plugin, ελέγχεται μόνο η ιδιότητα μέλους, και μόνο ο χρήστης που εγγράφει τον πάροχο μπορεί να τον διαχειρίζεται.
+
+## Provisioning οργανισμών \[#organization-provisioning]
+
+Το provisioning οργανισμών προσθέτει χρήστες SSO σε οργανισμούς ως μέλη. Χρειάζεστε το [plugin οργανισμού](/docs/plugins/organization).
+
+* **Σύνδεση μέσω παρόχου με `organizationId`.** Ο χρήστης γίνεται μέλος αυτού του οργανισμού με `defaultRole` (`"member"` από προεπιλογή). Όταν ορίζετε το `getRole({ user, userInfo, token, provider })`, ο χρήστης παίρνει αντί γι' αυτό τον ρόλο που επιστρέφει: `"member"` ή `"admin"`.
+* **Σύνδεση μέσω παρόχου κοινωνικού δικτύου.** Ο χρήστης γίνεται μέλος ενός οργανισμού μόνο όταν ισχύουν όλα τα παρακάτω:
+  * Η επαλήθευση domain είναι ενεργή.
+  * Το email του αποθηκευμένου χρήστη είναι επαληθευμένο.
+  * Το domain του email ταιριάζει με τους επαληθευμένους παρόχους ακριβώς ενός οργανισμού.
+
+Δεν γίνεται τίποτα όταν ο χρήστης είναι ήδη μέλος ή έχει εκκρεμή πρόσκληση σε αυτόν τον οργανισμό που δεν έχει λήξει. Το αυτόματο provisioning ούτε αποδέχεται ούτε ακυρώνει την πρόσκληση. Για να απενεργοποιήσετε το provisioning, ορίστε `organizationProvisioning.disabled: true`.
+
+Στο `getRole`, το `userInfo` είναι το αντιστοιχισμένο προφίλ για το OIDC, τα ακατέργαστα attributes του assertion για το SAML και κενό για την ανάθεση βάσει domain. Για το OIDC, ένα claim όπως το `groups` υπάρχει μόνο όταν το αντιστοιχίζετε μέσω του `mapping.extraFields`.
+
+Ένας `admin` οργανισμού μπορεί να εμφανίζει, να ενημερώνει και να διαγράφει τους παρόχους SSO αυτού του οργανισμού. Επομένως, αν επιστρέφετε `"admin"` βάσει ενός claim ομάδας του IdP, παραδίδετε τον έλεγχο της εμπιστοσύνης του οργανισμού προς τον IdP σε όποιον διαχειρίζεται αυτή την ομάδα στον IdP.
+
+```ts title="auth.ts"
+sso({
+  organizationProvisioning: {
+    defaultRole: "member",
+    getRole: async ({ userInfo }) => {
+      const groups = [userInfo.groups].flat();
+      return groups.includes("sso-admins") ? "admin" : "member";
+    },
+  },
+});
+```

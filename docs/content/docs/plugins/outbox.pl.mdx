@@ -1,0 +1,147 @@
+---
+icon: pluginsJWT
+title: Outbox
+description: Praca, która następuje po działaniu biblioteki, przechowywana aż do jej wykonania
+---
+
+Hook uruchamiany po zapisie wykonanym przez bibliotekę to zwykle miejsce na twoją część pracy: zapisanie własnego wiersza dla nowego konta czy poinformowanie innej usługi, że sesja się zakończyła. Gdy ta praca się nie powiedzie, obie strony przestają być zgodne. Konto istnieje, a twój wiersz nie, i hook nie może tego zgłosić: rzucenie błędu powiedziałoby osobie, że rejestracja się nie powiodła, choć się powiodła.
+
+Wtyczka outbox daje tej pracy miejsce, w którym może poczekać. Rejestrujesz zdarzenie, handler wykonuje pracę, a nieudana próba jest ponawiana później, po wysłaniu odpowiedzi, bez przerywania żądania błędem.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { outbox } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other auth config
+        plugins: [
+            outbox({ // [!code highlight]
+                handlers: { // [!code highlight]
+                    "member.added": async ({ key, payload }) => { // [!code highlight]
+                        await mirrorMember(payload.memberId as string, key); // [!code highlight]
+                    }, // [!code highlight]
+                }, // [!code highlight]
+            }), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać tabelę `outboxEvent`.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać tabelę ręcznie, zobacz sekcję [Schemat](#schema).
+  </Step>
+</Steps>
+
+## Rejestrowanie zdarzenia \[#recording-an-event]
+
+Zdarzenie rejestruje `auth.api.enqueueOutboxEvent`. Nie ma ono trasy HTTP: może je wywołać tylko kod twojego serwera. Wywołaj je w hooku, w którym inaczej wykonałoby się tę pracę:
+
+```ts title="auth.ts"
+organization({
+    organizationHooks: {
+        afterAddMember: async ({ member }) => {
+            try {
+                await auth.api.enqueueOutboxEvent({
+                    body: {
+                        topic: "member.added",
+                        key: `member:${member.id}:added`,
+                        payload: { memberId: member.id },
+                    },
+                })
+            } catch (error) {
+                // The member is already added: do not fail the request for it.
+                console.error("could not record member.added", error)
+            }
+        },
+    },
+})
+```
+
+Ten sam wzorzec działa w `databaseHooks.*.after`, dla nowego lub usuniętego konta.
+
+* **`topic`** wskazuje handler.
+* **`key`** sprawia, że powtórzenie jest nieszkodliwe. Dwukrotne zarejestrowanie tego samego klucza zapisuje jedno zdarzenie, a handler otrzymuje klucz, aby na jego podstawie deduplikować własny zapis. Bez klucza tworzony jest losowy.
+* **`payload`** powinien zawierać identyfikatory, a nie kopie wierszy, i nigdy token. Zanim handler się uruchomi albo uruchomi ponownie, wiersz może się zmienić: odczytaj go dopiero wtedy.
+
+Przechwytuj nieudane `enqueueOutboxEvent` w hooku after, jak powyżej. Zapis biblioteki już się wykonał, a błąd rzucony w tym miejscu przerwałby żądanie z powodu czegoś, co się powiodło.
+
+## Dostarczanie \[#delivery]
+
+Zdarzenie trafia do swojego handlera zaraz po zarejestrowaniu: po wysłaniu odpowiedzi, jeśli [`advanced.backgroundTasks`](/docs/reference/options#advanced) ma handler (`waitUntil` na platformie serverless), a w przeciwnym razie przed jej wysłaniem. Tak czy inaczej handler, który rzuci błąd, nie przerywa żądania. Błąd jest zapisywany w logach i przechowywany przy zdarzeniu, a zdarzenie jest ponawiane: 30 sekund po pierwszym niepowodzeniu, potem po 1 minucie, 2, 4 i tak dalej, w odstępach do godziny, domyślnie łącznie osiem prób.
+
+Ponowienia potrzebują czegoś, co je uruchomi. Wywołuj `deliverOutbox` według harmonogramu:
+
+```ts title="cron.ts"
+const { delivered, failed, remaining } = await auth.api.deliverOutbox({
+    body: { limit: 50 },
+})
+```
+
+Próbuje ono dostarczyć zdarzenia, których termin nadszedł, i usuwa dostarczone, przechowywane już wystarczająco długo. Zarejestrowanie nowego zdarzenia też próbuje dostarczyć kilka oczekujących, więc na ruchliwej stronie ponowienia postępują bez harmonogramu, ale nie polegaj wyłącznie na tym.
+
+Zdarzenie, którego ostatnia próba się nie powiodła, pozostaje w tabeli ze statusem `failed` i ostatnim błędem, do twojego wglądu. Nic go już nie ponawia.
+
+## Co gwarantuje, a czego nie \[#what-it-promises-and-what-it-does-not]
+
+* **Co najmniej raz.** Handler może uruchomić się dwa razy dla jednego zdarzenia: gdy zakończył się powodzeniem, ale proces padł, zanim to zgłosił, albo gdy dwie próby nakładają się po długo działającym handlerze. Zadbaj, aby powtórzenie było bezpieczne, używając `key`.
+* **Brak kolejności.** Zdarzenia dotyczące tej samej rzeczy mogą przyjść w innej kolejności albo po późniejszym zdarzeniu. Handler, który odczytuje bieżący stan, działa poprawnie w obu przypadkach; handler, który stosuje to, co mówił payload, już nie.
+* **Rejestrowane razem z zapisem biblioteki tylko wewnątrz transakcji biblioteki.** Gdy biblioteka wykonuje transakcję, a ty rejestrujesz zdarzenie w jej obrębie, zdarzenie jest zatwierdzane lub wycofywane razem z nią i dostarczane dopiero po jej zatwierdzeniu. W hooku after zapis jest już zatwierdzony, więc proces, który padnie między tymi dwoma krokami, gubi zdarzenie. Twoja własna transakcja, na twoim własnym kliencie bazy danych, to inne połączenie: zdarzenie nie jest jej częścią.
+* **Klucz jest odrzucany jako duplikat tylko dopóty, dopóki istnieje jego zdarzenie.** Dostarczone zdarzenia są usuwane po `keepDeliveredFor`.
+* **Bez bazy danych** nie ma gdzie przechować zdarzenia. Handler jest wywoływany raz, tak jak zostałby wywołany hook, a wtyczka informuje o tym przy starcie serwera.
+
+## Ze zdarzeniami konta \[#with-account-events]
+
+Gdy ta wtyczka jest skonfigurowana, [wtyczka zdarzeń konta](/docs/plugins/account-events) dostarcza przez nią: dostarczenie, którego odbiorca nie przyjmie, jest ponawiane z tym samym `webhook-id` i za każdym razem podpisywane od nowa.
+
+## Opcje \[#options]
+
+**handlers**: `Record<string, (event) => Promise<void>>` – praca dla każdego tematu (topic). Zdarzenie ma postać `{ id, topic, key, payload, attempt }`.
+
+**maxAttempts**: `number` – ile razy zdarzenie jest próbowane, zanim zostanie pozostawione jako `failed`. Domyślnie: `8`.
+
+**retryAfter**: `(attempt: number) => number` – liczba sekund oczekiwania po nieudanej próbie, na podstawie numeru próby, która się nie powiodła. Domyślnie: 30 sekund po pierwszej, z podwajaniem, najwyżej godzina.
+
+**keepDeliveredFor**: `number` – liczba sekund, przez które dostarczone zdarzenie jest przechowywane. Domyślnie: 7 dni.
+
+## Schemat \[#schema]
+
+Nazwa tabeli: `outboxEvent`
+
+<DatabaseTable
+  fields={[
+    { name: "id", type: "string", description: "Unikalny identyfikator każdego zdarzenia", isPrimaryKey: true },
+    { name: "topic", type: "string", description: "Dla którego handlera jest zdarzenie" },
+    { name: "key", type: "string", description: "Klucz idempotencji; unikalny", isUnique: true },
+    { name: "payload", type: "string", description: "JSON przekazywany handlerowi" },
+    { name: "status", type: "string", description: "pending, delivered lub failed" },
+    { name: "attempts", type: "number", description: "Ile prób wykonano" },
+    { name: "nextAttemptAt", type: "Date", description: "Zdarzenie nie jest próbowane przed tym czasem" },
+    { name: "lastError", type: "string", description: "Komunikat ostatniego niepowodzenia", isOptional: true },
+    { name: "deliveredAt", type: "Date", description: "Kiedy handler zakończył działanie bez błędu", isOptional: true },
+    { name: "createdAt", type: "Date", description: "Kiedy zdarzenie zostało zarejestrowane" },
+  ]}
+/>

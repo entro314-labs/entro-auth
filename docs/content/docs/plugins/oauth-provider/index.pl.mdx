@@ -1,0 +1,305 @@
+---
+icon: pluginsOAuthProvider
+sidebarTitle: "Dostawca OAuth"
+title: Dostawca OAuth 2.1
+description: Zrób ze swojej aplikacji dostawcę OAuth 2.1 i OpenID Connect, przez którego logują się inne aplikacje.
+---
+
+Wtyczka OAuth Provider zmienia twój serwer Entro Auth w serwer autoryzacji, który implementuje [OAuth 2.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1), [OpenID Connect Core](https://openid.net/specs/openid-connect-core-1_0.html) oraz metadane z [RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414). Inne aplikacje wysyłają użytkowników do twojej aplikacji, aby się zalogowali, i otrzymują tokeny dostępu do twoich API.
+
+<Callout type="info">
+  Aby logować użytkowników do twojej aplikacji przez innego dostawcę, użyj zamiast tego [dostawców społecznościowych](/docs/concepts/oauth), [Generic OAuth](/docs/plugins/generic-oauth) lub [SSO](/docs/plugins/sso).
+</Callout>
+
+## Co obsługuje dostawca \[#what-the-provider-supports]
+
+| Pojęcie OAuth                                   | Obsługa                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Granty                                          | Kod autoryzacji (authorization code), [client credentials](/docs/plugins/oauth-provider/clients#client-credentials-scopes) i [rotowane refresh tokeny](/docs/plugins/oauth-provider/tokens#refresh-tokens) z `offline_access`. [Kod urządzenia](/docs/plugins/device-authorization) przez `oauthDeviceAuthorization()`. [Wymiana tokenów](/docs/plugins/oauth-provider/tokens#token-exchange) (RFC 8693) przez `oauthTokenExchange()`. Wydawanie [ID-JAG](/docs/plugins/oauth-provider/cross-app-access) przez `oauthTokenExchange()` i ich przyjmowanie przez `oauthIdentityAssertionGrant()`. [CIBA (Client-Initiated Backchannel Authentication)](/docs/plugins/ciba) przez `ciba()` z `@entro314labs/entro-auth-ciba`. Inne granty przez [rozszerzenia](/docs/plugins/oauth-provider/reference#provider-extensions). |
+| Żądania autoryzacji                             | [`response_type=code`](/docs/plugins/oauth-provider/sign-in-flow#how-the-redirect-works) z trybem odpowiedzi `query`. `prompt` przyjmuje `none`, `login`, `consent`, `select_account` i `create`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Żądania przesyłane wcześniej (PAR)              | [`/oauth2/par`](/docs/plugins/oauth-provider/sign-in-flow#pushed-authorization-requests) (RFC 9126), domyślnie wyłączone. Może je wymagać zasada dla całego serwera lub dla pojedynczego klienta.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| PKCE                                            | Domyślnie wymagane, tylko `S256` (RFC 7636). Administrator może [zwolnić z niego klienta poufnego](/docs/plugins/oauth-provider/tokens#pkce).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Redirect URI                                    | Domyślnie [dokładne dopasowanie](/docs/plugins/oauth-provider/clients#redirect-uri-forms). Klient natywny może zmieniać port loopback.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Uwierzytelnianie klientów                       | `client_secret_basic`, `client_secret_post`, [`private_key_jwt`](/docs/plugins/oauth-provider/clients#private-key-jwt) (RFC 7523) oraz `none` dla klientów publicznych. Inne metody oparte na asercjach przez [rozszerzenia](/docs/plugins/oauth-provider/reference#provider-extensions).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Rejestracja klientów                            | [API klientów](/docs/plugins/oauth-provider/clients#manage-clients) dla administratorów i użytkowników, [dynamiczna rejestracja](/docs/plugins/oauth-provider/clients#dynamic-client-registration) (RFC 7591) oraz [Client ID Metadata Documents](/docs/plugins/cimd).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Wskaźniki zasobów (resource indicators)         | [Zasoby](/docs/plugins/oauth-provider/tokens#resources) (RFC 8707). Domyślnie klient dostaje tokeny tylko dla zasobów, z którymi jest powiązany.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Tokeny dostępu                                  | [JWT](/docs/plugins/oauth-provider/resource-server#jwt-or-opaque-tokens) (RFC 9068), gdy żądanie wskazuje zasób, a wtyczka JWT jest włączona. W przeciwnym razie nieprzezroczyste (opaque).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Tokeny powiązane z nadawcą (sender-constrained) | [DPoP](/docs/plugins/oauth-provider/tokens#dpop) (RFC 9449).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Introspekcja i unieważnianie                    | [Introspekcja](/docs/plugins/oauth-provider/resource-server#introspection) (RFC 7662) i [unieważnianie](/docs/plugins/oauth-provider/tokens#revocation) (RFC 7009).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Discovery                                       | [Metadane serwera autoryzacji](#expose-the-well-known-metadata) (RFC 8414) i discovery OpenID Connect. `iss` w każdej odpowiedzi autoryzacji (RFC 9207). [Metadane chronionego zasobu](/docs/plugins/oauth-provider/resource-server#protected-resource-metadata) dla twojego API (RFC 9728).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Zgoda                                           | Zapisywana dla każdej kombinacji użytkownika, klienta i opcjonalnej [referencji](/docs/plugins/oauth-provider/sign-in-flow#post-login-screen), na przykład organizacji. Użytkownicy mogą [wyświetlać, aktualizować i usuwać](/docs/plugins/oauth-provider/sign-in-flow#manage-consents) swoje zgody.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| OpenID Connect                                  | [ID tokeny i UserInfo](/docs/plugins/oauth-provider/openid-connect), parametr `claims`, [kontekst uwierzytelniania](/docs/plugins/oauth-provider/openid-connect#authentication-context) (`acr` i `amr`) oraz [identyfikatory podmiotu pairwise](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Wylogowanie                                     | Wylogowanie [inicjowane przez RP](/docs/plugins/oauth-provider/openid-connect#rp-initiated-logout), [back-channel](/docs/plugins/oauth-provider/openid-connect#back-channel-logout) i [front-channel](/docs/plugins/oauth-provider/openid-connect#front-channel-logout).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+
+Czego nie ma wbudowanego:
+
+* Granty implicit i password. OAuth 2.1 usuwa oba.
+* Typy odpowiedzi `id_token` i hybrydowe oraz tryb odpowiedzi `form_post`.
+* Obiekty żądań (JAR).
+* `client_secret_jwt` i uwierzytelnianie klientów przez mutual TLS.
+* Zarządzanie sesją OpenID Connect (session management).
+* Endpoint konfiguracji klienta z RFC 7592. Zamiast niego używaj [API klientów](/docs/plugins/oauth-provider/clients#manage-clients).
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    ```package-install
+    @entro314labs/entro-auth-oauth-provider
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do serwera \[#add-the-plugin-to-the-server]
+
+    Twój dostawca podpisuje tokeny za pomocą [wtyczki JWT](/docs/plugins/jwt). Wyłącz trasę `/token` wtyczki JWT i jej nagłówek `set-auth-jwt`. Obie dają zalogowanemu użytkownikowi JWT sesji podpisany tymi samymi kluczami co tokeny dostępu. Klienty pobierają tokeny z `/oauth2/token`. Zobacz [Tryb dostawcy OAuth](/docs/plugins/jwt#oauth-provider-mode).
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { jwt } from "@entro314labs/entro-auth/plugins";
+    import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider"; // [!code highlight]
+
+    export const auth = entroAuth({
+      disabledPaths: ["/token"], // [!code highlight]
+      plugins: [
+        jwt({ disableSettingJwtHeader: true }), // [!code highlight]
+        oauthProvider({ // [!code highlight]
+          loginPage: "/sign-in", // [!code highlight]
+          consentPage: "/consent", // [!code highlight]
+        }), // [!code highlight]
+      ],
+    });
+    ```
+
+    <Callout type="warn">
+      Jeśli używasz [pamięci pomocniczej](/docs/concepts/database#secondary-storage), ustaw też `session.storeSessionInDatabase: true`. Dostawca wyszukuje sesje w bazie danych. Bez `storeSessionInDatabase` serwer nie uruchomi się.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Aby dodać do bazy danych pola i tabele wtyczki, uruchom migrację lub wygeneruj schemat.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać pola ręcznie, zobacz sekcję [Schemat](/docs/plugins/oauth-provider/reference#schema).
+  </Step>
+
+  <Step>
+    ### Udostępnij metadane well-known \[#expose-the-well-known-metadata]
+
+    Klienty pobierają metadane twojego dostawcy z poniższych ścieżek, a handler auth je udostępnia, gdy dotrą do niego żądania. Większość frameworków przekazuje do `auth.handler` tylko base path auth, na przykład `/api/auth/*`. Dla każdej ścieżki spoza niej, na przykład ścieżki z RFC 8414 w katalogu głównym domeny, dodaj trasę.
+
+    | Metadane                                                                                              | Ścieżka                                                                                                     | Funkcja pomocnicza                  |
+    | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+    | Serwer autoryzacji, [RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414#section-3)               | `{issuer}/.well-known/oauth-authorization-server` i `/.well-known/oauth-authorization-server/{issuer-path}` | `oauthProviderAuthServerMetadata`   |
+    | [OpenID Connect Discovery](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfig) | `{issuer}/.well-known/openid-configuration`                                                                 | `oauthProviderOpenIdConfigMetadata` |
+
+    Konfiguracja OpenID jest udostępniana tylko wtedy, gdy `scopes` zawiera `openid`, co domyślnie ma miejsce. Bez własnego wystawcy (issuer) ścieżką wystawcy jest twój `basePath`, na przykład `/api/auth`.
+
+    ```ts title="app/.well-known/oauth-authorization-server/api/auth/route.ts"
+    import { oauthProviderAuthServerMetadata } from "@entro314labs/entro-auth-oauth-provider";
+    import { auth } from "@/lib/auth";
+
+    export const GET = oauthProviderAuthServerMetadata(auth);
+    ```
+
+    Gdy handler auth jest podłączony pod `/api/auth` i nie ma własnego wystawcy, wystawcą jest `https://example.com/api/auth`. To, które dokumenty twoja aplikacja musi sama obsłużyć trasami, zależy wtedy od tego, czy ścieżka zaczyna się od base path:
+
+    | Ścieżka                                            | Dociera do `auth.handler` | Co zrobić                                             |
+    | -------------------------------------------------- | ------------------------- | ----------------------------------------------------- |
+    | `/api/auth/.well-known/oauth-authorization-server` | Tak                       | Nic                                                   |
+    | `/api/auth/.well-known/openid-configuration`       | Tak                       | Nic                                                   |
+    | `/.well-known/oauth-authorization-server/api/auth` | Nie                       | Dodaj trasę z `oauthProviderAuthServerMetadata(auth)` |
+
+    Trzecia ścieżka to miejsce, w którym klient zgodny z RFC 8414 najpierw szuka wystawcy, którego adres zawiera ścieżkę, więc jej pominięcie sprawia, że discovery u takich klientów się nie powiedzie. Przy [wtyczce MCP](/docs/plugins/mcp#protected-resource-metadata) dokument chronionego zasobu pod `/.well-known/oauth-protected-resource` również leży poza base path.
+
+    Funkcje pomocnicze odpowiadają z nagłówkiem `Cache-Control: public, max-age=15, stale-while-revalidate=15, stale-if-error=86400`. Przekaż `headers`, aby ustawić inną wartość albo dodać własne nagłówki:
+
+    ```ts
+    export const GET = oauthProviderAuthServerMetadata(auth, {
+        headers: { "Cache-Control": "public, max-age=3600" },
+    });
+    ```
+
+    <Callout type="info">
+      Jeśli klient działający w przeglądarce pobiera twoje metadane z innego originu, włącz CORS na tych trasach. Metadane są publiczne, więc `oauthProviderAuthServerMetadata(auth, { headers: { "Access-Control-Allow-Origin": "*" } })` wystarczy. Nie zezwalaj na dane uwierzytelniające (credentials).
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczki klienta \[#add-the-client-plugins]
+
+    Aby przepływ był wznawiany po każdym kroku, dodaj `oauthProviderClient` do aplikacji, która renderuje twoje strony logowania i zgody. Przenosi on żądanie autoryzacji przez logowanie i zgodę.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { oauthProviderClient } from "@entro314labs/entro-auth-oauth-provider/client"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+      plugins: [oauthProviderClient()], // [!code highlight]
+    });
+    ```
+
+    Do weryfikacji tokenów dostępu w twoim API użyj `oauthProviderResourceClient`; zobacz [Zabezpiecz swoje API](/docs/plugins/oauth-provider/resource-server#verify-access-tokens).
+  </Step>
+</Steps>
+
+## Strony logowania i zgody \[#login-and-consent-pages]
+
+Endpoint autoryzacji przekierowuje do `loginPage`, gdy użytkownik nie ma sesji, a do `consentPage`, gdy klient potrzebuje zgody użytkownika. Obie strony otrzymują podpisaną kopię żądania autoryzacji.
+
+Na stronie logowania zaloguj użytkownika jak zwykle. Gdy sesja zostanie utworzona, wtyczka kontynuuje żądanie autoryzacji. Na stronie zgody wywołaj `authClient.oauth2.consent`. Na obu stronach klient auth sam przenosi przeglądarkę do następnego kroku, więc twoje strony nie potrzebują kodu przekierowań. Aby zbudować obie, zobacz [Ekrany logowania i zgody](/docs/plugins/oauth-provider/sign-in-flow).
+
+## Uruchom pierwszy przepływ \[#run-your-first-flow]
+
+Aby wypróbować dostawcę od początku do końca, przejdź przez ten przepływ. Wydaje on token dostępu dla jednego API, `https://api.example.com`. Najpierw zbuduj strony logowania i zgody, ponieważ krok 3 do nich przekierowuje.
+
+<Steps>
+  <Step>
+    ### Zarejestruj API i klienta \[#register-the-api-and-a-client]
+
+    Dodaj API do `resources`, a następnie utwórz powiązanego z nim klienta. Endpointy autoryzacji i tokenów odrzucają `resource`, z którym klient nie jest powiązany; zobacz [Zasoby](/docs/plugins/oauth-provider/tokens#resources).
+
+    Aby utworzyć klienta, wywołaj `adminCreateOAuthClient`. Działa on tylko na serwerze i wymaga sesji zalogowanego użytkownika, więc wywołuj go z trasy, która:
+
+    * jest dostępna tylko dla administratorów
+    * [sprawdza nagłówek `Origin` żądania](/docs/reference/security#csrf-protection)
+    * przekazuje nagłówki żądania
+
+    ```ts title="auth.ts"
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+      resources: ["https://api.example.com"], // [!code highlight]
+    })
+    ```
+
+    ```ts title="admin-route.ts"
+    // Inside an admin-only server route that receives `request`; check its Origin first
+    const client = await auth.api.adminCreateOAuthClient({
+      headers: request.headers,
+      body: {
+        client_name: "Example App",
+        redirect_uris: ["https://app.example.com/callback"],
+        resources: ["https://api.example.com"],
+      },
+    });
+    // Store client.client_id and client.client_secret in the client app.
+    ```
+
+    Aby zarejestrować klienta publicznego, na przykład aplikację single-page lub natywną, dodaj `token_endpoint_auth_method: "none"`. Klient nie dostaje sekretu i uwierzytelnia się samym PKCE.
+  </Step>
+
+  <Step>
+    ### Wyślij użytkownika do endpointu autoryzacji \[#send-the-user-to-the-authorize-endpoint]
+
+    Aplikacja kliencka generuje weryfikator PKCE (verifier), a następnie przekierowuje z jego wyzwaniem S256 (challenge), jak opisuje [RFC 7636 §4.2](https://datatracker.ietf.org/doc/html/rfc7636#section-4.2).
+
+    ```txt
+    https://auth.example.com/api/auth/oauth2/authorize
+      ?response_type=code
+      &client_id=CLIENT_ID
+      &redirect_uri=https://app.example.com/callback
+      &scope=openid profile offline_access
+      &state=STATE
+      &code_challenge=CODE_CHALLENGE
+      &code_challenge_method=S256
+      &resource=https://api.example.com
+    ```
+  </Step>
+
+  <Step>
+    ### Logowanie i zgoda \[#sign-in-and-consent]
+
+    Użytkownik loguje się na `loginPage` i wyraża zgodę na `consentPage`. Dostawca przekierowuje wtedy na `redirect_uri` z `code`, `state` i `iss`.
+  </Step>
+
+  <Step>
+    ### Wymień kod na tokeny \[#exchange-the-code-for-tokens]
+
+    Aplikacja kliencka wysyła kod i weryfikator PKCE metodą POST do endpointu tokenów.
+
+    ```bash
+    curl -X POST https://auth.example.com/api/auth/oauth2/token \
+      -u "CLIENT_ID:CLIENT_SECRET" \
+      -d grant_type=authorization_code \
+      -d code=CODE \
+      -d redirect_uri=https://app.example.com/callback \
+      -d code_verifier=CODE_VERIFIER \
+      -d resource=https://api.example.com
+    ```
+
+    Odpowiedź zawiera token dostępu dla `https://api.example.com`, ID token i refresh token.
+  </Step>
+
+  <Step>
+    ### Sprawdź token \[#check-the-token]
+
+    Wywołaj UserInfo z tokenem dostępu. Odpowiedź 200 z `sub` i `name` użytkownika oznacza, że przepływ działa.
+
+    ```bash
+    curl https://auth.example.com/api/auth/oauth2/userinfo \
+      -H "Authorization: Bearer ACCESS_TOKEN"
+    ```
+  </Step>
+</Steps>
+
+## Dalsze kroki \[#next-steps]
+
+<Cards>
+  <Card href="/docs/plugins/oauth-provider/sign-in-flow" title="Logowanie i zgoda">
+    Zbuduj ekrany logowania, zgody, wyboru konta i ekran po zalogowaniu.
+  </Card>
+
+  <Card href="/docs/plugins/oauth-provider/clients" title="Klienty">
+    Twórz klienty i zarządzaj nimi, włącz dynamiczną rejestrację i używaj `private_key_jwt`.
+  </Card>
+
+  <Card href="/docs/plugins/oauth-provider/tokens" title="Tokeny i zakresy">
+    Skonfiguruj zakresy, zasoby, czasy życia, refresh tokeny, PKCE, DPoP i wymianę tokenów.
+  </Card>
+
+  <Card href="/docs/plugins/oauth-provider/resource-server" title="Zabezpiecz swoje API">
+    Weryfikuj tokeny dostępu w swoim API lub innej usłudze.
+  </Card>
+
+  <Card href="/docs/plugins/oauth-provider/openid-connect" title="OpenID Connect">
+    Skonfiguruj discovery, claimy ID tokenu i UserInfo oraz wylogowanie.
+  </Card>
+
+  <Card href="/docs/plugins/oauth-provider/reference" title="Dokumentacja referencyjna">
+    Przejrzyj opcje, endpointy, błędy, limity żądań i schemat.
+  </Card>
+
+  <Card href="/docs/plugins/mcp" title="MCP">
+    Zabezpiecz serwer MCP tym dostawcą. `mcp()` zastępuje `oauthProvider()`, więc nie rejestruj obu.
+  </Card>
+
+  <Card href="/docs/plugins/device-authorization" title="Autoryzacja urządzeń">
+    Loguj użytkowników w narzędziach CLI i na urządzeniach z ograniczonymi możliwościami wprowadzania danych.
+  </Card>
+
+  <Card href="/docs/plugins/ciba" title="Client-Initiated Backchannel Authentication">
+    Pozwól klientowi poprosić znanego użytkownika o zatwierdzenie dostępu na jego własnym urządzeniu.
+  </Card>
+
+  <Card href="/docs/plugins/cimd" title="Client ID Metadata Documents">
+    Identyfikuj klienty przez URL dokumentu metadanych.
+  </Card>
+</Cards>

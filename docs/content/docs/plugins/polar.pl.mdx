@@ -1,0 +1,472 @@
+---
+icon: pluginsPolar
+title: Polar
+description: Wtyczka Entro Auth do płatności i checkoutu przez Polar
+---
+
+<Callout type="warn">
+  `@polar-sh/better-auth` to zewnętrzny pakiet stworzony dla Better Auth, który wskazuje `better-auth` jako zależność peer. Entro Auth go nie testował i pakiet może się nie zainstalować z `@entro314labs/entro-auth`.
+</Callout>
+
+[Polar](https://polar.sh) to infrastruktura płatności projektowana z myślą o deweloperach. Od razu po instalacji daje wiele integracji dla deweloperów: płatności, checkout i nie tylko. Ta wtyczka pomaga zintegrować Polar z Entro Auth, aby uwierzytelnianie i płatności tworzyły jeden spójny przepływ.
+
+<Callout>
+  Tę wtyczkę utrzymuje zespół Polar. Błędy, problemy i prośby o nowe funkcje
+  zgłaszaj w [repozytorium Polar na
+  GitHubie](https://github.com/polarsource/polar-adapters).
+</Callout>
+
+## Funkcje \[#features]
+
+* Integracja z checkoutem
+* Portal klienta
+* Automatyczne tworzenie klienta przy rejestracji
+* Przyjmowanie zdarzeń i liczniki klienta (Customer Meters) do elastycznego rozliczania na podstawie użycia
+* Bezpieczna obsługa webhooków Polar z weryfikacją podpisu
+* System referencji do powiązania zakupów z organizacjami
+
+## Instalacja \[#installation]
+
+```bash
+pnpm add @entro314labs/entro-auth @polar-sh/better-auth @polar-sh/sdk
+```
+
+## Przygotowanie \[#preparation]
+
+Przejdź do Organization Settings w Polar i utwórz Organization Access Token. Dodaj go do zmiennych środowiskowych.
+
+```bash
+# .env
+POLAR_ACCESS_TOKEN=...
+```
+
+### Konfiguracja serwera Entro Auth \[#configuring-entro-auth-server]
+
+Wtyczka Polar ma kilka dodatkowych wtyczek, które rozszerzają możliwości twojego stosu.
+
+* Checkout: płynna integracja z checkoutem
+* Portal: pozwala klientom zarządzać zamówieniami, subskrypcjami i przyznanymi benefitami
+* Usage: proste rozszerzenie do wyświetlania liczników klienta i przyjmowania zdarzeń na potrzeby rozliczania na podstawie użycia
+* Webhooks: nasłuchuje odpowiednich webhooków Polar
+
+```typescript
+import { entroAuth } from "@entro314labs/entro-auth";
+import { polar, checkout, portal, usage, webhooks } from "@polar-sh/better-auth";
+import { Polar } from "@polar-sh/sdk";
+
+const polarClient = new Polar({
+    accessToken: process.env.POLAR_ACCESS_TOKEN,
+    // Use 'sandbox' if you're using the Polar Sandbox environment
+    // Remember that access tokens, products, etc. are completely separated between environments.
+    // Access tokens obtained in Production are for instance not usable in the Sandbox environment.
+    server: 'sandbox'
+});
+
+const auth = entroAuth({
+    // ... Entro Auth config
+    plugins: [
+        polar({
+            client: polarClient,
+            createCustomerOnSignUp: true,
+            use: [
+                checkout({
+                    products: [
+                        {
+                            productId: "123-456-789", // ID of Product from Polar Dashboard
+                            slug: "pro" // Custom slug for easy reference in Checkout URL, e.g. /checkout/pro
+                        }
+                    ],
+                    successUrl: "/success?checkout_id={CHECKOUT_ID}",
+                    authenticatedUsersOnly: true
+                }),
+                portal(),
+                usage(),
+                webhooks({
+                    secret: process.env.POLAR_WEBHOOK_SECRET,
+                    onCustomerStateChanged: (payload) => // Triggered when anything regarding a customer changes
+                    onOrderPaid: (payload) => // Triggered when an order was paid (purchase, subscription renewal, etc.)
+                    ...  // Over 25 granular webhook handlers
+                    onPayload: (payload) => // Catch-all for all events
+                })
+            ],
+        })
+    ]
+});
+```
+
+### Konfiguracja klienta Entro Auth \[#configuring-entro-auth-client]
+
+Z funkcji Polar korzystasz przez klienta Entro Auth.
+
+```typescript
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { polarClient } from "@polar-sh/better-auth/client";
+
+// This is all that is needed
+// All Polar plugins, etc. should be attached to the server-side Entro Auth config
+export const authClient = createAuthClient({
+  plugins: [polarClient()],
+});
+```
+
+## Opcje konfiguracji \[#configuration-options]
+
+```typescript
+import { entroAuth } from "@entro314labs/entro-auth";
+import {
+  polar,
+  checkout,
+  portal,
+  usage,
+  webhooks,
+} from "@polar-sh/better-auth";
+import { Polar } from "@polar-sh/sdk";
+
+const polarClient = new Polar({
+  accessToken: process.env.POLAR_ACCESS_TOKEN,
+  // Use 'sandbox' if you're using the Polar Sandbox environment
+  // Remember that access tokens, products, etc. are completely separated between environments.
+  // Access tokens obtained in Production are for instance not usable in the Sandbox environment.
+  server: "sandbox",
+});
+
+const auth = entroAuth({
+  // ... Entro Auth config
+  plugins: [
+    polar({
+      client: polarClient,
+      createCustomerOnSignUp: true,
+      getCustomerCreateParams: ({ user }, request) => ({
+        metadata: {
+          myCustomProperty: 123,
+        },
+      }),
+      use: [
+        // This is where you add Polar plugins
+      ],
+    }),
+  ],
+});
+```
+
+### Opcje wymagane \[#required-options]
+
+* `client`: instancja klienta Polar SDK
+
+### Opcje opcjonalne \[#optional-options]
+
+* `createCustomerOnSignUp`: automatycznie tworzy klienta Polar, gdy użytkownik się rejestruje
+* `getCustomerCreateParams`: własna funkcja, która dostarcza dodatkowe metadane przy tworzeniu klienta
+
+### Klienci \[#customers]
+
+Gdy `createCustomerOnSignUp` jest włączone, nowy klient Polar jest tworzony automatycznie, gdy w bazie danych Entro Auth pojawia się nowy użytkownik.
+
+Każdy nowy klient dostaje powiązane `externalId`, czyli ID użytkownika w twojej bazie danych. Dzięki temu w bazie nie potrzebujesz żadnego mapowania klientów Polar na użytkowników.
+
+## Wtyczka Checkout \[#checkout-plugin]
+
+Aby obsłużyć checkout w swojej aplikacji, przekaż wtyczkę Checkout we właściwości use.
+
+```typescript
+import { polar, checkout } from "@polar-sh/better-auth";
+
+const auth = entroAuth({
+    // ... Entro Auth config
+    plugins: [
+        polar({
+            ...
+            use: [
+                checkout({
+                    // Optional field - will make it possible to pass a slug to checkout instead of Product ID
+                    products: [ { productId: "123-456-789", slug: "pro" } ],
+                    // Relative URL to return to when checkout is successfully completed
+                    successUrl: "/success?checkout_id={CHECKOUT_ID}",
+                    // Whether you want to allow unauthenticated checkout sessions or not
+                    authenticatedUsersOnly: true
+                })
+            ],
+        })
+    ]
+});
+```
+
+Gdy checkout jest włączony, możesz rozpoczynać sesje checkoutu metodą checkout klienta Entro Auth. Przekierowuje ona użytkownika do checkoutu produktu.
+
+```typescript
+await authClient.checkout({
+  // Any Polar Product ID can be passed here
+  products: ["e651f46d-ac20-4f26-b769-ad088b123df2"],
+  // Or, if you setup "products" in the Checkout Config, you can pass the slug
+  slug: "pro",
+});
+```
+
+Checkout automatycznie przekazuje uwierzytelnionego użytkownika jako klienta. Adres e-mail zostaje zablokowany i nie można go zmienić.
+
+Jeśli `authenticatedUsersOnly` ma wartość `false`, sesje checkoutu można uruchamiać bez powiązanego klienta.
+
+### Obsługa organizacji \[#organization-support]
+
+Ta wtyczka współpracuje z wtyczką Organization. Jeśli przekażesz ID organizacji jako referenceId checkoutu, możesz śledzić zakupy dokonane przez członków organizacji.
+
+```typescript
+const organizationId = (await authClient.organization.list())?.data?.[0]?.id;
+
+await authClient.checkout({
+    // Any Polar Product ID can be passed here
+    products: ["e651f46d-ac20-4f26-b769-ad088b123df2"],
+    // Or, if you setup "products" in the Checkout Config, you can pass the slug
+    slug: 'pro',
+    // Reference ID will be saved as `referenceId` in the metadata of the checkout, order & subscription object
+    referenceId: organizationId
+});
+```
+
+## Wtyczka Portal \[#portal-plugin]
+
+Wtyczka, dzięki której klienci zarządzają swoimi zakupami, zamówieniami i subskrypcjami.
+
+```typescript
+import { polar, checkout, portal } from "@polar-sh/better-auth";
+
+const auth = entroAuth({
+    // ... Entro Auth config
+    plugins: [
+        polar({
+            ...
+            use: [
+                checkout(...),
+                portal()
+            ],
+        })
+    ]
+});
+```
+
+Wtyczka Portal dodaje do klienta Entro Auth zestaw metod do zarządzania klientem, dostępnych pod `authClient.customer`.
+
+### Portal klienta \[#customer-portal-management]
+
+Poniższa metoda przekierowuje użytkownika do portalu klienta Polar, gdzie widzi on swoje zamówienia, zakupy, subskrypcje, benefity itd.
+
+```typescript
+await authClient.customer.portal();
+```
+
+### Stan klienta \[#customer-state]
+
+Wtyczka Portal dodaje też wygodną metodę state, która pobiera ogólny stan klienta (Customer State).
+
+```typescript
+const { data: customerState } = await authClient.customer.state();
+```
+
+Obiekt stanu klienta zawiera:
+
+* Wszystkie dane klienta.
+* Listę jego aktywnych subskrypcji.
+  * Uwaga: nie obejmuje ona subskrypcji wykupionych przez organizację nadrzędną. Więcej informacji znajdziesz przy opisanej niżej metodzie listy subskrypcji.
+* Listę przyznanych mu benefitów.
+* Listę jego aktywnych liczników wraz z bieżącym saldem.
+
+Ten jeden obiekt daje ci więc wszystkie informacje potrzebne do sprawdzenia, czy przyznać dostęp do twojej usługi.
+
+[Więcej o Customer State dowiesz się z dokumentacji Polar](https://docs.polar.sh/integrate/customer-state).
+
+### Benefity, zamówienia i subskrypcje \[#benefits-orders--subscriptions]
+
+Wtyczka Portal dodaje 3 wygodne metody do wyświetlania benefitów, zamówień i subskrypcji uwierzytelnionego użytkownika (klienta).
+
+[Wszystkie te metody korzystają z API CustomerPortal Polar](https://docs.polar.sh/api-reference/customer-portal)
+
+#### Benefity \[#benefits]
+
+Ta metoda zwraca wyłącznie benefity przyznane uwierzytelnionemu użytkownikowi (klientowi).
+
+```typescript
+const { data: benefits } = await authClient.customer.benefits.list({
+  query: {
+    page: 1,
+    limit: 10,
+  },
+});
+```
+
+#### Zamówienia \[#orders]
+
+Ta metoda zwraca zamówienia uwierzytelnionego użytkownika (klienta), takie jak zakupy i odnowienia subskrypcji.
+
+```typescript
+const { data: orders } = await authClient.customer.orders.list({
+  query: {
+    page: 1,
+    limit: 10,
+    productBillingType: "one_time", // or 'recurring'
+  },
+});
+```
+
+#### Subskrypcje \[#subscriptions]
+
+Ta metoda zwraca subskrypcje powiązane z uwierzytelnionym użytkownikiem (klientem).
+
+```typescript
+const { data: subscriptions } = await authClient.customer.subscriptions.list({
+  query: {
+    page: 1,
+    limit: 10,
+    active: true,
+  },
+});
+```
+
+**Ważne**: obsługa organizacji
+
+Metoda **nie** zwraca subskrypcji, które organizacja nadrzędna wykupiła dla uwierzytelnionego użytkownika.
+
+Możesz jednak przekazać do niej `referenceId`. Wtedy zwraca wszystkie subskrypcje powiązane z tym referenceId zamiast subskrypcji powiązanych z użytkownikiem.
+
+Aby więc ustalić, czy użytkownik powinien mieć dostęp, przekaż ID jego organizacji i sprawdź, czy ta organizacja ma aktywną subskrypcję.
+
+```typescript
+const organizationId = (await authClient.organization.list())?.data?.[0]?.id;
+
+const { data: subscriptions } = await authClient.customer.orders.list({
+    query: {
+	    page: 1,
+		limit: 10,
+		active: true,
+        referenceId: organizationId
+    },
+});
+
+const userShouldHaveAccess = subscriptions.some(
+    sub => // Your logic to check subscription product or whatever.
+)
+```
+
+## Wtyczka Usage \[#usage-plugin]
+
+Prosta wtyczka do rozliczania na podstawie użycia.
+
+```typescript
+import { polar, checkout, portal, usage } from "@polar-sh/better-auth";
+
+const auth = entroAuth({
+    // ... Entro Auth config
+    plugins: [
+        polar({
+            ...
+            use: [
+                checkout(...),
+                portal(),
+                usage()
+            ],
+        })
+    ]
+});
+```
+
+### Przyjmowanie zdarzeń \[#event-ingestion]
+
+Rozliczanie na podstawie użycia w Polar opiera się w całości na przyjmowaniu zdarzeń. Przesyłaj zdarzenia ze swojej aplikacji, utwórz liczniki (Meters), które odzwierciedlają to użycie, i dodaj do produktów ceny zależne od licznika, aby za nie pobierać opłaty.
+
+[Więcej o rozliczaniu na podstawie użycia dowiesz się z dokumentacji Polar.](https://docs.polar.sh/features/usage-based-billing/introduction)
+
+```typescript
+const { data: ingested } = await authClient.usage.ingest({
+  event: "file-uploads",
+  metadata: {
+    uploadedFiles: 12,
+  },
+});
+```
+
+Uwierzytelniony użytkownik jest automatycznie wiązany z przesłanym zdarzeniem.
+
+### Liczniki klienta \[#customer-meters]
+
+Prosta metoda, która zwraca liczniki użycia uwierzytelnionego użytkownika, nazywane przez nas licznikami klienta (Customer Meters).
+
+Licznik klienta zawiera wszystkie informacje o zużyciu klienta na zdefiniowanych przez ciebie licznikach.
+
+* Informacje o kliencie
+* Informacje o liczniku
+* Informacje o liczniku klienta
+  * Zużyte jednostki
+  * Przyznane jednostki
+  * Saldo
+
+```typescript
+const { data: customerMeters } = await authClient.usage.meters.list({
+  query: {
+    page: 1,
+    limit: 10,
+  },
+});
+```
+
+## Wtyczka Webhooks \[#webhooks-plugin]
+
+Wtyczka Webhooks przechwytuje zdarzenia przychodzące z twojej organizacji w Polar.
+
+```typescript
+import { polar, webhooks } from "@polar-sh/better-auth";
+
+const auth = entroAuth({
+    // ... Entro Auth config
+    plugins: [
+        polar({
+            ...
+            use: [
+                webhooks({
+                    secret: process.env.POLAR_WEBHOOK_SECRET,
+                    onCustomerStateChanged: (payload) => // Triggered when anything regarding a customer changes
+                    onOrderPaid: (payload) => // Triggered when an order was paid (purchase, subscription renewal, etc.)
+                    ...  // Over 25 granular webhook handlers
+                    onPayload: (payload) => // Catch-all for all events
+                })
+            ],
+        })
+    ]
+});
+```
+
+Skonfiguruj endpoint webhooka na stronie Organization Settings w Polar. Endpoint webhooka jest dostępny pod ścieżką /polar/webhooks.
+
+Dodaj sekret do zmiennych środowiskowych.
+
+```bash
+# .env
+POLAR_WEBHOOK_SECRET=...
+```
+
+Wtyczka obsługuje handlery wszystkich zdarzeń webhooków Polar:
+
+* `onPayload`: handler przechwytujący każde przychodzące zdarzenie webhooka
+* `onCheckoutCreated`: wywoływany, gdy zostanie utworzony checkout
+* `onCheckoutUpdated`: wywoływany, gdy checkout zostanie zaktualizowany
+* `onOrderCreated`: wywoływany, gdy zostanie utworzone zamówienie
+* `onOrderPaid`: wywoływany, gdy zamówienie zostanie opłacone
+* `onOrderRefunded`: wywoływany, gdy za zamówienie zostanie zwrócona płatność
+* `onRefundCreated`: wywoływany, gdy zostanie utworzony zwrot
+* `onRefundUpdated`: wywoływany, gdy zwrot zostanie zaktualizowany
+* `onSubscriptionCreated`: wywoływany, gdy zostanie utworzona subskrypcja
+* `onSubscriptionUpdated`: wywoływany, gdy subskrypcja zostanie zaktualizowana
+* `onSubscriptionActive`: wywoływany, gdy subskrypcja stanie się aktywna
+* `onSubscriptionCanceled`: wywoływany, gdy subskrypcja zostanie anulowana
+* `onSubscriptionRevoked`: wywoływany, gdy subskrypcja zostanie unieważniona
+* `onSubscriptionUncanceled`: wywoływany, gdy anulowanie subskrypcji zostanie cofnięte
+* `onProductCreated`: wywoływany, gdy zostanie utworzony produkt
+* `onProductUpdated`: wywoływany, gdy produkt zostanie zaktualizowany
+* `onOrganizationUpdated`: wywoływany, gdy organizacja zostanie zaktualizowana
+* `onBenefitCreated`: wywoływany, gdy zostanie utworzony benefit
+* `onBenefitUpdated`: wywoływany, gdy benefit zostanie zaktualizowany
+* `onBenefitGrantCreated`: wywoływany, gdy zostanie utworzone przyznanie benefitu
+* `onBenefitGrantUpdated`: wywoływany, gdy przyznanie benefitu zostanie zaktualizowane
+* `onBenefitGrantRevoked`: wywoływany, gdy przyznanie benefitu zostanie cofnięte
+* `onCustomerCreated`: wywoływany, gdy zostanie utworzony klient
+* `onCustomerUpdated`: wywoływany, gdy klient zostanie zaktualizowany
+* `onCustomerDeleted`: wywoływany, gdy klient zostanie usunięty
+* `onCustomerStateChanged`: wywoływany, gdy zostanie utworzony klient

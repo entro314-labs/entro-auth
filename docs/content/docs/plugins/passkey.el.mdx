@@ -1,0 +1,745 @@
+---
+icon: pluginsPasskey
+title: Κλειδί πρόσβασης (passkey)
+description: Κλειδί πρόσβασης (passkey)
+---
+
+Τα κλειδιά πρόσβασης (passkeys) είναι μια ασφαλής μέθοδος ελέγχου ταυτότητας χωρίς κωδικό πρόσβασης, που βασίζεται σε κρυπτογραφικά ζεύγη κλειδιών και υποστηρίζεται στους browsers από τα πρότυπα WebAuthn και FIDO2. Αντικαθιστούν τους κωδικούς πρόσβασης με μοναδικά ζεύγη κλειδιών: ένα ιδιωτικό κλειδί που αποθηκεύεται στη συσκευή του χρήστη και ένα δημόσιο κλειδί που κοινοποιείται στον ιστότοπο. Οι χρήστες συνδέονται με βιομετρικά στοιχεία, PIN ή κλειδιά ασφαλείας, με ισχυρό έλεγχο ταυτότητας που αντέχει στο phishing, χωρίς παραδοσιακούς κωδικούς πρόσβασης.
+
+Η υλοποίηση του plugin κλειδιών πρόσβασης βασίζεται στο παρασκήνιο στο [SimpleWebAuthn](https://simplewebauthn.dev/).
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Εγκατάσταση του plugin \[#install-the-plugin]
+
+    ```package-install
+    npm install @entro314labs/entro-auth-passkey
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στη ρύθμιση ελέγχου ταυτότητας \[#add-the-plugin-to-your-auth-config]
+
+    Για να προσθέσετε το plugin κλειδιών πρόσβασης στη ρύθμιση ελέγχου ταυτότητας, εισαγάγετε το plugin και περάστε το στην επιλογή `plugins` του instance ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { passkey } from "@entro314labs/entro-auth-passkey" // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [ 
+            passkey(), // [!code highlight]
+        ],
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations \[#migrate-the-database]
+
+    Εκτελέστε τα migrations ή δημιουργήστε το σχήμα, ώστε να προστεθούν στη βάση δεδομένων τα απαραίτητα πεδία και πίνακες.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τα πεδία χειροκίνητα, δείτε την ενότητα [Σχήμα](#schema).
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { passkeyClient } from "@entro314labs/entro-auth-passkey/client" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            passkeyClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Ρύθμιση (προαιρετικά) \[#configuration-optional]
+
+Μπορείτε να προσαρμόσετε το plugin κλειδιών πρόσβασης ώστε να υποστηρίζει εγγραφή που ξεκινά με κλειδί πρόσβασης ή επεκτάσεις WebAuthn.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { passkey } from "@entro314labs/entro-auth-passkey"
+
+export const auth = entroAuth({
+  plugins: [
+    passkey({
+      registration: {
+        // Default: true. Set false for passkey-first onboarding.
+        requireSession: false,
+        // Required if requireSession is false and no session exists.
+        resolveUser: async ({ ctx, context }) => {
+          // Validate context (e.g., a signed token), then create or load a user.
+          return { id: "user-id", name: "user@example.com" }
+        },
+        // Optional server-defined extensions
+        extensions: { credProps: true },
+      },
+      authentication: {
+        // Optional server-defined extensions
+        extensions: { credProps: true },
+      },
+    }),
+  ],
+})
+```
+
+### Εγγραφή που ξεκινά με κλειδί πρόσβασης (πριν από τον έλεγχο ταυτότητας) \[#passkey-first-registration-pre-auth]
+
+Όταν το `registration.requireSession` είναι `false`, η εγγραφή κλειδιού πρόσβασης μπορεί να ξεκινήσει χωρίς συνεδρία. Μπορείτε να περάσετε ένα αδιαφανές `context` στο endpoint των επιλογών εγγραφής· θα προωθηθεί στο `resolveUser`.
+
+```ts
+await auth.api.generatePasskeyRegistrationOptions({
+  context: "signed-registration-token",
+})
+```
+
+Στις ροές που ξεκινούν με κλειδί πρόσβασης (`registration.requireSession: false`), περάστε το ίδιο `context` από τον client όταν καταχωρίζετε το κλειδί πρόσβασης, ώστε ο διακομιστής να βρει τον χρήστη κατά την επαλήθευση:
+
+```ts
+await authClient.passkey.addPasskey({
+  name: "Primary passkey",
+  context: "signed-registration-token",
+  createSession: true,
+})
+```
+
+Όταν το `createSession` είναι `true`, μια επιτυχημένη επαλήθευση ορίζει το cookie συνεδρίας και επιστρέφει τα `session` και `user` μαζί με το καταχωρισμένο κλειδί πρόσβασης. Αν δεν θέλετε να δημιουργείται χρήστης πριν πετύχει η διαδικασία (ceremony) WebAuthn, δημιουργήστε ή φορτώστε τον χρήστη στο `registration.afterVerification` και επιστρέψτε το `userId` του.
+
+Με `registration.requireSession: false`, μια εγγραφή που ξεκίνησε με συνεδρία πρέπει να επαληθευτεί με την ίδια, ακόμη ενεργή συνεδρία. Μια εγγραφή που ξεκίνησε χωρίς συνεδρία χρησιμοποιεί το `resolveUser`.
+
+## Χρήση \[#usage]
+
+### Προσθήκη/καταχώριση κλειδιού πρόσβασης \[#addregister-a-passkey]
+
+Για να προσθέσετε ή να καταχωρίσετε ένα κλειδί πρόσβασης, βεβαιωθείτε ότι ο χρήστης έχει ταυτοποιηθεί και, στη συνέχεια, καλέστε τη συνάρτηση `passkey.addPasskey` του client.
+
+<APIMethod path="/passkey/add-passkey" method="POST" isClientOnly>
+  ```ts
+  type addPasskey = {
+      /**
+       * An optional name to label the authenticator account being registered. If not provided, it will default to the user's email address or user ID
+      */
+      name?: string = "example-passkey-name"
+      /**
+       * You can also specify the type of authenticator you want to register. Default behavior allows both platform and cross-platform passkeys
+      */
+      authenticatorAttachment?: "platform" | "cross-platform" = "cross-platform"
+      /**
+       * Optional WebAuthn extensions (e.g., PRF, credProps, largeBlob)
+       */
+      extensions?: AuthenticationExtensionsClientInputs
+      /**
+       * Where the browser should offer to keep the passkey first, for this call. Overrides the server's `registration.hints`
+       */
+      hints?: ("client-device" | "hybrid" | "security-key")[]
+      /**
+       * Return WebAuthn response and extension results
+       */
+      returnWebAuthnResponse?: boolean
+      /**
+       * Optional context for passkey-first registration flows. Forwarded to `registration.resolveUser`.
+       */
+      context?: string
+      /**
+       * Create a session after successfully registering the passkey. The
+       * response includes the session and user when enabled.
+       */
+      createSession?: boolean
+  }
+  ```
+</APIMethod>
+
+<Callout>
+  Η ρύθμιση `throw: true` στις επιλογές του fetch δεν έχει καμία επίδραση στις αποκρίσεις καταχώρισης και σύνδεσης με κλειδί πρόσβασης: επιστρέφουν πάντα ένα αντικείμενο δεδομένων που περιέχει το αντικείμενο του σφάλματος.
+</Callout>
+
+### Σύνδεση με κλειδί πρόσβασης \[#sign-in-with-a-passkey]
+
+Για να συνδεθείτε με κλειδί πρόσβασης, χρησιμοποιήστε τη μέθοδο `signIn.passkey`. Αυτή ζητά από τον χρήστη να συνδεθεί με το κλειδί πρόσβασής του.
+
+<APIMethod path="/sign-in/passkey" method="POST" isClientOnly>
+  ```ts
+  type signInPasskey = {
+      /**
+       * Browser autofill, a.k.a. Conditional UI. Read more: https://simplewebauthn.dev/docs/packages/browser#browser-autofill-aka-conditional-ui
+      */
+      autoFill?: boolean = true
+      /**
+       * Optional WebAuthn extensions (e.g., PRF, credProps, largeBlob)
+       */
+      extensions?: AuthenticationExtensionsClientInputs
+      /**
+       * Where the browser should look for the passkey first, for this call. Overrides the server's `authentication.hints`
+       */
+      hints?: ("client-device" | "hybrid" | "security-key")[]
+      /**
+       * Return WebAuthn response and extension results
+       */
+      returnWebAuthnResponse?: boolean
+  }
+  ```
+</APIMethod>
+
+#### Παράδειγμα χρήσης \[#example-usage]
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+// With post authentication redirect
+await authClient.signIn.passkey({
+    autoFill: true,
+    // Optional extensions
+    extensions: { credProps: true },
+    fetchOptions: {
+        onSuccess(context) {
+            // Redirect to dashboard after successful authentication
+            window.location.href = "/dashboard";
+        },
+        onError(context) {
+            // Handle authentication errors
+            console.error("Authentication failed:", context.error.message);
+        }
+    }
+});
+```
+
+### Πώς ξεχωρίζει ένα κλειστό παράθυρο από μια αποτυχία \[#telling-a-closed-prompt-from-a-failure]
+
+Τα `addPasskey`, `signIn.passkey` και `verifySecondFactor` επιστρέφουν `error` όταν το παράθυρο του browser κλείνει χωρίς απάντηση, ακόμη και όταν δεν απέτυχε τίποτα. Το `getPasskeyCeremonyEnd` διαβάζει ποιο από τα δύο συνέβη:
+
+```ts
+import { getPasskeyCeremonyEnd } from "@entro314labs/entro-auth-passkey/client";
+
+const { error } = await authClient.passkey.addPasskey();
+const ended = getPasskeyCeremonyEnd(error);
+if (ended === "cancelled") return; // nothing to say
+if (ended === "already-registered") {
+  // this device already holds a passkey of the account
+}
+if (error) {
+  // a failure worth showing
+}
+```
+
+* `"cancelled"`: ο χρήστης έκλεισε το παράθυρο, το άφησε να λήξει ή η συσκευή δεν είχε κλειδί πρόσβασης να προσφέρει. Οι browsers αναφέρουν σκόπιμα και τις τρεις περιπτώσεις με τον ίδιο τρόπο.
+* `"already-registered"`: η συσκευή έχει ήδη ένα κλειδί πρόσβασης αυτού του λογαριασμού, οπότε δεν δημιούργησε δεύτερο.
+
+Είναι `undefined` για μια αποτυχία, όπως ένας browser χωρίς WebAuthn ή ένα αίτημα που δεν έφτασε στον διακομιστή, και για ένα σφάλμα που επέστρεψε ο διακομιστής. Το `code` αυτών των σφαλμάτων δεν αλλάζει, και το `signIn.passkey` εξακολουθεί να κωδικοποιεί ως `AUTH_CANCELLED` μια αποτυχία που δεν μπορεί να κατονομάσει· διαβάστε πώς τελείωσε η διαδικασία από το `getPasskeyCeremonyEnd`, όχι από τον κωδικό.
+
+### Επεκτάσεις \[#extensions]
+
+Μπορείτε να χρησιμοποιήσετε επεκτάσεις WebAuthn μέσω του API του client, περνώντας το `extensions`. Όταν το `returnWebAuthnResponse` είναι true, ο client επιστρέφει το `webauthn.clientExtensionResults`.
+
+```ts
+const result = await authClient.passkey.addPasskey({
+  name: "My Passkey",
+  extensions: {
+    // Example extension input (generic)
+    credProps: true,
+  },
+  returnWebAuthnResponse: true,
+});
+
+console.log(result.webauthn?.clientExtensionResults);
+```
+
+### Λίστα κλειδιών πρόσβασης \[#list-passkeys]
+
+Μπορείτε να πάρετε τη λίστα όλων των κλειδιών πρόσβασης του ταυτοποιημένου χρήστη καλώντας το `passkey.listUserPasskeys`:
+
+<APIMethod path="/passkey/list-user-passkeys" method="GET" requireSession resultVariable="passkeys">
+  ```ts
+  type listPasskeys = {
+  }
+  ```
+</APIMethod>
+
+### Ονομασία κλειδιών πρόσβασης βάσει authenticator \[#naming-passkeys-by-authenticator]
+
+Όταν ένας χρήστης καταχωρίζει ένα κλειδί πρόσβασης χωρίς να του δώσει όνομα, το αποθηκευμένο `name` μένει κενό. Αντί γι' αυτό, μπορείτε να εμφανίζετε στο UI σας ένα φιλικό προεπιλεγμένο όνομα, που προκύπτει από το authenticator που δημιούργησε το credential.
+
+Κάθε γραμμή κλειδιού πρόσβασης έχει ένα `aaguid`, το αναγνωριστικό του *μοντέλου* του authenticator (για παράδειγμα Google Password Manager ή 1Password). Το Entro Auth το αποθηκεύει κατά την εγγραφή και το επιστρέφει από το `listPasskeys`, οπότε βρίσκετε την ετικέτα τη στιγμή που εμφανίζετε τα κλειδιά πρόσβασης. Επειδή η αντιστοίχιση γίνεται κατά την ανάγνωση, μια ενημερωμένη λίστα παρόχων ισχύει και για κλειδιά πρόσβασης που υπάρχουν ήδη.
+
+Το plugin περιλαμβάνει έναν μικρό πίνακα αναζήτησης, χωρίς εγγυήσεις πληρότητας, για τα πιο συνηθισμένα authenticators:
+
+```ts title="passkey-list.tsx"
+import { getAuthenticatorName } from "@entro314labs/entro-auth-passkey";
+
+const passkeys = await authClient.passkey.listUserPasskeys();
+
+for (const passkey of passkeys.data ?? []) {
+    const label = passkey.name || getAuthenticatorName(passkey.aaguid) || "Passkey";
+}
+```
+
+Η ενσωματωμένη λίστα είναι σκόπιμα μικρή και δεν είναι έγκυρη πηγή αναφοράς. Πολλά authenticators λείπουν, και οι πλατφόρμες που προστατεύουν την ιδιωτικότητα αναφέρουν ένα AAGUID με μόνο μηδενικά, που δεν αντιστοιχεί σε τίποτα (οι συσκευές της Apple το κάνουν αυτό με την προεπιλεγμένη ροή `attestation: "none"`). Επεκτείνετέ τη με τον εξαγόμενο χάρτη `commonAuthenticatorNames` ή, για πλήρη κάλυψη, κάντε την αντιστοίχιση με βάση την πηγή που συντηρεί η κοινότητα:
+
+* [passkeydeveloper/passkey-authenticator-aaguids](https://github.com/passkeydeveloper/passkey-authenticator-aaguids)
+
+```ts title="passkey-list.tsx"
+import { commonAuthenticatorNames } from "@entro314labs/entro-auth-passkey";
+
+const names = { ...commonAuthenticatorNames, "your-aaguid": "Your Provider" };
+```
+
+Για να ορίσετε ένα προεπιλεγμένο όνομα στον διακομιστή κατά την εγγραφή, επιστρέψτε ένα `name` από το `registration.afterVerification`. Το AAGUID είναι διαθέσιμο στο `verification.registrationInfo.aaguid`, και ένα όνομα που δίνει ο client έχει πάντα προτεραιότητα:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { passkey, getAuthenticatorName } from "@entro314labs/entro-auth-passkey";
+
+export const auth = entroAuth({
+    plugins: [
+        passkey({
+            registration: {
+                afterVerification: async ({ verification }) => ({
+                    name: getAuthenticatorName(verification.registrationInfo?.aaguid),
+                }),
+            },
+        }),
+    ],
+});
+```
+
+### Διαγραφή κλειδιών πρόσβασης \[#deleting-passkeys]
+
+Μπορείτε να διαγράψετε ένα κλειδί πρόσβασης καλώντας το `passkey.delete` με το ID του κλειδιού πρόσβασης.
+
+<APIMethod path="/passkey/delete-passkey" method="POST" requireSession>
+  ```ts
+  type deletePasskey = {
+      /**
+       * The ID of the passkey to delete. 
+       */
+      id: string = "some-passkey-id"
+  }
+  ```
+</APIMethod>
+
+Η αφαίρεση ενός κλειδιού πρόσβασης χρειάζεται πρόσφατη συνεδρία, όπως και η προσθήκη: από μια συνεδρία που συνδέθηκε πριν από περισσότερο χρόνο από το `session.freshAge`, το αίτημα απορρίπτεται με 403 `SESSION_NOT_FRESH`. Ζητήστε από τον χρήστη να αποδείξει ξανά ποιος είναι (με τον κωδικό πρόσβασής του, με κωδικό μέσω email ή με το δεύτερο βήμα του) και, στη συνέχεια, επαναλάβετε το αίτημα.
+
+### Ενημέρωση ονομάτων κλειδιών πρόσβασης \[#updating-passkey-names]
+
+<APIMethod path="/passkey/update-passkey" method="POST" requireSession>
+  ```ts
+  type updatePasskey = {
+      /**
+       * The ID of the passkey which you want to update.
+       */
+      id: string = "id of passkey"
+      /**
+       * The new name which the passkey will be updated to. 
+       */
+      name: string = "my-new-passkey-name"
+  }
+  ```
+</APIMethod>
+
+### Κλειδί πρόσβασης ως δεύτερος παράγοντας \[#a-passkey-as-the-second-factor]
+
+Ένα κλειδί πρόσβασης μπορεί να είναι το δεύτερο βήμα μετά τον κωδικό πρόσβασης: ένα κλειδί ασφαλείας ή το ενσωματωμένο authenticator της συσκευής.
+
+Ενεργοποιήστε το μαζί με το [plugin ελέγχου ταυτότητας δύο παραγόντων](/docs/plugins/2fa):
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { twoFactor } from "@entro314labs/entro-auth/plugins";
+import { passkey } from "@entro314labs/entro-auth-passkey";
+
+export const auth = entroAuth({
+    plugins: [
+        twoFactor(),
+        passkey({ secondFactor: true }), // [!code highlight]
+    ],
+});
+```
+
+Σε έναν λογαριασμό με ενεργό τον έλεγχο ταυτότητας δύο παραγόντων και καταχωρισμένο κλειδί πρόσβασης, το `"passkey"` εμφανίζεται τότε στα `twoFactorMethods` του μετά από σύνδεση με κωδικό πρόσβασης. Ολοκληρώστε το βήμα με τον client:
+
+```ts title="two-factor.ts"
+const { data, error } = await authClient.passkey.verifySecondFactor({
+    trustDevice: true, // optional
+});
+```
+
+Ένας λογαριασμός με μοναδικό δεύτερο βήμα ένα κλειδί πρόσβασης ενεργοποιεί τον έλεγχο ταυτότητας δύο παραγόντων με δύο κλήσεις. Χρειάζεται πρώτα να έχει καταχωρισμένο κλειδί πρόσβασης:
+
+```ts
+// Starts the setup and answers the backup codes. Two-factor is not on yet.
+const { data } = await authClient.twoFactor.enable({ password, method: "passkey" });
+showBackupCodes(data.backupCodes);
+
+// Using a passkey of the account, while signed in, is what turns it on.
+await authClient.passkey.verifySecondFactor();
+```
+
+Η δεύτερη κλήση αποδεικνύει ότι ο χρήστης έχει ακόμη το κλειδί, οπότε ο έλεγχος ταυτότητας δύο παραγόντων δεν μπορεί να ενεργοποιηθεί με κλειδί πρόσβασης που έχει χαθεί. Με ενεργή σύνδεση, η κλήση έχει αυτόν μόνο τον σκοπό: όταν δεν υπάρχει ρύθμιση προς ολοκλήρωση, επειδή δεν ξεκίνησε καμία ή επειδή στο μεταξύ ο έλεγχος δύο παραγόντων ενεργοποιήθηκε με άλλον τρόπο και η ρύθμιση απορρίφθηκε, απαντά `SETUP_NOT_STARTED` και όχι επιτυχία. Μια ρύθμιση ολοκληρώνεται μία φορά: μετά από κλήση που απέτυχε στη μέση, ή αφού απενεργοποιηθεί ο έλεγχος δύο παραγόντων, η επόμενη απαντά `SETUP_NOT_STARTED`, και το `enable`, που ζητά τον κωδικό πρόσβασης, την ξεκινά από την αρχή. Όταν το `enable` απαντά χωρίς εφεδρικούς κωδικούς, ο έλεγχος δύο παραγόντων είναι ήδη ενεργός και οι κωδικοί του λογαριασμού μένουν ως έχουν· η κλήση που ακολουθεί απαντά τότε επιτυχία χωρίς τίποτα προς ολοκλήρωση, ακόμη και για λογαριασμό του οποίου το δεύτερο βήμα μέχρι τώρα είναι μια ολοκληρωμένη εφαρμογή authenticator. Χωρίς τίποτα προς ολοκλήρωση, αυτή η επιτυχία αποδεικνύει ότι ο χρήστης είναι παρών αυτή τη στιγμή: η συνεδρία ανανεώνεται, όπως την ανανεώνει ένας σωστός κωδικός από εφαρμογή authenticator. Παίρνει νέο token, που το μεταφέρει η απόκριση, και θεωρείται ξανά πρόσφατη για μια αλλαγή που ζητά πρόσφατη σύνδεση. Οι εφεδρικοί κωδικοί (backup codes) είναι ο τρόπος εισόδου τη μέρα που το κλειδί δεν είναι διαθέσιμο: μια σύνδεση με κωδικό πρόσβασης σε τέτοιον λογαριασμό απαντιέται με `twoFactorBackupCodes: true`, και το `authClient.twoFactor.verifyBackupCode` ολοκληρώνει το βήμα. Μια ρύθμιση που δεν ολοκληρώνεται ποτέ δεν αλλάζει τίποτα, και μια νέα έναρξη αντικαθιστά τους κωδικούς της. Δύο ρυθμίσεις που ξεκινούν την ίδια στιγμή δεν ισχύουν και οι δύο: η κλήση της οποίας η ρύθμιση δεν είναι η αποθηκευμένη απαντά `SETUP_ALREADY_STARTED`, ώστε κανείς να μην κρατά κωδικούς που δεν αποθηκεύτηκαν. Το τελευταίο κλειδί πρόσβασης του λογαριασμού δεν μπορεί να αφαιρεθεί ενώ ολοκληρώνεται η ρύθμιση, και μια ρύθμιση δεν ολοκληρώνεται για λογαριασμό που δεν έχει πια κανένα κλειδί πρόσβασης (`PASSKEY_NOT_FOUND`).
+
+Μια εφαρμογή authenticator μπορεί να προστεθεί αργότερα με `twoFactor.enable({ password })`. Οι εφεδρικοί κωδικοί που έχει ήδη ο λογαριασμός μένουν ως έχουν και δεν επιστρέφονται ξανά, οπότε μια ρύθμιση εφαρμογής που μένει ημιτελής δεν αφαιρεί τίποτα.
+
+Το βήμα είναι η ίδια η πρόκληση (challenge) του plugin δύο παραγόντων, οπότε ακολουθεί τους ίδιους κανόνες:
+
+* Απαντά μόνο σε μια σύνδεση που άφησε σε εκκρεμότητα ένας κωδικός πρόσβασης, και μόνο με κλειδί πρόσβασης αυτού του λογαριασμού. Το κλειδί πρόσβασης άλλου λογαριασμού απορρίπτεται.
+* Μια εκκρεμής σύνδεση δέχεται πέντε λανθασμένες απαντήσεις συνολικά σε όλες τις μεθόδους της και, στη συνέχεια, πρέπει να ξεκινήσει από την αρχή.
+* Οι αποτυχίες μετράνε για το κλείδωμα του λογαριασμού όταν ο λογαριασμός έχει και εφαρμογή authenticator.
+* Σε κάθε πρόκληση WebAuthn απαντά κανείς μία φορά.
+
+Το τελευταίο κλειδί πρόσβασης ενός λογαριασμού δεν μπορεί να διαγραφεί όσο είναι το μοναδικό δεύτερο βήμα του λογαριασμού. Προσθέστε πρώτα άλλο κλειδί πρόσβασης, εφαρμογή authenticator ή κωδικό που αποστέλλεται, ή απενεργοποιήστε τον έλεγχο δύο παραγόντων. Για αυτόν τον έλεγχο ο λογαριασμός διαβάζεται από τη βάση δεδομένων, όχι από μια συνεδρία στην cache.
+
+Η αφαίρεση ενός κλειδιού πρόσβασης και η ολοκλήρωση μιας ρύθμισης με κλειδί πρόσβασης δεσμεύουν η καθεμία τον λογαριασμό για όσο διαρκούν, όπως κάθε [αλλαγή στον έλεγχο δύο παραγόντων του](/docs/plugins/2fa#backup-codes), ώστε να γίνεται μία κάθε φορά: από δύο αιτήματα που αφαιρούν την ίδια στιγμή τα δύο τελευταία κλειδιά πρόσβασης, το ένα απορρίπτεται, και ένα κλειδί πρόσβασης δεν μπορεί να αφαιρεθεί ενώ ολοκληρώνεται μια ρύθμιση που βασίζεται σε αυτό. Μια κλήση που βρίσκει τον λογαριασμό δεσμευμένο απαντά `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409). Δεν άλλαξε τίποτα και μπορεί να σταλεί ξανά. Μια δέσμευση της οποίας το αίτημα τερματίστηκε λήγει μετά από 30 δευτερόλεπτα. Η αφαίρεση ενός κλειδιού πρόσβασης ανακοινώνεται στη δέσμευση πριν διαγραφεί το κλειδί, και από εκείνη τη στιγμή το κλειδί δεν μετράει πια ως κλειδί του λογαριασμού: αν η διαγραφή είναι ακόμη σε εξέλιξη όταν η δέσμευση έχει λήξει, το αίτημα που αναλαμβάνει τον λογαριασμό αποφασίζει χωρίς αυτό, ώστε μια ρύθμιση να μην ολοκληρώνεται ποτέ με κλειδί πρόσβασης που πρόκειται να αφαιρεθεί. Μια διαγραφή που αποτυγχάνει επιχειρείται άλλη μία φορά. Όπου ο adapter υποστηρίζει συναλλαγές (transactions), η διαγραφή εκτελείται στη δική της συναλλαγή, και μια εντολή που η βάση δεδομένων απορρίπτει μέσα σε αυτήν αναιρείται μαζί της: το κλειδί πρόσβασης είναι γνωστό ότι παραμένει εκεί που ήταν, η ανακοίνωση αποσύρεται και η απάντηση είναι `PASSKEY_NOT_REMOVED` (409). Το κλειδί πρόσβασης μετράει ξανά και άλλα κλειδιά πρόσβασης μπορούν να αφαιρεθούν. Χωρίς συναλλαγές, ή όταν αυτό που απέτυχε είναι το commit της συναλλαγής, η απάντηση είναι `PASSKEY_REMOVAL_PENDING` (503) και η ανακοίνωση παραμένει, γιατί ένα σφάλμα τότε δεν ξεχωρίζει μια διαγραφή που απορρίφθηκε από μια που είναι ακόμη σε εξέλιξη. Η επόμενη αλλαγή του λογαριασμού επιχειρεί ξανά τη διαγραφή· μέχρι να ολοκληρωθεί, αυτό το κλειδί πρόσβασης δεν μετράει για τίποτα σε μια ρύθμιση, ούτε ως η απόδειξη που την ολοκληρώνει ούτε ως το τελευταίο κλειδί πρόσβασης, κανένα άλλο κλειδί πρόσβασης του λογαριασμού δεν μπορεί να αφαιρεθεί, και κάθε προσπάθεια καταγράφεται. Εξακολουθεί να μπορεί να χρησιμοποιηθεί για σύνδεση. Οι υπόλοιπες αλλαγές του λογαριασμού δεν καθυστερούν. Η δέσμευση είναι αυτή του plugin δύο παραγόντων: ένα πεδίο της γραμμής του λογαριασμού, οπότε ισχύει σε κάθε βάση δεδομένων και κάθε στρατηγική id.
+
+Η διαγραφή ή η μετονομασία ενός κλειδιού πρόσβασης διαβάζει τη συνεδρία από τη βάση δεδομένων, ώστε μια συνεδρία που ανακλήθηκε να μην μπορεί να αλλάξει κλειδιά πρόσβασης από έναν browser που κρατά ακόμη ένα cookie στην cache.
+
+#### Σύνδεση μόνο με κλειδί πρόσβασης \[#signing-in-with-a-passkey-alone]
+
+Σε μια σύνδεση με κλειδί πρόσβασης δεν ζητείται δεύτερο βήμα. Γι' αυτό, με ενεργό το `secondFactor`, ένας λογαριασμός με ενεργό τον έλεγχο δύο παραγόντων μπορεί να συνδεθεί μόνο με κλειδί πρόσβασης μόνο όταν το κλειδί επαλήθευσε ποιος το κρατούσε, με PIN, δακτυλικό αποτύπωμα ή πρόσωπο. Αυτό είναι το κλειδί συν κάτι ακόμη. Ένα κλειδί που απλώς αγγίχτηκε είναι ένας παράγοντας, και η σύνδεση απορρίπτεται με `USER_VERIFICATION_REQUIRED`: ο χρήστης συνδέεται με τον κωδικό πρόσβασής του και ολοκληρώνει το δεύτερο βήμα.
+
+Τα authenticators επαληθεύουν τον χρήστη τους όταν μπορούν, με την προεπιλογή `userVerification: "preferred"`. Δύο περιπτώσεις δεν καλύπτονται:
+
+* Ένας λογαριασμός χωρίς κωδικό πρόσβασης γίνεται δεκτός. Το δεύτερο βήμα ζητείται μόνο μετά από κωδικό πρόσβασης, οπότε δεν έχει άλλον τρόπο εισόδου.
+* Η καταχώριση κλειδιού πρόσβασης με `createSession` ανοίγει συνεδρία μόνο με αυτό το κλειδί, οπότε ο ίδιος έλεγχος γίνεται για τον λογαριασμό στον οποίο καταλήγει το κλειδί, πριν αποθηκευτεί οτιδήποτε. Ένα αίτημα με ήδη ενεργή σύνδεση δεν ελέγχεται, αφού έχει ήδη ολοκληρώσει το δεύτερο βήμα του. Πρόκειται για τον ίδιο κανόνα, όχι για απόδειξη του ποιος κατέχει τον λογαριασμό: ένα κλειδί που καταχωρίστηκε πριν από λίγο δεν λέει τίποτα γι' αυτό, και αυτό που εγγυάται τον λογαριασμό είναι το δικό σας `resolveUser`.
+
+#### Κλειδί μόνο για το δεύτερο βήμα \[#a-key-for-the-second-step-only]
+
+Κάθε καταχωρισμένο κλειδί πρόσβασης μπορεί επίσης να συνδεθεί μόνο του, παρακάμπτοντας τον κωδικό πρόσβασης. Για να κρατήσετε τα κλειδιά πρόσβασης μόνο ως δεύτερο βήμα, απενεργοποιήστε τη σύνδεση με κλειδί πρόσβασης:
+
+```ts title="auth.ts"
+passkey({ secondFactor: true, disableSignIn: true })
+```
+
+Οι διαδρομές σύνδεσης απαντούν τότε `SIGN_IN_DISABLED`, όπως και η καταχώριση κλειδιού πρόσβασης με `createSession`, πριν καταναλωθεί η πρόκλησή της. Η καταχώριση κλειδιού πρόσβασης με ενεργή σύνδεση και το δεύτερο βήμα λειτουργούν όπως πριν. Πρόκειται για μία ρύθμιση για ολόκληρο τον διακομιστή: ένας λογαριασμός δεν μπορεί να έχει ένα κλειδί πρόσβασης που συνδέεται και ένα άλλο που δεν συνδέεται.
+
+### Conditional UI (αυτόματη συμπλήρωση) \[#conditional-ui]
+
+Το plugin υποστηρίζει το conditional UI, που επιτρέπει στον browser να συμπληρώνει αυτόματα το κλειδί πρόσβασης, αν ο χρήστης έχει ήδη καταχωρίσει κάποιο.
+
+Για να λειτουργήσει το conditional UI υπάρχουν δύο προϋποθέσεις:
+
+<Steps>
+  <Step>
+    #### Ενημέρωση των πεδίων εισαγωγής \[#update-input-fields]
+
+    Προσθέστε στα πεδία εισαγωγής σας το attribute `autocomplete` με την τιμή `webauthn`. Μπορείτε να το προσθέσετε σε πολλά πεδία, αλλά χρειάζεται τουλάχιστον ένα για να λειτουργήσει το conditional UI.
+
+    Η τιμή `webauthn` πρέπει επίσης να είναι η τελευταία τιμή του attribute `autocomplete`.
+
+    ```html
+    <label for="name">Username:</label>
+    <input type="text" name="name" autocomplete="username webauthn">
+    <label for="password">Password:</label>
+    <input type="password" name="password" autocomplete="current-password webauthn">
+    ```
+  </Step>
+
+  <Step>
+    #### Προφόρτωση των κλειδιών πρόσβασης \[#preload-the-passkeys]
+
+    Όταν το component σας γίνεται mount, μπορείτε να προφορτώσετε τα κλειδιά πρόσβασης του χρήστη καλώντας τη μέθοδο `authClient.signIn.passkey` με την επιλογή `autoFill` ορισμένη σε `true`.
+
+    Για να αποφύγουμε περιττές κλήσεις, προσθέτουμε επίσης έναν έλεγχο για το αν ο browser υποστηρίζει conditional UI.
+
+    <Tabs items={["React"]}>
+      <Tab value="React">
+        ```ts
+        useEffect(() => {
+           if (!PublicKeyCredential.isConditionalMediationAvailable ||
+               !PublicKeyCredential.isConditionalMediationAvailable()) {
+             return;
+           }
+
+          void authClient.signIn.passkey({ autoFill: true })
+        }, [])
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+Ανάλογα με τον browser, εμφανίζεται ένα παράθυρο για την αυτόματη συμπλήρωση του κλειδιού πρόσβασης. Αν ο χρήστης έχει πολλά κλειδιά πρόσβασης, μπορεί να επιλέξει αυτό που θέλει να χρησιμοποιήσει.
+
+Ορισμένοι browsers απαιτούν επίσης ο χρήστης να αλληλεπιδράσει πρώτα με το πεδίο εισαγωγής πριν εμφανιστεί το παράθυρο αυτόματης συμπλήρωσης.
+
+### Μετα-κβαντικά κλειδιά πρόσβασης \[#post-quantum-passkeys]
+
+Όταν το runtime του διακομιστή μπορεί να επαληθεύσει ML-DSA ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)), μια μετα-κβαντική υπογραφή, το plugin προσφέρει για νέα κλειδιά πρόσβασης πρώτα τον ML-DSA-44 (COSE `-48`) και μετά τους EdDSA (`-8`), ES256 (`-7`) και RS256 (`-257`). Αυτό ισχύει για Node.js 24.7.0 ή νεότερο και Deno 2.8.2 ή νεότερο. Αλλού προσφέρει μόνο τους κλασικούς αλγορίθμους. Τον αλγόριθμο τον επιλέγει το authenticator.
+
+Ένα runtime χωρίς ML-DSA δεν μπορεί να επαληθεύσει ένα κλειδί πρόσβασης ML-DSA κατά τη σύνδεση. Αν η σύνδεση μπορεί να εκτελεστεί σε τέτοιο runtime, όπως το Cloudflare Workers χωρίς το compatibility flag `webcrypto_modern_algorithms` ή μια παλαιότερη έκδοση του Node.js, περιορίστε τους αλγορίθμους στους κλασικούς με το `registration.algorithms`. Ένα κλειδί πρόσβασης που δημιουργήθηκε με αλγόριθμο εκτός της λίστας απορρίπτεται κατά την εγγραφή.
+
+```ts title="auth.ts"
+passkey({
+  registration: {
+    // COSE algorithm identifiers, most preferred first.
+    algorithms: [-8, -7, -257],
+  },
+})
+```
+
+Η στήλη `publicKey` περιέχει το κλειδί σε base64: περίπου 1,8 KB για ένα κλειδί πρόσβασης ML-DSA-44, έναντι περίπου 100 bytes για ES256. Τα παραγόμενα σχήματα την αποθηκεύουν ως `text` (`varchar(8000)` στον MSSQL), που χωρά το κλειδί.
+
+### Εντοπισμός σφαλμάτων \[#debugging]
+
+Για να δοκιμάσετε την υλοποίηση των κλειδιών πρόσβασης, μπορείτε να χρησιμοποιήσετε [εξομοιωμένα authenticators](https://developer.chrome.com/docs/devtools/webauthn). Έτσι μπορείτε να δοκιμάσετε τη διαδικασία καταχώρισης και σύνδεσης χωρίς καν να έχετε φυσική συσκευή.
+
+## Σχήμα \[#schema]
+
+Το plugin απαιτεί έναν νέο πίνακα στη βάση δεδομένων για την αποθήκευση των δεδομένων των κλειδιών πρόσβασης.
+
+Όνομα πίνακα: `passkey`
+
+export const passkeyTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό κάθε κλειδιού πρόσβασης",
+		isPrimaryKey: true,
+	},
+	{
+		name: "name",
+		type: "string",
+		description: "Το όνομα του κλειδιού πρόσβασης",
+		isOptional: true,
+	},
+	{
+		name: "publicKey",
+		type: "string",
+		description: "Το δημόσιο κλειδί του κλειδιού πρόσβασης",
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "Το ID του χρήστη",
+		isForeignKey: true,
+		references: { model: "user", field: "id" },
+	},
+	{
+		name: "credentialID",
+		type: "string",
+		description: "Το μοναδικό αναγνωριστικό του καταχωρισμένου credential",
+	},
+	{
+		name: "counter",
+		type: "number",
+		description: "Ο μετρητής του κλειδιού πρόσβασης",
+	},
+	{
+		name: "deviceType",
+		type: "string",
+		description: "Ο τύπος της συσκευής με την οποία καταχωρίστηκε το κλειδί πρόσβασης",
+	},
+	{
+		name: "backedUp",
+		type: "boolean",
+		description: "Αν υπάρχει αντίγραφο ασφαλείας του κλειδιού πρόσβασης",
+	},
+	{
+		name: "transports",
+		type: "string",
+		description: "Τα transports που χρησιμοποιήθηκαν για την καταχώριση του κλειδιού πρόσβασης",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Η χρονική στιγμή δημιουργίας του κλειδιού πρόσβασης",
+		isOptional: true,
+	},
+	{
+		name: "aaguid",
+		type: "string",
+		description:
+			"Το Attestation GUID του authenticator, που δηλώνει τον τύπο του authenticator",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="passkey" fields={passkeyTableFields} />
+
+## Επιλογές \[#options]
+
+**secondFactor**: Επιτρέπει σε ένα κλειδί πρόσβασης να ολοκληρώνει το δεύτερο βήμα του plugin δύο παραγόντων, μετά τον κωδικό πρόσβασης. Προεπιλογή: `false`. Δείτε [Κλειδί πρόσβασης ως δεύτερος παράγοντας](#a-passkey-as-the-second-factor).
+
+**disableSignIn**: Απορρίπτει τη σύνδεση μόνο με κλειδί πρόσβασης, ώστε ένα κλειδί πρόσβασης να είναι πάντα μόνο δεύτερο βήμα. Προεπιλογή: `false`. Δείτε [Κλειδί μόνο για το δεύτερο βήμα](#a-key-for-the-second-step-only).
+
+**rpID**: Ένα μοναδικό αναγνωριστικό του ιστότοπού σας, με βάση το origin του διακομιστή ελέγχου ταυτότητας.
+Το `'localhost'` είναι αποδεκτό για τοπική ανάπτυξη. Το RP ID μπορεί να προκύψει αφαιρώντας μηδέν ή περισσότερα labels από τα αριστερά του effective domain του,
+μέχρι να φτάσει σε ένα effective TLD. Έτσι, το `www.example.com` μπορεί να χρησιμοποιήσει τα RP IDs `www.example.com` ή `example.com`. Όχι όμως το `com`, γιατί αυτό είναι eTLD.
+
+**rpName**: Ο τίτλος του ιστότοπού σας, σε μορφή αναγνώσιμη από άνθρωπο.
+
+**origin**: Το origin, ή η λίστα των origins, όπου εκτελούνται η καταχώριση και ο έλεγχος ταυτότητας με κλειδί πρόσβασης, χωρίς `/` στο τέλος. Προεπιλογή είναι το origin του `baseURL`, μαζί με ένα origin frontend που αναφέρεται ακριβώς στα `trustedOrigins`.
+
+```ts title="auth.ts"
+passkey({
+  origin: ["https://app.example.com", "https://admin.example.com"],
+});
+```
+
+Όταν το `rpID` είναι ορισμένο και ένα wildcard στο `baseURL.allowedHosts` το καλύπτει, η προεπιλογή αλλάζει. Κάθε host κάτω από αυτό το wildcard μπορεί να δημιουργεί αποκρίσεις κλειδιών πρόσβασης για το κοινό `rpID`, και ο client επιλέγει ποιον host στέλνει. Γι' αυτό το plugin αγνοεί τον host του αιτήματος. Δέχεται το origin που αναφέρει το κλειδί πρόσβασης μόνο όταν αυτό ακριβώς το origin είναι αξιόπιστο:
+
+* μια ακριβής καταχώριση στο `baseURL.allowedHosts`, όπως το `example.com`
+* το origin του `baseURL.fallback`
+* ένα origin που αναφέρεται ακριβώς στα `trustedOrigins`
+
+Μια καταχώριση wildcard σε οποιαδήποτε από τις δύο λίστες δεν μετράει.
+
+Για tenants που δημιουργείτε κατά την εκτέλεση, περάστε μια συνάρτηση ως `trustedOrigins` και επιστρέψτε το origin μόνο για tenants που γνωρίζει η εφαρμογή σας:
+
+```ts title="auth.ts"
+entroAuth({
+  baseURL: { allowedHosts: ["example.com", "*.example.com"] },
+  trustedOrigins: async (request) => {
+    const origin = request?.headers.get("origin");
+    if (!origin) return [];
+    // Look the origin up in your own tenant records.
+    return (await isKnownTenantOrigin(origin)) ? [origin] : [];
+  },
+  plugins: [passkey({ rpID: "example.com" })],
+});
+```
+
+Ένα origin που επιστρέφει το `trustedOrigins` θεωρείται αξιόπιστο και πέρα από τα κλειδιά πρόσβασης, για παράδειγμα στους ελέγχους CSRF και στα URL ανακατεύθυνσης. Επιστρέφετε μόνο origins που εξυπηρετεί η εφαρμογή σας, ποτέ ένα origin αντιγραμμένο από το αίτημα χωρίς αναζήτηση. Συγκρίνετε ολόκληρο το origin, μαζί με το scheme και τη θύρα, όχι μόνο το hostname.
+
+Το Entro Auth καλεί αυτή τη συνάρτηση σε κάθε αίτημα, οπότε αποθηκεύστε το αποτέλεσμα της αναζήτησης σε cache. Αν καλείτε τα endpoints επαλήθευσης κλειδιών πρόσβασης μέσω του `auth.api`, περάστε τις κεφαλίδες του αιτήματος του browser, μαζί με τις `Host` και `Origin`. Διαφορετικά το `request` είναι undefined και το origin του tenant δεν θεωρείται αξιόπιστο.
+
+**authenticatorSelection**: Επιτρέπει την προσαρμογή των κριτηρίων επιλογής authenticator του WebAuthn. Αφήστε το απροσδιόριστο για τις προεπιλεγμένες ρυθμίσεις.
+
+* `authenticatorAttachment`: Καθορίζει τον τύπο του authenticator
+  * `platform`: Το authenticator είναι ενσωματωμένο στην πλατφόρμα (π.χ. αναγνώστης δακτυλικών αποτυπωμάτων)
+  * `cross-platform`: Το authenticator δεν είναι ενσωματωμένο στην πλατφόρμα (π.χ. κλειδί ασφαλείας)
+  * Προεπιλογή: `not set` (επιτρέπονται και τα δύο, platform και cross-platform, με προτίμηση στο platform)
+* `residentKey`: Καθορίζει πώς αποθηκεύονται τα credentials.
+  * `required`: Ο χρήστης ΠΡΕΠΕΙ να αποθηκεύσει τα credentials στο authenticator (μέγιστη ασφάλεια)
+  * `preferred`: Ενθαρρύνει την αποθήκευση των credentials, χωρίς να είναι υποχρεωτική
+  * `discouraged`: Δεν απαιτείται αποθήκευση credentials (ταχύτερη εμπειρία)
+  * Προεπιλογή: `preferred`
+* `userVerification`: Ελέγχει την επαλήθευση με βιομετρικά στοιχεία/PIN κατά την καταχώριση και τον έλεγχο ταυτότητας:
+  * `required`: Ο χρήστης ΠΡΕΠΕΙ να επαληθεύσει την ταυτότητά του (μέγιστη ασφάλεια). Οι αποκρίσεις χωρίς επαλήθευση χρήστη απορρίπτονται.
+  * `preferred`: Η επαλήθευση ενθαρρύνεται, αλλά δεν είναι υποχρεωτική
+  * `discouraged`: Δεν απαιτείται επαλήθευση (ταχύτερη εμπειρία)
+  * Προεπιλογή: `preferred`
+
+**registration.hints**, **authentication.hints**: Πού πρέπει ο browser να προσφέρει πρώτα κλειδί πρόσβασης, με σειρά προτίμησης: `"client-device"` (η συσκευή που κρατά ο χρήστης: Touch ID, Windows Hello), `"hybrid"` (ένα τηλέφωνο, μέσω κωδικού QR) ή `"security-key"`. Χωρίς hint, ένας browser σε υπολογιστή μπορεί να ανοίξει πρώτα την επιλογή τηλεφώνου ή κλειδιού ασφαλείας αντί για τον αναγνώστη δακτυλικών αποτυπωμάτων της ίδιας της συσκευής.
+
+```ts title="auth.ts"
+passkey({
+  registration: { hints: ["client-device"] },
+  authentication: { hints: ["client-device"] },
+});
+```
+
+Ένα hint καθορίζει τη σειρά των επιλογών που εμφανίζει ο browser και δεν αφαιρεί καμία, και σε αυτό διαφέρει από το `authenticatorSelection.authenticatorAttachment`. Ένας browser που δεν γνωρίζει τα hints τα αγνοεί. Τα `addPasskey({ hints })` και `signIn.passkey({ hints })` του client τα παρακάμπτουν για μία κλήση. Το δεύτερο βήμα με κλειδί πρόσβασης δεν παίρνει hints: κατονομάζει τα κλειδιά πρόσβασης του ίδιου του λογαριασμού.
+
+**advanced**: Προχωρημένες επιλογές
+
+* `webAuthnChallengeCookie`: Όνομα του cookie που αποθηκεύει το ID της πρόκλησης (challenge) WebAuthn κατά τη ροή ελέγχου ταυτότητας (Προεπιλογή: `entro-auth-passkey`)
+
+## Εφαρμογές Android \[#android-apps]
+
+Μια εφαρμογή Android δεν έχει web origin. Το Android την αναγνωρίζει από το πιστοποιητικό με το οποίο είναι υπογεγραμμένο το build και τη συνδέει με τον ιστότοπό σας μέσω ενός αρχείου που σερβίρει ο ιστότοπος. Και τα δύο προκύπτουν από το SHA-256 αποτύπωμα (fingerprint) αυτού του πιστοποιητικού, που το Play Console και το `keytool` εμφανίζουν ως 32 ζεύγη δεκαεξαδικών ψηφίων.
+
+Προσθέστε το origin της εφαρμογής στη λίστα `origin` του plugin, δίπλα στο origin του ίδιου του ιστότοπου:
+
+```ts title="auth.ts"
+import { androidPasskeyOrigin, passkey } from "@entro314labs/entro-auth-passkey";
+
+passkey({
+  rpID: "example.com",
+  origin: [
+    "https://example.com",
+    androidPasskeyOrigin(process.env.ANDROID_CERT_SHA256!),
+  ],
+});
+```
+
+Και σερβίρετε τη δήλωση Digital Asset Links στο `/.well-known/assetlinks.json`, στον host που ορίζει το `rpID`:
+
+```ts title="app/.well-known/assetlinks.json/route.ts"
+import { androidAssetLinks } from "@entro314labs/entro-auth-passkey";
+
+export function GET() {
+  return Response.json(
+    androidAssetLinks({
+      packageName: "com.example.app",
+      sha256Fingerprints: [process.env.ANDROID_CERT_SHA256!],
+    }),
+  );
+}
+```
+
+Χρησιμοποιήστε το πιστοποιητικό με το οποίο υπογράφονται τα builds που κυκλοφορείτε. Με το Play App Signing, αυτό είναι το app signing key που εμφανίζει το Play Console, όχι το upload key σας. Μην ορίζετε ποτέ το debug keystore που περιλαμβάνουν τα πρότυπα project: το κλειδί του είναι δημόσιο, οπότε οποιαδήποτε εφαρμογή υπογεγραμμένη με αυτό και με το package name σας θα μπορούσε να χρησιμοποιήσει τα κλειδιά πρόσβασης του ιστότοπού σας.
+
+## Native εφαρμογές \[#native-apps]
+
+Μια native εφαρμογή δεν έχει `navigator.credentials`, οπότε το `passkeyClient()` ως έχει δεν μπορεί να εκτελέσει εκεί μια διαδικασία WebAuthn. Δώστε του ως `ceremony` το παράθυρο κλειδιών πρόσβασης της ίδιας της πλατφόρμας: δύο κλήσεις που δέχονται τις επιλογές που δημιούργησε ο διακομιστής και επιστρέφουν αυτό που επαληθεύει ο διακομιστής. Όλα τα υπόλοιπα είναι ο ίδιος client: `addPasskey`, `signIn.passkey`, `verifySecondFactor`, η λίστα.
+
+Με Expo και [`react-native-passkeys`](https://github.com/peterferguson/react-native-passkeys):
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import {
+  passkeyCeremonyEnded,
+  passkeyClient,
+} from "@entro314labs/entro-auth-passkey/client";
+import * as SecureStore from "expo-secure-store";
+import * as Passkeys from "react-native-passkeys";
+
+export const authClient = createAuthClient({
+  baseURL: "https://example.com",
+  plugins: [
+    expoClient({ scheme: "myapp", storage: SecureStore }),
+    passkeyClient({
+      ceremony: {
+        async create(options) {
+          const answer = await Passkeys.create(options);
+          if (answer === null) throw passkeyCeremonyEnded("cancelled");
+          return answer;
+        },
+        async get(options) {
+          const answer = await Passkeys.get(options);
+          if (answer === null) throw passkeyCeremonyEnded("cancelled");
+          return answer;
+        },
+      },
+    }),
+  ],
+});
+```
+
+Κάντε throw το `passkeyCeremonyEnded("cancelled")` όταν ο χρήστης έκλεισε το παράθυρο, και το `passkeyCeremonyEnded("already-registered")` όταν η συσκευή έχει ήδη ένα κλειδί πρόσβασης του λογαριασμού, ώστε η εφαρμογή να μπορεί να [τα ξεχωρίσει από μια αποτυχία](#telling-a-closed-prompt-from-a-failure). Ο τρόπος με τον οποίο ένα native module αναφέρει ένα κλειστό παράθυρο είναι δικός του: διαβάστε τον από τα σφάλματα του module. Οι ρυθμίσεις που αφορούν μόνο τον browser (`autoFill`, `useAutoRegister`) δεν έχουν καμία επίδραση με δική σας διαδικασία.
+
+Τα κλειδιά πρόσβασης ανήκουν στον ιστότοπό σας, οπότε η εφαρμογή πρέπει να συνδεθεί με αυτόν:
+
+* **iOS**: προσθέστε το `webcredentials:example.com` στα associated domains της εφαρμογής και σερβίρετε το `{ "webcredentials": { "apps": ["<team id>.<bundle id>"] } }` ως JSON στο `/.well-known/apple-app-site-association`. Η εφαρμογή απαντά από το origin του ίδιου του ιστότοπου, οπότε στο `origin` του plugin δεν χρειάζεται να προστεθεί τίποτα.
+* **Android**: δείτε [Εφαρμογές Android](#android-apps).
+
+### Το cookie της πρόκλησης \[#the-challenge-cookie]
+
+Ο διακομιστής κρατά την πρόκληση (challenge) μιας διαδικασίας WebAuthn σε ένα cookie, το οποίο ο client Expo πρέπει να αποθηκεύσει και να στείλει πίσω. Αποθηκεύει τα cookies των οποίων τα ονόματα ξεκινούν με το `cookiePrefix` του. Το προεπιλεγμένο cookie πρόκλησης, `entro-auth-passkey`, ξεκινά με το προεπιλεγμένο πρόθεμα, οπότε δεν χρειάζεται να ορίσετε τίποτα. Αν το μετονομάσετε με το `advanced.webAuthnChallengeCookie`, δώστε στον client Expo ένα αντίστοιχο `cookiePrefix`:
+
+```ts
+passkey({ advanced: { webAuthnChallengeCookie: "my-app-passkey" } }); // server
+expoClient({ storage: SecureStore, cookiePrefix: "my-app" }); // client
+```

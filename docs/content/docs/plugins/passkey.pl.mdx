@@ -1,0 +1,745 @@
+---
+icon: pluginsPasskey
+title: Klucz dostępu (passkey)
+description: Klucz dostępu (passkey)
+---
+
+Klucze dostępu (passkeys) to bezpieczna metoda uwierzytelniania bez hasła, oparta na parach kluczy kryptograficznych i obsługiwana w przeglądarkach przez standardy WebAuthn i FIDO2. Zastępują hasła unikalnymi parami kluczy: klucz prywatny jest przechowywany na urządzeniu użytkownika, a klucz publiczny trafia do strony internetowej. Użytkownicy logują się biometrią, kodem PIN lub kluczem bezpieczeństwa, co daje silne, odporne na phishing uwierzytelnianie bez tradycyjnych haseł.
+
+Wtyczka passkey korzysta pod spodem z biblioteki [SimpleWebAuthn](https://simplewebauthn.dev/).
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    ```package-install
+    npm install @entro314labs/entro-auth-passkey
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    Aby dodać wtyczkę passkey do konfiguracji auth, zaimportuj ją i przekaż do opcji `plugins` instancji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { passkey } from "@entro314labs/entro-auth-passkey" // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [ 
+            passkey(), // [!code highlight]
+        ],
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać do bazy danych potrzebne pola i tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać pola ręcznie, zobacz sekcję [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { passkeyClient } from "@entro314labs/entro-auth-passkey/client" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            passkeyClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Konfiguracja (opcjonalnie) \[#configuration-optional]
+
+Wtyczkę passkey możesz dostosować tak, aby obsługiwała onboarding zaczynający się od klucza dostępu lub rozszerzenia WebAuthn.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { passkey } from "@entro314labs/entro-auth-passkey"
+
+export const auth = entroAuth({
+  plugins: [
+    passkey({
+      registration: {
+        // Default: true. Set false for passkey-first onboarding.
+        requireSession: false,
+        // Required if requireSession is false and no session exists.
+        resolveUser: async ({ ctx, context }) => {
+          // Validate context (e.g., a signed token), then create or load a user.
+          return { id: "user-id", name: "user@example.com" }
+        },
+        // Optional server-defined extensions
+        extensions: { credProps: true },
+      },
+      authentication: {
+        // Optional server-defined extensions
+        extensions: { credProps: true },
+      },
+    }),
+  ],
+})
+```
+
+### Rejestracja zaczynająca się od klucza dostępu (przed uwierzytelnieniem) \[#passkey-first-registration-pre-auth]
+
+Gdy `registration.requireSession` ma wartość `false`, rejestrację klucza dostępu można rozpocząć bez sesji. Do endpointu opcji rejestracji możesz przekazać nieprzezroczysty `context`; zostanie on przekazany dalej do `resolveUser`.
+
+```ts
+await auth.api.generatePasskeyRegistrationOptions({
+  context: "signed-registration-token",
+})
+```
+
+W przepływach zaczynających się od klucza dostępu (`registration.requireSession: false`) przekaż z klienta ten sam `context` przy rejestracji klucza dostępu, aby serwer mógł ustalić użytkownika podczas weryfikacji:
+
+```ts
+await authClient.passkey.addPasskey({
+  name: "Primary passkey",
+  context: "signed-registration-token",
+  createSession: true,
+})
+```
+
+Gdy `createSession` ma wartość `true`, udana weryfikacja ustawia plik cookie sesji i zwraca `session` oraz `user` razem z zarejestrowanym kluczem dostępu. Jeśli nie chcesz tworzyć użytkownika, zanim ceremonia WebAuthn zakończy się powodzeniem, utwórz lub wczytaj użytkownika w `registration.afterVerification` i zwróć jego `userId`.
+
+Przy `registration.requireSession: false` rejestracja rozpoczęta z sesją musi zostać zweryfikowana tą samą, wciąż aktywną sesją. Rejestracja rozpoczęta bez sesji używa `resolveUser`.
+
+## Użycie \[#usage]
+
+### Dodawanie i rejestrowanie klucza dostępu \[#addregister-a-passkey]
+
+Aby dodać lub zarejestrować klucz dostępu, upewnij się, że użytkownik jest uwierzytelniony, a następnie wywołaj funkcję `passkey.addPasskey` udostępnianą przez klienta.
+
+<APIMethod path="/passkey/add-passkey" method="POST" isClientOnly>
+  ```ts
+  type addPasskey = {
+      /**
+       * An optional name to label the authenticator account being registered. If not provided, it will default to the user's email address or user ID
+      */
+      name?: string = "example-passkey-name"
+      /**
+       * You can also specify the type of authenticator you want to register. Default behavior allows both platform and cross-platform passkeys
+      */
+      authenticatorAttachment?: "platform" | "cross-platform" = "cross-platform"
+      /**
+       * Optional WebAuthn extensions (e.g., PRF, credProps, largeBlob)
+       */
+      extensions?: AuthenticationExtensionsClientInputs
+      /**
+       * Where the browser should offer to keep the passkey first, for this call. Overrides the server's `registration.hints`
+       */
+      hints?: ("client-device" | "hybrid" | "security-key")[]
+      /**
+       * Return WebAuthn response and extension results
+       */
+      returnWebAuthnResponse?: boolean
+      /**
+       * Optional context for passkey-first registration flows. Forwarded to `registration.resolveUser`.
+       */
+      context?: string
+      /**
+       * Create a session after successfully registering the passkey. The
+       * response includes the session and user when enabled.
+       */
+      createSession?: boolean
+  }
+  ```
+</APIMethod>
+
+<Callout>
+  Ustawienie `throw: true` w opcjach fetch nie ma wpływu na odpowiedzi rejestracji i logowania kluczem dostępu: zawsze zwracają one obiekt danych zawierający obiekt błędu.
+</Callout>
+
+### Logowanie kluczem dostępu \[#sign-in-with-a-passkey]
+
+Aby zalogować się kluczem dostępu, użyj metody `signIn.passkey`. Poprosi ona użytkownika o zalogowanie się jego kluczem dostępu.
+
+<APIMethod path="/sign-in/passkey" method="POST" isClientOnly>
+  ```ts
+  type signInPasskey = {
+      /**
+       * Browser autofill, a.k.a. Conditional UI. Read more: https://simplewebauthn.dev/docs/packages/browser#browser-autofill-aka-conditional-ui
+      */
+      autoFill?: boolean = true
+      /**
+       * Optional WebAuthn extensions (e.g., PRF, credProps, largeBlob)
+       */
+      extensions?: AuthenticationExtensionsClientInputs
+      /**
+       * Where the browser should look for the passkey first, for this call. Overrides the server's `authentication.hints`
+       */
+      hints?: ("client-device" | "hybrid" | "security-key")[]
+      /**
+       * Return WebAuthn response and extension results
+       */
+      returnWebAuthnResponse?: boolean
+  }
+  ```
+</APIMethod>
+
+#### Przykład użycia \[#example-usage]
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+// With post authentication redirect
+await authClient.signIn.passkey({
+    autoFill: true,
+    // Optional extensions
+    extensions: { credProps: true },
+    fetchOptions: {
+        onSuccess(context) {
+            // Redirect to dashboard after successful authentication
+            window.location.href = "/dashboard";
+        },
+        onError(context) {
+            // Handle authentication errors
+            console.error("Authentication failed:", context.error.message);
+        }
+    }
+});
+```
+
+### Odróżnianie zamkniętego okna od błędu \[#telling-a-closed-prompt-from-a-failure]
+
+`addPasskey`, `signIn.passkey` i `verifySecondFactor` zwracają `error`, gdy okno przeglądarki zamyka się bez odpowiedzi, także wtedy, gdy nic się nie powiodło. `getPasskeyCeremonyEnd` odczytuje, który to był przypadek:
+
+```ts
+import { getPasskeyCeremonyEnd } from "@entro314labs/entro-auth-passkey/client";
+
+const { error } = await authClient.passkey.addPasskey();
+const ended = getPasskeyCeremonyEnd(error);
+if (ended === "cancelled") return; // nothing to say
+if (ended === "already-registered") {
+  // this device already holds a passkey of the account
+}
+if (error) {
+  // a failure worth showing
+}
+```
+
+* `"cancelled"`: osoba zamknęła okno, pozwoliła mu wygasnąć albo urządzenie nie miało klucza dostępu do zaoferowania. Przeglądarki celowo zgłaszają te trzy przypadki tak samo.
+* `"already-registered"`: urządzenie ma już klucz dostępu tego konta, więc nie utworzyło drugiego.
+
+Wynik to `undefined` dla błędu, takiego jak przeglądarka bez WebAuthn albo żądanie, które nie dotarło do serwera, oraz dla błędu zwróconego przez serwer. `code` tych błędów się nie zmienia, a `signIn.passkey` nadal oznacza błąd, którego nie potrafi nazwać, jako `AUTH_CANCELLED`. Sposób zakończenia odczytuj z `getPasskeyCeremonyEnd`, a nie z kodu.
+
+### Rozszerzenia \[#extensions]
+
+Rozszerzeń WebAuthn możesz używać przez API klienta, przekazując `extensions`. Gdy `returnWebAuthnResponse` ma wartość true, klient zwraca `webauthn.clientExtensionResults`.
+
+```ts
+const result = await authClient.passkey.addPasskey({
+  name: "My Passkey",
+  extensions: {
+    // Example extension input (generic)
+    credProps: true,
+  },
+  returnWebAuthnResponse: true,
+});
+
+console.log(result.webauthn?.clientExtensionResults);
+```
+
+### Lista kluczy dostępu \[#list-passkeys]
+
+Wszystkie klucze dostępu uwierzytelnionego użytkownika wyświetlisz, wywołując `passkey.listUserPasskeys`:
+
+<APIMethod path="/passkey/list-user-passkeys" method="GET" requireSession resultVariable="passkeys">
+  ```ts
+  type listPasskeys = {
+  }
+  ```
+</APIMethod>
+
+### Nazywanie kluczy dostępu według uwierzytelniacza \[#naming-passkeys-by-authenticator]
+
+Gdy użytkownik rejestruje klucz dostępu bez nadania mu nazwy, zapisane pole `name` pozostaje puste. Zamiast tego możesz pokazać w interfejsie przyjazną nazwę domyślną, wyprowadzoną z uwierzytelniacza (authenticator), który utworzył dane uwierzytelniające.
+
+Każdy wiersz klucza dostępu ma `aaguid`, identyfikator *modelu* uwierzytelniacza (na przykład Google Password Manager lub 1Password). Entro Auth zapisuje go przy rejestracji i zwraca z `listPasskeys`, więc etykietę ustalasz w miejscu, w którym wyświetlasz klucze dostępu. Ponieważ nazwa jest ustalana przy odczycie, zaktualizowana lista dostawców dotyczy też kluczy dostępu, które już istnieją.
+
+Wtyczka zawiera małą, orientacyjną tabelę najpopularniejszych uwierzytelniaczy:
+
+```ts title="passkey-list.tsx"
+import { getAuthenticatorName } from "@entro314labs/entro-auth-passkey";
+
+const passkeys = await authClient.passkey.listUserPasskeys();
+
+for (const passkey of passkeys.data ?? []) {
+    const label = passkey.name || getAuthenticatorName(passkey.aaguid) || "Passkey";
+}
+```
+
+Wbudowana lista jest celowo mała i nie jest wiarygodnym źródłem. Brakuje w niej wielu uwierzytelniaczy, a platformy chroniące prywatność zgłaszają AAGUID złożony z samych zer, który nie odpowiada żadnej nazwie (urządzenia Apple robią tak przy domyślnym przepływie `attestation: "none"`). Rozszerz ją eksportowaną mapą `commonAuthenticatorNames` albo, dla pełnego pokrycia, korzystaj ze źródła utrzymywanego przez społeczność:
+
+* [passkeydeveloper/passkey-authenticator-aaguids](https://github.com/passkeydeveloper/passkey-authenticator-aaguids)
+
+```ts title="passkey-list.tsx"
+import { commonAuthenticatorNames } from "@entro314labs/entro-auth-passkey";
+
+const names = { ...commonAuthenticatorNames, "your-aaguid": "Your Provider" };
+```
+
+Aby ustawić domyślną etykietę na serwerze w chwili rejestracji, zwróć `name` z `registration.afterVerification`. AAGUID jest dostępny w `verification.registrationInfo.aaguid`, a nazwa podana przez klienta zawsze ma pierwszeństwo:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { passkey, getAuthenticatorName } from "@entro314labs/entro-auth-passkey";
+
+export const auth = entroAuth({
+    plugins: [
+        passkey({
+            registration: {
+                afterVerification: async ({ verification }) => ({
+                    name: getAuthenticatorName(verification.registrationInfo?.aaguid),
+                }),
+            },
+        }),
+    ],
+});
+```
+
+### Usuwanie kluczy dostępu \[#deleting-passkeys]
+
+Klucz dostępu usuniesz, wywołując `passkey.delete` i podając ID klucza dostępu.
+
+<APIMethod path="/passkey/delete-passkey" method="POST" requireSession>
+  ```ts
+  type deletePasskey = {
+      /**
+       * The ID of the passkey to delete. 
+       */
+      id: string = "some-passkey-id"
+  }
+  ```
+</APIMethod>
+
+Usunięcie klucza dostępu, tak jak jego dodanie, wymaga świeżej sesji: z sesji, która zalogowała się dawniej niż `session.freshAge`, żądanie jest odrzucane z kodem 403 `SESSION_NOT_FRESH`. Poproś osobę, aby ponownie potwierdziła swoją tożsamość (hasłem, kodem wysłanym e-mailem lub swoim drugim krokiem), a następnie powtórz żądanie.
+
+### Zmiana nazw kluczy dostępu \[#updating-passkey-names]
+
+<APIMethod path="/passkey/update-passkey" method="POST" requireSession>
+  ```ts
+  type updatePasskey = {
+      /**
+       * The ID of the passkey which you want to update.
+       */
+      id: string = "id of passkey"
+      /**
+       * The new name which the passkey will be updated to. 
+       */
+      name: string = "my-new-passkey-name"
+  }
+  ```
+</APIMethod>
+
+### Klucz dostępu jako drugi składnik \[#a-passkey-as-the-second-factor]
+
+Klucz dostępu może być drugim krokiem po haśle: kluczem bezpieczeństwa albo uwierzytelniaczem platformy, wbudowanym w urządzenie.
+
+Włącz go obok [wtyczki uwierzytelniania dwuskładnikowego](/docs/plugins/2fa):
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { twoFactor } from "@entro314labs/entro-auth/plugins";
+import { passkey } from "@entro314labs/entro-auth-passkey";
+
+export const auth = entroAuth({
+    plugins: [
+        twoFactor(),
+        passkey({ secondFactor: true }), // [!code highlight]
+    ],
+});
+```
+
+Konto z włączonym 2FA i zarejestrowanym kluczem dostępu dostaje wtedy po zalogowaniu hasłem `"passkey"` wśród swoich `twoFactorMethods`. Wykonaj ten krok w kliencie:
+
+```ts title="two-factor.ts"
+const { data, error } = await authClient.passkey.verifySecondFactor({
+    trustDevice: true, // optional
+});
+```
+
+Konto, którego jedynym drugim krokiem jest klucz dostępu, włącza 2FA w dwóch wywołaniach. Najpierw musi mieć zarejestrowany klucz dostępu:
+
+```ts
+// Starts the setup and answers the backup codes. Two-factor is not on yet.
+const { data } = await authClient.twoFactor.enable({ password, method: "passkey" });
+showBackupCodes(data.backupCodes);
+
+// Using a passkey of the account, while signed in, is what turns it on.
+await authClient.passkey.verifySecondFactor();
+```
+
+Drugie wywołanie dowodzi, że osoba nadal ma klucz, więc 2FA nie da się włączyć kluczem dostępu, który został utracony. Gdy użytkownik jest zalogowany, ma ono tylko ten jeden cel: jeśli nie ma konfiguracji do dokończenia, bo żadnej nie rozpoczęto albo bo 2FA zostało w międzyczasie włączone inną drogą, a konfiguracja odrzucona, odpowiada `SETUP_NOT_STARTED`, a nie sukcesem. Konfigurację kończy się raz: po wywołaniu, które nie powiodło się w połowie, albo po wyłączeniu 2FA następne wywołanie odpowiada `SETUP_NOT_STARTED`, a `enable`, które prosi o hasło, zaczyna od nowa. Gdy `enable` odpowiada bez kodów zapasowych, 2FA jest już włączone, a kody konta pozostają bez zmian; następne wywołanie odpowiada wtedy sukcesem bez niczego do dokończenia, także dla konta, którego dotychczasowym drugim krokiem jest skonfigurowana aplikacja uwierzytelniająca. Gdy nie ma nic do dokończenia, ten sukces dowodzi, że osoba jest obecna w tej chwili: sesja zostaje odnowiona, tak jak odnawia ją poprawny kod z aplikacji uwierzytelniającej. Dostaje nowy token, który jest w odpowiedzi, i znowu jest świeża dla zmian wymagających niedawnego logowania. Kody zapasowe (backup codes) są drogą wejścia w dniu, w którym klucza nie ma pod ręką: na logowanie hasłem do takiego konta serwer odpowiada `twoFactorBackupCodes: true`, a krok wykonuje `authClient.twoFactor.verifyBackupCode`. Konfiguracja, której nigdy nie dokończono, niczego nie zmienia, a rozpoczęcie jej od nowa zastępuje jej kody. Dwie konfiguracje rozpoczęte w tej samej chwili nie mogą obie obowiązywać: wywołanie, którego konfiguracja nie jest tą zapisaną, odpowiada `SETUP_ALREADY_STARTED`, więc nikt nie zachowa kodów, które nie zostały zapisane. Ostatniego klucza dostępu konta nie można usunąć, gdy konfiguracja jest dokańczana, a konfiguracja nie zostanie dokończona dla konta, które nie ma już żadnego klucza dostępu (`PASSKEY_NOT_FOUND`).
+
+Aplikację uwierzytelniającą można dodać później przez `twoFactor.enable({ password })`. Kody zapasowe, które konto już ma, pozostają bez zmian i nie są zwracane ponownie, więc niedokończona konfiguracja aplikacji niczego nie odbiera.
+
+Ten krok to wyzwanie (challenge) samej wtyczki 2FA, więc podlega jej zasadom:
+
+* Odpowiada wyłącznie na logowanie, które hasło pozostawiło w toku, i tylko kluczem dostępu tego konta. Klucz dostępu innego konta jest odrzucany.
+* Logowanie w toku przyjmuje pięć błędnych odpowiedzi łącznie we wszystkich metodach, a potem trzeba je zacząć od nowa.
+* Niepowodzenia liczą się do blokady konta, gdy konto ma też aplikację uwierzytelniającą.
+* Na każde wyzwanie WebAuthn odpowiada się tylko raz.
+
+Ostatniego klucza dostępu konta nie można usunąć, dopóki jest jedynym drugim krokiem konta. Najpierw dodaj inny klucz dostępu, aplikację uwierzytelniającą lub wysyłany kod albo wyłącz 2FA. Na potrzeby tego sprawdzenia konto jest odczytywane z bazy danych, a nie z sesji w pamięci podręcznej.
+
+Usunięcie klucza dostępu i dokończenie konfiguracji klucza dostępu zajmują konto na czas swojego trwania, tak jak każda [zmiana jego 2FA](/docs/plugins/2fa#backup-codes), więc w danej chwili odbywa się tylko jedna z nich: z dwóch żądań, które w tej samej chwili usuwają dwa ostatnie klucze dostępu, jedno zostaje odrzucone, a klucza dostępu nie można usunąć, gdy dokańczana jest konfiguracja, która na nim polega. Wywołanie, które zastanie konto zajęte, odpowiada `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409). Niczego nie zmieniło i można je wysłać ponownie. Zajęcie, którego żądanie przepadło, wygasa po 30 sekundach. Usunięcie klucza dostępu jest ogłaszane w zajęciu, zanim klucz zostanie skasowany, i od tej chwili klucz nie liczy się już jako klucz konta: jeśli usuwanie wciąż trwa, gdy zajęcie wygaśnie, żądanie, które przejmuje konto, decyduje bez niego, więc konfiguracja nigdy nie zostanie dokończona na kluczu dostępu, który właśnie ma zniknąć. Usuwanie, które się nie powiedzie, jest ponawiane jeden raz. Gdy adapter obsługuje transakcje, usuwanie dostaje własną transakcję, a instrukcja odrzucona w niej przez bazę danych jest wycofywana razem z nią: wiadomo wtedy, że klucz dostępu jest tam, gdzie był, ogłoszenie zostaje cofnięte, a odpowiedź to `PASSKEY_NOT_REMOVED` (409). Klucz dostępu znowu się liczy, a inne klucze dostępu można usuwać. Bez transakcji albo gdy nie powiodło się zatwierdzenie samej transakcji, odpowiedź to `PASSKEY_REMOVAL_PENDING` (503), a ogłoszenie pozostaje, bo błąd nie pozwala wtedy odróżnić usuwania, które zostało odrzucone, od takiego, które wciąż trwa. Następna zmiana konta ponawia usuwanie; dopóki się ono nie powiedzie, ten klucz dostępu nie liczy się w żadnej konfiguracji, ani jako dowód, który ją kończy, ani jako ostatni klucz dostępu, żadnego innego klucza dostępu konta nie można usunąć, a każda próba jest zapisywana w logach. Nadal można się nim logować. Inne zmiany konta nie są wstrzymywane. Zajęcie należy do wtyczki 2FA: jest częścią wiersza konta, więc działa w każdej bazie danych i przy każdej strategii identyfikatorów.
+
+Usuwanie klucza dostępu lub zmiana jego nazwy odczytuje sesję z bazy danych, więc unieważniona sesja nie może zmieniać kluczy dostępu z przeglądarki, która wciąż ma zapisany w pamięci podręcznej plik cookie.
+
+#### Logowanie samym kluczem dostępu \[#signing-in-with-a-passkey-alone]
+
+Logowanie kluczem dostępu nie wymaga drugiego kroku. Przy włączonym `secondFactor` konto z włączonym 2FA może więc zalogować się samym kluczem dostępu tylko wtedy, gdy klucz sprawdził, kto go trzyma: kodem PIN, odciskiem palca lub twarzą. To klucz i jeszcze jedna rzecz. Klucz, którego tylko dotknięto, to jeden składnik, a logowanie zostaje odrzucone z `USER_VERIFICATION_REQUIRED`: osoba loguje się hasłem i wykonuje drugi krok.
+
+Uwierzytelniacze sprawdzają użytkownika, gdy mogą, przy domyślnym `userVerification: "preferred"`. Dwa przypadki nie są objęte tą zasadą:
+
+* Konto bez hasła jest przepuszczane. O drugi krok pyta się tylko po haśle, więc takie konto nie ma innej drogi wejścia.
+* Rejestracja klucza dostępu z `createSession` otwiera sesję samym tym kluczem, więc to samo sprawdzenie jest wykonywane dla konta, do którego klucz ostatecznie trafia, zanim cokolwiek zostanie zapisane. Żądanie, które jest już zalogowane, nie jest sprawdzane, bo wykonało już swój drugi krok. To ta sama zasada, a nie dowód, kto jest właścicielem konta: klucz zarejestrowany przed chwilą nic o tym nie mówi, a ręczy za to twój `resolveUser`.
+
+#### Klucz tylko do drugiego kroku \[#a-key-for-the-second-step-only]
+
+Każdy zarejestrowany klucz dostępu może też logować samodzielnie, z pominięciem hasła. Aby klucze dostępu służyły wyłącznie jako drugi krok, wyłącz logowanie kluczem dostępu:
+
+```ts title="auth.ts"
+passkey({ secondFactor: true, disableSignIn: true })
+```
+
+Trasy logowania odpowiadają wtedy `SIGN_IN_DISABLED`, podobnie jak rejestracja klucza dostępu z `createSession`, zanim zostanie zużyte jej wyzwanie. Rejestracja klucza dostępu przez zalogowanego użytkownika oraz drugi krok działają jak wcześniej. To jedno ustawienie dla całego serwera: pojedyncze konto nie może mieć jednego klucza dostępu, który loguje, i drugiego, który tego nie robi.
+
+### Conditional UI \[#conditional-ui]
+
+Wtyczka obsługuje conditional UI, czyli mechanizm, dzięki któremu przeglądarka może automatycznie podpowiedzieć klucz dostępu, jeśli użytkownik ma już zarejestrowany klucz dostępu.
+
+Aby conditional UI działało, muszą być spełnione dwa wymagania:
+
+<Steps>
+  <Step>
+    #### Zaktualizuj pola formularza \[#update-input-fields]
+
+    Dodaj do pól formularza atrybut `autocomplete` z wartością `webauthn`. Możesz dodać ten atrybut do wielu pól, ale do działania conditional UI wymagane jest co najmniej jedno.
+
+    Wartość `webauthn` powinna być też ostatnim wpisem atrybutu `autocomplete`.
+
+    ```html
+    <label for="name">Username:</label>
+    <input type="text" name="name" autocomplete="username webauthn">
+    <label for="password">Password:</label>
+    <input type="password" name="password" autocomplete="current-password webauthn">
+    ```
+  </Step>
+
+  <Step>
+    #### Wczytaj klucze dostępu z wyprzedzeniem \[#preload-the-passkeys]
+
+    Gdy komponent zostaje zamontowany, możesz z wyprzedzeniem wczytać klucze dostępu użytkownika, wywołując metodę `authClient.signIn.passkey` z opcją `autoFill` ustawioną na `true`.
+
+    Aby uniknąć zbędnych wywołań, dodamy też sprawdzenie, czy przeglądarka obsługuje conditional UI.
+
+    <Tabs items={["React"]}>
+      <Tab value="React">
+        ```ts
+        useEffect(() => {
+           if (!PublicKeyCredential.isConditionalMediationAvailable ||
+               !PublicKeyCredential.isConditionalMediationAvailable()) {
+             return;
+           }
+
+          void authClient.signIn.passkey({ autoFill: true })
+        }, [])
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+W zależności od przeglądarki pojawi się okno z podpowiedzią klucza dostępu. Jeśli użytkownik ma kilka kluczy dostępu, może wybrać ten, którego chce użyć.
+
+Niektóre przeglądarki wymagają też, aby użytkownik najpierw wszedł w interakcję z polem formularza, zanim pojawi się podpowiedź.
+
+### Postkwantowe klucze dostępu \[#post-quantum-passkeys]
+
+Gdy środowisko uruchomieniowe serwera potrafi zweryfikować ML-DSA ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)), podpis postkwantowy, wtyczka proponuje dla nowych kluczy dostępu najpierw ML-DSA-44 (COSE `-48`), a potem EdDSA (`-8`), ES256 (`-7`) i RS256 (`-257`). Dotyczy to Node.js 24.7.0 lub nowszego oraz Deno 2.8.2 lub nowszego. W innych środowiskach proponuje tylko algorytmy klasyczne. Algorytm wybiera uwierzytelniacz.
+
+Środowisko uruchomieniowe bez ML-DSA nie zweryfikuje klucza dostępu ML-DSA przy logowaniu. Jeśli logowanie może działać w takim środowisku, na przykład w Cloudflare Workers bez flagi zgodności `webcrypto_modern_algorithms` albo na starszym Node.js, ogranicz wybór do algorytmów klasycznych za pomocą `registration.algorithms`. Klucz dostępu utworzony algorytmem spoza listy jest odrzucany przy rejestracji.
+
+```ts title="auth.ts"
+passkey({
+  registration: {
+    // COSE algorithm identifiers, most preferred first.
+    algorithms: [-8, -7, -257],
+  },
+})
+```
+
+Kolumna `publicKey` przechowuje klucz w base64: około 1,8 KB dla klucza dostępu ML-DSA-44 wobec około 100 bajtów dla ES256. Wygenerowane schematy zapisują go jako `text` (`varchar(8000)` w MSSQL), co wystarcza.
+
+### Debugowanie \[#debugging]
+
+Do testowania implementacji kluczy dostępu możesz użyć [emulowanych uwierzytelniaczy](https://developer.chrome.com/docs/devtools/webauthn). W ten sposób przetestujesz rejestrację i logowanie, nie mając nawet fizycznego urządzenia.
+
+## Schemat \[#schema]
+
+Wtyczka wymaga nowej tabeli w bazie danych, w której przechowuje dane kluczy dostępu.
+
+Nazwa tabeli: `passkey`
+
+export const passkeyTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdego klucza dostępu",
+		isPrimaryKey: true,
+	},
+	{
+		name: "name",
+		type: "string",
+		description: "Nazwa klucza dostępu",
+		isOptional: true,
+	},
+	{
+		name: "publicKey",
+		type: "string",
+		description: "Klucz publiczny klucza dostępu",
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "ID użytkownika",
+		isForeignKey: true,
+		references: { model: "user", field: "id" },
+	},
+	{
+		name: "credentialID",
+		type: "string",
+		description: "Unikalny identyfikator zarejestrowanych danych uwierzytelniających",
+	},
+	{
+		name: "counter",
+		type: "number",
+		description: "Licznik klucza dostępu",
+	},
+	{
+		name: "deviceType",
+		type: "string",
+		description: "Typ urządzenia użytego do rejestracji klucza dostępu",
+	},
+	{
+		name: "backedUp",
+		type: "boolean",
+		description: "Czy klucz dostępu ma kopię zapasową",
+	},
+	{
+		name: "transports",
+		type: "string",
+		description: "Metody transportu użyte do rejestracji klucza dostępu",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Czas utworzenia klucza dostępu",
+		isOptional: true,
+	},
+	{
+		name: "aaguid",
+		type: "string",
+		description:
+			"Attestation GUID uwierzytelniacza, wskazujący jego typ",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="passkey" fields={passkeyTableFields} />
+
+## Opcje \[#options]
+
+**secondFactor**: pozwala kluczowi dostępu odpowiadać na drugi krok wtyczki 2FA, po haśle. Domyślnie `false`. Zobacz [Klucz dostępu jako drugi składnik](#a-passkey-as-the-second-factor).
+
+**disableSignIn**: odrzuca logowanie samym kluczem dostępu, tak aby klucz dostępu był zawsze tylko drugim krokiem. Domyślnie `false`. Zobacz [Klucz tylko do drugiego kroku](#a-key-for-the-second-step-only).
+
+**rpID**: unikalny identyfikator twojej strony, oparty na originie twojego serwera auth.
+Do lokalnego developmentu wystarczy `'localhost'`. RP ID można utworzyć, odrzucając zero lub więcej etykiet z lewej strony domeny efektywnej,
+aż do efektywnej domeny najwyższego poziomu (eTLD). Dlatego `www.example.com` może używać RP ID `www.example.com` lub `example.com`, ale nie `com`, bo to eTLD.
+
+**rpName**: czytelna dla człowieka nazwa twojej strony.
+
+**origin**: origin lub lista originów, na których odbywa się rejestracja i uwierzytelnianie kluczem dostępu, bez końcowego `/`. Domyślnie origin z `baseURL` oraz origin frontendu podany dokładnie w `trustedOrigins`.
+
+```ts title="auth.ts"
+passkey({
+  origin: ["https://app.example.com", "https://admin.example.com"],
+});
+```
+
+Gdy ustawione jest `rpID` i obejmuje je wildcard w `baseURL.allowedHosts`, wartość domyślna się zmienia. Każdy host objęty tym wildcardem może tworzyć odpowiedzi kluczy dostępu dla wspólnego `rpID`, a host, który wysyła, wybiera klient. Dlatego wtyczka ignoruje host żądania. Przyjmuje origin zgłoszony przez klucz dostępu tylko wtedy, gdy dokładnie ten origin jest zaufany:
+
+* dokładny wpis w `baseURL.allowedHosts`, na przykład `example.com`
+* origin `baseURL.fallback`
+* origin podany dokładnie w `trustedOrigins`
+
+Wpis z wildcardem na żadnej z tych list się nie liczy.
+
+Dla dzierżaw (tenants) tworzonych w czasie działania aplikacji przekaż funkcję jako `trustedOrigins` i zwracaj origin tylko dla dzierżaw, które zna twoja aplikacja:
+
+```ts title="auth.ts"
+entroAuth({
+  baseURL: { allowedHosts: ["example.com", "*.example.com"] },
+  trustedOrigins: async (request) => {
+    const origin = request?.headers.get("origin");
+    if (!origin) return [];
+    // Look the origin up in your own tenant records.
+    return (await isKnownTenantOrigin(origin)) ? [origin] : [];
+  },
+  plugins: [passkey({ rpID: "example.com" })],
+});
+```
+
+Origin zwrócony przez `trustedOrigins` jest zaufany nie tylko dla kluczy dostępu, na przykład także przy sprawdzaniu CSRF i dla adresów przekierowań. Zwracaj tylko originy, które obsługuje twoja aplikacja, nigdy originu skopiowanego z żądania bez sprawdzenia. Porównuj pełny origin, łącznie ze schematem i portem, a nie tylko nazwę hosta.
+
+Entro Auth wywołuje tę funkcję przy każdym żądaniu, więc buforuj wynik sprawdzenia. Jeśli wywołujesz endpointy weryfikacji kluczy dostępu przez `auth.api`, przekaż nagłówki żądania przeglądarki, w tym `Host` i `Origin`. W przeciwnym razie `request` ma wartość undefined, a origin dzierżawy nie jest zaufany.
+
+**authenticatorSelection**: pozwala dostosować kryteria wyboru uwierzytelniacza WebAuthn. Pozostaw bez ustawienia, aby użyć ustawień domyślnych.
+
+* `authenticatorAttachment`: określa typ uwierzytelniacza
+  * `platform`: uwierzytelniacz jest wbudowany w platformę (np. czytnik linii papilarnych)
+  * `cross-platform`: uwierzytelniacz nie jest wbudowany w platformę (np. klucz bezpieczeństwa)
+  * Domyślnie: `not set` (dozwolone są oba, platform i cross-platform, z preferencją dla platform)
+* `residentKey`: określa sposób przechowywania danych uwierzytelniających.
+  * `required`: użytkownik MUSI przechowywać dane uwierzytelniające na uwierzytelniaczu (najwyższe bezpieczeństwo)
+  * `preferred`: zachęca do przechowywania danych uwierzytelniających, ale nie jest to obowiązkowe
+  * `discouraged`: przechowywanie danych uwierzytelniających nie jest wymagane (najszybsze działanie)
+  * Domyślnie: `preferred`
+* `userVerification`: steruje weryfikacją biometryczną lub kodem PIN podczas rejestracji i uwierzytelniania:
+  * `required`: użytkownik MUSI potwierdzić tożsamość (najwyższe bezpieczeństwo). Odpowiedzi bez weryfikacji użytkownika są odrzucane.
+  * `preferred`: weryfikacja jest zalecana, ale nie obowiązkowa
+  * `discouraged`: weryfikacja nie jest wymagana (najszybsze działanie)
+  * Domyślnie: `preferred`
+
+**registration.hints**, **authentication.hints**: gdzie przeglądarka powinna najpierw zaproponować klucz dostępu, w kolejności preferencji: `"client-device"` (urządzenie w ręku: Touch ID, Windows Hello), `"hybrid"` (telefon, przez kod QR) lub `"security-key"`. Bez podpowiedzi przeglądarka na komputerze może zacząć od telefonu lub klucza bezpieczeństwa zamiast od własnego czytnika linii papilarnych urządzenia.
+
+```ts title="auth.ts"
+passkey({
+  registration: { hints: ["client-device"] },
+  authentication: { hints: ["client-device"] },
+});
+```
+
+Podpowiedź ustala kolejność opcji pokazywanych przez przeglądarkę i żadnej nie usuwa, czym różni się od `authenticatorSelection.authenticatorAttachment`. Przeglądarka, która nie zna podpowiedzi, je ignoruje. `addPasskey({ hints })` i `signIn.passkey({ hints })` w kliencie nadpisują je dla jednego wywołania. Drugi krok kluczem dostępu nie dostaje podpowiedzi: wskazuje własne klucze dostępu konta.
+
+**advanced**: opcje zaawansowane
+
+* `webAuthnChallengeCookie`: nazwa pliku cookie przechowującego ID wyzwania WebAuthn podczas przepływu uwierzytelniania (domyślnie: `entro-auth-passkey`)
+
+## Aplikacje na Androida \[#android-apps]
+
+Aplikacja na Androida nie ma originu webowego. Android identyfikuje ją po certyfikacie, którym podpisano build, i wiąże ją z twoją stroną przez plik udostępniany przez tę stronę. Oba pochodzą z odcisku SHA-256 tego certyfikatu, który Play Console i `keytool` wyświetlają jako 32 pary cyfr szesnastkowych.
+
+Dodaj origin aplikacji do listy `origin` wtyczki, obok originu samej strony:
+
+```ts title="auth.ts"
+import { androidPasskeyOrigin, passkey } from "@entro314labs/entro-auth-passkey";
+
+passkey({
+  rpID: "example.com",
+  origin: [
+    "https://example.com",
+    androidPasskeyOrigin(process.env.ANDROID_CERT_SHA256!),
+  ],
+});
+```
+
+Udostępnij też deklarację Digital Asset Links pod `/.well-known/assetlinks.json` na hoście wskazanym przez `rpID`:
+
+```ts title="app/.well-known/assetlinks.json/route.ts"
+import { androidAssetLinks } from "@entro314labs/entro-auth-passkey";
+
+export function GET() {
+  return Response.json(
+    androidAssetLinks({
+      packageName: "com.example.app",
+      sha256Fingerprints: [process.env.ANDROID_CERT_SHA256!],
+    }),
+  );
+}
+```
+
+Użyj certyfikatu, którym podpisujesz wydawane buildy. Przy Play App Signing jest to klucz podpisywania aplikacji pokazywany w Play Console, a nie twój klucz przesyłania. Nigdy nie wskazuj debugowego keystore'a dołączanego do szablonów projektów: jego klucz jest publiczny, więc każda aplikacja nim podpisana i mająca twoją nazwę pakietu mogłaby używać kluczy dostępu twojej strony.
+
+## Aplikacje natywne \[#native-apps]
+
+Aplikacja natywna nie ma `navigator.credentials`, więc `passkeyClient()` w domyślnej postaci nie może w niej przeprowadzić ceremonii. Przekaż mu jako `ceremony` systemowy arkusz kluczy dostępu platformy: dwa wywołania, które przyjmują opcje wygenerowane przez serwer i zwracają to, co serwer weryfikuje. Cała reszta to ten sam klient: `addPasskey`, `signIn.passkey`, `verifySecondFactor`, lista.
+
+Z Expo i [`react-native-passkeys`](https://github.com/peterferguson/react-native-passkeys):
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/react";
+import { expoClient } from "@entro314labs/entro-auth-expo/client";
+import {
+  passkeyCeremonyEnded,
+  passkeyClient,
+} from "@entro314labs/entro-auth-passkey/client";
+import * as SecureStore from "expo-secure-store";
+import * as Passkeys from "react-native-passkeys";
+
+export const authClient = createAuthClient({
+  baseURL: "https://example.com",
+  plugins: [
+    expoClient({ scheme: "myapp", storage: SecureStore }),
+    passkeyClient({
+      ceremony: {
+        async create(options) {
+          const answer = await Passkeys.create(options);
+          if (answer === null) throw passkeyCeremonyEnded("cancelled");
+          return answer;
+        },
+        async get(options) {
+          const answer = await Passkeys.get(options);
+          if (answer === null) throw passkeyCeremonyEnded("cancelled");
+          return answer;
+        },
+      },
+    }),
+  ],
+});
+```
+
+Rzuć `passkeyCeremonyEnded("cancelled")`, gdy osoba zamknęła arkusz, i `passkeyCeremonyEnded("already-registered")`, gdy urządzenie ma już klucz dostępu tego konta, aby aplikacja mogła [odróżnić je od błędu](#telling-a-closed-prompt-from-a-failure). To, jak moduł natywny zgłasza zamknięty arkusz, zależy od tego modułu: odczytaj to z jego błędów. Przełączniki działające tylko w przeglądarce (`autoFill`, `useAutoRegister`) nic nie robią z własną ceremonią.
+
+Klucze dostępu należą do twojej strony, więc aplikacja musi być z nią powiązana:
+
+* **iOS**: dodaj `webcredentials:example.com` do associated domains aplikacji i udostępnij `{ "webcredentials": { "apps": ["<team id>.<bundle id>"] } }` jako JSON pod `/.well-known/apple-app-site-association`. Aplikacja odpowiada z originu samej strony, więc do `origin` wtyczki nie trzeba niczego dodawać.
+* **Android**: zobacz [Aplikacje na Androida](#android-apps).
+
+### Plik cookie wyzwania \[#the-challenge-cookie]
+
+Serwer przechowuje wyzwanie ceremonii w pliku cookie, który klient Expo musi zapisać i odesłać. Zapisuje on pliki cookie, których nazwy zaczynają się od jego `cookiePrefix`. Domyślny plik cookie wyzwania, `entro-auth-passkey`, zaczyna się od domyślnego prefiksu, więc nic nie trzeba ustawiać. Jeśli zmienisz jego nazwę przez `advanced.webAuthnChallengeCookie`, ustaw w kliencie Expo pasujący `cookiePrefix`:
+
+```ts
+passkey({ advanced: { webAuthnChallengeCookie: "my-app-passkey" } }); // server
+expoClient({ storage: SecureStore, cookiePrefix: "my-app" }); // client
+```

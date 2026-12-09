@@ -1,0 +1,290 @@
+---
+icon: pluginsOneTap
+title: One Tap
+description: Plugin One Tap για το Entro Auth
+---
+
+Το plugin One Tap επιτρέπει στους χρήστες να συνδέονται με ένα μόνο πάτημα μέσω του One Tap API της Google. Το plugin
+ενσωματώνει εύκολα το One Tap στην εφαρμογή σας και χειρίζεται για εσάς τη λογική στην πλευρά του client και του διακομιστή.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στον διακομιστή \[#add-the-server-plugin]
+
+    Προσθέστε το plugin One Tap στη ρύθμιση ελέγχου ταυτότητας:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { oneTap } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            oneTap({
+              clientId: process.env.GOOGLE_CLIENT_ID as string, // [!code highlight]
+            }),
+        ]
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
+
+    Προσθέστε το plugin του client και ορίστε πού θα ανακατευθύνεται ο χρήστης μετά τη σύνδεση ή όταν χρειάζεται πρόσθετη επαλήθευση (όπως 2FA).
+
+    ```ts
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { oneTapClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+      plugins: [
+        oneTapClient({
+          clientId: "YOUR_CLIENT_ID",
+          // Optional client configuration:
+          autoSelect: false,
+          cancelOnTapOutside: true,
+          context: "signin",
+          additionalOptions: {
+            // Any extra options for the Google initialize method
+          },
+          // Configure prompt behavior and exponential backoff:
+          promptOptions: {
+            baseDelay: 1000,   // Base delay in ms (default: 1000)
+            maxAttempts: 5     // Maximum number of attempts before triggering onPromptNotification (default: 5)
+          }
+        })
+      ]
+    });
+    ```
+  </Step>
+</Steps>
+
+### Χρήση \[#usage]
+
+#### Λειτουργία prompt (προεπιλογή) \[#prompt-mode-default]
+
+Για να εμφανίσετε το αναδυόμενο παράθυρο One Tap, καλέστε τη μέθοδο oneTap του client ελέγχου ταυτότητας:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+await authClient.oneTap(); // [!code highlight]
+```
+
+#### Λειτουργία κουμπιού \[#button-mode]
+
+Για να εμφανίσετε ένα κουμπί «Sign In with Google» αντί για το αυτόματο prompt, χρησιμοποιήστε την επιλογή `button`:
+
+<Tabs items={["Vanilla JS", "React Ref"]}>
+  <Tab value="Vanilla JS">
+    ```tsx
+    // In your component
+    <div id="google-signin-button"></div>
+
+    // Call oneTap with button configuration
+    await authClient.oneTap({
+      button: {
+        container: "#google-signin-button", // CSS selector or HTMLElement
+        config: {
+          theme: "outline",
+          size: "large",
+          type: "standard",
+          text: "signin_with"
+        }
+      }
+    });
+    ```
+  </Tab>
+
+  <Tab value="React Ref">
+    ```tsx
+    import { useEffect, useRef } from "react";
+
+    function SignInButton() {
+      const buttonRef = useRef<HTMLDivElement>(null);
+
+      useEffect(() => {
+        if (buttonRef.current) {
+          authClient.oneTap({
+            button: {
+              container: buttonRef.current,
+              config: {
+                theme: "filled_blue",
+                size: "large"
+              }
+            }
+          });
+        }
+      }, []);
+
+      return <div ref={buttonRef}></div>;
+    }
+    ```
+  </Tab>
+</Tabs>
+
+##### Επιλογή λογαριασμού μέσω FedCM \[#fedcm-account-chooser]
+
+Από προεπιλογή, το κλικ στο κουμπί ανοίγει το αναδυόμενο παράθυρο σύνδεσης της Google. Ορίστε `fedCM: true` για να ανοίγει αντί γι' αυτό η επιλογή λογαριασμού του ίδιου του browser πάνω από τη σελίδα σας, χωρίς νέο παράθυρο. Πρόκειται για τη [ροή κουμπιού FedCM](https://developers.google.com/identity/gsi/web/guides/fedcm-migration) της Google:
+
+```ts
+await authClient.oneTap({
+  button: {
+    container: "#google-signin-button",
+    fedCM: true, // [!code highlight]
+  },
+});
+```
+
+Με `autoSelect: true`, ένας χρήστης που επιστρέφει και είναι συνδεδεμένος στη Google συνδέεται χωρίς να δει την επιλογή λογαριασμού.
+
+Η ροή κουμπιού FedCM λειτουργεί σε Chrome 125+ για desktop και σε Chrome 128+ για Android. Οι άλλοι browsers ανοίγουν το αναδυόμενο παράθυρο, οπότε δεν χρειάζεται να ελέγχετε μόνοι σας την υποστήριξη.
+
+### Προσαρμογή της ανακατεύθυνσης \[#customizing-redirect-behavior]
+
+Από προεπιλογή, μετά από επιτυχημένη σύνδεση το plugin κάνει πλήρη ανακατεύθυνση (hard redirect) του χρήστη στο `/`. Μπορείτε να προσαρμόσετε αυτή τη συμπεριφορά ως εξής:
+
+#### Αποφυγή πλήρους ανακατεύθυνσης \[#avoiding-a-hard-redirect]
+
+Περάστε fetchOptions με ένα callback onSuccess για να χειριστείτε την απόκριση της σύνδεσης χωρίς επαναφόρτωση της σελίδας:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+await authClient.oneTap({
+  fetchOptions: {
+    onSuccess: () => {
+      // For example, use a router to navigate without a full reload:
+      router.push("/dashboard");
+    }
+  }
+});
+```
+
+#### Ορισμός προσαρμοσμένου callback URL \[#specifying-a-custom-callback-url]
+
+Για πλήρη ανακατεύθυνση σε άλλη σελίδα μετά τη σύνδεση, χρησιμοποιήστε την επιλογή callbackURL:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+await authClient.oneTap({
+  callbackURL: "/dashboard"
+});
+```
+
+#### Χειρισμός απορρίψεων του prompt με εκθετική καθυστέρηση \[#handling-prompt-dismissals-with-exponential-backoff]
+
+Αν ο χρήστης κλείσει το prompt χωρίς να συνδεθεί, το plugin ξαναεμφανίζει το prompt One Tap με εκθετική καθυστέρηση (exponential backoff), σύμφωνα με τις promptOptions που έχετε ορίσει. Ένα prompt που κλείνει η εφαρμογή σας με `google.accounts.id.cancel()` δεν επαναλαμβάνεται.
+
+Ένα prompt που παραλείφθηκε (skipped) δεν επαναλαμβάνεται. Η Google δεν αναφέρει γιατί παραλείφθηκε το prompt, και αφού ο χρήστης το κλείσει, η Google το αναστέλλει για μια περίοδο αναμονής που οι επαναλήψεις δεν μπορούν να συντομεύσουν.
+
+Για να παρακολουθεί αυτές τις περιπτώσεις, το plugin περνά έναν listener στο `prompt()` της Google, γι' αυτό το Google Identity Services καταγράφει μια προειδοποίηση μετάβασης σε FedCM σχετικά με τις μεθόδους κατάστασης του UI του prompt. Η Google την καταγράφει για κάθε listener, ακόμη και για έναν που δεν καλεί καμία από αυτές τις μεθόδους. Με FedCM, το plugin καλεί μόνο τις μεθόδους που υποστηρίζει το FedCM, οπότε μπορείτε να αγνοήσετε την προειδοποίηση.
+
+Όταν το prompt παραλειφθεί ή εξαντληθεί ο μέγιστος αριθμός προσπαθειών χωρίς επιτυχημένη σύνδεση, μπορείτε να ειδοποιηθείτε μέσω του callback onPromptNotification και να εμφανίσετε εναλλακτικό UI (π.χ. ένα κλασικό κουμπί Google Sign-In), ώστε οι χρήστες να ξεκινήσουν ξανά τη διαδικασία χειροκίνητα:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+await authClient.oneTap({
+  onPromptNotification: (notification) => {
+    console.warn("Prompt was dismissed or skipped. Consider displaying an alternative sign-in option.", notification);
+    // Render your alternative UI here
+  }
+});
+```
+
+### Επιλογές του client \[#client-options]
+
+* `clientId`: Το client ID για το Google One Tap API σας.
+* `autoSelect`: Επιλέγει αυτόματα τον λογαριασμό αν ο χρήστης είναι ήδη συνδεδεμένος. Προεπιλογή: false.
+* `cancelOnTapOutside`: Ακυρώνει το αναδυόμενο παράθυρο One Tap όταν ο χρήστης πατήσει έξω από αυτό. Η επιλογή αυτή ενδέχεται να μην έχει επίδραση όταν είναι ενεργό το FedCM, καθώς τότε το κλείσιμο το χειρίζεται ο browser. Προεπιλογή: true.
+* `uxMode`: Η λειτουργία της ροής Google One Tap. Μπορεί να είναι "popup" ή "redirect". Προεπιλογή: "popup".
+* `context`: Το πλαίσιο στο οποίο χρησιμοποιείται το One Tap API. Μπορεί να είναι "signin", "signup" ή "use". Προεπιλογή: "signin".
+* `additionalOptions`: Επιπλέον επιλογές που περνούν στη μέθοδο initialize της Google, όπως περιγράφει η [τεκμηρίωση του Google Identity Services](https://developers.google.com/identity/gsi/web/reference/js-reference#google.accounts.id.prompt). Ένα `nonce` που ορίζεται εδώ αγνοείται· ο client χρησιμοποιεί ένα nonce που εκδίδει ο διακομιστής. Δείτε την ενότητα [Nonce](#nonce).
+* `promptOptions`: Ρύθμιση της συμπεριφοράς του prompt και της εκθετικής καθυστέρησης:
+  * `baseDelay`: Βασική καθυστέρηση σε χιλιοστά του δευτερολέπτου για τις επαναλήψεις. Προεπιλογή: 1000.
+  * `maxAttempts`: Μέγιστος αριθμός προσπαθειών εμφάνισης του prompt πριν κληθεί το callback `onPromptNotification`. Προεπιλογή: 5.
+  * `fedCM`: Όταν είναι ενεργό, καλεί το [`navigator.credentials.preventSilentAccess()`](https://developer.mozilla.org/en-US/docs/Web/API/CredentialsContainer/preventSilentAccess) κατά την αποσύνδεση, ώστε να καθαρίσει την κατάσταση διαπιστευτηρίων FedCM του browser. Το ίδιο το FedCM το διαχειρίζεται η βιβλιοθήκη Google Identity Services και δεν μπορεί να απενεργοποιηθεί. Προεπιλογή: true.
+
+### Επιλογές λειτουργίας κουμπιού \[#button-mode-options]
+
+Στη λειτουργία κουμπιού, περάστε στην ενέργεια `oneTap` ένα αντικείμενο `button` με τις εξής ιδιότητες:
+
+* `container`: Το στοιχείο HTML ή ο επιλογέας CSS όπου θα εμφανιστεί το κουμπί (υποχρεωτικό)
+* `config`: Επιλογές ρύθμισης του κουμπιού (προαιρετικό):
+  * `type`: Τύπος κουμπιού: `"standard"` (προεπιλογή) ή `"icon"` (μόνο εικονίδιο)
+  * `theme`: Θέμα κουμπιού: `"outline"` (προεπιλογή), `"filled_blue"` ή `"filled_black"`
+  * `size`: Μέγεθος κουμπιού: `"large"` (προεπιλογή), `"medium"` ή `"small"`
+  * `text`: Κείμενο κουμπιού: `"signin_with"` (προεπιλογή), `"signup_with"`, `"continue_with"` ή `"signin"`
+  * `shape`: Σχήμα κουμπιού: `"rectangular"` (προεπιλογή), `"pill"`, `"circle"` ή `"square"`
+  * `logo_alignment`: Στοίχιση του λογότυπου της Google: `"left"` (προεπιλογή) ή `"center"` (μόνο για το κουμπί standard)
+  * `width`: Ελάχιστο πλάτος κουμπιού σε pixels (έως 400)
+  * `locale`: Εμφάνιση του κουμπιού στη γλώσσα με τον συγκεκριμένο κωδικό (π.χ. `"zh_CN"`)
+* `fedCM`: Ανοίγει την επιλογή λογαριασμού FedCM του browser αντί για το αναδυόμενο παράθυρο της Google όταν πατηθεί το κουμπί. Δείτε την ενότητα [Επιλογή λογαριασμού μέσω FedCM](#fedcm-account-chooser). Προεπιλογή: false.
+
+### Επιλογές του διακομιστή \[#server-options]
+
+* `disableSignUp`: Απενεργοποιεί την εγγραφή, ώστε να μπορούν να συνδεθούν μόνο υπάρχοντες χρήστες. Προεπιλογή: false.
+* `clientId`: Το client ID της Google για την επαλήθευση του audience του ID token. Υποχρεωτικό, εκτός αν έχει οριστεί το `socialProviders.google.clientId`.
+
+<Callout type="info">
+  **Περιορισμός σε domain του Google Workspace (`hd`)**
+
+  Το callback του One Tap εφαρμόζει τον περιορισμό hosted domain από το
+  `socialProviders.google.hd`, όπως και η κανονική ροή σύνδεσης μέσω Google:
+  όταν το `hd` έχει οριστεί σε ένα domain, ένα token του οποίου το claim `hd` λείπει
+  ή δεν ταιριάζει απορρίπτεται. Ορίστε `hd: "*"` για να επιτρέψετε οποιοδήποτε hosted
+  domain του Google Workspace, απορρίπτοντας ωστόσο τα tokens χωρίς claim `hd`.
+
+  Η τιμή διαβάζεται από το `socialProviders.google`, οπότε ο περιορισμός ισχύει
+  μόνο όταν ρυθμίσετε τον πάροχο Google. Αν ρυθμίσετε το One Tap μόνο με
+  `oneTap({ clientId })` χωρίς `socialProviders.google`, δεν εφαρμόζεται
+  περιορισμός hosted domain. Για να περιορίσετε τη σύνδεση μέσω One Tap σε ένα
+  domain του Workspace, ρυθμίστε το `socialProviders.google` με `hd`.
+</Callout>
+
+<Callout type="info">
+  **Αντιστοίχιση του προφίλ Google στον χρήστη σας**
+
+  Όταν έχει ρυθμιστεί το `socialProviders.google`, το One Tap δημιουργεί τον χρήστη με το `mapProfileToUser` ή το `getUserInfo` του παρόχου, όπως και η κανονική σύνδεση μέσω Google. Ένα επιπλέον πεδίο που αντιστοιχίζετε, όπως το μικρό όνομα από το `given_name`, αποθηκεύεται μόνο αν έχει δηλωθεί στο `user.additionalFields` και δεν έχει σημανθεί με `input: false`. Ο λογαριασμός αναγνωρίζεται πάντα από το `sub` του επαληθευμένου token.
+
+  Με το `overrideUserInfoOnSignIn`, ένας χρήστης που επιστρέφει ενημερώνεται από το αντιστοιχισμένο προφίλ σε κάθε σύνδεση μέσω One Tap.
+
+  Μόνο με `oneTap({ clientId })` και χωρίς `socialProviders.google`, το One Tap χρησιμοποιεί τα claims `name`, `email`, `email_verified` και `picture` του token.
+</Callout>
+
+### Nonce \[#nonce]
+
+Κάθε σύνδεση μέσω One Tap δεσμεύεται σε ένα nonce μίας χρήσης από τον διακομιστή. Το `authClient.oneTap()` το χειρίζεται για εσάς: πριν από κάθε prompt και κάθε εμφάνιση κουμπιού καλεί το `POST /one-tap/nonce`, περνά το nonce στη Google και το στέλνει πίσω μαζί με το ID token. Η λειτουργία κουμπιού ζητά νέο nonce μετά από κάθε προσπάθεια σύνδεσης και πριν λήξει το τρέχον.
+
+Το callback δέχεται ένα token μόνο όταν το claim `nonce` του ταιριάζει με ένα nonce που εξέδωσε ο διακομιστής τα τελευταία πέντε λεπτά και δεν έχει χρησιμοποιηθεί ακόμη:
+
+* Ένα callback χωρίς nonce αποτυγχάνει με `400`.
+* Ένα nonce άγνωστο, ληγμένο ή ήδη χρησιμοποιημένο αποτυγχάνει με `400 INVALID_ID_TOKEN_NONCE`.
+* Ένα token του οποίου το claim `nonce` διαφέρει από το nonce αποτυγχάνει ως μη έγκυρο ID token.
+
+Αν καλείτε το `/one-tap/callback` χωρίς τον ενσωματωμένο client, ζητήστε πρώτα ένα nonce και περάστε το στη Google:
+
+```ts title="custom-one-tap.ts"
+const { nonce } = await fetch("/api/auth/one-tap/nonce", {
+  method: "POST",
+}).then((res) => res.json());
+
+google.accounts.id.initialize({
+  client_id: "YOUR_CLIENT_ID",
+  nonce,
+  callback: ({ credential }) =>
+    fetch("/api/auth/one-tap/callback", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ idToken: credential, nonce }),
+    }),
+});
+```
+
+### Εξουσιοδοτημένα origins JavaScript \[#authorized-javascript-origins]
+
+Βεβαιωθείτε ότι έχετε ρυθμίσει τα Authorized JavaScript origins (π.χ. [http://localhost:3000](http://localhost:3000), [https://example.com](https://example.com)) για το Client ID σας στο Google Cloud Console. Το βήμα αυτό είναι απαραίτητο για το Google One Tap API, το οποίο δεν λειτουργεί σωστά αν τα origins σας δεν έχουν οριστεί σωστά.

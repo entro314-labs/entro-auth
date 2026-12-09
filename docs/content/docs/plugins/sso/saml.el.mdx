@@ -1,0 +1,259 @@
+---
+icon: pluginsSSOSAML
+sidebarTitle: "SAML"
+title: Πάροχοι SAML
+description: Καταχωρίστε παρόχους ταυτότητας SAML 2.0 και ρυθμίστε υπογραφές, πιστοποιητικά, attributes και callbacks.
+---
+
+Η σύνδεση SAML συνδέει δύο συστήματα:
+
+* **Πάροχος υπηρεσιών (SP)**: η εφαρμογή σας. Στέλνει τον χρήστη στον IdP με ένα αίτημα σύνδεσης (ένα AuthnRequest).
+* **Πάροχος ταυτότητας (IdP)**: ελέγχει την ταυτότητα του χρήστη. Στέλνει (POST) μια υπογεγραμμένη απόκριση πίσω στο Assertion Consumer Service (ACS), ένα endpoint της εφαρμογής σας.
+
+Το Entro Auth υλοποιεί την πλευρά SP του [Web Browser SSO profile](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf) (§4.1). Τα αιτήματα χρησιμοποιούν το binding HTTP-Redirect. Οι αποκρίσεις χρησιμοποιούν το HTTP-POST ([Bindings §3.4, §3.5](https://docs.oasis-open.org/security/saml/v2.0/saml-bindings-2.0-os.pdf)). Κάθε απόκριση περνά από τους ελέγχους της ενότητας [Ασφάλεια SAML](/docs/plugins/sso/saml-security).
+
+## Ρύθμιση της εφαρμογής στον IdP \[#configure-the-idp-application]
+
+Στον IdP σας, δημιουργήστε μια εφαρμογή SAML με τις εξής τιμές:
+
+* **ACS URL**: `{baseURL}/sso/saml2/sp/acs/{providerId}`. Με το προεπιλεγμένο base path, αυτό είναι το `https://app.example.com/api/auth/sso/saml2/sp/acs/acme-saml`.
+* **SP entity ID** (audience): το `issuer` που θα καταχωρίσετε.
+
+Στη συνέχεια, αντιγράψτε το XML μεταδεδομένων του IdP ή το entity ID, το SSO URL και το πιστοποιητικό υπογραφής του. Μετά την καταχώριση, μπορείτε αντί γι' αυτό να δώσετε στον IdP το URL των [μεταδεδομένων SP](#service-provider-metadata).
+
+## Καταχώριση παρόχου SAML \[#register-a-saml-provider]
+
+<Callout type="warn">
+  Η σύνδεση SAML δεσμεύει το ID κάθε assertion στη βάση δεδομένων για να αποκλείει την επανάληψη (replay). Αν ρυθμίσετε `secondaryStorage`, ορίστε επίσης [`verification.storeInDatabase: true`](/docs/reference/options#verification), αλλιώς κάθε σύνδεση SAML αποτυγχάνει.
+</Callout>
+
+Κάθε πλευρά δηλώνει τον εαυτό της με ένα entity ID, ένα URI που εμφανίζεται στα μεταδεδομένα και στα μηνύματά της. Το `issuer` στο ανώτερο επίπεδο είναι το SP entity ID σας. Το entity ID του IdP προέρχεται από το `idpMetadata.metadata` ή, όταν ρυθμίζετε τον IdP χειροκίνητα, από το `idpMetadata.entityID`.
+
+Για να καταχωρίσετε έναν πάροχο SAML, χρειάζεστε:
+
+* Το `samlConfig.entryPoint`, το URL σύνδεσης του IdP. Είναι **υποχρεωτικό** ακόμη και όταν περνάτε XML μεταδεδομένων.
+* Το `idpMetadata`, με `metadata` (το XML μεταδεδομένων του IdP) ή `entityID`.
+* Μια πηγή πιστοποιητικού υπογραφής: `cert`, `idpMetadata.cert` ή `idpMetadata.metadata`. Χωρίς αυτήν, η καταχώριση αποτυγχάνει με `CERT_SOURCE_MISSING`.
+
+<Tabs items={["metadata XML", "manual"]}>
+  <Tab value="metadata XML">
+    ```ts title="register-saml-provider.ts"
+    const { error } = await authClient.sso.register({
+        providerId: "acme-saml",
+        issuer: "https://app.example.com",
+        domain: "example.com",
+        samlConfig: {
+            entryPoint: "https://idp.example.com/sso",
+            idpMetadata: {
+                metadata: idpMetadataXml,
+            },
+        },
+    });
+
+    if (error) {
+        // Show error.message. error.code holds the reason, such as CERT_SOURCE_MISSING.
+    }
+    ```
+  </Tab>
+
+  <Tab value="manual">
+    ```ts title="register-saml-provider.ts"
+    const { error } = await authClient.sso.register({
+        providerId: "acme-saml",
+        issuer: "https://app.example.com",
+        domain: "example.com",
+        samlConfig: {
+            entryPoint: "https://idp.example.com/sso",
+            idpMetadata: {
+                entityID: "https://idp.example.com",
+                cert: "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
+            },
+        },
+    });
+
+    if (error) {
+        // Show error.message. error.code holds the reason, such as CERT_SOURCE_MISSING.
+    }
+    ```
+  </Tab>
+</Tabs>
+
+Στον διακομιστή, καλέστε το `auth.api.registerSSOProvider({ body, headers })` με το ίδιο σώμα αιτήματος. Όλα τα πεδία του `samlConfig` αναφέρονται στην [αναφορά](/docs/plugins/sso/reference#samlconfig).
+
+Για να αποθηκεύσετε μόνοι σας την ταυτότητα του IdP, για παράδειγμα για να τη δεσμεύσετε (pin) δίπλα στη σύνδεση, εξαγάγετέ την με τον ίδιο parser μεταδεδομένων που χρησιμοποιεί η σύνδεση SAML:
+
+```ts title="saml-authority.ts"
+import { deriveSAMLIdentityProviderEntityID } from "@entro314labs/entro-auth-sso";
+
+const identityProviderEntityID =
+    deriveSAMLIdentityProviderEntityID(samlConfig);
+```
+
+## Ρυθμίσεις παρόχου υπηρεσιών \[#service-provider-settings]
+
+Το Entro Auth δημιουργεί τα μεταδεδομένα SP από το `issuer` (ή το `spMetadata.entityID`), το ACS URL, το `wantAssertionsSigned`, το `authnRequestsSigned` και το `identifierFormat`. Για να χρησιμοποιήσετε τα δικά σας, ορίστε το `spMetadata.metadata`. Αντικαθιστά το έγγραφο που δημιουργείται, και η τιμή `WantAssertionsSigned` του γίνεται η πολιτική υπογραφών.
+
+Η καταχώριση απορρίπτει μεταδεδομένα SP που αποδυναμώνουν το `wantAssertionsSigned: true`, δεν έχουν `AssertionConsumerService` HTTP-POST ή έχουν fragment σε κάποιο ACS URL.
+
+### Υπογεγραμμένα assertions \[#signed-assertions]
+
+Για να απαιτήσετε ο IdP να υπογράφει κάθε assertion χωριστά, και όχι μόνο την απόκριση που το μεταφέρει, ορίστε `wantAssertionsSigned: true`. Η προεπιλογή είναι `false`. Ορίστε το σε `true` όποτε το υποστηρίζει ο IdP σας, όπως αναμένει το [SAML2Int](https://kantarainitiative.github.io/SAMLprofiles/saml2int.html). Η ρύθμιση δηλώνει επίσης `WantAssertionsSigned="true"` στα μεταδεδομένα SP ([Metadata §2.4.4](https://docs.oasis-open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf)).
+
+Με τη ρύθμιση ενεργή, ένα assertion χωρίς δική του υπογραφή κάνει τη σύνδεση να ανακατευθύνει με `error=invalid_saml_response` και `error_description=SAML assertion signature is required`. Για να το διορθώσετε, ρυθμίστε τον IdP να υπογράφει το assertion.
+
+### Υπογεγραμμένα AuthnRequests \[#signed-authnrequests]
+
+Η υπογραφή των AuthnRequests επιτρέπει στον IdP να απορρίπτει ένα αίτημα σύνδεσης που στέλνει τρίτος στο όνομα του SP σας. Για να υπογράφετε τα AuthnRequests, ορίστε `authnRequestsSigned: true` και δώστε ένα κλειδί υπογραφής στο `spMetadata.privateKey` ή στο `samlConfig.privateKey`. Η προεπιλογή είναι `false`. Η ρύθμιση δηλώνει επίσης `AuthnRequestsSigned="true"` στα μεταδεδομένα SP. Χωρίς κλειδί, η σύνδεση επιστρέφει 400. Ορίζετε το κλειδί μόνο σε κώδικα διακομιστή, όπως το `defaultSSO` ή το `auth.api.registerSSOProvider`. Μην το περνάτε ποτέ μέσω του `authClient.sso.register`, γιατί έτσι θα κατέληγε στο bundle του client σας.
+
+```ts
+samlConfig: {
+    authnRequestsSigned: true,
+    spMetadata: {
+        privateKey: process.env.SAML_SP_PRIVATE_KEY,
+    },
+}
+```
+
+Τα μεταδεδομένα SP που δημιουργούνται δεν περιέχουν πιστοποιητικό υπογραφής. Δώστε στον IdP το πιστοποιητικό που αντιστοιχεί στο κλειδί υπογραφής ή δώστε δικό σας `spMetadata.metadata` με ένα `KeyDescriptor` υπογραφής.
+
+### Κρυπτογραφημένα assertions \[#encrypted-assertions]
+
+Η κρυπτογράφηση των assertions εμποδίζει όποιον βλέπει την απόκριση καθώς περνά από τον browser να διαβάσει τα attributes του χρήστη. Για να αποκρυπτογραφείτε κρυπτογραφημένα assertions, ορίστε `idpMetadata.isAssertionEncrypted: true` και περάστε το κλειδί αποκρυπτογράφησης στο `spMetadata.encPrivateKey`, μαζί με το `encPrivateKeyPass` όταν το κλειδί είναι κρυπτογραφημένο. Η προεπιλογή είναι `false`. Τα μεταδεδομένα SP που δημιουργούνται δεν περιέχουν πιστοποιητικό κρυπτογράφησης. Δώστε στον IdP απευθείας το πιστοποιητικό που αντιστοιχεί στο `encPrivateKey` ή δώστε δικό σας `spMetadata.metadata` με ένα `KeyDescriptor` κρυπτογράφησης.
+
+Τα κλειδιά υπογραφής και αποκρυπτογράφησης σε ένα καταχωρισμένο `samlConfig` αποθηκεύονται μη κρυπτογραφημένα στη στήλη `ssoProvider.samlConfig`. Όποιος μπορεί να διαβάσει αυτή τη στήλη μπορεί να υπογράφει αιτήματα ως ο SP σας και να αποκρυπτογραφεί τα assertions του. Για να κρατήσετε ένα κλειδί εκτός βάσης δεδομένων, ορίστε τον πάροχο στο [`defaultSSO`](/docs/plugins/sso#configure-providers-in-code).
+
+## Πιστοποιητικά υπογραφής και εναλλαγή \[#signing-certificates-and-rotation]
+
+Για να συνεχίζουν οι χρήστες να συνδέονται ενώ ο IdP σας αλλάζει το πιστοποιητικό υπογραφής του, βάλτε στο `idpMetadata.cert` και το παλιό και το νέο PEM. Το Entro Auth δέχεται αποκρίσεις υπογεγραμμένες με οποιοδήποτε από τα δύο, οπότε οι χρήστες συνεχίζουν να συνδέονται κατά την εναλλαγή. Αυτό λειτουργεί όταν ο IdP ενσωματώνει το πιστοποιητικό υπογραφής του στο `KeyInfo` της υπογραφής, όπως κάνουν οι περισσότεροι IdPs. Χωρίς `KeyInfo`, δοκιμάζεται μόνο το πρώτο πιστοποιητικό της λίστας.
+
+```ts
+samlConfig: {
+    entryPoint: "https://idp.example.com/sso",
+    idpMetadata: {
+        entityID: "https://idp.example.com",
+        cert: [
+            "-----BEGIN CERTIFICATE-----\n<current>\n-----END CERTIFICATE-----",
+            "-----BEGIN CERTIFICATE-----\n<next>\n-----END CERTIFICATE-----",
+        ],
+    },
+}
+```
+
+Τα `samlConfig.cert` και `samlConfig.idpMetadata.cert` δέχονται το καθένα ένα string PEM ή έναν πίνακα. Όταν έχουν οριστεί και τα δύο, ισχύει το `idpMetadata.cert`.
+
+<Callout type="warn">
+  Η αλλαγή πιστοποιητικών διατηρεί τους λογαριασμούς που είναι ήδη συνδεδεμένοι με τον πάροχο, και όποιος κατέχει το ιδιωτικό κλειδί ενός πιστοποιητικού της λίστας μπορεί να συνδεθεί ως οποιοσδήποτε από αυτούς τους χρήστες. Για να μην μπορούν οι διαχειριστές οργανισμών να αλλάζουν μόνοι τους πιστοποιητικά, απορρίψτε αυτές τις αλλαγές στο [`guardProviderMutation`](/docs/plugins/sso#manage-providers).
+</Callout>
+
+Αν ορίσετε το `idpMetadata.metadata`, το Entro Auth διαβάζει τα πιστοποιητικά από αυτό το έγγραφο και αγνοεί τα `cert` και `idpMetadata.cert`. Δεν ανακτά ξανά το έγγραφο. Όταν ο IdP το δημοσιεύσει ξανά με νέο πιστοποιητικό, ενημερώστε τον πάροχο με το νέο XML.
+
+## Αντιστοίχιση attributes \[#attribute-mapping]
+
+Για να επιλέξετε ποια attributes SAML συμπληρώνουν το προφίλ του χρήστη, ορίστε το `mapping`:
+
+| Πεδίο         | Προεπιλεγμένο attribute                                                                                                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `email`       | `email` και μετά το `NameID` όταν το `Format` του είναι `emailAddress`. Όταν το `email` δεν έχει αντιστοιχιστεί αλλού, στη συνέχεια `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`, `mail` ή `urn:oid:0.9.2342.19200300.100.1.3` |
+| `name`        | Τα `firstName` και `lastName` ενωμένα, χρησιμοποιώντας όποιο έχει τιμή. Όταν κανένα δεν έχει τιμή, το `displayName` και μετά το email                                                                                                                  |
+| `firstName`   | `givenName`, που ενώνεται με το `lastName` για να σχηματιστεί το `name`                                                                                                                                                                                |
+| `lastName`    | `surname`, που ενώνεται με το `firstName` για να σχηματιστεί το `name`                                                                                                                                                                                 |
+| `extraFields` | Το attribute που ορίζει κάθε καταχώριση                                                                                                                                                                                                                |
+
+Το `mapProfileToUser` μπορεί να επιστρέψει διαφορετικό όνομα. Το αποθηκευμένο όνομα ενός υπάρχοντος χρήστη αλλάζει μόνο όταν το `resolveUser` τον συνδέει με `profile: "update"` ή όταν το `account.accountLinking.updateUserInfoOnLink` είναι ενεργό και ο λογαριασμός SSO του συνδέεται για πρώτη φορά με βάση το email.
+
+```ts
+samlConfig: {
+    mapping: {
+        email: "mail",
+        firstName: "given_name",
+        lastName: "family_name",
+        extraFields: { department: "department" },
+    },
+}
+```
+
+Η αντιστοίχιση συμπληρώνει το προφίλ, με μία εξαίρεση: για έναν πάροχο με επαληθευμένο domain, το `email` επιλέγει τον υπάρχοντα χρήστη με τον οποίο συνδέεται ένας νέος λογαριασμός. Αντιστοιχίστε το `email` μόνο σε attribute που ελέγχει ο διαχειριστής του IdP και που οι χρήστες δεν μπορούν να αλλάξουν. Ο λογαριασμός αναγνωρίζεται από το ID του παρόχου και το υπογεγραμμένο `NameID`, όπως εξηγεί η ενότητα [Πώς αντιστοιχίζονται οι χρήστες SSO](/docs/plugins/sso/provisioning#how-sso-users-are-matched). Τα `email` και `name` παίρνουν την πρώτη τιμή ενός attribute με πολλές τιμές. Το `extraFields` και το [`resolveUser`](/docs/plugins/sso/provisioning#resolve-sso-users) λαμβάνουν τα attributes με πολλές τιμές ως πίνακες. Το `mapping.emailVerified` διαβάζεται μόνο με την παρωχημένη επιλογή `trustEmailVerified` ([provisioning](/docs/plugins/sso/provisioning)).
+
+## ACS και callback URLs \[#acs-and-callback-urls]
+
+Το ACS URL, `{baseURL}/sso/saml2/sp/acs/{providerId}`, δέχεται GET και POST. Το Entro Auth παραλείπει τον έλεγχο origin γι' αυτό, επειδή ο IdP στέλνει το POST από άλλον ιστότοπο.
+
+Για να διατηρήσετε ένα ACS URL στο οποίο ήδη στέλνει ο IdP, δηλώστε το ως `AssertionConsumerService` HTTP-POST στο `spMetadata.metadata` και προωθήστε τα αιτήματα POST του στη διαδρομή ACS.
+
+Ο IdP πρέπει να στέλνει ένα `AudienceRestriction` που περιέχει το SP entity ID ή, όταν έχει οριστεί, το `samlConfig.audience` ([Core §2.5.1.4](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)). Το `Recipient` του bearer, καθώς και το `Destination` της απόκρισης όταν υπάρχει, πρέπει να ταιριάζουν με ένα από τα ACS URLs του παρόχου ([Profiles §4.1.4.2](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)).
+
+Μετά τη σύνδεση, το Entro Auth ανακατευθύνει τους χρήστες στο πρώτο από τα παρακάτω που έχει οριστεί:
+
+1. Το `callbackURL` από το `signIn.sso()`.
+2. Το `samlConfig.idpInitiatedCallbackUrl`.
+3. Η επιλογή `saml.idpInitiatedCallbackUrl` του plugin.
+4. Το `samlConfig.callbackUrl`.
+5. Το origin του base URL.
+
+Για να αποτρέψει τα open redirects, το Entro Auth παραλείπει κάθε καταχώριση που δεν είναι σχετική διαδρομή ή URL που ταιριάζει με το `trustedOrigins`, και δοκιμάζει την επόμενη. Για παράδειγμα, με `trustedOrigins: ["https://web.example.com"]`, το Entro Auth χρησιμοποιεί μια καταχώριση `https://web.example.com/dashboard` και παραλείπει το `https://other.example/dashboard`.
+
+Τα σφάλματα σε συνδέσεις SP-initiated ανακατευθύνουν στο `errorCallbackURL` που περάσατε στο `signIn.sso()`, αλλιώς στο `onAPIError.errorURL` και αλλιώς στο `{baseURL}/error`. Τα σφάλματα σε συνδέσεις IdP-initiated χρησιμοποιούν την παραπάνω λίστα.
+
+Τα σφάλματα που προκαλεί το Entro Auth κατά την αντιστοίχιση ή τη δημιουργία του χρήστη ανακατευθύνουν στον παραπάνω προορισμό σύνδεσης, ακόμη κι αν έχετε ορίσει `errorCallbackURL`. Σε αυτά περιλαμβάνονται τα `account_not_linked`, `signup_disabled` και `unable_to_create_user`, οπότε ελέγχετε για `error` και σε εκείνη τη σελίδα. Μια απόφαση `reject` από το [`resolveUser`](/docs/plugins/sso/provisioning#resolve-sso-users), ή το `SSO_USER_RESOLUTION_FAILED`, ακολουθεί αντίθετα τις ανακατευθύνσεις σφαλμάτων της προηγούμενης παραγράφου.
+
+Το `samlConfig.callbackUrl` ορίζει πού καταλήγουν οι χρήστες, όχι το ACS URL. Πριν από την 1.7 όριζε το ACS URL. Δείτε τον [οδηγό αναβάθμισης στην 1.7](/docs/guides/1-7-upgrade-guide#saml-configuration-is-simplified).
+
+## SSO IdP-initiated \[#idp-initiated-sso]
+
+Όταν ο χρήστης ξεκινά από την εφαρμογή σας, η απόκριση του IdP αναφέρει το αίτημά σας στο `InResponseTo`. Όταν ο χρήστης ξεκινά από τον IdP, για παράδειγμα από το dashboard του, η απόκριση δεν έχει `InResponseTo` και είναι αυτόκλητη (unsolicited) ([Profiles §4.1.5](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)). Το Entro Auth τις απορρίπτει από προεπιλογή και ανακατευθύνει με `error=unsolicited_response`. Για να τις δέχεστε, ορίστε το `saml.allowIdpInitiated`:
+
+```ts title="auth.ts"
+sso({
+    saml: {
+        allowIdpInitiated: true, // [!code highlight]
+    },
+})
+```
+
+<Callout type="warn">
+  Μια αυτόκλητη απόκριση δεν μπορεί να συνδεθεί με αίτημα που ξεκίνησε η εφαρμογή σας. Έτσι, όποιος έχει λογαριασμό στον IdP μπορεί να στείλει τη δική του υπογεγραμμένη απόκριση από τον browser ενός θύματος και να συνδέσει το θύμα στον λογαριασμό του επιτιθέμενου. Η επιλογή ισχύει για κάθε πάροχο SAML, όχι μόνο για εκείνον που τη χρειάζεται. Το [SAML2Int](https://kantarainitiative.github.io/SAMLprofiles/saml2int.html) συνιστά να μη χρησιμοποιείται· ενεργοποιήστε την μόνο όταν την απαιτεί ο IdP.
+</Callout>
+
+Οι συνδέσεις IdP-initiated δεν έχουν `callbackURL`. Όταν το frontend σας βρίσκεται σε άλλο origin, ορίστε το `idpInitiatedCallbackUrl`, αλλιώς οι χρήστες καταλήγουν στο origin του διακομιστή ελέγχου ταυτότητας.
+
+## Μεταδεδομένα παρόχου υπηρεσιών \[#service-provider-metadata]
+
+Για να δώσετε στον IdP τα μεταδεδομένα SP σας, στείλτε του το URL `{baseURL}/sso/saml2/sp/metadata?providerId=…` ή το αρχείο που κατεβάσατε. Το URL είναι ένα δημόσιο endpoint `GET` που επιστρέφει τα μεταδεδομένα SP του παρόχου σε XML.
+
+```ts
+const response = await auth.api.spMetadata({
+    query: { providerId: "acme-saml" },
+});
+const metadataXml = await response.text();
+```
+
+## Single Logout \[#single-logout]
+
+Για να αποσυνδέετε τους χρήστες ταυτόχρονα από τον IdP και από την εφαρμογή σας, ορίστε `saml.enableSingleLogout: true`. Αυτό προσθέτει το SAML Single Logout ([Profiles §4.4](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)):
+
+* Το `{baseURL}/sso/saml2/sp/slo/{providerId}` δέχεται GET και POST για αποσύνδεση IdP-initiated. Τα μεταδεδομένα SP το δηλώνουν όταν τα δημιουργεί το Entro Auth.
+* Το `POST /sso/saml2/logout/{providerId}` ξεκινά αποσύνδεση SP-initiated για την τρέχουσα συνεδρία. Τερματίζει τη συνεδρία του Entro Auth και ανακατευθύνει στον IdP, με το προαιρετικό `callbackURL` ως RelayState.
+
+Ο IdP σας πρέπει να δημοσιεύει ένα `SingleLogoutService`, στο XML μεταδεδομένων του ή στο `idpMetadata.singleLogoutService`. Το Entro Auth απορρίπτει ένα LogoutRequest ή LogoutResponse του οποίου το `Destination` δεν είναι τοποθεσία `SingleLogoutService` στα μεταδεδομένα SP, οπότε τα μεταδεδομένα SP που δίνετε μόνοι σας πρέπει να περιλαμβάνουν το παραπάνω endpoint. Όταν αποσυνδέετε χρήστες μέσω του `/sign-out`, το Entro Auth αφαιρεί επίσης την αποθηκευμένη συνεδρία SAML. Οι παρακάτω επιλογές του plugin ρυθμίζουν την αποσύνδεση:
+
+* Το `saml.wantLogoutRequestSigned` απαιτεί υπογεγραμμένα LogoutRequests από τον IdP και το `saml.wantLogoutResponseSigned` απαιτεί υπογεγραμμένα LogoutResponses. Και τα δύο έχουν προεπιλογή `false`. Ενεργοποιήστε το καθένα όταν ο IdP σας υπογράφει αυτόν τον τύπο μηνύματος.
+* Το `saml.logoutRequestTTL` (προεπιλογή 5 λεπτά) περιορίζει πόσο χρόνο παραμένει έγκυρο ένα αίτημα αποσύνδεσης.
+
+Το plugin του client δεν παρέχει την αποσύνδεση SP-initiated, και το endpoint δέχεται μόνο JSON. Για να την ξεκινήσετε από τον browser, προσθέστε μια διαδρομή διακομιστή στην οποία στέλνει POST μια φόρμα και προωθήστε το αίτημα στο `auth.handler` ως JSON. Το Entro Auth εκτελεί τότε τους [ελέγχους origin και CSRF](/docs/reference/security#csrf-protection) και ο browser ακολουθεί την ανακατεύθυνση στον IdP. Μην καλείτε το `auth.api.initiateSLO` από αυτή τη διαδρομή, γιατί μια απευθείας κλήση παρακάμπτει αυτούς τους ελέγχους. Το παράδειγμα χρησιμοποιεί το προεπιλεγμένο base path `/api/auth`, οπότε αλλάξτε το αν έχετε ορίσει `basePath`.
+
+```ts title="app/sign-out/saml/route.ts"
+import { auth } from "@/lib/auth";
+
+export async function POST(request: Request) {
+  const headers = new Headers(request.headers);
+  headers.set("content-type", "application/json");
+  headers.delete("content-length");
+  return auth.handler(
+    new Request(new URL("/api/auth/sso/saml2/logout/acme-saml", request.url), {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ callbackURL: "/" }),
+    }),
+  );
+}
+```

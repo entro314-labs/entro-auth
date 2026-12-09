@@ -1,0 +1,1294 @@
+---
+icon: pluginsOAuthProviderTokens
+sidebarTitle: "Tokens και scopes"
+title: Tokens, scopes και πόροι
+description: Ελέγξτε ποια tokens εκδίδει ο πάροχος, για ποια APIs και για πόσο διάστημα.
+---
+
+## Token endpoint \[#token-endpoint]
+
+Το `POST /oauth2/token` υποστηρίζει τις εκχωρήσεις (grants) `authorization_code`, `client_credentials` και `refresh_token`. Συνοδευτικά plugins προσθέτουν τις εκχωρήσεις [device code](#device-code-grant), [token exchange](#token-exchange), [JWT bearer για ID-JAGs](/docs/plugins/oauth-provider/cross-app-access) και [CIBA (Client-Initiated Backchannel Authentication)](/docs/plugins/ciba). Ένας εμπιστευτικός client πρέπει να πιστοποιείται με τη μέθοδο που καταχώρισε, χρησιμοποιώντας μία από τις μεθόδους των [RFC 6749 §2.3.1](https://datatracker.ietf.org/doc/html/rfc6749#section-2.3.1) και [OIDC Core §9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication):
+
+| Μέθοδος               | Πώς πιστοποιείται ο client                                                                                      |
+| --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `client_secret_basic` | `client_id` και `client_secret` σε κεφαλίδα HTTP Basic `Authorization` (προεπιλογή)                             |
+| `client_secret_post`  | `client_id` και `client_secret` στο σώμα του αιτήματος                                                          |
+| `private_key_jwt`     | Ένα υπογεγραμμένο JWT assertion. Δείτε [Private key JWT](/docs/plugins/oauth-provider/clients#private-key-jwt). |
+| `none`                | Δημόσιος client. Το PKCE είναι υποχρεωτικό.                                                                     |
+
+Για να λάβετε JWT access token, συμπεριλάβετε ένα `resource` στο αίτημα και ενεργοποιήστε το plugin JWT. Το `aud` του token είναι αυτός ο πόρος. Όταν τα scopes περιλαμβάνουν επίσης το `openid`, το `aud` είναι πίνακας που περιέχει επιπλέον το URL του UserInfo endpoint. Αν λείπει κάποιο από τα δύο ή ο πόρος χρησιμοποιεί [αδιαφανή access tokens](#access-token-format), το access token είναι αδιαφανές. Οι κωδικοί σφάλματος παρατίθενται στα [Σφάλματα token](/docs/plugins/oauth-provider/reference#token-errors).
+
+Ένα αίτημα `authorization_code` που παραλείπει το `resource` χρησιμοποιεί τους πόρους που είναι δεσμευμένοι στο authorization code, και ένα αίτημα ανανέωσης χρησιμοποιεί τους πόρους που είναι αποθηκευμένοι στο refresh token. Όταν κανένας πόρος δεν ονομάζεται ούτε είναι δεσμευμένος, και στα αιτήματα `client_credentials` που παραλείπουν το `resource`, το access token είναι αδιαφανές χωρίς claim `aud`, και ο πάροχος δεν εφαρμόζει προεπιλεγμένο πόρο. Το [RFC 8707 §2.1](https://datatracker.ietf.org/doc/html/rfc8707#section-2.1) ορίζει ότι ένας πάροχος μπορεί να επεξεργαστεί ένα αίτημα εξουσιοδότησης που παραλείπει το `resource` χωρίς συγκεκριμένο πόρο, να χρησιμοποιήσει έναν προεπιλεγμένο πόρο ή να απορρίψει το αίτημα με `invalid_target`. Το Entro Auth το επεξεργάζεται χωρίς πόρο. Ένας διακομιστής πόρων που ορίζει `audience` απορρίπτει το token που προκύπτει.
+
+Ο OAuth provider ορίζει `typ: at+jwt` στα JWT access tokens. Το introspection, η ανάκληση, το UserInfo και το token exchange απαιτούν αυτόν τον τύπο κεφαλίδας όταν δέχονται ένα JWT ως access token. [RFC 9068 §2.1](https://datatracker.ietf.org/doc/html/rfc9068#section-2.1)
+
+## Scopes \[#scopes]
+
+Για να ελέγξετε ποια scopes μπορούν να ζητούν οι clients σας, ορίστε το `scopes`. Η προεπιλογή είναι `["openid", "profile", "email", "offline_access"]`. Ο πάροχός σας λειτουργεί ως πάροχος OpenID μόνο όταν η λίστα περιλαμβάνει το `openid`.
+
+| Scope            | Παρέχει                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| `openid`         | Ένα ID token και το claim `sub`                                                                  |
+| `profile`        | `name`, `picture`, `given_name` και `family_name` στο UserInfo                                   |
+| `email`          | `email` και `email_verified` στο UserInfo                                                        |
+| `offline_access` | Ένα refresh token, όταν ο client είναι καταχωρισμένος για `refresh_token` ή `authorization_code` |
+
+Τα τυπικά claims επιστρέφονται στο UserInfo και όχι στο ID token, όπως περιγράφει το [OIDC Core §5.4](https://openid.net/specs/openid-connect-core-1_0.html#ScopeClaims) για ροές που εκδίδουν access token.
+
+```ts title="auth.ts"
+oauthProvider({
+  scopes: ["openid", "profile", "offline_access", "read:post", "write:post"],
+})
+```
+
+### Αιτήματα που παραλείπουν το `scope` \[#requests-that-omit-scope]
+
+Με `requireOpenId: true`, ένα αίτημα εξουσιοδότησης πρέπει να περιλαμβάνει ρητά το `openid` στο `scope`. Αν λείπει το `scope`, επιστρέφεται `invalid_scope` πριν ο πάροχος εφαρμόσει οποιαδήποτε προεπιλογή.
+
+Από προεπιλογή, όταν ένα αίτημα εξουσιοδότησης παραλείπει το `scope`, ο πάροχος εφαρμόζει μια προεπιλογή, όπως επιτρέπει το [RFC 6749 §3.3](https://datatracker.ietf.org/doc/html/rfc6749#section-3.3). Η προεπιλογή εξαρτάται από το αν έχετε ορίσει το [`clientRegistrationDefaultScopes`](/docs/plugins/oauth-provider/clients#dynamic-client-registration):
+
+* **Ορισμένο:** το αίτημα λαμβάνει μόνο τα scopes του client που υπάρχουν επίσης σε αυτήν τη λίστα. Ένα scope που αναφέρετε στο `clientRegistrationAllowedScopes` παραμένει διαθέσιμο στον client, αλλά ο client πρέπει να το ζητήσει ονομαστικά.
+* **Μη ορισμένο:** το αίτημα λαμβάνει κάθε scope που μπορεί να ζητήσει ο client. Δηλαδή το αποθηκευμένο `scope` του client ή το `scopes` όταν ο client δεν έχει.
+
+Ένα αίτημα που ορίζει `scope` ελέγχεται με βάση τα scopes του client και χρησιμοποιείται όπως στάλθηκε. Η σελίδα συγκατάθεσης εμφανίζει την προεπιλογή. Το authorization code και το token φέρουν τα scopes που εγκρίνει εκεί ο χρήστης, τα οποία μπορεί να είναι λιγότερα.
+
+Αν η προεπιλεγμένη λίστα δεν περιλαμβάνει το `openid`, το αίτημα είναι απλό OAuth και η απόκριση token δεν έχει ID token. Ένα αίτημα που παραλείπει το `scope` αλλά στέλνει `claims` αποτυγχάνει τότε με `invalid_request`, επειδή το `claims` απαιτεί το `openid`. Αν δεν απομένει κανένα scope, για παράδειγμα με `clientRegistrationDefaultScopes: []`, το token δεν έχει scopes.
+
+## Πόροι \[#resources]
+
+Ένας πόρος είναι ένα προστατευμένο API για το οποίο ο πάροχός σας εκδίδει access tokens. Το `identifier` του είναι η τιμή της παραμέτρου `resource` από το [RFC 8707 §2](https://datatracker.ietf.org/doc/html/rfc8707#section-2) και γίνεται το `aud` ενός JWT access token.
+
+<Callout type="warn">
+  Ένας client μπορεί να λάβει access tokens μόνο για πόρους με τους οποίους είναι συνδεδεμένος. Τα endpoints authorize και token απορρίπτουν κάθε άλλο `resource` με `invalid_target`. Για να συνδέσετε έναν client, περάστε `resources` στο `adminCreateOAuthClient` ή καλέστε το `adminLinkClientResource`. Η ρύθμιση `enforcePerClientResources: false` επιτρέπει σε κάθε client να ζητήσει κάθε ενεργοποιημένο πόρο, κάτι που καταργεί τον περιορισμό audience ανά client. Με δυναμική εγγραφή ή CIMD, ένας client που καταχώρισε οποιοσδήποτε θα μπορούσε τότε να λάβει tokens για κάθε ενεργοποιημένο API. Κρατήστε την προεπιλογή, `true`, και συνδέστε τους clients ρητά ή μέσω του `clientRegistrationDefaultResources`.
+</Callout>
+
+```ts title="auth.ts"
+oauthProvider({
+  resources: [
+    "https://api.example.com",
+    {
+      identifier: "https://api.example.com/mcp",
+      allowedScopes: ["mcp:read", "mcp:write"],
+      accessTokenTtl: 300, // 5 minutes, in seconds
+    },
+  ],
+})
+```
+
+Ένα string χρησιμοποιεί τις προεπιλογές του plugin. Ένα αντικείμενο ορίζει πολιτική ανά πόρο:
+
+| Πεδίο                           | Επίδραση                                                                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `name`                          | Ετικέτα για τις οθόνες διαχείρισης.                                                                                       |
+| `allowedScopes`                 | Τα ζητούμενα scopes περιορίζονται σε αυτήν τη λίστα. Αν δεν απομένει κανένα, το αίτημα αποτυγχάνει με `invalid_scope`.    |
+| `accessTokenTtl`                | Διάρκεια ζωής του access token σε δευτερόλεπτα. Προεπιλογή: `accessTokenExpiresIn`.                                       |
+| `refreshTokenTtl`               | Διάρκεια ζωής του refresh token σε δευτερόλεπτα. Προεπιλογή: `refreshTokenExpiresIn`.                                     |
+| `accessTokenFormat`             | `"jwt"` ή `"opaque"`. Προεπιλογή: `resourceDefaults.accessTokenFormat` και μετά `"jwt"`.                                  |
+| `signingAlgorithm`              | Αλγόριθμος JWS για τα access tokens αυτού του πόρου. Δείτε [Υπογραφή access tokens](#access-token-signing).               |
+| `signingKeyId`                  | Key ID για τα JWT access tokens αυτού του πόρου. Δείτε [προεπιλογές του key ID](#access-token-signing).                   |
+| `customClaims`                  | Claims που προστίθενται σε κάθε access token για αυτόν τον πόρο. Τα δεσμευμένα claims του JWT αφαιρούνται.                |
+| `dpopBoundAccessTokensRequired` | Έκδοση μόνο tokens δεσμευμένων με [DPoP](#dpop) για αυτόν τον πόρο.                                                       |
+| `disabled`                      | Διακοπή έκδοσης tokens για αυτόν τον πόρο. Τα tokens που έχουν ήδη εκδοθεί εξακολουθούν να επαληθεύονται μέχρι να λήξουν. |
+
+Σε ένα αίτημα για πολλούς πόρους, ένα `signingAlgorithm` ή `signingKeyId` που έχει οριστεί σε έναν από αυτούς ισχύει για ολόκληρο το token, και οι πόροι χωρίς τέτοια τιμή δεν συγκρούονται μαζί του. Το αίτημα αποτυγχάνει με `invalid_request` μόνο όταν δύο πόροι ορίζουν διαφορετικές τιμές, επειδή ένα token φέρει μία υπογραφή. Για να το διορθώσετε, ορίστε την ίδια τιμή και στους δύο πόρους ή αφήστε την χωρίς ορισμό σε έναν από αυτούς.
+
+Παραλείψτε το `allowedScopes` (ή περάστε `null`) για να επιτρέψετε κάθε ζητούμενο scope. Ένας μη κενός πίνακας είναι λίστα επιτρεπόμενων· τα scopes εκτός αυτής αφαιρούνται και μια κενή τομή απορρίπτεται με `invalid_scope`. Στη ρύθμιση, ένας κενός πίνακας (`[]`) απορρίπτεται κατά την κατασκευή, ώστε να μη συγχέεται με τον αποκλεισμό της πρόσβασης (χρησιμοποιήστε `disabled: true` για να σταματήσει η έκδοση tokens). Περάστε `null` μέσω του admin API για να αφαιρέσετε τον περιορισμό· και εκεί το `[]` απορρίπτεται. Οι αποκρίσεις διαχείρισης σειριοποιούν μια λίστα επιτρεπόμενων χωρίς περιορισμό ως `null`, που μπορεί να σταλεί πίσω αυτούσια.
+
+Σε ένα αίτημα για πολλούς πόρους, τα scopes που παραχωρούνται περιορίζονται στην τομή των `allowedScopes` των ζητούμενων πόρων. Ένας πόρος χωρίς `allowedScopes` δεν περιορίζει και δέχεται κάθε ζητούμενο scope.
+
+Το [RFC 8707 §2.2](https://datatracker.ietf.org/doc/html/rfc8707#section-2.2) ορίζει ότι ένα αίτημα για πολλούς πόρους ζητά ένα token που μπορεί να χρησιμοποιηθεί σε όλους, και ότι ο πάροχος θα πρέπει να περιορίζει τα scopes του token σε όσα χρειάζεται κάθε πόρος. Το Entro Auth εκδίδει αντί γι' αυτό ένα σύνολο scopes για όλους τους ζητούμενους πόρους. Ένα scope που απαγορεύει ένας πόρος αφαιρείται για όλους, ακόμη και για τους πόρους που το επιτρέπουν. Το `scope` του token δεν καταγράφει για ποιον πόρο προοριζόταν κάθε scope, οπότε χρησιμοποιήστε ονόματα scopes που σημαίνουν το ίδιο σε κάθε πόρο που μπορεί να ζητήσει μαζί ένας client.
+
+Οι πόροι που ρυθμίζετε γράφονται στον πίνακα `oauthResource` κατά την εκκίνηση. Ορίστε το `resourceSeedMode` για να επιλέξετε τι συμβαίνει σε μια γραμμή που υπάρχει ήδη:
+
+* `insertOnly` (προεπιλογή): προσθέτει μόνο τις γραμμές που λείπουν, ώστε οι αλλαγές μέσω των endpoints διαχείρισης να διατηρούνται μετά από επανεκκινήσεις.
+* `merge`: προσθέτει τις γραμμές που λείπουν και ενημερώνει τα πεδία που υπάρχουν στη ρύθμιση. Στη λειτουργία `merge`, η παράλειψη του `allowedScopes` διατηρεί τη λίστα επιτρεπόμενων της υπάρχουσας γραμμής· για να καθαρίσετε μια υπάρχουσα λίστα επιτρεπόμενων, χρησιμοποιήστε το endpoint ενημέρωσης της διαχείρισης με `allowedScopes: null` (αποθηκεύεται ως `[]`) ή αρχικοποιήστε ξανά με τη λειτουργία `overwrite`.
+* `overwrite`: αντικαθιστά τις υπάρχουσες γραμμές με τις τιμές της ρύθμισης.
+
+Κάθε instance διαβάζει τον πίνακα μία φορά για κάθε ρυθμισμένο πόρο, για να τον αρχικοποιήσει. Αν δημιουργείτε το Entro Auth ανά αίτημα, για παράδειγμα στα Cloudflare Workers με έναν client βάσης δεδομένων ανά αίτημα, αυτές οι αναγνώσεις εκτελούνται σε κάθε αίτημα. Ορίστε `resourceSeedScope: "process"` ώστε κάθε αρχικοποιημένη καταχώριση να θυμάται για όλη τη διάρκεια ζωής της διεργασίας, εφόσον κάθε instance στη διεργασία χρησιμοποιεί την ίδια βάση δεδομένων.
+
+### Μορφή του access token \[#access-token-format]
+
+Από προεπιλογή, ένας πόρος λαμβάνει JWT access tokens όταν το αίτημα τον ονομάζει και το plugin JWT είναι ενεργοποιημένο. Το API του μπορεί να επαληθεύσει ένα JWT τοπικά με το JWKS σας, χωρίς να καλέσει τον πάροχο. Ένα JWT παραμένει έγκυρο μέχρι να λήξει, εκτός αν ενεργοποιήσετε το `revocableJwtAccessTokens` και το API το ελέγχει με [introspection](/docs/plugins/oauth-provider/resource-server#introspection).
+
+Για να εκδίδετε αντί γι' αυτό αδιαφανή reference tokens για έναν πόρο, ορίστε σε αυτόν `accessTokenFormat: "opaque"`. Το API πρέπει τότε να κάνει introspection σε κάθε token ή να καλεί το `verifyResourceRequest` όταν το API εκτελείται στον διακομιστή ελέγχου ταυτότητας. Ένα αδιαφανές token διατηρεί τον πόρο ως audience, οπότε το introspection τον αναφέρει στο `aud`. Η ανάκληση του token ή η διαγραφή του πόρου κόβει την πρόσβαση στο επόμενο introspection.
+
+Για να αλλάξετε τη μορφή για κάθε πόρο που δεν ορίζει τη δική του, χρησιμοποιήστε το `resourceDefaults`:
+
+```ts title="auth.ts"
+oauthProvider({
+  resourceDefaults: { accessTokenFormat: "opaque" },
+  resources: [
+    "https://internal.example.com", // opaque
+    { identifier: "https://api.example.com", accessTokenFormat: "jwt" },
+  ],
+})
+```
+
+Ένα αίτημα χωρίς `resource` λαμβάνει και πάλι αδιαφανές token, επειδή ένα JWT access token χρειάζεται audience. Όταν το `disableJwtPlugin` είναι `true`, κάθε access token είναι αδιαφανές.
+
+Η αρχικοποίηση κατά την εκκίνηση ακολουθεί το `resourceSeedMode`. Με την προεπιλογή, `insertOnly`, η προσθήκη του `accessTokenFormat` σε έναν πόρο που είναι ήδη αποθηκευμένος δεν έχει αποτέλεσμα. Αλλάξτε την αποθηκευμένη γραμμή με το `adminUpdateOAuthResource` ή αρχικοποιήστε με `merge`.
+
+Ένα token δεν μπορεί να είναι ταυτόχρονα JWT και αδιαφανές token. Ένα αίτημα για πολλούς πόρους με διαφορετικές μορφές αποτυγχάνει με `invalid_target` ([RFC 8707 §2.2](https://datatracker.ietf.org/doc/html/rfc8707#section-2.2)). Ο client πρέπει να τους ζητήσει σε ξεχωριστά αιτήματα token.
+
+### Υπογραφή access tokens \[#access-token-signing]
+
+Από προεπιλογή, το plugin JWT επιλέγει το κλειδί υπογραφής τόσο για τα JWT access tokens όσο και για τα ID tokens. Για να χρησιμοποιήσετε διαφορετικό κλειδί για τα JWT access tokens, ορίστε `signingAlgorithm` ή `signingKeyId` στο `resourceDefaults`:
+
+```ts title="auth.ts"
+import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    jwt({
+      jwks: {
+        keyPairConfig: { alg: "RS256" }, // ID tokens
+        keyPairConfigs: [{ alg: "EdDSA" }, { alg: "ES256" }],
+      },
+    }),
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+      resourceDefaults: { signingAlgorithm: "EdDSA" },
+      resources: [
+        "https://api.example.com", // EdDSA JWTs
+        { identifier: "https://internal.example.com", accessTokenFormat: "opaque" },
+        { identifier: "https://payments.example.com", signingAlgorithm: "ES256" },
+      ],
+    }),
+  ],
+});
+```
+
+Όταν ορίζετε μόνο το `signingAlgorithm`, ο υπογραφέας JWKS του plugin JWT μπορεί να δημιουργήσει κλειδί κατά την πρώτη χρήση για τον κύριο αλγόριθμο ή για έναν αλγόριθμο του `jwks.keyPairConfigs`. Οι άλλοι αλγόριθμοι χρειάζονται υπάρχον κλειδί. Αν καθηλώσετε ένα `signingKeyId`, δημιουργήστε αυτό το κλειδί πριν το χρησιμοποιήσετε. Ένα προσαρμοσμένο `jwt.sign` λαμβάνει τον ζητούμενο αλγόριθμο και το key ID και είναι υπεύθυνο να χρησιμοποιήσει αντίστοιχο κλειδί.
+
+Οι προεπιλογές υπογραφής των access tokens δεν αλλάζουν τα ID tokens. Ένα ID token υπογράφεται με τον κύριο αλγόριθμο (`jwks.keyPairConfig.alg`) ή με τον αλγόριθμο που επέλεξε ο client του με το [`id_token_signed_response_alg`](/docs/plugins/oauth-provider/openid-connect#id-token-signing-algorithm), ακόμη και αφού ένα access token έχει δημιουργήσει κλειδί για άλλον αλγόριθμο. Το discovery του OpenID Connect αναφέρει τον κύριο αλγόριθμο και κάθε αλγόριθμο του `jwks.keyPairConfigs` στο `id_token_signing_alg_values_supported`, επειδή ένας client μπορεί να επιλέξει οποιονδήποτε από αυτούς. Αν παρέχετε προσαρμοσμένο keyring `adapter.getJwks`, κρατήστε ένα ενεργό κλειδί για τον κύριο αλγόριθμο. Όταν το keyring δεν έχει, το plugin JWT υπογράφει με το νεότερο ενεργό κλειδί του, και οι clients που ελέγχουν τον αλγόριθμο μπορεί να απορρίψουν το ID token. Αν χρησιμοποιείτε το `jwt.sign`, ρυθμίστε τον κύριο αλγόριθμο ώστε να ταιριάζει με τα ID tokens που παράγει ο υπογραφέας σας. Με `disableJwtPlugin: true`, το discovery δηλώνει `HS256` για τα ID tokens που υπογράφονται με το client secret.
+
+Αν κανένας από τους ζητούμενους πόρους δεν ορίζει πεδίο υπογραφής, ο πάροχος χρησιμοποιεί τα `resourceDefaults.signingAlgorithm` και `resourceDefaults.signingKeyId` όταν έχουν ρυθμιστεί. Ο ορισμός οποιουδήποτε από τα δύο πεδία σε έναν ζητούμενο πόρο αντικαθιστά και τις δύο προεπιλογές υπογραφής. Χωρίς key ID, ο υπογραφέας JWKS επιλέγει κλειδί με βάση τον αλγόριθμο που ισχύει. Οι προεπιλογές υπογραφής απαιτούν το plugin JWT. Ο ορισμός τους με `disableJwtPlugin: true` αποτυγχάνει κατά την εκκίνηση.
+
+### Διαχείριση πόρων κατά την εκτέλεση \[#manage-resources-at-runtime]
+
+Για να αλλάξετε πόρους χωρίς επανεκκίνηση, καλέστε αυτά τα endpoints, που είναι διαθέσιμα μόνο στον διακομιστή. Το καθένα χρειάζεται συνεδρία. Το `resourcePrivileges` αποφασίζει ποιοι χρήστες μπορούν να τα καλούν. Χωρίς `resourcePrivileges`, μπορεί κάθε συνδεδεμένος χρήστης.
+
+| Μέθοδος διακομιστή          | Μέθοδος  | Διαδρομή                                                 |
+| --------------------------- | -------- | -------------------------------------------------------- |
+| `adminCreateOAuthResource`  | `POST`   | `/admin/oauth2/resources`                                |
+| `adminListOAuthResources`   | `GET`    | `/admin/oauth2/resources`                                |
+| `adminGetOAuthResource`     | `GET`    | `/admin/oauth2/resources/:identifier`                    |
+| `adminUpdateOAuthResource`  | `PATCH`  | `/admin/oauth2/resources/:identifier`                    |
+| `adminDeleteOAuthResource`  | `DELETE` | `/admin/oauth2/resources/:identifier`                    |
+| `adminLinkClientResource`   | `POST`   | `/admin/oauth2/resources/:identifier/clients/:client_id` |
+| `adminUnlinkClientResource` | `DELETE` | `/admin/oauth2/resources/:identifier/clients/:client_id` |
+
+```ts title="link-resource.ts"
+await auth.api.adminLinkClientResource({
+  params: { identifier: "https://api.example.com", client_id: clientId },
+  headers,
+});
+```
+
+Η διαγραφή ενός πόρου κάνει το introspection να αναφέρει τα tokens του ως ανενεργά, ενώ το `disabled: true` σταματά μόνο τη νέα έκδοση. Αν το API σας επαληθεύει τα JWTs τοπικά με το JWKS, συνεχίζει να τα δέχεται μέχρι να λήξουν. Χρησιμοποιήστε [introspection](/docs/plugins/oauth-provider/resource-server#introspection) αν χρειάζεστε η διαγραφή να κόβει αμέσως την πρόσβαση. Για να συνδέσετε πόρους κατά τη δυναμική εγγραφή, δείτε [Πόροι για καταχωρισμένους clients](/docs/plugins/oauth-provider/clients#resources-for-registered-clients).
+
+<Callout type="warn">
+  **Προειδοποίηση μετάβασης:** Οι πόροι των οποίων το αποθηκευμένο `allowedScopes` είναι κενό απορρίπτουν σήμερα κάθε token. Αυτό περιλαμβάνει γραμμές Prisma όπου το SQL `NULL` διαβάστηκε ως `[]`. Μετά την αναβάθμιση, αυτοί οι πόροι επιτρέπουν κάθε ζητούμενο scope. Αν βασιζόσασταν σε κενό πίνακα για να αποκλείσετε έναν πόρο, ορίστε `disabled: true` γι' αυτόν μέσω του endpoint ενημέρωσης της διαχείρισης πριν από την αναβάθμιση· το `disabled: true` στη ρύθμιση φτάνει στις υπάρχουσες γραμμές μόνο στις λειτουργίες αρχικοποίησης `merge` ή `overwrite`. Οι υπάρχουσες γραμμές δεν ξαναγράφονται και δεν απαιτείται migration της βάσης δεδομένων. Μια καταχώριση `resources` με `allowedScopes: []` αποτυγχάνει πλέον στην επικύρωση.
+</Callout>
+
+## Διάρκειες ζωής \[#lifetimes]
+
+Όλες οι τιμές είναι σε δευτερόλεπτα.
+
+| Επιλογή                   | Προεπιλογή            | Ισχύει για                                                                                                                   |
+| ------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `accessTokenExpiresIn`    | `3600` (1 ώρα)        | Access tokens που εκδίδονται για χρήστη, ή μια [συνάρτηση](#per-grant-access-token-lifetime) που την αποφασίζει ανά εκχώρηση |
+| `m2mAccessTokenExpiresIn` | `3600` (1 ώρα)        | Access tokens από `client_credentials`                                                                                       |
+| `idTokenExpiresIn`        | `36000` (10 ώρες)     | ID tokens                                                                                                                    |
+| `refreshTokenExpiresIn`   | `2592000` (30 ημέρες) | Refresh tokens                                                                                                               |
+| `codeExpiresIn`           | `600` (10 λεπτά)      | Authorization codes                                                                                                          |
+| `assertionMaxLifetime`    | `300` (5 λεπτά)       | Client assertions `private_key_jwt`                                                                                          |
+
+Η διάρκεια ζωής ενός refresh token ξεκινά από την αρχή σε κάθε ανανέωση: το token που το αντικαθιστά λαμβάνει νέο παράθυρο `refreshTokenExpiresIn`. Ένας client που κάνει τακτικά ανανέωση διατηρεί επομένως την εκχώρησή του επ' αόριστον. Για να τερματίσετε μια εκχώρηση, [ανακαλέστε](#revocation) το refresh token. Η διαγραφή της [συγκατάθεσης](/docs/plugins/oauth-provider/sign-in-flow#manage-consents) του χρήστη τερματίζει επίσης τις εκχωρήσεις που εκδόθηκαν βάσει αυτής. Δείτε [Ανάκληση tokens μέσω συγκατάθεσης](#revoke-tokens-with-a-consent).
+
+Για να συντομεύσετε τα access tokens που φέρουν scopes υψηλών προνομίων, ορίστε το `scopeExpirations`. Τα `accessTokenTtl` και `refreshTokenTtl` ενός πόρου μπορούν επίσης να συντομεύσουν αυτές τις διάρκειες ζωής, αλλά όχι να τις επεκτείνουν. Όταν ισχύουν πολλά όρια, επικρατεί η νωρίτερη λήξη. Για παράδειγμα, με την παρακάτω ρύθμιση, ένα token με `read:payments` και `write:payments` λήγει μετά από 5 λεπτά.
+
+```ts title="auth.ts"
+oauthProvider({
+  scopeExpirations: {
+    "write:payments": "5m", // 5 minutes after issuance
+    "read:payments": "30m", // 30 minutes after issuance
+  },
+})
+```
+
+### Διάρκεια ζωής access token ανά εκχώρηση \[#per-grant-access-token-lifetime]
+
+Για να αποφασίζετε τη διάρκεια ζωής ενός access token χρήστη ανά εκχώρηση, για παράδειγμα όταν ο χρήστης επιλέγει πόσο μπορεί να διαρκέσει μια σύνδεση, ορίστε το `accessTokenExpiresIn` σε συνάρτηση. Εκτελείται κάθε φορά που μια εκχώρηση εκδίδεται ή ανανεώνεται.
+
+```ts title="auth.ts"
+oauthProvider({
+  accessTokenExpiresIn: ({ user, client, scopes, grantType }) =>
+    scopes.includes("write:payments") ? 300 : 3600, // [!code highlight]
+})
+```
+
+* **Η συνάρτηση λαμβάνει αντίγραφα της εκχώρησης και τίποτα από το αίτημα.** Λαμβάνει τα `user`, `client`, `scopes` και `grantType`. Ένας client δεν μπορεί να επιμηκύνει το token του απλώς ζητώντας το.
+* **Ένα throw αποτυγχάνει το αίτημα token.** Το σφάλμα φτάνει στον client και δεν αποθηκεύεται κανένα token.
+* **Ένα μη αξιοποιήσιμο αποτέλεσμα επιστρέφει σε 1 ώρα.** Ένα αποτέλεσμα κάτω από ένα δευτερόλεπτο, ή ένα που δεν είναι πεπερασμένος αριθμός, λαμβάνει 3600 δευτερόλεπτα, ή το `accessTokenMaxExpiresIn` όταν αυτό είναι μικρότερο. Ένα κλάσμα στρογγυλοποιείται πρώτα προς τα κάτω, οπότε το `0.5` δεν είναι αξιοποιήσιμο.
+* **Ένα αποτέλεσμα πάνω από το `accessTokenMaxExpiresIn` μειώνεται σε αυτό.** Η προεπιλογή είναι 3600. Για να επιτρέψετε στη συνάρτηση να επιστρέφει περισσότερα, ορίστε το `accessTokenMaxExpiresIn`, για παράδειγμα `accessTokenMaxExpiresIn: 86400`. Κάθε παράθυρο που πρέπει να διαρκεί περισσότερο από ένα token, όπως η [καταχώριση ανάκλησης εκχώρησης](#grant-revocation-entries) και η εγγραφή ενός [εξαργυρωμένου code](#authorization-code-reuse), διαρκεί τόσο, ό,τι κι αν επιστρέφει η συνάρτηση για μια εκχώρηση.
+* **Τα tokens `client_credentials` δεν επηρεάζονται.** Χρησιμοποιούν το `m2mAccessTokenExpiresIn`.
+* **Τα `scopeExpirations` και το `accessTokenTtl` ενός πόρου εξακολουθούν να ισχύουν.** Επικρατεί η νωρίτερη λήξη.
+
+## Επαναχρησιμοποίηση authorization code \[#authorization-code-reuse]
+
+Ένα authorization code λειτουργεί μία φορά. Ένα δεύτερο αίτημα token με τον ίδιο code απορρίπτεται. Όταν αυτό το αίτημα προέρχεται από τον client για τον οποίο εκδόθηκε ο code, ο πάροχος ανακαλεί επίσης τα refresh tokens και τα αδιαφανή access tokens που εκδόθηκαν από τον code. Τα JWT access tokens παραμένουν έγκυρα μέχρι να λήξουν ([OAuth 2.1 §7.5.3](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1#section-7.5.3)). Το αίτημα προέρχεται από τον client για τον οποίο εκδόθηκε ο code όταν:
+
+* Φέρει το `client_id` αυτού του client, και ένας εμπιστευτικός client πιστοποιείται επιπλέον με τα διαπιστευτήριά του.
+* Φέρει το αντίστοιχο `code_verifier`, αν ο code εκδόθηκε με PKCE. Οι δημόσιοι clients χρησιμοποιούν πάντα PKCE, οπότε ο code ενός δημόσιου client μπορεί να χρησιμοποιηθεί για ανάκληση μόνο με το `code_verifier` του.
+
+Ένα αίτημα που αποτυγχάνει σε οποιονδήποτε από τους δύο ελέγχους απορρίπτεται και τα tokens παραμένουν έγκυρα. Αυτό ισχύει και για έναν εμπιστευτικό client που στέλνει το secret του αλλά παραλείπει το `code_verifier` για έναν code που εκδόθηκε με PKCE. Όποιος έχει τον code αλλά όχι το `code_verifier` δεν μπορεί επομένως να ανακαλέσει τα tokens του client.
+
+Τα tokens που εκδόθηκαν από έναν code μπορεί να διαρκούν περισσότερο από τον code, οπότε ο πάροχος θυμάται έναν εξαργυρωμένο code για όσο αυτά τα tokens μπορεί ακόμη να είναι έγκυρα. Η εγγραφή διαρκεί όσο το μεγαλύτερο από τα `accessTokenExpiresIn` και `refreshTokenExpiresIn` μετά την εξαργύρωση (30 ημέρες από προεπιλογή), όπου ένα `accessTokenExpiresIn` σε μορφή συνάρτησης μετρά ως το [`accessTokenMaxExpiresIn`](#per-grant-access-token-lifetime) του, και κάθε εναλλαγή του refresh token την παρατείνει κατά το ίδιο διάστημα. Μια επαναχρησιμοποίηση μετά τη λήξη του code ανακαλεί και πάλι τα tokens όσο υπάρχει αυτή η εγγραφή.
+
+Η εγγραφή είναι μια τιμή [verification](/docs/concepts/database#verification) της οποίας το αναγνωριστικό ξεκινά με `oauth_consumed_code:`, εκτός αν το `verification.storeIdentifier` το κατακερματίζει. Αν ένα hook `verification.create.before` επιστρέψει `false` γι' αυτήν, το αίτημα token πετυχαίνει παρ' όλα αυτά και ο πάροχος καταγράφει σφάλμα. Μια μεταγενέστερη επαναχρησιμοποίηση αυτού του code απορρίπτεται τότε χωρίς να ανακληθεί η εκχώρησή του.
+
+Δύο αιτήματα token μπορεί να στείλουν τον ίδιο code ταυτόχρονα, για παράδειγμα όταν ένας client επαναλαμβάνει ένα αίτημα που θεωρεί ότι έληξε (timeout). Το αίτημα που καταναλώνει τον code αρχίζει να εκδίδει tokens. Το άλλο είναι επαναχρησιμοποίηση, οπότε αποτυγχάνει και ανακαλεί την εκχώρηση του code. Αν το πρώτο αίτημα εκδίδει ακόμη tokens, βρίσκει την [εκχώρηση ανακληθείσα](#grant-revocation-entries) και αποτυγχάνει επίσης με `invalid_grant`. Αν έχει ήδη ολοκληρωθεί, η ανάκληση ανακαλεί τα tokens που επέστρεψε, όπως σε κάθε επαναχρησιμοποίηση. Σε κάθε περίπτωση, ο client πρέπει να ξεκινήσει νέο αίτημα εξουσιοδότησης.
+
+Δύο αιτήματα με το ίδιο DPoP proof μπορεί να καταλήξουν διαφορετικά, επειδή ο διακομιστής καταγράφει το `jti` του proof πριν καταναλώσει τον code. Αν το δεύτερο αίτημα βρει τον code πριν τον καταναλώσει το πρώτο, το δεύτερο αποτυγχάνει τότε στο καταγεγραμμένο `jti` με `invalid_dpop_proof`. Δεν ανακαλεί τίποτα, και το πρώτο αίτημα κρατά τα tokens του. Αν φτάσει αφού έχει καταναλωθεί ο code, πρόκειται για επαναχρησιμοποίηση όπως περιγράφεται παραπάνω.
+
+## Refresh tokens \[#refresh-tokens]
+
+Όταν μια ανανέωση εναλλάσσει το token, εκδίδει νέο refresh token και ακυρώνει το παλιό, σύμφωνα με το [OAuth 2.1 §4.3.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1#section-4.3.1). Η επαναχρησιμοποίηση ενός refresh token που έχει εναλλαχθεί αντιμετωπίζεται ως επανάληψη (replay): τα refresh tokens της εκχώρησής του ανακαλούνται και τα αδιαφανή access tokens που εξέδωσαν διαγράφονται. Μια εκχώρηση είναι ό,τι παρήγαγε μία εξουσιοδότηση, είτε την ξεκίνησε ένα authorization code, είτε ένα device code, είτε ένα αίτημα CIBA. Οι άλλες εκχωρήσεις του χρήστη με τον ίδιο client συνεχίζουν να λειτουργούν. Τα JWT access tokens παραμένουν έγκυρα μέχρι να λήξουν. Με το [`revocableJwtAccessTokens`](#revoke-the-access-tokens-of-a-grant), ανακαλούνται επίσης τα JWT access tokens της εκχώρησης που επαναλήφθηκε. Μετά από ένα replay, η ανανέωση αποτυγχάνει με `invalid_grant` και ο client πρέπει να ξεκινήσει νέο αίτημα εξουσιοδότησης για να λάβει tokens. Μια ανανέωση της εκχώρησης του token που επαναλήφθηκε, η οποία εκδίδει ακόμη tokens όταν φτάνει το replay, αποτυγχάνει επίσης με `invalid_grant` και τα tokens που αποθήκευσε διαγράφονται. Αυτό απαιτεί ένα token που επαναλήφθηκε με [grant ID](#grant-revocation-entries).
+
+Ένα refresh token χωρίς grant ID, όπως ένα που εναλλάχθηκε ή ανακλήθηκε πριν αναβαθμίσετε στην 1.8, δεν μπορεί να υποδείξει εκχώρηση. Ένα replay του διαγράφει κάθε refresh token που έχει ο χρήστης για αυτόν τον client, όπως γινόταν πριν από την 1.8, καθώς και τα αδιαφανή access tokens που συνδέονται με αυτά. Δεν σταματά μια ανανέωση που εκδίδει ακόμη tokens βάσει αυτού.
+
+Μια ανανέωση που περιορίζει το scope ώστε να αφαιρέσει το `offline_access` επιστρέφει και πάλι νέο refresh token, αλλά αυτό το token δεν έχει `offline_access`. Η μεταγενέστερη ανανέωσή του δεν επιστρέφει νέο refresh token, οπότε ο client κρατά αυτό που έχει.
+
+Μια ανανέωση διατηρεί το `sid` της συνεδρίας που εξουσιοδότησε την εκχώρηση όσο αυτή η συνεδρία είναι ενεργή. Τι συμβαίνει όταν η συνεδρία έχει λήξει ή διαγραφεί εξαρτάται από το `offline_access`:
+
+* Με `offline_access`, η ανανέωση πετυχαίνει, και τα νέα access και ID tokens παραλείπουν το `sid` ώστε να τα δέχονται το introspection και το UserInfo. Μια ανανέωση που θα αφαιρούσε το `offline_access`, μέσω στενότερου `scope` ή των επιτρεπόμενων scopes ενός πόρου, αποτυγχάνει αντ' αυτού με `invalid_grant`, και το refresh token που παρουσιάστηκε συνεχίζει να λειτουργεί.
+* Χωρίς `offline_access`, το refresh token λήγει μαζί με τη συνεδρία του. Η ανανέωση αποτυγχάνει με `invalid_grant` και το introspection αναφέρει το refresh token ως ανενεργό.
+
+Τα tokens από τις εκχωρήσεις device authorization και [CIBA](/docs/plugins/ciba) δεν έχουν συσχετισμένη συνεδρία, οπότε καμία από τις δύο περιπτώσεις δεν ισχύει γι' αυτά.
+
+Κρατήστε την προεπιλογή, `0`, εκτός αν οι clients σας χάνουν αποκρίσεις ανανέωσης. Για να επιτρέψετε σε έναν client να επαναλάβει μια ανανέωση μετά από χαμένη απόκριση, ορίστε το `refreshTokenReuseInterval` σε αριθμό δευτερολέπτων. Μια επανάληψη εντός αυτού του παραθύρου λαμβάνει πίσω την ίδια απόκριση, μαζί με το refresh token αντικατάστασης. Ανανεώσεις του ίδιου token που επικαλύπτονται ενώ βρίσκονται σε εξέλιξη λαμβάνουν επίσης αυτήν την απόκριση: η διπλότυπη περιμένει το πρώτο αίτημα να την αποθηκεύσει, για 5 δευτερόλεπτα το πολύ, και αποτυγχάνει με `invalid_grant` αν δεν εμφανιστεί. Η επανάληψη λαμβάνει αυτήν την απόκριση μόνο όταν χρησιμοποιεί τον ίδιο client, τα ίδια scopes, τους ίδιους πόρους και το ίδιο κλειδί DPoP με την πρώτη ανανέωση. Μια επανάληψη που διαφέρει αλλά είναι κατά τα άλλα έγκυρη λαμβάνει `invalid_grant`.
+
+Εντός του παραθύρου, η επαναχρησιμοποίηση δεν αντιμετωπίζεται ως replay, και η οικογένεια tokens δεν ανακαλείται ποτέ. Ένα κλεμμένο token που έχει εναλλαχθεί και περνά αυτούς τους ελέγχους λαμβάνει επομένως το refresh token αντικατάστασης. Κρατήστε το διάστημα σύντομο.
+
+```ts title="auth.ts"
+oauthProvider({
+  refreshTokenReuseInterval: 5, // 5 seconds
+})
+```
+
+Για να αλλάξετε το string που στέλνεται στον client, ορίστε το `formatRefreshToken`. Το `encrypt` λαμβάνει το παραγόμενο refresh token (πριν κατακερματιστεί για αποθήκευση) και, όταν υπάρχει, το session ID. Επιστρέφει το string που στέλνεται στον client, πριν ο πάροχος προσθέσει το `prefix.refreshToken`. Το `decrypt` λαμβάνει το string που στέλνει πίσω ο client, χωρίς το πρόθεμα `prefix.refreshToken`. Πρέπει να επιστρέψει ένα αντικείμενο με το `token` που έλαβε το `encrypt` και, προαιρετικά, το `sessionId`.
+
+Όταν η τιμή δεν είναι refresh token, το `decrypt` πρέπει να κάνει throw ένα `APIError` με status 400. Ένα σφάλμα από το `jose`, όπως αυτό που κάνει throw το `compactDecrypt`, μετρά το ίδιο όταν η εφαρμογή σας και ο πάροχος επιλύουν το ίδιο αντίγραφο του `jose`. Αν επιλύουν διαφορετικά αντίγραφα, πιάστε το σφάλμα και κάντε throw ένα `APIError` με status 400.
+
+Όταν το `decrypt` κάνει throw οποιοδήποτε από τα δύο σφάλματα, ο πάροχος θεωρεί ότι η τιμή δεν είναι refresh token. Μια ανανέωση με αυτήν την τιμή αποτυγχάνει με `invalid_grant`. Η ανάκληση και το introspection συνεχίζουν ελέγχοντας τους άλλους τύπους token. Οποιοδήποτε άλλο σφάλμα αποτυγχάνει το αίτημα με σφάλμα διακομιστή. Αυτό περιλαμβάνει μια αποτυχία του συνόλου κλειδιών από το `jose` (`JWKSTimeout`, `JWKSInvalid` ή `JWKSMultipleMatchingKeys`), που σημαίνει ότι το `decrypt` δεν μπόρεσε να εκτελεστεί, όχι ότι η τιμή δεν είναι refresh token. Η ανάκληση και το introspection μπορεί επίσης να περάσουν access tokens στο `decrypt`.
+
+Το πρώτο παράδειγμα παρακάτω δεν κάνει throw. Όταν το `decrypt` δεν αναγνωρίζει την τιμή, επιστρέφει `{ token: value }`. Ένα refresh token που στάλθηκε στον client χωρίς τη μορφή συνεχίζει να λειτουργεί, όπως ένα που εκδόθηκε πριν ορίσετε το `formatRefreshToken` ή ένα που εκδόθηκε χωρίς session ID. Για οποιαδήποτε άλλη τιμή, ο πάροχος δεν βρίσκει refresh token. Το αποτέλεσμα είναι το ίδιο με όταν το `decrypt` κάνει throw.
+
+```ts title="auth.ts"
+oauthProvider({
+  formatRefreshToken: {
+    encrypt: (token, sessionId) => (sessionId ? `1.${token}.${sessionId}` : token),
+    decrypt: (value) => {
+      const [version, token, sessionId] = value.split(".");
+      return version === "1" && token && sessionId ? { token, sessionId } : { token: value };
+    },
+  },
+})
+```
+
+Για να κρυπτογραφήσετε το refresh token ως JWE:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { base64url, CompactEncrypt, compactDecrypt } from "jose";
+import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+
+// A random 256-bit key kept in your secret store, base64url-encoded.
+// Generate one with `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`.
+const key = base64url.decode(process.env.REFRESH_TOKEN_KEY!);
+const alg = "A256KW";
+const enc = "A256GCM";
+
+const auth = entroAuth({
+  plugins: [
+    oauthProvider({
+      formatRefreshToken: {
+        encrypt: async (token, sessionId) => {
+          const value = JSON.stringify({ sessionId, token });
+          return new CompactEncrypt(new TextEncoder().encode(value))
+            .setProtectedHeader({ alg, enc })
+            .encrypt(key);
+        },
+        decrypt: async (token) => {
+          const { plaintext } = await compactDecrypt(token, key);
+          return JSON.parse(new TextDecoder().decode(plaintext));
+        },
+      },
+    }),
+  ],
+});
+```
+
+## PKCE \[#pkce]
+
+Το PKCE ([RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636#section-1)) είναι **υποχρεωτικό** σε κάθε ροή authorization code, και γίνεται δεκτή μόνο η μέθοδος `S256`. Για να επιτρέψετε σε έναν εμπιστευτικό client που δημιούργησε διαχειριστής να παρακάμψει το PKCE, ορίστε σε αυτόν `require_pkce: false`. Ο client αυτός δεν έχει τότε καμία προστασία απέναντι σε authorization codes που υποκλέπτονται ή εισάγονται κακόβουλα, πέρα από το secret του και το `state` ([RFC 9700 §2.1.1](https://datatracker.ietf.org/doc/html/rfc9700#section-2.1.1)). Οι δημόσιοι clients δεν μπορούν να το απενεργοποιήσουν. Για τους εμπιστευτικούς clients που καταχωρίζονται δυναμικά, ορίστε την προεπιλογή με το `clientRegistrationRequirePKCE`.
+
+```ts title="admin-create-client.ts"
+await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    redirect_uris: ["https://app.example.com/callback"],
+    token_endpoint_auth_method: "client_secret_post",
+    require_pkce: false, // [!code highlight]
+  },
+})
+```
+
+Ένας client χωρίς PKCE που ζητά `offline_access` πρέπει να στέλνει και `openid` και `nonce`. Κρατήστε το PKCE ενεργό, εκτός αν ένας παλαιότερος client δεν μπορεί να το στείλει, όπως συνιστά το [OAuth 2.1 §7.5.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1#section-7.5.1).
+
+## DPoP \[#dpop]
+
+Το DPoP εμποδίζει όποιον δεν έχει το ιδιωτικό κλειδί του client να επαναχρησιμοποιήσει (replay) ένα access token που διέρρευσε, εφόσον το API σας επαληθεύει το proof. Ένα token δεσμευμένο με DPoP λειτουργεί μόνο μαζί με ένα proof υπογεγραμμένο με αυτό το κλειδί.
+
+Ένας client λαμβάνει tokens δεσμευμένα με DPoP ([RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449#section-4)) σε οποιαδήποτε από τις εξής περιπτώσεις:
+
+* Καταχωρίστηκε με `dpop_bound_access_tokens: true` ([§5.2](https://datatracker.ietf.org/doc/html/rfc9449#section-5.2)).
+* Στέλνει `dpop_jkt` στο αίτημα εξουσιοδότησης.
+* Ζητά έναν πόρο με `dpopBoundAccessTokensRequired: true`.
+* Στέλνει ένα proof `DPoP` με το αίτημα token.
+
+Το token endpoint απαιτεί τότε ένα DPoP proof ([§5](https://datatracker.ietf.org/doc/html/rfc9449#section-5)) και επιστρέφει `token_type: "DPoP"`. Μια ανανέωση χρειάζεται proof από το ίδιο κλειδί. Το ίδιο ισχύει για ένα [token exchange](#exchange-dpop-bound-tokens) του token του ίδιου του client. Ένα JWT access token φέρει το thumbprint του κλειδιού στο `cnf.jkt`. Ο client καλεί το API σας με `Authorization: DPoP <access_token>` και ένα proof `DPoP` που περιλαμβάνει το hash του access token, `ath` ([§7](https://datatracker.ietf.org/doc/html/rfc9449#section-7)).
+
+```ts title="auth.ts"
+oauthProvider({
+  dpop: {
+    proofMaxAgeSeconds: 300, // 5 minutes, in seconds (the default)
+    signingAlgorithms: ["ES256", "EdDSA"],
+  },
+})
+```
+
+<Callout type="warn">
+  Ορίστε το `baseURL` στο δημόσιο URL που καλούν οι clients. Διαφορετικά, τα proofs αποτυγχάνουν πίσω από ένα proxy που ξαναγράφει τον host, επειδή το αναμενόμενο `htu` προέρχεται από το `baseURL` και όχι από τον host του αιτήματος.
+</Callout>
+
+Για να επαληθεύετε tokens δεσμευμένα με DPoP στο API σας, δείτε [Προστασία του API σας](/docs/plugins/oauth-provider/resource-server#verify-access-tokens).
+
+### Αποστολή αιτημάτων DPoP από client \[#send-dpop-requests-from-a-client]
+
+Το `@entro314labs/entro-auth/oauth2/dpop-client` υπογράφει proofs και διαχειρίζεται nonces για μια εφαρμογή client, όπως μια single-page εφαρμογή, μια native εφαρμογή, ένα CLI ή έναν MCP client. Χρησιμοποιεί μόνο τα τυπικά APIs Web Crypto και Fetch, που παρέχουν οι browsers, το Node.js, το Bun, το Deno και τα Cloudflare Workers, οπότε δεν προσθέτει κώδικα διακομιστή στο bundle του client. Το ίδιο module είναι διαθέσιμο και ως `@entro314labs/entro-auth-core/oauth2/dpop-client`.
+
+Δημιουργήστε ένα ζεύγος κλειδιών μία φορά και στη συνέχεια στέλνετε τα αιτήματα token και API μέσω του `createDpopFetch`:
+
+```ts title="dpop.ts"
+import {
+  createDpopFetch,
+  generateDpopKeyPair,
+} from "@entro314labs/entro-auth/oauth2/dpop-client";
+
+const keyPair = await generateDpopKeyPair();
+const dpopFetch = createDpopFetch({ keyPair });
+
+const tokenResponse = await dpopFetch("https://auth.example.com/api/auth/oauth2/token", {
+  method: "POST",
+  body: new URLSearchParams({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: "https://app.example.com/callback",
+    client_id: "my-client",
+    code_verifier: codeVerifier,
+  }),
+});
+const { access_token } = await tokenResponse.json();
+
+const items = await dpopFetch("https://api.example.com/items", {
+  headers: { Authorization: `DPoP ${access_token}` },
+});
+```
+
+Το `createDpopFetch` λειτουργεί όπως το `fetch` και, για κάθε αίτημα:
+
+* Υπογράφει νέο proof για τη μέθοδο και το URL του αιτήματος και το στέλνει στην κεφαλίδα `DPoP`.
+* Προσθέτει το hash του access token, `ath`, όταν το αίτημα έχει κεφαλίδα `Authorization: DPoP`.
+* Περιλαμβάνει το πιο πρόσφατο nonce από το origin του αιτήματος. Τα nonces διατηρούνται ανά origin, οπότε ένας διακομιστής εξουσιοδότησης και ένα API σε διαφορετικά origins δεν αντικαθιστούν ποτέ το nonce το ένα του άλλου.
+* Επαναλαμβάνει το αίτημα μία φορά όταν ο διακομιστής απαντά `use_dpop_nonce` με νέο nonce. Οποιαδήποτε άλλη απόκριση, ακόμη και ένα δεύτερο `use_dpop_nonce`, επιστρέφεται αμετάβλητη.
+* Στέλνει ένα σώμα σε ροή (stream) μόνο μία φορά, ώστε ένα μεγάλο upload να μην κρατιέται ποτέ στη μνήμη για επανάληψη. Αυτό αφορά ένα σώμα `ReadableStream` και ένα `Request` του οποίου το σώμα δεν αντικαθιστάτε στο δεύτερο όρισμα. Το nonce από την απόκριση ισχύει και πάλι για το επόμενο αίτημα. Περάστε σώμα string, `URLSearchParams`, `FormData` ή `Blob` για να γίνεται η επανάληψη.
+* Υπογράφει κάθε proof για το origin και το path που ζητά. Αν ένα endpoint DPoP ανακατευθύνει σε διαφορετικό origin ή path, ο προορισμός απορρίπτει το proof, οπότε μην τοποθετείτε endpoints DPoP πίσω από τέτοιες ανακατευθύνσεις.
+
+Σε μια ανακατεύθυνση προς άλλο origin, το `fetch` αφαιρεί την κεφαλίδα `Authorization` αλλά στέλνει ακόμη την κεφαλίδα `DPoP`, οπότε το άλλο origin λαμβάνει το proof χωρίς το access token. Για να αποφασίζετε εσείς αν θα ακολουθήσετε μια ανακατεύθυνση, περάστε `redirect: "manual"` σε έναν διακομιστή, όπου η απόκριση εκθέτει την κεφαλίδα `Location`. Οι browsers αποκρύπτουν τον προορισμό μιας χειροκίνητης ανακατεύθυνσης.
+
+Το `generateDpopKeyPair` δημιουργεί ένα κλειδί ES256 του οποίου το ιδιωτικό μισό δεν μπορεί να εξαχθεί. Τα tokens που εκδίδονται για ένα κλειδί λειτουργούν μόνο με αυτό το κλειδί, οπότε κρατήστε το ζεύγος κλειδιών για όσο κρατάτε τα tokens. Σε browser, αποθηκεύστε το `CryptoKeyPair` στο IndexedDB, που διατηρεί ένα μη εξαγώγιμο κλειδί. Για να χρησιμοποιήσετε άλλον αλγόριθμο, περάστε ένα ζεύγος κλειδιών από το `crypto.subtle.generateKey` για κάποιον που το Entro Auth δέχεται από προεπιλογή: ECDSA P-256 (`ES256`) ή P-521 (`ES512`), Ed25519 (`EdDSA`), ή ένα κλειδί RSA με SHA-256 και padding PKCS #1 v1.5 (`RS256`) ή PSS (`PS256`). Το δημόσιο κλειδί του πρέπει να είναι εξαγώγιμο, κάτι που ισχύει από προεπιλογή.
+
+Για να δεσμεύσετε το authorization code στο κλειδί πριν από το αίτημα token, στείλτε το thumbprint του κλειδιού ως `dpop_jkt` στο αίτημα εξουσιοδότησης ([§10](https://datatracker.ietf.org/doc/html/rfc9449#section-10)):
+
+```ts
+import { deriveDpopKeyJkt } from "@entro314labs/entro-auth/oauth2/dpop-client";
+
+authorizationUrl.searchParams.set("dpop_jkt", await deriveDpopKeyJkt(keyPair));
+```
+
+Για να στέλνετε αιτήματα με δικό σας τρόπο, χρησιμοποιήστε τα δομικά στοιχεία που χρησιμοποιεί το `createDpopFetch`:
+
+* Το `await createDpopProof({ keyPair, method, url, accessToken, nonce })` επιστρέφει ένα proof για την κεφαλίδα `DPoP`.
+* Το `await isDpopNonceChallenge(response)` δείχνει αν μια απόκριση ζητά επανάληψη με το nonce της κεφαλίδας `DPoP-Nonce`.
+* Το `createDpopNonceCache()` κρατά το πιο πρόσφατο nonce για κάθε origin. Περάστε ένα δικό σας αντικείμενο `{ get, set }` ως `nonceCache` για να κρατάτε τα nonces κάπου αλλού, όπως στο IndexedDB.
+
+Για να στέλνετε αιτήματα με άλλη υλοποίηση fetch, περάστε την ως `fetch`. Το `createDpopFetch` την καλεί ως απλή συνάρτηση, οπότε δεσμεύστε πρώτα μια μέθοδο, όπως `env.SERVICE.fetch.bind(env.SERVICE)` για ένα Cloudflare service binding.
+
+### Nonces από τον διακομιστή \[#server-provided-nonces]
+
+Ένα DPoP proof φέρει τη χρονική στιγμή δημιουργίας του, `iat`, αλλά αυτήν τη στιγμή την επιλέγει ο client. Ένας client που έχει το κλειδί μπορεί να υπογράψει proofs για μελλοντική χρήση και να τα αντιγράψει σε ένα μηχάνημα που δεν έχει το κλειδί ([RFC 9449 §11.2](https://datatracker.ietf.org/doc/html/rfc9449#section-11.2)). Ένα nonce από τον διακομιστή το αποτρέπει αυτό. Κάθε proof πρέπει να φέρει μια πρόσφατη τιμή που μόνο ο διακομιστής μπορεί να δημιουργήσει.
+
+Για να απαιτήσετε nonces, ορίστε το `dpop.nonce.required`:
+
+```ts title="auth.ts"
+oauthProvider({
+  dpop: {
+    nonce: {
+      required: true,
+      expiresIn: 300, // 5 minutes, in seconds (the default)
+    },
+  },
+})
+```
+
+Το token endpoint και το UserInfo endpoint απαιτούν τότε nonce σε κάθε DPoP proof:
+
+1. Ο client στέλνει ένα proof χωρίς nonce ή με nonce που έχει λήξει.
+2. Το endpoint το απορρίπτει με `use_dpop_nonce` και στέλνει ένα νέο nonce στην κεφαλίδα απόκρισης `DPoP-Nonce`. Το token endpoint απαντά με 400 ([§8](https://datatracker.ietf.org/doc/html/rfc9449#section-8)). Το UserInfo endpoint απαντά με 401 και ένα challenge `WWW-Authenticate: DPoP error="use_dpop_nonce"` ([§9](https://datatracker.ietf.org/doc/html/rfc9449#section-9)).
+3. Ο client υπογράφει νέο proof που περιλαμβάνει το nonce και επαναλαμβάνει το αίτημα.
+
+Το token endpoint ελέγχει το nonce πριν εξαργυρώσει ένα authorization code, ένα device code ή ένα refresh token. Η επανάληψη μπορεί επομένως να εξαργυρώσει ακόμη τον ίδιο code. Το endpoint μετρά πόσο πρόσφατο είναι το nonce με βάση τη στιγμή που έφτασε το αίτημα. Ένα nonce που λήγει ενώ εκτελείται η εκχώρηση δεν αποτυγχάνει το αίτημα.
+
+Κάθε επιτυχημένη απόκριση DPoP φέρει το επόμενο nonce στο `DPoP-Nonce` ([§8.2](https://datatracker.ietf.org/doc/html/rfc9449#section-8.2)). Ένας client που κρατά την πιο πρόσφατη τιμή σπάνια χρειάζεται επανάληψη. Οι αποκρίσεις που φέρουν nonce έχουν τις εξής κεφαλίδες:
+
+* `Cache-Control: no-store`, ώστε μια cache να μην μπορεί να δώσει ένα nonce που έχει λήξει.
+* `DPoP-Nonce` στο `Access-Control-Expose-Headers`, ώστε οι clients σε browser να μπορούν να το διαβάσουν. Το challenge του UserInfo αναφέρει επίσης το `WWW-Authenticate`, που χρειάζεται ένας client σε browser για να δει ότι πρέπει να επαναλάβει το αίτημα.
+
+Τα αιτήματα χωρίς proof `DPoP` δεν επηρεάζονται.
+
+Τα nonces δεν αποθηκεύονται. Κάθε nonce περιέχει τη χρονική στιγμή έκδοσής του και μια υπογραφή με κλειδί που προκύπτει από το `secret` του ελέγχου ταυτότητας. Κάθε instance με το ίδιο secret δέχεται ένα nonce που εξέδωσε άλλο instance. Η εναλλαγή του secret ακυρώνει τα εκκρεμή nonces, και κάθε client ανακάμπτει με μία επανάληψη. Τα μεταδεδομένα discovery δεν αλλάζουν, επειδή το RFC 9449 δεν ορίζει μεταδεδομένα για τα nonces. Ένας client μαθαίνει ότι απαιτούνται nonces από την πρώτη απόκριση `use_dpop_nonce`.
+
+<Callout>
+  Το [OpenID4VC High Assurance Interoperability Profile 1.0](https://openid.net/specs/openid4vc-high-assurance-interoperability-profile-1_0.html#section-4) απαιτεί DPoP και απαιτεί από τα πορτοφόλια (wallets) να χειρίζονται το `DPoP-Nonce` από τον διακομιστή εξουσιοδότησης και τον εκδότη διαπιστευτηρίων (credential issuer). Για να παρέχετε nonces από ένα endpoint plugin στον διακομιστή ελέγχου ταυτότητας, δείτε [Nonces στα δικά σας endpoints](#nonces-on-your-own-endpoints). Για ένα API που επαληθεύει access tokens, δείτε [Απαίτηση DPoP nonces](/docs/plugins/oauth-provider/resource-server#require-dpop-nonces).
+</Callout>
+
+#### Nonces στα δικά σας endpoints \[#nonces-on-your-own-endpoints]
+
+Ένα endpoint plugin στον διακομιστή ελέγχου ταυτότητας μπορεί να επαληθεύει DPoP proofs με τους ίδιους κανόνες με το token endpoint, μαζί με τα nonces. Καλέστε το `verifyDpopProof` στο API του παρόχου:
+
+```ts title="dpop-plugin.ts"
+import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
+import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+
+export const dpopBinding = () =>
+  ({
+    id: "dpop-binding",
+    endpoints: {
+      bindKey: createAuthEndpoint(
+        "/dpop/bind",
+        { method: "POST" },
+        async (ctx) => {
+          const provider = getOAuthProviderApi(
+            ctx,
+            ctx.context.getPlugin("oauth-provider")!.options,
+          );
+          const proof = await provider.verifyDpopProof({ required: true });
+          // proof.jkt is the thumbprint of the key the client proved.
+          return ctx.json({ jkt: proof.jkt });
+        },
+      ),
+    },
+  }) satisfies EntroAuthPlugin;
+```
+
+Το `verifyDpopProof` ελέγχει το proof με βάση τις ρυθμίσεις `dpop` σας και αποθηκεύει το `jti` του, ώστε το proof να μην μπορεί να επαναχρησιμοποιηθεί. Χωρίς `required: true`, επιστρέφει `undefined` όταν το αίτημα δεν έχει proof. Όταν το `dpop.nonce.required` είναι ενεργό:
+
+* Ένα proof χωρίς τρέχον nonce αποτυγχάνει με σφάλμα 400 `use_dpop_nonce` και ένα νέο `DPoP-Nonce`.
+* Ένα επαληθευμένο proof ορίζει στην απόκριση το επόμενο nonce του client.
+
+Καλέστε το πριν το endpoint σας καταναλώσει ένα διαπιστευτήριο μίας χρήσης, όπως έναν code. Η επανάληψη του client με το nonce μπορεί τότε να το εξαργυρώσει ακόμη. Όταν καλείτε το `issueTokens` ή το `resolveConfirmation` χωρίς `confirmation`, αφήστε αυτήν τη μέθοδο να επαληθεύσει το proof. Αν το επαληθεύσετε δύο φορές, το `jti` του απορρίπτεται ως επαναχρησιμοποιημένο. Ένα `confirmation` που παρέχετε αντικαθιστά το proof για αυτές τις μεθόδους. Ένα proof που στέλνεται μέσω του `auth.api` αποτυγχάνει, επειδή δεν υπάρχει μέθοδος HTTP για σύγκριση με το `htm`.
+
+Ένα endpoint που απλώς δίνει nonces, όπως το Nonce Endpoint ενός εκδότη διαπιστευτηρίων, καλεί το `provider.issueDpopNonce()`. Ορίζει nonce μόνο όταν το `dpop.nonce.required` είναι ενεργό. Διαφορετικά επιστρέφει `undefined` και δεν ορίζει κεφαλίδα.
+
+Ένα endpoint plugin ή ένα before hook που προετοιμάζει κατάσταση πριν επαληθευτεί το proof καλεί πρώτα το `provider.challengeDpopNonce()`. Αυτό στέλνει το nonce challenge του token endpoint, ένα σφάλμα 400 `use_dpop_nonce` με νέο `DPoP-Nonce`, όταν το proof δεν έχει τρέχον nonce. Η επανάληψη του client βρίσκει τότε την κατάσταση ανέγγιχτη. Δεν κάνει τίποτα όταν το `dpop.nonce.required` είναι ανενεργό ή το αίτημα δεν έχει κεφαλίδα `DPoP`.
+
+```ts title="dpop-hook.ts"
+import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+export const before = createAuthMiddleware(async (ctx) => {
+  if (ctx.path !== "/oauth2/token") return;
+  await getOAuthProviderApi(
+    ctx,
+    ctx.context.getPlugin("oauth-provider")!.options,
+  ).challengeDpopNonce();
+  // Stage state here. The token endpoint verifies the proof afterwards.
+});
+```
+
+Το `challengeDpopNonce` ελέγχει μόνο το `nonce` του proof. Δεν επαληθεύει την υπογραφή, το `htm` ή το `htu`, και δεν αποθηκεύει το `jti`. Το αίτημα πρέπει και πάλι να επαληθεύσει το proof πριν το εμπιστευτείτε. Το `verifyDpopProof` το επαληθεύει πάντα. Τα `issueTokens` και `resolveConfirmation` το επαληθεύουν μόνο όταν δεν περνιέται `confirmation` ελέγχου ταυτότητας του client, επειδή ένα `confirmation` αντικαθιστά το proof. Μέσα σε ένα αίτημα, αυτή η επαλήθευση μετρά πόσο πρόσφατο είναι το nonce την ίδια στιγμή με το challenge, οπότε ένα nonce που περνά το challenge δεν μπορεί να λήξει πριν επαληθευτεί το proof.
+
+### Δέσμευση μεταγενέστερων αιτημάτων σε κλειδί DPoP \[#bind-later-requests-to-a-dpop-key]
+
+Ορισμένα endpoints plugin χρειάζονται πολλά αιτήματα για να ολοκληρωθούν, όπως μια σύνδεση που επιστρέφει ένα handle συνεδρίας, το οποίο ο client στέλνει πίσω στο επόμενο αίτημά του. Όποιος αποκτήσει το handle θα μπορούσε να συνεχίσει τη ροή. Για να το αποτρέψετε, απαιτήστε κάθε μεταγενέστερο αίτημα να φέρει proof από το κλειδί που την ξεκίνησε. Αποθηκεύστε το `jkt` που επέστρεψε το `verifyDpopProof` στο πρώτο αίτημα και περάστε το ως `expectedJkt` σε καθένα από τα επόμενα:
+
+```ts
+// First request: store proof.jkt with the handle you return.
+const proof = await provider.verifyDpopProof({ required: true });
+
+// Later request: require a proof signed with the same key.
+await provider.verifyDpopProof({ expectedJkt: pending.dpopJkt });
+```
+
+Με `expectedJkt`, το αίτημα πρέπει να φέρει proof υπογεγραμμένο με αυτό το κλειδί, ακόμη και χωρίς `required: true`. Ένα proof που λείπει, ή ένα proof υπογεγραμμένο με άλλο κλειδί, αποτυγχάνει με `invalid_dpop_proof`. Με `dpop.nonce.required`, ένα proof από το αναμενόμενο κλειδί χωρίς τρέχον nonce λαμβάνει `use_dpop_nonce`, ώστε ο client να μπορεί να επαναλάβει. Όταν το `expectedJkt` είναι `undefined`, η κλήση συμπεριφέρεται σαν να μην το είχατε περάσει.
+
+Στο αίτημα που εκδίδει τον code με το [`issueAuthorizationCode`](/docs/plugins/oauth-provider/sign-in-flow#issue-codes-from-your-own-endpoint), ορίστε το `dpop_jkt` στο `query` στο αποθηκευμένο κλειδί. Η μέθοδος ελέγχει ένα proof του αιτήματος με βάση αυτό το κλειδί. Αν το endpoint σας έχει ήδη καλέσει το `verifyDpopProof` σε αυτό το αίτημα, η μέθοδος επαναχρησιμοποιεί εκείνο το αποτέλεσμα αντί να επαληθεύσει ξανά το proof. Το επαληθευμένο κλειδί δεσμεύει τον code, και ένα `dpop_jkt` στο `query` πρέπει να ταιριάζει με αυτό. Ένα αίτημα χωρίς proof λαμβάνει και πάλι code δεσμευμένο στο αποθηκευμένο κλειδί, οπότε μόνο ένα αίτημα token με proof από αυτό το κλειδί μπορεί να τον εξαργυρώσει.
+
+## Άρνηση έκδοσης tokens \[#refuse-token-issuance]
+
+Ορισμένα deployments πρέπει να αρνούνται tokens για μια εκχώρηση που κατά τα άλλα είναι έγκυρη, για παράδειγμα όταν η σύνδεση του χρήστη δεν πληροί ένα απαιτούμενο επίπεδο διασφάλισης ή αποτυγχάνει ένας έλεγχος συσκευής. Για να αρνηθείτε την έκδοση, ορίστε το `beforeTokenIssuance`. Ο πάροχος το καλεί μία φορά για κάθε αίτημα token, για κάθε εκχώρηση: authorization code, refresh token, client credentials και κάθε εκχώρηση επέκτασης που καλεί το `issueTokens`, όπως οι εκχωρήσεις device code, CIBA και token exchange. Ένα αίτημα ανανέωσης που επαναλαμβάνεται εντός του `refreshTokenReuseInterval` λαμβάνει ξανά την προηγούμενη απόκριση, χωρίς νέα κλήση.
+
+Για να αφήσετε το αίτημα να συνεχίσει, επιστρέψτε. Για να το απορρίψετε, κάντε throw ένα `APIError` με σφάλμα OAuth. Το token endpoint επιστρέφει αυτό το σφάλμα αμετάβλητο και δεν αποθηκεύει κανένα token:
+
+```ts title="auth.ts"
+import { APIError } from "@entro314labs/entro-auth/api";
+
+oauthProvider({
+  beforeTokenIssuance: ({ user, acr, scopes }) => {
+    if (user && scopes.includes("payments") && acr !== "urn:example:loa:2") {
+      throw new APIError("BAD_REQUEST", {
+        error: "invalid_grant",
+        error_description: "this scope requires a stronger sign-in",
+      });
+    }
+  },
+})
+```
+
+Χρησιμοποιήστε `invalid_grant` ([RFC 6749 §5.2](https://datatracker.ietf.org/doc/html/rfc6749#section-5.2)), εκτός αν η εκχώρηση ορίζει καταλληλότερο σφάλμα. Οι clients με authorization code και refresh token χρειάζονται γενικά νέα εξουσιοδότηση μετά από `invalid_grant`. Οι άλλες εκχωρήσεις έχουν τη δική τους συμπεριφορά ανάκαμψης. Η εκχώρηση CIBA ορίζει επίσης το `access_denied` ([CIBA Core §11](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#rfc.section.11)), που ενημερώνει τον client ότι ο χρήστης απέρριψε το αίτημα.
+
+Το callback λαμβάνει την έκδοση ως ένα αντικείμενο:
+
+* `grantType`, `client` και `user`. Το `user` είναι undefined για client credentials.
+* `scopes` και `resources`: ό,τι θα φέρουν τα tokens, μετά τον περιορισμό ανά πόρο.
+* `referenceId`, `sessionId`, `authTime`, `acr` και `amr` από την εκχώρηση.
+* `act` για μια έκδοση με ανάθεση (delegation), και τα `authorizationDetails` που φέρει αυτή η έκδοση.
+* `confirmation`: το κλειδί στο οποίο θα δεσμευτούν τα tokens, όπως `{ jkt }` για DPoP. Undefined για bearer tokens.
+* [`grantId`](#per-authorization-grant-id).
+* `verificationValue`: για την εκχώρηση authorization code, το αποθηκευμένο αίτημα εξουσιοδότησης, μαζί με τις προσαρμοσμένες παραμέτρους στο `query`.
+* `grantRequest`: το αποθηκευμένο αίτημα που εξαργυρώνει μια εκχώρηση επέκτασης, όπως το εγκεκριμένο device code. Η μορφή του ανήκει στην εκχώρηση.
+* `ctx`: το context του endpoint του αιτήματος token. Το `ctx.request` είναι undefined όταν ο διακομιστής σας καλεί το token endpoint μέσω του `auth.api`.
+
+Κάθε callback λαμβάνει το δικό του αντίγραφο κάθε τιμής εκτός από τα `ctx`, `client` και `user`. Η αλλαγή ενός αντιγράφου δεν αλλάζει ούτε τα tokens ούτε ό,τι λαμβάνει ένα επόμενο callback. Τα `ctx`, `client` και `user` είναι τα αντικείμενα του ίδιου του παρόχου, οπότε διαβάστε τα χωρίς να τα αλλάζετε.
+
+Το callback εκτελείται αφού ο πάροχος επικυρώσει την εκχώρηση και επιλύσει τη δέσμευση DPoP, και πριν από οποιοδήποτε callback claims κατά την έκδοση, το [`customTokenResponseFields`](#custom-token-response-fields) ή την εγγραφή token. Μια άρνηση έχει επομένως τα εξής αποτελέσματα:
+
+* Ένα authorization code έχει ήδη καταναλωθεί, οπότε ο client πρέπει να ξεκινήσει νέα εξουσιοδότηση.
+* Ένα device code ή ένα αίτημα CIBA καταναλώνεται μόνο αφού το callback αποδεχτεί το αίτημα, οπότε μια άρνηση το αφήνει εγκεκριμένο και ο client μπορεί να κάνει ξανά polling. Ένα σφάλμα που γίνεται throw αφού το callback αποδεχτεί, για παράδειγμα από ένα μεταγενέστερο callback claims, μπορεί να καταναλώσει το αίτημα, και ο client πρέπει να ξεκινήσει από την αρχή.
+  * Ένας client της ροής device σταματά το polling μετά από οποιοδήποτε σφάλμα εκτός από `authorization_pending` ή `slow_down` ([RFC 8628 §3.5](https://datatracker.ietf.org/doc/html/rfc8628#section-3.5)), οπότε το εγκεκριμένο αίτημα λήγει τότε αχρησιμοποίητο.
+  * Ένας client CIBA θεωρεί τα `invalid_request`, `access_denied`, `expired_token` και `invalid_grant` οριστικά και δεν πρέπει να κάνει άλλα αιτήματα για το ίδιο `auth_req_id` ([CIBA Core §11](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#rfc.section.11)). Μπορεί να επαναλάβει μετά από ένα `503` με κεφαλίδα `Retry-After` ([CIBA Core §10.1](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#rfc.section.10.1)). Μια άρνηση του `beforeTokenIssuance` που κάνει throw μια τέτοια απόκριση διατηρεί το αίτημα εξαργυρώσιμο. Ένα `503` από μεταγενέστερο callback claims ή απόκρισης δεν το διατηρεί, επειδή το αίτημα έχει ήδη καταναλωθεί.
+* Μια ανανέωση που απορρίφθηκε δεν εναλλάσσει το refresh token, οπότε ο client μπορεί να το παρουσιάσει ξανά.
+* Ένα επαληθευμένο DPoP proof που στάλθηκε με το αίτημα έχει ήδη χρησιμοποιηθεί, οπότε μια επανάληψη χρειάζεται νέο proof. Όταν ο έλεγχος ταυτότητας του client παρέχει ένα `confirmation`, αυτό αντικαθιστά το proof του αιτήματος, και εκείνο το proof δεν χρησιμοποιείται.
+
+Μια επέκταση του παρόχου μπορεί να προσθέσει τον ίδιο έλεγχο με το δικό της `beforeTokenIssuance`. Το callback κάθε επέκτασης εκτελείται με τη σειρά καταχώρισης και μετά εκτελείται αυτό της επιλογής. Το πρώτο που κάνει throw αρνείται την έκδοση. Το [token exchange](#add-your-own-policy) εκτελεί πρώτα το `allowExchange`.
+
+## Προσαρμοσμένα claims \[#custom-claims]
+
+Για να προσθέσετε claims στα access tokens, ορίστε το `customAccessTokenClaims`. Λαμβάνει τα `user`, `scopes`, `referenceId`, `resources`, το `metadata` του client και το [`grantId`](#per-authorization-grant-id) όταν η έκδοση έχει. Επιστρέφει ένα αντικείμενο με τα claims που θα προστεθούν. Χρησιμοποιήστε ονόματα claims με namespace, και δείτε το [RFC 9068 §2.2](https://datatracker.ietf.org/doc/html/rfc9068#section-2.2) για τα claims που ορίζει ήδη ο πάροχος. Για να εμποδίσετε την έκδοση ενός token, για παράδειγμα όταν ο χρήστης έχει αποχωρήσει από τον οργανισμό, χρησιμοποιήστε το [`beforeTokenIssuance`](#refuse-token-issuance) αντί να κάνετε throw εδώ. Για ένα αδιαφανές access token, αυτό το callback εκτελείται κατά το introspection, όχι κατά την έκδοση.
+
+```ts title="auth.ts"
+oauthProvider({
+  customAccessTokenClaims: ({ user, scopes, referenceId, resources }) => ({
+    "https://example.com/org": referenceId,
+    "https://example.com/roles": ["editor"],
+  }),
+})
+```
+
+Για τα claims του ID token και του UserInfo, δείτε [OpenID Connect](/docs/plugins/oauth-provider/openid-connect#id-token-claims).
+
+### Claims access token ανά client \[#client-specific-access-token-claims]
+
+Το `customAccessTokenClaims` λαμβάνει μόνο το `metadata` του client. Για να βασίσετε ένα claim σε ολόκληρη την εγγραφή του client, προσθέστε έναν contributor `extensions[].claims.accessToken`. Λαμβάνει ολόκληρη την εγγραφή `client`, τα `user`, `scopes`, `referenceId`, `resources`, `grantId` και το `metadata` του client. Όταν δημιουργείται ένα JWT access token, λαμβάνει επίσης το `grantType`, καθώς και το `sessionId` για μια εκχώρηση που βασίζεται σε συνεδρία. Επιστρέφει ένα αντικείμενο με τα claims που θα προστεθούν:
+
+```ts title="auth.ts"
+oauthProvider({
+  extensions: [{
+    claims: {
+      accessToken: ({ client }) =>
+        client.referenceId ? { "https://example.com/org": client.referenceId } : {},
+    },
+  }],
+})
+```
+
+Το `client.referenceId` είναι ο κάτοχος του client, που ορίζεται από το [`clientReference`](/docs/plugins/oauth-provider/clients#organizations). Διαφέρει από το `referenceId` του ανώτερου επιπέδου, που είναι η αναφορά συγκατάθεσης από το `postLogin.consentReferenceId`. Το introspection αδιαφανών tokens εκτελεί ξανά τους contributors χωρίς `grantType` ή `sessionId`, οπότε βασίστε το claim στον client, στα scopes και στους πόρους. Όταν τα ονόματα συγκρούονται, δείτε [Προτεραιότητα claims](/docs/plugins/oauth-provider/reference#claim-precedence).
+
+Ένα JWT διατηρεί τα claims του μέχρι να λήξει. Ένα claim οργανισμού δεν αποδεικνύει ότι ο client είναι ακόμη ενεργοποιημένος. Αν ο διακομιστής πόρων σας πρέπει να αντιδρά αμέσως σε έναν απενεργοποιημένο client, πρέπει να κάνει introspection στο token. Το introspection αναφέρει τα tokens απενεργοποιημένων clients ως ανενεργά.
+
+### Claim αναφοράς συγκατάθεσης \[#consent-reference-claim]
+
+Όταν το `postLogin.consentReferenceId` επιστρέφει μια αναφορά συγκατάθεσης, το `customAccessTokenClaims` τη λαμβάνει ως `referenceId`. Ο πάροχος τη βάζει επίσης στο access token ως claim `reference_id`, και το introspection την επιστρέφει για τα αδιαφανή access tokens και τα refresh tokens. Το claim αυτό ανήκει στον πάροχο, οπότε ένας contributor claims δεν μπορεί να το ορίσει ή να το αντικαταστήσει.
+
+Το [token exchange](#keep-the-organization-the-user-approved) χρησιμοποιεί το claim για να διατηρεί την αναφορά στα tokens που προκύπτουν από ανταλλαγή. Οι διακομιστές πόρων μπορούν επίσης να το διαβάσουν, αλλά ένα claim που παράγετε στο `customAccessTokenClaims` διατηρεί το δικό σας όνομα και τη δική σας μορφή.
+
+### Grant ID ανά εξουσιοδότηση \[#per-authorization-grant-id]
+
+Ένας χρήστης που συνδέεται δύο φορές στον ίδιο client βάσει μίας αποθηκευμένης συγκατάθεσης λαμβάνει το ίδιο `referenceId` και τις δύο φορές. Για να κρατάτε κατάσταση για μία εξουσιοδότηση, όπως δεδομένα που αποδεσμεύετε μόνο μία φορά, χρησιμοποιήστε ως κλειδί το `grantId`. Το λαμβάνουν κάθε callback claims και το `customTokenResponseFields`.
+
+Το `grantId` προσδιορίζει μία εξουσιοδότηση:
+
+* Κάθε authorization code λαμβάνει το δικό του `grantId`, οπότε δύο συνδέσεις βάσει μίας συγκατάθεσης λαμβάνουν διαφορετικές τιμές.
+* Μια ανανέωση διατηρεί το `grantId` της εξουσιοδότησης από την οποία προήλθε, σε κάθε εναλλαγή.
+* Κάθε άλλη εκχώρηση που εκδίδει refresh token, όπως ένα device code με `offline_access`, ξεκινά νέο `grantId`.
+* Μια έκδοση χωρίς authorization code και χωρίς refresh token δεν έχει, όπως τα client credentials. Τα callbacks λαμβάνουν τότε `undefined`.
+
+```ts title="auth.ts"
+oauthProvider({
+  customAccessTokenClaims: async ({ grantId }) => {
+    const release = grantId ? await findIdentityRelease(grantId) : null; // your own lookup
+    return release ? { "https://example.com/verified": release.level } : {};
+  },
+})
+```
+
+Το introspection ενός αδιαφανούς access token περνά το ίδιο `grantId` που πέρασε η έκδοση, οπότε τα claims που παράγει ξανά ταιριάζουν. Ένα JWT access token φέρει την τιμή ως claim `grant_id` μόνο όταν το `revocableJwtAccessTokens` είναι ενεργό. Χωρίς αυτήν την επιλογή, το UserInfo δεν μπορεί να ξέρει από ποια εκχώρηση προήλθε ένα JWT access token, και το `customUserInfoClaims` δεν λαμβάνει `grantId` γι' αυτό.
+
+### Προσαρμοσμένα πεδία απόκρισης token \[#custom-token-response-fields]
+
+Για να προσθέσετε πεδία στην απόκριση JSON του token endpoint, ορίστε το `customTokenResponseFields`. Λαμβάνει τα `grantType`, `user`, `scopes`, το `metadata` του client και το [`grantId`](#per-authorization-grant-id) όταν η έκδοση έχει. Για την εκχώρηση `authorization_code`, λαμβάνει επίσης το `verificationValue`, που περιέχει το αρχικό αίτημα εξουσιοδότησης (`query`), το `referenceId` της συγκατάθεσης και το `sessionId`. Για έναν code που εξέδωσε ένα endpoint plugin, το `verificationValue` περιέχει επίσης το [`serverContext`](/docs/plugins/oauth-provider/sign-in-flow#carry-your-own-state-to-the-token-request) του endpoint. Επιστρέφει ένα αντικείμενο με τα πεδία που θα προστεθούν. Τα πεδία μπαίνουν στην απόκριση, όχι στο ίδιο το token. Ο πάροχος αντικαθιστά τα τυπικά πεδία, όπως τα `access_token` και `scope`, με τις δικές του τιμές. Τα `issued_token_type` και `authorization_details` είναι επίσης δεσμευμένα, αλλά αυτή η επιλογή δεν τα αφαιρεί, οπότε μην τα επιστρέφετε. Δείτε [Πεδία απόκρισης token](/docs/plugins/oauth-provider/reference#token-response-fields). Εκτελείται μετά το [`beforeTokenIssuance`](#refuse-token-issuance) και πριν δημιουργηθεί οποιοδήποτε token. Μια επέκταση του παρόχου μπορεί να προσθέσει πεδία με το δικό της [`tokenResponseFields`](/docs/plugins/oauth-provider/reference#provider-extensions), και αυτή η επιλογή υπερισχύει ενός πεδίου που προσθέτει μια επέκταση.
+
+```ts title="auth.ts"
+oauthProvider({
+  customTokenResponseFields: ({ grantType, verificationValue }) =>
+    grantType === "authorization_code" && verificationValue?.referenceId
+      ? { tenant_id: verificationValue.referenceId }
+      : {},
+})
+```
+
+## Ανάκληση \[#revocation]
+
+Το `POST /oauth2/revoke` υλοποιεί το [RFC 7009 §2.1](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1). Εφαρμόζει τους εξής κανόνες για τα αιτήματα:
+
+* Μια παράμετρος που στέλνεται περισσότερες από μία φορές επιστρέφει 400 `invalid_request`. Μια κενή τιμή θεωρείται ότι παραλείφθηκε.
+* Ένα άγνωστο token, ένα token που έχει λήξει ή ένα που έχει ήδη ανακληθεί επιστρέφει 200 αντί για σφάλμα ([RFC 7009 §2.2](https://datatracker.ietf.org/doc/html/rfc7009#section-2.2)).
+* Το `token_type_hint` ορίζει μόνο ποιος τύπος token ελέγχεται πρώτος. Ένα token που στέλνεται με λάθος hint ανακαλείται κανονικά.
+
+Ένας client μπορεί να ανακαλέσει μόνο tokens που εκδόθηκαν γι' αυτόν ([RFC 7009 §2.1](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1)):
+
+* Ένας εμπιστευτικός client που στέλνει το token άλλου client λαμβάνει 400 `invalid_request`.
+* Ένας δημόσιος client λαμβάνει 200 και το token παραμένει έγκυρο, ώστε ένας δημόσιος client να μην μπορεί να χρησιμοποιήσει το endpoint για να ελέγξει αν υπάρχει ένα token.
+
+Τι κάνει το endpoint εξαρτάται από το token:
+
+* **Αδιαφανές access token**: διαγράφεται. Τα refresh tokens της ίδιας εκχώρησης παραμένουν έγκυρα.
+* **Refresh token**: επισημαίνεται ως ανακληθέν, οπότε δεν μπορεί πλέον να εκδίδει tokens. Μια ανανέωση της ίδιας εκχώρησης που εκδίδει ακόμη tokens αποτυγχάνει με `invalid_grant`. Τα αδιαφανή access tokens της εκχώρησής του διαγράφονται, μαζί με όσα εκδόθηκαν πριν από προηγούμενες εναλλαγές ([RFC 7009 §2.1](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1)). Ένα αδιαφανές access token που εκδόθηκε πριν το deployment σας αρχίσει να αποθηκεύει grant IDs διαγράφεται μόνο μαζί με το refresh token που το εξέδωσε. Τα JWT access tokens της ίδιας εκχώρησης ανακαλούνται μόνο με το [`revocableJwtAccessTokens`](#revoke-jwt-access-tokens). Χωρίς αυτό, παραμένουν έγκυρα μέχρι να λήξουν.
+* **Refresh token που έχει ήδη ανακληθεί ή εναλλαχθεί**: αντιμετωπίζεται ως replay. Το endpoint επιστρέφει και πάλι 200 και ανακαλεί την εκχώρηση του token: τα refresh tokens της διαγράφονται, μαζί με τα αδιαφανή access tokens που εξέδωσαν. Οι άλλες εκχωρήσεις του χρήστη με τον client παραμένουν έγκυρες. Ένα token που εναλλάχθηκε πριν από την αναβάθμισή σας στην 1.8 δεν έχει grant ID, οπότε διαγράφει κάθε refresh token που έχει ο client για αυτόν τον χρήστη. Με το `revocableJwtAccessTokens`, ανακαλούνται επίσης τα JWT access tokens της εκχώρησης του token που επαναλήφθηκε. Οποιοδήποτε άλλο JWT access token, καθώς και ένα access token που εκδόθηκε χωρίς refresh token, παραμένει έγκυρο μέχρι να λήξει.
+* **JWT access token**: ανακαλείται μόνο με το [`revocableJwtAccessTokens`](#revoke-jwt-access-tokens). Χωρίς αυτό, ένα JWT που εκδόθηκε για τον client που καλεί και εξακολουθεί να επαληθεύεται επιστρέφει 400 `unsupported_token_type` ([RFC 7009 §2.2.1](https://datatracker.ietf.org/doc/html/rfc7009#section-2.2.1)), επειδή το token δεν αποθηκεύεται ποτέ. Ένα JWT που έχει λήξει αντιμετωπίζεται ως άγνωστο και επιστρέφει 200. Το ίδιο ισχύει για ένα JWT του οποίου το audience ονομάζει έναν πόρο που δεν είναι καταχωρισμένος.
+
+Για να περιορίσετε ένα JWT access token, κρατήστε σύντομο το `accessTokenExpiresIn` ή τερματίστε τη συνεδρία του χρήστη. Ένα JWT που φέρει `sid` αναφέρεται ως ανενεργό από το introspection και απορρίπτεται από το UserInfo μόλις λήξει η συνεδρία του. Ένα JWT `client_credentials` δεν έχει συνεδρία. Η διάρκεια ζωής του είναι το μόνο όριο.
+
+### Καταχωρίσεις ανάκλησης εκχωρήσεων \[#grant-revocation-entries]
+
+Μια εκχώρηση ανακαλείται όταν ένας client ανακαλεί ένα refresh token, επαναλαμβάνει (replay) ένα refresh token που έχει εναλλαχθεί ή επαναχρησιμοποιεί ένα authorization code. Ανακαλείται επίσης όταν ο χρήστης διαγράφει τη [συγκατάθεση](#revoke-tokens-with-a-consent) βάσει της οποίας εκδόθηκε, ή επαναφέρει τον [κωδικό πρόσβασής](/docs/plugins/oauth-provider/openid-connect#password-reset) του ενώ το `emailAndPassword.revokeSessionsOnPasswordReset` είναι ενεργό και το `revokeGrantsOnPasswordReset` δεν είναι `false`. Ο πάροχος γράφει τότε μία καταχώριση για την εκχώρηση στον [χώρο αποθήκευσης επαληθεύσεων](/docs/concepts/database#verification), ανεξάρτητα από τις επιλογές σας. Η καταχώριση διαρκεί `accessTokenExpiresIn` συν ένα δευτερόλεπτο. Με [συνάρτηση](#per-grant-access-token-lifetime), διαρκεί αντί γι' αυτό `accessTokenMaxExpiresIn` συν ένα δευτερόλεπτο.
+
+Ένα refresh token που εκδόθηκε πριν από την 1.8 λαμβάνει grant ID στην πρώτη ανανέωσή του μετά την αναβάθμιση. Η ανάκλησή του πριν από αυτό, ή το replay ενός token που εναλλάχθηκε πριν από την αναβάθμιση, δεν γράφει καταχώριση, οπότε ένα αίτημα που εκδίδει ακόμη tokens για αυτήν την εκχώρηση δεν σταματά.
+
+Κάθε εξαργύρωση authorization code και κάθε ανανέωση αναζητά την καταχώριση της εκχώρησής της αφού αποθηκεύσει τα tokens της. Ένα αίτημα που βρίσκει την καταχώριση αποτυγχάνει με `invalid_grant` και διαγράφει τα tokens που αποθήκευσε. Έτσι μια ανάκληση σταματά ένα αίτημα που εξέδιδε ήδη tokens για την εκχώρηση. Ένα αίτημα που φτάνει στην αναζήτηση περισσότερο από `accessTokenExpiresIn` (`accessTokenMaxExpiresIn` για συνάρτηση) αφού κατανάλωσε τον code ή το refresh token του αποτυγχάνει με τον ίδιο τρόπο, επειδή η καταχώριση της εκχώρησης μπορεί να έχει ήδη λήξει.
+
+Αυτές οι καταχωρίσεις είναι συνηθισμένες τιμές verification:
+
+* **Τα verification hooks σας τις βλέπουν.** Το `databaseHooks.verification` εκτελείται για κάθε καταχώριση που γράφει ο πάροχος. Το αναγνωριστικό ξεκινά με `oauth-revoked-grant:`, εκτός αν το `verification.storeIdentifier` το κατακερματίζει. Για να αντιδράτε σε ανακλήσεις, χρησιμοποιήστε το [`onTokenRevoked`](#observe-revocations) αντί για αυτές τις καταχωρίσεις.
+* **Ένα hook που απορρίπτει μια καταχώριση αποτυγχάνει την ανάκληση.** Αν το `verification.create.before` επιστρέψει `false` για μια καταχώριση εκχώρησης, το αίτημα που ανακάλεσε την εκχώρηση αποτυγχάνει με 500 `server_error` και το `onTokenRevoked` δεν καλείται. Η ανάκληση ενός refresh token ή η διαγραφή μιας συγκατάθεσης αφήνει τότε το token ή τη συγκατάθεση στη θέση τους, ώστε το αίτημα να μπορεί να επαναληφθεί. Ένα replay ενός refresh token ή ενός authorization code, καθώς και μια επαναφορά κωδικού πρόσβασης, διαγράφουν και πάλι τα αποθηκευμένα tokens της εκχώρησης, αλλά τα JWT access tokens της παραμένουν έγκυρα μέχρι να λήξουν.
+* **Οι αναγνώσεις πρέπει να βλέπουν τις προηγούμενες εγγραφές.** Αν ο χώρος αποθήκευσης επαληθεύσεων διαβάζει από ένα αντίγραφο (replica) που καθυστερεί σε σχέση με τις εγγραφές, ένα αίτημα μπορεί να μη δει μια καταχώριση που γράφτηκε λίγο νωρίτερα και να κρατήσει τα tokens του.
+* **Η δευτερεύουσα αποθήκευση τις κρατά, αν τη χρησιμοποιείτε.** Οι καταχωρίσεις πηγαίνουν εκεί και λήγουν μόνες τους. Αν ο χώρος αποθήκευσης απορρίψει μια καταχώριση πριν λήξει, ένα αίτημα που εξέδιδε tokens όταν ανακλήθηκε η εκχώρηση μπορεί να τα κρατήσει.
+* **Οι εγγραφές περιορίζονται από το όριο αιτημάτων.** Κάθε ανάκληση εκχώρησης γράφει μία καταχώριση. Όταν το rate limiting είναι ενεργό, που είναι η προεπιλογή στην παραγωγή, τα [όρια αιτημάτων](/docs/plugins/oauth-provider/reference#rate-limits) περιορίζουν πόσο γρήγορα γράφονται οι καταχωρίσεις: 30 αιτήματα ανά 60 δευτερόλεπτα για το `/oauth2/revoke` και 20 για το `/oauth2/token`. Αν απενεργοποιήσετε το rate limiting, τίποτα δεν τις περιορίζει. Η διαγραφή μιας συγκατάθεσης μέσω του `deleteOAuthConsent` δεν έχει δικό της όριο και γράφει μία καταχώριση για κάθε εκχώρηση της συγκατάθεσης.
+
+### Ανάκληση JWT access tokens \[#revoke-jwt-access-tokens]
+
+Ένα JWT access token είναι αυτοτελές, οπότε από προεπιλογή παραμένει έγκυρο μέχρι να λήξει. Ορίστε `revocableJwtAccessTokens: true` για να επιτρέψετε σε έναν client να το ανακαλεί:
+
+```ts title="auth.ts"
+oauthProvider({
+  revocableJwtAccessTokens: true, // [!code highlight]
+})
+```
+
+Η ανάκληση ενός JWT access token επιστρέφει τότε 200 και αποθηκεύει το `jti` του στον [χώρο αποθήκευσης επαληθεύσεων](/docs/concepts/database#verification) μέχρι το `exp` του token. Μετά από αυτό, το token αναφέρεται ως ανενεργό από το introspection, απορρίπτεται από το UserInfo με 401 `invalid_token` και αναφέρεται ως ανενεργό από το `validateAccessToken`. Η εκ νέου ανάκληση του ίδιου token επιστρέφει 200.
+
+Αν ένα hook `verification.create.before` επιστρέψει `false` για την καταχώριση, της οποίας το αναγνωριστικό ξεκινά με `oauth-revoked-access-token:` εκτός αν το `verification.storeIdentifier` το κατακερματίζει, η ανάκληση αποτυγχάνει με 500 `server_error`, το token παραμένει έγκυρο και το `onTokenRevoked` δεν καλείται.
+
+Πριν το ενεργοποιήσετε, λάβετε υπόψη:
+
+* **Οι διακομιστές πόρων που επαληθεύουν τοπικά δεν βλέπουν τις ανακλήσεις.** Το `verifyAccessTokenRequest` χωρίς `remoteVerify` και το [`requireMcpAuth`](/docs/plugins/mcp) με `jwksUrl` ελέγχουν την υπογραφή με βάση το JWKS και δεν ρωτούν ποτέ τον διακομιστή. Ένα ανακληθέν token παραμένει έγκυρο εκεί μέχρι να λήξει. Για να τηρείται η ανάκληση, ορίστε το [`remoteVerify`](/docs/plugins/oauth-provider/resource-server#jwt-or-opaque-tokens) στο `verifyAccessTokenRequest`, ώστε να γίνεται introspection σε κάθε token, και αφήστε το `jwksUrl` χωρίς ορισμό στο `requireMcpAuth`, ώστε να ελέγχει τις εγγραφές του παρόχου στην ίδια διεργασία. Για να μεταφέρετε εσείς τις ανακλήσεις σε άλλους διακομιστές πόρων, δείτε [Παρακολούθηση ανακλήσεων](#observe-revocations).
+* **Κάθε έλεγχος προσθέτει αναζητήσεις.** Το introspection, το UserInfo και το `validateAccessToken` αναζητούν το `jti` του token στον χώρο αποθήκευσης επαληθεύσεων, είτε έχει ανακληθεί είτε όχι. Για ένα token που φέρει [`grant_id`](#revoke-the-access-tokens-of-a-grant) αναζητείται παράλληλα και η εκχώρησή του. Στη βάση δεδομένων, μια αναζήτηση που βρίσκει γραμμή που έχει λήξει διαγράφει επίσης τις γραμμές που έχουν λήξει για αυτό το αναγνωριστικό. Το πολύ μία φορά το λεπτό ανά instance διακομιστή, μια αναζήτηση διαγράφει επίσης κάθε γραμμή verification που έχει λήξει. Το `verification.disableCleanup` απενεργοποιεί και τις δύο διαγραφές. Με `verification.storeIdentifier: "hashed"`, κάθε αναζήτηση που δεν βρίσκει τίποτα κάνει δύο αναγνώσεις.
+* **Οι ανακλήσεις διαρκούν μόνο όσο ο χώρος αποθήκευσής τους.** Με [δευτερεύουσα αποθήκευση](/docs/concepts/database#secondary-storage), οι καταχωρίσεις πηγαίνουν εκεί και λήγουν μόνες τους: η καταχώριση ενός token στο `exp` του, η καταχώριση μιας εκχώρησης μετά από `accessTokenExpiresIn`, ή `accessTokenMaxExpiresIn` όταν αυτό είναι συνάρτηση. Αν ο χώρος αποθήκευσης αφαιρέσει ή χάσει μια καταχώριση, το ανακληθέν token γίνεται ξανά δεκτό. Χρησιμοποιήστε χώρο αποθήκευσης που δεν αφαιρεί ποτέ αυτά τα κλειδιά, ή ορίστε `verification.storeInDatabase: true` για να κρατούνται οι καταχωρίσεις και στη βάση δεδομένων.
+* **Οι εγγραφές περιορίζονται από το όριο αιτημάτων.** Η ανάκληση ενός JWT access token γράφει μία καταχώριση, και μόνο για ένα έγκυρο token που εκδόθηκε για τον client που καλεί. Όταν το rate limiting είναι ενεργό, που είναι η προεπιλογή στην παραγωγή, τα [όρια αιτημάτων](/docs/plugins/oauth-provider/reference#rate-limits) περιορίζουν πόσο γρήγορα γράφονται οι καταχωρίσεις: 30 αιτήματα ανά 60 δευτερόλεπτα για το `/oauth2/revoke`. Αν απενεργοποιήσετε το rate limiting, τίποτα δεν τις περιορίζει. Οι ανακλήσεις εκχωρήσεων γράφουν τις δικές τους [καταχωρίσεις](#grant-revocation-entries), με ή χωρίς αυτήν την επιλογή.
+
+#### Ανάκληση των access tokens μιας εκχώρησης \[#revoke-the-access-tokens-of-a-grant]
+
+Μια εκχώρηση είναι ό,τι παρήγαγε μία εξουσιοδότηση: τα πρώτα της tokens και κάθε refresh token που προέκυψε από αυτά με εναλλαγή. Κάθε refresh token αποθηκεύει το ID της εκχώρησής του. Με την επιλογή ενεργή, κάθε JWT access token που εκδίδεται με refresh token ή για ένα authorization code το φέρει επίσης σε ένα claim `grant_id`. Το Entro Auth ορίζει αυτό το claim, και τα προσαρμοσμένα claims του access token δεν μπορούν να το αντικαταστήσουν.
+
+Η ανάκληση ενός refresh token ανακαλεί τότε και τα JWT access tokens της εκχώρησής του, μαζί με όσα εκδόθηκαν πριν από προηγούμενες εναλλαγές ([RFC 7009 §2.1](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1)). Το Entro Auth ελέγχει κάθε token με βάση την [καταχώριση ανάκλησης εκχώρησης](#grant-revocation-entries), οπότε αποθηκεύει μία καταχώριση για την εκχώρηση και όχι μία ανά token. Η καταχώριση διαρκεί `accessTokenExpiresIn`, ή `accessTokenMaxExpiresIn` όταν αυτό είναι συνάρτηση, και κάθε access token που εξέδωσε η εκχώρηση πριν από την ανάκληση λήγει μέσα σε αυτό το διάστημα. Το ίδιο συμβαίνει στις εξής περιπτώσεις:
+
+* Ένα refresh token που έχει ήδη εναλλαχθεί παρουσιάζεται για ανάκληση, ή στο token endpoint εκτός του παραθύρου [`refreshTokenReuseInterval`](#refresh-tokens). Μια επανάληψη εντός αυτού του παραθύρου λαμβάνει πίσω την προηγούμενη απόκριση και δεν ανακαλεί τίποτα.
+* Ένα authorization code επαναχρησιμοποιείται από τον client για τον οποίο εκδόθηκε, και το αίτημα περνά τους ελέγχους της ενότητας [Επαναχρησιμοποίηση authorization code](#authorization-code-reuse). Η εκχώρηση του code ανακαλείται, μαζί με ένα JWT access token που εκδόθηκε για τον code χωρίς refresh token. Αυτό ισχύει ακόμη κι όταν η επαναχρησιμοποίηση φτάνει ενώ η πρώτη εξαργύρωση εκδίδει ακόμη τα tokens της.
+* Ο χρήστης διαγράφει τη συγκατάθεση βάσει της οποίας εκδόθηκε η εκχώρηση, και η εκχώρηση έχει refresh token ή αποθηκευμένο αδιαφανές access token που φέρει το ID της. Δείτε [Ανάκληση tokens μέσω συγκατάθεσης](#revoke-tokens-with-a-consent).
+* Ο χρήστης επαναφέρει τον κωδικό πρόσβασής του με το `emailAndPassword.revokeSessionsOnPasswordReset` ενεργό και το `revokeGrantsOnPasswordReset` όχι `false`, και η εκχώρηση έχει refresh token ή αποθηκευμένο αδιαφανές access token που φέρει το ID της. Δείτε [Επαναφορά κωδικού πρόσβασης](/docs/plugins/oauth-provider/openid-connect#password-reset).
+
+Η ανάκληση εκχώρησης έχει τους εξής περιορισμούς:
+
+* **Οι άλλες εκχωρήσεις παραμένουν έγκυρες.** Ένα refresh token που επαναλήφθηκε ανακαλεί τη δική του εκχώρηση και καμία άλλη. Οι άλλες εκχωρήσεις του χρήστη με αυτόν τον client κρατούν τα refresh tokens, τα αδιαφανή access tokens και τα JWT access tokens τους. Ένα authorization code που επαναλήφθηκε διαγράφει μόνο τα tokens που εκδόθηκαν για αυτόν τον code. Εξαίρεση αποτελεί ένα token που επαναλήφθηκε και είχε εναλλαχθεί πριν αναβαθμίσετε στην 1.8, επειδή δεν έχει grant ID. Διαγράφει κάθε refresh token που έχει ο client για αυτόν τον χρήστη και τα αδιαφανή access tokens που συνδέονται με αυτά, αλλά δεν ανακαλεί κανένα JWT access token. Σε μια εκχώρηση που ξεκίνησε ένα device code ή ένα αίτημα CIBA, τα αδιαφανή access tokens των tokens που εναλλάχθηκαν πριν από την αναβάθμιση παραμένουν έγκυρα μέχρι να λήξουν, επειδή τίποτα δεν τα συνδέει με την εκχώρηση.
+* **Τα περισσότερα tokens χωρίς refresh token δεν καλύπτονται.** Ένα JWT access token που εκδόθηκε χωρίς refresh token έχει `grant_id` μόνο όταν εκδόθηκε για ένα authorization code, και μόνο μια επαναχρησιμοποίηση αυτού του code το ανακαλεί. Ανακαλέστε κάθε άλλο τέτοιο token με βάση το `jti` του ή τερματίστε τη συνεδρία του χρήστη.
+* **Τα tokens από token exchange δεν καλύπτονται.** Ένα token που απέκτησε ένας client ανταλλάσσοντας ένα από τα access tokens της εκχώρησης δεν φέρει το `grant_id` της εκχώρησης. Παραμένει έγκυρο μέχρι να λήξει.
+* **Τα tokens από πριν ενεργοποιήσετε την επιλογή δεν καλύπτονται.** Δεν φέρουν `grant_id`. Τα JWT access tokens που εκδίδονται από εκείνη τη στιγμή και μετά το φέρουν, μαζί με όσα εκδίδονται με ανανέωση ενός παλαιότερου refresh token.
+* **Η συντόμευση της διάρκειας ζωής συντομεύει την καταχώριση.** Αν μειώσετε το `accessTokenExpiresIn`, ή το `accessTokenMaxExpiresIn` για συνάρτηση, ένα token που εκδόθηκε με τη μεγαλύτερη διάρκεια ζωής μπορεί να διαρκέσει περισσότερο από την καταχώριση της εκχώρησής του.
+
+### Ανάκληση tokens μέσω συγκατάθεσης \[#revoke-tokens-with-a-consent]
+
+Η διαγραφή μιας συγκατάθεσης μέσω του [`deleteOAuthConsent`](/docs/plugins/oauth-provider/sign-in-flow#manage-consents) ανακαλεί τα tokens που εκδόθηκαν βάσει αυτής: τα access και refresh tokens που είναι αποθηκευμένα για αυτόν τον χρήστη, αυτόν τον client και την αναφορά της συγκατάθεσης. Τα tokens του ίδιου χρήστη και client με άλλη αναφορά παραμένουν έγκυρα, όπως και τα tokens άλλων χρηστών και clients.
+
+* **Refresh tokens και οι εκχωρήσεις τους.** Κάθε εκχώρηση της συγκατάθεσης [ανακαλείται](#grant-revocation-entries) πριν διαγραφούν τα tokens της. Μια ανανέωση της εκχώρησης που εκδίδει ακόμη tokens αποτυγχάνει με `invalid_grant`. Με το [`revocableJwtAccessTokens`](#revoke-the-access-tokens-of-a-grant), ανακαλούνται επίσης τα JWT access tokens της εκχώρησης.
+* **Αδιαφανή access tokens.** Διαγράφονται, μαζί με ένα που εκδόθηκε χωρίς refresh token.
+* **JWT access tokens.** Χωρίς το `revocableJwtAccessTokens`, παραμένουν έγκυρα μέχρι να λήξουν. Ένα JWT που εκδόθηκε χωρίς refresh token δεν έχει αποθηκευμένη εγγραφή που να μπορεί να βρεθεί, οπότε παραμένει επίσης έγκυρο μέχρι να λήξει, ή μέχρι να τερματιστεί η συνεδρία του χρήστη όταν φέρει `sid`.
+* **Γραμμές από πριν από την 1.8.** Ένα refresh token που αποθηκεύτηκε χωρίς grant ID διαγράφεται με βάση το εύρος της συγκατάθεσης, αλλά μια ανανέωση που εξέδιδε ήδη tokens γι' αυτό δεν σταματά.
+* **Εκκρεμή authorization codes, εγκεκριμένα device codes και αιτήματα CIBA που εγκρίθηκαν από τον σύνδεσμο.** Δεν μπορούν πλέον να εξαργυρωθούν. Η εξαργύρωση αποτυγχάνει με `invalid_grant`, επειδή η εξαργύρωση [ελέγχει τη συγκατάθεση](/docs/plugins/oauth-provider/sign-in-flow#manage-consents). Μια συγκατάθεση που δίνεται ξανά για τον ίδιο client, την ίδια αναφορά συγκατάθεσης και την ίδια πρόσβαση τα κάνει ξανά εξαργυρώσιμα. Όσα ανήκουν σε client με `skip_consent` δεν ελέγχονται.
+* **Αιτήματα CIBA που εγκρίθηκαν με το `completeCibaRequest`.** Ένα αίτημα [CIBA](/docs/plugins/ciba#decide-from-your-own-app) που εγκρίνεται με αυτόν τον τρόπο δεν αποθηκεύει συγκατάθεση. Μπορεί να εξαργυρωθεί μέχρι να λήξει, σε 300 δευτερόλεπτα από προεπιλογή.
+* **Μια εξαργύρωση σε εξέλιξη.** Μια εξαργύρωση authorization code, device code ή CIBA που πέρασε τον [έλεγχο συγκατάθεσης](/docs/plugins/oauth-provider/sign-in-flow#manage-consents) λίγο πριν διαγραφεί η συγκατάθεση δεν έχει αποθηκεύσει τίποτα προς ανάκληση, οπότε μπορεί να ολοκληρωθεί, και τα tokens που εκδίδει παραμένουν έγκυρα.
+* **Μια αποτυχημένη ανάκληση διατηρεί τη συγκατάθεση.** Η κλήση αποτυγχάνει και η συγκατάθεση παραμένει, ώστε ο χρήστης να μπορεί να τη διαγράψει ξανά.
+
+### Παρακολούθηση ανακλήσεων \[#observe-revocations]
+
+Ένας διακομιστής πόρων που επαληθεύει JWT access tokens με βάση το JWKS δεν ρωτά ποτέ τον πάροχο, οπότε δέχεται ένα ανακληθέν token μέχρι να λήξει. Για να ενημερώνετε έναν τέτοιο διακομιστή για κάθε ανάκληση ή για να διατηρείτε ένα audit log, ορίστε το `onTokenRevoked`:
+
+```ts title="auth.ts"
+oauthProvider({
+  revocableJwtAccessTokens: true,
+  onTokenRevoked: async (event) => {
+    if (event.type === "access_token") {
+      // An opaque access token has no jti, and resource servers must introspect it anyway.
+      if (event.jti) await revokedTokens.add(event.jti, event.expiresAt);
+    } else if (event.grantId) {
+      await revokedGrants.add(event.grantId, event.expiresAt);
+    }
+  },
+});
+```
+
+Τα `revokedTokens` και `revokedGrants` αντιστοιχούν στη δική σας αποθήκευση. Ένας διακομιστής πόρων που τα διαβάζει απορρίπτει ένα JWT access token του οποίου το `jti` ή το `grant_id` βρίσκει εκεί.
+
+Ο πάροχος αναφέρει μια ανακληθείσα [εκχώρηση](#revoke-the-access-tokens-of-a-grant) ή ένα μεμονωμένο ανακληθέν access token. Ένα refresh token και ένα authorization code αντιπροσωπεύουν το καθένα την εκχώρησή του, οπότε η ανάκληση ενός από αυτά ανακαλεί τα αδιαφανή access tokens της εκχώρησης, και τα JWT access tokens της με το `revocableJwtAccessTokens`. Το συμβάν ονομάζει την εκχώρηση για τα authorization codes και τα refresh tokens με grant ID· ένα refresh token που αποθηκεύτηκε πριν από την 1.8 μπορεί να μην έχει `grantId`. Η απευθείας ανάκλησή του φτάνει στα συνδεδεμένα access tokens του. Η επαναχρησιμοποίηση ενός παλαιού token χωρίς grant ID έχει το ευρύτερο αποτέλεσμα που περιγράφεται παρακάτω. Ένας client ανακαλεί ένα access token μεμονωμένα, οπότε το συμβάν ονομάζει αυτό το token.
+
+Ο πάροχος καλεί το `onTokenRevoked` αφού ανακαλέσει tokens, με ένα συμβάν που έχει τα εξής πεδία:
+
+* `type`: το token που παρουσίασε το αίτημα, `"access_token"`, `"refresh_token"` ή `"authorization_code"`.
+* `reason`: γιατί ο πάροχος ανακάλεσε τα tokens.
+  * `"revocation_request"`: ο client ανακάλεσε το token στο `/oauth2/revoke`. Αυτό περιλαμβάνει την εκ νέου ανάκληση ενός refresh token αφού το έχει ήδη ανακαλέσει μια ανάκληση ή ο τερματισμός μιας συνεδρίας.
+  * `"reuse_detected"`: ένας client έκανε ανανέωση με ένα refresh token που έχει εναλλαχθεί ή ανακληθεί, ζήτησε να ανακαλέσει ένα refresh token που έχει εναλλαχθεί ή εξαργύρωσε ξανά ένα authorization code. Η επαναχρησιμοποίηση μπορεί να υποδηλώνει κλοπή token. Ένας νόμιμος client που επαναλαμβάνει μετά από μια χαμένη απόκριση ανανέωσης μπορεί να παραγάγει το ίδιο συμβάν, οπότε η επιβεβαίωση κλοπής απαιτεί άλλα στοιχεία.
+* `clientId`: ο client για τον οποίο εκδόθηκαν τα tokens.
+* `jti`: το `jti` ενός ανακληθέντος JWT access token. Ένα αδιαφανές access token δεν έχει.
+* `grantId`: για ένα refresh token ή ένα authorization code, η εκχώρηση της οποίας τα access tokens ανακλήθηκαν. Με το `revocableJwtAccessTokens`, τα JWT access tokens το φέρουν ως `grant_id`. Ένα refresh token που αποθηκεύτηκε πριν από την 1.8 δεν έχει μέχρι την πρώτη ανανέωσή του μετά την αναβάθμιση.
+* `userId`: για ένα refresh token, ο χρήστης για τον οποίο εκδόθηκε.
+* `expiresAt`: κανένα access token που καλύπτει η ανάκληση δεν γίνεται δεκτό μετά από αυτήν τη στιγμή. Κρατήστε την εγγραφή σας για την ανάκληση μέχρι τότε. Αν συντομεύσετε τη ρυθμισμένη διάρκεια ζωής ή το ανώτατο όριό της ανά εκχώρηση (`accessTokenMaxExpiresIn`), ένα token που εκδόθηκε νωρίτερα μπορεί να διαρκέσει πέρα από αυτήν τη στιγμή, οπότε κρατήστε την εγγραφή μέχρι να λήξει το επηρεαζόμενο token με τη μεγαλύτερη διάρκεια ζωής.
+* `ctx`: το context του endpoint του αιτήματος. Το σώμα και οι κεφαλίδες του περιέχουν το token που παρουσιάστηκε και τα διαπιστευτήρια του client. Καταγράψτε τα άλλα πεδία του συμβάντος, όχι το `ctx`.
+
+Οι ενότητες [Ανάκληση](#revocation) και [Ανάκληση των access tokens μιας εκχώρησης](#revoke-the-access-tokens-of-a-grant) περιγράφουν ποια tokens ανακαλεί κάθε αίτημα. Ένα `"revocation_request"` για ένα refresh token ανακαλεί όσα και μια επαναχρησιμοποίηση σε δύο περιπτώσεις:
+
+* Το refresh token είχε ήδη ανακληθεί.
+* Μια ανανέωση του ίδιου token συμπίπτει χρονικά με την ανάκληση.
+
+#### Ανακλήσεις που δεν αναφέρει \[#revocations-it-does-not-report]
+
+Το callback αναφέρει μόνο ό,τι ανακάλεσε ο πάροχος. Δεν καλείται για ένα άγνωστο access token, ένα που έχει λήξει ή ένα που έχει ήδη ανακληθεί, για ένα token που εκδόθηκε για άλλον client, ή για ένα authorization code που επαναχρησιμοποιήθηκε από άλλον client ή χωρίς το `code_verifier` του. Δεν καλείται ούτε για μια ανανέωση που εναλλάσσει το refresh token, επειδή η εκχώρηση παραμένει έγκυρη. Εντός του [διαστήματος επαναχρησιμοποίησης](#refresh-tokens), ένα refresh token που έχει εναλλαχθεί και παρουσιάζεται στο token endpoint δεν ανακαλεί τίποτα.
+
+Τα tokens σταματούν επίσης να λειτουργούν για τους παρακάτω λόγους. Κανένας από αυτούς δεν φτάνει στο callback, οπότε ένας διακομιστής πόρων που εξαρτάται από κάποιον χρειάζεται άλλον τρόπο για να τον μάθει:
+
+* **Μια συνεδρία που τερματίστηκε.** Ο τερματισμός μιας συνεδρίας ανακαλεί τα access tokens που εκδόθηκαν γι' αυτήν, καθώς και τα refresh tokens της, εκτός αν παρέχουν `offline_access`. Από εκείνη τη στιγμή, το introspection και το UserInfo απορρίπτουν επίσης ένα JWT access token που φέρει το `sid` της συνεδρίας. Για να μαθαίνετε πότε τερματίζεται μια συνεδρία, χρησιμοποιήστε το `databaseHooks.session.delete.after`. Μια ανανέωση με token δεσμευμένο σε συνεδρία μετά τον τερματισμό της συνεδρίας του επιστρέφει `invalid_grant`, αφήνει ανέγγιχτες τις άλλες εκχωρήσεις και δεν εκπέμπει συμβάν. Η ρητή ανάκληση αυτού του token στο `/oauth2/revoke` μπορεί ακόμη να εκπέμψει `"revocation_request"`.
+* **Ένας απενεργοποιημένος client.** Το introspection αναφέρει τα tokens του client ως ανενεργά. Τίποτα δεν ανακαλείται, και ένα JWT access token που επαληθεύει τοπικά ένας διακομιστής πόρων παραμένει έγκυρο μέχρι να λήξει.
+* **Ένας client ή χρήστης που διαγράφηκε.** Το introspection αναφέρει τα tokens ενός client που διαγράφηκε ως ανενεργά. Μια βάση δεδομένων που επιβάλλει τα ξένα κλειδιά του σχήματος διαγράφει επίσης τα tokens ενός client ή χρήστη που διαγράφηκε. Ο πάροχος δεν βλέπει τη διαγραφή.
+* **Ένας πόρος που διαγράφηκε.** Το introspection αναφέρει τα tokens που εκδόθηκαν για τον πόρο ως ανενεργά.
+* **Μια συγκατάθεση που διαγράφηκε.** Η διαγραφή της συγκατάθεσης ανακαλεί τις αποθηκευμένες εκχωρήσεις για τον client, τον χρήστη και την αναφορά συγκατάθεσης. Ο πάροχος δεν στέλνει callback για αυτές τις εκχωρήσεις. Δείτε [Ανάκληση tokens μέσω συγκατάθεσης](#revoke-tokens-with-a-consent).
+* **Μια επαναφορά κωδικού πρόσβασης.** Μια επαναφορά που ανακαλεί τις αποθηκευμένες εκχωρήσεις ενός χρήστη δεν στέλνει callback ανάκλησης token. Δείτε [Επαναφορά κωδικού πρόσβασης](/docs/plugins/oauth-provider/openid-connect#password-reset).
+* **Παλαιά refresh tokens χωρίς grant ID.** Η επαναχρησιμοποίηση ενός τέτοιου μπορεί να διαγράψει άλλα refresh tokens του ίδιου client και χρήστη, καθώς και τα συνδεδεμένα αδιαφανή access tokens τους. Δεν υπάρχει grant ID για να ονομαστούν αυτές οι εκχωρήσεις στο συμβάν. Με grant ID, το replay ανακαλεί μόνο την εκχώρηση του token που παρουσιάστηκε.
+
+#### Η παράδοση γίνεται κατά το δυνατόν (best effort) \[#delivery-is-best-effort]
+
+Ο πάροχος αναφέρει μια ανάκληση αφού έχει γίνει και δεν κάνει επανάληψη. Πριν βασιστείτε σε αυτό, λάβετε υπόψη:
+
+* **Η απόκριση το περιμένει.** Ο πάροχος περιμένει το callback πριν απαντήσει στο αίτημα, οπότε κρατήστε το γρήγορο.
+* **Ένα callback που αποτυγχάνει χάνει το συμβάν.** Τα tokens έχουν ήδη ανακληθεί όταν εκτελείται το callback. Ένα σφάλμα που κάνει throw καταγράφεται, και η απόκριση μένει ίδια, οπότε ο client δεν επαναλαμβάνει. Ένας διακομιστής πόρων που βασίζεται στην εγγραφή σας δέχεται τότε το token μέχρι να λήξει. Ένας διακομιστής πόρων που δεν πρέπει ποτέ να δεχτεί ανακληθέν token πρέπει αντί γι' αυτό να κάνει introspection σε κάθε token, με το [`remoteVerify`](/docs/plugins/oauth-provider/resource-server#jwt-or-opaque-tokens).
+* **Ένα αίτημα που αποτυγχάνει μπορεί να μην αναφερθεί.** Αν μια εγγραφή στη βάση δεδομένων αποτύχει στη μέση μιας ανάκλησης, το αίτημα αποτυγχάνει με σφάλμα. Τα tokens που ανακλήθηκαν πριν από την αποτυχία παραμένουν ανακληθέντα, και το callback δεν καλείται γι' αυτά.
+* **Μια αποτυχία καθαρισμού δεν σταματά την αναφορά.** Αν η διαγραφή των tokens ενός authorization code που επαναχρησιμοποιήθηκε αποτύχει, ο πάροχος καταγράφει την αποτυχία και καλεί παρ' όλα αυτά το callback. Η [καταχώριση](#grant-revocation-entries) της εκχώρησης έχει ήδη γραφτεί, αλλά ένα αδιαφανές access token που δεν διαγράφηκε παραμένει έγκυρο μέχρι να λήξει.
+* **Ένα συμβάν μπορεί να φτάσει περισσότερες από μία φορές.** Ταυτόχρονα αιτήματα που ανακαλούν το ίδιο token μπορεί να το αναφέρουν το καθένα. Χρησιμοποιήστε ως κλειδί των εγγραφών σας το `jti` ή το `grantId`.
+
+## Χωρίς το plugin JWT \[#without-the-jwt-plugin]
+
+Για να λειτουργεί χωρίς το [plugin JWT](/docs/plugins/jwt), ορίστε `disableJwtPlugin: true`:
+
+* Τα access tokens είναι πάντα αδιαφανή, ακόμη κι όταν ζητείται `resource`. Οι ζητούμενοι πόροι εξακολουθούν να δεσμεύονται στο token και να επιστρέφονται από το introspection.
+* Τα ID tokens υπογράφονται με HS256 χρησιμοποιώντας το client secret. Οι δημόσιοι clients δεν έχουν secret και δεν λαμβάνουν ID token. Μπορούν παρ' όλα αυτά να καλούν το UserInfo με το access token.
+* Το `storeClientSecret` έχει προεπιλογή `"encrypted"`, επειδή το secret πρέπει να είναι αναγνώσιμο για να υπογράφονται τα ID tokens.
+
+```ts title="auth.ts"
+oauthProvider({
+  disableJwtPlugin: true, // [!code highlight]
+})
+```
+
+## Αποθήκευση \[#storage]
+
+Από προεπιλογή, η βάση δεδομένων σας αποθηκεύει τα αδιαφανή access tokens και τα refresh tokens ως hashes. Τα client secrets κατακερματίζονται με το plugin JWT και κρυπτογραφούνται χωρίς αυτό.
+
+* `storeClientSecret`: `"hashed"` ή `{ hash, verify? }` με το plugin JWT· `"encrypted"` ή `{ encrypt, decrypt }` χωρίς αυτό. Ο πάροχος αποτυγχάνει να ξεκινήσει με οποιονδήποτε άλλον συνδυασμό.
+* `storeTokens`: `"hashed"` ή `{ hash: (token, type) => string }`.
+
+Για να γίνονται οι τιμές που εκδίδονται αναγνωρίσιμες από τους σαρωτές secrets, ορίστε το `prefix`:
+
+```ts title="auth.ts"
+oauthProvider({
+  prefix: {
+    opaqueAccessToken: "myapp_at_",
+    refreshToken: "myapp_rt_",
+    clientSecret: "myapp_cs_",
+  },
+})
+```
+
+<Callout type="warn">
+  Ορίστε τα προθέματα πριν από το πρώτο deployment σας στην παραγωγή και κρατήστε τα σταθερά στη συνέχεια. Για να προσθέσετε πρόθεμα σε έναν πάροχο που έχει ήδη εκδώσει τιμές, χρησιμοποιήστε αντί γι' αυτό τα `generateOpaqueAccessToken`, `generateRefreshToken` ή `generateClientSecret`.
+</Callout>
+
+## Εκχώρηση device code \[#device-code-grant]
+
+Για να ενεργοποιήσετε την εκχώρηση device code ([RFC 8628 §3.4](https://datatracker.ietf.org/doc/html/rfc8628#section-3.4)) στο `/oauth2/token`, προσθέστε το `oauthDeviceAuthorization()` δίπλα στο `oauthProvider()`. Δείτε το [Device Authorization](/docs/plugins/device-authorization) για τη ρύθμιση.
+
+Ο χρήστης εγκρίνει ένα device code μέσω του `/oauth2/authorize?user_code=…`, στις ίδιες σελίδες σύνδεσης, επιλογής λογαριασμού, μετά τη σύνδεση και συγκατάθεσης με ένα αίτημα εξουσιοδότησης. Δείτε [Έγκριση της συσκευής](/docs/plugins/device-authorization#approve-the-device). Η ενσωμάτωση προσθέτει στο device code τα πεδία του OAuth client, του πόρου RFC 8707, της αναφοράς συγκατάθεσης, του χρόνου ελέγχου ταυτότητας και του context ελέγχου ταυτότητας (`acr`, `amr`). Οι αυτόνομες εγκαταστάσεις του Device Authorization δεν αλλάζουν.
+
+## Ανταλλαγή token (token exchange) \[#token-exchange]
+
+Μια υπηρεσία που λαμβάνει το access token ενός χρήστη χρειάζεται μερικές φορές να καλέσει ένα άλλο API ως αυτός ο χρήστης. Η προώθηση του token αποτυγχάνει στον έλεγχο audience του API και δίνει στο API περισσότερη πρόσβαση από όση χρειάζεται. Το token exchange ([RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693)) επιτρέπει στην υπηρεσία να ανταλλάξει το token στο token endpoint με ένα νέο access token για το άλλο API. Το νέο token έχει τον ίδιο χρήστη ως `sub`, το API κατάντη (downstream) ως `aud` και την υπηρεσία που κάνει την ανταλλαγή ως `client_id`.
+
+Από προεπιλογή, το token που προκύπτει από την ανταλλαγή υποδύεται τον χρήστη (impersonation): αντιπροσωπεύει τον χρήστη και δεν ονομάζει την υπηρεσία. Τυπική περίπτωση είναι ένας διακομιστής MCP που λαμβάνει ένα token για τον εαυτό του και καλεί ένα API κατάντη. Για να καταγράφεται ότι η υπηρεσία ενεργεί για λογαριασμό του χρήστη, στείλτε ένα actor token. Δείτε [Ανάθεση σε actor](#delegate-to-an-actor).
+
+### Ρύθμιση του token exchange \[#set-up-token-exchange]
+
+Προσθέστε το `oauthTokenExchange()` μετά το `oauthProvider()`. Αναφέρετε στο `scopes` τα scopes που χρησιμοποιεί η υπηρεσία. Έπειτα αναφέρετε τόσο τον πόρο για τον οποίο λαμβάνει tokens η υπηρεσία όσο και τον πόρο που καλεί.
+
+Απενεργοποιήστε το endpoint `/token` του plugin JWT και την κεφαλίδα `set-auth-jwt` του, όπως περιγράφει το [OAuth Provider Mode](/docs/plugins/jwt#oauth-provider-mode). Και τα δύο δίνουν σε έναν συνδεδεμένο χρήστη ένα JWT συνεδρίας, υπογεγραμμένο με τα ίδια κλειδιά με τα access tokens. Από προεπιλογή, αυτό το JWT φέρει το URL του διακομιστή ελέγχου ταυτότητας ως issuer και audience. Αν κάποια από τις δύο διαδρομές μείνει ενεργή, ένας διακομιστής πόρων που ελέγχει μόνο υπογραφή, issuer και audience μπορεί να δεχτεί το JWT συνεδρίας ως access token. Το παράδειγμα απενεργοποιεί και τα δύο:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
+import { oauthProvider, oauthTokenExchange } from "@entro314labs/entro-auth-oauth-provider"; // [!code highlight]
+
+export const auth = entroAuth({
+  disabledPaths: ["/token"], // [!code highlight]
+  plugins: [
+    jwt({ disableSettingJwtHeader: true }), // [!code highlight]
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+      scopes: ["openid", "profile", "email", "offline_access", "read", "write"],
+      resources: ["https://mcp.example.com", "https://api.example.com"],
+    }),
+    oauthTokenExchange(), // [!code highlight]
+  ],
+});
+```
+
+Η εκχώρηση `urn:ietf:params:oauth:grant-type:token-exchange` δηλώνεται τότε στο `grant_types_supported`. Το RFC 8693 δεν ορίζει άλλα μεταδεδομένα discovery.
+
+Καταχωρίστε την υπηρεσία που κάνει την ανταλλαγή ως εμπιστευτικό client με `TOKEN_EXCHANGE_GRANT_TYPE`. Ένας δημόσιος client μπορεί να ανταλλάσσει μόνο τα δικά του tokens που είναι δεσμευμένα με DPoP, και μόνο αφού [ενεργοποιήσετε τους δημόσιους clients](#exchange-as-a-public-client).
+
+```ts title="register-exchanging-client.ts"
+import { TOKEN_EXCHANGE_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+
+await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    client_name: "MCP server",
+    grant_types: [TOKEN_EXCHANGE_GRANT_TYPE],
+    token_endpoint_auth_method: "client_secret_basic",
+    scope: "read write",
+    resources: ["https://mcp.example.com", "https://api.example.com"],
+    skip_consent: true,
+  },
+});
+```
+
+Οι συνδεδεμένοι [πόροι](#resources) του client έχουν εδώ δύο ρόλους:
+
+* Η σύνδεση του `https://mcp.example.com` επιτρέπει στον client να ανταλλάσσει tokens των οποίων το audience είναι αυτός ο πόρος, δηλαδή τα tokens που λαμβάνει. Μπορεί να τα ανταλλάσσει ακόμη κι όταν είναι δεσμευμένα με DPoP σε άλλον client. Δείτε [Ανταλλαγή tokens δεσμευμένων με DPoP](#exchange-dpop-bound-tokens).
+* Η σύνδεση του `https://api.example.com` επιτρέπει στον client να ζητά tokens για αυτόν τον πόρο.
+
+Το `skip_consent` αποφασίζει αν ο χρήστης πρέπει να έχει εγκρίνει τον client που κάνει την ανταλλαγή:
+
+* Με `skip_consent: true`, που μπορεί να ορίσει μόνο διαχειριστής, ο client μπορεί να ανταλλάξει κάθε token που επιτρέπεται να λάβει. Χρησιμοποιήστε το για υπηρεσίες πρώτου μέρους (first-party).
+* Διαφορετικά, ο χρήστης πρέπει να έχει ήδη αποθηκευμένη συγκατάθεση για αυτόν τον client που καλύπτει τα ζητούμενα scopes και τους πόρους, για παράδειγμα από μια προηγούμενη ροή authorization code με αυτόν τον client. Χωρίς αυτήν, η ανταλλαγή αποτυγχάνει με `invalid_request`. Ένας client που δημιουργήθηκε μέσω [δυναμικής εγγραφής](/docs/plugins/oauth-provider/clients#dynamic-client-registration) δεν μπορεί να ορίσει `skip_consent`, οπότε μπορεί να φτάσει μόνο σε ό,τι έχει ήδη εγκρίνει γι' αυτόν ο χρήστης.
+
+### Ανταλλαγή token \[#exchange-a-token]
+
+Η υπηρεσία στέλνει το token του χρήστη ως `subject_token` και ονομάζει τον προορισμό με `resource`:
+
+```bash
+curl https://auth.example.com/api/auth/oauth2/token \
+  -u "$EXCHANGING_CLIENT_ID:$EXCHANGING_CLIENT_SECRET" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  --data-urlencode "subject_token=$USER_ACCESS_TOKEN" \
+  -d subject_token_type=urn:ietf:params:oauth:token-type:access_token \
+  --data-urlencode resource=https://api.example.com \
+  -d scope=read
+```
+
+```json
+{
+  "access_token": "eyJ...",
+  "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
+  "token_type": "Bearer",
+  "expires_in": 58,
+  "expires_at": 1767225658,
+  "scope": "read"
+}
+```
+
+| Παράμετρος                        | Συμπεριφορά                                                                                                                                                                                                                                                                        |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subject_token`                   | Υποχρεωτική. Ένα ενεργό access token που εξέδωσε αυτός ο διακομιστής                                                                                                                                                                                                               |
+| `subject_token_type`              | Υποχρεωτική. Πρέπει να είναι `urn:ietf:params:oauth:token-type:access_token`                                                                                                                                                                                                       |
+| `resource`                        | Υποχρεωτική, εκτός αν στέλνεται `audience`, και μπορεί να επαναλαμβάνεται ([RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707)). Κάθε τιμή πρέπει να είναι καταχωρισμένος, ενεργοποιημένος πόρος, συνδεδεμένος με τον client όσο το `enforcePerClientResources` είναι ενεργό |
+| `scope`                           | Προαιρετική. Προεπιλογή: τα scopes του subject token, χωρίς `openid` και `offline_access`, για τα οποία είναι καταχωρισμένος και ο client                                                                                                                                          |
+| `requested_token_type`            | Προαιρετική. Γίνεται δεκτό μόνο το `urn:ietf:params:oauth:token-type:access_token`, καθώς και το `urn:ietf:params:oauth:token-type:id-jag` με [έκδοση ID-JAG](/docs/plugins/oauth-provider/cross-app-access#issue-id-jags)                                                         |
+| `actor_token`, `actor_token_type` | Προαιρετικές, στέλνονται μαζί. Δείτε [Ανάθεση σε actor](#delegate-to-an-actor)                                                                                                                                                                                                     |
+| `audience`                        | Προαιρετική, και μπορεί να επαναλαμβάνεται. Κάθε τιμή πρέπει να ισούται με το αναγνωριστικό ενός καταχωρισμένου πόρου και αντιμετωπίζεται όπως το `resource`                                                                                                                       |
+
+Με το plugin JWT ενεργοποιημένο, το token που προκύπτει από την ανταλλαγή είναι ένα JWT access token του οποίου το `aud` είναι ο ζητούμενος πόρος. Με `disableJwtPlugin: true`, ή για έναν πόρο με [αδιαφανή access tokens](#access-token-format), είναι αδιαφανές και ο πόρος επιστρέφεται από το introspection. Η απόκριση δεν έχει refresh token ούτε ID token.
+
+### Ανταλλαγή ως δημόσιος client \[#exchange-as-a-public-client]
+
+Ένας δημόσιος client, όπως μια εφαρμογή desktop, κινητού ή browser, δεν έχει secret, οπότε ο πάροχος δεν μπορεί να τον ξεχωρίσει από κάποιον που αντέγραψε το `client_id` του. Από προεπιλογή, ένας δημόσιος client που ζητά token exchange λαμβάνει `invalid_client`. Για να επιτρέψετε στους δημόσιους clients να ανταλλάσσουν tokens, ορίστε το `publicClients` σε `"dpop-bound"`:
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  publicClients: "dpop-bound",
+});
+```
+
+Ένα κλειδί DPoP ([RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449)) που κατέχει η εφαρμογή λειτουργεί τότε στη θέση του secret της. Ο πάροχος δέχεται μια ανταλλαγή από έναν δημόσιο client καταχωρισμένο για την εκχώρηση token exchange μόνο όταν ισχύουν όλα τα εξής:
+
+* Το subject token εκδόθηκε για τον ίδιο client. Ένα token του οποίου το audience είναι συνδεδεμένο με τον client δεν αρκεί.
+* Το subject token είναι δεσμευμένο με DPoP. Αποκτήστε ένα στέλνοντας ένα DPoP proof με το αίτημα token που εξαργυρώνει το authorization code, ή με οποιονδήποτε άλλο τρόπο αναφέρεται στην ενότητα [DPoP](#dpop).
+* Το αίτημα φέρει ένα DPoP proof από το κλειδί του subject token.
+* Το αίτημα δεν έχει `actor_token`.
+
+Ένας δημόσιος client δεν μπορεί να λάβει token `client_credentials`, οπότε οποιοδήποτε actor token έστελνε θα ήταν token ενός χρήστη που εκδόθηκε για την ίδια εφαρμογή. Ο πάροχος δεν υποστηρίζει αυτήν τη μορφή ανάθεσης για δημόσιους clients.
+
+Το token που προκύπτει από την ανταλλαγή δεσμεύεται στο ίδιο κλειδί. Όποιος κλέψει το access token ενός δημόσιου client δεν μπορεί να το ανταλλάξει χωρίς αυτό το κλειδί.
+
+Οι εμπιστευτικοί clients πιστοποιούνται όπως πριν.
+
+### Ανάθεση σε actor \[#delegate-to-an-actor]
+
+Ένα token υπόδυσης (impersonation) δεν δείχνει ποια υπηρεσία ενεργεί για λογαριασμό του χρήστη. Ένας διακομιστής πόρων δεν μπορεί τότε να ξεχωρίσει μια κλήση από τον client του ίδιου του χρήστη από μια κλήση μιας ενδιάμεσης υπηρεσίας. Η ανάθεση (delegation, [RFC 8693 §1.1](https://datatracker.ietf.org/doc/html/rfc8693#section-1.1)) προσθέτει αυτήν την πληροφορία. Η υπηρεσία στέλνει ένα actor token μαζί με το subject token, και το token που προκύπτει από την ανταλλαγή ονομάζει τον actor στο claim `act` του. Το token διατηρεί τον ίδιο χρήστη ως `sub`, καθώς και τους ίδιους κανόνες για scopes και audience με ένα token υπόδυσης.
+
+Το actor token πρέπει να είναι ένα access token που εξέδωσε αυτός ο διακομιστής για τον client που κάνει την ανταλλαγή. Μια υπηρεσία στέλνει συνήθως το δικό της token `client_credentials`:
+
+```bash
+curl https://auth.example.com/api/auth/oauth2/token \
+  -u "$EXCHANGING_CLIENT_ID:$EXCHANGING_CLIENT_SECRET" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  --data-urlencode "subject_token=$USER_ACCESS_TOKEN" \
+  -d subject_token_type=urn:ietf:params:oauth:token-type:access_token \
+  --data-urlencode "actor_token=$SERVICE_ACCESS_TOKEN" \
+  -d actor_token_type=urn:ietf:params:oauth:token-type:access_token \
+  --data-urlencode resource=https://api.example.com
+```
+
+Για να λάβει αυτό το token, καταχωρίστε την υπηρεσία και για τις δύο εκχωρήσεις, `grant_types: [TOKEN_EXCHANGE_GRANT_TYPE, "client_credentials"]`, με τα scopes που μπορεί να ζητά στο `client_credentials_scopes`. Το token που προκύπτει από την ανταλλαγή φέρει τότε:
+
+```json
+{
+  "sub": "user_123",
+  "client_id": "mcp-server",
+  "act": {
+    "sub": "mcp-server",
+    "sub_profile": "service"
+  }
+}
+```
+
+Το `act.sub` είναι το subject του actor token. Για ένα token `client_credentials`, είναι το client ID. Για το token ενός χρήστη που εκδόθηκε για την υπηρεσία, είναι το ID αυτού του χρήστη. Το `act.sub_profile` ονομάζει το είδος του actor: `"service"` για client και `"user"` για χρήστη. Το introspection επιστρέφει το `act` για JWT και αδιαφανή access tokens.
+
+Όταν ο client του token που προκύπτει από την ανταλλαγή χρησιμοποιεί [pairwise subject identifiers](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers), μπορεί να βλέπει κάθε χρήστη στο `act` ως το `sub` που βλέπει για αυτόν τον χρήστη, αντί για το ID του χρήστη. Το πού βλέπει αυτές τις τιμές εξαρτάται από τη μορφή του token:
+
+* Το introspection επιστρέφει πάντα αυτές τις τιμές.
+* Ένα JWT access token τις φέρει με `accessTokenSubject: "pairwise"`. Με την προεπιλογή `accessTokenSubject: "user"`, το JWT φέρει IDs χρηστών στο `act`, όπως και στο `sub`.
+
+Μια υπηρεσία που ονομάζεται στο `act` διατηρεί το client ID της, επειδή η καταχώρισή της έχει επισήμανση `"service"`. Αυτό ισχύει ακόμη και αφού διαγραφεί ο client της υπηρεσίας. Ένας pairwise client βλέπει μια καταχώριση χωρίς `sub_profile`, όπως μία από ένα token που ανατέθηκε πριν ο πάροχος το προσθέσει, ως χρήστη.
+
+Τα `allowExchange`, `actorClaims` και το [API του παρόχου](/docs/plugins/oauth-provider/reference#provider-extensions) λαμβάνουν IDs χρηστών.
+
+#### Αλυσίδες actors \[#actor-chains]
+
+Ένα token με ανάθεση μπορεί να ανταλλαχθεί ξανά. Όταν η επόμενη υπηρεσία στέλνει το δικό της actor token, ο νέος actor περικλείει τον προηγούμενο, όπως περιγράφει το [RFC 8693 §4.1](https://datatracker.ietf.org/doc/html/rfc8693#section-4.1):
+
+```json
+{
+  "act": {
+    "sub": "billing-service",
+    "sub_profile": "service",
+    "act": {
+      "sub": "mcp-server",
+      "sub_profile": "service"
+    }
+  }
+}
+```
+
+Το εξωτερικό `act` είναι ο τρέχων actor. Οι εμφωλευμένες καταχωρίσεις είναι προηγούμενοι actors, και το RFC 8693 τις αντιμετωπίζει μόνο ως πληροφορία, όχι για αποφάσεις πρόσβασης.
+
+Μια ανταλλαγή δεν αφαιρεί ποτέ actors. Όταν ένα token με ανάθεση ανταλλάσσεται χωρίς actor token, το token που προκύπτει διατηρεί αμετάβλητο το `act` του subject token. Διαφορετικά, μια υπηρεσία θα μπορούσε να μετατρέψει ένα token με ανάθεση σε token υπόδυσης.
+
+Το `delegation.maxDepth` περιορίζει τον αριθμό των actors σε μια αλυσίδα. Η προεπιλογή είναι `1`, οπότε ένα token με ανάθεση μπορεί να ανταλλαχθεί ξανά μόνο χωρίς νέο actor. Αυξήστε την τιμή για να επιτρέψετε αλυσίδες, ή ορίστε την σε `0` για να απορρίπτεται κάθε actor token και κάθε subject token που έχει `act`:
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  delegation: { maxDepth: 2 },
+});
+```
+
+#### Κανόνες ανάθεσης \[#delegation-rules]
+
+Ο πάροχος εφαρμόζει αυτούς τους κανόνες σε κάθε ανάθεση, επιπλέον των [κανόνων ανταλλαγής](#exchange-rules):
+
+| Κανόνας                                                                                                             | Γιατί                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Το actor token είναι ένα ενεργό access token που εξέδωσε αυτός ο διακομιστής για τον client που κάνει την ανταλλαγή | Ένας client μπορεί να ονομάσει μόνο έναν actor του οποίου το token εκδόθηκε γι' αυτόν, όχι έναν που απλώς αναφέρει τον client στο `aud` |
+| Το actor token δεν έχει δικό του `act`                                                                              | Οι προηγούμενοι actors του θα χάνονταν από την αλυσίδα                                                                                  |
+| Ο actor δεν είναι ο χρήστης του subject token                                                                       | Ένας χρήστης που ενεργεί για τον εαυτό του δεν προσθέτει τίποτα στο ίχνος ελέγχου (audit trail)                                         |
+| Ένα actor token δεσμευμένο σε κλειδί απαιτεί απόδειξη κατοχής αυτού του κλειδιού                                    | Όποιος αντιγράψει το actor token δεν μπορεί να το χρησιμοποιήσει χωρίς το κλειδί                                                        |
+| Όταν το subject token έχει `may_act`, το αίτημα έχει actor που ταιριάζει με αυτό                                    | Το subject token αποφασίζει ποιος μπορεί να ενεργεί για λογαριασμό του χρήστη του                                                       |
+| Η αλυσίδα έχει το πολύ `maxDepth` actors                                                                            | Οι αλυσίδες δεν μπορούν να μεγαλώνουν χωρίς όριο                                                                                        |
+| Το token που προκύπτει από την ανταλλαγή λήγει το αργότερο μαζί με το actor token                                   | Η πρόσβαση με ανάθεση τελειώνει όταν τελειώνει το token του actor                                                                       |
+
+Ένα token που απέκτησε ο client ανταλλάσσοντας το token ενός χρήστη εκδίδεται επίσης για τον client, οπότε μπορεί να είναι actor token. Μια υπηρεσία που μπορεί να ανταλλάξει το token ενός χρήστη μπορεί ήδη να ενεργεί ως αυτός ο χρήστης, οπότε αυτό δεν της δίνει πρόσβαση που δεν είχε.
+
+#### Περιορισμός του ποιος μπορεί να ενεργεί με το `may_act` \[#limit-who-may-act-with-may_act]
+
+Ένα subject token με claim `may_act` ([RFC 8693 §4.4](https://datatracker.ietf.org/doc/html/rfc8693#section-4.4)) ονομάζει ποιος μπορεί να ενεργεί για λογαριασμό του χρήστη του. Ο πάροχος δεν προσθέτει ποτέ ο ίδιος το `may_act`. Προσθέστε το με το `customAccessTokenClaims`, που καλύπτει επίσης τα αδιαφανή tokens κατά το introspection:
+
+```ts title="auth.ts"
+oauthProvider({
+  // ...
+  customAccessTokenClaims: ({ resources }) =>
+    resources?.includes("https://mcp.example.com")
+      ? {
+          may_act: {
+            client_id: process.env.MCP_SERVER_CLIENT_ID,
+            sub_profile: "service",
+          },
+        }
+      : {},
+}),
+```
+
+Κάθε μέλος του `may_act` πρέπει να ταιριάζει με τον actor:
+
+* Το `sub` πρέπει να ισούται με το `act.sub` του actor.
+* Το `sub_profile` πρέπει να ισούται με το είδος του actor: `"service"` ή `"user"`.
+* Το `client_id` πρέπει να ισούται με τον client του actor token, που είναι ο client που κάνει την ανταλλαγή.
+* Το `iss` πρέπει να ισούται με τον issuer αυτού του διακομιστή: το `issuer` του discovery, ή το `jwt.issuer` ή το `baseURL` από το οποίο προέρχεται, όπως το έχετε ρυθμίσει.
+
+Στο παράδειγμα, το `client_id` με `sub_profile: "service"` επιτρέπει μόνο τον διακομιστή MCP να ενεργεί ως ο εαυτός του, με το δικό του token `client_credentials`. Το `client_id` μόνο του επιτρέπει επίσης χρήστες των οποίων τα actor tokens εκδόθηκαν για αυτόν τον client.
+
+Οποιοδήποτε άλλο μέλος απορρίπτει την ανταλλαγή, επειδή ο πάροχος δεν μπορεί να το ελέγξει. Ένα `may_act` χωρίς `sub` ή `client_id` την απορρίπτει επίσης, επειδή δεν ονομάζει κανέναν. Αυτό ισχύει και για το παραπάνω παράδειγμα όταν το `MCP_SERVER_CLIENT_ID` δεν έχει οριστεί. Ένα subject token με `may_act` επίσης δεν μπορεί να ανταλλαχθεί χωρίς actor token.
+
+Για να ονομάσετε έναν χρήστη ως actor, ορίστε το `sub` στο ID του χρήστη, ποτέ σε ένα pairwise `sub`. Η ανταλλαγή συγκρίνει το ID του χρήστη.
+
+Όταν ο client του subject token χρησιμοποιεί pairwise subject identifiers, ο πάροχος παρουσιάζει το `may_act.sub` με τον τρόπο που παρουσιάζει τους χρήστες στο `act`. Ο client βλέπει τότε το `sub` που βλέπει για αυτόν τον χρήστη, όχι το ID του χρήστη:
+
+* Το introspection επιστρέφει πάντα αυτήν την τιμή.
+* Ένα JWT access token τη φέρει με `accessTokenSubject: "pairwise"`. Με την προεπιλογή `accessTokenSubject: "user"`, το JWT φέρει το ID του χρήστη στο `may_act`, όπως και στο `sub`.
+
+Ο πάροχος αντιμετωπίζει κάθε `sub` ως ID χρήστη, εκτός αν το `sub_profile` είναι `"service"`, και δείχνει ένα `sub` `"service"` σε κάθε client αμετάβλητο. Χρησιμοποιήστε το `"service"` μόνο για client IDs. Για να ονομάσετε μια υπηρεσία με `sub` αντί για `client_id`, ορίστε `sub_profile: "service"`. Διαφορετικά, ένας pairwise client βλέπει μια τιμή που δεν αντιστοιχεί σε κανένα client ID.
+
+Τα άλλα μέλη του `may_act`, όπως μια διεύθυνση email, φτάνουν στον client όπως τα γράψατε, ακόμη και για έναν pairwise client. Μην βάζετε σε αυτά ID χρήστη ή άλλη τιμή που ταυτοποιεί έναν χρήστη.
+
+#### Προσθήκη πεδίων στον actor \[#add-fields-to-the-actor]
+
+Το `delegation.actorClaims` προσθέτει δικά σας πεδία στην καταχώριση του τρέχοντος actor στο `act`. Εκτελείται μετά από κάθε άλλο έλεγχο, μόνο όταν το αίτημα έχει actor token. Λαμβάνει το ίδιο αίτημα με το `allowExchange`, με το `actor` πάντα ορισμένο:
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  delegation: {
+    actorClaims: ({ actor }) => ({
+      actor_issued_at: actor.token.iat,
+    }),
+  },
+});
+```
+
+Τα πεδία που επιστρέφετε φτάνουν στον client του token και στους διακομιστές πόρων του όπως τα γράψατε, ακόμη και για έναν pairwise client. Μην επιστρέφετε ID χρήστη ή άλλη τιμή που ταυτοποιεί έναν χρήστη σε clients που πρέπει να βλέπουν μόνο pairwise τιμές.
+
+Ο πάροχος αγνοεί τα πεδία `sub`, `sub_profile`, `iss` και `act` και καταγράφει μια προειδοποίηση. Το hook δεν μπορεί να αλλάξει ποιος ενήργησε, το είδος του actor ή τους προηγούμενους actors.
+
+Το `act` ανήκει στον διακομιστή εξουσιοδότησης, όπως το `cnf`. Το `customAccessTokenClaims`, οι contributors claims και τα `customClaims` των πόρων δεν μπορούν να το ορίσουν.
+
+### Ανταλλαγή tokens δεσμευμένων με DPoP \[#exchange-dpop-bound-tokens]
+
+Το [DPoP](#dpop) εμποδίζει όποιον δεν έχει το ιδιωτικό κλειδί του client να χρησιμοποιήσει ένα token που διέρρευσε στο API σας, εφόσον το API επαληθεύει το proof. Όταν ο client για τον οποίο εκδόθηκε το token το ανταλλάσσει, το token που προκύπτει παραμένει δεσμευμένο στο ίδιο κλειδί. Μια υπηρεσία που ανήκει στο audience του token μπορεί επίσης να το ανταλλάξει, χωρίς αυτό το κλειδί.
+
+Το αίτημα ανταλλαγής αποφασίζει πώς δεσμεύεται το token που προκύπτει:
+
+* Αν το αίτημα φέρει proof `DPoP`, το token που προκύπτει δεσμεύεται σε αυτό το κλειδί και το `token_type` είναι `DPoP`.
+* Ένα proof απαιτείται όταν ο client που κάνει την ανταλλαγή ή ο πόρος προορισμού απαιτεί tokens δεσμευμένα με DPoP. Απαιτείται επίσης όταν ένας client ανταλλάσσει το δικό του token που είναι δεσμευμένο με DPoP.
+* Διαφορετικά, μια ανταλλαγή χωρίς proof επιστρέφει ένα bearer token.
+
+Μια [στρατηγική `clientAuthentication`](/docs/plugins/oauth-provider/reference#provider-extensions) μπορεί να αποδείξει η ίδια την κατοχή ενός κλειδιού και να το επιστρέψει ως `confirmation`. Το token που προκύπτει δεσμεύεται τότε σε αυτό το confirmation αντί για ένα proof, και δεν απαιτείται DPoP proof.
+
+Όταν το subject token είναι δεσμευμένο με DPoP, οι κανόνες εξαρτώνται από το ποιος το ανταλλάσσει:
+
+* **Ο client για τον οποίο εκδόθηκε το token** πρέπει να αποδείξει την κατοχή του ίδιου κλειδιού. Στέλνει ένα proof υπογεγραμμένο με αυτό το κλειδί, όπως σε μια ανανέωση, ή η στρατηγική `clientAuthentication` του επιστρέφει αυτό το κλειδί ως `confirmation`. Το token που προκύπτει παραμένει δεσμευμένο σε αυτό το κλειδί. Ένα αίτημα χωρίς proof και χωρίς `confirmation` αποτυγχάνει με `invalid_dpop_proof`. Το ίδιο ισχύει για ένα proof ή `confirmation` με άλλο κλειδί.
+* **Μια υπηρεσία που ανήκει στο audience του token**, όπως ο διακομιστής MCP που το έλαβε, δεν έχει το κλειδί του client. Αν η υπηρεσία στείλει δικό της proof, το token που προκύπτει δεσμεύεται στο κλειδί της υπηρεσίας. Αν δεν στείλει proof και δεν απαιτείται κανένα, το token που προκύπτει είναι bearer token.
+
+Ένα subject token μπορεί επίσης να είναι δεσμευμένο με άλλον μηχανισμό, όπως ένα πιστοποιητικό mTLS στο `cnf["x5t#S256"]` που προήλθε από το `confirmation` μιας στρατηγικής. Όταν ο client για τον οποίο εκδόθηκε το token το ανταλλάσσει, η στρατηγική του πρέπει να επιστρέψει ξανά το ίδιο `confirmation`. Το token που προκύπτει παραμένει τότε δεσμευμένο σε αυτό το πιστοποιητικό. Η ανταλλαγή αποτυγχάνει με `invalid_request` σε οποιαδήποτε από τις εξής περιπτώσεις:
+
+* Η στρατηγική επιστρέφει διαφορετικό πιστοποιητικό.
+* Η στρατηγική δεν επιστρέφει `confirmation`. Ένα DPoP proof δεν το αντικαθιστά.
+* Το `cnf` του token χρησιμοποιεί μέθοδο που ο διακομιστής δεν αναγνωρίζει.
+
+Μια υπηρεσία που ανήκει στο audience του token αντιμετωπίζεται όπως για ένα token δεσμευμένο με DPoP. Το token που προκύπτει δεσμεύεται στο δικό της proof ή `confirmation` της υπηρεσίας, ή είναι bearer token όταν η υπηρεσία δεν στέλνει τίποτα από τα δύο και δεν απαιτείται κανένα.
+
+Ένα [actor token](#delegate-to-an-actor) είναι πάντα το δικό token του client που κάνει την ανταλλαγή. Όταν είναι δεσμευμένο σε κλειδί, το αίτημα πρέπει να αποδείξει την κατοχή του ίδιου κλειδιού:
+
+* Για ένα actor token δεσμευμένο με DPoP, στείλτε ένα proof υπογεγραμμένο με αυτό το κλειδί, ή αφήστε τη στρατηγική `clientAuthentication` του client να επιστρέψει αυτό το κλειδί ως `confirmation`.
+* Για ένα actor token δεσμευμένο με άλλον τρόπο, όπως σε πιστοποιητικό, η στρατηγική πρέπει να επιστρέψει το ίδιο `confirmation`.
+
+Το token που προκύπτει δεσμεύεται τότε σε αυτό το κλειδί.
+
+Μια υπηρεσία που περνά τους [κανόνες ανταλλαγής](#exchange-rules) δεν χρειάζεται το κλειδί του client. Μπορεί να μετατρέψει κάθε token δεσμευμένο με DPoP που λαμβάνει σε token για τα APIs με τα οποία είναι συνδεδεμένη. Για να παραμένουν αυτά τα tokens δεσμευμένα με DPoP, απαιτήστε proof με έναν από τους εξής τρόπους:
+
+* Καταχωρίστε την υπηρεσία με `dpop_bound_access_tokens: true`. Κάθε αίτημα token από την υπηρεσία χρειάζεται τότε proof, μαζί με τις ανταλλαγές της.
+* Ορίστε `dpopBoundAccessTokensRequired: true` στον πόρο προορισμού. Κάθε client χρειάζεται τότε proof για να λάβει tokens για αυτόν τον πόρο.
+
+Για να απορρίπτετε αντί γι' αυτό τέτοιες ανταλλαγές, δεχτείτε ένα subject token με περιορισμό αποστολέα (sender-constrained), όπως ένα δεσμευμένο με DPoP, μόνο από τον client για τον οποίο εκδόθηκε:
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  allowExchange: ({ client, subjectToken }) =>
+    !subjectToken.cnf || subjectToken.client_id === client.clientId,
+});
+```
+
+Μια ανταλλαγή που απορρίπτεται αποτυγχάνει με `invalid_request`.
+
+### Κανόνες ανταλλαγής \[#exchange-rules]
+
+Ο πάροχος εφαρμόζει αυτούς τους κανόνες σε κάθε ανταλλαγή, πριν από την πολιτική `allowExchange` σας:
+
+| Κανόνας                                                                                                                                                                               | Γιατί                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Ο client είναι καταχωρισμένος για την εκχώρηση token exchange και είναι εμπιστευτικός, ή είναι δημόσιος client που επιτρέπεται από το [`publicClients`](#exchange-as-a-public-client) | Όποιος έχει μόνο ένα token που διέρρευσε δεν μπορεί να το ανταλλάξει                                                                                                     |
+| Το subject token είναι ένα access token που εξέδωσε αυτός ο διακομιστής για έναν χρήστη                                                                                               | Τα tokens από άλλους issuers και τα machine tokens από `client_credentials` απορρίπτονται                                                                                |
+| Το subject token δεν φέρει `authorization_details`                                                                                                                                    | Το token που προκύπτει από την ανταλλαγή θα έχανε τα στοιχεία που ενέκρινε ο χρήστης, τα οποία πρέπει να λάβει ο διακομιστής πόρων (RFC 9396 §9)                         |
+| Ο client είναι ο client του subject token, ή είναι συνδεδεμένος με έναν πόρο στο audience του token                                                                                   | Ένας client δεν μπορεί να ανταλλάξει ένα token που δεν του στάλθηκε ποτέ                                                                                                 |
+| Ένας client που ανταλλάσσει το δικό του token με περιορισμό αποστολέα αποδεικνύει την ίδια δέσμευση: το ίδιο κλειδί DPoP ή το ίδιο `confirmation` στρατηγικής                         | Μια ανταλλαγή δεν μπορεί να αφαιρέσει ή να αντικαταστήσει τη δέσμευση του client                                                                                         |
+| Τα ζητούμενα scopes είναι υποσύνολο των scopes του subject token και των καταχωρισμένων scopes του client. Τα `openid` και `offline_access` δεν ανταλλάσσονται ποτέ                   | Μια ανταλλαγή δεν μπορεί να προσθέσει πρόσβαση. Μια ανταλλαγή δεν είναι σύνδεση                                                                                          |
+| Κάθε πόρος προορισμού είναι καταχωρισμένος και ενεργοποιημένος, και συνδεδεμένος με τον client όσο το `enforcePerClientResources` είναι ενεργό (η προεπιλογή)                         | Η πολιτική πόρων του client εξακολουθεί να ισχύει, μαζί με το `allowedScopes` κάθε πόρου                                                                                 |
+| Ένας client που δεν παρακάμπτει τη συγκατάθεση χρειάζεται αποθηκευμένη συγκατάθεση που καλύπτει τα scopes και τους πόρους                                                             | Ο χρήστης πρέπει να έχει εγκρίνει αυτόν τον client για αυτήν την πρόσβαση                                                                                                |
+| Το token που προκύπτει από την ανταλλαγή λήγει το αργότερο μαζί με το subject token και φέρει τη συνεδρία του subject token (`sid`)                                                   | Οι επαναλαμβανόμενες ανταλλαγές δεν μπορούν να επεκτείνουν την πρόσβαση, και μόλις τερματιστεί η συνεδρία, το introspection αναφέρει τα tokens από ανταλλαγή ως ανενεργά |
+| Δεν εκδίδεται refresh token ούτε ID token                                                                                                                                             | Η υπηρεσία πρέπει να κάνει ξανά ανταλλαγή όταν λήξει το token                                                                                                            |
+
+Τα ονόματα των scopes είναι καθολικά για όλους τους πόρους. Ένα scope `read` στον διακομιστή MCP και ένα scope `read` στο API είναι το ίδιο scope, οπότε περιορίστε τι δέχεται ένας πόρος με το `allowedScopes` του.
+
+### Σφάλματα token exchange \[#token-exchange-errors]
+
+Ένα token exchange αποτυγχάνει με ένα από τα εξής σφάλματα:
+
+* `invalid_request` (400), όταν ισχύει οποιοδήποτε από τα εξής:
+  * Το subject token λείπει ή δεν είναι έγκυρο.
+  * Το `subject_token_type` δεν υποστηρίζεται.
+  * Το αίτημα στέλνει μόνο ένα από τα `actor_token` και `actor_token_type`.
+  * Το `actor_token_type` δεν είναι `urn:ietf:params:oauth:token-type:access_token`.
+  * Το actor token δεν είναι έγκυρο, έχει λήξει ή δεν εκδόθηκε για τον client.
+  * Το actor token αντιπροσωπεύει τον χρήστη του subject token.
+  * Το actor token φέρει δικό του `act`.
+  * Το actor token είναι δεσμευμένο, με δέσμευση άλλη από DPoP, σε ένα κλειδί του οποίου την κατοχή το αίτημα δεν αποδεικνύει.
+  * Το `may_act` του subject token δεν ονομάζει actor, δεν ταιριάζει με τον actor, ή το αίτημα δεν έχει actor.
+  * Η αλυσίδα `act` θα ξεπερνούσε το `delegation.maxDepth`.
+  * Το `requested_token_type` δεν υποστηρίζεται. Με [έκδοση ID-JAG](/docs/plugins/oauth-provider/cross-app-access#issue-id-jags), ένα αίτημα ID-JAG έχει τα δικά του σφάλματα.
+  * Το αίτημα δεν στέλνει ούτε `resource` ούτε `audience`.
+  * Ο χρήστης δεν έχει αποθηκευμένη συγκατάθεση για τον client που να καλύπτει το αίτημα.
+  * Ο client ανταλλάσσει το δικό του token που είναι δεσμευμένο με `cnf` άλλο από DPoP, όπως ένα πιστοποιητικό mTLS, και ο έλεγχος ταυτότητας του client δεν επιστρέφει το ίδιο `confirmation`.
+  * Η πολιτική `allowExchange` σας απορρίπτει την ανταλλαγή.
+  * Ένας δημόσιος client στέλνει subject token που εκδόθηκε για άλλον client, subject token που δεν είναι δεσμευμένο με DPoP, ή `actor_token`.
+* `invalid_scope` (400), όταν ισχύει οποιοδήποτε από τα εξής:
+  * Το αίτημα ονομάζει ένα scope που δεν έχει το subject token ή ο client.
+  * Το αίτημα ονομάζει `openid` ή `offline_access`.
+  * Το `allowedScopes` ενός πόρου προορισμού δεν επιτρέπει κανένα από τα ζητούμενα scopes.
+* `invalid_target` (400), όταν ισχύει οποιοδήποτε από τα εξής:
+  * Μια τιμή `resource` ή `audience` είναι άγνωστη ή απενεργοποιημένη.
+  * Μια τιμή `resource` ή `audience` δεν είναι συνδεδεμένη με τον client όσο το `enforcePerClientResources` είναι ενεργό.
+  * Μια τιμή `resource` ή `audience` είναι το UserInfo endpoint.
+* `invalid_client`, όταν αποτυγχάνει ο έλεγχος ταυτότητας του client, μεταξύ άλλων όταν ένας δημόσιος client κάνει ανταλλαγή χωρίς `publicClients: "dpop-bound"`.
+* `unauthorized_client` (400), όταν ο client δεν είναι καταχωρισμένος για την εκχώρηση token exchange.
+* `invalid_dpop_proof` (400), όταν ισχύει οποιοδήποτε από τα εξής:
+  * Το DPoP proof δεν είναι έγκυρο.
+  * Απαιτείται proof και το αίτημα δεν έχει.
+  * Ο client ανταλλάσσει το δικό του token που είναι δεσμευμένο με DPoP με proof, ή `confirmation` στρατηγικής, για άλλο κλειδί.
+  * Ένα actor token δεσμευμένο με DPoP έρχεται χωρίς proof από το κλειδί του, και ούτε το `confirmation` της στρατηγικής του client αποδεικνύει την κατοχή αυτού του κλειδιού.
+  * Το subject token και το actor token ανήκουν και τα δύο στον client και είναι δεσμευμένα σε διαφορετικά κλειδιά.
+
+### Διατήρηση του οργανισμού που ενέκρινε ο χρήστης \[#keep-the-organization-the-user-approved]
+
+Όταν το `postLogin.consentReferenceId` επιλέγει μια αναφορά κατά την εξουσιοδότηση, όπως τον [οργανισμό](/docs/plugins/oauth-provider/clients#organizations) που ενέκρινε ο χρήστης, το token που προκύπτει από την ανταλλαγή διατηρεί την αναφορά του subject token. Δεν αλλάζει στον τρέχοντα ενεργό οργανισμό του χρήστη. Το `customAccessTokenClaims` λαμβάνει το ίδιο `referenceId`, οπότε ένα claim που παράγετε από αυτό μεταφέρεται στο API κατάντη. Ένας client που δεν παρακάμπτει τη συγκατάθεση χρειάζεται αποθηκευμένη συγκατάθεση με την ίδια αναφορά.
+
+Ο πάροχος διαβάζει την αναφορά από το claim [`reference_id`](#consent-reference-claim) του subject token, οπότε δεν χρειάζεται επιπλέον ρύθμιση. Μια ανταλλαγή δεν μπορεί να αλλάξει τον οργανισμό. Για να ενεργήσει σε άλλον, ο χρήστης εξουσιοδοτεί τον client για εκείνον τον οργανισμό.
+
+### Προσθήκη δικής σας πολιτικής \[#add-your-own-policy]
+
+Το `allowExchange` εκτελείται αφού περάσουν όλοι οι ενσωματωμένοι κανόνες. Επιστρέψτε `false` για να απορρίψετε την ανταλλαγή με `invalid_request`, ή κάντε throw ένα `APIError` για να επιστρέψετε διαφορετικό σφάλμα OAuth. Λαμβάνει:
+
+* `client`: τον client που έχει πιστοποιηθεί
+* `user`: τον χρήστη που αντιπροσωπεύει το subject token
+* `resources`: τους ζητούμενους πόρους
+* `scopes`: τα scopes που θα φέρει το token που προκύπτει από την ανταλλαγή, αφού το `allowedScopes` κάθε πόρου περιορίσει τα ζητούμενα
+* `referenceId`: την αναφορά συγκατάθεσης που κληρονομείται
+* `subjectToken`: το payload του introspection του subject token
+* `actor`: τον επικυρωμένο actor, όταν το αίτημα στέλνει actor token. Έχει το `sub`, τον `user` του actor όταν το actor token αντιπροσωπεύει χρήστη, και το `token`, το payload του introspection του actor token
+* `act`: το claim `act` που θα φέρει το token που προκύπτει από την ανταλλαγή, πριν από τα πεδία του `delegation.actorClaims`
+
+Τα `allowExchange` και `delegation.actorClaims` λαμβάνουν ένα αντίγραφο του αιτήματος. Η αλλαγή του δεν αλλάζει το token που προκύπτει από την ανταλλαγή.
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  allowExchange: ({ client, resources }) =>
+    client.clientId === process.env.MCP_SERVER_CLIENT_ID &&
+    resources.every((resource) => resource === "https://api.example.com"),
+});
+```
+
+Για να απαιτήσετε ανάθεση, ώστε κάθε token που προκύπτει από ανταλλαγή να ονομάζει τον actor του, απορρίψτε τα αιτήματα χωρίς actor:
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  allowExchange: ({ actor }) => actor !== undefined,
+});
+```
+
+### Περιορισμοί \[#limitations]
+
+* **Τα actor tokens είναι access tokens από αυτόν τον διακομιστή.** Τα ID tokens και τα tokens από άλλους issuers δεν μπορούν να είναι actor tokens.
+* **Ανάκληση του actor.** Η ανάκληση του actor token, ή ο τερματισμός της συνεδρίας του χρήστη που είναι actor, δεν ανακαλεί tokens που ανταλλάχθηκαν νωρίτερα με αυτό. Αυτά λήγουν και πάλι το αργότερο μαζί με το actor token.
+* **Δεν εκδίδονται refresh tokens** για tokens που προκύπτουν από ανταλλαγή.
+* **Μόνο δικά του access tokens.** Τα ID tokens, τα refresh tokens και τα tokens από άλλους issuers δεν μπορούν να ανταλλαχθούν.
+* **Αποσύνδεση και τοπική επαλήθευση JWT.** Η αποσύνδεση κάνει τα tokens από ανταλλαγή ανενεργά στο introspection. Ένας διακομιστής πόρων που επαληθεύει JWT access tokens τοπικά με βάση το JWKS συνεχίζει να τα δέχεται μέχρι το `exp`, που δεν είναι ποτέ μεταγενέστερο από το `exp` του subject token.
+* **Subject tokens χωρίς συνεδρία.** Ένα access token που ανανεώθηκε από ένα refresh token `offline_access` αφού ο χρήστης αποσυνδέθηκε δεν φέρει `sid`. Ένα token που προκύπτει από ανταλλαγή του δεν συνδέεται με συνεδρία και διαρκεί μέχρι το `exp` του. Επιστρέψτε `false` από το `allowExchange` όταν λείπει το `subjectToken.sid`, αν οι ανταλλαγές πρέπει πάντα να τερματίζονται μαζί με τη συνεδρία.
+* **Pairwise subjects.** Το token που προκύπτει από την ανταλλαγή ανήκει στην υπηρεσία που κάνει την ανταλλαγή, οπότε το introspection αναφέρει το `sub` αυτής της υπηρεσίας για τον χρήστη. Μια υπηρεσία που ανταλλάσσει το token ενός pairwise client μπορεί να συνδέσει το `sub` αυτού του client με το δικό της.
+* **Προεπιλεγμένοι πόροι εγγραφής.** Το `clientRegistrationDefaultResources` συνδέει κάθε client που καταχωρίζεται δυναμικά με αυτούς τους πόρους. Ένας τέτοιος client μετρά τότε ως διακομιστής πόρων για tokens των οποίων το audience είναι ένας από αυτούς, οπότε ο κανόνας audience δεν τον ξεχωρίζει από τη δική σας υπηρεσία. Ο κανόνας συγκατάθεσης εξακολουθεί να τον περιορίζει σε ό,τι ενέκρινε ο χρήστης για αυτόν τον client.

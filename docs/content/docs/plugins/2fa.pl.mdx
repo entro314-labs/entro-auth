@@ -1,0 +1,808 @@
+---
+icon: plugins2FA
+sidebarTitle: "Uwierzytelnianie dwuskładnikowe"
+title: Uwierzytelnianie dwuskładnikowe (2FA)
+description: Zwiększ bezpieczeństwo swojej aplikacji dzięki uwierzytelnianiu dwuskładnikowemu.
+---
+
+`OTP` `TOTP` `Backup Codes` `Trusted Devices`
+
+Uwierzytelnianie dwuskładnikowe (2FA) dodaje do logowania dodatkowy krok bezpieczeństwa. Oprócz hasła użytkownik musi potwierdzić swoją tożsamość drugim sposobem. Dzięki temu osobom nieuprawnionym znacznie trudniej dostać się do konta, nawet jeśli w jakiś sposób zdobyły hasło.
+
+Wtyczka oferuje dwie główne metody weryfikacji drugiego składnika:
+
+1. **OTP (One-Time Password)**: tymczasowy kod jednorazowy wysyłany na adres e-mail lub telefon użytkownika.
+2. **TOTP (Time-based One-Time Password)**: kod generowany przez aplikację na urządzeniu użytkownika.
+
+**Dodatkowe funkcje:**
+
+* Generowanie kodów zapasowych do odzyskiwania konta
+* Włączanie i wyłączanie 2FA
+* Zarządzanie zaufanymi urządzeniami
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    Dodaj wtyczkę uwierzytelniania dwuskładnikowego do konfiguracji auth i podaj nazwę swojej aplikacji jako wystawcę (issuer).
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { twoFactor } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        appName: "My App", // provide your app name. It'll be used as an issuer. // [!code highlight]
+        plugins: [
+            twoFactor() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać do bazy danych potrzebne pola i tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Jak dodać pola ręcznie, opisuje sekcja [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    Dodaj wtyczkę klienta i określ, dokąd przekierować użytkownika, gdy musi zweryfikować drugi składnik.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            twoFactorClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Włączanie 2FA \[#enabling-2fa]
+
+Aby włączyć uwierzytelnianie dwuskładnikowe, wywołaj `twoFactor.enable`. Jeśli użytkownik ma konto z e-mailem i hasłem, musi podać hasło. Do wyboru masz dwie metody:
+
+* **`totp`** (domyślnie) — konfiguruje aplikację uwierzytelniającą. Zanim 2FA zacznie działać, użytkownik musi zweryfikować kod TOTP. Zwraca `{ method: "totp", totpURI, backupCodes }`, bez `backupCodes`, gdy uwierzytelnianie dwuskładnikowe jest już włączone, a konto ma jakieś kody zapasowe.
+* **`otp`** — od razu włącza kody wysyłane e-mailem lub SMS-em, bez dodatkowego kroku weryfikacji. Zwraca `{ method: "otp" }`. Wymaga skonfigurowania `otpOptions.sendOTP` na serwerze.
+
+<Callout type="warn">
+  Domyślnie włączenie 2FA wymaga hasła. Użytkownicy, którzy zarejestrowali się przez OAuth, klucze dostępu (passkey), magic linki lub logowanie anonimowe, nie mogą włączyć 2FA, chyba że ustawisz `allowPasswordless: true` w konfiguracji wtyczki. Ta opcja nie zmienia tego, które metody logowania wymagają drugiego kroku 2FA. Gdy hasło nie jest wymagane, żądanie potrzebuje zamiast niego [świeżej sesji](/docs/concepts/session-management#session-freshness). Konto, które nie może zalogować się ponownie, na przykład anonimowe, może więc włączyć 2FA tylko wtedy, gdy jego pierwsza sesja jest jeszcze świeża.
+</Callout>
+
+<APIMethod path="/two-factor/enable" method="POST" requireSession>
+  ```ts
+  type enableTwoFactor = {
+      /**
+       * The user’s password. Required for email/password accounts.
+       */
+      password: string = "secure-password",
+      /**
+       * The 2FA method to enable.
+       */
+      method?: "otp" | "totp" = "totp",
+      /**
+       * Custom issuer for the TOTP URI. Defaults to the app name in your auth config.
+       */
+      issuer?: string = "my-app-name"
+  }
+  ```
+</APIMethod>
+
+Gdy `method` ma wartość `"totp"` (domyślnie):
+
+* Zwraca `{ method: "totp", totpURI, backupCodes }`. Użyj `totpURI`, aby wyświetlić kod QR.
+* `backupCodes` jest pomijane, gdy uwierzytelnianie dwuskładnikowe jest już włączone w inny sposób, a konto ma kody zapasowe. Zobacz [kody zapasowe](#backup-codes).
+* Domyślnie `twoFactorEnabled` pozostaje `false`, dopóki użytkownik nie zweryfikuje kodu TOTP. Gdy wtyczka serwerowa jest skonfigurowana z `skipVerificationOnEnable: true`, TOTP zostaje włączone bez weryfikacji kodu z konfiguracji. Zobacz [weryfikacja TOTP](#totp).
+
+<Callout>
+  Wywołanie `twoFactor.enable`, gdy użytkownik ma już zweryfikowaną aplikację uwierzytelniającą TOTP, zwraca `TOTP_ALREADY_ENABLED`. Zanim zaczniesz nową konfigurację, wyłącz bieżącą aplikację uwierzytelniającą.
+</Callout>
+
+Gdy `method` ma wartość `"otp"`:
+
+* Zwraca `{ method: "otp" }`. `twoFactorEnabled` od razu przyjmuje wartość `true`.
+* Wymaga skonfigurowania `otpOptions.sendOTP` na serwerze.
+* Kody OTP są wysyłane podczas logowania przez skonfigurowaną funkcję `sendOTP`. Ten sam efekt daje ustawienie `twoFactorEnabled` bezpośrednio w hooku bazy danych.
+
+### Logowanie z 2FA \[#sign-in-with-2fa]
+
+Gdy użytkownik z włączonym 2FA próbuje się zalogować, obiekt odpowiedzi zawiera `twoFactorRedirect` ustawione na `true` oraz `twoFactorMethods` — tablicę metod 2FA dostępnych dla użytkownika (np. `["totp"]`, `["totp", "otp"]`). Na podstawie `twoFactorMethods` zdecyduj, który interfejs weryfikacji pokazać.
+
+Drugiego kroku wymaga każdy sposób logowania, który kończy się sesją: hasło, kod OTP wysłany e-mailem, magic link, dostawcy społecznościowi i SSO (także przez [OAuth proxy](/docs/plugins/oauth-proxy)), One Tap, Sign-In with Ethereum, kod wysłany na telefon i weryfikacja adresu e-mail, która loguje użytkownika. W przeciwnym razie dostęp do skrzynki pocztowej albo do konta u dostawcy z tym samym zweryfikowanym adresem wystarczyłby, żeby zalogować się na konto z włączonym 2FA.
+
+Metoda, która odpowiada w JSON, zwraca `twoFactorRedirect`. Metoda, która odpowiada przekierowaniem (callback dostawcy, magic link), zachowuje swoje przekierowanie i dodaje do adresu `twoFactorRedirect=true` oraz `twoFactorMethods` (kroki, które konto może wykonać, rozdzielone przecinkami, jak w `twoFactorMethods=totp,otp`). Strona docelowa musi być dostępna dla niezalogowanego odwiedzającego i musi poprosić o drugi krok, gdy zobaczy te parametry. W aplikacji Expo `signIn.social` zamiast tego zwraca w danych `twoFactorRedirect: true`.
+
+Logowanie kluczem dostępu ma własną regułę: przy `passkey({ secondFactor: true })` logowanie kluczem dostępu na konto z włączonym 2FA musi zweryfikować użytkownika (PIN-em, odciskiem palca lub twarzą); zobacz [wtyczkę passkey](/docs/plugins/passkey#signing-in-with-a-passkey-alone). Logowanie anonimowe nie ma za sobą żadnego konta i nie jest wstrzymywane.
+
+Aby wymagać drugiego kroku tylko przy logowaniu hasłem, jak we wcześniejszych wersjach, ustaw `enforceOn`:
+
+```ts title="auth.ts"
+twoFactor({
+    enforceOn: "credentials", // [!code highlight]
+})
+```
+
+#### Dostawca, który nie jest jeszcze połączony \[#a-provider-that-is-not-linked-yet]
+
+Pierwsze logowanie przez dostawcę [łączy go](/docs/concepts/users-accounts#account-linking) z kontem o adresie, który ten dostawca podaje, a to połączenie powstaje przed drugim krokiem. Na koncie z włączonym 2FA dodałoby to nową drogę dostępu wyłącznie na słowo dostawcy i zostawiłoby ją, nawet gdyby drugi krok nigdy nie został wykonany.
+
+Dlatego tam, gdzie logowanie przez dostawcę wymaga drugiego kroku, nie łączy ono dostawcy z kontem, które ma włączone 2FA. Logowanie zostaje odrzucone z kodem `PROVIDER_NOT_LINKED` (403): logowanie z przekierowaniem kończy się na twojej stronie błędu z `error=PROVIDER_NOT_LINKED`, a logowanie, które przekazuje ID token, zwraca ten kod w JSON. Użytkownik loguje się sposobem, który konto już ma, wykonuje drugi krok i łączy dostawcę ze swoim kontem przez [`linkSocial`](/docs/concepts/users-accounts#account-linking). To działa tak jak wcześniej, ponieważ żądanie pochodzi z sesji, która przeszła drugi krok.
+
+Łączenie kont musi więc pozostać dostępne. Jeśli `/link-social` jest w `disabledPaths`, a jednocześnie skonfigurowano dostawcę i logowania przez dostawców wymagają drugiego kroku, konto z włączonym 2FA nie ma już jak dodać dostawcy. Entro Auth informuje o tym ostrzeżeniem przy uruchomieniu.
+
+* Dotyczy to dostawców społecznościowych, One Tap i SSO, na każdym urządzeniu, również [zaufanym](#trusted-devices).
+* Konto bez 2FA jest łączone tak jak wcześniej, podobnie jak każde konto przy `enforceOn: "credentials"`.
+* Dostawca, którego konto ma już połączonego, loguje użytkownika i wymaga drugiego kroku, jak opisano wyżej.
+* Ten kod to nie `account_not_linked`, który strona błędu może już obsługiwać dla kont, których w ogóle nie da się połączyć. Obsłuż oba.
+
+<Callout type="warn">
+  Gdy loguje się użytkownik z włączonym 2FA, wtyczka zamiast dokończyć logowanie wystawia wyzwanie (challenge) 2FA. W ramach tego oczekująca sesja jest odrzucana, a `ctx.context.newSession` zostaje ustawione na `null` — dopóki użytkownik nie zweryfikuje drugiego składnika, nie ma uwierzytelnionej sesji. Hooki po stronie serwera (np. hooki `after` na endpointach logowania), które odczytują `ctx.context.newSession`, muszą sprawdzić, czy nie jest `null`, zanim sięgną po `newSession.user`; inaczej rzucą wyjątek, gdy trwa wyzwanie 2FA. Hooki `after` wtyczek na tych endpointach działają po sprawdzeniu 2FA, niezależnie od kolejności wtyczek.
+</Callout>
+
+Możesz to obsłużyć w callbacku `onSuccess` albo przez callback `onTwoFactorRedirect` w konfiguracji wtyczki.
+
+```tsx
+import { authClient } from "@/lib/auth-client"
+
+await authClient.signIn.email({
+        email: "user@example.com",
+        password: "password123",
+    },
+    {
+        async onSuccess(context) {
+            if (context.data.twoFactorRedirect) {
+                const methods = context.data.twoFactorMethods // e.g. ["totp", "otp"]
+                // Show the appropriate 2FA verification UI based on available methods
+            }
+        },
+    }
+)
+```
+
+Z użyciem opcji `onTwoFactorRedirect`:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins";
+
+const authClient = createAuthClient({
+    plugins: [
+        twoFactorClient({
+            onTwoFactorRedirect({ twoFactorMethods }){
+                // twoFactorMethods is e.g. ["totp", "otp"]
+                // Handle the 2FA verification globally
+            },
+        }),
+    ],
+});
+```
+
+Z użyciem opcji `twoFactorPage`:
+
+```ts title="sign-in.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins";
+
+const authClient = createAuthClient({
+    plugins: [
+        twoFactorClient({
+            twoFactorPage: "/two-factor", // the page to redirect if a user needs to verify their 2nd factor
+        }),
+    ],
+});
+```
+
+<Callout type="warn">
+  Opcja `twoFactorPage` powoduje pełne przeładowanie strony przy przekierowaniu użytkownika na stronę uwierzytelniania dwuskładnikowego. Jeśli chcesz uniknąć przeładowań, użyj zamiast niej callbacku `onTwoFactorRedirect` i obsłuż przekierowanie programowo w swojej aplikacji.
+</Callout>
+
+<Callout type="warn">
+  **Z `auth.api`**
+
+  Gdy wywołasz `auth.api.signInEmail` na serwerze, a użytkownik ma włączone 2FA, funkcja zwróci obiekt, w którym `twoFactorRedirect` ma wartość `true`. TypeScript nie wnioskuje tego zachowania, co może wprowadzać w błąd. Aby sprawdzić, czy `twoFactorRedirect` ma wartość `true`, użyj operatora `in`.
+
+  `authClient.twoFactor.*` w przeglądarce obsługuje pliki cookie automatycznie. Jeśli kontynuujesz przepływ 2FA przez `auth.api.*` na serwerze, musisz przekazać odpowiednie nagłówki, aby Entro Auth mógł odczytać bieżący stan 2FA i ustawić wynikowe pliki cookie 2FA i sesji. Wygenerowane przykłady poniżej używają do tego `await headers()`, ale w innych frameworkach przekaż odpowiadające im nagłówki przychodzącego żądania.
+
+  Jeśli łączysz kilka wywołań `auth.api.*` w jednym przepływie na serwerze, przekazuj pliki cookie z poprzedniej odpowiedzi auth do kolejnego wywołania.
+
+  ```ts title="sign-in.ts"
+  import { auth } from "@/lib/auth"
+
+  const { headers: responseHeaders, response } = await auth.api.signInEmail({
+  	returnHeaders: true,
+  	body: {
+  		email: "test@test.com",
+  		password: "test",
+  	},
+  });
+
+  if ("twoFactorRedirect" in response) {
+  	// response.twoFactorMethods is e.g. ["totp", "otp"]
+  	// Forward the cookies from responseHeaders into the next auth.api 2FA call.
+  	// Handle the 2FA verification in place
+  }
+  ```
+</Callout>
+
+### Wyłączanie 2FA \[#disabling-2fa]
+
+Aby wyłączyć uwierzytelnianie dwuskładnikowe, wywołaj `twoFactor.disable` z hasłem użytkownika (wymaganym dla kont z poświadczeniami). Jeśli włączysz `allowPasswordless`, użytkownicy bez konta z poświadczeniami mogą pominąć hasło; ich sesja musi wtedy być świeża, w przeciwnym razie żądanie zostaje odrzucone z `SESSION_NOT_FRESH` (403). Kod sprawdzony przez `verifyTotp`, `verifyOtp` lub `verifyBackupCode` [odnawia sesję](#checking-a-code-while-signed-in), więc taki użytkownik nie musi logować się ponownie.
+
+<APIMethod path="/two-factor/disable" method="POST" requireSession>
+  ```ts
+  type disableTwoFactor = {
+      /**
+       * The user's password (required for credential accounts)
+       */
+      password?: string
+  }
+  ```
+</APIMethod>
+
+### TOTP \[#totp]
+
+TOTP (Time-Based One-Time Password) to algorytm, który dla każdej próby logowania generuje unikalne hasło, używając czasu jako licznika. Co stały odstęp czasu (w Entro Auth domyślnie 30 sekund) generowane jest nowe hasło. Rozwiązuje to kilka problemów tradycyjnych haseł: można je zapomnieć, ukraść lub odgadnąć. Kody OTP rozwiązują część tych problemów, ale ich dostarczanie SMS-em lub e-mailem bywa zawodne (a nawet ryzykowne, bo otwiera nowe wektory ataku).
+
+TOTP generuje natomiast kody offline, co czyni je zarówno bezpiecznym, jak i wygodnym. Wystarczy aplikacja uwierzytelniająca w telefonie.
+
+#### Pobieranie URI TOTP \[#getting-totp-uri]
+
+Po włączeniu 2FA możesz pobrać URI TOTP, aby wyświetlić go użytkownikowi. Serwer generuje ten URI na podstawie `secret` i `issuer`; możesz z niego wygenerować kod QR, który użytkownik zeskanuje aplikacją uwierzytelniającą.
+
+<APIMethod path="/two-factor/get-totp-uri" method="POST" requireSession>
+  ```ts
+  type getTOTPURI = {
+      /**
+       * The user's password (required for credential accounts)
+       */
+      password?: string
+  }
+  ```
+</APIMethod>
+
+<Callout type="warn">
+  Traktuj URI TOTP jak sekret. Zawiera adres e-mail użytkownika i współdzielony sekret, z którego generowane są kody TOTP. Generuj kod QR lokalnie w przeglądarce, zamiast wysyłać URI do zewnętrznej usługi QR.
+</Callout>
+
+**Przykład: React**
+
+Gdy masz już URI TOTP, możesz wygenerować z niego kod QR, który użytkownik zeskanuje aplikacją uwierzytelniającą.
+
+```tsx
+import { authClient } from "@/lib/auth-client"
+import QRCode from "react-qr-code";
+
+export default function UserCard({ password }: { password: string }){
+    const { data: session } = authClient.useSession();
+	const { data: qr } = useQuery({
+		queryKey: ["two-factor-qr"],
+		queryFn: async () => {
+			const res = await authClient.twoFactor.getTotpUri({ password });
+			return res.data;
+		},
+		enabled: !!session?.user.twoFactorEnabled,
+	});
+    return (
+        <QRCode value={qr?.totpURI || ""} />
+   )
+}
+```
+
+#### Weryfikacja TOTP \[#verifying-totp]
+
+Gdy użytkownik wpisze kod 2FA, możesz go zweryfikować metodą `twoFactor.verifyTotp`. `Entro Auth` postępuje zgodnie ze standardową praktyką i akceptuje kody TOTP z jednego okresu przed bieżącym kodem i jednego po nim, dzięki czemu użytkownicy mogą się uwierzytelnić nawet przy niewielkim przesunięciu czasu po swojej stronie.
+
+<APIMethod path="/two-factor/verify-totp" method="POST" requireHeaders headersComment="Pass the current request headers so Entro Auth can read and set the 2FA/session cookies.">
+  ```ts
+  type verifyTOTP = {
+      /**
+       * The otp code to verify. 
+       */
+      code: string = "012345"
+      /**
+       * If true, the device will be trusted for 30 days. It'll be refreshed on every sign in request within this time. 
+       */
+      trustDevice?: boolean = true
+  }
+  ```
+</APIMethod>
+
+#### Import istniejących sekretów TOTP \[#importing-existing-totp-secrets]
+
+Aby zaimportować sekrety TOTP od innego dostawcy, dodaj do każdego sekretu w Base32 prefiks `base32:`, zaszyfruj go swoim sekretem auth i zapisz w tabeli `twoFactor`. Następnie ustaw `twoFactorEnabled: true` u użytkownika.
+
+```ts
+import { symmetricEncrypt } from "@entro314labs/entro-auth/crypto";
+
+const ctx = await auth.$context;
+const secret = await symmetricEncrypt({
+    key: ctx.secretConfig,
+    data: `base32:${importedSecret}`,
+});
+```
+
+Przed zapisaniem usuń z sekretu wszystkie spacje. Importowane sekrety muszą używać SHA-1 oraz tych samych wartości `digits` i `period` co twoje opcje TOTP.
+
+### OTP \[#otp]
+
+OTP (One-Time Password) działa podobnie do TOTP, ale losowy kod jest generowany i wysyłany na adres e-mail lub telefon użytkownika.
+
+Zanim użyjesz OTP do weryfikacji drugiego składnika, musisz skonfigurować `sendOTP` w swojej instancji Entro Auth. Ta funkcja odpowiada za wysłanie kodu OTP na adres e-mail lub telefon użytkownika albo innym kanałem, który obsługuje twoja aplikacja.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { twoFactor } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        twoFactor({
+          	otpOptions: {
+				async sendOTP({ user, otp }, ctx) {
+                    // send otp to user
+				},
+			},
+        })
+    ]
+})
+```
+
+#### Wysyłanie OTP \[#sending-otp]
+
+Aby wysłać kod OTP, wywołaj funkcję `authClient.twoFactor.sendOtp` po stronie klienta lub `auth.api.sendTwoFactorOTP` na serwerze. Funkcja uruchomi implementację sendOTP podaną w konfiguracji Entro Auth.
+
+<APIMethod path="/two-factor/send-otp" method="POST" requireHeaders headersComment="Pass the current request headers so Entro Auth can read and set the 2FA/session cookies.">
+  ```ts
+  type sendTwoFactorOTP = {
+      /**
+       * If true, the device will be trusted for 30 days. It'll be refreshed on every sign in request within this time. 
+       */
+      trustDevice?: boolean = true
+  }
+
+  if (data) {
+      // redirect or show the user to enter the code
+  }
+  ```
+</APIMethod>
+
+#### Weryfikacja OTP \[#verifying-otp]
+
+Gdy użytkownik wpisze kod OTP, możesz go zweryfikować przez `authClient.twoFactor.verifyOtp` po stronie klienta lub `auth.api.verifyTwoFactorOTP` na serwerze.
+
+<APIMethod path="/two-factor/verify-otp" method="POST" requireHeaders headersComment="Pass the current request headers so Entro Auth can read and set the 2FA/session cookies.">
+  ```ts
+  type verifyTwoFactorOTP = {
+      /**
+       * The otp code to verify. 
+       */
+      code: string = "012345"
+      /**
+       * If true, the device will be trusted for 30 days. It'll be refreshed on every sign in request within this time. 
+       */
+      trustDevice?: boolean = true
+  }
+  ```
+</APIMethod>
+
+### Klucz dostępu (passkey) \[#passkey]
+
+Drugi krok może wykonać klucz dostępu konta, na przykład klucz bezpieczeństwa. Włącz to we wtyczce passkey przez `passkey({ secondFactor: true })`; metody zwracane przy logowaniu obejmują wtedy `"passkey"` dla kont, które mają klucz dostępu, a `authClient.passkey.verifySecondFactor()` wykonuje ten krok. Dla konta, którego jedynym drugim krokiem jest klucz dostępu, `twoFactor.enable({ method: "passkey" })` rozpoczyna konfigurację i zwraca kody zapasowe, a użycie klucza dostępu po zalogowaniu włącza uwierzytelnianie dwuskładnikowe. Zobacz [wtyczkę passkey](/docs/plugins/passkey#a-passkey-as-the-second-factor).
+
+Odpowiedź logowania zawiera też `twoFactorBackupCodes`: informację, czy konto ma kody zapasowe. Konto, które ma tylko wysyłany kod, ich nie ma.
+
+### Kody zapasowe \[#backup-codes]
+
+Kody zapasowe są generowane i zapisywane w bazie danych. Pozwalają odzyskać dostęp do konta, jeśli użytkownik straci dostęp do telefonu lub skrzynki e-mail.
+
+Konfiguracja aplikacji uwierzytelniającej, która została rozpoczęta i nigdy nie dokończona, jest odrzucana razem ze swoimi kodami zapasowymi, gdy uwierzytelnianie dwuskładnikowe zostanie włączone w inny sposób (wysyłanym kodem). W przeciwnym razie jej kody pozwalałyby przejść drugi krok na koncie, którego właściciel nigdy ich nie widział. Gdy uwierzytelnianie dwuskładnikowe jest wyłączone, żadna konfiguracja nie jest w użyciu, więc każdy pozostały wiersz jest odrzucany.
+
+Rozpoczęcie konfiguracji na koncie, które ma już włączone uwierzytelnianie dwuskładnikowe, zostawia istniejące kody zapasowe konta bez zmian i ich nie zwraca: `enable` nie zwraca wtedy `backupCodes`. Konfiguracja pozostawiona bez dokończenia niczego nie odbiera, a raz zapisane kody nie są pokazywane drugi raz. Aby je zastąpić, także gdy wszystkie zostały już zużyte, [wygeneruj nowe](#generating-backup-codes).
+
+Dwie konfiguracje rozpoczęte w tej samej chwili nie mogą obie się utrzymać. `userId` jest unikalne w tabeli `twoFactor` (indeks `twoFactor_userId_unique`), więc konto ma jeden wiersz, a wywołanie, którego sekret nie jest tym zapisanym, zwraca `SETUP_ALREADY_STARTED` (409): nikt nie zeskanuje sekretu ani nie zachowa kodów, które zostały nadpisane; zacznij od nowa. Wywołanie, które zwraca 409, nie zostawia w bazie niczego swojego. Gdy w tej samej chwili poproszono o nowe kody zapasowe, konfiguracja się utrzymuje i odpowiada bez `backupCodes`, ponieważ zapisane kody zostały pokazane temu, kto o nie poprosił. Uruchom [migrację](/docs/concepts/database#running-migrations), aby dodać to ograniczenie do bazy danych utworzonej przed jego wprowadzeniem. Migracja się nie powiedzie, jeśli jakieś konto ma już dwa wiersze; najpierw usuń nadmiarowe. Do tego czasu taki wyścig może, jak wcześniej, zostawić dwa wiersze. Tę samą odpowiedź zwraca `verifyTotp`, gdy konfiguracja, do której należy kod, została w międzyczasie zastąpiona.
+
+Zmiany uwierzytelniania dwuskładnikowego jednego konta odbywają się po kolei. Rozpoczęcie konfiguracji, jej dokończenie, wyłączenie uwierzytelniania dwuskładnikowego i generowanie kodów zapasowych zajmują konto (claim) na czas swojego działania, ponieważ to, czy uwierzytelnianie dwuskładnikowe jest włączone, i wiersz, który to potwierdza, zapisują dwie osobne instrukcje. Drugie żądanie tej samej osoby, które nadejdzie w międzyczasie, dostaje odpowiedź `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409): niczego nie zmieniło i można je wysłać ponownie. Logowanie nie zajmuje konta. Zajęcie to pole we własnym wierszu konta, `twoFactorClaim`, ustawiane zapisem warunkowym zależnym od jego poprzedniej wartości. Baza danych rozstrzyga w jednej instrukcji, kto je ma, niezależnie od używanych identyfikatorów i od pamięci skonfigurowanej obok niej. To zmiana schematu: przed wdrożeniem uruchom [migrację](/docs/concepts/database#running-migrations) lub wygeneruj schemat od nowa, ponieważ każda zmiana uwierzytelniania dwuskładnikowego zapisuje to pole i bez niego się nie powiedzie. Zajęcie i zwolnienie konta to zapisy w wierszu użytkownika, więc zmienia się jego `updatedAt`. Zajęcie, którego żądanie przerwało działanie, wygasa po 30 sekundach, więc konto jest zajmowane na określony czas, a nie na czas życia żądania. Zapis, który jest jeszcze w drodze, gdy jego zajęcie już wygasło, a inne żądanie wprowadziło własną zmianę, niczego nie zmienia: to, czy uwierzytelnianie dwuskładnikowe jest włączone, jest zapisywane z warunkiem sprawdzającym zajęcie w samym zapisie, zapis wiersza uwierzytelniania dwuskładnikowego jest warunkowany stanem, na podstawie którego podjęto decyzję, a usunięcie klucza dostępu jest zapowiadane w zajęciu, zanim nastąpi, tak aby żądanie, które przejmuje konto, usunęło ten klucz, zanim zacznie liczyć klucze. Zmiana, której skończył się czas lub której zapis nie znalazł już zajęcia, zwraca `SECOND_FACTOR_CHANGE_TIMED_OUT` (409): w przeciwieństwie do poprzedniej odpowiedzi część zmiany mogła zostać zapisana, a to, co zostaje, jest stanem, który obsłuży następne żądanie (na przykład konfiguracją, którą trzeba rozpocząć od nowa). Drugi krok logowania nigdy nie dostaje polecenia, by spróbować ponownie.
+
+Adapter bez `incrementOne` i `consumeOne` uzyskuje to samo przez odczyt, po którym następuje warunkowe `updateMany` lub `deleteMany`. Wymaganie jest takie, by każda z tych operacji była jednym zapisem warunkowym i zwracała liczbę zmienionych wierszy, co robi każda baza danych.
+
+Wszędzie tam, gdzie konfiguracja jest rozpoczynana, kończona lub odrzucana, informacja o tym, czy uwierzytelnianie dwuskładnikowe jest włączone, jest odczytywana z bazy danych, a nie z sesji. Gdy jest wyłączone, każdy wiersz jest niedokończoną konfiguracją, bez względu na to, co sam o sobie mówi: konfigurację, której ostatni zapis się nie powiódł, `enable` rozpoczyna od nowa i nie zgłasza jej jako już włączonej. Konfiguracja kończy się tylko raz. Wiersz, który został potwierdzony, a potem pozostawiony przy wyłączonym uwierzytelnianiu dwuskładnikowym, przez nieudany zapis albo przez wyłączenie uwierzytelniania dwuskładnikowego, nie zostaje ponownie włączony kodem ze swojej aplikacji: `verifyTotp` zwraca `TOTP_NOT_ENABLED`, a `enable`, które wymaga hasła, zaczyna od nowa.
+
+#### Generowanie kodów zapasowych \[#generating-backup-codes]
+
+Wygeneruj kody zapasowe do odzyskiwania konta:
+
+<APIMethod path="/two-factor/generate-backup-codes" method="POST" requireSession>
+  ```ts
+  type generateBackupCodes = {
+      /**
+       * The users password (required for credential accounts). 
+       */
+      password?: string
+  }
+
+  if (data) {
+      // Show the backup codes to the user
+  }
+  ```
+</APIMethod>
+
+<Callout type="warn">
+  Gdy generujesz kody zapasowe, stare kody są usuwane i generowane są nowe. Uwierzytelnianie dwuskładnikowe musi być włączone według bazy danych: konfiguracja, która wciąż czeka na dokończenie, zachowuje kody, z którymi ją rozpoczęto.
+</Callout>
+
+#### Używanie kodów zapasowych \[#using-backup-codes]
+
+Teraz możesz pozwolić użytkownikom podać kod zapasowy jako metodę odzyskiwania konta.
+
+<APIMethod path="/two-factor/verify-backup-code" method="POST" requireHeaders headersComment="Pass the current request headers so Entro Auth can read and set the 2FA/session cookies.">
+  ```ts
+  type verifyBackupCode = {
+      /**
+       * A backup code to verify. 
+       */
+      code: string = "123456"
+      /**
+       * If true, the session cookie will not be set. 
+       */
+      disableSession?: boolean = false
+      /**
+       * If true, the device will be trusted for 30 days. It'll be refreshed on every sign in request within this time. 
+       */
+      trustDevice?: boolean = true
+  }
+  ```
+</APIMethod>
+
+<Callout>
+  Użyty kod zapasowy zostaje usunięty z bazy danych i nie można go użyć ponownie.
+</Callout>
+
+#### Wyświetlanie kodów zapasowych \[#viewing-backup-codes]
+
+Aby wyświetlić użytkownikowi kody zapasowe, wywołaj `viewBackupCodes` na serwerze. Kody zapasowe zostaną zwrócone w odpowiedzi. Rób to tylko wtedy, gdy użytkownik ma świeżą sesję, czyli sesję dopiero co utworzoną.
+
+<APIMethod path="/two-factor/view-backup-codes" method="POST" isServerOnly forceAsBody>
+  ```ts
+  type viewBackupCodes = {
+      /**
+       * The ID of the user whose backup codes to return.
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+### Lista drugich kroków konta \[#listing-the-accounts-second-steps]
+
+Zalogowany klient może zapytać, jakie drugie kroki skonfigurowało jego konto. Odpowiedź to ta sama lista, którą logowanie wymagające drugiego kroku zwraca jako `twoFactorMethods`; gdy uwierzytelnianie dwuskładnikowe jest wyłączone, lista jest pusta.
+
+```ts
+const { data } = await authClient.twoFactor.listMethods();
+// { methods: ["totp", "passkey"] }
+```
+
+Użyj jej, aby oferować tylko te kroki, które konto może wykonać, na przykład gdy ekran prosi użytkownika o potwierdzenie, że to on. Kody zapasowe nie są wymieniane: ma je każde konto z włączonym uwierzytelnianiem dwuskładnikowym.
+
+### Sprawdzanie kodu po zalogowaniu \[#checking-a-code-while-signed-in]
+
+`verifyTotp`, `verifyOtp` i `verifyBackupCode` przyjmują też żądanie z sesji, która jest już zalogowana. Dla konta z włączonym 2FA poprawny kod jest tam dowodem, że użytkownik jest obecny teraz, więc sesja zostaje odnowiona: dostaje nowy token i znów jest świeża, dzięki czemu użytkownik przechodzi przez endpointy wymagające [świeżej sesji](/docs/concepts/session-management#session-freshness) bez ponownego logowania:
+
+```ts title="step-up.ts"
+// "Is it you?" before a sensitive change, for an account with 2FA on
+const { data, error } = await authClient.twoFactor.verifyTotp({ code });
+// On success the session cookie carries the new token, and data.token is that token.
+```
+
+Błędny kod zostawia sesję bez zmian i liczy się do blokady konta, tak samo jak błędny kod przy logowaniu.
+
+To nadal ta sama sesja pod nowym tokenem: zachowuje swoje id i datę wygaśnięcia, a to, co w niej wydano, na przykład token dostępu OAuth z [dostawcy OAuth](/docs/plugins/oauth-provider) lub `mcp`, pozostaje ważne. Stary token przestaje działać, więc klient, który sam przechowuje token, bierze nowy z odpowiedzi.
+
+Włączenie lub wyłączenie 2FA odnawia sesję w ten sam sposób: `enable`, gdy od razu włącza 2FA, pierwszy kod, który kończy konfigurację, oraz `disable` zwracają nowy token dla tej samej sesji. Hook `databaseHooks.session.update.before`, który odrzuci odnowienie, zostawia sesję przy jej dotychczasowym tokenie; zmiana 2FA pozostaje w mocy.
+
+Sprawdzenie kodu to jedyny sposób, w jaki konto z włączonym 2FA może przywrócić świeżość swojej sesji. Endpointy, które odnawiają sesję jednym składnikiem, [`/renew-session`](/docs/concepts/session-management#making-a-session-fresh-again) (hasłem) i `/email-otp/renew-session` (kodem wysłanym e-mailem), odrzucają konto z włączonym 2FA z kodem `SECOND_FACTOR_REQUIRED` (403).
+
+### Sprawdzanie kodu bez sesji \[#checking-a-code-without-a-session]
+
+Powyższe endpointy weryfikacji działają na podstawie pliku cookie uwierzytelniania dwuskładnikowego, który ustawia logowanie w przeglądarce, albo zalogowanej sesji. Logowanie, które twój serwer przeprowadza dla aplikacji natywnej lub CLI, nie ma żadnego z nich. W takim przypadku wywołaj na serwerze `verifyTwoFactorCode` z kodem z aplikacji uwierzytelniającej lub kodem zapasowym:
+
+<APIMethod path="/two-factor/verify-two-factor-code" method="POST" isServerOnly forceAsBody>
+  ```ts
+  type verifyTwoFactorCode = {
+      /**
+       * The user whose first factor, such as the password, you have already checked.
+       */
+      userId: string = "user-id"
+      /**
+       * The code from the authenticator app, or a backup code.
+       */
+      code: string = "012345"
+      /**
+       * What the code is.
+       */
+      method: "totp" | "backup_code" = "totp"
+  }
+  ```
+</APIMethod>
+
+Funkcja ufa przekazanemu `userId` i sprawdza tylko drugi krok, więc zanim ją wywołasz, sprawdź pierwszy składnik. Po powodzeniu zwraca `{ status: true }`, nie tworzy sesji i nie ustawia pliku cookie: to, co twój przepływ wyda dalej, zależy od niego.
+
+Obowiązują te same zasady co w drugim kroku logowania w przeglądarce:
+
+* Uwierzytelnianie dwuskładnikowe musi być włączone dla konta według bazy danych. Aplikacja uwierzytelniająca liczy się, gdy jej konfiguracja została dokończona.
+* Błędny kod liczy się do [blokady](#options) konta, wspólnej dla wszystkich sposobów sprawdzania kodu, a poprawny zeruje licznik.
+* Zaakceptowany kod zapasowy zostaje zużyty. Z dwóch wywołań z tym samym kodem w tej samej chwili jedno zostaje odrzucone.
+* Funkcja niczego nie włącza ani nie wyłącza, więc można ją wywołać, gdy trwa inna zmiana uwierzytelniania dwuskładnikowego konta.
+
+W razie niepowodzenia rzuca `APIError` z jednym z tych kodów:
+
+* `INVALID_CODE` lub `INVALID_BACKUP_CODE` (401): kod jest błędny.
+* `ACCOUNT_TEMPORARILY_LOCKED` (429): zbyt wiele błędnych kodów z rzędu.
+* `TWO_FACTOR_NOT_ENABLED` (400): konto ma wyłączone uwierzytelnianie dwuskładnikowe albo taki użytkownik nie istnieje. Oba przypadki dostają taką samą odpowiedź.
+* `TOTP_NOT_ENABLED` lub `BACKUP_CODES_NOT_ENABLED` (400): konto nie ma aplikacji uwierzytelniającej albo nie ma kodów zapasowych.
+* `TOTP_NOT_CONFIGURED` (400): ustawiono `totpOptions.disable`.
+
+Funkcja nie jest dostępna przez HTTP, więc nie dotyczy jej limit żądań (rate limit) wtyczki, liczony dla ścieżki, ani limit prób logowania w przeglądarce, który należy do wyzwania w jego pliku cookie. Ograniczeniem jest blokada konta. Ogranicz liczbę prób, na jaką pozwala każde logowanie w twoim własnym przepływie. Wysyłane kody (`otp`) i klucze dostępu nie są obsługiwane: wysłany kod należy do wyzwania, a klucz dostępu odpowiada na własne wyzwanie.
+
+[`auth.api.$asUser`](/docs/concepts/api#calling-as-a-user-without-request-headers) nie może jej zastąpić: sprawdzenie kodu jest tam odrzucane, ponieważ sprawdzenie kodu odnawia bieżącą sesję.
+
+### Zaufane urządzenia \[#trusted-devices]
+
+Możesz oznaczyć urządzenie jako zaufane, przekazując `trustDevice` do `verifyTotp` lub `verifyOtp`.
+
+```ts
+const verify2FA = async (code: string) => {
+    const { data, error } = await authClient.twoFactor.verifyTotp({
+        code,
+        trustDevice: true, // Mark this device as trusted // [!code highlight]
+    })
+    if (data) {
+        // 2FA verified and device trusted
+    }
+}
+```
+
+Gdy `trustDevice` ma wartość `true`, bieżące urządzenie jest zapamiętywane na 30 dni. W tym czasie użytkownik nie będzie proszony o 2FA przy kolejnych logowaniach z tego urządzenia. Okres zaufania odnawia się przy każdym udanym logowaniu użytkownika.
+
+### Wystawca (issuer) \[#issuer]
+
+Dodając `issuer`, możesz ustawić nazwę swojej aplikacji wyświetlaną w aplikacji 2FA.
+
+Jeśli na przykład twój użytkownik korzysta z Google Auth, domyślnie jako appName wyświetli się `Entro Auth`. Po użyciu poniższego kodu wyświetli się jednak `my-app-name`.
+
+```ts
+twoFactor({
+    issuer: "my-app-name" // [!code highlight]
+})
+```
+
+***
+
+## Schemat \[#schema]
+
+Wtyczka wymaga 1 dodatkowego pola w tabeli `user` i 1 dodatkowej tabeli do przechowywania danych uwierzytelniania dwuskładnikowego.
+
+Tabela: `user`
+
+export const twoFactorUserTableFields = [
+	{
+		name: "twoFactorEnabled",
+		type: "boolean",
+		description: "Czy użytkownik ma włączone uwierzytelnianie dwuskładnikowe.",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={twoFactorUserTableFields} />
+
+Tabela: `twoFactor`
+
+export const twoFactorTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "ID rekordu uwierzytelniania dwuskładnikowego.",
+		isPrimaryKey: true,
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "ID użytkownika. Konto ma jeden wiersz.",
+		isForeignKey: true,
+		isUnique: true,
+		references: { model: "user", field: "id" },
+	},
+	{
+		name: "secret",
+		type: "string",
+		description: "Sekret używany do generowania kodu TOTP.",
+	},
+	{
+		name: "backupCodes",
+		type: "string",
+		description:
+			"Kody zapasowe, które pozwalają odzyskać dostęp do konta, jeśli użytkownik straci dostęp do telefonu lub skrzynki e-mail.",
+	},
+	{
+		name: "verified",
+		type: "boolean",
+		description: "Czy ten sekret TOTP został zweryfikowany podczas konfiguracji",
+	},
+	{
+		name: "failedVerificationCount",
+		type: "number",
+		description:
+			"Liczba kolejnych nieudanych weryfikacji drugiego składnika, używana do blokady konta.",
+	},
+	{
+		name: "lockedUntil",
+		type: "date",
+		description:
+			"Kiedy wygasa blokada konta; null, gdy konto nie jest zablokowane.",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="twoFactor" fields={twoFactorTableFields} />
+
+Tabela `user` dostaje też `twoFactorClaim`, opcjonalny ciąg znaków, który jest pusty, z wyjątkiem chwil, gdy jakieś żądanie zmienia uwierzytelnianie dwuskładnikowe konta. Nie jest zwracany razem z użytkownikiem i nie można go ustawić przez API.
+
+## Opcje \[#options]
+
+### Serwer \[#server]
+
+**twoFactorTable**: nazwa tabeli, w której przechowywane są dane uwierzytelniania dwuskładnikowego. Domyślnie: `twoFactor`.
+
+**issuer**: własna nazwa wystawcy (issuer) dla URI TOTP. Domyślnie twoja `appName`.
+
+**skipVerificationOnEnable**: włącza TOTP od razu, bez weryfikacji kodu z konfiguracji. Domyślnie `false`.
+
+**allowPasswordless**: pozwala włączać 2FA i zarządzać nim bez hasła użytkownikom, którzy nie mają konta z poświadczeniami. Jeśli konto z poświadczeniami istnieje, hasło jest nadal wymagane. Bez hasła włączanie i wyłączanie 2FA, odczyt URI TOTP i generowanie kodów zapasowych wymagają świeżej sesji (`session.freshAge`). Ta opcja nie zmienia tego, które metody logowania wymagają drugiego kroku 2FA.
+
+**enforceOn**: przy których sposobach logowania wymagany jest oczekujący drugi krok: `"all"` (każda metoda, która kończy się sesją, zobacz [Logowanie z 2FA](#sign-in-with-2fa)) lub `"credentials"` (tylko logowanie hasłem przez e-mail, nazwę użytkownika lub numer telefonu). Domyślnie `"all"`.
+
+**Issuer**: wystawca to nazwa twojej aplikacji. Służy do generowania kodów TOTP. Jest wyświetlany w aplikacjach uwierzytelniających.
+
+**Opcje TOTP**
+
+To są opcje TOTP.
+
+export const twoFactorTotpOptionsType = {
+  digits: {
+    description: "Liczba cyfr kodu OTP",
+    type: "number",
+    default: 6,
+  },
+  period: {
+    description: "Okres ważności kodu TOTP w sekundach.",
+    type: "number",
+    default: 30,
+  },
+}
+
+<TypeTable type={twoFactorTotpOptionsType} />
+
+**Opcje OTP**
+
+To są opcje OTP.
+
+export const twoFactorOtpOptionsType = {
+  sendOTP: {
+    description: "Funkcja, która wysyła kod OTP na adres e-mail lub numer telefonu użytkownika. Przyjmuje dwa parametry: user i otp",
+    type: "function",
+  },
+  period: {
+    description: "Okres ważności kodu OTP w minutach.",
+    type: "number",
+    default: 3,
+  },
+  storeOTP: {
+    description:
+      "Jak przekształcać zapisywaną wartość OTP: jako zwykły tekst, zaszyfrowaną lub zahashowaną. Możesz też podać własny mechanizm szyfrowania lub hashowania. Miejsce przechowywania określa globalna konfiguracja weryfikacji, więc zamiast bazy danych można użyć pamięci pomocniczej (secondary storage).",
+    type: "string",
+    default: "plain",
+  },
+}
+
+<TypeTable type={twoFactorOtpOptionsType} />
+
+**Opcje kodów zapasowych**
+
+Kody zapasowe są generowane i zapisywane w bazie danych, gdy użytkownik włączy uwierzytelnianie dwuskładnikowe. Pozwalają odzyskać dostęp do konta, jeśli użytkownik straci dostęp do telefonu lub skrzynki e-mail.
+
+export const twoFactorBackupCodeOptionsType = {
+  amount: {
+    description: "Liczba kodów zapasowych do wygenerowania",
+    type: "number",
+    default: 10,
+  },
+  length: {
+    description: "Długość kodów zapasowych",
+    type: "number",
+    default: 10,
+  },
+  customBackupCodesGenerate: {
+    description: "Funkcja, która generuje własne kody zapasowe. Nie przyjmuje parametrów i zwraca tablicę ciągów znaków.",
+    type: "function",
+  },
+  storeBackupCodes: {
+    description:
+      "Jak przechowywać kody zapasowe w bazie danych: jako zwykły tekst czy zaszyfrowane. Możesz też podać własny mechanizm szyfrowania.",
+    type: "string",
+    default: "plain",
+  },
+}
+
+<TypeTable type={twoFactorBackupCodeOptionsType} />
+
+**Blokada konta**
+
+Po wielokrotnych nieudanych weryfikacjach podczas logowania konto zostaje tymczasowo zablokowane. Limit dotyczy konta i obejmuje wszystkie wyzwania logowania oraz wszystkie składniki: TOTP, OTP i kody zapasowe mają jeden wspólny licznik, który udana weryfikacja zeruje. Próby przy zablokowanym koncie zwracają `429` z kodem błędu `ACCOUNT_TEMPORARILY_LOCKED`. Domyślnie włączone.
+
+export const twoFactorAccountLockoutOptionsType = {
+  enabled: {
+    description: "Czy blokada na poziomie konta jest egzekwowana.",
+    type: "boolean",
+    default: true,
+  },
+  maxFailedAttempts: {
+    description: "Liczba kolejnych nieudanych weryfikacji, we wszystkich wyzwaniach i składnikach, po której konto zostaje zablokowane.",
+    type: "number",
+    default: 10,
+  },
+  durationSeconds: {
+    description: "Jak długo konto pozostaje zablokowane, w sekundach.",
+    type: "number",
+    default: 900,
+  },
+}
+
+<TypeTable type={twoFactorAccountLockoutOptionsType} />
+
+### Klient \[#client]
+
+Aby używać wtyczki uwierzytelniania dwuskładnikowego po stronie klienta, dodaj ją do listy wtyczek.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins"
+
+const authClient =  createAuthClient({
+    plugins: [
+        twoFactorClient({ // [!code highlight]
+            onTwoFactorRedirect({ twoFactorMethods }){ // [!code highlight]
+                // twoFactorMethods is e.g. ["totp", "otp"] // [!code highlight]
+                window.location.href = "/2fa" // Handle the 2FA verification redirect // [!code highlight]
+            } // [!code highlight]
+        }) // [!code highlight]
+    ]
+})
+```
+
+**Opcje**
+
+`onTwoFactorRedirect`: callback wywoływany, gdy użytkownik musi zweryfikować kod 2FA. Otrzymuje obiekt kontekstu z `twoFactorMethods` — tablicą włączonych metod 2FA (np. `["totp", "otp"]`). Możesz go użyć, aby przekierować użytkownika na odpowiednią stronę 2FA.

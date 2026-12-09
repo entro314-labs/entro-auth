@@ -1,0 +1,364 @@
+---
+icon: pluginsOAuthProviderResourceServer
+sidebarTitle: "Προστασία του API σας"
+title: Προστασία του API σας
+description: Επαληθεύστε τα access tokens που εκδίδει ο πάροχος στο API σας ή σε άλλη υπηρεσία.
+---
+
+Ένας διακομιστής πόρων (resource server) είναι το API που λαμβάνει access tokens από τους clients OAuth σας.
+
+## Επαλήθευση access tokens \[#verify-access-tokens]
+
+Για να επαληθεύετε access tokens, καλέστε το `verifyAccessTokenRequest` από το `@entro314labs/entro-auth/oauth2` σε κάθε αίτημα. Επαληθεύει το token και, όταν το token είναι δεσμευμένο με DPoP, ελέγχει επίσης το proof έναντι της μεθόδου και του URL του αιτήματος ([RFC 9449 §7](https://datatracker.ietf.org/doc/html/rfc9449#section-7)).
+
+```ts title="api/posts.ts"
+import { createResourceServerChallenge } from "@entro314labs/entro-auth-oauth-provider";
+import { isAPIError } from "@entro314labs/entro-auth/api";
+import {
+  requestToResourceInput,
+  verifyAccessTokenRequest,
+} from "@entro314labs/entro-auth/oauth2";
+
+export const GET = async (req: Request) => {
+  try {
+    const payload = await verifyAccessTokenRequest(requestToResourceInput(req), {
+      jwksUrl: "https://auth.example.com/api/auth/jwks",
+      verifyOptions: {
+        issuer: "https://auth.example.com/api/auth",
+        audience: "https://api.example.com",
+        typ: "at+jwt",
+        requiredClaims: ["azp"],
+      },
+      requiredScopes: ["read:post"],
+    });
+    return Response.json({ sub: payload.sub });
+  } catch (error) {
+    if (!isAPIError(error)) throw error;
+    const challenge = createResourceServerChallenge(error, "https://api.example.com", {
+      request: req,
+    });
+    return Response.json(error.body, {
+      status: error.statusCode,
+      headers: challenge?.headers,
+    });
+  }
+};
+```
+
+Τα `typ: "at+jwt"` και `requiredClaims: ["azp"]` απορρίπτουν κάθε JWT που δεν είναι access token του OAuth. Ο πάροχος ορίζει και τα δύο σε κάθε JWT access token ([RFC 9068 §2.1](https://datatracker.ietf.org/doc/html/rfc9068#section-2.1)). Χωρίς αυτά, ένα JWT συνεδρίας του [plugin JWT](/docs/plugins/jwt#oauth-provider-mode) υπογεγραμμένο με το ίδιο κλειδί περνά όποτε ταιριάζουν τα `iss` και `aud` του. Αυτό το token εκδόθηκε σε συνδεδεμένο χρήστη, όχι σε client OAuth, και δεν φέρει συγκατάθεση ούτε scopes.
+
+Το `requestToResourceInput` διαβάζει τις κεφαλίδες `Authorization` και `DPoP`, τη μέθοδο και το URL από ένα τυπικό `Request`. Αν το framework σας δεν έχει `Request`, περάστε αντί γι' αυτό `{ authorizationHeader, dpopProofJwt, method, url }`. Όταν στο token λείπει ένα απαιτούμενο scope, η κλήση προκαλεί σφάλμα 403 `insufficient_scope`. Το `body.scope` του αναφέρει κάθε scope που λείπει ([RFC 6750 §3.1](https://datatracker.ietf.org/doc/html/rfc6750#section-3.1)), ώστε ο client να ξέρει ποια scopes να ζητήσει όταν εξουσιοδοτηθεί ξανά. Πιάστε το `APIError` και επιστρέψτε το `statusCode` του, όπως παραπάνω. Τα περισσότερα frameworks μετατρέπουν ένα σφάλμα που δεν πιάστηκε σε `500`.
+
+Το σφάλμα δεν έχει κεφαλίδα `WWW-Authenticate`, την οποία το [RFC 6750 §3](https://datatracker.ietf.org/doc/html/rfc6750#section-3) απαιτεί όταν ένα αίτημα δεν έχει αξιοποιήσιμο token. Για να την προσθέσετε, περάστε το σφάλμα και το αναγνωριστικό πόρου του API σας στο `createResourceServerChallenge` από το `@entro314labs/entro-auth-oauth-provider` και στείλτε τα `headers` που επιστρέφει. Επιστρέφει ένα challenge για σφάλματα 401 και `insufficient_scope`, και `undefined` για κάθε άλλο σφάλμα. Τα Bearer challenges, μαζί με το `insufficient_scope`, φέρουν σύνδεσμο `resource_metadata` προς τα [μεταδεδομένα προστατευμένου πόρου](#protected-resource-metadata) σας.
+
+Το challenge εξαρτάται από το αν το αίτημα παρουσίασε token. Όταν έστειλε token που απέτυχε στην επαλήθευση, για παράδειγμα ένα token που έληξε ή ανακλήθηκε, το Bearer challenge φέρει `error="invalid_token"` και ένα `error_description` ([RFC 6750 §3.1](https://datatracker.ietf.org/doc/html/rfc6750#section-3.1)), ώστε ο client να ξέρει ότι πρέπει να αντικαταστήσει αυτό το token. Όταν δεν έστειλε καθόλου διαπιστευτήρια, ή έστειλε την κεφαλίδα `Authorization` χωρίς το scheme `Bearer` ή `DPoP`, για παράδειγμα με `Basic` ή χωρίς scheme, το challenge δεν έχει κωδικό σφάλματος, ώστε ο client να ξέρει ότι πρέπει πρώτα να εξουσιοδοτηθεί. Αυτό το challenge προσφέρει ένα challenge `Bearer` και ένα `DPoP`, ώστε ο client να μπορεί να χρησιμοποιήσει όποιο scheme θέλει ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1)). Όταν ο δικός σας κώδικας απορρίπτει ένα token που παρουσιάστηκε, προκαλέστε ένα `APIError` με status `UNAUTHORIZED` και `error: "invalid_token"` για να λάβετε το ίδιο challenge.
+
+Περάστε το αίτημα που απέτυχε ως `request`, όπως παραπάνω. Το challenge για ένα 401 εξαρτάται τότε από το scheme με το οποίο ο client έστειλε το token του:
+
+* Ένα αίτημα που χρησιμοποιεί το scheme `DPoP` λαμβάνει challenge `DPoP` για κάθε 401, ακόμη και για token που έληξε ή ανακλήθηκε ([RFC 9449 §7.2](https://datatracker.ietf.org/doc/html/rfc9449#section-7.2)). Ένας client που υποστηρίζει μόνο DPoP ενδέχεται να μην ανταποκριθεί σε challenge `Bearer`.
+* Ένα αίτημα που χρησιμοποιεί το scheme `Bearer` λαμβάνει challenge `Bearer`, εκτός αν η αποτυχία αφορά ειδικά το DPoP. Μια αποτυχία που αφορά ειδικά το DPoP, όπως ένα μη έγκυρο proof, λαμβάνει challenge `DPoP`.
+* Ένα αίτημα που χρησιμοποιεί οποιοδήποτε άλλο scheme, όπως `Basic`, ή στέλνει token χωρίς scheme, λαμβάνει ένα challenge `Bearer` και ένα `DPoP` χωρίς κωδικό σφάλματος.
+
+Αν το framework σας δεν έχει `Request`, περάστε `{ authorizationHeader }` ως επιλογή `request`. Χωρίς αυτό, μόνο ένα σφάλμα που αφορά ειδικά το DPoP επιλέγει challenge μόνο για DPoP. Ένα challenge `DPoP` απαριθμεί τους αποδεκτούς αλγορίθμους proof στο `algs`. Και τα δύο schemes φέρουν `resource_metadata` ([RFC 9728 §5.1](https://datatracker.ietf.org/doc/html/rfc9728#section-5.1)). Για αναγνωριστικό πόρου που δεν είναι URL, όπως ένα `urn:`, περάστε το URL των μεταδεδομένων του στο `resourceMetadataMappings`, με κλειδί το αναγνωριστικό. Χωρίς αυτήν την καταχώριση, το `createResourceServerChallenge` προκαλεί σφάλμα και για τα δύο schemes.
+
+Με `request`, ένα 403 `insufficient_scope` σε αίτημα που χρησιμοποίησε το scheme `DPoP` λαμβάνει επίσης challenge `DPoP`, όπως `DPoP error="insufficient_scope", scope="files:write", error_description="access token is missing required scope: files:write", resource_metadata="https://api.example.com/.well-known/oauth-protected-resource", algs="ES256"` ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1)). Το `scope` του ονομάζει τα scopes που λείπουν, όπως στο challenge `Bearer`, ώστε ο client να ξέρει ποια scopes να ζητήσει όταν εξουσιοδοτηθεί ξανά.
+
+Οι browsers κρύβουν την κεφαλίδα `WWW-Authenticate` από scripts άλλου origin, εκτός αν η απόκριση την αναφέρει στο `Access-Control-Expose-Headers`, επειδή δεν είναι [κεφαλίδα απόκρισης στη λίστα ασφαλών του CORS](https://fetch.spec.whatwg.org/#cors-safelisted-response-header-name). Τα `headers` που επιστρέφονται περιλαμβάνουν `Access-Control-Expose-Headers: WWW-Authenticate`, ώστε ένας client σε browser από άλλο origin να μπορεί να διαβάσει τα `resource_metadata`, `scope` και `algs`. Το επίπεδο CORS σας πρέπει επίσης να απαντά στις αποκρίσεις 401 και 403 με `Access-Control-Allow-Origin`. Αν ορίζει δικό του `Access-Control-Expose-Headers`, προσθέστε την κεφαλίδα `WWW-Authenticate` σε αυτήν τη λίστα, επειδή μπορεί να αντικαταστήσει την τιμή του challenge.
+
+Το RFC 6750 περιορίζει το `error_description` σε εκτυπώσιμους χαρακτήρες ASCII χωρίς `"` ή `\`. Για να χωρέσει μια περιγραφή σε αυτό το σύνολο, το `createResourceServerChallenge` αντικαθιστά κάθε `"` με `'` και κάθε άλλο χαρακτήρα εκτός συνόλου με κενό. Όταν δεν απομένει τίποτα, παραλείπει το `error_description`. Το `body` του σφάλματος που επιστρέφεται διατηρεί τα αρχικά `error` και `error_description`.
+
+Αν το API εκτελείται στην ίδια διεργασία με τον διακομιστή ελέγχου ταυτότητας, χρησιμοποιήστε αντί γι' αυτό τον resource client. Με στατικό base URL, μπορεί να ελέγχει τα tokens έναντι των εγγραφών του παρόχου ακόμη και για διαδρομές εκτός του `basePath` του router ελέγχου ταυτότητας. Τα σφάλματά του 401 και `insufficient_scope` φέρουν ήδη το challenge στα `headers`.
+
+```ts title="lib/server-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { oauthProviderResourceClient } from "@entro314labs/entro-auth-oauth-provider/resource-client";
+import { auth } from "@/lib/auth";
+
+export const serverClient = createAuthClient({
+  plugins: [oauthProviderResourceClient(auth)],
+});
+```
+
+Οι προεπιλογές προέρχονται από το επιλυμένο base URL του διακομιστή ελέγχου ταυτότητας. Αυτό το URL περιλαμβάνει το `basePath`, όπως `https://auth.example.com/api/auth`:
+
+* Το `issuer` έχει ως προεπιλογή τον issuer που υπογράφει ο πάροχος. Προέρχεται από το `jwt.issuer` όταν το ορίζει το plugin JWT, και διαφορετικά από το base URL, κανονικοποιημένο όπως περιγράφει το [discovery](/docs/plugins/oauth-provider/openid-connect#discovery-metadata). Όταν ο resource client διαβάζει τις εγγραφές ή τα κλειδιά υπογραφής του παρόχου εντός της διεργασίας, η προεπιλογή δέχεται επίσης αυτό το URL όπως το ρυθμίσατε, το οποίο φέρουν τα tokens που εκδόθηκαν πριν από την 1.8. Όταν επαληθεύει υπογραφή με κλειδιά που ανακτήθηκαν από URL, η προεπιλογή είναι μόνο ο κανονικοποιημένος issuer, επειδή το [RFC 9068 §4](https://datatracker.ietf.org/doc/html/rfc9068#section-4) απαιτεί ακριβή αντιστοίχιση για απομακρυσμένη επαλήθευση. Ένα `issuer` που περνάτε εσείς είναι η μόνη αποδεκτή τιμή.
+* Το `audience` έχει ως προεπιλογή το base URL. Δείτε την προειδοποίηση παρακάτω.
+* Το `typ` έχει ως προεπιλογή το `at+jwt` όταν ο resource client ελέγχει την υπογραφή ενός JWT, ώστε να περνούν μόνο JWT access tokens ([RFC 9068 §4](https://datatracker.ietf.org/doc/html/rfc9068#section-4)). Αυτό περιλαμβάνει το `jwksUrl`, το `jwks.remoteUrl` του plugin JWT, το `remoteVerify` χωρίς `force` και ένα δυναμικό `baseURL`. Το jose το συγκρίνει ως media type, οπότε ταιριάζει και το `application/at+jwt` με οποιονδήποτε συνδυασμό κεφαλαίων και πεζών. Ορίστε το `verifyOptions.typ` μόνο για να δέχεστε tokens από άλλον issuer που χρησιμοποιεί διαφορετική τιμή.
+
+Με στατικό `baseURL` και πάροχο στην ίδια διεργασία, ο resource client ελέγχει κάθε token έναντι των εγγραφών του παρόχου χωρίς αίτημα στα δικά του endpoints. Ο ορισμός του `jwksUrl`, του `jwks.remoteUrl` στο plugin JWT ή του `remoteVerify` επιλέγει επαλήθευση υπογραφής ή introspection μέσω HTTP.
+
+* Επαληθεύονται τόσο τα JWT όσο και τα αδιαφανή access tokens, οπότε ένα API στην ίδια διεργασία δεν χρειάζεται client credentials για αδιαφανή tokens.
+* Ένα token αποτυγχάνει με `401 invalid_token` όταν λήγει η συνεδρία με την οποία συνδέεται, ο client του απενεργοποιείται ή ο πόρος του διαγράφεται. Αποτυγχάνουν επίσης τα αδιαφανή tokens που ανακλήθηκαν. Ο έλεγχος ανάκλησης μεμονωμένων JWT access tokens απαιτεί `revocableJwtAccessTokens: true`. Κάθε επαλήθευση διαβάζει τη βάση δεδομένων σας.
+* Το αποτέλεσμα είναι η [απόκριση introspection](https://datatracker.ietf.org/doc/html/rfc7662#section-2.2) του token, με `active: true`, `client_id`, `scope` και `token_type` δίπλα στα claims του token.
+* Για ένα JWT, το `sub` είναι το subject που φέρει το token: το ID του χρήστη, το pairwise subject όταν ορίζετε [`accessTokenSubject: "pairwise"`](/docs/plugins/oauth-provider/openid-connect#pairwise-sub-in-jwt-access-tokens), ή το client ID για ένα token `client_credentials`.
+* Για ένα αδιαφανές token, το `sub` είναι το subject που επιστρέφει το `/oauth2/introspect`: το pairwise subject για client με `subject_type: "pairwise"` και το ID του χρήστη για client με δημόσιο subject. Ένα αδιαφανές token client credentials δεν έχει subject χρήστη.
+* Τα DPoP proofs καταγράφονται στον ίδιο χώρο αποθήκευσης που χρησιμοποιεί ο πάροχος, οπότε ένα proof που επαναλαμβάνεται σε άλλο instance στην ίδια βάση δεδομένων απορρίπτεται. Περάστε το `dpop.replayStore` για να χρησιμοποιήσετε διαφορετικό κοινόχρηστο χώρο αποθήκευσης.
+* Τα DPoP nonces ακολουθούν το [`dpop.nonce`](/docs/plugins/oauth-provider/tokens#server-provided-nonces) του παρόχου. Με `required: true` εκεί, ένα αίτημα DPoP χωρίς τρέχον nonce λαμβάνει 401 `use_dpop_nonce` με νέο `DPoP-Nonce`. Περάστε το `dpop.nonce` για να το παρακάμψετε για αυτό το API.
+
+Το DPoP proof ελέγχεται έναντι του URL του αιτήματος ή του `url` που περνάτε στο `{ authorizationHeader, dpopProofJwt, method, url }`. Πίσω από ένα proxy, περάστε το δημόσιο URL που κάλεσε ο client.
+
+Ορίστε το `jwksUrl` ή το `jwks.remoteUrl` του plugin JWT για να επαληθεύετε τα JWT access tokens μέσω υπογραφής έναντι των κλειδιών σε αυτό το URL. Ο έλεγχος υπογραφής από μόνος του δεν βλέπει ανάκληση, συνεδρία που έληξε ή απενεργοποιημένο client, και απορρίπτει τα αδιαφανή tokens. Το αποτέλεσμα είναι τότε το payload του JWT. Ορίστε το `remoteVerify` για introspection μέσω HTTP, όπως φαίνεται στα [JWT ή αδιαφανή tokens](#jwt-or-opaque-tokens). Και τα δύο διατηρούν τον χώρο αποθήκευσης replay στη μνήμη, εκτός αν περάσετε `dpop.replayStore`.
+
+Με δυναμικό `baseURL`, το base URL είναι γνωστό μόνο ανά αίτημα, οπότε τίποτα δεν έχει αυτό ως προεπιλογή. Τα `jwt.issuer` και `jwks.remoteUrl` εξακολουθούν να ισχύουν όταν τα ορίζει το plugin JWT. Περάστε ρητά το `audience`, καθώς και όσα από τα `issuer` και `jwksUrl` δεν ορίζει το plugin JWT.
+
+<Callout type="warn">
+  Μη βασίζεστε στο προεπιλεγμένο audience. Είναι το URL του διακομιστή ελέγχου ταυτότητας, όχι το αναγνωριστικό του API σας, και είναι επίσης το προεπιλεγμένο `aud` των JWT συνεδρίας του [plugin JWT](/docs/plugins/jwt#oauth-provider-mode). Ορίστε το `audience` στο αναγνωριστικό πόρου του API σας, ώστε ένα token που εκδόθηκε για άλλο API στον ίδιο issuer να μην περνά στο δικό σας. Η [προδιαγραφή εξουσιοδότησης του MCP](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-handling) ορίζει ότι ένας διακομιστής MCP πρέπει να επικυρώνει ότι ένα token εκδόθηκε για τον ίδιο ως το προβλεπόμενο audience, οπότε ένας διακομιστής MCP δεν πρέπει να χρησιμοποιεί την προεπιλογή.
+</Callout>
+
+```ts title="api/posts.ts"
+import { isAPIError } from "@entro314labs/entro-auth/api";
+import { serverClient } from "@/lib/server-client";
+
+export const POST = async (req: Request) => {
+  try {
+    const payload = await serverClient.verifyAccessTokenRequest(req, {
+      verifyOptions: {
+        audience: "https://api.example.com",
+      },
+      requiredScopes: ["write:post"],
+    });
+    return Response.json({ sub: payload.sub });
+  } catch (error) {
+    if (!isAPIError(error)) throw error;
+    return Response.json(error.body, {
+      status: error.statusCode,
+      headers: error.headers,
+    });
+  }
+};
+```
+
+Αν κάθε JWT access token αποτυγχάνει με σφάλμα 401 `invalid access token`, ελέγξτε ότι το `issuer` ταιριάζει με το claim `iss` του token και το `audience` με το claim `aud` του. Ο πάροχος βάζει στο `aud` το `resource` που ζήτησε ο client, όπως `https://api.example.com`.
+
+Για να δέχεστε μόνο bearer tokens σε μια διαδρομή, χρησιμοποιήστε το `verifyBearerToken`. Δέχεται ένα σκέτο string token και απορρίπτει τα tokens που είναι δεσμευμένα με DPoP.
+
+Τα κλειδιά υπογραφής διατηρούνται στην cache για πέντε λεπτά. Αν μια νέα ανάκτηση μετά από αυτό αποτύχει ή λήξει ο χρόνος της, ένα σύνολο κλειδιών που ανακτήθηκε πριν από λιγότερο από δέκα λεπτά εξακολουθεί να επαληθεύει tokens που ονομάζουν ένα από τα κλειδιά του ή δεν ονομάζουν κανένα, ώστε ένας αργός ή μη προσβάσιμος διακομιστής ελέγχου ταυτότητας να μην απορρίπτει αμέσως έγκυρα tokens. Ένα κλειδί που ο issuer έχει ήδη αποσύρει μπορεί να περνά για έως δέκα λεπτά μετά την τελευταία επιτυχημένη ανάκτηση. Χωρίς σύνολο κλειδιών στην cache (σε cold start, ή με προσαρμοσμένο `jwt.adapter.getJwks`, του οποίου τα κλειδιά δεν αποθηκεύονται στην cache), ή για token που ονομάζει κλειδί που λείπει από το σύνολο, η αποτυχημένη νέα ανάκτηση αναφέρεται ως σφάλμα, όπως και χωρίς αυτήν την εναλλακτική λύση. Αυτά τα παράθυρα είναι τοπικές επιλογές και αγνοούν την κεφαλίδα `Cache-Control` του συνόλου κλειδιών.
+
+<Callout type="warn">
+  Για tokens δεσμευμένα με DPoP:
+
+  * Το proof ελέγχεται έναντι του `request.url`. Ένα proxy μπροστά από το API πρέπει να προωθεί το εξωτερικό scheme, τον host και τη διαδρομή.
+  * Ο χώρος αποθήκευσης replay απορρίπτει ένα proof που έχει ήδη χρησιμοποιηθεί. Ο προεπιλεγμένος χώρος αποθήκευσης του `verifyAccessTokenRequest` βρίσκεται στη μνήμη. Είναι ασφαλής μόνο για ένα instance. Αν το API σας εκτελείται σε πολλά instances ή σε serverless, περάστε έναν κοινόχρηστο χώρο αποθήκευσης, όπως παρακάτω. Ο resource client χρησιμοποιεί τον κοινόχρηστο χώρο αποθήκευσης όταν ελέγχει tokens έναντι των εγγραφών του παρόχου. Ο κοινόχρηστος χώρος αποθήκευσης καταγράφει κάθε proof εκεί όπου το instance ελέγχου ταυτότητας κρατά τις τιμές επαλήθευσης: στη [δευτερεύουσα αποθήκευση (secondary storage)](/docs/concepts/database#secondary-storage) όταν τη ρυθμίζετε χωρίς `verification.storeInDatabase`, και διαφορετικά στη βάση δεδομένων.
+</Callout>
+
+```ts title="api/posts.ts"
+import { createDpopReplayStore } from "@entro314labs/entro-auth/oauth2";
+import { auth } from "@/lib/auth";
+
+const replayStore = createDpopReplayStore(await auth.$context);
+
+// Pass it with the other options, as in the example above:
+// verifyAccessTokenRequest(input, { jwksUrl, verifyOptions, dpop: { replayStore } })
+```
+
+## Απαίτηση DPoP nonces \[#require-dpop-nonces]
+
+Το API σας μπορεί να απαιτεί ένα nonce από τον διακομιστή σε κάθε DPoP proof, όπως μπορούν τα endpoints του παρόχου με το [`dpop.nonce`](/docs/plugins/oauth-provider/tokens#server-provided-nonces). Το nonce εμποδίζει έναν client να χρησιμοποιεί proofs που υπέγραψε εκ των προτέρων ([RFC 9449 §9](https://datatracker.ietf.org/doc/html/rfc9449#section-9)).
+
+Περάστε το `dpop.nonce` στο `verifyAccessTokenRequest` και επιλέξτε το `secret` του ανάλογα με το πού εκτελείται το API σας:
+
+* **Στο origin του διακομιστή ελέγχου ταυτότητας:** χρησιμοποιήστε το `secret` του auth και το `dpop.nonce.expiresIn` του παρόχου. Οι clients κρατούν ένα nonce ανά origin. Με το ίδιο μυστικό και την ίδια διάρκεια ζωής, το nonce από μια απόκριση token λειτουργεί και στο API σας.
+* **Σε δικό του origin:** χρησιμοποιήστε ξεχωριστό μυστικό. Μοιραστείτε αυτό το μυστικό σε όλα τα instances του API.
+
+Ένα αίτημα DPoP χωρίς τρέχον nonce αποτυγχάνει με σφάλμα 401 `use_dpop_nonce`. Το σφάλμα φέρει ένα νέο nonce στην κεφαλίδα `DPoP-Nonce`. Το `createResourceServerChallenge` μετατρέπει το σφάλμα στο challenge `WWW-Authenticate: DPoP` που περιμένει ο client. Το challenge διατηρεί το nonce στη δική του κεφαλίδα `DPoP-Nonce`, ορίζει `Cache-Control: no-store` και προσθέτει τις κεφαλίδες `DPoP-Nonce` και `WWW-Authenticate` στο `Access-Control-Expose-Headers`.
+
+Για να στείλετε το επόμενο nonce σε μια επιτυχημένη απόκριση, καλέστε το `createDpopNonce` με το ίδιο μυστικό. Σημειώστε αυτήν την απόκριση με `Cache-Control: no-store`. Διαφορετικά, μια cache μπορεί να δώσει ένα παλιό nonce ([§8.2](https://datatracker.ietf.org/doc/html/rfc9449#section-8.2)). Για clients σε browser, προσθέστε επίσης την κεφαλίδα `DPoP-Nonce` στο `Access-Control-Expose-Headers` της.
+
+Το `createResourceServerChallenge` επιστρέφει ένα από δύο schemes challenge:
+
+* **Τα Bearer challenges** απαντούν σε μη έγκυρο token με 401 και σε token χωρίς απαιτούμενο scope με 403 `insufficient_scope`. Φέρουν το `resource_metadata`, το URL των μεταδεδομένων προστατευμένου πόρου του API σας ([RFC 9728 §5.1](https://datatracker.ietf.org/doc/html/rfc9728#section-5.1)). Ένα αίτημα χωρίς token λαμβάνει ένα Bearer και ένα DPoP challenge μαζί.
+* **Τα DPoP challenges** απαντούν σε αποτυχημένο DPoP proof, μαζί με το `use_dpop_nonce`, με 401. Φέρουν το `algs`, τους αλγορίθμους proof που δέχεται το API σας ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1)), και το `resource_metadata`, όπως τα Bearer challenges.
+
+```ts title="api/posts.ts"
+import { createResourceServerChallenge } from "@entro314labs/entro-auth-oauth-provider";
+import { isAPIError } from "@entro314labs/entro-auth/api";
+import {
+  createDpopNonce,
+  requestToResourceInput,
+  verifyAccessTokenRequest,
+} from "@entro314labs/entro-auth/oauth2";
+
+const nonceSecret = process.env.API_DPOP_NONCE_SECRET!;
+const audience = "https://api.example.com";
+
+export const GET = async (req: Request) => {
+  try {
+    const payload = await verifyAccessTokenRequest(requestToResourceInput(req), {
+      jwksUrl: "https://auth.example.com/api/auth/jwks",
+      verifyOptions: {
+        issuer: "https://auth.example.com/api/auth",
+        audience,
+        typ: "at+jwt",
+        requiredClaims: ["azp"],
+      },
+      dpop: { nonce: { required: true, secret: nonceSecret } },
+    });
+    return Response.json(
+      { sub: payload.sub },
+      {
+        headers: {
+          "Cache-Control": "no-store",
+          "DPoP-Nonce": await createDpopNonce({ secret: nonceSecret }),
+        },
+      },
+    );
+  } catch (error) {
+    const challenge = createResourceServerChallenge(error, audience);
+    if (challenge) {
+      return Response.json(challenge.body, {
+        status: challenge.statusCode,
+        headers: challenge.headers,
+      });
+    }
+    if (!isAPIError(error)) throw error;
+    return Response.json(error.body, { status: error.statusCode });
+  }
+};
+```
+
+Ένα nonce παραμένει έγκυρο για `expiresIn` δευτερόλεπτα, 300 από προεπιλογή. Δεν δεσμεύεται σε έναν client: οποιοσδήποτε client μπορεί να το χρησιμοποιήσει μέχρι να λήξει. Ο χώρος αποθήκευσης replay εξακολουθεί να απορρίπτει κάθε proof που επαναχρησιμοποιείται.
+
+Ο [resource client](#verify-access-tokens) που δημιουργείται με το instance ελέγχου ταυτότητας δέχεται `dpop: { nonce: { required: true } }`. Από προεπιλογή χρησιμοποιεί το `secret` του auth και το `dpop.nonce.expiresIn` του παρόχου. Όταν ελέγχει tokens έναντι των εγγραφών του παρόχου, απαιτεί επίσης nonces όποτε το `dpop.nonce.required` του παρόχου είναι `true`. Περάστε `dpop: { nonce: { required: false } }` για να τα απενεργοποιήσετε για ένα API. Το [`requireMcpAuth`](/docs/plugins/mcp) κάνει το ίδιο και προσθέτει το επόμενο nonce στις αποκρίσεις των αιτημάτων DPoP.
+
+## JWT ή αδιαφανή tokens \[#jwt-or-opaque-tokens]
+
+Ο πάροχός σας εκδίδει JWT access token όταν το αίτημα ονομάζει ένα `resource` και το plugin JWT είναι ενεργοποιημένο. Αν λείπει κάποιο από τα δύο ή ο πόρος χρησιμοποιεί [αδιαφανή access tokens](/docs/plugins/oauth-provider/tokens#access-token-format), εκδίδει αδιαφανές token.
+
+|                          | JWT access token                                              | Αδιαφανές access token                                                                                                                       |
+| ------------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Πώς το επαληθεύει το API | Τοπικά, με το JWKS (`jwksUrl`)                                | Απομακρυσμένα, μέσω του `/oauth2/introspect` (`remoteVerify`)                                                                                |
+| Κόστος ανά αίτημα        | Καμία κλήση δικτύου (εκτός αν έχει οριστεί το `remoteVerify`) | Μία κλήση στον διακομιστή ελέγχου ταυτότητας                                                                                                 |
+| Claims                   | Παγώνουν κατά την έκδοση του token                            | Τα `accessTokenClaims` της κάθε έκδοσης αποθηκεύονται κατά την έκδοση του token. Τα υπόλοιπα claims υπολογίζονται ξανά σε κάθε introspection |
+
+Η απλούστερη ρύθμιση είναι να δέχεστε μόνο JWT access tokens. Είναι γρήγορη, και το API σας δεν χρειάζεται client credentials. Το `verifyAccessTokenRequest` ελέγχει την υπογραφή, τα `iss`, `aud` και `exp` του JWT. Ελέγχει το `scope` μόνο έναντι των `requiredScopes` που περνάτε, και ελέγχει τον τύπο του token μόνο όταν περνάτε `typ: "at+jwt"`. Περάστε και τα δύο για να έχετε την επικύρωση που απαιτεί το [RFC 9068 §4](https://datatracker.ietf.org/doc/html/rfc9068#section-4). Το κόστος είναι ότι ο τοπικός έλεγχος δεν βλέπει μια συνεδρία που έληξε. Ένα JWT συνεχίζει να περνά τον τοπικό έλεγχο μέχρι να λήξει.
+
+Αν το API σας λαμβάνει και αδιαφανή tokens, ρυθμίστε το να κάνει introspection σε αυτά:
+
+1. Καταχωρίστε το API σας ως εμπιστευτικό client με `token_endpoint_auth_method: "client_secret_post"`. Το `remoteVerify` στέλνει τα διαπιστευτήρια στο σώμα του αιτήματος. Αν ο client διατηρεί την προεπιλεγμένη μέθοδο, `client_secret_basic`, το introspection αποτυγχάνει με `invalid_client`. Η επαλήθευση προκαλεί τότε σφάλμα 500 `introspection failed`.
+2. [Συνδέστε το με τον πόρο](#introspection).
+3. Περάστε τα διαπιστευτήριά του ως `remoteVerify`.
+
+Με ορισμένο το `remoteVerify`, ο πάροχος κάνει introspection στα tokens και ελέγχει τη συνεδρία με την οποία συνδέονται. Ορίστε `typ: "at+jwt"` για να ελέγχεται επίσης τοπικά η κεφαλίδα του JWT access token. Με `force: true`, ο διακομιστής πόρων παραλείπει τους τοπικούς ελέγχους υπογραφής και κεφαλίδας. Ο πάροχος Entro Auth εξακολουθεί να απαιτεί και το `typ: at+jwt` και το `azp` κατά το introspection.
+
+```ts title="api/posts.ts"
+const payload = await verifyAccessTokenRequest(requestToResourceInput(req), {
+  verifyOptions: {
+    issuer: "https://auth.example.com/api/auth",
+    audience: "https://api.example.com",
+    typ: "at+jwt",
+    requiredClaims: ["azp"],
+  },
+  jwksUrl: "https://auth.example.com/api/auth/jwks",
+  remoteVerify: {
+    introspectUrl: "https://auth.example.com/api/auth/oauth2/introspect",
+    clientId: process.env.API_CLIENT_ID!,
+    clientSecret: process.env.API_CLIENT_SECRET!,
+  },
+});
+```
+
+<Callout>
+  Όταν ορίζετε `audience`, ο έλεγχος audience εμποδίζει ένα token που εκδόθηκε για άλλο API στον ίδιο issuer να περάσει στο δικό σας. Αν η απόκριση introspection δεν έχει claim `aud` και έχετε ορίσει `audience`, το token απορρίπτεται. Ορίστε `remoteVerify.allowMissingAudience: true` μόνο αν εμπιστεύεστε τον issuer ότι δεσμεύει το token στο API σας με άλλον τρόπο.
+</Callout>
+
+## Endpoints στον διακομιστή ελέγχου ταυτότητας \[#endpoints-on-the-auth-server]
+
+Ένα endpoint plugin που εξυπηρετείται από τον ίδιο τον διακομιστή ελέγχου ταυτότητας μπορεί να επαληθεύει το αίτημα εντός της διεργασίας με το `verifyResourceRequest` του API του παρόχου. Δεν χρειάζεται ανάκτηση JWKS, client για introspection ή κλήση δικτύου, και δέχεται εξίσου JWT και αδιαφανή access tokens.
+
+```ts title="reports-plugin.ts"
+import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
+import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+
+export const reports = () =>
+  ({
+    id: "reports",
+    endpoints: {
+      listReports: createAuthEndpoint(
+        "/reports",
+        { method: "GET" },
+        async (ctx) => {
+          const provider = getOAuthProviderApi(
+            ctx,
+            ctx.context.getPlugin("oauth-provider")!.options,
+          );
+          const claims = await provider.verifyResourceRequest({
+            audience: "https://auth.example.com/api/auth/reports",
+            scopes: ["read:reports"],
+          });
+          return ctx.json({ owner: claims.sub });
+        },
+      ),
+    },
+  }) satisfies EntroAuthPlugin;
+```
+
+Το `verifyResourceRequest` διαβάζει το token από την κεφαλίδα `Authorization` και το ελέγχει έναντι των εγγραφών του ίδιου του παρόχου. Ένα αδιαφανές token που ανακλήθηκε, ένα token του οποίου η συνεδρία έληξε και ένα token του οποίου ο client είναι απενεργοποιημένος αποτυγχάνουν στο επόμενο αίτημα. Ένα JWT access token δεν μπορεί να ανακληθεί μεμονωμένα, οπότε χωρίς συνεδρία παραμένει έγκυρο μέχρι να λήξει. Στη συνέχεια εφαρμόζει τους ίδιους κανόνες με το UserInfo:
+
+* Ένα token δεσμευμένο με DPoP πρέπει να συνοδεύεται από έγκυρο proof για τη μέθοδο και το URL αυτού του αιτήματος. Με ενεργό το `dpop.nonce.required`, το proof πρέπει να φέρει τρέχον nonce, και η απόκριση φέρει το επόμενο.
+* Με `audience`, το `aud` του token πρέπει να το περιέχει ([RFC 9068 §4](https://datatracker.ietf.org/doc/html/rfc9068#section-4)). Χωρίς αυτό, περνά ένα token που εκδόθηκε για οποιονδήποτε πόρο, οπότε ορίστε το όποτε το endpoint σας είναι καταχωρισμένος πόρος.
+* Με `scopes`, το token πρέπει να φέρει κάθε scope της λίστας.
+
+Επιστρέφει τα claims του token σε μορφή [introspection](#introspection), μαζί με τα `sub`, `client_id`, `scope`, `aud` και `cnf`. Για token που εκδόθηκε σε χρήστη, το `sub` είναι το ID του χρήστη, ακόμη και όταν το token φέρει [pairwise `sub`](/docs/plugins/oauth-provider/openid-connect#pairwise-sub-in-jwt-access-tokens). Όταν απορρίπτει το token ή το αίτημα, προκαλεί ένα σφάλμα έτοιμο για αποστολή:
+
+| Αποτυχία                                                  | Status | Challenge                                                |
+| --------------------------------------------------------- | ------ | -------------------------------------------------------- |
+| Κανένα token, ή scheme διαφορετικό από `Bearer` ή `DPoP`  | 401    | `Bearer` και `DPoP`, χωρίς κωδικό σφάλματος              |
+| Άγνωστο, ληγμένο ή ανακληθέν token, ή αναντιστοιχία `aud` | 401    | `invalid_token`                                          |
+| DPoP proof που λείπει, δεν είναι έγκυρο ή επαναλαμβάνεται | 401    | `DPoP` με `invalid_dpop_proof`                           |
+| DPoP nonce που λείπει ή έχει λήξει                        | 401    | `DPoP` με `use_dpop_nonce` και κεφαλίδα `DPoP-Nonce`     |
+| Scopes που λείπουν                                        | 403    | `insufficient_scope`, που ονομάζει κάθε scope που λείπει |
+
+Ο πίνακας περιγράφει το challenge `WWW-Authenticate`. Ένα αίτημα χωρίς token λαμβάνει επίσης σώμα 401, `{ error: "invalid_request", error_description: "access token not found" }`, το οποίο δεν συμφωνεί με το challenge. Διακρίνετε τις περιπτώσεις με βάση το status και το challenge, όχι με βάση το `error` του σώματος.
+
+Όταν το `audience` είναι URL, τα challenges `Bearer` και `DPoP` δείχνουν επίσης στα [μεταδεδομένα προστατευμένου πόρου](#protected-resource-metadata) του. Χωρίς `audience`, ή όταν το `audience` δεν είναι URL, όπως ένα `urn:`, τα challenges παραλείπουν το `resource_metadata`. Το `verifyResourceRequest` δεν διαβάζει το `resourceMetadataMappings`, οπότε δεν προκαλεί ποτέ σφάλμα για αντιστοίχιση που λείπει. Με `scopes`, το challenge για αίτημα χωρίς token τα ονομάζει στο `scope`. Κάθε challenge αναφέρει την κεφαλίδα `WWW-Authenticate` στο `Access-Control-Expose-Headers`.
+
+Ένα token δεσμευμένο με DPoP αποτυγχάνει μέσω του `auth.api`, επειδή δεν υπάρχει αίτημα HTTP έναντι του οποίου να ελεγχθεί το proof. Ένα bearer token λειτουργεί εκεί.
+
+Το `verifyResourceRequest` προωθεί αμετάβλητο κάθε σφάλμα που δεν αναφέρεται στον πίνακα, όπως μια αποτυχία της βάσης δεδομένων. Χειριστείτε το όπως κάθε άλλο σφάλμα διακομιστή, όχι ως σφάλμα OAuth.
+
+Το `requireActiveAccessToken` του API του παρόχου δέχεται μόνο ενεργό bearer token. Απορρίπτει ένα token δεσμευμένο με DPoP με 401 `invalid_token`, επειδή ένα token από μόνο του δεν μπορεί να αποδείξει ότι ο client κατέχει το κλειδί. Τα `headers` του σφάλματος φέρουν challenge `DPoP` και αναφέρουν την κεφαλίδα `WWW-Authenticate` στο `Access-Control-Expose-Headers`. Αν πιάσετε το σφάλμα, στείλτε αυτές τις κεφαλίδες με το 401, επειδή ένας client που υποστηρίζει μόνο DPoP ενδέχεται να μην ανταποκριθεί σε challenge `Bearer`. Για προστατευμένο endpoint, χρησιμοποιήστε το `verifyResourceRequest`.
+
+## Introspection \[#introspection]
+
+Το `/oauth2/introspect` υλοποιεί το [RFC 7662](https://datatracker.ietf.org/doc/html/rfc7662). Ο καλών πρέπει να πιστοποιείται ως καταχωρισμένος client ([§2.1](https://datatracker.ietf.org/doc/html/rfc7662#section-2.1)), με οποιαδήποτε μέθοδο για την οποία είναι καταχωρισμένος αυτός ο client, μαζί με το `private_key_jwt`.
+
+* Μια παράμετρος που στέλνεται περισσότερες από μία φορές επιστρέφει 400 `invalid_request`. Μια κενή τιμή μετρά ως παραλειπόμενη.
+* Το `token_type_hint` καθορίζει μόνο ποιος τύπος token ελέγχεται πρώτος. Ένα token που στέλνεται με λάθος hint βρίσκεται κανονικά.
+
+Ένας πιστοποιημένος client μπορεί να κάνει introspection σε access token μόνο όταν:
+
+* είναι ο client στον οποίο εκδόθηκε το token, ή
+* είναι διακομιστής πόρων συνδεδεμένος με έναν από τους πόρους του token.
+
+Για να ρυθμίσετε τη δεύτερη περίπτωση, [καταχωρίστε το API σας ως πόρο](/docs/plugins/oauth-provider/tokens#resources) και συνδέστε τον client με αυτόν. Κάθε άλλος καλών λαμβάνει `{ active: false }`, την ίδια απόκριση με αυτήν για άγνωστο ή ληγμένο token. Μόνο ο client που ζήτησε ένα refresh token μπορεί να κάνει introspection σε αυτό.
+
+Ένα access token που συνδέεται με συνεδρία αναφέρεται ως ανενεργό μόλις λήξει αυτή η συνεδρία. Ένα refresh token χωρίς `offline_access` που εκδόθηκε σε μια συνεδρία συνδέεται επίσης με αυτήν τη συνεδρία: αναφέρεται ως ανενεργό μόλις η συνεδρία λήξει ή διαγραφεί, και το Entro Auth το ανακαλεί κατά την αποσύνδεση. Τα tokens της εξουσιοδότησης συσκευής και του [CIBA](/docs/plugins/ciba) δεν συνδέονται με συνεδρία. Ένα refresh token μπορεί να χάσει το `offline_access` όταν μια ανανέωση περιορίζει τα scopes του. Ένα refresh token με `offline_access` παραμένει ενεργό μετά τη λήξη της συνεδρίας του, μέχρι να λήξει ή να ανακληθεί, και η απόκρισή του παραλείπει το `sid`. Δείτε το [Back-channel logout](/docs/plugins/oauth-provider/openid-connect#back-channel-logout).
+
+Για ένα access token, η [απόκριση introspection](https://datatracker.ietf.org/doc/html/rfc7662#section-2.2) περιλαμβάνει τα claims access token των επεκτάσεων, τα `customAccessTokenClaims`, τα `customClaims` ανά πόρο και τα δεσμευμένα claims που ελέγχει ο διακομιστής (`iss`, `sub`, `aud`, `scope` και παρόμοια). Ένα JWT access token επιστρέφει τα claims που υπογράφηκαν κατά την έκδοση. Ένα αδιαφανές access token επιστρέφει τα `accessTokenClaims` της κάθε έκδοσης που αποθηκεύτηκαν κατά την έκδοση και υπολογίζει ξανά τα υπόλοιπα claims κατά το introspection. Επομένως, τα claims που εξαρτώνται από τον grant type εμφανίζονται μόνο για JWT access tokens. Η απόκριση για refresh token παραλείπει τα `aud`, τα claims των επεκτάσεων, τα `customAccessTokenClaims` και τα `customClaims` ανά πόρο. Δείτε την [Προτεραιότητα claims](/docs/plugins/oauth-provider/reference#claim-precedence).
+
+Όταν ένα callback επιστρέφει δεσμευμένο όνομα claim, αυτό το claim αφαιρείται. Δείτε τα [Προσαρμοσμένα claims](/docs/plugins/oauth-provider/tokens#custom-claims).
+
+Όταν η συγκατάθεση δόθηκε με αναφορά, όπως ένας οργανισμός, το introspection αδιαφανών access tokens και refresh tokens την επιστρέφει επίσης ως [`reference_id`](/docs/plugins/oauth-provider/tokens#consent-reference-claim). Ένα JWT access token φέρει το `reference_id` ως claim.
+
+## Scopes και δικαιώματα \[#scopes-and-permissions]
+
+Τα scopes περιγράφουν τι μπορεί να ζητήσει ένας client εκ μέρους ενός χρήστη. Τα δικαιώματα περιγράφουν τι επιτρέπεται να κάνει ένας χρήστης, και τα επιβάλλει το API σας.
+
+Η απλούστερη ρύθμιση αντιστοιχίζει κάθε scope σε ακριβώς ένα δικαίωμα, όπως `read:post`. Αν χρειάζεστε λεπτομερέστερο έλεγχο, αντιστοιχίστε κάθε scope σε πολλά δικαιώματα στο API σας και περάστε το `isScopeSatisfied` για να αλλάξετε τον τρόπο αντιστοίχισης των `requiredScopes`.
+
+## Μεταδεδομένα προστατευμένου πόρου \[#protected-resource-metadata]
+
+Για να δηλώσετε ποιος διακομιστής εξουσιοδότησης προστατεύει το API σας, εξυπηρετήστε ένα έγγραφο [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728#section-3) στο `/.well-known/oauth-protected-resource`. Το `serverClient.getProtectedResourceMetadata()` το δημιουργεί για εσάς. Η προεπιλεγμένη καταχώριση `authorization_servers` είναι ο issuer που δημοσιεύει το discovery. Με δυναμικό `baseURL` και χωρίς `jwt.issuer`, δεν υπάρχει προεπιλεγμένη καταχώριση, οπότε περάστε το `authorization_servers`. Το [plugin MCP](/docs/plugins/mcp) εξυπηρετεί αυτό το έγγραφο αυτόματα.
+
+```ts title="app/.well-known/oauth-protected-resource/route.ts"
+import { serverClient } from "@/lib/server-client";
+
+export const GET = async () =>
+  Response.json(
+    await serverClient.getProtectedResourceMetadata({
+      resource: "https://api.example.com",
+      authorization_servers: ["https://auth.example.com/api/auth"],
+    }),
+  );
+```

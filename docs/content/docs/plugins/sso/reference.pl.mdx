@@ -1,0 +1,592 @@
+---
+icon: pluginsSSOReference
+sidebarTitle: "Dokumentacja referencyjna"
+title: Dokumentacja referencyjna SSO
+description: Opcje wtyczki SSO, konfiguracja dostawców, endpointy i schemat bazy danych.
+---
+
+## Opcje wtyczki \[#plugin-options]
+
+Te opcje przekazujesz do `sso()`. Wszystkie są opcjonalne.
+
+### Użytkownicy i konta \[#users-and-accounts]
+
+`mapProfileToUser` <span className="opacity-70">`(input) => Awaitable<SSOMappedUser>`</span>
+
+Zwraca `email`, `name` i `image`, których należy użyć dla użytkownika przy każdym logowaniu OIDC i SAML, zanim użytkownik zostanie wyszukany. Używaj jej dla dostawców, którzy nie przesyłają adresu e-mail. Zwrócony adres e-mail, który różni się od adresu od dostawcy, nie jest oznaczany jako zweryfikowany. Jeśli callback rzuci błąd albo zwróci nieprawidłowy wynik, logowanie przekierowuje z `error=SSO_PROFILE_MAPPING_FAILED`. Zobacz [Dostawcy bez adresu e-mail](/docs/plugins/sso/provisioning#providers-without-an-email).
+
+`resolveUser` <span className="opacity-70">`(input, context) => Awaitable<SSOUserResolution>`</span>
+
+Przypisuje zweryfikowaną tożsamość od dostawcy do użytkownika przy każdym logowaniu SSO. Zwróć `continue`, `link` albo `reject`. Działa w transakcji bazy danych, więc adapter musi natywnie obsługiwać transakcje. Zobacz [Rozpoznawanie użytkowników SSO](/docs/plugins/sso/provisioning#resolve-sso-users).
+
+`provisionUser` <span className="opacity-70">`({ user, userInfo, token, provider }) => Awaitable<void>`</span>
+
+Uruchamia się po zapisaniu nowego użytkownika i konta, przed przypisaniem do organizacji. Rzucony błąd kończy odpowiedź niepowodzeniem, ale użytkownik pozostaje utworzony, a callback nie jest ponawiany, chyba że włączona jest opcja `provisionUserOnEveryLogin`. Zobacz [Aprowizacja użytkowników](/docs/plugins/sso/provisioning#user-provisioning).
+
+`provisionUserOnEveryLogin` <span className="opacity-70">`boolean`</span>
+
+Uruchamia `provisionUser` przy każdym logowaniu SSO, a nie tylko wtedy, gdy logowanie tworzy użytkownika. Callback musi być idempotentny. Domyślnie `false`.
+
+`organizationProvisioning` <span className="opacity-70">`object`</span>
+
+Dodaje użytkowników SSO do organizacji, z którą powiązany jest dostawca. Zobacz [Aprowizacja organizacji](/docs/plugins/sso/provisioning#organization-provisioning).
+
+`defaultOverrideUserInfo` <span className="opacity-70">`boolean`</span>
+
+Ustawia `overrideUserInfo` u dostawców OIDC zarejestrowanych, gdy ta opcja jest włączona, nawet jeśli treść żądania przekazuje `false`. Istniejący dostawcy zachowują zapisaną wartość. Domyślnie `false`.
+
+`disableImplicitSignUp` <span className="opacity-70">`boolean`</span>
+
+Zapobiega tworzeniu nowych użytkowników przez logowanie SSO. W OIDC każdy wywołujący może na to pozwolić, przekazując przy logowaniu `requestSignUp: true`. SAML ignoruje `requestSignUp`. Domyślnie `false`. Zobacz [Logowanie](/docs/plugins/sso#sign-in).
+
+`trustEmailVerified` <span className="opacity-70">`boolean`</span>
+
+**Przestarzałe.** Odczytuje flagę weryfikacji adresu e-mail od dostawcy przez `mapping.emailVerified`. W przeciwnym razie każdy użytkownik SSO ma `emailVerified: false`. Domyślnie `false`.
+
+<Callout type="warn">
+  `trustEmailVerified` może prowadzić do przejęcia konta, gdy użytkownicy mogą rejestrować własnych dostawców, ponieważ każdy dostawca może wtedy zadeklarować zweryfikowany adres e-mail. Zamiast tego użyj [weryfikacji domeny](/docs/plugins/sso/domain-verification#enable-domain-verification) lub `resolveUser`.
+</Callout>
+
+<Accordions>
+  <Accordion title="Opcje organizationProvisioning">
+    `disabled` <span className="opacity-70">`boolean`</span>
+
+    Wyłącza przypisywanie do organizacji. Domyślnie `false`.
+
+    `defaultRole` <span className="opacity-70">`"member" | "admin"`</span>
+
+    Rola nadawana nowym członkom. Domyślnie `"member"`.
+
+    `getRole` <span className="opacity-70">`({ user, userInfo, token, provider }) => Promise<"member" | "admin">`</span>
+
+    Wybiera rolę dla każdego użytkownika osobno. Ma pierwszeństwo przed `defaultRole`.
+  </Accordion>
+</Accordions>
+
+### Dostawcy \[#providers]
+
+`defaultSSO` <span className="opacity-70">`array`</span>
+
+Dostawcy zdefiniowani w kodzie. Przy logowaniu są sprawdzani przed bazą danych, według `providerId` albo domeny adresu e-mail. Przy `domainVerification.enabled` są traktowani jako zweryfikowani bez sprawdzania DNS. Zobacz [Skonfiguruj dostawców w kodzie](/docs/plugins/sso#configure-providers-in-code).
+
+`providersLimit` <span className="opacity-70">`number | (user) => Awaitable<number>`</span>
+
+Maksymalna liczba dostawców, których może zarejestrować każdy użytkownik. `0` wyłącza rejestrację. Domyślnie może rejestrować każdy zalogowany użytkownik. Domyślnie `10`. Zobacz [Zarejestruj dostawcę](/docs/plugins/sso#register-a-provider).
+
+`redirectURI` <span className="opacity-70">`string`</span>
+
+Jeden callback OIDC dla wszystkich dostawców, jako ścieżka albo pełny URL. Zobacz [Wspólny redirect URI](/docs/plugins/sso/oidc#shared-redirect-uri).
+
+`resolvePrivateKey` <span className="opacity-70">`({ providerId, keyId, issuer }) => Promise<{ privateKeyJwk?, privateKeyPem?, kid?, algorithm? }>`</span>
+
+Zwraca klucz podpisujący dla `private_key_jwt`, dzięki czemu klucze nie trafiają do bazy danych. Bez tej opcji rejestracja dostawcy z `private_key_jwt` kończy się niepowodzeniem. Zobacz [Uwierzytelnianie w endpoincie tokenu](/docs/plugins/sso/oidc#token-endpoint-authentication).
+
+`guardProviderMutation` <span className="opacity-70">`(input, context) => Awaitable<void>`</span>
+
+Uruchamia się przed aktualizacją lub usunięciem zapisanego dostawcy. Rzuć błąd, aby odrzucić zmianę; zwraca to konflikt. Wymaga natywnej obsługi transakcji. Zobacz [Zarządzaj dostawcami](/docs/plugins/sso#manage-providers).
+
+`domainVerification` <span className="opacity-70">`{ enabled?: boolean; tokenPrefix?: string }`</span>
+
+Wymaga potwierdzenia własności domeny przez DNS, zanim dostawca będzie mógł logować użytkowników. `tokenPrefix` ma domyślnie wartość `"entro-auth-token"`. Zobacz [Weryfikacja domeny](/docs/plugins/sso/domain-verification#enable-domain-verification).
+
+<Accordions>
+  <Accordion title="Wpis defaultSSO">
+    `providerId` <span className="opacity-70">`string`</span>
+
+    Wymagane. Zarejestrowany dostawca nie może ponownie użyć tego identyfikatora.
+
+    `domain` <span className="opacity-70">`string`</span>
+
+    Wymagane. Sama domena adresu e-mail, np. `example.com`, albo kilka domen oddzielonych przecinkami.
+
+    `oidcConfig` <span className="opacity-70">`OIDCConfig`</span>
+
+    Zapisywana struktura OIDC. Tutaj `issuer`, `discoveryEndpoint` i `pkce` są wymagane. `allowIdpInitiated` ustawiaj właśnie tutaj, ponieważ API po cichu go pomija.
+
+    `samlConfig` <span className="opacity-70">`SAMLConfig`</span>
+
+    Zapisywana struktura SAML. Tutaj `issuer` jest wymagane.
+
+    `privateKey` <span className="opacity-70">`{ privateKeyJwk?: JsonWebKey; privateKeyPem?: string }`</span>
+
+    Klucz podpisujący dla `private_key_jwt`. Nigdy nie jest zapisywany w bazie danych.
+  </Accordion>
+</Accordions>
+
+### SAML \[#saml]
+
+Te opcje ustawiasz w `saml`.
+
+`enableInResponseToValidation` <span className="opacity-70">`boolean`</span>
+
+Dopasowuje każdą odpowiedź do zapisanego AuthnRequest. Wyłączenie tej opcji sprawia, że niezamówione odpowiedzi (unsolicited) są akceptowane dla wszystkich dostawców. Domyślnie `true`. Zobacz [Walidacja InResponseTo](/docs/plugins/sso/saml-security#inresponseto-validation).
+
+`allowIdpInitiated` <span className="opacity-70">`boolean`</span>
+
+Akceptuje niezamówione odpowiedzi. Działa tylko wtedy, gdy walidacja InResponseTo jest włączona. Domyślnie `false`. Zobacz [SSO IdP-initiated](/docs/plugins/sso/saml#idp-initiated-sso).
+
+`requestTTL` <span className="opacity-70">`number`</span>
+
+Czas życia rekordu AuthnRequest w milisekundach. Domyślnie `300000`.
+
+`clockSkew` <span className="opacity-70">`number`</span>
+
+Tolerancja dla znaczników czasu asercji w milisekundach. Domyślnie `300000`. Zobacz [Walidacja znaczników czasu](/docs/plugins/sso/saml-security#timestamp-validation).
+
+`requireTimestamps` <span className="opacity-70">`boolean`</span>
+
+Odrzuca asercje bez `NotBefore` i `NotOnOrAfter`. Domyślnie `false`.
+
+`algorithms` <span className="opacity-70">`object`</span>
+
+Reguły dla algorytmów podpisu i szyfrowania. Zobacz [Walidacja algorytmów](/docs/plugins/sso/saml-security#algorithm-validation).
+
+`maxResponseSize` <span className="opacity-70">`number`</span>
+
+Największa akceptowana odpowiedź SAML w bajtach. Domyślnie `262144`. Zobacz [Limity rozmiaru](/docs/plugins/sso/saml-security#size-limits).
+
+`maxMetadataSize` <span className="opacity-70">`number`</span>
+
+Największy akceptowany XML metadanych IdP lub SP w bajtach. Limit obowiązuje też przy zapisywaniu dostawcy. Domyślnie `102400`.
+
+`idpInitiatedCallbackUrl` <span className="opacity-70">`string`</span>
+
+Zapasowe przekierowanie dla odpowiedzi IdP-initiated, gdy nie ma zastosowania żaden callback dostawcy. Bezwzględny URL albo ścieżka zaczynająca się od `/`. Zobacz [Adresy URL ACS i callbacku](/docs/plugins/sso/saml#acs-and-callback-urls).
+
+`enableSingleLogout` <span className="opacity-70">`boolean`</span>
+
+Dodaje endpointy Single Logout i ogłasza je w metadanych SP. Domyślnie `false`. Zobacz [Single Logout](/docs/plugins/sso/saml#single-logout).
+
+`logoutRequestTTL` <span className="opacity-70">`number`</span>
+
+Czas życia rekordu LogoutRequest w milisekundach. Domyślnie `300000`.
+
+`wantLogoutRequestSigned` <span className="opacity-70">`boolean`</span>
+
+Wymaga od IdP podpisanych komunikatów LogoutRequest. Domyślnie `false`.
+
+`wantLogoutResponseSigned` <span className="opacity-70">`boolean`</span>
+
+Wymaga od IdP podpisanych komunikatów LogoutResponse. Domyślnie `false`.
+
+<Accordions>
+  <Accordion title="Opcje algorithms">
+    `onDeprecated` <span className="opacity-70">`"reject" | "warn" | "allow"`</span>
+
+    Co zrobić, gdy odpowiedź lub zapisany dostawca używa SHA-1, RSA1_5 albo 3DES. Domyślnie `"warn"`.
+
+    `allowedSignatureAlgorithms` <span className="opacity-70">`string[]`</span>
+
+    Akceptowane URI algorytmów podpisu, także w `samlConfig.signatureAlgorithm`. Gdy jest ustawiona, zastępuje sprawdzanie przestarzałych algorytmów podpisu.
+
+    `allowedDigestAlgorithms` <span className="opacity-70">`string[]`</span>
+
+    Akceptowane URI algorytmów skrótu (digest), także w `samlConfig.digestAlgorithm`.
+
+    `allowedKeyEncryptionAlgorithms` <span className="opacity-70">`string[]`</span>
+
+    Dla zaszyfrowanych asercji akceptuje tylko te URI algorytmów szyfrowania klucza.
+
+    `allowedDataEncryptionAlgorithms` <span className="opacity-70">`string[]`</span>
+
+    Dla zaszyfrowanych asercji akceptuje tylko te URI algorytmów szyfrowania danych.
+  </Accordion>
+</Accordions>
+
+### Opcje schematu \[#schema-options]
+
+`schema.ssoProvider.modelName` <span className="opacity-70">`string`</span>
+
+Nazwa tabeli. Domyślnie `"ssoProvider"`.
+
+`schema.ssoProvider.fields` <span className="opacity-70">`object`</span>
+
+Nazwy kolumn dla wbudowanych pól, w tym `domainVerified`.
+
+`schema.ssoProvider.additionalFields` <span className="opacity-70">`object`</span>
+
+Dodatkowe kolumny. Zobacz [Dodatkowe pola dostawcy](#additional-provider-fields).
+
+`modelName` <span className="opacity-70">`string`</span>
+
+To samo co `schema.ssoProvider.modelName`; ma przed nią pierwszeństwo.
+
+`fields` <span className="opacity-70">`object`</span>
+
+To samo co `schema.ssoProvider.fields` bez `domainVerified`; ma przed nią pierwszeństwo.
+
+## Konfiguracja dostawcy \[#provider-configuration]
+
+### Treść żądania rejestracji \[#registration-body]
+
+Treść żądania `POST /sso/register`. `POST /sso/update-provider` przyjmuje `providerId` oraz opcjonalnie `issuer`, `domain`, `oidcConfig`, `samlConfig` i dodatkowe pola. Zobacz [Zarządzaj dostawcami](/docs/plugins/sso#manage-providers).
+
+`providerId` <span className="opacity-70">`string`</span>
+
+Wymagane i unikalne. Identyfikatory wbudowanych dostawców, skonfigurowanych przez ciebie dostawców społecznościowych, wpisów `account.accountLinking.trustedProviders` i wpisów `defaultSSO` są odrzucane z kodem 422.
+
+`issuer` <span className="opacity-70">`string`</span>
+
+Wymagany URL. Wystawca (issuer) OIDC albo entity ID dostawcy usług (SP) SAML.
+
+`domain` <span className="opacity-70">`string`</span>
+
+Wymagane. Sama domena adresu e-mail albo kilka domen oddzielonych przecinkami.
+
+`organizationId` <span className="opacity-70">`string`</span>
+
+Wiąże dostawcę z organizacją. Wywołujący musi być członkiem organizacji, a gdy włączona jest wtyczka organization, także jej właścicielem lub administratorem. Zobacz [Powiązanie dostawcy z organizacją](/docs/plugins/sso/provisioning#link-a-provider-to-an-organization).
+
+`overrideUserInfo` <span className="opacity-70">`boolean`</span>
+
+Tylko OIDC. Przy każdym logowaniu nadpisuje imię i nazwisko, adres e-mail, obraz oraz zmapowane dodatkowe pola użytkownika wartościami od dostawcy, po `mapProfileToUser`, jeśli jest ustawione. Zmieniony adres e-mail przejmuje flagę weryfikacji od dostawcy, która ma wartość `false`, chyba że włączone jest `trustEmailVerified`. Adres e-mail z `mapProfileToUser`, który różni się od adresu od dostawcy, jest zawsze niezweryfikowany. Włączaj tę opcję tylko wtedy, gdy IdP kontroluje adresy e-mail swoich użytkowników. Domyślnie `defaultOverrideUserInfo`.
+
+`oidcConfig` <span className="opacity-70">`object`</span>
+
+Ustawienia OIDC. Przekaż tę opcję, `samlConfig` albo obie.
+
+`samlConfig` <span className="opacity-70">`object`</span>
+
+Ustawienia SAML. Przekaż tę opcję, `oidcConfig` albo obie.
+
+**Dodatkowe pola**
+
+Pola z `schema.ssoProvider.additionalFields`.
+
+### oidcConfig \[#oidcconfig]
+
+Zobacz [Zarejestruj dostawcę OIDC](/docs/plugins/sso/oidc#register-an-oidc-provider).
+
+`clientId` <span className="opacity-70">`string`</span>
+
+Wymagane.
+
+`clientSecret` <span className="opacity-70">`string`</span>
+
+Wymagane dla `client_secret_basic` i `client_secret_post`.
+
+`discoveryEndpoint` <span className="opacity-70">`string`</span>
+
+URL dokumentu discovery. Domyślnie `{issuer}/.well-known/openid-configuration`. Zobacz [Discovery OIDC](/docs/plugins/sso/oidc#oidc-discovery).
+
+`skipDiscovery` <span className="opacity-70">`boolean`</span>
+
+Pomija discovery przy rejestracji. Przekaż wtedy `authorizationEndpoint`, `tokenEndpoint` i `jwksEndpoint`. Domyślnie `false`.
+
+`authorizationEndpoint` <span className="opacity-70">`string`</span>
+
+URL endpointu autoryzacji. Gdy go pominiesz, uzupełnia go discovery.
+
+`tokenEndpoint` <span className="opacity-70">`string`</span>
+
+URL endpointu tokenu. Gdy go pominiesz, uzupełnia go discovery.
+
+`userInfoEndpoint` <span className="opacity-70">`string`</span>
+
+URL endpointu UserInfo. Gdy go pominiesz, uzupełnia go discovery.
+
+`jwksEndpoint` <span className="opacity-70">`string`</span>
+
+URL JWKS do weryfikacji ID tokenu. Gdy go pominiesz, uzupełnia go discovery.
+
+`tokenEndpointAuthentication` <span className="opacity-70">`"client_secret_basic" | "client_secret_post" | "private_key_jwt"`</span>
+
+Uwierzytelnianie klienta na endpoincie tokenu. Gdy je pominiesz, wybiera je discovery, a w ostateczności używane jest `client_secret_basic`. Zobacz [Uwierzytelnianie w endpoincie tokenu](/docs/plugins/sso/oidc#token-endpoint-authentication).
+
+`privateKeyId` <span className="opacity-70">`string`</span>
+
+Identyfikator klucza przekazywany do `resolvePrivateKey` i wysyłany jako `kid`.
+
+`privateKeyAlgorithm` <span className="opacity-70">`string`</span>
+
+Algorytm podpisu dla `private_key_jwt`. Domyślnie `"RS256"`.
+
+`clientAssertionAudience` <span className="opacity-70">`"issuer" | "token_endpoint"`</span>
+
+`aud` asercji `private_key_jwt`. Domyślnie `"token_endpoint"`, czyli URL endpointu tokenu dostawcy, którego wymaga większość dostawców tożsamości. Ustaw `"issuer"`, aby podpisywać dla zarejestrowanego `issuer` dostawcy, zgodnie z [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4). Dostawca zgodny z RFC 10070, na przykład domyślnie skonfigurowany serwer autoryzacji Entro Auth, akceptuje tylko wystawcę.
+
+`scopes` <span className="opacity-70">`string[]`</span>
+
+Zakresy (scopes), o które należy prosić. Domyślnie `["openid", "email", "profile", "offline_access"]`.
+
+`pkce` <span className="opacity-70">`boolean`</span>
+
+Wysyła wyzwanie PKCE ([RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636)). Domyślnie `true`.
+
+`overrideUserInfo` <span className="opacity-70">`boolean`</span>
+
+Zapisana wartość, którą odczytuje logowanie. Rejestracja ignoruje wartość przesłaną tutaj. Zamiast tego zapisuje `true`, gdy `overrideUserInfo` najwyższego poziomu lub `defaultOverrideUserInfo` ma wartość `true`, a w przeciwnym razie `false`. Aby zmienić ją później, ustaw ją tutaj przy aktualizacji.
+
+`mapping` <span className="opacity-70">`object`</span>
+
+Nazwy claimów do odczytu. Zobacz [Mapowanie](/docs/plugins/sso/oidc#mapping).
+
+`allowIdpInitiated` <span className="opacity-70">`boolean`</span>
+
+Akceptuje callbacki bez `state`. Ustawiaj ją tylko we wpisach `defaultSSO`; rejestracja i aktualizacja po cichu ją pomijają. Domyślnie `false`. Zobacz [Logowanie IdP-initiated](/docs/plugins/sso/oidc#idp-initiated-sign-in).
+
+<Accordions>
+  <Accordion title="oidcConfig.mapping">
+    `email` <span className="opacity-70">`string`</span>
+
+    Claim z adresem e-mail. Domyślnie `email`.
+
+    `emailVerified` <span className="opacity-70">`string`</span>
+
+    Claim z flagą weryfikacji. Domyślnie `email_verified`. Odczytywany tylko wtedy, gdy `trustEmailVerified` ma wartość `true`.
+
+    `name` <span className="opacity-70">`string`</span>
+
+    Claim z imieniem i nazwiskiem. Domyślnie `name`.
+
+    `image` <span className="opacity-70">`string`</span>
+
+    Claim z obrazem. Domyślnie `picture`.
+
+    `extraFields` <span className="opacity-70">`Record<string, string>`</span>
+
+    Przypisuje pola użytkownika do nazw claimów.
+  </Accordion>
+</Accordions>
+
+### samlConfig \[#samlconfig]
+
+Zobacz [Zarejestruj dostawcę SAML](/docs/plugins/sso/saml#register-a-saml-provider). We wpisach `defaultSSO` wymagane jest też `samlConfig.issuer`.
+
+`entryPoint` <span className="opacity-70">`string`</span>
+
+Wymagany URL. Adres SSO dostawcy tożsamości (IdP). Ignorowany, gdy ustawione jest `idpMetadata.metadata`.
+
+`cert` <span className="opacity-70">`string | string[]`</span>
+
+Certyfikaty podpisujące IdP. Przy rotacji przekaż tablicę. Wymagane, chyba że ustawione jest `idpMetadata.metadata` lub `idpMetadata.cert`. Pierwszeństwo ma `idpMetadata.cert`. Zobacz [Certyfikaty podpisujące i ich rotacja](/docs/plugins/sso/saml#signing-certificates-and-rotation).
+
+`audience` <span className="opacity-70">`string`</span>
+
+Oczekiwany odbiorca (audience) asercji. Domyślnie entity ID dostawcy usług (SP): to z `spMetadata.metadata`, w przeciwnym razie `spMetadata.entityID`, a w ostateczności `issuer`.
+
+`callbackUrl` <span className="opacity-70">`string`</span>
+
+Miejsce, do którego trafiają użytkownicy po logowaniu IdP-initiated lub zapasowym. To nie jest URL ACS. Zobacz [Adresy URL ACS i callbacku](/docs/plugins/sso/saml#acs-and-callback-urls).
+
+`idpInitiatedCallbackUrl` <span className="opacity-70">`string`</span>
+
+Zapasowe miejsce docelowe dla odpowiedzi IdP-initiated, jako bezwzględny URL albo `/path`. Ma pierwszeństwo przed opcją wtyczki. Aby je wyczyścić, przekaż `null` przy aktualizacji.
+
+`idpMetadata` <span className="opacity-70">`object`</span>
+
+Wymagane. XML metadanych IdP albo jawnie podane ustawienia.
+
+`spMetadata` <span className="opacity-70">`object`</span>
+
+Ustawienia dostawcy usług (SP). Generowane, gdy je pominiesz. Zobacz [Ustawienia dostawcy usług](/docs/plugins/sso/saml#service-provider-settings).
+
+`wantAssertionsSigned` <span className="opacity-70">`boolean`</span>
+
+Odrzuca niepodpisane asercje i ogłasza `WantAssertionsSigned` ([SAML Metadata §2.4.4](https://docs.oasis-open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf)). Własne metadane SP nie mogą tego osłabić. Domyślnie `false`. Zobacz [Podpisane asercje](/docs/plugins/sso/saml#signed-assertions).
+
+`authnRequestsSigned` <span className="opacity-70">`boolean`</span>
+
+Podpisuje komunikaty AuthnRequest. Bez klucza prywatnego logowanie zwraca 400. Domyślnie `false`. Zobacz [Podpisane żądania AuthnRequest](/docs/plugins/sso/saml#signed-authnrequests).
+
+`signatureAlgorithm` <span className="opacity-70">`string`</span>
+
+URI algorytmu podpisu albo jego skrócona forma, np. `rsa-sha256`. Sprawdzany względem `saml.algorithms` przy zapisywaniu dostawcy.
+
+`digestAlgorithm` <span className="opacity-70">`string`</span>
+
+URI algorytmu skrótu (digest) albo jego skrócona forma, np. `sha256`. Sprawdzany względem `saml.algorithms` przy zapisywaniu dostawcy.
+
+`identifierFormat` <span className="opacity-70">`string`</span>
+
+Format NameID ogłaszany w generowanych metadanych SP.
+
+`privateKey` <span className="opacity-70">`string`</span>
+
+Klucz podpisujący SP, używany, gdy nie ustawiono `spMetadata.privateKey`.
+
+`mapping` <span className="opacity-70">`object`</span>
+
+Nazwy atrybutów do odczytu. Zobacz [Mapowanie atrybutów](/docs/plugins/sso/saml#attribute-mapping).
+
+<Accordions>
+  <Accordion title="samlConfig.idpMetadata">
+    `metadata` <span className="opacity-70">`string`</span>
+
+    XML metadanych IdP. Przekaż tę opcję albo `entityID`. XML dostarcza entity ID, adres SSO i certyfikaty.
+
+    `entityID` <span className="opacity-70">`string`</span>
+
+    Entity ID dostawcy IdP. Wymagane, gdy nie ustawiono `metadata`.
+
+    `cert` <span className="opacity-70">`string | string[]`</span>
+
+    Certyfikaty podpisujące IdP, używane, gdy nie ustawiono `metadata`. Mają pierwszeństwo przed `samlConfig.cert`.
+
+    `singleSignOnService` <span className="opacity-70">`{ Binding: string; Location: string }[]`</span>
+
+    Endpointy SSO. Domyślnie `entryPoint` z HTTP-Redirect.
+
+    `singleLogoutService` <span className="opacity-70">`{ Binding: string; Location: string }[]`</span>
+
+    Endpointy SLO, używane z `enableSingleLogout`.
+
+    `isAssertionEncrypted` <span className="opacity-70">`boolean`</span>
+
+    Ustaw na `true`, gdy IdP szyfruje asercje. Włącza to odszyfrowywanie, które korzysta z kluczy z `spMetadata`. Zobacz [Szyfrowane asercje](/docs/plugins/sso/saml#encrypted-assertions).
+
+    `encPrivateKey`, `encPrivateKeyPass`, `privateKey`, `privateKeyPass` <span className="opacity-70">`string`</span>
+
+    Przekazywane do encji IdP. Typowe konfiguracje ich nie potrzebują.
+  </Accordion>
+
+  <Accordion title="samlConfig.spMetadata">
+    `metadata` <span className="opacity-70">`string`</span>
+
+    Własny XML metadanych SP. Gdy go pominiesz, metadane są generowane z `issuer`, `wantAssertionsSigned`, `authnRequestsSigned` i `identifierFormat`.
+
+    `entityID` <span className="opacity-70">`string`</span>
+
+    Entity ID dostawcy usług (SP). Domyślnie `issuer`.
+
+    `binding` <span className="opacity-70">`string`</span>
+
+    Akceptowane dla zgodności. Nieużywane: komunikaty AuthnRequest korzystają z HTTP-Redirect, a odpowiedzi przychodzą przez HTTP-POST.
+
+    `privateKey`, `privateKeyPass` <span className="opacity-70">`string`</span>
+
+    Klucz i hasło, które podpisują komunikaty AuthnRequest.
+
+    `encPrivateKey`, `encPrivateKeyPass` <span className="opacity-70">`string`</span>
+
+    Klucz i hasło, które odszyfrowują asercje, gdy `idpMetadata.isAssertionEncrypted` ma wartość `true`. Zobacz [Szyfrowane asercje](/docs/plugins/sso/saml#encrypted-assertions).
+
+    `isAssertionEncrypted` <span className="opacity-70">`boolean`</span>
+
+    Akceptowane, ale nie włącza odszyfrowywania. Zamiast tego ustaw `idpMetadata.isAssertionEncrypted`.
+  </Accordion>
+
+  <Accordion title="samlConfig.mapping">
+    `email` <span className="opacity-70">`string`</span>
+
+    Atrybut z adresem e-mail. Domyślnie `email`. Gdy atrybutu brakuje, używany jest NameID, jeśli jego `Format` to `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress`. Gdy ta opcja nie jest ustawiona, Entro Auth próbuje następnie atrybutów `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`, `mail` i `urn:oid:0.9.2342.19200300.100.1.3`.
+
+    `name` <span className="opacity-70">`string`</span>
+
+    Atrybut z imieniem i nazwiskiem, odczytywany tylko wtedy, gdy nie ma ani atrybutu imienia, ani atrybutu nazwiska. Domyślnie `displayName`. Bez takiego atrybutu imieniem i nazwiskiem użytkownika staje się jego adres e-mail.
+
+    `firstName` <span className="opacity-70">`string`</span>
+
+    Atrybut z imieniem. Domyślnie `givenName`.
+
+    `lastName` <span className="opacity-70">`string`</span>
+
+    Atrybut z nazwiskiem. Domyślnie `surname`.
+
+    `emailVerified` <span className="opacity-70">`string`</span>
+
+    Atrybut z flagą weryfikacji. Brak wartości domyślnej. Odczytywany tylko wtedy, gdy `trustEmailVerified` ma wartość `true`.
+
+    `extraFields` <span className="opacity-70">`Record<string, string>`</span>
+
+    Przypisuje pola użytkownika do nazw atrybutów.
+  </Accordion>
+</Accordions>
+
+## Endpointy \[#endpoints]
+
+Ścieżki są względne wobec base path twojej konfiguracji auth, domyślnie `/api/auth`.
+
+| Metoda       | Ścieżka                              | Uwierzytelnianie            | Przeznaczenie                                                     |
+| ------------ | ------------------------------------ | --------------------------- | ----------------------------------------------------------------- |
+| `POST`       | `/sso/register`                      | Sesja                       | Rejestruje dostawcę.                                              |
+| `POST`       | `/sign-in/sso`                       | Brak                        | Rozpoczyna logowanie SSO.                                         |
+| `GET`        | `/sso/callback/:providerId`          | Brak                        | Callback OIDC.                                                    |
+| `GET`        | `/sso/callback`                      | Brak                        | Wspólny callback OIDC, używany z `redirectURI`.                   |
+| `GET` `POST` | `/sso/saml2/sp/acs/:providerId`      | IdP, bez sprawdzania origin | Assertion Consumer Service SAML.                                  |
+| `GET`        | `/sso/saml2/sp/metadata?providerId=` | Brak                        | Metadane SP jako XML.                                             |
+| `GET` `POST` | `/sso/saml2/sp/slo/:providerId`      | IdP, bez sprawdzania origin | Single Logout SAML, z `enableSingleLogout`.                       |
+| `POST`       | `/sso/saml2/logout/:providerId`      | Sesja                       | Rozpoczyna Single Logout SP-initiated, z `enableSingleLogout`.    |
+| `GET`        | `/sso/providers`                     | Sesja                       | Wyświetla listę dostawców, którymi możesz zarządzać.              |
+| `GET`        | `/sso/get-provider`                  | Sesja                       | Pobiera jednego dostawcę według `providerId`.                     |
+| `POST`       | `/sso/update-provider`               | Sesja                       | Aktualizuje dostawcę.                                             |
+| `POST`       | `/sso/delete-provider`               | Sesja                       | Usuwa dostawcę i powiązane z nim konta.                           |
+| `POST`       | `/sso/request-domain-verification`   | Sesja                       | Pobiera token weryfikacji DNS, przy włączonej weryfikacji domeny. |
+| `POST`       | `/sso/verify-domain`                 | Sesja                       | Sprawdza rekord DNS, przy włączonej weryfikacji domeny.           |
+
+Kody błędów opisują sekcje [Błędy discovery](/docs/plugins/sso/oidc#discovery-errors) i [Bezpieczeństwo SAML](/docs/plugins/sso/saml-security).
+
+## Dodatkowe pola dostawcy \[#additional-provider-fields]
+
+Kolumny do `ssoProvider` dodajesz przez `schema.ssoProvider.additionalFields`.
+
+```ts title="auth.ts"
+sso({
+  schema: {
+    ssoProvider: {
+      additionalFields: {
+        displayName: { type: "string", required: true }, // [!code highlight]
+      },
+    },
+  },
+});
+```
+
+Przekaż pole przy rejestracji lub aktualizacji dostawcy, na przykład `displayName: "Acme"`. Pola z `input: false` są w żądaniach odrzucane, a pola z `returned: false` są pomijane w typach klienta. Przekaż ten sam `schema` do `ssoClient()`, aby typy klienta się zgadzały.
+
+<Callout type="warn">
+  Uruchomienie kończy się błędem, gdy pole używa nazwy wbudowanej (`id`, `issuer`, `oidcConfig`, `samlConfig`, `userId`, `providerId`, `organizationId`, `domain`, `domainVerified`) albo nazwy z odpowiedzi (`type`, `spMetadataUrl`, `redirectURI`, `domainVerificationToken`), lub gdy jego `fieldName` wskazuje wbudowaną kolumnę.
+</Callout>
+
+## Schemat \[#schema]
+
+Wtyczka dodaje tabelę `ssoProvider`. Dokładny schemat dla swojego adaptera uzyskasz, uruchamiając `npx @entro314labs/entro-auth-cli@latest generate`.
+
+export const ssoProviderTableFields = [
+  { name: "id", type: "string", description: "Identyfikator dostawcy w bazie danych", isPrimaryKey: true },
+  { name: "issuer", type: "string", description: "Wystawca (issuer) OIDC albo entity ID dostawcy usług (SP) SAML" },
+  { name: "domain", type: "string", description: "Domena adresu e-mail albo kilka domen oddzielonych przecinkami" },
+  { name: "oidcConfig", type: "string", description: "Konfiguracja OIDC jako ciąg JSON, łącznie z client secret, niezaszyfrowana", isOptional: true },
+  { name: "samlConfig", type: "string", description: "Konfiguracja SAML jako ciąg JSON, łącznie z kluczami prywatnymi, niezaszyfrowana", isOptional: true },
+  { name: "userId", type: "string", description: "Użytkownik, który zarejestrował dostawcę", isForeignKey: true, references: { model: "user", field: "id" } },
+  { name: "providerId", type: "string", description: "Identyfikator dostawcy używany przy logowaniu i w adresach callback", isUnique: true },
+  { name: "organizationId", type: "string", description: "Powiązana organizacja", isOptional: true },
+  { name: "domainVerified", type: "boolean", description: "Czy domena jest zweryfikowana. Dodawane, gdy `domainVerification.enabled` ma wartość true.", isOptional: true },
+];
+
+<DatabaseTable name="ssoProvider" fields={ssoProviderTableFields} />
+
+### Rekordy weryfikacji \[#verification-records]
+
+Wtyczka zapisuje też krótkotrwałe rekordy w tabeli weryfikacji albo, gdy jest skonfigurowana, w pamięci pomocniczej (secondary storage). Rekordy `saml-used-assertion:` zawsze wymagają bazy danych; zobacz [Ochrona przed powtórzeniem asercji](/docs/plugins/sso/saml-security#assertion-replay-protection).
+
+| Prefiks identyfikatora        | Przechowuje                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------- |
+| `saml-authn-request:`         | Identyfikatory AuthnRequest dla walidacji InResponseTo                            |
+| `saml-used-assertion:`        | Identyfikatory już wykorzystanych asercji, do ochrony przed powtórzeniem (replay) |
+| `saml-session:`               | NameID i SessionIndex dla Single Logout                                           |
+| `saml-session-by-id:`         | Odwzorowanie identyfikatora sesji na jej rekord sesji SAML                        |
+| `saml-logout-request:`        | Identyfikatory LogoutRequest dla Single Logout SP-initiated                       |
+| `_{tokenPrefix}-{providerId}` | Tokeny weryfikacji domeny                                                         |
+
+Wygasłe wiersze można usuwać.
+
+## Powiązane \[#related]
+
+<Cards>
+  <Card href="/docs/plugins/sso" title="SSO">
+    Zainstaluj wtyczkę i zarejestruj pierwszego dostawcę.
+  </Card>
+
+  <Card href="/docs/plugins/sso/oidc" title="OIDC">
+    Podłącz dostawcę tożsamości OpenID Connect.
+  </Card>
+
+  <Card href="/docs/plugins/sso/saml" title="SAML">
+    Podłącz dostawcę tożsamości SAML 2.0.
+  </Card>
+
+  <Card href="/docs/plugins/sso/provisioning" title="Użytkownicy i organizacje">
+    Dopasowuj, aprowizuj i przypisuj użytkowników SSO.
+  </Card>
+</Cards>

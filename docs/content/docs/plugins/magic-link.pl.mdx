@@ -1,0 +1,179 @@
+---
+icon: pluginsMagicLink
+sidebarTitle: "Magic Link"
+title: Magic link
+description: Wtyczka magic link
+---
+
+Magic link, czyli link w e-mailu, to sposób na uwierzytelnianie użytkowników bez hasła. Gdy użytkownik poda swój adres e-mail, wysyłamy na niego link. Kliknięcie linku uwierzytelnia użytkownika.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę serwera \[#add-the-server-plugin]
+
+    Dodaj wtyczkę magic link do swojego serwera:
+
+    ```ts title="server.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { magicLink } from "@entro314labs/entro-auth/plugins";  // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            magicLink({ // [!code highlight]
+                sendMagicLink: async ({ email, token, url, metadata }, ctx) => { // [!code highlight]
+                    // send email to user // [!code highlight]
+                } // [!code highlight]
+            }) // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    Dodaj wtyczkę magic link do swojego klienta:
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { magicLinkClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            magicLinkClient() // [!code highlight]
+        ]
+    });
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Logowanie przez magic link \[#sign-in-with-magic-link]
+
+Aby zalogować się przez magic link, wywołaj `signIn.magicLink` z adresem e-mail użytkownika. Do wysłania magic linku na adres e-mail użytkownika wywoływana jest funkcja `sendMagicLink`.
+
+<APIMethod path="/sign-in/magic-link" method="POST" requireHeaders>
+  ```ts
+  type signInMagicLink = {
+      /**
+       * Email address to send the magic link. 
+       */
+      email: string = "user@email.com"
+      /**
+       * User display name. Only used if the user is registering for the first time. 
+       */
+      name?: string = "my-name"
+      /**
+       * URL to redirect after magic link verification. 
+       */
+      callbackURL?: string = "/dashboard"
+      /**
+       * URL to redirect after new user signup.
+       */
+      newUserCallbackURL?: string = "/welcome"
+      /**
+       * URL to redirect if an error happens on verification
+       * If only callbackURL is provided but without an `errorCallbackURL` then they will be 
+       * redirected to the callbackURL with an `error` query parameter.
+       */
+      errorCallbackURL?: string = "/error"
+      /**
+       * Additional metadata forwarded to the sendMagicLink callback.
+       */
+      metadata?: Record<string, any> = { inviteId: "123" }
+  }
+  ```
+</APIMethod>
+
+<Callout>
+  Jeśli użytkownik nie jest jeszcze zarejestrowany, zostanie zarejestrowany automatycznie, chyba że `disableSignUp` ma wartość `true`.
+</Callout>
+
+### Weryfikacja magic linku \[#verify-magic-link]
+
+Gdy wyślesz użytkownikowi URL wygenerowany przez funkcję `sendMagicLink`, kliknięcie linku uwierzytelni go i przekieruje na `callbackURL` podany w funkcji `signIn.magicLink`. Jeśli wystąpi błąd, użytkownik zostanie przekierowany na `callbackURL` z parametrem zapytania zawierającym błąd.
+
+<Callout type="warn">
+  Jeśli nie podasz `callbackURL`, użytkownik zostanie przekierowany na główny adres URL.
+</Callout>
+
+<Callout>
+  Gdy link weryfikuje istniejące wcześniej konto, którego adres e-mail nigdy nie został potwierdzony, dotychczasowe hasło tego konta jest usuwane, a jego sesje unieważniane. Użytkownik zostaje zalogowany przez link i może ustawić nowe hasło przez resetowanie hasła. Dzięki temu źródłem prawdy dla konta pozostaje własność adresu e-mail, potwierdzona linkiem.
+</Callout>
+
+Jeśli chcesz obsłużyć weryfikację samodzielnie (np. gdy wysyłasz użytkownikowi inny URL), użyj funkcji `verify`.
+
+<APIMethod path="/magic-link/verify" method="GET" requireHeaders>
+  ```ts
+  type magicLinkVerify = {
+      /**
+       * Verification token. 
+       */
+      token: string = "123456"
+      /**
+       * URL to redirect after magic link verification, if not provided will return the session. 
+       */
+      callbackURL?: string = "/dashboard"
+      /**
+       * URL to redirect after new user signup.
+       */
+      newUserCallbackURL?: string = "/welcome"
+      /**
+       * URL to redirect if an error happens on verification.
+       * If only callbackURL is provided but without an `errorCallbackURL` then they will be
+       * redirected to the callbackURL with an `error` query parameter.
+       */
+      errorCallbackURL?: string = "/error"
+  }
+  ```
+</APIMethod>
+
+## Opcje konfiguracji \[#configuration-options]
+
+**sendMagicLink**: funkcja `sendMagicLink` jest wywoływana, gdy użytkownik prosi o magic link. Przyjmuje obiekt z następującymi właściwościami:
+
+* `email`: adres e-mail użytkownika.
+* `url`: URL do wysłania użytkownikowi. Zawiera token.
+* `token`: token, jeśli chcesz wysłać go z własnym URL-em.
+* `metadata`: dodatkowe metadane żądania przekazane z `signIn.magicLink`.
+
+oraz obiekt kontekstu `ctx` jako drugi parametr.
+
+**expiresIn**: czas w sekundach, po którym magic link wygasa. Domyślnie `300` sekund (5 minut).
+
+**allowedAttempts** (przestarzałe): każde wywołanie weryfikacji zużywa teraz token atomowo przy pierwszej próbie, więc ponowienia zawsze kończą się błędem `?error=INVALID_TOKEN`, niezależnie od tego ustawienia. Opcja została zachowana dla zgodności kodu źródłowego, ale jest ignorowana; wielokrotne użycie tokenu nie jest już obsługiwane. Ustawienie dowolnej wartości innej niż `1` powoduje wywołanie `console.warn` przy starcie (także `0`, które wcześniej od razu odrzucało token, a teraz nie ma żadnego efektu).
+
+**disableSignUp**: jeśli ma wartość `true`, użytkownik nie będzie mógł zarejestrować się przez magic link. Domyślnie `false`.
+
+**rateLimit**: limit żądań (rate limit) dla endpointów `/sign-in/magic-link` i `/magic-link/verify`. Domyślnie `{ window: 60, max: 5 }`. Szczegóły znajdziesz w sekcji [Limit żądań](/docs/concepts/rate-limit).
+
+**generateToken**: funkcja `generateToken` jest wywoływana, aby wygenerować token, który jednoznacznie identyfikuje użytkownika. Domyślnie jest to losowy ciąg znaków. Przyjmuje jeden parametr:
+
+* `email`: adres e-mail użytkownika.
+
+<Callout type="warn">
+  Gdy używasz `generateToken`, zadbaj o to, aby zwracany ciąg był trudny do
+  odgadnięcia, ponieważ służy do poufnego potwierdzania tożsamości użytkownika.
+  Domyślnie zwracamy długi ciąg, bezpieczny kryptograficznie.
+</Callout>
+
+**storeToken**: określa, jak Entro Auth przekształca token Magic Link przed utworzeniem jego identyfikatora weryfikacji. Domyślnie `"plain"`.
+
+Opcja `storeToken` może mieć jedną z następujących wartości:
+
+* `"plain"`: token nie jest przekształcany, zanim Entro Auth utworzy identyfikator weryfikacji.
+* `"hashed"`: token jest haszowany domyślną funkcją haszującą przed utworzeniem identyfikatora.
+* `{ type: "custom-hasher", hash: (token: string) => Promise<string> }`: twoja funkcja haszująca przekształca token przed utworzeniem identyfikatora.
+
+Entro Auth dodaje `magic-link:` do przekształconego tokenu, zanim zastosuje globalne ustawienie [`verification.storeIdentifier`](/docs/reference/options#verification). Wartość tokenu wysyłana w linku i do `sendMagicLink` się nie zmienia. Własne funkcje haszujące w `storeToken` otrzymują oryginalny token; nie muszą dodawać prefiksu.
+
+Sam magazyn danych określa globalna konfiguracja [`verification`](/docs/reference/options#verification). Jeśli skonfigurujesz `secondaryStorage`, rekordy weryfikacji magic linków mogą być przechowywane tam zamiast w bazie danych.
+
+Po przejściu na identyfikatory weryfikacji z prefiksem celu poproś o nowe Magic Linki w miejsce wszystkich linków wydanych przed aktualizacją. Wcześniej wydanych linków nie da się użyć w nowej wersji i kończą się błędem `INVALID_TOKEN`. Istniejący użytkownicy i konta nie wymagają migracji danych. Zaktualizuj jednocześnie wszystkie serwery, które współdzielą magazyn weryfikacji, aby zgadzały się co do tego, które linki można zrealizować.
+
+<Callout type="warn">
+  Gdy weryfikację obsługuje `secondaryStorage` (`verification.storeInDatabase: false`), gwarancja atomowego, jednorazowego użycia wymaga, aby twoja pamięć pomocnicza udostępniała `getAndDelete` (Redis `GETDEL`, KV `getAndDelete`). Przy zużywaniu weryfikacji Entro Auth nie przechodzi awaryjnie na osobne operacje `get` i `delete`. Wdrożenia wieloinstancyjne korzystające z weryfikacji w pamięci pomocniczej muszą skonfigurować backend, który implementuje `getAndDelete`.
+</Callout>

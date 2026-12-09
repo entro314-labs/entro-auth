@@ -1,0 +1,426 @@
+---
+icon: pluginsUsername
+title: Όνομα χρήστη
+description: Plugin ονόματος χρήστη
+---
+
+Το plugin username είναι ένα ελαφρύ plugin που προσθέτει υποστήριξη ονόματος χρήστη στον έλεγχο ταυτότητας με email και κωδικό πρόσβασης. Έτσι οι χρήστες μπορούν να συνδέονται με το όνομα χρήστη τους αντί για το email τους.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στον διακομιστή \[#add-plugin-to-the-server]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { username } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        emailAndPassword: { // [!code highlight]
+            enabled: true, // [!code highlight]
+        }, // [!code highlight]
+        plugins: [ // [!code highlight]
+            username() // [!code highlight]
+        ] // [!code highlight]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations \[#migrate-the-database]
+
+    Εκτελέστε τα migrations ή δημιουργήστε το σχήμα, ώστε να προστεθούν στη βάση δεδομένων τα απαραίτητα πεδία και πίνακες.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τα πεδία χειροκίνητα, δείτε την ενότητα [Σχήμα](#schema).
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { usernameClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [ // [!code highlight]
+            usernameClient() // [!code highlight]
+        ] // [!code highlight]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Εγγραφή \[#sign-up]
+
+Για να εγγράψετε έναν χρήστη με όνομα χρήστη, χρησιμοποιήστε την υπάρχουσα συνάρτηση `signUp.email` του client.
+Η συνάρτηση `signUp` δέχεται στο αντικείμενο μια νέα ιδιότητα `username`.
+
+<APIMethod path="/sign-up/email" method="POST">
+  ```ts
+  type signUpEmail = {
+      /**
+       * The email of the user.
+      */
+      email: string = "email@domain.com"
+      /**
+       * The name of the user.
+      */
+      name: string = "Test User"
+      /**
+       * The password of the user.
+      */
+      password: string = "password1234"
+      /**
+       * The username of the user.
+      */
+      username?: string = "test"
+      /**
+       * An optional display username of the user.
+      */
+      displayUsername?: string = "Test User123"
+  }
+  ```
+</APIMethod>
+
+<Callout type="info">
+  Αν δοθεί μόνο το `username`, το `displayUsername` ορίζεται στην εκδοχή του `username` πριν από την κανονικοποίηση. Για περισσότερες λεπτομέρειες, δείτε τις ενότητες [Κανονικοποίηση ονόματος χρήστη](#username-normalization) και [Κανονικοποίηση εμφανιζόμενου ονόματος χρήστη](#display-username-normalization).
+</Callout>
+
+### Σύνδεση \[#sign-in]
+
+Για να συνδέσετε έναν χρήστη με όνομα χρήστη, χρησιμοποιήστε τη συνάρτηση `signIn.username` του client.
+
+<APIMethod path="/sign-in/username" method="POST">
+  ```ts
+  type signInUsername = {
+      /**
+       * The username of the user.
+      */
+      username: string = "test"
+      /**
+       * The password of the user.
+      */
+      password: string = "password1234"
+  }
+  ```
+</APIMethod>
+
+### Ενημέρωση ονόματος χρήστη \[#update-username]
+
+Για να ενημερώσετε το όνομα χρήστη ενός χρήστη, χρησιμοποιήστε τη συνάρτηση `updateUser` του client.
+
+<Callout type="info">
+  Αν είναι ενεργό το `immutableUsername`, οι χρήστες μπορούν να ορίσουν το όνομα χρήστη τους κατά την εγγραφή ή αργότερα, αν δεν έχουν ήδη όνομα χρήστη, αλλά δεν μπορούν να το αλλάξουν αφού οριστεί.
+</Callout>
+
+<APIMethod path="/update-user" method="POST">
+  ```ts
+  type updateUser = {
+      /**
+       * The username to update.
+      */
+      username?: string = "new-username"
+  }
+  ```
+</APIMethod>
+
+### Έλεγχος διαθεσιμότητας ονόματος χρήστη \[#check-if-username-is-available]
+
+Για να ελέγξετε αν ένα όνομα χρήστη είναι διαθέσιμο, χρησιμοποιήστε τη συνάρτηση `isUsernameAvailable` του client.
+
+<APIMethod path="/is-username-available" method="POST" resultVariable="response">
+  ```ts
+  type isUsernameAvailable = {
+      /**
+       * The username to check.
+      */
+      username: string = "new-username"
+  }
+
+  if (response?.available) {
+      console.log("Username is available");
+  } else {
+      console.log("Username is not available");
+  }
+  ```
+</APIMethod>
+
+## Επιλογές \[#options]
+
+### Ελάχιστο μήκος ονόματος χρήστη \[#min-username-length]
+
+Το ελάχιστο μήκος του ονόματος χρήστη. Προεπιλογή: `3`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            minUsernameLength: 5
+        })
+    ]
+})
+```
+
+### Μέγιστο μήκος ονόματος χρήστη \[#max-username-length]
+
+Το μέγιστο μήκος του ονόματος χρήστη. Προεπιλογή: `30`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            maxUsernameLength: 100
+        })
+    ]
+})
+```
+
+### Επικύρωση ονόματος χρήστη \[#username-validator]
+
+Μια συνάρτηση που επικυρώνει το όνομα χρήστη. Η συνάρτηση πρέπει να επιστρέφει false αν το όνομα χρήστη δεν είναι έγκυρο. Από προεπιλογή, το όνομα χρήστη πρέπει να περιέχει μόνο αλφαριθμητικούς χαρακτήρες, κάτω παύλες και τελείες.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            usernameValidator: (username) => {
+                if (username === "admin") {
+                    return false
+                }
+                return true
+            }
+        })
+    ]
+})
+```
+
+### Επικύρωση εμφανιζόμενου ονόματος χρήστη \[#display-username-validator]
+
+Μια συνάρτηση που επικυρώνει το εμφανιζόμενο όνομα χρήστη. Η συνάρτηση πρέπει να επιστρέφει false αν το εμφανιζόμενο όνομα χρήστη δεν είναι έγκυρο. Από προεπιλογή, δεν εφαρμόζεται καμία επικύρωση στο εμφανιζόμενο όνομα χρήστη.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            displayUsernameValidator: (displayUsername) => {
+                // Allow only alphanumeric characters, underscores, and hyphens
+                return /^[a-zA-Z0-9_-]+$/.test(displayUsername)
+            }
+        })
+    ]
+})
+```
+
+### Κανονικοποίηση ονόματος χρήστη \[#username-normalization]
+
+Μια συνάρτηση που κανονικοποιεί το όνομα χρήστη, ή `false` αν θέλετε να απενεργοποιήσετε την κανονικοποίηση.
+
+Από προεπιλογή, τα ονόματα χρήστη κανονικοποιούνται σε πεζά, οπότε για παράδειγμα τα "TestUser" και "testuser" θεωρούνται το ίδιο όνομα χρήστη. Το πεδίο `username` περιέχει το κανονικοποιημένο όνομα χρήστη (σε πεζά), ενώ το `displayUsername` περιέχει το αρχικό `username`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            usernameNormalization: (username) => {
+                return username.toLowerCase()
+                    .replaceAll("0", "o")
+                    .replaceAll("3", "e")
+                    .replaceAll("4", "a");
+            }
+        })
+    ]
+})
+```
+
+### Κανονικοποίηση εμφανιζόμενου ονόματος χρήστη \[#display-username-normalization]
+
+Μια συνάρτηση που κανονικοποιεί το εμφανιζόμενο όνομα χρήστη, ή `false` για να απενεργοποιήσετε την κανονικοποίηση.
+
+Από προεπιλογή, τα εμφανιζόμενα ονόματα χρήστη δεν κανονικοποιούνται. Όταν κατά την εγγραφή ή την ενημέρωση δίνεται μόνο το `username`, το `displayUsername` ορίζεται ίσο με την αρχική τιμή του `username` (πριν από την κανονικοποίηση). Μπορείτε επίσης να ορίσετε ρητά ένα `displayUsername`, το οποίο διατηρείται όπως είναι. Για δική σας κανονικοποίηση, δώστε μια συνάρτηση που δέχεται το εμφανιζόμενο όνομα χρήστη και επιστρέφει την κανονικοποιημένη εκδοχή του.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            displayUsernameNormalization: (displayUsername) => displayUsername.toLowerCase(),
+        })
+    ]
+})
+```
+
+### Σειρά επικύρωσης \[#validation-order]
+
+Από προεπιλογή, το όνομα χρήστη και το εμφανιζόμενο όνομα χρήστη επικυρώνονται πριν από την κανονικοποίηση. Μπορείτε να αλλάξετε αυτή τη συμπεριφορά ορίζοντας το `validationOrder` σε `post-normalization`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            validationOrder: {
+                username: "post-normalization",
+                displayUsername: "post-normalization",
+            }
+        })
+    ]
+})
+```
+
+### Απενεργοποίηση εμφανιζόμενου ονόματος χρήστη \[#disable-display-username]
+
+Από προεπιλογή, το plugin προσθέτει στον πίνακα χρηστών ένα ξεχωριστό πεδίο `displayUsername` για την αποθήκευση του μη κανονικοποιημένου ονόματος χρήστη. Αν η εφαρμογή σας δεν το χρειάζεται, ορίστε το `displayUsername` σε `false`. Όταν είναι απενεργοποιημένο:
+
+* το πεδίο `displayUsername` δεν προστίθεται στο σχήμα του χρήστη (καμία επιπλέον στήλη ή migration)
+* το `displayUsername` δεν γράφεται ποτέ κατά την εγγραφή ή την ενημέρωση
+* οι τύποι χρήστη/συνεδρίας που συμπεραίνονται δεν περιλαμβάνουν το `displayUsername`
+* η κανονικοποίηση του ονόματος χρήστη συνεχίζει να λειτουργεί κανονικά
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            displayUsername: false
+        })
+    ]
+})
+```
+
+Περάστε την ίδια επιλογή και στο plugin του client, ώστε οι τύποι που συμπεραίνονται στον client να ταιριάζουν με τον διακομιστή:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { usernameClient } from "@entro314labs/entro-auth/client/plugins"
+
+const authClient = createAuthClient({
+    plugins: [
+        usernameClient({ displayUsername: false })
+    ]
+})
+```
+
+### Αμετάβλητο όνομα χρήστη \[#immutable-username]
+
+Από προεπιλογή, οι χρήστες μπορούν να ενημερώνουν το όνομα χρήστη τους. Ορίστε το `immutableUsername` σε `true`, ώστε οι χρήστες να μην μπορούν να αλλάξουν το όνομα χρήστη τους αφού οριστεί.
+
+Οι χρήστες μπορούν και πάλι να ορίσουν όνομα χρήστη κατά την εγγραφή ή σε μια μεταγενέστερη ενημέρωση του προφίλ, αν δεν έχουν ήδη επιλέξει όνομα χρήστη. Η ενημέρωση των άλλων πεδίων του προφίλ εξακολουθεί να επιτρέπεται.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            immutableUsername: true
+        })
+    ]
+})
+```
+
+### Απενεργοποίηση του ελέγχου διαθεσιμότητας ονόματος χρήστη \[#disable-is-username-available]
+
+Από προεπιλογή, το plugin εκθέτει το endpoint `/is-username-available` για τον έλεγχο της διαθεσιμότητας ενός ονόματος χρήστη. Μπορείτε να απενεργοποιήσετε αυτό το endpoint με την επιλογή `disabledPaths` στη ρύθμιση του Entro Auth. Αυτό είναι χρήσιμο αν θέλετε να προστατέψετε τα ονόματα χρήστη από απαρίθμηση.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    disabledPaths: ["/is-username-available"],
+    plugins: [
+        username()
+    ]
+})
+```
+
+## Σχήμα \[#schema]
+
+Το plugin απαιτεί την προσθήκη 2 πεδίων στον πίνακα χρηστών (το πεδίο `displayUsername` παραλείπεται όταν έχει οριστεί το [`displayUsername: false`](#disable-display-username)):
+
+export const usernameUserTableFields = [
+	{
+		name: "username",
+		type: "string",
+		description: "Το όνομα χρήστη του χρήστη",
+		isUnique: true,
+		isOptional: true,
+	},
+	{
+		name: "displayUsername",
+		type: "string",
+		description: "Το μη κανονικοποιημένο όνομα χρήστη του χρήστη",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={usernameUserTableFields} />

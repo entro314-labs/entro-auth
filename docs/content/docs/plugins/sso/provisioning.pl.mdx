@@ -1,0 +1,297 @@
+---
+icon: pluginsSSOProvisioning
+sidebarTitle: "Użytkownicy i organizacje"
+title: Użytkownicy i organizacje SSO
+description: Określ, jak tożsamości SSO są przypisywane do użytkowników, uruchamiaj kod aprowizacji i dodawaj użytkowników do organizacji.
+---
+
+Każde logowanie SSO kończy się użytkownikiem Entro Auth.
+
+## Jak dopasowywani są użytkownicy SSO \[#how-sso-users-are-matched]
+
+Entro Auth zapisuje każdą tożsamość SSO jako `account` z kluczem złożonym z identyfikatora dostawcy oraz claimu OIDC `sub` lub SAML-owego `NameID`. Osobę identyfikuje tylko ta para, a nie adres e-mail ([OIDC Core §5.7](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability), [SAML Core §2.2.3](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)). Dostawca może podać dowolny adres e-mail. Entro Auth łączy konta na podstawie adresu e-mail tylko wtedy, gdy przejdą poniższe sprawdzenia.
+
+* **Powracające konto.** Loguje się użytkownik, do którego należy konto.
+* **Nowe konto, brak użytkownika z tym adresem e-mail.** Tworzony jest nowy użytkownik z `emailVerified: false`. Aby odrzucać użytkowników, którzy nie zostali wcześniej zaprowizowani, użyj [`resolveUser`](#resolve-sso-users) z `{ action: "reject" }`.
+* **Nowe konto, użytkownik z tym adresem e-mail istnieje.** Entro Auth łączy konto w następujących przypadkach:
+
+  * [`resolveUser`](#resolve-sso-users) zwraca `link`. Konto jest łączone z użytkownikiem o wskazanym `userId`.
+  * Spełnione są wszystkie poniższe warunki. Konto jest łączone z użytkownikiem o tym adresie e-mail.
+    * [Domena dostawcy jest zweryfikowana](/docs/plugins/sso/domain-verification#enable-domain-verification). Dostawca z [`defaultSSO`](/docs/plugins/sso#configure-providers-in-code) jest traktowany jako zweryfikowany tylko wtedy, gdy `domainVerification.enabled` ma wartość `true`.
+    * Domena adresu e-mail jest jedną z domen dostawcy albo subdomeną jednej z nich. Na przykład `user@eng.acme.com` pasuje do dostawcy dla `acme.com`.
+    * Adres e-mail istniejącego użytkownika jest zweryfikowany. `account.accountLinking.requireLocalEmailVerified: false` pomija to sprawdzenie. Zostaw wartość domyślną: bez niej ktoś, kto zarejestruje konto na adres e-mail innej osoby wcześniej niż ona, może sprawić, że jej późniejsze logowanie SSO zostanie połączone z kontem, które on kontroluje.
+    * Łączenie kont jest włączone: `account.accountLinking.enabled` nie ma wartości `false`, a `account.accountLinking.disableImplicitLinking` nie ma wartości `true`.
+  * Przestarzała opcja `trustEmailVerified` jest włączona, a IdP zgłasza adres e-mail jako zweryfikowany. Konto jest łączone z użytkownikiem o tym adresie e-mail bez weryfikacji domeny. Adres e-mail istniejącego użytkownika nadal musi być zweryfikowany, a łączenie kont musi być włączone.
+
+  W przeciwnym razie logowanie kończy się niepowodzeniem. OIDC przekierowuje z `error=account not linked`, a SAML z `error=account_not_linked`. Aby przepuścić logowanie, spełnij jeden z powyższych przypadków. Na przykład zweryfikuj domenę dostawcy, gdy pozostałe warunki tego przypadku są już spełnione, albo zwróć `link` z `resolveUser`.
+
+`account.accountLinking.trustedProviders` nie dotyczy dostawców SSO, a rejestracja odrzuca `providerId` wymieniony na tej liście. Identyfikator dostawcy SSO wybiera ten, kto go rejestruje. Dlatego zaufanie wynika wyłącznie ze zweryfikowanej domeny.
+
+<Callout type="warn">
+  Przestarzała opcja `trustEmailVerified` ufa claimowi `email_verified` od IdP albo zmapowanemu atrybutowi. Każdy, kto może zarejestrować dostawcę, może wtedy podać dowolny adres e-mail i przejąć powiązane z nim konto. Zamiast tego używaj weryfikacji domeny lub `resolveUser`.
+</Callout>
+
+### Blokowanie nowych użytkowników \[#block-new-users]
+
+Aby wyłączyć niejawną rejestrację przez SSO, ustaw `disableImplicitSignUp: true`. Logowanie, które utworzyłoby użytkownika, kończy się wtedy błędem `error=signup disabled` (SAML: `error=signup_disabled`). Aby wpuścić takiego użytkownika, utwórz go samodzielnie i zwróć `link` z [`resolveUser`](#resolve-sso-users).
+
+SAML ignoruje `requestSignUp`, ale logowanie OIDC nadal tworzy użytkownika, gdy `signIn.sso` zostanie wywołane z `requestSignUp: true`. Tę flagę może wysłać każdy klient. W OIDC `disableImplicitSignUp` zmienia tylko zachowanie domyślne. Aby odrzucać użytkowników, którzy nie zostali wcześniej zaprowizowani, zwróć `{ action: "reject" }` z `resolveUser`.
+
+```ts title="auth.ts"
+sso({
+  disableImplicitSignUp: true, // [!code highlight]
+});
+```
+
+### Aktualizowanie profili przy logowaniu \[#update-profiles-on-sign-in]
+
+Entro Auth ustawia profil użytkownika tylko przy jego tworzeniu. Aby odświeżać profil przy każdym logowaniu, ustaw `overrideUserInfo: true` u dostawcy OIDC. Każde logowanie nadpisuje wtedy `name`, `email`, `image` i zmapowane dodatkowe pola użytkownika wartościami od IdP, po `mapProfileToUser`, jeśli jest ustawione. Włączaj to tylko dla dostawców IdP, którzy kontrolują adresy e-mail swoich użytkowników.
+
+* Zmieniony adres e-mail jest zapisywany jako niezweryfikowany, chyba że przestarzała opcja `trustEmailVerified` jest włączona, a IdP zgłasza ten sam adres jako zweryfikowany. Adres e-mail z `mapProfileToUser`, który różni się od adresu od IdP, jest zawsze niezweryfikowany.
+* Ustawiasz to dla każdego dostawcy osobno w treści żądania rejestracji. Aby zastosować to do wszystkich dostawców rejestrowanych później, ustaw `defaultOverrideUserInfo: true` we wtyczce.
+* Logowania SAML aktualizują profil tylko wtedy, gdy `resolveUser` zwraca `profile: "update"`.
+
+## Dostawcy bez adresu e-mail \[#providers-without-an-email]
+
+Entro Auth potrzebuje adresu e-mail, aby znaleźć, połączyć i utworzyć użytkownika. Odczytuje go z `mapping` dostawcy. W OIDC domyślnie jest to claim `email`. W SAML Entro Auth bierze pierwszą z poniższych wartości, która jest obecna:
+
+1. Atrybut `samlConfig.mapping.email`, domyślnie `email`.
+2. `NameID`, tylko gdy jego `Format` to `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress`.
+3. Gdy `samlConfig.mapping.email` nie jest ustawione, atrybut `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`, `mail` lub `urn:oid:0.9.2342.19200300.100.1.3`, w tej kolejności.
+
+`NameID` z dowolnym innym `Format` albo bez `Format` nie jest używany jako adres e-mail, nawet jeśli jego wartość wygląda jak adres e-mail. Identyfikatory NameID typu persistent i transient są nieprzezroczyste, a NameID typu unspecified to często nazwa użytkownika, którą użytkownicy mogą edytować. Aby powiązać adres e-mail z jednym atrybutem kontrolowanym przez administratora twojego IdP, ustaw `samlConfig.mapping.email`.
+
+Gdy nie zostanie znaleziony żaden adres e-mail, logowanie kończy się niepowodzeniem. OIDC przekierowuje z `error=invalid_provider&error_description=missing_user_info`, a SAML z `error=missing_user_info`. W SAML log serwera podaje Format `NameID` wysłany przez IdP oraz dołączone atrybuty. Wiele dostawców IdP domyślnie wysyła adres e-mail jako NameID `unspecified` bez atrybutów. Aby to naprawić, skonfiguruj IdP tak, aby wysyłał atrybut `email` lub Format `emailAddress`, albo ustaw `samlConfig.mapping.email` na atrybut, który faktycznie wysyła.
+
+Aby logować użytkowników od dostawcy, który nie wysyła adresu e-mail, zwróć adres z `mapProfileToUser`. Ta funkcja działa przy każdym logowaniu OIDC i SAML, po zastosowaniu `mapping` i przed wyszukaniem użytkownika:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { createPlaceholderEmail } from "@entro314labs/entro-auth-core/utils/email";
+import { sso } from "@entro314labs/entro-auth-sso";
+
+export const auth = entroAuth({
+    plugins: [
+        sso({
+            mapProfileToUser: ({ providerId, accountKey, providerUser }) => ({
+                email:
+                    providerUser.email ??
+                    createPlaceholderEmail({
+                        identifier: accountKey.accountId,
+                        namespace: providerId,
+                    }),
+            }),
+        }),
+    ],
+});
+```
+
+<Callout type="warn">
+  Zwrócony adres e-mail decyduje, z którym istniejącym użytkownikiem zostanie połączone nowe konto, jak opisuje sekcja [Jak dopasowywani są użytkownicy SSO](#how-sso-users-are-matched). Niezweryfikowany adres e-mail nadal prowadzi do połączenia z istniejącym użytkownikiem, gdy należy do jednej ze zweryfikowanych domen dostawcy. Zwracaj tylko adresy, za które ręczy dostawca, albo zastępczy adres e-mail z `createPlaceholderEmail`. Zastępczy adres należy do zarezerwowanej domeny `.invalid`, która nigdy nie pasuje do zweryfikowanej domeny.
+</Callout>
+
+Callback otrzymuje `protocol`, `providerId`, `accountKey` i `providerUser`, a do tego `providerClaims` i `verifiedIdTokenClaims` w OIDC albo `providerAttributes`, `nameID` i `nameIDFormat` w SAML. `providerUser.emailVerified` ma wartość `false`, chyba że włączona jest przestarzała opcja `trustEmailVerified`.
+
+Może zwrócić `email`, `name` i `image`. Zwrócona wartość, która różni się od adresu od dostawcy, musi mieć format adresu e-mail. Pole, które pominiesz, zachowuje wartość od dostawcy. Inne klucze są ignorowane. Aby ustawić dodatkowe pola użytkownika, użyj `mapping.extraFields` lub `provisionUser`. To logowanie nigdy nie oznacza zwróconego adresu e-mail jako zweryfikowanego, gdy różni się on od adresu od dostawcy. Callback nie może zwrócić `emailVerified`. Zapisany adres e-mail jest zweryfikowany tylko wtedy, gdy potwierdza go dostawca przy włączonej przestarzałej opcji `trustEmailVerified`. Weryfikacja domeny pozwala połączyć niezweryfikowany adres e-mail z istniejącym użytkownikiem, ale nie oznacza adresu jako zweryfikowanego. Tożsamością konta zawsze pozostaje claim `sub` lub `NameID` od dostawcy.
+
+Aby odrzucić adres e-mail wysłany przez dostawcę, zwróć `email: null`. Logowanie kończy się wtedy błędem `missing_user_info`.
+
+Zmapowane wartości zastępują wartości od dostawcy w `providerUser` dla `resolveUser`, w `userInfo` dla `provisionUser` i w `userInfo` dla `getRole` w OIDC. Oryginalne wartości od dostawcy pozostają w `providerClaims`, `verifiedIdTokenClaims` lub `providerAttributes`.
+
+Logowanie przekierowuje z `error=SSO_PROFILE_MAPPING_FAILED`, gdy callback:
+
+* rzuca błąd;
+* zwraca wartość, która nie jest obiektem, np. `undefined` lub tablicę;
+* ustawia `email` na coś innego niż ciąg znaków, `null` lub `undefined` albo na ciąg, który różni się od adresu od dostawcy i nie jest adresem e-mail;
+* ustawia `name` lub `image` na coś innego niż ciąg znaków lub `undefined`.
+
+`createPlaceholderEmail` tworzy `<identifier>@<namespace>.placeholder.invalid` i rzuca błąd, gdy wynik nie jest prawidłowym adresem e-mail. Logowanie kończy się wtedy błędem `error=SSO_PROFILE_MAPPING_FAILED`. Przykład działa, gdy spełnione są oba warunki:
+
+* Identyfikator dostawcy zawiera tylko litery, cyfry i łączniki oraz zaczyna się od litery lub cyfry.
+* Identyfikator podmiotu (subject) zawiera tylko litery, cyfry, `_`, `+` i `-`.
+
+Wiele wartości `NameID` typu persistent w SAML jest zakodowanych w Base64 i zawiera `/` lub `=`. Wartość, która może zawierać inne znaki, zakoduj szesnastkowo (hex). Adresy e-mail są porównywane bez rozróżniania wielkości liter, więc szesnastkowo koduj też identyfikatory podmiotów, które mogą się różnić tylko wielkością liter. Na zastępcze adresy e-mail nie można dostarczać poczty. Zobacz [Obsługa dostawców bez adresu e-mail](/docs/concepts/oauth#handling-providers-without-email).
+
+Zwrócony adres e-mail zastępuje zapisany, gdy `resolveUser` zwraca `link` z `profile: "update"`. Bez takiej decyzji zastępuje zapisany przy każdym logowaniu przez dostawcę OIDC z [`overrideUserInfo`](#update-profiles-on-sign-in). Jeśli dostawca przestanie wysyłać adres e-mail, zastępczy adres nadpisze wtedy prawdziwy adres użytkownika.
+
+### Używanie NameID z adresem e-mail \[#use-an-email-valued-nameid]
+
+Gdy nie możesz zmienić ustawień IdP, możesz użyć jego `NameID` typu `unspecified`, zawierającego adres e-mail, jako adresu e-mail. Rób to tylko dla dostawców, których IdP ustawia `NameID` na podstawie adresu e-mail kontrolowanego przez administratora. Jeśli użytkownicy mogą edytować tę wartość, np. gdy jest nazwą użytkownika, użytkownik mógłby ustawić ją na adres innej osoby. Wymień tych dostawców według identyfikatora:
+
+```ts title="auth.ts"
+// Providers whose NameID is an admin-controlled email.
+const NAME_ID_EMAIL_PROVIDERS = new Set(["acme"]);
+const UNSPECIFIED_NAME_ID_FORMATS = [
+    undefined,
+    "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+    "urn:oasis:names:tc:SAML:1.0:nameid-format:unspecified",
+];
+
+sso({
+    mapProfileToUser: (input) =>
+        input.protocol === "saml" &&
+        NAME_ID_EMAIL_PROVIDERS.has(input.providerId) &&
+        !input.providerUser.email &&
+        UNSPECIFIED_NAME_ID_FORMATS.includes(input.nameIDFormat) &&
+        input.nameID.includes("@")
+            ? { email: input.nameID }
+            : {},
+});
+```
+
+Adres e-mail z `NameID` jest zapisywany jako niezweryfikowany. `NameID` bez `@` jest pomijany, więc logowanie kończy się błędem `error=missing_user_info`. Wartość z `@`, która nie jest adresem e-mail, kończy się błędem `error=SSO_PROFILE_MAPPING_FAILED`.
+
+## Rozpoznawanie użytkowników SSO \[#resolve-sso-users]
+
+Aby przypisać tożsamość OIDC lub SAML do istniejącego użytkownika Entro Auth zamiast polegać na dopasowaniu adresu e-mail, użyj `resolveUser`. Resolver działa przy każdym logowaniu SSO, po tym jak Entro Auth zweryfikuje tożsamość z protokołu.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { sso } from "@entro314labs/entro-auth-sso";
+import {
+    findProvisionedUserByAccountKey,
+    validateOIDCClaims,
+    validateSAMLAttributes,
+} from "@/lib/provisioning";
+
+const auth = entroAuth({
+    plugins: [
+        sso({
+            resolveUser: async (input, context) => {
+                if (input.providerId !== "workforce") {
+                    return { action: "continue" };
+                }
+
+                if (input.protocol === "oidc") {
+                    await validateOIDCClaims(input.verifiedIdTokenClaims);
+                } else {
+                    await validateSAMLAttributes(input.providerAttributes);
+                }
+
+                const provisionedUser = await findProvisionedUserByAccountKey({
+                    providerId: input.providerId,
+                    issuer: input.accountKey.issuer,
+                    subject: input.accountKey.accountId,
+                    database: context.database,
+                });
+
+                if (!provisionedUser) {
+                    return {
+                        action: "reject",
+                        code: "PROVISIONED_USER_NOT_FOUND",
+                    };
+                }
+
+                return {
+                    action: "link",
+                    userId: provisionedUser.userId,
+                    profile: "preserve",
+                };
+            },
+        }),
+    ],
+});
+```
+
+Twój resolver otrzymuje `input` i `context`. `input.protocol` ma wartość `"oidc"` lub `"saml"`, a `input.providerId` to identyfikator dostawcy. `input` zawiera też:
+
+* `accountKey.issuer`: `iss` z ID tokenu w OIDC albo entity ID dostawcy IdP w SAML.
+* `accountKey.accountId`: `sub` z ID tokenu w OIDC albo podpisany `NameID` w SAML. Dopasowanie `NameID` rozróżnia wielkość liter.
+* `providerUser`: znormalizowany profil, po [`mapProfileToUser`](#providers-without-an-email), jeśli jest ustawione.
+* `verifiedIdTokenClaims` (tylko OIDC): pełny zweryfikowany payload ID tokenu.
+* `providerClaims` (tylko OIDC): claimy z UserInfo albo claimy ID tokenu, gdy nie ma endpointu UserInfo.
+* `providerAttributes` (tylko SAML): zweryfikowane atrybuty asercji. Atrybuty wielowartościowe pozostają tablicami.
+* `providerReference`: nieprzezroczysta i tymczasowa wartość. Nigdy nie zapisuj jej trwale jako powiązania z dzierżawą (tenant) lub użytkownikiem.
+
+Pola profilu, claimy i atrybuty mogą nadal wymagać walidacji, zanim użyjesz ich do autoryzacji. W tym przykładzie `findProvisionedUserByAccountKey` to twoja własna funkcja. Powinna wyszukiwać dokładną trójkę: dostawcę, wystawcę i podmiot (subject), przez adapter `context.database` działający w ramach transakcji. Gdy dokładnie tego zaprowizowanego podmiotu brakuje, nie wracaj do dopasowywania po adresie e-mail.
+
+Twój resolver zwraca jedną z trzech decyzji:
+
+* `{ action: "continue" }` kontynuuje zwykłe logowanie SSO.
+* `{ action: "link", userId, profile }` łączy dokładnie to konto SSO z tym użytkownikiem. Użyj `profile: "preserve"`, aby zachować lokalny profil, albo `profile: "update"`, aby zaktualizować go na podstawie profilu od dostawcy.
+* `{ action: "reject", code, message? }` odrzuca logowanie z błędem zdefiniowanym przez aplikację. Nie powstaje żadne konto ani sesja.
+
+Po odrzuceniu przeglądarka przechodzi pod pierwszy ustawiony z poniższych adresów:
+
+1. `errorCallbackURL` przekazany do `signIn.sso()`.
+2. `onAPIError.errorURL`.
+3. `{baseURL}/error`.
+
+Logowania SAML IdP-initiated trafiają zamiast tego do [miejsca docelowego logowania](/docs/plugins/sso/saml#acs-and-callback-urls). Przekierowanie niesie `error` ustawione na `code` oraz `error_description` ustawione na `message`, jeśli je podasz. Odczytaj je na stronie docelowej, aby pokazać użytkownikowi, dlaczego logowanie się nie powiodło.
+
+Jeśli resolver rzuci błąd albo zwróci nieprawidłową decyzję, logowanie kończy się błędem `error=SSO_USER_RESOLUTION_FAILED`. Log serwera podaje, który z tych dwóch przypadków wystąpił.
+
+<Callout type="warn">
+  `resolveUser` wymaga:
+
+  * adaptera bazy danych z natywną obsługą transakcji i kontekstu asynchronicznego
+  * ID tokenu w każdym logowaniu OIDC
+  * przy pamięci pomocniczej (secondary storage) ustawienia `session.storeSessionInDatabase: true` i pozostawienia wyłączonego `session.preserveSessionInDatabase`
+</Callout>
+
+Nowa próba logowania może ponownie wywołać resolver, więc musi on być idempotentny. Zapisy wykonane przez `context.database` podczas rozpoznawania, łączenia i tworzenia sesji są zatwierdzane lub wycofywane razem, a pliki cookie sesji są ustawiane dopiero po zatwierdzeniu. Wywołania sieciowe, inne zewnętrzne efekty uboczne i hooki uruchamiane po zatwierdzeniu nie są wycofywane.
+
+## Aprowizacja użytkowników \[#user-provisioning]
+
+Aby uruchamiać własny kod, gdy logowanie SSO tworzy użytkownika, ustaw `provisionUser`. Otrzymuje `{ user, userInfo, token, provider }` i nic nie zwraca. Aby uruchamiać go także przy każdym kolejnym logowaniu SSO, ustaw `provisionUserOnEveryLogin: true` obok `provisionUser`. Działa przed [aprowizacją organizacji](#organization-provisioning).
+
+`userInfo` zawiera zmapowany profil, łącznie z polami z `mapping.extraFields`. `token` zawiera tokeny OIDC, a w SAML ma wartość `undefined`.
+
+```ts title="auth.ts"
+sso({
+  provisionUser: async ({ user, userInfo }) => {
+    await upsertProfile(user.id, {
+      department: userInfo.department, // from mapping.extraFields
+    });
+  },
+});
+```
+
+Jeśli `provisionUser` rzuci błąd, odpowiedź logowania kończy się niepowodzeniem, ale użytkownik pozostaje utworzony. Bez `provisionUserOnEveryLogin` callback nie zostanie już ponownie uruchomiony dla tego użytkownika. Dlatego przechwytuj błędy z wywołań, od których logowanie nie zależy. Przy `provisionUserOnEveryLogin` callback musi być idempotentny.
+
+## Powiązanie dostawcy z organizacją \[#link-a-provider-to-an-organization]
+
+Aby dodawać do organizacji użytkowników, którzy logują się przez danego dostawcę, przekaż `organizationId` przy rejestracji dostawcy. Gdy wywołujesz to z trasy, do której przeglądarka trafia z plikiem cookie sesji, najpierw [sprawdź jej `Origin`](/docs/reference/security#csrf-protection).
+
+```ts title="register-provider.ts"
+await auth.api.registerSSOProvider({
+  body: {
+    providerId: "acme",
+    issuer: "https://idp.acme.com",
+    domain: "acme.com",
+    organizationId: "org_acme", // [!code highlight]
+    samlConfig: { /* ... */ },
+  },
+  headers: request.headers,
+});
+```
+
+Wywołujący musi być członkiem organizacji, w przeciwnym razie wywołanie zwraca `400`. Przy wtyczce organization wywołujący musi też mieć w organizacji rolę `owner` lub `admin`, w przeciwnym razie wywołanie zwraca `403`. Właściciele i administratorzy mogą potem wyświetlać, aktualizować i usuwać dostawcę. Bez tej wtyczki sprawdzane jest tylko członkostwo, a dostawcą może zarządzać wyłącznie użytkownik, który go zarejestrował.
+
+## Aprowizacja organizacji \[#organization-provisioning]
+
+Aprowizacja organizacji dodaje użytkowników SSO do organizacji jako członków. Potrzebujesz do tego [wtyczki organization](/docs/plugins/organization).
+
+* **Logowanie przez dostawcę z `organizationId`.** Użytkownik dołącza do tej organizacji z rolą `defaultRole` (domyślnie `"member"`). Gdy ustawisz `getRole({ user, userInfo, token, provider })`, użytkownik dostaje zamiast tego zwróconą przez nią rolę: `"member"` lub `"admin"`.
+* **Logowanie przez dostawcę społecznościowego.** Użytkownik dołącza do organizacji tylko wtedy, gdy spełnione są wszystkie poniższe warunki:
+  * Weryfikacja domeny jest włączona.
+  * Adres e-mail zapisanego użytkownika jest zweryfikowany.
+  * Domena adresu e-mail pasuje do zweryfikowanych dostawców dokładnie jednej organizacji.
+
+Nic się nie dzieje, gdy użytkownik jest już członkiem tej organizacji albo ma do niej oczekujące, niewygasłe zaproszenie. Automatyczna aprowizacja ani nie akceptuje, ani nie anuluje zaproszenia. Aby wyłączyć aprowizację, ustaw `organizationProvisioning.disabled: true`.
+
+W `getRole` pole `userInfo` to zmapowany profil w OIDC, surowe atrybuty asercji w SAML i pusty obiekt przy przypisaniu według domeny. W OIDC claim taki jak `groups` jest obecny tylko wtedy, gdy zmapujesz go przez `mapping.extraFields`.
+
+Użytkownik z rolą `admin` w organizacji może wyświetlać, aktualizować i usuwać dostawców SSO tej organizacji. Zwracanie `"admin"` na podstawie claimu grupy z IdP oddaje więc kontrolę nad zaufaniem organizacji do IdP temu, kto zarządza tą grupą po stronie IdP.
+
+```ts title="auth.ts"
+sso({
+  organizationProvisioning: {
+    defaultRole: "member",
+    getRole: async ({ userInfo }) => {
+      const groups = [userInfo.groups].flat();
+      return groups.includes("sso-admins") ? "admin" : "member";
+    },
+  },
+});
+```

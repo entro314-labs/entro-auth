@@ -1,0 +1,109 @@
+---
+icon: pluginsMultiSession
+title: Wiele sesji (Multi Session)
+description: Dowiedz się, jak używać wtyczki multi-session w Entro Auth.
+---
+
+Wtyczka multi-session pozwala użytkownikom utrzymywać w tej samej przeglądarce wiele aktywnych sesji na różnych kontach. Przydaje się w aplikacjach, w których użytkownicy przełączają się między kilkoma kontami bez wylogowywania.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji **auth** \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { multiSession } from "@entro314labs/entro-auth/plugins"  // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            multiSession(), // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    Dodaj wtyczkę klienta multi-session, aby móc zarządzać wieloma aktywnymi sesjami.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { multiSessionClient } from "@entro314labs/entro-auth/client/plugins"  // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            multiSessionClient()  // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+Za każdym razem, gdy użytkownik się loguje, wtyczka dodaje w przeglądarce kolejny plik cookie. Służy on do utrzymywania wielu sesji na różnych kontach.
+
+### Lista wszystkich sesji urządzenia \[#list-all-device-sessions]
+
+Aby wyświetlić listę wszystkich aktywnych sesji bieżącego użytkownika, wywołaj metodę `listDeviceSessions`.
+
+<APIMethod path="/multi-session/list-device-sessions" method="GET" requireSession>
+  ```ts
+  type listDeviceSessions = {
+  }
+  ```
+</APIMethod>
+
+### Ustawianie aktywnej sesji \[#set-active-session]
+
+Aby ustawić aktywną sesję, wywołaj metodę `setActive`.
+
+<APIMethod path="/multi-session/set-active" method="POST" requireSession>
+  ```ts
+  type setActiveSession = {
+      /**
+       * The session token to set as active. 
+       */
+      sessionToken: string = "some-session-token"
+  }
+  ```
+</APIMethod>
+
+### Unieważnianie sesji \[#revoke-a-session]
+
+Aby unieważnić sesję, wywołaj metodę `revoke`.
+
+<APIMethod path="/multi-session/revoke" method="POST" requireSession>
+  ```ts
+  type revokeDeviceSession = {
+      /**
+       * The session token to revoke. 
+       */
+      sessionToken: string = "some-session-token"
+  }
+  ```
+</APIMethod>
+
+### Wylogowanie i unieważnienie wszystkich sesji \[#signout-and-revoke-all-sessions]
+
+Gdy użytkownik się wyloguje, wtyczka unieważnia wszystkie jego aktywne sesje. Wystarczy wywołać istniejącą metodę `signOut`, która automatycznie unieważnia wszystkie sesje.
+
+### Maksymalna liczba sesji \[#max-sessions]
+
+Maksymalną liczbę sesji użytkownika określisz, przekazując do wtyczki opcję `maximumSessions`. Domyślnie wtyczka pozwala na 5 sesji na urządzenie.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { multiSession } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        multiSession({
+            maximumSessions: 3
+        })
+    ]
+})
+```

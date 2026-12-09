@@ -1,0 +1,653 @@
+---
+icon: pluginsOAuthProviderSignInFlow
+sidebarTitle: "Σύνδεση και συγκατάθεση"
+title: Οθόνες σύνδεσης και συγκατάθεσης
+description: Δημιουργήστε τις οθόνες σύνδεσης, συγκατάθεσης και λογαριασμού στις οποίες ανακατευθύνει το authorize endpoint.
+---
+
+Όταν ένας client στέλνει έναν χρήστη στο `/oauth2/authorize`, το Entro Auth ανακατευθύνει τον χρήστη μέσα από σελίδες που φιλοξενείτε εσείς: σύνδεση, προαιρετικά βήματα λογαριασμού και συγκατάθεση.
+
+## Πώς λειτουργεί η ανακατεύθυνση \[#how-the-redirect-works]
+
+Για να μην μπορεί κανείς να αλλάξει τις παραμέτρους του authorize όσο ο χρήστης περνά από τις σελίδες σας, κάθε ανακατεύθυνση μεταφέρει τις αρχικές παραμέτρους ως υπογεγραμμένο query. Οι σελίδες σας το επιστρέφουν ως `oauth_query`, και το Entro Auth το επαληθεύει πριν συνεχίσει. Ένα query που άλλαξε ή έχει λήξει αποτυγχάνει με σφάλμα `invalid_signature`. Για παράδειγμα, ένα query με διαφορετικό `redirect_uri` αποτυγχάνει. Η υπογραφή καλύπτει κάθε παράμετρο του authorize, μαζί με τις προσαρμοσμένες, και λήγει μετά από `codeExpiresIn` (10 λεπτά από προεπιλογή).
+
+Το plugin `oauthProviderClient` προσθέτει το `oauth_query` σε ένα αίτημα, εκτός από GET και DELETE, μόνο όταν το URL της σελίδας φέρει υπογεγραμμένο OAuth query. Χειρίζεται σώματα αιτήματος με αντικείμενο JSON και κωδικοποίηση φόρμας και αφήνει κάθε άλλο σώμα, όπως το `FormData`, όπως γράφτηκε. Αν καλείτε τα endpoints με άλλον τρόπο ή στέλνετε άλλο είδος σώματος, στείλτε το υπογεγραμμένο query μόνοι σας. Οι δικές σας παράμετροι σελίδας μπορούν να βρίσκονται στο ίδιο URL, αλλά κρατήστε τις εκτός του `oauth_query`.
+
+Το authorize endpoint εκτελεί αυτά τα βήματα με τη σειρά και σταματά στο πρώτο που χρειάζεται τον χρήστη:
+
+1. Το [`beforeAuthorization`](#authorization-policy) απορρίπτει το αίτημα ή ζητά νέα σύνδεση.
+2. Καμία συνεδρία, συνεδρία παλαιότερη από `max_age` ή `prompt=login`: ανακατεύθυνση στο `loginPage`. Το `prompt=create` ανακατευθύνει αντί γι' αυτό στη [σελίδα εγγραφής](#sign-up-account-screen).
+3. `prompt=select_account` ή το `selectAccount.shouldRedirect` επιστρέφει `true`: ανακατεύθυνση στη [σελίδα επιλογής λογαριασμού](#select-account-screen).
+4. Το `signup.shouldRedirect` επιστρέφει `true` ή μια διαδρομή: ανακατεύθυνση στη [σελίδα εγγραφής](#sign-up-account-screen).
+5. Το `postLogin.shouldRedirect` επιστρέφει `true`: ανακατεύθυνση στη [σελίδα μετά τη σύνδεση](#post-login-screen).
+6. `prompt=consent`, ή ο client δεν έχει `skip_consent` και η αποθηκευμένη συγκατάθεση δεν καλύπτει τα ζητούμενα scopes, claims και πόρους: ανακατεύθυνση στο `consentPage`.
+7. Ανακατεύθυνση στο `redirect_uri` του client με το authorization code.
+
+Με `prompt=none`, κάθε βήμα που χρειάζεται τον χρήστη επιστρέφει στον client ένα σφάλμα όπως `login_required` ή `consent_required` αντί να ανακατευθύνει.
+
+Αφού το Entro Auth επικυρώσει το αίτημα, τα callbacks `shouldRedirect` των `signup`, `selectAccount` και `postLogin`, καθώς και το `postLogin.consentReferenceId`, λαμβάνουν ένα αντίγραφό του ως `URLSearchParams` στο `query`. Διαβάστε μια παράμετρο που πρόσθεσε ο client με το `query.get` και μια επαναλαμβανόμενη με το `query.getAll`, όπως το `query.getAll("resource")` για τους [πόρους](/docs/plugins/oauth-provider/tokens#resources) στους οποίους στοχεύει ένα αίτημα.
+
+Το Entro Auth εφαρμόζει επίσης αυτούς τους κανόνες στο αίτημα authorize ([OAuth 2.1 §4.1.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1-13#section-4.1.1)):
+
+* Το `response_type` πρέπει να είναι `code`, και το PKCE δέχεται μόνο `S256` ([RFC 7636 §4.2](https://datatracker.ietf.org/doc/html/rfc7636#section-4.2)).
+* Το `state` είναι προαιρετικό και επιστρέφεται αυτούσιο όταν σταλεί. Οι clients θα πρέπει παρ' όλα αυτά να το στέλνουν ([RFC 6749 §10.12](https://datatracker.ietf.org/doc/html/rfc6749#section-10.12)).
+* Κάθε απόκριση επιτυχίας και σφάλματος περιλαμβάνει το `iss` ([RFC 9207 §2](https://datatracker.ietf.org/doc/html/rfc9207#section-2)).
+* Το `resource` περιορίζει τα tokens σε έναν διακομιστή πόρων ([RFC 8707 §2](https://datatracker.ietf.org/doc/html/rfc8707#section-2)). Δείτε [Πόροι](/docs/plugins/oauth-provider/tokens#resources).
+
+## Πολιτική εξουσιοδότησης \[#authorization-policy]
+
+Ορισμένα αιτήματα χρειάζονται κάτι περισσότερο από έναν συνδεδεμένο χρήστη για να μπορέσει να συνεχίσει ο πάροχος. Για παράδειγμα, ένας client μπορεί να ζητήσει ισχυρότερη σύνδεση με το `acr_values`, το οποίο το OIDC Core αντιμετωπίζει ως προτίμηση και όχι ως απαίτηση. Για να επιβάλετε τους δικούς σας κανόνες σε κάθε αίτημα εξουσιοδότησης, ορίστε το `beforeAuthorization`. Ο πάροχος το καλεί αφού επικυρώσει το αίτημα, στην πρώτη επίσκεψη και σε κάθε επόμενη, όπως αυτή μετά τη σύνδεση:
+
+```ts title="auth.ts"
+import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+
+const MFA = "urn:example:acr:mfa";
+
+oauthProvider({
+  loginPage: "/sign-in",
+  consentPage: "/consent",
+  beforeAuthorization: ({ query, session }) => { // [!code highlight]
+    const wantsMfa = query.acr_values?.split(" ").includes(MFA); // [!code highlight]
+    // `twoFactorVerified` is a session field your app sets after the second factor.
+    if (wantsMfa && session?.session.twoFactorVerified !== true) { // [!code highlight]
+      return { prompt: "login" }; // [!code highlight]
+    } // [!code highlight]
+  }, // [!code highlight]
+})
+```
+
+Η είσοδος περιέχει το αίτημα, τον client και τη συνεδρία:
+
+* Το `query` είναι αντίγραφο του επικυρωμένου αιτήματος εξουσιοδότησης, αφού ο πάροχος επιλύσει ένα `request_uri`. Περιλαμβάνει παραμέτρους που πρόσθεσε ο client. Δεν περιέχει ποτέ διαπιστευτήρια του client ούτε το `request_uri`.
+* Το `pushed` είναι `true` μόνο όταν το αίτημα αποθηκεύτηκε από το [`/oauth2/par`](#pushed-authorization-requests) του δικού σας διακομιστή. Ένα αίτημα που επιστρέφει το `requestUriResolver` σας αναφέρει `false` σε κάθε επίσκεψη, ακόμη κι αν ο resolver σας διαβάζει pushed αιτήματα από τη δική σας αποθήκευση, και το ίδιο ισχύει για κάθε κλήση του `issueAuthorizationCode`.
+* Το `client` είναι η καταχώριση του client.
+* Το `session` είναι η συνεδρία του χρήστη σε αυτή την επίσκεψη, ή `null` πριν από τη σύνδεση.
+* Τα `headers` και `ctx` ανήκουν στο αίτημα που εξυπηρετείται: την επίσκεψη στο `/oauth2/authorize` ή το endpoint του plugin που καλεί το `issueAuthorizationCode`.
+
+Το hook αποφασίζει με έναν από τρεις τρόπους:
+
+* Μην επιστρέψετε τίποτα για να συνεχιστούν τα [παραπάνω βήματα](#how-the-redirect-works).
+* Επιστρέψτε `{ prompt: "login" }` για να στείλετε τον χρήστη στο `loginPage`, ακόμη κι όταν είναι συνδεδεμένος. Ο πάροχος χειρίζεται το αίτημα σαν να είχε στείλει ο client `prompt=login`. Με `prompt=none`, ο client λαμβάνει αντί γι' αυτό `login_required`.
+* Πετάξτε ένα `APIError` με OAuth `error` για να απορρίψετε το αίτημα.
+
+Το hook εκτελείται ξανά αφού συνδεθεί ο χρήστης. Επιστρέψτε `{ prompt: "login" }` μόνο όσο η συνεδρία δεν ικανοποιεί τον κανόνα σας, όπως στο παράδειγμα. Διαφορετικά, ο χρήστης καταλήγει ξανά στη σελίδα σύνδεσης μετά από κάθε σύνδεση. Η σελίδα σύνδεσής σας πρέπει επίσης να επιτρέπει στον χρήστη να ικανοποιήσει τον κανόνα, για παράδειγμα ζητώντας τον δεύτερο παράγοντα.
+
+Για απόρριψη, πετάξτε ένα `APIError` με `error` και `error_description`:
+
+```ts
+import { APIError } from "@entro314labs/entro-auth/api";
+
+throw new APIError("BAD_REQUEST", {
+  error: "interaction_required",
+  error_description: "this client requires a managed device",
+});
+```
+
+Ο πάροχος ανακατευθύνει στο επικυρωμένο `redirect_uri` με τα `error`, `error_description` και `iss` στο query. Αν ο client έστειλε `state`, ο πάροχος το επιστρέφει. Μια απόρριψη δεν εκδίδει κωδικό και δεν καταναλώνει ένα αίτημα που ο πάροχος φόρτωσε από το `/oauth2/par`. Αν χρησιμοποιείτε `requestUriResolver`, ο resolver σας ελέγχει αν το URI του μπορεί να χρησιμοποιηθεί ξανά. Χρησιμοποιήστε ένα σφάλμα από το [OIDC Core §3.1.2.6](https://openid.net/specs/openid-connect-core-1_0.html#AuthError) ή το [RFC 6749 §4.1.2.1](https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2.1), όπως `login_required`, `interaction_required`, `consent_required` ή `access_denied`. Όταν ο χρήστης δεν μπορεί καθόλου να ικανοποιήσει μια απαίτηση ελέγχου ταυτότητας, το `unmet_authentication_requirements` από το [OpenID Connect Unmet Authentication Requirements 1.0](https://openid.net/specs/openid-connect-unmet-authentication-requirements-1_0.html) το γνωστοποιεί στον client. Κάθε άλλο σφάλμα, όπως μια ανακατεύθυνση που πετιέται με το `ctx.redirect`, περνά αμετάβλητο.
+
+Ένα plugin καταχωρισμένο ως [επέκταση του παρόχου](/docs/plugins/oauth-provider/reference#provider-extensions) μπορεί επίσης να ορίσει `beforeAuthorization`. Τα hooks των επεκτάσεων εκτελούνται πρώτα, με τη σειρά καταχώρισης, και μετά το δικό σας. Κάθε hook εκτελείται, εκτός αν κάποιο πετάξει σφάλμα. Ένα hook που πετά σφάλμα τερματίζει το αίτημα ακόμη κι όταν κάποιο άλλο ζήτησε σύνδεση.
+
+Το hook εκτελείται επίσης για κωδικούς που εκδίδει ένα endpoint ενός plugin με το [`issueAuthorizationCode`](#issue-codes-from-your-own-endpoint), με `pushed: false`, ώστε ένα plugin να μην μπορεί να παρακάμψει τους κανόνες σας. Εκεί, ένα OAuth σφάλμα που πετιέται κάνει την κλήση να αποτύχει με αυτό το σφάλμα. Το `{ prompt: "login" }` την κάνει πάντα να αποτύχει με `login_required`, ακόμη κι όταν το endpoint συνέδεσε τον χρήστη κατά τη διάρκεια αυτού του αιτήματος. Στο `/oauth2/authorize`, το hook εκτελείται ξανά μετά τη σύνδεση και αποφασίζει με βάση τη νέα συνεδρία. Ένα endpoint ενός plugin εκτελεί το hook μία φορά, με τη συνεδρία που περνάτε, οπότε μια πολιτική `{ prompt: "login" }` δεν μπορεί ποτέ να ικανοποιηθεί εκεί.
+
+Το hook δεν εκτελείται για device codes, αιτήματα [CIBA](/docs/plugins/ciba) ή άλλα αιτήματα αλληλεπίδρασης από επεκτάσεις, τα οποία εγκρίνονται επίσης στις σελίδες του παρόχου.
+
+## Pushed authorization requests \[#pushed-authorization-requests]
+
+Ένα απλό αίτημα εξουσιοδότησης μεταφέρει τις παραμέτρους του στο URL του browser, όπου ο χρήστης, οι επεκτάσεις του browser και τα logs μπορούν να τις διαβάσουν ή να τις αλλάξουν. Ένα pushed authorization request (PAR) τις μεταφέρει σε μια απευθείας κλήση από τον client στον διακομιστή σας ([RFC 9126](https://datatracker.ietf.org/doc/html/rfc9126)). Ο browser μεταφέρει τότε μόνο μια βραχύβια αναφορά.
+
+Για να εξυπηρετήσετε το endpoint, ορίστε το `pushedAuthorizationRequests.enabled`. Το endpoint χρειάζεται επίσης την εκχώρηση `authorization_code`, την οποία περιλαμβάνει από προεπιλογή το `grantTypes`:
+
+```ts title="auth.ts"
+oauthProvider({
+  pushedAuthorizationRequests: {
+    enabled: true, // [!code highlight]
+  },
+})
+```
+
+Το discovery δηλώνει τότε το `pushed_authorization_request_endpoint`. Ο client το χρησιμοποιεί σε τρία βήματα:
+
+1. Ο client στέλνει τις παραμέτρους εξουσιοδότησης στο `/oauth2/par` ως POST με κωδικοποίηση φόρμας. Πιστοποιείται όπως στο token endpoint. Ένα assertion `private_key_jwt` ορίζει το issuer ως audience του. Ένας δημόσιος client στέλνει μόνο το `client_id`.
+2. Ο διακομιστής απαντά `201` με `request_uri` και `expires_in`.
+3. Ο client στέλνει τον χρήστη στο `/oauth2/authorize` μόνο με `client_id` και `request_uri`.
+
+Το endpoint PAR ελέγχει τις παραμέτρους όπως θα τις έλεγχε το authorize endpoint. Ένα μη καταχωρισμένο `redirect_uri`, ένα άγνωστο scope ή η έλλειψη PKCE για client που το απαιτεί αποτυγχάνει ήδη κατά το push με σφάλμα JSON, πριν δει ο χρήστης οποιαδήποτε σελίδα. Ένα pushed αίτημα που περιέχει `request_uri` αποτυγχάνει με `invalid_request`.
+
+Κάθε `request_uri` έχει αυτούς τους περιορισμούς ([RFC 9126 §4](https://datatracker.ietf.org/doc/html/rfc9126#section-4)):
+
+* Ο client πρέπει να στείλει τον χρήστη στο authorize endpoint εντός `expiresIn` δευτερολέπτων, `60` από προεπιλογή. Η τιμή πρέπει να είναι μικρότερη από `600`, το όριο που θέτει το FAPI 2.0.
+* Εκδίδει ένα authorization code. Μέχρι τότε, ο χρήστης μπορεί να φορτώσει ξανά το authorize URL. Οι οθόνες σύνδεσης, συγκατάθεσης και οι υπόλοιπες συνεχίζουν από το [υπογεγραμμένο query](#how-the-redirect-works).
+* Μετά την πρώτη επίσκεψη στο authorize endpoint, παραμένει έγκυρο για `codeExpiresIn`, τη διάρκεια ζωής του υπογεγραμμένου query. Μια σύνδεση που διαρκεί περισσότερο από `expiresIn` ολοκληρώνεται κανονικά. Οι επόμενες ανακατευθύνσεις κατά τη σύνδεση και τη συγκατάθεση δεν παρατείνουν αυτή την προθεσμία.
+* Αν η αποθήκευση του αιτήματος αποτύχει στην πρώτη επίσκεψη, το `request_uri` μπορεί να καταναλωθεί. Ο client στέλνει τότε ξανά το αίτημα με push. Μια αποτυχία αποθήκευσης του authorization code αφήνει το `request_uri` χρησιμοποιήσιμο.
+* Μόλις εκδοθεί ο κωδικός, το `request_uri` αποτυγχάνει με `invalid_request_uri`. Αν το ίδιο αίτημα συνεχιστεί ξανά, για παράδειγμα με διπλή υποβολή της φόρμας σύνδεσης, στέλνεται `invalid_request_uri` στο redirect URI του client.
+* Λειτουργεί μόνο με το `client_id` που το έστειλε με push. Το authorize endpoint το απορρίπτει όταν το παρουσιάζει άλλος client.
+
+Το authorize endpoint χρησιμοποιεί μόνο τις pushed παραμέτρους. Αγνοεί κάθε άλλη παράμετρο που προστίθεται στο authorize URL εκτός από το `client_id`.
+
+### Δέσμευση του κωδικού σε κλειδί DPoP \[#bind-the-code-to-a-dpop-key]
+
+Ένας client μπορεί να στείλει ένα proof `DPoP` μαζί με το push. Το `htm` του πρέπει να είναι `POST` και το `htu` του πρέπει να είναι το πλήρες δημόσιο URL του `/oauth2/par`. Πίσω από ένα proxy, ορίστε το `baseURL` στο δημόσιο URL, ώστε ο διακομιστής να ελέγχει την ίδια τιμή. Ο διακομιστής δεσμεύει τότε το authorization code σε αυτό το κλειδί ([RFC 9449 §10.1](https://datatracker.ietf.org/doc/html/rfc9449#section-10.1)). Το αίτημα token πρέπει να φέρει proof υπογεγραμμένο με το ίδιο κλειδί. Ένα pushed `dpop_jkt` που ονομάζει διαφορετικό κλειδί αποτυγχάνει με `invalid_dpop_proof`. Δείτε [DPoP](/docs/plugins/oauth-provider/tokens#dpop).
+
+### Υποχρεωτικά pushed αιτήματα \[#require-pushed-requests]
+
+Μια υποχρεωτική πολιτική εμποδίζει τους clients να ξεκινούν την εξουσιοδότηση με παραμέτρους στο URL. Για να απαιτήσετε PAR από κάθε client, ορίστε `required: true`:
+
+```ts title="auth.ts"
+oauthProvider({
+  pushedAuthorizationRequests: {
+    enabled: true,
+    required: true, // [!code highlight]
+  },
+})
+```
+
+Για να το απαιτήσετε από έναν μόνο client, καταχωρίστε τον client με `require_pushed_authorization_requests: true` ([RFC 9126 §6](https://datatracker.ietf.org/doc/html/rfc9126#section-6)). Ένας client μπορεί να το ορίσει για τον εαυτό του μέσω δυναμικής εγγραφής, επειδή περιορίζει μόνο αυτόν τον client. Η καταχώριση αποτυγχάνει με `invalid_client_metadata`, εκτός αν ο διακομιστής εξυπηρετεί το `/oauth2/par` ή έχετε ορίσει `requestUriResolver`, επειδή διαφορετικά ο client δεν θα μπορούσε ποτέ να ξεκινήσει την εξουσιοδότηση.
+
+Ένα αίτημα εξουσιοδότησης χωρίς `request_uri` αποτυγχάνει τότε με `invalid_request` και την περιγραφή `pushed authorization request is required`. Με `required: true`, το discovery δηλώνει επίσης `require_pushed_authorization_requests: true`. Οι οθόνες σύνδεσης, συγκατάθεσης και οι υπόλοιπες εξακολουθούν να λειτουργούν, επειδή συνεχίζουν από το υπογεγραμμένο query.
+
+Η πολιτική ισχύει για το `/oauth2/authorize`. Δεν ισχύει για κωδικούς που εκδίδει το δικό σας endpoint με το `issueAuthorizationCode`. Δείτε [Έκδοση κωδικών από το δικό σας endpoint](#issue-codes-from-your-own-endpoint).
+
+### Επίλυση των δικών σας request URIs \[#resolve-your-own-request-uris]
+
+Το `requestUriResolver` επιλύει τιμές `request_uri` που εκδίδει το δικό σας endpoint. Με ορισμένες και τις δύο επιλογές PAR, το authorize endpoint αναζητά πρώτα τιμές που εξέδωσε το `/oauth2/par` και καλεί τον resolver σας για κάθε άλλη τιμή, μαζί με όσες έχουν λήξει ή έχουν ήδη εκδώσει τον κωδικό τους. Επιστρέψτε `null` για τιμές που δεν εκδώσατε εσείς. Για αυτές τις τιμές, το authorize endpoint καλεί τον resolver σας σε κάθε επίσκεψη, μαζί με την επαναφόρτωση. Ένα αίτημα που επιστρέφει ο resolver σας μετρά ως pushed υπό υποχρεωτική πολιτική.
+
+Ο resolver σας πρέπει να επιβάλλει ό,τι επιβάλλει το ενσωματωμένο endpoint: κάθε τιμή λήγει γρήγορα, παύει να λειτουργεί μόλις εκδοθεί ο κωδικός της και λειτουργεί μόνο για τον client που την έστειλε με push. Για να δεσμεύσετε τον κωδικό σε κλειδί DPoP από το endpoint σας, καλέστε εκεί το [`verifyDpopProof`](/docs/plugins/oauth-provider/tokens#nonces-on-your-own-endpoints) και αποθηκεύστε το `jkt` του proof ως `dpop_jkt` μαζί με το αίτημα.
+
+## Έκδοση κωδικών από το δικό σας endpoint \[#issue-codes-from-your-own-endpoint]
+
+Ένα endpoint ενός plugin μπορεί να ολοκληρώσει την εξουσιοδότηση για έναν συνδεδεμένο χρήστη και να επιστρέψει το ίδιο το authorization code, αντί να στείλει τον χρήστη μέσω του `/oauth2/authorize`. Ένα παράδειγμα είναι μια native εφαρμογή που συνδέει τον χρήστη με το δικό της UI. Καλέστε το `issueAuthorizationCode` στο API του παρόχου με τις παραμέτρους αιτήματος του client και τη συνεδρία του χρήστη:
+
+```ts title="code-issuer-plugin.ts"
+import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
+import { createAuthEndpoint, sessionMiddleware } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+
+export const codeIssuer = () =>
+  ({
+    id: "code-issuer",
+    endpoints: {
+      issueCode: createAuthEndpoint(
+        "/app/authorize",
+        { method: "POST", use: [sessionMiddleware] },
+        async (ctx) => {
+          const provider = getOAuthProviderApi(
+            ctx,
+            ctx.context.getPlugin("oauth-provider")!.options,
+          );
+          const { code } = await provider.issueAuthorizationCode({
+            query: ctx.body,
+            session: ctx.context.session,
+          });
+          return ctx.json({ authorization_code: code });
+        },
+      ),
+    },
+  }) satisfies EntroAuthPlugin;
+```
+
+Ο client στέλνει αυτό το αίτημα απευθείας, οπότε ο πάροχος το χειρίζεται όπως το `/oauth2/par` χειρίζεται ένα pushed αίτημα:
+
+* Ένας εμπιστευτικός client πρέπει να στείλει τα διαπιστευτήρια που χρησιμοποιεί στο token endpoint, στο σώμα του αιτήματος ή στην κεφαλίδα `Authorization`. Ο πάροχος τα διαβάζει από το αίτημα που έλαβε το endpoint σας, όχι από το `query`. Χωρίς αυτόν τον έλεγχο, όποιος αντιγράφει τα αιτήματα του client θα μπορούσε να ξεκινήσει εξουσιοδότηση στο όνομά του. Ο πάροχος δεν περιλαμβάνει τα διαπιστευτήρια στο αποθηκευμένο αίτημα. Ένα `client_id` που ονομάζει άλλον client αποτυγχάνει με `invalid_client`.
+* Ένας δημόσιος client, όπως οι περισσότερες native εφαρμογές, αναγνωρίζεται μόνο από το `client_id` του. Δεν έχει διαπιστευτήρια, οπότε το `client_id` του δεν αποδεικνύει ποια εφαρμογή έστειλε το αίτημα.
+* Ένα proof `DPoP` στο αίτημα δεσμεύει τον κωδικό στο κλειδί του ([RFC 9449 §10](https://datatracker.ietf.org/doc/html/rfc9449#section-10)). Ο client πρέπει τότε να αποδείξει το ίδιο κλειδί στο token endpoint. Ένα `dpop_jkt` που ονομάζει διαφορετικό κλειδί αποτυγχάνει με `invalid_dpop_proof`, και το proof παραμένει χρησιμοποιήσιμο για ένα διορθωμένο αίτημα. Αν το endpoint σας έχει ήδη καλέσει το `verifyDpopProof` σε αυτό το αίτημα, ο πάροχος επαναχρησιμοποιεί εκείνο το αποτέλεσμα αντί να επαληθεύσει ξανά το proof, και το `jti` του proof έχει ήδη καταναλωθεί, οπότε μια αναντιστοιχία χρειάζεται νέο proof.
+* Με ενεργό το `dpop.nonce.required`, ένα proof χωρίς τρέχον nonce αποτυγχάνει με `use_dpop_nonce` πριν από τον έλεγχο ταυτότητας του client. Η νέα προσπάθεια του client μπορεί τότε να επαναχρησιμοποιήσει ένα client assertion μίας χρήσης.
+
+Αν το endpoint σας δέχεται σώματα `application/x-www-form-urlencoded`, ορίστε `cloneRequest: true` στις επιλογές του endpoint. Ο έλεγχος ταυτότητας του client διαβάζει ξανά το ακατέργαστο σώμα της φόρμας.
+
+Ορισμένα endpoints χρειάζονται πολλά αιτήματα για να ολοκληρωθούν, όπως μια σύνδεση που επιστρέφει ένα handle το οποίο ο client στέλνει πίσω στο επόμενο αίτημά του. Το handle ονομάζει ήδη τον client, οπότε το αίτημα που εκδίδει τον κωδικό μπορεί να παραλείψει το `client_id`. Ορίστε τα `client_id` και `dpop_jkt` στο `query` από την κατάσταση που αποθηκεύσατε μαζί με το handle:
+
+```ts
+const { handle, ...request } = ctx.body;
+const pending = await findPendingSignIn(handle); // your own storage
+if (!pending) throw new APIError("BAD_REQUEST", { error: "invalid_session" });
+
+const { code } = await provider.issueAuthorizationCode({
+  query: { ...request, client_id: pending.clientId, dpop_jkt: pending.dpopJkt },
+  session: ctx.context.session,
+});
+```
+
+Το αίτημα πιστοποιείται τότε ως ο αποθηκευμένος client. Ένα `client_id`, διαπιστευτήρια Basic ή ένα client assertion για άλλον client αποτυγχάνει με `invalid_client`, και ένα DPoP proof από άλλο κλειδί αποτυγχάνει με `invalid_dpop_proof`. Ένα αίτημα χωρίς proof λαμβάνει παρ' όλα αυτά κωδικό δεσμευμένο στο αποθηκευμένο κλειδί, οπότε μόνο ένα αίτημα token με proof από αυτό το κλειδί μπορεί να τον εξαργυρώσει. Απορρίψτε ένα άγνωστο ή ληγμένο handle πριν από την κλήση, επειδή χωρίς αποθηκευμένο client το αίτημα πιστοποιείται ως όποιος client ονομάζει. Κρατήστε το handle εκτός του `query`, επειδή ο πάροχος αποθηκεύει το query μαζί με τον κωδικό. Για να βρείτε ξανά την εγγραφή σας όταν ο client εξαργυρώνει τον κωδικό, περάστε το ID της μέσα σε ένα αντικείμενο ως [`serverContext`](#carry-your-own-state-to-the-token-request). Τα προηγούμενα αιτήματα της ροής δεσμεύονται στον ίδιο client και κλειδί με το [`clientId` του `authenticateClient`](/docs/plugins/oauth-provider/reference#provider-extensions) και το [`expectedJkt` του `verifyDpopProof`](/docs/plugins/oauth-provider/tokens#bind-later-requests-to-a-dpop-key).
+
+Ο πάροχος ελέγχει έπειτα το αίτημα όπως το `/oauth2/authorize`: τον client, τα scopes, τα claims, τους πόρους και το PKCE. Η συνεδρία που περνάτε είναι ο λογαριασμός για τον οποίο προορίζεται ο κωδικός, οπότε η επιλογή λογαριασμού δεν εκτελείται. Εκδίδει τον κωδικό μόνο όταν ο client έχει `skip_consent` ή ο χρήστης έχει ήδη συγκατατεθεί σε όλα όσα ζητούνται. Κάθε βήμα που θα εμφάνιζε σελίδα αποτυγχάνει αντί γι' αυτό, με σφάλμα 400:
+
+* `consent_required`: ο χρήστης δεν έχει συγκατατεθεί στο αίτημα.
+* `login_required`: η συνεδρία έληξε. Επιστρέφεται επίσης όταν το αίτημα ζητά νέα σύνδεση, με `prompt=login` ή με `max_age` μικρότερο από την ηλικία της συνεδρίας, και το endpoint σας δεν συνέδεσε τον χρήστη κατά τη διάρκεια αυτού του αιτήματος.
+* `interaction_required`: το αίτημα έχει `prompt` διαφορετικό από `none` ή `login`, ή το `signup.shouldRedirect` ή το `postLogin.shouldRedirect` επιστρέφει ανακατεύθυνση.
+* Το σφάλμα που πετά το [`beforeAuthorization`](#authorization-policy), ή `login_required` όταν ζητά σύνδεση.
+* `access_denied`: η συνεδρία δεν μπορεί να ικανοποιήσει ένα υποχρεωτικό (essential) `acr` που ονομάζει το αίτημα.
+
+Στείλτε τον χρήστη στο `/oauth2/authorize` αν η σύνδεση, η συγκατάθεση ή η ολοκλήρωση κάποιας άλλης αλληλεπίδρασης μπορεί να ικανοποιήσει το αίτημα. Αν η πολιτική σας απορρίπτει οριστικά το αίτημα, επιστρέψτε το σφάλμα της στον client. Τα σφάλματα επικύρωσης του αιτήματος, όπως `invalid_client` ή `invalid_scope`, σημαίνουν ότι το ίδιο το αίτημα δεν είναι έγκυρο, όπως και στο `/oauth2/authorize`. Τα σφάλματα που πετούν τα δικά σας hooks, όπως το `consentReferenceId`, περνούν αμετάβλητα.
+
+Περάστε τις ίδιες τις παραμέτρους του αιτήματος. Ένα `request_uri` αποτυγχάνει με `invalid_request`, ακόμη κι ένα από το `/oauth2/par`. Αυτή η αναφορά προορίζεται για το βήμα του browser στο `/oauth2/authorize`. Ένα αντικείμενο `request` αποτυγχάνει με `request_not_supported`.
+
+Μια [υποχρεωτική πολιτική PAR](#require-pushed-requests) δεν ισχύει εδώ, είτε την ορίσατε για κάθε client είτε την καταχώρισε ο ίδιος ο client. Η πολιτική κρατά τις παραμέτρους εξουσιοδότησης εκτός του URL του browser. Το endpoint σας τις λαμβάνει σε ένα απευθείας αίτημα με έλεγχο ταυτότητας του client, όπως και το `/oauth2/par`.
+
+Το `redirect_uri` είναι προαιρετικό. Όταν το αίτημα έχει ένα, πρέπει να είναι καταχωρισμένο για τον client, και το `redirectURL` του αποτελέσματος φέρει τον κωδικό, το `state` και το `iss`. Χωρίς αυτό, το αίτημα token πρέπει επίσης να παραλείψει το `redirect_uri` ([RFC 6749 §4.1.3](https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.3)). Ο κωδικός λήγει μετά από `codeExpiresIn` και εξαργυρώνεται μία φορά στο token endpoint, όπως ένας κωδικός από το `/oauth2/authorize`.
+
+Το endpoint σας πρέπει να ελέγξει την ταυτότητα του χρήστη πριν καλέσει το `issueAuthorizationCode`. Η μέθοδος εμπιστεύεται τη συνεδρία που περνάτε.
+
+Ένας client στέλνει `prompt=login` ή `max_age=0` για να απαιτήσει νέα σύνδεση, ακόμη κι όταν ο χρήστης είναι ήδη συνδεδεμένος ([OIDC Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). Για να δέχεται αυτά τα αιτήματα, το endpoint σας ελέγχει τα διαπιστευτήρια του χρήστη και δημιουργεί τη συνεδρία στο ίδιο αίτημα που καλεί το `issueAuthorizationCode`, για παράδειγμα με το `ctx.context.internalAdapter.createSession(user.id)` και μετά το `setSessionCookie(ctx, { session, user })`, που εισάγεται από το `@entro314labs/entro-auth/cookies`. Έπειτα περνά το `{ session, user }` στο `issueAuthorizationCode`, με μόνο τις παραμέτρους του αιτήματος εξουσιοδότησης ως `query`. Χωρίς τέτοια συνεδρία, η περιγραφή του σφάλματος είναι `the request requires a new sign-in`. Ο πάροχος καταγράφει κάθε συνεδρία που δημιουργείται κατά τη διάρκεια ενός αιτήματος και δέχεται το αίτημα μόνο για μία από αυτές. Μια συνεδρία από προηγούμενο αίτημα δεν μετρά, ακόμη κι όταν αυτό το αίτημα την ανανεώνει. Μια συνεδρία που δημιουργείται μέσα σε συναλλαγή (transaction) της βάσης δεδομένων μετρά μόλις ολοκληρωθεί (commit) η συναλλαγή. Το `auth_time` του κωδικού είναι η ώρα δημιουργίας της νέας συνεδρίας.
+
+Η δημιουργία συνεδρίας είναι αυτό που ο πάροχος θεωρεί νέα σύνδεση. Δημιουργήστε μία μόνο αφού το endpoint σας επαληθεύσει τα διαπιστευτήρια του χρήστη σε αυτό το αίτημα.
+
+### Έλεγχος του client πριν από τα διαπιστευτήρια του χρήστη \[#check-the-client-before-the-users-credentials]
+
+Ένα endpoint που ελέγχει έναν κωδικό πρόσβασης ή άλλο διαπιστευτήριο πρέπει πρώτα να επιβεβαιώσει ποιος client ρωτά. Διαφορετικά, ένα αίτημα στο όνομα άλλου client, ή από άλλο κλειδί DPoP, θα μπορούσε και πάλι να μάθει αν ο κωδικός πρόσβασης είναι σωστός. Καλέστε πρώτα τα `challengeDpopNonce`, `authenticateClient` και `verifyDpopProof`, μετά ελέγξτε τα διαπιστευτήρια του χρήστη και μετά καλέστε το `issueAuthorizationCode` στο ίδιο αίτημα. Με ενεργό το `dpop.nonce.required`, το `challengeDpopNonce` απαντά σε ένα proof χωρίς τρέχον nonce με `use_dpop_nonce`, πριν ο έλεγχος ταυτότητας του client καταναλώσει ένα client assertion μίας χρήσης:
+
+```ts
+await provider.challengeDpopNonce();
+const { clientId } = await provider.authenticateClient({
+  clientId: pending.clientId,
+  // A public client sends no credentials. A confidential client still must.
+  requireCredentials: false,
+});
+await provider.verifyDpopProof({ expectedJkt: pending.dpopJkt });
+
+const user = await verifyPassword(ctx.body); // your own check, throws on failure
+const session = await ctx.context.internalAdapter.createSession(user.id);
+const { code } = await provider.issueAuthorizationCode({
+  query: { ...pending.query, client_id: clientId },
+  session: { session, user },
+});
+```
+
+Το `issueAuthorizationCode` επαναχρησιμοποιεί ό,τι απέδειξαν αυτές οι κλήσεις στο ίδιο αίτημα, αντί να ελέγξει ξανά. Ένας δεύτερος έλεγχος θα απέρριπτε ένα assertion `private_key_jwt` ή ένα DPoP proof ως replay. Η μέθοδος εξακολουθεί να απαιτεί αντιστοιχία:
+
+* Ένα `client_id` στο `query` πρέπει να ονομάζει τον client που επέστρεψε το `authenticateClient`. Διαφορετικά, η κλήση αποτυγχάνει με `invalid_client`.
+* Ένα `dpop_jkt` στο `query` πρέπει να ονομάζει το κλειδί του proof που επαλήθευσε το `verifyDpopProof`. Διαφορετικά, η κλήση αποτυγχάνει με `invalid_dpop_proof`. Χωρίς `dpop_jkt`, ο κωδικός δεσμεύεται στο κλειδί αυτού του proof.
+
+Μετρούν μόνο αποτελέσματα που παρήγαγε ο πάροχος στο ίδιο αίτημα, οπότε ο κώδικάς σας δεν μπορεί να περάσει έναν client ή ένα proof που δεν ελέγχθηκε ποτέ.
+
+### Επικύρωση του αιτήματος πριν συνδεθεί ο χρήστης \[#validate-the-request-before-the-user-signs-in]
+
+Ένα endpoint που συνδέει τον χρήστη σε πολλά αιτήματα πρέπει να ελέγχει το αίτημα εξουσιοδότησης στο πρώτο από αυτά. Διαφορετικά, ένα σφάλμα αιτήματος, όπως ένα άγνωστο scope, εμφανίζεται μόνο αφού ο χρήστης έχει εισαγάγει τα διαπιστευτήριά του. Καλέστε το `validateAuthorizationRequest` με τις παραμέτρους αιτήματος του client:
+
+```ts
+const { query, client } = await provider.validateAuthorizationRequest({
+  query: ctx.body,
+});
+// Store `query` with the handle you return, then pass it to
+// issueAuthorizationCode on the last request.
+```
+
+Η μέθοδος εκτελεί τους ελέγχους αιτήματος που εκτελούν το `/oauth2/authorize` και το `issueAuthorizationCode`: τον client, το `response_type`, το `redirect_uri` όταν υπάρχει, τα scopes, τα claims, τους πόρους και το PKCE. Ένα μη έγκυρο αίτημα αποτυγχάνει με σφάλμα 400 που φέρει τον κωδικό σφάλματος που αναφέρει το `/oauth2/authorize` για το ίδιο αίτημα, όπως `invalid_scope` ή `invalid_target`. Η μέθοδος δεν ανακατευθύνει ποτέ, δεν εκδίδει κωδικό, δεν αποθηκεύει pushed αίτημα και δεν καταγράφει DPoP proof. Η αναζήτηση του client και των πόρων μπορεί παρ' όλα αυτά να γράψει, όπως και στο `/oauth2/authorize`: ένας client που ανακαλύπτεται από ένα client ID metadata document αποθηκεύεται και εκτελείται γι' αυτόν το `onClientCreated`. Δεν χρειάζεται συνεδρία.
+
+Η μέθοδος δεν εκτελεί το [`beforeAuthorization`](#authorization-policy), επειδή αυτή η πολιτική εξετάζει τη συνεδρία καθώς και το αίτημα. Στο endpoint ενός plugin η πολιτική εκτελείται μέσα στο `issueAuthorizationCode`, αφού το endpoint σας έχει ελέγξει τα διαπιστευτήρια του χρήστη, οπότε μια απόρριψη μπορεί να έρθει αργότερα από ό,τι στο `/oauth2/authorize`.
+
+Το αίτημα πρέπει να ονομάζει τον client του με `client_id`. Ένα `request_uri` αποτυγχάνει με `invalid_request` και ένα αντικείμενο `request` αποτυγχάνει με `request_not_supported`, όπως και με το `issueAuthorizationCode`.
+
+Το αποτέλεσμα περιέχει δύο τιμές:
+
+* `query`: το αίτημα μετά την επικύρωση, με τα προεπιλεγμένα scopes του client συμπληρωμένα όταν το αίτημα δεν ονόμαζε κανένα. Τα διαπιστευτήρια του client, όπως το `client_secret`, παραλείπονται. Περάστε το αμετάβλητο στο `issueAuthorizationCode`.
+* `client`: τα πεδία που μπορεί να εμφανίσει μια σελίδα σύνδεσης, όπως `name` και `icon`, καθώς και τα `tokenEndpointAuthMethod` και `applicationType`. Καλέστε το `getClient` για την πλήρη καταχώριση.
+
+Το αποτέλεσμα είναι ενδεικτικό. Το `validateAuthorizationRequest` δεν ελέγχει την ταυτότητα του client, οπότε το endpoint σας πρέπει και πάλι να ελέγξει την ταυτότητα ενός εμπιστευτικού client, για παράδειγμα με το [`authenticateClient`](/docs/plugins/oauth-provider/reference#provider-extensions). Το `issueAuthorizationCode` ελέγχει ξανά το αίτημα στο τελευταίο αίτημα της ροής, μαζί με τη συνεδρία, τη συγκατάθεση, το `prompt`, το `max_age` και το `beforeAuthorization`.
+
+### Αναφορά του τρόπου σύνδεσης του χρήστη \[#report-how-the-user-signed-in]
+
+Το endpoint σας γνωρίζει ποιες μεθόδους έλεγξε, όπως έναν κωδικό πρόσβασης και έναν κωδικό μίας χρήσης. Περάστε τις ως `amr`, με τις τιμές του [RFC 8176](https://datatracker.ietf.org/doc/html/rfc8176), ώστε το claim `amr` του ID token να τις παραθέτει. Παραθέστε μόνο μεθόδους που επαλήθευσε ο διακομιστής σας σε αυτή τη ροή. Μην αντιγράφετε ποτέ τιμές `amr` από το αίτημα του client, επειδή το ID token τις βεβαιώνει στον client ως δήλωση του ίδιου του παρόχου:
+
+```ts
+const { code } = await provider.issueAuthorizationCode({
+  query,
+  session,
+  amr: ["pwd", "otp"],
+});
+```
+
+Όταν ρυθμίζετε το [`authenticationContext.resolve`](/docs/plugins/oauth-provider/openid-connect#authentication-context), ο resolver λαμβάνει αυτές τις τιμές ως `amr`, και το αποτέλεσμά του καθορίζει τα `acr` και `amr` του κωδικού. Επιστρέψτε το `amr` που λαμβάνει για να τις διατηρήσετε. Χωρίς resolver, ο κωδικός φέρει τις μεθόδους που περνάτε και κανένα `acr` πέρα από το προεπιλεγμένο `"0"`. Αυτό συμφωνεί με τα `issueTokens` και [`completeCibaRequest`](/docs/plugins/ciba#decide-from-your-own-app), που επίσης καταγράφουν το `amr` που περνάτε χωρίς να καλούν resolver.
+
+Οι μέθοδοι φτάνουν μόνο στο ID token, ποτέ στο access token, οπότε αγνοούνται για αίτημα χωρίς το scope `openid`. Το `auth_time` του κωδικού προέρχεται πάντα από την ώρα δημιουργίας της συνεδρίας, οπότε το endpoint σας δεν μπορεί να αναφέρει παλαιότερη σύνδεση από αυτή που αποδεικνύει η συνεδρία.
+
+### Μεταφορά της δικής σας κατάστασης στο αίτημα token \[#carry-your-own-state-to-the-token-request]
+
+Ένα endpoint που κρατά τη δική του εγγραφή για μια ροή μπορεί να χρειαστεί ξανά αυτή την εγγραφή όταν ο client εξαργυρώνει τον κωδικό. Για παράδειγμα, ένα endpoint που δίνει στον client ένα handle μπορεί να επιστρέψει νέο handle μαζί με τα tokens. Περάστε τις τιμές που χρειάζεστε ως `serverContext`:
+
+```ts
+const { code } = await provider.issueAuthorizationCode({
+  query: { ...request, client_id: pending.clientId, dpop_jkt: pending.dpopJkt },
+  session: ctx.context.session,
+  serverContext: { signInId: pending.id },
+});
+```
+
+Ο πάροχος αποθηκεύει τις τιμές μαζί με τον κωδικό. Όταν ο client εξαργυρώνει τον κωδικό, το [`customTokenResponseFields`](/docs/plugins/oauth-provider/tokens#custom-token-response-fields) τις λαμβάνει ως `verificationValue.serverContext`:
+
+```ts title="auth.ts"
+oauthProvider({
+  customTokenResponseFields: async ({ grantType, verificationValue }) => {
+    const signInId = verificationValue?.serverContext?.signInId;
+    if (grantType !== "authorization_code" || typeof signInId !== "string") {
+      return {};
+    }
+    return { handle: await renewSignInHandle(signInId) }; // your own storage
+  },
+})
+```
+
+Μόνο ο διακομιστής σας ορίζει το `serverContext`, με την ίδια εγγύηση όπως το `serverContext` στην [κατάσταση OAuth του Entro Auth](/docs/concepts/oauth#passing-server-trusted-data): ένα αίτημα δεν μπορεί να το ορίσει. Ένας κωδικός από το `/oauth2/authorize` δεν έχει κανένα, και ο πάροχος δεν αντιγράφει ποτέ σε αυτό τις παραμέτρους αιτήματος του client. Ορίζετέ το μόνο από τιμές που καθόρισε ο διακομιστής σας, ώστε το callback να μπορεί να εμπιστεύεται ό,τι διαβάζει. Ο πάροχος κρατά τις τιμές χωριστά από τα πεδία που αποθηκεύει μαζί με τον κωδικό. Ένα κλειδί όπως `userId` ή `query` δεν αλλάζει τίποτα στον κωδικό ή στα tokens που εκδίδει.
+
+Το callback εκτελείται για κάθε κωδικό που εξαργυρώνει ένας client, όποιο endpoint κι αν τον εξέδωσε. Όταν περισσότερα από ένα endpoints ορίζουν `serverContext`, τοποθετήστε τις τιμές κάθε endpoint κάτω από δικό του κλειδί, ώστε το callback να διαβάζει μόνο τις τιμές που αποθήκευσε αυτό το endpoint. Ένα plugin που εγκαθιστούν άλλες εφαρμογές πρέπει να χρησιμοποιεί ως κλειδί το ID του plugin, όπως στο `serverContext: { "my-plugin": { signInId } }`.
+
+Το `customTokenResponseFields` της εφαρμογής σας είναι ο μόνος αναγνώστης του `serverContext`. Ένα plugin δεν έχει δικό του callback γι' αυτό, οπότε το plugin πρέπει να τεκμηριώνει το κλειδί του, και η εφαρμογή διαβάζει αυτό το κλειδί στο `customTokenResponseFields` και επιστρέφει τα πεδία που θα προστεθούν.
+
+Η τιμή πρέπει να είναι αντικείμενο JSON. Το callback τη διαβάζει πίσω στη μορφή JSON της. Για παράδειγμα, ένα `Date` μέσα της φτάνει ως string. Οποιαδήποτε άλλη τιμή αποτυγχάνει με 500 `server_error` και δεν εκδίδεται κωδικός. Ο πάροχος αποθηκεύει τις τιμές ως απλό JSON μαζί με τον κωδικό. Αποθηκεύστε μια αναφορά, όπως το ID μιας εγγραφής, και όχι ένα μυστικό ή προσωπικά δεδομένα. Τα αιτήματα ανανέωσης δεν λαμβάνουν τις τιμές.
+
+## Σελίδα σύνδεσης \[#login-page]
+
+Για να στέλνετε τους χρήστες στη σελίδα σύνδεσής σας, ορίστε το `loginPage`. Όταν το αίτημα σύνδεσης φέρει `oauth_query` και δημιουργεί συνεδρία, το plugin συνεχίζει τη ροή εξουσιοδότησης. Οι συνδέσεις που επιστρέφουν μέσω callback παρόχου τη συνεχίζουν μόνο μέσω του `/sign-in/social` και, για παρόχους OIDC, του `/sign-in/sso`· οι συνδέσεις SAML και generic OAuth καταλήγουν στο `callbackURL`. Με το `oauthProviderClient`, η σελίδα σας δεν χρειάζεται κώδικα OAuth.
+
+Μια σύνδεση μπορεί να ολοκληρωθεί χωρίς συνεδρία: ένας λογαριασμός με ενεργό έλεγχο ταυτότητας δύο παραγόντων κρατιέται στο δεύτερο βήμα του, και ένα callback παρόχου καταλήγει τότε στο `callbackURL` με `twoFactorRedirect=true`. Αυτή η σελίδα είναι δική σας και δεν φέρει πλέον το υπογεγραμμένο query, οπότε το δεύτερο βήμα δεν μπορεί να το στείλει. Το plugin κρατά το αίτημα γι' αυτό: όταν ένα callback παρόχου ολοκληρώνεται χωρίς συνεδρία, το αίτημα με το οποίο επέστρεψε αποθηκεύεται σε υπογεγραμμένο cookie για δέκα λεπτά, και το επόμενο αίτημα αυτού του browser που δημιουργεί συνεδρία συνεχίζει την εξουσιοδότηση και διαγράφει το cookie. Ένα δεύτερο βήμα που ακολουθεί κωδικό πρόσβασης ή κωδικό στην ίδια τη σελίδα σύνδεσης φέρει `oauth_query` όπως κάθε άλλο αίτημα αυτής της σελίδας.
+
+```ts title="auth.ts"
+oauthProvider({
+  loginPage: "/sign-in", // [!code highlight]
+})
+```
+
+## Σελίδα συγκατάθεσης \[#consent-page]
+
+Για να ζητάτε από τους χρήστες να εγκρίνουν έναν client, ορίστε το `consentPage`. Ένας client με `skip_consent: true` παρακάμπτει αυτή τη σελίδα. Ένα αίτημα με `prompt=consent` την εμφανίζει ούτως ή άλλως. Οι εγκρίσεις συσκευών από το `oauthDeviceAuthorization()` και τα αιτήματα [CIBA (Client-Initiated Backchannel Authentication)](/docs/plugins/ciba) την εμφανίζουν πάντα.
+
+```ts title="auth.ts"
+oauthProvider({
+  consentPage: "/consent", // [!code highlight]
+})
+```
+
+Για να μπορείτε να εμπιστευτείτε το query συγκατάθεσης, επαληθεύστε το στον διακομιστή πριν αποδώσετε τη σελίδα. Το query περιέχει τα `client_id`, `scope` και, όταν ζητούνται, `claims`. Η παρακάτω βοηθητική συνάρτηση κρατά μόνο τις υπογεγραμμένες παραμέτρους, ώστε οι δικές σας παράμετροι σελίδας να μη χαλούν την υπογραφή. Διαβάζει το μυστικό του παρόχου από το `auth.$context`, οπότε εκτελείτε την μόνο στον διακομιστή.
+
+```ts title="consent-query.ts"
+import { verifyOAuthQueryParams } from "@entro314labs/entro-auth-oauth-provider";
+import { auth } from "@/lib/auth";
+
+export async function getVerifiedConsentQuery(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const signed = new Set(["sig", "ba_param", ...params.getAll("ba_param")]);
+  const query = new URLSearchParams(
+    [...params].filter(([key]) => signed.has(key)),
+  ).toString();
+  const { secret } = await auth.$context;
+  if (!(await verifyOAuthQueryParams(query, secret))) return null;
+  return new URLSearchParams(query);
+}
+```
+
+Αν η βοηθητική συνάρτηση επιστρέψει `null`, επιστρέψτε απόκριση σφάλματος. Ο έλεγχος απορρίπτει μόνο queries που άλλαξαν ή έχουν λήξει. Δεν αποδεικνύει ότι ο client υπάρχει, ότι ο χρήστης είναι συνδεδεμένος ή ότι τα scopes είναι έγκυρα.
+
+Για να δείξετε ποιος client ρωτά, φορτώστε τον με το υπογεγραμμένο `client_id`. Η κλήση πετά σφάλμα 401 χωρίς συνεδρία και σφάλμα 404 για άγνωστους ή απενεργοποιημένους clients.
+
+```ts title="consent-page.ts"
+const client = await auth.api.getOAuthClientPublic({
+  query: { client_id: query.get("client_id")! },
+  headers: request.headers,
+});
+```
+
+Για κάθε client που δεν δημιούργησε διαχειριστής, όποιος τον καταχώρισε επέλεξε το όνομα, το λογότυπο και τους συνδέσμους του. Αυτό περιλαμβάνει clients με δυναμική εγγραφή και clients [CIMD](/docs/plugins/cimd), καθώς και clients που δημιούργησε οποιοσδήποτε συνδεδεμένος χρήστης με το `createOAuthClient` όσο το [`clientPrivileges`](/docs/plugins/oauth-provider/clients#client-crud-privileges) δεν έχει οριστεί. Αντιμετωπίστε τα `client_name`, `logo_uri`, `client_uri`, `tos_uri` και `policy_uri` ως ισχυρισμούς του client για τον εαυτό του ([RFC 7591 §5](https://datatracker.ietf.org/doc/html/rfc7591#section-5)). Ένας client μπορεί να αντιγράψει το όνομα ή το λογότυπο μιας γνωστής εφαρμογής, οπότε κανένα από αυτά δεν αποδεικνύει ποιος είναι ο client.
+
+Στη σελίδα συγκατάθεσης:
+
+* Εμφανίστε τον host του υπογεγραμμένου `redirect_uri`, ώστε ο χρήστης να βλέπει πού πηγαίνει η απόκριση. Μια native εφαρμογή μπορεί να χρησιμοποιεί ένα private-use scheme όπως `com.example.app:/callback`, που δεν έχει host, οπότε για αυτά εμφανίστε ολόκληρο το URI.
+* Όταν το `client_id` είναι HTTPS URL, όπως σε έναν client CIMD, εμφανίστε επίσης τον host του. Ο χρήστης μπορεί τότε να ελέγξει ότι το αίτημα προέρχεται από την εφαρμογή που περιμένει ([CIMD draft-03 §10.6](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-10.6)).
+* Εμφανίστε τα `client_name` και `client_uri` ως κείμενο που παρείχε ο client, για παράδειγμα «Το Acme Notes δηλώνει ότι είναι το acme.example», και μην τα χρησιμοποιείτε για να επισημάνετε έναν client ως επαληθευμένο. Για έναν client CIMD, το `client_uri` πρέπει να έχει το ίδιο origin με το `client_id` μόνο όσο το `originBoundFields` το περιλαμβάνει. Ακόμη και τότε, το κοινό origin συνδέει τον σύνδεσμο με τον host του `client_id`, αλλά δεν εγγυάται ποιος τον διαχειρίζεται. Εμφανίστε σήμανση επαλήθευσης μόνο για clients που ελέγξατε εσείς οι ίδιοι, όπως όσους βρίσκονται στη δική σας λίστα επιτρεπόμενων.
+* Αποδώστε τα `client_uri`, `tos_uri` και `policy_uri` ως συνδέσμους μόνο όταν ξεκινούν με `https:`. Διαφορετικά, εμφανίστε την τιμή ως απλό κείμενο ή παραλείψτε την.
+* Μη βάζετε το `logo_uri` σε ετικέτα `<img>`. Το Entro Auth δεν ανακτά ούτε προωθεί μέσω proxy ποτέ το λογότυπο, και μια εικόνα που φορτώνεται απευθείας (hotlinked) επιτρέπει στον client να την αλλάξει μετά τον έλεγχο, να τη σερβίρει στον χρήστη διαφορετικά από ό,τι σε εσάς και να μαθαίνει πότε ο χρήστης ανοίγει τη σελίδα. Είτε παραλείψτε το λογότυπο είτε ανακτήστε το μόνοι σας και σερβίρετέ το από διακομιστή που εμπιστεύεστε. Η ανάκτηση χρησιμοποιεί URL που επέλεξε ο client, οπότε απορρίπτετε ιδιωτικές και εσωτερικές διευθύνσεις τη στιγμή που γίνεται η σύνδεση, μην ακολουθείτε ανακατευθύνσεις και περιορίστε το μέγεθος της απόκρισης. Ελέγξτε ότι το αποτέλεσμα είναι έγκυρη εικόνα που επιτρέπει η πολιτική ασφάλειας περιεχομένου (content security policy) σας. Το [CIMD draft-03 §10.9](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-10.9) το απαιτεί αυτό από έναν διακομιστή που εμφανίζει το λογότυπο ενός client CIMD.
+
+Έπειτα εμφανίστε τα ονόματα των ζητούμενων `scope` και `claims.userinfo` και καλέστε το `oauth2.consent` με την επιλογή του χρήστη.
+
+Οι εγκρίσεις συσκευών και τα αιτήματα CIBA δεν φέρουν `redirect_uri`. Για έναν client που δεν δημιούργησε διαχειριστής, η σελίδα δεν έχει τότε host να εμφανίσει δίπλα στο όνομα που επέλεξε ο client. Επισημάνετε αυτό το όνομα και το λογότυπο ως στοιχεία που παρείχε ο client, όχι ως την ταυτότητα του client. Τα queries των εγκρίσεων συσκευών και του CIBA φέρουν άλλα πεδία προς εμφάνιση:
+
+* Το query μιας έγκρισης συσκευής φέρει επίσης το `user_code`. Εμφανίστε το, ώστε ο χρήστης να ελέγξει ότι ταιριάζει με τον κωδικό στη συσκευή του.
+* Το query ενός αιτήματος CIBA φέρει το `binding_message` του client όταν ο client έστειλε ένα.
+* Και τα δύο queries φέρουν κάθε ζητούμενο `resource`, δηλαδή το API για το οποίο προορίζεται το token. Εμφανίστε το καθένα. Δείτε [Απαιτήσεις ασφάλειας για παραγωγή](/docs/plugins/device-authorization#production-security-requirements).
+
+<APIMethod path="/oauth2/consent" method="POST" requireSession>
+  ```ts
+  type oauth2Consent = {
+      /**
+       * Accept or deny the request.
+       */
+      accept: boolean
+      /**
+       * Space-separated accepted scopes, a subset of the requested ones. Defaults to all requested scopes.
+       */
+      scope?: string
+      /**
+       * Accepted OIDC claims request object. Defaults to all requested claims.
+       */
+      claims?: string | Record<string, unknown>
+      /**
+       * The reference the user chose, such as an organization ID. `postLogin.consentReferenceId` receives it as `consent.referenceId` and decides whether to accept it. Without that callback, accepting with it fails with `invalid_request`. A denied consent ignores it.
+       */
+      reference_id?: string
+      /**
+       * The signed query of the current page. The client plugin sends it for you.
+       */
+      oauth_query?: string
+  }
+  ```
+</APIMethod>
+
+Η απόκριση είναι `{ redirect: true, url }`. Από προεπιλογή, ο auth client στέλνει τον browser στο `url`. Αν καλείτε το endpoint με άλλον τρόπο, στείλτε τον browser στο `url` μόνοι σας.
+
+Με `accept: false`, ο χρήστης επιστρέφει στον client με `access_denied`, και κάθε συγκατάθεση που δόθηκε νωρίτερα μένει αμετάβλητη. Αυτή η ανακατεύθυνση γίνεται μόνο όσο ο client είναι ενεργοποιημένος και το `redirect_uri` είναι ακόμη έγκυρο γι' αυτόν. Αν ο client απενεργοποιήθηκε ή διαγράφηκε, ή αν το `redirect_uri` δεν περνά πλέον την επικύρωση redirect URI, το `url` δείχνει αντί γι' αυτό στη σελίδα σφάλματος του διακομιστή. Η επικύρωση αποτυγχάνει όταν το URI αφαιρέθηκε από την καταχώριση του client υπό την προεπιλεγμένη πολιτική ή όταν το `allowInsecureRedirectUri` ή το `validateRedirectUri` δεν το δέχεται πλέον. Όταν ο χρήστης απορρίπτει μια έγκριση συσκευής, επιστρέφει στη σελίδα επαλήθευσης της συσκευής αντί για τον client. Όταν ο χρήστης απορρίπτει ένα αίτημα CIBA, πηγαίνει στο `resultPage`. Και τα δύο URLs φέρουν `status=denied`. Για να αφαιρέσετε μια συγκατάθεση, δείτε [Διαχείριση συγκαταθέσεων](#manage-consents).
+
+### Αποθηκευμένη συγκατάθεση \[#stored-consent]
+
+Όταν ο χρήστης αποδέχεται, το Entro Auth αποθηκεύει μια συγκατάθεση για αυτόν τον χρήστη, τον client και την [αναφορά συγκατάθεσης](#post-login-screen). Μια αποθηκευμένη συγκατάθεση περιέχει τα scopes, τους πόρους και τα claims του UserInfo που ενέκρινε ο χρήστης για τον client και δεν ανακάλεσε. Κάθε αποδοχή την ενημερώνει:
+
+* Τα scopes και τα claims του UserInfo που αποδέχεται ο χρήστης προστίθενται.
+* Τα scopes και τα claims του UserInfo που πρόσφερε η σελίδα και ο χρήστης παρέλειψε αφαιρούνται.
+* Οι πόροι που ονομάζει το αίτημα προστίθενται. Η σελίδα δεν μπορεί να απορρίψει έναν πόρο.
+* Όλα τα υπόλοιπα παραμένουν, μαζί με όσα ενέκρινε ο χρήστης σε προηγούμενη σελίδα και δεν πρόσφερε αυτή η σελίδα.
+
+Ένας client δεν μπορεί να μικρύνει μια αποθηκευμένη συγκατάθεση ζητώντας λιγότερα. Για παράδειγμα, ο χρήστης εγκρίνει `openid offline_access` για μία συσκευή και μετά `openid` για μια δεύτερη συσκευή του ίδιου client. Η συγκατάθεση κρατά και τα δύο scopes. Μόνο ο χρήστης ανακαλεί πρόσβαση: απορρίπτοντας ένα scope ή claim που προσφέρει η σελίδα συγκατάθεσης, περιορίζοντας τη συγκατάθεση με το `updateOAuthConsent` ή διαγράφοντάς την. Δείτε [Διαχείριση συγκαταθέσεων](#manage-consents).
+
+Για ένα αίτημα εξουσιοδότησης, η σελίδα συγκατάθεσης εμφανίζεται ξανά μόνο όταν η αποθηκευμένη συγκατάθεση δεν το καλύπτει ή όταν το αίτημα στέλνει `prompt=consent`. Με `prompt=none`, ένα αίτημα που δεν καλύπτει η αποθηκευμένη συγκατάθεση λαμβάνει αντί γι' αυτό `consent_required`. Ένας client με `skip_consent` παρακάμπτει τη σελίδα, εκτός αν το αίτημα στέλνει `prompt=consent`. Οι εγκρίσεις συσκευών και οι εγκρίσεις CIBA από τον σύνδεσμο εμφανίζουν τη σελίδα κάθε φορά. Όταν δύο αποδοχές για τον ίδιο client και την ίδια αναφορά φτάνουν την ίδια στιγμή, η αποθηκευμένη συγκατάθεση κρατά ό,τι πρόσθεσε η καθεμία. Αν άλλες ενημερώσεις συνεχίζουν να αλλάζουν τη συγκατάθεση όσο μια αποδοχή ή το `updateOAuthConsent` την αποθηκεύει, το αίτημα αποτυγχάνει με `503` και `temporarily_unavailable` μετά από πέντε προσπάθειες. Δοκιμάστε το ξανά.
+
+## Οθόνη εγγραφής λογαριασμού \[#sign-up-account-screen]
+
+Για να στέλνετε τα αιτήματα `prompt=create` ([OpenID Connect Prompt Create](https://openid.net/specs/openid-connect-prompt-create-1_0.html)) σε ξεχωριστή σελίδα εγγραφής, ορίστε το `signup.page`. Χωρίς αυτό, το Entro Auth ανακατευθύνει στο `loginPage`.
+
+```ts title="auth.ts"
+oauthProvider({
+  signup: {
+    page: "/sign-up", // [!code highlight]
+  },
+})
+```
+
+Για να κρατάτε συνδεδεμένους χρήστες σε επιπλέον βήματα εγγραφής, προσθέστε το `shouldRedirect`. Λαμβάνει τα `headers`, `user`, `session`, `scopes` και `query`. Επιστρέψτε `true` για ανακατεύθυνση στο `page`, μια διαδρομή για ανακατεύθυνση εκεί ή `false` για να συνεχιστεί η ροή.
+
+```ts title="auth.ts"
+oauthProvider({
+  signup: {
+    page: "/sign-up",
+    shouldRedirect: async ({ user }) => { // [!code highlight]
+      return user.onboarded ? false : "/setup";
+    },
+  },
+})
+```
+
+Όταν ολοκληρωθεί η εγγραφή, καλέστε το `authClient.oauth2.continue({ created: true })`. Ο auth client στέλνει τότε τον browser στο επόμενο βήμα. Δείτε [Endpoint συνέχισης](#continue-endpoint).
+
+## Οθόνη επιλογής λογαριασμού \[#select-account-screen]
+
+Για να υποστηρίξετε το `prompt=select_account` ([OIDC Core §3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)), ορίστε το `selectAccount`. Το `shouldRedirect` λαμβάνει τα `headers`, `user`, `session`, `scopes` και `query`. Επιστρέφει `true` για ανακατεύθυνση στο `page`. Χωρίς `selectAccount.page`, αυτό το prompt επιστρέφει σφάλμα. Αυτό το παράδειγμα χρησιμοποιεί το [plugin multi-session](/docs/plugins/multi-session) και ρωτά κάθε φορά που είναι συνδεδεμένες περισσότερες από μία συνεδρίες:
+
+```ts title="auth.ts"
+oauthProvider({
+  selectAccount: {
+    page: "/select-account", // [!code highlight]
+    shouldRedirect: async ({ headers }) => { // [!code highlight]
+      const sessions = await auth.api.listDeviceSessions({ headers });
+      return sessions.length > 1;
+    },
+  },
+})
+```
+
+Αφού ο χρήστης επιλέξει λογαριασμό, συνεχίστε τη ροή:
+
+```ts title="select-account.ts"
+await authClient.multiSession.setActive({ sessionToken });
+await authClient.oauth2.continue({ selected: true });
+```
+
+## Οθόνη μετά τη σύνδεση \[#post-login-screen]
+
+Για να προσθέσετε ένα βήμα μετά τη σύνδεση και πριν από τη συγκατάθεση, όπως την επιλογή οργανισμού, ορίστε το `postLogin` με ένα `page` και αυτά τα callbacks:
+
+* Το `shouldRedirect` λαμβάνει τα `headers`, `user`, `session`, `scopes`, `query` και `isContinuation`. Επιστρέφει `true` για ανακατεύθυνση στο `page`.
+* Το `consentReferenceId` λαμβάνει τα `user`, `session`, `scopes`, `query` και, μόλις ο χρήστης αποδεχθεί, το `consent`. Μέχρι τότε, το `scopes` περιέχει τα ζητούμενα scopes. Μόλις ο χρήστης αποδεχθεί, περιέχει τα scopes που αποδέχθηκε. Το callback επιστρέφει την επιλογή του χρήστη, όπως ένα ID οργανισμού. Το Entro Auth αποθηκεύει τη συγκατάθεση χωριστά για κάθε αναφορά. Όταν το `consentReferenceId` επιστρέφει `undefined` ή κενό string, ισχύει η συγκατάθεση που δόθηκε χωρίς αναφορά.
+
+```ts title="auth.ts"
+oauthProvider({
+  postLogin: {
+    page: "/select-organization", // [!code highlight]
+    shouldRedirect: async ({ session, headers, isContinuation }) => { // [!code highlight]
+      const orgs = await auth.api.listOrganizations({ headers });
+      if (!orgs.some((org) => org.id === session.activeOrganizationId)) {
+        return true;
+      }
+      return !isContinuation && orgs.length > 1;
+    },
+    consentReferenceId: ({ session }) => // [!code highlight]
+      session.activeOrganizationId as string | undefined,
+  },
+})
+```
+
+Όταν ο χρήστης επιστρέφει από τη σελίδα σας, το `shouldRedirect` εκτελείται ξανά με `isContinuation: true`. Ρωτήστε τους χρήστες με πολλούς οργανισμούς σε κάθε νέα εξουσιοδότηση. Στη συνέχιση, επιστρέψτε `false` μόλις ο ενεργός οργανισμός είναι ένας στον οποίο ανήκει ο χρήστης. Το `isContinuation` δεν αποδεικνύει ότι έγινε επιλογή, οπότε ελέγχετε πάντα τη συνεδρία.
+
+```ts title="select-organization.ts"
+await authClient.organization.setActive({ organizationId });
+await authClient.oauth2.continue({ postLogin: true });
+```
+
+Οι εγκρίσεις συσκευών από το `oauthDeviceAuthorization()` και τα αιτήματα CIBA που εγκρίνονται στις σελίδες του παρόχου εκτελούν επίσης αυτό το βήμα. Τα tokens για αυτά τα αιτήματα φέρουν το `referenceId` που επιλέγει αυτό το βήμα. Το [`completeCibaRequest`](/docs/plugins/ciba#decide-from-your-own-app) παρακάμπτει αυτό το βήμα. Τα tokens για αιτήματα που εγκρίνει δεν φέρουν `referenceId`.
+
+Αν ορισμένα scopes χρειάζονται αναφορά, πετάξτε ένα `APIError` από το `consentReferenceId` όταν δεν έχει οριστεί καμία. Το Entro Auth δεν το ελέγχει αυτό για εσάς. Για το πώς οι αναφορές φτάνουν στα claims των tokens, δείτε [Οργανισμοί](/docs/plugins/oauth-provider/clients#organizations) και [Claim αναφοράς συγκατάθεσης](/docs/plugins/oauth-provider/tokens#consent-reference-claim).
+
+### Οργανισμός από το αίτημα ή τη σελίδα συγκατάθεσης \[#organization-from-the-request-or-the-consent-page]
+
+Ένας client μπορεί να ονομάσει τον οργανισμό που χρειάζεται στο αίτημα εξουσιοδότησής του, όπως `organization=org_123`, και το `consentReferenceId` τον διαβάζει από το `query`. Η σελίδα συγκατάθεσής σας μπορεί αντί γι' αυτό να αφήσει τον χρήστη να επιλέξει έναν και να τον στείλει ως `reference_id` στο `/oauth2/consent`. Το `consentReferenceId` λαμβάνει αυτή την επιλογή ως `consent.referenceId`. Καμία από τις δύο τιμές δεν προέρχεται από τον διακομιστή σας, οπότε ελέγξτε ότι ο χρήστης ανήκει στον οργανισμό πριν την επιστρέψετε.
+
+Το `consent` ορίζεται μόνο όταν ο χρήστης αποδέχεται. Μέχρι τότε, επιστρέφετε `undefined` όσο δεν είναι γνωστός κανένας οργανισμός. Η σελίδα συγκατάθεσης μπορεί τότε να ρωτήσει.
+
+Ένα αίτημα εξουσιοδότησης από client με `skip_consent` δεν περνά από σελίδα συγκατάθεσης, εκτός αν στέλνει `prompt=consent`. Όταν ένα τέτοιο αίτημα δεν ονομάζει οργανισμό, απορρίψτε το με `invalid_request`.
+
+Ένα αίτημα μπορεί να φέρει μια προσαρμοσμένη παράμετρο όπως το `organization` περισσότερες από μία φορές. Απορρίψτε ένα αίτημα του οποίου οι οργανισμοί διαφέρουν μεταξύ τους.
+
+```ts title="auth.ts"
+// Clients created with `skip_consent` skip the consent page on authorization requests.
+const skipConsentClientIds = new Set(["internal-dashboard"]);
+
+oauthProvider({
+  scopes: ["openid", "profile", "email", "read:organization"],
+  postLogin: {
+    page: "/select-organization",
+    shouldRedirect: () => false, // the consent page asks instead
+    consentReferenceId: async ({ user, scopes, query, consent }) => {
+      if (!scopes.includes("read:organization")) return undefined;
+
+      // The request and the consent page must agree on one organization.
+      const named = new Set(
+        [...query.getAll("organization"), consent?.referenceId].filter(Boolean),
+      );
+      if (named.size > 1) {
+        throw new APIError("BAD_REQUEST", { error: "invalid_request" });
+      }
+      const [organizationId] = named;
+      const skipsConsent = skipConsentClientIds.has(query.get("client_id") ?? "");
+      // Not chosen yet: let the consent page ask.
+      if (!organizationId && !consent && !skipsConsent) return undefined;
+
+      // A `skip_consent` client, or a user who accepted without picking, named none.
+      if (!organizationId) {
+        throw new APIError("BAD_REQUEST", { error: "invalid_request" });
+      }
+      // `isMember` stands for your own membership lookup.
+      if (!(await isMember(user.id, organizationId))) {
+        throw new APIError("FORBIDDEN", { error: "access_denied" });
+      }
+      return organizationId;
+    },
+  },
+})
+```
+
+Η σελίδα συγκατάθεσής σας πρέπει να εμφανίζει τον οργανισμό που εγκρίνεται: αυτόν που ονομάζει το αίτημα ή αυτόν που επιλέγει ο χρήστης. Στείλτε την επιλογή του χρήστη ως `reference_id`:
+
+```ts title="consent-page.ts"
+await authClient.oauth2.consent({
+  accept: true,
+  reference_id: pickedOrganizationId, // the organization the user picked
+});
+```
+
+## Endpoint συνέχισης \[#continue-endpoint]
+
+Για να συνεχίσετε την εξουσιοδότηση από μια σελίδα λογαριασμού, καλέστε αυτό το endpoint με τη σημαία (flag) που αντιστοιχεί στη σελίδα. Το Entro Auth εκτελεί ξανά τα βήματα του authorize και απαντά με `{ redirect: true, url }`. Το `url` μπορεί να είναι άλλη σελίδα λογαριασμού, η σελίδα συγκατάθεσης ή το `redirect_uri` του client. Από προεπιλογή, ο auth client στέλνει τον browser εκεί. Η επιλογή λογαριασμού δεν εκτελείται ξανά: εκτελείται μόνο στο ίδιο το αίτημα προς το `/oauth2/authorize`.
+
+Χωρίς σημαία ή χωρίς το υπογεγραμμένο query, η κλήση επιστρέφει σφάλμα 400 `invalid_request`. Καλέστε το από τη σελίδα στην οποία ανακατεύθυνε το Entro Auth, όπου το URL φέρει ακόμη το υπογεγραμμένο query. Χωρίς το `oauthProviderClient`, στείλτε αυτό το query ως `oauth_query`.
+
+<APIMethod path="/oauth2/continue" method="POST" requireSession>
+  ```ts
+  type oauth2Continue = {
+      /**
+       * Confirms an account was selected on the select account page.
+       */
+      selected?: boolean
+      /**
+       * Confirms an account was registered on the sign-up page.
+       */
+      created?: boolean
+      /**
+       * Resumes after the post login page. `postLogin.shouldRedirect` runs again with `isContinuation: true`.
+       */
+      postLogin?: boolean
+      /**
+       * The signed query of the current page. The client plugin sends it for you.
+       */
+      oauth_query?: string
+  }
+  ```
+</APIMethod>
+
+## Διαχείριση συγκαταθέσεων \[#manage-consents]
+
+Για να επιτρέψετε στους χρήστες να βλέπουν και να αλλάζουν τις συγκαταθέσεις τους, χρησιμοποιήστε αυτά τα endpoints. Καθένα απαιτεί συνεδρία και επιστρέφει ή αλλάζει μόνο τις συγκαταθέσεις του συνδεδεμένου χρήστη.
+
+| Μέθοδος διακομιστή   | Διαδρομή                 | Μέθοδος | Είσοδος                           |
+| -------------------- | ------------------------ | ------- | --------------------------------- |
+| `getOAuthConsent`    | `/oauth2/get-consent`    | `GET`   | παράμετρος query `id`             |
+| `getOAuthConsents`   | `/oauth2/get-consents`   | `GET`   | καμία                             |
+| `updateOAuthConsent` | `/oauth2/update-consent` | `POST`  | σώμα `{ id, update: { scopes } }` |
+| `deleteOAuthConsent` | `/oauth2/delete-consent` | `POST`  | σώμα `{ id }`                     |
+
+Δύο πρώτες αποδοχές την ίδια στιγμή μπορεί να αποθηκεύσουν η καθεμία μια γραμμή για τον ίδιο client και την ίδια αναφορά συγκατάθεσης. Αυτά τα endpoints αντιμετωπίζουν τέτοιες γραμμές ως μία συγκατάθεση. Το `getOAuthConsents` τις παραθέτει μία φορά. Τα `getOAuthConsent` και `updateOAuthConsent` επιστρέφουν την παλαιότερη γραμμή με τα scopes, τους πόρους και τα claims του UserInfo όλων τους, οπότε το `id` της μπορεί να διαφέρει από αυτό που στείλατε. Το `deleteOAuthConsent` τις διαγράφει όλες.
+
+Το `updateOAuthConsent` αντικαθιστά τα scopes της συγκατάθεσης με αυτά που στέλνετε, τα οποία πρέπει να επιτρέπονται για τον client. Ένα μεταγενέστερο αίτημα για scope που αφαιρέθηκε εμφανίζει ξανά τη σελίδα συγκατάθεσης. Ο περιορισμός δεν ανακαλεί tokens που έχουν ήδη εκδοθεί: κρατούν τα scopes τους μέχρι να λήξουν ή να ανακληθούν. Για να ανακαλέσετε τα tokens που εκδόθηκαν υπό μια συγκατάθεση, διαγράψτε την.
+
+Η διαγραφή μιας συγκατάθεσης ανακαλεί τα refresh tokens και τα αδιαφανή access tokens που εκδόθηκαν υπό αυτήν. Τα JWT access tokens παραμένουν έγκυρα μέχρι να λήξουν, εκτός αν τα ανακαλεί το [`revocableJwtAccessTokens`](/docs/plugins/oauth-provider/tokens#revoke-the-access-tokens-of-a-grant). Τα tokens που έχει ο χρήστης για τον ίδιο client υπό άλλη αναφορά συγκατάθεσης παραμένουν έγκυρα. Δείτε [Ανάκληση tokens μέσω συγκατάθεσης](/docs/plugins/oauth-provider/tokens#revoke-tokens-with-a-consent).
+
+Αφού ο χρήστης διαγράψει μια συγκατάθεση, το επόμενο αίτημα εξουσιοδότησης του client υπό αυτή την αναφορά συγκατάθεσης εμφανίζει ξανά τη σελίδα συγκατάθεσης. Με `prompt=none`, λαμβάνει αντί γι' αυτό `consent_required`. Σε έναν client με `skip_consent` δεν ζητείται συγκατάθεση, οπότε μπορεί ακόμη να λαμβάνει νέα tokens. Για να σταματήσετε έναν τέτοιο client, απενεργοποιήστε τον ή διαγράψτε τον.
+
+Ένα εκκρεμές authorization code ακολουθεί τη συγκατάθεση. Το ίδιο ισχύει για ένα εγκεκριμένο [device code](/docs/plugins/device-authorization#approve-the-device) και για ένα αίτημα [CIBA](/docs/plugins/ciba#approvals-follow-the-consent) που ο χρήστης ενέκρινε από τον σύνδεσμο. Η εξαργύρωσή τους χρειάζεται μια αποθηκευμένη συγκατάθεση για τον χρήστη, τον client και την αναφορά συγκατάθεσής τους, που να καλύπτει ακόμη τα scopes και τους πόρους τους. Για ένα authorization code, η συγκατάθεση πρέπει επίσης να καλύπτει τα claims του UserInfo του. Μόλις ο χρήστης διαγράψει τη συγκατάθεση ή την περιορίσει κάτω από ό,τι εγκρίθηκε, η εξαργύρωση αποτυγχάνει με `invalid_grant`. Μια μεταγενέστερη έγκριση για τον ίδιο client και την ίδια αναφορά συγκατάθεσης [προστίθεται στη συγκατάθεση](#stored-consent), οπότε αφήνει τον κωδικό έγκυρο. Αν ο χρήστης απορρίψει ένα από τα scopes ή τα claims του κωδικού σε εκείνη τη μεταγενέστερη σελίδα συγκατάθεσης, η συγκατάθεση δεν καλύπτει πλέον τον κωδικό και η εξαργύρωσή του αποτυγχάνει με τον ίδιο τρόπο.
+
+Αν ο χρήστης διαγράψει τη συγκατάθεση και μετά εγκρίνει ξανά την ίδια πρόσβαση για τον ίδιο client και την ίδια αναφορά συγκατάθεσης, ο κωδικός είναι ξανά έγκυρος. Η εξαργύρωση παρακάμπτει αυτόν τον έλεγχο όσο ο client είναι ρυθμισμένος με `skip_consent`, ακόμη κι αν υπάρχει αποθηκευμένη συγκατάθεση. Μια εξαργύρωση που πέρασε αυτόν τον έλεγχο λίγο πριν διαγραφεί η συγκατάθεση μπορεί να ολοκληρωθεί, και τα tokens που εκδίδει παραμένουν έγκυρα. Ένα αίτημα CIBA που εγκρίθηκε με το [`completeCibaRequest`](/docs/plugins/ciba#decide-from-your-own-app) δεν αποθηκεύει συγκατάθεση, οπότε δεν ελέγχεται.
+
+```ts title="consents.ts"
+const { error } = await authClient.oauth2.updateConsent({
+  id: consentId,
+  update: { scopes: ["openid", "profile"] },
+});
+
+if (error) {
+  // A scope the client is not allowed to use returns a 400 invalid_request error.
+}
+```

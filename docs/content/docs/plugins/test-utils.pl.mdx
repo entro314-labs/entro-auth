@@ -1,0 +1,378 @@
+---
+icon: pluginsTestUtils
+title: Narzędzia testowe
+description: Narzędzia do testów integracyjnych i E2E
+---
+
+Wtyczka Test Utils udostępnia funkcje pomocnicze do pisania testów integracyjnych i E2E dla Entro Auth. Zawiera fabryki, funkcje pomocnicze bazy danych i uwierzytelniania oraz przechwytywanie kodów OTP.
+
+<Callout type="warn">
+  Ta wtyczka jest przeznaczona wyłącznie do środowisk testowych. Nie dodaje publicznych tras, ale udostępnia uprzywilejowane funkcje pomocnicze w `ctx.test`. Najlepiej nie umieszczaj jej w produkcyjnej konfiguracji auth.
+</Callout>
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do testowej konfiguracji auth \[#add-the-plugin-to-a-test-only-auth-config]
+
+    ```ts title="auth.test.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { testUtils } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        plugins: [
+            testUtils() // [!code highlight]
+        ]
+    })
+    ```
+
+    Gdy trzymasz `testUtils()` w osobnej instancji auth używanej tylko w testach, zachowujesz inferencję typów dla `ctx.test` i nie dodajesz wtyczki do produkcyjnej konfiguracji auth.
+  </Step>
+
+  <Step>
+    ### Korzystaj z funkcji pomocniczych przez kontekst \[#access-test-helpers-via-context]
+
+    ```ts title="test-setup.ts"
+    const ctx = await auth.$context
+    const test = ctx.test
+    ```
+  </Step>
+</Steps>
+
+## Czy mogę użyć tej wtyczki na produkcji? \[#can-i-include-this-in-production]
+
+`testUtils()` nie rejestruje tras HTTP ani endpointów API. Samo dodanie jej do `plugins` nie tworzy publicznej drogi obejścia uwierzytelniania.
+
+Mimo to dodaje w `ctx.test` uprzywilejowane funkcje pomocnicze po stronie serwera. Mogą one tworzyć sesje, zapisywać użytkowników i organizacje oraz usuwać rekordy bezpośrednio przez kontekst auth. Gdy włączysz `captureOTP: true`, wtyczka instaluje też hook weryfikacji i przechowuje kody OTP w pamięci, aby można je było później odczytać.
+
+Dlatego zalecamy, aby nie umieszczać `testUtils` w produkcyjnej konfiguracji auth, tylko dodawać ją w osobnej instancji auth używanej w testach, takiej jak `auth.test.ts` lub dedykowana fabryka auth dla testów. Funkcje pomocnicze są wtedy dostępne w testach, ale nie trafiają do kontekstu serwera produkcyjnego.
+
+### Zastrzeżenie dotyczące TypeScriptu \[#typescript-caveat]
+
+Entro Auth najlepiej wyprowadza typy funkcji pomocniczych wtyczek ze statycznie zdefiniowanych tablic wtyczek. Jeśli warunkowo rozwijasz `testUtils()` w `plugins`, TypeScript może przestać poprawnie wyprowadzać typ `ctx.test`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { testUtils } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        ...(process.env.NODE_ENV === "test"
+            ? [testUtils()]
+            : [])
+    ]
+})
+```
+
+Jeśli dołączasz `testUtils()` bezwarunkowo, aby zachować statyczną inferencję typów, traktuj to jako kompromis na rzecz wygody, a nie zalecane ustawienie domyślne. Wtyczka nadal nie udostępnia publicznych tras, ale unikaj używania `ctx.test` w ścieżkach kodu produkcyjnego.
+
+## Użycie \[#usage]
+
+### Fabryki \[#factories]
+
+Fabryki tworzą obiekty bez zapisywania ich w bazie danych. Używaj ich do generowania danych testowych z rozsądnymi wartościami domyślnymi.
+
+#### createUser \[#createuser]
+
+Tworzy obiekt użytkownika z wartościami domyślnymi, które możesz nadpisać.
+
+```ts
+// Create user with defaults
+const user = test.createUser()
+// { id: "...", email: "user-xxx@example.com", name: "Test User", emailVerified: true, ... }
+
+// Create user with overrides
+const user = test.createUser({
+    email: "alice@example.com",
+    name: "Alice",
+    emailVerified: false
+})
+```
+
+#### createOrganization \[#createorganization]
+
+Tworzy obiekt organizacji. Dostępne tylko wtedy, gdy zainstalowana jest wtyczka organization.
+
+```ts
+const org = test.createOrganization({
+    name: "Acme Corp",
+    slug: "acme-corp"
+})
+```
+
+### Funkcje pomocnicze bazy danych \[#database-helpers]
+
+Funkcje pomocnicze bazy danych zapisują dane testowe w bazie danych i z niej je usuwają.
+
+#### saveUser \[#saveuser]
+
+Zapisuje użytkownika w bazie danych.
+
+```ts
+const user = test.createUser({ email: "test@example.com" })
+const savedUser = await test.saveUser(user)
+```
+
+#### deleteUser \[#deleteuser]
+
+Usuwa użytkownika z bazy danych.
+
+```ts
+await test.deleteUser(user.id)
+```
+
+#### saveOrganization \[#saveorganization]
+
+Zapisuje organizację w bazie danych. Dostępne tylko z wtyczką organization.
+
+```ts
+const org = test.createOrganization({ name: "Test Org" })
+const savedOrg = await test.saveOrganization(org)
+```
+
+#### deleteOrganization \[#deleteorganization]
+
+Usuwa organizację z bazy danych. Dostępne tylko z wtyczką organization.
+
+```ts
+await test.deleteOrganization(org.id)
+```
+
+#### addMember \[#addmember]
+
+Dodaje użytkownika jako członka organizacji. Dostępne tylko z wtyczką organization.
+
+```ts
+const member = await test.addMember({
+    userId: user.id,
+    organizationId: org.id,
+    role: "admin"
+})
+```
+
+### Funkcje pomocnicze uwierzytelniania \[#auth-helpers]
+
+Funkcje pomocnicze uwierzytelniania tworzą uwierzytelnione sesje do testowania chronionych tras.
+
+Wszystkie trzy funkcje przyjmują opcjonalny obiekt `session` z polami skonfigurowanymi przez `session.additionalFields` lub schemat sesji wtyczki. Podane wartości nadpisują wartości domyślne; pominięte pola zachowują wartości domyślne. Standardowe pola sesji, takie jak `id`, `userId`, `token` i znaczniki czasu, są ignorowane.
+
+#### login \[#login]
+
+Tworzy sesję dla użytkownika i zwraca szczegóły sesji, nagłówki, pliki cookie i token.
+
+```ts
+const { session, user, headers, cookies, token } = await test.login({
+    userId: user.id,
+    session: { providerToken: "test-token" } // optional additional fields
+})
+
+// session - The session object with userId, token, etc.
+// user - The user object
+// headers - Headers object with session cookie (for fetch/Request)
+// cookies - Cookie array (for Playwright/Puppeteer)
+// token - The session token string
+```
+
+#### getAuthHeaders \[#getauthheaders]
+
+Zwraca obiekt `Headers` z ustawionym plikiem cookie sesji. Przydaje się do wysyłania uwierzytelnionych żądań.
+
+```ts
+const headers = await test.getAuthHeaders({ userId: user.id })
+
+// Use with auth API
+const session = await auth.api.getSession({ headers })
+
+// Use with fetch
+const response = await fetch("/api/protected", { headers })
+```
+
+#### getCookies \[#getcookies]
+
+Zwraca tablicę obiektów plików cookie zgodnych z narzędziami do testowania w przeglądarce, takimi jak Playwright i Puppeteer.
+
+```ts
+const cookies = await test.getCookies({
+    userId: user.id,
+    domain: "localhost" // optional, defaults to baseURL domain
+})
+
+// Playwright example
+await context.addCookies(cookies)
+
+// Puppeteer example
+for (const cookie of cookies) {
+    await page.setCookie(cookie)
+}
+```
+
+Każdy obiekt pliku cookie zawiera:
+
+* `name` - nazwa pliku cookie (np. „entro-auth.session_token”)
+* `value` - wartość pliku cookie
+* `domain` - domena pliku cookie
+* `path` - ścieżka pliku cookie (domyślnie „/”)
+* `httpOnly` - czy plik cookie jest HTTP-only
+* `secure` - czy plik cookie wymaga HTTPS
+* `sameSite` - atrybut SameSite („Lax”, „Strict” lub „None”)
+
+### Przechwytywanie OTP \[#otp-capture]
+
+Gdy ustawisz `captureOTP: true`, wtyczka pasywnie przechwytuje kody OTP w chwili ich tworzenia. Dzięki temu możesz odczytywać kody OTP w testach bez mockowania wysyłki e-maili lub SMS-ów.
+
+<Callout>
+  Przechwytywanie OTP jest pasywne: nie blokuje wysyłania kodów OTP przez skonfigurowaną funkcję `sendVerificationOTP`. Po prostu przechowuje kopię, którą możesz odczytać w teście.
+</Callout>
+
+```ts title="auth.test.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { testUtils, emailOTP } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        testUtils({ captureOTP: true }), // [!code highlight]
+        emailOTP({
+            async sendVerificationOTP({ email, otp }) {
+                // Your email sending logic
+            }
+        })
+    ]
+})
+```
+
+#### getOTP \[#getotp]
+
+Zwraca przechwycony kod OTP według identyfikatora (adresu e-mail lub numeru telefonu).
+
+```ts
+// Send OTP
+await auth.api.sendVerificationOTP({
+    body: { email: "user@example.com", type: "sign-in" }
+})
+
+// Retrieve captured OTP
+const otp = test.getOTP("user@example.com")
+// "123456"
+```
+
+## Opcje \[#options]
+
+| Opcja        | Typ       | Domyślnie | Opis                                                            |
+| ------------ | --------- | --------- | --------------------------------------------------------------- |
+| `captureOTP` | `boolean` | `false`   | Włącza przechwytywanie OTP do testowania przepływów weryfikacji |
+
+## Przykłady \[#examples]
+
+### Test integracyjny (Vitest) \[#integration-test-vitest]
+
+```ts
+import { describe, it, expect, beforeAll } from "vitest"
+import { auth } from "./auth"
+import type { TestHelpers } from "@entro314labs/entro-auth/plugins"
+
+describe("protected route", () => {
+    let test: TestHelpers
+
+    beforeAll(async () => {
+        const ctx = await auth.$context
+        test = ctx.test
+    })
+
+    it("should return user data for authenticated request", async () => {
+        // Setup
+        const user = test.createUser({ email: "test@example.com" })
+        await test.saveUser(user)
+
+        // Get authenticated headers
+        const headers = await test.getAuthHeaders({ userId: user.id })
+
+        // Test authenticated request
+        const session = await auth.api.getSession({ headers })
+        expect(session?.user.id).toBe(user.id)
+
+        // Cleanup
+        await test.deleteUser(user.id)
+    })
+})
+```
+
+### Test E2E (Playwright) \[#e2e-test-playwright]
+
+```ts
+import { test, expect } from "@playwright/test"
+import { auth } from "./auth"
+
+test("dashboard shows user name", async ({ context, page }) => {
+    const ctx = await auth.$context
+    const testUtils = ctx.test
+
+    // Create and save user
+    const user = testUtils.createUser({
+        email: "e2e@example.com",
+        name: "E2E User"
+    })
+    await testUtils.saveUser(user)
+
+    // Get cookies and inject into browser
+    const cookies = await testUtils.getCookies({
+        userId: user.id,
+        domain: "localhost"
+    })
+    await context.addCookies(cookies)
+
+    // Navigate to protected page
+    await page.goto("/dashboard")
+
+    // Assert user name is visible
+    await expect(page.getByText("E2E User")).toBeVisible()
+
+    // Cleanup
+    await testUtils.deleteUser(user.id)
+})
+```
+
+### Test weryfikacji OTP \[#otp-verification-test]
+
+```ts
+import { describe, it, expect, beforeAll, beforeEach } from "vitest"
+import { auth } from "./auth"
+import type { TestHelpers } from "@entro314labs/entro-auth/plugins"
+
+describe("OTP verification", () => {
+    let test: TestHelpers
+
+    beforeAll(async () => {
+        const ctx = await auth.$context
+        test = ctx.test
+    })
+
+    beforeEach(() => {
+        test.clearOTPs()
+    })
+
+    it("should verify email with captured OTP", async () => {
+        const email = "otp-test@example.com"
+        const user = test.createUser({ email, emailVerified: false })
+        await test.saveUser(user)
+
+        // Request OTP
+        await auth.api.sendVerificationOTP({
+            body: { email, type: "email-verification" }
+        })
+
+        // Get captured OTP
+        const otp = test.getOTP(email)
+        expect(otp).toBeDefined()
+
+        // Verify email
+        await auth.api.verifyEmail({
+            body: { email, otp }
+        })
+
+        // Cleanup
+        await test.deleteUser(user.id)
+    })
+})
+```

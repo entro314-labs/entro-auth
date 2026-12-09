@@ -1,0 +1,366 @@
+---
+icon: pluginsSSO
+sidebarTitle: "SSO"
+title: Single Sign-On (SSO)
+description: Συνδέστε κάθε οργανισμό με τον δικό του πάροχο ταυτότητας OIDC ή SAML 2.0.
+---
+
+Το plugin SSO επιτρέπει στους χρήστες σας να συνδέονται μέσω παρόχων ταυτότητας που καταχωρίζετε εσείς ή οι πελάτες σας κατά την εκτέλεση, μέσω [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html) ή [SAML 2.0](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf). Κάθε καταχωρισμένη σύνδεση είναι μία γραμμή στον πίνακα `ssoProvider`. Μπορείτε επίσης να [ορίσετε συνδέσεις στον κώδικα](#configure-providers-in-code).
+
+Για ένα σταθερό σύνολο παρόχων που ρυθμίζονται στον κώδικα, χρησιμοποιήστε το [Generic OAuth](/docs/plugins/generic-oauth) ή τους [παρόχους κοινωνικών δικτύων](/docs/concepts/oauth). Για να επιτρέψετε σε άλλες εφαρμογές να συνδέονται μέσω της δικής σας, χρησιμοποιήστε το [OAuth Provider](/docs/plugins/oauth-provider).
+
+<Callout>
+  Το SSO με αυτοεξυπηρέτηση, όπου οι πελάτες ρυθμίζουν οι ίδιοι τη σύνδεσή τους μέσω ενός συνδέσμου onboarding, είναι διαθέσιμο με το [Entro Auth Infrastructure](https://dash.auth.entro314.com/sign-in). Για άλλες ανάγκες enterprise, [επικοινωνήστε μαζί μας](/enterprise).
+</Callout>
+
+## Δυνατότητες \[#features]
+
+* [OIDC discovery](/docs/plugins/sso/oidc#oidc-discovery) των endpoints του παρόχου
+* Έλεγχος ταυτότητας στο token endpoint με [`private_key_jwt`](/docs/plugins/sso/oidc#token-endpoint-authentication)
+* Σύνδεση SAML 2.0 [SP-initiated](/docs/plugins/sso/saml#register-a-saml-provider) και [IdP-initiated](/docs/plugins/sso/saml#idp-initiated-sso)
+* [Επικύρωση αποκρίσεων SAML](/docs/plugins/sso/saml-security): υπογραφές, αλγόριθμοι, χρονοσημάνσεις, audience και επανάληψη (replay)
+* SAML [Single Logout](/docs/plugins/sso/saml#single-logout)
+* [Επίλυση χρηστών](/docs/plugins/sso/provisioning#resolve-sso-users) και provisioning
+* [Provisioning οργανισμών](/docs/plugins/sso/provisioning#organization-provisioning)
+* [Επαλήθευση domain](/docs/plugins/sso/domain-verification#enable-domain-verification) μέσω DNS
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Εγκατάσταση του plugin \[#install-the-plugin]
+
+    ```package-install
+    @entro314labs/entro-auth-sso
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον διακομιστή \[#add-the-plugin-to-the-server]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { sso } from "@entro314labs/entro-auth-sso"; // [!code highlight]
+
+    export const auth = entroAuth({
+      plugins: [
+        sso(), // [!code highlight]
+      ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations \[#migrate-the-database]
+
+    Εκτελέστε το migration ή δημιουργήστε το σχήμα για να προσθέσετε στη βάση δεδομένων τα απαραίτητα πεδία και πίνακες.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Δείτε την ενότητα [Σχήμα](/docs/plugins/sso/reference#schema) για να προσθέσετε τα πεδία χειροκίνητα.
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
+
+    Το `ssoClient()` δέχεται τις ίδιες επιλογές `domainVerification` και `schema.ssoProvider.additionalFields` με το plugin του διακομιστή, ώστε οι τύποι του client να ταιριάζουν.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { ssoClient } from "@entro314labs/entro-auth-sso/client"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+      plugins: [
+        ssoClient(), // [!code highlight]
+      ],
+    });
+    ```
+  </Step>
+</Steps>
+
+## Καταχώριση παρόχου \[#register-a-provider]
+
+Από προεπιλογή, κάθε συνδεδεμένος χρήστης μπορεί να καταχωρίσει έως 10 παρόχους. Πριν κάνετε deployment, αποφασίστε ποιος θα καταχωρίζει παρόχους:
+
+| Ποιος καταχωρίζει παρόχους                       | Ρύθμιση                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Μόνο οι διαχειριστές σας                         | Ορίστε το `providersLimit` σε μια συνάρτηση που επιστρέφει `0` για όλους τους υπόλοιπους. Οι κάτοχοι και οι διαχειριστές ενός οργανισμού μπορούν και πάλι να ενημερώνουν τους συνδεδεμένους παρόχους του, μαζί με το `domain` τους· αποκλείστε το αυτό με το [`guardProviderMutation`](/docs/plugins/sso/reference#plugin-options). |
+| Οι πελάτες σας, ο καθένας για το δικό του domain | Ενεργοποιήστε την [επαλήθευση domain](/docs/plugins/sso/domain-verification). Τότε ένας πάροχος δεν μπορεί να συνδέσει κανέναν μέχρι να αποδειχθεί το domain του μέσω DNS.                                                                                                                                                          |
+| Κανείς κατά την εκτέλεση                         | Ορίστε `providersLimit: 0` και ορίστε τους παρόχους στο [`defaultSSO`](#configure-providers-in-code). Για να συνδέονται υπάρχοντες χρήστες με βάση το email, ενεργοποιήστε επίσης την επαλήθευση domain.                                                                                                                            |
+
+Ως συνάρτηση, το `providersLimit` λαμβάνει τον συνδεδεμένο χρήστη και επιστρέφει τον αριθμό των παρόχων που μπορεί να καταχωρίσει αυτός ο χρήστης. Ένα όριο `0` απορρίπτει τις καταχωρίσεις του χρήστη με 403.
+
+```ts title="auth.ts"
+sso({
+  providersLimit: async (user) => ((await isAdmin(user.id)) ? 10 : 0), // your check
+})
+```
+
+Για να καταχωρίσετε έναν πάροχο, καλέστε το `authClient.sso.register`. Καλεί το `POST /sso/register` και δημιουργεί έναν πάροχο που ανήκει στον συνδεδεμένο χρήστη. Στον διακομιστή, καλέστε το `auth.api.registerSSOProvider` με τις κεφαλίδες του αιτήματος. Κάθε καταχώριση χρειάζεται:
+
+* `providerId`: μοναδικό. Τα IDs των ενσωματωμένων παρόχων, των παρόχων κοινωνικών δικτύων που έχετε ρυθμίσει, των καταχωρίσεων του `account.accountLinking.trustedProviders` και των καταχωρίσεων του `defaultSSO` απορρίπτονται με 422.
+* `issuer`: το issuer URL του IdP για OIDC ή το SP entity ID σας για SAML.
+* `domain`: ένα σκέτο email domain, όπως `example.com`. Χωρίστε πολλά domains με κόμματα.
+* `oidcConfig`, `samlConfig` ή και τα δύο.
+
+Για να καταχωρίσετε έναν πάροχο OIDC που χρησιμοποιεί discovery, προσθέστε πρώτα το origin του IdP στο `trustedOrigins`. Η καταχώριση ανακτά το έγγραφο discovery του IdP και αποτυγχάνει με `discovery_untrusted_origin` όταν λείπει το origin. Το `trustedOrigins` ισχύει για ολόκληρη την εφαρμογή, οπότε προσθέστε μόνο origins IdP που έχετε ελέγξει. Με `skipDiscovery: true` και όλα τα endpoints ορισμένα στο `oidcConfig`, η καταχώριση δεν ανακτά τίποτα. Δείτε τα [Αξιόπιστα origins](/docs/plugins/sso/oidc#trusted-origins).
+
+Η απόκριση περιλαμβάνει το `redirectURI` και, όταν η επαλήθευση domain είναι ενεργή, το `domainVerificationToken`.
+
+```ts title="register-provider.ts"
+import { authClient } from "@/lib/auth-client";
+
+const { data, error } = await authClient.sso.register({
+  providerId: "acme",
+  issuer: "https://idp.example.com",
+  domain: "example.com",
+  oidcConfig: {
+    clientId: "CLIENT_ID",
+    clientSecret: "CLIENT_SECRET",
+  },
+});
+
+if (error) {
+  // Show error.message. Discovery failures set error.code, such as discovery_untrusted_origin.
+} else {
+  // Register data.redirectURI as the redirect URI at the IdP.
+}
+```
+
+Για όλα τα πεδία, δείτε τις ενότητες [Καταχώριση παρόχου OIDC](/docs/plugins/sso/oidc#register-an-oidc-provider) και [Καταχώριση παρόχου SAML](/docs/plugins/sso/saml#register-a-saml-provider).
+
+<Callout type="warn">
+  Η χρήση του `organizationId` απαιτεί ιδιότητα μέλους στον οργανισμό. Δείτε τη [Σύνδεση παρόχου με οργανισμό](/docs/plugins/sso/provisioning#link-a-provider-to-an-organization).
+</Callout>
+
+### Ρύθμιση παρόχων στον κώδικα \[#configure-providers-in-code]
+
+Για να κρατάτε τους παρόχους στη ρύθμισή σας αντί για τη βάση δεδομένων, περάστε το `defaultSSO`, έναν πίνακα με καταχωρίσεις `{ providerId, domain, oidcConfig?, samlConfig?, privateKey? }`. Το Entro Auth τις ελέγχει πριν από τους παρόχους της βάσης δεδομένων. Δηλώστε μόνο domains για τα οποία ο IdP είναι αρμόδιος.
+
+Το αν, κατά τη σύνδεση μέσω αυτών των παρόχων, ο λογαριασμός συνδέεται με υπάρχοντα χρήστη εξαρτάται από την επαλήθευση domain:
+
+* Με `domainVerification.enabled: true`, θεωρούνται επαληθευμένοι χωρίς έλεγχο DNS. Η σύνδεση μπορεί να συνδέσει τον λογαριασμό με υπάρχοντα χρήστη σε domain της λίστας όταν ισχύουν οι υπόλοιπες [προϋποθέσεις σύνδεσης λογαριασμών](/docs/plugins/sso/provisioning#how-sso-users-are-matched).
+* Χωρίς αυτήν, το Entro Auth δεν συνδέει λογαριασμούς με βάση το email. Η πρώτη σύνδεση SSO ενός υπάρχοντος χρήστη αποτυγχάνει τότε, εκτός αν τη συνδέσει με τον χρήστη το [`resolveUser`](/docs/plugins/sso/provisioning#resolve-sso-users).
+
+```ts title="auth.ts"
+sso({
+  defaultSSO: [
+    {
+      providerId: "acme-saml",
+      domain: "example.com",
+      samlConfig: {
+        issuer: "https://app.example.com",
+        entryPoint: "https://idp.example.com/sso",
+        idpMetadata: {
+          entityID: "https://idp.example.com",
+          cert: "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
+        },
+      },
+    },
+  ],
+})
+```
+
+Για να χρησιμοποιήσετε το [`private_key_jwt`](/docs/plugins/sso/oidc#token-endpoint-authentication) χωρίς να αποθηκεύσετε το κλειδί στη βάση δεδομένων, ορίστε το `privateKey` (`{ privateKeyJwk?, privateKeyPem? }`) στην καταχώριση.
+
+## Σύνδεση \[#sign-in]
+
+Για να συνδεθείτε μέσω ενός παρόχου SSO, καλέστε το `signIn.sso`.
+
+```ts title="sign-in.ts"
+import { authClient } from "@/lib/auth-client";
+
+await authClient.signIn.sso({
+  email: "user@example.com",
+  callbackURL: "/dashboard",
+});
+```
+
+Στον browser, ο auth client στέλνει μόνος του τον χρήστη στον IdP. Στον διακομιστή, καλέστε το `auth.api.signInSSO`. Επιστρέφει το `url` του IdP, και ο κώδικάς σας πρέπει να στείλει τον browser εκεί.
+
+<Callout type="warn">
+  Το `auth.api.signInSSO` δεν ελέγχει τα `callbackURL`, `errorCallbackURL` και `newUserCallbackURL` έναντι των [`trustedOrigins`](/docs/reference/security#trusted-origins). Αυτόν τον έλεγχο τον περνούν μόνο τα αιτήματα μέσω του `auth.handler`. Αν ο κώδικας του διακομιστή σας περνά ένα URL από το αίτημα, επικυρώστε το πρώτα, αλλιώς η σύνδεση γίνεται open redirect.
+</Callout>
+
+Περάστε το αναγνωριστικό που έχετε:
+
+* Το email του χρήστη ως `email` ή το email domain του ως `domain`.
+* Το slug του οργανισμού ως `organizationSlug`.
+* Το ID του παρόχου ως `providerId`.
+
+Για να επιλέξει τον πάροχο, το Entro Auth δοκιμάζει τα εξής με αυτή τη σειρά:
+
+1. Αν περάσετε `providerId`, χρησιμοποιεί τον πάροχο με αυτό το ID. Κανένα άλλο πεδίο δεν χρησιμοποιείται.
+2. Αν τα domains μιας καταχώρισης του `defaultSSO` περιλαμβάνουν το `domain` ή το τμήμα domain του `email`, χρησιμοποιεί αυτή την καταχώριση.
+3. Αν περάσετε `organizationSlug`, χρησιμοποιεί τον πάροχο που είναι συνδεδεμένος με αυτόν τον οργανισμό. Αυτό απαιτεί το [plugin organization](/docs/plugins/organization). Ένα άγνωστο slug συνεχίζει στο επόμενο βήμα. Ένας γνωστός οργανισμός χωρίς συνδεδεμένο πάροχο επιστρέφει 404.
+4. Διαφορετικά, χρησιμοποιεί έναν καταχωρισμένο πάροχο για αυτό το domain.
+
+Με ενεργή την επαλήθευση domain, ένας πάροχος του οποίου το domain δεν είναι επαληθευμένο επιστρέφει 401.
+
+Άλλα πεδία σύνδεσης:
+
+* Το `loginHint` στέλνεται στους παρόχους OIDC ως [`login_hint`](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest) και, αν λείπει, χρησιμοποιείται το `email`. Το SAML το αγνοεί.
+* Το `providerType` επιλέγει το πρωτόκολλο όταν ένας πάροχος έχει και τις δύο διαμορφώσεις, με προεπιλογή το OIDC. Αν ζητήσετε πρωτόκολλο που ο πάροχος δεν έχει, επιστρέφεται 400.
+* Το `additionalParams` προσθέτει παραμέτρους στο αίτημα εξουσιοδότησης OIDC. Οι δεσμευμένες παράμετροι, όπως `state`, `client_id` και `redirect_uri`, απορρίπτονται, και οι πάροχοι SAML το απορρίπτουν με 400.
+* Για να δημιουργηθεί νέος χρήστης ακόμη και όταν το `disableImplicitSignUp` είναι ενεργό, περάστε `requestSignUp: true`. Μπορεί να το ορίσει οποιοσδήποτε καλών, και το SAML το αγνοεί. Για να απορρίπτετε χρήστες για τους οποίους δεν έχετε κάνει provisioning, δείτε την ενότητα [Αποκλεισμός νέων χρηστών](/docs/plugins/sso/provisioning#block-new-users).
+
+<APIMethod path="/sign-in/sso" method="POST">
+  ```ts
+  type signInSSO = {
+      /**
+       * Email address whose domain identifies the provider.
+       */
+      email?: string = "user@example.com"
+      /**
+       * Slug of the organization whose provider to use.
+       */
+      organizationSlug?: string = "example-org"
+      /**
+       * ID of the provider to use.
+       */
+      providerId?: string = "acme"
+      /**
+       * Email domain of the provider.
+       */
+      domain?: string = "example.com"
+      /**
+       * URL to redirect to after a successful sign-in.
+       */
+      callbackURL: string = "/dashboard"
+      /**
+       * URL to redirect to if sign-in fails.
+       */
+      errorCallbackURL?: string = "/sign-in/error"
+      /**
+       * URL to redirect to when the user is new.
+       */
+      newUserCallbackURL?: string = "/welcome"
+      /**
+       * OIDC scopes to request. Defaults to the provider's scopes, then `["openid", "email", "profile", "offline_access"]`.
+       */
+      scopes?: string[] = ["openid", "email", "profile", "offline_access"]
+      /**
+       * Sent to OIDC providers as `login_hint`.
+       */
+      loginHint?: string = "user@example.com"
+      /**
+       * Extra OIDC authorization request parameters. Rejected for SAML.
+       */
+      additionalParams?: Record<string, string>
+      /**
+       * Create a new user even when `disableImplicitSignUp` is on. OIDC only.
+       */
+      requestSignUp?: boolean = true
+      /**
+       * Protocol to use when the provider has both configurations. Defaults to `oidc`.
+       */
+      providerType?: "oidc" | "saml" = "oidc"
+  }
+  ```
+</APIMethod>
+
+## Διαχείριση παρόχων \[#manage-providers]
+
+Για να δείτε τη λίστα των παρόχων που μπορείτε να διαχειριστείτε, καλέστε το `authClient.sso.providers()` (`GET /sso/providers`). Επιστρέφει τους παρόχους που καταχώρισε ο συνδεδεμένος χρήστης χωρίς οργανισμό, καθώς και τους παρόχους των οργανισμών όπου ο χρήστης είναι `owner` ή `admin`. Για να ανακτήσετε έναν πάροχο, καλέστε το `authClient.sso.getProvider({ query: { providerId } })` (`GET /sso/get-provider`). Και οι δύο επιστρέφουν τη διαμόρφωση χωρίς ευαίσθητα στοιχεία: το `clientIdLastFour` αντί για το client ID, κανένα secret, και τα αναλυμένα πιστοποιητικά υπογραφής SAML. Χρειάζεστε την ίδια πρόσβαση για να ενημερώσετε ή να διαγράψετε έναν πάροχο.
+
+<APIMethod path="/sso/update-provider" method="POST" requireSession>
+  ```ts
+  type updateSSOProvider = {
+      /**
+       * ID of the provider to update.
+       */
+      providerId: string = "acme"
+      /**
+       * New issuer URL.
+       */
+      issuer?: string = "https://idp.example.com"
+      /**
+       * New email domain or comma-separated domains.
+       */
+      domain?: string = "example.com"
+      /**
+       * Fields of the OIDC configuration to change.
+       */
+      oidcConfig?: Partial<OIDCConfig> = { clientSecret: "NEW_CLIENT_SECRET" }
+      /**
+       * Fields of the SAML configuration to change. Set `idpInitiatedCallbackUrl` to `null` to clear it.
+       */
+      samlConfig?: Partial<SAMLConfig>
+  }
+  ```
+</APIMethod>
+
+* Ένα `mapping` που δίνετε αντικαθιστά ολόκληρη την προηγούμενη αντιστοίχιση.
+* Η αλλαγή του `domain` επαναφέρει το `domainVerified` σε `false`.
+* Η αλλαγή ενός πεδίου ταυτότητας επιστρέφει 409 όσο υπάρχουν λογαριασμοί συνδεδεμένοι με τον πάροχο. Τα πεδία ταυτότητας είναι:
+  * Και τα δύο: `issuer`
+  * OIDC: τα endpoints authorization, token, userinfo, JWKS και discovery, και το `clientId`
+  * SAML: το entity ID του IdP, τα SSO URLs του IdP, το entity ID του SP, η μορφή NameID, τα POST ACS URLs, το `wantAssertionsSigned` και το `audience`
+
+<APIMethod path="/sso/delete-provider" method="POST" requireSession>
+  ```ts
+  type deleteSSOProvider = {
+      /**
+       * ID of the provider to delete.
+       */
+      providerId: string = "acme"
+  }
+  ```
+</APIMethod>
+
+<Callout type="warn">
+  Η διαγραφή ενός παρόχου διαγράφει επίσης κάθε γραμμή `account` που είναι συνδεδεμένη με αυτόν. Δεν τερματίζει τις συνεδρίες που ξεκίνησαν οι χρήστες μέσω του παρόχου και δεν αφαιρεί τις ιδιότητες μέλους σε οργανισμούς που δημιούργησε μέσω provisioning. Αν διαγράφετε έναν πάροχο επειδή ο IdP του παραβιάστηκε, ανακαλέστε επίσης τις συνεδρίες αυτών των χρηστών.
+</Callout>
+
+Για να αποκλείσετε την ενημέρωση ή τη διαγραφή ενός αποθηκευμένου παρόχου, προκαλέστε εξαίρεση (throw) μέσα στο [`guardProviderMutation`](/docs/plugins/sso/reference#plugin-options). Η αλλαγή απορρίπτεται με 409 `SSO_PROVIDER_MUTATION_REJECTED`. Το guard εκτελείται αφού κλειδωθεί η γραμμή του παρόχου και χρειάζεται adapter βάσης δεδομένων με εγγενείς συναλλαγές (transactions) και υποστήριξη async context. Λαμβάνει:
+
+* `action`: `"update"` ή `"delete"`.
+* `provider`: τα `id`, `providerId` και `organizationId` της αποθηκευμένης γραμμής.
+* `providerReference`: μια αδιαφανή αναφορά στη διαμόρφωση αυτής της γραμμής. Μην την αποθηκεύετε ποτέ.
+* `isAuthenticationBoundaryChange`, μόνο κατά την ενημέρωση. Είναι `true` για τα παραπάνω πεδία ταυτότητας και για αλλαγές πιστοποιητικών υπογραφής SAML. Είναι `false` για την εναλλαγή του client secret του OIDC και του ιδιωτικού κλειδιού SP του SAML.
+
+Διαβάστε τη σχετική κατάσταση μέσω του `database` στο δεύτερο όρισμα του guard, επειδή εκτελείται στην ίδια συναλλαγή. Για παράδειγμα, απορρίψτε αλλαγές ορίων ελέγχου ταυτότητας όσο ένας κατάλογος είναι συζευγμένος μέσω συγχρονισμού καταλόγων. Για να αλλάξετε τη διαμόρφωση εμπιστοσύνης του IdP, αποσυζεύξτε τον κατάλογο, ενημερώστε τον πάροχο και, στη συνέχεια, συζεύξτε τον ξανά.
+
+## Επόμενα βήματα \[#next-steps]
+
+<Cards>
+  <Card href="/docs/plugins/sso/oidc" title="OIDC">
+    Καταχωρίστε παρόχους OIDC, χρησιμοποιήστε discovery και επιλέξτε τον έλεγχο ταυτότητας στο token endpoint.
+  </Card>
+
+  <Card href="/docs/plugins/sso/saml" title="SAML">
+    Καταχωρίστε παρόχους SAML, ρυθμίστε τον πάροχο υπηρεσιών και ενεργοποιήστε τη σύνδεση IdP-initiated και το Single Logout.
+  </Card>
+
+  <Card href="/docs/plugins/sso/saml-security" title="Ασφάλεια SAML">
+    Δείτε πώς επικυρώνονται οι αποκρίσεις SAML και ποιοι αλγόριθμοι γίνονται δεκτοί.
+  </Card>
+
+  <Card href="/docs/plugins/sso/provisioning" title="Χρήστες και οργανισμοί">
+    Επιλύστε χρήστες SSO, κάντε provisioning λογαριασμών και αναθέστε ιδιότητα μέλους σε οργανισμούς.
+  </Card>
+
+  <Card href="/docs/plugins/sso/domain-verification" title="Επαλήθευση domain">
+    Αποδείξτε την ιδιοκτησία του domain με μια εγγραφή DNS TXT.
+  </Card>
+
+  <Card href="/docs/plugins/sso/reference" title="Αναφορά">
+    Δείτε τις επιλογές, τα endpoints, τα σφάλματα και το σχήμα.
+  </Card>
+
+  <Card href="/docs/guides/saml-sso-with-okta" title="Οδηγός ρύθμισης SAML">
+    Ρυθμίστε μια σύνδεση SAML βήμα προς βήμα.
+  </Card>
+</Cards>

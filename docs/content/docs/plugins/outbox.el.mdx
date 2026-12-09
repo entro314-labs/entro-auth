@@ -1,0 +1,147 @@
+---
+icon: pluginsJWT
+title: Outbox
+description: Εργασίες που ακολουθούν μια ενέργεια της βιβλιοθήκης, διατηρούνται μέχρι να ολοκληρωθούν
+---
+
+Ένα hook που εκτελείται αφού η βιβλιοθήκη γράψει στη βάση δεδομένων είναι το συνηθισμένο σημείο για να κάνετε το δικό σας μέρος: να γράψετε τη δική σας γραμμή για έναν νέο λογαριασμό ή να ενημερώσετε μια άλλη υπηρεσία ότι μια συνεδρία έληξε. Όταν αυτή η εργασία αποτύχει, οι δύο πλευρές αποκλίνουν. Ο λογαριασμός υπάρχει ενώ η δική σας γραμμή όχι, και το hook δεν μπορεί να το αναφέρει: αν έριχνε σφάλμα, θα έλεγε στο πρόσωπο ότι η εγγραφή του απέτυχε, ενώ δεν απέτυχε.
+
+Το plugin outbox δίνει σε αυτή την εργασία ένα σημείο αναμονής. Καταγράφετε ένα συμβάν, ένα handler κάνει την εργασία, και μια αποτυχία επαναλαμβάνεται αργότερα, μετά την απόκριση, χωρίς να αποτύχει το αίτημα.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στη ρύθμιση ελέγχου ταυτότητας \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { outbox } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other auth config
+        plugins: [
+            outbox({ // [!code highlight]
+                handlers: { // [!code highlight]
+                    "member.added": async ({ key, payload }) => { // [!code highlight]
+                        await mirrorMember(payload.memberId as string, key); // [!code highlight]
+                    }, // [!code highlight]
+                }, // [!code highlight]
+            }), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations \[#migrate-the-database]
+
+    Εκτελέστε το migration ή δημιουργήστε το σχήμα για να προσθέσετε τον πίνακα `outboxEvent`.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τον πίνακα χειροκίνητα, δείτε την ενότητα [Σχήμα](#schema).
+  </Step>
+</Steps>
+
+## Καταγραφή συμβάντος \[#recording-an-event]
+
+Το `auth.api.enqueueOutboxEvent` καταγράφει ένα συμβάν. Δεν έχει διαδρομή HTTP: μπορεί να το καλέσει μόνο ο κώδικας του διακομιστή σας. Καλέστε το από το hook όπου θα κάνατε την εργασία:
+
+```ts title="auth.ts"
+organization({
+    organizationHooks: {
+        afterAddMember: async ({ member }) => {
+            try {
+                await auth.api.enqueueOutboxEvent({
+                    body: {
+                        topic: "member.added",
+                        key: `member:${member.id}:added`,
+                        payload: { memberId: member.id },
+                    },
+                })
+            } catch (error) {
+                // The member is already added: do not fail the request for it.
+                console.error("could not record member.added", error)
+            }
+        },
+    },
+})
+```
+
+Η ίδια μορφή λειτουργεί και στο `databaseHooks.*.after`, για έναν νέο ή έναν διαγραμμένο λογαριασμό.
+
+* Το **`topic`** ορίζει το handler.
+* Το **`key`** κάνει μια επανάληψη ακίνδυνη. Αν καταγράψετε το ίδιο key δύο φορές, καταγράφεται ένα συμβάν, και το handler λαμβάνει το key για να αποφύγει διπλότυπα στη δική του εγγραφή. Αν δεν δοθεί, δημιουργείται ένα τυχαίο key.
+* Το **`payload`** πρέπει να περιέχει ids, όχι αντίγραφα γραμμών, και ποτέ token. Μέχρι να εκτελεστεί το handler, ή να εκτελεστεί ξανά, η γραμμή μπορεί να έχει αλλάξει: διαβάστε την τότε.
+
+Πιάστε ένα αποτυχημένο `enqueueOutboxEvent` μέσα σε ένα after hook, όπως παραπάνω. Η βιβλιοθήκη έχει ήδη γράψει στη βάση δεδομένων, και ένα σφάλμα από εκεί θα έκανε να αποτύχει το αίτημα για κάτι που πέτυχε.
+
+## Παράδοση \[#delivery]
+
+Ένα συμβάν παραδίδεται στο handler του αμέσως μόλις καταγραφεί: μετά την απόκριση, όπου το [`advanced.backgroundTasks`](/docs/reference/options#advanced) έχει handler (`waitUntil` σε πλατφόρμα serverless), και πριν από αυτήν σε κάθε άλλη περίπτωση. Σε κάθε περίπτωση, ένα handler που ρίχνει σφάλμα δεν κάνει το αίτημα να αποτύχει. Το σφάλμα καταγράφεται και κρατιέται στο συμβάν, και το συμβάν δοκιμάζεται ξανά: 30 δευτερόλεπτα μετά την πρώτη αποτυχία, έπειτα σε 1 λεπτό, 2, 4, με απόσταση έως μία ώρα, συνολικά οκτώ προσπάθειες από προεπιλογή.
+
+Οι επαναλήψεις χρειάζονται κάτι που να τις εκτελεί. Καλείτε το `deliverOutbox` σε τακτά χρονικά διαστήματα:
+
+```ts title="cron.ts"
+const { delivered, failed, remaining } = await auth.api.deliverOutbox({
+    body: { limit: 50 },
+})
+```
+
+Δοκιμάζει τα συμβάντα που έχουν έρθει η σειρά τους και αφαιρεί όσα έχουν παραδοθεί και έχουν διατηρηθεί αρκετά. Η καταγραφή ενός νέου συμβάντος δοκιμάζει επίσης μερικά που περίμεναν, οπότε σε έναν ιστότοπο με κίνηση οι επαναλήψεις προχωρούν και χωρίς χρονοπρογραμματισμό, αλλά μη βασίζεστε μόνο σε αυτό.
+
+Ένα συμβάν που απέτυχε στην τελευταία του προσπάθεια μένει στον πίνακα με κατάσταση `failed` και το τελευταίο του σφάλμα, για να το εξετάσετε. Τίποτα δεν το ξαναδοκιμάζει.
+
+## Τι εγγυάται και τι όχι \[#what-it-promises-and-what-it-does-not]
+
+* **Τουλάχιστον μία φορά.** Ένα handler μπορεί να εκτελεστεί δύο φορές για ένα συμβάν: όταν πέτυχε αλλά η διεργασία τερματίστηκε πριν το αναφέρει, ή όταν δύο προσπάθειες επικαλύπτονται μετά από ένα χρονοβόρο handler. Κάντε το ασφαλές για επανάληψη, με το `key`.
+* **Χωρίς σειρά.** Τα συμβάντα για το ίδιο αντικείμενο μπορεί να φτάσουν εκτός σειράς ή μετά από ένα μεταγενέστερο. Ένα handler που διαβάζει την τρέχουσα κατάσταση είναι σωστό σε κάθε περίπτωση· ένα που εφαρμόζει ό,τι έλεγε το payload δεν είναι.
+* **Καταγράφεται μαζί με την εγγραφή της βιβλιοθήκης στη βάση μόνο μέσα στη συναλλαγή (transaction) της βιβλιοθήκης.** Όταν η βιβλιοθήκη εκτελεί μια συναλλαγή και καταγράφετε μέσα από αυτήν, το συμβάν γίνεται commit ή rollback μαζί της και παραδίδεται μόνο αφού γίνει commit. Από ένα after hook η εγγραφή έχει ήδη γίνει commit, οπότε μια διεργασία που τερματίζεται ανάμεσα στα δύο χάνει το συμβάν. Μια δική σας συναλλαγή, στον δικό σας client βάσης δεδομένων, είναι διαφορετική σύνδεση: το συμβάν δεν είναι μέρος της.
+* **Ένα key απορρίπτεται ως διπλότυπο μόνο όσο υπάρχει το συμβάν του.** Τα συμβάντα που παραδόθηκαν αφαιρούνται μετά το `keepDeliveredFor`.
+* **Χωρίς βάση δεδομένων** δεν υπάρχει πού να διατηρηθεί ένα συμβάν. Το handler καλείται μία φορά, όπως θα καλούνταν ένα hook, και το plugin το αναφέρει όταν ξεκινά ο διακομιστής.
+
+## Με τα account events \[#with-account-events]
+
+Όταν αυτό το plugin είναι ρυθμισμένο, το [plugin account events](/docs/plugins/account-events) παραδίδει μέσω αυτού: μια παράδοση που δεν αποδέχεται ο παραλήπτης δοκιμάζεται ξανά, με το ίδιο `webhook-id` και νέα υπογραφή κάθε φορά.
+
+## Επιλογές \[#options]
+
+**handlers**: `Record<string, (event) => Promise<void>>` - Η εργασία για κάθε topic. Το συμβάν είναι `{ id, topic, key, payload, attempt }`.
+
+**maxAttempts**: `number` - Πόσες φορές δοκιμάζεται ένα συμβάν πριν μείνει ως `failed`. Προεπιλογή: `8`.
+
+**retryAfter**: `(attempt: number) => number` - Δευτερόλεπτα αναμονής μετά από μια αποτυχημένη προσπάθεια, με βάση τον αριθμό της προσπάθειας που απέτυχε. Προεπιλογή: 30 δευτερόλεπτα μετά την πρώτη, με διπλασιασμό, το πολύ μία ώρα.
+
+**keepDeliveredFor**: `number` - Δευτερόλεπτα για τα οποία διατηρείται ένα συμβάν που παραδόθηκε. Προεπιλογή: 7 ημέρες.
+
+## Σχήμα \[#schema]
+
+Όνομα πίνακα: `outboxEvent`
+
+<DatabaseTable
+  fields={[
+    { name: "id", type: "string", description: "Μοναδικό αναγνωριστικό κάθε συμβάντος", isPrimaryKey: true },
+    { name: "topic", type: "string", description: "Για ποιο handler προορίζεται το συμβάν" },
+    { name: "key", type: "string", description: "Το κλειδί idempotency· μοναδικό", isUnique: true },
+    { name: "payload", type: "string", description: "Το JSON που λαμβάνει το handler" },
+    { name: "status", type: "string", description: "pending, delivered ή failed" },
+    { name: "attempts", type: "number", description: "Πόσες προσπάθειες έχουν γίνει" },
+    { name: "nextAttemptAt", type: "Date", description: "Το συμβάν δεν δοκιμάζεται πριν από αυτή την ώρα" },
+    { name: "lastError", type: "string", description: "Το μήνυμα της τελευταίας αποτυχίας", isOptional: true },
+    { name: "deliveredAt", type: "Date", description: "Πότε ολοκληρώθηκε ένα handler χωρίς σφάλμα", isOptional: true },
+    { name: "createdAt", type: "Date", description: "Πότε καταγράφηκε το συμβάν" },
+  ]}
+/>

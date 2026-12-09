@@ -1,0 +1,86 @@
+---
+icon: pluginsOpenAPI
+title: Open API
+description: Dokumentacja referencyjna Open API dla Entro Auth.
+---
+
+Ta wtyczka udostępnia dokumentację referencyjną Open API dla Entro Auth. Pokazuje wszystkie endpointy dodane przez wtyczki i rdzeń, a także pozwala je przetestować. Do wyświetlania dokumentacji referencyjnej Open API używa [Scalar](https://scalar.com/).
+
+<Callout>
+  Ta wtyczka jest wciąż na wczesnym etapie rozwoju. Pracujemy nad dodaniem kolejnych funkcji i uzupełnieniem braków.
+</Callout>
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji **auth** \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { openAPI } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            openAPI(), // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Otwórz `/api/auth/reference`, aby zobaczyć dokumentację referencyjną Open API \[#navigate-to-apiauthreference-to-view-the-open-api-reference]
+
+    Endpointy każdej wtyczki są pogrupowane według nazwy wtyczki. Endpointy rdzenia znajdują się w grupie `Default`, a schematy modeli w grupie `Models`.
+
+    ![Dokumentacja referencyjna Open API](/open-api-reference.png)
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+Dokumentacja referencyjna Open API jest generowana zgodnie ze specyfikacją [OpenAPI 3.1.1](https://swagger.io/specification/). Możesz jej użyć do generowania bibliotek klienckich, dokumentacji i nie tylko. Jeśli używasz wygenerowanego schematu z generatorami klientów lub innymi narzędziami, upewnij się, że obsługują one semantykę OpenAPI 3.1.
+
+Dokumentację referencyjną generuje biblioteka [Scalar](https://scalar.com/), która pozwala przeglądać i testować endpointy. Aby przetestować endpoint, kliknij przycisk `Try it out` i podaj wymagane parametry.
+
+![Dokumentacja referencyjna Open API](/open-api-reference.png)
+
+### Wygenerowany schemat \[#generated-schema]
+
+Aby pobrać wygenerowany schemat Open API bezpośrednio jako JSON, wywołaj `auth.api.generateOpenAPISchema()`. Zwraca on schemat Open API jako obiekt JSON.
+
+```ts
+import { auth } from "@/lib/auth"
+
+const openAPISchema = await auth.api.generateOpenAPISchema()
+console.log(openAPISchema)
+```
+
+### Używanie Scalar z wieloma źródłami \[#using-scalar-with-multiple-sources]
+
+Jeśli używasz Scalar do dokumentacji swojego API, możesz dodać Entro Auth jako dodatkowe źródło obok głównego API:
+
+Gdy używasz Hono ze Scalar do dokumentacji OpenAPI, zintegruj Entro Auth, dodając je jako źródło:
+
+```ts
+app.get("/docs", Scalar({
+  pageTitle: "API Documentation", 
+  sources: [
+    { url: "/api/open-api", title: "API" },
+    // Entro Auth schema generation endpoint
+    { url: "/api/auth/open-api/generate-schema", title: "Auth" },
+  ],
+}));
+```
+
+## Konfiguracja \[#configuration]
+
+`path` – ścieżka, pod którą udostępniana jest dokumentacja referencyjna Open API. Domyślnie `/api/auth/reference`. Możesz ją zmienić na dowolną ścieżkę, pamiętaj jednak, że zostanie ona dołączona do base path twojego serwera auth.
+
+`disableDefaultReference` – gdy ma wartość `true`, domyślny interfejs dokumentacji referencyjnej Open API od Scalar jest wyłączony. Domyślnie `false`.
+
+Dzięki temu możesz wyświetlić zarówno API swojej aplikacji, jak i endpointy uwierzytelniania Entro Auth w jednym, wspólnym interfejsie dokumentacji.
+
+`theme` – pozwala zmienić motyw strony dokumentacji referencyjnej OpenAPI. Domyślnie `default`.
+
+`nonce` – pozwala przekazać ciąg nonce do skryptów inline na potrzeby zgodności z Content Security Policy (CSP). Domyślnie `undefined`.

@@ -1,0 +1,275 @@
+---
+icon: pluginsWaitlist
+sidebarTitle: "Lista oczekujących"
+title: Lista oczekujących i zaproszenia
+description: Zamknij rejestrację dla osób bez zaproszenia i prowadź listę tych, którzy o nie poprosili.
+---
+
+Wtyczka Waitlist zamyka rejestrację. Ludzie proszą o zaproszenie, twoja aplikacja zaprasza, kogo wybierze, a zaproszenie pozwala założyć konto na zaproszony adres. Nikt inny tego nie zrobi: reguła jest egzekwowana w miejscu, w którym tworzony jest użytkownik, więc obejmuje e-mail i hasło, kody wysyłane e-mailem, magic linki, dostawców społecznościowych i każdą wtyczkę, która rejestruje użytkowników.
+
+Daje to, czego potrzebuje lista oczekujących lub start tylko dla zaproszonych:
+
+* Publiczny endpoint do **zapisania się na listę**, który nikomu nie zdradza, jakie adresy są znane.
+* Wywołania do **zaproszenia** adresu (z listy lub spoza niej), **wyświetlenia** wpisów i **usunięcia** wpisu: z kodu twojego serwera albo przez HTTP dla wskazanych przez ciebie osób.
+* **Zaproszenie**, które otwiera się tokenem wysłanym na dany adres i które zostaje zużyte w chwili założenia konta.
+
+Aby później otworzyć rejestrację dla wszystkich, ustaw `signUp: "open"`: lista i zaproszenia nadal działają.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    `sendInvitation` jest wywoływana z zaproszonym adresem i tokenem. Umieść token w linku do strony twojej aplikacji, która otwiera zaproszenie.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { waitlist } from "@entro314labs/entro-auth/plugins/waitlist"; // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other auth config
+        plugins: [
+            waitlist({ // [!code highlight]
+                async sendInvitation({ email, token, expiresAt }) { // [!code highlight]
+                    await sendEmail({ // [!code highlight]
+                        to: email, // [!code highlight]
+                        subject: "You're invited", // [!code highlight]
+                        text: `Sign up: https://example.com/invitation?token=${token}`, // [!code highlight]
+                    }); // [!code highlight]
+                }, // [!code highlight]
+            }), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać tabelę `waitlist`.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać tabelę ręcznie, zobacz sekcję [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { waitlistClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            waitlistClient(), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Zapisanie się na listę \[#join-the-list]
+
+<APIMethod path="/waitlist/join" method="POST">
+  ```ts
+  type joinWaitlist = {
+      /**
+       * The address to add to the list.
+       */
+      email: string = "user@example.com"
+  }
+  ```
+</APIMethod>
+
+Odpowiedź to `{ status: true }` niezależnie od tego, czy adres jest nowy, już jest na liście, został zaproszony, czy ma konto. Adres trafia na listę tylko raz. Endpoint ma limit żądań 5 na minutę.
+
+Aplikacja, która zaprasza ludzi bez publicznej listy, po prostu nie używa tego endpointu albo wyłącza go przez [`disabledPaths`](/docs/reference/options#disabledpaths).
+
+### Zapraszanie adresu \[#invite-an-address]
+
+W kodzie swojego serwera zapraszasz adres wywołaniem `auth.api`. Sesja nie jest wymagana: sprawdzenie, kto może to zrobić, należy do ciebie.
+
+```ts title="server.ts"
+await auth.api.inviteToWaitlist({
+    body: { email: "user@example.com" },
+});
+```
+
+Przez HTTP zapraszanie, wyświetlanie listy i usuwanie są odrzucane, dopóki nie określisz przez `canManage`, kto może to robić. Funkcja jest wywoływana z zalogowanym użytkownikiem:
+
+```ts title="auth.ts"
+waitlist({
+    canManage: (user) => user.role === "admin", // [!code highlight]
+    // ...
+})
+```
+
+<APIMethod path="/waitlist/invite" method="POST" requireSession>
+  ```ts
+  type inviteToWaitlist = {
+      /**
+       * The address to invite.
+       */
+      email: string = "user@example.com"
+  }
+  ```
+</APIMethod>
+
+Żądanie bez sesji dostaje odpowiedź 401, a żądanie od użytkownika, którego `canManage` nie przepuszcza, 403 `NOT_ALLOWED_TO_MANAGE_WAITLIST`.
+
+Adres nie musi być na liście. Dostaje nowy token, wysyłany przez `sendInvitation`; ponowne zaproszenie adresu zastępuje jego wcześniejsze zaproszenie, niezależnie od tego, czy zostało otwarte. Adres, który ma już konto, jest odrzucany z kodem `USER_ALREADY_EXISTS`.
+
+Przy zamkniętej rejestracji także pierwsze konto potrzebuje zaproszenia: uruchom to wywołanie raz ze skryptu dla własnego adresu.
+
+### Otwarcie zaproszenia i rejestracja \[#open-an-invitation-and-sign-up]
+
+Strona, do której prowadzi twój link, otwiera zaproszenie tokenem, a potem pokazuje twoją zwykłą rejestrację:
+
+<APIMethod path="/waitlist/accept-invitation" method="POST">
+  ```ts
+  type acceptInvitation = {
+      /**
+       * The token the invitation was sent with.
+       */
+      token: string = "the-token-from-the-link"
+  }
+  ```
+</APIMethod>
+
+```ts title="invitation-page.ts"
+const { data, error } = await authClient.waitlist.acceptInvitation({ token });
+if (data) {
+    // data.email is the invited address: show the sign-up form with it.
+}
+```
+
+Otwarcie zaproszenia ustawia podpisany plik cookie. Dopóki zaproszenie jest ważne, ta przeglądarka może założyć konto dla zaproszonego adresu w dowolny sposób, jaki oferuje twoja aplikacja: hasłem, kodem wysłanym e-mailem albo przez dostawcę, którego profil zawiera ten adres. Adres musi być tym zaproszonym.
+
+Konto jest tworzone ze zweryfikowanym adresem e-mail, ponieważ zaproszenie zostało wysłane na ten adres i z niego wróciło. W tym momencie zaproszenie zostaje zużyte.
+
+### Bez plików cookie \[#without-cookies]
+
+Otwarcie zaproszenia ustawia plik cookie i to wszystko, czego potrzebuje przeglądarka. Dwa przypadki wymagają więcej i oba są obsługiwane:
+
+* **Klient, który nie przechowuje plików cookie**, sam wysyła token z żądaniem rejestracji, w nagłówku `x-invitation-token`. Nie musi wcześniej otwierać zaproszenia.
+
+  ```ts
+  await authClient.signUp.email(
+      { email, password, name },
+      { headers: { "x-invitation-token": token } }, // [!code highlight]
+  );
+  ```
+
+* **Logowanie przez dostawcę, które wraca w innej przeglądarce**, jak w aplikacji natywnej, gdzie dostawca odpowiada w przeglądarce systemowej. Zaproszenie, które przyniosło żądanie aplikacji (w pliku cookie lub w nagłówku), jest przenoszone razem z logowaniem w jego stanie po stronie serwera, więc callback znajduje je bez żadnego pliku cookie aplikacji. Z [klientem Expo](/docs/integrations/expo) otwórz zaproszenie i wywołaj `signIn.social` jak zwykle.
+
+  Natywne logowanie, które samo przekazuje ID token dostawcy (`signIn.social({ provider, idToken })`), nie ma callbacku i w kliencie Expo nie wysyła plików cookie: przekaż token w nagłówku, jak w pierwszym przypadku.
+
+Token nieznany, zastąpiony, wygasły lub już użyty jest odrzucany z kodem `INVALID_INVITATION`.
+
+### Co jest odrzucane \[#what-is-refused]
+
+Każde żądanie, które utworzyłoby konto bez otwartego zaproszenia dla jego adresu, jest odrzucane z kodem `INVITATION_REQUIRED` (403).
+
+* **Logowanie się nie zmienia.** Osoby, które mają konto, logują się jak dotąd.
+* **Kod lub link logowania wysyłany e-mailem nadal trafia na adres bez zaproszenia**; odmowa następuje przy jego użyciu. Aby niczego nie wysyłać, wyłącz rejestrację w danej wtyczce (`emailOTP({ disableSignUp: true })`, `magicLink({ disableSignUp: true })`) i pozwól zaproszonym osobom założyć konto w inny sposób, na przykład przez `/sign-up/email`.
+* **Konta bez własnego adresu również są odrzucane**: użytkownicy [anonimowi](/docs/plugins/anonymous) oraz rejestracja przez [numer telefonu](/docs/plugins/phone-number), która nie ma adresu do zaproszenia.
+* **Przepuszczane są dwie rzeczy**, obie będące działaniami samej aplikacji, a nie czyjąś rejestracją: użytkownik utworzony przez administratora za pomocą [wtyczki admin](/docs/plugins/admin) oraz konto, które kod twojego serwera zakłada przez [`auth.api.findOrCreateUser`](/docs/concepts/users-accounts#find-or-create-by-address), niedostępne dla żadnego żądania. Ta wtyczka nie weryfikuje takiego konta, ponieważ z jego adresu nie wróciło żadne zaproszenie. Każde inne wywołanie z kodu twojego serwera, na przykład `auth.api.signUpEmail`, podlega tej samej regule co żądanie.
+* **Link logowania lub dostawca**, który utworzyłby konto, przekierowuje przeglądarkę na twoją stronę callback lub stronę błędu z `error=INVITATION_REQUIRED`.
+* **Inne wtyczki, które wprowadzają nowe osoby, również są odrzucane**: ktoś zaproszony do [organizacji](/docs/plugins/organization), kto nie ma jeszcze konta, oraz użytkownicy, których dostawca tożsamości zakłada przez [SSO](/docs/plugins/sso). Najpierw zaproś tutaj ich adres.
+* `/sign-up/email` jest odrzucane, zanim sprawdzi adres, więc odmowa nie odróżnia zarejestrowanego adresu od nieznanego.
+
+### Wyświetlanie listy i usuwanie \[#list-and-remove]
+
+```ts title="server.ts"
+const { entries } = await auth.api.listWaitlist({
+    query: { status: "waiting" }, // or "invited", "accepted"; leave out for all
+});
+
+await auth.api.removeFromWaitlist({
+    body: { email: "user@example.com" },
+});
+```
+
+Wpisy są zwracane od najstarszych, po 100 naraz, chyba że `limit` stanowi inaczej, z `offset` do stronicowania, i nigdy nie zawierają tokenu. Usunięcie wpisu kończy zaproszenie, które ten wpis zawiera.
+
+Przez HTTP oba podlegają tej samej regule co zapraszanie: `authClient.waitlist.list({ query })` i `authClient.waitlist.remove({ email })` działają dla użytkownika, którego przepuszcza `canManage`.
+
+### Z Iris UI \[#with-iris-ui]
+
+[Integracja z Iris UI](/docs/integrations/iris-ui#by-invitation) ma blok `Waitlist` do strony zapisów wraz z jego handlerami oraz otwiera zaproszenie dla `SignupForm`.
+
+## Schemat \[#schema]
+
+Wtyczka dodaje jedną tabelę, `waitlist`.
+
+<DatabaseTable
+  fields={[
+  {
+    name: "id",
+    type: "string",
+    description: "Unikalny identyfikator każdego wpisu",
+    isPrimaryKey: true,
+  },
+  {
+    name: "email",
+    type: "string",
+    description: "Adres zapisany małymi literami",
+    isUnique: true,
+  },
+  {
+    name: "status",
+    type: "string",
+    description: "waiting, invited lub accepted",
+  },
+  {
+    name: "token",
+    type: "string",
+    description: "Hash tokenu zaproszenia, dopóki wpis ma status zaproszonego",
+    isOptional: true,
+  },
+  {
+    name: "expiresAt",
+    type: "Date",
+    description: "Moment, w którym zaproszenie przestaje być ważne",
+    isOptional: true,
+  },
+  {
+    name: "createdAt",
+    type: "Date",
+    description: "Moment utworzenia wpisu",
+  },
+  {
+    name: "updatedAt",
+    type: "Date",
+    description: "Moment ostatniej zmiany wpisu",
+  },
+  ]}
+/>
+
+## Opcje \[#options]
+
+**sendInvitation**: `(data: { email, token, expiresAt }, ctx?) => Promise<void>`. Wymagane. Wysyła zaproszenie.
+
+**signUp**: `"invited" | "open"`. `"invited"` (domyślnie) odrzuca każdą rejestrację bez zaproszenia. `"open"` pozwala zarejestrować się każdemu; zapisywanie na listę i zapraszanie nadal działają, a zaproszenie nadal weryfikuje adres.
+
+**canManage**: `(user, ctx) => boolean | Promise<boolean>`. Kto może przez HTTP zapraszać, wyświetlać listę i usuwać. Bez tej opcji te trzy operacje są przez HTTP odrzucane i dostęp do nich mają tylko wywołania `auth.api` z twojego serwera.
+
+**invitationExpiresIn**: `number`. Jak długo zaproszenie pozostaje ważne, w sekundach. Domyślnie: 7 dni.
+
+**schema**: Własne nazwy tabeli i jej pól.

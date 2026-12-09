@@ -1,0 +1,275 @@
+---
+icon: pluginsWaitlist
+sidebarTitle: "Λίστα αναμονής"
+title: Λίστα αναμονής και προσκλήσεις
+description: Κλείστε την εγγραφή σε όσους δεν έχουν προσκληθεί και κρατήστε τη λίστα όσων ζήτησαν πρόσκληση.
+---
+
+Το plugin Waitlist κλείνει την εγγραφή. Οι ενδιαφερόμενοι ζητούν πρόσκληση, η εφαρμογή σας προσκαλεί όποιους επιλέγει, και μια πρόσκληση επιτρέπει στη διεύθυνσή της να δημιουργήσει λογαριασμό. Κανείς άλλος δεν μπορεί: ο κανόνας εφαρμόζεται στο σημείο όπου δημιουργείται ένας χρήστης, οπότε καλύπτει το email και τον κωδικό πρόσβασης, τους κωδικούς μέσω email, τα magic links, τους παρόχους κοινωνικών δικτύων και κάθε plugin που εγγράφει χρήστες.
+
+Περιλαμβάνει ό,τι χρειάζεται μια λίστα αναμονής ή μια κυκλοφορία μόνο με πρόσκληση:
+
+* Ένα δημόσιο endpoint για **προσθήκη στη λίστα**, που δεν αποκαλύπτει σε κανέναν ποιες διευθύνσεις είναι γνωστές.
+* Κλήσεις για να **προσκαλέσετε** μια διεύθυνση, είτε βρίσκεται στη λίστα είτε όχι, να **εμφανίσετε** τις καταχωρίσεις και να **αφαιρέσετε** μία: από τον κώδικα του διακομιστή σας ή μέσω HTTP για όσους ορίσετε.
+* Μια **πρόσκληση** που ανοίγει με ένα token σταλμένο στη διεύθυνση και αναλώνεται όταν δημιουργηθεί ο λογαριασμός.
+
+Για να ανοίξετε αργότερα την εγγραφή σε όλους, ορίστε `signUp: "open"`: η λίστα και οι προσκλήσεις της συνεχίζουν να λειτουργούν.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στη ρύθμιση ελέγχου ταυτότητας \[#add-the-plugin-to-your-auth-config]
+
+    Το `sendInvitation` καλείται με τη διεύθυνση που προσκλήθηκε και ένα token. Βάλτε το token σε έναν σύνδεσμο προς τη σελίδα της εφαρμογής σας που ανοίγει την πρόσκληση.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { waitlist } from "@entro314labs/entro-auth/plugins/waitlist"; // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other auth config
+        plugins: [
+            waitlist({ // [!code highlight]
+                async sendInvitation({ email, token, expiresAt }) { // [!code highlight]
+                    await sendEmail({ // [!code highlight]
+                        to: email, // [!code highlight]
+                        subject: "You're invited", // [!code highlight]
+                        text: `Sign up: https://example.com/invitation?token=${token}`, // [!code highlight]
+                    }); // [!code highlight]
+                }, // [!code highlight]
+            }), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations \[#migrate-the-database]
+
+    Εκτελέστε τα migrations ή δημιουργήστε το σχήμα, ώστε να προστεθεί ο πίνακας `waitlist`.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τον πίνακα χειροκίνητα, δείτε την ενότητα [Σχήμα](#schema).
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { waitlistClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            waitlistClient(), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Προσθήκη στη λίστα \[#join-the-list]
+
+<APIMethod path="/waitlist/join" method="POST">
+  ```ts
+  type joinWaitlist = {
+      /**
+       * The address to add to the list.
+       */
+      email: string = "user@example.com"
+  }
+  ```
+</APIMethod>
+
+Η απόκριση είναι `{ status: true }`, είτε η διεύθυνση είναι νέα, είτε βρίσκεται ήδη στη λίστα, είτε έχει προσκληθεί, είτε έχει λογαριασμό. Κάθε διεύθυνση καταχωρίζεται μία φορά. Το endpoint έχει όριο αιτημάτων (rate limit) 5 αιτήματα το λεπτό.
+
+Μια εφαρμογή που προσκαλεί χρήστες χωρίς δημόσια λίστα αφήνει αυτό το endpoint αχρησιμοποίητο ή το απενεργοποιεί με το [`disabledPaths`](/docs/reference/options#disabledpaths).
+
+### Πρόσκληση μιας διεύθυνσης \[#invite-an-address]
+
+Από τον κώδικα του διακομιστή σας, μια κλήση στο `auth.api` προσκαλεί μια διεύθυνση. Δεν απαιτείται συνεδρία: ο έλεγχος για το ποιος επιτρέπεται να το κάνει είναι δική σας ευθύνη.
+
+```ts title="server.ts"
+await auth.api.inviteToWaitlist({
+    body: { email: "user@example.com" },
+});
+```
+
+Μέσω HTTP, η πρόσκληση, η εμφάνιση της λίστας και η αφαίρεση απορρίπτονται μέχρι να ορίσετε ποιος επιτρέπεται, με το `canManage`. Καλείται με τον συνδεδεμένο χρήστη:
+
+```ts title="auth.ts"
+waitlist({
+    canManage: (user) => user.role === "admin", // [!code highlight]
+    // ...
+})
+```
+
+<APIMethod path="/waitlist/invite" method="POST" requireSession>
+  ```ts
+  type inviteToWaitlist = {
+      /**
+       * The address to invite.
+       */
+      email: string = "user@example.com"
+  }
+  ```
+</APIMethod>
+
+Ένα αίτημα χωρίς συνεδρία λαμβάνει απόκριση 401, και ένα αίτημα από χρήστη που δεν επιτρέπει το `canManage` λαμβάνει 403 `NOT_ALLOWED_TO_MANAGE_WAITLIST`.
+
+Η διεύθυνση δεν χρειάζεται να βρίσκεται στη λίστα. Λαμβάνει ένα νέο token, που αποστέλλεται μέσω του `sendInvitation`· αν προσκαλέσετε ξανά μια διεύθυνση, η νέα πρόσκληση αντικαθιστά την προηγούμενη, είτε έχει ανοιχτεί είτε όχι. Μια διεύθυνση που έχει ήδη λογαριασμό απορρίπτεται με `USER_ALREADY_EXISTS`.
+
+Με κλειστή την εγγραφή, και ο πρώτος λογαριασμός χρειάζεται πρόσκληση: εκτελέστε την κλήση μία φορά από ένα script για τη δική σας διεύθυνση.
+
+### Άνοιγμα πρόσκλησης και εγγραφή \[#open-an-invitation-and-sign-up]
+
+Η σελίδα στην οποία οδηγεί ο σύνδεσμός σας ανοίγει την πρόσκληση με το token και έπειτα εμφανίζει τη συνηθισμένη σας φόρμα εγγραφής:
+
+<APIMethod path="/waitlist/accept-invitation" method="POST">
+  ```ts
+  type acceptInvitation = {
+      /**
+       * The token the invitation was sent with.
+       */
+      token: string = "the-token-from-the-link"
+  }
+  ```
+</APIMethod>
+
+```ts title="invitation-page.ts"
+const { data, error } = await authClient.waitlist.acceptInvitation({ token });
+if (data) {
+    // data.email is the invited address: show the sign-up form with it.
+}
+```
+
+Το άνοιγμα μιας πρόσκλησης ορίζει ένα υπογεγραμμένο cookie. Όσο η πρόσκληση ισχύει, ο συγκεκριμένος browser μπορεί να δημιουργήσει λογαριασμό για τη διεύθυνση που προσκλήθηκε με οποιονδήποτε τρόπο προσφέρει η εφαρμογή σας: κωδικό πρόσβασης, κωδικό μέσω email ή πάροχο του οποίου το προφίλ περιέχει τη διεύθυνση. Η διεύθυνση πρέπει να είναι αυτή που προσκλήθηκε.
+
+Ο λογαριασμός δημιουργείται με επαληθευμένο email, αφού η πρόσκληση στάλθηκε σε αυτή τη διεύθυνση και επέστρεψε από αυτήν. Η πρόσκληση αναλώνεται τη στιγμή εκείνη.
+
+### Χωρίς cookies \[#without-cookies]
+
+Το άνοιγμα μιας πρόσκλησης ορίζει ένα cookie, και αυτό είναι ό,τι χρειάζεται ένας browser. Δύο περιπτώσεις χρειάζονται κάτι παραπάνω, και καλύπτονται και οι δύο:
+
+* **Ένας client που δεν κρατά cookies** στέλνει το ίδιο το token μαζί με το αίτημα εγγραφής, στην κεφαλίδα `x-invitation-token`. Δεν χρειάζεται να ανοίξει πρώτα την πρόσκληση.
+
+  ```ts
+  await authClient.signUp.email(
+      { email, password, name },
+      { headers: { "x-invitation-token": token } }, // [!code highlight]
+  );
+  ```
+
+* **Μια σύνδεση μέσω παρόχου που επιστρέφει σε άλλον browser**, όπως από μια native εφαρμογή, όπου ο πάροχος απαντά στον browser του συστήματος. Η πρόσκληση που έφερε το αίτημα της εφαρμογής, με cookie ή με κεφαλίδα, ταξιδεύει μαζί με τη σύνδεση στην κατάστασή της στον διακομιστή, οπότε το callback τη βρίσκει χωρίς κανένα cookie της εφαρμογής. Με τον [client του Expo](/docs/integrations/expo), ανοίξτε την πρόσκληση και καλέστε το `signIn.social` όπως συνήθως.
+
+  Μια native σύνδεση που παραδίδει η ίδια το ID token του παρόχου (`signIn.social({ provider, idToken })`) δεν έχει callback και, στον client του Expo, δεν στέλνει cookies: περάστε το token στην κεφαλίδα, όπως στην πρώτη περίπτωση.
+
+Ένα token που είναι άγνωστο, έχει αντικατασταθεί, έχει λήξει ή έχει ήδη χρησιμοποιηθεί απορρίπτεται με `INVALID_INVITATION`.
+
+### Τι απορρίπτεται \[#what-is-refused]
+
+Κάθε αίτημα που θα δημιουργούσε λογαριασμό χωρίς ανοιγμένη πρόσκληση για τη διεύθυνσή του απορρίπτεται με `INVITATION_REQUIRED` (403).
+
+* **Η σύνδεση δεν επηρεάζεται.** Όσοι έχουν λογαριασμό συνδέονται όπως πριν.
+* **Ένας κωδικός ή σύνδεσμος σύνδεσης μέσω email αποστέλλεται κανονικά και σε διεύθυνση χωρίς πρόσκληση**· η απόρριψη έρχεται όταν χρησιμοποιηθεί. Για να μην αποστέλλεται καθόλου, απενεργοποιήστε την εγγραφή στο αντίστοιχο plugin (`emailOTP({ disableSignUp: true })`, `magicLink({ disableSignUp: true })`) και αφήστε όσους έχουν προσκληθεί να δημιουργούν λογαριασμό με άλλον τρόπο, όπως το `/sign-up/email`.
+* **Απορρίπτονται επίσης λογαριασμοί χωρίς δική τους διεύθυνση**: οι [ανώνυμοι](/docs/plugins/anonymous) χρήστες και η εγγραφή με [αριθμό τηλεφώνου](/docs/plugins/phone-number), που δεν έχει διεύθυνση για πρόσκληση.
+* **Επιτρέπονται δύο περιπτώσεις**, που είναι και οι δύο ενέργειες της ίδιας της εφαρμογής και όχι εγγραφή κάποιου χρήστη: ένας χρήστης που δημιουργεί ένας διαχειριστής μέσω του [plugin admin](/docs/plugins/admin), και ένας λογαριασμός που δημιουργεί (provisioning) ο κώδικας του διακομιστή σας με το [`auth.api.findOrCreateUser`](/docs/concepts/users-accounts#find-or-create-by-address), στο οποίο δεν φτάνει κανένα αίτημα. Ένας τέτοιος λογαριασμός δεν επαληθεύεται από αυτό το plugin, αφού καμία πρόσκληση δεν επέστρεψε από τη διεύθυνσή του. Κάθε άλλη κλήση από τον κώδικα του διακομιστή σας, όπως το `auth.api.signUpEmail`, υπόκειται στον ίδιο κανόνα με ένα αίτημα.
+* **Ένας σύνδεσμος σύνδεσης ή ένας πάροχος** που θα δημιουργούσε τον λογαριασμό στέλνει τον browser στη σελίδα callback ή σφάλματος με `error=INVITATION_REQUIRED`.
+* **Απορρίπτονται επίσης άλλα plugins που φέρνουν νέους χρήστες**: κάποιος που προσκλήθηκε σε [οργανισμό](/docs/plugins/organization) και δεν έχει ακόμη λογαριασμό, και χρήστες που δημιουργεί (provisioning) ένας πάροχος ταυτότητας μέσω [SSO](/docs/plugins/sso). Προσκαλέστε πρώτα τη διεύθυνσή τους εδώ.
+* Το `/sign-up/email` απορρίπτεται πριν αναζητήσει τη διεύθυνση, οπότε η απόρριψη δεν ξεχωρίζει μια εγγεγραμμένη διεύθυνση από μια άγνωστη.
+
+### Εμφάνιση λίστας και αφαίρεση \[#list-and-remove]
+
+```ts title="server.ts"
+const { entries } = await auth.api.listWaitlist({
+    query: { status: "waiting" }, // or "invited", "accepted"; leave out for all
+});
+
+await auth.api.removeFromWaitlist({
+    body: { email: "user@example.com" },
+});
+```
+
+Οι καταχωρίσεις επιστρέφονται από την παλαιότερη, 100 κάθε φορά εκτός αν το `limit` ορίζει άλλο, με το `offset` για σελιδοποίηση, και δεν περιέχουν ποτέ token. Η αφαίρεση μιας καταχώρισης ακυρώνει την πρόσκληση που τυχόν έχει.
+
+Μέσω HTTP και τα δύο ακολουθούν τον ίδιο κανόνα με την πρόσκληση: τα `authClient.waitlist.list({ query })` και `authClient.waitlist.remove({ email })` λειτουργούν για χρήστη που επιτρέπει το `canManage`.
+
+### Με το Iris UI \[#with-iris-ui]
+
+Η [ενσωμάτωση με το Iris UI](/docs/integrations/iris-ui#by-invitation) διαθέτει ένα block `Waitlist` για τη σελίδα προσθήκης στη λίστα μαζί με τους handlers του, και ανοίγει την πρόσκληση για το `SignupForm`.
+
+## Σχήμα \[#schema]
+
+Το plugin προσθέτει έναν πίνακα, τον `waitlist`.
+
+<DatabaseTable
+  fields={[
+  {
+    name: "id",
+    type: "string",
+    description: "Μοναδικό αναγνωριστικό κάθε καταχώρισης",
+    isPrimaryKey: true,
+  },
+  {
+    name: "email",
+    type: "string",
+    description: "Η διεύθυνση, σε πεζά",
+    isUnique: true,
+  },
+  {
+    name: "status",
+    type: "string",
+    description: "waiting, invited ή accepted",
+  },
+  {
+    name: "token",
+    type: "string",
+    description: "Το hash του token της πρόσκλησης, όσο η καταχώριση είναι σε κατάσταση invited",
+    isOptional: true,
+  },
+  {
+    name: "expiresAt",
+    type: "Date",
+    description: "Πότε παύει να ισχύει η πρόσκληση",
+    isOptional: true,
+  },
+  {
+    name: "createdAt",
+    type: "Date",
+    description: "Πότε δημιουργήθηκε η καταχώριση",
+  },
+  {
+    name: "updatedAt",
+    type: "Date",
+    description: "Πότε άλλαξε τελευταία φορά η καταχώριση",
+  },
+  ]}
+/>
+
+## Επιλογές \[#options]
+
+**sendInvitation**: `(data: { email, token, expiresAt }, ctx?) => Promise<void>`. Υποχρεωτικό. Αποστέλλει την πρόσκληση.
+
+**signUp**: `"invited" | "open"`. Το `"invited"` (η προεπιλογή) απορρίπτει κάθε εγγραφή χωρίς πρόσκληση. Το `"open"` επιτρέπει σε οποιονδήποτε να εγγραφεί· η προσθήκη στη λίστα και η πρόσκληση εξακολουθούν να λειτουργούν, και μια πρόσκληση εξακολουθεί να επαληθεύει τη διεύθυνση.
+
+**canManage**: `(user, ctx) => boolean | Promise<boolean>`. Ποιος επιτρέπεται να προσκαλεί, να εμφανίζει τη λίστα και να αφαιρεί μέσω HTTP. Χωρίς αυτό, οι τρεις αυτές ενέργειες απορρίπτονται μέσω HTTP και είναι προσβάσιμες μόνο με κλήσεις `auth.api` από τον διακομιστή σας.
+
+**invitationExpiresIn**: `number`. Πόσο ισχύει μια πρόσκληση, σε δευτερόλεπτα. Προεπιλογή: 7 ημέρες.
+
+**schema**: Προσαρμοσμένα ονόματα για τον πίνακα και τα πεδία του.

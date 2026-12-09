@@ -1,0 +1,413 @@
+---
+icon: pluginsMCP
+title: MCP
+description: Zamień swój serwer Entro Auth w dostawcę OAuth dla klientów MCP
+---
+
+`OAuth` `MCP`
+
+Wtyczka **MCP** pozwala twojej aplikacji działać jako serwer autoryzacji OAuth i chroniony zasób dla klientów [Model Context Protocol](https://modelcontextprotocol.io). Jest zbudowana na [dostawcy OAuth 2.1](/docs/plugins/oauth-provider), więc klienci MCP wykrywają twoje endpointy i uzyskują tokeny dostępu powiązane z zasobem przez standardowe przepływy OAuth.
+
+`mcp()` konfiguruje dostawcę OAuth z powiązaniem zasobu MCP i serwuje metadane chronionego zasobu zgodne z [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728). Dla profilu MCP 2026-07-28 połącz ją z [Client ID Metadata Documents](/docs/plugins/cimd) i wybierz profil, który przypina CIMD draft-00. MCP uznaje dynamiczną rejestrację klientów (Dynamic Client Registration, DCR) za przestarzałą, więc Entro Auth nigdy nie włącza DCR niejawnie.
+
+<Callout>
+  Zainstaluj `@entro314labs/entro-auth-mcp`, zalecany pakiet towarzyszący `@entro314labs/entro-auth-cimd` oraz wersję 2 oficjalnego MCP TypeScript SDK.
+</Callout>
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj pakiety \[#install-the-packages]
+
+    ```package-install
+    @entro314labs/entro-auth-mcp @entro314labs/entro-auth-cimd @modelcontextprotocol/server zod
+    ```
+  </Step>
+
+  <Step>
+    ### Skonfiguruj autoryzację \[#configure-authorization]
+
+    Dodaj wtyczkę MCP do konfiguracji auth obok [wtyczki JWT](/docs/plugins/jwt). Wtyczka JWT jest wymagana: dostarcza stabilny klucz podpisujący używany dla ID tokenów i tokenów dostępu oraz udostępnia endpoint `/jwks`, którego serwery zasobów używają do ich weryfikacji. Wyłącz trasę `/token` wtyczki JWT i jej nagłówek `set-auth-jwt`. JWT sesji współdzielą klucz podpisujący z tokenami dostępu, więc serwer zasobów, który sprawdza tylko wystawcę (issuer) i odbiorcę (audience), mógłby zaakceptować taki token; zobacz [Tryb dostawcy OAuth](/docs/plugins/jwt#oauth-provider-mode).
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { jwt } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+    import { cimd } from "@entro314labs/entro-auth-cimd"; // [!code highlight]
+    import { mcp } from "@entro314labs/entro-auth-mcp"; // [!code highlight]
+    import { fetchClientMetadataResource } from "@entro314labs/entro-auth-cimd/node"; // [!code highlight]
+
+    export const auth = entroAuth({
+        disabledPaths: ["/token"], // [!code highlight]
+        plugins: [
+            jwt({ disableSettingJwtHeader: true }), // [!code highlight]
+            mcp({ // [!code highlight]
+                loginPage: "/sign-in", // path to your login page // [!code highlight]
+                consentPage: "/consent", // path to your consent page // [!code highlight]
+                resource: "https://api.example.com/mcp" // protected resource identifier // [!code highlight]
+            }), // [!code highlight]
+            cimd({ // [!code highlight]
+                fetchClientMetadataResource, // [!code highlight]
+                metadataProfile: "mcp-2026-07-28", // [!code highlight]
+            }), // [!code highlight]
+        ]
+    });
+    ```
+
+    Wdrożenia Node.js mogą używać dołączonego transportu pokazanego powyżej. Bun, Deno, Workers i inne środowiska uruchomieniowe muszą wstrzyknąć równoważny transport, który rozwiązuje każdą nazwę hosta raz, odrzuca adresy specjalnego przeznaczenia z RFC 6890, przypina zatwierdzony adres do połączenia i odrzuca przekierowania. Transport pobiera zarówno Client ID Metadata Document, jak i zasoby wskazywane przez discovery, takie jak `jwks_uri`. Pełny kontrakt opisuje sekcja [Granica bezpieczeństwa CIMD](/docs/plugins/cimd#security-boundary).
+
+    <Callout>
+      `mcp()` jest dostawcą OAuth. Nie rejestruj w tej samej aplikacji dodatkowo osobnej wtyczki `oauthProvider()`.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Wygeneruj schemat \[#generate-schema]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać do bazy danych potrzebne tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Wtyczka MCP używa tego samego schematu co wtyczka OAuth Provider (`oauthClient`, `oauthAccessToken`, `oauthRefreshToken`, `oauthConsent`, `oauthClientAssertion`, `oauthResource`, `oauthClientResource`). Szczegóły znajdziesz w opisie [schematu OAuth Provider](/docs/plugins/oauth-provider/reference#schema).
+  </Step>
+</Steps>
+
+## Endpointy \[#endpoints]
+
+`mcp()` serwuje wszystkie [endpointy OAuth Provider](/docs/plugins/oauth-provider/reference#endpoints), w tym introspekcję (`/oauth2/introspect`), unieważnianie (`/oauth2/revoke`), zgodę i zakończenie sesji (end-session). Klienci MCP korzystają z tych:
+
+| Endpoint                                        | Ścieżka             |
+| ----------------------------------------------- | ------------------- |
+| Autoryzacja                                     | `/oauth2/authorize` |
+| Token                                           | `/oauth2/token`     |
+| Dynamiczna rejestracja (gdy jawnie ją włączysz) | `/oauth2/register`  |
+| UserInfo                                        | `/oauth2/userinfo`  |
+
+Discovery jest zgodne z OAuth 2.0 Authorization Server Metadata ([RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414)) i Protected Resource Metadata ([RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728)). Adresy well-known są wyprowadzane z wystawcy, więc serwer z base path serwuje je pod adresem z wstawioną ścieżką wystawcy, a nie w samym katalogu głównym. Discovery ogłasza `client_id_metadata_document_supported` tylko wtedy, gdy zainstalowano `cimd()`, a `registration_endpoint` tylko wtedy, gdy DCR jest włączone.
+
+<Callout type="info">
+  Entro Auth odpowiada za discovery OAuth, rejestrację i wykrywanie klientów, autoryzację z PKCE, powiązanie zasobu, wydawanie i odświeżanie tokenów oraz wyzwania (challenge) chronionego zasobu. Oficjalny MCP TypeScript SDK v2 odpowiada za bezstanowy protokół MCP i transport. Gdy przyjmujesz ten profil, konfiguruj serwery z `legacy: "reject"` i przypnij negocjację wersji klienta SDK do `2026-07-28`.
+</Callout>
+
+## Użycie \[#usage]
+
+### Dodaj autoryzację urządzenia dla własnego CLI \[#add-device-authorization-for-your-own-cli]
+
+Klienci MCP zwykle wykrywają serwer autoryzacji z metadanych chronionego zasobu, a potem korzystają z przepływu kodu autoryzacji (authorization code) z PKCE. Zachowaj ten przepływ dla ogólnej zgodności z MCP.
+
+Jeśli twój produkt zawiera też aplikację wiersza poleceń, ten sam serwer autoryzacji może pozwolić CLI autoryzować się przez przeglądarkę bez otwierania lokalnego nasłuchu na callback. Dodaj integrację OAuth Device Authorization:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
+import { oauthDeviceAuthorization } from "@entro314labs/entro-auth-oauth-provider";
+import { mcp } from "@entro314labs/entro-auth-mcp";
+
+export const auth = entroAuth({
+  disabledPaths: ["/token"],
+  plugins: [
+    jwt({ disableSettingJwtHeader: true }),
+    mcp({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+      resource: "https://api.example.com/mcp",
+      scopes: ["openid", "profile", "offline_access", "mcp:read"],
+    }),
+    oauthDeviceAuthorization({ verificationUri: "/device" }),
+  ],
+});
+```
+
+`mcp()` już jest dostawcą OAuth, więc ta kompozycja nie dodaje osobnej wtyczki `oauthProvider()`. Klienci MCP nadal korzystają z discovery i kodu autoryzacji z PKCE. Twoje zarejestrowane publiczne CLI może zażądać tego samego zasobu MCP przez `/device/code` i odpytywać `/oauth2/token` o token dostępu powiązany z odbiorcą (audience).
+
+Używaj grantu urządzenia tylko w kliencie MCP, który jawnie implementuje [RFC 8628](https://datatracker.ietf.org/doc/html/rfc8628). Dodanie `oauthDeviceAuthorization()` do serwera nie zmienia standardowego przepływu wybieranego przez istniejących klientów MCP. Rejestrację klienta i odpytywanie o token opisuje sekcja [Autoryzuj CLI do wywoływania API](/docs/plugins/device-authorization#authorize-a-cli-to-call-an-api).
+
+### Metadane chronionego zasobu \[#protected-resource-metadata]
+
+Dokument [RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728) `/.well-known/oauth-protected-resource` jest serwowany przez handler auth w katalogu głównym well-known oraz pod aliasem z wstawioną ścieżką zasobu: dla `resource` równego `https://example.com/api/mcp` są to `/.well-known/oauth-protected-resource` i `/.well-known/oauth-protected-resource/api/mcp`. Informuje on klientów MCP, który serwer autoryzacji chroni zasób, jakie zakresy (scopes) obsługuje, z jakim identyfikatorem `resource` muszą być powiązane ich tokeny dostępu i jakie algorytmy dowodów DPoP są obsługiwane.
+
+Obie ścieżki leżą poza base path auth. Framework, który przekazuje do `auth.handler` tylko `/api/auth/*`, nigdy ich nie przekaże, więc dodaj dla każdej z nich trasę, która to robi. To samo dotyczy dokumentu serwera autoryzacji pod `/.well-known/oauth-authorization-server/api/auth`; zobacz [Udostępnij metadane well-known](/docs/plugins/oauth-provider#expose-the-well-known-metadata).
+
+```ts title="app/.well-known/oauth-protected-resource/route.ts"
+import { auth } from "@/lib/auth";
+
+export const GET = (request: Request) => auth.handler(request);
+```
+
+Aby poinformować człowieka, czym jest serwer, dodaj `resourceMetadata`. Przyjmuje ono opisowe pola dokumentu (`resource_name`, `resource_documentation`, `resource_policy_uri`, `resource_tos_uri`); wszystko, na podstawie czego działa klient, nadal pochodzi z pozostałej konfiguracji.
+
+```ts title="auth.ts"
+mcp({
+    resource: "https://example.com/api/mcp",
+    resourceMetadata: {
+        resource_name: "Example Notes",
+        resource_documentation: "https://example.com/docs/mcp",
+    },
+    // ...
+})
+```
+
+Ustaw `resource` na identyfikator chronionego zasobu, o który proszą klienci MCP i który tokeny dostępu zawierają jako `aud`:
+
+```ts title="auth.ts"
+mcp({
+    loginPage: "/sign-in",
+    consentPage: "/consent",
+    resource: "https://api.example.com/mcp"
+})
+```
+
+`resource` musi być adresem URL HTTPS bez zapytania, fragmentu i danych uwierzytelniających; HTTP jest akceptowany tylko na hostach loopback na potrzeby lokalnego developmentu. Zasób, którego URL wymaga części zapytania, nie może używać `mcp()`, `requireMcpAuth` ani `createMcpProtectedRequestHandler`. Weryfikuj jego tokeny przez `verifyAccessTokenRequest` z `@entro314labs/entro-auth/oauth2`, a wyzwania buduj przez `createResourceServerChallenge` z `@entro314labs/entro-auth-oauth-provider`.
+
+Zasób MCP domyślnie nie ma ograniczenia zakresów. Aby go ograniczyć, dodaj `{ identifier: resource, allowedScopes: [...] }` do `resources`; w przeciwnym razie `mcp()` dodaje go automatycznie.
+
+`mcp()` rejestruje też ten identyfikator jako domyślny zasób przy rejestracji klientów. Dynamicznie zarejestrowany klient jest powiązany z zasobem MCP, nawet jeśli jego żądanie rejestracji pomija niestandardowe pole `resources`. Podane przez ciebie `clientRegistrationDefaultResources` są zachowywane, a zasób MCP jest dopisywany raz.
+
+### Opcjonalne DCR jako rozwiązanie awaryjne \[#optional-dcr-fallback]
+
+CIMD to zalecany mechanizm tożsamości klienta. Jeśli celowo obsługujesz starszych klientów, którzy nadal wymagają DCR, jawnie włącz obie opcje dostawcy:
+
+```ts
+mcp({
+  loginPage: "/sign-in",
+  consentPage: "/consent",
+  resource: "https://api.example.com/mcp",
+  allowDynamicClientRegistration: true,
+  allowUnauthenticatedClientRegistration: true,
+  clientRegistrationDefaultApplicationType: "infer",
+})
+```
+
+<Callout type="warn">
+  `allowUnauthenticatedClientRegistration: true` pozwala każdemu w internecie zarejestrować klienta z wybraną przez siebie nazwą i logo. Każdy taki klient jest powiązany z zasobem MCP i z każdym wpisem `clientRegistrationDefaultResources`. Zanim to włączysz, przeczytaj o [dynamicznej rejestracji klientów](/docs/plugins/oauth-provider/clients#dynamic-client-registration) i ustaw `clientRegistrationDefaultScopes`, aby anonimowi klienci dostawali tylko potrzebne im zakresy.
+</Callout>
+
+Niektórzy klienci MCP pomijają `application_type` i rejestrują callbacki z własnym schematem albo callbacki `http` na `localhost`, `127.0.0.1` lub `[::1]`, które domyślne `web` odrzuca. `clientRegistrationDefaultApplicationType: "infer"` rejestruje takich klientów jako `native`; zobacz [dynamiczna rejestracja klientów](/docs/plugins/oauth-provider/clients#dynamic-client-registration).
+
+Endpoint rejestracji nie pojawia się w discovery, dopóki DCR nie jest włączone. Żądanie DCR nie potrzebuje rozszerzenia `resources` Entro Auth: `mcp()` dodaje swój kanoniczny zasób jako domyślny, zarządzany przez serwer.
+
+### Ochrona trasy MCP \[#protecting-an-mcp-route]
+
+MCP 2026-07-28 używa bezstanowego modelu żądanie–odpowiedź: każde żądanie lub powiadomienie JSON-RPC klienta to niezależny HTTP `POST`, a serwer nie utrzymuje między żądaniami sesji na poziomie protokołu. Zaimplementuj ten transport za pomocą oficjalnego MCP TypeScript SDK v2, a następnie opakuj jego handler `POST` w `requireMcpAuth`.
+
+Poniższa trasa Next.js tworzy nowy serwer MCP dla każdego żądania i odrzuca ruch protokołu 2025, opartego na sesjach. Eksportuje tylko `POST`, więc framework odpowiada na `GET` i `DELETE` kodem `405 Method Not Allowed`.
+
+```ts title="app/api/mcp/route.ts"
+import { auth } from "@/lib/auth";
+import { requireMcpAuth } from "@entro314labs/entro-auth-mcp"; // [!code highlight]
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server"; // [!code highlight]
+import * as z from "zod";
+
+const resource = "https://api.example.com/mcp";
+
+const mcpServerHandler = createMcpHandler(
+    () => {
+        const server = new McpServer({
+            name: "example-mcp-server",
+            version: "1.0.0",
+        });
+
+        server.registerTool(
+            "echo",
+            {
+                description: "Echo a message",
+                inputSchema: z.object({
+                    message: z.string(),
+                }),
+            },
+            async ({ message }) => ({
+                content: [{ type: "text", text: `Tool echo: ${message}` }],
+            }),
+        );
+
+        return server;
+    },
+    {
+        legacy: "reject", // accept only the MCP 2026-07-28 protocol // [!code highlight]
+    },
+);
+
+const POST = requireMcpAuth(
+    auth,
+    (request) => mcpServerHandler.fetch(request),
+    {
+        resource, // must match mcp({ resource }) // [!code highlight]
+    },
+);
+
+export { POST };
+```
+
+`createMcpHandler` zwraca JSON lub Server-Sent Events (SSE) w zakresie żądania, zależnie od wymagań operacji; nie potrzebuje magazynu sesji MCP opartego na Redisie. Jeśli implementujesz `subscriptions/listen` na wielu instancjach serwera, przekaż SDK wspólną szynę zdarzeń dla tego rozszerzenia. Klienci OAuth, zgody, kody autoryzacji, refresh tokeny, metadane CIMD i wykrywanie powtórzeń DPoP nadal korzystają z trwałego stanu, ponieważ są to rekordy autoryzacji i bezpieczeństwa, a nie sesje transportu MCP.
+
+`requireMcpAuth` odczytuje nagłówek `Authorization` i sprawdza token dostępu w rekordach serwera autoryzacji, w tym samym procesie. Akceptuje tokeny dostępu JWT i nieprzezroczyste (opaque), odrzuca token, którego sesja się zakończyła lub którego klient jest wyłączony, oraz sprawdza wystawcę, odbiorcę i czas wygaśnięcia. Odrzuca unieważniony token nieprzezroczysty, a unieważniony token dostępu JWT tylko przy `revocableJwtAccessTokens: true`. Wymusza też [RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449) Demonstrating Proof of Possession (DPoP), gdy token dostępu jest powiązany z DPoP. Nieuwierzytelnione żądania dostają JSON-RPC `401` z nagłówkiem `WWW-Authenticate` zgodnym z RFC 9728, aby klienci MCP mogli rozpocząć przepływ autoryzacji. Tokeny bez wymaganego zakresu dostają `403` z wyzwaniem `insufficient_scope` zgodnym z [RFC 6750](https://datatracker.ietf.org/doc/html/rfc6750#section-3.1), którego klienci MCP używają do rozszerzenia autoryzacji (step-up). Klient, który wysłał token ze schematem `DPoP`, dostaje zamiast tego wyzwanie `DPoP` ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1)). Podaje ono brakujące zakresy w `scope`, a akceptowane algorytmy dowodów w `algs`. Podobnie jak wyzwanie `Bearer`, zawiera `resource_metadata`.
+
+Wrapper przekazuje zweryfikowane claimy tokenu dostępu jako drugi argument callbacku, a nie jako rekord bazy danych. Przykład trzyma uwierzytelnianie na granicy trasy; jeśli narzędzie potrzebuje kontekstu tokenu, przekształć te claimy w `AuthInfo` z SDK i przekaż je przez `mcpServerHandler.fetch(request, { authInfo })`. `requireMcpAuth` nigdy nie ujawnia refresh tokenu. Odczytuje rekordy tokenu z twojej instancji auth zamiast wysyłać żądania do własnych endpointów, więc działa też w środowiskach uruchomieniowych, które nie mogą wysłać żądania do własnej nazwy hosta. Każde żądanie odczytuje te rekordy z twojej bazy danych. `sub` w claimach to podmiot, który niesie token, tak jak w [kliencie zasobów](/docs/plugins/oauth-provider/resource-server#verify-access-tokens): dla tokenu użytkownika jest to ID użytkownika albo podmiot pairwise, gdy dostawca ustawia `accessTokenSubject: "pairwise"`, a dla JWT `client_credentials` jest to ID klienta. Token nieprzezroczysty klienta pairwise dostaje swój podmiot pairwise, więc handler nigdy nie widzi ID użytkownika, które token ukrywa. Ochrona przed powtórzeniem DPoP domyślnie używa adaptera bazy danych twojej instancji auth, więc działa na wielu instancjach serwera; przekaż `dpop.replayStore` tylko wtedy, gdy potrzebujesz innego wspólnego magazynu.
+
+Aby wymagać nonce DPoP dostarczanych przez serwer, ustaw `dpop: { nonce: { required: true } }` w `mcp()` i przekaż tę samą opcję do `requireMcpAuth`. Żądanie DPoP bez aktualnego nonce dostaje wtedy JSON-RPC `401` z wyzwaniem `WWW-Authenticate: DPoP error="use_dpop_nonce"` i świeżym nagłówkiem `DPoP-Nonce`. Udane odpowiedzi DPoP niosą kolejny nonce. Każda odpowiedź z nonce jest oznaczona `Cache-Control: no-store`. `requireMcpAuth` wyprowadza nonce z sekretu auth i akceptuje je przez czas `dpop.nonce.expiresIn` dostawcy. Nonce z odpowiedzi tokenu działa więc na każdym serwerze MCP, który używa tego samego sekretu i czasu życia. `createMcpProtectedRequestHandler` nie ma instancji auth i domyślnie przyjmuje czas życia 300 sekund, więc przekaż mu `expiresIn` dostawcy, jeśli jest inny. Zobacz [Nonce dostarczane przez serwer](/docs/plugins/oauth-provider/tokens#server-provided-nonces).
+
+Serwer MCP, który w imieniu użytkownika wywołuje dalsze API, nie może przekazywać dalej tokenu użytkownika. Zamiast tego wymień go na token do tego API przez [wymianę tokenów (token exchange)](/docs/plugins/oauth-provider/tokens#token-exchange). `mcp()` wiąże każdego dynamicznie zarejestrowanego klienta z zasobem MCP, więc zanim ją włączysz, przeczytaj punkt o domyślnych zasobach rejestracji w [ograniczeniach wymiany tokenów](/docs/plugins/oauth-provider/tokens#limitations).
+
+Domyślnie `requireMcpAuth` odczytuje z kontekstu auth ustalony URL Entro Auth serwera i używa go jako oczekiwanego zasobu. Oczekuje wystawcy, którego podpisuje dostawca; gdy ustawisz `jwt.issuer`, jest to ta wartość. Ponieważ sprawdza tokeny w rekordach lub kluczach tego serwera w tym samym procesie, akceptuje też wystawcę w postaci, w jakiej go skonfigurowano, którą niosą tokeny wydane przed wersją 1.8. Jeśli `mcp({ resource })` używa innego identyfikatora, przekaż tę samą wartość do `requireMcpAuth`, jak pokazano wyżej. Przekazuj `issuer` tylko wtedy, gdy tokeny pochodzą z serwera autoryzacji z innym wystawcą. Przekazany przez ciebie `issuer` jest jedyną akceptowaną wartością. Ustaw `jwksUrl`, aby zamiast tego weryfikować tokeny dostępu JWT kluczami spod tego URL-a, na przykład gdy serwer autoryzacji działa osobno. Weryfikacja zdalna jest dokładna: przy `jwksUrl` bez `issuer` oczekiwanym wystawcą jest znormalizowana wartość publikowana przez discovery, a token niosący skonfigurowaną postać jest odrzucany, jak wymaga [RFC 9068 §4](https://datatracker.ietf.org/doc/html/rfc9068#section-4). To samo dotyczy sytuacji, gdy wtyczka JWT ustawia `jwks.remoteUrl`, a w tym procesie nie działa żaden dostawca OAuth, ponieważ podpis jest wtedy sprawdzany kluczami pobranymi spod tego URL-a. Bez `jwksUrl` dostawca w tym procesie sprawdza swoje rekordy, więc akceptowane są obie postacie. `requireMcpAuth` przyjmuje jeden `issuer`, więc tokeny dostępu JWT wydane przed wersją 1.8, które niosą skonfigurowaną postać, są tam odrzucane, dopóki nie wygasną. Aby akceptować obie postacie na zdalnym serwerze zasobów, weryfikuj [klientem zasobów](/docs/plugins/oauth-provider/resource-server) i przekaż obie wartości jako `verifyOptions.issuer`. Samo sprawdzanie podpisu nie widzi unieważnienia ani zakończonej sesji i odrzuca tokeny nieprzezroczyste:
+
+```ts
+requireMcpAuth(auth, handler, {
+    resource: "https://api.example.com/mcp", // protected resource identifier
+    issuer: "https://auth.example.com", // only for another authorization server
+    jwksUrl: "https://auth.example.com/api/auth/jwks",
+    challengeScopes: ["openid", "profile"] // advertised in the 401 challenge
+})
+```
+
+Bez opcji `resource` sprawdzanie odbiorcy oczekuje URL-a twojego serwera Entro Auth. Jeśli twój zasób MCP ma inny URL, jego token kończy się błędem `invalid_token`. [Specyfikacja autoryzacji MCP](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#token-handling) mówi, że serwer MCP musi sprawdzić, czy token został wydany dla niego jako docelowego odbiorcy. [Wymaga też, aby klient MCP wysyłał własny URI serwera jako parametr `resource`](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#resource-parameter-implementation). Ustaw `resource` na ten URI, gdy różni się od domyślnego.
+
+Przy `jwksUrl` klucze podpisujące są przechowywane w cache przez pięć minut. Jeśli ponowne pobranie się nie powiedzie, klucz z cache może nadal weryfikować token przez maksymalnie dziesięć minut od ostatniego udanego pobrania. Zobacz [Weryfikacja tokenów dostępu](/docs/plugins/oauth-provider/resource-server#verify-access-tokens).
+
+Przy weryfikacji w tym samym procesie `requireMcpAuth` akceptuje nieprzezroczysty token dostępu tylko wtedy, gdy jego zapisany odbiorca obejmuje zasób MCP. Żądanie tokenu bez parametru `resource` używa zasobów powiązanych z kodem autoryzacji, a żądanie odświeżenia używa zasobów zapisanych przy refresh tokenie. Gdy żaden zasób nie jest wskazany ani powiązany, token nie ma odbiorcy MCP i weryfikacja kończy się niepowodzeniem. Specyfikacja [wymaga, aby klienci MCP wysyłali parametr `resource` w żądaniach autoryzacji i tokenu](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#resource-parameter-implementation), więc nie dotyczy to klienta zgodnego ze specyfikacją.
+
+Aby wymagać zakresów, przekaż `requiredScopes`. Token, w którym brakuje któregokolwiek z nich, jest odrzucany z kodem `403` i wyzwaniem `insufficient_scope` wymieniającym wszystkie brakujące zakresy, aby klient mógł ponownie autoryzować się dla wszystkich naraz ([autoryzacja step-up](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization#step-up-authorization-flow)):
+
+```ts
+requireMcpAuth(auth, handler, {
+    resource: "https://api.example.com/mcp",
+    requiredScopes: ["mcp:tools"], // enforced against the token's scope claim
+})
+```
+
+Gdy wymagane zakresy zależą od żądania (jedno narzędzie potrzebuje więcej niż inne), rzuć `createInsufficientScopeError` z handlera, aby zażądać dokładnie tych zakresów:
+
+```ts
+import { createInsufficientScopeError } from "@entro314labs/entro-auth/oauth2";
+
+requireMcpAuth(auth, async (request, accessTokenClaims) => {
+    if (isAdminTool(request) && !hasScope(accessTokenClaims, "mcp:admin")) {
+        throw createInsufficientScopeError(["mcp:admin"]);
+    }
+    return executeMcpRequest(request, accessTokenClaims);
+})
+```
+
+<Callout type="warn">
+  Sięgaj po to tylko wtedy, gdy ponowna autoryzacja rzeczywiście by pomogła. Odmowa, której użytkownik nie naprawi, przyznając zakresy (nie jest członkiem organizacji, rekord należy do kogoś innego), powinna pozostać zwykłym `403`: wyzwanie przeprowadzi go przez zgodę bez żadnego efektu. Błędy, które twój handler rzuca z innych powodów, trafiają do twojego frameworka bez zmian.
+</Callout>
+
+## Konfiguracja \[#configuration]
+
+`mcp()` rozszerza opcje [OAuth Provider](/docs/plugins/oauth-provider/reference#plugin-options). Wszystkie opcje dostawcy OAuth przekazuje się płasko (nie ma zagnieżdżonego `oidcConfig`). Wymagana opcja specyficzna dla MCP to `resource`.
+
+Dla każdego klienta skonfigurowanego przez `mcp()` wtyczka domyślnie ustawia `refreshTokenReuseInterval` na 30 sekund. Pozwala to klientowi ponowić odświeżenie starym tokenem i otrzymać tę samą odpowiedź z tokenem po rotacji, gdy inne żądanie już zużyło ten refresh token, także wtedy, gdy dwa żądania odświeżenia przychodzą jednocześnie. Nakładające się żądanie czeka na pierwsze maksymalnie 5 sekund. Sam OAuth Provider domyślnie pozostaje restrykcyjny; ustaw `refreshTokenReuseInterval: 0` w `mcp()`, aby wyłączyć okno nakładania.
+
+<Callout type="warn">
+  W obrębie okna ponowne użycie refresh tokenu po rotacji nie jest traktowane jako powtórzenie, więc rodzina tokenów nie zostaje unieważniona. Atakujący, który w ciągu 30 sekund od prawidłowego odświeżenia powtórzy skradziony refresh token typu bearer, dostaje zastępczy refresh token, o ile ponowienie prosi o te same zakresy i zasoby. Refresh token powiązany z DPoP wymaga dodatkowo poprawnego dowodu DPoP od klucza, z którym jest powiązany. Większość klientów MCP to klienci publiczni bez sekretu, więc nic innego nie zatrzyma ponowienia z tokenem bearer. Ustaw `refreshTokenReuseInterval: 0`, chyba że twoi klienci gubią odpowiedzi odświeżenia; zobacz [Refresh tokeny](/docs/plugins/oauth-provider/tokens#refresh-tokens).
+</Callout>
+
+export const mcpPluginOptionsType = {
+  loginPage: {
+    description: "Ścieżka do strony logowania, na którą użytkownicy są przekierowywani w celu uwierzytelnienia.",
+    type: "string",
+    required: true,
+  },
+  consentPage: {
+    description: "Ścieżka do strony zgody, na której użytkownicy przyznają żądane zakresy.",
+    type: "string",
+    required: true,
+  },
+  resource: {
+    description: "Identyfikator chronionego zasobu (RFC 8707 / RFC 9728), z którym powiązane są tokeny dostępu. Ogłaszany w metadanych chronionego zasobu i używany jako oczekiwany odbiorca (audience) tokenu.",
+    type: "string",
+    required: true,
+  },
+}
+
+<TypeTable type={mcpPluginOptionsType} />
+
+Poniżej znajdziesz najczęściej dostosowywane opcje dostawcy OAuth. Pełną listę zawiera sekcja [Konfiguracja OAuth Provider](/docs/plugins/oauth-provider/reference#plugin-options).
+
+export const mcpOauthOptionsType = {
+  scopes: {
+    description: "Zakresy ogłaszane przez serwer autoryzacji.",
+    type: "string[]",
+    default: '["openid", "profile", "email", "offline_access"]',
+  },
+  resources: {
+    description: "Chronione zasoby, dla których serwer autoryzacji może wydawać tokeny dostępu.",
+    type: "Array<string | OAuthResourceInput>",
+  },
+  accessTokenExpiresIn: {
+    description: "Czas życia tokenów dostępu użytkownika w sekundach albo funkcja, która ustala go dla każdego grantu. client_credentials używa m2mAccessTokenExpiresIn.",
+    type: "number | function",
+    default: 3600,
+  },
+  idTokenExpiresIn: {
+    description: "Czas życia ID tokenów w sekundach.",
+    type: "number",
+    default: 36000,
+  },
+  refreshTokenExpiresIn: {
+    description: "Czas życia refresh tokenów w sekundach.",
+    type: "number",
+    default: 2592000,
+  },
+  refreshTokenReuseInterval: {
+    description: "Liczba sekund, przez które refresh token po rotacji można ponownie użyć, aby otrzymać tę samą odpowiedź tokenu. OAuth Provider domyślnie stosuje restrykcyjną obsługę z wartością 0; MCP domyślnie ustawia 30 dla każdego klienta skonfigurowanego przez wtyczkę. Ustaw 0 w MCP, aby wyłączyć okno nakładania.",
+    type: "number",
+    default: 30,
+  },
+  codeExpiresIn: {
+    description: "Czas życia kodów autoryzacji w sekundach.",
+    type: "number",
+    default: 600,
+  },
+}
+
+<TypeTable type={mcpOauthOptionsType} />
+
+## Zdalny serwer MCP \[#remote-mcp-server]
+
+`requireMcpAuth` sprawdza tokeny w rekordach przekazanej mu instancji auth. Przy `jwksUrl` weryfikuje zamiast tego podpisy JWT kluczami spod tego URL-a. Gdy serwer zasobów działa oddzielnie od serwera autoryzacji albo używa dynamicznego `baseURL`, użyj zamiast `requireMcpAuth` funkcji `createMcpProtectedRequestHandler` z jawnymi opcjami weryfikacji.
+
+```ts title="mcp-server.ts"
+import { createMcpProtectedRequestHandler } from "@entro314labs/entro-auth-mcp"; // [!code highlight]
+
+const handler = createMcpProtectedRequestHandler( // [!code highlight]
+    {
+        issuer: "https://auth.example.com/api/auth",
+        audience: "https://api.example.com/mcp",
+        jwksUrl: "https://auth.example.com/api/auth/jwks",
+        jwtVerifyOptions: { typ: "at+jwt", requiredClaims: ["azp"] }, // [!code highlight]
+    },
+    async (request, accessTokenClaims) => { // [!code highlight]
+        // accessTokenClaims holds the verified access-token claims // [!code highlight]
+        return new Response(JSON.stringify({
+            jsonrpc: "2.0",
+            result: { sub: accessTokenClaims.sub },
+            id: 1
+        }))
+    }
+)
+```
+
+`createMcpProtectedRequestHandler` zwraca dla nieuwierzytelnionych żądań tę samą odpowiedź `WWW-Authenticate` zgodną z RFC 9728. Aby wymagać zakresów, ustaw `requiredScopes` w jej opcjach; token, w którym brakuje któregokolwiek z nich, dostaje to samo wyzwanie `403` `insufficient_scope` co w `requireMcpAuth`. Ustaw `challengeScopes` w tym samym obiekcie opcji, aby ogłaszać podpowiedź zakresów w wyzwaniach dla nieuwierzytelnionych żądań.
+
+Obie funkcje pomocnicze udostępniają `WWW-Authenticate` klientom przeglądarkowym z innych originów. Jeśli twoja warstwa CORS ustawia `Access-Control-Expose-Headers`, sprawdź w sekcji [Serwer zasobów](/docs/plugins/oauth-provider/resource-server), co musi zawierać.
+
+<Callout type="warn">
+  Aby przechwycony dowód DPoP nie mógł zostać użyty dwa razy, handler zapisuje każdy dowód, który akceptuje dla tokenu powiązanego z DPoP. W przeciwieństwie do `requireMcpAuth`, `createMcpProtectedRequestHandler` domyślnie trzyma ten zapis w pamięci. Ustawienie domyślne jest bezpieczne tylko dla pojedynczej, długo działającej instancji. Inne instancje nie widzą zapisu, a restart go czyści. Atakujący, który przechwyci dowód, może go powtórzyć na innej instancji, dopóki dowód nie wygaśnie.
+
+  Jeśli handler działa na kilku instancjach lub w środowisku serverless, przekaż wspólny magazyn jako `dpop.replayStore`:
+
+  * Jeśli handler działa w tej samej aplikacji co twój serwer Entro Auth, użyj `createDpopReplayStore(await auth.$context)`, jak pokazano w sekcji [Chroń swoje API](/docs/plugins/oauth-provider/resource-server#verify-access-tokens). Zapisuje on dowody w pamięci pomocniczej lub w bazie danych, tam gdzie twoja instancja auth przechowuje wartości weryfikacji.
+  * W przeciwnym razie zaimplementuj `DpopReplayStore` na magazynie współdzielonym przez wszystkie instancje. Jego metoda `reserve` musi w jednym atomowym kroku zapisać `key` dowodu co najmniej do `expiresAt` i zwrócić `false`, jeśli klucz jest już zapisany. Jeśli `reserve` rzuci wyjątek, żądanie kończy się niepowodzeniem.
+</Callout>
