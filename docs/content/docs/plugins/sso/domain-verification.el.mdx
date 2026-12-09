@@ -1,0 +1,140 @@
+---
+icon: pluginsSSODomainVerification
+sidebarTitle: "Επαλήθευση domain"
+title: Επαλήθευση domains SSO
+description: Αποδείξτε ότι σας ανήκουν τα email domains ενός παρόχου με μια εγγραφή DNS TXT, πριν οι χρήστες μπορέσουν να συνδεθούν.
+---
+
+## Ενεργοποίηση επαλήθευσης domain \[#enable-domain-verification]
+
+Για να απαιτείται απόδειξη ιδιοκτησίας του domain, ορίστε το `domainVerification.enabled`. Χωρίς αυτό, ένας πάροχος μπορεί να συνδέει χρήστες για οποιοδήποτε domain δηλώνει όποιος τον καταχώρισε, ακόμη και για domain που δεν του ανήκει. Με αυτό, κάθε νέος πάροχος ξεκινά μη επαληθευμένος, και η σύνδεση μέσω αυτού επιστρέφει `401` με "Provider domain has not been verified" μέχρι να επαληθευτούν τα domains του. Ένα επαληθευμένο domain επιτρέπει επίσης στο SSO να συνδέει υπάρχοντες χρήστες των οποίων το email ταιριάζει με αυτό, και ενεργοποιεί την [ανάθεση οργανισμού](/docs/plugins/sso/provisioning#organization-provisioning) βάσει domain. Οι πάροχοι που ρυθμίζονται στο `defaultSSO` θεωρούνται επαληθευμένοι.
+
+Με απενεργοποιημένη την επαλήθευση domain, το Entro Auth δεν δημιουργεί ποτέ ιδιότητες μέλους σε οργανισμούς από αντιστοιχίσεις του domain του email. Οι πάροχοι που είναι συνδεδεμένοι με έναν οργανισμό εξακολουθούν να κάνουν provisioning μελών, και το `signIn.sso` εξακολουθεί να βρίσκει παρόχους με βάση το email ή το domain.
+
+Ενεργοποιήστε την επιλογή στον διακομιστή και στον client. Στον client, προσθέτει τα endpoints επαλήθευσης στους τύπους.
+
+<Tabs items={["server", "client"]}>
+  <Tab value="server">
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { sso } from "@entro314labs/entro-auth-sso";
+
+    export const auth = entroAuth({
+      plugins: [
+        sso({
+          domainVerification: { enabled: true }, // [!code highlight]
+        }),
+      ],
+    });
+    ```
+  </Tab>
+
+  <Tab value="client">
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { ssoClient } from "@entro314labs/entro-auth-sso/client";
+
+    export const authClient = createAuthClient({
+      plugins: [
+        ssoClient({
+          domainVerification: { enabled: true }, // [!code highlight]
+        }),
+      ],
+    });
+    ```
+  </Tab>
+</Tabs>
+
+Η επιλογή προσθέτει το πεδίο `domainVerified` στον πίνακα `ssoProvider`, οπότε εκτελέστε ξανά τα migrations της βάσης δεδομένων.
+
+<Tabs items={["migrate", "generate"]}>
+  <Tab value="migrate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli migrate
+    ```
+  </Tab>
+
+  <Tab value="generate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli generate
+    ```
+  </Tab>
+</Tabs>
+
+Δείτε την ενότητα [Σχήμα](/docs/plugins/sso/reference#schema) για να προσθέσετε τα πεδία χειροκίνητα.
+
+<Callout type="warn">
+  Η επαλήθευση επιλύει το DNS μέσω του `node:dns/promises`. Σε runtimes χωρίς αυτό, το `verify-domain` αποτυγχάνει με `DOMAIN_VERIFICATION_FAILED`.
+</Callout>
+
+## Επαληθεύστε το domain σας \[#verify-your-domain]
+
+<Steps>
+  <Step>
+    ### Λήψη του token επαλήθευσης \[#get-the-verification-token]
+
+    Η απόκριση της καταχώρισης περιλαμβάνει ένα `domainVerificationToken`. Αν δεν το έχετε πια ή αν έχει λήξει, καλέστε το [request-domain-verification](#request-a-verification-token).
+  </Step>
+
+  <Step>
+    ### Δημοσίευση εγγραφής TXT \[#publish-a-txt-record]
+
+    Προσθέστε μια εγγραφή `TXT` στο `_{tokenPrefix}-{providerId}.{domain}`. Η αρχική κάτω παύλα δηλώνει ότι το όνομα είναι attribute leaf, όπως περιγράφεται στο [RFC 8552](https://datatracker.ietf.org/doc/html/rfc8552). Το προεπιλεγμένο `tokenPrefix` είναι `entro-auth-token`. Για παράδειγμα, ο πάροχος `acme` στο `example.com` χρειάζεται μια εγγραφή στο `_entro-auth-token-acme.example.com`. Ορίστε ως τιμή της εγγραφής το token ή το `{label}={token}`, όπου `{label}` είναι το `_{tokenPrefix}-{providerId}`.
+
+    Αν ένας πάροχος έχει `domain: "example.com,example.org"`, προσθέστε την εγγραφή και στα δύο domains. Η ετικέτα πρέπει να έχει το πολύ 63 χαρακτήρες, οπότε κρατήστε σύντομα το `tokenPrefix` και το ID του παρόχου.
+  </Step>
+
+  <Step>
+    ### Υποβολή επαλήθευσης \[#submit-verification]
+
+    Αφού διαδοθεί η εγγραφή, καλέστε το `verify-domain`.
+  </Step>
+</Steps>
+
+<APIMethod path="/sso/verify-domain" method="POST" requireSession>
+  ```ts
+  type verifyDomain = {
+    /**
+     * The ID of the provider to verify.
+     */
+    providerId: string = "acme"
+  }
+  ```
+</APIMethod>
+
+Η κλήση επιστρέφει `204` και σημειώνει τον πάροχο ως επαληθευμένο μόνο αν κάθε domain της λίστας απαντά με την εγγραφή. Από εκεί και πέρα, η σύνδεση μέσω του παρόχου δεν επιστρέφει πια `401` για μη επαληθευμένο domain. Δεν χρειάζεται να καλέσετε ξανά το `verify-domain`, εκτός αν αλλάξει το `domain` του παρόχου.
+
+Αν ο πάροχος αλλάξει ενώ εκτελείται ο έλεγχος, το `verify-domain` επιστρέφει `409` με `SSO_PROVIDER_CHANGED`:
+
+* Αν άλλαξαν τα domains του, φορτώστε ξανά τον πάροχο και δοκιμάστε πάλι.
+* Αν διαγράφηκε, δεν έχει μείνει τίποτα προς επαλήθευση.
+
+## Αίτημα για token επαλήθευσης \[#request-a-verification-token]
+
+<APIMethod path="/sso/request-domain-verification" method="POST" requireSession>
+  ```ts
+  type requestDomainVerification = {
+    /**
+     * The ID of the provider to issue a token for.
+     */
+    providerId: string = "acme"
+  }
+  ```
+</APIMethod>
+
+Επιστρέφει το τρέχον `domainVerificationToken` όσο αυτό το token είναι έγκυρο. Όταν δεν υπάρχει έγκυρο token, εκδίδει νέο. Ενημερώνετε την εγγραφή TXT με κάθε νέο token. Τα tokens ισχύουν για μία εβδομάδα.
+
+Η αλλαγή του `domain` μέσω του [`update-provider`](/docs/plugins/sso#manage-providers) επαναφέρει το `domainVerified`. Από εκεί και πέρα, η σύνδεση μέσω του παρόχου επιστρέφει `401` μέχρι να τον επαληθεύσετε ξανά.
+
+## Σφάλματα \[#errors]
+
+Και τα δύο endpoints απαιτούν πρόσβαση στον πάροχο: ο συνδεδεμένος χρήστης πρέπει να είναι ο κάτοχός του ή κάτοχος ή διαχειριστής του οργανισμού του. Χωρίς αυτή την πρόσβαση επιστρέφουν `403`, και `404` όταν ο πάροχος δεν υπάρχει.
+
+| Κωδικός                      | Κατάσταση | Αιτία                                                                                                | Διόρθωση                                                                                                                                                                                                         |
+| ---------------------------- | --------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DOMAIN_VERIFIED`            | 409       | Ο πάροχος είναι ήδη επαληθευμένος.                                                                   | Δεν χρειάζεται καμία ενέργεια.                                                                                                                                                                                   |
+| `NO_PENDING_VERIFICATION`    | 404       | Ο πάροχος δεν έχει token που να μην έχει λήξει.                                                      | Ζητήστε νέο token και ενημερώστε με αυτό την εγγραφή TXT.                                                                                                                                                        |
+| `IDENTIFIER_TOO_LONG`        | 400       | Το `_{tokenPrefix}-{providerId}` ξεπερνά τους 63 χαρακτήρες.                                         | Ορίστε συντομότερο `tokenPrefix` ή καταχωρίστε τον πάροχο με συντομότερο ID. Στη συνέχεια ζητήστε token για τη νέα ετικέτα και δημοσιεύστε την εγγραφή με αυτήν.                                                 |
+| `INVALID_DOMAIN`             | 400       | Μια καταχώριση στην τιμή `domain` του παρόχου δεν είναι έγκυρο domain.                               | Διορθώστε την τιμή `domain` μέσω του `update-provider`.                                                                                                                                                          |
+| `DOMAIN_VERIFICATION_FAILED` | 502       | Ένα domain δεν έχει αντίστοιχη εγγραφή TXT. Επιστρέφει `500` όταν το `node:dns` δεν είναι διαθέσιμο. | Για το `502`, ελέγξτε το όνομα και την τιμή της εγγραφής σε κάθε domain, περιμένετε να διαδοθεί το DNS και δοκιμάστε ξανά. Για το `500`, εκτελέστε τον διακομιστή σε runtime που παρέχει το `node:dns/promises`. |
+| `SSO_PROVIDER_CHANGED`       | 409       | Τα domains άλλαξαν ή ο πάροχος διαγράφηκε κατά την επαλήθευση.                                       | Φορτώστε ξανά τον πάροχο και δοκιμάστε πάλι αν υπάρχει ακόμη.                                                                                                                                                    |

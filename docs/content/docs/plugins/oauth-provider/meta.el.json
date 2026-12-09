@@ -1,0 +1,15 @@
+{
+  "title": "Πάροχος OAuth",
+  "icon": "pluginsOAuthProvider",
+  "pagesIndex": "index",
+  "pages": [
+    "sign-in-flow",
+    "clients",
+    "tokens",
+    "resource-server",
+    "openid-connect",
+    "cross-app-access",
+    "reference",
+    "..."
+  ]
+}
