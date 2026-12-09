@@ -1,0 +1,165 @@
+---
+icon: pluginsOAuthProxy
+title: OAuth Proxy
+description: Logowanie OAuth we wdrożeniach deweloperskich i preview
+---
+
+OAuth Proxy jest przeznaczony do lokalnego developmentu i zaufanych wdrożeń preview, których adresy callback się zmieniają. Pozwala tym wdrożeniom korzystać z klienta OAuth ze stałym adresem callback (callback URL) zarejestrowanym na twoim serwerze produkcyjnym.
+
+Twój serwer produkcyjny obsługuje callback dostawcy, wymienia kod autoryzacji i zwraca zaszyfrowane dane profilu do wdrożenia deweloperskiego lub preview. To wdrożenie tworzy użytkownika i sesję we własnej bazie danych. Zainstaluj wtyczkę zarówno na produkcyjnym serwerze callback, jak i w każdym zaufanym wdrożeniu deweloperskim lub preview, które bierze udział w tym przepływie.
+
+Przy zwykłych logowaniach na produkcji używaj standardowego przepływu dostawcy OAuth. Gdy bieżący origin odpowiada `productionURL`, wtyczka nie przekazuje żądania logowania przez proxy. Serwer produkcyjny nadal obsługuje callbacki proxy dla uczestniczących wdrożeń deweloperskich i preview.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    Dodaj tę konfigurację na produkcyjnym serwerze callback i w każdym zaufanym wdrożeniu deweloperskim lub preview, używając tego samego `productionURL` i tego samego sekretu proxy (`secret`).
+
+    <Callout type="warn">
+      Udostępniaj sekret proxy tylko tym środowiskom i temu kodowi, którym ufasz w kwestii uwierzytelniania użytkowników w każdym uczestniczącym wdrożeniu, łącznie z produkcją. Każdy, kto ma ten sekret, może poświadczać tożsamości u dostawców przez proxy. Nie umieszczaj go we wdrożeniach preview, które uruchamiają niezaufany kod kontrybutorów. Osobne wartości `ENTRO_AUTH_SECRET` chronią inne zaszyfrowane dane, ale nie usuwają tego wspólnego uprawnienia do uwierzytelniania.
+    </Callout>
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { oAuthProxy } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+      plugins: [
+        oAuthProxy({ // [!code highlight]
+          productionURL: "https://my-production-app.com", // [!code highlight]
+          secret: process.env.OAUTH_PROXY_SECRET, // [!code highlight]
+        }), // [!code highlight]
+      ],
+      socialProviders: {
+        github: {
+          clientId: process.env.GITHUB_CLIENT_ID || "",
+          clientSecret: process.env.GITHUB_CLIENT_SECRET || "",
+        },
+      },
+    })
+    ```
+
+    Ustaw `OAUTH_PROXY_SECRET` na tę samą wartość we wszystkich zaufanych uczestniczących środowiskach (produkcja, preview, localhost). Wtyczka wyprowadza z tej wartości osobne klucze szyfrujące dla przesyłania state OAuth, pakietów proxy i profili dostawców.
+
+    Wtyczka kieruje żądania OAuth z uczestniczących wdrożeń deweloperskich i preview przez twój produkcyjny serwer callback.
+  </Step>
+
+  <Step>
+    ### Zarejestruj adres callback u dostawcy OAuth \[#register-the-callback-url-with-your-oauth-provider]
+
+    W konsoli deweloperskiej swojego dostawcy OAuth (np. GitHub, Google) zarejestruj adres callback ze swoją domeną **produkcyjną**. Na przykład:
+
+    ```
+    https://my-production-app.com/api/auth/callback/github
+    ```
+
+    Zarejestrować trzeba tylko produkcyjny adres callback. Wtyczka automatycznie kieruje żądania OAuth ze środowisk preview i deweloperskich przez produkcję.
+  </Step>
+
+  <Step>
+    ### Dodaj zaufane originy \[#add-trusted-origins]
+
+    Ponieważ serwery preview i deweloperskie przekierowują przez produkcję, musisz dodać je jako `trustedOrigins` w konfiguracji auth:
+
+    ```ts title="auth.ts"
+    export const auth = entroAuth({
+      // ...other config
+      trustedOrigins: [ // [!code highlight]
+        "http://localhost:3000", // [!code highlight]
+        "https://my-app-*-preview.example.com", // [!code highlight]
+      ], // [!code highlight]
+    })
+    ```
+  </Step>
+</Steps>
+
+<Callout type="warn">
+  **Ważne: wymagany wspólny sekret**
+
+  Wszystkie zaufane uczestniczące środowiska (produkcja, preview, localhost) muszą używać tego samego sekretu proxy, aby się komunikować. Skonfiguruj dedykowany `secret` w opcjach wtyczki:
+
+  ```ts title="auth.ts"
+  oAuthProxy({
+    productionURL: "https://my-production-app.com",
+    secret: process.env.OAUTH_PROXY_SECRET, // Same value on ALL environments // [!code highlight]
+  })
+  ```
+
+  Jeśli nie skonfigurujesz wspólnego `secret`, wtyczka użyje zamiast niego `ENTRO_AUTH_SECRET`. Ponieważ produkcja i preview mają zwykle różne główne sekrety (co jest poprawne ze względów bezpieczeństwa), przepływ OAuth zakończy się błędem `state_mismatch`. Nawet gdy ten sam materiał sekretu służy kilku funkcjom, ładunki proxy OAuth i pliki cookie state OAuth używają osobnych wyprowadzonych kluczy.
+</Callout>
+
+## Aktualizacja istniejących wdrożeń \[#upgrading-existing-deployments]
+
+Konfiguracja `oAuthProxy` się nie zmienia. Zachowaj dotychczasowy `productionURL` i wspólny `secret`. Ta aktualizacja nie wymaga rotacji sekretu; każda osobna rotacja nadal musi utrzymać tę samą wartość we wszystkich uczestniczących środowiskach.
+
+Zaktualizuj produkcję i każde wdrożenie preview lub deweloperskie, które bierze udział w tym samym przepływie OAuth proxy, do tej samej wersji Entro Auth w jednym skoordynowanym przełączeniu. Różne wersje nie mogą wymieniać pakietów state proxy ani profili dostawców. Przepływy logowania i łączenia kont rozpoczęte przed przełączeniem trzeba rozpocząć od nowa, niezależnie od tego, czy state OAuth jest przechowywany w bazie danych, czy w pliku cookie. Przy state w pliku cookie zaktualizuj razem wszystkie węzły, które obsługują ten sam auth base, ponieważ zmienia się też klucz szyfrujący plik cookie state. Wtyczka nie wraca awaryjnie do poprzedniego wspólnego klucza szyfrującego.
+
+## Jak to działa \[#how-it-works]
+
+Wtyczka pozwala używać jednego klienta OAuth (zarejestrowanego z produkcyjnym URL-em) w wielu środowiskach, takich jak wdrożenia preview czy lokalny development.
+
+1. Serwer preview rozpoczyna OAuth i przekierowuje do dostawcy OAuth z redirect URI produkcji
+2. Dostawca OAuth wywołuje callback na serwerze produkcyjnym
+3. Serwer produkcyjny wymienia kod na tokeny i pobiera informacje o użytkowniku
+4. Serwer produkcyjny szyfruje dane profilu i przekierowuje do serwera preview (**bez zapisu w bazie danych na produkcji**)
+5. Serwer preview odszyfrowuje profil, tworzy użytkownika i sesję we własnej bazie danych i ustawia plik cookie sesji
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.signIn.social({
+    provider: "github",
+    callbackURL: "/dashboard"
+})
+```
+
+Zaszyfrowane dane profilu są przekazywane w parametrach zapytania URL i mogą je odszyfrować tylko serwery, które współdzielą ten sam sekret. Dzięki temu wdrożenia preview mogą w razie potrzeby korzystać z baz danych oddzielnych od produkcyjnej.
+
+## Opcje \[#options]
+
+**productionURL**: URL serwera produkcyjnego, który obsługuje callbacki dostawców dla logowań z wdrożeń deweloperskich i preview. Żądania logowania nie są przekazywane przez proxy, gdy bieżący origin odpowiada originowi tego URL-a. Domyślnie zmienna środowiskowa `ENTRO_AUTH_URL`, a w drugiej kolejności `baseURL` z konfiguracji auth.
+
+**currentURL**: wtyczka automatycznie ustala bieżący URL aplikacji. Najpierw sprawdza URL żądania, potem zmienne środowiskowe popularnych dostawców hostingu, a na końcu używa `baseURL` z twojej konfiguracji auth. Ustaw tę opcję tylko wtedy, gdy URL nie jest poprawnie ustalany w twoim środowisku.
+
+**maxAge**: maksymalny wiek zaszyfrowanych ładunków profilu w sekundach. Starsze ładunki są odrzucane, aby zapobiec atakom powtórzeniowym. Utrzymuj tę wartość niską (np. 30–60 sekund), aby zminimalizować okno na potencjalne ataki powtórzeniowe, a jednocześnie umożliwić normalne przepływy OAuth. Domyślnie `60` sekund.
+
+**secret**: dedykowany sekret, z którego wyprowadzane są klucze dla przepływu OAuth proxy. Gdy jest ustawiony, używany jest **zamiast** globalnego `ENTRO_AUTH_SECRET`, więc wyciek sekretu proxy nie pozwala odszyfrować danych chronionych wyłącznie głównym sekretem. Posiadacze sekretu proxy mogą poświadczać tożsamości u dostawców uczestniczącym wdrożeniom i uzyskiwać sesje, gdy te tożsamości zostaną zaakceptowane. Udostępniaj go tylko zaufanym środowiskom i kodowi. Wszystkie środowiska uczestniczące w przepływie proxy muszą mieć tę samą wartość `secret`.
+
+## Rozwiązywanie problemów \[#troubleshooting]
+
+### Błąd `state_mismatch` lub „State not persisted correctly” \[#state_mismatch-or-state-not-persisted-correctly-error]
+
+Ten błąd występuje zwykle wtedy, gdy środowiska produkcyjne i preview mają **różne sekrety**, a w opcjach wtyczki nie skonfigurowano wspólnego `secret`.
+
+**Co się dzieje:**
+
+1. Preview szyfruje state OAuth swoim sekretem
+2. Dostawca OAuth przekierowuje na produkcję
+3. Produkcja próbuje odszyfrować go innym sekretem → **niepowodzenie**
+4. Uruchamia się zwykły callback OAuth i kończy się błędem, ponieważ plik cookie state nie istnieje na produkcji
+
+**Rozwiązanie:** skonfiguruj wspólny `secret` w opcjach `oAuthProxy` we **wszystkich** środowiskach:
+
+```ts title="auth.ts"
+oAuthProxy({
+  productionURL: "https://my-production-app.com",
+  secret: process.env.OAUTH_PROXY_SECRET, // [!code highlight]
+})
+```
+
+Upewnij się, że `OAUTH_PROXY_SECRET` ma tę samą wartość na produkcji i w każdym zaufanym wdrożeniu preview lub localhost uczestniczącym w przepływie. Nie umieszczaj go we wdrożeniach uruchamiających niezaufany kod kontrybutorów.
+
+<Callout type="info">
+  Dedykowany sekret proxy (zamiast współdzielenia `ENTRO_AUTH_SECRET`) oddziela dane chronione wyłącznie głównym sekretem. Nie powstrzymuje jednak posiadacza sekretu proxy przed poświadczaniem tożsamości u dostawców przez proxy. Traktuj sekret proxy jak dane uwierzytelniające dla każdego uczestniczącego wdrożenia.
+</Callout>
+
+### OAuth działa na produkcji, ale nie działa na preview/localhost \[#oauth-works-on-production-but-fails-on-previewlocalhost]
+
+Upewnij się, że spełnione są wszystkie poniższe warunki:
+
+1. **Wspólny sekret** jest skonfigurowany (patrz wyżej)
+2. **Zaufane originy** obejmują twoje adresy URL preview/localhost
+3. **Produkcyjny adres callback** jest zarejestrowany u twojego dostawcy OAuth (np. `https://production.com/api/auth/callback/github`)

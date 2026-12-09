@@ -1,0 +1,134 @@
+---
+icon: pluginsBearer
+title: Podpowiedź sesji (session hint)
+description: Pozwól stronie, która jest taka sama dla wszystkich, ustalić, czy warto wysyłać żądanie o sesję
+---
+
+Plik cookie sesji ma flagę `HttpOnly`, więc własny skrypt strony nie może sprawdzić, czy odwiedzający go ma. Strona renderowana przy każdym żądaniu może zapytać o to na serwerze. Strona, która jest taka sama dla wszystkich (prerenderowana, zapisana w cache na brzegu sieci), nie może, a nagłówek dla zalogowanych musi pytać z przeglądarki, co oznacza jedno żądanie `/get-session` dla każdego odwiedzającego, także dla tych, którzy nigdy się nie zalogowali, i dla crawlerów, które uruchamiają skrypty.
+
+Wtyczka session hint utrzymuje obok pliku cookie sesji drugi plik cookie, który skrypt może odczytać. Mówi on tylko tyle, że ta przeglądarka otrzymała sesję. Nie zawiera niczego z sesji i niczego nie dowodzi: używaj go, aby zdecydować, czy zapytać, nigdy, aby zdecydować, co pokazać.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { sessionHint } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        plugins: [
+            sessionHint() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta do swojego klienta auth \[#add-the-client-plugin-to-your-auth-client]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { sessionHintClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            sessionHintClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+Pytaj o sesję tylko wtedy, gdy podpowiedź jest obecna. W React trzymaj komponent wywołujący `useSession` poza drzewem, dopóki jej nie ma:
+
+```tsx title="signed-in.tsx"
+"use client"
+
+import { useSyncExternalStore, type ReactNode } from "react"
+import { authClient } from "@/lib/auth-client"
+
+// The hint does not change while a page is open: signing in and out load a page.
+const subscribe = () => () => {}
+
+function WithSession({ children }: { children: ReactNode }) {
+    const { data: session } = authClient.useSession()
+    return session ? children : null
+}
+
+export function SignedIn({ children }: { children: ReactNode }) {
+    const hinted = useSyncExternalStore(
+        subscribe,
+        () => authClient.hasSessionHint(),
+        () => false, // the server render, and the first client render, are signed out
+    )
+    return hinted ? <WithSession>{children}</WithSession> : null
+}
+```
+
+Gdy elementy wspólne strony korzystają zamiast tego z hooka (nagłówek, który w kilku miejscach odczytuje `isSignedIn`), daj im providera. Trzymaj komponent wywołujący `useSession` obok elementów potomnych, a nie wokół nich: opakowywanie ich tylko wtedy, gdy podpowiedź jest obecna, spowodowałoby ponowne zamontowanie całej strony, gdy podpowiedź zostanie odczytana po hydratacji. Przykład jest napisany dla React 19 (`use`, `<Context value>`); w React 18 użyj `useContext` i `<Context.Provider>`.
+
+```tsx title="session-provider.tsx"
+"use client"
+
+import { createContext, use, useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
+import { authClient } from "@/lib/auth-client"
+
+type State = { isLoaded: boolean; isSignedIn: boolean }
+const NOT_KNOWN: State = { isLoaded: false, isSignedIn: false }
+const SIGNED_OUT: State = { isLoaded: true, isSignedIn: false }
+const SessionContext = createContext<State>(NOT_KNOWN)
+const subscribe = () => () => {}
+
+function Reader({ report }: { report: (state: State | null) => void }) {
+    const { data: session, isPending } = authClient.useSession()
+    const signedIn = Boolean(session)
+    useEffect(() => {
+        report(isPending ? null : { isLoaded: true, isSignedIn: signedIn })
+    }, [isPending, signedIn, report])
+    return null
+}
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+    // null on the server and for the first client render, where the cookie cannot be read yet
+    const hinted = useSyncExternalStore<boolean | null>(subscribe, () => authClient.hasSessionHint(), () => null)
+    const [read, setRead] = useState<State | null>(null)
+    const state = hinted === null ? NOT_KNOWN : hinted ? (read ?? NOT_KNOWN) : SIGNED_OUT
+    return (
+        <SessionContext value={state}>
+            {hinted && <Reader report={setRead} />}
+            {children}
+        </SessionContext>
+    )
+}
+
+export const useAuth = () => use(SessionContext)
+```
+
+Odwiedzający bez podpowiedzi nie wysyła żadnego żądania. Odwiedzający z nieaktualną podpowiedzią (sesja wygasła albo została zakończona z innego urządzenia) wysyła jedno, dostaje odpowiedź bez sesji i widzi stronę dla niezalogowanych.
+
+<Callout type="warn">
+  Używaj podpowiedzi, aby zdecydować, czy **zapytać**, nigdy, aby uznać kogoś za niezalogowanego na stronie, do której dostęp serwer już ograniczył. Jeśli bramka po stronie serwera (proxy lub middleware, które weryfikuje sesję) przekierowuje zalogowanych odwiedzających ze strony logowania do panelu, a panel traktuje brak podpowiedzi jako „niezalogowany” i odsyła ich z powrotem, przeglądarka, która ma plik cookie sesji bez podpowiedzi, będzie bez końca odbijać się między tymi stronami. W drzewie, które jest serwowane wyłącznie zalogowanym przeglądarkom, odczytuj sesję bezpośrednio (na przykład przez zagnieżdżonego providera, który montuje komponent odczytujący bezwarunkowo).
+</Callout>
+
+## Jak to działa \[#how-it-works]
+
+Za każdym razem, gdy odpowiedź ustawia plik cookie sesji, wtyczka ustawia podpowiedź z tym samym czasem życia, ścieżką, domeną i `SameSite`, ale bez `HttpOnly`. Za każdym razem, gdy odpowiedź usuwa plik cookie sesji (wylogowanie, usunięte konto, unieważniona sesja odpowiadająca na `/get-session`), wtyczka usuwa podpowiedź.
+
+Sesja, która kończy się na serwerze, gdy przeglądarki nie ma, zostawia podpowiedź aż do następnego żądania, które stwierdzi brak sesji. To opisany wyżej przypadek nieaktualnej podpowiedzi i kosztuje jedno żądanie.
+
+## Opcje \[#options]
+
+Obie wtyczki przyjmują tę samą opcję i jej wartości muszą się zgadzać:
+
+* `cookieName` (opcjonalne): nazwa pliku cookie podpowiedzi. Domyślnie `entro-auth.session_hint`.
+
+## Czym to nie jest \[#what-it-is-not]
+
+* **Nie jest sprawdzeniem sesji.** Każdy może ustawić we własnej przeglądarce plik cookie o nazwie `entro-auth.session_hint`. Zyskuje tylko żądanie `/get-session`, na które odpowiedź nikogo nie wskazuje.
+* **Nie jest potrzebna na stronie renderowanej przy każdym żądaniu.** Tam serwer już wie: odczytaj sesję przez `auth.api.getSession({ headers })` i wyrenderuj stronę odpowiednio.
