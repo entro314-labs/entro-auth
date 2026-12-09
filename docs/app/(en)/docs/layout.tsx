@@ -1,15 +1,12 @@
 import type { ReactNode } from "react";
-import { AIChat, AIChatPanel, AIChatTrigger } from "@/components/ai-chat";
 import { DocsMobileNav } from "@/components/docs/mobile-nav";
 import type { PageTreesByVersion } from "@/components/docs/provider";
 import { DocsProvider } from "@/components/docs/provider";
 import { SearchProvider, SearchTrigger } from "@/components/docs/search";
 import { DocsSidebar } from "@/components/docs/sidebar";
 import { SiteHeader } from "@/components/site/site-header";
-import { getDictionary } from "@/lib/dictionaries";
 import type { DocsVersion, VersionAvailability } from "@/lib/docs-versions";
 import { docsVersions, stripVersionPrefix } from "@/lib/docs-versions";
-import { flags } from "@/lib/flags";
 import type { Lang, LangParams } from "@/lib/i18n";
 import { resolveLang, splitLangPath } from "@/lib/i18n";
 import { loadDocsVersions } from "@/lib/release-versions";
@@ -55,20 +52,7 @@ export default async function Layout({
 					</aside>
 					<div className="min-w-0">
 						<DocsMobileNav />
-						{flags.askAi ? (
-							<AIChat>
-								{children}
-								<AIChatPanel />
-								<AIChatTrigger>
-									<span className="text-label text-ink-2">
-										{getDictionary(lang).docs.askAi}
-									</span>
-									<kbd className="voice text-micro text-ink-3">⌘I</kbd>
-								</AIChatTrigger>
-							</AIChat>
-						) : (
-							children
-						)}
+						{children}
 					</div>
 				</div>
 			</SearchProvider>

@@ -242,7 +242,6 @@ export const pl: Dictionary = {
 		pagination: "Poprzednia i następna strona",
 		previous: "Poprzednia",
 		next: "Następna",
-		askAi: "Zapytaj AI",
 		fallback: {
 			title: "Ta strona nie jest jeszcze przetłumaczona",
 			body: "Czytasz wersję angielską.",

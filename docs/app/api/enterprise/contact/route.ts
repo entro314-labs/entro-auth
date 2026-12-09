@@ -2,8 +2,23 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
-import { getClientIP } from "@/lib/ai-chat/rate-limit";
 import { contactSchema, isFreeEmail } from "@/lib/enterprise-contact";
+
+/**
+ * Extract the real client IP from a Vercel-proxied request.
+ * Prefer x-real-ip (set by Vercel, cannot be spoofed by clients),
+ * then fall back to the first x-forwarded-for entry.
+ */
+export function getClientIP(req: Request): string {
+	const realIp = req.headers.get("x-real-ip");
+	if (realIp) return realIp.trim();
+	const forwarded = req.headers.get("x-forwarded-for");
+	if (forwarded) {
+		const ips = forwarded.split(",").map((ip) => ip.trim());
+		return ips[0] || "unknown";
+	}
+	return "unknown";
+}
 
 let _ratelimit: Ratelimit | null = null;
 function getRatelimit(): Ratelimit {

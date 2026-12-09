@@ -232,7 +232,6 @@ export const en = {
 		pagination: "Previous and next page",
 		previous: "Previous",
 		next: "Next",
-		askAi: "Ask AI",
 		fallback: {
 			title: "This page is not translated yet",
 			body: "You are reading the English version.",

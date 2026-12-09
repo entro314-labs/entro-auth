@@ -5,9 +5,8 @@
  * - The docs search indexes. They take seconds of CPU to build, so the Worker must not build them per request.
  *   /search-index.json (one index per language) is saved as /_next/static/search-index.<lang>.json, a path Cloudflare
  *   serves as a plain file. The search dialog fetches the file of the page's language.
- * - The Markdown of every prerendered docs page (`/docs/<page>.md`, `/<lang>/docs/<page>.md`) and, when Ask AI is on,
- *   its search entries (/api/docs/chat/search-index.json). They need the docs page modules, which
- *   scripts/prune-worker-bundle.ts then removes from the Worker. Each is saved under /_build-output/<its path>, where
+ * - The Markdown of every prerendered docs page (`/docs/<page>.md`, `/<lang>/docs/<page>.md`). It needs the
+ *   docs page modules, which scripts/prune-worker-bundle.ts then removes from the Worker. Each is saved under /_build-output/<its path>, where
  *   lib/build-output.ts reads it through the ASSETS binding.
  *
  * It starts the built Worker locally with `vite preview` and fetches each response once.
@@ -138,26 +137,10 @@ async function exportDocsMarkdown(): Promise<void> {
 	);
 }
 
-/** Ask AI's search entries; the route does not exist (404) while Ask AI is off. */
-async function exportChatSearchIndex(): Promise<void> {
-	const path = "/api/docs/chat/search-index.json";
-	const response = await fetch(`${origin}${path}`);
-	if (response.status === 404) {
-		await response.body?.cancel();
-		console.log(`Ask AI is off: no ${path} to save`);
-		return;
-	}
-	if (!response.ok) throw new Error(`${path} answered ${response.status}`);
-	const body = await response.text();
-	await saveBuildOutput(path, body);
-	console.log(`Wrote ${path} (${(body.length / 1024 / 1024).toFixed(1)} MB)`);
-}
-
 try {
 	await waitForPreview();
 	await exportSearchIndexes();
 	await exportDocsMarkdown();
-	await exportChatSearchIndex();
 } finally {
 	preview.kill();
 }

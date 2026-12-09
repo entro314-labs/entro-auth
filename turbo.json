@@ -37,7 +37,6 @@
         "ORAMA_PRIVATE_API_KEY",
         "ORAMA_INDEX_ID",
         "GURUBASE_SLUG",
-        "INKEEP_API_KEY",
         "SUPPORT_EMAIL",
         "RESEND_API_KEY",
         "TYPESENSE_ADMIN_API_KEY",

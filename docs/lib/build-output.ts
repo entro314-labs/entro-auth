@@ -1,6 +1,6 @@
 /**
  * Files the production build saves into the Worker's static assets under `/_build-output`
- * (scripts/export-build-output.ts): the Markdown of every docs page and the Ask AI search entries. The deployed
+ * (scripts/export-build-output.ts): the Markdown of every docs page. The deployed
  * Worker does not carry the docs page modules (scripts/prune-worker-bundle.ts), so the routes that read page content
  * at request time read these files instead. Development, `next` and the build itself compute the content.
  */
