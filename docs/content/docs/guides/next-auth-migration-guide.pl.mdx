@@ -1,0 +1,795 @@
+---
+icon: guidesNextAuthMigrationGuide
+sidebarTitle: "Przewodnik migracji z Auth.js"
+title: Migracja z Auth.js do Entro Auth
+description: Przewodnik krok po kroku po przejściu z Auth.js na Entro Auth.
+---
+
+## Wprowadzenie \[#introduction]
+
+W tym przewodniku przejdziemy przez kolejne kroki migracji projektu z [Auth.js](https://authjs.dev/) (dawniej [NextAuth.js](https://next-auth.js.org/)) do Entro Auth. Te projekty opierają się na różnych założeniach projektowych, dlatego migracja wymaga starannego planowania i pracy. Jeśli twoja obecna konfiguracja dobrze działa, nie musisz się spieszyć z migracją. Nadal zajmujemy się poprawkami bezpieczeństwa i krytycznymi problemami w Auth.js.
+
+Jeśli jednak zaczynasz nowy projekt albo masz trudności z obecną konfiguracją, zdecydowanie zalecamy Entro Auth. Nasze plany rozwoju obejmują funkcje dostępne dotąd tylko w Auth.js i mamy nadzieję, że to mocniej zjednoczy ekosystem, zamiast go rozdrabniać.
+
+<Steps>
+  <Step>
+    ## Utwórz instancję Entro Auth \[#create-entro-auth-instance]
+
+    Zanim zaczniesz migrację, skonfiguruj Entro Auth w swoim projekcie. Na początek wykonaj kroki z [przewodnika instalacji](/docs/installation).
+
+    Jeśli na przykład używasz dostawcy OAuth GitHub, oto porównanie pliku `auth.ts`.
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        import NextAuth from "next-auth"
+        import GitHub from "next-auth/providers/github"
+          
+        export const { handlers, signIn, signOut, auth } = NextAuth({
+          providers: [GitHub],
+        })
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        import { entroAuth } from "@entro314labs/entro-auth";
+
+        export const auth = entroAuth({
+          socialProviders: { 
+            github: { 
+              clientId: process.env.GITHUB_CLIENT_ID!, 
+              clientSecret: process.env.GITHUB_CLIENT_SECRET!, 
+            }, 
+          }, 
+        })
+        ```
+      </Tab>
+    </Tabs>
+
+    <Callout type="info">
+      Entro Auth obsługuje teraz bezstanowe zarządzanie sesjami bez żadnej bazy danych. Jeśli w Auth.js używasz adaptera bazy danych, różnice względem podstawowego schematu Entro Auth sprawdzisz w sekcji [Modele bazy danych](#database-models) poniżej.
+    </Callout>
+  </Step>
+
+  <Step>
+    ## Utwórz instancję klienta \[#create-client-instance]
+
+    Ta instancja klienta zawiera zestaw funkcji do komunikacji z instancją serwera Entro Auth. Więcej informacji znajdziesz w [dokumentacji klienta](/docs/concepts/client).
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react"
+
+    export const authClient = createAuthClient()
+    ```
+  </Step>
+
+  <Step>
+    ## Zaktualizuj route handler \[#update-the-route-handler]
+
+    Aby uniknąć pomyłek, zmień nazwę folderu `/app/api/auth/[...nextauth]` na `/app/api/auth/[...all]`. Następnie zaktualizuj plik `route.ts` w następujący sposób:
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        import { handlers } from "@/lib/auth"
+
+        export const { GET, POST } = handlers
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        import { auth } from "@/lib/auth";
+        import { toNextJsHandler } from "@entro314labs/entro-auth/next-js";
+
+        export const { POST, GET } = toNextJsHandler(auth)
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step>
+    ## Zarządzanie sesjami \[#session-management]
+
+    W tej sekcji porównamy zarządzanie sesjami w Entro Auth i w Auth.js. Więcej informacji znajdziesz w [dokumentacji zarządzania sesjami](/docs/concepts/session-management).
+
+    ### Po stronie klienta \[#client-side]
+
+    #### Logowanie \[#sign-in]
+
+    Oto różnice między Auth.js a Entro Auth przy logowaniu użytkowników, na przykładzie dostawcy OAuth GitHub:
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        "use client"
+
+        import { signIn } from "next-auth/react"
+
+        signIn("github")
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        "use client"
+
+        import { authClient } from "@/lib/auth-client";
+
+        const { data, error } = await authClient.signIn.social({
+          provider: "github",
+        })
+        ```
+      </Tab>
+    </Tabs>
+
+    #### Wylogowanie \[#sign-out]
+
+    Oto różnice między Auth.js a Entro Auth przy wylogowywaniu użytkowników.
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        "use client"
+
+        import { signOut } from "next-auth/react"
+
+        signOut()
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        "use client"
+
+        import { authClient } from "@/lib/auth-client";
+
+        const { data, error } = await authClient.signOut()
+        ```
+      </Tab>
+    </Tabs>
+
+    #### Pobieranie sesji \[#get-session]
+
+    Oto różnice między Auth.js a Entro Auth przy pobieraniu bieżącej aktywnej sesji.
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        "use client"
+
+        import { useSession } from "next-auth/react"
+
+        const { data, status, update } = useSession()
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        "use client"
+
+        import { authClient } from "@/lib/auth-client";
+
+        const { data, error, refetch, isPending, isRefetching } = authClient.useSession()
+        ```
+      </Tab>
+    </Tabs>
+
+    ### Po stronie serwera \[#server-side]
+
+    #### Logowanie \[#sign-in-1]
+
+    Oto różnice między Auth.js a Entro Auth przy logowaniu użytkowników, na przykładzie dostawcy OAuth GitHub:
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        import { signIn } from "@/lib/auth"
+
+        await signIn("github")
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        import { auth } from "@/lib/auth";
+
+        const { redirect, url } = await auth.api.signInSocial({
+          body: {
+            provider: "github",
+          },
+        })
+        ```
+      </Tab>
+    </Tabs>
+
+    #### Wylogowanie \[#sign-out-1]
+
+    Oto różnice między Auth.js a Entro Auth przy wylogowywaniu użytkowników.
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        import { signOut } from "@/lib/auth"
+
+        await signOut()
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        import { auth } from "@/lib/auth";
+        import { headers } from "next/headers";
+
+        const { success } = await auth.api.signOut({
+          headers: await headers(),
+        })
+        ```
+      </Tab>
+    </Tabs>
+
+    #### Pobieranie sesji \[#get-session-1]
+
+    Oto różnice między Auth.js a Entro Auth przy pobieraniu bieżącej aktywnej sesji.
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        ```ts
+        import { auth } from "@/lib/auth";
+
+        const session = await auth()
+        ```
+      </Tab>
+
+      <Tab value="Entro Auth">
+        ```ts
+        import { auth } from "@/lib/auth";
+        import { headers } from "next/headers";
+
+        const session = await auth.api.getSession({
+          headers: await headers(),
+        })
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step>
+    ## Ochrona zasobów \[#protecting-resources]
+
+    > Proxy (Middleware) nie jest przeznaczone do powolnego pobierania danych. Proxy przydaje się do optymistycznych sprawdzeń, takich jak przekierowania zależne od uprawnień, ale nie powinno służyć jako pełne rozwiązanie do zarządzania sesjami ani do autoryzacji. - [dokumentacja Next.js](https://nextjs.org/docs/app/getting-started/proxy#use-cases)
+
+    Auth.js proponuje rozwiązania oparte na Proxy (Middleware), ale zalecamy sprawdzanie uwierzytelnienia na każdej stronie lub trasie, a nie w Proxy ani w layoucie. Oto podstawowy przykład ochrony zasobów w Entro Auth.
+
+    <Tabs items={["Po stronie klienta", "Po stronie serwera"]}>
+      <Tab value="Po stronie klienta">
+        ```ts title="app/dashboard/page.tsx"
+        "use client";
+
+        import { authClient } from "@/lib/auth-client";
+        import { redirect } from "next/navigation";
+
+        const DashboardPage = () => {
+          const { data, error, isPending } = authClient.useSession();
+
+          if (isPending) {
+            return <div>Pending</div>;
+          }
+          if (!data || error) {
+            redirect("/sign-in");
+          }
+
+          return (
+            <div>
+              <h1>Welcome {data.user.name}</h1>
+            </div>
+          );
+        };
+
+        export default DashboardPage;
+        ```
+      </Tab>
+
+      <Tab value="Po stronie serwera">
+        ```ts title="app/dashboard/page.tsx"
+        import { auth } from "@/lib/auth";
+        import { headers } from "next/headers";
+        import { redirect } from "next/navigation";
+
+        const DashboardPage = async () => {
+          const session = await auth.api.getSession({
+            headers: await headers(),
+          });
+
+          if (!session) {
+            redirect("/sign-in");
+          }
+
+          return (
+            <div>
+              <h1>Welcome {session.user.name}</h1>
+            </div>
+          );
+        };
+
+        export default DashboardPage;
+
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step>
+    ## Modele bazy danych \[#database-models]
+
+    Zarówno Auth.js, jak i Entro Auth oferują strategię sesji bezstanowych (JWT) i strategię sesji przechowywanych w bazie danych. Jeśli w Auth.js używasz strategii sesji w bazie danych i chcesz dalej z niej korzystać w Entro Auth, musisz też zmigrować bazę danych.
+
+    Tak jak Auth.js ma modele bazy danych, tak Entro Auth ma podstawowy schemat. W tej sekcji porównamy je i omówimy różnice między nimi.
+
+    ### User -> User \[#user---user]
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        <DatabaseTable
+          name="User"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Unikalny identyfikator każdego użytkownika",
+  isPrimaryKey: true,
+  },
+  {
+  name: "name",
+  type: "string",
+  description: "Wybrana przez użytkownika nazwa wyświetlana",
+  isOptional: true,
+  },
+  {
+  name: "email",
+  type: "string",
+  description: "Adres e-mail użytkownika do kontaktu i logowania",
+  isOptional: true,
+  },
+  {
+  name: "emailVerified",
+  type: "Date",
+  description: "Kiedy adres e-mail użytkownika został zweryfikowany",
+  isOptional: true,
+  },
+  {
+  name: "image",
+  type: "string",
+  description: "URL obrazu użytkownika",
+  isOptional: true,
+  },
+  ]}
+        />
+      </Tab>
+
+      <Tab value="Entro Auth">
+        <DatabaseTable
+          name="user"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Unikalny identyfikator każdego użytkownika",
+  isPrimaryKey: true,
+  },
+  {
+  name: "name",
+  type: "string",
+  description: "Wybrana przez użytkownika nazwa wyświetlana",
+  },
+  {
+  name: "email",
+  type: "string",
+  description: "Adres e-mail użytkownika do kontaktu i logowania",
+  isUnique: true,
+  },
+  {
+  name: "emailVerified",
+  type: "boolean",
+  description: "Czy adres e-mail użytkownika jest zweryfikowany",
+  },
+  {
+  name: "image",
+  type: "string",
+  description: "URL obrazu użytkownika",
+  isOptional: true,
+  },
+  {
+  name: "createdAt",
+  type: "Date",
+  description: "Znacznik czasu utworzenia konta użytkownika",
+  },
+  {
+  name: "updatedAt",
+  type: "Date",
+  description: "Znacznik czasu ostatniej aktualizacji danych użytkownika",
+  },
+  ]}
+        />
+      </Tab>
+    </Tabs>
+
+    ### Session -> Session \[#session---session]
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        <DatabaseTable
+          name="Session"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Unikalny identyfikator każdej sesji",
+  isPrimaryKey: true,
+  },
+  {
+  name: "userId",
+  type: "string",
+  description: "ID użytkownika",
+  isForeignKey: true,
+  references: { model: "user", field: "id", onDelete: "cascade" },
+  },
+  {
+  name: "sessionToken",
+  type: "string",
+  description: "Unikalny token sesji",
+  },
+  {
+  name: "expires",
+  type: "Date",
+  description: "Czas wygaśnięcia sesji",
+  },
+  ]}
+        />
+      </Tab>
+
+      <Tab value="Entro Auth">
+        <DatabaseTable
+          name="session"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Unikalny identyfikator każdej sesji",
+  isPrimaryKey: true,
+  },
+  {
+  name: "userId",
+  type: "string",
+  description: "ID użytkownika",
+  isForeignKey: true,
+  references: { model: "user", field: "id", onDelete: "cascade" },
+  },
+  {
+  name: "token",
+  type: "string",
+  description: "Unikalny token sesji",
+  isUnique: true,
+  },
+  {
+  name: "expiresAt",
+  type: "Date",
+  description: "Czas wygaśnięcia sesji",
+  },
+  {
+  name: "ipAddress",
+  type: "string",
+  description: "Adres IP urządzenia",
+  isOptional: true,
+  },
+  {
+  name: "userAgent",
+  type: "string",
+  description: "User agent urządzenia",
+  isOptional: true,
+  },
+  {
+  name: "createdAt",
+  type: "Date",
+  description: "Znacznik czasu utworzenia sesji",
+  },
+  {
+  name: "updatedAt",
+  type: "Date",
+  description: "Znacznik czasu aktualizacji sesji",
+  },
+  ]}
+        />
+      </Tab>
+    </Tabs>
+
+    ### Account -> Account \[#account---account]
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        <DatabaseTable
+          name="Account"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Unikalny identyfikator każdego konta",
+  isPrimaryKey: true,
+  },
+  {
+  name: "userId",
+  type: "string",
+  description: "ID użytkownika",
+  isForeignKey: true,
+  references: { model: "user", field: "id", onDelete: "cascade" },
+  },
+  {
+  name: "type",
+  type: "string",
+  description: "Typ konta (np. 'oauth', 'email', 'credentials')",
+  },
+  {
+  name: "provider",
+  type: "string",
+  description: "Identyfikator dostawcy",
+  },
+  {
+  name: "providerAccountId",
+  type: "string",
+  description: "ID konta u dostawcy",
+  },
+  {
+  name: "refresh_token",
+  type: "string",
+  description: "Refresh token konta. Zwracany przez dostawcę",
+  isOptional: true,
+  },
+  {
+  name: "access_token",
+  type: "string",
+  description: "Token dostępu konta. Zwracany przez dostawcę",
+  isOptional: true,
+  },
+  {
+  name: "expires_at",
+  type: "number",
+  description: "Czas wygaśnięcia tokenu dostępu",
+  isOptional: true,
+  },
+  {
+  name: "token_type",
+  type: "string",
+  description: "Typ tokenu",
+  isOptional: true,
+  },
+  {
+  name: "scope",
+  type: "string",
+  description: "Zakres (scope) konta. Zwracany przez dostawcę",
+  isOptional: true,
+  },
+  {
+  name: "id_token",
+  type: "string",
+  description: "ID token zwrócony przez dostawcę",
+  isOptional: true,
+  },
+  {
+  name: "session_state",
+  type: "string",
+  description: "Stan sesji OAuth",
+  isOptional: true,
+  },
+  ]}
+        />
+      </Tab>
+
+      <Tab value="Entro Auth">
+        <DatabaseTable
+          name="account"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Unikalny identyfikator każdego konta",
+  isPrimaryKey: true,
+  },
+  {
+  name: "userId",
+  type: "string",
+  description: "ID użytkownika",
+  isForeignKey: true,
+  references: { model: "user", field: "id", onDelete: "cascade" },
+  },
+  {
+  name: "accountId",
+  type: "string",
+  description: "Stały identyfikator konta nadany przez dostawcę",
+  },
+  {
+  name: "providerId",
+  type: "string",
+  description: "Konfiguracja dostawcy użyta do uwierzytelnienia konta",
+  },
+  {
+  name: "accessToken",
+  type: "string",
+  description: "Token dostępu konta. Zwracany przez dostawcę",
+  isOptional: true,
+  },
+  {
+  name: "refreshToken",
+  type: "string",
+  description: "Refresh token konta. Zwracany przez dostawcę",
+  isOptional: true,
+  },
+  {
+  name: "accessTokenExpiresAt",
+  type: "Date",
+  description: "Czas wygaśnięcia tokenu dostępu",
+  isOptional: true,
+  },
+  {
+  name: "refreshTokenExpiresAt",
+  type: "Date",
+  description: "Czas wygaśnięcia refresh tokenu",
+  isOptional: true,
+  },
+  {
+  name: "scope",
+  type: "string",
+  description: "Zakres (scope) konta. Zwracany przez dostawcę",
+  isOptional: true,
+  },
+  {
+  name: "idToken",
+  type: "string",
+  description: "ID token zwrócony przez dostawcę",
+  isOptional: true,
+  },
+  {
+  name: "password",
+  type: "string",
+  description:
+  "Hasło konta. Używane głównie przy uwierzytelnianiu e-mailem i hasłem",
+  isOptional: true,
+  },
+  {
+  name: "createdAt",
+  type: "Date",
+  description: "Znacznik czasu utworzenia konta",
+  },
+  {
+  name: "updatedAt",
+  type: "Date",
+  description: "Znacznik czasu aktualizacji konta",
+  },
+  ]}
+        />
+      </Tab>
+    </Tabs>
+
+    ### VerificationToken -> Verification \[#verificationtoken---verification]
+
+    <Tabs items={["Auth.js", "Entro Auth"]}>
+      <Tab value="Auth.js">
+        <DatabaseTable
+          name="VerificationToken"
+          fields={[
+  {
+  name: "identifier",
+  type: "string",
+  description: "Identyfikator żądania weryfikacji",
+  isPrimaryKey: true,
+  },
+  {
+  name: "token",
+  type: "string",
+  description: "Token weryfikacyjny",
+  isPrimaryKey: true,
+  },
+  {
+  name: "expires",
+  type: "Date",
+  description: "Czas wygaśnięcia tokenu weryfikacyjnego",
+  },
+  ]}
+        />
+      </Tab>
+
+      <Tab value="Entro Auth">
+        <DatabaseTable
+          name="verification"
+          fields={[
+  {
+  name: "id",
+  type: "string",
+  description: "Unikalny identyfikator każdej weryfikacji",
+  isPrimaryKey: true,
+  },
+  {
+  name: "identifier",
+  type: "string",
+  description: "Identyfikator żądania weryfikacji",
+  },
+  {
+  name: "value",
+  type: "string",
+  description: "Wartość do zweryfikowania",
+  },
+  {
+  name: "expiresAt",
+  type: "Date",
+  description: "Czas wygaśnięcia żądania weryfikacji",
+  },
+  {
+  name: "createdAt",
+  type: "Date",
+  description: "Znacznik czasu utworzenia żądania weryfikacji",
+  },
+  {
+  name: "updatedAt",
+  type: "Date",
+  description: "Znacznik czasu aktualizacji żądania weryfikacji",
+  },
+  ]}
+        />
+      </Tab>
+    </Tabs>
+
+    ### Porównanie \[#comparison]
+
+    Tabela: <strong className="underline italic">User</strong>
+
+    * `name`, `email` i `emailVerified` są w Entro Auth wymagane, a w Auth.js opcjonalne
+    * `emailVerified` jest w Entro Auth wartością logiczną (boolean), a w Auth.js znacznikiem czasu
+    * Entro Auth zawiera znaczniki czasu `createdAt` i `updatedAt`
+
+    Tabela: <strong className="underline italic">Session</strong>
+
+    * Entro Auth używa `token` zamiast `sessionToken`
+    * Entro Auth używa `expiresAt` zamiast `expires`
+    * Entro Auth zawiera pola `ipAddress` i `userAgent`
+    * Entro Auth zawiera znaczniki czasu `createdAt` i `updatedAt`
+
+    Tabela: <strong className="underline italic">Account</strong>
+
+    * Entro Auth używa nazw w stylu camelCase (np. `refreshToken` zamiast `refresh_token`)
+    * Entro Auth używa `id` dla lokalnego rekordu konta, a pary `providerId` i `accountId` dla tożsamości zewnętrznej
+    * Entro Auth używa `providerId` zamiast `provider`
+    * Entro Auth zawiera `accessTokenExpiresAt` i `refreshTokenExpiresAt` do zarządzania tokenami
+    * Entro Auth zawiera pole `password` do obsługi wbudowanego uwierzytelniania za pomocą danych uwierzytelniających
+    * Entro Auth nie ma pola `type`, ponieważ typ wynika z `providerId`
+    * Entro Auth usuwa pola `token_type` i `session_state`
+    * Entro Auth zawiera znaczniki czasu `createdAt` i `updatedAt`
+
+    <Callout type="warn">
+      **Kluczowe przy migracji danych uwierzytelniających:**
+      W Auth.js hasła są często przechowywane bezpośrednio w modelu `User`. W Entro Auth hasła muszą być przechowywane w tabeli `Account`.
+      Jeśli migrujesz użytkowników z hasłami (także na potrzeby wtyczki Phone Number), **musisz** utworzyć dla każdego użytkownika rekord w tabeli `account` z `providerId: "credential"` i `accountId` ustawionym na `id` użytkownika w Entro Auth. Bez tego rekordu logowanie hasłem się nie powiedzie.
+    </Callout>
+
+    Tabela: <strong className="underline italic">VerificationToken -> Verification</strong>
+
+    * Entro Auth używa tabeli `Verification` zamiast `VerificationToken`
+    * Entro Auth używa pojedynczego klucza głównego `id` zamiast złożonego klucza głównego
+    * Entro Auth używa `value` zamiast `token`, aby obsługiwać różne typy weryfikacji
+    * Entro Auth używa `expiresAt` zamiast `expires`
+    * Entro Auth zawiera znaczniki czasu `createdAt` i `updatedAt`
+
+    <Callout type="info">
+      Jeśli używasz Auth.js v4, pamiętaj, że v5 nie wprowadza żadnych zmian niezgodnych wstecz (breaking changes) w schemacie bazy danych. Opcjonalne pola, takie jak `oauth_token_secret` i `oauth_token`, możesz usunąć, jeśli z nich nie korzystasz. Rzadko używane pola, takie jak `refresh_token_expires_in`, również możesz usunąć.
+    </Callout>
+
+    ### Dostosowywanie \[#customization]
+
+    W Auth.js twoje modele bazy danych mogły zostać rozszerzone albo uzupełnione o dodatkową logikę. Entro Auth pozwala dostosować podstawowy schemat w sposób bezpieczny typowo. Możesz też definiować własną logikę w cyklu życia operacji na bazie danych. Więcej szczegółów znajdziesz w sekcji [Koncepcje - Baza danych](/docs/concepts/database).
+  </Step>
+</Steps>
+
+## Podsumowanie \[#wrapping-up]
+
+Teraz możesz przeprowadzić migrację z Auth.js do Entro Auth. Pełną implementację z wieloma metodami uwierzytelniania znajdziesz w [aplikacji demonstracyjnej Next.js](https://github.com/better-auth/better-auth/tree/main/demo/nextjs) Better Auth, której API ten fork odwzorowuje pod własną nazwą pakietu. Entro Auth daje większą elastyczność i więcej funkcji, więc koniecznie przejrzyj [dokumentację](/docs), aby w pełni wykorzystać jego możliwości.
+
+Jeśli potrzebujesz pomocy przy migracji, otwórz [zgłoszenie (issue)](https://github.com/entro314-labs/entro-auth/issues) albo napisz na [labs@entro314.com](mailto:labs@entro314.com).
