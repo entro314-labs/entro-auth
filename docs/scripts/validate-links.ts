@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { remarkHeading } from "fumadocs-core/mdx-plugins";
 import type { FileObject, PopulateParams } from "next-validate-link";
 import { printErrors, scanURLs, validateFiles } from "next-validate-link";
 import { remark } from "remark";
@@ -14,47 +15,22 @@ import { scopeMarkdownLinks } from "../lib/markdown-links.ts";
 const routeEntries: NonNullable<PopulateParams[string]> = [];
 const localizedRouteEntries: NonNullable<PopulateParams[string]> = [];
 const files: FileObject[] = [];
-const markdownParser = remark().use(remarkMdx);
+/** Gives headings the ids the site gives them: fumadocs' `remarkHeading`, with its `[#id]` custom ids. */
+const headingProcessor = remark().use(remarkMdx).use(remarkHeading);
 /** A translation file's language suffix: `introduction.el.mdx`. */
 const translationPattern = new RegExp(
 	`\\.(${prefixedLanguages.join("|")})(?=\\.mdx$)`,
 );
 
-interface MarkdownNode {
-	type: string;
-	value?: string;
-	children?: MarkdownNode[];
-}
-
-function getNodeText(node: MarkdownNode): string {
-	if (node.value !== undefined) return node.value;
-	if (!node.children) return "";
-	return node.children.map((child) => getNodeText(child)).join("");
-}
-
-function createHeadingSlugger() {
-	const occurrences = new Map<string, number>();
-	return (value: string) => {
-		const base = value
-			.trim()
-			.toLowerCase()
-			.replace(/[^\p{L}\p{N}\s_-]/gu, "")
-			.replace(/\s+/g, "-");
-		const count = occurrences.get(base) ?? 0;
-		occurrences.set(base, count + 1);
-		return count === 0 ? base : `${base}-${count}`;
-	};
-}
-
-function getHeadingIds(content: string) {
-	const slug = createHeadingSlugger();
+async function getHeadingIds(content: string) {
 	const headings: string[] = [];
-	const tree = markdownParser.parse(content);
+	// Frontmatter is not a heading; without a frontmatter plugin remark would read it as one.
+	const body = content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
+	const tree = await headingProcessor.run(headingProcessor.parse(body));
 	visit(tree, "heading", (node) => {
 		// A translated heading keeps its English anchor as `## Text [#anchor]` (content/TRANSLATING.md).
-		const text = getNodeText(node);
-		const customId = /\s*\[#([^\]]+)\]\s*$/.exec(text);
-		headings.push(customId?.[1] ?? slug(text));
+		const id = node.data?.hProperties?.id;
+		if (typeof id === "string") headings.push(id);
 	});
 	visit(tree, ["mdxJsxFlowElement", "mdxJsxTextElement"] as const, (node) => {
 		if (!node.name || !/^h[1-6]$/.test(node.name)) return;
@@ -120,7 +96,7 @@ for (const version of docsVersions) {
 		const slug = version.id !== "latest" ? [version.id, ...segments] : segments;
 		const key = slug.join("/");
 		const byLang = pages.get(key) ?? new Map<Lang, string[]>();
-		byLang.set(lang, getHeadingIds(rawContent));
+		byLang.set(lang, await getHeadingIds(rawContent));
 		pages.set(key, byLang);
 		if (lang === i18n.defaultLanguage) {
 			routeEntries.push({ value: { slug }, hashes: byLang.get(lang) });
