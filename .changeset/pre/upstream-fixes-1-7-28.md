@@ -8,7 +8,7 @@
 "@entro314labs/entro-auth-api-key": patch
 ---
 
-Bring in the fixes Better Auth released in 1.7.28 and merged to its `next` branch through 2026-11-25.
+Fixes to verification storage, usernames and the OAuth provider.
 
 - Email OTP and phone number keep one code per identifier, a resent code survives a wrong guess written back at the same moment, and no code is handed out when a `verification` database hook kept it from being stored. The same holds for password reset, email change, magic link, one-time token, SIWE, passkey and SSO domain-verification records.
 - Session tokens no longer appear in errors logged for a failing secondary storage.
