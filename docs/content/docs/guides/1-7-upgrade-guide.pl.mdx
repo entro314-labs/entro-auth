@@ -1,0 +1,793 @@
+---
+icon: guidesV17UpgradeGuide
+sidebarTitle: "Przewodnik aktualizacji do 1.7"
+sidebarBadge: "New"
+title: Aktualizacja do Entro Auth 1.7
+description: Zaktualizuj Entro Auth z wersji 1.6 do 1.7, w tym zmiany dotyczące Expo, OAuth, OpenID Connect, MCP, SAML, SCIM, proxy i własnych adapterów.
+---
+
+Większość zmian w Entro Auth 1.7 tylko dodaje nowe możliwości. W większości projektów zaczniesz od jednego polecenia:
+
+```package-install
+npx @entro314labs/entro-auth-cli upgrade
+```
+
+Zaktualizuj `@entro314labs/entro-auth` i wszystkie pakiety `@entro314labs/entro-auth-*` jednocześnie, aby CLI i biblioteka pozostały w wersji 1.7.
+
+Niektóre obszary wymagają więcej uwagi: OAuth, OpenID Connect, SAML, SCIM, uwierzytelnianie dwuskładnikowe, MCP, własne magazyny danych i konfiguracje z proxy. Z tej tabeli wybierzesz sekcje, które dotyczą twojego projektu.
+
+| Jeśli twój projekt                                                                                             | Przeczytaj                                                                                               |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Używa Entro Auth w jakiejkolwiek formie                                                                        | [Zanim zaktualizujesz](#before-you-upgrade) i [Za proxy](#behind-a-proxy)                                |
+| Używa logowania e-mailem i hasłem, logowania przez dostawców społecznościowych, Generic OAuth, One Tap lub SSO | [Jako klient logowania](#as-a-login-client)                                                              |
+| Używa Expo lub React Native                                                                                    | [Expo i React Native](#expo-and-react-native)                                                            |
+| Uruchamia własnego dostawcę OAuth lub OpenID                                                                   | [Jako dostawca tożsamości](#as-an-identity-provider)                                                     |
+| Uruchamia MCP                                                                                                  | [MCP](#mcp)                                                                                              |
+| Używa SAML lub weryfikacji domen SSO                                                                           | [Enterprise SSO](#enterprise-sso)                                                                        |
+| Używa SCIM                                                                                                     | [SCIM](#scim)                                                                                            |
+| Używa rozliczeń Stripe                                                                                         | [Stripe](#stripe)                                                                                        |
+| Używa uwierzytelniania dwuskładnikowego, magic linków lub e-mail OTP                                           | [Bezpieczeństwo uwierzytelniania dwuskładnikowego i bezhasłowego](#two-factor-and-passwordless-security) |
+| Używa wtyczki Device Authorization                                                                             | [Autoryzacja urządzenia](#device-authorization)                                                          |
+| Używa własnego adaptera bazy danych, pamięci pomocniczej lub magazynu limitów żądań                            | [Własne adaptery i magazyny danych](#custom-adapters-and-storage)                                        |
+
+## Zanim zaktualizujesz \[#before-you-upgrade]
+
+Polecenie upgrade aktualizuje pakiety. Baza danych wymaga więcej uwagi, ponieważ niektóre funkcje 1.7 zmieniają tabele lub wymagają ręcznego kroku na danych. CLI `auth` wymaga Node.js 22.12 lub nowszego.
+
+Te funkcje zmieniają schemat:
+
+| Funkcja                              | Co dodaje                                                                                                                          | Ręczne przygotowanie?                                                                |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Chronione zasoby                     | Nowe tabele zasobów i kolumny kluczy                                                                                               | Nie                                                                                  |
+| Tokeny powiązane z zasobem           | Kolumny zasobów w tabelach tokenów                                                                                                 | Nie                                                                                  |
+| DPoP                                 | Kolumna wiązania tokenu                                                                                                            | Nie                                                                                  |
+| Okno ponownego użycia refresh tokenu | Kolumna z zapamiętaną odpowiedzią na powtórzone żądanie w tabeli refresh tokenów                                                   | Nie                                                                                  |
+| Powtórne użycie kodu autoryzacji     | Indeksowana kolumna `authorizationCodeId` w obu tabelach tokenów                                                                   | Nie                                                                                  |
+| Back-channel logout                  | Kolumny adresu URL wylogowania i unieważnienia                                                                                     | Nie                                                                                  |
+| Żądane claimy user-info              | Kolumna żądanych claimów w tabelach tokenów i zgód                                                                                 | Nie                                                                                  |
+| SCIM                                 | Siedem modeli aprowizacji oraz trzy opcjonalne modele zarządzanego katalogu, w układzie, który zastępuje dotychczasowe modele SCIM | **Tak, ponowna aprowizacja**                                                         |
+| Liczniki zespołów w organizacjach    | Kolumny `team.memberCount` i `teamMember.membershipKey`                                                                            | Nie                                                                                  |
+| Magazyn klientów dostawcy            | `oauthApplication` staje się `oauthClient`, do tego nowe tabele tokenów                                                            | **Tak, przeniesienie danych klientów**                                               |
+| Autoryzacja urządzenia               | Unikalne indeksy na `deviceCode` i `userCode`; opcjonalny grant OAuth dodaje też `oauthClientId` i `resources`                     | **Tak, usunięcie duplikatów; w MySQL/SQL Server także ograniczenie długości ciągów** |
+
+<Callout type="warn">
+  Przygotuj klienty OAuth i dane SCIM, zanim zastosujesz wygenerowany schemat 1.7. CLI dodaje tabele, kolumny i indeksy, ale nie kopiuje klientów OAuth ani nie konwertuje dotychczasowych danych SCIM.
+</Callout>
+
+Postępuj w tej kolejności:
+
+1. Sprawdź, czy nie ma [zduplikowanych kluczy kont](#check-for-duplicate-account-keys), i wykonaj ręczne przygotowanie opisane w sekcjach [Rekordy klientów OAuth](#migrate-oauth-client-records), [SCIM](#scim-requires-full-reprovisioning) i [Autoryzacja urządzenia](#device-authorization), jeśli cię dotyczą.
+2. Zastosuj schemat 1.7. Z wbudowanym adapterem Kysely uruchom `npx @entro314labs/entro-auth-cli migrate`. Z Drizzle, Prisma lub własnym procesem zarządzania schematem uruchom `npx @entro314labs/entro-auth-cli generate`, przejrzyj wynik i zastosuj go swoimi narzędziami do migracji.
+3. Wdróż pakiety 1.7 razem ze zmianami konfiguracji.
+4. Dokończ prace po wdrożeniu, w tym ponowną aprowizację SCIM.
+
+### Sprawdź zduplikowane klucze kont \[#check-for-duplicate-account-keys]
+
+Przed aktualizacją, także z wersji 1.6, sprawdź, czy nie ma zduplikowanych par `(providerId, accountId)`. W PostgreSQL uruchom:
+
+```sql
+SELECT "providerId", "accountId", count(*) FROM account GROUP BY 1, 2 HAVING count(*) > 1;
+```
+
+Użyj skonfigurowanych nazw tabel i kolumn. Przed aktualizacją rozwiąż wszystkie zwrócone wiersze. Jeśli różni wystawcy (issuers) mają wspólne ID dostawcy i używają tych samych ID kont, nadaj każdemu wystawcy własne ID dostawcy i zaktualizuj odpowiadające mu wiersze kont. Nie łącz różnych użytkowników. Entro Auth odrzuca wyszukanie konta, gdy kluczowi odpowiada więcej niż jeden wiersz.
+
+***
+
+## Jako klient logowania \[#as-a-login-client]
+
+Ta sekcja dotyczy logowania e-mailem i hasłem, logowania przez dostawców społecznościowych, wtyczki Generic OAuth, One Tap oraz korzystania z SSO.
+
+### Tożsamość konta zachowuje klucz dostawcy \[#account-identity-keeps-the-provider-key]
+
+Entro Auth w wersjach od 1.7.0 do 1.7.2 dodawał do tabeli `account` wymaganą kolumnę `issuer` oraz unikalny indeks na `issuer` i `accountId`. Entro Auth 1.7.3 usuwa ten wymóg. Konta są rozpoznawane po `providerId` i `accountId`, tak jak w 1.6.
+
+**Schemat kont nie zmienił się względem 1.6.** Nie musisz dodawać żadnej kolumny.
+
+<Callout type="warn">
+  Bazy danych utworzone lub zmigrowane wersjami od 1.7.0 do 1.7.2 wymagają poniższego porządkowania. Wymagana kolumna `issuer` odrzuca zapisy nowych kont, a kontrole schematu mogą też blokować logowanie na istniejące konta i żądania sesji.
+</Callout>
+
+<Steps>
+  <Step>
+    #### Sprawdź kolumnę i indeks \[#check-the-column-and-index]
+
+    ```sql
+    SELECT * FROM account WHERE 1 = 0;
+    ```
+
+    W MySQL uruchom też `SHOW INDEX FROM account`. Znajdź stary unikalny indeks po jego `Key_name` i sprawdź jego wiersze `Column_name`. Jeśli już usunąłeś `issuer`, indeks może nadal istnieć na samym `accountId`. Jeśli nie ma już ani kolumny, ani starego indeksu, porządkowanie jest zakończone.
+  </Step>
+
+  <Step>
+    #### Złagodź ograniczenie \[#relax-the-constraint]
+
+    Na czas przełączenia wstrzymaj uwierzytelnianie i zapisy w tle, aby żadna instancja nie zapisywała kont, gdy indeksu nie ma. Usuń indeks na kolumnie issuer, a następnie zezwól w kolumnie na wartości NULL albo ją usuń.
+
+    <Callout type="warn">
+      Usuń indeks przed kolumną. MySQL zachowuje indeks, którego kolumna znika, i odbudowuje go na pozostałych kolumnach, zamieniając złożony unikalny indeks w ograniczenie unikalności na samym `accountId`. Takie ograniczenie odrzuca użytkownika, który ma to samo ID konta u dwóch dostawców.
+    </Callout>
+
+    <Tabs items={["Postgres", "MySQL", "SQL Server", "SQLite", "Prisma i Drizzle", "MongoDB"]}>
+      <Tab value="Postgres">
+        ```sql
+        DROP INDEX "account_issuer_accountId_uidx";
+        ALTER TABLE account ALTER COLUMN issuer DROP NOT NULL;
+        ```
+      </Tab>
+
+      <Tab value="MySQL">
+        Jeśli stary unikalny indeks nadal istnieje, usuń go. Jeśli już usunąłeś `issuer`, to jedyny potrzebny krok.
+
+        ```sql
+        DROP INDEX account_issuer_accountId_uidx ON account;
+        ```
+
+        Jeśli `issuer` nadal istnieje i jest wymagana, zezwól w niej na NULL. Najpierw sprawdź `SHOW CREATE TABLE account`. Przykład używa wygenerowanego typu kolumny. Jeśli zmieniłeś jej typ, zestaw znaków lub collation, powtórz te atrybuty, ponieważ `MODIFY` resetuje każdy, który pominiesz.
+
+        ```sql
+        ALTER TABLE account MODIFY issuer VARCHAR(191) NULL;
+        ```
+
+        W trybie nieścisłym (non-strict) MySQL może wypełnić brakującą wymaganą wartość `issuer` pustym ciągiem. Pozostały unikalny indeks odrzuca wtedy jednakowe ID kont u różnych dostawców. Takie bazy także wymagają porządkowania.
+      </Tab>
+
+      <Tab value="SQL Server">
+        ```sql
+        DROP INDEX account_issuer_accountId_uidx ON dbo.account;
+        ALTER TABLE dbo.account ALTER COLUMN issuer VARCHAR(255) NULL;
+        ```
+
+        SQL Server wymaga, aby `ALTER COLUMN` ponownie podawało typ i dopuszczalność NULL, a powyższa instrukcja podaje wygenerowany typ `VARCHAR(255)`. Jeśli zmieniłeś typ, długość lub collation kolumny, odczytaj bieżącą definicję z `INFORMATION_SCHEMA.COLUMNS` i powtórz ją z `NULL`. Zmiana typu może się nie powieść lub przekonwertować istniejące wartości issuer, a pominięcie `COLLATE` przywraca dla kolumny domyślne collation bazy danych.
+      </Tab>
+
+      <Tab value="SQLite">
+        SQLite nie ma `ALTER COLUMN`, więc zamiast tego usuń kolumnę.
+
+        ```sql
+        DROP INDEX account_issuer_accountId_uidx;
+        ALTER TABLE account DROP COLUMN issuer;
+        ```
+      </Tab>
+
+      <Tab value="Prisma i Drizzle">
+        Wygeneruj schemat 1.7.3, przejrzyj usunięcie `issuer` i jej indeksu, a następnie zastosuj zmiany narzędziami do migracji swojego ORM:
+
+        ```bash
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+
+        Tam, gdzie to dotyczy, wygeneruj ponownie klienta Prisma i wdróż zaktualizowany schemat razem z klientem. Drizzle sprawdza skonfigurowany obiekt schematu, a Prisma wygenerowanego klienta; żadna z tych kontroli nie dowodzi, że migracja została zastosowana w bazie danych.
+      </Tab>
+
+      <Tab value="MongoDB">
+        MongoDB nie ma `NOT NULL`, więc wstawianie dokumentów nadal działa. Usuń unikalny indeks, jeśli istnieje: skoro `issuer` nie jest już zapisywane, indeks traktowałby każde nowe konto tak, jakby wszystkie miały tego samego wystawcę, i odrzucałby dwóch dostawców używających tego samego ID konta. Indeks był tworzony leniwie przy pierwszym użyciu, więc kolekcja, która już zawierała zduplikowane ID kont, nigdy go nie dostała.
+
+        ```js
+        db.account.dropIndex("account_issuer_accountId_uidx");
+        ```
+      </Tab>
+    </Tabs>
+
+    Przykłady zakładają wygenerowaną nazwę indeksu `account_issuer_accountId_uidx`. Użyj rzeczywistych nazw schematu, tabeli, kolumn i indeksu, w tym mapowań skonfigurowanych wcześniej przez `account.fields.issuer`.
+  </Step>
+
+  <Step>
+    #### Potwierdź \[#confirm]
+
+    Zrestartuj każdą instancję aplikacji, aby wyczyścić zapamiętane niezgodności schematu, a następnie zarejestruj nowego użytkownika i zaloguj się na istniejące konto.
+  </Step>
+</Steps>
+
+Jeśli w wersjach od 1.7.0 do 1.7.2 kilka połączeń logowania korzystało z jednego wiersza konta, po porządkowaniu część z nich może przestać działać. Każde ID dostawcy potrzebuje teraz własnego wiersza konta. Zanim usuniesz wartości issuer, ustal, które połączenia trzeba ponownie powiązać z istniejącymi użytkownikami.
+
+Przy logowaniu przez OAuth użytkownicy mogą zalogować się przez połączenie, które nadal działa, a następnie [powiązać brakujące połączenie](/docs/concepts/users-accounts#manually-linking-accounts). Poproś ich, aby wylogowali się i zalogowali przez to połączenie, by potwierdzić, że trafiają na swoje pierwotne konto.
+
+W przypadku SSO użytkownicy nie mogą sami powiązać połączenia. Skonfiguruj [`resolveUser`](/docs/plugins/sso/provisioning#resolve-sso-users), aby dopasować każdą zweryfikowaną tożsamość SSO do właściwego istniejącego użytkownika. `resolveUser` wymaga adaptera z natywnymi transakcjami; bez niego [łączenie przez e-mail w zweryfikowanej domenie](/docs/plugins/sso/provisioning#how-sso-users-are-matched) może powiązać tożsamość z istniejącym użytkownikiem. Jeśli nie masz żadnej z tych możliwości, pozostaw połączenie wyłączone, dopóki nie będzie sprawdzonej ścieżki odzyskiwania.
+
+API dotyczące konkretnego konta używają teraz jawnych, ściśle typowanych selektorów. Odczytaj `id` z `listAccounts`, a następnie przekaż je jako `accountId` do `unlinkAccount`. Dla `getAccessToken`, `refreshToken` i `accountInfo` wybierz dokładnie jeden z tych kształtów żądania:
+
+* `{ accountId: account.id, userId? }` wybiera lokalny wiersz konta.
+* `{ useAccountCookie: true, userId? }` wybiera konto na podstawie jego podpisanego pliku cookie.
+
+Usuń `providerId` z każdego selektora konta. Wartość `accountId` w selektorze to lokalne `account.id`, a nie `account.accountId` po stronie dostawcy. Żądanie tokenu lub profilu dostawcy, które wcześniej pomijało selektor, aby użyć pliku cookie konta, musi teraz wysyłać `useAccountCookie: true`; pominięcie obu obsługiwanych selektorów jest nieprawidłowe.
+
+Sprawdź podmiot konta (account subject) każdego własnego dostawcy OAuth. Dostawcy OpenID Connect korzystający z discovery używają teraz zweryfikowanego `sub`, a zwykli dostawcy OAuth używają `id`; dotychczasowe przełączanie się między tymi polami w czasie działania zostało usunięte. Ustaw `accountSubject`, gdy wartość domyślna nie jest niezmiennym identyfikatorem dostawcy. `getUserInfo().user` zawiera teraz tylko modyfikowalne pola lokalnego użytkownika; identyfikator dostawcy trzymaj w `getUserInfo().data`. `mapProfileToUser` nie może już zwracać `id`. Odpowiedź `accountInfo` udostępnia wybraną tożsamość jako `account.accountId` zamiast `user.id`.
+
+#### Zmigruj identyfikatory kont Microsoft \[#migrate-microsoft-account-identifiers]
+
+Konta Microsoft używają teraz stabilnego claimu katalogowego `oid` zamiast claimu `sub`, który jest parowy (pairwise) i zależny od aplikacji. Dokończ tę migrację danych, zanim przyjmiesz ruch produkcyjny na wersji 1.7:
+
+1. Zinwentaryzuj wiersze z `providerId: "microsoft"` dla wbudowanego dostawcy i z `providerId: "microsoft-entra-id"` dla funkcji pomocniczej Generic OAuth.
+2. W każdym wierszu zastąp stare `accountId` oparte na `sub` zweryfikowanym `oid` danego użytkownika katalogu.
+3. Gdy dostępne są zapisane ID tokeny Microsoft, zweryfikuj każdy token i skopiuj jego claim `oid`. `mapProfileToUser` nie może nadpisać tego identyfikatora konta, którym zarządza dostawca.
+4. Gdy zapisane ID tokeny nie są dostępne, na czas przełączenia wstrzymaj logowanie przez Microsoft i łączenie kont, a mapowanie uzyskaj z zaufanego eksportu z Microsoft Entra. Entro Auth nie może wyprowadzić `oid` z samego starego wiersza konta; przyjmowanie ruchu przed migracją może utworzyć zduplikowane konta.
+
+Jeśli używasz funkcji pomocniczej Generic OAuth `microsoftEntraId` z własnymi zakresami (scopes) lub `getToken`, upewnij się, że wymiana tokenu nadal zwraca `id_token` Microsoftu, a discovery dostarcza wystawcę (issuer) i metadane JWKS potrzebne do jego weryfikacji. Funkcja pomocnicza wymaga też konkretnego GUID dzierżawy (tenant). Konfiguracje z `common`, `organizations` lub `consumers` zastąp wbudowanym dostawcą społecznościowym Microsoft, który weryfikuje claimy dzierżawy i wyprowadza faktycznego wystawcę tokenu.
+
+### Generic OAuth jest przebudowany na wzór dostawców społecznościowych \[#generic-oauth-is-rebuilt-on-the-social-provider-path]
+
+Wtyczka Generic OAuth działa teraz tak jak wbudowani dostawcy społecznościowi.
+
+**Co zrobić:**
+
+* Zastąp `signIn.oauth2({ providerId })` przez `signIn.social({ provider })`.
+* Zastąp `oauth2.link()` przez `linkSocial()`.
+* Zmień adres callback dostawcy z `/api/auth/oauth2/callback/:id` na `/api/auth/callback/:id`.
+* Usuń `genericOAuthClient()` z wtyczek klienta i używaj standardowych API klienta do logowania przez dostawców społecznościowych.
+* PKCE jest teraz domyślnie włączone. Ustaw `pkce: false` tylko dla dostawcy, który go odrzuca.
+* Usuń `issuer` i `requireIssuerValidation`; weryfikacja wystawcy odbywa się teraz automatycznie.
+* `authorizationUrlParams` i `tokenUrlParams` przyjmują teraz tylko zwykłe mapy ciągów znaków.
+
+### Tokeny tożsamości przechodzą przez jeden weryfikator \[#identity-tokens-go-through-one-verifier]
+
+Wcześniej każdy dostawca sam weryfikował swoje tokeny tożsamości. Teraz jest jeden weryfikator, a każdy dostawca deklaruje konfigurację `idToken`: klucze, wystawcę (issuer) i odbiorcę (audience).
+
+**Co zrobić:** własny dostawca powinien zastąpić metodę `verifyIdToken` konfiguracją `idToken`. PayPal nie przyjmuje już logowania tokenem tożsamości; zamiast tego używa swojego tokenu dostępu. Przełącz logowanie tokenem tożsamości PayPal na przepływ z przekierowaniem. Opcje wbudowanych dostawców się nie zmieniły.
+
+### Electron wymaga nowoczesnego PKCE \[#electron-requires-modern-pkce]
+
+Przepływ logowania w Electronie wymaga teraz PKCE S256, nie ufa już własnemu nagłówkowi origin i bezpieczniej dopasowuje własne schematy URL.
+
+**Co zrobić:** zaktualizuj klienta i serwer `@entro314labs/entro-auth-electron` jednocześnie. Upewnij się, że schemat URL twojej aplikacji jest w `trustedOrigins`. Usuń starą opcję `disableOriginOverride`. Przejrzyj zaufane wpisy z hostem, takie jak `myapp://callback`, ponieważ nie pasują już do hostów, które tylko wyglądają podobnie.
+
+### Zmieniła się sygnatura `generateState()` \[#generatestate-signature-changed]
+
+Publiczna funkcja pomocnicza `generateState()` przyjmuje teraz obiekt opcji zamiast argumentów pozycyjnych.
+
+**Co zrobić:** jeśli wywołujesz `generateState()` bezpośrednio, zastąp `generateState(c, link, additionalData)` formą z opcjami `generateState(c, options)`.
+
+### Zmieniono nazwę kodu błędu callbacku OAuth \[#oauth-callback-error-code-renamed]
+
+Wartość błędu `email_doesn't_match` w przekierowaniu z callbacku OAuth ma teraz nazwę `email_does_not_match`.
+
+**Co zrobić:** jeśli odczytujesz ten kod błędu z przekierowania z callbacku, zmień ciąg na `email_does_not_match`.
+
+### Google One Tap wymaga client ID \[#google-one-tap-requires-a-client-id]
+
+Ustaw `clientId` w `oneTap()` albo skonfiguruj dostawcę społecznościowego Google z client ID. One Tap wiąże teraz konta ze zweryfikowanym podmiotem (subject) Google zamiast dopasowywać je po adresie e-mail.
+
+### Zakresy są zachowywane między logowaniami \[#scopes-are-kept-across-logins]
+
+Wcześniej przyznane zakresy nadpisywały się nawzajem. Uprawnienie przyznane wcześniej mogło zniknąć po późniejszym logowaniu, które prosiło o mniejszy dostęp.
+
+Entro Auth zachowuje teraz zakresy zapisane już na koncie przy ponownym logowaniu i odświeżaniu tokenu, korzystając z istniejącego pola `account.scope`. To poprawka zachowania: bez zmiany schematu, bez uzupełniania danych i, w większości projektów, bez żadnych działań.
+
+### SIWE wyprowadza tożsamość z podpisanej wiadomości \[#siwe-derives-identity-from-the-signed-message]
+
+Usuń pola adresu portfela i łańcucha z wywołań `authClient.siwe.nonce()` i `authClient.siwe.getNonce()`. Jeśli konfigurujesz `getNonce` po stronie serwera, zwracaj nonce ERC-4361 zawierający od 8 do 250 znaków alfanumerycznych. Entro Auth odczytuje adres i łańcuch z podpisanej wiadomości SIWE.
+
+### Dostawcy z discovery weryfikują swoje tokeny tożsamości \[#discovery-providers-verify-their-identity-tokens]
+
+Dostawca Generic OAuth skonfigurowany z adresem URL discovery weryfikuje teraz token tożsamości dostawcy. Token, który nie przejdzie weryfikacji, jest odrzucany.
+
+**Co zrobić:** jeśli dostawca z discovery zwracał token, którego nie dało się zweryfikować, a twoja aplikacja i tak mu ufała, takie logowanie jest teraz odrzucane. Sprawdź opublikowane klucze dostawcy, wystawcę (issuer) i odbiorcę (audience).
+
+### Logowanie z podpisaną asercją jest sprawdzane przy starcie \[#signed-assertion-login-validates-at-startup]
+
+Konfiguracja logowania z podpisaną asercją, nazywana też private-key JWT, jest teraz sprawdzana przy tworzeniu. Nieobsługiwany algorytm, klucz bez materiału klucza lub niezgodność zadeklarowanego algorytmu z kluczem powodują teraz natychmiastowy błąd zamiast cichego, błędnego działania.
+
+**Co zrobić:** popraw każdą konfigurację podpisywania, w której zadeklarowany algorytm nie zgadza się z kluczem. Zastąp `createAuthorizationCodeRequest`, `createRefreshAccessTokenRequest` i `createClientCredentialsTokenRequest` asynchronicznymi `authorizationCodeRequest`, `refreshAccessTokenRequest` i `clientCredentialsTokenRequest`.
+
+### Łączenie kont anonimowych działa w przeglądarkach mobilnych i wbudowanych w aplikacje \[#anonymous-account-linking-works-in-mobile-and-in-app-browsers]
+
+Łączenie konta anonimowego po logowaniu przez dostawcę społecznościowego działa teraz w Expo i innych przeglądarkach wbudowanych w aplikacje, w których callback wraca bez zwykłego pliku cookie. Nowe API `addOAuthServerContext` przenosi przez logowanie zaufane dane, których klient nie może podrobić.
+
+**Co zrobić:** w większości aplikacji nic. Jeśli sam przenosiłeś stan łączenia konta anonimowego przez przekierowanie OAuth, przenieś go do `addOAuthServerContext`.
+
+***
+
+## Expo i React Native \[#expo-and-react-native]
+
+### Dostęp do bezpiecznego magazynu jest asynchroniczny \[#secure-storage-access-is-asynchronous]
+
+Klient Expo używa teraz asynchronicznych API SecureStore do dostępu do plików cookie i pamięci podręcznej sesji. `authClient.getCookie()` zwraca Promise, więc czekaj na niego bezpośrednio (await), a callbacki, które odczytują pliki cookie, zmień na asynchroniczne.
+
+```ts
+const cookie = await authClient.getCookie();
+```
+
+Bezpośrednie przekazanie `expo-secure-store` nadal działa bez opakowania. Własna implementacja magazynu musi udostępniać `getItem`, `getItemAsync`, `setItem` i `setItemAsync`. Eksportowana metoda `storageAdapter.setItem()` jest synchroniczna; użyj `setItemAsync()`, gdy wywołujący musi poczekać na zapisanie danych.
+
+***
+
+## Jako dostawca tożsamości \[#as-an-identity-provider]
+
+Ta sekcja dotyczy `@entro314labs/entro-auth-oauth-provider`.
+
+### Zmigruj rekordy klientów OAuth \[#migrate-oauth-client-records]
+
+Jeśli używasz wbudowanej w rdzeń wtyczki `oidcProvider` lub wtyczki MCP z wersji 1.6, skopiuj lub zarejestruj ponownie każdą `oauthApplication` jako `oauthClient`. Zmapuj `redirectUrls` na `redirectUris`, przekonwertuj `metadata` na JSON i ustaw typy grantów klienta oraz jego metodę uwierzytelniania na endpoincie tokenów. Doprowadź do wygaśnięcia starych tokenów dostępu, a następnie usuń dotychczasową tabelę `oauthAccessToken` lub zmień jej nazwę, zanim utworzysz tabele tokenów 1.7. CLI nie kopiuje tych rekordów ani nie zmienia nazwy `oauthAccessToken.accessToken` na `token`.
+
+Jeśli już używasz `@entro314labs/entro-auth-oauth-provider`, zmigruj istniejące wiersze `oauthClient` w ten sposób:
+
+1. Dodaj kolumny `applicationType`, `clientDiscoveryId` i `clientCredentialsScopes` dopuszczające NULL. Pozostaw w `clientDiscoveryId` wartość NULL, chyba że masz zaufane informacje o pochodzeniu klienta z discovery.
+2. Zmapuj istniejące typy klientów `web` i `native` na `applicationType`. Klienty `user-agent-based` przejrzyj indywidualnie. Ustaw `tokenEndpointAuthMethod` na `none` tylko dla klientów publicznych; każda inna metoda oznacza klienta poufnego.
+3. Ustaw `clientCredentialsScopes` na pustą tablicę, a następnie przypisz zatwierdzone zakresy maszynowe każdemu klientowi, który używa grantu `client_credentials`. Usuń `clientCredentialGrantDefaultScopes` z konfiguracji dostawcy.
+4. Przed dodaniem złożonego unikalnego indeksu usuń zduplikowane wiersze `oauthClientResource` dla tych samych `clientId` i `resourceId`.
+5. Po uzupełnieniu danych usuń wycofane kolumny `type` i `public`.
+
+W konfiguracji klientów i payloadach rejestracji zastąp gołe tablice JWK obiektami JWK Set: `jwks: [key]` staje się `jwks: { keys: [key] }`. Usuń opcję `oauthProvider.silenceWarnings`.
+
+### Chronione zasoby zastępują listę odbiorców \[#protected-resources-replace-the-audience-list]
+
+Odbiorcy (audiences) są teraz zasobami. Każdy zasób może mieć własny czas życia tokenów, zakresy, claimy i klucze podpisujące. Stara lista `validAudiences` została usunięta.
+
+**Co zrobić:**
+
+* Przenieś każdy wpis z `validAudiences` do `resources`.
+* Powiąż klienty z konkretnymi zasobami przez `oauthClientResource` lub przy rejestracji.
+* Sprawdź czasy życia refresh tokenów: obowiązuje teraz najkrótszy mający zastosowanie czas życia, więc wartość dla zasobu dłuższa niż domyślna wartość dostawcy jest przycinana do wartości domyślnej.
+
+**Jeśli przyjmujesz klienty rejestrowane dynamicznie,** model zasobów domyślnie wymusza dostęp do zasobów osobno dla każdego klienta. Żądanie tokenu od klienta dynamicznego może zostać odrzucone z `invalid_target`. W takim przypadku ustaw `enforcePerClientResources: false` i jawnie zarejestruj `grant_types` każdego klienta, bo inaczej endpoint tokenów odrzuci je z `unauthorized_client`.
+
+### Zasoby i zakresy przy rejestracji podlegają polityce dostawcy \[#registration-resources-and-scopes-use-provider-policy]
+
+Skonfiguruj `clientRegistrationDefaultResources` i `clientRegistrationAllowedResources`, zanim włączysz Dynamic Client Registration. Istniejące klienty, które wysyłają parametr `resources`, mogą żądać tylko identyfikatorów dozwolonych przez te opcje. Traktuj `clientRegistrationDefaultScopes` i `clientRegistrationAllowedScopes` jako możliwości, o które klient może prosić, a nie jako zgodę użytkownika.
+
+### Cel tokenu jest przypisany do logowania \[#token-target-is-locked-to-the-login]
+
+API, dla którego jest token, jest teraz ustalane przy logowaniu i przypisane do tego grantu. Późniejsze żądanie może zawęzić docelowe API, ale nie może go rozszerzyć. Prośba o API, którego logowanie nie obejmowało, jest odrzucana. Callback własnych claimów otrzymuje teraz listę zasobów zamiast pojedynczej wartości.
+
+**Co zrobić:** zaktualizuj callbacki własnych claimów, aby odczytywały listę zasobów. Upewnij się, że klienty proszą tylko o zasoby objęte ich logowaniem.
+
+### DPoP zmienia nazwę weryfikatora tokenów \[#dpop-renames-the-token-verifier]
+
+Prosta funkcja pomocnicza do sprawdzania tokenów `verifyAccessToken` ma teraz nazwę `verifyBearerToken` i odrzuca tokeny DPoP. Na endpointach, które mogą otrzymywać żądania DPoP, używaj nowej funkcji `verifyAccessTokenRequest`.
+
+**Co zrobić:** zmień nazwę `verifyAccessToken` na `verifyBearerToken`, a endpointy obsługujące DPoP przełącz na `verifyAccessTokenRequest`. Aby obsługiwać DPoP, skonfiguruj magazyn weryfikacji oparty na bazie danych.
+
+**Uważaj na konfigurację z proxy.** Natywne DPoP porównuje claim `htu` z dowodu (proof) z adresem URL, który endpoint tokenów wylicza sam dla siebie. Za proxy terminującym TLS lub za własnym serwerem ten wyliczony URL może być wewnętrznym adresem nasłuchiwania (`http://0.0.0.0:3000`) albo wewnętrznym schematem i portem proxy. Klient podpisał `htu` na podstawie twojego publicznego adresu URL discovery, więc prawidłowy dowód może zostać odrzucony. Na granicy trasy, zanim dostawca odczyta żądanie, sprowadź schemat i host przychodzącego żądania do skonfigurowanego `baseURL`.
+
+### Zmieniono nazwy opcji zakresów chronionych zasobów \[#protected-resource-scope-options-are-renamed]
+
+Zmień nazwę `scopes` chronionej operacji na `requiredScopes`, a do podpowiedzi w `WWW-Authenticate` używaj `challengeScopes`. Jeśli kod aplikacji sam tworzy błędy zakresów, używaj `createInsufficientScopeError`, a rozpoznane błędy tokenów lub zakresów przekazuj do `createResourceServerChallenge`.
+
+### Wylogowanie unieważnia tokeny sesji \[#sign-out-revokes-session-tokens]
+
+Gdy sesja się kończy, powiązane z nią tokeny dostępu są teraz unieważniane. Przy introspekcji i w userinfo są widoczne jako nieaktywne. Wcześniej działały aż do wygaśnięcia. Twój serwer wysyła też komunikat o wylogowaniu do każdej aplikacji, która zarejestrowała adres URL wylogowania.
+
+**Co zrobić:** licz się z tym, że tokeny powiązane z sesją przestają działać przy wylogowaniu. Na platformach serverless ustaw `advanced.backgroundTasks.handler`, aby wysyłanie komunikatów o wylogowaniu nie spowalniało wylogowania.
+
+Jeśli importujesz lub zachowujesz klienty z `backchannel_logout_uri`, sprawdź te rejestracje przed przełączeniem. Back-channel logout wymaga wtyczki JWT, a każdy URI musi być bezwzględnym, publicznym adresem HTTPS bez danych uwierzytelniających i bez fragmentu. Cele prywatne, zarezerwowane, tunelowane i usługi metadanych chmury są odrzucane.
+
+### RP-Initiated Logout może wymagać potwierdzenia w przeglądarce \[#rp-initiated-logout-can-require-browser-confirmation]
+
+W 1.6 `/oauth2/end-session` przyjmował tylko żądania `GET` i odrzucał żądania bez `id_token_hint`. W 1.7 endpoint przyjmuje też żądania `POST` w formacie formularza. Przy nawigacji w przeglądarce bez prawidłowej wskazówki Entro Auth prosi użytkownika o potwierdzenie, zanim zakończy bieżącą sesję. To samo potwierdzenie w przeglądarce jest wymagane, gdy wskazówka odnosi się do innej sesji niż sesja przeglądarki. Wywołania API otrzymują błąd protokołu, gdy potwierdzenie jest wymagane.
+
+Przepływ z potwierdzeniem zachowuje dotychczasową regułę przekierowań: `post_logout_redirect_uri` musi dokładnie odpowiadać zarejestrowanemu URI. Entro Auth dodaje `state` tylko do tego zweryfikowanego przekierowania.
+
+**Co zrobić:** jeśli twój przepływ w przeglądarce zakładał, że brakująca lub nieprawidłowa wskazówka od razu kończy się błędem, zaktualizuj go i testy tak, aby obsługiwały stronę potwierdzenia. Standardowe klienty, które wysyłają prawidłową wskazówkę, nie wymagają zmian. Włączaj `enable_end_session` tylko dla zaufanych klientów i rejestruj dokładnie każdy dozwolony URI przekierowania po wylogowaniu.
+
+### Własne claimy ID tokenu nie mogą nadpisywać claimów protokołu \[#custom-id-token-claims-cannot-override-protocol-claims]
+
+Twoje własne claimy ID tokenu nie mogą już ustawiać claimów protokołu, które standard rezerwuje dla serwera: wystawcy (issuer), podmiotu (subject), odbiorcy (audience), czasu wygaśnięcia, nonce, powiązania z sesją, `auth_time`, `acr`, `amr` i `azp`. Twoje własne claimy w przestrzeniach nazw nadal się pojawiają. ID tokeny podają też `acr: "0"` zamiast wartości specyficznej dla dostawcy.
+
+**Co zrobić:** jeśli callback `customIdTokenClaims`, kontrybutor claimów z rozszerzenia lub `idTokenClaims` dla pojedynczego wydania ustawiały jeden z tych zarezerwowanych claimów, ta wartość jest teraz ignorowana. Przenieś dane do własnego claimu w przestrzeni nazw albo polegaj na wartości serwera.
+
+### ID tokeny nie zawierają już claimów z zakresów profile i email \[#id-tokens-drop-profile-and-email-scope-claims]
+
+ID tokeny wydane w przepływie z kodem autoryzacji nie zawierają już claimów z zakresów profile i email. Te claimy są dostępne w endpoincie UserInfo.
+
+**Co zrobić:** odczytuj claimy profile i email z UserInfo zamiast z ID tokenu.
+
+### Callbacki `jwt.sign` muszą zgadzać się ze skonfigurowanym alg \[#jwtsign-callbacks-must-match-the-configured-alg]
+
+Własny callback `jwt.sign` jest odrzucany podczas wydawania ID tokenu, gdy jego algorytm różni się od `keyPairConfig.alg`.
+
+**Co zrobić:** dopasuj swój własny algorytm podpisywania do `keyPairConfig.alg`.
+
+### `/oauth2/revoke` odrzuca ważne tokeny dostępu JWT \[#oauth2revoke-rejects-valid-jwt-access-tokens]
+
+Unieważnienie wciąż ważnego tokenu dostępu JWT zwraca teraz `400 unsupported_token_type`.
+
+**Co zrobić:** unieważniaj refresh tokeny lub nieprzezroczyste (opaque) tokeny dostępu; nie wywołuj revoke dla tokenów dostępu JWT.
+
+### `max_age` jest egzekwowane \[#max_age-is-enforced]
+
+Gdy klient prosi o `max_age`, a logowanie użytkownika jest starsze, dostawca odsyła go do ponownego logowania. Wcześniej to żądanie było ignorowane.
+
+**Co zrobić:** nie trzeba niczego konfigurować. Jeśli klient wysyłał `max_age`, zakładając, że zostanie zignorowane, licz się teraz z prośbą o ponowne logowanie.
+
+**Uważaj na kolumny z datami.** Kontrola `max_age` odczytuje czas utworzenia sesji jako datę. Jeśli twój własny schemat przechowuje znaczniki czasu sesji jako tekst zamiast prawdziwego typu daty lub liczbowego znacznika czasu, kontrola może błędnie odczytać wartość i wpędzić użytkowników w pętlę logowania. Przechowuj znaczniki czasu w `user`, `session`, `account` i `verification` w typie daty lub timestamp. CLI Entro Auth generuje właściwy typ.
+
+### Tworzenie klienta zwraca 201 \[#client-creation-returns-201]
+
+Utworzenie klienta zwraca teraz `201 Created` zamiast `200 OK`, a endpoint rejestracji wymusza te same kontrole uprawnień co ręczne endpointy tworzenia.
+
+**Co zrobić:** zaktualizuj każdego klienta, który oczekuje `200` przy tworzeniu klienta, aby akceptował `201`. Aby umożliwić rejestrację klientom maszynowym, skonfiguruj `validateInitialAccessToken`.
+
+### Rejestracja bez uwierzytelnienia zachowuje metodę uwierzytelniania klienta \[#unauthenticated-registration-keeps-the-clients-auth-method]
+
+Dynamic Client Registration bez zalogowanego użytkownika nie wymusza już, aby klient był publiczny. Klient, który pomija `token_endpoint_auth_method`, jest teraz poufny, z domyślną według RFC 7591 metodą `client_secret_basic` i wygenerowanym sekretem; staje się publiczny tylko wtedy, gdy zarejestruje `token_endpoint_auth_method: "none"`.
+
+**Co zrobić:** jeśli polegałeś na tym, że rejestracje bez uwierzytelnienia są obniżane do klientów publicznych, jawnie rejestruj `token_endpoint_auth_method: "none"` dla klientów, które muszą pozostać publiczne.
+
+### Żądania tokenów używają zarejestrowanej metody uwierzytelniania klienta \[#token-requests-use-the-registered-client-authentication-method]
+
+OAuth Provider odrzuca teraz dane uwierzytelniające klienta poufnego wysłane inną metodą niż `token_endpoint_auth_method` tego klienta. Nieudane uwierzytelnienie w treści żądania zwraca `400 invalid_client`; nieudane uwierzytelnienie Basic zwraca `401 invalid_client` z wyzwaniem (challenge) Basic.
+
+**Co zrobić:** dopasuj żądania tokenów każdego klienta do jego zarejestrowanej metody. Funkcje pomocnicze Entro Auth do żądań Generic OAuth, gdy dostaną client secret, domyślnie używają uwierzytelniania w treści żądania, więc przekaż `authentication: "basic"` lub `tokenEndpointAuth: { method: "client_secret_basic" }`, gdy wywołujesz klienta zarejestrowanego z domyślną metodą RFC 7591. Jawnie zarejestruj `client_secret_post`, gdy wymagane jest uwierzytelnianie w treści żądania.
+
+### Rejestracja wymaga wzajemnie zgodnych typów odpowiedzi i grantów \[#registration-requires-reciprocal-response-and-grant-types]
+
+`response_types` i `grant_types` zarejestrowanego klienta muszą teraz być wzajemnie zgodne: typ odpowiedzi `code` wymaga grantu `authorization_code`, a grant tokenu wymaga odpowiadającego mu typu odpowiedzi. Niezgodne rejestracje są odrzucane.
+
+**Co zrobić:** dla każdego klienta rejestruj zgodne `response_types` i `grant_types`.
+
+### Endpointy OAuth zwracają błędy w standardowym formacie \[#oauth-endpoints-return-standard-error-envelopes]
+
+Błędy walidacji i nieprawidłowo zbudowanych żądań w endpointach OAuth (token, authorize, revoke, introspect, register, end-session) zwracają teraz obiekty `{ error, error_description }` zgodne z RFC 6749 zamiast dotychczasowego ogólnego kształtu błędu walidacji.
+
+**Co zrobić:** jeśli klient lub narzędzie parsowało stary kształt błędu, zaktualizuj je, aby odczytywało `error` i `error_description`.
+
+### Introspekcja zwraca spójne claimy \[#introspection-returns-consistent-claims]
+
+`/oauth2/introspect` zwraca teraz dla nieprzezroczystego tokenu te same claimy co dla JWT, a serwer zasobów może introspekcjonować token wydany innemu klientowi.
+
+**Co zrobić:** nic. Odpowiedzi introspekcji dla nieprzezroczystych tokenów będą bogatsze i spójne.
+
+### UserInfo przyjmuje token bearer w treści formularza \[#userinfo-accepts-a-bearer-token-in-the-form-body]
+
+Endpoint userinfo przyjmuje teraz token dostępu w treści zakodowanej jako formularz i odrzuca żądanie, które wysyła token jednocześnie w nagłówku i w treści.
+
+**Co zrobić:** wysyłaj token dostępu w jednym miejscu, w nagłówku `Authorization` albo w treści formularza, a nie w obu.
+
+### Uwierzytelnianie klienta jest powiązane z grantem \[#client-authentication-is-tied-to-the-grant]
+
+Własna metoda uwierzytelniania klienta zarejestrowana przez interfejs rozszerzeń może teraz jedynie potwierdzić, który klient wywołuje. O tym, co temu klientowi wolno, decyduje serwer.
+
+**Co zrobić:** wtyczki towarzyszące, które dodawały metodę uwierzytelniania klienta, powinny polegać na kliencie ustalonym przez serwer, zamiast zwracać własną decyzję o kliencie.
+
+### Żądania OAuth po stronie serwera nie podążają za przekierowaniami \[#server-side-oauth-requests-refuse-redirects]
+
+Entro Auth nie podąża teraz za przekierowaniami HTTP w żądaniach OAuth, które wykonuje po stronie serwera: wymianie tokenu, odświeżaniu tokenu, client credentials, introspekcji tokenu i żądaniach JWKS. Zgodni ze standardem dostawcy OAuth odpowiadają na tych endpointach bezpośrednio i nie przekierowują.
+
+**Co zrobić:** dla standardowych dostawców nic. Jeśli endpoint własnego dostawcy przekierowuje, zmień go tak, aby zwracał ostateczną odpowiedź bezpośrednio.
+
+### Wymagania PKCE dla klientów poufnych i klientów OIDC \[#pkce-requirements-for-confidential-and-oidc-clients]
+
+PKCE jest zawsze wymagane dla klientów publicznych. Klient poufny zarejestrowany przez Dynamic Client Registration może z niego zrezygnować za pomocą `clientRegistrationRequirePKCE: false`. Żądanie z zakresem `offline_access` nadal wymaga PKCE, chyba że jest to żądanie OIDC z `nonce`, którego klient poufny może użyć zamiast PKCE.
+
+**Co zrobić:** ustaw `clientRegistrationRequirePKCE: false` tylko dla klientów poufnych, które nie mogą używać PKCE. Wysyłaj `nonce`, jeśli poufny klient OIDC potrzebuje `offline_access` bez PKCE.
+
+### Authorize przyjmuje żądania w formacie formularza i odrzuca obiekty żądań \[#authorize-accepts-form-encoded-requests-and-rejects-request-objects]
+
+Endpointy autoryzacji i userinfo przyjmują teraz żądania (POST) zakodowane jako formularz, a endpoint autoryzacji jawnie odrzuca parametry OIDC `request` i `request_uri`, których nie obsługuje.
+
+**Co zrobić:** dla standardowych klientów nic.
+
+### Ponowne próby z refresh tokenem mogą być tolerowane \[#refresh-token-retries-can-be-tolerated]
+
+Dostawca OAuth może odtworzyć tę samą odpowiedź odświeżenia dla zduplikowanych żądań odświeżenia w czasie `refreshTokenReuseInterval`. Domyślnie pozostaje ścisła obsługa ponownego użycia refresh tokenów.
+
+**Co zrobić:** ustawiaj `refreshTokenReuseInterval` tylko wtedy, gdy klient może ponowić żądanie odświeżenia ze starym tokenem po tym, jak inna lokalna sesja już go zrotowała. OAuth Provider zachowuje ścisłą obsługę ponownego użycia przy wartości `0`; `mcp()` domyślnie ustawia ten czas na 30 sekund dla każdego klienta.
+
+### Jeśli ręcznie rozszerzałeś dostawcę OAuth \[#if-you-extended-the-oauth-provider-by-hand]
+
+Jeśli dodawałeś własne granty, claimy lub metody uwierzytelniania klienta, łatając lub forkując dostawcę OAuth, użyj obsługiwanego interfejsu rozszerzeń zamiast ponownie nakładać łatkę. Rejestruj swoje rozszerzenia przez `extendOAuthProvider(ctx, ...)` w hooku `init(ctx)` swojej wtyczki. Twórz tokeny przez `provider.issueTokens(...)`, uwierzytelniaj klienta przez `provider.authenticateClient(...)`, a token hashuj przez `provider.hashToken(...)`. Odbiorcę (audience) tokenu ustalaj, przekazując `resources` do `issueTokens`; odbiorcą zarządza serwer.
+
+Rozszerzenie napisane w starszym lub ręcznie zbudowanym kształcie może tu zawieść bez żadnego komunikatu. Może przejść sprawdzanie typów i działać, a grant lub claim nigdy nie trafi do tokenu. Po przeniesieniu każdego z nich do `init()` sprawdź, czy grant lub claim trafia do prawdziwego tokenu.
+
+### Stara wtyczka `oidcProvider` została usunięta \[#the-old-oidcprovider-plugin-is-removed]
+
+**Co zrobić:** zastąp `oidcProvider` z `@entro314labs/entro-auth/plugins` przez `oauthProvider` z `@entro314labs/entro-auth-oauth-provider` i przenieś swoją konfigurację.
+
+***
+
+## MCP \[#mcp]
+
+### MCP przenosi się do własnego pakietu \[#mcp-moves-to-its-own-package]
+
+Wtyczka MCP przenosi się z `@entro314labs/entro-auth` do `@entro314labs/entro-auth-mcp` i korzysta z `@entro314labs/entro-auth-oauth-provider`.
+
+**Co zrobić:**
+
+1. Zainstaluj `@entro314labs/entro-auth-mcp`, `@entro314labs/entro-auth-cimd` oraz oficjalny pakiet klienta lub serwera MCP w wersji 2, którego potrzebuje twoja aplikacja. Importuj funkcje pomocnicze autoryzacji MCP i chronionych żądań z `@entro314labs/entro-auth-mcp`. Usunięty klient i adaptery z rdzenia zastąp przez `@modelcontextprotocol/client` lub `@modelcontextprotocol/server`.
+2. Dodaj wymaganą wtyczkę `jwt()`. Do rejestracji klientów połącz `mcp()` z `cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" })`.
+3. Przenieś opcje z `oidcConfig` na najwyższy poziom `mcp({ ... })`. Ustaw jeden kanoniczny `resource` HTTPS, na przykład `https://api.example.com/mcp`, i zastąp nim `resourceMetadataMappings`.
+4. Zmień nazwę `withMcpAuth` na `requireMcpAuth`, a `mcpHandler` na `createMcpProtectedRequestHandler`. Zastosuj [zmiany opcji zakresów chronionych zasobów](#protected-resource-scope-options-are-renamed).
+5. Użyj `createMcpHandler` w wersji 2 z `legacy: "reject"`, opakuj go w `requireMcpAuth` i udostępniaj tylko `POST`. Usuń eksporty `GET` i `DELETE` z trasy MCP oraz opcje magazynu sesji, takie jak `redisUrl`.
+6. Przenieś zarejestrowane klienty zgodnie z migracją [rekordów klientów OAuth](#migrate-oauth-client-records).
+
+Endpointy OAuth przenoszą się z `/mcp/*` do `/oauth2/*`. Klienty korzystające z discovery znajdą nowe endpointy automatycznie. Czas ponownego użycia refresh tokenu w MCP wynosi teraz domyślnie 30 sekund dla każdego klienta; ustaw `refreshTokenReuseInterval: 0` w `mcp()`, aby wymagać ścisłej obsługi ponownego użycia.
+
+`mcp()` nie włącza już Dynamic Client Registration bez uwierzytelnienia. Jeśli świadomie ją obsługujesz, ustaw zarówno `allowDynamicClientRegistration`, jak i `allowUnauthenticatedClientRegistration`. W przeciwnym razie użyj powyższej konfiguracji CIMD.
+
+***
+
+## Enterprise SSO \[#enterprise-sso]
+
+### Podmioty kont SSO definiuje protokół \[#sso-account-subjects-are-protocol-defined]
+
+OIDC SSO używa teraz zweryfikowanego claimu `sub` jako podmiotu konta, a SAML podpisanego `NameID`. Mapowania profilu nadal mogą wybierać e-mail, imię i nazwisko, obraz oraz dodatkowe pola, ale `oidcConfig.mapping.id` i `samlConfig.mapping.id` zostały usunięte. Ręczne konfiguracje SAML, które nie podają `idpMetadata.metadata`, muszą ustawiać `idpMetadata.entityID`; `samlConfig.issuer` identyfikuje dostawcę usług (SP) i nie służy już jako zastępcza wartość dla IdP.
+
+**Co zrobić:** usuń `id` z każdego mapowania OIDC i SAML, a następnie sprawdź, czy każdy dostawca OIDC zwraca stabilny `sub`, a każdy dostawca SAML stabilny, podpisany `NameID`.
+
+Jeśli wcześniejsze mapowanie używało `mapping.id`, przygotuj jego zastępstwo przed oknem serwisowym. Zbuduj zaufane mapowanie każdego starego podmiotu konta na tożsamość zdefiniowaną przez protokół, a następnie przepisz te wiersze kont: OIDC potrzebuje zweryfikowanego `sub`, a SAML podpisanego `NameID`. Uzyskaj to mapowanie od dostawcy tożsamości, a nie na podstawie adresu e-mail lub modyfikowalnego atrybutu profilu. Nie wdrażaj w czasie działania mechanizmu zastępczego dla starego mapowania.
+
+### SAML inicjowany przez IdP jest domyślnie wyłączony \[#idp-initiated-saml-is-off-by-default]
+
+Niezamówione logowania inicjowane przez dostawcę tożsamości są teraz domyślnie wyłączone. Odpowiedź logowania jest sprawdzana pod kątem `InResponseTo`, więc nie można jej odtworzyć dla żądania, dla którego nie została wydana, a żądania Single Logout są dopasowywane do sesji po `SessionIndex`.
+
+**Co zrobić:** ustaw `saml.allowIdpInitiated: true`, aby przywrócić dawne zachowanie, jeśli od niego zależysz.
+
+### Certyfikaty SAML mogą być listą \[#saml-certificates-can-be-a-list]
+
+Certyfikaty podpisujące przyjmują teraz pojedynczą wartość lub listę, co pozwala rotować certyfikaty bez przestojów. Endpointy zarządzania zwracają certyfikat jako listę albo go pomijają, gdy certyfikaty znajdują się w dokumencie `idpMetadata`.
+
+**Co zrobić:** zaktualizuj kod, który odczytuje certyfikat z tych endpointów, tak aby oczekiwał listy lub jej braku. Upewnij się, że każda konfiguracja SAML podaje źródło certyfikatu podpisującego, jawny certyfikat lub dokument `idpMetadata`, bo inaczej rejestracja się nie powiedzie.
+
+### Konfiguracja SAML jest uproszczona \[#saml-configuration-is-simplified]
+
+Adres callback jest wyprowadzany automatycznie, metadane dostawcy usług są generowane za ciebie, a kilka pól usunięto. Zmienia się jedna ścieżka endpointu, a kody błędów w przekierowaniu zmieniają się z krótkich aliasów na pełny wewnętrzny kod zapisany małymi literami (na przykład `saml_multiple_assertions`).
+
+**Co zrobić:** usuń z konfiguracji puste `spMetadata` i usunięte pola. Zarejestruj u swojego IdP adres ACS jako base URL plus `/sso/saml2/sp/acs/:providerId`; przy domyślnej base path jest to `https://yourapp.com/api/auth/sso/saml2/sp/acs/:providerId`. Przy logowaniach inicjowanych przez SP ustaw przekierowanie po zalogowaniu przez `callbackURL` w `signIn.sso()`. Pole konfiguracji `callbackUrl` nie jest już adresem ACS i jest teraz opcjonalne, ale nadal określa przekierowanie po zalogowaniu przy logowaniach inicjowanych przez IdP. Zachowaj je, jeśli włączasz `allowIdpInitiated` i potrzebujesz konkretnej strony docelowej. Jeśli odczytujesz kody błędów SAML z adresu przekierowania, przejdź na kody zapisane małymi literami.
+
+### Wymuszanie podpisów SAML odpowiada konfiguracji \[#saml-signature-enforcement-matches-its-configuration]
+
+W 1.6 `wantAssertionsSigned` wymuszało podpis na komunikacie odpowiedzi SAML zamiast na asercji. 1.7 weryfikuje sam element asercji i stosuje do niego skonfigurowany wymóg, więc logowania od IdP, który podpisuje tylko komunikat odpowiedzi, kończą się błędem, gdy dostawca usług wymaga podpisanych asercji. Callback, który zawiera RelayState, zawsze go weryfikuje, a rejestracja dostawcy odrzuca metadane dostawcy usług, które osłabiają politykę podpisanych asercji, przekraczają limit rozmiaru metadanych lub deklarują lokalizację ACS zawierającą fragment URL.
+
+**Co zrobić:** sprawdź, czy każdy IdP podpisuje asercje, albo świadomie ustaw `wantAssertionsSigned: false` dla IdP, który tego nie potrafi. Popraw lub zarejestruj ponownie zapisane metadane SP, które nie przechodzą już walidacji. Jeśli własna integracja dostarcza własny RelayState w callbackach SAML, upewnij się, że przekazuje z powrotem wartość wydaną przez Entro Auth.
+
+### `/sso/update-provider` odrzuca częściowe mapowania \[#ssoupdate-provider-rejects-partial-mappings]
+
+Aktualizacja dostawcy SSO odrzuca teraz częściowy obiekt mapowania OIDC lub SAML.
+
+**Co zrobić:** wysyłaj pełny obiekt mapowania, gdy wywołujesz `/sso/update-provider`.
+
+### OIDC SSO działa na Cloudflare Workers \[#oidc-sso-works-on-cloudflare-workers]
+
+OIDC SSO z discovery działa teraz na Cloudflare Workers. Endpoint discovery lub tokenów, który przekierowuje, jest odrzucany z czytelnym błędem konfiguracji zamiast zawodzić w sposób zależny od środowiska uruchomieniowego.
+
+**Co zrobić:** nic. Jeśli endpoint dostawcy przekierowuje, wskaż w konfiguracji ostateczny adres URL.
+
+***
+
+## SCIM \[#scim]
+
+### SCIM obsługuje trzy tryby połączeń \[#scim-supports-three-connection-modes]
+
+Każde żądanie SCIM ustala niezmienne ID połączenia, tożsamość danych uwierzytelniających, zakresy i domenę aprowizacji. Wtyczka nie zależy już od wtyczek Organization ani SSO, a aplikacje mogą wybrać jeden z trzech trybów połączeń:
+
+* **Statyczny, zdefiniowany w kodzie:** zadeklaruj połączenia i dane uwierzytelniające bearer w `scim({ connections })`.
+* **Dynamiczny, zarządzany przez aplikację:** zweryfikuj token bearer i atomowo zwróć jego połączenie z `authentication.verifyBearerToken`.
+* **Dynamiczny, zarządzany przez wtyczkę:** skonfiguruj `managedConnections`, a następnie wywołuj jego zaufane API serwerowe z procesu administracyjnego autoryzowanego przez aplikację.
+
+Dotychczasowe endpointy zarządzania połączeniami w czasie działania, wtyczka klienta SCIM, generowanie szkieletu w CLI, `defaultSCIM`, `staticProviders`, `trustedDomains`, `providerOwnership` oraz konfiguracja dostawców w zakresie organizacji zostały usunięte. Aprowizowane tożsamości nie tworzą już kont uwierzytelniania. Używaj callbacków `identity`, aby łączyć je z istniejącymi użytkownikami Entro Auth i stosować stan cyklu życia, oraz callbacków `projection`, aby mapować grupy na role w twojej aplikacji.
+
+**Co zrobić:** wybierz jeden z obsługiwanych trybów połączeń, przypisz stabilne `provisioningDomainId` do granicy aplikacji, która otrzymuje zmiany cyklu życia i dostępu, i skonfiguruj osobną metodę logowania dla aprowizowanych użytkowników. Poniższy przykład używa trybu statycznego:
+
+```ts title="auth.ts"
+scim({
+  connections: [
+    {
+      id: "workforce-acme",
+      provisioningDomainId: "workspace-acme",
+      credentials: [
+        { type: "bearer", id: "workforce-primary", token: workforceToken },
+      ],
+    },
+  ],
+});
+```
+
+### SCIM wymaga pełnej ponownej aprowizacji \[#scim-requires-full-reprovisioning]
+
+Nowe modele SCIM nie odczytują ani nie konwertują tabel SCIM z wersji 1.6, więc tej zmiany nie da się przeprowadzić wygenerowaną migracją w miejscu.
+
+<Callout type="warn">
+  Zaplanuj okno serwisowe. Zanim zmienisz schemat, wstrzymaj aprowizację i zatrzymaj każdą instancję aplikacji, w której działa stara wtyczka SCIM.
+</Callout>
+
+**Co zrobić:**
+
+1. Wykonaj kopię zapasową każdej dotychczasowej tabeli SCIM. Przygotuj sprawdzony spis dokładnie tych wierszy `scimProvider`, wierszy `account` utworzonych przez SCIM, powiązanych z nimi wierszy `user` oraz członkostw w organizacjach i stanu zespołów utworzonych przez aprowizację. Identyfikuj je na podstawie skonfigurowanych dostawców i podmiotów katalogu. Nie klasyfikuj wierszy wyłącznie po prefiksie `providerId`.
+2. Zdecyduj, co zrobić z każdym dotychczasowym użytkownikiem i wierszem konta. Aby zachować użytkownika, skopiuj stabilne mapowanie połączenia i podmiotu na `userId` do magazynu należącego do aplikacji, usuń tylko potwierdzony dotychczasowy wiersz konta SCIM i przed ponowną aprowizacją skonfiguruj `identity.resolveUser`. Aby utworzyć użytkownika od nowa, usuń potwierdzone konto SCIM, a samego użytkownika usuń dopiero po upewnieniu się, że nie zależy od niego żadna inna metoda logowania ani dane aplikacji. Zachowaj każde niezwiązane konto i każdy wiersz aplikacji; Entro Auth nie identyfikuje ani nie usuwa dotychczasowych wierszy kont SCIM automatycznie.
+3. Wybierz tryb połączenia: statyczny, dynamiczny zarządzany przez aplikację lub zarządzany przez wtyczkę, i przygotuj nowe, nieprzezroczyste identyfikatory połączeń i danych uwierzytelniających. Nigdy nie importuj hasha dotychczasowego tokenu, nie używaj ponownie dotychczasowego surowego tokenu ani nie dodawaj ścieżki zgodności, która akceptuje dotychczasową składnię bearer. Tryby statyczny i zarządzany przez aplikację używają nowego sekretu o wysokiej entropii; tryb zarządzany wydaje swój nowy sekret w kroku 6, po tym jak krok 5 utworzy zarządzane tabele.
+4. Gdy stara wtyczka jest zatrzymana, wyczyść należące do niej zasoby SCIM w kolejności zależności, przez stare endpointy SCIM lub w transakcji kontrolowanej przez operatora. Sprawdź, czy tabele dotychczasowej wtyczki są puste i czy dla każdego zinwentaryzowanego wiersza konta SCIM jest sprawdzona decyzja. Niezgodne dotychczasowe tabele fizyczne, w tym `scimProvider`, usuń lub przemianuj dopiero po sprawdzeniu kopii zapasowej i zakończeniu czyszczenia. Jeśli zmieniłeś nazwy modeli, użyj fizycznych nazw tabel z twojego schematu.
+5. Włącz natywne transakcje interaktywne w adapterze bazy danych, a następnie zastosuj schemat 1.7 zgodnie z [procesem właściwym dla adaptera](#before-you-upgrade), aby utworzyć `scimConnectionBinding`, `scimIdentityTombstone`, `scimSubject`, `scimUser`, `scimGroup`, `scimGroupMember` i `scimProjectionGrant`. Tryb zarządzany tworzy też `scimManagedConnection`, `scimManagedCredential` i `scimManagedConnectionEvent`. Cloudflare D1 nie zapewnia wymaganego zachowania transakcji.
+6. Wdróż wybrany tryb. W trybie zarządzanym utwórz połączenie i wydaj jego pierwsze dane uwierzytelniające przez zaufane API serwerowe, gdy nowy schemat już istnieje. Skonfiguruj katalog z nowymi danymi uwierzytelniającymi, a następnie uruchom pełny cykl aprowizacji użytkowników i grup.
+7. Sprawdź w swojej aplikacji łączenie użytkowników, stan grup, cykl życia i projekcję ról, a następnie wznów aprowizację.
+
+<Callout type="warn">
+  Nowa wtyczka nigdy nie łączy kont po adresie e-mail. Zachowani dotychczasowi użytkownicy spowodują `409 Conflict` podczas ponownej aprowizacji, chyba że `identity.resolveUser` zwróci dla nich jawną decyzję o powiązaniu.
+</Callout>
+
+Ostateczną konfigurację i obsługiwane zachowanie protokołu znajdziesz w dokumentacji wtyczki SCIM.
+
+***
+
+## Stripe \[#stripe]
+
+### Subskrypcje organizacji wymagają `organization.enabled` \[#organization-subscriptions-require-organizationenabled]
+
+`referenceMiddleware` odrzuca teraz subskrypcje w zakresie organizacji, chyba że w konfiguracji wtyczki Stripe ustawiono `organization: { enabled: true }`.
+
+**Co zrobić:** ustaw `organization: { enabled: true }` w opcjach wtyczki `stripe()` dla subskrypcji w zakresie organizacji. Wtyczka organization jest nadal potrzebna osobno, aby ustalić aktywną organizację.
+
+### Parametr event w `onSubscriptionCancel` jest wymagany \[#onsubscriptioncancel-event-is-required]
+
+Parametr `event` w callbacku `onSubscriptionCancel` jest teraz wymagany.
+
+**Co zrobić:** zaktualizuj callback `onSubscriptionCancel` tak, aby oczekiwał nieopcjonalnego `event`.
+
+***
+
+## Za proxy \[#behind-a-proxy]
+
+### Dynamiczne base URL domyślnie nie ufają przekazanym nagłówkom \[#dynamic-base-urls-do-not-trust-forwarded-headers-by-default]
+
+Gdy `baseURL` używa `allowedHosts`, Entro Auth ignoruje przekazane nagłówki (forwarded headers), chyba że to włączysz.
+
+**Co zrobić:** jeśli twoje proxy udostępnia publiczną nazwę hosta tylko przez `x-forwarded-host`, włącz tę opcję:
+
+```ts
+entroAuth({
+  baseURL: { allowedHosts: [...] },
+  advanced: {
+    trustedProxyHeaders: true, // [!code highlight]
+  },
+});
+```
+
+Konfiguracje, w których proxy samo przepisuje host, takie jak nginx, Vercel, Cloudflare i Netlify, nie wymagają zmian.
+
+Bez `baseURL.fallback` dynamiczne base URL odmawiają działania, gdy żądanie nie ma użytecznego hosta lub jego host nie pasuje do `allowedHosts`. Bezpośrednie wywołania API serwera muszą więc zawierać adres URL żądania lub nagłówki, które wskazują dozwolony publiczny origin, albo trzeba skonfigurować zaufaną wartość zastępczą. Entro Auth przy każdym żądaniu odtwarza base URL, zaufane originy, adresy URL dostawców i pliki cookie dla ustalonego originu; adresy URL wystawcy OAuth, discovery, chronionych zasobów i JWKS podążają za tym samym originem żądania.
+
+### Przekierowania IdP i DPoP potrzebują kanonicznego originu \[#idp-redirects-and-dpop-need-your-canonical-origin]
+
+Dwa zachowania dostawcy OAuth odczytują origin przychodzącego żądania. Za własnym serwerem lub proxy terminującym TLS ten origin może być wewnętrznym adresem nasłuchiwania, a nie twoim publicznym originem. Dostawca zwraca `consentPage` i `loginPage` jako ścieżki względne, więc przekierowanie po stronie serwera, takie jak `NextResponse.redirect`, wymaga rozwiązania ich względem bezwzględnego originu. Natywne DPoP porównuje też `htu` z dowodu z adresem URL, który endpoint tokenów wylicza sam dla siebie.
+
+**Co zrobić:** traktuj `baseURL` jako tożsamość serwera i na granicy trasy, zanim dostawca odczyta żądanie, sprowadź do niego schemat i host przychodzącego żądania. Jedna funkcja pomocnicza, zastosowana wszędzie tam, gdzie trasa przekazuje żądanie do dostawcy, naprawia jednocześnie przekierowania do zgody, kontrolę `htu` w DPoP i kontrole originu.
+
+***
+
+## Własne adaptery i magazyny danych \[#custom-adapters-and-storage]
+
+Zmiany związane ze stanem atomowym zmieniają kontrakty własnych adapterów i magazynów. Jeśli używasz tylko wbudowanych adapterów i magazynów, możesz pominąć tę sekcję.
+
+### Metody atomowe adaptera bazy danych znów są opcjonalne \[#database-adapter-atomic-methods-are-optional-again]
+
+Wersje od 1.7.0 do 1.7.2 wymagały, aby własne adaptery bazy danych implementowały `incrementOne` i `consumeOne`. Znów są one opcjonalne. Wbudowane adaptery nadal używają swoich natywnych implementacji.
+
+**Co zrobić:** upewnij się, że twój adapter zapewnia atomowe zapisy warunkowe i dokładną liczbę zmienionych wierszy. Mechanizmy zastępcze fabryki adapterów sprawdzają zapisane wartości przed zapisem i odrzucają niebezpieczne migawki lub wyczerpane ponowienia. Pełne wymagania dotyczące mechanizmów zastępczych znajdziesz w [przewodniku po adapterach](/docs/guides/create-a-db-adapter#consumeone-method).
+
+### Pamięć pomocnicza musi implementować `increment` i `getAndDelete` \[#secondary-storage-must-implement-increment-and-getanddelete]
+
+`increment(key, ttl)` zwiększa licznik o jeden i ustawia czas wygaśnięcia tylko przy pierwszym utworzeniu klucza. `getAndDelete(key)` odczytuje i usuwa klucz w jednym kroku. Obie metody były wcześniej opcjonalne, a teraz są wymagane.
+
+**Co zrobić:** zaimplementuj `increment` i `getAndDelete` we własnej pamięci pomocniczej. Magazyn Redis już to robi.
+
+### Magazyn limitów żądań używa `consume` \[#rate-limit-storage-uses-consume]
+
+Magazyn limitów żądań potrzebuje teraz jednej metody `consume(key, rule)`, która sprawdza i zwiększa licznik w jednym kroku. Osobne `get` i `set` nie są już akceptowane.
+
+**Co zrobić:** we własnym magazynie limitów żądań zastąp `get` i `set` metodą `consume`.
+
+### Złączenia w bazie danych nie są już w `experimental` \[#database-joins-moved-out-of-experimental]
+
+Zastąp `experimental: { joins: true }` przez `advanced: { database: { joins: true } }`. Jeśli włączasz złączenia, wygeneruj ponownie relacje Drizzle lub Prisma.
+
+### Klucze relacji Drizzle są w liczbie pojedynczej przy `usePlural` \[#drizzle-relation-keys-are-singular-with-useplural]
+
+Przy `usePlural: true` generator schematu Drizzle używa teraz kluczy w liczbie pojedynczej dla relacji wiele-do-jednego. Wygeneruj ponownie schemat i zaktualizuj kod, który odczytuje dotychczasowe klucze relacji w liczbie mnogiej. Domyślna konfiguracja `usePlural: false` się nie zmienia.
+
+### Zmieniono nazwę `getIp` na `getIP` \[#getip-is-renamed-getip]
+
+Publiczny eksport `getIp` ma teraz nazwę `getIP`.
+
+**Co zrobić:** zmień importy funkcji pomocniczej IP na `getIP`.
+
+***
+
+## Captcha \[#captcha]
+
+### Captcha dopasowuje pełne ścieżki \[#captcha-matches-full-paths]
+
+Reguły captcha dopasowują teraz pełne ścieżki żądań lub jawne symbole wieloznaczne, co zamyka możliwość ominięcia reguły captcha przez częściowe dopasowanie ścieżki.
+
+**Co zrobić:** zastąp częściową ścieżkę, taką jak `/sign-in`, przez `/sign-in/*` lub `/sign-in/**`.
+
+Symbol wieloznaczny, taki jak `/sign-in/*`, pasuje też do `/sign-in/email-otp`. Jeśli ta trasa ma pozostać wyłączona z kontroli, zamiast symbolu wieloznacznego wymień dokładne chronione endpointy.
+
+***
+
+## Autoryzacja urządzenia \[#device-authorization]
+
+### Kody urządzeń mają unikalne indeksy i ograniczoną długość \[#device-codes-use-unique-indexes-and-bounded-values]
+
+Stabilny schemat 1.6 nie wymusza unikalności tych wartości wyszukiwania. Schemat 1.7 tworzy unikalne indeksy na `deviceCode` i `userCode`, więc przed zastosowaniem migracji rozwiąż zduplikowane wartości w obu kolumnach w każdym adapterze. Instalacje MySQL i SQL Server muszą też przekonwertować obie kolumny na ciągi o ograniczonej długości i uporządkować wartości dłuższe niż 191 znaków. Własne funkcje `generateDeviceCode` i `generateUserCode` muszą mieścić się w limicie 191 znaków.
+
+### Granty urządzeń OAuth trzeba włączyć \[#oauth-device-grants-are-opt-in]
+
+W 1.6 `deviceAuthorization()` logowało urządzenie do tej samej aplikacji Entro Auth i zwracało token sesji Entro Auth z `/device/token`. Ten samodzielny przepływ jest nadal dostępny w 1.7, nie przyjmuje wskaźników zasobów RFC 8707 i nie dodaje pól OAuth do tabeli `deviceCode`.
+
+Aby zarejestrowane CLI, aplikacja na telewizor lub inny klient z ograniczonymi możliwościami wprowadzania danych mógł uzyskiwać tokeny OAuth, dodaj integrację OAuth Device Authorization obok OAuth Provider:
+
+```ts title="auth.ts"
+import {
+  oauthDeviceAuthorization,
+  oauthProvider,
+} from "@entro314labs/entro-auth-oauth-provider";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    jwt(),
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+      scopes: ["openid", "profile", "offline_access", "api:read"],
+      resources: ["https://api.example.com"],
+    }),
+    oauthDeviceAuthorization(),
+  ],
+});
+```
+
+Ta integracja dodaje do `deviceCode` pola `oauthClientId` i `resources` dopuszczające NULL, weryfikuje klienta OAuth, zakresy i zasoby przy tworzeniu kodu, ogłasza endpoint autoryzacji urządzenia w discovery i wymienia zatwierdzone kody na `/oauth2/token`. Gdy ją włączasz, wygeneruj i zastosuj schemat. Istniejące wiersze z 1.6 nie wymagają uzupełniania danych i pozostają na ścieżce tokenu sesji, nawet jeśli ich `clientId` będzie później odpowiadać zarejestrowanemu klientowi OAuth. Pozwól oczekującym klientom z 1.6 dokończyć odpytywanie `/device/token` lub poczekaj, aż ich kody wygasną, zanim przeniesiesz te klienty do przepływu OAuth.
+
+Typ klienta udostępnia pole żądania `resource` z RFC 8707 tylko wtedy, gdy serwer używa grantu OAuth:
+
+```ts title="auth-client.ts"
+import { oauthDeviceAuthorizationClient } from "@entro314labs/entro-auth-oauth-provider/client";
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+
+export const authClient = createAuthClient({
+  plugins: [oauthDeviceAuthorizationClient()],
+});
+```
+
+Przykłady rejestracji klienta, zatwierdzania i odpytywania znajdziesz w sekcji [Autoryzacja CLI do wywoływania API](/docs/plugins/device-authorization#authorize-a-cli-to-call-an-api).
+
+***
+
+## Bezpieczeństwo uwierzytelniania dwuskładnikowego i bezhasłowego \[#two-factor-and-passwordless-security]
+
+### `enableTwoFactor` w uwierzytelnianiu dwuskładnikowym zwraca odpowiedź z dyskryminatorem \[#two-factor-enabletwofactor-returns-a-discriminated-response]
+
+`enableTwoFactor` przyjmuje teraz `method` o wartości `"otp"` lub `"totp"` (domyślnie `"totp"`) i zwraca tę metodę w odpowiedzi. `totpURI` i kody zapasowe są obecne tylko dla `"totp"`. Opcja `skipVerificationOnEnable` nadal działa.
+
+**Co zrobić:** zaktualizuj kod, który odczytuje `totpURI` lub kody zapasowe, aby rozgałęział się na podstawie zwróconej wartości `method`.
+
+### Logowanie przez magic link i e-mail OTP może usunąć niepotwierdzone dane uwierzytelniające \[#magic-link-and-email-otp-sign-in-can-clear-unproven-credentials]
+
+Logowanie przez magic link i e-mail OTP traktuje teraz udowodnioną kontrolę nad skrzynką pocztową jako źródło prawdy dla konta, którego adres e-mail nigdy nie został potwierdzony. Jeśli takie konto miało niepotwierdzone hasło lub inne powiązane konta, Entro Auth usuwa je wszystkie i unieważnia istniejące sesje, zanim zaloguje użytkownika.
+
+**Co zrobić:** jeśli użytkownik zarejestrował się e-mailem i hasłem, ale zamiast potwierdzić e-mail weryfikacyjny, zalogował się najpierw przez magic link lub e-mail OTP, poproś go o ustawienie nowego hasła przez resetowanie hasła.
+
+***
+
+## Zmiany zachowania warte uwagi \[#behavior-changes-worth-noticing]
+
+W większości konfiguracji te zmiany nie wymagają działań, ale zmieniają to, co widzisz.
+
+* **Bezpieczniejsza obsługa tokenów OAuth:** refresh token użyty przez innego klienta, ponownie użyty kod autoryzacji oraz `redirect_uri`, który nie odpowiada adresowi użytemu przy logowaniu, są teraz odrzucane z właściwym standardowym błędem. Ponownie użyty kod unieważnia też tokeny, które już wydał. Poprawnie działające klienty nie są tym dotknięte.
+* **Brak buforowania danych uwierzytelniających:** odpowiedzi endpointów token, introspection, userinfo, rejestracji i autoryzacji urządzenia wysyłają teraz `Cache-Control: no-store`, aby proxy i przeglądarki ich nie buforowały.
+* **userinfo odrzuca nieprawidłowe tokeny:** nieprawidłowy token dostępu w endpoincie userinfo zwraca `401 invalid_token` z nagłówkiem `WWW-Authenticate`.
+* **Przekierowanie błędu w OAuth authorize:** brakujący `response_type` przekierowuje teraz błąd na zweryfikowany `redirect_uri` klienta zamiast zwracać ogólny błąd.
+* **Walidacja liczby zmienionych wierszy w Drizzle:** adapter Drizzle rzuca błąd przy nieprawidłowej liczbie zmienionych wierszy zamiast zwracać `0`.
+* **Niezmienne pola w `organization.updateTeam`:** `id`, `createdAt` i `updatedAt` nie są już akceptowane w treści żądania.
+* **Kolejność w `updateMemberRole`:** sprawdzanie istnienia roli odbywa się teraz po kontrolach autoryzacji.
+* **CLI `generate --output` do katalogu:** wybiera domyślną nazwę pliku właściwą dla adaptera.
+* **Wygenerowany schemat a wyłączone migracje:** odwołania do modeli z wyłączonymi migracjami są pomijane.
+* **Powiązanie sesji z cookie cache:** zbuforowana sesja jest teraz powiązana z plikiem cookie `session_token`.
+* **Kontrole hostów pod kątem SSRF:** klasyfikacja hostów wychodzących blokuje teraz dodatkowe zarezerwowane zakresy (6to4 relay anycast, site-local IPv6 i IPv6 zgodne z IPv4).
+* **Standardowe błędy realizacji tokenów:** błędy realizacji kodu autoryzacji zwracają `400 invalid_grant` zamiast `401 invalid_client` lub `invalid_request`.
+* **Hooki wylogowania z zewnętrznymi magazynami sesji:** hooki `session.delete` uruchamiają się teraz przy wylogowaniu także z `secondaryStorage` i `preserveSessionInDatabase`.
+* **Kod błędu unieważnienia w uwierzytelnianiu dwuskładnikowym:** nieudane czyszczenie wyzwania dwuskładnikowego zwraca teraz `FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE`.
+
+***
+
+## Zweryfikuj aktualizację \[#verify-the-upgrade]
+
+Po wdrożeniu 1.7 sprawdź ścieżki, których używa twoja aplikacja:
+
+* Zaloguj się e-mailem i hasłem, przez każdego dostawcę OAuth lub SSO oraz przez Google One Tap, jeśli jest skonfigurowany.
+* Połącz, wyświetl, odśwież i odłącz konta zewnętrzne.
+* Jeśli działasz jako dostawca tożsamości, przetestuj autoryzację OAuth, odświeżanie, unieważnianie, discovery i kontrole chronionych zasobów.
+* Połącz klienta MCP i wykonaj jedno chronione żądanie.
+* Sprawdź logowanie SAML inicjowane przez SP oraz, jeśli jest włączone, logowanie inicjowane przez IdP.
+* Przed wznowieniem aprowizacji sprawdź w SCIM łączenie użytkowników, członkostwo w grupach, zmiany cyklu życia i projekcje w aplikacji.
+* Sprawdź, czy wdrożenia za proxy generują publiczne adresy URL callback, wystawcy (issuer), discovery i JWKS.
