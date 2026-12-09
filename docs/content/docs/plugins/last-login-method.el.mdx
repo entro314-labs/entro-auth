@@ -1,0 +1,516 @@
+---
+icon: pluginsLastLoginMethod
+title: Τελευταία μέθοδος σύνδεσης
+description: Καταγραφή και εμφάνιση της τελευταίας μεθόδου ελέγχου ταυτότητας που χρησιμοποίησαν οι χρήστες
+---
+
+Το plugin last login method καταγράφει την πιο πρόσφατη μέθοδο ελέγχου ταυτότητας που χρησιμοποίησαν οι χρήστες (email, πάροχοι OAuth κ.λπ.). Έτσι μπορείτε να εμφανίζετε χρήσιμες ενδείξεις στις σελίδες σύνδεσης, όπως «Last signed in with Google», ή να δίνετε προτεραιότητα σε ορισμένες μεθόδους σύνδεσης με βάση τις προτιμήσεις των χρηστών.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθέστε το plugin στις ρυθμίσεις του auth \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { lastLoginMethod } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        plugins: [
+            lastLoginMethod() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθέστε το plugin του client στον auth client \[#add-the-client-plugin-to-your-auth-client]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { lastLoginMethodClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            lastLoginMethodClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+Μετά την εγκατάσταση, το plugin καταγράφει αυτόματα την τελευταία μέθοδο ελέγχου ταυτότητας που χρησιμοποίησαν οι χρήστες. Στη συνέχεια μπορείτε να ανακτάτε και να εμφανίζετε αυτή την πληροφορία στην εφαρμογή σας.
+
+### Ανάκτηση της τελευταίας μεθόδου \[#getting-the-last-used-method]
+
+Το plugin του client παρέχει διάφορες μεθόδους για την τελευταία μέθοδο σύνδεσης:
+
+```ts title="app.tsx"
+import { authClient } from "@/lib/auth-client"
+
+// Get the last used login method
+const lastMethod = authClient.getLastUsedLoginMethod()
+console.log(lastMethod) // "google", "email", "github", etc.
+
+// Check if a specific method was last used
+const wasGoogle = authClient.isLastUsedLoginMethod("google")
+
+// Clear the stored method
+authClient.clearLastUsedLoginMethod()
+```
+
+### Παράδειγμα ενσωμάτωσης στο UI \[#ui-integration-example]
+
+Δείτε πώς μπορείτε να χρησιμοποιήσετε το plugin για να βελτιώσετε τη σελίδα σύνδεσής σας:
+
+```tsx title="sign-in.tsx"
+import { authClient } from "@/lib/auth-client"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+
+export function SignInPage() {
+    const lastMethod = authClient.getLastUsedLoginMethod()
+    
+    return (
+        <div className="space-y-4">
+            <h1>Sign In</h1>
+
+            {/* Email sign in */}
+            <div className="relative">
+                <Button 
+                    onClick={() => authClient.signIn.email({...})}
+                    variant={lastMethod === "email" ? "default" : "outline"}
+                    className="w-full"
+                >
+                    Sign in with Email
+                    {lastMethod === "email" && (
+                        <Badge className="ml-2">Last used</Badge>
+                    )}
+                </Button>
+            </div>
+            
+            {/* OAuth providers */}
+            <div className="relative">
+                <Button 
+                    onClick={() => authClient.signIn.social({ provider: "google" })}
+                    variant={lastMethod === "google" ? "default" : "outline"}
+                    className="w-full"
+                >
+                    Continue with Google
+                    {lastMethod === "google" && (
+                        <Badge className="ml-2">Last used</Badge>
+                    )}
+                </Button>
+            </div>
+            
+            <div className="relative">
+                <Button 
+                    onClick={() => authClient.signIn.social({ provider: "github" })}
+                    variant={lastMethod === "github" ? "default" : "outline"}
+                    className="w-full"
+                >
+                    Continue with GitHub
+                    {lastMethod === "github" && (
+                        <Badge className="ml-2">Last used</Badge>
+                    )}
+                </Button>
+            </div>
+        </div>
+    )
+}
+```
+
+## Αποθήκευση στη βάση δεδομένων \[#database-persistence]
+
+Από προεπιλογή, η τελευταία μέθοδος σύνδεσης αποθηκεύεται μόνο σε cookies. Για πιο μόνιμη καταγραφή και για αναλυτικά στοιχεία, μπορείτε να ενεργοποιήσετε την αποθήκευση στη βάση δεδομένων.
+
+<Steps>
+  <Step>
+    ### Ενεργοποιήστε την αποθήκευση στη βάση δεδομένων \[#enable-database-storage]
+
+    Ορίστε το `storeInDatabase` σε `true` στις ρυθμίσεις του plugin:
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { lastLoginMethod } from "@entro314labs/entro-auth/plugins"
+
+    export const auth = entroAuth({
+        plugins: [
+            lastLoginMethod({
+                storeInDatabase: true // [!code highlight]
+            })
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Εκτελέστε το migration της βάσης δεδομένων \[#run-database-migration]
+
+    Το plugin προσθέτει αυτόματα ένα πεδίο `lastLoginMethod` στον πίνακα χρηστών. Εκτελέστε το migration για να εφαρμόσετε τις αλλαγές:
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step>
+    ### Πρόσβαση στο πεδίο της βάσης δεδομένων \[#access-database-field]
+
+    Όταν είναι ενεργή η αποθήκευση στη βάση δεδομένων, το πεδίο `lastLoginMethod` γίνεται διαθέσιμο στα αντικείμενα χρήστη:
+
+    ```ts title="user-profile.tsx"
+    import { auth } from "@/lib/auth"
+
+    // Server-side access
+    const session = await auth.api.getSession({ headers })
+    console.log(session?.user.lastLoginMethod) // "google", "email", etc.
+
+    // Client-side access via session
+    const { data: session } = authClient.useSession()
+    console.log(session?.user.lastLoginMethod)
+    ```
+  </Step>
+</Steps>
+
+### Σχήμα βάσης δεδομένων \[#database-schema]
+
+Όταν είναι ενεργό το `storeInDatabase`, το plugin προσθέτει το εξής πεδίο στον πίνακα `user`:
+
+Πίνακας: `user`
+
+export const lastLoginMethodUserTableFields = [
+	{
+		name: "lastLoginMethod",
+		type: "string",
+		description: "Η τελευταία μέθοδος ελέγχου ταυτότητας που χρησιμοποίησε ο χρήστης",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={lastLoginMethodUserTableFields} />
+
+### Προσαρμοσμένη ρύθμιση σχήματος \[#custom-schema-configuration]
+
+Μπορείτε να προσαρμόσετε το όνομα του πεδίου στη βάση δεδομένων:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { lastLoginMethod } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        lastLoginMethod({
+            storeInDatabase: true,
+            schema: {
+                user: {
+                    lastLoginMethod: "last_auth_method" // Custom field name
+                }
+            }
+        })
+    ]
+})
+```
+
+## Επιλογές ρύθμισης \[#configuration-options]
+
+Το plugin last login method δέχεται τις εξής επιλογές:
+
+### Επιλογές διακομιστή \[#server-options]
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { lastLoginMethod } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        lastLoginMethod({
+            // Cookie configuration
+            cookieName: "entro-auth.last_used_login_method", // Default: "entro-auth.last_used_login_method"
+            maxAge: 60 * 60 * 24 * 30, // Default: 30 days in seconds
+            
+            // Database persistence
+            storeInDatabase: false, // Default: false
+            
+            // Custom method resolution
+            customResolveMethod: (ctx) => {
+                // Custom logic to determine the login method
+                if (ctx.path === "/oauth/callback/custom-provider") {
+                    return "custom-provider"
+                }
+                // Return null to use default resolution
+                return null
+            },
+            
+            // GDPR compliance hook
+	            beforeStoreCookie: async (ctx, lastUsedLoginMethod) => {
+	                // Check if user has given consent for non-essential cookies
+	                // Return false to prevent cookie storage
+	                const hasConsent = await checkUserCookieConsent(ctx)
+	                return hasConsent
+	            },
+
+	            // Schema customization (when storeInDatabase is true)
+            schema: {
+                user: {
+                    lastLoginMethod: "custom_field_name"
+                }
+            }
+        })
+    ]
+})
+```
+
+**cookieName**: `string`
+
+* Το όνομα του cookie που αποθηκεύει την τελευταία μέθοδο σύνδεσης
+* Προεπιλογή: `"entro-auth.last_used_login_method"`
+* **Σημείωση**: Αυτό το cookie είναι `httpOnly: false`, ώστε να έχει πρόσβαση η JavaScript στην πλευρά του client για λειτουργίες του UI
+
+**maxAge**: `number`
+
+* Χρόνος λήξης του cookie σε δευτερόλεπτα
+* Προεπιλογή: `2592000` (30 ημέρες)
+
+**storeInDatabase**: `boolean`
+
+* Αν θα αποθηκεύεται η τελευταία μέθοδος σύνδεσης στη βάση δεδομένων
+* Προεπιλογή: `false`
+* Όταν είναι ενεργό, προσθέτει ένα πεδίο `lastLoginMethod` στον πίνακα χρηστών
+* Για να αποθηκεύεται η μέθοδος μόνο στη βάση δεδομένων (χωρίς cookie), συνδυάστε το με `beforeStoreCookie: () => false`:
+
+```ts title="auth.ts"
+lastLoginMethod({
+    storeInDatabase: true,
+    beforeStoreCookie: () => false, // never set the non-essential cookie
+})
+```
+
+**customResolveMethod**: `(ctx: GenericEndpointContext) => string | null`
+
+* Προσαρμοσμένη συνάρτηση που καθορίζει τη μέθοδο σύνδεσης από το context του αιτήματος
+* Επιστρέψτε `null` για να χρησιμοποιηθεί η προεπιλεγμένη λογική εντοπισμού
+* Χρήσιμη για προσαρμοσμένους παρόχους OAuth ή ροές ελέγχου ταυτότητας
+
+**beforeStoreCookie**: `(ctx: GenericEndpointContext, lastUsedLoginMethod: string) => Promise<boolean> | boolean`
+
+* Συνάρτηση hook που εκτελείται πριν αποθηκευτεί το cookie της τελευταίας μεθόδου σύνδεσης
+* Επιστρέψτε `true` για να επιτρέψετε τον ορισμό του cookie, `false` για να τον αποτρέψετε
+* Χρήσιμη για συμμόρφωση με τον GDPR ή άλλους κανονισμούς όπου η αποθήκευση cookies απαιτεί τη συναίνεση του χρήστη
+* Αν η συνάρτηση προκαλέσει σφάλμα, το cookie δεν ορίζεται (το σφάλμα καταγράφεται, αλλά δεν διακόπτει τον έλεγχο ταυτότητας)
+* **Παράδειγμα**: Έλεγχος της συναίνεσης του χρήστη πριν αποθηκευτεί το cookie
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { lastLoginMethod } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        lastLoginMethod({
+            beforeStoreCookie: async (ctx, lastUsedLoginMethod) => {
+                // Check if user has given consent for non-essential cookies
+                // This is important for GDPR compliance
+                const hasConsent = await checkUserCookieConsent(ctx)
+                return hasConsent
+            }
+        })
+    ]
+})
+```
+
+**schema**: `object`
+
+* Προσαρμογή των ονομάτων των πεδίων της βάσης δεδομένων όταν είναι ενεργό το `storeInDatabase`
+* Επιτρέπει την αντιστοίχιση του πεδίου `lastLoginMethod` σε μια στήλη με προσαρμοσμένο όνομα
+
+### Επιλογές client \[#client-options]
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { lastLoginMethodClient } from "@entro314labs/entro-auth/client/plugins"
+
+export const authClient = createAuthClient({
+    plugins: [
+        lastLoginMethodClient({
+            cookieName: "entro-auth.last_used_login_method", // Default: "entro-auth.last_used_login_method"
+            domain: ".example.com" // Required for cross-subdomain cookie clearing
+        })
+    ]
+})
+```
+
+**cookieName**: `string`
+
+* Το όνομα του cookie από το οποίο διαβάζεται η τελευταία μέθοδος σύνδεσης
+* Πρέπει να ταιριάζει με τη ρύθμιση `cookieName` του διακομιστή
+* Προεπιλογή: `"entro-auth.last_used_login_method"`
+
+**domain**: `string`
+
+* Το domain που χρησιμοποιείται κατά τη διαγραφή του cookie
+* Απαιτείται όταν χρησιμοποιείτε το `crossSubDomainCookies`, ώστε ο client να μπορεί να κάνει σωστά να λήξει το cookie που ορίζει ο διακομιστής
+* Πρέπει να ταιριάζει με την τιμή `domain` της ρύθμισης `crossSubDomainCookies` του διακομιστή σας
+
+### Προεπιλεγμένος εντοπισμός μεθόδου \[#default-method-resolution]
+
+Από προεπιλογή, το plugin καταγράφει αυτές τις μεθόδους ελέγχου ταυτότητας:
+
+* **Έλεγχος ταυτότητας με email**: `"email"`
+* **Πάροχοι OAuth**: Το ID του παρόχου (π.χ. `"google"`, `"github"`, `"discord"`)
+* **OAuth callbacks**: Το ID του παρόχου από τη διαδρομή του URL
+* **Μέθοδοι εγγραφής**: Καταγράφονται όπως και οι μέθοδοι σύνδεσης
+
+Το plugin εντοπίζει αυτόματα τη μέθοδο από αυτά τα endpoints:
+
+* `/callback/:id` - OAuth callback με ID παρόχου
+* `/sign-in/email` - Σύνδεση με email
+* `/sign-up/email` - Εγγραφή με email
+* `/one-tap/callback` - Σύνδεση με Google One Tap, καταγράφεται ως `"google"`
+* `/siwe/verify` - Sign-In with Ethereum, καταγράφεται ως `"siwe"`
+* `/passkey/verify-authentication` - Σύνδεση με κλειδί πρόσβασης (passkey), καταγράφεται ως `"passkey"`
+* `/magic-link/verify` - Σύνδεση με magic link, καταγράφεται ως `"magic-link"`
+* `/sign-in/email-otp` - Σύνδεση με Email OTP, καταγράφεται ως `"email-otp"`
+
+## Υποστήριξη πολλαπλών domains \[#cross-domain-support]
+
+Το plugin κληρονομεί αυτόματα τις ρυθμίσεις cookies από το κεντρικό σύστημα cookies του Entro Auth. Αυτό λύνει το πρόβλημα όπου η τελευταία μέθοδος σύνδεσης δεν διατηρούνταν σε:
+
+* **Διατάξεις με πολλαπλά subdomains**: `auth.example.com` → `app.example.com`
+* **Διατάξεις με πολλαπλά origins**: `api.company.com` → `app.different.com`
+
+Όταν ενεργοποιείτε το `crossSubDomainCookies` ή το `crossOriginCookies` στις ρυθμίσεις του Entro Auth, το plugin χρησιμοποιεί αυτόματα τις ίδιες ρυθμίσεις domain, secure και sameSite με τα cookies συνεδρίας σας, εξασφαλίζοντας συνεπή συμπεριφορά σε όλη την εφαρμογή σας.
+
+<Callout type="warn">
+  Όταν χρησιμοποιείτε το `crossSubDomainCookies`, πρέπει να περάσετε την επιλογή `domain` στο `lastLoginMethodClient()`, ώστε το `clearLastUsedLoginMethod()` να μπορεί να κάνει σωστά να λήξει το cookie. Χωρίς αυτήν, οι browsers αγνοούν σιωπηλά το αίτημα διαγραφής, επειδή το domain δεν ταιριάζει.
+</Callout>
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { lastLoginMethodClient } from "@entro314labs/entro-auth/client/plugins"
+
+export const authClient = createAuthClient({
+    plugins: [
+        lastLoginMethodClient({
+            domain: ".example.com" // Must match server crossSubDomainCookies domain // [!code highlight]
+        })
+    ]
+})
+```
+
+## Συμμόρφωση με τον GDPR \[#gdpr-compliance]
+
+Το cookie της τελευταίας μεθόδου σύνδεσης θεωρείται μη απαραίτητο cookie σύμφωνα με τον GDPR.
+Για να συμμορφωθείτε με τον GDPR και παρόμοιους νόμους για την προστασία της ιδιωτικότητας, θα πρέπει να αποθηκεύετε αυτό το cookie μόνο αν ο χρήστης έχει δώσει ρητή συναίνεση.
+
+Το hook `beforeStoreCookie` σάς επιτρέπει να υλοποιήσετε ελέγχους συναίνεσης πριν αποθηκευτεί το cookie:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { lastLoginMethod } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        lastLoginMethod({
+            beforeStoreCookie: async (ctx, lastUsedLoginMethod) => {
+                // Example 1: Check consent from session or database
+                const session = await getSessionFromCtx(ctx)
+                if (session?.user) {
+                    // custom function which hits your database to check if the user has given consent
+                    const userConsent = await checkUserConsent(session.user.id)
+                    return userConsent?.allowsNonEssentialCookies ?? false
+                }
+
+                // Example 2: Check consent from request headers (cookie banner)
+                // parseConsentCookie should return false/null/undefined when no consent is present
+                const consentCookie = ctx.request?.headers?.get("cookie")
+                const hasConsent = parseConsentCookie(consentCookie)
+                return !!hasConsent
+            }
+        })
+    ]
+})
+```
+
+<Callout type="warn">
+  Όταν το `beforeStoreCookie` επιστρέφει `false` ή προκαλεί σφάλμα, το cookie δεν ορίζεται. Ο έλεγχος ταυτότητας εξακολουθεί να ολοκληρώνεται κανονικά - αποτρέπεται μόνο η αποθήκευση του cookie.
+</Callout>
+
+## Προχωρημένα παραδείγματα \[#advanced-examples]
+
+### Καταγραφή προσαρμοσμένων παρόχων \[#custom-provider-tracking]
+
+Αν έχετε προσαρμοσμένους παρόχους OAuth ή μεθόδους ελέγχου ταυτότητας, μπορείτε να χρησιμοποιήσετε την επιλογή `customResolveMethod`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { lastLoginMethod } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        lastLoginMethod({
+            customResolveMethod: (ctx) => {
+                // Track custom SAML provider
+                if (ctx.path === "/saml/callback") {
+                    return "saml"
+                }
+                
+                // Track magic link authentication
+                if (ctx.path === "/magic-link/verify") {
+                    return "magic-link"
+                }
+                
+                // Track phone authentication
+                if (ctx.path === "/sign-in/phone") {
+                    return "phone"
+                }
+                
+                // Return null to use default logic
+                return null
+            }
+        })
+    ]
+})
+```
+
+### Χρήση με Expo \[#usage-with-expo]
+
+Όταν χρησιμοποιείτε το Entro Auth με Expo, φροντίστε να εισάγετε το plugin του client από το `@entro314labs/entro-auth-expo/plugins` και όχι από το `@entro314labs/entro-auth/plugins/client`. Έτσι, η τελευταία μέθοδος σύνδεσης αποθηκεύεται σωστά στον χώρο αποθήκευσης που έχετε ρυθμίσει.
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/react"
+import { expoClient } from "@entro314labs/entro-auth-expo"
+import { lastLoginMethodClient } from "@entro314labs/entro-auth-expo/plugins" // [!code highlight]
+import * as SecureStore from "expo-secure-store"
+
+export const authClient = createAuthClient({
+  plugins: [
+    expoClient({
+      scheme: "myapp",
+      storagePrefix: "myapp",
+      storage: SecureStore,
+    }),
+    lastLoginMethodClient({
+      storagePrefix: "myapp",
+      storage: SecureStorage,
+    })
+  ]
+})
+```
+
+<Callout type="info">
+  Σε εφαρμογές μόνο για Expo, όπου δεν χρειάζεται υποστήριξη browser, μπορείτε να παραλείψετε το plugin του διακομιστή και να βασιστείτε αποκλειστικά στο plugin του client.
+</Callout>

@@ -1,0 +1,390 @@
+---
+icon: pluginsI18n
+title: i18n
+description: Wtyczka do internacjonalizacji, która tłumaczy komunikaty o błędach
+---
+
+Wtyczka i18n tłumaczy komunikaty o błędach zwracane przez Entro Auth na język (locale) użytkownika. Obsługuje kilka strategii wykrywania języka, m.in. nagłówki HTTP, pliki cookie, dane sesji i własne callbacki.
+
+Entro Auth domyślnie zwraca komunikaty o błędach po angielsku, więc tłumaczenia podajesz tylko dla pozostałych języków.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    ```package-install
+    @entro314labs/entro-auth-i18n
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji **auth** \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { i18n } from "@entro314labs/entro-auth-i18n"
+
+    export const auth = entroAuth({
+        plugins: [
+            i18n({
+                translations: {
+                    fr: {
+                        USER_NOT_FOUND: "Utilisateur non trouvé",
+                        INVALID_EMAIL_OR_PASSWORD: "Email ou mot de passe invalide",
+                        INVALID_PASSWORD: "Mot de passe invalide",
+                    },
+                    de: {
+                        USER_NOT_FOUND: "Benutzer nicht gefunden",
+                        INVALID_EMAIL_OR_PASSWORD: "Ungültige E-Mail oder Passwort",
+                        INVALID_PASSWORD: "Ungültiges Passwort",
+                    },
+                },
+            }),
+        ],
+    })
+    ```
+  </Step>
+</Steps>
+
+## Wbudowane tłumaczenia \[#built-in-translations]
+
+Pakiet zawiera gotowe tłumaczenia na 23 języki, więc nie musisz pisać ich od zera. Aby z nich skorzystać, zaimportuj `locales` z `@entro314labs/entro-auth-i18n`.
+
+Obejmują one każdy kod deklarowany przez rdzeń i następujące wtyczki: te z głównego pakietu (two-factor, email OTP, organization, admin, phone number, username, waitlist, anonymous, multi-session, generic OAuth, device authorization, captcha, OAuth popup, Have I Been Pwned, Sign-In With Ethereum) oraz wtyczki [passkey](/docs/plugins/passkey), [API key](/docs/plugins/api-key), [CIBA](/docs/plugins/ciba), [DBSC](/docs/plugins/dbsc) i [OpsisID](/docs/plugins/opsisid): każdy `<PLUGIN>_ERROR_CODES` eksportowany przez wtyczkę, z wyjątkiem wtyczki agent auth, której błędy nie mają pola `code` (zobacz [kody błędów wtyczki](/docs/concepts/plugins#a-plugins-error-codes)). Razem z opisanymi niżej kodami [SSO](/docs/plugins/sso) daje to 334 komunikaty na język. Tłumaczeń nie sprawdzili rodzimi użytkownicy języków; nadpisz każdy komunikat, który sformułowałbyś inaczej.
+
+Dwa rodzaje błędów pozostają po angielsku:
+
+* **Odpowiedzi błędów OAuth**, celowo: `error` i `error_description` [dostawcy OAuth](/docs/plugins/oauth-provider) i wszystkiego, co komunikuje się z klientem przez OAuth. Odczytuje je oprogramowanie klienta, a RFC 6749 ogranicza `error_description` do znaków ASCII.
+* **Wiele błędów wtyczki [SSO](/docs/plugins/sso).** Pakiety zawierają jej siedem kodów pojedynczego wylogowania (single logout, `SAML_ERROR_CODES`) oraz kody, które czyta osoba korzystająca z twojej aplikacji (`SSO_ERROR_CODES`): te zwracane jako JSON przy rejestrowaniu, zmianie lub odczycie dostawcy, weryfikacji domeny i rozpoczęciu logowania (`DOMAIN_VERIFIED`, `SSO_PROVIDER_NOT_FOUND`, `SSO_PROVIDER_ACCESS_DENIED` i podobne), oraz te, które callback przekazuje dalej na twoją stronę jako `error=<code>` (`MISSING_USER_INFO`, `SSO_PROFILE_MAPPING_FAILED`, `SSO_USER_RESOLUTION_FAILED`, `SSO_PROVIDER_CHANGED`). Wtyczka nie tłumaczy przekierowań, więc w tym przypadku twoja strona sama wyszukuje komunikat: `locales[locale][code]`. Przetłumaczony komunikat jest ogólnym komunikatem dla danego kodu: angielski komunikat kilku z nich mówi więcej, np. podaje domenę, której nie udało się zweryfikować. Pakiety nie obejmują kodów, które wymieniają opcję wtyczki lub pole żądania (`OIDC_CLIENT_SECRET_REQUIRED`, `SAML_SIGNING_KEY_MISSING`), ponieważ czyta je programista, ani kodów odrzuconej odpowiedzi SAML, które trafiają do dostawcy tożsamości albo docierają jako `error=invalid_saml_response`.
+
+| Kod  | Język                 |
+| ---- | --------------------- |
+| `ar` | arabski               |
+| `bn` | bengalski             |
+| `de` | niemiecki             |
+| `el` | grecki                |
+| `en` | angielski             |
+| `es` | hiszpański            |
+| `fa` | perski (farsi)        |
+| `fr` | francuski             |
+| `hi` | hindi                 |
+| `id` | indonezyjski          |
+| `it` | włoski                |
+| `ja` | japoński              |
+| `ko` | koreański             |
+| `nl` | niderlandzki          |
+| `pl` | polski                |
+| `pt` | portugalski           |
+| `ru` | rosyjski              |
+| `sv` | szwedzki              |
+| `th` | tajski                |
+| `tr` | turecki               |
+| `uk` | ukraiński             |
+| `vi` | wietnamski            |
+| `zh` | chiński (uproszczony) |
+
+### Użycie wszystkich wbudowanych języków \[#use-all-built-in-locales]
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+
+export const auth = entroAuth({
+    plugins: [
+        i18n({ translations: locales }),
+    ],
+})
+```
+
+### Użycie wybranych języków \[#use-a-subset-of-locales]
+
+Aby nie powiększać niepotrzebnie paczki, możesz zaimportować tylko potrzebne języki:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+
+export const auth = entroAuth({
+    plugins: [
+        i18n({
+            translations: {
+                en: locales.en,
+                fr: locales.fr,
+            },
+        }),
+    ],
+})
+```
+
+### Nadpisywanie wybranych komunikatów \[#override-specific-messages]
+
+Możesz rozwinąć (spread) wbudowany język i nadpisać tylko te komunikaty, które chcesz dostosować:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+
+export const auth = entroAuth({
+    plugins: [
+        i18n({
+            translations: {
+                ...locales,
+                fr: {
+                    ...locales.fr,
+                    USER_NOT_FOUND: "Membre introuvable",
+                },
+            },
+        }),
+    ],
+})
+```
+
+### Dodawanie własnego języka \[#add-a-custom-locale]
+
+Możesz łączyć wbudowane języki z własnymi:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+import type { TranslationDictionary } from "@entro314labs/entro-auth-i18n"
+
+const myLocale: TranslationDictionary = {
+    USER_NOT_FOUND: "...",
+    INVALID_EMAIL_OR_PASSWORD: "...",
+    // ... other error codes
+}
+
+export const auth = entroAuth({
+    plugins: [
+        i18n({
+            translations: {
+                ...locales,
+                xx: myLocale,
+            },
+        }),
+    ],
+})
+```
+
+## Użycie \[#usage]
+
+Wtyczka automatycznie wykrywa język użytkownika i odpowiednio tłumaczy komunikaty o błędach. Gdy zwracany jest błąd, odpowiedź zawiera zarówno przetłumaczony, jak i oryginalny komunikat.
+
+### Format odpowiedzi z błędem \[#error-response-format]
+
+Gdy wystąpi błąd, a tłumaczenie jest dostępne, odpowiedź wygląda tak:
+
+```json
+{
+    "code": "INVALID_EMAIL_OR_PASSWORD",
+    "message": "Email ou mot de passe invalide",
+    "originalMessage": "Invalid email or password"
+}
+```
+
+### Wykrywanie języka \[#locale-detection]
+
+Domyślnie wtyczka wykrywa język na podstawie nagłówka HTTP `Accept-Language`. Możesz skonfigurować kilka strategii wykrywania, sprawdzanych po kolei:
+
+```ts title="auth.ts"
+i18n({
+    translations: { /* ... */ },
+    detection: ["cookie", "header", "session"], // Priority order
+})
+```
+
+Dostępne strategie wykrywania:
+
+* **`header`** - używa nagłówka HTTP `Accept-Language` (domyślnie)
+* **`cookie`** - odczytuje język z pliku cookie
+* **`session`** - odczytuje preferencję zapisaną dla zalogowanego użytkownika
+* **`callback`** - używa własnej funkcji, która ustala język
+
+### Wykrywanie na podstawie nagłówka \[#header-based-detection]
+
+Wtyczka automatycznie parsuje nagłówek `Accept-Language`, łącznie z wartościami jakości (quality values):
+
+```http
+Accept-Language: fr-CA, fr;q=0.9, en;q=0.8
+```
+
+W tym przykładzie najpierw sprawdzany jest `fr-CA`, potem `fr`, a na końcu `en`.
+
+### Tagi z regionem \[#tags-with-a-region]
+
+Każda strategia dopasowuje tag języka w ten sam sposób: sam tag, jeśli masz słownik pod tym kluczem (`pt-BR`), a w przeciwnym razie jego język (`fr-CA` albo `fr_CA` użyje `fr`). Plik cookie lub pole profilu z wartością `el-GR` wybiera więc słownik `el`. Gdy żaden z nich nie jest znany, sprawdzana jest następna strategia.
+
+### Wykrywanie na podstawie pliku cookie \[#cookie-based-detection]
+
+Aby wykrywać język na podstawie pliku cookie, dodaj `"cookie"` do strategii wykrywania i opcjonalnie ustaw nazwę pliku cookie:
+
+```ts title="auth.ts"
+i18n({
+    translations: { /* ... */ },
+    detection: ["cookie", "header"],
+    localeCookie: "lang", // Default is "locale"
+})
+```
+
+### Wykrywanie na podstawie sesji \[#session-based-detection]
+
+Jeśli przechowujesz preferowany język użytkownika w jego profilu, możesz odczytać go z sesji:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    user: {
+        additionalFields: {
+            locale: { type: "string", required: false },
+        },
+    },
+    plugins: [
+        i18n({
+            translations: { /* ... */ },
+            detection: ["session", "header"],
+            userLocaleField: "locale", // Default is "locale"
+        }),
+    ],
+})
+```
+
+### Własny callback wykrywania \[#custom-detection-callback]
+
+W zaawansowanych przypadkach możesz podać własną funkcję wykrywania języka:
+
+```ts title="auth.ts"
+i18n({
+    translations: { /* ... */ },
+    detection: ["callback", "header"],
+    getLocale: (ctx) => {
+        // Custom logic: use query param, custom header, etc.
+        if (!ctx.request) return null;
+        const url = new URL(ctx.request.url);
+        return url.searchParams.get("lang");
+    },
+})
+```
+
+Callback otrzymuje pełny kontekst endpointu. Powinien zwrócić kod języka albo `null`.
+
+### Język strony \[#the-language-of-the-page]
+
+`Accept-Language` przeglądarki to jej ustawienie, które często nie odpowiada językowi wybranemu przez osobę na twojej stronie. Przekaż wtyczce klienta język strony, a będzie on wysyłany z każdym żądaniem jako `Accept-Language`, skąd odczyta go domyślna strategia `"header"`:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { i18nClient } from "@entro314labs/entro-auth-i18n/client";
+
+export const authClient = createAuthClient({
+    plugins: [
+        i18nClient({ locale: () => document.documentElement.lang }),
+    ],
+});
+```
+
+`locale` to tag albo funkcja, która zwraca bieżący tag. Funkcja, która nic nie zwraca, pozostawia nagłówek przeglądarki bez zmian. Strategie wymienione w `detection` przed `"header"` nadal mają pierwszeństwo.
+
+### Język w wiadomościach e-mail \[#the-locale-in-mail]
+
+E-maile wysyłasz z własnych callbacków i powinny być w tym samym języku co błędy. `currentLocale()` zwraca język, który wtyczka ustaliła dla obsługiwanego żądania, za pomocą tych samych strategii:
+
+```ts title="auth.ts"
+import { currentLocale, i18n } from "@entro314labs/entro-auth-i18n";
+
+export const auth = entroAuth({
+    plugins: [
+        i18n({ translations: { /* ... */ } }),
+        emailOTP({
+            async sendVerificationOTP({ email, otp }) {
+                await sendCode(email, otp, await currentLocale());
+            },
+        }),
+    ],
+});
+```
+
+Działa w każdym callbacku, który biblioteka uruchamia podczas obsługi żądania, niezależnie od tego, co ten callback otrzymuje. Poza żądaniem rzuca wyjątek.
+
+## Kody błędów \[#error-codes]
+
+Wtyczka tłumaczy komunikaty o błędach na podstawie kodów błędów. Wszystkie dostępne kody znajdziesz w [dokumentacji kodów błędów](/docs/reference/errors).
+
+Typowe kody błędów:
+
+| Kod                            | Domyślny komunikat           |
+| ------------------------------ | ---------------------------- |
+| `USER_NOT_FOUND`               | User not found               |
+| `INVALID_EMAIL_OR_PASSWORD`    | Invalid email or password    |
+| `INVALID_PASSWORD`             | Invalid password             |
+| `CREDENTIAL_ACCOUNT_NOT_FOUND` | Credential account not found |
+| `EMAIL_NOT_VERIFIED`           | Email not verified           |
+| `SESSION_EXPIRED`              | Session expired              |
+
+## Opcje \[#options]
+
+### `translations` \[#translations]
+
+**Typ:** `Record<string, Record<string, string>>`
+
+**Wymagane:** tak
+
+Słownik tłumaczeń, w którym kluczem jest kod języka. Każdy język zawiera mapowanie kodów błędów na przetłumaczone komunikaty. Entro Auth ma już komunikaty po angielsku, więc zwykle podajesz tłumaczenia tylko dla pozostałych języków.
+
+```ts
+translations: {
+    fr: { USER_NOT_FOUND: "Utilisateur non trouvé" },
+    de: { USER_NOT_FOUND: "Benutzer nicht gefunden" },
+}
+```
+
+### `defaultLocale` \[#defaultlocale]
+
+**Typ:** `string`
+
+**Domyślnie:** `"en"`
+
+Język zapasowy, używany, gdy nie udało się wykryć języka albo wykrytego języka nie ma w tłumaczeniach.
+
+### `detection` \[#detection]
+
+**Typ:** `Array<"header" | "cookie" | "session" | "callback">`
+
+**Domyślnie:** `["header"]`
+
+Tablica strategii wykrywania w kolejności priorytetu. Używana jest pierwsza strategia, która zwróci prawidłowy język.
+
+### `localeCookie` \[#localecookie]
+
+**Typ:** `string`
+
+**Domyślnie:** `"locale"`
+
+Nazwa pliku cookie odczytywanego przy strategii wykrywania `"cookie"`.
+
+### `userLocaleField` \[#userlocalefield]
+
+**Typ:** `string`
+
+**Domyślnie:** `"locale"`
+
+Nazwa pola obiektu użytkownika, w którym przy strategii wykrywania `"session"` zapisany jest preferowany język.
+
+### `getLocale` \[#getlocale]
+
+**Typ:** `(ctx: GenericEndpointContext) => string | null | Promise<string | null>`
+
+Własna funkcja wykrywania języka używana przy strategii wykrywania `"callback"`. Otrzymuje pełny kontekst endpointu. Zwraca kod języka albo `null`.
+
+<Callout type="info">
+  `ctx.request` może mieć wartość undefined przy wywołaniach innych niż HTTP.
+</Callout>
+
+## Zachowanie awaryjne \[#fallback-behavior]
+
+* Jeśli w wykrytym języku nie ma tłumaczenia dla danego kodu błędu, pozostaje wbudowany komunikat angielski.
+* Jeśli wykrytego języka nie ma w słowniku tłumaczeń, wtyczka używa `defaultLocale`.
+* Jeśli żadna strategia nie wykryje języka, wtyczka używa `defaultLocale` (domyślnie `"en"`).
+* Wtyczka nigdy nie zmienia odpowiedzi, które nie są błędami.
+* Błąd jest tłumaczony niezależnie od tego, czy rzucił go endpoint, czy hook before.
+* Tłumaczone jest też żądanie odrzucone, zanim dotrze do endpointu, przez limiter żądań (`TOO_MANY_REQUESTS`) albo sprawdzenie origin. Nie uruchomił się dla niego żaden endpoint, więc język mogą wskazać tylko strategie `header` i `cookie`: `session` i `callback` są pomijane, a gdy żadna z dwóch pozostałych nie jest skonfigurowana ani nie pasuje, używany jest język domyślny.

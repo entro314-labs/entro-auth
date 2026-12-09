@@ -1,0 +1,518 @@
+---
+icon: pluginsEmailOTP
+title: E-mail OTP
+description: Wtyczka Email OTP dla Entro Auth.
+---
+
+Wtyczka Email OTP pozwala użytkownikowi zalogować się, zweryfikować adres e-mail lub zresetować hasło za pomocą kodu jednorazowego (OTP) wysłanego na jego adres e-mail.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    Dodaj wtyczkę `emailOTP` do konfiguracji auth i zaimplementuj metodę `sendVerificationOTP()`.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { emailOTP } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        plugins: [
+            emailOTP({ // [!code highlight]
+                async sendVerificationOTP({ email, otp, type }) { // [!code highlight]
+                    if (type === "sign-in") { // [!code highlight]
+                        // Send the OTP for sign in // [!code highlight]
+                    } else if (type === "email-verification") { // [!code highlight]
+                        // Send the OTP for email verification // [!code highlight]
+                    } else { // [!code highlight]
+                        // Send the OTP for password reset // [!code highlight]
+                    } // [!code highlight]
+                }, // [!code highlight]
+            }) // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { emailOTPClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            emailOTPClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Wysyłanie kodu OTP \[#send-an-otp]
+
+Użyj metody `sendVerificationOtp()`, aby wysłać kod OTP na adres e-mail użytkownika.
+
+<APIMethod path="/email-otp/send-verification-otp" method="POST">
+  ```ts
+  type sendVerificationOTP = {
+      /**
+       * Email address to send the OTP. 
+       */
+      email: string = "user@example.com"
+      /**
+       * Type of the OTP. `sign-in`, `email-verification`, or `forget-password`. 
+       */
+      type: "email-verification" | "sign-in" | "forget-password" = "sign-in"
+  }
+  ```
+</APIMethod>
+
+### Sprawdzanie kodu OTP (opcjonalnie) \[#check-an-otp-optional]
+
+Użyj metody `checkVerificationOtp()`, aby sprawdzić, czy kod OTP jest prawidłowy. Błędny kod wlicza się do `allowedAttempts`, a poprawny pozostaje ważny dla odpowiedniego wywołania logowania, weryfikacji adresu e-mail lub resetowania hasła.
+
+<APIMethod path="/email-otp/check-verification-otp" method="POST">
+  ```ts
+  type checkVerificationOTP = {
+      /**
+       * Email address to send the OTP. 
+       */
+      email: string = "user@example.com"
+      /**
+       * Type of the OTP. `sign-in`, `email-verification`, or `forget-password`. 
+       */
+      type: "email-verification" | "sign-in" | "forget-password" = "sign-in"
+      /**
+       * OTP sent to the email. 
+       */
+      otp: string = "123456"
+  }
+  ```
+</APIMethod>
+
+### Logowanie kodem OTP \[#sign-in-with-otp]
+
+Aby zalogować użytkownika kodem OTP, wyślij metodą `sendVerificationOtp()` kod OTP typu „sign-in” na jego adres e-mail.
+
+<APIMethod path="/email-otp/send-verification-otp" method="POST">
+  ```ts
+  type sendVerificationOTP = {
+      /**
+       * Email address to send the OTP. 
+       */
+      email: string = "user@example.com"
+      /**
+       * Type of the OTP.
+       */
+      type: "sign-in" = "sign-in"
+  }
+  ```
+</APIMethod>
+
+Gdy użytkownik poda kod OTP, możesz go zalogować metodą `signIn.emailOtp()`.
+
+<APIMethod path="/sign-in/email-otp" method="POST">
+  ```ts
+  type signInEmailOTP = {
+      /**
+       * Email address to sign in.
+       */
+      email: string = "user@example.com"
+      /**
+       * OTP sent to the email.
+       */
+      otp: string = "123456"
+      /**
+       * User display name. Only used when the user is registering for the first time.
+       */
+      name?: string = "John Doe"
+      /**
+       * User profile image URL. Only used when the user is registering for the first time.
+       */
+      image?: string = "https://example.com/image.png"
+  }
+  ```
+</APIMethod>
+
+<Callout>
+  Jeśli użytkownik nie jest zarejestrowany, zostanie zarejestrowany automatycznie. Dla nowych użytkowników akceptowane są też skonfigurowane [dodatkowe pola](/docs/concepts/typescript#additional-fields). Aby zapobiec automatycznej rejestracji, przekaż `disableSignUp` z wartością `true` w [opcjach](#options).
+</Callout>
+
+<Callout>
+  Gdy kod OTP logowania potwierdza istniejące wcześniej konto, którego adres e-mail nigdy nie został zweryfikowany, istniejące hasło tego konta zostaje usunięte, a jego sesje unieważnione. Użytkownik loguje się kodem OTP i może ustawić nowe hasło przez resetowanie hasła. Dzięki temu źródłem prawdy dla konta pozostaje własność adresu e-mail, potwierdzona kodem OTP.
+</Callout>
+
+### Odnawianie sesji kodem OTP \[#renew-the-session-with-otp]
+
+Niektóre endpointy wymagają [świeżej sesji](/docs/concepts/session-management#session-freshness). Zalogowany użytkownik może ponownie uczynić swoją sesję świeżą za pomocą kodu, zamiast logować się drugi raz. Wyślij kod typu `sign-in` na adres konta metodą `sendVerificationOtp()`, a następnie przekaż go do `emailOtp.renewSession()`:
+
+<APIMethod path="/email-otp/renew-session" method="POST" requireSession>
+  ```ts
+  type renewSessionEmailOTP = {
+      /**
+       * A sign-in OTP sent to the address of the account that is signed in.
+       */
+      otp: string = "123456"
+  }
+  ```
+</APIMethod>
+
+Kod jest sprawdzany względem adresu zalogowanego konta, nigdy adresu z żądania, więc kod wysłany gdziekolwiek indziej zostaje odrzucony. Sesja zachowuje swój identyfikator i czas wygaśnięcia, a dostaje nowy token, który niosą plik cookie i pole `token` w odpowiedzi. Konto z włączonym [uwierzytelnianiem dwuskładnikowym](/docs/plugins/2fa#checking-a-code-while-signed-in) jest odrzucane z `SECOND_FACTOR_REQUIRED` (403) i zamiast tego sprawdza kod swojego drugiego kroku.
+
+### Weryfikacja adresu e-mail kodem OTP \[#verify-email-with-otp]
+
+Aby zweryfikować adres e-mail użytkownika kodem OTP, wyślij metodą `sendVerificationOtp()` kod OTP typu „email-verification” na jego adres e-mail.
+
+<APIMethod path="/email-otp/send-verification-otp" method="POST">
+  ```ts
+  type sendVerificationOTP = {
+      /**
+       * Email address to send the OTP. 
+       */
+      email: string = "user@example.com"
+      /**
+       * Type of the OTP.
+       */
+      type: "email-verification" = "email-verification"
+  }
+  ```
+</APIMethod>
+
+Gdy użytkownik poda kod OTP, użyj metody `verifyEmail()`, aby dokończyć weryfikację adresu e-mail.
+
+<APIMethod path="/email-otp/verify-email" method="POST">
+  ```ts
+  type verifyEmailOTP = {
+      /**
+       * Email address to verify. 
+       */
+      email: string = "user@example.com"
+      /**
+       * OTP to verify. 
+       */
+      otp: string = "123456"
+  }
+  ```
+</APIMethod>
+
+### Resetowanie hasła kodem OTP \[#reset-password-with-otp]
+
+Aby zresetować hasło użytkownika kodem OTP, wyślij metodą `emailOtp.requestPasswordReset()` kod OTP typu „forget-password” na jego adres e-mail.
+
+<APIMethod path="/email-otp/request-password-reset" method="POST">
+  ```ts
+  type requestPasswordResetEmailOTP = {
+      /**
+       * Email address to send the OTP.
+       */
+      email: string = "user@example.com"
+  }
+  ```
+</APIMethod>
+
+<Callout type="warn">
+  Endpoint `/forget-password/email-otp` jest przestarzały. Zamiast niego używaj `/email-otp/request-password-reset`.
+</Callout>
+
+Gdy użytkownik poda kod OTP, możesz (opcjonalnie) sprawdzić jego poprawność metodą `checkVerificationOtp()`.
+
+<APIMethod path="/email-otp/check-verification-otp" method="POST">
+  ```ts
+  type checkVerificationOTP = {
+      /**
+       * Email address to send the OTP. 
+       */
+      email: string = "user@example.com"
+      /**
+       * Type of the OTP.
+       */
+      type: "forget-password" = "forget-password"
+      /**
+       * OTP sent to the email. 
+       */
+      otp: string = "123456"
+  }
+  ```
+</APIMethod>
+
+Następnie użyj metody `resetPassword()`, aby zresetować hasło użytkownika.
+
+<APIMethod path="/email-otp/reset-password" method="POST">
+  ```ts
+  type resetPasswordEmailOTP = {
+      /**
+       * Email address to reset the password. 
+       */
+      email: string = "user@example.com"
+      /**
+       * OTP sent to the email. 
+       */
+      otp: string = "123456"
+      /**
+       * New password. 
+       */
+      password: string = "new-secure-password"
+  }
+  ```
+</APIMethod>
+
+Jeśli nowe hasło zostanie odrzucone, na przykład przez wtyczkę [Have I Been Pwned](/docs/plugins/have-i-been-pwned), kod OTP nie zostaje zużyty i można go użyć ponownie. Jeśli zawiedzie późniejszy krok resetowania, na przykład unieważnienie sesji lub zapisanie hasła, kod OTP pozostaje ważny tylko wtedy, gdy adapter twojej bazy danych ma włączone transakcje, a wartości weryfikacyjne są przechowywane w bazie danych. Tak jest domyślnie bez pamięci pomocniczej; z [pamięcią pomocniczą (secondary storage)](/docs/concepts/database#secondary-storage) ustaw [`verification.storeInDatabase: true`](/docs/reference/options#verification). Błędny kod OTP nadal wlicza się do [`allowedAttempts`](#options).
+
+### Najpierw kod, hasło później \[#a-code-first-a-password-later]
+
+Aplikacja może pozwolić, by każde konto zaczynało od potwierdzenia adresu, a hasło zostawić jako coś, co użytkownik doda później. Włącz hasła z zamkniętą rejestracją, obok tej wtyczki:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+        disableSignUp: true, // [!code highlight]
+    },
+    plugins: [
+        emailOTP({
+            async sendVerificationOTP({ email, otp, type }) {
+                // send the code
+            },
+        }),
+    ],
+});
+```
+
+* Konto powstaje przez [logowanie kodem](#sign-in-with-otp), więc nigdy nie istnieje pod adresem, którego nikt nie potwierdził. `/sign-up/email` jest odrzucane.
+* Konto bez hasła dostaje je przez [resetowanie hasła kodem OTP](#reset-password-with-otp): kod ponownie potwierdza adres, a `/email-otp/reset-password` zapisuje hasło. Te same dwa wywołania zmieniają zapomniane hasło, więc „ustaw hasło” i „nie pamiętam hasła” to jeden ekran.
+* Od tej pory użytkownik loguje się dowolną z tych dwóch metod.
+
+Jeśli zamiast tego rejestracja hasłem pozostaje otwarta, konto może istnieć pod adresem, którego właściciel nigdy nie potwierdził. Gdy właściciel zaloguje się potem kodem, hasło i sesje sprzed tego potwierdzenia zostają usunięte, więc ten, kto je ustawił, traci wszelki dostęp.
+
+### Zmiana adresu e-mail kodem OTP \[#change-email-with-otp]
+
+Aby pozwolić użytkownikom zmieniać adres e-mail kodem OTP, najpierw włącz funkcję `changeEmail`, która domyślnie jest wyłączona. Ustaw `changeEmail.enabled` na `true`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    plugins: [
+        emailOTP({
+            changeEmail: {
+                enabled: true, // [!code highlight]
+            }
+        })
+    ]
+})
+```
+
+Domyślnie, gdy użytkownik prosi o zmianę adresu e-mail, kod OTP jest wysyłany na **nowy** adres e-mail.
+Adres e-mail zostaje zaktualizowany dopiero wtedy, gdy użytkownik zweryfikuje nowy adres.
+
+#### Użycie \[#usage-1]
+
+Aby zmienić adres e-mail użytkownika kodem OTP, wyślij metodą `emailOtp.requestEmailChange()` kod OTP typu „change-email” na nowy adres e-mail użytkownika.
+
+<APIMethod path="/email-otp/request-email-change" method="POST" requireSession>
+  ```ts
+  type requestEmailChangeEmailOTP = {
+      /**
+       * New email address to send the OTP.
+       */
+      newEmail: string = "user@example.com"
+      /**
+       * OTP sent to the current email. This is required when the `changeEmail.verifyCurrentEmail` option is set to `true`.
+       */
+      otp?: string = "123456"
+  }
+  ```
+</APIMethod>
+
+Gdy użytkownik poda kod OTP, użyj metody `changeEmail()`, aby zmienić jego adres e-mail.
+
+<APIMethod path="/email-otp/change-email" method="POST" requireSession>
+  ```ts
+  type changeEmailEmailOTP = {
+      /**
+       * New email address to change to. 
+       */
+      newEmail: string = "user@example.com"
+      /**
+       * OTP sent to the new email. 
+       */
+      otp: string = "123456"
+  }
+  ```
+</APIMethod>
+
+#### Potwierdzanie z obecnego adresu e-mail \[#confirming-with-current-email]
+
+Dla większego bezpieczeństwa możesz wymagać, by użytkownicy potwierdzili zmianę kodem OTP wysłanym na ich **obecny** adres e-mail, zanim kod OTP zostanie wysłany na nowy adres. Aby to włączyć, ustaw `changeEmail.verifyCurrentEmail` na `true` w opcjach wtyczki.
+
+Bez tego jedynym dowodem, że o zmianę prosi właściciel, jest sesja, więc `requestEmailChange` wymaga [świeżej sesji](/docs/concepts/session-management#session-freshness): sesja, w której zalogowano się dawniej niż `session.freshAge`, jest odrzucana z `SESSION_NOT_FRESH` (403). Z kodem z obecnego adresu o zmianę może poprosić każda aktywna sesja.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+    plugins: [
+        emailOTP({
+            changeEmail: {
+                enabled: true,
+                verifyCurrentEmail: true, // [!code highlight]
+            }
+        })
+    ]
+})
+```
+
+Przed zgłoszeniem zmiany adresu e-mail wyślij metodą `sendVerificationOtp()` kod OTP typu `email-verification` na adres e-mail użytkownika.
+
+<APIMethod path="/email-otp/send-verification-otp" method="POST">
+  ```ts
+  type sendVerificationOTP = {
+      /**
+       * Email address to send the OTP. 
+       */
+      email: string = "user@example.com"
+      /**
+       * Type of the OTP. Must be `email-verification` for confirming email change.
+       */
+      type: string = "email-verification"
+  }
+  ```
+</APIMethod>
+
+Następnie użytkownik może podać ten kod OTP przy wywołaniu `requestEmailChange()`. System najpierw zweryfikuje kod OTP wysłany na obecny adres, a dopiero potem wyśle kod OTP na nowy adres.
+
+### Zastępowanie domyślnej weryfikacji adresu e-mail \[#override-default-email-verification]
+
+Aby zastąpić domyślną weryfikację adresu e-mail, przekaż w opcjach `overrideDefaultEmailVerification: true`. System będzie wtedy używał kodu OTP wysyłanego e-mailem zamiast domyślnego linku weryfikacyjnego za każdym razem, gdy zostanie uruchomiona weryfikacja adresu e-mail. Innymi słowy, użytkownik zweryfikuje swój adres kodem OTP, a nie kliknięciem w link.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { emailOTP } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+  plugins: [
+    emailOTP({
+      overrideDefaultEmailVerification: true, // [!code highlight]
+      async sendVerificationOTP({ email, otp, type }) {
+        // Implement the sendVerificationOTP method to send the OTP to the user's email address
+      },
+    }),
+  ],
+});
+```
+
+## Opcje \[#options]
+
+* `sendVerificationOTP`: funkcja, która wysyła kod OTP na adres e-mail użytkownika. Otrzymuje obiekt z następującymi właściwościami:
+
+  * `email`: adres e-mail użytkownika.
+  * `otp`: kod OTP do wysłania.
+  * `type`: typ wysyłanego kodu OTP. Może to być „sign-in”, „email-verification” lub „forget-password”.
+
+  <Callout type="warn">
+    Zalecamy, by nie czekać (bez await) na zakończenie wysyłki e-maila, aby uniknąć ataków czasowych (timing attacks). Na platformach serverless użyj `waitUntil` lub podobnego mechanizmu, aby mieć pewność, że e-mail zostanie wysłany.
+  </Callout>
+
+* `otpLength`: długość kodu OTP. Domyślnie `6`.
+
+* `expiresIn`: czas ważności kodu OTP w sekundach. Domyślnie `300` sekund.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { emailOTP } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        emailOTP({
+            otpLength: 8,
+            expiresIn: 600
+        })
+    ]
+})
+```
+
+* `sendVerificationOnSignUp`: wartość logiczna określająca, czy wysyłać kod OTP przy rejestracji użytkownika. Domyślnie `false`.
+
+* `disableSignUp`: wartość logiczna określająca, czy zapobiegać automatycznej rejestracji, gdy użytkownik nie jest zarejestrowany. Domyślnie `false`.
+
+* `generateOTP`: funkcja generująca kod OTP. Domyślnie losowa liczba 6-cyfrowa.
+
+* `allowedAttempts`: maksymalna liczba prób weryfikacji kodu OTP. Domyślnie `3`. Po przekroczeniu tego limitu kod OTP traci ważność i użytkownik musi poprosić o nowy.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { emailOTP } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        emailOTP({
+            allowedAttempts: 5, // Allow 5 attempts before invalidating the OTP
+            expiresIn: 300
+        })
+    ]
+})
+```
+
+Po przekroczeniu maksymalnej liczby prób metody `verifyOTP`, `signIn.emailOtp`, `verifyEmail` i `resetPassword` zwracają błąd z kodem `TOO_MANY_ATTEMPTS`.
+
+* `resendStrategy`: określa, co się dzieje, gdy użytkownik prosi o nowy kod OTP, a poprzedni jest wciąż ważny. Domyślnie `"rotate"`.
+  * `"rotate"`: zawsze generuje nowy kod OTP (zachowanie domyślne).
+  * `"reuse"`: wysyła ponownie ten sam kod OTP i przedłuża jego ważność. Zapobiega to istnieniu kilku ważnych kodów naraz, gdy e-maile przychodzą z opóźnieniem. Działa tylko wtedy, gdy kod OTP da się odzyskać (`plain`, `encrypted` lub własne encrypt/decrypt). Gdy kod OTP jest hashowany, wtyczka wraca do `"rotate"`. Jeśli dozwolone próby zostały wyczerpane, zamiast ponownie używać wyczerpanego kodu generowany jest nowy.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { emailOTP } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        emailOTP({
+            resendStrategy: "reuse", // [!code highlight]
+            async sendVerificationOTP({ email, otp, type }) {
+                // send the OTP
+            },
+        })
+    ]
+})
+```
+
+* `storeOTP`: sposób przekształcenia kodu OTP, zanim zapisze go warstwa weryfikacji Entro Auth: `encrypted`, `hashed` lub zwykły tekst (`plain`). Domyślnie zwykły tekst (`plain`).
+
+<Callout>
+  Uwaga: nie wpływa to na kod OTP wysyłany użytkownikowi, tylko na przechowywaną wartość kodu. Samym magazynem steruje globalna konfiguracja [`verification`](/docs/reference/options#verification), więc jeśli skonfigurujesz `secondaryStorage`, te rekordy weryfikacji mogą być przechowywane tam zamiast w bazie danych.
+</Callout>
+
+Możesz też przekazać własny szyfrator lub własną funkcję hashującą, aby kontrolować sposób utrwalania przechowywanej wartości kodu OTP.
+
+**Własny szyfrator**
+
+```ts title="auth.ts"
+emailOTP({
+    storeOTP: { 
+        encrypt: async (otp) => {
+            return myCustomEncryptor(otp);
+        },
+        decrypt: async (otp) => {
+            return myCustomDecryptor(otp);
+        },
+    }
+})
+```
+
+**Własna funkcja hashująca**
+
+```ts title="auth.ts"
+emailOTP({
+    storeOTP: {
+        hash: async (otp) => {
+            return myCustomHasher(otp);
+        },
+    }
+})
+```

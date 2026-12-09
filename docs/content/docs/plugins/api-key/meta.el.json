@@ -1,0 +1,6 @@
+{
+  "title": "Κλειδί API",
+  "icon": "pluginsAPIKey",
+  "pagesIndex": "index",
+  "pages": ["advanced", "reference", "..."]
+}

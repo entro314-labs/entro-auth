@@ -1,0 +1,569 @@
+---
+icon: pluginsCreem
+title: Creem
+description: Wtyczka Entro Auth dla Creem do obsługi checkoutów, subskrypcji i kontroli dostępu.
+---
+
+<Callout type="warn">
+  `@creem_io/better-auth` to pakiet zewnętrzny stworzony dla Better Auth, który wymienia `better-auth` jako peer dependency. Entro Auth go nie testowało i może się on nie zainstalować razem z `@entro314labs/entro-auth`.
+</Callout>
+
+[Creem](https://creem.io) to Merchant of Record dla deweloperów, którzy sprzedają oprogramowanie na całym świecie. Płatności, subskrypcje, zgodność podatkowa, obciążenia zwrotne (chargebacks), podział przychodów, wypłaty. Wszystko obsłużone. Ty skupiasz się na swoim produkcie.
+
+Wtyczka `@creem_io/better-auth` łączy Creem z użytkownikami Entro Auth. Dodaje endpointy świadome sesji dla checkoutu, portalu klienta, subskrypcji i historii transakcji. Zweryfikowane webhooki zapisują stan subskrypcji w twojej bazie danych i wywołują twoje własne callbacki dostępu.
+
+<Callout>
+  Tę wtyczkę utrzymuje zespół Creem. Błędy, problemy i prośby o nowe funkcje
+  zgłaszaj w [repozytorium Creem na GitHubie](https://github.com/armitage-labs/creem).
+  Pełna dokumentacja referencyjna znajduje się w [dokumentacji Creem](https://docs.creem.io/code/sdks/better-auth).
+</Callout>
+
+<Callout type="warn">
+  Wersja 2.0 zmieniła przekierowania checkoutu i portalu, odpowiedzi z błędami oraz dostęp po anulowaniu. Jeśli aktualizujesz z wersji 1.x, postępuj według [przewodnika migracji do 2.0](https://docs.creem.io/code/sdks/better-auth/migration#upgrading-from-1-x).
+</Callout>
+
+<Card href="https://discord.gg/q3GKZs92Av" title="Uzyskaj pomoc na Discordzie Creem lub na czacie na żywo w aplikacji">
+  Potrzebujesz pomocy? Nasz zespół jest dostępny na Discordzie w każdej chwili.
+</Card>
+
+## Funkcje \[#features]
+
+* Tworzenie checkoutów dla zalogowanych użytkowników lub anonimowych odwiedzających
+* Otwieranie portalu klienta Creem z fakturami, metodami płatności i subskrypcjami
+* Anulowanie i pobieranie subskrypcji oraz wyszukiwanie transakcji
+* Zapisywanie klientów i subskrypcji na podstawie zweryfikowanych webhooków
+* Sprawdzanie dostępu na podstawie lokalnego stanu subskrypcji, w tym opłaconych okresów po anulowaniu
+* Uruchamianie własnej logiki aprowizacji za pomocą `onGrantAccess` i `onRevokeAccess`
+* Co najwyżej jeden okres próbny na użytkownika we wszystkich planach
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    ```package-install
+    @creem_io/better-auth
+    ```
+
+    Wtyczka wymaga `@entro314labs/entro-auth` w wersji 1.5.6 lub nowszej i zawiera SDK Creem dla TypeScriptu.
+
+    <Callout>
+      Jeśli klient i serwer są u ciebie osobnymi częściami, zainstaluj wtyczkę w obu częściach projektu.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Dodaj zmienne środowiskowe \[#add-environment-variables]
+
+    Pobierz klucz API z [panelu Creem](https://creem.io/dashboard/developers). Sekret webhooka otrzymasz w [kroku dotyczącym webhooków](#set-up-webhooks).
+
+    ```txt title=".env"
+    CREEM_API_KEY=your_api_key
+    CREEM_WEBHOOK_SECRET=your_webhook_secret
+    ```
+
+    <Callout type="warn">
+      Tryb testowy i produkcja używają różnych kluczy API i sekretów webhooków. `testMode` domyślnie ma wartość `false`, więc ustaw go na `true` za każdym razem, gdy używasz klucza trybu testowego.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { creem } from "@creem_io/better-auth";
+
+    export const auth = entroAuth({
+        // ... your existing config
+        plugins: [
+            creem({
+                apiKey: process.env.CREEM_API_KEY!,
+                webhookSecret: process.env.CREEM_WEBHOOK_SECRET!,
+                testMode: process.env.NODE_ENV !== "production",
+                defaultSuccessUrl: "/billing/success",
+            }),
+        ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { creemClient } from "@creem_io/better-auth/client";
+
+    export const authClient = createAuthClient({
+        plugins: [creemClient()],
+    });
+    ```
+
+    Standardowy klient wnioskuje dane wejściowe i odpowiedzi endpointów, a także pola sesji `creemCustomerId` i `hadTrial`. Wrapper `createCreemAuthClient` z wersji 1.x jest przestarzały.
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację albo wygeneruj schemat, aby dodać do bazy danych potrzebne tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    `migrate` stosuje schemat za pomocą wbudowanego adaptera Kysely w Entro Auth. Jeśli twoim schematem zarządza Drizzle, `generate` zapisuje zamiast tego schemat Drizzle, a ty stosujesz go za pomocą narzędzi migracji Drizzle.
+
+    Tabele i pola dodawane przez wtyczkę opisuje sekcja [Schemat](#schema). Pomiń ten krok, jeśli ustawiasz `persistSubscriptions: false`.
+  </Step>
+
+  <Step>
+    ### Skonfiguruj webhooki \[#set-up-webhooks]
+
+    W [panelu Creem](https://creem.io/dashboard/developers/webhooks) utwórz endpoint webhooka wskazujący na:
+
+    ```txt
+    https://your-domain.com/api/auth/creem/webhook
+    ```
+
+    `/api/auth` to domyślna ścieżka serwera auth. Skopiuj sekret podpisywania do `CREEM_WEBHOOK_SECRET`. Wtyczka rejestruje trasę webhooka tylko wtedy, gdy ustawiony jest `webhookSecret`.
+
+    Podczas lokalnego developmentu udostępnij swój serwer przez tunel, np. [ngrok](https://ngrok.com) (`ngrok http 3000`), i zarejestruj zamiast tego adres URL tunelu.
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+Każda metoda klienta zwraca wynik Entro Auth w postaci `{ data, error }`. Gdy żądanie się nie powiedzie, `data` ma wartość `null`, a `error` zawiera `message` i `status`. Wywołania przez `auth.api` na serwerze zamiast tego rzucają `APIError`.
+
+### Checkout \[#checkout]
+
+```ts
+const { data, error } = await authClient.creem.createCheckout({
+    productId: "prod_abc123",
+    successUrl: "/billing/success",
+});
+
+if (!error && data.url) {
+    window.location.assign(data.url);
+}
+```
+
+Checkout zwraca adres URL i zostawia nawigację tobie. Przekaż `redirect: true`, aby Entro Auth przekierowało automatycznie.
+
+| Opcja          | Opis                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------- |
+| `productId`    | ID produktu w Creem. **Wymagane.**                                                    |
+| `units`        | Liczba jednostek. Domyślnie: `1`.                                                     |
+| `successUrl`   | Dokąd Creem odsyła klienta po płatności. Nadpisuje `defaultSuccessUrl`.               |
+| `discountCode` | Kod rabatowy Creem do zastosowania.                                                   |
+| `customer`     | `{ email }`. Domyślnie adres e-mail zalogowanego użytkownika.                         |
+| `customFields` | Maksymalnie trzy pola tekstowe lub pola wyboru do zebrania podczas checkoutu.         |
+| `metadata`     | Twoje własne metadane. Wtyczka dodaje ID zalogowanego użytkownika jako `referenceId`. |
+| `requestId`    | Klucz idempotencji, dzięki któremu ponowione żądanie nie tworzy drugiego checkoutu.   |
+| `redirect`     | Automatyczne przekierowanie na adres URL checkoutu. Domyślnie: `false`.               |
+
+Webhooki łączą zakup z użytkownikiem przez `metadata.referenceId`. Checkout utworzony bez sesji nie ma `referenceId`, więc wtyczka nie może zapisać jego klienta ani subskrypcji dla żadnego użytkownika.
+
+### Portal klienta \[#customer-portal]
+
+Portal pozwala klientom zarządzać subskrypcjami, przeglądać faktury i aktualizować metody płatności.
+
+```ts
+const { data, error } = await authClient.creem.createPortal();
+
+if (!error && data.url) {
+    window.location.assign(data.url);
+}
+```
+
+Podobnie jak checkout, portal domyślnie używa `redirect: false`. Endpoint korzysta z zapisanego `creemCustomerId` zalogowanego użytkownika. Przyjmuje też `customerId`, ale nie sprawdza, czy to ID należy do bieżącego użytkownika, więc nigdy nie przekazuj go z niezaufanych danych wejściowych.
+
+### Sprawdzanie dostępu \[#check-access]
+
+`hasAccessGranted` odczytuje zapisane subskrypcje zalogowanego użytkownika, więc wymaga włączonego zapisywania subskrypcji.
+
+```ts
+const { data, error } = await authClient.creem.hasAccessGranted();
+
+if (!error && data.hasAccessGranted) {
+    console.log(`Access until ${data.subscription?.periodEnd}`);
+}
+```
+
+Subskrypcja daje dostęp, dopóki ma status `active`, `trialing` lub `paid`. Subskrypcja o statusie `scheduled_cancel`, `past_due` lub `unpaid` zachowuje dostęp do swojego `periodEnd`, więc klienci zachowują czas, za który zapłacili. Subskrypcja `canceled` nie daje dostępu.
+
+Żądanie kończy się statusem `401`, gdy nikt nie jest zalogowany, i `400`, gdy zapisywanie subskrypcji jest wyłączone. Odmawiaj dostępu za każdym razem, gdy ustawiony jest `error`.
+
+Na serwerze wywołaj ten sam endpoint z nagłówkami żądania. `auth.api.hasAccessGranted` rzuca `APIError`, gdy użytkownik jest wylogowany, więc najpierw sprawdź sesję:
+
+```tsx title="app/dashboard/page.tsx"
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+
+export default async function DashboardPage() {
+    const requestHeaders = await headers();
+    const session = await auth.api.getSession({ headers: requestHeaders });
+
+    if (!session) {
+        redirect("/sign-in");
+    }
+
+    const access = await auth.api.hasAccessGranted({
+        headers: requestHeaders,
+    });
+
+    if (!access.hasAccessGranted) {
+        redirect("/pricing");
+    }
+
+    return <h1>Dashboard</h1>;
+}
+```
+
+### Anulowanie subskrypcji \[#cancel-a-subscription]
+
+```ts
+const { data, error } = await authClient.creem.cancelSubscription();
+
+if (!error) {
+    console.log(data.message);
+}
+```
+
+Przy włączonym zapisywaniu subskrypcji endpoint anuluje zapisaną subskrypcję użytkownika o statusie `active`, `trialing`, `unpaid` lub `past_due`. Przekazanego `id` używa tylko wtedy, gdy użytkownik nie ma takiej subskrypcji. Przy wyłączonym zapisywaniu `id` jest wymagane, a endpoint nie sprawdza, czy należy ono do zalogowanego użytkownika.
+
+### Pobieranie subskrypcji \[#retrieve-a-subscription]
+
+```ts
+const { data, error } = await authClient.creem.retrieveSubscription();
+
+if (!error && typeof data.product !== "string") {
+    console.log(`${data.status}: ${data.product.name}`);
+}
+```
+
+Przy włączonym zapisywaniu subskrypcji endpoint zwraca pierwszą subskrypcję zapisaną dla użytkownika. Przy wyłączonym zapisywaniu przekaż `id`. `product` i `customer` mogą być identyfikatorami albo rozwiniętymi obiektami, więc przed odczytem właściwości sprawdź ich typ.
+
+### Historia transakcji \[#transaction-history]
+
+```ts
+const { data, error } = await authClient.creem.searchTransactions({
+    productId: "prod_abc123",
+    pageNumber: 1,
+    pageSize: 20,
+});
+
+for (const transaction of data?.items ?? []) {
+    console.log(transaction.type, transaction.amount, transaction.currency);
+}
+```
+
+Odpowiedź zawiera `items` i `pagination`. Kwoty są podawane w centach. Endpoint domyślnie przeszukuje transakcje `creemCustomerId` zalogowanego użytkownika; możesz filtrować według `productId` lub `orderId`.
+
+## Webhooki \[#webhooks]
+
+Trasa webhooka weryfikuje nagłówek `creem-signature` względem `webhookSecret` i odrzuca żądania, które się nie zgadzają. Przy włączonym zapisywaniu subskrypcji aktualizuje następnie `creemCustomerId` użytkownika i tabelę `creem_subscription`, zanim wywoła twoje callbacki.
+
+Wtyczka czeka na zakończenie każdego callbacku, zanim odpowie. Creem może dostarczyć to samo zdarzenie więcej niż raz, więc pisz callbacki, które można bezpiecznie uruchomić dwukrotnie.
+
+### Przyznawanie i odbieranie dostępu \[#grant-and-revoke-access]
+
+`onGrantAccess` i `onRevokeAccess` dają ci jedno miejsce do przyznawania i odbierania dostępu we własnym systemie:
+
+```ts title="auth.ts"
+creem({
+    apiKey: process.env.CREEM_API_KEY!,
+    webhookSecret: process.env.CREEM_WEBHOOK_SECRET!,
+    onGrantAccess: async ({ reason, product, metadata }) => {
+        const userId = metadata?.referenceId;
+        if (typeof userId !== "string") return;
+
+        await setPlanAccess({ userId, productId: product.id, enabled: true, reason });
+    },
+    onRevokeAccess: async ({ reason, product, metadata }) => {
+        const userId = metadata?.referenceId;
+        if (typeof userId !== "string") return;
+
+        await setPlanAccess({ userId, productId: product.id, enabled: false, reason });
+    },
+});
+```
+
+| Callback         | Powód                   | Zdarzenie webhooka      |
+| ---------------- | ----------------------- | ----------------------- |
+| `onGrantAccess`  | `subscription_active`   | `subscription.active`   |
+| `onGrantAccess`  | `subscription_trialing` | `subscription.trialing` |
+| `onGrantAccess`  | `subscription_paid`     | `subscription.paid`     |
+| `onRevokeAccess` | `subscription_paused`   | `subscription.paused`   |
+| `onRevokeAccess` | `subscription_expired`  | `subscription.expired`  |
+| `onRevokeAccess` | `subscription_canceled` | `subscription.canceled` |
+
+Żadne inne zdarzenie nie wywołuje tych dwóch callbacków:
+
+* `subscription.scheduled_cancel` zachowuje dostęp do końca bieżącego okresu. Wtyczka zapisuje status `scheduled_cancel` z `cancelAtPeriodEnd: true`, a `hasAccessGranted` odmawia dostępu, gdy minie `periodEnd`. Jeśli śledzisz dostęp poza tabelami wtyczki, zapisz koniec okresu i egzekwuj go samodzielnie.
+* Zwroty, spory i nieudane płatności nie odbierają dostępu. Obsłuż je za pomocą callbacków zdarzeń opisanych niżej.
+* Zakupy jednorazowe nie tworzą zdarzeń subskrypcji. Przyznawaj dostęp do nich w `onCheckoutCompleted`.
+
+### Callbacki zdarzeń \[#event-callbacks]
+
+Każde zdarzenie ma też własny callback. Otrzymuje on dane zdarzenia, spłaszczone do destrukturyzacji, oraz kontekst endpointu Entro Auth jako drugi argument.
+
+| Callback                        | Zdarzenie                       |
+| ------------------------------- | ------------------------------- |
+| `onCheckoutCompleted`           | `checkout.completed`            |
+| `onRefundCreated`               | `refund.created`                |
+| `onDisputeCreated`              | `dispute.created`               |
+| `onSubscriptionActive`          | `subscription.active`           |
+| `onSubscriptionTrialing`        | `subscription.trialing`         |
+| `onSubscriptionPaid`            | `subscription.paid`             |
+| `onSubscriptionCanceled`        | `subscription.canceled`         |
+| `onSubscriptionScheduledCancel` | `subscription.scheduled_cancel` |
+| `onSubscriptionExpired`         | `subscription.expired`          |
+| `onSubscriptionUnpaid`          | `subscription.unpaid`           |
+| `onSubscriptionPastDue`         | `subscription.past_due`         |
+| `onSubscriptionPaused`          | `subscription.paused`           |
+| `onSubscriptionUpdate`          | `subscription.update`           |
+
+```ts title="auth.ts"
+creem({
+    apiKey: process.env.CREEM_API_KEY!,
+    webhookSecret: process.env.CREEM_WEBHOOK_SECRET!,
+    onCheckoutCompleted: async ({ product, order, metadata }, ctx) => {
+        // One-time purchases: grant access here
+    },
+    onRefundCreated: async ({ refund_amount, order }, ctx) => {
+        // Decide whether this refund removes access
+    },
+});
+```
+
+### Własna trasa webhooka \[#custom-webhook-route]
+
+Jeśli odbierasz webhooki na własnej trasie zamiast na trasie wtyczki, zweryfikuj surową treść żądania za pomocą `validateWebhookSignature`. Funkcja zwraca promise, więc na nią poczekaj:
+
+```ts title="app/api/webhooks/creem/route.ts"
+import { validateWebhookSignature } from "@creem_io/better-auth/server";
+
+export async function POST(request: Request) {
+    const payload = await request.text();
+    const signature = request.headers.get("creem-signature");
+
+    const valid = await validateWebhookSignature(
+        payload,
+        signature,
+        process.env.CREEM_WEBHOOK_SECRET!,
+    );
+
+    if (!valid) {
+        return new Response("Invalid signature", { status: 401 });
+    }
+
+    const event = JSON.parse(payload);
+    // Handle the verified event
+
+    return new Response(null, { status: 204 });
+}
+```
+
+Nie kieruj Creem na obie trasy dla tych samych zdarzeń, bo każde zdarzenie zostanie przetworzone dwukrotnie.
+
+## Funkcje pomocnicze serwera \[#server-helpers]
+
+`@creem_io/better-auth/server` eksportuje `createCheckout`, `createPortal`, `cancelSubscription`, `retrieveSubscription`, `searchTransactions` i `createCreemClient` dla kodu, który nie przechodzi przez endpoint Entro Auth. Wywołują one Creem z twoim kluczem API i nie odczytują sesji. Uwierzytelnij żądanie i sprawdź, czy każde ID klienta lub subskrypcji należy do użytkownika, zanim je przekażesz.
+
+```ts title="actions.ts"
+"use server";
+
+import { createCheckout } from "@creem_io/better-auth/server";
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+
+export async function startCheckout(productId: string) {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session) redirect("/sign-in");
+
+    const { url } = await createCheckout(
+        {
+            apiKey: process.env.CREEM_API_KEY!,
+            testMode: process.env.NODE_ENV !== "production",
+        },
+        {
+            productId,
+            customer: { email: session.user.email },
+            successUrl: "/billing/success",
+            metadata: { referenceId: session.user.id },
+            skipTrial: session.user.hadTrial === true,
+        },
+    );
+
+    redirect(url);
+}
+```
+
+Ustaw `metadata.referenceId` samodzielnie, aby webhooki mogły powiązać zakup z użytkownikiem.
+
+<Callout type="warn">
+  Do sprawdzania dostępu po stronie serwera używaj `auth.api.hasAccessGranted`. Eksportowane funkcje pomocnicze `checkSubscriptionAccess` i `getActiveSubscriptions` oczekują surowego query buildera, którego większość adapterów Entro Auth nie udostępnia, i ignorują zaplanowane anulowania oraz okresy karencji płatności.
+</Callout>
+
+Wszystkie funkcje pomocnicze opisuje [dokumentacja API serwera Creem](https://docs.creem.io/code/sdks/better-auth/server).
+
+## Ochrona przed nadużywaniem okresów próbnych \[#trial-abuse-prevention]
+
+Przy włączonym zapisywaniu subskrypcji wtyczka ustawia `hadTrial` u użytkownika, gdy subskrypcja wchodzi w okres próbny. Gdy ten użytkownik rozpocznie kolejny checkout jako zalogowany, wtyczka każe Creem pominąć okres próbny w każdym planie. Checkouty tworzone przez funkcje pomocnicze serwera pomijają okres próbny tylko wtedy, gdy przekażesz `skipTrial`, jak w przykładzie powyżej.
+
+## Schemat \[#schema]
+
+Przy włączonym `persistSubscriptions` (domyślnie) wtyczka dodaje do bazy danych poniższe elementy. Przy `persistSubscriptions: false` nie dodaje żadnych tabel ani pól, a `hasAccessGranted` i ochrona przed wielokrotnymi okresami próbnymi są niedostępne.
+
+### Użytkownik \[#user]
+
+Nazwa tabeli: `user`
+
+export const creemUserTableFields = [
+	{
+		name: "creemCustomerId",
+		type: "string",
+		description: "ID klienta w Creem",
+		isOptional: true,
+	},
+	{
+		name: "hadTrial",
+		type: "boolean",
+		description: "Czy użytkownik miał już okres próbny. Domyślnie false",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={creemUserTableFields} />
+
+### Subskrypcja \[#subscription]
+
+Nazwa tabeli: `creem_subscription`
+
+export const creemSubscriptionTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdej subskrypcji",
+		isPrimaryKey: true,
+	},
+	{
+		name: "productId",
+		type: "string",
+		description: "ID produktu w Creem",
+	},
+	{
+		name: "referenceId",
+		type: "string",
+		description: "ID użytkownika, do którego należy subskrypcja",
+	},
+	{
+		name: "creemCustomerId",
+		type: "string",
+		description: "ID klienta w Creem",
+		isOptional: true,
+	},
+	{
+		name: "creemSubscriptionId",
+		type: "string",
+		description: "ID subskrypcji w Creem",
+		isOptional: true,
+	},
+	{
+		name: "creemOrderId",
+		type: "string",
+		description: "ID zamówienia w Creem",
+		isOptional: true,
+	},
+	{
+		name: "status",
+		type: "string",
+		description: "Status subskrypcji. Domyślnie pending",
+	},
+	{
+		name: "periodStart",
+		type: "Date",
+		description: "Początek bieżącego okresu rozliczeniowego",
+		isOptional: true,
+	},
+	{
+		name: "periodEnd",
+		type: "Date",
+		description: "Koniec bieżącego okresu rozliczeniowego",
+		isOptional: true,
+	},
+	{
+		name: "cancelAtPeriodEnd",
+		type: "boolean",
+		description: "Czy subskrypcja zostanie anulowana na koniec bieżącego okresu",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="creem_subscription" fields={creemSubscriptionTableFields} />
+
+### Dostosowywanie schematu \[#customizing-the-schema]
+
+Aby zmienić nazwy tabel lub kolumn, przekaż opcję `schema`. Mapowania pól to nazwy kolumn:
+
+```ts title="auth.ts"
+creem({
+    // ... other options
+    schema: {
+        creem_subscription: {
+            modelName: "billing_subscription",
+            fields: { referenceId: "user_id" },
+        },
+        user: {
+            fields: { creemCustomerId: "creem_customer_id" },
+        },
+    },
+});
+```
+
+## Opcje \[#options]
+
+### Serwer \[#server]
+
+| Opcja                  | Typ        | Opis                                                                                                                          |
+| ---------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `apiKey`               | `string`   | Twój klucz API Creem. **Wymagane.**                                                                                           |
+| `webhookSecret`        | `string`   | Sekret podpisywania webhooków. Trasa webhooka jest rejestrowana tylko wtedy, gdy ta opcja jest ustawiona.                     |
+| `testMode`             | `boolean`  | Używa testowego API Creem. Domyślnie: `false`.                                                                                |
+| `defaultSuccessUrl`    | `string`   | Domyślny `successUrl` dla checkoutów. Przyjmuje względne lub bezwzględne adresy URL.                                          |
+| `persistSubscriptions` | `boolean`  | Zapisuje klientów i subskrypcje w twojej bazie danych. Domyślnie: `true`.                                                     |
+| `schema`               | `object`   | Zmienia nazwy tabel i kolumn wtyczki. Zobacz [Dostosowywanie schematu](#customizing-the-schema).                              |
+| `onGrantAccess`        | `function` | Wywoływany, gdy zdarzenie subskrypcji przyznaje dostęp. Zobacz [Przyznawanie i odbieranie dostępu](#grant-and-revoke-access). |
+| `onRevokeAccess`       | `function` | Wywoływany, gdy zdarzenie subskrypcji odbiera dostęp.                                                                         |
+
+Callbacki dla poszczególnych zdarzeń są wymienione w sekcji [Callbacki zdarzeń](#event-callbacks).
+
+### Klient \[#client]
+
+| Opcja                  | Typ       | Opis                                                                                                                                          |
+| ---------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `persistSubscriptions` | `boolean` | Ustaw na `false`, gdy serwer wyłącza zapisywanie subskrypcji, aby typy sesji nie zawierały `creemCustomerId` i `hadTrial`. Domyślnie: `true`. |
+
+## Zasoby \[#resources]
+
+* [Dokumentacja Creem dla Better Auth](https://docs.creem.io/code/sdks/better-auth)
+* [Przewodnik migracji do 2.0](https://docs.creem.io/code/sdks/better-auth/migration)
+* [Kod źródłowy wtyczki](https://github.com/armitage-labs/creem/tree/main/packages/integrations/better-auth) i [system zgłoszeń](https://github.com/armitage-labs/creem/issues)
+* [Panel Creem](https://creem.io/dashboard) z czatem na żywo w aplikacji
+* [support@creem.io](mailto:support@creem.io)
+* [Społeczność Creem na Discordzie](https://discord.gg/q3GKZs92Av)

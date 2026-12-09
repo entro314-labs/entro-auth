@@ -1,0 +1,590 @@
+---
+icon: pluginsCIBA
+sidebarTitle: "CIBA"
+title: Client-Initiated Backchannel Authentication (CIBA)
+description: Επιτρέψτε σε έναν client να ζητήσει από έναν γνωστό χρήστη να εγκρίνει την πρόσβαση από τη δική του συσκευή, χωρίς ανακατεύθυνση από τον client.
+---
+
+`OAuth2` `OIDC`
+
+Το [Client-Initiated Backchannel Authentication](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html) (CIBA) είναι μια ροή του OpenID Connect για **αποσυζευγμένο έλεγχο ταυτότητας** (decoupled authentication): ο client που θέλει tokens δεν είναι εκεί όπου συνδέεται ο χρήστης. Ο client κατονομάζει τον χρήστη, ο διακομιστής σας στέλνει σε αυτόν τον χρήστη έναν σύνδεσμο, ο χρήστης εγκρίνει από το δικό του κινητό ή φορητό υπολογιστή και ο client στη συνέχεια παραλαμβάνει τα tokens. Ο client δεν ανακατευθύνει ποτέ τον χρήστη και δεν βλέπει ποτέ τα διαπιστευτήριά του.
+
+Χρησιμοποιήστε το όταν ο client γνωρίζει ήδη για λογαριασμό ποιου ενεργεί, αλλά δεν μπορεί να δείξει σε αυτό το άτομο έναν browser:
+
+* Ένας AI agent ή μια εργασία backend που χρειάζεται την έγκριση ενός ατόμου πριν ενεργήσει για λογαριασμό του.
+* Ένα εργαλείο τηλεφωνικού κέντρου ή υποστήριξης, όπου ο χειριστής ξεκινά μια σύνδεση που ο πελάτης εγκρίνει από το κινητό του.
+* Ένα kiosk ή τερματικό που δεν πρέπει ποτέ να συλλέγει τα διαπιστευτήρια του χρήστη.
+
+Αν ο client μπορεί να δείξει έναν κωδικό ή έναν κωδικό QR σε ένα άτομο που βρίσκεται μπροστά του, χρησιμοποιήστε αντί γι' αυτό το [device authorization grant](./device-authorization).
+
+Το plugin επεκτείνει το [`@entro314labs/entro-auth-oauth-provider`](./oauth-provider) και απαιτεί τα `oauthProvider()` και `jwt()`. Υποστηρίζει τους τρόπους παράδοσης (delivery modes) poll και ping του CIBA.
+
+## Πώς λειτουργεί η ροή \[#how-the-flow-works]
+
+1. Ο **client** καλεί το `POST /oauth2/bc-authorize` με τα διαπιστευτήριά του, τα scopes που θέλει και ένα `login_hint` που κατονομάζει τον χρήστη. Λαμβάνει ένα `auth_req_id` και ένα `interval` για το polling.
+2. Ο **διακομιστής** σας φτάνει στον χρήστη μέσω του callback `sendNotification`, με email ή push notification, και του στέλνει έναν σύνδεσμο προς τον πάροχο.
+3. Ο **χρήστης** ανοίγει τον σύνδεσμο, συνδέεται αν χρειάζεται και εγκρίνει ή απορρίπτει στη σελίδα συναίνεσης. Στη συνέχεια καταλήγει στη σελίδα `resultPage` σας.
+4. Ο **client** κάνει polling στο `POST /oauth2/token` με το `auth_req_id`. Λαμβάνει `authorization_pending` μέχρι να αποφασίσει ο χρήστης και έπειτα τα tokens ή `access_denied`. Ένας client που έχει εγγραφεί για τη λειτουργία ping ειδοποιείται επίσης με callback όταν αποφασίσει ο χρήστης, ώστε να μπορεί να περιμένει αυτή την ειδοποίηση αντί να κάνει polling.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Εγκατάσταση του plugin \[#install-the-plugin]
+
+    ```package-install
+    @entro314labs/entro-auth-ciba
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον διακομιστή \[#add-the-plugin-to-the-server]
+
+    Προσθέστε το `ciba()` μετά τα `oauthProvider()` και `jwt()`. Το `sendNotification` στέλνει στον χρήστη τον σύνδεσμο και το `resultPage` είναι η σελίδα όπου καταλήγει αφού αποφασίσει. Απενεργοποιήστε τη διαδρομή `/token` του plugin JWT και την κεφαλίδα `set-auth-jwt`, όπως περιγράφει η ενότητα [Λειτουργία παρόχου OAuth](/docs/plugins/jwt#oauth-provider-mode).
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { jwt } from "@entro314labs/entro-auth/plugins";
+    import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+    import { ciba } from "@entro314labs/entro-auth-ciba"; // [!code highlight]
+
+    export const auth = entroAuth({
+      disabledPaths: ["/token"],
+      plugins: [
+        jwt({ disableSettingJwtHeader: true }),
+        oauthProvider({
+          loginPage: "/login",
+          consentPage: "/consent",
+          scopes: ["openid", "profile", "email"],
+        }),
+        ciba({ // [!code highlight]
+          resultPage: "/ciba", // [!code highlight]
+          sendNotification: async ({ user, clientName, bindingMessage, url }) => { // [!code highlight]
+            if (!url) return; // absent only with approvalPage: false // [!code highlight]
+            await sendEmail({ // [!code highlight]
+              to: user.email, // [!code highlight]
+              subject: `${clientName ?? "An application"} wants to act for you`, // [!code highlight]
+              text: `${bindingMessage ?? ""}\nReview the request: ${url}`, // [!code highlight]
+            }); // [!code highlight]
+          }, // [!code highlight]
+        }), // [!code highlight]
+      ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Migration της βάσης δεδομένων \[#migrate-the-database]
+
+    Το plugin προσθέτει ένα μοντέλο `cibaRequest`. Εκτελέστε `npx @entro314labs/entro-auth-cli@latest migrate` με τον ενσωματωμένο adapter Kysely ή εκτελέστε `npx @entro314labs/entro-auth-cli@latest generate` και εφαρμόστε το σχήμα με το ORM σας.
+  </Step>
+
+  <Step>
+    ### Εμφάνιση του binding message στη σελίδα συναίνεσης \[#show-the-binding-message-on-your-consent-page]
+
+    Ο σύνδεσμος ανοίγει την υπάρχουσα σελίδα `consentPage` σας. Για ένα αίτημα CIBA, το query της περιέχει τα `ciba_request_id`, `client_id` και `scope`. Περιέχει επίσης όσα έστειλε ο client από τα `binding_message`, `acr_values` και `authorization_details`. Εμφανίστε το binding message (μήνυμα αντιστοίχισης) ως απλό κείμενο δίπλα στον client και τα scopes, ώστε ο χρήστης να μπορεί να ελέγξει ότι συμφωνεί με αυτό που εμφανίζει ο client.
+
+    ```ts title="consent-page.ts"
+    const params = new URLSearchParams(location.search);
+    const bindingMessage = params.get("binding_message"); // only for CIBA requests
+    // A JSON array, only when you configure authorizationDetailsTypes.
+    const authorizationDetails = params.get("authorization_details");
+    ```
+
+    Τα authorization details τα επέλεξε ο client. Εμφανίστε τα ως κείμενο, ποτέ ως HTML.
+
+    Αποδεχθείτε ή απορρίψτε με το `oauth2.consent`, όπως ήδη κάνετε για τα αιτήματα εξουσιοδότησης.
+  </Step>
+
+  <Step>
+    ### Δημιουργία της σελίδας αποτελέσματος \[#build-the-result-page]
+
+    Αφού αποφασίσει ο χρήστης, καταλήγει στη σελίδα `resultPage` με `status=approved` ή `status=denied`. Όταν ο σύνδεσμος δεν είναι έγκυρος, έχει λήξει, έχει ήδη χρησιμοποιηθεί ή αφορά άλλον λογαριασμό, καταλήγει εκεί με `error` και `error_description`. Ενημερώστε τον ότι μπορεί να επιστρέψει στην εφαρμογή που έκανε το αίτημα.
+  </Step>
+</Steps>
+
+## Εγγραφή ενός client \[#register-a-client]
+
+Ένας client CIBA εγγράφεται για τον τύπο grant του CIBA και δηλώνει το `backchannel_token_delivery_mode` του (CIBA §4) και, στη λειτουργία ping, το `backchannel_client_notification_endpoint` του. Η δυναμική εγγραφή και τα Client ID Metadata Documents δέχονται και τα δύο ως πεδία ανώτατου επιπέδου, ενώ οι clients που δημιουργεί ένας διαχειριστής τα τοποθετούν στο `metadata`. Η εγγραφή απορρίπτει με `invalid_client_metadata` έναν τρόπο παράδοσης που δεν υπάρχει στο `deliveryModes`, καθώς και ένα endpoint ping που δεν είναι απόλυτο `https` σε δημόσιο host. Η εγγραφή ελέγχει το όνομα host όπως είναι γραμμένο. Ο διακομιστής ελέγχει ξανά το endpoint, και επιλύει τον host του, πριν από κάθε ping. Δείτε την ενότητα [Λειτουργία ping](#ping-mode).
+
+```ts title="register-client.ts"
+import { CIBA_GRANT_TYPE } from "@entro314labs/entro-auth-ciba";
+
+const client = await auth.api.adminCreateOAuthClient({
+  headers, // an authenticated admin session
+  body: {
+    client_name: "Support Agent",
+    grant_types: [CIBA_GRANT_TYPE], // "urn:openid:params:grant-type:ciba"
+    metadata: { backchannel_token_delivery_mode: "poll" },
+  },
+});
+// Store client.client_id and client.client_secret for the agent.
+```
+
+Ο client πρέπει να κάνει έλεγχο ταυτότητας τόσο στο `/oauth2/bc-authorize` όσο και στο `/oauth2/token` (CIBA §7.1), οπότε οι clients που έχουν εγγραφεί με `token_endpoint_auth_method: "none"` δεν μπορούν να χρησιμοποιήσουν το CIBA. Ένας agent ή ένα CLI που δεν μπορεί να κρατήσει client secret μπορεί αντί γι' αυτό να κάνει έλεγχο ταυτότητας με `private_key_jwt`.
+
+Από προεπιλογή, ένα assertion `private_key_jwt` πρέπει να ορίζει τον issuer του παρόχου ως τη μοναδική τιμή `aud`. Αυτό ακολουθεί το [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4) και αποκλίνει σκόπιμα από το CIBA §7.1, σύμφωνα με το οποίο ένας πάροχος OpenID πρέπει να δέχεται ως audience επίσης το URL του token endpoint και το URL του backchannel authentication endpoint. Στο `/oauth2/bc-authorize`, η επιλογή `assertionAudience` ορίζει τι δέχεται ο πάροχος:
+
+| `assertionAudience`     | Αποδεκτό `aud` στο `/oauth2/bc-authorize`    |
+| ----------------------- | -------------------------------------------- |
+| `"issuer"` (προεπιλογή) | Ο issuer                                     |
+| `"issuer-or-endpoint"`  | Ο issuer ή το URL του `/oauth2/bc-authorize` |
+
+Το URL του token endpoint δεν είναι αποδεκτό audience στο `/oauth2/bc-authorize` σε καμία από τις δύο λειτουργίες, οπότε ένα assertion με μοναδικό `aud` το URL του token endpoint απορρίπτεται. Επειδή το `"issuer-or-endpoint"` χρειάζεται μόνο μία αποδεκτή τιμή, μια λίστα `aud` που περιέχει επίσης τον issuer ή το URL του `/oauth2/bc-authorize` γίνεται αποδεκτή εκεί, ενώ το `"issuer"` απορρίπτει κάθε επιπλέον τιμή. Επομένως το `"issuer-or-endpoint"` δεν κάνει τον πάροχο να δέχεται κάθε audience που αναφέρει το CIBA §7.1. Ένας client που υπογράφει για το URL του token endpoint πρέπει αντί γι' αυτό να υπογράφει για τον issuer. Δείτε το [`assertionAudience`](/docs/plugins/oauth-provider/reference).
+
+Αν οποιοσδήποτε μπορεί να εγγράψει client, κάθε client μπορεί να κατονομάσει οποιονδήποτε χρήστη. Ορίστε το `resolveUser` ώστε να δέχεται μόνο αναγνωριστικά που έχουν ήδη δοθεί στον client που κάνει το αίτημα, όπως το `sub` από τα προηγούμενα ID tokens του, ώστε ένας client να μην μπορεί να ειδοποιεί ή να αναζητά χρήστες που δεν γνωρίζει:
+
+```ts title="auth.ts"
+ciba({
+  resultPage: "/ciba",
+  sendNotification,
+  resolveUser: async ({ loginHint, client }) => {
+    // Your lookup: map the subject this client received back to a user.
+    return findUserBySubjectForClient(loginHint, client.clientId);
+  },
+});
+```
+
+## Αίτημα για tokens από τον client \[#request-tokens-from-the-client]
+
+Ο client ξεκινά ένα αίτημα, δείχνει το `binding_message` του σε όποιον παρακολουθεί και έπειτα κάνει polling στο token endpoint. Και οι δύο κλήσεις είναι κωδικοποιημένες ως φόρμα και κάνουν έλεγχο ταυτότητας του client· αυτό το παράδειγμα χρησιμοποιεί HTTP Basic.
+
+```ts title="agent.ts"
+const basic = btoa(`${clientId}:${clientSecret}`);
+const form = (body: Record<string, string>) => ({
+  method: "POST",
+  headers: {
+    authorization: `Basic ${basic}`,
+    "content-type": "application/x-www-form-urlencoded",
+  },
+  body: new URLSearchParams(body),
+});
+
+// 1. Start the request.
+const request = await fetch(
+  "https://auth.example.com/api/auth/oauth2/bc-authorize",
+  form({
+    scope: "openid profile",
+    login_hint: "ada@example.com",
+    binding_message: "Code 4821", // show this in the client too
+  }),
+).then((r) => r.json());
+// => { auth_req_id, expires_in, interval }
+
+// 2. Poll until the user decides.
+let interval = request.interval;
+for (;;) {
+  await new Promise((resolve) => setTimeout(resolve, interval * 1000));
+  const body = await fetch(
+    "https://auth.example.com/api/auth/oauth2/token",
+    form({
+      grant_type: "urn:openid:params:grant-type:ciba",
+      auth_req_id: request.auth_req_id,
+    }),
+  ).then((r) => r.json());
+  if (body.error === "authorization_pending") continue;
+  if (body.error === "slow_down") {
+    interval += 5; // CIBA §11: wait at least 5 more seconds from now on
+    continue;
+  }
+  if (body.error) throw new Error(body.error); // access_denied, expired_token, ...
+  return body; // { access_token, token_type, expires_in, id_token, ... }
+}
+```
+
+### Λειτουργία ping \[#ping-mode]
+
+Ενεργοποιήστε το ping με `deliveryModes: ["poll", "ping"]`. Ένας client ping εγγράφει `backchannel_token_delivery_mode: "ping"` και το `backchannel_client_notification_endpoint` που καλεί ο διακομιστής, και στέλνει ένα `client_notification_token` με κάθε αίτημα backchannel. Όταν ο χρήστης εγκρίνει ή απορρίψει, ο διακομιστής κάνει POST το `{ "auth_req_id": "..." }` στο endpoint που ήταν εγγεγραμμένο όταν ξεκίνησε το αίτημα, με `Authorization: Bearer <client_notification_token>`, και ο client καλεί τότε μία φορά το token endpoint. Ο διακομιστής κάνει μία προσπάθεια με χρονικό όριο 5 δευτερολέπτων και δεν ακολουθεί ανακατευθύνσεις. Αν το callback αποτύχει, ο client μπορεί ακόμη να κάνει polling.
+
+Πριν από κάθε ping, ο διακομιστής ελέγχει ξανά το αποθηκευμένο endpoint και επιλύει το όνομα host του. Ένα όνομα host μπορεί να περάσει τον έλεγχο της εγγραφής και παρ' όλα αυτά να επιλύεται σε διεύθυνση loopback, ιδιωτική, link-local, cloud metadata ή άλλη διεύθυνση που δεν δρομολογείται δημόσια. Αν η αναζήτηση αποτύχει ή κάποια από τις διευθύνσεις που επιλύθηκαν δεν είναι δημόσια, ο διακομιστής παραλείπει το ping και καταγράφει μια προειδοποίηση. Η απόφαση διατηρείται και ο client μπορεί ακόμη να κάνει polling.
+
+Αν ένας client τρέχει σε εσωτερικό δίκτυο και το όνομά του, που μοιάζει δημόσιο, επιλύεται σε ιδιωτική διεύθυνση, προσθέστε το origin του `backchannel_client_notification_endpoint` του στα [`trustedOrigins`](/docs/reference/options#trustedorigins). Ένα origin στα `trustedOrigins` παρακάμπτει μόνο την αναζήτηση, και μια διεύθυνση IP loopback ή ιδιωτική γραμμένη απευθείας, ή ένα όνομα όπως το `localhost`, εξακολουθεί να απορρίπτεται. Μετράνε μόνο τα origins που έχουν ρυθμιστεί κατά την αρχικοποίηση, οπότε ένα origin που προκύπτει από το αίτημα, όπως από την κεφαλίδα `Host`, δεν μετράει.
+
+Το ίδιο το ping επιλύει ξανά το όνομα host και δεν μπορεί να δεσμευτεί στη διεύθυνση που ελέγχθηκε, οπότε παραμένει δυνατό η απάντηση να αλλάξει ανάμεσα στις δύο αναζητήσεις. Σε runtimes χωρίς λειτουργική αναζήτηση DNS, όπως τα Cloudflare Workers, ισχύει μόνο ο έλεγχος του ονόματος host. Αν χρειάζεστε αυστηρή εγγύηση, περιορίστε την εξερχόμενη δικτυακή πρόσβαση του διακομιστή.
+
+Για να λάβετε ένα JWT access token για ένα API, στείλτε μαζί με το αίτημα το [RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707) `resource` του, όπως και με τα άλλα grants. Ένα DPoP proof στο αίτημα polling για το token δεσμεύει το token στο κλειδί του client.
+
+## Τι βλέπει ο χρήστης \[#what-the-user-sees]
+
+Από προεπιλογή, ο σύνδεσμος οδηγεί στο `/oauth2/authorize?ciba_request_id=<id>`, ώστε το αίτημα να περνά από τις σελίδες του ίδιου του παρόχου:
+
+1. Ένας αποσυνδεδεμένος χρήστης πηγαίνει πρώτα στο `loginPage`. Τίποτα σχετικά με το αίτημα δεν εμφανίζεται πριν από τη σύνδεση.
+2. Το [`postLogin`](/docs/plugins/oauth-provider/sign-in-flow#post-login-screen) εκτελείται όπως και για ένα αίτημα εξουσιοδότησης, και τα tokens φέρουν το `referenceId` που επιστρέφει το `consentReferenceId`.
+3. Η `consentPage` ανοίγει πάντα, ακόμη και για client με `skip_consent` ή με αποθηκευμένη συναίνεση, επειδή ο χρήστης πρέπει να επιβεβαιώνει κάθε αίτημα. Εκεί ο χρήστης μπορεί να περιορίσει τα scopes.
+4. Η απόφαση καταγράφεται μόνο για τον χρήστη που κατονόμασε το `login_hint`. Οποιοσδήποτε άλλος ανοίξει τον σύνδεσμο, συνδεδεμένος με άλλον λογαριασμό, καταλήγει στη `resultPage` με σφάλμα, και το αίτημα παραμένει σε αναμονή για τον σωστό χρήστη.
+
+Για να εγκρίνετε αντί γι' αυτό μόνο μέσω της δικής σας σελίδας ή εφαρμογής, δείτε την ενότητα [Έγκριση μόνο στη δική σας εφαρμογή](#approve-only-in-your-own-app).
+
+Μια απόρριψη είναι οριστική: το επόμενο polling του client επιστρέφει `access_denied` και ο σύνδεσμος παύει να λειτουργεί. Το `auth_time` του ID token είναι ο χρόνος δημιουργίας της συνεδρίας του χρήστη που ενέκρινε, και τα `acr` και `amr` του είναι όσα επέστρεψε το [`authenticationContext.resolve`](/docs/plugins/oauth-provider/openid-connect#authentication-context) του παρόχου για εκείνη τη συνεδρία.
+
+### Οι εγκρίσεις ακολουθούν τη συναίνεση \[#approvals-follow-the-consent]
+
+Όταν ο χρήστης αποδεχθεί στη σελίδα συναίνεσης, η έγκριση προστίθεται στην [αποθηκευμένη συναίνεσή](/docs/plugins/oauth-provider/sign-in-flow#stored-consent) του για τον client, όπως γίνεται και για ένα αίτημα εξουσιοδότησης. Το εγκεκριμένο αίτημα ακολουθεί στη συνέχεια αυτή τη συναίνεση μέχρι να το εξαργυρώσει ο client:
+
+* Αν ο χρήστης [διαγράψει τη συναίνεση](/docs/plugins/oauth-provider/sign-in-flow#manage-consents) ή την περιορίσει κάτω από τα εγκεκριμένα scopes και resources, το polling του client αποτυγχάνει με `invalid_grant`. Το αίτημα παραμένει εγκεκριμένο.
+* Μια συναίνεση που δίνεται ξανά για τον ίδιο client, τα ίδια scopes, resources και reference κάνει το αίτημα ξανά εξαργυρώσιμο μέχρι να λήξει. Ο σύνδεσμος καταγράφει μία απόφαση, οπότε αυτή η συναίνεση προέρχεται από άλλο αίτημα, όπως ένα αίτημα εξουσιοδότησης του ίδιου client.
+* Τα αιτήματα ενός client με `skip_consent` δεν ελέγχονται.
+* Ένα αίτημα που εγκρίνει η εφαρμογή σας με το [`completeCibaRequest`](#decide-from-your-own-app) δεν αποθηκεύει συναίνεση, οπότε δεν ελέγχεται. Αυτό ισχύει για κάθε έγκριση που αναφέρει η εφαρμογή σας με αυτόν τον τρόπο, ακόμη και για μία από τη δική της σελίδα έγκρισης.
+
+## Αίτημα για ισχυρότερη σύνδεση \[#request-a-stronger-sign-in]
+
+Ένας client μπορεί να ζητήσει ισχυρότερη σύνδεση με το `acr_values`, μια λίστα τιμών ACR χωρισμένων με κενό, κατά σειρά προτίμησης (CIBA §7.1). Το αίτημα είναι προαιρετικό. Ο πάροχος δέχεται τιμές που δεν υποστηρίζει, και ο χρήστης μπορεί να εγκρίνει και με ασθενέστερη σύνδεση.
+
+* Όταν ο χρήστης αποφασίζει από τον σύνδεσμο, ο πάροχος περνά τις τιμές στο [`authenticationContext.resolve`](/docs/plugins/oauth-provider/openid-connect#authentication-context) ως `requestedAcrValues`. Το `acr` του ID token είναι αυτό που επιστρέφει το `resolve`.
+* Το `sendNotification` τις λαμβάνει ως `acrValues`. Όταν η δική σας εφαρμογή συλλέγει την απόφαση, κάντε έλεγχο ταυτότητας του χρήστη τόσο ισχυρό όσο ζητείται, όταν αυτό είναι δυνατό, και περάστε στο `completeCibaRequest` το `acr` που πραγματικά απέδειξε ο χρήστης.
+
+Ο client διαβάζει το `acr` του ID token για να μάθει τι πήρε.
+
+## Έγκριση δομημένων ενεργειών \[#approve-structured-actions]
+
+Ορισμένα αιτήματα χρειάζονται περισσότερα από scopes, όπως μια πληρωμή συγκεκριμένου ποσού σε συγκεκριμένο δικαιούχο. Ένας client μπορεί να περιγράψει τέτοιες ενέργειες με το `authorization_details` (RFC 9396), έναν πίνακα JSON από αντικείμενα. Κάθε αντικείμενο έχει έναν `type`, και εσείς ορίζετε τα πεδία κάθε τύπου.
+
+Για να τα δέχεστε, δηλώστε κάθε τύπο στο `authorizationDetailsTypes` με μια συνάρτηση `validate`:
+
+```ts title="auth.ts"
+import * as z from "zod";
+
+const payment = z.strictObject({
+  type: z.literal("payment_initiation"),
+  actions: z.array(z.literal("initiate")),
+  locations: z.array(z.url()),
+  instructedAmount: z.strictObject({ currency: z.string().length(3), amount: z.string() }),
+  creditorName: z.string().max(70),
+});
+
+ciba({
+  resultPage: "/ciba",
+  sendNotification,
+  authorizationDetailsTypes: {
+    payment_initiation: {
+      validate: (detail) => payment.safeParse(detail).success,
+    },
+  },
+});
+```
+
+Ελέγξτε κάθε πεδίο στο `validate` και απορρίψτε τα άγνωστα πεδία και όσα υποχρεωτικά λείπουν. Ο client επιλέγει κάθε τιμή, και ο χρήστης εγκρίνει ό,τι δείχνουν οι σελίδες σας με βάση αυτήν.
+
+Στη συνέχεια ο πάροχος χειρίζεται κάθε αίτημα με `authorization_details` ως εξής:
+
+1. Απορρίπτει το αίτημα με `invalid_authorization_details` όταν ισχύει οποιοδήποτε από τα εξής:
+
+   * Η τιμή δεν είναι μη κενός πίνακας JSON από αντικείμενα.
+   * Ένας `type` δεν υπάρχει στο `authorizationDetailsTypes`.
+   * Ένας `type` δεν είναι ανάμεσα στους τύπους που δήλωσε ο client κατά την εγγραφή, εφόσον δήλωσε κάποιους.
+   * Το `validate` επιστρέφει `false`.
+
+   Χωρίς το `authorizationDetailsTypes`, κάθε αίτημα με `authorization_details` απορρίπτεται με αυτόν τον τρόπο.
+2. Δείχνει τα details στον χρήστη, ως `authorizationDetails` στο `sendNotification` και ως `authorization_details` στη σελίδα συναίνεσης. Η έγκριση από τον σύνδεσμο τα παραχωρεί όλα.
+3. Επιστρέφει τα παραχωρημένα details ως `authorization_details` στην απόκριση του token. Ένα JWT access token τα φέρει ως claim. Για ένα αδιαφανές access token, τα επιστρέφει το introspection.
+
+Το API σας πρέπει να ελέγχει το `authorization_details` πριν ενεργήσει. Για παράδειγμα, ελέγχει ότι η πληρωμή που του ζητείται να εκτελέσει αντιστοιχεί στο εγκεκριμένο ποσό και στον εγκεκριμένο δικαιούχο.
+
+Τα παραχωρημένα details ανήκουν στον πάροχο. Ούτε το `customAccessTokenClaims` ούτε τα `customClaims` ενός resource μπορούν να τα αντικαταστήσουν ή να προσθέσουν άλλα, είτε στο token είτε στο introspection.
+
+Ένα detail που αναφέρει `locations` εκδίδεται μόνο σε token για ένα από αυτά τα resources. Όταν το polling περιορίζει το token σε άλλα resources, αυτό το detail παραλείπεται από την απόκριση και από το token (RFC 9396 §9.1). Ένα detail χωρίς `locations` περιλαμβάνεται σε κάθε token.
+
+Ένα token που ανανεώθηκε ή ανταλλάχθηκε δεν θα έφερε τα details. Γι' αυτό ο πάροχος δεν εκδίδει refresh token όταν ο χρήστης εγκρίνει authorization details, ακόμη και με `offline_access`, και παραλείπει το `offline_access` από το `scope` που επιστρέφει. Η ανταλλαγή token (token exchange) απορρίπτει ένα access token που φέρει `authorization_details`.
+
+Τα μεταδεδομένα discovery αναφέρουν τους τύπους ως `authorization_details_types_supported`. Μόνο το `/oauth2/bc-authorize` τους δέχεται. Έτσι τα `/oauth2/authorize` και `/oauth2/par` απορρίπτουν ένα αίτημα με `authorization_details` με `invalid_authorization_details`, αντί να αγνοούν τα details που ζήτησε ο client.
+
+Για να περιορίσετε έναν client σε ορισμένους από τους τύπους, εγγράψτε τον με `authorization_details_types` (RFC 9396 §10), όπως `["payment_initiation"]`. Η εγγραφή αποτυγχάνει με `invalid_client_metadata` όταν ένας τύπος δεν υπάρχει στο `authorizationDetailsTypes`. Ένας client χωρίς το πεδίο μπορεί να ζητά κάθε δηλωμένο τύπο.
+
+## Έκδοση tokens ανάθεσης \[#issue-delegated-tokens]
+
+Ορισμένοι clients ενεργούν για λογαριασμό του χρήστη αντί να είναι η εφαρμογή του ίδιου του χρήστη, όπως ένας AI agent που κλείνει ένα ταξίδι αφού το εγκρίνει ο χρήστης. Το access token του πρέπει να δηλώνει τόσο ποιος είναι ο χρήστης όσο και ποιος ενεργεί για λογαριασμό του. Το RFC 8693 §4.1 ορίζει για αυτό το claim `act`: το `sub` είναι ο χρήστης και το `act` κατονομάζει τον actor. Το ίδιο το CIBA δεν ορίζει actor, οπότε ο πάροχος ακολουθεί το RFC 8693.
+
+Για να εκδίδετε tokens ανάθεσης (delegated tokens), επιστρέψτε τον actor από το `resolveActor`:
+
+```ts title="auth.ts"
+const agentClientIds = new Set(["travel-agent"]);
+
+ciba({
+  resultPage: "/ciba",
+  sendNotification,
+  // Only these clients are agents that act for the user they name. Other
+  // clients get an ordinary token, with a refresh token.
+  resolveActor: ({ client }) =>
+    agentClientIds.has(client.clientId)
+      ? { sub: client.clientId, sub_profile: "service" }
+      : undefined,
+});
+```
+
+Το `resolveActor` εκτελείται στο `/oauth2/bc-authorize`, αφού ο client κάνει έλεγχο ταυτότητας και το `login_hint` επιλυθεί σε χρήστη. Λαμβάνει `{ client, user, scopes }` και το context του endpoint. Ο πάροχος αποθηκεύει τον actor μαζί με το αίτημα, ώστε να μην αλλάζει ανάμεσα στο αίτημα και στο polling. Στη συνέχεια:
+
+1. Το `sendNotification` λαμβάνει τον actor ως `actor`, και η σελίδα συναίνεσης τον λαμβάνει ως JSON στην παράμετρο query `actor`. Εμφανίστε τον, ώστε ο χρήστης να γνωρίζει ποιος θα ενεργεί για λογαριασμό του.
+2. Το access token φέρει τον actor ως `act`. Ένα JWT access token τον έχει στο payload του. Για ένα αδιαφανές access token, τον επιστρέφει το introspection. Το ID token εκδίδεται κανονικά: κατονομάζει τον χρήστη και δεν έχει `act`.
+3. Η απόκριση του token δεν περιέχει refresh token, ακόμη και με `offline_access`, και το `scope` που επιστρέφεται παραλείπει το `offline_access`. Ένα ανανεωμένο token δεν θα έφερε το `act`.
+
+Επιστρέψτε `undefined` για να εκδοθεί token χωρίς `act`. Πετάξτε ένα `APIError` για να απορρίψετε το αίτημα: ο client λαμβάνει αυτό το σφάλμα, δεν δημιουργείται αίτημα και δεν αποστέλλεται ειδοποίηση.
+
+Ο actor είναι ισχυρισμός του διακομιστή σας, και οι resource servers τον εμπιστεύονται όπως εμπιστεύονται το `sub`. Ακολουθήστε αυτούς τους κανόνες:
+
+* Επιστρέφετε μόνο actor που έχει επαληθεύσει ο διακομιστής σας. Ο `client` που έκανε έλεγχο ταυτότητας είναι επαληθευμένος. Για να κατονομάσετε διαφορετικό agent, επαληθεύστε το διαπιστευτήριό του από το αίτημα, όπως ένα υπογεγραμμένο assertion σε μια κεφαλίδα που φέρει το `ctx.request`, πριν τον επιστρέψετε. Μην αντιγράφετε ποτέ ένα αναγνωριστικό που στέλνει ο client χωρίς να το ελέγξετε.
+* Ορίστε `sub_profile: "service"` σε actor που είναι client ή agent. Χωρίς αυτό, ένας pairwise client διαβάζει το `sub` του actor ως pairwise subject ενός χρήστη.
+
+Ο πάροχος ελέγχει ότι ο actor έχει τη μορφή του `act`: ένα μη κενό string `sub`, ένα προαιρετικό string `sub_profile` και ένα προαιρετικό εμφωλευμένο `act` της ίδιας μορφής. Ένας κακοσχηματισμένος actor κάνει το αίτημα να αποτύχει με `server_error`, και δεν δημιουργείται αίτημα.
+
+## Απόφαση από τη δική σας εφαρμογή \[#decide-from-your-own-app]
+
+Όταν η δική σας εφαρμογή μπορεί να φτάσει στον χρήστη, όπως μια εφαρμογή κινητού που εμφανίζει push notification με κουμπιά Approve και Deny, καταγράψτε την απόφαση από τον διακομιστή σας με το `auth.api.completeCibaRequest` αντί να στείλετε τον χρήστη στον σύνδεσμο. Ορίστε `approvalPage: false`, ώστε ο σύνδεσμος του ίδιου του παρόχου να μην μπορεί να εγκρίνει το αίτημα, κάτι που θα παρέκαμπτε τους ελέγχους που εκτελεί η εφαρμογή σας (δείτε την ενότητα [Έγκριση μόνο στη δική σας εφαρμογή](#approve-only-in-your-own-app)). Το `sendNotification` λαμβάνει το `requestId` που πρέπει να στείλετε στην εφαρμογή:
+
+```ts title="auth.ts"
+ciba({
+  approvalPage: false, // no link: only your server decides
+  sendNotification: async ({ requestId, user, clientId, clientName, scopes, bindingMessage, actor }) => {
+    // Always show who is asking; not every client has a name.
+    await push.send(user.id, { requestId, client: clientName ?? clientId, scopes, bindingMessage, actor });
+  },
+});
+```
+
+Όταν η εφαρμογή αναφέρει την απάντηση του χρήστη, ο διακομιστής σας δηλώνει ποιος αποφάσισε και πώς το απέδειξε:
+
+```ts title="push-decision.ts"
+await auth.api.completeCibaRequest({
+  body: {
+    requestId,
+    userId: appUser.id, // the user your app authenticated
+    decision: approved ? "approved" : "denied",
+    // Approval only. Each is optional.
+    scopes: ["openid", "profile"], // a subset of the requested scopes
+    authTime: new Date(), // issued as auth_time
+    acr: "urn:example:acr:biometric", // must be in acrValuesSupported
+    amr: ["face"],
+    authorizationDetails: approvedDetails, // what the user approved, if the request had any
+  },
+});
+```
+
+Ο πάροχος καταγράφει την απόφαση μόνο όταν το `userId` είναι ο χρήστης που κατονόμασε το `login_hint` και το αίτημα είναι ακόμη σε αναμονή. Διαφορετικά, επιστρέφει `invalid_request` και δεν αλλάζει τίποτα. Χωρίς `acr`, το ID token δηλώνει `"0"`. Ορίστε ένα `acr` όταν το `"0"` δεν υπάρχει στο [`authenticationContext.acrValuesSupported`](/docs/plugins/oauth-provider/openid-connect#authentication-context) του παρόχου. Τα εγκεκριμένα scopes πρέπει να είναι ανάμεσα στα ζητούμενα και να περιλαμβάνουν το `openid`. Ένας client ping ειδοποιείται με callback όπως και μετά από απόφαση μέσω του συνδέσμου.
+
+Αυτή η κλήση παρακάμπτει τις σελίδες σύνδεσης, post-login και συναίνεσης του παρόχου. Δεν εκτελεί το `postLogin.consentReferenceId`. Τα tokens που εκδίδονται για ένα αίτημα που αποφασίζετε με αυτόν τον τρόπο δεν φέρουν `referenceId`. Η κλήση επίσης δεν αποθηκεύει συναίνεση, και το polling δεν ελέγχει καμία. Ένα αίτημα που εγκρίνετε με αυτόν τον τρόπο μπορεί να εξαργυρωθεί ακόμη και αφού ο χρήστης διαγράψει μια συναίνεση για τον client. Η εφαρμογή σας είναι υπεύθυνη για:
+
+* τον έλεγχο ταυτότητας του χρήστη πριν αναφέρει μια απόφαση,
+* την εμφάνιση του client, των scopes, του binding message και του τυχόν actor πριν εγκρίνει ο χρήστης, και
+* τη μεταβίβαση των `scopes` χωρίς κανένα scope που χρειάζεται reference, όπως ένα scope οργανισμού.
+
+Χωρίς `scopes`, η έγκριση καλύπτει κάθε ζητούμενο scope. Χωρίς `authorizationDetails`, καλύπτει κάθε ζητούμενο detail. Περάστε `[]` για να μην παραχωρήσετε κανένα. Κάθε detail που περνάτε πρέπει να έχει `type` που περιείχε το αίτημα και να περνά το `validate` αυτού του τύπου. Μπορείτε να αλλάξετε τα πεδία ενός detail, όπως τον λογαριασμό που επέλεξε ο χρήστης, οπότε περάστε ακριβώς ό,τι ενέκρινε ο χρήστης.
+
+Το ID token φέρει μόνο τα `auth_time`, `acr` και `amr` που περνάτε· χωρίς `acr` αναφέρει `"0"`.
+
+| Σφάλμα                          | Σημασία                                                                                                                                  |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_request`               | Το αίτημα είναι άγνωστο, έχει ήδη αποφασιστεί, έχει λήξει ή αφορά άλλον χρήστη, ή το `acr` δεν υπάρχει στο `acrValuesSupported`.         |
+| `invalid_scope`                 | Το `scopes` περιλαμβάνει scope που δεν ζήτησε ο client ή παραλείπει το `openid`. Το αίτημα παραμένει σε αναμονή.                         |
+| `invalid_authorization_details` | Ένα detail στο `authorizationDetails` έχει τύπο που δεν περιείχε το αίτημα ή αποτυγχάνει στο `validate`. Το αίτημα παραμένει σε αναμονή. |
+
+### Έγκριση μόνο στη δική σας εφαρμογή \[#approve-only-in-your-own-app]
+
+Ο σύνδεσμος του παρόχου εξακολουθεί να λειτουργεί ενώ η εφαρμογή σας συλλέγει αποφάσεις. Ένας χρήστης που τον ανοίγει μπορεί να εγκρίνει μέσω της σελίδας συναίνεσης του παρόχου και να παρακάμψει τους ελέγχους που εκτελεί η εφαρμογή σας, όπως μια step-up σύνδεση. Για να εγκρίνετε μόνο μέσω της δικής σας διαδρομής, ορίστε το `approvalPage`:
+
+```ts title="auth.ts"
+ciba({
+  approvalPage: "/approve",
+  sendNotification: async ({ user, url }) => {
+    if (!url) return; // absent only with approvalPage: false
+    await email.send(user.email, { link: url });
+  },
+});
+```
+
+Το `approvalPage` δέχεται μία από τις εξής τιμές:
+
+* Μια διαδρομή ή ένα URL. Το `url` της ειδοποίησης ανοίγει αυτή τη σελίδα, με το αίτημα ως `ciba_request_id`, όπως `/approve?ciba_request_id=<id>`. Μια διαδρομή επιλύεται σε σχέση με το `baseURL` σας.
+* `false`. Η ειδοποίηση δεν έχει `url`. Χρησιμοποιήστε το όταν η δική σας εφαρμογή εμφανίζει το αίτημα, όπως σε ένα push notification.
+
+Με οποιαδήποτε από τις δύο τιμές, το `/oauth2/authorize` δεν χειρίζεται πλέον το `ciba_request_id`. Ένα αίτημα εγκρίνεται μόνο όταν ο διακομιστής σας καλέσει το `completeCibaRequest`, και λήγει αν ο διακομιστής σας δεν το καλέσει ποτέ. Το `resultPage` αφορά μόνο τις σελίδες του παρόχου, οπότε δεν το ορίζετε.
+
+Η σελίδα έγκρισής σας διαβάζει το αίτημα με το `auth.api.getCibaRequest` και έπειτα καταγράφει την απόφαση με το `completeCibaRequest`:
+
+```ts title="approve.ts"
+// Read the session from the session store, not the cookie cache.
+const session = await auth.api.getSession({
+  headers,
+  query: { disableCookieCache: true },
+});
+if (!session) return redirectToSignIn();
+
+const request = await auth.api.getCibaRequest({
+  body: { requestId: cibaRequestId, userId: session.user.id },
+});
+// Unknown, decided, expired, or for another user.
+if (!request) return showExpired();
+
+// Show request.clientName ?? request.clientId, scopes, resources,
+// bindingMessage, actor, and authorizationDetails, then on the user's answer:
+await auth.api.completeCibaRequest({
+  body: { requestId: request.requestId, userId: session.user.id, decision },
+});
+```
+
+Το `getCibaRequest` είναι διαθέσιμο μόνο στον διακομιστή. Επιστρέφει τα ίδια πεδία που λαμβάνει το `sendNotification`, χωρίς τα `user` και `url`. Επιστρέφει `null` όταν το `completeCibaRequest` θα απέρριπτε το αίτημα ως άγνωστο: το αίτημα είναι άγνωστο, έχει ήδη αποφασιστεί ή έχει λήξει, ή το `userId` δεν είναι ο χρήστης που κατονόμασε το `login_hint`. Επιστρέφει επίσης `null` όταν ο client δεν υπάρχει πλέον.
+
+Η σελίδα σας πρέπει και πάλι να κάνει όλα όσα το `completeCibaRequest` αφήνει στην εφαρμογή σας:
+
+* Κάντε έλεγχο ταυτότητας του χρήστη πριν διαβάσετε το αίτημα και περάστε το ID αυτού του χρήστη ως `userId`. Μην παίρνετε ποτέ το `userId` από τον σύνδεσμο.
+* Επιβεβαιώστε τη συνεδρία στον χώρο αποθήκευσης συνεδριών, όπως κάνει το παράδειγμα με `disableCookieCache: true`. Με το `session.cookieCache`, μια συνεδρία που ανακαλέσατε μπορεί ακόμη να εξυπηρετείται από την cache, και το `completeCibaRequest` δεν χρησιμοποιεί συνεδρίες, όπως εξηγεί η ενότητα [Ασφάλεια](#security). Χωρίς χώρο αποθήκευσης συνεδριών στον διακομιστή, το υπογεγραμμένο cookie είναι η εγγραφή της συνεδρίας, οπότε παραλείψτε την επιλογή.
+* Εμφανίστε τον client, τα scopes, το binding message και τυχόν actor ή authorization details πριν αποφασίσει ο χρήστης.
+* Αντιμετωπίζετε το `ciba_request_id` ως μη αξιόπιστη είσοδο. Το `getCibaRequest` επιστρέφει `null` για ένα ID που δεν αντιστοιχεί σε αίτημα σε αναμονή του συνδεδεμένου χρήστη.
+
+## Endpoints \[#endpoints]
+
+### `POST /oauth2/bc-authorize` \[#post-oauth2bc-authorize]
+
+Ξεκινά ένα αίτημα. Δέχεται μόνο `application/x-www-form-urlencoded` (CIBA §7.1), κάνει έλεγχο ταυτότητας του client και επιστρέφει `auth_req_id`, `expires_in` και `interval`. Κάθε διεύθυνση IP μπορεί να ξεκινά 10 αιτήματα ανά λεπτό. Τα μεταδεδομένα discovery το δημοσιεύουν ως `backchannel_authentication_endpoint`, με το `backchannel_token_delivery_modes_supported` ορισμένο στο `deliveryModes` και το `backchannel_user_code_parameter_supported` ορισμένο σε `false`. Με το `authorizationDetailsTypes`, αναφέρουν επίσης το `authorization_details_types_supported`.
+
+| Παράμετρος                  | Υποχρεωτική   | Περιγραφή                                                                                                                                                                              |
+| --------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scope`                     | ναι           | Scopes χωρισμένα με κενό. Πρέπει να περιλαμβάνει το `openid`.                                                                                                                          |
+| `login_hint`                | ναι           | Προσδιορίζει τον χρήστη, μέσω email εκτός αν ορίσετε το `resolveUser`.                                                                                                                 |
+| `client_notification_token` | μόνο για ping | Ένα bearer token κατά RFC 6750, έως 1024 χαρακτήρες, που επιστρέφεται στο callback του ping.                                                                                           |
+| `binding_message`           | όχι           | Έως 64 χαρακτήρες απλού κειμένου, σε οποιοδήποτε σύστημα γραφής, που εμφανίζονται στην ειδοποίηση, στη σελίδα συναίνεσης και από τον client.                                           |
+| `requested_expiry`          | όχι           | Ζητούμενη διάρκεια ζωής σε δευτερόλεπτα, θετικός ακέραιος. Δεν υπερβαίνει το `expiresIn`.                                                                                              |
+| `resource`                  | όχι           | Ένα ή περισσότερα resource indicators στα οποία δεσμεύεται το token.                                                                                                                   |
+| `acr_values`                | όχι           | Τιμές ACR χωρισμένες με κενό, κατά σειρά προτίμησης, έως 1024 χαρακτήρες. Δείτε την ενότητα [Αίτημα για ισχυρότερη σύνδεση](#request-a-stronger-sign-in).                              |
+| `authorization_details`     | όχι           | Ένας πίνακας JSON από authorization details του RFC 9396, έως 4096 χαρακτήρες μετά την κωδικοποίηση URL. Δείτε την ενότητα [Έγκριση δομημένων ενεργειών](#approve-structured-actions). |
+
+### `POST /oauth2/token` \[#post-oauth2token]
+
+Το token endpoint του παρόχου. Με `grant_type=urn:openid:params:grant-type:ciba` και το `auth_req_id`, επιστρέφει τα tokens μόλις εγκρίνει ο χρήστης ή ένα από τα παρακάτω σφάλματα. Κάθε `auth_req_id` εκδίδει tokens μία φορά. Το αίτημα polling μπορεί να στείλει `resource` για να περιορίσει το token σε ορισμένα από τα εγκεκριμένα resources (RFC 8707 §2.2). Για ένα αίτημα με authorization details, η απόκριση περιέχει τα παραχωρημένα `authorization_details`. Για ένα αίτημα με actor, το access token φέρει το `act` και η απόκριση δεν περιέχει refresh token. Το polling δεν μπορεί να τα περιορίσει: μόλις εγκρίνει ο χρήστης, ένα αίτημα polling που στέλνει `authorization_details` απορρίπτεται με `invalid_authorization_details`.
+
+## Επιλογές \[#options]
+
+export const cibaOptionsType = {
+	sendNotification: {
+		type: "(notification, ctx) => void | Promise<void>",
+		description:
+			"Ενημερώνει τον χρήστη για το αίτημα: του στέλνει τον σύνδεσμο ή τον προσεγγίζει μέσω της δικής σας εφαρμογής με το `requestId`. Λαμβάνει `{ requestId, user, clientId, clientName, scopes, resources, bindingMessage, acrValues, authorizationDetails, actor, url, expiresAt }`. Το `url` λείπει όταν το `approvalPage` είναι `false`. Περάστε το `requestId` στο `completeCibaRequest` όταν η δική σας εφαρμογή συλλέγει την απόφαση. Εκτελείται στο παρασκήνιο όταν έχει ρυθμιστεί το `advanced.backgroundTasks`, διαφορετικά αναμένεται η ολοκλήρωσή του. Μια αποτυχία καταγράφεται, και ο client λαμβάνει κανονικά το `auth_req_id` του.",
+	},
+	resultPage: {
+		type: "string",
+		description:
+			"Διαδρομή ή URL της σελίδας όπου καταλήγει ο χρήστης αφού αποφασίσει μέσω των σελίδων του παρόχου, με `status=approved` ή `status=denied`, ή με `error` και `error_description`. Υποχρεωτικό εκτός αν ορίσετε το `approvalPage`, και δεν γίνεται δεκτό μαζί του.",
+	},
+	approvalPage: {
+		type: "string | false",
+		description:
+			"Εγκρίνει αιτήματα μόνο μέσω της δικής σας διαδρομής και του `completeCibaRequest`. Μια διαδρομή ή ένα URL γίνεται το `url` της ειδοποίησης, με `ciba_request_id`· το `false` δεν στέλνει `url`. Οποιαδήποτε από τις δύο τιμές εμποδίζει το `/oauth2/authorize` να εγκρίνει αιτήματα CIBA. Δείτε την ενότητα [Έγκριση μόνο στη δική σας εφαρμογή](#approve-only-in-your-own-app).",
+	},
+	resolveUser: {
+		type: "({ loginHint, client }, ctx) => User | null | Promise<User | null>",
+		default: "email lookup",
+		description:
+			"Βρίσκει τον χρήστη που προσδιορίζει ένα `login_hint`, για παράδειγμα με όνομα χρήστη, αριθμό τηλεφώνου ή ένα αναγνωριστικό subject που έχει εκδοθεί για τον `client`. Επιστρέψτε `null` όταν δεν ταιριάζει κανένας χρήστης· ο client λαμβάνει `unknown_user_id`.",
+	},
+	deliveryModes: {
+		type: '("poll" | "ping")[]',
+		default: '["poll"]',
+		description:
+			"Οι τρόποι παράδοσης για τους οποίους μπορούν να εγγραφούν οι clients, που δημοσιεύονται ως `backchannel_token_delivery_modes_supported`.",
+	},
+	resolveActor: {
+		type: "({ client, user, scopes }, ctx) => OAuthActorClaim | undefined | Promise<OAuthActorClaim | undefined>",
+		description:
+			"Κατονομάζει ποιος ενεργεί για λογαριασμό του χρήστη, και εκδίδεται ως το claim `act` του access token (RFC 8693 §4.1). Επιστρέφετε μόνο actor που έχει επαληθεύσει ο διακομιστής σας, και ορίστε `sub_profile: \"service\"` σε client ή agent. Τα tokens ανάθεσης δεν λαμβάνουν refresh token. Πετάξτε ένα `APIError` για να απορρίψετε το αίτημα. Δείτε την ενότητα [Έκδοση tokens ανάθεσης](#issue-delegated-tokens).",
+	},
+	expiresIn: {
+		type: "number",
+		default: "300",
+		description:
+			"Διάρκεια ζωής ενός αιτήματος σε δευτερόλεπτα. Ένας client μπορεί να ζητήσει μικρότερη με το `requested_expiry`.",
+	},
+	interval: {
+		type: "number",
+		default: "5",
+		description:
+			"Ελάχιστα δευτερόλεπτα ανάμεσα σε δύο αιτήματα polling για token, που επιστρέφονται ως `interval`. Ένα ταχύτερο polling λαμβάνει `slow_down`· το ίδιο το διάστημα δεν αλλάζει.",
+	},
+	authorizationDetailsTypes: {
+		type: "Record<string, { validate: (detail, { client }, ctx) => boolean | Promise<boolean> }>",
+		description:
+			"Οι τύποι authorization details του RFC 9396 που μπορούν να ζητούν οι clients, με κλειδί τον `type`, που δημοσιεύονται ως `authorization_details_types_supported`. Το `validate` πρέπει να ελέγχει κάθε πεδίο του τύπου. Χωρίς αυτή την επιλογή, ένα αίτημα με `authorization_details` απορρίπτεται. Δείτε την ενότητα [Έγκριση δομημένων ενεργειών](#approve-structured-actions).",
+	},
+	schema: {
+		type: "{ cibaRequest?: { modelName?, fields? } }",
+		description: "Μετονομάζει το μοντέλο `cibaRequest` ή τα πεδία του.",
+	},
+};
+
+<TypeTable type={cibaOptionsType} />
+
+## Σφάλματα \[#errors]
+
+Το backchannel endpoint επιστρέφει τα εξής σφάλματα του [CIBA §13](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#auth_error_response):
+
+| Σφάλμα                          | Σημασία                                                                                                                                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `invalid_request`               | Μια υποχρεωτική παράμετρος λείπει ή είναι κακοσχηματισμένη, το αίτημα χρησιμοποιεί hint διαφορετικό από το `login_hint` ή ένας client ping δεν έστειλε έγκυρο `client_notification_token`.                         |
+| `invalid_scope`                 | Το `scope` δεν περιλαμβάνει το `openid`, ο client δεν επιτρέπεται να το ζητήσει ή ένα ζητούμενο resource δεν επιτρέπει το `openid`.                                                                                |
+| `invalid_client`                | Ο client δεν έκανε έλεγχο ταυτότητας, είναι άγνωστος ή είναι εγγεγραμμένος ως δημόσιος client. Επιστρέφεται με status 401 και μια πρόκληση `WWW-Authenticate`.                                                     |
+| `unauthorized_client`           | Ο client δεν είναι εγγεγραμμένος για το grant του CIBA με τρόπο παράδοσης που υποστηρίζει αυτός ο διακομιστής.                                                                                                     |
+| `invalid_binding_message`       | Το binding message είναι μεγαλύτερο από 64 χαρακτήρες ή περιέχει χαρακτήρες ελέγχου ή αόρατους χαρακτήρες μορφοποίησης.                                                                                            |
+| `unknown_user_id`               | Κανένας χρήστης δεν αντιστοιχεί στο `login_hint`.                                                                                                                                                                  |
+| `invalid_target`                | Ένα `resource` είναι κακοσχηματισμένο ή άγνωστο.                                                                                                                                                                   |
+| `invalid_authorization_details` | Το `authorization_details` είναι κακοσχηματισμένο, έχει τύπο που δεν υπάρχει στο `authorizationDetailsTypes`, δεν είναι ανάμεσα στους εγγεγραμμένους τύπους του client ή αποτυγχάνει στο `validate` του τύπου του. |
+| `server_error`                  | Το `resolveActor` επέστρεψε actor χωρίς τη μορφή του `act`.                                                                                                                                                        |
+
+Το polling για token επιστρέφει:
+
+| Σφάλμα                          | Σημασία                                                                                                                                                                                                                                                                                             |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `authorization_pending`         | Ο χρήστης δεν έχει αποφασίσει ακόμη. Συνεχίστε το polling.                                                                                                                                                                                                                                          |
+| `slow_down`                     | Το polling γίνεται συχνότερα από το `interval`. Περιμένετε τουλάχιστον 5 δευτερόλεπτα επιπλέον ανάμεσα στα αιτήματα polling.                                                                                                                                                                        |
+| `access_denied`                 | Ο χρήστης απέρριψε το αίτημα.                                                                                                                                                                                                                                                                       |
+| `expired_token`                 | Το αίτημα έληξε πριν αποφασίσει ο χρήστης. Αφού το καθαρίσει ένα μεταγενέστερο αίτημα, το polling επιστρέφει αντί γι' αυτό `invalid_grant`.                                                                                                                                                         |
+| `invalid_grant`                 | Το `auth_req_id` είναι άγνωστο, ανήκει σε άλλον client ή έχει ήδη χρησιμοποιηθεί. Επιστρέφεται επίσης όταν ο χρήστης διέγραψε ή περιόρισε τη συναίνεση που αποθήκευσε μια έγκριση μέσω του συνδέσμου, εκτός αν ο client έχει `skip_consent`. Σε αυτή την περίπτωση το αίτημα παραμένει εγκεκριμένο. |
+| `invalid_target`                | Το `resource` του polling δεν εγκρίθηκε για αυτό το αίτημα. Το αίτημα παραμένει εγκεκριμένο.                                                                                                                                                                                                        |
+| `invalid_scope`                 | Ο client δεν επιτρέπει πλέον ένα εγκεκριμένο scope ή ένα ζητούμενο resource δεν επιτρέπει πλέον το `openid`. Το αίτημα παραμένει εγκεκριμένο.                                                                                                                                                       |
+| `invalid_authorization_details` | Το polling έστειλε `authorization_details`. Το αίτημα παραμένει εγκεκριμένο.                                                                                                                                                                                                                        |
+| `server_error`                  | Ο αποθηκευμένος actor δεν έχει πλέον τη μορφή του `act`. Το αίτημα παραμένει εγκεκριμένο.                                                                                                                                                                                                           |
+
+## Σχήμα \[#schema]
+
+Το plugin προσθέτει ένα μοντέλο, το `cibaRequest`:
+
+| Πεδίο                              | Τύπος     | Περιγραφή                                                                                                                                                                                       |
+| ---------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `authReqId`                        | string    | Το `auth_req_id`, σε μορφή hash όπως και τα tokens του παρόχου. Η αρχική τιμή δεν αποθηκεύεται ποτέ.                                                                                            |
+| `clientId`                         | string    | Ο client που ξεκίνησε το αίτημα.                                                                                                                                                                |
+| `userId`                           | string    | Ο χρήστης που κατονόμασε το `login_hint`, ο μόνος χρήστης που μπορεί να αποφασίσει.                                                                                                             |
+| `scope`                            | string    | Τα ζητούμενα scopes, που περιορίζονται στα εγκεκριμένα κατά την έγκριση.                                                                                                                        |
+| `bindingMessage`                   | string    | Το προαιρετικό binding message.                                                                                                                                                                 |
+| `acrValues`                        | string\[] | Οι προαιρετικές ζητούμενες τιμές ACR, κατά σειρά προτίμησης.                                                                                                                                    |
+| `authorizationDetails`             | string    | Τα προαιρετικά authorization details του RFC 9396 ως κείμενο JSON, που περιορίζονται στα παραχωρημένα κατά την έγκριση.                                                                         |
+| `resources`                        | string\[] | Τα προαιρετικά resource indicators.                                                                                                                                                             |
+| `actor`                            | json      | Ο προαιρετικός actor που επέστρεψε το `resolveActor`, που εκδίδεται ως το claim `act` του access token.                                                                                         |
+| `status`                           | string    | `pending`, `approved` ή `denied`. Ένα αίτημα διαγράφεται όταν εκδοθούν tokens, όταν ο client μάθει για μια απόρριψη ή λήξη, ή όταν ένα μεταγενέστερο αίτημα το βρει ληγμένο.                    |
+| `clientNotificationEndpoint`       | string    | Μόνο στη λειτουργία ping: το notification endpoint του client τη στιγμή που ξεκίνησε το αίτημα.                                                                                                 |
+| `encryptedClientNotificationToken` | string    | Μόνο στη λειτουργία ping: το `client_notification_token` του client, κρυπτογραφημένο με το μυστικό (secret) του διακομιστή.                                                                     |
+| `encryptedAuthReqId`               | string    | Μόνο στη λειτουργία ping: το `auth_req_id`, κρυπτογραφημένο με το μυστικό του διακομιστή, επειδή το callback μεταφέρει την αρχική τιμή.                                                         |
+| `referenceId`                      | string    | Το reference της συναίνεσης που καταγράφηκε κατά την έγκριση, όπως ένας οργανισμός.                                                                                                             |
+| `approvedViaConsent`               | boolean   | Ορίζεται όταν ο χρήστης ενέκρινε από τον σύνδεσμο, κάτι που αποθήκευσε μια συναίνεση. Η εξαργύρωση ενός τέτοιου αιτήματος ελέγχει αυτή τη συναίνεση. Δεν ορίζεται για το `completeCibaRequest`. |
+| `authTime`                         | date      | Ο χρόνος δημιουργίας της συνεδρίας που ενέκρινε ή το `authTime` που περάστηκε στο `completeCibaRequest`, που εκδίδεται ως `auth_time`.                                                          |
+| `acr`                              | string    | Το `acr` που τεκμηρίωσε η έγκριση, που εκδίδεται στο ID token.                                                                                                                                  |
+| `amr`                              | string\[] | Το `amr` που τεκμηρίωσε η έγκριση, που εκδίδεται στο ID token.                                                                                                                                  |
+| `lastPolledAt`                     | date      | Πότε έκανε ο client polling για τελευταία φορά.                                                                                                                                                 |
+| `expiresAt`                        | date      | Πότε λήγει το αίτημα.                                                                                                                                                                           |
+| `createdAt`                        | date      | Πότε δημιουργήθηκε το αίτημα.                                                                                                                                                                   |
+
+## Ασφάλεια \[#security]
+
+* **Μόνο ο χρήστης που κατονομάστηκε μπορεί να αποφασίσει.** Η έγκριση από τον σύνδεσμο εμφανίζει πάντα τη σελίδα συναίνεσης, ώστε ένας χρήστης που λαμβάνει αίτημα που δεν περίμενε να μπορεί να το απορρίψει, και κάποιος άλλος που αποκτά τον σύνδεσμο να μην μπορεί να το εγκρίνει ή να το απορρίψει. Το `completeCibaRequest` επίσης αρνείται απόφαση για οποιονδήποτε άλλο χρήστη, αλλά παρακάμπτει τη συναίνεση: εμπιστεύεται ότι ο διακομιστής σας έχει ελέγξει την ταυτότητα αυτού του χρήστη και του έχει δείξει το αίτημα.
+* **Περιορίστε ποιους μπορεί να κατονομάσει ένας client.** Κάθε αίτημα ειδοποιεί ένα άτομο, και το `unknown_user_id` λέει στον client αν ένα hint αντιστοιχούσε σε χρήστη, όπως ορίζει το CIBA §13. Κάθε διεύθυνση IP μπορεί να ξεκινά 10 αιτήματα ανά λεπτό. Όταν οποιοσδήποτε μπορεί να εγγράψει client, επιλύετε το `login_hint` μόνο σε χρήστες που ο client ήδη γνωρίζει, όπως φαίνεται στην ενότητα [Εγγραφή ενός client](#register-a-client).
+* **Το binding message συνδέει τις δύο συσκευές.** Ζητήστε από τους clients να στέλνουν ένα σύντομο, τυχαίο `binding_message` και να το εμφανίζουν, ώστε ο χρήστης να μπορεί να ξεχωρίσει το δικό του αίτημα από ένα που ξεκίνησε κάποιος άλλος την ίδια στιγμή. Εμφανίστε το ως κείμενο.
+* **Τα authorization details προέρχονται από τον client.** Ο πάροχος ελέγχει μόνο τη μορφή και τον τύπο τους και αφήνει κάθε πεδίο στο `validate` σας. Κάνετε αυστηρό έλεγχο, εμφανίζετέ τα ως κείμενο και φροντίστε το API σας να επιβάλλει το ίδιο τα παραχωρημένα details.
+* **Ο actor είναι δικός σας ισχυρισμός.** Οι resource servers εμπιστεύονται το `act` όπως εμπιστεύονται το `sub`. Επιστρέφετε actor από το `resolveActor` μόνο αφού τον επαληθεύσει ο διακομιστής σας, και δείξτε τον στον χρήστη πριν εγκρίνει.
+* **Το callback του ping φτάνει μόνο σε ασφαλή endpoints.** Η εγγραφή και κάθε αίτημα ελέγχουν ότι το notification endpoint είναι απόλυτο `https` σε δημόσιο host, χωρίς διαπιστευτήρια ή fragment, με τους ίδιους κανόνες όπως το `backchannel_logout_uri`. Πριν από κάθε ping, ο διακομιστής ελέγχει επίσης ξανά το αποθηκευμένο endpoint και επιλύει τον host του, και παραλείπει το ping αν κάποια διεύθυνση δεν είναι δημόσια. Δείτε την ενότητα [Λειτουργία ping](#ping-mode) για όσα δεν καλύπτει αυτό, και περιορίστε την εξερχόμενη δικτυακή πρόσβαση όπου μπορείτε.
+* **Τα tokens εκδίδονται μία φορά.** Ένα εγκεκριμένο αίτημα δεσμεύεται και διαγράφεται σε ένα ατομικό βήμα, οπότε από δύο ταυτόχρονα αιτήματα polling μόνο το ένα λαμβάνει tokens. Η δέσμευση γίνεται μετά το [`beforeTokenIssuance`](/docs/plugins/oauth-provider/tokens#refuse-token-issuance), οπότε μια άρνηση εκεί διατηρεί το αίτημα εγκεκριμένο. Ταυτόχρονα αιτήματα polling μπορεί το καθένα να φτάσει σε αυτό το hook πριν ένα από αυτά κερδίσει τη δέσμευση, οπότε ένα hook με παρενέργειες μπορεί να εκτελεστεί περισσότερες από μία φορές για μία έγκριση. Το `auth_req_id` αποθηκεύεται σε μορφή hash.
+* **Μόνο μια ενεργή συνεδρία μπορεί να αποφασίσει.** Οι σελίδες του ίδιου του παρόχου επιβεβαιώνουν τη συνεδρία που εγκρίνει στον χώρο αποθήκευσης συνεδριών πριν καταγράψουν μια έγκριση, καθώς και πριν καταγράψουν μια απόρριψη από τη σελίδα συναίνεσης. Με το `session.cookieCache`, μια συνεδρία που ανακαλέσατε μπορεί ακόμη να εξυπηρετείται από την cache μέχρι να λήξει. Αυτή η συνεδρία δεν μπορεί να εγκρίνει ή να απορρίψει ένα αίτημα, και ο χρήστης στέλνεται στη σελίδα αποτελέσματος με σφάλμα. Το αίτημα παραμένει σε αναμονή, και ο χρήστης μπορεί να αποφασίσει ξανά αφού συνδεθεί. Το `completeCibaRequest` δεν χρησιμοποιεί συνεδρίες, οπότε αυτός ο έλεγχος ανήκει στον διακομιστή σας.
+
+## Τρέχοντες περιορισμοί \[#current-limitations]
+
+* Η παράδοση push δεν υποστηρίζεται.
+* Υποστηρίζεται μόνο το `login_hint`· τα `id_token_hint` και `login_hint_token` απορρίπτονται με `invalid_request`.
+* Τα `user_code` και τα υπογεγραμμένα αιτήματα ελέγχου ταυτότητας δεν υποστηρίζονται.
+* Τα refresh tokens δεν αποθηκεύουν authorization details ή actor, οπότε ένα αίτημα με οποιοδήποτε από τα δύο δεν λαμβάνει refresh token. Ένα access token με authorization details δεν μπορεί να ανταλλαχθεί.
+* Μόνο το `/oauth2/bc-authorize` δέχεται authorization details.
+* Δεν υπάρχει API που να παραθέτει τα αιτήματα ενός χρήστη που είναι σε αναμονή. Για να τα εμφανίσετε στην εφαρμογή σας, κρατήστε τα `requestId` που λαμβάνει το `sendNotification`.
+* Δεν υπάρχει όριο αιτημάτων ανά χρήστη· το όριο ισχύει ανά διεύθυνση IP.

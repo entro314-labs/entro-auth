@@ -1,0 +1,470 @@
+---
+icon: pluginsAPIKey
+title: Κλειδί API
+description: Το plugin API Key για το Entro Auth.
+---
+
+Το plugin API Key σας επιτρέπει να δημιουργείτε και να διαχειρίζεστε κλειδιά API για την εφαρμογή σας. Παρέχει έναν τρόπο ελέγχου ταυτότητας και εξουσιοδότησης αιτημάτων API, μέσω επαλήθευσης των κλειδιών API.
+
+## Χαρακτηριστικά \[#features]
+
+* Δημιουργία, διαχείριση και επαλήθευση κλειδιών API
+* [Ενσωματωμένο όριο αιτημάτων (rate limiting)](/docs/plugins/api-key/advanced#rate-limiting)
+* [Προσαρμοσμένοι χρόνοι λήξης, υπόλοιπο χρήσεων και μηχανισμοί αναπλήρωσης](/docs/plugins/api-key/advanced#remaining-refill-and-expiration)
+* [Μεταδεδομένα (metadata) για κλειδιά API](/docs/plugins/api-key/advanced#metadata)
+* Προσαρμοσμένο πρόθεμα (prefix)
+* [Συνεδρίες από κλειδιά API](/docs/plugins/api-key/advanced#sessions-from-api-keys)
+* [Υποστήριξη δευτερεύουσας αποθήκευσης (secondary storage)](/docs/plugins/api-key/advanced#storage-modes) για αναζητήσεις κλειδιών API υψηλής απόδοσης
+* [Πολλαπλές διαμορφώσεις](/docs/plugins/api-key/advanced#multiple-configurations) για διαφορετικούς τύπους κλειδιών API
+* [Κλειδιά API που ανήκουν σε οργανισμό](/docs/plugins/api-key/advanced#organization-owned-api-keys), εκτός από τα κλειδιά που ανήκουν σε χρήστη
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Εγκατάσταση του plugin \[#install-the-plugin]
+
+    ```package-install
+    @entro314labs/entro-auth-api-key
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον διακομιστή \[#add-plugin-to-the-server]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { apiKey } from "@entro314labs/entro-auth-api-key" // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            apiKey() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations της βάσης δεδομένων \[#migrate-the-database]
+
+    Εκτελέστε το migration ή δημιουργήστε το σχήμα, για να προστεθούν τα απαραίτητα πεδία και οι πίνακες στη βάση δεδομένων.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τα πεδία χειροκίνητα, δείτε την ενότητα [Σχήμα](/docs/plugins/api-key/reference#schema).
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin του client \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { apiKeyClient } from "@entro314labs/entro-auth-api-key/client"  // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            apiKeyClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+Δείτε τις [επιλογές του plugin API Key](/docs/plugins/api-key/reference#api-key-plugin-options).
+
+### Δημιουργία κλειδιού API \[#create-an-api-key]
+
+<APIMethod path="/api-key/create" method="POST" serverOnlyNote="Αν δημιουργείτε κλειδί API στον διακομιστή χωρίς πρόσβαση σε κεφαλίδες, πρέπει να περάσετε την ιδιότητα `userId` (για κλειδιά που ανήκουν σε χρήστη). Για κλειδιά που ανήκουν σε οργανισμό, περάστε το `organizationId` μαζί με ένα `userId` που έχει δικαίωμα δημιουργίας κλειδιών σε αυτόν τον οργανισμό." clientOnlyNote="Για πιο εξειδικευμένες ρυθμίσεις του κλειδιού API, χρησιμοποιήστε τη μέθοδο του διακομιστή.">
+  ```ts
+  type createApiKey = {
+      /**
+       * The configuration ID to use. If not provided, the default configuration is used.
+       */
+      configId?: string
+      /**
+       * Name of the Api Key.
+       */
+      name?: string = 'project-api-key'
+      /**
+       * Expiration time of the Api Key in seconds.
+       */
+      expiresIn?: number = 60 * 60 * 24 * 7
+      /**
+       * User Id of the user that the Api Key belongs to. server-only.
+       * Required for user-owned keys when not using session headers.
+       * @serverOnly
+       */
+      userId?: string = "user-id"
+      /**
+       * Organization Id that the Api Key belongs to. 
+       * Required for organization-owned keys (when config has `references: "organization"`).
+       */
+      organizationId?: string = "org-id"
+      /**
+       * Prefix of the Api Key.
+       */
+      prefix?: string = 'project-api-key'
+      /**
+       * Remaining number of requests. server-only.
+       * @serverOnly
+       */
+      remaining?: number = 100
+      /**
+       * Metadata of the Api Key.
+       */
+      metadata?: any | null = { someKey: 'someValue' }
+      /**
+       * Amount to refill the remaining count of the Api Key. server-only.
+       * @serverOnly
+       */
+      refillAmount?: number = 100
+      /**
+       * Interval to refill the Api Key in milliseconds. server-only.
+       * @serverOnly
+       */
+      refillInterval?: number = 1000
+      /**
+       * The duration in milliseconds where each request is counted. Once the `maxRequests` is reached, the request will be rejected until the `timeWindow` has passed, at which point the `timeWindow` will be reset. server-only.
+       * @serverOnly
+       */
+      rateLimitTimeWindow?: number = 1000
+      /**
+       * Maximum amount of requests allowed within a window. Once the `maxRequests` is reached, the request will be rejected until the `timeWindow` has passed, at which point the `timeWindow` will be reset. server-only.
+       * @serverOnly
+       */
+      rateLimitMax?: number = 100
+      /**
+       * Whether the key has rate limiting enabled. server-only.
+       * @serverOnly
+       */
+      rateLimitEnabled?: boolean = true
+      /**
+       * Permissions of the Api Key.
+       * @serverOnly
+       */
+      permissions?: Record<string, string[]>
+  }
+  ```
+</APIMethod>
+
+<Callout>Ένα κλειδί API μπορεί να ανήκει είτε σε χρήστη είτε σε οργανισμό, ανάλογα με τη ρύθμιση `references` της διαμόρφωσης.</Callout>
+
+#### Αποτέλεσμα \[#result]
+
+Επιστρέφει το αντικείμενο `ApiKey`, το οποίο περιλαμβάνει την τιμή `key` που θα χρησιμοποιήσετε.
+Σε περίπτωση αποτυχίας, εγείρεται `APIError`.
+
+***
+
+### Επαλήθευση κλειδιού API \[#verify-an-api-key]
+
+<APIMethod path="/api-key/verify" method="POST" isServerOnly>
+  ```ts
+  const permissions = { // Permissions to check are optional.
+    projects: ["read", "read-write"],
+  }
+
+  type verifyApiKey = {
+      /**
+       * Configuration ID to scope verification to. When omitted, the key is validated against its own configuration.
+       */
+      configId?: string
+      /**
+       * The key to verify.
+       */
+      key: string = "your_api_key_here"
+      /**
+       * The permissions to verify. Optional.
+       */
+      permissions?: Record<string, string[]>
+  }
+  ```
+</APIMethod>
+
+#### Αποτέλεσμα \[#result-1]
+
+```ts
+type Result = {
+  valid: boolean;
+  error: { message: string; code: string } | null;
+  key: Omit<ApiKey, "key"> | null;
+};
+```
+
+***
+
+### Ανάκτηση κλειδιού API \[#get-an-api-key]
+
+<APIMethod path="/api-key/get" method="GET" requireSession>
+  ```ts
+  type getApiKey = {
+      /**
+       * The configuration ID to use for the API key lookup. If not provided, the default configuration is used.
+       */
+      configId?: string
+      /**
+       * The id of the Api Key.
+       */
+      id: string = "some-api-key-id"
+  }
+  ```
+</APIMethod>
+
+#### Αποτέλεσμα \[#result-2]
+
+Λαμβάνετε όλα τα στοιχεία του κλειδιού API, εκτός από την ίδια την τιμή `key`.
+Σε περίπτωση αποτυχίας, εγείρεται `APIError`.
+
+```ts
+type Result = Omit<ApiKey, "key">;
+```
+
+***
+
+### Ενημέρωση κλειδιού API \[#update-an-api-key]
+
+<APIMethod path="/api-key/update" method="POST">
+  ```ts
+  type updateApiKey = {
+      /**
+       * The configuration ID to use for the API key lookup. If not provided, the default configuration is used.
+       */
+      configId?: string
+      /**
+       * The id of the Api Key to update.
+       */
+      keyId: string = "some-api-key-id"
+      /**
+       * The id of the user which the api key belongs to. server-only.
+       * @serverOnly
+       */
+      userId?: string = "some-user-id"
+      /**
+       * The name of the key.
+       */
+      name?: string = "some-api-key-name"
+      /**
+       * Whether the Api Key is enabled or not. server-only.
+       * @serverOnly
+       */
+      enabled?: boolean = true
+      /**
+       * The number of remaining requests. server-only.
+       * @serverOnly
+       */
+      remaining?: number = 100
+      /**
+       * The refill amount. server-only.
+       * @serverOnly
+       */
+      refillAmount?: number = 100
+      /**
+       * The refill interval in milliseconds. server-only.
+       * @serverOnly
+       */
+      refillInterval?: number = 1000
+      /**
+       * The metadata of the Api Key. server-only.
+       * @serverOnly
+       */
+      metadata?: any | null = { "key": "value" }
+      /**
+       * Expiration time of the Api Key in seconds. server-only.
+       * @serverOnly
+       */
+      expiresIn?: number = 60 * 60 * 24 * 7
+      /**
+       * Whether the key has rate limiting enabled. server-only.
+       * @serverOnly
+       */
+      rateLimitEnabled?: boolean = true
+      /**
+       * The duration in milliseconds where each request is counted. server-only.
+       * @serverOnly
+       */
+      rateLimitTimeWindow?: number = 1000
+      /**
+       * Maximum amount of requests allowed within a window. Once the `maxRequests` is reached, the request will be rejected until the `timeWindow` has passed, at which point the `timeWindow` will be reset. server-only.
+       * @serverOnly
+       */
+      rateLimitMax?: number = 100
+      /**
+       * Update the permissions on the API Key. server-only.
+       * @serverOnly
+       */
+      permissions?: Record<string, string[]>
+  }
+  ```
+</APIMethod>
+
+#### Αποτέλεσμα \[#result-3]
+
+Σε περίπτωση αποτυχίας, εγείρεται `APIError`.
+Διαφορετικά, λαμβάνετε τα στοιχεία του κλειδιού API, εκτός από την ίδια την τιμή `key`.
+
+***
+
+### Διαγραφή κλειδιού API \[#delete-an-api-key]
+
+<APIMethod path="/api-key/delete" method="POST" requireSession note="Αυτό το endpoint διαγράφει το κλειδί API από τη σκοπιά του χρήστη: ελέγχει αν το ID του χρήστη αντιστοιχεί στον κάτοχο του κλειδιού πριν το διαγράψει. Αν θέλετε να διαγράψετε ένα κλειδί χωρίς αυτούς τους ελέγχους, σας προτείνουμε να τροποποιήσετε απευθείας τη βάση δεδομένων σας μέσω ενός ORM.">
+  ```ts
+  type deleteApiKey = {
+      /**
+       * The configuration ID to use for the API key lookup. If not provided, the default configuration is used.
+       */
+      configId?: string
+      /**
+       * The id of the Api Key to delete.
+       */
+      keyId: string = "some-api-key-id"
+  }
+  ```
+</APIMethod>
+
+#### Αποτέλεσμα \[#result-4]
+
+Σε περίπτωση αποτυχίας, εγείρεται `APIError`.
+Διαφορετικά, λαμβάνετε:
+
+```ts
+type Result = {
+  success: boolean;
+};
+```
+
+***
+
+### Λίστα κλειδιών API \[#list-api-keys]
+
+<APIMethod path="/api-key/list" method="GET" requireSession>
+  ```ts
+  type listApiKeys = {
+      /**
+       * Filter by configuration ID. If not provided, returns keys from all configurations.
+       */
+      configId?: string
+      /**
+       * Organization ID to list keys for. If provided, returns organization-owned keys.
+       * If not provided, returns user-owned keys for the current session user.
+       */
+      organizationId?: string
+      /**
+       * The number of API keys to return.
+       */
+      limit?: number
+      /**
+       * The offset to start from (for pagination).
+       */
+      offset?: number
+      /**
+       * The field to sort by (e.g., "createdAt", "name", "expiresAt").
+       */
+      sortBy?: string
+      /**
+       * The direction to sort by.
+       */
+      sortDirection?: "asc" | "desc"
+  }
+  ```
+</APIMethod>
+
+#### Αποτέλεσμα \[#result-5]
+
+Σε περίπτωση αποτυχίας, εγείρεται `APIError`.
+Διαφορετικά, λαμβάνετε μια απόκριση με σελιδοποίηση:
+
+```ts
+type Result = {
+  apiKeys: Omit<ApiKey, "key">[];
+  total: number;
+  limit?: number;
+  offset?: number;
+};
+```
+
+#### Παραδείγματα σελιδοποίησης \[#pagination-examples]
+
+```ts
+// Get first 10 API keys for the current user
+const result = await authClient.apiKey.list({
+  query: { limit: 10 }
+});
+
+// Get second page (10 items per page)
+const page2 = await authClient.apiKey.list({
+  query: { limit: 10, offset: 10 }
+});
+
+// Sort by creation date (newest first)
+const sorted = await authClient.apiKey.list({
+  query: { sortBy: "createdAt", sortDirection: "desc" }
+});
+
+// Combined pagination and sorting
+const combined = await authClient.apiKey.list({
+  query: { 
+    limit: 20, 
+    offset: 0, 
+    sortBy: "name", 
+    sortDirection: "asc" 
+  }
+});
+
+// List organization-owned keys
+const orgKeys = await authClient.apiKey.list({
+  query: { organizationId: "org_123" }
+});
+
+// List organization keys with specific config
+const orgPublicKeys = await authClient.apiKey.list({
+  query: { 
+    organizationId: "org_123",
+    configId: "public" 
+  }
+});
+```
+
+***
+
+### Διαγραφή όλων των κλειδιών API που έχουν λήξει \[#delete-all-expired-api-keys]
+
+Αυτή η συνάρτηση διαγράφει όλα τα κλειδιά API των οποίων η ημερομηνία λήξης έχει παρέλθει.
+
+<APIMethod path="/api-key/delete-all-expired-api-keys" method="POST" isServerOnly>
+  ```ts
+  type deleteAllExpiredApiKeys = {
+  }
+  ```
+</APIMethod>
+
+<Callout>
+  Τα κλειδιά API που έχουν λήξει διαγράφονται αυτόματα κάθε φορά που καλείται
+  οποιοδήποτε endpoint του plugin apiKey. Η διαγραφή αυτή εκτελείται το πολύ μία φορά
+  ανά 10 δευτερόλεπτα, ώστε να αποφεύγονται οι πολλαπλές κλήσεις στη βάση δεδομένων.
+</Callout>
+
+## Επόμενα βήματα \[#next-steps]
+
+<Cards>
+  <Card href="/docs/plugins/api-key/advanced" title="Προχωρημένες λειτουργίες">
+    Συνεδρίες, πολλαπλές διαμορφώσεις, κλειδιά οργανισμών, αποθήκευση, όριο αιτημάτων και άλλα.
+  </Card>
+
+  <Card href="/docs/plugins/api-key/reference" title="Αναφορά">
+    Επιλογές του plugin, δικαιώματα και σχήμα.
+  </Card>
+</Cards>

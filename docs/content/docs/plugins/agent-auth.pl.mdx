@@ -1,0 +1,536 @@
+---
+icon: pluginsAgentAuth
+sidebarBadge: "New"
+title: Agent Auth
+description: Tożsamość, rejestracja, wykrywanie i autoryzacja oparta na uprawnieniach (capabilities) dla agentów AI.
+---
+
+`AI Agents` `MCP` `Capabilities`
+
+<Callout type="warn">
+  Ta wtyczka implementuje standard, który jest wciąż intensywnie rozwijany. Nie jest jeszcze stabilna i może się w przyszłości zmienić. Ten fork ma własną kopię wtyczki w `packages/agent-auth`, przejętą z [better-auth/agent-auth](https://github.com/better-auth/agent-auth).
+</Callout>
+
+Wtyczka Agent Auth pozwala twojemu serwerowi Entro Auth działać jako **dostawca Agent Auth**. To serwerowa implementacja [Agent Auth Protocol](https://agentauthprotocol.com).
+
+Daje agentom AI standardowy sposób na wykrycie twojej usługi, zarejestrowanie się, poproszenie o zatwierdzenie i wykonywanie uprawnień (capabilities) o ograniczonym zakresie za pomocą krótkotrwałych, podpisanych tokenów JWT. Zawiera adaptery dla **OpenAPI** i **MCP**, więc istniejące REST API lub serwer MCP możesz zamienić w usługę obsługującą Agent Auth bez ręcznego pisania uprawnień.
+
+## Funkcje \[#features]
+
+* **Adapter OpenAPI**: wyprowadza uprawnienia, schematy wejścia i wyjścia oraz pośredniczący handler `onExecute` bezpośrednio ze specyfikacji OpenAPI 3.x
+* **Adapter MCP**: udostępnia Agent Auth jako narzędzia MCP, dzięki czemu każdy agent AI zgodny z MCP może wykrywać twoje uprawnienia i je wywoływać
+* Dokument discovery pod `/.well-known/agent-configuration`
+* Wyświetlanie listy uprawnień, ich opisów i wykonywanie (opcjonalne adresy URL `location` dla poszczególnych uprawnień)
+* Tryb delegowany i autonomiczny agentów
+* Przepływy zatwierdzania przez autoryzację urządzenia i CIBA
+* Krótkotrwałe, podpisane tokeny JWT z ochroną przed powtórzeniem (replay)
+* Hooki audytu i zdarzeń dla zatwierdzeń, grantów i wykonań
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj pakiety \[#install-the-packages]
+
+    ```package-install
+    @entro314labs/entro-auth-agent-auth
+    ```
+
+    Pakiety klienta i CLI (opcjonalnie):
+
+    ```bash
+    npm install @entro314labs/entro-auth-agent @entro314labs/entro-auth-agent-cli
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    Zacznij od zdefiniowania uprawnień, które udostępnia twoja usługa, oraz handlera `onExecute`, który wykonuje działanie dla uwierzytelnionego agenta.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { agentAuth } from "@entro314labs/entro-auth-agent-auth"; // [!code highlight]
+
+    export const auth = entroAuth({
+      plugins: [
+        agentAuth({ // [!code highlight]
+          providerName: "Acme", // [!code highlight]
+          providerDescription: "Acme project and deployment APIs for AI agents.", // [!code highlight]
+          modes: ["delegated", "autonomous"], // [!code highlight]
+          capabilities: [ // [!code highlight]
+            { // [!code highlight]
+              name: "deploy_project", // [!code highlight]
+              description: "Deploy a project to production.", // [!code highlight]
+              input: { // [!code highlight]
+                type: "object", // [!code highlight]
+                properties: { // [!code highlight]
+                  projectId: { type: "string" }, // [!code highlight]
+                }, // [!code highlight]
+                required: ["projectId"], // [!code highlight]
+              }, // [!code highlight]
+            }, // [!code highlight]
+            { // [!code highlight]
+              name: "list_projects", // [!code highlight]
+              description: "List projects the current user can access.", // [!code highlight]
+            }, // [!code highlight]
+          ], // [!code highlight]
+          async onExecute({ capability, arguments: args, agentSession }) { // [!code highlight] 
+            switch (capability) { // [!code highlight]
+              case "list_projects": // [!code highlight]  
+                return [{ id: "proj_123", name: "marketing-site" }]; // [!code highlight]
+              case "deploy_project": // [!code highlight]
+                return { // [!code highlight]
+                  ok: true, // [!code highlight]
+                  projectId: args?.projectId, // [!code highlight]
+                  requestedBy: agentSession.user.id, // [!code highlight]   
+                }; // [!code highlight]
+              default: // [!code highlight]
+                throw new Error(`Unsupported capability: ${capability}`); // [!code highlight]
+            } // [!code highlight]
+          }, // [!code highlight]
+        }), // [!code highlight]
+      ], // [!code highlight]
+    }); // [!code highlight]
+    ```
+  </Step>
+
+  <Step>
+    ### Udostępnij dokument discovery \[#expose-the-discovery-document]
+
+    Wtyczka udostępnia `auth.api.getAgentConfiguration()`, ale sam dokument musisz wystawić z katalogu głównego aplikacji pod `/.well-known/agent-configuration`.
+
+    ```ts title="app/.well-known/agent-configuration/route.ts"
+    import { auth } from "@/lib/auth";
+    import { NextResponse } from "next/server";
+
+    export async function GET() {
+      const configuration = await auth.api.getAgentConfiguration();
+      return NextResponse.json(configuration);
+    }
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację albo wygeneruj schemat, aby dodać tabele agentów, hostów, grantów i zatwierdzeń.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step>
+    ### Opcjonalnie: dodaj wtyczkę klienta Entro Auth \[#optional-add-the-entro-auth-client-plugin]
+
+    Jeśli chcesz mieć bezpieczny typowo dostęp do endpointów wtyczki z klienta Entro Auth, dodaj również wtyczkę klienta.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { agentAuthClient } from "@entro314labs/entro-auth-agent-auth/client"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+      plugins: [
+        agentAuthClient(), // [!code highlight]
+      ],
+    });
+    ```
+  </Step>
+</Steps>
+
+## Jak to działa \[#how-it-works]
+
+Przepływ Agent Auth wygląda zwykle tak:
+
+1. Agent wykrywa twojego dostawcę przez `/.well-known/agent-configuration`
+2. Agent pobiera listę uprawnień i decyduje, czego potrzebuje
+3. Agent rejestruje się na twoim serwerze i prosi o granty uprawnień
+4. Twój użytkownik zatwierdza żądanie przez autoryzację urządzenia lub CIBA
+5. Agent podpisuje krótkotrwałe tokeny JWT (z `aud` zgodnym z wywoływanym adresem URL) i wywołuje każde przyznane uprawnienie pod **`default_location`** albo pod własnym **`location`** tego uprawnienia, jeśli je ustawisz
+
+## Wykrywanie \[#discovery]
+
+Dokument discovery mówi agentom, jak komunikować się z twoim serwerem. Wtyczka umieszcza w nim metadane dostawcy, obsługiwane tryby, metody zatwierdzania, bezwzględne adresy URL endpointów oraz pole **`default_location`**.
+
+Pola ważne przy wykonywaniu:
+
+* **`issuer`**: base URL dostawcy (`baseURL` Entro Auth).
+* **`endpoints`**: bezwzględne adresy URL każdej trasy (na przykład `execute` wskazuje na `POST /capability/execute` pod tym base URL).
+* **`default_location`**: pełny adres URL domyślnego endpointu wykonania. Zawsze jest równy `endpoints.execute`. Agenci używają go jako **`aud`** tokenu JWT, gdy uprawnienie nie definiuje własnego adresu URL, oraz jako adresu URL żądania dla takich uprawnień.
+
+Udostępnij go z katalogu głównego aplikacji:
+
+```ts title="app/.well-known/agent-configuration/route.ts"
+import { auth } from "@/lib/auth";
+import { NextResponse } from "next/server";
+
+export async function GET() {
+  const configuration = await auth.api.getAgentConfiguration();
+  return NextResponse.json(configuration);
+}
+```
+
+<Callout>
+  Trasa discovery powinna znajdować się pod `/.well-known/agent-configuration`, nawet jeśli base path Entro Auth to `/api/auth`.
+</Callout>
+
+## Adapter OpenAPI \[#openapi-adapter]
+
+Jeśli twoja usługa ma już specyfikację OpenAPI, w kilku linijkach zamienisz całe API w dostawcę Agent Auth. **`createFromOpenAPI`** odczytuje specyfikację i tworzy wszystko, czego potrzebuje wtyczka: uprawnienia (jedno na każde `operationId`), schematy JSON wejścia i wyjścia, pośredniczący handler **`onExecute`** oraz opcjonalnie **`providerName`** / **`providerDescription`** z `info`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { agentAuth } from "@entro314labs/entro-auth-agent-auth";
+import { createFromOpenAPI } from "@entro314labs/entro-auth-agent-auth/openapi";
+
+const spec = await fetch("https://api.example.com/openapi.json").then((r) =>
+  r.json(),
+);
+
+export const auth = entroAuth({
+  plugins: [
+    agentAuth({
+      ...createFromOpenAPI(spec, {
+        baseUrl: "https://api.example.com",
+      }),
+    }),
+  ],
+});
+```
+
+To wszystko. Każda operacja ze specyfikacji, która ma `operationId`, staje się uprawnieniem o nazwie równej temu identyfikatorowi. Parametry ścieżki, zapytania i nagłówków oraz treść żądania JSON są łączone w jeden schemat `input`, a treść odpowiedzi 200/201 staje się `output`.
+
+### Uwierzytelnianie w docelowym API \[#upstream-authentication]
+
+Handler pośredniczący wywołuje twoje docelowe API w imieniu agenta. Użyj **`resolveHeaders`**, aby dodać dane uwierzytelniające, których potrzebuje każde żądanie (na przykład wewnętrzny token usługi albo token dostępu użytkownika pobrany na podstawie `agentSession`).
+
+```ts title="auth.ts"
+createFromOpenAPI(spec, {
+  baseUrl: "https://api.example.com",
+  async resolveHeaders({ agentSession }) {
+    const token = await getAccessToken(agentSession.user.id);
+    return { Authorization: `Bearer ${token}` };
+  },
+});
+```
+
+### Domyślne uprawnienia hostów \[#default-host-capabilities]
+
+Określ, które uprawnienia są automatycznie przyznawane nowym hostom. Możesz przekazać `true` (wszystkie), pojedynczą metodę HTTP jako ciąg znaków, tablicę metod albo callback, który otrzymuje pełny kontekst wykonania.
+
+```ts title="auth.ts"
+createFromOpenAPI(spec, {
+  baseUrl: "https://api.example.com",
+  defaultHostCapabilities: ["GET", "HEAD"],
+});
+```
+
+### Siła zatwierdzenia dla metod \[#approval-strength-per-method]
+
+Przypisz metodom HTTP **`approvalStrength`**, aby operacje zmieniające dane wymagały silniejszej weryfikacji użytkownika (na przykład WebAuthn), a odczyty korzystały ze zwykłej sesji.
+
+```ts title="auth.ts"
+createFromOpenAPI(spec, {
+  baseUrl: "https://api.example.com",
+  approvalStrength: {
+    GET: "session",
+    POST: "webauthn",
+    PUT: "webauthn",
+    DELETE: "webauthn",
+  },
+});
+```
+
+### `location` dla poszczególnych uprawnień \[#per-capability-location]
+
+Gdy ustawisz **`location`**, każde wyprowadzone uprawnienie otrzyma ten adres URL. Agenci wywołują go bezpośrednio (z tokenem JWT agenta) zamiast przez domyślny endpoint wykonania. Przydaje się to, gdy agent ma trafiać pod prawdziwy adres URL API, a sesję chcesz obsłużyć we własnym middleware, zamiast pośredniczyć przez `onExecute`.
+
+```ts title="auth.ts"
+createFromOpenAPI(spec, {
+  baseUrl: "https://api.example.com",
+  location: "https://api.example.com/agent/execute",
+});
+```
+
+### Używanie poszczególnych elementów osobno \[#using-the-pieces-individually]
+
+Jeśli potrzebujesz tylko części tego procesu, adapter eksportuje też funkcje pomocnicze niższego poziomu:
+
+* **`fromOpenAPI(spec)`**: zwraca tylko `Capability[]` (bez handlera i bez uprawnień hostów).
+* **`createOpenAPIHandler(spec, opts)`**: zwraca tylko pośredniczący handler `onExecute`, więc możesz go połączyć z ręcznie napisanymi uprawnieniami albo samodzielnie przefiltrować specyfikację.
+
+```ts title="auth.ts"
+import {
+  fromOpenAPI,
+  createOpenAPIHandler,
+} from "@entro314labs/entro-auth-agent-auth/openapi";
+
+const capabilities = fromOpenAPI(spec);
+const onExecute = createOpenAPIHandler(spec, {
+  baseUrl: "https://api.example.com",
+});
+
+agentAuth({ capabilities, onExecute });
+```
+
+## Uprawnienia \[#capabilities]
+
+Uprawnienia (capabilities) to kontrakt między twoją aplikacją a agentem. Każde uprawnienie ma nazwę, opis i opcjonalnie definicję `input` w postaci schematu JSON.
+
+Domyślnie agenci wywołują **`default_location`** z dokumentu discovery (adres URL wykonania), a wtyczka uruchamia **`onExecute`**. Jeśli ustawisz **`location`** dla uprawnienia, agenci wywołują zamiast tego ten bezwzględny adres URL, na przykład istniejącą trasę REST, i **`onExecute` nie jest używany** dla tych żądań. Sesję agenta rozpoznajesz wtedy za pomocą opisanych niżej funkcji pomocniczych, a handler implementujesz samodzielnie.
+
+Za pomocą uprawnień udostępniaj wąskie działania, które da się przejrzeć, zamiast szerokiego dostępu do API.
+
+### Definiowanie uprawnień \[#define-capabilities]
+
+```ts title="auth.ts"
+agentAuth({
+  capabilities: [
+    {
+      name: "create_issue",
+      description: "Create an issue in the current workspace.",
+      input: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          body: { type: "string" },
+        },
+        required: ["title"],
+      },
+    },
+  ],
+});
+```
+
+Opcjonalne **`location`**: agenci wywołują ten adres URL z tokenem JWT agenta zamiast domyślnego adresu URL wykonania:
+
+```ts title="auth.ts"
+{
+  name: "create_issue",
+  description: "Create an issue in the current workspace.",
+  location: "https://api.example.com/v1/issues",
+}
+```
+
+### Domyślne wykonanie a własne `location` \[#default-execute-vs-custom-location]
+
+* **Bez `location`**: agenci wysyłają `POST` na **`default_location`** (`endpoints.execute`) z `{ capability, arguments }`. Gdy wtyczka zweryfikuje token JWT i grant, uruchamia **`onExecute`**.
+* **Z `location`**: agenci wywołują ten adres URL (twój handler REST, inną usługę, adres URL operacji OpenAPI itp.). **`onExecute` nie jest uruchamiany** dla takiego wywołania. Rozpoznaj **`agentSession`** w swoim handlerze za pomocą opisanych niżej funkcji pomocniczych, a następnie egzekwuj granty i własną logikę biznesową.
+
+### Sesja agenta poza `onExecute` \[#agent-session-outside-onexecute]
+
+Przy własnych trasach **`location`** (lub dowolnym handlerze innym niż execute) agent nadal wysyła nagłówek **`Authorization: Bearer`** z tokenem JWT agenta. Niezależnie od frameworka weź przychodzące **`Headers`** (np. **`request.headers`** lub odpowiednik w twoim środowisku uruchomieniowym) i przekaż je dalej. Ścieżka weryfikacji jest taka sama: podpis, **`aud`**, ochrona przed powtórzeniem (**`jti`**), wygaśnięcie i (jeśli występują) claimy wiążące token z żądaniem.
+
+**`auth.api.getAgentSession({ headers })`** wykonuje ten przepływ w obrębie procesu i zwraca **`AgentSession`** albo **`null`**. **`verifyAgentRequest(request, auth)`** robi to samo, przekazując nagłówki **`Request`** do **`GET /agent/session`** przez **`auth.handler`**. Wybierz to, co lepiej pasuje do twojego kodu: nie ma tu podziału na Hono i Next, jest tylko „nagłówki na wejściu, sesja na wyjściu”.
+
+```ts title="api/issues/route.ts"
+import { auth } from "@/lib/auth";
+
+export async function POST(request: Request) {
+  const agentSession = await auth.api.getAgentSession({
+    headers: request.headers,
+  });
+  if (!agentSession) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+  // Check grants, enforce constraints, run your handler…
+}
+```
+
+```ts
+// Equivalent when you already have `Request` + `auth` and prefer a helper:
+import { verifyAgentRequest } from "@entro314labs/entro-auth-agent-auth";
+const agentSession = await verifyAgentRequest(request, auth);
+```
+
+**Sprawdzanie grantów i danych wejściowych**
+
+Gdy masz już **`agentSession`**, sprawdź **`agentSession.agent.capabilityGrants`**. Są to **aktywne** granty z bazy danych w **części wspólnej** z claimem **`capabilities`** tokenu JWT (tak samo jak przy execute). Upewnij się, że dla uprawnienia, które implementuje ta trasa, istnieje pasujący grant:
+
+```ts
+const CAP = "create_issue";
+const allowed = agentSession.agent.capabilityGrants.some(
+  (g) => g.capability === CAP && g.status === "active",
+);
+if (!allowed) {
+  return new Response("Forbidden", { status: 403 });
+}
+```
+
+Jeśli ten grant ma **`constraints`**, zweryfikuj treść żądania lub zapytanie tak samo, jak zrobiłby to **`POST /capability/execute`**. W przeciwnym razie klient mógłby obejść ograniczenia, wywołując twój własny adres URL. Wtyczka nie uruchamia ponownie funkcji execute sprawdzających ograniczenia na dowolnych trasach: ta logika należy do twojego handlera (albo wywołaj wspólny kod wydzielony ze ścieżki **`onExecute`**).
+
+**Co znajdziesz w sesji**
+
+* **`agentSession.user`**: użytkownik ustalony dla agenta (użytkownik hosta w trybie delegowanym albo wynik **`resolveAutonomousUser`**).
+* **`agentSession.agent`**: identyfikator, nazwa, tryb, **`capabilityGrants`**, identyfikator hosta, metadane.
+* **`agentSession.host`**: rekord hosta, gdy agent jest powiązany z hostem.
+
+Typy są eksportowane z **`@entro314labs/entro-auth-agent-auth`** (na przykład **`AgentSession`**).
+
+### Odbiorca (audience) JWT (`aud`) \[#jwt-audience-aud]
+
+**`aud`** tokenu JWT musi odpowiadać temu, czego serwer oczekuje dla wywoływanego adresu URL:
+
+* **Bez `location` dla uprawnienia**: użyj **`default_location`** / **`endpoints.execute`** albo wartości issuera lub base URL, które wtyczka już akceptuje.
+* **Z `location`**: **`aud`** powinien być tym samym bezwzględnym adresem URL. `GET /capability/list` zawiera `location`, jeśli je ustawiono. Nieprawidłowe wartości `location` w konfiguracji powodują błąd przy uruchamianiu.
+
+**Jedno uprawnienie w tokenie JWT**: jeśli `capabilities` zawiera dokładnie jeden identyfikator, **`aud`** może być równy `location` tego uprawnienia, o ile je ustawiono.
+
+**Kilka uprawnień w tokenie JWT**: wartości **`location`** poszczególnych uprawnień nie są akceptowane jako **`aud`**. Użyj zamiast tego issuera, base path albo domyślnego endpointu wykonania.
+
+Za odwrotnym proxy ustaw **`trustProxy`**, jeśli **`Host`** / **`X-Forwarded-Proto`** mają być zgodne z walidacją **`aud`**.
+
+### Filtrowanie widocznych uprawnień \[#filter-visible-capabilities]
+
+Użyj `resolveCapabilities`, aby pokazywać różnym wywołującym różne zestawy uprawnień, na przykład uprawnienia zależne od planu, od użytkownika albo od organizacji.
+
+### `onExecute` \[#onexecute]
+
+Uruchamiany dla uprawnień, które używają **domyślnego adresu URL wykonania** (bez **`location`** dla uprawnienia). Wtyczka weryfikuje token JWT (łącznie z **`aud`**), dołącza **`agentSession`**, sprawdza grant, a następnie wywołuje **`onExecute`**. Uprawnienia z własnym **`location`** nigdy nie trafiają na tę ścieżkę: obsługujesz je we własnej trasie za pomocą opisanych wyżej funkcji pomocniczych do sesji.
+
+```ts title="auth.ts"
+agentAuth({
+  capabilities: [
+    {
+      name: "create_issue",
+      description: "Create an issue in the current workspace.",
+    },
+  ],
+  async onExecute({ capability, arguments: args, agentSession }) {
+    if (capability !== "create_issue") {
+      throw new Error("Unsupported capability");
+    }
+
+    return {
+      ok: true,
+      title: args?.title,
+      createdBy: agentSession.user.id,
+    };
+  },
+});
+```
+
+## Przepływy zatwierdzania \[#approval-flows]
+
+Wtyczka obsługuje dwie metody zatwierdzania:
+
+* `device_authorization` do zatwierdzania w przeglądarce za pomocą kodu użytkownika
+* `ciba` do przepływów zatwierdzania przez backchannel
+
+Domyślnie obie są włączone. Możesz je ograniczyć lub dostosować za pomocą `approvalMethods` i `resolveApprovalMethod`.
+
+```ts title="auth.ts"
+agentAuth({
+  approvalMethods: ["ciba", "device_authorization"],
+  resolveApprovalMethod: ({ preferredMethod, supportedMethods }) => {
+    if (preferredMethod && supportedMethods.includes(preferredMethod)) {
+      return preferredMethod;
+    }
+    return "device_authorization";
+  },
+  deviceAuthorizationPage: "/device/capabilities",
+});
+```
+
+<Callout type="warn">
+  Wtyczka nie renderuje za ciebie interfejsu zatwierdzania urządzenia. Twoja aplikacja musi udostępnić stronę wskazaną w `deviceAuthorizationPage`.
+</Callout>
+
+## Zdarzenia i audyt \[#events-and-auditing]
+
+Użyj `onEvent`, aby przechwytywać ważne zdarzenia cyklu życia, takie jak:
+
+* utworzenie i unieważnienie agenta
+* utworzenie i rejestracja hosta
+* prośby o uprawnienia i ich zatwierdzenia
+* wykonanie uprawnienia
+
+Ten hook dobrze nadaje się do zapisywania logów audytu albo zasilania potoków analityki.
+
+## Konfiguracja \[#configuration]
+
+Wtyczka Agent Auth ma wiele opcji. Zwykle zaczyna się od tych:
+
+export const agentAuthOptionsType = {
+  providerName: {
+    description: "Czytelna dla człowieka nazwa dostawcy zwracana w metadanych discovery.",
+    type: "string",
+    required: false,
+  },
+  providerDescription: {
+    description: "Opis zwracany w dokumencie discovery.",
+    type: "string",
+    required: false,
+  },
+  modes: {
+    description: 'Obsługiwane tryby agentów. Domyślnie `["delegated", "autonomous"]`.',
+    type: '("delegated" | "autonomous")[]',
+    required: false,
+  },
+  capabilities: {
+    description:
+      "Definicje uprawnień (`name`, `description`, opcjonalne `input`, opcjonalne bezwzględne `location`: jeśli je ustawisz, agenci wywołują ten adres URL zamiast `default_location`, a w swoim handlerze używasz funkcji pomocniczych do sesji).",
+    type: "Capability[]",
+    required: false,
+  },
+  onExecute: {
+    description:
+      "Handler uprawnień wywoływanych przez domyślny adres URL wykonania (`default_location`). Nie jest wywoływany, gdy agent używa własnego `location` uprawnienia.",
+    type: "function",
+    required: false,
+  },
+  requireAuthForCapabilities: {
+    description: "Wymaga tokenu JWT hosta lub agenta do wyświetlania listy i opisów uprawnień.",
+    type: "boolean",
+    required: false,
+  },
+  approvalMethods: {
+    description: 'Obsługiwane metody zatwierdzania. Domyślnie `["ciba", "device_authorization"]`.',
+    type: "string[]",
+    required: false,
+  },
+  resolveApprovalMethod: {
+    description: "Wybiera metodę zatwierdzania dla żądania.",
+    type: "function",
+    required: false,
+  },
+  deviceAuthorizationPage: {
+    description: "Ścieżka lub bezwzględny adres URL strony zatwierdzania urządzenia, którą widzi użytkownik.",
+    type: "string",
+    required: false,
+  },
+  defaultHostCapabilities: {
+    description: "Domyślne uprawnienia nadawane nowo utworzonym hostom.",
+    type: "string[] | function",
+    required: false,
+  },
+  allowDynamicHostRegistration: {
+    description: "Pozwala nieznanym hostom rejestrować się dynamicznie.",
+    type: "boolean | function",
+    required: false,
+  },
+  onEvent: {
+    description: "Callback dla zdarzeń audytu i cyklu życia.",
+    type: "function",
+    required: false,
+  },
+  trustProxy: {
+    description:
+      "Ufa nagłówkowi `X-Forwarded-Proto` podczas sprawdzania `aud` tokenu JWT względem hosta żądania (używaj za odwrotnym proxy). Domyślnie `false`.",
+    type: "boolean",
+    required: false,
+  },
+}
+
+<TypeTable type={agentAuthOptionsType} />

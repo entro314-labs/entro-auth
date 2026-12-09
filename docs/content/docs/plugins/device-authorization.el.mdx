@@ -1,0 +1,978 @@
+---
+icon: pluginsDeviceAuthorization
+title: Εξουσιοδότηση συσκευής
+description: OAuth 2.0 Device Authorization Grant για συσκευές με περιορισμένες δυνατότητες εισαγωγής
+---
+
+`RFC 8628` `CLI` `Smart TV` `IoT`
+
+Το plugin Device Authorization υλοποιεί τη ροή έκδοσης και έγκρισης κωδικών του OAuth 2.0 Device Authorization Grant ([RFC 8628](https://datatracker.ietf.org/doc/html/rfc8628)) για συσκευές με περιορισμένες δυνατότητες εισαγωγής, όπως smart TV, εφαρμογές CLI, συσκευές IoT και κονσόλες παιχνιδιών. Χρησιμοποιήστε το μόνο του για session tokens του Entro Auth ή σε συνδυασμό με το OAuth Provider για την έκδοση OAuth access tokens.
+
+## Δοκιμάστε το \[#try-it-out]
+
+Μπορείτε να δοκιμάσετε τη ροή εξουσιοδότησης συσκευής αμέσως, με το CLI του Entro Auth:
+
+```package-install
+npx @entro314labs/entro-auth-cli@latest login
+```
+
+Η εντολή δείχνει ολόκληρη τη ροή εξουσιοδότησης συσκευής:
+
+1. Ζητά έναν κωδικό συσκευής από τον διακομιστή επίδειξης του Entro Auth
+2. Εμφανίζει έναν κωδικό χρήστη για να τον εισαγάγετε
+3. Ανοίγει τον browser σας στη σελίδα επαλήθευσης
+4. Ελέγχει περιοδικά (polling) αν ολοκληρώθηκε η εξουσιοδότηση
+
+<Callout type="info">
+  Η εντολή σύνδεσης του CLI είναι λειτουργία επίδειξης: συνδέεται στον διακομιστή επίδειξης του Entro Auth για να δείξει τη ροή εξουσιοδότησης συσκευής στην πράξη.
+</Callout>
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στη διαμόρφωση του auth \[#add-the-plugin-to-your-auth-config]
+
+    Προσθέστε το plugin εξουσιοδότησης συσκευής στη διαμόρφωση του διακομιστή σας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { deviceAuthorization } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+
+    export const auth = entroAuth({
+      // ... other config
+      plugins: [
+        deviceAuthorization({ // [!code highlight]
+          verificationUri: "/device", // [!code highlight]
+        }), // [!code highlight]
+      ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Migration της βάσης δεδομένων \[#migrate-the-database]
+
+    Εκτελέστε το migration ή δημιουργήστε το σχήμα για να προσθέσετε στη βάση δεδομένων τους απαραίτητους πίνακες.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τα πεδία χειροκίνητα, δείτε την ενότητα [Σχήμα](#schema).
+  </Step>
+
+  <Step>
+    ### Προσθήκη του client plugin \[#add-the-client-plugin]
+
+    Προσθέστε το plugin εξουσιοδότησης συσκευής στον client σας.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { deviceAuthorizationClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+      plugins: [
+        deviceAuthorizationClient(), // [!code highlight]
+      ],
+    });
+    ```
+  </Step>
+</Steps>
+
+## Πώς λειτουργεί \[#how-it-works]
+
+Η ροή συσκευής ακολουθεί τα εξής βήματα:
+
+1. **Η συσκευή ζητά κωδικούς**: Η συσκευή ζητά από τον διακομιστή εξουσιοδότησης έναν κωδικό συσκευής και έναν κωδικό χρήστη
+2. **Ο χρήστης εξουσιοδοτεί**: Ο χρήστης επισκέπτεται ένα URL επαλήθευσης και εισάγει τον κωδικό χρήστη
+3. **Η συσκευή ελέγχει περιοδικά για token**: Η συσκευή ρωτά επανειλημμένα τον διακομιστή μέχρι ο χρήστης να ολοκληρώσει την εξουσιοδότηση
+4. **Παραχωρείται πρόσβαση**: Μόλις δοθεί η εξουσιοδότηση, η συσκευή λαμβάνει το session token ή το OAuth access token που παρέχει η ενσωμάτωση που έχετε διαμορφώσει
+
+### Απαιτήσεις ασφαλείας για την παραγωγή \[#production-security-requirements]
+
+Το RFC 8628 απαιτεί η συσκευή να κάνει εξερχόμενα αιτήματα HTTPS και ο χρήστης να κάνει έλεγχο ταυτότητας στο URI επαλήθευσης σε ασφαλή συνεδρία που προστατεύεται με TLS. Στην παραγωγή, σερβίρετε μέσω HTTPS το UI επαλήθευσης και έγκρισης, τα αιτήματα κωδικού συσκευής και το polling για το token. Χρησιμοποιήστε HTTP μόνο όταν πρόκειται ρητά για τοπική ανάπτυξη.
+
+Το UI έγκρισης είναι μέρος του ορίου ασφαλείας. Πρέπει:
+
+* να ζητά από τον χρήστη να εισαγάγει τον `user_code` ή, όταν χρησιμοποιείται το `verification_uri_complete` (για παράδειγμα μέσω QR code), να του ζητά να επιβεβαιώσει ότι ο κωδικός που εμφανίζεται ταιριάζει με τον κωδικό στη συσκευή·
+* να δείχνει τι εξουσιοδοτείται: τον client, τα scopes που ζητούνται και, όταν είναι ενεργή η ενσωμάτωση με το OAuth Provider, τον πόρο ή τους πόρους που ζητούνται·
+* να απαιτεί ρητή έγκριση ή άρνηση· και
+* να ενημερώνει τον χρήστη ότι εξουσιοδοτεί μια συσκευή που βρίσκεται στην κατοχή του και να τον προειδοποιεί να μην εγκρίνει απρόσμενα αιτήματα ή κωδικούς που του έστειλαν μέσω μηνυμάτων phishing.
+
+Για περισσότερες οδηγίες σχετικά με το μοντέλο απειλών και την αντιμετώπισή τους, δείτε το [Cross-Device Flows: Security Best Current Practice](https://datatracker.ietf.org/doc/draft-ietf-oauth-cross-device-security/) της IETF.
+
+## Επιλέξτε το token που χρειάζεται η συσκευή σας \[#choose-the-token-your-device-needs]
+
+Η εξουσιοδότηση συσκευής μπορεί να καταλήξει σε δύο διαφορετικούς τύπους token. Επιλέξτε το token ανάλογα με το τι χρειάζεται να καλέσει ο client:
+
+| Περίπτωση χρήσης                                                                                        | Token                        | Plugins                                                     | Endpoint του token |
+| ------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------- | ------------------ |
+| Σύνδεση της δικής σας συσκευής στην ίδια εφαρμογή Entro Auth                                            | Session token του Entro Auth | `deviceAuthorization()`                                     | `/device/token`    |
+| Ένα καταχωρισμένο CLI, μια εφαρμογή TV ή άλλος δημόσιος client καλεί ένα API που προστατεύεται με OAuth | OAuth access token με scopes | `jwt()`, `oauthProvider()` και `oauthDeviceAuthorization()` | `/oauth2/token`    |
+
+Μια εφαρμογή γραμμής εντολών συνήθως χρειάζεται τη δεύτερη διαδρομή: δεν μπορεί να κρατήσει μυστικό ένα client secret, αλλά χρειάζεται ένα token για το API σας εξουσιοδοτημένο από τον χρήστη. Επιλέξτε το grant ανάλογα με το πού εκτελείται το CLI:
+
+* **Ο χρήστης έχει browser στο ίδιο μηχάνημα**, για παράδειγμα σε έναν φορητό υπολογιστή προγραμματιστή: χρησιμοποιήστε το authorization code grant με PKCE και [loopback redirect](https://www.rfc-editor.org/rfc/rfc8252.html#section-7.3). Το CLI ακούει στο `http://127.0.0.1` σε οποιαδήποτε ελεύθερη θύρα, ανοίγει τον browser στο `/oauth2/authorize` και λαμβάνει τον κωδικό σε αυτόν τον listener. Ο χρήστης συνδέεται και δίνει τη συναίνεσή του χωρίς να πληκτρολογήσει ή να συγκρίνει κάποιον κωδικό. Καταχωρίστε το CLI ως client `native` με loopback redirect URI· [η θύρα μπορεί να διαφέρει](/docs/plugins/oauth-provider/clients#custom-redirect-uri-validation).
+* **Το CLI δεν μπορεί να ανοίξει browser ή να ακούει τοπικά**, για παράδειγμα μέσω SSH, μέσα σε container ή σε μια TV: χρησιμοποιήστε το device grant που περιγράφεται παρακάτω. Ο χρήστης εγκρίνει σε browser σε οποιαδήποτε συσκευή, ενώ το CLI ελέγχει περιοδικά για ένα OAuth access token δεμένο με το audience.
+
+Ένα CLI μπορεί να δοκιμάσει πρώτα τη ροή loopback και να καταφύγει στο device grant όταν δεν μπορεί να ανοίξει browser.
+
+### Εξουσιοδότηση ενός CLI για κλήσεις σε API \[#authorize-a-cli-to-call-an-api]
+
+Προσθέστε το [JWT](/docs/plugins/jwt), το [OAuth Provider](/docs/plugins/oauth-provider) και την ενσωμάτωση OAuth Device Authorization:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
+import {
+  oauthDeviceAuthorization,
+  oauthProvider,
+} from "@entro314labs/entro-auth-oauth-provider"; // [!code highlight]
+
+export const auth = entroAuth({
+  disabledPaths: ["/token"],
+  plugins: [
+    jwt({ disableSettingJwtHeader: true }),
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+      scopes: ["openid", "profile", "offline_access", "api:read"],
+      resources: ["https://api.example.com"],
+    }),
+    oauthDeviceAuthorization({ // [!code highlight]
+      verificationUri: "/device",
+    }),
+  ],
+});
+```
+
+Τα `disabledPaths` και `disableSettingJwtHeader` εμποδίζουν το plugin JWT να δίνει session JWTs στον browser. Τα session JWTs υπογράφονται με τα ίδια κλειδιά με τα OAuth access tokens. Οι OAuth clients παίρνουν αντί γι' αυτό τα tokens τους από το `/oauth2/token`. Δείτε τη [Λειτουργία παρόχου OAuth](/docs/plugins/jwt#oauth-provider-mode).
+
+Για να δημιουργήσετε τον πίνακα `deviceCode` με τα πεδία OAuth που αναφέρονται στην ενότητα [Σχήμα](#schema), εκτελέστε `npx @entro314labs/entro-auth-cli@latest migrate`. Εναλλακτικά, εκτελέστε `npx @entro314labs/entro-auth-cli@latest generate` και εφαρμόστε το σχήμα που δημιουργείται.
+
+Καταχωρίστε το CLI ως δημόσιο native client και συνδέστε τον με τον πόρο του API. Οι δημόσιοι clients χρησιμοποιούν `token_endpoint_auth_method: "none"`, επειδή ένα εγκατεστημένο CLI δεν μπορεί να κρατήσει μυστικό ένα κοινόχρηστο μυστικό (secret):
+
+```ts title="register-cli.ts"
+import { DEVICE_CODE_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+
+const client = await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    token_endpoint_auth_method: "none",
+    application_type: "native",
+    // Loopback sign-in, with the device grant as the fallback.
+    grant_types: ["authorization_code", DEVICE_CODE_GRANT_TYPE, "refresh_token"],
+    redirect_uris: ["http://127.0.0.1/callback"],
+    scope: "openid profile offline_access api:read",
+  },
+});
+
+await auth.api.adminLinkClientResource({
+  headers,
+  params: {
+    identifier: "https://api.example.com",
+    client_id: client.client_id,
+  },
+});
+```
+
+Ένα CLI που χρησιμοποιεί μόνο το device grant μπορεί να παραλείψει τα `authorization_code` και `redirect_uris`. Ο πάροχος απορρίπτει ένα `resource` με το οποίο δεν είναι συνδεδεμένος ο client, επειδή το `enforcePerClientResources` είναι από προεπιλογή `true`. Το `adminLinkClientResource` δημιουργεί αυτή τη σύνδεση. Για να συνδέεται αντί γι' αυτό κάθε νέος καταχωρισμένος client με το API, προσθέστε το στο `clientRegistrationDefaultResources`.
+
+Οι δημόσιοι clients χρησιμοποιούν `token_endpoint_auth_method: "none"` και πρέπει να στέλνουν `client_id`. Ένας εμπιστευτικός (confidential) client που χρησιμοποιεί `client_secret_basic` μπορεί να κάνει έλεγχο ταυτότητας στο `/device/code` με κεφαλίδα `Authorization: Basic ...` και να παραλείψει το `client_id` στο σώμα· με `client_secret_post` στέλνει και τις δύο τιμές στο σώμα της φόρμας.
+
+Στη συνέχεια, το CLI ζητά έναν κωδικό συσκευής για το API που σκοπεύει να καλέσει:
+
+```ts title="cli.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { oauthDeviceAuthorizationClient } from "@entro314labs/entro-auth-oauth-provider/client";
+
+const authBaseURL = "https://auth.example.com/api/auth";
+const clientId = "YOUR_CLIENT_ID";
+const resource = "https://api.example.com";
+
+const authClient = createAuthClient({
+  baseURL: authBaseURL,
+  plugins: [oauthDeviceAuthorizationClient()],
+});
+
+const { data } = await authClient.device.code({
+  client_id: clientId,
+  scope: "openid profile offline_access api:read",
+  resource,
+});
+
+if (!data) throw new Error("Could not start device authorization");
+
+// Show the link (or a QR code of it) and the code the user should see on the consent page.
+console.log(`Open ${data.verification_uri_complete}`);
+console.log(`Then check that the page shows the code ${data.user_code}`);
+```
+
+Όσο ο χρήστης συνδέεται και εγκρίνει το αίτημα, επαναλαμβάνετε το παρακάτω αίτημα κάθε `data.interval` δευτερόλεπτα. Προσθέτετε 5 δευτερόλεπτα στο διάστημα κάθε φορά που η απόκριση είναι `slow_down`, όπως απαιτεί το [RFC 8628](https://datatracker.ietf.org/doc/html/rfc8628#section-3.5).
+
+```ts title="cli.ts"
+const response = await fetch(`${authBaseURL}/oauth2/token`, {
+  method: "POST",
+  headers: {
+    "content-type": "application/x-www-form-urlencoded",
+  },
+  body: new URLSearchParams({
+    grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+    device_code: data.device_code,
+    client_id: clientId,
+  }),
+});
+
+const tokens = await response.json();
+```
+
+Το access token είναι ένα υπογεγραμμένο JWT του οποίου το `aud` προσδιορίζει το `https://api.example.com`. Στείλτε το σε αυτό το API ως `Authorization: Bearer <access_token>` και επαληθεύστε στο API την υπογραφή, τον issuer, το audience, τη λήξη και τα απαιτούμενα scopes. Δείτε την ενότητα [Προστατέψτε το API σας](/docs/plugins/oauth-provider/resource-server#verify-access-tokens). Αν το CLI ζητά `offline_access`, αποθηκεύστε το refresh token που επιστρέφεται στον ασφαλή χώρο διαπιστευτηρίων του λειτουργικού συστήματος και χρησιμοποιήστε το για να ανανεώνετε τα βραχύβια access tokens.
+
+<Callout type="warn">
+  Μην καλείτε το `authClient.device.token` για αυτή τη ροή OAuth. Αυτή η μέθοδος του client κάνει polling στο `/device/token` και επιστρέφει session token του Entro Auth. Οι καταχωρισμένοι OAuth clients πρέπει να κάνουν polling στο `/oauth2/token`.
+</Callout>
+
+Το `oauthDeviceAuthorization()` διαχειρίζεται τα endpoints του Device Authorization και καταχωρίζει το grant `urn:ietf:params:oauth:grant-type:device_code` στο OAuth Provider. Ο πάροχος επαληθεύει τον καταχωρισμένο client, τα scopes και τον πόρο κατά το [RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707) πριν δημιουργήσει το αίτημα.
+
+<Callout type="info">
+  Οι δύο διαδρομές token μπορούν να συνυπάρχουν. Η σύνδεση συσκευών της ίδιας της εφαρμογής (first-party) συνεχίζει να χρησιμοποιεί το `/device/token`. Οι καταχωρισμένοι OAuth clients χρησιμοποιούν το `/oauth2/token`· το `oauthDeviceAuthorization()` εμποδίζει την εξαργύρωση των κωδικών συσκευής τους με session token του Entro Auth.
+
+  Client IDs που δεν είναι καταχωρισμένα στο OAuth Provider μπορούν να χρησιμοποιήσουν τη ροή first-party χωρίς OAuth διαπιστευτήρια client μόνο όταν το `validateClient` τα αποδέχεται ρητά.
+</Callout>
+
+#### Έγκριση της συσκευής \[#approve-the-device]
+
+Ο χρήστης εγκρίνει έναν κωδικό συσκευής OAuth στις ίδιες σελίδες σύνδεσης, επιλογής λογαριασμού, μετά τη σύνδεση (post-login) και συναίνεσης που χρησιμοποιεί και ένα αίτημα εξουσιοδότησης. Η σελίδα επαλήθευσής σας στέλνει τον browser στο `/oauth2/authorize` με τον κωδικό χρήστη. Ένας χρήστης που ανοίγει το `verification_uri_complete` έχει ήδη τον κωδικό στο URL, οπότε η σελίδα μπορεί να συνεχίσει χωρίς κλικ:
+
+```ts title="app/device/page.tsx"
+const params = new URLSearchParams(location.search);
+const userCode = params.get("user_code");
+
+// Continue at once; the consent page still shows the code for the user to compare.
+// Stay on the page when the provider sent the user back with `status` or `error`.
+if (userCode && !params.has("status") && !params.has("error")) {
+  location.replace(
+    `${authBaseURL}/oauth2/authorize?user_code=${encodeURIComponent(userCode)}`,
+  );
+}
+```
+
+Διαφορετικά, η σελίδα συλλέγει τον κωδικό σε μια φόρμα και μεταβαίνει στο ίδιο URL.
+
+Ο πάροχος διαβάζει από αυτό το αίτημα μόνο το `user_code` και παίρνει τον client, τα scopes και τους πόρους από τον αποθηκευμένο κωδικό συσκευής. Στη συνέχεια:
+
+1. Στέλνει τον χρήστη στο `loginPage` όταν δεν είναι συνδεδεμένος, πριν διαβάσει τον κωδικό, και έπειτα εκτελεί τα `selectAccount` και `postLogin` όπως και για ένα αίτημα εξουσιοδότησης.
+2. Εμφανίζει πάντα το `consentPage`, ακόμη και για client με `skip_consent` ή με υπάρχουσα συναίνεση, επειδή ο χρήστης πρέπει να επιβεβαιώσει τη συσκευή ([RFC 8628 §5.4](https://datatracker.ietf.org/doc/html/rfc8628#section-5.4)). Η σελίδα συναίνεσης λαμβάνει το `user_code` στο query της. Εμφανίστε το δίπλα στον client, στα scopes και στον οργανισμό για λογαριασμό του οποίου θα ενεργεί η συσκευή, ώστε ο χρήστης να μπορεί να ελέγξει ότι ταιριάζει με τον κωδικό στη συσκευή του.
+3. Δένει τον κωδικό συσκευής με τον συνδεδεμένο χρήστη, καταγράφει τη συναίνεση και στέλνει τον χρήστη στη σελίδα επαλήθευσής σας με `user_code` και `status=approved` ή `status=denied`, όταν ο χρήστης αρνηθεί στη σελίδα συναίνεσης.
+
+Όταν ο κωδικός είναι άγνωστος, έχει λήξει ή έχει ήδη χρησιμοποιηθεί, ο χρήστης επιστρέφει στη σελίδα επαλήθευσής σας με `user_code`, `error` και `error_description`, ώστε η σελίδα να μπορεί να δείξει το πρόβλημα και να κρατήσει τον κωδικό στο πεδίο για διόρθωση.
+
+Ο εγκεκριμένος κωδικός ακολουθεί τη συναίνεση που κατέγραψε. Αν ο χρήστης [διαγράψει αυτή τη συναίνεση](/docs/plugins/oauth-provider/sign-in-flow#manage-consents) ή τη στενέψει κάτω από τα εγκεκριμένα scopes και τους πόρους πριν η συσκευή εξαργυρώσει τον κωδικό, το polling της συσκευής αποτυγχάνει με `invalid_grant`. Αν δοθεί ξανά συναίνεση για τον ίδιο client, τα ίδια scopes, τους ίδιους πόρους και την ίδια αναφορά (reference), ο κωδικός γίνεται ξανά έγκυρος. Διαφορετικά, η συσκευή πρέπει να ξεκινήσει νέο αίτημα. Η έγκριση άλλης συσκευής του ίδιου client με την ίδια αναφορά συναίνεσης [προσθέτει στη συναίνεση](/docs/plugins/oauth-provider/sign-in-flow#stored-consent) και αφήνει τον κωδικό έγκυρο, εκτός αν ο χρήστης απορρίψει κάποιο από τα scopes του κωδικού στη σελίδα συναίνεσης εκείνης της συσκευής. Οι κωδικοί ενός client με `skip_consent` δεν ελέγχονται.
+
+Τα `/device`, `/device/approve` και `/device/deny` απορρίπτουν τους κωδικούς συσκευής OAuth με `invalid_request` και η περιγραφή αναφέρει το URL `/oauth2/authorize` που πρέπει να χρησιμοποιηθεί. Οι αυτόνομοι κωδικοί συσκευής συνεχίζουν να χρησιμοποιούν αυτά τα endpoints.
+
+#### Πρόσβαση συσκευής για έναν οργανισμό \[#grant-device-access-for-an-organization]
+
+Οι εγκρίσεις συσκευών εκτελούν το `postLogin`, οπότε το [`postLogin.consentReferenceId`](/docs/plugins/oauth-provider/sign-in-flow#post-login-screen) επιλέγει τον οργανισμό με τον ίδιο τρόπο όπως σε ένα αίτημα εξουσιοδότησης. Τα access tokens και τα refresh tokens της συσκευής φέρουν το `referenceId` που επιστρέφεται, οπότε το `customAccessTokenClaims` το λαμβάνει σε κάθε έκδοση, και στις ανανεώσεις:
+
+```ts title="auth.ts"
+oauthProvider({
+  // ...
+  postLogin: {
+    // `page`, `shouldRedirect`, and `consentReferenceId`, as in Post Login Screen
+  },
+  customAccessTokenClaims: ({ referenceId }) => ({
+    "https://example.com/organization": referenceId,
+  }),
+}),
+```
+
+## Ροή συνεδρίας first-party \[#first-party-session-flow]
+
+Το υπόλοιπο της σελίδας περιγράφει τη διαδρομή first-party, όπου το `/device/token` επιστρέφει session token του Entro Auth.
+
+### Αίτημα εξουσιοδότησης συσκευής \[#requesting-device-authorization]
+
+Για να ξεκινήσετε την εξουσιοδότηση συσκευής, καλέστε το `device.code` με το client ID:
+
+<APIMethod path="/device/code" method="POST">
+  ```ts
+  type deviceCode = {
+      /**
+       * The device client identifier
+       */
+      client_id: string;
+      /**
+       * Space-separated list of requested scopes (optional)
+       */
+      scope?: string;
+      /**
+       * The user ID to which the device code should be pre-bound.
+       * When set, only that user can approve or deny the code.
+       * Pass this from trusted server-side code only. (optional)
+       */
+      user_id?: string;
+  }
+  ```
+</APIMethod>
+
+Παράδειγμα χρήσης:
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+const { data } = await authClient.device.code({
+  client_id: "your-client-id",
+  scope: "openid profile email",
+});
+
+if (data) {
+  console.log(`User code: ${data.user_code}`);
+  console.log(`Verification URL: ${data.verification_uri}`);
+  console.log(`Complete verification URL: ${data.verification_uri_complete}`);
+}
+```
+
+### Δέσιμο με χρήστη εκ των προτέρων \[#pre-binding-to-a-user]
+
+Αν ο διακομιστής σας γνωρίζει ήδη σε ποιον χρήστη ανήκει μια συσκευή, περάστε το `user_id` όταν ζητάτε τον κωδικό συσκευής. Ο κωδικός δένεται τότε με αυτόν τον χρήστη από την αρχή. Παραλείπει το βήμα κατοχύρωσης και μόνο ο χρήστης με τον οποίο είναι δεμένος μπορεί να τον εγκρίνει ή να τον απορρίψει. Οποιοσδήποτε άλλος συνδεδεμένος χρήστης λαμβάνει σφάλμα `access_denied`.
+
+Αυτό είναι χρήσιμο όταν ο κωδικός χρήστη εμφανίζεται σε σημείο όπου μπορούν να τον δουν και άλλοι, επειδή κανείς άλλος δεν μπορεί να κατοχυρώσει τον κωδικό πριν τον επαληθεύσει ο χρήστης για τον οποίο προορίζεται.
+
+```ts title="server.ts"
+const data = await auth.api.deviceCode({
+  body: {
+    client_id: "your-client-id",
+    scope: "openid profile email",
+    user_id: user.id,
+  },
+});
+```
+
+<Callout type="warn">
+  Περνάτε το `user_id` από αξιόπιστο κώδικα στον διακομιστή. Η παράμετρος περιορίζει μόνο το ποιος μπορεί να εγκρίνει τον κωδικό, οπότε μια μη αξιόπιστη συσκευή δεν μπορεί να τη χρησιμοποιήσει για να αποκτήσει πρόσβαση στον λογαριασμό άλλου χρήστη. Η προστασία έχει νόημα μόνο όταν ο διακομιστής σας ελέγχει τον τρόπο με τον οποίο εκδίδονται οι κωδικοί.
+</Callout>
+
+### Polling για session token του Entro Auth \[#polling-for-a-entro-auth-session-token]
+
+Αφού εμφανίσετε τον κωδικό χρήστη, κάντε polling για το session token του Entro Auth. Το πεδίο `access_token` της απόκρισης περιέχει session token του Entro Auth, όχι OAuth access token κατά το RFC 8628:
+
+<APIMethod path="/device/token" method="POST">
+  ```ts
+  type deviceToken = {
+      /**
+       * Must be "urn:ietf:params:oauth:grant-type:device_code"
+       */
+      grant_type: string;
+      /**
+       * The device code from the initial request
+       */
+      device_code: string;
+      /**
+       * The device client identifier
+       */
+      client_id: string;
+  }
+  ```
+</APIMethod>
+
+Παράδειγμα υλοποίησης polling:
+
+```ts
+// `data` is the response from `authClient.device.code()` above
+if (!data) throw new Error("Could not start device authorization");
+const { device_code, interval } = data;
+let pollingInterval = interval; // Seconds
+const pollForToken = async () => {
+  const { data, error } = await authClient.device.token({
+    grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+    device_code,
+    client_id: yourClientId,
+    fetchOptions: {
+      headers: {
+        "user-agent": `My CLI`,
+      },
+    },
+  });
+
+  if (data?.access_token) {
+    console.log("Authorization successful!");
+  } else if (error) {
+    switch (error.error) {
+      case "authorization_pending":
+        // Continue polling
+        break;
+      case "slow_down":
+        pollingInterval += 5;
+        break;
+      case "access_denied":
+        console.error("Access was denied by the user");
+        return;
+      case "expired_token":
+        console.error("The device code has expired. Please try again.");
+        return;
+      default:
+        console.error(`Error: ${error.error_description}`);
+        return;
+    }
+    setTimeout(pollForToken, pollingInterval * 1000);
+  }
+};
+
+pollForToken();
+```
+
+### Ροή εξουσιοδότησης από τον χρήστη \[#user-authorization-flow]
+
+Η ροή εξουσιοδότησης από τον χρήστη απαιτεί δύο βήματα:
+
+1. **Επαλήθευση κωδικού**: Επαληθεύστε τον κωδικό χρήστη μέσω `GET /device`. Το αίτημα επαλήθευσης κατοχυρώνει τον εκκρεμή κωδικό συσκευής στον συνδεδεμένο χρήστη.
+2. **Εξουσιοδότηση**: Ο χρήστης που κατοχύρωσε τον κωδικό μπορεί να τον εγκρίνει ή να τον απορρίψει.
+
+<Callout type="warn">
+  Οι χρήστες πρέπει να έχουν κάνει έλεγχο ταυτότητας όταν καλούν το `GET /device`, επειδή το βήμα επαλήθευσης δένει τον εκκρεμή κωδικό συσκευής με τον συνδεδεμένο χρήστη. Μόνο αυτός ο χρήστης μπορεί αργότερα να τον εγκρίνει ή να τον απορρίψει. Αν ο χρήστης δεν έχει κάνει έλεγχο ταυτότητας όταν εισάγει τον κωδικό, ανακατευθύνετέ τον στη σελίδα σύνδεσης με ένα URL επιστροφής και καλέστε ξανά το `GET /device` μετά τη σύνδεση.
+</Callout>
+
+Με το `oauthDeviceAuthorization()`, οι κωδικοί συσκευής OAuth εγκρίνονται μέσω του παρόχου. Δείτε την ενότητα [Έγκριση της συσκευής](#approve-the-device).
+
+Δημιουργήστε μια σελίδα όπου οι χρήστες μπορούν να εισαγάγουν τον κωδικό τους:
+
+```tsx title="app/device/page.tsx"
+export default function DeviceAuthorizationPage() {
+  const { data: session } = authClient.useSession();
+  const searchParams = useSearchParams();
+  const [userCode, setUserCode] = useState(searchParams.get("user_code") || "");
+  const [error, setError] = useState(null);
+  
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    
+    try {
+      // Format the code: remove dashes and convert to uppercase
+      const formattedCode = userCode.trim().replace(/-/g, "").toUpperCase();
+      const approvalPath = `/device/approve?user_code=${encodeURIComponent(formattedCode)}`;
+
+      if (!session?.user) {
+        const verificationPath = `/device?user_code=${encodeURIComponent(formattedCode)}`;
+        window.location.href = `/login?redirect=${encodeURIComponent(verificationPath)}`;
+        return;
+      }
+
+      // Check if the code is valid using GET /device endpoint
+      const response = await authClient.device({
+        query: { user_code: formattedCode },
+      });
+      
+      if (response.data) {
+        // Redirect to approval page
+        window.location.href = approvalPath;
+      }
+    } catch (err) {
+      setError("Invalid or expired code");
+    }
+  };
+  
+  return (
+    <form onSubmit={handleSubmit}>
+      <input
+        type="text"
+        value={userCode}
+        onChange={(e) => setUserCode(e.target.value)}
+        placeholder="Enter device code (e.g., ABCD-1234)"
+        maxLength={12}
+      />
+      <button type="submit">Continue</button>
+      {error && <p>{error}</p>}
+    </form>
+  );
+}
+```
+
+### Έγκριση ή άρνηση συσκευής \[#approving-or-denying-device]
+
+Οι χρήστες πρέπει να έχουν κάνει έλεγχο ταυτότητας για να εγκρίνουν ή να απορρίψουν αιτήματα εξουσιοδότησης συσκευής. Μόνο ο χρήστης που κατοχύρωσε τον κωδικό με `GET /device` ή ο χρήστης με τον οποίο δέθηκε εκ των προτέρων μέσω `user_id` μπορεί να αποφασίσει γι' αυτόν, και κάθε κωδικός δέχεται μία απόφαση. Η έγκριση και η άρνηση επιστρέφουν ένα από τα εξής σφάλματα αντί για `success: true`:
+
+| Κωδικός σφάλματος | Πότε                                                                                                                                                                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unauthorized`    | Δεν υπάρχει συνδεδεμένος χρήστης                                                                                                                                                                                                                                             |
+| `invalid_request` | Ο κωδικός χρήστη είναι άγνωστος, δεν έχει ακόμη χρήστη (ούτε κατοχυρώθηκε με `GET /device` ούτε δέθηκε εκ των προτέρων με `user_id`) ή έχει ήδη απόφαση («Device code already processed»), και όταν η απόφαση προήλθε από ταυτόχρονη έγκριση ή άρνηση που ολοκληρώθηκε πρώτη |
+| `expired_token`   | Ο κωδικός έχει λήξει                                                                                                                                                                                                                                                         |
+| `access_denied`   | Ο κωδικός ανήκει σε άλλον χρήστη                                                                                                                                                                                                                                             |
+
+Με το `oauthDeviceAuthorization()`, και τα δύο endpoints απορρίπτουν τους κωδικούς συσκευής OAuth. Εγκρίνετε αυτούς τους κωδικούς μέσω του παρόχου. Δείτε την ενότητα [Έγκριση της συσκευής](#approve-the-device).
+
+#### Έγκριση συσκευής \[#approve-device]
+
+<APIMethod path="/device/approve" method="POST" requireSession>
+  ```ts
+  type deviceApprove = {
+      /**
+       * The user code to approve
+       */
+      userCode: string;
+  }
+  ```
+</APIMethod>
+
+#### Άρνηση συσκευής \[#deny-device]
+
+<APIMethod path="/device/deny" method="POST" requireSession>
+  ```ts
+  type deviceDeny = {
+      /**
+       * The user code to deny
+       */
+      userCode: string;
+  }
+  ```
+</APIMethod>
+
+#### Παράδειγμα σελίδας έγκρισης \[#example-approval-page]
+
+Ο διακομιστής επιστρέφει τα `client_id` και `scope` μόνο στον συνδεδεμένο χρήστη στον οποίο ανήκει ο κωδικός. Η σελίδα ενεργοποιεί το Deny μόνο όταν η αναζήτηση επιστρέφει `client_id` για έναν εκκρεμή κωδικό. Ενεργοποιεί το Approve μόνο όταν αυτό το `client_id` υπάρχει επίσης στη δική σας λίστα γνωστών clients.
+
+Αυτή η σελίδα πληροί τις [απαιτήσεις για το UI έγκρισης](#production-security-requirements). Το `client_id` είναι το αναγνωριστικό που έστειλε η συσκευή, όχι ένα επαληθευμένο όνομα. Εμφανίστε στη θέση του ένα όνομα από το δικό σας μητρώο clients και αποδεχθείτε στο [`validateClient`](#client-validation) μόνο καταχωρισμένα IDs. Χωρίς `validateClient`, το `deviceAuthorization()` από μόνο του αποδέχεται οποιοδήποτε client ID. Με το `oauthDeviceAuthorization()`, η αυτόνομη ροή αποδέχεται μόνο client IDs που αποδέχεται το `validateClient`. Δείτε την ενότητα [Επαλήθευση client](#client-validation).
+
+```tsx title="app/device/approve/page.tsx"
+// Client IDs you accept in `validateClient`, mapped to names your users recognize.
+const knownClients = new Map([
+  ["my-cli", "My CLI"],
+  ["my-tv-app", "My TV App"],
+]);
+
+type DeviceRequest = {
+  user_code: string;
+  client_id?: string;
+  scope?: string;
+};
+
+export default function DeviceApprovalPage() {
+  const { user } = useAuth(); // Must be authenticated
+  const userCode = useSearchParams().get("user_code") ?? "";
+  const [request, setRequest] = useState<DeviceRequest | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRequest(null);
+    setLookupError(null);
+    if (!user || !userCode) return;
+    let active = true;
+    authClient
+      .device({ query: { user_code: userCode } })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (!data?.client_id || data.status !== "pending") {
+          setLookupError(
+            error?.error_description ??
+              "This code is invalid, expired, already used, or belongs to another account.",
+          );
+          return;
+        }
+        setRequest(data);
+      })
+      .catch(() => {
+        if (active) setLookupError("Could not reach the server. Try again.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, userCode]);
+
+  // Ignore details that belong to an earlier code.
+  const details = request?.user_code === userCode ? request : null;
+  const clientName = details?.client_id
+    ? knownClients.get(details.client_id)
+    : undefined;
+
+  const handleApprove = async () => {
+    if (!userCode) return;
+    setIsProcessing(true);
+    try {
+      const { error } = await authClient.device.approve({ userCode });
+      if (error) {
+        alert(`Failed to approve device: ${error.error_description}`);
+        return;
+      }
+      alert("Device approved successfully!");
+      window.location.href = "/";
+    } catch {
+      alert("Could not reach the server. Try again.");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleDeny = async () => {
+    if (!userCode) return;
+    setIsProcessing(true);
+    try {
+      const { error } = await authClient.device.deny({ userCode });
+      if (error) {
+        alert(`Failed to deny device: ${error.error_description}`);
+        return;
+      }
+      alert("Device denied");
+      window.location.href = "/";
+    } catch {
+      alert("Could not reach the server. Try again.");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  if (!user) {
+    const verificationPath = `/device?user_code=${encodeURIComponent(userCode)}`;
+    window.location.href = `/login?redirect=${encodeURIComponent(verificationPath)}`;
+    return null;
+  }
+
+  return (
+    <div>
+      <h2>Device Authorization Request</h2>
+      {lookupError && <p role="alert">{lookupError}</p>}
+      {details?.client_id && (
+        <>
+          <p>
+            Client: {clientName ?? `Unrecognized client (${details.client_id})`}
+          </p>
+          <p>Scopes: {details.scope || "None"}</p>
+        </>
+      )}
+      <p>Code: {userCode}</p>
+      <p>Approve only if this code is showing right now on a device you have.</p>
+
+      <button onClick={handleApprove} disabled={isProcessing || !clientName}>
+        Approve
+      </button>
+      <button onClick={handleDeny} disabled={isProcessing || !details}>
+        Deny
+      </button>
+    </div>
+  );
+}
+```
+
+## Προχωρημένη διαμόρφωση \[#advanced-configuration]
+
+### Επαλήθευση client \[#client-validation]
+
+Χρησιμοποιήστε το `validateClient` για να εφαρμόσετε δικούς σας κανόνες επαλήθευσης στα client IDs της αυτόνομης ροής συνεδρίας. Για παράδειγμα, ελέγξτε το ID σε μια λίστα γνωστών clients:
+
+```ts title="auth.ts"
+import { deviceAuthorization } from "@entro314labs/entro-auth/plugins";
+
+const knownClientIds = new Set(["my-cli", "my-tv-app"]);
+
+deviceAuthorization({
+  validateClient: (clientId) => knownClientIds.has(clientId),
+});
+```
+
+Το callback εκτελείται τόσο στο `/device/code` όσο και στο `/device/token`. Επιστρέψτε `true` για να αποδεχθείτε το client ID ή `false` για να απορρίψετε το αίτημα με `invalid_client`. Αν παραλείψετε το `validateClient`, η αυτόνομη ροή δεν εκτελεί αυτή την προσαρμοσμένη επαλήθευση.
+
+### Προσαρμοσμένη δημιουργία κωδικών \[#custom-code-generation]
+
+Προσαρμόστε τον τρόπο με τον οποίο δημιουργούνται οι κωδικοί συσκευής και χρήστη:
+
+```ts
+import crypto from "node:crypto";
+
+deviceAuthorization({
+  generateDeviceCode: async () => {
+    // Custom device code generation
+    return crypto.randomBytes(32).toString("hex");
+  },
+  
+  generateUserCode: async () => {
+    // Custom user code generation
+    // Default uses: ABCDEFGHJKLMNPQRSTUVWXYZ23456789
+    // (excludes 0, O, 1, I to avoid confusion)
+    const charset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "";
+    for (let i = 0; i < 8; i++) {
+      code += charset[crypto.randomInt(charset.length)];
+    }
+    return code;
+  },
+})
+```
+
+Οι προεπιλεγμένοι κωδικοί χρήστη δεν κάνουν διάκριση πεζών-κεφαλαίων και δέχονται κενά ή σημεία στίξης που προστίθενται για αναγνωσιμότητα, όταν υποβάλλονται στα endpoints επαλήθευσης, έγκρισης ή άρνησης. Οι προσαρμοσμένοι κωδικοί χρήστη συγκρίνονται ακριβώς όπως είναι όταν περιέχουν χαρακτήρες εκτός του προεπιλεγμένου αλφαβήτου `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`.
+
+Η έκδοση κωδικού συσκευής κάνει έως 3 προσπάθειες για να ξεπεράσει συγκρούσεις μοναδικού κλειδιού. Αν όλες οι προσπάθειες καταλήξουν σε σύγκρουση, το `/device/code` επιστρέφει `server_error`.
+
+## Χειρισμός σφαλμάτων \[#error-handling]
+
+Συνήθη σφάλματα που επιστρέφει η αυτόνομη ροή συσκευής:
+
+| Κωδικός σφάλματος       | Περιγραφή                                                                                                 |
+| ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `authorization_pending` | Ο χρήστης δεν έχει εγκρίνει ακόμη (συνεχίστε το polling)                                                  |
+| `slow_down`             | Το polling έγινε πολύ νωρίς (προσθέστε 5 δευτερόλεπτα στο διάστημα για αυτό και για κάθε επόμενο polling) |
+| `expired_token`         | Ο κωδικός συσκευής έχει λήξει                                                                             |
+| `access_denied`         | Ο χρήστης αρνήθηκε την εξουσιοδότηση                                                                      |
+| `invalid_client`        | Το client ID δεν γίνεται αποδεκτό                                                                         |
+| `invalid_grant`         | Ο κωδικός συσκευής δεν είναι έγκυρος ή ανήκει σε άλλον client                                             |
+
+## Παράδειγμα: εφαρμογή CLI \[#example-cli-application]
+
+Ακολουθεί ένα πλήρες παράδειγμα για εφαρμογή CLI, βασισμένο στο πραγματικό demo:
+
+<Callout type="info">
+  Για να χρησιμοποιήσετε το access token σε αιτήματα API, βεβαιωθείτε ότι έχετε προσθέσει το [plugin Bearer](/docs/plugins/bearer) στο instance του auth.
+</Callout>
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { deviceAuthorizationClient } from "@entro314labs/entro-auth/client/plugins";
+import open from "open";
+
+const authClient = createAuthClient({
+  baseURL: "http://localhost:3000",
+  plugins: [deviceAuthorizationClient()],
+});
+
+async function authenticateCLI() {
+  console.log("🔐 Entro Auth Device Authorization Demo");
+  console.log("⏳ Requesting device authorization...");
+  
+  try {
+    // Request device code
+    const { data, error } = await authClient.device.code({
+      client_id: "demo-cli",
+      scope: "openid profile email",
+    });
+    
+    if (error || !data) {
+      console.error("❌ Error:", error?.error_description);
+      process.exit(1);
+    }
+    
+    const {
+      device_code,
+      user_code,
+      verification_uri,
+      verification_uri_complete,
+      interval = 5,
+    } = data;
+    
+    console.log("\n📱 Device Authorization in Progress");
+    console.log(`Please visit: ${verification_uri}`);
+    console.log(`Enter code: ${user_code}\n`);
+    
+    // Open browser to verification page
+    const urlToOpen = verification_uri_complete || verification_uri;
+    console.log("🌐 Opening browser...");
+    await open(urlToOpen);
+    
+    console.log(`⏳ Waiting for authorization... (polling every ${interval}s)`);
+    
+    // Poll for token
+    await pollForToken(device_code, interval);
+  } catch (err) {
+    console.error("❌ Error:", err.message);
+    process.exit(1);
+  }
+}
+
+async function pollForToken(deviceCode: string, interval: number) {
+  let pollingInterval = interval;
+  
+  return new Promise<void>((resolve) => {
+    const poll = async () => {
+      try {
+        const { data, error } = await authClient.device.token({
+          grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+          device_code: deviceCode,
+          client_id: "demo-cli",
+        });
+        
+        if (data?.access_token) {
+          console.log("\nAuthorization Successful!");
+          console.log("Access token received!");
+          
+          // Get user session
+          const { data: session } = await authClient.getSession({
+            fetchOptions: {
+              headers: {
+                Authorization: `Bearer ${data.access_token}`,
+              },
+            },
+          });
+          
+          console.log(`Hello, ${session?.user?.name || "User"}!`);
+          resolve();
+          process.exit(0);
+        } else if (error) {
+          switch (error.error) {
+            case "authorization_pending":
+              // Continue polling silently
+              break;
+            case "slow_down":
+              pollingInterval += 5;
+              console.log(`⚠️  Slowing down polling to ${pollingInterval}s`);
+              break;
+            case "access_denied":
+              console.error("❌ Access was denied by the user");
+              process.exit(1);
+              break;
+            case "expired_token":
+              console.error("❌ The device code has expired. Please try again.");
+              process.exit(1);
+              break;
+            default:
+              console.error("❌ Error:", error.error_description);
+              process.exit(1);
+          }
+        }
+      } catch (err) {
+        console.error("❌ Network error:", err.message);
+        process.exit(1);
+      }
+      
+      // Schedule next poll
+      setTimeout(poll, pollingInterval * 1000);
+    };
+    
+    // Start polling
+    setTimeout(poll, pollingInterval * 1000);
+  });
+}
+
+// Run the authentication flow
+authenticateCLI().catch((err) => {
+  console.error("❌ Fatal error:", err);
+  process.exit(1);
+});
+```
+
+## Ζητήματα ασφαλείας \[#security-considerations]
+
+1. **Όρια επαλήθευσης και polling**: Το `/device` περιορίζεται σε 5 αιτήματα μέσα σε ένα παράθυρο ίσο με τη διάρκεια ζωής του κωδικού συσκευής που έχετε διαμορφώσει. Το polling για το token επιβάλλει αντί γι' αυτό το διάστημα κάθε κωδικού: ένα polling που φτάνει νωρίτερα από `interval` μετά το τελευταίο αποδεκτό polling επιστρέφει `slow_down`
+2. **Λήξη κωδικών**: Οι κωδικοί συσκευής και χρήστη λήγουν μετά τον χρόνο που έχετε διαμορφώσει (προεπιλογή: 30 λεπτά)
+3. **Επαλήθευση client**: Στην παραγωγή επαληθεύετε πάντα τα client IDs, για να αποτρέψετε μη εξουσιοδοτημένη πρόσβαση
+4. **HTTPS και UI έγκρισης**: Στην παραγωγή ακολουθήστε τις [απαιτήσεις του RFC 8628 για TLS και αλληλεπίδραση με τον χρήστη](https://datatracker.ietf.org/doc/html/rfc8628#section-3.3), μαζί με τη ρητή έγκριση ή άρνηση και τις [οδηγίες για την κατοχή της συσκευής και το απομακρυσμένο phishing](https://datatracker.ietf.org/doc/html/rfc8628#section-5.4)
+5. **Μορφή κωδικού χρήστη**: Οι κωδικοί χρήστη χρησιμοποιούν περιορισμένο σύνολο χαρακτήρων (χωρίς χαρακτήρες που μοιάζουν μεταξύ τους, όπως 0/O, 1/I), για να μειώνονται τα λάθη πληκτρολόγησης
+6. **Απαιτείται έλεγχος ταυτότητας**: Οι χρήστες πρέπει να έχουν κάνει έλεγχο ταυτότητας όταν καλούν το `GET /device`. Το βήμα επαλήθευσης κατοχυρώνει τον εκκρεμή κωδικό συσκευής στον συνδεδεμένο χρήστη και μόνο αυτός ο χρήστης μπορεί αργότερα να τον εγκρίνει ή να τον απορρίψει
+7. **Δέσιμο εκ των προτέρων**: Οι κωδικοί συσκευής που εκδίδονται με `user_id` παραλείπουν το βήμα κατοχύρωσης και μπορεί να τους εγκρίνει ή να τους απορρίψει μόνο αυτός ο χρήστης. Περνάτε το `user_id` μόνο από αξιόπιστο κώδικα στον διακομιστή
+
+## Επιλογές \[#options]
+
+### Διακομιστής \[#server]
+
+**verificationUri**: Το URL της σελίδας επαλήθευσης όπου οι χρήστες εισάγουν τον κωδικό της συσκευής τους. Κάντε το να ταιριάζει με τη διαδρομή της σελίδας επαλήθευσής σας. Επιστρέφεται ως `verification_uri` στην απόκριση. Μπορεί να είναι απόλυτο URL (π.χ. `https://example.com/device`) ή σχετική διαδρομή (π.χ. `/device`). Προεπιλογή: `/device`.
+
+**expiresIn**: Ο χρόνος λήξης των κωδικών συσκευής. Προεπιλογή: `"30m"` (30 λεπτά).
+
+**interval**: Το ελάχιστο διάστημα polling, που επιστρέφεται στη συσκευή ως `interval` σε δευτερόλεπτα. Προεπιλογή: `"5s"` (5 δευτερόλεπτα).
+
+**userCodeLength**: Το μήκος του κωδικού χρήστη. Μέγιστο: `191`. Προεπιλογή: `8`.
+
+**deviceCodeLength**: Το μήκος του κωδικού συσκευής. Μέγιστο: `191`. Προεπιλογή: `40`.
+
+**generateDeviceCode**: Προσαρμοσμένη συνάρτηση για τη δημιουργία κωδικών συσκευής. Επιστρέφει string ή `Promise<string>` με έως 191 χαρακτήρες.
+
+**generateUserCode**: Προσαρμοσμένη συνάρτηση για τη δημιουργία κωδικών χρήστη. Επιστρέφει string ή `Promise<string>` με έως 191 χαρακτήρες.
+
+**validateClient**: Προαιρετικό callback `(clientId: string) => boolean | Promise<boolean>` για προσαρμοσμένη επαλήθευση των client IDs στη ροή συνεδρίας first-party.
+
+**onDeviceAuthRequest**: Hook που καλείται όταν ζητείται εξουσιοδότηση συσκευής. Δέχεται το clientId και, προαιρετικά, το scope.
+
+### Client \[#client]
+
+Δεν υπάρχουν επιλογές διαμόρφωσης ειδικά για τον client. Το plugin προσθέτει τις εξής μεθόδους:
+
+* **device()**: Ελέγχει αν ο κωδικός χρήστη είναι έγκυρος
+* **device.code()**: Ζητά κωδικούς συσκευής και χρήστη
+* **device.token()**: Κάνει polling για το access token
+* **device.approve()**: Εγκρίνει τη συσκευή (απαιτεί έλεγχο ταυτότητας)
+* **device.deny()**: Απορρίπτει τη συσκευή (απαιτεί έλεγχο ταυτότητας)
+
+## Σχήμα \[#schema]
+
+Το plugin απαιτεί έναν νέο πίνακα για την αποθήκευση των δεδομένων εξουσιοδότησης συσκευών.
+
+Όνομα πίνακα: `deviceCode`
+
+Τα `deviceCode` και `userCode` έχουν μοναδικά ευρετήρια (unique indexes), επειδή οι ροές του device token, της επαλήθευσης, της έγκρισης και της άρνησης τα χρησιμοποιούν ως πεδία αναζήτησης. Και οι δύο τιμές περιορίζονται σε 191 χαρακτήρες.
+
+<Callout type="warn">
+  Πριν εφαρμόσετε το migration, επιλύστε τις διπλότυπες τιμές `deviceCode` και `userCode` σε κάθε adapter. Οι εγκαταστάσεις MySQL και SQL Server πρέπει επίσης να μετατρέψουν και τις δύο στήλες σε strings με περιορισμένο μήκος και να καθαρίσουν τις τιμές που ξεπερνούν τους 191 χαρακτήρες.
+</Callout>
+
+export const deviceCodeTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό του αιτήματος εξουσιοδότησης συσκευής",
+		isPrimaryKey: true,
+	},
+	{
+		name: "deviceCode",
+		type: "string",
+		description: "Ο κωδικός επαλήθευσης της συσκευής",
+		isUnique: true,
+	},
+	{
+		name: "userCode",
+		type: "string",
+		description: "Ο φιλικός προς τον χρήστη κωδικός για την επαλήθευση",
+		isUnique: true,
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "Το ID του χρήστη που ενέκρινε/απέρριψε",
+		isOptional: true,
+	},
+	{
+		name: "clientId",
+		type: "string",
+		description: "Το αναγνωριστικό του client της συσκευής",
+		isOptional: true,
+	},
+	{
+		name: "scope",
+		type: "string",
+		description: "Τα scopes που ζητήθηκαν",
+		isOptional: true,
+	},
+	{
+		name: "status",
+		type: "string",
+		description: "Τρέχουσα κατάσταση: pending, approved ή denied",
+	},
+	{
+		name: "expiresAt",
+		type: "Date",
+		description: "Πότε λήγει ο κωδικός συσκευής",
+	},
+	{
+		name: "lastPolledAt",
+		type: "Date",
+		description: "Η τελευταία φορά που η συσκευή έκανε polling για την κατάσταση",
+		isOptional: true,
+	},
+	{
+		name: "pollingInterval",
+		type: "number",
+		description: "Ελάχιστα χιλιοστά του δευτερολέπτου μεταξύ δύο polling",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="deviceCode" fields={deviceCodeTableFields} />
+
+Το `oauthDeviceAuthorization()` επεκτείνει αυτόν τον πίνακα με τα προαιρετικά πεδία `oauthClientId`, `resources`, `referenceId`, `authTime`, `acr` και `amr`. Οι εγκαταστάσεις του αυτόνομου Device Authorization δεν προσθέτουν αυτά τα πεδία και δεν εκθέτουν την παράμετρο αιτήματος `resource` του RFC 8707.

@@ -1,0 +1,569 @@
+---
+icon: pluginsCreem
+title: Creem
+description: Plugin του Entro Auth για checkout, συνδρομές και έλεγχο πρόσβασης με το Creem.
+---
+
+<Callout type="warn">
+  Το `@creem_io/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `@entro314labs/entro-auth`.
+</Callout>
+
+Το [Creem](https://creem.io) είναι Merchant of Record για προγραμματιστές που πωλούν λογισμικό παγκοσμίως. Πληρωμές, συνδρομές, φορολογική συμμόρφωση, αντιλογισμοί χρεώσεων (chargebacks), καταμερισμός εσόδων, εκταμιεύσεις: όλα γίνονται για εσάς. Εσείς εστιάζετε στο προϊόν σας.
+
+Το plugin `@creem_io/better-auth` συνδέει το Creem με τους χρήστες του Entro Auth. Προσθέτει endpoints που λαμβάνουν υπόψη τη συνεδρία για checkout, την πύλη πελατών, τις συνδρομές και το ιστορικό συναλλαγών. Τα επαληθευμένα webhooks διατηρούν την κατάσταση των συνδρομών στη βάση δεδομένων σας και καλούν τα δικά σας callbacks πρόσβασης.
+
+<Callout>
+  Αυτό το plugin συντηρείται από την ομάδα του Creem. Για bugs, προβλήματα ή αιτήματα νέων λειτουργιών,
+  επισκεφθείτε το [αποθετήριο GitHub του Creem](https://github.com/armitage-labs/creem).
+  Η πλήρης αναφορά βρίσκεται στην [τεκμηρίωση του Creem](https://docs.creem.io/code/sdks/better-auth).
+</Callout>
+
+<Callout type="warn">
+  Η έκδοση 2.0 άλλαξε τις ανακατευθύνσεις του checkout και της πύλης, τις αποκρίσεις σφάλματος και την πρόσβαση μετά από ακύρωση. Αν αναβαθμίζετε από την 1.x, ακολουθήστε τον [οδηγό μετάβασης στην 2.0](https://docs.creem.io/code/sdks/better-auth/migration#upgrading-from-1-x).
+</Callout>
+
+<Card href="https://discord.gg/q3GKZs92Av" title="Λάβετε υποστήριξη στο Discord του Creem ή μέσω του live chat μέσα στην εφαρμογή μας">
+  Χρειάζεστε βοήθεια; Επικοινωνήστε με την ομάδα μας στο Discord ανά πάσα στιγμή.
+</Card>
+
+## Λειτουργίες \[#features]
+
+* Δημιουργία checkout για συνδεδεμένους χρήστες ή ανώνυμους επισκέπτες
+* Άνοιγμα της πύλης πελατών του Creem για τιμολόγια, μεθόδους πληρωμής και συνδρομές
+* Ακύρωση και ανάκτηση συνδρομών, καθώς και αναζήτηση συναλλαγών
+* Αποθήκευση πελατών και συνδρομών από επαληθευμένα webhooks
+* Έλεγχος πρόσβασης από την τοπική κατάσταση των συνδρομών, μαζί με τις ήδη πληρωμένες περιόδους μετά από ακύρωση
+* Εκτέλεση της δικής σας λογικής provisioning με τα `onGrantAccess` και `onRevokeAccess`
+* Το πολύ μία δοκιμαστική περίοδος ανά χρήστη, σε όλα τα πακέτα
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Εγκατάσταση του plugin \[#install-the-plugin]
+
+    ```package-install
+    @creem_io/better-auth
+    ```
+
+    Το plugin απαιτεί το `@entro314labs/entro-auth` 1.5.6 ή νεότερο και περιλαμβάνει το TypeScript SDK του Creem.
+
+    <Callout>
+      Αν ο client και ο διακομιστής σας είναι ξεχωριστά, εγκαταστήστε το plugin και στα δύο μέρη του project σας.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Προσθήκη μεταβλητών περιβάλλοντος \[#add-environment-variables]
+
+    Πάρτε το κλειδί API σας από το [dashboard του Creem](https://creem.io/dashboard/developers). Το webhook secret θα το πάρετε στο [βήμα των webhooks](#set-up-webhooks).
+
+    ```txt title=".env"
+    CREEM_API_KEY=your_api_key
+    CREEM_WEBHOOK_SECRET=your_webhook_secret
+    ```
+
+    <Callout type="warn">
+      Η λειτουργία δοκιμών (test mode) και η παραγωγή χρησιμοποιούν διαφορετικά κλειδιά API και webhook secrets. Το `testMode` έχει προεπιλογή `false`, οπότε ορίστε το σε `true` όποτε χρησιμοποιείτε κλειδί test mode.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στη διαμόρφωση του auth \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { creem } from "@creem_io/better-auth";
+
+    export const auth = entroAuth({
+        // ... your existing config
+        plugins: [
+            creem({
+                apiKey: process.env.CREEM_API_KEY!,
+                webhookSecret: process.env.CREEM_WEBHOOK_SECRET!,
+                testMode: process.env.NODE_ENV !== "production",
+                defaultSuccessUrl: "/billing/success",
+            }),
+        ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθήκη του client plugin \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/react";
+    import { creemClient } from "@creem_io/better-auth/client";
+
+    export const authClient = createAuthClient({
+        plugins: [creemClient()],
+    });
+    ```
+
+    Ο τυπικός client συμπεραίνει τις εισόδους και τις αποκρίσεις των endpoints, καθώς και τα πεδία συνεδρίας `creemCustomerId` και `hadTrial`. Ο wrapper `createCreemAuthClient` της 1.x είναι παρωχημένος.
+  </Step>
+
+  <Step>
+    ### Migration της βάσης δεδομένων \[#migrate-the-database]
+
+    Εκτελέστε το migration ή δημιουργήστε το σχήμα για να προσθέσετε στη βάση δεδομένων τους απαραίτητους πίνακες.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Το `migrate` εφαρμόζει το σχήμα με τον ενσωματωμένο adapter Kysely του Entro Auth. Αν το σχήμα σας το διαχειρίζεται το Drizzle, το `generate` γράφει αντί γι' αυτό το σχήμα Drizzle, και το εφαρμόζετε με τα εργαλεία migration του Drizzle.
+
+    Δείτε την ενότητα [Σχήμα](#schema) για τους πίνακες και τα πεδία που προσθέτει το plugin. Παραλείψτε αυτό το βήμα αν ορίσετε `persistSubscriptions: false`.
+  </Step>
+
+  <Step>
+    ### Ρύθμιση των webhooks \[#set-up-webhooks]
+
+    Στο [dashboard του Creem](https://creem.io/dashboard/developers/webhooks), δημιουργήστε ένα endpoint webhook που δείχνει στο:
+
+    ```txt
+    https://your-domain.com/api/auth/creem/webhook
+    ```
+
+    Το `/api/auth` είναι η προεπιλεγμένη διαδρομή του διακομιστή auth. Αντιγράψτε το signing secret στο `CREEM_WEBHOOK_SECRET`. Το plugin καταχωρίζει τη διαδρομή webhook μόνο όταν έχει οριστεί το `webhookSecret`.
+
+    Για τοπική ανάπτυξη, εκθέστε τον διακομιστή σας μέσω ενός tunnel όπως το [ngrok](https://ngrok.com) (`ngrok http 3000`) και καταχωρίστε στη θέση του το URL του tunnel.
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+Κάθε μέθοδος του client επιστρέφει το αποτέλεσμα `{ data, error }` του Entro Auth. Όταν ένα αίτημα αποτυγχάνει, το `data` είναι `null` και το `error` περιέχει τα `message` και `status`. Οι κλήσεις μέσω του `auth.api` στον διακομιστή αντί γι' αυτό πετούν ένα `APIError`.
+
+### Checkout \[#checkout]
+
+```ts
+const { data, error } = await authClient.creem.createCheckout({
+    productId: "prod_abc123",
+    successUrl: "/billing/success",
+});
+
+if (!error && data.url) {
+    window.location.assign(data.url);
+}
+```
+
+Το checkout επιστρέφει το URL και αφήνει την πλοήγηση σε εσάς. Περάστε `redirect: true` για να κάνει το Entro Auth την ανακατεύθυνση αυτόματα.
+
+| Επιλογή        | Περιγραφή                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| `productId`    | Το ID του προϊόντος στο Creem. **Υποχρεωτικό.**                                            |
+| `units`        | Αριθμός μονάδων. Προεπιλογή: `1`.                                                          |
+| `successUrl`   | Πού στέλνει το Creem τον πελάτη μετά την πληρωμή. Υπερισχύει του `defaultSuccessUrl`.      |
+| `discountCode` | Κωδικός έκπτωσης του Creem που θα εφαρμοστεί.                                              |
+| `customer`     | `{ email }`. Προεπιλογή: το email του συνδεδεμένου χρήστη.                                 |
+| `customFields` | Έως τρία πεδία κειμένου ή checkbox που συλλέγονται κατά το checkout.                       |
+| `metadata`     | Τα δικά σας metadata. Το plugin προσθέτει το ID του συνδεδεμένου χρήστη ως `referenceId`.  |
+| `requestId`    | Κλειδί idempotency, ώστε ένα αίτημα που επαναλαμβάνεται να μη δημιουργεί δεύτερο checkout. |
+| `redirect`     | Αυτόματη ανακατεύθυνση στο URL του checkout. Προεπιλογή: `false`.                          |
+
+Τα webhooks συνδέουν μια αγορά με έναν χρήστη μέσω του `metadata.referenceId`. Ένα checkout που δημιουργείται χωρίς συνεδρία δεν έχει `referenceId`, οπότε το plugin δεν μπορεί να αποθηκεύσει τον πελάτη ή τη συνδρομή του για κανέναν χρήστη.
+
+### Πύλη πελατών \[#customer-portal]
+
+Η πύλη επιτρέπει στους πελάτες να διαχειρίζονται συνδρομές, να βλέπουν τιμολόγια και να ενημερώνουν μεθόδους πληρωμής.
+
+```ts
+const { data, error } = await authClient.creem.createPortal();
+
+if (!error && data.url) {
+    window.location.assign(data.url);
+}
+```
+
+Όπως και το checkout, η πύλη έχει προεπιλογή `redirect: false`. Το endpoint χρησιμοποιεί το αποθηκευμένο `creemCustomerId` του συνδεδεμένου χρήστη. Δέχεται επίσης ένα `customerId`, αλλά δεν ελέγχει ότι το ID ανήκει στον τρέχοντα χρήστη, οπότε μην περνάτε ποτέ τιμή που προέρχεται από μη αξιόπιστη είσοδο.
+
+### Έλεγχος πρόσβασης \[#check-access]
+
+Το `hasAccessGranted` διαβάζει τις αποθηκευμένες συνδρομές του συνδεδεμένου χρήστη, επομένως απαιτεί αποθήκευση (persistence).
+
+```ts
+const { data, error } = await authClient.creem.hasAccessGranted();
+
+if (!error && data.hasAccessGranted) {
+    console.log(`Access until ${data.subscription?.periodEnd}`);
+}
+```
+
+Μια συνδρομή παρέχει πρόσβαση όσο η κατάστασή της είναι `active`, `trialing` ή `paid`. Μια συνδρομή σε κατάσταση `scheduled_cancel`, `past_due` ή `unpaid` διατηρεί την πρόσβαση έως το `periodEnd` της, ώστε οι πελάτες να κρατούν τον χρόνο που έχουν πληρώσει. Μια συνδρομή `canceled` δεν παρέχει πρόσβαση.
+
+Το αίτημα αποτυγχάνει με status `401` όταν δεν υπάρχει συνδεδεμένος χρήστης και με `400` όταν η αποθήκευση είναι απενεργοποιημένη. Αρνηθείτε την πρόσβαση όποτε έχει τιμή το `error`.
+
+Στον διακομιστή, καλέστε το ίδιο endpoint με τις κεφαλίδες του αιτήματος. Το `auth.api.hasAccessGranted` πετά ένα `APIError` όταν ο χρήστης είναι αποσυνδεδεμένος, οπότε ελέγξτε πρώτα τη συνεδρία:
+
+```tsx title="app/dashboard/page.tsx"
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+
+export default async function DashboardPage() {
+    const requestHeaders = await headers();
+    const session = await auth.api.getSession({ headers: requestHeaders });
+
+    if (!session) {
+        redirect("/sign-in");
+    }
+
+    const access = await auth.api.hasAccessGranted({
+        headers: requestHeaders,
+    });
+
+    if (!access.hasAccessGranted) {
+        redirect("/pricing");
+    }
+
+    return <h1>Dashboard</h1>;
+}
+```
+
+### Ακύρωση συνδρομής \[#cancel-a-subscription]
+
+```ts
+const { data, error } = await authClient.creem.cancelSubscription();
+
+if (!error) {
+    console.log(data.message);
+}
+```
+
+Με ενεργή την αποθήκευση, το endpoint ακυρώνει την αποθηκευμένη συνδρομή του χρήστη που είναι `active`, `trialing`, `unpaid` ή `past_due`. Χρησιμοποιεί ένα `id` που περνάτε μόνο όταν ο χρήστης δεν έχει τέτοια συνδρομή. Με απενεργοποιημένη την αποθήκευση, το `id` είναι υποχρεωτικό και το endpoint δεν ελέγχει ότι ανήκει στον συνδεδεμένο χρήστη.
+
+### Ανάκτηση συνδρομής \[#retrieve-a-subscription]
+
+```ts
+const { data, error } = await authClient.creem.retrieveSubscription();
+
+if (!error && typeof data.product !== "string") {
+    console.log(`${data.status}: ${data.product.name}`);
+}
+```
+
+Με ενεργή την αποθήκευση, το endpoint επιστρέφει την πρώτη συνδρομή που είναι αποθηκευμένη για τον χρήστη. Με απενεργοποιημένη την αποθήκευση, περάστε ένα `id`. Τα `product` και `customer` μπορεί να είναι IDs ή αναπτυγμένα αντικείμενα, οπότε ελέγξτε τον τύπο τους πριν διαβάσετε ιδιότητες.
+
+### Ιστορικό συναλλαγών \[#transaction-history]
+
+```ts
+const { data, error } = await authClient.creem.searchTransactions({
+    productId: "prod_abc123",
+    pageNumber: 1,
+    pageSize: 20,
+});
+
+for (const transaction of data?.items ?? []) {
+    console.log(transaction.type, transaction.amount, transaction.currency);
+}
+```
+
+Η απόκριση περιέχει τα `items` και `pagination`. Τα ποσά είναι σε cents. Από προεπιλογή, το endpoint αναζητά με βάση το `creemCustomerId` του συνδεδεμένου χρήστη και μπορείτε να φιλτράρετε κατά `productId` ή `orderId`.
+
+## Webhooks \[#webhooks]
+
+Η διαδρομή webhook επαληθεύει την κεφαλίδα `creem-signature` με βάση το `webhookSecret` και απορρίπτει τα αιτήματα που δεν ταιριάζουν. Με ενεργή την αποθήκευση, ενημερώνει στη συνέχεια το `creemCustomerId` του χρήστη και τον πίνακα `creem_subscription` πριν καλέσει τα callbacks σας.
+
+Το plugin περιμένει (await) κάθε callback πριν απαντήσει. Το Creem μπορεί να παραδώσει το ίδιο συμβάν περισσότερες από μία φορές, οπότε γράψτε callbacks που μπορούν να εκτελεστούν δύο φορές με ασφάλεια.
+
+### Παροχή και ανάκληση πρόσβασης \[#grant-and-revoke-access]
+
+Τα `onGrantAccess` και `onRevokeAccess` σας δίνουν ένα σημείο για να παρέχετε και να αφαιρείτε πρόσβαση στο δικό σας σύστημα:
+
+```ts title="auth.ts"
+creem({
+    apiKey: process.env.CREEM_API_KEY!,
+    webhookSecret: process.env.CREEM_WEBHOOK_SECRET!,
+    onGrantAccess: async ({ reason, product, metadata }) => {
+        const userId = metadata?.referenceId;
+        if (typeof userId !== "string") return;
+
+        await setPlanAccess({ userId, productId: product.id, enabled: true, reason });
+    },
+    onRevokeAccess: async ({ reason, product, metadata }) => {
+        const userId = metadata?.referenceId;
+        if (typeof userId !== "string") return;
+
+        await setPlanAccess({ userId, productId: product.id, enabled: false, reason });
+    },
+});
+```
+
+| Callback         | Αιτία (reason)          | Συμβάν webhook          |
+| ---------------- | ----------------------- | ----------------------- |
+| `onGrantAccess`  | `subscription_active`   | `subscription.active`   |
+| `onGrantAccess`  | `subscription_trialing` | `subscription.trialing` |
+| `onGrantAccess`  | `subscription_paid`     | `subscription.paid`     |
+| `onRevokeAccess` | `subscription_paused`   | `subscription.paused`   |
+| `onRevokeAccess` | `subscription_expired`  | `subscription.expired`  |
+| `onRevokeAccess` | `subscription_canceled` | `subscription.canceled` |
+
+Κανένα άλλο συμβάν δεν καλεί αυτά τα δύο callbacks:
+
+* Το `subscription.scheduled_cancel` διατηρεί την πρόσβαση έως το τέλος της τρέχουσας περιόδου. Το plugin αποθηκεύει την κατάσταση `scheduled_cancel` με `cancelAtPeriodEnd: true` και το `hasAccessGranted` αρνείται την πρόσβαση μόλις περάσει το `periodEnd`. Αν παρακολουθείτε την πρόσβαση εκτός των πινάκων του plugin, αποθηκεύστε τη λήξη της περιόδου και επιβάλετέ την μόνοι σας.
+* Οι επιστροφές χρημάτων, οι αμφισβητήσεις και οι αποτυχημένες πληρωμές δεν ανακαλούν την πρόσβαση. Χειριστείτε τις με τα callbacks συμβάντων παρακάτω.
+* Οι εφάπαξ αγορές δεν δημιουργούν συμβάντα συνδρομής. Παρέχετε την πρόσβασή τους στο `onCheckoutCompleted`.
+
+### Callbacks συμβάντων \[#event-callbacks]
+
+Κάθε συμβάν έχει επίσης το δικό του callback. Λαμβάνει τα δεδομένα του συμβάντος, ισοπεδωμένα ώστε να γίνεται destructuring, και ως δεύτερο όρισμα το context του endpoint του Entro Auth.
+
+| Callback                        | Συμβάν                          |
+| ------------------------------- | ------------------------------- |
+| `onCheckoutCompleted`           | `checkout.completed`            |
+| `onRefundCreated`               | `refund.created`                |
+| `onDisputeCreated`              | `dispute.created`               |
+| `onSubscriptionActive`          | `subscription.active`           |
+| `onSubscriptionTrialing`        | `subscription.trialing`         |
+| `onSubscriptionPaid`            | `subscription.paid`             |
+| `onSubscriptionCanceled`        | `subscription.canceled`         |
+| `onSubscriptionScheduledCancel` | `subscription.scheduled_cancel` |
+| `onSubscriptionExpired`         | `subscription.expired`          |
+| `onSubscriptionUnpaid`          | `subscription.unpaid`           |
+| `onSubscriptionPastDue`         | `subscription.past_due`         |
+| `onSubscriptionPaused`          | `subscription.paused`           |
+| `onSubscriptionUpdate`          | `subscription.update`           |
+
+```ts title="auth.ts"
+creem({
+    apiKey: process.env.CREEM_API_KEY!,
+    webhookSecret: process.env.CREEM_WEBHOOK_SECRET!,
+    onCheckoutCompleted: async ({ product, order, metadata }, ctx) => {
+        // One-time purchases: grant access here
+    },
+    onRefundCreated: async ({ refund_amount, order }, ctx) => {
+        // Decide whether this refund removes access
+    },
+});
+```
+
+### Προσαρμοσμένη διαδρομή webhook \[#custom-webhook-route]
+
+Αν λαμβάνετε τα webhooks σε δική σας διαδρομή αντί γι' αυτή του plugin, επαληθεύστε το ακατέργαστο σώμα (raw body) με το `validateWebhookSignature`. Επιστρέφει promise, οπότε κάντε await:
+
+```ts title="app/api/webhooks/creem/route.ts"
+import { validateWebhookSignature } from "@creem_io/better-auth/server";
+
+export async function POST(request: Request) {
+    const payload = await request.text();
+    const signature = request.headers.get("creem-signature");
+
+    const valid = await validateWebhookSignature(
+        payload,
+        signature,
+        process.env.CREEM_WEBHOOK_SECRET!,
+    );
+
+    if (!valid) {
+        return new Response("Invalid signature", { status: 401 });
+    }
+
+    const event = JSON.parse(payload);
+    // Handle the verified event
+
+    return new Response(null, { status: 204 });
+}
+```
+
+Μη ρυθμίσετε το Creem να στέλνει τα ίδια συμβάντα και στις δύο διαδρομές, αλλιώς κάθε συμβάν θα επεξεργαστεί δύο φορές.
+
+## Βοηθητικές συναρτήσεις διακομιστή \[#server-helpers]
+
+Το `@creem_io/better-auth/server` εξάγει τα `createCheckout`, `createPortal`, `cancelSubscription`, `retrieveSubscription`, `searchTransactions` και `createCreemClient` για κώδικα που δεν περνά από endpoint του Entro Auth. Καλούν το Creem με το κλειδί API σας και δεν διαβάζουν τη συνεδρία. Ελέγξτε την ταυτότητα του αιτήματος και βεβαιωθείτε ότι κάθε ID πελάτη ή συνδρομής ανήκει στον χρήστη πριν το περάσετε.
+
+```ts title="actions.ts"
+"use server";
+
+import { createCheckout } from "@creem_io/better-auth/server";
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+
+export async function startCheckout(productId: string) {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session) redirect("/sign-in");
+
+    const { url } = await createCheckout(
+        {
+            apiKey: process.env.CREEM_API_KEY!,
+            testMode: process.env.NODE_ENV !== "production",
+        },
+        {
+            productId,
+            customer: { email: session.user.email },
+            successUrl: "/billing/success",
+            metadata: { referenceId: session.user.id },
+            skipTrial: session.user.hadTrial === true,
+        },
+    );
+
+    redirect(url);
+}
+```
+
+Ορίστε μόνοι σας το `metadata.referenceId`, ώστε τα webhooks να μπορούν να συνδέσουν την αγορά με τον χρήστη.
+
+<Callout type="warn">
+  Χρησιμοποιήστε το `auth.api.hasAccessGranted` για ελέγχους πρόσβασης στον διακομιστή. Οι εξαγόμενες βοηθητικές συναρτήσεις `checkSubscriptionAccess` και `getActiveSubscriptions` περιμένουν έναν ακατέργαστο query builder που οι περισσότεροι adapters του Entro Auth δεν παρέχουν, και αγνοούν τις προγραμματισμένες ακυρώσεις και τις περιόδους χάριτος πληρωμής.
+</Callout>
+
+Δείτε την [τεκμηρίωση του server API του Creem](https://docs.creem.io/code/sdks/better-auth/server) για όλες τις βοηθητικές συναρτήσεις.
+
+## Αποτροπή κατάχρησης δοκιμαστικών περιόδων \[#trial-abuse-prevention]
+
+Με ενεργή την αποθήκευση, το plugin ορίζει το `hadTrial` στον χρήστη όταν μια συνδρομή μπαίνει σε δοκιμαστική περίοδο. Όταν αυτός ο χρήστης ξεκινά άλλο checkout ενώ είναι συνδεδεμένος, το plugin ζητά από το Creem να παραλείψει τη δοκιμαστική περίοδο σε οποιοδήποτε πακέτο. Τα checkouts από τις βοηθητικές συναρτήσεις διακομιστή παραλείπουν τη δοκιμαστική περίοδο μόνο όταν περνάτε το `skipTrial`, όπως στο παραπάνω παράδειγμα.
+
+## Σχήμα \[#schema]
+
+Με ενεργό το `persistSubscriptions` (την προεπιλογή), το plugin προσθέτει τα εξής στη βάση δεδομένων σας. Με `persistSubscriptions: false` δεν προσθέτει πίνακες ή πεδία, και το `hasAccessGranted` και η αποτροπή κατάχρησης δοκιμαστικών περιόδων δεν είναι διαθέσιμα.
+
+### Χρήστης \[#user]
+
+Όνομα πίνακα: `user`
+
+export const creemUserTableFields = [
+	{
+		name: "creemCustomerId",
+		type: "string",
+		description: "Το ID πελάτη στο Creem",
+		isOptional: true,
+	},
+	{
+		name: "hadTrial",
+		type: "boolean",
+		description: "Αν ο χρήστης έχει ήδη χρησιμοποιήσει δοκιμαστική περίοδο. Προεπιλογή: false",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={creemUserTableFields} />
+
+### Συνδρομή \[#subscription]
+
+Όνομα πίνακα: `creem_subscription`
+
+export const creemSubscriptionTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε συνδρομή",
+		isPrimaryKey: true,
+	},
+	{
+		name: "productId",
+		type: "string",
+		description: "Το ID προϊόντος στο Creem",
+	},
+	{
+		name: "referenceId",
+		type: "string",
+		description: "Το ID του χρήστη στον οποίο ανήκει η συνδρομή",
+	},
+	{
+		name: "creemCustomerId",
+		type: "string",
+		description: "Το ID πελάτη στο Creem",
+		isOptional: true,
+	},
+	{
+		name: "creemSubscriptionId",
+		type: "string",
+		description: "Το ID συνδρομής στο Creem",
+		isOptional: true,
+	},
+	{
+		name: "creemOrderId",
+		type: "string",
+		description: "Το ID παραγγελίας στο Creem",
+		isOptional: true,
+	},
+	{
+		name: "status",
+		type: "string",
+		description: "Η κατάσταση της συνδρομής. Προεπιλογή: pending",
+	},
+	{
+		name: "periodStart",
+		type: "Date",
+		description: "Έναρξη της τρέχουσας περιόδου χρέωσης",
+		isOptional: true,
+	},
+	{
+		name: "periodEnd",
+		type: "Date",
+		description: "Λήξη της τρέχουσας περιόδου χρέωσης",
+		isOptional: true,
+	},
+	{
+		name: "cancelAtPeriodEnd",
+		type: "boolean",
+		description: "Αν η συνδρομή ακυρώνεται στο τέλος της τρέχουσας περιόδου",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="creem_subscription" fields={creemSubscriptionTableFields} />
+
+### Προσαρμογή του σχήματος \[#customizing-the-schema]
+
+Για να μετονομάσετε πίνακες ή στήλες, περάστε την επιλογή `schema`. Οι αντιστοιχίσεις πεδίων είναι ονόματα στηλών:
+
+```ts title="auth.ts"
+creem({
+    // ... other options
+    schema: {
+        creem_subscription: {
+            modelName: "billing_subscription",
+            fields: { referenceId: "user_id" },
+        },
+        user: {
+            fields: { creemCustomerId: "creem_customer_id" },
+        },
+    },
+});
+```
+
+## Επιλογές \[#options]
+
+### Διακομιστής \[#server]
+
+| Επιλογή                | Τύπος      | Περιγραφή                                                                                                                         |
+| ---------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `apiKey`               | `string`   | Το κλειδί API σας για το Creem. **Υποχρεωτικό.**                                                                                  |
+| `webhookSecret`        | `string`   | Το signing secret των webhooks. Η διαδρομή webhook καταχωρίζεται μόνο όταν έχει οριστεί.                                          |
+| `testMode`             | `boolean`  | Χρήση του test API του Creem. Προεπιλογή: `false`.                                                                                |
+| `defaultSuccessUrl`    | `string`   | Προεπιλεγμένο `successUrl` για τα checkouts. Δέχεται σχετικά ή απόλυτα URLs.                                                      |
+| `persistSubscriptions` | `boolean`  | Αποθήκευση πελατών και συνδρομών στη βάση δεδομένων σας. Προεπιλογή: `true`.                                                      |
+| `schema`               | `object`   | Μετονομασία των πινάκων και των στηλών του plugin. Δείτε την ενότητα [Προσαρμογή του σχήματος](#customizing-the-schema).          |
+| `onGrantAccess`        | `function` | Καλείται όταν ένα συμβάν συνδρομής παρέχει πρόσβαση. Δείτε την ενότητα [Παροχή και ανάκληση πρόσβασης](#grant-and-revoke-access). |
+| `onRevokeAccess`       | `function` | Καλείται όταν ένα συμβάν συνδρομής ανακαλεί την πρόσβαση.                                                                         |
+
+Τα callbacks ανά συμβάν αναφέρονται στην ενότητα [Callbacks συμβάντων](#event-callbacks).
+
+### Client \[#client]
+
+| Επιλογή                | Τύπος     | Περιγραφή                                                                                                                                                                       |
+| ---------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `persistSubscriptions` | `boolean` | Ορίστε το σε `false` όταν ο διακομιστής απενεργοποιεί την αποθήκευση, ώστε οι τύποι της συνεδρίας να μην περιλαμβάνουν τα `creemCustomerId` και `hadTrial`. Προεπιλογή: `true`. |
+
+## Πόροι \[#resources]
+
+* [Τεκμηρίωση του Creem για το Better Auth](https://docs.creem.io/code/sdks/better-auth)
+* [Οδηγός μετάβασης στην 2.0](https://docs.creem.io/code/sdks/better-auth/migration)
+* [Πηγαίος κώδικας του plugin](https://github.com/armitage-labs/creem/tree/main/packages/integrations/better-auth) και [issue tracker](https://github.com/armitage-labs/creem/issues)
+* [Dashboard του Creem](https://creem.io/dashboard), με live chat μέσα στην εφαρμογή
+* [support@creem.io](mailto:support@creem.io)
+* [Κοινότητα Discord του Creem](https://discord.gg/q3GKZs92Av)

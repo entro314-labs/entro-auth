@@ -1,0 +1,864 @@
+---
+icon: pluginsAdmin
+title: Admin
+description: Wtyczka admin dla Entro Auth
+---
+
+Wtyczka Admin udostępnia zestaw funkcji administracyjnych do zarządzania użytkownikami w twojej aplikacji. Pozwala administratorom wykonywać różne operacje, takie jak tworzenie użytkowników, zarządzanie ich rolami, blokowanie i odblokowywanie użytkowników, podszywanie się pod użytkowników (impersonation) i wiele innych.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    Aby korzystać z wtyczki Admin, dodaj ją do konfiguracji auth.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { admin } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        plugins: [
+            admin() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Uruchom migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację albo wygeneruj schemat, aby dodać do bazy danych potrzebne pola i tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Jeśli chcesz dodać pola ręcznie, zajrzyj do sekcji [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    Następnie dodaj wtyczkę klienta admin do instancji klienta uwierzytelniania.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { adminClient } from "@entro314labs/entro-auth/client/plugins"  // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            adminClient()  // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+Zanim wykonasz jakąkolwiek operację administracyjną, użytkownik musi być uwierzytelniony kontem administratora. Administratorem jest każdy użytkownik z przypisaną rolą `admin` albo każdy użytkownik, którego ID znajduje się w opcji `adminUserIds`.
+
+Aby utworzyć pierwszego administratora, uruchom CLI po dodaniu wtyczki Admin i zastosowaniu schematu:
+
+```package-install title="Terminal"
+npx @entro314labs/entro-auth-cli@latest create-admin --email admin@example.com --name "Admin" --role admin
+```
+
+Jeśli użytkownicy już istnieją, CLI prosi o potwierdzenie przed utworzeniem kolejnego administratora. Użyj `--force` albo `--yes`, aby pominąć to pytanie. CLI domyślnie oznacza adres e-mail administratora jako zweryfikowany; przekaż `--no-email-verified`, aby to wyłączyć.
+
+### Tworzenie użytkownika \[#create-user]
+
+Pozwala administratorowi utworzyć nowego użytkownika.
+
+<APIMethod path="/admin/create-user" method="POST" resultVariable="newUser">
+  ```ts
+  type createUser = {
+      /**
+       * The email of the user. 
+       */
+      email: string = "user@example.com"
+      /**
+       * The password of the user. 
+       */
+      password: string = "some-secure-password"
+      /**
+       * The name of the user. 
+       */
+      name: string = "James Smith"
+      /**
+       * A string or array of strings representing the roles to apply to the new user. 
+       */
+      role?: string | string[] = "user"
+      /**
+       * Extra fields for the user. Including custom additional fields. 
+       */
+      data?: Record<string, any> = { customField: "customValue" }
+  }
+  ```
+</APIMethod>
+
+### Lista użytkowników \[#list-users]
+
+Pozwala administratorowi wyświetlić listę wszystkich użytkowników w bazie danych.
+
+<APIMethod path="/admin/list-users" method="GET" requireSession note={"Wszystkie właściwości są opcjonalne. Domyślnie zwracanych jest 100 wierszy; możesz to zmienić właściwością `limit`."} resultVariable={"users"}>
+  ```ts
+  type listUsers = {
+    /**
+     * The value to search for. 
+     */
+    searchValue?: string = "some name"
+    /**
+     * The field to search in, defaults to email. Can be `email` or `name`. 
+     */
+    searchField?: "email" | "name" = "name"
+    /**
+     * The operator to use for the search. Can be `contains`, `starts_with` or `ends_with`. 
+     */
+    searchOperator?: "contains" | "starts_with" | "ends_with" = "contains"
+    /**
+     * The number of users to return. Defaults to 100.
+     */
+    limit?: string | number = 100
+    /**
+     * The offset to start from. 
+     */
+    offset?: string | number = 100
+    /**
+     * The field to sort by. 
+     */
+    sortBy?: string = "name"
+    /**
+     * The direction to sort by. 
+     */
+    sortDirection?: "asc" | "desc" = "desc"
+    /**
+     * The field to filter by. 
+     */
+    filterField?: string = "email"
+    /**
+     * The value to filter by. 
+     */
+    filterValue?: string | number | boolean | string[] | number[] = "hello@example.com"
+    /**
+     * The operator to use for the filter.
+     */
+    filterOperator?: "eq" | "ne" | "lt" | "lte" | "gt" | "gte" | "in" | "not_in" | "contains" | "starts_with" | "ends_with" = "eq"
+  }
+  ```
+</APIMethod>
+
+#### Filtrowanie zapytań \[#query-filtering]
+
+Funkcja `listUsers` obsługuje różne operatory filtrowania, w tym `eq`, `contains`, `starts_with` i `ends_with`.
+
+#### Paginacja \[#pagination]
+
+Funkcja `listUsers` obsługuje paginację, zwracając razem z listą użytkowników metadane. Odpowiedź zawiera następujące pola:
+
+```ts
+{
+  users: User[],   // Array of returned users
+  total: number,   // Total number of users after filters and search queries
+  limit: number | undefined,   // The limit provided in the query
+  offset: number | undefined   // The offset provided in the query
+}
+```
+
+##### Jak zaimplementować paginację \[#how-to-implement-pagination]
+
+Aby podzielić wyniki na strony, użyj wartości `total`, `limit` i `offset` do obliczenia:
+
+* **Liczby stron:** `Math.ceil(total / limit)`
+* **Bieżącej strony:** `(offset / limit) + 1`
+* **Offsetu następnej strony:** `Math.min(offset + limit, (total - 1))` – wartość, której używasz jako `offset` dla następnej strony; dzięki niej nie wychodzisz poza łączną liczbę stron.
+* **Offsetu poprzedniej strony:** `Math.max(0, offset - limit)` – wartość, której używasz jako `offset` dla poprzedniej strony (dzięki niej nie spada poniżej zera).
+
+##### Przykład użycia \[#example-usage]
+
+Pobranie drugiej strony po 10 użytkowników na stronę:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const pageSize = 10;
+const currentPage = 2;
+
+const users = await authClient.admin.listUsers({
+    query: {
+        limit: pageSize,
+        offset: (currentPage - 1) * pageSize
+    }
+});
+
+const totalUsers = users.total;
+const totalPages = Math.ceil(totalUsers / pageSize)
+```
+
+### Pobieranie użytkownika \[#get-user]
+
+Pobiera informacje o użytkowniku na podstawie id.
+
+<APIMethod path="/admin/get-user" method="GET" requireSession>
+  ```ts
+  type getUser = {
+    /**
+    * The id of the user you want to fetch.
+    */
+    id: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+#### Zwracana wartość \[#returns]
+
+Po powodzeniu `data` zawiera obiekt użytkownika. Po niepowodzeniu `error` zawiera pola `code`, `message`, `status` i `statusText`.
+
+```ts
+type GetUserResponse = {
+  data: User | null;
+  error: null | {
+    message: string;
+    status: number; //HTTP status code
+    statusText: string;
+    code: string;
+}
+```
+
+### Ustawianie roli użytkownika \[#set-user-role]
+
+Zmienia rolę użytkownika.
+
+<APIMethod path="/admin/set-role" method="POST" requireSession>
+  ```ts
+  type setRole = {
+      /**
+       * The user id which you want to set the role for.
+       */
+      userId?: string = "user-id"
+      /**
+       * The role to set, this can be a string or an array of strings. 
+       */
+      role: string | string[] = "admin"
+  }
+  ```
+</APIMethod>
+
+### Ustawianie hasła użytkownika \[#set-user-password]
+
+Ustawia hasło użytkownika. Jeśli użytkownik nie ma jeszcze konta z poświadczeniami (credential account), zostaje ono utworzone.
+
+<APIMethod path="/admin/set-user-password" method="POST" requireSession>
+  ```ts
+  type setUserPassword = {
+      /**
+       * The new password. 
+       */
+      newPassword: string = 'new-password'
+      /**
+       * The user id which you want to set the password for.
+       */
+      userId: string = 'user-id'
+  }
+  ```
+</APIMethod>
+
+### Aktualizowanie użytkownika \[#update-user]
+
+Aktualizuje dane użytkownika.
+
+<APIMethod path="/admin/update-user" method="POST" requireSession>
+  ```ts
+  type adminUpdateUser = {
+      /**
+       * The user id which you want to update.
+       */
+      userId: string = "user-id"
+      /**
+       * The data to update.
+       */
+      data: Record<string, any> = { name: "John Doe" }
+  }
+  ```
+</APIMethod>
+
+Z [wtyczką two-factor](/docs/plugins/2fa) pole `data.twoFactorEnabled` jest zapisywane pod wyłącznym zajęciem konta (claim), tak jak zmiany wprowadzane przez samo konto, i musi mieć wartość `true` albo `false`. `false` wyłącza uwierzytelnianie dwuskładnikowe i usuwa jego wiersz, tak jak robi to `twoFactor.disable`. `true` włącza je dla konta, które może wykonać drugi krok bez własnej konfiguracji, czyli przez wysłany kod (`otpOptions.sendOTP`) albo klucz dostępu (passkey) jako drugi składnik, i odrzuca konfigurację, której konto nie dokończyło; dla każdego innego konta odpowiedzią jest `TWO_FACTOR_NEEDS_A_SECOND_STEP`, ponieważ takie konto nie mogłoby się ponownie zalogować. Żądanie, które nadejdzie w trakcie zmiany konta, dostaje odpowiedź `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409).
+
+### Blokowanie użytkownika \[#ban-user]
+
+Blokuje użytkownika, uniemożliwiając mu logowanie, i unieważnia wszystkie jego istniejące sesje.
+
+<APIMethod path="/admin/ban-user" method="POST" requireSession noResult>
+  ```ts
+  type banUser = {
+      /**
+       * The user id which you want to ban.
+       */
+      userId: string = "user-id"
+      /**
+       * The reason for the ban. 
+       */
+      banReason?: string = "Spamming"
+      /**
+       * The number of seconds until the ban expires. If not provided, the ban will never expire. 
+       */
+      banExpiresIn?: number = 60 * 60 * 24 * 7
+  }
+  ```
+</APIMethod>
+
+Sesje zablokowanego użytkownika przestają też działać przy ich następnym odczycie, niezależnie od tego, czy blokadę ustawiono tutaj, czy zapisano ją w użytkowniku w inny sposób: `validateSession` wtyczki odrzuca sesję użytkownika, którego blokada jeszcze nie wygasła, według tej samej reguły, której używa logowanie. Dotyczy to sesji odczytanej z bazy danych oraz wywołania przez [`auth.api.$asUser`](/docs/concepts/api#calling-as-a-user-without-request-headers). Sprawdzana jest kopia użytkownika dołączona do sesji, więc nie kosztuje to żadnego zapytania: przy włączonym [cookie cache](/docs/concepts/session-management#cookie-cache) kopia z pamięci podręcznej zapisana przed blokadą jest akceptowana aż do jej wygaśnięcia (`session.cookieCache.maxAge`), tak samo jak w przypadku unieważnionej sesji.
+
+### Odblokowywanie użytkownika \[#unban-user]
+
+Zdejmuje blokadę z użytkownika, pozwalając mu ponownie się logować.
+
+<APIMethod path="/admin/unban-user" method="POST" requireSession noResult>
+  ```ts
+  type unbanUser = {
+      /**
+       * The user id which you want to unban.
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+### Lista sesji użytkownika \[#list-user-sessions]
+
+Zwraca listę wszystkich sesji użytkownika.
+
+<APIMethod path="/admin/list-user-sessions" method="POST" requireSession>
+  ```ts
+  type listUserSessions = {
+      /**
+       * The user id. 
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+### Unieważnianie sesji użytkownika \[#revoke-user-session]
+
+Unieważnia wskazaną sesję użytkownika.
+
+<APIMethod path="/admin/revoke-user-session" method="POST" requireSession>
+  ```ts
+  type revokeUserSession = {
+      /**
+       * The session token which you want to revoke. 
+       */
+      sessionToken: string = "session_token_here"
+  }
+  ```
+</APIMethod>
+
+### Unieważnianie wszystkich sesji użytkownika \[#revoke-all-sessions-for-a-user]
+
+Unieważnia wszystkie sesje użytkownika.
+
+<APIMethod path="/admin/revoke-user-sessions" method="POST" requireSession>
+  ```ts
+  type revokeUserSessions = {
+      /**
+       * The user id which you want to revoke all sessions for. 
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+### Podszywanie się pod użytkownika \[#impersonate-user]
+
+Ta funkcja pozwala administratorowi utworzyć sesję, która naśladuje wskazanego użytkownika. Sesja pozostaje aktywna, dopóki nie zakończy się sesja przeglądarki albo nie minie 1 godzina. Ten czas możesz zmienić opcją `impersonationSessionDuration`.
+
+<APIMethod path="/admin/impersonate-user" method="POST" requireSession>
+  ```ts
+  type impersonateUser = {
+      /**
+       * The user id which you want to impersonate. 
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+Domyślnie administratorzy nie mogą podszywać się pod innych administratorów. Aby na to pozwolić, nadaj roli uprawnienie `impersonate-admins`:
+
+```ts title="auth.ts"
+const superAdmin = ac.newRole({
+  ...adminAc.statements,
+  user: ["impersonate-admins", ...adminAc.statements.user],
+});
+```
+
+<Callout type="info">
+  Starsza opcja `allowImpersonatingAdmins` jest nadal obsługiwana, ale jest przestarzała i zostanie usunięta w przyszłej wersji.
+</Callout>
+
+### Kończenie podszywania się pod użytkownika \[#stop-impersonating-user]
+
+Aby przestać podszywać się pod użytkownika i wrócić do konta administratora, możesz użyć `stopImpersonating`
+
+<APIMethod path="/admin/stop-impersonating" method="POST" noResult requireSession>
+  ```ts
+  type stopImpersonating = {
+  }
+  ```
+</APIMethod>
+
+### Usuwanie użytkownika \[#remove-user]
+
+Trwale usuwa użytkownika z bazy danych.
+
+<APIMethod path="/admin/remove-user" method="POST" requireSession resultVariable="deletedUser">
+  ```ts
+  type removeUser = {
+      /**
+       * The user id which you want to remove. 
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+## Kontrola dostępu \[#access-control]
+
+Wtyczka admin oferuje bardzo elastyczny system kontroli dostępu, który pozwala zarządzać uprawnieniami użytkowników na podstawie ich roli. Możesz definiować własne zestawy uprawnień dopasowane do twoich potrzeb.
+
+### Role \[#roles]
+
+Domyślnie istnieją dwie role:
+
+`admin`: użytkownicy z rolą admin mają pełną kontrolę nad innymi użytkownikami.
+
+`user`: użytkownicy z rolą user nie mają żadnej kontroli nad innymi użytkownikami.
+
+<Callout>
+  Użytkownik może mieć wiele ról. Wiele ról jest przechowywanych jako ciąg znaków rozdzielony przecinkami („,”).
+</Callout>
+
+### Uprawnienia \[#permissions]
+
+Domyślnie istnieją dwa zasoby z następującymi uprawnieniami.
+
+**user**:
+`create` `list` `set-role` `ban` `impersonate` `impersonate-admins` `delete` `set-password` `set-email` `set-phone` `get` `update`
+
+**session**:
+`list` `revoke` `delete`
+
+Użytkownicy z rolą admin mają pełną kontrolę nad wszystkimi zasobami i akcjami. Użytkownicy z rolą user nie mają kontroli nad żadną z tych akcji.
+
+### Własne uprawnienia \[#custom-permissions]
+
+Wtyczka pozwala w prosty sposób zdefiniować własny zestaw uprawnień dla każdej roli.
+
+<Steps>
+  <Step>
+    #### Utwórz kontrolę dostępu \[#create-access-control]
+
+    Najpierw utwórz kontroler dostępu, wywołując funkcję `createAccessControl` i przekazując obiekt deklaracji (statement). Kluczami obiektu deklaracji są nazwy zasobów, a wartościami tablice akcji.
+
+    ```ts title="permissions.ts"
+    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+
+    /**
+     * make sure to use `as const` so typescript can infer the type correctly
+     */
+    const statement = { // [!code highlight]
+        project: ["create", "share", "update", "delete"], // [!code highlight]
+    } as const; // [!code highlight]
+
+    const ac = createAccessControl(statement); // [!code highlight]
+    ```
+
+    <Callout type="warning">
+      Aby rozmiar bundla był mały, importuj z `@entro314labs/entro-auth/plugins/access`, a nie z `@entro314labs/entro-auth/plugins`.
+    </Callout>
+  </Step>
+
+  <Step>
+    #### Utwórz role \[#create-roles]
+
+    Po utworzeniu kontrolera dostępu możesz tworzyć role ze zdefiniowanymi uprawnieniami.
+
+    ```ts title="permissions.ts"
+    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+
+    export const statement = {
+        project: ["create", "share", "update", "delete"], // <-- Permissions available for created roles
+    } as const;
+
+    export const ac = createAccessControl(statement);
+
+    export const user = ac.newRole({ // [!code highlight]
+        project: ["create"], // [!code highlight]
+    }); // [!code highlight]
+
+    export const admin = ac.newRole({ // [!code highlight]
+        project: ["create", "update"], // [!code highlight]
+    }); // [!code highlight]
+
+    export const myCustomRole = ac.newRole({ // [!code highlight]
+        project: ["create", "update", "delete"], // [!code highlight]
+        user: ["ban"], // [!code highlight]
+    }); // [!code highlight]
+    ```
+
+    Gdy tworzysz własne role dla istniejących ról, predefiniowane uprawnienia tych ról zostają nadpisane. Aby dodać istniejące uprawnienia do własnej roli, zaimportuj `defaultStatements` i połącz je ze swoją nową deklaracją, a zestaw uprawnień ról połącz z rolami domyślnymi.
+
+    ```ts title="permissions.ts"
+    import { createAccessControl } from "@entro314labs/entro-auth/plugins/access";
+    import { defaultStatements, adminAc } from "@entro314labs/entro-auth/plugins/admin/access";
+
+    const statement = {
+        ...defaultStatements, // [!code highlight]
+        project: ["create", "share", "update", "delete"],
+    } as const;
+
+    const ac = createAccessControl(statement);
+
+    const admin = ac.newRole({
+        project: ["create", "update"],
+        ...adminAc.statements, // [!code highlight]
+    });
+    ```
+  </Step>
+
+  <Step>
+    #### Przekaż role do wtyczki \[#pass-roles-to-the-plugin]
+
+    Po utworzeniu ról możesz przekazać je do wtyczki admin, zarówno na kliencie, jak i na serwerze.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { admin as adminPlugin } from "@entro314labs/entro-auth/plugins"
+    import { ac, admin, user } from "@/auth/permissions"
+
+    export const auth = entroAuth({
+        plugins: [
+            adminPlugin({
+                ac,
+                roles: {
+                    admin,
+                    user,
+                    myCustomRole
+                }
+            }),
+        ],
+    });
+    ```
+
+    Kontroler dostępu i role musisz też przekazać do wtyczki klienta.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { adminClient } from "@entro314labs/entro-auth/client/plugins"
+    import { ac, admin, user, myCustomRole } from "@/auth/permissions"
+
+    export const client = createAuthClient({
+        plugins: [
+            adminClient({
+                ac,
+                roles: {
+                    admin,
+                    user,
+                    myCustomRole
+                }
+            })
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+### Używanie kontroli dostępu \[#access-control-usage]
+
+**Sprawdzanie uprawnień (Has Permission)**:
+
+Aby sprawdzić uprawnienia użytkownika, możesz użyć funkcji `hasPermission` udostępnianej przez klienta.
+
+<APIMethod path="/admin/has-permission" method="POST">
+  ```ts
+  type userHasPermission = {
+      /**
+       * The user id which you want to check the permissions for. 
+       */
+      userId?: string = "user-id"
+      /**
+       * Check role permissions.
+       * @serverOnly
+       */
+      role?: string = "admin"
+      /**
+       * Optionally check if a single permission is granted. Must use this, or permissions. 
+       */
+      permission?: Record<string, string[]> = { "project": ["create", "update"] } /* Must use this, or permissions */,
+      /**
+       * Optionally check if multiple permissions are granted. Must use this, or permission. 
+       */
+      permissions?: Record<string, string[]>
+  }
+  ```
+</APIMethod>
+
+Przykład użycia:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const canCreateProject = await authClient.admin.hasPermission({
+  permissions: {
+    project: ["create"],
+  },
+});
+
+// You can also check multiple resource permissions at the same time
+const canCreateProjectAndCreateSale = await authClient.admin.hasPermission({
+  permissions: {
+    project: ["create"],
+    sale: ["create"]
+  },
+});
+```
+
+Jeśli chcesz sprawdzić uprawnienia użytkownika po stronie serwera, możesz użyć akcji `userHasPermission` udostępnianej przez `api`.
+
+```ts title="permission.ts"
+import { auth } from "@/lib/auth"
+
+await auth.api.userHasPermission({
+  body: {
+    userId: 'id', //the user id
+    permissions: {
+      project: ["create"], // This must match the structure in your access control
+    },
+  },
+});
+
+// You can also just pass the role directly
+await auth.api.userHasPermission({
+  body: {
+   role: "admin",
+    permissions: {
+      project: ["create"], // This must match the structure in your access control
+    },
+  },
+});
+
+// You can also check multiple resource permissions at the same time
+await auth.api.userHasPermission({
+  body: {
+   role: "admin",
+    permissions: {
+      project: ["create"], // This must match the structure in your access control
+      sale: ["create"]
+    },
+  },
+});
+```
+
+**Sprawdzanie uprawnień roli (Check Role Permission)**:
+
+Użyj funkcji `checkRolePermission` po stronie klienta, aby sprawdzić, czy dana **rola** ma określone **uprawnienie**. Przydaje się to po zdefiniowaniu ról i ich uprawnień, ponieważ pozwala sprawdzać uprawnienia bez kontaktu z serwerem.
+
+Pamiętaj, że ta funkcja **nie** sprawdza bezpośrednio uprawnień aktualnie zalogowanego użytkownika. Sprawdza natomiast, jakie uprawnienia są przypisane do wskazanej roli. Funkcja jest synchroniczna, więc przy jej wywołaniu nie musisz używać `await`.
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const canCreateProject = authClient.admin.checkRolePermission({
+  permissions: {
+    user: ["delete"],
+  },
+  role: "admin",
+});
+
+// You can also check multiple resource permissions at the same time
+const canDeleteUserAndRevokeSession = authClient.admin.checkRolePermission({
+  permissions: {
+    user: ["delete"],
+    session: ["revoke"]
+  },
+  role: "admin",
+});
+```
+
+## Schemat \[#schema]
+
+Ta wtyczka dodaje następujące pola do tabeli `user`:
+
+export const adminUserTableFields = [
+	{
+		name: "role",
+		type: "string",
+		description:
+			"Rola użytkownika. Domyślnie `user`. Administratorzy mają rolę `admin`.",
+		isOptional: true,
+	},
+	{
+		name: "banned",
+		type: "boolean",
+		description: "Wskazuje, czy użytkownik jest zablokowany.",
+		isOptional: true,
+	},
+	{
+		name: "banReason",
+		type: "string",
+		description: "Powód zablokowania użytkownika.",
+		isOptional: true,
+	},
+	{
+		name: "banExpires",
+		type: "date",
+		description: "Data wygaśnięcia blokady użytkownika.",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={adminUserTableFields} />
+
+Dodaje też jedno pole do tabeli `session`:
+
+export const adminSessionTableFields = [
+	{
+		name: "impersonatedBy",
+		type: "string",
+		description: "ID administratora, który podszywa się pod użytkownika w tej sesji.",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="session" fields={adminSessionTableFields} />
+
+### Ochrona przed enumeracją adresów e-mail \[#email-enumeration-protection]
+
+Jeśli używasz [ochrony przed enumeracją adresów e-mail](/docs/authentication/email-password#email-enumeration-protection) (`requireEmailVerification` albo `autoSignIn: false`), musisz skonfigurować `customSyntheticUser` tak, aby fałszywa odpowiedź rejestracji zawierała pola wtyczki admin:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+    customSyntheticUser: ({ coreFields, additionalFields, id }) => ({
+      ...coreFields,
+      // Admin plugin fields (in schema order)
+      role: "user", // or your configured defaultRole
+      banned: false,
+      banReason: null,
+      banExpires: null,
+      ...additionalFields,
+      id,
+    }),
+  },
+  plugins: [admin()],
+});
+```
+
+## Opcje \[#options]
+
+### Domyślna rola \[#default-role]
+
+Domyślna rola użytkownika. Domyślnie `user`.
+
+```ts title="auth.ts"
+admin({
+  defaultRole: "regular",
+});
+```
+
+### Role administratorów \[#admin-roles]
+
+Określa, które role są uznawane za role administratorów. Domyślnie `["admin"]`. Własne role (na przykład `superadmin`) muszą być zdefiniowane we własnej kontroli dostępu.
+
+```ts title="auth.ts"
+admin({
+  // Requires custom access control with `superadmin` defined in `roles`
+  adminRoles: ["admin", "superadmin"],
+});
+```
+
+<Callout type="warning">
+  **Uwaga:** opcja `adminRoles` **nie jest wymagana**, gdy używasz własnej kontroli dostępu (przez `ac` i `roles`). Gdy definiujesz własne role z określonymi uprawnieniami, te role mają dokładnie te uprawnienia, które nadasz im w systemie kontroli dostępu.
+
+  **Ostrzeżenie:** gdy **nie** używasz własnej kontroli dostępu, jedynymi prawidłowymi rolami są `admin` i `user`. Żadna rola spoza listy `adminRoles` **nie** będzie mogła wykonywać operacji administracyjnych.
+</Callout>
+
+### userIds administratorów \[#admin-userids]
+
+Możesz przekazać tablicę userIds, które mają być uznawane za administratorów. Domyślnie `[]`
+
+```ts title="auth.ts"
+admin({
+    adminUserIds: ["user_id_1", "user_id_2"]
+})
+```
+
+Jeśli użytkownik jest na liście `adminUserIds`, może wykonywać dowolną operację administracyjną.
+
+### impersonationSessionDuration \[#impersonationsessionduration]
+
+Czas trwania sesji podszywania się w sekundach. Domyślnie 1 godzina.
+
+```ts title="auth.ts"
+admin({
+  impersonationSessionDuration: 60 * 60 * 24, // 1 day
+});
+```
+
+### Domyślny powód blokady \[#default-ban-reason]
+
+Domyślny powód blokady użytkownika utworzonego przez administratora. Domyślnie `No reason`.
+
+```ts title="auth.ts"
+admin({
+  defaultBanReason: "Spamming",
+});
+```
+
+### Domyślny czas wygaśnięcia blokady \[#default-ban-expires-in]
+
+Domyślny czas (w sekundach), po którym wygasa blokada użytkownika utworzonego przez administratora. Domyślnie `undefined` (co oznacza, że blokada nigdy nie wygasa).
+
+```ts title="auth.ts"
+admin({
+  defaultBanExpiresIn: 60 * 60 * 24, // 1 day
+});
+```
+
+### bannedUserMessage \[#bannedusermessage]
+
+Komunikat wyświetlany, gdy zablokowany użytkownik próbuje się zalogować. Domyślnie „You have been banned from this application. Please contact support if you believe this is an error.”
+
+Możesz też przekazać funkcję synchroniczną lub asynchroniczną, która otrzymuje zablokowanego użytkownika i zwraca komunikat.
+
+```ts title="auth.ts"
+admin({
+  bannedUserMessage: "Custom banned user message",
+});
+```
+
+```ts title="auth.ts"
+admin({
+  bannedUserMessage: (user) => {
+    return user.banReason
+      ? `You have been banned. Reason: ${user.banReason}`
+      : "You have been banned.";
+  },
+});
+```

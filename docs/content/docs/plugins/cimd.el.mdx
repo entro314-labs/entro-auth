@@ -1,0 +1,361 @@
+---
+icon: pluginsCIMD
+sidebarTitle: "CIMD"
+title: Client ID Metadata Document (CIMD)
+description: Ανακάλυψη OAuth clients από έγγραφα μεταδεδομένων που φιλοξενούνται σε HTTPS.
+---
+
+`OAuth2` `MCP`
+
+Το [Client ID Metadata Document draft-02](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-02) επιτρέπει σε έναν OAuth client να δηλώσει την ταυτότητά του χωρίς να έχει εγγραφεί πρώτα. Το `client_id` του client είναι το ακριβές HTTPS URL ενός εγγράφου μεταδεδομένων που φιλοξενεί ο ίδιος. Το Entro Auth επικυρώνει το έγγραφο και αποθηκεύει τον client μέσω της κανονικής διαδρομής εγγραφής του OAuth Provider. Η επικύρωση ακολουθεί το draft-02· όπου το [draft-03](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03) άλλαξε κάποιον κανόνα, η σελίδα αυτή αναφέρει την ενότητα του draft-03 που ακολουθεί.
+
+Το MCP 2026-07-28 παραπέμπει κανονιστικά στο CIMD draft-00. Χρησιμοποιήστε `metadataProfile: "mcp-2026-07-28"` όταν συνδυάζετε το `cimd()` με το `mcp()`. Αυτό το ρητό προφίλ προσθέτει τα υποχρεωτικά πεδία `client_name` και `redirect_uris` του MCP, χωρίς να επιβάλλει αυτούς τους περιορισμούς του draft-00 στους γενικούς clients του draft-02.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Εγκατάσταση του plugin \[#install-the-plugin]
+
+    ```package-install
+    @entro314labs/entro-auth-cimd
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον διακομιστή \[#add-the-plugin-to-the-server]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { jwt } from "@entro314labs/entro-auth/plugins";
+    import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+    import { cimd } from "@entro314labs/entro-auth-cimd";
+    import { fetchClientMetadataResource } from "@entro314labs/entro-auth-cimd/node";
+
+    export const auth = entroAuth({
+      plugins: [
+        jwt(),
+        oauthProvider({
+          loginPage: "/login",
+          consentPage: "/consent",
+          scopes: ["openid", "profile", "email", "offline_access"],
+        }),
+        cimd({
+          fetchClientMetadataResource,
+        }),
+      ],
+    });
+    ```
+  </Step>
+</Steps>
+
+Περάστε το `fetchClientMetadataResource` στο plugin ή στον κοινόχρηστο resolver που δημιουργείτε με το `createCimdMetadataResolver`. Τα deployments σε Node.js μπορούν να χρησιμοποιήσουν την υλοποίηση του `@entro314labs/entro-auth-cimd/node` που φαίνεται παραπάνω. Αυτή επιλύει το αρχικό hostname μία φορά, απορρίπτει το αίτημα αν οποιοδήποτε αποτέλεσμα DNS δεν είναι δημόσια δρομολογήσιμο, συνδέεται μόνο στις επικυρωμένες διευθύνσεις μέσω απομονωμένης σύνδεσης και δοκιμάζει την επόμενη όταν μια διεύθυνση δεν είναι προσβάσιμη, διατηρεί το αρχικό Host και την ταυτότητα του πιστοποιητικού TLS και δεν ακολουθεί ποτέ ανακατευθύνσεις. Ένα URL μεταδεδομένων του οποίου ο host είναι δημόσια διεύθυνση IP σε κυριολεκτική μορφή, όπως το `https://[2606:2800:220:1:248:1893:25c8:1946]/client.json`, παρακάμπτει το DNS και συνδέεται απευθείας σε αυτή τη διεύθυνση. Σε αυτή την περίπτωση το πιστοποιητικό πρέπει να αναφέρει τη διεύθυνση IP, ενώ μια μη δημόσια κυριολεκτική διεύθυνση απορρίπτεται. Το transport σταματά επίσης να περιμένει το DNS όταν ενεργοποιηθεί το σήμα ακύρωσης (abort signal). Ο resolver του συστήματος δεν μπορεί να ακυρώσει μια αναζήτηση που έχει ξεκινήσει, οπότε η αναζήτηση συνεχίζεται μέχρι να απαντήσει ο resolver ή να λήξει το χρονικό όριο. Για να περιοριστεί αυτή η εργασία, το πολύ 16 αναζητήσεις μπορούν να εκκρεμούν στη διεργασία, μαζί με όσες έχουν εγκαταλειφθεί. Όσο εκκρεμούν 16, κάθε ανάκτηση προς οποιοδήποτε hostname αποτυγχάνει αμέσως. Το plugin απαντά σε αυτή την άρνηση όπως σε ένα όριο του [ρυθμιστή ανακτήσεων μεταδεδομένων (metadata fetch governor)](#persistence-and-refresh), με HTTP 429 `temporarily_unavailable`, και δεν ξεκινά αναμονή `minimumFetchInterval` για τον client. Η ανάκτηση που απορρίφθηκε μετράει ωστόσο στους κυλιόμενους προϋπολογισμούς ανακτήσεων. Το transport υποστηρίζει σκόπιμα μόνο `GET` και `HEAD`, τις μεθόδους που χρησιμοποιεί το CIMD για την ανάκτηση πόρων μεταδεδομένων.
+
+Το Bun, το Deno, τα Workers και τα υπόλοιπα runtimes πρέπει να παρέχουν ένα ισοδύναμο ασφαλές transport στο όριο του δικτύου τους. Το ίδιο transport χρησιμοποιείται για το έγγραφο μεταδεδομένων και για τους πόρους που ανήκουν στο discovery, όπως το `jwks_uri`.
+
+Το transport πρέπει:
+
+* Να αναλύει τον στόχο ως HTTPS URL πριν τον επιλύσει.
+* Να επιλύει το hostname μία φορά και να απορρίπτει κάθε αποτέλεσμα ειδικής χρήσης κατά το RFC 6890.
+* Να συνδέεται σε αυτή την εγκεκριμένη διεύθυνση διατηρώντας την επαλήθευση του hostname TLS και του πιστοποιητικού για τον αρχικό host.
+* Να αρνείται τις ανακατευθύνσεις και να τηρεί τη μέθοδο, τις κεφαλίδες και το σήμα ακύρωσης που του δίνονται.
+
+Μην κάνετε έλεγχο DNS και μετά κλήση στο `globalThis.fetch`. Το τυπικό Fetch δεν εκθέτει ούτε τη διεύθυνση του peer στον οποίο συνδέθηκε ούτε φορητό τρόπο για να την καρφιτσώσετε, οπότε αυτό το μοτίβο επιλύει ξανά το hostname και παραμένει ευάλωτο σε DNS rebinding.
+
+## Ρυθμίσεις για MCP \[#mcp-configuration]
+
+```ts title="auth.ts"
+import { cimd } from "@entro314labs/entro-auth-cimd";
+import { mcp } from "@entro314labs/entro-auth-mcp";
+import { fetchClientMetadataResource } from "@entro314labs/entro-auth-cimd/node";
+
+plugins: [
+  mcp({
+    resource: "https://mcp.example.com/mcp",
+    scopes: ["mcp:tools"],
+  }),
+  cimd({
+    fetchClientMetadataResource,
+    metadataProfile: "mcp-2026-07-28",
+  }),
+];
+```
+
+Το προφίλ MCP απαιτεί `client_id`, `client_name` και μη κενό πίνακα `redirect_uris`. Το DCR παραμένει απενεργοποιημένο, εκτός αν ο OAuth Provider το ενεργοποιήσει ρητά.
+
+## Ρυθμίσεις \[#configuration]
+
+```ts title="auth.ts"
+cimd({
+  fetchClientMetadataResource,
+  metadataRevalidationInterval: "10m",
+  maxCacheEntries: 1000,
+  metadataFetchPolicy: {
+    minimumFetchInterval: 1,
+    maximumConcurrentFetches: 16,
+    maximumConcurrentFetchesPerOrigin: 4,
+    maximumFetchesPerMinute: 120,
+    maximumFetchesPerOriginPerMinute: 30,
+  },
+  originBoundFields: ["post_logout_redirect_uris"],
+  isMetadataDocumentUrlAllowed(clientIdUrl) {
+    return new URL(clientIdUrl).hostname.endsWith(".trusted.example");
+  },
+  onClientCreated({ client, clientMetadataDocument, context }) {
+    // Assign local trust or audit state.
+  },
+  onClientRefreshed({
+    client,
+    previousClient,
+    clientMetadataDocument,
+    context,
+  }) {
+    // Compare the previous and current records and apply operator policy.
+  },
+});
+```
+
+export const cimdOptionsType = {
+	metadataResolver: {
+		type: "CimdMetadataResolver",
+		description: "Μοιράζεται την cache, την πολιτική ανάκτησης εγγράφων και το transport του createCimdMetadataResolver ανάμεσα σε instances του plugin.",
+	},
+	fetchClientMetadataResource: {
+		type: "(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>",
+		description:
+			"Υποχρεωτικό transport, που το παρέχει το runtime, για τα έγγραφα μεταδεδομένων και τους πόρους που ανήκουν στο discovery. Πρέπει να επιλύει μία φορά, να απορρίπτει διευθύνσεις ειδικής χρήσης κατά το RFC 6890, να καρφιτσώνει την εγκεκριμένη διεύθυνση και να αρνείται τις ανακατευθύνσεις.",
+	},
+	metadataProfile: {
+		type: '"mcp-2026-07-28"',
+		description:
+			"Προσθέτει τις απαιτήσεις μεταδεδομένων του MCP 2026-07-28, που δεσμεύεται κανονιστικά στο CIMD draft-00.",
+	},
+	metadataRevalidationInterval: {
+		type: "number | string",
+		default: '"60m"',
+		description:
+			"Μέγιστη και εφεδρική διάρκεια φρεσκάδας της cache. Οι εγγραφές που έχουν λήξει επανεπικυρώνονται στην επόμενη επίλυση του client· δεν εκτελείται καμία περιοδική ή παρασκηνιακή ανάκτηση. Οι αριθμοί είναι δευτερόλεπτα· οι συμβολοσειρές είναι εκφράσεις διάρκειας.",
+	},
+	metadataStaleIfError: {
+		type: "number | string",
+		description:
+			"Για πόσο χρόνο μετά την τελευταία επικύρωσή του εξυπηρετείται ακόμη ένας αποθηκευμένος client όταν η ανανέωση του εγγράφου μεταδεδομένων του αποτυγχάνει προσωρινά. Το πολύ 24 ώρες. Οι αριθμοί είναι δευτερόλεπτα· οι συμβολοσειρές είναι εκφράσεις διάρκειας.",
+	},
+	maxCacheEntries: {
+		type: "number",
+		default: "1000",
+		description:
+			"Μέγιστος αριθμός επικυρωμένων εγγράφων μεταδεδομένων που κρατά αυτό το instance του plugin.",
+	},
+	metadataFetchPolicy: {
+		type: "{ minimumFetchInterval?: number | string; maximumConcurrentFetches?: number; maximumConcurrentFetchesPerOrigin?: number; maximumFetchesPerMinute?: number; maximumFetchesPerOriginPerMinute?: number }",
+		default:
+			"{ minimumFetchInterval: 1, maximumConcurrentFetches: 16, maximumConcurrentFetchesPerOrigin: 4, maximumFetchesPerMinute: 120, maximumFetchesPerOriginPerMinute: 30 }",
+		description:
+			"Όρια ενίσχυσης αιτημάτων (request amplification) που απορρίπτουν αμέσως. Οι αριθμητικές τιμές του minimumFetchInterval είναι δευτερόλεπτα και ρυθμίζουν τον ρυθμό των επαναλήψεων μετά από αποτυχημένες ανακτήσεις. Οι επιτυχημένες ανακτήσεις εξακολουθούν να διέπονται από τη φρεσκάδα HTTP και τους προϋπολογισμούς ανά origin και συνολικά. Τα όρια ανά λεπτό χρησιμοποιούν κυλιόμενο παράθυρο 60 δευτερολέπτων. Ορίστε το minimumFetchInterval σε 0 μόνο για να απενεργοποιήσετε τον ρυθμό επαναλήψεων μετά από αποτυχίες.",
+	},
+	originBoundFields: {
+		type: "string[]",
+		default: '["post_logout_redirect_uris"]',
+		description:
+			"Πεδία URL των μεταδεδομένων που πρέπει να έχουν το ίδιο origin με το client_id. Από προεπιλογή δεσμεύεται μόνο το post_logout_redirect_uris. Το redirect_uris εξαιρείται, επειδή η εξουσιοδότηση απαιτεί ούτως ή άλλως ακριβή αντιστοίχιση του redirect URI. Τα πληροφοριακά URIs client_uri, logo_uri, tos_uri και policy_uri δεν δεσμεύονται ποτέ από προεπιλογή. Τα loopback redirect URLs HTTP(S) εξαιρούνται και στα δύο πεδία. Στο redirect_uris εξαιρείται κάθε ανακατεύθυνση ιδιωτικής χρήσης. Στο post_logout_redirect_uris εξαιρείται μόνο η μορφή ιδιωτικής χρήσης χωρίς authority, όπως το com.example.app:/logout.",
+	},
+	isMetadataDocumentUrlAllowed: {
+		type: "(clientIdUrl, context) => boolean | Promise<boolean>",
+		default: "always allow",
+		description:
+			"Προαιρετική πολιτική της εφαρμογής που αξιολογείται πριν εκτελεστεί το υποχρεωτικό transport και πριν καταναλωθεί οποιοσδήποτε προϋπολογισμός ανακτήσεων. Εκτελείται για κάθε αίτημα που χρειάζεται ανάκτηση του εγγράφου (μαζί με τα αιτήματα που προσχωρούν σε ανάκτηση σε εξέλιξη) και παραλείπεται όταν η cache έχει φρέσκια εγγραφή· κρατήστε την ελαφριά ή αποθηκεύστε τις αποφάσεις της σε cache αν συμβουλεύεται εξωτερική υπηρεσία.",
+	},
+	isCrossOriginJwksUriAllowed: {
+		type: "({ clientId, jwksUri }, context) => boolean | Promise<boolean>",
+		default: "always reject",
+		description:
+			"Επιτρέπει ένα jwks_uri που δεν βρίσκεται ούτε στο origin του client_id ούτε σε αξιόπιστο origin. Καλείται μόνο για τέτοιο jwks_uri: κατά την εγγραφή, κατά την ανανέωση, όταν ένας διαχειριστής ενημερώνει τον client και πριν από κάθε client assertion. Μόνο ένα true που επιλύεται το επιτρέπει. Δείτε την ενότητα «Origin του συνόλου κλειδιών».",
+	},
+	onClientCreated: {
+		type: "(event: CimdClientCreatedEvent) => void | Promise<void>",
+		description: "Ειδοποίηση best-effort μετά την αρχική αποθήκευση.",
+	},
+	onClientRefreshed: {
+		type: "(event: CimdClientRefreshedEvent) => void | Promise<void>",
+		description:
+			"Ειδοποίηση ανανέωσης best-effort. Το previousClient επιτρέπει στους διαχειριστές να εντοπίζουν αλλαγές μεταδεδομένων του draft-02 που αφορούν την ασφάλεια.",
+	},
+};
+
+<TypeTable type={cimdOptionsType} />
+
+### Πεδία δεσμευμένα στο origin \[#origin-bound-fields]
+
+Το `originBoundFields` εμποδίζει ένα έγγραφο μεταδεδομένων να δηλώνει URIs σε domain διαφορετικό από το δικό του. Από προεπιλογή ελέγχει μόνο το `post_logout_redirect_uris`. Τα loopback redirect URLs HTTP(S) εξαιρούνται από αυτόν τον έλεγχο και στα δύο πεδία. Στο `redirect_uris` εξαιρείται κάθε ανακατεύθυνση ιδιωτικής χρήσης. Στο `post_logout_redirect_uris` εξαιρείται μόνο η μορφή ιδιωτικής χρήσης χωρίς authority, όπως το `com.example.app:/logout`.
+
+Τα πληροφοριακά URIs `client_uri`, `logo_uri`, `tos_uri` και `policy_uri` δεν δεσμεύονται στο origin από προεπιλογή. Ο ιστότοπος μιας εφαρμογής φιλοξενείται συχνά χωριστά από το έγγραφο μεταδεδομένων της. Το [CIMD draft-03 §4.4](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-4.4) απαγορεύει σε έναν authorization server να απαιτεί το `client_uri` να έχει το ίδιο origin με το `client_id` ή με οποιοδήποτε redirect URI. Αν προσθέσετε το `client_uri` στο `originBoundFields`, αυτή είναι δική σας πολιτική και έρχεται σε αντίθεση με το draft. Οι clients των οποίων ο ιστότοπος βρίσκεται σε άλλο origin τότε αποτυγχάνουν να εγγραφούν.
+
+Κάθε πληροφοριακό URI πρέπει πάντως να είναι HTTP(S) URL χωρίς διαπιστευτήρια, σε δημόσιο host, είτε δεσμεύεται στο origin είτε όχι.
+
+## Επικύρωση κατά το draft-02 \[#draft-02-validation]
+
+Η γενική επικύρωση CIMD ακολουθεί το draft-02:
+
+* Το `client_id` πρέπει να είναι ίσο με το URL μεταδεδομένων που ζητήθηκε, με απλή σύγκριση συμβολοσειρών. Επομένως, οι ρητά δηλωμένες προεπιλεγμένες θύρες μετράνε.
+* Τα Client Identifier URLs πρέπει να χρησιμοποιούν HTTPS και δεν μπορούν να περιέχουν διαπιστευτήρια, fragments, τμήματα με τελείες (dot segments) ή κυριολεκτικούς/γνωστούς hosts ειδικής χρήσης, ούτε να παραλείπουν ρητή διαδρομή. Η ρητή ρίζα `/` γίνεται δεκτή με προειδοποίηση NOT RECOMMENDED· τα query strings προκαλούν προειδοποίηση SHOULD NOT.
+* Τα `client_name` και `redirect_uris` είναι προαιρετικά για τους γενικούς clients. Τα grants χωρίς ανακατεύθυνση, όπως το `client_credentials`, είναι έγκυρα όταν τα ενεργοποιεί ο OAuth Provider.
+* Ο OAuth Provider παραμένει η αρμόδια αρχή για τα υποστηριζόμενα grants, τους τύπους απόκρισης, την πολιτική ανακατευθύνσεων και τις δυνατότητες ελέγχου ταυτότητας.
+* Η δήλωση του `client_credentials` δεν παραχωρεί machine scopes. Οι νέοι clients που ανακαλύπτονται αποθηκεύουν ένα κενό ανώτατο όριο `clientCredentialsScopes`, που ελέγχει ο διακομιστής, και δεν μπορούν να χρησιμοποιήσουν το grant μέχρι ένας διαχειριστής να αναθέσει εγκεκριμένα scopes. Η ανανέωση των μεταδεδομένων διατηρεί αυτό το όριο και δεν μπορεί να το δημιουργήσει, να το διευρύνει ή να το καθαρίσει.
+* Το Entro Auth υποστηρίζει τα `none` και `private_key_jwt` για τους clients που ανακαλύπτονται. Το inline `jwks` πρέπει να έχει τη μορφή αντικειμένου `{ "keys": [...] }` του RFC 7517. Τα κλειδιά EC πρέπει να χρησιμοποιούν P-256, P-384 ή P-521· τα κλειδιά OKP πρέπει να χρησιμοποιούν Ed25519· τα κλειδιά AKP πρέπει να δηλώνουν `ML-DSA-44`, `ML-DSA-65` ή `ML-DSA-87` στο `alg` και γίνονται δεκτά μόνο σε runtime που μπορεί να επαληθεύσει ML-DSA. Απορρίπτονται οι σκέτοι πίνακες, οι μέθοδοι με συμμετρικό μυστικό, τα πεδία μυστικών, το υλικό ιδιωτικών JWK, οι άλλες καμπύλες και οι δηλωμένοι αλγόριθμοι που δεν ταιριάζουν με τον τύπο και την καμπύλη του κλειδιού.
+* Τα `client_uri`, `logo_uri`, `tos_uri` και `policy_uri` πρέπει να είναι δημόσια HTTP(S) URLs χωρίς διαπιστευτήρια. Το Entro Auth δεν ανακτά και δεν εμφανίζει απομακρυσμένα λογότυπα. Το `client_name` και αυτά τα URLs είναι δηλώσεις του client, όχι απόδειξη της ταυτότητάς του. Στη σελίδα συναίνεσης, εμφανίστε τον host του `client_id` και σερβίρετε λογότυπο μόνο από αντίγραφο που ανακτήσατε εσείς και εμπιστεύεστε. Δείτε τις [Οθόνες σύνδεσης και συναίνεσης](/docs/plugins/oauth-provider/sign-in-flow#consent-page).
+* Τα `backchannel_logout_uri` και `backchannel_logout_session_required` απορρίπτονται, επειδή θα εξουσιοδοτούσαν ένα POST από την πλευρά του OP εκτός του GET transport που εισάγεται.
+* Τα πεδία που ελέγχει ο διακομιστής, μαζί με τους συνδέσμους πόρων και τις διαχειριστικές ρυθμίσεις, δεν μπορούν να δοθούν από το έγγραφο.
+* Τα άγνωστα μέλη αγνοούνται και δεν αποθηκεύονται ποτέ, εκτός από τα πεδία που [δηλώνει μια επέκταση](/docs/plugins/oauth-provider/reference#client-registration-metadata) του OAuth provider, τα οποία αποθηκεύονται στο `metadata` του client και τα επικυρώνει η ίδια η επέκταση. Τα μη τυπικά ψευδώνυμα αποθήκευσης σε camel case και οι δύο ορθογραφίες της αρμοδιότητας client-credentials scope αφαιρούνται· τα αναγνωρισμένα πεδία διαπιστευτηρίων, προνομίων και ελέγχου από τον διακομιστή παραμένουν μοιραία σφάλματα.
+
+```json title="https://client.example.com/client-metadata.json"
+{
+  "client_id": "https://client.example.com/client-metadata.json",
+  "grant_types": ["client_credentials"],
+  "token_endpoint_auth_method": "private_key_jwt",
+  "jwks_uri": "https://client.example.com/jwks.json"
+}
+```
+
+## Origin του συνόλου κλειδιών \[#key-set-origin]
+
+Από προεπιλογή, το `jwks_uri` ενός client που ανακαλύπτεται πρέπει να βρίσκεται στο origin του URL του `client_id` του ή σε ένα από τα [`trustedOrigins`](/docs/reference/options#trustedorigins) σας. Διαφορετικά, το Entro Auth απορρίπτει τον client με το `jwks_uri must belong to a trusted origin or the Client ID Metadata Document origin`.
+
+Οποιοσδήποτε μπορεί να δημοσιεύσει ένα έγγραφο μεταδεδομένων, και το Entro Auth ανακτά το `jwks_uri` που αναφέρει το έγγραφο. Αυτή η ανάκτηση δεν περνά από το `isMetadataDocumentUrlAllowed` ούτε από το `metadataFetchPolicy`. Ο κανόνας του origin είναι αυτό που περιορίζει πού μπορεί ένα έγγραφο να κάνει τον διακομιστή σας να στέλνει αιτήματα ([CIMD draft-03 §4.4](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-4.4), [§10.7](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-10.7)).
+
+Ορισμένοι clients δημοσιεύουν το έγγραφό τους σε έναν host και τα κλειδιά τους σε άλλον. Για να δεχτείτε έναν τέτοιο client, επιστρέψτε `true` από το `isCrossOriginJwksUriAllowed` για τον συγκεκριμένο συνδυασμό origin του client και origin των κλειδιών:
+
+```ts title="auth.ts"
+cimd({
+  fetchClientMetadataResource,
+  isCrossOriginJwksUriAllowed: ({ clientId, jwksUri }) =>
+    new URL(clientId).origin === "https://client.example.com" &&
+    new URL(jwksUri).origin === "https://keys.example.com",
+});
+```
+
+Ελέγχετε το origin του client και το origin των κλειδιών μαζί. Μια συνάρτηση που επιτρέπει ένα origin κλειδιών για κάθε `client_id` επιτρέπει σε οποιοδήποτε έγγραφο να κάνει τον διακομιστή σας να ανακτά οποιοδήποτε URL σε αυτό το origin.
+
+Μην προσθέσετε αντί γι' αυτό το origin των κλειδιών στο `trustedOrigins`. Το `trustedOrigins` ισχύει για ολόκληρη την εφαρμογή, οπότε αυτό το origin θα θεωρούνταν αξιόπιστο και για ανακατευθύνσεις και για ελέγχους του origin των αιτημάτων.
+
+Το Entro Auth καλεί το `isCrossOriginJwksUriAllowed` μόνο για ένα `jwks_uri` που απορρίπτει ο προεπιλεγμένος κανόνας. Το καλεί στα εξής σημεία:
+
+* όταν το έγγραφο εγγράφεται για πρώτη φορά
+* κάθε φορά που το έγγραφο ανανεώνεται
+* όταν ένας διαχειριστής ενημερώνει τον client, για παράδειγμα ορίζοντας τα `client_credentials_scopes` του
+* πριν από την επαλήθευση κάθε client assertion, οπότε κρατήστε τη γρήγορη
+
+Μόνο ένα `true` που επιλύεται επιτρέπει το σύνολο κλειδιών. Το `false`, ένα σφάλμα που πετάγεται ή ένα promise που απορρίπτεται διατηρούν την απόρριψη με το ίδιο σφάλμα. Οι υπόλοιποι έλεγχοι του `jwks_uri` εκτελούνται πάντα πρώτα: HTTPS, χωρίς διαπιστευτήρια, χωρίς fragment και δημόσιος host. Τα κλειδιά εξακολουθούν να ανακτώνται μέσω του `fetchClientMetadataResource`.
+
+## Αποθήκευση και ανανέωση \[#persistence-and-refresh]
+
+Οι clients που ανακαλύπτονται αποθηκεύονται στο `oauthClient` με `clientDiscoveryId: "cimd"`. Αυτό το πεδίο προέλευσης (provenance), που μπορεί να είναι null, εμποδίζει την κατάληψη ενός υπάρχοντος διαχειριζόμενου client ή client DCR μόνο και μόνο επειδή το αναγνωριστικό του αρχίζει με `https://`, ακόμη και σε συνθήκη ανταγωνισμού (race) κατά την εγγραφή με σταθερό ID. Μετά από επανεκκίνηση της διεργασίας, μια εγγραφή που ανήκει στο CIMD ανακτάται και ανανεώνεται μόνο από το αντίστοιχο discovery. Οι διαχειριζόμενες εγγραφές επιστρέφονται χωρίς κλήση του CIMD, ενώ μια εγγραφή που ανήκει σε discovery αποτυγχάνει κλειστά (fail closed) αν ο κάτοχός της δεν είναι διαθέσιμος ή δεν μπορεί να την επιλύσει. Το `clientCredentialsScopes`, που ελέγχει ο διακομιστής, δεν διαβάζεται ποτέ από το έγγραφο και διατηρείται ακριβώς ως έχει κατά την ανανέωση.
+
+Για τα πεδία που ανήκουν στο έγγραφο, μια ανανέωση αποθηκεύει ό,τι αναφέρει το τρέχον έγγραφο. Όταν το έγγραφο σταματήσει να αναφέρει κάποιο από αυτά, όπως τα `client_name`, `contacts`, `jwks`, `jwks_uri`, `post_logout_redirect_uris` ή `dpop_bound_access_tokens`, η ανανέωση καθαρίζει την αποθηκευμένη τιμή. Ένα κλειδί ή ένα post-logout redirect URI που αφαιρεί ο client από το έγγραφό του σταματά επομένως να λειτουργεί μετά την επόμενη ανανέωση. Ένα πεδίο που η εγγραφή συμπληρώνει με προεπιλογή παίρνει ξανά αυτή την προεπιλογή αντί να καθαριστεί: ένα `token_endpoint_auth_method` που λείπει γίνεται `none`, ένα `grant_types` που λείπει γίνεται `authorization_code` και ένα `response_types` που λείπει γίνεται `code` όσο τα grants περιλαμβάνουν το `authorization_code`, ενώ διαφορετικά καθαρίζεται.
+
+Μια ανανέωση διατηρεί ορισμένες αποθηκευμένες τιμές όταν το έγγραφο τις παραλείπει. Ένα αποθηκευμένο `subject_type` παραμένει όταν το έγγραφο το παραλείπει, επειδή η αλλαγή του θα έδινε σε κάθε χρήστη διαφορετικό `sub` για τον client. Ένα έγγραφο που δηλώνει άλλο `subject_type` εξακολουθεί να το αλλάζει. Οι ρυθμίσεις που ελέγχει ο διακομιστής, όπως τα `disabled`, `skipConsent`, `enableEndSession`, `requirePKCE` και `clientCredentialsScopes`, δεν διαβάζονται ποτέ από το έγγραφο και μια ανανέωση τις διατηρεί.
+
+Τα έγκυρα έγγραφα ακολουθούν τη σημασιολογία της κοινόχρηστης cache (shared cache). Το `s-maxage` έχει προτεραιότητα έναντι των `max-age` και `Expires`· οι validators υποστηρίζουν υπό όρους επανεπικύρωση. Τα `Cache-Control: no-store`, `private` και `Vary: *` αποτρέπουν την εισαγωγή στην cache. Ένα `304` γίνεται δεκτό μόνο όταν το αίτημα έστειλε `If-None-Match` ή `If-Modified-Since` για υπάρχουσα επικυρωμένη εγγραφή. Οι τροποποιημένες αποκρίσεις πρέπει να είναι ακριβώς `200`.
+
+Ο ρυθμιστής ανακτήσεων μεταδεδομένων (metadata fetch governor) είναι ανεξάρτητος από τη φρεσκάδα HTTP. Οι επιτυχίες σε φρέσκια cache και οι ταυτόχρονοι καλούντες που προσχωρούν στην ίδια ανάκτηση client δεν καταναλώνουν προϋπολογισμό. Τα URLs `client_id` που απορρίπτονται από την επικύρωση URL ή από το `isMetadataDocumentUrlAllowed` δεν καταναλώνουν προϋπολογισμό. Κάθε νέα ανάκτηση καταναλώνει τον προϋπολογισμό ταυτοχρονισμού και κυλιόμενου παραθύρου της μόλις ξεκινήσει, και η επιπλέον εργασία απορρίπτεται αντί να μπει σε ουρά. Μια επιτυχημένη ανάκτηση καθαρίζει την εγγραφή ρυθμού του client της, οπότε μια απόκριση που δεν μπορεί να μπει στην cache ή λήγει αμέσως μπορεί να ανακτηθεί ξανά, ενώ οι προϋπολογισμοί ανά origin και οι συνολικοί εξακολουθούν να ισχύουν. Οι αποτυχημένες ανακτήσεις διατηρούν την αναμονή `minimumFetchInterval`. Ένα instance με δικό του resolver απορρίπτει επίσης ένα έγγραφο που αποτυγχάνει να αποθηκεύσει και εφαρμόζει αυτή την αναμονή. Ένας κοινόχρηστος resolver κρατά το έγγραφο, ώστε κάθε αίτημα να μπορεί να το αποθηκεύσει στη δική του βάση δεδομένων. Η cache μεταδεδομένων, οι εγγραφές ρυθμού των clients και οι εγγραφές προϋπολογισμού ανά origin περιορίζονται η καθεμία από το `maxCacheEntries`. Ο governor αφαιρεί μόνο ανενεργές εγγραφές· αν κάθε εγγραφή προστατεύει ακόμη ένα ενεργό διάστημα, κυλιόμενο παράθυρο ή ανάκτηση, ένας νέος client ή ένα νέο origin αποτυγχάνει κλειστά.
+
+Ένα έγγραφο που ανακτήθηκε και μπορεί να μπει στην cache αποθηκεύεται στην cache μόλις επικυρωθεί, πριν αποθηκευτεί στη βάση. Ο καλών που ξεκίνησε την ανάκτηση και κάθε καλών που προσχώρησε σε αυτή το αποθηκεύουν ο καθένας με το δικό του context, και κανείς δεν περιμένει την αποθήκευση άλλου καλούντος. Μέχρι να πετύχει μία από αυτές τις αποθηκεύσεις, ένας καλών που βρίσκει το έγγραφο στην cache το αποθηκεύει κι αυτός, ώστε ένας καλών που τερματίζεται στη μέση της αποθήκευσης να μην μπορεί να αφήσει σε χρήση έναν παλαιότερο αποθηκευμένο client για όλη τη διάρκεια της cache. Οι αποθηκεύσεις δεν έχουν σειρά ανάμεσα στους καλούντες, οπότε όταν μια παλαιότερη αποθήκευση ολοκληρωθεί αφού αποθηκεύτηκε ένα νεότερο έγγραφο, το νεότερο έγγραφο αποθηκεύεται ξανά στην επόμενη επιτυχία της cache. Καθεμία από αυτές τις αποθηκεύσεις εκτελεί το `onClientRefreshed` όταν ενημερώνει έναν αποθηκευμένο client. Μόλις πετύχει μία αποθήκευση, μια επιτυχία της cache για καλούντα που έχει ήδη αποθηκευμένο client τον επιστρέφει χωρίς να τον γράψει.
+
+Ένας καλών που προσχωρεί στην ανάκτηση άλλου καλούντος την περιμένει το πολύ 10 δευτερόλεπτα. Αν η ανάκτηση δεν έχει ολοκληρωθεί μέχρι τότε, ο καλών την απορρίπτει. Μια ανάκτηση που τρέχει για 10 δευτερόλεπτα απορρίπτεται επίσης όταν ξεκινά οποιαδήποτε νέα ανάκτηση. Έτσι, μια ανάκτηση που δεν ολοκληρώνεται ποτέ δεν κρατά άλλους clients στο όριο ταυτοχρονισμού ούτε η εγγραφή ρυθμού της γεμίζει το όριο `maxCacheEntries`. Μια απορριφθείσα ανάκτηση ούτε αποθηκεύει το έγγραφό της στην cache ούτε στη βάση, και η αποτυχία της δεν αναφέρεται σε κανέναν καλούντα. Η μόνη εξαίρεση είναι μια ανάκτηση που απορρίφθηκε αφού έτρεξε για 10 δευτερόλεπτα και ολοκληρώνεται πριν ξεκινήσει οποιαδήποτε νεότερη ανάκτηση για τον ίδιο client: το έγγραφό της είναι τότε το νεότερο διαθέσιμο, οπότε αποθηκεύεται στη βάση, και στην cache όταν το επιτρέπει η απόκρισή της, σαν να μην είχε απορριφθεί. Διαφορετικά, ο καλών που ξεκίνησε μια απορριφθείσα ανάκτηση επιλύει ξανά τον client όταν η ανάκτηση ολοκληρωθεί. Ένας καλών που προσχώρησε σε αυτή επιλύει ξανά τον client όταν η ανάκτηση ολοκληρωθεί ή όταν λήξει η δική του αναμονή των 10 δευτερολέπτων, όποιο συμβεί πρώτο. Όταν επιλύει ξανά, ο καλών αποθηκεύει το φρέσκο έγγραφο που έβαλε στην cache μια νεότερη ανάκτηση. Αν δεν υπάρχει τέτοιο, ο καλών προσχωρεί σε μια νεότερη ανάκτηση με νέα αναμονή 10 δευτερολέπτων ή ξεκινά νέα ανάκτηση με τα ίδια όρια. Αυτή η νέα ανάκτηση αποτυγχάνει με `temporarily_unavailable` όταν δεν υπάρχει ελεύθερη θέση ταυτοχρονισμού, ακόμη κι αν η απορριφθείσα ανάκτηση πέτυχε.
+
+Η ανανέωση παραμένει fail closed, εκτός αν ισχύει το `metadataStaleIfError`, όπως περιγράφεται στην επόμενη ενότητα. Μια αποτυχία δικτύου ή επικύρωσης διατηρεί την προηγούμενη κατάσταση της βάσης δεδομένων και της cache, ενώ μια αποτυχία αποθήκευσης διατηρεί την κατάσταση της βάσης δεδομένων και αφαιρεί από την cache το έγγραφο που δεν αποθηκεύτηκε. Κάθε τέτοια αποτυχία απορρίπτει το τρέχον αίτημα OAuth. Το `onClientRefreshed` λαμβάνει το `previousClient`· οι διαχειριστές μπορούν να συγκρίνουν τα μεταδεδομένα που αφορούν την ασφάλεια και να αποφασίσουν αν θα ανακαλέσουν grants, tokens ή συναίνεση.
+
+### Προσωρινές αποτυχίες ανανέωσης \[#transient-refresh-failures]
+
+Από προεπιλογή, μια αποτυχημένη ανανέωση απορρίπτει το αίτημα, οπότε μια σύντομη διακοπή στον host μεταδεδομένων ενός client εμποδίζει τους χρήστες του να συνδεθούν. Το CIMD draft-03 §6.1 ορίζει ότι μια προσωρινή αποτυχία δεν πρέπει να ακυρώνει την εμπιστοσύνη που έχει εδραιωθεί για έναν client. Ορίστε το `metadataStaleIfError`, που βασίζεται στο stale-if-error του RFC 5861 §4, για να συνεχίσετε να εξυπηρετείτε τον αποθηκευμένο client κατά τη διάρκεια τέτοιων αποτυχιών:
+
+```ts title="auth.ts"
+cimd({
+  fetchClientMetadataResource,
+  metadataStaleIfError: "6h",
+});
+```
+
+Τότε μια αποτυχημένη ανανέωση επιστρέφει τον αποθηκευμένο client αμετάβλητο και καταγράφει μια προειδοποίηση, όταν το `updatedAt` του βρίσκεται εντός του `metadataStaleIfError` και η αποτυχία είναι προσωρινή:
+
+* Το χρονικό όριο ανάκτησης 5 δευτερολέπτων του plugin, όταν το transport αναφέρει ότι το αίτημά του είχε φτάσει στον host. Το transport του Node το κάνει. Ένα προσαρμοσμένο transport το κάνει απορρίπτοντας με σφάλμα του οποίου το `code` είναι `ERR_CIMD_REQUEST_ABORTED`, και μόνο μετά την επίλυση DNS: άλλα client IDs μπορούν να καθυστερήσουν τις αναζητήσεις, για παράδειγμα κρατώντας τα κοινόχρηστα threads DNS του Node, οπότε ένα χρονικό όριο κατά την επίλυση δεν λέει τίποτα για τον host.
+* HTTP 500, 502, 503 ή 504.
+* Μια αποτυχία σύνδεσης της οποίας το σφάλμα, ή ένα σφάλμα στην αλυσίδα `cause` του, έχει κωδικό `EAI_AGAIN`, `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH`, `EPIPE`, `UND_ERR_CONNECT_TIMEOUT`, `UND_ERR_HEADERS_TIMEOUT`, `UND_ERR_BODY_TIMEOUT` ή `UND_ERR_SOCKET`. Σε runtimes των οποίων τα σφάλματα `fetch` δεν έχουν κωδικό, μετρούν μόνο το χρονικό όριο και οι τέσσερις καταστάσεις.
+
+Μόνο μια επιτυχημένη ανανέωση προχωρά το `updatedAt`. Η επεξεργασία του client από διαχειριστή, όπως ο ορισμός των `client_credentials_scopes` του, δεν το προχωρά, οπότε δεν μπορεί να επεκτείνει το όριο. Όσο εξυπηρετεί έναν αποθηκευμένο client, το Entro Auth ανακτά το έγγραφο το πολύ μία φορά το λεπτό. Οι οδηγίες cache του εγγράφου, μαζί με το `no-store`, δεν ισχύουν, επειδή ο αποθηκευμένος client είναι εγγραφή (registration) και όχι απόκριση σε cache.
+
+Ένα όριο του `metadataFetchPolicy` ή το όριο αναζητήσεων DNS του transport του Node μπορούν επίσης να εξυπηρετήσουν τον αποθηκευμένο client εντός του ορίου ηλικίας που έχει ρυθμιστεί, εφόσον η τελευταία προσωρινή αποτυχία για τον client έγινε μέσα στα τελευταία πέντε λεπτά. Διαφορετικά, η άρνηση επιστρέφει `temporarily_unavailable`.
+
+Οι υπόλοιπες αποτυχίες απορρίπτουν το αίτημα. Μια οριστική αποτυχία σταματά επίσης αυτό το instance από το να εξυπηρετεί τον αποθηκευμένο client μέχρι να πετύχει μια ανανέωση, ώστε ένας κάτοχος να μπορεί να ανακαλέσει έναν client αφαιρώντας το έγγραφό του. Μια αποτυχία είναι οριστική όταν ανακτήθηκε έγγραφο και απορρίφθηκε (οποιαδήποτε άλλη κατάσταση, ανακατεύθυνση ή μη έγκυρο έγγραφο), όταν ο OAuth provider αρνείται να αποθηκεύσει το ανανεωμένο έγγραφο ή όταν το URL του `client_id` απορρίπτεται. Άλλα σφάλματα transport, όπως το `ENOTFOUND`, απορρίπτουν το αίτημα χωρίς να σταματούν την εξυπηρέτηση του παλιού client.
+
+<Callout type="warn">
+  Όσο εξυπηρετείται ένας αποθηκευμένος client, οι αλλαγές στο έγγραφό του, όπως νέα redirect URIs, κλειδιά ή νέος κάτοχος του domain, δεν γίνονται αντιληπτές. Οι οριστικές αποτυχίες καταγράφονται στη μνήμη, οπότε ένα άλλο instance ή ένα instance που επανεκκινήθηκε μπορεί ακόμη να εξυπηρετεί τον αποθηκευμένο client. Επιλέξτε το συντομότερο όριο που καλύπτει τις διακοπές που αναμένετε.
+</Callout>
+
+Για έναν client `private_key_jwt` με `jwks_uri`, η επιλογή μπορεί να επεκτείνει την υπάρχουσα εφεδρική λύση δέκα λεπτών για τα κλειδιά στην cache κατά τη διάρκεια μιας προσωρινής αποτυχίας. Η ηλικία των κλειδιών μετριέται από την τελευταία επιτυχημένη ανάκτησή τους. Μια μικρότερη ρύθμιση αφήνει αυτή την εφεδρική λύση ως έχει. Τα κλειδιά αποθηκεύονται στην cache μόνο στη μνήμη, οπότε μετά από επανεκκίνηση πρέπει να ανακτηθούν πριν ο client μπορέσει να ελέγξει την ταυτότητά του. Δείτε το [Private key JWT](/docs/plugins/oauth-provider/clients#private-key-jwt).
+
+## Όριο ασφαλείας \[#security-boundary]
+
+Το plugin επιβάλλει χρονικό όριο πέντε δευτερολέπτων με φορητά `AbortController`/`setTimeout`, όριο 5 KB σε ροή για το έγγραφο μεταδεδομένων, όριο 64 KiB σε ροή για τα JWKS που ανήκουν στο discovery, τύπους μέσων JSON και `application/*+json`, καθώς και απόρριψη ανακατευθύνσεων. Αυτοί οι έλεγχοι στο επίπεδο της εφαρμογής συμπληρώνουν, και δεν αντικαθιστούν, τις εγγυήσεις επίλυσης DNS και καρφιτσώματος σύνδεσης που πρέπει να παρέχει το υποχρεωτικό transport δικτύου.
+
+Τα loopback Client Identifier URLs δεν υποστηρίζονται. Τα tests μπορούν να δρομολογούν HTTPS origins `.test` σε handlers μέσα στη διεργασία μέσω του transport που εισάγεται, χωρίς να απενεργοποιούν την πολιτική URL ή πιστοποιητικών. Τα loopback `redirect_uris` των native clients εξακολουθούν να διέπονται χωριστά από την επικύρωση ανακατευθύνσεων του OAuth.
+
+## Ρητή σύνθεση του discovery \[#explicit-discovery-composition]
+
+```ts title="auth.ts"
+oauthProvider({
+  extensions: [
+    {
+      clientDiscovery: createCimdClientDiscovery({
+        fetchClientMetadataResource,
+        metadataRevalidationInterval: "60m",
+      }),
+    },
+  ],
+});
+```
+
+Το `ClientDiscovery.id` αποθηκεύεται ως προέλευση (provenance) του client. Ένα discovery μπορεί επίσης να παρέχει το εξειδικευμένο σημείο επέκτασης `fetchClientMetadataResource` που χρησιμοποιείται για τους πόρους που ανήκουν στα μεταδεδομένα.
+
+### Κοινή cache μεταδεδομένων για όλα τα αιτήματα \[#share-one-metadata-cache-across-requests]
+
+Ορισμένα runtimes δημιουργούν το instance του auth σε κάθε αίτημα, επειδή η σύνδεση με τη βάση δεδομένων ανήκει στο αίτημα. Ένα plugin που δημιουργείται μέσα σε αυτή τη συνάρτηση ξεκινά κάθε αίτημα με άδεια cache μεταδεδομένων, χωρίς ιστορικό προϋπολογισμού ανακτήσεων και χωρίς ανακτήσεις σε εξέλιξη, οπότε κάθε αίτημα ανακτά ξανά το έγγραφο.
+
+Για να τα διατηρήσετε από αίτημα σε αίτημα, δημιουργήστε τον resolver μεταδεδομένων μία φορά, έξω από τον κώδικα ανά αίτημα, και περάστε τον σε κάθε plugin:
+
+```ts title="auth.ts"
+import { cimd, createCimdMetadataResolver } from "@entro314labs/entro-auth-cimd";
+
+const metadataResolver = createCimdMetadataResolver({
+  fetchClientMetadataResource,
+  metadataFetchPolicy: { maximumFetchesPerMinute: 60 },
+  isMetadataDocumentUrlAllowed(clientIdUrl) {
+    return new URL(clientIdUrl).hostname.endsWith(".trusted.example");
+  },
+});
+
+export function createAuth(env: Env) {
+  return entroAuth({
+    // Database and the rest of your configuration for this request.
+    plugins: [
+      oauthProvider({
+        // ...
+      }),
+      cimd({ metadataResolver }),
+    ],
+  });
+}
+```
+
+Ο resolver ανακτά, επικυρώνει και αποθηκεύει στην cache τα έγγραφα. Δεν γράφει ποτέ σε βάση δεδομένων. Τα αιτήματα που χρειάζονται το ίδιο έγγραφο μοιράζονται μία ανάκτηση, και κάθε αίτημα αποθηκεύει στη συνέχεια τον client με το δικό του context. Κανένα αίτημα δεν περιμένει την αποθήκευση άλλου αιτήματος.
+
+Κάθε αίτημα περιμένει έως δέκα δευτερόλεπτα για κάθε ανάκτηση στην οποία προσχωρεί. Μια επιτυχία της cache συγκρίνει το επικυρωμένο έγγραφο με τον client στη βάση δεδομένων του συγκεκριμένου αιτήματος. Ένας client που λείπει ή είναι παρωχημένος αποθηκεύεται μέσω του adapter αυτού του αιτήματος.
+
+Χρησιμοποιήστε την ίδια πολιτική εμπιστοσύνης μεταδεδομένων και τις ίδιες επεκτάσεις OAuth provider σε όλα τα instances που μοιράζονται έναν resolver. Ρυθμίστε το transport, το `metadataStaleIfError` και τις υπόλοιπες επιλογές ανάκτησης εγγράφων στον resolver. Κάθε plugin παίρνει από τον resolver το transport για το `jwks_uri` που ανήκει στο discovery και το παράθυρο για τα παλιά κλειδιά. Ορίστε το `isCrossOriginJwksUriAllowed` και τα callbacks αποθήκευσης του client σε κάθε plugin.
+
+## Σχετικά \[#related]
+
+* [Plugin OAuth Provider](./oauth-provider)
+* [IETF Client ID Metadata Document draft-02](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-02)
+* [IETF Client ID Metadata Document draft-03](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03)
+* [Προδιαγραφή εξουσιοδότησης MCP: προφίλ CIMD του draft-00](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration#client-id-metadata-documents)

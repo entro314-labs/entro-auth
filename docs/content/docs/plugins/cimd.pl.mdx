@@ -1,0 +1,361 @@
+---
+icon: pluginsCIMD
+sidebarTitle: "CIMD"
+title: Client ID Metadata Document (CIMD)
+description: Wykrywanie klientów OAuth na podstawie dokumentów metadanych udostępnianych przez HTTPS.
+---
+
+`OAuth2` `MCP`
+
+[Client ID Metadata Document draft-02](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-02) pozwala klientowi OAuth przedstawić się bez wcześniejszej rejestracji. `client_id` klienta to dokładny adres URL HTTPS dokumentu metadanych, który ten klient udostępnia. Entro Auth waliduje dokument i zapisuje klienta przez kanoniczną ścieżkę rejestracji OAuth Provider. Walidacja jest zgodna z draft-02; tam, gdzie [draft-03](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03) zmienił regułę, ta strona podaje sekcję draft-03, którą stosuje.
+
+MCP 2026-07-28 normatywnie odwołuje się do CIMD draft-00. Gdy łączysz `cimd()` z `mcp()`, użyj `metadataProfile: "mcp-2026-07-28"`. Ten jawny profil dodaje wymagane przez MCP pola `client_name` i `redirect_uris`, nie nakładając ograniczeń draft-00 na ogólne klienty zgodne z draft-02.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    ```package-install
+    @entro314labs/entro-auth-cimd
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do serwera \[#add-the-plugin-to-the-server]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { jwt } from "@entro314labs/entro-auth/plugins";
+    import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+    import { cimd } from "@entro314labs/entro-auth-cimd";
+    import { fetchClientMetadataResource } from "@entro314labs/entro-auth-cimd/node";
+
+    export const auth = entroAuth({
+      plugins: [
+        jwt(),
+        oauthProvider({
+          loginPage: "/login",
+          consentPage: "/consent",
+          scopes: ["openid", "profile", "email", "offline_access"],
+        }),
+        cimd({
+          fetchClientMetadataResource,
+        }),
+      ],
+    });
+    ```
+  </Step>
+</Steps>
+
+Przekaż `fetchClientMetadataResource` do wtyczki albo do współdzielonego resolvera tworzonego za pomocą `createCimdMetadataResolver`. Wdrożenia na Node.js mogą użyć implementacji `@entro314labs/entro-auth-cimd/node` pokazanej powyżej. Rozwiązuje ona oryginalną nazwę hosta jeden raz, odrzuca żądanie, jeśli którykolwiek wynik DNS nie jest publicznie routowalny, łączy się tylko ze zwalidowanymi adresami przez izolowane połączenie i próbuje kolejnego adresu, gdy dany adres jest nieosiągalny, zachowuje oryginalny nagłówek Host i tożsamość certyfikatu TLS, a także nigdy nie podąża za przekierowaniami. Adres URL metadanych, którego hostem jest publiczny literał IP, na przykład `https://[2606:2800:220:1:248:1893:25c8:1946]/client.json`, pomija DNS i łączy się bezpośrednio z tym adresem. Certyfikat musi wtedy wskazywać ten adres IP, a literał niepubliczny jest odrzucany. Transport przestaje też czekać na DNS, gdy zostanie wyzwolony sygnał przerwania. Systemowy resolver nie potrafi anulować rozpoczętego wyszukiwania, więc wyszukiwanie trwa, dopóki resolver nie odpowie albo nie upłynie jego limit czasu. Aby ograniczyć tę pracę, w procesie może oczekiwać najwyżej 16 wyszukiwań, wliczając porzucone. Gdy oczekuje 16 wyszukiwań, pobranie z dowolnej nazwy hosta od razu kończy się błędem. Wtyczka odpowiada na tę odmowę tak jak na limit [regulatora pobierania metadanych](#persistence-and-refresh), czyli HTTP 429 `temporarily_unavailable`, i nie uruchamia dla klienta odstępu `minimumFetchInterval`. Odrzucone pobranie nadal wlicza się do kroczących budżetów pobrań. Ten transport celowo obsługuje tylko `GET` i `HEAD`, czyli metody, których CIMD używa do pobierania zasobów metadanych.
+
+Bun, Deno, Workers i inne środowiska uruchomieniowe muszą zapewnić równoważny bezpieczny transport na swojej granicy sieciowej. Ten sam transport służy do pobierania dokumentu metadanych i zasobów należących do discovery, takich jak `jwks_uri`.
+
+Transport musi:
+
+* Sparsować cel jako adres URL HTTPS przed jego rozwiązaniem.
+* Rozwiązać nazwę hosta jeden raz i odrzucić każdy wynik będący adresem specjalnego przeznaczenia według RFC 6890.
+* Połączyć się z tym zatwierdzonym adresem, zachowując weryfikację nazwy hosta TLS i certyfikatu dla oryginalnego hosta.
+* Odmawiać przekierowań i respektować przekazaną metodę, nagłówki i sygnał przerwania.
+
+Nie wykonuj sprawdzenia DNS, by następnie wywołać `globalThis.fetch`. Standardowe Fetch nie udostępnia ani adresu, z którym nawiązano połączenie, ani przenośnego sposobu na jego przypięcie, więc taki wzorzec ponownie rozwiązuje nazwę hosta i pozostaje podatny na DNS rebinding.
+
+## Konfiguracja MCP \[#mcp-configuration]
+
+```ts title="auth.ts"
+import { cimd } from "@entro314labs/entro-auth-cimd";
+import { mcp } from "@entro314labs/entro-auth-mcp";
+import { fetchClientMetadataResource } from "@entro314labs/entro-auth-cimd/node";
+
+plugins: [
+  mcp({
+    resource: "https://mcp.example.com/mcp",
+    scopes: ["mcp:tools"],
+  }),
+  cimd({
+    fetchClientMetadataResource,
+    metadataProfile: "mcp-2026-07-28",
+  }),
+];
+```
+
+Profil MCP wymaga `client_id`, `client_name` i niepustej tablicy `redirect_uris`. DCR pozostaje wyłączone, chyba że OAuth Provider jawnie je włączy.
+
+## Konfiguracja \[#configuration]
+
+```ts title="auth.ts"
+cimd({
+  fetchClientMetadataResource,
+  metadataRevalidationInterval: "10m",
+  maxCacheEntries: 1000,
+  metadataFetchPolicy: {
+    minimumFetchInterval: 1,
+    maximumConcurrentFetches: 16,
+    maximumConcurrentFetchesPerOrigin: 4,
+    maximumFetchesPerMinute: 120,
+    maximumFetchesPerOriginPerMinute: 30,
+  },
+  originBoundFields: ["post_logout_redirect_uris"],
+  isMetadataDocumentUrlAllowed(clientIdUrl) {
+    return new URL(clientIdUrl).hostname.endsWith(".trusted.example");
+  },
+  onClientCreated({ client, clientMetadataDocument, context }) {
+    // Assign local trust or audit state.
+  },
+  onClientRefreshed({
+    client,
+    previousClient,
+    clientMetadataDocument,
+    context,
+  }) {
+    // Compare the previous and current records and apply operator policy.
+  },
+});
+```
+
+export const cimdOptionsType = {
+	metadataResolver: {
+		type: "CimdMetadataResolver",
+		description: "Współdzieli między instancjami wtyczki pamięć podręczną, politykę pobierania dokumentów i transport z createCimdMetadataResolver.",
+	},
+	fetchClientMetadataResource: {
+		type: "(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>",
+		description:
+			"Wymagany transport dostarczany przez środowisko uruchomieniowe, używany dla dokumentów metadanych i zasobów należących do discovery. Musi rozwiązywać nazwę raz, odrzucać adresy specjalnego przeznaczenia z RFC 6890, przypinać zatwierdzony adres i odmawiać przekierowań.",
+	},
+	metadataProfile: {
+		type: '"mcp-2026-07-28"',
+		description:
+			"Dodaje wymagania dotyczące metadanych z MCP 2026-07-28, które normatywnie wskazuje CIMD draft-00.",
+	},
+	metadataRevalidationInterval: {
+		type: "number | string",
+		default: '"60m"',
+		description:
+			"Maksymalny i zapasowy (fallback) czas świeżości wpisów w pamięci podręcznej. Wygasłe wpisy są ponownie walidowane przy następnym rozwiązywaniu klienta; nie działa żadne okresowe ani działające w tle pobieranie. Liczby oznaczają sekundy, a ciągi znaków to wyrażenia czasu trwania.",
+	},
+	metadataStaleIfError: {
+		type: "number | string",
+		description:
+			"Jak długo po ostatniej walidacji zapisany klient jest nadal udostępniany, gdy odświeżenie jego dokumentu metadanych przejściowo się nie powiedzie. Najwyżej 24 godziny. Liczby oznaczają sekundy, a ciągi znaków to wyrażenia czasu trwania.",
+	},
+	maxCacheEntries: {
+		type: "number",
+		default: "1000",
+		description:
+			"Maksymalna liczba zwalidowanych dokumentów metadanych przechowywanych przez tę instancję wtyczki.",
+	},
+	metadataFetchPolicy: {
+		type: "{ minimumFetchInterval?: number | string; maximumConcurrentFetches?: number; maximumConcurrentFetchesPerOrigin?: number; maximumFetchesPerMinute?: number; maximumFetchesPerOriginPerMinute?: number }",
+		default:
+			"{ minimumFetchInterval: 1, maximumConcurrentFetches: 16, maximumConcurrentFetchesPerOrigin: 4, maximumFetchesPerMinute: 120, maximumFetchesPerOriginPerMinute: 30 }",
+		description:
+			"Limity chroniące przed wzmacnianiem żądań, które od razu odrzucają nadmiarowe żądania. Liczbowe wartości minimumFetchInterval to sekundy i wyznaczają odstęp między ponownymi próbami po nieudanych pobraniach. Udane pobrania nadal podlegają świeżości HTTP oraz budżetom na origin i globalnym. Limity minutowe używają kroczącego okna 60 sekund. Ustaw minimumFetchInterval na 0 tylko wtedy, gdy chcesz wyłączyć odstępy po nieudanych pobraniach.",
+	},
+	originBoundFields: {
+		type: "string[]",
+		default: '["post_logout_redirect_uris"]',
+		description:
+			"Pola metadanych z adresami URL, które muszą mieć ten sam origin co client_id. Domyślnie powiązane jest tylko post_logout_redirect_uris. redirect_uris jest wyłączone, ponieważ autoryzacja i tak wymaga dokładnego dopasowania redirect URI. Informacyjne URI client_uri, logo_uri, tos_uri i policy_uri domyślnie nigdy nie są powiązane. Adresy przekierowania HTTP(S) typu loopback są zwolnione z reguły w obu polach. W redirect_uris zwolnione jest każde przekierowanie z prywatnym schematem (private-use). W post_logout_redirect_uris zwolniona jest tylko postać private-use bez części authority, na przykład com.example.app:/logout.",
+	},
+	isMetadataDocumentUrlAllowed: {
+		type: "(clientIdUrl, context) => boolean | Promise<boolean>",
+		default: "always allow",
+		description:
+			"Opcjonalna polityka aplikacji sprawdzana przed uruchomieniem wymaganego transportu i przed zużyciem budżetu pobrań. Działa dla każdego żądania, które wymaga pobrania dokumentu (także dla żądań dołączających do trwającego pobrania), i jest pomijana przy trafieniu w świeży wpis pamięci podręcznej; dbaj, żeby była tania, albo zapamiętuj jej decyzje, jeśli odpytuje usługę zewnętrzną.",
+	},
+	isCrossOriginJwksUriAllowed: {
+		type: "({ clientId, jwksUri }, context) => boolean | Promise<boolean>",
+		default: "always reject",
+		description:
+			"Dopuszcza jwks_uri, który nie leży ani na originie client_id, ani na zaufanym originie (trusted origin). Wywoływana tylko dla takiego jwks_uri: przy rejestracji, przy odświeżeniu, gdy administrator aktualizuje klienta, i przed każdą asercją klienta. Dopuszcza go tylko rozwiązane true. Zobacz Origin zestawu kluczy.",
+	},
+	onClientCreated: {
+		type: "(event: CimdClientCreatedEvent) => void | Promise<void>",
+		description: "Powiadomienie typu best-effort po pierwszym zapisaniu klienta.",
+	},
+	onClientRefreshed: {
+		type: "(event: CimdClientRefreshedEvent) => void | Promise<void>",
+		description:
+			"Powiadomienie o odświeżeniu typu best-effort. previousClient pozwala operatorom wykryć istotne dla bezpieczeństwa zmiany metadanych draft-02.",
+	},
+};
+
+<TypeTable type={cimdOptionsType} />
+
+### Pola powiązane z originem \[#origin-bound-fields]
+
+`originBoundFields` nie pozwala dokumentowi metadanych deklarować adresów URI w domenie innej niż jego własna. Domyślnie sprawdza tylko `post_logout_redirect_uris`. Adresy przekierowania HTTP(S) typu loopback są zwolnione z tego sprawdzenia w obu polach. W `redirect_uris` zwolnione jest każde przekierowanie z prywatnym schematem (private-use). W `post_logout_redirect_uris` zwolniona jest tylko postać private-use bez części authority, na przykład `com.example.app:/logout`.
+
+Informacyjne URI `client_uri`, `logo_uri`, `tos_uri` i `policy_uri` domyślnie nie są powiązane z originem. Strona internetowa aplikacji często jest hostowana osobno od jej dokumentu metadanych. [CIMD draft-03 §4.4](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-4.4) zabrania serwerowi autoryzacji wymagać, aby `client_uri` miał ten sam origin co `client_id` lub którykolwiek redirect URI. Jeśli dodasz `client_uri` do `originBoundFields`, jest to twoja własna polityka, sprzeczna z draftem. Klienty, których strona internetowa leży na innym originie, nie zdołają się wtedy zarejestrować.
+
+Każdy informacyjny URI nadal musi być adresem URL HTTP(S) bez danych uwierzytelniających i na publicznym hoście, niezależnie od tego, czy jest powiązany z originem.
+
+## Walidacja według draft-02 \[#draft-02-validation]
+
+Ogólna walidacja CIMD jest zgodna z draft-02:
+
+* `client_id` musi być równy żądanemu adresowi URL metadanych przy prostym porównaniu ciągów znaków. Jawnie podane porty domyślne mają więc znaczenie.
+* Adresy URL identyfikatora klienta (Client Identifier URL) muszą używać HTTPS i nie mogą zawierać danych uwierzytelniających, fragmentów, segmentów kropkowych ani hostów specjalnego przeznaczenia (literałów lub znanych nazw), nie mogą też pomijać jawnej ścieżki. Jawny korzeń `/` jest akceptowany z ostrzeżeniem NOT RECOMMENDED; ciągi zapytania powodują ostrzeżenie SHOULD NOT.
+* `client_name` i `redirect_uris` są opcjonalne dla ogólnych klientów. Granty bez przekierowania, takie jak `client_credentials`, są prawidłowe, gdy OAuth Provider je włącza.
+* O obsługiwanych grantach, typach odpowiedzi, polityce przekierowań i możliwościach uwierzytelniania nadal decyduje OAuth Provider.
+* Zadeklarowanie `client_credentials` nie przyznaje zakresów (scopes) maszynowych. Nowo wykryte klienty zapisują pusty, należący do serwera limit `clientCredentialsScopes` i nie mogą używać tego grantu, dopóki administrator nie przypisze zatwierdzonych zakresów. Odświeżenie metadanych zachowuje ten limit i nie może go utworzyć, poszerzyć ani wyczyścić.
+* Entro Auth obsługuje `none` i `private_key_jwt` dla wykrytych klientów. Osadzone `jwks` musi mieć postać obiektu `{ "keys": [...] }` z RFC 7517. Klucze EC muszą używać P-256, P-384 lub P-521; klucze OKP muszą używać Ed25519; klucze AKP muszą wskazywać w `alg` `ML-DSA-44`, `ML-DSA-65` lub `ML-DSA-87` i są akceptowane tylko w środowisku uruchomieniowym, które potrafi weryfikować ML-DSA. Same tablice, metody oparte na sekrecie symetrycznym, pola z sekretami, materiał prywatnego klucza JWK, inne krzywe oraz zadeklarowane algorytmy niepasujące do typu klucza i krzywej są odrzucane.
+* `client_uri`, `logo_uri`, `tos_uri` i `policy_uri` muszą być publicznymi adresami URL HTTP(S) bez danych uwierzytelniających. Entro Auth nie pobiera ani nie wyświetla zdalnych logo. `client_name` i te adresy URL to deklaracje klienta, a nie dowód jego tożsamości. Na swojej stronie zgody pokazuj host z `client_id`, a logo serwuj tylko z własnej pobranej kopii, której ufasz. Zobacz [Ekrany logowania i zgody](/docs/plugins/oauth-provider/sign-in-flow#consent-page).
+* `backchannel_logout_uri` i `backchannel_logout_session_required` są odrzucane, ponieważ autoryzowałyby żądania POST wysyłane przez OP poza wstrzykniętym transportem GET.
+* Pól należących do serwera, w tym powiązań z zasobami i ustawień administracyjnych, nie można podać w dokumencie.
+* Nieznane pola są ignorowane i nigdy nie są zapisywane, z wyjątkiem pól, które [deklaruje rozszerzenie](/docs/plugins/oauth-provider/reference#client-registration-metadata) OAuth provider: te trafiają do `metadata` klienta i są walidowane przez to rozszerzenie. Niestandardowe aliasy pól zapisu w notacji camelCase oraz obie pisownie uprawnień do zakresów client credentials są usuwane; rozpoznane pola z danymi uwierzytelniającymi, uprawnieniami i ustawieniami serwera nadal powodują błąd krytyczny.
+
+```json title="https://client.example.com/client-metadata.json"
+{
+  "client_id": "https://client.example.com/client-metadata.json",
+  "grant_types": ["client_credentials"],
+  "token_endpoint_auth_method": "private_key_jwt",
+  "jwks_uri": "https://client.example.com/jwks.json"
+}
+```
+
+## Origin zestawu kluczy \[#key-set-origin]
+
+Domyślnie `jwks_uri` wykrytego klienta musi leżeć na originie jego adresu URL `client_id` albo na jednym z twoich [`trustedOrigins`](/docs/reference/options#trustedorigins). W przeciwnym razie Entro Auth odrzuca klienta z błędem `jwks_uri must belong to a trusted origin or the Client ID Metadata Document origin`.
+
+Dokument metadanych może opublikować każdy, a Entro Auth pobiera `jwks_uri` wskazany w dokumencie. To pobranie nie przechodzi przez `isMetadataDocumentUrlAllowed` ani `metadataFetchPolicy`. To reguła originu ogranicza, dokąd dokument może skłonić twój serwer do wysyłania żądań ([CIMD draft-03 §4.4](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-4.4), [§10.7](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03#section-10.7)).
+
+Niektóre klienty publikują dokument na jednym hoście, a klucze na innym. Aby zaakceptować takiego klienta, zwracaj `true` z `isCrossOriginJwksUriAllowed` dla tej pary originu klienta i originu kluczy:
+
+```ts title="auth.ts"
+cimd({
+  fetchClientMetadataResource,
+  isCrossOriginJwksUriAllowed: ({ clientId, jwksUri }) =>
+    new URL(clientId).origin === "https://client.example.com" &&
+    new URL(jwksUri).origin === "https://keys.example.com",
+});
+```
+
+Dopasowuj origin klienta i origin kluczy razem. Funkcja, która dopuszcza origin kluczy dla każdego `client_id`, pozwala dowolnemu dokumentowi skłonić twój serwer do pobrania dowolnego adresu URL z tego originu.
+
+Nie dodawaj zamiast tego originu kluczy do `trustedOrigins`. `trustedOrigins` dotyczy całej aplikacji, więc ten origin byłby zaufany także dla przekierowań i sprawdzania originu żądań.
+
+Entro Auth wywołuje `isCrossOriginJwksUriAllowed` tylko dla `jwks_uri`, który odrzuca reguła domyślna. Wywołuje ją w następujących momentach:
+
+* przy pierwszej rejestracji dokumentu
+* przy każdym odświeżeniu dokumentu
+* gdy administrator aktualizuje klienta, na przykład ustawia jego `client_credentials_scopes`
+* przed weryfikacją każdej asercji klienta, więc funkcja powinna działać szybko
+
+Zestaw kluczy zostaje dopuszczony tylko przy rozwiązanym `true`. `false`, rzucony błąd lub odrzucona obietnica (promise) utrzymują odrzucenie z tym samym błędem. Pozostałe sprawdzenia `jwks_uri` nadal są wykonywane najpierw: HTTPS, brak danych uwierzytelniających, brak fragmentu i publiczny host. Klucze nadal są pobierane przez `fetchClientMetadataResource`.
+
+## Zapisywanie i odświeżanie \[#persistence-and-refresh]
+
+Wykryte klienty są zapisywane w `oauthClient` z `clientDiscoveryId: "cimd"`. To dopuszczające null pole pochodzenia (provenance) zapobiega przejęciu istniejącego klienta zarządzanego lub klienta DCR tylko dlatego, że jego identyfikator zaczyna się od `https://`, także podczas wyścigu przy rejestracji ze stałym ID. Po restarcie procesu rekord należący do CIMD jest pobierany i odświeżany wyłącznie przez pasujące discovery. Rekordy zarządzane są zwracane bez wywoływania CIMD, natomiast rekord należący do discovery kończy się odmową (fail closed), jeśli jego właściciel jest niedostępny albo nie potrafi go rozwiązać. Należące do serwera `clientCredentialsScopes` nigdy nie jest odczytywane z dokumentu i przy odświeżeniu zostaje zachowane bez zmian.
+
+Dla pól, którymi zarządza dokument, odświeżenie zapisuje to, co wymienia bieżący dokument. Gdy dokument przestaje wymieniać któreś z nich, na przykład `client_name`, `contacts`, `jwks`, `jwks_uri`, `post_logout_redirect_uris` lub `dpop_bound_access_tokens`, odświeżenie czyści zapisaną wartość. Klucz lub adres przekierowania po wylogowaniu, który klient usunie ze swojego dokumentu, przestaje więc działać po następnym odświeżeniu. Pole, które rejestracja wypełnia wartością domyślną, zamiast zostać wyczyszczone, ponownie dostaje tę wartość: pominięte `token_endpoint_auth_method` staje się `none`, pominięte `grant_types` staje się `authorization_code`, a pominięte `response_types` staje się `code`, gdy granty obejmują `authorization_code`, a w przeciwnym razie jest czyszczone.
+
+Odświeżenie zachowuje niektóre zapisane wartości, gdy dokument je pomija. Zapisany `subject_type` pozostaje, gdy dokument go pomija, ponieważ jego zmiana dałaby każdemu użytkownikowi inne `sub` dla tego klienta. Dokument, który podaje inny `subject_type`, nadal go zmienia. Ustawienia należące do serwera, takie jak `disabled`, `skipConsent`, `enableEndSession`, `requirePKCE` i `clientCredentialsScopes`, nigdy nie są odczytywane z dokumentu, a odświeżenie je zachowuje.
+
+Prawidłowe dokumenty podlegają semantyce współdzielonej pamięci podręcznej (shared cache). `s-maxage` ma pierwszeństwo przed `max-age` i `Expires`; walidatory umożliwiają warunkową ponowną walidację. `Cache-Control: no-store`, `private` i `Vary: *` zapobiegają umieszczeniu w pamięci podręcznej. Odpowiedź `304` jest akceptowana tylko wtedy, gdy żądanie wysłało `If-None-Match` lub `If-Modified-Since` dla istniejącego, zwalidowanego wpisu. Zmienione odpowiedzi muszą mieć status dokładnie `200`.
+
+Regulator pobierania metadanych (metadata fetch governor) działa niezależnie od świeżości HTTP. Trafienia w świeży wpis pamięci podręcznej i współbieżne wywołania dołączające do tego samego pobrania dla klienta nie zużywają budżetu. Adresy URL `client_id` odrzucone przez walidację adresu URL lub `isMetadataDocumentUrlAllowed` nie zużywają budżetu. Każde nowe pobranie zużywa swój budżet współbieżności i budżet okna kroczącego w momencie rozpoczęcia, a nadmiarowa praca jest odrzucana, a nie kolejkowana. Udane pobranie czyści rekord odstępów dla klienta, więc odpowiedź, której nie można zapisać w pamięci podręcznej albo która od razu jest nieświeża, można pobrać ponownie, przy czym budżety na origin i globalne nadal obowiązują. Nieudane pobrania zachowują odstęp `minimumFetchInterval`. Instancja z własnym resolverem także porzuca dokument, którego nie zdołała zapisać, i stosuje ten odstęp. Współdzielony resolver zachowuje dokument, aby każde żądanie mogło zapisać go we własnej bazie danych. Pamięć podręczna metadanych, rekordy odstępów dla klientów i rekordy budżetów dla originów są każde ograniczone przez `maxCacheEntries`. Regulator usuwa tylko nieaktywne rekordy; jeśli każdy rekord nadal chroni trwający interwał, okno kroczące lub pobranie, nowy klient albo origin kończy się odmową (fail closed).
+
+Pobrany dokument, który można zapisać w pamięci podręcznej, trafia do niej po walidacji, jeszcze przed zapisaniem klienta. Wywołanie, które rozpoczęło pobranie, i każde wywołanie, które do niego dołączyło, zapisują dokument z własnym kontekstem i żadne nie czeka na zapis innego. Dopóki któryś z tych zapisów się nie powiedzie, wywołanie, które znajdzie dokument w pamięci podręcznej, również go zapisuje, więc wywołanie przerwane w trakcie zapisu nie może zostawić w użyciu starszego zapisanego klienta na cały czas życia wpisu w pamięci podręcznej. Zapisy różnych wywołań nie są uporządkowane, więc gdy starszy zapis dotrze po zapisaniu nowszego dokumentu, nowszy dokument zostanie zapisany ponownie przy następnym trafieniu w pamięć podręczną. Każdy z tych zapisów uruchamia `onClientRefreshed`, gdy aktualizuje zapisanego klienta. Gdy jeden zapis się powiedzie, trafienie w pamięć podręczną dla wywołania, które ma już zapisanego klienta, zwraca go bez zapisywania.
+
+Wywołanie, które dołącza do pobrania rozpoczętego przez inne wywołanie, czeka na nie najwyżej 10 sekund. Jeśli pobranie do tego czasu się nie zakończy, wywołanie je porzuca. Pobranie, które trwa 10 sekund, jest też porzucane, gdy rozpoczyna się dowolne nowe pobranie. Dzięki temu pobranie, które nigdy się nie kończy, nie blokuje innych klientów na limicie współbieżności, a jego rekord odstępów nie zapełnia limitu `maxCacheEntries`. Porzucone pobranie nie umieszcza dokumentu w pamięci podręcznej ani go nie zapisuje, a jego niepowodzenie nie jest zgłaszane żadnemu wywołaniu. Jedynym wyjątkiem jest pobranie porzucone po 10 sekundach, które zakończy się, zanim rozpocznie się jakiekolwiek nowsze pobranie dla tego klienta: jego dokument jest wtedy najnowszym dostępnym, więc zostaje zapisany, a jeśli odpowiedź na to pozwala, także umieszczony w pamięci podręcznej, tak jakby nie został porzucony. W pozostałych przypadkach wywołanie, które rozpoczęło porzucone pobranie, ponownie rozwiązuje klienta, gdy pobranie się zakończy. Wywołanie, które do niego dołączyło, ponownie rozwiązuje klienta, gdy pobranie się zakończy albo gdy upłynie jego własne 10-sekundowe oczekiwanie, w zależności od tego, co nastąpi wcześniej. Przy ponownym rozwiązywaniu wywołanie zapisuje świeży dokument, który nowsze pobranie umieściło w pamięci podręcznej. Jeśli takiego nie ma, wywołanie dołącza do nowszego pobrania z nowym 10-sekundowym oczekiwaniem albo rozpoczyna nowe pobranie z tymi samymi limitami. To nowe pobranie kończy się błędem `temporarily_unavailable`, gdy nie ma wolnego miejsca w limicie współbieżności, nawet jeśli porzucone pobranie się powiodło.
+
+Odświeżanie nadal kończy się odmową (fail closed), chyba że ma zastosowanie `metadataStaleIfError`, jak opisuje następna sekcja. Błąd sieci lub walidacji zachowuje poprzedni stan bazy danych i pamięci podręcznej, a błąd zapisu zachowuje stan bazy danych i usuwa z pamięci podręcznej dokument, którego nie udało się zapisać. Każdy z nich odrzuca bieżące żądanie OAuth. `onClientRefreshed` otrzymuje `previousClient`; operatorzy mogą porównać metadane istotne dla bezpieczeństwa i zdecydować, czy unieważnić granty, tokeny lub zgodę.
+
+### Przejściowe błędy odświeżania \[#transient-refresh-failures]
+
+Domyślnie nieudane odświeżenie odrzuca żądanie, więc krótka awaria hosta metadanych klienta uniemożliwia jego użytkownikom logowanie. CIMD draft-03 §6.1 mówi, że przejściowy błąd nie powinien unieważniać ustanowionego zaufania do klienta. Ustaw `metadataStaleIfError`, wzorowane na stale-if-error z RFC 5861 §4, aby przy takich błędach nadal udostępniać zapisanego klienta:
+
+```ts title="auth.ts"
+cimd({
+  fetchClientMetadataResource,
+  metadataStaleIfError: "6h",
+});
+```
+
+Nieudane odświeżenie zwraca wtedy zapisanego klienta bez zmian i zapisuje w logach ostrzeżenie, gdy jego `updatedAt` mieści się w `metadataStaleIfError`, a błąd jest przejściowy:
+
+* 5-sekundowy limit czasu pobrania we wtyczce, gdy transport zgłosi, że jego żądanie dotarło do hosta. Transport Node to robi. Własny transport robi to, odrzucając obietnicę z błędem, którego `code` to `ERR_CIMD_REQUEST_ABORTED`, i to dopiero po rozwiązaniu DNS: inne identyfikatory klientów mogą opóźniać wyszukiwania, na przykład zajmując współdzielone wątki DNS w Node, więc przekroczenie czasu podczas rozwiązywania nic nie mówi o hoście.
+* HTTP 500, 502, 503 lub 504.
+* Błąd połączenia, którego błąd albo błąd w łańcuchu `cause` ma kod `EAI_AGAIN`, `ECONNRESET`, `ECONNREFUSED`, `ETIMEDOUT`, `EHOSTUNREACH`, `ENETUNREACH`, `EPIPE`, `UND_ERR_CONNECT_TIMEOUT`, `UND_ERR_HEADERS_TIMEOUT`, `UND_ERR_BODY_TIMEOUT` lub `UND_ERR_SOCKET`. W środowiskach uruchomieniowych, w których błędy `fetch` nie mają kodu, liczą się tylko przekroczenie czasu i te cztery statusy.
+
+Tylko udane odświeżenie przesuwa `updatedAt`. Edycja klienta przez administratora, na przykład ustawienie jego `client_credentials_scopes`, tego nie robi, więc nie może wydłużyć limitu. Gdy Entro Auth udostępnia zapisanego klienta, pobiera dokument najwyżej raz na minutę. Dyrektywy pamięci podręcznej dokumentu, w tym `no-store`, nie mają tu zastosowania, ponieważ zapisany klient jest rejestracją, a nie odpowiedzią przechowywaną w pamięci podręcznej.
+
+Limit z `metadataFetchPolicy` albo limit wyszukiwań DNS w transporcie Node również może skutkować udostępnieniem zapisanego klienta w ramach skonfigurowanego limitu wieku, pod warunkiem że ostatni przejściowy błąd dla tego klienta wystąpił w ciągu pięciu minut. W przeciwnym razie odmowa zwraca `temporarily_unavailable`.
+
+Pozostałe błędy odrzucają żądanie. Błąd końcowy (terminal) dodatkowo sprawia, że ta instancja przestaje udostępniać zapisanego klienta, dopóki odświeżenie się nie powiedzie, więc właściciel może unieważnić klienta, usuwając jego dokument. Błąd jest końcowy, gdy dokument został pobrany i odrzucony (dowolny inny status, przekierowanie lub nieprawidłowy dokument), gdy OAuth provider odmawia zapisania odświeżonego dokumentu albo gdy adres URL `client_id` zostaje odrzucony. Inne błędy transportu, takie jak `ENOTFOUND`, odrzucają żądanie, ale nie wyłączają udostępniania nieświeżego klienta.
+
+<Callout type="warn">
+  Gdy udostępniany jest zapisany klient, zmiany w jego dokumencie, takie jak nowe redirect URI, klucze czy nowy właściciel domeny, nie są widoczne. Błędy końcowe są zapamiętywane w pamięci procesu, więc inna instancja albo instancja po restarcie nadal może udostępniać zapisanego klienta. Wybierz najkrótszy limit, który obejmuje spodziewane awarie.
+</Callout>
+
+Dla klienta `private_key_jwt` z `jwks_uri` ta opcja może podczas przejściowego błędu wydłużyć istniejące dziesięciominutowe okno awaryjne dla kluczy z pamięci podręcznej. Wiek kluczy liczy się od ostatniego udanego pobrania kluczy. Krótsze ustawienie pozostawia to okno bez zmian. Klucze są przechowywane tylko w pamięci, więc po restarcie trzeba je pobrać, zanim klient będzie mógł się uwierzytelnić. Zobacz [Private key JWT](/docs/plugins/oauth-provider/clients#private-key-jwt).
+
+## Granica bezpieczeństwa \[#security-boundary]
+
+Wtyczka wymusza pięciosekundowy limit czasu za pomocą przenośnych `AbortController`/`setTimeout`, strumieniowy limit 5 KB dla dokumentu metadanych, strumieniowy limit 64 KiB dla JWKS należących do discovery, typy mediów JSON i `application/*+json` oraz odrzucanie przekierowań. Te sprawdzenia w warstwie aplikacji uzupełniają, a nie zastępują gwarancji rozwiązywania DNS i przypinania połączenia, które musi zapewnić wymagany transport sieciowy.
+
+Adresy URL identyfikatora klienta typu loopback nie są obsługiwane. Testy mogą kierować originy HTTPS w domenie `.test` do handlerów w tym samym procesie przez wstrzyknięty transport, bez wyłączania polityki adresów URL ani certyfikatów. Redirect URI typu loopback klientów natywnych (`redirect_uris`) nadal podlegają osobno walidacji przekierowań OAuth.
+
+## Jawne składanie discovery \[#explicit-discovery-composition]
+
+```ts title="auth.ts"
+oauthProvider({
+  extensions: [
+    {
+      clientDiscovery: createCimdClientDiscovery({
+        fetchClientMetadataResource,
+        metadataRevalidationInterval: "60m",
+      }),
+    },
+  ],
+});
+```
+
+`ClientDiscovery.id` jest zapisywane jako pochodzenie klienta. Discovery może też dostarczać wyspecjalizowany punkt zaczepienia `fetchClientMetadataResource`, używany dla zasobów należących do metadanych.
+
+### Jedna pamięć podręczna metadanych dla wielu żądań \[#share-one-metadata-cache-across-requests]
+
+Niektóre środowiska uruchomieniowe budują instancję auth dla każdego żądania, ponieważ uchwyt bazy danych należy do żądania. Wtyczka utworzona wewnątrz takiej funkcji zaczyna każde żądanie z pustą pamięcią podręczną metadanych, bez historii budżetów pobrań i bez trwających pobrań, więc każde żądanie pobiera dokument od nowa.
+
+Aby zachować je między żądaniami, utwórz resolver metadanych raz, poza kodem wykonywanym dla każdego żądania, i przekaż go do każdej wtyczki:
+
+```ts title="auth.ts"
+import { cimd, createCimdMetadataResolver } from "@entro314labs/entro-auth-cimd";
+
+const metadataResolver = createCimdMetadataResolver({
+  fetchClientMetadataResource,
+  metadataFetchPolicy: { maximumFetchesPerMinute: 60 },
+  isMetadataDocumentUrlAllowed(clientIdUrl) {
+    return new URL(clientIdUrl).hostname.endsWith(".trusted.example");
+  },
+});
+
+export function createAuth(env: Env) {
+  return entroAuth({
+    // Database and the rest of your configuration for this request.
+    plugins: [
+      oauthProvider({
+        // ...
+      }),
+      cimd({ metadataResolver }),
+    ],
+  });
+}
+```
+
+Resolver pobiera, waliduje i przechowuje dokumenty w pamięci podręcznej. Nigdy nie zapisuje niczego w bazie danych. Żądania, które potrzebują tego samego dokumentu, współdzielą jedno pobranie, a następnie każde żądanie zapisuje klienta z własnym kontekstem. Żadne żądanie nie czeka na zapis innego żądania.
+
+Każde żądanie czeka do dziesięciu sekund na każde pobranie, do którego dołącza. Trafienie w pamięć podręczną porównuje zwalidowany dokument z klientem w bazie danych danego żądania. Brakujący lub nieaktualny klient jest zapisywany przez adapter tego żądania.
+
+Używaj tej samej polityki zaufania do metadanych i tych samych rozszerzeń OAuth provider we wszystkich instancjach współdzielących resolver. Transport, `metadataStaleIfError` i pozostałe opcje pobierania dokumentów konfiguruj w resolverze. Każda wtyczka bierze z resolvera transport dla należącego do discovery `jwks_uri` oraz okno dla nieświeżych kluczy. `isCrossOriginJwksUriAllowed` i callbacki zapisu klienta ustawiaj w każdej wtyczce.
+
+## Powiązane \[#related]
+
+* [Wtyczka OAuth Provider](./oauth-provider)
+* [IETF Client ID Metadata Document draft-02](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-02)
+* [IETF Client ID Metadata Document draft-03](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document-03)
+* [Specyfikacja autoryzacji MCP: profil CIMD draft-00](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration#client-id-metadata-documents)

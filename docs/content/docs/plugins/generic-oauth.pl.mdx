@@ -1,0 +1,726 @@
+---
+icon: pluginsGenericOAuth
+title: Generic OAuth
+description: Uwierzytelniaj użytkowników przez dowolnego dostawcę OAuth
+---
+
+Wtyczka Generic OAuth pozwala dodać do twojej aplikacji dowolnego dostawcę OAuth 2.0 lub OpenID Connect (OIDC). Dostawcy są rejestrowani jako pełnoprawni dostawcy społecznościowi i korzystają ze standardowego przepływu `signIn.social`, z domyślnie włączonym PKCE i walidacją wystawcy (issuer).
+
+<Callout>
+  Gdy każda organizacja przynosi własnego dostawcę tożsamości albo potrzebuje SAML, użyj zamiast tego [SSO](/docs/plugins/sso). Aby inne aplikacje mogły logować się przez twoją aplikację, użyj wtyczki [OAuth Provider](/docs/plugins/oauth-provider).
+</Callout>
+
+## Kiedy używać tej wtyczki \[#when-to-use-this-plugin]
+
+Użyj wtyczki Generic OAuth, gdy:
+
+* twojego dostawcy nie ma wśród [wbudowanych dostawców społecznościowych](/docs/concepts/oauth) (Google, GitHub, Discord itd.),
+* musisz połączyć się z firmowym dostawcą tożsamości (Keycloak, Okta, Auth0, Microsoft Entra ID),
+* chcesz obsłużyć dostawcę z własnymi lub niestandardowymi endpointami OAuth.
+
+Jeśli twój dostawca jest już wbudowany, użyj zamiast tego `socialProviders` w konfiguracji auth; wbudowani dostawcy obsługują logowanie mobilne za pomocą id-tokenu i mają optymalizacje właściwe dla danego dostawcy.
+
+### Opcje dostosowania \[#customization-options]
+
+Każdy element przepływu OAuth można nadpisać:
+
+| Potrzeba                                                                 | Pole konfiguracji                                          |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Dostawca używa niestandardowej wymiany tokenów (GET, własne parametry)   | `getToken`                                                 |
+| Dostawca zwraca niestandardowy profil użytkownika                        | `getUserInfo`                                              |
+| Musisz zmapować pola profilu na swój model użytkownika                   | `mapProfileToUser`                                         |
+| Dostawca wymaga dodatkowych parametrów autoryzacji                       | `authorizationUrlParams`                                   |
+| Dostawca wymaga dodatkowych parametrów tokenu                            | `tokenUrlParams`                                           |
+| Dostawca wymaga własnych nagłówków HTTP                                  | `discoveryHeaders`, `authorizationHeaders`                 |
+| Dostawca nie obsługuje OIDC discovery                                    | Ustaw jawnie `authorizationUrl`, `tokenUrl`, `userInfoUrl` |
+| Dostawca używa niestandardowego, niezmiennego identyfikatora użytkownika | Ustaw `accountSubject`                                     |
+| Dostawca odrzuca PKCE                                                    | Ustaw `pkce: false`                                        |
+
+## Instalacja \[#installation]
+
+Dodaj wtyczkę do konfiguracji auth.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { genericOAuth } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+export const auth = entroAuth({
+    // ... other config options
+    plugins: [
+        genericOAuth({ // [!code highlight]
+            config: [ // [!code highlight]
+                { // [!code highlight]
+                    providerId: "provider-id", // [!code highlight]
+                    clientId: "test-client-id", // [!code highlight]
+                    clientSecret: "test-client-secret", // [!code highlight]
+                    discoveryUrl: "https://auth.example.com/.well-known/openid-configuration", // [!code highlight]
+                    // ... other config options // [!code highlight]
+                }, // [!code highlight]
+                // Add more providers as needed // [!code highlight]
+            ] // [!code highlight]
+        }) // [!code highlight]
+    ]
+})
+```
+
+## Użycie \[#usage]
+
+Dostawców Generic OAuth używa się przez standardowy przepływ logowania przez dostawców społecznościowych:
+
+### Logowanie \[#sign-in]
+
+```ts
+await authClient.signIn.social({
+    provider: "provider-id",
+    callbackURL: "/dashboard",
+})
+```
+
+Możesz też przekazać `additionalData` (`Record<string, any>`), aby przenieść dane klienta przez cały przepływ; odczytasz je w callbacku za pomocą `getOAuthState()` i traktuj je jako niezaufane. Zobacz [Przekazywanie dodatkowych danych przez przepływ OAuth](/docs/concepts/oauth#passing-additional-data-through-oauth-flow).
+
+### Logowanie za pomocą ID tokenu \[#sign-in-with-an-id-token]
+
+Dostawcy skonfigurowani z `discoveryUrl`, których dokument discovery publikuje `jwks_uri`, akceptują też bezpośrednio `id_token` uzyskany przez klienta, z pominięciem przepływu z przekierowaniem. Token jest weryfikowany względem JWKS dostawcy, zanim którykolwiek claim zostanie uznany za zaufany:
+
+```ts
+await authClient.signIn.social({
+    provider: "provider-id",
+    idToken: {
+        token: idTokenFromProvider,
+    },
+})
+```
+
+ID token musi zawierać `email`, chyba że dostarcza go własna funkcja `getUserInfo`. Wysłane razem z nim `accessToken` lub `refreshToken` są ignorowane.
+
+Dostawcy skonfigurowani z jawnymi endpointami zamiast `discoveryUrl` nie obsługują tej ścieżki i zwracają `ID_TOKEN_NOT_SUPPORTED`.
+
+### Łączenie konta \[#link-account]
+
+```ts
+await authClient.linkSocial({
+    provider: "provider-id",
+    callbackURL: "/settings",
+})
+```
+
+### Obsługa callbacku OAuth \[#handle-oauth-callback]
+
+Wtyczka korzysta z podstawowej trasy callbacku OAuth `/callback/:providerId`. Oznacza to, że domyślnie jako adres callback (callback URL) używany jest `${baseURL}/api/auth/callback/:providerId`. Upewnij się, że twój dostawca OAuth jest skonfigurowany do korzystania z tego adresu.
+
+W przeciwieństwie do wbudowanych dostawców parametr `:providerId` jest wymagany i musi odpowiadać skonfigurowanemu ID dostawcy.
+
+## Walidacja informacji o użytkowniku OAuth \[#validate-oauth-user-info]
+
+Użyj [`user.validateUserInfo`](/docs/concepts/users-accounts#callbacks), aby odrzucić użytkowników Generic OAuth, zanim Entro Auth utworzy użytkownika (`create-user`), połączy nowe konto (`link-account`) albo ponownie zaloguje istniejącego użytkownika (`sign-in`). Przy akcji `sign-in` otrzymuje aktualny adres e-mail i profil od dostawcy, więc sprawdzenie domeny lub organizacji może odrzucić użytkownika, którego tożsamość u dostawcy później wyszła poza dozwolony zakres. Sprawdź `source.oauth?.providerId`, aby ograniczyć walidację do konkretnego dostawcy Generic OAuth, a pól profilu właściwych dla dostawcy szukaj w `source.oauth?.profile`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  user: {
+    validateUserInfo: ({ user, source }) => {
+      if (source.oauth?.providerId !== "company-oauth") {
+        return;
+      }
+
+      if (!user.email?.endsWith("@example.com")) {
+        return {
+          error: "email_not_allowed",
+          errorDescription: "Use your example.com email to sign in",
+        };
+      }
+    },
+  },
+  plugins: [
+    genericOAuth({
+      config: [
+        {
+          providerId: "company-oauth",
+          clientId: process.env.COMPANY_OAUTH_CLIENT_ID!,
+          clientSecret: process.env.COMPANY_OAUTH_CLIENT_SECRET!,
+          discoveryUrl: "https://auth.example.com/.well-known/openid-configuration",
+        },
+      ],
+    }),
+  ],
+});
+```
+
+Nie zwracaj nic, aby dopuścić przepływ OAuth. Zwróć obiekt z `error`, aby go odrzucić. Przepływy OAuth oparte na przekierowaniach kierują odrzucenie na skonfigurowany adres błędu, a przepływy programowe zwracają błąd API `403`.
+
+### Wylogowanie inicjowane przez RP (RP-Initiated Logout) \[#rp-initiated-logout]
+
+W przypadku dostawców OIDC, którzy udostępniają `end_session_endpoint`, `authClient.signOut()` czyści sesję Entro Auth, a następnie przekierowuje przeglądarkę na endpoint wylogowania dostawcy. Gdy używasz `discoveryUrl`, endpoint jest odczytywany z dokumentu discovery dostawcy. Możesz go też skonfigurować ręcznie za pomocą `endSessionEndpoint`.
+
+```ts
+await authClient.signOut()
+```
+
+Przekaż `callbackURL`, aby poprosić dostawcę o przekierowanie użytkownika z powrotem do twojej aplikacji po wylogowaniu. Adres musi być zarejestrowany u dostawcy jako post-logout redirect URI.
+
+```ts
+await authClient.signOut({
+  callbackURL: "/login",
+})
+```
+
+Jeśli RP-Initiated Logout obsługuje kilku połączonych dostawców, Entro Auth przekierowuje do dostawcy konta zaktualizowanego najpóźniej. Jedna nawigacja przeglądarki może dokończyć wylogowanie tylko u jednego dostawcy naraz.
+
+Aby samodzielnie obsłużyć nawigację do dostawcy, ustaw `disableRedirect` i użyj zwróconego `url`.
+
+```ts
+const { data } = await authClient.signOut({
+  disableRedirect: true,
+})
+
+if (data?.url) {
+  window.location.assign(data.url)
+}
+```
+
+Aby wylogowanie dotyczyło tylko Entro Auth, wyłącz wylogowanie u dostawcy w danej konfiguracji.
+
+```ts
+genericOAuth({
+  config: [{
+    providerId: "provider-id",
+    discoveryUrl: "https://auth.example.com/.well-known/openid-configuration",
+    clientId: "test-client-id",
+    clientSecret: "test-client-secret",
+    disableProviderLogout: true,
+  }]
+})
+```
+
+## Funkcje pomocnicze dostawców \[#provider-helpers]
+
+Wbudowane funkcje pomocnicze dostawców i te rozwijane przez społeczność opisuje strona [Inni dostawcy społecznościowi](/docs/authentication/other-social-providers#provider-helpers).
+
+## Konfiguracja \[#configuration]
+
+Dodając wtyczkę do konfiguracji auth, możesz zarejestrować wielu dostawców OAuth za pomocą funkcji pomocniczych dostawców lub własnych konfiguracji.
+
+### Konfiguracja ręczna \[#manual-configuration]
+
+Każdy obiekt konfiguracji dostawcy obsługuje następujące opcje:
+
+```ts
+import type {
+  OAuthAccountKeyContext,
+  OAuth2Tokens,
+  TokenEndpointAuth,
+} from "@entro314labs/entro-auth/oauth2";
+import type { GenericOAuthUserInfo } from "@entro314labs/entro-auth/plugins/generic-oauth";
+
+interface GenericOAuthConfig {
+  providerId: string;
+  accountSubject?: (
+    context: OAuthAccountKeyContext<GenericOAuthUserInfo>,
+  ) => string | number | Promise<string | number>;
+  discoveryUrl?: string;
+  issuer?: string;
+  requireIdTokenVerification?: boolean;
+  authorizationUrl?: string;
+  pushedAuthorizationRequest?: boolean | "auto";
+  pushedAuthorizationRequestUrl?: string;
+  tokenUrl?: string;
+  userInfoUrl?: string;
+  endSessionEndpoint?: string;
+  postLogoutRedirectURI?: string;
+  disableProviderLogout?: boolean;
+  clientId: string;
+  clientSecret?: string;
+  tokenEndpointAuth?: TokenEndpointAuth;
+  scopes?: string[];
+  redirectURI?: string;
+  responseType?: string;
+  prompt?: string;
+  pkce?: boolean;
+  accessType?: string;
+  accessTokenExpiresIn?: number;
+  getUserInfo?: (tokens: OAuth2Tokens) => Promise<GenericOAuthUserInfo | null>;
+}
+```
+
+### Pozostałe opcje konfiguracji dostawcy \[#other-provider-configurations]
+
+**providerId**: Unikalny ciąg identyfikujący konfigurację dostawcy OAuth.
+
+**accountSubject**: (Opcjonalne) Ustala niezmienny identyfikator użytkownika nadany przez dostawcę. Dostawcy korzystający z OpenID Connect discovery domyślnie używają zweryfikowanego pola `sub`. Zwykli dostawcy OAuth używają `id`. Entro Auth nie przełącza się między tymi polami w czasie działania. Ustaw tę funkcję, gdy dostawca używa innego pola, na przykład `account_id`. Funkcja otrzymuje tokeny OAuth i surowy profil od dostawcy i może zwrócić ciąg znaków lub liczbę.
+
+`mapProfileToUser` nie może ustawić identyfikatora konta (account subject). Dzięki temu lokalne mapowanie profilu pozostaje oddzielone od rozpoznawania konta.
+
+**discoveryUrl**: (Opcjonalne) Adres URL, z którego pobierana jest konfiguracja OAuth 2.0/OIDC dostawcy. Jeśli go podasz, endpointy takie jak `authorizationUrl`, `tokenUrl` i `userInfoUrl` zostaną wykryte automatycznie przy starcie serwera. Gdy dokument discovery publikuje `jwks_uri`, `id_token` zwracane przez dostawcę są względem niego weryfikowane (podpis, wystawca, odbiorca i ogłoszone algorytmy podpisu), zanim ich claimy zostaną użyte; token, który nie przejdzie weryfikacji, powoduje odrzucenie logowania. Dostawcy z discovery wiążą też `id_token` z żądaniem autoryzacji za pomocą wygenerowanego przez serwer OIDC `nonce` i odrzucają callback, którego `id_token` go nie powtarza. Entro Auth pomija dostawcę, gdy discovery zwraca nieprawidłowe metadane weryfikacji albo gdy po uwzględnieniu jawnie podanych endpointów i `getToken` nie zostaje żaden użyteczny endpoint autoryzacji ani sposób wymiany tokenów; pozostałe funkcje uwierzytelniania nadal działają. Pominięty dostawca jest ponownie sprawdzany przy następnym żądaniu logowania, callbacku lub łączenia konta, które go wskazuje, i działa znowu, gdy discovery się powiedzie. Do tego czasu logowanie i łączenie kont zwracają `PROVIDER_NOT_FOUND`, a callbacki przekierowują z `error=oauth_provider_not_found`. Jawnie podane endpointy służą jako rozwiązanie zapasowe, gdy discovery jest chwilowo niedostępne.
+
+**issuer**: (Opcjonalne) Identyfikator wystawcy (issuer) dostawcy, używany tylko z `discoveryUrl`. Dokument discovery innego wystawcy mógłby skierować logowanie na endpointy i klucze należące do innego serwera, dlatego Entro Auth sprawdza `issuer` dokumentu, zanim go użyje:
+
+* Gdy `issuer` jest ustawiony, `issuer` dokumentu musi być mu dokładnie równy.
+* Bez `issuer` `discoveryUrl` musi być adresem well-known, a `issuer` dokumentu musi być tym, z którego ten adres zbudowano. Rozpoznawana jest zarówno postać OpenID Connect, `https://idp.example.com/tenant/.well-known/openid-configuration`, jak i postać z RFC 8414, `https://idp.example.com/.well-known/oauth-authorization-server/tenant`. `issuer` dokumentu musi się zgadzać dokładnie, z wyjątkiem jednego opcjonalnego ukośnika na końcu.
+
+Gdy wystawca się nie zgadza, Entro Auth zapisuje błąd w logach i pomija dostawcę. Niektórzy dostawcy publikują discovery pod inną nazwą tego samego wystawcy, na przykład z domeną dzierżawy (tenant) w adresie URL i ID dzierżawy w `issuer`. Inni publikują discovery pod ścieżką, która nie jest adresem well-known, taką jak `/oauth/metadata`, więc nie da się z niej wyprowadzić wystawcy. W obu przypadkach ustaw `issuer` na identyfikator wystawcy podany w dokumentacji dostawcy. Nie kopiuj tej wartości z komunikatu o błędzie bez sprawdzenia jej w dokumentacji dostawcy. Dokumentu discovery bez `issuer` nie da się w ogóle sprawdzić i zawsze powoduje on pominięcie dostawcy, więc dla takiego dostawcy skonfiguruj `authorizationUrl`, `tokenUrl` i `userInfoUrl` zamiast `discoveryUrl`.
+
+**requireIdTokenVerification**: (Opcjonalne) Wymaga, aby discovery dostarczyło użyteczny issuer i `jwks_uri`, zanim dostawca zostanie zarejestrowany. Włącz tę opcję, gdy `accountSubject` lub `getUserInfo` wyprowadza tożsamość z claimów ID tokenu. Jeśli skonfigurowane discovery jest niedostępne lub niekompletne, Entro Auth pomija dostawcę, zamiast wracać do dekodowania tokenu bez weryfikacji. Bez `discoveryUrl` brak metadanych weryfikacji pozostaje nieprawidłową konfiguracją statyczną i inicjalizacja kończy się błędem. Funkcja pomocnicza `microsoftEntraId` włącza tę opcję automatycznie.
+
+**disableIdTokenNonceBinding**: (Opcjonalne) Wyłącza wiązanie OIDC `nonce` dla `id_token` dostawcy z discovery. Wiązanie jest domyślnie włączone i odrzuca `id_token`, który nie powtarza wygenerowanego przez serwer `nonce` (OIDC Core 1.0 §3.1.3.7). Ustaw tę opcję na `true` tylko dla dostawców, którzy w przepływie authorization code nie zwracają claimu `nonce`; usuwa ona ochronę `id_token` tego dostawcy przed ponownym użyciem (replay).
+
+**authorizationUrl**: (Opcjonalne) Endpoint autoryzacji dostawcy OAuth. Niewymagany, jeśli używasz `discoveryUrl`.
+
+**pushedAuthorizationRequest**: (Opcjonalne) Określa, czy przed przekierowaniem użytkownika wysłać żądanie autoryzacji do endpointu pushed authorization request dostawcy. Przyjmuje `"auto"`, `true` lub `false`. Domyślnie `"auto"`, co oznacza wypychanie żądań tylko wtedy, gdy discovery zgłasza `require_pushed_authorization_requests: true`. Zobacz [Pushed Authorization Requests](#pushed-authorization-requests).
+
+**pushedAuthorizationRequestUrl**: (Opcjonalne) Endpoint pushed authorization request dostawcy OAuth. Niewymagany, jeśli używasz `discoveryUrl`, a dokument discovery zawiera `pushed_authorization_request_endpoint`.
+
+**tokenUrl**: (Opcjonalne) Endpoint tokenów dostawcy OAuth. Niewymagany, jeśli używasz `discoveryUrl`.
+
+**userInfoUrl**: (Opcjonalne) Endpoint, z którego pobierane są informacje o profilu użytkownika. Niewymagany, jeśli używasz `discoveryUrl`.
+
+**endSessionEndpoint**: (Opcjonalne) Endpoint OIDC RP-Initiated Logout. Niewymagany, jeśli używasz `discoveryUrl`, a dostawca zwraca `end_session_endpoint`.
+
+**postLogoutRedirectURI**: (Opcjonalne) Domyślny URI wysyłany jako `post_logout_redirect_uri`, gdy `authClient.signOut()` przekierowuje do dostawcy. Ten URI musi być zarejestrowany u dostawcy.
+
+**disableProviderLogout**: (Opcjonalne) Jeśli ma wartość true, `authClient.signOut()` czyści tylko sesję Entro Auth i nie przekierowuje na endpoint wylogowania dostawcy.
+
+**clientId**: Client ID OAuth wydany przez twojego dostawcę.
+
+**clientSecret**: Client secret OAuth wydany przez twojego dostawcę.
+
+**tokenEndpointAuth**: (Opcjonalne) Konfiguracja uwierzytelniania klienta w żądaniach do endpointu tokenów. Użyj `{ method: "private_key_jwt", getClientAssertion }` dla asercji klienta z RFC 7523, `{ method: "client_secret_basic" }` lub `{ method: "client_secret_post" }` dla klientów opartych na sekrecie oraz `{ method: "none" }` dla klientów publicznych. Metody oparte na sekrecie wymagają `clientSecret`; nie łącz `clientSecret` z `private_key_jwt` ani z `none`. Jeśli pominiesz tę opcję, Entro Auth wysyła żądania tokenów oparte na sekrecie, gdy `clientSecret` jest skonfigurowany, a żądania klienta publicznego, gdy go nie ma.
+
+Dla dostawców z niestandardowym uwierzytelnianiem przy endpoincie tokenów użyj `method: "custom"`, aby zmienić żądanie po tym, jak Entro Auth ustawi standardowe parametry grantu:
+
+```ts
+tokenEndpointAuth: {
+  method: "custom",
+  customizeRequest({ body }) {
+    body.set("client_key", providerClientKey);
+    body.set("client_secret", providerClientSecret);
+  },
+},
+```
+
+Przy tej metodzie Entro Auth nie dodaje żadnych danych uwierzytelniających klienta. Twój hook musi ustawić wszystkie dane uwierzytelniające wymagane przez dostawcę, takie jak `client_id`, sekret czy asercja klienta. Hook może też ustawiać nagłówki, w tym nagłówek `Authorization` we własnym schemacie dostawcy:
+
+```ts
+tokenEndpointAuth: {
+  method: "custom",
+  customizeRequest({ body, headers }) {
+    body.set("client_id", providerClientId);
+    headers.authorization = `Provider ${providerCredential}`;
+  },
+},
+```
+
+Hook działa też dla [pushed authorization requests](#pushed-authorization-requests), które uwierzytelniają klienta w ten sam sposób. Aby je odróżnić, odczytaj `endpointType`. Ma wartość `"token"` dla żądań tokenów i `"pushed_authorization_request"` dla żądania wypychanego. Żądanie wypychane zgłasza `grantType: "authorization_code"`, ponieważ rozpoczyna przepływ authorization code. Hook otrzymuje też wykryty `issuer`, jeśli istnieje.
+
+**scopes**: (Opcjonalne) Tablica zakresów (scopes), o które należy poprosić dostawcę (np. `["openid", "email", "profile"]`).
+
+**redirectURI**: (Opcjonalne) Redirect URI używany w przepływie OAuth. Jeśli go nie ustawisz, domyślna wartość jest budowana na podstawie base URL twojej aplikacji. Musi zawierać symbol zastępczy `:providerId` (np. `https://example.com/api/auth/callback/my-provider`).
+
+**responseType**: (Opcjonalne) Typ odpowiedzi OAuth. Domyślnie `"code"` dla przepływu authorization code.
+
+**responseMode**: (Opcjonalne) Tryb odpowiedzi dla żądania authorization code, np. `"query"` lub `"form_post"`.
+
+**prompt**: (Opcjonalne) Steruje przebiegiem uwierzytelniania (np. wymuszenie logowania, zgody itp.).
+
+**pkce**: (Opcjonalne) Włącza PKCE (Proof Key for Code Exchange), wymagane przez OAuth 2.1. Domyślnie `true`. Wyłącz tylko dla dostawców, którzy jawnie odrzucają PKCE.
+
+**accessType**: (Opcjonalne) Typ dostępu dla żądania autoryzacji. Użyj `"offline"`, aby poprosić o refresh token.
+
+**accessTokenExpiresIn**: (Opcjonalne) Zapasowy czas życia tokenu dostępu w sekundach, używany tylko wtedy, gdy odpowiedź tokenowa dostawcy nie zawiera `expires_in`. Bez znanego czasu wygaśnięcia `getAccessToken` nie wie, że token wygasł, i nigdy go nie odświeża. Ustaw tę wartość na czas życia tokenu, aby wygaśnięcie było śledzone, a token odświeżany w razie potrzeby. Nie ustawiaj jej, jeśli dostawca zwraca `expires_in`.
+
+**getToken**: (Opcjonalne) Własna funkcja wymieniająca kod autoryzacji na tokeny. Jeśli ją podasz, zostanie użyta zamiast domyślnej logiki wymiany tokenów. Przydaje się w przypadku dostawców z niestandardowymi endpointami tokenów, które używają żądań GET lub własnych parametrów.
+
+**getUserInfo**: (Opcjonalne) Własna funkcja pobierająca od dostawcy informacje o użytkowniku na podstawie tokenów OAuth. Jeśli jej nie podasz, używane jest domyślne pobieranie. Gdy dokument discovery ma `jwks_uri`, domyślne pobieranie wymaga, aby `sub` z UserInfo był zgodny z `sub` z `id_token`, w przeciwnym razie logowanie się nie powiedzie. Profil zwrócony przez własną funkcję `getUserInfo` też musi być zgodny, jeśli zawiera `sub`. Przy logowaniu lub łączeniu konta z `idToken` przesłanym przez klienta funkcja otrzymuje tylko ten `idToken`, a domyślne pobieranie odczytuje profil z jego claimów, które muszą zawierać `email`.
+
+**mapProfileToUser**: (Opcjonalne) Funkcja mapująca profil od dostawcy na modyfikowalne pola użytkownika w twojej aplikacji. Nie może ustawiać tożsamości u dostawcy; dla niestandardowego, niezmiennego identyfikatora użyj `accountSubject`.
+
+**authorizationUrlParams**: (Opcjonalne) Dodatkowe parametry zapytania dodawane do adresu URL autoryzacji. Zastrzeżone klucze OAuth (`state`, `client_id`, `redirect_uri`, `response_type`, `code_challenge`, `code_challenge_method`, `nonce`, `scope`) są ignorowane, aby nie mogły zastąpić wartości, którymi Entro Auth zarządza w przepływie; każdy inny klucz nadpisuje wartość domyślną.
+
+**tokenUrlParams**: (Opcjonalne) Dodatkowe parametry zapytania dodawane do adresu URL tokenów. Parametry ustawione już przez Entro Auth zostają zachowane. Uwierzytelnianie klienta przy endpoincie tokenów konfiguruj za pomocą `clientId`, `clientSecret` i `tokenEndpointAuth`.
+
+**refreshTokenParams**: (Opcjonalne) Dodatkowe parametry treści scalane z żądaniem do endpointu tokenów przy odświeżaniu tokenu dostępu. Przyjmuje zwykły obiekt albo funkcję (synchroniczną lub asynchroniczną) wywoływaną w chwili odświeżania, dzięki czemu można wstrzyknąć wartości dynamiczne, takie jak `scope`, `audience`, `resource` czy identyfikator dzierżawy (tenant), bez wymuszania nowego przekierowania autoryzacji. Przykłady: zakres `urn:zitadel:iam:org:id:{orgId}` w Zitadel przy przełączaniu przestrzeni roboczej (workspace) albo rotacja `audience` w Auth0. Postać funkcyjna otrzymuje metadane żądania (nagłówki i pliki cookie) z żądania, które wywołało odświeżenie, więc dane powiązane z żądaniem można odczytać bezpośrednio — wywołujący MUSZĄ sprawdzić każdą wartość pochodzącą z nagłówka lub pliku cookie względem uprawnień uwierzytelnionego użytkownika, zanim użyją jej jako zakresu, odbiorcy (audience) lub claimu dzierżawy. Nie można nadpisać `grant_type` ani `refresh_token`, a `client_id` jest ustawiany przez skonfigurowane uwierzytelnianie przy endpoincie tokenów już po scaleniu, więc również tutaj nie można go nadpisać.
+
+```ts
+genericOAuth({
+  config: [
+    {
+      providerId: "zitadel",
+      // ...
+      refreshTokenParams: (ctx) => {
+        const activeOrg = ctx?.headers?.get("x-active-org");
+        return activeOrg
+          ? { scope: `openid profile email urn:zitadel:iam:org:id:${activeOrg}` }
+          : undefined;
+      },
+    },
+  ],
+});
+```
+
+**disableImplicitSignUp**: (Opcjonalne) Jeśli ma wartość true, wyłącza automatyczną rejestrację nowych użytkowników. Logowanie musi wtedy jawnie zawierać zamiar rejestracji.
+
+**disableSignUp**: (Opcjonalne) Jeśli ma wartość true, całkowicie wyłącza rejestrację nowych użytkowników. Zalogować się mogą tylko istniejący użytkownicy.
+
+**authentication**: (Opcjonalne) Uwierzytelnianie żądań tokenów oparte na sekrecie. Może mieć wartość `'basic'` lub `'post'`. Domyślnie `'post'`. `'basic'` wymaga `clientSecret`. Dla metod uwierzytelniania przy endpoincie tokenów innych niż client secret skonfiguruj `tokenEndpointAuth`.
+
+W przypadku `private_key_jwt` ustaw `tokenEndpointAuth.method` na `"private_key_jwt"`. Możesz podać własną funkcję `getClientAssertion` albo użyć `createPrivateKeyJwtClientAssertionGetter`, aby podpisać asercję JWT z RFC 7523 kluczem prywatnym:
+
+```ts
+import { createPrivateKeyJwtClientAssertionGetter } from "@entro314labs/entro-auth/oauth2";
+
+genericOAuth({
+    config: [
+        {
+            providerId: "my-idp",
+            clientId: "your-client-id",
+            tokenUrl: "https://idp.example.com/oauth/token",
+            authorizationUrl: "https://idp.example.com/oauth/authorize",
+            tokenEndpointAuth: {
+                method: "private_key_jwt",
+                getClientAssertion: createPrivateKeyJwtClientAssertionGetter({
+                    privateKeyJwk: { /* your JWK */ },
+                    kid: "my-key-1",
+                    algorithm: "RS256",
+                }),
+            },
+            pkce: true,
+        },
+    ],
+}),
+```
+
+Możesz też zwrócić asercję pochodzącą od innego dostawcy:
+
+```ts
+genericOAuth({
+    config: [
+        {
+            providerId: "my-idp",
+            clientId: process.env.IDP_CLIENT_ID!,
+            discoveryUrl: "https://idp.example.com/.well-known/openid-configuration",
+            tokenEndpointAuth: {
+                method: "private_key_jwt",
+                getClientAssertion: async ({ clientId, tokenEndpoint, grantType, issuer }) => {
+                    return getWorkloadIdentityToken({
+                        clientId,
+                        audience: issuer ?? tokenEndpoint,
+                        grantType,
+                    });
+                },
+            },
+            pkce: true,
+        },
+    ],
+});
+```
+
+Claim `aud` asercji wskazuje serwer, który powinien ją zaakceptować. [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4) wymaga, aby jedynym odbiorcą był identyfikator wystawcy serwera autoryzacji. W przeciwnym razie złośliwy serwer autoryzacji może ogłosić w swoich metadanych adres endpointu innego serwera. Twój klient podpisuje wtedy asercję dla tego adresu i wysyła ją do złośliwego serwera, który może ją ponownie użyć na drugim serwerze, aby działać jako twój klient. Domyślnie `createPrivateKeyJwtClientAssertionGetter` podpisuje asercję dla wystawcy, gdy go zna. Entro Auth pobiera wystawcę z pola `issuer` dokumentu discovery. Bez wykrytego wystawcy funkcja podpisuje asercję dla adresu URL endpointu tokenów.
+
+Asercja zawiera nagłówek JOSE `typ: "client-authentication+jwt"`, zalecany przez RFC 10070, tylko wtedy, gdy jej odbiorcą jest znany wystawca. Każda inna asercja, na przykład podpisana dla adresu endpointu tokenów, który nie jest wystawcą, albo podpisana bez znanego wystawcy, zawiera `typ: "JWT"`. Jawny typ informuje serwer, że asercja jest zgodna z RFC 10070, w tym z wymogiem, by jedynym odbiorcą był wystawca, a niektóre serwery, widząc go, egzekwują tego odbiorcę.
+
+Aby wymagać wystawcy, ustaw `audience: "issuer"`:
+
+```ts
+getClientAssertion: createPrivateKeyJwtClientAssertionGetter({
+    privateKeyJwk: { /* your JWK */ },
+    audience: "issuer",
+}),
+```
+
+Przy `audience: "issuer"` każde żądanie tokenu i każde pushed authorization request kończy się błędem, gdy nie wykryto wystawcy. Nie następuje wtedy powrót do endpointu tokenów.
+
+Niektóre serwery akceptują jako odbiorcę tylko adres URL swojego endpointu tokenów i odrzucają asercję podpisaną dla wystawcy. Dla takiego serwera ustaw `audience: "token_endpoint"`:
+
+```ts
+getClientAssertion: createPrivateKeyJwtClientAssertionGetter({
+    privateKeyJwk: { /* your JWK */ },
+    audience: "token_endpoint",
+}),
+```
+
+Własna funkcja `getClientAssertion` otrzymuje wykrytego wystawcę jako `issuer`. Pole ma wartość `undefined`, gdy dostawca nie ma dokumentu discovery.
+
+Funkcje pomocnicze `okta` i `microsoftEntraId` nigdy nie przekazują wystawcy do funkcji tworzącej asercję, więc ich asercje są podpisywane dla adresu URL endpointu tokenów. Okta i Microsoft Entra ID dokumentują jako odbiorcę asercji tylko ten adres.
+
+**discoveryHeaders**: (Opcjonalne) Własne nagłówki dołączane do żądania discovery. Przydatne dla dostawców, którzy wymagają specjalnych nagłówków. Entro Auth wysyła te nagłówki tylko do originu (schemat, host i port) `discoveryUrl`:
+
+* Żądanie discovery podąża za przekierowaniem tylko w obrębie tego originu. Jeśli `discoveryUrl` przekierowuje do innego originu, discovery kończy się niepowodzeniem, a Entro Auth zapisuje błąd w logach. Ustaw `discoveryUrl` na docelowy adres URL.
+* Żądanie po klucze podpisujące dostawcy (`jwks_uri`) otrzymuje te nagłówki, gdy `jwks_uri` znajduje się w tym originie. `jwks_uri` w innym originie nie otrzymuje żadnych nagłówków.
+
+**authorizationHeaders**: (Opcjonalne) Własne nagłówki dołączane do żądań do endpointu tokenów, zarówno przy wymianie kodu autoryzacji, jak i przy odświeżaniu tokenu, oraz do pushed authorization requests. Własna funkcja `getToken` zastępuje domyślną wymianę kodu, więc musi sama dodać te nagłówki. Przydatne dla dostawców, którzy wymagają specjalnych nagłówków. `Authorization` jest niedozwolony bez względu na wielkość liter, ponieważ ten nagłówek należy do uwierzytelniania klienta. Inicjalizacja kończy się wtedy błędem wskazującym dostawcę. Aby wysłać nagłówek `Authorization` właściwy dla dostawcy, użyj `tokenEndpointAuth` z `method: "custom"`.
+
+**overrideUserInfo**: (Opcjonalne) Jeśli ma wartość true, dane użytkownika w twojej bazie danych są przy każdym logowaniu aktualizowane danymi od dostawcy. Domyślnie `false`.
+
+## Użycie zaawansowane \[#advanced-usage]
+
+### Własna wymiana tokenów \[#custom-token-exchange]
+
+Dla dostawców z niestandardowymi endpointami tokenów, które używają żądań GET lub własnych parametrów, możesz podać własną funkcję `getToken`:
+
+```ts
+genericOAuth({
+  config: [
+    {
+      providerId: "custom-provider",
+      clientId: process.env.CUSTOM_CLIENT_ID!,
+      clientSecret: process.env.CUSTOM_CLIENT_SECRET,
+      authorizationUrl: "https://provider.example.com/oauth/authorize",
+      scopes: ["profile", "email"],
+      // Custom token exchange for non-standard endpoints
+      getToken: async ({ code, redirectURI }) => {
+        // Example: GET request instead of POST
+        const response = await fetch(
+          `https://provider.example.com/oauth/token?` +
+          `client_id=${process.env.CUSTOM_CLIENT_ID}&` +
+          `client_secret=${process.env.CUSTOM_CLIENT_SECRET}&` +
+          `code=${code}&` +
+          `redirect_uri=${redirectURI}&` +
+          `grant_type=authorization_code`,
+          { method: "GET" }
+        );
+
+        const data = await response.json();
+
+        return {
+          accessToken: data.access_token,
+          refreshToken: data.refresh_token,
+          accessTokenExpiresAt: new Date(Date.now() + data.expires_in * 1000),
+          scopes: data.scope?.split(" ") ?? [],
+          // Preserve provider-specific fields in raw
+          raw: data,
+        };
+      },
+      getUserInfo: async (tokens) => {
+        // Access provider-specific fields from raw token data
+        const userId = tokens.raw?.user_id as string;
+
+        const response = await fetch(
+          `https://provider.example.com/api/user?` +
+          `access_token=${tokens.accessToken}`
+        );
+
+        const data = await response.json();
+
+        return {
+          id: userId,
+          name: data.display_name,
+          email: data.email,
+          image: data.avatar_url,
+          emailVerified: data.email_verified,
+        };
+      },
+    },
+  ],
+});
+```
+
+### Własne pobieranie informacji o użytkowniku \[#custom-user-info-fetching]
+
+Możesz podać własną funkcję `getUserInfo`, aby obsłużyć specyficzne wymagania dostawcy:
+
+```ts
+genericOAuth({
+  config: [
+    {
+      providerId: "custom-provider",
+      // ... other config options
+      getUserInfo: async (tokens) => {
+        // Custom logic to fetch and return user info
+        const userInfo = await fetchUserInfoFromCustomProvider(tokens);
+        return {
+          id: userInfo.sub,
+          email: userInfo.email,
+          name: userInfo.name,
+          // ... map other fields as needed
+        };
+      }
+    }
+  ]
+})
+```
+
+### Mapowanie pól informacji o użytkowniku \[#map-user-info-fields]
+
+Jeśli informacje o użytkowniku zwracane przez dostawcę nie mają oczekiwanego formatu albo musisz zmapować dodatkowe pola, możesz użyć `mapProfileToUser`:
+
+```ts
+genericOAuth({
+  config: [
+    {
+      providerId: "custom-provider",
+      // ... other config options
+      mapProfileToUser: async (profile) => {
+        return {
+          firstName: profile.given_name,
+          // ... map other fields as needed
+        };
+      }
+    }
+  ]
+})
+```
+
+### Dostęp do surowych danych tokenu \[#accessing-raw-token-data]
+
+Parametr `tokens` zawiera pole `raw`, które przechowuje oryginalną odpowiedź tokenową dostawcy. Przydaje się to do odczytu pól właściwych dla danego dostawcy:
+
+```ts
+getUserInfo: async (tokens) => {
+  // Access provider-specific fields
+  const customField = tokens.raw?.custom_provider_field as string;
+  const userId = tokens.raw?.provider_user_id as string;
+
+  // Use in your logic
+  return {
+    id: userId,
+    // ...
+  };
+}
+```
+
+### Pushed Authorization Requests \[#pushed-authorization-requests]
+
+Niektórzy dostawcy wymagają pushed authorization requests (PAR, RFC 9126). Wymagają ich profile o podwyższonym poziomie bezpieczeństwa, takie jak FAPI 2.0. W PAR twój serwer wysyła żądanie autoryzacji, w tym `state`, `redirect_uri`, zakresy i wyzwanie PKCE, bezpośrednio do dostawcy. Dostawca zwraca krótkotrwały `request_uri`. Przeglądarka użytkownika jest następnie kierowana na endpoint autoryzacji z dodanymi wyłącznie `client_id` i `request_uri`. Parametry zapytania, które są już częścią skonfigurowanego endpointu autoryzacji, pozostają na nim. Parametry żądania nigdy nie przechodzą przez przeglądarkę, więc nikt nie może ich po drodze odczytać ani zmienić.
+
+Domyślnie Entro Auth używa PAR, gdy dokument discovery dostawcy ustawia `require_pushed_authorization_requests: true`. Dostawcy, którzy nie wymagają PAR, zachowują dotychczasowe przekierowanie przeglądarki. Niektórzy dostawcy wymagają PAR tylko od określonych klientów i nie informują o tym w discovery. Aby wypychać każde żądanie do takiego dostawcy albo do dowolnego dostawcy obsługującego PAR, ustaw `pushedAuthorizationRequest: true`:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+    plugins: [
+        genericOAuth({
+            config: [
+                {
+                    providerId: "example",
+                    discoveryUrl: "https://auth.example.com/.well-known/openid-configuration",
+                    clientId: process.env.EXAMPLE_CLIENT_ID,
+                    clientSecret: process.env.EXAMPLE_CLIENT_SECRET,
+                    pushedAuthorizationRequest: true,
+                },
+            ],
+        }),
+    ],
+});
+```
+
+Żądanie wypychane uwierzytelnia twojego klienta w ten sam sposób co żądanie tokenu. Entro Auth używa `clientSecret`, `authentication` lub `tokenEndpointAuth` i wysyła razem z nim `authorizationHeaders`. Funkcja tworząca asercję `private_key_jwt` otrzymuje ten sam kontekst co przy żądaniu tokenu, w tym wykryty `issuer`. Domyślnie `createPrivateKeyJwtClientAssertionGetter` podpisuje asercję żądania wypychanego dla tego wystawcy, jak wymaga [RFC 10070 §5](https://www.rfc-editor.org/rfc/rfc10070#section-5). Funkcja otrzymuje adres URL endpointu tokenów jako `tokenEndpoint`. Dostawca skonfigurowany z `getToken` i bez `tokenUrl` nie ma endpointu tokenów, więc funkcja otrzymuje wtedy endpoint pushed authorization request. Funkcja bez znanego wystawcy podpisuje asercję dla tego adresu.
+
+Wypychanie żądań wymaga endpointu pushed authorization request. Entro Auth odczytuje go z `pushed_authorization_request_endpoint` w dokumencie discovery albo z `pushedAuthorizationRequestUrl`. Jeśli żaden endpoint nie zostanie znaleziony, start kończy się błędem dla dostawcy skonfigurowanego ręcznie. Dostawca z discovery jest pomijany i ponownie sprawdzany jak przy każdym innym nieudanym discovery.
+
+Jeśli żądanie wypychane się nie powiedzie, na przykład dlatego, że dostawca je odrzucił, logowanie zwraca błąd `502` z kodem `PUSHED_AUTHORIZATION_REQUEST_FAILED` i bez adresu przekierowania. Log serwera zapisuje status i kod błędu dostawcy.
+
+Ustaw `pushedAuthorizationRequest: false` tylko dla dostawcy, którego dokument discovery twierdzi, że wymaga PAR, choć tak nie jest. Entro Auth zapisuje przy starcie ostrzeżenie w logach, ponieważ dostawca, który naprawdę wymaga PAR, odrzuca każde logowanie z przekierowaniem przeglądarki.
+
+### DPoP \[#dpop]
+
+Niektórzy dostawcy wydają tokeny powiązane z nadawcą (sender-constrained) za pomocą DPoP (RFC 9449). Token dostępu powiązany przez DPoP działa tylko razem z dowodem (proof) podpisanym twoim kluczem, więc token, który wycieknie z twojej bazy danych lub logów, nie może zostać użyty sam. Aby prosić o tokeny powiązane przez DPoP, ustaw `dpop` z parą kluczy:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+
+const keyPair = await loadDpopKeyPair();
+
+export const auth = entroAuth({
+    plugins: [
+        genericOAuth({
+            config: [
+                {
+                    providerId: "example",
+                    discoveryUrl: "https://auth.example.com/.well-known/openid-configuration",
+                    clientId: process.env.EXAMPLE_CLIENT_ID,
+                    clientSecret: process.env.EXAMPLE_CLIENT_SECRET,
+                    dpop: { keyPair },
+                },
+            ],
+        }),
+    ],
+});
+```
+
+Gdy `dpop` jest ustawione, Entro Auth:
+
+* Wysyła `dpop_jkt`, odcisk klucza (thumbprint), razem z żądaniem autoryzacji, aby dostawca powiązał kod autoryzacji z twoim kluczem.
+* Wysyła dowód DPoP przy wymianie kodu, odświeżaniu tokenu i [pushed authorization request](#pushed-authorization-requests).
+* Wywołuje endpoint userinfo z `Authorization: DPoP` i dowodem, gdy dostawca zwraca token DPoP.
+* Wywołuje endpoint userinfo dla zapisanego tokenu, na przykład z `/account-info`, z `Authorization: DPoP` i dowodem, ponieważ Entro Auth nie zapisuje typu tokenu. Jeśli dostawca odpowie `401`, Entro Auth ponawia żądanie raz z `Bearer`.
+* Ponawia żądanie raz, gdy dostawca prosi o nonce DPoP.
+
+Dostawca może mimo to zwrócić token `Bearer`, na przykład gdy nie obsługuje DPoP. Entro Auth używa go wtedy jako tokenu `Bearer`. Własna funkcja `getToken` lub `getUserInfo` zastępuje żądanie, które wysłałby Entro Auth, więc musi wysyłać własne dowody.
+
+Tokeny powiązane z kluczem działają tylko z tym kluczem. Używaj jednej pary kluczy, która przetrwa restarty i jest taka sama na każdej instancji serwera, i zachowaj ją tak długo, jak żyją zapisane tokeny. Klucz z `generateDpopKeyPair` istnieje tylko w pamięci. Aby zamiast tego wczytać zapisany klucz, zaimportuj prywatny klucz JWK EC P-256 ze swojego magazynu sekretów:
+
+```ts title="dpop-key.ts"
+export async function loadDpopKeyPair() {
+    const jwk = JSON.parse(process.env.DPOP_PRIVATE_JWK!);
+    const publicJwk = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y };
+    const algorithm = { name: "ECDSA", namedCurve: "P-256" };
+    return {
+        privateKey: await crypto.subtle.importKey("jwk", jwk, algorithm, false, ["sign"]),
+        publicKey: await crypto.subtle.importKey("jwk", publicJwk, algorithm, true, ["verify"]),
+    };
+}
+```
+
+Aby wywoływać API dostawcy z tokenem dostępu powiązanym przez DPoP, pobranym z `getAccessToken`, wysyłaj żądania przez `createDpopFetch` z tą samą parą kluczy i używaj schematu `DPoP`:
+
+```ts
+import { createDpopFetch } from "@entro314labs/entro-auth/oauth2/dpop-client";
+
+const accounts = await auth.api.listUserAccounts({ headers });
+const account = accounts.find((account) => account.providerId === "example");
+if (!account) {
+    throw new Error("Example account is not linked");
+}
+
+const dpopFetch = createDpopFetch({ keyPair });
+const { accessToken } = await auth.api.getAccessToken({
+    body: { accountId: account.id },
+    headers,
+});
+const response = await dpopFetch("https://api.example.com/items", {
+    headers: { Authorization: `DPoP ${accessToken}` },
+});
+```
+
+### Przepływy inicjowane przez IdP \[#idp-initiated-flows]
+
+Niektórzy dostawcy OAuth (np. [Clever](https://dev.clever.com/docs/oauth-implementation#initiating-logins)) pozwalają dostawcy tożsamości przekierować użytkowników na twój adres callback bez wcześniejszego kliknięcia przez użytkownika przycisku „zaloguj się” w twojej aplikacji. Takie callbacki przychodzą z parametrem `code`, ale bez `state`, i normalnie zostałyby odrzucone, ponieważ brak `state` uniemożliwia standardowe sprawdzenie CSRF.
+
+Ustaw `allowIdpInitiated: true` dla dostawcy, aby bezpiecznie akceptować takie przepływy:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { genericOAuth } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+    plugins: [
+        genericOAuth({
+            config: [
+                {
+                    providerId: "clever",
+                    discoveryUrl: "https://clever.com/.well-known/openid-configuration",
+                    clientId: process.env.CLEVER_CLIENT_ID,
+                    clientSecret: process.env.CLEVER_CLIENT_SECRET,
+                    allowIdpInitiated: true,
+                },
+            ],
+        }),
+    ],
+});
+```
+
+Gdy bezstanowy callback trafi na `/callback/:providerId`, Entro Auth odrzuca kod wydany przez dostawcę i rozpoczyna przepływ od nowa po stronie serwera: generowane są nowy `state` i weryfikator PKCE, a użytkownik zostaje przekierowany na endpoint autoryzacji dostawcy. Dostawca rozpoznaje aktywną sesję użytkownika i automatycznie kończy przepływ. Ochrona CSRF i PKCE są zachowane przez cały czas.
+
+Pozostaw `allowIdpInitiated` wyłączone (domyślnie) dla każdego dostawcy, u którego przepływ zawsze rozpoczyna się po twojej stronie — bezstanowe callbacki od takich dostawców wskazują na nieprawidłowe lub złośliwe żądania i powinny być odrzucane.
+
+<Callout type="warn">
+  Włączając `allowIdpInitiated`, ustaw globalną opcję `baseURL`. Callbacki inicjowane przez IdP nie niosą treści żądania inicjującego, więc ponowne przekierowanie używa `baseURL` jako miejsca docelowego po zalogowaniu. Jeśli `baseURL` nie jest ustawione, ponowne przekierowanie kończy się błędem `CALLBACK_URL_REQUIRED`.
+</Callout>
+
+### Obsługa błędów \[#error-handling]
+
+Wtyczka ma wbudowaną obsługę typowych problemów z OAuth. Błędy są zwykle przekierowywane na stronę błędu twojej aplikacji z odpowiednim komunikatem w parametrach adresu URL. Jeśli adres callback nie zostanie podany, użytkownik zostanie przekierowany na domyślną stronę błędu Entro Auth.

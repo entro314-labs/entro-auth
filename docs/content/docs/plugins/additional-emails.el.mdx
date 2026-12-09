@@ -1,0 +1,142 @@
+---
+icon: pluginsJWT
+title: Πρόσθετες διευθύνσεις email
+description: Επιπλέον επαληθευμένες διευθύνσεις σε έναν λογαριασμό, πέρα από αυτή με την οποία συνδέεται
+---
+
+Ένας λογαριασμός έχει ένα `email`, και αυτή είναι η διεύθυνση με την οποία συνδέεται ο χρήστης. Ορισμένες εφαρμογές παίρνουν αποφάσεις με βάση οποιαδήποτε διεύθυνση μπορεί να αποδείξει κάποιος ότι κατέχει: τη διεκδίκηση της σελίδας μιας εταιρείας από όποιον έχει διεύθυνση στο domain της, μια έκπτωση για ακαδημαϊκή διεύθυνση. Το plugin additional emails επιτρέπει σε έναν λογαριασμό να έχει περισσότερες διευθύνσεις, καθεμία από τις οποίες αποδεικνύεται με κωδικό που αποστέλλεται σε αυτήν.
+
+Προορίζονται για ανάγνωση από την εφαρμογή σας. Δεν αποτελούν ποτέ τρόπο πρόσβασης στον λογαριασμό: η σύνδεση, η επαναφορά κωδικού πρόσβασης και η διασύνδεση με πάροχο εξετάζουν μόνο το `email` του ίδιου του χρήστη και τίποτε άλλο.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στις ρυθμίσεις του auth \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { additionalEmails } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other auth config
+        plugins: [
+            additionalEmails({ // [!code highlight]
+                async sendVerificationCode({ email, code, user }) { // [!code highlight]
+                    await sendEmail({ // [!code highlight]
+                        to: email, // [!code highlight]
+                        subject: "Confirm this address", // [!code highlight]
+                        text: `Your code is ${code}`, // [!code highlight]
+                    }); // [!code highlight]
+                }, // [!code highlight]
+            }), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations της βάσης δεδομένων \[#migrate-the-database]
+
+    Εκτελέστε το migration ή δημιουργήστε το σχήμα, για να προστεθεί ο πίνακας `userEmail`.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τον πίνακα χειροκίνητα, δείτε την ενότητα [Σχήμα](#schema).
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin του client \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { additionalEmailsClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            additionalEmailsClient(), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Προσθήκη διεύθυνσης \[#adding-an-address]
+
+Ζητήστε έναν κωδικό και, στη συνέχεια, στείλτε τον πίσω:
+
+```ts
+await authClient.additionalEmail.request({ email: "ada@work.example" });
+
+const { error } = await authClient.additionalEmail.verify({
+    email: "ada@work.example",
+    code: "123456",
+});
+```
+
+Και οι δύο κλήσεις απαιτούν [πρόσφατη συνεδρία](/docs/concepts/session-management#session-freshness), αφού ό,τι παραχωρεί η εφαρμογή σας με βάση αυτές τις διευθύνσεις παραχωρείται σε όποιον προσθέσει μία.
+
+Το `request` απαντά πάντα `{ status: true }`. Δεν στέλνει τίποτα όταν η διεύθυνση δεν είναι διαθέσιμη: όταν είναι η επαληθευμένη διεύθυνση σύνδεσης κάποιου, η πρόσθετη διεύθυνση κάποιου ή η διεύθυνση του ίδιου του χρήστη. Επειδή η απάντηση είναι πάντα η ίδια, δεν αποκαλύπτει ποιος κατέχει μια διεύθυνση.
+
+Το `verify` αποθηκεύει τη διεύθυνση. Ένας λανθασμένος κωδικός επιστρέφει `INVALID_OTP`· μετά από τρεις λανθασμένους, ο κωδικός ακυρώνεται και η απάντηση είναι `TOO_MANY_ATTEMPTS`. Ένας κωδικός ισχύει για δέκα λεπτά. Και οι δύο κλήσεις υπόκεινται σε όριο αιτημάτων (rate limit).
+
+### Εμφάνιση και αφαίρεση \[#listing-and-removing]
+
+```ts
+const { data } = await authClient.additionalEmail.list();
+// [{ email: "ada@work.example", createdAt: ... }]
+
+await authClient.additionalEmail.remove({ email: "ada@work.example" });
+```
+
+### Ανάγνωση στον διακομιστή \[#reading-them-on-the-server]
+
+Το `listVerifiedEmails` επιστρέφει κάθε διεύθυνση που έχει αποδείξει ένας λογαριασμός: τη διεύθυνση σύνδεσής του, όταν είναι επαληθευμένη, και στη συνέχεια τις πρόσθετες. Δεν έχει διαδρομή HTTP.
+
+```ts title="server.ts"
+const emails = await auth.api.listVerifiedEmails({ body: { userId } });
+const mayClaim = emails.some((email) => email.endsWith("@acme.example"));
+```
+
+## Ένας λογαριασμός ανά διεύθυνση \[#one-account-per-address]
+
+Μια διεύθυνση ανήκει το πολύ σε έναν λογαριασμό, είτε ως διεύθυνση σύνδεσης είτε ως πρόσθετη.
+
+Τίποτα δεν εμποδίζει μια εγγραφή ή μια αλλαγή διεύθυνσης σύνδεσης σε διεύθυνση που κάποιος άλλος έχει ως πρόσθετη. Μόλις επαληθευτεί η διεύθυνση αυτού του λογαριασμού, αφαιρείται από τον άλλο λογαριασμό. Μετράει η πιο πρόσφατη απόδειξη κατοχής ενός γραμματοκιβωτίου, και η εφαρμογή σας πρέπει να εμπιστεύεται όποιον το ελέγχει τώρα.
+
+Μια μη επαληθευμένη διεύθυνση σύνδεσης δεν αποδεικνύει τίποτα, οπότε δεν εμποδίζει κάποιον άλλον να προσθέσει τη διεύθυνση στον δικό του λογαριασμό.
+
+## Επιλογές \[#options]
+
+**sendVerificationCode**: `(data: { email, code, user }, request?) => Promise<void>` - Στέλνει με email τον κωδικό στη διεύθυνση που προστίθεται. Υποχρεωτικό.
+
+**expiresIn**: `number` - Για πόσο ισχύει ένας κωδικός, σε δευτερόλεπτα. Προεπιλογή: `600`.
+
+**allowedAttempts**: `number` - Πόσοι λανθασμένοι κωδικοί γίνονται δεκτοί πριν ακυρωθεί ο κωδικός. Προεπιλογή: `3`.
+
+## Σχήμα \[#schema]
+
+Όνομα πίνακα: `userEmail`
+
+<DatabaseTable
+  fields={[
+    { name: "id", type: "string", description: "Μοναδικό αναγνωριστικό για κάθε γραμμή", isPrimaryKey: true },
+    { name: "userId", type: "string", description: "Ο λογαριασμός στον οποίο ανήκει η διεύθυνση", isForeignKey: true },
+    { name: "email", type: "string", description: "Η διεύθυνση, με πεζά γράμματα· μοναδική", isUnique: true },
+    { name: "createdAt", type: "Date", description: "Πότε αποδείχθηκε η κατοχή της διεύθυνσης" },
+  ]}
+/>

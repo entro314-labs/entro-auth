@@ -1,0 +1,470 @@
+---
+icon: pluginsAPIKey
+title: Klucz API
+description: Wtyczka API Key dla Entro Auth.
+---
+
+Wtyczka API Key pozwala tworzyć klucze API dla twojej aplikacji i nimi zarządzać. Umożliwia uwierzytelnianie i autoryzację żądań API przez weryfikację kluczy API.
+
+## Funkcje \[#features]
+
+* Tworzenie, zarządzanie i weryfikacja kluczy API
+* [Wbudowany limit żądań (rate limit)](/docs/plugins/api-key/advanced#rate-limiting)
+* [Własne czasy wygaśnięcia, licznik pozostałych żądań i system uzupełniania](/docs/plugins/api-key/advanced#remaining-refill-and-expiration)
+* [Metadane kluczy API](/docs/plugins/api-key/advanced#metadata)
+* Własny prefiks
+* [Sesje z kluczy API](/docs/plugins/api-key/advanced#sessions-from-api-keys)
+* [Obsługa pamięci pomocniczej (secondary storage)](/docs/plugins/api-key/advanced#storage-modes) do wydajnego wyszukiwania kluczy API
+* [Wiele konfiguracji](/docs/plugins/api-key/advanced#multiple-configurations) dla różnych typów kluczy API
+* [Klucze API należące do organizacji](/docs/plugins/api-key/advanced#organization-owned-api-keys) obok kluczy należących do użytkowników
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    ```package-install
+    @entro314labs/entro-auth-api-key
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do serwera \[#add-plugin-to-the-server]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { apiKey } from "@entro314labs/entro-auth-api-key" // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            apiKey() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Wykonaj migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację albo wygeneruj schemat, aby dodać do bazy danych potrzebne pola i tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Jeśli chcesz dodać pola ręcznie, zobacz sekcję [Schemat](/docs/plugins/api-key/reference#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { apiKeyClient } from "@entro314labs/entro-auth-api-key/client"  // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            apiKeyClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+Zobacz [opcje wtyczki API Key](/docs/plugins/api-key/reference#api-key-plugin-options).
+
+### Tworzenie klucza API \[#create-an-api-key]
+
+<APIMethod path="/api-key/create" method="POST" serverOnlyNote="Jeśli tworzysz klucz API na serwerze bez dostępu do nagłówków, musisz przekazać właściwość `userId` (dla kluczy należących do użytkowników). Dla kluczy należących do organizacji przekaż `organizationId` razem z `userId` użytkownika, który ma uprawnienie do tworzenia kluczy w tej organizacji." clientOnlyNote="Bardziej szczegółowe ustawienia klucza API możesz zmienić, używając zamiast tego metody serwerowej.">
+  ```ts
+  type createApiKey = {
+      /**
+       * The configuration ID to use. If not provided, the default configuration is used.
+       */
+      configId?: string
+      /**
+       * Name of the Api Key.
+       */
+      name?: string = 'project-api-key'
+      /**
+       * Expiration time of the Api Key in seconds.
+       */
+      expiresIn?: number = 60 * 60 * 24 * 7
+      /**
+       * User Id of the user that the Api Key belongs to. server-only.
+       * Required for user-owned keys when not using session headers.
+       * @serverOnly
+       */
+      userId?: string = "user-id"
+      /**
+       * Organization Id that the Api Key belongs to. 
+       * Required for organization-owned keys (when config has `references: "organization"`).
+       */
+      organizationId?: string = "org-id"
+      /**
+       * Prefix of the Api Key.
+       */
+      prefix?: string = 'project-api-key'
+      /**
+       * Remaining number of requests. server-only.
+       * @serverOnly
+       */
+      remaining?: number = 100
+      /**
+       * Metadata of the Api Key.
+       */
+      metadata?: any | null = { someKey: 'someValue' }
+      /**
+       * Amount to refill the remaining count of the Api Key. server-only.
+       * @serverOnly
+       */
+      refillAmount?: number = 100
+      /**
+       * Interval to refill the Api Key in milliseconds. server-only.
+       * @serverOnly
+       */
+      refillInterval?: number = 1000
+      /**
+       * The duration in milliseconds where each request is counted. Once the `maxRequests` is reached, the request will be rejected until the `timeWindow` has passed, at which point the `timeWindow` will be reset. server-only.
+       * @serverOnly
+       */
+      rateLimitTimeWindow?: number = 1000
+      /**
+       * Maximum amount of requests allowed within a window. Once the `maxRequests` is reached, the request will be rejected until the `timeWindow` has passed, at which point the `timeWindow` will be reset. server-only.
+       * @serverOnly
+       */
+      rateLimitMax?: number = 100
+      /**
+       * Whether the key has rate limiting enabled. server-only.
+       * @serverOnly
+       */
+      rateLimitEnabled?: boolean = true
+      /**
+       * Permissions of the Api Key.
+       * @serverOnly
+       */
+      permissions?: Record<string, string[]>
+  }
+  ```
+</APIMethod>
+
+<Callout>Klucze API mogą należeć do użytkownika albo do organizacji, zależnie od ustawienia `references` w konfiguracji.</Callout>
+
+#### Wynik \[#result]
+
+Zwraca obiekt `ApiKey`, który zawiera wartość `key` do użycia.
+W razie niepowodzenia rzuca `APIError`.
+
+***
+
+### Weryfikacja klucza API \[#verify-an-api-key]
+
+<APIMethod path="/api-key/verify" method="POST" isServerOnly>
+  ```ts
+  const permissions = { // Permissions to check are optional.
+    projects: ["read", "read-write"],
+  }
+
+  type verifyApiKey = {
+      /**
+       * Configuration ID to scope verification to. When omitted, the key is validated against its own configuration.
+       */
+      configId?: string
+      /**
+       * The key to verify.
+       */
+      key: string = "your_api_key_here"
+      /**
+       * The permissions to verify. Optional.
+       */
+      permissions?: Record<string, string[]>
+  }
+  ```
+</APIMethod>
+
+#### Wynik \[#result-1]
+
+```ts
+type Result = {
+  valid: boolean;
+  error: { message: string; code: string } | null;
+  key: Omit<ApiKey, "key"> | null;
+};
+```
+
+***
+
+### Pobieranie klucza API \[#get-an-api-key]
+
+<APIMethod path="/api-key/get" method="GET" requireSession>
+  ```ts
+  type getApiKey = {
+      /**
+       * The configuration ID to use for the API key lookup. If not provided, the default configuration is used.
+       */
+      configId?: string
+      /**
+       * The id of the Api Key.
+       */
+      id: string = "some-api-key-id"
+  }
+  ```
+</APIMethod>
+
+#### Wynik \[#result-2]
+
+Otrzymasz wszystkie szczegóły klucza API z wyjątkiem samej wartości `key`.
+W razie niepowodzenia rzuca `APIError`.
+
+```ts
+type Result = Omit<ApiKey, "key">;
+```
+
+***
+
+### Aktualizacja klucza API \[#update-an-api-key]
+
+<APIMethod path="/api-key/update" method="POST">
+  ```ts
+  type updateApiKey = {
+      /**
+       * The configuration ID to use for the API key lookup. If not provided, the default configuration is used.
+       */
+      configId?: string
+      /**
+       * The id of the Api Key to update.
+       */
+      keyId: string = "some-api-key-id"
+      /**
+       * The id of the user which the api key belongs to. server-only.
+       * @serverOnly
+       */
+      userId?: string = "some-user-id"
+      /**
+       * The name of the key.
+       */
+      name?: string = "some-api-key-name"
+      /**
+       * Whether the Api Key is enabled or not. server-only.
+       * @serverOnly
+       */
+      enabled?: boolean = true
+      /**
+       * The number of remaining requests. server-only.
+       * @serverOnly
+       */
+      remaining?: number = 100
+      /**
+       * The refill amount. server-only.
+       * @serverOnly
+       */
+      refillAmount?: number = 100
+      /**
+       * The refill interval in milliseconds. server-only.
+       * @serverOnly
+       */
+      refillInterval?: number = 1000
+      /**
+       * The metadata of the Api Key. server-only.
+       * @serverOnly
+       */
+      metadata?: any | null = { "key": "value" }
+      /**
+       * Expiration time of the Api Key in seconds. server-only.
+       * @serverOnly
+       */
+      expiresIn?: number = 60 * 60 * 24 * 7
+      /**
+       * Whether the key has rate limiting enabled. server-only.
+       * @serverOnly
+       */
+      rateLimitEnabled?: boolean = true
+      /**
+       * The duration in milliseconds where each request is counted. server-only.
+       * @serverOnly
+       */
+      rateLimitTimeWindow?: number = 1000
+      /**
+       * Maximum amount of requests allowed within a window. Once the `maxRequests` is reached, the request will be rejected until the `timeWindow` has passed, at which point the `timeWindow` will be reset. server-only.
+       * @serverOnly
+       */
+      rateLimitMax?: number = 100
+      /**
+       * Update the permissions on the API Key. server-only.
+       * @serverOnly
+       */
+      permissions?: Record<string, string[]>
+  }
+  ```
+</APIMethod>
+
+#### Wynik \[#result-3]
+
+W razie niepowodzenia rzuca `APIError`.
+W przeciwnym razie otrzymasz szczegóły klucza API z wyjątkiem samej wartości `key`.
+
+***
+
+### Usuwanie klucza API \[#delete-an-api-key]
+
+<APIMethod path="/api-key/delete" method="POST" requireSession note="Ten endpoint usuwa klucz API z perspektywy użytkownika. Sprawdza, czy ID użytkownika zgadza się z właścicielem klucza, i tylko wtedy pozwala go usunąć. Jeśli chcesz usunąć klucz bez tych sprawdzeń, zalecamy zmienić dane bezpośrednio w bazie danych za pomocą ORM.">
+  ```ts
+  type deleteApiKey = {
+      /**
+       * The configuration ID to use for the API key lookup. If not provided, the default configuration is used.
+       */
+      configId?: string
+      /**
+       * The id of the Api Key to delete.
+       */
+      keyId: string = "some-api-key-id"
+  }
+  ```
+</APIMethod>
+
+#### Wynik \[#result-4]
+
+W razie niepowodzenia rzuca `APIError`.
+W przeciwnym razie otrzymasz:
+
+```ts
+type Result = {
+  success: boolean;
+};
+```
+
+***
+
+### Lista kluczy API \[#list-api-keys]
+
+<APIMethod path="/api-key/list" method="GET" requireSession>
+  ```ts
+  type listApiKeys = {
+      /**
+       * Filter by configuration ID. If not provided, returns keys from all configurations.
+       */
+      configId?: string
+      /**
+       * Organization ID to list keys for. If provided, returns organization-owned keys.
+       * If not provided, returns user-owned keys for the current session user.
+       */
+      organizationId?: string
+      /**
+       * The number of API keys to return.
+       */
+      limit?: number
+      /**
+       * The offset to start from (for pagination).
+       */
+      offset?: number
+      /**
+       * The field to sort by (e.g., "createdAt", "name", "expiresAt").
+       */
+      sortBy?: string
+      /**
+       * The direction to sort by.
+       */
+      sortDirection?: "asc" | "desc"
+  }
+  ```
+</APIMethod>
+
+#### Wynik \[#result-5]
+
+W razie niepowodzenia rzuca `APIError`.
+W przeciwnym razie otrzymasz odpowiedź z paginacją:
+
+```ts
+type Result = {
+  apiKeys: Omit<ApiKey, "key">[];
+  total: number;
+  limit?: number;
+  offset?: number;
+};
+```
+
+#### Przykłady paginacji \[#pagination-examples]
+
+```ts
+// Get first 10 API keys for the current user
+const result = await authClient.apiKey.list({
+  query: { limit: 10 }
+});
+
+// Get second page (10 items per page)
+const page2 = await authClient.apiKey.list({
+  query: { limit: 10, offset: 10 }
+});
+
+// Sort by creation date (newest first)
+const sorted = await authClient.apiKey.list({
+  query: { sortBy: "createdAt", sortDirection: "desc" }
+});
+
+// Combined pagination and sorting
+const combined = await authClient.apiKey.list({
+  query: { 
+    limit: 20, 
+    offset: 0, 
+    sortBy: "name", 
+    sortDirection: "asc" 
+  }
+});
+
+// List organization-owned keys
+const orgKeys = await authClient.apiKey.list({
+  query: { organizationId: "org_123" }
+});
+
+// List organization keys with specific config
+const orgPublicKeys = await authClient.apiKey.list({
+  query: { 
+    organizationId: "org_123",
+    configId: "public" 
+  }
+});
+```
+
+***
+
+### Usuwanie wszystkich wygasłych kluczy API \[#delete-all-expired-api-keys]
+
+Ta funkcja usuwa wszystkie klucze API, których data wygaśnięcia już minęła.
+
+<APIMethod path="/api-key/delete-all-expired-api-keys" method="POST" isServerOnly>
+  ```ts
+  type deleteAllExpiredApiKeys = {
+  }
+  ```
+</APIMethod>
+
+<Callout>
+  Wygasłe klucze API usuwamy automatycznie przy każdym wywołaniu dowolnego endpointu wtyczki apiKey,
+  ale to czyszczenie ma limit: między wywołaniami musi minąć 10 sekund, aby nie obciążać bazy danych
+  wieloma zapytaniami.
+</Callout>
+
+## Dalsze kroki \[#next-steps]
+
+<Cards>
+  <Card href="/docs/plugins/api-key/advanced" title="Funkcje zaawansowane">
+    Sesje, wiele konfiguracji, klucze organizacji, przechowywanie, limit żądań i nie tylko.
+  </Card>
+
+  <Card href="/docs/plugins/api-key/reference" title="Dokumentacja referencyjna">
+    Opcje wtyczki, uprawnienia i schemat.
+  </Card>
+</Cards>

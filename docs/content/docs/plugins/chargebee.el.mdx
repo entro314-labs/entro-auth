@@ -1,0 +1,1137 @@
+---
+icon: pluginsChargebee
+title: Chargebee
+description: Plugin Chargebee για το Entro Auth για τη διαχείριση συνδρομών και πληρωμών.
+---
+
+<Callout type="warn">
+  Το `@chargebee/better-auth` είναι πακέτο τρίτου κατασκευαστή, φτιαγμένο για το Better Auth, και δηλώνει το `better-auth` ως peer dependency. Το Entro Auth δεν το έχει δοκιμάσει και ενδέχεται να μην εγκαθίσταται μαζί με το `@entro314labs/entro-auth`.
+</Callout>
+
+Το plugin Chargebee ενσωματώνει στο Entro Auth τις λειτουργίες διαχείρισης συνδρομών και χρέωσης του [Chargebee](https://www.chargebee.com). Επειδή οι πληρωμές και ο έλεγχος ταυτότητας είναι συχνά στενά συνδεδεμένα, το plugin απλοποιεί την ενσωμάτωση του Chargebee στην εφαρμογή σας: αναλαμβάνει τη δημιουργία πελατών, τη διαχείριση συνδρομών και την επεξεργασία των webhooks.
+
+<Callout>
+  Αυτό το plugin συντηρείται από την ομάδα του Chargebee. Για bugs, προβλήματα ή αιτήματα νέων λειτουργιών,
+  επισκεφθείτε το [αποθετήριο GitHub του Chargebee](https://github.com/chargebee/js-framework-adapters).
+</Callout>
+
+<Card href="https://discord.com/invite/gpsNqnhDm2" title="Λάβετε υποστήριξη στο Discord του Chargebee">
+  Έχετε ερωτήσεις; Η ομάδα μας είναι διαθέσιμη στο Discord για να σας βοηθήσει ανά πάσα στιγμή.
+</Card>
+
+## Λειτουργίες \[#features]
+
+* Αυτόματη δημιουργία πελατών Chargebee κατά την εγγραφή χρηστών
+* Διαχείριση πακέτων συνδρομής και τιμολόγησης (με βάση items: plans, addons, charges)
+* Επεξεργασία συμβάντων του κύκλου ζωής μιας συνδρομής (δημιουργία, ενημερώσεις, ακυρώσεις)
+* Ασφαλής χειρισμός των webhooks του Chargebee με επαλήθευση Basic Auth
+* Διάθεση των δεδομένων συνδρομής στην εφαρμογή σας
+* Υποστήριξη δοκιμαστικών περιόδων και συνδρομών με πολλά items
+* Αυτόματη αποτροπή κατάχρησης δοκιμαστικών περιόδων: κάθε χρήστης δικαιούται μία μόνο δοκιμαστική περίοδο ανά λογαριασμό, σε όλα τα πακέτα
+* Ευέλικτο σύστημα αναφοράς για τη συσχέτιση συνδρομών με χρήστες ή οργανισμούς
+* Υποστήριξη ομαδικών συνδρομών με διαχείριση θέσεων (seats)
+* Checkout και πύλη πελατών μέσω των Chargebee Hosted Pages
+* Πύλη χρέωσης με αυτοεξυπηρέτηση για τη διαχείριση μεθόδων πληρωμής, τιμολογίων και συνδρομών
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Εγκατάσταση του plugin \[#install-the-plugin]
+
+    Αρχικά, εγκαταστήστε το plugin:
+
+    ```package-install
+    @chargebee/better-auth
+    ```
+
+    <Callout>
+      Αν ο client και ο διακομιστής σας είναι ξεχωριστά projects, εγκαταστήστε το plugin και στα δύο μέρη του project σας.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Εγκατάσταση του Chargebee SDK \[#install-the-chargebee-sdk]
+
+    Στη συνέχεια, εγκαταστήστε το Chargebee SDK στον διακομιστή σας:
+
+    ```package-install
+    chargebee
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στη διαμόρφωση του auth \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { chargebee } from "@chargebee/better-auth"
+    import Chargebee from "chargebee"
+
+    const chargebeeClient = new Chargebee({
+        apiKey: process.env.CHARGEBEE_API_KEY!,
+        site: process.env.CHARGEBEE_SITE!,
+    })
+
+    export const auth = entroAuth({
+        // ... your existing config
+        plugins: [
+            chargebee({
+                chargebeeClient,
+                createCustomerOnSignUp: true,
+                webhookUsername: process.env.CHARGEBEE_WEBHOOK_USERNAME,
+                webhookPassword: process.env.CHARGEBEE_WEBHOOK_PASSWORD,
+            })
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθήκη του client plugin \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { chargebeeClient } from "@chargebee/better-auth/client"
+
+    export const authClient = createAuthClient({
+        // ... your existing config
+        plugins: [
+            chargebeeClient({
+                subscription: true //if you want to enable subscription management
+            })
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Migration της βάσης δεδομένων \[#migrate-the-database]
+
+    Εκτελέστε το migration ή δημιουργήστε το σχήμα για να προσθέσετε στη βάση δεδομένων τους απαραίτητους πίνακες.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```bash
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```bash
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τους πίνακες χειροκίνητα, δείτε την ενότητα [Σχήμα](#schema).
+  </Step>
+
+  <Step>
+    ### Ρύθμιση των webhooks του Chargebee \[#set-up-chargebee-webhooks]
+
+    Δημιουργήστε στο dashboard του Chargebee ένα endpoint webhook που δείχνει στο:
+
+    ```
+    https://your-domain.com/api/auth/chargebee/webhook
+    ```
+
+    Το `/api/auth` είναι η προεπιλεγμένη διαδρομή του διακομιστή auth.
+
+    Επιλέξτε τουλάχιστον τα εξής συμβάντα:
+
+    * `subscription_created`
+    * `subscription_activated`
+    * `subscription_changed`
+    * `subscription_renewed`
+    * `subscription_started`
+    * `subscription_cancelled`
+    * `subscription_cancellation_scheduled`
+    * `customer_deleted`
+
+    Αν ορίσετε τα `webhookUsername` και `webhookPassword`, ρυθμίστε τα ίδια διαπιστευτήρια Basic Authentication και στις ρυθμίσεις webhook του Chargebee.
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Διαχείριση πελατών \[#customer-management]
+
+Μπορείτε να χρησιμοποιήσετε το plugin μόνο για τη διαχείριση πελατών, χωρίς να ενεργοποιήσετε τις συνδρομές. Αυτό είναι χρήσιμο αν θέλετε απλώς να συνδέσετε πελάτες του Chargebee με τους χρήστες σας.
+
+Όταν ορίσετε `createCustomerOnSignUp: true`, δημιουργείται αυτόματα ένας πελάτης Chargebee κατά την εγγραφή και συνδέεται με τον χρήστη στη βάση δεδομένων σας.
+Μπορείτε να προσαρμόσετε τη διαδικασία δημιουργίας πελάτη:
+
+```ts title="auth.ts"
+chargebee({
+    // ... other options
+    createCustomerOnSignUp: true,
+    onCustomerCreate: async ({ chargebeeCustomer, user }) => {
+        // Do something with the newly created customer
+        console.log(`Customer ${chargebeeCustomer.id} created for user ${user.id}`);
+    },
+})
+```
+
+#### Μεταβίβαση επιπλέον παραμέτρων πελάτη \[#passing-additional-customer-params]
+
+Το Entro Auth αποθηκεύει τα ονόματα σε ένα μόνο πεδίο `user.name`. Αν θέλετε να μεταβιβάσετε τα `first_name`, `last_name` ή οποιοδήποτε άλλο πεδίο πελάτη του Chargebee κατά τη δημιουργία, χρησιμοποιήστε το `getCustomerCreateParams`:
+
+```ts title="auth.ts"
+chargebee({
+    // ... other options
+    createCustomerOnSignUp: true,
+    getCustomerCreateParams: (user) => {
+        const [firstName, ...rest] = (user.name ?? "").split(" ");
+        return {
+            first_name: firstName || undefined,
+            last_name: rest.join(" ") || undefined,
+            // phone: user.phoneNumber,
+            // any other Chargebee Customer.CreateInputParam fields
+        };
+    },
+})
+```
+
+Το callback λαμβάνει το αντικείμενο `user` και ένα προαιρετικό `ctx` (το context του αιτήματος, διαθέσιμο μόνο όταν ο πελάτης δημιουργείται κατ' απαίτηση τη στιγμή της συνδρομής, όχι κατά την εγγραφή).
+
+<Callout type="info">
+  Το `getCustomerCreateParams` ισχύει τόσο για το `createCustomerOnSignUp` όσο και για τη δημιουργία πελάτη κατ' απαίτηση (π.χ. όταν ένας χρήστης εγγράφεται σε συνδρομή για πρώτη φορά χωρίς να έχει δημιουργηθεί πελάτης κατά την εγγραφή του). Για οργανισμούς χρησιμοποιήστε το `organization.getCustomerCreateParams`.
+</Callout>
+
+### Διαχείριση συνδρομών \[#subscription-management]
+
+#### Ορισμός πακέτων \[#defining-plans]
+
+Το Chargebee χρησιμοποιεί μοντέλο χρέωσης με βάση items. Μπορείτε να ορίσετε τα πακέτα συνδρομής σας είτε στατικά είτε δυναμικά από τη βάση δεδομένων σας:
+
+**Στατικά πακέτα:**
+
+```ts title="auth.ts"
+subscription: {
+    enabled: true,
+    plans: [
+        {
+            name: "starter", // the name of the plan, it'll be automatically lower cased when stored in the database
+            itemPriceId: "starter-USD-Monthly", // the item price ID from Chargebee
+            type: "plan",
+            limits: {
+                projects: 5,
+                storage: 10
+            }
+        },
+        {
+            name: "pro",
+            itemPriceId: "pro-USD-Monthly",
+            type: "plan",
+            limits: {
+                projects: 20,
+                storage: 50
+            },
+            freeTrial: {
+                days: 14,
+            }
+        }
+    ]
+}
+```
+
+**Δυναμικά πακέτα από τη βάση δεδομένων (συνιστάται):**
+
+Η ανάκτηση των πακέτων από τη δική σας βάση δεδομένων είναι η συνιστώμενη προσέγγιση. Σας δίνει πλήρη έλεγχο στα δεδομένα των πακέτων, σας επιτρέπει να τα εμπλουτίσετε με προσαρμοσμένα μεταδεδομένα (όρια, λειτουργίες, στοιχεία εμφάνισης) και αποφεύγει την ενσωμάτωση σταθερών ρυθμίσεων του Chargebee στη διαμόρφωση του auth:
+
+```ts title="auth.ts"
+subscription: {
+    enabled: true,
+    plans: async () => {
+        const plans = await db.query("SELECT * FROM plans");
+        return plans.map(plan => ({
+            name: plan.name,
+            itemPriceId: plan.chargebee_item_price_id,
+            type: "plan" as const,
+            limits: JSON.parse(plan.limits)
+        }));
+    }
+}
+```
+
+Για περισσότερα, δείτε τη [διαμόρφωση πακέτων](#plan-configuration).
+
+#### Δημιουργία συνδρομής \[#creating-a-subscription]
+
+Για να δημιουργήσετε μια νέα συνδρομή, χρησιμοποιήστε τη μέθοδο `subscription.create`:
+
+<APIMethod path="/subscription/create" method="POST" requireSession>
+  ```ts
+  type createSubscription = {
+      /**
+       * The item price ID(s) from Chargebee. Single string or array for multi-item subscriptions.
+       */
+      itemPriceId: string | string[] = "pro-USD-Monthly"
+      /**
+       * Reference id of the subscription. Defaults based on customerType.
+       */
+      referenceId?: string = "123"
+      /**
+       * Additional metadata to store with the subscription.
+       */
+      metadata?: Record<string, any>
+      /**
+       * The type of customer for billing. (Default: "user")
+       */
+      customerType?: "user" | "organization"
+      /**
+       * Number of seats (if applicable).
+       */
+      seats?: number = 1
+      /**
+       * The URL to which the user is sent when payment or setup is complete.
+       */
+      successUrl: string
+      /**
+       * If set, customers are directed here if they cancel.
+       */
+      cancelUrl: string
+      /**
+       * Disable redirect after successful subscription.
+       */
+      disableRedirect: boolean = false
+      /**
+       * Unix timestamp for when the trial should end.
+       */
+      trialEnd?: number
+  }
+  ```
+</APIMethod>
+
+**Απλό παράδειγμα:**
+
+Αυτό δημιουργεί μια Chargebee Hosted Page και ανακατευθύνει τον χρήστη στη σελίδα checkout του Chargebee.
+
+```ts
+await authClient.subscription.create({
+    itemPriceId: "pro-USD-Monthly",
+    successUrl: "/dashboard",
+    cancelUrl: "/pricing",
+});
+```
+
+<Callout type="info">
+  **Πώς λειτουργεί η ανακατεύθυνση μετά το checkout**
+
+  Το plugin **δεν** ανακατευθύνει απευθείας στο `successUrl` σας. Αντί γι' αυτό, ορίζει το `redirect_url` του Chargebee σε ένα endpoint που καταχωρεί εσωτερικά:
+
+  ```
+  GET {baseURL}/subscription/success?callbackURL=<your-successUrl>&subscriptionId=<id>
+  ```
+
+  Μετά από επιτυχές checkout, το Chargebee επιστρέφει σε αυτό το endpoint και το plugin προωθεί αμέσως τον χρήστη στο αρχικό `successUrl` σας. Έτσι το plugin αποκτά ένα σημείο παρέμβασης ανάμεσα στην ανακατεύθυνση της hosted page του Chargebee και στην εφαρμογή σας, ώστε μελλοντικά middleware (π.χ. ανανέωση συνεδρίας, συγχρονισμός συνδρομής) να μπορούν να προστεθούν χωρίς αλλαγές στον κώδικα που καλεί τη μέθοδο.
+</Callout>
+
+#### Αλλαγή πακέτου \[#switching-plans]
+
+Για να αλλάξετε μια υπάρχουσα συνδρομή σε διαφορετικό πακέτο, χρησιμοποιήστε τη μέθοδο `subscription.update`. Έτσι ο χρήστης πληρώνει μόνο για το νέο πακέτο και όχι και για τα δύο:
+
+<APIMethod path="/subscription/update" method="POST" requireSession>
+  ```ts
+  type updateSubscription = {
+      /**
+       * The item price ID(s) from Chargebee. Single string or array for multi-item subscriptions.
+       */
+      itemPriceId: string | string[] = "pro-USD-Monthly"
+      /**
+       * Reference id of the subscription. Defaults based on customerType.
+       */
+      referenceId?: string = "123"
+      /**
+       * The id of the subscription to update.
+       */
+      subscriptionId?: string = "sub_123"
+      /**
+       * Additional metadata to store with the subscription.
+       */
+      metadata?: Record<string, any>
+      /**
+       * The type of customer for billing. (Default: "user")
+       */
+      customerType?: "user" | "organization"
+      /**
+       * Number of seats to update to (if applicable).
+       */
+      seats?: number = 1
+      /**
+       * The URL to which the user is sent when payment or setup is complete.
+       */
+      successUrl: string
+      /**
+       * If set, customers are directed here if they cancel.
+       */
+      cancelUrl: string
+      /**
+       * The URL to return to from the portal.
+       */
+      returnUrl?: string
+      /**
+       * Disable redirect after successful update.
+       */
+      disableRedirect: boolean = false
+  }
+  ```
+</APIMethod>
+
+```ts title="client.ts"
+await authClient.subscription.update({
+    itemPriceId: "enterprise-USD-Monthly", // new item price id
+    successUrl: "/dashboard",
+    cancelUrl: "/pricing",
+});
+```
+
+<Callout type="info">
+  Το plugin υποστηρίζει μόνο μία ενεργή συνδρομή ή συνδρομή σε δοκιμαστική περίοδο ανά reference ID (χρήστη ή οργανισμό) κάθε φορά. Χρησιμοποιήστε το `subscription.update` όταν ο χρήστης έχει ήδη ενεργή συνδρομή και θέλει να αλλάξει πακέτο. Χρησιμοποιήστε το `subscription.create` όταν ο χρήστης δεν έχει ενεργή συνδρομή.
+
+  Αν ο χρήστης έχει ήδη ενεργή συνδρομή, **πρέπει** να χρησιμοποιήσετε το `subscription.update` και να δώσετε την παράμετρο `subscriptionId` όπου χρειάζεται. Διαφορετικά, η απόπειρα δημιουργίας νέας συνδρομής μέσω του `subscription.create` θα αποτύχει με σφάλμα `ALREADY_SUBSCRIBED`.
+</Callout>
+
+#### Λίστα ενεργών συνδρομών \[#listing-active-subscriptions]
+
+Για να ανακτήσετε τις ενεργές συνδρομές του τρέχοντος χρήστη ή οργανισμού, χρησιμοποιήστε τη μέθοδο `subscription.list`:
+
+<APIMethod path="/subscription/list" method="GET" requireSession>
+  ```ts
+  type listActiveSubscriptions = {
+      /**
+       * Reference id of the subscription. Defaults based on customerType.
+       */
+      referenceId?: string
+      /**
+       * The type of customer for billing. (Default: "user")
+       */
+      customerType?: "user" | "organization"
+  }
+  ```
+</APIMethod>
+
+```ts title="client.ts"
+const { data } = await authClient.subscription.list();
+// data → array of active/trialing subscriptions enriched with plan limits and itemPriceId
+
+// For an organization:
+const { data: orgSubscriptions } = await authClient.subscription.list({
+    query: {
+        referenceId: "org_123",
+        customerType: "organization"
+    }
+});
+```
+
+#### Ακύρωση συνδρομής \[#canceling-a-subscription]
+
+Για να ακυρώσετε μια συνδρομή, χρησιμοποιήστε τη μέθοδο `subscription.cancel`. Αυτή ανακατευθύνει τον χρήστη στην πύλη (Portal) του Chargebee, όπου μπορεί να ακυρώσει τη συνδρομή του. Όταν μια συνδρομή ακυρώνεται στο τέλος της τρέχουσας περιόδου χρέωσης, το Chargebee τη σημειώνει ως `non_renewing`. Η κατάσταση της συνδρομής αλλάζει σε `cancelled` μόνο όταν λήξει η περίοδος.
+
+<APIMethod path="/subscription/cancel" method="POST" requireSession>
+  ```ts
+  type cancelSubscription = {
+      /**
+       * Reference id of the subscription to cancel. Defaults based on customerType.
+       */
+      referenceId?: string = 'org_123'
+      /**
+       * The type of customer for billing. (Default: "user")
+       */
+      customerType?: "user" | "organization"
+      /**
+       * The id of the subscription to cancel.
+       */
+      subscriptionId?: string = 'sub_123'
+      /**
+       * URL to take customers to when they click on the billing portal's link to return to your website.
+       */
+      returnUrl: string = '/account'
+  }
+  ```
+</APIMethod>
+
+<Callout type="info">
+  **Οι καταστάσεις ακύρωσης**
+
+  Το Chargebee υποστηρίζει διαφορετικές συμπεριφορές ακύρωσης:
+
+  | Πεδίο        | Περιγραφή                                             |
+  | ------------ | ----------------------------------------------------- |
+  | `canceledAt` | Η χρονική στιγμή κατά την οποία ακυρώθηκε η συνδρομή. |
+  | `status`     | Αλλάζει σε «cancelled» όταν η συνδρομή έχει λήξει.    |
+</Callout>
+
+#### Συνεδρία πύλης χρέωσης \[#billing-portal-session]
+
+Για πλήρη αυτοεξυπηρέτηση στη χρέωση, μπορείτε να ανοίξετε την πύλη πελατών του Chargebee, όπου οι χρήστες διαχειρίζονται όλες τις πτυχές της χρέωσής τους:
+
+<APIMethod path="/subscription/portal" method="POST" requireSession>
+  ```ts
+  type createPortalSession = {
+      /**
+       * Reference id of the customer. Defaults based on customerType.
+       */
+      referenceId?: string = 'org_123'
+      /**
+       * The type of customer for billing. (Default: "user")
+       */
+      customerType?: "user" | "organization"
+      /**
+       * URL to redirect customers to after they complete their portal session.
+       */
+      returnUrl: string = '/account'
+      /**
+       * Disable redirect after opening portal.
+       */
+      disableRedirect?: boolean = false
+  }
+  ```
+</APIMethod>
+
+**Παράδειγμα:**
+
+```ts title="client.ts"
+await authClient.subscription.portal({
+    returnUrl: "/account/billing",
+    fetchOptions: {
+        onSuccess: (ctx) => {
+            // Redirect to Chargebee portal
+            window.location.href = ctx.data.url;
+        }
+    }
+});
+```
+
+**Για χρέωση οργανισμού:**
+
+```ts title="client.ts"
+await authClient.subscription.portal({
+    referenceId: "org_123456",
+    customerType: "organization",
+    returnUrl: "/org/billing"
+});
+```
+
+Η πύλη επιτρέπει στους χρήστες να:
+
+* Ενημερώνουν τις μεθόδους πληρωμής (πιστωτικές κάρτες, τραπεζικούς λογαριασμούς)
+* Βλέπουν και κατεβάζουν τιμολόγια
+* Διαχειρίζονται τις συνδρομές τους (αναβάθμιση, υποβάθμιση, ακύρωση)
+* Ενημερώνουν τη διεύθυνση χρέωσης και τα στοιχεία επικοινωνίας
+* Βλέπουν το ιστορικό συνδρομών
+* Εφαρμόζουν προωθητικούς κωδικούς
+
+<Callout type="info">
+  Η συνεδρία της πύλης προσφέρει πλήρη αυτοεξυπηρέτηση και συνιστάται αντί για μεμονωμένες λειτουργίες, όπως η ακύρωση, όταν θέλετε να δώσετε στους χρήστες πλήρη έλεγχο της χρέωσής τους.
+</Callout>
+
+### Σύστημα αναφοράς \[#reference-system]
+
+Από προεπιλογή, οι συνδρομές συσχετίζονται με το ID του χρήστη. Μπορείτε όμως να χρησιμοποιήσετε ένα προσαρμοσμένο reference ID για να συσχετίσετε συνδρομές με άλλες οντότητες, όπως οργανισμούς:
+
+```ts title="client.ts"
+// Create a subscription for an organization
+await authClient.subscription.create({
+    itemPriceId: "team-USD-Monthly",
+    referenceId: "org_123456",
+    customerType: "organization",
+    successUrl: "/dashboard",
+    cancelUrl: "/pricing",
+    seats: 10 // Number of seats for team plans
+});
+
+// List subscriptions for an organization
+const { data: subscriptions } = await authClient.subscription.list({
+    query: {
+        referenceId: "org_123456",
+        customerType: "organization"
+    }
+});
+```
+
+#### Ομαδικές συνδρομές με θέσεις \[#team-subscriptions-with-seats]
+
+Για πακέτα ομάδων ή οργανισμών, μπορείτε να ορίσετε τον αριθμό των θέσεων (seats):
+
+```ts
+await authClient.subscription.create({
+    itemPriceId: "team-USD-Monthly",
+    referenceId: "org_123456",
+    customerType: "organization",
+    seats: 10, // 10 team members
+    successUrl: "/org/billing/success",
+    cancelUrl: "/org/billing"
+});
+```
+
+Η παράμετρος `seats` μεταβιβάζεται στο Chargebee ως ποσότητα (quantity) του item της συνδρομής. Μπορείτε να χρησιμοποιήσετε αυτή την τιμή στη λογική της εφαρμογής σας για να περιορίσετε τον αριθμό των μελών μιας ομάδας ή ενός οργανισμού.
+
+Για την εξουσιοδότηση των reference IDs, υλοποιήστε τη συνάρτηση `authorizeReference`:
+
+```ts title="auth.ts"
+subscription: {
+    // ... other options
+    authorizeReference: async ({ user, session, referenceId, action }) => {
+        // Check if the user has permission to manage subscriptions for this reference
+        if (action === "create-subscription" || action === "update-subscription" || action === "cancel-subscription" || action === "billing-portal") {
+            const org = await db.member.findFirst({
+                where: {
+                    organizationId: referenceId,
+                    userId: user.id
+                }   
+            });
+            return org?.role === "owner"
+        }
+        return true;
+    }
+}
+```
+
+### Χειρισμός webhooks \[#webhook-handling]
+
+Το plugin επεξεργάζεται αυτόματα τα συνήθη συμβάντα webhook του Chargebee:
+
+* **`subscription_created`**: Δημιουργεί μια συνδρομή όταν αυτή δημιουργείται στο Chargebee.
+* **`subscription_activated`**: Ενημερώνει τη συνδρομή όταν αυτή ενεργοποιείται στο Chargebee.
+* **`subscription_changed`**: Ενημερώνει τη συνδρομή όταν γίνονται αλλαγές στο Chargebee.
+* **`subscription_renewed`**: Ενημερώνει τη συνδρομή κατά την ανανέωσή της.
+* **`subscription_started`**: Ενημερώνει τη συνδρομή όταν λήγει η δοκιμαστική περίοδος και ξεκινά η συνδρομή.
+* **`subscription_cancelled`**: Σημειώνει τη συνδρομή ως ακυρωμένη.
+* **`subscription_cancellation_scheduled`**: Ενημερώνει τη συνδρομή με τα στοιχεία της προγραμματισμένης ακύρωσης.
+* **`customer_deleted`**: Αφαιρεί τον πελάτη και όλες τις συνδρομές που σχετίζονται με αυτόν.
+
+Μπορείτε επίσης να χειριστείτε προσαρμοσμένα συμβάντα με το `webhookHandler`, που σας δίνει άμεση πρόσβαση στο instance του handler με τύπους:
+
+```ts title="auth.ts"
+import { WebhookEventType, WebhookHandler } from "chargebee"
+
+chargebee({
+    chargebeeClient,
+    createCustomerOnSignUp: true,
+    webhookHandler: (handler: WebhookHandler) => {
+        handler.on(WebhookEventType.PaymentFailed, async ({ event }) => {
+            // Handle failed payment
+        });
+        handler.on(WebhookEventType.InvoiceGenerated, async ({ event }) => {
+            // Handle generated invoice
+        });
+    }
+})
+```
+
+### Hooks του κύκλου ζωής συνδρομής \[#subscription-lifecycle-hooks]
+
+Μπορείτε να συνδεθείτε σε διάφορα συμβάντα του κύκλου ζωής μιας συνδρομής:
+
+```ts title="auth.ts"
+subscription: {
+    // ... other options
+    onSubscriptionComplete: async ({ subscription, chargebeeSubscription, plan }) => {
+        // Called when a subscription is successfully created via hosted page
+        await sendWelcomeEmail(subscription.referenceId, plan.name);
+    },
+    onSubscriptionCreated: async ({ subscription, chargebeeSubscription, plan }) => {
+        // Called when a subscription is created
+        await sendSubscriptionCreatedEmail(subscription.referenceId, plan.name);
+    },
+    onSubscriptionUpdate: async ({ subscription }) => {
+        // Called when a subscription is updated
+        console.log(`Subscription ${subscription.id} updated`);
+    },
+    onSubscriptionDeleted: async ({ subscription, chargebeeSubscription }) => {
+        // Called when a subscription is deleted
+        await sendCancellationEmail(subscription.referenceId);
+    },
+    onTrialStart: async ({ subscription }) => {
+        // Called when a trial starts
+        await sendTrialStartEmail(subscription.referenceId);
+    },
+    onTrialEnd: async ({ subscription }) => {
+        // Called when a trial ends
+        await sendTrialEndEmail(subscription.referenceId);
+    }
+}
+```
+
+### Δοκιμαστικές περίοδοι \[#trial-periods]
+
+Μπορείτε να ορίσετε δοκιμαστικές περιόδους για τα πακέτα σας:
+
+```ts title="auth.ts"
+{
+    name: "pro",
+    itemPriceId: "pro-USD-Monthly",
+    type: "plan",
+    freeTrial: {
+        days: 14,  // 14-day trial automatically applied
+    },
+    limits: {
+        projects: 100,
+        storage: 500,
+    }
+}
+```
+
+Όταν ένας χρήστης εγγράφεται σε αυτό το πακέτο, **η δοκιμαστική περίοδος εφαρμόζεται αυτόματα**, χωρίς να χρειάζεται να δώσετε χειροκίνητα το `trialEnd`:
+
+```ts
+// Trial is automatically calculated and applied based on plan config
+await authClient.subscription.create({
+    itemPriceId: "pro-USD-Monthly",  // Plan with 14-day trial
+    successUrl: "/dashboard",
+    cancelUrl: "/pricing",
+});
+// ✅ User gets 14-day trial automatically!
+```
+
+Το plugin υπολογίζει την ημερομηνία λήξης της δοκιμαστικής περιόδου ως: **τρέχουσα ημερομηνία + ημέρες δοκιμαστικής περιόδου**.
+
+#### Αποτροπή διπλών δοκιμαστικών περιόδων \[#prevent-duplicate-trials]
+
+Για να μην μπορούν οι χρήστες να λάβουν πολλαπλές δοκιμαστικές περιόδους, ενεργοποιήστε το `preventDuplicateTrials`:
+
+```ts
+subscription: {
+    enabled: true,
+    plans,
+    preventDuplicateTrials: true,  // Users can only get one trial
+}
+```
+
+#### Παράκαμψη της ημερομηνίας λήξης της δοκιμαστικής περιόδου (προαιρετικό) \[#override-trial-end-date-optional]
+
+Για να ορίσετε δική σας ημερομηνία λήξης της δοκιμαστικής περιόδου, δώστε το `trialEnd` (Unix timestamp):
+
+```ts
+await authClient.subscription.create({
+    itemPriceId: "pro-USD-Monthly",
+    successUrl: "/dashboard",
+    cancelUrl: "/pricing",
+    trialEnd: 1735689600,  // Custom trial end: Jan 1, 2025
+});
+```
+
+<Callout type="info">
+  Οι δοκιμαστικές περίοδοι λειτουργούν μόνο για **νέες συνδρομές**. Οι ενημερώσεις υπαρχουσών συνδρομών δεν μπορούν να έχουν δοκιμαστική περίοδο (περιορισμός του Chargebee).
+</Callout>
+
+## Σχήμα \[#schema]
+
+Το plugin Chargebee προσθέτει τους εξής πίνακες στη βάση δεδομένων σας:
+
+### Χρήστης \[#user]
+
+Όνομα πίνακα: `user`
+
+export const chargebeeUserTableFields = [
+	{
+		name: "chargebeeCustomerId",
+		type: "string",
+		description: "Το ID του πελάτη στο Chargebee",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={chargebeeUserTableFields} />
+
+### Οργανισμός \[#organization]
+
+Όνομα πίνακα: `organization` <small className="text-xs">(μόνο όταν το `organization.enabled` είναι `true`)</small>
+
+export const chargebeeOrganizationTableFields = [
+	{
+		name: "chargebeeCustomerId",
+		type: "string",
+		description: "Το ID του πελάτη στο Chargebee για τον οργανισμό",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="organization" fields={chargebeeOrganizationTableFields} />
+
+### Συνδρομή \[#subscription]
+
+Όνομα πίνακα: `subscription`
+
+export const chargebeeSubscriptionTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό για κάθε συνδρομή",
+		isPrimaryKey: true,
+	},
+	{
+		name: "referenceId",
+		type: "string",
+		description:
+			"Το ID με το οποίο συσχετίζεται η συνδρομή (από προεπιλογή το ID του χρήστη). ΔΕΝ πρέπει να είναι μοναδικό πεδίο στη βάση δεδομένων σας, ώστε οι χρήστες να μπορούν να εγγραφούν ξανά σε συνδρομή μετά από ακύρωση.",
+		isUnique: false,
+	},
+	{
+		name: "chargebeeCustomerId",
+		type: "string",
+		description: "Το ID του πελάτη στο Chargebee",
+		isOptional: true,
+	},
+	{
+		name: "chargebeeSubscriptionId",
+		type: "string",
+		description: "Το ID της συνδρομής στο Chargebee",
+		isOptional: true,
+	},
+	{
+		name: "status",
+		type: "string",
+		description:
+			"Η κατάσταση της συνδρομής (future, in_trial, active, non_renewing, paused, cancelled, transferred)",
+		defaultValue: "future",
+	},
+	{
+		name: "periodStart",
+		type: "Date",
+		description: "Ημερομηνία έναρξης της τρέχουσας περιόδου χρέωσης",
+		isOptional: true,
+	},
+	{
+		name: "periodEnd",
+		type: "Date",
+		description: "Ημερομηνία λήξης της τρέχουσας περιόδου χρέωσης",
+		isOptional: true,
+	},
+	{
+		name: "trialStart",
+		type: "Date",
+		description: "Ημερομηνία έναρξης της δοκιμαστικής περιόδου",
+		isOptional: true,
+	},
+	{
+		name: "trialEnd",
+		type: "Date",
+		description: "Ημερομηνία λήξης της δοκιμαστικής περιόδου",
+		isOptional: true,
+	},
+	{
+		name: "canceledAt",
+		type: "Date",
+		description:
+			"Αν η συνδρομή έχει ακυρωθεί, η χρονική στιγμή της ακύρωσης",
+		isOptional: true,
+	},
+	{
+		name: "seats",
+		type: "number",
+		description: "Αριθμός θέσεων για πακέτα ομάδων",
+		isOptional: true,
+	},
+	{
+		name: "metadata",
+		type: "string",
+		description: "Συμβολοσειρά JSON με επιπλέον μεταδεδομένα",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="subscription" fields={chargebeeSubscriptionTableFields} />
+
+### Item συνδρομής \[#subscription-item]
+
+Όνομα πίνακα: `subscriptionItem`
+
+export const chargebeeSubscriptionItemTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Μοναδικό αναγνωριστικό",
+		isPrimaryKey: true,
+	},
+	{
+		name: "subscriptionId",
+		type: "string",
+		description: "Ξένο κλειδί προς τη συνδρομή",
+	},
+	{
+		name: "itemPriceId",
+		type: "string",
+		description: "Το item price ID στο Chargebee",
+	},
+	{
+		name: "itemType",
+		type: "string",
+		description: "Τύπος: plan, addon ή charge",
+	},
+	{
+		name: "quantity",
+		type: "number",
+		description: "Ποσότητα του item",
+	},
+	{
+		name: "unitPrice",
+		type: "number",
+		description: "Τιμή μονάδας",
+		isOptional: true,
+	},
+	{
+		name: "amount",
+		type: "number",
+		description: "Συνολικό ποσό για το item",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="subscriptionItem" fields={chargebeeSubscriptionItemTableFields} />
+
+### Προσαρμογή του σχήματος \[#customizing-the-schema]
+
+Για να αλλάξετε τα ονόματα των πινάκων ή των πεδίων του σχήματος, μπορείτε να δώσετε την επιλογή `schema` στο plugin Chargebee (αν υποστηρίζεται):
+
+```ts title="auth.ts"
+chargebee({
+    // ... other options
+    schema: {
+        subscription: {
+            modelName: "chargebeeSubscriptions", // map the subscription table to chargebeeSubscriptions
+            fields: {
+                referenceId: "userId" // map the referenceId field to userId
+            }
+        }
+    }
+})
+```
+
+## Επιλογές \[#options]
+
+| Επιλογή                   | Τύπος       | Περιγραφή                                                                                                                                                                       |
+| ------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chargebeeClient`         | `Chargebee` | Το instance του client του Chargebee. **Υποχρεωτικό.**                                                                                                                          |
+| `webhookUsername`         | `string`    | Όνομα χρήστη για Basic Auth στο endpoint webhook. Συνιστάται σε παραγωγή.                                                                                                       |
+| `webhookPassword`         | `string`    | Κωδικός πρόσβασης για Basic Auth στο endpoint webhook. Συνιστάται σε παραγωγή.                                                                                                  |
+| `createCustomerOnSignUp`  | `boolean`   | Αν θα δημιουργείται αυτόματα πελάτης Chargebee όταν εγγράφεται ένας χρήστης. Προεπιλογή: `false`.                                                                               |
+| `getCustomerCreateParams` | `function`  | Επιστρέφει επιπλέον παραμέτρους που μεταβιβάζονται στο `cb.customer.create` για πελάτες-χρήστες (π.χ. `first_name`, `last_name`). Λαμβάνει το `user` και ένα προαιρετικό `ctx`. |
+| `onCustomerCreate`        | `function`  | Callback που καλείται μετά τη δημιουργία ενός πελάτη. Λαμβάνει `{ chargebeeCustomer, user }`.                                                                                   |
+| `webhookHandler`          | `function`  | Callback που λαμβάνει το instance του webhook handler. Καλέστε το `handler.on(EventType, fn)` για να καταχωρίσετε event listeners με τύπους.                                    |
+| `subscription`            | `object`    | Ρυθμίσεις συνδρομών. Δείτε [παρακάτω](#subscription-options).                                                                                                                   |
+| `organization`            | `object`    | Ενεργοποιεί την υποστήριξη Organization Customer. Δείτε [παρακάτω](#organization-options).                                                                                      |
+
+### Επιλογές συνδρομών \[#subscription-options]
+
+| Επιλογή                    | Τύπος                          | Περιγραφή                                                                                                                        |
+| -------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`                  | `boolean`                      | Αν θα ενεργοποιηθεί η λειτουργία συνδρομών. **Υποχρεωτικό.**                                                                     |
+| `plans`                    | `ChargebeePlan[]` ή `function` | Πίνακας με πακέτα συνδρομής ή ασύγχρονη συνάρτηση που επιστρέφει πακέτα. **Υποχρεωτικό** αν είναι ενεργοποιημένο.                |
+| `requireEmailVerification` | `boolean`                      | Αν απαιτείται επαλήθευση email πριν επιτραπεί η δημιουργία συνδρομής. Προεπιλογή: `false`.                                       |
+| `preventDuplicateTrials`   | `boolean`                      | Αποτρέπει τους χρήστες από το να λαμβάνουν πολλαπλές δοκιμαστικές περιόδους. Προεπιλογή: `false`.                                |
+| `authorizeReference`       | `function`                     | Εξουσιοδότηση των reference IDs. Λαμβάνει `{ user, session, referenceId, action }` και το context.                               |
+| `getHostedPageParams`      | `function`                     | Προσαρμογή των παραμέτρων της Chargebee Hosted Page. Λαμβάνει `{ user, session, plan, subscription }`, το αίτημα και το context. |
+| `onSubscriptionComplete`   | `function`                     | Καλείται όταν δημιουργείται μια συνδρομή μέσω hosted page. Λαμβάνει `{ subscription, chargebeeSubscription, plan }`.             |
+| `onSubscriptionCreated`    | `function`                     | Καλείται όταν δημιουργείται μια συνδρομή. Λαμβάνει `{ subscription, chargebeeSubscription, plan }`.                              |
+| `onSubscriptionUpdate`     | `function`                     | Καλείται όταν ενημερώνεται μια συνδρομή. Λαμβάνει `{ subscription }`.                                                            |
+| `onSubscriptionDeleted`    | `function`                     | Καλείται όταν διαγράφεται μια συνδρομή. Λαμβάνει `{ subscription, chargebeeSubscription }`.                                      |
+| `onTrialStart`             | `function`                     | Καλείται όταν ξεκινά μια δοκιμαστική περίοδος. Λαμβάνει `{ subscription }`.                                                      |
+| `onTrialEnd`               | `function`                     | Καλείται όταν λήγει μια δοκιμαστική περίοδος. Λαμβάνει `{ subscription }`.                                                       |
+
+#### Διαμόρφωση πακέτων \[#plan-configuration]
+
+| Επιλογή           | Τύπος    | Περιγραφή                                                                     |
+| ----------------- | -------- | ----------------------------------------------------------------------------- |
+| `name`            | `string` | Το όνομα του πακέτου. **Υποχρεωτικό.**                                        |
+| `itemPriceId`     | `string` | Το item price ID στο Chargebee. **Υποχρεωτικό.**                              |
+| `itemId`          | `string` | Το item ID στο Chargebee. Προαιρετικό.                                        |
+| `itemFamilyId`    | `string` | Το item family ID στο Chargebee. Προαιρετικό.                                 |
+| `type`            | `string` | Τύπος: `"plan"`, `"addon"` ή `"charge"`. **Υποχρεωτικό.**                     |
+| `limits`          | `object` | Όρια του πακέτου (π.χ. `{ projects: 10, storage: 5 }`).                       |
+| `freeTrial`       | `object` | Ρυθμίσεις δοκιμαστικής περιόδου. Δείτε [παρακάτω](#free-trial-configuration). |
+| `trialPeriod`     | `number` | Διάρκεια της δοκιμαστικής περιόδου. Προαιρετικό.                              |
+| `trialPeriodUnit` | `string` | `"day"` ή `"month"`. Προαιρετικό.                                             |
+| `billingCycles`   | `number` | Αριθμός κύκλων χρέωσης. Προαιρετικό.                                          |
+
+#### Ρυθμίσεις δωρεάν δοκιμαστικής περιόδου \[#free-trial-configuration]
+
+| Επιλογή | Τύπος    | Περιγραφή                                              |
+| ------- | -------- | ------------------------------------------------------ |
+| `days`  | `number` | Αριθμός ημερών δοκιμαστικής περιόδου. **Υποχρεωτικό.** |
+
+### Επιλογές οργανισμού \[#organization-options]
+
+| Επιλογή                   | Τύπος      | Περιγραφή                                                                                                          |
+| ------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------ |
+| `enabled`                 | `boolean`  | Ενεργοποιεί την υποστήριξη Organization Customer. **Υποχρεωτικό.**                                                 |
+| `getCustomerCreateParams` | `function` | Προσαρμογή των παραμέτρων δημιουργίας πελάτη Chargebee για οργανισμούς. Λαμβάνει το `organization` και το context. |
+| `onCustomerCreate`        | `function` | Καλείται μετά τη δημιουργία ενός πελάτη-οργανισμού. Λαμβάνει `{ chargebeeCustomer, organization }` και το context. |
+
+## Προχωρημένη χρήση \[#advanced-usage]
+
+### Χρήση με οργανισμούς \[#using-with-organizations]
+
+Το plugin Chargebee ενσωματώνεται με το [plugin organization](/docs/plugins/organization) ώστε οι οργανισμοί να γίνονται Chargebee Customers. Αντί για μεμονωμένους χρήστες, ο οργανισμός γίνεται η οντότητα χρέωσης των συνδρομών. Αυτό είναι χρήσιμο για υπηρεσίες B2B, όπου η χρέωση αφορά τον οργανισμό και όχι τον μεμονωμένο χρήστη.
+
+<Callout type="info">
+  **Όταν είναι ενεργοποιημένο το Organization Customer:**
+
+  * Δημιουργείται αυτόματα ένας Chargebee Customer όταν ένας οργανισμός εγγραφεί για πρώτη φορά σε συνδρομή
+  * Οι αλλαγές στο όνομα του οργανισμού συγχρονίζονται με τον Chargebee Customer
+  * Οι οργανισμοί με ενεργές συνδρομές δεν μπορούν να διαγραφούν
+</Callout>
+
+#### Ενεργοποίηση του Organization Customer \[#enabling-organization-customer]
+
+Για να ενεργοποιήσετε το Organization Customer, ορίστε το `organization.enabled` σε `true` και βεβαιωθείτε ότι το plugin organization είναι εγκατεστημένο:
+
+```ts title="auth.ts"
+plugins: [
+    organization(),
+    chargebee({
+        // ... other options
+        subscription: {
+            enabled: true,
+            plans: [...],
+        },
+        organization: { // [!code highlight]
+            enabled: true // [!code highlight]
+        } // [!code highlight]
+    })
+]
+```
+
+<Callout type="info">
+  Με `organization.enabled: true`, το plugin παραλείπει αυτόματα το `chargebeeCustomerId` από τον πίνακα `user` και απενεργοποιεί τα hooks χρέωσης σε επίπεδο χρήστη. Δεν χρειάζεται να προσθέσετε αυτή τη στήλη στο σχήμα της βάσης δεδομένων σας όταν χρησιμοποιείτε αποκλειστικά χρέωση σε επίπεδο οργανισμού.
+</Callout>
+
+#### Δημιουργία συνδρομών οργανισμού \[#creating-organization-subscriptions]
+
+Ακόμη και με ενεργοποιημένο το Organization Customer, οι συνδρομές χρηστών παραμένουν διαθέσιμες και είναι η προεπιλογή. Για να χρησιμοποιήσετε τον οργανισμό ως οντότητα χρέωσης, δώστε `customerType: "organization"`:
+
+```ts title="client.ts"
+await authClient.subscription.create({
+    itemPriceId: "team-USD-Monthly",
+    referenceId: activeOrg.id,
+    customerType: "organization", // [!code highlight]
+    seats: 10,
+    successUrl: "/org/billing/success",
+    cancelUrl: "/org/billing"
+});
+```
+
+#### Εξουσιοδότηση \[#authorization]
+
+Υλοποιήστε τη συνάρτηση `authorizeReference` για να επαληθεύετε ότι ο χρήστης έχει δικαίωμα διαχείρισης των συνδρομών του οργανισμού:
+
+```ts title="auth.ts"
+subscription: {
+    // ... other subscription options
+    authorizeReference: async ({ user, referenceId, action }) => {
+        const member = await db.members.findFirst({
+            where: {
+                userId: user.id,
+                organizationId: referenceId
+            }
+        });
+
+        return member?.role === "owner" || member?.role === "admin";
+    }
+}
+```
+
+#### Email χρέωσης οργανισμού \[#organization-billing-email]
+
+Σε αντίθεση με τους χρήστες, το email χρέωσης ενός οργανισμού δεν συγχρονίζεται αυτόματα, επειδή ο ίδιος ο οργανισμός δεν έχει μοναδικό email. Οι οργανισμοί συχνά χρησιμοποιούν ξεχωριστό email χρέωσης, ανεξάρτητο από τους λογαριασμούς χρηστών.
+Για να αλλάξετε το email χρέωσης μετά το checkout, ενημερώστε το από το Chargebee Dashboard ή υλοποιήστε δική σας λογική με το `chargebeeClient`:
+
+```ts
+await chargebeeClient.customer.update(organization.chargebeeCustomerId, {
+    email: "billing@company.com"
+});
+```
+
+### Προσαρμοσμένες παράμετροι Hosted Page \[#custom-hosted-page-parameters]
+
+Μπορείτε να προσαρμόσετε τη Chargebee Hosted Page με επιπλέον παραμέτρους:
+
+```ts title="auth.ts"
+getHostedPageParams: async ({ user, session, plan, subscription }, request, ctx) => {
+    return {
+        embed: false,
+        layout: "in_app",
+        pass_thru_content: JSON.stringify({
+            userId: user.id,
+            planType: "business"
+        }),
+        redirect_url: "https://yourdomain.com/success",
+        cancel_url: "https://yourdomain.com/cancel"
+    };
+}
+```
+
+### Διαχείριση δοκιμαστικών περιόδων \[#trial-period-management]
+
+Το plugin Chargebee αποτρέπει αυτόματα τους χρήστες από το να λαμβάνουν πολλαπλές δωρεάν δοκιμαστικές περιόδους. Μόλις ένας χρήστης χρησιμοποιήσει μια δοκιμαστική περίοδο (σε οποιοδήποτε πακέτο), δεν δικαιούται άλλη δοκιμαστική περίοδο σε κανένα πακέτο.
+
+**Πώς λειτουργεί:**
+
+* Το σύστημα παρακολουθεί τη χρήση δοκιμαστικών περιόδων σε όλα τα πακέτα για κάθε χρήστη
+* Όταν ένας χρήστης εγγράφεται σε πακέτο με δοκιμαστική περίοδο, το σύστημα ελέγχει το ιστορικό συνδρομών του
+* Αν ο χρήστης είχε ποτέ δοκιμαστική περίοδο (κάτι που φαίνεται από τα πεδία `trialStart`/`trialEnd` ή από την κατάσταση `in_trial`), δεν του προσφέρεται νέα
+* Έτσι αποτρέπεται η κατάχρηση κατά την οποία οι χρήστες ακυρώνουν τη συνδρομή και εγγράφονται ξανά για να λάβουν πολλαπλές δωρεάν δοκιμαστικές περιόδους
+
+**Παράδειγμα σεναρίου:**
+
+1. Ο χρήστης εγγράφεται στο πακέτο «Starter» με δοκιμαστική περίοδο 7 ημερών
+2. Ο χρήστης ακυρώνει τη συνδρομή μετά τη δοκιμαστική περίοδο
+3. Ο χρήστης προσπαθεί να εγγραφεί στο πακέτο «Premium»: δεν του προσφέρεται δοκιμαστική περίοδος
+4. Ο χρήστης χρεώνεται αμέσως για το πακέτο Premium
+
+Η συμπεριφορά αυτή είναι αυτόματη και δεν απαιτεί επιπλέον ρυθμίσεις όταν είναι ενεργοποιημένο το `preventDuplicateTrials`. Το αν ο χρήστης δικαιούται δοκιμαστική περίοδο κρίνεται τη στιγμή της δημιουργίας της συνδρομής και δεν μπορεί να παρακαμφθεί μέσω ρυθμίσεων.
+
+## Αντιμετώπιση προβλημάτων \[#troubleshooting]
+
+### Σφάλματα ονομάτων στηλών/πεδίων \[#columnfield-naming-errors]
+
+Αν δείτε σφάλματα όπως `no such column: "chargebee_customer_id"` ή `no such column: "chargebeeCustomerId"`:
+
+**Αιτία:** Ασυμφωνία ανάμεσα στα ονόματα των στηλών της βάσης δεδομένων σας και στον ορισμό του σχήματος του adapter σας.
+
+**Λύση:**
+
+1. Εκτελέστε `npx @entro314labs/entro-auth-cli generate` για να δημιουργήσετε ξανά το σχήμα σας με τα πεδία του plugin Chargebee.
+2. Εκτελέστε `npx @entro314labs/entro-auth-cli migrate` για να εφαρμόσετε το migration στη βάση δεδομένων σας ή χρησιμοποιήστε το εργαλείο migrations του ORM σας.
+3. Αν κάνετε χειροκίνητη μετάβαση από άλλον adapter, βεβαιωθείτε ότι τα ονόματα των στηλών ακολουθούν τις συμβάσεις του adapter της βάσης δεδομένων σας.
+4. Ανατρέξτε στην [τεκμηρίωση για τη βάση δεδομένων](/docs/concepts/database) για την αντιστοίχιση ονομάτων πεδίων που αφορά τον adapter σας (Drizzle, Kysely κ.λπ.).
+
+### Προβλήματα με τα webhooks \[#webhook-issues]
+
+Αν τα webhooks δεν επεξεργάζονται σωστά:
+
+1. Ελέγξτε ότι το URL του webhook είναι σωστά ρυθμισμένο στο dashboard του Chargebee
+2. Επαληθεύστε ότι τα διαπιστευτήρια Basic Auth (`webhookUsername` και `webhookPassword`) είναι σωστά
+3. Βεβαιωθείτε ότι έχετε επιλέξει όλα τα απαραίτητα συμβάντα στο dashboard του Chargebee
+4. Ελέγξτε τα logs του διακομιστή σας για σφάλματα κατά την επεξεργασία των webhooks
+
+### Προβλήματα με την κατάσταση συνδρομών \[#subscription-status-issues]
+
+Αν οι καταστάσεις των συνδρομών δεν ενημερώνονται σωστά:
+
+1. Βεβαιωθείτε ότι τα συμβάντα webhook λαμβάνονται και επεξεργάζονται
+2. Ελέγξτε ότι τα πεδία `chargebeeCustomerId` και `chargebeeSubscriptionId` συμπληρώνονται σωστά
+3. Επαληθεύστε ότι τα reference IDs ταιριάζουν ανάμεσα στην εφαρμογή σας και στο Chargebee
+
+### Τοπικός έλεγχος των webhooks \[#testing-webhooks-locally]
+
+Για τοπική ανάπτυξη, μπορείτε να χρησιμοποιήσετε ένα tunnel (π.χ. ngrok) για να προωθείτε τα webhooks στο τοπικό σας περιβάλλον:
+
+```bash
+ngrok http 3000
+```
+
+Στη συνέχεια, ρυθμίστε το webhook του Chargebee ώστε να δείχνει στο:
+
+```
+https://your-ngrok-url/api/auth/chargebee/webhook
+```
+
+Χρησιμοποιήστε τα ίδια διαπιστευτήρια Basic Auth στο Chargebee και στις τοπικές μεταβλητές περιβάλλοντος.
+
+## Πόροι \[#resources]
+
+* [Τεκμηρίωση του Chargebee](https://www.chargebee.com/docs/)
+* [Τεκμηρίωση του Entro Auth](https://auth.entro314.com/)

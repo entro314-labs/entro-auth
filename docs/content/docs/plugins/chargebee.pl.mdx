@@ -1,0 +1,1137 @@
+---
+icon: pluginsChargebee
+title: Chargebee
+description: Wtyczka Chargebee dla Entro Auth do zarządzania subskrypcjami i płatnościami.
+---
+
+<Callout type="warn">
+  `@chargebee/better-auth` to pakiet zewnętrzny stworzony dla Better Auth, który wymienia `better-auth` jako peer dependency. Entro Auth go nie testowało i może się on nie zainstalować razem z `@entro314labs/entro-auth`.
+</Callout>
+
+Wtyczka Chargebee integruje funkcje zarządzania subskrypcjami i rozliczeń [Chargebee](https://www.chargebee.com) z Entro Auth. Ponieważ płatności i uwierzytelnianie są często ściśle ze sobą powiązane, ta wtyczka upraszcza integrację Chargebee z twoją aplikacją: obsługuje tworzenie klientów, zarządzanie subskrypcjami i przetwarzanie webhooków.
+
+<Callout>
+  Tę wtyczkę utrzymuje zespół Chargebee. Błędy, problemy i prośby o nowe funkcje
+  zgłaszaj w [repozytorium Chargebee na GitHubie](https://github.com/chargebee/js-framework-adapters).
+</Callout>
+
+<Card href="https://discord.com/invite/gpsNqnhDm2" title="Uzyskaj pomoc na Discordzie Chargebee">
+  Masz pytania? Nasz zespół jest dostępny na Discordzie i pomoże ci w każdej chwili.
+</Card>
+
+## Funkcje \[#features]
+
+* Automatyczne tworzenie klientów w Chargebee przy rejestracji użytkowników
+* Zarządzanie planami subskrypcji i cenami (model oparty na pozycjach: plany, dodatki, opłaty)
+* Przetwarzanie zdarzeń cyklu życia subskrypcji (utworzenie, aktualizacje, anulowanie)
+* Bezpieczna obsługa webhooków Chargebee z weryfikacją Basic Auth
+* Udostępnianie danych subskrypcji twojej aplikacji
+* Obsługa okresów próbnych i subskrypcji z wieloma pozycjami
+* Automatyczna ochrona przed nadużywaniem okresów próbnych — użytkownik może otrzymać tylko jeden okres próbny na konto, niezależnie od planu
+* Elastyczny system referencji do powiązania subskrypcji z użytkownikami lub organizacjami
+* Obsługa subskrypcji zespołowych z zarządzaniem miejscami (seats)
+* Hostowany checkout i portal przez Chargebee Hosted Pages
+* Samoobsługowy portal rozliczeniowy do zarządzania metodami płatności, fakturami i subskrypcjami
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    Najpierw zainstaluj wtyczkę:
+
+    ```package-install
+    @chargebee/better-auth
+    ```
+
+    <Callout>
+      Jeśli klient i serwer są u ciebie osobnymi częściami, zainstaluj wtyczkę w obu częściach projektu.
+    </Callout>
+  </Step>
+
+  <Step>
+    ### Zainstaluj SDK Chargebee \[#install-the-chargebee-sdk]
+
+    Następnie zainstaluj SDK Chargebee na serwerze:
+
+    ```package-install
+    chargebee
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { chargebee } from "@chargebee/better-auth"
+    import Chargebee from "chargebee"
+
+    const chargebeeClient = new Chargebee({
+        apiKey: process.env.CHARGEBEE_API_KEY!,
+        site: process.env.CHARGEBEE_SITE!,
+    })
+
+    export const auth = entroAuth({
+        // ... your existing config
+        plugins: [
+            chargebee({
+                chargebeeClient,
+                createCustomerOnSignUp: true,
+                webhookUsername: process.env.CHARGEBEE_WEBHOOK_USERNAME,
+                webhookPassword: process.env.CHARGEBEE_WEBHOOK_PASSWORD,
+            })
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { chargebeeClient } from "@chargebee/better-auth/client"
+
+    export const authClient = createAuthClient({
+        // ... your existing config
+        plugins: [
+            chargebeeClient({
+                subscription: true //if you want to enable subscription management
+            })
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać do bazy danych potrzebne tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```bash
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```bash
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać tabele ręcznie, zobacz sekcję [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Skonfiguruj webhooki Chargebee \[#set-up-chargebee-webhooks]
+
+    Utwórz w panelu Chargebee endpoint webhooka wskazujący na:
+
+    ```
+    https://your-domain.com/api/auth/chargebee/webhook
+    ```
+
+    `/api/auth` to domyślna ścieżka serwera auth.
+
+    Zaznacz co najmniej te zdarzenia:
+
+    * `subscription_created`
+    * `subscription_activated`
+    * `subscription_changed`
+    * `subscription_renewed`
+    * `subscription_started`
+    * `subscription_cancelled`
+    * `subscription_cancellation_scheduled`
+    * `customer_deleted`
+
+    Jeśli ustawisz `webhookUsername` i `webhookPassword`, skonfiguruj te same dane uwierzytelniające Basic Authentication w ustawieniach webhooka w Chargebee.
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Zarządzanie klientami \[#customer-management]
+
+Możesz używać tej wtyczki wyłącznie do zarządzania klientami, bez włączania subskrypcji. Przydaje się to, gdy chcesz tylko powiązać klientów Chargebee ze swoimi użytkownikami.
+
+Gdy ustawisz `createCustomerOnSignUp: true`, klient Chargebee jest automatycznie tworzony przy rejestracji i powiązany z użytkownikiem w twojej bazie danych.
+Proces tworzenia klienta możesz dostosować:
+
+```ts title="auth.ts"
+chargebee({
+    // ... other options
+    createCustomerOnSignUp: true,
+    onCustomerCreate: async ({ chargebeeCustomer, user }) => {
+        // Do something with the newly created customer
+        console.log(`Customer ${chargebeeCustomer.id} created for user ${user.id}`);
+    },
+})
+```
+
+#### Przekazywanie dodatkowych parametrów klienta \[#passing-additional-customer-params]
+
+Entro Auth przechowuje imię i nazwisko w jednym polu `user.name`. Jeśli chcesz przy tworzeniu przekazać `first_name`, `last_name` lub dowolne inne pole klienta Chargebee, użyj `getCustomerCreateParams`:
+
+```ts title="auth.ts"
+chargebee({
+    // ... other options
+    createCustomerOnSignUp: true,
+    getCustomerCreateParams: (user) => {
+        const [firstName, ...rest] = (user.name ?? "").split(" ");
+        return {
+            first_name: firstName || undefined,
+            last_name: rest.join(" ") || undefined,
+            // phone: user.phoneNumber,
+            // any other Chargebee Customer.CreateInputParam fields
+        };
+    },
+})
+```
+
+Callback otrzymuje obiekt `user` oraz opcjonalny `ctx` (kontekst żądania — dostępny tylko wtedy, gdy klient jest tworzony na żądanie w chwili subskrypcji, a nie podczas rejestracji).
+
+<Callout type="info">
+  `getCustomerCreateParams` dotyczy zarówno `createCustomerOnSignUp`, jak i tworzenia klienta na żądanie (np. gdy użytkownik po raz pierwszy wykupuje subskrypcję, a klient nie został utworzony przy rejestracji). Dla organizacji użyj zamiast tego `organization.getCustomerCreateParams`.
+</Callout>
+
+### Zarządzanie subskrypcjami \[#subscription-management]
+
+#### Definiowanie planów \[#defining-plans]
+
+Chargebee używa modelu rozliczeń opartego na pozycjach (item-based). Plany subskrypcji możesz zdefiniować statycznie lub dynamicznie, na podstawie swojej bazy danych:
+
+**Plany statyczne:**
+
+```ts title="auth.ts"
+subscription: {
+    enabled: true,
+    plans: [
+        {
+            name: "starter", // the name of the plan, it'll be automatically lower cased when stored in the database
+            itemPriceId: "starter-USD-Monthly", // the item price ID from Chargebee
+            type: "plan",
+            limits: {
+                projects: 5,
+                storage: 10
+            }
+        },
+        {
+            name: "pro",
+            itemPriceId: "pro-USD-Monthly",
+            type: "plan",
+            limits: {
+                projects: 20,
+                storage: 50
+            },
+            freeTrial: {
+                days: 14,
+            }
+        }
+    ]
+}
+```
+
+**Plany dynamiczne z bazy danych (zalecane):**
+
+Pobieranie planów z własnej bazy danych to zalecane podejście. Daje ci pełną kontrolę nad danymi planów, pozwala wzbogacać plany o własne metadane (limity, funkcje, informacje do wyświetlenia) i pozwala uniknąć wpisywania konfiguracji Chargebee na sztywno w konfigurację auth:
+
+```ts title="auth.ts"
+subscription: {
+    enabled: true,
+    plans: async () => {
+        const plans = await db.query("SELECT * FROM plans");
+        return plans.map(plan => ({
+            name: plan.name,
+            itemPriceId: plan.chargebee_item_price_id,
+            type: "plan" as const,
+            limits: JSON.parse(plan.limits)
+        }));
+    }
+}
+```
+
+Więcej znajdziesz w sekcji [konfiguracja planu](#plan-configuration).
+
+#### Tworzenie subskrypcji \[#creating-a-subscription]
+
+Aby utworzyć nową subskrypcję, użyj metody `subscription.create`:
+
+<APIMethod path="/subscription/create" method="POST" requireSession>
+  ```ts
+  type createSubscription = {
+      /**
+       * The item price ID(s) from Chargebee. Single string or array for multi-item subscriptions.
+       */
+      itemPriceId: string | string[] = "pro-USD-Monthly"
+      /**
+       * Reference id of the subscription. Defaults based on customerType.
+       */
+      referenceId?: string = "123"
+      /**
+       * Additional metadata to store with the subscription.
+       */
+      metadata?: Record<string, any>
+      /**
+       * The type of customer for billing. (Default: "user")
+       */
+      customerType?: "user" | "organization"
+      /**
+       * Number of seats (if applicable).
+       */
+      seats?: number = 1
+      /**
+       * The URL to which the user is sent when payment or setup is complete.
+       */
+      successUrl: string
+      /**
+       * If set, customers are directed here if they cancel.
+       */
+      cancelUrl: string
+      /**
+       * Disable redirect after successful subscription.
+       */
+      disableRedirect: boolean = false
+      /**
+       * Unix timestamp for when the trial should end.
+       */
+      trialEnd?: number
+  }
+  ```
+</APIMethod>
+
+**Prosty przykład:**
+
+To utworzy stronę Chargebee Hosted Page i przekieruje użytkownika na stronę checkoutu Chargebee.
+
+```ts
+await authClient.subscription.create({
+    itemPriceId: "pro-USD-Monthly",
+    successUrl: "/dashboard",
+    cancelUrl: "/pricing",
+});
+```
+
+<Callout type="info">
+  **Jak działa przekierowanie po checkoucie**
+
+  Wtyczka **nie** przekierowuje bezpośrednio na twój `successUrl`. Zamiast tego ustawia `redirect_url` w Chargebee na wewnętrznie zarejestrowany endpoint:
+
+  ```
+  GET {baseURL}/subscription/success?callbackURL=<your-successUrl>&subscriptionId=<id>
+  ```
+
+  Po udanym checkoucie Chargebee trafia na ten endpoint, a wtyczka natychmiast przekierowuje użytkownika na twój pierwotny `successUrl`. Dzięki temu wtyczka ma punkt zaczepienia między przekierowaniem z hostowanej strony Chargebee a twoją aplikacją, więc w przyszłości można tam dodać middleware (np. odświeżenie sesji, synchronizację subskrypcji) bez zmiany kodu w miejscu wywołania.
+</Callout>
+
+#### Zmiana planu \[#switching-plans]
+
+Aby przełączyć istniejącą subskrypcję na inny plan, użyj metody `subscription.update`. Dzięki temu użytkownik płaci tylko za nowy plan, a nie za oba:
+
+<APIMethod path="/subscription/update" method="POST" requireSession>
+  ```ts
+  type updateSubscription = {
+      /**
+       * The item price ID(s) from Chargebee. Single string or array for multi-item subscriptions.
+       */
+      itemPriceId: string | string[] = "pro-USD-Monthly"
+      /**
+       * Reference id of the subscription. Defaults based on customerType.
+       */
+      referenceId?: string = "123"
+      /**
+       * The id of the subscription to update.
+       */
+      subscriptionId?: string = "sub_123"
+      /**
+       * Additional metadata to store with the subscription.
+       */
+      metadata?: Record<string, any>
+      /**
+       * The type of customer for billing. (Default: "user")
+       */
+      customerType?: "user" | "organization"
+      /**
+       * Number of seats to update to (if applicable).
+       */
+      seats?: number = 1
+      /**
+       * The URL to which the user is sent when payment or setup is complete.
+       */
+      successUrl: string
+      /**
+       * If set, customers are directed here if they cancel.
+       */
+      cancelUrl: string
+      /**
+       * The URL to return to from the portal.
+       */
+      returnUrl?: string
+      /**
+       * Disable redirect after successful update.
+       */
+      disableRedirect: boolean = false
+  }
+  ```
+</APIMethod>
+
+```ts title="client.ts"
+await authClient.subscription.update({
+    itemPriceId: "enterprise-USD-Monthly", // new item price id
+    successUrl: "/dashboard",
+    cancelUrl: "/pricing",
+});
+```
+
+<Callout type="info">
+  Wtyczka obsługuje w danym momencie tylko jedną aktywną lub próbną subskrypcję na identyfikator referencyjny (użytkownika lub organizację). Użyj `subscription.update`, gdy użytkownik ma już aktywną subskrypcję i chce zmienić plan. Użyj `subscription.create`, gdy użytkownik nie ma aktywnej subskrypcji.
+
+  Jeśli użytkownik ma już aktywną subskrypcję, **musisz** użyć `subscription.update` i w razie potrzeby podać parametr `subscriptionId`. W przeciwnym razie próba utworzenia nowej subskrypcji przez `subscription.create` zakończy się błędem `ALREADY_SUBSCRIBED`.
+</Callout>
+
+#### Wyświetlanie aktywnych subskrypcji \[#listing-active-subscriptions]
+
+Aby pobrać aktywne subskrypcje bieżącego użytkownika lub organizacji, użyj metody `subscription.list`:
+
+<APIMethod path="/subscription/list" method="GET" requireSession>
+  ```ts
+  type listActiveSubscriptions = {
+      /**
+       * Reference id of the subscription. Defaults based on customerType.
+       */
+      referenceId?: string
+      /**
+       * The type of customer for billing. (Default: "user")
+       */
+      customerType?: "user" | "organization"
+  }
+  ```
+</APIMethod>
+
+```ts title="client.ts"
+const { data } = await authClient.subscription.list();
+// data → array of active/trialing subscriptions enriched with plan limits and itemPriceId
+
+// For an organization:
+const { data: orgSubscriptions } = await authClient.subscription.list({
+    query: {
+        referenceId: "org_123",
+        customerType: "organization"
+    }
+});
+```
+
+#### Anulowanie subskrypcji \[#canceling-a-subscription]
+
+Aby anulować subskrypcję, użyj metody `subscription.cancel`. Przekierowuje ona użytkownika do portalu Chargebee, gdzie może anulować subskrypcję. Gdy subskrypcja jest anulowana z końcem bieżącego okresu rozliczeniowego, Chargebee oznacza ją jako `non_renewing`. Status subskrypcji zmienia się na `cancelled` dopiero po zakończeniu okresu.
+
+<APIMethod path="/subscription/cancel" method="POST" requireSession>
+  ```ts
+  type cancelSubscription = {
+      /**
+       * Reference id of the subscription to cancel. Defaults based on customerType.
+       */
+      referenceId?: string = 'org_123'
+      /**
+       * The type of customer for billing. (Default: "user")
+       */
+      customerType?: "user" | "organization"
+      /**
+       * The id of the subscription to cancel.
+       */
+      subscriptionId?: string = 'sub_123'
+      /**
+       * URL to take customers to when they click on the billing portal's link to return to your website.
+       */
+      returnUrl: string = '/account'
+  }
+  ```
+</APIMethod>
+
+<Callout type="info">
+  **Stany anulowania**
+
+  Chargebee obsługuje różne zachowania przy anulowaniu:
+
+  | Pole         | Opis                                                      |
+  | ------------ | --------------------------------------------------------- |
+  | `canceledAt` | Moment, w którym subskrypcja została anulowana.           |
+  | `status`     | Zmienia się na „cancelled”, gdy subskrypcja się zakończy. |
+</Callout>
+
+#### Sesja portalu rozliczeniowego \[#billing-portal-session]
+
+Aby zapewnić w pełni samoobsługowe rozliczenia, możesz otworzyć portal klienta Chargebee, w którym użytkownicy zarządzają wszystkimi aspektami swoich rozliczeń:
+
+<APIMethod path="/subscription/portal" method="POST" requireSession>
+  ```ts
+  type createPortalSession = {
+      /**
+       * Reference id of the customer. Defaults based on customerType.
+       */
+      referenceId?: string = 'org_123'
+      /**
+       * The type of customer for billing. (Default: "user")
+       */
+      customerType?: "user" | "organization"
+      /**
+       * URL to redirect customers to after they complete their portal session.
+       */
+      returnUrl: string = '/account'
+      /**
+       * Disable redirect after opening portal.
+       */
+      disableRedirect?: boolean = false
+  }
+  ```
+</APIMethod>
+
+**Przykład:**
+
+```ts title="client.ts"
+await authClient.subscription.portal({
+    returnUrl: "/account/billing",
+    fetchOptions: {
+        onSuccess: (ctx) => {
+            // Redirect to Chargebee portal
+            window.location.href = ctx.data.url;
+        }
+    }
+});
+```
+
+**Dla rozliczeń organizacji:**
+
+```ts title="client.ts"
+await authClient.subscription.portal({
+    referenceId: "org_123456",
+    customerType: "organization",
+    returnUrl: "/org/billing"
+});
+```
+
+Portal pozwala użytkownikom:
+
+* Aktualizować metody płatności (karty kredytowe, konta bankowe)
+* Przeglądać i pobierać faktury
+* Zarządzać subskrypcjami (podwyższenie lub obniżenie planu, anulowanie)
+* Aktualizować adres rozliczeniowy i dane kontaktowe
+* Przeglądać historię subskrypcji
+* Stosować kody promocyjne
+
+<Callout type="info">
+  Sesja portalu zapewnia pełną samoobsługę i jest zalecana zamiast pojedynczych operacji, takich jak anulowanie, gdy chcesz dać użytkownikom pełną kontrolę nad rozliczeniami.
+</Callout>
+
+### System referencji \[#reference-system]
+
+Domyślnie subskrypcje są powiązane z ID użytkownika. Możesz jednak użyć własnego identyfikatora referencyjnego (reference ID), aby powiązać subskrypcje z innymi encjami, na przykład z organizacjami:
+
+```ts title="client.ts"
+// Create a subscription for an organization
+await authClient.subscription.create({
+    itemPriceId: "team-USD-Monthly",
+    referenceId: "org_123456",
+    customerType: "organization",
+    successUrl: "/dashboard",
+    cancelUrl: "/pricing",
+    seats: 10 // Number of seats for team plans
+});
+
+// List subscriptions for an organization
+const { data: subscriptions } = await authClient.subscription.list({
+    query: {
+        referenceId: "org_123456",
+        customerType: "organization"
+    }
+});
+```
+
+#### Subskrypcje zespołowe z miejscami \[#team-subscriptions-with-seats]
+
+W planach zespołowych lub organizacyjnych możesz określić liczbę miejsc (seats):
+
+```ts
+await authClient.subscription.create({
+    itemPriceId: "team-USD-Monthly",
+    referenceId: "org_123456",
+    customerType: "organization",
+    seats: 10, // 10 team members
+    successUrl: "/org/billing/success",
+    cancelUrl: "/org/billing"
+});
+```
+
+Parametr `seats` jest przekazywany do Chargebee jako ilość pozycji subskrypcji. Możesz użyć tej wartości w logice aplikacji, aby ograniczyć liczbę członków zespołu lub organizacji.
+
+Aby autoryzować identyfikatory referencyjne, zaimplementuj funkcję `authorizeReference`:
+
+```ts title="auth.ts"
+subscription: {
+    // ... other options
+    authorizeReference: async ({ user, session, referenceId, action }) => {
+        // Check if the user has permission to manage subscriptions for this reference
+        if (action === "create-subscription" || action === "update-subscription" || action === "cancel-subscription" || action === "billing-portal") {
+            const org = await db.member.findFirst({
+                where: {
+                    organizationId: referenceId,
+                    userId: user.id
+                }   
+            });
+            return org?.role === "owner"
+        }
+        return true;
+    }
+}
+```
+
+### Obsługa webhooków \[#webhook-handling]
+
+Wtyczka automatycznie przetwarza typowe zdarzenia webhooków z Chargebee:
+
+* **`subscription_created`** – tworzy subskrypcję, gdy zostanie utworzona w Chargebee.
+* **`subscription_activated`** – aktualizuje subskrypcję, gdy stanie się aktywna w Chargebee.
+* **`subscription_changed`** – aktualizuje subskrypcję po wprowadzeniu zmian w Chargebee.
+* **`subscription_renewed`** – aktualizuje subskrypcję po jej odnowieniu.
+* **`subscription_started`** – aktualizuje subskrypcję, gdy kończy się okres próbny i subskrypcja się rozpoczyna.
+* **`subscription_cancelled`** – oznacza subskrypcję jako anulowaną.
+* **`subscription_cancellation_scheduled`** – aktualizuje subskrypcję o szczegóły zaplanowanego anulowania.
+* **`customer_deleted`** – usuwa klienta i wszystkie powiązane z nim subskrypcje.
+
+Własne zdarzenia możesz też obsługiwać za pomocą `webhookHandler`, który daje ci bezpośredni dostęp do typowanej instancji handlera:
+
+```ts title="auth.ts"
+import { WebhookEventType, WebhookHandler } from "chargebee"
+
+chargebee({
+    chargebeeClient,
+    createCustomerOnSignUp: true,
+    webhookHandler: (handler: WebhookHandler) => {
+        handler.on(WebhookEventType.PaymentFailed, async ({ event }) => {
+            // Handle failed payment
+        });
+        handler.on(WebhookEventType.InvoiceGenerated, async ({ event }) => {
+            // Handle generated invoice
+        });
+    }
+})
+```
+
+### Hooki cyklu życia subskrypcji \[#subscription-lifecycle-hooks]
+
+Możesz podpiąć się pod różne zdarzenia cyklu życia subskrypcji:
+
+```ts title="auth.ts"
+subscription: {
+    // ... other options
+    onSubscriptionComplete: async ({ subscription, chargebeeSubscription, plan }) => {
+        // Called when a subscription is successfully created via hosted page
+        await sendWelcomeEmail(subscription.referenceId, plan.name);
+    },
+    onSubscriptionCreated: async ({ subscription, chargebeeSubscription, plan }) => {
+        // Called when a subscription is created
+        await sendSubscriptionCreatedEmail(subscription.referenceId, plan.name);
+    },
+    onSubscriptionUpdate: async ({ subscription }) => {
+        // Called when a subscription is updated
+        console.log(`Subscription ${subscription.id} updated`);
+    },
+    onSubscriptionDeleted: async ({ subscription, chargebeeSubscription }) => {
+        // Called when a subscription is deleted
+        await sendCancellationEmail(subscription.referenceId);
+    },
+    onTrialStart: async ({ subscription }) => {
+        // Called when a trial starts
+        await sendTrialStartEmail(subscription.referenceId);
+    },
+    onTrialEnd: async ({ subscription }) => {
+        // Called when a trial ends
+        await sendTrialEndEmail(subscription.referenceId);
+    }
+}
+```
+
+### Okresy próbne \[#trial-periods]
+
+Dla swoich planów możesz skonfigurować okresy próbne:
+
+```ts title="auth.ts"
+{
+    name: "pro",
+    itemPriceId: "pro-USD-Monthly",
+    type: "plan",
+    freeTrial: {
+        days: 14,  // 14-day trial automatically applied
+    },
+    limits: {
+        projects: 100,
+        storage: 500,
+    }
+}
+```
+
+Gdy użytkownik wykupi subskrypcję tego planu, **okres próbny zostanie zastosowany automatycznie** — nie musisz ręcznie przekazywać `trialEnd`:
+
+```ts
+// Trial is automatically calculated and applied based on plan config
+await authClient.subscription.create({
+    itemPriceId: "pro-USD-Monthly",  // Plan with 14-day trial
+    successUrl: "/dashboard",
+    cancelUrl: "/pricing",
+});
+// ✅ User gets 14-day trial automatically!
+```
+
+Wtyczka oblicza datę zakończenia okresu próbnego jako: **bieżąca data + liczba dni okresu próbnego**.
+
+#### Zapobieganie wielokrotnym okresom próbnym \[#prevent-duplicate-trials]
+
+Aby użytkownicy nie mogli otrzymać wielu okresów próbnych, włącz `preventDuplicateTrials`:
+
+```ts
+subscription: {
+    enabled: true,
+    plans,
+    preventDuplicateTrials: true,  // Users can only get one trial
+}
+```
+
+#### Nadpisanie daty zakończenia okresu próbnego (opcjonalnie) \[#override-trial-end-date-optional]
+
+Aby ustawić własną datę zakończenia okresu próbnego, przekaż `trialEnd` (znacznik czasu Unix):
+
+```ts
+await authClient.subscription.create({
+    itemPriceId: "pro-USD-Monthly",
+    successUrl: "/dashboard",
+    cancelUrl: "/pricing",
+    trialEnd: 1735689600,  // Custom trial end: Jan 1, 2025
+});
+```
+
+<Callout type="info">
+  Okresy próbne działają tylko dla **nowych subskrypcji**. Aktualizacje istniejących subskrypcji nie mogą mieć okresu próbnego (ograniczenie Chargebee).
+</Callout>
+
+## Schemat \[#schema]
+
+Wtyczka Chargebee dodaje do bazy danych następujące tabele:
+
+### Użytkownik \[#user]
+
+Nazwa tabeli: `user`
+
+export const chargebeeUserTableFields = [
+	{
+		name: "chargebeeCustomerId",
+		type: "string",
+		description: "ID klienta w Chargebee",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={chargebeeUserTableFields} />
+
+### Organizacja \[#organization]
+
+Nazwa tabeli: `organization` <small className="text-xs">(tylko gdy `organization.enabled` ma wartość `true`)</small>
+
+export const chargebeeOrganizationTableFields = [
+	{
+		name: "chargebeeCustomerId",
+		type: "string",
+		description: "ID klienta w Chargebee dla organizacji",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="organization" fields={chargebeeOrganizationTableFields} />
+
+### Subskrypcja \[#subscription]
+
+Nazwa tabeli: `subscription`
+
+export const chargebeeSubscriptionTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdej subskrypcji",
+		isPrimaryKey: true,
+	},
+	{
+		name: "referenceId",
+		type: "string",
+		description:
+			"ID, z którym powiązana jest subskrypcja (domyślnie ID użytkownika). To pole NIE powinno być unikalne w twojej bazie danych, ponieważ musi pozwalać użytkownikom ponownie wykupić subskrypcję po anulowaniu.",
+		isUnique: false,
+	},
+	{
+		name: "chargebeeCustomerId",
+		type: "string",
+		description: "ID klienta w Chargebee",
+		isOptional: true,
+	},
+	{
+		name: "chargebeeSubscriptionId",
+		type: "string",
+		description: "ID subskrypcji w Chargebee",
+		isOptional: true,
+	},
+	{
+		name: "status",
+		type: "string",
+		description:
+			"Status subskrypcji (future, in_trial, active, non_renewing, paused, cancelled, transferred)",
+		defaultValue: "future",
+	},
+	{
+		name: "periodStart",
+		type: "Date",
+		description: "Data rozpoczęcia bieżącego okresu rozliczeniowego",
+		isOptional: true,
+	},
+	{
+		name: "periodEnd",
+		type: "Date",
+		description: "Data zakończenia bieżącego okresu rozliczeniowego",
+		isOptional: true,
+	},
+	{
+		name: "trialStart",
+		type: "Date",
+		description: "Data rozpoczęcia okresu próbnego",
+		isOptional: true,
+	},
+	{
+		name: "trialEnd",
+		type: "Date",
+		description: "Data zakończenia okresu próbnego",
+		isOptional: true,
+	},
+	{
+		name: "canceledAt",
+		type: "Date",
+		description:
+			"Jeśli subskrypcja została anulowana, jest to moment jej anulowania",
+		isOptional: true,
+	},
+	{
+		name: "seats",
+		type: "number",
+		description: "Liczba miejsc (seats) w planach zespołowych",
+		isOptional: true,
+	},
+	{
+		name: "metadata",
+		type: "string",
+		description: "Ciąg JSON z dodatkowymi metadanymi",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="subscription" fields={chargebeeSubscriptionTableFields} />
+
+### Pozycja subskrypcji \[#subscription-item]
+
+Nazwa tabeli: `subscriptionItem`
+
+export const chargebeeSubscriptionItemTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator",
+		isPrimaryKey: true,
+	},
+	{
+		name: "subscriptionId",
+		type: "string",
+		description: "Klucz obcy do subskrypcji",
+	},
+	{
+		name: "itemPriceId",
+		type: "string",
+		description: "ID ceny pozycji (item price ID) w Chargebee",
+	},
+	{
+		name: "itemType",
+		type: "string",
+		description: "Typ: plan, addon lub charge",
+	},
+	{
+		name: "quantity",
+		type: "number",
+		description: "Ilość tej pozycji",
+	},
+	{
+		name: "unitPrice",
+		type: "number",
+		description: "Cena jednostkowa",
+		isOptional: true,
+	},
+	{
+		name: "amount",
+		type: "number",
+		description: "Łączna kwota dla tej pozycji",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="subscriptionItem" fields={chargebeeSubscriptionItemTableFields} />
+
+### Dostosowywanie schematu \[#customizing-the-schema]
+
+Aby zmienić nazwy tabel lub pól schematu, możesz przekazać do wtyczki Chargebee opcję `schema` (jeśli jest obsługiwana):
+
+```ts title="auth.ts"
+chargebee({
+    // ... other options
+    schema: {
+        subscription: {
+            modelName: "chargebeeSubscriptions", // map the subscription table to chargebeeSubscriptions
+            fields: {
+                referenceId: "userId" // map the referenceId field to userId
+            }
+        }
+    }
+})
+```
+
+## Opcje \[#options]
+
+| Opcja                     | Typ         | Opis                                                                                                                                                            |
+| ------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chargebeeClient`         | `Chargebee` | Instancja klienta Chargebee. **Wymagane.**                                                                                                                      |
+| `webhookUsername`         | `string`    | Nazwa użytkownika dla Basic Auth na endpoincie webhooka. Zalecane w produkcji.                                                                                  |
+| `webhookPassword`         | `string`    | Hasło dla Basic Auth na endpoincie webhooka. Zalecane w produkcji.                                                                                              |
+| `createCustomerOnSignUp`  | `boolean`   | Czy automatycznie tworzyć klienta Chargebee przy rejestracji użytkownika. Domyślnie: `false`.                                                                   |
+| `getCustomerCreateParams` | `function`  | Zwraca dodatkowe parametry przekazywane do `cb.customer.create` dla klientów-użytkowników (np. `first_name`, `last_name`). Otrzymuje `user` i opcjonalny `ctx`. |
+| `onCustomerCreate`        | `function`  | Callback wywoływany po utworzeniu klienta. Otrzymuje `{ chargebeeCustomer, user }`.                                                                             |
+| `webhookHandler`          | `function`  | Callback otrzymujący instancję handlera webhooków. Wywołaj `handler.on(EventType, fn)`, aby zarejestrować typowane nasłuchiwacze zdarzeń.                       |
+| `subscription`            | `object`    | Konfiguracja subskrypcji. Zobacz [poniżej](#subscription-options).                                                                                              |
+| `organization`            | `object`    | Włącza obsługę Organization Customer. Zobacz [poniżej](#organization-options).                                                                                  |
+
+### Opcje subskrypcji \[#subscription-options]
+
+| Opcja                      | Typ                              | Opis                                                                                                                              |
+| -------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`                  | `boolean`                        | Czy włączyć funkcje subskrypcji. **Wymagane.**                                                                                    |
+| `plans`                    | `ChargebeePlan[]` lub `function` | Tablica planów subskrypcji lub asynchroniczna funkcja zwracająca plany. **Wymagane**, gdy subskrypcje są włączone.                |
+| `requireEmailVerification` | `boolean`                        | Czy wymagać weryfikacji adresu e-mail przed utworzeniem subskrypcji. Domyślnie: `false`.                                          |
+| `preventDuplicateTrials`   | `boolean`                        | Zapobiega otrzymywaniu przez użytkowników wielu okresów próbnych. Domyślnie: `false`.                                             |
+| `authorizeReference`       | `function`                       | Autoryzuje identyfikatory referencyjne. Otrzymuje `{ user, session, referenceId, action }` i kontekst.                            |
+| `getHostedPageParams`      | `function`                       | Dostosowuje parametry Chargebee Hosted Page. Otrzymuje `{ user, session, plan, subscription }`, żądanie i kontekst.               |
+| `onSubscriptionComplete`   | `function`                       | Wywoływany, gdy subskrypcja zostanie utworzona przez hostowaną stronę. Otrzymuje `{ subscription, chargebeeSubscription, plan }`. |
+| `onSubscriptionCreated`    | `function`                       | Wywoływany po utworzeniu subskrypcji. Otrzymuje `{ subscription, chargebeeSubscription, plan }`.                                  |
+| `onSubscriptionUpdate`     | `function`                       | Wywoływany po aktualizacji subskrypcji. Otrzymuje `{ subscription }`.                                                             |
+| `onSubscriptionDeleted`    | `function`                       | Wywoływany po usunięciu subskrypcji. Otrzymuje `{ subscription, chargebeeSubscription }`.                                         |
+| `onTrialStart`             | `function`                       | Wywoływany, gdy zaczyna się okres próbny. Otrzymuje `{ subscription }`.                                                           |
+| `onTrialEnd`               | `function`                       | Wywoływany, gdy kończy się okres próbny. Otrzymuje `{ subscription }`.                                                            |
+
+#### Konfiguracja planu \[#plan-configuration]
+
+| Opcja             | Typ      | Opis                                                                       |
+| ----------------- | -------- | -------------------------------------------------------------------------- |
+| `name`            | `string` | Nazwa planu. **Wymagane.**                                                 |
+| `itemPriceId`     | `string` | ID ceny pozycji (item price ID) w Chargebee. **Wymagane.**                 |
+| `itemId`          | `string` | ID pozycji (item ID) w Chargebee. Opcjonalne.                              |
+| `itemFamilyId`    | `string` | ID rodziny pozycji (item family ID) w Chargebee. Opcjonalne.               |
+| `type`            | `string` | Typ: `"plan"`, `"addon"` lub `"charge"`. **Wymagane.**                     |
+| `limits`          | `object` | Limity planu (np. `{ projects: 10, storage: 5 }`).                         |
+| `freeTrial`       | `object` | Konfiguracja okresu próbnego. Zobacz [poniżej](#free-trial-configuration). |
+| `trialPeriod`     | `number` | Długość okresu próbnego. Opcjonalne.                                       |
+| `trialPeriodUnit` | `string` | `"day"` lub `"month"`. Opcjonalne.                                         |
+| `billingCycles`   | `number` | Liczba cykli rozliczeniowych. Opcjonalne.                                  |
+
+#### Konfiguracja bezpłatnego okresu próbnego \[#free-trial-configuration]
+
+| Opcja  | Typ      | Opis                                      |
+| ------ | -------- | ----------------------------------------- |
+| `days` | `number` | Liczba dni okresu próbnego. **Wymagane.** |
+
+### Opcje organizacji \[#organization-options]
+
+| Opcja                     | Typ        | Opis                                                                                                      |
+| ------------------------- | ---------- | --------------------------------------------------------------------------------------------------------- |
+| `enabled`                 | `boolean`  | Włącza obsługę Organization Customer. **Wymagane.**                                                       |
+| `getCustomerCreateParams` | `function` | Dostosowuje parametry tworzenia klienta Chargebee dla organizacji. Otrzymuje `organization` i kontekst.   |
+| `onCustomerCreate`        | `function` | Wywoływany po utworzeniu klienta-organizacji. Otrzymuje `{ chargebeeCustomer, organization }` i kontekst. |
+
+## Zaawansowane użycie \[#advanced-usage]
+
+### Używanie z organizacjami \[#using-with-organizations]
+
+Wtyczka Chargebee integruje się z [wtyczką organization](/docs/plugins/organization), dzięki czemu organizacje mogą być klientami Chargebee. Podmiotem rozliczeniowym subskrypcji stają się wtedy organizacje, a nie poszczególni użytkownicy. Przydaje się to w usługach B2B, w których rozliczenia są powiązane z organizacją, a nie z pojedynczym użytkownikiem.
+
+<Callout type="info">
+  **Gdy obsługa Organization Customer jest włączona:**
+
+  * Klient Chargebee jest tworzony automatycznie, gdy organizacja po raz pierwszy wykupuje subskrypcję
+  * Zmiany nazwy organizacji są synchronizowane z klientem Chargebee
+  * Organizacji z aktywnymi subskrypcjami nie można usunąć
+</Callout>
+
+#### Włączanie Organization Customer \[#enabling-organization-customer]
+
+Aby włączyć Organization Customer, ustaw `organization.enabled` na `true` i upewnij się, że wtyczka organization jest zainstalowana:
+
+```ts title="auth.ts"
+plugins: [
+    organization(),
+    chargebee({
+        // ... other options
+        subscription: {
+            enabled: true,
+            plans: [...],
+        },
+        organization: { // [!code highlight]
+            enabled: true // [!code highlight]
+        } // [!code highlight]
+    })
+]
+```
+
+<Callout type="info">
+  Gdy `organization.enabled: true`, wtyczka automatycznie pomija `chargebeeCustomerId` w tabeli `user` i wyłącza hooki rozliczeń na poziomie użytkownika. Jeśli rozliczasz wyłącznie organizacje, nie musisz dodawać tej kolumny do schematu bazy danych.
+</Callout>
+
+#### Tworzenie subskrypcji organizacji \[#creating-organization-subscriptions]
+
+Nawet przy włączonym Organization Customer subskrypcje użytkowników pozostają dostępne i są domyślne. Aby organizacja była podmiotem rozliczeniowym, przekaż `customerType: "organization"`:
+
+```ts title="client.ts"
+await authClient.subscription.create({
+    itemPriceId: "team-USD-Monthly",
+    referenceId: activeOrg.id,
+    customerType: "organization", // [!code highlight]
+    seats: 10,
+    successUrl: "/org/billing/success",
+    cancelUrl: "/org/billing"
+});
+```
+
+#### Autoryzacja \[#authorization]
+
+Zaimplementuj funkcję `authorizeReference`, aby sprawdzać, czy użytkownik ma uprawnienia do zarządzania subskrypcjami organizacji:
+
+```ts title="auth.ts"
+subscription: {
+    // ... other subscription options
+    authorizeReference: async ({ user, referenceId, action }) => {
+        const member = await db.members.findFirst({
+            where: {
+                userId: user.id,
+                organizationId: referenceId
+            }
+        });
+
+        return member?.role === "owner" || member?.role === "admin";
+    }
+}
+```
+
+#### Adres e-mail do rozliczeń organizacji \[#organization-billing-email]
+
+W przeciwieństwie do użytkowników adres e-mail do rozliczeń organizacji nie jest synchronizowany automatycznie, ponieważ sama organizacja nie ma unikalnego adresu e-mail. Organizacje często używają osobnego adresu e-mail do rozliczeń, niezależnego od kont użytkowników.
+Aby zmienić adres e-mail do rozliczeń po checkoucie, zaktualizuj go w panelu Chargebee lub zaimplementuj własną logikę z użyciem `chargebeeClient`:
+
+```ts
+await chargebeeClient.customer.update(organization.chargebeeCustomerId, {
+    email: "billing@company.com"
+});
+```
+
+### Własne parametry Hosted Page \[#custom-hosted-page-parameters]
+
+Chargebee Hosted Page możesz dostosować dodatkowymi parametrami:
+
+```ts title="auth.ts"
+getHostedPageParams: async ({ user, session, plan, subscription }, request, ctx) => {
+    return {
+        embed: false,
+        layout: "in_app",
+        pass_thru_content: JSON.stringify({
+            userId: user.id,
+            planType: "business"
+        }),
+        redirect_url: "https://yourdomain.com/success",
+        cancel_url: "https://yourdomain.com/cancel"
+    };
+}
+```
+
+### Zarządzanie okresami próbnymi \[#trial-period-management]
+
+Wtyczka Chargebee automatycznie zapobiega otrzymywaniu przez użytkowników wielu bezpłatnych okresów próbnych. Gdy użytkownik wykorzysta okres próbny (niezależnie od planu), nie będzie uprawniony do kolejnych okresów próbnych w żadnym planie.
+
+**Jak to działa:**
+
+* System śledzi wykorzystanie okresów próbnych przez każdego użytkownika we wszystkich planach
+* Gdy użytkownik wykupuje subskrypcję planu z okresem próbnym, system sprawdza historię jego subskrypcji
+* Jeśli użytkownik kiedykolwiek miał okres próbny (na co wskazują pola `trialStart`/`trialEnd` lub status `in_trial`), nowy okres próbny nie zostanie zaoferowany
+* Zapobiega to nadużyciom, w których użytkownicy anulują subskrypcje i wykupują je ponownie, aby uzyskać wiele bezpłatnych okresów próbnych
+
+**Przykładowy scenariusz:**
+
+1. Użytkownik wykupuje plan „Starter” z 7-dniowym okresem próbnym
+2. Użytkownik anuluje subskrypcję po okresie próbnym
+3. Użytkownik próbuje wykupić plan „Premium” — okres próbny nie zostanie zaoferowany
+4. Użytkownik zostanie od razu obciążony opłatą za plan Premium
+
+To zachowanie jest automatyczne i nie wymaga dodatkowej konfiguracji, gdy włączone jest `preventDuplicateTrials`. Uprawnienie do okresu próbnego jest ustalane w chwili tworzenia subskrypcji i nie można go nadpisać konfiguracją.
+
+## Rozwiązywanie problemów \[#troubleshooting]
+
+### Błędy nazw kolumn lub pól \[#columnfield-naming-errors]
+
+Jeśli widzisz błędy takie jak `no such column: "chargebee_customer_id"` lub `no such column: "chargebeeCustomerId"`:
+
+**Przyczyna:** niezgodność między nazwami kolumn w bazie danych a definicją schematu w twoim adapterze.
+
+**Rozwiązanie:**
+
+1. Uruchom `npx @entro314labs/entro-auth-cli generate`, aby ponownie wygenerować schemat z polami wtyczki Chargebee.
+2. Uruchom `npx @entro314labs/entro-auth-cli migrate`, aby zastosować migrację w bazie danych, albo użyj narzędzia do migracji swojego ORM.
+3. Jeśli migrujesz ręcznie z innego adaptera, upewnij się, że nazwy kolumn są zgodne z konwencjami adaptera twojej bazy danych.
+4. Mapowanie nazw pól dla twojego adaptera (Drizzle, Kysely itp.) znajdziesz w [dokumentacji bazy danych](/docs/concepts/database).
+
+### Problemy z webhookami \[#webhook-issues]
+
+Jeśli webhooki nie są poprawnie przetwarzane:
+
+1. Sprawdź, czy URL webhooka jest poprawnie skonfigurowany w panelu Chargebee
+2. Sprawdź, czy dane uwierzytelniające Basic Auth (`webhookUsername` i `webhookPassword`) są poprawne
+3. Upewnij się, że w panelu Chargebee zaznaczono wszystkie potrzebne zdarzenia
+4. Sprawdź logi serwera pod kątem błędów podczas przetwarzania webhooków
+
+### Problemy ze statusem subskrypcji \[#subscription-status-issues]
+
+Jeśli statusy subskrypcji nie są poprawnie aktualizowane:
+
+1. Upewnij się, że zdarzenia webhooków są odbierane i przetwarzane
+2. Sprawdź, czy pola `chargebeeCustomerId` i `chargebeeSubscriptionId` są poprawnie wypełnione
+3. Sprawdź, czy identyfikatory referencyjne są zgodne między twoją aplikacją a Chargebee
+
+### Lokalne testowanie webhooków \[#testing-webhooks-locally]
+
+Podczas lokalnego developmentu możesz użyć tunelu (np. ngrok), aby przekazywać webhooki do lokalnego środowiska:
+
+```bash
+ngrok http 3000
+```
+
+Następnie skonfiguruj webhook w Chargebee tak, aby wskazywał na:
+
+```
+https://your-ngrok-url/api/auth/chargebee/webhook
+```
+
+Użyj tych samych danych uwierzytelniających Basic Auth w Chargebee i w lokalnych zmiennych środowiskowych.
+
+## Zasoby \[#resources]
+
+* [Dokumentacja Chargebee](https://www.chargebee.com/docs/)
+* [Dokumentacja Entro Auth](https://auth.entro314.com/)

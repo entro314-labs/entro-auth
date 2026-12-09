@@ -1,0 +1,569 @@
+---
+icon: pluginsAPIKeyReference
+title: Dokumentacja referencyjna
+description: Dokumentacja referencyjna opcji, uprawnień i schematu wtyczki API Key.
+---
+
+## Opcje wtyczki API Key \[#api-key-plugin-options]
+
+`configId` <span className="opacity-70">`string`</span>
+
+Unikalny identyfikator tej konfiguracji. Wymagany, gdy używasz wielu konfiguracji. Domyślnie `"default"`.
+
+`references` <span className="opacity-70">`"user" | "organization"`</span>
+
+Do czego odnosi się klucz API. Określa, kto jest właścicielem klucza API. Domyślnie `"user"`.
+
+* `"user"`: właścicielami kluczy API są użytkownicy (przy tworzeniu wymagane jest `userId`)
+* `"organization"`: właścicielami kluczy API są organizacje (przy tworzeniu wymagane jest `organizationId`)
+
+`apiKeyHeaders` <span className="opacity-70">`string | string[];`</span>
+
+Nazwa nagłówka, w którym szukany jest klucz API. Domyślnie `x-api-key`.
+
+`customAPIKeyGetter` <span className="opacity-70">`(ctx: GenericEndpointContext) => string | null`</span>
+
+Własna funkcja pobierająca klucz API z kontekstu.
+
+`customAPIKeyValidator` <span className="opacity-70">`(options: { ctx: GenericEndpointContext; key: string; }) => boolean | Promise<boolean>`</span>
+
+Własna funkcja walidująca klucz API.
+
+`customKeyGenerator` <span className="opacity-70">`(options: { length: number; prefix: string | undefined; }) => string | Promise<string>`</span>
+
+Własna funkcja generująca klucz API.
+
+`startingCharactersConfig` <span className="opacity-70">`{ shouldStore?: boolean; charactersLength?: number; }`</span>
+
+Dostosowuje konfigurację początkowych znaków klucza.
+
+<Accordions>
+  <Accordion title="Opcje startingCharactersConfig">
+    `shouldStore` <span className="opacity-70">`boolean`</span>
+
+    Czy zapisywać początkowe znaki w bazie danych.
+    Jeśli `false`, ustawimy `start` na `null`.
+    Domyślnie `true`.
+
+    `charactersLength` <span className="opacity-70">`number`</span>
+
+    Liczba początkowych znaków zapisywanych w bazie danych.
+    Obejmuje ona długość prefiksu.
+    Domyślnie `6`.
+  </Accordion>
+</Accordions>
+
+`defaultKeyLength` <span className="opacity-70">`number`</span>
+
+Długość klucza API. Im dłuższy, tym lepiej. Domyślnie 64. (Nie obejmuje długości prefiksu).
+
+`defaultPrefix` <span className="opacity-70">`string`</span>
+
+Prefiks klucza API.
+
+Uwaga: zalecamy dodanie na końcu prefiksu podkreślnika, aby prefiks był łatwiej rozpoznawalny (np. `hello_`).
+
+`maximumPrefixLength` <span className="opacity-70">`number`</span>
+
+Maksymalna długość prefiksu.
+
+`minimumPrefixLength` <span className="opacity-70">`number`</span>
+
+Minimalna długość prefiksu.
+
+`requireName` <span className="opacity-70">`boolean`</span>
+
+Czy nazwa klucza API jest wymagana. Domyślnie `false`.
+
+`maximumNameLength` <span className="opacity-70">`number`</span>
+
+Maksymalna długość nazwy.
+
+`minimumNameLength` <span className="opacity-70">`number`</span>
+
+Minimalna długość nazwy.
+
+`enableMetadata` <span className="opacity-70">`boolean`</span>
+
+Czy włączyć metadane dla klucza API.
+
+`keyExpiration` <span className="opacity-70">`{ defaultExpiresIn?: number | null; disableCustomExpiresTime?: boolean; minExpiresIn?: number; maxExpiresIn?: number; }`</span>
+
+Dostosowuje wygaśnięcie klucza.
+
+<Accordions>
+  <Accordion title="Opcje keyExpiration">
+    `defaultExpiresIn` <span className="opacity-70">`number | null`</span>
+
+    Domyślny czas wygaśnięcia w sekundach.
+    Jeśli `null`, klucz nie ma czasu wygaśnięcia.
+    Domyślnie `null`.
+
+    `disableCustomExpiresTime` <span className="opacity-70">`boolean`</span>
+
+    Czy wyłączyć czas wygaśnięcia przekazywany przez klienta.
+    Jeśli `true`, czas wygaśnięcia jest ustalany na podstawie wartości domyślnych.
+    Domyślnie `false`.
+
+    `minExpiresIn` <span className="opacity-70">`number`</span>
+
+    Minimalna wartość expiresIn, jaką może ustawić klient, w dniach.
+    Domyślnie `1`.
+
+    `maxExpiresIn` <span className="opacity-70">`number`</span>
+
+    Maksymalna wartość expiresIn, jaką może ustawić klient, w dniach.
+    Domyślnie `365`.
+  </Accordion>
+</Accordions>
+
+`rateLimit` <span className="opacity-70">`{ enabled?: boolean; timeWindow?: number; maxRequests?: number; }`</span>
+
+Dostosowuje limit żądań (rate limit).
+
+<Accordions>
+  <Accordion title="Opcje rateLimit">
+    `enabled` <span className="opacity-70">`boolean`</span>
+
+    Czy włączyć limit żądań. (Domyślnie true).
+
+    `timeWindow` <span className="opacity-70">`number`</span>
+
+    Okno czasowe w milisekundach, w którym zliczane są żądania.
+    Po osiągnięciu `maxRequests` kolejne żądania są odrzucane, dopóki nie upłynie `timeWindow`; wtedy `timeWindow` zaczyna się od nowa.
+
+    `maxRequests` <span className="opacity-70">`number`</span>
+
+    Maksymalna liczba żądań dozwolona w jednym oknie.
+    Po osiągnięciu `maxRequests` kolejne żądania są odrzucane, dopóki nie upłynie `timeWindow`; wtedy `timeWindow` zaczyna się od nowa.
+  </Accordion>
+</Accordions>
+
+`schema` <span className="opacity-70">`InferOptionSchema<ReturnType<typeof apiKeySchema>>`</span>
+
+Własny schemat dla wtyczki API Key.
+
+`enableSessionForAPIKeys` <span className="opacity-70">`boolean`</span>
+
+Klucz API może reprezentować prawidłową sesję, więc gdy w nagłówkach żądania znajdziemy prawidłowy klucz API, możemy zasymulować sesję użytkownika. Domyślnie `false`.
+
+`storage` <span className="opacity-70">`"database" | "secondary-storage"`</span>
+
+Miejsce przechowywania kluczy API. Domyślnie `"database"`.
+
+* `"database"`: klucze API są przechowywane w bazie danych przez adapter (domyślnie)
+* `"secondary-storage"`: klucze API są przechowywane w skonfigurowanej pamięci pomocniczej (secondary storage), np. Redis
+
+`fallbackToDatabase` <span className="opacity-70">`boolean`</span>
+
+Gdy `storage` ma wartość `"secondary-storage"`, włącza awaryjne sięganie do bazy danych, jeśli klucza nie ma w pamięci pomocniczej.
+Domyślnie `false`.
+
+<Callout>
+  Gdy `storage` ma wartość `"secondary-storage"`, musisz skonfigurować `secondaryStorage` w opcjach Entro Auth. Klucze API są zapisywane według następujących wzorców klucz-wartość:
+
+  * `api-key:${hashedKey}` - główne wyszukiwanie po zahashowanym kluczu
+  * `api-key:by-id:${id}` - wyszukiwanie po ID
+  * `api-key:by-ref:${referenceId}` - lista kluczy API właściciela (użytkownika lub organizacji)
+
+  Jeśli klucz API ma datę wygaśnięcia (`expiresAt`), w pamięci pomocniczej automatycznie ustawiany jest TTL, dzięki czemu wpis zostanie usunięty samoczynnie.
+</Callout>
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  secondaryStorage: {
+    get: async (key) => {
+      return await redis.get(key);
+    },
+    set: async (key, value, ttl) => {
+      if (ttl) await redis.set(key, value, { EX: ttl });
+      else await redis.set(key, value);
+    },
+    delete: async (key) => {
+      await redis.del(key);
+    },
+  },
+  plugins: [
+    apiKey({
+      storage: "secondary-storage",
+    }),
+  ],
+});
+```
+
+`customStorage` <span className="opacity-70">`SecondaryStorage`</span>
+
+Własna pamięć pomocnicza dla kluczy API. Jeśli ją podasz, jest używana zamiast `ctx.context.secondaryStorage`. Własna pamięć ma pierwszeństwo przed globalną pamięcią pomocniczą.
+
+Przydaje się, gdy chcesz używać dla kluczy API innego magazynu danych albo potrzebujesz własnej logiki operacji zapisu i odczytu. Musi implementować pełny kontrakt pamięci pomocniczej, łącznie z `getAndDelete` i `increment`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      storage: "secondary-storage",
+      customStorage: {
+        get: async (key) => await customStorage.get(key),
+        getAndDelete: async (key) => await customStorage.getAndDelete(key),
+        increment: async (key, ttl) => await customStorage.increment(key, ttl),
+        set: async (key, value, ttl) => await customStorage.set(key, value, ttl),
+        delete: async (key) => await customStorage.delete(key), 
+      },
+    }),
+  ],
+});
+```
+
+`deferUpdates` <span className="opacity-70">`boolean`</span>
+
+Odracza niekrytyczne aktualizacje (liczniki limitu żądań, znaczniki czasu, licznik pozostałych żądań) do momentu po wysłaniu odpowiedzi, korzystając z globalnego handlera `backgroundTasks`. Może to znacznie skrócić czas odpowiedzi na platformach serverless. Domyślnie `false`.
+
+Wymaga [handlera `backgroundTasks`](/docs/reference/options#backgroundtasks), na przykład `waitUntil` twojej platformy.
+
+<Callout type="warn">
+  Włączenie tej opcji wprowadza spójność ostateczną (eventual consistency): odpowiedź zwraca optymistyczne dane, zanim baza danych zostanie zaktualizowana. Włącz ją tylko wtedy, gdy twoja aplikacja może zaakceptować ten kompromis w zamian za mniejsze opóźnienia.
+</Callout>
+
+```ts
+export const auth = entroAuth({
+  advanced: {
+    backgroundTasks: {
+      handler: waitUntil,
+    },
+  },
+  plugins: [
+    apiKey({
+      deferUpdates: true,
+    }),
+  ],
+});
+```
+
+`permissions` <span className="opacity-70">`{ defaultPermissions?: Statements | ((referenceId: string, ctx: GenericEndpointContext) => Statements | Promise<Statements>) }`</span>
+
+Uprawnienia klucza API.
+
+Więcej o uprawnieniach przeczytasz [poniżej](#permissions).
+
+<Accordions>
+  <Accordion title="Opcje permissions">
+    `defaultPermissions` <span className="opacity-70">`Statements | ((referenceId: string, ctx: GenericEndpointContext) => Statements | Promise<Statements>)`</span>
+
+    Domyślne uprawnienia klucza API. `referenceId` to ID użytkownika albo ID organizacji, zależnie od ustawienia `references`.
+  </Accordion>
+</Accordions>
+
+`disableKeyHashing` <span className="opacity-70">`boolean`</span>
+
+Wyłącza hashowanie klucza API.
+
+<Callout type="warn">
+  Ostrzeżenie dotyczące bezpieczeństwa: zdecydowanie odradzamy wyłączanie hashowania.
+  Przechowywanie kluczy API jawnym tekstem naraża je na wyciek bazy danych, który może ujawnić klucze API wszystkich twoich użytkowników.
+</Callout>
+
+***
+
+## Uprawnienia \[#permissions]
+
+Klucze API mogą mieć przypisane uprawnienia, dzięki którym możesz precyzyjnie kontrolować dostęp. Uprawnienia mają postać rekordu, który przypisuje typom zasobów tablice dozwolonych akcji.
+
+### Ustawianie domyślnych uprawnień \[#setting-default-permissions]
+
+Możesz skonfigurować domyślne uprawnienia, które zostaną nadane wszystkim nowo tworzonym kluczom API:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      permissions: {
+        defaultPermissions: {
+          files: ["read"],
+          users: ["read"],
+        },
+      },
+    }),
+  ],
+});
+```
+
+Możesz też podać funkcję, która dynamicznie zwraca uprawnienia:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { apiKey } from "@entro314labs/entro-auth-api-key"
+
+export const auth = entroAuth({
+  plugins: [
+    apiKey({
+      permissions: {
+        defaultPermissions: async (referenceId, ctx) => {
+          // referenceId is either userId or orgId depending on config
+          // Fetch user/org role or other data to determine permissions
+          return {
+            files: ["read"],
+            users: ["read"],
+          };
+        },
+      },
+    }),
+  ],
+});
+```
+
+### Tworzenie kluczy API z uprawnieniami \[#creating-api-keys-with-permissions]
+
+Podczas tworzenia klucza API możesz określić własne uprawnienia:
+
+```ts title="create-api-key.ts"
+import { auth } from "@/lib/auth"
+
+const apiKey = await auth.api.createApiKey({
+  body: {
+    name: "My API Key",
+    permissions: {
+      files: ["read", "write"],
+      users: ["read"],
+    },
+    userId: "userId",
+  },
+});
+```
+
+### Weryfikacja kluczy API z wymaganymi uprawnieniami \[#verifying-api-keys-with-required-permissions]
+
+Podczas weryfikacji klucza API możesz sprawdzić, czy ma on wymagane uprawnienia:
+
+```ts title="verify-api-key.ts"
+import { auth } from "@/lib/auth"
+
+const result = await auth.api.verifyApiKey({
+  body: {
+    key: "your_api_key_here",
+    permissions: {
+      files: ["read"],
+    },
+  },
+});
+
+if (result.valid) {
+  // API key is valid and has the required permissions
+} else {
+  // API key is invalid or doesn't have the required permissions
+}
+```
+
+### Aktualizacja uprawnień klucza API \[#updating-api-key-permissions]
+
+Możesz zaktualizować uprawnienia istniejącego klucza API:
+
+```ts title="update-api-key.ts"
+import { auth } from "@/lib/auth"
+
+const apiKey = await auth.api.updateApiKey({
+  body: {
+    keyId: existingApiKeyId,
+    permissions: {
+      files: ["read", "write", "delete"],
+      users: ["read", "write"],
+    },
+  },
+  headers: user_headers,
+});
+```
+
+### Struktura uprawnień \[#permissions-structure]
+
+Uprawnienia mają strukturę opartą na zasobach:
+
+```ts
+type Permissions = {
+  [resourceType: string]: string[];
+};
+
+// Example:
+const permissions = {
+  files: ["read", "write", "delete"],
+  users: ["read"],
+  projects: ["read", "write"],
+};
+```
+
+Podczas weryfikacji klucza API wszystkie wymagane uprawnienia muszą występować w uprawnieniach klucza, aby walidacja się powiodła.
+
+## Schemat \[#schema]
+
+Tabela: `apikey`
+
+export const apiKeyTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "ID klucza API.",
+		isUnique: true,
+		isPrimaryKey: true,
+	},
+	{
+		name: "configId",
+		type: "string",
+		description:
+			"ID konfiguracji, do której należy ten klucz. Domyślnie 'default'.",
+	},
+	{
+		name: "name",
+		type: "string",
+		description: "Nazwa klucza API.",
+		isOptional: true,
+	},
+	{
+		name: "start",
+		type: "string",
+		description:
+			"Początkowe znaki klucza API. Przydają się do wyświetlania w interfejsie kilku pierwszych znaków klucza, aby użytkownicy mogli go łatwo rozpoznać.",
+		isOptional: true,
+	},
+	{
+		name: "prefix",
+		type: "string",
+		description: "Prefiks klucza API. Przechowywany jawnym tekstem.",
+		isOptional: true,
+	},
+	{
+		name: "key",
+		type: "string",
+		description: "Sam klucz API w postaci hasha.",
+	},
+	{
+		name: "referenceId",
+		type: "string",
+		description:
+			"ID właściciela (ID użytkownika lub ID organizacji, zależnie od ustawienia `references` w konfiguracji).",
+		isIndexed: true,
+	},
+	{
+		name: "refillInterval",
+		type: "number",
+		description: "Interwał uzupełniania klucza w milisekundach.",
+		isOptional: true,
+	},
+	{
+		name: "refillAmount",
+		type: "number",
+		description: "Liczba, o jaką uzupełniany jest licznik pozostałych żądań klucza.",
+		isOptional: true,
+	},
+	{
+		name: "lastRefillAt",
+		type: "Date",
+		description: "Data i godzina ostatniego uzupełnienia klucza.",
+		isOptional: true,
+	},
+	{
+		name: "enabled",
+		type: "boolean",
+		description: "Czy klucz API jest włączony.",
+		isOptional: true,
+	},
+	{
+		name: "rateLimitEnabled",
+		type: "boolean",
+		description: "Czy klucz API ma włączony limit żądań.",
+		isOptional: true,
+	},
+	{
+		name: "rateLimitTimeWindow",
+		type: "number",
+		description: "Okno czasowe limitu żądań w milisekundach.",
+		isOptional: true,
+	},
+	{
+		name: "rateLimitMax",
+		type: "number",
+		description:
+			"Maksymalna liczba żądań dozwolona w oknie `rateLimitTimeWindow`.",
+		isOptional: true,
+	},
+	{
+		name: "requestCount",
+		type: "number",
+		description:
+			"Liczba żądań wykonanych w oknie czasowym limitu żądań.",
+		isOptional: true,
+	},
+	{
+		name: "remaining",
+		type: "number",
+		description: "Liczba pozostałych żądań.",
+		isOptional: true,
+	},
+	{
+		name: "lastRequest",
+		type: "Date",
+		description: "Data i godzina ostatniego żądania wykonanego tym kluczem.",
+		isOptional: true,
+	},
+	{
+		name: "expiresAt",
+		type: "Date",
+		description: "Data i godzina wygaśnięcia klucza.",
+		isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Data i godzina utworzenia klucza API.",
+	},
+	{
+		name: "updatedAt",
+		type: "Date",
+		description: "Data i godzina aktualizacji klucza API.",
+	},
+	{
+		name: "permissions",
+		type: "string",
+		description: "Uprawnienia klucza.",
+		isOptional: true,
+	},
+	{
+		name: "metadata",
+		type: "string",
+		isOptional: true,
+		description: "Dowolne dodatkowe metadane, które chcesz przechowywać razem z kluczem.",
+	},
+];
+
+<DatabaseTable name="apikey" fields={apiKeyTableFields} />
+
+### Migracja z poprzednich wersji \[#migration-from-previous-versions]
+
+Jeśli aktualizujesz wtyczkę z poprzedniej wersji, musisz przenieść pole `userId` do nowego systemu odwołań:
+
+```sql
+-- Add new columns
+ALTER TABLE apikey ADD COLUMN config_id VARCHAR(255) NOT NULL DEFAULT 'default';
+ALTER TABLE apikey ADD COLUMN reference_id VARCHAR(255);
+
+-- Migrate existing data (copy userId to referenceId)
+UPDATE apikey SET reference_id = user_id WHERE reference_id IS NULL;
+
+-- Make reference_id required and add indexes
+ALTER TABLE apikey ALTER COLUMN reference_id SET NOT NULL;
+CREATE INDEX idx_apikey_reference_id ON apikey(reference_id);
+CREATE INDEX idx_apikey_config_id ON apikey(config_id);
+
+-- Optionally drop the old column after verifying migration
+-- ALTER TABLE apikey DROP COLUMN user_id;
+```
+
+<Callout type="warn">
+  **Zmiana niezgodna wstecz**: pole `userId` zostało zastąpione przez `referenceId`. Odpowiedzi API zwracają teraz `referenceId` zamiast `userId`. Typ właściciela (użytkownik lub organizacja) wynika z ustawienia `references` w konfiguracji i nie jest zapisywany przy każdym kluczu.
+</Callout>

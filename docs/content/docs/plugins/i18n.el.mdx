@@ -1,0 +1,390 @@
+---
+icon: pluginsI18n
+title: i18n
+description: Plugin διεθνοποίησης για τη μετάφραση των μηνυμάτων σφάλματος
+---
+
+Το plugin i18n σάς επιτρέπει να μεταφράζετε τα μηνύματα σφάλματος που επιστρέφει το Entro Auth σύμφωνα με το locale του χρήστη. Υποστηρίζει διάφορες στρατηγικές εντοπισμού του locale, όπως κεφαλίδες HTTP, cookies, δεδομένα συνεδρίας και προσαρμοσμένα callbacks.
+
+Το Entro Auth παρέχει ήδη από προεπιλογή μηνύματα σφάλματος στα αγγλικά, οπότε χρειάζεται να δώσετε μεταφράσεις μόνο για τις άλλες γλώσσες.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Εγκαταστήστε το plugin \[#install-the-plugin]
+
+    ```package-install
+    @entro314labs/entro-auth-i18n
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθέστε το plugin στις ρυθμίσεις του **auth** \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { i18n } from "@entro314labs/entro-auth-i18n"
+
+    export const auth = entroAuth({
+        plugins: [
+            i18n({
+                translations: {
+                    fr: {
+                        USER_NOT_FOUND: "Utilisateur non trouvé",
+                        INVALID_EMAIL_OR_PASSWORD: "Email ou mot de passe invalide",
+                        INVALID_PASSWORD: "Mot de passe invalide",
+                    },
+                    de: {
+                        USER_NOT_FOUND: "Benutzer nicht gefunden",
+                        INVALID_EMAIL_OR_PASSWORD: "Ungültige E-Mail oder Passwort",
+                        INVALID_PASSWORD: "Ungültiges Passwort",
+                    },
+                },
+            }),
+        ],
+    })
+    ```
+  </Step>
+</Steps>
+
+## Ενσωματωμένες μεταφράσεις \[#built-in-translations]
+
+Το πακέτο περιλαμβάνει έτοιμες μεταφράσεις για 23 γλώσσες, ώστε να μη χρειάζεται να γράψετε μεταφράσεις από την αρχή. Για να τις χρησιμοποιήσετε, εισαγάγετε το `locales` από το `@entro314labs/entro-auth-i18n`.
+
+Καλύπτουν κάθε κωδικό που δηλώνουν ο πυρήνας και τα εξής plugins: όσα βρίσκονται στο κύριο πακέτο (two-factor, email OTP, organization, admin, phone number, username, waitlist, anonymous, multi-session, generic OAuth, device authorization, captcha, OAuth popup, Have I Been Pwned, Sign-In With Ethereum), καθώς και τα plugins [passkey](/docs/plugins/passkey), [API key](/docs/plugins/api-key), [CIBA](/docs/plugins/ciba), [DBSC](/docs/plugins/dbsc) και [OpsisID](/docs/plugins/opsisid): κάθε `<PLUGIN>_ERROR_CODES` που εξάγει ένα plugin, εκτός από εκείνο του plugin agent auth, του οποίου τα σφάλματα δεν φέρουν `code` (δείτε [τους κωδικούς σφάλματος ενός plugin](/docs/concepts/plugins#a-plugins-error-codes)). Πρόκειται για 334 μηνύματα ανά γλώσσα, μαζί με τους κωδικούς του [SSO](/docs/plugins/sso) που περιγράφονται παρακάτω. Οι μεταφράσεις δεν έχουν ελεγχθεί από φυσικούς ομιλητές· αντικαταστήστε όποιο μήνυμα θα διατυπώνατε διαφορετικά.
+
+Δύο είδη σφαλμάτων παραμένουν στα αγγλικά:
+
+* **Οι αποκρίσεις σφάλματος OAuth**, σκόπιμα: τα `error` και `error_description` του [OAuth provider](/docs/plugins/oauth-provider) και οτιδήποτε μιλά OAuth με έναν client. Τα διαβάζει λογισμικό client, και το RFC 6749 περιορίζει το `error_description` σε ASCII.
+* **Πολλά σφάλματα του plugin [SSO](/docs/plugins/sso).** Τα πακέτα μεταφράσεων περιέχουν τους επτά κωδικούς του single logout (`SAML_ERROR_CODES`) και τους κωδικούς που διαβάζει ένας άνθρωπος που χρησιμοποιεί την εφαρμογή σας (`SSO_ERROR_CODES`): όσους επιστρέφονται ως JSON όταν ένας πάροχος καταχωρίζεται, αλλάζει ή διαβάζεται, όταν επαληθεύεται ένα domain και όταν ξεκινά μια σύνδεση (`DOMAIN_VERIFIED`, `SSO_PROVIDER_NOT_FOUND`, `SSO_PROVIDER_ACCESS_DENIED` και παρόμοιους), καθώς και όσους ένα callback προωθεί στη σελίδα σας ως `error=<code>` (`MISSING_USER_INFO`, `SSO_PROFILE_MAPPING_FAILED`, `SSO_USER_RESOLUTION_FAILED`, `SSO_PROVIDER_CHANGED`). Το plugin δεν μεταφράζει μια ανακατεύθυνση, οπότε για αυτούς η σελίδα σας αναζητά μόνη της το μήνυμα: `locales[locale][code]`. Ένα μεταφρασμένο μήνυμα είναι το γενικό μήνυμα του κωδικού του: το αγγλικό μήνυμα μερικών από αυτούς λέει περισσότερα, όπως το domain που δεν μπόρεσε να επαληθευτεί. Δεν περιλαμβάνονται στα πακέτα: οι κωδικοί που αναφέρουν μια επιλογή του plugin ή ένα πεδίο του αιτήματος (`OIDC_CLIENT_SECRET_REQUIRED`, `SAML_SIGNING_KEY_MISSING`), τους οποίους διαβάζει ο προγραμματιστής, και οι κωδικοί μιας απορριφθείσας απόκρισης SAML, που απαντούν στον πάροχο ταυτότητας ή φτάνουν ως `error=invalid_saml_response`.
+
+| Κωδικός | Γλώσσα                  |
+| ------- | ----------------------- |
+| `ar`    | Αραβικά                 |
+| `bn`    | Βεγγαλικά               |
+| `de`    | Γερμανικά               |
+| `el`    | Ελληνικά                |
+| `en`    | Αγγλικά                 |
+| `es`    | Ισπανικά                |
+| `fa`    | Περσικά (Φαρσί)         |
+| `fr`    | Γαλλικά                 |
+| `hi`    | Χίντι                   |
+| `id`    | Ινδονησιακά             |
+| `it`    | Ιταλικά                 |
+| `ja`    | Ιαπωνικά                |
+| `ko`    | Κορεατικά               |
+| `nl`    | Ολλανδικά               |
+| `pl`    | Πολωνικά                |
+| `pt`    | Πορτογαλικά             |
+| `ru`    | Ρωσικά                  |
+| `sv`    | Σουηδικά                |
+| `th`    | Ταϊλανδικά              |
+| `tr`    | Τουρκικά                |
+| `uk`    | Ουκρανικά               |
+| `vi`    | Βιετναμικά              |
+| `zh`    | Κινεζικά (απλοποιημένα) |
+
+### Χρήση όλων των ενσωματωμένων locales \[#use-all-built-in-locales]
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+
+export const auth = entroAuth({
+    plugins: [
+        i18n({ translations: locales }),
+    ],
+})
+```
+
+### Χρήση μέρους των locales \[#use-a-subset-of-locales]
+
+Για να διατηρήσετε μικρό το bundle σας, μπορείτε να εισαγάγετε μόνο τα locales που χρειάζεστε:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+
+export const auth = entroAuth({
+    plugins: [
+        i18n({
+            translations: {
+                en: locales.en,
+                fr: locales.fr,
+            },
+        }),
+    ],
+})
+```
+
+### Αντικατάσταση συγκεκριμένων μηνυμάτων \[#override-specific-messages]
+
+Μπορείτε να αναπτύξετε (spread) ένα ενσωματωμένο locale και να αντικαταστήσετε μόνο τα μηνύματα που θέλετε να προσαρμόσετε:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+
+export const auth = entroAuth({
+    plugins: [
+        i18n({
+            translations: {
+                ...locales,
+                fr: {
+                    ...locales.fr,
+                    USER_NOT_FOUND: "Membre introuvable",
+                },
+            },
+        }),
+    ],
+})
+```
+
+### Προσθήκη προσαρμοσμένου locale \[#add-a-custom-locale]
+
+Μπορείτε να συνδυάσετε ενσωματωμένα locales με δικά σας:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { i18n, locales } from "@entro314labs/entro-auth-i18n"
+import type { TranslationDictionary } from "@entro314labs/entro-auth-i18n"
+
+const myLocale: TranslationDictionary = {
+    USER_NOT_FOUND: "...",
+    INVALID_EMAIL_OR_PASSWORD: "...",
+    // ... other error codes
+}
+
+export const auth = entroAuth({
+    plugins: [
+        i18n({
+            translations: {
+                ...locales,
+                xx: myLocale,
+            },
+        }),
+    ],
+})
+```
+
+## Χρήση \[#usage]
+
+Το plugin εντοπίζει αυτόματα το locale του χρήστη και μεταφράζει ανάλογα τα μηνύματα σφάλματος. Όταν επιστρέφεται ένα σφάλμα, η απόκριση περιλαμβάνει τόσο το μεταφρασμένο όσο και το αρχικό μήνυμα.
+
+### Μορφή της απόκρισης σφάλματος \[#error-response-format]
+
+Όταν συμβαίνει ένα σφάλμα και υπάρχει διαθέσιμη μετάφραση, η απόκριση μοιάζει με την εξής:
+
+```json
+{
+    "code": "INVALID_EMAIL_OR_PASSWORD",
+    "message": "Email ou mot de passe invalide",
+    "originalMessage": "Invalid email or password"
+}
+```
+
+### Εντοπισμός locale \[#locale-detection]
+
+Από προεπιλογή, το plugin εντοπίζει το locale από την κεφαλίδα HTTP `Accept-Language`. Μπορείτε να ρυθμίσετε πολλές στρατηγικές εντοπισμού, που ελέγχονται με τη σειρά:
+
+```ts title="auth.ts"
+i18n({
+    translations: { /* ... */ },
+    detection: ["cookie", "header", "session"], // Priority order
+})
+```
+
+Διαθέσιμες στρατηγικές εντοπισμού:
+
+* **`header`** - Χρησιμοποιεί την κεφαλίδα HTTP `Accept-Language` (προεπιλογή)
+* **`cookie`** - Διαβάζει το locale από ένα cookie
+* **`session`** - Διαβάζει το locale από την αποθηκευμένη προτίμηση του συνδεδεμένου χρήστη
+* **`callback`** - Χρησιμοποιεί μια προσαρμοσμένη συνάρτηση για να καθορίσει το locale
+
+### Εντοπισμός μέσω κεφαλίδας \[#header-based-detection]
+
+Το plugin αναλύει αυτόματα την κεφαλίδα `Accept-Language`, μαζί με τις τιμές ποιότητας (quality values):
+
+```http
+Accept-Language: fr-CA, fr;q=0.9, en;q=0.8
+```
+
+Σε αυτή την περίπτωση δοκιμάζεται πρώτα το `fr-CA`, μετά το `fr` και τέλος το `en`.
+
+### Ετικέτες με περιοχή \[#tags-with-a-region]
+
+Κάθε στρατηγική αντιστοιχίζει μια ετικέτα γλώσσας με τον ίδιο τρόπο: την ίδια την ετικέτα, όταν έχετε λεξικό με αυτό το κλειδί (`pt-BR`), διαφορετικά τη γλώσσα της (το `fr-CA` ή το `fr_CA` χρησιμοποιεί το `fr`). Έτσι, ένα cookie ή ένα πεδίο προφίλ που περιέχει `el-GR` επιλέγει το λεξικό `el`. Όταν δεν είναι γνωστό κανένα από τα δύο, δοκιμάζεται η επόμενη στρατηγική.
+
+### Εντοπισμός μέσω cookie \[#cookie-based-detection]
+
+Για να χρησιμοποιήσετε εντοπισμό μέσω cookie, προσθέστε το `"cookie"` στις στρατηγικές εντοπισμού και, αν θέλετε, ρυθμίστε το όνομα του cookie:
+
+```ts title="auth.ts"
+i18n({
+    translations: { /* ... */ },
+    detection: ["cookie", "header"],
+    localeCookie: "lang", // Default is "locale"
+})
+```
+
+### Εντοπισμός μέσω συνεδρίας \[#session-based-detection]
+
+Αν αποθηκεύετε την προτίμηση locale του χρήστη στο προφίλ του, μπορείτε να την εντοπίσετε από τη συνεδρία:
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+    user: {
+        additionalFields: {
+            locale: { type: "string", required: false },
+        },
+    },
+    plugins: [
+        i18n({
+            translations: { /* ... */ },
+            detection: ["session", "header"],
+            userLocaleField: "locale", // Default is "locale"
+        }),
+    ],
+})
+```
+
+### Προσαρμοσμένο callback εντοπισμού \[#custom-detection-callback]
+
+Για προχωρημένες περιπτώσεις, μπορείτε να δώσετε μια δική σας συνάρτηση εντοπισμού του locale:
+
+```ts title="auth.ts"
+i18n({
+    translations: { /* ... */ },
+    detection: ["callback", "header"],
+    getLocale: (ctx) => {
+        // Custom logic: use query param, custom header, etc.
+        if (!ctx.request) return null;
+        const url = new URL(ctx.request.url);
+        return url.searchParams.get("lang");
+    },
+})
+```
+
+Το callback λαμβάνει ολόκληρο το context του endpoint. Πρέπει να επιστρέφει τον κωδικό του locale ή `null`.
+
+### Η γλώσσα της σελίδας \[#the-language-of-the-page]
+
+Η κεφαλίδα `Accept-Language` ενός browser αντιστοιχεί στη ρύθμιση του browser, που συχνά δεν είναι η γλώσσα που επέλεξε ο χρήστης στον ιστότοπό σας. Δώστε στο client plugin τη γλώσσα της σελίδας και θα αποστέλλεται με κάθε αίτημα ως `Accept-Language`, όπου τη διαβάζει η προεπιλεγμένη στρατηγική `"header"`:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { i18nClient } from "@entro314labs/entro-auth-i18n/client";
+
+export const authClient = createAuthClient({
+    plugins: [
+        i18nClient({ locale: () => document.documentElement.lang }),
+    ],
+});
+```
+
+Το `locale` είναι μια ετικέτα ή μια συνάρτηση που επιστρέφει την τρέχουσα ετικέτα. Μια συνάρτηση που δεν επιστρέφει τίποτα αφήνει την κεφαλίδα του browser ως έχει. Οι στρατηγικές που αναφέρονται πριν από το `"header"` στο `detection` εξακολουθούν να έχουν προτεραιότητα.
+
+### Το locale στα email \[#the-locale-in-mail]
+
+Τα email αποστέλλονται από δικά σας callbacks και πρέπει να είναι στη γλώσσα των σφαλμάτων. Το `currentLocale()` επιστρέφει το locale που προσδιόρισε το plugin για το αίτημα που εξυπηρετείται, με τις ίδιες στρατηγικές:
+
+```ts title="auth.ts"
+import { currentLocale, i18n } from "@entro314labs/entro-auth-i18n";
+
+export const auth = entroAuth({
+    plugins: [
+        i18n({ translations: { /* ... */ } }),
+        emailOTP({
+            async sendVerificationOTP({ email, otp }) {
+                await sendCode(email, otp, await currentLocale());
+            },
+        }),
+    ],
+});
+```
+
+Λειτουργεί σε κάθε callback που εκτελεί η βιβλιοθήκη ενώ εξυπηρετεί ένα αίτημα, ό,τι κι αν λαμβάνει αυτό το callback. Εκτός αιτήματος προκαλεί σφάλμα.
+
+## Κωδικοί σφάλματος \[#error-codes]
+
+Το plugin μεταφράζει τα μηνύματα σφάλματος με βάση τους κωδικούς σφάλματος. Όλους τους διαθέσιμους κωδικούς σφάλματος θα τους βρείτε στην [Αναφορά κωδικών σφάλματος](/docs/reference/errors).
+
+Συνήθεις κωδικοί σφάλματος:
+
+| Κωδικός                        | Προεπιλεγμένο μήνυμα         |
+| ------------------------------ | ---------------------------- |
+| `USER_NOT_FOUND`               | User not found               |
+| `INVALID_EMAIL_OR_PASSWORD`    | Invalid email or password    |
+| `INVALID_PASSWORD`             | Invalid password             |
+| `CREDENTIAL_ACCOUNT_NOT_FOUND` | Credential account not found |
+| `EMAIL_NOT_VERIFIED`           | Email not verified           |
+| `SESSION_EXPIRED`              | Session expired              |
+
+## Επιλογές \[#options]
+
+### `translations` \[#translations]
+
+**Τύπος:** `Record<string, Record<string, string>>`
+
+**Υποχρεωτικό:** Ναι
+
+Ένα λεξικό μεταφράσεων με κλειδί τον κωδικό του locale. Κάθε locale περιέχει μια αντιστοίχιση κωδικών σφάλματος σε μεταφρασμένα μηνύματα. Αφού το Entro Auth παρέχει ήδη τα αγγλικά μηνύματα, συνήθως χρειάζεται να δώσετε μεταφράσεις μόνο για τις άλλες γλώσσες.
+
+```ts
+translations: {
+    fr: { USER_NOT_FOUND: "Utilisateur non trouvé" },
+    de: { USER_NOT_FOUND: "Benutzer nicht gefunden" },
+}
+```
+
+### `defaultLocale` \[#defaultlocale]
+
+**Τύπος:** `string`
+
+**Προεπιλογή:** `"en"`
+
+Το locale που χρησιμοποιείται ως εναλλακτικό όταν δεν μπορεί να εντοπιστεί κανένα locale ή όταν το locale που εντοπίστηκε δεν υπάρχει στις μεταφράσεις.
+
+### `detection` \[#detection]
+
+**Τύπος:** `Array<"header" | "cookie" | "session" | "callback">`
+
+**Προεπιλογή:** `["header"]`
+
+Ένας πίνακας με τις στρατηγικές εντοπισμού που θα χρησιμοποιηθούν, κατά σειρά προτεραιότητας. Χρησιμοποιείται η πρώτη στρατηγική που επιστρέφει έγκυρο locale.
+
+### `localeCookie` \[#localecookie]
+
+**Τύπος:** `string`
+
+**Προεπιλογή:** `"locale"`
+
+Το όνομα του cookie που διαβάζεται όταν χρησιμοποιείται η στρατηγική εντοπισμού `"cookie"`.
+
+### `userLocaleField` \[#userlocalefield]
+
+**Τύπος:** `string`
+
+**Προεπιλογή:** `"locale"`
+
+Το όνομα του πεδίου του αντικειμένου χρήστη που αποθηκεύει την προτίμηση locale όταν χρησιμοποιείται η στρατηγική εντοπισμού `"session"`.
+
+### `getLocale` \[#getlocale]
+
+**Τύπος:** `(ctx: GenericEndpointContext) => string | null | Promise<string | null>`
+
+Μια προσαρμοσμένη συνάρτηση για τον εντοπισμό του locale όταν χρησιμοποιείται η στρατηγική εντοπισμού `"callback"`. Λαμβάνει ολόκληρο το context του endpoint. Επιστρέφει τον κωδικό του locale ή `null`.
+
+<Callout type="info">
+  Το `ctx.request` μπορεί να είναι undefined σε κλήσεις εκτός HTTP.
+</Callout>
+
+## Εναλλακτική συμπεριφορά \[#fallback-behavior]
+
+* Αν δεν βρεθεί μετάφραση για έναν συγκεκριμένο κωδικό σφάλματος στο locale που εντοπίστηκε, διατηρείται το ενσωματωμένο αγγλικό μήνυμα.
+* Αν το locale που εντοπίστηκε δεν υπάρχει στο λεξικό μεταφράσεων, το plugin χρησιμοποιεί το `defaultLocale`.
+* Αν καμία στρατηγική δεν εντοπίσει locale, το plugin χρησιμοποιεί το `defaultLocale` (προεπιλογή `"en"`).
+* Οι αποκρίσεις που δεν είναι σφάλματα δεν τροποποιούνται ποτέ από αυτό το plugin.
+* Ένα σφάλμα μεταφράζεται είτε το προκάλεσε το endpoint είτε ένα before hook.
+* Μεταφράζεται επίσης ένα αίτημα που απορρίπτεται πριν φτάσει σε endpoint, από τον rate limiter (`TOO_MANY_REQUESTS`) ή από τον έλεγχο origin. Για αυτό δεν εκτελέστηκε κανένα endpoint, οπότε μόνο οι στρατηγικές `header` και `cookie` μπορούν να υποδείξουν τη γλώσσα: οι `session` και `callback` παραλείπονται, και χρησιμοποιείται το προεπιλεγμένο locale όταν καμία από τις άλλες δύο δεν έχει ρυθμιστεί ή δεν βρίσκει αντιστοίχιση.

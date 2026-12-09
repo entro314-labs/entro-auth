@@ -287,6 +287,46 @@ permission names) stay in English, because the provider's own UI is in English.
 Error-code pages keep the error code as their title (`state_mismatch`); the error messages quoted on them
 ("verification not found") stay in English, since they are the strings readers search for in their logs.
 
+### Terms from the plugin pages (A to L)
+
+Plugins from account events to last login method, the API key pages and the plugins index. Third-party billing pages
+keep the vendor's product and plan names in English.
+
+| English                          | Greek (el)                                  | Polish (pl)                         |
+| -------------------------------- | ------------------------------------------- | ----------------------------------- |
+| subscription                     | συνδρομή                                    | subskrypcja                         |
+| trial / free trial               | δοκιμαστική περίοδος                        | okres próbny                        |
+| customer (billing)               | πελάτης                                     | klient                              |
+| customer portal / billing portal | πύλη πελατών / πύλη χρέωσης                 | portal klienta                      |
+| checkout                         | checkout (EN)                               | checkout                            |
+| invoice                          | τιμολόγιο                                   | faktura                             |
+| billing / billing period         | χρέωση / περίοδος χρέωσης                   | rozliczenia / okres rozliczeniowy   |
+| seats                            | θέσεις (seats)                              | miejsca (seats)                     |
+| grace period                     | περίοδος χάριτος                            | okres karencji                      |
+| Merchant of Record               | Merchant of Record (EN)                     | Merchant of Record (EN)             |
+| device code / user code          | κωδικός συσκευής / κωδικός χρήστη           | kod urządzenia / kod użytkownika    |
+| poll / polling                   | polling (EN)                                | odpytywanie / odpytuj               |
+| delivery mode (CIBA)             | τρόπος παράδοσης (delivery mode)            | tryb dostarczania                   |
+| actor (token exchange)           | ο actor (EN)                                | aktor                               |
+| redeem (a code or request)       | εξαργύρωση                                  | wymienić (na tokeny)                |
+| discovery / discovery document   | discovery (EN) / έγγραφο discovery          | discovery / dokument discovery      |
+| metadata / metadata document     | μεταδεδομένα / έγγραφο μεταδεδομένων        | metadane / dokument metadanych      |
+| capability (Agent Auth)          | δυνατότητα (capability)                     | uprawnienie (capability)            |
+| ban / unban                      | αποκλεισμός / άρση αποκλεισμού              | blokowanie / odblokowywanie         |
+| pagination                       | σελιδοποίηση                                | paginacja                           |
+| key pair                         | ζεύγος κλειδιών                             | para kluczy                         |
+| prefix                           | πρόθεμα (prefix)                            | prefiks                             |
+| fallback (to the database)       | εφεδρεία                                    | zachowanie awaryjne                 |
+| rolling / sliding window         | κυλιόμενο παράθυρο                          | okno kroczące                       |
+| storage mode                     | τρόπος αποθήκευσης                          | tryb przechowywania                 |
+| breaking change                  | αλλαγή που σπάει τη συμβατότητα             | zmiana niezgodna wstecz             |
+| bound (session, cookie, key)     | δεμένη / δεμένο                             | powiązana / powiązany               |
+| replay protection                | προστασία από επιθέσεις επανάληψης (replay) | ochrona przed powtórzeniem (replay) |
+| session token                    | session token (EN)                          | token sesji                         |
+
+The `<Tabs items>` and `<Tab value>` strings stay in English on these pages, as on the pages translated before them;
+`<Card title>`, `<Accordion title>`, `<Step title>` and APIMethod `note` texts are translated.
+
 ## Checks before committing
 
 From `docs/`:
