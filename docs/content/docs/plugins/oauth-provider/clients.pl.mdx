@@ -1,0 +1,523 @@
+---
+icon: pluginsOAuthProviderClients
+sidebarTitle: "Klienty"
+title: Klienty i rejestracja
+description: Rejestruj klienty OAuth, zarządzaj nimi i uwierzytelniaj je, ręcznie lub dynamicznie.
+---
+
+Klient OAuth to aplikacja, która loguje użytkowników przez twojego dostawcę albo wywołuje twoje API. Klienty możesz tworzyć sam, pozwolić na to zalogowanym użytkownikom albo pozwolić klientom rejestrować się samodzielnie.
+
+## Typy klientów \[#client-types]
+
+Dwie właściwości klienta są od siebie niezależne:
+
+* **Publiczny lub poufny** ([RFC 6749 §2.1](https://datatracker.ietf.org/doc/html/rfc6749#section-2.1)). Dla klienta publicznego ustaw `token_endpoint_auth_method` na `"none"`. Dla klienta poufnego użyj `client_secret_basic`, `client_secret_post` lub [`private_key_jwt`](#private-key-jwt).
+* **`application_type`** ([OIDC Registration §2](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata)). `web` lub `native`. Określa wyłącznie, jakie [redirect URI](#redirect-uri-forms) klient może zarejestrować. Domyślnie `web`. Przy rejestracji dynamicznej wartość domyślną ustawia [`clientRegistrationDefaultApplicationType`](#dynamic-client-registration). Wartość `"infer"` wybiera `web` lub `native` na podstawie redirect URI. Dokument [CIMD](/docs/plugins/cimd), który jej nie podaje, może zarejestrować redirect URI w każdej formie dopuszczalnej dla klientów webowych i natywnych.
+
+Klient natywny może być poufny, a klient webowy publiczny. Sekret dostarczony w aplikacji mobilnej, desktopowej lub jednostronicowej da się wydobyć, więc taką aplikację zarejestruj jako klienta publicznego ([RFC 8252 §8.5](https://datatracker.ietf.org/doc/html/rfc8252#section-8.5)). Klienta poufnego używaj tylko wtedy, gdy sekret pozostaje na serwerze, którym sam zarządzasz.
+
+## Zarządzanie klientami \[#manage-clients]
+
+Aby utworzyć klienta należącego do zalogowanego użytkownika albo do organizacji zwracanej przez [`clientReference`](#organizations), wyślij metadane klienta zgodne z [RFC 7591 §2](https://datatracker.ietf.org/doc/html/rfc7591#section-2).
+
+<APIMethod path="/oauth2/create-client" method="POST" requireSession>
+  ```ts
+  type createOAuthClient = {
+    /**
+     * Redirect URIs for the authorization code flow.
+     */
+    redirect_uris?: string[] = ["https://client.example.com/callback"]
+    /**
+     * Display name shown on the consent screen.
+     */
+    client_name?: string = "My Client"
+    /**
+     * How the client authenticates at the token endpoint. Use `"none"` for a public client.
+     */
+    token_endpoint_auth_method?: "none" | "client_secret_basic" | "client_secret_post" | "private_key_jwt" = "client_secret_basic"
+    /**
+     * Controls redirect URI validation.
+     */
+    application_type?: "web" | "native" = "web"
+    /**
+     * Space-separated scopes the client may request. When omitted, the client may request every scope the server defines.
+     */
+    scope?: string
+  }
+  ```
+</APIMethod>
+
+Klient, który używa `client_secret_basic` lub `client_secret_post`, otrzymuje swój `client_secret` wyłącznie w tej odpowiedzi, więc od razu go zapisz. Klienty, które używają innej metody, takiej jak `none` lub `private_key_jwt`, otrzymują tylko `client_id`.
+
+Bez `grant_types` klient otrzymuje grant `authorization_code`, który wymaga `redirect_uris`. Klient, który używa wyłącznie innego grantu, takiego jak `client_credentials`, może pominąć `redirect_uris`.
+
+Większość pozostałych endpointów klienta przyjmuje `client_id`. Każdy z nich wymaga sesji, a wyjątki zaznacza tabela:
+
+| Metoda serwera                 | Ścieżka                          | Metoda  | Przeznaczenie                                                    |
+| ------------------------------ | -------------------------------- | ------- | ---------------------------------------------------------------- |
+| `getOAuthClient`               | `/oauth2/get-client`             | `GET`   | Odczytuje klienta należącego do użytkownika lub organizacji.     |
+| `getOAuthClientPublic`         | `/oauth2/public-client`          | `GET`   | Odczytuje pola publiczne do wyświetlenia na stronie zgody.       |
+| `getOAuthClientPublicPrelogin` | `/oauth2/public-client-prelogin` | `POST`  | To samo na stronie logowania. Nie wymaga sesji. Zobacz niżej.    |
+| `getOAuthClients`              | `/oauth2/get-clients`            | `GET`   | Zwraca listę klientów należących do użytkownika lub organizacji. |
+| `updateOAuthClient`            | `/oauth2/update-client`          | `POST`  | Aktualizuje klienta przez `{ client_id, update }`.               |
+| `adminUpdateOAuthClient`       | `/admin/oauth2/update-client`    | `PATCH` | Tylko na serwerze. Aktualizuje też pola zastrzeżone.             |
+| `rotateClientSecret`           | `/oauth2/client/rotate-secret`   | `POST`  | Wystawia nowy sekret. Stary od razu przestaje działać.           |
+| `deleteOAuthClient`            | `/oauth2/delete-client`          | `POST`  | Usuwa klienta.                                                   |
+
+Po utworzeniu klienta nie możesz zmienić `token_endpoint_auth_method`, a aktualizacja nie może ustawić sekretu. Aby wycofać sekret, wykonaj jego rotację przez `rotateClientSecret`. Nowy sekret zachowuje `client_secret_expires_at` klienta.
+
+Aktualizacja przyjmuje pola z żądania utworzenia klienta, z wyjątkiem `jwks`, `jwks_uri` i `subject_type`. Te pola, podobnie jak każde inne, którego nie akceptuje, pomija bez zwracania błędu. Tylko `adminUpdateOAuthClient` może zmienić `dpop_bound_access_tokens` i `require_pushed_authorization_requests`. Aby pozwolić klientowi samodzielnie wymienić osadzone (inline) `jwks`, zobacz [Rotacja kluczy klienta](#rotating-client-keys). Pominięte pola zachowują bieżące wartości, z jednym wyjątkiem: aktualizacja, która usuwa `client_credentials` z `grant_types`, czyści też `client_credentials_scopes`. Ponowne dodanie grantu ich nie przywraca, więc ustaw je jeszcze raz przez `adminUpdateOAuthClient`. Aby usunąć URI wylogowania, wyślij `null` w `backchannel_logout_uri` lub `frontchannel_logout_uri`. Entro Auth czyści wtedy też odpowiadającą flagę `backchannel_logout_session_required` lub `frontchannel_logout_session_required`, a klient przestaje otrzymywać powiadomienia o wylogowaniu przez [back-channel](/docs/plugins/oauth-provider/openid-connect#back-channel-logout) lub [front-channel](/docs/plugins/oauth-provider/openid-connect#front-channel-logout).
+
+Aby odczytać pola publiczne klienta na stronie logowania, ustaw `allowPublicClientPrelogin: true`, co włącza `getOAuthClientPublicPrelogin`. Metoda wymaga ważnego, podpisanego `oauth_query`, a `client_id` musi odpowiadać klientowi z tego zapytania; żądanie dotyczące innego klienta otrzymuje `401`. Podpisane zapytanie może uzyskać każdy, kto rozpocznie żądanie autoryzacji, więc pola publiczne klienta, w tym `contacts`, może bez konta odczytać każdy, kto zna jego `client_id` i zarejestrowany redirect URI.
+
+### Pola zastrzeżone \[#restricted-fields]
+
+Tylko działające wyłącznie na serwerze metody `adminCreateOAuthClient` i `adminUpdateOAuthClient` mogą ustawiać te pola:
+
+* `skip_consent`: pomija ekran zgody. Używaj go dla [zaufanych klientów](#trusted-clients).
+* `enable_end_session`: pozwala klientowi [zakończyć sesję użytkownika](/docs/plugins/oauth-provider/openid-connect#rp-initiated-logout). Aby zezwolić na to klientom rejestrowanym dynamicznie, zobacz [Zarejestrowane klienty](/docs/plugins/oauth-provider/openid-connect#registered-clients).
+* `require_pkce`: tylko przy tworzeniu. Ustaw `false`, aby pozwolić klientowi poufnemu pominąć [PKCE](/docs/plugins/oauth-provider/tokens#pkce). Usuwa to ochronę przed przechwyconymi i wstrzykniętymi kodami autoryzacji. Zachowaj wartość domyślną, `true`.
+* `client_credentials_scopes`: zobacz [Zakresy dla client credentials](#client-credentials-scopes). Chroniona rejestracja dynamiczna może je też ustawić przez `validateInitialAccessToken`.
+* `resources`: tylko przy tworzeniu. Wiąże klienta z [zasobami](/docs/plugins/oauth-provider/tokens#resources). Gdy ustawiono `resourcePrivileges`, musi ono zatwierdzić akcję `link` dla każdego z nich.
+* `client_secret_expires_at`: moment wygaśnięcia sekretu klienta poufnego, jako sekundy Unix albo okres liczony od teraz, np. `"90d"`. `0`, wartość domyślna, oznacza, że sekret nigdy nie wygasa. Ustaw późniejszy czas, aby przedłużyć ważność, albo `0`, aby usunąć wygaśnięcie. Po tym czasie endpointy tokenu, introspekcji i unieważniania odrzucają sekret z błędem `invalid_client`.
+* `disabled`: tylko przy aktualizacji. Wstrzymuje klienta.
+* `metadata`: dane dołączone do klienta. Endpointy publiczne ich nie zwracają, ale może je odczytać właściciel klienta, a także członkowie [organizacji, która jest jego właścicielem](#an-organization-owns-the-client). Nie przechowuj tu sekretów. Trafiają tu też pola deklarowane przez rozszerzenia, takie jak `backchannel_token_delivery_mode` z [CIBA (Client-Initiated Backchannel Authentication)](/docs/plugins/ciba). Wartość `metadata` w `adminUpdateOAuthClient` zastępuje cały zapisany obiekt, łącznie z tymi polami. Uwzględnij każdy klucz, który chcesz zachować. Zobacz [Metadane rejestracji klienta](/docs/plugins/oauth-provider/reference#client-registration-metadata).
+
+Obie metody:
+
+* wymagają sesji zalogowanego użytkownika, której nagłówki przekazujesz
+* uruchamiają [`clientPrivileges`](#client-crud-privileges)
+* nie sprawdzają, czy użytkownik jest administratorem
+
+Wywołuj je więc tylko z kodu serwera, do którego mają dostęp wyłącznie administratorzy. Gdy przeglądarka wywołuje ten kod z plikiem cookie sesji, najpierw [sprawdź nagłówek `Origin` żądania](/docs/reference/security#csrf-protection). `adminUpdateOAuthClient` wymaga też, aby użytkownik był właścicielem klienta, z wyjątkami opisanymi w sekcji [Uprawnienia CRUD do klientów](#client-crud-privileges).
+
+Aktualizacja administracyjna przyjmuje zmiany w `update`:
+
+```ts title="admin-update-oauth.ts"
+await auth.api.adminUpdateOAuthClient({
+  headers: request.headers,
+  body: {
+    client_id: "client-id",
+    update: {
+      skip_consent: true, // [!code highlight]
+      enable_end_session: true, // [!code highlight]
+    },
+  },
+});
+```
+
+Aby wstrzymać klienta bez usuwania go, ustaw `disabled: true`, a aby go wznowić, ustaw `false`. Wyłączony klient nie może uzyskać nowych tokenów, a introspekcja zgłasza jego istniejące tokeny jako nieaktywne. Token dostępu JWT pozostaje ważny do wygaśnięcia. Jeśli twój serwer zasobów (resource server) weryfikuje tokeny JWT lokalnie i potrzebuje natychmiastowego odcięcia, musi sam sprawdzać stan klienta.
+
+### Zakresy dla client credentials \[#client-credentials-scopes]
+
+Klient nie może używać grantu `client_credentials`, dopóki na to nie zezwolisz, a jego `scope` nie dotyczy tego grantu. Aby na to zezwolić:
+
+1. Zdefiniuj [`clientPrivileges`](#client-crud-privileges) tak, aby zatwierdzało akcję `configure-client-credentials-scopes`.
+2. Ustaw niepuste `client_credentials_scopes` przez `adminCreateOAuthClient` lub `adminUpdateOAuthClient`. Klient musi być poufny i mieć `client_credentials` w `grant_types`. Każdy zakres musi należeć do `scopes` i nie może być `openid`, `profile`, `email` ani `offline_access`.
+
+Żądanie tokenu może prosić o dowolne z tych zakresów. Gdy pomija `scope`, otrzymuje je wszystkie.
+
+Poza metodami administracyjnymi tę listę można ustawić tylko przez chronioną rejestrację dynamiczną: [`validateInitialAccessToken`](#dynamic-client-registration) może ją zwrócić dla akceptowanego tokenu. Zobacz [Rejestrowanie agentów i urządzeń](#enrolling-agents-and-devices). W pozostałych przypadkach rejestracja dynamiczna, CIMD i `createOAuthClient` mogą zadeklarować grant, ale nie mogą ustawić tej listy.
+
+## Dynamiczna rejestracja klientów \[#dynamic-client-registration]
+
+Aby pozwolić klientom rejestrować się samodzielnie, ustaw `allowDynamicClientRegistration`. Entro Auth przyjmuje wtedy rejestracje pod `POST /oauth2/register` ([RFC 7591 §3](https://datatracker.ietf.org/doc/html/rfc7591#section-3)). Domyślnie wywołujący potrzebuje sesji i uprawnienia `create`.
+
+```ts title="auth.ts"
+oauthProvider({
+  allowDynamicClientRegistration: true, // [!code highlight]
+})
+```
+
+Aby pozwolić klientom rejestrować się także bez logowania, ustaw `allowUnauthenticatedClientRegistration: true` obok `allowDynamicClientRegistration`. Klienta może wtedy zarejestrować każdy w internecie:
+
+* Rejestrujący wybiera nazwę, logo i redirect URI klienta.
+* Klient [nie ma właściciela](#an-organization-owns-the-client), więc nikt nie może nim zarządzać przez endpointy klienta.
+* Klient nie może używać `client_credentials`.
+
+Preferuj CIMD lub początkowe tokeny dostępu (initial access tokens). Jeśli włączasz otwartą rejestrację, nie wyłączaj [limitu żądań (rate limit)](/docs/concepts/rate-limit).
+
+Aby zarejestrować klienta z aplikacji klienckiej, wywołaj `authClient.oauth2.register({ client_name, redirect_uris })`. Odpowiedź zawiera nowy `client_id`. Klient, który używa `client_secret_basic` lub `client_secret_post`, otrzymuje też swój `client_secret`. Zawiera go tylko ta odpowiedź, więc od razu go zapisz.
+
+<Callout type="info">
+  Dla klientów publicznych, które nie są rejestrowane z wyprzedzeniem, takich jak klienty MCP, preferuj [Client ID Metadata Documents](/docs/plugins/cimd). Klient udostępnia swoje metadane pod adresem HTTPS, a ten adres jest jego `client_id`.
+</Callout>
+
+Aby pozwolić oprogramowaniu rejestrować się bez sesji użytkownika, zdefiniuj `validateInitialAccessToken`. Funkcja otrzymuje `initialAccessToken` (token z `Authorization: Bearer <token>`), `headers` żądania i żądane `clientMetadata`. Zwróć `false`, aby odrzucić żądanie z błędem 401 `invalid_token`, albo obiekt, aby je zaakceptować. Obiekt może zawierać:
+
+* `referenceId`: ustawia właściciela, np. ID organizacji. Bez niego klient [nie ma właściciela](#an-organization-owns-the-client).
+* `clientCredentialsScopes`: pozwala klientowi używać grantu `client_credentials`. Klient rejestruje się z tą listą jako swoimi [zakresami dla client credentials](#client-credentials-scopes), tak jakby przypisał je administrator. Zwracaj tylko zakresy zatwierdzone przez wystawcę tokenu, bo token jest jedynym zapisem tego zatwierdzenia.
+
+Rejestracja z `clientCredentialsScopes` kończy się błędem, chyba że:
+
+* klient rejestruje grant `client_credentials` z poufną metodą uwierzytelniania oraz
+* każdy zakres jest oferowany przez dostawcę i nie jest zakresem delegowanym przez użytkownika (`openid`, `profile`, `email` lub `offline_access`).
+
+Samo żądanie rejestracji nigdy nie może ustawić tych zakresów. Dopóki callback nie jest zdefiniowany, token Bearer wysłany do `/oauth2/register` jest odrzucany.
+
+Pamiętaj:
+
+* Porównuj token w stałym czasie.
+* Traktuj `clientMetadata` jako niezaufane: deklaruje je sam klient i nie są jeszcze w pełni zwalidowane.
+* Te tokeny wystawiasz i unieważniasz w swojej aplikacji ([RFC 7591 §3](https://datatracker.ietf.org/doc/html/rfc7591#section-3)).
+* Z wtyczką [Bearer](/docs/plugins/bearer) wartość Bearer, która odpowiada sesji, jest traktowana jak ta sesja, a nie jak początkowy token dostępu.
+
+Opcje rejestracji:
+
+| Opcja                                      | Domyślnie | Działanie                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clientRegistrationDefaultScopes`          | `scopes`  | Zakresy, o które może prosić każdy zarejestrowany klient. Zawęża też zakresy, które otrzymuje żądanie autoryzacji bez `scope`, do tych z tej listy.                                                                                                                                                                                                                                               |
+| `clientRegistrationAllowedScopes`          | brak      | Dodatkowe zakresy dodawane do domyślnych.                                                                                                                                                                                                                                                                                                                                                         |
+| `clientRegistrationClientSecretExpiration` | nigdy     | Wartość `client_secret_expires_at` zwracana dynamicznie zarejestrowanym klientom, które otrzymują sekret. Ciąg znaków, np. `"30d"`, oznacza okres od rejestracji. Liczba (sekundy Unix) lub `Date` oznacza stały moment. Po tym czasie sekret jest odrzucany z błędem `invalid_client`, więc klient musi zarejestrować się ponownie, chyba że przedłużysz ważność przez `adminUpdateOAuthClient`. |
+| `clientRegistrationRequirePKCE`            | `true`    | Ustaw `false`, aby pozwolić zarejestrowanym klientom poufnym pominąć PKCE, co usuwa ochronę przed przechwyconymi i wstrzykniętymi kodami. Klienty publiczne **zawsze** wymagają PKCE.                                                                                                                                                                                                             |
+| `clientRegistrationDefaultApplicationType` | `"web"`   | `application_type` dla rejestracji, która go nie podaje: `"web"`, `"native"` lub `"infer"` (native, gdy którykolwiek redirect URI używa własnego schematu lub `http` loopback).                                                                                                                                                                                                                   |
+
+Rejestracje dynamiczne i CIMD zapisują w każdym kliencie cały zestaw zakresów domyślnych i dozwolonych. `scope` w żądaniu rejestracji jest tylko sprawdzany względem tego zestawu, a nie zapisywany. Domyślnie jest to `scopes`, czyli każdy zakres zdefiniowany przez twój serwer. Gdy włączasz otwartą rejestrację, ustaw `clientRegistrationDefaultScopes` na najmniejszy zestaw, którego te klienty potrzebują.
+
+Z `requireOpenId: true` żądanie autoryzacji bez `scope` kończy się błędem `invalid_scope`. W przeciwnym razie klient, który pomija `scope`, otrzymuje tylko te ze swoich zakresów, które są też w `clientRegistrationDefaultScopes`, a nie cały zapisany zestaw. Bez tej opcji otrzymuje cały zapisany zestaw. Zobacz [Żądania bez `scope`](/docs/plugins/oauth-provider/tokens#requests-that-omit-scope).
+
+Rejestracja zachowuje tylko te z żądanych `grant_types`, które obsługuje serwer, i zwraca to, co zarejestrowała ([RFC 7591 §3.2.1](https://datatracker.ietf.org/doc/html/rfc7591#section-3.2.1)). `createOAuthClient` i `adminCreateOAuthClient` zamiast tego odrzucają nieobsługiwany grant. Rejestracja bez żadnego obsługiwanego grantu kończy się błędem `invalid_client_metadata`. Aby to naprawić, rejestrujący prosi o grant wymieniony w metadanych `grant_types_supported` dostawcy albo ty dodajesz ten grant do `grantTypes`. `sector_identifier_uri` nie jest obsługiwane.
+
+### Zasoby dla zarejestrowanych klientów \[#resources-for-registered-clients]
+
+Domyślnie rejestracja nie może prosić o [zasoby](/docs/plugins/oauth-provider/tokens#resources). Aby pozwolić na to zarejestrowanym klientom, użyj tych opcji:
+
+* `clientRegistrationDefaultResources` wiąże każdego nowego klienta z tymi zasobami, także klienty CIMD i tworzone przez administratora, bez sprawdzania `resourcePrivileges`.
+* `clientRegistrationAllowedResources` wymienia dodatkowe zasoby, o które może prosić rejestracja.
+
+Każda wartość musi też należeć do `resources`. Żądany zasób spoza obu list albo zasób nieistniejący lub wyłączony kończy się błędem `invalid_target`. Jego `error_description` podaje nazwę zasobu i wskazuje, który z tych przypadków zachodzi. Odpowiedź zawiera listę powiązanych `resources`.
+
+```ts title="auth.ts"
+oauthProvider({
+  resources: ["https://api.example.com/default", "https://api.example.com/optional"],
+  clientRegistrationDefaultResources: ["https://api.example.com/default"], // [!code highlight]
+  clientRegistrationAllowedResources: ["https://api.example.com/optional"], // [!code highlight]
+})
+```
+
+### Rejestrowanie agentów i urządzeń \[#enrolling-agents-and-devices]
+
+Użyj tego, gdy twoje oprogramowanie działa poza twoją usługą i musi samodzielnie wywoływać twoje API w imieniu organizacji. Przykłady to agent synchronizacji lub monitorowania na serwerze firmy, która z niego korzysta, wtyczka na platformie self-hosted albo ekran digital signage. Każda instalacja dostaje własnego klienta, należącego do organizacji, i nikt nie kopiuje sekretu:
+
+1. Instalacja rozpoczyna [autoryzację urządzenia](/docs/plugins/oauth-provider/tokens#device-code-grant) i wyświetla kod użytkownika.
+2. Administrator organizacji zatwierdza ją na twojej stronie zgody po wybraniu organizacji na twojej [stronie po zalogowaniu](/docs/plugins/oauth-provider/sign-in-flow#post-login-screen).
+3. Instalacja otrzymuje krótkotrwały token rejestracyjny i używa go jako początkowego tokenu dostępu, aby zarejestrować własnego klienta.
+4. Od tej pory klient używa `client_credentials`, nawet jeśli administrator opuści organizację.
+
+Zatwierdzenie tworzy dane uwierzytelniające, które działają w imieniu całej organizacji i przetrwają odejście zatwierdzającego. Wyłudzone zatwierdzenie lub skradziony klucz kosztuje więc więcej niż skradziony token użytkownika. Nie używaj tego przepływu dla:
+
+* Narzędzia, które każda osoba uruchamia dla siebie. Użyj bezpośrednio grantu device code.
+* Aplikacji, która obsługuje kilka organizacji. Zarejestruj jednego klienta.
+* Agentów AI działających w imieniu użytkowników. Przekaż im własne tokeny każdego użytkownika.
+* Maszyn, które uruchamiają niezaufany kod, takich jak runnery CI, ani urządzeń w miejscach publicznych, takich jak terminale płatnicze.
+* Zakresów o wysokiej wartości, takich jak dostęp administracyjny lub do płatności. Zamiast tego niech administrator wystawi początkowy token dostępu w twojej aplikacji.
+
+Dodaj `oauthDeviceAuthorization({ expiresIn: "5min" })` i [stronę po zalogowaniu](/docs/plugins/oauth-provider/sign-in-flow#post-login-screen), której `consentReferenceId` zwraca wybraną organizację. Następnie skonfiguruj dostawcę:
+
+```ts title="auth.ts"
+const registrationResource = "https://auth.example.com/connector-registration";
+
+oauthProvider({
+  allowDynamicClientRegistration: true,
+  scopes: ["openid", "connector:register", "invoices:write"],
+  // Registration tokens only work here and expire after 5 minutes
+  resources: [{
+    identifier: registrationResource,
+    allowedScopes: ["connector:register", "invoices:write"],
+    accessTokenTtl: 300,
+  }],
+  // Deleting a client does not invalidate tokens it already holds
+  m2mAccessTokenExpiresIn: 600,
+  validateInitialAccessToken: async ({ initialAccessToken }) => {
+    // Your own helpers: verify the token, use it once, recheck the admin
+    const token = await verifyRegistrationToken(initialAccessToken);
+    if (!token || !(await markRegistrationTokenUsed(token.jti))) return false;
+    if (!(await isOrganizationAdmin(token.sub, token.reference_id))) return false;
+    return {
+      referenceId: token.reference_id, // [!code highlight]
+      // Only machine scopes the administrator approved
+      clientCredentialsScopes: token.scopes.filter((scope) => scope === "invoices:write"), // [!code highlight]
+    };
+  },
+})
+```
+
+`verifyRegistrationToken` weryfikuje token dostępu jako JWT względem `auth.api.getJwks()`, z `issuer` twojej wtyczki JWT i `registrationResource` jako odbiorcą (audience). Sprawdza też, czy `azp` to klient instalatora i czy `scope` zawiera `connector:register`.
+
+Utwórz jednego publicznego klienta instalatora przez [`adminCreateOAuthClient`](#restricted-fields) i udostępnij jego `client_id` każdej instalacji. Nadaj mu:
+
+* `token_endpoint_auth_method: "none"`
+* grant `urn:ietf:params:oauth:grant-type:device_code`
+* `scope: "connector:register invoices:write"`
+* `resources: [registrationResource]`. Bez powiązania z zasobem żądania kodu urządzenia kończą się błędem `invalid_target`.
+
+Instalacja prosi o kod urządzenia z tym `client_id`, `scope: "connector:register invoices:write"` i `resource: registrationResource`. Prośba o zakresy maszynowe już na tym etapie pozwala administratorowi je zobaczyć. Instalacja wyświetla kod i odpytuje endpoint tokenu. Następnie rejestruje się z:
+
+* tokenem jako `Authorization: Bearer`
+* `token_endpoint_auth_method: "private_key_jwt"` i swoim kluczem publicznym w `jwks`
+* `grant_types: ["client_credentials"]`
+
+Klucz prywatny przechowuj w magazynie kluczy platformy.
+
+Zachowaj te zabezpieczenia:
+
+* **Powiedz, co robi zatwierdzenie.** Twoja strona zgody musi informować, że zatwierdzenie tworzy dane uwierzytelniające, które działają w imieniu organizacji z wymienionymi zakresami i nadal działają po odejściu zatwierdzającego.
+* **Tylko zatwierdzone zakresy.** Zakresy maszynowe bierz z `scope` tokenu, nigdy z żądania rejestracji.
+* **Jednorazowe użycie.** Odrzucaj token rejestracyjny, którego `jti` został już użyty.
+* **Ponownie sprawdź administratora.** Jego rola może się zmienić między zatwierdzeniem a rejestracją.
+* **Powiadom organizację.** Informuj jej administratorów o każdej nowej rejestracji i zapisuj, kto ją zatwierdził (`sub` tokenu).
+* **Phishing kodów urządzeń.** Wszystkie instalacje współdzielą klienta instalatora, więc każdy może rozpocząć przepływ i wysłać administratorowi jego kod ([RFC 8628 §5.4](https://datatracker.ietf.org/doc/html/rfc8628#section-5.4)). Wyświetlaj kod użytkownika na stronie zgody i poinstruuj administratorów, aby zatwierdzali tylko kod wyświetlony przez ich własną instalację.
+* **Skopiowane instalacje.** Kopia, np. klon bazy danych instalacji w środowisku staging, zawiera klucz pierwotnego klienta. Spraw, aby kopia go odrzuciła i zarejestrowała się ponownie.
+
+### Formy redirect URI \[#redirect-uri-forms]
+
+`application_type` określa, jakie redirect URI klient może zarejestrować ([OIDC Registration §2](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata), [RFC 8252 §7](https://datatracker.ietf.org/doc/html/rfc8252#section-7)):
+
+| Forma                                                                                                                     | Przykład                           | `web` | `native` |
+| ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ----- | -------- |
+| HTTPS na hoście innym niż loopback                                                                                        | `https://app.example.com/callback` | Tak   | Tak      |
+| HTTP loopback, dowolny port ([RFC 8252 §7.3](https://datatracker.ietf.org/doc/html/rfc8252#section-7.3))                  | `http://127.0.0.1:8787/callback`   | Nie   | Tak      |
+| Prywatny schemat w odwróconej notacji domeny ([RFC 8252 §7.1](https://datatracker.ietf.org/doc/html/rfc8252#section-7.1)) | `com.example.app:/callback`        | Nie   | Tak      |
+| Własny schemat z hostem i ścieżką                                                                                         | `myapp://example.app/callback`     | Nie   | Tak      |
+
+URI HTTP loopback musi używać dokładnie `localhost`, `127.0.0.1` lub `[::1]`, więc zapisy takie jak `127.1` są odrzucane. Odrzucane są też HTTPS na adresie loopback i HTTP na każdym innym hoście. Aby akceptować HTTP na innych hostach albo HTTP loopback dla klientów `web`, zobacz [Redirect URI z HTTP](#http-redirect-uris). Entro Auth odrzuca też fragmenty, dane uwierzytelniające, źle sformułowane URI i zarezerwowane schematy, takie jak `javascript:` i `file:`.
+
+<Callout type="warn">
+  [RFC 8252 §8.4](https://datatracker.ietf.org/doc/html/rfc8252#section-8.4) nakazuje odrzucać prywatne schematy bez kropki, ale Entro Auth je akceptuje ze względu na zgodność z aplikacjami natywnymi. Inna aplikacja może przejąć taki schemat i otrzymać kod, więc dla tych klientów nie wyłączaj PKCE.
+</Callout>
+
+## Własna walidacja redirect URI \[#custom-redirect-uri-validation]
+
+Żądany redirect URI musi dokładnie odpowiadać zarejestrowanemu. Dokładne dopasowanie nie pozwala atakującemu przekierować kodu autoryzacji na URI, którego klient nie zarejestrował. Jedynym wyjątkiem jest port w URI loopback klienta natywnego. Na przykład zarejestrowany `http://127.0.0.1:8787/callback` pasuje też do `http://127.0.0.1:51234/callback`, ale `http://localhost:51234/callback` już nie.
+
+Aby zmienić, które URI są akceptowane, ustaw `validateRedirectUri`. Funkcja otrzymuje żądany URI, zarejestrowane URI klienta oraz `defaultResult` z wbudowanego dopasowania. Zwraca `true`, aby zaakceptować URI. Jej wynik zastępuje wbudowane dopasowanie, więc dla URI, których nie obsługujesz, zwracaj `defaultResult`:
+
+```ts title="auth.ts"
+oauthProvider({
+  validateRedirectUri: (uri, registeredUris, defaultResult) => {
+    if (defaultResult) return true;
+    if (!registeredUris.includes("https://app.example.com/api/auth/callback")) return false;
+    try {
+      const url = new URL(uri);
+      return url.protocol === "https:" && url.port === "" && url.search === "" &&
+        url.hostname.endsWith(".preview.example.com") &&
+        url.pathname === "/api/auth/callback";
+    } catch {
+      return false;
+    }
+  },
+})
+```
+
+Zanim callback zostanie wywołany, Entro Auth odrzuca jedynie źle sformułowane URI, dane uwierzytelniające, fragmenty, niebezpieczne schematy, takie jak `javascript:`, oraz HTTP na hostach innych niż loopback, chyba że akceptuje je [`allowInsecureRedirectUri`](#http-redirect-uris). Reguły [form redirect URI](#redirect-uri-forms) nie dotyczą URI zaakceptowanych przez callback. Callback działa dla każdego klienta. Zwrócenie `false` lub rzucenie wyjątku odrzuca URI i kieruje wczesne błędy autoryzacji na stronę błędu serwera zamiast do klienta.
+
+<Callout type="warn">
+  Akceptowanie dodatkowych URI łagodzi dokładne dopasowanie wymagane przez [RFC 9700 §2.1](https://datatracker.ietf.org/doc/html/rfc9700#section-2.1). Akceptuj tylko hosty, które kontrolujesz i na których niezaufane osoby nie mogą niczego wdrożyć, oraz ustal na sztywno schemat, sufiks hosta, port, ścieżkę i query. Jeśli niezaufane klienty mogą rejestrować dowolne URI, dopasowanie w `registeredUris` nie dowodzi, o którego klienta chodzi.
+</Callout>
+
+Przy [identyfikatorach podmiotu pairwise](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers) URI zaakceptowany przez callback nie zmienia sektora klienta, który wynika z jego zarejestrowanych redirect URI. Klient otrzymuje dla danego użytkownika ten sam `sub` niezależnie od tego, którego zaakceptowanego URI użyje.
+
+## Redirect URI z HTTP \[#http-redirect-uris]
+
+Domyślnie redirect URI i adresy przekierowania po wylogowaniu (post-logout redirect URI) z `http` są akceptowane tylko na hostach loopback, a klienty `web` w ogóle nie mogą używać hostów loopback. Wdrożenie udostępniane przez zwykły HTTP w sieci prywatnej, np. `http://192.168.1.50:8000` lub `http://app.homelab.lan`, nie może zarejestrować swoich adresów callback. Nie może tego zrobić również klient `web` na `localhost` podczas developmentu.
+
+Aby je akceptować, ustaw `allowInsecureRedirectUri`. Gdy domyślna polityka odrzuca URI `http`, funkcja otrzymuje sparsowany obiekt `URL` i zwraca `true`, aby go zaakceptować. Każda inna wartość lub rzucony wyjątek pozostawia URI odrzucony:
+
+```ts title="auth.ts"
+oauthProvider({
+  allowInsecureRedirectUri: (url) => url.origin === "http://192.168.1.50:8000", // [!code highlight]
+})
+```
+
+Aby dopuścić adresy callback na `localhost` dla klientów `web` tylko podczas developmentu:
+
+```ts title="auth.ts"
+oauthProvider({
+  allowInsecureRedirectUri: (url) => // [!code highlight]
+    process.env.NODE_ENV !== "production" && url.hostname === "localhost", // [!code highlight]
+})
+```
+
+Callback działa przy rejestracji i aktualizacji klienta (`redirect_uris` i `post_logout_redirect_uris`), w endpoincie autoryzacji i w endpoincie zakończenia sesji (end-session). Usunięcie lub zawężenie callbacku wstrzymuje przekierowania na URI `http` zarejestrowane dzięki niej. Nie zmienia ona dopasowania: klient `web` na hoście loopback musi używać zarejestrowanego portu, a klientów natywnych nadal obowiązuje reguła dokładnego hosta loopback. Dane uwierzytelniające, fragmenty i niebezpieczne schematy są zawsze odrzucane. Callback nie dotyczy `backchannel_logout_uri` ani `frontchannel_logout_uri`, więc URI wylogowania z `http` nadal musi wskazywać host loopback.
+
+Gdy endpoint autoryzacji odrzuca redirect URI z `http`, wyświetla stronę błędu serwera z `invalid_request`, zamiast wysyłać błąd na ten URI.
+
+<Callout type="warn">
+  Przy zwykłym HTTP każdy na ścieżce sieciowej może odczytać kody autoryzacji i przekierowania po wylogowaniu. Akceptuj tylko dokładne originy, które kontrolujesz, zwłaszcza przy [dynamicznej rejestracji klientów](#dynamic-client-registration), ponieważ callback decyduje też o tym, co mogą przesłać rejestrujące się klienty.
+</Callout>
+
+## Private key JWT \[#private-key-jwt]
+
+Przy `private_key_jwt` klient uwierzytelnia się JWT podpisanym własnym kluczem zamiast sekretem ([RFC 7523 §3](https://datatracker.ietf.org/doc/html/rfc7523#section-3), [OIDC Core §9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication)). Aby z tego skorzystać, zarejestruj klucze publiczne klienta jako `jwks` albo `jwks_uri`, ale nie oba naraz:
+
+```ts title="admin-create-oauth.ts"
+await auth.api.adminCreateOAuthClient({
+  headers: request.headers,
+  body: {
+    redirect_uris: ["https://app.example.com/callback"],
+    token_endpoint_auth_method: "private_key_jwt",
+    jwks: { keys: [{ kty: "EC", crv: "P-256", kid: "key-1", x: "...", y: "..." }] },
+  },
+});
+```
+
+Dla klientów, których hosta nie kontrolujesz, preferuj osadzone (inline) `jwks`.
+
+* `jwks` musi być obiektem JWK Set z niepustą tablicą `keys` zawierającą publiczne klucze podpisujące. Klucze EC używają P-256, P-384 lub P-521, a klucze OKP Ed25519. Klucze AKP to ML-DSA, podpis postkwantowy ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)): muszą podawać w `alg` `ML-DSA-44`, `ML-DSA-65` lub `ML-DSA-87`. Są akceptowane i wymieniane w `*_auth_signing_alg_values_supported` w metadanych tylko wtedy, gdy środowisko uruchomieniowe serwera potrafi weryfikować ML-DSA: Node.js 24.7.0 lub nowszy, Deno 2.8.2 lub nowszy albo Cloudflare Workers z flagą zgodności `webcrypto_modern_algorithms`. W pozostałych środowiskach taki klucz jest odrzucany przy rejestracji.
+* `jwks_uri` musi być adresem HTTPS na publicznym hoście. Jego origin musi znajdować się w [`trustedOrigins`](/docs/reference/options#trustedorigins), chyba że odpowiada originowi adresu URL `client_id` zarejestrowanego przez discovery klienta albo discovery jawnie dopuszcza origin kluczy, jak opisano niżej. `trustedOrigins` dotyczy całej aplikacji, więc ten origin staje się zaufany również dla przekierowań i żądań.
+* Klienta CIMD, którego klucze znajdują się na innym originie, możesz zamiast tego dopuścić przez [`isCrossOriginJwksUriAllowed`](/docs/plugins/cimd#key-set-origin) wtyczki CIMD. Entro Auth wywołuje tę funkcję tylko dla `jwks_uri`, który reguła powyżej odrzuca, i dopuszcza go tylko wtedy, gdy zwróci ona (po rozwiązaniu) `true`. Zachowaj ją wąską: dopasowuj origin klienta i origin kluczy łącznie. Dokument CIMD pisze klient, a Entro Auth pobiera jego `jwks_uri` bez limitów, które obowiązują przy pobieraniu dokumentu metadanych. Własne mechanizmy discovery klientów mogą implementować ten sam hook. Klienty zarejestrowane bez discovery, w tym utworzone przez Dynamic Client Registration, nadal potrzebują `trustedOrigins`.
+
+Każda instancja dostawcy przechowuje zestaw kluczy z `jwks_uri` w pamięci podręcznej przez 5 minut. Jeśli odświeżenie się nie powiedzie, domyślny mechanizm awaryjny może użyć zestawu z pamięci podręcznej, o ile w chwili nieudanego odświeżenia ma on mniej niż 10 minut. Odpowiedź zawierająca nieprawidłowy zestaw kluczy kończy weryfikację niepowodzeniem. Asercja (assertion) bez `kid` nadal może przejść weryfikację, jeśli dla jej algorytmu podpisu kwalifikuje się dokładnie jeden klucz z pamięci podręcznej.
+
+Discovery klienta może wydłużyć okno awaryjne dla kwalifikujących się błędów przejściowych za pomocą `jwksStaleIfError`. Wartości poniżej 600 sekund zachowują domyślne 10-minutowe okno. CIMD bierze to ustawienie z [`metadataStaleIfError`](/docs/plugins/cimd#transient-refresh-failures).
+
+Równoczesne asercje mogą współdzielić pobranie zestawu kluczy, które rozpoczęło się już po ich nadejściu. Asercja wskazująca brakujący klucz może wywołać jedno dodatkowe pobranie, z zastrzeżeniem [okresu karencji dla nieznanych kluczy](#rotating-jwks_uri-keys). Jeśli ponowne pobranie się nie powiedzie, a klucza nadal brakuje, weryfikacja kończy się niepowodzeniem, nawet jeśli starsze klucze wciąż mogą weryfikować inne asercje.
+
+Zamiast sekretu klient wysyła `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer` i podpisane `client_assertion`. Asercja jest podpisana algorytmem `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512` lub `EdDSA` i musi zawierać:
+
+| Claim | Wymaganie                                                                                                                                    |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `iss` | `client_id`                                                                                                                                  |
+| `sub` | `client_id`                                                                                                                                  |
+| `aud` | Wystawca (issuer) dostawcy i żadna inna wartość                                                                                              |
+| `exp` | Wymagany. Najwyżej `assertionMaxLifetime` (domyślnie 300 sekund) od teraz. Dopuszcza rozbieżność zegarów równą `assertionClockTolerance`.    |
+| `nbf` | Opcjonalny. Jeśli występuje, nie może wskazywać przyszłości. Dopuszcza rozbieżność zegarów równą `assertionClockTolerance`.                  |
+| `jti` | Wymagany. Unikalna wartość dla każdej asercji                                                                                                |
+| `iat` | Opcjonalny. Jeśli występuje, nie może być starszy niż `assertionMaxLifetime`. Dopuszcza rozbieżność zegarów równą `assertionClockTolerance`. |
+
+Klient, którego zegar spieszy się względem zegara dostawcy, może wysłać `nbf`, które w chwili sprawdzenia przez dostawcę nadal wskazuje przyszłość, a klient, którego zegar się spóźnia, może wysłać `exp`, które już minęło. Oba przypadki kończą się błędem `401 invalid_client` z komunikatem „client assertion signature verification failed”. Aby akceptować niewielką rozbieżność, ustaw `assertionClockTolerance` na dopuszczalną liczbę sekund. Domyślnie wynosi `0`, a maksymalnie `60`. Dostawca przechowuje każde `jti` do momentu `exp` asercji powiększonego o tolerancję, więc powtórzona asercja nadal jest odrzucana.
+
+Ten sam odbiorca (audience) asercji obowiązuje w endpointach tokenu, introspekcji, unieważniania i PAR. Wystawca jest jedynym akceptowanym odbiorcą, ponieważ wymaga tego [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4). Klienta, który podpisuje asercje dla adresu URL endpointu, można podstępem skłonić do podpisania asercji, którą złośliwy serwer odtworzy tutaj. Klienty powinny też ustawiać nagłówek JOSE `typ` na `client-authentication+jwt`. Dostawca akceptuje także asercję bez tego nagłówka lub z `typ: "JWT"`.
+
+Aby nadal akceptować klientów, którzy podpisują asercje dla adresu URL wywoływanego endpointu, w czasie gdy przenosisz ich na wystawcę, ustaw `assertionAudience: "issuer-or-endpoint"`. Opis tego, co ta opcja akceptuje i jaką ochronę usuwa, znajdziesz w [`assertionAudience`](/docs/plugins/oauth-provider/reference).
+
+### Rotacja kluczy klienta \[#rotating-client-keys]
+
+Aby klient z osadzonymi `jwks` mógł je wymienić bez sesji użytkownika, ustaw `allowClientKeyRotation: true`. Klient wywołuje wtedy `POST /oauth2/client/rotate-keys`. Treść żądania zawiera `client_assertion`, `client_assertion_type` i kompletny nowy zestaw `jwks`. Asercja musi być podpisana bieżącym kluczem, a jej `aud` musi być adresem URL endpointu rotacji.
+
+Każdy klucz pominięty w nowym zestawie natychmiast przestaje działać. Aby wymienić klucz bez przestoju, najpierw wyślij stary i nowy klucz, a potem tylko nowy. Żądanie, które przegra wyścig, kończy się błędem 409, albo 401, jeśli jego klucz został już usunięty.
+
+<Callout type="info">
+  Dostawca nie uruchomi się z tą opcją na adapterze pamięciowym ani z `advanced.database.generateId: "serial"`, ponieważ żadne z nich nie wymusza jednorazowego użycia asercji.
+</Callout>
+
+### Rotacja kluczy z `jwks_uri` \[#rotating-jwks_uri-keys]
+
+Entro Auth przechowuje zestaw kluczy z `jwks_uri` klienta w pamięci podręcznej przez 5 minut. Gdy asercja wskazuje klucz, którego brakuje w zestawie z pamięci podręcznej, np. `kid` opublikowany przez klienta już po zapisaniu zestawu, Entro Auth ponownie pobiera `jwks_uri` i weryfikuje asercję względem nowego zestawu ([OIDC Core §10.1.1](https://openid.net/specs/openid-connect-core-1_0.html#RotateSigKeys)). Robi to najwyżej raz na 60 sekund dla każdego wpisu pamięci podręcznej, niezależnie od tego, czy pobranie się powiedzie, więc asercje wskazujące klucze, których klient nigdy nie opublikował, dodają najwyżej jedno pobranie na minutę ponad zwykłe odświeżanie pamięci podręcznej. Każda instancja dostawcy ma pamięć podręczną na maksymalnie 500 zestawów kluczy. Wpisy są osobne dla klientów zarządzanych i dla każdego discovery. Usunięcie wpisu z pamięci podręcznej kasuje też jego okres karencji.
+
+Asercja podpisana kluczem, którego brakuje w zestawie z pamięci podręcznej, np. nowo opublikowanym, kończy się błędem `401 invalid_client`, gdy w ciągu ostatnich 60 sekund rozpoczęło się inne pobranie tego samego `jwks_uri` z powodu nieznanego klucza, nawet jeśli tamto pobranie się nie powiodło. Wyjątkiem jest sytuacja, w której jakieś żądanie zapisało już w pamięci podręcznej zestaw zawierający ten klucz. Klient może ponowić próbę po upływie 60 sekund.
+
+Aby przeprowadzić rotację bez nieudanych uwierzytelnień, utrzymuj `jwks_uri` przez cały czas osiągalny, nadaj każdemu kluczowi unikalny `kid` i postępuj w tej kolejności:
+
+1. Opublikuj nowy klucz pod `jwks_uri`, obok starego.
+2. Odczekaj 5 minut, aż wygasną starsze wpisy pamięci podręcznej, a potem zacznij podpisywać nowym kluczem.
+3. Pozostaw stary klucz opublikowany, dopóki nie wygasną podpisane nim asercje, co trwa `assertionMaxLifetime` (domyślnie 5 minut).
+4. Usuń stary klucz. Serwer może go jeszcze akceptować z wpisu pamięci podręcznej młodszego niż 5 minut. Jeśli endpoint jest nieosiągalny, domyślny mechanizm awaryjny akceptuje zestaw z pamięci podręcznej młodszy niż 10 minut w chwili nieudanego odświeżenia. Dla kwalifikujących się błędów przejściowych discovery może dopuścić klucze z pamięci podręcznej do 24 godzin za pomocą `jwksStaleIfError`. CIMD bierze to okno z [`metadataStaleIfError`](/docs/plugins/cimd#transient-refresh-failures). Te okna mierzą wiek zestawu kluczy od początku jego ostatniego udanego pobrania.
+
+Klient z osadzonymi `jwks` nie ma ponownego pobierania. Aby zrotować jego klucze, zobacz [Rotacja kluczy klienta](#rotating-client-keys).
+
+## Zaufane klienty \[#trusted-clients]
+
+Aby pominąć zapytania do bazy danych dla własnych (first-party) aplikacji, których redirect URI kontrolujesz, wpisz ich identyfikatory klientów do `cachedTrustedClients`. Aby pominąć też ekran zgody, ustaw `skip_consent` dla każdego z tych klientów.
+
+<Callout type="warn">
+  Klient z `skip_consent` otrzymuje kody autoryzacji dla każdego zalogowanego użytkownika bez pytania go o zgodę, chyba że żądanie autoryzacji ustawia `prompt=consent`. O `prompt` decyduje ten, kto rozpoczyna przepływ, więc kody te kontroluje ten, kto kontroluje redirect URI klienta. Właściciel klienta nadal może zmienić `redirect_uris` przez `updateOAuthClient`. Przy `clientReference` właścicielem jest organizacja i każdy jej członek może wprowadzić tę zmianę. Ustawiaj `skip_consent` tylko dla klientów z `cachedTrustedClients`, których endpointy klientów nie mogą zmienić, albo zablokuj `update` dla tych klientów w [`clientPrivileges`](#client-crud-privileges). Nie ustawiaj go dla publicznego klienta natywnego. Każda aplikacja na urządzeniu może rozpocząć przepływ i odebrać przekierowanie, a PKCE nie pomaga, gdy przepływ rozpoczyna atakujący.
+</Callout>
+
+* Każdy serwer przechowuje wymienionych klientów w pamięci aż do restartu.
+* Endpointy klientów, w tym metody administracyjne, nie mogą ich zmieniać.
+* Aby wyłączyć takiego klienta lub zmienić jego redirect URI, edytuj jego wiersz w bazie danych i zrestartuj każdą instancję.
+
+```ts title="auth.ts"
+oauthProvider({
+  cachedTrustedClients: new Set(["internal-dashboard", "mobile-app"]), // [!code highlight]
+})
+```
+
+## Uprawnienia CRUD do klientów \[#client-crud-privileges]
+
+Aby ograniczyć, jakie działania na klientach może wykonywać zalogowany użytkownik, zdefiniuj `clientPrivileges`. Bez tej opcji każdy zalogowany użytkownik może wykonać każde działanie z wyjątkiem `configure-client-credentials-scopes`. Gdy jest ustawiona, zwróć `true`, aby zezwolić na działanie, albo `false` lub `undefined`, aby go zabronić. Zabronione działanie kończy się błędem 401.
+
+<Callout type="warn">
+  Ustawienie domyślne pozwala każdemu zalogowanemu użytkownikowi tworzyć klientów OAuth przez `createOAuthClient` albo przez rejestrację dynamiczną z sesją. Jeśli twoja aplikacja pozwala na otwartą rejestrację, każdy może utworzyć klienta z wybraną przez siebie nazwą, logo i redirect URI i wyświetlić go na twojej stronie zgody. Klient utworzony bez `scope` może żądać każdego zakresu zdefiniowanego na serwerze. Zdefiniuj `clientPrivileges` tak, aby `create` mogli wykonywać tylko zaufani użytkownicy.
+</Callout>
+
+Funkcja otrzymuje `action` (`create`, `read`, `update`, `delete`, `list`, `rotate` lub `configure-client-credentials-scopes`), `user`, `session`, `headers` oraz, dla istniejącego klienta, `clientId`. `clientId` pochodzi z żądania. Nie dowodzi, że klient istnieje ani kto jest jego właścicielem.
+
+Własność jest sprawdzana po tym callbacku, więc zwrócenie `true` nie daje dostępu do klienta innego właściciela. `adminUpdateOAuthClient` ma dwa wyjątki, które obejmują też klientów bez właściciela, np. rejestracje anonimowe i klientów z dokumentu metadanych:
+
+* Wywołanie, które zmienia tylko `enable_end_session`, wymaga zatwierdzenia `update` przez callback.
+* Wywołanie, które zmienia `client_credentials_scopes`, z `enable_end_session` lub bez, wymaga zatwierdzenia zarówno `update`, jak i `configure-client-credentials-scopes`.
+
+```ts title="auth.ts"
+oauthProvider({
+  clientPrivileges: async ({ headers, session }) => {
+    if (!session?.activeOrganizationId) return false;
+    const member = await auth.api.getActiveMember({ headers });
+    return member?.role === "owner";
+  },
+})
+```
+
+## Organizacje \[#organizations]
+
+Aby właścicielem nowych klientów była organizacja, a nie użytkownik, ustaw `clientReference`. Funkcja otrzymuje zalogowanego `user` i `session`. Zwraca ID właściciela albo `undefined`, aby właścicielem został użytkownik. Właściciel klienta jest ustalany przy tworzeniu i nigdy się nie zmienia. Ten przykład zwraca aktywną [organizację](/docs/plugins/organization):
+
+```ts title="auth.ts"
+oauthProvider({
+  clientReference: ({ session }) =>
+    (session?.activeOrganizationId as string | undefined) ?? undefined,
+})
+```
+
+Aktywna organizacja może pozostać ustawiona po utracie członkostwa. `clientPrivileges` działa pierwsze i otrzymuje nagłówki żądania, więc to tam sprawdzaj członkostwo, jak w przykładzie powyżej.
+
+Organizacja może być powiązana z klientem na dwa sposoby:
+
+* **Używa klienta.** Wiele organizacji współdzieli jednego klienta bez właściciela, np. aplikację firmy trzeciej lub klienta CIMD. Każda zgoda zapisuje, dla której organizacji została udzielona.
+* **Jest właścicielem klienta.** Jej członkowie zarządzają klientem przez opisane wyżej endpointy, łącznie z jego redirect URI. Przekazuj własność tylko organizacji, która kontroluje klienta.
+
+### Organizacja używa klienta \[#an-organization-uses-the-client]
+
+Aby zapisywać zgodę osobno dla każdej organizacji, zwracaj organizację z `postLogin.consentReferenceId`, jak w sekcji [Ekran po zalogowaniu](/docs/plugins/oauth-provider/sign-in-flow#post-login-screen). `customAccessTokenClaims` otrzymuje ją wtedy jako `referenceId`, ale callbacki ID tokenu i UserInfo już nie:
+
+```ts title="auth.ts"
+oauthProvider({
+  // postLogin: see Post-login screen
+  customAccessTokenClaims: ({ referenceId }) => ({ "https://example.com/org": referenceId }),
+})
+```
+
+Dostawca umieszcza też organizację w tokenie dostępu jako [claim `reference_id`](/docs/plugins/oauth-provider/tokens#consent-reference-claim). Klient może również wskazać organizację w żądaniu autoryzacji, a twoja strona zgody może o nią zapytać. Zobacz [Organizacja z żądania lub ze strony zgody](/docs/plugins/oauth-provider/sign-in-flow#organization-from-the-request-or-the-consent-page).
+
+Usunięcie zgody usuwa tylko zgodę tej organizacji i unieważnia tylko tokeny wydane na jej podstawie. Zobacz [Unieważnianie tokenów razem ze zgodą](/docs/plugins/oauth-provider/tokens#revoke-tokens-with-a-consent). Aby dodawać claimy organizacji dla poszczególnych klientów, zobacz [Claimy tokenu dostępu zależne od klienta](/docs/plugins/oauth-provider/tokens#client-specific-access-token-claims).
+
+### Organizacja jest właścicielem klienta \[#an-organization-owns-the-client]
+
+Członek, który tworzy klienta lub rejestruje go z sesją, sprawia, że jego właścicielem zostaje organizacja zwrócona przez `clientReference`. W przypadku oprogramowania, które rejestruje się samo, niech administrator organizacji wyda w twojej aplikacji początkowy token dostępu (initial access token), a ty zwracaj organizację z `validateInitialAccessToken`:
+
+```ts title="auth.ts"
+oauthProvider({
+  allowDynamicClientRegistration: true,
+  validateInitialAccessToken: async ({ initialAccessToken }) => {
+    const token = await findRegistrationToken(initialAccessToken); // your lookup
+    return token ? { referenceId: token.organizationId } : false;
+  },
+})
+```
+
+Klient nie ma właściciela w tych przypadkach:
+
+* Pochodzi z otwartej rejestracji lub z dokumentu [CIMD](/docs/plugins/cimd).
+* Zarejestrował się z początkowym tokenem dostępu, którego walidacja nie zwróciła `referenceId`.
+* Ma `referenceId`, ale `clientReference` nie jest skonfigurowane.
+
+Endpointy klientów traktują takiego klienta jak niczyjego:
+
+* Lista nigdy go nie zwraca.
+* Odczyt, aktualizacja, wyłączenie, usunięcie lub rotacja jego sekretu zwraca 401.
+* Zmienić go może tylko administracyjna aktualizacja `client_credentials_scopes` opisana w [Uprawnieniach CRUD do klientów](#client-crud-privileges).
+
+Zarządzaj nim zamiast tego w bazie danych.
+
+Oprogramowanie, które każda organizacja uruchamia jako własnego klienta, powinno zamiast tego rejestrować się z początkowym tokenem dostępu, jak w sekcji [Rejestrowanie agentów i urządzeń](#enrolling-agents-and-devices).

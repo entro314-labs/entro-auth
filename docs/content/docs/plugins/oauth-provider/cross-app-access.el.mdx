@@ -1,0 +1,219 @@
+---
+icon: pluginsOAuthProviderCrossAppAccess
+sidebarTitle: "Πρόσβαση μεταξύ εφαρμογών (ID-JAG)"
+title: Πρόσβαση μεταξύ εφαρμογών (ID-JAG)
+description: Εκδώστε και αποδεχθείτε Identity Assertion JWT Authorization Grants, ώστε ένας εταιρικός πάροχος ταυτότητας να αποφασίζει ποιες εφαρμογές λαμβάνουν access tokens για ποιους χρήστες.
+---
+
+Ένα Identity Assertion JWT Authorization Grant (ID-JAG) επιτρέπει σε έναν client να λάβει access token από τον διακομιστή εξουσιοδότησης μιας άλλης εφαρμογής για έναν χρήστη που συνδέθηκε στον client μέσω ενός εταιρικού παρόχου ταυτότητας (IdP), χωρίς να περάσει ο χρήστης από την οθόνη συγκατάθεσης αυτού του διακομιστή εξουσιοδότησης. Ο IdP αποφασίζει, βάσει πολιτικής, ποιοι χρήστες μπορούν να χρησιμοποιούν ποιον client με ποια εφαρμογή. Το [Enterprise-Managed Authorization](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization) του MCP και το μοτίβο Cross-App Access βασίζονται σε αυτό. Ο πάροχος υλοποιεί το [draft-ietf-oauth-identity-assertion-authz-grant-06](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/).
+
+Η ροή έχει τρία μέρη και δύο αιτήματα token:
+
+1. Ο χρήστης συνδέεται στον client μέσω του IdP με OpenID Connect. Ο client κρατά το ID token.
+2. Ο client ανταλλάσσει το ID token στο token endpoint του IdP με ένα ID-JAG, ένα JWT με `typ: oauth-id-jag+jwt` που ονομάζει τον χρήστη, τον client και τον διακομιστή εξουσιοδότησης-στόχο ([token exchange](/docs/plugins/oauth-provider/tokens#token-exchange), RFC 8693).
+3. Ο client παρουσιάζει το ID-JAG στο token endpoint του διακομιστή εξουσιοδότησης-στόχου με την εκχώρηση JWT bearer ([RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523)) και λαμβάνει ένα access token.
+
+Ο πάροχος μπορεί να παίξει οποιονδήποτε από τους δύο ρόλους, ή και τους δύο για διαφορετικές σχέσεις εμπιστοσύνης:
+
+* Ως IdP, το `oauthTokenExchange({ idJag })` εκδίδει ID-JAGs. Δείτε [Έκδοση ID-JAGs](#issue-id-jags).
+* Ως διακομιστής εξουσιοδότησης-στόχος, το `oauthIdentityAssertionGrant()` τα αποδέχεται. Δείτε [Αποδοχή ID-JAGs](#accept-id-jags).
+
+Και τα δύο είναι απενεργοποιημένα από προεπιλογή.
+
+## Έκδοση ID-JAGs \[#issue-id-jags]
+
+Προσθέστε την επιλογή `idJag` στο `oauthTokenExchange()` και παραθέστε τους διακομιστές εξουσιοδότησης για τους οποίους εκδίδετε ID-JAGs. Τα υπογράφουν τα κλειδιά του plugin JWT, οπότε το plugin JWT είναι απαραίτητο.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
+import { oauthProvider, oauthTokenExchange } from "@entro314labs/entro-auth-oauth-provider";
+
+export const auth = entroAuth({
+  plugins: [
+    jwt({ jwks: { keyPairConfigs: [{ alg: "RS256" }] } }),
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+    }),
+    oauthTokenExchange({
+      idJag: { // [!code highlight]
+        audiences: [ // [!code highlight]
+          { // [!code highlight]
+            issuer: "https://auth.chat.example", // [!code highlight]
+            resources: ["https://mcp.chat.example"], // [!code highlight]
+            clientIds: { "client-id-here": "client-id-at-chat" }, // [!code highlight]
+          }, // [!code highlight]
+        ], // [!code highlight]
+        signingAlgorithm: "RS256", // [!code highlight]
+        allowIssuance: async ({ user, client, audience, scopes }) => // [!code highlight]
+          isAllowed(user, client.clientId, audience, scopes), // [!code highlight]
+      }, // [!code highlight]
+    }),
+  ],
+});
+```
+
+Καταχωρίστε τον client ως εμπιστευτικό client με την εκχώρηση `authorization_code`, για τη σύνδεση που παράγει το ID token του, και με το `TOKEN_EXCHANGE_GRANT_TYPE`.
+
+| Επιλογή                 | Συμπεριφορά                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `audiences`             | Υποχρεωτική. Οι διακομιστές εξουσιοδότησης για τους οποίους εκδίδετε. Ένα αίτημα για οποιοδήποτε άλλο `audience` αποτυγχάνει με `invalid_target`                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `audiences[].issuer`    | Το αναγνωριστικό issuer του διακομιστή εξουσιοδότησης. Οι clients το στέλνουν ως `audience` και το ID-JAG το φέρει ως `aud`                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `audiences[].resources` | Οι πόροι που διαχειρίζεται αυτός ο διακομιστής εξουσιοδότησης. Όταν έχει οριστεί, ένα αίτημα για άλλον πόρο αποτυγχάνει με `invalid_target`. Χωρίς αυτό, οι ζητούμενοι πόροι προωθούνται και αποφασίζει ο διακομιστής εξουσιοδότησης                                                                                                                                                                                                                                                                                                                                     |
+| `audiences[].clientIds` | Το client ID που έχει καθένας από τους clients σας σε αυτόν τον διακομιστή εξουσιοδότησης, με κλειδί το client ID του εδώ. Όταν έχει οριστεί, ένας client που δεν περιλαμβάνεται απορρίπτεται με `access_denied`. Χωρίς αυτό, το ID-JAG ονομάζει το δικό ID του client, κάτι που ταιριάζει σε clients που αναγνωρίζονται από ένα [Client ID Metadata Document](/docs/plugins/cimd)                                                                                                                                                                                       |
+| `allowIssuance`         | Η πολιτική σας, που εκτελείται μετά από κάθε ενσωματωμένο έλεγχο. Επιστρέψτε `false` για απόρριψη με `access_denied`. Χωρίς αυτήν, κάθε client που είναι καταχωρισμένος για token exchange λαμβάνει ID-JAGs για κάθε ρυθμισμένο audience, για οποιονδήποτε χρήστη του οποίου το ID token έχει                                                                                                                                                                                                                                                                            |
+| `expiresIn`             | Διάρκεια ζωής σε δευτερόλεπτα. Προεπιλογή: `300`. Ένα ID-JAG δεν διαρκεί ποτέ περισσότερο από το ID token με το οποίο ανταλλάχθηκε                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `signingAlgorithm`      | Ο αλγόριθμος του κλειδιού του plugin JWT που υπογράφει τα ID-JAGs· πρέπει να περιλαμβάνεται στο `jwks.keyPairConfig` ή στο `jwks.keyPairConfigs`. Προεπιλογή: ο αλγόριθμος με τον οποίο υπογράφονται τα ID tokens, δηλαδή ML-DSA-65 όπου το runtime υποστηρίζει ML-DSA και EdDSA αλλού, εκτός αν το `keyPairConfig` ορίζει άλλον. Το draft κάνει υποχρεωτική την υλοποίηση μόνο του RS256, οπότε για έναν διακομιστή εξουσιοδότησης εκτός αυτής της βιβλιοθήκης ορίστε `"RS256"` και προσθέστε το `{ alg: "RS256" }` στο `jwks.keyPairConfigs`, όπως κάνει το παράδειγμα |
+
+Τα μεταδεδομένα παραθέτουν τότε το `urn:ietf:params:oauth:token-type:id-jag` στο `identity_chaining_requested_token_types_supported`.
+
+### Αίτημα για ID-JAG \[#request-an-id-jag]
+
+Ο client στέλνει το ID token του ως `subject_token`:
+
+```bash
+curl https://idp.example.com/api/auth/oauth2/token \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  -d requested_token_type=urn:ietf:params:oauth:token-type:id-jag \
+  --data-urlencode "subject_token=$ID_TOKEN" \
+  -d subject_token_type=urn:ietf:params:oauth:token-type:id_token \
+  --data-urlencode audience=https://auth.chat.example \
+  --data-urlencode resource=https://mcp.chat.example \
+  -d "scope=chat.read chat.history"
+```
+
+```json
+{
+  "access_token": "eyJ...",
+  "issued_token_type": "urn:ietf:params:oauth:token-type:id-jag",
+  "token_type": "N_A",
+  "expires_in": 300,
+  "expires_at": 1767225900,
+  "scope": "chat.read chat.history"
+}
+```
+
+Το `access_token` περιέχει το ID-JAG· το `token_type` είναι `N_A`, επειδή δεν πρόκειται για access token. Δεν εκδίδεται refresh token. Το ID-JAG φέρει:
+
+| Claim                     | Τιμή                                                      |
+| ------------------------- | --------------------------------------------------------- |
+| `iss`                     | Το issuer αυτού του διακομιστή                            |
+| `sub`                     | Το ID του χρήστη                                          |
+| `aud`                     | Το issuer του διακομιστή εξουσιοδότησης-στόχου            |
+| `client_id`               | Το ID του client στον διακομιστή εξουσιοδότησης-στόχο     |
+| `jti`, `iat`, `exp`       | Ένα μοναδικό ID και η διάρκεια ζωής                       |
+| `resource`                | Οι ζητούμενοι πόροι, όταν το αίτημα ονομάζει κάποιον      |
+| `scope`                   | Τα ζητούμενα scopes, όταν το αίτημα ονομάζει κάποιο       |
+| `auth_time`, `acr`, `amr` | Αντιγράφονται από το ID token                             |
+| `email`, `email_verified` | Μόνο όταν η διεύθυνση email του χρήστη είναι επαληθευμένη |
+
+Η σημασία των scopes ορίζεται από τον διακομιστή εξουσιοδότησης-στόχο, οπότε αυτός ο διακομιστής δεν τα ελέγχει έναντι των δικών του. Χρησιμοποιήστε το `allowIssuance` για να τα περιορίσετε.
+
+Το αίτημα απορρίπτεται όταν:
+
+* Το `subject_token` δεν είναι ID token που εξέδωσε αυτός ο διακομιστής στον client που πιστοποιήθηκε, ή η συνεδρία του έχει λήξει (`invalid_request`). Ένα access token, άλλος τύπος JWT ή ένα ID token άλλου client απορρίπτεται. Ο client πρέπει να πιστοποιείται.
+* Ο client χρησιμοποιεί [pairwise subject identifiers](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers): τα ID tokens του δεν μπορούν να αντιστοιχιστούν πίσω στον χρήστη (`invalid_request`).
+* Το αίτημα δεν ονομάζει κανένα `audience` ή ονομάζει περισσότερα από ένα (`invalid_request`), ονομάζει άγνωστο audience ή έναν πόρο που δεν διαχειρίζεται το audience (`invalid_target`).
+* Το αίτημα στέλνει `actor_token` ή `authorization_details`, που αυτός ο διακομιστής δεν υποστηρίζει για ID-JAGs (`invalid_request`).
+* Το `clientIds` δεν έχει καταχώριση για τον client ή το `allowIssuance` επιστρέφει `false` (`access_denied`).
+
+## Αποδοχή ID-JAGs \[#accept-id-jags]
+
+Προσθέστε το `oauthIdentityAssertionGrant()` μετά το `oauthProvider()` και παραθέστε τους IdPs που εμπιστεύεστε:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
+import {
+  oauthIdentityAssertionGrant,
+  oauthProvider,
+} from "@entro314labs/entro-auth-oauth-provider";
+
+export const auth = entroAuth({
+  plugins: [
+    jwt(),
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+      scopes: ["openid", "profile", "email", "chat.read", "chat.history"],
+      resources: ["https://mcp.chat.example"],
+    }),
+    oauthIdentityAssertionGrant({ // [!code highlight]
+      trustedIssuers: [ // [!code highlight]
+        { issuer: "https://acme.idp.example", providerId: "acme-sso" }, // [!code highlight]
+      ], // [!code highlight]
+    }), // [!code highlight]
+  ],
+});
+```
+
+Η εκχώρηση `urn:ietf:params:oauth:grant-type:jwt-bearer` δηλώνεται τότε στο `grant_types_supported` και το `urn:ietf:params:oauth:grant-profile:id-jag` στο `authorization_grant_profiles_supported`. Τα αξιόπιστα issuers δεν δημοσιεύονται.
+
+Καταχωρίστε κάθε client που παρουσιάζει ID-JAGs ως εμπιστευτικό client με το `JWT_BEARER_GRANT_TYPE`, τα scopes που μπορεί να λαμβάνει και τους πόρους του:
+
+```ts title="register-client.ts"
+import { JWT_BEARER_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+
+await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    client_name: "Acme agent",
+    grant_types: [JWT_BEARER_GRANT_TYPE],
+    token_endpoint_auth_method: "client_secret_basic",
+    scope: "chat.read chat.history",
+    resources: ["https://mcp.chat.example"],
+  },
+});
+```
+
+Δώστε στον IdP το ID αυτού του client, ώστε τα ID-JAGs του να το αναφέρουν ως `client_id`.
+
+| Επιλογή                       | Συμπεριφορά                                                                                                                                                                                                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trustedIssuers[].issuer`     | Το αναγνωριστικό issuer του IdP. Το `iss` ενός ID-JAG πρέπει να είναι ακριβώς ίδιο                                                                                                                                                            |
+| `trustedIssuers[].jwksUri`    | Το URL του JWK Set του IdP. Χωρίς αυτό, διαβάζεται από τα μεταδεδομένα διακομιστή εξουσιοδότησης του IdP (RFC 8414) ή, διαφορετικά, από το έγγραφο OpenID Connect discovery του, του οποίου το `issuer` πρέπει να είναι ίδιο με το ρυθμισμένο |
+| `trustedIssuers[].providerId` | Το `providerId` των λογαριασμών που συνδέουν τους χρήστες σας με αυτόν τον IdP, όπως το ID του παρόχου [SSO](/docs/plugins/sso) ή [Generic OAuth](/docs/plugins/generic-oauth) μέσω του οποίου συνδέονται                                     |
+| `trustedIssuers[].tenant`     | Για issuer IdP που εξυπηρετεί πολλά tenants: το tenant που εμπιστεύεστε. Τα ID-JAGs πρέπει να το φέρουν ως `tenant`                                                                                                                           |
+| `trustedIssuers[].algorithms` | Οι αλγόριθμοι JWS που γίνονται δεκτοί. Προεπιλογή: οι οικογένειες RS, PS και ES, το `EdDSA`, το `Ed25519` και το ML-DSA (όπου το runtime μπορεί να το επαληθεύσει)                                                                            |
+| `trustedIssuers[].trustEmail` | Προεπιλογή: `false`. Δείτε [Αντιστοίχιση χρηστών](#match-users)                                                                                                                                                                               |
+| `maxLifetime`                 | Η μέγιστη αποδεκτή διαφορά `exp` μείον `iat`, σε δευτερόλεπτα. Προεπιλογή: `300`                                                                                                                                                              |
+
+Ο client παρουσιάζει το ID-JAG ως `assertion`, μαζί με τα δικά του διαπιστευτήρια:
+
+```bash
+curl https://auth.chat.example/api/auth/oauth2/token \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer \
+  --data-urlencode "assertion=$ID_JAG"
+```
+
+Η απόκριση είναι μια συνηθισμένη απόκριση token, χωρίς refresh token ή ID token. Όταν λήξει το access token, ο client λαμβάνει νέο ID-JAG από τον IdP.
+
+### Τι ελέγχεται \[#what-is-checked]
+
+* Ο client πιστοποιείται και είναι καταχωρισμένος για την εκχώρηση.
+* Το ID-JAG έχει `typ: oauth-id-jag+jwt` και αξιόπιστο `iss`, που ελέγχεται πριν ανακτηθεί οποιοδήποτε κλειδί. Ένα ID-JAG που εξέδωσε ο ίδιος αυτός ο διακομιστής δεν γίνεται δεκτό.
+* Η υπογραφή επαληθεύεται με τα κλειδιά του IdP και με αποδεκτό αλγόριθμο.
+* Το `aud` είναι το issuer αυτού του διακομιστή, και μόνο αυτό. Τα `exp` και `maxLifetime` ισχύουν, εντός του `assertionClockTolerance` του παρόχου, και το `iat` βρίσκεται το πολύ ένα λεπτό μπροστά από το ρολόι αυτού του διακομιστή, πέρα από αυτή την ανοχή.
+* Το `client_id` είναι ο client που πιστοποιήθηκε.
+* Κάθε πόρος στο `resource` είναι πόρος αυτού του διακομιστή. Ένα `resource` στο αίτημα μπορεί να τους περιορίσει.
+* Κάθε ID-JAG γίνεται δεκτό μία φορά: το `jti` του καταγράφεται ανά issuer μέχρι να λήξει το ID-JAG, στον ίδιο πίνακα με τα IDs των assertions `private_key_jwt`. Μια απόρριψη από το `beforeTokenIssuance` δεν το καταναλώνει.
+* Το ID-JAG δεν φέρει `cnf`, `act` ή `authorization_details`, που αυτός ο διακομιστής δεν υποστηρίζει. Απορρίπτει ένα τέτοιο ID-JAG αντί να αγνοήσει claims με τα οποία ο IdP ήθελε να το περιορίσει.
+
+Το access token λαμβάνει τα scopes του ID-JAG, περιορισμένα από ένα `scope` στο αίτημα, τα καταχωρισμένα scopes του client, τα `scopes` του παρόχου και τα επιτρεπόμενα scopes κάθε πόρου. Τα `openid` και `offline_access` δεν παραχωρούνται ποτέ. Το [`beforeTokenIssuance`](/docs/plugins/oauth-provider/reference) εκτελείται όπως σε κάθε εκχώρηση, για οποιαδήποτε δική σας πολιτική.
+
+Ένας αποτυχημένος έλεγχος επιστρέφει `invalid_grant`: ο client λαμβάνει νέο ID-JAG και δοκιμάζει ξανά. Ένα αίτημα για πόρο που δεν παραχωρεί το ID-JAG επιστρέφει `invalid_target`, και ένας χρήστης που δεν μπορεί να αντιστοιχιστεί επιστρέφει `access_denied`.
+
+### Αντιστοίχιση χρηστών \[#match-users]
+
+Το `sub` του ID-JAG αναζητείται ως το `accountId` ενός λογαριασμού με το `providerId` του issuer. Ένας χρήστης που συνδέθηκε στην εφαρμογή σας μέσω αυτού του IdP με SSO έχει ήδη αυτόν τον λογαριασμό.
+
+Με `trustEmail: true`, ένα ID-JAG του οποίου το `sub` δεν έχει ακόμη λογαριασμό και που φέρει `email` αντιστοιχίζεται στον χρήστη με αυτή τη διεύθυνση email, εκτός αν φέρει επίσης `email_verified: false`. Το draft δεν ορίζει claim `email_verified`, οπότε η επιλογή αποτελεί τη δήλωση ότι οι διευθύνσεις του IdP είναι επαληθευμένες. Ο λογαριασμός συνδέεται τότε, ώστε τα επόμενα ID-JAGs να αντιστοιχίζονται με βάση το `sub`. Ένας χρήστης που είναι ήδη συνδεδεμένος με άλλο subject στον ίδιο IdP δεν αντιστοιχίζεται.
+
+<Callout type="warn">
+  Ενεργοποιήστε το `trustEmail` μόνο για IdP που ελέγχει τα email domains των χρηστών του. Με την επιλογή ενεργή, όποιος μπορεί να ορίσει μια διεύθυνση στον IdP μπορεί να ενεργήσει ως ο χρήστης που έχει αυτή τη διεύθυνση στην εφαρμογή σας.
+</Callout>
+
+Δεν δημιουργείται χρήστης: ένα ID-JAG για κάποιον χωρίς λογαριασμό απορρίπτεται με `access_denied`.

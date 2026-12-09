@@ -1,0 +1,523 @@
+---
+icon: pluginsOAuthProviderClients
+sidebarTitle: "Clients"
+title: Clients και εγγραφή
+description: Καταχωρίστε, διαχειριστείτε και πιστοποιήστε clients OAuth, χειροκίνητα ή δυναμικά.
+---
+
+Ένας client OAuth είναι μια εφαρμογή που συνδέει χρήστες μέσω του παρόχου σας ή καλεί τα APIs σας. Μπορείτε να δημιουργείτε clients μόνοι σας, να επιτρέπετε στους συνδεδεμένους χρήστες να τους δημιουργούν ή να επιτρέπετε στους clients να εγγράφονται μόνοι τους.
+
+## Τύποι clients \[#client-types]
+
+Δύο ιδιότητες ενός client είναι ανεξάρτητες μεταξύ τους:
+
+* **Δημόσιος ή εμπιστευτικός** ([RFC 6749 §2.1](https://datatracker.ietf.org/doc/html/rfc6749#section-2.1)). Για δημόσιο client, ορίστε το `token_endpoint_auth_method` σε `"none"`. Για εμπιστευτικό client, χρησιμοποιήστε `client_secret_basic`, `client_secret_post` ή [`private_key_jwt`](#private-key-jwt).
+* **`application_type`** ([OIDC Registration §2](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata)). `web` ή `native`. Καθορίζει μόνο ποια [redirect URIs](#redirect-uri-forms) μπορεί να καταχωρίσει ο client. Η προεπιλογή είναι `web`. Για τη δυναμική εγγραφή, την προεπιλογή την ορίζει το [`clientRegistrationDefaultApplicationType`](#dynamic-client-registration). Η τιμή `"infer"` επιλέγει `web` ή `native` με βάση τα redirect URIs. Ένα έγγραφο [CIMD](/docs/plugins/cimd) που το παραλείπει μπορεί να καταχωρίσει οποιαδήποτε μορφή redirect URI, web ή native.
+
+Ένας native client μπορεί να είναι εμπιστευτικός και ένας web client μπορεί να είναι δημόσιος. Ένα μυστικό που διανέμεται μέσα σε εφαρμογή κινητού, εφαρμογή υπολογιστή ή single-page εφαρμογή μπορεί να εξαχθεί, οπότε καταχωρίστε μια τέτοια εφαρμογή ως δημόσιο client ([RFC 8252 §8.5](https://datatracker.ietf.org/doc/html/rfc8252#section-8.5)). Χρησιμοποιήστε εμπιστευτικό client μόνο όταν το μυστικό παραμένει σε διακομιστή που διαχειρίζεστε εσείς.
+
+## Διαχείριση clients \[#manage-clients]
+
+Για να δημιουργήσετε έναν client που ανήκει στον συνδεδεμένο χρήστη ή στον οργανισμό που επιστρέφει το [`clientReference`](#organizations), στείλτε τα μεταδεδομένα client του [RFC 7591 §2](https://datatracker.ietf.org/doc/html/rfc7591#section-2).
+
+<APIMethod path="/oauth2/create-client" method="POST" requireSession>
+  ```ts
+  type createOAuthClient = {
+    /**
+     * Redirect URIs for the authorization code flow.
+     */
+    redirect_uris?: string[] = ["https://client.example.com/callback"]
+    /**
+     * Display name shown on the consent screen.
+     */
+    client_name?: string = "My Client"
+    /**
+     * How the client authenticates at the token endpoint. Use `"none"` for a public client.
+     */
+    token_endpoint_auth_method?: "none" | "client_secret_basic" | "client_secret_post" | "private_key_jwt" = "client_secret_basic"
+    /**
+     * Controls redirect URI validation.
+     */
+    application_type?: "web" | "native" = "web"
+    /**
+     * Space-separated scopes the client may request. When omitted, the client may request every scope the server defines.
+     */
+    scope?: string
+  }
+  ```
+</APIMethod>
+
+Ένας client που χρησιμοποιεί `client_secret_basic` ή `client_secret_post` λαμβάνει το `client_secret` του μόνο σε αυτήν την απόκριση, οπότε αποθηκεύστε το αμέσως. Οι clients που χρησιμοποιούν οποιαδήποτε άλλη μέθοδο, όπως `none` ή `private_key_jwt`, λαμβάνουν μόνο ένα `client_id`.
+
+Χωρίς `grant_types`, ο client λαμβάνει την εκχώρηση `authorization_code`, η οποία απαιτεί `redirect_uris`. Ένας client που χρησιμοποιεί μόνο άλλη εκχώρηση, όπως `client_credentials`, μπορεί να παραλείψει τα `redirect_uris`.
+
+Τα περισσότερα από τα υπόλοιπα endpoints των clients δέχονται ένα `client_id`. Όλα απαιτούν συνεδρία, και ο πίνακας σημειώνει τις εξαιρέσεις:
+
+| Μέθοδος διακομιστή             | Διαδρομή                         | Μέθοδος | Σκοπός                                                                 |
+| ------------------------------ | -------------------------------- | ------- | ---------------------------------------------------------------------- |
+| `getOAuthClient`               | `/oauth2/get-client`             | `GET`   | Ανάγνωση ενός client που ανήκει στον χρήστη ή στον οργανισμό.          |
+| `getOAuthClientPublic`         | `/oauth2/public-client`          | `GET`   | Ανάγνωση των δημόσιων πεδίων που εμφανίζονται στη σελίδα συγκατάθεσης. |
+| `getOAuthClientPublicPrelogin` | `/oauth2/public-client-prelogin` | `POST`  | Το ίδιο, στη σελίδα σύνδεσης. Δεν απαιτείται συνεδρία. Δείτε παρακάτω. |
+| `getOAuthClients`              | `/oauth2/get-clients`            | `GET`   | Λίστα των clients που ανήκουν στον χρήστη ή στον οργανισμό.            |
+| `updateOAuthClient`            | `/oauth2/update-client`          | `POST`  | Ενημέρωση με `{ client_id, update }`.                                  |
+| `adminUpdateOAuthClient`       | `/admin/oauth2/update-client`    | `PATCH` | Μόνο στον διακομιστή. Ενημερώνει και τα πεδία περιορισμένης πρόσβασης. |
+| `rotateClientSecret`           | `/oauth2/client/rotate-secret`   | `POST`  | Έκδοση νέου μυστικό. Το παλιό παύει να λειτουργεί αμέσως.              |
+| `deleteOAuthClient`            | `/oauth2/delete-client`          | `POST`  | Διαγραφή του client.                                                   |
+
+Δεν μπορείτε να αλλάξετε το `token_endpoint_auth_method` μετά τη δημιουργία, και μια ενημέρωση δεν μπορεί να ορίσει το μυστικό. Για να αποσύρετε ένα μυστικό, αντικαταστήστε το με το `rotateClientSecret`. Το νέο μυστικό διατηρεί το `client_secret_expires_at` του client.
+
+Μια ενημέρωση δέχεται τα πεδία του αιτήματος δημιουργίας, εκτός από τα `jwks`, `jwks_uri` και `subject_type`. Αγνοεί αυτά τα πεδία, καθώς και κάθε άλλο πεδίο που δεν δέχεται, χωρίς να επιστρέφει σφάλμα. Μόνο το `adminUpdateOAuthClient` μπορεί να αλλάξει τα `dpop_bound_access_tokens` και `require_pushed_authorization_requests`. Για να επιτρέψετε σε έναν client να αντικαθιστά τα δικά του ενσωματωμένα `jwks`, δείτε την [Εναλλαγή κλειδιών client](#rotating-client-keys). Τα πεδία που παραλείπονται διατηρούν τις τρέχουσες τιμές τους, με μία εξαίρεση: μια ενημέρωση που αφαιρεί το `client_credentials` από τα `grant_types` διαγράφει επίσης τα `client_credentials_scopes`. Αν προσθέσετε ξανά την εκχώρηση, αυτά δεν επανέρχονται, οπότε ορίστε τα ξανά με το `adminUpdateOAuthClient`. Για να αφαιρέσετε ένα logout URI, στείλτε `null` για το `backchannel_logout_uri` ή το `frontchannel_logout_uri`. Το Entro Auth διαγράφει επίσης την αντίστοιχη σημαία `backchannel_logout_session_required` ή `frontchannel_logout_session_required`, και ο client παύει να λαμβάνει ειδοποιήσεις αποσύνδεσης [back-channel](/docs/plugins/oauth-provider/openid-connect#back-channel-logout) ή [front-channel](/docs/plugins/oauth-provider/openid-connect#front-channel-logout).
+
+Για να διαβάζετε τα δημόσια πεδία ενός client στη σελίδα σύνδεσης, ορίστε `allowPublicClientPrelogin: true`, που ενεργοποιεί το `getOAuthClientPublicPrelogin`. Η μέθοδος χρειάζεται ένα έγκυρο υπογεγραμμένο `oauth_query`, και το `client_id` πρέπει να ταιριάζει με τον client αυτού του query· ένα αίτημα για οποιονδήποτε άλλο client λαμβάνει `401`. Οποιοσδήποτε μπορεί να αποκτήσει υπογεγραμμένο query ξεκινώντας ένα αίτημα εξουσιοδότησης, οπότε τα δημόσια πεδία ενός client, μαζί με τα `contacts`, μπορεί να τα διαβάσει χωρίς λογαριασμό οποιοσδήποτε γνωρίζει το `client_id` του και ένα καταχωρισμένο redirect URI.
+
+### Πεδία περιορισμένης πρόσβασης \[#restricted-fields]
+
+Μόνο οι μέθοδοι `adminCreateOAuthClient` και `adminUpdateOAuthClient`, που είναι διαθέσιμες μόνο στον διακομιστή, μπορούν να ορίσουν αυτά τα πεδία:
+
+* `skip_consent`: παράλειψη της οθόνης συγκατάθεσης. Χρησιμοποιήστε το για [αξιόπιστους clients](#trusted-clients).
+* `enable_end_session`: επιτρέπει στον client να [τερματίζει τη συνεδρία του χρήστη](/docs/plugins/oauth-provider/openid-connect#rp-initiated-logout). Για να το επιτρέψετε σε καταχωρισμένους clients, δείτε τους [Καταχωρισμένους clients](/docs/plugins/oauth-provider/openid-connect#registered-clients).
+* `require_pkce`: μόνο κατά τη δημιουργία. Ορίστε `false` για να επιτρέψετε σε έναν εμπιστευτικό client να παραλείπει το [PKCE](/docs/plugins/oauth-provider/tokens#pkce). Αυτό καταργεί την προστασία από υποκλοπή και έγχυση authorization codes. Διατηρήστε την προεπιλογή, `true`.
+* `client_credentials_scopes`: δείτε τα [Scopes για client credentials](#client-credentials-scopes). Η προστατευμένη δυναμική εγγραφή μπορεί επίσης να το ορίσει μέσω του `validateInitialAccessToken`.
+* `resources`: μόνο κατά τη δημιουργία. Συνδέει τον client με [πόρους](/docs/plugins/oauth-provider/tokens#resources). Όταν έχει οριστεί το `resourcePrivileges`, πρέπει να εγκρίνει την ενέργεια `link` για καθέναν από αυτούς.
+* `client_secret_expires_at`: πότε λήγει το μυστικό ενός εμπιστευτικού client, ως δευτερόλεπτα Unix ή ως χρονικό διάστημα από τώρα, όπως `"90d"`. Το `0`, η προεπιλογή, σημαίνει ότι δεν λήγει ποτέ. Ενημερώστε το σε μεταγενέστερη χρονική στιγμή για να παρατείνετε τη λήξη ή σε `0` για να την καταργήσετε. Μετά από αυτήν τη στιγμή, τα endpoints token, introspection και ανάκλησης απορρίπτουν το μυστικό με `invalid_client`.
+* `disabled`: μόνο κατά την ενημέρωση. Θέτει τον client σε παύση.
+* `metadata`: δεδομένα που συνδέονται με τον client. Τα δημόσια endpoints δεν τα επιστρέφουν, αλλά μπορεί να τα διαβάσει ο κάτοχος του client, καθώς και τα μέλη ενός [οργανισμού-κατόχου](#an-organization-owns-the-client). Μην αποθηκεύετε εδώ μυστικά. Εδώ αποθηκεύονται επίσης τα πεδία που δηλώνουν οι επεκτάσεις, όπως το `backchannel_token_delivery_mode` του [CIBA (Client-Initiated Backchannel Authentication)](/docs/plugins/ciba). Μια τιμή `metadata` στο `adminUpdateOAuthClient` αντικαθιστά ολόκληρο το αποθηκευμένο αντικείμενο, μαζί με αυτά τα πεδία. Συμπεριλάβετε κάθε κλειδί που θέλετε να διατηρήσετε. Δείτε τα [Μεταδεδομένα εγγραφής client](/docs/plugins/oauth-provider/reference#client-registration-metadata).
+
+Και οι δύο μέθοδοι:
+
+* χρειάζονται τη συνεδρία ενός συνδεδεμένου χρήστη, της οποίας τις κεφαλίδες περνάτε εσείς
+* εκτελούν το [`clientPrivileges`](#client-crud-privileges)
+* δεν ελέγχουν αν ο χρήστης είναι διαχειριστής
+
+Επομένως, καλέστε τις μόνο από κώδικα διακομιστή στον οποίο έχουν πρόσβαση μόνο διαχειριστές. Όταν ένας browser καλεί αυτόν τον κώδικα με το cookie της συνεδρίας του, [ελέγξτε πρώτα το `Origin` του αιτήματος](/docs/reference/security#csrf-protection). Το `adminUpdateOAuthClient` απαιτεί επίσης ο χρήστης να είναι κάτοχος του client, με τις εξαιρέσεις που περιγράφονται στα [Δικαιώματα CRUD σε clients](#client-crud-privileges).
+
+Η ενημέρωση διαχειριστή δέχεται τις αλλαγές κάτω από το `update`:
+
+```ts title="admin-update-oauth.ts"
+await auth.api.adminUpdateOAuthClient({
+  headers: request.headers,
+  body: {
+    client_id: "client-id",
+    update: {
+      skip_consent: true, // [!code highlight]
+      enable_end_session: true, // [!code highlight]
+    },
+  },
+});
+```
+
+Για να θέσετε έναν client σε παύση χωρίς να τον διαγράψετε, ορίστε `disabled: true`, και ορίστε `false` για να τον επαναφέρετε. Ένας απενεργοποιημένος client δεν μπορεί να λάβει νέα tokens, και το introspection αναφέρει τα υπάρχοντα tokens του ως ανενεργά. Ένα JWT access token παραμένει έγκυρο μέχρι να λήξει. Αν ο διακομιστής πόρων σας επαληθεύει τα JWTs τοπικά και χρειάζεται άμεση διακοπή, πρέπει να ελέγχει ο ίδιος τον client.
+
+### Scopes για client credentials \[#client-credentials-scopes]
+
+Ένας client δεν μπορεί να χρησιμοποιήσει την εκχώρηση `client_credentials` μέχρι να του το επιτρέψετε, και το `scope` του δεν ισχύει για αυτήν την εκχώρηση. Για να την επιτρέψετε:
+
+1. Ορίστε το [`clientPrivileges`](#client-crud-privileges) ώστε να εγκρίνει την ενέργεια `configure-client-credentials-scopes`.
+2. Ορίστε ένα μη κενό `client_credentials_scopes` με το `adminCreateOAuthClient` ή το `adminUpdateOAuthClient`. Ο client πρέπει να είναι εμπιστευτικός και να περιλαμβάνει το `client_credentials` στα `grant_types`. Κάθε scope πρέπει να υπάρχει στο `scopes` και δεν μπορεί να είναι `openid`, `profile`, `email` ή `offline_access`.
+
+Ένα αίτημα token μπορεί να ζητήσει οποιοδήποτε από αυτά τα scopes. Όταν παραλείπει το `scope`, τα λαμβάνει όλα.
+
+Πέρα από τις μεθόδους διαχειριστή, ο μόνος τρόπος να οριστεί αυτή η λίστα είναι η προστατευμένη δυναμική εγγραφή: το [`validateInitialAccessToken`](#dynamic-client-registration) μπορεί να την επιστρέψει για το token που δέχεται. Δείτε την [Εγγραφή agents και συσκευών](#enrolling-agents-and-devices). Διαφορετικά, η δυναμική εγγραφή, το CIMD και το `createOAuthClient` μπορούν να δηλώσουν την εκχώρηση, αλλά όχι να ορίσουν αυτήν τη λίστα.
+
+## Δυναμική εγγραφή clients \[#dynamic-client-registration]
+
+Για να επιτρέψετε στους clients να εγγράφονται μόνοι τους, ορίστε το `allowDynamicClientRegistration`. Τότε το Entro Auth δέχεται εγγραφές στο `POST /oauth2/register` ([RFC 7591 §3](https://datatracker.ietf.org/doc/html/rfc7591#section-3)). Από προεπιλογή, ο καλών χρειάζεται συνεδρία και το δικαίωμα `create`.
+
+```ts title="auth.ts"
+oauthProvider({
+  allowDynamicClientRegistration: true, // [!code highlight]
+})
+```
+
+Για να επιτρέψετε επιπλέον στους clients να εγγράφονται χωρίς σύνδεση, ορίστε `allowUnauthenticatedClientRegistration: true` δίπλα στο `allowDynamicClientRegistration`. Τότε οποιοσδήποτε στο διαδίκτυο μπορεί να καταχωρίσει έναν client:
+
+* Αυτός που κάνει την εγγραφή επιλέγει το όνομα, το λογότυπο και τα redirect URIs του client.
+* Ο client [δεν έχει κάτοχο](#an-organization-owns-the-client), οπότε κανείς δεν μπορεί να τον διαχειριστεί μέσω των endpoints των clients.
+* Ο client δεν μπορεί να χρησιμοποιήσει το `client_credentials`.
+
+Προτιμήστε το CIMD ή τα initial access tokens. Αν ενεργοποιήσετε την ανοιχτή εγγραφή, διατηρήστε ενεργό το [όριο αιτημάτων (rate limit)](/docs/concepts/rate-limit).
+
+Για να κάνετε εγγραφή από την εφαρμογή του client, καλέστε το `authClient.oauth2.register({ client_name, redirect_uris })`. Η απόκριση περιέχει το νέο `client_id`. Ένας client που χρησιμοποιεί `client_secret_basic` ή `client_secret_post` λαμβάνει επίσης το `client_secret` του. Μόνο αυτή η απόκριση το περιέχει, οπότε αποθηκεύστε το αμέσως.
+
+<Callout type="info">
+  Για δημόσιους clients που δεν έχουν καταχωριστεί εκ των προτέρων, όπως οι clients MCP, προτιμήστε τα [Client ID Metadata Documents](/docs/plugins/cimd). Ο client φιλοξενεί τα μεταδεδομένα του σε ένα HTTPS URL, και αυτό το URL είναι το `client_id` του.
+</Callout>
+
+Για να επιτρέψετε σε λογισμικό να εγγράφεται χωρίς συνεδρία χρήστη, ορίστε το `validateInitialAccessToken`. Λαμβάνει το `initialAccessToken` (το token από το `Authorization: Bearer <token>`), τα `headers` του αιτήματος και τα ζητούμενα `clientMetadata`. Επιστρέψτε `false` για να απορρίψετε το αίτημα με 401 `invalid_token` ή ένα αντικείμενο για να το δεχτείτε. Το αντικείμενο μπορεί να περιέχει:
+
+* `referenceId`: ορίζει τον κάτοχο, για παράδειγμα ένα ID οργανισμού. Χωρίς αυτό, ο client [δεν έχει κάτοχο](#an-organization-owns-the-client).
+* `clientCredentialsScopes`: επιτρέπει στον client να χρησιμοποιεί την εκχώρηση `client_credentials`. Ο client εγγράφεται με αυτήν τη λίστα ως [scopes για client credentials](#client-credentials-scopes), σαν να την είχε ορίσει ένας διαχειριστής. Επιστρέψτε μόνο scopes που ενέκρινε ο εκδότης του token, επειδή το token είναι η μόνη καταγραφή αυτής της έγκρισης.
+
+Η εγγραφή με `clientCredentialsScopes` αποτυγχάνει, εκτός αν:
+
+* ο client καταχωρίζει την εκχώρηση `client_credentials` με μέθοδο ελέγχου ταυτότητας εμπιστευτικού client, και
+* κάθε scope το προσφέρει ο πάροχος και δεν είναι scope που εκχωρεί ο χρήστης (`openid`, `profile`, `email` ή `offline_access`).
+
+Το ίδιο το αίτημα εγγραφής δεν μπορεί ποτέ να ορίσει αυτά τα scopes. Όσο το callback δεν έχει οριστεί, ένα Bearer token που στέλνεται στο `/oauth2/register` απορρίπτεται.
+
+Έχετε υπόψη:
+
+* Συγκρίνετε το token σε σταθερό χρόνο (constant time).
+* Θεωρήστε το `clientMetadata` μη αξιόπιστο: το δηλώνει ο ίδιος ο client και δεν έχει ακόμη επικυρωθεί πλήρως.
+* Εσείς εκδίδετε και ανακαλείτε αυτά τα tokens στην εφαρμογή σας ([RFC 7591 §3](https://datatracker.ietf.org/doc/html/rfc7591#section-3)).
+* Με το plugin [Bearer](/docs/plugins/bearer), μια τιμή Bearer που αντιστοιχεί σε συνεδρία μετρά ως αυτή η συνεδρία και όχι ως initial access token.
+
+Οι επιλογές εγγραφής:
+
+| Επιλογή                                    | Προεπιλογή | Αποτέλεσμα                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clientRegistrationDefaultScopes`          | `scopes`   | Scopes που μπορεί να ζητήσει κάθε καταχωρισμένος client. Επίσης περιορίζει τα scopes που λαμβάνει ένα αίτημα εξουσιοδότησης χωρίς `scope` σε όσα υπάρχουν σε αυτήν τη λίστα.                                                                                                                                                                                                                                           |
+| `clientRegistrationAllowedScopes`          | καμία      | Επιπλέον scopes που προστίθενται στις προεπιλογές.                                                                                                                                                                                                                                                                                                                                                                     |
+| `clientRegistrationClientSecretExpiration` | ποτέ       | Η τιμή `client_secret_expires_at` που επιστρέφεται στους δυναμικά καταχωρισμένους clients που λαμβάνουν μυστικό. Ένα string όπως `"30d"` είναι διάρκεια από την εγγραφή. Ένας αριθμός (δευτερόλεπτα Unix) ή ένα `Date` είναι σταθερή χρονική στιγμή. Μετά από αυτήν, το μυστικό απορρίπτεται με `invalid_client`, οπότε ο client πρέπει να εγγραφεί ξανά, εκτός αν παρατείνετε τη λήξη με το `adminUpdateOAuthClient`. |
+| `clientRegistrationRequirePKCE`            | `true`     | Ορίστε `false` για να επιτρέψετε στους καταχωρισμένους εμπιστευτικούς clients να παραλείπουν το PKCE, κάτι που καταργεί την προστασία από υποκλοπή και έγχυση κωδικών. Οι δημόσιοι clients χρειάζονται **πάντα** PKCE.                                                                                                                                                                                                 |
+| `clientRegistrationDefaultApplicationType` | `"web"`    | Το `application_type` για μια εγγραφή που το παραλείπει: `"web"`, `"native"` ή `"infer"` (native όταν κάποιο redirect URI χρησιμοποιεί προσαρμοσμένο scheme ή `http` loopback).                                                                                                                                                                                                                                        |
+
+Οι εγγραφές μέσω δυναμικής εγγραφής και CIMD αποθηκεύουν σε κάθε client ολόκληρο το σύνολο των προεπιλεγμένων και επιτρεπόμενων scopes. Ένα `scope` στο αίτημα εγγραφής απλώς ελέγχεται έναντι αυτού του συνόλου και δεν αποθηκεύεται. Η προεπιλογή είναι το `scopes`, δηλαδή κάθε scope που ορίζει ο διακομιστής σας. Όταν ενεργοποιείτε την ανοιχτή εγγραφή, ορίστε το `clientRegistrationDefaultScopes` στο μικρότερο σύνολο που χρειάζονται αυτοί οι clients.
+
+Με `requireOpenId: true`, ένα αίτημα εξουσιοδότησης που παραλείπει το `scope` αποτυγχάνει με `invalid_scope`. Διαφορετικά, ένας client που παραλείπει το `scope` λαμβάνει μόνο όσα από τα scopes του υπάρχουν επίσης στο `clientRegistrationDefaultScopes`, όχι ολόκληρο το αποθηκευμένο σύνολο. Χωρίς την επιλογή, λαμβάνει ολόκληρο το αποθηκευμένο σύνολο. Δείτε τα [Αιτήματα που παραλείπουν το `scope`](/docs/plugins/oauth-provider/tokens#requests-that-omit-scope).
+
+Η εγγραφή κρατά μόνο όσα από τα ζητούμενα `grant_types` υποστηρίζει ο διακομιστής και επιστρέφει ό,τι καταχώρισε ([RFC 7591 §3.2.1](https://datatracker.ietf.org/doc/html/rfc7591#section-3.2.1)). Αντίθετα, τα `createOAuthClient` και `adminCreateOAuthClient` απορρίπτουν μια μη υποστηριζόμενη εκχώρηση. Μια εγγραφή χωρίς καμία υποστηριζόμενη εκχώρηση αποτυγχάνει με `invalid_client_metadata`. Για να το διορθώσετε, αυτός που κάνει την εγγραφή ζητά μια εκχώρηση που αναφέρεται στα μεταδεδομένα `grant_types_supported` του παρόχου, ή εσείς προσθέτετε την εκχώρηση στο `grantTypes`. Το `sector_identifier_uri` δεν υποστηρίζεται.
+
+### Πόροι για καταχωρισμένους clients \[#resources-for-registered-clients]
+
+Από προεπιλογή, μια εγγραφή δεν μπορεί να ζητήσει [πόρους](/docs/plugins/oauth-provider/tokens#resources). Για να επιτρέψετε στους καταχωρισμένους clients να τους ζητούν, χρησιμοποιήστε αυτές τις επιλογές:
+
+* Το `clientRegistrationDefaultResources` συνδέει κάθε νέο client με αυτούς τους πόρους, μαζί με τους clients CIMD και όσους δημιουργούν διαχειριστές, χωρίς έλεγχο `resourcePrivileges`.
+* Το `clientRegistrationAllowedResources` απαριθμεί επιπλέον πόρους που μπορεί να ζητήσει μια εγγραφή.
+
+Κάθε τιμή πρέπει επίσης να υπάρχει στο `resources`. Ένας ζητούμενος πόρος εκτός των δύο λιστών, ή ένας πόρος που λείπει ή είναι απενεργοποιημένος, αποτυγχάνει με `invalid_target`. Το `error_description` του ονομάζει τον πόρο και αναφέρει ποια από αυτές τις περιπτώσεις ισχύει. Η απόκριση περιέχει τα συνδεδεμένα `resources`.
+
+```ts title="auth.ts"
+oauthProvider({
+  resources: ["https://api.example.com/default", "https://api.example.com/optional"],
+  clientRegistrationDefaultResources: ["https://api.example.com/default"], // [!code highlight]
+  clientRegistrationAllowedResources: ["https://api.example.com/optional"], // [!code highlight]
+})
+```
+
+### Εγγραφή agents και συσκευών \[#enrolling-agents-and-devices]
+
+Χρησιμοποιήστε αυτό όταν λογισμικό σας εκτελείται εκτός της υπηρεσίας σας και πρέπει να καλεί μόνο του το API σας εκ μέρους ενός οργανισμού. Παραδείγματα είναι ένας agent συγχρονισμού ή παρακολούθησης στον διακομιστή ενός πελάτη, ένα plugin σε μια αυτοφιλοξενούμενη (self-hosted) πλατφόρμα ή μια οθόνη σήμανσης. Κάθε εγκατάσταση αποκτά τον δικό της client, που ανήκει στον οργανισμό, και κανείς δεν αντιγράφει κάποιο μυστικό:
+
+1. Η εγκατάσταση ξεκινά μια [εξουσιοδότηση συσκευής](/docs/plugins/oauth-provider/tokens#device-code-grant) και εμφανίζει τον κωδικό χρήστη.
+2. Ένας διαχειριστής του οργανισμού την εγκρίνει στη σελίδα συγκατάθεσής σας, αφού επιλέξει τον οργανισμό στη [σελίδα μετά τη σύνδεση](/docs/plugins/oauth-provider/sign-in-flow#post-login-screen).
+3. Η εγκατάσταση λαμβάνει ένα βραχύβιο token εγγραφής και το χρησιμοποιεί ως initial access token για να καταχωρίσει τον δικό της client.
+4. Από εκεί και πέρα ο client χρησιμοποιεί `client_credentials`, ακόμη και αν ο διαχειριστής αποχωρήσει από τον οργανισμό.
+
+Η έγκριση δημιουργεί ένα διαπιστευτήριο που ενεργεί για ολόκληρο τον οργανισμό και διαρκεί περισσότερο από τον χρήστη που το ενέκρινε. Μια έγκριση που αποσπάστηκε με phishing ή ένα κλεμμένο κλειδί κοστίζει επομένως περισσότερο από ένα κλεμμένο token χρήστη. Μη χρησιμοποιείτε αυτήν τη ροή για:
+
+* Ένα εργαλείο που κάθε άτομο εκτελεί για τον εαυτό του. Χρησιμοποιήστε απευθείας την εκχώρηση device code.
+* Μια εφαρμογή που εξυπηρετεί πολλούς οργανισμούς. Καταχωρίστε έναν μόνο client.
+* AI agents που ενεργούν για λογαριασμό χρηστών. Δώστε τους τα tokens του κάθε χρήστη.
+* Μηχανήματα που εκτελούν μη αξιόπιστο κώδικα, όπως CI runners, ή συσκευές σε δημόσιους χώρους, όπως τερματικά πληρωμών.
+* Scopes υψηλής αξίας, όπως πρόσβαση διαχειριστή ή πληρωμών. Αντί γι' αυτό, αναθέστε σε έναν διαχειριστή να εκδίδει το initial access token από την εφαρμογή σας.
+
+Προσθέστε το `oauthDeviceAuthorization({ expiresIn: "5min" })` και μια [σελίδα μετά τη σύνδεση](/docs/plugins/oauth-provider/sign-in-flow#post-login-screen) της οποίας το `consentReferenceId` επιστρέφει τον επιλεγμένο οργανισμό. Στη συνέχεια ρυθμίστε τον πάροχο:
+
+```ts title="auth.ts"
+const registrationResource = "https://auth.example.com/connector-registration";
+
+oauthProvider({
+  allowDynamicClientRegistration: true,
+  scopes: ["openid", "connector:register", "invoices:write"],
+  // Registration tokens only work here and expire after 5 minutes
+  resources: [{
+    identifier: registrationResource,
+    allowedScopes: ["connector:register", "invoices:write"],
+    accessTokenTtl: 300,
+  }],
+  // Deleting a client does not invalidate tokens it already holds
+  m2mAccessTokenExpiresIn: 600,
+  validateInitialAccessToken: async ({ initialAccessToken }) => {
+    // Your own helpers: verify the token, use it once, recheck the admin
+    const token = await verifyRegistrationToken(initialAccessToken);
+    if (!token || !(await markRegistrationTokenUsed(token.jti))) return false;
+    if (!(await isOrganizationAdmin(token.sub, token.reference_id))) return false;
+    return {
+      referenceId: token.reference_id, // [!code highlight]
+      // Only machine scopes the administrator approved
+      clientCredentialsScopes: token.scopes.filter((scope) => scope === "invoices:write"), // [!code highlight]
+    };
+  },
+})
+```
+
+Το `verifyRegistrationToken` επαληθεύει το access token ως JWT έναντι του `auth.api.getJwks()`, με το `issuer` του plugin JWT σας και το `registrationResource` ως audience. Ελέγχει επίσης ότι το `azp` είναι ο client εγκατάστασης και ότι το `scope` περιλαμβάνει το `connector:register`.
+
+Δημιουργήστε έναν δημόσιο client εγκατάστασης με το [`adminCreateOAuthClient`](#restricted-fields) και μοιραστείτε το `client_id` του με κάθε εγκατάσταση. Δώστε του:
+
+* `token_endpoint_auth_method: "none"`
+* την εκχώρηση `urn:ietf:params:oauth:grant-type:device_code`
+* `scope: "connector:register invoices:write"`
+* `resources: [registrationResource]`. Χωρίς τη σύνδεση με τον πόρο, τα αιτήματα συσκευής αποτυγχάνουν με `invalid_target`.
+
+Η εγκατάσταση ζητά device code με αυτό το `client_id`, `scope: "connector:register invoices:write"` και `resource: registrationResource`. Επειδή τα scopes του μηχανήματος ζητούνται εδώ, ο διαχειριστής μπορεί να τα δει. Η εγκατάσταση εμφανίζει τον κωδικό και ρωτά περιοδικά το token endpoint. Στη συνέχεια εγγράφεται με:
+
+* το token ως `Authorization: Bearer`
+* `token_endpoint_auth_method: "private_key_jwt"`, με το δημόσιο κλειδί της στο `jwks`
+* `grant_types: ["client_credentials"]`
+
+Κρατήστε το ιδιωτικό κλειδί στον χώρο αποθήκευσης κλειδιών της πλατφόρμας.
+
+Διατηρήστε αυτές τις προστασίες:
+
+* **Εξηγήστε τι κάνει η έγκριση.** Η σελίδα συγκατάθεσής σας πρέπει να αναφέρει ότι η έγκριση δημιουργεί ένα διαπιστευτήριο που ενεργεί για τον οργανισμό με τα αναφερόμενα scopes και συνεχίζει να λειτουργεί αφού αποχωρήσει αυτός που το ενέκρινε.
+* **Μόνο εγκεκριμένα scopes.** Πάρτε τα scopes του μηχανήματος από το `scope` του token, ποτέ από το αίτημα εγγραφής.
+* **Μία χρήση.** Απορρίψτε ένα token εγγραφής του οποίου το `jti` έχει ήδη χρησιμοποιηθεί.
+* **Ελέγξτε ξανά τον διαχειριστή.** Ο ρόλος του μπορεί να αλλάξει μεταξύ έγκρισης και εγγραφής.
+* **Ενημερώστε τον οργανισμό.** Ειδοποιήστε τους διαχειριστές του για κάθε νέα εγγραφή και καταγράψτε ποιος την ενέκρινε (το `sub` του token).
+* **Phishing με device code.** Όλες οι εγκαταστάσεις μοιράζονται τον client εγκατάστασης, οπότε οποιοσδήποτε μπορεί να ξεκινήσει μια ροή και να στείλει τον κωδικό της σε έναν διαχειριστή ([RFC 8628 §5.4](https://datatracker.ietf.org/doc/html/rfc8628#section-5.4)). Εμφανίστε τον κωδικό χρήστη στη σελίδα συγκατάθεσής σας και ζητήστε από τους διαχειριστές να εγκρίνουν μόνο κωδικό που εμφανίζει η δική τους εγκατάσταση.
+* **Αντιγραμμένες εγκαταστάσεις.** Ένα αντίγραφο, όπως ένας κλώνος staging της βάσης δεδομένων της εγκατάστασης, φέρει το κλειδί του αρχικού client. Φροντίστε το αντίγραφο να το διαγράφει και να εγγράφεται ξανά.
+
+### Μορφές redirect URI \[#redirect-uri-forms]
+
+Το `application_type` καθορίζει ποια redirect URIs μπορεί να καταχωρίσει ένας client ([OIDC Registration §2](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata), [RFC 8252 §7](https://datatracker.ietf.org/doc/html/rfc8252#section-7)):
+
+| Μορφή                                                                                                                   | Παράδειγμα                         | `web` | `native` |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ----- | -------- |
+| HTTPS σε host που δεν είναι loopback                                                                                    | `https://app.example.com/callback` | Ναι   | Ναι      |
+| HTTP loopback, οποιαδήποτε θύρα ([RFC 8252 §7.3](https://datatracker.ietf.org/doc/html/rfc8252#section-7.3))            | `http://127.0.0.1:8787/callback`   | Όχι   | Ναι      |
+| Ιδιωτικό scheme σε αντίστροφη μορφή domain ([RFC 8252 §7.1](https://datatracker.ietf.org/doc/html/rfc8252#section-7.1)) | `com.example.app:/callback`        | Όχι   | Ναι      |
+| Προσαρμοσμένο scheme με host και διαδρομή                                                                               | `myapp://example.app/callback`     | Όχι   | Ναι      |
+
+Ένα HTTP loopback URI πρέπει να χρησιμοποιεί ακριβώς `localhost`, `127.0.0.1` ή `[::1]`, οπότε γραφές όπως `127.1` απορρίπτονται. Απορρίπτονται επίσης το HTTPS σε διεύθυνση loopback και το HTTP σε οποιονδήποτε άλλο host. Για να δέχεστε HTTP σε άλλους hosts ή HTTP loopback για clients `web`, δείτε τα [Redirect URIs με HTTP](#http-redirect-uris). Το Entro Auth απορρίπτει επίσης fragments, διαπιστευτήρια, κακοσχηματισμένα URIs και δεσμευμένα schemes όπως `javascript:` και `file:`.
+
+<Callout type="warn">
+  Το [RFC 8252 §8.4](https://datatracker.ietf.org/doc/html/rfc8252#section-8.4) ορίζει την απόρριψη ιδιωτικών schemes χωρίς τελεία, αλλά το Entro Auth τα δέχεται για συμβατότητα με native εφαρμογές. Μια άλλη εφαρμογή μπορεί να διεκδικήσει ένα τέτοιο scheme και να λάβει τον κωδικό, οπότε διατηρήστε ενεργό το PKCE για αυτούς τους clients.
+</Callout>
+
+## Προσαρμοσμένη επικύρωση redirect URI \[#custom-redirect-uri-validation]
+
+Ένα ζητούμενο redirect URI πρέπει να ταιριάζει ακριβώς με ένα καταχωρισμένο. Η ακριβής αντιστοίχιση εμποδίζει έναν επιτιθέμενο να ανακατευθύνει το authorization code σε URI που δεν καταχώρισε ο client. Η μόνη εξαίρεση είναι η θύρα του loopback URI ενός native client. Για παράδειγμα, ένα καταχωρισμένο `http://127.0.0.1:8787/callback` ταιριάζει επίσης με το `http://127.0.0.1:51234/callback`, αλλά όχι με το `http://localhost:51234/callback`.
+
+Για να αλλάξετε ποια URIs γίνονται δεκτά, ορίστε το `validateRedirectUri`. Λαμβάνει το ζητούμενο URI, τα καταχωρισμένα URIs του client και το `defaultResult` της ενσωματωμένης αντιστοίχισης. Επιστρέφει `true` για να γίνει δεκτό το URI. Το αποτέλεσμά του αντικαθιστά την ενσωματωμένη αντιστοίχιση, οπότε επιστρέψτε `defaultResult` για τα URIs που δεν χειρίζεστε:
+
+```ts title="auth.ts"
+oauthProvider({
+  validateRedirectUri: (uri, registeredUris, defaultResult) => {
+    if (defaultResult) return true;
+    if (!registeredUris.includes("https://app.example.com/api/auth/callback")) return false;
+    try {
+      const url = new URL(uri);
+      return url.protocol === "https:" && url.port === "" && url.search === "" &&
+        url.hostname.endsWith(".preview.example.com") &&
+        url.pathname === "/api/auth/callback";
+    } catch {
+      return false;
+    }
+  },
+})
+```
+
+Πριν εκτελεστεί το callback, το Entro Auth απορρίπτει μόνο κακοσχηματισμένα URIs, διαπιστευτήρια, fragments, επικίνδυνα schemes όπως το `javascript:` και HTTP σε hosts εκτός loopback, εκτός αν το δέχεται το [`allowInsecureRedirectUri`](#http-redirect-uris). Οι κανόνες των [μορφών redirect URI](#redirect-uri-forms) δεν ισχύουν για URIs που δέχεται το callback. Το callback ισχύει για κάθε client. Αν επιστρέψει `false` ή προκαλέσει εξαίρεση, το URI απορρίπτεται και τα πρώιμα σφάλματα εξουσιοδότησης στέλνονται στη σελίδα σφάλματος του διακομιστή αντί για τον client.
+
+<Callout type="warn">
+  Η αποδοχή επιπλέον URIs χαλαρώνει την ακριβή αντιστοίχιση του [RFC 9700 §2.1](https://datatracker.ietf.org/doc/html/rfc9700#section-2.1). Δεχτείτε μόνο hosts που ελέγχετε και στους οποίους μη αξιόπιστα άτομα δεν μπορούν να κάνουν deployment, και καθορίστε αυστηρά το scheme, την κατάληξη του host, τη θύρα, τη διαδρομή και το query. Αν μη αξιόπιστοι clients μπορούν να καταχωρίζουν αυθαίρετα URIs, μια αντιστοίχιση στο `registeredUris` δεν αποδεικνύει για ποιον client πρόκειται.
+</Callout>
+
+Με [pairwise αναγνωριστικά subject](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers), ένα URI που δέχεται το callback δεν αλλάζει τον τομέα (sector) του client, ο οποίος προκύπτει από τα καταχωρισμένα redirect URIs του. Ο client λαμβάνει το ίδιο `sub` για έναν χρήστη όποιο αποδεκτό URI κι αν χρησιμοποιεί.
+
+## Redirect URIs με HTTP \[#http-redirect-uris]
+
+Από προεπιλογή, τα `http` redirect URIs και τα post-logout redirect URIs γίνονται δεκτά μόνο σε hosts loopback, και οι clients `web` δεν μπορούν καθόλου να χρησιμοποιούν hosts loopback. Ένα deployment που εξυπηρετείται μέσω απλού HTTP σε ιδιωτικό δίκτυο, όπως `http://192.168.1.50:8000` ή `http://app.homelab.lan`, δεν μπορεί να καταχωρίσει τα callbacks του, ούτε ένας client `web` στο `localhost` κατά την ανάπτυξη.
+
+Για να τα δέχεστε, ορίστε το `allowInsecureRedirectUri`. Όταν η προεπιλεγμένη πολιτική απορρίπτει ένα `http` URI, λαμβάνει το αναλυμένο `URL` και επιστρέφει `true` για να το δεχτεί. Οποιαδήποτε άλλη τιμή επιστροφής, ή μια εξαίρεση, αφήνει το URI απορριφθέν:
+
+```ts title="auth.ts"
+oauthProvider({
+  allowInsecureRedirectUri: (url) => url.origin === "http://192.168.1.50:8000", // [!code highlight]
+})
+```
+
+Για να επιτρέψετε callbacks στο `localhost` για clients `web` μόνο κατά την ανάπτυξη:
+
+```ts title="auth.ts"
+oauthProvider({
+  allowInsecureRedirectUri: (url) => // [!code highlight]
+    process.env.NODE_ENV !== "production" && url.hostname === "localhost", // [!code highlight]
+})
+```
+
+Το callback ισχύει κατά την εγγραφή και την ενημέρωση clients (`redirect_uris` και `post_logout_redirect_uris`), στο authorize endpoint και στο end-session endpoint. Αν το αφαιρέσετε ή το περιορίσετε, σταματούν οι ανακατευθύνσεις σε `http` URIs που καταχωρίστηκαν μέσω αυτού. Δεν αλλάζει την αντιστοίχιση: ένας client `web` σε host loopback πρέπει να χρησιμοποιεί την καταχωρισμένη θύρα, και οι native clients διατηρούν τον κανόνα ακριβούς host loopback. Τα διαπιστευτήρια, τα fragments και τα επικίνδυνα schemes απορρίπτονται πάντα. Τα `backchannel_logout_uri` και `frontchannel_logout_uri` δεν επηρεάζονται, οπότε ένα `http` logout URI πρέπει και πάλι να βρίσκεται σε host loopback.
+
+Όταν το authorize endpoint απορρίπτει ένα `http` redirect URI, εμφανίζει τη σελίδα σφάλματος του διακομιστή με `invalid_request` αντί να στείλει το σφάλμα σε αυτό το URI.
+
+<Callout type="warn">
+  Μέσω απλού HTTP, οποιοσδήποτε βρίσκεται στη διαδρομή του δικτύου μπορεί να διαβάσει authorization codes και ανακατευθύνσεις μετά την αποσύνδεση. Δεχτείτε μόνο ακριβή origins που ελέγχετε, ειδικά με [δυναμική εγγραφή clients](#dynamic-client-registration), επειδή το callback καθορίζει επίσης τι μπορούν να υποβάλουν οι clients που εγγράφονται.
+</Callout>
+
+## Private key JWT \[#private-key-jwt]
+
+Με το `private_key_jwt`, ο client πιστοποιείται με ένα JWT υπογεγραμμένο με το δικό του κλειδί αντί για μυστικό ([RFC 7523 §3](https://datatracker.ietf.org/doc/html/rfc7523#section-3), [OIDC Core §9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication)). Για να το χρησιμοποιήσετε, καταχωρίστε τα δημόσια κλειδιά του client ως `jwks` ή ως `jwks_uri`, όχι και τα δύο:
+
+```ts title="admin-create-oauth.ts"
+await auth.api.adminCreateOAuthClient({
+  headers: request.headers,
+  body: {
+    redirect_uris: ["https://app.example.com/callback"],
+    token_endpoint_auth_method: "private_key_jwt",
+    jwks: { keys: [{ kty: "EC", crv: "P-256", kid: "key-1", x: "...", y: "..." }] },
+  },
+});
+```
+
+Προτιμήστε ενσωματωμένα `jwks` για clients των οποίων τον host δεν ελέγχετε.
+
+* Το `jwks` πρέπει να είναι αντικείμενο JWK Set με μη κενό πίνακα `keys` από δημόσια κλειδιά υπογραφής. Τα κλειδιά EC χρησιμοποιούν P-256, P-384 ή P-521 και τα κλειδιά OKP χρησιμοποιούν Ed25519. Τα κλειδιά AKP είναι ML-DSA, μια μετα-κβαντική υπογραφή ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)): πρέπει να ονομάζουν `ML-DSA-44`, `ML-DSA-65` ή `ML-DSA-87` στο `alg`. Γίνονται δεκτά, και αναφέρονται στο `*_auth_signing_alg_values_supported` των μεταδεδομένων, μόνο όταν το runtime του διακομιστή μπορεί να επαληθεύσει ML-DSA: Node.js 24.7.0 ή νεότερο, Deno 2.8.2 ή νεότερο, ή Cloudflare Workers με το compatibility flag `webcrypto_modern_algorithms`. Σε άλλα περιβάλλοντα, ένα τέτοιο κλειδί απορρίπτεται κατά την εγγραφή.
+* Το `jwks_uri` πρέπει να είναι HTTPS URL σε δημόσιο host. Το origin του πρέπει να υπάρχει στο [`trustedOrigins`](/docs/reference/options#trustedorigins), εκτός αν ταιριάζει με το origin ενός `client_id` σε μορφή URL που καταχωρίστηκε μέσω client discovery, ή αν το discovery επιτρέπει ρητά το origin των κλειδιών, όπως περιγράφεται παρακάτω. Το `trustedOrigins` ισχύει για ολόκληρη την εφαρμογή. Το origin αυτό θεωρείται τότε αξιόπιστο και για ανακατευθύνσεις και αιτήματα.
+* Ένας client CIMD του οποίου τα κλειδιά βρίσκονται σε άλλο origin μπορεί να επιτραπεί αντί γι' αυτό με το [`isCrossOriginJwksUriAllowed`](/docs/plugins/cimd#key-set-origin) του plugin CIMD. Το Entro Auth το καλεί μόνο για ένα `jwks_uri` που απορρίπτει ο παραπάνω κανόνας, και μόνο ένα `true` που έχει επιλυθεί (resolved) το επιτρέπει. Κρατήστε το στενό: ελέγχετε μαζί το origin του client και το origin των κλειδιών. Ένα έγγραφο CIMD το γράφει ο client, και το Entro Auth ανακτά το `jwks_uri` του χωρίς τα όρια ανάκτησης του εγγράφου μεταδεδομένων. Προσαρμοσμένα client discoveries μπορούν να υλοποιήσουν το ίδιο hook. Οι clients που καταχωρίστηκαν χωρίς discovery, μαζί με όσους δημιουργήθηκαν μέσω Dynamic Client Registration, εξακολουθούν να χρειάζονται το `trustedOrigins`.
+
+Κάθε instance του παρόχου διατηρεί στην cache ένα σύνολο κλειδιών `jwks_uri` για 5 λεπτά. Αν μια ανανέωση αποτύχει, η προεπιλεγμένη εναλλακτική λύση μπορεί να χρησιμοποιήσει το αποθηκευμένο σύνολο αν είναι νεότερο από 10 λεπτά τη στιγμή της αποτυχίας. Μια απόκριση που περιέχει μη έγκυρο σύνολο κλειδιών αποτυγχάνει στην επαλήθευση. Ένα assertion χωρίς `kid` μπορεί και πάλι να επαληθευτεί αν ακριβώς ένα κλειδί της cache είναι κατάλληλο για τον αλγόριθμο υπογραφής του.
+
+Ένα client discovery μπορεί να επεκτείνει την εναλλακτική λύση για κατάλληλες παροδικές αποτυχίες με το `jwksStaleIfError`. Τιμές κάτω από 600 δευτερόλεπτα διατηρούν το προεπιλεγμένο παράθυρο των 10 λεπτών. Το CIMD παίρνει αυτήν τη ρύθμιση από το [`metadataStaleIfError`](/docs/plugins/cimd#transient-refresh-failures).
+
+Ταυτόχρονα assertions μπορούν να μοιραστούν μια ανάκτηση συνόλου κλειδιών που ξεκίνησε μετά την άφιξή τους. Ένα assertion που ονομάζει κλειδί που λείπει μπορεί να προκαλέσει μία επιπλέον ανάκτηση, με την επιφύλαξη της [περιόδου αναμονής για άγνωστα κλειδιά](#rotating-jwks_uri-keys). Αν η νέα ανάκτηση αποτύχει και το κλειδί εξακολουθεί να λείπει, η επαλήθευση αποτυγχάνει ακόμη κι αν παλαιότερα κλειδιά μπορούν ακόμη να επαληθεύουν άλλα assertions.
+
+Ο client στέλνει `client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer` και το υπογεγραμμένο `client_assertion` αντί για μυστικό. Το assertion υπογράφεται με `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512` ή `EdDSA` και πρέπει να περιέχει:
+
+| Claim | Απαίτηση                                                                                                                                   |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `iss` | Το `client_id`                                                                                                                             |
+| `sub` | Το `client_id`                                                                                                                             |
+| `aud` | Τον issuer του παρόχου, και καμία άλλη τιμή                                                                                                |
+| `exp` | Υποχρεωτικό. Το πολύ `assertionMaxLifetime` (προεπιλογή 300 δευτερόλεπτα) από τώρα. Επιτρέπει απόκλιση ρολογιού `assertionClockTolerance`. |
+| `nbf` | Προαιρετικό. Όταν υπάρχει, όχι στο μέλλον. Επιτρέπει απόκλιση ρολογιού `assertionClockTolerance`.                                          |
+| `jti` | Υποχρεωτικό. Μοναδική τιμή για κάθε assertion                                                                                              |
+| `iat` | Προαιρετικό. Όταν υπάρχει, όχι παλαιότερο από `assertionMaxLifetime`. Επιτρέπει απόκλιση ρολογιού `assertionClockTolerance`.               |
+
+Ένας client του οποίου το ρολόι πηγαίνει μπροστά σε σχέση με του παρόχου μπορεί να στείλει ένα `nbf` που είναι ακόμη στο μέλλον όταν το ελέγχει ο πάροχος, και ένας client του οποίου το ρολόι πηγαίνει πίσω μπορεί να στείλει ένα `exp` που έχει ήδη περάσει. Και τα δύο αποτυγχάνουν με `401 invalid_client` και "client assertion signature verification failed". Για να δέχεστε μικρή απόκλιση, ορίστε το `assertionClockTolerance` στον αριθμό των δευτερολέπτων που επιτρέπετε. Η προεπιλογή είναι `0` και το μέγιστο `60`. Ο πάροχος διατηρεί κάθε `jti` μέχρι το `exp` του assertion συν την ανοχή, οπότε ένα assertion που επαναλαμβάνεται (replay) εξακολουθεί να απορρίπτεται.
+
+Το ίδιο audience του assertion ισχύει στα endpoints token, introspection, ανάκλησης και PAR. Ο issuer είναι το μόνο αποδεκτό audience, επειδή το απαιτεί το [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4). Ένας client που υπογράφει για το URL ενός endpoint μπορεί να εξαπατηθεί ώστε να υπογράψει ένα assertion που ένας κακόβουλος διακομιστής επαναλαμβάνει εδώ. Οι clients θα πρέπει επίσης να ορίζουν την κεφαλίδα JOSE `typ` σε `client-authentication+jwt`. Ο πάροχος δέχεται επίσης assertion χωρίς αυτήν ή με `typ: "JWT"`.
+
+Για να συνεχίσετε να δέχεστε clients που υπογράφουν για το URL του endpoint που καλούν όσο τους μεταφέρετε στον issuer, ορίστε `assertionAudience: "issuer-or-endpoint"`. Δείτε το [`assertionAudience`](/docs/plugins/oauth-provider/reference) για το τι δέχεται και ποια προστασία καταργεί.
+
+### Εναλλαγή κλειδιών client \[#rotating-client-keys]
+
+Για να επιτρέψετε σε έναν client με ενσωματωμένα `jwks` να τα αντικαθιστά χωρίς συνεδρία χρήστη, ορίστε `allowClientKeyRotation: true`. Ο client καλεί τότε το `POST /oauth2/client/rotate-keys`. Το σώμα του αιτήματος περιέχει τα `client_assertion`, `client_assertion_type` και το πλήρες νέο `jwks`. Το assertion πρέπει να είναι υπογεγραμμένο με ένα τρέχον κλειδί, και το `aud` του πρέπει να είναι το URL του endpoint εναλλαγής.
+
+Κάθε κλειδί που λείπει από το νέο σύνολο παύει να λειτουργεί αμέσως. Για να αλλάξετε κλειδί χωρίς διακοπή λειτουργίας, στείλτε πρώτα το παλιό και το νέο κλειδί και μετά μόνο το νέο. Ένα αίτημα που χάνει σε ταυτόχρονη εκτέλεση (race) αποτυγχάνει με 409, ή με 401 αν το κλειδί του έχει ήδη αφαιρεθεί.
+
+<Callout type="info">
+  Ο πάροχος αρνείται να ξεκινήσει με αυτήν την επιλογή στον adapter μνήμης ή με `advanced.database.generateId: "serial"`, επειδή κανένας από τους δύο δεν επιβάλλει assertions μίας χρήσης.
+</Callout>
+
+### Εναλλαγή κλειδιών `jwks_uri` \[#rotating-jwks_uri-keys]
+
+Το Entro Auth διατηρεί στην cache το σύνολο κλειδιών `jwks_uri` ενός client για 5 λεπτά. Όταν ένα assertion ονομάζει κλειδί που δεν υπάρχει στο αποθηκευμένο σύνολο, όπως ένα `kid` που δημοσίευσε ο client αφού αποθηκεύτηκε το σύνολο, το Entro Auth ανακτά ξανά το `jwks_uri` και επαληθεύει με βάση το νέο σύνολο ([OIDC Core §10.1.1](https://openid.net/specs/openid-connect-core-1_0.html#RotateSigKeys)). Αυτό γίνεται το πολύ μία φορά ανά 60 δευτερόλεπτα για κάθε καταχώριση της cache, είτε η ανάκτηση πετύχει είτε όχι, οπότε τα assertions που ονομάζουν κλειδιά που ο client δεν δημοσίευσε ποτέ προσθέτουν το πολύ μία ανάκτηση το λεπτό πέρα από την κανονική ανανέωση της cache. Κάθε instance του παρόχου έχει cache έως 500 συνόλων κλειδιών. Οι καταχωρίσεις της είναι ξεχωριστές για τους clients που διαχειρίζεστε και για κάθε discovery. Η αφαίρεση μιας καταχώρισης από την cache καταργεί και την περίοδο αναμονής της.
+
+Ένα assertion υπογεγραμμένο με κλειδί που λείπει από το αποθηκευμένο σύνολο κλειδιών, όπως ένα νέο δημοσιευμένο κλειδί, αποτυγχάνει με `401 invalid_client` όταν μια άλλη ανάκτηση άγνωστου κλειδιού για το ίδιο `jwks_uri` ξεκίνησε τα τελευταία 60 δευτερόλεπτα, ακόμη κι αν εκείνη η ανάκτηση απέτυχε, εκτός αν κάποιο αίτημα έχει ήδη αποθηκεύσει στην cache ένα σύνολο που περιέχει το κλειδί. Ο client μπορεί να δοκιμάσει ξανά μετά τα 60 δευτερόλεπτα.
+
+Για εναλλαγή χωρίς αποτυχημένους ελέγχους ταυτότητας, κρατήστε το `jwks_uri` προσβάσιμο σε όλη τη διάρκεια, δώστε σε κάθε κλειδί ένα μοναδικό `kid` και ακολουθήστε αυτήν τη σειρά:
+
+1. Δημοσιεύστε το νέο κλειδί στο `jwks_uri`, δίπλα στο παλιό.
+2. Περιμένετε 5 λεπτά να λήξουν οι παλαιότερες καταχωρίσεις της cache και μετά αρχίστε να υπογράφετε με το νέο κλειδί.
+3. Κρατήστε το παλιό κλειδί δημοσιευμένο μέχρι να λήξουν τα assertions που υπογράφηκαν με αυτό, κάτι που διαρκεί `assertionMaxLifetime` (5 λεπτά από προεπιλογή).
+4. Αφαιρέστε το παλιό κλειδί. Ένας διακομιστής μπορεί ακόμη να το δεχτεί από καταχώριση της cache νεότερη από 5 λεπτά. Αν το endpoint δεν είναι προσβάσιμο, η προεπιλεγμένη εναλλακτική λύση δέχεται ένα αποθηκευμένο σύνολο νεότερο από 10 λεπτά όταν αποτυγχάνει η ανανέωση. Για κατάλληλες παροδικές αποτυχίες, ένα discovery μπορεί να επιτρέψει αποθηκευμένα κλειδιά ηλικίας έως 24 ωρών με το `jwksStaleIfError`. Το CIMD παίρνει αυτό το παράθυρο από το [`metadataStaleIfError`](/docs/plugins/cimd#transient-refresh-failures). Αυτά τα παράθυρα μετρούν την ηλικία του συνόλου κλειδιών από την έναρξη της τελευταίας επιτυχημένης ανάκτησής του.
+
+Ένας client με ενσωματωμένα `jwks` δεν έχει νέα ανάκτηση. Για την εναλλαγή των κλειδιών του, δείτε την [Εναλλαγή κλειδιών client](#rotating-client-keys).
+
+## Αξιόπιστοι clients \[#trusted-clients]
+
+Για να παραλείπετε τις αναζητήσεις στη βάση δεδομένων για δικές σας (first-party) εφαρμογές των οποίων τα redirect URIs ελέγχετε, αναφέρετε τα client IDs τους στο `cachedTrustedClients`. Για να παραλείπεται επίσης η οθόνη συγκατάθεσης, ορίστε το `skip_consent` σε κάθε client.
+
+<Callout type="warn">
+  Ένας client με `skip_consent` λαμβάνει authorization codes για οποιονδήποτε συνδεδεμένο χρήστη χωρίς να τον ρωτήσει, εκτός αν το αίτημα εξουσιοδότησης ορίζει `prompt=consent`. Το `prompt` το επιλέγει όποιος ξεκινά τη ροή, οπότε όποιος ελέγχει τα redirect URIs του client ελέγχει και αυτούς τους κωδικούς. Ο κάτοχος του client μπορεί ακόμη να αλλάξει τα `redirect_uris` μέσω του `updateOAuthClient`. Με το `clientReference`, ο κάτοχος αυτός είναι ένας οργανισμός, και οποιοδήποτε μέλος του μπορεί να κάνει την αλλαγή. Ορίστε το `skip_consent` μόνο σε clients του `cachedTrustedClients`, τους οποίους δεν μπορούν να αλλάξουν τα endpoints των clients, ή απαγορεύστε το `update` για αυτούς τους clients στο [`clientPrivileges`](#client-crud-privileges). Μην το ορίζετε σε δημόσιο native client. Οποιαδήποτε εφαρμογή στη συσκευή μπορεί να ξεκινήσει τη ροή και να λάβει την ανακατεύθυνση, και το PKCE δεν βοηθά όταν τη ροή την ξεκινά ο επιτιθέμενος.
+</Callout>
+
+* Κάθε διακομιστής κρατά τους αναφερόμενους clients στη μνήμη μέχρι να επανεκκινηθεί.
+* Τα endpoints των clients, μαζί με τις μεθόδους διαχειριστή, δεν μπορούν να τους αλλάξουν.
+* Για να απενεργοποιήσετε έναν από αυτούς ή να αλλάξετε τα redirect URIs του, επεξεργαστείτε τη γραμμή του στη βάση δεδομένων και επανεκκινήστε κάθε instance.
+
+```ts title="auth.ts"
+oauthProvider({
+  cachedTrustedClients: new Set(["internal-dashboard", "mobile-app"]), // [!code highlight]
+})
+```
+
+## Δικαιώματα CRUD σε clients \[#client-crud-privileges]
+
+Για να περιορίσετε ποιες ενέργειες σε clients μπορεί να κάνει ένας συνδεδεμένος χρήστης, ορίστε το `clientPrivileges`. Χωρίς αυτό, κάθε συνδεδεμένος χρήστης μπορεί να κάνει κάθε ενέργεια εκτός από το `configure-client-credentials-scopes`. Όταν έχει οριστεί, επιστρέψτε `true` για να επιτρέψετε μια ενέργεια και `false` ή `undefined` για να την απαγορεύσετε. Μια ενέργεια που απαγορεύεται αποτυγχάνει με 401.
+
+<Callout type="warn">
+  Η προεπιλογή επιτρέπει σε κάθε συνδεδεμένο χρήστη να δημιουργεί clients OAuth, μέσω του `createOAuthClient` ή μέσω δυναμικής εγγραφής με συνεδρία. Αν η εφαρμογή σας επιτρέπει ελεύθερη εγγραφή χρηστών, οποιοσδήποτε μπορεί τότε να δημιουργήσει έναν client με όνομα, λογότυπο και redirect URIs της επιλογής του και να τον εμφανίσει στη σελίδα συγκατάθεσής σας. Ένας client που δημιουργήθηκε χωρίς `scope` μπορεί να ζητήσει κάθε scope που ορίζει ο διακομιστής. Ορίστε το `clientPrivileges` ώστε μόνο αξιόπιστοι χρήστες να μπορούν να κάνουν `create`.
+</Callout>
+
+Λαμβάνει τα `action` (`create`, `read`, `update`, `delete`, `list`, `rotate` ή `configure-client-credentials-scopes`), `user`, `session`, `headers` και, για υπάρχοντα client, το `clientId`. Το `clientId` προέρχεται από το αίτημα. Δεν αποδεικνύει ότι ο client υπάρχει ούτε σε ποιον ανήκει.
+
+Η κυριότητα ελέγχεται μετά από αυτό το callback, οπότε η επιστροφή `true` δεν δίνει πρόσβαση στον client άλλου κατόχου. Το `adminUpdateOAuthClient` έχει δύο εξαιρέσεις, που καλύπτουν επίσης clients χωρίς κάτοχο, όπως ανώνυμες εγγραφές και clients εγγράφων μεταδεδομένων:
+
+* Μια κλήση που αλλάζει μόνο το `enable_end_session` χρειάζεται το callback να εγκρίνει το `update`.
+* Μια κλήση που αλλάζει το `client_credentials_scopes`, με ή χωρίς το `enable_end_session`, χρειάζεται το callback να εγκρίνει και το `update` και το `configure-client-credentials-scopes`.
+
+```ts title="auth.ts"
+oauthProvider({
+  clientPrivileges: async ({ headers, session }) => {
+    if (!session?.activeOrganizationId) return false;
+    const member = await auth.api.getActiveMember({ headers });
+    return member?.role === "owner";
+  },
+})
+```
+
+## Οργανισμοί \[#organizations]
+
+Για να ανήκουν οι νέοι clients σε έναν οργανισμό αντί για τον χρήστη, ορίστε το `clientReference`. Λαμβάνει τα `user` και `session` του συνδεδεμένου χρήστη. Επιστρέφει το ID του κατόχου ή `undefined` για να γίνει κάτοχος ο χρήστης. Ο κάτοχος ενός client ορίζεται κατά τη δημιουργία και δεν αλλάζει ποτέ. Αυτό το παράδειγμα επιστρέφει τον ενεργό [οργανισμό](/docs/plugins/organization):
+
+```ts title="auth.ts"
+oauthProvider({
+  clientReference: ({ session }) =>
+    (session?.activeOrganizationId as string | undefined) ?? undefined,
+})
+```
+
+Ο ενεργός οργανισμός μπορεί να παραμένει ενεργός και μετά τη λήξη της ιδιότητας μέλους. Το `clientPrivileges` εκτελείται πρώτο και λαμβάνει τις κεφαλίδες του αιτήματος, οπότε ελέγξτε την ιδιότητα μέλους εκεί, όπως στο παραπάνω παράδειγμα.
+
+Ένας οργανισμός μπορεί να σχετίζεται με έναν client με δύο τρόπους:
+
+* **Χρησιμοποιεί τον client.** Πολλοί οργανισμοί μοιράζονται έναν client χωρίς κάτοχο, όπως μια εφαρμογή τρίτου ή έναν client CIMD. Κάθε συγκατάθεση καταγράφει τον οργανισμό για τον οποίο δόθηκε.
+* **Είναι κάτοχος του client.** Τα μέλη του διαχειρίζονται τον client μέσω των παραπάνω endpoints, μαζί με τα redirect URIs του. Δώστε την κυριότητα μόνο σε οργανισμό που ελέγχει τον client.
+
+### Ένας οργανισμός χρησιμοποιεί τον client \[#an-organization-uses-the-client]
+
+Για να καταγράφεται η συγκατάθεση ανά οργανισμό, επιστρέψτε τον οργανισμό από το `postLogin.consentReferenceId`, όπως στην [Οθόνη μετά τη σύνδεση](/docs/plugins/oauth-provider/sign-in-flow#post-login-screen). Τότε το `customAccessTokenClaims` τον λαμβάνει ως `referenceId`, ενώ τα callbacks του ID token και του UserInfo όχι:
+
+```ts title="auth.ts"
+oauthProvider({
+  // postLogin: see Post-login screen
+  customAccessTokenClaims: ({ referenceId }) => ({ "https://example.com/org": referenceId }),
+})
+```
+
+Ο πάροχος βάζει επίσης τον οργανισμό στο access token ως [claim `reference_id`](/docs/plugins/oauth-provider/tokens#consent-reference-claim). Ένας client μπορεί επίσης να ονομάσει τον οργανισμό στο αίτημα εξουσιοδότησής του, ή η σελίδα συγκατάθεσής σας μπορεί να τον ζητήσει. Δείτε την ενότητα [Οργανισμός από το αίτημα ή τη σελίδα συγκατάθεσης](/docs/plugins/oauth-provider/sign-in-flow#organization-from-the-request-or-the-consent-page).
+
+Η διαγραφή μιας συγκατάθεσης αφαιρεί μόνο τη συγκατάθεση αυτού του οργανισμού και ανακαλεί μόνο τα tokens που εκδόθηκαν βάσει αυτής. Δείτε την [Ανάκληση tokens μέσω συγκατάθεσης](/docs/plugins/oauth-provider/tokens#revoke-tokens-with-a-consent). Για να προσθέσετε claims οργανισμού ανά client, δείτε τα [Claims access token ανά client](/docs/plugins/oauth-provider/tokens#client-specific-access-token-claims).
+
+### Ένας οργανισμός είναι κάτοχος του client \[#an-organization-owns-the-client]
+
+Ένα μέλος που δημιουργεί έναν client, ή καταχωρίζει έναν με συνεδρία, τον κάνει ιδιοκτησία του οργανισμού που επιστρέφει το `clientReference`. Για λογισμικό που εγγράφεται μόνο του, αναθέστε σε έναν διαχειριστή του οργανισμού να εκδίδει ένα initial access token στην εφαρμογή σας και επιστρέψτε τον οργανισμό από το `validateInitialAccessToken`:
+
+```ts title="auth.ts"
+oauthProvider({
+  allowDynamicClientRegistration: true,
+  validateInitialAccessToken: async ({ initialAccessToken }) => {
+    const token = await findRegistrationToken(initialAccessToken); // your lookup
+    return token ? { referenceId: token.organizationId } : false;
+  },
+})
+```
+
+Ένας client δεν έχει κάτοχο στις εξής περιπτώσεις:
+
+* Προήλθε από ανοιχτή εγγραφή ή από έγγραφο [CIMD](/docs/plugins/cimd).
+* Εγγράφηκε με initial access token του οποίου η επικύρωση δεν επέστρεψε `referenceId`.
+* Έχει `referenceId`, αλλά το `clientReference` δεν έχει ρυθμιστεί.
+
+Τα endpoints των clients αντιμετωπίζουν έναν τέτοιο client σαν να μην ανήκει σε κανέναν:
+
+* Η λίστα δεν τον επιστρέφει ποτέ.
+* Η ανάγνωση, η ενημέρωση, η απενεργοποίηση ή η διαγραφή του, καθώς και η εναλλαγή του μυστικό του, επιστρέφουν 401.
+* Μόνο η ενημέρωση διαχειριστή του `client_credentials_scopes` που περιγράφεται στα [Δικαιώματα CRUD σε clients](#client-crud-privileges) μπορεί να τον αλλάξει.
+
+Διαχειριστείτε τον αντί γι' αυτό στη βάση δεδομένων.
+
+Λογισμικό που κάθε οργανισμός εκτελεί ως δικό του client θα πρέπει αντί γι' αυτό να εγγράφεται με initial access token, όπως στην [Εγγραφή agents και συσκευών](#enrolling-agents-and-devices).

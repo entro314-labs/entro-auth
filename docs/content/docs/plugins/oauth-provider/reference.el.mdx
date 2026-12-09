@@ -1,0 +1,1078 @@
+---
+icon: pluginsOAuthProviderReference
+sidebarTitle: "Αναφορά"
+title: Αναφορά του OAuth Provider
+description: Επιλογές, endpoints, σφάλματα, όρια αιτημάτων, επεκτάσεις και σχήμα βάσης δεδομένων του OAuth provider.
+---
+
+## Επιλογές του plugin \[#plugin-options]
+
+Περάστε αυτές τις επιλογές στο `oauthProvider()`. Μόνο τα `loginPage` και `consentPage` είναι υποχρεωτικά.
+
+### Ροή σύνδεσης \[#sign-in-flow]
+
+`loginPage` <span className="opacity-70">`string`</span>
+
+Υποχρεωτικό. Η σελίδα στην οποία ανακατευθύνει το authorize endpoint όταν ο χρήστης πρέπει να συνδεθεί. Δείτε [Σελίδα σύνδεσης](/docs/plugins/oauth-provider/sign-in-flow#login-page).
+
+`consentPage` <span className="opacity-70">`string`</span>
+
+Υποχρεωτικό. Η σελίδα στην οποία ανακατευθύνει το authorize endpoint όταν ο χρήστης πρέπει να δώσει συγκατάθεση. Δείτε [Σελίδα συγκατάθεσης](/docs/plugins/oauth-provider/sign-in-flow#consent-page).
+
+`signup` <span className="opacity-70">`object`</span>
+
+Ρυθμίσεις για το `prompt=create`. Δείτε [Οθόνη εγγραφής λογαριασμού](/docs/plugins/oauth-provider/sign-in-flow#sign-up-account-screen).
+
+`selectAccount` <span className="opacity-70">`object`</span>
+
+Ρυθμίσεις για το `prompt=select_account`. Δείτε [Οθόνη επιλογής λογαριασμού](/docs/plugins/oauth-provider/sign-in-flow#select-account-screen).
+
+`postLogin` <span className="opacity-70">`object`</span>
+
+Ένα βήμα ανάμεσα στη σύνδεση και τη συγκατάθεση, όπως η επιλογή οργανισμού. Δείτε [Οθόνη μετά τη σύνδεση](/docs/plugins/oauth-provider/sign-in-flow#post-login-screen).
+
+`allowPublicClientPrelogin` <span className="opacity-70">`boolean`</span>
+
+Επιτρέπει στο `/oauth2/public-client-prelogin` να απαντά πριν από τη σύνδεση, όταν το αίτημα φέρει έγκυρο υπογεγραμμένο `oauth_query`. Το ζητούμενο `client_id` πρέπει να ταιριάζει με τον client του υπογεγραμμένου query. Προεπιλογή: `false`.
+
+<Accordions>
+  <Accordion title="Επιλογές του signup">
+    `page` <span className="opacity-70">`string`</span>
+
+    Σελίδα εγγραφής. Προεπιλογή: `loginPage`. Όταν ολοκληρωθεί η εγγραφή, καλέστε το `/oauth2/continue` με `created: true`.
+
+    `shouldRedirect` <span className="opacity-70">`(context) => Awaitable<boolean | string>`</span>
+
+    Προσθέτει βήματα εγγραφής για έναν συνδεδεμένο χρήστη. Επιστρέψτε `true` για ανακατεύθυνση στο `page`, ένα string για ανακατεύθυνση σε εκείνη τη σελίδα ή `false` για να συνεχιστεί η ροή. Το context περιλαμβάνει το `query`, ένα αντίγραφο του επικυρωμένου αιτήματος εξουσιοδότησης.
+  </Accordion>
+
+  <Accordion title="Επιλογές του selectAccount">
+    `page` <span className="opacity-70">`string`</span>
+
+    Σελίδα επιλογής λογαριασμού. Χωρίς αυτήν, το `prompt=select_account` επιστρέφει σφάλμα και ένα `true` από το `shouldRedirect` στέλνει τον χρήστη στο `loginPage`. Μετά την επιλογή, καλέστε το `/oauth2/continue` με `selected: true`.
+
+    `shouldRedirect` <span className="opacity-70">`(context) => Awaitable<boolean>`</span>
+
+    Υποχρεωτικό. Επιστρέψτε `true` όταν ο χρήστης πρέπει ακόμη να επιλέξει λογαριασμό. Το context περιλαμβάνει το `query`, ένα αντίγραφο του επικυρωμένου αιτήματος εξουσιοδότησης.
+  </Accordion>
+
+  <Accordion title="Επιλογές του postLogin">
+    `page` <span className="opacity-70">`string`</span>
+
+    Υποχρεωτικό. Η σελίδα στην οποία γίνεται η ανακατεύθυνση όταν το `shouldRedirect` επιστρέφει `true`.
+
+    `shouldRedirect` <span className="opacity-70">`(context) => Awaitable<boolean>`</span>
+
+    Υποχρεωτικό. Επιστρέψτε `true` όσο χρειάζεται ακόμη κάποια επιλογή. Το context περιλαμβάνει το `query`, ένα αντίγραφο του επικυρωμένου αιτήματος εξουσιοδότησης, και το `isContinuation`, που είναι `true` όταν ο χρήστης επιστρέφει μέσω του `/oauth2/continue` με `postLogin: true`. Το αν θα σταλεί αυτό το αίτημα το αποφασίζει ο client, οπότε επικυρώστε τη συνεδρία πριν επιστρέψετε `false`.
+
+    `consentReferenceId` <span className="opacity-70">`(context) => Awaitable<string | undefined>`</span>
+
+    Υποχρεωτικό. Η αναφορά (reference) υπό την οποία αποθηκεύεται η συγκατάθεση. Το `undefined` ή το `""` χρησιμοποιεί τη συγκατάθεση που δόθηκε χωρίς αναφορά. Ρίξτε σφάλμα (throw) εδώ όταν τα ζητούμενα scopes απαιτούν αναφορά και δεν έχει οριστεί καμία. Το context περιλαμβάνει το `query`, ένα αντίγραφο του επικυρωμένου αιτήματος εξουσιοδότησης. Μόλις ο χρήστης αποδεχτεί, περιλαμβάνει επίσης το `consent`, του οποίου το `referenceId` είναι το `reference_id` που επέλεξε ο χρήστης στη σελίδα συγκατάθεσης. Πριν την επιστρέψετε, ελέγξτε ότι ο χρήστης μπορεί να δώσει συγκατάθεση για λογαριασμό της. Δείτε [Οργανισμός από το αίτημα ή τη σελίδα συγκατάθεσης](/docs/plugins/oauth-provider/sign-in-flow#organization-from-the-request-or-the-consent-page).
+  </Accordion>
+</Accordions>
+
+### Scopes και claims \[#scopes-and-claims]
+
+`scopes` <span className="opacity-70">`string[]`</span>
+
+Τα scopes που μπορούν να ζητήσουν οι clients. Χωρίς το `openid`, ο πάροχος λειτουργεί μόνο ως OAuth. Προεπιλογή: `["openid", "profile", "email", "offline_access"]`. Δείτε [Scopes](/docs/plugins/oauth-provider/tokens#scopes).
+
+`requireOpenId` <span className="opacity-70">`boolean`</span>
+
+Απαιτεί τα αιτήματα authorization code να περιλαμβάνουν το scope `openid`. Αφού επικυρωθούν ο client και το `redirect_uri`, ένα αίτημα χωρίς `openid` ή χωρίς καθόλου `scope` ανακατευθύνεται στο `redirect_uri` του client με `invalid_scope`. Τα pushed authorization requests στο `/oauth2/par` και οι κλήσεις του `issueAuthorizationCode` επιστρέφουν απευθείας `invalid_scope`. Οι εγκρίσεις device authorization και CIBA δεν επηρεάζονται. Προεπιλογή: `false`, οπότε ένα αίτημα χωρίς `openid` εξυπηρετείται ως απλό OAuth και ένα αίτημα χωρίς `scope` χρησιμοποιεί τα καταχωρισμένα `scopes` του client ή, αν ο client δεν έχει, τα `scopes` του παρόχου. Το `openid` πρέπει να υπάρχει στα `scopes`, αλλιώς το plugin αποτυγχάνει κατά την εκκίνηση.
+
+`advertisedMetadata` <span className="opacity-70">`{ scopes_supported?, claims_supported?, token_endpoint_auth_methods_supported? }`</span>
+
+Αντικαθιστά ό,τι δηλώνουν τα δύο έγγραφα discovery και μπορεί τόσο να προσθέσει τιμές όσο και να αποκρύψει. Κάθε τιμή του `scopes_supported` πρέπει να υπάρχει στα `scopes`. Το `token_endpoint_auth_methods_supported` παραθέτει και στα δύο έγγραφα discovery ακριβώς τις μεθόδους που ορίζετε, και κάθε μέθοδος πρέπει να υποστηρίζεται από τον διακομιστή (`none`, οι ενσωματωμένες μέθοδοι για εμπιστευτικούς clients ή μια μέθοδος που προστίθεται μέσω `extensions` ή μέσω της κλήσης `extendOAuthProvider` ενός συνοδευτικού plugin). Η λίστα δεν μπορεί να είναι κενή ή να επαναλαμβάνει μέθοδο, αλλιώς το plugin αποτυγχάνει κατά την εκκίνηση. Μια μη υποστηριζόμενη μέθοδος προκαλεί σφάλμα όταν δημιουργούνται τα μεταδεδομένα discovery, επειδή τα συνοδευτικά plugins καταχωρίζουν τις μεθόδους τους αφού δημιουργηθεί ο πάροχος. Αν δεν οριστεί, το `none` εμφανίζεται όταν το `allowUnauthenticatedClientRegistration` είναι `true` ή όταν μια επέκταση προσθέτει client discovery, όπως το [plugin CIMD](/docs/plugins/cimd). Αυτές οι επιλογές αλλάζουν μόνο ό,τι δηλώνει το discovery. Δεν αλλάζουν ποιους clients δέχεται το token endpoint και δεν ανοίγουν το `/oauth2/register`. Δείτε [Μεταδεδομένα discovery](/docs/plugins/oauth-provider/openid-connect#discovery-metadata).
+
+`customAccessTokenClaims` <span className="opacity-70">`(info) => Awaitable<Record<string, any>>`</span>
+
+Προσθέτει claims στο access token, τα οποία επιστρέφει και το introspection. Δείτε [Προσαρμοσμένα claims](/docs/plugins/oauth-provider/tokens#custom-claims).
+
+`customIdTokenClaims` <span className="opacity-70">`(info) => Awaitable<Record<string, any>>`</span>
+
+Προσθέτει claims στο ID token. Τα δεσμευμένα ονόματα αφαιρούνται. Δείτε [Claims του ID token](/docs/plugins/oauth-provider/openid-connect#id-token-claims).
+
+`customUserInfoClaims` <span className="opacity-70">`(info) => Awaitable<Record<string, any>>`</span>
+
+Προσθέτει claims στο UserInfo. Δείτε [UserInfo](/docs/plugins/oauth-provider/openid-connect#userinfo).
+
+`authenticationContext` <span className="opacity-70">`{ acrValuesSupported, resolve }`</span>
+
+Δηλώνει τα claims `acr` και `amr` του ID token για κάθε αίτημα εξουσιοδότησης ή αίτημα αλληλεπίδρασης, όπως ένα device code ή ένα αίτημα [CIBA (Client-Initiated Backchannel Authentication)](/docs/plugins/ciba), που εγκρίνει ο χρήστης στις σελίδες του παρόχου. Το `acrValuesSupported` παραθέτει τις τιμές `acr` που μπορεί να εκδώσει ο πάροχος και δηλώνεται ως `acr_values_supported`. Δεν πρέπει να είναι κενό ή να περιέχει κενό string, αλλιώς το plugin αποτυγχάνει κατά την εκκίνηση. Το `resolve` επιστρέφει τα `acr` και `amr` που έχει τεκμηριώσει η τρέχουσα συνεδρία. Δεν καλείται για αιτήματα χωρίς το scope `openid`. Χωρίς αυτήν την επιλογή, τα ID tokens από μια έγκριση στις σελίδες του παρόχου φέρουν `acr: "0"` και κανένα `amr`. Ένα ID token από το `completeCibaRequest` ή από το `issueTokens` σε μια επέκταση grant φέρει τα `acr` και `amr` που περνάτε. Χωρίς `acr`, φέρει `"0"`. Δείτε [Πλαίσιο ελέγχου ταυτότητας](/docs/plugins/oauth-provider/openid-connect#authentication-context).
+
+`beforeTokenIssuance` <span className="opacity-70">`(input: OAuthBeforeTokenIssuanceInput) => Awaitable<void>`</span>
+
+Εκτελείται μία φορά για κάθε έκδοση tokens, για κάθε grant, αφού επικυρωθεί το grant και πριν αποθηκευτεί οποιοδήποτε token. Μια επανάληψη refresh που ταιριάζει με τον αρχικό client, τα scopes, τους πόρους και το κλειδί DPoP μέσα στο `refreshTokenReuseInterval` επιστρέφει την προηγούμενη απόκριση χωρίς να το καλέσει. Μια επανάληψη που διαφέρει λαμβάνει `invalid_grant`. Για να αρνηθείτε την έκδοση, ρίξτε ένα `APIError` με σφάλμα OAuth, συνήθως `invalid_grant`. Δείτε [Άρνηση έκδοσης tokens](/docs/plugins/oauth-provider/tokens#refuse-token-issuance).
+
+`customTokenResponseFields` <span className="opacity-70">`(info) => Awaitable<Record<string, unknown>>`</span>
+
+Προσθέτει πεδία στο σώμα της απόκρισης token. Τα τυπικά πεδία δεν μπορούν να αντικατασταθούν. Εκτελείται μετά το `beforeTokenIssuance`. Δείτε [Προσαρμοσμένα πεδία απόκρισης token](/docs/plugins/oauth-provider/tokens#custom-token-response-fields).
+
+`pairwiseSecret` <span className="opacity-70">`string`</span>
+
+Ενεργοποιεί pairwise τιμές `sub` για clients με `subject_type: "pairwise"`. Πρέπει να έχει τουλάχιστον 32 χαρακτήρες. Δείτε [Pairwise αναγνωριστικά subject](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers).
+
+`accessTokenSubject` <span className="opacity-70">`"user" | "pairwise"`</span>
+
+Το `sub` των JWT access tokens που εκδίδονται για έναν χρήστη. Δεν επηρεάζει τα αδιαφανή access tokens, τα οποία εκδίδει ο πάροχος όταν ο client δεν ζητά `resource` ή όταν το JWT plugin είναι απενεργοποιημένο. Το `"user"` χρησιμοποιεί το ID του χρήστη για κάθε client. Το `"pairwise"` χρησιμοποιεί το `sub` του ID token ενός pairwise client και ονομάζει με τον ίδιο τρόπο τους χρήστες στα `act` και `may_act`. Για να μπορεί ο πάροχος να βρίσκει ακόμη τους χρήστες, το token φέρει ένα claim `ba_sub` που κρυπτογραφεί το ID του χρήστη και τα πραγματικά `act` και `may_act`. Το `"pairwise"` απαιτεί το `pairwiseSecret`, αλλιώς το plugin αποτυγχάνει κατά την εκκίνηση. Προεπιλογή: `"user"`. Δείτε [Pairwise `sub` σε JWT access tokens](/docs/plugins/oauth-provider/openid-connect#pairwise-sub-in-jwt-access-tokens).
+
+### Clients και εγγραφή \[#clients-and-registration]
+
+`grantTypes` <span className="opacity-70">`GrantType[]`</span>
+
+Τα grants που δέχεται το token endpoint. Το `refresh_token` απαιτεί το `authorization_code`. Τα grants των επεκτάσεων προστίθενται επιπλέον. Προεπιλογή: `["authorization_code", "client_credentials", "refresh_token"]`.
+
+`validateRedirectUri` <span className="opacity-70">`(uri, registeredUris, defaultResult) => Awaitable<boolean>`</span>
+
+Αντικαθιστά την ακριβή αντιστοίχιση των redirect URIs. Δείτε [Προσαρμοσμένη επικύρωση redirect URI](/docs/plugins/oauth-provider/clients#custom-redirect-uri-validation).
+
+`allowInsecureRedirectUri` <span className="opacity-70">`(url: URL) => boolean`</span>
+
+Δέχεται `http` redirect URIs και post-logout redirect URIs που απορρίπτει η προεπιλεγμένη πολιτική. Δείτε [HTTP redirect URIs](/docs/plugins/oauth-provider/clients#http-redirect-uris).
+
+`cachedTrustedClients` <span className="opacity-70">`Set<string>`</span>
+
+Τα client IDs που αποθηκεύονται στην cache. Οι clients στην cache δεν μπορούν να αλλάξουν μέσω των CRUD endpoints. Δείτε [Αξιόπιστοι clients](/docs/plugins/oauth-provider/clients#trusted-clients).
+
+`clientPrivileges` <span className="opacity-70">`(context) => Awaitable<boolean | undefined>`</span>
+
+Εξουσιοδοτεί ενέργειες σε clients: `create`, `read`, `update`, `delete`, `list`, `rotate` και `configure-client-credentials-scopes`. Δείτε [Δικαιώματα CRUD σε clients](/docs/plugins/oauth-provider/clients#client-crud-privileges).
+
+`clientReference` <span className="opacity-70">`(context) => Awaitable<string | undefined>`</span>
+
+Επιστρέφει την αναφορά κατόχου, όπως ένα ID οργανισμού, για νέους clients. Δείτε [Οργανισμοί](/docs/plugins/oauth-provider/clients#organizations).
+
+`allowDynamicClientRegistration` <span className="opacity-70">`boolean`</span>
+
+Ενεργοποιεί το `POST /oauth2/register`. Προεπιλογή: `false`. Δείτε [Δυναμική εγγραφή clients](/docs/plugins/oauth-provider/clients#dynamic-client-registration).
+
+`allowUnauthenticatedClientRegistration` <span className="opacity-70">`boolean`</span>
+
+Δέχεται αιτήματα εγγραφής χωρίς συνεδρία. Προεπιλογή: `false`. Τότε οποιοσδήποτε στο διαδίκτυο μπορεί να εγγράψει client· διαβάστε τη [Δυναμική εγγραφή clients](/docs/plugins/oauth-provider/clients#dynamic-client-registration) πριν το ενεργοποιήσετε.
+
+`validateInitialAccessToken` <span className="opacity-70">`(context) => Awaitable<{ referenceId?, clientCredentialsScopes? } | false>`</span>
+
+Ενεργοποιεί την εγγραφή με initial access token ([RFC 7591 §3](https://datatracker.ietf.org/doc/html/rfc7591#section-3)). Το `referenceId` ορίζει τον κάτοχο του client. Το `clientCredentialsScopes` ορίζει το ανώτατο όριο scopes του client για το `client_credentials`, με προεπιλογή `[]`. Δείτε [Δυναμική εγγραφή clients](/docs/plugins/oauth-provider/clients#dynamic-client-registration).
+
+`clientRegistrationDefaultScopes` <span className="opacity-70">`string[]`</span>
+
+Τα scopes που αποθηκεύονται σε κάθε client που εγγράφεται δυναμικά. Προεπιλογή: `scopes`, οπότε οι εγγεγραμμένοι clients παίρνουν κάθε scope που ορίζει ο διακομιστής σας. Περιορίστε το όταν ενεργοποιείτε την ανοιχτή εγγραφή. Με `requireOpenId: true`, ένα αίτημα εξουσιοδότησης που παραλείπει το `scope` αποτυγχάνει με `invalid_scope`. Διαφορετικά, το αίτημα παίρνει μόνο τα scopes του client που υπάρχουν και σε αυτήν τη λίστα. Αν αφήσετε την επιλογή χωρίς τιμή, ένα τέτοιο αίτημα παίρνει κάθε scope που μπορεί να ζητήσει ο client. Δείτε [Αιτήματα που παραλείπουν το `scope`](/docs/plugins/oauth-provider/tokens#requests-that-omit-scope).
+
+`clientRegistrationAllowedScopes` <span className="opacity-70">`string[]`</span>
+
+Επιπλέον scopes που μπορεί να ζητήσει μια εγγραφή. Κάθε τιμή πρέπει να υπάρχει στα `scopes`. Προεπιλογή: `[]`.
+
+`clientRegistrationRequirePKCE` <span className="opacity-70">`boolean`</span>
+
+Αν οι εμπιστευτικοί clients που εγγράφονται δυναμικά απαιτούν PKCE. Προεπιλογή: `true`. Το `false` αφαιρεί την προστασία από υποκλεμμένους και εμβόλιμους κωδικούς για κάθε τέτοιον client, μαζί με τους ανώνυμους. Δείτε [PKCE](/docs/plugins/oauth-provider/tokens#pkce).
+
+`clientRegistrationEnableEndSession` <span className="opacity-70">`boolean | (input) => boolean | Promise<boolean>`</span>
+
+Αν οι clients που δημιουργούνται μέσω δυναμικής εγγραφής, ενός Client ID Metadata Document ή του `createOAuthClient` μπορούν να χρησιμοποιούν RP-initiated logout. Η μορφή συνάρτησης λαμβάνει `{ client, registrationSource }`. Προεπιλογή: `false`. Όταν εγγράφεται ένας τέτοιος client, όταν ο κάτοχός του προσθέτει μια καταχώριση με το `updateOAuthClient` και όταν το `adminUpdateOAuthClient` παραχωρεί logout σε έναν client που δεν ανήκει στον καλούντα, κάθε καταχώριση του `post_logout_redirect_uris` πρέπει να έχει το ίδιο scheme, host και port με ένα από τα `redirect_uris` του ή με το URL `client_id` ενός client με metadata document. Τα loopback hosts ταιριάζουν σε οποιοδήποτε port και τα private-use URIs ταιριάζουν σε scheme και authority. Το [plugin CIMD](/docs/plugins/cimd) δεσμεύει επίσης τις καταχωρίσεις ενός metadata document στο origin του URL `client_id` του, εκτός αν αλλάξετε το `originBoundFields`, ώστε ένας client με metadata document να μην μπορεί να χρησιμοποιήσει ένα web origin που έχουν μόνο τα `redirect_uris` του. Οι HTTP(S) loopback ανακατευθύνσεις και τα private-use logout URIs αντίστροφου domain χωρίς host, όπως το `com.example.app:/logout`, εξαιρούνται από τον έλεγχο origin του CIMD. Δείτε [Εγγεγραμμένοι clients](/docs/plugins/oauth-provider/openid-connect#registered-clients).
+
+`clientRegistrationDefaultApplicationType` <span className="opacity-70">`"web" | "native" | "infer"`</span>
+
+Το `application_type` που χρησιμοποιείται όταν μια εγγραφή το παραλείπει. Προεπιλογή: `"web"`.
+
+`clientRegistrationClientSecretExpiration` <span className="opacity-70">`number | string | Date`</span>
+
+Η τιμή `client_secret_expires_at` που επιστρέφεται στους clients που εγγράφονται δυναμικά και λαμβάνουν secret. Ένα string όπως το `"30d"` είναι διάρκεια από την εγγραφή. Ένας αριθμός (δευτερόλεπτα Unix) ή ένα `Date` είναι σταθερή χρονική στιγμή. Μετά από αυτήν, το secret απορρίπτεται με `invalid_client`. Προεπιλογή: χωρίς λήξη.
+
+`clientRegistrationDefaultResources` <span className="opacity-70">`string[]`</span>
+
+Πόροι που συνδέονται με κάθε νέο client, μαζί με τους clients CIMD, τους ανώνυμα εγγεγραμμένους και όσους δημιουργούν διαχειριστές. Ο καθένας πρέπει να υπάρχει στα `resources`. Τότε κάθε client που μπορεί να εγγραφεί μπορεί να πάρει tokens για αυτά τα APIs.
+
+`clientRegistrationAllowedResources` <span className="opacity-70">`string[]`</span>
+
+Πόροι που μπορεί να ζητήσει μια εγγραφή. Ο καθένας πρέπει να υπάρχει στα `resources`. Όταν παραλείπονται και οι δύο επιλογές πόρων, οι ζητούμενοι πόροι απορρίπτονται.
+
+`assertionMaxLifetime` <span className="opacity-70">`number`</span>
+
+Μέγιστη διάρκεια ζωής σε δευτερόλεπτα ενός assertion `private_key_jwt`. Προεπιλογή: `300`. Δείτε [Private key JWT](/docs/plugins/oauth-provider/clients#private-key-jwt).
+
+`assertionAudience` <span className="opacity-70">`"issuer" | "issuer-or-endpoint"`</span>
+
+Οι τιμές `aud` που γίνονται δεκτές σε client assertions, όπως τα assertions `private_key_jwt`, σε κάθε endpoint που ελέγχει την ταυτότητα ενός client εκτός από το `POST /oauth2/client/rotate-keys`. Προεπιλογή: `"issuer"`.
+
+* `"issuer"`: το `aud` του assertion πρέπει να είναι το issuer του παρόχου και τίποτε άλλο, όπως απαιτούν το [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4) και το [§5](https://www.rfc-editor.org/rfc/rfc10070#section-5). Μια λίστα `aud` που περιέχει και άλλη τιμή απορρίπτεται.
+* `"issuer-or-endpoint"`: η συμπεριφορά πριν από την 1.8. Το `aud` του assertion πρέπει να περιλαμβάνει το URL του endpoint που καλείται, το issuer ή, στο `/oauth2/par`, το URL του token endpoint.
+
+Στο `/oauth2/bc-authorize`, που εξυπηρετεί το [plugin CIBA](/docs/plugins/ciba), το `"issuer"` δέχεται το issuer και το `"issuer-or-endpoint"` δέχεται το issuer ή το URL του `/oauth2/bc-authorize`. Κανένα από τα δύο δεν δέχεται εκεί το URL του token endpoint. Η προεπιλογή `"issuer"` ακολουθεί το RFC 10070 και αποκλίνει σκόπιμα από το CIBA Core §7.1, που ορίζει ότι ένας πάροχος πρέπει να δέχεται ως audiences και το URL του token endpoint και το URL του backchannel authentication endpoint του.
+
+Το `"issuer-or-endpoint"` είναι μεταβατική ρύθμιση για clients που υπογράφουν ακόμη για ένα URL endpoint. Είναι ασθενέστερη: ένας client που υπογράφει για ένα URL endpoint μπορεί να εξαπατηθεί ώστε να υπογράψει ένα assertion που ένας κακόβουλος διακομιστής αναπαράγει εδώ. Μεταφέρετε τους clients σας στο issuer και μετά αφαιρέστε τη ρύθμιση.
+
+Το `POST /oauth2/client/rotate-keys` αποτελεί την εξαίρεση. Και στις δύο λειτουργίες, το `aud` του assertion πρέπει να περιλαμβάνει το URL αυτού του endpoint και μπορεί να περιέχει και άλλες τιμές.
+
+`assertionClockTolerance` <span className="opacity-70">`number`</span>
+
+Δευτερόλεπτα απόκλισης ρολογιού που γίνονται δεκτά στα `nbf`, `exp` και `iat` ενός assertion `private_key_jwt`. Προεπιλογή: `0`, δηλαδή καμία απόκλιση. Τιμές πάνω από `60` αντιμετωπίζονται ως `60` και αρνητικές ή μη πεπερασμένες τιμές ως `0`. Δείτε [Private key JWT](/docs/plugins/oauth-provider/clients#private-key-jwt).
+
+`allowClientKeyRotation` <span className="opacity-70">`boolean`</span>
+
+Ενεργοποιεί το `POST /oauth2/client/rotate-keys`. Η εκκίνηση αποτυγχάνει με τον memory adapter ή με `advanced.database.generateId: "serial"`, που δεν μπορούν να διατηρήσουν τα assertions μίας χρήσης. Προεπιλογή: `false`. Δείτε [Εναλλαγή κλειδιών client](/docs/plugins/oauth-provider/clients#rotating-client-keys).
+
+### Πόροι \[#resources]
+
+`resources` <span className="opacity-70">`Array<string | OAuthResourceInput>`</span>
+
+Προστατευμένοι πόροι που εισάγονται στο `oauthResource` κατά την εκκίνηση. Δείτε [Πόροι](/docs/plugins/oauth-provider/tokens#resources).
+
+`resourceSeedMode` <span className="opacity-70">`"insertOnly" | "merge" | "overwrite"`</span>
+
+Πώς χειρίζεται η αρχική εισαγωγή τις υπάρχουσες γραμμές: τις παραλείπει, ενημερώνει μόνο τα ρυθμισμένα πεδία ή τις αντικαθιστά. Προεπιλογή: `"insertOnly"`.
+
+`resourceSeedScope` <span className="opacity-70">`"adapter" | "process"`</span>
+
+Για πόσο διάστημα θυμάται ο πάροχος μια ολοκληρωμένη αρχική εισαγωγή. Το `"adapter"` (προεπιλογή) τη θυμάται ανά adapter βάσης δεδομένων. Το `"process"` θυμάται κάθε καταχώριση που εισήχθη για όλη τη διάρκεια ζωής της διεργασίας, για εφαρμογές που δημιουργούν το Entro Auth ανά αίτημα, όπως στα Cloudflare Workers. Χρησιμοποιήστε το `"process"` μόνο όταν κάθε instance στη διεργασία χρησιμοποιεί την ίδια βάση δεδομένων.
+
+`resourceDefaults` <span className="opacity-70">`{ accessTokenFormat?, signingAlgorithm?, signingKeyId? }`</span>
+
+Μορφή και υπογραφή access token για κάθε πόρο που δεν ορίζει τις δικές του. Το `accessTokenFormat` έχει προεπιλογή `"jwt"` και ένα JWT εκδίδεται μόνο όταν το αίτημα ονομάζει έναν πόρο και το JWT plugin είναι ενεργοποιημένο. Χωρίς προεπιλογές υπογραφής, το JWT plugin επιλέγει το κλειδί. Ένας πόρος που ορίζει οποιοδήποτε από τα δύο πεδία υπογραφής αντικαθιστά και τις δύο προεπιλογές. Δείτε [Μορφή access token](/docs/plugins/oauth-provider/tokens#access-token-format) και [Υπογραφή access token](/docs/plugins/oauth-provider/tokens#access-token-signing).
+
+`enforcePerClientResources` <span className="opacity-70">`boolean`</span>
+
+Απαιτεί ο client να είναι συνδεδεμένος με κάθε `resource` που ζητά ([RFC 8707 §2](https://datatracker.ietf.org/doc/html/rfc8707#section-2)). Προεπιλογή: `true`. Το `false` επιτρέπει σε οποιονδήποτε client, μαζί με όσους εγγράφονται μόνοι τους, να παίρνει tokens για κάθε ενεργοποιημένο πόρο.
+
+`cachedResources` <span className="opacity-70">`Set<string>`</span>
+
+Αναγνωριστικά πόρων που αποθηκεύονται στην cache. Οι εγγραφές μέσω των admin endpoints ακυρώνουν την cache.
+
+`identifierValidator` <span className="opacity-70">`(identifier) => Awaitable<boolean>`</span>
+
+Επικυρώνει αναγνωριστικά που δημιουργούνται μέσω των admin endpoints ή της εγγραφής. Η προεπιλογή απαιτεί απόλυτο URI χωρίς fragment ([RFC 8707 §2](https://datatracker.ietf.org/doc/html/rfc8707#section-2)).
+
+`resourcePrivileges` <span className="opacity-70">`(context) => Awaitable<boolean | undefined>`</span>
+
+Εξουσιοδοτεί ενέργειες σε πόρους: `create`, `read`, `update`, `delete`, `list`, `link` και `unlink`.
+
+<Callout type="warn">
+  Χωρίς το `resourcePrivileges`, οποιοσδήποτε συνδεδεμένος χρήστης του οποίου οι κεφαλίδες φτάνουν στα admin endpoints πόρων μπορεί να διαχειρίζεται πόρους. Ορίστε το πριν καλέσετε αυτά τα endpoints από μια διαδρομή.
+</Callout>
+
+### Tokens \[#tokens]
+
+`accessTokenExpiresIn` <span className="opacity-70">`number | ({ user, client, scopes, grantType }) => Awaitable<number>`</span>
+
+Διάρκεια ζωής του access token σε δευτερόλεπτα. Προεπιλογή: `3600`. Μια συνάρτηση την αποφασίζει για κάθε grant. Δείτε [Διάρκειες ζωής](/docs/plugins/oauth-provider/tokens#lifetimes) και [Διάρκεια ζωής access token ανά grant](/docs/plugins/oauth-provider/tokens#per-grant-access-token-lifetime).
+
+`accessTokenMaxExpiresIn` <span className="opacity-70">`number`</span>
+
+Η μεγαλύτερη διάρκεια ζωής σε δευτερόλεπτα που μπορεί να επιστρέψει μια συνάρτηση `accessTokenExpiresIn`. Ένα μεγαλύτερο αποτέλεσμα μειώνεται σε αυτήν. Η καταχώριση ανάκλησης grant διαρκεί όσο αυτή συν ένα δευτερόλεπτο και η εγγραφή ενός εξαργυρωμένου κωδικού διαρκεί όσο η μεγαλύτερη από αυτήν και το `refreshTokenExpiresIn`. Προεπιλογή: `3600`. Αγνοείται όταν το `accessTokenExpiresIn` είναι αριθμός. Πρέπει να είναι θετικός ακέραιος, το πολύ δέκα χρόνια σε δευτερόλεπτα.
+
+`m2mAccessTokenExpiresIn` <span className="opacity-70">`number`</span>
+
+Διάρκεια ζωής σε δευτερόλεπτα των access tokens του `client_credentials`. Προεπιλογή: `3600`.
+
+`idTokenExpiresIn` <span className="opacity-70">`number`</span>
+
+Διάρκεια ζωής του ID token σε δευτερόλεπτα. Προεπιλογή: `36000`.
+
+`refreshTokenExpiresIn` <span className="opacity-70">`number`</span>
+
+Διάρκεια ζωής του refresh token σε δευτερόλεπτα. Προεπιλογή: `2592000`. Κάθε ανανέωση ξεκινά νέο χρονικό παράθυρο, οπότε ένα grant που χρησιμοποιείται τακτικά δεν λήγει.
+
+`codeExpiresIn` <span className="opacity-70">`number`</span>
+
+Διάρκεια ζωής του authorization code σε δευτερόλεπτα. Προεπιλογή: `600`.
+
+`scopeExpirations` <span className="opacity-70">`Record<scope, number | string | Date>`</span>
+
+Μικρότερες διάρκειες ζωής access token ανά scope. Ισχύει η νωρίτερη λήξη.
+
+`refreshTokenReuseInterval` <span className="opacity-70">`number`</span>
+
+Δευτερόλεπτα κατά τα οποία ένα refresh token που έχει αντικατασταθεί μπορεί να αναπαράγει την ίδια απόκριση. Προεπιλογή: `0`. Δείτε [Refresh tokens](/docs/plugins/oauth-provider/tokens#refresh-tokens).
+
+`formatRefreshToken` <span className="opacity-70">`{ encrypt, decrypt }`</span>
+
+Προσαρμοσμένη κωδικοποίηση του refresh token που στέλνεται στους clients.
+
+`disableJwtPlugin` <span className="opacity-70">`boolean`</span>
+
+Εκδίδει αδιαφανή access tokens και ID tokens HS256. Προεπιλογή: `false`. Δείτε [Χωρίς το JWT plugin](/docs/plugins/oauth-provider/tokens#without-the-jwt-plugin).
+
+`revocableJwtAccessTokens` <span className="opacity-70">`boolean`</span>
+
+Επιτρέπει στο `/oauth2/revoke` να ανακαλεί JWT access tokens με βάση το `jti` και κάνει την ανάκληση ενός refresh token να ανακαλεί επίσης τα JWT access tokens του grant του. Το ίδιο συμβαίνει όταν αναπαράγεται ένα refresh token που έχει αντικατασταθεί ή ένα authorization code. Τότε το introspection, το UserInfo και το `validateAccessToken` αναζητούν κάθε JWT access token στον χώρο αποθήκευσης επαληθεύσεων. Προεπιλογή: `false`. Δείτε [Ανάκληση JWT access tokens](/docs/plugins/oauth-provider/tokens#revoke-jwt-access-tokens).
+
+`revokeGrantsOnPasswordReset` <span className="opacity-70">`boolean`</span>
+
+Ανακαλεί τα access tokens και refresh tokens που είναι αποθηκευμένα για έναν χρήστη όταν γίνεται επαναφορά του κωδικού πρόσβασής του, μαζί με grants `offline_access` που δεν κρατά καμία συνεδρία. Ισχύει όταν το `emailAndPassword.revokeSessionsOnPasswordReset` είναι ενεργό, όπως είναι από προεπιλογή. Τα JWT access tokens ανακαλούνται μόνο με το `revocableJwtAccessTokens` και μόνο όταν το grant τους έχει αποθηκευμένο refresh token ή αδιαφανές access token. Προεπιλογή: `true`. Ορίστε το σε `false` για να διατηρούνται τα tokens ενός χρήστη μετά από επαναφορά κωδικού πρόσβασης. Η επαναφορά τερματίζει πάντως τις συνεδρίες του χρήστη και, κατά συνέπεια, ένα JWT access token που φέρει το `sid` τους. Δείτε [Επαναφορά κωδικού πρόσβασης](/docs/plugins/oauth-provider/openid-connect#password-reset).
+
+`onTokenRevoked` <span className="opacity-70">`(event) => void | Promise<void>`</span>
+
+Καλείται αφού ο πάροχος ανακαλέσει ένα grant ή ένα μεμονωμένο access token: όταν ένας client ανακαλεί ένα token στο `/oauth2/revoke` και όταν ένας client παρουσιάζει ξανά ένα authorization code ή refresh token που έχει ήδη χρησιμοποιηθεί. Το συμβάν έχει `type`, `reason`, `clientId`, `expiresAt` και `ctx`, και ανάλογα με το token `jti`, `grantId` ή `userId`. Δεν καλείται όταν τελειώνει μια συνεδρία, όταν ένας client απενεργοποιείται ή διαγράφεται, όταν διαγράφεται ένας πόρος ή μια συγκατάθεση ή όταν μια επαναφορά κωδικού πρόσβασης ανακαλεί αποθηκευμένα grants. Η παράδοση γίνεται κατά το δυνατόν (best effort): η απόκριση περιμένει το callback και ένα σφάλμα που ρίχνει καταγράφεται χωρίς να αλλάζει την απόκριση. Δείτε [Παρακολούθηση ανακλήσεων](/docs/plugins/oauth-provider/tokens#observe-revocations).
+
+`dpop` <span className="opacity-70">`{ proofMaxAgeSeconds?, signingAlgorithms?, nonce? }`</span>
+
+Επικύρωση των DPoP proofs. Το `proofMaxAgeSeconds` έχει προεπιλογή `300` και το `signingAlgorithms` `["EdDSA", "ES256", "ES512", "PS256", "RS256"]`. Δείτε [DPoP](/docs/plugins/oauth-provider/tokens#dpop).
+
+Το `nonce` δέχεται `{ required, expiresIn? }`. Με `required: true`, τα DPoP proofs στα token και UserInfo endpoints, καθώς και στα endpoints plugins που καλούν το `verifyDpopProof`, πρέπει να φέρουν nonce που εξέδωσε ο διακομιστής. Το `expiresIn` είναι σε δευτερόλεπτα με προεπιλογή `300`. Δείτε [Nonces από τον διακομιστή](/docs/plugins/oauth-provider/tokens#server-provided-nonces).
+
+`pushedAuthorizationRequests` <span className="opacity-70">`{ enabled, required?, expiresIn? }`</span>
+
+Pushed authorization requests ([RFC 9126](https://datatracker.ietf.org/doc/html/rfc9126)). Το `enabled: true` εξυπηρετεί το `/oauth2/par` και δηλώνει το `pushed_authorization_request_endpoint`, όταν το `grantTypes` περιλαμβάνει το `authorization_code`. Το `required: true` απορρίπτει με `invalid_request` τα αιτήματα εξουσιοδότησης χωρίς `request_uri` και δηλώνει `require_pushed_authorization_requests: true`. Χρειάζεται `enabled: true`, αλλιώς το plugin αποτυγχάνει κατά την εκκίνηση. Το `expiresIn` είναι πόσα δευτερόλεπτα έχει ο client για να στείλει τον χρήστη στο authorize endpoint με το `request_uri`. Έχει προεπιλογή `60` και πρέπει να είναι θετικός ακέραιος μικρότερος από `600`. Μετά την πρώτη επίσκεψη, το `request_uri` παραμένει έγκυρο για `codeExpiresIn` και εκδίδει ένα authorization code. Δείτε [Pushed authorization requests](/docs/plugins/oauth-provider/sign-in-flow#pushed-authorization-requests).
+
+`requestUriResolver` <span className="opacity-70">`(input) => Promise<Record<string, string> | null>`</span>
+
+Επιλύει ένα `request_uri` στο authorize endpoint για pushed authorization requests ([RFC 9126 §4](https://datatracker.ietf.org/doc/html/rfc9126#section-4)). Επιστρέψτε `null` για άγνωστο ή ληγμένο URI. Με το `pushedAuthorizationRequests.enabled`, το authorize endpoint αναζητά πρώτα τιμές που εξέδωσε το `/oauth2/par`. Καλεί τον resolver για κάθε τιμή που δεν έχει, μαζί με όσες έχουν λήξει ή έχουν ήδη εκδώσει τον κωδικό τους, οπότε επιστρέψτε `null` για τιμές που δεν εκδώσατε εσείς.
+
+Το discovery διατηρεί `request_uri_parameter_supported: false` όταν ορίζετε resolver. Αυτό το πεδίο αφορά request objects που ο διακομιστής ανακτά από ένα URL που φιλοξενεί ο client ([OpenID Connect Core §6.2](https://openid.net/specs/openid-connect-core-1_0.html#RequestUriParameter)), κάτι που το authorize endpoint δεν υποστηρίζει. Ένα pushed `request_uri` δεν εξαρτάται από αυτό ([RFC 9126 §5](https://datatracker.ietf.org/doc/html/rfc9126#section-5)).
+
+### Αποθήκευση και δημιουργία \[#storage-and-generation]
+
+`storeClientSecret` <span className="opacity-70">`"hashed" | "encrypted" | { hash, verify? } | { encrypt, decrypt }`</span>
+
+Πώς αποθηκεύονται τα client secrets. Ο κατακερματισμός απαιτεί το JWT plugin· η κρυπτογράφηση απαιτεί το `disableJwtPlugin`. Προεπιλογή: `"hashed"` ή `"encrypted"` με το `disableJwtPlugin`. Δείτε [Αποθήκευση](/docs/plugins/oauth-provider/tokens#storage).
+
+`storeTokens` <span className="opacity-70">`"hashed" | { hash }`</span>
+
+Πώς αποθηκεύονται τα αδιαφανή access tokens και τα refresh tokens. Προεπιλογή: `"hashed"`.
+
+`prefix` <span className="opacity-70">`{ opaqueAccessToken?, refreshToken?, clientSecret? }`</span>
+
+Προθέματα που προστίθενται στις τιμές που επιστρέφονται και δεν αποθηκεύονται. Ορίστε τα πριν από το πρώτο σας deployment· μετά από αυτό, προσθέστε το πρόθεμα στην αντίστοιχη συνάρτηση `generate*`.
+
+`generateClientId` <span className="opacity-70">`() => string`</span>
+
+Δημιουργεί client IDs. Προεπιλογή: 32 τυχαία γράμματα.
+
+`generateClientSecret` <span className="opacity-70">`() => string`</span>
+
+Δημιουργεί client secrets. Προεπιλογή: 32 τυχαία γράμματα.
+
+`generateOpaqueAccessToken` <span className="opacity-70">`() => Awaitable<string>`</span>
+
+Δημιουργεί αδιαφανή access tokens. Προεπιλογή: 32 τυχαία γράμματα.
+
+`generateRefreshToken` <span className="opacity-70">`() => Awaitable<string>`</span>
+
+Δημιουργεί refresh tokens. Προεπιλογή: 32 τυχαία γράμματα.
+
+### Άλλες επιλογές \[#other]
+
+`rateLimit` <span className="opacity-70">`object`</span>
+
+Όρια αιτημάτων ανά endpoint. Για τις προεπιλογές, δείτε [Όρια αιτημάτων](#rate-limits).
+
+`extensions` <span className="opacity-70">`OAuthProviderExtension[]`</span>
+
+Συνοδευτικές επεκτάσεις. Τα plugins συνήθως καλούν το `extendOAuthProvider()`. Δείτε [Επεκτάσεις του παρόχου](#provider-extensions).
+
+`schema` <span className="opacity-70">`object`</span>
+
+Προσαρμοσμένα ονόματα μοντέλων και πεδίων για τους πίνακες του plugin.
+
+## Endpoints \[#endpoints]
+
+Οι διαδρομές είναι σχετικές με το base path του auth. Κάθε καταχώριση αναφέρει τις μεθόδους HTTP, τη μέθοδο διακομιστή στο `auth.api` και τον τρόπο ελέγχου ταυτότητας του endpoint. Ένα endpoint μόνο για τον διακομιστή καλείται μόνο μέσω του `auth.api`. Κάθε άλλο endpoint είναι προσβάσιμο και μέσω HTTP.
+
+`/.well-known/oauth-authorization-server` <span className="opacity-70">GET</span>
+
+Μέθοδος διακομιστή: `getOAuthServerConfig`, μόνο για τον διακομιστή. Έλεγχος ταυτότητας: κανένας. Ο auth handler εξυπηρετεί επίσης το έγγραφο μέσω HTTP στη διαδρομή του σχετικά με το issuer ([RFC 8414 §3](https://datatracker.ietf.org/doc/html/rfc8414#section-3)). Δείτε [Δημοσίευση των well-known μεταδεδομένων](/docs/plugins/oauth-provider#expose-the-well-known-metadata).
+
+`/.well-known/openid-configuration` <span className="opacity-70">GET</span>
+
+Μέθοδος διακομιστή: `getOpenIdConfig`, μόνο για τον διακομιστή. Έλεγχος ταυτότητας: κανένας. Όταν τα `scopes` περιλαμβάνουν το `openid`, ο auth handler εξυπηρετεί επίσης το έγγραφο μέσω HTTP στη διαδρομή του σχετικά με το issuer.
+
+`/oauth2/authorize` <span className="opacity-70">GET, POST</span>
+
+Μέθοδος διακομιστή: `oauth2Authorize`. Έλεγχος ταυτότητας: συνεδρία ή ανακατεύθυνση στο `loginPage`.
+
+`/oauth2/consent` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `oauth2Consent`. Έλεγχος ταυτότητας: συνεδρία και υπογεγραμμένο `oauth_query`.
+
+`/oauth2/continue` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `oauth2Continue`. Έλεγχος ταυτότητας: συνεδρία και υπογεγραμμένο `oauth_query`.
+
+`/oauth2/token` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `oauth2Token`. Έλεγχος ταυτότητας: έλεγχος ταυτότητας client.
+
+`/oauth2/par` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `oauth2PushedAuthorizationRequest`. Έλεγχος ταυτότητας: έλεγχος ταυτότητας client ή `client_id` για δημόσιο client. Επιστρέφει `404` εκτός αν το `pushedAuthorizationRequests.enabled` είναι `true` και το `grantTypes` περιλαμβάνει το `authorization_code`. Δείτε [Pushed authorization requests](/docs/plugins/oauth-provider/sign-in-flow#pushed-authorization-requests).
+
+`/oauth2/introspect` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `oauth2Introspect`. Έλεγχος ταυτότητας: έλεγχος ταυτότητας client.
+
+`/oauth2/revoke` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `oauth2Revoke`. Έλεγχος ταυτότητας: έλεγχος ταυτότητας client.
+
+`/oauth2/userinfo` <span className="opacity-70">GET, POST</span>
+
+Μέθοδος διακομιστή: `oauth2UserInfo`. Έλεγχος ταυτότητας: access token με το scope `openid`.
+
+`/oauth2/end-session` <span className="opacity-70">GET, POST</span>
+
+Μέθοδος διακομιστή: `oauth2EndSession`. Έλεγχος ταυτότητας: `id_token_hint` ή επιβεβαίωση από τον χρήστη.
+
+`/oauth2/end-session/confirm` <span className="opacity-70">POST</span>
+
+Χωρίς μέθοδο διακομιστή. Έλεγχος ταυτότητας: υπογεγραμμένο cookie επιβεβαίωσης. Μόνο μέσω HTTP.
+
+`/oauth2/register` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `registerOAuthClient`. Έλεγχος ταυτότητας: συνεδρία, initial access token ή κανένας.
+
+`/admin/oauth2/create-client` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `adminCreateOAuthClient`. Έλεγχος ταυτότητας: κλήση από τον διακομιστή με συνεδρία. Μόνο για τον διακομιστή.
+
+`/admin/oauth2/update-client` <span className="opacity-70">PATCH</span>
+
+Μέθοδος διακομιστή: `adminUpdateOAuthClient`. Έλεγχος ταυτότητας: κλήση από τον διακομιστή με συνεδρία. Μόνο για τον διακομιστή.
+
+`/oauth2/create-client` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `createOAuthClient`. Έλεγχος ταυτότητας: συνεδρία.
+
+`/oauth2/get-client` <span className="opacity-70">GET</span>
+
+Μέθοδος διακομιστή: `getOAuthClient`. Έλεγχος ταυτότητας: συνεδρία.
+
+`/oauth2/public-client` <span className="opacity-70">GET</span>
+
+Μέθοδος διακομιστή: `getOAuthClientPublic`. Έλεγχος ταυτότητας: συνεδρία.
+
+`/oauth2/public-client-prelogin` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `getOAuthClientPublicPrelogin`. Έλεγχος ταυτότητας: υπογεγραμμένο `oauth_query`. Το endpoint απαιτεί το `allowPublicClientPrelogin`.
+
+`/oauth2/get-clients` <span className="opacity-70">GET</span>
+
+Μέθοδος διακομιστή: `getOAuthClients`. Έλεγχος ταυτότητας: συνεδρία.
+
+`/oauth2/update-client` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `updateOAuthClient`. Έλεγχος ταυτότητας: συνεδρία.
+
+`/oauth2/client/rotate-secret` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `rotateClientSecret`. Έλεγχος ταυτότητας: συνεδρία.
+
+`/oauth2/client/rotate-keys` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `rotateClientKeys`. Έλεγχος ταυτότητας: client assertion.
+
+`/oauth2/delete-client` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `deleteOAuthClient`. Έλεγχος ταυτότητας: συνεδρία.
+
+`/oauth2/get-consent` <span className="opacity-70">GET</span>
+
+Μέθοδος διακομιστή: `getOAuthConsent`. Έλεγχος ταυτότητας: συνεδρία.
+
+`/oauth2/get-consents` <span className="opacity-70">GET</span>
+
+Μέθοδος διακομιστή: `getOAuthConsents`. Έλεγχος ταυτότητας: συνεδρία.
+
+`/oauth2/update-consent` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `updateOAuthConsent`. Έλεγχος ταυτότητας: συνεδρία. Αντικαθιστά τα scopes της συγκατάθεσης και αφήνει έγκυρα τα tokens που εκδόθηκαν βάσει αυτής. Δείτε [Διαχείριση συγκαταθέσεων](/docs/plugins/oauth-provider/sign-in-flow#manage-consents).
+
+`/oauth2/delete-consent` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `deleteOAuthConsent`. Έλεγχος ταυτότητας: συνεδρία. Ανακαλεί επίσης τα tokens που εκδόθηκαν βάσει της συγκατάθεσης. Δείτε [Ανάκληση tokens μαζί με μια συγκατάθεση](/docs/plugins/oauth-provider/tokens#revoke-tokens-with-a-consent).
+
+`/admin/oauth2/resources` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `adminCreateOAuthResource`. Έλεγχος ταυτότητας: συνεδρία και `resourcePrivileges`. Μόνο για τον διακομιστή.
+
+`/admin/oauth2/resources` <span className="opacity-70">GET</span>
+
+Μέθοδος διακομιστή: `adminListOAuthResources`. Έλεγχος ταυτότητας: συνεδρία και `resourcePrivileges`. Μόνο για τον διακομιστή.
+
+`/admin/oauth2/resources/:identifier` <span className="opacity-70">GET</span>
+
+Μέθοδος διακομιστή: `adminGetOAuthResource`. Έλεγχος ταυτότητας: συνεδρία και `resourcePrivileges`. Μόνο για τον διακομιστή.
+
+`/admin/oauth2/resources/:identifier` <span className="opacity-70">PATCH</span>
+
+Μέθοδος διακομιστή: `adminUpdateOAuthResource`. Έλεγχος ταυτότητας: συνεδρία και `resourcePrivileges`. Μόνο για τον διακομιστή.
+
+`/admin/oauth2/resources/:identifier` <span className="opacity-70">DELETE</span>
+
+Μέθοδος διακομιστή: `adminDeleteOAuthResource`. Έλεγχος ταυτότητας: συνεδρία και `resourcePrivileges`. Μόνο για τον διακομιστή.
+
+`/admin/oauth2/resources/:identifier/clients/:client_id` <span className="opacity-70">POST</span>
+
+Μέθοδος διακομιστή: `adminLinkClientResource`. Έλεγχος ταυτότητας: συνεδρία και `resourcePrivileges`. Μόνο για τον διακομιστή.
+
+`/admin/oauth2/resources/:identifier/clients/:client_id` <span className="opacity-70">DELETE</span>
+
+Μέθοδος διακομιστή: `adminUnlinkClientResource`. Έλεγχος ταυτότητας: συνεδρία και `resourcePrivileges`. Μόνο για τον διακομιστή.
+
+Στο πρόγραμμα περιήγησης, το `oauthProviderClient()` προωθεί το υπογεγραμμένο `oauth_query` από το URL της σελίδας σε σώματα JSON αντικειμένων και form-encoded σώματα για μεθόδους εκτός από GET και DELETE. Δείτε [Ροή σύνδεσης](/docs/plugins/oauth-provider/sign-in-flow). Το `/oauth2/register` απορρίπτει αιτήματα εκτός αν είναι ενεργό το `allowDynamicClientRegistration`, και το `/oauth2/client/rotate-keys` εκτός αν είναι ενεργό το `allowClientKeyRotation`.
+
+Ορισμένα endpoints συμπεριφέρονται διαφορετικά με άλλα plugins ή αιτήματα:
+
+* Με το `oauthDeviceAuthorization()`, το `/oauth2/authorize` δέχεται επίσης `user_code` αντί για αίτημα εξουσιοδότησης. Ο χρήστης εγκρίνει το device code στις ίδιες σελίδες. Δείτε [Device code grant](/docs/plugins/oauth-provider/tokens#device-code-grant).
+* Με το [`ciba()`](/docs/plugins/ciba), το `/oauth2/authorize` δέχεται επίσης `ciba_request_id`. Ο χρήστης εγκρίνει το backchannel αίτημα στις ίδιες σελίδες. Δείτε [Τι βλέπει ο χρήστης](/docs/plugins/ciba#what-the-user-sees). Όταν ορίζετε το `approvalPage`, το `/oauth2/authorize` παραλείπει την αλληλεπίδραση CIBA για το `ciba_request_id`. Ο διακομιστής σας καταγράφει την απόφαση με το `completeCibaRequest`. Δείτε [Έγκριση μόνο στη δική σας εφαρμογή](/docs/plugins/ciba#approve-only-in-your-own-app).
+* Κατά τη διάρκεια μιας πλοήγησης στο πρόγραμμα περιήγησης, το `/oauth2/end-session` μπορεί να επιστρέψει τη σελίδα [front-channel logout](/docs/plugins/oauth-provider/openid-connect#front-channel-logout).
+* Τα `/oauth2/token`, `/oauth2/introspect` και `/oauth2/revoke` επιστρέφουν 400 `invalid_request` για παράμετρο που στέλνεται περισσότερες από μία φορές. Στο token endpoint, μόνο τα `resource` και `audience` μπορούν να επαναλαμβάνονται.
+
+## Σφάλματα token \[#token-errors]
+
+Τα σφάλματα ακολουθούν τη μορφή του [RFC 6749 §5.2](https://datatracker.ietf.org/doc/html/rfc6749#section-5.2). Τα ενσωματωμένα grants ελέγχουν την ταυτότητα του client πριν αναζητήσουν το grant, οπότε ένα άγνωστο `client_id` επιστρέφει `invalid_client` και όχι `invalid_grant`.
+
+Κάθε 401 από ένα endpoint που ελέγχει την ταυτότητα ενός client ή ενός access token φέρει πρόκληση (challenge) `WWW-Authenticate`, όπως απαιτεί το [RFC 9110 §15.5.2](https://www.rfc-editor.org/rfc/rfc9110#section-15.5.2). Μια αποτυχία ελέγχου ταυτότητας client που το endpoint αναφέρει ως 401 φέρει `WWW-Authenticate: Basic realm="oauth"` ([RFC 7617 §2](https://www.rfc-editor.org/rfc/rfc7617#section-2)). Αν ο client έστειλε κεφαλίδα `Authorization` με άλλο scheme, η πρόκληση αναφέρει εκείνο το scheme. Όταν το `allowUnauthenticatedClientRegistration` είναι ανενεργό, η εγγραφή client χωρίς συνεδρία ή initial access token επιστρέφει 401 με σκέτη πρόκληση `Bearer`.
+
+Το token endpoint αναφέρει τις περισσότερες αποτυχίες ελέγχου ταυτότητας client ως 400 χωρίς πρόκληση, όπως επιτρέπει το [RFC 6749 §5.2](https://datatracker.ietf.org/doc/html/rfc6749#section-5.2). Επιστρέφει 401 με πρόκληση όταν ο client πέρασε έλεγχο ταυτότητας μέσω της κεφαλίδας `Authorization`, καθώς και για ένα assertion `private_key_jwt` από εγγεγραμμένο client που αποτυγχάνει στην επαλήθευση της βιβλιοθήκης JWT: υπογραφή, issuer, subject, audience, λήξη ή not-before. Οι υπόλοιπες αποτυχίες assertion παραμένουν 400 χωρίς πρόκληση, όπως ένα μη υποστηριζόμενο `client_assertion_type` ή αλγόριθμος υπογραφής, ένα κακοσχηματισμένο assertion, ένα `client_id` που δεν ταιριάζει με το assertion, ένας client που είναι άγνωστος, απενεργοποιημένος ή μη εγγεγραμμένος για `private_key_jwt`, κλειδιά client που λείπουν ή δεν μπορούν να ανακτηθούν, ένα `exp` που λείπει, ένα `iat` παλαιότερο από το `assertionMaxLifetime`, ένα `exp` πιο μακριά στο μέλλον από το `assertionMaxLifetime`, ένα `jti` που λείπει και ένα `jti` που έχει ήδη χρησιμοποιηθεί. Τα όρια των `iat` και `exp` επιτρέπουν το καθένα επιπλέον `assertionClockTolerance` δευτερόλεπτα. Όλες αυτές οι περιπτώσεις επιστρέφουν τον κωδικό σφάλματος `invalid_client`.
+
+Η απόκριση περιλαμβάνει επίσης το `WWW-Authenticate` στο `Access-Control-Expose-Headers`, ώστε ένας client σε πρόγραμμα περιήγησης από άλλο origin να μπορεί να διαβάσει την πρόκληση. Τα ονόματα που έχει ήδη εκθέσει ένα hook παραμένουν στη λίστα.
+
+Το end-session endpoint δεν ακολουθεί τον κανόνα ότι κάθε 401 φέρει πρόκληση. Ελέγχει την ταυτότητα με το `id_token_hint` και όχι με κάποιο HTTP scheme. Οι αποκρίσεις 401 του δεν φέρουν πρόκληση `WWW-Authenticate`, παρόλο που το [RFC 9110 §15.5.2](https://www.rfc-editor.org/rfc/rfc9110#section-15.5.2) ορίζει ότι μια απόκριση 401 πρέπει να φέρει. Το endpoint επιστρέφει 401 `invalid_client` όταν ο client δεν έχει ενεργοποιήσει το end-session και 401 `invalid_token` για μη έγκυρο hint όταν δεν εφαρμόζεται επιβεβαίωση στο πρόγραμμα περιήγησης. Δείτε [RP-initiated logout](/docs/plugins/oauth-provider/openid-connect#rp-initiated-logout).
+
+Το token endpoint απαντά σε ένα αίτημα χωρίς διαπιστευτήρια client ανάλογα με το grant:
+
+* Ένα αίτημα που δεν φέρει ταυτότητα client επιστρέφει `invalid_request`. Η ταυτότητα μπορεί να προέρχεται από το `client_id` της φόρμας, την κεφαλίδα `Authorization` ή ένα assertion `private_key_jwt`.
+* Ένα αίτημα που ονομάζει εμπιστευτικό client αλλά δεν στέλνει secret επιστρέφει `invalid_client` στα grants `client_credentials` και `refresh_token`. Το ίδιο σφάλμα λαμβάνει ένας client εγγεγραμμένος για `private_key_jwt` που δεν στέλνει έγκυρο assertion. Ένα έγκυρο assertion ελέγχει την ταυτότητα του client αντί για secret.
+* Στο grant `authorization_code`, ένα αίτημα με `client_id` αλλά χωρίς secret, client assertion ή `code_verifier` επιστρέφει `invalid_request`. Το endpoint ελέγχει για ένα από αυτά πριν αναζητήσει τον client. Με `code_verifier` και χωρίς secret, ένας εμπιστευτικός client που δεν στέλνει ούτε secret ούτε assertion λαμβάνει `invalid_client`.
+
+Το [RFC 6749 §5.2](https://datatracker.ietf.org/doc/html/rfc6749#section-5.2) κατατάσσει το "no client authentication included" στο `invalid_client`. Οι απαντήσεις `invalid_request` αποκλίνουν από αυτό το κείμενο.
+
+`invalid_request` <span className="opacity-70">400</span>
+
+Επιστρέφεται όταν ένα υποχρεωτικό πεδίο του αιτήματος λείπει ή είναι κακοσχηματισμένο ή όταν μια παράμετρος στέλνεται περισσότερες από μία φορές. Μόνο τα `resource` και `audience` μπορούν να επαναλαμβάνονται.
+
+`invalid_client` <span className="opacity-70">400</span>
+
+Επιστρέφεται σε οποιαδήποτε από τις εξής περιπτώσεις:
+
+* Αποτυγχάνει ο έλεγχος ταυτότητας του client.
+* Ο client χρησιμοποιεί μέθοδο διαφορετική από το εγγεγραμμένο `token_endpoint_auth_method` του.
+
+`invalid_client` <span className="opacity-70">401</span>
+
+Επιστρέφεται όταν αποτυγχάνει ο έλεγχος ταυτότητας `client_secret_basic` ή όταν ένα assertion `private_key_jwt` αποτυγχάνει στην επαλήθευση. Η απόκριση φέρει `WWW-Authenticate: Basic realm="oauth"`.
+
+`invalid_grant` <span className="opacity-70">400</span>
+
+Επιστρέφεται όταν ο κωδικός, το refresh token ή ο PKCE verifier είναι μη έγκυρος, έχει λήξει ή έχει εκδοθεί για άλλον client.
+
+`invalid_user` <span className="opacity-70">400</span>
+
+Επιστρέφεται όταν ο χρήστης που ενέκρινε ένα authorization code διαγράφηκε πριν από την ανταλλαγή του κωδικού.
+
+`unauthorized_client` <span className="opacity-70">400</span>
+
+Επιστρέφεται σε οποιαδήποτε από τις εξής περιπτώσεις:
+
+* Ο client δεν είναι εγγεγραμμένος για το grant.
+* Ένας δημόσιος client χρησιμοποιεί το `client_credentials`.
+* Ο client δεν έχει scopes για το `client_credentials`.
+
+`unsupported_grant_type` <span className="opacity-70">400</span>
+
+Επιστρέφεται όταν το grant δεν υπάρχει στο `grantTypes` και καμία επέκταση δεν το χειρίζεται.
+
+`invalid_scope` <span className="opacity-70">400</span>
+
+Επιστρέφεται σε οποιαδήποτε από τις εξής περιπτώσεις:
+
+* Ένα ζητούμενο scope δεν επιτρέπεται για τον client.
+* Κανένα scope δεν επιτρέπεται για έναν ζητούμενο πόρο.
+
+`invalid_target` <span className="opacity-70">400</span>
+
+Επιστρέφεται σε οποιαδήποτε από τις εξής περιπτώσεις:
+
+* Ένα `resource` είναι κακοσχηματισμένο, άγνωστο ή απενεργοποιημένο.
+* Ένα `resource` δεν είναι συνδεδεμένο με τον client ενώ είναι ενεργό το `enforcePerClientResources`.
+* Οι ζητούμενοι πόροι χρησιμοποιούν διαφορετικές μορφές access token.
+
+`invalid_dpop_proof` <span className="opacity-70">400</span>
+
+Επιστρέφεται όταν το DPoP proof λείπει ή δεν είναι έγκυρο για client ή πόρο που είναι δεσμευμένος σε DPoP.
+
+`use_dpop_nonce` <span className="opacity-70">400</span>
+
+Επιστρέφεται όταν είναι ενεργό το `dpop.nonce.required` και το DPoP proof δεν έχει nonce ή έχει nonce που έληξε ή που δεν εξέδωσε αυτός ο διακομιστής. Η κεφαλίδα απόκρισης `DPoP-Nonce` φέρει το nonce για την επανάληψη. Το UserInfo endpoint επιστρέφει το ίδιο σφάλμα με 401 και πρόκληση `WWW-Authenticate: DPoP`.
+
+Το token exchange έχει δικές του συνθήκες για αυτά τα σφάλματα. Δείτε [Σφάλματα token exchange](/docs/plugins/oauth-provider/tokens#token-exchange-errors).
+
+Τα authorization codes και τα device codes είναι μίας χρήσης και το token endpoint καταναλώνει έναν κωδικό μόνο αφού το αίτημα περάσει την επικύρωση. Ένα αίτημα που απορρίπτεται λόγω του `code_verifier`, του `redirect_uri`, του `resource`, του client ή του DPoP proof ή nonce αφήνει τον κωδικό εξαργυρώσιμο μέχρι να λήξει, ώστε ο client να μπορεί να ξαναδοκιμάσει με διορθωμένο αίτημα. Όταν το token endpoint ελέγχει το DPoP proof του αιτήματος, αυτό ισχύει και για proof του οποίου το `jti` έχει ήδη χρησιμοποιηθεί, επειδή ο διακομιστής καταγράφει το `jti` πριν καταναλώσει τον κωδικό. Ένα αίτημα device code του οποίου η στρατηγική `clientAuthentication` επιστρέφει `confirmation` δεσμεύεται σε αυτό το confirmation και το DPoP proof του δεν ελέγχεται.
+
+Η παρουσίαση ενός authorization code που έχει ήδη εξαργυρωθεί επιστρέφει `invalid_grant`. Όταν τον παρουσιάζει ο client για τον οποίο εκδόθηκε, ο πάροχος ανακαλεί επίσης το grant του κωδικού, όπως περιγράφεται στην ενότητα [Επαναχρησιμοποίηση authorization code](/docs/plugins/oauth-provider/tokens#authorization-code-reuse). Όταν αυτός ο client στέλνει ταυτόχρονα δύο αιτήματα που εξαργυρώνουν τον ίδιο κωδικό:
+
+* Αν και τα δύο φέρουν το ίδιο DPoP proof, το ένα μπορεί να λάβει tokens. Ένα αίτημα που βρίσκει το `jti` του proof ήδη καταγεγραμμένο αποτυγχάνει με `invalid_dpop_proof` πριν φτάσει στον κωδικό, οπότε δεν αποτελεί επαναχρησιμοποίηση και δεν ανακαλεί τίποτα.
+* Διαφορετικά, το δεύτερο είναι επαναχρησιμοποίηση: αποτυγχάνει και ανακαλεί το grant. Το πρώτο αίτημα αποτυγχάνει επίσης με `invalid_grant`, εκτός αν ολοκλήρωσε την έκδοση των tokens του πριν ξεκινήσει η ανάκληση. Σε αυτήν την περίπτωση, η ανάκληση ανακαλεί τα tokens που επέστρεψε, όπως σε κάθε επαναχρησιμοποίηση.
+
+Όταν το `adminCreateOAuthClient` συνδέει πόρους, ένα μη έγκυρο αναγνωριστικό αποτυγχάνει στην επικύρωση με `VALIDATION_ERROR`, ένας άγνωστος ή απενεργοποιημένος πόρος επιστρέφει `invalid_target` και μια άρνηση από το `resourcePrivileges` επιστρέφει `401`. Σε κάθε περίπτωση η κλήση δεν δημιουργεί τίποτα.
+
+## Όρια αιτημάτων \[#rate-limits]
+
+Τα όρια ισχύουν ανά IP και ανά endpoint και μόνο όταν είναι ενεργοποιημένο το [όριο αιτημάτων](/docs/concepts/rate-limit) του Entro Auth, κάτι που από προεπιλογή ισχύει μόνο σε παραγωγή.
+
+| Κλειδί επιλογής    | Endpoint                     | Παράθυρο | Μέγιστο |
+| ------------------ | ---------------------------- | -------- | ------- |
+| `token`            | `/oauth2/token`              | 60s      | 20      |
+| `authorize`        | `/oauth2/authorize`          | 60s      | 30      |
+| `introspect`       | `/oauth2/introspect`         | 60s      | 100     |
+| `revoke`           | `/oauth2/revoke`             | 60s      | 30      |
+| `register`         | `/oauth2/register`           | 60s      | 5       |
+| `rotateClientKeys` | `/oauth2/client/rotate-keys` | 60s      | 5       |
+| `userinfo`         | `/oauth2/userinfo`           | 60s      | 60      |
+| `par`              | `/oauth2/par`                | 60s      | 20      |
+
+Το όριο `par` ισχύει μόνο όταν το `pushedAuthorizationRequests.enabled` είναι `true`.
+
+Παρακάμψτε ένα όριο με `{ window, max }` ή ορίστε το σε `false` για να ισχύσουν τα γενικά όρια:
+
+```ts title="auth.ts"
+oauthProvider({
+  rateLimit: {
+    token: { window: 60, max: 50 },
+    introspect: false,
+  },
+})
+```
+
+## Επεκτάσεις του παρόχου \[#provider-extensions]
+
+Τα συνοδευτικά plugins καλούν το `extendOAuthProvider()` από το hook `init()` τους για να προσθέσουν token grants, έλεγχο ταυτότητας client με assertions, μεταδεδομένα discovery, claims, πεδία απόκρισης token, ελέγχους έκδοσης, μεταδεδομένα εγγραφής client, client-id discovery και αιτήματα αλληλεπίδρασης. Το [plugin CIMD](/docs/plugins/cimd) το χρησιμοποιεί για να προσθέσει discovery clients με βάση URL.
+
+Αίτημα αλληλεπίδρασης είναι ένα αίτημα, διαφορετικό από αίτημα εξουσιοδότησης, που ο χρήστης εγκρίνει μέσα από τις σελίδες σύνδεσης, επιλογής λογαριασμού, μετά τη σύνδεση και συγκατάθεσης του `/oauth2/authorize`. Εγκρίνεται όταν ο χρήστης αποδέχεται τη συγκατάθεση, αντί να εκδοθεί authorization code. Το `oauthDeviceAuthorization()` χρησιμοποιεί ένα με κλειδί το `user_code` και το `ciba()` ένα με κλειδί το `ciba_request_id`, εκτός αν ορίσετε το `approvalPage` του.
+
+Ο πάροχος επιβεβαιώνει τη συνεδρία στον χώρο αποθήκευσης συνεδριών πριν καλέσει το `approve` ή το `deny` του handler. Με το `session.cookieCache`, μια συνεδρία που ανακλήθηκε στον χώρο αποθήκευσης μπορεί να εξακολουθεί να εξυπηρετείται από την cache, και μια τέτοια συνεδρία δεν μπορεί να εγκρίνει ή να απορρίψει. Χωρίς χώρο αποθήκευσης συνεδριών στον διακομιστή, το υπογεγραμμένο cookie είναι η εγγραφή της συνεδρίας και θεωρείται αξιόπιστο. Ο handler δεν επαναλαμβάνει αυτόν τον έλεγχο. Ο χρήστης στέλνεται στο `errorPage` του handler ή στη σελίδα σφάλματος του παρόχου, με `access_denied`.
+
+Προσθέστε συνοδευτικά plugins όπως τα `oauthDeviceAuthorization()`, `oauthTokenExchange()` και `oauthIdentityAssertionGrant()` σε κάθε instance του `entroAuth()` που εγγράφει OAuth clients, μαζί με ένα ξεχωριστό instance διαχείρισης ή provisioning. Ένα instance χωρίς το plugin δεν υποστηρίζει το extension grant του:
+
+* Τα `createOAuthClient`, `adminCreateOAuthClient` και οι ενημερώσεις client απορρίπτουν το grant με `invalid_client_metadata`.
+* Η δυναμική εγγραφή αφαιρεί το grant και εγγράφει τον client με τα υπόλοιπα υποστηριζόμενα grants του. Αποτυγχάνει με `invalid_client_metadata` μόνο όταν δεν απομένει κανένα υποστηριζόμενο grant.
+* Ένα client metadata document διατηρεί το grant και το token endpoint το απορρίπτει με `unsupported_grant_type`. Το έγγραφο αποτυγχάνει με `invalid_client_metadata` μόνο όταν δεν παραθέτει κανένα υποστηριζόμενο grant.
+
+```ts title="custom-oauth-extension.ts"
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
+import { extendOAuthProvider } from "@entro314labs/entro-auth-oauth-provider";
+
+export const customOAuthExtension = () =>
+  ({
+    id: "custom-oauth-extension",
+    init(ctx) {
+      extendOAuthProvider(ctx, {
+        name: "custom-oauth-extension",
+        grants: {
+          "urn:example:params:oauth:grant-type:custom": async ({ provider }) => {
+            const scopes = ["openid"];
+            // Passing the scopes checks them against the client's registered
+            // scopes. Without them, the call only authenticates the client.
+            const { client } = await provider.authenticateClient({ scopes });
+            return provider.issueTokens({ client, scopes });
+          },
+        },
+        metadata: () => ({ custom_grant_supported: true }),
+      });
+    },
+  }) satisfies EntroAuthPlugin;
+```
+
+* Δώστε στην επέκταση ένα `name`, συνήθως το id του plugin σας. Τα σφάλματα και οι προειδοποιήσεις ρύθμισης το χρησιμοποιούν για να δείξουν ποιες επεκτάσεις συγκρούονται. Χωρίς `name`, περιγράφουν την επέκταση με τη θέση της στη σειρά καταχώρισης και, όταν καταχωρίζει client discovery, grant type, μέθοδο ελέγχου ταυτότητας ή αίτημα αλληλεπίδρασης, με ένα από αυτά, όπως `unnamed extension #2 (grant type "urn:example:grant")`. Μια επέκταση που δεν καταχωρίζει κανένα από αυτά εμφανίζει μόνο τη θέση της, όπως `unnamed extension #2`. Πρώτα έρχονται οι επεκτάσεις από το `oauthProvider({ extensions })` και ακολουθεί η επέκταση κάθε plugin με τη σειρά του `plugins`. Το `name` είναι προαιρετικό, δεν αποθηκεύεται και δεν χρειάζεται να είναι μοναδικό.
+* Τα `grants`, `clientAuthentication` και `interactionRequests` δεν πρέπει να επικαλύπτονται μεταξύ επεκτάσεων. Ένα διπλότυπο grant type, μέθοδος ελέγχου ταυτότητας, τύπος assertion ή παράμετρος αλληλεπίδρασης προκαλεί αποτυχία κατά την εκκίνηση. Τα grants και οι μέθοδοι ελέγχου ταυτότητας των επεκτάσεων δηλώνονται στο discovery.
+* Το `beforeTokenIssuance` αρνείται μια έκδοση ρίχνοντας σφάλμα, όπως η [ομώνυμη επιλογή](/docs/plugins/oauth-provider/tokens#refuse-token-issuance). Το callback κάθε επέκτασης εκτελείται, με τη σειρά καταχώρισης, πριν από αυτό της επιλογής. Ένα grant που εξαργυρώνει ένα αποθηκευμένο αίτημα, όπως ένα device code, μπορεί να το περάσει στο `issueTokens` ως `grantRequest` και κάθε `beforeTokenIssuance` το λαμβάνει.
+* Τα `metadata` και `claims` μόνο προσθέτουν κλειδιά. Ένα κλειδί που ανήκει στον πάροχο διατηρείται, ακόμη κι αν το αφήνει χωρίς τιμή επειδή μια λειτουργία είναι ανενεργή, και το ίδιο ισχύει για ένα κλειδί που ορίζει το `discoveryMetadata` ενός client discovery. Όταν δύο client discoveries ορίζουν το ίδιο κλειδί, υπερισχύει το μεταγενέστερο. Ένα κλειδί μεταδεδομένων που προσθέτουν δύο επεκτάσεις ως λίστες συνδυάζεται με τη σειρά καταχώρισης, χωρίς διπλότυπα. Οποιοδήποτε άλλο κλειδί προσθέτουν δύο επεκτάσεις παίρνει την τιμή της πρώτης που καταχωρίστηκε.
+* Το `tokenResponseFields` προσθέτει πεδία στην JSON απόκριση του token endpoint, όπως ένα handle συνεδρίας που επιστρέφει το πρωτόκολλό σας μαζί με τα tokens. Λαμβάνει την ίδια είσοδο με το [`beforeTokenIssuance`](/docs/plugins/oauth-provider/tokens#refuse-token-issuance) και εκτελείται για κάθε grant μετά από αυτό, πριν αποθηκευτεί οποιοδήποτε token. Ελέγξτε το `grantType` ή το `verificationValue` για να προσθέτετε πεδία μόνο στις αποκρίσεις του δικού σας grant ή των δικών σας κωδικών. Τα εννέα πεδία που ανήκουν στον πάροχο παραλείπονται με προειδοποίηση. Όταν δύο επεκτάσεις προσθέτουν το ίδιο πεδίο, το κρατά η πρώτη που καταχωρίστηκε και η επιλογή `customTokenResponseFields` υπερισχύει και των δύο. Δείτε [Πεδία απόκρισης token](#token-response-fields).
+* Το discovery καταγράφει μια προειδοποίηση για κάθε συνεισφορά που αγνοεί, μία φορά ανά διακομιστή και όχι σε κάθε αίτημα. Για να δηλώσετε claims επεκτάσεων, ορίστε το `advertisedMetadata.claims_supported`.
+* Μια καταχώριση `clientDiscovery` έχει ένα σταθερό `id` που αποθηκεύεται ως προέλευση του client. Η αλλαγή του απαιτεί μετάπτωση των clients που της ανήκουν και η αφαίρεσή του κάνει αυτούς τους clients να αποτυγχάνουν με κλειστή πρόσβαση (fail closed).
+
+Ένας grant handler λαμβάνει το `provider` (`getClient`, `authenticateClient`, `validateAuthorizationRequest`, `issueAuthorizationCode`, `resolveConfirmation`, `issueTokens`, `verifyDpopProof`, `issueDpopNonce`, `challengeDpopNonce`, `hashToken`, `validateAccessToken`, `requireActiveAccessToken`, `verifyResourceRequest`, `resolveSubject`). Τα άλλα endpoints παίρνουν το ίδιο αντικείμενο από το `getOAuthProviderApi(ctx, opts, grantType?)`. Χωρίς `grantType`, το `issueTokens` ρίχνει σφάλμα. Το `validateAccessToken` μπορεί να επιστρέψει ανενεργό payload. Το `requireActiveAccessToken` απορρίπτει ένα ανενεργό token, καθώς και ένα token δεσμευμένο σε DPoP, για το οποίο δεν έχει proof για να το ελέγξει. Ένα προστατευμένο endpoint πρέπει να καλεί το `verifyResourceRequest({ scopes?, audience? })`, που επιβάλλει επίσης τη δέσμευση DPoP, το audience και τα scopes. Δείτε [Endpoints στον διακομιστή auth](/docs/plugins/oauth-provider/resource-server#endpoints-on-the-auth-server). Για ένα token που εκδόθηκε για χρήστη, και τα τρία επιστρέφουν το ID του χρήστη στο `sub`, ακόμη κι όταν το `sub` του token είναι pairwise. Το `resolveSubject({ userId, client })` επιστρέφει το `sub` που βλέπει αυτός ο client στα ID tokens και στο UserInfo. Το `issueAuthorizationCode({ query, session, amr?, serverContext? })` επιστρέφει ένα authorization code για έναν συνδεδεμένο χρήστη χωρίς ανακατεύθυνση. Δείτε [Έκδοση κωδικών από το δικό σας endpoint](/docs/plugins/oauth-provider/sign-in-flow#issue-codes-from-your-own-endpoint). Το `validateAuthorizationRequest({ query })` ελέγχει ένα αίτημα πριν συνδεθεί ο χρήστης. Δεν εκδίδει κωδικό, δεν αποθηκεύει pushed request και δεν καταγράφει DPoP proof. Δείτε [Επικύρωση του αιτήματος πριν συνδεθεί ο χρήστης](/docs/plugins/oauth-provider/sign-in-flow#validate-the-request-before-the-user-signs-in).
+
+<Callout type="warn">
+  Το `issueTokens` εφαρμόζει την πολιτική πόρων του παρόχου. Κάθε πόρος πρέπει να είναι καταχωρισμένος και ενεργοποιημένος και συνδεδεμένος με τον client όσο είναι ενεργό το `enforcePerClientResources` (η προεπιλογή). Ισχύει επίσης το `allowedScopes` κάθε πόρου. Δεν ελέγχει ξανά τίποτε άλλο από όσα του δίνονται. Επικυρώστε τον χρήστη, τα εγγεγραμμένα scopes του client και κάθε πολιτική του grant στον handler σας πριν το καλέσετε. Περάστε τα `scopes` στο `authenticateClient`, ώστε ένας client να μην μπορεί να αποκτήσει scopes για τα οποία δεν εγγράφηκε ποτέ.
+</Callout>
+
+Όταν ένα συνοδευτικό endpoint δέχεται `application/x-www-form-urlencoded`, ορίστε `cloneRequest: true` στις επιλογές του endpoint πριν καλέσετε το `authenticateClient()`. Ο έλεγχος ταυτότητας client ξαναδιαβάζει το ακατέργαστο σώμα της φόρμας για να ελέγξει ότι τα διαπιστευτήρια του client δεν επαναλαμβάνονται ούτε συνδυάζονται μεταξύ μεθόδων ελέγχου ταυτότητας. Γι' αυτό το endpoint πρέπει να διατηρεί ένα αναγνώσιμο αίτημα μετά την ανάλυση της φόρμας.
+
+Ορισμένα συνοδευτικά endpoints χρειάζονται πολλά αιτήματα για να ολοκληρωθούν, όπως μια σύνδεση που επιστρέφει ένα handle συνεδρίας, το οποίο ο client στέλνει πίσω στο επόμενο αίτημά του. Το handle ονομάζει ήδη τον client, οπότε τα επόμενα αιτήματα μπορούν να παραλείψουν το `client_id`. Περάστε ως `clientId` τον client που αποθήκευσε το endpoint σας μαζί με το handle:
+
+```ts
+const { client } = await provider.authenticateClient({
+  clientId: pending.clientId,
+  requireCredentials: false,
+});
+```
+
+* Ένα αίτημα που δεν ονομάζει client ελέγχεται ως `clientId`, σύμφωνα με τους κανόνες της εγγεγραμμένης μεθόδου ελέγχου ταυτότητας αυτού του client. Ένας εμπιστευτικός client πρέπει να στέλνει πάντα τα διαπιστευτήριά του, ακόμη και με `requireCredentials: false`.
+* Ένα `client_id`, διαπιστευτήρια Basic ή ένα client assertion για άλλον client αποτυγχάνει με `invalid_client`.
+
+Χωρίς `clientId`, ένα αίτημα που δεν ονομάζει client αποτυγχάνει με `invalid_request`.
+
+Όταν το `clientId` είναι `undefined`, η κλήση συμπεριφέρεται σαν να μην το περάσατε και το αίτημα ελέγχεται ως ο client που ονομάζει. Απορρίψτε ένα άγνωστο ή ληγμένο handle πριν καλέσετε το `authenticateClient()`, ώστε μια αναζήτηση που δεν βρίσκει τίποτα να μην μπορεί να καταργήσει τη δέσμευση.
+
+Ένας δημόσιος client δεν στέλνει διαπιστευτήρια, οπότε για έναν δημόσιο client το handle είναι το μόνο που συνδέει ένα αίτημα με τη ροή. Όποιος έχει το handle μπορεί να συνεχίσει τη ροή ως αυτός ο client. Για να το αποτρέψετε, δεσμεύστε το handle στο κλειδί DPoP του client με το [`expectedJkt`](/docs/plugins/oauth-provider/tokens#bind-later-requests-to-a-dpop-key).
+
+Στο αίτημα που εκδίδει τον κωδικό, μπορείτε να καλέσετε το `authenticateClient()` (μετά το `challengeDpopNonce()` όταν είναι ενεργό το `dpop.nonce.required`, ώστε ένα proof χωρίς nonce να μην καταναλώνει ένα client assertion μίας χρήσης) πριν ελέγξετε τα διαπιστευτήρια του χρήστη. Το [`issueAuthorizationCode`](/docs/plugins/oauth-provider/sign-in-flow#check-the-client-before-the-users-credentials) τότε επαναχρησιμοποιεί το αποτέλεσμά του αντί να ελέγξει ξανά την ταυτότητα. Χωρίς αυτήν την κλήση, ορίστε στο query του `issueAuthorizationCode` το `client_id` στον αποθηκευμένο client και η μέθοδος ελέγχει το αίτημα ως αυτόν τον client με τους ίδιους κανόνες.
+
+Για να εκδώσετε ένα token αντιπροσώπευσης (delegated), περάστε την αλυσίδα actors ως `act` στο `issueTokens`:
+
+* Επικυρώστε κάθε actor πριν τον περάσετε. Το `issueTokens` γράφει το `act` όπως δίνεται, όπως και το `sub`.
+* Ορίστε `sub_profile: "service"` σε κάθε καταχώριση της οποίας το `sub` είναι client ID. Ένας pairwise client βλέπει το `sub` κάθε άλλης καταχώρισης ως pairwise τιμή χρήστη.
+* Μια έκδοση αντιπροσώπευσης δεν περιλαμβάνει refresh token, ακόμη και με `offline_access`, επειδή τα ανανεωμένα tokens δεν φέρουν `act`. Το πέρασμα του `act` μαζί με `refreshToken` ρίχνει σφάλμα.
+
+Το `issueTokens` εκδίδει ID token όταν τα `scopes` περιλαμβάνουν το `openid` και περνάτε `user`. Ένα grant που κρατά το `openid` ώστε ο client να μπορεί να καλέσει το UserInfo, αλλά δεν έχει σύνδεση που θα περιέγραφε ένα ID token, μπορεί να περάσει `idToken: false`:
+
+* Η απόκριση δεν έχει `id_token` και δεν εκτελείται κανένα callback claims του ID token.
+* Το πέρασμα του `idTokenClaims` ή του `refreshToken` με `idToken: false` ρίχνει σφάλμα.
+* Η απόκριση δεν έχει ούτε refresh token, ακόμη και με `offline_access`. Μια ανανέωση εκδίδει ID token για το `openid`, οπότε ένα refresh token θα επανέφερε το ID token που παραλείψατε. Ο client ζητά νέα tokens ξανά μέσω του grant.
+
+Τα ενσωματωμένα grants authorization code και CIBA εκδίδουν ID token για το `openid`, όπως απαιτούν το [OIDC Core §3.1.3.3](https://openid.net/specs/openid-connect-core-1_0.html#TokenResponse) και το [CIBA Core §10.1.1](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#rfc.section.10.1.1). Το Entro Auth εκδίδει επίσης ID token όταν μια ανανέωση διατηρεί το `openid`, παρόλο που το [OIDC Core §12.2](https://openid.net/specs/openid-connect-core-1_0.html#RefreshTokenResponse) το ορίζει προαιρετικό. Με `disableJwtPlugin: true`, ένας δημόσιος client δεν λαμβάνει ID token επειδή δεν έχει secret για υπογραφή.
+
+Για να δεσμεύσετε ένα token με `cnf` ([RFC 7800 §3](https://datatracker.ietf.org/doc/html/rfc7800#section-3)), περάστε `confirmation` στο `issueTokens`. Μια στρατηγική `clientAuthentication` μπορεί επίσης να επιστρέψει ως `confirmation` τον περιορισμό αποστολέα που απέδειξε, όπως ένα thumbprint κλειδιού DPoP (`jkt`) ή ένα thumbprint πιστοποιητικού (`x5t#S256`):
+
+* Το ενσωματωμένο grant `client_credentials` δεσμεύει το token του σε αυτό το confirmation.
+* Ένα extension grant το λαμβάνει από το `authenticateClient()` και το περνά στο `issueTokens`.
+* Τα ενσωματωμένα grants `authorization_code` και `refresh_token` δεν το χρησιμοποιούν.
+
+Με confirmation `jkt`, η απόκριση token έχει `token_type: DPoP`. Ο client πρέπει τότε να στέλνει DPoP proof υπογεγραμμένο με αυτό το κλειδί όταν καλεί έναν προστατευμένο πόρο.
+
+Ένα confirmation που δεν είναι κλειδί DPoP δεν μπορεί να αντικαταστήσει μια υποχρεωτική δέσμευση DPoP. Όταν ο client είναι εγγεγραμμένος με `dpop_bound_access_tokens: true` ή ένας πόρος ορίζει `dpopBoundAccessTokensRequired: true`, η έκδοση με τέτοιο confirmation αποτυγχάνει με `invalid_dpop_proof`. Το `provider.resolveConfirmation()` αποτυγχάνει με τον ίδιο τρόπο, οπότε ένα grant που το καλεί πριν καταναλώσει ένα διαπιστευτήριο μίας χρήσης διατηρεί αυτό το διαπιστευτήριο για επανάληψη.
+
+Ένα confirmation έχει ακριβώς ένα μέλος και η τιμή του είναι μη κενό string: `jkt` για κλειδί DPoP ή `x5t#S256` για πιστοποιητικό mTLS. Ένα confirmation με οποιαδήποτε άλλη μορφή κάνει το αίτημα να αποτύχει με `server_error`. Αυτό ισχύει είτε το επιστρέφει μια στρατηγική `clientAuthentication` είτε το περνάτε στο `issueTokens` ή στο `resolveConfirmation`. Δεν εκδίδεται κανένα token.
+
+Όσοι προσθέτουν claims δεν μπορούν να ορίσουν το `cnf`.
+
+Μια στρατηγική `clientAuthentication` πρέπει να επιστρέφει το ίδιο `confirmation` κάθε φορά που ο client αποδεικνύει το ίδιο κλειδί. Το [token exchange](/docs/plugins/oauth-provider/tokens#exchange-dpop-bound-tokens) το συγκρίνει με το `cnf` του subject token του ίδιου του client.
+
+Ένα grant που καταναλώνει ένα διαπιστευτήριο μίας χρήσης, όπως ένα device code, πρέπει να επιλύει τη δέσμευση πριν διεκδικήσει το διαπιστευτήριο. Το `provider.resolveConfirmation({ client, scopes, resources, confirmation })` επιστρέφει το confirmation που απέδειξε ο client κατά τον έλεγχο ταυτότητας. Χωρίς αυτό, επαληθεύει το DPoP proof του αιτήματος με τους ίδιους κανόνες που εφαρμόζει το `issueTokens`. Περάστε το αποτέλεσμα στο `issueTokens` ως `confirmation`. Ένα proof που απορρίπτεται αποτυγχάνει τότε πριν καταναλωθεί το διαπιστευτήριο, ώστε ο client να μπορεί να ξαναδοκιμάσει με έγκυρο proof.
+
+Αφήστε το `issueTokens` να καταναλώσει και το διαπιστευτήριο, ώστε το [`beforeTokenIssuance`](/docs/plugins/oauth-provider/tokens#refuse-token-issuance) να μπορεί ακόμη να απορρίψει το αίτημα. Περάστε μια συνάρτηση `consumeCredential` που διεκδικεί το διαπιστευτήριο και το αποθηκευμένο αίτημα του διαπιστευτηρίου ως `grantRequest`. Ο πάροχος καλεί το `consumeCredential` μία φορά, αφού το `beforeTokenIssuance` αποδεχτεί και πριν επιλύσει το `customTokenResponseFields`, τα claims ID token των επεκτάσεων και τα claims του access token ή αποθηκεύσει κάποιο token. Μια άρνηση του `beforeTokenIssuance` αφήνει το διαπιστευτήριο για άλλη προσπάθεια, αλλά ένα σφάλμα από εκείνα τα μεταγενέστερα callbacks το ξοδεύει. Ρίξτε σφάλμα από αυτήν όταν ένα ταυτόχρονο αίτημα κατανάλωσε πρώτο το διαπιστευτήριο. Χωρίς `consumeCredential`, καταναλώστε το διαπιστευτήριο πριν καλέσετε το `issueTokens`, και μια άρνηση το ξοδεύει.
+
+```ts
+const request = await findApprovedRequest(authReqId);
+
+return provider.issueTokens({
+  client,
+  scopes,
+  user,
+  confirmation,
+  grantRequest: request,
+  consumeCredential: async () => {
+    if (!(await claimRequest(request.id))) {
+      throw new APIError("BAD_REQUEST", { error: "invalid_grant" });
+    }
+  },
+});
+```
+
+Για να μην επανεκδοθεί ένα κλεμμένο token δεσμευμένο σε DPoP με άλλο κλειδί, ένα grant που επανεκδίδει ένα υπάρχον token μπορεί να απαιτεί το κλειδί αυτού του token. Επαληθεύστε πρώτα το υπάρχον token. Όταν ο καλών είναι ο client για τον οποίο εκδόθηκε το token, περάστε το thumbprint του κλειδιού του token ως `expectedJkt`, όπως κάνουν τα ενσωματωμένα grants refresh και token exchange. Ένα άλλο μέρος, όπως ένας διακομιστής πόρων, δεν μπορεί να έχει αυτό το κλειδί.
+
+```ts
+import { getConfirmationJkt } from "@entro314labs/entro-auth/oauth2";
+
+const confirmation = await provider.resolveConfirmation({
+  client,
+  scopes,
+  resources,
+  confirmation: authenticated.confirmation,
+  expectedJkt: getConfirmationJkt(verifiedToken.cnf),
+});
+```
+
+Το αίτημα πρέπει τότε να φέρει DPoP proof υπογεγραμμένο με αυτό το κλειδί, ή ο έλεγχος ταυτότητας client πρέπει να επιστρέψει `confirmation` με το ίδιο `jkt`. Ένα `confirmation` που επιστρέφεται αντικαθιστά το proof, οπότε ένα confirmation με άλλο κλειδί αποτυγχάνει ακόμη κι όταν το proof χρησιμοποιεί το αναμενόμενο κλειδί. Οτιδήποτε άλλο αποτυγχάνει με `invalid_dpop_proof`, μαζί με ένα confirmation mTLS. Με το `dpop.nonce.required`, ένα proof χωρίς τρέχον nonce λαμβάνει αντί γι' αυτό `use_dpop_nonce`, ώστε ο client να μπορεί να ξαναδοκιμάσει. Αν το υπάρχον token δεν είναι δεσμευμένο σε DPoP, το `getConfirmationJkt` επιστρέφει `undefined` και ισχύουν οι συνήθεις κανόνες.
+
+### Μεταδεδομένα εγγραφής client \[#client-registration-metadata]
+
+Μια επέκταση που ορίζει δικά της πεδία εγγραφής client, όπως το `backchannel_token_delivery_mode` του CIBA, τα δηλώνει στο `clientMetadata`. Ο πάροχος αποθηκεύει τα πεδία στο `metadata` του client. Το `validate` εκτελείται κάθε φορά που ένας client εγγράφεται μέσω του `/oauth2/register` ή ενός client metadata document ή όταν ένας διαχειριστής τον δημιουργεί ή τον ενημερώνει. Έτσι μια λανθασμένη τιμή απορρίπτεται με `invalid_client_metadata` κατά την εγγραφή και όχι όταν ο client τη χρησιμοποιήσει για πρώτη φορά.
+
+```ts
+extendOAuthProvider(ctx, {
+  clientMetadata: {
+    fields: ["example_mode"],
+    validate: ({ metadata }) => {
+      if (metadata.example_mode !== undefined && metadata.example_mode !== "ok") {
+        throw new APIError("BAD_REQUEST", {
+          error: "invalid_client_metadata",
+          error_description: "example_mode must be ok",
+        });
+      }
+    },
+  },
+});
+```
+
+Η δυναμική εγγραφή αγνοεί πεδία ανώτατου επιπέδου που δεν αναγνωρίζει ([RFC 7591 §2](https://datatracker.ietf.org/doc/html/rfc7591#section-2)). Τα πεδία που δηλώνει μια επέκταση αποτελούν την εξαίρεση:
+
+* Όποιος κάνει την εγγραφή τα στέλνει ως πεδία ανώτατου επιπέδου και ο πάροχος τα αποθηκεύει στο `metadata`. Δεν μπορεί να ορίσει κανένα άλλο κλειδί του `metadata`.
+* Ένας διαχειριστής ορίζει τα ίδια πεδία μέσα στο `metadata`.
+* Ένα [client metadata document](/docs/plugins/cimd) τα περιέχει ως μέλη ανώτατου επιπέδου του εγγράφου. Το έγγραφο κατέχει αυτά τα πεδία: κάθε ανανέωση τα αντικαθιστά στο `metadata`, αφαιρώντας όσα δεν δηλώνει πλέον, και διατηρεί τα άλλα κλειδιά του `metadata`, όπως όσα όρισε ένας διαχειριστής.
+
+Μια επέκταση δεν μπορεί να δηλώσει βασικό πεδίο client όπως το `redirect_uris` ή πεδίο που ελέγχει ο διακομιστής όπως τα `disabled`, `reference_id` ή `client_credentials_scopes`. Ο πάροχος τα απορρίπτει κατά τη ρύθμιση. Το `validate` λαμβάνει τα βασικά μεταδεδομένα εγγραφής, μετά τις προεπιλογές, ως `client` και το `metadata` του client. Διαβάστε τα πεδία της επέκτασης από το `metadata`.
+
+### Υποχρεώσεις ελέγχου ταυτότητας client \[#client-authentication-obligations]
+
+Μια στρατηγική `clientAuthentication` αποδεικνύει ποιος client έστειλε το assertion και επιστρέφει το `clientId` του. Ο πάροχος φορτώνει και εξουσιοδοτεί ο ίδιος την εγγραφή του client. Αφού επαληθεύσει την υπογραφή, η στρατηγική πρέπει να δεσμεύσει το audience, να περιορίσει τη διάρκεια ζωής και να απορρίψει επαναλαμβανόμενες τιμές `jti` ([RFC 7523 §3](https://datatracker.ietf.org/doc/html/rfc7523#section-3)). Το `consumeClientAssertion` κάνει και τα τρία:
+
+```ts
+import { consumeClientAssertion } from "@entro314labs/entro-auth-oauth-provider";
+
+authenticate: async ({ ctx, opts, assertion, acceptedAudiences }) => {
+  const payload = await verifyAssertionSignature(assertion); // your key source
+  await consumeClientAssertion(ctx, opts, {
+    namespace: `urn:example:attestation:${payload.sub}`,
+    payload,
+    acceptedAudiences,
+  });
+  return { clientId: payload.sub };
+};
+```
+
+Το `acceptedAudiences` περιέχει τις τιμές `aud` που δέχεται ο πάροχος στο endpoint που καλείται, όπως τις ορίζει η επιλογή `assertionAudience`:
+
+* `"issuer"` (προεπιλογή): μόνο το issuer. Το `consumeClientAssertion` απαιτεί τότε κάθε τιμή `aud` να είναι το issuer.
+* `"issuer-or-endpoint"`: το URL του endpoint που καλείται, το issuer και, στο `/oauth2/par`, επίσης το URL του token endpoint. Το `consumeClientAssertion` απαιτεί τότε μία τιμή `aud` να υπάρχει στη λίστα.
+
+Η είσοδος της στρατηγικής έχει επίσης το `expectedAudience`, το URL του endpoint που καλείται. Είναι παρωχημένο. Μια στρατηγική που ελέγχει το `aud` με βάση αυτό δέχεται διαφορετικά audiences από την ενσωματωμένη μέθοδο `private_key_jwt`. Περάστε αντί γι' αυτό το `acceptedAudiences` στο `consumeClientAssertion`. Το `consumeClientAssertion` εξακολουθεί να δέχεται το `expectedAudience`. Αντιστοιχίζει αυτό το URL endpoint στα audiences που δέχεται εκεί το `assertionAudience`, οπότε από προεπιλογή ένα assertion υπογεγραμμένο για το URL του endpoint απορρίπτεται και γίνεται δεκτό μόνο το issuer.
+
+### Προτεραιότητα claims \[#claim-precedence]
+
+Τα claims των επεκτάσεων μόνο προσθέτουν ονόματα claims. Τα δικά σας callbacks μπορούν να αντικαταστήσουν claims προφίλ. Ο πάροχος κατέχει πάντα τα claims ταυτότητας, διάρκειας ζωής, δέσμευσης και πλαισίου ελέγχου ταυτότητας.
+
+| Token        | Σειρά, από τη χαμηλότερη στην υψηλότερη προτεραιότητα                                                                                                                                     | Ανήκουν στον πάροχο                                                                                                                                                                                                                                                                                                       |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Access token | `claims.accessToken` της επέκτασης \< `accessTokenClaims` ανά έκδοση \< `customAccessTokenClaims` \< `customClaims` ανά πόρο                                                              | `iss`, `sub`, `aud`, `exp`, `iat`, `jti`, `client_id`, `scope`, `auth_time`, `acr`, `amr`, `cnf`, `act`, `reference_id`, `ba_sub`, και `grant_id` όταν είναι ενεργό το `revocableJwtAccessTokens`, το οποίο αφαιρείται πριν από την υπογραφή. Ο πάροχος ορίζει επίσης τα `azp` και `sid` μετά τα claims που προστίθενται. |
+| ID token     | claims subject και ελέγχου ταυτότητας \< `customIdTokenClaims`. Τα `idTokenClaims` της επέκτασης και ανά έκδοση μόνο προσθέτουν ονόματα και δεν μπορούν να ορίσουν claims προφίλ ή email. | `iss`, `sub`, `aud`, `exp`, `nbf`, `iat`, `jti`, `nonce`, `sid`, `at_hash`, `c_hash`, `s_hash`, `auth_time`, `acr`, `amr`, `azp`                                                                                                                                                                                          |
+| UserInfo     | claims από scopes και `claims.userinfo` \< `claims.userInfo` της επέκτασης (μόνο προσθήκη) \< `customUserInfoClaims`                                                                      | `sub`, εφαρμόζεται τελευταίο                                                                                                                                                                                                                                                                                              |
+
+Ένα claim με τιμή `undefined` σε οποιαδήποτε από αυτές τις πηγές παραλείπεται, οπότε ένα claim χαμηλότερης προτεραιότητας με το ίδιο όνομα διατηρεί την τιμή του. Για να αντικαταστήσετε ένα claim, ορίστε μια τιμή, όπως `null`.
+
+Όταν ένα grant εκδίδει authorization details κατά το RFC 9396, όπως τα details που εγκρίνει ένας χρήστης για ένα αίτημα CIBA, το claim `authorization_details` του access token περιέχει μόνο τα details για αυτό το token. Καμία άλλη πηγή δεν μπορεί να τα αντικαταστήσει ή να προσθέσει άλλα.
+
+Το introspection επιστρέφει τα `accessTokenClaims` ανά έκδοση και για τις δύο μορφές token. Ο πάροχος εκδίδει JWT access token όταν το αίτημα ονομάζει `resource` και το JWT plugin είναι ενεργοποιημένο, αλλιώς αδιαφανές access token ([Token endpoint](/docs/plugins/oauth-provider/tokens#token-endpoint)). Ένα JWT access token φέρει τα claims στο υπογεγραμμένο payload του. Ένα αδιαφανές access token τα αποθηκεύει ως JSON στη στήλη `accessTokenClaims` του `oauthAccessToken`, αφού αφαιρέσει τα ονόματα που ανήκουν στον πάροχο, και το introspection τα συγχωνεύει ξανά με την ίδια σειρά με τον παραπάνω πίνακα. Τα λαμβάνουν μόνο οι clients που επιτρέπεται να κάνουν introspection στο token.
+
+Τα αποθηκευμένα claims παραμένουν στη βάση δεδομένων μέχρι να διαγραφεί η γραμμή του token. Μην βάζετε σε αυτά προσωπικά δεδομένα όταν ο διακομιστής πόρων μπορεί να τα αναζητήσει μόνος του. Οι τιμές διαβάζονται ξανά στη μορφή JSON τους, όπως θα διαβάζονταν από ένα JWT, οπότε περνάτε τιμές που σειριοποιούνται σε JSON.
+
+### Πεδία απόκρισης token \[#token-response-fields]
+
+Ο πάροχος κατέχει εννέα πεδία απόκρισης token: `access_token`, `token_type`, `expires_in`, `expires_at`, `refresh_token`, `scope`, `id_token`, `issued_token_type` και `authorization_details`. Τα πρώτα επτά είναι τα τυπικά πεδία. Τρεις πηγές μπορούν να προσθέσουν άλλα πεδία στην απόκριση και η καθεμία χειρίζεται τα εννέα διαφορετικά:
+
+| Πηγή                                | Τα επτά τυπικά πεδία                                                                                                              | `issued_token_type`                                      | `authorization_details`                                                         |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `tokenResponseFields` της επέκτασης | Παραλείπονται, με προειδοποίηση                                                                                                   | Παραλείπεται, με προειδοποίηση                           | Παραλείπεται, με προειδοποίηση                                                  |
+| `customTokenResponseFields`         | Τα αντικαθιστά η τιμή του παρόχου. Μια τιμή για `refresh_token` ή `id_token` απορρίπτεται όταν ο πάροχος δεν εκδίδει τέτοιο token | Δεσμευμένο αλλά δεν αφαιρείται, οπότε μην το επιστρέφετε | Δεσμευμένο. Αντικαθίσταται όταν η έκδοση έχει details, οπότε μην το επιστρέφετε |
+| `issueTokens({ tokenResponse })`    | Τα αντικαθιστά η τιμή του παρόχου. Μια τιμή για `refresh_token` ή `id_token` απορρίπτεται όταν ο πάροχος δεν εκδίδει τέτοιο token | Επιτρέπεται. Ανήκει στο grant, όπως στο token exchange   | Αντικαθίσταται όταν η έκδοση έχει details                                       |
+
+Όταν δύο πηγές προσθέτουν το ίδιο πεδίο, το `issueTokens({ tokenResponse })` υπερισχύει του `customTokenResponseFields`, το οποίο υπερισχύει μιας επέκτασης. Όταν δύο επεκτάσεις προσθέτουν το ίδιο πεδίο, το κρατά η πρώτη που καταχωρίστηκε.
+
+## Σχήμα \[#schema]
+
+Το plugin προσθέτει τους παρακάτω πίνακες. Εκτελέστε `npx @entro314labs/entro-auth-cli generate` για το ακριβές σχήμα του adapter σας.
+
+### Client του OAuth \[#oauth-client]
+
+Όνομα πίνακα: `oauthClient`
+
+export const oauthClientTableFields = [
+  { name: "id", type: "string", description: "ID του client στη βάση δεδομένων", isPrimaryKey: true },
+  { name: "clientId", type: "string", description: "Δημόσιο αναγνωριστικό του client", isUnique: true },
+  { name: "clientSecret", type: "string", description: "Secret σε μορφή hash ή κρυπτογραφημένο. Δεν υπάρχει για δημόσιους clients.", isOptional: true },
+  { name: "clientDiscoveryId", type: "string", description: "ID του client discovery στο οποίο ανήκει αυτός ο client, όπως `cimd`", isOptional: true },
+  { name: "disabled", type: "boolean", description: "Αν ο client είναι απενεργοποιημένος. Προεπιλογή: `false`.", isOptional: true },
+  { name: "skipConsent", type: "boolean", description: "Αν παραλείπεται η οθόνη συγκατάθεσης", isOptional: true },
+  { name: "enableEndSession", type: "boolean", description: "Αν ο client μπορεί να χρησιμοποιεί το `/oauth2/end-session`", isOptional: true },
+  { name: "subjectType", type: "string", description: "`public` ή `pairwise`", isOptional: true },
+  { name: "idTokenSignedResponseAlg", type: "string", description: "Αλγόριθμος για τα ID tokens και τα logout tokens του client. Αν είναι κενό, χρησιμοποιείται το κύριο κλειδί υπογραφής.", isOptional: true },
+  { name: "sectorIdentifier", type: "string", description: "Pairwise sector που αναθέτει ο διακομιστής όταν δημιουργείται ο client. Κενό για clients που δημιουργήθηκαν πριν αποθηκεύονται τα sectors, οι οποίοι χρησιμοποιούν το host του πρώτου redirect URI τους.", isOptional: true },
+  { name: "scopes", type: "string[]", description: "Scopes που μπορεί να ζητήσει ο client για χρήστες", isOptional: true },
+  { name: "clientCredentialsScopes", type: "string[]", description: "Scopes που επιτρέπονται για το `client_credentials`. Αν είναι κενό, το grant απορρίπτεται.", isOptional: true },
+  { name: "userId", type: "string", description: "Χρήστης-κάτοχος", isOptional: true, isForeignKey: true, references: { model: "user", field: "id" } },
+  { name: "referenceId", type: "string", description: "Αναφορά κατόχου όταν ο κάτοχος δεν είναι χρήστης", isOptional: true },
+  { name: "createdAt", type: "Date", description: "Χρόνος δημιουργίας", isOptional: true },
+  { name: "updatedAt", type: "Date", description: "Χρόνος τελευταίας ενημέρωσης", isOptional: true },
+  { name: "expiresAt", type: "Date", description: "Πότε λήγει το client secret. Αν είναι κενό, δεν λήγει ποτέ.", isOptional: true },
+  { name: "name", type: "string", description: "Όνομα εμφάνισης", isOptional: true },
+  { name: "uri", type: "string", description: "Ιστότοπος του client", isOptional: true },
+  { name: "icon", type: "string", description: "URI του λογοτύπου", isOptional: true },
+  { name: "contacts", type: "string[]", description: "Διευθύνσεις επικοινωνίας", isOptional: true },
+  { name: "tos", type: "string", description: "URI των όρων χρήσης", isOptional: true },
+  { name: "policy", type: "string", description: "URI της πολιτικής απορρήτου", isOptional: true },
+  { name: "softwareId", type: "string", description: "Αναγνωριστικό λογισμικού, σταθερό μεταξύ εκδόσεων", isOptional: true },
+  { name: "softwareVersion", type: "string", description: "Έκδοση λογισμικού", isOptional: true },
+  { name: "softwareStatement", type: "string", description: "Υπογεγραμμένο JWT software statement", isOptional: true },
+  { name: "redirectUris", type: "string[]", description: "Εγγεγραμμένα redirect URIs" },
+  { name: "postLogoutRedirectUris", type: "string[]", description: "Εγγεγραμμένα post-logout redirect URIs", isOptional: true },
+  { name: "backchannelLogoutUri", type: "string", description: "URI που λαμβάνει τα logout tokens", isOptional: true },
+  { name: "backchannelLogoutSessionRequired", type: "boolean", description: "Αν κάθε logout token πρέπει να φέρει `sid`", isOptional: true },
+  { name: "frontchannelLogoutUri", type: "string", description: "URI που φορτώνεται σε κρυφό iframe στη σελίδα αποσύνδεσης όταν τελειώνει η συνεδρία του χρήστη", isOptional: true },
+  { name: "frontchannelLogoutSessionRequired", type: "boolean", description: "Αν ο client απαιτεί `iss` και `sid` στο front-channel logout URI του. Αποθηκεύεται για να επιστρέφεται αυτούσιο στην εγγραφή, επειδή το Entro Auth στέλνει πάντα και τα δύο.", isOptional: true },
+  { name: "tokenEndpointAuthMethod", type: "string", description: "`none`, `client_secret_basic`, `client_secret_post`, `private_key_jwt` ή μέθοδος επέκτασης", isOptional: true },
+  { name: "applicationType", type: "string", description: "`web` ή `native`", isOptional: true },
+  { name: "jwks", type: "string", description: "Ενσωματωμένο δημόσιο JWK Set ως JSON. Αμοιβαία αποκλειόμενο με το `jwksUri`.", isOptional: true },
+  { name: "jwksUri", type: "string", description: "HTTPS URI του δημόσιου JWK Set. Αμοιβαία αποκλειόμενο με το `jwks`.", isOptional: true },
+  { name: "grantTypes", type: "string[]", description: "Επιτρεπόμενα grant types", isOptional: true },
+  { name: "responseTypes", type: "string[]", description: "Επιτρεπόμενοι τύποι απόκρισης. Μόνο `code`.", isOptional: true },
+  { name: "requirePKCE", type: "boolean", description: "Αν απαιτείται PKCE", isOptional: true },
+  { name: "dpopBoundAccessTokens", type: "boolean", description: "Αν τα tokens πρέπει να είναι δεσμευμένα σε DPoP. Προεπιλογή: `false`.", isOptional: true },
+  { name: "requirePushedAuthorizationRequests", type: "boolean", description: "Αν τα αιτήματα εξουσιοδότησης πρέπει να χρησιμοποιούν pushed authorization request. Προεπιλογή: `false`.", isOptional: true },
+  { name: "metadata", type: "json", description: "Επιπλέον μεταδεδομένα του client", isOptional: true },
+];
+
+<DatabaseTable name="oauthClient" fields={oauthClientTableFields} />
+
+### Πόρος OAuth \[#oauth-resource]
+
+Όνομα πίνακα: `oauthResource`
+
+Ένα πεδίο πολιτικής με τιμή `null` χρησιμοποιεί την προεπιλογή του plugin κατά την έκδοση.
+
+export const oauthResourceTableFields = [
+  { name: "id", type: "string", description: "ID του πόρου στη βάση δεδομένων", isPrimaryKey: true },
+  { name: "identifier", type: "string", description: "Τιμή της παραμέτρου `resource` και του claim `aud`", isUnique: true },
+  { name: "name", type: "string", description: "Όνομα εμφάνισης" },
+  { name: "accessTokenTtl", type: "number", description: "Διάρκεια ζωής του access token σε δευτερόλεπτα", isOptional: true },
+  { name: "refreshTokenTtl", type: "number", description: "Διάρκεια ζωής του refresh token σε δευτερόλεπτα", isOptional: true },
+  { name: "accessTokenFormat", type: "string", description: "`jwt` ή `opaque`", isOptional: true },
+  { name: "signingAlgorithm", type: "string", description: "Αλγόριθμος JWS για τα access tokens", isOptional: true },
+  { name: "signingKeyId", type: "string", description: "ID του κλειδιού υπογραφής για τα access tokens", isOptional: true },
+  { name: "allowedScopes", type: "string[]", description: "Scopes που επιτρέπονται για αυτόν τον πόρο. Τα ζητούμενα scopes περιορίζονται σε αυτό το σύνολο. Το `null` ή το `[]` σημαίνει κανέναν περιορισμό.", isOptional: true },
+  { name: "customClaims", type: "json", description: "Claims που προστίθενται στα access tokens. Τα δεσμευμένα ονόματα αφαιρούνται.", isOptional: true },
+  { name: "dpopBoundAccessTokensRequired", type: "boolean", description: "Αν τα access tokens πρέπει να είναι δεσμευμένα σε DPoP. Προεπιλογή: `false`.", isOptional: true },
+  { name: "disabled", type: "boolean", description: "Σταματά τις νέες εκδόσεις. Τα υπάρχοντα tokens επαληθεύονται μέχρι να λήξουν. Προεπιλογή: `false`.", isOptional: true },
+  { name: "createdAt", type: "Date", description: "Χρόνος δημιουργίας", isOptional: true },
+  { name: "updatedAt", type: "Date", description: "Χρόνος τελευταίας ενημέρωσης", isOptional: true },
+  { name: "policyVersion", type: "number", description: "Έκδοση της μορφής πολιτικής. Προεπιλογή: `1`.", isOptional: true },
+  { name: "metadata", type: "json", description: "Επιπλέον μεταδεδομένα του πόρου", isOptional: true },
+];
+
+<DatabaseTable name="oauthResource" fields={oauthResourceTableFields} />
+
+### Σύνδεση client με πόρο OAuth \[#oauth-client-resource]
+
+Όνομα πίνακα: `oauthClientResource`
+
+Συνδέει έναν client με έναν πόρο. Το ζεύγος `(clientId, resourceId)` είναι μοναδικό. Το `enforcePerClientResources` ελέγχει αν τα αιτήματα εξουσιοδότησης και token ελέγχουν αυτές τις γραμμές. Το [introspection](/docs/plugins/oauth-provider/resource-server#introspection) τις χρησιμοποιεί πάντα για να αποφασίσει αν ένας διακομιστής πόρων μπορεί να κάνει introspection στο token άλλου client.
+
+export const oauthClientResourceTableFields = [
+  { name: "id", type: "string", description: "ID της σύνδεσης στη βάση δεδομένων", isPrimaryKey: true },
+  { name: "clientId", type: "string", description: "Συνδεδεμένος client", isForeignKey: true, references: { model: "oauthClient", field: "clientId", onDelete: "cascade" } },
+  { name: "resourceId", type: "string", description: "Αναγνωριστικό του συνδεδεμένου πόρου", isForeignKey: true, references: { model: "oauthResource", field: "identifier", onDelete: "cascade" } },
+  { name: "metadata", type: "json", description: "Επιπλέον μεταδεδομένα της σύνδεσης", isOptional: true },
+  { name: "createdAt", type: "Date", description: "Χρόνος δημιουργίας", isOptional: true },
+];
+
+<DatabaseTable name="oauthClientResource" fields={oauthClientResourceTableFields} />
+
+### Refresh token του OAuth \[#oauth-refresh-token]
+
+Όνομα πίνακα: `oauthRefreshToken`
+
+export const oauthRefreshTokenTableFields = [
+  { name: "id", type: "string", description: "ID του refresh token στη βάση δεδομένων", isPrimaryKey: true },
+  { name: "token", type: "string", description: "Αποθηκευμένη τιμή του token", isUnique: true },
+  { name: "clientId", type: "string", description: "Ο client για τον οποίο εκδόθηκε το token", isForeignKey: true, references: { model: "oauthClient", field: "clientId" } },
+  { name: "sessionId", type: "string", description: "Η συνεδρία κατά την έκδοση", isOptional: true, isForeignKey: true, references: { model: "session", field: "id", onDelete: "set null" } },
+  { name: "userId", type: "string", description: "Ο χρήστης για τον οποίο εκδόθηκε το token", isForeignKey: true, references: { model: "user", field: "id" } },
+  { name: "referenceId", type: "string", description: "Αναφορά συγκατάθεσης", isOptional: true },
+  { name: "authorizationCodeId", type: "string", description: "Το authorization code που ξεκίνησε αυτήν την οικογένεια tokens", isOptional: true },
+  { name: "grantId", type: "string", description: "Grant κοινό σε κάθε αντικατάσταση, που χρησιμοποιείται για την ανάκληση των access tokens του grant. Κενό σε γραμμές που αποθηκεύτηκαν πριν υπάρξει η στήλη· μια τέτοια γραμμή αποκτά τιμή στην επόμενη αντικατάστασή της", isOptional: true },
+  { name: "resources", type: "string[]", description: "Πόροι που μπορεί να ζητήσει το token", isOptional: true },
+  { name: "requestedUserInfoClaims", type: "string[]", description: "Claims του UserInfo που ζητήθηκαν με το `claims`", isOptional: true },
+  { name: "scopes", type: "string[]", description: "Scopes που παραχωρήθηκαν" },
+  { name: "revoked", type: "Date", description: "Πότε έπαψε να είναι ενεργό το token", isOptional: true },
+  { name: "rotatedAt", type: "Date", description: "Πότε η αντικατάσταση κατανάλωσε το token", isOptional: true },
+  { name: "rotationReplayResponse", type: "string", description: "Κρυπτογραφημένη απόκριση που αναπαράγεται εντός του `refreshTokenReuseInterval`", isOptional: true },
+  { name: "rotationReplayExpiresAt", type: "Date", description: "Πότε τελειώνει το παράθυρο αναπαραγωγής", isOptional: true },
+  { name: "authTime", type: "Date", description: "Αρχικός χρόνος ελέγχου ταυτότητας, που διατηρείται για το `auth_time`", isOptional: true },
+  { name: "acr", type: "string", description: "Κλάση πλαισίου ελέγχου ταυτότητας που δηλώθηκε κατά την εξουσιοδότηση και διατηρείται στις αντικαταστάσεις για τα ανανεωμένα ID tokens", isOptional: true },
+  { name: "amr", type: "string[]", description: "Μέθοδοι ελέγχου ταυτότητας που δηλώθηκαν κατά την εξουσιοδότηση και διατηρούνται στις αντικαταστάσεις για τα ανανεωμένα ID tokens", isOptional: true },
+  { name: "confirmation", type: "json", description: "Δέσμευση `cnf`, όπως ένα thumbprint κλειδιού DPoP", isOptional: true },
+  { name: "createdAt", type: "Date", description: "Χρόνος δημιουργίας" },
+  { name: "expiresAt", type: "Date", description: "Χρόνος λήξης" },
+];
+
+<DatabaseTable name="oauthRefreshToken" fields={oauthRefreshTokenTableFields} />
+
+### Access token του OAuth \[#oauth-access-token]
+
+Όνομα πίνακα: `oauthAccessToken`
+
+Αποθηκεύει μόνο αδιαφανή access tokens. Τα JWT access tokens δεν αποθηκεύονται.
+
+export const oauthAccessTokenTableFields = [
+  { name: "id", type: "string", description: "ID του access token στη βάση δεδομένων", isPrimaryKey: true },
+  { name: "token", type: "string", description: "Αποθηκευμένη τιμή του token", isUnique: true },
+  { name: "clientId", type: "string", description: "Ο client για τον οποίο εκδόθηκε το token", isForeignKey: true, references: { model: "oauthClient", field: "clientId" } },
+  { name: "sessionId", type: "string", description: "Η συνεδρία κατά την έκδοση", isOptional: true, isForeignKey: true, references: { model: "session", field: "id", onDelete: "set null" } },
+  { name: "userId", type: "string", description: "Ο χρήστης για τον οποίο εκδόθηκε το token. Δεν υπάρχει για το `client_credentials`.", isOptional: true, isForeignKey: true, references: { model: "user", field: "id" } },
+  { name: "referenceId", type: "string", description: "Αναφορά συγκατάθεσης", isOptional: true },
+  { name: "authorizationCodeId", type: "string", description: "Το authorization code που ξεκίνησε αυτήν την οικογένεια tokens", isOptional: true },
+  { name: "refreshId", type: "string", description: "Το refresh token στο οποίο ανήκει αυτό το access token", isOptional: true, isForeignKey: true, references: { model: "oauthRefreshToken", field: "id" } },
+  { name: "grantId", type: "string", description: "Το grant του refresh token που εκδόθηκε μαζί με αυτό το token, που χρησιμοποιείται για να ανακληθεί μαζί με οποιοδήποτε refresh token του grant. Κενό όταν το token εκδόθηκε χωρίς refresh token. Κενό επίσης σε γραμμές που αποθηκεύτηκαν πριν υπάρξει η στήλη· ένα τέτοιο token ανακαλείται μόνο μαζί με το δικό του refresh token", isOptional: true },
+  { name: "resources", type: "string[]", description: "Πόροι για τους οποίους ισχύει το token", isOptional: true },
+  { name: "requestedUserInfoClaims", type: "string[]", description: "Claims του UserInfo που ζητήθηκαν με το `claims`", isOptional: true },
+  { name: "scopes", type: "string[]", description: "Scopes που παραχωρήθηκαν" },
+  { name: "revoked", type: "Date", description: "Πότε ανακλήθηκε το token", isOptional: true },
+  { name: "confirmation", type: "json", description: "Δέσμευση `cnf`, που επιστρέφεται από το introspection", isOptional: true },
+  { name: "act", type: "json", description: "Αλυσίδα actors `act` ενός token exchange αντιπροσώπευσης, που επιστρέφεται από το introspection", isOptional: true },
+  { name: "accessTokenClaims", type: "json", description: "Τα `accessTokenClaims` ανά έκδοση από το `issueTokens`, που επιστρέφονται από το introspection", isOptional: true },
+  { name: "createdAt", type: "Date", description: "Χρόνος δημιουργίας" },
+  { name: "expiresAt", type: "Date", description: "Χρόνος λήξης" },
+];
+
+<DatabaseTable name="oauthAccessToken" fields={oauthAccessTokenTableFields} />
+
+### Συγκατάθεση OAuth \[#oauth-consent]
+
+Όνομα πίνακα: `oauthConsent`
+
+Περιέχει ό,τι ενέκρινε ένας χρήστης για έναν client υπό μία αναφορά συγκατάθεσης. Δείτε [Αποθηκευμένη συγκατάθεση](/docs/plugins/oauth-provider/sign-in-flow#stored-consent).
+
+export const oauthConsentTableFields = [
+  { name: "id", type: "string", description: "ID της συγκατάθεσης στη βάση δεδομένων", isPrimaryKey: true },
+  { name: "clientId", type: "string", description: "Ο client στον οποίο δόθηκε η συγκατάθεση", isForeignKey: true, references: { model: "oauthClient", field: "clientId" } },
+  { name: "userId", type: "string", description: "Ο χρήστης που έδωσε συγκατάθεση", isOptional: true, isForeignKey: true, references: { model: "user", field: "id" } },
+  { name: "referenceId", type: "string", description: "Αναφορά συγκατάθεσης", isOptional: true },
+  { name: "resources", type: "string[]", description: "Πόροι για τους οποίους δόθηκε συγκατάθεση", isOptional: true },
+  { name: "requestedUserInfoClaims", type: "string[]", description: "Claims του UserInfo για τα οποία δόθηκε συγκατάθεση", isOptional: true },
+  { name: "scopes", type: "string[]", description: "Scopes για τα οποία δόθηκε συγκατάθεση" },
+  { name: "createdAt", type: "Date", description: "Χρόνος δημιουργίας" },
+  { name: "updatedAt", type: "Date", description: "Χρόνος τελευταίας ενημέρωσης" },
+];
+
+<DatabaseTable name="oauthConsent" fields={oauthConsentTableFields} />
+
+### Client assertion του OAuth \[#oauth-client-assertion]
+
+Όνομα πίνακα: `oauthClientAssertion`
+
+Καταγράφει κάθε `jti` assertion `private_key_jwt` και κάθε `jti` αποδεκτού [ID-JAG](/docs/plugins/oauth-provider/cross-app-access), ώστε να μπορεί να χρησιμοποιηθεί μία φορά. Ο έλεγχος χρειάζεται IDs τύπου string, οπότε με `advanced.database.generateId: "serial"` το Entro Auth καταγράφει μια προειδοποίηση. Οι γραμμές δεν καθαρίζονται ποτέ αυτόματα· διαγράφετε τις ληγμένες γραμμές.
+
+export const oauthClientAssertionTableFields = [
+  { name: "id", type: "string", description: "Digest του client ID και του `jti` του assertion ή του issuer και του `jti` του ID-JAG", isPrimaryKey: true },
+  { name: "expiresAt", type: "Date", description: "Πότε η γραμμή μπορεί να διαγραφεί με ασφάλεια" },
+];
+
+<DatabaseTable name="oauthClientAssertion" fields={oauthClientAssertionTableFields} />
+
+## Βελτιστοποιήσεις \[#optimizations]
+
+Οι adapters βάσεων δεδομένων μπορούν να αντιστοιχίσουν το `clientId` του `oauthClient` στο `id` για ταχύτερες αναζητήσεις. Η στήλη `id` πρέπει τότε να δέχεται strings με μορφή UUID και URL.
+
+## Σχετικά \[#related]
+
+<Cards>
+  <Card href="/docs/plugins/oauth-provider" title="Ρύθμιση του OAuth Provider">
+    Εγκαταστήστε το plugin και εκτελέστε την πρώτη σας ροή authorization code.
+  </Card>
+
+  <Card href="/docs/plugins/oauth-provider/clients" title="Clients και εγγραφή">
+    Εγγράψτε, διαχειριστείτε και ελέγξτε την ταυτότητα των OAuth clients.
+  </Card>
+
+  <Card href="/docs/plugins/oauth-provider/tokens" title="Tokens, scopes και πόροι">
+    Ελέγξτε ποια tokens εκδίδει ο πάροχος και για πόσο διάστημα.
+  </Card>
+
+  <Card href="/docs/plugins/cimd" title="Client ID Metadata Documents">
+    Αναγνωρίστε clients μέσω του URL ενός metadata document.
+  </Card>
+
+  <Card href="/docs/plugins/ciba" title="Client-Initiated Backchannel Authentication">
+    Επιτρέψτε σε έναν client να ζητήσει από έναν γνωστό χρήστη να εγκρίνει την πρόσβαση στη δική του συσκευή.
+  </Card>
+</Cards>

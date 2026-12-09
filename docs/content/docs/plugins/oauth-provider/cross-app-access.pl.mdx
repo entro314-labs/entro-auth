@@ -1,0 +1,219 @@
+---
+icon: pluginsOAuthProviderCrossAppAccess
+sidebarTitle: "Dostęp między aplikacjami (ID-JAG)"
+title: Dostęp między aplikacjami (ID-JAG)
+description: Wydawaj i przyjmuj Identity Assertion JWT Authorization Grants, aby korporacyjny dostawca tożsamości decydował, które aplikacje dostają tokeny dostępu dla których użytkowników.
+---
+
+Identity Assertion JWT Authorization Grant (ID-JAG) pozwala klientowi uzyskać token dostępu z serwera autoryzacji innej aplikacji dla użytkownika, który zalogował się do klienta przez korporacyjnego dostawcę tożsamości (IdP), bez przeprowadzania użytkownika przez ekran zgody tego serwera autoryzacji. IdP na podstawie zasad decyduje, którzy użytkownicy mogą używać którego klienta z którą aplikacją. Opierają się na nim [Enterprise-Managed Authorization](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization) z MCP i wzorzec Cross-App Access. Dostawca implementuje [draft-ietf-oauth-identity-assertion-authz-grant-06](https://datatracker.ietf.org/doc/draft-ietf-oauth-identity-assertion-authz-grant/).
+
+Przepływ ma trzy strony i dwa żądania tokenu:
+
+1. Użytkownik loguje się do klienta przez IdP za pomocą OpenID Connect. Klient zachowuje ID token.
+2. Klient wymienia ID token na endpoincie tokenu IdP na ID-JAG, czyli JWT z `typ: oauth-id-jag+jwt`, który wskazuje użytkownika, klienta i docelowy serwer autoryzacji ([wymiana tokenów](/docs/plugins/oauth-provider/tokens#token-exchange), RFC 8693).
+3. Klient przedstawia ID-JAG na endpoincie tokenu docelowego serwera autoryzacji z grantem JWT bearer ([RFC 7523](https://datatracker.ietf.org/doc/html/rfc7523)) i dostaje token dostępu.
+
+Dostawca może pełnić dowolną z tych ról albo obie, dla różnych relacji zaufania:
+
+* Jako IdP `oauthTokenExchange({ idJag })` wydaje ID-JAG. Zobacz [Wydawanie ID-JAG](#issue-id-jags).
+* Jako docelowy serwer autoryzacji `oauthIdentityAssertionGrant()` je przyjmuje. Zobacz [Przyjmowanie ID-JAG](#accept-id-jags).
+
+Obie są domyślnie wyłączone.
+
+## Wydawanie ID-JAG \[#issue-id-jags]
+
+Dodaj opcję `idJag` do `oauthTokenExchange()` i wymień serwery autoryzacji, dla których wydajesz ID-JAG. Podpisują je klucze wtyczki JWT, więc wtyczka JWT jest wymagana.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
+import { oauthProvider, oauthTokenExchange } from "@entro314labs/entro-auth-oauth-provider";
+
+export const auth = entroAuth({
+  plugins: [
+    jwt({ jwks: { keyPairConfigs: [{ alg: "RS256" }] } }),
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+    }),
+    oauthTokenExchange({
+      idJag: { // [!code highlight]
+        audiences: [ // [!code highlight]
+          { // [!code highlight]
+            issuer: "https://auth.chat.example", // [!code highlight]
+            resources: ["https://mcp.chat.example"], // [!code highlight]
+            clientIds: { "client-id-here": "client-id-at-chat" }, // [!code highlight]
+          }, // [!code highlight]
+        ], // [!code highlight]
+        signingAlgorithm: "RS256", // [!code highlight]
+        allowIssuance: async ({ user, client, audience, scopes }) => // [!code highlight]
+          isAllowed(user, client.clientId, audience, scopes), // [!code highlight]
+      }, // [!code highlight]
+    }),
+  ],
+});
+```
+
+Zarejestruj klienta jako klienta poufnego z grantem `authorization_code`, dla logowania, które daje mu ID token, oraz z `TOKEN_EXCHANGE_GRANT_TYPE`.
+
+| Opcja                   | Działanie                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `audiences`             | Wymagane. Serwery autoryzacji, dla których wydajesz. Żądanie dla każdego innego `audience` kończy się błędem `invalid_target`                                                                                                                                                                                                                                                                                                                                                                                      |
+| `audiences[].issuer`    | Identyfikator wystawcy serwera autoryzacji. Klienty wysyłają go jako `audience`, a ID-JAG niesie go jako `aud`                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `audiences[].resources` | Zasoby, którymi zarządza ten serwer autoryzacji. Gdy jest ustawione, żądanie dla innego zasobu kończy się błędem `invalid_target`. Bez tego żądane zasoby są przekazywane dalej, a decyzję podejmuje serwer autoryzacji                                                                                                                                                                                                                                                                                            |
+| `audiences[].clientIds` | Client ID, które każdy z twoich klientów ma na tym serwerze autoryzacji, z kluczem w postaci jego client ID tutaj. Gdy jest ustawione, klient, którego nie ma na liście, jest odrzucany z `access_denied`. Bez tego ID-JAG wskazuje własne ID klienta, co pasuje do klientów identyfikowanych przez [Client ID Metadata Document](/docs/plugins/cimd)                                                                                                                                                              |
+| `allowIssuance`         | Twoja zasada, uruchamiana po każdym wbudowanym sprawdzeniu. Zwróć `false`, aby odmówić z `access_denied`. Bez tego każdy klient zarejestrowany do wymiany tokenów dostaje ID-JAG dla każdego skonfigurowanego odbiorcy, dla każdego użytkownika, którego ID token posiada                                                                                                                                                                                                                                          |
+| `expiresIn`             | Czas życia w sekundach. Domyślnie `300`. ID-JAG nigdy nie żyje dłużej niż ID token, na który został wymieniony                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `signingAlgorithm`      | Algorytm klucza wtyczki JWT, który podpisuje ID-JAG; musi go wymieniać `jwks.keyPairConfig` lub `jwks.keyPairConfigs`. Domyślnie: algorytm, którym podpisywane są ID tokeny, czyli ML-DSA-65 tam, gdzie środowisko uruchomieniowe obsługuje ML-DSA, a w pozostałych przypadkach EdDSA, chyba że `keyPairConfig` ustawia inny. Draft wymaga implementacji tylko RS256, więc dla serwera autoryzacji spoza tej biblioteki ustaw `"RS256"` i dodaj `{ alg: "RS256" }` do `jwks.keyPairConfigs`, tak jak w przykładzie |
+
+Metadane wymieniają wtedy `urn:ietf:params:oauth:token-type:id-jag` w `identity_chaining_requested_token_types_supported`.
+
+### Żądanie ID-JAG \[#request-an-id-jag]
+
+Klient wysyła swój ID token jako `subject_token`:
+
+```bash
+curl https://idp.example.com/api/auth/oauth2/token \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  -d requested_token_type=urn:ietf:params:oauth:token-type:id-jag \
+  --data-urlencode "subject_token=$ID_TOKEN" \
+  -d subject_token_type=urn:ietf:params:oauth:token-type:id_token \
+  --data-urlencode audience=https://auth.chat.example \
+  --data-urlencode resource=https://mcp.chat.example \
+  -d "scope=chat.read chat.history"
+```
+
+```json
+{
+  "access_token": "eyJ...",
+  "issued_token_type": "urn:ietf:params:oauth:token-type:id-jag",
+  "token_type": "N_A",
+  "expires_in": 300,
+  "expires_at": 1767225900,
+  "scope": "chat.read chat.history"
+}
+```
+
+`access_token` zawiera ID-JAG; `token_type` ma wartość `N_A`, ponieważ nie jest to token dostępu. Refresh token nie jest wydawany. ID-JAG niesie:
+
+| Claim                     | Wartość                                               |
+| ------------------------- | ----------------------------------------------------- |
+| `iss`                     | Wystawca tego serwera                                 |
+| `sub`                     | ID użytkownika                                        |
+| `aud`                     | Wystawca docelowego serwera autoryzacji               |
+| `client_id`               | ID klienta na docelowym serwerze autoryzacji          |
+| `jti`, `iat`, `exp`       | Unikalny identyfikator i czas życia                   |
+| `resource`                | Żądane zasoby, jeśli żądanie jakieś wskazuje          |
+| `scope`                   | Żądane zakresy, jeśli żądanie jakieś wskazuje         |
+| `auth_time`, `acr`, `amr` | Skopiowane z ID tokenu                                |
+| `email`, `email_verified` | Tylko gdy adres e-mail użytkownika jest zweryfikowany |
+
+Znaczenie zakresów określa docelowy serwer autoryzacji, więc ten serwer nie sprawdza ich względem własnych. Aby je ograniczyć, użyj `allowIssuance`.
+
+Żądanie jest odrzucane, gdy:
+
+* `subject_token` nie jest ID tokenem wydanym przez ten serwer uwierzytelnionemu klientowi albo jego sesja się zakończyła (`invalid_request`). Token dostępu, inny typ JWT lub ID token innego klienta jest odrzucany. Klient musi się uwierzytelnić.
+* Klient używa [parami różnych identyfikatorów podmiotu (pairwise subject identifiers)](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers): jego ID tokenów nie da się powiązać z użytkownikiem (`invalid_request`).
+* Żądanie nie wskazuje żadnego `audience` albo wskazuje więcej niż jeden (`invalid_request`), wskazuje nieznanego odbiorcę albo zasób, którym ten odbiorca nie zarządza (`invalid_target`).
+* Żądanie wysyła `actor_token` lub `authorization_details`, których ten serwer nie obsługuje dla ID-JAG (`invalid_request`).
+* `clientIds` nie ma wpisu dla klienta albo `allowIssuance` zwraca `false` (`access_denied`).
+
+## Przyjmowanie ID-JAG \[#accept-id-jags]
+
+Dodaj `oauthIdentityAssertionGrant()` po `oauthProvider()` i wymień IdP, którym ufasz:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
+import {
+  oauthIdentityAssertionGrant,
+  oauthProvider,
+} from "@entro314labs/entro-auth-oauth-provider";
+
+export const auth = entroAuth({
+  plugins: [
+    jwt(),
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+      scopes: ["openid", "profile", "email", "chat.read", "chat.history"],
+      resources: ["https://mcp.chat.example"],
+    }),
+    oauthIdentityAssertionGrant({ // [!code highlight]
+      trustedIssuers: [ // [!code highlight]
+        { issuer: "https://acme.idp.example", providerId: "acme-sso" }, // [!code highlight]
+      ], // [!code highlight]
+    }), // [!code highlight]
+  ],
+});
+```
+
+Grant `urn:ietf:params:oauth:grant-type:jwt-bearer` jest wtedy ogłaszany w `grant_types_supported`, a `urn:ietf:params:oauth:grant-profile:id-jag` w `authorization_grant_profiles_supported`. Zaufani wystawcy nie są publikowani.
+
+Zarejestruj każdego klienta, który przedstawia ID-JAG, jako klienta poufnego z `JWT_BEARER_GRANT_TYPE`, zakresami, które może otrzymać, i jego zasobami:
+
+```ts title="register-client.ts"
+import { JWT_BEARER_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+
+await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    client_name: "Acme agent",
+    grant_types: [JWT_BEARER_GRANT_TYPE],
+    token_endpoint_auth_method: "client_secret_basic",
+    scope: "chat.read chat.history",
+    resources: ["https://mcp.chat.example"],
+  },
+});
+```
+
+Przekaż IdP ID tego klienta, aby jego ID-JAG wskazywały go jako `client_id`.
+
+| Opcja                         | Działanie                                                                                                                                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trustedIssuers[].issuer`     | Identyfikator wystawcy IdP. `iss` w ID-JAG musi być mu dokładnie równe                                                                                                                                                    |
+| `trustedIssuers[].jwksUri`    | Adres URL zbioru JWK (JWK Set) IdP. Bez tego jest odczytywany z metadanych serwera autoryzacji IdP (RFC 8414), a w razie ich braku z dokumentu discovery OpenID Connect, którego `issuer` musi być równy skonfigurowanemu |
+| `trustedIssuers[].providerId` | `providerId` kont, które łączą twoich użytkowników z tym IdP, na przykład ID dostawcy [SSO](/docs/plugins/sso) lub [Generic OAuth](/docs/plugins/generic-oauth), przez którego się logują                                 |
+| `trustedIssuers[].tenant`     | Dla wystawcy IdP, który obsługuje kilka dzierżaw (tenants): dzierżawa, której ufasz. ID-JAG muszą ją nieść jako `tenant`                                                                                                  |
+| `trustedIssuers[].algorithms` | Akceptowane algorytmy JWS. Domyślnie: rodziny RS, PS i ES, `EdDSA`, `Ed25519` i ML-DSA (tam, gdzie środowisko uruchomieniowe je weryfikuje)                                                                               |
+| `trustedIssuers[].trustEmail` | Domyślnie `false`. Zobacz [Dopasowywanie użytkowników](#match-users)                                                                                                                                                      |
+| `maxLifetime`                 | Najdłuższa akceptowana różnica `exp` minus `iat`, w sekundach. Domyślnie `300`                                                                                                                                            |
+
+Klient przedstawia ID-JAG jako `assertion`, razem z własnymi danymi uwierzytelniającymi:
+
+```bash
+curl https://auth.chat.example/api/auth/oauth2/token \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer \
+  --data-urlencode "assertion=$ID_JAG"
+```
+
+Odpowiedź to zwykła odpowiedź z tokenem, bez refresh tokenu i ID tokenu. Gdy token dostępu wygaśnie, klient pobiera nowy ID-JAG od IdP.
+
+### Co jest sprawdzane \[#what-is-checked]
+
+* Klient uwierzytelnia się i jest zarejestrowany dla tego grantu.
+* ID-JAG ma `typ: oauth-id-jag+jwt` i zaufany `iss`, sprawdzany przed pobraniem jakiegokolwiek klucza. ID-JAG wydany przez sam ten serwer nie jest akceptowany.
+* Podpis weryfikuje się kluczami IdP i akceptowanym algorytmem.
+* `aud` to wystawca tego serwera i tylko on. `exp` i `maxLifetime` są spełnione z tolerancją `assertionClockTolerance` dostawcy, a `iat` wyprzedza zegar tego serwera najwyżej o minutę ponad tę tolerancję.
+* `client_id` to uwierzytelniony klient.
+* Każdy zasób w `resource` jest zasobem tego serwera. `resource` w żądaniu może je zawęzić.
+* Każdy ID-JAG jest akceptowany tylko raz: jego `jti` jest zapisywane dla każdego wystawcy do wygaśnięcia ID-JAG, w tej samej tabeli co identyfikatory asercji `private_key_jwt`. Odmowa przez `beforeTokenIssuance` go nie zużywa.
+* ID-JAG nie niesie `cnf`, `act` ani `authorization_details`, których ten serwer nie obsługuje. Serwer odrzuca taki ID-JAG, zamiast ignorować claimy, którymi IdP chciał go ograniczyć.
+
+Token dostępu dostaje zakresy z ID-JAG, zawężone przez `scope` w żądaniu, zarejestrowane zakresy klienta, `scopes` dostawcy i dozwolone zakresy każdego zasobu. `openid` i `offline_access` nigdy nie są przyznawane. [`beforeTokenIssuance`](/docs/plugins/oauth-provider/reference) działa jak przy każdym grancie, na potrzeby twoich własnych zasad.
+
+Nieudane sprawdzenie zwraca `invalid_grant`: klient pobiera nowy ID-JAG i ponawia próbę. Żądanie zasobu, którego ID-JAG nie przyznaje, zwraca `invalid_target`, a użytkownik, którego nie da się dopasować, skutkuje `access_denied`.
+
+### Dopasowywanie użytkowników \[#match-users]
+
+`sub` z ID-JAG jest wyszukiwane jako `accountId` konta z `providerId` wystawcy. Użytkownik, który zalogował się do twojej aplikacji przez ten IdP za pomocą SSO, ma już takie konto.
+
+Przy `trustEmail: true` ID-JAG, którego `sub` nie ma jeszcze konta, a który niesie `email`, zostaje dopasowany do użytkownika z tym adresem e-mail, chyba że niesie też `email_verified: false`. Draft nie definiuje claimu `email_verified`, więc ta opcja jest deklaracją, że adresy IdP są zweryfikowane. Konto zostaje wtedy połączone, więc kolejne ID-JAG są dopasowywane po `sub`. Użytkownik już połączony z innym podmiotem w tym samym IdP nie zostaje dopasowany.
+
+<Callout type="warn">
+  Włączaj `trustEmail` tylko dla IdP, który kontroluje domeny e-mail swoich użytkowników. Każdy, kto może ustawić adres w IdP, może wtedy działać jako użytkownik, który ma ten adres w twojej aplikacji.
+</Callout>
+
+Nie jest tworzony żaden użytkownik: ID-JAG dla kogoś bez konta jest odrzucany z `access_denied`.

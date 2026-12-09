@@ -1,0 +1,462 @@
+---
+icon: pluginsOAuthProviderOpenIDConnect
+sidebarTitle: "OpenID Connect"
+title: OpenID Connect i wylogowanie
+description: Skonfiguruj discovery, claimy ID tokenu i UserInfo, kontekst uwierzytelniania, identyfikatory podmiotu i wylogowanie.
+---
+
+Twój dostawca OAuth jest też dostawcą [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html). Klient, który prosi o zakres `openid`, otrzymuje ID token, może wywoływać UserInfo i może brać udział w wylogowaniu.
+
+Aby obsługiwać wyłącznie OpenID Connect, ustaw `requireOpenId`. Żądanie do `/oauth2/authorize`, które pomija `openid` albo nie wysyła `scope`, jest wtedy przekierowywane do klienta z `invalid_scope`, zamiast zostać obsłużone jako zwykłe OAuth. Przekierowanie następuje, gdy klient i `redirect_uri` przeszły już walidację. Wcześniejsze błędy trafiają na stronę błędu serwera. Żądania autoryzacji przesyłane wcześniej (PAR) oraz [endpointy wtyczek, które wydają kody autoryzacji](/docs/plugins/oauth-provider/sign-in-flow#issue-codes-from-your-own-endpoint), egzekwują ten sam wymóg zakresu i zwracają `invalid_scope` bezpośrednio. Ustawienie nie dotyczy autoryzacji urządzeń ani zatwierdzeń CIBA. `openid` musi też znajdować się w `scopes`, inaczej wtyczka nie uruchomi się:
+
+```ts title="auth.ts"
+oauthProvider({
+  scopes: ["openid", "profile", "email"],
+  requireOpenId: true, // [!code highlight]
+  // ...
+});
+```
+
+## Metadane discovery \[#discovery-metadata]
+
+Entro Auth udostępnia [metadane dostawcy OpenID](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfig) pod `{issuer}/.well-known/openid-configuration` oraz [metadane serwera autoryzacji](https://datatracker.ietf.org/doc/html/rfc8414#section-3) pod `{issuer}/.well-known/oauth-authorization-server`. Jeśli twój framework nie przekazuje tych tras do `auth.handler`, zobacz [Udostępnij metadane well-known](/docs/plugins/oauth-provider#expose-the-well-known-metadata).
+
+Konfiguracja OpenID zwraca 404, gdy ustawisz `scopes` bez `openid`. Aby ją udostępnić, dodaj `openid` do `scopes`.
+
+Wystawca (issuer) pochodzi z `jwt.issuer`, gdy go ustawisz, a dostawca korzysta z wtyczki JWT; w przeciwnym razie z twojego `baseURL`. Przy `disableJwtPlugin: true` zawsze pochodzi z `baseURL`. Dostawca usuwa z tego URL-a końcowy ukośnik, query i fragment, zamienia schemat i host na małe litery, pomija port domyślny i rozwiązuje segmenty z kropkami w ścieżce. Discovery, parametr `iss` odpowiedzi autoryzacji, ID tokeny, tokeny dostępu JWT, odpowiedzi introspekcji i tokeny wylogowania podają tę jedną wartość. [OpenID Connect Discovery §4.3](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfigurationValidation) wymaga, aby zgadzała się z `iss` ID tokenów. ID tokeny i tokeny dostępu JWT wydane przez wersje sprzed 1.8 niosą URL w postaci, w jakiej go skonfigurowano, a własne kontrole dostawcy, na przykład sprawdzenie `id_token_hint`, akceptują obie wartości. Serwer zasobów, który sprawdza podpisy kluczami pobranymi z adresu URL, na przykład ze zdalnego `jwksUrl`, oczekuje wyłącznie wystawcy z discovery. Nieprzezroczyste tokeny dostępu nie mają claimu `iss`. Jeśli przed Entro Auth proxy terminuje TLS, ustaw `baseURL` na publiczny URL `https`.
+
+Aby publikować mniej zakresów, więcej claimów albo inną listę metod uwierzytelniania na endpoincie tokenów niż ta, którą wyprowadza discovery, ustaw `advertisedMetadata`:
+
+```ts title="auth.ts"
+oauthProvider({
+  scopes: ["openid", "profile", "email", "offline_access", "read:post"],
+  advertisedMetadata: { // [!code highlight]
+    scopes_supported: ["openid", "profile", "read:post"], // [!code highlight]
+    claims_supported: [ // [!code highlight]
+      "sub", "iss", "aud", "exp", "iat", "sid", "scope", "azp", // [!code highlight]
+      "name", "picture", "given_name", "family_name", // [!code highlight]
+      "locale", "https://example.com/org", // [!code highlight]
+    ], // [!code highlight]
+    token_endpoint_auth_methods_supported: [ // [!code highlight]
+      "none", "client_secret_basic", "client_secret_post", "private_key_jwt", // [!code highlight]
+    ], // [!code highlight]
+  }, // [!code highlight]
+})
+```
+
+Każda wartość w `scopes_supported` musi też znajdować się w `scopes`, inaczej wtyczka nie uruchomi się. `claims_supported` zastępuje domyślną listę (`sub`, `iss`, `aud`, `exp`, `iat`, `sid`, `scope`, `azp` oraz claimy `profile` i `email`, gdy te zakresy są skonfigurowane), więc powtórz domyślne wartości, których nadal chcesz. Wymień każdy claim dodawany przez twoje funkcje własnych claimów, aby klienty wiedziały, że mogą go oczekiwać. Przez `claims.userinfo` klienty mogą żądać tylko nazw z tej listy.
+
+`token_endpoint_auth_methods_supported` zastępuje wyprowadzoną listę w obu dokumentach discovery, więc wymień każdą metodę, którą mają widzieć klienty. Gdy opcja nie jest ustawiona, `none` pojawia się tylko wtedy, gdy `allowUnauthenticatedClientRegistration` ma wartość `true` albo rozszerzenie dokłada discovery klientów. Dostawca, który utrzymuje chronioną rejestrację, ale przyjmuje klienty publiczne tworzone przez ciebie, pominąłby wtedy `none`, a klienty zgodne z [RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414#section-2) uznałyby, że klienty publiczne nie są obsługiwane. Dodaj `none`, aby pokazać, że jest inaczej. Każda wymieniona metoda musi być obsługiwana przez serwer, łącznie z metodami dodawanymi przez wtyczkę towarzyszącą przez `extendOAuthProvider`. Lista nie może być pusta ani powtarzać metody, inaczej wtyczka nie uruchomi się. Nieobsługiwana metoda powoduje zgłoszenie błędu podczas budowania metadanych discovery. Opcja zmienia tylko to, co ogłasza discovery: nie zmienia tego, które klienty przyjmuje endpoint tokenów, nie otwiera `/oauth2/register` i nie zmienia listy dla introspekcji. Lista dla unieważniania zawiera `none` dokładnie wtedy, gdy zawiera je ta lista.
+
+Entro Auth ogłasza `acr_values_supported` na podstawie `authenticationContext.acrValuesSupported`, które domyślnie ma wartość `["0"]`. W OIDC Core `"0"` oznacza, że uwierzytelnianie nie spełniło poziomu 1 ISO/IEC 29115. Aby potwierdzać inne klasy, zobacz [Kontekst uwierzytelniania](#authentication-context).
+
+## Claimy ID tokenu \[#id-token-claims]
+
+Aby dodać claimy do [ID tokenu](https://openid.net/specs/openid-connect-core-1_0.html#IDToken), ustaw `customIdTokenClaims`. Otrzymuje ona `user`, przyznane `scopes`, `metadata` klienta oraz [`grantId`](/docs/plugins/oauth-provider/tokens#per-authorization-grant-id), gdy wydanie go ma. Zwraca obiekt z claimami do dodania:
+
+```ts title="auth.ts"
+oauthProvider({
+  customIdTokenClaims: ({ user, scopes, metadata }) => ({ // [!code highlight]
+    "https://example.com/org": user.organizationId, // [!code highlight]
+  }), // [!code highlight]
+})
+```
+
+* W przepływie kodu autoryzacji claimy `profile` i `email` trafiają do UserInfo, a nie do ID tokenu. Dodaj je w `customIdTokenClaims`, jeśli klient potrzebuje ich w ID tokenie.
+* Claimy protokołu (`iss`, `sub`, `aud`, `exp`, `nbf`, `iat`, `jti`, `nonce`, `sid`, `at_hash`, `c_hash`, `s_hash`, `auth_time`, `acr`, `amr`, `azp`) należą do Entro Auth. Własne wartości dla tych nazw są odrzucane z ostrzeżeniem w logach.
+* Dla claimów aplikacji używaj nazw z przestrzenią nazw w postaci URI, jak zaleca [OIDC Core §5.1.2](https://openid.net/specs/openid-connect-core-1_0.html#AdditionalClaims).
+* Aby zatrzymać wydanie tokenu, na przykład gdy użytkownik opuścił organizację, zgłoś błąd (throw) z funkcji.
+
+Gdy claimy dokłada także rozszerzenie, zobacz [Kolejność claimów](/docs/plugins/oauth-provider/reference#claim-precedence).
+
+Domyślnie ID tokeny niosą `acr: "0"`, co oznacza, że uwierzytelnianie nie spełniło poziomu 1 ISO/IEC 29115 ([OIDC Core §2](https://openid.net/specs/openid-connect-core-1_0.html#IDToken)), i nie mają `amr`. Aby potwierdzać inne wartości, zobacz [Kontekst uwierzytelniania](#authentication-context).
+
+Przy `disableJwtPlugin: true` ID tokeny są podpisywane algorytmem `HS256` z użyciem client secret, więc klienty publiczne nie dostają ID tokenu. Zobacz [Bez wtyczki JWT](/docs/plugins/oauth-provider/tokens#without-the-jwt-plugin). Konfiguracja OpenID pomija wtedy `jwks_uri`, bo nie ma kluczy do opublikowania, i podaje `["HS256"]` w `id_token_signing_alg_values_supported`. [OIDC Discovery §3](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderMetadata) oznacza `jwks_uri` jako wymagane.
+
+## Algorytm podpisu ID tokenu \[#id-token-signing-algorithm]
+
+ID tokeny są podpisywane kluczem głównym wtyczki JWT, ustawianym przez `jwks.keyPairConfig.alg` (domyślnie EdDSA). Klient może wybrać inny algorytm przez `id_token_signed_response_alg` ([OIDC Registration §2](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata)) w dynamicznej rejestracji, w `adminCreateOAuthClient` albo przy aktualizacji klienta. Wartość musi występować w `id_token_signing_alg_values_supported`, które wymienia algorytm główny i każdy algorytm z `jwks.keyPairConfigs`. Inne wartości zwracają `invalid_client_metadata`.
+
+```ts title="auth.ts"
+jwt({
+  jwks: {
+    keyPairConfigs: [{ alg: "RS256" }], // [!code highlight]
+  },
+})
+```
+
+Dostawca tworzy klucz dla dodatkowego algorytmu przy pierwszym podpisie tym algorytmem. Zarejestrowany algorytm klienta podpisuje jego ID tokeny i tokeny wylogowania back-channel, a `at_hash` używa skrótu właściwego dla tego algorytmu. Własny callback `jwt.sign` otrzymuje algorytm jako `signingAlgorithm` w trzecim argumencie i musi nim podpisywać. Klienty, które pomijają to pole, zostają przy kluczu głównym.
+
+## Kontekst uwierzytelniania \[#authentication-context]
+
+Aby potwierdzać w `acr` silniejszą klasę uwierzytelniania, a w `amr` metody, którymi użytkownik się zalogował, ustaw `authenticationContext` z oboma polami:
+
+* `acrValuesSupported` wymienia wartości `acr`, które dostawca może wystawiać. Discovery ogłasza je jako `acr_values_supported`. Dodaj `"0"`, jeśli `resolve` może nie zwrócić `acr`.
+* `resolve` zwraca `acr` i `amr` ustalone przez bieżącą sesję. Dla żądań z zakresem `openid` uruchamia się raz, gdy użytkownik zatwierdza na stronach dostawcy żądanie autoryzacji, kod urządzenia albo żądanie [CIBA (Client-Initiated Backchannel Authentication)](/docs/plugins/ciba). Otrzymuje `user`, `session`, `client`, zatwierdzone `scopes`, `headers` żądania oraz `requestedAcrValues` (z `claims.id_token.acr` i `acr_values`). Dla zakresu `openid` uruchamia się też, gdy endpoint wtyczki wydaje kod przez [`issueAuthorizationCode`](/docs/plugins/oauth-provider/sign-in-flow#report-how-the-user-signed-in), i otrzymuje wtedy jako `amr` metody zgłoszone przez ten endpoint. [`completeCibaRequest`](/docs/plugins/ciba#decide-from-your-own-app) nie wywołuje `resolve`, tylko zapisuje przekazane przez ciebie `acr` i `amr`.
+
+Zwracaj tylko to, co sesja udowodniła. Entro Auth nie zapisuje, w jaki sposób sesja się zalogowała, więc śledź to samodzielnie. Poniższy przykład oznacza sesje utworzone po ukończonym wyzwaniu uwierzytelniania dwuskładnikowego. Sesje utworzone przez zaufane urządzenie pomijają to wyzwanie i pozostają nieoznaczone.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt, twoFactor } from "@entro314labs/entro-auth/plugins";
+import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+
+const MFA = "urn:example:acr:mfa";
+
+export const auth = entroAuth({
+  session: {
+    additionalFields: {
+      twoFactorVerified: { type: "boolean", defaultValue: false, input: false },
+    },
+  },
+  databaseHooks: {
+    session: {
+      create: {
+        // Two-factor verification endpoints create the session only after the
+        // second factor succeeds.
+        before: async (session, ctx) => ({
+          data: {
+            ...session,
+            twoFactorVerified:
+              ctx?.path?.startsWith("/two-factor/verify-") ?? false,
+          },
+        }),
+      },
+    },
+  },
+  disabledPaths: ["/token"],
+  plugins: [
+    twoFactor(),
+    jwt({ disableSettingJwtHeader: true }),
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+      authenticationContext: { // [!code highlight]
+        acrValuesSupported: ["0", MFA], // [!code highlight]
+        // Assert only what the session proved: the two-factor step, not how the
+        // first factor was done.
+        resolve: ({ session }) => // [!code highlight]
+          session.twoFactorVerified === true // [!code highlight]
+            ? { acr: MFA, amr: ["mfa"] } // [!code highlight]
+            : { acr: "0" }, // [!code highlight]
+      }, // [!code highlight]
+    }),
+  ],
+});
+```
+
+Parametr `claims` wymaga `openid` w efektywnych zakresach, łącznie z zakresami domyślnymi stosowanymi, gdy klient pomija `scope`. Jeśli te zakresy nie zawierają `openid`, walidacja claimów zwraca `invalid_request`. Przy włączonym `requireOpenId` klient musi wysłać `openid` jawnie, inaczej walidacja zakresów najpierw zwróci `invalid_scope`.
+
+Sposób obsługi żądania klasy zależy od tego, czy jest ono istotne (essential):
+
+* Istotne żądanie (`claims={"id_token":{"acr":{"essential":true,"value":"…"}}}`), którego sesja nie spełnia, kończy się błędem `access_denied` na redirect URI klienta. Jeśli żadna wartość w `acrValuesSupported` nie mogłaby go spełnić, żądanie kończy się błędem przed logowaniem. [Specyfikacja Unmet Authentication Requirements](https://openid.net/specs/openid-connect-unmet-authentication-requirements-1_0.html) przewiduje dla takiego błędu `unmet_authentication_requirements`.
+* Dobrowolne żądanie (`acr_values` albo claim `acr` bez `essential`) może się powieść, nawet gdy sesja ma inną klasę uwierzytelniania. ID token podaje bieżące `acr` sesji.
+
+W żądaniach kodu autoryzacji użyj [`beforeAuthorization`](/docs/plugins/oauth-provider/sign-in-flow#authorization-policy), aby wymagać klasy, o którą klient prosi przez `acr_values`. Na `/oauth2/authorize` ten hook może wysłać użytkownika do ponownego logowania przed zgodą albo odrzucić żądanie.
+
+Przy zatwierdzeniach urządzeń i CIBA na stronach dostawcy z zakresem `openid` użyj `authenticationContext.resolve`, aby odrzucić sesję, która nie spełnia twojej reguły. Jeśli żądania CIBA zatwierdza twoja własna aplikacja, egzekwuj regułę przed wywołaniem [`completeCibaRequest`](/docs/plugins/ciba#decide-from-your-own-app).
+
+`resolve` musi zwrócić `acr` z `acrValuesSupported` albo go pominąć, aby użyć `"0"`. `amr` musi być tablicą ciągów znaków. Każdy inny wynik kończy autoryzację błędem `server_error`.
+
+Aby samodzielnie odrzucić autoryzację, zgłoś `APIError` z błędem OAuth w `error`, na przykład `access_denied`. Klient otrzymuje ten błąd i jego `error_description`. W przypadku kodu urządzenia użytkownik widzi błąd na twojej stronie weryfikacji, a kod pozostaje w stanie oczekiwania, aby użytkownik mógł spróbować ponownie. Aby odmówić dopiero na endpoincie tokenów, gdy klient realizuje grant, użyj [`beforeTokenIssuance`](/docs/plugins/oauth-provider/tokens#refuse-token-issuance).
+
+`acr` i `amr` są zapisywane razem z kodem autoryzacji lub kodem urządzenia oraz z refresh tokenem. ID tokeny z późniejszych odświeżeń zachowują więc wartości z pierwotnego uwierzytelnienia ([OIDC Core §12.2](https://openid.net/specs/openid-connect-core-1_0.html#RefreshTokenResponse)). Zmieniają się dopiero wtedy, gdy użytkownik ponownie udzieli autoryzacji.
+
+## UserInfo \[#userinfo]
+
+`/oauth2/userinfo` przyjmuje GET i POST i zwraca claimy dla tokenu dostępu, którego zakresy obejmują `openid`. Wyślij token jako `Authorization: Bearer <token>` albo `DPoP <token>` w przypadku tokenu powiązanego z DPoP. Nagłówek bez jednego z tych schematów liczy się jako brak tokenu. Token bez `openid` dostaje 403 `insufficient_scope` z wyzwaniem wskazującym `openid`. Token wygasły lub unieważniony albo taki, którego sesja się zakończyła, dostaje 401 `invalid_token` ([RFC 6750 §3.1](https://datatracker.ietf.org/doc/html/rfc6750#section-3.1)).
+
+Każda odpowiedź 401 i 403 z UserInfo niesie wyzwanie `WWW-Authenticate`, które mówi klientowi, jak ponowić żądanie. Tabela pokazuje wyzwania dla 401. Odpowiedź wymienia też `WWW-Authenticate` w `Access-Control-Expose-Headers`, więc klient przeglądarkowy z innego originu może odczytać wyzwanie.
+
+| Żądanie                                                                                          | Wyzwanie                                                                                                                       |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Brak tokenu dostępu                                                                              | `Bearer scope="openid", DPoP scope="openid", algs="…"`, bez kodu błędu                                                         |
+| Token wysłany ze schematem `Bearer` lub w treści formularza, gdy token nie jest powiązany z DPoP | `Bearer error="invalid_token", …`                                                                                              |
+| Token powiązany z DPoP albo dowolne żądanie, które używa schematu `DPoP`                         | `DPoP error="…", error_description="…", algs="…"` ([RFC 9449 §7.1](https://datatracker.ietf.org/doc/html/rfc9449#section-7.1)) |
+
+Odpowiedź 403 dla tokenu bez `openid` niesie `error="insufficient_scope"` i `scope="openid"`. Jej schemat wynika z tabeli: `DPoP` dla tokenu powiązanego z DPoP albo żądania, które używa schematu `DPoP`, w przeciwnym razie `Bearer`.
+
+`algs` wymienia algorytmy dowodów z `dpop.signingAlgorithms`. UserInfo waliduje token dostępu przed sprawdzeniem dowodu DPoP, więc nieprawidłowy, wygasły lub unieważniony token dostaje `invalid_token` niezależnie od zawartości dowodu. Dla prawidłowego tokenu powiązanego z DPoP błędem jest `invalid_dpop_proof`, gdy dowodu brakuje albo nie przechodzi weryfikacji, na przykład gdy jego `htu`, `htm` lub klucz się nie zgadzają. Gdy włączone jest [`dpop.nonce.required`](/docs/plugins/oauth-provider/tokens#server-provided-nonces), dowód bez aktualnego nonce serwera dostaje zamiast tego `use_dpop_nonce`, a odpowiedź niesie nagłówek `DPoP-Nonce` do ponowienia żądania. Każdy inny błąd dostaje `invalid_token`, łącznie z tokenem powiązanym z DPoP wysłanym ze schematem `Bearer`. Wywołanie `auth.api.oauth2UserInfo` nie ma żądania HTTP, względem którego można by sprawdzić dowód, więc token powiązany z DPoP kończy się błędem `invalid_token`, a zgłoszony błąd niesie to samo wyzwanie w swoich `headers`.
+
+```ts
+const response = await fetch("https://auth.example.com/api/auth/oauth2/userinfo", {
+  headers: { Authorization: `Bearer ${accessToken}` },
+});
+```
+
+Claimy wynikają z przyznanych [zakresów](https://openid.net/specs/openid-connect-core-1_0.html#ScopeClaims):
+
+| Zakres    | Claimy                                         |
+| --------- | ---------------------------------------------- |
+| `openid`  | `sub`                                          |
+| `profile` | `name`, `picture`, `given_name`, `family_name` |
+| `email`   | `email`, `email_verified`                      |
+
+Domyślnie UserInfo pomija `name`, gdy imię i nazwisko użytkownika jest puste, oraz `picture`, gdy jego obraz jest pusty. Twój callback `customUserInfoClaims` może dostarczyć każdy z tych claimów, także jako pusty ciąg znaków. To zachowanie domyślne wynika z [OpenID Connect Core §5.3.2](https://openid.net/specs/openid-connect-core-1_0.html#UserInfoResponse).
+
+Entro Auth zwraca claim z powyższej tabeli nawet wtedy, gdy jego zakres nie został przyznany, jeśli spełnione są wszystkie te warunki:
+
+* Klient żąda claimu przez [parametr `claims.userinfo`](https://openid.net/specs/openid-connect-core-1_0.html#IndividualClaimsRequests).
+* Claim występuje w `claims_supported`.
+* Twoja [strona zgody](/docs/plugins/oauth-provider/sign-in-flow#consent-page) nie usunęła claimu. Usuwa go, gdy przekazuje do `oauth2.consent` obiekt `claims`, który go pomija.
+* Użytkownik ma wartość dla żądanego standardowego claimu. Wbudowane resolvery pomijają brakujące wartości oraz puste imiona i obrazy.
+* Token dostępu jest nieprzezroczysty. Przy tokenie dostępu JWT UserInfo zwraca tylko claimy objęte jego zakresami.
+
+Entro Auth nie uzupełnia innych żądanych nazw, na przykład `locale`. Aby zwracać taki claim na żądanie, wymień go w `advertisedMetadata.claims_supported` razem z domyślnymi wartościami, których nadal chcesz, jak w sekcji [Metadane discovery](#discovery-metadata). Następnie odczytaj `requestedClaims` w `customUserInfoClaims`, opisanym poniżej.
+
+Entro Auth odczytuje tylko nazwy claimów w `claims.userinfo`. Ignoruje tam `essential`, `value` i `values`, a żądania `claims.id_token` ignoruje z wyjątkiem `acr`. [OIDC Core §5.5.1](https://openid.net/specs/openid-connect-core-1_0.html#IndividualClaimsRequests) mówi, że claim, którego wartość nie zgadza się z żądaną `value`, jest pomijany w odpowiedzi. Mówi też, że niezgodność dla `sub` musi spowodować niepowodzenie uwierzytelnienia, a [§3.1.2.2](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequestValidation) mówi, że dostawca nie może odpowiedzieć tokenem dla innego użytkownika. Entro Auth ignoruje także `value` dla `sub`. Klient, który żąda konkretnego `sub`, musi sprawdzić otrzymany `sub`.
+
+Aby dodać claimy do [odpowiedzi UserInfo](https://openid.net/specs/openid-connect-core-1_0.html#UserInfoResponse), ustaw `customUserInfoClaims`. Otrzymuje ona `user`, `scopes` tokenu dostępu, payload tokenu dostępu jako `jwt` oraz `requestedClaims`. `requestedClaims` wymienia nazwy claimów żądanych przez `claims.userinfo`. Otrzymuje też [`grantId`](/docs/plugins/oauth-provider/tokens#per-authorization-grant-id) tokenu dostępu, gdy token go ma. Token nieprzezroczysty ma go, gdy został wydany razem z refresh tokenem albo uzyskany z kodu autoryzacji. Token dostępu JWT niesie claim `grant_id` dostawcy, a więc callback go otrzymuje, tylko gdy włączone jest `revocableJwtAccessTokens`. Claim dodany przez `customAccessTokenClaims` jest w `jwt` w obu przypadkach. Funkcja zwraca obiekt z claimami do dodania:
+
+```ts title="auth.ts"
+oauthProvider({
+  customUserInfoClaims: ({ user, scopes, requestedClaims, jwt }) => ({ // [!code highlight]
+    locale: "en-GB", // [!code highlight]
+    ...(requestedClaims.includes("website") ? { website: user.website } : {}), // [!code highlight]
+  }), // [!code highlight]
+})
+```
+
+Zwrócony claim zastępuje standardowy claim o tej samej nazwie, z wyjątkiem `sub`.
+
+## Identyfikatory podmiotu pairwise \[#pairwise-subject-identifiers]
+
+Klienty, które otrzymują ten sam `sub` dla użytkownika, mogą powiązać jego aktywność między sobą. Domyślnie `sub` to ID użytkownika, takie samo dla każdego klienta ([typ podmiotu](https://openid.net/specs/openid-connect-core-1_0.html#SubjectIDTypes) `public`). Aby klienty otrzymywały `sub`, którego inne klienty nie mogą skorelować, ustaw `pairwiseSecret`:
+
+```ts title="auth.ts"
+oauthProvider({
+  pairwiseSecret: process.env.PAIRWISE_SECRET, // at least 32 characters // [!code highlight]
+})
+```
+
+Discovery wymienia wtedy `"public"` i `"pairwise"` w `subject_types_supported`. Klient włącza tę opcję przez `subject_type: "pairwise"` w dynamicznej rejestracji albo w `adminCreateOAuthClient`. `createOAuthClient` ignoruje to pole.
+
+Entro Auth oblicza wartość za pomocą HMAC-SHA256 z **identyfikatora sektora** (sector identifier) klienta i ID użytkownika, z kluczem `pairwiseSecret` ([OIDC Core §8.1](https://openid.net/specs/openid-connect-core-1_0.html#PairwiseAlg)). Klienty z różnych sektorów zawsze otrzymują różne wartości `sub` dla tego samego użytkownika, a klient zawsze otrzymuje ten sam `sub` dla tego samego użytkownika. Entro Auth przypisuje sektor przy tworzeniu klienta:
+
+* Klient, którego wszystkie redirect URI używają `https`, dostaje host swojego pierwszego redirect URI, łącznie z ewentualnym portem. Klienty na tym samym hoście `https` dzielą sektor, więc otrzymują **ten sam** `sub` pairwise.
+* Każdy inny klient dostaje własny sektor. Przykładem są klienty z redirect URI z prywatnym schematem bez części authority (`com.example.app:/callback`) albo z redirect URI loopback (`http://localhost:8787/callback`). Każda aplikacja może zarejestrować własny schemat, a każdy lokalny proces może nasłuchiwać na porcie loopback, więc takie redirect URI nie identyfikują klienta.
+
+Zmiana redirect URI klienta przelicza jego sektor, więc przeniesienie na inny host zmienia `sub`, który otrzymują jego użytkownicy. Klienty utworzone, zanim Entro Auth zaczął zapisywać sektory, zachowują sektor hosta swojego pierwszego redirect URI, więc `sub` ich użytkowników się nie zmienia. Niepowiązane klienty z własnym schematem lub loopback utworzone przed tym momentem mogą dzielić sektor.
+
+Obliczenie zakłada, że ID użytkowników nie zawierają kropki. [OIDC Core §8.1](https://openid.net/specs/openid-connect-core-1_0.html#PairwiseAlg) mówi, że różne identyfikatory sektorów muszą dawać różne wartości podmiotu, a kropka w ID użytkownika może to zepsuć. Wbudowane generatory ID (domyślny, `uuid` i `serial`) nigdy nie tworzą kropki. Jeśli ID użytkowników przypisuje własna funkcja [`advanced.database.generateId`](/docs/concepts/database#id-generation) albo twoja baza danych, upewnij się, że nie zawierają kropki, gdy używasz podmiotów pairwise.
+
+* `sub` pairwise pojawia się w ID tokenie, UserInfo i introspekcji. Introspekcja zwraca `sub` klienta, któremu wydano token. Dla [tokenu delegowanego](/docs/plugins/oauth-provider/tokens#delegate-to-an-actor) introspekcja podaje też każdego użytkownika w `act` i użytkownika w `may_act` przez `sub`, który ten klient widzi dla danego użytkownika.
+* Tokeny dostępu JWT domyślnie niosą ID użytkownika jako `sub`, aby serwery zasobów mogły wyszukiwać użytkowników. Klient może zdekodować własne tokeny dostępu JWT, więc klient pairwise, który żąda `resource`, poznaje ID użytkownika. Dostawca wydaje token dostępu JWT tylko wtedy, gdy klient żąda `resource`, wtyczka JWT jest włączona, a zasób nie używa nieprzezroczystych tokenów dostępu. W przeciwnym razie token jest nieprzezroczysty. Aby ukryć ID użytkownika przed klientami pairwise, ustaw `accessTokenSubject: "pairwise"` albo daj zasobowi [nieprzezroczyste tokeny dostępu](/docs/plugins/oauth-provider/tokens#access-token-format).
+
+### `sub` pairwise w tokenach dostępu JWT \[#pairwise-sub-in-jwt-access-tokens]
+
+Przy `accessTokenSubject: "pairwise"` tokeny dostępu JWT wydane klientowi pairwise niosą ten sam `sub` co jego ID tokeny:
+
+```ts title="auth.ts"
+oauthProvider({
+  pairwiseSecret: process.env.PAIRWISE_SECRET,
+  accessTokenSubject: "pairwise", // [!code highlight]
+})
+```
+
+Serwery zasobów, które odczytują `sub` z tych tokenów, widzą wtedy w każdym sektorze inną wartość dla tego samego użytkownika i nie mogą wyszukać użytkownika po tej wartości. Zostaw ustawienie domyślne, jeśli serwer zasobów indeksuje swoje dane po ID użytkownika we wszystkich klientach. Nie dotyczy to tokenów dla klientów z `subject_type: "public"` ani tokenów `client_credentials`.
+
+Opcja obejmuje też tokeny z [delegowania](/docs/plugins/oauth-provider/tokens#delegate-to-an-actor). Każdy użytkownik wymieniony w `act`, na każdym poziomie, niesie `sub`, który klient tokenu widzi dla tego użytkownika. To ten sam `sub`, który klient widział we własnym tokenie dostępu użytkownika. Usługa wymieniona w `act` zachowuje swój client ID, gdy jej wpis niesie `sub_profile: "service"`, co wymiana tokenów ustawia dla każdego aktora będącego usługą. Wpis bez `sub_profile`, na przykład z tokenu delegowanego, zanim dostawca zaczął go dodawać, jest przedstawiany jako użytkownik. Użytkownik wymieniony w [`may_act`](/docs/plugins/oauth-provider/tokens#limit-who-may-act-with-may_act) jest przedstawiany w ten sam sposób.
+
+Token niesie też claim `ba_sub`: ID użytkownika oraz `act` i `may_act` tokenu z ID użytkowników, zaszyfrowane kluczem wyprowadzonym z sekretu Entro Auth. Każdy token dostaje nowy nonce, więc ta wartość nie pozwala powiązać użytkowników między klientami. UserInfo, introspekcja i wymiana tokenów odczytują z niej użytkownika. Serwery zasobów powinny ją ignorować. Rotacja sekretu Entro Auth bez zachowania starego sprawia, że istniejące tokeny stają się nieaktywne.
+
+Endpointy, które budujesz na [API dostawcy](/docs/plugins/oauth-provider/reference), nadal otrzymują ID użytkownika w `sub` i mogą wywołać `resolveSubject`, aby uzyskać wartość, którą widzi klient.
+
+<Callout type="warn">
+  `pairwiseSecret` musi mieć co najmniej 32 znaki. Jego zmiana zmienia każdy `sub` pairwise i psuje istniejące konta w klientach. Traktuj go jako trwały.
+</Callout>
+
+`sector_identifier_uri` nie jest obsługiwane. Wszystkie `redirect_uris` klienta pairwise muszą więc mieć wspólny host i port. Klienty pairwise nie mogą też używać redirect URI z własnym schematem i hostem, na przykład `app://rp.example.com/callback`. Każda aplikacja może zająć własny schemat, więc host w takim URI nie identyfikuje klienta. W obu przypadkach rejestracja kończy się błędem `invalid_client_metadata`. [OIDC Core §8.1](https://openid.net/specs/openid-connect-core-1_0.html#PairwiseAlg) i [OIDC Registration §2](https://openid.net/specs/openid-connect-registration-1_0.html#ClientMetadata) mówią, że dostawca, który używa podmiotów pairwise, powinien używać `sector_identifier_uri`. Entro Auth go nie odczytuje. Zamiast wyprowadzać `sub` ze złego sektora, odrzuca rejestrację, która by go wymagała.
+
+## Wylogowanie inicjowane przez RP \[#rp-initiated-logout]
+
+Aby klient mógł zakończyć sesję użytkownika, zarejestruj go z `enable_end_session: true`. Endpoint `/oauth2/end-session` implementuje wtedy dla niego [RP-Initiated Logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#RPLogout):
+
+```ts title="auth.ts"
+await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    redirect_uris: ["https://app.example.com/callback"],
+    post_logout_redirect_uris: ["https://app.example.com/logout"],
+    enable_end_session: true, // [!code highlight]
+  },
+});
+```
+
+* Przyjmuje parametry zapytania GET, treść POST zakodowaną jako formularz albo treść POST w JSON. `authClient.oauth2.endSession()` wysyła treść JSON, gdy przekazujesz pola bezpośrednio.
+* Prawidłowy `id_token_hint` dla bieżącej sesji przeglądarki kończy ją natychmiast. Bez niego albo ze wskazówką dla innej sesji użytkownik musi najpierw potwierdzić. W przeglądarce stronę potwierdzenia udostępnia Entro Auth.
+* Entro Auth [przekierowuje po wylogowaniu](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#RedirectionAfterLogout) tylko wtedy, gdy `post_logout_redirect_uri` dokładnie odpowiada jednemu z zarejestrowanych `post_logout_redirect_uris` klienta, i tylko do tego przekierowania dodaje `state`. Na przykład `https://app.example.com/logout/` nie pasuje do zarejestrowanego `https://app.example.com/logout`. Bez pasującego URI przeglądarka pokazuje stronę Entro Auth z informacją o wylogowaniu.
+* Gdy trzeba powiadomić klienty zarejestrowane do [wylogowania front-channel](#front-channel-logout), przeglądarka dostaje zamiast tego stronę wylogowania front-channel. Ta strona następnie przekierowuje albo pokazuje komunikat o wylogowaniu.
+* `id_token_hint`, który nie przechodzi walidacji, dostaje jedną z tych odpowiedzi:
+
+  * Przy nawigacji w przeglądarce z bieżącą sesją użytkownik widzi stronę potwierdzenia, tak jak wtedy, gdy nie wysłano wskazówki. Jeśli żądanie niesie `client_id` i zarejestrowany `post_logout_redirect_uri`, przekierowanie następuje po potwierdzeniu przez użytkownika.
+  * W każdym innym przypadku endpoint zwraca 401 `invalid_token`, jako JSON albo, przy nawigacji w przeglądarce, jako stronę błędu. Nie przekierowuje.
+  * Gdy nie znaleziono klienta, druga odpowiedź to 400 `invalid_client`, a potwierdzenie z pierwszej odpowiedzi kończy się bez przekierowania.
+
+  Wyłączony klient dostaje 400 `invalid_client`, a klient bez `enable_end_session` dostaje 401 `invalid_client`, zanim wskazówka zostanie sprawdzona.
+
+  [RP-Initiated Logout §4](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#ValidationAndErrorHandling) mówi, że dostawca nie może przekierować do klienta, gdy wykryje błąd w żądaniu. Entro Auth przekierowuje po potwierdzeniu przez użytkownika.
+
+Włączaj to tylko dla klientów, którym ufasz. Klient albo każdy, kto ma otrzymany przez niego ID token, może zakończyć sesję tego tokenu bez potwierdzenia, z tych powodów:
+
+* Z prawidłowym `id_token_hint` żądanie nie potrzebuje przeglądarki użytkownika.
+* Wygasły ID token nadal jest akceptowany jako wskazówka.
+
+Zakończenie sesji wyzwala też wylogowanie back-channel dla każdego klienta, który ma dla niej tokeny.
+
+### Zarejestrowane klienty \[#registered-clients]
+
+Klienty utworzone przez [dynamiczną rejestrację klientów](/docs/plugins/oauth-provider/clients#dynamic-client-registration), [Client ID Metadata Document](/docs/plugins/cimd) albo `createOAuthClient` nie mogą samodzielnie ustawić `enable_end_session`. Aby pozwolić im używać wylogowania inicjowanego przez RP, ustaw `clientRegistrationEnableEndSession`:
+
+```ts title="auth.ts"
+oauthProvider({
+  allowDynamicClientRegistration: true,
+  clientRegistrationEnableEndSession: true, // [!code highlight]
+});
+```
+
+Aby decydować dla każdego klienta osobno, przekaż zamiast tego funkcję. Otrzymuje ona zwalidowane metadane rejestracji, łącznie z przypisanym `client_id`, oraz `registrationSource`, które ma wartość `"dynamic"`, `"clientMetadataDocument"` lub `"createOAuthClient"`:
+
+```ts title="auth.ts"
+oauthProvider({
+  clientRegistrationEnableEndSession: ({ registrationSource }) =>
+    registrationSource === "clientMetadataDocument",
+});
+```
+
+Entro Auth decyduje raz, przy tworzeniu klienta. Odświeżenie dokumentu metadanych nigdy nie przyznaje ani nie odbiera tego uprawnienia, a włączenie opcji nie zmienia istniejących klientów. Aby zmienić to później dla jednego klienta, wywołaj `adminUpdateOAuthClient` tylko z `enable_end_session`. Działa to dla każdego klienta, łącznie z rejestracjami anonimowymi i klientami z dokumentów metadanych, które nie mają właściciela:
+
+```ts title="revoke-logout.ts"
+await auth.api.adminUpdateOAuthClient({
+  headers,
+  body: {
+    client_id: clientId,
+    update: { enable_end_session: false },
+  },
+});
+```
+
+Rejestrujący sam wybiera swoje `post_logout_redirect_uris`, więc klient, któremu wolno wylogowywać, musi trzymać je w originach, na które już otrzymuje odpowiedzi autoryzacji. Każdy URI musi mieć ten sam schemat, host i port co jeden z `redirect_uris` klienta. Adres loopback, taki jak `localhost` lub `127.0.0.1`, pasuje na dowolnym porcie, a URI z prywatnym schematem, taki jak `com.example.app:/logout`, pasuje po schemacie i części authority. Klient z dokumentu metadanych może też używać originu swojego URL-a `client_id`. Dostawca zwraca `invalid_client_metadata`, gdy poza tym prawidłowy URI wylogowania nie spełnia tej reguły rejestracji. Wpis, którego nie może zarejestrować żaden klient, na przykład URI zawierający dane uwierzytelniające, kończy się błędem `invalid_redirect_uri`.
+
+[Wtyczka CIMD](/docs/plugins/cimd) nakłada na klienta z dokumentu metadanych dodatkową, surowszą regułę. Jeśli nie zmienisz `originBoundFields`, każdy wpis musi mieć ten sam origin co jego URL `client_id`, z wyjątkiem przekierowań loopback HTTP(S) i URI wylogowania z prywatnym schematem w odwróconej notacji domenowej bez hosta, takich jak `com.example.app:/logout`, więc klient z dokumentu metadanych nie może używać originu webowego, który mają tylko jego `redirect_uris`. Wpis łamiący tę regułę jest odrzucany z `invalid_client`, a klienta nie da się ustalić ani odświeżyć. Reguła `redirect_uris` obejmuje też każdy wpis `post_logout_redirect_uris`, który właściciel dodaje przez `updateOAuthClient` do klienta, któremu wolno wylogowywać, niezależnie od tego, kto go utworzył. Wpisy, które klient już ma, zostają zachowane, więc URI ustawione przez administratora pozostają ważne. `adminUpdateOAuthClient` nie podlega tej regule, z wyjątkiem sytuacji, gdy przyznaje `enable_end_session` klientowi, którego nie jesteś właścicielem: przyznanie kończy się błędem `invalid_client_metadata`, jeśli któryś z zapisanych `post_logout_redirect_uris` klienta ją łamie.
+
+<Callout type="warn">
+  Przy [otwartej rejestracji](/docs/plugins/oauth-provider/clients#dynamic-client-registration) każdy może zarejestrować klienta. Klient, któremu wolno wylogowywać, może zakończyć sesję każdego użytkownika, który się do niego zalogował, używając otrzymanego dla tego użytkownika ID tokenu, bez przeglądarki użytkownika. Bez wskazówki użytkownik zawsze najpierw potwierdza na twojej stronie wylogowania.
+</Callout>
+
+## Wylogowanie back-channel \[#back-channel-logout]
+
+Aby powiadamiać klienta o zakończeniu sesji użytkownika, zarejestruj dla niego `backchannel_logout_uri`. Sesja może się zakończyć na kilka sposobów, na przykład przez wylogowanie, end-session albo unieważnienie przez administratora. Entro Auth wysyła wtedy podpisany [token wylogowania (Logout Token)](https://openid.net/specs/openid-connect-backchannel-1_0.html#LogoutToken) do każdego klienta, który zarejestrował URI i ma tokeny dla tej sesji:
+
+```ts title="auth.ts"
+await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    redirect_uris: ["https://app.example.com/callback"],
+    backchannel_logout_uri: "https://app.example.com/logout/backchannel", // [!code highlight]
+    backchannel_logout_session_required: true,
+  },
+});
+```
+
+* Odbiorcy są wyszukiwani na podstawie nieprzezroczystych tokenów dostępu i refresh tokenów zapisanych dla sesji. Klient, który ma dla niej tylko token dostępu JWT, na przykład po żądaniu z `resource` bez `offline_access`, nie jest powiadamiany.
+* Tokeny wylogowania niosą `typ: logout+jwt`, zawsze zawierają `sid` i żyją 120 sekund. Podpisuje je wtyczka JWT, więc klient weryfikuje je twoim JWKS. Każde [żądanie](https://openid.net/specs/openid-connect-backchannel-1_0.html#BCRequest) ma limit czasu 5 sekund, który obejmuje zapytanie DNS, i nie jest ponawiane.
+* Gdy sesja zostaje usunięta, Entro Auth unieważnia jej tokeny dostępu i jej refresh tokeny bez `offline_access`, niezależnie od tego, czy jakiś klient zarejestrował `backchannel_logout_uri`. Introspekcja i UserInfo odrzucają wtedy te tokeny dostępu, ale serwer zasobów, który weryfikuje tokeny dostępu JWT lokalnie, akceptuje je dalej aż do wygaśnięcia. Nieprzezroczysty token dostępu wydany przez odświeżenie, które trwa w trakcie wylogowania, także może pozostać aktywny aż do wygaśnięcia w bazach danych, które egzekwują klucz obcy sesji. Refresh tokeny z `offline_access` przetrwają, na co pozwala [§2.7](https://openid.net/specs/openid-connect-backchannel-1_0.html#BCActions). [Reset hasła](#password-reset) może unieważnić także te refresh tokeny. Tokeny z grantów autoryzacji urządzeń i [CIBA](/docs/plugins/ciba) nie mają powiązanej sesji i przetrwają wylogowanie.
+* Nowy grant dostaje refresh token tylko wtedy, gdy obejmuje `offline_access`, a taki token przetrwa koniec sesji. [RFC 10017 §6.3.2.3](https://www.rfc-editor.org/rfc/rfc10017.html#section-6.3.2.3) mówi, że serwery autoryzacji powinny wiązać czas życia refresh tokenu z uwierzytelnioną sesją użytkownika, gdy klient jest aplikacją przeglądarkową. Dostawca nie ma opcji, która wiąże każdy refresh token z sesją. Aplikacja przeglądarkowa, której tokeny muszą kończyć się razem z sesją, ma dwie możliwości. Może pominąć `offline_access`, co oznacza, że nie dostaje refresh tokenu i musi ponownie przejść autoryzację, gdy jej token dostępu wygaśnie. Może też trzymać swoje tokeny na serwerze, który obsługuje wylogowanie back-channel.
+* `backchannel_logout_uri` musi być publicznym adresem URL `https` bez danych uwierzytelniających i fragmentu. Hosty loopback, prywatne i hosty metadanych są odrzucane z `invalid_client_metadata`. Ta kontrola przy rejestracji nie rozwiązuje DNS.
+* Przed każdym dostarczeniem Entro Auth ponownie sprawdza zapisany URI i rozwiązuje nazwę jego hosta. Pomija tego klienta i zapisuje ostrzeżenie w logach, gdy zapytanie się nie powiedzie albo któryś adres jest adresem loopback, prywatnym, link-local (łącznie z metadanymi chmury) lub w inny sposób nierutowalnym publicznie. Tokeny sesji i tak zostają unieważnione. Zapobiega to sytuacji, w której nazwa wyglądająca na publiczną, ale z rekordem DNS wskazującym adres wewnętrzny, otrzyma żądanie.
+* Kontrola DNS działa tylko w środowiskach uruchomieniowych, w których `node:dns` rozwiązuje nazwy. W pozostałych obowiązuje tylko kontrola nazwy hosta. `fetch`, który wysyła żądanie, rozwiązuje nazwę ponownie, więc odpowiedź DNS zmieniająca się między dwoma zapytaniami, czyli DNS rebinding, nadal może trafić na adres wewnętrzny. Jeśli potrzebujesz ścisłej gwarancji albo niezaufane strony mogą rejestrować klienty na twoim serwerze, ogranicz wychodzące żądania z serwera auth do sieci prywatnych na poziomie warstwy sieciowej.
+* Klienty zarejestrowane przez [CIMD](/docs/plugins/cimd) nie mogą używać wylogowania back-channel.
+
+<Callout type="warn">
+  Wylogowanie back-channel wymaga [wtyczki JWT](/docs/plugins/jwt), która podpisuje tokeny wylogowania. Przy `disableJwtPlugin: true` rejestracja `backchannel_logout_uri` kończy się błędem, a discovery ogłasza `backchannel_logout_supported: false`.
+</Callout>
+
+<Callout type="info">
+  Dostarczanie odbywa się przez `advanced.backgroundTasks.handler`, gdy jest ustawiony, więc powolny klient nie może opóźnić wylogowania. Bez handlera odbywa się przed zwróceniem odpowiedzi na wylogowanie, więc ustaw go, jeśli wdrażasz na środowiska serverless.
+</Callout>
+
+### Klienty w sieci wewnętrznej \[#clients-on-an-internal-network]
+
+Jeśli klient działa w sieci wewnętrznej, jego nazwa wyglądająca na publiczną może wskazywać adres prywatny, jak w konfiguracji split-horizon DNS. Kontrola przy dostarczaniu wtedy go pomija. Aby do niego dostarczać, dodaj origin jego `backchannel_logout_uri` do [`trustedOrigins`](/docs/reference/options#trustedorigins):
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+  trustedOrigins: ["https://app.internal.example.com"], // [!code highlight]
+  plugins: [oauthProvider({ /* ... */ }), jwt()],
+});
+```
+
+Origin w `trustedOrigins` pomija tylko kontrolę DNS, ponieważ ty ręczysz za to, dokąd wskazuje ta nazwa. Rejestracja i dostarczanie nadal odrzucają literał adresu IP loopback lub prywatnego oraz nazwy takie jak `localhost`, więc URI potrzebuje nazwy hosta albo adresu publicznego, który akceptuje rejestracja.
+
+<Callout type="warn">
+  Klienty same wybierają swój `backchannel_logout_uri`. Każdy, kto może zarejestrować klienta, także przez [dynamiczną rejestrację klientów](/docs/plugins/oauth-provider/clients#dynamic-client-registration), może skierować go na dowolny host pasujący do wpisu w `trustedOrigins`, a serwer wyśle tam token wylogowania bez sprawdzania, dokąd rozwiązuje się nazwa. Wpisy z wildcardami podlegają [regułom wzorców](/docs/reference/options#wildcard-support), więc wzorzec taki jak `https://*.example.com`, którego mogą już używać inne funkcje, obejmuje każdy host pod nim. Origin skonfigurowanego `baseURL` jest zawsze zaufany. Wymieniaj dokładne originy i nigdy nie dodawaj wzorca obejmującego nazwę, którą może utworzyć ktoś inny.
+</Callout>
+
+Dostarczanie używa originów skonfigurowanych przy inicjalizacji, niezależnie od tego, czy ustawiasz je tablicą, zmienną `ENTRO_AUTH_TRUSTED_ORIGINS` czy callbackiem. Callback uruchamia się w tym celu raz, bez `Request`. Origin, który dostarcza tylko żądanie, się nie liczy, na przykład origin zwracany przez callback dla konkretnego `Request` albo origin nagłówka `Host`, gdy nie ustawisz `baseURL`, ponieważ żądanie wylogowania pochodzi od strony, przed którą chroni ta kontrola.
+
+Aby znaleźć klienty, które przestały otrzymywać tokeny wylogowania, szukaj w logach `back-channel logout to client <id> skipped`. Ostrzeżenie podaje przyczynę.
+
+## Resetowanie hasła \[#password-reset]
+
+Reset hasła służy do odzyskania kontroli po przejęciu danych uwierzytelniających, więc Entro Auth unieważnia każdy token dostępu i refresh token zapisany dla użytkownika, łącznie z grantami `offline_access`, których nie trzyma żadna sesja. Grant utworzony w czasie przejęcia przetrwałby inaczej reset.
+
+* Dotyczy to sytuacji, gdy [`emailAndPassword.revokeSessionsOnPasswordReset`](/docs/authentication/email-password#revoking-sessions-on-password-reset) jest włączone, jak domyślnie, a `revokeGrantsOnPasswordReset` nie ma wartości `false`, i obejmuje `/reset-password` oraz endpointy resetu wtyczek [email OTP](/docs/plugins/email-otp) i [numeru telefonu](/docs/plugins/phone-number).
+* Uruchamia się w ramach samego resetu, więc obejmuje też użytkownika bez aktywnej sesji. Klient, który odświeży tokeny później, dostaje `400 invalid_grant` i musi rozpocząć nowe żądanie autoryzacji.
+* Tokeny dostępu JWT pozostają ważne do wygaśnięcia albo do zakończenia sesji, którą niosą jako `sid`, co reset powoduje. Przy [`revocableJwtAccessTokens`](/docs/plugins/oauth-provider/tokens#revoke-jwt-access-tokens) unieważniane są też te z grantu, który ma zapisany refresh token lub nieprzezroczysty token dostępu. JWT wydany bez refresh tokenu nie ma zapisanego rekordu, który można by znaleźć.
+* Wylogowanie i unieważnienie wszystkich sesji zachowują granty `offline_access`, na co pozwala [§2.7](https://openid.net/specs/openid-connect-backchannel-1_0.html#BCActions). Reset hasła je unieważnia.
+* Ustaw `revokeGrantsOnPasswordReset: false`, aby zachować tokeny użytkownika przy resecie. Reset nadal kończy sesje użytkownika.
+
+Unieważnienie powoduje też niepowodzenie odświeżenia, które wciąż wydaje tokeny dla unieważnionego grantu. Oczekujący kod autoryzacji nie zostanie zrealizowany, ponieważ reset zakończył sesję, dla której go wydano, chyba że realizacja przeszła już kontrolę sesji.
+
+## Wylogowanie front-channel \[#front-channel-logout]
+
+[Front-Channel Logout](https://openid.net/specs/openid-connect-frontchannel-1_0.html) powiadamia klienty przez przeglądarkę użytkownika. Gdy użytkownik wylogowuje się na `/oauth2/end-session`, Entro Auth renderuje stronę z jednym ukrytym elementem iframe na każdego klienta, który ma tokeny w tej sesji. Każdy iframe ładuje `frontchannel_logout_uri` danego klienta, aby klient mógł wyczyścić własne pliki cookie sesji. Tak jak przy wylogowaniu back-channel, Entro Auth znajduje te klienty na podstawie nieprzezroczystych tokenów dostępu i refresh tokenów zapisanych dla sesji. Klient, który ma tylko token dostępu JWT, nie dostaje elementu iframe.
+
+<Callout type="warn">
+  Elementy iframe to treść zewnętrzna (third-party). Safari blokuje zewnętrzne pliki cookie, Firefox domyślnie je partycjonuje, a Chrome blokuje je w trybie incognito i u użytkowników, którzy je wyłączyli. Klient w innej witrynie często nie widzi więc swojego pliku cookie sesji wewnątrz elementu iframe. Wylogowanie front-channel jest niezawodne tylko wtedy, gdy twój dostawca i jego klienty mają wspólną domenę rejestrowalną, na przykład `auth.example.com` i `app.example.com`. Używaj [wylogowania back-channel](#back-channel-logout), gdy klienty działają w innych witrynach albo gdy wylogowanie nie może zależeć od przeglądarki.
+</Callout>
+
+Aby włączyć tę funkcję dla klienta, zarejestruj `frontchannel_logout_uri` z tym samym schematem, hostem i portem co jeden z jego `redirect_uris`:
+
+```ts title="admin-create-oauth.ts"
+await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    redirect_uris: ["https://app.example.com/api/auth/callback"],
+    enable_end_session: true,
+    frontchannel_logout_uri: "https://app.example.com/logout/frontchannel", // [!code highlight]
+  },
+});
+```
+
+Entro Auth ładuje URI z parametrami zapytania `iss` i `sid` dodanymi do jego istniejącego query, zastępując zarejestrowane `iss` lub `sid`. `sid` odpowiada claimowi `sid` w ID tokenach wydanych temu klientowi, więc klient może ignorować żądania, które nie pasują do jego bieżącej sesji. Endpoint klienta powinien wyczyścić stan sesji i odpowiedzieć z `Cache-Control: no-store`. Ustawienie `frontchannel_logout_session_required: true` jest akceptowane i zapisywane, ale niczego nie zmienia, ponieważ Entro Auth zawsze wysyła oba parametry.
+
+Entro Auth waliduje `frontchannel_logout_uri` przy rejestracji i przy każdej aktualizacji klienta:
+
+* Musi to być bezwzględny adres URL `http` lub `https` bez fragmentu i bez danych uwierzytelniających.
+* Adres URL `http` musi wskazywać host loopback. [`allowInsecureRedirectUri`](/docs/plugins/oauth-provider/clients#http-redirect-uris) go nie dotyczy.
+* Jego schemat, host i port muszą odpowiadać jednemu z `redirect_uris` klienta, jak wymaga specyfikacja. URI pasujący do redirect URI loopback albo do redirect URI `https` w sieci prywatnej jest akceptowany, ponieważ ładuje go przeglądarka, a nie serwer.
+* Nie wymaga [wtyczki JWT](/docs/plugins/jwt), ponieważ nic nie jest podpisywane.
+
+URI, który nie przejdzie walidacji, jest odrzucany z `invalid_client_metadata`.
+
+### Kiedy renderowane są elementy iframe \[#when-the-iframes-are-rendered]
+
+Entro Auth renderuje stronę tylko wtedy, gdy sesja faktycznie kończy się podczas nawigacji przeglądarki do `/oauth2/end-session`, ze zweryfikowanym `id_token_hint` albo po potwierdzeniu wylogowania przez użytkownika. Jeśli hook `session.delete.before` zablokuje usunięcie, żaden klient nie zostanie powiadomiony. Gdy żaden klient front-channel nie ma tokenów w sesji, endpoint przekierowuje albo pokazuje stronę z informacją o wylogowaniu, tak jak wcześniej.
+
+Wylogowanie front-channel nie uruchamia się dla:
+
+* `/sign-out` ani unieważnienia sesji przez administratora, ponieważ w przeglądarce użytkownika nie jest wyświetlana strona wylogowania.
+* Wywołań w stylu fetch, takich jak `authClient.oauth2.endSession()`, które zachowują odpowiedź JSON.
+* Wygaśnięcia sesji, które w chwili wygaśnięcia nie usuwa sesji.
+
+Wylogowanie back-channel nadal działa w dwóch pierwszych przypadkach, ponieważ usuwają one sesję. Klient, który rejestruje oba URI, otrzymuje oba powiadomienia, więc zadbaj o idempotentność handlerów wylogowania klienta.
+
+Po załadowaniu elementów iframe albo po 3 sekundach, jeśli któryś klient nie odpowiada, strona przekierowuje na zweryfikowany `post_logout_redirect_uri`. Bez niego pokazuje komunikat o wylogowaniu. Bez JavaScriptu elementy iframe nadal się ładują, a przekierowanie wykonuje meta refresh.
+
+Strona zachowuje tę samą Content Security Policy co pozostałe strony wylogowania, rozszerzoną tylko o `frame-src` dla originów klientów i o własny skrypt. Wysyła `Referrer-Policy: no-referrer`, więc `id_token_hint` z adresu URL nigdy nie trafia do klienta.
+
+<Callout type="info">
+  Entro Auth ogłasza `frontchannel_logout_supported: true` i `frontchannel_logout_session_supported: true` zarówno w `.well-known/openid-configuration`, jak i w `.well-known/oauth-authorization-server`, niezależnie od tego, czy wtyczka JWT jest włączona.
+</Callout>

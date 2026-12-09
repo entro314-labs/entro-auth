@@ -1,0 +1,1294 @@
+---
+icon: pluginsOAuthProviderTokens
+sidebarTitle: "Tokeny i zakresy"
+title: Tokeny, zakresy i zasoby
+description: Określ, jakie tokeny wydaje dostawca, dla jakich API i na jak długo.
+---
+
+## Endpoint tokenu \[#token-endpoint]
+
+`POST /oauth2/token` obsługuje granty `authorization_code`, `client_credentials` i `refresh_token`. Wtyczki towarzyszące dodają granty [kodu urządzenia](#device-code-grant), [wymiany tokenów](#token-exchange), [JWT bearer dla ID-JAG](/docs/plugins/oauth-provider/cross-app-access) oraz [CIBA (Client-Initiated Backchannel Authentication)](/docs/plugins/ciba). Klient poufny musi uwierzytelnić się metodą, którą zarejestrował, korzystając z jednej z metod z [RFC 6749 §2.3.1](https://datatracker.ietf.org/doc/html/rfc6749#section-2.3.1) i [OIDC Core §9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication):
+
+| Metoda                | Jak klient się uwierzytelnia                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `client_secret_basic` | `client_id` i `client_secret` w nagłówku HTTP Basic `Authorization` (domyślnie)                        |
+| `client_secret_post`  | `client_id` i `client_secret` w treści żądania                                                         |
+| `private_key_jwt`     | Podpisana asercja JWT. Zobacz [Private key JWT](/docs/plugins/oauth-provider/clients#private-key-jwt). |
+| `none`                | Klient publiczny. PKCE jest wymagane.                                                                  |
+
+Aby otrzymać token dostępu JWT, dodaj do żądania `resource` i włącz wtyczkę JWT. `aud` tokenu to ten zasób. Gdy zakresy zawierają też `openid`, `aud` jest tablicą, która zawiera dodatkowo adres URL endpointu UserInfo. Jeśli brakuje któregoś z tych warunków albo zasób używa [nieprzezroczystych tokenów dostępu](#access-token-format), token dostępu jest nieprzezroczysty. Kody błędów znajdziesz w sekcji [Błędy tokenu](/docs/plugins/oauth-provider/reference#token-errors).
+
+Żądanie `authorization_code` bez `resource` używa zasobów powiązanych z kodem autoryzacji, a żądanie odświeżenia używa zasobów zapisanych przy refresh tokenie. Gdy żaden zasób nie jest wskazany ani powiązany, także w żądaniach `client_credentials` bez `resource`, token dostępu jest nieprzezroczysty i nie ma claimu `aud`, a dostawca nie stosuje żadnego zasobu domyślnego. [RFC 8707 §2.1](https://datatracker.ietf.org/doc/html/rfc8707#section-2.1) mówi, że dostawca może przetworzyć żądanie autoryzacji bez `resource` bez konkretnego zasobu, użyć zasobu domyślnego albo odrzucić żądanie z błędem `invalid_target`. Entro Auth przetwarza je bez zasobu. Serwer zasobów, który ustawia `audience`, odrzuci tak wydany token.
+
+Dostawca OAuth ustawia `typ: at+jwt` w tokenach dostępu JWT. Introspekcja, unieważnianie, UserInfo i wymiana tokenów wymagają tego typu nagłówka, gdy przyjmują JWT jako token dostępu. [RFC 9068 §2.1](https://datatracker.ietf.org/doc/html/rfc9068#section-2.1)
+
+## Zakresy \[#scopes]
+
+Aby określić, o które zakresy mogą prosić twoje klienty, ustaw `scopes`. Domyślnie to `["openid", "profile", "email", "offline_access"]`. Twój dostawca działa jako dostawca OpenID tylko wtedy, gdy lista zawiera `openid`.
+
+| Zakres           | Co daje                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `openid`         | ID token i claim `sub`                                                                     |
+| `profile`        | `name`, `picture`, `given_name` i `family_name` w UserInfo                                 |
+| `email`          | `email` i `email_verified` w UserInfo                                                      |
+| `offline_access` | Refresh token, gdy klient jest zarejestrowany dla `refresh_token` lub `authorization_code` |
+
+Standardowe claimy są zwracane w UserInfo, a nie w ID tokenie, tak jak [OIDC Core §5.4](https://openid.net/specs/openid-connect-core-1_0.html#ScopeClaims) opisuje to dla przepływów, które wydają token dostępu.
+
+```ts title="auth.ts"
+oauthProvider({
+  scopes: ["openid", "profile", "offline_access", "read:post", "write:post"],
+})
+```
+
+### Żądania bez `scope` \[#requests-that-omit-scope]
+
+Przy `requireOpenId: true` żądanie autoryzacji musi jawnie zawierać `openid` w `scope`. Pominięcie `scope` zwraca `invalid_scope`, zanim dostawca zastosuje jakiekolwiek wartości domyślne.
+
+Domyślnie, gdy żądanie autoryzacji pomija `scope`, dostawca stosuje wartość domyślną, na co pozwala [RFC 6749 §3.3](https://datatracker.ietf.org/doc/html/rfc6749#section-3.3). Wartość domyślna zależy od tego, czy ustawisz [`clientRegistrationDefaultScopes`](/docs/plugins/oauth-provider/clients#dynamic-client-registration):
+
+* **Ustawione:** żądanie dostaje tylko te zakresy klienta, które są też na tej liście. Zakres wymieniony w `clientRegistrationAllowedScopes` pozostaje dostępny dla klienta, ale klient musi poprosić o niego z nazwy.
+* **Nieustawione:** żądanie dostaje każdy zakres, o który klient może prosić. To zapisany `scope` klienta albo `scopes`, gdy klient go nie ma.
+
+Żądanie, które podaje `scope`, jest sprawdzane względem zakresów klienta i używane w wysłanej postaci. Strona zgody pokazuje wartość domyślną. Kod autoryzacji i token niosą zakresy, które użytkownik tam zatwierdzi, a może ich być mniej.
+
+Jeśli domyślna lista pomija `openid`, żądanie jest zwykłym OAuth, a odpowiedź z tokenem nie zawiera ID tokenu. Żądanie, które pomija `scope`, ale wysyła `claims`, kończy się wtedy błędem `invalid_request`, ponieważ `claims` wymaga `openid`. Jeśli nie zostaje żaden zakres, na przykład przy `clientRegistrationDefaultScopes: []`, token nie ma zakresów.
+
+## Zasoby \[#resources]
+
+Zasób to chronione API, dla którego twój dostawca wydaje tokeny dostępu. Jego `identifier` to wartość parametru `resource` z [RFC 8707 §2](https://datatracker.ietf.org/doc/html/rfc8707#section-2) i staje się `aud` tokenu dostępu JWT.
+
+<Callout type="warn">
+  Klient może otrzymać tokeny dostępu tylko dla zasobów, z którymi jest powiązany. Endpointy autoryzacji i tokenu odrzucają każdy inny `resource` z błędem `invalid_target`. Aby powiązać klienta, przekaż `resources` do `adminCreateOAuthClient` albo wywołaj `adminLinkClientResource`. Ustawienie `enforcePerClientResources: false` pozwala każdemu klientowi prosić o dowolny włączony zasób, co usuwa ograniczenie odbiorcy dla poszczególnych klientów. Przy dynamicznej rejestracji lub CIMD klient zarejestrowany przez kogokolwiek mógłby wtedy dostać tokeny dla każdego włączonego API. Zostaw wartość domyślną, `true`, i wiąż klienty jawnie albo przez `clientRegistrationDefaultResources`.
+</Callout>
+
+```ts title="auth.ts"
+oauthProvider({
+  resources: [
+    "https://api.example.com",
+    {
+      identifier: "https://api.example.com/mcp",
+      allowedScopes: ["mcp:read", "mcp:write"],
+      accessTokenTtl: 300, // 5 minutes, in seconds
+    },
+  ],
+})
+```
+
+Ciąg znaków używa ustawień domyślnych wtyczki. Obiekt ustawia zasady dla danego zasobu:
+
+| Pole                            | Działanie                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `name`                          | Etykieta na ekranach administracyjnych.                                                                                   |
+| `allowedScopes`                 | Żądane zakresy są zawężane do tej listy. Jeśli żaden nie zostanie, żądanie kończy się błędem `invalid_scope`.             |
+| `accessTokenTtl`                | Czas życia tokenu dostępu w sekundach. Domyślnie `accessTokenExpiresIn`.                                                  |
+| `refreshTokenTtl`               | Czas życia refresh tokenu w sekundach. Domyślnie `refreshTokenExpiresIn`.                                                 |
+| `accessTokenFormat`             | `"jwt"` lub `"opaque"`. Domyślnie `resourceDefaults.accessTokenFormat`, a potem `"jwt"`.                                  |
+| `signingAlgorithm`              | Algorytm JWS dla tokenów dostępu tego zasobu. Zobacz [Podpisywanie tokenów dostępu](#access-token-signing).               |
+| `signingKeyId`                  | Identyfikator klucza dla tokenów dostępu JWT tego zasobu. Zobacz [domyślne identyfikatory kluczy](#access-token-signing). |
+| `customClaims`                  | Claimy dodawane do każdego tokenu dostępu dla tego zasobu. Zastrzeżone claimy JWT są usuwane.                             |
+| `dpopBoundAccessTokensRequired` | Wydawaj dla tego zasobu tylko tokeny powiązane z [DPoP](#dpop).                                                           |
+| `disabled`                      | Przestań wydawać tokeny dla tego zasobu. Już wydane tokeny nadal przechodzą weryfikację, dopóki nie wygasną.              |
+
+W żądaniu o kilka zasobów `signingAlgorithm` lub `signingKeyId` ustawione na jednym z nich obowiązuje dla całego tokenu, a zasoby bez tego pola z nim nie kolidują. Żądanie kończy się błędem `invalid_request` tylko wtedy, gdy dwa zasoby ustawiają różne wartości, ponieważ jeden token ma jeden podpis. Aby to naprawić, ustaw tę samą wartość na obu zasobach albo zostaw ją nieustawioną na jednym z nich.
+
+Pomiń `allowedScopes` (albo przekaż `null`), aby dopuścić każdy żądany zakres. Niepusta tablica to lista dozwolonych: zakresy spoza niej są usuwane, a pusta część wspólna jest odrzucana z błędem `invalid_scope`. W konfiguracji pusta tablica (`[]`) jest odrzucana już przy tworzeniu instancji, aby nie myliła się z blokowaniem dostępu (aby przestać wydawać tokeny, użyj `disabled: true`). Aby usunąć ograniczenie przez API administracyjne, przekaż `null`; `[]` jest tam także odrzucane. Odpowiedzi administracyjne serializują nieograniczoną listę dozwolonych jako `null`, więc można ją bez problemu odesłać z powrotem.
+
+W żądaniu o kilka zasobów przyznane zakresy są zawężane do części wspólnej `allowedScopes` żądanych zasobów. Zasób bez `allowedScopes` niczego nie ogranicza i przyjmuje każdy żądany zakres.
+
+[RFC 8707 §2.2](https://datatracker.ietf.org/doc/html/rfc8707#section-2.2) mówi, że żądanie o kilka zasobów prosi o token używalny we wszystkich z nich i że dostawca powinien zawęzić token do tego, czego potrzebuje każdy zasób. Entro Auth zamiast tego wydaje jeden zestaw zakresów dla wszystkich żądanych zasobów. Zakres, którego jeden zasób nie dopuszcza, jest usuwany dla wszystkich, także dla zasobów, które go dopuszczają. `scope` tokenu nie zapisuje, dla którego zasobu był przeznaczony każdy zakres, więc używaj nazw zakresów, które znaczą to samo w każdym zasobie, o który klient może prosić jednocześnie.
+
+Skonfigurowane zasoby są zapisywane w tabeli `oauthResource` przy starcie. Ustaw `resourceSeedMode`, aby wybrać, co dzieje się z wierszem, który już istnieje:
+
+* `insertOnly` (domyślnie): dodaje tylko brakujące wiersze, więc zmiany wprowadzone przez endpointy administracyjne przetrwają restart.
+* `merge`: dodaje brakujące wiersze i aktualizuje pola obecne w konfiguracji. W trybie `merge` pominięcie `allowedScopes` zachowuje listę dozwolonych istniejącego wiersza; aby wyczyścić istniejącą listę, użyj endpointu administracyjnego do aktualizacji z `allowedScopes: null` (zapisywane jako `[]`) albo zasil tabelę ponownie w trybie `overwrite`.
+* `overwrite`: zastępuje istniejące wiersze wartościami z konfiguracji.
+
+Każda instancja odczytuje tabelę raz dla każdego skonfigurowanego zasobu, aby go zasilić. Jeśli tworzysz Entro Auth przy każdym żądaniu, na przykład w Cloudflare Workers z klientem bazy danych tworzonym dla każdego żądania, te odczyty wykonują się przy każdym żądaniu. Ustaw `resourceSeedScope: "process"`, aby zamiast tego zapamiętać każdy zasilony wpis na czas życia procesu, o ile każda instancja w procesie używa tej samej bazy danych.
+
+### Format tokenu dostępu \[#access-token-format]
+
+Zasób domyślnie dostaje tokeny dostępu JWT, gdy żądanie go wskazuje, a wtyczka JWT jest włączona. Jego API może zweryfikować JWT lokalnie za pomocą twojego JWKS, bez odpytywania dostawcy. JWT pozostaje ważny do wygaśnięcia, chyba że włączysz `revocableJwtAccessTokens`, a API wykona jego [introspekcję](/docs/plugins/oauth-provider/resource-server#introspection).
+
+Aby zamiast tego wydawać dla zasobu nieprzezroczyste tokeny referencyjne, ustaw na nim `accessTokenFormat: "opaque"`. API musi wtedy wykonywać introspekcję każdego tokenu albo wywoływać `verifyResourceRequest`, gdy działa na serwerze autoryzacji. Token nieprzezroczysty zachowuje zasób jako odbiorcę, więc introspekcja zgłasza go w `aud`. Unieważnienie tokenu lub usunięcie zasobu odcina dostęp przy następnej introspekcji.
+
+Aby zmienić format dla każdego zasobu, który nie ustawia własnego, użyj `resourceDefaults`:
+
+```ts title="auth.ts"
+oauthProvider({
+  resourceDefaults: { accessTokenFormat: "opaque" },
+  resources: [
+    "https://internal.example.com", // opaque
+    { identifier: "https://api.example.com", accessTokenFormat: "jwt" },
+  ],
+})
+```
+
+Żądanie bez `resource` nadal dostaje token nieprzezroczysty, ponieważ token dostępu JWT potrzebuje odbiorcy. Gdy `disableJwtPlugin` ma wartość `true`, każdy token dostępu jest nieprzezroczysty.
+
+Zasilanie przy starcie działa zgodnie z `resourceSeedMode`. Przy domyślnym `insertOnly` dodanie `accessTokenFormat` do zasobu, który jest już zapisany, nie ma żadnego efektu. Zmień zapisany wiersz przez `adminUpdateOAuthResource` albo zasil tabelę w trybie `merge`.
+
+Jeden token nie może być jednocześnie JWT i tokenem nieprzezroczystym. Żądanie o kilka zasobów o różnych formatach kończy się błędem `invalid_target` ([RFC 8707 §2.2](https://datatracker.ietf.org/doc/html/rfc8707#section-2.2)). Klient musi poprosić o nie w osobnych żądaniach tokenu.
+
+### Podpisywanie tokenów dostępu \[#access-token-signing]
+
+Domyślnie wtyczka JWT wybiera klucz podpisujący zarówno dla tokenów dostępu JWT, jak i dla ID tokenów. Aby używać innego klucza dla tokenów dostępu JWT, ustaw `signingAlgorithm` lub `signingKeyId` w `resourceDefaults`:
+
+```ts title="auth.ts"
+import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+  plugins: [
+    jwt({
+      jwks: {
+        keyPairConfig: { alg: "RS256" }, // ID tokens
+        keyPairConfigs: [{ alg: "EdDSA" }, { alg: "ES256" }],
+      },
+    }),
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+      resourceDefaults: { signingAlgorithm: "EdDSA" },
+      resources: [
+        "https://api.example.com", // EdDSA JWTs
+        { identifier: "https://internal.example.com", accessTokenFormat: "opaque" },
+        { identifier: "https://payments.example.com", signingAlgorithm: "ES256" },
+      ],
+    }),
+  ],
+});
+```
+
+Gdy ustawisz tylko `signingAlgorithm`, podpisujący JWKS wtyczki JWT może utworzyć klucz przy pierwszym użyciu dla algorytmu głównego albo algorytmu z `jwks.keyPairConfigs`. Inne algorytmy wymagają istniejącego klucza. Jeśli przypinasz `signingKeyId`, utwórz ten klucz, zanim się do niego odwołasz. Własna funkcja `jwt.sign` otrzymuje żądany algorytm i identyfikator klucza i sama odpowiada za użycie pasującego klucza.
+
+Domyślne ustawienia podpisywania tokenów dostępu nie zmieniają ID tokenów. ID token jest podpisywany algorytmem głównym (`jwks.keyPairConfig.alg`) albo algorytmem, który jego klient wybrał przez [`id_token_signed_response_alg`](/docs/plugins/oauth-provider/openid-connect#id-token-signing-algorithm), nawet gdy token dostępu utworzył już klucz dla innego algorytmu. Discovery OpenID Connect wymienia w `id_token_signing_alg_values_supported` algorytm główny i każdy algorytm z `jwks.keyPairConfigs`, ponieważ klient może wybrać dowolny z nich. Jeśli dostarczasz własny zestaw kluczy `adapter.getJwks`, utrzymuj w nim aktywny klucz dla algorytmu głównego. Gdy go brakuje, wtyczka JWT podpisuje najnowszym aktywnym kluczem, a klienty sprawdzające algorytm mogą odrzucić ID token. Jeśli używasz `jwt.sign`, skonfiguruj algorytm główny tak, aby pasował do ID tokenów tworzonych przez twoją funkcję podpisującą. Przy `disableJwtPlugin: true` discovery ogłasza `HS256` dla ID tokenów podpisywanych sekretem klienta.
+
+Jeśli żaden z żądanych zasobów nie ustawia pola podpisywania, dostawca używa `resourceDefaults.signingAlgorithm` i `resourceDefaults.signingKeyId`, gdy są skonfigurowane. Ustawienie któregokolwiek z tych pól na żądanym zasobie zastępuje oba domyślne ustawienia podpisywania. Bez identyfikatora klucza podpisujący JWKS wybiera klucz na podstawie efektywnego algorytmu. Domyślne ustawienia podpisywania wymagają wtyczki JWT. Ustawienie ich przy `disableJwtPlugin: true` kończy się błędem przy starcie.
+
+### Zarządzanie zasobami w czasie działania \[#manage-resources-at-runtime]
+
+Aby zmieniać zasoby bez restartu, wywołuj te endpointy dostępne tylko na serwerze. Każdy z nich wymaga sesji. `resourcePrivileges` decyduje, którzy użytkownicy mogą je wywoływać. Bez `resourcePrivileges` może to robić każdy zalogowany użytkownik.
+
+| Metoda serwera              | Metoda   | Ścieżka                                                  |
+| --------------------------- | -------- | -------------------------------------------------------- |
+| `adminCreateOAuthResource`  | `POST`   | `/admin/oauth2/resources`                                |
+| `adminListOAuthResources`   | `GET`    | `/admin/oauth2/resources`                                |
+| `adminGetOAuthResource`     | `GET`    | `/admin/oauth2/resources/:identifier`                    |
+| `adminUpdateOAuthResource`  | `PATCH`  | `/admin/oauth2/resources/:identifier`                    |
+| `adminDeleteOAuthResource`  | `DELETE` | `/admin/oauth2/resources/:identifier`                    |
+| `adminLinkClientResource`   | `POST`   | `/admin/oauth2/resources/:identifier/clients/:client_id` |
+| `adminUnlinkClientResource` | `DELETE` | `/admin/oauth2/resources/:identifier/clients/:client_id` |
+
+```ts title="link-resource.ts"
+await auth.api.adminLinkClientResource({
+  params: { identifier: "https://api.example.com", client_id: clientId },
+  headers,
+});
+```
+
+Usunięcie zasobu sprawia, że introspekcja zgłasza jego tokeny jako nieaktywne, natomiast `disabled: true` tylko wstrzymuje wydawanie nowych. Jeśli twoje API weryfikuje JWT lokalnie za pomocą JWKS, przyjmuje je dalej, dopóki nie wygasną. Użyj [introspekcji](/docs/plugins/oauth-provider/resource-server#introspection), jeśli usunięcie ma natychmiast odcinać dostęp. Aby dołączać zasoby podczas dynamicznej rejestracji, zobacz [Zasoby dla zarejestrowanych klientów](/docs/plugins/oauth-provider/clients#resources-for-registered-clients).
+
+<Callout type="warn">
+  **Ostrzeżenie dotyczące migracji:** zasoby, których zapisane `allowedScopes` jest puste, obecnie odmawiają każdego tokenu. Dotyczy to też wierszy Prisma, w których SQL `NULL` został odczytany jako `[]`. Po aktualizacji takie zasoby dopuszczają każdy żądany zakres. Jeśli pusta tablica służyła ci do blokowania zasobu, przed aktualizacją ustaw dla niego `disabled: true` przez endpoint administracyjny do aktualizacji; `disabled: true` ustawione w konfiguracji trafia do istniejących wierszy tylko w trybie zasilania `merge` lub `overwrite`. Istniejące wiersze nie są przepisywane i migracja bazy danych nie jest potrzebna. Wpis `resources` z `allowedScopes: []` nie przechodzi teraz walidacji.
+</Callout>
+
+## Czasy życia \[#lifetimes]
+
+Wszystkie wartości są w sekundach.
+
+| Opcja                     | Domyślnie           | Dotyczy                                                                                                                                           |
+| ------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `accessTokenExpiresIn`    | `3600` (1 godzina)  | Tokenów dostępu wydanych dla użytkownika; może to też być [funkcja](#per-grant-access-token-lifetime), która ustala czas życia dla każdego grantu |
+| `m2mAccessTokenExpiresIn` | `3600` (1 godzina)  | Tokenów dostępu z `client_credentials`                                                                                                            |
+| `idTokenExpiresIn`        | `36000` (10 godzin) | ID tokenów                                                                                                                                        |
+| `refreshTokenExpiresIn`   | `2592000` (30 dni)  | Refresh tokenów                                                                                                                                   |
+| `codeExpiresIn`           | `600` (10 minut)    | Kodów autoryzacji                                                                                                                                 |
+| `assertionMaxLifetime`    | `300` (5 minut)     | Asercji klienta `private_key_jwt`                                                                                                                 |
+
+Czas życia refresh tokenu zaczyna się od nowa przy każdym odświeżeniu: token zastępczy dostaje nowe okno `refreshTokenExpiresIn`. Klient, który regularnie odświeża token, zachowuje więc swój grant bez końca. Aby zakończyć grant, [unieważnij](#revocation) refresh token. Usunięcie [zgody](/docs/plugins/oauth-provider/sign-in-flow#manage-consents) użytkownika kończy też granty wydane na jej podstawie. Zobacz [Unieważnianie tokenów razem ze zgodą](#revoke-tokens-with-a-consent).
+
+Aby skrócić tokeny dostępu niosące zakresy o wysokich uprawnieniach, ustaw `scopeExpirations`. `accessTokenTtl` i `refreshTokenTtl` zasobu również mogą skracać te czasy życia, ale nie mogą ich wydłużać. Gdy obowiązuje kilka limitów, wygrywa najwcześniejsze wygaśnięcie. Na przykład przy poniższej konfiguracji token z `read:payments` i `write:payments` wygasa po 5 minutach.
+
+```ts title="auth.ts"
+oauthProvider({
+  scopeExpirations: {
+    "write:payments": "5m", // 5 minutes after issuance
+    "read:payments": "30m", // 30 minutes after issuance
+  },
+})
+```
+
+### Czas życia tokenu dostępu dla każdego grantu \[#per-grant-access-token-lifetime]
+
+Aby ustalać czas życia tokenu dostępu użytkownika osobno dla każdego grantu, na przykład gdy użytkownik wybiera, jak długo może trwać połączenie, ustaw `accessTokenExpiresIn` na funkcję. Uruchamia się ona przy każdym wydaniu lub odświeżeniu grantu.
+
+```ts title="auth.ts"
+oauthProvider({
+  accessTokenExpiresIn: ({ user, client, scopes, grantType }) =>
+    scopes.includes("write:payments") ? 300 : 3600, // [!code highlight]
+})
+```
+
+* **Funkcja dostaje kopie danych grantu i nic z żądania.** Otrzymuje `user`, `client`, `scopes` i `grantType`. Klient nie może wydłużyć swojego tokenu, prosząc o to.
+* **Rzucony błąd kończy żądanie tokenu niepowodzeniem.** Błąd trafia do klienta i żaden token nie zostaje zapisany.
+* **Nieużyteczny wynik oznacza powrót do 1 godziny.** Wynik poniżej jednej sekundy albo niebędący skończoną liczbą daje 3600 sekund lub `accessTokenMaxExpiresIn`, jeśli ta wartość jest mniejsza. Ułamek jest najpierw zaokrąglany w dół, więc `0.5` jest nieużyteczne.
+* **Wynik powyżej `accessTokenMaxExpiresIn` jest do tej wartości obniżany.** Domyślnie to 3600. Aby funkcja mogła zwracać więcej, ustaw `accessTokenMaxExpiresIn`, na przykład `accessTokenMaxExpiresIn: 86400`. Każde okno, które musi przetrwać dłużej niż token, takie jak [wpis unieważnienia grantu](#grant-revocation-entries) i zapis [wykorzystanego kodu](#authorization-code-reuse), trwa właśnie tyle, niezależnie od tego, co funkcja zwraca dla danego grantu.
+* **Nie dotyczy to tokenów `client_credentials`.** Używają one `m2mAccessTokenExpiresIn`.
+* **`scopeExpirations` i `accessTokenTtl` zasobu nadal obowiązują.** Wygrywa najwcześniejsze wygaśnięcie.
+
+## Ponowne użycie kodu autoryzacji \[#authorization-code-reuse]
+
+Kod autoryzacji działa raz. Drugie żądanie tokenu z tym samym kodem jest odrzucane. Gdy to żądanie pochodzi od klienta, któremu kod wydano, dostawca unieważnia też refresh tokeny i nieprzezroczyste tokeny dostępu wydane na podstawie tego kodu. Tokeny dostępu JWT pozostają ważne do wygaśnięcia ([OAuth 2.1 §7.5.3](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1#section-7.5.3)). Żądanie pochodzi od klienta, któremu wydano kod, gdy:
+
+* Zawiera `client_id` tego klienta, a klient poufny dodatkowo uwierzytelnia się swoimi danymi uwierzytelniającymi.
+* Zawiera pasujący `code_verifier`, jeśli kod został wydany z PKCE. Klienty publiczne zawsze używają PKCE, więc kodu klienta publicznego można użyć do unieważnienia tylko razem z jego `code_verifier`.
+
+Żądanie, które nie przejdzie któregoś z tych sprawdzeń, jest odrzucane, a tokeny pozostają ważne. Dotyczy to też klienta poufnego, który wysyła swój sekret, ale pomija `code_verifier` dla kodu wydanego z PKCE. Ktoś, kto ma kod, ale nie ma `code_verifier`, nie może więc unieważnić tokenów klienta.
+
+Tokeny wydane na podstawie kodu mogą żyć dłużej niż sam kod, więc dostawca pamięta wykorzystany kod tak długo, jak te tokeny mogą być jeszcze ważne. Zapis trwa po wykorzystaniu kodu przez dłuższy z czasów `accessTokenExpiresIn` i `refreshTokenExpiresIn` (domyślnie 30 dni), przy czym `accessTokenExpiresIn` w postaci funkcji liczy się jako jej [`accessTokenMaxExpiresIn`](#per-grant-access-token-lifetime), a każda rotacja refresh tokenu wydłuża go o tę samą wartość. Ponowne użycie kodu po jego wygaśnięciu nadal unieważnia tokeny, dopóki ten zapis istnieje.
+
+Zapis jest wartością [weryfikacyjną](/docs/concepts/database#verification), której identyfikator zaczyna się od `oauth_consumed_code:`, chyba że `verification.storeIdentifier` go hashuje. Jeśli hook `verification.create.before` zwróci dla niej `false`, żądanie tokenu i tak się powiedzie, a dostawca zapisze błąd w logach. Późniejsze ponowne użycie tego kodu jest wtedy odrzucane bez unieważniania jego grantu.
+
+Dwa żądania tokenu mogą wysłać jeden kod w tym samym czasie, na przykład gdy klient ponawia żądanie, które uznał za przeterminowane. Żądanie, które wykorzysta kod, zaczyna wydawać tokeny. Drugie jest ponownym użyciem, więc kończy się niepowodzeniem i unieważnia grant kodu. Jeśli pierwsze żądanie wciąż wydaje tokeny, stwierdza, że [grant został unieważniony](#grant-revocation-entries), i także kończy się błędem `invalid_grant`. Jeśli już skończyło, unieważnienie obejmuje zwrócone przez nie tokeny, jak przy każdym ponownym użyciu. W obu przypadkach klient musi rozpocząć nowe żądanie autoryzacji.
+
+Dwa żądania z tym samym dowodem DPoP mogą zakończyć się różnie, ponieważ serwer zapisuje `jti` dowodu, zanim wykorzysta kod. Jeśli drugie żądanie znajdzie kod, zanim pierwsze go wykorzysta, kończy się potem błędem `invalid_dpop_proof` na zapisanym `jti`. Niczego nie unieważnia, a pierwsze żądanie zachowuje swoje tokeny. Jeśli przychodzi po wykorzystaniu kodu, jest ponownym użyciem opisanym wyżej.
+
+## Refresh tokeny \[#refresh-tokens]
+
+Gdy odświeżenie rotuje token, wydaje nowy refresh token i unieważnia stary, zgodnie z [OAuth 2.1 §4.3.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1#section-4.3.1). Ponowne użycie zrotowanego refresh tokenu jest traktowane jako atak powtórzeniowy (replay): refresh tokeny jego grantu są unieważniane, a wydane przez nie nieprzezroczyste tokeny dostępu są usuwane. Grant to wszystko, co powstało z jednej autoryzacji, niezależnie od tego, czy zapoczątkował ją kod autoryzacji, kod urządzenia czy żądanie CIBA. Pozostałe granty użytkownika z tym samym klientem nadal działają. Tokeny dostępu JWT pozostają ważne do wygaśnięcia. Przy [`revocableJwtAccessTokens`](#revoke-the-access-tokens-of-a-grant) tokeny dostępu JWT powtórzonego grantu również są unieważniane. Po powtórzeniu odświeżenie kończy się błędem `invalid_grant`, a klient musi rozpocząć nowe żądanie autoryzacji, aby dostać tokeny. Odświeżenie grantu powtórzonego tokenu, które w chwili powtórzenia wciąż wydaje tokeny, także kończy się błędem `invalid_grant`, a zapisane przez nie tokeny są usuwane. Wymaga to powtórzonego tokenu z [identyfikatorem grantu](#grant-revocation-entries).
+
+Refresh token bez identyfikatora grantu, na przykład zrotowany lub unieważniony przed aktualizacją do 1.8, nie może wskazać grantu. Jego powtórzenie usuwa każdy refresh token, który użytkownik ma dla tego klienta, tak jak przed 1.8, oraz powiązane z nimi nieprzezroczyste tokeny dostępu. Nie zatrzymuje odświeżenia, które wciąż wydaje na jego podstawie tokeny.
+
+Odświeżenie, które zawęża zakres tak, że wypada `offline_access`, nadal zwraca nowy refresh token, ale ten token nie ma `offline_access`. Jego późniejsze odświeżenie nie zwraca nowego refresh tokenu, więc klient zachowuje ten, który ma.
+
+Odświeżenie zachowuje `sid` sesji, która autoryzowała grant, dopóki ta sesja jest aktywna. Co się dzieje, gdy sesja wygasła lub została usunięta, zależy od `offline_access`:
+
+* Z `offline_access` odświeżenie nadal się udaje, a nowe tokeny dostępu i ID tokeny pomijają `sid`, aby introspekcja i UserInfo je przyjmowały. Odświeżenie, które usunęłoby `offline_access` przez węższy `scope` lub dozwolone zakresy zasobu, kończy się zamiast tego błędem `invalid_grant`, a przedstawiony refresh token nadal działa.
+* Bez `offline_access` refresh token kończy się razem ze swoją sesją. Odświeżenie kończy się błędem `invalid_grant`, a introspekcja zgłasza refresh token jako nieaktywny.
+
+Tokeny z grantów autoryzacji urządzenia i [CIBA](/docs/plugins/ciba) nie mają powiązanej sesji, więc żaden z tych przypadków ich nie dotyczy.
+
+Zostaw wartość domyślną, `0`, chyba że twoje klienty gubią odpowiedzi na odświeżenie. Aby klient mógł ponowić odświeżenie po utraconej odpowiedzi, ustaw `refreshTokenReuseInterval` na liczbę sekund. Ponowienie w tym oknie dostaje z powrotem tę samą odpowiedź, łącznie z zastępczym refresh tokenem. Nakładające się, trwające odświeżenia tego samego tokenu też dostają tę odpowiedź: duplikat czeka, aż pierwsze żądanie ją zapisze, najwyżej 5 sekund, i kończy się błędem `invalid_grant`, jeśli się nie pojawi. Ponowienie dostaje tę odpowiedź tylko wtedy, gdy używa tego samego klienta, zakresów, zasobów i klucza DPoP co pierwsze odświeżenie. Ponowienie, które się różni, ale poza tym jest prawidłowe, dostaje `invalid_grant`.
+
+W tym oknie ponowne użycie nie jest traktowane jako powtórzenie, a rodzina tokenów nigdy nie jest unieważniana. Skradziony zrotowany token, który przejdzie te sprawdzenia, dostaje więc zastępczy refresh token. Utrzymuj krótki interwał.
+
+```ts title="auth.ts"
+oauthProvider({
+  refreshTokenReuseInterval: 5, // 5 seconds
+})
+```
+
+Aby zmienić ciąg znaków wysyłany do klienta, ustaw `formatRefreshToken`. `encrypt` otrzymuje wygenerowany refresh token (zanim zostanie zahashowany do zapisu) oraz, jeśli istnieje, identyfikator sesji. Zwraca ciąg wysyłany do klienta, zanim dostawca doda `prefix.refreshToken`. `decrypt` otrzymuje ciąg, który klient odsyła, bez prefiksu `prefix.refreshToken`. Musi zwrócić obiekt z `token`, który otrzymał `encrypt`, i opcjonalnie `sessionId`.
+
+Gdy wartość nie jest refresh tokenem, `decrypt` powinna rzucić `APIError` ze statusem 400. Błąd z `jose`, taki jak ten, który rzuca `compactDecrypt`, liczy się tak samo, gdy twoja aplikacja i dostawca rozwiązują tę samą kopię `jose`. Jeśli rozwiązują różne kopie, przechwyć błąd i rzuć `APIError` ze statusem 400.
+
+Gdy `decrypt` rzuci którykolwiek z tych błędów, dostawca traktuje wartość jako niebędącą refresh tokenem. Odświeżenie z tą wartością kończy się błędem `invalid_grant`. Unieważnianie i introspekcja sprawdzają dalej pozostałe typy tokenów. Każdy inny błąd kończy żądanie błędem serwera. Dotyczy to też błędu zestawu kluczy z `jose` (`JWKSTimeout`, `JWKSInvalid` lub `JWKSMultipleMatchingKeys`), który oznacza, że `decrypt` nie mogła się wykonać, a nie że wartość nie jest refresh tokenem. Unieważnianie i introspekcja mogą też przekazywać do `decrypt` tokeny dostępu.
+
+Pierwszy przykład poniżej nie rzuca błędów. Gdy `decrypt` nie rozpoznaje wartości, zwraca `{ token: value }`. Refresh token wysłany do klienta bez formatowania nadal działa, na przykład wydany przed ustawieniem `formatRefreshToken` albo wydany bez identyfikatora sesji. Dla każdej innej wartości dostawca nie znajduje refresh tokenu. Wynik jest taki sam, jak gdy `decrypt` rzuca błąd.
+
+```ts title="auth.ts"
+oauthProvider({
+  formatRefreshToken: {
+    encrypt: (token, sessionId) => (sessionId ? `1.${token}.${sessionId}` : token),
+    decrypt: (value) => {
+      const [version, token, sessionId] = value.split(".");
+      return version === "1" && token && sessionId ? { token, sessionId } : { token: value };
+    },
+  },
+})
+```
+
+Aby zaszyfrować refresh token jako JWE:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { base64url, CompactEncrypt, compactDecrypt } from "jose";
+import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+
+// A random 256-bit key kept in your secret store, base64url-encoded.
+// Generate one with `openssl rand -base64 32 | tr '+/' '-_' | tr -d '='`.
+const key = base64url.decode(process.env.REFRESH_TOKEN_KEY!);
+const alg = "A256KW";
+const enc = "A256GCM";
+
+const auth = entroAuth({
+  plugins: [
+    oauthProvider({
+      formatRefreshToken: {
+        encrypt: async (token, sessionId) => {
+          const value = JSON.stringify({ sessionId, token });
+          return new CompactEncrypt(new TextEncoder().encode(value))
+            .setProtectedHeader({ alg, enc })
+            .encrypt(key);
+        },
+        decrypt: async (token) => {
+          const { plaintext } = await compactDecrypt(token, key);
+          return JSON.parse(new TextDecoder().decode(plaintext));
+        },
+      },
+    }),
+  ],
+});
+```
+
+## PKCE \[#pkce]
+
+PKCE ([RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636#section-1)) jest **wymagane** w każdym przepływie kodu autoryzacji i akceptowana jest tylko metoda `S256`. Aby klient poufny utworzony przez administratora mógł pominąć PKCE, ustaw na nim `require_pkce: false`. Taki klient nie ma wtedy żadnej ochrony przed przechwyconymi lub wstrzykniętymi kodami autoryzacji poza swoim sekretem i `state` ([RFC 9700 §2.1.1](https://datatracker.ietf.org/doc/html/rfc9700#section-2.1.1)). Klienty publiczne nie mogą z tego zrezygnować. Dla dynamicznie rejestrowanych klientów poufnych ustaw wartość domyślną przez `clientRegistrationRequirePKCE`.
+
+```ts title="admin-create-client.ts"
+await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    redirect_uris: ["https://app.example.com/callback"],
+    token_endpoint_auth_method: "client_secret_post",
+    require_pkce: false, // [!code highlight]
+  },
+})
+```
+
+Klient bez PKCE, który prosi o `offline_access`, musi wysłać zarówno `openid`, jak i `nonce`. Zostaw PKCE włączone, chyba że starszy klient nie potrafi go wysłać, jak zaleca [OAuth 2.1 §7.5.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1#section-7.5.1).
+
+## DPoP \[#dpop]
+
+DPoP uniemożliwia każdemu, kto nie ma klucza prywatnego klienta, ponowne użycie wyciekniętego tokenu dostępu, o ile twoje API weryfikuje dowód. Token powiązany z DPoP działa tylko razem z dowodem podpisanym tym kluczem.
+
+Klient dostaje tokeny powiązane z DPoP ([RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449#section-4)) w każdym z tych przypadków:
+
+* Zarejestrował się z `dpop_bound_access_tokens: true` ([§5.2](https://datatracker.ietf.org/doc/html/rfc9449#section-5.2)).
+* Wysyła `dpop_jkt` w żądaniu autoryzacji.
+* Prosi o zasób z `dpopBoundAccessTokensRequired: true`.
+* Wysyła dowód `DPoP` razem z żądaniem tokenu.
+
+Endpoint tokenu wymaga wtedy dowodu DPoP ([§5](https://datatracker.ietf.org/doc/html/rfc9449#section-5)) i zwraca `token_type: "DPoP"`. Odświeżenie wymaga dowodu z tego samego klucza. Tak samo [wymiana tokenu](#exchange-dpop-bound-tokens) własnego tokenu klienta. Token dostępu JWT niesie odcisk (thumbprint) klucza w `cnf.jkt`. Klient wywołuje twoje API z `Authorization: DPoP <access_token>` i dowodem `DPoP`, który zawiera hash tokenu dostępu, `ath` ([§7](https://datatracker.ietf.org/doc/html/rfc9449#section-7)).
+
+```ts title="auth.ts"
+oauthProvider({
+  dpop: {
+    proofMaxAgeSeconds: 300, // 5 minutes, in seconds (the default)
+    signingAlgorithms: ["ES256", "EdDSA"],
+  },
+})
+```
+
+<Callout type="warn">
+  Ustaw `baseURL` na publiczny adres URL, który wywołują klienty. W przeciwnym razie dowody nie przejdą weryfikacji za proxy, które przepisuje host, ponieważ oczekiwane `htu` pochodzi z `baseURL`, a nie z hosta żądania.
+</Callout>
+
+Aby weryfikować tokeny powiązane z DPoP w swoim API, zobacz [Zabezpiecz swoje API](/docs/plugins/oauth-provider/resource-server#verify-access-tokens).
+
+### Wysyłanie żądań DPoP z klienta \[#send-dpop-requests-from-a-client]
+
+`@entro314labs/entro-auth/oauth2/dpop-client` podpisuje dowody i obsługuje nonce w aplikacji klienckiej, takiej jak aplikacja jednostronicowa, aplikacja natywna, CLI lub klient MCP. Używa wyłącznie standardowych API Web Crypto i Fetch, które udostępniają przeglądarki, Node.js, Bun, Deno i Cloudflare Workers, więc nie dodaje kodu serwerowego do paczki klienta. Ten sam moduł jest też dostępny jako `@entro314labs/entro-auth-core/oauth2/dpop-client`.
+
+Utwórz parę kluczy raz, a potem wysyłaj żądania tokenu i żądania do API przez `createDpopFetch`:
+
+```ts title="dpop.ts"
+import {
+  createDpopFetch,
+  generateDpopKeyPair,
+} from "@entro314labs/entro-auth/oauth2/dpop-client";
+
+const keyPair = await generateDpopKeyPair();
+const dpopFetch = createDpopFetch({ keyPair });
+
+const tokenResponse = await dpopFetch("https://auth.example.com/api/auth/oauth2/token", {
+  method: "POST",
+  body: new URLSearchParams({
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: "https://app.example.com/callback",
+    client_id: "my-client",
+    code_verifier: codeVerifier,
+  }),
+});
+const { access_token } = await tokenResponse.json();
+
+const items = await dpopFetch("https://api.example.com/items", {
+  headers: { Authorization: `DPoP ${access_token}` },
+});
+```
+
+`createDpopFetch` działa jak `fetch` i przy każdym żądaniu:
+
+* Podpisuje nowy dowód dla metody i adresu URL żądania i wysyła go w nagłówku `DPoP`.
+* Dodaje hash tokenu dostępu, `ath`, gdy żądanie ma nagłówek `Authorization: DPoP`.
+* Dołącza najnowszy nonce z originu żądania. Nonce są przechowywane osobno dla każdego originu, więc serwer autoryzacji i API na różnych originach nigdy nie nadpisują sobie nawzajem nonce.
+* Ponawia żądanie raz, gdy serwer odpowie `use_dpop_nonce` z nowym nonce. Każda inna odpowiedź, łącznie z drugim `use_dpop_nonce`, wraca bez zmian.
+* Wysyła strumieniowaną treść tylko raz, więc duży upload nigdy nie jest trzymany w pamięci na potrzeby ponowienia. Dotyczy to treści `ReadableStream` oraz `Request`, którego treści nie zastępujesz w drugim argumencie. Nonce z odpowiedzi nadal obowiązuje przy następnym żądaniu. Aby dostać ponowienie, przekaż treść jako ciąg znaków, `URLSearchParams`, `FormData` lub `Blob`.
+* Podpisuje każdy dowód dla originu i ścieżki, o które prosi. Jeśli endpoint DPoP przekierowuje na inny origin lub inną ścieżkę, cel odrzuca dowód, więc nie umieszczaj endpointów DPoP za takimi przekierowaniami.
+
+Przy przekierowaniu na inny origin `fetch` pomija nagłówek `Authorization`, ale nadal wysyła nagłówek `DPoP`, więc drugi origin dostaje dowód bez tokenu dostępu. Aby samodzielnie decydować, czy podążać za przekierowaniem, przekaż `redirect: "manual"` na serwerze, gdzie odpowiedź udostępnia nagłówek `Location`. Przeglądarki ukrywają cel ręcznego przekierowania.
+
+`generateDpopKeyPair` tworzy klucz ES256, którego części prywatnej nie można wyeksportować. Tokeny wydane dla klucza działają tylko z tym kluczem, więc przechowuj parę kluczy tak długo, jak przechowujesz tokeny. W przeglądarce zapisz `CryptoKeyPair` w IndexedDB, które zachowuje klucz nieeksportowalny. Aby użyć innego algorytmu, przekaż parę kluczy z `crypto.subtle.generateKey` dla algorytmu, który Entro Auth domyślnie akceptuje: ECDSA P-256 (`ES256`) lub P-521 (`ES512`), Ed25519 (`EdDSA`) albo klucz RSA z SHA-256 i dopełnieniem PKCS #1 v1.5 (`RS256`) lub PSS (`PS256`). Jej klucz publiczny musi być eksportowalny, a domyślnie jest.
+
+Aby powiązać kod autoryzacji z kluczem przed żądaniem tokenu, wyślij odcisk (thumbprint) klucza jako `dpop_jkt` w żądaniu autoryzacji ([§10](https://datatracker.ietf.org/doc/html/rfc9449#section-10)):
+
+```ts
+import { deriveDpopKeyJkt } from "@entro314labs/entro-auth/oauth2/dpop-client";
+
+authorizationUrl.searchParams.set("dpop_jkt", await deriveDpopKeyJkt(keyPair));
+```
+
+Aby wysyłać żądania po swojemu, użyj elementów składowych, z których korzysta `createDpopFetch`:
+
+* `await createDpopProof({ keyPair, method, url, accessToken, nonce })` zwraca dowód dla nagłówka `DPoP`.
+* `await isDpopNonceChallenge(response)` mówi, czy odpowiedź prosi o ponowienie z nonce z jej nagłówka `DPoP-Nonce`.
+* `createDpopNonceCache()` przechowuje najnowszy nonce dla każdego originu. Aby przechowywać nonce gdzie indziej, na przykład w IndexedDB, przekaż własny obiekt `{ get, set }` jako `nonceCache`.
+
+Aby wysyłać żądania inną implementacją fetch, przekaż ją jako `fetch`. `createDpopFetch` wywołuje ją jako zwykłą funkcję, więc najpierw powiąż metodę, na przykład `env.SERVICE.fetch.bind(env.SERVICE)` dla powiązania usługi (service binding) Cloudflare.
+
+### Nonce dostarczane przez serwer \[#server-provided-nonces]
+
+Dowód DPoP niesie czas swojego utworzenia, `iat`, ale ten czas wybiera klient. Klient, który ma klucz, może podpisać dowody na przyszłość i skopiować je na maszynę, która klucza nie ma ([RFC 9449 §11.2](https://datatracker.ietf.org/doc/html/rfc9449#section-11.2)). Nonce dostarczany przez serwer temu zapobiega. Każdy dowód musi nieść świeżą wartość, którą może utworzyć tylko serwer.
+
+Aby wymagać nonce, ustaw `dpop.nonce.required`:
+
+```ts title="auth.ts"
+oauthProvider({
+  dpop: {
+    nonce: {
+      required: true,
+      expiresIn: 300, // 5 minutes, in seconds (the default)
+    },
+  },
+})
+```
+
+Endpoint tokenu i endpoint UserInfo wymagają wtedy nonce w każdym dowodzie DPoP:
+
+1. Klient wysyła dowód bez nonce albo z nonce, który wygasł.
+2. Endpoint odrzuca go z błędem `use_dpop_nonce` i wysyła świeży nonce w nagłówku odpowiedzi `DPoP-Nonce`. Endpoint tokenu odpowiada kodem 400 ([§8](https://datatracker.ietf.org/doc/html/rfc9449#section-8)). Endpoint UserInfo odpowiada kodem 401 i wyzwaniem `WWW-Authenticate: DPoP error="use_dpop_nonce"` ([§9](https://datatracker.ietf.org/doc/html/rfc9449#section-9)).
+3. Klient podpisuje nowy dowód zawierający nonce i ponawia żądanie.
+
+Endpoint tokenu sprawdza nonce, zanim wykorzysta kod autoryzacji, kod urządzenia lub refresh token. Ponowienie może więc nadal wykorzystać ten sam kod. Endpoint mierzy świeżość nonce według chwili nadejścia żądania. Nonce, który wygaśnie w trakcie obsługi grantu, nie powoduje niepowodzenia żądania.
+
+Każda udana odpowiedź DPoP niesie następny nonce w `DPoP-Nonce` ([§8.2](https://datatracker.ietf.org/doc/html/rfc9449#section-8.2)). Klient, który przechowuje najnowszą wartość, rzadko potrzebuje ponowienia. Odpowiedzi niosące nonce mają te nagłówki:
+
+* `Cache-Control: no-store`, aby pamięć podręczna nie mogła wydać nonce, który wygasł.
+* `DPoP-Nonce` w `Access-Control-Expose-Headers`, aby klienty przeglądarkowe mogły go odczytać. Wyzwanie UserInfo wymienia też `WWW-Authenticate`, którego klient przeglądarkowy potrzebuje, aby zobaczyć, że musi ponowić żądanie.
+
+Nie dotyczy to żądań bez dowodu `DPoP`.
+
+Nonce nie są zapisywane. Każdy nonce zawiera czas wydania i podpis z kluczem wyprowadzonym z twojego `secret` auth. Każda instancja z tym samym sekretem akceptuje nonce wydany przez inną instancję. Rotacja sekretu unieważnia wydane nonce, a każdy klient odzyskuje działanie jednym ponowieniem. Metadane discovery się nie zmieniają, ponieważ RFC 9449 nie definiuje metadanych dla nonce. Klient dowiaduje się, że nonce są wymagane, z pierwszej odpowiedzi `use_dpop_nonce`.
+
+<Callout>
+  [OpenID4VC High Assurance Interoperability Profile 1.0](https://openid.net/specs/openid4vc-high-assurance-interoperability-profile-1_0.html#section-4) wymaga DPoP i wymaga, aby portfele (wallets) obsługiwały `DPoP-Nonce` z serwera autoryzacji i od wystawcy poświadczeń (credential issuer). Aby wydawać nonce z endpointu wtyczki na serwerze auth, zobacz [Nonce na własnych endpointach](#nonces-on-your-own-endpoints). Dla API, które weryfikuje tokeny dostępu, zobacz [Wymaganie nonce DPoP](/docs/plugins/oauth-provider/resource-server#require-dpop-nonces).
+</Callout>
+
+#### Nonce na własnych endpointach \[#nonces-on-your-own-endpoints]
+
+Endpoint wtyczki na serwerze auth może weryfikować dowody DPoP według tych samych zasad co endpoint tokenu, łącznie z nonce. Wywołaj `verifyDpopProof` w API dostawcy:
+
+```ts title="dpop-plugin.ts"
+import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
+import { createAuthEndpoint } from "@entro314labs/entro-auth/api";
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth/types";
+
+export const dpopBinding = () =>
+  ({
+    id: "dpop-binding",
+    endpoints: {
+      bindKey: createAuthEndpoint(
+        "/dpop/bind",
+        { method: "POST" },
+        async (ctx) => {
+          const provider = getOAuthProviderApi(
+            ctx,
+            ctx.context.getPlugin("oauth-provider")!.options,
+          );
+          const proof = await provider.verifyDpopProof({ required: true });
+          // proof.jkt is the thumbprint of the key the client proved.
+          return ctx.json({ jkt: proof.jkt });
+        },
+      ),
+    },
+  }) satisfies EntroAuthPlugin;
+```
+
+`verifyDpopProof` sprawdza dowód względem twoich ustawień `dpop` i zapisuje jego `jti`, więc dowodu nie można użyć ponownie. Bez `required: true` zwraca `undefined`, gdy żądanie nie ma dowodu. Gdy `dpop.nonce.required` jest włączone:
+
+* Dowód bez aktualnego nonce kończy się błędem 400 `use_dpop_nonce` i świeżym `DPoP-Nonce`.
+* Zweryfikowany dowód ustawia w odpowiedzi następny nonce klienta.
+
+Wywołaj ją, zanim twój endpoint wykorzysta jednorazowe poświadczenie, takie jak kod. Ponowienie klienta z nonce może go wtedy nadal wykorzystać. Gdy wywołujesz `issueTokens` lub `resolveConfirmation` bez `confirmation`, pozwól tej metodzie zweryfikować dowód. Dwukrotna weryfikacja odrzuca jego `jti` jako użyty ponownie. Przekazane `confirmation` zastępuje dowód w tych metodach. Dowód wysłany przez `auth.api` nie przechodzi weryfikacji, ponieważ nie ma metody HTTP, z którą można porównać `htm`.
+
+Endpoint, który tylko wydaje nonce, taki jak Nonce Endpoint wystawcy poświadczeń, wywołuje `provider.issueDpopNonce()`. Ustawia ona nonce tylko wtedy, gdy `dpop.nonce.required` jest włączone. W przeciwnym razie zwraca `undefined` i nie ustawia nagłówka.
+
+Endpoint wtyczki lub hook before, który zapisuje stan przed weryfikacją dowodu, najpierw wywołuje `provider.challengeDpopNonce()`. Gdy dowodowi brakuje aktualnego nonce, wysyła ona wyzwanie nonce endpointu tokenu, czyli błąd 400 `use_dpop_nonce` ze świeżym `DPoP-Nonce`. Ponowienie klienta zastaje wtedy stan nietknięty. Nic nie robi, gdy `dpop.nonce.required` jest wyłączone albo żądanie nie ma nagłówka `DPoP`.
+
+```ts title="dpop-hook.ts"
+import { getOAuthProviderApi } from "@entro314labs/entro-auth-oauth-provider";
+import { createAuthMiddleware } from "@entro314labs/entro-auth/api";
+
+export const before = createAuthMiddleware(async (ctx) => {
+  if (ctx.path !== "/oauth2/token") return;
+  await getOAuthProviderApi(
+    ctx,
+    ctx.context.getPlugin("oauth-provider")!.options,
+  ).challengeDpopNonce();
+  // Stage state here. The token endpoint verifies the proof afterwards.
+});
+```
+
+`challengeDpopNonce` sprawdza tylko `nonce` dowodu. Nie weryfikuje podpisu, `htm` ani `htu` i nie zapisuje `jti`. Żądanie nadal musi zweryfikować dowód, zanim mu zaufasz. `verifyDpopProof` zawsze go weryfikuje. `issueTokens` i `resolveConfirmation` weryfikują go tylko wtedy, gdy nie przekazano `confirmation` z uwierzytelnienia klienta, ponieważ `confirmation` zastępuje dowód. W obrębie jednego żądania ta weryfikacja mierzy świeżość nonce w tej samej chwili co wyzwanie, więc nonce, który przeszedł wyzwanie, nie może wygasnąć przed weryfikacją dowodu.
+
+### Wiązanie kolejnych żądań z kluczem DPoP \[#bind-later-requests-to-a-dpop-key]
+
+Niektóre endpointy wtyczek potrzebują kilku żądań, aby zakończyć działanie, na przykład logowanie, które zwraca uchwyt sesji odsyłany przez klienta w następnym żądaniu. Każdy, kto zdobędzie uchwyt, mógłby kontynuować przepływ. Aby temu zapobiec, wymagaj, by każde kolejne żądanie niosło dowód z klucza, który przepływ rozpoczął. Zapisz `jkt` zwrócone przez `verifyDpopProof` przy pierwszym żądaniu i przekazuj je jako `expectedJkt` przy każdym następnym:
+
+```ts
+// First request: store proof.jkt with the handle you return.
+const proof = await provider.verifyDpopProof({ required: true });
+
+// Later request: require a proof signed with the same key.
+await provider.verifyDpopProof({ expectedJkt: pending.dpopJkt });
+```
+
+Z `expectedJkt` żądanie musi nieść dowód podpisany tym kluczem, nawet bez `required: true`. Brak dowodu albo dowód podpisany innym kluczem kończy się błędem `invalid_dpop_proof`. Przy `dpop.nonce.required` dowód z oczekiwanego klucza bez aktualnego nonce dostaje `use_dpop_nonce`, więc klient może ponowić żądanie. Gdy `expectedJkt` ma wartość `undefined`, wywołanie zachowuje się tak, jakby go nie przekazano.
+
+W żądaniu, które wydaje kod przez [`issueAuthorizationCode`](/docs/plugins/oauth-provider/sign-in-flow#issue-codes-from-your-own-endpoint), ustaw `dpop_jkt` w `query` na zapisany klucz. Metoda sprawdza dowód w żądaniu względem tego klucza. Jeśli twój endpoint wywołał już `verifyDpopProof` w tym żądaniu, metoda używa tego wyniku zamiast ponownie weryfikować dowód. Zweryfikowany klucz wiąże kod, a `dpop_jkt` w `query` musi do niego pasować. Żądanie bez dowodu nadal dostaje kod powiązany z zapisanym kluczem, więc wykorzystać go może tylko żądanie tokenu z dowodem z tego klucza.
+
+## Odmowa wydania tokenów \[#refuse-token-issuance]
+
+Niektóre wdrożenia muszą odmawiać tokenów dla grantu, który poza tym jest prawidłowy, na przykład gdy logowanie użytkownika nie spełnia wymaganego poziomu pewności (assurance level) albo nie przechodzi sprawdzenie urządzenia. Aby odmówić wydania, ustaw `beforeTokenIssuance`. Dostawca wywołuje tę funkcję raz dla każdego żądania tokenu, przy każdym grancie: kodzie autoryzacji, refresh tokenie, client credentials i każdym grancie rozszerzającym, który wywołuje `issueTokens`, takim jak granty kodu urządzenia, CIBA i wymiany tokenów. Żądanie odświeżenia powtórzone w oknie `refreshTokenReuseInterval` dostaje ponownie wcześniejszą odpowiedź, bez nowego wywołania.
+
+Aby żądanie mogło kontynuować, po prostu zakończ funkcję. Aby mu odmówić, rzuć `APIError` z błędem OAuth. Endpoint tokenu zwraca ten błąd bez zmian i nie zapisuje żadnego tokenu:
+
+```ts title="auth.ts"
+import { APIError } from "@entro314labs/entro-auth/api";
+
+oauthProvider({
+  beforeTokenIssuance: ({ user, acr, scopes }) => {
+    if (user && scopes.includes("payments") && acr !== "urn:example:loa:2") {
+      throw new APIError("BAD_REQUEST", {
+        error: "invalid_grant",
+        error_description: "this scope requires a stronger sign-in",
+      });
+    }
+  },
+})
+```
+
+Używaj `invalid_grant` ([RFC 6749 §5.2](https://datatracker.ietf.org/doc/html/rfc6749#section-5.2)), chyba że grant definiuje lepszy błąd. Klienty kodu autoryzacji i refresh tokenu zwykle potrzebują nowej autoryzacji po `invalid_grant`. Inne granty mają własne sposoby odzyskiwania. Grant CIBA definiuje też `access_denied` ([CIBA Core §11](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#rfc.section.11)), który mówi klientowi, że użytkownik odrzucił żądanie.
+
+Callback otrzymuje wydanie jako jeden obiekt:
+
+* `grantType`, `client` i `user`. `user` jest niezdefiniowany dla client credentials.
+* `scopes` i `resources`: to, co będą nieść tokeny, po zawężeniu przez zasoby.
+* `referenceId`, `sessionId`, `authTime`, `acr` i `amr` z grantu.
+* `act` dla wydania delegowanego oraz `authorizationDetails`, które niesie to wydanie.
+* `confirmation`: klucz, z którym tokeny zostaną powiązane, na przykład `{ jkt }` dla DPoP. Niezdefiniowany dla tokenów bearer.
+* [`grantId`](#per-authorization-grant-id).
+* `verificationValue`: dla grantu kodu autoryzacji zapisane żądanie autoryzacji, łącznie z własnymi parametrami w `query`.
+* `grantRequest`: zapisane żądanie, które wykorzystuje grant rozszerzający, na przykład zatwierdzony kod urządzenia. Jego kształt zależy od grantu.
+* `ctx`: kontekst endpointu żądania tokenu. `ctx.request` jest niezdefiniowany, gdy twój serwer wywołuje endpoint tokenu przez `auth.api`.
+
+Każdy callback dostaje własną kopię każdej wartości oprócz `ctx`, `client` i `user`. Zmiana kopii nie zmienia ani tokenów, ani tego, co otrzyma późniejszy callback. `ctx`, `client` i `user` to własne obiekty dostawcy, więc je odczytuj, ale ich nie zmieniaj.
+
+Callback działa po tym, jak dostawca zweryfikuje grant i ustali powiązanie DPoP, a przed jakimkolwiek callbackiem claimów wywoływanym przy wydaniu, [`customTokenResponseFields`](#custom-token-response-fields) czy zapisem tokenu. Odmowa ma więc takie skutki:
+
+* Kod autoryzacji jest już zużyty, więc klient musi rozpocząć nową autoryzację.
+* Kod urządzenia lub żądanie CIBA zostaje zużyte dopiero wtedy, gdy callback zaakceptuje żądanie, więc odmowa pozostawia je zatwierdzone, a klient może ponownie odpytywać. Błąd rzucony po akceptacji przez callback, na przykład przez późniejszy callback claimów, może zużyć żądanie, a wtedy klient musi zacząć od nowa.
+  * Klient przepływu urządzenia przestaje odpytywać po każdym błędzie innym niż `authorization_pending` lub `slow_down` ([RFC 8628 §3.5](https://datatracker.ietf.org/doc/html/rfc8628#section-3.5)), więc zatwierdzone żądanie wygasa wtedy nieużyte.
+  * Klient CIBA traktuje `invalid_request`, `access_denied`, `expired_token` i `invalid_grant` jako ostateczne i nie może wysyłać kolejnych żądań dla tego samego `auth_req_id` ([CIBA Core §11](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#rfc.section.11)). Może ponowić żądanie po odpowiedzi `503` z nagłówkiem `Retry-After` ([CIBA Core §10.1](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#rfc.section.10.1)). Odmowa w `beforeTokenIssuance`, która rzuca taką odpowiedź, zachowuje możliwość wykorzystania żądania. `503` rzucone przez późniejszy callback claimów lub odpowiedzi tego nie robi, ponieważ żądanie jest już zużyte.
+* Odrzucone odświeżenie nie rotuje refresh tokenu, więc klient może przedstawić go ponownie.
+* Zweryfikowany dowód DPoP wysłany z żądaniem jest już zużyty, więc ponowienie wymaga nowego dowodu. Gdy uwierzytelnienie klienta dostarcza `confirmation`, zastępuje ono dowód z żądania, a ten dowód nie zostaje zużyty.
+
+Rozszerzenie dostawcy może dodać to samo sprawdzenie własnym `beforeTokenIssuance`. Callback każdego rozszerzenia działa w kolejności rejestracji, a potem callback z opcji. Pierwszy, który rzuci błąd, odmawia wydania. [Wymiana tokenów](#add-your-own-policy) najpierw uruchamia `allowExchange`.
+
+## Własne claimy \[#custom-claims]
+
+Aby dodawać claimy do tokenów dostępu, ustaw `customAccessTokenClaims`. Otrzymuje `user`, `scopes`, `referenceId`, `resources`, `metadata` klienta i [`grantId`](#per-authorization-grant-id), gdy wydanie go ma. Zwraca obiekt z claimami do dodania. Używaj nazw claimów z przestrzenią nazw, a claimy, które dostawca już ustawia, znajdziesz w [RFC 9068 §2.2](https://datatracker.ietf.org/doc/html/rfc9068#section-2.2). Aby zablokować wydanie tokenu, na przykład gdy użytkownik opuścił organizację, użyj [`beforeTokenIssuance`](#refuse-token-issuance) zamiast rzucać tutaj błąd. Dla nieprzezroczystego tokenu dostępu ten callback działa przy introspekcji, a nie przy wydaniu.
+
+```ts title="auth.ts"
+oauthProvider({
+  customAccessTokenClaims: ({ user, scopes, referenceId, resources }) => ({
+    "https://example.com/org": referenceId,
+    "https://example.com/roles": ["editor"],
+  }),
+})
+```
+
+Claimy ID tokenu i UserInfo opisuje sekcja [OpenID Connect](/docs/plugins/oauth-provider/openid-connect#id-token-claims).
+
+### Claimy tokenu dostępu zależne od klienta \[#client-specific-access-token-claims]
+
+`customAccessTokenClaims` otrzymuje tylko `metadata` klienta. Aby oprzeć claim na pełnym rekordzie klienta, dodaj kontrybutora `extensions[].claims.accessToken`. Otrzymuje on pełny rekord `client`, `user`, `scopes`, `referenceId`, `resources`, `grantId` i `metadata` klienta. Gdy tworzony jest token dostępu JWT, otrzymuje też `grantType`, a dla grantu opartego na sesji `sessionId`. Zwraca obiekt z claimami do dodania:
+
+```ts title="auth.ts"
+oauthProvider({
+  extensions: [{
+    claims: {
+      accessToken: ({ client }) =>
+        client.referenceId ? { "https://example.com/org": client.referenceId } : {},
+    },
+  }],
+})
+```
+
+`client.referenceId` to właściciel klienta ustawiony przez [`clientReference`](/docs/plugins/oauth-provider/clients#organizations). Różni się od `referenceId` najwyższego poziomu, które jest referencją zgody z `postLogin.consentReferenceId`. Introspekcja tokenu nieprzezroczystego ponownie uruchamia kontrybutorów bez `grantType` i `sessionId`, więc opieraj claim na kliencie, zakresach i zasobach. Gdy nazwy się pokrywają, zobacz [Pierwszeństwo claimów](/docs/plugins/oauth-provider/reference#claim-precedence).
+
+JWT zachowuje swoje claimy do wygaśnięcia. Claim organizacji nie dowodzi, że klient jest nadal włączony. Jeśli twój serwer zasobów musi natychmiast reagować na wyłączenie klienta, powinien wykonywać introspekcję tokenu. Introspekcja zgłasza tokeny wyłączonych klientów jako nieaktywne.
+
+### Claim referencji zgody \[#consent-reference-claim]
+
+Gdy `postLogin.consentReferenceId` zwraca referencję zgody, `customAccessTokenClaims` otrzymuje ją jako `referenceId`. Dostawca umieszcza ją też w tokenie dostępu jako claim `reference_id`, a introspekcja zwraca ją dla nieprzezroczystych tokenów dostępu i refresh tokenów. Ten claim należy do dostawcy, więc kontrybutor claimów nie może go ustawić ani nadpisać.
+
+[Wymiana tokenów](#keep-the-organization-the-user-approved) używa tego claimu, aby zachować referencję w wymienionych tokenach. Serwery zasobów też mogą go odczytywać, ale claim wyprowadzony w `customAccessTokenClaims` zachowuje twoją własną nazwę i kształt.
+
+### Identyfikator grantu dla każdej autoryzacji \[#per-authorization-grant-id]
+
+Użytkownik, który dwukrotnie loguje się do tego samego klienta w ramach jednej zapisanej zgody, za każdym razem dostaje to samo `referenceId`. Aby przechowywać stan dla jednej autoryzacji, na przykład dane, które udostępniasz tylko raz, użyj zamiast tego klucza `grantId`. Otrzymuje go każdy callback claimów i `customTokenResponseFields`.
+
+`grantId` identyfikuje jedną autoryzację:
+
+* Każdy kod autoryzacji dostaje własny `grantId`, więc dwa logowania w ramach jednej zgody dostają różne wartości.
+* Odświeżenie zachowuje `grantId` autoryzacji, z której pochodzi, przez wszystkie rotacje.
+* Każdy inny grant, który wydaje refresh token, na przykład kod urządzenia z `offline_access`, rozpoczyna nowy `grantId`.
+* Wydanie bez kodu autoryzacji i bez refresh tokenu, na przykład client credentials, nie ma go wcale. Callbacki otrzymują wtedy `undefined`.
+
+```ts title="auth.ts"
+oauthProvider({
+  customAccessTokenClaims: async ({ grantId }) => {
+    const release = grantId ? await findIdentityRelease(grantId) : null; // your own lookup
+    return release ? { "https://example.com/verified": release.level } : {};
+  },
+})
+```
+
+Introspekcja nieprzezroczystego tokenu dostępu przekazuje ten sam `grantId` co wydanie, więc ponownie wyprowadzone claimy się zgadzają. Token dostępu JWT niesie tę wartość jako claim `grant_id` tylko przy włączonym `revocableJwtAccessTokens`. Bez tej opcji UserInfo nie potrafi ustalić, z którego grantu pochodzi token dostępu JWT, a `customUserInfoClaims` nie otrzymuje dla niego `grantId`.
+
+### Własne pola odpowiedzi tokenu \[#custom-token-response-fields]
+
+Aby dodać pola do odpowiedzi JSON endpointu tokenu, ustaw `customTokenResponseFields`. Otrzymuje `grantType`, `user`, `scopes`, `metadata` klienta i [`grantId`](#per-authorization-grant-id), gdy wydanie go ma. Dla grantu `authorization_code` otrzymuje też `verificationValue`, które zawiera pierwotne żądanie autoryzacji (`query`), `referenceId` zgody i `sessionId`. Dla kodu wydanego przez endpoint wtyczki `verificationValue` zawiera też [`serverContext`](/docs/plugins/oauth-provider/sign-in-flow#carry-your-own-state-to-the-token-request) tego endpointu. Zwraca obiekt z polami do dodania. Pola trafiają do odpowiedzi, a nie do samego tokenu. Dostawca zastępuje pola standardowe, takie jak `access_token` i `scope`, własnymi wartościami. `issued_token_type` i `authorization_details` też są zastrzeżone, ale ta opcja ich nie usuwa, więc ich nie zwracaj. Zobacz [Pola odpowiedzi tokenu](/docs/plugins/oauth-provider/reference#token-response-fields). Działa po [`beforeTokenIssuance`](#refuse-token-issuance) i przed utworzeniem jakiegokolwiek tokenu. Rozszerzenie dostawcy może dodawać pola własnym [`tokenResponseFields`](/docs/plugins/oauth-provider/reference#provider-extensions), a ta opcja nadpisuje pole dodane przez rozszerzenie.
+
+```ts title="auth.ts"
+oauthProvider({
+  customTokenResponseFields: ({ grantType, verificationValue }) =>
+    grantType === "authorization_code" && verificationValue?.referenceId
+      ? { tenant_id: verificationValue.referenceId }
+      : {},
+})
+```
+
+## Unieważnianie \[#revocation]
+
+`POST /oauth2/revoke` implementuje [RFC 7009 §2.1](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1). Stosuje te zasady dotyczące żądań:
+
+* Parametr wysłany więcej niż raz zwraca 400 `invalid_request`. Pusta wartość liczy się jako pominięta.
+* Nieznany, wygasły lub już unieważniony token zwraca 200 zamiast błędu ([RFC 7009 §2.2](https://datatracker.ietf.org/doc/html/rfc7009#section-2.2)).
+* `token_type_hint` ustala tylko, który typ tokenu jest sprawdzany najpierw. Token wysłany z błędną wskazówką i tak zostaje unieważniony.
+
+Klient może unieważniać tylko tokeny wydane jemu ([RFC 7009 §2.1](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1)):
+
+* Klient poufny, który wyśle token innego klienta, dostaje 400 `invalid_request`.
+* Klient publiczny dostaje 200, a token pozostaje ważny, więc klient publiczny nie może użyć endpointu do sprawdzania, czy token istnieje.
+
+To, co robi endpoint, zależy od tokenu:
+
+* **Nieprzezroczysty token dostępu**: zostaje usunięty. Refresh tokeny z tego samego grantu pozostają ważne.
+* **Refresh token**: zostaje oznaczony jako unieważniony, więc nie może już wydawać tokenów. Odświeżenie tego samego grantu, które wciąż wydaje tokeny, kończy się błędem `invalid_grant`. Nieprzezroczyste tokeny dostępu jego grantu są usuwane, łącznie z wydanymi przed wcześniejszymi rotacjami ([RFC 7009 §2.1](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1)). Nieprzezroczysty token dostępu wydany, zanim twoje wdrożenie zaczęło zapisywać identyfikatory grantów, jest usuwany tylko razem z refresh tokenem, który go wydał. Tokeny dostępu JWT z tego samego grantu są unieważniane tylko przy [`revocableJwtAccessTokens`](#revoke-jwt-access-tokens). Bez tej opcji pozostają ważne do wygaśnięcia.
+* **Refresh token już unieważniony lub zrotowany**: traktowany jako powtórzenie. Endpoint nadal zwraca 200 i unieważnia grant tokenu: jego refresh tokeny są usuwane razem z wydanymi przez nie nieprzezroczystymi tokenami dostępu. Pozostałe granty użytkownika z tym klientem pozostają ważne. Token zrotowany przed aktualizacją do 1.8 nie ma identyfikatora grantu, więc usuwa każdy refresh token, który klient ma dla tego użytkownika. Przy `revocableJwtAccessTokens` unieważniane są też tokeny dostępu JWT grantu powtórzonego tokenu. Każdy inny token dostępu JWT i token dostępu wydany bez refresh tokenu pozostaje ważny do wygaśnięcia.
+* **Token dostępu JWT**: unieważniany tylko przy [`revocableJwtAccessTokens`](#revoke-jwt-access-tokens). Bez tej opcji JWT wydany wywołującemu klientowi, który nadal przechodzi weryfikację, zwraca 400 `unsupported_token_type` ([RFC 7009 §2.2.1](https://datatracker.ietf.org/doc/html/rfc7009#section-2.2.1)), ponieważ token nigdy nie jest zapisywany. Wygasły JWT jest traktowany jako nieznany i zwraca 200. Tak samo JWT, którego odbiorca wskazuje niezarejestrowany zasób.
+
+Aby ograniczyć token dostępu JWT, utrzymuj krótkie `accessTokenExpiresIn` albo zakończ sesję użytkownika. JWT, który niesie `sid`, po zakończeniu sesji jest zgłaszany przez introspekcję jako nieaktywny i odrzucany przez UserInfo. JWT z `client_credentials` nie ma sesji. Jedynym ograniczeniem jest jego czas życia.
+
+### Wpisy unieważnienia grantu \[#grant-revocation-entries]
+
+Grant zostaje unieważniony, gdy klient unieważnia refresh token, powtarza zrotowany refresh token albo ponownie używa kodu autoryzacji. Zostaje też unieważniony, gdy użytkownik usuwa [zgodę](#revoke-tokens-with-a-consent), na podstawie której grant wydano, albo resetuje [hasło](/docs/plugins/oauth-provider/openid-connect#password-reset), gdy `emailAndPassword.revokeSessionsOnPasswordReset` jest włączone, a `revokeGrantsOnPasswordReset` nie ma wartości `false`. Dostawca zapisuje wtedy jeden wpis dla grantu w [magazynie weryfikacji](/docs/concepts/database#verification), niezależnie od twoich opcji. Wpis trwa `accessTokenExpiresIn` plus jedną sekundę. Przy [funkcji](#per-grant-access-token-lifetime) trwa zamiast tego `accessTokenMaxExpiresIn` plus jedną sekundę.
+
+Refresh token wydany przed 1.8 dostaje identyfikator grantu przy pierwszym odświeżeniu po aktualizacji. Jego wcześniejsze unieważnienie albo powtórzenie tokenu zrotowanego przed aktualizacją nie zapisuje wpisu, więc żądanie, które wciąż wydaje tokeny dla tego grantu, nie zostaje zatrzymane.
+
+Każde wykorzystanie kodu autoryzacji i każde odświeżenie sprawdza wpis swojego grantu po zapisaniu tokenów. Żądanie, które znajdzie wpis, kończy się błędem `invalid_grant` i usuwa zapisane przez siebie tokeny. W ten sposób unieważnienie zatrzymuje żądanie, które już wydawało tokeny dla grantu. Żądanie, które dotrze do sprawdzenia później niż `accessTokenExpiresIn` (`accessTokenMaxExpiresIn` w przypadku funkcji) po wykorzystaniu kodu lub refresh tokenu, kończy się tak samo, ponieważ wpis grantu mógł już wygasnąć.
+
+Te wpisy to zwykłe wartości weryfikacyjne:
+
+* **Twoje hooki weryfikacji je widzą.** `databaseHooks.verification` działa dla każdego wpisu zapisywanego przez dostawcę. Identyfikator zaczyna się od `oauth-revoked-grant:`, chyba że `verification.storeIdentifier` go hashuje. Aby reagować na unieważnienia, używaj [`onTokenRevoked`](#observe-revocations) zamiast tych wpisów.
+* **Hook, który zablokuje wpis, powoduje niepowodzenie unieważnienia.** Jeśli `verification.create.before` zwróci `false` dla wpisu grantu, żądanie, które unieważniło grant, kończy się błędem 500 `server_error`, a `onTokenRevoked` nie zostaje wywołane. Unieważnienie refresh tokenu lub usunięcie zgody pozostawia wtedy token lub zgodę na miejscu, więc żądanie można ponowić. Powtórzenie refresh tokenu lub kodu autoryzacji oraz reset hasła nadal usuwają zapisane tokeny grantu, ale jego tokeny dostępu JWT pozostają ważne do wygaśnięcia.
+* **Odczyty muszą widzieć wcześniejsze zapisy.** Jeśli twój magazyn weryfikacji czyta z repliki, która opóźnia się względem zapisów, żądanie może przeoczyć wpis zapisany chwilę wcześniej i zachować swoje tokeny.
+* **Pamięć pomocnicza je przechowuje, jeśli jej używasz.** Wpisy trafiają tam i wygasają samodzielnie. Jeśli pamięć usunie wpis przed jego wygaśnięciem, żądanie, które wydawało tokeny w chwili unieważnienia grantu, może je zachować.
+* **Zapisy ogranicza limit żądań.** Każde unieważnienie grantu zapisuje jeden wpis. Gdy limit żądań jest włączony, co jest domyślne w produkcji, [limity żądań](/docs/plugins/oauth-provider/reference#rate-limits) ograniczają tempo zapisu wpisów: 30 żądań na 60 sekund dla `/oauth2/revoke` i 20 dla `/oauth2/token`. Jeśli wyłączysz limit żądań, nic ich nie ogranicza. Usuwanie zgody przez `deleteOAuthConsent` nie ma własnego limitu i zapisuje jeden wpis dla każdego grantu zgody.
+
+### Unieważnianie tokenów dostępu JWT \[#revoke-jwt-access-tokens]
+
+Token dostępu JWT jest samowystarczalny, więc domyślnie pozostaje ważny do wygaśnięcia. Ustaw `revocableJwtAccessTokens: true`, aby klient mógł go unieważnić:
+
+```ts title="auth.ts"
+oauthProvider({
+  revocableJwtAccessTokens: true, // [!code highlight]
+})
+```
+
+Unieważnienie tokenu dostępu JWT zwraca wtedy 200 i zapisuje jego `jti` w [magazynie weryfikacji](/docs/concepts/database#verification) do `exp` tokenu. Od tej chwili introspekcja zgłasza token jako nieaktywny, UserInfo odrzuca go z błędem 401 `invalid_token`, a `validateAccessToken` zgłasza go jako nieaktywny. Ponowne unieważnienie tego samego tokenu zwraca 200.
+
+Jeśli hook `verification.create.before` zwróci `false` dla wpisu, którego identyfikator zaczyna się od `oauth-revoked-access-token:`, chyba że `verification.storeIdentifier` go hashuje, unieważnienie kończy się błędem 500 `server_error`, token pozostaje ważny, a `onTokenRevoked` nie zostaje wywołane.
+
+Zanim włączysz tę opcję, weź pod uwagę:
+
+* **Serwery zasobów weryfikujące lokalnie nie widzą unieważnień.** `verifyAccessTokenRequest` bez `remoteVerify` i [`requireMcpAuth`](/docs/plugins/mcp) z `jwksUrl` sprawdzają podpis względem JWKS i nigdy nie odpytują serwera. Unieważniony token pozostaje tam ważny do wygaśnięcia. Aby respektować unieważnienia, ustaw [`remoteVerify`](/docs/plugins/oauth-provider/resource-server#jwt-or-opaque-tokens) w `verifyAccessTokenRequest`, tak aby każdy token przechodził introspekcję, i nie ustawiaj `jwksUrl` w `requireMcpAuth`, aby sprawdzało rekordy dostawcy w tym samym procesie. Aby samodzielnie przekazywać unieważnienia innym serwerom zasobów, zobacz [Obserwowanie unieważnień](#observe-revocations).
+* **Każde sprawdzenie dodaje odczyty.** Introspekcja, UserInfo i `validateAccessToken` szukają `jti` tokenu w magazynie weryfikacji, niezależnie od tego, czy token jest unieważniony. Dla tokenu, który niesie [`grant_id`](#revoke-the-access-tokens-of-a-grant), równolegle sprawdzany jest też jego grant. W bazie danych odczyt, który znajdzie wygasły wiersz, usuwa też wygasłe wiersze dla tego identyfikatora. Najwyżej raz na minutę na instancję serwera odczyt usuwa też wszystkie wygasłe wiersze weryfikacji. `verification.disableCleanup` wyłącza oba rodzaje usuwania. Przy `verification.storeIdentifier: "hashed"` każdy odczyt, który niczego nie znajdzie, wymaga dwóch odczytów.
+* **Unieważnienia trwają tylko tak długo jak ich magazyn.** Przy [pamięci pomocniczej](/docs/concepts/database#secondary-storage) wpisy trafiają tam i wygasają samodzielnie: wpis tokenu w chwili jego `exp`, wpis grantu po `accessTokenExpiresIn` albo po `accessTokenMaxExpiresIn`, gdy to pierwsze jest funkcją. Jeśli pamięć usunie lub zgubi wpis, unieważniony token znów jest akceptowany. Używaj pamięci, która nigdy nie usuwa tych kluczy, albo ustaw `verification.storeInDatabase: true`, aby przechowywać wpisy także w bazie danych.
+* **Zapisy ogranicza limit żądań.** Unieważnienie tokenu dostępu JWT zapisuje jeden wpis i tylko dla prawidłowego tokenu wydanego wywołującemu klientowi. Gdy limit żądań jest włączony, co jest domyślne w produkcji, [limity żądań](/docs/plugins/oauth-provider/reference#rate-limits) ograniczają tempo zapisu wpisów: 30 żądań na 60 sekund dla `/oauth2/revoke`. Jeśli wyłączysz limit żądań, nic ich nie ogranicza. Unieważnienia grantów zapisują własne [wpisy](#grant-revocation-entries), z tą opcją lub bez niej.
+
+#### Unieważnianie tokenów dostępu grantu \[#revoke-the-access-tokens-of-a-grant]
+
+Grant to wszystko, co powstało z jednej autoryzacji: pierwsze tokeny i każdy refresh token z nich zrotowany. Każdy refresh token zapisuje identyfikator swojego grantu. Przy włączonej opcji każdy token dostępu JWT wydany z refresh tokenem lub dla kodu autoryzacji niesie go też w claimie `grant_id`. Ten claim ustawia Entro Auth i własne claimy tokenu dostępu nie mogą go nadpisać.
+
+Unieważnienie refresh tokenu unieważnia wtedy też tokeny dostępu JWT jego grantu, łącznie z wydanymi przed wcześniejszymi rotacjami ([RFC 7009 §2.1](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1)). Entro Auth sprawdza każdy token względem [wpisu unieważnienia grantu](#grant-revocation-entries), więc zapisuje jeden wpis dla grantu, a nie po jednym na token. Wpis trwa `accessTokenExpiresIn` albo `accessTokenMaxExpiresIn`, gdy to pierwsze jest funkcją, a każdy token dostępu wydany przez grant przed unieważnieniem wygasa w tym czasie. To samo dzieje się w tych przypadkach:
+
+* Refresh token, który został już zrotowany, jest przedstawiony do unieważnienia albo w endpoincie tokenu poza oknem [`refreshTokenReuseInterval`](#refresh-tokens). Ponowienie w tym oknie dostaje z powrotem wcześniejszą odpowiedź i niczego nie unieważnia.
+* Kod autoryzacji zostaje ponownie użyty przez klienta, któremu go wydano, a żądanie przechodzi sprawdzenia opisane w sekcji [Ponowne użycie kodu autoryzacji](#authorization-code-reuse). Grant kodu zostaje unieważniony, łącznie z tokenem dostępu JWT wydanym dla kodu bez refresh tokenu. Dotyczy to także sytuacji, gdy ponowne użycie nadejdzie, kiedy pierwsze wykorzystanie wciąż wydaje swoje tokeny.
+* Użytkownik usuwa zgodę, na podstawie której wydano grant, a grant ma refresh token lub zapisany nieprzezroczysty token dostępu niosący jego identyfikator. Zobacz [Unieważnianie tokenów razem ze zgodą](#revoke-tokens-with-a-consent).
+* Użytkownik resetuje hasło przy włączonym `emailAndPassword.revokeSessionsOnPasswordReset` i `revokeGrantsOnPasswordReset` różnym od `false`, a grant ma refresh token lub zapisany nieprzezroczysty token dostępu niosący jego identyfikator. Zobacz [Resetowanie hasła](/docs/plugins/oauth-provider/openid-connect#password-reset).
+
+Unieważnienie grantu ma takie ograniczenia:
+
+* **Inne granty pozostają ważne.** Powtórzony refresh token unieważnia własny grant i żaden inny. Pozostałe granty użytkownika z tym klientem zachowują swoje refresh tokeny, nieprzezroczyste tokeny dostępu i tokeny dostępu JWT. Powtórzony kod autoryzacji usuwa tylko tokeny wydane dla tego kodu. Wyjątkiem jest powtórzony token zrotowany przed aktualizacją do 1.8, ponieważ nie ma identyfikatora grantu. Usuwa on każdy refresh token, który klient ma dla tego użytkownika, i powiązane z nimi nieprzezroczyste tokeny dostępu, ale nie unieważnia żadnego tokenu dostępu JWT. W grancie zapoczątkowanym przez kod urządzenia lub żądanie CIBA nieprzezroczyste tokeny dostępu tokenów zrotowanych przed aktualizacją pozostają ważne do wygaśnięcia, ponieważ nic nie wiąże ich z grantem.
+* **Większość tokenów bez refresh tokenu nie jest objęta.** Token dostępu JWT wydany bez refresh tokenu ma `grant_id` tylko wtedy, gdy został wydany dla kodu autoryzacji, i unieważnia go tylko ponowne użycie tego kodu. Każdy inny taki token unieważnij przez jego `jti` albo zakończ sesję użytkownika.
+* **Tokeny z wymiany tokenów nie są objęte.** Token, który klient uzyskał, wymieniając jeden z tokenów dostępu grantu, nie niesie `grant_id` grantu. Pozostaje ważny do wygaśnięcia.
+* **Tokeny sprzed włączenia opcji nie są objęte.** Nie niosą `grant_id`. Niosą go tokeny dostępu JWT wydane od tej chwili, łącznie z wydanymi przez odświeżenie wcześniejszego refresh tokenu.
+* **Skrócenie czasu życia skraca wpis.** Jeśli obniżysz `accessTokenExpiresIn` albo `accessTokenMaxExpiresIn` w przypadku funkcji, token wydany przy dłuższym czasie życia może przetrwać wpis swojego grantu.
+
+### Unieważnianie tokenów razem ze zgodą \[#revoke-tokens-with-a-consent]
+
+Usunięcie zgody przez [`deleteOAuthConsent`](/docs/plugins/oauth-provider/sign-in-flow#manage-consents) unieważnia tokeny wydane na jej podstawie: tokeny dostępu i refresh tokeny zapisane dla tego użytkownika, tego klienta i referencji zgody. Tokeny tego samego użytkownika i klienta z inną referencją pozostają ważne, podobnie jak tokeny innych użytkowników i klientów.
+
+* **Refresh tokeny i ich granty.** Każdy grant zgody zostaje [unieważniony](#grant-revocation-entries), zanim jego tokeny zostaną usunięte. Odświeżenie grantu, które wciąż wydaje tokeny, kończy się błędem `invalid_grant`. Przy [`revocableJwtAccessTokens`](#revoke-the-access-tokens-of-a-grant) unieważniane są też tokeny dostępu JWT grantu.
+* **Nieprzezroczyste tokeny dostępu.** Są usuwane, łącznie z wydanymi bez refresh tokenu.
+* **Tokeny dostępu JWT.** Bez `revocableJwtAccessTokens` pozostają ważne do wygaśnięcia. JWT wydany bez refresh tokenu nie ma zapisanego rekordu, który można znaleźć, więc też pozostaje ważny do wygaśnięcia albo do końca sesji użytkownika, jeśli niesie `sid`.
+* **Wiersze sprzed 1.8.** Refresh token zapisany bez identyfikatora grantu jest usuwany według zakresu zgody, ale odświeżenie, które już wydawało dla niego tokeny, nie zostaje zatrzymane.
+* **Oczekujące kody autoryzacji, zatwierdzone kody urządzeń i żądania CIBA zatwierdzone z linku.** Nie można ich już wykorzystać. Próba wykorzystania kończy się błędem `invalid_grant`, ponieważ wykorzystanie [sprawdza zgodę](/docs/plugins/oauth-provider/sign-in-flow#manage-consents). Zgoda udzielona ponownie dla tego samego klienta, referencji zgody i dostępu sprawia, że znów można je wykorzystać. Te należące do klienta ze `skip_consent` nie są sprawdzane.
+* **Żądania CIBA zatwierdzone przez `completeCibaRequest`.** Żądanie [CIBA](/docs/plugins/ciba#decide-from-your-own-app) zatwierdzone w ten sposób nie zapisuje zgody. Można je wykorzystać do wygaśnięcia, domyślnie po 300 sekundach.
+* **Trwające wykorzystanie.** Wykorzystanie kodu autoryzacji, kodu urządzenia lub żądania CIBA, które przeszło [sprawdzenie zgody](/docs/plugins/oauth-provider/sign-in-flow#manage-consents) tuż przed usunięciem zgody, nie zapisało jeszcze niczego do unieważnienia, więc może się zakończyć, a wydane przez nie tokeny pozostają ważne.
+* **Nieudane unieważnienie zachowuje zgodę.** Wywołanie kończy się błędem, a zgoda pozostaje na miejscu, więc użytkownik może ją usunąć ponownie.
+
+### Obserwowanie unieważnień \[#observe-revocations]
+
+Serwer zasobów, który weryfikuje tokeny dostępu JWT względem JWKS, nigdy nie odpytuje dostawcy, więc akceptuje unieważniony token do jego wygaśnięcia. Aby informować taki serwer o każdym unieważnieniu albo prowadzić log audytu, ustaw `onTokenRevoked`:
+
+```ts title="auth.ts"
+oauthProvider({
+  revocableJwtAccessTokens: true,
+  onTokenRevoked: async (event) => {
+    if (event.type === "access_token") {
+      // An opaque access token has no jti, and resource servers must introspect it anyway.
+      if (event.jti) await revokedTokens.add(event.jti, event.expiresAt);
+    } else if (event.grantId) {
+      await revokedGrants.add(event.grantId, event.expiresAt);
+    }
+  },
+});
+```
+
+`revokedTokens` i `revokedGrants` oznaczają tu twój własny magazyn. Serwer zasobów, który je odczytuje, odrzuca token dostępu JWT, którego `jti` lub `grant_id` tam znajdzie.
+
+Dostawca zgłasza unieważniony [grant](#revoke-the-access-tokens-of-a-grant) albo pojedynczy unieważniony token dostępu. Refresh token i kod autoryzacji reprezentują swój grant, więc unieważnienie jednego z nich unieważnia nieprzezroczyste tokeny dostępu grantu, a przy `revocableJwtAccessTokens` także jego tokeny dostępu JWT. Zdarzenie wskazuje grant dla kodów autoryzacji i refresh tokenów z identyfikatorem grantu; refresh token zapisany przed 1.8 może nie mieć `grantId`. Jego bezpośrednie unieważnienie obejmuje powiązane z nim tokeny dostępu. Ponowne użycie starszego tokenu bez identyfikatora grantu ma szerszy skutek opisany niżej. Klient unieważnia token dostępu samodzielnie, więc zdarzenie wskazuje ten token.
+
+Dostawca wywołuje `onTokenRevoked` po unieważnieniu tokenów, ze zdarzeniem o tych polach:
+
+* `type`: token, który przedstawiło żądanie: `"access_token"`, `"refresh_token"` lub `"authorization_code"`.
+* `reason`: powód, dla którego dostawca unieważnił tokeny.
+  * `"revocation_request"`: klient unieważnił token w `/oauth2/revoke`. Obejmuje to ponowne unieważnienie refresh tokenu, który unieważniło już wcześniejsze unieważnienie lub zakończenie sesji.
+  * `"reuse_detected"`: klient odświeżył token zrotowanym lub unieważnionym refresh tokenem, poprosił o unieważnienie zrotowanego refresh tokenu albo ponownie wykorzystał kod autoryzacji. Ponowne użycie może wskazywać na kradzież tokenu. Prawidłowy klient ponawiający żądanie po utraconej odpowiedzi na odświeżenie może wywołać to samo zdarzenie, więc potwierdzenie kradzieży wymaga innych dowodów.
+* `clientId`: klient, któremu wydano tokeny.
+* `jti`: `jti` unieważnionego tokenu dostępu JWT. Nieprzezroczysty token dostępu go nie ma.
+* `grantId`: dla refresh tokenu lub kodu autoryzacji grant, którego tokeny dostępu zostały unieważnione. Przy `revocableJwtAccessTokens` tokeny dostępu JWT niosą go jako `grant_id`. Refresh token zapisany przed 1.8 nie ma go do pierwszego odświeżenia po aktualizacji.
+* `userId`: dla refresh tokenu użytkownik, któremu go wydano.
+* `expiresAt`: po tym czasie nie jest akceptowany żaden token dostępu objęty unieważnieniem. Przechowuj swój zapis unieważnienia do tego czasu. Jeśli skrócisz skonfigurowany czas życia lub jego górny limit dla grantu (`accessTokenMaxExpiresIn`), token wydany wcześniej może przetrwać ten czas, więc przechowuj zapis, dopóki nie wygaśnie najdłużej żyjący token, którego to dotyczy.
+* `ctx`: kontekst endpointu żądania. Jego treść i nagłówki zawierają przedstawiony token i dane uwierzytelniające klienta. Zapisuj pozostałe pola zdarzenia, a nie `ctx`.
+
+Sekcje [Unieważnianie](#revocation) i [Unieważnianie tokenów dostępu grantu](#revoke-the-access-tokens-of-a-grant) opisują, które tokeny unieważnia każde żądanie. `"revocation_request"` dla refresh tokenu unieważnia tyle samo co ponowne użycie w dwóch przypadkach:
+
+* Refresh token był już unieważniony.
+* Odświeżenie tego samego tokenu ściga się z unieważnieniem.
+
+#### Unieważnienia, których nie zgłasza \[#revocations-it-does-not-report]
+
+Callback zgłasza tylko to, co unieważnił dostawca. Nie jest wywoływany dla nieznanego, wygasłego lub już unieważnionego tokenu dostępu, dla tokenu wydanego innemu klientowi ani dla kodu autoryzacji ponownie użytego przez innego klienta lub bez jego `code_verifier`. Nie jest też wywoływany przy odświeżeniu, które rotuje refresh token, ponieważ grant pozostaje ważny. W [oknie ponownego użycia](#refresh-tokens) zrotowany refresh token przedstawiony w endpoincie tokenu niczego nie unieważnia.
+
+Tokeny przestają też działać z poniższych przyczyn. Żadna z nich nie trafia do callbacku, więc serwer zasobów, który od którejś z nich zależy, potrzebuje innego sposobu, aby się o niej dowiedzieć:
+
+* **Zakończona sesja.** Zakończenie sesji unieważnia tokeny dostępu wydane dla niej oraz jej refresh tokeny, chyba że dają `offline_access`. Od tej chwili introspekcja i UserInfo odrzucają też token dostępu JWT, który niesie `sid` tej sesji. Aby dowiedzieć się o zakończeniu sesji, użyj `databaseHooks.session.delete.after`. Odświeżenie tokenem powiązanym z sesją po jej zakończeniu zwraca `invalid_grant`, nie rusza innych grantów i nie emituje zdarzenia. Jawne unieważnienie tego tokenu w `/oauth2/revoke` może nadal wyemitować `"revocation_request"`.
+* **Wyłączony klient.** Introspekcja zgłasza tokeny klienta jako nieaktywne. Nic nie zostaje unieważnione, a token dostępu JWT weryfikowany lokalnie przez serwer zasobów pozostaje ważny do wygaśnięcia.
+* **Usunięty klient lub użytkownik.** Introspekcja zgłasza tokeny usuniętego klienta jako nieaktywne. Baza danych, która egzekwuje klucze obce schematu, usuwa też tokeny usuniętego klienta lub użytkownika. Dostawca nie widzi tego usunięcia.
+* **Usunięty zasób.** Introspekcja zgłasza tokeny wydane dla zasobu jako nieaktywne.
+* **Usunięta zgoda.** Usunięcie zgody unieważnia zapisane granty dla klienta, użytkownika i referencji zgody. Dostawca nie wywołuje dla tych grantów callbacku. Zobacz [Unieważnianie tokenów razem ze zgodą](#revoke-tokens-with-a-consent).
+* **Reset hasła.** Reset, który unieważnia zapisane granty użytkownika, nie wywołuje callbacku unieważnienia tokenów. Zobacz [Resetowanie hasła](/docs/plugins/oauth-provider/openid-connect#password-reset).
+* **Starsze refresh tokeny bez identyfikatora grantu.** Ponowne użycie takiego tokenu może usunąć inne refresh tokeny tego samego klienta i użytkownika oraz powiązane z nimi nieprzezroczyste tokeny dostępu. Nie ma identyfikatora grantu, którym zdarzenie mogłoby wskazać te granty. Z identyfikatorem grantu powtórzenie unieważnia tylko grant przedstawionego tokenu.
+
+#### Dostarczanie bez gwarancji \[#delivery-is-best-effort]
+
+Dostawca zgłasza unieważnienie po tym, jak nastąpiło, i nie ponawia zgłoszenia. Zanim zaczniesz na nim polegać, weź pod uwagę:
+
+* **Odpowiedź na nie czeka.** Dostawca czeka na callback, zanim odpowie na żądanie, więc callback powinien być szybki.
+* **Nieudany callback gubi zdarzenie.** W chwili uruchomienia callbacku tokeny są już unieważnione. Rzucony przez niego błąd jest zapisywany w logach, a odpowiedź się nie zmienia, więc klient nie ponawia żądania. Serwer zasobów, który polega na twoim zapisie, akceptuje wtedy token do jego wygaśnięcia. Serwer zasobów, który nigdy nie może zaakceptować unieważnionego tokenu, powinien zamiast tego wykonywać introspekcję każdego tokenu przez [`remoteVerify`](/docs/plugins/oauth-provider/resource-server#jwt-or-opaque-tokens).
+* **Nieudane żądanie może nie zostać zgłoszone.** Jeśli zapis do bazy danych nie powiedzie się w trakcie unieważniania, żądanie kończy się błędem. Tokeny unieważnione przed awarią pozostają unieważnione, a callback nie jest dla nich wywoływany.
+* **Nieudane sprzątanie nie zatrzymuje zgłoszenia.** Jeśli usunięcie tokenów ponownie użytego kodu autoryzacji się nie powiedzie, dostawca zapisuje błąd w logach i mimo to wywołuje callback. [Wpis](#grant-revocation-entries) grantu jest już zapisany, ale nieprzezroczysty token dostępu, którego nie usunięto, pozostaje ważny do wygaśnięcia.
+* **Zdarzenie może dotrzeć więcej niż raz.** Równoległe żądania unieważniające ten sam token mogą każde z osobna go zgłosić. Kluczuj swoje zapisy po `jti` lub `grantId`.
+
+## Bez wtyczki JWT \[#without-the-jwt-plugin]
+
+Aby działać bez [wtyczki JWT](/docs/plugins/jwt), ustaw `disableJwtPlugin: true`:
+
+* Tokeny dostępu są zawsze nieprzezroczyste, nawet gdy żądanie wskazuje `resource`. Żądane zasoby są nadal wiązane z tokenem i zwracane przez introspekcję.
+* ID tokeny są podpisywane HS256 z użyciem sekretu klienta. Klienty publiczne nie mają sekretu i nie dostają ID tokenu. Nadal mogą wywoływać UserInfo z tokenem dostępu.
+* `storeClientSecret` ma domyślnie wartość `"encrypted"`, ponieważ sekret musi dać się odczytać, aby podpisywać ID tokeny.
+
+```ts title="auth.ts"
+oauthProvider({
+  disableJwtPlugin: true, // [!code highlight]
+})
+```
+
+## Przechowywanie \[#storage]
+
+Domyślnie twoja baza danych przechowuje nieprzezroczyste tokeny dostępu i refresh tokeny jako hashe. Sekrety klientów są hashowane przy wtyczce JWT i szyfrowane bez niej.
+
+* `storeClientSecret`: `"hashed"` lub `{ hash, verify? }` z wtyczką JWT; `"encrypted"` lub `{ encrypt, decrypt }` bez niej. Przy każdej innej kombinacji dostawca nie uruchomi się.
+* `storeTokens`: `"hashed"` lub `{ hash: (token, type) => string }`.
+
+Aby wydawane wartości były rozpoznawalne dla skanerów sekretów, ustaw `prefix`:
+
+```ts title="auth.ts"
+oauthProvider({
+  prefix: {
+    opaqueAccessToken: "myapp_at_",
+    refreshToken: "myapp_rt_",
+    clientSecret: "myapp_cs_",
+  },
+})
+```
+
+<Callout type="warn">
+  Ustaw prefiksy przed pierwszym wdrożeniem produkcyjnym i nie zmieniaj ich później. Aby dodać prefiks w dostawcy, który już wydał wartości, użyj zamiast tego `generateOpaqueAccessToken`, `generateRefreshToken` lub `generateClientSecret`.
+</Callout>
+
+## Grant kodu urządzenia \[#device-code-grant]
+
+Aby włączyć grant kodu urządzenia ([RFC 8628 §3.4](https://datatracker.ietf.org/doc/html/rfc8628#section-3.4)) w `/oauth2/token`, dodaj `oauthDeviceAuthorization()` obok `oauthProvider()`. Konfigurację opisuje strona [Device Authorization](/docs/plugins/device-authorization).
+
+Użytkownik zatwierdza kod urządzenia przez `/oauth2/authorize?user_code=…`, na tych samych stronach logowania, wyboru konta, po zalogowaniu i zgody co przy żądaniu autoryzacji. Zobacz [Zatwierdzanie urządzenia](/docs/plugins/device-authorization#approve-the-device). Integracja dodaje do kodu urządzenia pola klienta OAuth, zasobu RFC 8707, referencji zgody, czasu uwierzytelnienia i kontekstu uwierzytelnienia (`acr`, `amr`). Samodzielne instalacje Device Authorization się nie zmieniają.
+
+## Wymiana tokenów \[#token-exchange]
+
+Usługa, która otrzymuje token dostępu użytkownika, czasem musi wywołać inne API jako ten użytkownik. Przekazanie tokenu dalej nie przechodzi sprawdzenia odbiorcy w tym API i daje API szerszy dostęp, niż potrzebuje. Wymiana tokenów ([RFC 8693](https://datatracker.ietf.org/doc/html/rfc8693)) pozwala usłudze wymienić token w endpoincie tokenu na nowy token dostępu do drugiego API. Nowy token ma tego samego użytkownika jako `sub`, docelowe API jako `aud` i wymieniającą usługę jako `client_id`.
+
+Domyślnie wymieniony token podszywa się pod użytkownika: reprezentuje użytkownika i nie wskazuje usługi. Typowy przypadek to serwer MCP, który otrzymuje token dla siebie i wywołuje dalsze API. Aby zapisać, że usługa działa w imieniu użytkownika, wyślij token aktora (actor token). Zobacz [Delegowanie do aktora](#delegate-to-an-actor).
+
+### Konfiguracja wymiany tokenów \[#set-up-token-exchange]
+
+Dodaj `oauthTokenExchange()` po `oauthProvider()`. Wymień zakresy, których używa usługa, w `scopes`. Następnie wymień zarówno zasób, dla którego usługa otrzymuje tokeny, jak i zasób, który wywołuje.
+
+Wyłącz endpoint `/token` wtyczki JWT i jej nagłówek `set-auth-jwt`, jak opisuje [OAuth Provider Mode](/docs/plugins/jwt#oauth-provider-mode). Oba dają zalogowanemu użytkownikowi sesyjny JWT podpisany tymi samymi kluczami co tokeny dostępu. Domyślnie ten JWT niesie adres URL serwera auth jako wystawcę i odbiorcę. Jeśli któraś z tych ścieżek pozostanie włączona, serwer zasobów, który sprawdza tylko podpis, wystawcę i odbiorcę, może zaakceptować sesyjny JWT jako token dostępu. Przykład wyłącza obie:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
+import { oauthProvider, oauthTokenExchange } from "@entro314labs/entro-auth-oauth-provider"; // [!code highlight]
+
+export const auth = entroAuth({
+  disabledPaths: ["/token"], // [!code highlight]
+  plugins: [
+    jwt({ disableSettingJwtHeader: true }), // [!code highlight]
+    oauthProvider({
+      loginPage: "/sign-in",
+      consentPage: "/consent",
+      scopes: ["openid", "profile", "email", "offline_access", "read", "write"],
+      resources: ["https://mcp.example.com", "https://api.example.com"],
+    }),
+    oauthTokenExchange(), // [!code highlight]
+  ],
+});
+```
+
+Grant `urn:ietf:params:oauth:grant-type:token-exchange` jest wtedy ogłaszany w `grant_types_supported`. RFC 8693 nie definiuje żadnych innych metadanych discovery.
+
+Zarejestruj wymieniającą usługę jako klienta poufnego z `TOKEN_EXCHANGE_GRANT_TYPE`. Klient publiczny może wymieniać tylko własne tokeny powiązane z DPoP i tylko wtedy, gdy [włączysz klienty publiczne](#exchange-as-a-public-client).
+
+```ts title="register-exchanging-client.ts"
+import { TOKEN_EXCHANGE_GRANT_TYPE } from "@entro314labs/entro-auth-oauth-provider";
+
+await auth.api.adminCreateOAuthClient({
+  headers,
+  body: {
+    client_name: "MCP server",
+    grant_types: [TOKEN_EXCHANGE_GRANT_TYPE],
+    token_endpoint_auth_method: "client_secret_basic",
+    scope: "read write",
+    resources: ["https://mcp.example.com", "https://api.example.com"],
+    skip_consent: true,
+  },
+});
+```
+
+Powiązane z klientem [zasoby](#resources) pełnią tu dwie funkcje:
+
+* Powiązanie `https://mcp.example.com` pozwala klientowi wymieniać tokeny, których odbiorcą jest ten zasób, czyli tokeny, które klient otrzymuje. Może je wymieniać nawet wtedy, gdy są powiązane z DPoP innego klienta. Zobacz [Wymiana tokenów powiązanych z DPoP](#exchange-dpop-bound-tokens).
+* Powiązanie `https://api.example.com` pozwala klientowi prosić o tokeny dla tego zasobu.
+
+`skip_consent` decyduje, czy użytkownik musiał zatwierdzić wymieniającego klienta:
+
+* Przy `skip_consent: true`, które może ustawić tylko administrator, klient może wymieniać każdy token, który może otrzymywać. Używaj tego dla własnych usług (first-party).
+* W przeciwnym razie użytkownik musi już mieć zapisaną zgodę dla tego klienta, która obejmuje żądane zakresy i zasoby, na przykład z wcześniejszego przepływu kodu autoryzacji z tym klientem. Bez niej wymiana kończy się błędem `invalid_request`. Klient utworzony przez [dynamiczną rejestrację](/docs/plugins/oauth-provider/clients#dynamic-client-registration) nie może ustawić `skip_consent`, więc ma dostęp tylko do tego, co użytkownik już mu zatwierdził.
+
+### Wymiana tokenu \[#exchange-a-token]
+
+Usługa wysyła token użytkownika jako `subject_token` i wskazuje cel przez `resource`:
+
+```bash
+curl https://auth.example.com/api/auth/oauth2/token \
+  -u "$EXCHANGING_CLIENT_ID:$EXCHANGING_CLIENT_SECRET" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  --data-urlencode "subject_token=$USER_ACCESS_TOKEN" \
+  -d subject_token_type=urn:ietf:params:oauth:token-type:access_token \
+  --data-urlencode resource=https://api.example.com \
+  -d scope=read
+```
+
+```json
+{
+  "access_token": "eyJ...",
+  "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
+  "token_type": "Bearer",
+  "expires_in": 58,
+  "expires_at": 1767225658,
+  "scope": "read"
+}
+```
+
+| Parametr                          | Działanie                                                                                                                                                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `subject_token`                   | Wymagany. Aktywny token dostępu wydany przez ten serwer                                                                                                                                                                                                |
+| `subject_token_type`              | Wymagany. Musi mieć wartość `urn:ietf:params:oauth:token-type:access_token`                                                                                                                                                                            |
+| `resource`                        | Wymagany, chyba że wysłano `audience`; może się powtarzać ([RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707)). Każda wartość musi być zarejestrowanym, włączonym zasobem, powiązanym z klientem, gdy `enforcePerClientResources` jest włączone |
+| `scope`                           | Opcjonalny. Domyślnie zakresy tokenu podmiotu (subject token) bez `openid` i `offline_access`, dla których klient jest także zarejestrowany                                                                                                            |
+| `requested_token_type`            | Opcjonalny. Akceptowany jest tylko `urn:ietf:params:oauth:token-type:access_token` oraz `urn:ietf:params:oauth:token-type:id-jag` przy [wydawaniu ID-JAG](/docs/plugins/oauth-provider/cross-app-access#issue-id-jags)                                 |
+| `actor_token`, `actor_token_type` | Opcjonalne, wysyłane razem. Zobacz [Delegowanie do aktora](#delegate-to-an-actor)                                                                                                                                                                      |
+| `audience`                        | Opcjonalny; może się powtarzać. Każda wartość musi być równa identyfikatorowi zarejestrowanego zasobu i jest traktowana jak `resource`                                                                                                                 |
+
+Przy włączonej wtyczce JWT wymieniony token jest tokenem dostępu JWT, którego `aud` to żądany zasób. Przy `disableJwtPlugin: true` albo dla zasobu z [nieprzezroczystymi tokenami dostępu](#access-token-format) jest nieprzezroczysty, a zasób zwraca introspekcja. Odpowiedź nie zawiera refresh tokenu ani ID tokenu.
+
+### Wymiana jako klient publiczny \[#exchange-as-a-public-client]
+
+Klient publiczny, taki jak aplikacja desktopowa, mobilna lub przeglądarkowa, nie ma sekretu, więc dostawca nie potrafi odróżnić go od kogoś, kto skopiował jego `client_id`. Domyślnie klient publiczny, który prosi o wymianę tokenu, dostaje `invalid_client`. Aby klienty publiczne mogły wymieniać tokeny, ustaw `publicClients` na `"dpop-bound"`:
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  publicClients: "dpop-bound",
+});
+```
+
+Klucz DPoP ([RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449)) przechowywany przez aplikację zastępuje wtedy jej sekret. Dostawca akceptuje wymianę od klienta publicznego zarejestrowanego dla grantu wymiany tokenów tylko wtedy, gdy spełnione są wszystkie te warunki:
+
+* Token podmiotu został wydany temu samemu klientowi. Nie wystarczy token, którego odbiorcą jest zasób powiązany z klientem.
+* Token podmiotu jest powiązany z DPoP. Uzyskasz taki token, wysyłając dowód DPoP z żądaniem tokenu, które wykorzystuje kod autoryzacji, albo w dowolny inny sposób z sekcji [DPoP](#dpop).
+* Żądanie niesie dowód DPoP z klucza tokenu podmiotu.
+* Żądanie nie ma `actor_token`.
+
+Klient publiczny nie może dostać tokenu `client_credentials`, więc każdy wysłany przez niego token aktora byłby tokenem użytkownika wydanym tej samej aplikacji. Dostawca nie obsługuje takiej formy delegacji dla klientów publicznych.
+
+Wymieniony token jest powiązany z tym samym kluczem. Ktoś, kto ukradnie token dostępu klienta publicznego, nie może go wymienić bez tego klucza.
+
+Klienty poufne uwierzytelniają się tak jak dotąd.
+
+### Delegowanie do aktora \[#delegate-to-an-actor]
+
+Token podszywania się (impersonation) nie pokazuje, która usługa działa w imieniu użytkownika. Serwer zasobów nie potrafi wtedy odróżnić wywołania z własnego klienta użytkownika od wywołania przez usługę pośredniczącą. Delegacja ([RFC 8693 §1.1](https://datatracker.ietf.org/doc/html/rfc8693#section-1.1)) dodaje tę informację. Usługa wysyła token aktora obok tokenu podmiotu, a wymieniony token wskazuje aktora w claimie `act`. Token zachowuje tego samego użytkownika jako `sub` oraz te same zasady zakresów i odbiorców co token podszywania się.
+
+Token aktora musi być tokenem dostępu wydanym przez ten serwer wymieniającemu klientowi. Usługa zwykle wysyła własny token `client_credentials`:
+
+```bash
+curl https://auth.example.com/api/auth/oauth2/token \
+  -u "$EXCHANGING_CLIENT_ID:$EXCHANGING_CLIENT_SECRET" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  --data-urlencode "subject_token=$USER_ACCESS_TOKEN" \
+  -d subject_token_type=urn:ietf:params:oauth:token-type:access_token \
+  --data-urlencode "actor_token=$SERVICE_ACCESS_TOKEN" \
+  -d actor_token_type=urn:ietf:params:oauth:token-type:access_token \
+  --data-urlencode resource=https://api.example.com
+```
+
+Aby dostać ten token, zarejestruj usługę dla obu grantów, `grant_types: [TOKEN_EXCHANGE_GRANT_TYPE, "client_credentials"]`, z zakresami, o które może prosić, w `client_credentials_scopes`. Wymieniony token niesie wtedy:
+
+```json
+{
+  "sub": "user_123",
+  "client_id": "mcp-server",
+  "act": {
+    "sub": "mcp-server",
+    "sub_profile": "service"
+  }
+}
+```
+
+`act.sub` to podmiot tokenu aktora. Dla tokenu `client_credentials` jest to identyfikator klienta. Dla tokenu użytkownika wydanego usłudze jest to identyfikator tego użytkownika. `act.sub_profile` określa rodzaj aktora: `"service"` dla klienta i `"user"` dla użytkownika. Introspekcja zwraca `act` dla tokenów dostępu JWT i nieprzezroczystych.
+
+Gdy klient wymienionego tokenu używa [parami unikalnych identyfikatorów podmiotu (pairwise)](/docs/plugins/oauth-provider/openid-connect#pairwise-subject-identifiers), może widzieć każdego użytkownika w `act` jako `sub`, który widzi dla tego użytkownika, zamiast identyfikatora użytkownika. Gdzie widzi te wartości, zależy od formatu tokenu:
+
+* Introspekcja zawsze zwraca te wartości.
+* Token dostępu JWT niesie je przy `accessTokenSubject: "pairwise"`. Przy domyślnym `accessTokenSubject: "user"` JWT niesie w `act` identyfikatory użytkowników, tak jak w `sub`.
+
+Usługa wskazana w `act` zachowuje swój identyfikator klienta, ponieważ jej wpis jest oznaczony jako `"service"`. Pozostaje to prawdą także po usunięciu klienta usługi. Klient pairwise widzi wpis bez `sub_profile`, na przykład z tokenu delegowanego, zanim dostawca zaczął go dodawać, jako użytkownika.
+
+`allowExchange`, `actorClaims` i [API dostawcy](/docs/plugins/oauth-provider/reference#provider-extensions) otrzymują identyfikatory użytkowników.
+
+#### Łańcuchy aktorów \[#actor-chains]
+
+Token delegowany można wymienić ponownie. Gdy następna usługa wysyła własny token aktora, nowy aktor obejmuje wcześniejszego, jak opisuje [RFC 8693 §4.1](https://datatracker.ietf.org/doc/html/rfc8693#section-4.1):
+
+```json
+{
+  "act": {
+    "sub": "billing-service",
+    "sub_profile": "service",
+    "act": {
+      "sub": "mcp-server",
+      "sub_profile": "service"
+    }
+  }
+}
+```
+
+Zewnętrzne `act` to bieżący aktor. Zagnieżdżone wpisy to wcześniejsi aktorzy, a RFC 8693 traktuje je wyłącznie jako informację, a nie podstawę decyzji o dostępie.
+
+Wymiana nigdy nie usuwa aktorów. Gdy token delegowany jest wymieniany bez tokenu aktora, wymieniony token zachowuje bez zmian `act` tokenu podmiotu. W przeciwnym razie usługa mogłaby zamienić token delegowany w token podszywania się.
+
+`delegation.maxDepth` ogranicza liczbę aktorów w łańcuchu. Domyślnie wynosi `1`, więc token delegowany można wymienić ponownie tylko bez nowego aktora. Zwiększ tę wartość, aby dopuścić łańcuchy, albo ustaw ją na `0`, aby odrzucać każdy token aktora i każdy token podmiotu, który ma `act`:
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  delegation: { maxDepth: 2 },
+});
+```
+
+#### Zasady delegacji \[#delegation-rules]
+
+Dostawca stosuje te zasady do każdej delegacji, oprócz [zasad wymiany](#exchange-rules):
+
+| Zasada                                                                                       | Dlaczego                                                                                                           |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Token aktora jest aktywnym tokenem dostępu wydanym przez ten serwer wymieniającemu klientowi | Klient może wskazać tylko aktora, którego token wydano jemu, a nie takiego, który jedynie wymienia klienta w `aud` |
+| Token aktora nie ma własnego `act`                                                           | Jego wcześniejsi aktorzy zniknęliby z łańcucha                                                                     |
+| Aktor nie jest użytkownikiem tokenu podmiotu                                                 | Użytkownik działający we własnym imieniu nie dodaje niczego do śladu audytowego                                    |
+| Token aktora powiązany z kluczem wymaga dowodu posiadania tego klucza                        | Ktoś, kto skopiuje token aktora, nie może go użyć bez klucza                                                       |
+| Gdy token podmiotu ma `may_act`, żądanie ma pasującego do niego aktora                       | Token podmiotu decyduje, kto może działać w imieniu jego użytkownika                                               |
+| Łańcuch ma najwyżej `maxDepth` aktorów                                                       | Łańcuchy nie mogą rosnąć bez ograniczeń                                                                            |
+| Wymieniony token wygasa nie później niż token aktora                                         | Delegowany dostęp kończy się wraz z tokenem aktora                                                                 |
+
+Token, który klient dostał, wymieniając token użytkownika, też jest wydany temu klientowi, więc może być tokenem aktora. Usługa, która może wymienić token użytkownika, i tak może już działać jako ten użytkownik, więc nie daje jej to dostępu, którego wcześniej nie miała.
+
+#### Ograniczanie, kto może działać, przez `may_act` \[#limit-who-may-act-with-may_act]
+
+Token podmiotu z claimem `may_act` ([RFC 8693 §4.4](https://datatracker.ietf.org/doc/html/rfc8693#section-4.4)) wskazuje, kto może działać w imieniu jego użytkownika. Dostawca nigdy sam nie dodaje `may_act`. Dodaj go przez `customAccessTokenClaims`, które obejmuje też tokeny nieprzezroczyste przy introspekcji:
+
+```ts title="auth.ts"
+oauthProvider({
+  // ...
+  customAccessTokenClaims: ({ resources }) =>
+    resources?.includes("https://mcp.example.com")
+      ? {
+          may_act: {
+            client_id: process.env.MCP_SERVER_CLIENT_ID,
+            sub_profile: "service",
+          },
+        }
+      : {},
+}),
+```
+
+Każde pole `may_act` musi pasować do aktora:
+
+* `sub` musi być równe `act.sub` aktora.
+* `sub_profile` musi być równe rodzajowi aktora: `"service"` lub `"user"`.
+* `client_id` musi być równe klientowi tokenu aktora, czyli wymieniającemu klientowi.
+* `iss` musi być równe wystawcy tego serwera: `issuer` z discovery albo `jwt.issuer` lub `baseURL`, z których pochodzi, zgodnie z twoją konfiguracją.
+
+W przykładzie `client_id` z `sub_profile: "service"` dopuszcza tylko serwer MCP działający we własnym imieniu, z własnym tokenem `client_credentials`. Samo `client_id` dopuszcza też użytkowników, których tokeny aktora wydano temu klientowi.
+
+Każde inne pole odrzuca wymianę, ponieważ dostawca nie potrafi go sprawdzić. `may_act` bez `sub` ani `client_id` też ją odrzuca, ponieważ nikogo nie wskazuje. Dotyczy to także powyższego przykładu, gdy `MCP_SERVER_CLIENT_ID` nie jest ustawione. Tokenu podmiotu z `may_act` nie można też wymienić bez tokenu aktora.
+
+Aby wskazać aktora będącego użytkownikiem, ustaw `sub` na identyfikator użytkownika, nigdy na `sub` pairwise. Wymiana porównuje identyfikator użytkownika.
+
+Gdy klient tokenu podmiotu używa parami unikalnych identyfikatorów podmiotu (pairwise), dostawca przedstawia `may_act.sub` tak samo, jak przedstawia użytkowników w `act`. Klient widzi wtedy `sub`, który widzi dla tego użytkownika, a nie identyfikator użytkownika:
+
+* Introspekcja zawsze zwraca tę wartość.
+* Token dostępu JWT niesie ją przy `accessTokenSubject: "pairwise"`. Przy domyślnym `accessTokenSubject: "user"` JWT niesie w `may_act` identyfikator użytkownika, tak jak w `sub`.
+
+Dostawca traktuje każde `sub` jako identyfikator użytkownika, chyba że `sub_profile` ma wartość `"service"`, a `sub` typu `"service"` pokazuje każdemu klientowi bez zmian. Używaj `"service"` tylko dla identyfikatorów klientów. Aby wskazać usługę przez `sub` zamiast `client_id`, ustaw `sub_profile: "service"`. W przeciwnym razie klient pairwise zobaczy wartość, która nie pasuje do żadnego identyfikatora klienta.
+
+Inne pola `may_act`, takie jak adres e-mail, trafiają do klienta bez zmian, nawet do klienta pairwise. Nie umieszczaj w nich identyfikatora użytkownika ani innej wartości, która identyfikuje użytkownika.
+
+#### Dodawanie pól do aktora \[#add-fields-to-the-actor]
+
+`delegation.actorClaims` dodaje własne pola do wpisu bieżącego aktora w `act`. Działa po wszystkich innych sprawdzeniach i tylko wtedy, gdy żądanie ma token aktora. Otrzymuje to samo żądanie co `allowExchange`, zawsze z ustawionym `actor`:
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  delegation: {
+    actorClaims: ({ actor }) => ({
+      actor_issued_at: actor.token.iat,
+    }),
+  },
+});
+```
+
+Zwracane pola trafiają do klienta tokenu i jego serwerów zasobów bez zmian, nawet do klienta pairwise. Nie zwracaj identyfikatora użytkownika ani innej wartości identyfikującej użytkownika klientom, które powinny widzieć tylko wartości pairwise.
+
+Dostawca ignoruje pola `sub`, `sub_profile`, `iss` i `act` i zapisuje ostrzeżenie w logach. Hook nie może zmienić tego, kto działał, rodzaju aktora ani wcześniejszych aktorów.
+
+`act` należy do serwera autoryzacji, tak jak `cnf`. `customAccessTokenClaims`, kontrybutorzy claimów i `customClaims` zasobów nie mogą go ustawić.
+
+### Wymiana tokenów powiązanych z DPoP \[#exchange-dpop-bound-tokens]
+
+[DPoP](#dpop) uniemożliwia każdemu bez klucza prywatnego klienta użycie wyciekniętego tokenu w twoim API, o ile API weryfikuje dowód. Gdy token wymienia klient, któremu go wydano, wymieniony token pozostaje powiązany z tym samym kluczem. Usługa, która jest odbiorcą tokenu, też może go wymienić, bez tego klucza.
+
+Żądanie wymiany decyduje, z czym zostanie powiązany wymieniony token:
+
+* Jeśli żądanie niesie dowód `DPoP`, wymieniony token jest powiązany z tym kluczem, a `token_type` ma wartość `DPoP`.
+* Dowód jest wymagany, gdy wymieniający klient lub docelowy zasób wymaga tokenów powiązanych z DPoP. Jest też wymagany, gdy klient wymienia własny token powiązany z DPoP.
+* W pozostałych przypadkach wymiana bez dowodu zwraca token bearer.
+
+[Strategia `clientAuthentication`](/docs/plugins/oauth-provider/reference#provider-extensions) może sama udowodnić posiadanie klucza i zwrócić go jako `confirmation`. Wymieniony token jest wtedy powiązany z tym potwierdzeniem zamiast z dowodem, a dowód DPoP nie jest wymagany.
+
+Gdy token podmiotu jest powiązany z DPoP, zasady zależą od tego, kto go wymienia:
+
+* **Klient, któremu wydano token,** musi udowodnić posiadanie tego samego klucza. Wysyła dowód podpisany tym kluczem, tak jak przy odświeżeniu, albo jego strategia `clientAuthentication` zwraca ten klucz jako `confirmation`. Wymieniony token pozostaje powiązany z tym kluczem. Żądanie bez dowodu i bez `confirmation` kończy się błędem `invalid_dpop_proof`. Tak samo dowód lub `confirmation` z innym kluczem.
+* **Usługa, która jest odbiorcą tokenu,** na przykład serwer MCP, który go otrzymał, nie ma klucza klienta. Jeśli usługa wyśle własny dowód, wymieniony token zostanie powiązany z kluczem usługi. Jeśli nie wyśle dowodu, a żaden nie jest wymagany, wymieniony token jest tokenem bearer.
+
+Token podmiotu może być też powiązany innym mechanizmem, na przykład certyfikatem mTLS w `cnf["x5t#S256"]`, który pochodzi z `confirmation` strategii. Gdy token wymienia klient, któremu go wydano, jego strategia musi ponownie zwrócić to samo `confirmation`. Wymieniony token pozostaje wtedy powiązany z tym certyfikatem. Wymiana kończy się błędem `invalid_request` w każdym z tych przypadków:
+
+* Strategia zwraca inny certyfikat.
+* Strategia nie zwraca `confirmation`. Dowód DPoP go nie zastępuje.
+* `cnf` tokenu używa metody, której serwer nie rozpoznaje.
+
+Usługa, która jest odbiorcą tokenu, jest traktowana tak jak przy tokenie powiązanym z DPoP. Wymieniony token jest powiązany z własnym dowodem lub `confirmation` usługi albo jest tokenem bearer, gdy usługa nie wysyła żadnego z nich, a żadne nie jest wymagane.
+
+[Token aktora](#delegate-to-an-actor) jest zawsze własnym tokenem wymieniającego klienta. Gdy jest powiązany z kluczem, żądanie musi udowodnić posiadanie tego samego klucza:
+
+* Dla tokenu aktora powiązanego z DPoP wyślij dowód podpisany tym kluczem albo pozwól, aby strategia `clientAuthentication` klienta zwróciła ten klucz jako `confirmation`.
+* Dla tokenu aktora powiązanego inaczej, na przykład z certyfikatem, strategia musi zwrócić to samo `confirmation`.
+
+Wymieniony token jest wtedy powiązany z tym kluczem.
+
+Usługa, która przechodzi [zasady wymiany](#exchange-rules), nie potrzebuje klucza klienta. Może zamienić każdy otrzymany token powiązany z DPoP na token do API, z którymi jest powiązana. Aby te tokeny pozostały powiązane z DPoP, wymagaj dowodu w jeden z tych sposobów:
+
+* Zarejestruj usługę z `dpop_bound_access_tokens: true`. Każde żądanie tokenu od usługi wymaga wtedy dowodu, łącznie z jej wymianami.
+* Ustaw `dpopBoundAccessTokensRequired: true` na docelowym zasobie. Każdy klient potrzebuje wtedy dowodu, aby dostać tokeny dla tego zasobu.
+
+Aby zamiast tego odrzucać takie wymiany, akceptuj token podmiotu ograniczony do nadawcy (sender-constrained), na przykład powiązany z DPoP, tylko od klienta, któremu go wydano:
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  allowExchange: ({ client, subjectToken }) =>
+    !subjectToken.cnf || subjectToken.client_id === client.clientId,
+});
+```
+
+Odrzucona wymiana kończy się błędem `invalid_request`.
+
+### Zasady wymiany \[#exchange-rules]
+
+Dostawca stosuje te zasady do każdej wymiany, przed twoją polityką `allowExchange`:
+
+| Zasada                                                                                                                                                               | Dlaczego                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Klient jest zarejestrowany dla grantu wymiany tokenów i jest poufny albo jest klientem publicznym dopuszczonym przez [`publicClients`](#exchange-as-a-public-client) | Ktoś, kto ma tylko wyciekły token, nie może go wymienić                                                                     |
+| Token podmiotu jest tokenem dostępu wydanym przez ten serwer dla użytkownika                                                                                         | Tokeny od innych wystawców i tokeny maszynowe z `client_credentials` są odrzucane                                           |
+| Token podmiotu nie niesie `authorization_details`                                                                                                                    | Wymieniony token utraciłby szczegóły zatwierdzone przez użytkownika, które serwer zasobów musi otrzymać (RFC 9396 §9)       |
+| Klient jest klientem tokenu podmiotu albo jest powiązany z zasobem, który jest odbiorcą tokenu                                                                       | Klient nie może wymienić tokenu, który nigdy nie został do niego wysłany                                                    |
+| Klient, który wymienia własny token ograniczony do nadawcy, udowadnia to samo powiązanie: ten sam klucz DPoP albo to samo `confirmation` strategii                   | Wymiana nie może usunąć ani zastąpić powiązania klienta                                                                     |
+| Żądane zakresy są podzbiorem zakresów tokenu podmiotu i zarejestrowanych zakresów klienta. `openid` i `offline_access` nigdy nie są wymieniane                       | Wymiana nie może dodać dostępu. Wymiana nie jest logowaniem                                                                 |
+| Każdy docelowy zasób jest zarejestrowany i włączony oraz powiązany z klientem, gdy `enforcePerClientResources` jest włączone (domyślnie)                             | Zasady zasobów klienta nadal obowiązują, łącznie z `allowedScopes` każdego zasobu                                           |
+| Klient, który nie pomija zgody, potrzebuje zapisanej zgody obejmującej zakresy i zasoby                                                                              | Użytkownik musi zatwierdzić temu klientowi ten dostęp                                                                       |
+| Wymieniony token wygasa nie później niż token podmiotu i niesie sesję tokenu podmiotu (`sid`)                                                                        | Powtarzane wymiany nie mogą wydłużyć dostępu, a po zakończeniu sesji introspekcja zgłasza wymienione tokeny jako nieaktywne |
+| Nie jest wydawany refresh token ani ID token                                                                                                                         | Usługa musi wykonać wymianę ponownie, gdy token wygaśnie                                                                    |
+
+Nazwy zakresów są globalne dla wszystkich zasobów. Zakres `read` na serwerze MCP i zakres `read` w API to ten sam zakres, więc ograniczaj to, co zasób akceptuje, przez jego `allowedScopes`.
+
+### Błędy wymiany tokenów \[#token-exchange-errors]
+
+Wymiana tokenu kończy się jednym z tych błędów:
+
+* `invalid_request` (400), gdy zachodzi którykolwiek z tych przypadków:
+  * Brakuje tokenu podmiotu lub jest on nieprawidłowy.
+  * `subject_token_type` nie jest obsługiwany.
+  * Żądanie wysyła tylko jedno z `actor_token` i `actor_token_type`.
+  * `actor_token_type` nie ma wartości `urn:ietf:params:oauth:token-type:access_token`.
+  * Token aktora jest nieprawidłowy, wygasł albo nie został wydany temu klientowi.
+  * Token aktora reprezentuje użytkownika tokenu podmiotu.
+  * Token aktora niesie własne `act`.
+  * Token aktora jest powiązany powiązaniem innym niż DPoP z kluczem, którego posiadania żądanie nie udowadnia.
+  * `may_act` tokenu podmiotu nie wskazuje żadnego aktora, nie pasuje do aktora albo żądanie nie ma aktora.
+  * Łańcuch `act` przekroczyłby `delegation.maxDepth`.
+  * `requested_token_type` nie jest obsługiwany. Przy [wydawaniu ID-JAG](/docs/plugins/oauth-provider/cross-app-access#issue-id-jags) żądanie ID-JAG ma własne błędy.
+  * Żądanie nie wysyła ani `resource`, ani `audience`.
+  * Użytkownik nie ma zapisanej zgody dla klienta, która obejmuje żądanie.
+  * Klient wymienia własny token powiązany przez `cnf` inny niż DPoP, na przykład certyfikat mTLS, a jego uwierzytelnienie klienta nie zwraca tego samego `confirmation`.
+  * Twoja polityka `allowExchange` odrzuca wymianę.
+  * Klient publiczny wysyła token podmiotu wydany innemu klientowi, token podmiotu niepowiązany z DPoP albo `actor_token`.
+* `invalid_scope` (400), gdy zachodzi którykolwiek z tych przypadków:
+  * Żądanie wskazuje zakres, którego nie ma token podmiotu albo klient.
+  * Żądanie wskazuje `openid` lub `offline_access`.
+  * `allowedScopes` docelowego zasobu nie dopuszcza żadnego z żądanych zakresów.
+* `invalid_target` (400), gdy zachodzi którykolwiek z tych przypadków:
+  * Wartość `resource` lub `audience` jest nieznana lub wyłączona.
+  * Wartość `resource` lub `audience` nie jest powiązana z klientem, gdy `enforcePerClientResources` jest włączone.
+  * Wartość `resource` lub `audience` to endpoint userinfo.
+* `invalid_client`, gdy uwierzytelnienie klienta się nie powiedzie, także gdy klient publiczny wykonuje wymianę bez `publicClients: "dpop-bound"`.
+* `unauthorized_client` (400), gdy klient nie jest zarejestrowany dla grantu wymiany tokenów.
+* `invalid_dpop_proof` (400), gdy zachodzi którykolwiek z tych przypadków:
+  * Dowód DPoP jest nieprawidłowy.
+  * Dowód jest wymagany, a żądanie go nie ma.
+  * Klient wymienia własny token powiązany z DPoP z dowodem lub `confirmation` strategii dla innego klucza.
+  * Token aktora powiązany z DPoP przychodzi bez dowodu z jego klucza, a `confirmation` strategii klienta też nie udowadnia posiadania tego klucza.
+  * Token podmiotu i token aktora są oba własnymi tokenami klienta i są powiązane z różnymi kluczami.
+
+### Zachowanie organizacji zatwierdzonej przez użytkownika \[#keep-the-organization-the-user-approved]
+
+Gdy `postLogin.consentReferenceId` wybiera referencję podczas autoryzacji, na przykład [organizację](/docs/plugins/oauth-provider/clients#organizations), którą zatwierdził użytkownik, wymieniony token zachowuje referencję tokenu podmiotu. Nie przełącza się na bieżącą aktywną organizację użytkownika. `customAccessTokenClaims` otrzymuje to samo `referenceId`, więc claim, który z niego wyprowadzisz, przechodzi do dalszego API. Klient, który nie pomija zgody, potrzebuje zapisanej zgody z tą samą referencją.
+
+Dostawca odczytuje referencję z claimu [`reference_id`](#consent-reference-claim) tokenu podmiotu, więc nie jest potrzebna dodatkowa konfiguracja. Wymiana nie może zmienić organizacji. Aby działać w innej, użytkownik autoryzuje klienta dla tamtej organizacji.
+
+### Dodawanie własnej polityki \[#add-your-own-policy]
+
+`allowExchange` działa po przejściu wszystkich wbudowanych zasad. Zwróć `false`, aby odrzucić wymianę z błędem `invalid_request`, albo rzuć `APIError`, aby zwrócić inny błąd OAuth. Otrzymuje:
+
+* `client`: uwierzytelnionego klienta
+* `user`: użytkownika, którego reprezentuje token podmiotu
+* `resources`: żądane zasoby
+* `scopes`: zakresy, które będzie niósł wymieniony token, po zawężeniu żądanych przez `allowedScopes` każdego zasobu
+* `referenceId`: odziedziczoną referencję zgody
+* `subjectToken`: payload introspekcji tokenu podmiotu
+* `actor`: zweryfikowanego aktora, gdy żądanie wysyła token aktora. Ma `sub`, `user` aktora, gdy token aktora reprezentuje użytkownika, oraz `token`, czyli payload introspekcji tokenu aktora
+* `act`: claim `act`, który będzie niósł wymieniony token, przed dodaniem pól z `delegation.actorClaims`
+
+`allowExchange` i `delegation.actorClaims` otrzymują kopię żądania. Jej zmiana nie zmienia wymienionego tokenu.
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  allowExchange: ({ client, resources }) =>
+    client.clientId === process.env.MCP_SERVER_CLIENT_ID &&
+    resources.every((resource) => resource === "https://api.example.com"),
+});
+```
+
+Aby wymagać delegacji, tak by każdy wymieniony token wskazywał swojego aktora, odrzucaj żądania bez aktora:
+
+```ts title="auth.ts"
+oauthTokenExchange({
+  allowExchange: ({ actor }) => actor !== undefined,
+});
+```
+
+### Ograniczenia \[#limitations]
+
+* **Tokeny aktora to tokeny dostępu z tego serwera.** ID tokeny i tokeny od innych wystawców nie mogą być tokenami aktora.
+* **Unieważnienie aktora.** Unieważnienie tokenu aktora albo zakończenie sesji użytkownika będącego aktorem nie unieważnia tokenów wymienionych z jego użyciem wcześniej. Nadal wygasają one nie później niż token aktora.
+* **Nie są wydawane refresh tokeny** dla wymienionych tokenów.
+* **Tylko własne tokeny dostępu.** ID tokenów, refresh tokenów ani tokenów od innych wystawców nie można wymieniać.
+* **Wylogowanie i lokalna weryfikacja JWT.** Wylogowanie sprawia, że introspekcja zgłasza wymienione tokeny jako nieaktywne. Serwer zasobów, który weryfikuje tokeny dostępu JWT lokalnie względem JWKS, akceptuje je dalej do `exp`, które nigdy nie jest późniejsze niż `exp` tokenu podmiotu.
+* **Tokeny podmiotu bez sesji.** Token dostępu odświeżony z refresh tokenu z `offline_access` po wylogowaniu użytkownika nie niesie `sid`. Token z niego wymieniony nie jest powiązany z sesją i trwa do swojego `exp`. Jeśli wymiany muszą zawsze kończyć się razem z sesją, zwracaj `false` z `allowExchange`, gdy brakuje `subjectToken.sid`.
+* **Podmioty pairwise.** Wymieniony token należy do wymieniającej usługi, więc introspekcja zgłasza dla użytkownika `sub` tej usługi. Usługa, która wymienia token klienta pairwise, może powiązać `sub` tego klienta z własnym.
+* **Domyślne zasoby rejestracji.** `clientRegistrationDefaultResources` wiąże każdego dynamicznie zarejestrowanego klienta z tymi zasobami. Taki klient liczy się wtedy jako serwer zasobów dla tokenów, których odbiorcą jest jeden z nich, więc zasada odbiorcy nie odróżnia go od twojej własnej usługi. Zasada zgody nadal ogranicza go do tego, co użytkownik zatwierdził dla tego klienta.
