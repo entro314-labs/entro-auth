@@ -3,9 +3,30 @@ import type { Element, Root } from "hast";
 import { toJsxRuntime } from "hast-util-to-jsx-runtime";
 import type { ReactNode } from "react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
-import { codeToHast } from "shiki";
+import type { HighlighterCore } from "shiki/core";
+import { createHighlighterCore } from "shiki/core";
+import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { irisCodeTheme } from "@/lib/shiki-theme";
 import { CodeFrame } from "./code";
+
+/** The languages `<Code>` highlights. Only their grammars are bundled, not every language Shiki knows. */
+export type CodeLang = "ts" | "typescript" | "tsx" | "sql" | "prisma";
+
+let highlighter: Promise<HighlighterCore> | undefined;
+
+function getHighlighter(): Promise<HighlighterCore> {
+	highlighter ??= createHighlighterCore({
+		themes: [irisCodeTheme],
+		langs: [
+			import("shiki/langs/typescript.mjs"),
+			import("shiki/langs/tsx.mjs"),
+			import("shiki/langs/sql.mjs"),
+			import("shiki/langs/prisma.mjs"),
+		],
+		engine: createJavaScriptRegexEngine(),
+	});
+	return highlighter;
+}
 
 /**
  * Highlights code on the server with the same theme and frame as MDX code blocks, for components that build
@@ -17,10 +38,13 @@ export async function Code({
 	title,
 }: {
 	code: string;
-	lang: string;
+	lang: CodeLang;
 	title?: ReactNode;
 }) {
-	const tree: Root = await codeToHast(code, { lang, theme: irisCodeTheme });
+	const tree: Root = (await getHighlighter()).codeToHast(code, {
+		lang,
+		theme: irisCodeTheme,
+	});
 	const pre = tree.children.find(
 		(node): node is Element =>
 			node.type === "element" && node.tagName === "pre",
