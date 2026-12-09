@@ -1,5 +1,17 @@
 # @better-auth/drizzle-adapter
 
+## 1.8.0
+
+### Minor Changes
+
+- c7a7926: Generate non-nullable Drizzle Relations v2 columns for fields whose `required` flag is omitted. Regenerating existing schemas may require a nullability migration. Backfill existing `NULL` values before applying `NOT NULL` constraints.
+- 9442e53: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+
+### Patch Changes
+
+- 2c4874c: The CLI formats the files it generates with oxfmt instead of Prettier, and no longer installs Prettier. Generated files keep the same layout. The Drizzle adapter's schema generator formats its output when oxfmt can be loaded, instead of Prettier.
+- 5ee1a1b: Error messages, the error page and the CLI link to `https://auth.entro314.com`. The CLI's `mcp` command sets up `https://mcp.auth.entro314.com/mcp`, `login` uses `https://demo.auth.entro314.com`, and `ai` installs its agent skills from `entro314-labs/entro-auth`.
+
 ## 1.8.0-rc.14
 
 ### Patch Changes

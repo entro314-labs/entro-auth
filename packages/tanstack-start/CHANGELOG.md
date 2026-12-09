@@ -1,5 +1,12 @@
 # @entro314labs/entro-auth-tanstack-start
 
+## 1.8.0
+
+### Minor Changes
+
+- 9442e53: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+- e5fcffa: New package for TanStack Start. `authHandlers` are the handlers of the auth route, also for a server that builds its auth instance per request. `sessionToken` and `tokenStore` keep one session token (the `jwt` plugin) between the browser and the server for calling another API: the browser asks `/token` once and keeps the answer in a cookie, and a page rendered on the server sends that token instead of signing a new one.
+
 ## 1.8.0-rc.14
 
 No changes in this release.

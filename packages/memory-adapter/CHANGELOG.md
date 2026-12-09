@@ -1,5 +1,15 @@
 # @better-auth/memory-adapter
 
+## 1.8.0
+
+### Minor Changes
+
+- 9442e53: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+
+### Patch Changes
+
+- b1a012b: The memory adapter starts a table that was not listed as an empty one. `memoryAdapter({})` now works: a read, count, join or delete on a table the store did not name answered `Model user not found`, so an application's tests had to build the store from the schema first. A model the schema does not have is still refused.
+
 ## 1.8.0-rc.14
 
 No changes in this release.

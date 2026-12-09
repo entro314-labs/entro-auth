@@ -1,6 +1,1902 @@
 # Releases
 
-What each release of the `@entro314labs/entro-auth*` packages changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Upstream's history and this fork's differences are in each package's `CHANGELOG.md` and in `CHANGELOG.md`.
+What each release of the `@entro314labs/entro-auth*` packages changed, collected from the packages' changelogs by `scripts/release-notes.mjs`. Each package's `CHANGELOG.md` and the root `CHANGELOG.md` have the full history.
+
+## 1.8.0
+
+### Minor Changes
+
+- d56566b: The Agent Auth SDK's client and storages are created by factory functions instead of classes: the `AgentAuthClient` class is `createAgentAuthClient(options)`, `MemoryStorage` is `createMemoryStorage()`, `KVStorage` is `createKVStorage(kv, options)`, and the CLI's `FileStorage` is `createFileStorage(dir, encryptionKey)`; call them without `new`. `AgentAuthClient` stays as the client's type, the storages return the `Storage` interface, and `AgentAuthSDKError` is still a class. Methods behave as before and can be destructured or passed as callbacks.
+
+  Packages: `agent`, `agent-cli`
+
+- 760bc9c: The Agent Auth client SDK and CLI are released with Entro Auth: `@entro314labs/entro-auth-agent` and `@entro314labs/entro-auth-agent-cli`, whose command is `entro-auth-agent`. They use no directory of providers by default, so providers are found by their URL; their links go to `https://auth.entro314.com/docs/plugins/agent-auth`. The CLI's `ai` command installs and configures them, and passes a directory you give it as `--directory-url`, the flag the agent CLI reads (it passed `--registry-url`, which was ignored). The SDK's `fetch` option takes any function with the standard `fetch` signature (`FetchFn`), and `directoryUrl: null` turns the directory off, as the runtime already did.
+
+  Packages: `agent`, `agent-auth`, `agent-cli`, `cli`
+
+- cc8fecd: Add `@entro314labs/entro-auth-agent-auth`, the Agent Auth Protocol server plugin (agent identity, registration, and capability-based authorization).
+
+  Packages: `agent-auth`
+
+- 9442e53: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+
+  Packages: `agent-auth`, `api-key`, `capydb`, `ciba`, `cimd`, `cli`, `cloudflare`, `core`, `drizzle-adapter`, `entro-auth`, `expo`, `i18n`, `iris`, `kysely-adapter`, `mcp`, `memory-adapter`, `oauth-provider`, `opsisid`, `passkey`, `sso`, `tanstack-start`, `test-utils`
+
+- 36fa10e: `BetterCallError` is `EntroCallError`, the symbol that carries an `APIError`'s response headers is `Symbol.for("entro-call:api-error-headers")` (read it through the exported `kAPIErrorHeaderSymbol`), and the generated OpenAPI document's default description is "Entro Auth Open API".
+
+  Packages: `call`
+
+- 0e3b9c6: Route paths follow rou3 1.0's patterns. A path with more than one `*`, `**`, `:name+` or `:name*` now throws when the router is created; use a regex group such as `/file-([^-]+)-([^-]+).png` to capture several parts. A bare `**` match puts its value under `params["0"]` (typed `string | undefined`); `params._` still carries it at runtime, but is now typed as an optional, deprecated `string | undefined`, so code that reads it as `string` no longer compiles.
+
+  Packages: `call`
+
+- 5ee1a1b: The router, the fetch client and the crypto utilities are part of this repository now: `@entro314labs/entro-auth-call` and `@entro314labs/entro-auth-fetch` are released with the other packages, and the utilities are `@entro314labs/entro-auth-core/utils/<name>` (`hash`, `otp`, `hmac`, `hex`, `random`, `password`, `base64`, …). Their exports keep their names (`APIError`, `createEndpoint`, `createHash`, …).
+  
+  An application that imported `better-call`, `@better-fetch/fetch` or `@better-auth/utils` directly has to import the new packages instead: `APIError` from `better-call` is a different class from the one the library throws now, so `instanceof` and type checks against it no longer match. Remove `better-call` and `@better-fetch/fetch` from your dependencies, and `resolutions`/`overrides` that pin them, once nothing imports them.
+
+  Packages: `call`, `core`, `entro-auth`, `fetch`
+
+- 89c7dbb: Add `@entro314labs/entro-auth-capydb`: a database adapter for CapyDB built on `@capydb/drizzle`, which can run every auth query under a row-level-security context and retries reads after a scale-to-zero pause, and `capydbKvStorage`, a secondary storage on CapyDB K/V.
+
+  Packages: `capydb`
+
+- dd55cd5: CIBA requests now accept `acr_values` and RFC 9396 `authorization_details`, which `/oauth2/bc-authorize` used to ignore.
+  
+  Requested ACR values reach `authenticationContext.resolve` as `requestedAcrValues` when the user approves from the link, and `sendNotification` receives them as `acrValues`. To accept authorization details, list each type in the new `authorizationDetailsTypes` option with a `validate` function. The user sees the details in `sendNotification` and on the consent page, `completeCibaRequest` can narrow them with `authorizationDetails`, and the granted details are returned in the token response, in a JWT access token, and at introspection of an opaque access token. A detail with `locations` goes only to a token for one of those resources, and a detail without `locations` goes to every token. When the user approves authorization details, the request is issued no refresh token. Without `authorizationDetailsTypes`, a request that carries `authorization_details` now fails with `invalid_authorization_details` instead of being approved without them.
+  
+  The `cibaRequest` model has two new columns, `acrValues` and `authorizationDetails`. Run `npx @entro314labs/entro-auth-cli@latest migrate`, or `npx @entro314labs/entro-auth-cli@latest generate` and apply the schema with your ORM, before you upgrade.
+
+  Packages: `ciba`
+
+- a136236: CIBA deployments can now approve requests only on their own page or app, with the new `approvalPage` option, so the provider's consent page can no longer approve a request and skip that path's checks.
+  
+  Set `approvalPage` to a path or URL to send users there with the request as `ciba_request_id`, or to `false` to send no link, as when your own app shows the request. With either value, `/oauth2/authorize` no longer approves CIBA requests, and your server records each decision with `auth.api.completeCibaRequest`. `resultPage` is required only without `approvalPage`, and TypeScript rejects it alongside `approvalPage`. Without `approvalPage`, requests are approved through the provider's pages as before.
+  
+  `CibaOptions` is now a type alias instead of an interface, so code that extends it with `interface` must use an intersection type instead.
+  
+  `CibaNotification.url` is now optional: it is absent when `approvalPage: false`. A `sendNotification` that uses `url` as a string must check for `undefined` to typecheck, even though the default configuration always sets it.
+
+  Packages: `ciba`
+
+- 9cb5cd0: A client can now register the authorization details types it will request with `authorization_details_types` (RFC 9396 §10), and CIBA rejects a request for any other type with `invalid_authorization_details`.
+  
+  Registration fails with `invalid_client_metadata` when a listed type is not in `authorizationDetailsTypes`. A client without the field may still request every configured type.
+
+  Packages: `ciba`
+
+- 128541d: A CIBA request the user approved from the link can no longer be redeemed after the user deletes or narrows the consent that approval stored. The client's poll gets `invalid_grant`. Because the link records one decision, only a consent given again through another request, for the same client, scopes, and reference, makes it redeemable. Requests approved with `completeCibaRequest` and requests of a client with `skip_consent` are not checked.
+  
+  The `cibaRequest` model has a new `approvedViaConsent` column. Run `npx @entro314labs/entro-auth-cli@latest migrate`, or `npx @entro314labs/entro-auth-cli@latest generate` and apply the schema with your ORM, before you upgrade.
+
+  Packages: `ciba`
+
+- a136236: CIBA can now issue delegated access tokens that name the user as `sub` and an agent or other actor as the RFC 8693 `act` claim.
+  
+  Return the actor from the new `resolveActor` option, which runs at `/oauth2/bc-authorize` after the client authenticates and the user is found. Return only an actor your server has verified, such as the authenticated client, and set `sub_profile: "service"` on a client or agent actor so pairwise clients do not read its `sub` as a pairwise subject. Throw an `APIError` from `resolveActor` to refuse the request. `sendNotification` receives the actor as `actor`, and the consent page receives it as JSON in the `actor` query parameter. A JWT access token carries `act`, and introspection of an opaque access token returns it. A delegated token gets no refresh token, and its returned `scope` leaves out `offline_access`. Without `resolveActor`, tokens are issued as before.
+  
+  The `cibaRequest` model has a new `actor` column. Run `npx @entro314labs/entro-auth-cli@latest migrate` with the built-in Kysely adapter, or run `npx @entro314labs/entro-auth-cli@latest generate` and apply the schema with your ORM, before you upgrade.
+
+  Packages: `ciba`
+
+- a136236: CIBA deployments can now read a pending request on their own approval page with the new server-only `auth.api.getCibaRequest({ body: { requestId, userId } })`. It returns what to show the user (client, scopes, resources, binding message, ACR values, authorization details, actor, and expiry), or `null` when `completeCibaRequest` would refuse the request as unknown, such as a decided or expired request or one for another user, and when the client no longer exists. `sendNotification` now also receives the requested `resources`.
+
+  Packages: `ciba`
+
+- 25f7617: Add `@entro314labs/entro-auth-ciba`, OpenID Connect Client-Initiated Backchannel Authentication (CIBA) for `oauthProvider()`. A client that knows who it is acting for, such as an AI agent or a support tool, asks for a user by `login_hint` at `/oauth2/bc-authorize`. Your `sendNotification` callback sends that user a link, the user approves or denies on your existing sign-in and consent pages, and the client collects tokens at `/oauth2/token`, either by polling or after the server calls it back (`deliveryModes: ["poll", "ping"]`).
+  
+  Consent is always shown, only the user the client named can decide, and your consent page receives the client's `binding_message` to display. Clients register `backchannel_token_delivery_mode`, and for ping `backchannel_client_notification_endpoint`, through dynamic registration, a client metadata document, or admin client creation, and registration rejects unsupported values. Clients must authenticate at both endpoints, so public clients cannot use CIBA. `resolveUser` receives the requesting client, so with open registration you can accept only identifiers that client was already given.
+  
+  The plugin adds a `cibaRequest` table. Run `npx @entro314labs/entro-auth-cli@latest migrate` with the built-in Kysely adapter, or run `npx @entro314labs/entro-auth-cli@latest generate` and apply the schema with your ORM.
+
+  Packages: `ciba`
+
+- a136236: Removed the `allowPublicClients` option. CIBA requires client authentication at the backchannel and token endpoints (CIBA §7.1), so clients registered with `token_endpoint_auth_method: "none"` are now always rejected with `invalid_client`. If you set `allowPublicClients` during the beta, remove it and register those clients with a secret or with `private_key_jwt`.
+
+  Packages: `ciba`
+
+- 0be0e23: Let your own app collect a CIBA decision, such as a one-tap approval from a push notification, and record it with `auth.api.completeCibaRequest`. `sendNotification` now receives the `requestId` to pass back, together with the `userId` your app authenticated and the decision. The call refuses a decision for any user other than the one the client named, and approved scopes must stay within the request and include `openid`. You can also pass the `authTime`, `acr`, and `amr` your app established, and they are issued in the ID token. A ping client is called back as it is after a decision from the link.
+
+  Packages: `ciba`
+
+- 296133c: Device authorization and CIBA clients that poll the token endpoint with a missing or invalid DPoP proof now receive `invalid_dpop_proof` and can poll again with a valid proof. Previously the rejected poll used up the approved device code or CIBA request, so the user had to approve again. Clients that send valid proofs, or no proof when none is required, are unaffected.
+  
+  Extension grants that consume a one-time credential can call `provider.resolveConfirmation()` before the claim and pass its result to `issueTokens` as `confirmation` to get the same behavior.
+
+  Packages: `ciba`, `oauth-provider`
+
+- e1aa7a4: Setup errors and warnings about conflicting OAuth provider extensions now say which extensions are involved. For example, a duplicate grant type fails with `OAuth Provider extension "ext-a" and extension "ext-b" both register grant type "…"`. Before, the message named only the grant type.
+  
+  Extensions accept an optional `name` for these messages. Plugin authors can pass their plugin's id to `extendOAuthProvider()`:
+  
+  ```ts
+  extendOAuthProvider(ctx, { name: "my-plugin", grants: { /* ... */ } });
+  ```
+  
+  An extension without a `name` is described by its position in registration order and, when it registers one, a grant type or similar, such as `unnamed extension #2 (grant type "…")`. The CIBA, CIMD, device authorization, and token exchange extensions are named after their plugins.
+
+  Packages: `ciba`, `cimd`, `oauth-provider`
+
+- 2417879: Metadata documents can now carry registration fields that an OAuth provider extension declares, such as CIBA's `backchannel_token_delivery_mode`. They are stored in the client's `metadata` and validated by the extension. A refresh replaces them, so a field removed from the document is removed from the client. Other unknown members are still ignored. Setups without such an extension are unaffected.
+
+  Packages: `cimd`
+
+- b4d43de: A flood of refused `client_id` URLs can no longer use up the metadata fetch budget and make allowed clients fail with `temporarily_unavailable`. A URL that URL validation or `isMetadataDocumentUrlAllowed` refuses is now refused before the budget applies, so it always answers `invalid_client` with status 400, where it could previously answer 429 once the budget was spent. `isMetadataDocumentUrlAllowed` now runs once for each request that needs a fetch, including requests that join a fetch already in flight, and still does not run on a fresh cache hit.
+
+  Packages: `cimd`
+
+- eb4d642: `createCimdMetadataResolver` lets a runtime that builds its auth instance for each request share one metadata cache, one set of fetch limits, and in-flight fetches between those instances. Create the resolver once with the transport and the fetch and validation options, then pass it to `cimd({ metadataResolver })`: each request still saves the client with its own context, and a request waits at most 10 seconds for each fetch that another request started. Setting `fetchClientMetadataResource` or another resolver option next to `metadataResolver` is a type error and throws when the plugin is created.
+
+  Packages: `cimd`
+
+- 6c3a105: OpenID Connect clients can choose the algorithm that signs their ID tokens and back-channel logout tokens with `id_token_signed_response_alg`. The value must be one of the algorithms in `id_token_signing_alg_values_supported`: the JWT plugin's primary algorithm or one listed in `jwks.keyPairConfigs`. Clients that omit it keep the primary signing key. Run `npx @entro314labs/entro-auth-cli@latest migrate`, or `npx @entro314labs/entro-auth-cli@latest generate` for an ORM, to add the optional `idTokenSignedResponseAlg` column to `oauthClient`.
+
+  Packages: `cimd`, `oauth-provider`
+
+- ea3f984: `generate --if-not-exists` writes SQL that can be run again: `CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS` and `CREATE INDEX IF NOT EXISTS`. It suits a project that keeps one schema file and applies it on every deploy. The flag is for the built-in Kysely adapter on PostgreSQL; other databases, which cannot add a column only when it is missing, and other adapters are refused with a message. `getMigrations` takes the same choice as `ifNotExists`.
+
+  Packages: `cli`, `entro-auth`
+
+- e5fcffa: New package for Cloudflare Workers. `perRequest` gives every request its own database connection and auth instance, since a Worker cannot use one request's socket in another and a client created at module level fails once two requests overlap. The `cloudflare()` plugin reads the visitor's address from `CF-Connecting-IP`, so the rate limit counts per visitor instead of counting everybody together.
+
+  Packages: `cloudflare`
+
+- 0f8d7ab: `@entro314labs/entro-auth-core/utils/ml-dsa` adds `mlDsa`, post-quantum signatures (ML-DSA-44, ML-DSA-65 and ML-DSA-87, FIPS 204) with the same shape as `ecdsa`: generate keys, import PKCS#8, SPKI and `AKP` JWKs (RFC 9964), sign and verify with an optional context, and export.
+  
+  It runs on the runtime's Web Crypto API (Node.js 24.7.0 or later, Bun 1.4 or later, Deno 2.9 or later, Cloudflare Workers with the `webcrypto_modern_algorithms` compatibility flag); elsewhere each call rejects.
+
+  Packages: `core`
+
+- 2ccd347: `@entro314labs/entro-auth-core/utils/ml-kem` adds `mlKem`, post-quantum key encapsulation (ML-KEM-768 and ML-KEM-1024, FIPS 203) to use instead of `rsa.encrypt`: generate and import keys, encapsulate and decapsulate a 32-byte shared key, as bytes or as a non-extractable `CryptoKey`.
+  
+  It runs on the runtime's Web Crypto API (Node.js 24.7.0 or later, Bun 1.4 or later, Deno 2.9 or later, Cloudflare Workers with the `webcrypto_modern_algorithms` compatibility flag); elsewhere each call rejects with an error that says so.
+
+  Packages: `core`
+
+- adeaa88: `createOTP` from `@entro314labs/entro-auth-core/utils/otp` takes a `hash` option, `"SHA-1"` (the default), `"SHA-256"` or `"SHA-512"` as RFC 6238 allows, used by `hotp`, `totp`, `verify` and the `algorithm` parameter of `url`; any other name throws a `TypeError`.
+  
+  Not every authenticator app honors `algorithm`, so keep SHA-1 unless you control which apps your users scan with.
+
+  Packages: `core`
+
+- 3d49f34: `rsa` from `@entro314labs/entro-auth-core/utils/rsa` can sign: `rsa.generateSigningKeyPair` creates the RSA-PSS keys that `rsa.sign` and `rsa.verify` take, `rsa.importKey` imports a JWK for `"sign"` or `"verify"`, and both key pair generators accept a 3072-bit modulus.
+  
+  Before, `rsa.generateKeyPair` made only RSA-OAEP keys, which `rsa.sign` rejected. The modulus and hash parameters are typed `RSAModulusLength` and `RSAHash`, exported from `utils/type`.
+
+  Packages: `core`
+
+- 2ea4915: Plugin authors can now reject a resolved session with the new `validateSession` plugin option. Entro Auth calls it on every session lookup, including cookie-cache hits and endpoints that require a session, and before the multi-session, admin, one-time-token, and OAuth provider plugins reuse a stored session. A plugin that looks up a session itself can call `isSessionAccepted` from `@entro314labs/entro-auth/api` before issuing that session's cookies.
+  
+  A rejected session counts as signed out: it is not refreshed, and its cookies are not re-issued. Signing out with a rejected session, or with one that could not be checked because its lookup failed, clears that browser's cookies and keeps the session stored, where sign-out used to delete it. The multi-session plugin skips rejected sessions when it lists, switches to, revokes, or signs out sessions, and a confirmed OAuth provider logout that finds only a rejected session clears the browser's cookies and keeps the session.
+  
+  Apps without a plugin that sets `validateSession` keep the current behavior, except that redeeming a one-time token for an expired session no longer sets that session's cookie before failing, and a confirmed OAuth provider logout with no current session now clears the browser's session cookies.
+
+  Packages: `core`, `entro-auth`, `oauth-provider`
+
+- 26a2c44: Apple profile mappings must handle optional private-email status, user status, and pictures, and boolean or string email-verification claims.
+
+  Packages: `core`
+
+- 5cbccf3: The Apple provider signs its own client secret. Pass `signingKey: { teamId, keyId, privateKey }` (the contents of the `.p8` file) in place of `clientSecret`, and the secret Apple asks for is signed when a token request needs one, reused for a day, and signed again before it ends. An application no longer has to sign the JWT itself with `jose`, or replace it before Apple's six-month limit. A `clientSecret` passed in is still sent as it is.
+
+  Packages: `core`, `entro-auth`
+
+- fb7ab26: `CognitoProfile` now has optional profile and token claims, accepts boolean or `"true"`/`"false"` verification values, and exposes custom claims as `unknown`; update profile mappings to handle missing values and narrow custom claims. Verification values are normalized to booleans, ID-token names also fall back to `cognito:username`, and token verification supports both documented issuer formats.
+
+  Packages: `core`
+
+- 19850f2: `RobloxProfile` scoped fields are now optional, `picture` also permits `null`, and custom claims are `unknown`; update profile mappings accordingly. Missing avatars preserve stored images when profile updates are enabled.
+
+  Packages: `core`
+
+- 9854901: Spotify profile mappings must handle nullable display names, omitted email, and nullable image dimensions. A missing display name leaves the local name unset while raw profile fields remain available.
+
+  Packages: `core`
+
+- f3e2877: `createPrivateKeyJwtClientAssertionGetter` now signs client assertions for the authorization server's issuer by default when it knows the issuer, as RFC 10070 §4 requires. Generic OAuth passes the issuer from the provider's discovery document, and also passes it to custom `getClientAssertion` functions as `issuer`. The `okta` and `microsoftEntraId` helpers withhold it, so they keep signing for the token endpoint URL that those providers document.
+  
+  Without a known issuer, the getter still signs for the token endpoint URL. For a server that accepts only its token endpoint URL, set `audience: "token_endpoint"`. With `audience: "issuer"`, a request without a known issuer fails instead of falling back to the token endpoint.
+  
+  An assertion now carries the JOSE header `typ: "client-authentication+jwt"` only when its audience is the known issuer. Every other assertion, such as one signed for a token endpoint URL that is not the issuer or one signed without a known issuer, keeps `typ: "JWT"`, because the explicit type signals the issuer-only audience and some authorization servers enforce that audience when they see it. `signPrivateKeyJwtClientAssertion` takes a new `issuer` option, the known issuer, for this choice.
+
+  Packages: `core`, `entro-auth`
+
+- d3b8f2a: Add `session.cookieCache.claims`: derived claims, such as the person's role in their active organization, carried in the cookie cache and read without a database by `getCookieCache`.
+
+  Packages: `core`, `entro-auth`
+
+- 78666e1: `validateAuthorizationCode`, `refreshAccessToken`, `clientCredentialsToken`, and `pushAuthorizationRequest` accept a `fetch` option, so a request can go through `createDpopFetch` to send DPoP proofs.
+
+  Packages: `core`
+
+- fa54cfd: `@entro314labs/entro-auth-core/oauth2` exports `pushAuthorizationRequest`, which sends an authorization request to a pushed authorization request endpoint (RFC 9126) and returns the URL to redirect the browser to.
+
+  Packages: `core`
+
+- 179f2bf: `validateAuthorizationCode`, `refreshAccessToken`, `clientCredentialsToken`, and `pushAuthorizationRequest` accept an `issuer` and pass it to client assertion getters, so a getter created with `createPrivateKeyJwtClientAssertionGetter({ audience: "issuer" })` can sign for it.
+
+  Packages: `core`
+
+- 7e635bc: Discord profile mappings now handle optional metadata and expose avatar decoration, collectible, and primary guild details. Missing email verification defaults to false.
+
+  Packages: `core`
+
+- e2bcd77: Client apps can now send DPoP-bound requests with `createDpopFetch` from `@entro314labs/entro-auth/oauth2/dpop-client`. It signs a proof for each request, keeps server nonces per origin, and retries once on `use_dpop_nonce`. The subpath uses only Web Crypto and Fetch, so it adds no server code to a browser or edge bundle.
+
+  Packages: `core`, `entro-auth`
+
+- e69b81b: The `DpopBindingErrorCode` and `DpopProofErrorCode` types exported from `@entro314labs/entro-auth-core/oauth2` now include `use_dpop_nonce`, so exhaustive checks over either type must handle it. DPoP checks return this code only when you pass a `nonce` option, so code that does not require nonces needs the new case only to typecheck:
+  
+  ```ts
+  function describe(code: DpopBindingErrorCode): string {
+  	switch (code) {
+  		case "invalid_token":
+  			return "Invalid access token";
+  		case "invalid_dpop_proof":
+  			return "Invalid DPoP proof";
+  		case "use_dpop_nonce":
+  			return "Retry with the nonce from the DPoP-Nonce header";
+  	}
+  }
+  ```
+
+  Packages: `core`
+
+- b91d155: The OAuth provider can require server-provided DPoP nonces (RFC 9449 §8 and §9). A nonce stops a client from using DPoP proofs it signed ahead of time. Set `dpop: { nonce: { required: true } }` on `oauthProvider()` or `mcp()`. The token and UserInfo endpoints then answer a proof without a current nonce with `use_dpop_nonce` and a fresh nonce in the `DPoP-Nonce` header. Successful DPoP responses carry the next nonce. The token endpoint checks the nonce before it redeems an authorization code, device code, or refresh token, so the client's retry still succeeds. Nonces are derived from the auth secret and are not stored, so any instance that shares the secret accepts them.
+  
+  Resource servers can require nonces too. Pass `dpop: { nonce: { required: true, secret } }` to `verifyAccessTokenRequest`, answer failures with `createResourceServerChallenge`, and send the next nonce with `createDpopNonce({ secret })` from `@entro314labs/entro-auth/oauth2`. Responses the library builds with a nonce are marked `Cache-Control: no-store`; mark your own nonce-bearing responses the same way. `requireMcpAuth` and the resource client created with your auth instance default to the auth secret and the provider's nonce lifetime.
+
+  Packages: `core`, `mcp`, `oauth-provider`
+
+- 5b5093e: Dropbox profile types now include account status, locale, referral links, pairing status, account type, team policies, and root information. Update custom profiles to supply the required fields, including `home_path` for team roots, and handle omitted profile photos and missing or `null` team information.
+
+  Packages: `core`
+
+- de9fb2b: Electron desktop sign-in now completes only after required two-factor verification and the other sign-in after-hooks, regardless of plugin order, and authorization codes require the issuing browser session to remain valid until exchange. Plugin after-hooks on credential sign-in routes now run after the built-in two-factor challenge and must handle a null new session while verification is pending.
+
+  Packages: `core`, `entro-auth`
+
+- 50dfb4a: Facebook Limited Login profile callbacks now accept tokens without name, email, or picture claims. Profile mappings must handle these omitted values.
+
+  Packages: `core`
+
+- 41ebe9a: `LinearUser.avatarUrl` is now required and typed as `string | null`; custom profiles must include it, and mappings must handle `null`. Null avatars preserve stored images during enabled profile updates, and authorization scopes are comma-separated.
+
+  Packages: `core`
+
+- 73f87f6: Identify Polar accounts by their userinfo subject and expose the scoped, nullable userinfo claims in `mapProfileToUser` instead of unrelated user profile fields.
+
+  Packages: `core`
+
+- 7a3a84f: `GithubProfile.id` and account counters are now numbers. Profile mappings must handle nullable details and omitted scope-dependent fields, including `twitter_username`. Private-account and enterprise fields are available when returned by GitHub.
+
+  Packages: `core`
+
+- 3e80e84: GitLab profile mappings must handle nullable details and omitted conditional fields. `locked` is now a required boolean; null avatars leave stored images unchanged when profile updates are enabled.
+
+  Packages: `core`
+
+- e16087e: Let `internalAdapter.updateUser` take a guard: `updateUser(userId, data, { where, missed })` makes the update conditional on the row, checked by the write itself in one statement, and throws what `missed` returns when the row no longer holds it. Nothing is written then and no database hook runs after. A plugin that decided on the row's state can so make a write that lands late change nothing.
+
+  Packages: `core`, `entro-auth`
+
+- 9acad1f: Hugging Face profile mappings must iterate over organization arrays and can read optional plan and security restrictions. Organization roles are strings; use `securityRestrictions` instead of the deprecated SSO and MFA flags.
+
+  Packages: `core`
+
+- 21caea7: The i18n plugin translates a refusal given before any endpoint ran: the rate limiter's 429 and the origin check's errors. The rate limiter's answer now carries the code `TOO_MANY_REQUESTS` beside its message. A plugin's `onResponse` is called with the request as a third argument, and is now called for the rate limiter's answer as well. For these refusals the i18n plugin can tell the language from the `header` and `cookie` strategies only.
+
+  Packages: `core`, `entro-auth`, `i18n`
+
+- ba26532: `internalAdapter.renewSession(token)` gives a live session a new token and makes it fresh, keeping its id and expiry. A plugin that has just had the person prove who they are can use it in place of creating a session and deleting the old one, which ends everything issued in the old session. It resolves null, and changes nothing, for a session that is unknown, expired or revoked, when another call renewed it first, or when a `session.update.before` hook refuses.
+
+  Packages: `core`, `entro-auth`
+
+- 6da60b5: Apps where clients sign in or link accounts with a provider ID token (for example from a native Google or Apple SDK) can now bind each token to one request. Set `requireIssuedIdTokenNonce: true` on a social provider. Clients then fetch a single-use nonce with `authClient.idToken.nonce({ provider })`, pass it to the provider's SDK, and send it with the ID token to `signIn.social` or `linkSocial`. A request without an issued nonce, or reusing one, is rejected with `400 INVALID_ID_TOKEN_NONCE`. The option is off by default, and providers without it behave as before.
+  
+  One change applies to every provider that uses built-in verification: an opaque (non-JWT) token, such as a Facebook Graph access token, is now rejected when the request also sends a `nonce`, because the token cannot carry one. A custom `verifyIdToken` must compare the nonce to the token's claim itself. Opaque tokens sent without a nonce are still accepted.
+  
+  Expired verification rows are now also deleted when a single-use value, such as a magic link, an OTP, or an issued nonce, is used. Before, cleanup ran only when a value was looked up. `verification.disableCleanup` turns off both.
+
+  Packages: `core`, `entro-auth`
+
+- d46e6ca: `KakaoProfile.kakao_account` is now optional, so profile mappings must handle its absence. Authorization requests separate consent scopes with commas as documented by Kakao.
+
+  Packages: `core`
+
+- 1f46266: `KickProfile.user_id` is now a number. Update custom profile mappings and `getUserInfo` callbacks that previously treated it as a string.
+
+  Packages: `core`
+
+- 4e13e16: `SlackProfile` email and profile claims are now optional, and custom claims are `unknown`; update profile mappings accordingly. The built-in provider and Generic OAuth helper use POST for userinfo and reject Slack errors returned with HTTP 200.
+
+  Packages: `core`, `entro-auth`
+
+- 4d4196f: `database: { db | dialect, type, datesAsStrings: true }` lets Entro Auth share a database client that hands timestamps over as strings and takes them as strings, such as a postgres-js client with a pass-through `timestamptz` type. Until now such a client had to be kept apart from Entro Auth's: a `Date` parameter made it throw, which surfaced as `FAILED_TO_CREATE_USER`. With the option, values and conditions are sent as ISO 8601 strings and the strings read back become dates, including PostgreSQL's own text form (`2026-11-25 10:00:00.123456+00`).
+
+  Packages: `core`, `entro-auth`, `kysely-adapter`
+
+- 3ddca15: LinkedIn profile callbacks now accept locale language tags such as `en-US`. Profile mappings must read `locale` as a string instead of a country/language object.
+
+  Packages: `core`
+
+- a9aa12e: Notion users without an avatar now keep their existing profile image when profile updates are enabled. Update custom mappings to handle optional `type`, nullable `name` and `avatar_url`, and missing `image` values as `undefined` instead of `null`. Custom mappings can now access optional `person.email_verified` metadata.
+
+  Packages: `core`
+
+- a7d4b48: `MicrosoftEntraIDProfile` timestamps are numbers, `groups`, `acrs`, and `xms_cc` are string arrays, `in_corp` is boolean, and conditional claims and profile photos can be omitted. Update profile mappings to handle these types and missing values.
+
+  Packages: `core`
+
+- badd3a0: `NaverProfile.response` personal fields are now optional. Profile mappings must handle omitted details and supply an email when Naver does not share one.
+
+  Packages: `core`
+
+- 8b2944c: Paybin now uses its published `/oauth/*` endpoints and returns UserInfo data instead of stored ID-token claims. Profile mappings must handle omitted email, and custom ID-token sign-ins using the default profile reader must also supply `accessToken`.
+
+  Packages: `core`
+
+- cbf3a97: PayPal profile types now reflect omitted names, email, and verification claims when personal permissions are not granted. Missing email verification defaults to false; profile mappings must supply an email when the provider omits it.
+
+  Packages: `core`
+
+- 4dcff54: A plugin can now act when a user's password is reset by declaring `onPasswordReset`. It receives the `userId` and the endpoint context after `/reset-password`, `/email-otp/reset-password`, or `/phone-number/reset-password` saves the new password. It runs after the user's sessions are revoked when `emailAndPassword.revokeSessionsOnPasswordReset` is on, and also for a user with no live session, which a session hook cannot see. When a hook throws, the other plugins' hooks still run, and the request then fails with the first error. The reset has already taken effect.
+
+  Packages: `core`, `entro-auth`
+
+- ca2b94f: Social providers now accept `tokenEndpoint`, `userInfoEndpoint`, and `jwksEndpoint` next to `authorizationEndpoint`, so you can point a provider at a local OAuth emulator or a sandbox. WeChat also accepts `refreshTokenEndpoint`. The `tokenEndpoint` override is the audience of a `private_key_jwt` client assertion, and `jwksEndpoint` changes only where ID token signing keys come from, so the provider's own issuer is still required.
+
+  Packages: `core`, `entro-auth`
+
+- 1904e6f: Reflect Google's optional ID token claims in `GoogleProfile` and treat an absent email verification claim as unverified.
+
+  Packages: `core`
+
+- efabf96: `RailwayProfile.email`, `name`, and `picture` are now optional to reflect granted scopes. Profile mappings must supply an email when the provider omits it.
+
+  Packages: `core`
+
+- 2326bad: Generic OAuth providers with an `Authorization` entry in `authorizationHeaders`, in any letter case, now fail at startup with an error naming the provider. Before, Entro Auth sent that header to the token endpoint, where it could conflict with the client authentication from `clientSecret` or `tokenEndpointAuth`. To send a provider-specific `Authorization` header, set it from `customizeRequest`. The custom method adds no client credentials. Your hook must also set every credential the provider requires, such as a `client_id`, a secret, or a client assertion:
+  
+  ```ts
+  tokenEndpointAuth: {
+    method: "custom",
+    customizeRequest({ body, headers }) {
+      body.set("client_id", providerClientId);
+      headers.authorization = `Provider ${providerCredential}`;
+    },
+  },
+  ```
+  
+  Direct calls to `validateAuthorizationCode`, `authorizationCodeRequest`, `refreshAccessToken`, or `refreshAccessTokenRequest` from `@entro314labs/entro-auth-core/oauth2` that pass `authorization` in `headers` now throw. Configs without an `Authorization` entry are unaffected.
+
+  Packages: `core`, `entro-auth`
+
+- 1267a9f: `emailAndPassword.allowSetPassword` serves `POST /set-password`: a first password for an account that has none, from a fresh session. `setPassword` stays server-only, so an account screen had to go through a route of the application's own. The new route is off by default, refuses a session older than `session.freshAge` and an account that already has a password, and is held to the password length limits, the Have I Been Pwned check and the rate limit of the other password routes.
+
+  Packages: `core`, `entro-auth`
+
+- 179f2bf: Custom token endpoint authentication hooks now receive `endpointType`, which is `"token"` for token requests and `"pushed_authorization_request"` for pushed authorization requests, so a hook can authenticate each one the way the provider expects. Hooks and client assertion getters also receive the authorization server's `issuer` when Entro Auth knows it.
+
+  Packages: `core`, `entro-auth`
+
+- 93dd5d1: Twitch now returns current profile data instead of stored ID-token claims. Profile mappings must handle optional fields, and custom ID-token sign-ins using the default profile reader must also supply `accessToken`.
+
+  Packages: `core`
+
+- 959a9c6: Nested `TwitterProfile` entity objects, arrays, and URL details can now be omitted or `null`; update typed reads to handle both. The types also include description cashtags, mentions, and URL preview metadata; request extra `user.fields` on `/2/users/me` in custom profile lookups.
+
+  Packages: `core`
+
+- dd5b072: `verifyAccessTokenRequest` now rejects an `Authorization` header that has no scheme, or a scheme other than `Bearer` or `DPoP` such as `Basic`, without an `error` code, the same as a request with no `Authorization` header (RFC 6750 §3.1).
+  
+  - **Breaking:** the thrown 401 no longer has `error: "invalid_token"` or `error_description` in its `body`. Code that matched `body.error === "invalid_token"` to catch this case should check for a 401 without `body.error` instead.
+  - `createResourceServerChallenge` and the MCP handler now answer such a request with a `Bearer` challenge that has no `error` or `error_description`, only its `resource_metadata` link.
+
+  Packages: `core`
+
+- a020f5f: `user.imageValidator` decides which addresses a profile picture may have. A signed-in person could set `image` to any address through `/update-user`, which breaks a page that renders it through an image optimizer with an allow-list. It takes a Standard Schema: a request that sets a refused picture is answered 400 `VALIDATION_ERROR`, and a refused picture from a provider is left out while the sign-in goes on. Nothing changes without the option.
+
+  Packages: `core`, `entro-auth`
+
+- be4ca72: VK profile callbacks now accept phone numbers as strings. Profile mappings must treat `user.phone` as a string instead of a number.
+
+  Packages: `core`
+
+- 98fed80: Zoom profiles now support phone number, WeChat, and Alipay login types (`11`, `21`, and `23`). Profile mappings with exhaustive login-type checks must handle these values.
+
+  Packages: `core`
+
+- 676fadf: A provider is no longer linked to an account with two-factor on by signing in with it. The link was made before the second step, so a sign-in that never passed it still left the provider on the account. Where provider sign-ins are held to the second step (the default), a first sign-in with a provider, One Tap or SSO to such an account is refused with the new code `PROVIDER_NOT_LINKED` (403) and writes nothing: a redirecting sign-in ends at the error page with `error=PROVIDER_NOT_LINKED`. The person signs in a way the account already has and links the provider with `linkSocial`. Accounts without two-factor, providers already linked, `enforceOn: "credentials"` and an SSO `resolveUser` behave as before. Every locale pack translates the new code.
+
+  Packages: `core`, `entro-auth`, `i18n`
+
+- b41b7d9: New `@entro314labs/entro-auth-dbsc` plugin binds sessions to the device that signed in, using Device Bound Session Credentials, so a session cookie copied to another machine, for example by cookie-stealing malware, no longer authenticates there or signs the user out.
+  
+  In a browser that implements the protocol, as of December 2026 Chrome on Windows (Chrome 145 and later) and macOS (Chrome 147 and later, turned on gradually by Google), the browser keeps a private key in the device's secure hardware, and Entro Auth then accepts the session only with a short-lived cookie that the browser renews by signing with that key. Browsers that do not implement it keep ordinary sessions. A copied bound cookie still works until it expires, within 10 minutes by default. A session renewed in place, such as when two-factor is turned on or by `/renew-session`, keeps its binding.
+  
+  Adding the plugin requires a migration for the new `session.dbscPublicKey` field.
+
+  Packages: `dbsc`
+
+- c7a7926: Generate non-nullable Drizzle Relations v2 columns for fields whose `required` flag is omitted. Regenerating existing schemas may require a nullability migration. Backfill existing `NULL` values before applying `NOT NULL` constraints.
+
+  Packages: `drizzle-adapter`
+
+- ef9ab63: Server code can now call `auth.api` as a user without request headers, through `auth.api.$asUser(userId)`, for agents, queue workers and scheduled jobs that act for a user who is not making the request.
+  
+  This is an explicit opt-in to a call without headers: a session endpoint called without headers and without `$asUser` is still refused, with `Headers is required` as before. Only the methods `$asUser` returns take `headers` as optional, in their types too.
+  
+  Each call gets a session for the user that lives in memory for that call only. Nothing is written, no session hook runs, none of the user's own sessions is used or changed, and no session cookie is ever set for it; a change an endpoint makes to that session holds for that call only. The endpoint's own checks (membership, roles, ownership) still run against the user. Endpoints that need a person to be present, those that ask for a fresh session or read the session again before a sensitive change (password, email, revoking sessions, deleting the user, two-factor), refuse with `SESSION_NOT_FRESH`. Before the call runs, its session goes through every plugin's `validateSession`, so a user whose sessions a plugin rejects, such as one banned with the admin plugin, is refused with `UNAUTHORIZED`. There is no HTTP route for it, and an unknown user is refused with `USER_NOT_FOUND`. `$asUser` is not enumerable on `auth.api`.
+
+  Packages: `entro-auth`
+
+- e758954: OAuth access, refresh and ID tokens are encrypted at rest by default: `account.encryptOAuthTokens` now defaults to `true`.
+  
+  Tokens stored in plain text before the upgrade are still read. Set `encryptOAuthTokens: false` if you encrypt tokens yourself in `databaseHooks`.
+
+  Packages: `entro-auth`
+
+- ecae410: The JWT plugin signs with ML-DSA-65, a post-quantum signature, by default on runtimes whose Web Crypto API supports it (Node.js 24.7.0+, Deno 2.8.2+, Cloudflare Workers with `webcrypto_modern_algorithms`), and falls back to EdDSA with a start-up warning elsewhere.
+  
+  A `keyPairConfig` you set is used as before. A deployment that already holds an EdDSA key keeps signing with it until that key expires; the upgrade guide shows how to move it. The OAuth provider's discovery document lists `EdDSA` beside `ML-DSA-65` in `id_token_signing_alg_values_supported`. To keep EdDSA, set `jwt({ jwks: { keyPairConfig: { alg: "EdDSA" } } })`.
+
+  Packages: `entro-auth`, `oauth-provider`
+
+- ba241cd: `auth.api.signJWT` can now set the token's `typ` and `cty` header and choose the signing key with `signingKeyId` or `signingAlgorithm`. The plugin still sets `alg` and `kid` from the selected key, and a `header` with any other member is rejected with a 400 error. `signingAlgorithm` accepts every algorithm the plugin signs with, ML-DSA included. With a custom `jwt.sign` function, the header and the key selection are passed to that function.
+
+  Packages: `entro-auth`
+
+- e758954: A password reset revokes all of the user's sessions by default: `emailAndPassword.revokeSessionsOnPasswordReset` now defaults to `true`.
+  
+  With the OAuth provider plugin, the reset also revokes the user's OAuth tokens unless `revokeGrantsOnPasswordReset` is `false`. Set `revokeSessionsOnPasswordReset: false` to keep other sessions.
+
+  Packages: `entro-auth`, `oauth-provider`
+
+- 0a507c4: The two-factor plugin adds `auth.api.verifyTwoFactorCode`, a server-only check of a code from the authenticator app or a backup code, for a sign-in your server runs for a native app or a CLI, which has no session and no two-factor cookie.
+  
+  Check the user's first factor before you call it. It creates no session and sets no cookie. It follows the second step of a browser sign-in: two-factor has to be on for the account, read from the database; an authenticator app counts once its setup was finished; wrong codes count toward the account's lockout, which the browser sign-in shares, and a right one clears the count; an accepted backup code is spent. An unknown user and one without two-factor are both answered with `TWO_FACTOR_NOT_ENABLED`. The per-sign-in attempt cap of the browser flow belongs to its cookie, so a flow of your own caps its attempts itself.
+
+  Packages: `entro-auth`
+
+- 815d5e7: An `accountEvents` plugin tells another service when a session ends or an account is deleted. Each event is one signed POST (Standard Webhooks: `webhook-id`, `webhook-timestamp`, `webhook-signature`), so a backend that exchanged a token from here for a session of its own can end that session too. A delivery the receiver does not take is logged and never fails the request that caused it.
+
+  Packages: `entro-auth`
+
+- fc4cead: The `additionalEmails` plugin lets an account hold more verified addresses than the one it signs in with. An application that decided a claim by any address a person had proven could only check the one. An address is added by a code sent to it, belongs to one account at most, and is never read by sign-in, password reset or provider linking. `auth.api.listVerifiedEmails` returns an account's proven addresses for server code. When an account's sign-in address is verified, that address is taken off any other account that held it as an additional one.
+
+  Packages: `entro-auth`
+
+- 5fd850f: On every database adapter, the verification email for an email sign-up, or for a new social or SSO account, is now sent only after the account is saved, and `onExistingUserSignUp` runs after the sign-up request's database work completes. A sign-up that rolls back, or that MongoDB runs again after a write conflict, no longer sends an extra email or an email for an account that doesn't exist.
+  
+  Check your setup for two changes:
+  
+  - If `sendVerificationEmail` or `onExistingUserSignUp` throws during a sign-up, the sign-up now succeeds and the error is logged. Before, a callback that threw synchronously failed the sign-up and rolled it back. To reject a sign-up, use a `databaseHooks.user.create.before` hook.
+  - If a `databaseHooks` `user` or `account` `after` hook throws during a sign-up, the request still fails, but the verification email is no longer sent. The user can request a new one.
+  
+  With `secondaryStorage` and `session.storeSessionInDatabase: true`, social, SSO, one-tap and oauth-proxy sign-ins now cache their session after the commit, as email sign-up already did. A failed cache write is logged instead of failing the sign-in. This doesn't apply when `session.preserveSessionInDatabase` is `true`, where a failed cache write still fails the sign-in.
+
+  Packages: `entro-auth`
+
+- c37eea6: With a server-side session store, generating two-factor backup codes now requires a session that is still active in the store, like the other sensitive routes, so sessions created from API keys with `enableSessionForAPIKeys` are refused.
+
+  Packages: `entro-auth`
+
+- 3e4a13c: The Captcha plugin can serve a hosted challenge page for native apps. With `challengePage: { siteKey }` on a Cloudflare Turnstile configuration, `GET /captcha/challenge` answers a page that runs the widget and hands its token to the web view showing it; `readCaptchaChallengeMessage`, `CAPTCHA_CHALLENGE_PATH`, `CAPTCHA_CHALLENGE_RESET_SCRIPT` and `CAPTCHA_RESPONSE_HEADER` are exported from `client/plugins` for the app's side. Until now an app without a browser had no way to answer a captcha the server asked for.
+
+  Packages: `entro-auth`
+
+- 2f5049b: Changing an account's email now needs a fresh session unless the current address confirms the change. `/change-email` without `sendChangeEmailConfirmation`, and `/email-otp/request-email-change` without `changeEmail.verifyCurrentEmail`, proved the change from the new address alone, so any live session, however old, could move the account to an address of its holder's choosing and reset the password from there. Those requests are now refused with `SESSION_NOT_FRESH` (403) when the session signed in longer ago than `session.freshAge`. Where the current address confirms, by link or by code, nothing changes.
+
+  Packages: `entro-auth`
+
+- d268e42: Plugins can now derive a separate encryption key for each value they encrypt with `deriveEncryptionKey(secret, purpose)` from `@entro314labs/entro-auth/crypto`, so a ciphertext made for one purpose cannot be decrypted as another. Pass the result as `key` to `symmetricEncrypt` and `symmetricDecrypt`. Rotated secret versions are kept.
+
+  Packages: `entro-auth`
+
+- 7404879: If you render the Sign in with Google button with `authClient.oneTap({ button })`, you can now set `button: { container, fedCM: true }` to open the browser's account chooser over the page instead of Google's popup window. With `autoSelect: true`, a returning user who is signed in to Google skips the chooser. This uses Google's FedCM button flow on Chrome 125+ on desktop and Chrome 128+ on Android; other browsers keep the popup. Existing prompt and button setups are unchanged.
+
+  Packages: `entro-auth`
+
+- 0ee5d4c: `/delete-user` now answers 403 `SESSION_NOT_FRESH` when no password is given and the session is not fresh. It answered 400 `SESSION_EXPIRED`, a code no other endpoint used for the same condition, so a client could not handle "sign in again first" in one place. A client that matched `SESSION_EXPIRED` on delete should match `SESSION_NOT_FRESH`. The `SESSION_EXPIRED` code stays defined, with its translations, but nothing in the library returns it any more.
+
+  Packages: `entro-auth`
+
+- ec0afde: When the same device code is approved and denied at the same time, for example from two open approval pages, only the first decision now takes effect, and the other request fails with `invalid_request` and "Device code already processed". Previously, both requests reported success and the later one replaced the first, so a denied device could still receive tokens.
+  
+  The `/device/approve` error type no longer lists `device_code_already_processed`. The server never returned that code; an already decided code has always returned `invalid_request`. TypeScript code that compares against `device_code_already_processed` must check `invalid_request` instead.
+
+  Packages: `entro-auth`
+
+- 034da07: If you wrote a custom `DeviceAuthorizationGrant`, rename `assertSessionRedemption` to `assertStandaloneUse`. It now also runs for `/device`, `/device/approve`, and `/device/deny`, and receives `use: "redeem"` or `use: "approve"`. `getVerificationContext`, `verificationOpenAPIProperties`, and the interface's second type parameter were removed, because `/device` no longer returns grant details. A grant that approves codes on its own pages can use the newly exported `findDeviceCodeByUserCode`, `assertDeviceCodePending`, `decideDeviceCode`, and `buildVerificationUris`. Apps that use `deviceAuthorization()` or `oauthDeviceAuthorization()` without a custom grant are unaffected.
+
+  Packages: `entro-auth`
+
+- 08dba6c: A custom device code issuer can now run its own last check before the code is spent, with the newly exported `prepareDeviceCodeRedemption`.
+  
+  It runs everything `redeemDeviceCode` does that can refuse a poll, then returns a `claim` function instead of claiming the code. Call `claim` once, after your check and before you issue anything. `redeemDeviceCode` behaves as before.
+
+  Packages: `entro-auth`
+
+- 8309b1d: Generic OAuth now checks the discovery document's `issuer` before using it, as RFC 8414 §3.3 requires. Without the new `issuer` option, `discoveryUrl` must be a well-known URL and the discovered issuer must be the one the URL is built from. Otherwise the provider is skipped and an error is logged.
+  
+  If your provider publishes discovery at another path, or under another name for the same issuer such as a tenant domain instead of the tenant ID, set `issuer` to the issuer identifier the provider documents. The discovered issuer must then equal it exactly. A discovery document without `issuer` now skips the provider even when `issuer` is set, so configure `authorizationUrl`, `tokenUrl`, and `userInfoUrl` for that provider instead of `discoveryUrl`.
+
+  Packages: `entro-auth`
+
+- 78666e1: Generic OAuth providers can request DPoP-bound tokens (RFC 9449) with the new `dpop: { keyPair }` option. Entro Auth then sends `dpop_jkt` with the authorization request, signs DPoP proofs for the code exchange, token refresh, pushed authorization requests, and userinfo request, and retries once when the provider asks for a nonce. For a stored token, such as in `/account-info`, the userinfo request uses DPoP first and retries once with `Bearer` if the provider answers `401`.
+
+  Packages: `entro-auth`
+
+- fa54cfd: Generic OAuth providers can now sign in through pushed authorization requests (RFC 9126). The new `pushedAuthorizationRequest` option defaults to `"auto"`, which pushes the request when discovery reports `require_pushed_authorization_requests`. Set it to `true` to always push, or to `false` to never push. The pushed request authenticates the client with the provider's token endpoint authentication, and the browser is sent to the authorization endpoint with only `client_id` and `request_uri` added. Set `pushedAuthorizationRequestUrl` for providers configured without discovery.
+
+  Packages: `entro-auth`
+
+- b460b45: The Gumroad OAuth helper now returns `undefined` for accounts without a name, matching its declared profile type. Profile mappings should handle a missing name.
+
+  Packages: `entro-auth`
+
+- d083bf2: The i18n plugin translates an error that a before hook throws, such as the two-factor plugin's refusal of `/renew-session`. Such an error ended the request before any after hook ran, and translation is an after hook, so it stayed in English over HTTP and for `auth.api` calls alike. `alsoOnRefusal`, exported from `@entro314labs/entro-auth/api`, marks an after hook to run for a request that a before hook refused; other after hooks keep out of it, as before.
+
+  Packages: `entro-auth`, `i18n`
+
+- 47f8dd8: An invitation that ran out is listed as `"expired"`. `listInvitations` reported it as `"pending"` for ever, and `listUserInvitations` offered the invited person one they could no longer accept; that list now leaves it out. The status is worked out when the list is read and the stored status stays `"pending"`. `getFullOrganization` reports it the same way. `InvitationStatus` gains `"expired"`, so a `switch` over an invitation's status that had to be exhaustive needs the new case.
+
+  Packages: `entro-auth`
+
+- 0fd3417: The JWT plugin signs with ML-DSA (`ML-DSA-44`, `ML-DSA-65`, `ML-DSA-87`, RFC 9964), a post-quantum signature, in `keyPairConfig` or `keyPairConfigs`. Its keys are published in the JWKS with `kty: "AKP"`, and an OAuth provider resource can pin its tokens to one with `signingAlgorithm`. It needs a runtime whose Web Crypto API supports ML-DSA (Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the `webcrypto_modern_algorithms` compatibility flag); on any other the plugin refuses to start.
+
+  Packages: `entro-auth`, `oauth-provider`
+
+- 1c2aca3: `/link-social` now needs a fresh session. Linking a provider adds a way of signing in to the account, and until now any live session could start it, however long ago it signed in, while unlinking already wanted a fresh one. A session older than `session.freshAge` (one day by default) is refused with `SESSION_NOT_FRESH` (403); sign the user in again and retry. This includes a re-link that only asks an already linked provider for more scopes. `assertFreshSession` is exported from `@entro314labs/entro-auth/api` for endpoints that want the same check only some of the time.
+
+  Packages: `entro-auth`
+
+- b21625b: An account screen can now list where the account is signed in, and sign one of those places out, without handling session tokens. `GET /list-devices` (`authClient.listDevices()`) returns the account's active sessions by id, with `current`, `userAgent`, `ipAddress` and their dates, and no token, so it takes any live session where `/list-sessions` needs a fresh one. `/revoke-session` now takes `{ id }` as well as `{ token }`; an id is looked up among the caller's own sessions, so another account's id does nothing.
+
+  Packages: `entro-auth`
+
+- 6da60b5: **Breaking for custom One Tap callers:** `/one-tap/callback` now requires a single-use nonce from the new `POST /one-tap/nonce` endpoint, so each Google ID token signs in only once.
+  
+  If you sign in with `authClient.oneTap()`, there's nothing to change. The client fetches a nonce before each prompt and button render, passes it to Google, and sends it with the ID token. Button mode fetches a new nonce after each sign-in attempt and before the current one expires five minutes after it was issued.
+  
+  If you call `/one-tap/callback` or `auth.api.oneTapCallback` yourself, call `POST /one-tap/nonce` first, pass the returned `nonce` to `google.accounts.id.initialize({ nonce })`, and send it back as `nonce` in the callback body. Callbacks are now rejected in three cases, all of which were accepted before:
+  
+  - Without a `nonce`, with `400`.
+  - With a nonce that is unknown, expired, or already used, with `400 INVALID_ID_TOKEN_NONCE`.
+  - With a token whose `nonce` claim differs from the nonce, as an invalid ID token.
+  
+  The client's `nonce` option is now ignored and logs a warning, and a `nonce` in `additionalOptions` is no longer passed to Google. Remove both.
+
+  Packages: `entro-auth`
+
+- 2561853: `organization({ confirmSoleOwnerDeletion: true })` holds the deletion of an account that is an organization's only owner. Leaving, removal and demotion were refused for the last holder of the creator role, and deleting the account went round all three. With the option, `deleteUser` and its emailed link answer 409 `YOU_ARE_THE_ONLY_OWNER_OF_AN_ORGANIZATION` with the organizations, until the person accepts each through `organization.acknowledgeSoleOwnerDeletion`. Off by default.
+
+  Packages: `entro-auth`
+
+- 6a172c4: The `outbox` plugin keeps work that follows something the library did until it is done. A hook that failed after the library's write left the two sides apart, and could not say so without failing a request that had succeeded. `auth.api.enqueueOutboxEvent` records an event under an idempotency key, a handler does the work after the response, a failure is retried with a growing wait, and `auth.api.deliverOutbox` runs the retries from a schedule. With it, `accountEvents` sends a refused delivery again under the same `webhook-id`. Events are delivered at least once and in no order; without a database a handler is called once and nothing is kept.
+
+  Packages: `entro-auth`
+
+- d62fa0c: Add `passkey({ secondFactor: true })`: a passkey of the account, such as a security key, can take the two-factor plugin's second step after a password. `authClient.passkey.verifySecondFactor()` takes it, and an account whose only second step is a passkey turns two-factor on in two calls: `twoFactor.enable({ method: "passkey" })` answers backup codes, and using the passkey while signed in is what turns it on. The sign-in answer carries `twoFactorBackupCodes`, so a client knows whether to offer a backup code. The last passkey of such an account cannot be deleted while nothing else can take the step. `passkey({ disableSignIn: true })` refuses sign in by passkey alone, for keys that are a second step and nothing else. With `secondFactor` on, a passkey sign in to an account that has two-factor on and a password must have verified its user (a PIN, a fingerprint or a face); a key that was only touched answers `USER_VERIFICATION_REQUIRED`. Registering a passkey with `createSession` from a request that is not signed in follows the same rule. Signed in, `passkey.verifySecondFactor()` answers `SETUP_NOT_STARTED` when there is no passkey setup to finish. Two setups started at the same moment do not both stand: the call whose setup is not the stored one answers `SETUP_ALREADY_STARTED`. Removing a passkey and finishing a passkey setup claim the account for the moment they take, so one happens at a time; a call that finds the account claimed answers `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409) and can be sent again. A passkey whose delete the database does not confirm answers `PASSKEY_REMOVAL_PENDING` (503): its removal stays announced, it no longer counts as a passkey of the account, and the next change tries again.
+
+  Packages: `entro-auth`, `passkey`
+
+- 94c73d4: The Patreon OAuth helper now normalizes null names and images to missing values while preserving empty strings. Email can remain null or be omitted when email access is not granted.
+
+  Packages: `entro-auth`
+
+- de9fb2b: A phone number is now set only by verifying it: sign-up and sign-in routes reject a `phoneNumber` with `PHONE_NUMBER_CANNOT_BE_SET`, a number mapped from a social profile is dropped, and verifying a number stored unverified on another account requires that account's session, or the cookie from `requireVerification` sign-in, and otherwise returns `PHONE_NUMBER_PENDING_VERIFICATION`, while `updatePhoneNumber: true` moves such a number to the signed-in user. Phone sign-in with `requireVerification` now requires `sendOTP` and returns `SEND_OTP_NOT_IMPLEMENTED` without it.
+
+  Packages: `entro-auth`
+
+- de9fb2b: Phone password reset now works only for a phone number already verified on the account. `requestPasswordReset` no longer sends a code for an unverified number, and `resetPassword` returns `PHONE_NUMBER_PENDING_VERIFICATION` without changing the password.
+
+  Packages: `entro-auth`
+
+- ba6e6a0: Going back to a provider that is already linked no longer needs a fresh session. Asking for more scopes goes through `linkSocial`, which wants a session that signed in recently, so a person granting one more permission was sent to sign in again. For a provider the account already has exactly one link to, the request is let through and bound to that account: if the provider comes back with another account, or the account was unlinked meanwhile, the callback refuses with the new `account_does_not_match` and changes nothing. Linking a provider that is not linked, a second account of the same provider, and linking with an `idToken` need a fresh session as before.
+
+  Packages: `entro-auth`
+
+- d866bdd: A signed-in user can make their session fresh again without signing in a second time. `POST /renew-session` (`authClient.renewSession({ password })`) takes the account's password, and the email OTP plugin adds `POST /email-otp/renew-session` (`authClient.emailOtp.renewSession({ otp })`) for a sign-in code sent to the account's own address. Both give the session a new token and keep its id and expiry, so what was issued in it stays valid, and both are rate limited as sign-in is.
+
+  Packages: `entro-auth`
+
+- de9fb2b: With a server-side session store, passkey registration, device-code approval, two-factor enrollment, phone number changes, social account linking, and organization invitations now require a session that is still active in the store, even with cookie caching, so sessions created from API keys with `enableSessionForAPIKeys` are refused there. Social link callbacks also require the session that started the link, so direct `linkOAuthAccount` callers must pass it in OAuth state.
+
+  Packages: `entro-auth`, `oauth-provider`, `passkey`
+
+- 12eaee1: A `sessionHint` plugin keeps a cookie a page's script can read beside the session cookie, and `sessionHintClient` adds `authClient.hasSessionHint()`. A page that is the same for every visitor can ask for the session only where a browser was signed in, so a visitor who never signed in costs no `/get-session` request.
+
+  Packages: `entro-auth`
+
+- 97b231d: Turning two-factor on or off no longer ends what was issued in the session. `twoFactor.enable` when it takes effect at once, the first authenticator or sent code that finishes a setup, a passkey that finishes one, and `twoFactor.disable` now renew the session that asked: a new token, the same id and expiry. Before, they ended it and started another, which cut off OAuth access tokens issued in it. `session.update` database hooks fire there now in place of `session.create` and `session.delete`, and the session keeps its expiry. `renewSessionAfterChange` is exported from the two-factor plugin for plugins that change an account's second step.
+
+  Packages: `entro-auth`, `passkey`
+
+- a7aba17: Two-factor now holds back every way of signing in, not only a password. An account with two-factor on could be signed in to with an emailed code, a magic link, a social or SSO provider, One Tap, Sign-In with Ethereum or a phone code without the second step, so control of the mailbox or of a provider account with the same verified address was enough. Those are held back by default. A method that answers in JSON answers `twoFactorRedirect`; one that answers with a redirect keeps it and adds `twoFactorRedirect=true` to the address, which the page there has to act on. `twoFactor({ enforceOn: "credentials" })` keeps the earlier scope. An application that gated those paths itself should remove its gate or set that option.
+
+  Packages: `entro-auth`
+
+- 09e7c89: A second-factor code checked for a session that is already signed in now counts toward the account's lockout when it is wrong, and renews the session when it is right. `/two-factor/verify-totp`, `/two-factor/verify-otp` and `/two-factor/verify-backup-code` accepted such a request without counting failures, so a stolen session could guess the code with no limit but the rate limit. A right code from a signed-in session of an account with two-factor on now renews the session and answers with its new token, which gives such an account a step-up that does not need a second sign-in. It is the same session under a new token, so what was issued in it (an OAuth grant, for one) stays valid; the old token stops working, and a client that keeps the session token itself (a bearer token) must take the new one from the response.
+
+  Packages: `entro-auth`
+
+- d49d606: Make changes to one account's two-factor one at a time. `twoFactor.enable`, `twoFactor.disable`, `generateBackupCodes`, and `verifyTotp` and `verifyOtp` when they finish a setup or turn two-factor on, claim the account first, as removing a passkey and finishing a passkey setup do. A second request that arrives meanwhile answers `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409) and can be sent again. Two requests of the same person could otherwise start a setup over between another's proof and its turn-on, or finish one while two-factor was being turned off, and leave two-factor on over an app nobody proved. Signing in is not claimed. The error code moves from the passkey plugin to the two-factor plugin, with `withTwoFactorClaim`. A claim lasts 30 seconds, and a write that lands after its claim has run out changes nothing: whether two-factor is on is written with the claim checked by the write itself, writes to the two-factor row are guarded on what they were decided on, and a passkey's removal is announced in the claim so that the next holder finishes it before it counts any. A change that ran out of time answers `SECOND_FACTOR_CHANGE_TIMED_OUT` (409). A signed-in call takes the claim before it spends a sent code or a passkey challenge, so the same answer can be sent again. The claim is a new member of the user row, `twoFactorClaim`, taken by one guarded write, so it holds on every database, id strategy and storage setup. This is a schema change: run the migration, or regenerate your schema, before deploying, because every change to two-factor writes it. Taking and releasing it moves the user's `updatedAt`. An adapter without `incrementOne` gets the same through a guarded `updateMany`, which has to be one conditional write. A value in the member that is not a running claim is taken over, so nothing can hold an account for good.
+
+  Packages: `entro-auth`, `passkey`
+
+- 87ebae8: With `allowPasswordless`, managing two-factor without a password now needs a fresh session. An account with no password could turn two-factor on or off, read the authenticator's key (`/two-factor/get-totp-uri`) and replace its backup codes from any live session, however long ago it signed in. Where no password is asked for, a session older than `session.freshAge` is now refused with `SESSION_NOT_FRESH` (403). An account with two-factor on gets a fresh session by checking a code (`verifyTotp`, `verifyOtp`, `verifyBackupCode`); others sign in again. Accounts that have a password are unchanged.
+
+  Packages: `entro-auth`
+
+- f38925b: A sign-in held back for two-factor that answers with a redirect names the steps the account can take: `twoFactorMethods=totp,otp` beside `twoFactorRedirect=true`, the same list a JSON answer carries. The Expo client's `signIn.social` passes it on as `twoFactorMethods` in its data.
+
+  Packages: `entro-auth`, `expo`
+
+- d866bdd: An account with two-factor on is refused by `/renew-session` and `/email-otp/renew-session` with the new code `SECOND_FACTOR_REQUIRED` (403): one factor does not renew a session that two were needed to start. It checks a code of its second step instead, which renews the session as well. Every locale pack translates the new code.
+
+  Packages: `entro-auth`, `i18n`
+
+- fa926a3: Make `userId` unique in the `twoFactor` table: an account holds one two-factor row, so two setups started at the same moment cannot both be written. This is a schema change: a unique index named `twoFactor_userId_unique`. Run the migration (or regenerate your schema) to add it to an existing database; it fails if an account already holds two rows, which a concurrent `enable` could leave before, so delete the extra rows first. A new database no longer gets the plain `twoFactor_userId_idx` index; an existing one keeps it beside the new one. A database that has not been migrated behaves as before.
+
+  Packages: `entro-auth`
+
+- 1881632: Server code can read the user directory and provision an account through `auth.api`: `findUserById`, `findUserByEmail`, `findUsers`, `countUsers` and `findOrCreateUser`. They have no HTTP route. An application that only needed "list my users" or "the account under this address, made if missing" had to take the admin plugin or reach into `$context.internalAdapter`. `findOrCreateUser` survives two calls at once for the same new address, never marks the address verified, and passes on a refusal from `validateUserInfo`, a `user.create.before` hook or the waitlist.
+
+  Packages: `entro-auth`
+
+- bf1b716: Add the `waitlist` plugin: invitation-only sign-up with a list of the people who asked. `authClient.waitlist.join({ email })` adds an address to the list and answers the same for any address. `inviteToWaitlist` invites one, on the list or not, through your `sendInvitation`; with `listWaitlist` and `removeFromWaitlist` it is callable from server code through `auth.api`, and over HTTP for the users your `canManage` lets through. `authClient.waitlist.acceptInvitation({ token })` opens the invitation in the browser, which may then create an account for the invited address in any way your application offers; a client without cookies sends the token in the `x-invitation-token` header, and a provider sign-in started from a native app carries the invitation to its callback. Every other request that would create an account is refused with `INVITATION_REQUIRED`; the rule is held where a user is created, so it covers every way in. `signUp: "open"` lets anyone sign up while the list goes on working. It adds a `waitlist` table: run the migration or regenerate your schema.
+
+  Packages: `entro-auth`
+
+- bcfb8de: The Expo client has `getBearerToken()`: the stored session as the signed token the server's `bearer` plugin takes in an `Authorization` header (also with `requireSignature`), or `null` when signed out. An app whose own API takes `Authorization` no longer has to parse the string `getCookie()` returns, know both cookie names and decode the value.
+
+  Packages: `expo`
+
+- 38d2fa2: `signIn.social` in the Expo client reports a sign-in that was held back for two-factor: its data carries `twoFactorRedirect: true`, as a password sign-in's does, and the client keeps the cookie the second step is checked against. Before, the browser came back, nothing was stored that the app could read, and the person was left signed out with no prompt for a code.
+
+  Packages: `expo`
+
+- 36fa10e: The fetch client's exports carry Entro names: `betterFetch` is `entroFetch`, `BetterFetchError` is `EntroFetchError`, and the `BetterFetch*` types (`BetterFetchOption`, `BetterFetchPlugin`, `BetterFetchResponse`, `BetterFetch`) are `EntroFetch*`. Update imports from `@entro314labs/entro-auth-fetch`; the old names are gone.
+
+  Packages: `fetch`
+
+- 810dca5: The 23 locale packs translate every code the core and its plugins declare: the plugins in the main package, and passkey, API key and CIBA. That is 294 messages a language. They held the core's first 36 codes and those of two-factor and email OTP, so an organization, admin, phone number, username, passkey or API key error was answered in English. The SSO plugin's seven single-logout codes are in, and `SAML_ERROR_CODES` is exported from that package; its other errors carry no declared code and stay in English. The translations were not reviewed by native speakers.
+
+  Packages: `i18n`, `sso`
+
+- ab19279: The page's language reaches the server and the mail with one setting. `i18nClient({ locale })` sends the language the page is in with every request as `Accept-Language`, so the default `"header"` strategy follows the page where it followed the browser. `currentLocale()` returns the locale the plugin resolved for the request being handled, for a mail callback to write in the same language without working it out again.
+
+  Packages: `i18n`
+
+- 3f80727: The built-in locales translate the errors of the two-factor and email OTP plugins: a wrong or expired code, too many attempts, a locked account, and the two-factor setup refusals. They came back in English in all 23 languages, since the packs held core codes only.
+
+  Packages: `i18n`
+
+- ae0964f: Locale detection matches a tag with a region the same way in every strategy: the dictionary for the exact tag when there is one (`pt-BR`), otherwise the one for its language (`fr-CA` or `fr_CA` uses `fr`). The cookie, session and callback strategies used to match only an exact key, so a cookie holding `el-GR` found nothing, and the header strategy could never reach a dictionary keyed by a full tag.
+
+  Packages: `i18n`
+
+- 5fdf302: `accountSecurityHandlers` can delete the account. Name the `delete-account` section and the handlers gain `onDeleteAccount`, for the new delete section of the Iris UI `AccountSecurity` block. Where the server holds the deletion of an organization's only owner, the first call answers the organizations; the block asks, and the second call records the acknowledgement and deletes. `onAccountDeleted` is called once the account is gone, and `deletedCallbackURL` is where an emailed confirmation link lands. The contract gains `DeleteAccountResult` and `OwnedOrganization`.
+
+  Packages: `iris`
+
+- 5f2ec6c: Add `@entro314labs/entro-auth-iris`, the handlers that run the Iris UI auth blocks on an Entro Auth client. `signInHandlers(client, { methods })` returns the props of the `SignIn` block, and of the full-page `LoginCentered`, for the methods you name: emailed code, password (by email or username, with the reset email and the two-factor step), sign-in link, passkey and single sign-on. `signUpHandlers(client, options)` returns the props of the `SignupForm` block: create the account, confirm its address by link or by code, and single sign-on. `resetPasswordHandlers(client, token)` returns the props of the `ResetPassword` block, the page the reset email opens. `loadAccountProfile` and `accountProfileHandlers` back the `AccountProfile` block (name, address). `loadAccountSecurity` and `accountSecurityHandlers` load and change what the `AccountSecurity` block shows: password, two-factor (by authenticator app, or by passkey with `twoFactorMethods`), passkeys, sessions and connected accounts. `loadOrganizationMembers` and `organizationMembersHandlers` do the same for the `OrganizationMembers` block: members, roles and invitations. `loadOrganizations` and `organizationSwitcherHandlers` back the `OrganizationSwitcher`, and `accountProfileHandlers` takes `uploadPhoto` to change and remove the photo.
+
+  Packages: `iris`
+
+- 6c4b6a5: The Iris `AccountSecurity` handlers can ask "is it you?" with a code sent to the account's own address. Set `emailCode` in the options (the server needs the `emailOTP` plugin, the client `emailOTPClient`): `loadAccountSecurity` then lists `"email-code"` among `identityWays`, and `accountSecurityHandlers` adds `onSendIdentityCode`. It is the way an account without a password has, one made through a provider or with a passkey; such an account could only be shown the refusal before. Refresh your copy of the `AccountSecurity` block and of `lib/auth-flow` from Iris UI when you take this release, also if you do not set `emailCode`: `IdentityWay` has a member an older copy does not know, so the data of `loadAccountSecurity` no longer typechecks against it.
+
+  Packages: `iris`
+
+- 23c32c9: The Iris UI `AccountSecurity` block can answer `SESSION_NOT_FRESH` in place. A change the server refuses because the session signed in too long ago (connecting a provider, adding a passkey) now throws an `Error` named `IdentityRequired`; `loadAccountSecurity` answers `identityWays` (the password, or with two-factor on a passkey, the authenticator's code and a backup code) and `accountSecurityHandlers` answers `onConfirmIdentity`, which renews the session. With a copy of the block that has the two props, it asks "is it you?" in a dialog and makes the change again.
+  
+  Passing `onSessionNotFresh` keeps what happened before: it is called, the error keeps its plain name and the block does not ask. `loadAccountSecurity` now always answers `identityWays`, and reads the account's linked accounts for it when two-factor is off. The client needs `renewSession`, which every Entro Auth client has.
+
+  Packages: `iris`
+
+- a40a3b2: `signUpHandlers` takes `credential: "passkey"`, for an account that has a passkey and no password. The form's details send a sign-in code, the code signs in, which creates the account, and the new `onCreatePasskey` adds a passkey from the last step of the Iris UI `SignupForm` block (its `credential="passkey"`). It needs `emailOTPClient` and `passkeyClient`. An address that already has an account is signed into it, and where that account has two-factor on, the code step says to sign in.
+
+  Packages: `iris`
+
+- 23c32c9: `signInHandlers`, `signUpHandlers` and `accountSecurityHandlers` take `errorCallbackURL`: where the browser lands when a provider refuses the sign-in or the connection, with the reason in `error`. They passed `callbackURL` only, so a refusal such as `PROVIDER_NOT_LINKED` or `email_does_not_match` landed on the server's own English error page.
+
+  Packages: `iris`
+
+- 917e0a7: The sign-in handlers offer the second step for every way in. `onSecondFactor` and `onSendSecondFactor` came only with the `password` method, so a sign in by emailed code to an account with two-factor on was answered with a second step the block had no handler for. `secondFactorFromRedirect(address)` reads the mark a provider or sign-in link returns with when the account owes a second step, and answers what a handler would have.
+
+  Packages: `iris`
+
+- 4516470: The account security block keeps working after the session is a day old. Its `sessions` section read `/list-sessions`, which needs a fresh session, so `loadAccountSecurity` failed for a session past `session.freshAge`, and it put every session's token on the page. It now reads `/list-devices` and revokes by id: no token leaves the server, and a session of any age can load the page. The server needs this release of Entro Auth for those two endpoints.
+  
+  `accountSecurityHandlers` and `accountProfileHandlers` take `onSessionNotFresh`, called when the server refuses a change with `SESSION_NOT_FRESH` (connecting a provider, adding a passkey, changing the address), so the page can send the person to sign in again. The handler still throws the server's message for the block to show.
+
+  Packages: `iris`
+
+- 492dac5: Add `waitlistHandlers(client)`, the props that connect the Iris UI `Waitlist` block to the `waitlist` plugin, and `openInvitation(client, token)`, which opens an invitation on the page its link leads to and answers the invited address for `SignupForm`'s new `email` prop. The guide also shows passing what `secondFactorFromRedirect` answers to the `SignIn` block as `resume`, to finish a sign-in that came back held for the second step.
+
+  Packages: `iris`
+
+- 7ffeffb: `oauthProviderResourceClient` now defaults `verifyOptions.typ` to `at+jwt` when it checks a JWT's signature, and `requireMcpAuth` requires it during signature verification, so both reject other JWTs, such as session JWTs signed with the same keys, with `401 invalid_token` (RFC 9068 §4). Before, such a JWT passed when its signature, `iss`, and `aud` matched.
+  
+  **Breaking:** a JWT without `typ: at+jwt` that passed signature verification now fails. Tokens the OAuth provider issues already carry it. To accept another issuer's tokens in the resource client, pass that issuer's value as `verifyOptions.typ`; for `requireMcpAuth`, verify such tokens with `verifyAccessTokenRequest` from `@entro314labs/entro-auth/oauth2`, which checks `typ` only when you pass it.
+
+  Packages: `mcp`, `oauth-provider`
+
+- 59ac3db: `requireMcpAuth` without an `issuer` option now expects the OAuth provider's issuer, which follows a custom `jwt.issuer`. Before, it expected the base URL, so with a custom `jwt.issuer` it rejected every token unless you passed `issuer`. When it reads this server's records or keys in-process, the default also accepts the issuer as configured, which tokens issued by earlier versions carry. When it checks a signature against keys fetched from a URL (`jwksUrl`, or the JWT plugin's `jwks.remoteUrl` with no OAuth provider in the same process), it expects the discovery issuer alone, as RFC 9068 requires an exact match. An `issuer` you pass is still the only value accepted.
+
+  Packages: `mcp`
+
+- 249a88d: When the OAuth provider runs in the same process, `requireMcpAuth` now checks access tokens against its records instead of verifying JWT signatures alone. It accepts opaque access tokens, and it rejects an opaque token that was revoked, whose session ended, or whose client is disabled on the next request. A JWT access token is rejected once revoked only with `revocableJwtAccessTokens: true`; one whose session ended or whose client is disabled is rejected on the next request.
+  
+  The claims passed to the handler carry the `sub` the token carries. For a pairwise client's opaque token, that is its pairwise subject, as at `/oauth2/introspect`. An unrecognized token's challenge now says `error_description="token inactive"`. To keep verifying JWT signatures alone, set `jwksUrl`.
+
+  Packages: `mcp`
+
+- ff28aba: `mcp()` takes `resourceMetadata` to describe the server in its protected resource metadata document: `resource_name`, `resource_documentation`, `resource_policy_uri` and `resource_tos_uri`. The document the plugin serves had no way to carry them. The fields a client acts on (`resource`, `authorization_servers`, scopes and token rules) still come from the rest of the configuration.
+
+  Packages: `mcp`
+
+- fd9c4e3: `requireMcpAuth` passes the handler the `sub` the access token carries, as in 1.7, instead of the internal user ID that 1.8.0-beta.10 passed. For a client with `subject_type: "pairwise"`, an opaque token's `sub` is now its pairwise subject, as at `/oauth2/introspect`, and a JWT's `sub` is the pairwise subject when the provider sets `accessTokenSubject: "pairwise"`. Other tokens keep the user ID.
+  
+  **Breaking for 1.8.0-beta.10 users:** beta.10 passed the user ID even for pairwise tokens. An MCP handler that looks users up by `sub` for pairwise clients must now map the pairwise subject itself, or keep those clients on `subject_type: "public"`.
+
+  Packages: `mcp`
+
+- 5ce42f9: JWT access tokens can now use a different signing algorithm or key from ID tokens with `resourceDefaults: { signingAlgorithm, signingKeyId }`. Setting either signing field on a requested resource overrides both defaults. An unsupported default algorithm, or signing defaults together with `disableJwtPlugin`, fails at startup.
+
+  Packages: `oauth-provider`
+
+- a34ad8c: The OAuth provider can issue and accept Identity Assertion JWT Authorization Grants (ID-JAGs), the grant behind MCP's Enterprise-Managed Authorization and Cross-App Access, so an enterprise identity provider can decide which apps a signed-in user's client gets access tokens for, without a browser redirect.
+  
+  - Issuing: `oauthTokenExchange({ idJag: { audiences } })` trades an ID token the provider issued to a confidential client for a short-lived ID-JAG (`typ: oauth-id-jag+jwt`, five minutes by default, signed with the JWT plugin's keys) through token exchange with `requested_token_type=urn:ietf:params:oauth:token-type:id-jag`. `allowIssuance` approves or denies per client, user, audience, resource and scope, and `clientIds` maps each client to its ID at the target authorization server. Discovery lists the token type in `identity_chaining_requested_token_types_supported`.
+  - Accepting: `oauthIdentityAssertionGrant({ trustedIssuers })` serves the JWT bearer grant (`urn:ietf:params:oauth:grant-type:jwt-bearer`) for ID-JAGs only. It checks the issuer, signature, `typ`, `aud`, lifetime, single use of `jti` and that `client_id` is the authenticated client, finds the user through the account linked to the issuer, or by email with `trustEmail`, and issues an access token without a refresh token. Discovery lists the grant type and `authorization_grant_profiles_supported`.
+  
+  Both are off by default. `OAuthTokenResponse.token_type` can now be `"N_A"`.
+
+  Packages: `oauth-provider`
+
+- b8a1a4f: `oauthProviderResourceClient(auth)` now checks access tokens against the provider's records when `auth` runs the OAuth provider in the same process with a static `baseURL`. Routes outside the auth router's `basePath` can then verify opaque tokens without `remoteVerify` credentials, and the client rejects revoked opaque tokens, checks JWT revocation when `revocableJwtAccessTokens` is enabled, and treats tokens of an ended session, a disabled client, or a deleted resource as inactive. Setting `jwksUrl`, `jwks.remoteUrl` in the JWT plugin, or `remoteVerify` keeps the corresponding verification mode.
+  
+  **Breaking:** this changes the long-standing contract of `verifyAccessTokenRequest` and `verifyBearerToken` on a resource client created with `auth`. The result is now the token's RFC 7662 introspection response, which adds `active`, `client_id`, and `token_type`; a JWT keeps the `sub` it carries, and an opaque token from a pairwise client gets its pairwise `sub`. JWTs that passed by signature now fail when their session, client, or resource is gone. DPoP proofs use the provider's shared replay store, and DPoP nonces are required when the provider's `dpop.nonce.required` is `true`. Each verification reads the database. To keep signature-only checks, pass `jwksUrl` (for example `${baseURL}/jwks`): the keys are then fetched over HTTP rather than read in-process, opaque tokens are rejected, and only the normalized discovery issuer is accepted unless you pass both issuer forms in `verifyOptions.issuer`. Pass `dpop: { nonce: { required: false } }` to keep a route without nonces.
+
+  Packages: `oauth-provider`
+
+- 20176ed: Each actor in a delegated token's `act` now carries `sub_profile`: `"service"` for a client and `"user"` for a user. A pairwise client sees a service's client ID in `act`, even after that client is deleted. `may_act` can require an actor's kind with `sub_profile`, and `actorClaims` can no longer set it. A grant extension that passes `act` to `issueTokens` must set `sub_profile: "service"` on client actors, or pairwise clients see those client IDs as pairwise values. Tokens delegated before this release have no `sub_profile`, so pairwise clients see their service actors as pairwise values.
+
+  Packages: `oauth-provider`
+
+- 4913d04: `adminUpdateOAuthClient` can now grant or take back RP-initiated logout on any client by sending only `enable_end_session`, including anonymous registrations and Client ID Metadata Document clients, which have no owner. Before, changing it required owning the client, so the only way to revoke logout from those clients was a direct database write. Such a call, like a cross-owner `client_credentials_scopes` change, leaves the client's other metadata as stored and no longer re-validates it, so it works on metadata document clients whose redirect URIs only their own registration rules allow. A grant still checks the client's stored `post_logout_redirect_uris` against its `redirect_uris`, and its `client_id` origin for a metadata document client, and fails with `invalid_client_metadata` if one is on another origin. When `clientPrivileges` is set, it must return `true` for `update`; `false` or `undefined` denies the call. A call that also sets `client_credentials_scopes` needs it to return `true` for `configure-client-credentials-scopes`, and without `clientPrivileges` that action is always denied. A call that also changes other fields on a client you do not own still fails with 401, and its `error_description` now names the fields you can change.
+
+  Packages: `oauth-provider`
+
+- 82b3c47: A form-encoded POST to `/oauth2/authorize` now follows the same repeated-parameter rules as a GET request. A standard parameter sent more than once, such as `state=a&state=b`, returns `invalid_request` with "state must not appear more than once". Before, the provider used the last value and could issue a code. A repeated `resource` now keeps every value instead of only the last one. A repeated custom parameter, such as `organization`, reaches `postLogin.consentReferenceId` and the signed `oauth_query` with every value. Clients that send each standard parameter once are unaffected.
+
+  Packages: `oauth-provider`
+
+- e8bec54: Back-channel logout no longer sends a Logout Token to a `backchannel_logout_uri` whose host name resolves to a loopback, private, link-local, cloud-metadata, or other non-public address. Registration only checked the host name as written, so a public-looking name with an internal DNS record passed. Before each delivery, the provider resolves the host name, and if the lookup fails or any address is not public, it skips that client, logs `back-channel logout to client <id> skipped: backchannel_logout_uri ...`, and still revokes the session's access tokens and its refresh tokens that were not issued with `offline_access`. The DNS check runs only on runtimes where `node:dns` resolves names. Elsewhere, only the host name check applies.
+  
+  If a relying party sits on an internal network and its public-looking name resolves to a private address, list its origin in `trustedOrigins` to keep delivering to it. Search your logs for the warning above to find the clients that stopped receiving tokens. An origin in `trustedOrigins` skips only the DNS check, and a loopback or private IP literal or a name such as `localhost` is still rejected. Delivery reads the origins configured at initialization, so an origin that only a request-dependent `trustedOrigins` callback or the request's Host header supplies does not count.
+  
+  Clients choose their own `backchannel_logout_uri`. A pattern such as `https://*.example.com` in `trustedOrigins`, which other features may already use, skips the DNS check for every client whose URI matches it. List exact origins.
+
+  Packages: `oauth-provider`
+
+- f3e2877: A `clientAuthentication` strategy now receives `acceptedAudiences`, the client assertion audiences the provider accepts under `assertionAudience`. Pass it to `consumeClientAssertion`, which now takes `acceptedAudiences` and applies the same audience rule as the built-in `private_key_jwt` method.
+  
+  The `expectedAudience` strategy input and the `expectedAudience` parameter of `consumeClientAssertion` are deprecated. `consumeClientAssertion` treats an `expectedAudience` as the endpoint it names and applies `assertionAudience`, so under the default it accepts only the issuer. A strategy that compares `aud` with `expectedAudience` itself still accepts the endpoint URL, so move it to `acceptedAudiences`.
+
+  Packages: `oauth-provider`
+
+- f3e2877: Client assertions, such as `private_key_jwt` assertions, must now name the provider's issuer as their only `aud` value, as RFC 10070 §4 and §5 require. This applies at the token, introspection, revocation, PAR, and plugin endpoints that authenticate a client. A client that signs for the token endpoint URL, the PAR endpoint URL, or another endpoint URL now gets `invalid_client`. So does an `aud` list that names the issuer and another value. Before, the URL of the endpoint called, the issuer, or at PAR the token endpoint URL was accepted, which left clients open to audience injection.
+  
+  To keep accepting clients that still sign for an endpoint URL while you update them, set `assertionAudience: "issuer-or-endpoint"`. This transitional setting restores the previous behavior and its weaker protection. `POST /oauth2/client/rotate-keys` still accepts only its own URL.
+
+  Packages: `oauth-provider`
+
+- d55aaa4: A `client_credentials` token is now bound to the `confirmation` a `clientAuthentication` strategy returns, such as an mTLS certificate thumbprint. Before, the grant ignored it and issued an unbound token, unless the request also carried a DPoP proof. The token's `cnf` now holds that confirmation, and introspection returns it.
+  
+  When the strategy returns a DPoP key (`jkt`), the token type is now `DPoP`. The client must then send a DPoP proof with each request to a protected resource. Strategies that return no confirmation are unaffected.
+  
+  A confirmation that is not a DPoP key, such as a certificate thumbprint, no longer replaces a required DPoP binding in any grant, including extension grants. When the client is registered with `dpop_bound_access_tokens: true`, or a resource sets `dpopBoundAccessTokensRequired: true`, such an issuance now fails with `invalid_dpop_proof` instead of returning a token without a DPoP binding. `provider.resolveConfirmation()` applies the same rule, so the device code and CIBA grants reject it before they consume the code.
+
+  Packages: `oauth-provider`
+
+- 39235e1: `postLogin.consentReferenceId` and the `shouldRedirect` hooks of `signup`, `selectAccount`, and `postLogin` now receive `query`, the validated authorization request. Hooks can read parameters the client adds, such as the `organization` a consent is for, and every requested `resource`.
+  
+  Your consent page can send the organization the user picked as `reference_id` to `/oauth2/consent`, and `consentReferenceId` receives it as `consent.referenceId` to verify. Accepting with `reference_id` fails with `invalid_request` when `postLogin.consentReferenceId` is not configured; a denial ignores it. `consentReferenceId` now runs once per acceptance instead of twice.
+
+  Packages: `oauth-provider`
+
+- 034da07: If you use `oauthDeviceAuthorization()`, users now approve OAuth device codes on the provider's sign-in, account selection, post-login, and consent pages, the same as an authorization request. Your device verification page sends the browser to `/oauth2/authorize?user_code=<code>`. The consent page always opens for a device and receives `user_code` to display, and afterwards the user returns to your verification page with `status=approved` or `status=denied`, or with `error` and `error_description` when the code is unknown, expired, or already used. Device tokens and their refreshes now carry the `referenceId` from `postLogin.consentReferenceId` and the user's authentication time, and each approval records a consent.
+  
+  Previously, approval pages called `/device/approve` or `/device/deny` directly, which skipped post-login selection and consent. Those endpoints and `/device` now refuse OAuth device codes with `invalid_request` and name the URL to use, so update your approval page before upgrading. Standalone `deviceAuthorization()` setups are unaffected.
+  
+  `oauthDeviceAuthorization()` adds optional `referenceId` and `authTime` columns to the `deviceCode` table. Apply them before deploying: run `npx @entro314labs/entro-auth-cli@latest migrate` with the built-in Kysely adapter, or run `npx @entro314labs/entro-auth-cli@latest generate` and apply the schema with your ORM.
+
+  Packages: `oauth-provider`
+
+- be51a39: `DPoP` challenges from `createResourceServerChallenge`, `verifyResourceRequest`, and the MCP handlers now carry `resource_metadata`, the URL of the protected resource metadata, as `Bearer` challenges already do (RFC 9728 §5.1). As with `Bearer` challenges, `createResourceServerChallenge` needs a `resourceMetadataMappings` entry for a resource identifier that is not a URL, such as a `urn:`. `verifyResourceRequest` leaves `resource_metadata` out when it has no `audience`, or when `audience` is not a URL.
+  
+  A request without a token, or with an unsupported `Authorization` scheme, now gets a `Bearer` and a `DPoP` challenge from `createResourceServerChallenge`, as `verifyResourceRequest` already sends. Before, it got only `Bearer`.
+
+  Packages: `oauth-provider`
+
+- 7219b6b: A token request that sends an unused authorization code or device code with an already-used DPoP proof no longer uses up the code. The request still fails with `invalid_dpop_proof`, and the client can retry with a fresh proof. When two requests redeem the same authorization code with the same proof at once, the one that does not get tokens now fails with `invalid_dpop_proof` instead of `invalid_grant`.
+
+  Packages: `oauth-provider`
+
+- 2124c93: Plugin endpoints and before hooks on the auth server can send the token endpoint's DPoP nonce challenge before they stage state. Call `challengeDpopNonce()` on `getOAuthProviderApi(ctx, opts)`. It checks only the proof's nonce, so the request must still verify the proof. Custom `OAuthProviderApi` implementations must add the method.
+
+  Packages: `oauth-provider`
+
+- f85e180: Plugin endpoints on the auth server can verify DPoP proofs with the token endpoint's rules, including server-provided nonces. Call `verifyDpopProof()` or `issueDpopNonce()` on `getOAuthProviderApi(ctx, opts)`. When you call `issueTokens` or `resolveConfirmation` without a `confirmation`, let that method verify the proof. A proof on an `auth.api` call without an HTTP request fails. Custom `OAuthProviderApi` implementations must add both methods.
+
+  Packages: `oauth-provider`
+
+- 1bdad2f: Plugin endpoints served by the auth server can now verify an access token request in-process with `verifyResourceRequest` on the provider API. It accepts JWT and opaque access tokens, rejects revoked opaque tokens and tokens whose session has ended, enforces DPoP binding and nonces, and checks the `audience` and `scopes` you pass. When it rejects the token or request, it throws a ready-to-send 401 or 403 with the matching `WWW-Authenticate` challenge. Other errors, such as a storage failure, are rethrown unchanged.
+  
+  ```ts
+  const provider = getOAuthProviderApi(ctx, ctx.context.getPlugin("oauth-provider")!.options);
+  const claims = await provider.verifyResourceRequest({
+    audience: "https://auth.example.com/api/auth/reports",
+    scopes: ["read:reports"],
+  });
+  ```
+  
+  `requireActiveAccessToken` only checks that a token is active and does not verify a DPoP proof, so prefer `verifyResourceRequest` for protected endpoints.
+
+  Packages: `oauth-provider`
+
+- 92ec221: Apps with protected dynamic client registration can now give a machine client its `client_credentials` scopes at registration. Return `clientCredentialsScopes` from `validateInitialAccessToken` alongside `referenceId`, and the client registers with that scope ceiling. Before, an administrator had to assign it afterwards through `adminUpdateOAuthClient`. Registration fails if a scope is one the provider does not offer, or if the client is public or does not register the `client_credentials` grant. Apps that don't return the field see no change.
+
+  Packages: `oauth-provider`
+
+- ef8cf42: A session that was revoked in the session store can no longer approve or deny an interaction request, such as a CIBA request or an OAuth device code, while `session.cookieCache` still serves it. The user is sent to the request's error page and the request stays pending. The provider now confirms the session in the store before it calls an interaction request handler's `approve` or `deny`, so handlers don't need their own check. Requests from active sessions are unchanged.
+
+  Packages: `oauth-provider`
+
+- 20176ed: Token exchange now denies a subject token whose `may_act` has neither `sub` nor `client_id`, with `invalid_request` and the description "the subject token's may_act names no actor". Such a `may_act` used to allow any actor. Examples are `{ iss }` alone, or `{ sub, iss }` signed while `sub` was undefined.
+
+  Packages: `oauth-provider`
+
+- 77d3d68: The OAuth provider now accepts a JWT as an access token only when its header has `typ: at+jwt` (RFC 9068 §4). Introspection, revocation, UserInfo, token exchange, and `verifyResourceRequest` apply the check. Previously, the provider could accept another JWT it signed if that token had `azp` and met the other access token checks. `requireMcpAuth` rejects such a JWT as well when it checks tokens through the provider in the same process, which is the default when `jwksUrl` is not set.
+  
+  **Breaking for custom signers:** a custom `jwt.sign` in the JWT plugin must apply its `header` argument, which carries `typ: at+jwt`. The provider rejects access tokens from a signer that drops it. The provider logs a warning at startup when `jwt.sign` is set.
+
+  Packages: `oauth-provider`
+
+- 5c0d511: When an authorization request omits `scope`, its default scopes now come from the intersection of the client's registered scopes and `clientRegistrationDefaultScopes`. Scopes listed only in `clientRegistrationAllowedScopes` must be requested explicitly. If you leave the default scopes unset, the client keeps its previous defaults.
+  
+  With `requireOpenId: true`, omitting `scope` still returns `invalid_scope` before the provider applies defaults. Otherwise, a default list without `openid` makes the request plain OAuth, and an empty list grants no scopes. A request that also sends `claims` needs `openid` and fails with `invalid_request` if the defaults leave it out.
+
+  Packages: `oauth-provider`
+
+- 08dba6c: The new `beforeTokenIssuance` option lets you refuse tokens for any grant after the grant is validated and before any token is stored.
+  
+  It runs once per token issuance for the authorization code, refresh token, and client credentials grants, and for every extension grant that calls `issueTokens`, including device code, CIBA, and token exchange. A refresh replayed within `refreshTokenReuseInterval` and a reused authorization code return before it runs. It receives the client, user, scopes, resources, `acr`, `amr`, `act`, authorization details, the DPoP `confirmation` the tokens will be bound to, the `grantId`, and the grant's stored request: `verificationValue` for an authorization code, or the `grantRequest` an extension grant passes to `issueTokens`. Throw an `APIError` with an OAuth error, usually `invalid_grant`, to refuse; the token endpoint returns it unchanged. A refused refresh does not rotate the refresh token, and a refused device code or CIBA request stays approved for another poll. An authorization code is already used up when the hook runs. A provider extension can set its own `beforeTokenIssuance`, which runs before the option's.
+  
+  A grant with a one-time credential passes `consumeCredential` to `issueTokens`, and the provider consumes the credential only after `beforeTokenIssuance` accepts, so a refusal leaves it for another attempt.
+
+  Packages: `oauth-provider`
+
+- 3474817: Redeeming an authorization code now needs a stored consent that still covers the code's scopes, resources, and UserInfo claims. Before, a code stayed valid for its lifetime after the user deleted or narrowed the consent it was issued under. A redemption after that fails with `invalid_grant`. A consent given again for the same client, consent reference, and access makes the code valid again. Codes of a client with `skip_consent` are not checked.
+
+  Packages: `oauth-provider`
+
+- 5833a83: Reusing an authorization code now revokes the refresh tokens and opaque access tokens issued from it only when the reuse comes from the client the code was issued to: the request must carry that client's `client_id` (with its credentials, for a confidential client) and, for a code issued with PKCE, the matching `code_verifier`. Public clients always use PKCE, so their codes always need the `code_verifier`. JWT access tokens stay valid until they expire. Before, any second request with the code revoked those tokens, so someone holding a leaked public-client code could revoke the client's tokens without its `code_verifier`. Every reuse is still rejected. A confidential client that reuses a PKCE code with its secret but without the `code_verifier` no longer revokes its tokens.
+  
+  The provider remembers a redeemed code for the longer of `accessTokenExpiresIn` and `refreshTokenExpiresIn` after redemption (30 days by default), and each refresh-token rotation extends that record. A reuse during that time revokes the tokens even after the code itself has expired.
+
+  Packages: `oauth-provider`
+
+- 5a70b57: Accepting the consent page now adds to the user's stored consent for the client and consent reference instead of replacing it. Before, a later approval for fewer scopes, another resource, or other UserInfo claims dropped what the user had approved earlier. Only a scope or claim that the consent page offered and the user declined is removed, and `updateOAuthConsent` still narrows a consent. Existing consents need no migration and grow from their next approval.
+  
+  **Breaking:** the consent page shows less often, `prompt=none` gets a code instead of `consent_required` for access the user approved earlier, and `getOAuthConsent` and `getOAuthConsents` return everything the user approved and did not take back, not only the last approval. An acceptance or `updateOAuthConsent` that keeps losing to other writes of the same consent fails with `503 temporarily_unavailable`, and can be retried.
+
+  Packages: `oauth-provider`
+
+- 7db5d57: Deleting a consent now revokes the access and refresh tokens issued under it. Before, a client kept its tokens after the user removed the consent, and a refresh token renewed itself indefinitely. The revocation covers the consent's user, client, and reference, so the same user's tokens for the client under another reference stay valid, and it stops a refresh that is still issuing tokens, for a refresh token issued or refreshed since 1.8. JWT access tokens are revoked only with `revocableJwtAccessTokens`, and only when the grant has a refresh token. If the revocation fails, the consent stays so the user can delete it again.
+
+  Packages: `oauth-provider`
+
+- cd404a0: With `oauthDeviceAuthorization()` and an `authenticationContext` resolver, ID tokens from the device code grant now carry the `acr` and `amr` that `resolve` returns when the user approves the device code, and refreshed ID tokens keep them. Previously device-issued ID tokens always reported `acr: "0"` and no `amr`. Setups without `oauthDeviceAuthorization()` are unaffected.
+  
+  This adds optional `acr` and `amr` columns to the `deviceCode` table when `oauthDeviceAuthorization()` is enabled. Apply them before deploying: run `npx @entro314labs/entro-auth-cli@latest migrate` with the built-in Kysely adapter, or run `npx @entro314labs/entro-auth-cli@latest generate` and apply the schema with your ORM.
+
+  Packages: `oauth-provider`
+
+- d400387: Redeeming an approved device code now needs a stored consent that still covers the scopes and resources the user approved. Before, a device approved before the user deleted or narrowed that consent could still get tokens until the code expired; it now gets `invalid_grant`. If the user approves the same access again for the client and consent reference, the code is valid again. Device codes of a client with `skip_consent` are not checked.
+
+  Packages: `oauth-provider`
+
+- 8c353a9: Provider extensions can add fields to the token response with `tokenResponseFields`, without the app wiring `customTokenResponseFields`.
+  
+  A companion plugin can now return its own field with the tokens, such as a session handle for a later request. The callback receives the same input as `beforeTokenIssuance` and runs after it, for every grant, before any token is stored. The nine fields the provider owns, including `access_token`, `scope`, `issued_token_type`, and `authorization_details`, are left out with a warning. When two extensions add the same field, the first one registered keeps it, and the `customTokenResponseFields` option overrides both.
+
+  Packages: `oauth-provider`
+
+- 728ca38: Claim callbacks and `customTokenResponseFields` now receive `grantId`, which identifies one authorization and stays the same across refresh-token rotation.
+  
+  Two sign-ins under one stored consent share a `referenceId`, so apps that keep per-authorization state, such as data released once, could not tell them apart. `customAccessTokenClaims`, `customIdTokenClaims`, `customTokenResponseFields`, and the `extensions[].claims` contributors receive the same `grantId` at issuance, and opaque-token introspection passes it again when it re-derives access-token claims. `customUserInfoClaims` and the UserInfo contributor receive the presented access token's `grantId`; a JWT access token carries one only when `revocableJwtAccessTokens` is on. Issuances with no authorization code and no refresh token, such as client credentials, receive `undefined`.
+
+  Packages: `oauth-provider`
+
+- 53d1bce: Revoking a grant now also stops a token request for that grant that is still issuing tokens. This covers reusing an authorization code while its first redemption is in progress, and reusing or revoking a refresh token while the grant is being refreshed. The in-flight request fails with `invalid_grant` and deletes the tokens it stored, where before its refresh token could survive the revocation.
+  
+  When the client a code was issued to sends two overlapping redemptions of it, and both pass the client, PKCE, and DPoP proof checks, the second is a reuse and revokes the grant. The first now fails too, unless it finished issuing before the revocation started. In that case, the revocation revokes its tokens as for any reuse: its refresh tokens and opaque access tokens are deleted, and its JWT access tokens stay valid until they expire unless `revocableJwtAccessTokens` is on.
+  
+  Every setup now writes one verification row for each revoked grant, which `databaseHooks.verification` sees, and each code redemption and refresh reads it. Before, these rows were written only with `revocableJwtAccessTokens`. The check needs a verification store that reads its own writes, so a lagging read replica can let an in-flight request keep its tokens.
+
+  Packages: `oauth-provider`
+
+- f1f3756: Extension grants can now pass `idToken: false` to `issueTokens` to skip the ID token while keeping the `openid` scope.
+  
+  Before, `issueTokens` always signed an ID token when the scopes included `openid`, which blocked grants that keep `openid` for UserInfo but have no sign-in for an ID token to describe. With `idToken: false`, the response has no `id_token` and no ID token claim callback runs. It also has no refresh token, even with `offline_access`, because a refresh would issue an ID token. Passing `idTokenClaims` or `refreshToken` with `idToken: false` throws. The authorization code, refresh token, and CIBA grants still issue an ID token for `openid`.
+
+  Packages: `oauth-provider`
+
+- 0ec5476: By default, UserInfo now leaves out the `name` and `picture` claims when the user's name or image is an empty string, instead of returning `""`. OpenID Connect Core §5.3.2 says a claim that is not returned should be omitted, so a client that reads `name: ""` now sees the key absent. Whitespace-only values and the `email` claims are unchanged. A `customUserInfoClaims` callback can still supply either claim, including an empty string.
+
+  Packages: `oauth-provider`
+
+- 4dcff54: A password reset now revokes the access and refresh tokens stored for the user, including `offline_access` grants that no session holds. Before, an offline grant created during a compromise kept working after the reset. It applies when `emailAndPassword.revokeSessionsOnPasswordReset` is on, to `/reset-password` and the email OTP and phone number reset endpoints, and for a user with no live session. A client that refreshes afterwards gets `invalid_grant`. With `revocableJwtAccessTokens`, the JWT access tokens of grants that have a stored refresh token or opaque access token are revoked too. A JWT issued without a refresh token stays valid until it expires, and a resource server that verifies JWTs locally does not see the revocation. Signing out and revoking all sessions still keep `offline_access` grants. Set `revokeGrantsOnPasswordReset: false` to keep a user's tokens across a reset.
+
+  Packages: `oauth-provider`
+
+- 0a0101b: `provider.authenticateClient()` accepts a `clientId` option for plugin endpoints whose follow-up requests can leave out `client_id`, because state the endpoint stored already names the client. Such a request is authenticated as that client, and a request that names another client fails with `invalid_client`. `issueAuthorizationCode()` reads the `client_id` in its `query` the same way, so a later request that issues the code can leave `client_id` out too.
+
+  Packages: `oauth-provider`
+
+- ed71a21: `oauthProvider()` accepts a new `authenticationContext` option that sets the `acr` and `amr` claims in ID tokens. List the classes you issue in `acrValuesSupported`, which discovery advertises as `acr_values_supported`, and return the current session's `acr` and `amr` from `resolve`. Previously every ID token carried `acr: "0"` and no `amr`, and that is still the default.
+  
+  With a resolver, a request whose essential `claims.id_token.acr` the session does not satisfy fails with `access_denied`. A voluntary request through `acr_values` continues and the ID token reports the session's current `acr`. A resolver that returns an `acr` outside `acrValuesSupported`, or an `amr` that is not a string array, fails the authorization with `server_error`. ID tokens from refreshed tokens keep the `acr` and `amr` of the original authorization.
+  
+  This release adds optional `acr` and `amr` columns to the `oauthRefreshToken` table, which every `oauthProvider()` setup needs. Apply them before deploying: run `npx @entro314labs/entro-auth-cli@latest migrate` with the built-in Kysely adapter, or run `npx @entro314labs/entro-auth-cli@latest generate` and apply the schema with your ORM.
+
+  Packages: `oauth-provider`
+
+- 9cb5cd0: `/oauth2/authorize` and `/oauth2/par` now reject a request that carries `authorization_details` with `invalid_authorization_details` when discovery advertises `authorization_details_types_supported`, instead of ignoring the details.
+  
+  Only extension grants, such as CIBA, issue authorization details. A server that advertises no types still ignores the parameter.
+
+  Packages: `oauth-provider`
+
+- 597cb4e: A new `beforeAuthorization` option runs your policy on each authorization request after validation, including pushed requests, before the provider sends the user to sign in or consent at `/oauth2/authorize`. Return `{ prompt: "login" }` to require a new sign-in even with a live session, or throw an `APIError` with an OAuth `error` to refuse the request. The client receives the error at its `redirect_uri` with `iss` and any `state` it sent. The provider issues no code and does not consume a request it loaded from `/oauth2/par`. Provider extensions can set the same hook. `issueAuthorizationCode()` runs it too, and returns a refusal to its caller directly. A policy result of `{ prompt: "login" }` fails there with `login_required`. This lets a deployment enforce `acr_values`, which the provider still treats as voluntary by default.
+
+  Packages: `oauth-provider`
+
+- 2417879: Plugins that extend `oauthProvider()` with `extendOAuthProvider()` can now define their own client registration fields with `clientMetadata`. A client with invalid values for those fields is rejected with `invalid_client_metadata` when it registers through `/oauth2/register` or a client metadata document, or when an admin creates or updates it, instead of when it first uses them.
+  
+  Dynamic registration and client metadata documents now accept the fields an extension declares as top-level fields and store them in the client's `metadata`. They still ignore all other unrecognized fields. Registration in setups without such an extension is unchanged.
+  
+  Updating a client with an empty `metadata` object now clears its stored metadata. Previously the update left the old metadata in place.
+
+  Packages: `oauth-provider`
+
+- bca6570: Client secret expiry now takes effect. If you set `clientRegistrationClientSecretExpiration`, or pass `client_secret_expires_at` to `adminCreateOAuthClient` or `adminUpdateOAuthClient`, the expiry is now saved on the client and returned as `client_secret_expires_at` when the client is registered or read. Once it passes, the token, introspection, and revocation endpoints reject the secret with `invalid_client`. Previously the value was discarded, every response reported `client_secret_expires_at: 0`, and the secret never expired.
+  
+  Clients created before you upgrade have no stored expiry, so their secrets still never expire. To give one an expiry, set `client_secret_expires_at` with `adminUpdateOAuthClient`; `0` removes it. A string value is read as a time span from now, such as `"90d"`. A string that is not a time span, or a timestamp too large to be a date, is rejected with `invalid_client_metadata`. Rotating a secret keeps the client's current expiry.
+  
+  This adds an optional `expiresAt` column to the `oauthClient` table, which must exist in your database before you deploy:
+  
+  - With the built-in Kysely adapter, run `npx @entro314labs/entro-auth-cli@latest migrate`.
+  - With Prisma or Drizzle, run `npx @entro314labs/entro-auth-cli@latest generate` and apply the migration to your database before you deploy the regenerated client or schema. If the regenerated client or schema is deployed first, every request that reads an OAuth client fails, even if you never set an expiry.
+  - MongoDB needs no migration.
+  
+  Until the column exists, creating or updating a client with an expiry fails, and so does every dynamic registration that issues a client secret when `clientRegistrationClientSecretExpiration` is set.
+
+  Packages: `oauth-provider`
+
+- 78a6840: Matching refresh requests that overlap on the same refresh token now get the same rotated response when `refreshTokenReuseInterval` is set, instead of `invalid_grant`. The duplicate waits for the first request to store its response, for at most five seconds whatever the interval, and fails with `invalid_grant` if the response does not appear in that time. A duplicate also stops waiting as soon as the first request fails, but if the failure cannot be recorded, it waits out the five seconds. A DPoP-bound duplicate reuses the proof the first check accepted. The default interval, `0`, is unchanged, and `mcp()` sets the interval to 30 seconds, so its clients get the new behavior.
+
+  Packages: `oauth-provider`
+
+- c0be1c1: Discovery now logs a warning when it ignores a metadata contribution: an OAuth provider extension or client discovery that sets a key the provider owns, such as `issuer`, or an extension that sets a key a client discovery already sets. Previously these contributions were dropped silently. The published values are unchanged, except that metadata keys named after `Object.prototype` members, such as `toString` or `__proto__`, were dropped before and are now published.
+
+  Packages: `oauth-provider`
+
+- c0be1c1: Discovery metadata warnings are now logged once per server instead of on every request to `/.well-known/openid-configuration` or `/.well-known/oauth-authorization-server`.
+
+  Packages: `oauth-provider`
+
+- dd55cd5: Token exchange now rejects a subject token that carries `authorization_details` with `invalid_request`, because the exchanged token would not carry the details the user approved.
+
+  Packages: `oauth-provider`
+
+- e65ee9e: When two OAuth provider extensions advertise the same list in discovery, such as `authorization_details_types_supported`, discovery now publishes both lists combined, in registration order and without duplicates. Previously only the first-registered extension's list appeared, so clients could not discover the values the other extension supports.
+  
+  This changes the documented rule that a metadata key two extensions contribute resolves to the first one registered. That rule now applies only when the values are not both lists, and those collisions still log a warning. Keys the provider owns are still never changed by extensions.
+
+  Packages: `oauth-provider`
+
+- c750fc5: OAuth providers can now notify relying parties through the browser with OpenID Connect Front-Channel Logout 1.0. Register a `frontchannel_logout_uri` on a client, using the scheme, host, and port of one of its `redirect_uris`. When a user logs out through `/oauth2/end-session` in the browser, the provider loads that URI in a hidden iframe with `iss` and `sid`, then continues to the verified `post_logout_redirect_uri`. Clients with this URI also receive `sid` in their ID tokens.
+  
+  Front-channel logout is reliable only when the provider and its relying parties share a registrable domain, because browsers block or partition third-party cookies. Use back-channel logout for relying parties on other sites. Providers with no front-channel clients see no change.
+  
+  Run `npx @entro314labs/entro-auth-cli@latest migrate`, or `npx @entro314labs/entro-auth-cli@latest generate` if you manage the schema yourself, to add the `frontchannelLogoutUri` and `frontchannelLogoutSessionRequired` columns to `oauthClient`.
+
+  Packages: `oauth-provider`
+
+- 034da07: Plugins that extend OAuth Provider through `extendOAuthProvider()` can register `interactionRequests`: requests other than an authorization request, keyed by a query parameter, that users approve on the provider's sign-in, account selection, post-login, and consent pages. The provider resumes them through `/oauth2/authorize`, can require consent on every approval, and sends errors to a page the request names. `oauthDeviceAuthorization()` uses one keyed by `user_code`.
+
+  Packages: `oauth-provider`
+
+- 2b50aa7: `provider.issueAuthorizationCode()` accepts `amr`, so a plugin endpoint can report the authentication methods it verified, such as `["pwd", "otp"]`. `authenticationContext.resolve` receives them as `amr` and decides the code's `acr` and `amr`. Without a resolver, the ID token carries the reported `amr`, as with `issueTokens()` and `completeCibaRequest()`. `auth_time` still comes from the session.
+
+  Packages: `oauth-provider`
+
+- 558f5b4: `provider.issueAuthorizationCode()` accepts `serverContext`, so a plugin endpoint can store its own values with the code and read them back when the client redeems it, as `verificationValue.serverContext` in `customTokenResponseFields`. The values are kept apart from the code's user, session, scopes, and bindings, so they cannot change the tokens, and a code from `/oauth2/authorize` never carries any.
+
+  Packages: `oauth-provider`
+
+- b6e1383: Plugin endpoints can now issue authorization codes without a redirect: `issueAuthorizationCode({ query, session })` on the provider API (`getOAuthProviderApi`) returns a code for a signed-in user. Your endpoint authenticates the user; the code is issued for the session you pass, without account selection.
+  
+  The request is checked as `/oauth2/authorize` checks it, including the client, the `redirect_uri` when present, scopes, claims, resources, and PKCE. The user's stored consent or the client's `skip_consent` is required. A step that needs a page fails with `consent_required`, `login_required`, or `interaction_required` instead of redirecting, and an unmet essential `acr` fails with `access_denied`. `prompt=login` and `max_age=0` are accepted when your endpoint signs the user in during the same request and passes that new session. Without `redirect_uri`, the code is only returned, and the token request omits `redirect_uri`.
+  
+  The method authenticates the client from the request as `/oauth2/par` does, binds the code to the key of a DPoP proof on the request, and leaves client credentials out of the stored request. A `client_id` that names another client fails with `invalid_client`, and a `dpop_jkt` that names a key other than the proof's fails with `invalid_dpop_proof`. A required PAR policy applies only to `/oauth2/authorize` and does not block the method, which rejects a `request_uri`.
+
+  Packages: `oauth-provider`
+
+- 9cb5cd0: Extension grants can now pass RFC 9396 `authorizationDetails` to `issueTokens`, and the provider issues them as `authorization_details` in the token response, in a JWT access token, and at introspection of an opaque access token.
+  
+  A detail with `locations` goes only to a token for one of those resources. `customAccessTokenClaims` and a resource's `customClaims` cannot replace the details or add any. An issuance with details gets no refresh token, because refreshed tokens would not carry them. The new `OAuthAuthorizationDetail` type describes one detail.
+
+  Packages: `oauth-provider`
+
+- 21a4a27: `provider.issueAuthorizationCode()` reuses the results of `authenticateClient()` and `verifyDpopProof()` from the same request, so a plugin endpoint can check the client and its DPoP key before the user's credentials and then issue the code. Before, the second check rejected a `private_key_jwt` assertion or a DPoP proof as replayed. A `client_id` or `dpop_jkt` in the query must match what those calls proved, and without a `dpop_jkt` the verified proof's key binds the code, and only results the provider produced on that request are reused.
+
+  Packages: `oauth-provider`
+
+- 9bf21d1: The provider now refetches a client's `jwks_uri` for an unknown key at most once every 60 seconds per cached key set for that URI. Before, every `private_key_jwt` assertion naming a key missing from the cached key set made the provider call the client's endpoint, so anyone who knew a `client_id` could trigger those calls repeatedly. An assertion signed with a key missing from the cached key set now fails with `invalid_client` if another unknown-key refetch of that `jwks_uri` started in the last 60 seconds, even when that refetch failed, unless a request has already cached a set that holds the key. To rotate keys without failures, keep the `jwks_uri` reachable, publish the new key and wait 5 minutes before signing with it.
+
+  Packages: `oauth-provider`
+
+- e030f98: The OAuth provider accepts ML-DSA client keys for `private_key_jwt` when its runtime can verify them (Node.js 24.7.0 or later, Deno 2.8.2 or later, or Cloudflare Workers with the `webcrypto_modern_algorithms` compatibility flag): an `AKP` key in `jwks` or at `jwks_uri` that names `ML-DSA-44`, `ML-DSA-65` or `ML-DSA-87` in `alg`. On those runtimes the metadata lists the three among the endpoints' signing algorithms; on any other, nothing changes.
+
+  Packages: `oauth-provider`
+
+- aa33128: The OAuth provider can now serve pushed authorization requests (RFC 9126). Set `pushedAuthorizationRequests: { enabled: true }` on `oauthProvider()`, and clients can send their authorization parameters to `POST /oauth2/par` with their usual client authentication. The endpoint validates them as `/oauth2/authorize` would and returns a `request_uri` for that client alone. The client has 60 seconds by default to send the user to `/oauth2/authorize` with it. The user can then reload the authorization URL and take as long as `codeExpiresIn` to sign in, and the `request_uri` issues one authorization code. Discovery advertises `pushed_authorization_request_endpoint`. A DPoP proof sent with the push binds the authorization code to that key (RFC 9449 §10.1), and a pushed `dpop_jkt` that names another key fails with `invalid_dpop_proof`.
+  
+  To require pushed requests from every client, also set `required: true` in `pushedAuthorizationRequests`. To require them from one client, register it with `require_pushed_authorization_requests: true`. That registration fails with `invalid_client_metadata` unless the server serves `/oauth2/par` (PAR enabled and `grantTypes` includes `authorization_code`) or you set `requestUriResolver`. A plain authorization request then fails with `invalid_request`, while login, consent, and other screens keep working. When you also use `requestUriResolver`, the authorize endpoint looks up values that `/oauth2/par` issued first and calls your resolver for any other value, including one that expired or already issued its code.
+  
+  The per-client policy adds a `requirePushedAuthorizationRequests` column to the `oauthClient` table, even if you leave PAR off. Apply it before deploying, because requests fail until the column exists: run `npx @entro314labs/entro-auth-cli@latest migrate` with the built-in Kysely adapter, or run `npx @entro314labs/entro-auth-cli@latest generate` and apply the schema with your ORM.
+
+  Packages: `oauth-provider`
+
+- d268e42: The provider now owns the `ba_sub` access token claim, so a value for it from `customAccessTokenClaims`, an extension, or a resource's `customClaims` is dropped with a warning. A JWT access token issued before the upgrade that carries your own `ba_sub` is inactive until the client refreshes it. Rename your claim if you set `ba_sub`.
+
+  Packages: `oauth-provider`
+
+- 3d9db7a: `provider.resolveConfirmation()` accepts an `expectedJkt` option, so an extension grant can keep a DPoP-bound token bound to the same key, as the built-in refresh and token exchange grants do. With `expectedJkt`, the request must carry a DPoP proof signed by that key, or client authentication must return a `confirmation` with the same `jkt`. Otherwise the request is rejected, as on refresh. Calls without `expectedJkt` behave as before.
+
+  Packages: `oauth-provider`
+
+- d703d4f: Grant extensions and companion plugins can call `resolveSubject({ userId, client })` on the provider API to get the `sub` a client sees for a user.
+
+  Packages: `oauth-provider`
+
+- 59ac3db: ID tokens, JWT access tokens, introspection responses, and back-channel logout tokens now carry the same `iss` as the discovery `issuer`. Before, they carried `jwt.issuer` or the base URL as configured, so a trailing slash, an uppercase host, or a default port gave them an `iss` that clients checking against discovery rejected, and the end-session endpoint rejected the provider's own ID tokens as `id_token_hint`. The resource client's default `authorization_servers` entry is now the discovery issuer too. Entro Auth's own checks in the same process accept both values, so tokens issued before the upgrade keep working. The resource client expects the discovery issuer alone when it checks a signature against keys fetched from a URL (`jwksUrl`, or the JWT plugin's `jwks.remoteUrl`) and you pass no `verifyOptions.issuer`, as RFC 9068 requires an exact match. A verifier outside Entro Auth that pins the configured value must switch to the discovery `issuer`, and accept both values until JWT access tokens issued before the upgrade expire, as the 1.8 upgrade guide describes.
+
+  Packages: `oauth-provider`
+
+- 638524c: `allowedScopes` now has one storable contract across adapters:
+  
+  - In plugin configuration, omit `allowedScopes` (or pass `null`) to allow every requested scope. An empty array (`[]`) in config is rejected at startup with guidance to use `disabled: true` to prevent ambiguity with blocking access.
+  - In `adminCreateOAuthResource`, omitting `allowedScopes` allows every requested scope (unrestricted). Passing explicit `null` to either admin endpoint resets to unrestricted, while omitting `allowedScopes` on `adminUpdateOAuthResource` leaves the stored allowlist unchanged. Passing `[]` to either endpoint is rejected, mirroring the config validation. Use `disabled: true` to stop issuing tokens for a resource.
+  - A non-empty array is an allowlist; scopes outside it are removed and an empty intersection is rejected with `invalid_scope`.
+  - Newly created or seeded unrestricted resources are stored as `allowedScopes: []` instead of `null`, enabling consistent storability across adapters (such as Prisma on PostgreSQL where list columns cannot store `null`). Admin responses serialize an unrestricted allowlist as `null`, which echoes back cleanly.
+  - Rows created before this change remain as stored (which may hold `allowedScopes: null` in SQL databases); both `null` and `[]` are treated as unrestricted at token issuance and both serialize as `null` on the wire. Passing an explicit `[]` to the admin endpoints is rejected. Omit the field or pass `null` instead. Updating a row with `null` normalizes the stored value to `[]`.
+  
+  **Migration:** resources whose stored `allowedScopes` is empty currently refuse every token. This includes Prisma rows where SQL `NULL` was read back as `[]`. After upgrading, those resources allow every requested scope, so the change fails open. Before the first 1.8 process starts, find the stored resources with an empty `allowedScopes` and set `disabled: true` on each one that relied on denying every scope, or give it real scopes. 1.8 admin responses return `null` for a stored `[]`, so list these rows with the 1.7 `adminListOAuthResources` endpoint or a direct database query. Once 1.8 writes `[]` for unrestricted resources, even a database query cannot tell those rows from legacy deny-all rows. A token request that names a disabled resource fails with `invalid_target` and issues no new tokens for it. Access tokens already issued keep verifying until they expire, and refresh tokens for the resource fail with `invalid_target`. A deployment that runs 1.7 and 1.8 together reads a stored `[]` differently: 1.7 denies every scope and 1.8 allows every scope. Existing rows are not rewritten and no schema migration is required. Configured `resources` entries with `allowedScopes: []` fail validation at startup, and the `mcp()` resource no longer needs the explicit workaround.
+
+  Packages: `oauth-provider`
+
+- 2b50aa7: `provider.validateAuthorizationRequest()` checks an authorization request before the user signs in, so a plugin endpoint that signs users in over several requests can reject an invalid request on the first one. It applies the same request validation as `/oauth2/authorize` and leaves the `beforeAuthorization` hook to `issueAuthorizationCode()`. It throws the same OAuth errors as 400 responses without redirecting, issues no code, stores no pushed request, and returns the validated query with a public view of the client. The result is advisory: the endpoint still authenticates confidential clients, and `issueAuthorizationCode()` checks the request again.
+
+  Packages: `oauth-provider`
+
+- 0a0101b: `provider.verifyDpopProof()` accepts an `expectedJkt` option, so a plugin endpoint can require a later request to carry a DPoP proof signed with the key an earlier request proved. A missing proof, or a proof signed with another key, fails with `invalid_dpop_proof`. On the request that issues the code, set `dpop_jkt` in the `issueAuthorizationCode()` query instead, which checks the proof the same way.
+
+  Packages: `oauth-provider`
+
+- dcc9d6f: Replaying a rotated refresh token now revokes only that token's grant, not every refresh token the client holds for the user. It deletes the grant's refresh tokens and the opaque access tokens linked to them, and JWT access tokens stay valid until they expire unless `revocableJwtAccessTokens` revokes them. The user's other grants with the same client, including those a device code or a CIBA request started, keep working. A refresh token with no grant ID, such as one rotated before you upgrade, names no grant, so its replay still deletes every refresh token the client holds for the user, and a refresh still issuing tokens under it isn't stopped.
+
+  Packages: `oauth-provider`
+
+- 4b52db2: A protected resource can now receive opaque access tokens instead of JWTs, by setting `accessTokenFormat: "opaque"` on it, or on `resourceDefaults` for every resource that does not set its own. The token keeps the resource as its audience, so introspection reports it in `aud` and `verifyResourceRequest({ audience })` accepts it only for that resource. Resources without the setting keep receiving JWTs when the request names them and the JWT plugin is enabled. A request for several resources whose formats differ fails with `invalid_target`.
+  
+  This adds an `accessTokenFormat` column to `oauthResource`. Run `npx @entro314labs/entro-auth-cli@latest migrate`, or generate and apply the schema, before deploying, because the schema check fails every request until the column exists.
+
+  Packages: `oauth-provider`
+
+- 9f53222: `/oauth2/revoke` and `/oauth2/introspect` now follow RFC 7009 and RFC 7662 when they look up the presented token. Check your clients and tests for these changes:
+  
+  - `/oauth2/revoke` returns `200` for an unknown or already revoked token. Before, it returned `400 invalid_request`, including for a second revoke of the same refresh token and for a revoke that raced a refresh.
+  - A token sent with the wrong `token_type_hint` is found. Before, `/oauth2/revoke` returned `400` and left the token active, and `/oauth2/introspect` reported `{ "active": false }` for a valid token.
+  - Revoking a token issued to a different client returns `400 invalid_request` when the caller is a confidential client. Before, it returned `200` without revoking anything, or `400 unsupported_token_type` for a JWT access token. A public client gets `200`, and the token stays valid.
+  - A JWT-shaped token that fails verification (for example `alg: none`, a forged signature, or an unknown `kid`) is treated as an invalid token: `200` from revoke, `{ "active": false }` from introspect, and `401 invalid_token` from userinfo. Before, all three returned `500`.
+  - At `/oauth2/token`, a refresh token without the configured `prefix.refreshToken` now gets `400 invalid_grant`, like any other unknown refresh token. Before, it got `400 invalid_token`.
+  - An async `formatRefreshToken.encrypt`, such as the JWE example in the docs, now works. Before, the issued refresh token was the string `[object Promise]`.
+  - In an extension grant handler, `provider.validateAccessToken` returns `{ active: false }` for an unknown token instead of throwing. `provider.requireActiveAccessToken` still throws.
+  
+  A valid JWT access token still returns `400 unsupported_token_type` from revoke, and failed client authentication still returns `401`.
+
+  Packages: `oauth-provider`
+
+- d2ce298: The token endpoint now exchanges an authorization code that carries no scopes for an access token with no scopes. Before, a request with an empty `scope` parameter, such as `scope=`, from a client that has registered scopes got a code that `/oauth2/token` then rejected with `400 invalid_scope` and the description "client does not allow scope ". The endpoint now ignores empty entries in a code's scope list. A code for a scope the client no longer has is still rejected.
+
+  Packages: `oauth-provider`
+
+- c7c8331: If you set a `reference_id` claim on access tokens yourself, through `customAccessTokenClaims`, an extension, or a resource's `customClaims`, it is now dropped with a warning, because the provider sets this claim itself. Rename your claim to keep sending it. When `postLogin.consentReferenceId` returns a consent reference, such as an organization, JWT access tokens now include it as `reference_id`, and introspection returns it. Setups that use neither see no change to their tokens.
+  
+  Services that receive a user's access token, such as an MCP server or a backend for frontend, can now exchange it for an access token to another registered API with OAuth 2.0 Token Exchange (RFC 8693), instead of forwarding the user's token. Add `oauthTokenExchange()` next to `oauthProvider()` and register the service as a confidential client with the `TOKEN_EXCHANGE_GRANT_TYPE` grant. The exchanged token represents the same user and keeps the consent reference, such as the organization, the user approved. It is limited to the subject token's scopes and never outlives the subject token. Delegation (`actor_token`) and refresh tokens for exchanged tokens are not supported yet.
+  
+  Extension authors can pass `maxExpiresAt` to `issueTokens` to cap when the access token expires.
+
+  Packages: `oauth-provider`
+
+- 0d4609f: The `/oauth2/token`, `/oauth2/introspect`, and `/oauth2/revoke` endpoints now reject form parameters sent more than once with `400 invalid_request`, and the description names the parameter. For example, `code=a&code=b` at the token endpoint, for any grant type, returns "code must not be repeated", and `token=a&token=b` at introspection returns "token must not be repeated". Before, these endpoints used the last value, so the token endpoint could issue tokens and introspection or revocation acted on a token other than the first one sent. At the token endpoint, `resource` and `audience` may still repeat, and extension grants now receive every `audience` value instead of only the last one. A parameter sent without a value counts as omitted wherever it appears, so `scope=read&scope=` is the same as `scope=read`. Clients that send each parameter once and never send an empty value are unaffected.
+  
+  A malformed `resource` at the token endpoint, such as one with a fragment or a relative URI, now returns `invalid_target` instead of `invalid_request`. If your client matches on the error code for these requests, update it. An empty `resource` is now treated as omitted, as RFC 6749 §3.2 requires; before, `resource=` returned `invalid_request`.
+  
+  Token, introspection, registration, and end-session requests rejected by schema validation, such as a missing `grant_type`, now carry `Cache-Control: no-store`, like every other response from those endpoints.
+
+  Packages: `oauth-provider`
+
+- 08dba6c: `customTokenResponseFields` and `extensions[].claims.idToken` contributors now run after the DPoP check and after `beforeTokenIssuance`.
+  
+  A token request with a rejected DPoP proof no longer reaches either callback. An error thrown from either now comes after the request's DPoP proof is used. For authorization code, device code, and CIBA requests, it also comes after the one-time credential is consumed, so a retry needs a new code or request. Refresh and client credentials requests need only a new proof. If you throw from one of them to refuse tokens, move that check to `beforeTokenIssuance`, which runs before a device code or CIBA request is consumed.
+
+  Packages: `oauth-provider`
+
+- f9339b6: The new `onTokenRevoked` option reports a grant or an access token the provider revokes, one event per revocation request, so you can tell resource servers that verify JWT access tokens locally, or keep an audit log, without matching verification-store identifiers.
+  
+  It reports a client's revocation at `/oauth2/revoke` and the grant revocation that follows reuse of a refresh token or an authorization code. Each event identifies the revoked grant when a `grantId` exists, or the access token's `jti` when present, along with the client and why it happened. Keep your revocation record until the affected tokens expire; lowering the configured access-token lifetime or its per-grant ceiling can require retaining it longer. It does not report an ended session, a disabled or deleted client, a deleted resource, a deleted consent, or grant revocation on password reset. Delivery is best effort: an error the callback throws is logged without changing the response.
+
+  Packages: `oauth-provider`
+
+- 23ad504: Introspecting an opaque access token now returns the `accessTokenClaims` a grant passed to `issueTokens`. Before, only JWT access tokens carried them, and opaque-token introspection dropped them. The provider stores them on the token row with its own claim names, such as `sub` and `client_id`, removed, and merges them back with the same precedence a JWT uses. Only clients allowed to introspect the token receive them.
+  
+  **Behavior change:** a custom grant that passed `accessTokenClaims` while issuing opaque tokens will now see those claims at introspection, at `provider.validateAccessToken`, and in token exchange subject-token checks such as `may_act`. The stored claims stay in the database until the token row is deleted, so keep personal data out of them when the resource server can look it up instead.
+  
+  **Migration required:** opaque access tokens store these claims in a new optional `accessTokenClaims` column on `oauthAccessToken`. Before upgrading, run `npx @entro314labs/entro-auth-cli@latest migrate`, or run `npx @entro314labs/entro-auth-cli@latest generate` and apply the generated schema with your ORM's migration tool. With the Kysely, Prisma, or Drizzle adapter, the default schema check fails every request until the migration runs.
+
+  Packages: `oauth-provider`
+
+- d703d4f: Pairwise clients can now receive their pairwise `sub` in JWT access tokens, so decoding one no longer reveals the user ID in `sub`. Set `accessTokenSubject: "pairwise"` with `pairwiseSecret` to opt in. These tokens also carry the user ID encrypted in a `ba_sub` claim, which UserInfo, introspection, and token exchange use to find the user. The same claim carries the token's real `act` and `may_act`, with user IDs where clients see pairwise values.
+  
+  Resource servers that read `sub` from these tokens see a different value for the same user under each sector. The default, `"user"`, keeps the user ID in `sub`. In delegated tokens from token exchange, each user in `act` is named by the `sub` that client sees for that user, and a service keeps its client ID.
+
+  Packages: `oauth-provider`
+
+- d3a3624: Introspection of a delegated access token no longer shows a pairwise client the user IDs of users who acted through token exchange. Each user in `act` is named by the `sub` that client sees for that user. JWT access tokens carry the same values when `accessTokenSubject` is `"pairwise"`; with the default `"user"`, they still carry user IDs in `act`. A service named in `act` keeps its client ID, and `may_act` still matches user IDs.
+
+  Packages: `oauth-provider`
+
+- 20176ed: Introspection no longer shows a pairwise client the user ID in `may_act.sub`. It presents that user by the `sub` the client sees, and JWT access tokens do the same when `accessTokenSubject` is `"pairwise"`. With the default `accessTokenSubject: "user"`, JWTs still carry the user ID, as they do in `sub`. The exchange still matches the real IDs: the user ID for a user and the client ID for a service. A `may_act` that names a service by `sub` needs `sub_profile: "service"` to keep its client ID.
+
+  Packages: `oauth-provider`
+
+- 6e5a88e: Pairwise clients with authority-free private-use redirect URIs, such as `com.example.app:/callback`, or loopback redirect URIs, such as `http://localhost:8787/callback`, now each receive a `sub` of their own. Previously, unrelated clients of either kind could receive the same pairwise `sub`. HTTPS clients on the same host still share a `sub`.
+  
+  This adds a `sectorIdentifier` column to the `oauthClient` table. Run `npx @entro314labs/entro-auth-cli@latest migrate`, or `npx @entro314labs/entro-auth-cli@latest generate` for your ORM, before upgrading. Existing clients keep their current `sub`; the new rule applies to clients created after the upgrade.
+
+  Packages: `oauth-provider`
+
+- 4df74f1: `accessTokenExpiresIn` can now be a function that decides the access token lifetime per user grant. It receives the user, the client, the scopes, and the grant type, never anything from the request, and it runs again at each refresh. A throw fails the request, and an unusable result falls back to one hour, or to `accessTokenMaxExpiresIn` when that is lower. A result above the new `accessTokenMaxExpiresIn`, which defaults to one hour, is lowered to it. The grant revocation entry lasts that long plus one second, and the record of a redeemed authorization code lasts the longer of that and `refreshTokenExpiresIn`, so raise it to let the function return more. A number behaves as before, and `client_credentials` tokens still use `m2mAccessTokenExpiresIn`. Code that reads `accessTokenExpiresIn` from your options now sees a number or a function.
+
+  Packages: `oauth-provider`
+
+- 2e65ae2: Access-token claims set to `undefined` are now left out instead of removing a claim of the same name from a lower-priority source. The rule covers every access-token claim source: extension claims, per-issuance `accessTokenClaims`, `customAccessTokenClaims`, and per-resource `customClaims`. It matches how ID token and UserInfo claims already work, and JWT and opaque access tokens now return the same claims.
+  
+  **Behavior change:** before, `customAccessTokenClaims: () => ({ tenant: user.tenantId })` with no `tenantId` removed a `tenant` claim that an extension or `issueTokens` set, in both token formats. A per-issuance `undefined` did the same in JWT access tokens. The lower-priority value now stays. To override it, return a value, such as `null`.
+
+  Packages: `oauth-provider`
+
+- 670b682: Clients created through dynamic client registration, a Client ID Metadata Document, or `createOAuthClient` can now use RP-initiated logout at `/oauth2/end-session` when you set the new `clientRegistrationEnableEndSession` option. Before, only clients an administrator created with `enable_end_session: true` could log out, and every other client was refused.
+  
+  Pass `true` to allow it for every such client, or a function that decides from the client's validated metadata and its `registrationSource` (`"dynamic"`, `"clientMetadataDocument"`, or `"createOAuthClient"`). The option defaults to `false`, so existing setups behave as before. Entro Auth decides when it creates the client, and a metadata document refresh never changes the decision.
+  
+  A client allowed to log out must keep each `post_logout_redirect_uris` entry on the scheme, host, and port of one of its `redirect_uris`, so logout never redirects users anywhere authorization could not. Loopback hosts such as `localhost` and `127.0.0.1` match on any port, and private-use URIs such as `com.example.app:/logout` match on scheme and authority. A metadata document client may also use its `client_id` origin. Registration or a refresh that breaks this rule fails with `invalid_client_metadata`.
+
+  Packages: `oauth-provider`
+
+- 4cf8fa4: `provider.requireActiveAccessToken` now refuses a DPoP-bound access token with `401 invalid_token` and a `DPoP` challenge. Before, it accepted the token without checking a DPoP proof, so a leaked DPoP-bound token worked at an endpoint that used it. Endpoints that call `requireActiveAccessToken` and then `enforceDpopBinding` now reject every DPoP-bound token; replace both calls with `provider.verifyResourceRequest()`, which checks the proof. `provider.validateAccessToken` still returns the claims of any token.
+
+  Packages: `oauth-provider`
+
+- 4b21a39: `authorization_details_types_supported` in protected resource metadata is now typed as `string[]`, matching RFC 9728. The type previously accepted only a single string, so metadata built from it was not a valid JSON array. If you pass this field to `getProtectedResourceMetadata`, wrap the value in an array.
+
+  Packages: `oauth-provider`
+
+- 10243fd: JWT access tokens can now be revoked at `/oauth2/revoke` when you set `revocableJwtAccessTokens: true`. A revoked token is reported inactive by introspection and `validateAccessToken`, and UserInfo rejects it, until the token expires. With secondary storage alone, an evicted entry makes the token valid again, so use storage that keeps entries until they expire or set `verification.storeInDatabase: true`. Resource servers that verify tokens locally against the JWKS don't see the revocation and must introspect to honor it. The option is off by default because each of those checks adds a verification-store lookup. It adds no columns of its own: revocation by grant uses the `grantId` columns that every `oauthProvider()` setup needs in this release.
+
+  Packages: `oauth-provider`
+
+- 9c5d7c2: With `revocableJwtAccessTokens`, revoking a refresh token now also revokes the JWT access tokens of its grant, including those issued before earlier rotations. The same happens when a rotated refresh token or an authorization code is replayed. With the option on, JWT access tokens issued with a refresh token or for an authorization code carry the grant in a new `grant_id` claim, and each introspection, UserInfo, or `validateAccessToken` check of such a token looks up the grant as well as the token.
+
+  Packages: `oauth-provider`
+
+- 9c5d7c2: Revoking a refresh token at `/oauth2/revoke` now deletes every opaque access token of its grant, including those issued before earlier refreshes. Previously only the access tokens issued alongside that exact refresh token were deleted, so a token from before the last refresh stayed active until it expired. Opaque access tokens issued before you upgrade are still deleted only with the refresh token that issued them.
+  
+  This release adds optional `grantId` columns to the `oauthRefreshToken` and `oauthAccessToken` tables, which every `oauthProvider()` setup needs. Apply them before deploying: run `npx @entro314labs/entro-auth-cli@latest migrate` with the built-in Kysely adapter, or run `npx @entro314labs/entro-auth-cli@latest generate` and apply the schema with your ORM.
+
+  Packages: `oauth-provider`
+
+- fc81d8e: `oauthTokenExchange()` now supports RFC 8693 delegation. A service can send an `actor_token` with `actor_token_type=urn:ietf:params:oauth:token-type:access_token`. The exchanged token then names the actor in an `act` claim, nesting earlier actors from the subject token. Introspection returns `act` for JWT and opaque access tokens. Before, any request with `actor_token` failed with `invalid_request`.
+  
+  The actor token must be an active access token this server issued to the exchanging client, such as the service's own `client_credentials` token. A delegated token, one that already carries `act`, cannot be an actor token. A subject token with a `may_act` claim can only be exchanged by an actor that matches it. `delegation.maxDepth` limits the number of actors and defaults to `1`. Set it to `0` to keep rejecting actor tokens. `allowExchange` now also receives `actor` and `act`, and `delegation.actorClaims` adds your own fields to the current actor's entry.
+  
+  Introspection now reports an opaque access token inactive when its user no longer exists. Before, adapters without foreign keys, such as MongoDB, returned it as active without a `sub`.
+  
+  **Breaking for claim contributors:** `act` is now owned by the authorization server, like `cnf`. A value set by `customAccessTokenClaims`, an extension `claims.accessToken` contributor, or a resource's `customClaims` is stripped with a warning. Custom grants can pass `act` to `issueTokens` instead.
+  
+  **Migration required:** opaque delegated tokens store their actor chain in a new optional `act` column on `oauthAccessToken`. Run `npx @entro314labs/entro-auth-cli@latest migrate` or `npx @entro314labs/entro-auth-cli@latest generate` before upgrading.
+
+  Packages: `oauth-provider`
+
+- a503a34: Public clients can now use token exchange when you opt in with `oauthTokenExchange({ publicClients: "dpop-bound" })`. Such a client can exchange only a DPoP-bound access token issued to itself, must send a DPoP proof from that token's key, and gets a token bound to the same key. It cannot send an `actor_token`. Without the option, public clients still get `invalid_client`.
+
+  Packages: `oauth-provider`
+
+- 4913d04: `updateOAuthClient` now rejects a new `post_logout_redirect_uris` entry with `invalid_client_metadata` when the client may use RP-initiated logout and none of its `redirect_uris` share the entry's scheme, host, and port. Before, a client's owner could point logout redirects at any origin.
+  
+  The rule matches registration: loopback hosts match on any port, and private-use URIs match on scheme and authority. Entries the client already has are kept, so post-logout URIs an administrator set stay valid, and `adminUpdateOAuthClient` is not limited by the rule, except when it grants `enable_end_session` to a client you do not own. That grant checks every stored entry, so it fails with `invalid_client_metadata` if an existing entry is on another origin. A metadata document client may also use the origin of its `client_id`.
+
+  Packages: `oauth-provider`
+
+- e1fb9ff: UserInfo now answers an access token without the `openid` scope with `403 insufficient_scope` and a challenge naming `openid`, as RFC 6750 and OpenID Connect describe. Before, it returned `400 invalid_scope`.
+  
+  UserInfo no longer reads an `Authorization` header without the `Bearer` or `DPoP` scheme as a bare token. Such a request now gets a `401` challenge, like a request without a token. Send the token as `Authorization: Bearer <token>`.
+
+  Packages: `oauth-provider`
+
+- 09439cc: New package for OpsisID, the EU identity verification service. `opsisidSignIn` is a Generic OAuth provider that signs people in with their country's eID through OpsisID's OpenID Connect provider; the app gets a subject that stays the same for the person and no personal data unless OpsisID granted a disclosure. The `opsisid()` plugin verifies a signed-in user (`/opsisid/verify`), naming the user in a pushed authorization request so they cannot verify as someone else, keeps each result in an `opsisidVerification` table, and records a reviewer's later decision from OpsisID's signed webhook (`/opsisid/webhook`).
+
+  Packages: `opsisid`
+
+- 5c85e33: The passkey plugin takes `registration.algorithms`, the WebAuthn algorithm identifiers offered for a new passkey, most preferred first; a passkey made with any other is refused. Left unset, ML-DSA-44 (`-48`), a post-quantum signature, is offered first where the server runtime can verify it (Node.js 24.7.0 or later, Deno 2.8.2 or later), as since SimpleWebAuthn 14. Set `[-8, -7, -257]` to keep to the classical algorithms when sign-in may run on a runtime without ML-DSA.
+
+  Packages: `passkey`
+
+- 05eab8e: `androidPasskeyOrigin` and `androidAssetLinks` turn the SHA-256 fingerprint of an Android app's signing certificate into the two things passkeys in that app need: the `android:apk-key-hash:` origin for the plugin's `origin` list, and the statement to serve at `/.well-known/assetlinks.json`.
+
+  Packages: `passkey`
+
+- 0fdf066: The passkey client says when a prompt was closed, as opposed to failing. The errors of `addPasskey`, `signIn.passkey` and `verifySecondFactor` carry a `reason` of `"cancelled"` or `"already-registered"` when the browser's prompt ended that way, and `getPasskeyCeremonyEnd(error)` reads it. Their `code` is unchanged.
+
+  Packages: `passkey`
+
+- 83ed33c: `passkeyClient({ ceremony })` runs the passkey ceremonies in a sheet of the app's own, so the client works where there is no `navigator.credentials`: a React Native app hands in the calls of its passkey module and uses `addPasskey`, `signIn.passkey` and `verifySecondFactor` as on the web. `passkeyCeremonyEnded` is what such a ceremony throws to say its sheet was closed. Tested against the server with a software authenticator; not run on a device.
+
+  Packages: `passkey`
+
+- 228c846: Removing a passkey now needs a fresh session, as adding one already did. `/passkey/delete-passkey` from a session that signed in longer ago than `session.freshAge` answers 403 `SESSION_NOT_FRESH`. Before, a stale session could take away a way in that it could not have added. Handle the refusal as for the other fresh-session routes: have the person prove who they are again, then repeat the request. The Iris `AccountSecurity` block already asks "is it you?" for it. An account that has neither a password nor two-factor can answer there only where the app offers a code by email (`emailCode`, with the `emailOTP` plugin); elsewhere it signs in again first.
+
+  Packages: `passkey`
+
+- 654f855: The passkey plugin can tell the browser where to offer a passkey first: `registration.hints` and `authentication.hints` on the server, and `hints` on the client's `addPasskey` and `signIn.passkey` for one call. With `["client-device"]` a desktop browser offers the device's own fingerprint reader before a phone or a security key. A hint orders the choices and removes none.
+
+  Packages: `passkey`
+
+- 4b6f290: A passkey used from a signed-in session of an account with two-factor on (`authClient.passkey.verifySecondFactor()`, with nothing left to set up) now renews the session, as a right code from an authenticator app does: a new token, the same session, fresh again. It answered success and left the session as it was, so an account whose second step is a passkey had no way to make a session fresh short of signing in again.
+  
+  A client that stores the session token itself must take the new one from the response.
+
+  Packages: `passkey`
+
+- de9fb2b: The passkey plugin now applies `authenticatorSelection.userVerification` to both ceremonies. The configured policy is requested during authentication as well as registration, and when it is `required`, responses without the user verification flag are rejected.
+
+  Packages: `passkey`
+
+- f3e2877: OIDC SSO providers that use `tokenEndpointAuthentication: "private_key_jwt"` can now sign client assertions for the provider's registered `issuer`, as RFC 10070 §4 asks, by setting the new `oidcConfig.clientAssertionAudience: "issuer"`. Assertions still name the token endpoint URL by default, which most identity providers require. Set `"issuer"` to sign in to a Entro Auth 1.8 authorization server, which by default accepts only its issuer. Provider responses return the setting in `oidcConfig.clientAssertionAudience`.
+
+  Packages: `sso`
+
+- 68ad66d: OIDC and SAML providers that send no email can now sign users in through the new `mapProfileToUser` option.
+  
+  - It runs on every SSO sign-in before the user is looked up, and returns the `email`, `name`, and `image` to use, such as a placeholder from `createPlaceholderEmail` in `@entro314labs/entro-auth-core/utils/email`. Previously an OIDC sign-in without an email always failed with `error_description=missing_user_info`.
+  - An email that differs from the provider's must be an email address and is never marked verified.
+  - A callback that throws or returns an invalid result redirects with `error=SSO_PROFILE_MAPPING_FAILED`.
+
+  Packages: `sso`
+
+- 68ad66d: SAML sign-in now uses the `NameID` as the user's email only when its `Format` is `urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress`.
+  
+  - **Breaking:** providers that send no email attribute and a NameID in another Format, or with no Format, now fail with `error=missing_user_info`, including for users who signed in that way before. Previously any NameID became the email, even when it was not an address.
+  - To keep these users signing in, send an `email` attribute or the `emailAddress` NameID Format from the IdP, set `samlConfig.mapping.email` to the attribute it does send, or return the NameID from `mapProfileToUser` as the SSO provisioning docs describe. The server log names the Format the IdP sent.
+  - Without `samlConfig.mapping.email`, the email is also read from the `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress`, `mail`, and `urn:oid:0.9.2342.19200300.100.1.3` attributes.
+  - A SAML response without a NameID now redirects with `error=missing_user_info`, not `error=saml_error`.
+
+  Packages: `sso`
+
+- 68ad66d: SAML users who sign in without a name attribute now get their email as their name, not the NameID.
+  
+  - Previously an opaque NameID such as `a1b2c3d4-opaque` became the stored display name. The name attributes are `displayName`, `givenName`, and `surname`, unless remapped in `samlConfig.mapping`.
+  - In `mapProfileToUser`, `providerUser.name` is `undefined` in that case, and a name the callback returns is used.
+  - Existing users keep their stored name, unless `resolveUser` links them with `profile: "update"`, or `account.accountLinking.updateUserInfoOnLink` is on when their SSO account is first linked by email.
+
+  Packages: `sso`
+
+- 4f92394: SAML now runs on samlify 2.15, which tightens the checks on signatures, logout messages and IdP metadata.
+  
+  - Login responses also go through samlify's new signature-placement, bearer subject-confirmation and session-lifetime checks. Entro Auth still checks `Audience`, `Destination` and `Recipient` itself, so `samlConfig.audience` and the default ACS URL keep working.
+  - A LogoutRequest or LogoutResponse must name one of the SP metadata's `SingleLogoutService` locations as its `Destination`. Otherwise the SLO endpoint answers 400.
+  - IdP signing certificates must be base64, optionally PEM-wrapped. A provider stored with any other `cert` value fails when Entro Auth builds its IdP.
+
+  Packages: `sso`
+
+- e5fcffa: New package for TanStack Start. `authHandlers` are the handlers of the auth route, also for a server that builds its auth instance per request. `sessionToken` and `tokenStore` keep one session token (the `jwt` plugin) between the browser and the server for calling another API: the browser asks `/token` once and keeps the answer in a cookie, and a page rendered on the server sends that token instead of signing a new one.
+
+  Packages: `tanstack-start`
+
+### Patch Changes
+
+- aa3a30d: A package that exports its auth instance builds with `declaration: true`. Under TypeScript 7 and a strict install (pnpm), `export const auth = entroAuth(...)` failed with TS2883 or TS4023 as soon as a plugin was configured, because the type of the instance named types of `zod`, `better-call` and `@simplewebauthn/server` that our packages did not export; the way out was to add `zod` to the application or to keep the instance private. The main package now exports the `zod` types an instance names, the core package exports `SchemaCheck`, the passkey package exports the three WebAuthn JSON types its endpoints answer with, the agent-auth package exports `BatchResponseItem`, and the device authorization endpoint no longer carries a `better-call` type that cannot be named. `@entro314labs/entro-auth-opsisid` now lists `better-call` as a peer dependency, as the other plugin packages do, where it used to carry a private copy of its types.
+
+  Packages: `agent-auth`, `core`, `entro-auth`, `opsisid`, `passkey`
+
+- d0cf59e: Provider configs given in `AGENT_AUTH_PROVIDERS` or `AGENT_AUTH_PROVIDERS_FILE` are checked against the `ProviderConfig` type: a config that does not match (a missing `issuer`, `endpoints` or other required field, or a value of the wrong type) is ignored with a warning that names the field, instead of reaching the client unchecked. Unknown fields are kept. An invalid file now falls back to `AGENT_AUTH_PROVIDERS`, as an unreadable one already did.
+
+  Packages: `agent-cli`
+
+- 1ad1fbf: `entro-auth-agent --version` and the MCP server's info report the package's version instead of `0.1.0`.
+
+  Packages: `agent-cli`
+
+- 2408404: Every plugin now exports its error codes as `<PLUGIN>_ERROR_CODES` from both its server and its client entry point (CIBA, which has no client entry point, from its server entry), and every client plugin that has codes carries them as `$ERROR_CODES`, so an application or the i18n plugin can import any plugin's codes the same way.
+  
+  - Newly exported from the server entry: `ADMIN_ERROR_CODES`, `ANONYMOUS_ERROR_CODES`, `CAPTCHA_ERROR_CODES`, `DEVICE_AUTHORIZATION_ERROR_CODES`, `EMAIL_OTP_ERROR_CODES`, `GENERIC_OAUTH_ERROR_CODES`, `HAVE_I_BEEN_PWNED_ERROR_CODES`, `MULTI_SESSION_ERROR_CODES`, `ORGANIZATION_ERROR_CODES` and `PHONE_NUMBER_ERROR_CODES`. `GENERIC_OAUTH_ERROR_CODES` and `HAVE_I_BEEN_PWNED_ERROR_CODES` are also exported from `@entro314labs/entro-auth/client/plugins`, since those plugins have no client plugin.
+  - The device authorization, DBSC and SSO client plugins carry `$ERROR_CODES` and export their codes (`SSO_ERROR_CODES` and `SAML_ERROR_CODES` from `@entro314labs/entro-auth-sso/client`). The SSO server plugin carries `$ERROR_CODES` too.
+  - The Sign-In With Ethereum plugin declares the codes it already answered with as `SIWE_ERROR_CODES`, from `plugins/siwe` and the client entry, and `siweClient()` carries them.
+  - Codes that were answered but not declared are declared with the same message and status: `ORGANIZATION_DELETION_DISABLED` (organization), `FAILED_TO_INVALIDATE_TWO_FACTOR_CHALLENGE` (two-factor) and `RATE_LIMITED` (API key).
+  - The multi-session plugin's `ERROR_CODES` export still works and is deprecated: import `MULTI_SESSION_ERROR_CODES`.
+  - The i18n packs translate the SIWE, DBSC and OpsisID codes and the three newly declared ones in all 23 languages, 334 messages a language, which covers every exported code except the agent auth plugin's (its errors carry no `code`). The new translations were machine-translated and not reviewed by native speakers.
+
+  Packages: `api-key`, `dbsc`, `entro-auth`, `i18n`, `sso`
+
+- 84ec73f: Listing API keys with a single database storage backend now pages in the database, so `total` is the matching count instead of being capped by the adapter's default `findMany` limit of 100.
+
+  Packages: `api-key`
+
+- 54a38b5: On Cloudflare Workers, a write to an API key reference list in secondary storage no longer hangs when an earlier request for the same reference ID ended without releasing its lock. A writer now stops waiting five seconds after it reaches the front of the queue and proceeds. If the earlier writer was only slow, the two writes can overlap and one update to the list can be lost.
+
+  Packages: `api-key`
+
+- c37eea6: Fixes to verification storage, usernames and the OAuth provider.
+  
+  - Email OTP and phone number keep one code per identifier, a resent code survives a wrong guess written back at the same moment, and no code is handed out when a `verification` database hook kept it from being stored. The same holds for password reset, email change, magic link, one-time token, SIWE, passkey and SSO domain-verification records.
+  - Session tokens no longer appear in errors logged for a failing secondary storage.
+  - Organization: a dynamic role name that is not a single role (one with a comma, for example) is refused with `INVALID_ROLE_NAME`.
+  - One Tap accepts the documented `disableSignUp` option.
+  - A function default of a field marked `input: false` is resolved even when the request sends a value for it.
+  - A unique violation is read from the driver's own code, not from the text of another driver error, and after-commit hooks work across two copies of core.
+  - SSO counts a user's providers when it enforces the registration cap.
+  - OAuth provider: a realm on the Basic challenge, `invalid_client` for a client ID with characters RFC 6749 does not allow, wrapped unique violations on resources, and overlapping JWKS and client-metadata refreshes that keep the newer result.
+
+  Packages: `api-key`, `cimd`, `core`, `entro-auth`, `oauth-provider`, `passkey`, `sso`
+
+- 0e3b9c6: The Node.js adapter passes each `Set-Cookie` header to the response as the `Response` holds it, instead of re-splitting a comma-joined header, and no longer depends on `set-cookie-parser`.
+
+  Packages: `call`
+
+- 6ea3872: The OpenAPI document that the call package's router generates is titled "Entro Auth". It carried the name of the project the package was vendored from.
+
+  Packages: `call`
+
+- e067acc: Let the CapyDB database adapter and the K/V storage be installed one without the other. `@capydb/drizzle`, `drizzle-orm` and `postgres` are now optional peer dependencies, as `@capydb/kv` and `@upstash/redis` already were, so a project that only uses `@entro314labs/entro-auth-capydb/kv` beside another database is not asked for the database packages.
+
+  Packages: `capydb`
+
+- a614478: When `baseURL` ends in `/`, the approval link sent to the user and the advertised `backchannel_authentication_endpoint` no longer contain a double slash.
+
+  Packages: `ciba`
+
+- a136236: `/oauth2/bc-authorize` now answers `invalid_client` with status 401 and a `WWW-Authenticate` challenge, as CIBA §13 requires, instead of 400 when the client sent no credentials, used body credentials, or named no client. A request with no `client_id` now answers `invalid_client` instead of `invalid_request`. The description is unchanged.
+
+  Packages: `ciba`
+
+- c37eea6: CIBA now works on databases that reject `null` in list columns, such as Prisma on PostgreSQL, CockroachDB, and MongoDB. Backchannel authentication requests without `acr_values` or `resource`, and approvals that state no authentication methods, previously failed with a server error. ID tokens for those approvals carry no `amr` claim.
+
+  Packages: `ciba`
+
+- ef8cf42: CIBA ping mode now checks the stored `backchannel_client_notification_endpoint` again, and resolves its host name, before each ping. If the host resolves to a loopback, private, link-local, or other address that is not publicly routable, or the lookup fails, the server skips the ping and logs a warning. The decision is kept, and the client can still poll the token endpoint. Registration only checked the host name as written, so a public-looking name could still resolve to an internal address. The ping cannot be pinned to the address that was checked, so restrict outbound network access where you need a strict guarantee. On runtimes with no working DNS lookup, such as Cloudflare Workers, only the host name check applies. Clients whose endpoint resolves only to public addresses are unaffected. An endpoint whose origin is listed in `trustedOrigins` at initialization skips the lookup, so a client on an internal network keeps receiving pings.
+
+  Packages: `ciba`
+
+- ef8cf42: CIBA clients can now receive ping notifications from providers running on Cloudflare Workers. The provider sends the notification only to the registered endpoint and treats a redirect as a failed delivery.
+
+  Packages: `ciba`
+
+- 6dfa6f9: The Node metadata transport now rejects the fetch when the connection to the metadata host fails at once, for example when the server has no route to the host's address family. On some Node releases this failure previously raised an uncaught exception that ended the process.
+
+  Packages: `cimd`
+
+- e1aa7a4: `cimd()` no longer fails when its `init()` runs more than once for the same `oauthProvider()` instance, such as when two `entroAuth()` instances share the same plugin objects. Before, the second run stopped startup with a duplicate client discovery error.
+
+  Packages: `cimd`
+
+- 59153f9: The CLI can be run with `pnpm dlx`. Its commands were `@entro314labs/entro-auth` (a package name, not a command name) and `auth`, so `pnpm dlx @entro314labs/entro-auth-cli generate` stopped with `ERR_PNPM_DLX_MULTIPLE_BINS`. They are now `entro-auth`, `entro-auth-cli` and `auth`.
+
+  Packages: `cli`
+
+- 27a54bd: `generate` says so when it cannot reach the database. For the built-in Kysely adapter the command compares your schema with the live database; when the connection failed it printed the driver's bare error (an empty message for a refused connection) and a stack. It now names the failure, explains why the database has to be reachable, writes no file and exits with 1.
+
+  Packages: `cli`
+
+- 6a4d3bd: `auth info` now redacts secrets written in snake_case, kebab-case or uppercase (such as `api_key`), plural names like `authTokens`, private key passphrases, and values nested under a secret such as a private key JWK.
+
+  Packages: `cli`
+
+- 7374b41: `init` now recognizes TanStack Start and SolidStart projects by their current package names (`@tanstack/react-start`, `@tanstack/solid-start` and `@solidjs/start`) and writes their route handler. TanStack Start with Solid gets a handler that imports `@tanstack/solid-router` and a Solid auth client. The SolidStart handler is now proposed at `src/routes/api/auth/[...auth].ts`.
+
+  Packages: `cli`
+
+- 7374b41: `init` no longer overwrites an auth config the project already has. When it finds one in a usual location (such as `lib/auth.ts` or `src/lib/auth.ts`), it leaves the file as it is, says so, and skips the database, email and password, and social provider steps that only fed a new config. Before, it replaced the file with a newly generated one, so the existing providers, plugins and database settings were lost.
+
+  Packages: `cli`
+
+- 7374b41: `init` writes a working handler for the Next.js Pages Router. A handler under `pages/` now mounts `toNodeHandler` with Next's body parser turned off, as the Next.js guide shows. Before, it got the App Router handler, which does not work in a Pages Router API route.
+
+  Packages: `cli`
+
+- 7374b41: `init` no longer ends by offering to open an onboarding page on a hosted dashboard unrelated to Entro Auth.
+
+  Packages: `cli`
+
+- 2c4874c: The CLI formats the files it generates with oxfmt instead of Prettier, and no longer installs Prettier. Generated files keep the same layout. The Drizzle adapter's schema generator formats its output when oxfmt can be loaded, instead of Prettier.
+
+  Packages: `cli`, `drizzle-adapter`
+
+- f4b3884: The CLI loads a config that imports `server-only` or `client-only`, or imports a module of the application that does. It used to stop and ask for the import to be taken out first, which a Next.js application cannot do for the modules its config depends on.
+
+  Packages: `cli`
+
+- 5ee1a1b: Error messages, the error page and the CLI link to `https://auth.entro314.com`. The CLI's `mcp` command sets up `https://mcp.auth.entro314.com/mcp`, `login` uses `https://demo.auth.entro314.com`, and `ai` installs its agent skills from `entro314-labs/entro-auth`.
+
+  Packages: `cli`, `core`, `drizzle-adapter`, `entro-auth`
+
+- de25385: When the verifier allows the DPoP proof's algorithm, a proof whose header JWK contains an ML-DSA (`AKP`) private seed (`priv`) now returns `invalid_dpop_proof` with "DPoP proof jwk must not contain private key material". Client registration and key rotation already rejected `AKP` keys; a key that carries `priv` now gets the private key error instead of the unsupported key error.
+
+  Packages: `core`, `oauth-provider`
+
+- 58cdcad: `verifyPassword` from `@entro314labs/entro-auth-core/utils/password` compares the derived key with the stored one in constant time (`timingSafeEqual` on Node.js and Cloudflare Workers, a constant-time loop elsewhere), so how long a check takes no longer depends on how much of the stored hash matches.
+
+  Packages: `core`
+
+- 3d49f34: `rsa.importKey` from `@entro314labs/entro-auth-core/utils/rsa` imports a JWK marked `ext: false` as a non-extractable key; before, every imported key was extractable.
+
+  Packages: `core`
+
+- f165c71: After-commit hooks queued with `onError` now still run when an earlier queued hook throws.
+
+  Packages: `core`
+
+- f91ae71: `@entro314labs/entro-auth-core` now asks for `jose` 6.2.18 or later as a peer, the version it is built and tested with.
+
+  Packages: `core`
+
+- 0b21ba8: The `database` option is typed in an application that does not have Bun's types. Its type imported `Database` from `bun:sqlite` and `DatabaseSync` from `node:sqlite`; where either did not resolve, which is any application without `@types/bun`, the whole option became an error type: `database: 42` compiled, and a type-aware linter reported every use of the option as unsafe. The two are now described by the members Entro Auth reads (`BunSqliteDatabase`, `NodeSqliteDatabase`, exported beside `D1Database`), and a Bun or `node:sqlite` database is passed as before. An application that passed a value outside the documented ones may see a type error where it saw none; nothing changes at run time.
+
+  Packages: `core`, `kysely-adapter`
+
+- 42c936c: Deleting a user no longer reports success when a database read fails, a `user.delete.before` hook vetoes the delete, or the database skips it without an error. A failed read now surfaces as an error. A veto or a skipped delete answers `FAILED_TO_DELETE_USER` and keeps the user's sessions and accounts, on databases with transactions for a skipped delete. `user.delete.before` now runs before the session and account deletes.
+
+  Packages: `core`, `entro-auth`, `i18n`
+
+- 1f0fd97: Accept UUID versions 1 to 8 for a row created with `forceAllowId`. A version 7 id, which databases hand out, was replaced with a new one.
+
+  Packages: `core`
+
+- 42c936c: Revoking all of a user's sessions now fails when `secondaryStorage` cannot clean up the cached sessions, after the remaining delete hooks have run. Previously the call reported success, and the cached sessions could keep working until they expired.
+
+  Packages: `core`, `entro-auth`
+
+- 307a0d7: Fixed the Drizzle schema check being dropped when a project resolves two copies of `@entro314labs/entro-auth-core`, for example one per `better-call` peer version. Schema checks registered by an adapter are now visible to every copy that includes this fix.
+
+  Packages: `core`
+
+- c37eea6: `InternalAdapter.updateVerificationByIdentifier` is now typed as returning `Promise<Verification | null>`. It resolves to `null` when a `verification.update.before` database hook returns `false` or when no value is stored for the identifier. Before, the type said it always returned a record, and with secondary storage only it returned the update input even when nothing was stored.
+  
+  Plugins that read the result now need to handle `null`, which means a hook blocked the update or the value is gone. TypeScript reports an error where the result is used without a check.
+
+  Packages: `core`
+
+- b7ad7cc: The admin plugin now refuses the sessions of a banned user at their next lookup, through `validateSession`, instead of only stopping new sign-ins.
+  
+  A ban written to the user without `banUser` (which also revokes sessions), and a call made through `auth.api.$asUser`, no longer get through while the ban lasts; a ban whose `banExpires` has passed no longer counts, as at sign-in. The check reads the copy of the user that comes with the session and costs no query, so with the cookie cache on, a cached copy written before the ban is accepted until it expires (`session.cookieCache.maxAge`), as a revoked session is.
+
+  Packages: `entro-auth`
+
+- 6eeba93: `password.hash` from `auth.$context` no longer throws "No auth context found" outside a request when `haveIBeenPwned` is enabled, such as in a seed or migration script. Those passwords are hashed without a breach check, the same as on any path the plugin does not check.
+
+  Packages: `entro-auth`
+
+- f7b6ef1: The JWT plugin's JWKS endpoint no longer adds the configured `crv` to RSA keys.
+
+  Packages: `entro-auth`
+
+- cb0ba98: JWT plugin EdDSA and ECDSA keys created before v1.7.0 now keep their algorithm when `jwks.keyPairConfig.alg` changes, so signing no longer fails, tokens they signed keep verifying, and the JWKS endpoint labels them correctly.
+
+  Packages: `entro-auth`
+
+- 25b2a26: The JWT plugin can sign with ES384 (ECDSA on P-384), and OAuth provider resources accept it as `signingAlgorithm`.
+  
+  ID tokens signed with an ML-DSA key carry an `at_hash` computed with SHAKE256, as the OpenID Connect Token Hash Algorithms draft specifies, and ES384/PS384/RS384 use SHA-384. The `at_hash` for every other algorithm is unchanged.
+  
+  Custom key stores can omit the stored algorithm for P-384 and ML-DSA keys. The plugin reads it from the public key.
+
+  Packages: `entro-auth`, `oauth-provider`
+
+- 2d1c349: The JWT plugin now generates new `RS256` and `PS256` keys with a 3072-bit modulus instead of 2048-bit. Existing keys are unchanged, and `keyPairConfig.modulusLength` still sets the size.
+
+  Packages: `entro-auth`
+
+- 2ea4915: With `secondaryStorage`, sessions listed by the multi-session plugin now have `createdAt` and `updatedAt` as dates, as single session lookups already did. Before, these two fields came back as strings.
+
+  Packages: `entro-auth`
+
+- f920f75: Fixed a server memory leak where each Vue SSR render that called `useSession()`, `useSession(useFetch)` or a plugin hook on a shared auth client left a store listener behind. Long-running Nuxt servers no longer grow with every page render.
+
+  Packages: `entro-auth`
+
+- 42bf00b: `accountInfo({ query: { useAccountCookie: true } })` no longer fails with `[query] Invalid input` when called over HTTP, including from the client.
+
+  Packages: `entro-auth`
+
+- 32b7928: Write `twoFactorEnabled` from the admin plugin's `updateUser` under the account's two-factor claim. Turning it off now deletes the account's two-factor row, as `twoFactor.disable` does, and a request that arrives while the account is being changed answers `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409). Turning it on discards a setup the account left unfinished and is refused with `TWO_FACTOR_NEEDS_A_SECOND_STEP` for an account that has neither sent codes nor a passkey to take the step with, since it could not sign in again. `twoFactorEnabled` has to be `true` or `false` there. The claim itself, `twoFactorClaim`, cannot be set through the admin plugin's `updateUser` or `createUser`.
+
+  Packages: `entro-auth`
+
+- 77f7fc3: Admin `updateUser` no longer rejects a user's unchanged username as already taken when the username plugin is enabled. Giving another user the acting admin's username now returns `USERNAME_IS_ALREADY_TAKEN` instead of a database error.
+
+  Packages: `entro-auth`
+
+- f165c71: Revoked sessions are now removed from secondary storage even when a database `after` hook throws during password reset or user deletion. Before, they could stay valid until they expired.
+
+  Packages: `entro-auth`
+
+- a7e4ca2: The captcha plugin sends the visitor's own address to the provider. It sent the address the rate limit uses, which for an IPv6 visitor is their /64 network, so a provider that compares `remoteip` with the address that solved the challenge refused IPv6 visitors. IPv4 visitors are unaffected.
+
+  Packages: `entro-auth`
+
+- c410921: Protecting an endpoint with the captcha plugin now protects the older name it still answers under. `/forget-password/email-otp`, the email code plugin's earlier name for `/email-otp/request-password-reset`, mailed password codes without a token when only the current name was listed in `endpoints`.
+
+  Packages: `entro-auth`
+
+- 4e9bc37: The Captcha plugin's client side has a Turnstile widget for a page of your own. `createTurnstileWidget(element, { siteKey })` from `client/plugins` loads Cloudflare's script once, renders the widget out of sight unless the visitor has to do something, and `take()` gives a fresh token as the request's headers, asking for the next one straight away. A failure rejects with a `code` (`CAPTCHA_WIDGET_FAILED`, `CAPTCHA_WIDGET_TIMEOUT`, `CAPTCHA_WIDGET_REMOVED`) for the form to put in its own words.
+
+  Packages: `entro-auth`
+
+- c03518f: The `error` of `authClient.$fetch` is typed with the server's `code` and `message`. It was `unknown` beyond `status` and `statusText`, though the body carries both, so a caller had to name an error type to read them. A call that names its own error type keeps it.
+
+  Packages: `entro-auth`
+
+- 36fa10e: The client's JSON parser prefixes its errors and warnings with `[entro-auth]` instead of `[better-json]`.
+
+  Packages: `entro-auth`
+
+- 71f8530: Stop a password set at an unverified sign-up from being inherited by whoever later verifies the address. With `requireEmailVerification` on, a sign-up for an address that already has an unverified account now compares the two passwords: if they differ, the account's pending password is removed, so the address's owner verifies an account with no password and sets one by resetting it; if they match, nothing changes. That sign-up is also sent the verification email a new sign-up gets, where it used to get none. Before this, someone could sign up with another person's address and their own password, and that password kept working once the owner verified the address. Accounts whose address is verified are not affected, and the response is the same as before.
+
+  Packages: `entro-auth`
+
+- ec0afde: Device clients that poll `/device/token` or `/oauth2/token` too soon after their device code expires now receive `expired_token` right away. Previously they received `slow_down` and learned that the code had expired only on a later poll.
+
+  Packages: `entro-auth`
+
+- 3cbe44f: Fix `/device/code` returning a 500 on a user or device code collision with the Drizzle adapter. The collision is now retried with a new code, as with the other adapters.
+
+  Packages: `entro-auth`
+
+- e28e5b3: Every refusal of the email OTP plugin now carries a code. Eight were raised with a message alone, so a client could not tell them apart and the i18n plugin could not translate them: `SEND_VERIFICATION_NOT_IMPLEMENTED`, `INVALID_OTP_TYPE`, `OTP_IS_HASHED`, `CHANGE_EMAIL_WITH_OTP_DISABLED`, `EMAIL_IS_THE_SAME`, `CURRENT_EMAIL_OTP_REQUIRED`, `EMAIL_ALREADY_IN_USE` and `OTP_VERIFICATION_FAILED`. Their messages and statuses are unchanged, and every locale pack translates them.
+
+  Packages: `entro-auth`, `i18n`
+
+- 5c98756: `account.encryptOAuthTokens` now encrypts the ID token too. ID tokens stored before this change still read as plain text.
+
+  Packages: `entro-auth`
+
+- c37eea6: The server-issued ID token nonce endpoint, which One Tap also uses, now fails with `FAILED_TO_CREATE_VERIFICATION` when a `verification.create.before` hook keeps the nonce from being stored, instead of returning a nonce that sign-in would reject.
+
+  Packages: `entro-auth`
+
+- fb31a1d: Includes all fixes up to v1.7.19.
+
+  Packages: `entro-auth`
+
+- 116b55a: An invitation whose email cannot be sent fails and stores nothing. A `sendInvitationEmail` that threw was logged and the inviter was answered as if the email had left, with a pending invitation holding a seat that nobody could accept. `inviteMember` now answers 500 `INVITATION_EMAIL_NOT_SENT`, removes the invitation it made (a failed resend keeps the earlier one and its date) and does not run `afterCreateInvitation`. With a background task handler the request is answered before the send ends, as before.
+
+  Packages: `entro-auth`, `i18n`
+
+- 41f2d59: The JWT plugin's JWKS no longer gives a key minted for `keyPairConfigs` the curve of `keyPairConfig`. With `keyPairConfig: { alg: "EdDSA", crv: "Ed25519" }`, an RSA or ML-DSA key provisioned for a pinned `signingAlgorithm` was published with `crv: "Ed25519"`; it is now published without `crv`.
+
+  Packages: `entro-auth`
+
+- cf196d7: A token refused for its issuer or audience is logged at warn level, with the value it carries and the one the server expects. It was a debug line, so two processes given `baseURL` with and without a trailing slash refused each other's tokens with nothing in the logs. The JWT page now says that both claims are `baseURL` exactly as written.
+
+  Packages: `entro-auth`
+
+- 2c42f5c: `getJwt` drops its kept token when the client's session changes to another person or ends. A sign-in as somebody else in another tab made no request in this one, so the token went on naming the previous person until it ran out; an application had to call `forgetJwt()` itself on a session change.
+
+  Packages: `entro-auth`
+
+- a282ba7: The JWT client plugin keeps the token an application sends its own API. `authClient.getJwt()` answers the token asked from the session at `/token`, kept until shortly before it runs out (`renewBefore`, 30 seconds by default), with one request shared by calls made together. It answers `null` when nobody is signed in and throws when the server cannot be asked, so a failing server is not mistaken for being signed out. The kept token is dropped after any request of the client that changes something, and by `forgetJwt()`.
+
+  Packages: `entro-auth`
+
+- 6e8782e: `verifyJWT` again accepts a valid token when no base URL is resolved and `jwt.issuer` and `jwt.audience` are unset. It skips the issuer and audience checks and logs a warning, as documented, where jose 6.2.18 had started rejecting such tokens.
+
+  Packages: `entro-auth`
+
+- 8a56663: `listAccounts` returns the provider account in database-free mode on every server instance. Without a database the account lives in a signed cookie, and only the instance that handled the sign-in listed it; any other one, which on serverless is every later request, answered an empty list. The account comes back without its tokens, as a stored one does.
+
+  Packages: `entro-auth`
+
+- 1bca7f6: A field declared as a list of literals takes only a value from the list. `type: ["free", "paid"]` typed the field and nothing checked it, so a request could store any string in it through `/update-user` or sign-up. Such a value is now refused with 400 `VALIDATION_ERROR`; `null` and a missing value are as before. A value from a provider's `mapProfileToUser` or `getAccountFields` is held to the list too.
+
+  Packages: `entro-auth`
+
+- 07b5a5e: The declaration of an application that imports only `@entro314labs/entro-auth/minimal` no longer names types through the core package. Such an application built with `declaration: true`, but its declaration file read `import("@entro314labs/entro-auth-core").AuthContext` and three more, which a package that does not depend on the core cannot resolve: those types were `any` to whoever imported the declaration. The minimal entry now exports the core's types, so they are named through it.
+
+  Packages: `entro-auth`
+
+- b9b1290: The OpenAPI reference page shows Entro Auth's padlock mark as its favicon.
+
+  Packages: `entro-auth`
+
+- 8449373: Creating an organization runs `afterCreateOrganization` before `afterAddMember` and `afterCreateTeam`. The creator's membership, and the default team, were announced before the organization they belong to, so an application that mirrors them into its own tables had to make the organization row from the member hook. All three still run after every write, and each sees at least what it saw before.
+
+  Packages: `entro-auth`
+
+- c37eea6: With `resendStrategy: "reuse"`, an email OTP resend no longer repeats a code that was used or removed before the resend could extend its expiry. It sends a new code instead.
+
+  Packages: `entro-auth`
+
+- c37eea6: Email OTP and phone number OTP no longer send a code when a `verification.update.before` database hook blocks it from replacing an earlier code. Before, a send that overlapped an earlier one could deliver a code that was never stored, so it always failed with `INVALID_OTP`. The send now fails with `FAILED_TO_CREATE_VERIFICATION`, or returns the usual reply on endpoints that hide whether an account exists.
+
+  Packages: `entro-auth`
+
+- d1c8f6b: Sending a phone number or email OTP no longer fails with `Model "verification" not found in schema` when verification values are kept only in secondary storage. It failed with an adapter that looks a model up to choose the shape of an id; none of the adapters shipped here does, so this concerns an adapter of your own or a community one.
+
+  Packages: `entro-auth`
+
+- c37eea6: Phone number sign-in for an account with an unverified number now fails with `FAILED_TO_CREATE_VERIFICATION` when a `verification.create.before` hook keeps the credential proof from being stored. Before, it sent a verification code that could not complete the sign-in.
+
+  Packages: `entro-auth`
+
+- 9ba968e: Stop allowed requests from extending the rate-limit window on memory and database storage. Steady traffic below `max` per `window`, such as polling `/get-session` or the device flow polling `/oauth2/token`, no longer gets a 429.
+
+  Packages: `entro-auth`
+
+- 3e24f34: The package's README shows its own version and download figures on npm. The badges named an unscoped `entro-auth`, which is not this package, and the version badge led to another package's page.
+
+  Packages: `entro-auth`
+
+- 8ca5e3a: No change to the code. Released again so that every package of this version is published under the `latest` tag by the one-step release script.
+
+  Packages: `entro-auth`
+
+- 4be672d: With verification kept only in secondary storage, a flow that reserves a verification value fails with the documented error that database-backed verification storage is required. An adapter that looks a model up to choose the shape of an id answered with its own error first; none of the adapters shipped here does.
+
+  Packages: `entro-auth`
+
+- 42c936c: `/revoke-session` and `/admin/revoke-user-session` no longer report success when the session survives, such as when a `session.delete.before` hook vetoes the delete or the database read before the delete fails.
+
+  Packages: `entro-auth`
+
+- 42c936c: A session cached in `secondaryStorage` without its user no longer breaks `getSession`. The user is now read from the database, where `getSession` previously failed for every request until the cached session expired.
+
+  Packages: `entro-auth`
+
+- 70df0c7: The Solid client works with Solid 2 as well as Solid 1 (peer range `^1.0.0 || ^2.0.0`). Solid 2 no longer has `solid-js/store`, which the client's store hook imported, so the hook now keeps the value in a signal, which both versions have. The accessor returns the store's value as before; it is replaced as a whole on each change rather than reconciled field by field. Tested against Solid 2; `@tanstack/solid-start` with Solid 2 is not.
+
+  Packages: `entro-auth`
+
+- 63ccba5: Without a database, `signOut()` now returns the provider logout URL with `id_token_hint` after a server restart, reading the ID token from the account cookie when `account.storeAccountCookie` is enabled.
+
+  Packages: `entro-auth`
+
+- 46105f1: `getTestInstance` keeps the `fetchOptions` a test passes in `clientOptions`, such as default headers. It replaced them with its own fetch implementation; it now adds that to them.
+
+  Packages: `entro-auth`
+
+- a3d96ca: Leave an account's backup codes as they are when a setup is started while two-factor is already on. `twoFactor.enable` then answers without `backupCodes`: the codes are neither replaced, so a setup that is left unfinished no longer invalidates the ones the person saved, nor shown a second time. Codes that were all used are replaced with `generateBackupCodes`. An account that holds none, such as one with only sent codes, is still given codes.
+
+  Packages: `entro-auth`
+
+- bb4580d: Entro Auth warns at start-up when two-factor holds provider sign-ins to the second step, a social provider is configured, and `/link-social` is in `disabledPaths`. In that configuration an account with two-factor on can never add a provider: one that is not linked yet is refused at sign-in, and linking from the account is the only other way.
+
+  Packages: `entro-auth`
+
+- fcb5f28: A signed-in client can ask which second steps its account has set up. `GET /two-factor/list-methods` (`authClient.twoFactor.listMethods()`, `auth.api.listTwoFactorMethods`) answers `{ methods }` with the list a held sign-in already carried as `twoFactorMethods`, and an empty one while two-factor is off. Until now only a sign-in was told, so a screen that asks "is it you?" had to offer every step the application offers. `loadAccountSecurity` of the Iris package uses it: `identityWays` names the authenticator app only for an account that set one up.
+
+  Packages: `entro-auth`, `iris`
+
+- 46105f1: A provider sign-in finished through the OAuth proxy is held to the second step. The proxy completes the sign-in on its own endpoints (`/callback/:id/oauth-proxy` and the deprecated `/oauth-proxy-callback`), which the two-factor plugin's list of sign-in paths left out, so with the proxy in use an account with two-factor on was signed in by the provider alone.
+
+  Packages: `entro-auth`
+
+- abd45ee: Do not let two authenticator app setups that start at the same moment both stand. The call whose setup is not the stored one answers `SETUP_ALREADY_STARTED` (409), before two-factor is turned on. Whether two-factor is on is read from the database, not from a session that may lag behind it, wherever a setup is started, finished or discarded. While it is off a row is an unfinished setup: `enable` starts it over and does not answer `TOTP_ALREADY_ENABLED`, and `verifyTotp` does not mark a setup that was replaced meanwhile. A call that answers 409 leaves nothing of its own stored: when new backup codes are asked for while a setup is being written, the setup stands and answers without `backupCodes`. `generateBackupCodes` reads whether two-factor is on from the database as well. A setup is finished once: a row that was proved and left behind with two-factor off is not turned on again by `verifyTotp`, which answers `TOTP_NOT_ENABLED`; `enable` starts over. A setup whose row was written although the write reported a failure is taken as the call's own.
+
+  Packages: `entro-auth`
+
+- a894a9d: Discard an authenticator app setup that was never finished when two-factor is turned on with a sent code. Its backup codes, which the account's owner may never have kept, no longer pass the second step. Whether two-factor is off is read from the database, and any row left while it is off is discarded, including rows from before they recorded whether the setup was finished.
+
+  Packages: `entro-auth`
+
+- c37eea6: `update.after` database hooks no longer run when an update matches no record. Before, they ran with `null`, although their type promises the updated record, so hooks that read a field, such as the Stripe plugin's user hook, could throw.
+
+  Packages: `entro-auth`
+
+- 7c0c022: The `username` plugin now checks usernames on `/update-user` against the session the endpoint resolved, so re-sending your own username with a bearer token no longer fails as already taken. Signed-out `/update-user` calls with a taken username now return 401 like other signed-out calls.
+
+  Packages: `entro-auth`
+
+- c37eea6: `verification.update` database hooks now run when verification values are kept in secondary storage, as `verification.create` hooks already did. With `verification.storeInDatabase`, secondary storage now changes only after the database update succeeds, so an update that a hook blocks or that finds no row leaves both stores with the same value.
+
+  Packages: `entro-auth`
+
+- 248019b: `auth.api.verifyJWT` throws when the signing keys cannot be read, where it answered `{ payload: null }`. A database that was away gave the same answer as a forged token, so a service that trusted it signed everybody out on a database fault. `null` now means only that the token was checked and refused; catch the error and answer it as a failure of your own.
+
+  Packages: `entro-auth`
+
+- a299121: The `verify-totp` call that finishes a two-factor setup now answers what is true afterwards. It answered the user with `twoFactorEnabled: false` and the token of the session it had just replaced, so a client that read the answer showed two-factor as off and held a token that no longer worked. The answer now carries the updated user and the new session's token.
+
+  Packages: `entro-auth`
+
+- 46271fc: A closed waitlist lets `auth.api.findOrCreateUser` make an account. The call has no HTTP route, so it is the application's own provisioning, as an administrator's `createUser` is, and it was refused for every new address. The account stays unverified. A sign-up made through `auth.api` is still held to the invitation. The endpoint carries `operationId: "findOrCreateUser"` for a hook of your own to tell it by.
+
+  Packages: `entro-auth`
+
+- ffbdc1d: The Expo client hands back why a provider sign-in or a link was refused. When the system browser returns to the app with `error` on the address, `signIn.social` and `linkSocial` resolve with it as `error` in their data, and `errorDescription` when the server gave one. Before, the app only saw that no session came back.
+
+  Packages: `expo`
+
+- 36fa10e: An "Invalid URL" error now carries the original `TypeError` as its `cause`.
+
+  Packages: `fetch`
+
+- c6c2131: The i18n plugin lists `better-call` as a peer dependency, and the OAuth provider lists `@standard-schema/spec` as a dependency. Their type declarations name types from those packages, so without the entry a strict install could not resolve them and the affected types (the plugin's hook handler, the issues passed to `onRequestValidationError`) fell back to `any`.
+
+  Packages: `i18n`, `oauth-provider`
+
+- b2bae89: Add a Greek locale (`el`) to the built-in translations.
+
+  Packages: `i18n`
+
+- c37eea6: The locale packs translate the organization plugin's new `INVALID_ROLE_NAME` code, which makes 295 messages a language.
+
+  Packages: `i18n`
+
+- 4904de5: A translated error keeps the rest of its body. The plugin rebuilt an endpoint's refusal from its code and message alone, so anything else it carried was lost in translation. All 23 locales have the new organization refusal.
+
+  Packages: `i18n`
+
+- 0693289: The Japanese, Korean and Thai wording of the "only owner of an organization" refusal reads more naturally. The three messages added in 1.8.0-rc.8 are translated in all 23 locales; none has been reviewed by a native speaker.
+
+  Packages: `i18n`
+
+- d16b5ff: A passkey the database refuses to delete is no longer left marked where the adapter runs transactions. The removal is announced before the delete so that a late delete cannot be missed, and an error could not tell a refused delete from one still on its way, so the passkey stayed marked and no other passkey of the account could be removed. The delete now runs in a transaction of its own: a statement refused inside it is rolled back, the announcement is withdrawn and the answer is 409 `PASSKEY_NOT_REMOVED`. Without transactions, and when the commit itself fails, the answer is `PASSKEY_REMOVAL_PENDING` as before.
+
+  Packages: `i18n`, `passkey`
+
+- c98032f: Every error the SSO plugin answers to an application's own client carries a code. 37 places gave a message alone (registering, changing, reading and deleting a provider, starting a sign-in), so an application could tell one refusal from another only by its English wording. Each now has a `code` beside the same message and status: `SSO_PROVIDER_NOT_FOUND`, `SSO_PROVIDER_ACCESS_DENIED`, `SSO_PROVIDER_ALREADY_EXISTS`, `OIDC_CLIENT_SECRET_REQUIRED` and 26 more. The eleven a person using the application reads are declared in `SSO_ERROR_CODES` and translated in all 23 languages, with the three a callback sends on as `error=<code>` (`MISSING_USER_INFO`, `SSO_PROFILE_MAPPING_FAILED`, `SSO_USER_RESOLUTION_FAILED`), which a page looks up in the packs itself. The codes that name an option or a request field stay in English. A response body that was `{ message }` is now `{ code, message }`, and with the i18n plugin on the message of a declared code is the general one for that code.
+
+  Packages: `i18n`, `sso`
+
+- 921337e: The SSO plugin's errors on registering a provider and verifying a domain are translated. The nine codes it answers with as JSON there (`DOMAIN_VERIFIED`, `IDENTIFIER_TOO_LONG`, `NO_PENDING_VERIFICATION`, `DOMAIN_VERIFICATION_FAILED`, `INVALID_DOMAIN`, `SSO_PROVIDER_CHANGED`, `SSO_PROVIDER_MUTATION_REJECTED`, `SAML_SP_METADATA_ASSERTION_SIGNATURE_MISMATCH`, `SAML_INVALID_SP_METADATA`) are declared as `SSO_ERROR_CODES`, exported from `@entro314labs/entro-auth-sso`, and the i18n packs hold them in all 23 languages. No code or status changed. With the i18n plugin on, the message of these codes is the general one for the code, in English too, where a few said more (the domain that could not be verified). The codes of a rejected SAML response and of a failed user resolution stay as they were: they reach the browser as a redirect, where the application words the message.
+
+  Packages: `i18n`, `sso`
+
+- b2bae89: `loadAccountSecurity` takes `formatDevice`, which names a session from its browser and system. A session was always named in English ("Chrome on macOS"), which a translated account page could not change.
+
+  Packages: `iris`
+
+- 347e2d5: The SQLite, Bun SQLite, Node SQLite and D1 introspectors now follow Kysely 0.29's `DatabaseIntrospector`.
+  
+  - Every table they report carries `isForeign: false`.
+  - They no longer implement `getMetadata()`, which Kysely 0.29 removed. On Kysely 0.28, call `getTables()` instead.
+
+  Packages: `kysely-adapter`
+
+- b1a012b: The memory adapter starts a table that was not listed as an empty one. `memoryAdapter({})` now works: a read, count, join or delete on a table the store did not name answered `Model user not found`, so an application's tests had to build the store from the schema first. A model the schema does not have is still refused.
+
+  Packages: `memory-adapter`
+
+- 1c6fead: A client's JWK Set can now hold keys the provider cannot use, such as ML-DSA keys next to RSA keys. The provider skips them instead of rejecting the client's registration, metadata document, or `private_key_jwt` assertions. A set with no usable key, or with any private key material, is still rejected.
+
+  Packages: `oauth-provider`
+
+- f5081f4: A rotated DPoP-bound refresh token presented without a valid proof for its key now gets `invalid_dpop_proof` and no longer revokes the user's other refresh tokens for the client.
+
+  Packages: `oauth-provider`
+
+- 24966cb: Discovery metadata now lists `none` in `revocation_endpoint_auth_methods_supported` whenever the token endpoint list includes it. `/oauth2/revoke` already accepted public clients sending only their `client_id`, but clients that follow RFC 8414 read the old list and concluded they could not revoke their own tokens.
+
+  Packages: `oauth-provider`
+
+- bb8d7c4: Client ID Metadata Document clients that declare a grant the server does not offer (such as Claude's enterprise `jwt-bearer` grant) can now register. Only documents sharing no grant with the server are refused.
+
+  Packages: `oauth-provider`
+
+- 3cbe44f: Fix Client ID Metadata Document registration treating a failed insert as a registration race when the query parameters in the wrapped error message contain words such as "duplicate". The original database error is now returned.
+
+  Packages: `oauth-provider`
+
+- c37eea6: Approving a device code through the consent page no longer fails with a server error on databases that reject `null` in list columns, such as Prisma with PostgreSQL or MongoDB, when no authentication methods are recorded.
+
+  Packages: `oauth-provider`
+
+- c37eea6: ID tokens leave out the `amr` claim when no authentication methods are recorded, instead of sending an empty list on databases that store list columns as empty arrays.
+
+  Packages: `oauth-provider`
+
+- 47db8c6: Refreshing a client registered from a metadata document writes through the guarded single-row primitive. The refresh updated the client with two `where` clauses (its id and the discovery it belongs to) and read the answer to learn whether the row was still there, which `update` does not promise for more than one clause: on an adapter that answers nothing there, such as Prisma, a refresh could report "client no longer exists" for a client that had just been updated. It now uses `incrementOne`, which answers the row or `null` on every adapter.
+
+  Packages: `oauth-provider`
+
+- 3653bd6: Fix `oauthProviderClient` requests without a body failing with a 415 error on pages with a signed OAuth query. The `oauth_query` body it adds is now sent as `application/json`.
+
+  Packages: `oauth-provider`
+
+- c750fc5: OAuth client updates can now remove a logout URI. Sending `backchannel_logout_uri: null` or `frontchannel_logout_uri: null` to `/oauth2/update-client` or `adminUpdateOAuthClient` clears the URI and its `*_session_required` flag, and the client stops receiving those logout notifications. Before, `null` was rejected and a registered logout URI could only be replaced.
+
+  Packages: `oauth-provider`
+
+- 034da07: An authorization request with an empty `scope` parameter no longer stores a consent for a scope named `""`. The consent endpoint now ignores empty entries in both the requested and the accepted scopes.
+
+  Packages: `oauth-provider`
+
+- bf97152: Revoking a refresh token, or replaying a rotated one, now retries the refresh-token family teardown when a delete fails, such as when it loses a MySQL deadlock to a concurrent refresh by the same client and user. The request still fails if all three attempts fail.
+
+  Packages: `oauth-provider`
+
+- 4cb674f: An authorization request survives a provider sign-in that is held to a second step. The request rode the provider's state to the callback, but a callback that ends without a session lands on the application's own page, which cannot send the signed query with the second step, so the person finished signing in and the client never got its code. The request is now kept in a signed cookie for ten minutes when a provider callback ends without a session, and the request that does create the session continues the authorization and clears it.
+
+  Packages: `oauth-provider`
+
+- 19e30f1: A token request that races with grant revocation now returns `invalid_grant` when a retry clears a database deadlock during token cleanup. Previously, the first failed delete returned HTTP 500.
+
+  Packages: `oauth-provider`
+
+- c37eea6: A token revocation that a `verification.create.before` hook keeps from being recorded now fails with `server_error`, and `onTokenRevoked` is no longer called for it. Before, `/oauth2/revoke` answered 200 while the token kept working, and every revocation reported the event. This covers revoking a JWT access token with `revocableJwtAccessTokens`, and every grant revocation: revoking a refresh token, replaying a refresh token or an authorization code, deleting a consent, and revoking a user's tokens on password reset, which happens when `emailAndPassword.revokeSessionsOnPasswordReset` is on and `revokeGrantsOnPasswordReset` is not `false`. A refresh token or consent whose revocation fails stays in place, so the request can be retried. A replay, or a password reset that revokes tokens, still deletes the grant's stored tokens before it fails. An authorization code whose reuse record a hook vetoes is now logged, because a replay of that code cannot revoke its grant.
+
+  Packages: `oauth-provider`
+
+- ba21f31: With `oauthTokenExchange()`, a client that exchanges its own DPoP-bound access token must now prove the same key, as it does for a refresh. It sends a DPoP proof signed by that key, or its `clientAuthentication` strategy returns that key as `confirmation`. The exchanged token stays bound to that key, and a request that does not prove it fails with `invalid_dpop_proof`. Exchanges by a resource server are unchanged: the exchanged token is bound to the resource server's own proof, or is a bearer token when it sends none and none is required.
+  
+  DPoP checks on an exchange now run before `allowExchange`. A request that fails them never reaches your policy.
+
+  Packages: `oauth-provider`
+
+- c37eea6: A pushed authorization request that a `verification.create.before` hook keeps from being stored now fails with `server_error` instead of returning a `request_uri` that cannot be used. If storing it on its first visit fails, the authorization request now fails with `invalid_request_uri` right away, instead of after login and consent.
+
+  Packages: `oauth-provider`
+
+- c1c19fe: A malformed `confirmation` from a `clientAuthentication` strategy, or one passed to `issueTokens` or `resolveConfirmation`, now fails the request with `server_error` instead of issuing a token. A confirmation must have exactly one member, `jkt` or `x5t#S256`, and its value must be a non-empty string. Before, a confirmation with both members produced a token that DPoP proofs treated as DPoP-bound only, which dropped its certificate binding.
+
+  Packages: `oauth-provider`
+
+- 868ba35: When a client exchanges its own access token with `oauthTokenExchange()`, and that token is bound by a mechanism other than DPoP, such as an mTLS certificate in `cnf["x5t#S256"]`, the client's `clientAuthentication` strategy must now return the same `confirmation`. Otherwise the exchange fails with `invalid_request`. DPoP-bound tokens, and exchanges by a service in the token's audience, are unchanged.
+
+  Packages: `oauth-provider`
+
+- 4f73936: `passkey({ registration: { algorithms } })` now refuses, when the plugin is created, a list that is empty, repeats an algorithm, names one SimpleWebAuthn cannot verify, or names ML-DSA on a runtime without it, instead of storing passkeys that can never sign in. ES384 (`-35`) is accepted.
+
+  Packages: `passkey`
+
+- e503289: Read the session from the database when a passkey is deleted or renamed. A session that was revoked could still change passkeys from a browser holding a cached cookie.
+
+  Packages: `passkey`
+
+- 70df0c7: The passkey plugin moves to `@simplewebauthn/server` 14. Its transport type is now `AuthenticatorTransport` (`"ble" | "hybrid" | "internal" | "nfc" | "usb"`); a client using `@simplewebauthn/browser` should move to 14 with it.
+
+  Packages: `passkey`
+
+- a820219: Raise `tldts` to 7.6, which carries a newer public suffix list for the domain checks.
+
+  Packages: `sso`
 
 ## 1.8.0-rc.14
 
@@ -36,7 +1932,7 @@ What each release of the `@entro314labs/entro-auth*` packages changed, collected
 
   Packages: `entro-auth`
 
-- 21b2cd0: The OpenAPI reference page shows Entro Auth's padlock mark as its favicon instead of Better Auth's.
+- 21b2cd0: The OpenAPI reference page shows Entro Auth's padlock mark as its favicon.
 
   Packages: `entro-auth`
 
@@ -52,7 +1948,7 @@ What each release of the `@entro314labs/entro-auth*` packages changed, collected
 
 ### Minor Changes
 
-- 8014b8a: The Agent Auth client SDK and CLI are released with Entro Auth: `@entro314labs/entro-auth-agent` (from `@auth/agent` 0.6.2) and `@entro314labs/entro-auth-agent-cli` (from `@auth/agent-cli` 0.6.2), whose command is `entro-auth-agent`. They use no directory of providers by default, so providers are found by their URL (upstream defaulted to its own directory); their links go to `https://auth.entro314.com/docs/plugins/agent-auth`. The CLI's `ai` command installs and configures them instead of upstream's packages, and passes a directory you give it as `--directory-url`, the flag the agent CLI reads (it passed `--registry-url`, which was ignored). The SDK's `fetch` option takes any function with the standard `fetch` signature (`FetchFn`), and `directoryUrl: null` turns the directory off, as the runtime already did.
+- 8014b8a: The Agent Auth client SDK and CLI are released with Entro Auth: `@entro314labs/entro-auth-agent` and `@entro314labs/entro-auth-agent-cli`, whose command is `entro-auth-agent`. They use no directory of providers by default, so providers are found by their URL; their links go to `https://auth.entro314.com/docs/plugins/agent-auth`. The CLI's `ai` command installs and configures them, and passes a directory you give it as `--directory-url`, the flag the agent CLI reads (it passed `--registry-url`, which was ignored). The SDK's `fetch` option takes any function with the standard `fetch` signature (`FetchFn`), and `directoryUrl: null` turns the directory off, as the runtime already did.
 
   Packages: `agent`, `agent-auth`, `agent-cli`, `cli`
 
@@ -60,7 +1956,7 @@ What each release of the `@entro314labs/entro-auth*` packages changed, collected
 
   Packages: `agent-auth`, `api-key`, `capydb`, `ciba`, `cimd`, `cli`, `cloudflare`, `core`, `drizzle-adapter`, `entro-auth`, `expo`, `i18n`, `iris`, `kysely-adapter`, `mcp`, `memory-adapter`, `oauth-provider`, `opsisid`, `passkey`, `sso`, `tanstack-start`, `test-utils`
 
-- e57df15: Entro Auth no longer depends on `better-call`, `@better-fetch/fetch` or `@better-auth/utils`. They are part of this repository now: `@entro314labs/entro-auth-call` (from better-call 1.4.6) and `@entro314labs/entro-auth-fetch` (from @better-fetch/fetch 1.3.3) are released with the other packages, and the utilities are `@entro314labs/entro-auth-core/utils/<name>` (`hash`, `otp`, `hmac`, `hex`, `random`, `password`, `base64`, …). Their exports keep their names (`APIError`, `createEndpoint`, `betterFetch`, `createHash`, …).
+- e57df15: The router, the fetch client and the crypto utilities are part of this repository now: `@entro314labs/entro-auth-call` and `@entro314labs/entro-auth-fetch` are released with the other packages, and the utilities are `@entro314labs/entro-auth-core/utils/<name>` (`hash`, `otp`, `hmac`, `hex`, `random`, `password`, `base64`, …). Their exports keep their names (`APIError`, `createEndpoint`, `betterFetch`, `createHash`, …).
   
   An application that imports one of the three packages by name has to import the new one instead: `APIError` from `better-call` is a different class from the one the library throws now, so `instanceof` and type checks against it no longer match. Remove `better-call` and `@better-fetch/fetch` from your dependencies, and `resolutions`/`overrides` that pin them, once nothing imports them.
 
@@ -84,7 +1980,7 @@ What each release of the `@entro314labs/entro-auth*` packages changed, collected
 
   Packages: `call`
 
-- e57df15: Error messages, the error page and the CLI link to this fork's site, `https://auth.entro314.com`, instead of better-auth.com. The CLI's `mcp` command sets up `https://mcp.auth.entro314.com/mcp`, `login` uses `https://demo.auth.entro314.com`, and `ai` installs its agent skills from `entro314-labs/entro-auth`.
+- e57df15: Error messages, the error page and the CLI link to `https://auth.entro314.com`. The CLI's `mcp` command sets up `https://mcp.auth.entro314.com/mcp`, `login` uses `https://demo.auth.entro314.com`, and `ai` installs its agent skills from `entro314-labs/entro-auth`.
 
   Packages: `cli`, `core`, `drizzle-adapter`, `entro-auth`
 
@@ -450,7 +2346,7 @@ What each release of the `@entro314labs/entro-auth*` packages changed, collected
 
   Packages: `cli`
 
-- 72bbf12: `init` no longer ends by offering to open an onboarding page on Better Auth's hosted dashboard, a service unrelated to Entro Auth.
+- 72bbf12: `init` no longer ends by offering to open an onboarding page on a hosted dashboard unrelated to Entro Auth.
 
   Packages: `cli`
 
@@ -549,7 +2445,7 @@ What each release of the `@entro314labs/entro-auth*` packages changed, collected
 
 ### Patch Changes
 
-- 62ef843: Bring in the fixes Better Auth released in 1.7.28 and merged to its `next` branch through 2026-11-25.
+- 62ef843: Fixes to verification storage, usernames and the OAuth provider.
   
   - Email OTP and phone number keep one code per identifier, a resent code survives a wrong guess written back at the same moment, and no code is handed out when a `verification` database hook kept it from being stored. The same holds for password reset, email change, magic link, one-time token, SIWE, passkey and SSO domain-verification records.
   - Session tokens no longer appear in errors logged for a failing secondary storage.

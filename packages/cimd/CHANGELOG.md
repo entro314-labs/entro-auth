@@ -1,5 +1,39 @@
 # @better-auth/cimd
 
+## 1.8.0
+
+### Minor Changes
+
+- 2417879: Metadata documents can now carry registration fields that an OAuth provider extension declares, such as CIBA's `backchannel_token_delivery_mode`. They are stored in the client's `metadata` and validated by the extension. A refresh replaces them, so a field removed from the document is removed from the client. Other unknown members are still ignored. Setups without such an extension are unaffected.
+- b4d43de: A flood of refused `client_id` URLs can no longer use up the metadata fetch budget and make allowed clients fail with `temporarily_unavailable`. A URL that URL validation or `isMetadataDocumentUrlAllowed` refuses is now refused before the budget applies, so it always answers `invalid_client` with status 400, where it could previously answer 429 once the budget was spent. `isMetadataDocumentUrlAllowed` now runs once for each request that needs a fetch, including requests that join a fetch already in flight, and still does not run on a fresh cache hit.
+- eb4d642: `createCimdMetadataResolver` lets a runtime that builds its auth instance for each request share one metadata cache, one set of fetch limits, and in-flight fetches between those instances. Create the resolver once with the transport and the fetch and validation options, then pass it to `cimd({ metadataResolver })`: each request still saves the client with its own context, and a request waits at most 10 seconds for each fetch that another request started. Setting `fetchClientMetadataResource` or another resolver option next to `metadataResolver` is a type error and throws when the plugin is created.
+- 9442e53: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+
+### Patch Changes
+
+- 6dfa6f9: The Node metadata transport now rejects the fetch when the connection to the metadata host fails at once, for example when the server has no route to the host's address family. On some Node releases this failure previously raised an uncaught exception that ended the process.
+- 6c3a105: OpenID Connect clients can choose the algorithm that signs their ID tokens and back-channel logout tokens with `id_token_signed_response_alg`. The value must be one of the algorithms in `id_token_signing_alg_values_supported`: the JWT plugin's primary algorithm or one listed in `jwks.keyPairConfigs`. Clients that omit it keep the primary signing key. Run `npx @entro314labs/entro-auth-cli@latest migrate`, or `npx @entro314labs/entro-auth-cli@latest generate` for an ORM, to add the optional `idTokenSignedResponseAlg` column to `oauthClient`.
+- e1aa7a4: `cimd()` no longer fails when its `init()` runs more than once for the same `oauthProvider()` instance, such as when two `entroAuth()` instances share the same plugin objects. Before, the second run stopped startup with a duplicate client discovery error.
+- e1aa7a4: Setup errors and warnings about conflicting OAuth provider extensions now say which extensions are involved. For example, a duplicate grant type fails with `OAuth Provider extension "ext-a" and extension "ext-b" both register grant type "…"`. Before, the message named only the grant type.
+  
+  Extensions accept an optional `name` for these messages. Plugin authors can pass their plugin's id to `extendOAuthProvider()`:
+  
+  ```ts
+  extendOAuthProvider(ctx, { name: "my-plugin", grants: { /* ... */ } });
+  ```
+  
+  An extension without a `name` is described by its position in registration order and, when it registers one, a grant type or similar, such as `unnamed extension #2 (grant type "…")`. The CIBA, CIMD, device authorization, and token exchange extensions are named after their plugins.
+- c37eea6: Fixes to verification storage, usernames and the OAuth provider.
+  
+  - Email OTP and phone number keep one code per identifier, a resent code survives a wrong guess written back at the same moment, and no code is handed out when a `verification` database hook kept it from being stored. The same holds for password reset, email change, magic link, one-time token, SIWE, passkey and SSO domain-verification records.
+  - Session tokens no longer appear in errors logged for a failing secondary storage.
+  - Organization: a dynamic role name that is not a single role (one with a comma, for example) is refused with `INVALID_ROLE_NAME`.
+  - One Tap accepts the documented `disableSignUp` option.
+  - A function default of a field marked `input: false` is resolved even when the request sends a value for it.
+  - A unique violation is read from the driver's own code, not from the text of another driver error, and after-commit hooks work across two copies of core.
+  - SSO counts a user's providers when it enforces the registration cap.
+  - OAuth provider: a realm on the Basic challenge, `invalid_client` for a client ID with characters RFC 6749 does not allow, wrapped unique violations on resources, and overlapping JWKS and client-metadata refreshes that keep the newer result.
+
 ## 1.8.0-rc.14
 
 No changes in this release.

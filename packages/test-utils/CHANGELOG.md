@@ -1,5 +1,11 @@
 # @better-auth/test-utils
 
+## 1.8.0
+
+### Minor Changes
+
+- 9442e53: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+
 ## 1.8.0-rc.14
 
 No changes in this release.

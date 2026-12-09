@@ -1,5 +1,22 @@
 # @better-auth/expo
 
+## 1.8.0
+
+### Minor Changes
+
+- bcfb8de: The Expo client has `getBearerToken()`: the stored session as the signed token the server's `bearer` plugin takes in an `Authorization` header (also with `requireSignature`), or `null` when signed out. An app whose own API takes `Authorization` no longer has to parse the string `getCookie()` returns, know both cookie names and decode the value.
+- 38d2fa2: `signIn.social` in the Expo client reports a sign-in that was held back for two-factor: its data carries `twoFactorRedirect: true`, as a password sign-in's does, and the client keeps the cookie the second step is checked against. Before, the browser came back, nothing was stored that the app could read, and the person was left signed out with no prompt for a code.
+- 9442e53: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+- f38925b: A sign-in held back for two-factor that answers with a redirect names the steps the account can take: `twoFactorMethods=totp,otp` beside `twoFactorRedirect=true`, the same list a JSON answer carries. The Expo client's `signIn.social` passes it on as `twoFactorMethods` in its data.
+
+### Patch Changes
+
+- ffbdc1d: The Expo client hands back why a provider sign-in or a link was refused. When the system browser returns to the app with `error` on the address, `signIn.social` and `linkSocial` resolve with it as `error` in their data, and `errorDescription` when the server gave one. Before, the app only saw that no session came back.
+- Updated dependencies [36fa10e]
+- Updated dependencies [36fa10e]
+- Updated dependencies [5ee1a1b]
+  - @entro314labs/entro-auth-fetch@1.8.0
+
 ## 1.8.0-rc.14
 
 ### Patch Changes

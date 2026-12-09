@@ -1,5 +1,151 @@
 # @better-auth/mcp
 
+## 1.8.0
+
+### Minor Changes
+
+- 7ffeffb: `oauthProviderResourceClient` now defaults `verifyOptions.typ` to `at+jwt` when it checks a JWT's signature, and `requireMcpAuth` requires it during signature verification, so both reject other JWTs, such as session JWTs signed with the same keys, with `401 invalid_token` (RFC 9068 §4). Before, such a JWT passed when its signature, `iss`, and `aud` matched.
+  
+  **Breaking:** a JWT without `typ: at+jwt` that passed signature verification now fails. Tokens the OAuth provider issues already carry it. To accept another issuer's tokens in the resource client, pass that issuer's value as `verifyOptions.typ`; for `requireMcpAuth`, verify such tokens with `verifyAccessTokenRequest` from `@entro314labs/entro-auth/oauth2`, which checks `typ` only when you pass it.
+- b91d155: The OAuth provider can require server-provided DPoP nonces (RFC 9449 §8 and §9). A nonce stops a client from using DPoP proofs it signed ahead of time. Set `dpop: { nonce: { required: true } }` on `oauthProvider()` or `mcp()`. The token and UserInfo endpoints then answer a proof without a current nonce with `use_dpop_nonce` and a fresh nonce in the `DPoP-Nonce` header. Successful DPoP responses carry the next nonce. The token endpoint checks the nonce before it redeems an authorization code, device code, or refresh token, so the client's retry still succeeds. Nonces are derived from the auth secret and are not stored, so any instance that shares the secret accepts them.
+  
+  Resource servers can require nonces too. Pass `dpop: { nonce: { required: true, secret } }` to `verifyAccessTokenRequest`, answer failures with `createResourceServerChallenge`, and send the next nonce with `createDpopNonce({ secret })` from `@entro314labs/entro-auth/oauth2`. Responses the library builds with a nonce are marked `Cache-Control: no-store`; mark your own nonce-bearing responses the same way. `requireMcpAuth` and the resource client created with your auth instance default to the auth secret and the provider's nonce lifetime.
+- 59ac3db: `requireMcpAuth` without an `issuer` option now expects the OAuth provider's issuer, which follows a custom `jwt.issuer`. Before, it expected the base URL, so with a custom `jwt.issuer` it rejected every token unless you passed `issuer`. When it reads this server's records or keys in-process, the default also accepts the issuer as configured, which tokens issued by earlier versions carry. When it checks a signature against keys fetched from a URL (`jwksUrl`, or the JWT plugin's `jwks.remoteUrl` with no OAuth provider in the same process), it expects the discovery issuer alone, as RFC 9068 requires an exact match. An `issuer` you pass is still the only value accepted.
+- 249a88d: When the OAuth provider runs in the same process, `requireMcpAuth` now checks access tokens against its records instead of verifying JWT signatures alone. It accepts opaque access tokens, and it rejects an opaque token that was revoked, whose session ended, or whose client is disabled on the next request. A JWT access token is rejected once revoked only with `revocableJwtAccessTokens: true`; one whose session ended or whose client is disabled is rejected on the next request.
+  
+  The claims passed to the handler carry the `sub` the token carries. For a pairwise client's opaque token, that is its pairwise subject, as at `/oauth2/introspect`. An unrecognized token's challenge now says `error_description="token inactive"`. To keep verifying JWT signatures alone, set `jwksUrl`.
+- ff28aba: `mcp()` takes `resourceMetadata` to describe the server in its protected resource metadata document: `resource_name`, `resource_documentation`, `resource_policy_uri` and `resource_tos_uri`. The document the plugin serves had no way to carry them. The fields a client acts on (`resource`, `authorization_servers`, scopes and token rules) still come from the rest of the configuration.
+- fd9c4e3: `requireMcpAuth` passes the handler the `sub` the access token carries, as in 1.7, instead of the internal user ID that 1.8.0-beta.10 passed. For a client with `subject_type: "pairwise"`, an opaque token's `sub` is now its pairwise subject, as at `/oauth2/introspect`, and a JWT's `sub` is the pairwise subject when the provider sets `accessTokenSubject: "pairwise"`. Other tokens keep the user ID.
+  
+  **Breaking for 1.8.0-beta.10 users:** beta.10 passed the user ID even for pairwise tokens. An MCP handler that looks users up by `sub` for pairwise clients must now map the pairwise subject itself, or keep those clients on `subject_type: "public"`.
+- 9442e53: Every package now requires Node.js 24.7.0 or later on Node.js, the first release whose Web Crypto API has ML-DSA; Node.js 22 is no longer supported or tested. The CLI required 22.12. Bun, Deno and Cloudflare Workers are unaffected.
+
+### Patch Changes
+
+- Updated dependencies [de25385]
+- Updated dependencies [1c6fead]
+- Updated dependencies [ecae410]
+- Updated dependencies [25b2a26]
+- Updated dependencies [5ce42f9]
+- Updated dependencies [6c3a105]
+- Updated dependencies [f5081f4]
+- Updated dependencies [a34ad8c]
+- Updated dependencies [24966cb]
+- Updated dependencies [7ffeffb]
+- Updated dependencies [b8a1a4f]
+- Updated dependencies [2ea4915]
+- Updated dependencies [e758954]
+- Updated dependencies [20176ed]
+- Updated dependencies [4913d04]
+- Updated dependencies [82b3c47]
+- Updated dependencies [e8bec54]
+- Updated dependencies [bb8d7c4]
+- Updated dependencies [3cbe44f]
+- Updated dependencies [f3e2877]
+- Updated dependencies [f3e2877]
+- Updated dependencies [d55aaa4]
+- Updated dependencies [39235e1]
+- Updated dependencies [c6c2131]
+- Updated dependencies [034da07]
+- Updated dependencies [c37eea6]
+- Updated dependencies [296133c]
+- Updated dependencies [be51a39]
+- Updated dependencies [7219b6b]
+- Updated dependencies [2124c93]
+- Updated dependencies [f85e180]
+- Updated dependencies [b91d155]
+- Updated dependencies [c37eea6]
+- Updated dependencies [1bdad2f]
+- Updated dependencies [92ec221]
+- Updated dependencies [ef8cf42]
+- Updated dependencies [0fd3417]
+- Updated dependencies [20176ed]
+- Updated dependencies [47db8c6]
+- Updated dependencies [9442e53]
+- Updated dependencies [77d3d68]
+- Updated dependencies [5c0d511]
+- Updated dependencies [08dba6c]
+- Updated dependencies [3653bd6]
+- Updated dependencies [3474817]
+- Updated dependencies [5833a83]
+- Updated dependencies [5a70b57]
+- Updated dependencies [7db5d57]
+- Updated dependencies [cd404a0]
+- Updated dependencies [d400387]
+- Updated dependencies [8c353a9]
+- Updated dependencies [728ca38]
+- Updated dependencies [53d1bce]
+- Updated dependencies [f1f3756]
+- Updated dependencies [0ec5476]
+- Updated dependencies [4dcff54]
+- Updated dependencies [0a0101b]
+- Updated dependencies [ed71a21]
+- Updated dependencies [9cb5cd0]
+- Updated dependencies [597cb4e]
+- Updated dependencies [c750fc5]
+- Updated dependencies [2417879]
+- Updated dependencies [bca6570]
+- Updated dependencies [78a6840]
+- Updated dependencies [c0be1c1]
+- Updated dependencies [c0be1c1]
+- Updated dependencies [034da07]
+- Updated dependencies [dd55cd5]
+- Updated dependencies [e65ee9e]
+- Updated dependencies [e1aa7a4]
+- Updated dependencies [bf97152]
+- Updated dependencies [c750fc5]
+- Updated dependencies [4cb674f]
+- Updated dependencies [034da07]
+- Updated dependencies [2b50aa7]
+- Updated dependencies [558f5b4]
+- Updated dependencies [b6e1383]
+- Updated dependencies [9cb5cd0]
+- Updated dependencies [21a4a27]
+- Updated dependencies [9bf21d1]
+- Updated dependencies [e030f98]
+- Updated dependencies [aa33128]
+- Updated dependencies [d268e42]
+- Updated dependencies [3d9db7a]
+- Updated dependencies [d703d4f]
+- Updated dependencies [59ac3db]
+- Updated dependencies [638524c]
+- Updated dependencies [2b50aa7]
+- Updated dependencies [0a0101b]
+- Updated dependencies [dcc9d6f]
+- Updated dependencies [4b52db2]
+- Updated dependencies [19e30f1]
+- Updated dependencies [c37eea6]
+- Updated dependencies [9f53222]
+- Updated dependencies [d2ce298]
+- Updated dependencies [ba21f31]
+- Updated dependencies [c7c8331]
+- Updated dependencies [0d4609f]
+- Updated dependencies [08dba6c]
+- Updated dependencies [f9339b6]
+- Updated dependencies [23ad504]
+- Updated dependencies [d703d4f]
+- Updated dependencies [d3a3624]
+- Updated dependencies [20176ed]
+- Updated dependencies [6e5a88e]
+- Updated dependencies [c37eea6]
+- Updated dependencies [4df74f1]
+- Updated dependencies [2e65ae2]
+- Updated dependencies [670b682]
+- Updated dependencies [4cf8fa4]
+- Updated dependencies [4b21a39]
+- Updated dependencies [10243fd]
+- Updated dependencies [9c5d7c2]
+- Updated dependencies [9c5d7c2]
+- Updated dependencies [de9fb2b]
+- Updated dependencies [c1c19fe]
+- Updated dependencies [868ba35]
+- Updated dependencies [fc81d8e]
+- Updated dependencies [a503a34]
+- Updated dependencies [4913d04]
+- Updated dependencies [c37eea6]
+- Updated dependencies [e1fb9ff]
+  - @entro314labs/entro-auth-oauth-provider@1.8.0
+
 ## 1.8.0-rc.14
 
 ### Patch Changes
