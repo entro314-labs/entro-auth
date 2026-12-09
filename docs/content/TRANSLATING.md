@@ -287,6 +287,62 @@ permission names) stay in English, because the provider's own UI is in English.
 Error-code pages keep the error code as their title (`state_mismatch`); the error messages quoted on them
 ("verification not found") stay in English, since they are the strings readers search for in their logs.
 
+### Terms from the plugin pages (magic link to waitlist, OAuth provider, SSO)
+
+OAuth provider, SSO, two-factor, passkey, organization and the smaller plugins. Where the blocks above give two
+variants, these pages use the one the translated pages already use most: Greek `αξιόπιστα origins`,
+`σύνδεση λογαριασμών`, `συγκατάθεση`, `κεφαλίδα`; Polish `zaufane originy`, `refresh token` / `ID token` (EN),
+`dane uwierzytelniające`.
+
+| English                            | Greek (el)                                             | Polish (pl)                                                   |
+| ---------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------- |
+| authorization server               | διακομιστής εξουσιοδότησης                             | serwer autoryzacji                                            |
+| resource server                    | διακομιστής πόρων (resource server)                    | serwer zasobów (resource server)                              |
+| authorization code                 | authorization code (EN)                                | kod autoryzacji (authorization code)                          |
+| grant type                         | grant type (EN), ο grant type                          | typ grantu (grant type)                                       |
+| consent / consent page             | συγκατάθεση / σελίδα συγκατάθεσης                      | zgoda / strona zgody                                          |
+| public / confidential client       | δημόσιος / εμπιστευτικός client                        | klient publiczny / poufny                                     |
+| dynamic client registration        | δυναμική εγγραφή clients (dynamic client registration) | dynamiczna rejestracja klientów (dynamic client registration) |
+| opaque token                       | αδιαφανές token (opaque)                               | token nieprzezroczysty (opaque)                               |
+| token introspection                | token introspection (EN)                               | introspekcja tokenu (introspection)                           |
+| discovery / metadata               | discovery (EN) / μεταδεδομένα                          | discovery (EN) / metadane                                     |
+| signing key / key rotation         | κλειδί υπογραφής / εναλλαγή κλειδιών                   | klucz podpisujący / rotacja kluczy                            |
+| signature / certificate            | υπογραφή / πιστοποιητικό                               | podpis / certyfikat                                           |
+| nonce / state (OAuth)              | nonce / state (EN)                                     | nonce / state (EN)                                            |
+| assertion (SAML, client assertion) | assertion (EN)                                         | asercja (assertion)                                           |
+| service provider (SAML)            | πάροχος υπηρεσιών (SP)                                 | dostawca usług (SP)                                           |
+| IdP-initiated / SP-initiated       | IdP-initiated / SP-initiated (EN)                      | IdP-initiated / SP-initiated (EN)                             |
+| attribute mapping                  | αντιστοίχιση attributes (attribute mapping)            | mapowanie atrybutów                                           |
+| domain / domain verification       | domain (EN), το domain / επαλήθευση domain             | domena / weryfikacja domeny                                   |
+| DNS record                         | εγγραφή DNS                                            | rekord DNS                                                    |
+| relying party (WebAuthn)           | relying party (EN)                                     | strona ufająca (relying party)                                |
+| attestation                        | attestation (EN)                                       | atestacja (attestation)                                       |
+| authenticator / authenticator app  | authenticator (EN) / εφαρμογή authenticator            | uwierzytelniacz (authenticator) / aplikacja uwierzytelniająca |
+| backup codes                       | εφεδρικοί κωδικοί (backup codes)                       | kody zapasowe (backup codes)                                  |
+| trusted device                     | αξιόπιστη συσκευή                                      | zaufane urządzenie                                            |
+| active organization / active team  | ενεργός οργανισμός / ενεργή ομάδα                      | aktywna organizacja / aktywny zespół                          |
+| owner / admin (roles)              | κάτοχος / διαχειριστής                                 | właściciel / administrator                                    |
+| access control                     | έλεγχος πρόσβασης                                      | kontrola dostępu                                              |
+| wallet (crypto)                    | πορτοφόλι (wallet)                                     | portfel (wallet)                                              |
+| webhook                            | webhook (EN), πληθ. τα webhooks                        | webhook, lm. webhooki                                         |
+| checkout / customer portal         | checkout (EN) / πύλη πελάτη (customer portal)          | checkout / portal klienta                                     |
+| subscription / usage-based billing | συνδρομή / χρέωση βάσει χρήσης                         | subskrypcja / rozliczanie na podstawie użycia                 |
+| waitlist                           | λίστα αναμονής                                         | lista oczekujących                                            |
+| phone number                       | αριθμός τηλεφώνου                                      | numer telefonu                                                |
+| one-time token                     | token μίας χρήσης                                      | jednorazowy token                                             |
+| tool (MCP)                         | εργαλείο                                               | narzędzie                                                     |
+| AI agent                           | AI agent (EN), ο agent                                 | agent AI                                                      |
+| retry / delivery (events)          | επανάληψη / παράδοση                                   | ponowienie / dostarczenie                                     |
+| test utilities / fixture           | βοηθητικά εργαλεία δοκιμών / fixture (EN)              | narzędzia testowe / fixture                                   |
+| sign-in flow                       | ροή σύνδεσης                                           | przepływ logowania                                            |
+| peer dependency                    | peer dependency (EN)                                   | zależność peer                                                |
+| Install the plugin (heading)       | Εγκατάσταση του plugin                                 | Zainstaluj wtyczkę                                            |
+| Add the plugin to your auth config | Προσθήκη του plugin στη ρύθμιση ελέγχου ταυτότητας     | Dodaj wtyczkę do konfiguracji auth                            |
+| Add the client plugin              | Προσθήκη του plugin στον client                        | Dodaj wtyczkę klienta                                         |
+| Migrate the database               | Εκτέλεση των migrations                                | Przeprowadź migrację bazy danych                              |
+| Configuration Options / Endpoints  | Επιλογές ρύθμισης / Endpoints                          | Opcje konfiguracji / Endpointy                                |
+| Reference (page title)             | Αναφορά                                                | Dokumentacja referencyjna                                     |
+
 ## Checks before committing
 
 From `docs/`:
