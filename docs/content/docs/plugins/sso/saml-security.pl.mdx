@@ -1,0 +1,150 @@
+---
+icon: pluginsSSOSAMLSecurity
+sidebarTitle: "Bezpieczeństwo SAML"
+title: Walidacja odpowiedzi SAML
+description: Jak Entro Auth waliduje odpowiedzi SAML i które sprawdzenia możesz dostroić.
+---
+
+Endpoint ACS, `{baseURL}/sso/saml2/sp/acs/{providerId}`, wykonuje te sprawdzenia na każdej odpowiedzi SAML, zanim kogokolwiek zaloguje:
+
+1. **Limit rozmiaru**: zakodowana odpowiedź musi mieścić się w `maxResponseSize`.
+2. **Jedna asercja**: odpowiedź musi zawierać dokładnie jedną asercję (assertion).
+3. **Podpis**: podpis odpowiedzi lub asercji musi przejść weryfikację z certyfikatem IdP. Gdy dostawca ustawia `wantAssertionsSigned`, asercja musi mieć także własny podpis ([Metadata §2.4.4](https://docs.oasis-open.org/security/saml/v2.0/saml-metadata-2.0-os.pdf)).
+4. **Algorytmy**: algorytmy użyte w odpowiedzi muszą być dozwolone.
+5. **Znaczniki czasu**: bieżący czas musi mieścić się między `NotBefore` a `NotOnOrAfter`.
+6. **Odbiorca (audience), adresat (recipient) i miejsce docelowe (destination)**: odpowiedź musi być zaadresowana do tego dostawcy usług i jego adresu URL ACS ([Profiles §4.1.4.2](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)).
+7. **InResponseTo**: odpowiedź musi odpowiadać na AuthnRequest wysłany przez ten serwer, chyba że SSO IdP-initiated jest dozwolone albo `enableInResponseToValidation` ma wartość `false`.
+8. **Powtórzenie (replay)**: ID asercji nie mogło zostać wcześniej użyte.
+
+Nieudane sprawdzenie przekierowuje do [adresu URL błędu](/docs/plugins/sso/saml#acs-and-callback-urls) z `error` ustawionym na kod błędu zapisany małymi literami (`saml_error`, gdy błąd nie ma kodu) i `error_description` ustawionym na komunikat. Każda opcja znajduje się pod `saml` w opcjach wtyczki i jest wymieniona w [dokumentacji referencyjnej](/docs/plugins/sso/reference#saml).
+
+## Walidacja InResponseTo \[#inresponseto-validation]
+
+Walidacja InResponseTo powstrzymuje wstrzyknięte niezamówione odpowiedzi, powtórnie przesłane odpowiedzi (replay) i odpowiedzi podmienione z innego dostawcy. Jest domyślnie włączona. Przy `allowIdpInitiated: true` nadal sprawdza każdą odpowiedź zawierającą `InResponseTo`, ale akceptuje odpowiedzi bez niego. Entro Auth przechowuje ID każdego AuthnRequest jako wartość weryfikacyjną przez `requestTTL` (domyślnie 5 minut), a pasująca odpowiedź zużywa ją jednorazowo ([SAML Core §3.2.2](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)). Wartości weryfikacyjne są przechowywane w pamięci pomocniczej (secondary storage), jeśli ją skonfigurujesz, a w przeciwnym razie w bazie danych, więc walidacja działa na wielu instancjach. Ochrona przed powtórzeniem zawsze wymaga bazy danych. Zobacz [Ochrona przed powtórzeniem asercji](#assertion-replay-protection).
+
+Odpowiedź bez `InResponseTo` jest typu IdP-initiated i Entro Auth ją odrzuca, dopóki nie włączysz [SSO IdP-initiated](/docs/plugins/sso/saml#idp-initiated-sso). Aby akceptować logowanie IdP-initiated, pozostaw walidację włączoną i ustaw `allowIdpInitiated: true`.
+
+Nie ustawiaj w tym celu `enableInResponseToValidation: false`. Ta opcja wyłącza korelację dla wszystkich dostawców SAML:
+
+* Niezamówione odpowiedzi są akceptowane nawet wtedy, gdy `allowIdpInitiated` ma wartość `false`.
+* Akceptowane są odpowiedzi powołujące się na nieznane, wygasłe lub już użyte ID żądania.
+* Pomijane jest sprawdzenie, czy odpowiedź należy do dostawcy, który rozpoczął logowanie.
+
+Aby dać użytkownikom więcej czasu na stronie logowania IdP, zwiększ `requestTTL`:
+
+```ts title="auth.ts"
+sso({
+  saml: {
+    requestTTL: 10 * 60 * 1000, // 10 minutes, in milliseconds // [!code highlight]
+  },
+})
+```
+
+| `error`                 | `error_description`                         | Przyczyna                                                                                               | Rozwiązanie                                                                                                                                                             |
+| ----------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_saml_response` | `Unknown or expired request ID`             | Odpowiedź powołuje się na nieznane lub już użyte ID żądania albo żądanie jest starsze niż `requestTTL`. | Poproś użytkownika, aby ponownie rozpoczął logowanie w twojej aplikacji. Jeśli użytkownicy często potrzebują w IdP więcej czasu niż `requestTTL`, zwiększ `requestTTL`. |
+| `invalid_saml_response` | `Provider mismatch`                         | Odpowiedź trafiła do ACS innego dostawcy niż ten, który rozpoczął logowanie.                            | Skonfiguruj IdP tak, aby wysyłał odpowiedź na adres URL ACS dostawcy, który rozpoczął logowanie.                                                                        |
+| `unsolicited_response`  | `IdP-initiated SSO not allowed`             | Odpowiedź nie ma `InResponseTo`, a `allowIdpInitiated` ma wartość `false`.                              | Poproś użytkownika, aby rozpoczął logowanie w twojej aplikacji, albo ustaw `allowIdpInitiated: true`.                                                                   |
+| `invalid_state`         | `SSO provider reference missing or invalid` | Zapisane żądanie nie ma prawidłowego odwołania do dostawcy.                                             | Poproś użytkownika, aby ponownie rozpoczął logowanie w twojej aplikacji.                                                                                                |
+
+## Ochrona przed powtórzeniem asercji \[#assertion-replay-protection]
+
+Ochrona przed powtórzeniem (replay) uniemożliwia atakującemu ponowne przesłanie przechwyconej asercji. Jest **zawsze włączona** ([Profiles §4.1.4.5](https://docs.oasis-open.org/security/saml/v2.0/saml-profiles-2.0-os.pdf)). ID każdej asercji jest rezerwowane do `NotOnOrAfter` powiększonego o `clockSkew`.
+
+<Callout type="warn">
+  Rezerwacja wymaga magazynu weryfikacji opartego na bazie danych. Przy skonfigurowanym `secondaryStorage` ustaw [`verification.storeInDatabase: true`](/docs/reference/options#verification), w przeciwnym razie każde logowanie SAML zakończy się błędem na tym etapie.
+</Callout>
+
+| `error`           | `error_description`                    | Przyczyna                     | Rozwiązanie                                                              |
+| ----------------- | -------------------------------------- | ----------------------------- | ------------------------------------------------------------------------ |
+| `replay_detected` | `SAML assertion has already been used` | ID asercji zostało już użyte. | Poproś użytkownika, aby ponownie rozpoczął logowanie w twojej aplikacji. |
+
+## Walidacja znaczników czasu \[#timestamp-validation]
+
+Walidacja znaczników czasu powstrzymuje asercje wygasłe i asercje z datą w przyszłości. Odrzuca odpowiedź, gdy bieżący czas jest wcześniejszy niż `NotBefore` pomniejszone o `clockSkew` albo późniejszy niż `NotOnOrAfter` powiększone o `clockSkew`. `clockSkew` dopuszcza niewielkie różnice czasu między twoim serwerem a IdP i domyślnie wynosi 5 minut.
+
+Ustaw `requireTimestamps: true`, chyba że IdP, z którego korzystasz, nie wysyła ani `NotBefore`, ani `NotOnOrAfter`. [SAML2Int](https://kantarainitiative.github.io/SAMLprofiles/saml2int.html) ich wymaga, choć [SAML Core §2.5.1](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf) czyni je opcjonalnymi.
+
+Przy wartości domyślnej, `false`, Entro Auth akceptuje asercję bez żadnego z tych warunków i zapisuje ostrzeżenie w logach.
+
+```ts title="auth.ts"
+sso({
+  saml: {
+    clockSkew: 60_000, // 1 minute, in milliseconds // [!code highlight]
+    requireTimestamps: true, // [!code highlight]
+  },
+})
+```
+
+| `error`      | `error_description`                                    | Przyczyna                                                                    | Rozwiązanie                                                                                                         |
+| ------------ | ------------------------------------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `saml_error` | `SAML assertion is not yet valid`                      | Bieżący czas jest wcześniejszy niż `NotBefore` pomniejszone o `clockSkew`.   | Jeśli zegary twojego serwera i IdP się różnią, zsynchronizuj je albo zwiększ `clockSkew` tak, aby pokrywał różnicę. |
+| `saml_error` | `SAML assertion has expired`                           | Bieżący czas jest późniejszy niż `NotOnOrAfter` powiększone o `clockSkew`.   | Jeśli zegary twojego serwera i IdP się różnią, zsynchronizuj je albo zwiększ `clockSkew` tak, aby pokrywał różnicę. |
+| `saml_error` | `SAML assertion missing required timestamp conditions` | `requireTimestamps` jest włączone, a asercja nie ma żadnego z tych warunków. | Skonfiguruj IdP tak, aby wysyłał `NotOnOrAfter`.                                                                    |
+
+## Walidacja algorytmów \[#algorithm-validation]
+
+Walidacja algorytmów wykrywa słabe algorytmy, takie jak RSA-SHA1, i może je odrzucać. Odrzuca też nieznane algorytmy podpisu i skrótu (digest). Rejestracja i aktualizacje dostawcy sprawdzają `signatureAlgorithm` i `digestAlgorithm` w konfiguracji, a odrzucona wartość kończy żądanie błędem 400.
+
+Skonfiguruj każdego IdP tak, aby podpisywał algorytmem RSA-SHA256 lub silniejszym, a jeśli szyfruje asercje, aby używał RSA-OAEP i AES-GCM.
+
+| Rodzaj             | Akceptowane                             | Przestarzałe |
+| ------------------ | --------------------------------------- | ------------ |
+| Podpis             | RSA i ECDSA z SHA-256, SHA-384, SHA-512 | RSA-SHA1     |
+| Skrót (digest)     | SHA-256, SHA-384, SHA-512               | SHA-1        |
+| Szyfrowanie klucza | RSA-OAEP                                | RSA 1.5      |
+| Szyfrowanie danych | AES-CBC, AES-GCM                        | 3DES         |
+
+Aby określić, co się dzieje, gdy pojawi się przestarzały algorytm, ustaw `algorithms.onDeprecated`:
+
+* `"warn"` (domyślnie): zapisz ostrzeżenie w logach i kontynuuj.
+* `"reject"`: zakończ żądanie błędem.
+* `"allow"`: kontynuuj bez ostrzeżenia.
+
+W środowisku produkcyjnym ustaw `onDeprecated: "reject"`, gdy twoi IdP będą używać wyłącznie akceptowanych algorytmów z tabeli powyżej.
+
+Aby akceptować tylko określone algorytmy, ustaw `allowedSignatureAlgorithms`, `allowedDigestAlgorithms`, `allowedKeyEncryptionAlgorithms` lub `allowedDataEncryptionAlgorithms` na listę URI algorytmów. Te URI zawierają stałe `SignatureAlgorithm`, `DigestAlgorithm`, `KeyEncryptionAlgorithm` i `DataEncryptionAlgorithm` eksportowane z `@entro314labs/entro-auth-sso`.
+
+```ts title="auth.ts"
+import { sso, SignatureAlgorithm } from "@entro314labs/entro-auth-sso";
+
+sso({
+  saml: {
+    algorithms: {
+      onDeprecated: "reject", // [!code highlight]
+      allowedSignatureAlgorithms: [SignatureAlgorithm.RSA_SHA256], // [!code highlight]
+    },
+  },
+})
+```
+
+<Callout type="warn">
+  Lista dozwolonych zastępuje dla swojego rodzaju sprawdzenia algorytmów przestarzałych i nieznanych. Przestarzały URI, który umieścisz na liście, jest akceptowany bez ostrzeżenia.
+</Callout>
+
+| Kod                                | Przyczyna                                                                                                             | Rozwiązanie                                                                                                           |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `SAML_UNKNOWN_ALGORITHM`           | Nie ustawiono listy dozwolonych, a algorytm podpisu lub skrótu nie występuje w żadnej z kolumn.                       | Użyj akceptowanego algorytmu w IdP lub w konfiguracji dostawcy albo dodaj jego URI do odpowiedniej listy dozwolonych. |
+| `SAML_ALGORITHM_NOT_ALLOWED`       | Algorytmu nie ma na liście dozwolonych dla jego rodzaju.                                                              | Dodaj jego URI do listy dozwolonych albo użyj algorytmu z listy w IdP lub w konfiguracji dostawcy.                    |
+| `SAML_DEPRECATED_ALGORITHM`        | W ACS `onDeprecated` ma wartość `"reject"`, a odpowiedź używa przestarzałego algorytmu.                               | Skonfiguruj IdP tak, aby używał akceptowanego algorytmu.                                                              |
+| `SAML_DEPRECATED_CONFIG_ALGORITHM` | Przy rejestracji lub aktualizacji `onDeprecated` ma wartość `"reject"`, a konfiguracja ustawia przestarzały algorytm. | Ustaw `signatureAlgorithm` lub `digestAlgorithm` na akceptowaną wartość.                                              |
+
+## Limity rozmiaru \[#size-limits]
+
+`maxResponseSize` ogranicza rozmiar odpowiedzi SAML (domyślnie 256 KB). `maxMetadataSize` ogranicza rozmiar metadanych IdP i SP (domyślnie 100 KB); ten limit egzekwują rejestracja i aktualizacje dostawcy.
+
+Aby akceptować IdP, które wysyłają duże claimy grup, zwiększ limit odpowiedzi:
+
+```ts title="auth.ts"
+sso({
+  saml: {
+    maxResponseSize: 512 * 1024, // 512 KB, in bytes // [!code highlight]
+  },
+})
+```
+
+Te limity działają dopiero po tym, jak twoja aplikacja odczyta treść żądania. Aby odrzucać zbyt duże żądania, zanim dotrą do aplikacji, ogranicz rozmiar treści żądania na reverse proxy lub load balancerze.
+
+| `error`      | `error_description`                                      | Przyczyna                                                                              | Rozwiązanie                                                                      |
+| ------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `saml_error` | `SAML response exceeds maximum allowed size ({n} bytes)` | Zakodowana odpowiedź jest większa niż `maxResponseSize`, którego wartość podaje `{n}`. | Zwiększ `maxResponseSize` albo skonfiguruj IdP tak, aby wysyłał mniej atrybutów. |

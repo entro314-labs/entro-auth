@@ -1,0 +1,140 @@
+---
+icon: pluginsSSODomainVerification
+sidebarTitle: "Weryfikacja domeny"
+title: Weryfikacja domen SSO
+description: Udowodnij własność domen e-mail dostawcy rekordem DNS TXT, zanim użytkownicy będą mogli się przez niego logować.
+---
+
+## Włącz weryfikację domeny \[#enable-domain-verification]
+
+Aby wymagać dowodu własności domeny, ustaw `domainVerification.enabled`. Bez tej opcji dostawca może logować użytkowników z każdej domeny, którą poda osoba rejestrująca, nawet jeśli ta osoba nie jest jej właścicielem. Z tą opcją każdy nowy dostawca zaczyna jako niezweryfikowany, a logowanie przez niego zwraca `401` z komunikatem „Provider domain has not been verified”, dopóki jego domeny nie zostaną zweryfikowane. Zweryfikowana domena pozwala też SSO łączyć istniejących użytkowników, których adres e-mail do niej pasuje, i włącza [przypisywanie do organizacji](/docs/plugins/sso/provisioning#organization-provisioning) na podstawie domeny. Dostawcy skonfigurowani w `defaultSSO` są traktowani jako zweryfikowani.
+
+Gdy weryfikacja domeny jest wyłączona, Entro Auth nigdy nie tworzy członkostw w organizacjach na podstawie zgodności domeny e-mail. Dostawcy powiązani z organizacją nadal aprowizują członków, a `signIn.sso` nadal znajduje dostawców po adresie e-mail lub domenie.
+
+Włącz opcję na serwerze i w kliencie. W kliencie dodaje ona endpointy weryfikacji do typów.
+
+<Tabs items={["server", "client"]}>
+  <Tab value="server">
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { sso } from "@entro314labs/entro-auth-sso";
+
+    export const auth = entroAuth({
+      plugins: [
+        sso({
+          domainVerification: { enabled: true }, // [!code highlight]
+        }),
+      ],
+    });
+    ```
+  </Tab>
+
+  <Tab value="client">
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { ssoClient } from "@entro314labs/entro-auth-sso/client";
+
+    export const authClient = createAuthClient({
+      plugins: [
+        ssoClient({
+          domainVerification: { enabled: true }, // [!code highlight]
+        }),
+      ],
+    });
+    ```
+  </Tab>
+</Tabs>
+
+Opcja dodaje pole `domainVerified` do tabeli `ssoProvider`, więc ponownie przeprowadź migrację bazy danych.
+
+<Tabs items={["migrate", "generate"]}>
+  <Tab value="migrate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli migrate
+    ```
+  </Tab>
+
+  <Tab value="generate">
+    ```package-install
+    npx @entro314labs/entro-auth-cli generate
+    ```
+  </Tab>
+</Tabs>
+
+Aby dodać pola ręcznie, zobacz sekcję [Schemat](/docs/plugins/sso/reference#schema).
+
+<Callout type="warn">
+  Weryfikacja rozwiązuje nazwy DNS przez `node:dns/promises`. W środowiskach uruchomieniowych bez tego modułu `verify-domain` kończy się błędem `DOMAIN_VERIFICATION_FAILED`.
+</Callout>
+
+## Zweryfikuj swoją domenę \[#verify-your-domain]
+
+<Steps>
+  <Step>
+    ### Pobierz token weryfikacyjny \[#get-the-verification-token]
+
+    Odpowiedź na rejestrację zawiera `domainVerificationToken`. Jeśli już go nie masz albo wygasł, wywołaj [request-domain-verification](#request-a-verification-token).
+  </Step>
+
+  <Step>
+    ### Opublikuj rekord TXT \[#publish-a-txt-record]
+
+    Dodaj rekord `TXT` pod nazwą `_{tokenPrefix}-{providerId}.{domain}`. Podkreślnik na początku oznacza nazwę jako liść atrybutu (attribute leaf), zgodnie z opisem w [RFC 8552](https://datatracker.ietf.org/doc/html/rfc8552). Domyślny `tokenPrefix` to `entro-auth-token`. Na przykład dostawca `acme` w domenie `example.com` potrzebuje rekordu pod nazwą `_entro-auth-token-acme.example.com`. Jako wartość rekordu ustaw token albo `{label}={token}`, gdzie `{label}` to `_{tokenPrefix}-{providerId}`.
+
+    Jeśli dostawca ma `domain: "example.com,example.org"`, dodaj rekord w obu domenach. Etykieta może mieć najwyżej 63 znaki, więc `tokenPrefix` i ID dostawcy powinny być krótkie.
+  </Step>
+
+  <Step>
+    ### Prześlij weryfikację \[#submit-verification]
+
+    Gdy rekord się rozpropaguje, wywołaj `verify-domain`.
+  </Step>
+</Steps>
+
+<APIMethod path="/sso/verify-domain" method="POST" requireSession>
+  ```ts
+  type verifyDomain = {
+    /**
+     * The ID of the provider to verify.
+     */
+    providerId: string = "acme"
+  }
+  ```
+</APIMethod>
+
+Wywołanie zwraca `204` i oznacza dostawcę jako zweryfikowanego tylko wtedy, gdy każda z wymienionych domen odpowiada tym rekordem. Logowanie przez dostawcę przestaje wtedy zwracać `401` z powodu niezweryfikowanej domeny. Nie musisz ponownie wywoływać `verify-domain`, chyba że zmieni się `domain` dostawcy.
+
+Jeśli dostawca zmieni się w trakcie sprawdzania, `verify-domain` zwraca `409` z `SSO_PROVIDER_CHANGED`:
+
+* Jeśli zmieniły się jego domeny, wczytaj dostawcę ponownie i spróbuj jeszcze raz.
+* Jeśli został usunięty, nie ma już czego weryfikować.
+
+## Poproś o token weryfikacyjny \[#request-a-verification-token]
+
+<APIMethod path="/sso/request-domain-verification" method="POST" requireSession>
+  ```ts
+  type requestDomainVerification = {
+    /**
+     * The ID of the provider to issue a token for.
+     */
+    providerId: string = "acme"
+  }
+  ```
+</APIMethod>
+
+Endpoint zwraca bieżący `domainVerificationToken`, dopóki ten token jest ważny. Gdy ważnego tokenu nie ma, wystawia nowy. Po każdym nowym tokenie zaktualizuj rekord TXT. Tokeny są ważne przez tydzień.
+
+Zmiana `domain` przez [`update-provider`](/docs/plugins/sso#manage-providers) resetuje `domainVerified`. Logowanie przez dostawcę zwraca wtedy `401`, dopóki nie zweryfikujesz go ponownie.
+
+## Błędy \[#errors]
+
+Oba endpointy wymagają dostępu do dostawcy: zalogowany użytkownik musi być jego właścicielem albo właścicielem lub administratorem jego organizacji. Bez tego dostępu zwracają `403`, a `404`, gdy dostawca nie istnieje.
+
+| Kod                          | Status | Przyczyna                                                                            | Rozwiązanie                                                                                                                                                                               |
+| ---------------------------- | ------ | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DOMAIN_VERIFIED`            | 409    | Dostawca jest już zweryfikowany.                                                     | Nic nie trzeba robić.                                                                                                                                                                     |
+| `NO_PENDING_VERIFICATION`    | 404    | Dostawca nie ma niewygasłego tokenu.                                                 | Poproś o nowy token i zaktualizuj nim rekord TXT.                                                                                                                                         |
+| `IDENTIFIER_TOO_LONG`        | 400    | `_{tokenPrefix}-{providerId}` ma więcej niż 63 znaki.                                | Ustaw krótszy `tokenPrefix` albo zarejestruj dostawcę z krótszym ID. Następnie poproś o token dla nowej etykiety i opublikuj rekord pod nią.                                              |
+| `INVALID_DOMAIN`             | 400    | Jeden z wpisów w wartości `domain` dostawcy nie jest prawidłową domeną.              | Popraw wartość `domain` przez `update-provider`.                                                                                                                                          |
+| `DOMAIN_VERIFICATION_FAILED` | 502    | Domena nie ma pasującego rekordu TXT. Zwraca `500`, gdy `node:dns` jest niedostępny. | Przy `502` sprawdź nazwę i wartość rekordu w każdej domenie, poczekaj na propagację DNS i spróbuj ponownie. Przy `500` uruchom serwer w środowisku, które udostępnia `node:dns/promises`. |
+| `SSO_PROVIDER_CHANGED`       | 409    | Podczas weryfikacji zmieniły się domeny albo dostawca został usunięty.               | Wczytaj dostawcę ponownie i spróbuj jeszcze raz, jeśli nadal istnieje.                                                                                                                    |

@@ -1,0 +1,169 @@
+---
+icon: pluginsSSOOIDC
+sidebarTitle: "OIDC"
+title: Dostawcy OIDC
+description: Rejestruj dostawców tożsamości OpenID Connect i konfiguruj discovery, uwierzytelnianie klienta oraz callbacki.
+---
+
+Dostawca OIDC loguje użytkowników przepływem z kodem autoryzacji (authorization code), domyślnie z PKCE ([RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636)). Gdy odpowiedź tokenu zawiera ID token, Entro Auth go waliduje ([OIDC Core §3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation)) i wymaga, aby `sub` z UserInfo był z nim zgodny. Konto jest identyfikowane przez ID dostawcy razem z `sub`.
+
+## Zarejestruj dostawcę OIDC \[#register-an-oidc-provider]
+
+Aby zarejestrować dostawcę OIDC, przekaż `oidcConfig` do `sso.register`. [Discovery](#oidc-discovery) uzupełnia endpointy, których nie podasz.
+
+```ts title="register-oidc-provider.ts"
+import { authClient } from "@/lib/auth-client";
+
+const { data, error } = await authClient.sso.register({
+	providerId: "acme",
+	issuer: "https://idp.example.com",
+	domain: "example.com",
+	oidcConfig: {
+		clientId: "client-id",
+		clientSecret: "client-secret",
+		scopes: ["openid", "email", "profile"],
+		mapping: {
+			extraFields: {
+				department: "department",
+			},
+		},
+	},
+});
+
+if (error) {
+	// Discovery failures set error.code, such as discovery_untrusted_origin.
+} else {
+	// Register data.redirectURI as the redirect URI at the IdP.
+}
+```
+
+Ta sama treść żądania działa na serwerze z `auth.api.registerSSOProvider({ body, headers })`, gdy przekażesz nagłówki żądania zalogowanego użytkownika.
+
+W IdP zarejestruj `{baseURL}/sso/callback/{providerId}` jako redirect URI. Przy domyślnym base path jest to `/api/auth/sso/callback/acme`. Jeśli ustawisz [wspólny redirect URI](#shared-redirect-uri), zarejestruj zamiast tego właśnie jego. Odpowiedź zwraca URI do zarejestrowania jako `redirectURI`.
+
+`pkce` ma domyślnie wartość `true`. Nie wyłączaj go: przy `pkce: false` przed wstrzykniętymi kodami autoryzacji chroni callback już tylko `state` ([RFC 9700 §4.5](https://datatracker.ietf.org/doc/html/rfc9700#section-4.5)). To pole ustawia osoba rejestrująca, więc dostawca zarejestrowany samodzielnie może je wyłączyć. `scopes` ma domyślnie wartość `["openid", "email", "profile", "offline_access"]`. Wszystkie pola opisuje [`oidcConfig`](/docs/plugins/sso/reference#oidcconfig).
+
+### Mapowanie \[#mapping]
+
+Aby wybrać, które claimy wypełniają dane użytkownika, ustaw `mapping`. Claimy pochodzą z odpowiedzi UserInfo, gdy dostawca ma endpoint UserInfo, a w przeciwnym razie z ID tokenu. Domyślnie `email` czyta `email`, `name` czyta `name`, a `image` czyta `picture`. Każdy wpis `extraFields` mapuje pole użytkownika na claim. Entro Auth zapisuje w użytkowniku wpisy, które wskazują [dodatkowe pole użytkownika](/docs/concepts/database#extending-core-schema), i przekazuje każdy wpis do `provisionUser` w `userInfo`. Mapowanie nie może zastąpić podmiotu (subject) konta, którym zawsze jest `sub`.
+
+Gdy claim e-mail jest listą, Entro Auth używa pierwszego adresu. Jeśli twój IdP wysyła adresy tylko w claimie z listą, takim jak `emails`, ustaw `mapping: { email: "emails" }`.
+
+<Callout type="warn">
+  Użytkownicy SSO są tworzeni z `emailVerified: false`, a `mapping.emailVerified` jest odczytywane tylko wtedy, gdy włączona jest przestarzała opcja `trustEmailVerified`. Aby dopasowywać istniejących użytkowników po adresie e-mail, [zweryfikuj domenę dostawcy](/docs/plugins/sso/domain-verification#enable-domain-verification) albo użyj [`resolveUser`](/docs/plugins/sso/provisioning#resolve-sso-users).
+</Callout>
+
+## Discovery OIDC \[#oidc-discovery]
+
+Przy rejestracji Entro Auth pobiera `{issuer}/.well-known/openid-configuration` albo `oidcConfig.discoveryEndpoint`, jeśli jest ustawiony ([OIDC Discovery §4](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfig)). `issuer` w dokumencie musi być zgodny z `issuer` dostawcy ([§4.3](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfigurationValidation)). Gdy discovery działa przy rejestracji, brakujący lub błędny dokument powoduje niepowodzenie rejestracji, a nie pierwszego logowania.
+
+Discovery wypełnia `authorizationEndpoint`, `tokenEndpoint`, `jwksEndpoint`, `userInfoEndpoint` i `tokenEndpointAuthentication`. Jeśli sam ustawisz któreś z nich, obowiązuje twoja wartość. Względne adresy URL endpointów są rozwiązywane względem wystawcy (issuer) i zachowują jego ścieżkę. Na przykład przy wystawcy `https://idp.example.com/tenant` endpoint `/token` zostaje rozwiązany do `https://idp.example.com/tenant/token`.
+
+Dokument musi zawierać `issuer`, `authorization_endpoint`, `token_endpoint` i `jwks_uri`. Dostawcy obsługujący tylko przepływ implicit, którzy mogą pomijać `token_endpoint`, nie są obsługiwani.
+
+Aby zapisać własne endpointy bez pobierania dokumentu, ustaw `skipDiscovery: true` i podaj `authorizationEndpoint`, `tokenEndpoint` oraz `jwksEndpoint`. Jeśli pominiesz którykolwiek z nich, Entro Auth uruchomi discovery przy logowaniu.
+
+### Zaufane originy \[#trusted-origins]
+
+Aby osoba rejestrująca nie mogła zmusić twojego serwera do wywoływania usług wewnętrznych lub adresu metadanych chmury, rejestracja sprawdza te adresy URL względem [`trustedOrigins`](/docs/reference/security#trusted-origins):
+
+* Gdy rejestracja uruchamia discovery: adres URL discovery i każdy adres URL odkryty na jego podstawie. Brak originu powoduje niepowodzenie rejestracji z błędem `discovery_untrusted_origin`.
+* Każdy endpoint na hoście prywatnym lub nierutowalnym albo na hoście, który się na taki adres rozwiązuje, nawet przy `skipDiscovery: true`. Brak wpisu powoduje niepowodzenie rejestracji z błędem `discovery_private_host`. Nazwy hostów są rozwiązywane tylko tam, gdzie dostępny jest `node:dns`. W środowiskach uruchomieniowych bez niego sprawdzenie nadal blokuje prywatne i zarezerwowane adresy IP zapisane w adresie URL, nazwy `localhost` i `*.localhost` oraz znane nazwy hostów metadanych chmury, takie jak `metadata.google.internal`. Inne nazwy hostów nie są rozwiązywane, więc nazwa hosta wskazująca na adres prywatny nie zostanie zablokowana. Rozwiązany adres nie jest przypinany na potrzeby późniejszego żądania.
+
+`trustedOrigins` jest globalne. Wymieniony tam origin IdP jest też akceptowany jako `Origin` żądania i cel przekierowania, a wymieniony tam host prywatny jest osiągalny dla każdego dostawcy. Wymieniaj tylko sprawdzone przez siebie originy IdP, nigdy wartości podane przez osobę rejestrującą.
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	trustedOrigins: ["https://idp.example.com"], // [!code highlight]
+	plugins: [sso()],
+});
+```
+
+Aby obsłużyć klientów, którzy przynoszą własnych IdP, przekaż funkcję, która dodaje zatwierdzone przez ciebie originy IdP na trasach rejestracji SSO, aktualizacji dostawcy, logowania i callbacku. Funkcja otrzymuje żądanie i zwraca originy, którym należy ufać. Na trasach, na których zwraca origin IdP, ten origin jest też akceptowany jako `Origin` żądania oraz jako `callbackURL`, `errorCallbackURL` lub `newUserCallbackURL`. Zwracaj tylko originy sprawdzone przez twój zespół, na przykład z utrzymywanej przez ciebie listy dozwolonych. Nigdy nie zwracaj wartości odczytanych z wierszy dostawców ani z żądań rejestracji, bo osoba rejestrująca mogłaby wtedy dodać własną stronę jako cel przekierowania albo host wewnętrzny, z którym połączy się serwer.
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	trustedOrigins: async (request) => {
+		const app = ["https://app.example.com"];
+		// request is undefined during initialization and auth.api calls
+		if (!request) return app;
+		const { pathname } = new URL(request.url);
+		// Match exact routes, not any path that contains "/sso"
+		const isSSORoute =
+			pathname === "/api/auth/sso/register" ||
+			pathname === "/api/auth/sso/update-provider" ||
+			pathname === "/api/auth/sign-in/sso" ||
+			pathname === "/api/auth/sso/callback" ||
+			pathname.startsWith("/api/auth/sso/callback/");
+		return isSSORoute
+			? [...app, ...(await getApprovedIdpOrigins())]
+			: app;
+	},
+	plugins: [sso()],
+});
+```
+
+Jeśli wywołujesz `auth.api.registerSSOProvider` bezpośrednio, ta funkcja nigdy nie widzi adresu URL endpointu. Sprawdzenie ścieżki nigdy wtedy nie pasuje. Rejestruj takich dostawców przez HTTP albo dodaj ich originy IdP do listy zwracanej dla każdego żądania.
+
+### Błędy discovery \[#discovery-errors]
+
+Żądania OIDC po stronie serwera (discovery, token, UserInfo i JWKS) nigdy nie podążają za przekierowaniami, ponieważ przekierowanie mogłoby prowadzić do hosta prywatnego. Skonfiguruj docelowy adres URL każdego endpointu. Rejestracja i `signIn.sso` zwracają te kody błędów:
+
+| Kod                          | Status | Przyczyna                                                                                  | Rozwiązanie                                                                                                                                                                                |
+| ---------------------------- | ------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `issuer_mismatch`            | 400    | `issuer` w dokumencie różni się od `issuer` dostawcy.                                      | Ustaw `issuer` dostawcy dokładnie na `issuer` z dokumentu, łącznie z ewentualnym ukośnikiem na końcu.                                                                                      |
+| `discovery_incomplete`       | 400    | W dokumencie brakuje wymaganego pola, takiego jak `token_endpoint` lub `jwks_uri`.         | Ustaw `skipDiscovery: true` i podaj `authorizationEndpoint`, `tokenEndpoint` oraz `jwksEndpoint`. Ustaw też `userInfoEndpoint` i `tokenEndpointAuthentication`, jeśli twój IdP ich wymaga. |
+| `discovery_not_found`        | 400    | Adres URL discovery zwrócił 404.                                                           | Sprawdź `issuer` albo ustaw `oidcConfig.discoveryEndpoint` na adres URL dokumentu.                                                                                                         |
+| `discovery_timeout`          | 502    | IdP nie odpowiedział w ciągu 10 sekund albo zwrócił 408.                                   | Sprawdź, czy twój serwer może połączyć się z IdP, i spróbuj ponownie.                                                                                                                      |
+| `discovery_invalid_url`      | 400    | Adres URL wystawcy, discovery lub endpointu jest błędny albo nie używa `http` ani `https`. | Popraw adres URL tak, aby był prawidłowy i używał `http` lub `https`.                                                                                                                      |
+| `discovery_untrusted_origin` | 400    | Adres URL discovery lub odkryty adres URL nie pasuje do `trustedOrigins`.                  | Po sprawdzeniu IdP dodaj do `trustedOrigins` origin adresu URL podanego w komunikacie błędu.                                                                                               |
+| `discovery_private_host`     | 400    | Host endpointu jest prywatny lub nierutowalny i nie ma go w `trustedOrigins`.              | Jeśli IdP jest wewnętrzny i sprawdzony, dodaj jego origin do `trustedOrigins`.                                                                                                             |
+| `discovery_invalid_json`     | 400    | Odpowiedź jest pusta albo nie jest prawidłowym JSON-em.                                    | Skieruj adres URL discovery na dokument JSON.                                                                                                                                              |
+| `oidc_endpoint_redirect`     | 400    | Endpoint zwrócił odpowiedź `3xx`.                                                          | Skonfiguruj adres URL, na który wskazuje przekierowanie.                                                                                                                                   |
+| `discovery_unexpected_error` | 502    | Dowolny inny błąd HTTP lub niepowodzenie podczas pobierania dokumentu.                     | Odczytaj z komunikatu błędu status HTTP lub przyczynę.                                                                                                                                     |
+
+## Uwierzytelnianie w endpoincie tokenu \[#token-endpoint-authentication]
+
+Aby wybrać, jak Entro Auth uwierzytelnia się w endpoincie tokenu, ustaw `tokenEndpointAuthentication` na `client_secret_basic`, `client_secret_post` lub `private_key_jwt` ([OIDC Core §9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication), [RFC 7523 §2.2](https://datatracker.ietf.org/doc/html/rfc7523#section-2.2)). Jeśli tego nie ustawisz, discovery wybiera pierwszą z tych metod (w tej kolejności), którą ogłasza IdP, a w razie braku używa domyślnej `client_secret_basic`. Obie metody z sekretem wymagają `clientSecret`.
+
+Dla `private_key_jwt` dostarcz klucz opcją wtyczki `resolvePrivateKey`, która trzyma klucze poza bazą danych, albo przez `defaultSSO[].privateKey`, które ma pierwszeństwo, gdy istnieją oba. Bez żadnego z nich rejestracja zwraca 400. W `oidcConfig` możesz też ustawić `privateKeyId` (przekazywane do `resolvePrivateKey` jako `keyId` i wysyłane jako `kid` asercji (assertion)) oraz `privateKeyAlgorithm` (domyślnie `RS256`).
+
+Każda asercja wskazuje jako odbiorcę (audience) adres URL endpointu tokenu dostawcy, czego wymaga większość dostawców tożsamości. [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4) wymaga zamiast tego `issuer` dostawcy, aby złośliwy dostawca nie mógł ponownie użyć asercji (replay) na innym serwerze. Jeśli dostawca akceptuje swojego wystawcę jako odbiorcę, ustaw `clientAssertionAudience: "issuer"` w `oidcConfig`. Serwer autoryzacji Entro Auth domyślnie tego wymaga.
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	plugins: [
+		sso({
+			resolvePrivateKey: async ({ providerId }) => ({ // [!code highlight]
+				privateKeyPem: await secrets.get(`sso/${providerId}`), // [!code highlight]
+			}), // [!code highlight]
+		}),
+	],
+});
+```
+
+`resolvePrivateKey` otrzymuje `{ providerId, keyId, issuer }` i zwraca `{ privateKeyJwk?, privateKeyPem?, kid?, algorithm? }`. `keyId` i `issuer` pochodzą z zapisanej konfiguracji dostawcy, którą ustawia osoba rejestrująca. Wyszukuj klucz po `providerId` i potwierdź, że dostawca należy do dzierżawy (tenant), dla której wystawiono klucz. Wyszukiwanie wyłącznie po `keyId` pozwala jednej osobie rejestrującej wskazać klucz innej dzierżawy.
+
+## Wspólny redirect URI \[#shared-redirect-uri]
+
+Aby wszyscy dostawcy OIDC współdzielili jeden callback, ustaw `redirectURI` na ścieżkę dołączaną do `baseURL` albo na pełny adres URL kierujący do tego serwera. Bez tego każdy dostawca ma własny callback pod `/sso/callback/{providerId}`.
+
+```ts title="auth.ts"
+sso({
+	redirectURI: "/sso/callback", // [!code highlight]
+});
+```
+
+ID dostawcy jest przenoszone w state OAuth. Logowania wysyłają wtedy wspólny URI jako `redirect_uri`, więc dodaj go do dozwolonych redirect URI każdego IdP. Zarejestrowane pozostają zarówno `/sso/callback`, jak i `/sso/callback/{providerId}`. Nie dotyczy to dostawców SAML.
+
+Jeśli użytkownicy rejestrują własnych dostawców, zostań przy callbackach osobnych dla każdego dostawcy. Ograniczają one ataki typu mix-up, w których odpowiedź autoryzacyjna jednego dostawcy jest przetwarzana jako odpowiedź innego ([RFC 9700 §4.4](https://datatracker.ietf.org/doc/html/rfc9700#section-4.4)). Callback przypisany do dostawcy sprawdza, czy kod trafił do callbacku dostawcy, który rozpoczął logowanie. Wspólny callback polega wyłącznie na state.
+
+## Logowanie IdP-initiated \[#idp-initiated-sign-in]
+
+Aby akceptować callbacki, które trafiają do `/sso/callback/{providerId}` bez `state`, ustaw `oidcConfig.allowIdpInitiated: true`. Entro Auth odrzuca kod od IdP i rozpoczyna nowe żądanie autoryzacji ze świeżym `state` i weryfikatorem PKCE.
+
+Ustaw tę opcję dla dostawcy w [`defaultSSO`](/docs/plugins/sso#configure-providers-in-code), ponieważ `/sso/register` i `/sso/update-provider` bez ostrzeżenia ją pomijają.
+
+<Callout type="warn">
+  Gdy włączasz `allowIdpInitiated`, ustaw opcję `baseURL`. Ponownie uruchomiony przepływ używa `baseURL` jako miejsca docelowego po zalogowaniu i bez niej kończy się błędem `CALLBACK_URL_REQUIRED`.
+</Callout>
