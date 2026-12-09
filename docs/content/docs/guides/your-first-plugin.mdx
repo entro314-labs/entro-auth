@@ -44,7 +44,6 @@ In this guide, we’ll walk you through the steps of creating your first Entro A
     This will be what we will later add to our plugin list in the `auth.ts` file.
 
     ```ts title="index.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
     import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
 
     export const birthdayPlugin = () =>
@@ -127,7 +126,7 @@ In this guide, we’ll walk you through the steps of creating your first Entro A
     }
     ```
 
-    And for our logic, we’ll write the following code to check the if user’s birthday makes them above 5 years old.
+    And for our logic, we’ll write the following code to check if the user’s birthday makes them above 5 years old.
 
     ```ts title="Imports"
     import { createAuthMiddleware, APIError } from "@entro314labs/entro-auth/api";
@@ -201,11 +200,11 @@ In this guide, we’ll walk you through the steps of creating your first Entro A
   <Step>
     ## Initiate your plugin!
 
-    Both the `client` and `server` plugins are now ready, the last step is to import them to both your `auth-client.ts` and your `server.ts` files respectively to initiate the plugin.
+    Both the `client` and `server` plugins are now ready, the last step is to import them to both your `auth-client.ts` and your `auth.ts` files respectively to initiate the plugin.
 
     ### Server initiation
 
-    ```ts title="server.ts"
+    ```ts title="auth.ts"
     import { entroAuth } from "@entro314labs/entro-auth";
     import { birthdayPlugin } from "./birthday-plugin";// [!code highlight]
      

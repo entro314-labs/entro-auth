@@ -189,7 +189,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Εκτελέστε την εντολή `migrate` για να δημιουργήσετε στη βάση δεδομένων το σχήμα για το instance του Entro Auth.
 
     ```package-install
-    npx @entro314labs/entro-auth-cli migrate
+    npx @entro314labs/entro-auth-cli@latest migrate
     ```
 
     ### Άλλοι adapters βάσεων δεδομένων \[#other-database-adapters]
@@ -197,7 +197,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Αν χρησιμοποιείτε τον adapter του Drizzle, χρησιμοποιήστε την εντολή `generate` για να δημιουργήσετε το σχήμα για το Drizzle. Στη συνέχεια, εκτελέστε το migration με ένα εξωτερικό εργαλείο όπως το Drizzle Kit.
 
     ```package-install
-    npx @entro314labs/entro-auth-cli generate
+    npx @entro314labs/entro-auth-cli@latest generate
     ```
   </Step>
 
@@ -591,7 +591,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
 
           return (
             <div>
-              <p>Welcome {user.firstName && `, ${user.lastName}`}</p>
+              <p>Welcome{user.firstName && `, ${user.firstName}`}</p>
             </div>
           );
         }
@@ -643,7 +643,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
 
           return (
             <div>
-              <p>Welcome {user.firstName && `, ${user.lastName}`}</p>
+              <p>Welcome{user.firstName && `, ${user.firstName}`}</p>
             </div>
           );
         }

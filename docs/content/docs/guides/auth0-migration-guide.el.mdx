@@ -29,6 +29,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
+    import { entroAuth } from "@entro314labs/entro-auth";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -44,6 +45,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Ενεργοποιήστε το email και τον κωδικό πρόσβασης στη διαμόρφωση του auth και υλοποιήστε τη δική σας λογική για την αποστολή email επαλήθευσης, email επαναφοράς κωδικού πρόσβασης κ.λπ.
 
     ```ts title="auth.ts"
+    import { Pool } from "pg";
     import { entroAuth } from "@entro314labs/entro-auth";
 
     export const auth = entroAuth({
@@ -70,6 +72,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Προσθέστε στη διαμόρφωση του auth τους παρόχους κοινωνικών δικτύων που έχετε ενεργοποιήσει στο project σας στο Auth0.
 
     ```ts title="auth.ts"
+    import { Pool } from "pg";
     import { entroAuth } from "@entro314labs/entro-auth";
 
     export const auth = entroAuth({
@@ -142,13 +145,13 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Αν χρησιμοποιείτε προσαρμοσμένο adapter βάσης δεδομένων, δημιουργήστε το σχήμα:
 
     ```sh
-    npx @entro314labs/entro-auth-cli generate
+    npx @entro314labs/entro-auth-cli@latest generate
     ```
 
     ή, αν χρησιμοποιείτε τον προεπιλεγμένο adapter, μπορείτε να χρησιμοποιήσετε την παρακάτω εντολή:
 
     ```sh
-    npx @entro314labs/entro-auth-cli migrate
+    npx @entro314labs/entro-auth-cli@latest migrate
     ```
   </Step>
 
@@ -587,7 +590,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     bun run scripts/migrate-auth0.ts # or use your preferred runtime
     ```
 
-    <Callout type="warning">
+    <Callout type="warn">
       Σημαντικά σημεία:
 
       1. Δοκιμάστε πρώτα τη μετάβαση σε περιβάλλον ανάπτυξης

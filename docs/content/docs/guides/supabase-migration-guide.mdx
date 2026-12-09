@@ -187,7 +187,7 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     Run the migration to create the necessary tables in your database.
 
     ```bash title="Terminal"
-    npx @entro314labs/entro-auth-cli migrate
+    npx @entro314labs/entro-auth-cli@latest migrate
     ```
 
     This will create the necessary tables in the `public` schema of your Entro Auth instance.
@@ -1095,7 +1095,7 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
     Run the migration to create the `ssoProvider` table:
 
     ```bash title="Terminal"
-    npx @entro314labs/entro-auth-cli migrate
+    npx @entro314labs/entro-auth-cli@latest migrate
     ```
   </Step>
 
@@ -1268,7 +1268,7 @@ If you're using Supabase's Enterprise SSO (SAML), follow these additional steps 
           domain: domains,
           oidcConfig: null,
           samlConfig: JSON.stringify(samlConfig),
-          organizationId: null, // Set this if linking to a Entro Auth organization
+          organizationId: null, // Set this if linking to an Entro Auth organization
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };

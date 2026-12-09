@@ -44,7 +44,6 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
     Αυτήν θα προσθέσουμε αργότερα στη λίστα των plugins στο αρχείο `auth.ts`.
 
     ```ts title="index.ts"
-    import { createAuthClient } from "@entro314labs/entro-auth/client";
     import type { EntroAuthPlugin } from "@entro314labs/entro-auth";
 
     export const birthdayPlugin = () =>
@@ -201,11 +200,11 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
   <Step>
     ## Ενεργοποίηση του plugin σας \[#initiate-your-plugin]
 
-    Τα plugins `client` και `server` είναι πλέον έτοιμα. Το τελευταίο βήμα είναι να τα εισαγάγετε στα αρχεία `auth-client.ts` και `server.ts` αντίστοιχα, ώστε να ενεργοποιηθεί το plugin.
+    Τα plugins `client` και `server` είναι πλέον έτοιμα. Το τελευταίο βήμα είναι να τα εισαγάγετε στα αρχεία `auth-client.ts` και `auth.ts` αντίστοιχα, ώστε να ενεργοποιηθεί το plugin.
 
     ### Ενεργοποίηση στον διακομιστή \[#server-initiation]
 
-    ```ts title="server.ts"
+    ```ts title="auth.ts"
     import { entroAuth } from "@entro314labs/entro-auth";
     import { birthdayPlugin } from "./birthday-plugin";// [!code highlight]
      

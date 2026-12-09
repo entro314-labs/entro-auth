@@ -731,7 +731,7 @@ await auth.api.adminUpdateOAuthResource({
 Τα `createResourceServerChallenge`, `verifyResourceRequest` και ο MCP handler δημιουργούν πλέον τις προκλήσεις `WWW-Authenticate` τους με τον ίδιο τρόπο:
 
 * Ένα αίτημα χωρίς token παίρνει πρόκληση `Bearer` και πρόκληση `DPoP`. Πριν, το `createResourceServerChallenge` και ο MCP handler έστελναν μόνο `Bearer`.
-* Μια πρόκληση `DPoP` φέρει τον σύνδεσμο `resource_metadata`, όπως ήδη οι προκλήσεις `Bearer`. Για αναγνωριστικό πόρου που δεν είναι URL, όπως ένα `urn:`, το `createResourceServerChallenge` πετά σφάλμα όταν το `resourceMetadataMappings` δεν έχει εγγραφή για αυτό. Οι προκλήσεις `Bearer` το έκαναν ήδη, και τώρα το κάνουν και οι προκλήσεις `DPoP`.
+* Μια πρόκληση `DPoP` φέρει τον σύνδεσμο `resource_metadata`, όπως ήδη οι προκλήσεις `Bearer`. Για αναγνωριστικό πόρου που δεν είναι URL, όπως ένα `urn:`, το `createResourceServerChallenge` πετά σφάλμα όταν το `resourceMetadataMappings` δεν έχει εγγραφή για αυτό.
 * Το `verifyResourceRequest` δεν έχει επιλογή `resourceMetadataMappings` και δεν πετά ποτέ σφάλμα για εγγραφή που λείπει. Χωρίς `audience`, ή όταν το `audience` δεν είναι URL, οι προκλήσεις του παραλείπουν το `resource_metadata`.
 
 **Τι πρέπει να κάνετε:** αν καλείτε το `createResourceServerChallenge`, προσθέστε μια εγγραφή `resourceMetadataMappings` για κάθε αναγνωριστικό πόρου που δεν είναι URL. Οι clients και οι δοκιμές που συγκρίνουν ολόκληρη την τιμή της κεφαλίδας πρέπει να περιμένουν και την πρόκληση `DPoP`.

@@ -187,7 +187,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Εκτελέστε το migration για να δημιουργηθούν οι απαραίτητοι πίνακες στη βάση δεδομένων σας.
 
     ```bash title="Terminal"
-    npx @entro314labs/entro-auth-cli migrate
+    npx @entro314labs/entro-auth-cli@latest migrate
     ```
 
     Έτσι δημιουργούνται οι απαραίτητοι πίνακες στο σχήμα `public` του instance του Entro Auth.
@@ -1095,7 +1095,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
     Εκτελέστε το migration για να δημιουργηθεί ο πίνακας `ssoProvider`:
 
     ```bash title="Terminal"
-    npx @entro314labs/entro-auth-cli migrate
+    npx @entro314labs/entro-auth-cli@latest migrate
     ```
   </Step>
 
@@ -1268,7 +1268,7 @@ description: Οδηγός βήμα προς βήμα για τη μετάβασ�
           domain: domains,
           oidcConfig: null,
           samlConfig: JSON.stringify(samlConfig),
-          organizationId: null, // Set this if linking to a Entro Auth organization
+          organizationId: null, // Set this if linking to an Entro Auth organization
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };

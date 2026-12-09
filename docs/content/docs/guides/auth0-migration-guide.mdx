@@ -29,6 +29,7 @@ Before starting the migration process, set up Entro Auth in your project. Follow
 
     ```ts title="auth.ts"
     import { Pool } from "pg";
+    import { entroAuth } from "@entro314labs/entro-auth";
 
     export const auth = entroAuth({
         database: new Pool({ 
@@ -44,6 +45,7 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     Enable the email and password in your auth config and implement your own logic for sending verification emails, reset password emails, etc.
 
     ```ts title="auth.ts"
+    import { Pool } from "pg";
     import { entroAuth } from "@entro314labs/entro-auth";
 
     export const auth = entroAuth({
@@ -70,6 +72,7 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     Add social providers you have enabled in your Auth0 project in your auth config.
 
     ```ts title="auth.ts"
+    import { Pool } from "pg";
     import { entroAuth } from "@entro314labs/entro-auth";
 
     export const auth = entroAuth({
@@ -142,13 +145,13 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     If you're using a custom database adapter, generate the schema:
 
     ```sh
-    npx @entro314labs/entro-auth-cli generate
+    npx @entro314labs/entro-auth-cli@latest generate
     ```
 
     or if you're using the default adapter, you can use the following command:
 
     ```sh
-    npx @entro314labs/entro-auth-cli migrate
+    npx @entro314labs/entro-auth-cli@latest migrate
     ```
   </Step>
 
@@ -587,7 +590,7 @@ Before starting the migration process, set up Entro Auth in your project. Follow
     bun run scripts/migrate-auth0.ts # or use your preferred runtime
     ```
 
-    <Callout type="warning">
+    <Callout type="warn">
       Important considerations:
 
       1. Test the migration in a development environment first
@@ -731,6 +734,6 @@ The migration script includes pagination to handle large numbers of users. Adjus
 
 ## Wrapping Up
 
-Now! You've successfully migrated from Auth0 to Entro Auth.
+You've now successfully migrated from Auth0 to Entro Auth.
 
 Entro Auth offers greater flexibility and more features—be sure to explore the [documentation](/docs) to unlock its full potential.

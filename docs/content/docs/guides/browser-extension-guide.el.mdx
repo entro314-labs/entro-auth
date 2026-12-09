@@ -6,8 +6,6 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
 
 Σε αυτόν τον οδηγό θα σας δείξουμε, βήμα προς βήμα, πώς να δημιουργήσετε μια επέκταση προγράμματος περιήγησης με το <Link href="https://docs.plasmo.com/">Plasmo</Link>, χρησιμοποιώντας το Entro Auth για τον έλεγχο ταυτότητας.
 
-Αν θέλετε να δείτε ένα ολοκληρωμένο παράδειγμα, ρίξτε μια ματιά στο <Link href="https://github.com/better-auth/examples/tree/main/browser-extension-example">παράδειγμα επέκτασης προγράμματος περιήγησης</Link>.
-
 <Callout type="warn">
   Το framework Plasmo δεν παρέχει backend για την επέκταση προγράμματος περιήγησης.
   Ο οδηγός προϋποθέτει ότι έχετε{" "}
@@ -49,8 +47,8 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
     {
         "compilerOptions": {
             "paths": {
-                "@/_": [
-                    "./src/_"
+                "@/*": [
+                    "./src/*"
                 ]
             },
             "strict": true,
@@ -169,7 +167,6 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
 
     ```ts title="server.ts"
     import { entroAuth } from "@entro314labs/entro-auth"
-    import { auth } from "@/auth/auth"
 
     export const auth = entroAuth({
         trustedOrigins: ["chrome-extension://YOUR_EXTENSION_ID"],
@@ -207,7 +204,5 @@ description: Οδηγός βήμα προς βήμα για τη δημιουρ�
 
 Συγχαρητήρια! Δημιουργήσατε με επιτυχία μια επέκταση προγράμματος περιήγησης με το Entro Auth και το Plasmo.
 Σας προτείνουμε να επισκεφθείτε την <Link href="https://docs.plasmo.com/">τεκμηρίωση του Plasmo</Link> για να μάθετε περισσότερα για το framework.
-
-Αν θέλετε να δείτε ένα ολοκληρωμένο παράδειγμα, ρίξτε μια ματιά στο <Link href="https://github.com/better-auth/examples/tree/main/browser-extension-example">παράδειγμα επέκτασης προγράμματος περιήγησης</Link>.
 
 Αν έχετε ερωτήσεις, ανοίξτε ένα issue στο <Link href="https://github.com/entro314-labs/entro-auth/issues">αποθετήριο GitHub</Link> μας.

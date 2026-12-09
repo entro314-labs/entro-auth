@@ -9,7 +9,7 @@ description: Upgrade Entro Auth from 1.6 to 1.7, including Expo, OAuth, OpenID C
 Most Entro Auth 1.7 changes are additive. Most projects start with one command:
 
 ```package-install
-npx @entro314labs/entro-auth-cli upgrade
+npx @entro314labs/entro-auth-cli@latest upgrade
 ```
 
 Upgrade `@entro314labs/entro-auth` and every `@entro314labs/entro-auth-*` package together so the CLI and the library stay on 1.7.
@@ -32,7 +32,7 @@ Some areas need more care: OAuth, OpenID Connect, SAML, SCIM, two-factor authent
 
 ## Before you upgrade
 
-The upgrade command handles package updates. The database needs more care because some 1.7 features change tables or require a manual data step. The `auth` CLI requires Node.js 22.12 or newer.
+The upgrade command handles package updates. The database needs more care because some 1.7 features change tables or require a manual data step. The `@entro314labs/entro-auth-cli` CLI requires Node.js 24.7 or newer.
 
 These features change the schema:
 
@@ -57,7 +57,7 @@ These features change the schema:
 Use this order:
 
 1. Check for [duplicate account keys](#check-for-duplicate-account-keys) and complete the manual preparation in [OAuth client records](#migrate-oauth-client-records), [SCIM](#scim-requires-full-reprovisioning), and [Device Authorization](#device-authorization) when those sections apply.
-2. Apply the 1.7 schema. With the built-in Kysely adapter, run `npx @entro314labs/entro-auth-cli migrate`. With Drizzle, Prisma, or a custom schema workflow, run `npx @entro314labs/entro-auth-cli generate`, review the output, and apply it with your migration tooling.
+2. Apply the 1.7 schema. With the built-in Kysely adapter, run `npx @entro314labs/entro-auth-cli@latest migrate`. With Drizzle, Prisma, or a custom schema workflow, run `npx @entro314labs/entro-auth-cli@latest generate`, review the output, and apply it with your migration tooling.
 3. Deploy the 1.7 packages and configuration changes together.
 4. Complete any post-deployment work, including SCIM reprovisioning.
 
@@ -262,7 +262,7 @@ A generic OAuth provider configured with a discovery URL now verifies the provid
 
 **What to do:** if a discovery provider returned a token that could not be verified and your app trusted it anyway, the login is now rejected. Confirm the provider's published keys, issuer, and audience.
 
-### Signed-assertion login validates at startup
+### Signed-assertion login validates when created
 
 A signed-assertion login setup, also called private-key JWT, is now checked when it is created. An unsupported algorithm, a key with no material, or a mismatch between the declared algorithm and the key now fails immediately instead of silently doing the wrong thing.
 
@@ -593,8 +593,6 @@ The new SCIM models do not read or convert the 1.6 SCIM tables, so this change c
   The new plugin never links by email. Retained legacy Users will cause `409 Conflict` during reprovisioning unless `identity.resolveUser` returns an explicit link decision for them.
 </Callout>
 
-See the SCIM plugin documentation for the final configuration and supported protocol behavior.
-
 ***
 
 ## Stripe
@@ -700,7 +698,7 @@ The stable 1.6 schema does not enforce uniqueness for these lookup values. The 1
 
 ### OAuth device grants are opt-in
 
-In 1.6, `deviceAuthorization()` signed a device into the same Entro Auth application and returned a Entro Auth session token from `/device/token`. That standalone flow remains available in 1.7 and does not accept RFC 8707 resource indicators or add OAuth fields to the `deviceCode` table.
+In 1.6, `deviceAuthorization()` signed a device into the same Entro Auth application and returned an Entro Auth session token from `/device/token`. That standalone flow remains available in 1.7 and does not accept RFC 8707 resource indicators or add OAuth fields to the `deviceCode` table.
 
 To let a registered CLI, TV app, or other limited-input client obtain OAuth tokens, add the OAuth Device Authorization integration alongside OAuth Provider:
 
