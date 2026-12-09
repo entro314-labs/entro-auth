@@ -1,0 +1,426 @@
+---
+icon: pluginsUsername
+title: Nazwa użytkownika
+description: Wtyczka nazwy użytkownika
+---
+
+Wtyczka username to lekka wtyczka, która dodaje obsługę nazw użytkowników do uwierzytelniania adresem e-mail i hasłem. Dzięki niej użytkownicy mogą logować się nazwą użytkownika zamiast adresu e-mail.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do serwera \[#add-plugin-to-the-server]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { username } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        emailAndPassword: { // [!code highlight]
+            enabled: true, // [!code highlight]
+        }, // [!code highlight]
+        plugins: [ // [!code highlight]
+            username() // [!code highlight]
+        ] // [!code highlight]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać do bazy danych potrzebne pola i tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać pola ręcznie, zobacz sekcję [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { usernameClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [ // [!code highlight]
+            usernameClient() // [!code highlight]
+        ] // [!code highlight]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Rejestracja \[#sign-up]
+
+Aby zarejestrować użytkownika z nazwą użytkownika, użyj istniejącej funkcji `signUp.email` udostępnianej przez klienta.
+Funkcja `signUp` przyjmuje w obiekcie nową właściwość `username`.
+
+<APIMethod path="/sign-up/email" method="POST">
+  ```ts
+  type signUpEmail = {
+      /**
+       * The email of the user.
+      */
+      email: string = "email@domain.com"
+      /**
+       * The name of the user.
+      */
+      name: string = "Test User"
+      /**
+       * The password of the user.
+      */
+      password: string = "password1234"
+      /**
+       * The username of the user.
+      */
+      username?: string = "test"
+      /**
+       * An optional display username of the user.
+      */
+      displayUsername?: string = "Test User123"
+  }
+  ```
+</APIMethod>
+
+<Callout type="info">
+  Jeśli podasz tylko `username`, `displayUsername` zostanie ustawione na wersję `username` sprzed normalizacji. Więcej szczegółów znajdziesz w sekcjach [Normalizacja nazwy użytkownika](#username-normalization) i [Normalizacja wyświetlanej nazwy użytkownika](#display-username-normalization).
+</Callout>
+
+### Logowanie \[#sign-in]
+
+Aby zalogować użytkownika nazwą użytkownika, użyj funkcji `signIn.username` udostępnianej przez klienta.
+
+<APIMethod path="/sign-in/username" method="POST">
+  ```ts
+  type signInUsername = {
+      /**
+       * The username of the user.
+      */
+      username: string = "test"
+      /**
+       * The password of the user.
+      */
+      password: string = "password1234"
+  }
+  ```
+</APIMethod>
+
+### Zmiana nazwy użytkownika \[#update-username]
+
+Aby zmienić nazwę użytkownika, użyj funkcji `updateUser` udostępnianej przez klienta.
+
+<Callout type="info">
+  Gdy włączona jest opcja `immutableUsername`, użytkownicy mogą ustawić nazwę użytkownika podczas rejestracji lub później, jeśli jeszcze jej nie mają, ale nie mogą jej zmienić, gdy już zostanie ustawiona.
+</Callout>
+
+<APIMethod path="/update-user" method="POST">
+  ```ts
+  type updateUser = {
+      /**
+       * The username to update.
+      */
+      username?: string = "new-username"
+  }
+  ```
+</APIMethod>
+
+### Sprawdzanie dostępności nazwy użytkownika \[#check-if-username-is-available]
+
+Aby sprawdzić, czy nazwa użytkownika jest dostępna, użyj funkcji `isUsernameAvailable` udostępnianej przez klienta.
+
+<APIMethod path="/is-username-available" method="POST" resultVariable="response">
+  ```ts
+  type isUsernameAvailable = {
+      /**
+       * The username to check.
+      */
+      username: string = "new-username"
+  }
+
+  if (response?.available) {
+      console.log("Username is available");
+  } else {
+      console.log("Username is not available");
+  }
+  ```
+</APIMethod>
+
+## Opcje \[#options]
+
+### Minimalna długość nazwy użytkownika \[#min-username-length]
+
+Minimalna długość nazwy użytkownika. Domyślnie `3`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            minUsernameLength: 5
+        })
+    ]
+})
+```
+
+### Maksymalna długość nazwy użytkownika \[#max-username-length]
+
+Maksymalna długość nazwy użytkownika. Domyślnie `30`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            maxUsernameLength: 100
+        })
+    ]
+})
+```
+
+### Walidator nazwy użytkownika \[#username-validator]
+
+Funkcja, która waliduje nazwę użytkownika. Powinna zwrócić false, jeśli nazwa użytkownika jest nieprawidłowa. Domyślnie nazwa użytkownika może zawierać tylko znaki alfanumeryczne, podkreślenia i kropki.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            usernameValidator: (username) => {
+                if (username === "admin") {
+                    return false
+                }
+                return true
+            }
+        })
+    ]
+})
+```
+
+### Walidator wyświetlanej nazwy użytkownika \[#display-username-validator]
+
+Funkcja, która waliduje wyświetlaną nazwę użytkownika. Powinna zwrócić false, jeśli wyświetlana nazwa użytkownika jest nieprawidłowa. Domyślnie wyświetlana nazwa użytkownika nie jest walidowana.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            displayUsernameValidator: (displayUsername) => {
+                // Allow only alphanumeric characters, underscores, and hyphens
+                return /^[a-zA-Z0-9_-]+$/.test(displayUsername)
+            }
+        })
+    ]
+})
+```
+
+### Normalizacja nazwy użytkownika \[#username-normalization]
+
+Funkcja, która normalizuje nazwę użytkownika, albo `false`, jeśli chcesz wyłączyć normalizację.
+
+Domyślnie nazwy użytkowników są normalizowane do małych liter, więc na przykład „TestUser” i „testuser” są traktowane jako ta sama nazwa użytkownika. Pole `username` zawiera znormalizowaną nazwę (małymi literami), a `displayUsername` oryginalną wartość `username`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            usernameNormalization: (username) => {
+                return username.toLowerCase()
+                    .replaceAll("0", "o")
+                    .replaceAll("3", "e")
+                    .replaceAll("4", "a");
+            }
+        })
+    ]
+})
+```
+
+### Normalizacja wyświetlanej nazwy użytkownika \[#display-username-normalization]
+
+Funkcja, która normalizuje wyświetlaną nazwę użytkownika, albo `false`, aby wyłączyć normalizację.
+
+Domyślnie wyświetlane nazwy użytkowników nie są normalizowane. Gdy podczas rejestracji lub aktualizacji podasz tylko `username`, `displayUsername` zostanie ustawione na oryginalną wartość `username` (sprzed normalizacji). Możesz też jawnie ustawić `displayUsername`, które zostanie zachowane bez zmian. Aby użyć własnej normalizacji, podaj funkcję, która przyjmuje wyświetlaną nazwę użytkownika i zwraca jej znormalizowaną wersję.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            displayUsernameNormalization: (displayUsername) => displayUsername.toLowerCase(),
+        })
+    ]
+})
+```
+
+### Kolejność walidacji \[#validation-order]
+
+Domyślnie nazwa użytkownika i wyświetlana nazwa użytkownika są walidowane przed normalizacją. Możesz to zmienić, ustawiając `validationOrder` na `post-normalization`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            validationOrder: {
+                username: "post-normalization",
+                displayUsername: "post-normalization",
+            }
+        })
+    ]
+})
+```
+
+### Wyłączenie wyświetlanej nazwy użytkownika \[#disable-display-username]
+
+Domyślnie wtyczka dodaje do tabeli użytkowników osobne pole `displayUsername`, w którym przechowuje nieznormalizowaną nazwę użytkownika. Jeśli twoja aplikacja go nie potrzebuje, ustaw `displayUsername` na `false`. Po wyłączeniu:
+
+* pole `displayUsername` nie jest dodawane do schematu użytkownika (bez dodatkowej kolumny i migracji)
+* `displayUsername` nigdy nie jest zapisywane podczas rejestracji ani aktualizacji
+* wyprowadzone typy użytkownika i sesji nie zawierają `displayUsername`
+* normalizacja nazwy użytkownika działa jak dotąd
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            displayUsername: false
+        })
+    ]
+})
+```
+
+Przekaż tę samą opcję do wtyczki klienta, aby typy wyprowadzane po stronie klienta zgadzały się z serwerem:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { usernameClient } from "@entro314labs/entro-auth/client/plugins"
+
+const authClient = createAuthClient({
+    plugins: [
+        usernameClient({ displayUsername: false })
+    ]
+})
+```
+
+### Niezmienna nazwa użytkownika \[#immutable-username]
+
+Domyślnie użytkownicy mogą zmieniać swoją nazwę użytkownika. Ustaw `immutableUsername` na `true`, aby uniemożliwić zmianę nazwy użytkownika po jej ustawieniu.
+
+Użytkownicy nadal mogą ustawić nazwę użytkownika podczas rejestracji albo przy późniejszej aktualizacji profilu, jeśli jeszcze jej nie wybrali. Aktualizowanie pozostałych pól profilu jest nadal dozwolone.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    plugins: [
+        username({
+            immutableUsername: true
+        })
+    ]
+})
+```
+
+### Wyłączenie sprawdzania dostępności nazwy użytkownika \[#disable-is-username-available]
+
+Domyślnie wtyczka udostępnia endpoint `/is-username-available`, który sprawdza, czy nazwa użytkownika jest dostępna. Możesz go wyłączyć, podając opcję `disabledPaths` w konfiguracji Entro Auth. Przydaje się to, gdy chcesz chronić nazwy użytkowników przed enumeracją.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { username } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    emailAndPassword: {
+        enabled: true,
+    },
+    disabledPaths: ["/is-username-available"],
+    plugins: [
+        username()
+    ]
+})
+```
+
+## Schemat \[#schema]
+
+Wtyczka wymaga dodania 2 pól do tabeli użytkowników (pole `displayUsername` jest pomijane, gdy ustawisz [`displayUsername: false`](#disable-display-username)):
+
+export const usernameUserTableFields = [
+	{
+		name: "username",
+		type: "string",
+		description: "Nazwa użytkownika",
+		isUnique: true,
+		isOptional: true,
+	},
+	{
+		name: "displayUsername",
+		type: "string",
+		description: "Nieznormalizowana nazwa użytkownika",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={usernameUserTableFields} />

@@ -1,0 +1,454 @@
+---
+icon: pluginsPhoneNumber
+title: Numer telefonu
+description: Wtyczka numeru telefonu
+---
+
+Wtyczka numeru telefonu rozszerza system uwierzytelniania o logowanie i rejestrację za pomocą numeru telefonu. Zawiera obsługę kodów jednorazowych (OTP, One-Time Password) do weryfikacji numerów telefonu.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do serwera \[#add-plugin-to-the-server]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { phoneNumber } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    const auth = entroAuth({
+        plugins: [ 
+            phoneNumber({  // [!code highlight]
+                sendOTP: ({ phoneNumber, code }, ctx) => { // [!code highlight]
+                    // Implement sending OTP code via SMS // [!code highlight]
+                } // [!code highlight]
+            }) // [!code highlight]
+        ] 
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać do bazy danych potrzebne pola i tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać pola ręcznie, zobacz sekcję [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { phoneNumberClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    const authClient = createAuthClient({
+        plugins: [
+            phoneNumberClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Wysyłanie kodu OTP do weryfikacji \[#send-otp-for-verification]
+
+Aby wysłać kod OTP na numer telefonu użytkownika w celu weryfikacji, użyj endpointu `sendVerificationCode`.
+
+<APIMethod path="/phone-number/send-otp" method="POST">
+  ```ts
+  type sendPhoneNumberOTP = {
+      /**
+       * Phone number to send OTP. 
+       */
+      phoneNumber: string = "+1234567890"
+  }
+  ```
+</APIMethod>
+
+### Weryfikacja numeru telefonu \[#verify-phone-number]
+
+Po wysłaniu kodu OTP użytkownicy mogą zweryfikować swój numer telefonu, podając kod.
+
+Jeśli numer jest już zapisany jako niezweryfikowany na jakimś koncie, żądanie musi zawierać też sesję tego konta albo plik cookie wyzwania ustawiany przy logowaniu z [`requireVerification`](#requireverification). W przeciwnym razie zwraca `PHONE_NUMBER_PENDING_VERIFICATION`.
+
+<APIMethod path="/phone-number/verify" method="POST">
+  ```ts
+  type verifyPhoneNumber = {
+      /**
+       * Phone number to verify.
+       */
+      phoneNumber: string = "+1234567890"
+      /**
+       * OTP code.
+       */
+      code: string = "123456"
+      /**
+       * Disable session creation after verification.
+       */
+      disableSession?: boolean = false
+      /**
+       * Update the phone number of an existing logged-in user.
+       * Requires an active session.
+       */
+      updatePhoneNumber?: boolean = false
+  }
+  ```
+</APIMethod>
+
+### Zużycie kodu OTP na serwerze \[#consume-an-otp-on-the-server]
+
+W niestandardowych przepływach rejestracji lub łączenia kont możesz zużyć kod OTP bez tworzenia
+ani aktualizowania użytkownika czy sesji. To API dostępne tylko na serwerze jest udostępniane przez `auth.api`;
+nie rejestruje trasy HTTP ani nie generuje metody `authClient`.
+
+```ts title="auth.ts"
+const result = await auth.api.consumePhoneNumberOTP({
+    body: {
+        phoneNumber: "+1234567890",
+        code: "123456"
+    }
+})
+```
+
+Ta metoda używa tej samej walidacji i tego samego sposobu zużywania kodu co
+`verifyPhoneNumber`; nie wprowadza silniejszej gwarancji współbieżności.
+Jeśli twój przepływ serwerowy może otrzymywać równoległe próby użycia kodu
+i wymaga ściśle jednorazowej akceptacji, skonfiguruj [`verifyOTP`](#verifyotp)
+z dostawcą, który atomowo zużywa zaakceptowane kody.
+
+Wywołuj tę metodę wewnątrz przepływu serwerowego, który korzysta z wyniku weryfikacji;
+nie zwraca ona sesji ani dowodu weryfikacji, którego można użyć ponownie. Najpierw sprawdź
+wszystkie dane wejściowe, które nie zależą od udanej weryfikacji OTP. Jeśli udostępniasz
+tę możliwość przez własny publiczny endpoint, zastosuj tam limit żądań (rate limit)
+i odpowiednią ochronę przed nadużyciami.
+
+### Rejestracja numerem telefonu \[#allow-sign-up-with-phone-number]
+
+Aby pozwolić użytkownikom rejestrować się numerem telefonu, przekaż opcję `signUpOnVerification` w konfiguracji wtyczki. Wymaga ona przekazania funkcji `getTempEmail`, która generuje tymczasowy adres e-mail dla użytkownika.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        phoneNumber({
+            sendOTP: ({ phoneNumber, code }, ctx) => {
+                // Implement sending OTP code via SMS
+            },
+            signUpOnVerification: {
+                getTempEmail: (phoneNumber) => {
+                    return `${phoneNumber}@my-site.com`
+                },
+                //optionally, you can also pass `getTempName` function to generate a temporary name for the user
+                getTempName: (phoneNumber) => {
+                    return phoneNumber //by default, it will use the phone number as the name
+                }
+            }
+        })
+    ]
+})
+```
+
+<Callout>
+  Zdecydowanie zalecamy, aby nie czekać (await) na funkcję `sendOTP`. Jeśli na nią poczekasz, spowolni to żądanie i może umożliwić ataki czasowe (timing attacks). Na platformach serverless możesz użyć `waitUntil`, aby mieć pewność, że kod OTP zostanie wysłany.
+</Callout>
+
+Jeśli schemat użytkownika ma dodatkowe wymagane pola, możesz je przekazać w treści żądania weryfikacji:
+
+```ts title="auth-client.ts"
+await authClient.phoneNumber.verify({
+    phoneNumber: "+1234567890",
+    code: "123456",
+    customField: "custom-value", // additional field [!code highlight]
+})
+```
+
+### Logowanie numerem telefonu \[#sign-in-with-phone-number]
+
+Oprócz logowania użytkownika przepływem wyślij–zweryfikuj możesz też użyć numeru telefonu jako identyfikatora i logować użytkownika numerem telefonu i hasłem.
+
+<Callout type="warn">
+  Aby zalogować się numerem telefonu i hasłem, użytkownik musi mieć odpowiedni rekord w tabeli `account` z `providerId` ustawionym dokładnie na `"credential"`. Jeśli migrujesz z innego dostawcy uwierzytelniania lub ręcznie zasilasz bazę użytkownikami, upewnij się, że ten rekord istnieje.
+</Callout>
+
+<APIMethod path="/sign-in/phone-number" method="POST">
+  ```ts
+  type signInPhoneNumber = {
+      /**
+       * Phone number to sign in. 
+       */
+      phoneNumber: string = "+1234567890"
+      /**
+       * Password to use for sign in. 
+       */
+      password: string
+      /**
+       * Remember the session. 
+       */
+      rememberMe?: boolean = true
+  }
+  ```
+</APIMethod>
+
+### Zmiana numeru telefonu \[#update-phone-number]
+
+Zalogowani użytkownicy mogą zmienić swój numer telefonu na nowy. Najpierw wyślij kod OTP na nowy numer telefonu:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+await authClient.phoneNumber.sendOtp({
+    phoneNumber: "+1234567890" // New phone number // [!code highlight]
+})
+```
+
+Następnie zweryfikuj nowy numer telefonu z `updatePhoneNumber: true`:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const isVerified = await authClient.phoneNumber.verify({
+    phoneNumber: "+1234567890",
+    code: "123456",
+    updatePhoneNumber: true // [!code highlight]
+})
+```
+
+Numer zweryfikowany na innym koncie zwraca `PHONE_NUMBER_EXIST`. Numer zapisany jako niezweryfikowany na innym koncie zostaje przeniesiony do zalogowanego użytkownika.
+
+### Usuwanie numeru telefonu \[#remove-phone-number]
+
+Zalogowani użytkownicy mogą zwolnić swój numer telefonu, przekazując `null` do `updateUser`. Wtyczka atomowo czyści numer telefonu i resetuje flagę weryfikacji, zwalniając numer, aby inne konto mogło go przejąć przez standardowy przepływ weryfikacji.
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+await authClient.updateUser({
+    phoneNumber: null // [!code highlight]
+})
+```
+
+Ze względów bezpieczeństwa numer telefonu jest ustawiany wyłącznie przez jego weryfikację. Aktualizacje przez `updateUser` z wartością inną niż null oraz `phoneNumber` wysłany do trasy rejestracji lub logowania są odrzucane, a numer zmapowany z profilu społecznościowego nie jest zapisywany, także przy łączeniu kont. Zmiana na inny numer telefonu zawsze wymaga weryfikacji OTP przez `verify` z `updatePhoneNumber: true`.
+
+### Wyłączanie tworzenia sesji \[#disable-session-creation]
+
+Domyślnie wtyczka tworzy sesję dla użytkownika po weryfikacji numeru telefonu. Możesz to wyłączyć, przekazując `disableSession: true` do metody `verify`.
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const isVerified = await authClient.phoneNumber.verify({
+    phoneNumber: "+1234567890",
+    code: "123456",
+    disableSession: true // [!code highlight]
+})
+```
+
+### Żądanie resetowania hasła \[#request-password-reset]
+
+Aby rozpocząć przepływ resetowania hasła z użyciem `phoneNumber`, wywołaj w kliencie `requestPasswordReset`, który wyśle kod OTP na numer telefonu użytkownika.
+
+<APIMethod path="/phone-number/request-password-reset" method="POST">
+  ```ts
+  type requestPasswordResetPhoneNumber = {
+      /**
+       * The phone number which is associated with the user. 
+       */
+      phoneNumber: string = "+1234567890"
+  }
+  ```
+</APIMethod>
+
+Następnie zresetuj hasło, wywołując w kliencie `resetPassword` z kodem OTP i nowym hasłem.
+
+Resetowanie działa tylko dla zweryfikowanego numeru telefonu. Dla niezweryfikowanego numeru `requestPasswordReset` nadal zwraca `{ status: true }`, ale nie wysyła kodu, a `resetPassword` zwraca `PHONE_NUMBER_PENDING_VERIFICATION`.
+
+<APIMethod path="/phone-number/reset-password" method="POST">
+  ```ts
+  type resetPasswordPhoneNumber = {
+      /**
+       * The one time password to reset the password. 
+       */
+      otp: string = "123456"
+      /**
+       * The phone number to the account which intends to reset the password for. 
+       */
+      phoneNumber: string = "+1234567890"
+      /**
+       * The new password. 
+       */
+      newPassword: string = "new-and-secure-password"
+  }
+  ```
+</APIMethod>
+
+Jeśli nowe hasło zostanie odrzucone, na przykład przez wtyczkę [Have I Been Pwned](/docs/plugins/have-i-been-pwned), kod OTP nie jest zużywany i można go użyć ponownie. Jeśli zawiedzie późniejszy krok resetowania, taki jak unieważnienie sesji lub zapisanie hasła, kod OTP pozostaje ważny tylko wtedy, gdy adapter twojej bazy danych ma włączone transakcje, a wartości weryfikacji są przechowywane w bazie danych. Tak jest domyślnie bez pamięci pomocniczej; przy [pamięci pomocniczej (secondary storage)](/docs/concepts/database#secondary-storage) ustaw [`verification.storeInDatabase: true`](/docs/reference/options#verification). Błędny kod OTP nadal liczy się do `allowedAttempts`.
+
+Przy własnym [`verifyOTP`](#verifyotp) kod sprawdza twój dostawca i zwykle go przy tym zużywa, więc te gwarancje nie mają zastosowania. Zbyt krótkie lub zbyt długie hasło jest odrzucane przed wywołaniem dostawcy, ale hasło odrzucone później, na przykład przez Have I Been Pwned, zużyło już kod i użytkownik musi poprosić o nowy.
+
+## Opcje \[#options]
+
+### `otpLength` \[#otplength]
+
+Długość generowanego kodu OTP. Domyślnie `6`.
+
+### `sendOTP` \[#sendotp]
+
+Wymagany callback, który wysyła kod OTP na numer telefonu użytkownika. Przyjmuje jako argumenty numer telefonu i kod OTP. Jeśli callbacku brakuje, a `requireVerification` jest włączone, logowanie numerem telefonu zwraca `SEND_OTP_NOT_IMPLEMENTED`.
+
+### `expiresIn` \[#expiresin]
+
+Czas w sekundach, po którym kod OTP wygasa. Domyślnie `300` sekund.
+
+### `callbackOnVerification` \[#callbackonverification]
+
+Funkcja wywoływana po weryfikacji numeru telefonu. Jako pierwszy argument przyjmuje numer telefonu i obiekt użytkownika, a jako drugi obiekt żądania.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        phoneNumber({
+            sendOTP: ({ phoneNumber, code }, ctx) => {
+                // Implement sending OTP code via SMS
+            },
+            callbackOnVerification: async ({ phoneNumber, user }, ctx) => { // [!code highlight]
+                // Implement callback after phone number verification // [!code highlight]
+            } // [!code highlight]
+        })
+    ]
+})
+```
+
+### `sendPasswordResetOTP` \[#sendpasswordresetotp]
+
+Funkcja, która wysyła kod OTP na numer telefonu użytkownika w celu zresetowania hasła. Przyjmuje jako argumenty numer telefonu i kod OTP. Jest wywoływana tylko dla zweryfikowanych numerów telefonu.
+
+### `phoneNumberValidator` \[#phonenumbervalidator]
+
+Własna funkcja walidująca numer telefonu. Przyjmuje numer telefonu jako argument i zwraca wartość logiczną określającą, czy numer telefonu jest prawidłowy.
+
+### `verifyOTP` \[#verifyotp]
+
+Własna funkcja weryfikująca kod OTP. Gdy ją podasz, zostanie użyta zamiast domyślnej, wewnętrznej logiki weryfikacji. Przydaje się, gdy chcesz zintegrować zewnętrznych dostawców SMS, którzy obsługują weryfikację OTP (np. Twilio Verify, AWS SNS). Funkcja przyjmuje obiekt z właściwościami `phoneNumber` i `code` oraz obiekt żądania i zwraca wartość logiczną albo promise rozwiązywany do wartości logicznej, która określa, czy kod OTP jest prawidłowy.
+
+Funkcja sprawdza kody przy weryfikacji numeru telefonu, w [`consumePhoneNumberOTP`](#consume-an-otp-on-the-server) i przy [resetowaniu hasła](#request-password-reset). Jeśli `sendPasswordResetOTP` wysyła kod wygenerowany przez Entro Auth, a nie kod od twojego dostawcy, `verifyOTP` musi akceptować także ten kod.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        phoneNumber({
+            sendOTP: ({ phoneNumber, code }, ctx) => {
+                // Send OTP via your SMS provider
+            },
+            verifyOTP: async ({ phoneNumber, code }, ctx) => { // [!code highlight]
+                // Verify OTP with your desired logic (e.g., Twilio Verify) // [!code highlight]
+                // This is just an example, not a real implementation. // [!code highlight]
+                const isValid = await twilioClient.verify // [!code highlight]
+                    .services('YOUR_SERVICE_SID') // [!code highlight]
+                    .verificationChecks // [!code highlight]
+                    .create({ to: phoneNumber, code }); // [!code highlight]
+                return isValid.status === 'approved'; // [!code highlight]
+            } // [!code highlight]
+        })
+    ]
+})
+```
+
+<Callout type="warn">
+  Gdy używasz tej opcji, zadbaj o prawidłową walidację, ponieważ zastępuje ona naszą wewnętrzną logikę weryfikacji.
+</Callout>
+
+### `signUpOnVerification` \[#signuponverification]
+
+Obiekt z następującymi właściwościami:
+
+* `getTempEmail`: funkcja, która generuje tymczasowy adres e-mail dla użytkownika. Przyjmuje numer telefonu jako argument i zwraca tymczasowy adres e-mail.
+* `getTempName`: funkcja, która generuje tymczasową nazwę użytkownika. Przyjmuje numer telefonu jako argument i zwraca tymczasową nazwę.
+
+### `requireVerification` \[#requireverification]
+
+Gdy ta opcja jest włączona, użytkownicy nie mogą logować się numerem telefonu, dopóki nie zostanie on zweryfikowany. Jeśli hasło jest poprawne, ale numer nie jest zweryfikowany, serwer odpowiada błędem 401 (PHONE_NUMBER_NOT_VERIFIED), wysyła kod OTP i ustawia plik cookie, który pozwala `verify` dokończyć weryfikację dla tego konta w ciągu `Math.min(expiresIn, 300)` sekund. Wywołaj `verify` z tej samej przeglądarki. Kod serwera wywołujący `auth.api` musi przekazywać nagłówki żądania i pliki cookie z odpowiedzi.
+
+Resetowanie hasła także wymaga zweryfikowanego numeru. Na niezweryfikowany numer nie jest wysyłany żaden kod resetowania, a `resetPassword` zwraca błąd 400 (PHONE_NUMBER_PENDING_VERIFICATION) bez dodawania ani zmiany hasła.
+
+## Schemat \[#schema]
+
+Wtyczka wymaga dodania 2 pól do tabeli użytkowników
+
+### Tabela użytkowników \[#user-table]
+
+export const phoneNumberUserTableFields = [
+	{
+		name: "phoneNumber",
+		type: "string",
+		description: "Numer telefonu użytkownika",
+		isUnique: true,
+		isOptional: true,
+	},
+	{
+		name: "phoneNumberVerified",
+		type: "boolean",
+		description: "Czy numer telefonu jest zweryfikowany",
+		defaultValue: false,
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={phoneNumberUserTableFields} />
+
+### Próby weryfikacji OTP \[#otp-verification-attempts]
+
+Wtyczka numeru telefonu ma wbudowaną ochronę przed atakami brute force, która ogranicza liczbę prób weryfikacji dla każdego kodu OTP.
+
+```typescript
+phoneNumber({
+  allowedAttempts: 3, // default is 3
+  // ... other options
+})
+```
+
+Gdy użytkownik przekroczy dozwoloną liczbę prób weryfikacji:
+
+* Kod OTP jest automatycznie usuwany
+* Kolejne próby weryfikacji zwracają status 403 (Forbidden) z komunikatem „Too many attempts”
+* Aby kontynuować, użytkownik musi poprosić o nowy kod OTP
+
+Przykładowa odpowiedź z błędem po przekroczeniu liczby prób:
+
+```json
+{
+  "error": {
+    "status": 403,
+    "message": "Too many attempts"
+  }
+}
+```
+
+<Callout type="warning">
+  Po otrzymaniu statusu 403 poproś użytkownika, aby zażądał nowego kodu OTP
+</Callout>

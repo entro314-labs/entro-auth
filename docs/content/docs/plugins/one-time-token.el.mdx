@@ -1,0 +1,129 @@
+---
+icon: pluginsOneTimeToken
+sidebarTitle: "Token μίας χρήσης"
+title: Plugin token μίας χρήσης (One-Time Token)
+description: Δημιουργία και επαλήθευση tokens μίας χρήσης
+---
+
+Το plugin One-Time Token (OTT) δημιουργεί και επαληθεύει ασφαλή tokens συνεδρίας μίας χρήσης. Χρησιμοποιούνται συνήθως για έλεγχο ταυτότητας μεταξύ διαφορετικών domains.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στη ρύθμιση ελέγχου ταυτότητας \[#add-the-plugin-to-your-auth-config]
+
+    Για να χρησιμοποιήσετε το plugin One-Time Token, προσθέστε το στη ρύθμιση ελέγχου ταυτότητας.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { oneTimeToken } from "@entro314labs/entro-auth/plugins/one-time-token"; // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+          oneTimeToken() // [!code highlight]
+        ]
+        // ... other auth config
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
+
+    Στη συνέχεια, προσθέστε το plugin one-time-token του client στο instance του client ελέγχου ταυτότητας.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { oneTimeTokenClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            oneTimeTokenClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### 1. Δημιουργία token \[#1-generate-a-token]
+
+Δημιουργήστε ένα token με το `auth.api.generateOneTimeToken` ή το `authClient.oneTimeToken.generate`
+
+<APIMethod path="/one-time-token/generate" method="GET" requireSession>
+  ```ts
+  type generateOneTimeToken = {
+  }
+  ```
+</APIMethod>
+
+Επιστρέφεται ένα `token` συνδεδεμένο με την τρέχουσα συνεδρία, με το οποίο μπορεί να επαληθευτεί το token μίας χρήσης. Από προεπιλογή, το token λήγει σε 3 λεπτά.
+
+### 2. Επαλήθευση του token \[#2-verify-the-token]
+
+Όταν ο χρήστης πατήσει τον σύνδεσμο ή υποβάλει το token, χρησιμοποιήστε τη μέθοδο `auth.api.verifyOneTimeToken` ή `authClient.oneTimeToken.verify` σε μια άλλη διαδρομή API για να το επικυρώσετε.
+
+<APIMethod path="/one-time-token/verify" method="POST">
+  ```ts
+  type verifyOneTimeToken = {
+      /**
+       * The token to verify. 
+       */
+      token: string = "some-token"
+  }
+  ```
+</APIMethod>
+
+Επιστρέφεται η συνεδρία που ήταν συνδεδεμένη με το token.
+
+## Επιλογές \[#options]
+
+Μπορείτε να ρυθμίσετε τις εξής επιλογές όταν προσθέτετε το plugin `oneTimeToken`:
+
+* **`disableClientRequest`** (boolean): Προαιρετικό. Αν είναι `true`, το token δημιουργείται μόνο στην πλευρά του διακομιστή. Προεπιλογή: `false`.
+* **`expiresIn`** (number): Προαιρετικό. Η διάρκεια ισχύος του token σε λεπτά. Προεπιλογή: `3`.
+
+```ts
+oneTimeToken({
+    expiresIn: 10 // 10 minutes
+})
+```
+
+* **`generateToken`**: Μια προσαρμοσμένη συνάρτηση δημιουργίας token που δέχεται ως παραμέτρους το αντικείμενο `session` και ένα `ctx`.
+
+* **`storeToken`**: Προαιρετικό. Ορίζει πώς αποθηκεύεται το token στη βάση δεδομένων σας.
+
+  * **`plain`**: Το token αποθηκεύεται ως απλό κείμενο. (Προεπιλογή)
+  * **`hashed`**: Το token κατακερματίζεται με την προεπιλεγμένη συνάρτηση κατακερματισμού.
+  * **`custom-hasher`**: Μια προσαρμοσμένη συνάρτηση κατακερματισμού που δέχεται ένα token και επιστρέφει το hash του.
+
+<Callout type="info">
+  Σημείωση: Δεν επηρεάζει το token που αποστέλλεται, μόνο το token που αποθηκεύεται στη βάση δεδομένων σας.
+</Callout>
+
+Παραδείγματα:
+
+```ts title="No hashing (default)"
+oneTimeToken({
+    storeToken: "plain"
+})
+```
+
+```ts title="built-in hasher"
+oneTimeToken({
+    storeToken: "hashed"
+})
+```
+
+```ts title="custom hasher"
+oneTimeToken({
+    storeToken: {
+        type: "custom-hasher",
+        hash: async (token) => {
+            return myCustomHasher(token);
+        }
+    }
+})
+```

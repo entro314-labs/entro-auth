@@ -1,0 +1,454 @@
+---
+icon: pluginsPhoneNumber
+title: Αριθμός τηλεφώνου
+description: Plugin αριθμού τηλεφώνου
+---
+
+Το plugin αριθμού τηλεφώνου επεκτείνει το σύστημα ελέγχου ταυτότητας, ώστε οι χρήστες να μπορούν να συνδέονται και να εγγράφονται με τον αριθμό τηλεφώνου τους. Περιλαμβάνει κωδικούς μίας χρήσης (OTP) για την επαλήθευση των αριθμών τηλεφώνου.
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στον διακομιστή \[#add-plugin-to-the-server]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { phoneNumber } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    const auth = entroAuth({
+        plugins: [ 
+            phoneNumber({  // [!code highlight]
+                sendOTP: ({ phoneNumber, code }, ctx) => { // [!code highlight]
+                    // Implement sending OTP code via SMS // [!code highlight]
+                } // [!code highlight]
+            }) // [!code highlight]
+        ] 
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations \[#migrate-the-database]
+
+    Εκτελέστε το migration ή δημιουργήστε το σχήμα για να προσθέσετε στη βάση δεδομένων τα απαραίτητα πεδία και πίνακες.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τα πεδία χειροκίνητα, δείτε την ενότητα [Σχήμα](#schema).
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { phoneNumberClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    const authClient = createAuthClient({
+        plugins: [
+            phoneNumberClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Αποστολή OTP για επαλήθευση \[#send-otp-for-verification]
+
+Για να στείλετε έναν κωδικό OTP στον αριθμό τηλεφώνου ενός χρήστη για επαλήθευση, χρησιμοποιήστε το endpoint `sendVerificationCode`.
+
+<APIMethod path="/phone-number/send-otp" method="POST">
+  ```ts
+  type sendPhoneNumberOTP = {
+      /**
+       * Phone number to send OTP. 
+       */
+      phoneNumber: string = "+1234567890"
+  }
+  ```
+</APIMethod>
+
+### Επαλήθευση αριθμού τηλεφώνου \[#verify-phone-number]
+
+Αφού σταλεί ο κωδικός OTP, οι χρήστες επαληθεύουν τον αριθμό τηλεφώνου τους δίνοντας τον κωδικό.
+
+Αν ο αριθμός είναι ήδη αποθηκευμένος ως μη επαληθευμένος σε κάποιον λογαριασμό, το αίτημα πρέπει να φέρει επίσης τη συνεδρία αυτού του λογαριασμού ή το cookie πρόκλησης (challenge) που ορίζει η σύνδεση με [`requireVerification`](#requireverification). Διαφορετικά επιστρέφει `PHONE_NUMBER_PENDING_VERIFICATION`.
+
+<APIMethod path="/phone-number/verify" method="POST">
+  ```ts
+  type verifyPhoneNumber = {
+      /**
+       * Phone number to verify.
+       */
+      phoneNumber: string = "+1234567890"
+      /**
+       * OTP code.
+       */
+      code: string = "123456"
+      /**
+       * Disable session creation after verification.
+       */
+      disableSession?: boolean = false
+      /**
+       * Update the phone number of an existing logged-in user.
+       * Requires an active session.
+       */
+      updatePhoneNumber?: boolean = false
+  }
+  ```
+</APIMethod>
+
+### Κατανάλωση OTP στον διακομιστή \[#consume-an-otp-on-the-server]
+
+Για προσαρμοσμένες ροές εγγραφής ή σύνδεσης λογαριασμών, καταναλώστε έναν κωδικό OTP χωρίς να
+δημιουργήσετε ή να ενημερώσετε χρήστη ή συνεδρία. Αυτό το API, μόνο για τον διακομιστή, εκτίθεται μέσω του `auth.api`·
+δεν καταχωρίζει διαδρομή HTTP ούτε δημιουργεί μέθοδο στο `authClient`.
+
+```ts title="auth.ts"
+const result = await auth.api.consumePhoneNumberOTP({
+    body: {
+        phoneNumber: "+1234567890",
+        code: "123456"
+    }
+})
+```
+
+Η μέθοδος αυτή επικυρώνει και καταναλώνει τον κωδικό όπως και το
+`verifyPhoneNumber`· δεν προσφέρει ισχυρότερη εγγύηση ταυτοχρονισμού.
+Αν η ροή του διακομιστή σας μπορεί να δεχτεί παράλληλες προσπάθειες εξαργύρωσης και απαιτεί
+αυστηρά μία μόνο αποδοχή, ρυθμίστε το [`verifyOTP`](#verifyotp) με έναν
+πάροχο που καταναλώνει τους κωδικούς που αποδέχεται σε μία ατομική (atomic) πράξη.
+
+Καλέστε τη μέθοδο μέσα στη ροή του διακομιστή που χρησιμοποιεί το αποτέλεσμα της επαλήθευσης·
+δεν επιστρέφει συνεδρία ούτε επαναχρησιμοποιήσιμη απόδειξη επαλήθευσης. Επικυρώστε πρώτα όσα
+δεδομένα εισόδου δεν εξαρτώνται από την επιτυχή επαλήθευση του OTP. Αν εκθέτετε
+αυτή τη δυνατότητα μέσω δικού σας δημόσιου endpoint, εφαρμόστε εκεί όριο αιτημάτων (rate limit) και
+κατάλληλη προστασία από κατάχρηση.
+
+### Εγγραφή με αριθμό τηλεφώνου \[#allow-sign-up-with-phone-number]
+
+Για να επιτρέψετε στους χρήστες να εγγράφονται με τον αριθμό τηλεφώνου τους, περάστε την επιλογή `signUpOnVerification` στη ρύθμιση του plugin. Απαιτεί μια συνάρτηση `getTempEmail` που δημιουργεί ένα προσωρινό email για τον χρήστη.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        phoneNumber({
+            sendOTP: ({ phoneNumber, code }, ctx) => {
+                // Implement sending OTP code via SMS
+            },
+            signUpOnVerification: {
+                getTempEmail: (phoneNumber) => {
+                    return `${phoneNumber}@my-site.com`
+                },
+                //optionally, you can also pass `getTempName` function to generate a temporary name for the user
+                getTempName: (phoneNumber) => {
+                    return phoneNumber //by default, it will use the phone number as the name
+                }
+            }
+        })
+    ]
+})
+```
+
+<Callout>
+  Συνιστούμε ανεπιφύλακτα να μην περιμένετε (await) τη συνάρτηση `sendOTP`. Αν την περιμένετε, το αίτημα καθυστερεί και μπορεί να επιτρέψει επιθέσεις χρονισμού (timing attacks). Σε πλατφόρμες serverless, μπορείτε να χρησιμοποιήσετε το `waitUntil` για να βεβαιωθείτε ότι ο κωδικός OTP αποστέλλεται.
+</Callout>
+
+Αν το σχήμα χρήστη σας έχει επιπλέον υποχρεωτικά πεδία, μπορείτε να τα περάσετε στο σώμα του αιτήματος επαλήθευσης:
+
+```ts title="auth-client.ts"
+await authClient.phoneNumber.verify({
+    phoneNumber: "+1234567890",
+    code: "123456",
+    customField: "custom-value", // additional field [!code highlight]
+})
+```
+
+### Σύνδεση μέσω αριθμού τηλεφώνου \[#sign-in-with-phone-number]
+
+Εκτός από τη σύνδεση με τη ροή αποστολής και επαλήθευσης κωδικού, μπορείτε επίσης να χρησιμοποιήσετε τον αριθμό τηλεφώνου ως αναγνωριστικό και να συνδέετε τον χρήστη με αριθμό τηλεφώνου και κωδικό πρόσβασης.
+
+<Callout type="warn">
+  Για σύνδεση με αριθμό τηλεφώνου και κωδικό πρόσβασης, ο χρήστης πρέπει να έχει αντίστοιχη εγγραφή στον πίνακα `account` με το `providerId` ορισμένο ακριβώς σε `"credential"`. Αν μεταφέρεστε από άλλον πάροχο ελέγχου ταυτότητας ή προσθέτετε χρήστες χειροκίνητα, βεβαιωθείτε ότι η εγγραφή αυτή υπάρχει.
+</Callout>
+
+<APIMethod path="/sign-in/phone-number" method="POST">
+  ```ts
+  type signInPhoneNumber = {
+      /**
+       * Phone number to sign in. 
+       */
+      phoneNumber: string = "+1234567890"
+      /**
+       * Password to use for sign in. 
+       */
+      password: string
+      /**
+       * Remember the session. 
+       */
+      rememberMe?: boolean = true
+  }
+  ```
+</APIMethod>
+
+### Ενημέρωση αριθμού τηλεφώνου \[#update-phone-number]
+
+Οι χρήστες που είναι ήδη συνδεδεμένοι μπορούν να αλλάξουν τον αριθμό τηλεφώνου τους. Πρώτα, στείλτε έναν κωδικό OTP στον νέο αριθμό τηλεφώνου:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+await authClient.phoneNumber.sendOtp({
+    phoneNumber: "+1234567890" // New phone number // [!code highlight]
+})
+```
+
+Στη συνέχεια, επαληθεύστε τον νέο αριθμό τηλεφώνου με `updatePhoneNumber: true`:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const isVerified = await authClient.phoneNumber.verify({
+    phoneNumber: "+1234567890",
+    code: "123456",
+    updatePhoneNumber: true // [!code highlight]
+})
+```
+
+Ένας αριθμός επαληθευμένος σε άλλον λογαριασμό επιστρέφει `PHONE_NUMBER_EXIST`. Ένας αριθμός αποθηκευμένος ως μη επαληθευμένος σε άλλον λογαριασμό μεταφέρεται στον συνδεδεμένο χρήστη.
+
+### Αφαίρεση αριθμού τηλεφώνου \[#remove-phone-number]
+
+Οι συνδεδεμένοι χρήστες μπορούν να αποδεσμεύσουν τον αριθμό τηλεφώνου τους περνώντας `null` στο `updateUser`. Το plugin, σε μία ατομική (atomic) πράξη, διαγράφει τον αριθμό τηλεφώνου και επαναφέρει την ένδειξη επαλήθευσης, ώστε ο αριθμός να ελευθερωθεί και να μπορεί να τον διεκδικήσει άλλος λογαριασμός μέσω της κανονικής ροής επαλήθευσης.
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+await authClient.updateUser({
+    phoneNumber: null // [!code highlight]
+})
+```
+
+Για λόγους ασφαλείας, ένας αριθμός τηλεφώνου ορίζεται μόνο μέσω επαλήθευσης. Οι ενημερώσεις με τιμή διαφορετική από null μέσω του `updateUser` και ένα `phoneNumber` που στέλνεται σε διαδρομή εγγραφής ή σύνδεσης απορρίπτονται, και ένας αριθμός που αντιστοιχίζεται από προφίλ κοινωνικού δικτύου δεν αποθηκεύεται, ούτε κατά τη σύνδεση λογαριασμών. Η αλλαγή σε διαφορετικό αριθμό τηλεφώνου απαιτεί πάντα επαλήθευση OTP μέσω του `verify` με `updatePhoneNumber: true`.
+
+### Απενεργοποίηση δημιουργίας συνεδρίας \[#disable-session-creation]
+
+Από προεπιλογή, το plugin δημιουργεί συνεδρία για τον χρήστη μετά την επαλήθευση του αριθμού τηλεφώνου. Μπορείτε να απενεργοποιήσετε αυτή τη συμπεριφορά περνώντας `disableSession: true` στη μέθοδο `verify`.
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const isVerified = await authClient.phoneNumber.verify({
+    phoneNumber: "+1234567890",
+    code: "123456",
+    disableSession: true // [!code highlight]
+})
+```
+
+### Αίτημα επαναφοράς κωδικού πρόσβασης \[#request-password-reset]
+
+Για να ξεκινήσετε μια ροή επαναφοράς κωδικού πρόσβασης με `phoneNumber`, καλέστε το `requestPasswordReset` στον client, ώστε να σταλεί ένας κωδικός OTP στον αριθμό τηλεφώνου του χρήστη.
+
+<APIMethod path="/phone-number/request-password-reset" method="POST">
+  ```ts
+  type requestPasswordResetPhoneNumber = {
+      /**
+       * The phone number which is associated with the user. 
+       */
+      phoneNumber: string = "+1234567890"
+  }
+  ```
+</APIMethod>
+
+Στη συνέχεια, επαναφέρετε τον κωδικό πρόσβασης καλώντας το `resetPassword` στον client με τον κωδικό OTP και τον νέο κωδικό πρόσβασης.
+
+Η επαναφορά λειτουργεί μόνο για επαληθευμένο αριθμό τηλεφώνου. Για μη επαληθευμένο αριθμό, το `requestPasswordReset` επιστρέφει και πάλι `{ status: true }` αλλά δεν στέλνει κωδικό, και το `resetPassword` επιστρέφει `PHONE_NUMBER_PENDING_VERIFICATION`.
+
+<APIMethod path="/phone-number/reset-password" method="POST">
+  ```ts
+  type resetPasswordPhoneNumber = {
+      /**
+       * The one time password to reset the password. 
+       */
+      otp: string = "123456"
+      /**
+       * The phone number to the account which intends to reset the password for. 
+       */
+      phoneNumber: string = "+1234567890"
+      /**
+       * The new password. 
+       */
+      newPassword: string = "new-and-secure-password"
+  }
+  ```
+</APIMethod>
+
+Αν ο νέος κωδικός πρόσβασης απορριφθεί, για παράδειγμα από το plugin [Have I Been Pwned](/docs/plugins/have-i-been-pwned), ο κωδικός OTP δεν καταναλώνεται και μπορεί να χρησιμοποιηθεί ξανά. Αν αποτύχει ένα μεταγενέστερο βήμα της επαναφοράς, όπως η ανάκληση των συνεδριών ή η αποθήκευση του κωδικού πρόσβασης, ο κωδικός OTP παραμένει χρησιμοποιήσιμος μόνο όταν οι συναλλαγές (transactions) είναι ενεργές για τον adapter της βάσης δεδομένων σας και οι τιμές επαλήθευσης αποθηκεύονται στη βάση δεδομένων. Αυτή είναι η προεπιλογή χωρίς δευτερεύουσα αποθήκευση· με [δευτερεύουσα αποθήκευση (secondary storage)](/docs/concepts/database#secondary-storage), ορίστε [`verification.storeInDatabase: true`](/docs/reference/options#verification). Ένας λάθος κωδικός OTP μετράει και πάλι στο `allowedAttempts`.
+
+Με προσαρμοσμένο [`verifyOTP`](#verifyotp), ο πάροχός σας ελέγχει τον κωδικό και συνήθως τον καταναλώνει, οπότε αυτές οι εγγυήσεις δεν ισχύουν. Ένας κωδικός πρόσβασης πολύ σύντομος ή πολύ μακρύς απορρίπτεται πριν κληθεί ο πάροχος, αλλά ένας κωδικός πρόσβασης που απορρίπτεται αργότερα, για παράδειγμα από το Have I Been Pwned, έχει ήδη καταναλώσει τον κωδικό OTP, και ο χρήστης πρέπει να ζητήσει νέο.
+
+## Επιλογές \[#options]
+
+### `otpLength` \[#otplength]
+
+Το μήκος του κωδικού OTP που δημιουργείται. Προεπιλογή: `6`.
+
+### `sendOTP` \[#sendotp]
+
+Ένα υποχρεωτικό callback που στέλνει τον κωδικό OTP στον αριθμό τηλεφώνου του χρήστη. Δέχεται ως ορίσματα τον αριθμό τηλεφώνου και τον κωδικό OTP. Αν το callback λείπει ενώ είναι ενεργό το `requireVerification`, η σύνδεση με τηλέφωνο επιστρέφει `SEND_OTP_NOT_IMPLEMENTED`.
+
+### `expiresIn` \[#expiresin]
+
+Ο χρόνος σε δευτερόλεπτα μετά τον οποίο λήγει ο κωδικός OTP. Προεπιλογή: `300` δευτερόλεπτα.
+
+### `callbackOnVerification` \[#callbackonverification]
+
+Μια συνάρτηση που καλείται μετά την επαλήθευση του αριθμού τηλεφώνου. Δέχεται ως πρώτο όρισμα τον αριθμό τηλεφώνου και το αντικείμενο του χρήστη και ως δεύτερο όρισμα ένα αντικείμενο αιτήματος.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        phoneNumber({
+            sendOTP: ({ phoneNumber, code }, ctx) => {
+                // Implement sending OTP code via SMS
+            },
+            callbackOnVerification: async ({ phoneNumber, user }, ctx) => { // [!code highlight]
+                // Implement callback after phone number verification // [!code highlight]
+            } // [!code highlight]
+        })
+    ]
+})
+```
+
+### `sendPasswordResetOTP` \[#sendpasswordresetotp]
+
+Μια συνάρτηση που στέλνει τον κωδικό OTP στον αριθμό τηλεφώνου του χρήστη για επαναφορά κωδικού πρόσβασης. Δέχεται ως ορίσματα τον αριθμό τηλεφώνου και τον κωδικό OTP. Καλείται μόνο για επαληθευμένους αριθμούς τηλεφώνου.
+
+### `phoneNumberValidator` \[#phonenumbervalidator]
+
+Μια προσαρμοσμένη συνάρτηση επικύρωσης του αριθμού τηλεφώνου. Δέχεται ως όρισμα τον αριθμό τηλεφώνου και επιστρέφει ένα boolean που δείχνει αν ο αριθμός είναι έγκυρος.
+
+### `verifyOTP` \[#verifyotp]
+
+Μια προσαρμοσμένη συνάρτηση επαλήθευσης του κωδικού OTP. Όταν οριστεί, χρησιμοποιείται αντί για την προεπιλεγμένη εσωτερική λογική επαλήθευσης. Είναι χρήσιμη όταν θέλετε ενσωμάτωση με εξωτερικούς παρόχους SMS που χειρίζονται την επαλήθευση OTP (π.χ. Twilio Verify, AWS SNS). Η συνάρτηση δέχεται ένα αντικείμενο με τις ιδιότητες `phoneNumber` και `code` και ένα αντικείμενο αιτήματος, και επιστρέφει ένα boolean ή ένα promise που επιλύεται σε boolean και δείχνει αν ο κωδικός OTP είναι έγκυρος.
+
+Η συνάρτηση ελέγχει τους κωδικούς για την επαλήθευση αριθμού τηλεφώνου, το [`consumePhoneNumberOTP`](#consume-an-otp-on-the-server) και την [επαναφορά κωδικού πρόσβασης](#request-password-reset). Αν το `sendPasswordResetOTP` στέλνει τον κωδικό που δημιουργεί το Entro Auth και όχι κωδικό από τον πάροχό σας, το `verifyOTP` πρέπει να δέχεται κι αυτόν τον κωδικό.
+
+```ts
+import { entroAuth } from "@entro314labs/entro-auth";
+import { phoneNumber } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        phoneNumber({
+            sendOTP: ({ phoneNumber, code }, ctx) => {
+                // Send OTP via your SMS provider
+            },
+            verifyOTP: async ({ phoneNumber, code }, ctx) => { // [!code highlight]
+                // Verify OTP with your desired logic (e.g., Twilio Verify) // [!code highlight]
+                // This is just an example, not a real implementation. // [!code highlight]
+                const isValid = await twilioClient.verify // [!code highlight]
+                    .services('YOUR_SERVICE_SID') // [!code highlight]
+                    .verificationChecks // [!code highlight]
+                    .create({ to: phoneNumber, code }); // [!code highlight]
+                return isValid.status === 'approved'; // [!code highlight]
+            } // [!code highlight]
+        })
+    ]
+})
+```
+
+<Callout type="warn">
+  Όταν χρησιμοποιείτε αυτή την επιλογή, βεβαιωθείτε ότι έχετε υλοποιήσει σωστή επικύρωση, καθώς αντικαθιστά την εσωτερική μας λογική επαλήθευσης.
+</Callout>
+
+### `signUpOnVerification` \[#signuponverification]
+
+Ένα αντικείμενο με τις εξής ιδιότητες:
+
+* `getTempEmail`: Μια συνάρτηση που δημιουργεί ένα προσωρινό email για τον χρήστη. Δέχεται ως όρισμα τον αριθμό τηλεφώνου και επιστρέφει το προσωρινό email.
+* `getTempName`: Μια συνάρτηση που δημιουργεί ένα προσωρινό όνομα για τον χρήστη. Δέχεται ως όρισμα τον αριθμό τηλεφώνου και επιστρέφει το προσωρινό όνομα.
+
+### `requireVerification` \[#requireverification]
+
+Όταν είναι ενεργό, οι χρήστες δεν μπορούν να συνδεθούν με τον αριθμό τηλεφώνου τους μέχρι να επαληθευτεί. Αν ο κωδικός πρόσβασης είναι σωστός αλλά ο αριθμός δεν έχει επαληθευτεί, ο διακομιστής απαντά με σφάλμα 401 (PHONE_NUMBER_NOT_VERIFIED), στέλνει κωδικό OTP και ορίζει ένα cookie που επιτρέπει στο `verify` να ολοκληρωθεί για αυτόν τον λογαριασμό μέσα σε `Math.min(expiresIn, 300)` δευτερόλεπτα. Καλέστε το `verify` από τον ίδιο browser. Ο κώδικας διακομιστή που καλεί το `auth.api` πρέπει να προωθεί τις κεφαλίδες του αιτήματος και τα cookies της απόκρισης.
+
+Και η επαναφορά κωδικού πρόσβασης χρειάζεται επαληθευμένο αριθμό. Σε μη επαληθευμένο αριθμό δεν στέλνεται κωδικός επαναφοράς, και το `resetPassword` επιστρέφει σφάλμα 400 (PHONE_NUMBER_PENDING_VERIFICATION) χωρίς να προσθέσει ή να αλλάξει κωδικό πρόσβασης.
+
+## Σχήμα \[#schema]
+
+Το plugin απαιτεί την προσθήκη 2 πεδίων στον πίνακα χρηστών
+
+### Πίνακας χρηστών \[#user-table]
+
+export const phoneNumberUserTableFields = [
+	{
+		name: "phoneNumber",
+		type: "string",
+		description: "Ο αριθμός τηλεφώνου του χρήστη",
+		isUnique: true,
+		isOptional: true,
+	},
+	{
+		name: "phoneNumberVerified",
+		type: "boolean",
+		description: "Αν ο αριθμός τηλεφώνου έχει επαληθευτεί ή όχι",
+		defaultValue: false,
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={phoneNumberUserTableFields} />
+
+### Προσπάθειες επαλήθευσης OTP \[#otp-verification-attempts]
+
+Το plugin αριθμού τηλεφώνου περιλαμβάνει ενσωματωμένη προστασία από επιθέσεις brute force, περιορίζοντας τον αριθμό των προσπαθειών επαλήθευσης για κάθε κωδικό OTP.
+
+```typescript
+phoneNumber({
+  allowedAttempts: 3, // default is 3
+  // ... other options
+})
+```
+
+Όταν ένας χρήστης ξεπεράσει τον επιτρεπόμενο αριθμό προσπαθειών επαλήθευσης:
+
+* Ο κωδικός OTP διαγράφεται αυτόματα
+* Οι επόμενες προσπάθειες επαλήθευσης επιστρέφουν κατάσταση 403 (Forbidden) με το μήνυμα «Too many attempts»
+* Ο χρήστης πρέπει να ζητήσει νέο κωδικό OTP για να συνεχίσει
+
+Παράδειγμα απόκρισης σφάλματος μετά την υπέρβαση των προσπαθειών:
+
+```json
+{
+  "error": {
+    "status": 403,
+    "message": "Too many attempts"
+  }
+}
+```
+
+<Callout type="warning">
+  Όταν λαμβάνετε κατάσταση 403, προτρέψτε τον χρήστη να ζητήσει νέο κωδικό OTP
+</Callout>

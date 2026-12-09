@@ -1,0 +1,180 @@
+---
+title: OpsisID
+description: Logowanie przez eID z UE i weryfikacja tożsamości zalogowanego użytkownika przez OpsisID.
+---
+
+[OpsisID](https://opsisid.com) weryfikuje osoby dla platform w UE: krajowym eID albo dokumentem tożsamości i selfie, które sprawdza weryfikator. Jest dostawcą OpenID Connect dla swoich przestrzeni roboczych (workspaces), a ten pakiet łączy go z Entro Auth na dwa sposoby:
+
+* **Logowanie przez eID** (`opsisidSignIn`): osoba potwierdza swoją tożsamość eID i zostaje zalogowana. Twoja aplikacja otrzymuje identyfikator podmiotu (subject), który jest taki sam przy każdym logowaniu i niezwiązany z tym, co widzi jakakolwiek inna przestrzeń robocza OpsisID, oraz żadnego imienia i nazwiska, daty urodzenia ani numeru dokumentu, chyba że OpsisID przyznał twojej przestrzeni roboczej prawo do ich ujawnienia.
+* **Weryfikacja zalogowanego użytkownika** (`opsisid`): dla istniejącego konta, na przykład przed wypłatą albo pierwszym ogłoszeniem. Użytkownik może użyć dowolnej metody, na którą pozwala dany cel, także dokumentu tożsamości; gdy decyzja należy jeszcze do weryfikatora, wynik to sygnalizuje, a decyzja przychodzi przez webhook.
+
+Oba sposoby korzystają z przepływu kodu autoryzacji (authorization code) z PKCE, a każde żądanie jest wysyłane do OpsisID z wyprzedzeniem (PAR) z twoim kluczem API, więc przeglądarka nigdy nie przenosi treści żądania.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj pakiet \[#install-the-package]
+
+    ```package-install
+    @entro314labs/entro-auth-opsisid
+    ```
+  </Step>
+
+  <Step>
+    ### Zarejestruj redirect URI w OpsisID \[#register-your-redirect-uris-in-opsisid]
+
+    W panelu OpsisID otwórz **Settings → Sign in with OpsisID** i dodaj:
+
+    * `https://your-app.com/api/auth/callback/opsisid` dla logowania;
+    * `https://your-app.com/api/auth/opsisid/callback` dla weryfikacji.
+
+    Znajdziesz tam client ID; client secret to twój klucz API. Aby otrzymywać wyniki weryfikacji rozstrzygane później, ustaw adres webhooka przestrzeni roboczej na `https://your-app.com/api/auth/opsisid/webhook`.
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczki do konfiguracji auth \[#add-the-plugins-to-your-auth-config]
+
+    Użyj jednej z nich albo obu.
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { genericOAuth } from "@entro314labs/entro-auth/plugins/generic-oauth";
+    import { opsisid, opsisidSignIn } from "@entro314labs/entro-auth-opsisid"; // [!code highlight]
+
+    const credentials = {
+        issuer: "https://opsisid.com",
+        clientId: process.env.OPSISID_CLIENT_ID!,
+        clientSecret: process.env.OPSISID_API_KEY!,
+    };
+
+    export const auth = entroAuth({
+        plugins: [
+            genericOAuth({ config: [opsisidSignIn(credentials)] }), // [!code highlight]
+            opsisid({ ...credentials, webhookSecret: process.env.OPSISID_WEBHOOK_SECRET }), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    `opsisid()` dodaje tabelę `opsisidVerification`.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { opsisidClient } from "@entro314labs/entro-auth-opsisid/client"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [opsisidClient()], // [!code highlight]
+    });
+    ```
+  </Step>
+</Steps>
+
+## Logowanie przez eID \[#sign-in-with-an-eid]
+
+```ts
+await authClient.signIn.social({
+    provider: "opsisid",
+    callbackURL: "/home",
+    additionalParams: { country: "PL" }, // the country whose eIDs are offered
+});
+```
+
+Możesz też przekazać `country` do `opsisidSignIn`, aby ustalić kraj dla każdego logowania. Logowanie jest odrzucane, gdy wynik eID wymaga weryfikatora, gdy osoba je anuluje oraz gdy eID nie podaje krajowego identyfikatora, z którego można wyprowadzić identyfikator podmiotu.
+
+OpsisID nie podaje adresu e-mail, więc użytkownik jest tworzony z niezweryfikowanym zastępczym adresem e-mail (`createPlaceholderEmail`, przestrzeń nazw `opsisid`). Jeśli twoja aplikacja potrzebuje prawdziwego adresu, poproś o niego po zalogowaniu.
+
+<Callout type="warn">
+  Zalogować kogokolwiek może tylko zatwierdzone logowanie OpsisID. Podpisane `opsisid.purpose` w ID tokenie musi mieć wartość `authentication`: żądanie, którego parametry zmieniono w przeglądarce, aby zweryfikować jakiegoś znanego użytkownika, jest odrzucane.
+</Callout>
+
+## Weryfikacja zalogowanego użytkownika \[#verify-a-signed-in-user]
+
+```ts
+await authClient.opsisid.verify({
+    purpose: "rental_lister",
+    country: "GR",
+    level: 1,
+    subject: { given_name: "Eleni", family_name: "Papadopoulou" },
+    callbackURL: "/account/verification",
+});
+```
+
+Użytkownik zostaje przekierowany do OpsisID i wraca na `callbackURL`; w razie niepowodzenia na `errorCallbackURL` (lub `callbackURL`) z parametrem zapytania `error`. ID użytkownika wysyła serwer jako `external_ref` OpsisID, więc użytkownik nie może zweryfikować się jako ktoś inny, a kolejne weryfikacje tego samego użytkownika w OpsisID opierają się na poprzednich.
+
+`purpose`, `level` i `subject` pochodzą z API sesji OpsisID: w jego przewodniku integracji znajdziesz, co sprawdza każdy cel.
+
+### Wyniki \[#results]
+
+```ts
+const { data } = await authClient.opsisid.verifications();
+// [{ sessionId, purpose, country, status: "review", outcome: null, level: null, ... }]
+```
+
+Wiersz jest zapisywany, gdy użytkownik wraca, albo, jeśli zamknął stronę przed powrotem, gdy nadejdzie webhook z decyzją (wtyczka odczytuje wtedy sesję z OpsisID twoim kluczem API). `status` ma wartość `decided` z `outcome`, gdy OpsisID zdecydował od razu, oraz `review`, gdy weryfikator musi jeszcze sprawdzić sprawę; decyzję ustawia wtedy webhook. Cele stopniowane zapisują też osiągnięty `level`, jego `levelName` i `validUntil`.
+
+Endpoint webhooka sprawdza nagłówek `Opsisid-Signature` względem `webhookSecret` i odrzuca dostarczenia starsze niż pięć minut. Bez `webhookSecret` odrzuca każde dostarczenie.
+
+## Schemat \[#schema]
+
+Tabela: `opsisidVerification`
+
+<DatabaseTable
+  fields={[
+    { name: "id", type: "string", description: "Unikalny identyfikator", isPrimaryKey: true },
+    { name: "userId", type: "string", description: "Zweryfikowany użytkownik", isForeignKey: true },
+    { name: "sessionId", type: "string", description: "ID sesji OpsisID", isUnique: true },
+    { name: "purpose", type: "string", description: "Cel weryfikacji użytkownika" },
+    { name: "country", type: "string", description: "Kraj użytkownika, ISO 3166-1 alpha-2" },
+    { name: "status", type: "string", description: "open, review, decided lub closed" },
+    { name: "outcome", type: "string", description: "approved lub rejected, po podjęciu decyzji", isOptional: true },
+    { name: "level", type: "number", description: "Osiągnięty poziom, dla celów stopniowanych", isOptional: true },
+    { name: "levelName", type: "string", description: "Nazwa tego poziomu", isOptional: true },
+    { name: "validUntil", type: "Date", description: "Kiedy poziom wygasa", isOptional: true },
+    { name: "createdAt", type: "Date", description: "Kiedy użytkownik wrócił z OpsisID" },
+    { name: "updatedAt", type: "Date", description: "Kiedy wiersz ostatnio się zmienił" },
+  ]}
+/>
+
+## Opcje \[#options]
+
+### `opsisidSignIn` \[#opsisidsignin]
+
+| Opcja                                    | Opis                                                                                                       |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `issuer`                                 | URL wystawcy (issuer) OpsisID, na przykład `https://opsisid.com`.                                          |
+| `clientId`                               | ID twojej przestrzeni roboczej OpsisID.                                                                    |
+| `clientSecret`                           | Twój klucz API OpsisID.                                                                                    |
+| `country`                                | Kraj, którego eID są oferowane. Pomiń tę opcję, aby przekazywać `additionalParams.country` przy logowaniu. |
+| `redirectURI`                            | Domyślnie `{baseURL}/callback/opsisid`.                                                                    |
+| `disableSignUp`, `disableImplicitSignUp` | Jak dla każdego dostawcy Generic OAuth.                                                                    |
+
+### `opsisid` \[#opsisid]
+
+| Opcja                                | Opis                                                            |
+| ------------------------------------ | --------------------------------------------------------------- |
+| `issuer`, `clientId`, `clientSecret` | Jak wyżej.                                                      |
+| `webhookSecret`                      | Sekret podpisywania webhooków przestrzeni roboczej (`whsec_…`). |
+| `redirectURI`                        | Domyślnie `{baseURL}/opsisid/callback`.                         |
+| `schema`                             | Własne nazwy tabeli i pól.                                      |

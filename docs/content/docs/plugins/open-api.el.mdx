@@ -1,0 +1,86 @@
+---
+icon: pluginsOpenAPI
+title: Open API
+description: Αναφορά Open API για το Entro Auth.
+---
+
+Το plugin αυτό παρέχει μια αναφορά Open API για το Entro Auth. Εμφανίζει όλα τα endpoints που προσθέτουν τα plugins και ο πυρήνας και σας επιτρέπει να τα δοκιμάσετε. Για την εμφάνιση της αναφοράς Open API χρησιμοποιεί το [Scalar](https://scalar.com/).
+
+<Callout>
+  Το plugin βρίσκεται ακόμη σε πρώιμο στάδιο ανάπτυξης. Εργαζόμαστε για να προσθέσουμε περισσότερες δυνατότητες και να καλύψουμε τα κενά.
+</Callout>
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στη ρύθμιση ελέγχου ταυτότητας (**auth**) \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { openAPI } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            openAPI(), // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Ανοίξτε το `/api/auth/reference` για να δείτε την αναφορά Open API \[#navigate-to-apiauthreference-to-view-the-open-api-reference]
+
+    Τα endpoints κάθε plugin ομαδοποιούνται με βάση το όνομα του plugin. Τα endpoints του πυρήνα βρίσκονται στην ομάδα `Default` και τα σχήματα των μοντέλων στην ομάδα `Models`.
+
+    ![Αναφορά Open API](/open-api-reference.png)
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+Η αναφορά Open API δημιουργείται σύμφωνα με την προδιαγραφή [OpenAPI 3.1.1](https://swagger.io/specification/). Μπορείτε να τη χρησιμοποιήσετε για να δημιουργήσετε βιβλιοθήκες client, τεκμηρίωση και άλλα. Αν χρησιμοποιείτε το παραγόμενο σχήμα με γεννήτριες clients ή άλλα εργαλεία, βεβαιωθείτε ότι υποστηρίζουν τη σημασιολογία του OpenAPI 3.1.
+
+Η αναφορά δημιουργείται με τη βιβλιοθήκη [Scalar](https://scalar.com/), που σας επιτρέπει να βλέπετε και να δοκιμάζετε τα endpoints. Για να δοκιμάσετε ένα endpoint, πατήστε το κουμπί `Try it out` και συμπληρώστε τις απαιτούμενες παραμέτρους.
+
+![Αναφορά Open API](/open-api-reference.png)
+
+### Παραγόμενο σχήμα \[#generated-schema]
+
+Για να πάρετε απευθείας το παραγόμενο σχήμα Open API σε JSON, καλέστε το `auth.api.generateOpenAPISchema()`. Επιστρέφει το σχήμα Open API ως αντικείμενο JSON.
+
+```ts
+import { auth } from "@/lib/auth"
+
+const openAPISchema = await auth.api.generateOpenAPISchema()
+console.log(openAPISchema)
+```
+
+### Χρήση του Scalar με πολλές πηγές \[#using-scalar-with-multiple-sources]
+
+Αν χρησιμοποιείτε το Scalar για την τεκμηρίωση του API σας, μπορείτε να προσθέσετε το Entro Auth ως επιπλέον πηγή δίπλα στο κύριο API σας:
+
+Όταν χρησιμοποιείτε το Hono με το Scalar για τεκμηρίωση OpenAPI, μπορείτε να ενσωματώσετε το Entro Auth προσθέτοντάς το ως πηγή:
+
+```ts
+app.get("/docs", Scalar({
+  pageTitle: "API Documentation", 
+  sources: [
+    { url: "/api/open-api", title: "API" },
+    // Entro Auth schema generation endpoint
+    { url: "/api/auth/open-api/generate-schema", title: "Auth" },
+  ],
+}));
+```
+
+## Ρύθμιση \[#configuration]
+
+`path` - Η διαδρομή στην οποία εξυπηρετείται η αναφορά Open API. Προεπιλογή: `/api/auth/reference`. Μπορείτε να την αλλάξετε σε όποια διαδρομή θέλετε, αλλά να έχετε υπόψη ότι προστίθεται μετά το base path του διακομιστή ελέγχου ταυτότητας.
+
+`disableDefaultReference` - Αν οριστεί σε `true`, απενεργοποιείται το προεπιλεγμένο UI αναφοράς Open API του Scalar. Προεπιλογή: `false`.
+
+Έτσι μπορείτε να εμφανίζετε τόσο το API της εφαρμογής σας όσο και τα endpoints ελέγχου ταυτότητας του Entro Auth σε ενιαία διεπαφή τεκμηρίωσης.
+
+`theme` - Αλλάζει το θέμα της σελίδας αναφοράς OpenAPI. Προεπιλογή: `default`.
+
+`nonce` - Περνά μια συμβολοσειρά nonce στα ενσωματωμένα (inline) scripts, για συμμόρφωση με το Content Security Policy (CSP). Προεπιλογή: `undefined`.
