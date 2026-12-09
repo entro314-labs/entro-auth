@@ -1,0 +1,169 @@
+---
+icon: pluginsSSOOIDC
+sidebarTitle: "OIDC"
+title: Πάροχοι OIDC
+description: Καταχωρίστε παρόχους ταυτότητας OpenID Connect και ρυθμίστε το discovery, τον έλεγχο ταυτότητας του client και τα callbacks.
+---
+
+Ένας πάροχος OIDC συνδέει τους χρήστες με τη ροή authorization code, χρησιμοποιώντας από προεπιλογή PKCE ([RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636)). Όταν η απόκριση του token endpoint περιλαμβάνει ID token, το Entro Auth το επικυρώνει ([OIDC Core §3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation)) και απαιτεί το `sub` του UserInfo να ταιριάζει με αυτό. Ο λογαριασμός αναγνωρίζεται από το ID του παρόχου μαζί με το `sub`.
+
+## Καταχώριση παρόχου OIDC \[#register-an-oidc-provider]
+
+Για να καταχωρίσετε έναν πάροχο OIDC, περάστε ένα `oidcConfig` στο `sso.register`. Το [discovery](#oidc-discovery) συμπληρώνει όσα endpoints παραλείψετε.
+
+```ts title="register-oidc-provider.ts"
+import { authClient } from "@/lib/auth-client";
+
+const { data, error } = await authClient.sso.register({
+	providerId: "acme",
+	issuer: "https://idp.example.com",
+	domain: "example.com",
+	oidcConfig: {
+		clientId: "client-id",
+		clientSecret: "client-secret",
+		scopes: ["openid", "email", "profile"],
+		mapping: {
+			extraFields: {
+				department: "department",
+			},
+		},
+	},
+});
+
+if (error) {
+	// Discovery failures set error.code, such as discovery_untrusted_origin.
+} else {
+	// Register data.redirectURI as the redirect URI at the IdP.
+}
+```
+
+Το ίδιο σώμα αιτήματος λειτουργεί και στον διακομιστή με το `auth.api.registerSSOProvider({ body, headers })`, περνώντας τις κεφαλίδες ενός αιτήματος με συνδεδεμένο χρήστη.
+
+Στον IdP, καταχωρίστε το `{baseURL}/sso/callback/{providerId}` ως redirect URI. Με το προεπιλεγμένο base path, αυτό είναι το `/api/auth/sso/callback/acme`. Αν ορίσετε [κοινό redirect URI](#shared-redirect-uri), καταχωρίστε εκείνο. Η απόκριση επιστρέφει το URI που πρέπει να καταχωρίσετε ως `redirectURI`.
+
+Το `pkce` έχει προεπιλογή `true`. Αφήστε το ενεργό: με `pkce: false` μόνο το `state` προστατεύει το callback από authorization codes που εισάγονται κακόβουλα ([RFC 9700 §4.5](https://datatracker.ietf.org/doc/html/rfc9700#section-4.5)). Το πεδίο αυτό το ορίζει όποιος κάνει την καταχώριση, οπότε ένας πάροχος που καταχωρίστηκε από τον ίδιο τον χρήστη μπορεί να το απενεργοποιήσει. Το `scopes` έχει προεπιλογή `["openid", "email", "profile", "offline_access"]`. Για όλα τα πεδία, δείτε το [`oidcConfig`](/docs/plugins/sso/reference#oidcconfig).
+
+### Αντιστοίχιση \[#mapping]
+
+Για να επιλέξετε ποια claims συμπληρώνουν τον χρήστη, ορίστε το `mapping`. Τα claims προέρχονται από την απόκριση UserInfo όταν ο πάροχος έχει UserInfo endpoint, και από το ID token σε κάθε άλλη περίπτωση. Από προεπιλογή, το `email` διαβάζει το `email`, το `name` διαβάζει το `name` και το `image` διαβάζει το `picture`. Κάθε καταχώριση του `extraFields` αντιστοιχίζει ένα πεδίο χρήστη σε ένα claim. Το Entro Auth αποθηκεύει στον χρήστη τις καταχωρίσεις που αντιστοιχούν σε [επιπλέον πεδίο χρήστη](/docs/concepts/database#extending-core-schema) και περνά κάθε καταχώριση στο `provisionUser` μέσα στο `userInfo`. Η αντιστοίχιση δεν μπορεί να αντικαταστήσει το subject του λογαριασμού, που είναι πάντα το `sub`.
+
+Όταν το claim του email είναι λίστα, το Entro Auth χρησιμοποιεί την πρώτη διεύθυνση. Αν ο IdP σας στέλνει διευθύνσεις μόνο σε claim λίστας, όπως το `emails`, ορίστε `mapping: { email: "emails" }`.
+
+<Callout type="warn">
+  Οι χρήστες SSO δημιουργούνται με `emailVerified: false`, και το `mapping.emailVerified` διαβάζεται μόνο όταν είναι ενεργή η παρωχημένη επιλογή `trustEmailVerified`. Για να αντιστοιχίζετε υπάρχοντες χρήστες με βάση το email, [επαληθεύστε το domain του παρόχου](/docs/plugins/sso/domain-verification#enable-domain-verification) ή χρησιμοποιήστε το [`resolveUser`](/docs/plugins/sso/provisioning#resolve-sso-users).
+</Callout>
+
+## OIDC discovery \[#oidc-discovery]
+
+Κατά την καταχώριση, το Entro Auth ανακτά το `{issuer}/.well-known/openid-configuration` ή, όταν έχει οριστεί, το `oidcConfig.discoveryEndpoint` ([OIDC Discovery §4](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfig)). Το `issuer` του εγγράφου πρέπει να ταιριάζει με το `issuer` του παρόχου ([§4.3](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfigurationValidation)). Όταν το discovery εκτελείται κατά την καταχώριση, ένα έγγραφο που λείπει ή είναι λανθασμένο κάνει την καταχώριση να αποτύχει, αντί για την πρώτη σύνδεση.
+
+Το discovery συμπληρώνει τα `authorizationEndpoint`, `tokenEndpoint`, `jwksEndpoint`, `userInfoEndpoint` και `tokenEndpointAuthentication`. Αν ορίσετε κάποιο από αυτά μόνοι σας, ισχύει η δική σας τιμή. Τα σχετικά URLs των endpoints επιλύονται ως προς τον issuer και διατηρούν τη διαδρομή του. Για παράδειγμα, με issuer `https://idp.example.com/tenant`, το endpoint `/token` επιλύεται σε `https://idp.example.com/tenant/token`.
+
+Το έγγραφο πρέπει να περιλαμβάνει τα `issuer`, `authorization_endpoint`, `token_endpoint` και `jwks_uri`. Οι πάροχοι που υποστηρίζουν μόνο τη ροή implicit, η οποία μπορεί να παραλείπει το `token_endpoint`, δεν υποστηρίζονται.
+
+Για να αποθηκεύσετε τα δικά σας endpoints χωρίς να ανακτηθεί το έγγραφο, ορίστε `skipDiscovery: true` και δώστε τα `authorizationEndpoint`, `tokenEndpoint` και `jwksEndpoint`. Αν παραλείψετε κάποιο από τα τρία, το Entro Auth εκτελεί discovery κατά τη σύνδεση.
+
+### Αξιόπιστα origins \[#trusted-origins]
+
+Για να μην μπορεί όποιος καταχωρίζει πάροχο να κάνει τον διακομιστή σας να καλεί εσωτερικές υπηρεσίες ή μια διεύθυνση μεταδεδομένων cloud, η καταχώριση ελέγχει τα παρακάτω URLs έναντι του [`trustedOrigins`](/docs/reference/security#trusted-origins):
+
+* Όταν η καταχώριση εκτελεί discovery, το URL του discovery και κάθε URL που προκύπτει από αυτό. Αν λείπει το origin, η καταχώριση αποτυγχάνει με `discovery_untrusted_origin`.
+* Κάθε endpoint σε ιδιωτικό ή μη δρομολογήσιμο host, ή σε host που επιλύεται σε τέτοιον, ακόμη και με `skipDiscovery: true`. Αν ο host δεν περιλαμβάνεται εκεί, η καταχώριση αποτυγχάνει με `discovery_private_host`. Τα hostnames επιλύονται μόνο όπου είναι διαθέσιμο το `node:dns`. Σε runtimes χωρίς αυτό, ο έλεγχος εξακολουθεί να αποκλείει ιδιωτικές και δεσμευμένες διευθύνσεις IP γραμμένες στο URL, τα ονόματα `localhost` και `*.localhost`, καθώς και γνωστά hostnames μεταδεδομένων cloud όπως το `metadata.google.internal`. Τα υπόλοιπα hostnames δεν επιλύονται, οπότε ένα hostname που δείχνει σε ιδιωτική διεύθυνση δεν αποκλείεται. Η διεύθυνση που επιλύθηκε δεν δεσμεύεται (pinning) για το επόμενο αίτημα.
+
+Το `trustedOrigins` ισχύει για ολόκληρη την εφαρμογή. Ένα origin IdP που περιλαμβάνεται εκεί γίνεται επίσης δεκτό ως `Origin` αιτήματος και ως προορισμός ανακατεύθυνσης, και ένας ιδιωτικός host που περιλαμβάνεται εκεί είναι προσβάσιμος για κάθε πάροχο. Προσθέστε μόνο origins IdP που έχετε ελέγξει, ποτέ τιμές που δίνει όποιος κάνει την καταχώριση.
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	trustedOrigins: ["https://idp.example.com"], // [!code highlight]
+	plugins: [sso()],
+});
+```
+
+Για να υποστηρίξετε πελάτες που φέρνουν τους δικούς τους IdPs, περάστε μια συνάρτηση που προσθέτει τα origins IdP που έχετε εγκρίνει στις διαδρομές καταχώρισης SSO, ενημέρωσης παρόχου, σύνδεσης και callback. Η συνάρτηση λαμβάνει το αίτημα και επιστρέφει τα origins που θεωρούνται αξιόπιστα. Στις διαδρομές όπου επιστρέφει ένα origin IdP, αυτό το origin γίνεται επίσης δεκτό ως `Origin` αιτήματος και ως `callbackURL`, `errorCallbackURL` ή `newUserCallbackURL`. Επιστρέφετε μόνο origins που έχει ελέγξει η ομάδα σας, για παράδειγμα από μια λίστα επιτρεπόμενων που συντηρείτε. Μην επιστρέφετε ποτέ τιμές από γραμμές παρόχων ή από αιτήματα καταχώρισης, γιατί τότε όποιος κάνει την καταχώριση θα μπορούσε να προσθέσει τον δικό του ιστότοπο ως προορισμό ανακατεύθυνσης ή έναν εσωτερικό host που θα καλεί ο διακομιστής.
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	trustedOrigins: async (request) => {
+		const app = ["https://app.example.com"];
+		// request is undefined during initialization and auth.api calls
+		if (!request) return app;
+		const { pathname } = new URL(request.url);
+		// Match exact routes, not any path that contains "/sso"
+		const isSSORoute =
+			pathname === "/api/auth/sso/register" ||
+			pathname === "/api/auth/sso/update-provider" ||
+			pathname === "/api/auth/sign-in/sso" ||
+			pathname === "/api/auth/sso/callback" ||
+			pathname.startsWith("/api/auth/sso/callback/");
+		return isSSORoute
+			? [...app, ...(await getApprovedIdpOrigins())]
+			: app;
+	},
+	plugins: [sso()],
+});
+```
+
+Αν καλείτε απευθείας το `auth.api.registerSSOProvider`, αυτή η συνάρτηση δεν βλέπει ποτέ το URL του endpoint, οπότε ο έλεγχος της διαδρομής δεν ταιριάζει ποτέ. Καταχωρίστε αυτούς τους παρόχους μέσω HTTP ή προσθέστε τα origins των IdPs τους στη λίστα που επιστρέφεται για κάθε αίτημα.
+
+### Σφάλματα discovery \[#discovery-errors]
+
+Τα αιτήματα OIDC από τον διακομιστή (discovery, token, UserInfo και JWKS) δεν ακολουθούν ποτέ ανακατευθύνσεις, γιατί μια ανακατεύθυνση θα μπορούσε να οδηγήσει σε ιδιωτικό host. Ρυθμίστε το τελικό URL κάθε endpoint. Η καταχώριση και το `signIn.sso` επιστρέφουν τους εξής κωδικούς σφάλματος:
+
+| Κωδικός                      | Status | Αιτία                                                                                            | Διόρθωση                                                                                                                                                                                                 |
+| ---------------------------- | ------ | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issuer_mismatch`            | 400    | Το `issuer` του εγγράφου διαφέρει από το `issuer` του παρόχου.                                   | Ορίστε το `issuer` του παρόχου ακριβώς ίσο με το `issuer` του εγγράφου, μαζί με τυχόν κάθετο στο τέλος.                                                                                                  |
+| `discovery_incomplete`       | 400    | Από το έγγραφο λείπει ένα απαιτούμενο πεδίο, όπως το `token_endpoint` ή το `jwks_uri`.           | Ορίστε `skipDiscovery: true` και δώστε τα `authorizationEndpoint`, `tokenEndpoint` και `jwksEndpoint`. Ορίστε επίσης τα `userInfoEndpoint` και `tokenEndpointAuthentication` αν τα χρειάζεται ο IdP σας. |
+| `discovery_not_found`        | 400    | Το URL του discovery επέστρεψε 404.                                                              | Ελέγξτε το `issuer` ή ορίστε το `oidcConfig.discoveryEndpoint` στο URL του εγγράφου.                                                                                                                     |
+| `discovery_timeout`          | 502    | Ο IdP δεν απάντησε μέσα σε 10 δευτερόλεπτα ή επέστρεψε 408.                                      | Ελέγξτε ότι ο διακομιστής σας μπορεί να φτάσει τον IdP και δοκιμάστε ξανά.                                                                                                                               |
+| `discovery_invalid_url`      | 400    | Ένα URL issuer, discovery ή endpoint είναι λανθασμένο ή δεν χρησιμοποιεί `http` ή `https`.       | Διορθώστε το URL ώστε να είναι έγκυρο και να χρησιμοποιεί `http` ή `https`.                                                                                                                              |
+| `discovery_untrusted_origin` | 400    | Ένα URL discovery ή ένα URL που προέκυψε από αυτό δεν ταιριάζει με το `trustedOrigins`.          | Αφού ελέγξετε τον IdP, προσθέστε στο `trustedOrigins` το origin του URL που αναφέρει το μήνυμα σφάλματος.                                                                                                |
+| `discovery_private_host`     | 400    | Ο host ενός endpoint είναι ιδιωτικός ή μη δρομολογήσιμος και δεν βρίσκεται στο `trustedOrigins`. | Αν ο IdP είναι εσωτερικός και ελεγμένος, προσθέστε το origin του στο `trustedOrigins`.                                                                                                                   |
+| `discovery_invalid_json`     | 400    | Η απόκριση είναι κενή ή δεν είναι έγκυρο JSON.                                                   | Κατευθύνετε το URL του discovery στο έγγραφο JSON.                                                                                                                                                       |
+| `oidc_endpoint_redirect`     | 400    | Ένα endpoint επέστρεψε απόκριση `3xx`.                                                           | Ρυθμίστε το URL στο οποίο δείχνει η ανακατεύθυνση.                                                                                                                                                       |
+| `discovery_unexpected_error` | 502    | Οποιοδήποτε άλλο σφάλμα HTTP ή αποτυχία κατά την ανάκτηση του εγγράφου.                          | Διαβάστε το μήνυμα σφάλματος για το HTTP status ή την αιτία.                                                                                                                                             |
+
+## Έλεγχος ταυτότητας στο token endpoint \[#token-endpoint-authentication]
+
+Για να επιλέξετε πώς το Entro Auth ταυτοποιείται στο token endpoint, ορίστε το `tokenEndpointAuthentication` σε `client_secret_basic`, `client_secret_post` ή `private_key_jwt` ([OIDC Core §9](https://openid.net/specs/openid-connect-core-1_0.html#ClientAuthentication), [RFC 7523 §2.2](https://datatracker.ietf.org/doc/html/rfc7523#section-2.2)). Αν δεν το ορίσετε, το discovery επιλέγει την πρώτη μέθοδο, με αυτή τη σειρά, που δηλώνει ο IdP, και αλλιώς χρησιμοποιεί το `client_secret_basic`, την προεπιλογή. Και οι δύο μέθοδοι με secret απαιτούν το `clientSecret`.
+
+Για το `private_key_jwt`, δώστε το κλειδί με την επιλογή `resolvePrivateKey` του plugin, που κρατά τα κλειδιά εκτός βάσης δεδομένων, ή με το `defaultSSO[].privateKey`, που υπερισχύει όταν υπάρχουν και τα δύο. Χωρίς κανένα από τα δύο, η καταχώριση επιστρέφει 400. Στο `oidcConfig` μπορείτε επίσης να ορίσετε το `privateKeyId` (περνά στο `resolvePrivateKey` ως `keyId` και στέλνεται ως `kid` του assertion) και το `privateKeyAlgorithm` (προεπιλογή `RS256`).
+
+Κάθε assertion ορίζει ως audience το URL του token endpoint του παρόχου, κάτι που απαιτούν οι περισσότεροι πάροχοι ταυτότητας. Το [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4) ζητά αντί γι' αυτό το `issuer` του παρόχου, ώστε ένας κακόβουλος πάροχος να μην μπορεί να επαναχρησιμοποιήσει ένα assertion σε άλλον διακομιστή. Αν ο πάροχος δέχεται τον issuer του ως audience, ορίστε `clientAssertionAudience: "issuer"` στο `oidcConfig`. Ένας διακομιστής εξουσιοδότησης Entro Auth το απαιτεί από προεπιλογή.
+
+```ts title="auth.ts"
+export const auth = entroAuth({
+	plugins: [
+		sso({
+			resolvePrivateKey: async ({ providerId }) => ({ // [!code highlight]
+				privateKeyPem: await secrets.get(`sso/${providerId}`), // [!code highlight]
+			}), // [!code highlight]
+		}),
+	],
+});
+```
+
+Το `resolvePrivateKey` λαμβάνει `{ providerId, keyId, issuer }` και επιστρέφει `{ privateKeyJwk?, privateKeyPem?, kid?, algorithm? }`. Τα `keyId` και `issuer` προέρχονται από την αποθηκευμένη διαμόρφωση του παρόχου, την οποία ορίζει όποιος κάνει την καταχώριση. Αναζητήστε το κλειδί με βάση το `providerId` και επιβεβαιώστε ότι ο πάροχος ανήκει στο tenant για το οποίο εκδόθηκε το κλειδί. Μια αναζήτηση μόνο με βάση το `keyId` επιτρέπει σε κάποιον που καταχωρίζει πάροχο να ορίσει το κλειδί άλλου tenant.
+
+## Κοινό redirect URI \[#shared-redirect-uri]
+
+Για να μοιράζονται όλοι οι πάροχοι OIDC ένα callback, ορίστε το `redirectURI` σε μια διαδρομή που προστίθεται στο `baseURL` ή σε ένα πλήρες URL που δρομολογείται σε αυτόν τον διακομιστή. Χωρίς αυτό, κάθε πάροχος έχει το δικό του callback στο `/sso/callback/{providerId}`.
+
+```ts title="auth.ts"
+sso({
+	redirectURI: "/sso/callback", // [!code highlight]
+});
+```
+
+Το ID του παρόχου μεταφέρεται μέσα στο OAuth state. Οι συνδέσεις στέλνουν τότε το κοινό URI ως `redirect_uri`, οπότε προσθέστε το στα επιτρεπόμενα redirect URIs κάθε IdP. Τα `/sso/callback` και `/sso/callback/{providerId}` παραμένουν και τα δύο καταχωρισμένα. Οι πάροχοι SAML δεν επηρεάζονται.
+
+Αν οι χρήστες καταχωρίζουν τους δικούς τους παρόχους, κρατήστε ξεχωριστά callbacks ανά πάροχο. Περιορίζουν τις επιθέσεις mix-up, όπου η απόκριση εξουσιοδότησης ενός παρόχου υποβάλλεται σε επεξεργασία ως απόκριση άλλου ([RFC 9700 §4.4](https://datatracker.ietf.org/doc/html/rfc9700#section-4.4)). Ένα callback ανά πάροχο ελέγχει ότι το authorization code έφτασε στο callback του παρόχου που ξεκίνησε τη σύνδεση. Ένα κοινό callback βασίζεται μόνο στο state.
+
+## Σύνδεση IdP-initiated \[#idp-initiated-sign-in]
+
+Για να δέχεστε callbacks που φτάνουν στο `/sso/callback/{providerId}` χωρίς `state`, ορίστε `oidcConfig.allowIdpInitiated: true`. Το Entro Auth αγνοεί το authorization code του IdP και ξεκινά νέο αίτημα εξουσιοδότησης με νέο `state` και νέο PKCE verifier.
+
+Ορίστε το σε έναν πάροχο του [`defaultSSO`](/docs/plugins/sso#configure-providers-in-code), γιατί τα `/sso/register` και `/sso/update-provider` το αφαιρούν σιωπηρά.
+
+<Callout type="warn">
+  Ορίστε την επιλογή `baseURL` όταν ενεργοποιείτε το `allowIdpInitiated`. Η ροή που ξεκινά ξανά χρησιμοποιεί το `baseURL` ως προορισμό μετά τη σύνδεση και, χωρίς αυτό, αποτυγχάνει με `CALLBACK_URL_REQUIRED`.
+</Callout>

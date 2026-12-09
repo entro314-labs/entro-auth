@@ -1,0 +1,808 @@
+---
+icon: plugins2FA
+sidebarTitle: "Δύο παράγοντες"
+title: Έλεγχος ταυτότητας δύο παραγόντων (2FA)
+description: Ενισχύστε την ασφάλεια της εφαρμογής σας με έλεγχο ταυτότητας δύο παραγόντων.
+---
+
+`OTP` `TOTP` `Backup Codes` `Trusted Devices`
+
+Ο έλεγχος ταυτότητας δύο παραγόντων (2FA) προσθέτει ένα επιπλέον βήμα ασφαλείας στη σύνδεση των χρηστών. Εκτός από τον κωδικό πρόσβασης, πρέπει να επιβεβαιώσουν την ταυτότητά τους και με δεύτερο τρόπο. Έτσι γίνεται πολύ δυσκολότερο για μη εξουσιοδοτημένα άτομα να αποκτήσουν πρόσβαση σε λογαριασμούς, ακόμη κι αν έχουν με κάποιον τρόπο αποκτήσει τον κωδικό πρόσβασης.
+
+Το plugin προσφέρει δύο βασικές μεθόδους επαλήθευσης δεύτερου παράγοντα:
+
+1. **OTP (One-Time Password)**: ένας προσωρινός κωδικός μίας χρήσης που αποστέλλεται στο email ή στο τηλέφωνο του χρήστη.
+2. **TOTP (Time-based One-Time Password)**: ένας κωδικός που δημιουργεί μια εφαρμογή στη συσκευή του χρήστη.
+
+**Επιπλέον δυνατότητες:**
+
+* Δημιουργία εφεδρικών κωδικών (backup codes) για την ανάκτηση λογαριασμού
+* Ενεργοποίηση/απενεργοποίηση του 2FA
+* Διαχείριση αξιόπιστων συσκευών
+
+## Εγκατάσταση \[#installation]
+
+<Steps>
+  <Step>
+    ### Προσθήκη του plugin στη ρύθμιση ελέγχου ταυτότητας \[#add-the-plugin-to-your-auth-config]
+
+    Προσθέστε το plugin δύο παραγόντων στη ρύθμιση ελέγχου ταυτότητας και ορίστε το όνομα της εφαρμογής σας ως εκδότη (issuer).
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { twoFactor } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other config options
+        appName: "My App", // provide your app name. It'll be used as an issuer. // [!code highlight]
+        plugins: [
+            twoFactor() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Εκτέλεση των migrations \[#migrate-the-database]
+
+    Εκτελέστε τα migrations ή δημιουργήστε το σχήμα, ώστε να προστεθούν στη βάση δεδομένων τα απαραίτητα πεδία και πίνακες.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Για να προσθέσετε τα πεδία χειροκίνητα, δείτε την ενότητα [Σχήμα](#schema).
+  </Step>
+
+  <Step>
+    ### Προσθήκη του plugin στον client \[#add-the-client-plugin]
+
+    Προσθέστε το plugin στον client και ορίστε πού θα ανακατευθύνεται ο χρήστης όταν χρειάζεται να επαληθεύσει τον δεύτερο παράγοντα.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            twoFactorClient() // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Χρήση \[#usage]
+
+### Ενεργοποίηση του 2FA \[#enabling-2fa]
+
+Για να ενεργοποιήσετε τον έλεγχο ταυτότητας δύο παραγόντων, καλέστε το `twoFactor.enable`. Ο χρήστης πρέπει να δώσει τον κωδικό πρόσβασής του, αν έχει λογαριασμό με email/κωδικό πρόσβασης. Μπορείτε να επιλέξετε ανάμεσα σε δύο μεθόδους:
+
+* **`totp`** (προεπιλογή): ρυθμίζει μια εφαρμογή authenticator. Ο χρήστης πρέπει να επαληθεύσει έναν κωδικό TOTP πριν ενεργοποιηθεί το 2FA. Επιστρέφει `{ method: "totp", totpURI, backupCodes }`, χωρίς τα `backupCodes` όταν ο έλεγχος δύο παραγόντων είναι ήδη ενεργός και ο λογαριασμός έχει ήδη εφεδρικούς κωδικούς.
+* **`otp`**: ενεργοποιεί αμέσως κωδικούς μέσω email/SMS, χωρίς επιπλέον βήμα επαλήθευσης. Επιστρέφει `{ method: "otp" }`. Απαιτεί να έχει ρυθμιστεί το `otpOptions.sendOTP` στον διακομιστή.
+
+<Callout type="warn">
+  Από προεπιλογή, η ενεργοποίηση του 2FA απαιτεί κωδικό πρόσβασης. Οι χρήστες που εγγράφηκαν μέσω OAuth, κλειδιών πρόσβασης, magic links ή ανώνυμου ελέγχου ταυτότητας δεν μπορούν να ενεργοποιήσουν το 2FA, εκτός αν ορίσετε `allowPasswordless: true` στη ρύθμιση του plugin. Η επιλογή αυτή δεν αλλάζει ποιες μέθοδοι σύνδεσης υπόκεινται σε πρόκληση 2FA. Όπου δεν ζητείται κωδικός πρόσβασης, το αίτημα χρειάζεται αντ' αυτού [πρόσφατη συνεδρία](/docs/concepts/session-management#session-freshness). Ένας λογαριασμός που δεν μπορεί να συνδεθεί ξανά, όπως ένας ανώνυμος, μπορεί επομένως να ενεργοποιήσει το 2FA μόνο όσο η πρώτη του συνεδρία είναι ακόμη πρόσφατη.
+</Callout>
+
+<APIMethod path="/two-factor/enable" method="POST" requireSession>
+  ```ts
+  type enableTwoFactor = {
+      /**
+       * The user’s password. Required for email/password accounts.
+       */
+      password: string = "secure-password",
+      /**
+       * The 2FA method to enable.
+       */
+      method?: "otp" | "totp" = "totp",
+      /**
+       * Custom issuer for the TOTP URI. Defaults to the app name in your auth config.
+       */
+      issuer?: string = "my-app-name"
+  }
+  ```
+</APIMethod>
+
+Όταν το `method` είναι `"totp"` (προεπιλογή):
+
+* Επιστρέφει `{ method: "totp", totpURI, backupCodes }`. Χρησιμοποιήστε το `totpURI` για να εμφανίσετε έναν κωδικό QR.
+* Το `backupCodes` παραλείπεται όταν ο έλεγχος δύο παραγόντων είναι ήδη ενεργός με άλλον τρόπο και ο λογαριασμός έχει εφεδρικούς κωδικούς. Δείτε [εφεδρικοί κωδικοί](#backup-codes).
+* Από προεπιλογή, το `twoFactorEnabled` παραμένει `false` μέχρι ο χρήστης να επαληθεύσει έναν κωδικό TOTP. Όταν το plugin του διακομιστή έχει ρυθμιστεί με `skipVerificationOnEnable: true`, το TOTP ενεργοποιείται χωρίς επαλήθευση του κωδικού εγγραφής (enrollment). Δείτε [επαλήθευση TOTP](#totp).
+
+<Callout>
+  Η κλήση του `twoFactor.enable` όταν ο χρήστης έχει ήδη επαληθευμένο authenticator TOTP επιστρέφει `TOTP_ALREADY_ENABLED`. Απενεργοποιήστε το τρέχον authenticator πριν ξεκινήσετε νέα εγγραφή.
+</Callout>
+
+Όταν το `method` είναι `"otp"`:
+
+* Επιστρέφει `{ method: "otp" }`. Το `twoFactorEnabled` ορίζεται αμέσως σε `true`.
+* Απαιτεί να έχει ρυθμιστεί το `otpOptions.sendOTP` στον διακομιστή.
+* Οι κωδικοί OTP αποστέλλονται κατά τη σύνδεση μέσω της ρυθμισμένης συνάρτησης `sendOTP`. Το ίδιο αποτέλεσμα έχει και ο απευθείας ορισμός του `twoFactorEnabled` μέσω ενός database hook.
+
+### Σύνδεση με 2FA \[#sign-in-with-2fa]
+
+Όταν ένας χρήστης με ενεργό 2FA προσπαθεί να συνδεθεί, το αντικείμενο της απόκρισης περιέχει το `twoFactorRedirect` με τιμή `true` και το `twoFactorMethods`: έναν πίνακα με τις μεθόδους 2FA που είναι διαθέσιμες για τον χρήστη (π.χ. `["totp"]`, `["totp", "otp"]`). Χρησιμοποιήστε το `twoFactorMethods` για να αποφασίσετε ποιο UI επαλήθευσης θα εμφανίσετε.
+
+Κάθε τρόπος σύνδεσης που καταλήγει σε συνεδρία υπόκειται στο δεύτερο βήμα: κωδικός πρόσβασης, email OTP, magic link, πάροχοι κοινωνικών δικτύων και SSO (και μέσω του [OAuth proxy](/docs/plugins/oauth-proxy)), One Tap, Sign-In with Ethereum, κωδικός μέσω τηλεφώνου και μια επαλήθευση email που συνδέει τον χρήστη. Διαφορετικά, ο έλεγχος του γραμματοκιβωτίου, ή ενός λογαριασμού σε πάροχο με την ίδια επαληθευμένη διεύθυνση, θα αρκούσε για σύνδεση σε έναν λογαριασμό που έχει ενεργοποιήσει το 2FA.
+
+Μια μέθοδος που απαντά σε JSON επιστρέφει το `twoFactorRedirect`. Μια μέθοδος που απαντά με ανακατεύθυνση (το callback ενός παρόχου, ένα magic link) διατηρεί την ανακατεύθυνσή της και προσθέτει στη διεύθυνση το `twoFactorRedirect=true`, μαζί με το `twoFactorMethods` (τα βήματα που μπορεί να κάνει ο λογαριασμός, χωρισμένα με κόμματα, όπως στο `twoFactorMethods=totp,otp`). Η σελίδα στην οποία οδηγεί πρέπει να είναι προσβάσιμη σε επισκέπτη που δεν έχει συνδεθεί και να ζητά το δεύτερο βήμα όταν βλέπει αυτές τις παραμέτρους. Σε μια εφαρμογή Expo, το `signIn.social` επιστρέφει αντ' αυτού `twoFactorRedirect: true` στα δεδομένα του.
+
+Η σύνδεση με κλειδί πρόσβασης έχει δικό της κανόνα: με `passkey({ secondFactor: true })`, μια σύνδεση με κλειδί πρόσβασης σε λογαριασμό με ενεργό 2FA πρέπει να έχει επαληθεύσει τον χρήστη (με PIN, δακτυλικό αποτύπωμα ή πρόσωπο)· δείτε [το plugin κλειδιών πρόσβασης](/docs/plugins/passkey#signing-in-with-a-passkey-alone). Η ανώνυμη σύνδεση δεν έχει λογαριασμό πίσω της και δεν σταματά.
+
+Για να σταματά μόνο η σύνδεση με κωδικό πρόσβασης, όπως στις παλαιότερες εκδόσεις, ορίστε το `enforceOn`:
+
+```ts title="auth.ts"
+twoFactor({
+    enforceOn: "credentials", // [!code highlight]
+})
+```
+
+#### Πάροχος που δεν έχει συνδεθεί ακόμη \[#a-provider-that-is-not-linked-yet]
+
+Η πρώτη σύνδεση μέσω ενός παρόχου [τον συνδέει](/docs/concepts/users-accounts#account-linking) με τον λογαριασμό της διεύθυνσης που δίνει, και αυτή η σύνδεση του παρόχου με τον λογαριασμό γίνεται πριν από το δεύτερο βήμα. Σε έναν λογαριασμό με ενεργό 2FA, θα πρόσθετε έναν τρόπο εισόδου μόνο με τον λόγο του παρόχου και θα τον άφηνε εκεί, ακόμη κι αν το δεύτερο βήμα δεν ολοκληρωνόταν ποτέ.
+
+Γι' αυτό, όπου η σύνδεση μέσω παρόχου υπόκειται στο δεύτερο βήμα, δεν συνδέει τον πάροχο με λογαριασμό που έχει ενεργό 2FA. Η σύνδεση απορρίπτεται με `PROVIDER_NOT_LINKED` (403): μια σύνδεση με ανακατεύθυνση καταλήγει στη σελίδα σφάλματός σας με `error=PROVIDER_NOT_LINKED`, και μια σύνδεση που παραδίδει ID token το επιστρέφει σε JSON. Ο χρήστης συνδέεται με έναν τρόπο που ήδη έχει ο λογαριασμός, ολοκληρώνει το δεύτερο βήμα και συνδέει τον πάροχο από τον λογαριασμό του με το [`linkSocial`](/docs/concepts/users-accounts#account-linking). Αυτό λειτουργεί όπως πριν, αφού προέρχεται από συνεδρία που πέρασε το δεύτερο βήμα.
+
+Επομένως, η σύνδεση λογαριασμών πρέπει να μείνει διαθέσιμη. Αν το `/link-social` βρίσκεται στα `disabledPaths` ενώ έχει ρυθμιστεί πάροχος και οι συνδέσεις μέσω παρόχων υπόκεινται στο δεύτερο βήμα, ένας λογαριασμός με ενεργό 2FA δεν έχει πλέον κανέναν τρόπο να προσθέσει πάροχο, και το Entro Auth το επισημαίνει με μια προειδοποίηση κατά την εκκίνηση.
+
+* Ισχύει για παρόχους κοινωνικών δικτύων, One Tap και SSO, σε οποιαδήποτε συσκευή, ακόμη και σε [αξιόπιστη](#trusted-devices).
+* Σε λογαριασμό χωρίς 2FA, ο πάροχος συνδέεται με τον λογαριασμό όπως πριν, όπως και σε κάθε λογαριασμό με `enforceOn: "credentials"`.
+* Ένας πάροχος που έχει ήδη συνδέσει ο λογαριασμός κάνει τη σύνδεση και υπόκειται στο δεύτερο βήμα, όπως παραπάνω.
+* Ο κωδικός δεν είναι `account_not_linked`, τον οποίο μια σελίδα σφάλματος μπορεί να χειρίζεται ήδη για λογαριασμούς που δεν επιτρέπουν καθόλου σύνδεση λογαριασμών. Χειριστείτε και τους δύο.
+
+<Callout type="warn">
+  Όταν συνδέεται ένας χρήστης με ενεργό 2FA, το plugin εκδίδει μια πρόκληση 2FA αντί να ολοκληρώσει τη σύνδεση. Στο πλαίσιο αυτό, η εκκρεμής συνεδρία απορρίπτεται και το `ctx.context.newSession` επανέρχεται σε `null`: δεν υπάρχει ταυτοποιημένη συνεδρία μέχρι ο χρήστης να επαληθεύσει τον δεύτερο παράγοντα. Τα hooks του διακομιστή (π.χ. τα `after` hooks στα endpoints σύνδεσης) που διαβάζουν το `ctx.context.newSession` πρέπει να ελέγχουν αν είναι null πριν προσπελάσουν το `newSession.user`, αλλιώς θα κάνουν throw όσο εκκρεμεί μια πρόκληση 2FA. Τα `after` hooks των plugins σε αυτά τα endpoints εκτελούνται μετά τον έλεγχο 2FA, ανεξάρτητα από τη σειρά των plugins.
+</Callout>
+
+Μπορείτε να το χειριστείτε στο callback `onSuccess` ή δίνοντας ένα callback `onTwoFactorRedirect` στη ρύθμιση του plugin.
+
+```tsx
+import { authClient } from "@/lib/auth-client"
+
+await authClient.signIn.email({
+        email: "user@example.com",
+        password: "password123",
+    },
+    {
+        async onSuccess(context) {
+            if (context.data.twoFactorRedirect) {
+                const methods = context.data.twoFactorMethods // e.g. ["totp", "otp"]
+                // Show the appropriate 2FA verification UI based on available methods
+            }
+        },
+    }
+)
+```
+
+Με τη ρύθμιση `onTwoFactorRedirect`:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins";
+
+const authClient = createAuthClient({
+    plugins: [
+        twoFactorClient({
+            onTwoFactorRedirect({ twoFactorMethods }){
+                // twoFactorMethods is e.g. ["totp", "otp"]
+                // Handle the 2FA verification globally
+            },
+        }),
+    ],
+});
+```
+
+Με τη ρύθμιση `twoFactorPage`:
+
+```ts title="sign-in.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client";
+import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins";
+
+const authClient = createAuthClient({
+    plugins: [
+        twoFactorClient({
+            twoFactorPage: "/two-factor", // the page to redirect if a user needs to verify their 2nd factor
+        }),
+    ],
+});
+```
+
+<Callout type="warn">
+  Η επιλογή `twoFactorPage` προκαλεί πλήρη επαναφόρτωση της σελίδας κατά την ανακατεύθυνση των χρηστών στη σελίδα ελέγχου ταυτότητας δύο παραγόντων. Αν θέλετε να αποφύγετε τις επαναφορτώσεις, χρησιμοποιήστε αντ' αυτού το callback `onTwoFactorRedirect` για να χειριστείτε την ανακατεύθυνση προγραμματιστικά μέσα στην εφαρμογή σας.
+</Callout>
+
+<Callout type="warn">
+  **Με το `auth.api`**
+
+  Όταν καλείτε το `auth.api.signInEmail` στον διακομιστή και ο χρήστης έχει ενεργό 2FA, επιστρέφεται ένα αντικείμενο με το `twoFactorRedirect` ορισμένο σε `true`. Αυτή η συμπεριφορά δεν συμπεραίνεται στο TypeScript, κάτι που μπορεί να είναι παραπλανητικό. Μπορείτε να χρησιμοποιήσετε αντ' αυτού το `in` για να ελέγξετε αν το `twoFactorRedirect` είναι `true`.
+
+  Το `authClient.twoFactor.*` χειρίζεται αυτόματα τα cookies στον browser. Αν συνεχίσετε τη ροή 2FA με `auth.api.*` στον διακομιστή, πρέπει να περάσετε τις σχετικές κεφαλίδες, ώστε το Entro Auth να μπορεί να διαβάσει την τρέχουσα κατάσταση 2FA και να ορίσει τα cookies 2FA/συνεδρίας που προκύπτουν. Τα παραδείγματα που δημιουργούνται παρακάτω χρησιμοποιούν γι' αυτό το `await headers()`, αλλά σε άλλα frameworks πρέπει να περάσετε τις αντίστοιχες κεφαλίδες του εισερχόμενου αιτήματος.
+
+  Αν συνδέετε διαδοχικά πολλές κλήσεις `auth.api.*` στην ίδια ροή του διακομιστή, φροντίστε να προωθείτε τα cookies της προηγούμενης απόκρισης ελέγχου ταυτότητας στην επόμενη κλήση.
+
+  ```ts title="sign-in.ts"
+  import { auth } from "@/lib/auth"
+
+  const { headers: responseHeaders, response } = await auth.api.signInEmail({
+  	returnHeaders: true,
+  	body: {
+  		email: "test@test.com",
+  		password: "test",
+  	},
+  });
+
+  if ("twoFactorRedirect" in response) {
+  	// response.twoFactorMethods is e.g. ["totp", "otp"]
+  	// Forward the cookies from responseHeaders into the next auth.api 2FA call.
+  	// Handle the 2FA verification in place
+  }
+  ```
+</Callout>
+
+### Απενεργοποίηση του 2FA \[#disabling-2fa]
+
+Για να απενεργοποιήσετε τον έλεγχο ταυτότητας δύο παραγόντων, καλέστε το `twoFactor.disable` με τον κωδικό πρόσβασης του χρήστη (απαιτείται για λογαριασμούς διαπιστευτηρίων). Αν ενεργοποιήσετε το `allowPasswordless`, ο κωδικός πρόσβασης μπορεί να παραλειφθεί για χρήστες χωρίς λογαριασμό διαπιστευτηρίων· η συνεδρία τους πρέπει τότε να είναι πρόσφατη, αλλιώς το αίτημα απορρίπτεται με `SESSION_NOT_FRESH` (403). Ένας κωδικός που ελέγχεται με `verifyTotp`, `verifyOtp` ή `verifyBackupCode` [ανανεώνει τη συνεδρία](#checking-a-code-while-signed-in), οπότε ένας τέτοιος χρήστης δεν χρειάζεται να συνδεθεί ξανά.
+
+<APIMethod path="/two-factor/disable" method="POST" requireSession>
+  ```ts
+  type disableTwoFactor = {
+      /**
+       * The user's password (required for credential accounts)
+       */
+      password?: string
+  }
+  ```
+</APIMethod>
+
+### TOTP \[#totp]
+
+Το TOTP (Time-Based One-Time Password) είναι ένας αλγόριθμος που δημιουργεί έναν μοναδικό κωδικό για κάθε προσπάθεια σύνδεσης, χρησιμοποιώντας τον χρόνο ως μετρητή. Σε κάθε σταθερό διάστημα (στο Entro Auth η προεπιλογή είναι 30 δευτερόλεπτα) δημιουργείται νέος κωδικός. Αυτό αντιμετωπίζει διάφορα προβλήματα των παραδοσιακών κωδικών πρόσβασης: μπορεί να ξεχαστούν, να κλαπούν ή να μαντευτούν. Οι OTP λύνουν μερικά από αυτά τα προβλήματα, αλλά η παράδοσή τους μέσω SMS ή email μπορεί να είναι αναξιόπιστη (ή και επικίνδυνη, αφού ανοίγει νέους δρόμους επίθεσης).
+
+Το TOTP, αντίθετα, δημιουργεί τους κωδικούς offline, κάτι που το κάνει ταυτόχρονα ασφαλές και βολικό. Χρειάζεστε μόνο μια εφαρμογή authenticator στο τηλέφωνό σας.
+
+#### Λήψη του TOTP URI \[#getting-totp-uri]
+
+Μετά την ενεργοποίηση του 2FA, μπορείτε να λάβετε το TOTP URI για να το εμφανίσετε στον χρήστη. Το URI αυτό δημιουργείται από τον διακομιστή με βάση τα `secret` και `issuer` και μπορεί να χρησιμοποιηθεί για τη δημιουργία ενός κωδικού QR, τον οποίο ο χρήστης σαρώνει με την εφαρμογή authenticator του.
+
+<APIMethod path="/two-factor/get-totp-uri" method="POST" requireSession>
+  ```ts
+  type getTOTPURI = {
+      /**
+       * The user's password (required for credential accounts)
+       */
+      password?: string
+  }
+  ```
+</APIMethod>
+
+<Callout type="warn">
+  Χειριστείτε το TOTP URI ως μυστικό. Περιέχει το email του χρήστη και το κοινό μυστικό (secret) που χρησιμοποιείται για τη δημιουργία των κωδικών TOTP. Αποδώστε τον κωδικό QR τοπικά στον browser, αντί να στέλνετε το URI σε υπηρεσία QR τρίτων.
+</Callout>
+
+**Παράδειγμα: Με React**
+
+Αφού έχετε το TOTP URI, μπορείτε να το χρησιμοποιήσετε για να δημιουργήσετε έναν κωδικό QR, τον οποίο ο χρήστης σαρώνει με την εφαρμογή authenticator του.
+
+```tsx
+import { authClient } from "@/lib/auth-client"
+import QRCode from "react-qr-code";
+
+export default function UserCard({ password }: { password: string }){
+    const { data: session } = authClient.useSession();
+	const { data: qr } = useQuery({
+		queryKey: ["two-factor-qr"],
+		queryFn: async () => {
+			const res = await authClient.twoFactor.getTotpUri({ password });
+			return res.data;
+		},
+		enabled: !!session?.user.twoFactorEnabled,
+	});
+    return (
+        <QRCode value={qr?.totpURI || ""} />
+   )
+}
+```
+
+#### Επαλήθευση TOTP \[#verifying-totp]
+
+Αφού ο χρήστης εισαγάγει τον κωδικό 2FA, μπορείτε να τον επαληθεύσετε με τη μέθοδο `twoFactor.verifyTotp`. Το `Entro Auth` ακολουθεί την καθιερωμένη πρακτική και δέχεται κωδικούς TOTP από μία περίοδο πριν και μία μετά τον τρέχοντα κωδικό, ώστε οι χρήστες να μπορούν να ταυτοποιηθούν ακόμη και με μικρές χρονικές αποκλίσεις στη δική τους πλευρά.
+
+<APIMethod path="/two-factor/verify-totp" method="POST" requireHeaders headersComment="Pass the current request headers so Entro Auth can read and set the 2FA/session cookies.">
+  ```ts
+  type verifyTOTP = {
+      /**
+       * The otp code to verify. 
+       */
+      code: string = "012345"
+      /**
+       * If true, the device will be trusted for 30 days. It'll be refreshed on every sign in request within this time. 
+       */
+      trustDevice?: boolean = true
+  }
+  ```
+</APIMethod>
+
+#### Εισαγωγή υπαρχόντων μυστικών TOTP \[#importing-existing-totp-secrets]
+
+Για να εισαγάγετε μυστικά TOTP από άλλον πάροχο, προσθέστε σε κάθε μυστικό Base32 το πρόθεμα `base32:`, κρυπτογραφήστε το με το μυστικό ελέγχου ταυτότητας (auth secret) και αποθηκεύστε το στον πίνακα `twoFactor`. Στη συνέχεια ορίστε `twoFactorEnabled: true` στον χρήστη.
+
+```ts
+import { symmetricEncrypt } from "@entro314labs/entro-auth/crypto";
+
+const ctx = await auth.$context;
+const secret = await symmetricEncrypt({
+    key: ctx.secretConfig,
+    data: `base32:${importedSecret}`,
+});
+```
+
+Αφαιρέστε τυχόν κενά από το μυστικό πριν το αποθηκεύσετε. Τα εισαγόμενα μυστικά πρέπει να χρησιμοποιούν SHA-1 και τις ίδιες τιμές `digits` και `period` με τις επιλογές TOTP σας.
+
+### OTP \[#otp]
+
+Το OTP (One-Time Password) μοιάζει με το TOTP, αλλά δημιουργείται ένας τυχαίος κωδικός που αποστέλλεται στο email ή στο τηλέφωνο του χρήστη.
+
+Πριν χρησιμοποιήσετε το OTP για την επαλήθευση του δεύτερου παράγοντα, πρέπει να ρυθμίσετε το `sendOTP` στο instance του Entro Auth. Η συνάρτηση αυτή είναι υπεύθυνη για την αποστολή του OTP στο email, στο τηλέφωνο ή σε οποιοδήποτε άλλο κανάλι υποστηρίζει η εφαρμογή σας.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { twoFactor } from "@entro314labs/entro-auth/plugins"
+
+export const auth = entroAuth({
+    plugins: [
+        twoFactor({
+          	otpOptions: {
+				async sendOTP({ user, otp }, ctx) {
+                    // send otp to user
+				},
+			},
+        })
+    ]
+})
+```
+
+#### Αποστολή OTP \[#sending-otp]
+
+Για να στείλετε ένα OTP, καλέστε τη συνάρτηση `authClient.twoFactor.sendOtp` στον client ή το `auth.api.sendTwoFactorOTP` στον διακομιστή. Η συνάρτηση ενεργοποιεί την υλοποίηση του sendOTP που δώσατε στη ρύθμιση του Entro Auth.
+
+<APIMethod path="/two-factor/send-otp" method="POST" requireHeaders headersComment="Pass the current request headers so Entro Auth can read and set the 2FA/session cookies.">
+  ```ts
+  type sendTwoFactorOTP = {
+      /**
+       * If true, the device will be trusted for 30 days. It'll be refreshed on every sign in request within this time. 
+       */
+      trustDevice?: boolean = true
+  }
+
+  if (data) {
+      // redirect or show the user to enter the code
+  }
+  ```
+</APIMethod>
+
+#### Επαλήθευση OTP \[#verifying-otp]
+
+Αφού ο χρήστης εισαγάγει τον κωδικό OTP, μπορείτε να τον επαληθεύσετε με το `authClient.twoFactor.verifyOtp` στον client ή το `auth.api.verifyTwoFactorOTP` στον διακομιστή.
+
+<APIMethod path="/two-factor/verify-otp" method="POST" requireHeaders headersComment="Pass the current request headers so Entro Auth can read and set the 2FA/session cookies.">
+  ```ts
+  type verifyTwoFactorOTP = {
+      /**
+       * The otp code to verify. 
+       */
+      code: string = "012345"
+      /**
+       * If true, the device will be trusted for 30 days. It'll be refreshed on every sign in request within this time. 
+       */
+      trustDevice?: boolean = true
+  }
+  ```
+</APIMethod>
+
+### Κλειδί πρόσβασης \[#passkey]
+
+Ένα κλειδί πρόσβασης του λογαριασμού, όπως ένα κλειδί ασφαλείας, μπορεί να είναι το δεύτερο βήμα. Ενεργοποιήστε το στο plugin κλειδιών πρόσβασης με `passkey({ secondFactor: true })`· οι μέθοδοι με τις οποίες απαντά μια σύνδεση περιλαμβάνουν τότε το `"passkey"` για λογαριασμούς που έχουν κλειδί πρόσβασης, και το `authClient.passkey.verifySecondFactor()` ολοκληρώνει το βήμα. Για έναν λογαριασμό του οποίου το μόνο δεύτερο βήμα είναι ένα κλειδί πρόσβασης, το `twoFactor.enable({ method: "passkey" })` ξεκινά τη ρύθμιση και επιστρέφει εφεδρικούς κωδικούς, και η χρήση του κλειδιού πρόσβασης ενώ ο χρήστης είναι συνδεδεμένος ενεργοποιεί τον έλεγχο δύο παραγόντων. Δείτε [το plugin κλειδιών πρόσβασης](/docs/plugins/passkey#a-passkey-as-the-second-factor).
+
+Η απάντηση της σύνδεσης περιέχει επίσης το `twoFactorBackupCodes`: αν ο λογαριασμός έχει εφεδρικούς κωδικούς, κάτι που δεν ισχύει για έναν λογαριασμό που έχει μόνο κωδικό που αποστέλλεται (email/SMS).
+
+### Εφεδρικοί κωδικοί \[#backup-codes]
+
+Οι εφεδρικοί κωδικοί δημιουργούνται και αποθηκεύονται στη βάση δεδομένων. Μπορούν να χρησιμοποιηθούν για την ανάκτηση της πρόσβασης στον λογαριασμό, αν ο χρήστης χάσει την πρόσβαση στο τηλέφωνο ή στο email του.
+
+Μια ρύθμιση εφαρμογής authenticator που ξεκίνησε και δεν ολοκληρώθηκε ποτέ απορρίπτεται, μαζί με τους εφεδρικούς κωδικούς της, όταν ο έλεγχος δύο παραγόντων ενεργοποιείται με άλλον τρόπο (κωδικό που αποστέλλεται). Διαφορετικά, οι κωδικοί της θα περνούσαν το δεύτερο βήμα ενός λογαριασμού του οποίου ο κάτοχος δεν τους είδε ποτέ. Όσο ο έλεγχος δύο παραγόντων είναι ανενεργός, καμία ρύθμιση δεν βρίσκεται σε χρήση, οπότε όποια γραμμή έχει απομείνει απορρίπτεται.
+
+Η έναρξη μιας ρύθμισης σε λογαριασμό που έχει ήδη ενεργό τον έλεγχο δύο παραγόντων αφήνει τους εφεδρικούς κωδικούς του λογαριασμού ως έχουν και δεν τους επιστρέφει: το `enable` τότε δεν επιστρέφει `backupCodes`. Μια ρύθμιση που μένει ημιτελής δεν αφαιρεί τίποτα, και κωδικοί που αποθηκεύτηκαν μία φορά δεν εμφανίζονται δεύτερη φορά. Για να τους αντικαταστήσετε, ακόμη και αν έχουν χρησιμοποιηθεί όλοι, [δημιουργήστε νέους](#generating-backup-codes).
+
+Δύο ρυθμίσεις που ξεκινούν την ίδια στιγμή δεν ισχύουν και οι δύο. Το `userId` είναι μοναδικό στον πίνακα `twoFactor` (το ευρετήριο `twoFactor_userId_unique`), οπότε ένας λογαριασμός έχει μία γραμμή, και η κλήση της οποίας το μυστικό δεν είναι το αποθηκευμένο απαντά με `SETUP_ALREADY_STARTED` (409): κανείς δεν σαρώνει μυστικό ούτε κρατά κωδικούς που αντικαταστάθηκαν· ξεκινήστε ξανά. Μια κλήση που απαντά με 409 δεν έχει αφήσει αποθηκευμένο τίποτα δικό της. Όταν την ίδια στιγμή ζητήθηκαν νέοι εφεδρικοί κωδικοί, η ρύθμιση ισχύει και απαντά χωρίς `backupCodes`, αφού οι αποθηκευμένοι εμφανίστηκαν σε όποιον τους ζήτησε. Εκτελέστε το [migration](/docs/concepts/database#running-migrations) για να προσθέσετε τον περιορισμό σε βάση δεδομένων που δημιουργήθηκε πριν από αυτόν. Αποτυγχάνει αν κάποιος λογαριασμός έχει ήδη δύο γραμμές· διαγράψτε πρώτα τις επιπλέον. Μέχρι τότε, ένας τέτοιος ανταγωνισμός (race) μπορεί να αφήσει δύο γραμμές, όπως πριν. Την ίδια απάντηση δίνει και το `verifyTotp` όταν η ρύθμιση στην οποία ανήκει ο κωδικός του αντικαταστάθηκε στο μεταξύ.
+
+Οι αλλαγές στον έλεγχο δύο παραγόντων ενός λογαριασμού γίνονται μία κάθε φορά. Η έναρξη μιας ρύθμισης, η ολοκλήρωσή της, η απενεργοποίηση του ελέγχου δύο παραγόντων και η δημιουργία εφεδρικών κωδικών δεσμεύουν η καθεμία τον λογαριασμό για όσο διαρκούν, επειδή το αν ο έλεγχος δύο παραγόντων είναι ενεργός και η γραμμή που το αποδεικνύει γράφονται με δύο εντολές. Ένα δεύτερο αίτημα του ίδιου ατόμου που φτάνει στο μεταξύ απαντά με `SECOND_FACTOR_CHANGE_IN_PROGRESS` (409): δεν άλλαξε τίποτα και μπορεί να σταλεί ξανά. Η σύνδεση δεν δεσμεύει τον λογαριασμό. Η δέσμευση είναι ένα πεδίο της ίδιας της γραμμής του λογαριασμού, το `twoFactorClaim`, και γίνεται με μια εγγραφή που ελέγχει τι περιείχε πριν. Η βάση δεδομένων αποφασίζει ποιος την έχει σε μία εντολή, όποια αναγνωριστικά κι αν χρησιμοποιεί και όποιος χώρος αποθήκευσης κι αν έχει ρυθμιστεί δίπλα της. Πρόκειται για αλλαγή σχήματος: εκτελέστε το [migration](/docs/concepts/database#running-migrations) ή δημιουργήστε ξανά το σχήμα σας πριν από το deployment, επειδή κάθε αλλαγή στον έλεγχο δύο παραγόντων γράφει αυτό το πεδίο και αποτυγχάνει χωρίς αυτό. Η λήψη και η αποδέσμευση της δέσμευσης είναι εγγραφές στη γραμμή του χρήστη, οπότε το `updatedAt` της αλλάζει. Μια δέσμευση της οποίας το αίτημα τερματίστηκε λήγει μετά από 30 δευτερόλεπτα, οπότε μια δέσμευση κρατιέται για ορισμένο χρόνο, όχι για όσο ζει το αίτημά της. Μια εγγραφή που βρίσκεται ακόμη καθ' οδόν όταν η δέσμευσή της έχει λήξει, και αφού ένα άλλο αίτημα έχει κάνει τη δική του αλλαγή, δεν αλλάζει τίποτα: το αν ο έλεγχος δύο παραγόντων είναι ενεργός γράφεται με τη δέσμευση να ελέγχεται από την ίδια την εγγραφή, μια εγγραφή στη γραμμή δύο παραγόντων ελέγχει τα δεδομένα με βάση τα οποία αποφασίστηκε, και η αφαίρεση ενός κλειδιού πρόσβασης δηλώνεται στη δέσμευση πριν γίνει, ώστε το αίτημα που αναλαμβάνει τον λογαριασμό να αφαιρέσει το κλειδί πρόσβασης πριν μετρήσει οποιοδήποτε. Μια αλλαγή που ξεπέρασε τον χρόνο της, ή της οποίας η εγγραφή βρήκε τη δέσμευση να έχει χαθεί, απαντά με `SECOND_FACTOR_CHANGE_TIMED_OUT` (409): σε αντίθεση με την άλλη απάντηση, ένα μέρος της μπορεί να έχει γραφτεί, και ό,τι απομένει είναι μια κατάσταση που χειρίζεται το επόμενο αίτημα (για παράδειγμα, μια ρύθμιση που πρέπει να ξεκινήσει ξανά). Στο δεύτερο βήμα μιας σύνδεσης δεν ζητείται ποτέ νέα προσπάθεια.
+
+Ένας adapter χωρίς `incrementOne` και `consumeOne` επιτυγχάνει το ίδιο με μια ανάγνωση και στη συνέχεια ένα `updateMany` ή `deleteMany` με συνθήκη. Η προϋπόθεση είναι καθένα από αυτά να είναι μία εγγραφή υπό συνθήκη και να αναφέρει πόσες γραμμές άλλαξε, όπως κάνει μια βάση δεδομένων.
+
+Το αν ο έλεγχος δύο παραγόντων είναι ενεργός διαβάζεται από τη βάση δεδομένων, όχι από τη συνεδρία, όπου ξεκινά, ολοκληρώνεται ή απορρίπτεται μια ρύθμιση. Όσο είναι ανενεργός, μια γραμμή είναι μια ρύθμιση που δεν ολοκληρώθηκε, ό,τι κι αν δηλώνει για τον εαυτό της: μια ρύθμιση της οποίας η τελευταία εγγραφή απέτυχε ξεκινά από την αρχή με το `enable` και δεν αναφέρεται ως ήδη ενεργοποιημένη. Μια ρύθμιση ολοκληρώνεται μία φορά. Μια γραμμή που αποδείχθηκε και στη συνέχεια έμεινε πίσω με τον έλεγχο δύο παραγόντων ανενεργό, από μια εγγραφή που απέτυχε ή από την απενεργοποίηση του ελέγχου δύο παραγόντων, δεν ενεργοποιείται ξανά με κωδικό από την εφαρμογή της: το `verifyTotp` απαντά με `TOTP_NOT_ENABLED`, και το `enable`, που ζητά τον κωδικό πρόσβασης, ξεκινά από την αρχή.
+
+#### Δημιουργία εφεδρικών κωδικών \[#generating-backup-codes]
+
+Δημιουργήστε εφεδρικούς κωδικούς για την ανάκτηση του λογαριασμού:
+
+<APIMethod path="/two-factor/generate-backup-codes" method="POST" requireSession>
+  ```ts
+  type generateBackupCodes = {
+      /**
+       * The users password (required for credential accounts). 
+       */
+      password?: string
+  }
+
+  if (data) {
+      // Show the backup codes to the user
+  }
+  ```
+</APIMethod>
+
+<Callout type="warn">
+  Όταν δημιουργείτε εφεδρικούς κωδικούς, οι παλιοί διαγράφονται και δημιουργούνται νέοι. Ο έλεγχος δύο παραγόντων πρέπει να είναι ενεργός, σύμφωνα με τη βάση δεδομένων: μια ρύθμιση που ακόμη εκκρεμεί κρατά τους κωδικούς με τους οποίους ξεκίνησε.
+</Callout>
+
+#### Χρήση εφεδρικών κωδικών \[#using-backup-codes]
+
+Μπορείτε πλέον να επιτρέψετε στους χρήστες να δίνουν έναν εφεδρικό κωδικό ως μέθοδο ανάκτησης λογαριασμού.
+
+<APIMethod path="/two-factor/verify-backup-code" method="POST" requireHeaders headersComment="Pass the current request headers so Entro Auth can read and set the 2FA/session cookies.">
+  ```ts
+  type verifyBackupCode = {
+      /**
+       * A backup code to verify. 
+       */
+      code: string = "123456"
+      /**
+       * If true, the session cookie will not be set. 
+       */
+      disableSession?: boolean = false
+      /**
+       * If true, the device will be trusted for 30 days. It'll be refreshed on every sign in request within this time. 
+       */
+      trustDevice?: boolean = true
+  }
+  ```
+</APIMethod>
+
+<Callout>
+  Μόλις χρησιμοποιηθεί ένας εφεδρικός κωδικός, αφαιρείται από τη βάση δεδομένων και δεν μπορεί να χρησιμοποιηθεί ξανά.
+</Callout>
+
+#### Προβολή εφεδρικών κωδικών \[#viewing-backup-codes]
+
+Για να εμφανίσετε τους εφεδρικούς κωδικούς στον χρήστη, μπορείτε να καλέσετε το `viewBackupCodes` στον διακομιστή. Επιστρέφει τους εφεδρικούς κωδικούς στην απόκριση. Κάντε το μόνο αν ο χρήστης έχει πρόσφατη συνεδρία, δηλαδή συνεδρία που μόλις δημιουργήθηκε.
+
+<APIMethod path="/two-factor/view-backup-codes" method="POST" isServerOnly forceAsBody>
+  ```ts
+  type viewBackupCodes = {
+      /**
+       * The ID of the user whose backup codes to return.
+       */
+      userId: string = "user-id"
+  }
+  ```
+</APIMethod>
+
+### Λίστα των δεύτερων βημάτων του λογαριασμού \[#listing-the-accounts-second-steps]
+
+Ένας συνδεδεμένος client μπορεί να ρωτήσει ποια δεύτερα βήματα έχει ρυθμίσει ο λογαριασμός του. Η απάντηση είναι η λίστα που φέρει ως `twoFactorMethods` μια σύνδεση που υπόκειται στο δεύτερο βήμα, και είναι κενή όσο ο έλεγχος δύο παραγόντων είναι ανενεργός.
+
+```ts
+const { data } = await authClient.twoFactor.listMethods();
+// { methods: ["totp", "passkey"] }
+```
+
+Χρησιμοποιήστε τη για να προσφέρετε μόνο τα βήματα που μπορεί να κάνει ο λογαριασμός, για παράδειγμα όταν μια οθόνη ζητά από το άτομο να αποδείξει ότι είναι το ίδιο. Οι εφεδρικοί κωδικοί δεν περιλαμβάνονται στη λίστα: ένας λογαριασμός με ενεργό τον έλεγχο δύο παραγόντων τους έχει.
+
+### Έλεγχος κωδικού ενώ είστε συνδεδεμένοι \[#checking-a-code-while-signed-in]
+
+Τα `verifyTotp`, `verifyOtp` και `verifyBackupCode` δέχονται επίσης αίτημα από συνεδρία που είναι ήδη συνδεδεμένη. Για έναν λογαριασμό με ενεργό 2FA, ένας σωστός κωδικός εκεί αποδεικνύει ότι το άτομο είναι παρόν τώρα, οπότε η συνεδρία ανανεώνεται: παίρνει νέο token και γίνεται ξανά πρόσφατη, κάτι που επιτρέπει στον χρήστη να περάσει από endpoints που ζητούν [πρόσφατη συνεδρία](/docs/concepts/session-management#session-freshness) χωρίς να συνδεθεί ξανά:
+
+```ts title="step-up.ts"
+// "Is it you?" before a sensitive change, for an account with 2FA on
+const { data, error } = await authClient.twoFactor.verifyTotp({ code });
+// On success the session cookie carries the new token, and data.token is that token.
+```
+
+Ένας λανθασμένος κωδικός αφήνει τη συνεδρία ως έχει και μετρά για το κλείδωμα του λογαριασμού, όπως ένας λανθασμένος κωδικός κατά τη σύνδεση.
+
+Παραμένει η ίδια συνεδρία με νέο token: το id και η λήξη της διατηρούνται, και ό,τι εκδόθηκε σε αυτήν, όπως ένα OAuth access token από τον [πάροχο OAuth](/docs/plugins/oauth-provider) ή το `mcp`, παραμένει έγκυρο. Το παλιό token παύει να λειτουργεί, οπότε ένας client που αποθηκεύει μόνος του το token παίρνει το νέο από την απάντηση.
+
+Η ενεργοποίηση ή απενεργοποίηση του 2FA ανανεώνει τη συνεδρία με τον ίδιο τρόπο: το `enable` όταν ενεργοποιεί αμέσως το 2FA, ο πρώτος κωδικός που ολοκληρώνει μια ρύθμιση και το `disable` απαντούν με νέο token για την ίδια συνεδρία. Ένα hook `databaseHooks.session.update.before` που αρνείται την ανανέωση αφήνει τη συνεδρία με το token της· η αλλαγή στο 2FA ισχύει.
+
+Ο έλεγχος ενός κωδικού είναι ο μόνος τρόπος με τον οποίο ένας λογαριασμός με ενεργό 2FA κάνει ξανά πρόσφατη τη συνεδρία του. Τα endpoints που την ανανεώνουν με έναν μόνο παράγοντα, το [`/renew-session`](/docs/concepts/session-management#making-a-session-fresh-again) (με κωδικό πρόσβασης) και το `/email-otp/renew-session` (με κωδικό μέσω email), απορρίπτουν έναν λογαριασμό με ενεργό 2FA με `SECOND_FACTOR_REQUIRED` (403).
+
+### Έλεγχος κωδικού χωρίς συνεδρία \[#checking-a-code-without-a-session]
+
+Τα παραπάνω endpoints επαλήθευσης λειτουργούν με το cookie δύο παραγόντων που ορίζει μια σύνδεση από browser ή με μια συνδεδεμένη συνεδρία. Μια σύνδεση που εκτελεί ο διακομιστής σας για μια native εφαρμογή ή ένα CLI δεν έχει κανένα από τα δύο. Γι' αυτήν, καλέστε το `verifyTwoFactorCode` στον διακομιστή, με έναν κωδικό από την εφαρμογή authenticator ή έναν εφεδρικό κωδικό:
+
+<APIMethod path="/two-factor/verify-two-factor-code" method="POST" isServerOnly forceAsBody>
+  ```ts
+  type verifyTwoFactorCode = {
+      /**
+       * The user whose first factor, such as the password, you have already checked.
+       */
+      userId: string = "user-id"
+      /**
+       * The code from the authenticator app, or a backup code.
+       */
+      code: string = "012345"
+      /**
+       * What the code is.
+       */
+      method: "totp" | "backup_code" = "totp"
+  }
+  ```
+</APIMethod>
+
+Εμπιστεύεται το `userId` που περνάτε και ελέγχει μόνο το δεύτερο βήμα, οπότε ελέγξτε τον πρώτο παράγοντα πριν το καλέσετε. Σε επιτυχία απαντά `{ status: true }`, χωρίς να δημιουργεί συνεδρία ή να ορίζει cookie: το τι θα εκδώσει στη συνέχεια η ροή σας εξαρτάται από εκείνη.
+
+Ακολουθεί τους ίδιους κανόνες με το δεύτερο βήμα μιας σύνδεσης από browser:
+
+* Ο έλεγχος δύο παραγόντων πρέπει να είναι ενεργός για τον λογαριασμό, σύμφωνα με τη βάση δεδομένων. Μια εφαρμογή authenticator μετράει μόλις ολοκληρωθεί η ρύθμισή της.
+* Ένας λανθασμένος κωδικός μετράει για το [κλείδωμα](#options) του λογαριασμού, το οποίο μοιράζονται όλοι οι τρόποι ελέγχου κωδικού, και ένας σωστός μηδενίζει τον μετρητή.
+* Ένας εφεδρικός κωδικός που γίνεται δεκτός αναλώνεται. Από δύο κλήσεις με τον ίδιο κωδικό την ίδια στιγμή, η μία απορρίπτεται.
+* Δεν ενεργοποιεί ούτε απενεργοποιεί τίποτα, οπότε μπορεί να κληθεί ενώ βρίσκεται σε εξέλιξη άλλη αλλαγή στον έλεγχο δύο παραγόντων του λογαριασμού.
+
+Σε αποτυχία κάνει throw ένα `APIError` με έναν από αυτούς τους κωδικούς:
+
+* `INVALID_CODE` ή `INVALID_BACKUP_CODE` (401): ο κωδικός είναι λανθασμένος.
+* `ACCOUNT_TEMPORARILY_LOCKED` (429): πάρα πολλοί λανθασμένοι κωδικοί στη σειρά.
+* `TWO_FACTOR_NOT_ENABLED` (400): ο λογαριασμός έχει ανενεργό τον έλεγχο δύο παραγόντων ή ο χρήστης δεν υπάρχει. Οι δύο περιπτώσεις απαντώνται με τον ίδιο τρόπο.
+* `TOTP_NOT_ENABLED` ή `BACKUP_CODES_NOT_ENABLED` (400): ο λογαριασμός δεν έχει εφαρμογή authenticator ή δεν έχει εφεδρικούς κωδικούς.
+* `TOTP_NOT_CONFIGURED` (400): έχει οριστεί το `totpOptions.disable`.
+
+Δεν είναι προσβάσιμο μέσω HTTP, οπότε δεν ισχύει γι' αυτό το όριο αιτημάτων (rate limit) του plugin, που είναι ανά διαδρομή, ούτε το ανώτατο πλήθος προσπαθειών μιας σύνδεσης από browser, που ανήκει στην πρόκληση του cookie της. Το όριο είναι το κλείδωμα του λογαριασμού. Περιορίστε τις προσπάθειες που επιτρέπει κάθε σύνδεση της δικής σας ροής. Οι κωδικοί που αποστέλλονται (`otp`) και τα κλειδιά πρόσβασης δεν καλύπτονται: ένας κωδικός που αποστέλλεται ανήκει σε μια πρόκληση, και ένα κλειδί πρόσβασης απαντά σε δική του πρόκληση.
+
+Το [`auth.api.$asUser`](/docs/concepts/api#calling-as-a-user-without-request-headers) δεν μπορεί να το αντικαταστήσει: ένας έλεγχος κωδικού εκεί απορρίπτεται, αφού ο έλεγχος κωδικού ανανεώνει την τρέχουσα συνεδρία.
+
+### Αξιόπιστες συσκευές \[#trusted-devices]
+
+Μπορείτε να επισημάνετε μια συσκευή ως αξιόπιστη περνώντας το `trustDevice` στο `verifyTotp` ή στο `verifyOtp`.
+
+```ts
+const verify2FA = async (code: string) => {
+    const { data, error } = await authClient.twoFactor.verifyTotp({
+        code,
+        trustDevice: true, // Mark this device as trusted // [!code highlight]
+    })
+    if (data) {
+        // 2FA verified and device trusted
+    }
+}
+```
+
+Όταν το `trustDevice` είναι `true`, η τρέχουσα συσκευή απομνημονεύεται για 30 ημέρες. Σε αυτό το διάστημα, δεν θα ζητείται από τον χρήστη 2FA στις επόμενες συνδέσεις από αυτή τη συσκευή. Η περίοδος εμπιστοσύνης ανανεώνεται κάθε φορά που ο χρήστης συνδέεται επιτυχώς.
+
+### Εκδότης (issuer) \[#issuer]
+
+Προσθέτοντας ένα `issuer` μπορείτε να ορίσετε το όνομα της εφαρμογής σας για την εφαρμογή 2FA.
+
+Για παράδειγμα, αν ο χρήστης σας χρησιμοποιεί το Google Auth, το προεπιλεγμένο appName θα εμφανίζεται ως `Entro Auth`. Με τον παρακάτω κώδικα, όμως, θα εμφανίζεται ως `my-app-name`.
+
+```ts
+twoFactor({
+    issuer: "my-app-name" // [!code highlight]
+})
+```
+
+***
+
+## Σχήμα \[#schema]
+
+Το plugin απαιτεί 1 επιπλέον πεδίο στον πίνακα `user` και 1 επιπλέον πίνακα για την αποθήκευση των δεδομένων ελέγχου ταυτότητας δύο παραγόντων.
+
+Πίνακας: `user`
+
+export const twoFactorUserTableFields = [
+	{
+		name: "twoFactorEnabled",
+		type: "boolean",
+		description: "Αν ο έλεγχος ταυτότητας δύο παραγόντων είναι ενεργοποιημένος για τον χρήστη.",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="user" fields={twoFactorUserTableFields} />
+
+Πίνακας: `twoFactor`
+
+export const twoFactorTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Το ID της εγγραφής ελέγχου ταυτότητας δύο παραγόντων.",
+		isPrimaryKey: true,
+	},
+	{
+		name: "userId",
+		type: "string",
+		description: "Το ID του χρήστη. Ένας λογαριασμός έχει μία γραμμή.",
+		isForeignKey: true,
+		isUnique: true,
+		references: { model: "user", field: "id" },
+	},
+	{
+		name: "secret",
+		type: "string",
+		description: "Το μυστικό που χρησιμοποιείται για τη δημιουργία του κωδικού TOTP.",
+	},
+	{
+		name: "backupCodes",
+		type: "string",
+		description:
+			"Οι εφεδρικοί κωδικοί που χρησιμοποιούνται για την ανάκτηση της πρόσβασης στον λογαριασμό, αν ο χρήστης χάσει την πρόσβαση στο τηλέφωνο ή στο email του.",
+	},
+	{
+		name: "verified",
+		type: "boolean",
+		description: "Αν αυτό το μυστικό TOTP έχει επαληθευτεί κατά την εγγραφή (enrollment)",
+	},
+	{
+		name: "failedVerificationCount",
+		type: "number",
+		description:
+			"Διαδοχικές αποτυχημένες επαληθεύσεις δεύτερου παράγοντα, που χρησιμοποιούνται για το κλείδωμα του λογαριασμού.",
+	},
+	{
+		name: "lockedUntil",
+		type: "date",
+		description:
+			"Πότε λήγει το κλείδωμα του λογαριασμού· null όταν ο λογαριασμός δεν είναι κλειδωμένος.",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="twoFactor" fields={twoFactorTableFields} />
+
+Ο πίνακας `user` αποκτά επίσης το `twoFactorClaim`, ένα προαιρετικό string που είναι κενό, εκτός από τη στιγμή που ένα αίτημα αλλάζει τον έλεγχο δύο παραγόντων του λογαριασμού. Δεν επιστρέφεται μαζί με τον χρήστη και δεν μπορεί να οριστεί μέσω του API.
+
+## Επιλογές \[#options]
+
+### Διακομιστής \[#server]
+
+**twoFactorTable**: Το όνομα του πίνακα που αποθηκεύει τα δεδομένα ελέγχου ταυτότητας δύο παραγόντων. Προεπιλογή: `twoFactor`.
+
+**issuer**: Προσαρμοσμένο όνομα εκδότη για το TOTP URI. Προεπιλογή: το `appName` σας.
+
+**skipVerificationOnEnable**: Ενεργοποίηση του TOTP αμέσως, χωρίς επαλήθευση κωδικού εγγραφής. Προεπιλογή: `false`.
+
+**allowPasswordless**: Επιτρέπει την ενεργοποίηση και διαχείριση του 2FA χωρίς κωδικό πρόσβασης για χρήστες που δεν έχουν λογαριασμό διαπιστευτηρίων. Ο κωδικός πρόσβασης εξακολουθεί να απαιτείται αν υπάρχει λογαριασμός διαπιστευτηρίων. Χωρίς κωδικό πρόσβασης, η ενεργοποίηση, η απενεργοποίηση, η ανάγνωση του TOTP URI και η δημιουργία εφεδρικών κωδικών χρειάζονται πρόσφατη συνεδρία (`session.freshAge`). Η επιλογή αυτή δεν αλλάζει ποιες μέθοδοι σύνδεσης υπόκεινται σε πρόκληση 2FA.
+
+**enforceOn**: Σε ποιους τρόπους σύνδεσης απαιτείται εκκρεμές δεύτερο βήμα: `"all"` (κάθε μέθοδος που καταλήγει σε συνεδρία, δείτε [Σύνδεση με 2FA](#sign-in-with-2fa)) ή `"credentials"` (μόνο σύνδεση με κωδικό πρόσβασης μέσω email, ονόματος χρήστη ή αριθμού τηλεφώνου). Προεπιλογή: `"all"`.
+
+**Issuer**: Ο εκδότης (issuer) είναι το όνομα της εφαρμογής σας. Χρησιμοποιείται για τη δημιουργία των κωδικών TOTP και εμφανίζεται στις εφαρμογές authenticator.
+
+**Επιλογές TOTP**
+
+Αυτές είναι οι επιλογές για το TOTP.
+
+export const twoFactorTotpOptionsType = {
+  digits: {
+    description: "Το πλήθος των ψηφίων του otp",
+    type: "number",
+    default: 6,
+  },
+  period: {
+    description: "Η περίοδος του totp σε δευτερόλεπτα.",
+    type: "number",
+    default: 30,
+  },
+}
+
+<TypeTable type={twoFactorTotpOptionsType} />
+
+**Επιλογές OTP**
+
+Αυτές είναι οι επιλογές για το OTP.
+
+export const twoFactorOtpOptionsType = {
+  sendOTP: {
+    description: "Μια συνάρτηση που στέλνει το otp στο email ή στον αριθμό τηλεφώνου του χρήστη. Δέχεται δύο παραμέτρους: user και otp",
+    type: "function",
+  },
+  period: {
+    description: "Η περίοδος του otp σε λεπτά.",
+    type: "number",
+    default: 3,
+  },
+  storeOTP: {
+    description:
+      "Πώς μετασχηματίζεται η αποθηκευμένη τιμή του OTP: ως απλό κείμενο, κρυπτογραφημένη ή ως hash. Μπορείτε επίσης να δώσετε δικό σας κρυπτογραφητή ή συνάρτηση hash. Ο χώρος αποθήκευσης ελέγχεται από τη γενική ρύθμιση επαλήθευσης, οπότε μπορεί να χρησιμοποιηθεί δευτερεύουσα αποθήκευση (secondary storage) αντί για τη βάση δεδομένων.",
+    type: "string",
+    default: "plain",
+  },
+}
+
+<TypeTable type={twoFactorOtpOptionsType} />
+
+**Επιλογές εφεδρικών κωδικών**
+
+Οι εφεδρικοί κωδικοί δημιουργούνται και αποθηκεύονται στη βάση δεδομένων όταν ο χρήστης ενεργοποιεί τον έλεγχο ταυτότητας δύο παραγόντων. Μπορούν να χρησιμοποιηθούν για την ανάκτηση της πρόσβασης στον λογαριασμό, αν ο χρήστης χάσει την πρόσβαση στο τηλέφωνο ή στο email του.
+
+export const twoFactorBackupCodeOptionsType = {
+  amount: {
+    description: "Το πλήθος των εφεδρικών κωδικών που δημιουργούνται",
+    type: "number",
+    default: 10,
+  },
+  length: {
+    description: "Το μήκος των εφεδρικών κωδικών",
+    type: "number",
+    default: 10,
+  },
+  customBackupCodesGenerate: {
+    description: "Μια συνάρτηση που δημιουργεί προσαρμοσμένους εφεδρικούς κωδικούς. Δεν δέχεται παραμέτρους και επιστρέφει έναν πίνακα από strings.",
+    type: "function",
+  },
+  storeBackupCodes: {
+    description:
+      "Πώς αποθηκεύονται οι εφεδρικοί κωδικοί στη βάση δεδομένων: ως απλό κείμενο ή κρυπτογραφημένοι. Μπορείτε επίσης να δώσετε δικό σας κρυπτογραφητή.",
+    type: "string",
+    default: "plain",
+  },
+}
+
+<TypeTable type={twoFactorBackupCodeOptionsType} />
+
+**Κλείδωμα λογαριασμού**
+
+Μετά από επανειλημμένες αποτυχημένες επαληθεύσεις κατά τη σύνδεση, ο λογαριασμός κλειδώνεται προσωρινά. Το όριο ισχύει ανά λογαριασμό, σε όλες τις προκλήσεις σύνδεσης και σε όλους τους παράγοντες: τα TOTP, OTP και οι εφεδρικοί κωδικοί μοιράζονται έναν μετρητή, και μια επιτυχημένη επαλήθευση τον μηδενίζει. Οι προσπάθειες ενώ ο λογαριασμός είναι κλειδωμένος επιστρέφουν `429` με τον κωδικό σφάλματος `ACCOUNT_TEMPORARILY_LOCKED`. Είναι ενεργοποιημένο από προεπιλογή.
+
+export const twoFactorAccountLockoutOptionsType = {
+  enabled: {
+    description: "Αν εφαρμόζεται κλείδωμα σε επίπεδο λογαριασμού.",
+    type: "boolean",
+    default: true,
+  },
+  maxFailedAttempts: {
+    description: "Διαδοχικές αποτυχημένες επαληθεύσεις, σε όλες τις προκλήσεις και όλους τους παράγοντες, πριν κλειδωθεί ο λογαριασμός.",
+    type: "number",
+    default: 10,
+  },
+  durationSeconds: {
+    description: "Για πόσο χρόνο μένει κλειδωμένος ο λογαριασμός, σε δευτερόλεπτα.",
+    type: "number",
+    default: 900,
+  },
+}
+
+<TypeTable type={twoFactorAccountLockoutOptionsType} />
+
+### Client \[#client]
+
+Για να χρησιμοποιήσετε το plugin δύο παραγόντων στον client, πρέπει να το προσθέσετε στη λίστα των plugins.
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { twoFactorClient } from "@entro314labs/entro-auth/client/plugins"
+
+const authClient =  createAuthClient({
+    plugins: [
+        twoFactorClient({ // [!code highlight]
+            onTwoFactorRedirect({ twoFactorMethods }){ // [!code highlight]
+                // twoFactorMethods is e.g. ["totp", "otp"] // [!code highlight]
+                window.location.href = "/2fa" // Handle the 2FA verification redirect // [!code highlight]
+            } // [!code highlight]
+        }) // [!code highlight]
+    ]
+})
+```
+
+**Επιλογές**
+
+`onTwoFactorRedirect`: Ένα callback που καλείται όταν ο χρήστης πρέπει να επαληθεύσει τον κωδικό 2FA. Δέχεται ένα αντικείμενο context με το `twoFactorMethods`, έναν πίνακα με τις ενεργοποιημένες μεθόδους 2FA (π.χ. `["totp", "otp"]`). Μπορεί να χρησιμοποιηθεί για την ανακατεύθυνση του χρήστη στην κατάλληλη σελίδα 2FA.
