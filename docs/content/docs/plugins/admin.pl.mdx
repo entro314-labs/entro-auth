@@ -235,7 +235,8 @@ type GetUserResponse = {
     status: number; //HTTP status code
     statusText: string;
     code: string;
-}
+  };
+};
 ```
 
 ### Ustawianie roli użytkownika \[#set-user-role]
@@ -548,7 +549,7 @@ Wtyczka pozwala w prosty sposób zdefiniować własny zestaw uprawnień dla każ
     ```ts title="auth.ts"
     import { entroAuth } from "@entro314labs/entro-auth"
     import { admin as adminPlugin } from "@entro314labs/entro-auth/plugins"
-    import { ac, admin, user } from "@/auth/permissions"
+    import { ac, admin, user, myCustomRole } from "@/auth/permissions"
 
     export const auth = entroAuth({
         plugins: [
@@ -823,7 +824,7 @@ admin({
 
 ### Domyślny powód blokady \[#default-ban-reason]
 
-Domyślny powód blokady użytkownika utworzonego przez administratora. Domyślnie `No reason`.
+Powód blokady używany, gdy administrator blokuje użytkownika bez podania powodu. Domyślnie `No reason`.
 
 ```ts title="auth.ts"
 admin({
@@ -833,7 +834,7 @@ admin({
 
 ### Domyślny czas wygaśnięcia blokady \[#default-ban-expires-in]
 
-Domyślny czas (w sekundach), po którym wygasa blokada użytkownika utworzonego przez administratora. Domyślnie `undefined` (co oznacza, że blokada nigdy nie wygasa).
+Czas trwania blokady (w sekundach) używany, gdy administrator blokuje użytkownika bez ustawienia `banExpiresIn`. Domyślnie `undefined` (co oznacza, że blokada nigdy nie wygasa).
 
 ```ts title="auth.ts"
 admin({

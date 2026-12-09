@@ -150,7 +150,7 @@ export const auth = entroAuth({
 
 Return nothing to allow the OAuth flow. Return an object with `error` to reject it. Redirect-based OAuth flows send the rejection to the configured error URL, while programmatic flows return a `403` API error.
 
-### RP-Initiated Logout
+## RP-Initiated Logout
 
 For OIDC providers that expose an `end_session_endpoint`, `authClient.signOut()` will clear the Entro Auth session and then redirect the browser to the provider logout endpoint. When you use `discoveryUrl`, the endpoint is read from the provider discovery document. You can also configure it manually with `endSessionEndpoint`.
 
@@ -209,13 +209,17 @@ Each provider configuration object supports the following options:
 ```ts
 import type {
   OAuthAccountKeyContext,
+  OAuthMappedUser,
+  OAuthRefreshContext,
   OAuth2Tokens,
   TokenEndpointAuth,
 } from "@entro314labs/entro-auth/oauth2";
+import type { DpopKeyPair } from "@entro314labs/entro-auth/oauth2/dpop-client";
 import type { GenericOAuthUserInfo } from "@entro314labs/entro-auth/plugins/generic-oauth";
 
 interface GenericOAuthConfig {
   providerId: string;
+  name?: string;
   accountSubject?: (
     context: OAuthAccountKeyContext<GenericOAuthUserInfo>,
   ) => string | number | Promise<string | number>;
@@ -230,17 +234,51 @@ interface GenericOAuthConfig {
   endSessionEndpoint?: string;
   postLogoutRedirectURI?: string;
   disableProviderLogout?: boolean;
+  dpop?: { keyPair: DpopKeyPair };
   clientId: string;
   clientSecret?: string;
   tokenEndpointAuth?: TokenEndpointAuth;
   scopes?: string[];
   redirectURI?: string;
   responseType?: string;
-  prompt?: string;
+  responseMode?: "query" | "form_post";
+  prompt?:
+    | "none"
+    | "login"
+    | "create"
+    | "consent"
+    | "select_account"
+    | "select_account consent"
+    | "login consent";
   pkce?: boolean;
   accessType?: string;
   accessTokenExpiresIn?: number;
+  getToken?: (data: {
+    code: string;
+    redirectURI: string;
+    codeVerifier?: string;
+    deviceId?: string;
+  }) => Promise<OAuth2Tokens>;
   getUserInfo?: (tokens: OAuth2Tokens) => Promise<GenericOAuthUserInfo | null>;
+  mapProfileToUser?: (
+    profile: GenericOAuthUserInfo,
+  ) => OAuthMappedUser | Promise<OAuthMappedUser>;
+  authorizationUrlParams?: Record<string, string>;
+  tokenUrlParams?: Record<string, string>;
+  refreshTokenParams?:
+    | Record<string, string>
+    | ((
+        ctx?: OAuthRefreshContext,
+      ) => Record<string, string> | undefined | Promise<Record<string, string> | undefined>);
+  disableImplicitSignUp?: boolean;
+  disableSignUp?: boolean;
+  authentication?: "basic" | "post";
+  discoveryHeaders?: Record<string, string>;
+  authorizationHeaders?: Record<string, string>;
+  overrideUserInfo?: boolean;
+  requireEmailVerification?: boolean;
+  allowIdpInitiated?: boolean;
+  disableIdTokenNonceBinding?: boolean;
 }
 ```
 
@@ -315,7 +353,7 @@ The hook also runs for [pushed authorization requests](#pushed-authorization-req
 
 **scopes**: (Optional) An array of scopes to request from the provider (e.g., `["openid", "email", "profile"]`).
 
-**redirectURI**: (Optional) The redirect URI to use for the OAuth flow. If not set, a default is constructed based on your app's base URL. Must include the `:providerId` placeholder (e.g., `https://example.com/api/auth/callback/my-provider`).
+**redirectURI**: (Optional) The redirect URI to use for the OAuth flow. If not set, it defaults to `${baseURL}/api/auth/callback/:providerId`, with your provider ID in place of `:providerId`. A custom value is sent to the provider as is, so it must be the full callback URL for this provider (e.g., `https://example.com/api/auth/callback/my-provider`).
 
 **responseType**: (Optional) The OAuth response type. Defaults to `"code"` for authorization code flow.
 

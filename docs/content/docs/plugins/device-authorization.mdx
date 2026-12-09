@@ -240,13 +240,13 @@ const tokens = await response.json();
 The access token is a signed JWT whose `aud` identifies `https://api.example.com`. Send it to that API as `Authorization: Bearer <access_token>`, then verify its signature, issuer, audience, expiry, and required scopes at the API. See [Protect your API](/docs/plugins/oauth-provider/resource-server#verify-access-tokens). If the CLI requests `offline_access`, store the returned refresh token in the operating system's secure credential store and use it to renew short-lived access tokens.
 
 <Callout type="warn">
-  Do not call `authClient.device.token` for this OAuth flow. That client method polls `/device/token` and returns a Entro Auth session token. Registered OAuth clients must poll `/oauth2/token`.
+  Do not call `authClient.device.token` for this OAuth flow. That client method polls `/device/token` and returns an Entro Auth session token. Registered OAuth clients must poll `/oauth2/token`.
 </Callout>
 
 `oauthDeviceAuthorization()` owns the Device Authorization endpoints and registers the `urn:ietf:params:oauth:grant-type:device_code` grant with OAuth Provider. The provider validates the registered client, scopes, and [RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707) resource before creating the request.
 
 <Callout type="info">
-  Both token paths can coexist. First-party device login keeps using `/device/token`. Registered OAuth clients use `/oauth2/token`; `oauthDeviceAuthorization()` prevents their device codes from being redeemed for a Entro Auth session token.
+  Both token paths can coexist. First-party device login keeps using `/device/token`. Registered OAuth clients use `/oauth2/token`; `oauthDeviceAuthorization()` prevents their device codes from being redeemed for an Entro Auth session token.
 
   Client IDs not registered with OAuth Provider can use the first-party flow without OAuth client credentials only when `validateClient` explicitly accepts them.
 </Callout>
@@ -300,7 +300,7 @@ oauthProvider({
 
 ## First-party session flow
 
-The rest of this page describes the first-party path, where `/device/token` returns a Entro Auth session token.
+The rest of this page describes the first-party path, where `/device/token` returns an Entro Auth session token.
 
 ### Requesting Device Authorization
 
@@ -364,9 +364,9 @@ const data = await auth.api.deviceCode({
   Pass `user_id` from trusted server-side code. The parameter only restricts who can approve the code, so an untrusted device cannot use it to access another user's account. The protection is only meaningful when your server controls how codes are issued.
 </Callout>
 
-### Polling for a Entro Auth session token
+### Polling for an Entro Auth session token
 
-After displaying the user code, poll for the Entro Auth session token. The response's `access_token` field contains a Entro Auth session token, not an RFC 8628 OAuth access token:
+After displaying the user code, poll for the Entro Auth session token. The response's `access_token` field contains an Entro Auth session token, not an RFC 8628 OAuth access token:
 
 <APIMethod path="/device/token" method="POST">
   ```ts
@@ -731,7 +731,7 @@ Common errors returned by the standalone device flow:
 Here's a complete example for a CLI application based on the actual demo:
 
 <Callout type="info">
-  To use the access token for API requests, ensure you have added the [Bearer plugin](/docs/plugins/bearer) to your auth instance.
+  To use the session token for API requests, ensure you have added the [Bearer plugin](/docs/plugins/bearer) to your auth instance.
 </Callout>
 
 ```ts title="auth-client.ts"
@@ -801,7 +801,7 @@ async function pollForToken(deviceCode: string, interval: number) {
         
         if (data?.access_token) {
           console.log("\nAuthorization Successful!");
-          console.log("Access token received!");
+          console.log("Session token received!");
           
           // Get user session
           const { data: session } = await authClient.getSession({
@@ -896,7 +896,7 @@ No client-specific configuration options. The plugin adds the following methods:
 
 * **device()**: Verify user code validity
 * **device.code()**: Request device and user codes
-* **device.token()**: Poll for access token
+* **device.token()**: Poll for the session token
 * **device.approve()**: Approve device (requires authentication)
 * **device.deny()**: Deny device (requires authentication)
 

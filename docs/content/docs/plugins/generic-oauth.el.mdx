@@ -150,7 +150,7 @@ export const auth = entroAuth({
 
 Μην επιστρέψετε τίποτα για να επιτρέψετε τη ροή OAuth. Επιστρέψτε ένα αντικείμενο με `error` για να την απορρίψετε. Οι ροές OAuth με ανακατεύθυνση στέλνουν την απόρριψη στο ρυθμισμένο error URL, ενώ οι προγραμματιστικές ροές επιστρέφουν σφάλμα API `403`.
 
-### RP-Initiated Logout \[#rp-initiated-logout]
+## RP-Initiated Logout \[#rp-initiated-logout]
 
 Για παρόχους OIDC που διαθέτουν `end_session_endpoint`, το `authClient.signOut()` καθαρίζει τη συνεδρία του Entro Auth και στη συνέχεια ανακατευθύνει τον browser στο endpoint αποσύνδεσης του παρόχου. Όταν χρησιμοποιείτε `discoveryUrl`, το endpoint διαβάζεται από το έγγραφο discovery του παρόχου. Μπορείτε επίσης να το ρυθμίσετε χειροκίνητα με το `endSessionEndpoint`.
 
@@ -209,13 +209,17 @@ genericOAuth({
 ```ts
 import type {
   OAuthAccountKeyContext,
+  OAuthMappedUser,
+  OAuthRefreshContext,
   OAuth2Tokens,
   TokenEndpointAuth,
 } from "@entro314labs/entro-auth/oauth2";
+import type { DpopKeyPair } from "@entro314labs/entro-auth/oauth2/dpop-client";
 import type { GenericOAuthUserInfo } from "@entro314labs/entro-auth/plugins/generic-oauth";
 
 interface GenericOAuthConfig {
   providerId: string;
+  name?: string;
   accountSubject?: (
     context: OAuthAccountKeyContext<GenericOAuthUserInfo>,
   ) => string | number | Promise<string | number>;
@@ -230,17 +234,51 @@ interface GenericOAuthConfig {
   endSessionEndpoint?: string;
   postLogoutRedirectURI?: string;
   disableProviderLogout?: boolean;
+  dpop?: { keyPair: DpopKeyPair };
   clientId: string;
   clientSecret?: string;
   tokenEndpointAuth?: TokenEndpointAuth;
   scopes?: string[];
   redirectURI?: string;
   responseType?: string;
-  prompt?: string;
+  responseMode?: "query" | "form_post";
+  prompt?:
+    | "none"
+    | "login"
+    | "create"
+    | "consent"
+    | "select_account"
+    | "select_account consent"
+    | "login consent";
   pkce?: boolean;
   accessType?: string;
   accessTokenExpiresIn?: number;
+  getToken?: (data: {
+    code: string;
+    redirectURI: string;
+    codeVerifier?: string;
+    deviceId?: string;
+  }) => Promise<OAuth2Tokens>;
   getUserInfo?: (tokens: OAuth2Tokens) => Promise<GenericOAuthUserInfo | null>;
+  mapProfileToUser?: (
+    profile: GenericOAuthUserInfo,
+  ) => OAuthMappedUser | Promise<OAuthMappedUser>;
+  authorizationUrlParams?: Record<string, string>;
+  tokenUrlParams?: Record<string, string>;
+  refreshTokenParams?:
+    | Record<string, string>
+    | ((
+        ctx?: OAuthRefreshContext,
+      ) => Record<string, string> | undefined | Promise<Record<string, string> | undefined>);
+  disableImplicitSignUp?: boolean;
+  disableSignUp?: boolean;
+  authentication?: "basic" | "post";
+  discoveryHeaders?: Record<string, string>;
+  authorizationHeaders?: Record<string, string>;
+  overrideUserInfo?: boolean;
+  requireEmailVerification?: boolean;
+  allowIdpInitiated?: boolean;
+  disableIdTokenNonceBinding?: boolean;
 }
 ```
 
@@ -315,7 +353,7 @@ tokenEndpointAuth: {
 
 **scopes**: (Προαιρετικό) Ένας πίνακας με τα scopes που ζητούνται από τον πάροχο (π.χ. `["openid", "email", "profile"]`).
 
-**redirectURI**: (Προαιρετικό) Το redirect URI για τη ροή OAuth. Αν δεν οριστεί, σχηματίζεται ένα προεπιλεγμένο με βάση το base URL της εφαρμογής σας. Πρέπει να περιλαμβάνει το placeholder `:providerId` (π.χ. `https://example.com/api/auth/callback/my-provider`).
+**redirectURI**: (Προαιρετικό) Το redirect URI για τη ροή OAuth. Αν δεν οριστεί, χρησιμοποιείται το `${baseURL}/api/auth/callback/:providerId`, με το ID του παρόχου σας στη θέση του `:providerId`. Μια δική σας τιμή στέλνεται στον πάροχο ως έχει, οπότε πρέπει να είναι το πλήρες callback URL για αυτόν τον πάροχο (π.χ. `https://example.com/api/auth/callback/my-provider`).
 
 **responseType**: (Προαιρετικό) Ο τύπος απόκρισης OAuth. Η προεπιλογή είναι `"code"` για τη ροή authorization code.
 

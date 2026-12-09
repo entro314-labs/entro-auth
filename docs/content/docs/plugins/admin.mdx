@@ -235,7 +235,8 @@ type GetUserResponse = {
     status: number; //HTTP status code
     statusText: string;
     code: string;
-}
+  };
+};
 ```
 
 ### Set User Role
@@ -412,7 +413,7 @@ const superAdmin = ac.newRole({
 
 ### Stop Impersonating User
 
-To stop impersonating a user and continue with the admin account, you can use `stopImpersonating`
+To stop impersonating a user and continue with the admin account, you can use `stopImpersonating`.
 
 <APIMethod path="/admin/stop-impersonating" method="POST" noResult requireSession>
   ```ts
@@ -548,7 +549,7 @@ The plugin provides an easy way to define your own set of permissions for each r
     ```ts title="auth.ts"
     import { entroAuth } from "@entro314labs/entro-auth"
     import { admin as adminPlugin } from "@entro314labs/entro-auth/plugins"
-    import { ac, admin, user } from "@/auth/permissions"
+    import { ac, admin, user, myCustomRole } from "@/auth/permissions"
 
     export const auth = entroAuth({
         plugins: [
@@ -801,7 +802,7 @@ admin({
 
 ### Admin userIds
 
-You can pass an array of userIds that should be considered as admin. Default to `[]`
+You can pass an array of userIds that should be considered as admin. Defaults to `[]`.
 
 ```ts title="auth.ts"
 admin({
@@ -823,7 +824,7 @@ admin({
 
 ### Default Ban Reason
 
-The default ban reason for a user created by the admin. Defaults to `No reason`.
+The ban reason used when an admin bans a user without giving a reason. Defaults to `No reason`.
 
 ```ts title="auth.ts"
 admin({
@@ -833,7 +834,7 @@ admin({
 
 ### Default Ban Expires In
 
-The default ban expires in for a user created by the admin in seconds. Defaults to `undefined` (meaning the ban never expires).
+The ban duration, in seconds, used when an admin bans a user without setting `banExpiresIn`. Defaults to `undefined` (meaning the ban never expires).
 
 ```ts title="auth.ts"
 admin({

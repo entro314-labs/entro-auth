@@ -364,7 +364,7 @@ const data = await auth.api.deviceCode({
   Περνάτε το `user_id` από αξιόπιστο κώδικα στον διακομιστή. Η παράμετρος περιορίζει μόνο το ποιος μπορεί να εγκρίνει τον κωδικό, οπότε μια μη αξιόπιστη συσκευή δεν μπορεί να τη χρησιμοποιήσει για να αποκτήσει πρόσβαση στον λογαριασμό άλλου χρήστη. Η προστασία έχει νόημα μόνο όταν ο διακομιστής σας ελέγχει τον τρόπο με τον οποίο εκδίδονται οι κωδικοί.
 </Callout>
 
-### Polling για session token του Entro Auth \[#polling-for-a-entro-auth-session-token]
+### Polling για session token του Entro Auth \[#polling-for-an-entro-auth-session-token]
 
 Αφού εμφανίσετε τον κωδικό χρήστη, κάντε polling για το session token του Entro Auth. Το πεδίο `access_token` της απόκρισης περιέχει session token του Entro Auth, όχι OAuth access token κατά το RFC 8628:
 
@@ -731,7 +731,7 @@ deviceAuthorization({
 Ακολουθεί ένα πλήρες παράδειγμα για εφαρμογή CLI, βασισμένο στο πραγματικό demo:
 
 <Callout type="info">
-  Για να χρησιμοποιήσετε το access token σε αιτήματα API, βεβαιωθείτε ότι έχετε προσθέσει το [plugin Bearer](/docs/plugins/bearer) στο instance του auth.
+  Για να χρησιμοποιήσετε το session token σε αιτήματα API, βεβαιωθείτε ότι έχετε προσθέσει το [plugin Bearer](/docs/plugins/bearer) στο instance του auth.
 </Callout>
 
 ```ts title="auth-client.ts"
@@ -801,7 +801,7 @@ async function pollForToken(deviceCode: string, interval: number) {
         
         if (data?.access_token) {
           console.log("\nAuthorization Successful!");
-          console.log("Access token received!");
+          console.log("Session token received!");
           
           // Get user session
           const { data: session } = await authClient.getSession({
@@ -896,7 +896,7 @@ authenticateCLI().catch((err) => {
 
 * **device()**: Ελέγχει αν ο κωδικός χρήστη είναι έγκυρος
 * **device.code()**: Ζητά κωδικούς συσκευής και χρήστη
-* **device.token()**: Κάνει polling για το access token
+* **device.token()**: Κάνει polling για το session token
 * **device.approve()**: Εγκρίνει τη συσκευή (απαιτεί έλεγχο ταυτότητας)
 * **device.deny()**: Απορρίπτει τη συσκευή (απαιτεί έλεγχο ταυτότητας)
 

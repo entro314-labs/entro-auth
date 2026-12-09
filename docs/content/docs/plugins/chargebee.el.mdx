@@ -113,13 +113,13 @@ description: Plugin Chargebee για το Entro Auth για τη διαχείρ�
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```bash
-        npx @entro314labs/entro-auth-cli migrate
+        npx @entro314labs/entro-auth-cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```bash
-        npx @entro314labs/entro-auth-cli generate
+        npx @entro314labs/entro-auth-cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -455,7 +455,7 @@ const { data: orgSubscriptions } = await authClient.subscription.list({
 <Callout type="info">
   **Οι καταστάσεις ακύρωσης**
 
-  Το Chargebee υποστηρίζει διαφορετικές συμπεριφορές ακύρωσης:
+  Το Chargebee καταγράφει μια ακύρωση σε δύο πεδία:
 
   | Πεδίο        | Περιγραφή                                             |
   | ------------ | ----------------------------------------------------- |
@@ -1065,7 +1065,7 @@ getHostedPageParams: async ({ user, session, plan, subscription }, request, ctx)
 
 ### Διαχείριση δοκιμαστικών περιόδων \[#trial-period-management]
 
-Το plugin Chargebee αποτρέπει αυτόματα τους χρήστες από το να λαμβάνουν πολλαπλές δωρεάν δοκιμαστικές περιόδους. Μόλις ένας χρήστης χρησιμοποιήσει μια δοκιμαστική περίοδο (σε οποιοδήποτε πακέτο), δεν δικαιούται άλλη δοκιμαστική περίοδο σε κανένα πακέτο.
+Όταν είναι ενεργοποιημένο το `preventDuplicateTrials`, το plugin Chargebee αποτρέπει τους χρήστες από το να λαμβάνουν πολλαπλές δωρεάν δοκιμαστικές περιόδους. Από προεπιλογή είναι απενεργοποιημένο. Μόλις ένας χρήστης χρησιμοποιήσει μια δοκιμαστική περίοδο (σε οποιοδήποτε πακέτο), δεν δικαιούται άλλη δοκιμαστική περίοδο σε κανένα πακέτο.
 
 **Πώς λειτουργεί:**
 
@@ -1081,7 +1081,7 @@ getHostedPageParams: async ({ user, session, plan, subscription }, request, ctx)
 3. Ο χρήστης προσπαθεί να εγγραφεί στο πακέτο «Premium»: δεν του προσφέρεται δοκιμαστική περίοδος
 4. Ο χρήστης χρεώνεται αμέσως για το πακέτο Premium
 
-Η συμπεριφορά αυτή είναι αυτόματη και δεν απαιτεί επιπλέον ρυθμίσεις όταν είναι ενεργοποιημένο το `preventDuplicateTrials`. Το αν ο χρήστης δικαιούται δοκιμαστική περίοδο κρίνεται τη στιγμή της δημιουργίας της συνδρομής και δεν μπορεί να παρακαμφθεί μέσω ρυθμίσεων.
+Πέρα από τη ρύθμιση `preventDuplicateTrials: true`, η συμπεριφορά αυτή δεν απαιτεί άλλες ρυθμίσεις. Το αν ο χρήστης δικαιούται δοκιμαστική περίοδο κρίνεται τη στιγμή της δημιουργίας της συνδρομής και δεν μπορεί να παρακαμφθεί μέσω ρυθμίσεων.
 
 ## Αντιμετώπιση προβλημάτων \[#troubleshooting]
 
@@ -1093,8 +1093,8 @@ getHostedPageParams: async ({ user, session, plan, subscription }, request, ctx)
 
 **Λύση:**
 
-1. Εκτελέστε `npx @entro314labs/entro-auth-cli generate` για να δημιουργήσετε ξανά το σχήμα σας με τα πεδία του plugin Chargebee.
-2. Εκτελέστε `npx @entro314labs/entro-auth-cli migrate` για να εφαρμόσετε το migration στη βάση δεδομένων σας ή χρησιμοποιήστε το εργαλείο migrations του ORM σας.
+1. Εκτελέστε `npx @entro314labs/entro-auth-cli@latest generate` για να δημιουργήσετε ξανά το σχήμα σας με τα πεδία του plugin Chargebee.
+2. Εκτελέστε `npx @entro314labs/entro-auth-cli@latest migrate` για να εφαρμόσετε το migration στη βάση δεδομένων σας ή χρησιμοποιήστε το εργαλείο migrations του ORM σας.
 3. Αν κάνετε χειροκίνητη μετάβαση από άλλον adapter, βεβαιωθείτε ότι τα ονόματα των στηλών ακολουθούν τις συμβάσεις του adapter της βάσης δεδομένων σας.
 4. Ανατρέξτε στην [τεκμηρίωση για τη βάση δεδομένων](/docs/concepts/database) για την αντιστοίχιση ονομάτων πεδίων που αφορά τον adapter σας (Drizzle, Kysely κ.λπ.).
 

@@ -8,7 +8,7 @@ description: Agent identity, registration, discovery, and capability-based autho
 `AI Agents` `MCP` `Capabilities`
 
 <Callout type="warn">
-  This plugin is an implementation of a standard on heavy development. It's not yet stable and may change in the future. This fork carries its own copy of the plugin in `packages/agent-auth`, taken from [better-auth/agent-auth](https://github.com/better-auth/agent-auth).
+  This plugin is an implementation of a standard under heavy development. It's not yet stable and may change in the future. This fork carries its own copy of the plugin in `packages/agent-auth`, taken from [better-auth/agent-auth](https://github.com/better-auth/agent-auth).
 </Callout>
 
 The Agent Auth plugin lets your Entro Auth server act as an **Agent Auth provider**. It's a server implementation of the [Agent Auth Protocol](https://agentauthprotocol.com).
@@ -119,13 +119,13 @@ It gives AI agents a standard way to discover your service, register themselves,
     <Tabs items={["migrate", "generate"]}>
       <Tab value="migrate">
         ```package-install
-        npx @entro314labs/entro-auth-cli migrate
+        npx @entro314labs/entro-auth-cli@latest migrate
         ```
       </Tab>
 
       <Tab value="generate">
         ```package-install
-        npx @entro314labs/entro-auth-cli generate
+        npx @entro314labs/entro-auth-cli@latest generate
         ```
       </Tab>
     </Tabs>
@@ -134,7 +134,7 @@ It gives AI agents a standard way to discover your service, register themselves,
   <Step>
     ### Optional: add the Entro Auth client plugin
 
-    If you want type-safe access to the plugin endpoints from a Entro Auth client, add the client plugin too.
+    If you want type-safe access to the plugin endpoints from an Entro Auth client, add the client plugin too.
 
     ```ts title="auth-client.ts"
     import { createAuthClient } from "@entro314labs/entro-auth/client";
