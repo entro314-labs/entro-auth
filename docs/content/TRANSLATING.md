@@ -308,7 +308,7 @@ keep the vendor's product and plan names in English.
 | poll / polling                   | polling (EN)                                | odpytywanie / odpytuj               |
 | delivery mode (CIBA)             | τρόπος παράδοσης (delivery mode)            | tryb dostarczania                   |
 | actor (token exchange)           | ο actor (EN)                                | aktor                               |
-| redeem (a code or request)       | εξαργύρωση                                  | wymiana / wymienić                  |
+| redeem (a code or request)       | εξαργύρωση                                  | wymienić (na tokeny)                |
 | discovery / discovery document   | discovery (EN) / έγγραφο discovery          | discovery / dokument discovery      |
 | metadata / metadata document     | μεταδεδομένα / έγγραφο μεταδεδομένων        | metadane / dokument metadanych      |
 | capability (Agent Auth)          | δυνατότητα (capability)                     | uprawnienie (capability)            |
