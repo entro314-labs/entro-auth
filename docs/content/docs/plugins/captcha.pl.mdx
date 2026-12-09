@@ -1,0 +1,262 @@
+---
+icon: pluginsCaptcha
+title: Captcha
+description: Wtyczka Captcha
+---
+
+**Wtyczka Captcha** dodaje do Entro Auth ochronę przed botami, wymagając weryfikacji captcha na kluczowych endpointach. Dzięki niej tylko ludzie mogą wykonywać takie działania jak rejestracja, logowanie czy resetowanie hasła. Obecnie obsługiwani są następujący dostawcy:
+
+* [Google reCAPTCHA](https://developers.google.com/recaptcha)
+* [Cloudflare Turnstile](https://www.cloudflare.com/application-services/products/turnstile/)
+* [hCaptcha](https://www.hcaptcha.com/)
+* [CaptchaFox](https://captchafox.com/)
+* [Vercel BotID](https://vercel.com/docs/botid)
+
+<Callout type="info">
+  Domyślne endpointy obejmują uwierzytelnianie <Link href="/docs/authentication/email-password">E-mail i hasło</Link>. Inne metody uwierzytelniania wymagają jawnie podanej tablicy <Link href="/docs/plugins/captcha#plugin-options">endpoints</Link>. Vercel BotID wymaga też opisanej niżej konfiguracji po stronie klienta.
+</Callout>
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj zależności (opcjonalnie) \[#install-dependencies-optional]
+
+    Jeśli używasz **Vercel BotID**, zainstaluj jego SDK w swojej aplikacji:
+
+    ```package-install
+    npm install botid
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji **auth** \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { captcha } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            captcha({ // [!code highlight]
+                provider: "cloudflare-turnstile", // or google-recaptcha, hcaptcha, captchafox // [!code highlight]
+                secretKey: process.env.TURNSTILE_SECRET_KEY!, // [!code highlight]
+            }), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Wysyłaj token do dostawców opartych na tokenach \[#send-the-token-for-token-based-providers]
+
+    <Callout type="warning">
+      Nagłówek `x-captcha-user-remote-ip` nie jest już wymagany — adres IP jest teraz wykrywany automatycznie po stronie serwera.
+    </Callout>
+
+    W przypadku dostawców opartych na tokenach dodawaj token captcha do żądań wysyłanych do chronionych endpointów. Ten przykład pokazuje żądanie `signIn`:
+
+    ```ts
+    import { authClient } from "@/lib/auth-client"
+
+    await authClient.signIn.email({
+        email: "user@example.com",
+        password: "secure-password",
+        fetchOptions: { // [!code highlight]
+            headers: { // [!code highlight]
+                "x-captcha-response": turnstileToken, // [!code highlight]
+            }, // [!code highlight]
+        }, // [!code highlight]
+    });
+    ```
+
+    * Dla Cloudflare Turnstile wtyczki klienta mają własny widżet: zobacz [Turnstile w przeglądarce](#turnstile-in-the-browser). Możesz też skorzystać z oficjalnej [dokumentacji Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) albo biblioteki takiej jak [react-turnstile](https://www.npmjs.com/package/@marsidev/react-turnstile).
+    * Aby wdrożyć Google reCAPTCHA po stronie klienta, skorzystaj z oficjalnej [dokumentacji Google reCAPTCHA](https://developers.google.com/recaptcha/intro) albo bibliotek takich jak [react-google-recaptcha](https://www.npmjs.com/package/react-google-recaptcha) (v2) i [react-google-recaptcha-v3](https://www.npmjs.com/package/react-google-recaptcha-v3) (v3).
+    * Aby wdrożyć hCaptcha po stronie klienta, skorzystaj z oficjalnej [dokumentacji hCaptcha](https://docs.hcaptcha.com/#add-the-hcaptcha-widget-to-your-webpage) albo bibliotek takich jak [@hcaptcha/react-hcaptcha](https://www.npmjs.com/package/@hcaptcha/react-hcaptcha).
+    * Aby wdrożyć CaptchaFox po stronie klienta, skorzystaj z oficjalnej [dokumentacji CaptchaFox](https://docs.captchafox.com/getting-started) albo bibliotek takich jak [@captchafox/react](https://www.npmjs.com/package/@captchafox/react).
+  </Step>
+</Steps>
+
+## Dostawcy \[#providers]
+
+### Vercel BotID \[#vercel-botid]
+
+BotID wymaga wdrożenia na Vercel i konfiguracji po stronie klienta. Reguły przepisywania (rewrites) i integrację klienta odpowiednie dla twojego frameworka znajdziesz w [przewodniku konfiguracji Vercel](https://vercel.com/docs/botid/get-started). Wtyczka Entro Auth nie używa `secretKey` ani nagłówka `x-captcha-response`:
+
+```ts title="auth.ts"
+import { checkBotId } from "botid/server";
+import { entroAuth } from "@entro314labs/entro-auth";
+import { captcha } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+    plugins: [
+        captcha({
+            provider: "vercel-botid",
+            checkBotId,
+        }),
+    ],
+});
+```
+
+Jeśli używasz `initBotId`, chroń domyślne trasy uwierzytelniania Entro Auth pod ich rzeczywistymi ścieżkami żądań:
+
+```ts
+import { initBotId } from "botid/client/core";
+
+initBotId({
+    protect: [
+        { path: "/api/auth/sign-up/email", method: "POST" },
+        { path: "/api/auth/sign-in/email", method: "POST" },
+        { path: "/api/auth/request-password-reset", method: "POST" },
+    ],
+});
+```
+
+BotID używa pełnej ścieżki żądania przeglądarki. Opcja `endpoints` wtyczki pomija base path Entro Auth, np. `/sign-in/email`. Jeśli zmienisz `basePath` lub `endpoints`, utrzymuj obie listy w zgodzie.
+
+Gdy BotID jest zainicjalizowany w przeglądarce, logujesz się normalnie, bez nagłówka z tokenem captcha:
+
+```ts
+import { authClient } from "@/lib/auth-client";
+
+const { data, error } = await authClient.signIn.email({
+    email: "user@example.com",
+    password: "secure-password",
+});
+```
+
+BotID nie obsługuje [natywnego wysyłania formularzy HTML](https://vercel.com/docs/botid/form-submissions).
+
+Podczas lokalnego developmentu [żądania są domyślnie przepuszczane](https://vercel.com/docs/botid/local-development-behavior), więc zanim zaczniesz polegać na tym mechanizmie w produkcji, sprawdź cały przepływ na Vercel. Poziomy wykrywania dla poszczególnych tras opisuje [zaawansowana konfiguracja Vercel](https://vercel.com/docs/botid/advanced-configuration).
+
+## Turnstile w przeglądarce \[#turnstile-in-the-browser]
+
+Token Turnstile jest ważny dla jednego żądania, więc formularz potrzebuje gotowego tokenu przed każdym żądaniem chronionym przez captcha, a zaraz potem następnego. Zajmuje się tym `createTurnstileWidget`: raz ładuje skrypt Cloudflare, renderuje widżet w wskazanym przez ciebie elemencie (niewidoczny, chyba że odwiedzający musi coś zrobić) i wydaje token jako nagłówki żądania.
+
+```ts
+import { createTurnstileWidget } from "@entro314labs/entro-auth/client/plugins";
+import { authClient } from "@/lib/auth-client";
+
+const widget = createTurnstileWidget(document.querySelector("#captcha")!, {
+    siteKey: "0x4AAAAAAA...", // the public key
+});
+
+await authClient.signIn.email(
+    { email, password },
+    { headers: await widget.take() },
+);
+```
+
+`take()` czeka na token, gdy żaden nie jest gotowy, i odrzuca obietnicę z błędem, którego `code` podaje przyczynę, aby formularz mógł opisać ją własnymi słowami: `CAPTCHA_WIDGET_FAILED` (skrypt się nie załadował albo widżet zgłosił błąd; `providerCode` to kod samego Cloudflare), `CAPTCHA_WIDGET_TIMEOUT` (nic nie nadeszło w czasie `timeout`, domyślnie 30 sekund) lub `CAPTCHA_WIDGET_REMOVED`. `isCaptchaWidgetError` odróżnia je od błędów samego żądania. `remove()` usuwa widżet ze strony.
+
+W React utwórz widżet, gdy element zostanie zamontowany, i usuń go, gdy element zniknie:
+
+```tsx
+// The element is state, not a ref: a form inside a dialog mounts after the
+// first effect has run, and the widget is made when the element appears.
+const [element, setElement] = useState<HTMLDivElement | null>(null);
+const widget = useRef<CaptchaWidget | null>(null);
+
+useEffect(() => {
+    if (!element) return;
+    const made = createTurnstileWidget(element, { siteKey });
+    widget.current = made;
+    return () => {
+        widget.current = null;
+        made.remove();
+    };
+}, [element]);
+
+// in the submit handler: { headers: await widget.current?.take() }
+// in the form: <div ref={setElement} />
+```
+
+Pobierz token przed pierwszym z dwóch żądań, które muszą się powieść (utworzenie konta, a potem zalogowanie na nie): niepowodzenie captcha pomiędzy nimi zostawiłoby pierwsze wykonane, a nikogo niezalogowanego.
+
+Prawdziwy klucz Turnstile odrzuca zautomatyzowaną przeglądarkę, więc test end-to-end formularza wymaga [kluczy testowych Cloudflare](https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
+
+## Aplikacje natywne \[#native-apps]
+
+Aplikacja natywna nie ma strony, na której można umieścić widżet. Dla Cloudflare Turnstile wtyczka może ją udostępnić: z opcją `challengePage` ścieżka `GET /captcha/challenge` pod base path uwierzytelniania zwraca małą stronę, która uruchamia widżet i przekazuje jego token wyświetlającemu ją web view.
+
+```ts title="auth.ts"
+captcha({
+    provider: "cloudflare-turnstile",
+    secretKey: process.env.TURNSTILE_SECRET_KEY!,
+    challengePage: { siteKey: process.env.TURNSTILE_SITE_KEY! }, // [!code highlight]
+})
+```
+
+Stronę serwuje twoja własna witryna, więc nazwa hosta widżetu jest tą, na którą twój klucz witryny (site key) już zezwala. Aplikacja wyświetla stronę w web view i odczytuje wysyłane przez nią wiadomości za pomocą `readCaptchaChallengeMessage`. Z [react-native-webview](https://github.com/react-native-webview/react-native-webview):
+
+```tsx title="bot-check.tsx"
+import {
+    CAPTCHA_CHALLENGE_PATH,
+    CAPTCHA_CHALLENGE_RESET_SCRIPT,
+    CAPTCHA_RESPONSE_HEADER,
+    readCaptchaChallengeMessage,
+} from "@entro314labs/entro-auth/client/plugins";
+import { useRef, useState } from "react";
+import { WebView } from "react-native-webview";
+
+export function BotCheck({ onToken }: { onToken: (token: string | null) => void }) {
+    const [interactive, setInteractive] = useState(false);
+    return (
+        <WebView
+            source={{ uri: `https://example.com/api/auth${CAPTCHA_CHALLENGE_PATH}` }}
+            // Out of sight unless the visitor has to do something.
+            style={interactive ? { height: 80 } : { height: 0 }}
+            onMessage={(event) => {
+                const message = readCaptchaChallengeMessage(event.nativeEvent.data);
+                if (message?.type === "token") onToken(message.token);
+                if (message?.type === "expired") onToken(null);
+                if (message?.type === "interactive") setInteractive(true);
+                if (message?.type === "idle") setInteractive(false);
+            }}
+        />
+    );
+}
+```
+
+Wysyłaj token tak jak przeglądarka, w nagłówku `x-captcha-response` (`CAPTCHA_RESPONSE_HEADER`). Token jest ważny dla jednego żądania: po jego wykorzystaniu uruchom w web view `CAPTCHA_CHALLENGE_RESET_SCRIPT` (`webView.injectJavaScript(...)`) i poczekaj na następną wiadomość `token`.
+
+* Strona wysyła pięć rodzajów wiadomości: `token`, `expired`, `error` (z `code` dostawcy), `interactive`, gdy odwiedzający musi coś zrobić, oraz `idle`, gdy skończy.
+* Nie ma skryptów ani stylów inline, więc działa pod Content-Security-Policy, która wymienia originy. Polityka ustawiona przez twoją aplikację dla tej ścieżki musi zezwalać na `https://challenges.cloudflare.com` dla skryptów i ramek.
+* Każdy może otworzyć tę stronę, tak jak każdy może otworzyć stronę twojej witryny z widżetem. Token, który wyda, jest jednak ważny tylko tam, gdzie sprawdza go twój serwer.
+* Bez `challengePage`, a także dla pozostałych dostawców, ścieżka odpowiada 404.
+
+## Jak to działa \[#how-it-works]
+
+<Steps>
+  <Step>
+    Wtyczka działa jako middleware: przechwytuje żądania do skonfigurowanych endpointów (zobacz `endpoints`
+    w sekcji [Opcje wtyczki](#plugin-options)).
+  </Step>
+
+  <Step>
+    Weryfikuje token captcha na serwerze, wywołując `/siteverify` dostawcy captcha.
+
+    <Callout type="info">
+      **Vercel BotID** jest wyjątkiem: zamiast tokenu captcha i wywołania `/siteverify` używa przekazanej funkcji `checkBotId`.
+    </Callout>
+  </Step>
+
+  <Step>
+    * Jeśli tokenu brakuje, dostawca captcha go odrzuci albo endpoint `/siteverify` jest
+      niedostępny, wtyczka zwraca błąd i przerywa żądanie.
+    * Jeśli dostawca captcha zaakceptuje token, middleware zwraca `undefined`, co oznacza, że żądanie może być obsłużone dalej.
+    * W przypadku **Vercel BotID** żądanie jest odrzucane, gdy `checkBotId` (lub twoja własna funkcja `validateRequest`) uzna je za pochodzące od bota, a w przeciwnym razie może być obsłużone dalej.
+  </Step>
+</Steps>
+
+## Opcje wtyczki \[#plugin-options]
+
+* **`provider` (wymagane)**: twój dostawca captcha.
+* **`secretKey` (wymagane dla wszystkich dostawców oprócz `vercel-botid`)**: klucz tajny dostawcy używany do weryfikacji po stronie serwera.
+* `endpoints` (opcjonalne): ścieżki, które wymagają CAPTCHA. Domyślnie CAPTCHA chroni `/sign-up/email`, `/sign-in/email` i `/request-password-reset`. Żądania do innych ścieżek nie wymagają CAPTCHA. Gdy ustawiasz `endpoints`, podaj każdą ścieżkę, którą chcesz chronić, bo ta lista zastępuje wartości domyślne. Możesz używać dokładnych ścieżek albo wzorców z wildcardami, np. `/sign-in/*` dla jednego segmentu i `/sign-in/**` dla zagnieżdżonych tras. Endpoint, który nadal odpowiada pod starszą nazwą, jest chroniony także pod tą nazwą: wpis `/email-otp/request-password-reset` obejmuje również `/forget-password/email-otp`.
+* `minScore` (opcjonalne, tylko *Google ReCAPTCHA v3*): minimalny próg wyniku. Domyślnie `0.5`.
+* `siteKey` (opcjonalne, tylko *hCaptcha* i *CaptchaFox*): zapobiega wykorzystaniu tokenów wydanych dla jednego klucza witryny (sitekey) gdzie indziej.
+* `siteVerifyURLOverride` (opcjonalne, tylko dostawcy oparci na tokenach): nadpisuje URL weryfikacji captcha.
+* `challengePage` (opcjonalne, tylko *Cloudflare Turnstile*): `{ siteKey }`. Udostępnia hostowaną stronę wyzwania (challenge) dla [aplikacji natywnych](#native-apps).
+* `checkBotId` (wymagane dla *Vercel BotID*): serwerowa funkcja sprawdzająca Vercel, importowana w twojej aplikacji z `botid/server`. Jeśli musisz przekazać opcje SDK, opakuj ją we własną funkcję.
+* `validateRequest` (opcjonalne, tylko *Vercel BotID*): własna logika weryfikacji. Zwróć `true`, aby przepuścić żądanie, albo `false`, aby je odrzucić. Domyślnie przepuszczane są tylko wyniki z `isBot: false`.

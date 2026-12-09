@@ -1,0 +1,108 @@
+---
+icon: pluginsJWT
+title: Συμβάντα λογαριασμού
+description: Ενημερώστε μια άλλη υπηρεσία όταν τερματίζεται μια συνεδρία ή διαγράφεται ένας λογαριασμός
+---
+
+Ένα backend που ανταλλάσσει ένα token από το Entro Auth με μια δική του συνεδρία δεν έχει τρόπο να μάθει ότι ο χρήστης αποσυνδέθηκε εδώ. Η συνεδρία του παραμένει ενεργή μέχρι να λήξει ο δικός της χρόνος. Το plugin account events το ενημερώνει: κάθε φορά που τερματίζεται μια συνεδρία ή διαγράφεται ένας λογαριασμός, στέλνει ένα υπογεγραμμένο αίτημα POST σε μια διεύθυνση που ορίζετε εσείς.
+
+Χρησιμοποιήστε το για μια υπηρεσία που εμπιστεύεται αυτήν εδώ χωρίς να είναι OAuth client της, για παράδειγμα ένα API που επαληθεύει το token του [plugin JWT](/docs/plugins/jwt) και στη συνέχεια διατηρεί δική του συνεδρία. Οι clients του [plugin OAuth provider](/docs/plugins/oauth-provider/openid-connect) διαθέτουν για τον ίδιο σκοπό το OpenID Connect back-channel logout.
+
+## Εγκατάσταση \[#installation]
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { accountEvents } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+export const auth = entroAuth({
+    // ... other config options
+    plugins: [
+        accountEvents({ // [!code highlight]
+            url: "https://api.example.com/auth/events", // [!code highlight]
+            secret: process.env.ACCOUNT_EVENTS_SECRET!, // [!code highlight]
+        }), // [!code highlight]
+    ]
+})
+```
+
+Το μυστικό (secret) είναι το `whsec_` ακολουθούμενο από το base64 του κλειδιού υπογραφής, και ο παραλήπτης έχει την ίδια τιμή:
+
+```bash
+echo "whsec_$(openssl rand -base64 32)"
+```
+
+Ένα μυστικό σε άλλη μορφή απορρίπτεται κατά την εκκίνηση του διακομιστή.
+
+## Συμβάντα \[#events]
+
+| Συμβάν          | `data`          | Αποστέλλεται όταν                                                              |
+| --------------- | --------------- | ------------------------------------------------------------------------------ |
+| `session.ended` | `id`, `user_id` | αφαιρείται μια συνεδρία: αποσύνδεση, ανάκληση μίας ή όλων, διαγραφή του χρήστη |
+| `user.deleted`  | `id`            | διαγράφεται ένας λογαριασμός, μετά τις συνεδρίες του                           |
+
+```json
+{ "type": "session.ended", "data": { "id": "<session id>", "user_id": "<user id>" } }
+```
+
+Για να μπορεί ο παραλήπτης να αντιστοιχίσει μια συνεδρία, βάλτε το id της στο token που ανταλλάσσει. Με το plugin JWT:
+
+```ts title="auth.ts"
+jwt({
+    jwt: {
+        definePayload: ({ user, session }) => ({
+            email: user.email,
+            sid: session.id, // [!code highlight]
+        }),
+    },
+})
+```
+
+Ο παραλήπτης καταγράφει το `sid` μαζί με τη συνεδρία που ανοίγει και τερματίζει αυτή τη συνεδρία όταν ένα `session.ended` την αναφέρει.
+
+### Αλλαγή κωδικού πρόσβασης \[#a-changed-password]
+
+Δεν υπάρχει συμβάν για αλλαγή κωδικού πρόσβασης. Με το `emailAndPassword.revokeSessionsOnPasswordReset` ενεργό, όπως είναι από προεπιλογή, μια επαναφορά κωδικού πρόσβασης τερματίζει όλες τις συνεδρίες του χρήστη και στέλνει ένα `session.ended` για καθεμία.
+
+## Επαλήθευση μιας παράδοσης \[#verifying-a-delivery]
+
+Κάθε συμβάν είναι ένα αίτημα [Standard Webhooks](https://www.standardwebhooks.com):
+
+| Κεφαλίδα            | Τιμή                                                       |
+| ------------------- | ---------------------------------------------------------- |
+| `webhook-id`        | μοναδικό για κάθε παράδοση                                 |
+| `webhook-timestamp` | δευτερόλεπτα από την αρχή της εποχής Unix (epoch)          |
+| `webhook-signature` | `v1,` και το HMAC-SHA256 του `id.timestamp.body` σε base64 |
+
+Το κλειδί είναι το base64 μετά το `whsec_`, αποκωδικοποιημένο. Οποιαδήποτε βιβλιοθήκη Standard Webhooks μπορεί να την επαληθεύσει· με το χέρι:
+
+```ts
+import { createHmac, timingSafeEqual } from "node:crypto"
+
+function verify(secret: string, headers: Headers, body: string) {
+    const key = Buffer.from(secret.slice("whsec_".length), "base64")
+    const signed = `${headers.get("webhook-id")}.${headers.get("webhook-timestamp")}.${body}`
+    const expected = createHmac("sha256", key).update(signed).digest()
+    const given = Buffer.from((headers.get("webhook-signature") ?? "").slice("v1,".length), "base64")
+    return given.length === expected.length && timingSafeEqual(given, expected)
+}
+```
+
+Απορρίψτε μια παράδοση της οποίας η χρονοσήμανση είναι παλαιότερη από λίγα λεπτά, ώστε μια παράδοση που υποκλάπηκε να μην μπορεί να σταλεί ξανά (replay).
+
+## Τι δεν κάνει \[#what-it-does-not-do]
+
+<Callout type="warn">
+  Μια παράδοση που ο παραλήπτης δεν δέχεται (κωδικός κατάστασης σφάλματος, λήξη χρόνου αναμονής, αδυναμία σύνδεσης) καταγράφεται στο log μαζί με τον τύπο του συμβάντος. Δεν προκαλεί ποτέ αποτυχία του αιτήματος που την προκάλεσε: η συνεδρία ή ο λογαριασμός έχει ήδη αφαιρεθεί εδώ. Από μόνο του, αυτό το plugin δεν τη στέλνει ξανά. Προσθέστε το [plugin outbox](/docs/plugins/outbox) και η παράδοση διατηρείται και επιχειρείται ξανά, με το ίδιο `webhook-id` και νέα χρονοσήμανση και υπογραφή. Σε κάθε περίπτωση, δώστε στη συνεδρία του παραλήπτη μια διάρκεια ζωής που μπορείτε να αποδεχτείτε.
+</Callout>
+
+* **Μια συνεδρία που έληξε δεν στέλνει τίποτα.** Τα συμβάντα προέρχονται από την αφαίρεση μιας συνεδρίας. Μια συνεδρία που απλώς λήγει δεν αφαιρείται εκείνη τη στιγμή, οπότε η συνεδρία του παραλήπτη χρειάζεται δική της λήξη.
+* **Οι συνεδρίες που δεν είναι γραμμές πίνακα δεν στέλνουν τίποτα.** Χωρίς βάση δεδομένων, ή με δευτερεύουσα αποθήκευση (secondary storage) και χωρίς `session.storeSessionInDatabase`, ο τερματισμός μιας συνεδρίας δεν διαγράφει καμία γραμμή. Το plugin εμφανίζει προειδοποίηση όταν ο διακομιστής ξεκινά με τέτοια ρύθμιση.
+* **Ο διακομιστής περιμένει να ολοκληρωθούν οι παραδόσεις**, εκτός αν έχει οριστεί το `advanced.backgroundTasks.handler` (για παράδειγμα το `waitUntil` σε μια πλατφόρμα serverless), οπότε εκτελούνται μετά την απόκριση.
+
+## Επιλογές \[#options]
+
+**`url`**: πού αποστέλλεται κάθε συμβάν.
+
+**`secret`**: το μυστικό υπογραφής, `whsec_` ακολουθούμενο από base64.
+
+**`timeout`**: πόσο μπορεί να διαρκέσει μία παράδοση, σε χιλιοστά του δευτερολέπτου. Προεπιλογή `5000`.

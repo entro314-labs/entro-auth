@@ -1,0 +1,108 @@
+---
+icon: pluginsJWT
+title: Zdarzenia konta
+description: Powiadamiaj inną usługę, gdy sesja się kończy lub konto zostaje usunięte
+---
+
+Backend, który wymienia token z Entro Auth na własną sesję, nie ma jak się dowiedzieć, że dana osoba wylogowała się tutaj. Jego sesja trwa dalej, aż upłynie jej własny czas. Wtyczka account events mu o tym mówi: za każdym razem, gdy sesja się kończy lub konto zostaje usunięte, wysyła jedno podpisane żądanie POST na podany przez ciebie adres.
+
+Używaj jej dla usługi, która ufa tej usłudze, nie będąc jej klientem OAuth, na przykład dla API, które weryfikuje token [wtyczki JWT](/docs/plugins/jwt), a potem utrzymuje własną sesję. Klienty [wtyczki OAuth provider](/docs/plugins/oauth-provider/openid-connect) mają do tego samego celu wylogowanie back-channel z OpenID Connect.
+
+## Instalacja \[#installation]
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { accountEvents } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+export const auth = entroAuth({
+    // ... other config options
+    plugins: [
+        accountEvents({ // [!code highlight]
+            url: "https://api.example.com/auth/events", // [!code highlight]
+            secret: process.env.ACCOUNT_EVENTS_SECRET!, // [!code highlight]
+        }), // [!code highlight]
+    ]
+})
+```
+
+Sekret to `whsec_`, po którym następuje klucz podpisujący zakodowany w base64; odbiorca przechowuje tę samą wartość:
+
+```bash
+echo "whsec_$(openssl rand -base64 32)"
+```
+
+Sekret w innej postaci zostanie odrzucony przy starcie serwera.
+
+## Zdarzenia \[#events]
+
+| Zdarzenie       | `data`          | Kiedy jest wysyłane                                                                             |
+| --------------- | --------------- | ----------------------------------------------------------------------------------------------- |
+| `session.ended` | `id`, `user_id` | sesja zostaje usunięta: wylogowanie, unieważnienie jednej lub wszystkich, usunięcie użytkownika |
+| `user.deleted`  | `id`            | konto zostaje usunięte, po jego sesjach                                                         |
+
+```json
+{ "type": "session.ended", "data": { "id": "<session id>", "user_id": "<user id>" } }
+```
+
+Aby odbiorca mógł dopasować sesję, umieść jej id w tokenie, który wymienia. Z wtyczką JWT:
+
+```ts title="auth.ts"
+jwt({
+    jwt: {
+        definePayload: ({ user, session }) => ({
+            email: user.email,
+            sid: session.id, // [!code highlight]
+        }),
+    },
+})
+```
+
+Odbiorca zapisuje `sid` razem z sesją, którą otwiera, i kończy tę sesję, gdy wskaże ją `session.ended`.
+
+### Zmiana hasła \[#a-changed-password]
+
+Nie ma zdarzenia dla zmiany hasła. Gdy `emailAndPassword.revokeSessionsOnPasswordReset` jest włączone, co jest ustawieniem domyślnym, resetowanie hasła kończy każdą sesję danej osoby, co wysyła po jednym `session.ended` dla każdej z nich.
+
+## Weryfikacja dostarczenia \[#verifying-a-delivery]
+
+Każde zdarzenie jest żądaniem zgodnym ze [Standard Webhooks](https://www.standardwebhooks.com):
+
+| Nagłówek            | Wartość                                            |
+| ------------------- | -------------------------------------------------- |
+| `webhook-id`        | unikalny dla każdego dostarczenia                  |
+| `webhook-timestamp` | liczba sekund od epoki Unix                        |
+| `webhook-signature` | `v1,` i HMAC-SHA256 z `id.timestamp.body` w base64 |
+
+Kluczem jest zdekodowana wartość base64 po `whsec_`. Zweryfikuje ją dowolna biblioteka Standard Webhooks; ręcznie wygląda to tak:
+
+```ts
+import { createHmac, timingSafeEqual } from "node:crypto"
+
+function verify(secret: string, headers: Headers, body: string) {
+    const key = Buffer.from(secret.slice("whsec_".length), "base64")
+    const signed = `${headers.get("webhook-id")}.${headers.get("webhook-timestamp")}.${body}`
+    const expected = createHmac("sha256", key).update(signed).digest()
+    const given = Buffer.from((headers.get("webhook-signature") ?? "").slice("v1,".length), "base64")
+    return given.length === expected.length && timingSafeEqual(given, expected)
+}
+```
+
+Odrzucaj dostarczenie, którego znacznik czasu jest starszy niż kilka minut, aby przechwyconego żądania nie dało się odtworzyć ponownie.
+
+## Czego wtyczka nie robi \[#what-it-does-not-do]
+
+<Callout type="warn">
+  Dostarczenie, którego odbiorca nie przyjmie (status błędu, przekroczenie czasu, brak połączenia), jest zapisywane w logu razem z typem zdarzenia. Nigdy nie powoduje błędu żądania, które je wywołało: sesja lub konto już tutaj nie istnieje. Sama ta wtyczka nie wysyła go ponownie. Dodaj [wtyczkę outbox](/docs/plugins/outbox), a dostarczenie zostanie zachowane i ponowione pod tym samym `webhook-id`, z nowym znacznikiem czasu i podpisem. Tak czy inaczej, nadaj sesji odbiorcy czas życia, który jest dla ciebie do przyjęcia.
+</Callout>
+
+* **Wygasła sesja nic nie wysyła.** Zdarzenia powstają przy usunięciu sesji. Sesja, która po prostu wygasa, nie jest w tym momencie usuwana, więc sesja odbiorcy potrzebuje własnego czasu wygaśnięcia.
+* **Sesje, które nie są wierszami w bazie, nic nie wysyłają.** Bez bazy danych albo z pamięcią pomocniczą (secondary storage) i bez `session.storeSessionInDatabase` zakończenie sesji nie usuwa żadnego wiersza. W takiej konfiguracji wtyczka wyświetla ostrzeżenie przy starcie serwera.
+* **Na dostarczenia się czeka**, chyba że ustawiono `advanced.backgroundTasks.handler` (na przykład `waitUntil` na platformie serverless) — wtedy wykonują się po wysłaniu odpowiedzi.
+
+## Opcje \[#options]
+
+**`url`**: adres, na który wysyłane jest każde zdarzenie.
+
+**`secret`**: sekret podpisujący, `whsec_`, po którym następuje wartość base64.
+
+**`timeout`**: ile może trwać jedno dostarczenie, w milisekundach. Domyślnie `5000`.

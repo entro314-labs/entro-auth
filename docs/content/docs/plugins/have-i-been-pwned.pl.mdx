@@ -1,0 +1,90 @@
+---
+icon: pluginsHaveIBeenPwned
+title: Have I Been Pwned
+description: Wtyczka sprawdzająca, czy hasło zostało ujawnione w wycieku danych
+---
+
+Wtyczka Have I Been Pwned chroni konta użytkowników, blokując hasła, które wyciekły w znanych naruszeniach danych. Korzysta z API [Have I Been Pwned](https://haveibeenpwned.com/), aby sprawdzić, czy hasło zostało ujawnione.
+
+## Instalacja \[#installation]
+
+### Dodaj wtyczkę do konfiguracji **auth** \[#add-the-plugin-to-your-auth-config]
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { haveIBeenPwned } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+export const auth = entroAuth({
+    plugins: [
+        haveIBeenPwned() // [!code highlight]
+    ]
+})
+```
+
+## Użycie \[#usage]
+
+Gdy użytkownik próbuje utworzyć konto lub zmienić hasło na hasło, które wyciekło, otrzymuje następujący domyślny błąd:
+
+```json
+{
+  "code": "PASSWORD_COMPROMISED",
+  "message": "The password you entered has been compromised. Please choose a different password."
+}
+```
+
+### Własne przepływy haseł \[#custom-password-flows]
+
+Użyj `isPasswordCompromised`, aby sprawdzać hasła w przepływach po stronie serwera, które nie korzystają z endpointów Entro Auth.
+
+```ts
+import { isPasswordCompromised } from "@entro314labs/entro-auth/plugins/haveibeenpwned"
+
+const compromised = await isPasswordCompromised(password)
+if (compromised) {
+    throw new Error("Please choose a password that has not been compromised")
+}
+```
+
+Funkcja wysyła do Have I Been Pwned tylko pierwsze pięć znaków hasha SHA-1 hasła. Jeśli usługa nie może dokończyć sprawdzenia, funkcja rzuca `APIError`.
+
+## Opcje \[#options]
+
+### `enabled` \[#enabled]
+
+Włącza lub wyłącza sprawdzanie haseł w bazie HIBP. Przydaje się do pomijania sprawdzeń podczas programowania lub testów bez usuwania wtyczki. Domyślnie `true`.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { haveIBeenPwned } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    plugins: [
+        haveIBeenPwned({
+            enabled: process.env.NODE_ENV === 'production' // [!code highlight]
+        })
+    ]
+})
+```
+
+### `customPasswordCompromisedMessage` \[#custompasswordcompromisedmessage]
+
+Dostosowuje komunikat błędu wyświetlany po wykryciu hasła, które wyciekło.
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import { haveIBeenPwned } from "@entro314labs/entro-auth/plugins"
+
+const auth = entroAuth({
+    plugins: [
+        haveIBeenPwned({
+            customPasswordCompromisedMessage: "Please choose a more secure password." // [!code highlight]
+        })
+    ]
+})
+```
+
+## Uwagi dotyczące bezpieczeństwa \[#security-notes]
+
+* Do API wysyłanych jest tylko pierwsze 5 znaków hasha hasła
+* Pełne hasło nigdy nie jest przesyłane
+* Zapewnia dodatkową warstwę bezpieczeństwa kont

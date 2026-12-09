@@ -1,0 +1,765 @@
+---
+icon: pluginsJWT
+title: JWT
+description: Uwierzytelniaj użytkowników tokenami JWT w usługach, które nie mogą korzystać z sesji
+---
+
+Wtyczka JWT udostępnia endpointy do pobierania tokenu JWT oraz endpoint JWKS do jego weryfikacji.
+
+<Callout type="info">
+  Ta wtyczka nie zastępuje sesji. Jest przeznaczona dla usług, które wymagają tokenów JWT. Jeśli chcesz używać tokenów JWT do uwierzytelniania, zajrzyj do [wtyczki Bearer](/docs/plugins/bearer).
+</Callout>
+
+<Callout type="info">
+  Endpoint `/token` wtyczki JWT i nagłówek `set-auth-jwt` tworzą tokeny JWT, które usługi zewnętrzne mogą zweryfikować za pomocą JWKS. Nie mają one związku z głównym plikiem cookie `session_token` w Entro Auth.
+
+  Jeśli włączysz `session.cookieCache.strategy = "jwt"`, plik cookie `session_data` domyślnie nadal używa HS256 z twoim sekretem Entro Auth. Aby ten JWT z cookie cache również dało się zweryfikować za pomocą JWKS wtyczki JWT, ustaw `sessionCookieCache: true` w `jwt()`.
+</Callout>
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji **auth** \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { jwt } from "@entro314labs/entro-auth/plugins" // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            jwt(), // [!code highlight]
+        ]
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację albo wygeneruj schemat, aby dodać do bazy danych potrzebne pola i tabele.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać pola ręcznie, zajrzyj do sekcji [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta do klienta auth \[#add-the-client-plugin-to-your-auth-client]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { jwtClient } from "@entro314labs/entro-auth/client/plugins" // [!code highlight]
+
+    export const authClient = createAuthClient({
+      plugins: [
+        jwtClient() // [!code highlight]
+      ]
+    })
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+Po zainstalowaniu wtyczki możesz zacząć używać wtyczki JWT i JWKS, aby pobierać token i JWKS przez odpowiednie endpointy.
+
+## JWT \[#jwt]
+
+### Pobieranie tokenu \[#retrieve-the-token]
+
+Token JWT możesz pobrać na kilka sposobów:
+
+1. **Za pomocą wtyczki klienta (zalecane)**
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+const { data, error } = await authClient.token()
+if (error) {
+  // handle error
+}
+if (data) {
+  const jwtToken = data.token
+  // Use this token for authenticated requests to external services
+}
+```
+
+To zalecane podejście dla aplikacji klienckich, które potrzebują tokenów JWT do uwierzytelniania w zewnętrznych API.
+
+Aplikacja, która wysyła token z każdym żądaniem do własnego API, nie powinna prosić o nowy za każdym razem. `getJwt` przechowuje token do chwili tuż przed jego wygaśnięciem (`renewBefore`, domyślnie 30 sekund), a wywołania wykonane jednocześnie współdzielą jedno żądanie:
+
+```ts
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { jwtClient } from "@entro314labs/entro-auth/client/plugins"
+
+export const authClient = createAuthClient({
+  plugins: [jwtClient({ renewBefore: 30 })],
+})
+
+// wherever the API is called
+const token = await authClient.getJwt()
+if (token) {
+  headers.set("Authorization", `Bearer ${token}`)
+}
+```
+
+`getJwt` zwraca `null`, gdy nikt nie jest zalogowany, i rzuca wyjątek, gdy nie da się odpytać serwera: to dwie różne sytuacje, a traktowanie niedziałającego serwera jak „wylogowania” niepotrzebnie odsyła ludzi do logowania. Klient porzuca przechowywany token po każdym własnym żądaniu, które coś zmienia (zalogowanie, wylogowanie, unieważnienie sesji), ponieważ każde z nich może zmienić to, kto jest zalogowany. Porzuca go również, gdy sesja przechowywana przez klienta zaczyna wskazywać kogoś innego albo nikogo: w ten sposób dociera logowanie lub wylogowanie w innej karcie, na stronie, która odczytuje sesję (`useSession`). Wywołaj `forgetJwt()`, gdy twoje API odrzuci token.
+
+<Callout type="warn">
+  Token jest ważny do momentu wygaśnięcia, niezależnie od tego, co stanie się z sesją, z której go pobrano: wylogowanie ani unieważnienie sesji z innego urządzenia nie odbiera już wydanego tokenu. Ustaw krótki `expirationTime` (minuty), jeśli to właśnie tokenowi ufa twoje API.
+</Callout>
+
+2. **Za pomocą tokenu sesji**
+
+Aby pobrać token, wywołaj endpoint `/token`. Zwróci on następującą odpowiedź:
+
+```json
+  { 
+    "token": "ey..."
+  }
+```
+
+Jeśli w konfiguracji auth dodana jest wtyczka `bearer`, dołączaj token w nagłówku `Authorization` swoich żądań.
+
+```ts
+await fetch("/api/auth/token", {
+  headers: {
+    "Authorization": `Bearer ${token}`
+  },
+})
+```
+
+3. **Z nagłówka `set-auth-jwt`**
+
+Gdy wywołujesz metodę `getSession`, w nagłówku `set-auth-jwt` zwracany jest JWT, który możesz bezpośrednio wysyłać do swoich usług.
+
+<Callout type="warn">
+  Nagłówek jest dodawany do każdej odpowiedzi `getSession`, a jego podpisanie wymaga odczytania klucza podpisującego z bazy danych. Przy włączonym [`session.cookieCache`](/docs/concepts/session-management#cookie-cache) ten odczyt jest jedynym zapytaniem do bazy danych, jakie zostaje w żądaniu. Jeśli nie odczytujesz tego nagłówka, ustaw `disableSettingJwtHeader: true`.
+</Callout>
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+await authClient.getSession({
+  fetchOptions: {
+    onSuccess: (ctx)=>{
+      const jwt = ctx.response.headers.get("set-auth-jwt")
+    }
+  }
+})
+```
+
+### Podpisywanie własnego JWT na serwerze \[#sign-a-custom-jwt-on-the-server]
+
+Aby podpisać własny payload kluczami wtyczki, wywołaj `auth.api.signJWT` w kodzie serwera. Nie potrzebuje on przychodzącego żądania, więc możesz go wywołać z zadania w tle albo ze skryptu. Endpoint działa tylko po stronie serwera i nie jest udostępniany przez HTTP.
+
+```ts title="notify.ts"
+import { auth } from "./auth"
+
+const { token } = await auth.api.signJWT({
+  body: {
+    payload: {
+      sub: user.id,
+      aud: "https://notifications.example.com",
+    },
+    header: { typ: "notice+jwt" },
+  },
+})
+```
+
+Każda usługa, która ufa twojemu JWKS, zaakceptuje token podpisany w ten sposób. Aby weryfikator nie przyjął tokenu jednego rodzaju tam, gdzie oczekuje innego, nadaj każdemu rodzajowi własne `typ` i `aud` i sprawdzaj oba podczas weryfikacji.
+
+Body przyjmuje następujące pola:
+
+* `payload`: claimy do podpisania. Gdy brakuje któregoś claimu, wtyczka uzupełnia `iss`, `aud` i `exp` na podstawie opcji wtyczki i twojego `baseURL`. Te wartości domyślne są takie same jak w sesyjnych tokenach JWT z `/token`, więc w tokenach niestandardowych ustawiaj własne `aud`.
+* `header`: elementy chronionego nagłówka do dodania. Akceptowane są tylko `typ` i `cty`. Wtyczka ustawia `alg` i `kid` na podstawie klucza podpisującego, chyba że skonfigurujesz własną funkcję `jwt.sign`. Żądanie z jakimkolwiek innym elementem, na przykład `jku` lub `crit`, kończy się błędem 400.
+* `signingKeyId`: `id` klucza JWKS, którym ma zostać podpisany token; jest to również `kid` tokenu. Jeśli żaden klucz nie ma takiego id, wywołanie rzuca wyjątek zamiast użyć innego klucza.
+* `signingAlgorithm`: podpisuje najnowszym niewygasłym kluczem tego algorytmu.
+
+Gdy nie istnieje żaden niewygasły klucz danego algorytmu, wtyczka tworzy go tylko wtedy, gdy spełniony jest jeden z warunków:
+
+* Algorytm to `jwks.keyPairConfig.alg`.
+* Algorytm jest wymieniony w `jwks.keyPairConfigs`.
+
+W przeciwnym razie wywołanie rzuca wyjątek. Klucz wybrany przez `signingKeyId` nigdy nie jest zastępowany, gdy wygaśnie. Wywołanie rzuca wtedy wyjątek, a rotację klucza przeprowadzasz sam.
+
+```ts title="auth.ts"
+jwt({
+  jwks: {
+    keyPairConfig: { alg: "EdDSA" },
+    keyPairConfigs: [{ alg: "RS256" }],
+  },
+})
+```
+
+```ts title="sign.ts"
+const { token } = await auth.api.signJWT({
+  body: {
+    payload: {
+      sub: user.id,
+      aud: "https://reports.example.com",
+    },
+    header: { typ: "report+jwt" },
+    signingAlgorithm: "RS256",
+  },
+})
+```
+
+<Callout>
+  Do wyboru algorytmu używaj `signingAlgorithm` zamiast ustawiać `jwks.keyPairConfig.alg` w `overrideOptions`. Każda grupa najwyższego poziomu w `overrideOptions`, na przykład `jwks` lub `jwt`, zastępuje na czas tego wywołania skonfigurowaną grupę. Nadpisanie `jwks` usuwa więc pozostałe ustawienia `jwks`, takie jak `disablePrivateKeyEncryption` i `rotationInterval`.
+</Callout>
+
+### Weryfikacja tokenu \[#verifying-the-token]
+
+Token możesz zweryfikować we własnej usłudze, bez dodatkowego wywołania weryfikującego ani sprawdzania w bazie danych.
+Służy do tego JWKS. Klucz publiczny można pobrać z endpointu `/api/auth/jwks`.
+
+Ponieważ ten klucz rzadko się zmienia, można go przechowywać w pamięci podręcznej bez ograniczenia czasu.
+ID klucza (`kid`), którym podpisano JWT, znajduje się w nagłówku tokenu.
+Jeśli otrzymasz JWT z innym `kid`, zalecamy ponowne pobranie JWKS.
+
+Na samym serwerze auth `auth.api.verifyJWT` sprawdza token względem zapisanych kluczy bez wysyłania żądania:
+
+```ts
+const { payload } = await auth.api.verifyJWT({ body: { token } });
+if (!payload) {
+  // checked and refused: bad signature, expired, another issuer or audience
+}
+```
+
+`payload` ma wartość `null` tylko dla tokenu, który został sprawdzony i odrzucony. Gdy nie da się odczytać kluczy, bo baza danych jest niedostępna albo własne `getJwks` rzuca wyjątek, wywołanie rzuca wyjątek: nic nie zostało sprawdzone, a uznanie tego za „nieważny token” wylogowałoby wszystkich w czasie awarii. Traktuj to jako błąd własnej usługi (503), a nie jako 401.
+
+Gdy dostawca OAuth podpisuje tokeny wtyczką JWT, weryfikatory działające w tym samym procesie co serwer auth odczytują klucze bezpośrednio, zamiast odpytywać `/jwks`, chyba że ustawiono `jwks.remoteUrl`. Należą do nich endpointy introspekcji, unieważniania i kończenia sesji dostawcy, `oauthProviderResourceClient(auth)` oraz `requireMcpAuth`. Ten odczyt pomija router, więc hooki i limity żądań ustawione na `/jwks` go nie dotyczą. Przekazanie jawnego `jwksUrl` do `oauthProviderResourceClient(auth)` lub `requireMcpAuth` sprawia, że klucze są zamiast tego pobierane przez HTTP.
+
+Tokeny dostępu są tokenami JWT tylko wtedy, gdy klient żąda `resource`, a `disableJwtPlugin` jest wyłączone. W przeciwnym razie są nieprzezroczyste (opaque) i nie mają kluczy podpisujących do odczytania. Gdy dostawca OAuth działa w tym samym procesie, `requireMcpAuth` sprawdza tokeny dostępu, także nieprzezroczyste, względem jego rekordów; tak samo robi `oauthProviderResourceClient(auth)`, gdy `baseURL` jest statyczny. Gdy podasz `jwksUrl` albo bez tego dostawcy, weryfikują one tylko podpisy JWT; klient zasobów robi to również z `jwks.remoteUrl` wtyczki JWT. Osobny serwer zasobów weryfikuje tokeny nieprzezroczyste przez introspekcję za pomocą `remoteVerify` w `oauthProviderResourceClient` lub `createMcpProtectedRequestHandler`.
+
+```json
+  {
+    "keys": [
+        {
+            "crv": "Ed25519",
+            "x": "bDHiLTt7u-VIU7rfmcltcFhaHKLVvWFy-_csKZARUEU",
+            "kty": "OKP",
+            "kid": "c5c7995d-0037-4553-8aee-b5b620b89b23"
+        }
+    ]
+  }
+```
+
+#### Przykład z jose i zdalnym JWKS \[#example-using-jose-with-remote-jwks]
+
+```ts
+import { jwtVerify, createRemoteJWKSet } from 'jose'
+
+async function validateToken(token: string) {
+  try {
+    const JWKS = createRemoteJWKSet(
+      new URL('http://localhost:3000/api/auth/jwks')
+    )
+    const { payload } = await jwtVerify(token, JWKS, {
+      issuer: 'http://localhost:3000', // Should match your JWT issuer, which is the BASE_URL
+      audience: 'http://localhost:3000', // Should match your JWT audience, which is the BASE_URL by default
+    })
+    return payload
+  } catch (error) {
+    console.error('Token validation failed:', error)
+    throw error
+  }
+}
+
+// Usage example
+const token = 'your.jwt.token' // this is the token you get from the /api/auth/token endpoint
+const payload = await validateToken(token)
+```
+
+#### Przykład z lokalnym JWKS \[#example-with-local-jwks]
+
+```ts
+import { jwtVerify, createLocalJWKSet } from 'jose'
+
+
+async function validateToken(token: string) {
+  try {
+    /**
+     * This is the JWKS that you get from the /api/auth/
+     * jwks endpoint
+     */
+    const storedJWKS = {
+      keys: [{
+        //...
+      }]
+    };
+    const JWKS = createLocalJWKSet({
+      keys: storedJWKS.data?.keys!,
+    })
+    const { payload } = await jwtVerify(token, JWKS, {
+      issuer: 'http://localhost:3000', // Should match your JWT issuer, which is the BASE_URL
+      audience: 'http://localhost:3000', // Should match your JWT audience, which is the BASE_URL by default
+    })
+    return payload
+  } catch (error) {
+    console.error('Token validation failed:', error)
+    throw error
+  }
+}
+
+// Usage example
+const token = 'your.jwt.token' // this is the token you get from the /api/auth/token endpoint
+const payload = await validateToken(token)
+```
+
+### Czego token ci nie powie \[#what-a-token-does-not-tell-you]
+
+Token jest ważny do momentu wygaśnięcia, domyślnie przez 15 minut, niezależnie od tego, co w tym czasie stanie się z sesją lub użytkownikiem. Usługa, która sprawdza podpis, wystawcę (issuer) i odbiorcę (audience), przez resztę tego czasu zaakceptuje token kogoś, kto się wylogował albo czyje konto zostało usunięte. Jeśli to ma znaczenie, na przykład gdy usunięcie konta musi natychmiast odebrać dostęp, przed wykonaniem działania na podstawie tokenu sprawdź, czy użytkownik nadal istnieje. Usługa, która współdzieli bazę danych z serwerem auth, może wyszukać użytkownika po claimie `sub`. Usługa, która wymienia token na własną sesję, może otrzymywać powiadomienia o zakończeniu sesji tutaj: zobacz [Zdarzenia konta](/docs/plugins/account-events).
+
+W aplikacji renderowanej na serwerze zajrzyj do [integracji z TanStack Start](/docs/integrations/tanstack#a-session-token-for-another-api), aby dowiedzieć się, jak utrzymywać jeden token wspólny dla przeglądarki i serwera, zamiast podpisywać nowy dla każdej strony.
+
+### Tryb dostawcy OAuth \[#oauth-provider-mode]
+
+Gdy używasz wtyczki [OAuth Provider](/docs/plugins/oauth-provider) lub [MCP](/docs/plugins/mcp), wyłącz oba sposoby, w jakie wtyczka JWT przekazuje przeglądarce sesyjne tokeny JWT: endpoint `/token` i nagłówek `set-auth-jwt`. Klienty OAuth otrzymują tokeny z `/oauth2/token`, a claimy z `/oauth2/userinfo`, więc nie potrzebują żadnego z nich.
+
+Sesyjne tokeny JWT są podpisywane tymi samymi kluczami co tokeny dostępu OAuth i domyślnie zawierają adres URL serwera auth zarówno jako `iss`, jak i `aud`. Serwer zasobów, który sprawdza tylko podpis, wystawcę i odbiorcę, może więc zaakceptować sesyjny JWT zalogowanego użytkownika jako token dostępu, bez żadnego klienta, zgody ani zakresu (scope). Wyłączenie obu ścieżek usuwa ten token z przeglądarki. Serwery zasobów powinny też odrzucać tokeny, które nie są tokenami dostępu OAuth; zobacz [Ochrona API](/docs/plugins/oauth-provider/resource-server#verify-access-tokens).
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { jwt } from "@entro314labs/entro-auth/plugins";
+
+entroAuth({
+  disabledPaths: [
+    "/token",
+  ],
+  plugins: [jwt({
+    disableSettingJwtHeader: true,
+  })]
+})
+```
+
+Dostawca OAuth wymaga, aby tokeny dostępu JWT miały zarówno `typ: "at+jwt"`, jak i claim `azp`. Dotyczy to również sytuacji, w której `requireMcpAuth` lub `oauthProviderResourceClient(auth)` sprawdza tokeny względem dostawcy w tym samym procesie; oba wymagają też `typ: "at+jwt"`, gdy weryfikują na podstawie podpisu. Serwer zasobów, który bezpośrednio wywołuje `verifyAccessTokenRequest` z `@entro314labs/entro-auth/oauth2`, powinien przekazać `typ: "at+jwt"` w opcjach weryfikacji. Zobacz [Tokeny JWT czy nieprzezroczyste](/docs/plugins/oauth-provider/resource-server#jwt-or-opaque-tokens).
+
+### Zdalny adres URL JWKS \[#remote-jwks-url]
+
+Wyłącza endpoint `/jwks` i używa podanego endpointu we wszystkich mechanizmach wykrywania (discovery), takich jak OIDC.
+
+Przydaje się, jeśli twoje JWKS nie są obsługiwane pod `/jwks` albo jeśli są podpisane certyfikatem i umieszczone w twoim CDN.
+
+UWAGA: **musisz** określić, który algorytm asymetryczny jest używany do podpisywania.
+
+```ts title="auth.ts"
+jwt({
+  jwks: {
+    remoteUrl: "https://example.com/.well-known/jwks.json",
+    keyPairConfig: {
+      alg: 'ES256',
+    },
+  }
+})
+```
+
+### Własna ścieżka JWKS \[#custom-jwks-path]
+
+Domyślnie endpoint JWKS jest dostępny pod `/jwks`. Tę ścieżkę możesz zmienić za pomocą opcji `jwksPath`.
+
+Przydaje się to, gdy chcesz:
+
+* Stosować konwencje OAuth 2.0/OIDC (np. `/.well-known/jwks.json`)
+* Zachować konwencje API przyjęte w twojej aplikacji
+* Uniknąć konfliktów ścieżek z innymi endpointami
+
+**Konfiguracja serwera:**
+
+```ts title="auth.ts"
+jwt({
+  jwks: {
+    jwksPath: "/.well-known/jwks.json"
+  }
+})
+```
+
+**Konfiguracja klienta:**
+
+Gdy na serwerze używasz własnego `jwksPath`, **musisz** skonfigurować klienta z tą samą ścieżką:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+import { jwtClient } from "@entro314labs/entro-auth/client/plugins"
+
+export const authClient = createAuthClient({
+  plugins: [
+    jwtClient({
+      jwks: {
+        jwksPath: "/.well-known/jwks.json" // Must match server configuration
+      }
+    })
+  ]
+})
+```
+
+Następnie możesz jak zwykle używać metody `jwks()`:
+
+```ts
+const { data, error } = await authClient.jwks()
+if (data) {
+  // Use data.keys to verify JWT tokens
+}
+```
+
+<Callout type="warning">
+  `jwksPath` skonfigurowany w kliencie **musi** odpowiadać konfiguracji serwera. Jeśli się różnią, klient nie będzie mógł pobrać JWKS.
+</Callout>
+
+### Własne podpisywanie \[#custom-signing]
+
+To funkcja zaawansowana. Konfiguracja spoza tej wtyczki **musi** zostać dostarczona.
+
+Wymagania dla implementacji:
+
+* Jeśli używasz funkcji `sign`, musisz zdefiniować `remoteUrl`. Powinien on zawierać wszystkie aktywne klucze, a nie tylko bieżący.
+* Przy podejściu lokalnym upewnij się, że po rotacji serwer używa najnowszego klucza prywatnego. Zależnie od wdrożenia może być potrzebny restart serwera.
+* Przy podejściu zdalnym sprawdzaj, czy payload nie zmienił się podczas przesyłania. Jeśli to możliwe, użyj weryfikacji integralności, np. sum kontrolnych CRC32 lub SHA256.
+* Zastosuj opcjonalny argument `header` do podpisywanego nagłówka. Zawiera on `typ` wymagany przez dany profil tokenu, na przykład `at+jwt` dla tokenów dostępu [dostawcy OAuth](/docs/plugins/oauth-provider) i `logout+jwt` dla tokenów wylogowania back-channel. Dostawca OAuth odrzuca token dostępu bez `typ: at+jwt` i przy starcie zapisuje w logach ostrzeżenie-przypomnienie, gdy ustawiono `sign`.
+
+#### Podpisywanie lokalne \[#localized-signing]
+
+```ts title="auth.ts"
+jwt({
+  jwks: {
+    remoteUrl: "https://example.com/.well-known/jwks.json",
+    keyPairConfig: {
+      alg: 'EdDSA',
+    },
+  },
+  jwt: {
+    sign: async (jwtPayload: JWTPayload, header) => {
+      // this is pseudocode
+      return await new SignJWT(jwtPayload)
+        .setProtectedHeader({
+          typ: "JWT",
+          ...header,
+          alg: "EdDSA",
+          kid: process.env.currentKid,
+        })
+        .sign(process.env.clientPrivateKey);
+    },
+  },
+})
+```
+
+#### Podpisywanie zdalne \[#remote-signing]
+
+Przydaje się, jeśli używasz zdalnej usługi zarządzania kluczami (KMS), takiej jak [Google KMS](https://cloud.google.com/kms/docs/encrypt-decrypt-rsa#kms-encrypt-asymmetric-nodejs), [Amazon KMS](https://docs.aws.amazon.com/kms/latest/APIReference/API_Sign.html) lub [Azure Key Vault](https://learn.microsoft.com/en-us/rest/api/keyvault/keys/sign/sign?view=rest-keyvault-keys-7.4\&tabs=HTTP).
+
+```ts title="auth.ts"
+jwt({
+  jwks: {
+    remoteUrl: "https://example.com/.well-known/jwks.json",
+    keyPairConfig: {
+      alg: 'ES256',
+    },
+  },
+  jwt: {
+    sign: async (jwtPayload: JWTPayload, header) => {
+      // this is pseudocode
+      const headers = JSON.stringify({ typ: 'JWT', ...header, kid: '123', alg: 'ES256' })
+      const payload = JSON.stringify(jwtPayload)
+      const encodedHeaders = Buffer.from(headers).toString('base64url')
+      const encodedPayload = Buffer.from(payload).toString('base64url')
+      const hash = createHash('sha256')
+      const data = `${encodedHeaders}.${encodedPayload}`
+      hash.update(Buffer.from(data))
+      const digest = hash.digest()
+      const sig = await remoteSign(digest)
+      // integrityCheck(sig)
+      const jwt = `${data}.${sig}`
+      // verifyJwt(jwt)
+      return jwt
+    },
+  },
+})
+```
+
+Funkcja `sign` otrzymuje również elementy chronionego nagłówka ustawione przez wywołującego, takie jak `typ`, oraz jego `signingKeyId` i `signingAlgorithm`:
+
+```ts title="auth.ts"
+jwt({
+  jwt: {
+    sign: async (jwtPayload, header, { signingKeyId, signingAlgorithm } = {}) => {
+      // this is pseudocode
+      const kid = signingKeyId ?? process.env.currentKid
+      const alg = signingAlgorithm ?? "ES256"
+      return await remoteSign({ ...header, alg, kid }, jwtPayload)
+    },
+  },
+})
+```
+
+Scal `header` z nagłówkiem, który podpisujesz. W przeciwnym razie tokeny wymagające określonego `typ` go utracą.
+
+## Schemat \[#schema]
+
+Wtyczka JWT dodaje do bazy danych następujące tabele:
+
+### JWKS \[#jwks]
+
+Nazwa tabeli: `jwks`
+
+export const jwksTableFields = [
+	{
+		name: "id",
+		type: "string",
+		description: "Unikalny identyfikator każdego klucza",
+		isPrimaryKey: true,
+	},
+	{
+		name: "publicKey",
+		type: "string",
+		description: "Publiczna część klucza",
+	},
+	{
+		name: "privateKey",
+		type: "string",
+		description: "Prywatna część klucza",
+	},
+    {
+		name: "alg",
+		type: "string",
+		description: "Algorytm JWS, którym podpisuje ten klucz",
+        isOptional: true,
+	},
+    {
+		name: "crv",
+		type: "string",
+		description: "Krzywa eliptyczna, na której wygenerowano ten klucz",
+        isOptional: true,
+	},
+	{
+		name: "createdAt",
+		type: "Date",
+		description: "Znacznik czasu utworzenia klucza",
+	},
+	{
+		name: "expiresAt",
+		type: "Date",
+		description: "Znacznik czasu wygaśnięcia klucza",
+		isOptional: true,
+	},
+];
+
+<DatabaseTable name="jwks" fields={jwksTableFields} />
+
+<Callout>
+  Nazwę tabeli `jwks` i jej pól możesz dostosować. Jak dostosować schemat wtyczki, dowiesz się z [dokumentacji bazy danych](/docs/concepts/database#custom-table-names).
+</Callout>
+
+## Opcje \[#options]
+
+### Cookie cache sesji \[#session-cookie-cache]
+
+Ustaw `sessionCookieCache` na `true`, aby podpisywać wartości JWT w cookie cache sesji kluczami zarządzanymi lokalnie przez wtyczkę. Wymaga to ustawienia `session.cookieCache.strategy` na `"jwt"`.
+
+```ts title="auth.ts"
+jwt({
+  sessionCookieCache: true
+})
+```
+
+Z kluczem ML-DSA każda wartość cookie cache jest większa niż jeden plik cookie o rozmiarze 4 KB, więc Entro Auth dzieli ją na kilka plików cookie `session_data`. Przy `ML-DSA-87` nagłówek żądania `Cookie` rośnie do około 7,4 KB, czyli blisko limitu 8 KB na nagłówek, który niektóre proxy stosują domyślnie. Aby plik cookie był mniejszy, pozostaw `sessionCookieCache` wyłączone i ustaw `session.cookieCache.strategy` na `"compact"` lub `"jwe"`.
+
+### Algorytm pary kluczy \[#algorithm-of-the-key-pair]
+
+Algorytm używany do generowania pary kluczy. Domyślnie jest to **ML-DSA-65** w środowisku uruchomieniowym, które obsługuje [ML-DSA](#ml-dsa-44-ml-dsa-65-ml-dsa-87), a w pozostałych **EdDSA** z krzywą **Ed25519**, z ostrzeżeniem przy starcie. Ustaw `keyPairConfig`, aby wybrać algorytm samodzielnie. Poniżej dostępne opcje:
+
+```ts title="auth.ts"
+jwt({
+  jwks: {
+    keyPairConfig: {
+      alg: "EdDSA",
+      crv: "Ed25519"
+    }
+  }
+})
+```
+
+#### EdDSA \[#eddsa]
+
+* **Właściwość opcjonalna**: `crv`
+  * Dostępne opcje: `Ed25519`
+  * Domyślnie: `Ed25519`
+
+#### ES256 \[#es256]
+
+* ECDSA z krzywą P-256
+* Brak dodatkowych właściwości
+
+#### ES384 \[#es384]
+
+* ECDSA z krzywą P-384
+* Brak dodatkowych właściwości
+
+#### ES512 \[#es512]
+
+* ECDSA z krzywą P-521
+* Brak dodatkowych właściwości
+
+#### RS256 \[#rs256]
+
+* **Właściwość opcjonalna**: `modulusLength`
+  * Oczekuje liczby nie mniejszej niż `2048`
+  * Domyślnie: `3072`
+
+#### PS256 \[#ps256]
+
+* **Właściwość opcjonalna**: `modulusLength`
+  * Oczekuje liczby nie mniejszej niż `2048`
+  * Domyślnie: `3072`
+
+#### ML-DSA-44, ML-DSA-65, ML-DSA-87 \[#ml-dsa-44-ml-dsa-65-ml-dsa-87]
+
+* Postkwantowe podpisy ML-DSA (FIPS 204), publikowane w JWKS jako klucze `AKP` (RFC 9964)
+* Brak dodatkowych właściwości
+
+#### ML-DSA-44, ML-DSA-65, ML-DSA-87 \[#ml-dsa-44-ml-dsa-65-ml-dsa-87-1]
+
+ML-DSA ([RFC 9964](https://www.rfc-editor.org/rfc/rfc9964.html)) to podpis postkwantowy. JWKS publikuje te klucze z `kty: "AKP"`.
+
+* Brak dodatkowych właściwości
+* ML-DSA-65 jest wartością domyślną, gdy nie ustawisz `keyPairConfig`.
+* Wymaga środowiska uruchomieniowego, którego Web Crypto API obsługuje ML-DSA: Node.js 24.7.0 lub nowszego, Deno 2.8.2 lub nowszego albo Cloudflare Workers z flagą zgodności `webcrypto_modern_algorithms`. Bez takiego środowiska wartość domyślna wraca do EdDSA z ostrzeżeniem, a `keyPairConfig` wskazujący ML-DSA uniemożliwia uruchomienie wtyczki.
+* Wdrożenie, które ma już klucz EdDSA, nadal nim podpisuje, ponieważ wartość domyślna dotyczy kluczy tworzonych przez wtyczkę, a klucz utworzony bez `rotationInterval` nigdy nie wygasa. Aby to zmienić, ustaw `expiresAt` w wierszu tego klucza w tabeli `jwks`: po upływie tego czasu wtyczka utworzy klucz ML-DSA-65, a JWKS będzie publikować stary klucz jeszcze przez `gracePeriod` (domyślnie 30 dni), aby podpisane nim tokeny nadal przechodziły weryfikację.
+* Każda usługa, która weryfikuje tokeny, również potrzebuje biblioteki JOSE obsługującej ML-DSA. Aby przenosić usługi pojedynczo, ustaw na stałe klasyczny `keyPairConfig` i dodaj ML-DSA do `keyPairConfigs`: publikowane są oba klucze, a chroniony zasób OAuth może za pomocą `signingAlgorithm` wymusić dla swoich tokenów ML-DSA.
+* Tokeny są duże: sam podpis ML-DSA-65 ma 3309 bajtów, więc token przekracza 4 KB. Przy `sessionCookieCache` plik cookie jest dzielony na kilka plików cookie.
+
+```ts title="auth.ts"
+jwt({
+  jwks: {
+    keyPairConfig: { alg: "EdDSA" },
+    keyPairConfigs: [{ alg: "ML-DSA-65" }],
+  }
+})
+```
+
+Trzy zestawy parametrów są uporządkowane od najmniejszego do najsilniejszego. Wdrożenia zgodne z NSA CNSA 2.0 lub australijskim ISM powinny używać `ML-DSA-87`.
+
+Klucze i podpisy ML-DSA są większe niż klasyczne. Przykładowe rozmiary tokenów z `/token` zależą od payloadu, który domyślnie zawiera pełnego użytkownika sesji albo claimy zwracane przez `definePayload`.
+
+| `alg`       | Klucz publiczny w JWKS | Podpis | JWT z `/token` |
+| ----------- | ---------------------- | ------ | -------------- |
+| `EdDSA`     | 0,1 KB                 | 0,1 KB | 0,6 KB         |
+| `ML-DSA-44` | 1,8 KB                 | 3,2 KB | 3,8 KB         |
+| `ML-DSA-65` | 2,6 KB                 | 4,4 KB | 4,9 KB         |
+| `ML-DSA-87` | 3,5 KB                 | 6,2 KB | 6,7 KB         |
+
+Gdy [dostawca OAuth](/docs/plugins/oauth-provider) podpisuje ID tokeny kluczem ML-DSA, oblicza claim `at_hash` za pomocą SHAKE256, zgodnie z [projektem OpenID Connect Token Hash Algorithms](https://openid.net/specs/openid-connect-token-hash-algorithms-1_0.html#section-2). Strony ufające (relying parties), które sprawdzają `at_hash`, muszą obsługiwać ten skrót.
+
+<Callout>
+  Niektóre biblioteki JWKS odrzucają cały zestaw kluczy, gdy zawiera on typ klucza, którego nie rozpoznają, przez co nie weryfikują też tokenów podpisanych pozostałymi kluczami. Zanim dodasz klucz ML-DSA, sprawdź, czy usługi weryfikujące twoje tokeny akceptują klucze `AKP`.
+</Callout>
+
+### Wyłączanie szyfrowania klucza prywatnego \[#disable-private-key-encryption]
+
+Domyślnie klucz prywatny jest szyfrowany algorytmem AES256 GCM. Możesz to wyłączyć, ustawiając opcję `disablePrivateKeyEncryption` na `true`.
+
+Ze względów bezpieczeństwa zalecamy pozostawienie klucza prywatnego zaszyfrowanego.
+
+```ts title="auth.ts"
+jwt({
+  jwks: {
+    disablePrivateKeyEncryption: true
+  }
+})
+```
+
+### Rotacja kluczy \[#key-rotation]
+
+Rotację kluczy włączysz, ustawiając opcję `rotationInterval`. Para kluczy będzie wtedy automatycznie wymieniana w podanym odstępie czasu.
+
+Wartość domyślna to `undefined` (wyłączone).
+
+```ts title="auth.ts"
+jwt({
+  jwks: {
+    rotationInterval: 60 * 60 * 24 * 30, // 30 days
+    gracePeriod: 60 * 60 * 24 * 30 // 30 days
+  }
+})
+```
+
+* `rotationInterval`: odstęp czasu w sekundach, co który para kluczy jest wymieniana.
+* `gracePeriod`: okres w sekundach, przez który stara para kluczy pozostaje ważna po rotacji. Pozwala to klientom weryfikować tokeny podpisane starą parą kluczy. Wartość domyślna to 30 dni.
+
+### Modyfikowanie payloadu JWT \[#modify-jwt-payload]
+
+Domyślnie do payloadu JWT dodawany jest cały obiekt użytkownika. Payload możesz zmienić, przekazując funkcję w opcji `definePayload`.
+
+```ts title="auth.ts"
+jwt({
+  jwt: {
+    definePayload: ({user}) => {
+      return {
+        id: user.id,
+        email: user.email,
+        role: user.role
+      }
+    }
+  }
+})
+```
+
+### Modyfikowanie wystawcy, odbiorcy, podmiotu lub czasu wygaśnięcia \[#modify-issuer-audience-subject-or-expiration-time]
+
+Jeśli nie podasz żadnych wartości, jako wystawca (issuer) i odbiorca (audience) używany jest `BASE_URL`. Czas wygaśnięcia jest ustawiany na 15 minut.
+
+Obie wartości są porównywane co do znaku, a `baseURL` jest używany dokładnie tak, jak go zapisano: `https://example.com` i `https://example.com/` to dwaj różni wystawcy. Dwa procesy, z których jeden dostał adres z ukośnikiem na końcu, a drugi bez, odrzucają nawzajem wszystkie swoje tokeny. Gdy token podpisany kluczami tego serwera zostaje odrzucony z powodu wystawcy lub odbiorcy, wtyczka zapisuje w logach ostrzeżenie z obiema wartościami.
+
+Bez skonfigurowanego `baseURL` bezpośrednie wywołania `auth.api` nie mają wystawcy ani odbiorcy do użycia, a wtyczka zapisuje w logach ostrzeżenie. Ustaw `baseURL` albo ustaw tutaj `issuer` i `audience`.
+
+```ts title="auth.ts"
+jwt({
+  jwt: {
+    issuer: "https://example.com",
+    audience: "https://example.com",
+    expirationTime: "1h",
+    getSubject: (session) => {
+      // by default the subject is the user id
+      return session.user.email
+    }
+  }
+})
+```
+
+### Własny adapter \[#custom-adapter]
+
+Domyślnie wtyczka JWT zapisuje i odczytuje JWKS z twojej bazy danych. Możesz podać własny adapter, który zastąpi to zachowanie, i przechowywać JWKS gdzie indziej, na przykład w Redisie, w usługach zewnętrznych albo w pamięci.
+
+```ts title="auth.ts"
+jwt({
+  adapter: {
+    getJwks: async (ctx) => {
+      // Custom implementation to get all JWKS
+      // This overrides the default database query
+      return await yourCustomStorage.getAllKeys()
+    },
+    createJwk: async (ctx, webKey) => {
+      // Custom implementation to create a new key
+      // This overrides the default database insert
+      return await yourCustomStorage.createKey(webKey)
+    }
+  }
+})
+```
+
+Gdy klucze odczytuje weryfikator działający w tym samym procesie, `getJwks` otrzymuje weryfikowane żądanie w `ctx.request` i `ctx.headers`. Dotyczy to introspekcji, unieważniania, kończenia sesji i `requireMcpAuth`. `oauthProviderResourceClient(auth)` przekazuje je tylko wtedy, gdy sprawdza rekordy dostawcy, a `verifyAccessTokenRequest` otrzymuje obiekt `Request`. W pozostałych przypadkach, tak jak przy `verifyBearerToken`, `ctx` zawiera tylko kontekst auth w `ctx.context`.
+
+Ponieważ `getJwks` może zwracać inne klucze dla każdego żądania, na przykład osobne dla każdej dzierżawy (tenant), te weryfikatory nie buforują jego wyniku. Wywołują go przy każdej weryfikacji, więc jeśli odczyty są kosztowne, zastosuj pamięć podręczną wewnątrz swojego magazynu. Kluczuj taką pamięć podręczną tym samym, według czego twój magazyn wybiera klucze.

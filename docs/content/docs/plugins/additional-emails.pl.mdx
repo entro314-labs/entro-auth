@@ -1,0 +1,142 @@
+---
+icon: pluginsJWT
+title: Dodatkowe adresy e-mail
+description: Więcej zweryfikowanych adresów na koncie niż ten, którym się logujesz
+---
+
+Konto ma jeden `email` i jest to adres, którym dana osoba się loguje. Niektóre aplikacje podejmują decyzje na podstawie dowolnego adresu, który ktoś potrafi potwierdzić: przejęcie strony firmy przez właściciela adresu w jej domenie albo zniżka dla adresu uczelnianego. Wtyczka additional emails pozwala, aby konto miało więcej adresów, a każdy z nich jest potwierdzany kodem wysłanym na ten adres.
+
+Są one przeznaczone do odczytu przez twoją aplikację. Nigdy nie dają dostępu do konta: logowanie, resetowanie hasła i łączenie z dostawcą sprawdzają wyłącznie własny `email` użytkownika.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { additionalEmails } from "@entro314labs/entro-auth/plugins"; // [!code highlight]
+
+    export const auth = entroAuth({
+        // ... other auth config
+        plugins: [
+            additionalEmails({ // [!code highlight]
+                async sendVerificationCode({ email, code, user }) { // [!code highlight]
+                    await sendEmail({ // [!code highlight]
+                        to: email, // [!code highlight]
+                        subject: "Confirm this address", // [!code highlight]
+                        text: `Your code is ${code}`, // [!code highlight]
+                    }); // [!code highlight]
+                }, // [!code highlight]
+            }), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Wykonaj migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację lub wygeneruj schemat, aby dodać tabelę `userEmail`.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać tabelę ręcznie, zobacz sekcję [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta \[#add-the-client-plugin]
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { additionalEmailsClient } from "@entro314labs/entro-auth/client/plugins"; // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            additionalEmailsClient(), // [!code highlight]
+        ],
+    });
+    ```
+  </Step>
+</Steps>
+
+## Użycie \[#usage]
+
+### Dodawanie adresu \[#adding-an-address]
+
+Poproś o kod, a potem go odeślij:
+
+```ts
+await authClient.additionalEmail.request({ email: "ada@work.example" });
+
+const { error } = await authClient.additionalEmail.verify({
+    email: "ada@work.example",
+    code: "123456",
+});
+```
+
+Oba wywołania wymagają [świeżej sesji](/docs/concepts/session-management#session-freshness), ponieważ to, co twoja aplikacja przyznaje na podstawie tych adresów, otrzymuje każdy, kto taki adres doda.
+
+`request` zawsze odpowiada `{ status: true }`. Nic nie wysyła, gdy adres nie jest wolny: gdy jest czyimś zweryfikowanym adresem logowania, czyimś dodatkowym adresem albo własnym adresem tej osoby. Ponieważ odpowiedź jest zawsze taka sama, nie zdradza, do kogo adres należy.
+
+`verify` zapisuje adres. Na błędny kod odpowiada `INVALID_OTP`; po trzech błędnych kodach kod przepada, a odpowiedzią jest `TOO_MANY_ATTEMPTS`. Kod jest ważny przez dziesięć minut. Oba wywołania podlegają limitowi żądań (rate limit).
+
+### Wyświetlanie i usuwanie \[#listing-and-removing]
+
+```ts
+const { data } = await authClient.additionalEmail.list();
+// [{ email: "ada@work.example", createdAt: ... }]
+
+await authClient.additionalEmail.remove({ email: "ada@work.example" });
+```
+
+### Odczyt na serwerze \[#reading-them-on-the-server]
+
+`listVerifiedEmails` zwraca każdy adres, który konto potwierdziło: najpierw jego adres logowania, jeśli jest zweryfikowany, a potem adresy dodatkowe. Nie ma trasy HTTP.
+
+```ts title="server.ts"
+const emails = await auth.api.listVerifiedEmails({ body: { userId } });
+const mayClaim = emails.some((email) => email.endsWith("@acme.example"));
+```
+
+## Jedno konto na adres \[#one-account-per-address]
+
+Adres może należeć najwyżej do jednego konta, jako adres logowania albo jako adres dodatkowy.
+
+Nic nie blokuje rejestracji ani zmiany adresu logowania na adres, który ktoś inny ma jako dodatkowy. W chwili, gdy adres tego konta zostanie zweryfikowany, zostaje on usunięty z drugiego konta. Liczy się najnowszy dowód kontroli nad skrzynką, a twoja aplikacja powinna ufać temu, kto kontroluje ją teraz.
+
+Niezweryfikowany adres logowania niczego nie dowodzi, więc nie przeszkadza nikomu w dodaniu tego adresu do własnego konta.
+
+## Opcje \[#options]
+
+**sendVerificationCode**: `(data: { email, code, user }, request?) => Promise<void>` - Wysyła kod e-mailem na dodawany adres. Wymagane.
+
+**expiresIn**: `number` - Jak długo kod jest ważny, w sekundach. Domyślnie: `600`.
+
+**allowedAttempts**: `number` - Ile błędnych kodów jest przyjmowanych, zanim kod przepadnie. Domyślnie: `3`.
+
+## Schemat \[#schema]
+
+Nazwa tabeli: `userEmail`
+
+<DatabaseTable
+  fields={[
+    { name: "id", type: "string", description: "Unikalny identyfikator każdego wiersza", isPrimaryKey: true },
+    { name: "userId", type: "string", description: "Konto, do którego należy adres", isForeignKey: true },
+    { name: "email", type: "string", description: "Adres zapisany małymi literami; unikalny", isUnique: true },
+    { name: "createdAt", type: "Date", description: "Kiedy adres został potwierdzony" },
+  ]}
+/>

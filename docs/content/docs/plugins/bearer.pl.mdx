@@ -1,0 +1,153 @@
+---
+icon: pluginsBearer
+sidebarTitle: "Bearer"
+title: Uwierzytelnianie tokenem Bearer
+description: Uwierzytelniaj żądania API tokenami Bearer zamiast plików cookie przeglądarki
+---
+
+Wtyczka Bearer umożliwia uwierzytelnianie tokenami Bearer jako alternatywę dla plików cookie przeglądarki. Przechwytuje żądania i dodaje token Bearer do nagłówka Authorization, zanim przekaże je do twojego API.
+
+<Callout type="warn">
+  Używaj jej ostrożnie: jest przeznaczona tylko dla API, które nie obsługują plików cookie lub wymagają tokenów Bearer do uwierzytelniania. Nieprawidłowa implementacja łatwo może prowadzić do luk w zabezpieczeniach.
+</Callout>
+
+## Instalacja wtyczki Bearer \[#installing-the-bearer-plugin]
+
+Dodaj wtyczkę Bearer do konfiguracji uwierzytelniania:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+import { bearer } from "@entro314labs/entro-auth/plugins";
+
+export const auth = entroAuth({
+    plugins: [bearer()]
+});
+```
+
+## Jak używać tokenów Bearer \[#how-to-use-bearer-tokens]
+
+### 1. Uzyskaj token Bearer \[#1-obtain-the-bearer-token]
+
+Po udanym logowaniu otrzymasz token sesji w nagłówkach odpowiedzi. Przechowuj ten token w bezpieczny sposób (np. w `localStorage`):
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+const { data } = await authClient.signIn.email({
+    email: "user@example.com",
+    password: "securepassword"
+}, {
+  onSuccess: (ctx)=>{
+    const authToken = ctx.response.headers.get("set-auth-token") // get the token from the response headers
+    // Store the token securely (e.g., in localStorage)
+    localStorage.setItem("bearer_token", authToken);
+  }
+});
+```
+
+Możesz też skonfigurować to globalnie w kliencie auth:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+
+export const authClient = createAuthClient({
+    fetchOptions: {
+        onSuccess: (ctx) => {
+            const authToken = ctx.response.headers.get("set-auth-token") // get the token from the response headers
+            // Store the token securely (e.g., in localStorage)
+            if(authToken){
+              localStorage.setItem("bearer_token", authToken);
+            }
+        }
+    }
+});
+```
+
+Możesz też chcieć usuwać token w zależności od kodu statusu odpowiedzi lub innych warunków:
+
+### 2. Skonfiguruj klienta auth \[#2-configure-the-auth-client]
+
+Skonfiguruj klienta auth tak, aby dołączał token Bearer do wszystkich żądań:
+
+```ts title="auth-client.ts"
+import { createAuthClient } from "@entro314labs/entro-auth/client"
+
+export const authClient = createAuthClient({
+    fetchOptions: {
+        auth: {
+           type:"Bearer",
+           token: () => localStorage.getItem("bearer_token") || "" // get the token from localStorage
+        }
+    }
+});
+```
+
+### 3. Wysyłaj uwierzytelnione żądania \[#3-make-authenticated-requests]
+
+Teraz możesz wykonywać uwierzytelnione wywołania API:
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+// This request is automatically authenticated
+const { data } = await authClient.listSessions();
+```
+
+### 4. Token dla pojedynczego żądania (opcjonalnie) \[#4-per-request-token-optional]
+
+Możesz też podać token dla pojedynczych żądań:
+
+```ts
+import { authClient } from "@/lib/auth-client"
+
+const { data } = await authClient.listSessions({
+    fetchOptions: {
+        headers: {
+            Authorization: `Bearer ${token}`
+        }
+    }
+});
+```
+
+### 5. Używanie tokenów Bearer poza klientem auth \[#5-using-bearer-tokens-outside-the-auth-client]
+
+Tokenem Bearer możesz uwierzytelnić dowolne żądanie do swojego API, nawet bez użycia klienta auth:
+
+```ts title="api-call.ts"
+const token = localStorage.getItem("bearer_token");
+
+const response = await fetch("https://api.example.com/data", {
+  headers: {
+    Authorization: `Bearer ${token}`
+  }
+});
+
+const data = await response.json();
+```
+
+Na serwerze możesz uwierzytelniać żądania funkcją `auth.api.getSession`,
+o ile żądanie zawiera nagłówek Authorization z tokenem Bearer:
+
+```ts title="session.ts"
+import { auth } from "@/lib/auth"
+
+export async function handler(req, res) {
+  // Make sure `req.headers` contains the Authorization Bearer token header!
+  const session = await auth.api.getSession({
+    headers: req.headers
+  });
+  
+  if (!session) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+  
+  // Process authenticated request
+  // ...
+}
+```
+
+## Opcje \[#options]
+
+**requireSignature** (boolean): wymaga, aby token był podpisany. Domyślnie: `false`.
+
+Nagłówek `set-auth-token` przenosi podpisany token (`<token>.<signature>`, czyli wartość pliku cookie sesji), który jest akceptowany w obu przypadkach. Gdy `requireSignature` jest wyłączone, akceptowany jest też sam `session.token`, a wtyczka podpisuje go sama; gdy jest włączone, sam token bez podpisu jest ignorowany, więc przechowuj wartość z `set-auth-token` (lub z `getBearerToken` klienta Expo).

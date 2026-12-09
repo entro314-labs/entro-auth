@@ -1,0 +1,254 @@
+---
+icon: pluginsDBSC
+title: Sesje powiązane z urządzeniem
+description: Powiąż sesje z urządzeniem, na którym nastąpiło logowanie, aby skopiowany plik cookie sesji przestał działać gdzie indziej.
+---
+
+Złośliwe oprogramowanie, które kradnie pliki cookie przeglądarki, może skopiować plik cookie sesji użytkownika i odtworzyć go z innego komputera. `HttpOnly` i `Secure` temu nie zapobiegają, ponieważ złośliwe oprogramowanie odczytuje magazyn plików cookie bezpośrednio. Wtyczka DBSC korzysta z [Device Bound Session Credentials](https://w3c.github.io/webappsec-dbsc/), aby powiązać każdą sesję z kluczem prywatnym, który przeglądarka przechowuje w bezpiecznym sprzęcie urządzenia. Gdy sesja jest już powiązana, Entro Auth akceptuje ją tylko razem z krótkotrwałym plikiem cookie, który przeglądarka odnawia, podpisując tym kluczem wyzwanie (challenge). Klucz nigdy nie opuszcza urządzenia. Skopiowany plik cookie przestaje więc działać na każdym innym komputerze.
+
+## Kiedy jej używać \[#when-to-use-it]
+
+Używaj wtyczki, gdy skradziona sesja wyrządziłaby realną szkodę, na przykład w konsolach administracyjnych albo aplikacjach przechowujących dane płatnicze lub medyczne. Przeglądarki bez obsługi zachowują zwykłe sesje.
+
+Zanim ją włączysz, sprawdź jej wymagania, koszty i ograniczenia:
+
+* Sesje są wiązane tylko przez HTTPS. Wtyczka wymaga bazy danych lub pamięci pomocniczej (secondary storage).
+* Gdy powiązana przeglądarka jest w użyciu, domyślnie odnawia swój plik cookie mniej więcej co 8 minut. Każde odnowienie odczytuje sesję i zapisuje wyzwanie w tabeli weryfikacji lub w pamięci pomocniczej. Każde logowanie w przeglądarce zapisuje też wyzwanie rejestracyjne.
+* Gdy powiązana sesja zostanie [odnowiona w miejscu](#binding-and-renewing-a-session), przeglądarka nadal nazywa ją identyfikatorem otrzymanym przy rejestracji, więc każde późniejsze odnowienie pliku cookie odczytuje też sesje użytkownika, aby znaleźć ją po identyfikatorze.
+* Przy włączonym [cookie cache](/docs/concepts/session-management#cookie-cache) Entro Auth odczytuje niepowiązaną sesję z magazynu przy każdym wyszukaniu przez mniej więcej pierwsze 5 minut jej istnienia plus czas życia cache. Kopia z cache utworzona, zanim przeglądarka się zarejestrowała, jest potem odrzucana, gdy przeglądarka się zarejestruje.
+* Nie może działać z `advanced.crossSubDomainCookies` ani z partycjonowanymi plikami cookie.
+* Nie powstrzymuje złośliwego oprogramowania, które działa na urządzeniu, gdy użytkownik się loguje lub korzysta z aplikacji. Zobacz [Ograniczenia](#limits).
+
+## Obsługa w przeglądarkach \[#browser-support]
+
+Niewiele przeglądarek wiąże już sesje. Stan na grudzień 2026:
+
+* Chrome w systemie Windows obsługuje Device Bound Session Credentials od wersji Chrome 145 ([ogłoszenie Chrome](https://developer.chrome.com/blog/dbsc-windows-announcement)).
+* Chrome w systemie macOS obsługuje je od wersji Chrome 147, jak [podał Scott Helme](https://scotthelme.co.uk/device-bound-session-credentials-lands-in-chrome-on-macos/). Google włącza tę funkcję stopniowo, więc niektórzy użytkownicy obsługiwanych wersji jeszcze jej nie mają.
+* Wtyczka oferuje rejestrację każdej przeglądarce. Każda inna przeglądarka, albo Chrome na innej platformie, powiąże sesję dopiero wtedy, gdy zaimplementuje protokół, i tylko na urządzeniu, które potrafi przechowywać klucz w bezpiecznym sprzęcie.
+
+We wszystkich przeglądarkach bez obsługi sesje pozostają niepowiązane i działają dokładnie tak jak bez wtyczki. Wtyczka chroni tylko tę część twoich użytkowników, których przeglądarka wiąże sesję, więc traktuj ją jako dodatkową ochronę, a nie jako kontrolę, przez którą przechodzi każda sesja.
+
+Chrome rejestruje klucze tylko przez HTTPS. Sesje utworzone na deweloperskim serwerze działającym na zwykłym `http://localhost` nigdy nie są powiązane.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    ```package-install
+    npm install @entro314labs/entro-auth-dbsc
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do konfiguracji auth \[#add-the-plugin-to-your-auth-config]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth"
+    import { dbsc } from "@entro314labs/entro-auth-dbsc" // [!code highlight]
+
+    export const auth = entroAuth({
+        plugins: [
+            dbsc(), // [!code highlight]
+        ],
+    })
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Uruchom migrację albo wygeneruj schemat, aby dodać pole sesji, którego potrzebuje wtyczka.
+
+    <Tabs items={["migrate", "generate"]}>
+      <Tab value="migrate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest migrate
+        ```
+      </Tab>
+
+      <Tab value="generate">
+        ```package-install
+        npx @entro314labs/entro-auth-cli@latest generate
+        ```
+      </Tab>
+    </Tabs>
+
+    Aby dodać pole ręcznie, zajrzyj do sekcji [Schemat](#schema).
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę klienta (opcjonalnie) \[#add-the-client-plugin-optional]
+
+    Przeglądarka sama rejestruje i odświeża klucze, więc klient nie potrzebuje żadnego kodu. Dodaj wtyczkę klienta tylko po to, aby typ sesji w kliencie zawierał pole `dbscPublicKey`.
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client"
+    import { dbscClient } from "@entro314labs/entro-auth-dbsc/client" // [!code highlight]
+
+    export const authClient = createAuthClient({
+        plugins: [
+            dbscClient(), // [!code highlight]
+        ],
+    })
+    ```
+  </Step>
+</Steps>
+
+## Wiązanie i odnawianie sesji \[#binding-and-renewing-a-session]
+
+1. Użytkownik się loguje. Odpowiedź na logowanie oferuje przeglądarce wyzwanie rejestracyjne.
+2. Przeglądarka z obsługą tworzy parę kluczy i wysyła klucz publiczny, podpisany wraz z wyzwaniem, do `/dbsc/register`.
+3. Entro Auth zapisuje klucz publiczny w sesji i ustawia powiązany plik cookie, który wygasa po `boundCookieMaxAge` sekundach, domyślnie po 10 minutach.
+4. Zanim powiązany plik cookie wygaśnie, przeglądarka podpisuje kluczem prywatnym wyzwanie od Entro Auth i wysyła je do `/dbsc/refresh`. Otrzymuje nowy powiązany plik cookie oraz wyzwanie do następnego odświeżenia.
+
+Każde logowanie w przeglądarce tworzy nową sesję, której oferowana jest rejestracja. Dotyczy to także ponownego logowania w celu przejścia sprawdzenia świeżości sesji.
+
+Odnowienie sesji zachowuje jej powiązanie. Włączenie lub wyłączenie uwierzytelniania dwuskładnikowego, `/renew-session`, `/email-otp/renew-session` oraz sprawdzenie kodu dwuskładnikowego dla zalogowanej sesji nadają sesji nowy token, ale zachowują sesję i jej klucz, więc przeglądarka dalej odświeża posiadany powiązany plik cookie.
+
+Niektóre logowania nie mogą przekazać oferty rejestracji bezpośrednio do przeglądarki: logowania przez dostawców społecznościowych i SSO, które kończą się przekierowaniem, oraz logowania wykonywane na twoim serwerze, na przykład w server action. W takich przypadkach Entro Auth ustawia krótkotrwały plik cookie, a ofertę składa zamiast tego następne żądanie przeglądarki do Entro Auth z tej samej witryny (same-site), zwykle wywołanie `/get-session`, które klient wykonuje po zalogowaniu. Jeśli przeglądarka nie zarejestruje się w ciągu 5 minut, sesja pozostaje niepowiązana.
+
+Logowanie na twoim serwerze otrzymuje ofertę rejestracji tylko wtedy, gdy przekażesz nagłówki przychodzącego żądania, jak w `auth.api.signInEmail({ body, headers: await headers() })`. Bez nich Entro Auth nie może stwierdzić, że wywołanie pochodzi z przeglądarki, i sesja pozostaje niepowiązana.
+
+## Czego wymaga powiązana sesja \[#what-a-bound-session-requires]
+
+Gdy sesja jest powiązana, każde wyszukanie sesji wymaga jej powiązanego pliku cookie. Dotyczy to:
+
+* `/get-session`, `auth.api.getSession` i każdego endpointu, który wymaga sesji.
+* Wtyczek multi-session i admin.
+* Realizacji tokenu z [wtyczki one-time token](/docs/plugins/one-time-token). Żądanie realizujące token musi zawierać powiązany plik cookie. Token przekazany innej przeglądarce lub innemu urządzeniu jest odrzucany z `Invalid token`.
+* Znajdowania sesji przeglądarki podczas wylogowania z [wtyczką OAuth provider](/docs/plugins/oauth-provider).
+
+Bez ważnego powiązanego pliku cookie token sesji jest traktowany jak wylogowany:
+
+* Skopiowany plik cookie sesji, wysłany samodzielnie lub jako token Bearer, nie zwraca sesji.
+* Skopiowany plik cookie z cookie cache nie zwraca sesji.
+* Skopiowany plik cookie sesji nie może zakończyć sesji.
+
+Sesje są tylko traktowane jak wylogowane, a nie usuwane, więc żądanie bez powiązanego pliku cookie nie kończy sesji użytkownika. Gdy użytkownik wylogowuje się, a jego przeglądarce brakuje powiązanego pliku cookie, na przykład tuż po nieudanym odświeżeniu, Entro Auth czyści pliki cookie sesji tej przeglądarki i zachowuje sesję na serwerze, dopóki nie wygaśnie.
+
+Gdy twój serwer przekazuje żądanie przeglądarki do `auth.api.getSession`, przekaż pełny nagłówek `Cookie` tego żądania. Żądanie, które zawiera tylko token sesji, jest odrzucane dla powiązanej sesji.
+
+## Sprawdzanie, czy sesja jest powiązana \[#checking-whether-a-session-is-bound]
+
+Pole sesji `dbscPublicKey` mówi, czy sesja jest powiązana. Możesz go użyć, aby pokazać użytkownikom, które z ich sesji są chronione. Dodaj [wtyczkę klienta](#add-the-client-plugin-optional), aby odczytywać to pole z właściwym typem:
+
+```ts title="session-status.tsx"
+const { data } = authClient.useSession()
+const isBound = data?.session.dbscPublicKey != null
+```
+
+Znaczenie pola zależy od tego, gdzie je odczytujesz:
+
+* W sesji bieżącego żądania, z `getSession`, `useSession` lub endpointu wymagającego sesji, wartość oznacza, że żądanie zawierało ważny powiązany plik cookie.
+* Na listach sesji, takich jak `listSessions` albo lista sesji wtyczki admin, wartość oznacza, że przeglądarka zarejestrowała klucz dla tej sesji. Entro Auth nie sprawdza powiązanych plików cookie pozostałych sesji z listy.
+* `null` to normalny stan w przeglądarkach bez obsługi oraz tuż po zalogowaniu, dopóki przeglądarka się nie zarejestruje.
+
+Przedstawiaj powiązaną sesję jako dodatkową ochronę i nie oznaczaj niepowiązanych sesji jako niebezpiecznych. Większość użytkowników nie ma wpływu na to, czy ich przeglądarka ma obsługę. Z tego samego powodu wymaganie powiązanej sesji do wykonania jakiegoś działania blokuje każdą przeglądarkę bez obsługi.
+
+## Ograniczenia \[#limits]
+
+Powiązanie z urządzeniem chroni przed użyciem skopiowanego pliku cookie po zalogowaniu, na innym urządzeniu. Nie chroni przed:
+
+* Złośliwym oprogramowaniem, które już działa na urządzeniu, gdy użytkownik się loguje. Może ono zarejestrować własny klucz.
+* Kimś, kto skopiuje pliki cookie przeglądarki, zanim przeglądarka zarejestruje swój klucz, i jako pierwszy zarejestruje własny. Po logowaniu z przekierowaniem rejestracja przeglądarki może potrwać do 5 minut. Przeglądarka użytkownika zostaje wtedy wylogowana i musi zalogować się ponownie. Kopia, która nie zarejestruje się pierwsza, przestaje działać, gdy przeglądarka się zarejestruje.
+* Złośliwym oprogramowaniem lub skryptem działającym w przeglądarce użytkownika, gdy użytkownik jest zalogowany. Może on wysyłać żądania, które przeglądarka podpisuje.
+* Skopiowanym powiązanym plikiem cookie przez maksymalnie `boundCookieMaxAge`, czyli domyślnie 10 minut.
+
+Niektóre części Entro Auth nie są powiązane:
+
+* `getSessionCookie` i `getCookieCache` tylko odczytują pliki cookie, do szybkich sprawdzeń w middleware. Nie sprawdzają powiązania, więc wszędzie tam, gdzie potrzebna jest zweryfikowana sesja, używaj `auth.api.getSession`.
+* Poświadczenia tworzone na podstawie sesji, takie jak tokeny JWT z [wtyczki JWT](/docs/plugins/jwt), klucze API i tokeny OAuth, nie są powiązane. Gdy sesja jest powiązana, utworzenie takiego poświadczenia za pomocą pliku cookie sesji wymaga powiązanego pliku cookie. Samo poświadczenie działa potem wszędzie, dokąd zostanie wysłane. Ustawiaj krótki czas życia tokenów JWT.
+* Przy `enableSessionForAPIKeys` wtyczki API key żądanie zawierające klucz API otrzymuje sesję zbudowaną z tego klucza. Wtyczka DBSC nie sprawdza tej sesji. Każdy, kto ma klucz, otrzymuje sesję na dowolnym urządzeniu, tak jak przy każdym innym żądaniu wykonanym z tym kluczem.
+* Przy `secondaryStorage` Entro Auth zapisuje przechowywaną sesję w całości od nowa. Zapis do tej samej sesji w chwili, gdy przeglądarka się rejestruje, na przykład aktualizacja profilu, może utracić zapisany klucz. Taka sesja działa wtedy jako zwykła sesja, dopóki się nie zakończy.
+* Sesje utworzone przez [podszywanie się administratora pod użytkownika (impersonation)](/docs/plugins/admin) nigdy nie są powiązane.
+* Usunięcie wtyczki zamienia powiązane sesje z powrotem w zwykłe sesje, których skopiowany plik cookie sesji znów może użyć. Gdy usuwasz wtyczkę, unieważnij istniejące sesje.
+
+## Wdrożenie \[#deployment]
+
+**Osobne originy aplikacji i auth.** Gdy twoja aplikacja działa na innym hoście lub porcie niż Entro Auth w tej samej witrynie, na przykład `app.example.com` wywołuje `api.example.com`, dodaj dokładny origin aplikacji, na przykład `https://app.example.com`, do `trustedOrigins`. Unikaj symboli wieloznacznych, takich jak `*.example.com`. Zaufane originy (trusted origins) mogą otrzymywać przekierowania i przechodzą sprawdzenie originu CSRF, a symbol wieloznaczny rozszerza to zaufanie na każdą subdomenę, także te, których nie kontrolujesz. Chrome odświeża powiązany plik cookie tylko dla żądań rozpoczętych z własnego originu Entro Auth albo z hostów wymienionych przez sesję, a wtyczka wymienia zaufane originy z tej samej witryny co Entro Auth. Bez tego wpisu użytkownicy są wylogowywani, gdy powiązany plik cookie wygaśnie.
+
+**Linki z innych witryn.** Gdy użytkownik otwiera link z innej witryny, na przykład z e-maila, a powiązany plik cookie wygasł, Chrome wysyła to pierwsze żądanie strony bez niego. Twój serwer nie widzi sesji dla tego żądania. Następne żądanie strony do Entro Auth, na przykład wywołanie `/get-session` przez klienta, odnawia plik cookie. Jeśli twój serwer przekierowuje wylogowanych odwiedzających na stronę logowania, niech ta strona odsyła użytkowników, którzy okażą się zalogowani, tam, dokąd zmierzali.
+
+**OAuth provider.** Z [wtyczką OAuth provider](/docs/plugins/oauth-provider) aplikacje klienckie z innych witryn kierują użytkowników do `/oauth2/authorize`. Jeśli powiązany plik cookie wygasł, Chrome wysyła to żądanie bez niego. Użytkownik wygląda wtedy na wylogowanego:
+
+* Żądanie interaktywne pokazuje twoją stronę logowania, a użytkownik loguje się ponownie. Na tej stronie nie odsyłaj użytkowników, którzy okażą się zalogowani, z powrotem do `/oauth2/authorize`. Żądanie wymagające nowego logowania, z `prompt=login` lub `max_age`, wpadłoby wtedy w pętlę.
+* Żądanie z `prompt=none` zwraca aplikacji klienckiej `login_required`. Aplikacja kliencka musi wtedy rozpocząć żądanie interaktywne.
+
+**Limit żądań.** Wtyczka dopuszcza 120 żądań na minutę z każdego adresu IP klienta do każdego z endpointów `/dbsc/register` i `/dbsc/refresh`. Odświeżenie zwykle wymaga jednego żądania albo dwóch, gdy przeglądarka była bezczynna dłużej niż `boundCookieMaxAge`. Użytkownicy za jednym współdzielonym adresem IP, na przykład w sieci biurowej, wliczają się do tego samego limitu. Jeśli Entro Auth nie może odczytać adresu IP klienta za twoim proxy, wszystkie klienty współdzielą jeden limit. Aby liczyć każdego klienta osobno, ustaw [`advanced.ipAddress.ipAddressHeaders`](/docs/reference/security#ip-address-headers) na nagłówek, który twoje proxy nadpisuje przy każdym żądaniu. Gdy odświeżenie Chrome zostanie ograniczone limitem, Chrome wysyła żądanie bez powiązanego pliku cookie, a użytkownik wygląda przy tym żądaniu na wylogowanego.
+
+**Kilka kont w jednej przeglądarce.** Z [wtyczką multi-session](/docs/plugins/multi-session) każde zalogowane konto jest wiązane i odświeżane osobno. Chrome podpisuje dla jednej witryny najwyżej 6 razy na 9 minut. Przy czterech lub więcej powiązanych kontach w jednej przeglądarce część żądań wychodzi bez powiązanego pliku cookie, a te konta wyglądają na wylogowane, dopóki późniejsze odświeżenie się nie powiedzie.
+
+**Proxy i CDN.** Endpoint odświeżania odpowiada statusem `403` i nagłówkiem `Secure-Session-Challenge`, gdy potrzebuje podpisu. Upewnij się, że twoje proxy, CDN lub zapora przepuszczają oba bez zmian i przekazują nagłówki żądania `Secure-Session-Response` oraz `Sec-Secure-Session-Id`.
+
+**Niepowiązane sesje.** Sesje utworzone przed włączeniem wtyczki pozostają niepowiązane, dopóki się nie zakończą. Tak samo sesje w przeglądarkach bez obsługi oraz sesje, których przeglądarka nie zarejestrowała się na czas. Aby ograniczyć czas trwania niepowiązanej sesji, dodaj własne sprawdzenie:
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth"
+import type { EntroAuthPlugin } from "@entro314labs/entro-auth"
+import { dbsc } from "@entro314labs/entro-auth-dbsc"
+
+const maxUnboundAge = 30 * 24 * 60 * 60 * 1000 // 30 days
+
+const limitUnboundSessions = {
+    id: "limit-unbound-sessions",
+    validateSession: ({ session }) =>
+        session.dbscPublicKey != null ||
+        new Date(session.createdAt).getTime() > Date.now() - maxUnboundAge,
+} satisfies EntroAuthPlugin
+
+export const auth = entroAuth({
+    plugins: [dbsc(), limitUnboundSessions],
+})
+```
+
+Sprawdzenie dotyczy każdej sesji bez klucza, nie tylko przeglądarek bez obsługi. Odrzuca też żądania dla sesji, których nie da się powiązać, takich jak sesje aplikacji natywnych i desktopowych oraz klientów logujących się tokenem Bearer. Odrzucone sesje pozostają zapisane, dopóki nie wygasną.
+
+Dodanie sprawdzenia ma następujące skutki:
+
+* Po dodaniu sprawdzenia każda niepowiązana sesja starsza niż limit zostaje wylogowana przy następnym żądaniu.
+* Użytkownicy, których sesji nie da się powiązać, logują się wtedy ponownie co 30 dni.
+* Logowanie w przeglądarce z obsługą daje nową szansę na rejestrację.
+
+Wybierz limit, który ci użytkownicy mogą zaakceptować.
+
+**Sprawdzanie konfiguracji.** Zanim zaczniesz polegać na wtyczce w środowisku produkcyjnym, przetestuj ją na wdrożeniu testowym (staging) z HTTPS:
+
+1. Ustaw `boundCookieMaxAge: 300` i zaloguj się w wersji Chrome, która obsługuje Device Bound Session Credentials.
+2. Sprawdź, czy `dbscPublicKey` sesji jest ustawione. Jeśli nie, sprawdź, czy któraś odpowiedź zawierała nagłówek `Secure-Session-Registration`: odpowiedź na logowanie albo, przy logowaniach przez dostawców społecznościowych, SSO i po stronie serwera, następna odpowiedź `/get-session`. Jeśli tak, poszukaj w logach dostępu żądania `/dbsc/register`. Jeśli go nie ma, ta przeglądarka się nie zarejestrowała, na przykład dlatego, że Google jeszcze nie włączył dla niej tej funkcji.
+3. Korzystaj z aplikacji dłużej niż 5 minut. Sprawdź w logach dostępu serwera lub proxy żądania `/dbsc/refresh` i upewnij się, że pozostajesz zalogowany.
+
+**Ustalanie, dlaczego użytkownicy są wylogowywani.** Ustaw `logger: { level: "debug" }` w konfiguracji auth. Entro Auth zapisuje wtedy w logach każdy przypadek, gdy powiązana sesja przychodzi bez ważnego powiązanego pliku cookie, oraz każdy przypadek, gdy odświeżenie kończy sesję przeglądarki.
+
+**Nieobsługiwane konfiguracje.** Wtyczka rzuca błąd przy uruchamianiu, gdy:
+
+* Nie ma bazy danych ani pamięci pomocniczej. Klucz urządzenia jest przechowywany razem z sesją.
+* Ustawiono `advanced.crossSubDomainCookies`. Współdzielenie powiązanej sesji między subdomenami nie jest jeszcze obsługiwane.
+* Ustawiono `advanced.defaultCookieAttributes.partitioned`. Chrome nie potrafi wiązać partycjonowanych plików cookie.
+
+## Konfiguracja \[#configuration]
+
+`boundCookieMaxAge` <span className="opacity-70">`number`</span>
+
+Jak długo powiązany plik cookie pozostaje ważny, w sekundach. Domyślnie `600`. Chrome wymienia plik cookie mniej więcej dwie minuty przed jego wygaśnięciem. Ta wartość to również najdłuższy czas, przez jaki działa skopiowany powiązany plik cookie. Minimum to `300`: krótsze wartości sprawiają, że Chrome podpisuje niemal każde żądanie i wyczerpuje swój limit podpisów.
+
+`schema` <span className="opacity-70">`object`</span>
+
+Zmienia nazwę pola sesji dodawanego przez wtyczkę. Zobacz [Schemat](#schema).
+
+## Schemat \[#schema]
+
+Wtyczka dodaje jedno pole do tabeli `session`:
+
+<DatabaseTable
+  fields={[
+  {
+  name: "dbscPublicKey",
+  type: "string",
+  description: "Klucz publiczny urządzenia w formacie JSON Web Key. Ustawiany, gdy przeglądarka zarejestruje klucz; sesja z kluczem wymaga swojego powiązanego pliku cookie.",
+  isOptional: true,
+  },
+  ]}
+/>
