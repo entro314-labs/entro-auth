@@ -1,0 +1,81 @@
+---
+title: Strony statyczne bez żądań o sesję
+description: Nie pozwól, by anonimowi odwiedzający publiczne i prerenderowane strony odpytywali serwer uwierzytelniania.
+---
+
+## Problem \[#the-problem]
+
+Publiczna strona, która pokazuje „Zaloguj się” albo awatar użytkownika, musi ustalić, kto ją ogląda. Strona, która jest taka sama dla wszystkich (prerenderowana albo zapisana w cache na edge), nie może zapytać po stronie serwera, więc jej nagłówek wywołuje `/get-session` z przeglądarki: jedno żądanie do serwera uwierzytelniania na każdego odwiedzającego, w tym na każdego, kto nigdy się nie zalogował, i na każdego crawlera, który uruchamia skrypty. Plik cookie sesji ma flagę `HttpOnly`, więc skrypt strony nie może najpierw sprawdzić, czy istnieje.
+
+## Kiedy tego użyć \[#when-to-use-it]
+
+* Strona marketingowa, dokumentacja albo duża statyczna część publiczna obok aplikacji dla zalogowanych.
+* Strony renderowane przy każdym żądaniu, których funkcja pomocnicza na serwerze powinna pomijać serwer uwierzytelniania dla żądań bez pliku cookie sesji.
+
+## W przeglądarce: session hint \[#in-the-browser-the-session-hint]
+
+[Wtyczka Session Hint](/docs/plugins/session-hint) trzyma obok pliku cookie sesji drugi plik cookie, czytelny dla skryptów. Mówi on tylko tyle, że ta przeglądarka dostała sesję.
+
+<Steps>
+  <Step>
+    ### Dodaj obie wtyczki \[#add-both-plugins]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { sessionHint } from "@entro314labs/entro-auth/plugins";
+
+    export const auth = entroAuth({
+      plugins: [sessionHint()],
+    });
+    ```
+
+    ```ts title="auth-client.ts"
+    import { createAuthClient } from "@entro314labs/entro-auth/client";
+    import { sessionHintClient } from "@entro314labs/entro-auth/client/plugins";
+
+    export const authClient = createAuthClient({
+      plugins: [sessionHintClient()],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Podłączaj odczyt sesji tylko wtedy, gdy jest hint \[#mount-the-session-reader-only-when-the-hint-is-there]
+
+    Trzymaj każde wywołanie `useSession` poza drzewem, dopóki `authClient.hasSessionHint()` nie zwróci true. Strona wtyczki pokazuje wariant z komponentem (`SignedIn`) i wariant z providerem dla nagłówka, który czyta hook w kilku miejscach: zobacz [Użycie](/docs/plugins/session-hint#usage).
+  </Step>
+</Steps>
+
+Odwiedzający bez hintu nie wysyła żadnego żądania do serwera uwierzytelniania. Odwiedzający z nieaktualnym hintem (sesja wygasła albo została zakończona gdzie indziej) wysyła jedno żądanie, dostaje odpowiedź bez sesji, a hint zostaje usunięty.
+
+## Na serwerze: bez pliku cookie nie ma wywołania \[#on-the-server-no-cookie-no-call]
+
+Strona lub trasa renderowana przy każdym żądaniu może zrobić to samo z samym plikiem cookie sesji. `getSessionCookie` odczytuje plik cookie po nazwie, z prefiksem `__Secure-` lub bez niego, i go nie weryfikuje:
+
+```ts title="session.ts"
+import { getSessionCookie } from "@entro314labs/entro-auth/cookies";
+import { auth } from "./auth";
+
+export async function getViewer(request: Request) {
+  if (!getSessionCookie(request)) return null; // nobody: the auth server is not asked
+  return auth.api.getSession({ headers: request.headers });
+}
+```
+
+Trasy wywoływane z harmonogramu i anonimowe wyświetlenia stron nie wysyłają pliku cookie sesji, więc nic nie kosztują. `getSessionCookie` nie czyta twojej konfiguracji: jeśli prefiks lub nazwa pliku cookie są inne niż domyślne, przekaż je do tej funkcji.
+
+Dla zalogowanych osób [`session.cookieCache`](/docs/concepts/session-management#cookie-cache) odczytuje sesję przez kilka minut z podpisanego pliku cookie zamiast z bazy danych.
+
+## Pułapki \[#pitfalls]
+
+* **Hint decyduje o tym, czy pytać, a nigdy o tym, kto jest zalogowany.** Każdy może ustawić ten plik cookie. Nigdy nie uzależniaj od niego dostępu do treści.
+* **Nie traktuj braku hintu jako „wylogowany” na stronie, którą serwer już zabezpieczył.** Jeśli proxy weryfikujące sesję przekierowuje zalogowanych ze strony logowania do panelu, a panel odsyła z powrotem odwiedzających bez hintu, przeglądarka z plikiem cookie sesji, ale bez hintu, odbija się między nimi. W obszarze serwowanym tylko zalogowanym przeglądarkom odczytuj sesję bezpośrednio.
+* **Nie opakowuj strony w odczyt sesji tylko wtedy, gdy jest hint.** Hint jest odczytywany po hydratacji, więc warunkowe opakowanie dzieci ponownie montuje całą stronę. Trzymaj odczyt sesji obok dzieci, tak jak robi to provider na stronie wtyczki.
+* **W Next.js odczytaj `headers()` przed utworzeniem leniwie budowanej instancji auth.** `getAuth().api.getSession({ headers: await headers() })` najpierw tworzy instancję, a `next build` może wtedy prerenderować stronę i zakończyć się błędem z powodu brakujących ustawień. Zobacz uwagę w sekcji [Next.js](/docs/integrations/next).
+* **Route handler odpowiada 401, a nie przekierowaniem.** `fetch`, który zostanie przekierowany, dostaje stronę logowania z kodem 200.
+
+## Dokumentacja referencyjna \[#reference]
+
+* [Session Hint](/docs/plugins/session-hint)
+* [Cookie Cache](/docs/concepts/session-management#cookie-cache)
+* [Optymalizacja wydajności](/docs/guides/optimizing-for-performance)

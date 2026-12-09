@@ -1,0 +1,107 @@
+---
+title: Rejestracja zaczynająca się od kodu z e-maila
+description: Konto zaczyna się od potwierdzenia adresu kodem jednorazowym; hasło można dodać później.
+---
+
+## Problem \[#the-problem]
+
+Przy otwartej rejestracji z hasłem konto może istnieć pod adresem, którego właściciel nigdy nie potwierdził. Aplikacja, która chce, by każde konto zaczynało się od potwierdzonego adresu, a mimo to pozwala później używać hasła, łączy [wtyczkę Email OTP](/docs/plugins/email-otp) z logowaniem hasłem przy zamkniętej rejestracji.
+
+## Kiedy tego użyć \[#when-to-use-it]
+
+* Rejestracja ma być bez hasła, a hasła opcjonalne.
+* Konta przeniesione od innego dostawcy bez hasła mają móc się zalogować i je ustawić.
+* Rejestracja jest tylko na zaproszenie, w połączeniu z [wtyczką Waitlist](/docs/plugins/waitlist).
+
+## Konfiguracja \[#setup]
+
+<Steps>
+  <Step>
+    ### Skonfiguruj serwer \[#configure-the-server]
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { emailOTP } from "@entro314labs/entro-auth/plugins";
+
+    export const auth = entroAuth({
+      emailAndPassword: {
+        enabled: true,
+        disableSignUp: true, // [!code highlight]
+      },
+      plugins: [
+        emailOTP({
+          async sendVerificationOTP({ email, otp, type }) {
+            // send the code with your mail provider
+          },
+        }),
+      ],
+    });
+    ```
+
+    `/sign-up/email` jest odrzucane. Konto powstaje przy logowaniu kodem.
+  </Step>
+
+  <Step>
+    ### Logowanie i rejestracja kodem \[#sign-in-and-sign-up-with-a-code]
+
+    ```ts
+    await authClient.emailOtp.sendVerificationOtp({ email, type: "sign-in" });
+    // the person types the code
+    await authClient.signIn.emailOtp({ email, otp });
+    ```
+
+    Pierwsze udane logowanie dla danego adresu tworzy konto.
+  </Step>
+
+  <Step>
+    ### Ustaw hasło później \[#set-a-password-later]
+
+    Ustawienie pierwszego hasła i resetowanie zapomnianego to te same dwa wywołania, więc jeden ekran obsługuje oba przypadki:
+
+    ```ts
+    await authClient.emailOtp.requestPasswordReset({ email });
+    // the person types the code and a password
+    await authClient.emailOtp.resetPassword({ email, otp, password });
+    ```
+
+    Dla konta, które nigdy nie miało hasła, tworzy to jego poświadczenie hasła. Od tej chwili można logować się na oba sposoby.
+  </Step>
+</Steps>
+
+## Tylko na zaproszenie \[#invitation-only]
+
+Z [wtyczką Waitlist](/docs/plugins/waitlist) konto mogą utworzyć tylko zaproszone adresy, kodem lub w inny sposób. Kod logowania jest nadal wysyłany na adres bez zaproszenia; odmowa następuje dopiero przy użyciu kodu. Aby nie wysyłać żadnego, ustaw `emailOTP({ disableSignUp: true })` i pozwól zaproszonym osobom tworzyć konto w inny sposób, na przykład przez `/sign-up/email` z otwartą rejestracją z hasłem. Ten wariant nie zaczyna się już od kodu: konto startuje z hasłem, a z adresem wiąże je zaproszenie. Zobacz [Co jest odrzucane](/docs/plugins/waitlist#what-is-refused).
+
+## Chroń endpointy kodów \[#protect-the-code-endpoints]
+
+[Wtyczka Captcha](/docs/plugins/captcha) domyślnie chroni rejestrację z hasłem, logowanie hasłem i resetowanie hasła, ale żadnego z endpointów kodów. Wymień je w `endpoints`, co zastępuje wartości domyślne:
+
+```ts title="auth.ts"
+import { captcha } from "@entro314labs/entro-auth/plugins";
+
+captcha({
+  provider: "cloudflare-turnstile",
+  secretKey: process.env.TURNSTILE_SECRET_KEY!,
+  endpoints: [
+    "/email-otp/send-verification-otp",
+    "/email-otp/request-password-reset",
+    "/sign-in/email", // keep it if people sign in with a password
+  ],
+});
+```
+
+Endpoint, który nadal odpowiada pod starszą nazwą, jest chroniony także pod tą nazwą: `/email-otp/request-password-reset` obejmuje też `/forget-password/email-otp`.
+
+## Pułapki \[#pitfalls]
+
+* **Zanim wybierzesz ten przepływ, zdecyduj, kto może się rejestrować.** Logowanie kodem tworzy konto dla dowolnego adresu, chyba że zatrzyma go lista oczekujących (waitlist) albo we wtyczce ustawiono `disableSignUp`. Jeśli poprzedni dostawca ograniczał rejestrację, przenieś to ograniczenie.
+* **Hasło ustawione przed potwierdzeniem adresu nie przetrwa.** Jeśli rejestracja z hasłem pozostaje otwarta, ktoś może utworzyć konto pod cudzym adresem. Gdy właściciel adresu zaloguje się kodem, hasło i sesje sprzed potwierdzenia zostają usunięte. Zamknięcie rejestracji z hasłem eliminuje ten przypadek.
+* **Prawdziwej captchy nie rozwiąże zautomatyzowana przeglądarka.** Produkcyjne sprawdzenie formularza logowania z captchą musi wykonać człowiek.
+* **[Wtyczka i18n](/docs/plugins/i18n) tłumaczy tylko własne kody błędów biblioteki.** Kod, który twoja aplikacja zgłasza z hooka, na przykład dla zamkniętego przez nią konta, dociera do klienta w brzmieniu, z jakim został zgłoszony. Tłumacz go w swoich formularzach na podstawie kodu.
+
+## Dokumentacja referencyjna \[#reference]
+
+* [Email OTP](/docs/plugins/email-otp), w tym [Najpierw kod, hasło później](/docs/plugins/email-otp#a-code-first-a-password-later)
+* [Waitlist](/docs/plugins/waitlist)
+* [Captcha](/docs/plugins/captcha)
+* [Opcja `emailAndPassword`](/docs/reference/options#emailandpassword)

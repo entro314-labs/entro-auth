@@ -1,0 +1,12 @@
+{
+  "title": "Μοτίβα για την παραγωγή",
+  "pagesIndex": "index",
+  "pages": [
+    "verify-tokens-in-other-services",
+    "shared-sign-in-across-apps",
+    "code-first-sign-up",
+    "static-pages-without-session-requests",
+    "cloudflare-workers",
+    "..."
+  ]
+}

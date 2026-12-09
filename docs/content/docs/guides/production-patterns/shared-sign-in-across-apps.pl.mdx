@@ -1,0 +1,89 @@
+---
+title: Wspólne logowanie w wielu aplikacjach
+description: Jedna sesja dla kilku subdomen albo dla drugiej aplikacji, która dociera do logowania przez rewrite.
+---
+
+## Problem \[#the-problem]
+
+Pliki cookie sesji są domyślnie przypisane tylko do hosta: plik cookie ustawiony przez `app.example.com` nie jest wysyłany do `admin.example.com`. Gdy kilka aplikacji ma współdzielić jedno logowanie, plik cookie musi obejmować je wszystkie albo każda aplikacja musi docierać do serwera uwierzytelniania ze swojego własnego originu.
+
+## Kiedy tego użyć \[#when-to-use-it]
+
+* **Subdomeny jednej domeny**, na przykład jedna subdomena na organizację albo osobny host panelu administracyjnego: współdziel plik cookie w domenie nadrzędnej.
+* **Aplikacja na innym hoście** albo taka, która nie powinna przechowywać sekretu uwierzytelniania ani połączenia z bazą danych: przepisz (rewrite) jej `/api/auth/*` do aplikacji, która obsługuje logowanie.
+
+## Subdomeny jednej domeny \[#subdomains-of-one-domain]
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  baseURL: "https://app.example.com",
+  advanced: {
+    crossSubDomainCookies: {
+      enabled: true,
+      domain: "example.com", // [!code highlight]
+    },
+  },
+  trustedOrigins: ["https://*.example.com"], // [!code highlight]
+});
+```
+
+* Ustaw `domain` na domenę nadrzędną. Bez tego domeną pliku cookie jest host z `baseURL` (tutaj `app.example.com`), który nie obejmuje sąsiednich subdomen.
+* `https://*.example.com` ufa każdej subdomenie HTTPS i odrzuca te same hosty przez `http://`. Zobacz [Originy z wildcardami](/docs/reference/security#wildcard-origins).
+* Każda subdomena dostaje plik cookie sesji. Hosty, na których działa kod, nad którym nie masz kontroli, trzymaj w innej domenie, jak mówi [ostrzeżenie o plikach cookie](/docs/concepts/cookies#cross-subdomain-cookies).
+* Plik cookie [session hint](/docs/plugins/session-hint) przejmuje domenę pliku cookie sesji, więc jest współdzielony w ten sam sposób.
+
+## Druga aplikacja przez rewrite \[#a-second-application-through-a-rewrite]
+
+Druga aplikacja przekazuje `/api/auth/*` do aplikacji, która obsługuje logowanie, więc przeglądarka rozmawia zawsze tylko z własnym originem:
+
+```json title="vercel.json"
+{
+  "rewrites": [
+    {
+      "source": "/api/auth/:path*",
+      "destination": "https://app.example.com/api/auth/:path*"
+    }
+  ]
+}
+```
+
+Aplikacja obsługująca logowanie dodaje drugą aplikację do zaufanych originów:
+
+```ts title="auth.ts (sign-in application)"
+export const auth = entroAuth({
+  baseURL: "https://app.example.com",
+  trustedOrigins: ["https://console.example.net"],
+});
+```
+
+* Plik cookie sesji jest ustawiany tylko dla hosta drugiej aplikacji, z nazwą `__Secure-` przy HTTPS. Pliki cookie są domyślnie przypisane tylko do hosta, więc ta sesja należy do drugiego hosta i nie jest współdzielona z hostem aplikacji obsługującej logowanie.
+* Druga aplikacja nie potrzebuje sekretu uwierzytelniania ani połączenia z bazą danych. Jej klient używa własnego originu, a jej serwer odczytuje sesję, wywołując `get-session` z plikami cookie żądania, tak jak robi to [przykład middleware dla Next.js](/docs/integrations/next):
+
+```ts
+export async function getSession(request: Request) {
+  const response = await fetch("https://app.example.com/api/auth/get-session", {
+    headers: { cookie: request.headers.get("cookie") ?? "" },
+  });
+  if (!response.ok) throw new Error(`get-session answered ${response.status}`);
+  return response.json(); // null when nobody is signed in
+}
+```
+
+Linki i callbacki, które buduje aplikacja obsługująca logowanie, takie jak callback dostawcy społecznościowego czy link weryfikacyjny, używają jej własnego `baseURL`: statyczny `baseURL` ma pierwszeństwo przed przekazanymi nagłówkami. Jeśli te przepływy mają kończyć się na drugim hoście, najpierw przeczytaj [Dynamiczny base URL](/docs/guides/dynamic-base-url) i [Zaufane nagłówki proxy](/docs/reference/security#trusted-proxy-headers).
+
+Rewrite to także sposób na obejście ochrony przed śledzeniem w Safari, gdy serwer uwierzytelniania działa w innej witrynie. Zobacz [Safari, ITP i konfiguracje między domenami](/docs/concepts/cookies#safari-itp-and-cross-domain-setups).
+
+## Pułapki \[#pitfalls]
+
+* **`localhost` nie może współdzielić pliku cookie ze swoimi subdomenami.** Przeglądarki ograniczają `Domain=localhost` do jednego hosta. Do testów lokalnych nadaje się nazwa wieloznaczna wskazująca na `127.0.0.1`, na przykład `lvh.me`, z dwoma zastrzeżeniami: Next.js blokuje swoje zasoby deweloperskie na hoście, o którym nie wie (`allowedDevOrigins`), a zwykły HTTP pod taką nazwą nie jest bezpiecznym kontekstem, więc w przeglądarce brakuje `crypto.randomUUID`.
+* **Testuj `trustedOrigins` z plikiem cookie sesji.** Origin żądania bez plików cookie nie zawsze jest sprawdzany: POST z dowolnego originu bez sesji może dotrzeć do endpointu i dostać odpowiedź zależną od samej treści. Z plikiem cookie sesji obcy origin zostaje odrzucony z `INVALID_ORIGIN`. Próba bez pliku cookie niczego nie dowodzi o liście. Zobacz [Ochrona przed CSRF](/docs/reference/security#csrf-protection).
+* **Przy `NODE_ENV=test` sprawdzanie originu jest wyłączone.** Testy twoich `trustedOrigins` przechodzą niezależnie od zawartości listy, chyba że budowana w nich konfiguracja ustawia `advanced.disableOriginCheck: false`. Zobacz [`disableOriginCheck`](/docs/reference/security#disableorigincheck).
+* **Nie zostawiaj originów `http://localhost` na liście produkcyjnej.**
+
+## Dokumentacja referencyjna \[#reference]
+
+* [Pliki cookie](/docs/concepts/cookies): prefiksy, pliki cookie między subdomenami, bezpieczne pliki cookie
+* [Zaufane originy](/docs/reference/security#trusted-origins)
+* [Opcja `trustedOrigins`](/docs/reference/options#trustedorigins)

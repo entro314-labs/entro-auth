@@ -1,0 +1,89 @@
+---
+title: Κοινή σύνδεση σε πολλές εφαρμογές
+description: Μία συνεδρία για πολλούς υποτομείς ή για μια δεύτερη εφαρμογή που φτάνει στη σύνδεση μέσω rewrite.
+---
+
+## Το πρόβλημα \[#the-problem]
+
+Τα cookies συνεδρίας είναι από προεπιλογή host-only: ένα cookie που ορίζει το `app.example.com` δεν αποστέλλεται στο `admin.example.com`. Όταν πολλές εφαρμογές πρέπει να μοιράζονται μία σύνδεση, είτε το cookie πρέπει να τις καλύπτει όλες είτε κάθε εφαρμογή πρέπει να φτάνει στον διακομιστή auth από το δικό της origin.
+
+## Πότε να το χρησιμοποιήσετε \[#when-to-use-it]
+
+* **Υποτομείς ενός domain**, για παράδειγμα ένας υποτομέας ανά οργανισμό ή ένας ξεχωριστός host διαχείρισης: μοιραστείτε το cookie σε όλο το γονικό domain.
+* **Μια εφαρμογή σε άλλον host**, ή μια εφαρμογή που δεν πρέπει να κρατά το μυστικό του auth ή σύνδεση με τη βάση δεδομένων: κάντε rewrite το `/api/auth/*` της προς την εφαρμογή που εξυπηρετεί τη σύνδεση.
+
+## Υποτομείς ενός domain \[#subdomains-of-one-domain]
+
+```ts title="auth.ts"
+import { entroAuth } from "@entro314labs/entro-auth";
+
+export const auth = entroAuth({
+  baseURL: "https://app.example.com",
+  advanced: {
+    crossSubDomainCookies: {
+      enabled: true,
+      domain: "example.com", // [!code highlight]
+    },
+  },
+  trustedOrigins: ["https://*.example.com"], // [!code highlight]
+});
+```
+
+* Ορίστε το `domain` στο γονικό domain. Χωρίς αυτό, το domain του cookie είναι ο host του `baseURL` (εδώ `app.example.com`), που δεν φτάνει στους αδελφούς υποτομείς.
+* Το `https://*.example.com` εμπιστεύεται κάθε υποτομέα μέσω HTTPS και απορρίπτει τους ίδιους hosts μέσω `http://`. Δείτε την ενότητα [Origins με wildcard](/docs/reference/security#wildcard-origins).
+* Κάθε υποτομέας λαμβάνει το cookie της συνεδρίας. Κρατήστε τους hosts που εκτελούν κώδικα που δεν ελέγχετε σε άλλο domain, όπως λέει η [προειδοποίηση για τα cookies](/docs/concepts/cookies#cross-subdomain-cookies).
+* Το cookie του [session hint](/docs/plugins/session-hint) παίρνει το domain του cookie της συνεδρίας, οπότε μοιράζεται με τον ίδιο τρόπο.
+
+## Μια δεύτερη εφαρμογή μέσω rewrite \[#a-second-application-through-a-rewrite]
+
+Η δεύτερη εφαρμογή στέλνει το `/api/auth/*` στην εφαρμογή που εξυπηρετεί τη σύνδεση, οπότε ο browser μιλά πάντα μόνο με το δικό της origin:
+
+```json title="vercel.json"
+{
+  "rewrites": [
+    {
+      "source": "/api/auth/:path*",
+      "destination": "https://app.example.com/api/auth/:path*"
+    }
+  ]
+}
+```
+
+Η εφαρμογή σύνδεσης δηλώνει τη δεύτερη ως αξιόπιστο origin (trusted origin):
+
+```ts title="auth.ts (sign-in application)"
+export const auth = entroAuth({
+  baseURL: "https://app.example.com",
+  trustedOrigins: ["https://console.example.net"],
+});
+```
+
+* Το cookie της συνεδρίας ορίζεται host-only για τον host της δεύτερης εφαρμογής, με το όνομα `__Secure-` σε HTTPS. Τα cookies είναι host-only από προεπιλογή, οπότε αυτή η συνεδρία ανήκει στον δεύτερο host και δεν μοιράζεται με τον host της εφαρμογής σύνδεσης.
+* Η δεύτερη εφαρμογή δεν χρειάζεται μυστικό auth ούτε σύνδεση με τη βάση δεδομένων. Ο client της χρησιμοποιεί το δικό της origin, και ο διακομιστής της διαβάζει τη συνεδρία καλώντας το `get-session` με τα cookies του αιτήματος, όπως κάνει το [παράδειγμα middleware για το Next.js](/docs/integrations/next):
+
+```ts
+export async function getSession(request: Request) {
+  const response = await fetch("https://app.example.com/api/auth/get-session", {
+    headers: { cookie: request.headers.get("cookie") ?? "" },
+  });
+  if (!response.ok) throw new Error(`get-session answered ${response.status}`);
+  return response.json(); // null when nobody is signed in
+}
+```
+
+Τα links και τα callbacks που δημιουργεί η εφαρμογή σύνδεσης, όπως το callback ενός παρόχου κοινωνικών δικτύων ή ένα link επαλήθευσης, χρησιμοποιούν το δικό της `baseURL`: ένα στατικό `baseURL` έχει προτεραιότητα έναντι των προωθημένων κεφαλίδων. Αν αυτές οι ροές πρέπει να καταλήγουν στον δεύτερο host, διαβάστε πρώτα τα [Δυναμικό base URL](/docs/guides/dynamic-base-url) και [Headers αξιόπιστων proxies](/docs/reference/security#trusted-proxy-headers).
+
+Ένα rewrite είναι επίσης ο τρόπος να παρακάμψετε την αποτροπή παρακολούθησης (tracking prevention) του Safari όταν ο διακομιστής auth βρίσκεται σε άλλο site. Δείτε την ενότητα [Safari, ITP και ρυθμίσεις με διαφορετικά domains](/docs/concepts/cookies#safari-itp-and-cross-domain-setups).
+
+## Παγίδες \[#pitfalls]
+
+* **Το `localhost` δεν μπορεί να μοιραστεί cookie με τους υποτομείς του.** Οι browsers περιορίζουν το `Domain=localhost` σε αυτόν τον έναν host. Ένα όνομα wildcard που επιλύεται στο `127.0.0.1`, όπως το `lvh.me`, λειτουργεί για τοπικές δοκιμές, με δύο παγίδες: το Next.js μπλοκάρει τους πόρους ανάπτυξης σε host για τον οποίο δεν έχει ενημερωθεί (`allowedDevOrigins`), και το απλό HTTP σε ένα τέτοιο όνομα δεν είναι ασφαλές περιβάλλον (secure context), οπότε το `crypto.randomUUID` λείπει στον browser.
+* **Δοκιμάστε τα `trustedOrigins` με cookie συνεδρίας.** Το origin ενός αιτήματος χωρίς cookies δεν ελέγχεται πάντα: ένα POST από οποιοδήποτε origin χωρίς συνεδρία μπορεί να φτάσει σε ένα endpoint και να απαντηθεί ανάλογα με το περιεχόμενό του. Με cookie συνεδρίας, ένα ξένο origin απορρίπτεται με `INVALID_ORIGIN`. Μια δοκιμή που δεν στέλνει cookie δεν αποδεικνύει τίποτα για τη λίστα. Δείτε την ενότητα [Προστασία από CSRF](/docs/reference/security#csrf-protection).
+* **Ο έλεγχος origin είναι απενεργοποιημένος όταν ισχύει `NODE_ENV=test`.** Οι δοκιμές των δικών σας `trustedOrigins` περνούν ό,τι κι αν λέει η λίστα, εκτός αν η διαμόρφωση που δημιουργούν ορίζει `advanced.disableOriginCheck: false`. Δείτε το [`disableOriginCheck`](/docs/reference/security#disableorigincheck).
+* **Μην αφήνετε origins `http://localhost` σε λίστα παραγωγής (production).**
+
+## Αναφορά \[#reference]
+
+* [Cookies](/docs/concepts/cookies): προθέματα, cookies μεταξύ υποτομέων, ασφαλή cookies
+* [Αξιόπιστα origins](/docs/reference/security#trusted-origins)
+* [Επιλογή `trustedOrigins`](/docs/reference/options#trustedorigins)
