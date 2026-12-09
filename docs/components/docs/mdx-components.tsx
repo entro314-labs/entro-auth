@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { CodeLang } from "@/components/docs/highlight";
 import { Code } from "@/components/docs/highlight";
 import { Badge } from "@/components/iris/badge/badge";
 import { Button } from "@/components/iris/button/button";
@@ -91,7 +92,7 @@ function fieldToDBField(field: Field): DBFieldAttribute {
 const flushCode =
 	"[&_figure]:my-0 [&_figure]:rounded-[0px] [&_figure]:border-0";
 
-function SchemaCode({ code, lang }: { code: string; lang: string }) {
+function SchemaCode({ code, lang }: { code: string; lang: CodeLang }) {
 	return (
 		<div className={flushCode}>
 			<Code code={code} lang={lang} />

@@ -3,6 +3,7 @@ import type { InferPageType } from "fumadocs-core/source";
 import { llms } from "fumadocs-core/source";
 import type { ApiMethodOptions } from "./api-method";
 import { generateApiMethodExamples, parseApiMethod } from "./api-method";
+import { readBuildOutput } from "./build-output";
 import type { DocsVersion } from "./docs-versions";
 import { getVersionById, latestVersion } from "./docs-versions";
 import type { Lang } from "./i18n";
@@ -72,23 +73,27 @@ export function apiMethodMarkdown(
 /**
  * A docs page as Markdown for assistants: title, canonical URL, description and content, with links kept in the
  * page's version and language. A page shown in English under another language says so first.
+ *
+ * The deployed Worker reads the copy the build saved for the page's `.md` URL (lib/build-output.ts). The URL is the
+ * whole key because the docs have one version.
  */
 export async function getLLMText(
 	docPage: InferPageType<typeof source>,
-	version?: DocsVersion,
+	version: DocsVersion,
 ): Promise<string> {
+	const saved = await readBuildOutput(getMarkdownPageUrl(docPage.url));
+	if (saved) return saved.text();
+
 	// The page must come from getPage() with `llmPageProps` (components/llm-page-props.ts), so <APIMethod> renders its Markdown form.
 	const renderedContent = await docPage.data.getText("processed");
 	const lang = pageLang(docPage);
-	const processedContent = version
-		? scopeMarkdownLinks(renderedContent, version, lang)
-		: renderedContent;
+	const processedContent = scopeMarkdownLinks(renderedContent, version, lang);
 	const fallbackNote = isFallbackPage(docPage.path, lang)
 		? `> This page is not translated into ${languageInfo[lang].name} yet; the English text follows. English page: ${new URL(splitLangPath(docPage.url).path, productionUrl)}\n\n`
 		: "";
 
 	const versionNote =
-		version && version.id !== "latest"
+		version.id !== "latest"
 			? `> You are reading Entro Auth documentation for \`${version.label}\`. This is not the current stable release. APIs may differ from the latest stable version.\n\n`
 			: "";
 
