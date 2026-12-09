@@ -1,0 +1,590 @@
+---
+icon: pluginsCIBA
+sidebarTitle: "CIBA"
+title: Client-Initiated Backchannel Authentication (CIBA)
+description: Pozwól klientowi poprosić znanego użytkownika o zatwierdzenie dostępu na jego własnym urządzeniu, bez przekierowania z klienta.
+---
+
+`OAuth2` `OIDC`
+
+[Client-Initiated Backchannel Authentication](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html) (CIBA) to przepływ OpenID Connect do **rozdzielonego uwierzytelniania** (decoupled authentication): klient, który chce otrzymać tokeny, nie jest miejscem, w którym użytkownik się loguje. Klient wskazuje użytkownika, twój serwer wysyła temu użytkownikowi link, użytkownik zatwierdza żądanie na własnym telefonie lub laptopie, a klient odbiera potem tokeny. Klient nigdy nie przekierowuje użytkownika i nigdy nie widzi jego danych uwierzytelniających.
+
+Używaj go, gdy klient wie już, w czyim imieniu działa, ale nie może pokazać tej osobie przeglądarki:
+
+* Agent AI lub zadanie backendowe, które potrzebuje zgody osoby, zanim zacznie działać w jej imieniu.
+* Narzędzie call center lub wsparcia, w którym operator rozpoczyna logowanie, a klient zatwierdza je na swoim telefonie.
+* Kiosk lub terminal, który nigdy nie powinien zbierać danych uwierzytelniających użytkownika.
+
+Jeśli klient może pokazać kod lub kod QR osobie, która przed nim stoi, użyj zamiast tego [grantu autoryzacji urządzenia (device authorization grant)](./device-authorization).
+
+Wtyczka rozszerza [`@entro314labs/entro-auth-oauth-provider`](./oauth-provider) i wymaga `oauthProvider()` oraz `jwt()`. Obsługuje tryby dostarczania CIBA poll i ping.
+
+## Jak działa przepływ \[#how-the-flow-works]
+
+1. **Klient** wywołuje `POST /oauth2/bc-authorize` ze swoimi danymi uwierzytelniającymi, zakresami (scopes), o które prosi, oraz `login_hint` wskazującym użytkownika. Otrzymuje `auth_req_id` i `interval` odpytywania.
+2. Twój **serwer** dociera do użytkownika przez twój callback `sendNotification`, e-mailem lub powiadomieniem push, z linkiem do dostawcy.
+3. **Użytkownik** otwiera link, w razie potrzeby się loguje, a potem zatwierdza lub odrzuca żądanie na twojej stronie zgody. Trafia na twoją `resultPage`.
+4. **Klient** odpytuje `POST /oauth2/token`, podając `auth_req_id`. Dopóki użytkownik nie zdecyduje, otrzymuje `authorization_pending`, a potem tokeny albo `access_denied`. Klient zarejestrowany w trybie ping dostaje też wywołanie zwrotne, gdy użytkownik zdecyduje, więc zamiast odpytywać, może na nie czekać.
+
+## Instalacja \[#installation]
+
+<Steps>
+  <Step>
+    ### Zainstaluj wtyczkę \[#install-the-plugin]
+
+    ```package-install
+    @entro314labs/entro-auth-ciba
+    ```
+  </Step>
+
+  <Step>
+    ### Dodaj wtyczkę do serwera \[#add-the-plugin-to-the-server]
+
+    Dodaj `ciba()` po `oauthProvider()` i `jwt()`. `sendNotification` wysyła użytkownikowi link, a `resultPage` to strona, na którą trafia po podjęciu decyzji. Wyłącz trasę `/token` wtyczki JWT i jej nagłówek `set-auth-jwt`, jak opisuje [tryb OAuth Provider](/docs/plugins/jwt#oauth-provider-mode).
+
+    ```ts title="auth.ts"
+    import { entroAuth } from "@entro314labs/entro-auth";
+    import { jwt } from "@entro314labs/entro-auth/plugins";
+    import { oauthProvider } from "@entro314labs/entro-auth-oauth-provider";
+    import { ciba } from "@entro314labs/entro-auth-ciba"; // [!code highlight]
+
+    export const auth = entroAuth({
+      disabledPaths: ["/token"],
+      plugins: [
+        jwt({ disableSettingJwtHeader: true }),
+        oauthProvider({
+          loginPage: "/login",
+          consentPage: "/consent",
+          scopes: ["openid", "profile", "email"],
+        }),
+        ciba({ // [!code highlight]
+          resultPage: "/ciba", // [!code highlight]
+          sendNotification: async ({ user, clientName, bindingMessage, url }) => { // [!code highlight]
+            if (!url) return; // absent only with approvalPage: false // [!code highlight]
+            await sendEmail({ // [!code highlight]
+              to: user.email, // [!code highlight]
+              subject: `${clientName ?? "An application"} wants to act for you`, // [!code highlight]
+              text: `${bindingMessage ?? ""}\nReview the request: ${url}`, // [!code highlight]
+            }); // [!code highlight]
+          }, // [!code highlight]
+        }), // [!code highlight]
+      ],
+    });
+    ```
+  </Step>
+
+  <Step>
+    ### Przeprowadź migrację bazy danych \[#migrate-the-database]
+
+    Wtyczka dodaje model `cibaRequest`. Uruchom `npx @entro314labs/entro-auth-cli@latest migrate` z wbudowanym adapterem Kysely albo uruchom `npx @entro314labs/entro-auth-cli@latest generate` i zastosuj schemat za pomocą swojego ORM-a.
+  </Step>
+
+  <Step>
+    ### Pokaż komunikat wiążący na stronie zgody \[#show-the-binding-message-on-your-consent-page]
+
+    Link otwiera twoją istniejącą `consentPage`. W przypadku żądania CIBA jej query zawiera `ciba_request_id`, `client_id` i `scope`. Zawiera też to, co klient wysłał z `binding_message`, `acr_values` i `authorization_details`. Pokaż komunikat wiążący (binding message) jako zwykły tekst obok klienta i zakresów, aby użytkownik mógł sprawdzić, czy zgadza się z tym, co wyświetla klient.
+
+    ```ts title="consent-page.ts"
+    const params = new URLSearchParams(location.search);
+    const bindingMessage = params.get("binding_message"); // only for CIBA requests
+    // A JSON array, only when you configure authorizationDetailsTypes.
+    const authorizationDetails = params.get("authorization_details");
+    ```
+
+    Szczegóły autoryzacji (authorization details) wybrał klient. Renderuj je jako tekst, nigdy jako HTML.
+
+    Zaakceptuj lub odrzuć żądanie za pomocą `oauth2.consent`, tak jak już to robisz w przypadku żądań autoryzacji.
+  </Step>
+
+  <Step>
+    ### Zbuduj stronę wyniku \[#build-the-result-page]
+
+    Po podjęciu decyzji użytkownik trafia na `resultPage` z `status=approved` lub `status=denied`. Gdy link jest nieprawidłowy, wygasł, został już użyty lub dotyczy innego konta, trafia tam zamiast tego z `error` i `error_description`. Poinformuj go, że może wrócić do aplikacji, która wysłała prośbę.
+  </Step>
+</Steps>
+
+## Zarejestruj klienta \[#register-a-client]
+
+Klient CIBA jest rejestrowany dla typu grantu CIBA i deklaruje swój `backchannel_token_delivery_mode` (CIBA §4), a w trybie ping także `backchannel_client_notification_endpoint`. Rejestracja dynamiczna i dokumenty Client ID Metadata Document przyjmują oba jako pola najwyższego poziomu, a klienty tworzone przez administratora umieszczają je w `metadata`. Rejestracja odrzuca z błędem `invalid_client_metadata` tryb, którego nie ma w `deliveryModes`, oraz endpoint ping, który nie jest bezwzględnym adresem `https` na publicznym hoście. Rejestracja sprawdza nazwę hosta w takiej postaci, w jakiej ją zapisano. Serwer sprawdza endpoint ponownie i rozwiązuje jego host przed każdym pingiem. Zobacz [Tryb ping](#ping-mode).
+
+```ts title="register-client.ts"
+import { CIBA_GRANT_TYPE } from "@entro314labs/entro-auth-ciba";
+
+const client = await auth.api.adminCreateOAuthClient({
+  headers, // an authenticated admin session
+  body: {
+    client_name: "Support Agent",
+    grant_types: [CIBA_GRANT_TYPE], // "urn:openid:params:grant-type:ciba"
+    metadata: { backchannel_token_delivery_mode: "poll" },
+  },
+});
+// Store client.client_id and client.client_secret for the agent.
+```
+
+Klient musi uwierzytelnić się zarówno w `/oauth2/bc-authorize`, jak i w `/oauth2/token` (CIBA §7.1), więc klienty zarejestrowane z `token_endpoint_auth_method: "none"` nie mogą używać CIBA. Agent lub CLI, który nie może przechowywać client secret, może zamiast tego uwierzytelniać się przez `private_key_jwt`.
+
+Domyślnie asercja `private_key_jwt` musi wskazywać wystawcę (issuer) dostawcy jako jedyną wartość `aud`. Wynika to z [RFC 10070 §4](https://www.rfc-editor.org/rfc/rfc10070#section-4) i celowo odbiega od CIBA §7.1, który mówi, że dostawca OpenID musi akceptować jako odbiorców (audience) także URL swojego endpointu tokenów i URL swojego endpointu backchannel authentication. W `/oauth2/bc-authorize` to, co akceptuje dostawca, ustawia opcja `assertionAudience`:
+
+| `assertionAudience`    | Akceptowane `aud` w `/oauth2/bc-authorize` |
+| ---------------------- | ------------------------------------------ |
+| `"issuer"` (domyślnie) | Wystawca                                   |
+| `"issuer-or-endpoint"` | Wystawca lub URL `/oauth2/bc-authorize`    |
+
+URL endpointu tokenów nie jest akceptowanym odbiorcą w `/oauth2/bc-authorize` w żadnym z trybów, więc asercja, której jedynym `aud` jest URL endpointu tokenów, zostaje odrzucona. Ponieważ `"issuer-or-endpoint"` wymaga tylko jednej akceptowanej wartości, lista `aud`, która zawiera także wystawcę lub URL `/oauth2/bc-authorize`, jest tam akceptowana, natomiast `"issuer"` odrzuca każdą dodatkową wartość. `"issuer-or-endpoint"` nie sprawia więc, że dostawca akceptuje wszystkich odbiorców wymienionych w CIBA §7.1. Klient, który podpisuje asercję dla URL endpointu tokenów, musi zamiast tego podpisywać ją dla wystawcy. Zobacz [`assertionAudience`](/docs/plugins/oauth-provider/reference).
+
+Jeśli każdy może zarejestrować klienta, każdy klient może wskazać dowolnego użytkownika. Ustaw `resolveUser` tak, aby akceptował tylko identyfikatory, które żądający klient już wcześniej otrzymał, na przykład `sub` z jego wcześniejszych ID tokenów. Dzięki temu klient nie może wysyłać próśb do użytkowników, których nie zna, ani ich wyszukiwać:
+
+```ts title="auth.ts"
+ciba({
+  resultPage: "/ciba",
+  sendNotification,
+  resolveUser: async ({ loginHint, client }) => {
+    // Your lookup: map the subject this client received back to a user.
+    return findUserBySubjectForClient(loginHint, client.clientId);
+  },
+});
+```
+
+## Żądanie tokenów przez klienta \[#request-tokens-from-the-client]
+
+Klient rozpoczyna żądanie, pokazuje swój `binding_message` osobie, która patrzy na ekran, a potem odpytuje endpoint tokenów. Oba wywołania są kodowane jako formularz i uwierzytelniają klienta; ten przykład używa HTTP Basic.
+
+```ts title="agent.ts"
+const basic = btoa(`${clientId}:${clientSecret}`);
+const form = (body: Record<string, string>) => ({
+  method: "POST",
+  headers: {
+    authorization: `Basic ${basic}`,
+    "content-type": "application/x-www-form-urlencoded",
+  },
+  body: new URLSearchParams(body),
+});
+
+// 1. Start the request.
+const request = await fetch(
+  "https://auth.example.com/api/auth/oauth2/bc-authorize",
+  form({
+    scope: "openid profile",
+    login_hint: "ada@example.com",
+    binding_message: "Code 4821", // show this in the client too
+  }),
+).then((r) => r.json());
+// => { auth_req_id, expires_in, interval }
+
+// 2. Poll until the user decides.
+let interval = request.interval;
+for (;;) {
+  await new Promise((resolve) => setTimeout(resolve, interval * 1000));
+  const body = await fetch(
+    "https://auth.example.com/api/auth/oauth2/token",
+    form({
+      grant_type: "urn:openid:params:grant-type:ciba",
+      auth_req_id: request.auth_req_id,
+    }),
+  ).then((r) => r.json());
+  if (body.error === "authorization_pending") continue;
+  if (body.error === "slow_down") {
+    interval += 5; // CIBA §11: wait at least 5 more seconds from now on
+    continue;
+  }
+  if (body.error) throw new Error(body.error); // access_denied, expired_token, ...
+  return body; // { access_token, token_type, expires_in, id_token, ... }
+}
+```
+
+### Tryb ping \[#ping-mode]
+
+Włącz ping za pomocą `deliveryModes: ["poll", "ping"]`. Klient ping rejestruje `backchannel_token_delivery_mode: "ping"` oraz `backchannel_client_notification_endpoint`, który wywołuje serwer, i wysyła `client_notification_token` z każdym żądaniem backchannel. Gdy użytkownik zatwierdzi lub odrzuci żądanie, serwer wysyła POST z `{ "auth_req_id": "..." }` na endpoint zarejestrowany w chwili rozpoczęcia żądania, z nagłówkiem `Authorization: Bearer <client_notification_token>`, a klient wywołuje wtedy jeden raz endpoint tokenów. Serwer podejmuje jedną próbę z limitem czasu 5 sekund i nie podąża za przekierowaniami. Jeśli wywołanie zwrotne się nie powiedzie, klient nadal może odpytywać.
+
+Przed każdym pingiem serwer ponownie sprawdza zapisany endpoint i rozwiązuje nazwę jego hosta. Nazwa hosta może przejść kontrolę przy rejestracji, a mimo to wskazywać na adres loopback, prywatny, link-local, adres metadanych chmury lub inny adres, który nie jest publicznie routowalny. Jeśli wyszukiwanie się nie powiedzie lub którykolwiek z rozwiązanych adresów nie jest publiczny, serwer pomija ping i zapisuje ostrzeżenie w logach. Decyzja zostaje zachowana, a klient nadal może odpytywać.
+
+Jeśli klient działa w sieci wewnętrznej, a jego publicznie wyglądająca nazwa wskazuje na adres prywatny, dodaj origin jego `backchannel_client_notification_endpoint` do [`trustedOrigins`](/docs/reference/options#trustedorigins). Origin w `trustedOrigins` pomija tylko wyszukiwanie DNS, a adres IP loopback lub prywatny podany wprost albo nazwa taka jak `localhost` nadal są odrzucane. Liczą się tylko originy skonfigurowane podczas inicjalizacji, więc origin wyznaczony z żądania, na przykład z nagłówka `Host`, się nie liczy.
+
+Sam ping ponownie rozwiązuje nazwę hosta i nie da się go przypiąć do sprawdzonego adresu, więc odpowiedź DNS, która zmieni się między oboma wyszukiwaniami, nadal jest możliwa. W środowiskach uruchomieniowych bez działającego wyszukiwania DNS, takich jak Cloudflare Workers, obowiązuje tylko kontrola nazwy hosta. Jeśli potrzebujesz ścisłej gwarancji, ogranicz wychodzący ruch sieciowy z serwera.
+
+Aby otrzymać token dostępu JWT dla API, wyślij z żądaniem jego `resource` z [RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707), tak jak przy innych grantach. Dowód DPoP przy odpytywaniu o token wiąże token z kluczem klienta.
+
+## Co widzi użytkownik \[#what-the-user-sees]
+
+Domyślnie link wskazuje na `/oauth2/authorize?ciba_request_id=<id>`, więc żądanie przechodzi przez własne strony dostawcy:
+
+1. Niezalogowany użytkownik trafia najpierw na `loginPage`. Przed zalogowaniem nie jest pokazywana żadna informacja o żądaniu.
+2. [`postLogin`](/docs/plugins/oauth-provider/sign-in-flow#post-login-screen) działa tak samo jak przy żądaniu autoryzacji, a tokeny zawierają `referenceId` zwrócone przez `consentReferenceId`.
+3. `consentPage` otwiera się zawsze, nawet dla klienta ze `skip_consent` lub z zapisaną zgodą, ponieważ użytkownik musi potwierdzić każde żądanie. Może tam zawęzić zakresy.
+4. Decyzja jest zapisywana tylko dla użytkownika wskazanego przez `login_hint`. Każdy inny, kto otworzy link, będąc zalogowanym na innym koncie, trafia na `resultPage` z błędem, a żądanie czeka dalej na właściwego użytkownika.
+
+Aby zamiast tego zatwierdzać żądania tylko na własnej stronie lub we własnej aplikacji, zobacz [Zatwierdzanie tylko we własnej aplikacji](#approve-only-in-your-own-app).
+
+Odrzucenie jest ostateczne: następne odpytanie klienta zwraca `access_denied`, a link przestaje działać. `auth_time` w ID tokenie to czas utworzenia sesji zatwierdzającego użytkownika, a jego `acr` i `amr` to wartości, które [`authenticationContext.resolve`](/docs/plugins/oauth-provider/openid-connect#authentication-context) dostawcy zwróciło dla tej sesji.
+
+### Zatwierdzenia podążają za zgodą \[#approvals-follow-the-consent]
+
+Gdy użytkownik zaakceptuje stronę zgody, zatwierdzenie zostaje dodane do jego [zapisanej zgody](/docs/plugins/oauth-provider/sign-in-flow#stored-consent) dla klienta, tak jak przy żądaniu autoryzacji. Zatwierdzone żądanie podąża następnie za tą zgodą, dopóki klient nie wymieni go na tokeny:
+
+* Jeśli użytkownik [usunie zgodę](/docs/plugins/oauth-provider/sign-in-flow#manage-consents) lub zawęzi ją poniżej zatwierdzonych zakresów i zasobów, odpytanie klienta kończy się błędem `invalid_grant`. Żądanie pozostaje zatwierdzone.
+* Zgoda udzielona ponownie dla tego samego klienta, zakresów, zasobów i referencji sprawia, że żądanie znów można wymienić na tokeny, dopóki nie wygaśnie. Link zapisuje jedną decyzję, więc taka zgoda pochodzi z innego żądania, na przykład z żądania autoryzacji tego samego klienta.
+* Żądania klienta ze `skip_consent` nie są sprawdzane.
+* Żądanie, które twoja aplikacja zatwierdza za pomocą [`completeCibaRequest`](#decide-from-your-own-app), nie zapisuje zgody, więc nie jest sprawdzane. Dotyczy to każdego zatwierdzenia, które twoja aplikacja zgłasza w ten sposób, także z jej własnej strony zatwierdzania.
+
+## Żądanie silniejszego logowania \[#request-a-stronger-sign-in]
+
+Klient może poprosić o silniejsze logowanie za pomocą `acr_values`, czyli listy wartości ACR rozdzielonych spacjami, w kolejności preferencji (CIBA §7.1). Prośba jest dobrowolna. Dostawca akceptuje wartości, których nie obsługuje, a użytkownik nadal może zatwierdzić żądanie po słabszym logowaniu.
+
+* Gdy użytkownik decyduje z linku, dostawca przekazuje wartości do [`authenticationContext.resolve`](/docs/plugins/oauth-provider/openid-connect#authentication-context) jako `requestedAcrValues`. `acr` w ID tokenie to wartość zwrócona przez `resolve`.
+* `sendNotification` otrzymuje je jako `acrValues`. Gdy decyzję zbiera twoja własna aplikacja, uwierzytelnij użytkownika tak silnie, jak prosi klient, o ile to możliwe, i przekaż do `completeCibaRequest` `acr`, które użytkownik faktycznie potwierdził.
+
+Klient odczytuje `acr` z ID tokenu, aby dowiedzieć się, co otrzymał.
+
+## Zatwierdzanie ustrukturyzowanych działań \[#approve-structured-actions]
+
+Niektóre żądania wymagają czegoś więcej niż zakresów, na przykład płatności określonej kwoty na rzecz określonego odbiorcy. Klient może opisać takie działania za pomocą `authorization_details` (RFC 9396), czyli tablicy obiektów JSON. Każdy obiekt ma `type`, a pola każdego typu definiujesz ty.
+
+Aby je akceptować, wymień każdy typ w `authorizationDetailsTypes` z funkcją `validate`:
+
+```ts title="auth.ts"
+import * as z from "zod";
+
+const payment = z.strictObject({
+  type: z.literal("payment_initiation"),
+  actions: z.array(z.literal("initiate")),
+  locations: z.array(z.url()),
+  instructedAmount: z.strictObject({ currency: z.string().length(3), amount: z.string() }),
+  creditorName: z.string().max(70),
+});
+
+ciba({
+  resultPage: "/ciba",
+  sendNotification,
+  authorizationDetailsTypes: {
+    payment_initiation: {
+      validate: (detail) => payment.safeParse(detail).success,
+    },
+  },
+});
+```
+
+Sprawdzaj w `validate` każde pole i odrzucaj nieznane pola oraz brakujące wymagane. Klient wybiera każdą wartość, a użytkownik zatwierdza to, co na ich podstawie pokazują twoje strony.
+
+Dostawca obsługuje następnie każde żądanie z `authorization_details` w ten sposób:
+
+1. Odrzuca żądanie z błędem `invalid_authorization_details`, gdy spełniony jest którykolwiek z warunków:
+
+   * Wartość nie jest niepustą tablicą obiektów JSON.
+   * `type` nie jest wymieniony w `authorizationDetailsTypes`.
+   * `type` nie należy do typów zarejestrowanych przez klienta, o ile klient jakieś zarejestrował.
+   * `validate` zwraca `false`.
+
+   Bez `authorizationDetailsTypes` każde żądanie z `authorization_details` jest odrzucane w ten sposób.
+2. Pokazuje szczegóły użytkownikowi jako `authorizationDetails` w `sendNotification` i jako `authorization_details` na stronie zgody. Zatwierdzenie z linku przyznaje wszystkie.
+3. Zwraca przyznane szczegóły jako `authorization_details` w odpowiedzi z tokenami. Token dostępu JWT zawiera je jako claim. W przypadku nieprzezroczystego (opaque) tokenu dostępu zwraca je introspekcja.
+
+Twoje API musi sprawdzić `authorization_details`, zanim wykona działanie. Na przykład sprawdza, czy płatność, o którą jest proszone, zgadza się z zatwierdzoną kwotą i odbiorcą.
+
+Przyznane szczegóły należą do dostawcy. `customAccessTokenClaims` i `customClaims` zasobu nie mogą ich zastąpić ani dodać nowych, ani w tokenie, ani przy introspekcji.
+
+Szczegół, który wymienia `locations`, jest wydawany tylko w tokenie dla jednego z tych zasobów. Gdy odpytanie zawęża token do innych zasobów, ten szczegół jest pomijany w odpowiedzi i w tokenie (RFC 9396 §9.1). Szczegół bez `locations` trafia do każdego tokenu.
+
+Odświeżony lub wymieniony token nie zawierałby szczegółów. Dlatego dostawca nie wydaje refresh tokenu, gdy użytkownik zatwierdza szczegóły autoryzacji, nawet przy `offline_access`, i pomija `offline_access` w zwracanym `scope`. Token exchange odrzuca token dostępu, który zawiera `authorization_details`.
+
+Metadane discovery wymieniają typy jako `authorization_details_types_supported`. Akceptuje je tylko `/oauth2/bc-authorize`. Dlatego `/oauth2/authorize` i `/oauth2/par` odrzucają żądanie z `authorization_details` z błędem `invalid_authorization_details`, zamiast ignorować szczegóły, o które prosił klient.
+
+Aby ograniczyć klienta do części typów, zarejestruj go z `authorization_details_types` (RFC 9396 §10), na przykład `["payment_initiation"]`. Rejestracja kończy się błędem `invalid_client_metadata`, gdy typu nie ma w `authorizationDetailsTypes`. Klient bez tego pola może żądać każdego z wymienionych typów.
+
+## Wydawanie tokenów delegowanych \[#issue-delegated-tokens]
+
+Niektóre klienty działają w imieniu użytkownika, zamiast być jego własną aplikacją, na przykład agent AI, który rezerwuje podróż po zatwierdzeniu przez użytkownika. Jego token dostępu powinien mówić zarówno, kim jest użytkownik, jak i kto działa w jego imieniu. RFC 8693 §4.1 definiuje do tego claim `act`: `sub` to użytkownik, a `act` wskazuje aktora. Sama specyfikacja CIBA nie definiuje aktora, więc dostawca stosuje RFC 8693.
+
+Aby wydawać tokeny delegowane, zwróć aktora z `resolveActor`:
+
+```ts title="auth.ts"
+const agentClientIds = new Set(["travel-agent"]);
+
+ciba({
+  resultPage: "/ciba",
+  sendNotification,
+  // Only these clients are agents that act for the user they name. Other
+  // clients get an ordinary token, with a refresh token.
+  resolveActor: ({ client }) =>
+    agentClientIds.has(client.clientId)
+      ? { sub: client.clientId, sub_profile: "service" }
+      : undefined,
+});
+```
+
+`resolveActor` działa w `/oauth2/bc-authorize`, po uwierzytelnieniu klienta i rozwiązaniu `login_hint` na użytkownika. Otrzymuje `{ client, user, scopes }` i kontekst endpointu. Dostawca zapisuje aktora razem z żądaniem, więc nie zmienia się on między żądaniem a odpytaniem. Następnie:
+
+1. `sendNotification` otrzymuje aktora jako `actor`, a strona zgody otrzymuje go jako JSON w parametrze zapytania `actor`. Pokaż go, aby użytkownik wiedział, kto będzie działał w jego imieniu.
+2. Token dostępu zawiera aktora jako `act`. Token dostępu JWT ma go w swoim payloadzie. W przypadku nieprzezroczystego tokenu dostępu zwraca go introspekcja. ID token jest wydawany jak zwykle: wskazuje użytkownika i nie ma `act`.
+3. Odpowiedź z tokenami nie zawiera refresh tokenu, nawet przy `offline_access`, a zwracany `scope` pomija `offline_access`. Odświeżony token nie zawierałby `act`.
+
+Zwróć `undefined`, aby wydać token bez `act`. Rzuć `APIError`, aby odrzucić żądanie: klient otrzyma ten błąd, żądanie nie zostanie utworzone, a powiadomienie nie zostanie wysłane.
+
+Aktor jest asercją twojego serwera, a serwery zasobów ufają mu tak samo jak `sub`. Przestrzegaj tych zasad:
+
+* Zwracaj tylko aktora, którego twój serwer zweryfikował. Uwierzytelniony `client` jest zweryfikowany. Aby wskazać innego agenta, przed zwróceniem go zweryfikuj jego dane uwierzytelniające z żądania, na przykład podpisaną asercję w nagłówku, który zawiera `ctx.request`. Nigdy nie kopiuj identyfikatora wysłanego przez klienta bez sprawdzenia.
+* Ustawiaj `sub_profile: "service"` dla aktora będącego klientem lub agentem. Bez tego klient pairwise odczyta `sub` aktora jako pairwise subject użytkownika.
+
+Dostawca sprawdza, czy aktor ma kształt `act`: niepusty string `sub`, opcjonalny string `sub_profile` i opcjonalny zagnieżdżony `act` o tym samym kształcie. Nieprawidłowy aktor powoduje niepowodzenie żądania z błędem `server_error` i żądanie nie zostaje utworzone.
+
+## Decyzja z własnej aplikacji \[#decide-from-your-own-app]
+
+Gdy twoja własna aplikacja może dotrzeć do użytkownika, na przykład aplikacja mobilna, która pokazuje powiadomienie push z przyciskami „Zatwierdź” i „Odrzuć”, zapisz decyzję ze swojego serwera za pomocą `auth.api.completeCibaRequest`, zamiast wysyłać użytkownika pod link. Ustaw `approvalPage: false`, aby własny link dostawcy nie mógł zatwierdzić żądania, bo pominęłoby to kontrole wykonywane przez twoją aplikację (zobacz [Zatwierdzanie tylko we własnej aplikacji](#approve-only-in-your-own-app)). `sendNotification` otrzymuje `requestId`, który wysyłasz do aplikacji:
+
+```ts title="auth.ts"
+ciba({
+  approvalPage: false, // no link: only your server decides
+  sendNotification: async ({ requestId, user, clientId, clientName, scopes, bindingMessage, actor }) => {
+    // Always show who is asking; not every client has a name.
+    await push.send(user.id, { requestId, client: clientName ?? clientId, scopes, bindingMessage, actor });
+  },
+});
+```
+
+Gdy aplikacja zgłosi odpowiedź użytkownika, twój serwer podaje, kto zdecydował i jak to potwierdził:
+
+```ts title="push-decision.ts"
+await auth.api.completeCibaRequest({
+  body: {
+    requestId,
+    userId: appUser.id, // the user your app authenticated
+    decision: approved ? "approved" : "denied",
+    // Approval only. Each is optional.
+    scopes: ["openid", "profile"], // a subset of the requested scopes
+    authTime: new Date(), // issued as auth_time
+    acr: "urn:example:acr:biometric", // must be in acrValuesSupported
+    amr: ["face"],
+    authorizationDetails: approvedDetails, // what the user approved, if the request had any
+  },
+});
+```
+
+Dostawca zapisuje decyzję tylko wtedy, gdy `userId` to użytkownik wskazany przez `login_hint`, a żądanie nadal czeka na decyzję. W przeciwnym razie zwraca `invalid_request` i niczego nie zmienia. Bez `acr` ID token zawiera `"0"`. Podaj `acr`, gdy `"0"` nie znajduje się w [`authenticationContext.acrValuesSupported`](/docs/plugins/oauth-provider/openid-connect#authentication-context) dostawcy. Zatwierdzone zakresy muszą należeć do żądanych i zawierać `openid`. Klient ping dostaje wywołanie zwrotne tak samo jak po decyzji z linku.
+
+To wywołanie pomija strony logowania, post-login i zgody dostawcy. Nie uruchamia `postLogin.consentReferenceId`. Tokeny wydane dla żądania rozstrzygniętego w ten sposób nie zawierają `referenceId`. Wywołanie nie zapisuje też zgody, a odpytanie żadnej nie sprawdza. Żądanie zatwierdzone w ten sposób można wymienić na tokeny nawet po tym, jak użytkownik usunie zgodę dla klienta. Twoja aplikacja odpowiada za:
+
+* uwierzytelnienie użytkownika, zanim zgłosi decyzję,
+* pokazanie klienta, zakresów, komunikatu wiążącego i ewentualnego aktora, zanim użytkownik zatwierdzi żądanie, oraz
+* przekazanie `scopes` bez zakresów, które wymagają referencji, takich jak zakres organizacji.
+
+Bez `scopes` zatwierdzenie obejmuje wszystkie żądane zakresy. Bez `authorizationDetails` obejmuje wszystkie żądane szczegóły. Przekaż `[]`, aby nie przyznać żadnego. Każdy przekazany szczegół musi mieć `type`, który zawierało żądanie, i przejść `validate` tego typu. Możesz zmieniać pola szczegółu, na przykład konto wybrane przez użytkownika, więc przekazuj dokładnie to, co użytkownik zatwierdził.
+
+ID token zawiera tylko przekazane przez ciebie `auth_time`, `acr` i `amr`; bez `acr` podaje `"0"`.
+
+| Błąd                            | Znaczenie                                                                                                                               |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_request`               | Żądanie jest nieznane, już rozstrzygnięte, wygasło lub dotyczy innego użytkownika albo `acr` nie znajduje się w `acrValuesSupported`.   |
+| `invalid_scope`                 | `scopes` zawiera zakres, o który klient nie prosił, lub pomija `openid`. Żądanie nadal czeka na decyzję.                                |
+| `invalid_authorization_details` | Szczegół w `authorizationDetails` ma typ, którego nie zawierało żądanie, lub nie przechodzi `validate`. Żądanie nadal czeka na decyzję. |
+
+### Zatwierdzanie tylko we własnej aplikacji \[#approve-only-in-your-own-app]
+
+Link dostawcy nadal działa, gdy twoja aplikacja zbiera decyzje. Użytkownik, który go otworzy, może zatwierdzić żądanie na stronie zgody dostawcy i pominąć kontrole wykonywane przez twoją aplikację, na przykład logowanie podwyższające poziom (step-up). Aby zatwierdzać żądania tylko własną ścieżką, ustaw `approvalPage`:
+
+```ts title="auth.ts"
+ciba({
+  approvalPage: "/approve",
+  sendNotification: async ({ user, url }) => {
+    if (!url) return; // absent only with approvalPage: false
+    await email.send(user.email, { link: url });
+  },
+});
+```
+
+`approvalPage` przyjmuje jedną z tych wartości:
+
+* Ścieżkę lub URL. `url` powiadomienia otwiera tę stronę z żądaniem jako `ciba_request_id`, na przykład `/approve?ciba_request_id=<id>`. Ścieżka jest rozwiązywana względem twojego `baseURL`.
+* `false`. Powiadomienie nie ma `url`. Użyj tej wartości, gdy żądanie pokazuje twoja własna aplikacja, na przykład w powiadomieniu push.
+
+Przy każdej z tych wartości `/oauth2/authorize` przestaje obsługiwać `ciba_request_id`. Żądanie zostaje zatwierdzone tylko wtedy, gdy twój serwer wywoła `completeCibaRequest`, a jeśli nigdy tego nie zrobi, żądanie wygaśnie. `resultPage` dotyczy tylko stron dostawcy, więc jej nie ustawiasz.
+
+Twoja strona zatwierdzania odczytuje żądanie za pomocą `auth.api.getCibaRequest`, a następnie zapisuje decyzję za pomocą `completeCibaRequest`:
+
+```ts title="approve.ts"
+// Read the session from the session store, not the cookie cache.
+const session = await auth.api.getSession({
+  headers,
+  query: { disableCookieCache: true },
+});
+if (!session) return redirectToSignIn();
+
+const request = await auth.api.getCibaRequest({
+  body: { requestId: cibaRequestId, userId: session.user.id },
+});
+// Unknown, decided, expired, or for another user.
+if (!request) return showExpired();
+
+// Show request.clientName ?? request.clientId, scopes, resources,
+// bindingMessage, actor, and authorizationDetails, then on the user's answer:
+await auth.api.completeCibaRequest({
+  body: { requestId: request.requestId, userId: session.user.id, decision },
+});
+```
+
+`getCibaRequest` działa tylko na serwerze. Zwraca te same pola, które otrzymuje `sendNotification`, bez `user` i `url`. Zwraca `null` wtedy, gdy `completeCibaRequest` odrzuciłoby żądanie jako nieznane: żądanie jest nieznane, już rozstrzygnięte lub wygasło albo `userId` nie jest użytkownikiem wskazanym przez `login_hint`. Zwraca też `null`, gdy klient już nie istnieje.
+
+Twoja strona nadal musi zrobić wszystko, co `completeCibaRequest` zostawia twojej aplikacji:
+
+* Uwierzytelnij użytkownika, zanim odczytasz żądanie, i przekaż ID tego użytkownika jako `userId`. Nigdy nie bierz `userId` z linku.
+* Potwierdź sesję w magazynie sesji, tak jak robi to przykład z `disableCookieCache: true`. Przy `session.cookieCache` unieważniona sesja może nadal być serwowana z pamięci podręcznej, a `completeCibaRequest` nie korzysta z sesji, jak wyjaśnia sekcja [Bezpieczeństwo](#security). Bez magazynu sesji po stronie serwera rekordem sesji jest podpisany plik cookie, więc pomiń tę opcję.
+* Pokaż klienta, zakresy, komunikat wiążący oraz ewentualnego aktora lub szczegóły autoryzacji, zanim użytkownik zdecyduje.
+* Traktuj `ciba_request_id` jako niezaufane dane wejściowe. `getCibaRequest` zwraca `null` dla ID, które nie jest oczekującym żądaniem zalogowanego użytkownika.
+
+## Endpointy \[#endpoints]
+
+### `POST /oauth2/bc-authorize` \[#post-oauth2bc-authorize]
+
+Rozpoczyna żądanie. Akceptuje tylko `application/x-www-form-urlencoded` (CIBA §7.1), uwierzytelnia klienta i zwraca `auth_req_id`, `expires_in` oraz `interval`. Z każdego adresu IP można rozpocząć 10 żądań na minutę. Metadane discovery ogłaszają go jako `backchannel_authentication_endpoint`, z `backchannel_token_delivery_modes_supported` ustawionym na `deliveryModes` i `backchannel_user_code_parameter_supported` ustawionym na `false`. Przy `authorizationDetailsTypes` wymieniają też `authorization_details_types_supported`.
+
+| Parametr                    | Wymagany   | Opis                                                                                                                                                             |
+| --------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scope`                     | tak        | Zakresy rozdzielone spacjami. Muszą zawierać `openid`.                                                                                                           |
+| `login_hint`                | tak        | Identyfikuje użytkownika, po adresie e-mail, chyba że ustawisz `resolveUser`.                                                                                    |
+| `client_notification_token` | tylko ping | Token bearer zgodny z RFC 6750 o długości najwyżej 1024 znaków, odsyłany w wywołaniu zwrotnym ping.                                                              |
+| `binding_message`           | nie        | Do 64 znaków zwykłego tekstu, w dowolnym piśmie, pokazywane w powiadomieniu, na stronie zgody i przez klienta.                                                   |
+| `requested_expiry`          | nie        | Żądany czas życia w sekundach, dodatnia liczba całkowita. Ograniczony do `expiresIn`.                                                                            |
+| `resource`                  | nie        | Jeden lub więcej wskaźników zasobów (resource indicators), z którymi powiązany jest token.                                                                       |
+| `acr_values`                | nie        | Wartości ACR rozdzielone spacjami, w kolejności preferencji, do 1024 znaków. Zobacz [Żądanie silniejszego logowania](#request-a-stronger-sign-in).               |
+| `authorization_details`     | nie        | Tablica JSON szczegółów autoryzacji RFC 9396, do 4096 znaków po zakodowaniu URL. Zobacz [Zatwierdzanie ustrukturyzowanych działań](#approve-structured-actions). |
+
+### `POST /oauth2/token` \[#post-oauth2token]
+
+Endpoint tokenów dostawcy. Z `grant_type=urn:openid:params:grant-type:ciba` i `auth_req_id` zwraca tokeny, gdy użytkownik zatwierdzi żądanie, albo jeden z błędów poniżej. Każdy `auth_req_id` wydaje tokeny jeden raz. Odpytanie może wysłać `resource`, aby zawęzić token do części zatwierdzonych zasobów (RFC 8707 §2.2). Dla żądania ze szczegółami autoryzacji odpowiedź zawiera przyznane `authorization_details`. Dla żądania z aktorem token dostępu zawiera `act`, a odpowiedź nie ma refresh tokenu. Odpytanie nie może ich zawęzić: po zatwierdzeniu przez użytkownika odpytanie, które wysyła `authorization_details`, zostaje odrzucone z błędem `invalid_authorization_details`.
+
+## Opcje \[#options]
+
+export const cibaOptionsType = {
+	sendNotification: {
+		type: "(notification, ctx) => void | Promise<void>",
+		description:
+			"Poinformuj użytkownika o żądaniu: wyślij mu link albo dotrzyj do niego przez własną aplikację z `requestId`. Otrzymuje `{ requestId, user, clientId, clientName, scopes, resources, bindingMessage, acrValues, authorizationDetails, actor, url, expiresAt }`. `url` nie występuje, gdy `approvalPage` ma wartość `false`. Przekaż `requestId` do `completeCibaRequest`, gdy decyzję zbiera twoja własna aplikacja. Działa w tle, gdy skonfigurowano `advanced.backgroundTasks`, a w przeciwnym razie jest awaitowany. Błąd jest zapisywany w logach, a klient i tak otrzymuje swój `auth_req_id`.",
+	},
+	resultPage: {
+		type: "string",
+		description:
+			"Ścieżka lub URL strony, na którą użytkownik trafia po podjęciu decyzji na stronach dostawcy, z `status=approved` lub `status=denied` albo z `error` i `error_description`. Wymagana, chyba że ustawisz `approvalPage`, i niedozwolona razem z nią.",
+	},
+	approvalPage: {
+		type: "string | false",
+		description:
+			"Zatwierdzaj żądania tylko własną ścieżką i przez `completeCibaRequest`. Ścieżka lub URL staje się `url` powiadomienia, z `ciba_request_id`; `false` nie wysyła `url`. Każda z tych wartości sprawia, że `/oauth2/authorize` przestaje zatwierdzać żądania CIBA. Zobacz [Zatwierdzanie tylko we własnej aplikacji](#approve-only-in-your-own-app).",
+	},
+	resolveUser: {
+		type: "({ loginHint, client }, ctx) => User | null | Promise<User | null>",
+		default: "email lookup",
+		description:
+			"Znajdź użytkownika, którego identyfikuje `login_hint`, na przykład po nazwie użytkownika, numerze telefonu lub identyfikatorze podmiotu wydanym dla `client`. Zwróć `null`, gdy żaden użytkownik nie pasuje; klient otrzyma wtedy `unknown_user_id`.",
+	},
+	deliveryModes: {
+		type: '("poll" | "ping")[]',
+		default: '["poll"]',
+		description:
+			"Tryby dostarczania, w których klienty mogą się rejestrować, ogłaszane jako `backchannel_token_delivery_modes_supported`.",
+	},
+	resolveActor: {
+		type: "({ client, user, scopes }, ctx) => OAuthActorClaim | undefined | Promise<OAuthActorClaim | undefined>",
+		description:
+			"Wskaż, kto działa w imieniu użytkownika; wartość jest wydawana jako claim `act` tokenu dostępu (RFC 8693 §4.1). Zwracaj tylko aktora zweryfikowanego przez twój serwer i ustawiaj `sub_profile: \"service\"` dla klienta lub agenta. Tokeny delegowane nie dostają refresh tokenu. Rzuć `APIError`, aby odrzucić żądanie. Zobacz [Wydawanie tokenów delegowanych](#issue-delegated-tokens).",
+	},
+	expiresIn: {
+		type: "number",
+		default: "300",
+		description:
+			"Czas życia żądania w sekundach. Klient może poprosić o krótszy za pomocą `requested_expiry`.",
+	},
+	interval: {
+		type: "number",
+		default: "5",
+		description:
+			"Minimalna liczba sekund między odpytaniami o token, zwracana jako `interval`. Szybsze odpytanie otrzymuje `slow_down`; sam interwał się nie zmienia.",
+	},
+	authorizationDetailsTypes: {
+		type: "Record<string, { validate: (detail, { client }, ctx) => boolean | Promise<boolean> }>",
+		description:
+			"Typy szczegółów autoryzacji RFC 9396, o które mogą prosić klienty, kluczowane po `type` i ogłaszane jako `authorization_details_types_supported`. `validate` musi sprawdzać każde pole typu. Bez tej opcji żądanie z `authorization_details` jest odrzucane. Zobacz [Zatwierdzanie ustrukturyzowanych działań](#approve-structured-actions).",
+	},
+	schema: {
+		type: "{ cibaRequest?: { modelName?, fields? } }",
+		description: "Zmień nazwę modelu `cibaRequest` lub jego pól.",
+	},
+};
+
+<TypeTable type={cibaOptionsType} />
+
+## Błędy \[#errors]
+
+Endpoint backchannel zwraca te błędy z [CIBA §13](https://openid.net/specs/openid-client-initiated-backchannel-authentication-core-1_0.html#auth_error_response):
+
+| Błąd                            | Znaczenie                                                                                                                                                                                                  |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `invalid_request`               | Brakuje wymaganego parametru lub ma on nieprawidłową postać, żądanie używa innej wskazówki niż `login_hint` albo klient ping nie wysłał prawidłowego `client_notification_token`.                          |
+| `invalid_scope`                 | `scope` nie zawiera `openid`, klient nie może o niego prosić albo żądany zasób nie dopuszcza `openid`.                                                                                                     |
+| `invalid_client`                | Klient się nie uwierzytelnił, jest nieznany lub jest zarejestrowany jako klient publiczny. Zwracany ze statusem 401 i wyzwaniem (challenge) `WWW-Authenticate`.                                            |
+| `unauthorized_client`           | Klient nie jest zarejestrowany dla grantu CIBA z trybem dostarczania, który obsługuje ten serwer.                                                                                                          |
+| `invalid_binding_message`       | Komunikat wiążący ma więcej niż 64 znaki lub zawiera znaki sterujące albo niewidoczne znaki formatujące.                                                                                                   |
+| `unknown_user_id`               | Żaden użytkownik nie pasuje do `login_hint`.                                                                                                                                                               |
+| `invalid_target`                | `resource` ma nieprawidłową postać lub jest nieznany.                                                                                                                                                      |
+| `invalid_authorization_details` | `authorization_details` ma nieprawidłową postać, zawiera typ, którego nie ma w `authorizationDetailsTypes`, nie należy do typów zarejestrowanych przez klienta lub nie przechodzi `validate` swojego typu. |
+| `server_error`                  | `resolveActor` zwróciło aktora, który nie ma kształtu `act`.                                                                                                                                               |
+
+Odpytanie o token zwraca:
+
+| Błąd                            | Znaczenie                                                                                                                                                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `authorization_pending`         | Użytkownik jeszcze nie zdecydował. Odpytuj dalej.                                                                                                                                                                                                       |
+| `slow_down`                     | Odpytywanie jest częstsze niż `interval`. Odczekuj między odpytaniami co najmniej 5 sekund dłużej.                                                                                                                                                      |
+| `access_denied`                 | Użytkownik odrzucił żądanie.                                                                                                                                                                                                                            |
+| `expired_token`                 | Żądanie wygasło, zanim użytkownik zdecydował. Gdy późniejsze żądanie je usunie, odpytanie zwraca zamiast tego `invalid_grant`.                                                                                                                          |
+| `invalid_grant`                 | `auth_req_id` jest nieznany, należy do innego klienta lub został już użyty. Zwracany także wtedy, gdy użytkownik usunął lub zawęził zgodę zapisaną przy zatwierdzeniu z linku, chyba że klient ma `skip_consent`. Żądanie pozostaje wtedy zatwierdzone. |
+| `invalid_target`                | `resource` z odpytania nie został zatwierdzony dla tego żądania. Żądanie pozostaje zatwierdzone.                                                                                                                                                        |
+| `invalid_scope`                 | Klient nie dopuszcza już zatwierdzonego zakresu albo żądany zasób nie dopuszcza już `openid`. Żądanie pozostaje zatwierdzone.                                                                                                                           |
+| `invalid_authorization_details` | Odpytanie wysłało `authorization_details`. Żądanie pozostaje zatwierdzone.                                                                                                                                                                              |
+| `server_error`                  | Zapisany aktor nie ma już kształtu `act`. Żądanie pozostaje zatwierdzone.                                                                                                                                                                               |
+
+## Schemat \[#schema]
+
+Wtyczka dodaje jeden model, `cibaRequest`:
+
+| Pole                               | Typ       | Opis                                                                                                                                                                                       |
+| ---------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `authReqId`                        | string    | `auth_req_id` w postaci hasha, tak jak tokeny dostawcy. Surowa wartość nigdy nie jest zapisywana.                                                                                          |
+| `clientId`                         | string    | Klient, który rozpoczął żądanie.                                                                                                                                                           |
+| `userId`                           | string    | Użytkownik wskazany przez `login_hint`, jedyny, który może zdecydować.                                                                                                                     |
+| `scope`                            | string    | Żądane zakresy, zawężane przy zatwierdzeniu do zatwierdzonych.                                                                                                                             |
+| `bindingMessage`                   | string    | Opcjonalny komunikat wiążący.                                                                                                                                                              |
+| `acrValues`                        | string\[] | Opcjonalne żądane wartości ACR, w kolejności preferencji.                                                                                                                                  |
+| `authorizationDetails`             | string    | Opcjonalne szczegóły autoryzacji RFC 9396 jako tekst JSON, zawężane przy zatwierdzeniu do przyznanych.                                                                                     |
+| `resources`                        | string\[] | Opcjonalne wskaźniki zasobów.                                                                                                                                                              |
+| `actor`                            | json      | Opcjonalny aktor zwrócony przez `resolveActor`, wydawany jako claim `act` tokenu dostępu.                                                                                                  |
+| `status`                           | string    | `pending`, `approved` lub `denied`. Żądanie jest usuwane, gdy wydawane są tokeny, gdy klient dowiaduje się o odrzuceniu lub wygaśnięciu albo gdy późniejsze żądanie stwierdzi, że wygasło. |
+| `clientNotificationEndpoint`       | string    | Tylko tryb ping: endpoint powiadomień klienta z chwili rozpoczęcia żądania.                                                                                                                |
+| `encryptedClientNotificationToken` | string    | Tylko tryb ping: `client_notification_token` klienta, zaszyfrowany sekretem serwera.                                                                                                       |
+| `encryptedAuthReqId`               | string    | Tylko tryb ping: `auth_req_id` zaszyfrowany sekretem serwera, ponieważ wywołanie zwrotne zawiera surową wartość.                                                                           |
+| `referenceId`                      | string    | Referencja zgody zapisana przy zatwierdzeniu, na przykład organizacja.                                                                                                                     |
+| `approvedViaConsent`               | boolean   | Ustawiane, gdy użytkownik zatwierdził żądanie z linku, co zapisało zgodę. Wymiana takiego żądania na tokeny sprawdza tę zgodę. Nieustawione dla `completeCibaRequest`.                     |
+| `authTime`                         | date      | Czas utworzenia zatwierdzającej sesji albo `authTime` przekazany do `completeCibaRequest`, wydawany jako `auth_time`.                                                                      |
+| `acr`                              | string    | `acr` ustalone przy zatwierdzeniu, wydawane w ID tokenie.                                                                                                                                  |
+| `amr`                              | string\[] | `amr` ustalone przy zatwierdzeniu, wydawane w ID tokenie.                                                                                                                                  |
+| `lastPolledAt`                     | date      | Kiedy klient ostatnio odpytywał.                                                                                                                                                           |
+| `expiresAt`                        | date      | Kiedy żądanie wygasa.                                                                                                                                                                      |
+| `createdAt`                        | date      | Kiedy żądanie zostało utworzone.                                                                                                                                                           |
+
+## Bezpieczeństwo \[#security]
+
+* **Zdecydować może tylko wskazany użytkownik.** Zatwierdzenie z linku zawsze pokazuje zgodę, więc użytkownik, który otrzyma nieoczekiwane żądanie, może je odrzucić, a ktoś inny, kto zdobędzie link, nie może go ani zatwierdzić, ani odrzucić. `completeCibaRequest` również odrzuca decyzję dla każdego innego użytkownika, ale pomija zgodę: ufa, że twój serwer uwierzytelnił tego użytkownika i pokazał mu żądanie.
+* **Ogranicz, kogo klient może wskazać.** Każde żądanie wysyła powiadomienie do osoby, a `unknown_user_id` mówi klientowi, czy wskazówka pasowała do użytkownika, jak określa CIBA §13. Z każdego adresu IP można rozpocząć 10 żądań na minutę. Gdy każdy może zarejestrować klienta, rozwiązuj `login_hint` tylko na użytkowników, których klient już zna, jak pokazano w sekcji [Zarejestruj klienta](#register-a-client).
+* **Komunikat wiążący łączy oba urządzenia.** Proś klienty, aby wysyłały krótki, losowy `binding_message` i go wyświetlały, tak aby użytkownik mógł odróżnić swoje żądanie od żądania, które ktoś inny rozpoczął w tej samej chwili. Renderuj go jako tekst.
+* **Szczegóły autoryzacji pochodzą od klienta.** Dostawca sprawdza tylko ich kształt i typ, a każde pole zostawia twojej funkcji `validate`. Waliduj ściśle, renderuj je jako tekst i niech twoje API samo egzekwuje przyznane szczegóły.
+* **Aktor to twoja asercja.** Serwery zasobów ufają `act` tak samo jak `sub`. Zwracaj aktora z `resolveActor` dopiero wtedy, gdy twój serwer go zweryfikował, i pokaż go użytkownikowi, zanim ten zatwierdzi żądanie.
+* **Wywołanie zwrotne ping trafia tylko do bezpiecznych endpointów.** Rejestracja i każde żądanie sprawdzają, czy endpoint powiadomień jest bezwzględnym adresem `https` na publicznym hoście, bez danych uwierzytelniających i fragmentu, według tych samych zasad co `backchannel_logout_uri`. Przed każdym pingiem serwer dodatkowo ponownie sprawdza zapisany endpoint, rozwiązuje jego host i pomija ping, jeśli którykolwiek adres nie jest publiczny. Zobacz [Tryb ping](#ping-mode), aby dowiedzieć się, czego to nie obejmuje, i ograniczaj wychodzący ruch sieciowy tam, gdzie możesz.
+* **Tokeny są wydawane jeden raz.** Zatwierdzone żądanie jest przejmowane i usuwane w jednym atomowym kroku, więc z dwóch równoczesnych odpytań tokeny otrzymuje tylko jedno. Przejęcie następuje po [`beforeTokenIssuance`](/docs/plugins/oauth-provider/tokens#refuse-token-issuance), więc odmowa w tym hooku pozostawia żądanie zatwierdzone. Równoczesne odpytania mogą dotrzeć do tego hooka, zanim jedno z nich wygra przejęcie, więc hook z efektami ubocznymi może uruchomić się więcej niż raz dla jednego zatwierdzenia. `auth_req_id` jest przechowywany w postaci hasha.
+* **Zdecydować może tylko aktywna sesja.** Własne strony dostawcy potwierdzają zatwierdzającą sesję w magazynie sesji, zanim zapiszą zatwierdzenie, a także zanim zapiszą odrzucenie ze strony zgody. Przy `session.cookieCache` unieważniona sesja może być nadal serwowana z pamięci podręcznej, dopóki nie wygaśnie. Taka sesja nie może zatwierdzić ani odrzucić żądania, a użytkownik zostaje wysłany na stronę wyniku z błędem. Żądanie nadal czeka na decyzję, a użytkownik może zdecydować ponownie po zalogowaniu. `completeCibaRequest` nie korzysta z sesji, więc za tę kontrolę odpowiada twój serwer.
+
+## Obecne ograniczenia \[#current-limitations]
+
+* Tryb dostarczania push nie jest obsługiwany.
+* Obsługiwany jest tylko `login_hint`; `id_token_hint` i `login_hint_token` są odrzucane z błędem `invalid_request`.
+* `user_code` i podpisane żądania uwierzytelnienia nie są obsługiwane.
+* Refresh tokeny nie przechowują szczegółów autoryzacji ani aktora, więc żądanie z którymkolwiek z nich nie dostaje refresh tokenu. Tokenu dostępu ze szczegółami autoryzacji nie można wymienić (token exchange).
+* Szczegóły autoryzacji akceptuje tylko `/oauth2/bc-authorize`.
+* Nie ma API, które wyświetla oczekujące żądania użytkownika. Aby pokazać je w swojej aplikacji, zachowuj `requestId` otrzymywane przez `sendNotification`.
+* Nie ma limitu żądań na użytkownika; limit dotyczy adresu IP.
