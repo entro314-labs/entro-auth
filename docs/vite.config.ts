@@ -9,6 +9,8 @@ import { defineConfig } from "vite";
  * static asset, so the Worker only runs for API routes (search index, share images, llms.txt, chat).
  * `build:vinext` then saves the responses that need docs page content (scripts/export-build-output.ts) and
  * removes the docs page modules, which only prerendering uses, from the Worker (scripts/prune-worker-bundle.ts).
+ * `deploy:vinext` uploads that output with `cf deploy --prebuilt`: `vinext-cloudflare deploy --skip-build` would
+ * prerender again, against the Worker without the docs page modules.
  */
 export default defineConfig({
 	plugins: [

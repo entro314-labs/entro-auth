@@ -8,6 +8,9 @@
  * their prerendered copies and their Markdown from the build output (lib/build-output.ts), so nothing it runs
  * imports a page module. Each one is replaced with a module that throws, so a route that still imports one fails
  * with this explanation instead of a missing-module error.
+ *
+ * Nothing may prerender after this step: `deploy:vinext` uploads the output with `cf deploy --prebuilt`, because
+ * `vinext-cloudflare deploy --skip-build` prerenders again.
  */
 import { readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
