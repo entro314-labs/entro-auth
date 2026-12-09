@@ -3,6 +3,8 @@ import * as z from "zod";
 import { llmPageProps } from "@/components/llm-page-props";
 import { getChatErrorMessage } from "@/lib/ai-chat/error";
 import { prepareChatStep } from "@/lib/ai-chat/step";
+import { readBuildOutput } from "@/lib/build-output";
+import { latestVersion } from "@/lib/docs-versions";
 import { i18n } from "@/lib/i18n";
 import { getLLMText } from "@/lib/llm-text";
 import { source } from "@/lib/source";
@@ -33,17 +35,32 @@ function getDocsIndex(): string {
 	return cachedDocsIndex;
 }
 
-type SearchEntry = {
-	slug: string;
-	title: string;
-	description: string;
-	headings: string[];
-	contents: { heading: string | undefined; content: string }[];
-};
+const searchEntriesSchema = z.array(
+	z.object({
+		slug: z.string(),
+		title: z.string(),
+		description: z.string(),
+		headings: z.array(z.string()),
+		contents: z.array(
+			z.object({ heading: z.string().optional(), content: z.string() }),
+		),
+	}),
+);
+
+type SearchEntry = z.infer<typeof searchEntriesSchema>[number];
 
 let cachedSearchIndex: SearchEntry[] | null = null;
-async function getSearchIndex(): Promise<SearchEntry[]> {
+
+/** Every English docs page with its headings and text, for the `searchDocs` tool. */
+export async function getSearchIndex(): Promise<SearchEntry[]> {
 	if (cachedSearchIndex) return cachedSearchIndex;
+
+	// The build saves the response of app/api/docs/chat/search-index.json under its own path.
+	const saved = await readBuildOutput("/api/docs/chat/search-index.json");
+	if (saved) {
+		cachedSearchIndex = searchEntriesSchema.parse(await saved.json());
+		return cachedSearchIndex;
+	}
 
 	const pages = source.getPages(i18n.defaultLanguage);
 	const entries: SearchEntry[] = [];
@@ -360,7 +377,7 @@ export async function POST(req: Request) {
 							};
 						}
 						try {
-							const content = await getLLMText(page);
+							const content = await getLLMText(page, latestVersion);
 							return { content };
 						} catch {
 							return {
